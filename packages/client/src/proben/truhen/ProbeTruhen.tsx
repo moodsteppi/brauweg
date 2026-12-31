@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { KistenOeffnung } from '../../kisten/KistenOeffnung';
 import { TruhenOeffnung } from '../../TruhenOeffnung';
 import { TRUHEN_STIL } from '../../truhen-ablauf';
 import type { Grad } from '../../api';
@@ -13,6 +14,22 @@ export function ProbeTruhen(): React.JSX.Element {
     return <main style={{ background: '#040917', minHeight: '100svh', display: 'grid', placeItems: 'center' }}>
       <iframe title="iPhone-Truhenvorschau" src={url.toString()} style={{ width: 'min(390px, 100vw)', height: 'min(844px, 100svh)', border: '1px solid #364d73', borderRadius: 20 }} />
     </main>;
+  }
+  // Die neue Kistenöffnung (Kisten-Rework): `/?dev=truhe&kiste=gold` (holz,
+  // silber, gold, diamant, tag) — mit einem festen Beispielfund.
+  const kiste = new URLSearchParams(window.location.search).get('kiste');
+  if (kiste === 'holz' || kiste === 'silber' || kiste === 'gold' || kiste === 'diamant' || kiste === 'tag') {
+    return <KistenOeffnung key={lauf} onFertig={() => setLauf(n => n + 1)} fund={{
+      kisteId: 'probe', art: kiste, quelle: 'sieg', extraEdelsteine: 0, fertig: [],
+      stand: { coins: 0, gems: 0, broJetons: 0 },
+      // Diamant mit vollem Inhalt, damit man jeden Raus-Film einmal sieht:
+      // Münzen, Edelsteine, Teil, Joker (3D) und Boost/Skin (Lichtkugel + Bild).
+      inhalt: kiste === 'diamant'
+        ? { muenzen: 120, edelsteine: 8, teile: [{ ziel: 'skin-astronaut', art: 'skin', anzahl: 4 }], joker: [{ stufe: 'episch', anzahl: 1 }], boosts: ['xp'], tischware: null, skin: 'skin-weihnacht', uebrigeTeile: 0 }
+        : kiste === 'gold'
+          ? { muenzen: 80, edelsteine: 0, teile: [], joker: [{ stufe: 'legendaer', anzahl: 1 }, { stufe: 'selten', anzahl: 2 }], boosts: [], tischware: null, skin: null, uebrigeTeile: 0 }
+          : { muenzen: 60, edelsteine: 3, teile: [], joker: [], boosts: [], tischware: null, skin: null, uebrigeTeile: 0 },
+    }} />;
   }
   const betrag = { holz: 3, bronze: 8, silber: 20, gold: 45, diamant: 100 };
   return <div className="truhe-probe">

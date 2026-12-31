@@ -128,11 +128,13 @@
 .anm-gast {
   border: 0;
   background: none;
+  min-height: 44px;
   padding: 0.4rem;
   color: var(--anm-gold);
   font: 700 0.94rem var(--anm-schrift);
   cursor: pointer;
 }
+.anm-tabro { box-sizing: border-box; display: grid; place-items: center; text-decoration: none; }
 
 .anm-hinweis,
 .anm-fehler {
@@ -181,9 +183,37 @@
   opacity: 0.6;
   cursor: default;
 }
+/* In der App ist die Google-Kachel ein eigener Knopf (kein GIS darueber). */
+button.anbieter-kachel-google {
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+button.anbieter-kachel-google:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
 .anbieter-kachel-google[aria-disabled='true'] {
   opacity: 0.6;
   pointer-events: none;
+}
+/* Web, vor dem ersten Tipp: unser Knopf ueber der Kachel. Googles Skript laedt
+   erst danach (AnbieterKnoepfe.tsx, Zwei-Klick). */
+.anbieter-kachel-google-start {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.anbieter-kachel-google-start:focus-visible {
+  outline: none; /* Den Rahmen zeichnet die Kachel (:focus-within). */
+}
+/* Der Abstand kommt hier schon aus dem gap der Spalte. */
+.anm-knoepfe .anbieter-nochmal {
+  margin: 0;
 }
 /* Googles eigener Knopf, unsichtbar ueber der ganzen Kachel: Der Klick geht
    in Googles Bibliothek. Auch bei opacity 0 nimmt der Rahmen Klicks an. */
@@ -204,14 +234,25 @@
 
 /* Rechtliches klein unter allem, wie die Zeile im Entwurf. */
 .anmeldung .rechtliches {
-  margin: 0.2rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 0.3rem;
+  margin: 0;
   text-align: center;
   font-size: 0.75rem;
   color: var(--anm-leise);
 }
-.anmeldung .rechtliches a {
+/* 44 px echte Höhe: Die Zeile war nur 16 px hoch und lag dicht unter „Ohne
+   Konto spielen“. */
+.anmeldung .rechtliches :is(a, .rechtliches-knopf) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--anm-leise);
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* --- Die Formulare dahinter ---------------------------------------------- */
@@ -324,10 +365,12 @@
 
 /* Die Geburtstags-Nachfrage nach der ersten Anbieter-Anmeldung. */
 .anmeldung .anbieter-nachfrage {
-  padding: 0.9rem;
+  padding: 1.1rem;
   border-radius: 1rem;
-  background: var(--anm-flaeche);
+  /* Undurchsichtig: Das Blatt liegt ueber dem Startbild (styles.css). */
+  background: var(--anm-grund);
   border: 1.5px solid var(--anm-linie);
+  color: var(--anm-tinte);
 }
 .anmeldung .anbieter-nachfrage input {
   width: 100%;
@@ -362,4 +405,43 @@
 .anmeldung input[type='date']::-webkit-date-and-time-value {
   min-height: 1.5em;
   text-align: left;
+}
+
+/*
+ * PC-Client (09.12.2026): Google und Apple gehen dort nur über den richtigen
+ * Browser (AnbieterKnoepfe.tsx, PcBrowserKnopf). Ein Knopf so breit und hoch
+ * wie „Mit E-Mail weiter", aber dunkel — der Weg über den Browser ist der
+ * zweite, nicht der erste.
+ */
+.anbieter-pc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.anbieter-pc button {
+  height: 3.4rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid rgba(245, 192, 46, 0.55);
+  background: rgba(10, 22, 16, 0.75);
+  color: #f3ead7;
+  font: 700 1.06rem/1 var(--anm-schrift);
+  cursor: pointer;
+}
+.anbieter-pc button:hover {
+  border-color: #f5c02e;
+}
+.anbieter-pc p {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: rgba(243, 234, 215, 0.7);
+}
+
+/* Am PC verkleinert der Zoom der Handyspalte alles um rund ein Siebtel; mit
+   44 px blieben davon nur 38 übrig. */
+@media (min-width: 700px) {
+  .anm-gast,
+  .anmeldung .rechtliches :is(a, .rechtliches-knopf) {
+    min-height: 52px;
+  }
 }

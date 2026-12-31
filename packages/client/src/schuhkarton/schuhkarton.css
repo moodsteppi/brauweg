@@ -1,0 +1,54 @@
+/* Schuhkarton: eigenes Papier-und-Tinte-Kleid. Alles hängt unter .sk, damit nichts in die übrige App abfärbt. */
+.sk {
+  --papier: #efe6d2; --tinte: #2d2a32; --blaugrau: #5f97a8; --blattgruen: #a9cf8f;
+  --terrakotta: #c2604f; --senf: #dba63c; --pflaume: #7a3358; --creme: #fbf7ec; --alarmrot: #c8201a;
+  --links: max(12px, env(safe-area-inset-left)); --rechts: max(12px, env(safe-area-inset-right));
+  --oben: max(8px, env(safe-area-inset-top)); --unten: max(12px, env(safe-area-inset-bottom));
+  color: var(--tinte); font: 600 16px/1.35 'Nunito Variable', system-ui, sans-serif; color-scheme: light;
+}
+.sk h1, .sk h2, .sk p { margin: 0; }
+.sk h1 { font-size: 30px; font-weight: 900; }
+.sk h2 { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+.sk small { font-size: 13px; font-weight: 700; opacity: 0.75; }
+.sk button {
+  min-height: 48px; min-width: 48px; padding: 8px 18px; border: 2px solid var(--tinte); border-radius: 14px;
+  background: var(--creme); color: var(--tinte); font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation;
+}
+.sk button:hover:not(:disabled) { border-color: var(--tinte); background: #fff; }
+.sk button:active:not(:disabled) { transform: translateY(1px); }
+.sk button:focus-visible, .sk input:focus-visible, .sk a:focus-visible { outline: 3px solid var(--blaugrau); outline-offset: 2px; }
+.sk button:disabled { opacity: 0.5; cursor: default; }
+.sk button.sk-haupt, .sk button.sk-haupt:hover:not(:disabled) { background: var(--senf); }
+.sk input { min-height: 48px; margin-top: 4px; padding: 8px 12px; border: 2px solid var(--tinte); border-radius: 12px; background: var(--creme); color: var(--tinte); font: inherit; font-size: 17px; }
+.sk-zurueck { display: grid; place-items: center; width: 48px; height: 48px; margin-left: -10px; color: var(--tinte); }
+.sk svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sk svg.sk-symbol { flex: none; width: 1.4em; height: 1.4em; stroke-width: 2.6; }
+.sk button:has(> .sk-symbol) { display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; line-height: 1.15; }
+.sk-vorrede { font-size: 17px; }
+.sk-code-feld { letter-spacing: 0.18em; text-transform: uppercase; }
+.sk .sk-hinweis { padding: 10px 14px; border-radius: 12px; background: #e3d6b8; }
+
+/* ------------------------------------------------ Runde */
+.sk-spiel { position: fixed; inset: 0; overflow: hidden; background: var(--papier); user-select: none; -webkit-user-select: none; }
+.sk-flaeche, .sk-szene { position: absolute; inset: 0; }
+.sk-flaeche { touch-action: none; overflow: hidden; }
+/* Die Szene misst ihre Fläche selbst; der Ausgleich für den PC-Zoom (styles.css) würde sie verkleinern. */
+html .sk-szene canvas { display: block; width: 100%; height: 100%; zoom: 1; }
+/* Weniger Bewegung: Die alte Ansicht vergeht über der neuen (szene.ts, blendeUeber). */
+.sk-szene .sk-ueber { position: absolute; inset: 0; pointer-events: none; animation: sk-ueber 0.3s linear both; }
+@keyframes sk-ueber { to { opacity: 0; } }
+/* Der Film der eigenen Sabotage (sabotagefilm.ts): oben und unten ein Balken wie im Kino, und was sonst über dem Bild liegt, macht solange Platz. Drücken kann man trotzdem, dann ist er aus. */
+.sk-szene::before, .sk-szene::after { content: ''; position: absolute; left: 0; right: 0; z-index: 1; height: 9%; background: var(--tinte); pointer-events: none; transition: transform 0.35s ease-out; }
+.sk-szene::before { top: 0; transform: translateY(-101%); }
+.sk-szene::after { bottom: 0; transform: translateY(101%); }
+.sk-szene.sk-film::before, .sk-szene.sk-film::after { transform: none; }
+.sk-spiel .skj-ebene, .sk-spiel .skj-knoepfe, .sk-spiel .skj-wegpunkt, .sk-spiel .skj-auswege { transition: opacity 0.2s; }
+.sk-spiel:has(.sk-film) :is(.skj-ebene, .skj-knoepfe, .skj-wegpunkt, .skj-auswege) { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .sk-szene::before, .sk-szene::after { transition: none; } }
+.sk-stick { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border: 3px solid var(--creme); border-radius: 50%; background: #2d2a3240; pointer-events: none; }
+.sk-stick[hidden] { display: none; }
+/* Grün: So langsam hört einen niemand. */
+.sk-stick[data-leise] .sk-knauf { background: var(--blattgruen); }
+.sk-knauf { position: absolute; inset: 26px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); }
+
+.sk .sk-meldung { position: absolute; top: calc(var(--oben) + 60px); left: 50%; transform: translateX(-50%); max-width: 80%; padding: 8px 16px; border-radius: 12px; background: var(--tinte); color: var(--creme); text-align: center; }

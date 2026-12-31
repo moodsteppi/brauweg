@@ -13,6 +13,8 @@
  * nur an einer Stelle steht.
  */
 
+import { t } from './i18n';
+
 export type DeckId =
   | 'text'
   | 'minimal2'
@@ -317,26 +319,27 @@ export interface Ruecken {
  */
 export const MANUFAKTUR_RUECKEN_VORHANDEN = false;
 
+/** Namen als Getter: Die Liste entsteht einmal beim Laden, die Sprache kann danach wechseln. */
 const MANUFAKTUR_RUECKEN: readonly Ruecken[] = [
-  { id: 'manufaktur-dorf', name: 'Werkstatt im Dorf', nurErspielt: true },
-  { id: 'manufaktur-fluss', name: 'Fabrik am Fluss', nurErspielt: true },
-  { id: 'manufaktur-berg', name: 'Bergdruckerei', nurErspielt: true },
-  { id: 'manufaktur-hafen', name: 'Hafen-Druckhaus', nurErspielt: true },
-  { id: 'manufaktur-palast', name: 'Kartenpalast', nurErspielt: true },
+  { id: 'manufaktur-dorf', get name() { return t('ruecken.manufaktur-dorf'); }, nurErspielt: true },
+  { id: 'manufaktur-fluss', get name() { return t('ruecken.manufaktur-fluss'); }, nurErspielt: true },
+  { id: 'manufaktur-berg', get name() { return t('ruecken.manufaktur-berg'); }, nurErspielt: true },
+  { id: 'manufaktur-hafen', get name() { return t('ruecken.manufaktur-hafen'); }, nurErspielt: true },
+  { id: 'manufaktur-palast', get name() { return t('ruecken.manufaktur-palast'); }, nurErspielt: true },
 ];
 
 export const RUECKEN: readonly Ruecken[] = [
-  { id: 'standard', name: 'Zum Blatt passend' },
-  { id: 'eiche', name: 'Eiche' },
-  { id: 'winterhof', name: 'Winterhof' },
-  { id: 'sommerwiese', name: 'Sommerwiese' },
-  { id: 'nachthimmel', name: 'Nachthimmel' },
-  { id: 'rubin', name: 'Rubin' },
-  { id: 'smaragd', name: 'Smaragd' },
-  { id: 'kupferstich', name: 'Kupferstich' },
-  { id: 'koeniglich', name: 'Königlich' },
-  { id: 'schiefer', name: 'Schiefer' },
-  { id: 'pinguin', name: 'Pinguin' },
+  { id: 'standard', get name() { return t('ruecken.standard'); } },
+  { id: 'eiche', get name() { return t('deck.eiche'); } },
+  { id: 'winterhof', get name() { return t('deck.winterhof'); } },
+  { id: 'sommerwiese', get name() { return t('deck.sommerwiese'); } },
+  { id: 'nachthimmel', get name() { return t('deck.nachthimmel'); } },
+  { id: 'rubin', get name() { return t('deck.rubin'); } },
+  { id: 'smaragd', get name() { return t('deck.smaragd'); } },
+  { id: 'kupferstich', get name() { return t('deck.kupferstich'); } },
+  { id: 'koeniglich', get name() { return t('deck.koeniglich'); } },
+  { id: 'schiefer', get name() { return t('deck.schiefer'); } },
+  { id: 'pinguin', get name() { return t('deck.pinguin'); } },
   ...(MANUFAKTUR_RUECKEN_VORHANDEN ? MANUFAKTUR_RUECKEN : []),
 ];
 

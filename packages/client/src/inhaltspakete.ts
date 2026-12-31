@@ -20,11 +20,9 @@ import { useEffect, useState } from 'react';
 
 import { api, type RegalWare } from './api';
 import { t } from './i18n';
+import { tf } from './i18n/einsetzen';
 import { inApp } from './laufzeit';
 import { imUmfang } from './umfang';
-
-/** Wo im Shop die Pakete stehen — derselbe Titel wie das Regal in GameSelect. */
-export const SHOP_RUBRIK = 'Spielpakete';
 
 /**
  * Der Grund an der gesperrten Kachel: Preis und wohin. Kurz — er ersetzt den Untertitel.
@@ -33,13 +31,15 @@ export const SHOP_RUBRIK = 'Spielpakete';
  * der App verstoesst gegen Apple 3.1.1. Dort steht nur, dass es gesperrt ist.
  * Ebenso auf der Webseite, wenn der Shop nicht im Umfang steht (umfang.ts):
  * Ein Verweis auf einen Reiter, den es nicht gibt, ist eine Sackgasse.
+ *
+ * Das Regal „Spielpakete“ aus dem Satz gab es nur im alten Shop (bis 24.12.2026 in GameSelect).
  */
 export function sperrgrund(
   ware: Pick<RegalWare, 'preis'>,
   ohneShop: boolean = inApp || !imUmfang('shop'),
 ): string {
-  if (ohneShop) return 'Nicht freigeschaltet';
-  return `${ware.preis.coins} Münzen · Im Shop ansehen: „${SHOP_RUBRIK}“`;
+  if (ohneShop) return t('inhaltspaket.gesperrt');
+  return tf('inhaltspaket.imShop', { preis: ware.preis.coins });
 }
 
 /** Aus dem Regal: die nicht besessenen Pakete dieses Spiels, nach `feld:wert`. */
@@ -83,13 +83,15 @@ export function useInhaltsSperren(spiel: string): (feld: string, wert: string) =
 /**
  * Die Meldung zu einem abgelehnten Tisch: Fehlt ein Paket, sagt es das
  * Woerterbuch (mit dem Weg in den Shop) — sonst bleibt der bisherige Satz
- * des Bildschirms stehen.
+ * des Bildschirms stehen. In der App steht nur, dass es gesperrt ist: aus
+ * demselben Grund wie bei `sperrgrund`.
  *
  * Nach Form gefragt statt mit `instanceof ApiError`: Die Bildschirmproben
  * ersetzen `../api` durch eine Attrappe ohne die Klasse, und ein Fehlerpfad,
  * der dort selbst wirft, verdeckte den eigentlichen Fehler.
  */
-export function tischFehler(fehler: unknown, sonst: string): string {
+export function tischFehler(fehler: unknown, sonst: string, app: boolean = inApp): string {
   const f = fehler as { code?: unknown; messageKey?: unknown } | null;
-  return f?.code === 'inhaltspaketFehlt' && typeof f.messageKey === 'string' ? t(f.messageKey) : sonst;
+  if (f?.code !== 'inhaltspaketFehlt' || typeof f.messageKey !== 'string') return sonst;
+  return t(app ? 'error.inhaltspaketFehltApp' : f.messageKey);
 }

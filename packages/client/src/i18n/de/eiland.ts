@@ -21,10 +21,8 @@ export default {
   'eiland.abbrechen': 'Abbrechen',
   'eiland.menue.unter': '2 Spieler · ihr zieht gleichzeitig',
   'eiland.zurueckZurSpielseite': 'Zurück zu allen Spielen',
-  'eiland.menue.suchen': 'Online Match suchen…',
   'eiland.menue.text':
     'Nimm Land, sammle Ornamente und komm dem anderen zuvor. Ihr setzt gleichzeitig - und wer dasselbe Feld will, muss mehr bieten.',
-  'eiland.ki.spielen': 'Gegen die KI spielen',
   'eiland.anleitung': 'Anleitung',
   'eiland.anleitung.titel': 'So spielt man Eiland',
   'eiland.anleitung.unter': 'Regeln und Ornamente',

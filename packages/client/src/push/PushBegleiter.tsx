@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { t } from '../i18n';
 import '../screens/hub-neu.css';
 import '../screens/spiel-einstieg.css';
 import { TISCH_EREIGNIS, erlauben, melde, merkeGefragt, sollFragen } from './dienst';
@@ -52,18 +53,15 @@ export function PushBegleiter({ kontoId }: { kontoId: string }): React.JSX.Eleme
     <div className="spe spe-schicht" role="presentation">
       <div className="spe-frage" role="dialog" aria-modal="true" aria-labelledby="push-frage-titel">
         <h2 id="push-frage-titel" className="hb-titel">
-          Sollen wir dir Bescheid sagen?
+          {t('push.frage.titel')}
         </h2>
-        <p>
-          Wenn du dran bist oder deine Runde startet, schicken wir dir eine kurze Mitteilung -
-          auch wenn die App gerade zu ist.
-        </p>
-        <p className="hb-klein">Was genau, stellst du jederzeit in den Einstellungen ein.</p>
+        <p>{t('push.frage.text')}</p>
+        <p className="hb-klein">{t('push.frage.unter')}</p>
         <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={ja}>
-          Ja, gern
+          {t('push.frage.ja')}
         </button>
         <button type="button" className="hb-leise-knopf" onClick={nein}>
-          Lieber nicht
+          {t('push.frage.nein')}
         </button>
       </div>
     </div>

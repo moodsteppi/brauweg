@@ -51,7 +51,7 @@ interface Kategorie {
 }
 
 const KATEGORIEN: readonly Kategorie[] = [
-  { id: 'wuerfel', titel: 'Würfelspiele', einzahl: 'Würfelspiel', spiele: ['wuerfelglanz'], icon: <><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="8" cy="8" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="16" cy="16" r="1" /></> },
+  { id: 'wuerfel', titel: 'spielwahl.kategorie.wuerfel', einzahl: 'spielwahl.einzahl.wuerfel', spiele: ['wuerfelglanz'], icon: <><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="8" cy="8" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="16" cy="16" r="1" /></> },
   {
     id: 'karten',
     titel: 'spielwahl.kategorie.karten',
@@ -67,10 +67,18 @@ const KATEGORIEN: readonly Kategorie[] = [
     icon: <path d="M4 20l5-13 8 8z M14 4l1 2M19 5l-2 1.5M20 10h-2.5M11 3.5l.5 2" />,
   },
   {
+    // Eigene Kategorie neben „trink": Die heißt in der Leiste wie ihr einziges Spiel, die Partykiste. Der Text ist derselbe.
+    id: 'party',
+    titel: 'spielwahl.kategorie.trink',
+    einzahl: 'spielwahl.einzahl.trink',
+    spiele: ['tabro'],
+    icon: <path d="M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M8 10h.01M12 10h.01M16 10h.01" />,
+  },
+  {
     id: 'echtzeit',
     titel: 'spielwahl.kategorie.echtzeit',
     einzahl: 'spielwahl.einzahl.echtzeit',
-    spiele: ['kart', 'golf', 'kegeln', 'brocooked', 'feldherr'],
+    spiele: ['brolegends', 'kart', 'golf', 'kegeln', 'brocooked', 'feldherr'],
     icon: <path d="M13 3L5 13h6l-1 8 8-10h-6z" />,
   },
   {
@@ -87,7 +95,7 @@ const KATEGORIEN: readonly Kategorie[] = [
  * übernommen): die Spiele, für die `spielwahl.zusatz.<id>` existiert.
  */
 const ZUSATZ: ReadonlySet<string> = new Set([
-  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln', 'kart', 'bauernskat', 'maumau',
+  'feldherr', 'mememory', 'easypoker', 'filler', 'eiland', 'golf', 'brocooked', 'tafelrunde', 'partykiste', 'brochess', 'dreckbro', 'brobluff', 'kegeln', 'kart', 'brolegends', 'bauernskat', 'maumau', 'tabro',
 ]);
 
 /** Spiele mit Kartenblatt und Tisch aus der Sammlung. */
@@ -95,6 +103,9 @@ const BALD_BILDER = new Set(['schafkopf', 'romme', 'backgammon', 'phase10']);
 const BESTEHENDE_BANNER = new Set(KATEGORIEN.flatMap(k => k.spiele));
 
 const MIT_THEMEN = new Set(['doppelkopf', 'skat', 'bauernskat', 'maumau', 'wizard', 'cambio', 'easypoker']);
+
+/** Funkeln für den Abschnitt „Neu“. */
+const NEU_ZEICHEN = <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" />;
 
 function Symbol({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
@@ -128,14 +139,19 @@ function KategorieZeichen({ id }: { id: string }): React.JSX.Element {
  * Ohne `UMFANG` ist auf der Webseite jede Kategorie spielbar, die Leiste
  * also dieselbe wie vorher.
  *
+ * „Kommt bald" braucht selbst auch Inhalt: Mit `UMFANG` liefert der Server
+ * nur, was im Umfang steht — stehen dort keine Ankündigungen, führte der Chip
+ * in der App auf „Kommt bald 0" (Release-Prüfung 27.10.2026). Deshalb die
+ * Anzahl als Pflichtangabe: Wer sie vergisst, merkt es beim Übersetzen.
+ *
  * Herausgezogen, damit die Proben sie ohne Bildschirm und ohne `inApp`-Mock
  * für beide Plattformen fragen können.
  */
-export function chipsFuer(spielbar: readonly string[], app: boolean): readonly { id: string; titel: string }[] {
+export function chipsFuer(spielbar: readonly string[], app: boolean, baldAnzahl: number): readonly { id: string; titel: string }[] {
   // Mit Kalender (App) fehlen Arenen, BroRemote und „Kommt bald“, bis ihr Tuerchen aufgeht.
   const belegt = KATEGORIEN.filter((k) => (k.id === 'denken' && imKalender('ice-clash')) || spielbar.some((id) => k.spiele.includes(id)));
-  const chips = [...(broSpieleFrei().length > 0 ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? 'Partykiste' : t(k.titel) }))];
-  return app && !kalenderAktiv() ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
+  const chips = [...(broSpieleFrei().length > 0 ? [{ id: 'broremote', titel: 'BroRemote' }] : []), ...belegt.map((k) => ({ id: k.id, titel: k.id === 'trink' ? t('game.partykiste') : t(k.titel) }))];
+  return app && !kalenderAktiv() && baldAnzahl > 0 ? [...chips, { id: 'bald', titel: t('spielwahl.kategorie.bald') }] : chips;
 }
 
 /** Arenen außerhalb der Tischschicht — Ziel und Bild wie in ihren Registern. */
@@ -357,7 +373,9 @@ export function SpieleNeu({
   // Pinguin-Kegeln ist ein Tischspiel, aber auch BroRemote-Spiel: dort steht es nur im Umfang (staging).
   const broSpiele = broSpieleFrei();
   const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
-  const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
+  const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp, bald.length), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
+  // Schuhkarton: eigene Seite mit eigenem Warteraum (docs/SCHUHKARTON.md), ohne Tisch, deshalb nicht in der Liste des Servers.
+  const schuhkartonKachel = <a className="hb-sk" data-schuhkarton href="/schuhkarton" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/schuhkarton/titel.svg)'}}/><strong>{t('schuhkarton.titel')}</strong><small>1–8 · {t('spielwahl.zusatz.schuhkarton')}</small></a>;
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.
   const mitAbstimmung = imUmfang('abstimmung');
 
@@ -537,6 +555,18 @@ export function SpieleNeu({
       </div>
 
       <div className="hb-spiele-rolle">
+        {/* „Neu“ steht über allem, auch über den Favoriten (Niklas, 31.12.2026): Ein neues Spiel soll man
+            sehen, ohne zu suchen. Ohne Freigabe fehlt der ganze Abschnitt. */}
+        {filter === 'alle' && imUmfang('schuhkarton') && (
+          <section className="hb-blk" aria-label={t('spielwahl.neu')}>
+            <h2 className="hb-ab">
+              <Symbol>{NEU_ZEICHEN}</Symbol>
+              {t('spielwahl.neu')}
+              <span className="hb-ab-zusatz">1</span>
+            </h2>
+            <div className="hb-reihe">{schuhkartonKachel}</div>
+          </section>
+        )}
         {/* Favoriten und „Zuletzt gespielt" stehen seit dem 28.11.2026 abends
             UNTER den Registern, als erste Reihen von „Alle" und im selben
             Kachelstil wie die Kategorien (Robin: vorher ein eigener Kasten
@@ -570,13 +600,21 @@ export function SpieleNeu({
             .sort((a, b) => k.spiele.indexOf(a.id) - k.spiele.indexOf(b.id));
           // Mit Kalender (App) gibt es die Arenen erst mit ihrem Tuerchen — dann ist „Denken“ ohne Spiel leer.
           const arenen = k.id === 'denken' && imKalender('ice-clash');
+          // Göttingen Raid: eigene Seite /raid/ (packages/client/raid), nur im Browser und PC-Client — die
+          // App-Bündel lassen die ~78 MB Weltdaten weg. Ohne UMFANG (staging) da, in der Produktion erst mit `raid`.
+          const mitRaid = k.id === 'echtzeit' && imUmfang('raid') && !inApp;
+          // Göttingen Battle Royale (19.12.2026): dieselbe Seite und Welt wie der Raid (/raid/br.html), eigene Kennung `royale`,
+          // damit die Produktion es getrennt freischalten kann; ohne UMFANG (staging) da.
+          const mitRoyale = k.id === 'echtzeit' && imUmfang('royale') && !inApp;
+          // Unter „Alle“ steht der Schuhkarton schon oben in „Neu“; hier noch einmal wäre er doppelt.
+          const mitSchuhkarton = k.id === 'echtzeit' && filter !== 'alle' && imUmfang('schuhkarton');
           const mitSchwimmen = k.id === 'karten' && imUmfang('schwimmen');
-          if ((liste.length === 0 && !arenen && !mitSchwimmen) || !zeige(k.id)) return null;
+          if ((liste.length === 0 && !arenen && !mitSchwimmen && !mitRaid && !mitRoyale && !mitSchuhkarton) || !zeige(k.id)) return null;
           if (k.id === 'trink') {
             const party = liste[0]!;
-            return <section className="hb-blk" key={k.id}><h2 className="hb-ab"><Symbol>{k.icon}</Symbol>Partykiste</h2>
-              {filter === 'trink' && <button className="hb-chip" onClick={() => setFilter('alle')}>‹ Alle Spiele</button>}
-              <div className="hb-reihe"><button className="hb-sk" onClick={() => filter === 'trink' ? onPick(party.id) : setFilter('trink')}><span className="hb-sk-bild" style={{backgroundImage:`url(${bannerFuer(party.id)})`}}/><strong>{t(party.nameKey)}</strong><small>{filter === 'trink' ? 'Gemischte Runde' : `${EINZELSPIELE.length} Minispiele`}</small></button>
+            return <section className="hb-blk" key={k.id}><h2 className="hb-ab"><Symbol>{k.icon}</Symbol>{t('game.partykiste')}</h2>
+              {filter === 'trink' && <button className="hb-chip" onClick={() => setFilter('alle')}>{t('spielwahl.alleSpiele')}</button>}
+              <div className="hb-reihe"><button className="hb-sk" onClick={() => filter === 'trink' ? onPick(party.id) : setFilter('trink')}><span className="hb-sk-bild" style={{backgroundImage:`url(${bannerFuer(party.id)})`}}/><strong>{t(party.nameKey)}</strong><small>{filter === 'trink' ? t('spielwahl.gemischteRunde') : tf('spielwahl.minispiele', { n: EINZELSPIELE.length })}</small></button>
               {filter === 'trink' && EINZELSPIELE.map(m => <button className="hb-sk" key={m} data-pk-einzel={m} onClick={() => onPick(einzelKennung(m))}><span className="hb-sk-bild" style={{backgroundImage:`url(${bannerFuer(einzelKennung(m))})`}}/><strong>{einzelName(m)}</strong><small>{tf('spielwahl.spieler',{spanne:sitzSpanne(party.seatCounts)})}</small></button>)}
               </div></section>;
           }
@@ -585,12 +623,12 @@ export function SpieleNeu({
               <h2 className="hb-ab">
                 <Symbol>{k.icon}</Symbol>
                 {t(k.titel)}
-                <span className="hb-ab-zusatz">{liste.length + Number(mitSchwimmen) + (arenen ? 2 : 0)}</span>
+                <span className="hb-ab-zusatz">{liste.length + Number(mitSchwimmen) + Number(mitRaid) + Number(mitRoyale) + Number(mitSchuhkarton) + (arenen ? 2 : 0)}</span>
               </h2>
-              <div className="hb-reihe">{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 · Geheime Züge</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
+              <div className="hb-reihe">{mitRaid && <a className="hb-sk" data-raid href="/raid/" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/titel.webp)'}}/><strong>Göttingen Raid</strong><small>{tf('spielwahl.prototyp', { spanne: '1–24' })}</small></a>}{mitRoyale && <a className="hb-sk" data-royale href="/raid/br.html" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/br-titel.webp)'}}/><strong>Göttingen Battle Royale</strong><small>{tf('spielwahl.prototyp', { spanne: '1–10' })}</small></a>}{mitSchuhkarton && schuhkartonKachel}{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>{tf('spielwahl.geheimeZuege', { spanne: '2–4' })}</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
                 <button className="hb-sk" onClick={() => onSolo('schwimmen')}>
                   <span className="hb-sk-bild" style={{ backgroundImage: 'url(/kartentisch/schwimmen/abend-am-see.webp)', backgroundSize: 'cover', backgroundPosition: '78% center' }}/>
-                  <strong>Schwimmen</strong><small>{tf('spielwahl.spieler', { spanne: '2–9' })}</small>
+                  <strong>{t('game.schwimmen')}</strong><small>{tf('spielwahl.spieler', { spanne: '2–9' })}</small>
                 </button>
               )}</div>
             </section>
@@ -606,13 +644,13 @@ export function SpieleNeu({
           </section>
         )}
 
-        {zeige('echtzeit') && imKalender('ice-clash') && <section className="hb-blk"><h2 className="hb-ab">Online-Arena</h2><div className="hb-reihe"><a className="hb-sk" href="/ice-clash"><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>2–4 Spieler</small></a><a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a></div></section>}
+        {zeige('echtzeit') && imKalender('ice-clash') && <section className="hb-blk"><h2 className="hb-ab">{t('spielwahl.deine.arena')}</h2><div className="hb-reihe"><a className="hb-sk" href="/ice-clash"><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a><a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a></div></section>}
         {zeige('solo') && soloDa && <section className="hb-blk"><h2 className="hb-ab">{t('spielwahl.allein')}</h2><div className="hb-reihe">
-          {!inApp && mitProSubway && <button className="hb-sk" onClick={() => onSolo('prosubway')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-prosubway.webp)'}}/><strong>{t('modus.prosubway')}</strong><small>Solo</small></button>}
-          {mitManufaktur && <button className="hb-sk" onClick={() => onSolo('kartenmanufaktur')}><span className="hb-sk-bild" style={{backgroundImage:'url(/manufaktur/werkstatt-hero.webp)'}}/><strong>Kartenmanufaktur</strong><small>Solo</small></button>}
-          {mitFlyingbro && <button className="hb-sk" onClick={() => onSolo('flyingbro')}><span className="hb-sk-bild" style={{backgroundImage:'url(/flyingbro/bro-pelle-flug.webp)',backgroundSize:'contain',backgroundRepeat:'no-repeat'}}/><strong>Flying Bro</strong><small>Solo</small></button>}
-          {mitBrowort && <button className="hb-sk" onClick={() => onSolo('browort')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/browort-icon.webp)'}}/><strong>Browort</strong><small>Solo</small></button>}
-          {mitBrosiedler && <button className="hb-sk" data-solo="brosiedler" onClick={() => onSolo('brosiedler')}><span className="hb-sk-bild" style={{backgroundImage:'url(/brosiedler/titel.webp)'}}/><strong>Brosiedler</strong><small>Solo</small></button>}
+          {!inApp && mitProSubway && <button className="hb-sk" onClick={() => onSolo('prosubway')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/banner-prosubway.webp)'}}/><strong>{t('modus.prosubway')}</strong><small>{t('spielwahl.deine.solo')}</small></button>}
+          {mitManufaktur && <button className="hb-sk" onClick={() => onSolo('kartenmanufaktur')}><span className="hb-sk-bild" style={{backgroundImage:'url(/manufaktur/werkstatt-hero.webp)'}}/><strong>Kartenmanufaktur</strong><small>{t('spielwahl.deine.solo')}</small></button>}
+          {mitFlyingbro && <button className="hb-sk" onClick={() => onSolo('flyingbro')}><span className="hb-sk-bild" style={{backgroundImage:'url(/flyingbro/bro-pelle-flug.webp)',backgroundSize:'contain',backgroundRepeat:'no-repeat'}}/><strong>Flying Bro</strong><small>{t('spielwahl.deine.solo')}</small></button>}
+          {mitBrowort && <button className="hb-sk" onClick={() => onSolo('browort')}><span className="hb-sk-bild" style={{backgroundImage:'url(/hub/browort-icon.webp)'}}/><strong>Browort</strong><small>{t('spielwahl.deine.solo')}</small></button>}
+          {mitBrosiedler && <button className="hb-sk" data-solo="brosiedler" onClick={() => onSolo('brosiedler')}><span className="hb-sk-bild" style={{backgroundImage:'url(/brosiedler/titel.webp)'}}/><strong>Brosiedler</strong><small>{t('spielwahl.deine.solo')}</small></button>}
         </div></section>}
 
         {/* Der Bock ist seit dem 28.11.2026 spielbar — dann auf Webseite UND in
@@ -684,8 +722,9 @@ export function SpieleNeu({
          * (Emile, 13.10.2026). Der Rest steht zugeklappt in einer eigenen
          * Kategorie: sichtbar, dass mehr kommt, ohne die Auswahl zu fluten.
          */}
-        {/* Mit Dezember-Kalender ist alles Kommende eine Überraschung — kein leeres „Kommt bald 0“. */}
-        {inApp && !kalenderAktiv() && (filter === 'alle' || filter === 'bald') && (
+        {/* Mit Dezember-Kalender ist alles Kommende eine Überraschung — kein leeres „Kommt bald 0“.
+            Dasselbe gilt für einen Umfang ohne Ankündigungen (siehe chipsFuer). */}
+        {inApp && !kalenderAktiv() && bald.length > 0 && (filter === 'alle' || filter === 'bald') && (
           <section className="hb-blk hb-kommt-bald">
             <button
               type="button"

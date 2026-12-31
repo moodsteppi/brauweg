@@ -137,7 +137,7 @@ Sorte Frage, die beim Deploy schon einen halben Tag gekostet hat (siehe
 | Geräte | nur iPhone |
 | Ausrichtung | nur hochkant (wie das Web-Manifest) |
 | Serveradresse | Build-Einstellung `BRAUWEG_API_BASE` — Debug `https://staging.brauweg-spielen.de`, Release `https://www.brauweg-spielen.de` |
-| Push | Build-Einstellung `BRAUWEG_PUSH`, Vorgabe `NO` (nur vorbereitet) |
+| Push | Build-Einstellung `BRAUWEG_PUSH`, seit dem 13.10.2026 `YES` (`apps/ios/project.yml`) |
 
 Die Serveradresse steht **nicht** in Swift, sondern als Build-Einstellung je
 Konfiguration (`apps/ios/project.yml`, örtlich überschreibbar in

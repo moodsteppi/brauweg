@@ -11,8 +11,13 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+
+import { t } from './i18n';
+import { useSprache } from './i18n/useSprache';
 import html2canvas from 'html2canvas';
 import { api } from './api';
+import { pcZoom, vh } from './pc-gross';
+import { istTestAdresse } from './testumgebung';
 
 const POSITION_SCHLUESSEL = 'front-feedback-pos';
 const STANDARD_POSITION = { top: 72, right: 12 };
@@ -50,13 +55,16 @@ async function screenshotMachen(): Promise<string> {
 export function stageAusApp(apiBase: string | undefined): 'staging' | null {
   if (!apiBase) return null;
   try {
-    return new URL(apiBase).hostname.toLowerCase().startsWith('staging.') ? 'staging' : null;
+    // Auch gegen dev „staging“: Der Wert ist die Stufe, und dev läuft mit STAGE=staging.
+    return istTestAdresse(new URL(apiBase).hostname) ? 'staging' : null;
   } catch {
     return null;
   }
 }
 
 export function FeedbackWidget(): React.JSX.Element | null {
+  // Steht neben `App`, nicht darunter: Ohne das bliebe es beim Umschalten in der alten Sprache.
+  useSprache();
   const [stage, setStage] = useState<'production' | 'staging' | 'development' | null>(() =>
     stageAusApp(typeof window === 'undefined' ? undefined : window.BRAUWEG_APP?.apiBase),
   );
@@ -99,7 +107,9 @@ export function FeedbackWidget(): React.JSX.Element | null {
     const dy = e.clientY - start.y;
     if (Math.abs(dx) > ZIEH_SCHWELLE_PX || Math.abs(dy) > ZIEH_SCHWELLE_PX) hatGezogen.current = true;
     if (!hatGezogen.current) return;
-    setPosition({ top: start.top + dy, right: start.right - dx });
+    // Zeiger in Bildschirmpixeln, Lage im (am PC gezoomten) Baum.
+    const z = pcZoom();
+    setPosition({ top: start.top + dy / z, right: start.right - dx / z });
   };
 
   const onPointerUp = async (): Promise<void> => {
@@ -141,7 +151,7 @@ export function FeedbackWidget(): React.JSX.Element | null {
     <>
       <button
         type="button"
-        aria-label="Feedback geben"
+        aria-label={t('feedback.geben')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={() => void onPointerUp()}
@@ -186,41 +196,41 @@ export function FeedbackWidget(): React.JSX.Element | null {
               color: '#fff',
               borderRadius: 12,
               padding: 20,
-              width: 'min(480px, 90vw)',
-              maxHeight: '85vh',
+              width: `min(480px, ${vh(90, 'vw')})`,
+              maxHeight: vh(85, 'vh'),
               overflowY: 'auto',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 style={{ marginTop: 0 }}>Feedback</h2>
+            <h2 style={{ marginTop: 0 }}>{t('feedback.titel')}</h2>
             {screenshot && (
               <img
                 src={screenshot}
-                alt="Screenshot"
+                alt={t('feedback.bild')}
                 style={{ width: '100%', borderRadius: 8, marginBottom: 12, border: '1px solid #444' }}
               />
             )}
             <textarea
               value={beschreibung}
               onChange={(e) => setBeschreibung(e.target.value)}
-              placeholder="Was ist das Problem?"
+              placeholder={t('feedback.frage')}
               rows={4}
               style={{ width: '100%', boxSizing: 'border-box', marginBottom: 12 }}
             />
-            {sendeStatus === 'fehler' && <p style={{ color: '#f66' }}>Konnte nicht gesendet werden.</p>}
+            {sendeStatus === 'fehler' && <p style={{ color: '#f66' }}>{t('feedback.fehler')}</p>}
             {sendeStatus === 'fertig' ? (
-              <p>Danke, angekommen!</p>
+              <p>{t('feedback.danke')}</p>
             ) : (
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
                 <button type="button" onClick={() => setOffen(false)}>
-                  Abbrechen
+                  {t('feedback.abbrechen')}
                 </button>
                 <button
                   type="button"
                   disabled={!beschreibung.trim() || sendeStatus === 'sendet'}
                   onClick={() => void absenden()}
                 >
-                  {sendeStatus === 'sendet' ? 'Sende…' : 'Absenden'}
+                  {t(sendeStatus === 'sendet' ? 'feedback.sendet' : 'feedback.absenden')}
                 </button>
               </div>
             )}

@@ -25,6 +25,7 @@ import { requireModule } from '../games/registry.js';
 import {
   countsForRanking,
   isReadyToStart,
+  wertungVon,
   pauseTable,
   resumeTable,
   istUebungstisch,
@@ -46,6 +47,27 @@ import { einsatzVon, zahleAus, zieheEinsatz } from '../brojetons.js';
 import { verbucheBestleistungen } from '../bestleistung.js';
 import { spielZaehlen } from '../herkunft.js';
 import { type Ausgang, partieBeginnZaehlen, tischart, zaehleAmTisch } from '../statistik.js';
+import { xpMitBoost } from '../boosts.js';
+import { siegesKisteVergeben } from '../kisten-dienst.js';
+import { cupBuchen } from '../cup-dienst.js';
+
+/**
+ * So lange darf eine Sieges-Kiste das Partie-Ende aufhalten. Die Transaktion
+ * selbst gibt nach 2 s Sperrwarten auf (`lock_timeout`); diese Frist fängt
+ * den Rest ab, etwa einen erschöpften Verbindungspool. Läuft sie ab, geht die
+ * Schlussmeldung ohne Kiste raus — kommt die Kiste danach doch noch an, steht
+ * sie im Regal, nur der Hinweis am Tisch fehlt.
+ */
+const KISTEN_FRIST_MS = 4_000;
+
+function mitFrist<T>(arbeit: Promise<T>, ms: number): Promise<T> {
+  let uhr: ReturnType<typeof setTimeout> | undefined;
+  const frist = new Promise<never>((_, nein) => {
+    uhr = setTimeout(() => nein(new Error(`Frist von ${ms} ms abgelaufen`)), ms);
+    uhr.unref?.();
+  });
+  return Promise.race([arbeit, frist]).finally(() => clearTimeout(uhr));
+}
 
 /** Die Menschen eines Tisches fuer den Team-Abzug der Statistik (src/teamkonten.ts). */
 function menschenAm(party: LiveParty): (string | null)[] {
@@ -150,6 +172,8 @@ export interface LiveParty {
    * sonst schoebe jeder Tipp die Frist wieder auf.
    */
   interludeDeadline: number | null;
+  /** Merkmal der Schaupause, zu der `interludeDeadline` gehört (`interludeKey` des Moduls). */
+  interludeMarke: string | number | null;
   /**
    * Ende der laufenden Phase (phaseMs des Moduls), z.B. der Platzierungsphase
    * von Tafelrunde. Anders als die Zugzeit gilt sie fuer den ganzen Tisch und
@@ -218,6 +242,24 @@ export interface LiveParty {
    * keine.
    */
   awards: readonly { seat: number; delta: number; reason: string }[];
+  /**
+   * Zaehlt die Partie fuer die Rangliste (`countsForRanking`), festgestellt
+   * beim Start. Geht in die Partienachricht, damit der Bildschirm die
+   * −10-Warnung nur dort zeigt, wo die Strafe auch gebucht wird.
+   */
+  gewertet: boolean;
+  /** Bewusst gegen Bots angelegt (`botTisch`): schlechtere Kisten-Verteilung. */
+  botTisch: boolean;
+  /** Trainingstisch (Regelsatz `training`): keine Wertung und keine Kisten. */
+  training: boolean;
+  /**
+   * Sieges-Kisten nach Partie-Ende, je Sitz: welche Art, oder `voll`, wenn
+   * das Regal keinen Platz mehr hatte. Wie `awards` am Objekt, damit der
+   * Rundruf sie ans Partie-Ende haengen kann.
+   */
+  kisten: readonly { seat: number; art?: string; voll?: boolean }[];
+  /** Cup-Pokale je Sitz nach Partie-Ende (cup-dienst.ts), leer außerhalb des Cups. */
+  cupPokale: readonly { seat: number; pokale: number; boost: number; plus: number }[];
 }
 
 /**
@@ -231,6 +273,8 @@ export interface LiveParty {
  * Zeit zwischen Tipp und sichtbarem Zug.
  */
 export type RuntimeListener = (tableId: string, nurSicht: boolean) => void;
+/** Die Konten, die gerade am Tisch verbunden sind. */
+export type AnwesendAbfrage = (tableId: string) => Iterable<string>;
 
 /**
  * Wie lange vor dem naechsten Botzug gewartet wird: der Takt der Laufzeit,
@@ -295,6 +339,8 @@ export class PartyRuntime {
   /** Laufende Start-/Wiederaufnahmeversuche, damit keiner doppelt laeuft. */
   private readonly starting = new Map<string, Promise<LiveParty>>();
   private readonly listeners = new Set<RuntimeListener>();
+  /** Wer gerade am Tisch verbunden ist — der Gateway weiss es, siehe `onAnwesend`. */
+  private readonly anwesendAbfragen = new Set<AnwesendAbfrage>();
   private readonly opts: Required<RuntimeOptions>;
   /**
    * Wer eine Partie gewinnt (Platz 1, echtes Konto) — für den Dezember-Kalender
@@ -303,6 +349,12 @@ export class PartyRuntime {
    * Kalender nicht kennen muss. Ein Fehler darin darf die Wertung nie stören.
    */
   beiSieg: ((accountId: string, gameId: string) => Promise<void>) | null = null;
+  /**
+   * Kisten-Rework an (Umfang `kisten`, src/umfang.ts): Sieges-Kisten am
+   * Partie-Ende und die neue Trophaeen-Regel. Von aussen gesetzt (index.ts),
+   * wie `beiSieg`. Vorgabe an, wie auf staging und in jedem Test.
+   */
+  kistenAn = true;
 
   constructor(
     private readonly db: Db,
@@ -314,6 +366,40 @@ export class PartyRuntime {
   onUpdate(listener: RuntimeListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Meldet eine Abfrage an, welche Konten gerade an einem Tisch verbunden sind.
+   *
+   * Noetig fuer den Moment, in dem eine Partie entsteht: Im Wartebereich sind
+   * alle laengst per `join` da, ihr `setPresence(true)` lief aber ins Leere,
+   * weil es noch keine Partie gab — und ein neues `join` schickt beim Start
+   * niemand. `online` blieb leer, und sobald EINER die Verbindung verlor, hielt
+   * die Laufzeit den ganzen Tisch fuer verlassen und beendete ihn nach
+   * `absenceMs` als „verbindung_verloren" (27.12.2026).
+   */
+  onAnwesend(abfrage: AnwesendAbfrage): () => void {
+    this.anwesendAbfragen.add(abfrage);
+    return () => this.anwesendAbfragen.delete(abfrage);
+  }
+
+  /**
+   * Traegt ein, wer beim Entstehen der Partie schon verbunden ist.
+   *
+   * Muss ohne `await` direkt auf `live.set` folgen: Was davor passiert, steht
+   * in der Abfrage, was danach passiert, kommt ueber `setPresence`. Ohne
+   * angemeldete Abfrage weiss die Laufzeit nichts und traegt auch nichts ein.
+   */
+  private anwesendeEintragen(party: LiveParty): void {
+    if (this.anwesendAbfragen.size === 0) return;
+    const da = new Set([...this.anwesendAbfragen].flatMap((abfrage) => [...abfrage(party.tableId)]));
+    for (const seat of party.seats) {
+      if (!seat.accountId || seat.permanentBot) continue;
+      if (da.has(seat.accountId)) party.online.add(seat.index);
+      // Wo nur der Verbindungsverlust zaehlt, stellt sonst niemand die Uhr fuer
+      // jemanden, der den Tisch nie oeffnet: Er gaelte fuer immer als da.
+      else if (party.module.meta.abwesendNurOhneVerbindung) party.absentSince.set(seat.index, Date.now());
+    }
   }
 
   private emit(tableId: string, nurSicht = false): void {
@@ -500,6 +586,7 @@ export class PartyRuntime {
       endAfterRound: istUebungstisch(table.filters),
       turnDeadline: null,
       interludeDeadline: null,
+      interludeMarke: null,
       phaseDeadline: null,
       phaseMarke: null,
       uhrSitz: null,
@@ -510,9 +597,13 @@ export class PartyRuntime {
       finished: false,
       abrechnungLaeuft: false,
       awards: [],
+      ...(await this.wertung(tableId)),
+      kisten: [],
+      cupPokale: [],
     };
 
     this.live.set(tableId, liveParty);
+    this.anwesendeEintragen(liveParty);
     // Nur hier, nicht in `resume`: Eine nach dem Neustart zurueckgeholte
     // Partie ist dieselbe Partie und keine neue (statistik.ts).
     partieBeginnZaehlen({
@@ -598,6 +689,7 @@ export class PartyRuntime {
       endAfterRound: istUebungstisch(table.filters),
       turnDeadline: null,
       interludeDeadline: null,
+      interludeMarke: null,
       phaseDeadline: null,
       phaseMarke: null,
       uhrSitz: null,
@@ -608,9 +700,13 @@ export class PartyRuntime {
       finished: module.isFinished(state),
       abrechnungLaeuft: false,
       awards: [],
+      ...(await this.wertung(tableId)),
+      kisten: [],
+      cupPokale: [],
     };
 
     this.live.set(tableId, liveParty);
+    this.anwesendeEintragen(liveParty);
     if (!liveParty.finished && !liveParty.paused) this.schedule(liveParty);
     return liveParty;
   }
@@ -829,7 +925,12 @@ export class PartyRuntime {
     // Ein reiner Vierertisch hat jemanden endgueltig verloren. Aufgeloest wird
     // trotzdem erst an der Rundengrenze: Wer mitten im Solo abbricht, nimmt
     // den anderen drei eine Runde weg, die sie schon halb gespielt haben.
-    if (party.endAfterRound && rundeVorbei) {
+    //
+    // Erst HIER gefragt, ob das Spiel ohne Ersatz auskommt, nicht beim
+    // Ausstieg: In Tabros Aufstellung lassen sich die Teams danach noch
+    // mischen. Eine Uebungsrunde endet immer nach einer Runde.
+    const weiter = !party.uebung && party.module.meta.weiterNachAusstieg?.(party.state) === true;
+    if (party.endAfterRound && rundeVorbei && !weiter) {
       // Die Uebungsrunde endet so planmaessig; jeder andere Tisch, weil
       // jemand gegangen ist.
       await this.finish(party, party.uebung ? 'abgeschlossen' : 'abgebrochen');
@@ -1043,15 +1144,19 @@ export class PartyRuntime {
      * eine versaeumte Phase verbuchen. Ein Bot-Zeichen an einem Sitz, den kein
      * Bot spielt, waere eine Auskunft, die nicht stimmt.
      */
+    const marke = party.module.phaseKey?.(party.state) ?? null;
     const seat = party.seats.find((candidate) => candidate.index === actor);
     if (seat?.accountId && !seat.permanentBot && !party.leftSeats.has(actor)) {
-      if (!party.absentSince.has(actor)) party.absentSince.set(actor, Date.now());
-      const wegSeit = party.absentSince.get(actor)!;
-      if (Date.now() - wegSeit >= this.opts.absenceMs) this.markLeft(party, actor);
+      if (this.zuLangeWeg(party, actor)) this.markLeft(party, actor);
     }
+    // Hat schon der Ausstieg die Phase gewechselt (Tabro bestimmt dann den
+    // naechsten Erklaerer), traefe ein zweites Weiterschalten den Nachfolger.
+    // Verglichen wird das Merkmal, nicht der Sitz: Tafelrunde und Eiland
+    // nennen als Handelnden nur den ersten, der noch nicht fertig ist.
+    const schonWeiter = marke !== null && (party.module.phaseKey?.(party.state) ?? null) !== marke;
 
     try {
-      party.state = advance.call(party.module, party.state);
+      if (!schonWeiter) party.state = advance.call(party.module, party.state);
       await this.afterAction(party);
     } catch (err) {
       // Wie beim Bot: Ein Fehler hier darf den Tisch nicht einfrieren.
@@ -1072,9 +1177,13 @@ export class PartyRuntime {
       party.interludeDeadline = null;
       return;
     }
-    if (party.interludeDeadline === null) {
+    // Eine neue Pause direkt nach der alten (Merkmal gewechselt) bekommt ihre
+    // eigene volle Frist — sonst erbt sie die Restzeit (siehe `interludeKey`).
+    const marke = party.module.interludeKey?.(party.state) ?? null;
+    if (party.interludeDeadline === null || (marke !== null && marke !== party.interludeMarke)) {
       party.interludeDeadline = Date.now() + Math.min(ms, this.opts.interludeMaxMs);
     }
+    party.interludeMarke = marke;
 
     // Auch in der Pause koennen Sitze eine Aktion offen haben (etwa das
     // "Weiter" der Rundenabrechnung). Botsitze erledigen ihre wie einen
@@ -1222,21 +1331,52 @@ export class PartyRuntime {
   private async onTimeout(party: LiveParty, seat: number): Promise<void> {
     if (party.finished || !this.live.has(party.tableId)) return;
 
-    if (!party.absentSince.has(seat)) party.absentSince.set(seat, Date.now());
+    const zuLangeWeg = this.zuLangeWeg(party, seat);
     if (ohneBotVertretung(party)) {
       // Kein Bot für Menschen: Die Zeit zählt nur als Abwesenheit, und der
       // Tisch wartet weiter (die Phasenfrist des Spiels kommt ohnehin früher).
-      const weg = party.absentSince.get(seat)!;
-      if (Date.now() - weg >= this.opts.absenceMs) this.markLeft(party, seat);
+      if (zuLangeWeg) this.markLeft(party, seat);
       this.schedule(party);
       return;
     }
+    if (zuLangeWeg) this.markLeft(party, seat);
+
+    // Ist dieser Sitz gar nicht (mehr) am Zug, zieht auch kein Bot fuer ihn: Er
+    // wuerfe einen Fehler, und die Partie endete fuer alle als „abgebrochen".
+    // Zwei Wege fuehren hierher: Manche Module geben den Zug beim Ausstieg
+    // selbst weiter oder beenden die Partie (Kegeln, Wuerfelglanz), und ein Zug
+    // in letzter Sekunde steht schon im Zustand, waehrend sein `afterAction`
+    // noch auf die Datenbank wartet und diesen Wecker nicht abgestellt hat.
+    if (party.module.isFinished(party.state) || party.module.currentActor(party.state) !== seat) {
+      try {
+        await this.afterAction(party);
+      } catch (err) {
+        // Wie beim Bot: Ein Fehler hier darf den Tisch nicht einfrieren.
+        // eslint-disable-next-line no-console
+        console.error(`Zugfrist an Tisch ${party.tableId}, Sitz ${seat}:`, err);
+        await this.finish(party, 'abgebrochen');
+      }
+      return;
+    }
+
     party.botControlled.add(seat);
-
-    const wegSeit = party.absentSince.get(seat)!;
-    if (Date.now() - wegSeit >= this.opts.absenceMs) this.markLeft(party, seat);
-
     await this.playBot(party, seat);
+  }
+
+  /**
+   * Ist dieser Sitz seit `absenceMs` am Stueck weg?
+   *
+   * Eine verpasste Frist stellt die Abwesenheitsuhr, falls sie noch nicht
+   * laeuft — ausser das Spiel zaehlt nur den Verbindungsverlust
+   * (`meta.abwesendNurOhneVerbindung`); dann stellen sie allein `setPresence`
+   * und der Beginn der Partie (`anwesendeEintragen`).
+   */
+  private zuLangeWeg(party: LiveParty, seat: number): boolean {
+    if (!party.absentSince.has(seat) && !party.module.meta.abwesendNurOhneVerbindung) {
+      party.absentSince.set(seat, Date.now());
+    }
+    const wegSeit = party.absentSince.get(seat);
+    return wegSeit !== undefined && Date.now() - wegSeit >= this.opts.absenceMs;
   }
 
   /**
@@ -1245,8 +1385,9 @@ export class PartyRuntime {
    * Der Bot uebernimmt den Platz dauerhaft. Ob die Partie deshalb endet,
    * haengt am Tisch und nicht am Sitz: Sitzt ohnehin ein Bot mit, laeuft sie
    * zu Ende (siehe hatBotSitze) — nur ein reiner Vierertisch loest sich auf,
-   * und auch der erst an der naechsten Rundengrenze. Die Punkte gehen an den
-   * Account, nie an den Bot.
+   * und auch der erst an der naechsten Rundengrenze, und nur, wenn das Spiel
+   * dort nicht ohne Ersatz auskommt (`meta.weiterNachAusstieg`, gefragt in
+   * `afterAction`). Die Punkte gehen an den Account, nie an den Bot.
    */
   markLeft(party: LiveParty, seat: number): void {
     if (party.leftSeats.has(seat)) return;
@@ -1267,12 +1408,26 @@ export class PartyRuntime {
     await this.afterAction(party);
   }
 
-  /** Kontoloeschung waehrend laufender Partie gilt als Verlassen. */
+  /**
+   * Kontoloeschung waehrend laufender Partie gilt als Verlassen.
+   *
+   * Mit `afterAction`, weil der Ausstieg Zug oder Phase wechseln kann: Der alte
+   * Wecker liefe dann ins Leere, und der Tisch bekaeme keinen neuen. Ein Fehler
+   * darin wird nur protokolliert — an einem kaputten Spiel darf keine
+   * Kontoloeschung scheitern.
+   */
   async markLeftByAccount(tableId: string, accountId: string): Promise<void> {
     const party = this.live.get(tableId);
     if (!party) return;
     const seat = this.seatOf(party, accountId);
-    if (seat !== null) this.markLeft(party, seat);
+    if (seat === null || party.finished || party.leftSeats.has(seat)) return;
+    try {
+      this.markLeft(party, seat);
+      await this.afterAction(party);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`Ausstieg an Tisch ${tableId}, Sitz ${seat}:`, err);
+    }
   }
 
   /**
@@ -1388,15 +1543,24 @@ export class PartyRuntime {
     const segments = party.module.completedSegments?.(party.state) ?? [];
     if (segments.length <= party.segmentsWritten) return false;
 
-    const fresh = segments.slice(party.segmentsWritten);
-    await this.db.insert(s.roundSummary).values(
-      fresh.map((summary, offset) => ({
-        partyId: party.partyId,
-        roundIndex: party.segmentsWritten + offset,
-        summary: summary as object,
-      })),
-    );
+    // Vor dem `await` beansprucht: Laufen zwei `afterAction` nebeneinander (Zug in
+    // letzter Sekunde und Zugfrist), legte sonst auch das zweite dieselbe Runde ab
+    // und scheiterte am Primaerschluessel.
+    const ab = party.segmentsWritten;
+    const fresh = segments.slice(ab);
     party.segmentsWritten = segments.length;
+    try {
+      await this.db.insert(s.roundSummary).values(
+        fresh.map((summary, offset) => ({
+          partyId: party.partyId,
+          roundIndex: ab + offset,
+          summary: summary as object,
+        })),
+      );
+    } catch (err) {
+      party.segmentsWritten = ab;
+      throw err;
+    }
     await this.herkunftZaehlen(party, 'runden', fresh.length);
     return true;
   }
@@ -1453,9 +1617,11 @@ export class PartyRuntime {
   // Partie-Ende
   // -------------------------------------------------------------------------
 
-  private async finish(party: LiveParty, ausgang: Ausgang): Promise<void> {
+  private async finish(party: LiveParty, gemeldet: Ausgang): Promise<void> {
     if (party.finished) return;
     party.finished = true;
+    // Ohne einen gespielten Zug ist auch ein regulaeres Ende keins, siehe `nichtGespielt`.
+    const ausgang = gemeldet === 'abgeschlossen' && nichtGespielt(party) ? 'abgebrochen' : gemeldet;
     // Vor allem anderen: Scheitert unten die Abrechnung, ist die Partie
     // trotzdem zu Ende (statistik.ts).
     zaehleAmTisch(menschenAm(party), 'online_runde_beendet', {
@@ -1502,11 +1668,18 @@ export class PartyRuntime {
         .set({ status: 'finished' })
         .where(eq(s.gameTable.id, party.tableId));
 
+      // Die Wertung frisch lesen, nicht die vom Partiebeginn: Sichert ein Gast
+      // unterwegs sein Konto, ändert sich unter der alten Regel, ob der Tisch
+      // zählt. Die Partienachricht soll sagen, was gebucht wird (codex-Prüfung
+      // zu #710).
+      Object.assign(party, await this.wertung(party.tableId));
       await this.awardTrophies(party, standings);
       await this.countStats(party, standings);
       await this.recordWar(party, standings);
       await this.countQuests(party, standings);
+      await this.vergibKisten(party, standings, ausgang);
       await this.recordBestleistungen(party, standings);
+      await this.cupBuchen(party, standings, ausgang);
       await this.herkunftZaehlen(party, 'partien', 1);
     } finally {
       party.abrechnungLaeuft = false;
@@ -1540,8 +1713,9 @@ export class PartyRuntime {
       const accountId = platz?.permanentBot ? null : platz?.accountId;
       if (!accountId) continue;
 
-      const keys = standing.place === 1 ? ['parties', 'wins'] : ['parties'];
-      if (standing.place === 1 && this.beiSieg) {
+      const sieg = standing.place === 1 && !nichtGespielt(party);
+      const keys = sieg ? ['parties', 'wins'] : ['parties'];
+      if (sieg && this.beiSieg) {
         await this.beiSieg(accountId, party.gameId).catch(() => undefined);
       }
       for (const key of keys) {
@@ -1568,6 +1742,8 @@ export class PartyRuntime {
     party: LiveParty,
     standings: readonly PartyStanding[],
   ): Promise<void> {
+    // Kriegspunkte gibt es fuer den Platz, und ohne gespielten Zug ist der geschenkt.
+    if (nichtGespielt(party)) return;
     const menschen = party.seats.filter((seat) => seat.accountId).length;
 
     const placements = standings.flatMap((standing) => {
@@ -1608,6 +1784,7 @@ export class PartyRuntime {
         seats: party.seats,
         standings,
         segments: party.module.completedSegments?.(party.state) ?? [],
+        kistenRegel: this.kistenAn,
       });
     } catch (err) {
       // eslint-disable-next-line no-console
@@ -1649,7 +1826,8 @@ export class PartyRuntime {
         await fortschreiben(this.db, {
           accountId,
           gameId: party.gameId,
-          platz: standing.place,
+          // Gespielt zaehlt, gewonnen nicht: Jeder Platz ausser dem ersten ist kein Sieg.
+          platz: nichtGespielt(party) ? Math.max(2, standing.place) : standing.place,
           karten: karten[standing.seat] ?? 0,
         });
       } catch (err) {
@@ -1659,11 +1837,104 @@ export class PartyRuntime {
     }
   }
 
+  /**
+   * Sieges-Kisten: Platz 1 einer zu Ende gespielten Partie mit Platzierung
+   * bekommt eine Kiste ins Regal (Robin, 07.12.2026: „in allen Spielen mit
+   * Platzierung"). Bei Gleichstand oder im Team jeder auf Platz 1.
+   *
+   * Keine Kiste gibt es fuer abgebrochene Partien, Uebungsrunden und
+   * Training (dort gibt es auch keine Wertung), fuer Hausspieler und fuer
+   * wer den Tisch verlassen hat. Bot-Tische bekommen eine, aber aus der
+   * schlechteren Verteilung.
+   *
+   * Fehler werden protokolliert und verschluckt, wie bei den Aufgaben: Eine
+   * fehlende Kiste ist ein Aergernis, ein haengendes Partie-Ende ein Ausfall.
+   */
+  private async wertung(tableId: string): Promise<Pick<LiveParty, 'gewertet' | 'botTisch' | 'training'>> {
+    const { gewertet, botTisch, training } = await wertungVon(this.db, tableId, this.kistenAn);
+    return { gewertet, botTisch, training };
+  }
+
+  /**
+   * Vergibt die Sieges-Kisten. Läuft im Partie-Ende, das erst danach seine
+   * Schlussmeldung schickt — deshalb jede Kiste mit Frist (`KISTEN_FRIST_MS`).
+   */
+  private async vergibKisten(
+    party: LiveParty,
+    standings: readonly PartyStanding[],
+    ausgang: Ausgang,
+  ): Promise<void> {
+    if (!this.kistenAn || ausgang !== 'abgeschlossen' || party.uebung || standings.length < 2) return;
+    if (party.training) return;
+    const verteilung = party.botTisch ? 'bots' : 'menschen';
+    const ergebnis: { seat: number; art?: string; voll?: boolean }[] = [];
+    for (const standing of standings) {
+      if (standing.place !== 1 || standing.left || party.leftSeats.has(standing.seat)) continue;
+      const platz = party.seats.find((seat) => seat.index === standing.seat);
+      if (!platz?.accountId || platz.permanentBot) continue;
+      try {
+        // An Partie und Sitz gebunden: Eine zweite Abrechnung bringt keine zweite Kiste.
+        // Die Frist hält das Partie-Ende frei, auch wenn die Datenbank nicht antwortet.
+        const kiste = await mitFrist(
+          siegesKisteVergeben(this.db, platz.accountId, verteilung, `sieg:${party.partyId}:${standing.seat}`),
+          KISTEN_FRIST_MS,
+        );
+        ergebnis.push('voll' in kiste ? { seat: standing.seat, voll: true } : { seat: standing.seat, art: kiste.art });
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(`Sieges-Kiste an Tisch ${party.tableId}, Sitz ${standing.seat}:`, err);
+      }
+    }
+    party.kisten = ergebnis;
+  }
+
+  /**
+   * BroweGGames-Cup (src/cup.ts): Pokale fuer jede zu Ende gespielte Runde,
+   * auch gegen Bots — anders als die Trophaeen (`awardTrophies`), denn der Cup
+   * soll zum Spielen einladen; Bots zaehlen dort nur halb als Gegner.
+   * Keine Pokale fuer Abbrueche, Uebungsrunden und Training (dort gibt es
+   * nichts zu gewinnen) und fuer wer den Tisch verlassen hat.
+   *
+   * Fehler werden protokolliert und verschluckt, wie bei Kisten und Aufgaben:
+   * Ein fehlender Pokal ist ein Aergernis, ein haengendes Partie-Ende ein Ausfall.
+   */
+  private async cupBuchen(
+    party: LiveParty,
+    standings: readonly PartyStanding[],
+    ausgang: Ausgang,
+  ): Promise<void> {
+    if (ausgang !== 'abgeschlossen' || party.uebung || party.training) return;
+    try {
+      // Das Ergebnis geht mit der Partie-Nachricht an die Geräte (gateway.ts),
+      // damit der Bildschirm „+38 Cup-Pokale" zeigen kann.
+      party.cupPokale = await mitFrist(
+        cupBuchen(this.db, {
+          partyId: party.partyId,
+          gameId: party.gameId,
+          sitze: party.seats.map((platz) => ({
+            seat: platz.index,
+            accountId: platz.accountId,
+            bot: platz.permanentBot,
+          })),
+          standings: standings.map((st) => ({
+            seat: st.seat,
+            place: st.place,
+            left: st.left || party.leftSeats.has(st.seat),
+          })),
+        }),
+        KISTEN_FRIST_MS,
+      );
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`Cup-Pokale an Tisch ${party.tableId}:`, err);
+    }
+  }
+
   private async awardTrophies(
     party: LiveParty,
     standings: readonly PartyStanding[],
   ): Promise<void> {
-    if (!(await countsForRanking(this.db, party.tableId))) return;
+    if (!(await countsForRanking(this.db, party.tableId, this.kistenAn))) return;
 
     const placements: Placement[] = standings.map((standing) => ({
       seat: standing.seat,
@@ -1688,7 +1959,7 @@ export class PartyRuntime {
         )?.accountId;
         if (!accountId) continue;
         const basis = party.module.xpBasis?.(party.state)?.[standing.seat] ?? 0;
-        const xp = xpFuerPartie(basis, 0);
+        const xp = await xpMitBoost(this.db, accountId, xpFuerPartie(basis, 0), this.kistenAn);
         if (xp > 0) {
           await this.db
             .update(s.account)
@@ -1719,10 +1990,14 @@ export class PartyRuntime {
         trophies: stat?.trophies ?? 0,
         highestCheckpoint: stat?.highestCheckpoint ?? 0,
       };
+      // Gerundet wie im Kontobuch: Teilen sich mehrere einen hinteren Platz, geht
+      // der Mittelwert nicht immer auf (Tabro zu viert, alle weg: −2,25), und die
+      // Spalte nimmt nur ganze Zahlen — die Abrechnung bräche mittendrin ab.
       // Nur die Verlassen-Strafe durchbricht den Checkpoint-Schutz.
-      const next = applyDelta(current, award.delta, award.reason === 'leave_penalty');
+      const next = applyDelta(current, Math.round(award.delta), award.reason === 'leave_penalty');
 
-      const isWin = standings.find((st) => st.seat === award.seat)?.place === 1;
+      const isWin =
+        !nichtGespielt(party) && standings.find((st) => st.seat === award.seat)?.place === 1;
       await this.db
         .insert(s.accountGameStat)
         .values({
@@ -1772,7 +2047,7 @@ export class PartyRuntime {
        * nichts, gibt es keine Punkte statt geratener.
        */
       const karten = party.module.xpBasis?.(party.state)?.[award.seat] ?? 0;
-      const xp = xpFuerPartie(karten, award.delta);
+      const xp = await xpMitBoost(this.db, accountId, xpFuerPartie(karten, award.delta), this.kistenAn);
       if (xp > 0) {
         await this.db
           .update(s.account)
@@ -1789,6 +2064,11 @@ export class PartyRuntime {
     if (!party) throw notFound('partyNotRunning');
     return party;
   }
+}
+
+/** Endet hier eine Partie ohne einen einzigen Zug? Siehe `GameModule.nichtGespielt`. */
+function nichtGespielt(party: LiveParty): boolean {
+  return party.module.nichtGespielt?.(party.state) === true;
 }
 
 /** Spielt in diesem Spiel nie ein Bot für einen Menschen? Siehe `GameMeta.ohneBotVertretung`. */

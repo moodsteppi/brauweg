@@ -72,6 +72,7 @@ export default {
   'browort.ui.clan.fuerDenClan': 'One word for the whole clan',
   'browort.ui.clan.serieAria': 'Clan word streak {n}',
   'browort.ui.clan.ohneClan': 'The clan word is for clans only. Join one or start your own.',
+  'browort.ui.clan.ladefehler': "The clan word can't be loaded right now.",
   'browort.ui.clan.sucht': '{name} is picking the word.',
   'browort.ui.clan.jemand': 'Someone',
   'browort.ui.clan.spaetestens': 'Starts at {uhr}:00 at the latest - if nothing comes by then, chance picks.',

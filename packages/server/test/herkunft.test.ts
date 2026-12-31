@@ -11,6 +11,10 @@
  *      Auswertung zu, nicht offen.
  *   4. Die Summen ueberleben das Konto: Wer sich loescht, nimmt die Kennung
  *      mit, aber keine schon gezaehlte Runde.
+ *   5. Wer sich gleich mit Mail registriert (oder mit Apple/Google, siehe
+ *      anmeldung-anbieter.test.ts), zaehlt als `direktkonten` — getrennt von
+ *      den Gastkonten, mit derselben Pruefung und Tagesgrenze, und eine
+ *      einmal gesetzte Kennung wird nie ueberschrieben.
  */
 
 import { test } from 'node:test';
@@ -26,6 +30,7 @@ import {
   KENNUNGEN_JE_TAG,
   auswertung,
   besuchZaehlen,
+  direktkontoZaehlen,
   gastkontoZaehlen,
   normalisiereKennung,
 } from '../src/herkunft.js';
@@ -113,6 +118,105 @@ test('ein kaputter Werbelink sperrt niemanden aus', async (t) => {
   // Ohne Feld wie bisher.
   const ohne = await app.inject({ method: 'POST', url: '/api/auth/gast', payload: { name: 'Zweiter' } });
   assert.equal(ohne.statusCode, 200);
+});
+
+const REGISTRIERUNG = {
+  email: 'direkt@example.org',
+  password: 'lang-genug-1234',
+  displayName: 'Direktkunde',
+  birthday: '1990-06-15',
+};
+
+test('Registrierung mit Mail: die Kennung haengt am Konto und zaehlt als Direktkonto', async (t) => {
+  const { ctx, app } = await aufbau(t);
+  await besuchZaehlen(ctx.db, 'bio-ig-1216-20');
+
+  const antwort = await app.inject({
+    method: 'POST',
+    url: '/api/auth/register',
+    payload: { ...REGISTRIERUNG, herkunft: 'BIO-IG-1216-20' },
+  });
+  assert.equal(antwort.statusCode, 201, antwort.body);
+  const [konto] = await ctx.db
+    .select()
+    .from(s.account)
+    .where(eq(s.account.email, REGISTRIERUNG.email));
+  assert.equal(konto?.herkunft, 'bio-ig-1216-20', 'normalisiert, wie beim Gast');
+
+  const [summe] = await auswertung(ctx.db);
+  assert.equal(summe?.besuche, 1);
+  assert.equal(summe?.direktkonten, 1);
+  assert.equal(summe?.gastkonten, 0, 'kein Gastkonto — die alte Spalte behaelt ihre Bedeutung');
+  assert.equal(summe?.tage[0]?.direktkonten, 1, 'auch je Tag');
+
+  // Ueber die Leitung, wie der bro-server sie liest.
+  const ausgabe = await app.inject({
+    method: 'GET',
+    url: '/api/herkunft/auswertung',
+    headers: { 'x-herkunft-schluessel': SCHLUESSEL },
+  });
+  const [gelesen] = (ausgabe.json() as { kennungen: { direktkonten: number }[] }).kennungen;
+  assert.equal(gelesen?.direktkonten, 1);
+});
+
+test('Registrierung mit kaputter oder ohne Kennung: Konto entsteht, nichts zaehlt', async (t) => {
+  const { ctx, app } = await aufbau(t);
+  const kaputt = await app.inject({
+    method: 'POST',
+    url: '/api/auth/register',
+    payload: { ...REGISTRIERUNG, herkunft: 'nicht gültig!' },
+  });
+  assert.equal(kaputt.statusCode, 201, kaputt.body);
+  const [konto] = await ctx.db
+    .select()
+    .from(s.account)
+    .where(eq(s.account.email, REGISTRIERUNG.email));
+  assert.equal(konto?.herkunft, null);
+
+  const ohne = await app.inject({
+    method: 'POST',
+    url: '/api/auth/register',
+    payload: { ...REGISTRIERUNG, email: 'ohne@example.org', displayName: 'Ohnekennung' },
+  });
+  assert.equal(ohne.statusCode, 201, ohne.body);
+  assert.deepEqual(await auswertung(ctx.db), []);
+});
+
+test('eine gesetzte Kennung wird nie ueberschrieben und nicht doppelt gezaehlt', async (t) => {
+  const { ctx } = await aufbau(t);
+  const gast = await gastKonto(ctx.auth, 'Erstkontakt');
+  assert.equal(await gastkontoZaehlen(ctx.db, gast.accountId, 'tiktok-1'), true);
+
+  assert.equal(await direktkontoZaehlen(ctx.db, gast.accountId, 'meta-1'), false);
+  assert.equal(await gastkontoZaehlen(ctx.db, gast.accountId, 'tiktok-1'), false);
+
+  const [konto] = await ctx.db.select().from(s.account).where(eq(s.account.id, gast.accountId));
+  assert.equal(konto?.herkunft, 'tiktok-1');
+  const summen = await auswertung(ctx.db);
+  assert.deepEqual(
+    summen.map((z) => [z.kennung, z.gastkonten, z.direktkonten]),
+    [['tiktok-1', 1, 0]],
+    'meta-1 taucht gar nicht erst auf',
+  );
+});
+
+test('die Tagesgrenze gilt auch fuer neue Konten', async (t) => {
+  const { ctx } = await aufbau(t);
+  const jetzt = new Date('2026-12-18T12:00:00Z');
+  for (let i = 0; i < KENNUNGEN_JE_TAG; i++) await besuchZaehlen(ctx.db, `k${i}`, jetzt);
+
+  const fremd = await gastKonto(ctx.auth, 'Zuviel');
+  assert.equal(await direktkontoZaehlen(ctx.db, fremd.accountId, 'eine-zu-viel', jetzt), false);
+  const gast = await gastKonto(ctx.auth, 'Zuvielgast');
+  assert.equal(await gastkontoZaehlen(ctx.db, gast.accountId, 'eine-zu-viel', jetzt), false);
+  for (const id of [fremd.accountId, gast.accountId]) {
+    const [konto] = await ctx.db.select().from(s.account).where(eq(s.account.id, id));
+    assert.equal(konto?.herkunft, null, 'nicht am Konto, was nicht gezaehlt wird');
+  }
+
+  const bekannt = await gastKonto(ctx.auth, 'Bekannt');
+  assert.equal(await direktkontoZaehlen(ctx.db, bekannt.accountId, 'k0', jetzt), true, 'bekannte zaehlen weiter');
+  assert.equal((await auswertung(ctx.db, { kennung: 'eine-zu-viel' })).length, 0);
 });
 
 test('mehr als die Tagesgrenze an neuen Kennungen wird verworfen, bekannte zaehlen weiter', async (t) => {

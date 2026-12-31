@@ -54,6 +54,32 @@ Ergebnis ist eine **Client-ID** (endet auf `.apps.googleusercontent.com`).
 Dieselbe ID gilt für staging und Produktion, weil beide Quellen eingetragen
 sind. Das **Client-Secret wird nicht gebraucht** — nirgends eintragen.
 
+### 1c. Zweiter OAuth-Client für die iOS-App (seit dem 21.12.2026)
+
+Im WKWebView der App lehnt Google jede Anmeldung ab („disallowed_useragent“).
+Die App öffnet deshalb ein Systemfenster (`ASWebAuthenticationSession`, also
+Safari) und braucht dafür einen **eigenen** Client vom Typ iOS — die Web-ID
+aus 1b geht dort nicht.
+
+**Clients → Client erstellen**, im selben Google-Projekt wie 1b:
+
+| Feld | Wert |
+|---|---|
+| Anwendungstyp | **iOS** |
+| Name | `BroweGGames iOS` |
+| Bundle-ID | `de.broweg.brauweg-spielen` (aus `apps/ios/project.yml`) |
+| App Store-ID, Team-ID | leer lassen (nur für Universal Links und App Check nötig) |
+
+Ergebnis ist wieder eine Client-ID auf `.apps.googleusercontent.com`. Ein
+Geheimnis gibt es bei diesem Typ nicht. Die Rücksprung-Adresse leitet die App
+selbst aus der ID ab (`com.googleusercontent.apps.<Anfang der ID>:/oauth2redirect`)
+— in der Konsole ist nichts weiter einzutragen.
+
+Die ID steht **nicht** im App-Build, sondern in Railway (`GOOGLE_IOS_CLIENT_ID`,
+Abschnitt 3). Der Server nennt sie der App unter `/api/auth/google/config`
+und nimmt ihre Tokens als zweite Zielgruppe an. Solange die Variable fehlt,
+zeigt die App keinen Google-Knopf — Apple steht trotzdem da.
+
 ---
 
 ## 2. Apple
@@ -134,6 +160,7 @@ In **beiden** Umgebungen (staging und production) des Server-Dienstes:
 | Variable | Wert | Pflicht |
 |---|---|---|
 | `GOOGLE_CLIENT_ID` | Client-ID aus 1b (`….apps.googleusercontent.com`) | für Google |
+| `GOOGLE_IOS_CLIENT_ID` | Client-ID aus 1c (iOS) | für Google in der iOS-App |
 | `APPLE_CLIENT_ID` | Services ID aus 2b (z. B. `de.brauweg-spielen.web`) | für Apple |
 | `APPLE_REDIRECT_URI` | nur setzen, wenn die Return-URL **nicht** `${PUBLIC_URL}/api/auth/apple/rueckweg` ist | nein |
 | `APPLE_DOMAIN_ASSOCIATION` | Inhalt der Nachweisdatei, falls Apple sie verlangt (2b) | nein |
@@ -156,8 +183,8 @@ sie an der Umgebung hängen.
 > Passwort mit deinem Google- oder Apple-Konto anmelden. Anbieter sind
 > Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland, bzw.
 > Apple Distribution International Ltd., Hollyhill Industrial Estate,
-> Hollyhill, Cork, Irland. Beim Öffnen der Anmeldeseite lädt dein Browser das
-> Anmeldeskript des Anbieters; dabei erfährt der Anbieter deine IP-Adresse.
+> Hollyhill, Cork, Irland. Erst wenn du auf den Knopf eines Anbieters tippst,
+> lädt dein Browser dessen Anmeldeskript; dabei erfährt er deine IP-Adresse.
 > Meldest du dich an, übermittelt uns der Anbieter eine Kennung deines Kontos,
 > deine E-Mail-Adresse (bei Apple auf Wunsch eine Weiterleitungsadresse) und
 > — nur beim ersten Mal — deinen Vornamen, den wir als Vorschlag für deinen
@@ -177,7 +204,12 @@ gehören also in den Text oben, nicht in die Tabelle.
 
 1. Variablen setzen, Deploy abwarten.
 2. `https://staging.brauweg-spielen.de` in einem privaten Fenster öffnen:
-   Beide Knöpfe müssen unter dem Anmeldeformular stehen.
+   Beide Knöpfe müssen auf dem Anmeldeschirm stehen, und im Netzwerk-Reiter
+   darf noch **nichts** von `accounts.google.com` oder `appleid.cdn-apple.com`
+   auftauchen. Die Skripte kommen erst beim Tippen (Zwei-Klick, seit dem
+   24.12.2026). Google braucht deshalb zwei Tipps: Der erste lädt, der zweite
+   öffnet den Dialog. Apple öffnet meist beim ersten; blockiert der Browser das
+   Fenster, bittet die Seite um einen zweiten Tipp.
 3. Mit Apple anmelden → Popup → „E-Mail-Adresse verbergen“ wählen → es
    folgt die Frage nach dem Geburtstag (dieselbe Altersgrenze wie beim
    Registrieren; unter 18 kommt die Absage, und es entsteht kein Konto) →
@@ -201,11 +233,15 @@ passt nicht zur Adresse im Browser.
 
 ## 6. Was bewusst nicht gebaut ist
 
-- **In der iOS-App gibt es die Knöpfe nicht.** Google lehnt eingebettete
-  WebViews ab, Apples Web-Popup kommt dort nicht zuverlässig zurück. Für die
-  App bräuchte es die nativen Wege (AuthenticationServices bzw. Googles
-  iOS-SDK) — und dann gilt App-Store-Regel 4.8: Wer Google anbietet, muss
-  Apple mit anbieten.
+- **In der iOS-App laufen beide Knöpfe über die Hülle, nicht übers Web.**
+  Google lehnt eingebettete WebViews ab, Apples Web-Popup kommt dort nicht
+  zuverlässig zurück. Apple kommt deshalb aus dem Systemdialog
+  (`AppleAnmeldung.swift`), Google seit dem 21.12.2026 aus einem
+  Systemfenster mit OAuth-Code und PKCE (`GoogleAnmeldung.swift`, bewusst
+  ohne Googles SDK). Google erscheint dort nur, wenn die Hülle es meldet
+  (`BRAUWEG_APP.google`) und `GOOGLE_IOS_CLIENT_ID` gesetzt ist; Apple steht
+  immer daneben — App-Store-Regel 4.8. Ältere App-Builds zeigen weiter nur
+  Apple. In der Android-App gibt es Google noch nicht.
 - **Kein Widerruf bei Apple beim Trennen oder Löschen.** Dafür bräuchte es
   den .p8-Schlüssel (siehe 2b). Wer Brauweg ganz aus seiner Apple-ID lösen
   will, tut das unter appleid.apple.com → „Mit Apple anmelden“.
@@ -219,4 +255,7 @@ passt nicht zur Adresse im Browser.
   eindeutig über (Anbieter, `sub`).
 - Routen: `packages/server/src/http/anbieter-routen.ts`.
 - Client: `packages/client/src/anmeldung/` — Knöpfe, Skript-Nachladen,
-  Abschnitt in den Einstellungen.
+  Abschnitt in den Einstellungen; die Absprachen mit der iOS-Hülle in
+  `apple-nativ.ts` und `google-nativ.ts`.
+- iOS-Hülle: `apps/ios/Brauweg/AppleAnmeldung.swift`, `GoogleAnmeldung.swift`,
+  verdrahtet über `Bruecke.swift` und `Huelle.swift`.

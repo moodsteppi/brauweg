@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ArtiPrivat, Privat, Spieler } from '@brauweg/broremote-kern';
+import { TanksPartie } from './partie';
+import { REGELN } from './regeln';
 import TanksArena, { type EingabeEmpfang } from './TanksArena';
 
 // Rauchtest mit der echten Partie: jsdom hat keinen 2D-Kontext, also läuft alles außer dem Zeichnen.
@@ -63,6 +65,16 @@ it('pausiert, wenn der Bro am Zug fehlt, und spielt auf Wunsch ohne ihn weiter b
   expect(letzte(anderer).gewonnen).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Revanche vorbereiten' }));
   expect(zurLobby).toHaveBeenCalled();
+});
+
+it('nennt nach der Rundengrenze die Rundenzahl aus den Regeln', () => {
+  const schritt = TanksPartie.prototype.schritt;
+  // Niemand schießt: Die Züge laufen ab, bis die Grenze entscheidet. Gerafft, sonst wären es Minuten Spielzeit.
+  const raffer = vi.spyOn(TanksPartie.prototype, 'schritt').mockImplementation(function (this: TanksPartie) { for (let i = 0; i < 200; i++) schritt.call(this); });
+  try {
+    aufbauen(); laufen(20_000);
+    expect(screen.getByText(`Nach ${REGELN.rundenMax} Runden entscheiden Lebenspunkte, dann Schaden.`)).toBeInTheDocument();
+  } finally { raffer.mockRestore(); }
 });
 
 it('Bots warten mit dem Schuss während einer Pause und feuern danach selbst', () => {

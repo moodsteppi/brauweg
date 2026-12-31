@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { t } from './i18n';
+
 /**
  * Ein Passwortfeld mit Auge zum Anzeigen (Tom, 01.12.2026: „bei Anmelden und
  * Account erstellen sich das Passwort anzeigen können"). Am Handy tippt man
@@ -18,7 +20,7 @@ export function PasswortFeld(
         type="button"
         className="passwort-auge"
         onClick={() => setSichtbar((s) => !s)}
-        aria-label={sichtbar ? 'Zeichen verbergen' : 'Zeichen anzeigen'}
+        aria-label={t(sichtbar ? 'passwort.verbergen' : 'passwort.anzeigen')}
         aria-pressed={sichtbar}
       >
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -107,14 +107,15 @@ test('Der Tages-Deal ist fuer alle gleich, ein Viertel billiger und wechselt mit
   assert.ok(DEAL_KANDIDATEN.includes(a.stueck));
   assert.equal(a.preis, Math.floor((a.stueck.preis.gems * (100 - DEAL_RABATT)) / 100));
   const woche = new Set(Array.from({ length: 14 }, (_, i) => dealHeute(new Date(Date.UTC(2026, 11, 1 + i, 11))).stueck.id));
-  assert.ok(woche.size > 3, 'zwei Wochen lang fast immer dasselbe Stueck');
+  // Seit dem 07.12.2026 gibt es nur zwei Skins zu kaufen (Lebkuchen, Astronaut) — beide muessen drankommen.
+  assert.equal(woche.size, DEAL_KANDIDATEN.length, 'zwei Wochen lang fast immer dasselbe Stueck');
 });
 
 test('Was schon gehoert, wird anteilig abgezogen', () => {
   const start = EDELSTEIN_PAKETE.find((p) => p.id === 'paket-start')!;
   assert.equal(preisFuer(start, new Set()), 199);
-  // Luisa (skin-lea) gehoert schon: es bleiben die Muenzen, 100 von 350 Edelsteinen Wert.
-  assert.equal(preisFuer(start, new Set(['skin-lea'])), Math.ceil((199 * 100) / 350));
+  // Der Lebkuchen-Bro (300) gehoert schon: es bleiben die Muenzen, 100 von 400 Edelsteinen Wert.
+  assert.equal(preisFuer(start, new Set(['skin-lebkuchen'])), Math.ceil((199 * 100) / 400));
   const woche = WOCHEN_PAKETE[0]!;
   assert.equal(preisFuer(woche, new Set(woche.stuecke)), null, 'ganz besessen ohne Muenzen: nichts mehr zu holen');
 });
@@ -129,7 +130,7 @@ test('Das Startpaket kostet Edelsteine, bringt Skin und Muenzen und geht nur ein
     await gutschreiben(ctx.db, accountId, 'gems', 250);
     const kauf = await angebotKaufen(ctx.db, accountId, 'paket-start', ADVENT);
     assert.equal(kauf.bezahlt, 199);
-    assert.deepEqual(kauf.stuecke, ['skin-lea']);
+    assert.deepEqual(kauf.stuecke, ['skin-lebkuchen']);
     assert.deepEqual(kauf.stand, { coins: 1_500, gems: 51, broJetons: 1000 });
 
     const ansicht = await angeboteFuer(ctx.db, accountId, ADVENT);

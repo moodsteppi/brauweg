@@ -55,12 +55,12 @@
 .truhe-oeffnung:not(.ist-zu) .truhe-betrag { animation: truhe-zahl 380ms cubic-bezier(.2, 1.8, .4, 1) calc(var(--verzoegerung) + 1.2s) both; }
 
 .truhe-unten { position: absolute; left: 0; right: 0; bottom: max(26px, calc(env(safe-area-inset-bottom) + 14px)); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.truhe-oeffnung .truhe-weiter { min-height: 52px; min-width: min(260px, 80vw); padding: 12px 24px; border: 1px solid #ffdb7b; border-bottom: 4px solid #b98424; border-radius: 16px; background: linear-gradient(#ffda6d, #f4ba31); color: #13213e; font: 900 18px/1.2 'Nunito Variable', sans-serif; cursor: pointer; box-shadow: 0 8px 25px #030a1e66; }
-.truhe-oeffnung .truhe-weiter[aria-disabled="true"] { cursor: default; background: #1c3054cc; color: #b6c4df; border-color: #364d73; box-shadow: none; }
+.truhe-oeffnung .truhe-weiter { min-height: 52px; min-width: min(260px, 80vw); padding: 4px 18px; border: 10px solid transparent; border-image: url('/start/gruppe/knopf-gold.webp') 48 fill / 10px / 0 stretch; background: none; color: #3a2208; font: 400 21px/1.2 'Lilita One', sans-serif; text-shadow: 0 1px 0 #fff0c399; cursor: pointer; }
+.truhe-oeffnung .truhe-weiter[aria-disabled="true"] { cursor: default; border-image-source: url('/hub/menue-knopf-holz.webp'); border-image-slice: 40 fill; color: #e8d4b0; text-shadow: none; }
 .truhe-oeffnung .truhe-weiter:focus-visible { outline: 3px solid #fff1bb; outline-offset: 5px; }
 .truhe-oeffnung .truhe-weiter:active:not([aria-disabled="true"]) { transform: translateY(2px); }
 .truhe-oeffnung.ist-zu .truhe-weiter { animation: truhe-atmen 1.6s ease-in-out infinite; }
-.truhe-hinweis { min-height: 18px; margin: 0; color: #acbad7; font-size: 13px; text-shadow: 0 1px 4px #000; }
+.truhe-hinweis { min-height: 18px; margin: 0; color: #e0caa4; font-size: 13px; text-shadow: 0 1px 4px #000; }
 .truhe-ansage { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .truhe-oeffnung.ist-ersatz:not(.ist-zu) .truhe-ersatz { animation: truhe-ersatz-heben 1s ease-in-out both; }
 

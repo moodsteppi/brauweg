@@ -75,6 +75,27 @@ describe('BroTanks-Handy', () => {
     expect(senden.mock.calls.filter(c => c[0].art !== 'reset')).toEqual([]);
   });
 
+  it('nimmt dem Browser die Tasten nur im eigenen Zug und nie, wenn ein Knopf oder Regler den Fokus hat', () => {
+    const senden = vi.fn();
+    const TASTEN = [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'];
+    // fireEvent meldet false, sobald jemand preventDefault gerufen hat.
+    const frei = (ziel: Element | Window): string[] => TASTEN.filter(key => fireEvent.keyDown(ziel, { key }));
+    const { rerender } = render(<ZielController arti={arti({ amZug: false, inZuegen: 1 })} senden={senden} />);
+    expect(frei(window)).toEqual(TASTEN);
+    fireEvent.keyDown(window, { key: 'e' });
+    expect(within(screen.getByRole('group', { name: 'Waffe wählen' })).getByText('Heringsfächer')).toBeInTheDocument();
+    rerender(<ZielController arti={arti({ zug: 4 })} senden={senden} />);
+    act(() => { vi.advanceTimersByTime(TAKT_MS * 2); });
+    senden.mockClear();
+    expect(frei(screen.getByRole('button', { name: 'Nächste Waffe' }))).toEqual(TASTEN);
+    expect(frei(screen.getByLabelText('Winkel'))).toEqual(TASTEN);
+    act(() => { vi.advanceTimersByTime(TAKT_MS * 2); });
+    expect(senden).not.toHaveBeenCalled();
+    // Leertaste zuletzt: Der Schuss beendet den aktiven Zug.
+    expect([...TASTEN].reverse().filter(key => fireEvent.keyDown(window, { key }))).toEqual([]);
+    expect(senden.mock.calls.filter(c => c[0].art === 'feuer')).toHaveLength(1);
+  });
+
   it('übernimmt bei Zugbeginn Winkel und Stärke vom Gastgeber und behält die vorgewählte Waffe', () => {
     const senden = vi.fn();
     const { rerender } = render(<ZielController arti={arti({ amZug: false, zug: 4, inZuegen: 1, winkel: 30, staerke: 20 })} senden={senden} />);

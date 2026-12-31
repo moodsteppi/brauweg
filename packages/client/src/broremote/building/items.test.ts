@@ -2,12 +2,13 @@
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import type { RigidBody, World } from '@dimforge/rapier2d-compat';
 import { FAHIGKEITEN, FORMEN, type BauItem, type BauZauber } from '@brauweg/building-kern';
+import { setzeSprachwahl } from '../../i18n';
 import { BauPartie, ladeBauphysik } from './partie';
 import { bauPrivat } from './privateSicht';
 let r: Awaited<ReturnType<typeof ladeBauphysik>>;
 const offen: BauPartie[] = [];
 beforeAll(async () => { r = await ladeBauphysik(); });
-afterEach(() => { offen.splice(0).forEach(p => p.freigeben()); });
+afterEach(() => { offen.splice(0).forEach(p => p.freigeben()); setzeSprachwahl('de'); });
 const schritte = (p: BauPartie, n: number): void => { for (let i = 0; i < n; i++) p.schritt(); };
 function partie(anzahl = 2, seed = 217): BauPartie {
   const p = new BauPartie(r, Array.from({ length: anzahl }, (_, i) => ({ id: String(i), name: `Spieler ${i}`, farbe: '#79e3c9' })), 'rennen', seed);
@@ -69,6 +70,19 @@ it.each(['schwere', 'eis'] as const)('%s trifft nur das gewählte nächste Baute
   const s = bahn(p, 1).steine.find((_, i) => p.sicht().bahnen[1].steine[i][eigenschaft])!;
   if (art === 'eis') expect(s.koerper.collider(0).friction()).toBeLessThan(.02);
   else expect(s.koerper.collider(0).density()).toBe(3);
+});
+
+it('meldet Items, Treffer und das Rundenende in der Sprache des Geräts', () => {
+  setzeSprachwahl('en');
+  const p = partie(), hinweis = (i = 0): string => p.sicht().bahnen[i].zauberHinweis;
+  fund(p, 'anker'); nutzen(p); expect(hinweis()).toBe('Tower Anchor is protecting your tower');
+  fund(p, 'stein'); nutzen(p); expect(hinweis()).toBe('Stone Seal is protecting your next piece');
+  fund(p, 'eis'); nutzen(p, 0, '1');
+  expect([hinweis(0), hinweis(1)]).toEqual(['Black Ice hits Spieler 1', 'Spieler 0: Black Ice on your next piece']);
+  const steg = fund(p, 'plattform'); nutzen(p); p.eingabe('0', { art: 'plattform', item: steg.nummer, schritt: 'platzieren' });
+  expect(hinweis()).toBe('Cloud Deck placed');
+  schritte(p, 740); expect(hinweis(1)).toMatch(/^Picked up .+!$/);
+  p.aufgeben('1'); schritte(p, 1); expect(p.sicht().grund).toBe('Last tower standing.');
 });
 
 it('Steinsiegel verändert erst das nächste Teil und macht es bei Kontakt unbeweglich', () => {

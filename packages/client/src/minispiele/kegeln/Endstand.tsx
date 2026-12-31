@@ -5,6 +5,8 @@
  */
 import type { Bogen } from '@brauweg/game-kegeln/wertung';
 import { useEffect, useRef } from 'react';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { Zettel } from './Zettel';
 
 export interface EndPlatz { sitz: number; name: string; farbe: string; punkte: number; platz: number; verlassen?: boolean }
@@ -27,22 +29,22 @@ export function Endstand({ titel, untertitel, plaetze, boegen, durchgaenge, name
   useEffect(() => { kopf.current?.focus(); }, []);
   const rest = sortiert.slice(3);
   return (
-    <div className="kg-ergebnis kg-endstand" role="dialog" aria-modal="true" aria-label="Ergebnis">
+    <div className="kg-ergebnis kg-endstand" role="dialog" aria-modal="true" aria-label={t('kegeln.ende.ergebnis')}>
       {feiern && <div className="kg-konfetti" aria-hidden="true">{KONFETTI.map((k, i) => <i key={i} style={{ left: `${k.links}%`, animationDelay: `${k.verzug}s`, animationDuration: `${k.dauer}s`, background: k.farbe }} />)}</div>}
-      <small>SPIEL VORBEI</small>
+      <small>{t('kegeln.ende.kopf')}</small>
       <h2 ref={kopf} tabIndex={-1}>{titel}</h2>
       {untertitel && <p className="kg-end-unter">{untertitel}</p>}
       {hinweis && <p className="kg-rekord">{hinweis}</p>}
       {stufen.length > 0 && <div className={`kg-treppe ist-${stufen.length}`}>
         {stufen.map((p) => (
           <div key={p.sitz} className={`kg-stufe platz-${p.platz}`}>
-            <span className="kg-stufe-name"><i style={{ background: p.farbe }} />{p.name}{p.verlassen ? ' (gegangen)' : ''}</span>
+            <span className="kg-stufe-name"><i style={{ background: p.farbe }} />{p.verlassen ? tf('kegeln.ende.gegangen', { name: p.name }) : p.name}</span>
             <strong>{p.punkte}</strong>
             <div className="kg-stufe-sockel"><b>{p.platz}</b></div>
           </div>
         ))}
       </div>}
-      {rest.length > 0 && <ol className="kg-end-rest">{rest.map((p) => <li key={p.sitz}><b>{p.platz}.</b><i style={{ background: p.farbe }} />{p.name}{p.verlassen ? ' (gegangen)' : ''}<strong>{p.punkte}</strong></li>)}</ol>}
+      {rest.length > 0 && <ol className="kg-end-rest">{rest.map((p) => <li key={p.sitz}><b>{p.platz}.</b><i style={{ background: p.farbe }} />{p.verlassen ? tf('kegeln.ende.gegangen', { name: p.name }) : p.name}<strong>{p.punkte}</strong></li>)}</ol>}
       <div className="kg-zettel-scroll"><Zettel namen={namen} farben={farben} boegen={boegen} durchgaenge={durchgaenge} amZug={null} kompakt /></div>
       <div className="kg-zeile">{kinder}</div>
     </div>

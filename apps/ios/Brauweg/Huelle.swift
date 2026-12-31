@@ -141,7 +141,10 @@ enum Huelle {
             "  if (location.protocol !== '\(schema):') return;",
             // `apple: true`: Diese Huelle kann „Mit Apple anmelden" nativ
             // (AppleAnmeldung.swift); der Client zeigt den Knopf nur dann.
-            "  window.BRAUWEG_APP = { apiBase: \(jsText(apiBasis)), plattform: 'ios', push: \(push ? "true" : "false"), apple: true };",
+            // `google: true`: dasselbe fuer Google im Systemfenster
+            // (GoogleAnmeldung.swift) — der Knopf braucht zusaetzlich die
+            // iOS-Client-ID vom Server.
+            "  window.BRAUWEG_APP = { apiBase: \(jsText(apiBasis)), plattform: 'ios', push: \(push ? "true" : "false"), apple: true, google: true };",
             "  var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(Bruecke.name);",
             "  if (!h) return;",
             "  function senden(art, daten) {",
@@ -156,7 +159,8 @@ enum Huelle {
             // gehen durch, damit kein fremdes Objekt in die Bruecke wandert.
             "    rumpeln: function (d) { d = d || {}; senden('rumpeln', { dauerMs: d.dauerMs, staerke: d.staerke }); },",
             "    pushErlauben: function () { senden('pushErlauben', null); },",
-            "    appleAnmelden: function (nonce) { senden('appleAnmelden', String(nonce)); }",
+            "    appleAnmelden: function (nonce) { senden('appleAnmelden', String(nonce)); },",
+            "    googleAnmelden: function (clientId, nonce) { senden('googleAnmelden', { clientId: String(clientId), nonce: String(nonce) }); }",
             "  };",
             "  window.BroRemoteNativ = function (daten) { senden('broremote', daten); };",
             // defineProperty statt Zuweisung: `wakeLock` ist in neueren WebKits
@@ -234,6 +238,28 @@ enum Huelle {
         return [
             "(function () {",
             "  window.dispatchEvent(new CustomEvent('\(appleEreignis)', { detail: \(detail) }));",
+            "})();",
+        ].joined(separator: "\n")
+    }
+
+    /// Antwort auf `BrauwegNativ.googleAnmelden(clientId, nonce)`:
+    /// `detail = {idToken}` oder `{fehler: 'abgebrochen' | 'fehlgeschlagen'}`.
+    static let googleEreignis = "brauweg:google-anmeldung"
+
+    /// Meldet dem Client das Ergebnis der Google-Anmeldung (packages/client/src/anmeldung/google-nativ.ts).
+    static func googleSkript(_ ergebnis: GoogleAnmeldung.Ergebnis) -> String {
+        let detail: String
+        switch ergebnis {
+        case let .token(idToken):
+            detail = "{ idToken: \(jsText(idToken)) }"
+        case .abgebrochen:
+            detail = "{ fehler: 'abgebrochen' }"
+        case .fehlgeschlagen:
+            detail = "{ fehler: 'fehlgeschlagen' }"
+        }
+        return [
+            "(function () {",
+            "  window.dispatchEvent(new CustomEvent('\(googleEreignis)', { detail: \(detail) }));",
             "})();",
         ].joined(separator: "\n")
     }

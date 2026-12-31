@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setzeSprachwahl } from '../../i18n';
 import { ansage, buehnenZeit, istSplit, phaseZu, physikZeit, ZEITLUPE } from './abspiel';
+
+afterEach(() => setzeSprachwahl('de'));
 
 describe('Abspielen eines Wurfs', () => {
   const plan = { start: 1, ankunft: 2.2 };
@@ -38,5 +41,18 @@ describe('Abspielen eines Wurfs', () => {
     expect(istSplit((1 << 0) | (1 << 9))).toBe(false);
     expect(istSplit((1 << 6) | (1 << 7))).toBe(false);
     expect(ansage(0x3ff, 0x3ff & ~((1 << 6) | (1 << 9)), true, false).text).toBe('8 · Split!');
+  });
+
+  it.each([
+    ['de', 'Rinne …', 'Daneben', '1 Kegel', '3 Kegel'],
+    ['en', 'Gutter …', 'Missed', '1 pin', '3 pins'],
+  ] as const)('sagt den Wurf in der gewählten Sprache an (%s)', (sprache, rinne, daneben, einer, drei) => {
+    setzeSprachwahl(sprache);
+    expect([
+      ansage(0x3ff, 0, true, true).text,
+      ansage(0x3ff, 0, true, false).text,
+      ansage(0b1111, 0b1, false, false).text,
+      ansage(0b1111, 0b111, false, false).text,
+    ]).toEqual([rinne, daneben, einer, drei]);
   });
 });

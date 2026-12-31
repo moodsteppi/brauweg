@@ -26,6 +26,14 @@ Seite nachgesehen, nicht der Sammlung geglaubt, in der sie stehen.
 | Impact Sounds | <https://kenney.nl/assets/impact-sounds> | CC0 | Tafelrunde-Kampf: Hieb, Fernschuss, Schild, Wucht, Fallen |
 | RPG Audio | <https://kenney.nl/assets/rpg-audio> | CC0 | Tafelrunde-Kampf: Klinge, allgemeiner Fähigkeitston |
 
+### Fangjagd
+
+Eine eigene Tonspur aus Aufnahmen, die ihre Sammlungen als CC0 führen (`public/klang/fangjagd/aufnahmen.mp3`, 48 kbit/s, 32 kHz). Herkunft je Stück, und was vor der Produktion noch einzeln nachzusehen ist:
+[schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); wie sie gebaut wird und was gerechnet bleibt: [SCHUHKARTON.md](SCHUHKARTON.md), „Klang“.
+
+**Nicht CC0:** `public/klang/fangjagd/tanzlied.mp3`, das Lied zum Tanz des Churros, ist die Tonspur eines Videos, das der Auftraggeber geliefert hat. Er hat am 31.12.2026 bestätigt, dass sie verwendet werden darf; die Genehmigung selbst liegt nicht im Repo.
+Näheres in [SCHUHKARTON.md](SCHUHKARTON.md), „Das Tanzlied“.
+
 ### Musik — OpenGameArt
 
 | Datei | Stück | Urheber | Woher | Lizenz |
@@ -196,6 +204,15 @@ etwas einzustellen.
 Wer sie zurückholen will, braucht drei Dinge: ein Feld `vibration` in
 `Einstellungen`, ein `vibriere()` neben `spiele()`, und Aufrufe in
 `tisch/klangtisch.ts` bei „am Zug" und „abgelehnt" — mehr wäre Zappeln.
+
+### Kartrennen — selbst gerechnet
+
+Das Kartrennen lädt keine einzige Datei: Motoren, Einzelklänge, Hintergrund
+und die zehn Musikstücke (zwei je Welt) entstehen per WebAudio-Synthese in
+`minispiele/kart/klang*.ts`, selbst komponiert. Es gibt also keine
+Lizenzfrage und kein Gewicht im iOS-Bundle. Das gilt auch für Countdown,
+Rundenansagen, Zielfanfaren und Hupen (seit dem 09.12.2026). Einzelheiten
+stehen in `docs/KART-PLAN.md`, Abschnitt 12.
 
 ## Wo etwas dazukommt
 

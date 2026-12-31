@@ -65,7 +65,8 @@ function mauer(partie: FillerPartie, sitz: number, nr = 0): FillerPartie {
 describe('Extreme gross: Aufbau', () => {
   it('spielt auf 12 x 11 mit zwanzig Mauern je Spieler', () => {
     assert.deepEqual(filler.validateConfig(EXTREME, 2, 1), []);
-    const partie = filler.createParty({ config: EXTREME, seats: 2, seed: 7, seedHex: SAAT } as never);
+    // Letzte Ziffer gerade: Sitz 0 faengt an, Sitz 1 zieht nach (seit 07.12.2026 gelost).
+    const partie = filler.createParty({ config: EXTREME, seats: 2, seed: 7, seedHex: SAAT.slice(0, -1) + '8' } as never);
     assert.equal(partie.regeln.spalten, 12);
     assert.equal(partie.regeln.zeilen, 11);
     assert.equal(partie.feld.length, 132);

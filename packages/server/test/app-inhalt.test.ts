@@ -1,84 +1,71 @@
 /**
- * Rueckweg fuer die App: Partykiste ohne Trinkmodus, ohne neuen Build.
+ * Die App ist jugendfrei, die Webseite ab 18 (Tom, 27.12.2026).
  *
- * Robin hat entschieden, dass die Partykiste in der App MIT Trinkmodus
- * laeuft (23.09.2026). Lehnt Apple deshalb ab (1.4.3), soll ein Deploy mit
- * `APP_PARTYKISTE_TRINKMODUS=aus` genuegen. Geprueft wird: Vorgabe AUS
- * aendert nichts, eingeschaltet werden Tische aus der App gezaehmt, und an
- * einen auf der Webseite angelegten Trinktisch kommt aus der App niemand.
+ * In der App zählt die Partykiste Strafpunkte statt Schlücke und nimmt nur
+ * harmlose Texte, Poker gibt es dort nicht. Geprüft wird jeder Weg an einen
+ * Tisch: selbst aufmachen, beitreten, Mitspielersuche und Gruppe — und dass
+ * auf der Webseite alles bleibt, wie es ist.
  *
- * Seit dem 21.10.2026 steht die Partykiste in der App auf „Kommt bald"
- * (Emile). Der Rueckweg bleibt trotzdem geprueft — er wird gebraucht, sobald
- * sie zurueckkommt. Die Datei schaltet die Freigabe dafuer fuer ihre Dauer
- * selbst ein und danach wieder zurueck.
+ * Bis zum 27.12.2026 stand hier der „Rückweg“ über zwei Railway-Variablen,
+ * Vorgabe aus. Die Altersfreigabe im Store hängt daran, deshalb gilt es fest.
  */
 
-import { after, before, test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { GameId } from '@brauweg/game-api';
 
 import { APP_ORIGIN, buildApp } from '../src/http/app.js';
-import {
-  APP_INHALT_WIE_WEB,
-  FREIGABE,
-  type AppInhalt,
-  appInhaltAusUmgebung,
-  appRegeln,
-  taugtFuerApp,
-} from '../src/games/registry.js';
+import { appRegeln, freigabeAuf, taugtFuerApp } from '../src/games/registry.js';
 import { tableRules } from '../src/tables/service.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
+import { ECHTZEITSPIELE, umfangAusUmgebung, type Umfang } from '../src/umfang.js';
+import * as schema from '../src/db/schema.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 const PARTY = 'partykiste' as GameId;
-const ZAHM: AppInhalt = { trinkmodusAus: true, haerteMax: 2 };
+const POKER = 'easypoker' as GameId;
 
-const freigabe = FREIGABE as Record<string, { web: string; app: string } | undefined>;
-const freigabeVorher = freigabe.partykiste;
-before(() => {
-  freigabe.partykiste = { web: 'spielbar', app: 'spielbar' };
-});
-after(() => {
-  freigabe.partykiste = freigabeVorher;
-});
-
-test('die Umgebung schaltet nur mit ausdruecklichen Werten', () => {
-  assert.deepEqual(appInhaltAusUmgebung({}), APP_INHALT_WIE_WEB);
-  assert.deepEqual(appInhaltAusUmgebung({ APP_PARTYKISTE_TRINKMODUS: 'an' }), APP_INHALT_WIE_WEB);
-  assert.deepEqual(appInhaltAusUmgebung({ APP_PARTYKISTE_HAERTE_MAX: '7' }), APP_INHALT_WIE_WEB);
-  assert.deepEqual(
-    appInhaltAusUmgebung({ APP_PARTYKISTE_TRINKMODUS: ' AUS ', APP_PARTYKISTE_HAERTE_MAX: '1' }),
-    { trinkmodusAus: true, haerteMax: 1 },
-  );
-});
-
-test('ohne Schalter bleibt jeder Regelsatz, wie er ist — auch ein fehlender', () => {
-  const derb = { trinkmodus: true, inhaltsHaerte: 3 };
-  assert.equal(appRegeln(PARTY, derb, APP_INHALT_WIE_WEB), derb);
-  assert.equal(appRegeln(PARTY, undefined, APP_INHALT_WIE_WEB), undefined);
-  assert.ok(taugtFuerApp(PARTY, derb, APP_INHALT_WIE_WEB));
-});
-
-test('eingeschaltet: Strafpunkte statt Schlucke, Textschaerfe gedeckelt, der Rest bleibt', () => {
-  const r = appRegeln(PARTY, { trinkmodus: true, inhaltsHaerte: 3, schluckFaktor: 2 }, ZAHM);
-  assert.deepEqual(r, { trinkmodus: false, inhaltsHaerte: 2, schluckFaktor: 2 });
+test('Strafpunkte statt Schlücke, nur harmlose Texte, der Rest bleibt', () => {
+  const r = appRegeln(PARTY, { trinkmodus: true, inhaltsHaerte: 3, schluckFaktor: 2 });
+  assert.deepEqual(r, { trinkmodus: false, inhaltsHaerte: 1, schluckFaktor: 2 });
 
   // Ohne Regelsatz gilt die Vorgabe des Moduls — die mit Trinkmodus.
-  const vorgabe = appRegeln(PARTY, undefined, ZAHM) as Record<string, unknown>;
+  const vorgabe = appRegeln(PARTY, undefined) as Record<string, unknown>;
   assert.equal(vorgabe.trinkmodus, false);
+  assert.equal(vorgabe.inhaltsHaerte, 1);
 
-  // Andere Spiele haben nichts zu zaehmen.
+  // Die Eskalation endet immer bei „derb“, egal welche Stufe eingestellt ist.
+  assert.deepEqual(
+    appRegeln(PARTY, { trinkmodus: false, inhaltsHaerte: 1, modus: 'eskalation', variante: 'eskalation' }),
+    { trinkmodus: false, inhaltsHaerte: 1, modus: 'turnier', variante: 'turnier' },
+  );
+
+  // Andere Spiele haben nichts zu zähmen.
   const doko = { irgendwas: 1 };
-  assert.equal(appRegeln('doppelkopf' as GameId, doko, ZAHM), doko);
+  assert.equal(appRegeln('doppelkopf' as GameId, doko), doko);
 
-  assert.ok(!taugtFuerApp(PARTY, { trinkmodus: true, inhaltsHaerte: 1 }, ZAHM));
-  assert.ok(!taugtFuerApp(PARTY, { trinkmodus: false, inhaltsHaerte: 3 }, ZAHM));
-  assert.ok(taugtFuerApp(PARTY, { trinkmodus: false, inhaltsHaerte: 2 }, ZAHM));
+  assert.ok(!taugtFuerApp(PARTY, { trinkmodus: true, inhaltsHaerte: 1 }));
+  assert.ok(!taugtFuerApp(PARTY, { trinkmodus: false, inhaltsHaerte: 2 }));
+  assert.ok(taugtFuerApp(PARTY, { trinkmodus: false, inhaltsHaerte: 1 }));
 });
 
-async function setup(appInhalt?: AppInhalt) {
+test('Poker: auf der Webseite spielbar, in keiner App — auch nicht hinter einem offenen Türchen', () => {
+  const umfang = {
+    alles: true,
+    frei: new Set<string>(),
+    kalender: { tueren: [{ tag: 9, spiel: 'easypoker' }], auchWeb: true, heute: () => '2027-01-02' },
+  } as unknown as Parameters<typeof freigabeAuf>[2];
+  assert.equal(freigabeAuf(POKER, 'web'), 'spielbar');
+  assert.equal(freigabeAuf(POKER, 'web', umfang), 'spielbar');
+  for (const plattform of ['app', 'android'] as const) {
+    assert.equal(freigabeAuf(POKER, plattform), 'aus');
+    assert.equal(freigabeAuf(POKER, plattform, umfang), 'aus');
+  }
+});
+
+async function setup(umfang?: Umfang) {
   const ctx = await createTestContext();
   await seedInvite(ctx.db);
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
@@ -87,8 +74,8 @@ async function setup(appInhalt?: AppInhalt) {
     runtime,
     auth: ctx.auth,
     cookieSecure: false,
+    ...(umfang ? { umfang } : {}),
     sessionTtlDays: 30,
-    ...(appInhalt ? { appInhalt } : {}),
   });
   const anna = await createVerifiedAccount(ctx, 'Anna');
   const ben = await createVerifiedAccount(ctx, 'Ben');
@@ -124,8 +111,8 @@ async function partyTisch(
   return res.json() as { id: string; joinCode: string };
 }
 
-test('eingeschaltet: ein Tisch aus der App zaehlt Strafpunkte, einer von der Webseite nicht', async (t) => {
-  const s = await setup(ZAHM);
+test('ein Tisch aus der App zaehlt Strafpunkte, einer von der Webseite nicht', async (t) => {
+  const s = await setup();
   t.after(() => s.close());
 
   const ausApp = await partyTisch(s, true);
@@ -134,8 +121,8 @@ test('eingeschaltet: ein Tisch aus der App zaehlt Strafpunkte, einer von der Web
   assert.equal((await tableRules(s.ctx.db, ausWeb.id)).trinkmodus, true);
 });
 
-test('eingeschaltet: an den Trinktisch der Webseite kommt aus der App niemand', async (t) => {
-  const s = await setup(ZAHM);
+test('an den Trinktisch der Webseite kommt aus der App niemand', async (t) => {
+  const s = await setup();
   t.after(() => s.close());
   const tisch = await partyTisch(s, false);
 
@@ -155,18 +142,115 @@ test('eingeschaltet: an den Trinktisch der Webseite kommt aus der App niemand', 
   assert.equal(ausWeb.statusCode, 200);
 });
 
-test('Vorgabe AUS: App und Webseite spielen an denselben Trinktischen', async (t) => {
+test('Gruppe: führt die Webseite und sitzt einer in der App, startet die jugendfreie Fassung', async (t) => {
   const s = await setup();
   t.after(() => s.close());
+  const ruf = async (wer: 'anna' | 'ben', ausApp: boolean, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => {
+    const res = await s.app.inject({ method, url, headers: await s[wer](ausApp), ...(payload ? { payload } : {}) });
+    assert.equal(res.statusCode, 200, `${url}: ${res.body}`);
+    return res.json();
+  };
+  const { code } = await ruf('anna', false, 'POST', '/api/gruppe/code');
+  await ruf('ben', true, 'POST', `/api/gruppe/beitreten/${code}`);
+  // Erst wählen, dann zusagen: Ein Spielwechsel hebt jede Zusage auf.
+  await ruf('anna', false, 'PUT', '/api/gruppe/modus', { spiel: 'partykiste', auffuellen: 'bots' });
+  await ruf('ben', true, 'POST', '/api/gruppe/bereit', { bereit: true });
+  await ruf('anna', false, 'POST', '/api/gruppe/start', { spiel: 'partykiste', auffuellen: 'bots' });
+  const stand = await ruf('anna', false, 'GET', '/api/gruppe');
+  const regeln = await tableRules(s.ctx.db, stand.gruppe.tisch.id);
+  assert.equal(regeln.trinkmodus, false);
+  assert.equal(regeln.inhaltsHaerte, 1);
 
-  const ausApp = await partyTisch(s, true);
-  assert.equal((await tableRules(s.ctx.db, ausApp.id)).trinkmodus, true);
-
-  const tisch = await partyTisch(s, false);
-  const beitritt = await s.app.inject({
-    method: 'POST',
-    url: `/api/tables/code/${tisch.joinCode}/join`,
-    headers: await s.ben(true),
+  // Poker geht in dieser Gruppe gar nicht, statt Ben an einen Tisch zu schicken, der ihn abweist.
+  await ruf('ben', true, 'POST', '/api/gruppe/bereit', { bereit: true });
+  const poker = await s.app.inject({
+    method: 'POST', url: '/api/gruppe/start', headers: await s.anna(false), payload: { spiel: 'easypoker', auffuellen: 'bots' },
   });
-  assert.equal(beitritt.statusCode, 200);
+  assert.equal(poker.statusCode, 404, poker.body);
+});
+
+test('/api/me nennt der App, was es dort nicht gibt', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  const me = async (ausApp: boolean) =>
+    (await s.app.inject({ method: 'GET', url: '/api/me', headers: await s.anna(ausApp) })).json() as { nichtHier: string[] };
+  assert.ok((await me(true)).nichtHier.includes('easypoker'));
+  assert.ok(!(await me(false)).nichtHier.includes('easypoker'));
+  assert.ok(!(await me(true)).nichtHier.includes('partykiste'));
+});
+
+test('Schuhkarton: in der Produktion nur auf der Webseite, auf staging auch in der App', async (t) => {
+  assert.ok(ECHTZEITSPIELE.includes('schuhkarton'));
+  const nichtHier = async (umfang: Umfang | undefined, ausApp: boolean, origin?: string): Promise<string[]> => {
+    const s = await setup(umfang);
+    t.after(() => s.close());
+    const kopf = { ...(await s.anna(ausApp)), ...(origin ? { origin } : {}) };
+    return ((await s.app.inject({ method: 'GET', url: '/api/me', headers: kopf })).json() as { nichtHier: string[] }).nichtHier;
+  };
+  const { umfang } = umfangAusUmgebung('doppelkopf,schuhkarton', ['doppelkopf']);
+  assert.ok((await nichtHier(umfang, true)).includes('schuhkarton'));
+  assert.ok((await nichtHier(umfang, true, 'https://appassets.androidplatform.net')).includes('schuhkarton'));
+  assert.ok(!(await nichtHier(umfang, false)).includes('schuhkarton'));
+  assert.ok(!(await nichtHier(undefined, true)).includes('schuhkarton'));
+});
+
+test('Kart-Teile: in der App weder im Regal noch zu kaufen, auf der Webseite wie bisher', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  const web = await s.anna(false);
+  const teile = async (headers: Record<string, string>) =>
+    ((await s.app.inject({ method: 'GET', url: '/api/shop', headers })).json() as { tischware: { id: string; art: string }[] })
+      .tischware.filter((w) => w.art === 'kartteil')
+      .map((w) => w.id);
+  const kaufen = (headers: Record<string, string>) =>
+    s.app.inject({ method: 'POST', url: '/api/shop/kartteil-goldfelge/buy', headers });
+  const muenzen = async () =>
+    ((await s.app.inject({ method: 'GET', url: '/api/me', headers: web })).json() as { coins: number }).coins;
+
+  await s.ctx.db.update(schema.account).set({ coins: 500 });
+  for (const origin of [APP_ORIGIN, 'https://appassets.androidplatform.net']) {
+    const kopf = { ...(await s.anna(true)), origin };
+    assert.deepEqual(await teile(kopf), [], origin);
+    const antwort = await kaufen(kopf);
+    assert.equal(antwort.statusCode, 404, antwort.body);
+  }
+  assert.equal(await muenzen(), 500);
+
+  assert.ok((await teile(web)).includes('kartteil-goldfelge'));
+  const gekauft = await kaufen(web);
+  assert.equal(gekauft.statusCode, 200, gekauft.body);
+  assert.equal(await muenzen(), 50);
+});
+
+test('BroJetons: in der App weder im Regal noch zu kaufen, auf der Webseite wie bisher', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  const APPS = [APP_ORIGIN, 'https://appassets.androidplatform.net'];
+  const web = await s.anna(false);
+  const stand = async () => {
+    const me = await s.app.inject({ method: 'GET', url: '/api/me', headers: web });
+    const { coins, broJetons } = me.json() as { coins: number; broJetons: number };
+    return { coins, broJetons };
+  };
+  const kaufen = (headers: Record<string, string>) =>
+    s.app.inject({ method: 'POST', url: '/api/shop/pakete/brojetons-klein/buy', headers });
+  const regal = async (headers: Record<string, string>) =>
+    ((await s.app.inject({ method: 'GET', url: '/api/shop', headers })).json() as { jetonpakete: unknown[] }).jetonpakete.length;
+
+  // Genug Münzen auf dem Konto, sonst scheiterte der Kauf schon am Preis.
+  await s.ctx.db.update(schema.account).set({ coins: 100 });
+  const vorher = await stand();
+  for (const origin of APPS) {
+    const kopf = { ...(await s.anna(true)), origin };
+    assert.equal(await regal(kopf), 0, origin);
+    const antwort = await kaufen(kopf);
+    assert.equal(antwort.statusCode, 404, antwort.body);
+  }
+  // Weder Münzen abgebucht noch das vorhandene Guthaben angefasst.
+  assert.deepEqual(await stand(), vorher);
+
+  assert.ok((await regal(web)) >= 3);
+  const gekauft = await kaufen(web);
+  assert.equal(gekauft.statusCode, 200, gekauft.body);
+  assert.equal((await stand()).broJetons, vorher.broJetons + 500);
 });

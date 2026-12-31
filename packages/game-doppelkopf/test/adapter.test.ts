@@ -458,3 +458,37 @@ test('Frist laeuft ab, waehrend ein Schmeiss offen steht', () => {
     'Phase darf nicht "redeal" bleiben (stellt den Tisch auf den Kopf)',
   );
 });
+
+/*
+ * Robin, 10.12.2026: „man wird ganz kurz gefragt“, ob man gesund ist — ab der
+ * zweiten Runde. Rundenpause und Vorbehaltsabfrage folgen ohne Zug
+ * aufeinander, und die Plattform liess die Frist der Pause einfach weiterlaufen.
+ * Das Merkmal muss deshalb zwischen beiden wechseln.
+ */
+test('interludeKey: Rundenpause und folgende Vorbehaltsabfrage tragen verschiedene Merkmale', () => {
+  let party = newParty();
+  assert.match(String(doppelkopf.interludeKey!(party)), /^vorbehalt:/);
+  const ersteAbfrage = doppelkopf.interludeKey!(party);
+  // Eine Runde mit Bots durchspielen, bis die Rundenpause erreicht ist.
+  for (let schritt = 0; schritt < 400 && party.current?.phase !== 'finished'; schritt++) {
+    const sitz = [0, 1, 2, 3].find((s) => doppelkopf.legalActions(party, s).length > 0);
+    assert.notEqual(sitz, undefined, 'niemand kann handeln');
+    const moeglich = doppelkopf.legalActions(party, sitz!);
+    // Gesund sagen, sonst eine Karte legen: keine Ansagen, kein Solo.
+    const zug = moeglich.find((a) => a.type === 'vorbehalt' && a.kind === null) ?? moeglich.find((a) => a.type === 'playCard') ?? moeglich[0]!;
+    party = doppelkopf.act(party, sitz!, zug);
+  }
+  assert.equal(party.current?.phase, 'finished', 'Rundenpause nicht erreicht');
+  const pause = doppelkopf.interludeKey!(party);
+  assert.match(String(pause), /^pause:/);
+  // Alle tippen „Weiter“: Ohne Zug dazwischen beginnt die nächste Abfrage.
+  for (const sitz of [0, 1, 2, 3]) {
+    if (doppelkopf.legalActions(party, sitz).length > 0) party = doppelkopf.act(party, sitz, { type: 'weiter', seat: sitz } as never);
+  }
+  assert.equal(doppelkopf.currentActor(party), null, 'die Abfrage läuft ohne Sitz am Zug');
+  assert.notEqual(doppelkopf.interludeMs!(party), null);
+  const zweiteAbfrage = doppelkopf.interludeKey!(party);
+  assert.match(String(zweiteAbfrage), /^vorbehalt:/);
+  assert.notEqual(zweiteAbfrage, pause);
+  assert.notEqual(zweiteAbfrage, ersteAbfrage);
+});

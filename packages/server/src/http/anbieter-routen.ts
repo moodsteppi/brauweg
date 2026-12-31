@@ -32,6 +32,7 @@ import { NonceSpeicher } from '../auth/nonce.js';
 import type { AuthDeps } from '../auth/service.js';
 import type { Db } from '../db/types.js';
 import { badRequest, notFound } from '../errors.js';
+import { direktkontoZaehlen } from '../herkunft.js';
 
 type Grenze = { max: number; timeWindow: string };
 
@@ -39,6 +40,11 @@ export interface AnbieterRoutenDeps {
   readonly db: Db;
   readonly auth: AuthDeps;
   readonly googleClientId: string | null;
+  /**
+   * iOS-Client-ID (GOOGLE_IOS_CLIENT_ID): Das Systemfenster der App holt das
+   * Token fuer sie, nicht fuer die Web-ID (apps/ios/Brauweg/GoogleAnmeldung.swift).
+   */
+  readonly googleIosClientId?: string | null;
   readonly appleClientId: string | null;
   /** Bundle-ID der iOS-App — die native Anmeldung stellt das Token fuer sie aus. */
   readonly appleAppId?: string | null;
@@ -103,10 +109,17 @@ export function anbieterRouten(app: FastifyInstance, deps: AnbieterRoutenDeps): 
   const appleRueckwegFuer = (host: string | undefined) => waehleAppleRueckweg(deps.appleRedirectUri, host);
   const scheine = new Anmeldescheine();
 
+  // Web (GIS-Knopf) und iOS-App (Systemfenster) — wie bei Apple zaehlt jede
+  // eingerichtete ID als Zielgruppe. Der Knopf im Web haengt weiter allein an
+  // der Web-ID, der in der App allein an der iOS-ID (/api/auth/google/config).
+  const googleZielgruppen = [deps.googleClientId, deps.googleIosClientId].filter(
+    (wert): wert is string => Boolean(wert),
+  );
+
   const googleProfil = async (credential: string): Promise<AnbieterProfil> => {
-    if (!deps.googleClientId) throw badRequest('googleLoginDisabled');
+    if (googleZielgruppen.length === 0) throw badRequest('googleLoginDisabled');
     return pruefeGoogleToken(credential, {
-      clientId: deps.googleClientId,
+      clientId: googleZielgruppen,
       nonces,
       quelle: deps.schluessel?.google,
     });
@@ -164,7 +177,11 @@ export function anbieterRouten(app: FastifyInstance, deps: AnbieterRoutenDeps): 
    * Umgebung, nicht am gebauten Buendel.
    */
   app.get('/api/auth/google/config', async (_request, reply) => {
-    return reply.send({ clientId: deps.googleClientId ?? null });
+    return reply.send({
+      clientId: deps.googleClientId ?? null,
+      // Nur die App fragt danach; im Web zeichnet GIS den Knopf mit der Web-ID.
+      iosClientId: deps.googleIosClientId ?? null,
+    });
   });
 
   /**
@@ -194,7 +211,7 @@ export function anbieterRouten(app: FastifyInstance, deps: AnbieterRoutenDeps): 
   });
 
   app.post('/api/auth/google', { config: { rateLimit: deps.limitAuth } }, async (request, reply) => {
-    if (!deps.googleClientId) throw badRequest('googleLoginDisabled');
+    if (googleZielgruppen.length === 0) throw badRequest('googleLoginDisabled');
     const { credential } = z.object({ credential: z.string().min(1).max(8192) }).parse(request.body);
     return anmelden(request, reply, await googleProfil(credential));
   });
@@ -225,6 +242,9 @@ export function anbieterRouten(app: FastifyInstance, deps: AnbieterRoutenDeps): 
           birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
           // Wie bei der Registrierung (registerSchema in app.ts).
           displayName: z.string().min(2).max(30).optional(),
+          // Kennung aus `?q=` (src/herkunft.ts). Erst hier, nicht schon bei
+          // /api/auth/google bzw. /apple: Erst hier entsteht das Konto.
+          herkunft: z.string().max(100).optional(),
         })
         .parse(request.body);
       const ergebnis = await schliesseAnmeldungAb(
@@ -234,6 +254,11 @@ export function anbieterRouten(app: FastifyInstance, deps: AnbieterRoutenDeps): 
         body.birthday,
         body.displayName,
       );
+      // `neu` ist falsch, wenn ein zweiter Klick das Konto des ersten bekam
+      // (anbieter.ts) — das ist schon gezaehlt.
+      if (ergebnis.neu && body.herkunft !== undefined) {
+        await direktkontoZaehlen(deps.db, ergebnis.accountId, body.herkunft);
+      }
       return sitzung(request, reply, ergebnis);
     },
   );

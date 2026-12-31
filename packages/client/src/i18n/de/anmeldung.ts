@@ -38,6 +38,8 @@ export default {
   'anmeldung.neuerLink': 'Neuen Link anfordern',
   'anmeldung.gastHinweis':
     'Ohne Mail und Passwort kommst du nach dem Abmelden nicht wieder an dieses Konto, und Runden mit Gästen zählen nicht für die Rangliste.',
+  // Mit Umfang `kisten` zählen Gäste wieder (Robin, 07.12.2026) — der zweite Halbsatz fällt weg.
+  'anmeldung.gastHinweisKisten': 'Ohne Mail und Passwort kommst du nach dem Abmelden nicht wieder an dieses Konto.',
   'anmeldung.email': 'E-Mail',
   'anmeldung.passwort': 'Passwort',
   'anmeldung.passwortMindestlaenge': 'Mindestens zwölf Zeichen.',
@@ -57,11 +59,15 @@ export default {
   'anmeldung.anbieter.appleWeiter': 'Weiter mit Apple',
   'anmeldung.anbieter.google': 'Mit Google anmelden',
   'anmeldung.anbieter.googleWeiter': 'Weiter mit Google',
+  'anmeldung.anbieter.googleNochmal': 'Google ist bereit. Tippe noch einmal auf den Google-Knopf.',
+  'anmeldung.anbieter.appleNochmal': 'Apple ist bereit. Tippe noch einmal auf den Apple-Knopf.',
 
   'anmeldung.nachfrage.titel': 'Spielername und Geburtsdatum',
-  'anmeldung.nachfrage.text': 'Fast geschafft - noch zwei Angaben, dann legen wir dein Konto an.',
+  'anmeldung.nachfrage.ueberschrift': 'Fast geschafft!',
+  'anmeldung.nachfrage.text': 'Noch zwei Angaben, dann legen wir dein Konto an.',
   'anmeldung.nachfrage.spielername': 'Spielername',
   'anmeldung.nachfrage.spielernameHinweis': 'So sehen dich die anderen am Tisch und in den Ranglisten.',
+  'anmeldung.nachfrage.datumLeer': 'TT.MM.JJJJ',
   'anmeldung.nachfrage.abbrechen': 'Abbrechen',
 
   'anmeldung.arten.titel': 'Anmeldung',
@@ -84,4 +90,10 @@ export default {
 
   'startbild.wirdGestartet': 'BroweGGames wird gestartet',
   'startbild.laedt': 'BroweGGames lädt',
+
+  // Auge am Passwortfeld (PasswortFeld.tsx)
+  'passwort.verbergen': 'Zeichen verbergen',
+  'passwort.anzeigen': 'Zeichen anzeigen',
+  'startbild.bereit': 'Bereit für deine nächste Runde',
+  'startbild.vorbereitet': 'Deine Spiele werden vorbereitet',
 } satisfies Woerterbuch;

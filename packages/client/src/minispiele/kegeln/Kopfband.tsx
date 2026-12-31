@@ -17,6 +17,8 @@
  * der `Lage` des Aufrufers.
  */
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
 
 /** Unter so vielen Sekunden wird die Medaille rot (wie im Golf). */
 const KNAPP_S = 10;
@@ -63,22 +65,22 @@ export function Kopfband({ namen, farben, gesamt, amZug, ich, fertig, durchgang,
   return (
     <>
       <div className="kg-kopfzeile">
-        <button className="kg-zurueck" onClick={onBack} aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
+        <button className="kg-zurueck" onClick={onBack} aria-label={t('tisch.zurueck')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button>
         <div className="kg-plakette">
-          <strong>{fertig ? 'Spiel vorbei' : `Durchgang ${durchgang}/${durchgaenge}`}</strong>
-          {!fertig && <small>{wurfImDurchgang > 0 ? `${wurfImDurchgang + 1}. Wurf` : '1. Wurf'}</small>}
+          <strong>{fertig ? t('kegeln.ende.vorbei') : tf('kegeln.durchgangVon', { n: durchgang, von: durchgaenge })}</strong>
+          {!fertig && <small>{tf('kegeln.wurf', { n: Math.max(0, wurfImDurchgang) + 1 })}</small>}
         </div>
-        {rest !== null && <span className="kg-uhr" role="timer" aria-label={`Noch ${rest} Sekunden`} data-knapp={rest <= KNAPP_S ? '' : undefined}>{rest}</span>}
+        {rest !== null && <span className="kg-uhr" role="timer" aria-label={tn('kegeln.rest', rest)} data-knapp={rest <= KNAPP_S ? '' : undefined}>{rest}</span>}
         {zusatz}
-        <button className="kg-zurueck kg-stand-knopf" onClick={onStand} aria-expanded={standOffen} aria-label="Spielstand anzeigen">
+        <button className="kg-zurueck kg-stand-knopf" onClick={onStand} aria-expanded={standOffen} aria-label={t('kegeln.stand.zeigen')}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9" /></svg>
         </button>
       </div>
-      <button className="kg-schilder" style={{ '--kg-spalten': spalten } as React.CSSProperties} onClick={onStand} aria-label="Spielstand anzeigen">
+      <button className="kg-schilder" style={{ '--kg-spalten': spalten } as React.CSSProperties} onClick={onStand} aria-label={t('kegeln.stand.zeigen')}>
         {namen.map((n, i) => (
           <span key={i} className="kg-schild" data-dran={i === amZug && !fertig ? '' : undefined} data-ich={i === ich ? '' : undefined}>
             <i style={{ background: farben[i] }} aria-hidden="true" />
-            <span className="kg-schild-name">{i === ich ? 'Du' : n}</span>
+            <span className="kg-schild-name">{i === ich ? t('tisch.online.du') : n}</span>
             <b>{gesamt[i] ?? 0}</b>
           </span>
         ))}
@@ -92,7 +94,7 @@ export function DranSchild({ name, bild, farbe, ichDran, status }: { name: strin
   return (
     <div className="kg-dran" role="status" aria-live="polite" data-ich={ichDran ? '' : undefined}>
       <Gesicht name={name} bild={bild} farbe={farbe} klasse="kg-dran-bild" />
-      <span className="kg-dran-text"><b>{ichDran ? 'Du' : name}</b><small>{status}</small></span>
+      <span className="kg-dran-text"><b>{ichDran ? t('tisch.online.du') : name}</b><small>{status}</small></span>
     </div>
   );
 }

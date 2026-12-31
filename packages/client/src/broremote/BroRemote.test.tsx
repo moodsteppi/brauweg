@@ -42,6 +42,39 @@ it('nimmt eine neue Einladung auch auf einer schon geöffneten BroRemote-Seite a
   expect(window.location.hash).toBe('');
 });
 
+it('zeigt eine Einladung neutral, auch wenn vorher der Bau-Scan offen war, und nennt nach dem Beitritt das Spiel des Raums', () => {
+  render(<BroRemote />);
+  fireEvent.click(screen.getByRole('button', { name: /Bro Building Battle/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Controller verbinden/ }));
+  act(() => { history.replaceState(null, '', `/broremote${new URL(link()).hash}`); window.dispatchEvent(new HashChangeEvent('hashchange')); });
+  expect(screen.getByRole('heading', { name: 'Lobby beitreten' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Bro Building Battle' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('Dein Spielername'), { target: { value: 'Anna' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verbinden' }));
+  act(() => {
+    draht.e!.status('verbunden');
+    draht.e!.nachricht({ art: 'raum', sicht: { raum: 'ABC12345', phase: 'lobby', abschnitt: 1, layout: 'bauen', spiel: 'brotanks', gesperrt: false, gastgeberDa: true, einladungBis: Date.now() + 600_000, spieler: [] } });
+  });
+  expect(screen.getByRole('heading', { name: 'BroTanks' })).toBeInTheDocument();
+});
+
+it('behält den alten Platz, wenn eine neue Einladung abgelehnt wird', () => {
+  const speicher = 'brauweg.broremote.sitzung.v1';
+  sessionStorage.setItem(speicher, JSON.stringify({ transport: 'relay', adresse: 'wss://staging.brauweg-spielen.de/ws/broremote', rolle: 'spieler', raum: 'ABC12345', schluessel: 'b'.repeat(32) }));
+  render(<BroRemote />);
+  act(() => { history.replaceState(null, '', `/broremote${new URL(link()).hash}`); window.dispatchEvent(new HashChangeEvent('hashchange')); });
+  fireEvent.change(screen.getByLabelText('Dein Spielername'), { target: { value: 'Anna' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Verbinden' }));
+  act(() => draht.e!.nachricht({ art: 'beendet', grund: 'voll', text: 'Die Lobby ist voll.' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Die Lobby ist voll.');
+  expect(sessionStorage.getItem(speicher)).not.toBeNull();
+  // Lehnt der Raum auch den alten Platz ab, ist er wirklich weg.
+  fireEvent.click(screen.getByRole('button', { name: 'Zur letzten Lobby zurück' }));
+  act(() => draht.e!.nachricht({ art: 'beendet', grund: 'einladung', text: 'Einladung ungültig, abgelaufen oder Lobby geschlossen. Bitte lass dir einen neuen QR-Code zeigen.' }));
+  expect(sessionStorage.getItem(speicher)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Zur letzten Lobby zurück' })).not.toBeInTheDocument();
+});
+
 it('wechselt von Bereitstatus zum Controller und verwirft alte private Informationen', () => {
   render(<BroRemote />);
   fireEvent.click(screen.getByRole('button', { name: /BroTanks/ }));

@@ -539,12 +539,15 @@ export function ProbeBroChess(): React.JSX.Element {
             </span>
           )}
           {fall.sicht.chess960 && schluessel !== SPIELART && (
-            <span className={stil.kopfModus}>
-              {tf('brochess.kopfModus', {
-                modus: t('brochess.chess960'),
-                regel: tf('brochess.chess960.kopf', { nummer: fall.sicht.chess960.nummer }),
-              })}
-            </span>
+            <>
+              <span className={stil.kopfModus}>
+                {tf('brochess.kopfModus', {
+                  modus: t('brochess.chess960'),
+                  regel: tf('brochess.chess960.kopf', { nummer: fall.sicht.chess960.nummer }),
+                })}
+              </span>
+              <span className={stil.kopfRegel}>{t('brochess.chess960.rochade')}</span>
+            </>
           )}
           {fall.sicht.nebel && schluessel !== SPIELART && (
             <span className={stil.kopfModus}>

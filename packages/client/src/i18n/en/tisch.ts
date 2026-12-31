@@ -34,6 +34,9 @@ export default {
   'tisch.verbindung.keine': 'No connection',
   'tisch.verbindung.verbinde': 'Connecting…',
   'tisch.verbindung.neu': 'Reconnect',
+  'tisch.verbindung.aufbau': 'Setting up the table',
+  'tisch.pause.pausierenFehler': 'Pausing failed. Please try again.',
+  'tisch.pause.fortsetzenFehler': 'Resuming failed. Please try again.',
   'tisch.laedt': 'Loading table…',
   'tisch.zurueck': 'Back',
   'tisch.schliessen': 'Close',
@@ -53,6 +56,8 @@ export default {
   'tisch.letzterStich': 'Last trick',
   'tisch.letzterStich.an': 'Won by {name}.',
 
+  'tisch.regeln.knopf': 'Rules',
+  'tisch.regeln.verstanden': 'Got it',
   'tisch.regeln.titel': 'Rules at this table',
   'tisch.regeln.fehler': 'The rules could not be loaded.',
   'tisch.regeln.keine': 'No special rules. The basic game applies.',
@@ -107,11 +112,14 @@ export default {
   'tisch.ende.platz': 'Place {platz}',
   'tisch.ende.trophaeen': 'Trophies',
   'tisch.ende.gewertet': 'Trophies have been credited. Your total is in your profile.',
-  'tisch.ende.ungewertet': 'No trophies: tables with bots are not ranked.',
+  'tisch.ende.ungewertet': 'No trophies: this game does not count for the leaderboard.',
   'tisch.ende.zurLobby': 'Back to the lobby',
 
   'tisch.zuruf': 'Shout',
   'tisch.zuruf.gesperrt': 'Locked shouts are available in the shop.',
+  // Wie auf dem Bildschirm: `spind.titel` und `kisten.spind.zurufe`.
+  'tisch.zuruf.spind': 'Get more shouts for coins in your profile: open the “Locker” and tap “Table emotes”.',
+  'tisch.zuruf.zu': 'More shouts are not unlocked yet.',
 
   'tisch.anfragen': 'Join requests',
   'tisch.anfragen.titel': 'Want to join',
@@ -139,4 +147,29 @@ export default {
   'tisch.einladen.schliessen': 'Done',
   'tisch.vertreten.knopf': 'Bot takes over',
   'tisch.vertreten.an': 'Bot is playing for you',
+
+  // Austeilen (DealCeremony.tsx)
+  'tisch.geben.mischen.eins': 'Collecting · Shuffling · {n} card',
+  'tisch.geben.mischen.mehr': 'Collecting · Shuffling · {n} cards',
+  'tisch.geben.austeilen': 'Dealing…',
+
+  // Mehrere Spiele mit eigenem Tisch (Schwimmen, DreckBro, Bro Bluff, Kegeln, Würfelglanz, Kart, BroLegends)
+  'tisch.online.du': 'You',
+  'tisch.online.spieler': 'Player {n}',
+  'tisch.online.tischcode': 'Table code',
+  'tisch.online.beitreten': 'Join',
+  'tisch.online.spielerzahl': 'Number of players',
+  'tisch.online.fehlerOeffnen': 'Could not open the table. Please try again.',
+  'tisch.online.verbinde': 'Connecting to the table…',
+  'tisch.online.zurSpielauswahl': 'Back to all games',
+  'tisch.online.sammelt': 'Players are gathering',
+  'tisch.online.freierPlatz': 'Empty seat',
+  'tisch.online.entfernen': 'Remove',
+  'tisch.online.mitBot': 'Add bot',
+  'tisch.online.botRein': 'Add bot',
+  'tisch.online.da': 'here',
+  'tisch.online.starten': 'Start with who’s here',
+  'tisch.online.verlassen': 'Leave table',
+  'tisch.online.nichtDabei': 'You don’t have a seat at this table.',
+  'tisch.online.tischFuer': 'Open table for {n}',
 } satisfies Woerterbuch;

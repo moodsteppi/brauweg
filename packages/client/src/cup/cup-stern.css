@@ -1,0 +1,46 @@
+/* Eigene Datei, weil der Stern auch in der Lobby steht, wo cup.css nicht geladen ist. */
+.cup-stern {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  background: #1f8f74;
+  color: #fff;
+  font: 400 17px var(--hb-anz);
+  font-variant-numeric: tabular-nums;
+  clip-path: polygon(100% 50%, 86.5% 60.7%, 92.1% 77%, 74.9% 78.7%, 70.8% 95.5%, 55.4% 87.6%, 42.9% 99.5%, 34.2% 84.6%, 17.3% 87.8%, 18% 70.5%, 2% 64.1%, 12% 50%, 2% 35.9%, 18% 29.5%, 17.3% 12.2%, 34.2% 15.4%, 42.9% 0.5%, 55.4% 12.4%, 70.8% 4.5%, 74.9% 21.3%, 92.1% 23%, 86.5% 39.3%);
+}
+.cup-stern.is-doppelt {
+  background: radial-gradient(circle, #ffe08a 25%, #ffb52b 60%);
+  color: #4a1f00;
+  font-size: 20px;
+}
+
+/* In der Lobby über dem Spielen-Knopf. Liegt darüber statt im Fluss, damit beim Spielwechsel nichts springt. */
+.sg-cupboost {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  margin: 0 0 -8px;
+  padding: 4px 14px 4px 40px;
+  transform: translateX(-50%);
+  border: 2px solid #ff6f52;
+  border-radius: 999px;
+  background: #0b2c2ff2;
+  color: #fff8e8;
+  font: 800 14px var(--hb-txt);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.sg-cupboost .cup-stern {
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  margin-top: -25px;
+  width: 50px;
+  height: 50px;
+  font-size: 16px;
+}

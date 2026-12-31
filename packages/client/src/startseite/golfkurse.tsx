@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '../api';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 
 /**
  * Die Golfkurse mit Sternen — für Golf in der Gruppe und die Golf-Reise.
@@ -33,12 +35,12 @@ export interface Kurs extends KursDaten {
 }
 
 export const KURS_DATEN: readonly KursDaten[] = [
-  { id: 'burghof', name: 'Burghof', par: 18, ab: 0 },
-  { id: 'piratenbucht', name: 'Piratenbucht', par: 19, ab: 1 },
-  { id: 'eisberg', name: 'Eisberg', par: 18, ab: 4 },
+  { id: 'burghof', get name() { return t('spielart.golf.burghof.name'); }, par: 18, ab: 0 },
+  { id: 'piratenbucht', get name() { return t('spielart.golf.piratenbucht.name'); }, par: 19, ab: 1 },
+  { id: 'eisberg', get name() { return t('spielart.golf.eisberg.name'); }, par: 18, ab: 4 },
   // Die Expertenkurse (seit dem 06.12.2026): erst mit Sternen von den drei Inseln davor.
-  { id: 'wolkeninseln', name: 'Wolkeninseln', par: 21, ab: 7 },
-  { id: 'vulkangipfel', name: 'Vulkangipfel', par: 21, ab: 10 },
+  { id: 'wolkeninseln', get name() { return t('spielart.golf.wolkeninseln.name'); }, par: 21, ab: 7 },
+  { id: 'vulkangipfel', get name() { return t('spielart.golf.vulkangipfel.name'); }, par: 21, ab: 10 },
 ];
 
 export function zieleVon(par: number): readonly [number, number, number] {
@@ -104,7 +106,7 @@ export function inselVon(id: string): string {
 
 export function Sterne({ n }: { n: number }): React.JSX.Element {
   return (
-    <span className="gg-sterne" aria-label={`${n} von 3 Sternen`}>
+    <span className="gg-sterne" aria-label={tf('sg.golf.sterne', { n })}>
       {[0, 1, 2].map((i) => (
         <i key={i} data-an={i < n || undefined}>
           ★

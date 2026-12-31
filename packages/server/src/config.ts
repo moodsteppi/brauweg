@@ -67,6 +67,14 @@ export interface Config {
    */
   readonly googleClientId: string | null;
   /**
+   * "Mit Google anmelden" in der iOS-App: die OAuth-Client-ID vom Typ iOS
+   * (GOOGLE_IOS_CLIENT_ID). Google sperrt Anmeldungen im WKWebView, deshalb
+   * oeffnet die Huelle ein Systemfenster (GoogleAnmeldung.swift) und holt das
+   * Token fuer DIESE ID, nicht fuer die Web-ID. Ohne sie gibt es Google in der
+   * App nicht; im Web aendert sich nichts.
+   */
+  readonly googleIosClientId: string | null;
+  /**
    * "Mit Apple anmelden": die Services ID aus dem Apple-Entwicklerkonto
    * (APPLE_CLIENT_ID). Ohne sie gibt es den Knopf nicht.
    */
@@ -165,6 +173,7 @@ export function loadConfig(): Config {
     teamSchluessel:
       (process.env.TEAM_SCHLUESSEL ?? '').length >= 20 ? (process.env.TEAM_SCHLUESSEL as string) : null,
     googleClientId: process.env.GOOGLE_CLIENT_ID ?? null,
+    googleIosClientId: process.env.GOOGLE_IOS_CLIENT_ID?.trim() || null,
     appleClientId: process.env.APPLE_CLIENT_ID || null,
     appleAppId: (process.env.APPLE_APP_ID ?? APPLE_APP_ID_VORGABE) || null,
     appleRedirectUri:

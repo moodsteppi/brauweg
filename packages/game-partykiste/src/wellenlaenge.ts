@@ -21,6 +21,7 @@
  * Der Geber geht reihum, und zwar unter den MENSCHEN (`zehnSprecher` wie bei
  * „10 Sekunden"): Ein Bot kann keinen Hinweis sagen. Nur an einem Tisch ganz
  * ohne Menschen gibt ein Bot — dann ist es eine Runde, die nur noch zaehlt.
+ * Im Team-Abend wechseln dabei die Lager.
  *
  * Wie zeitdruck.ts: Die Funktionen hier werfen nicht. Ein Regelverstoss kommt
  * als Zeichenkette zurueck, dasselbe Objekt heisst wirkungslos; aus

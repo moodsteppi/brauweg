@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>BroweGGames</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center; text-align: center;
+    background: radial-gradient(900px 600px at 50% 40%, #1f4433, #0b1410);
+    color: #f3ead7; font: 600 16px system-ui, sans-serif;
+  }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  p { color: #b9ab8c; margin: 0 0 22px; }
+  .balken { width: 420px; height: 12px; border-radius: 6px; background: #0007; overflow: hidden; margin: 0 auto 10px; }
+  .balken i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #f2c14e, #ffe07a); transition: width .3s; }
+  #zahl { font-weight: 800; color: #f2c14e; }
+</style>
+</head>
+<body>
+  <div>
+    <h1>Update wird geladen</h1>
+    <p>BroweGGames <span id="version"></span> ist da. Gleich geht es von selbst weiter.</p>
+    <div class="balken"><i id="fuellung"></i></div>
+    <div id="zahl">0 %</div>
+  </div>
+  <script>
+    // Kein Knopf: Das Update ist Pflicht wie in den Apps (haupt.cjs, pflichtupdate).
+    const v = new URLSearchParams(location.search).get('version') || '';
+    document.getElementById('version').textContent = /^[0-9.]{1,20}$/.test(v) ? v : '';
+    window.fortschritt = (prozent) => {
+      const p = Math.max(0, Math.min(100, Number(prozent) || 0));
+      document.getElementById('fuellung').style.width = p + '%';
+      document.getElementById('zahl').textContent = p >= 100 ? 'Wird eingespielt …' : p + ' %';
+    };
+  </script>
+</body>
+</html>

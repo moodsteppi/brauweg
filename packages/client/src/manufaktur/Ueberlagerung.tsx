@@ -12,6 +12,7 @@ import {
   kannBauen,
   laufenderBau,
   naechsteBaustelle,
+  MAX_PRESSEN,
   MAX_RENOVIERUNG,
   renovierung,
   einstellenLeistbar,
@@ -19,10 +20,12 @@ import {
 } from '@brauweg/manufaktur-kern';
 
 import type { Getragen } from '../api';
+import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 import { Pinguin } from '../pinguin';
 import { stapelBild } from './bilder';
 import { useGeaendert } from './effekte';
-import { KARTENARTEN } from './namen';
+import { kartenart, stationKurz } from './namen';
 import { type Rechteck, BREITE, etage, gesamtHoehe, halle } from './szene/layout';
 import { kurz } from './zahlen';
 
@@ -67,7 +70,7 @@ export function Ueberlagerung({
 }): React.JSX.Element {
   const h = halle();
   const anzahl = stand.pressen.length;
-  const gesperrt = anzahl < KARTENARTEN.length ? anzahl : null;
+  const gesperrt = anzahl < MAX_PRESSEN ? anzahl : null;
   // Welche Baustellen ein Schild bekommen: die laufende, die startbare, und Schutt direkt vor der naechsten Etage.
   const laeuft = laufenderBau(stand)?.etage ?? null;
   const baustellen = [...new Set([laeuft, naechsteBaustelle(stand), gesperrt !== null && hatBaustelle(stand, gesperrt) ? gesperrt : null])].filter(
@@ -81,23 +84,23 @@ export function Ueberlagerung({
       {/* Versandhalle: Wagen und Packer, Kopfstueck und Kurbler zum Arbeiten */}
       <Flaeche
         r={{ x: h.traegerWeg.von - 20, y: h.wagen.y, b: h.wagen.x + h.wagen.b - h.traegerWeg.von + 20, h: h.wagen.h }}
-        label="Lieferwagen beladen"
+        label={t('manufaktur.welt.wagen')}
         onClick={() => onArbeiten({ art: 'versand' })}
       />
       <Flaeche
         r={{ x: h.kopf.x, y: h.kopf.y, b: h.kurbler.x + 20 - h.kopf.x, h: h.kopf.h }}
-        label="Paternoster fahren"
+        label={t('manufaktur.welt.paternoster')}
         onClick={() => onArbeiten({ art: 'paternoster' })}
       />
-      <Schild r={h.paternosterSchild} name="Paternoster" stand={stand} ziel={{ art: 'paternoster' }} engpass={engpass === 'paternoster'} onClick={onSchild} />
-      <MeisterPlatz r={h.paternosterMeister} figur={h.paternosterMeisterFigur} name="Paternoster" stand={stand} ziel={{ art: 'paternoster' }} jetzt={jetzt} onClick={onMeister} />
-      <Schild r={h.versandSchild} name="Versand" stand={stand} ziel={{ art: 'versand' }} engpass={engpass === 'versand'} onClick={onSchild} />
-      <MeisterPlatz r={h.versandMeister} figur={h.versandMeisterFigur} name="Versand" stand={stand} ziel={{ art: 'versand' }} jetzt={jetzt} onClick={onMeister} />
-      <Bestand x={h.packtisch.x + 8} y={h.packtisch.y - 22} wert={stand.packtisch} bild={stapelBild(0)} name="Packtisch" />
+      <Schild r={h.paternosterSchild} stand={stand} ziel={{ art: 'paternoster' }} engpass={engpass === 'paternoster'} onClick={onSchild} />
+      <MeisterPlatz r={h.paternosterMeister} figur={h.paternosterMeisterFigur} stand={stand} ziel={{ art: 'paternoster' }} jetzt={jetzt} onClick={onMeister} />
+      <Schild r={h.versandSchild} stand={stand} ziel={{ art: 'versand' }} engpass={engpass === 'versand'} onClick={onSchild} />
+      <MeisterPlatz r={h.versandMeister} figur={h.versandMeisterFigur} stand={stand} ziel={{ art: 'versand' }} jetzt={jetzt} onClick={onMeister} />
+      <Bestand x={h.packtisch.x + 8} y={h.packtisch.y - 22} wert={stand.packtisch} bild={stapelBild(0)} name={tf('manufaktur.welt.packtisch', { wert: kurz(stand.packtisch) })} />
       {versandSchlaeft && <Zzz x={h.traegerWeg.von + 6} y={h.boden - 56} />}
       {paternosterSchlaeft && <Zzz x={h.kurbler.x + 6} y={h.boden - 56} />}
       {/* Messingschild mit 0–4 Sternen (renovierung.json: Sterne bei x 178/228/278/328, y 94 von 384 × 160). */}
-      <span className="mf-sternschild" style={lage(h.sternSchild)} aria-label={`Renoviert: ${Math.min(renovierung(stand), MAX_RENOVIERUNG)} von ${MAX_RENOVIERUNG} Sternen`}>
+      <span className="mf-sternschild" style={lage(h.sternSchild)} aria-label={tf('manufaktur.welt.sterne', { a: Math.min(renovierung(stand), MAX_RENOVIERUNG), b: MAX_RENOVIERUNG })}>
         {[178, 228, 278, 328].map((x, i) => (
           <i key={x} className={i < renovierung(stand) ? 'is-voll' : undefined} style={{ left: `${(x / 384) * 100}%` }} />
         ))}
@@ -119,12 +122,12 @@ export function Ueberlagerung({
             <span className="mf-nummer" style={{ left: e.nummer.x, top: e.nummer.y }} aria-hidden="true">
               {i + 1}
             </span>
-            <Bestand x={e.bestand.x} y={e.bestand.y} wert={p.kiste} bild={stapelBild(i)} name={`Kiste ${i + 1}`} />
-            <Flaeche r={e.arbeit} label={`Presse ${i + 1}, ${KARTENARTEN[i]}: arbeiten`} onClick={() => onArbeiten(ziel)} />
+            <Bestand x={e.bestand.x} y={e.bestand.y} wert={p.kiste} bild={stapelBild(i)} name={tf('manufaktur.welt.kiste', { n: i + 1, wert: kurz(p.kiste) })} />
+            <Flaeche r={e.arbeit} label={tf('manufaktur.welt.presse', { n: i + 1, karte: kartenart(i) })} onClick={() => onArbeiten(ziel)} />
             {/* Ueber dem Kopf des vordersten Arbeiters: Rig-Figuren sind 40 hoch, nicht 54. */}
             {schlaeft(p, true) && <Zzz x={e.arbeit.x + 26} y={e.boden - 56} />}
-            <MeisterPlatz r={e.meister} figur={e.meisterFigur} name={`Presse ${i + 1}`} stand={stand} ziel={ziel} jetzt={jetzt} onClick={onMeister} />
-            <Schild r={e.schild} name={`Presse ${i + 1}`} stand={stand} ziel={ziel} engpass={engpass === 'pressen'} onClick={onSchild} />
+            <MeisterPlatz r={e.meister} figur={e.meisterFigur} stand={stand} ziel={ziel} jetzt={jetzt} onClick={onMeister} />
+            <Schild r={e.schild} stand={stand} ziel={ziel} engpass={engpass === 'pressen'} onClick={onSchild} />
           </div>
         );
       })}
@@ -164,7 +167,7 @@ function Zzz({ x, y }: { x: number; y: number }): React.JSX.Element {
 
 function Bestand({ x, y, wert, bild, name }: { x: number; y: number; wert: number; bild: string; name: string }): React.JSX.Element {
   return (
-    <span className="mf-bestand" style={{ left: x, top: y }} aria-label={`${name}: ${kurz(wert)}`}>
+    <span className="mf-bestand" style={{ left: x, top: y }} aria-label={name}>
       <img src={bild} alt="" draggable={false} />
       {kurz(wert)}
     </span>
@@ -182,14 +185,12 @@ function Flaeche({ r, label, onClick }: { r: Rechteck; label: string; onClick: (
  */
 function Schild({
   r,
-  name,
   stand,
   ziel,
   engpass,
   onClick,
 }: {
   r: Rechteck;
-  name: string;
   stand: ManufakturStand;
   ziel: Ziel;
   engpass: boolean;
@@ -198,13 +199,18 @@ function Schild({
   const s = ziel.art === 'presse' ? stand.pressen[ziel.index]! : ziel.art === 'paternoster' ? stand.paternoster : stand.versand;
   const bezahlbar = stufenFuer(stand, ziel, 'max');
   const glanz = useGeaendert(s.stufe);
+  const beschriftung = [
+    tf('manufaktur.welt.schild', { name: stationKurz(ziel), n: s.stufe }),
+    ...(bezahlbar > 0 ? [tn('manufaktur.welt.schild.bezahlbar', bezahlbar)] : []),
+    ...(engpass ? [t('manufaktur.welt.schild.engpass')] : []),
+  ].join(', ');
   return (
     <button
       type="button"
       className={`mf-schild-stufe${bezahlbar > 0 ? ' is-leistbar' : ''}${engpass ? ' is-engpass' : ''}${glanz ? ' is-glanz' : ''}`}
       style={lage(r)}
       onClick={() => onClick(ziel)}
-      aria-label={`${name}, Stufe ${s.stufe}${bezahlbar > 0 ? `, ${bezahlbar} Stufen bezahlbar` : ''}${engpass ? ', Engpass' : ''}`}
+      aria-label={beschriftung}
     >
       <i className="mf-pfeil" aria-hidden="true" />
       <b>{s.stufe}</b>
@@ -231,7 +237,6 @@ function kurzeZeit(ms: number): string {
 function MeisterPlatz({
   r,
   figur,
-  name,
   stand,
   ziel,
   jetzt,
@@ -239,13 +244,13 @@ function MeisterPlatz({
 }: {
   r: Rechteck;
   figur: Rechteck;
-  name: string;
   stand: ManufakturStand;
   ziel: Ziel;
   jetzt: number;
   onClick: (ziel: Ziel) => void;
 }): React.JSX.Element {
   const s = ziel.art === 'presse' ? stand.pressen[ziel.index]! : ziel.art === 'paternoster' ? stand.paternoster : stand.versand;
+  const name = stationKurz(ziel);
   if (!s.meister) {
     const kosten = einstellPreis(stand, ziel);
     const leistbar = einstellenLeistbar(stand, ziel);
@@ -255,7 +260,7 @@ function MeisterPlatz({
         className={`mf-meisterplatz${leistbar ? ' is-leistbar' : ''}`}
         style={lage(r)}
         onClick={() => onClick(ziel)}
-        aria-label={`Meister für ${name} einstellen, ${kurz(kosten)} Taler`}
+        aria-label={tf('manufaktur.welt.einstellen', { name, n: kurz(kosten) })}
       >
         <span aria-hidden="true">+</span>
         <small>{kurz(kosten)}</small>
@@ -279,7 +284,7 @@ function MeisterPlatz({
         className="mf-tipp"
         style={lage(figur)}
         onClick={() => onClick(ziel)}
-        aria-label={`Meister ${name}${wirkt ? ', Fähigkeit wirkt' : bereit ? ', Fähigkeit auslösen' : ''}`}
+        aria-label={tf(wirkt ? 'manufaktur.welt.meister.wirkt' : bereit ? 'manufaktur.welt.meister.bereit' : 'manufaktur.welt.meister', { name })}
       />
     </>
   );
@@ -305,8 +310,8 @@ function BauSchild({
   if (bau && bau.etage === index) {
     const rest = Math.max(0, bau.bis - jetzt);
     return (
-      <span className="mf-bauschild is-laeuft" style={lage(e.sperrSchild)} role="status" aria-label={`Bauarbeiten vor Etage ${index + 1}, noch ${uhrzeit(rest)}`}>
-        <small>Bauarbeiten</small>
+      <span className="mf-bauschild is-laeuft" style={lage(e.sperrSchild)} role="status" aria-label={tf('manufaktur.bau.laeuft.name', { n: index + 1, zeit: uhrzeit(rest) })}>
+        <small>{t('manufaktur.bau.laeuft')}</small>
         <b>{uhrzeit(rest)}</b>
       </span>
     );
@@ -321,9 +326,9 @@ function BauSchild({
       style={lage(e.sperrSchild)}
       disabled={!startbar}
       onClick={onBauen}
-      aria-label={startbar ? `Schutt räumen vor Etage ${index + 1}, ${kurz(kosten)} Taler, ${uhrzeit(bauDauer(stand, index))}` : 'Baustelle'}
+      aria-label={startbar ? tf('manufaktur.bau.raeumen.name', { n: index + 1, preis: kurz(kosten), zeit: uhrzeit(bauDauer(stand, index)) }) : t('manufaktur.bau.stelle')}
     >
-      <small>{startbar ? `Schutt räumen · ${uhrzeit(bauDauer(stand, index))}` : bau ? 'Bautrupp ist beschäftigt' : `Ab Etage ${index - 1}`}</small>
+      <small>{startbar ? tf('manufaktur.bau.raeumen', { zeit: uhrzeit(bauDauer(stand, index)) }) : bau ? t('manufaktur.bau.beschaeftigt') : tf('manufaktur.bau.ab', { n: index - 1 })}</small>
       {startbar && (
         <b>
           <i className="mf-taler" aria-hidden="true" />
@@ -361,11 +366,11 @@ function GesperrteEtage({
       className={`mf-sperrschild${leistbar ? ' is-leistbar' : ''}`}
       style={lage(e.sperrSchild)}
       onClick={onClick}
-      aria-label={`Etage ${index + 1} mit ${KARTENARTEN[index]} bauen, ${kurz(kosten)} Taler`}
+      aria-label={tf('manufaktur.welt.etage', { n: index + 1, karte: kartenart(index), preis: kurz(kosten) })}
     >
       <img src={stapelBild(index)} alt="" draggable={false} />
       <span>
-        <strong>{KARTENARTEN[index]}</strong>
+        <strong>{kartenart(index)}</strong>
         <b>
           <i className="mf-taler" aria-hidden="true" />
           {kurz(kosten)}

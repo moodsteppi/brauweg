@@ -11,6 +11,8 @@ import {
   type Rang,
   VERKAUF_ANTEIL,
   type Kennzahl,
+  MAX_MANUFAKTUR,
+  offlineMs,
   type ManufakturStand,
   type Menge,
   type Ziel,
@@ -29,14 +31,27 @@ import {
   stationVon,
 } from '@brauweg/manufaktur-kern';
 
+import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 import { HbBlatt } from '../screens/HbBlatt';
 import { abzeichenBild, buchBild, faehigkeitBild, siegelBild, sternBild, manufakturBild, medaillonBild, meisterBild } from './bilder';
-import { MANUFAKTUREN, RANG_NAME, faehigkeitText, manufakturName, stationName } from './namen';
-import { dauer, kurz, proSekunde, sekunden } from './zahlen';
+import { aufzaehlung, faehigkeitText, manufakturName, rangName, stationKennung, stationName, zusammen } from './namen';
+import { dauer, gezeigt, kurz, proSekunde, sekunden, talerText } from './zahlen';
 
 const MENGEN: Menge[] = [1, 10, 50, 'max'];
 
-function zahl(k: Pick<Kennzahl, 'einheit'>, wert: number): string {
+/**
+ * „Es fehlen … Taler" am gesperrten Knopf. Aufgerundet, weil `kurz` abrundet:
+ * Fehlte weniger als ein Taler, stand dort „Es fehlen 0 Taler". Der kleine
+ * Abzug ist die Toleranz, mit der auch der Kern bezahlen laesst — ohne ihn
+ * machte Gleitkomma aus 60 fehlenden Talern 61.
+ */
+function fehltText(betrag: number): string {
+  const n = Math.max(1, Math.ceil(betrag - 1e-9));
+  return tn('manufaktur.fehlen', n, { n: kurz(n) });
+}
+
+function kennwert(k: Pick<Kennzahl, 'einheit'>, wert: number): string {
   return k.einheit === 'sekunden' ? sekunden(wert) : kurz(wert);
 }
 
@@ -46,33 +61,12 @@ export function alleZiele(stand: ManufakturStand): Ziel[] {
 }
 
 /**
- * Was die Hauptzeile je Station misst. „Leistung pro Sekunde" sagte nicht,
- * was da gezaehlt wird (Rueckmeldung 23.10.2026): Gemeint ist immer der
- * Warenwert in Talern, aber er entsteht an der Presse, faehrt im Paternoster
- * und wird am Wagen verkauft.
- */
-const HAUPTZEILE: Record<Ziel['art'], { titel: string; erklaerung: string; meilenstein: string }> = {
-  presse: {
-    titel: 'Druckt pro Sekunde',
-    erklaerung: 'Karten im Wert von so vielen Talern, solange die Presse läuft',
-    meilenstein: 'doppelt so viel pro Sekunde',
-  },
-  paternoster: {
-    titel: 'Bringt pro Sekunde nach oben',
-    erklaerung: 'Karten im Wert von so vielen Talern, aus allen Etagen zum Packtisch',
-    meilenstein: 'doppelt so viel pro Sekunde',
-  },
-  versand: {
-    titel: 'Verkauft pro Sekunde',
-    erklaerung: 'So viele Taler bringt der Wagen ein, wenn genug am Packtisch liegt',
-    meilenstein: 'doppelt so viel pro Sekunde',
-  },
-};
-
-/**
  * Das Upgrade-Blatt: oeffnet sich beim Tipp auf ein Schild. Hauptzeile ist
  * die Leistung pro Sekunde vorher → nachher; darunter nur, was sich sonst noch
- * aendert. Die Kaufmengen zeigen ihren Preis, und es gibt genau einen
+ * aendert. „Leistung pro Sekunde" allein sagte nicht, was da gezaehlt wird
+ * (Rueckmeldung 23.10.2026): Gemeint ist immer der Warenwert in Talern, aber
+ * er entsteht an der Presse, faehrt im Paternoster und wird am Wagen verkauft
+ * — deshalb eigene Texte je Station (`manufaktur.haupt.…`). Die Kaufmengen zeigen ihren Preis, und es gibt genau einen
  * Kaufen-Knopf — gold, wenn bezahlbar, sonst mit dem, was noch fehlt.
  */
 export function UpgradeBlatt({
@@ -90,7 +84,7 @@ export function UpgradeBlatt({
   const v = ausbauVorschau(stand, ziel, menge);
   const balken = v.meilenstein;
   // Nur Zeilen, die sich sichtbar aendern — eine Zeile „4 → 4" ist Laerm.
-  const zeilen = v.kennzahlen.filter((k) => zahl(k, k.vorher) !== zahl(k, k.nachher));
+  const zeilen = v.kennzahlen.filter((k) => kennwert(k, k.vorher) !== kennwert(k, k.nachher));
   const fehlt = Math.max(0, v.kosten - stand.taler);
   const amEnde = v.neueStufe <= v.stufe;
   return (
@@ -98,24 +92,24 @@ export function UpgradeBlatt({
       <div className="mf-blatt">
         <div className="mf-blatt-kopf">
           <img className="mf-medaillon" src={medaillonBild(ziel.art)} alt="" draggable={false} />
-          <p className="mf-blatt-stufe" aria-label={`Stufe ${v.stufe} auf ${v.neueStufe}`}>
-            Stufe {v.stufe} → <b>{v.neueStufe}</b>
+          <p className="mf-blatt-stufe" aria-label={tf('manufaktur.stufe.auf', { a: v.stufe, b: v.neueStufe })}>
+            {tf('manufaktur.stufe', { n: v.stufe })} → <b>{v.neueStufe}</b>
           </p>
         </div>
         <div className="mf-hauptzeile">
-          <small>{HAUPTZEILE[ziel.art].titel}</small>
+          <small>{t(`manufaktur.haupt.${ziel.art}`)}</small>
           <span>
             {proSekunde(v.leistung.vorher)} → <b>{proSekunde(v.leistung.nachher)}</b>
           </span>
-          <em>{HAUPTZEILE[ziel.art].erklaerung}</em>
+          <em>{t(`manufaktur.haupt.${ziel.art}.text`)}</em>
         </div>
         {zeilen.length > 0 && (
           <dl className="mf-kennzahlen">
             {zeilen.map((k) => (
-              <div key={k.name}>
-                <dt>{k.name}</dt>
+              <div key={k.einheit}>
+                <dt>{t(`manufaktur.kennzahl.${ziel.art}.${k.einheit}`)}</dt>
                 <dd>
-                  {zahl(k, k.vorher)} → <b>{zahl(k, k.nachher)}</b>
+                  {kennwert(k, k.vorher)} → <b>{kennwert(k, k.nachher)}</b>
                 </dd>
               </div>
             ))}
@@ -124,11 +118,10 @@ export function UpgradeBlatt({
         {balken && (
           <div className="mf-meilenstein">
             <span>
-              Ab Stufe {balken.bis}: {HAUPTZEILE[ziel.art].meilenstein}
               {/* Neue Arbeiter gibt es nur bis Stufe 100 — danach waere der Satz gelogen. */}
-              {ziel.art === 'presse' && arbeiter(balken.bis) > arbeiter(v.stufe) ? ', ein Arbeiter mehr' : ''}
+              {tf(ziel.art === 'presse' && arbeiter(balken.bis) > arbeiter(v.stufe) ? 'manufaktur.ausbau.meilenstein.arbeiter' : 'manufaktur.ausbau.meilenstein', { n: balken.bis })}
             </span>
-            <span className="mf-fortschritt" aria-label={`Stufe ${v.stufe} von ${balken.bis}`}>
+            <span className="mf-fortschritt" aria-label={tf('manufaktur.stufe.von', { a: v.stufe, b: balken.bis })}>
               <i style={{ width: `${((v.stufe - balken.von) / (balken.bis - balken.von)) * 100}%` }} />
             </span>
           </div>
@@ -136,10 +129,10 @@ export function UpgradeBlatt({
         {/* Rabatt-Meister wirkt: der Kniff „rein, viel kaufen, zuruecktauschen" soll man sehen. */}
         {v.rabatt > 0 && (
           <p className="mf-rabatt" role="status">
-            Rabatt −{Math.round(v.rabatt * 100)} % · noch {bereitIn(v.rabattBis - (stand.zeit ?? 0))}
+            {tf('manufaktur.ausbau.rabatt', { n: Math.round(v.rabatt * 100), zeit: bereitIn(v.rabattBis - (stand.zeit ?? 0)) })}
           </p>
         )}
-        <div className="mf-mengen" role="radiogroup" aria-label="Kaufmenge">
+        <div className="mf-mengen" role="radiogroup" aria-label={t('manufaktur.ausbau.menge')}>
           {MENGEN.map((m) => {
             const option = ausbauVorschau(stand, ziel, m);
             return (
@@ -151,7 +144,7 @@ export function UpgradeBlatt({
                 className={`mf-menge${menge === m ? ' is-an' : ''}${option.leistbar ? ' is-leistbar' : ''}`}
                 onClick={() => setMenge(m)}
               >
-                <b>{m === 'max' ? `Max${option.neueStufe > option.stufe ? ` +${option.neueStufe - option.stufe}` : ''}` : `x${m}`}</b>
+                <b>{m === 'max' ? `${t('manufaktur.ausbau.max')}${option.neueStufe > option.stufe ? ` +${option.neueStufe - option.stufe}` : ''}` : `x${m}`}</b>
                 <small>{option.neueStufe > option.stufe ? kurz(option.kosten) : '-'}</small>
               </button>
             );
@@ -164,14 +157,14 @@ export function UpgradeBlatt({
           onClick={() => onKaufen(menge)}
         >
           {amEnde ? (
-            'Höchststufe'
+            t('manufaktur.ausbau.hoechste')
           ) : v.leistbar ? (
             <>
-              Kaufen · <i className="mf-taler" aria-hidden="true" />{' '}
+              {t('manufaktur.ausbau.kaufen')} · <i className="mf-taler" aria-hidden="true" />{' '}
               {v.rabatt > 0 && <s className="mf-alter-preis">{kurz(v.kostenOhneRabatt)}</s>} {kurz(v.kosten)}
             </>
           ) : (
-            `Es fehlen ${kurz(fehlt)} Taler`
+            fehltText(fehlt)
           )}
         </button>
       </div>
@@ -213,18 +206,17 @@ export function MeisterBlatt({
 }): React.JSX.Element {
   const ziele = markiert ? [markiert] : alleZiele(stand);
   return (
-    <HbBlatt titel={markiert ? stationName(markiert) : 'Meister'} onClose={onClose} klasse="is-klein">
+    <HbBlatt titel={markiert ? stationName(markiert) : t('manufaktur.leiste.meister')} onClose={onClose} klasse="is-klein">
       <div className="mf-blatt">
-        <button type="button" className="hb-kn is-gold is-breit" onClick={onSchule}>Meisterschule öffnen</button>
+        <button type="button" className="hb-kn is-gold is-breit" onClick={onSchule}>{t('manufaktur.meister.schule')}</button>
         {!markiert && (
           <p className="hb-text mf-blatt-hinweis">
-            Ein Meister arbeitet ohne Tippen, auch wenn du weg bist. Tauschen kostet nichts - eine laufende Fähigkeit endet
-            dabei, jeder Meister behält seine eigene Pause.
+            {t('manufaktur.meister.hinweis')}
           </p>
         )}
         {ziele.map((z) => (
           <MeisterAbschnitt
-            key={stationName(z)}
+            key={stationKennung(z)}
             stand={stand}
             ziel={z}
             jetzt={jetzt}
@@ -276,19 +268,19 @@ function MeisterAbschnitt({
           <MeisterBild ziel={ziel} rang={zugewiesen.rang} />
           <span className="mf-meisterliste-text">
             <strong>
-              {RANG_NAME[zugewiesen.rang]} <FaehigkeitZeichen art={zugewiesen.art} />
+              {rangName(zugewiesen.rang)} <FaehigkeitZeichen art={zugewiesen.art} />
             </strong>
             <small>{faehigkeitText(stand, ziel.art, zugewiesen.rang, zugewiesen.art)}</small>
             <small className={wirkt ? 'is-wirkt' : undefined}>
-              {wirkt ? `Wirkt noch ${bereitIn(s.faehigkeitBis - jetzt)}` : bereit ? 'Bereit' : `Bereit in ${bereitIn(s.abklingenBis - jetzt)}`}
+              {wirkt ? tf('manufaktur.meister.wirktNoch', { zeit: bereitIn(s.faehigkeitBis - jetzt) }) : bereit ? t('manufaktur.meister.bereit') : tf('manufaktur.meister.bereitIn', { zeit: bereitIn(s.abklingenBis - jetzt) })}
             </small>
           </span>
           <button type="button" className={`hb-kn${bereit ? ' is-gold' : ''}`} disabled={!bereit} onClick={() => onFaehigkeit(ziel)}>
-            Auslösen
+            {t('manufaktur.meister.ausloesen')}
           </button>
         </div>
       ) : (
-        <p className="hb-text mf-meister-leer">Kein Meister zugewiesen - die Station schläft nach jedem Durchgang ein.</p>
+        <p className="hb-text mf-meister-leer">{t('manufaktur.meister.keiner')}</p>
       )}
       {andere.length > 0 && (
         <ul className="mf-meister-pool">
@@ -299,22 +291,22 @@ function MeisterAbschnitt({
                 <MeisterBild ziel={ziel} rang={m.rang} />
                 <span className="mf-meisterliste-text">
                   <strong>
-                    {RANG_NAME[m.rang]} <FaehigkeitZeichen art={m.art} />
+                    {rangName(m.rang)} <FaehigkeitZeichen art={m.art} />
                   </strong>
                   <small>{faehigkeitText(stand, ziel.art, m.rang, m.art)}</small>
-                  {pausiert && <small>Bereit in {bereitIn(m.abklingenBis - jetzt)}</small>}
+                  {pausiert && <small>{tf('manufaktur.meister.bereitIn', { zeit: bereitIn(m.abklingenBis - jetzt) })}</small>}
                 </span>
                 <span className="mf-meister-knoepfe">
                   <button type="button" className="hb-kn" onClick={() => onZuweisen(ziel, m.id)}>
-                    Zuweisen
+                    {t('manufaktur.meister.zuweisen')}
                   </button>
                   <button
                     type="button"
                     className="hb-kn is-leise"
                     onClick={() => onVerkaufen(ziel, m.id)}
-                    aria-label={`${RANG_NAME[m.rang]} verkaufen, ${kurz(m.preis * VERKAUF_ANTEIL)} Taler zurück`}
+                    aria-label={tf('manufaktur.meister.verkaufen.name', { rang: rangName(m.rang), n: kurz(m.preis * VERKAUF_ANTEIL) })}
                   >
-                    Verkaufen +{kurz(m.preis * VERKAUF_ANTEIL)}
+                    {tf('manufaktur.meister.verkaufen', { n: kurz(m.preis * VERKAUF_ANTEIL) })}
                   </button>
                 </span>
               </li>
@@ -327,13 +319,13 @@ function MeisterAbschnitt({
         className={`hb-kn is-breit mf-einstellen${leistbar ? ' is-gold' : ''}`}
         disabled={!leistbar}
         onClick={() => onEinstellen(ziel)}
-        aria-label={voll ? 'Pool voll' : `Meister einstellen, ${kurz(preis)} Taler`}
+        aria-label={voll ? t('manufaktur.meister.poolVoll') : tf('manufaktur.meister.einstellen.name', { n: kurz(preis) })}
       >
         {voll ? (
-          `Pool voll (${poolGroesse(stand)})`
+          tf('manufaktur.meister.poolVoll.anzahl', { n: poolGroesse(stand) })
         ) : (
           <>
-            Einstellen · <i className="mf-taler" aria-hidden="true" /> {kurz(preis)}
+            {t('manufaktur.meister.einstellen')} · <i className="mf-taler" aria-hidden="true" /> {kurz(preis)}
           </>
         )}
       </button>
@@ -355,7 +347,7 @@ function MeisterBild({ ziel, rang }: { ziel: Ziel; rang: Rang }): React.JSX.Elem
 }
 
 function FaehigkeitZeichen({ art }: { art: FaehigkeitArt }): React.JSX.Element {
-  return <img className="mf-faehigkeit-zeichen" src={faehigkeitBild(art)} alt={art} draggable={false} />;
+  return <img className="mf-faehigkeit-zeichen" src={faehigkeitBild(art)} alt={t(`manufaktur.zeichen.${art}`)} draggable={false} />;
 }
 
 /** Tipp auf die Leerlauf-Anzeige: was offline laeuft und welche Meister fehlen. */
@@ -375,28 +367,28 @@ export function LeerlaufBlatt({
   // fehlende Pressen-Meister senken den Ertrag nur.
   const kette = fehlen.filter((z) => z.art !== 'presse');
   return (
-    <HbBlatt titel="Leerlauf-Ertrag" onClose={onClose} klasse="is-klein">
+    <HbBlatt titel={t('manufaktur.leerlauf')} onClose={onClose} klasse="is-klein">
       <div className="mf-blatt">
-        <p className="mf-blatt-stufe">{kurz(ertrag)} Taler pro Sekunde</p>
+        {/* Einnahmen werden abgerundet wie ueberall (zahlen.ts) — die Form richtet sich nach der Zahl, die dasteht. */}
+        <p className="mf-blatt-stufe">{tn('manufaktur.leerlauf.rate', gezeigt(ertrag), { n: kurz(ertrag) })}</p>
         <p className="hb-text">
-          So viel verdient deine Manufaktur, während du weg bist: zum halben Tempo und höchstens eine Stunde lang. Es zählt nur, was
-          Meister von selbst erledigen.
+          {/* Der Deckel waechst mit der „Laengeren Nachtschicht" — fest „eine Stunde" war danach falsch. */}
+          {tn('manufaktur.leerlauf.text', offlineMs(stand) / 3_600_000)}
         </p>
         {kette.length > 0 && (
           <p className="hb-text mf-blatt-warnung">
-            Ohne Meister an {kette.map(stationName).join(' und ')} kommt nichts beim Kunden an - die Pressen produzieren dann in einen
-            Stau.
+            {tf('manufaktur.leerlauf.stau', { wer: aufzaehlung(kette.map(stationName)) })}
           </p>
         )}
         {fehlen.length > 0 ? (
           <>
-            <p className="hb-text">Es fehlen Meister an: {fehlen.map(stationName).join(', ')}.</p>
+            <p className="hb-text">{tf('manufaktur.leerlauf.fehlen', { wer: fehlen.map((z) => zusammen(stationName(z))).join(', ') })}</p>
             <button type="button" className="hb-kn is-haupt is-breit" onClick={onMeister}>
-              Meister ansehen
+              {t('manufaktur.leerlauf.ansehen')}
             </button>
           </>
         ) : (
-          <p className="hb-text">Alle Stationen haben einen Meister.</p>
+          <p className="hb-text">{t('manufaktur.leerlauf.alle')}</p>
         )}
       </div>
     </HbBlatt>
@@ -420,33 +412,30 @@ export function WillkommenBlatt({
   onClose: () => void;
 }): React.JSX.Element {
   const produziert = offline.produziert ?? offline.taler;
-  const schlafend = [stand.paternoster.meister ? null : 'Paternoster', stand.versand.meister ? null : 'Versand'].filter(
-    (n): n is string => n !== null,
-  );
+  const schlafend = ([{ art: 'paternoster' }, { art: 'versand' }] as const).filter((z) => !stand[z.art].meister).map(stationName);
   const stau = produziert > offline.taler * 1.5 && schlafend.length > 0;
   return (
-    <HbBlatt titel="Willkommen zurück" onClose={onClose} klasse="is-klein">
+    <HbBlatt titel={t('manufaktur.zurueck')} onClose={onClose} klasse="is-klein">
       <div className="hb-rueckfrage">
-        <p className="hb-text">Du warst {dauer(offline.sekunden)} weg.</p>
+        <p className="hb-text">{tf('manufaktur.zurueck.weg', { dauer: dauer(offline.sekunden) })}</p>
         <p className="mf-offline-betrag">
-          <i className="mf-taler is-gross" aria-hidden="true" />+{kurz(offline.taler)} Taler
+          <i className="mf-taler is-gross" aria-hidden="true" />+{talerText(offline.taler)}
         </p>
         {stau ? (
           <>
             <p className="hb-text mf-blatt-warnung">
-              Deine Pressen haben {kurz(produziert)} produziert, aber {schlafend.join(' und ')} {schlafend.length > 1 ? 'schlafen' : 'schläft'}{' '}
-              - die Ware wartet in den Kisten.
+              {tn('manufaktur.zurueck.stau', schlafend.length, { menge: kurz(produziert), wer: aufzaehlung(schlafend) })}
             </p>
             <button type="button" className="hb-kn is-haupt is-breit is-gold" onClick={onMeister}>
-              Meister einstellen
+              {t('manufaktur.zurueck.einstellen')}
             </button>
             <button type="button" className="hb-leise-knopf" onClick={onClose}>
-              Später
+              {t('manufaktur.zurueck.spaeter')}
             </button>
           </>
         ) : (
           <button type="button" className="hb-kn is-haupt is-breit is-gold" onClick={onClose}>
-            Weiter
+            {t('manufaktur.weiter')}
           </button>
         )}
       </div>
@@ -457,7 +446,7 @@ export function WillkommenBlatt({
 /** Sterne einer Renovierung: gefuellt bis `stufe`, von vier (im Palast darueber eine Zahl). */
 function Sterne({ stufe }: { stufe: number }): React.JSX.Element {
   return (
-    <span className="mf-sterne" aria-label={`${Math.min(stufe, MAX_RENOVIERUNG)} von ${MAX_RENOVIERUNG} Sternen`}>
+    <span className="mf-sterne" aria-label={tf('manufaktur.sterne', { a: Math.min(stufe, MAX_RENOVIERUNG), b: MAX_RENOVIERUNG })}>
       {Array.from({ length: MAX_RENOVIERUNG }, (_, i) => (
         <img key={i} className={i < stufe ? 'is-voll' : undefined} src={sternBild()} alt="" draggable={false} />
       ))}
@@ -492,38 +481,40 @@ export function ManufakturBlatt({
 }): React.JSX.Element {
   const r = renovierVorschau(stand);
   const voll = !r.istJubilaeum && r.stufe >= MAX_RENOVIERUNG;
-  const naechste = stand.manufaktur < MANUFAKTUREN.length ? stand.manufaktur + 1 : null;
+  const naechste = stand.manufaktur < MAX_MANUFAKTUR ? stand.manufaktur + 1 : null;
   const neuerOrt = naechste !== null && hoechsterOrt(stand) === stand.manufaktur;
   const fehltPressen = Math.max(0, MAX_PRESSEN - stand.pressen.length);
   const orte = Array.from({ length: hoechsterOrt(stand) }, (_, i) => i + 1);
+  // Bei 360 px passt der Titel nicht in eine Zeile: Die Zahl bleibt beim letzten Wort, statt allein darunter zu stehen.
+  const titel = `${manufakturName(stand.manufaktur)} · ${stand.manufaktur}/${MAX_MANUFAKTUR}`;
   return (
-    <HbBlatt titel={`${manufakturName(stand.manufaktur)} · ${stand.manufaktur}/${MANUFAKTUREN.length}`} onClose={onClose} klasse="is-klein">
+    <HbBlatt titel={titel.replaceAll(' · ', '\u00a0·\u00a0')} label={titel} onClose={onClose} klasse="is-klein">
       <div className="mf-blatt">
-        <section className="mf-renovieren" aria-label={r.istJubilaeum ? 'Jubiläum' : 'Renovieren'}>
+        <section className="mf-renovieren" aria-label={t(r.istJubilaeum ? 'manufaktur.jubilaeum' : 'manufaktur.renovieren')}>
           <span className="mf-umzug-bild" style={{ backgroundImage: `url(${manufakturBild(stand.manufaktur)})` }}>
-            <strong>{r.istJubilaeum ? `${r.neueStufe - MAX_RENOVIERUNG}. Jubiläum` : 'Renovieren'}</strong>
+            <strong>{r.istJubilaeum ? tf('manufaktur.jubilaeum.nummer', { n: r.neueStufe - MAX_RENOVIERUNG }) : t('manufaktur.renovieren')}</strong>
             <Sterne stufe={r.stufe} />
           </span>
           {voll ? (
-            <p className="hb-text">Ganz renoviert - dieser Ort leistet für immer ×{kurz(r.faktorVorher)}.</p>
+            <p className="hb-text">{tf('manufaktur.renovieren.voll', { n: kurz(r.faktorVorher) })}</p>
           ) : (
             <>
               <div className="mf-hauptzeile">
-                <small>Alles hier leistet dauerhaft</small>
+                <small>{t('manufaktur.renovieren.dauerhaft')}</small>
                 <span>
                   ×{kurz(r.faktorVorher)} → <b>×{kurz(r.faktorNachher)}</b>
                 </span>
                 <em>
                   {r.siegel > 0 ? (
                     <>
-                      und es gibt <img className="mf-buch-preis" src={siegelBild()} alt="" /> {r.siegel} Siegel fürs Werkstattbuch
+                      {t('manufaktur.renovieren.siegel.davor')} <img className="mf-buch-preis" src={siegelBild()} alt="" /> {tn('manufaktur.renovieren.siegel', r.siegel)}
                     </>
                   ) : (
-                    'Im Palast geht es als Jubiläum weiter - flacher, aber ohne Ende.'
+                    t('manufaktur.renovieren.palast')
                   )}
                 </em>
               </div>
-              <p className="mf-warnung">Stufen, Etagen und Taler werden zurückgesetzt. Meister, Werkstattbuch und Sterne bleiben.</p>
+              <p className="mf-warnung">{t('manufaktur.renovieren.warnung')}</p>
               <button
                 type="button"
                 className={`hb-kn is-haupt is-breit${r.leistbar ? ' is-gold' : ' is-gedaempft'}`}
@@ -531,13 +522,13 @@ export function ManufakturBlatt({
                 onClick={onRenovieren}
               >
                 {!r.moeglich ? (
-                  `Erst alle 8 Pressen (${fehltPressen} fehlen)`
+                  tn('manufaktur.erstPressen', fehltPressen)
                 ) : r.leistbar ? (
                   <>
-                    {r.istJubilaeum ? 'Jubiläum feiern' : 'Renovieren'} · <i className="mf-taler" aria-hidden="true" /> {kurz(r.kosten)}
+                    {t(r.istJubilaeum ? 'manufaktur.jubilaeum.feiern' : 'manufaktur.renovieren')} · <i className="mf-taler" aria-hidden="true" /> {kurz(r.kosten)}
                   </>
                 ) : (
-                  `Es fehlen ${kurz(r.kosten - stand.taler)} Taler`
+                  fehltText(r.kosten - stand.taler)
                 )}
               </button>
             </>
@@ -545,13 +536,13 @@ export function ManufakturBlatt({
         </section>
 
         {neuerOrt && (
-          <section className="mf-umziehen" aria-label="Umziehen">
+          <section className="mf-umziehen" aria-label={t('manufaktur.umziehen')}>
             <span className="mf-umzug-bild" style={{ backgroundImage: `url(${manufakturBild(naechste)})` }}>
               <strong>{manufakturName(naechste)}</strong>
             </span>
             <p className="hb-text">
-              Ein neuer Ort: alles leistet doppelt so viel, kostet aber auch mehr. Es gibt 300 Münzen fürs Hub und 5 Siegel - die
-              Sterne hier bleiben dem Ort.
+              {/* Nicht „leistet doppelt so viel": Umziehen geht erst nach dem Renovieren, und dessen Faktor bleibt am alten Ort. */}
+              {t('manufaktur.umziehen.text')}
             </p>
             <button
               type="button"
@@ -560,18 +551,18 @@ export function ManufakturBlatt({
               onClick={onUmziehen}
             >
               {kannUmziehen(stand)
-                ? 'Umziehen'
+                ? t('manufaktur.umziehen')
                 : r.stufe < 1
-                  ? 'Erst einmal renovieren'
-                  : `Erst alle 8 Pressen (${fehltPressen} fehlen)`}
+                  ? t('manufaktur.umziehen.erstRenovieren')
+                  : tn('manufaktur.erstPressen', fehltPressen)}
             </button>
           </section>
         )}
 
         {orte.length > 1 && (
-          <section className="mf-orte" aria-label="Orte">
-            <h3>Deine Orte</h3>
-            <p className="hb-text">Zurück an einen Ort, um ihn weiter zu renovieren. Es läuft immer nur einer; die Halle beginnt dort neu.</p>
+          <section className="mf-orte" aria-label={t('manufaktur.orte')}>
+            <h3>{t('manufaktur.orte.titel')}</h3>
+            <p className="hb-text">{t('manufaktur.orte.text')}</p>
             <ul>
               {orte.map((o) => (
                 <li key={o} className={o === stand.manufaktur ? 'is-hier' : undefined}>
@@ -580,10 +571,10 @@ export function ManufakturBlatt({
                     <Sterne stufe={renovierung(stand, o)} />
                   </span>
                   {o === stand.manufaktur ? (
-                    <small>hier</small>
+                    <small>{t('manufaktur.orte.hier')}</small>
                   ) : (
                     <button type="button" className="hb-kn" onClick={() => onWechseln(o)}>
-                      Hierher
+                      {t('manufaktur.orte.hierher')}
                     </button>
                   )}
                 </li>
@@ -593,24 +584,28 @@ export function ManufakturBlatt({
         )}
 
         <label className="mf-debug">
-          <input type="checkbox" checked={debug} onChange={(e) => onDebug(e.target.checked)} /> Anker, Drehpunkte und Bildrate zeigen
+          <input type="checkbox" checked={debug} onChange={(e) => onDebug(e.target.checked)} /> {t('manufaktur.debug')}
         </label>
       </div>
     </HbBlatt>
   );
 }
 
-/** Name und Wirkung je Eintrag — die Zahlen kommen aus dem Kern (werkstattbuch.ts). */
-const BUCH_TEXT: Record<Eintrag, { name: string; wirkung: (stufe: number) => string }> = {
-  nachtschicht: { name: 'Längere Nachtschicht', wirkung: (s) => `Offline bis ${1 + s} h` },
-  ruf: { name: 'Guter Ruf', wirkung: (s) => `Kartenwert +${10 * s} %` },
-  erfahrene: { name: 'Erfahrene Meister', wirkung: (s) => `Fähigkeiten +${15 * s} % länger` },
-  pausen: { name: 'Kurze Pausen', wirkung: (s) => `Pausen −${10 * s} %` },
-  feilschen: { name: 'Feilschen', wirkung: (s) => `Ausbau −${5 * s} %` },
-  bewerber: { name: 'Gute Bewerber', wirkung: (s) => `Obermeister ${[5, 8, 12][s]} %` },
-  bautrupps: { name: 'Flinke Bautrupps', wirkung: (s) => `Bauzeit −${25 * s} %` },
-  lager: { name: 'Großes Lager', wirkung: (s) => `${5 + 2 * s} Meister je Station` },
+/** Die Zahl zur Wirkung je Eintrag; der Satz dazu steht als `manufaktur.buch.<eintrag>.wirkung` im Woerterbuch. */
+const BUCH_ZAHL: Record<Eintrag, (stufe: number) => number> = {
+  nachtschicht: (s) => 1 + s,
+  ruf: (s) => 10 * s,
+  erfahrene: (s) => 15 * s,
+  pausen: (s) => 10 * s,
+  feilschen: (s) => 5 * s,
+  bewerber: (s) => [5, 8, 12][s]!,
+  bautrupps: (s) => 25 * s,
+  lager: (s) => 5 + 2 * s,
 };
+
+function buchWirkung(e: Eintrag, stufe: number): string {
+  return tf(`manufaktur.buch.${e}.wirkung`, { n: BUCH_ZAHL[e](stufe) });
+}
 
 /**
  * Das Werkstattbuch (Phase 3): dauerhafte Verbesserungen fuer Siegel. Wird
@@ -626,34 +621,34 @@ export function BuchBlatt({
   onClose: () => void;
 }): React.JSX.Element {
   return (
-    <HbBlatt titel="Werkstattbuch" onClose={onClose} klasse="is-klein">
+    <HbBlatt titel={t('manufaktur.buch')} onClose={onClose} klasse="is-klein">
       <div className="mf-blatt mf-buch">
-        <p className="mf-buch-siegel" aria-label={`${stand.siegel} Siegel`}>
+        <p className="mf-buch-siegel" aria-label={tn('manufaktur.buch.siegel', stand.siegel)}>
           <img src={siegelBild()} alt="" draggable={false} /> {stand.siegel}
-          <small>Siegel gibt es fürs Renovieren und für jeden Umzug. Was hier steht, bleibt für immer.</small>
+          <small>{t('manufaktur.buch.woher')}</small>
         </p>
         <ul className="mf-buch-liste">
           {EINTRAEGE.map((e) => {
             const stufe = buchStufe(stand, e);
             const max = BUCH[e].length;
             const preis = buchPreis(stand, e);
-            const text = BUCH_TEXT[e];
+            const name = t(`manufaktur.buch.${e}`);
             const leistbar = preis !== null && stand.siegel >= preis;
             return (
               <li key={e}>
                 <img className="mf-buch-zeichen" src={buchBild(e)} alt="" draggable={false} />
                 <span className="mf-buch-text">
-                  <strong>{text.name}</strong>
+                  <strong>{name}</strong>
                   <small>
-                    {stufe > 0 ? text.wirkung(stufe) : 'noch nicht'}
+                    {stufe > 0 ? buchWirkung(e, stufe) : t('manufaktur.buch.nochNicht')}
                     {preis !== null && (
                       <>
                         {' → '}
-                        <b>{text.wirkung(stufe + 1)}</b>
+                        <b>{buchWirkung(e, stufe + 1)}</b>
                       </>
                     )}
                   </small>
-                  <span className="mf-buch-stufen" aria-label={`Stufe ${stufe} von ${max}`}>
+                  <span className="mf-buch-stufen" aria-label={tf('manufaktur.stufe.von', { a: stufe, b: max })}>
                     {Array.from({ length: max }, (_, i) => (
                       <i key={i} className={i < stufe ? 'is-voll' : undefined} />
                     ))}
@@ -664,10 +659,10 @@ export function BuchBlatt({
                   className={`hb-kn${leistbar ? ' is-gold' : ''}`}
                   disabled={!leistbar}
                   onClick={() => onKaufen(e)}
-                  aria-label={preis === null ? `${text.name}: voll` : `${text.name} kaufen, ${preis} Siegel`}
+                  aria-label={preis === null ? tf('manufaktur.buch.voll.name', { name }) : tn('manufaktur.buch.kaufen', preis, { name })}
                 >
                   {preis === null ? (
-                    'Voll'
+                    t('manufaktur.buch.voll')
                   ) : (
                     <>
                       <img className="mf-buch-preis" src={siegelBild()} alt="" draggable={false} /> {preis}

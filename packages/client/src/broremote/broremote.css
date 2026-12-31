@@ -779,3 +779,30 @@
   text-align:right}
 .br-messung th:first-child,.br-messung td:first-child {
   text-align:left}
+
+/* Controller am Fernseher (kart/PadBeitritt.tsx): je verbundenem Controller eine Zeile. */
+.br-padliste {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.br-padliste li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  opacity: 0.75;
+}
+.br-padliste li[data-dabei] {
+  opacity: 1;
+}
+.br-padliste small {
+  opacity: 0.7;
+}
+.br-padliste b {
+  font-weight: 800;
+  font-size: 0.85em;
+  white-space: nowrap;
+}

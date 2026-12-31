@@ -15,8 +15,8 @@ import { connect } from './db/connect.js';
 import * as s from './db/schema.js';
 import { waehleMailer } from './mail/index.js';
 import { APP_ORIGIN, APP_ORIGINS, buildApp } from './http/app.js';
-import { appInhaltAusUmgebung, umfangKennungen } from './games/registry.js';
-import { umfangAusUmgebung, umfangZeile } from './umfang.js';
+import { umfangKennungen } from './games/registry.js';
+import { imUmfang, umfangAusUmgebung, umfangZeile } from './umfang.js';
 import { kalenderAusUmgebung, kalenderZeile } from './kalender.js';
 import { siegMerker } from './kalender-belohnung.js';
 import { appVerknuepfungAusUmgebung } from './http/app-verknuepfung.js';
@@ -24,6 +24,7 @@ import { Gateway } from './realtime/gateway.js';
 import { TanksOnlineGateway } from './realtime/tanks-online.js';
 import { IceGateway } from './realtime/ice.js';
 import { BroRemoteGateway } from './realtime/broremote.js';
+import { umfangGatewaysAnmelden } from './realtime/umfang-gateways.js';
 import { PartyRuntime } from './runtime/party.js';
 import { Vermittlung } from './suche/vermittlung.js';
 import { zufallsFensterDauer } from './suche/schlange.js';
@@ -33,9 +34,17 @@ import { faelligeErinnerungen } from './lernpfad.js';
 import { faelligeBrowortErinnerungen } from './browort/dienst.js';
 import { faelligeKalenderErinnerungen } from './push/kalender-erinnerung.js';
 import { statistikSchreiben } from './statistik.js';
+import { analyseAufraeumen } from './analyse.js';
 import { teamKontenLaden } from './teamkonten.js';
 import { expireStaleTables } from './tables/service.js';
 import { TAKT_MS, hausrundenAn, hausspielerTarnung, pflegeHausrunden } from './hausrunden.js';
+import {
+  TAKT_MS as CUP_HAUS_TAKT_MS,
+  cupHausspielerAn,
+  cupTaktStand,
+  cupHausspielerSetzen,
+  pflegeCupHausspieler,
+} from './cup-hausspieler.js';
 import { AdminListe, adminVertretungAn } from './admin.js';
 import { PushAnlaesse } from './push/anlaesse.js';
 import { leseAbgeschaltet } from './push/kennungen.js';
@@ -123,16 +132,6 @@ async function main(): Promise<void> {
    */
   const bestaetigungPflicht = mailer.art === 'resend' || config.env !== 'production';
   const runtime = new PartyRuntime(db);
-  /* Rueckweg fuer die App, Vorgabe AUS (App = Web) — siehe AppInhalt in
-     games/registry.ts. Beim Start einmal sagen, wenn er an ist: Sonst sucht
-     man spaeter, warum in der App kein Glas mehr steht. */
-  const appInhalt = appInhaltAusUmgebung();
-  if (appInhalt.trinkmodusAus || appInhalt.haerteMax < 3) {
-    // eslint-disable-next-line no-console
-    console.log(
-      `App-Rueckweg aktiv: Partykiste ${appInhalt.trinkmodusAus ? 'ohne Trinkmodus' : 'mit Trinkmodus'}, Textschaerfe hoechstens ${appInhalt.haerteMax}`,
-    );
-  }
   /* Was diese Ausgabe anbietet (src/umfang.ts) — ohne UMFANG alles. Immer
      eine Zeile: Fehlt auf der Produktion ein Spiel, ist das die erste Stelle,
      an der man nachsieht, und ein vertippter Name steht gleich mit da. */
@@ -155,12 +154,21 @@ async function main(): Promise<void> {
   const umfang = kalenderWeb ? { ...umfangOhneKalender, kalender: kalenderWeb } : umfangOhneKalender;
   // Sieg hinter einem offenen Türchen → Belohnung zum Abholen (src/kalender-belohnung.ts).
   if (kalender) runtime.beiSieg = siegMerker(db, kalender);
+  // Kisten-Rework und neue Trophäen-Regel nur, wo der Umfang sie freigibt (src/umfang.ts).
+  runtime.kistenAn = imUmfang(umfang, 'kisten');
   const vermittlung = new Vermittlung(db, runtime, {
     // Suche endet nach zufaellig 10–20 s, der Client zeigt die Schaetzung „~30 s“ (Robin, 06.12.2026).
     fensterDauer: zufallsFensterDauer,
     beiFehler: (gameId, fehler) =>
       // eslint-disable-next-line no-console
       console.error(`Mitspielersuche ${gameId}: kein Tisch zustande gekommen`, fehler),
+    // Während des Cups sitzen auf den Bot-Plätzen die Cup-Hausspieler
+    // (src/cup-hausspieler.ts) — dieselbe Schaltung wie ihre Pokale.
+    nachBau: cupHausspielerAn(config.stage)
+      ? async (tischId, gameId) => {
+          await cupHausspielerSetzen(db, tischId, gameId);
+        }
+      : undefined,
   });
 
   /*
@@ -201,6 +209,7 @@ async function main(): Promise<void> {
       if (!gateway) throw new Error('Arena nicht verfügbar');
       return gateway.heimrunde(namen, online);
     },
+    arenaSieg: (code, token) => arenen.ice?.hatGewonnen(code, token) ?? false,
     arenaWartende: (arena) =>
       (arena === 'tanks-online' ? arenen.tanks : arenen.ice)?.wartendeOnline() ?? 0,
     push,
@@ -218,7 +227,7 @@ async function main(): Promise<void> {
     herkunftSchluessel: config.herkunftSchluessel,
     teamSchluessel: config.teamSchluessel,
     googleClientId: config.googleClientId,
-    appInhalt,
+    googleIosClientId: config.googleIosClientId,
     umfang,
     appVerknuepfung: appVerknuepfungAusUmgebung(),
     appleClientId: config.appleClientId,
@@ -240,11 +249,10 @@ async function main(): Promise<void> {
   arenen.ice = ice;
   const broremote = new BroRemoteGateway(app.server,
     config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS]);
-  app.server.on('upgrade', (anfrage, socket) => {
-    if (!['/ws', '/ws/broremote', '/ws/ice', '/ws/tanks-online'].includes(anfrage.url?.split('?')[0] ?? '')) {
-      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
-    }
-  });
+  // Raid, Royale und Schuhkarton nur, wo der Umfang sie zulässt; dazu die 404 für Pfade ohne Gateway.
+  // Weltdaten aus dem gebauten Client, in der Entwicklung aus public/.
+  const { schuhkarton } = umfangGatewaysAnmelden(app.server, umfang, config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
+    [resolve(CLIENT_DIR, 'raid'), resolve(here, '../../../client/public/raid')]);
   const gateway = new Gateway(app.server, db, runtime, {
     /**
      * In der Entwicklung keine Herkunftspruefung (leer = aus, wie in den
@@ -256,7 +264,6 @@ async function main(): Promise<void> {
       config.env === 'development' ? [] : [config.publicUrl, ...APP_ORIGINS],
     appOrigins: APP_ORIGINS,
     iosOrigin: APP_ORIGIN,
-    appInhalt,
     push,
     hausspielerTarnen: hausspielerTarnung(config.stage),
     admins,
@@ -311,6 +318,11 @@ async function main(): Promise<void> {
     void teamKontenLaden(db);
   }, MINUTE);
 
+  // Stufe-2-Analyse (analyse.ts): nach 90 Tagen weg. Stuendlich reicht — die
+  // Grenze ist ein Tag, keine Minute.
+  void analyseAufraeumen(db);
+  const analyseTakt = setInterval(() => void analyseAufraeumen(db), 60 * MINUTE);
+
   // Hausrunden (src/hausrunden.ts): immer ein paar offene Doppelkopf-Tische.
   // Vorgabe staging an, Produktion aus (HAUSRUNDEN=an|aus stellt um).
   let hausrundenLaeuft = false;
@@ -328,16 +340,42 @@ async function main(): Promise<void> {
       }, TAKT_MS)
     : null;
 
+  // Cup-Hausspieler (src/cup-hausspieler.ts): Die Cup-Rangliste füllt sich
+  // über den Tag. Vorgabe staging an, Produktion aus (CUP_HAUSSPIELER=an|aus).
+  let cupHausLaeuft = false;
+  const pflegeCupTakt = (): void => {
+    if (cupHausLaeuft) return;
+    cupHausLaeuft = true;
+    const jetzt = Date.now();
+    cupTaktStand.an = true;
+    cupTaktStand.letzter = new Date(jetzt).toISOString();
+    cupTaktStand.naechster = new Date(jetzt + CUP_HAUS_TAKT_MS).toISOString();
+    void pflegeCupHausspieler(db)
+      .then((n) => {
+        cupTaktStand.letzteGebucht = n;
+      })
+      // eslint-disable-next-line no-console
+      .catch((err) => console.error('Cup-Hausspieler:', err))
+      .finally(() => {
+        cupHausLaeuft = false;
+      });
+  };
+  const cupHausTakt = cupHausspielerAn(config.stage) ? setInterval(pflegeCupTakt, CUP_HAUS_TAKT_MS) : null;
+  if (cupHausTakt) pflegeCupTakt();
+
   const stop = async (): Promise<void> => {
     clearInterval(sweeper);
+    if (cupHausTakt) clearInterval(cupHausTakt);
     clearInterval(serienWecker);
     clearInterval(statistikTakt);
+    clearInterval(analyseTakt);
     if (hausrundenTakt) clearInterval(hausrundenTakt);
     runtime.shutdown();
     pushVersand.schliessen();
     await broremote.close();
     await ice.close();
     await tanksOnline.close();
+    await schuhkarton?.close();
     await gateway.close();
     await app.close();
     // Nach `app.close`, damit auch die letzten Anfragen noch mitzaehlen, und

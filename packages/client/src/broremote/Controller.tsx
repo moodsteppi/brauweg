@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { FAHIGKEITEN } from '@brauweg/building-kern';
+import { FAHIGKEITEN, type BauZauber } from '@brauweg/building-kern';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { ItemBild } from './building/BauVorrat';
+import { itemText } from './building/texte';
 import { BroIcon, type BroSymbol } from './BroIcon';
 import type { Aktion, BauPrivat, Layout, Taste } from '@brauweg/broremote-kern';
+
+/** Motive des Verbindungstests in der Reihenfolge ihrer Werte 0 bis 3. */
+export const MOTIVE = ['stern', 'blitz', 'mond', 'herz'] as const;
 
 /** Richtung halten und Aktion antippen funktionieren mit mehreren Fingern gleichzeitig. */
 export function Controller({ layout, senden, bau, gegner = [] }: { layout: Layout; senden(a: Aktion): void; bau?: BauPrivat; gegner?: { id: string; name: string }[] }): React.JSX.Element {
@@ -70,12 +76,12 @@ export function Controller({ layout, senden, bau, gegner = [] }: { layout: Layou
     window.addEventListener('brauweg:hintergrund', reset);
     document.addEventListener('visibilitychange', verborgen);
     window.addEventListener('keydown', unten); window.addEventListener('keyup', oben);
-    const t = setInterval(() => {
+    const takt = setInterval(() => {
       const d = eingabe.current;
       if (d.richtungen.size || d.tasten.size) schicken();
     }, 150);
     return () => {
-      clearInterval(t); window.removeEventListener('blur', reset);
+      clearInterval(takt); window.removeEventListener('blur', reset);
       clearTimeout(richtungTimer.current);
       window.removeEventListener('brauweg:hintergrund', reset); document.removeEventListener('visibilitychange', verborgen);
       window.removeEventListener('keydown', unten); window.removeEventListener('keyup', oben);
@@ -92,38 +98,38 @@ export function Controller({ layout, senden, bau, gegner = [] }: { layout: Layou
     <BroIcon name={icon} />{text}</button>;
 
   if (layout === 'auswahl') return <div className="br-controller">
-    <p className="br-leise">Wähle ein Motiv. Nur der Gastgeber empfängt deine Auswahl.</p>
-    <div className="br-auswahl">{['Stern', 'Blitz', 'Mond', 'Herz'].map((m, i) => <button key={m} type="button" aria-pressed={wahl === i} onClick={() => { setWahl(i); senden({ art: 'wahl', wert: i }); }}>{['★', 'ϟ', '☾', '♥'][i]}<small>{m}</small></button>)}</div>
-    <label className="br-feld">Zahl für den Verbindungstest<input inputMode="numeric" type="number" min="0" max="999" value={zahl} onChange={e => setZahl(e.target.value)} /></label>
-    <button type="button" className="br-knopf br-sekundaer" disabled={!/^\d{1,3}$/.test(zahl)} onClick={() => senden({ art: 'zahl', wert: Number(zahl) })}>Zahl senden</button>
-    {taste('bestaetigen', 'Bestätigen', 'haken')}
+    <p className="br-leise">{t('broremote.test.waehle')}</p>
+    <div className="br-auswahl">{MOTIVE.map((m, i) => <button key={m} type="button" aria-pressed={wahl === i} onClick={() => { setWahl(i); senden({ art: 'wahl', wert: i }); }}>{['★', 'ϟ', '☾', '♥'][i]}<small>{t(`broremote.motiv.${m}`)}</small></button>)}</div>
+    <label className="br-feld">{t('broremote.test.zahlFeld')}<input inputMode="numeric" type="number" min="0" max="999" value={zahl} onChange={e => setZahl(e.target.value)} /></label>
+    <button type="button" className="br-knopf br-sekundaer" disabled={!/^\d{1,3}$/.test(zahl)} onClick={() => senden({ art: 'zahl', wert: Number(zahl) })}>{t('broremote.test.zahlSenden')}</button>
+    {taste('bestaetigen', t('broremote.test.bestaetigen'), 'haken')}
   </div>;
 
   const richtungen: { x: number; y: number; name: string; icon: BroSymbol }[] = [
-    { x: -1, y: 0, name: 'Links', icon: 'links' }, { x: 1, y: 0, name: 'Rechts', icon: 'rechts' },
-    ...(platzierung ? [{ x: 0, y: -1, name: 'Höher', icon: 'oben' as const }, { x: 0, y: 1, name: 'Tiefer', icon: 'unten' as const }] : []),
+    { x: -1, y: 0, name: t('broremote.steuer.links'), icon: 'links' }, { x: 1, y: 0, name: t('broremote.steuer.rechts'), icon: 'rechts' },
+    ...(platzierung ? [{ x: 0, y: -1, name: t('broremote.steuer.hoeher'), icon: 'oben' as const }, { x: 0, y: 1, name: t('broremote.steuer.tiefer'), icon: 'unten' as const }] : []),
   ];
   return <div className={`br-controller bb-knopfcontroller${platzierung ? ' bb-platziert' : ''}`}>
-    <p className="br-leise">{bau?.zielCountdown ? 'Ziel erreicht. Dein Turm muss noch halten!' : item && !platzierung ? 'Item erhalten. Setze es ein, um weiterzubauen.' : platzierung ? `Steg an eine freie Stelle bewegen. Noch ${platzierung.rest} s.` : 'Links und rechts halten. Drehen und Fallenlassen antippen.'}</p>
+    <p className="br-leise">{bau?.zielCountdown ? t('broremote.steuer.ziel') : item && !platzierung ? t('broremote.steuer.itemDa') : platzierung ? tf('broremote.steuer.steg', { n: platzierung.rest }) : t('broremote.steuer.normal')}</p>
     <div className="bb-baubuttons">
-      {richtungen.map(({ x, y, name, icon }) => <button type="button" className={`br-steuertaste br-steuertaste-richtung${gedrueckt.includes(icon) ? ' br-gedrueckt' : ''}`} key={icon} disabled={blockiert} aria-label={x ? x === -1 ? 'Nach links' : 'Nach rechts' : name}
+      {richtungen.map(({ x, y, name, icon }) => <button type="button" className={`br-steuertaste br-steuertaste-richtung${gedrueckt.includes(icon) ? ' br-gedrueckt' : ''}`} key={icon} disabled={blockiert} aria-label={x ? x === -1 ? t('broremote.steuer.nachLinks') : t('broremote.steuer.nachRechts') : name}
         onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); fuehlen(); eingabe.current.richtungen.set(e.pointerId, { x, y }); schicken(); }}
         onPointerUp={e => { if (eingabe.current.richtungen.delete(e.pointerId)) schicken(); }} onPointerCancel={e => { if (eingabe.current.richtungen.delete(e.pointerId)) schicken(); }} onLostPointerCapture={e => { if (eingabe.current.richtungen.delete(e.pointerId)) schicken(); }}
         onClick={e => { if (e.detail === 0) { clearTimeout(richtungTimer.current); eingabe.current.richtungen.set('a11y', { x, y }); schicken(); richtungTimer.current = setTimeout(() => { eingabe.current.richtungen.delete('a11y'); schicken(); }, 150); } }}><BroIcon name={icon} />{name}</button>)}
-      {!platzierung && <>{taste('drehen', 'Drehen', 'drehen')}{taste('fallen', 'Fallen lassen', 'fallen')}</>}
+      {!platzierung && <>{taste('drehen', t('broremote.steuer.drehen'), 'drehen')}{taste('fallen', t('broremote.steuer.fallen'), 'fallen')}</>}
     </div>
-    {bau && <section className="bb-itembedienung" aria-label="Dein zufälliges Item">
+    {bau && <section className="bb-itembedienung" aria-label={t('broremote.item.bereich')}>
       {platzierung ? <>
-        <button type="button" className="bb-itemnutzen bb-itemnutzen-plattform" disabled={!platzierung.gueltig || blockiert} onClick={platzieren}><ItemBild art="plattform" /><span><strong>Steg platzieren</strong><small>{platzierung.gueltig ? 'Freie Stelle gefunden' : 'Hier ist etwas im Weg'}</small></span><BroIcon name="haken" /></button>
-        <button type="button" className="br-link bb-item-zurueck" onClick={() => { if (item) senden({ art: 'plattform', item: item.nummer, schritt: 'zurueck' }); }}>Zurück zum Item</button>
+        <button type="button" className="bb-itemnutzen bb-itemnutzen-plattform" disabled={!platzierung.gueltig || blockiert} onClick={platzieren}><ItemBild art="plattform" /><span><strong>{t('broremote.item.stegPlatzieren')}</strong><small>{platzierung.gueltig ? t('broremote.item.stegFrei') : t('broremote.item.stegBelegt')}</small></span><BroIcon name="haken" /></button>
+        <button type="button" className="br-link bb-item-zurueck" onClick={() => { if (item) senden({ art: 'plattform', item: item.nummer, schritt: 'zurueck' }); }}>{t('broremote.item.zurueck')}</button>
       </> : item && magie ? <>
-        {magie.angriff && <div className="bb-itemziele" role="group" aria-label="Ziel für dein Item"><small>GEGNER WÄHLEN</small><div className="br-gegner">{gegner.map(g => <button type="button" key={g.id} aria-pressed={zielId === g.id} disabled={!ziele.some(z => z.id === g.id)} onClick={() => setZiel(g.id)}>{g.name}</button>)}</div></div>}
-        <button type="button" className={`bb-itemnutzen bb-itemnutzen-${item.art}`} aria-label={`${magie.name} einsetzen`} disabled={!bau.itemBereit || (magie.angriff && !zielId)} onClick={benutzen}><ItemBild art={item.art} /><span><strong>{magie.name}</strong><small>{magie.kurz}</small></span><span className="bb-item-aktion">Einsetzen<BroIcon name="start" /></span></button>
-        <p className="bb-itembeschreibung">{magie.beschreibung}</p>
-      </> : <div className="bb-itemwartet"><ItemBild /><div><strong>Zufälliges Item in {bau.itemIn ?? 0} s</strong><small>Weiterbauen! Dein Nachschub kommt von allein.</small></div></div>}
-      {bau.anker ? <p className="bb-itemaktiv"><BroIcon name="anker" /> Turmanker aktiv · {Math.ceil(bau.anker)} s</p> : null}
-      <details className="bb-itemhilfe"><summary>Welche Items gibt es?</summary><p>Ein Platz, ein zufälliges Item. Das Bauen wartet, bis du es eingesetzt hast. Dein Turm und die Gegner bewegen sich weiter. Wenn du allein baust, erhältst du nur hilfreiche Items.</p>{Object.entries(FAHIGKEITEN).map(([art, f]) => <p key={art}><strong>{f.name}: </strong>{f.beschreibung}</p>)}</details>
+        {magie.angriff && <div className="bb-itemziele" role="group" aria-label={t('broremote.item.ziel')}><small>{t('broremote.item.gegner')}</small><div className="br-gegner">{gegner.map(g => <button type="button" key={g.id} aria-pressed={zielId === g.id} disabled={!ziele.some(z => z.id === g.id)} onClick={() => setZiel(g.id)}>{g.name}</button>)}</div></div>}
+        <button type="button" className={`bb-itemnutzen bb-itemnutzen-${item.art}`} aria-label={tf('broremote.item.einsetzenName', { name: itemText(item.art, 'name') })} disabled={!bau.itemBereit || (magie.angriff && !zielId)} onClick={benutzen}><ItemBild art={item.art} /><span><strong>{itemText(item.art, 'name')}</strong><small>{itemText(item.art, 'kurz')}</small></span><span className="bb-item-aktion">{t('broremote.item.einsetzen')}<BroIcon name="start" /></span></button>
+        <p className="bb-itembeschreibung">{itemText(item.art, 'text')}</p>
+      </> : <div className="bb-itemwartet"><ItemBild /><div><strong>{tf('broremote.item.wartet', { n: bau.itemIn ?? 0 })}</strong><small>{t('broremote.item.wartet.text')}</small></div></div>}
+      {bau.anker ? <p className="bb-itemaktiv"><BroIcon name="anker" /> {tf('broremote.item.ankerAktiv', { n: Math.ceil(bau.anker) })}</p> : null}
+      <details className="bb-itemhilfe"><summary>{t('broremote.item.hilfe')}</summary><p>{t('broremote.item.hilfe.text')}</p>{(Object.keys(FAHIGKEITEN) as BauZauber[]).map(art => <p key={art}><strong>{itemText(art, 'name')}: </strong>{itemText(art, 'text')}</p>)}</details>
     </section>}
-    <div className="br-controllerfuss"><span>{platzierung ? 'Steg auf dem Spielfeld ausrichten.' : 'Schau auf das Spielfeld.'}</span><button type="button" className="br-link" aria-pressed={summen} onClick={() => setSummen(s => !s)}>Haptik {summen ? 'an' : 'aus'}</button></div>
+    <div className="br-controllerfuss"><span>{platzierung ? t('broremote.steuer.fussSteg') : t('broremote.steuer.fuss')}</span><button type="button" className="br-link" aria-pressed={summen} onClick={() => setSummen(s => !s)}>{summen ? t('broremote.steuer.haptikAn') : t('broremote.steuer.haptikAus')}</button></div>
   </div>;
 }

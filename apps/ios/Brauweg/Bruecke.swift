@@ -34,7 +34,7 @@ struct Teilgut: Equatable {
 /// Die Handgriffe, die der Client nativ braucht (siehe `Huelle.vorspann`) —
 /// dieselben Namen wie `Bruecke.kt` der Android-Huelle: `teilen` und
 /// `wachHalten`, dazu `summen` (Android nimmt dafuer `navigator.vibrate` des
-/// WebViews, WebKit kennt es nicht), `pushErlauben` und — nur iOS — `appleAnmelden`
+/// WebViews, WebKit kennt es nicht), `pushErlauben` und — nur iOS — `appleAnmelden`, `googleAnmelden`
 /// und `rumpeln` (das Sieg-Beben, `Rumpeln.swift`; Android kennt es nicht,
 /// der Client prueft deshalb, ob `BrauwegNativ.rumpeln` da ist).
 ///
@@ -94,6 +94,13 @@ final class Bruecke: NSObject, WKScriptMessageHandler {
             // Die Nonce des Servers; ohne sie gaebe es nur ein Token, das er abweist.
             guard let nonce = daten as? String, !nonce.isEmpty, nonce.count <= 200 else { return }
             controller?.appleAnmelden(nonce: nonce)
+        case "googleAnmelden":
+            // iOS-Client-ID (vom Server, ueber den Client) und Nonce des Servers.
+            // Was keine Google-ID ist, scheitert spaeter an GoogleAnmeldung.schema.
+            guard let d = daten as? [String: Any],
+                  let clientId = d["clientId"] as? String, !clientId.isEmpty, clientId.count <= 200,
+                  let nonce = d["nonce"] as? String, !nonce.isEmpty, nonce.count <= 200 else { return }
+            controller?.googleAnmelden(clientId: clientId, nonce: nonce)
         case "broremote":
             if let d = daten as? [String: Any] { controller?.broremoteBefehl(d) }
         default:

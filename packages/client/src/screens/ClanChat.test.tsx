@@ -89,6 +89,11 @@ describe('Clan-Chat in der App', () => {
       screen.getByRole('heading', { name: 'Die Asse' }),
     ).toBeInTheDocument();
   });
+  it('kündigt in der App keine Clantruhe an, die es noch nicht gibt', async () => {
+    halle();
+    await screen.findByRole('heading', { name: 'Die Asse' });
+    expect(screen.queryByText('Clantruhe')).not.toBeInTheDocument();
+  });
   it('respektiert weiterhin die Freigabe des Servers', async () => {
     setzeUmfang([]);
     halle();
@@ -131,5 +136,22 @@ describe('Clan-Chat in der App', () => {
       vi.advanceTimersByTime(3000);
     });
     expect(api.clubMessages).toHaveBeenCalledTimes(2);
+  });
+  it('zeigt eine Zeile aus derselben Millisekunde, ohne die bekannte zu verdoppeln', async () => {
+    // Der Server zaehlt die Grenze mit (`listMessages`, chat.ts): Die juengste
+    // bekannte Zeile kommt bei jedem Abgleich noch einmal.
+    vi.useFakeTimers();
+    render(<ClanChat clubId="c1" meId="ich" darfLoeschen={false} onClose={vi.fn()} onShowProfile={vi.fn()} />);
+    await act(async () => {});
+    const zweite: ChatMessage = { ...nachricht, id: 'n3', body: 'Gleichzeitig!' };
+    vi.mocked(api.clubMessages).mockResolvedValue({ messages: [nachricht, zweite] });
+    for (let takt = 0; takt < 2; takt += 1) {
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+    }
+    expect(api.clubMessages).toHaveBeenLastCalledWith('c1', nachricht.createdAt);
+    expect(screen.getAllByText('Hallo Clan!')).toHaveLength(1);
+    expect(screen.getAllByText('Gleichzeitig!')).toHaveLength(1);
   });
 });

@@ -148,6 +148,7 @@ Berlin.
 | Ausgabe, Impressionen, Link-Klicks | aus dem Werbekonto |
 | `besuche` | Seitenaufrufe mit Kennung |
 | `gastkonten` | daraus entstandene Gastkonten |
+| `direktkonten` | daraus entstandene Konten gleich mit Apple, Google oder Mail, ohne Gast davor (seit 18.12.2026) |
 | `runden` | zu Ende gespielte Runden dieser Konten (je Konto gezählt) |
 | `partien` | beendete Partien dieser Konten |
 

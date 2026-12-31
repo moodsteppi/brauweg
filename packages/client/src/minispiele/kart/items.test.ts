@@ -177,6 +177,13 @@ describe('Items', () => {
     expect(r.geschosse.filter((g) => g.art === 'schneeball')).toHaveLength(1);
   });
 
+  /*
+   * Eigenes Zeitlimit statt der üblichen 5 s: Der Test fährt ein volles Rennen, gut 13.000 Takte mit vier Karts.
+   * Das sind 2 bis 4 s reine Rechenzeit, das Zählen hier kostet davon nur Millisekunden. Kürzen hieße also Takte,
+   * Karts oder die Strecke streichen. Unter Last riss er die 5 s (CI vom 23.12.2026, 8 s auf einem vollen Rechner),
+   * ohne dass am Kart etwas falsch war. Hängenbleiben kann er nicht: Bei 260 s Rennzeit ist Schluss, und wer dann
+   * nicht im Ziel ist, fällt an den Erwartungen durch, nicht am Zeitlimit.
+   */
   it('ein ganzes Rennen mit Items: alle im Ziel, und die Bots haben Items benutzt', () => {
     const r = neuesRennen(strecke, 'Du', '#3d9a4a', true);
     const benutzt = r.fahrer.map(() => 0);
@@ -191,5 +198,5 @@ describe('Items', () => {
     expect(fertig(r)).toBe(true);
     for (const f of r.fahrer) expect(f.kart.ziel).not.toBeNull();
     for (let i = 0; i < 3; i += 1) expect(benutzt[i]).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });

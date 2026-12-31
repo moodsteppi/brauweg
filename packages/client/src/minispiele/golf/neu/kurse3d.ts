@@ -150,6 +150,13 @@ export interface Kurs3d {
   matte: readonly [string, string];
   /** Die Deckleiste auf der Bande: Ton über der Bandenkachel und Farbe ohne Bild. */
   deckleiste: { ton: string; farbe: string };
+  /**
+   * Advent (seit dem 15.12.2026, nur der Weihnachtsmarkt): Die Wimpelketten
+   * werden zu Lichterketten mit diesen Birnenfarben, weitere Ketten hängen
+   * quer über die Bahn, und auf den Masten sitzt ein Adventskranz statt des
+   * Fahnentuchs. Ohne Angabe bleibt alles Wimpel und Fahne.
+   */
+  advent?: { birnen: readonly string[] };
 }
 
 /* --------------------------------------------------------------------------
@@ -548,7 +555,110 @@ const VULKANGIPFEL: Kurs3d = {
   deckleiste: { ton: '#d8b898', farbe: '#7a5a3e' },
 };
 
-export const KURSE3D: readonly Kurs3d[] = [BURGHOF, PIRATENBUCHT, EISBERG, WOLKENINSELN, VULKANGIPFEL];
+/* --------------------------------------------------------------------------
+ * Weihnachtsmarkt (seit dem 15.12.2026, im Aufbau): Abend auf dem verschneiten
+ * Markt, Laternen an, zwischen Glühweinstand und Karussell.
+ *
+ * **Leiht Panorama und Modelle beim Kartrennen.** Der Ordner ist absolut
+ * (`/kart/markt`, siehe `kursordner` in stoffe.tsx): Die Buden, Häuser und
+ * der Weihnachtsbaum der Kartstrecke sind genauso auf Höhe 1 genormt wie die
+ * Golfmodelle und stehen deshalb ohne eine einzige neue Datei hier. Eigene
+ * Kacheln hat der Ordner keine — jede Rolle springt auf eine vorhandene
+ * Golfkachel (Eisberg-Schnee, Burghof-Pflaster) mit warmem Abendton um.
+ * ----------------------------------------------------------------------- */
+
+const WEIHNACHTSMARKT: Kurs3d = {
+  kennung: 'weihnachtsmarkt',
+  ordner: '/kart/markt',
+  kacheln: {
+    // Der grüne Filz bleibt: Minigolf auf dem Markt ist eine aufgebaute Bahn, kein Schneefeld.
+    bahn: { datei: null, ersatz: 'burgrasen', ersatzTon: '#d8e8c8', farbe: '#4f9a48' },
+    umland: { datei: null, ersatz: 'eisberg/umland', ersatzTon: '#d6dcf2', farbe: '#e6ebf7' },
+    // Kopfsteinpflaster rund um die Bahn, vom Laternenlicht angewärmt.
+    platz: { datei: null, ersatz: 'pflaster', ersatzTon: '#e8d2b8', farbe: '#a89480' },
+    bande: { datei: null, ersatz: 'holz', ersatzTon: '#e8c8a0', farbe: '#8a5a32' },
+    mauer: { datei: null, ersatz: 'mauer', ersatzTon: '#e0d0c0', farbe: '#a08a78' },
+    // „Sand" ist hier ein Schneehaufen: derselbe Bremser, weiß.
+    sand: { datei: null, ersatz: 'eisberg/sand', ersatzTon: '#eef2fb', farbe: '#eef2fb' },
+    wasser: { datei: null, ersatz: 'eisberg/wasser', ersatzTon: '#9cc0e8', farbe: '#2f6aa8' },
+    // Die Eisbahn des Marktes: helles Eis mit Kufenspuren (die Eisberg-Bahn). Die dunkle
+    // Eisberg-Eiskachel sah von oben aus wie Wasser.
+    eis: { datei: null, ersatz: 'eisberg/bahn', ersatzTon: '#e4f2ff', farbe: '#bfe0f5' },
+    dach: { datei: null, ersatz: 'dach', ersatzTon: '#f2f2f2', farbe: '#b8473a' },
+  },
+  // Die Abendstadt der Kartstrecke (Ordner `/kart/markt`, Unterordner `kulisse`).
+  panorama: { streifen: ['kulisse/panorama-1', 'kulisse/panorama-2'], ersatzTon: '#5a5a9a' },
+  licht: {
+    // Tiefe, warme Abendsonne von der Seite — dazu leuchten die Laternen.
+    sonne: { farbe: '#ffc89a', staerke: 1.35, von: [-14, 12, 6] },
+    umgebung: { farbe: '#a8b2e0', staerke: 0.75 },
+    halbkugel: { oben: '#6a76c0', unten: '#e8d6c4', staerke: 0.7 },
+    himmelOben: '#1d2556',
+    dunst: '#8a86b8',
+    nebel: [50, 165],
+    wolken: 0.25,
+    wolkenfarbe: '#c9c4ea',
+    laternenAn: true,
+    laternenfarbe: '#ffc46b',
+    glitzer: true,
+  },
+  umland: {
+    form: 'klumpen',
+    farben: ['#ffffff', '#eef2fb', '#e4eaf7', '#f7f9ff'],
+    tupfen: ['#ffd27a', '#ff6b5a', '#ffffff'],
+  },
+  umlandTon: [1, 1, 1],
+  modelle: {
+    // Hinter dem Loch der große Weihnachtsbaum des Marktes.
+    blickfang: { modell: 'weihnachtsbaum', ersatz: 'eisberg/tanne', mass: 8.5, breit: 0.76, tief: 0.75 },
+    // Eine Häuserzeile statt Mauer; die Häuser sind auf Höhe 1 genormt, `mass` ist hier also ihre Höhe.
+    kulissenwand: { modell: 'haus_breit', ersatz: 'mauerstueck', mass: 7, breit: 0.93, tief: 0.65 },
+    hindernisturm: { modell: 'stand_kerzen', ersatz: 'turm', mass: 2.4, breit: 1, tief: 0.82 },
+    bahnmauer: { modell: 'bahnmauer', ersatz: 'bahnmauer' },
+    gross: [
+      { modell: 'haus_barock', ersatz: 'fachwerkhaus', hoehe: [5.2, 6.2], breit: 0.7 },
+      { modell: 'haus_blau', ersatz: 'fachwerkhaus', hoehe: [5, 6], breit: 0.53 },
+      { modell: 'haus_stein', ersatz: 'fachwerkhaus', hoehe: [5, 6], breit: 0.61 },
+      { modell: 'haus_eck', ersatz: 'fachwerkhaus', hoehe: [5.2, 6], breit: 0.73 },
+      { modell: 'tanne', ersatz: 'eisberg/tanne', hoehe: [4.4, 5.6], breit: 0.73, baum: true },
+      { modell: 'weihnachtsbaum', ersatz: 'eisberg/tanne', hoehe: [4.6, 5.4], breit: 0.76, baum: true },
+    ],
+    mittel: [
+      { modell: 'stand_gluehwein', ersatz: 'kisten', hoehe: [2.5, 2.8], breit: 0.95 },
+      { modell: 'stand_wurst', ersatz: 'kisten', hoehe: [2.5, 2.8], breit: 0.93 },
+      { modell: 'stand_lebkuchen', ersatz: 'kisten', hoehe: [2.5, 2.8], breit: 0.96 },
+      { modell: 'stand_mandeln', ersatz: 'kisten', hoehe: [2.4, 2.7], breit: 0.84 },
+      { modell: 'karussell', ersatz: 'zelt', hoehe: [3.2, 3.6], breit: 0.95 },
+      { modell: 'schneemann', ersatz: 'eisberg/schneemann', hoehe: [1.6, 1.9], breit: 0.82 },
+      { modell: 'stehtisch', ersatz: 'bank', hoehe: [1.1, 1.25], breit: 0.85 },
+      { modell: 'nussknacker', hoehe: [1.6, 1.9], breit: 0.47 },
+      // Tag 1 der Wunschserie (15.12.2026): mehr Weihnachten zwischen den Buden.
+      { modell: 'engel', hoehe: [1.7, 2], breit: 0.84 },
+      { modell: 'rentier', hoehe: [1.5, 1.8], breit: 0.78 },
+      { modell: 'schlitten', hoehe: [1.1, 1.3], breit: 1.28 },
+      { modell: 'lebkuchenmann', hoehe: [1.3, 1.6], breit: 0.82 },
+    ],
+    klein: [
+      { modell: 'geschenke', hoehe: [0.6, 0.8], breit: 1.04 },
+      // Der Türkranz der Kartstrecke, aufrecht an die Bande gelehnt.
+      { modell: 'kranz', hoehe: [0.8, 1], breit: 1 },
+      { modell: 'kerze', hoehe: [0.6, 0.75], breit: 0.99 },
+      { modell: 'zuckerstange', hoehe: [0.9, 1.1], breit: 0.46 },
+    ],
+    // Die Pinguin-Zuschauer des Burghofs: Auf dem Markt wird zugeschaut wie überall.
+    zuschauer: { modell: 'zuschauer', ersatz: 'zuschauer', hoehe: [1.2, 1.3], breit: 0.8 },
+    licht: { modell: 'laterne', ersatz: 'laterne', hoehe: [2.8, 3], breit: 0.29 },
+  },
+  fahnen: ['#c8282e', '#f2c230', '#2f7a3c'],
+  wimpel: ['#c8282e', '#f2c230', '#2f7a3c', '#ffffff', '#c8282e'],
+  lochfahne: '#c8282e',
+  matte: ['#7a2a26', '#2f6a38'],
+  deckleiste: { ton: '#f0d2a8', farbe: '#8a5a32' },
+  // Warmweiß überwiegt; ein paar bunte Birnen, damit es nach Markt aussieht und nicht nach Büro.
+  advent: { birnen: ['#ffd98a', '#ffb347', '#fff2c4', '#ff6b5a', '#ffd98a', '#9fd8ff', '#fff2c4', '#7dff9a'] },
+};
+
+export const KURSE3D: readonly Kurs3d[] = [BURGHOF, PIRATENBUCHT, EISBERG, WOLKENINSELN, VULKANGIPFEL, WEIHNACHTSMARKT];
 
 /** Der Kurs einer Bahn. Ohne Angabe oder bei unbekannter Kennung der Burghof — die Bühne steht immer. */
 export function kursVon(kennung: string | undefined): Kurs3d {

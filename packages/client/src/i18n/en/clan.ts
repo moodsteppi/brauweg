@@ -21,6 +21,11 @@ export default {
   'clan.fehler.cannotChangeOwnRole': "You can't change your own role. Ask another admin.",
   'clan.fehler.cannotKickSelf': 'You can\'t kick yourself. Use "Leave clan" instead.',
   'clan.fehler.sonst': "That didn't work. Please try again.",
+  'clan.fehler.laden': "Your clan can't be loaded right now.",
+  'clan.fehler.sucheLaden': "The clans can't be loaded right now.",
+  'clan.fehler.ladenText': "The server isn't responding. Try again in a moment.",
+  'clan.erneut': 'Try again',
+  'clan.ohneName': 'Your clan',
 
   'clan.bald': 'Soon',
   'clan.laden': 'Loading…',
@@ -65,6 +70,7 @@ export default {
   'clan.krieg.letzter.gegner': 'Last war: lost',
   'clan.krieg.letzter.gleich': 'Last war: draw',
   'clan.krieg.keiner': 'No war going on right now.',
+  'clan.krieg.unbekannt': "The score can't be loaded right now.",
   'clan.krieg.starten': 'Start a war',
   'clan.krieg.ansehen': 'View',
   'clan.clanwort.text': 'One member picks, everyone guesses - today',
@@ -136,4 +142,5 @@ export default {
   'clanchat.senden': 'Send',
   'clanchat.geloescht': 'Message deleted',
   'clanchat.loeschen.aria': 'Delete message',
+  'clan.clanwort': 'Clan Word',
 } satisfies Woerterbuch;

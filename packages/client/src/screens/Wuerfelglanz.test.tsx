@@ -2,10 +2,11 @@ import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { erstelle, handeln, sicht, erlaubt, type Partie } from '@brauweg/game-wuerfelglanz';
 import { api } from '../api';
+import { setzeSprachwahl } from '../i18n';
 import * as netz from '../useTable';
 import { Wuerfelglanz, WuerfelglanzMenue, WuerfelglanzPartie, Wuerfel } from './Wuerfelglanz';
 vi.mock('../klang', () => ({ spiele: vi.fn() }));
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); setzeSprachwahl('de'); });
 beforeEach(() => {
   vi.spyOn(api, 'tables').mockResolvedValue([]);
   vi.spyOn(api, 'defaults').mockResolvedValue({ config: {}, protocolVersion: 1, seatCounts: [1, 2, 3, 4, 5, 6], rounds: { 1: [1], 2: [1], 3: [1], 4: [1], 5: [1], 6: [1] } });
@@ -62,6 +63,23 @@ it('verlangt für einen Null-Eintrag eine ausdrückliche Bestätigung', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Mit 0 Punkten eintragen' }));
   expect(aktion).toHaveBeenCalledWith({ art: 'eintragen', kategorie: 'fuenferglanz' });
 });
+it('Feldnamen und Punktzahl folgen der Sprache, auch mitten im Zug', () => {
+  const p = { ...handeln(erstelle(1, 7), 0, { art: 'wuerfeln' }), wuerfel: [1, 2, 3, 4, 6] };
+  const partie = () => <WuerfelglanzPartie sicht={sicht(p, 0)} namen={['Du']} aktionen={erlaubt(p, 0)} onAktion={vi.fn()} onBack={vi.fn()} />;
+  const { rerender } = render(partie());
+  fireEvent.click(screen.getByRole('button', { name: 'Einser: Nur die Einsen zählen' }));
+  expect(screen.getByRole('button', { name: '1 Punkte eintragen' })).toBeEnabled();
+  setzeSprachwahl('en');
+  rerender(partie());
+  expect(screen.getByRole('button', { name: 'Ones: Only ones count' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Enter 1 point' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Twos: Only twos count' }));
+  expect(screen.getByRole('button', { name: 'Enter 2 points' })).toBeEnabled();
+  expect(screen.queryByText('Zweier')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^Five of a kind:/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Enter 0 points' }));
+  expect(screen.getByText(/^Five of a kind will be scored as 0 points/)).toBeInTheDocument();
+});
 it('Mitspieler und Zuschauer können Würfe und fremde Bögen nicht verändern', () => {
   const p = handeln(erstelle(2, 9), 0, { art: 'wuerfeln' });
   const { rerender } = render(<WuerfelglanzPartie sicht={sicht(p, 1)} namen={['Robin', 'Du']} aktionen={[]} onAktion={vi.fn()} onBack={vi.fn()} />);
@@ -76,6 +94,21 @@ it('zeigt Ende und Bonus korrekt und erlaubt keinen weiteren Wurf', () => {
   expect(screen.getByText('inklusive 35 Bonuspunkten', { exact: false })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Dein Bogen glänzt' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Würfeln' })).not.toBeInTheDocument();
+});
+it('rollt nach dem letzten Eintrag zum Ergebnis zurück', () => {
+  let p = erstelle(1, 5);
+  const eintragen = () => handeln(p, 0, erlaubt(p, 0).find(a => a.art === 'eintragen')!);
+  for (let i = 0; i < 12; i++) { p = handeln(p, 0, { art: 'wuerfeln' }); p = eintragen(); }
+  p = handeln(p, 0, { art: 'wuerfeln' });
+  const partie = () => <WuerfelglanzPartie sicht={sicht(p, 0)} namen={['Du']} aktionen={erlaubt(p, 0)} onAktion={vi.fn()} onBack={vi.fn()} />;
+  const { container, rerender } = render(partie());
+  const rolle = container.querySelector('.wg-rolle')!;
+  rolle.scrollTop = 500;
+  p = eintragen();
+  expect(p.fertig).toBe(true);
+  rerender(partie());
+  expect(container.querySelector('.wg-ergebnis')).toBeInTheDocument();
+  expect(rolle.scrollTop).toBe(0);
 });
 it('zeichnet alle sechs Würfelseiten mit richtiger Augenzahl', () => {
   const { container } = render(<Wuerfel wert={6} index={0} />);

@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { api } from '../api';
 import { CardBack, CardFront } from '../CardFace';
 import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
-import { EmoteBlase, EmoteLeiste } from '../tisch/emote';
+import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import type { Card, SkatGameView, SkatReizZeile, SkatRoundView } from '../protocol';
 import {
   Avatar,
@@ -29,7 +29,8 @@ import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import type { Figur } from '../startseite/lobby';
-import { prefersReducedMotion } from '../DealCeremony';
+import { useStichLiegen } from '../tisch/stich-liegen';
+import { TischFehlerzeile, useTischPause } from '../tisch/tisch-pause';
 import { SkatTipp } from '../lernen/SkatTipp';
 
 /** Grenzen der Tischgroesse — dieselben wie am Doppelkopf- und Zaubertisch. */
@@ -143,14 +144,7 @@ export function SkatTable({
 
   const [zeigeRegeln, setZeigeRegeln] = useState(false);
   const [zeigeLetzten, setZeigeLetzten] = useState(false);
-  const [pauseBusy, setPauseBusy] = useState(false);
-
-  const togglePause = (): void => {
-    if (!table || pauseBusy) return;
-    setPauseBusy(true);
-    const call = table.paused ? api.resumeTable(tableId) : api.pauseTable(tableId);
-    void call.catch(() => undefined).finally(() => setPauseBusy(false));
-  };
+  const pause = useTischPause(tableId, table);
 
   const round: SkatRoundView | null = view?.view.round ?? null;
 
@@ -174,38 +168,12 @@ export function SkatTable({
    * in derselben Aktion ab, in der die dritte Karte faellt, und schickt `trick`
    * schon leer mit gefuelltem `lastTrick`. Genau wie am Doppelkopftisch wird
    * der letzte Stich deshalb hier noch anderthalb Sekunden weitergezeigt.
-   * `seenKey` verhindert das Aufblitzen beim Beitritt mitten in einer Gabe.
+   * Die letzten 0,44 s davon gleitet er zum Gewinner (neuer Kartentisch); bei
+   * reduzierter Bewegung liegt er stattdessen die vollen 1,5 s.
    */
   const lastTrick = view?.view.round?.lastTrick ?? null;
   const lastKey = lastTrick ? lastTrick.played.map((p) => p.card.id).join('.') : null;
-  const [frozenKey, setFrozenKey] = useState<string | null>(null);
-  /**
-   * Die letzten 0,44 s des Liegens gleitet der Stich zum Gewinner (neuer
-   * Kartentisch, dieselbe Bewegung wie am Doppelkopf). Vorher verschwand er
-   * nach 1,5 s einfach.
-   */
-  const [sweeping, setSweeping] = useState(false);
-  const seenKey = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (seenKey.current === undefined) {
-      seenKey.current = lastKey;
-      return;
-    }
-    if (lastKey && lastKey !== seenKey.current) {
-      seenKey.current = lastKey;
-      setFrozenKey(lastKey);
-      setSweeping(false);
-      const gleiten = prefersReducedMotion() ? null : setTimeout(() => setSweeping(true), 1060);
-      const handle = setTimeout(() => {
-        setSweeping(false);
-        setFrozenKey((k) => (k === lastKey ? null : k));
-      }, 1500);
-      return () => {
-        clearTimeout(handle);
-        if (gleiten) clearTimeout(gleiten);
-      };
-    }
-  }, [lastKey]);
+  const { frozenKey, sweeping } = useStichLiegen(lastKey, 1060, 1500);
 
   /*
    * Vorklicken (Premove): Wer nicht am Zug ist, kann seine Karte schon
@@ -297,7 +265,7 @@ export function SkatTable({
     return (
       <div className="doko">
         <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />
-        <Ladekreis text={error ?? t('skat.verbinde')} />
+        <Ladekreis text={t(error ?? 'skat.verbinde')} />
       </div>
     );
   }
@@ -374,11 +342,11 @@ export function SkatTable({
         {/* Dieselben Werkzeuge wie am Doppelkopftisch: Sie fehlten hier
             schlicht, nicht weil Skat sie nicht braeuchte. */}
         {table?.paused && <span className="doko-badge doko-badge--pause">{t('skat.pausiert')}</span>}
-        {table?.visibility === 'club_only' && (
+        {table?.visibility === 'club_only' && view.seat !== null && (
           <button
             className="doko-icon"
-            onClick={togglePause}
-            disabled={pauseBusy}
+            onClick={pause.umschalten}
+            disabled={pause.laeuft}
             aria-label={t(table.paused ? 'skat.tischFortsetzen' : 'skat.tischPausieren')}
             title={t(table.paused ? 'skat.fortsetzen' : 'skat.pausieren')}
           >
@@ -546,7 +514,8 @@ export function SkatTable({
         </div>
       )}
 
-      {error && <p className="doko-error">{error}</p>}
+      {/* Skat hat kein Pausenblatt. Anders als bei Doppelkopf und Zauberer steht der Pausenfehler deshalb immer hier. */}
+      <TischFehlerzeile schluessel={[pause.fehler, error]} />
 
       <div className="doko-me">
         <span className="doko-me-avatar">
@@ -621,15 +590,12 @@ export function SkatTable({
       />
 
       {zeigeEmoteHinweis && (
-        <div className="doko-sheet" onClick={() => setZeigeEmoteHinweis(false)}>
-          <div className="doko-sheet-card" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('skat.zurufe')}</h2>
-            <p className="muted">{t('skat.zurufe.shop')}</p>
-            <button className="primary" onClick={() => setZeigeEmoteHinweis(false)}>
-              {t('skat.zurufe.ok')}
-            </button>
-          </div>
-        </div>
+        <ZurufHinweis
+          titel={t('skat.zurufe')}
+          text={t('skat.zurufe.shop')}
+          knopf={t('skat.zurufe.ok')}
+          onClose={() => setZeigeEmoteHinweis(false)}
+        />
       )}
 
       {zeigeRegeln && <RegelBlatt tableId={tableId} onClose={() => setZeigeRegeln(false)} />}

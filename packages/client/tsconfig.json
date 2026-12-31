@@ -59,6 +59,7 @@
       "@brauweg/game-bauernskat": ["../game-bauernskat/src/index.ts"],
       "@brauweg/game-maumau": ["../game-maumau/src/index.ts"],
       "@brauweg/game-schwimmen": ["../game-schwimmen/src/index.ts"],
+      "@brauweg/game-tabro": ["../game-tabro/src/index.ts"],
       "@brauweg/game-easypoker": ["../game-easypoker/src/index.ts"],
       "@brauweg/game-eiland": ["../game-eiland/src/index.ts"],
       "@brauweg/game-feldherr": ["../game-feldherr/src/index.ts"],
@@ -71,7 +72,8 @@
       "@brauweg/game-tafelrunde": ["../game-tafelrunde/src/index.ts"],
       "@brauweg/game-wizard": ["../game-wizard/src/index.ts"],
       "@brauweg/manufaktur-kern": ["../manufaktur-kern/src/index.ts"],
-      "@brauweg/flyingbro-kern": ["../flyingbro-kern/src/index.ts"]
+      "@brauweg/flyingbro-kern": ["../flyingbro-kern/src/index.ts"],
+      "@brauweg/schuhkarton-kern/*": ["../schuhkarton-kern/src/*"]
     }
   },
   /*

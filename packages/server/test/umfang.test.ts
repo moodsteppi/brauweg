@@ -208,6 +208,8 @@ test('gesperrtes Spiel: kein Beitritt per Einladungslink, wer schon sitzt, kommt
 /** Je Funktion ein Aufruf, der ohne Sperre beim Handler ankaeme. */
 const AUFRUFE: readonly { funktion: string; method: 'GET' | 'POST' | 'PATCH'; url: string; payload?: object }[] = [
   { funktion: 'kartenmanufaktur', method: 'GET', url: '/api/manufaktur' },
+  { funktion: 'kisten', method: 'GET', url: '/api/kisten' },
+  { funktion: 'kisten', method: 'POST', url: '/api/kisten/kauf/silber' },
   { funktion: 'kartenmanufaktur', method: 'POST', url: '/api/manufaktur/aktion', payload: { typ: 'boost' } },
   { funktion: 'browort', method: 'GET', url: '/api/browort' },
   { funktion: 'browort', method: 'POST', url: '/api/browort/versuch', payload: { wort: 'haus' } },
@@ -311,6 +313,26 @@ test('ohne Profilbild bleibt /api/me lesbar — gesperrt ist nur das Hochladen',
   const hoch = await s.app.inject({ method: 'PATCH', url: '/api/me', headers: s.anna(), payload: { avatar: null } });
   assert.equal(hoch.statusCode, 404);
   assert.equal(hoch.json().code, 'nichtImUmfang');
+});
+
+test('ohne Profilbild laesst sich die Sprache trotzdem speichern', async (t) => {
+  const s = await setup('doppelkopf');
+  t.after(() => s.close());
+  const patch = (payload: object) =>
+    s.app.inject({ method: 'PATCH', url: '/api/me', headers: s.anna('app'), payload });
+
+  const sprache = await patch({ sprache: 'en' });
+  assert.equal(sprache.statusCode, 200, sprache.body);
+  // Zusammen mit einem Bild bleibt es zu, und zwar ganz.
+  const beides = await patch({ sprache: 'de', avatar: null });
+  assert.equal(beides.statusCode, 404);
+  assert.equal(beides.json().code, 'nichtImUmfang');
+
+  const [konto] = await s.db
+    .select({ sprache: schema.account.sprache })
+    .from(schema.account)
+    .where(eq(schema.account.id, s.annaId));
+  assert.equal(konto?.sprache, 'en');
 });
 
 test('ohne Shop wird mit Muenzen weiter gekauft (Kleiderschrank), nur nicht mit Edelsteinen', async (t) => {

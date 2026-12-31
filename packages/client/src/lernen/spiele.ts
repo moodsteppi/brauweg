@@ -6,45 +6,63 @@
  * einer im Server.
  */
 
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
+
 export type LernSpiel =
   | 'doppelkopf' | 'tafelrunde' | 'skat' | 'bauernskat' | 'easypoker'
   // Seit dem 06.12.2026 (Robin: Tutorials über Nacht) — Quizpfade wie Bauernskat und Poker.
   | 'wizard' | 'cambio' | 'maumau' | 'schwimmen' | 'golf' | 'kegeln';
 
+/** Womit der Pfad endet: eine Runde oder ganze Partie am Tisch, sonst ein Quiz. */
+type LernUebungsart = 'runde' | 'partie' | 'quiz';
+
 export interface LernSpielInfo {
-  /** „Doppelkopf lernen" */
-  readonly titel: string;
-  readonly quizAbschluss?: true;
-  /** Wie die Uebung am Tisch heisst — Doppelkopf spielt eine Runde, Tafelrunde eine ganze Partie. */
-  readonly uebung: string;
-  readonly uebungText: string;
+  readonly uebung: LernUebungsart;
 }
 
+/**
+ * Hier stehen bewusst KEINE Texte: Eine Modulkonstante wird einmal beim Laden
+ * gebaut, ein Name darin bliebe nach einem Sprachwechsel in der alten Sprache
+ * stehen. Name, Titel und Übungstext holen die Funktionen darunter beim Zeichnen.
+ */
 export const LERN_SPIELE: Readonly<Record<LernSpiel, LernSpielInfo>> = {
-  doppelkopf: {
-    titel: 'Doppelkopf lernen',
-    uebung: 'Übungsrunde',
-    uebungText: 'Eine Runde, drei Bots, und unten stehen Tipps. Wenn die Runde abgerechnet ist, zählt sie für deine Serie.',
-  },
-  bauernskat: { titel: 'Bauernskat lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Spiele den letzten Stich noch einmal.' },
-  easypoker: { titel: 'Poker lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Erkenne die stärkste Pokerhand.' },
-  wizard: { titel: 'Zauberer lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Sag deine Stiche richtig an.' },
-  cambio: { titel: 'Cambio lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Ruf Cambio im richtigen Moment.' },
-  maumau: { titel: 'Mau-Mau lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Werde deine letzte Karte los.' },
-  schwimmen: { titel: 'Schwimmen lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Bleib über Wasser.' },
-  golf: { titel: 'Golf lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Bring den Ball ins Loch.' },
-  kegeln: { titel: 'Kegeln lernen', quizAbschluss: true, uebung: 'Abschlussquiz', uebungText: 'Räum alle zehn ab.' },
-  tafelrunde: {
-    titel: 'Tafelrunde lernen',
-    uebung: 'Übungspartie',
-    uebungText: 'Eine Partie gegen drei leichte Bots, mit mehr Zeit zum Rüsten. Wenn sie vorbei ist, zählt sie für deine Serie.',
-  },
-  skat: {
-    titel: 'Skat lernen',
-    uebung: 'Übungsrunde',
-    uebungText: 'Ein Spiel gegen zwei leichte Bots, ohne Kontra. Wenn es abgerechnet ist, zählt es für deine Serie.',
-  },
+  doppelkopf: { uebung: 'runde' },
+  bauernskat: { uebung: 'quiz' },
+  easypoker: { uebung: 'quiz' },
+  wizard: { uebung: 'quiz' },
+  cambio: { uebung: 'quiz' },
+  maumau: { uebung: 'quiz' },
+  schwimmen: { uebung: 'quiz' },
+  golf: { uebung: 'quiz' },
+  kegeln: { uebung: 'quiz' },
+  tafelrunde: { uebung: 'partie' },
+  skat: { uebung: 'runde' },
 };
+
+/** „Doppelkopf" */
+export function lernName(spiel: LernSpiel): string {
+  return t(`lernen.spiel.${spiel}`);
+}
+
+/** „Doppelkopf lernen" */
+export function lernTitel(spiel: LernSpiel): string {
+  return tf('lernen.titel', { spiel: lernName(spiel) });
+}
+
+/** Der Satz vor der Übung am Ende des Pfads. */
+export function lernUebungText(spiel: LernSpiel): string {
+  return t(`lernen.spiel.${spiel}.uebung`);
+}
+
+/**
+ * Texte rund um die Übung, je Art ein ganzer Satz statt „Die ${uebung} am
+ * Tisch …": Der Artikel hängt am Wort, das ging schon im Deutschen schief
+ * („Die Abschlussquiz").
+ */
+export function lernUebung(spiel: LernSpiel, was: 'spielen' | 'starten' | 'keinTisch'): string {
+  return t(`lernen.uebung.${LERN_SPIELE[spiel].uebung}.${was}`);
+}
 
 /** Tafelrunde gehört seit dem 06.12.2026 wieder dazu (Robin: die Ausnahme war alt). */
 export function hatLernpfad(spiel: string): spiel is LernSpiel {

@@ -53,7 +53,7 @@
 .sammlung-neu .sam-spieltitel small {
   display: block;
   font:
-    700 10px/1.4 "Nunito Variable",
+    700 11px/1.4 "Nunito Variable",
     sans-serif;
   color: #b0c5a9;
   margin-top: 3px;
@@ -119,9 +119,9 @@
 }
 .sammlung-neu .sam-ausgeruestet small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.2px;
   color: #8edfc6;
 }
 .sammlung-neu .sam-ausgeruestet b {
@@ -362,7 +362,7 @@
     gap: 3px;
   }
   .sammlung-neu .sam-kachelkopf strong {
-    font-size: 10px;
+    font-size: 11px;
   }
   .sammlung-neu .sam-kachelkopf > span {
     display: none;
@@ -421,6 +421,8 @@
   display: block;
 }
 .sammlung-neu .sam-albumvorschau:not(.ist-gurt) .sam-vorschaufach img { object-fit: contain; padding: 4px; }
+/* Kartenrücken im leeren Fach: ganz zu sehen und zurückgenommen, damit eigene Memes daneben vorn stehen. */
+.sammlung-neu .sam-vorschaufach.ist-leer img { object-fit: contain; padding: 6px; box-sizing: border-box; opacity: 0.75; }
 .sammlung-neu .sam-albumvorschau .sam-partykarte {
   justify-self: center;
   width: 100%;
@@ -474,4 +476,9 @@
     max-width: min(100%, 68rem);
   }
   .sammlung-neu .sam-rolle { padding-inline: clamp(1rem, 3vw, 2.5rem); }
+}
+/* Gesperrt: Preis und Weg zum Shop je auf einer eigenen Zeile, nie mitten im Satz gebrochen. */
+.sammlung-neu .sam-design.ist-zu > small > span {
+  display: block;
+  white-space: nowrap;
 }

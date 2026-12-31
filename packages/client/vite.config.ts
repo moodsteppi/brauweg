@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+import { pcGrossPostcss } from './pc-gross.postcss';
+
 /**
  * Im Betrieb liefert der Server die gebauten Dateien selbst aus, dann gibt es
  * keinen zweiten Ursprung. In der Entwicklung laeuft Vite auf 5173 und reicht
@@ -11,6 +13,8 @@ import react from '@vitejs/plugin-react';
  */
 export default defineConfig({
   plugins: [react()],
+  // Bildschirmeinheiten durch den PC-Zoom teilen — Warum: pc-gross.postcss.ts.
+  css: { postcss: { plugins: [pcGrossPostcss()] } },
   resolve: {
     alias: {
       '@brauweg/building-kern': fileURLToPath(new URL('../building-kern/src/index.ts', import.meta.url)),
@@ -18,6 +22,8 @@ export default defineConfig({
       '@brauweg/broremote-kern': fileURLToPath(new URL('../broremote-kern/src/index.ts', import.meta.url)),
       '@brauweg/game-wuerfelglanz': fileURLToPath(new URL('../game-wuerfelglanz/src/index.ts', import.meta.url)),
       '@brauweg/game-tafelrunde': fileURLToPath(new URL('../game-tafelrunde/src/index.ts', import.meta.url)),
+      // Tabro an einem Handy rechnet mit dem Modul selbst (minispiele/tabro/geraet-partie.ts), aus der Quelle wie die anderen.
+      '@brauweg/game-tabro': fileURLToPath(new URL('../game-tabro/src/index.ts', import.meta.url)),
       '@brauweg/game-brobluff': fileURLToPath(new URL('../game-brobluff/src/index.ts', import.meta.url)),
       // Nur Unterpfade (/wertung, /partie, /bahn, /bot, /physik): Der Einstieg
       // des Pakets laedt Rapier mit Top-Level-await und gehoert dem Server.
@@ -34,6 +40,9 @@ export default defineConfig({
       // Flying Bro: Level, Sternregel und Hoechstpunkte rechnet der Client
       // mit demselben Kern wie der Server — aus demselben Grund aus der Quelle.
       '@brauweg/flyingbro-kern': fileURLToPath(new URL('../flyingbro-kern/src/index.ts', import.meta.url)),
+      // Schuhkarton: nur Unterpfade (/jagd/typen, /jagd/bewegung …); die Vorhersage der eigenen Figur
+      // rechnet mit derselben Bewegung wie der Server.
+      '@brauweg/schuhkarton-kern': fileURLToPath(new URL('../schuhkarton-kern/src', import.meta.url)),
     },
   },
   server: {

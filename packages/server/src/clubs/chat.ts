@@ -14,7 +14,7 @@
  * Das haelt die Reihenfolge stabil und macht eine Loeschung nachvollziehbar.
  */
 
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
@@ -46,6 +46,13 @@ export interface ChatMessage {
  * `seit` holt nur Neues: Der Client fragt im Sekundentakt nach und schickt
  * den Zeitstempel seiner juengsten Zeile mit. Ohne das liefe bei jedem
  * Abgleich die volle Seite ueber die Leitung.
+ *
+ * Die Grenze zaehlt MIT (`>=`): Der Zeitstempel des Clients kennt nur
+ * Millisekunden, und eine zweite Nachricht mit genau demselben Stempel kaeme
+ * mit `>` nie mehr an — der Client fragt nach ihr nicht noch einmal. Dafuer
+ * kommt die juengste bekannte Zeile bei jedem Abgleich erneut; der Client
+ * weist sie an der Kennung ab (`dazu` in ClanChat.tsx). In der Produktion war
+ * das schon immer so: Postgres fuehrt Mikrosekunden, die der Client abschneidet.
  */
 export async function listMessages(
   db: Db,
@@ -70,7 +77,7 @@ export async function listMessages(
     .leftJoin(s.account, eq(s.account.id, s.clubMessage.accountId))
     .where(
       seit
-        ? and(eq(s.clubMessage.clubId, clubId), gt(s.clubMessage.createdAt, seit))
+        ? and(eq(s.clubMessage.clubId, clubId), gte(s.clubMessage.createdAt, seit))
         : eq(s.clubMessage.clubId, clubId),
     )
     // Neueste zuerst holen und danach drehen: Sonst lieferte die Seite bei

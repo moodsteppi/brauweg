@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { CardBack, CardFront } from '../CardFace';
 import type { Deck } from '../decks';
 import type { CambioMove, CambioRoundView, Card } from '../protocol';
+import { rechteckImLayout } from '../pc-gross';
 import './cambio-kartenflug.css';
 
 type Ort = CambioMove['from'];
@@ -27,7 +28,9 @@ function wege(zug: CambioMove, vorher: CambioRoundView, jetzt: CambioRoundView):
 }
 
 function rechteck(tisch: HTMLElement, selektor: string) {
-  return tisch.querySelector(selektor)?.getBoundingClientRect();
+  // In Layout-Pixeln: Die Flugkarte wird im (am PC gezoomten) Baum gesetzt.
+  const el = tisch.querySelector(selektor);
+  return el ? rechteckImLayout(el) : undefined;
 }
 
 /** In der fremden Hand sieht man die gezogene Karte nur von hinten. Sie landet mittig vor dem Sitz. */
@@ -63,7 +66,7 @@ export function CambioKartenflug({ round, deck }: { round: CambioRoundView; deck
       setAnimation(null);
       return;
     }
-    const basis = ebene.current.getBoundingClientRect();
+    const basis = rechteckImLayout(ebene.current);
     const spuren: Spur[] = [];
     for (const flug of wege(zug, vorher.round, round)) {
       const start = position(tisch, flug.von, zug.seat, vorher.gezogen);

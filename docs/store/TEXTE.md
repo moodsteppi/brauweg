@@ -8,6 +8,13 @@ in Produktion begrenzt durch `UMFANG`, `docs/APP-RELEASE.md`). Die
 22.10.2026) — sie steht deshalb in keinem Text mehr. Alle anderen Spiele
 stehen in der App unter „Kommt bald".
 
+**Ab Version 1.4** (Tom, 27.12.2026) ist die Partykiste wieder in der App, ohne
+Trinkmodus und nur mit harmlosen Texten. In die Texte darf sie erst, wenn 1.4
+draußen und ihr Türchen in der Produktion offen ist. Dann heißt sie dort
+**„Partyspiel", nie „Trinkspiel"**: Das Wort verspräche etwas, das die App nicht
+hat, und passt nicht zur Altersstufe 13+. Poker gehört in keinen Text, das gibt
+es nur auf der Webseite (ab 18).
+
 Es gibt in der App **keine Käufe** (nur erspielte Münzen, `nurMuenzenInApp`)
 und keine Werbung. Anmeldung mit Mail und Passwort, **„Mit Apple anmelden"**
 (nativ, `docs/APP-RELEASE.md`) oder als Gast; Google gibt es in der App nicht.
@@ -46,10 +53,15 @@ entschieden von Niklas am 10.11.2026 (`CHECKLISTE.md`, C9).
 | Kategorie Google Play | Spiel → **Karten** |
 | Preis | kostenlos, keine In-App-Käufe |
 | Copyright (Apple) | `2026 Tom Justus Tiedtke` — Toms Name, solange das Konto Individual ist |
-| Altersfreigabe | siehe `ALTERSFREIGABE.md`: nach Apples Fragebogen, voraussichtlich 13+ (Robin 27.10.2026, CHECKLISTE C1/C2) |
+| Altersfreigabe | siehe `ALTERSFREIGABE.md`: nach Apples Fragebogen (Robin 27.10.2026, CHECKLISTE C1/C2). Stand 27.12.2026: erwartet 13+ (Poker ist nicht in der App, die Partykiste läuft dort ohne Trinkmodus) |
 | Verfügbarkeit | Deutschland, Österreich, Schweiz (Robin, 23.09.2026). Begründet war das mit „die Texte der App sind nur deutsch" — das gilt seit der Sprachumstellung (November 2026) nicht mehr; ob die Verfügbarkeit erweitert wird, ist offen und eine Entscheidung, keine Textfrage |
 
 ---
+
+**„Was ist neu“ (beide Blöcke unten) ist für Version 1.4** (27.12.2026). Die
+übrigen Texte beschreiben noch 1.0. „Bro umschreibt“ steckt seit dem 27.12. im
+Release-Zweig; Hinweise zur Prüfung in
+`docs/release/2027-01-01-neujahrscup.md`.
 
 ## App Store — Deutsch
 
@@ -121,7 +133,11 @@ Brauweg braucht eine Internetverbindung.
 
 <!-- feld: apple.de.neuheiten max=4000 -->
 ```text
-Die erste Version von Brauweg: Doppelkopf (auch zum Lernen), Skat, BroChess, Farbduell, Browort und die Kartenmanufaktur – online mit Freunden oder gegen Bots. Weitere Spiele folgen.
+Neu in 1.4:
+• Neujahrscup vom 1. bis 7. Januar: Cup-Pokale sammeln, Spiele mit Bonus und eine gemeinsame Rangliste. Je Spiel und Tag zählen deine drei besten Runden
+• Neues Spiel „Bro umschreibt“: Begriffe erklären, ohne die verbotenen Wörter zu sagen
+• Gemeinsam starten: In der Lobby melden sich alle bereit, Freunde fügst du mit dem Freundescode hinzu
+• Anmelden jetzt auch mit Google
 ```
 
 ---
@@ -200,7 +216,11 @@ Brauweg requires an internet connection.
 
 <!-- feld: apple.en.neuheiten max=4000 -->
 ```text
-The first version of Brauweg: Doppelkopf (with lessons), Skat, BroChess, Farbduell, Browort and the card factory – online with friends or against bots. More games are coming.
+New in 1.4:
+• New Year's Cup from 1 to 7 January: collect cup points, play bonus games and climb one shared leaderboard. Your three best rounds per game and day count
+• New game "Bro umschreibt": explain words without saying the forbidden ones (cards in German)
+• Start together: everyone in the lobby says they are ready, and you can add friends with a friend code
+• You can now also sign in with Google
 ```
 
 ---
@@ -343,7 +363,7 @@ Brauweg requires an internet connection.
   in den Schlüsselwörtern (Apple: keine Wiederholung von App-Name und
   Firmenname).
 - **Kein „Trinkspiel" mehr.** Das Suchwort (Robin, 23.09.2026) gehörte zur
-  Partykiste. Die ist in der App nicht mehr erreichbar; ein Suchwort für
+  Partykiste. Die kommt mit 1.4 zurück, aber ohne Trinkmodus; ein Suchwort für
   etwas, das die App nicht hat, wäre Apple 2.3.7 (irreführende Metadaten).
 - **„Doko" als Suchwort.** So sucht, wer Doppelkopf spielt. „Doppelkopf"
   selbst steht im Namen und wird deshalb nicht wiederholt.

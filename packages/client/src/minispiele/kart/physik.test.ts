@@ -95,11 +95,15 @@ describe('Fahrphysik', () => {
     k.fahrt = k.rich;
     const vorher = k.tempo;
     let beruehrt = 0;
+    let geschliffen = 0;
     for (let t = 0; t < 0.6; t += DT) {
       schritt(k, { lenken: 0, drift: false }, ring, DT, t);
       if (Math.abs(k.abstand) >= grenze - 0.01) beruehrt += 1;
+      if (k.wand === 1) geschliffen += 1;
     }
     expect(beruehrt).toBeGreaterThan(5);
+    // Der Klang hört das Schleifen über `wand` (klang.ts).
+    expect(geschliffen).toBeGreaterThanOrEqual(3);
     expect(k.tempo).toBeGreaterThan(vorher * 0.8);
   });
 
@@ -109,11 +113,16 @@ describe('Fahrphysik', () => {
     k.rich += Math.PI / 2;
     k.fahrt = k.rich;
     let tiefst = Infinity;
+    let gekracht = 0;
     for (let t = 0; t < 4; t += DT) {
       schritt(k, { lenken: 0, drift: false }, strecke, DT, t);
       if (Math.abs(k.abstand) > strecke.halb + 2) tiefst = Math.min(tiefst, k.tempo);
+      if (k.wand === 2) gekracht += 1;
     }
     expect(tiefst).toBeLessThan(4);
+    // Einmal gekracht (für den Klang), danach nicht in jedem Bild neu.
+    expect(gekracht).toBeGreaterThanOrEqual(1);
+    expect(gekracht).toBeLessThan(10);
     // Nach dem Krachen dreht die Nase zur Wand: Mit Gas fährt das Kart danach wieder an.
     expect(k.tempo).toBeGreaterThan(5);
   });

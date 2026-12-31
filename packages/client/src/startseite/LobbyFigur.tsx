@@ -4,7 +4,7 @@ import {
   BLATT_KANTE,
   BLATT_SPALTEN,
   BLATT_ZEILEN,
-  FUSS,
+  fussVon,
   blattVon,
   buehnenBlattVon,
   hatTeile,
@@ -256,7 +256,7 @@ function Figur3D({
             }),
         // Die Füße stehen im Blatt nicht am Zellrand, sondern bei FUSS — so
         // tief rückt die Figur nach unten, damit sie auf der Linie steht.
-        marginBottom: `calc(${hoehe} * ${(FUSS - 1).toFixed(3)})`,
+        marginBottom: `calc(${hoehe} * ${(fussVon(figur) - 1).toFixed(3)})`,
       }}
     />
   );

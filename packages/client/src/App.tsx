@@ -1,12 +1,14 @@
+import { eigeneFigur } from './spind/skin';
 import type { BockSuchstand } from './bock/api';
 import { Suspense, lazy, useEffect, useState } from 'react';
 
 import { ApiError, api, type Me } from './api';
-import { setzeSprachwahl, t } from './i18n';
+import { t } from './i18n';
+import { uebernimmKontoSprache } from './i18n/konto-sprache';
 import { useSprache } from './i18n/useSprache';
 import { Ladekreis } from './Ladekreis';
 import { inApp } from './laufzeit';
-import { imUmfang } from './umfang';
+import { gibtEsHier, imUmfang } from './umfang';
 import { deckForGame, deckMitRuecken } from './decks';
 import { Auth } from './screens/Auth';
 import { GameSelect, type Tab } from './screens/GameSelect';
@@ -28,16 +30,25 @@ import { einzelVon } from './minispiele/partykiste/einzelspiele';
 import type { PartyMinispiel } from './minispiele/partykiste/sicht';
 
 import { leseKontoLink, type KontoLinkZiel } from './kontolink';
+import { lesePcAnmeldung, type PcAnmeldungZiel } from './pc-anmeldung';
 import { istSpielbar } from './spielfreigabe';
 import { useZuruecktaste } from './zuruecktaste';
+import { PadNavigation } from './eingabe/PadNavigation';
 import { kartentischWunschMerken } from './kartentisch/wunsch';
-import { meldeSpiel } from './statistik-ereignis';
+import { meldeSchritt, meldeSpiel } from './statistik-ereignis';
+import { analyseNotiere } from './analyse';
 import type { LernSpiel } from './lernen/spiele';
 
+/** Team-Auswertung `/?analyse` (nur Aufsicht, docs/TRACKING.md). */
+const AnalyseUebersicht = lazy(() => import('./screens/AnalyseUebersicht').then((m) => ({ default: m.AnalyseUebersicht })));
 const Runner = lazy(() => import('./screens/Runner').then((m) => ({ default: m.Runner })));
 /** Landeseiten der Mail-Links und die Mail-Diagnose (seit dem 23.09.2026). */
 const KontoLink = lazy(() =>
   import('./screens/KontoLink').then((m) => ({ default: m.KontoLink })),
+);
+/** Anmeldung des PC-Clients über den Browser (seit dem 09.12.2026, pc-anmeldung.ts). */
+const PcAnmeldung = lazy(() =>
+  import('./screens/PcAnmeldung').then((m) => ({ default: m.PcAnmeldung })),
 );
 
 /**
@@ -85,6 +96,7 @@ const BauernskatTable = lazy(() =>
 const MauMauTable = lazy(() =>
   import('./screens/MauMauTable').then((m) => ({ default: m.MauMauTable })),
 );
+const TabroTable = lazy(() => import('./screens/TabroTable').then((m) => ({ default: m.TabroTable })));
 const SchwimmenTable = lazy(() =>
   import('./screens/SchwimmenTable').then((m) => ({ default: m.SchwimmenTable })),
 );
@@ -101,6 +113,7 @@ const FeldherrTisch = lazy(() =>
 const Wuerfelglanz = lazy(() => import('./screens/Wuerfelglanz').then(m => ({ default: m.Wuerfelglanz })));
 const Kegeln = lazy(() => import('./screens/Kegeln').then(m => ({ default: m.Kegeln })));
 const Kartrennen = lazy(() => import('./screens/Kartrennen').then(m => ({ default: m.Kartrennen })));
+const BroLegends = lazy(() => import('./screens/BroLegends').then(m => ({ default: m.BroLegends })));
 const Filler = lazy(() => import('./screens/Filler').then((m) => ({ default: m.Filler })));
 /* Golf zieht seinen kompletten Spielkern nach (Physik, Bots, 40 Bahnen) —
    nichts davon braucht jemand, der Doppelkopf spielt. */
@@ -128,6 +141,8 @@ const Partykiste = lazy(() =>
   import('./screens/Partykiste').then((m) => ({ default: m.Partykiste })),
 );
 const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
+import { SiegesKistenHinweis } from './kisten/SiegesKistenHinweis';
+import { CupPokaleHinweis } from './cup/CupPokaleHinweis';
 /**
  * Push-Mitteilungen (docs/PUSH.md): meldet das Geraetetoken und fragt beim
  * ersten Tisch einmal nach. Nur in der App — auf der Webseite wird die Datei
@@ -221,7 +236,7 @@ type Screen =
 const START_REITER: Screen = { name: 'games', tab: 'spielen' };
 
 /** Spiele, deren `lobby` die gewoehnliche Kartenlobby ist (siehe useZuruecktaste unten). */
-const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro', 'brobluff', 'bauernskat', 'maumau', 'schwimmen']);
+const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wizard', 'cambio', 'brochess', 'dreckbro', 'brobluff', 'bauernskat', 'maumau', 'schwimmen', 'tabro']);
 
 /**
  * Der Lade-Zustand des Clients.
@@ -230,7 +245,7 @@ const MIT_KARTENLOBBY: ReadonlySet<string> = new Set(['doppelkopf', 'skat', 'wiz
  * Spielschirme einzeln nachkommen — die kurze Weile, in der ein Schirm noch
  * ueber die Leitung ist.
  */
-function AppLaedt({ text = 'Einen Moment…' }: { text?: string }): React.JSX.Element {
+function AppLaedt({ text = t('app.einenMoment') }: { text?: string }): React.JSX.Element {
   return (
     <main className="app-laden">
       <Ladekreis bild="/hub/lade-pinguin.webp" text={text} />
@@ -276,8 +291,25 @@ export function App(): React.JSX.Element {
    * eben sein Konto gesichert hat, oeffnet den Bestaetigungslink angemeldet.
    */
   const [kontoLink, setKontoLink] = useState<KontoLinkZiel | null>(() => leseKontoLink());
+  /**
+   * `/pc-anmeldung` (pc-anmeldung.ts). Das Einlösen im PC-Client braucht
+   * keine Anmeldung — es IST die Anmeldung. Das Freigeben im Browser schon:
+   * Ohne Konto geht es erst durch den Anmeldeschirm, die Adresse wartet.
+   */
+  const [pcAnmeldung, setPcAnmeldung] = useState<PcAnmeldungZiel | null>(() => lesePcAnmeldung());
   /** Kam der Start ueber den Tafelrunde-Link `/?tisch=`? Nur dann wird nachgefragt. */
   const [tischLinkPruefen] = useState(() => screen.name === 'tafelrunde');
+
+  // Trichter (docs/TRACKING.md): angemeldet und im Hub angekommen. Jeder
+  // Schirmwechsel ist fuer Stufe 2 eine Ansicht (ohne Einwilligung: nichts).
+  const angemeldet = me !== null;
+  const [analyseOffen, setAnalyseOffen] = useState(() => new URLSearchParams(window.location.search).has('analyse'));
+  useEffect(() => {
+    if (angemeldet && screen.name === 'games') meldeSchritt('hub_erreicht');
+  }, [angemeldet, screen.name]);
+  useEffect(() => {
+    if (angemeldet) analyseNotiere('ansicht', screen.name);
+  }, [angemeldet, screen.name]);
 
   const reload = async (): Promise<void> => {
     setMe(await api.me().catch(() => null));
@@ -354,14 +386,13 @@ export function App(): React.JSX.Element {
   /*
    * Die Wahl am Konto gilt, sobald `/api/me` da ist — sie ist die, die auf
    * jedem Geraet gleich sein soll. Am Wert und nicht an `me`: `reload()`
-   * ersetzt das Objekt nach jeder Partie. `undefined` heisst aelterer Server
-   * ohne das Feld; dann bleibt, was im Geraet steht.
+   * ersetzt das Objekt nach jeder Partie. Ausnahme: eine Wahl, die am Konto
+   * noch nicht angekommen ist (i18n/konto-sprache.ts).
    */
   const kontoSprache = me?.sprache;
   useEffect(() => {
-    if (kontoSprache === undefined) return;
-    setzeSprachwahl(kontoSprache ?? 'auto');
-  }, [kontoSprache]);
+    if (kontoId) uebernimmKontoSprache(kontoId, kontoSprache);
+  }, [kontoId, kontoSprache]);
 
   /**
    * Der Tafelrunde-Link fuehrt am Server vorbei in den Schirm. Ist Tafelrunde
@@ -386,6 +417,8 @@ export function App(): React.JSX.Element {
     void (async () => {
       try {
         const vorschau = await api.tischPerCode(einladung);
+        // Vor dem Beitritt: Sonst belegt man einen Platz an einem Tisch, den es hier nicht gibt (Poker in der App).
+        if (!gibtEsHier(vorschau.gameId)) throw new ApiError('gameNotPlayable', 'error.gameNotPlayable', 404);
         const { tableId, angefragt } = await api.beitretenPerCode(einladung);
         if (!lebt) return;
         // Privater Tisch: Der Gastgeber muss zusagen (tisch/Anfragen.tsx).
@@ -421,6 +454,9 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (!kontoId || !inApp) return;
     return horcheAufAntippen(({ tableId, gameId }) => {
+      // Dasselbe Konto spielt im Web vielleicht Poker. In der App gibt es das nicht. Dann bleibt offen, was offen ist,
+      // auch ein laufender Tisch.
+      if (!gibtEsHier(gameId)) return;
       /*
        * Erst einen Platz nehmen, dann an den Tisch: Eine Tisch-Einladung
        * (Server: tables/tischeinladung.ts) soll mit einem Tipp am Tisch
@@ -454,6 +490,8 @@ export function App(): React.JSX.Element {
       return true;
     }
     if (screen.name === 'lobby' && MIT_KARTENLOBBY.has(screen.gameId)) {
+      // „Ein Handy für alle" läuft in der Lobby unter eigener Adresse (Lobby.tsx): Was Zurück dort heißt, entscheidet das Spiel selbst (Geraet.tsx); dieser Hörer läuft vor seinem.
+      if (window.location.pathname === '/tabro') return false;
       setScreen(START_REITER);
       void reload();
       return true;
@@ -482,6 +520,21 @@ export function App(): React.JSX.Element {
     );
   }
 
+  if (pcAnmeldung && (me || pcAnmeldung.art === 'einloesen')) {
+    return (
+      <Suspense fallback={<AppLaedt />}>
+        <PcAnmeldung
+          ziel={pcAnmeldung}
+          me={me}
+          onFertig={() => {
+            setPcAnmeldung(null);
+            void reload();
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   if (!me) {
     return (
       <>
@@ -501,6 +554,19 @@ export function App(): React.JSX.Element {
   /* Zwischen Anmeldung und Tisch: kurz warten statt die Startseite zu zeigen,
      die gleich wieder verschwindet. */
   if (einladung) return <AppLaedt text={t('einladung.laeuft')} />;
+
+  if (analyseOffen && me.entitlements.staff) {
+    return (
+      <Suspense fallback={<AppLaedt />}>
+        <AnalyseUebersicht
+          onClose={() => {
+            setAnalyseOffen(false);
+            window.history.replaceState(null, '', window.location.pathname);
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   /**
    * Aussehen eines Spiels. Der Server liefert alle bekannten Spiele mit;
@@ -580,7 +646,7 @@ export function App(): React.JSX.Element {
 
     if (screen.name === 'prosubway') {
       return (
-        <Suspense fallback={<AppLaedt text="Pro-Subway…" />}>
+        <Suspense fallback={<AppLaedt text={`${t('modus.prosubway')}…`} />}>
           <Runner
             hubMode
             onBack={zurueckZumStart}
@@ -825,11 +891,15 @@ export function App(): React.JSX.Element {
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'kegeln') {
-      return <Kegeln kontoId={me.id} name={me.displayName || 'Du'} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
+      return <Kegeln kontoId={me.id} name={me.displayName || t('sg.du')} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'kart') {
       return <Kartrennen kontoId={me.id} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
+    }
+
+    if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'brolegends') {
+      return <BroLegends kontoId={me.id} name={me.displayName || t('sg.du')} figur={eigeneFigur(me)} startTisch={screen.name === 'table' ? screen.tableId : null} onBack={zurueckZumStart} />;
     }
 
     if ((screen.name === 'lobby' || screen.name === 'table') && screen.gameId === 'wuerfelglanz') {
@@ -857,6 +927,9 @@ export function App(): React.JSX.Element {
       // „Text" zuruecksetzen wuerde.
       // DreckBro zeichnet Pinguine und Karten selbst (minispiele/dreckbro),
       // ein Kartenblatt aus der Sammlung gibt es dafuer nicht.
+      if (screen.gameId === 'tabro') {
+        return <TabroTable tableId={screen.tableId} onLeave={zurueckZumStart} />;
+      }
       if (screen.gameId === 'brobluff') {
         return <BroBluffTable tableId={screen.tableId} onNeu={zurueckZumStart} onLeave={zurueckZumStart} />;
       }
@@ -1000,6 +1073,7 @@ export function App(): React.JSX.Element {
       <EinstiegKontext.Provider value={einstiegUmfeld}>
         <Suspense key={screen.name === 'table' ? screen.tableId : undefined} fallback={<AppLaedt />}>{bildschirm()}</Suspense>
       </EinstiegKontext.Provider>
+      <PadNavigation />
       {/* Das Band des Bocks liegt ueber jedem anderen Bildschirm, vor allem
           ueber den Stationstischen — die muessen so nichts vom Bock wissen. */}
       {bockId && screen.name !== 'bock' && (
@@ -1018,6 +1092,9 @@ export function App(): React.JSX.Element {
           <PushBegleiter kontoId={me.id} />
         </Suspense>
       )}
+      {/* Global statt je Spiel: „Kiste gewonnen" nach jedem Sieg an jedem Tisch. */}
+      <SiegesKistenHinweis accountId={me.id} />
+      <CupPokaleHinweis accountId={me.id} />
     </>
   );
 }

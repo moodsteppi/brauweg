@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Shop, type Truhen } from '../../api';
 import { probeKonto } from '../probe-konto';
 import { probeTagesmarkt } from '../probe-tagesmarkt';
+import { setzeNichtHier } from '../../umfang';
 import { ShopNeu, type ShopZiel } from './ShopNeu';
 
 vi.mock('../Aufgaben', () => ({ FundBlatt: ({ fund }: { fund: { coins: number } }) => <div role="dialog" aria-label="Truhenfund">{fund.coins} Münzen</div> }));
@@ -42,9 +43,8 @@ beforeEach(() => {
   vi.spyOn(api, 'buyItem').mockResolvedValue({ itemId: 'skin-lea', bezahlt: 250, waehrung: 'gems', stand: 150 });
   vi.spyOn(api, 'buyAngebot').mockResolvedValue({ angebotId: 'paket-winter', waehrung: 'gems', bezahlt: 129, stuecke: [], muenzen: 500, stand: STAND });
   vi.spyOn(api, 'startgeschenk').mockResolvedValue({ gems: 50, stand: STAND });
-  vi.spyOn(api, 'buyChest').mockResolvedValue({ chestId: 'k', truheId: 'truhe-gold', grad: 'gold', coins: 777, bezahlt: 60, stand: STAND });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); setzeNichtHier(null); vi.restoreAllMocks(); });
 const zeige = (ziel: ShopZiel = { spiel: 'alle' }) =>
   render(<ShopNeu me={probeKonto({ coins: 5000, gems: 400 })} ziel={ziel} onGuthaben={vi.fn()} onSammlung={vi.fn()} />);
 
@@ -57,6 +57,34 @@ describe('Gemeinsame Angebotsseite', () => {
     expect(screen.getByText('50 Edelsteine geschenkt')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Angebot aufdecken/ })).toHaveLength(3);
     expect(screen.getByRole('heading', { name: /^Edelstein-Deal des Tages/ })).toBeInTheDocument();
+  });
+
+  it('nennt den Preis des Deals nur auf dem Knopf', async () => {
+    zeige();
+    const deal = (await screen.findByRole('heading', { name: /^Edelstein-Deal des Tages/ })).closest('section')!;
+    expect(within(deal).getAllByText('338')).toHaveLength(1);
+    expect(within(deal).getByRole('button', { name: '338' })).toBeInTheDocument();
+    expect(within(deal).getByText('450').tagName).toBe('DEL');
+  });
+
+  it('zeigt einen gekauften Deal als gekauft und bietet ihn nicht mehr an', async () => {
+    const shop = structuredClone(SHOP);
+    shop.angebote!.deal!.besessen = true;
+    vi.mocked(api.shop).mockResolvedValue(shop);
+    zeige();
+    const deal = (await screen.findByRole('heading', { name: /^Edelstein-Deal des Tages/ })).closest('section')!;
+    expect(within(deal).getByText('✓ Gekauft')).toBeInTheDocument();
+    expect(within(deal).queryByRole('button', { name: '338' })).toBeNull();
+  });
+
+  it('zeigt beim Ladefehler einen Satz mit Knopf und lädt auf Tippen neu', async () => {
+    vi.mocked(api.tagesmarkt).mockRejectedValueOnce(new Error('Funkloch'));
+    vi.mocked(api.shop).mockRejectedValueOnce(new Error('Funkloch'));
+    zeige();
+    const meldung = await screen.findByRole('alert');
+    fireEvent.click(within(meldung).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Winterpaket' })).toBeInTheDocument();
   });
 
   it('kauft ein Paket erst nach der Rückfrage', async () => {
@@ -78,6 +106,18 @@ describe('Gemeinsame Angebotsseite', () => {
     fireEvent.click(within(document.getElementById(`markt-${angebot.id}`)!).getByRole('button'));
     fireEvent.click(screen.getByRole('button', { name: `${angebot.preis} Münzen zahlen` }));
     await waitFor(() => expect(api.buyItem).toHaveBeenCalledExactlyOnceWith(angebot.artikel!.id, 'coins', m.tag));
+  });
+
+  it('zeigt BroJetons nur, wo es Poker gibt', async () => {
+    zeige();
+    expect(await screen.findByRole('heading', { name: /BroJetons/ })).toBeInTheDocument();
+    cleanup();
+
+    // Der (ältere) Server schickt die Pakete weiter mit, der Laden zeigt sie trotzdem nicht.
+    setzeNichtHier(['easypoker']);
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Kaminabend' })).toBeInTheDocument();
+    expect(screen.queryByText(/BroJetons|Pokertisch/)).toBeNull();
   });
 
   it('zeigt in der App keine Edelsteine: kein Geschenk, kein Edelsteinpaket, kein Regal', async () => {

@@ -27,6 +27,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { t } from './i18n';
 import { inApp, wsProtokolle, wsUrl } from './laufzeit';
 /**
  * Die Verbindung schreibt mit, solange eine Partie aufgezeichnet wird
@@ -37,6 +38,7 @@ import { inApp, wsProtokolle, wsUrl } from './laufzeit';
  * genau das ist bei einer strittigen Partie die erste Frage.
  */
 import { notiere } from './aufzeichnung';
+import { meldeSchritt } from './statistik-ereignis';
 import { EMOTE_DAUER_MS, EMOTE_PAUSE_MS } from './emotes';
 import { spiele } from './klang';
 import {
@@ -47,6 +49,7 @@ import {
   type ServerMessage,
   type TableMessage,
   type ReaktionMessage,
+  type KartechoMessage,
   type KartfunkMessage,
   type TaktMessage,
   type ViewMessage,
@@ -61,6 +64,7 @@ export interface TableConnection<V = GameView> {
   party: PartyMessage | null;
   /** Zustand des Tisches, auch bevor eine Partie laeuft. */
   table: TableMessage | null;
+  /** Letzte Absage des Servers als fertiger Satz in der gewählten Sprache. Den Schlüssel bekommt nur `beiAbweisung`. */
   error: string | null;
   connected: boolean;
   /** Fuer Statusanzeige und den „Neu verbinden"-Hinweis. */
@@ -117,7 +121,7 @@ export interface TableConnection<V = GameView> {
    * Ein Stand von vor dem Wiederverbinden beschreibt ein Kart, das längst
    * woanders fährt.
    */
-  sendeFunk(zeit: number, d: readonly number[], e: readonly (readonly number[])[]): void;
+  sendeFunk(zeit: number, d: readonly number[], e: readonly (readonly number[])[], extra?: { echo?: number; l?: number }): void;
   /**
    * Eine Reaktion absetzen (Nummer im Zeichenvorrat des Spiels).
    *
@@ -172,9 +176,11 @@ export function useTable<V = GameView>(
   beiReaktion?: (nachricht: ReaktionMessage) => void,
   /**
    * Eingehender Kartfunk. Als Rückruf aus demselben Grund wie der Takt: Er
-   * kommt 15-mal je Sekunde und Gerät und betrifft nur die Bühne.
+   * kommt 30-mal je Sekunde und Gerät und betrifft nur die Bühne.
    */
   beiFunk?: (nachricht: KartfunkMessage) => void,
+  /** Echo des Servers auf einen eigenen Kartfunk (Ping-Messung im Kartrennen, seit dem 08.12.2026). */
+  beiEcho?: (nachricht: KartechoMessage) => void,
 ): TableConnection<V> {
   const [view, setView] = useState<ViewMessage<V> | null>(null);
   const [party, setParty] = useState<PartyMessage | null>(null);
@@ -223,6 +229,8 @@ export function useTable<V = GameView>(
   beiTaktRef.current = beiTakt;
   const beiFunkRef = useRef(beiFunk);
   beiFunkRef.current = beiFunk;
+  const beiEchoRef = useRef(beiEcho);
+  beiEchoRef.current = beiEcho;
   const beiSichtRef = useRef(beiSicht);
   beiSichtRef.current = beiSicht;
   const beiAbweisungRef = useRef(beiAbweisung);
@@ -359,9 +367,17 @@ export function useTable<V = GameView>(
       }
       if (message.type === 'party') {
         setParty(message);
+        // Sieges-Kisten (Kisten-Rework): Der Hinweis „Kiste gewonnen" und das
+        // Regal hängen nicht am Bildschirm des einzelnen Spiels, sondern hören
+        // global zu — sonst müsste jedes der Spiele ihn einzeln einbauen.
+        if (message.kisten?.length) window.dispatchEvent(new CustomEvent('brauweg:siegeskisten', { detail: message }));
+        // Ebenso die Cup-Pokale (cup/CupPokaleHinweis.tsx).
+        if (message.cupPokale?.length) window.dispatchEvent(new CustomEvent('brauweg:cup-pokale', { detail: message }));
         return;
       }
       if (message.type === 'table') {
+        // Trichter: zum ersten Mal an einem Tisch (je Seitenaufruf einmal).
+        meldeSchritt('am_tisch');
         setTable(message);
         setError(null);
         return;
@@ -376,6 +392,10 @@ export function useTable<V = GameView>(
       }
       if (message.type === 'kartfunk') {
         beiFunkRef.current?.(message);
+        return;
+      }
+      if (message.type === 'kartecho') {
+        beiEchoRef.current?.(message);
         return;
       }
       if (message.type === 'reaktion') {
@@ -620,10 +640,10 @@ export function useTable<V = GameView>(
   );
 
   const sendeFunk = useCallback(
-    (zeit: number, d: readonly number[], e: readonly (readonly number[])[]) => {
+    (zeit: number, d: readonly number[], e: readonly (readonly number[])[], extra?: { echo?: number; l?: number }) => {
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN || !tableId) return;
-      socket.send(JSON.stringify({ v: ENVELOPE_VERSION, game: gameId, type: 'kartfunk', tableId, zeit, d, ...(e.length > 0 ? { e } : {}) }));
+      socket.send(JSON.stringify({ v: ENVELOPE_VERSION, game: gameId, type: 'kartfunk', tableId, zeit, d, ...(e.length > 0 ? { e } : {}), ...extra }));
     },
     [tableId, gameId],
   );
@@ -720,7 +740,7 @@ export function useTable<V = GameView>(
     view,
     party,
     table,
-    error,
+    error: error === null ? null : t(error),
     connected: status === 'open',
     status,
     send,

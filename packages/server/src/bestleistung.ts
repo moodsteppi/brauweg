@@ -231,6 +231,8 @@ export interface Partieende {
   readonly seats: readonly { readonly index: number; readonly accountId: string | null }[];
   readonly standings: readonly PartyStanding[];
   readonly segments: readonly unknown[];
+  /** Neue Trophaeen-Regel (Umfang `kisten`, siehe `countsForRanking`). Fehlt sie, gilt sie. */
+  readonly kistenRegel?: boolean;
 }
 
 /**
@@ -248,7 +250,7 @@ export async function verbucheBestleistungen(db: Db, ende: Partieende): Promise<
   const meldungen = bestleistungenAus(ende.standings, ende.segments);
   if (meldungen.length === 0) return 0;
 
-  if (!(await countsForRanking(db, ende.tableId))) return 0;
+  if (!(await countsForRanking(db, ende.tableId, ende.kistenRegel ?? true))) return 0;
 
   let geschrieben = 0;
   for (const meldung of meldungen) {

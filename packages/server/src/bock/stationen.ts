@@ -64,6 +64,7 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
   dreckbro: {},
   brobluff: {},
   kegeln: { aus: 'Neu seit dem 30.11.2026: erst nach dem ersten Abend mit echten Spielern in den Bock.' },
+  brolegends: { aus: 'Neu seit dem 08.12.2026: erst nach dem ersten Abend mit echten Spielern in den Bock.' },
   kart: { aus: 'Neu seit dem 06.12.2026: erst nach dem ersten Abend mit echten Spielern in den Bock.' },
   mememory: {},
   feldherr: { aus: 'Der Bot gibt nur auf — ein Bock-Tisch mit Bot waere ein geschenkter Sieg.' },
@@ -88,6 +89,7 @@ export const BOCK_FORMAT: Readonly<Record<GameId, StationsFormat | undefined>> =
   romme: undefined,
   // Seit dem 05.12.2026 ein Modul; als Bock-Station noch nicht ausgemessen.
   schwimmen: { aus: 'Noch nicht als Station ausgemessen.' },
+  tabro: { aus: 'Braucht Leute, die miteinander reden — mit Fremden aus der Suche und Bots geht es nicht.' },
   backgammon: undefined,
   werwolf: undefined,
   phase10: undefined,

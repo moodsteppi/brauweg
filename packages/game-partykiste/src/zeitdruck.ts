@@ -42,7 +42,8 @@
 import type { KartenFolge } from './inhalte/koenigsbecher.js';
 import { koenigsbecherKarte } from './inhalte/koenigsbecher.js';
 import type { Karte, PartykistePartie, RundenBasis } from './partie.js';
-import { naechsterImKreis } from './ohne-uhr.js';
+import { sprecherFolge } from './modi.js';
+import { naechsterImKreis, vorigerImKreis } from './ohne-uhr.js';
 import {
   BOMBE_MAX_MS,
   BOMBE_MIN_MS,
@@ -235,16 +236,6 @@ function lebende(partie: PartykistePartie): number[] {
   return liste;
 }
 
-/** Der vorige anwesende Sitz vor `sitz`, im Kreis. Ist niemand sonst da, `sitz` selbst. */
-function vorigerImKreis(sitze: number, ausgestiegen: readonly number[], sitz: number): number {
-  const raus = new Set(ausgestiegen);
-  for (let i = 1; i <= sitze; i++) {
-    const s = (((sitz - i) % sitze) + sitze) % sitze;
-    if (!raus.has(s)) return s;
-  }
-  return sitz;
-}
-
 function gueltigerSitz(partie: PartykistePartie, ziel: unknown): ziel is number {
   return typeof ziel === 'number' && Number.isInteger(ziel) && ziel >= 0 && ziel < partie.sitze;
 }
@@ -269,6 +260,9 @@ export function zuendzeit(wurf: number): number {
  * Runden dieser Art (`versatz` aus der Saat, dazu die wievielte Runde).
  * Ein Bot kann nichts laut sagen, und niemand kann ueber etwas urteilen, das
  * nicht gesagt wurde — nur an einem Tisch ganz ohne Menschen spricht ein Bot.
+ *
+ * Im Team-Abend (`lager`) geht die Reihe im Wechsel der Lager (`sprecherFolge`
+ * in modi.ts), sonst Sitz fuer Sitz.
  */
 export function zehnSprecher(
   sitze: number,
@@ -276,12 +270,13 @@ export function zehnSprecher(
   botSitze: readonly number[],
   versatz: number,
   wievielte: number,
+  lager?: readonly number[] | null,
 ): number {
   const raus = new Set(ausgestiegen);
   const bots = new Set(botSitze);
   const anwesend = Array.from({ length: sitze }, (_, s) => s).filter((s) => !raus.has(s));
   const menschen = anwesend.filter((s) => !bots.has(s));
-  const kandidaten = menschen.length > 0 ? menschen : anwesend;
+  const kandidaten = sprecherFolge(lager, menschen.length > 0 ? menschen : anwesend);
   if (kandidaten.length === 0) return 0;
   return kandidaten[(versatz + wievielte) % kandidaten.length]!;
 }
@@ -391,7 +386,7 @@ export function zeitdruckSchritt(
       if (bombeVorbei(partie, runde)) return 'werten';
       if (!partie.ausgestiegen.includes(runde.amZug)) return 'ruhe';
       /* Wer die Bombe hielt, ist weg: Sie wandert weiter, die Uhr laeuft weiter. */
-      return { ...partie, runde: { ...runde, amZug: naechsterImKreis(partie.sitze, partie.ausgestiegen, runde.amZug) } };
+      return { ...partie, runde: { ...runde, amZug: naechsterImKreis(partie, runde.amZug) } };
     }
     case 'zehnsekunden': {
       if (runde.schritt !== 'urteil') {
@@ -502,7 +497,7 @@ export function bombeZug(
   if (aktion.art !== 'weitergeben') return 'jetzt wird genannt und weitergegeben';
   if (sitz !== runde.amZug) return 'die Bombe hat gerade ein anderer';
   const weitergaben = runde.weitergaben + 1;
-  const amZug = naechsterImKreis(partie.sitze, partie.ausgestiegen, sitz);
+  const amZug = naechsterImKreis(partie, sitz);
   /* Die Reissleine (siehe Kopf der Datei): Wer die letzte Weitergabe bekommt, hat sie. */
   const verlierer = weitergaben >= BOMBE_WEITERGABEN_HOECHST ? amZug : KEINER;
   return { ...partie, runde: { ...runde, amZug, weitergaben, verlierer } };
@@ -539,7 +534,7 @@ export function zehnZug(
 function weiterZiehen(partie: PartykistePartie, runde: KoenigsbecherRunde): KoenigsbecherRunde {
   let sitz = runde.amZug;
   for (let i = 0; i < partie.sitze; i++) {
-    sitz = naechsterImKreis(partie.sitze, partie.ausgestiegen, sitz);
+    sitz = naechsterImKreis(partie, sitz);
     if ((runde.gezogen[sitz] ?? 0) < KOENIGSBECHER_KARTEN_JE_SITZ) return { ...runde, amZug: sitz };
   }
   return runde;
@@ -656,10 +651,10 @@ function spieleKarte(
       ziele = [sitz];
       break;
     case 'voriger':
-      ziele = andere.length > 0 ? [vorigerImKreis(partie.sitze, partie.ausgestiegen, sitz)] : [];
+      ziele = andere.length > 0 ? [vorigerImKreis(partie, sitz)] : [];
       break;
     case 'naechster':
-      ziele = andere.length > 0 ? [naechsterImKreis(partie.sitze, partie.ausgestiegen, sitz)] : [];
+      ziele = andere.length > 0 ? [naechsterImKreis(partie, sitz)] : [];
       break;
     case 'andere':
       ziele = andere;

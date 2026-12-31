@@ -7,7 +7,7 @@
  *
  * - **Gaeste** (`gastSeit`, ohne Mail, ohne Passwort). Es gibt nichts, womit
  *   sie sich ausweisen koennten, ausser der Sitzung selbst. Sie bestaetigen
- *   deshalb mit dem Wort LÖSCHEN. Das schuetzt nicht vor dem kurz aus der
+ *   deshalb mit dem Wort LÖSCHEN (englisch DELETE). Das schuetzt nicht vor dem kurz aus der
  *   Hand gelegten Handy, aber vor dem versehentlichen Tipp — und mehr als die
  *   Sitzung hat ein Gast ohnehin nicht.
  * - **Anbieter-Konten** (nur Google oder Apple, mit Mail). Sie bekommen einen
@@ -31,8 +31,12 @@ import type { AuthDeps } from './service.js';
 
 export type LoeschWeg = 'passwort' | 'code' | 'bestaetigung';
 
-/** Das Wort, mit dem ein Gast bestaetigt. Gross/klein und OE statt Ö zaehlen mit. */
-export const LOESCH_WORT = 'LÖSCHEN';
+/**
+ * Die Woerter, mit denen ein Gast bestaetigt: eines je Sprache der Oberflaeche.
+ * Gross/klein und OE statt Ö zaehlen mit. Jedes gilt immer, gleich welche
+ * Sprache am Konto steht — die Oberflaeche kann ihr voraus sein.
+ */
+export const LOESCH_WOERTER: readonly string[] = ['LÖSCHEN', 'DELETE'];
 
 /** Wie lange ein Loeschcode gilt. Kurz: Er ist zum sofortigen Eintippen da. */
 const CODE_MINUTEN = 15;
@@ -57,11 +61,11 @@ export function loeschWeg(konto: {
   return 'bestaetigung';
 }
 
-/** Hat der Gast das Wort getippt? Leerzeichen, Gross/klein und OE sind egal. */
+/** Hat der Gast eines der Woerter getippt? Leerzeichen, Gross/klein und OE sind egal. */
 export function wortBestaetigt(eingabe: string | undefined): boolean {
   if (!eingabe) return false;
   const wort = eingabe.trim().toUpperCase().replace('OE', 'Ö');
-  return wort === LOESCH_WORT;
+  return LOESCH_WOERTER.includes(wort);
 }
 
 function normalisiere(code: string): string {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BroRaum, lesen, aktionLesen, einladungLesen, einladungsLink, lokaleAdresse, EINLADUNG_MS, type Nachricht, type ServerNachricht } from '../src/index.js';
+import { ABSAGEN, BroRaum, lesen, aktionLesen, einladungLesen, einladungsLink, lokaleAdresse, EINLADUNG_MS, type Nachricht, type ServerNachricht } from '../src/index.js';
 
 function aufbau(bauZugang?: 'gesperrt' | 'handypaar') {
   let zeit = 100_000, zaehler = 1;
@@ -61,6 +61,24 @@ test('vier unabhängige Sitze, Farben und persönliche Schlüssel; fünfter Gast
   assert.equal(a.anmelden('5', { art: 'beitreten', einladung: a.host.einladung, name: 'Noch einer' }), false);
   const sicht = JSON.stringify(a.raum.sicht());
   for (const g of [...gaeste, a.host]) assert.equal(sicht.includes(g.schluessel), false);
+});
+
+test('jede Absage trägt ihren Grund; wer nicht hineinkommt, wird mit dem wahren Grund beendet', () => {
+  const a = aufbau(); ['1', '2', '3', '4'].forEach(a.gast);
+  const letzte = (v: string) => a.post.filter(p => p.v === v).at(-1)!.n;
+  const einladung = a.host.einladung;
+  a.anmelden('5', { art: 'beitreten', einladung, name: 'Noch einer' });
+  assert.deepEqual(letzte('5'), { art: 'beendet', grund: 'voll', text: 'Die Lobby ist voll.' });
+  a.anmelden('6', { art: 'beitreten', einladung, name: '   ' });
+  assert.deepEqual(letzte('6'), { art: 'beendet', grund: 'name', text: ABSAGEN.name });
+  a.anmelden('7', { art: 'beitreten', einladung: 'f'.repeat(32), name: 'Fremd' });
+  assert.deepEqual(letzte('7'), { art: 'beendet', grund: 'einladung', text: ABSAGEN.einladung });
+  a.senden('h', { art: 'starten' });
+  assert.deepEqual(letzte('h'), { art: 'fehler', grund: 'bereit', text: ABSAGEN.bereit });
+  a.senden('h', { art: 'entfernen', spieler: a.raum.sicht().spieler[3].id });
+  assert.deepEqual(letzte('4'), { art: 'beendet', grund: 'entfernt', text: ABSAGEN.entfernt });
+  a.senden('h', { art: 'verlassen' });
+  assert.deepEqual(letzte('1'), { art: 'beendet', grund: 'gastgeberBeendet', text: ABSAGEN.gastgeberBeendet });
 });
 
 test('nur Gastgeber sperrt und startet; alle müssen bereit und verbunden sein', () => {
@@ -157,6 +175,10 @@ test('QR enthält nur kurzlebige Einladung, erlaubte Ziele und funktioniert für
     assert.ok(link.length <= 213); assert.deepEqual(einladungLesen(link, 100_000), e);
     assert.equal(einladungLesen(link, 160_001), null);
     assert.equal(einladungLesen(link.replace(e.raum, '../fremd'), 100_000), null);
+    if (transport === 'relay') {
+      assert.equal(einladungLesen(link.replace('staging.', 'dev.'), 100_000)?.adresse, 'wss://dev.brauweg-spielen.de/ws/broremote');
+      assert.equal(einladungLesen(link.replace('staging.brauweg-spielen.de', 'dev.beispiel.de'), 100_000), null);
+    }
   }
   for (const url of ['ws://8.8.8.8:80/broremote', 'ws://127.0.0.1:80/broremote', 'ws://192.168.1.1:80/admin', 'ws://user@192.168.1.1:80/broremote', 'http://192.168.1.1:80/broremote']) assert.equal(lokaleAdresse(url), false, url);
 });
@@ -427,11 +449,14 @@ test('Pinguin-Kartrennen: Spielwahl, Strecke im Seed, Lenk-Layout und begrenzter
   a.senden('h', { art: 'spielwahl', spiel: 'kart' });
   assert.equal(a.raum.sicht().spiel, 'kart');
   a.senden('1', { art: 'bereit', bereit: true });
-  a.senden('h', { art: 'spielen', karte: 1 });
+  a.senden('h', { art: 'spielen', karte: 6 }); assert.equal(a.raum.sicht().phase, 'lobby');
+  a.senden('h', { art: 'spielen', karte: 3 });
   const s = a.raum.sicht();
   assert.equal(s.phase, 'spiel'); assert.equal(s.layout, 'kart'); assert.equal(s.partie?.spiel, 'kart');
-  // Ungerader Seed = Wolkeninsel.
-  assert.equal((s.partie?.seed ?? 0) % 2, 1);
+  // Rest 3 = Bergwerk (seit dem 09.12.2026 sechs Strecken, Rest durch 6).
+  assert.equal((s.partie?.seed ?? 0) % 6, 3);
+  // Alte Apps teilen noch durch 4: Für die vier alten Strecken muss auch das stimmen.
+  assert.equal((s.partie?.seed ?? 0) % 4, 3);
   assert.deepEqual(aktionLesen({ art: 'steuerung', x: -0.4, y: 0, tasten: ['drift', 'item'] }, 'kart'), { art: 'steuerung', x: -0.4, y: 0, tasten: ['drift', 'item'] });
   assert.equal(aktionLesen({ art: 'steuerung', x: 0, y: 0, tasten: ['drehen'] }, 'kart'), null);
   assert.equal(aktionLesen({ art: 'steuerung', x: 0, y: 0, tasten: ['drift'] }, 'bauen'), null);

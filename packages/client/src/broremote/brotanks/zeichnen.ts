@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { KLANGFARBEN } from './klang';
 import { WELTEN } from './welten';
 import { SCHLACHTFELD, bildEinpassen } from './massstab';
@@ -155,6 +156,10 @@ function bro(c: CanvasRenderingContext2D, b: BroSicht, x: number, y: number, s: 
   }
 }
 
+/** Schild unter der Windfahne, auf dem Fernseher und in BroTanks Online. */
+export const windtext = (wind: number): string =>
+  wind === 0 ? t('brotanks.windstill') : `WIND ${wind < 0 ? '◀' : ''} ${Math.abs(wind)} ${wind > 0 ? '▶' : ''}`;
+
 function windfahne(c: CanvasRenderingContext2D, w: number, wind: number): void {
   const x = w / 2, y = 20, l = 18 + Math.abs(wind) * 6, r = Math.sign(wind) || 1;
   c.save();
@@ -167,7 +172,7 @@ function windfahne(c: CanvasRenderingContext2D, w: number, wind: number): void {
     c.bezierCurveTo(x + r * l * .7, y + 8, x + r * l * .4, y + 14, x, y + 10); c.closePath(); c.fill();
   }
   c.fillStyle = '#ffe9b6'; c.font = 'bold 13px Nunito, sans-serif'; c.textAlign = 'center';
-  c.fillText(wind === 0 ? 'WINDSTILL' : `WIND ${wind < 0 ? '◀' : ''} ${Math.abs(wind)} ${wind > 0 ? '▶' : ''}`, x - r * 42 * (wind === 0 ? 0 : 1), y + 30);
+  c.fillText(windtext(wind), x - r * 42 * (wind === 0 ? 0 : 1), y + 30);
   c.restore();
 }
 

@@ -1,22 +1,20 @@
 import { inApp } from './laufzeit';
-import { tuerOffen } from './umfang';
+import { istTestAdresse } from './testumgebung';
+import { gibtEsHier } from './umfang';
 
 /**
- * Spiele, die in der App gar nicht auftauchen sollen — auch nicht in der
- * eigenen Statistik oder unter „Deine Spiele" (Emile, 22.10.2026).
+ * Darf dieses Spiel hier überhaupt auftauchen — auch in der eigenen Statistik
+ * oder unter „Deine Spiele" (Emile, 22.10.2026)?
  *
- * Nur die Partykiste: Sie steht in der App auf „Kommt bald" (FREIGABE im
- * Server), und als Trinkspiel soll sie dort nirgends mehr zu sehen sein. Die
- * übrigen „Bald"-Spiele (Eiland, Golf …) bleiben in der Statistik — wer sie
- * auf der Webseite gespielt hat, soll seine Partien sehen.
+ * Welche Spiele es in der App nicht gibt, sagt der Server (`nichtHier`), seit
+ * dem 27.12.2026 Poker. Bis dahin stand hier die Partykiste als Trinkspiel von
+ * Hand; sie ist in der App jetzt jugendfrei und deshalb zu sehen. Die
+ * „Bald"-Spiele (Eiland, Golf …) bleiben in der Statistik — wer sie auf der
+ * Webseite gespielt hat, soll seine Partien sehen.
  */
-const IN_APP_AUSGEBLENDET: ReadonlySet<string> = new Set(['partykiste']);
-
 export function inAppSichtbar(gameId: string): boolean {
   // In beiden Apps sichtbar (Android seit dem 05.12.2026, wie der Server in
-  // `plattformErlaubt`), auf der Webseite nur auf Staging.
-  if (gameId === 'wuerfelglanz') return inApp || window.location.hostname === 'staging.brauweg-spielen.de';
-  // Seit dem 06.12.2026 steht die Partykiste auf Türchen 24 (Toms Kalender):
-  // Öffnet der Server diese Tür, erscheint sie auch in der App — vorher nicht.
-  return !inApp || !IN_APP_AUSGEBLENDET.has(gameId) || tuerOffen(gameId);
+  // `plattformErlaubt`), auf der Webseite nur auf staging und dev.
+  if (gameId === 'wuerfelglanz') return inApp || istTestAdresse(window.location.hostname);
+  return gibtEsHier(gameId);
 }

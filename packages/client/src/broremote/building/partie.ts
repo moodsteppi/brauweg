@@ -1,4 +1,7 @@
 import type * as RapierTypen from '@dimforge/rapier2d-compat';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
+import { itemText } from './texte';
 import { bauteilfolge, rangfolge, REGELN, MAX_BAUTEILE, ZAUBER, FAHIGKEITEN, itemZufall, itemZiehen, type BauItem, spawnHoehe, zellen, type BauZauber, type BauForm, type BauModus, type Punkt } from '@brauweg/building-kern';
 
 type Rapier = typeof RapierTypen;
@@ -97,7 +100,7 @@ export class BauPartie {
     if (!this.itemBereit(b) || b.item?.nummer !== nummer || b.item.art !== zauber) return;
     if (zauber === 'anker') {
       b.anker = ZAUBER.ankerDauer;
-      b.zauberHinweis = 'Turmanker schützt deinen Turm';
+      b.zauberHinweis = t('broremote.bau.tv.item.anker');
       for (const s of b.steine) if (s.gelandet) {
         s.koerper.setLinvel({ x: 0, y: 0 }, true); s.koerper.setAngvel(0, true);
       }
@@ -110,14 +113,14 @@ export class BauPartie {
       this.eingabe(b.id, { art: 'reset' });
       return;
     } else if (zauber === 'stein') {
-      b.steinWartet = true; b.zauberHinweis = 'Steinsiegel schützt dein nächstes Teil';
+      b.steinWartet = true; b.zauberHinweis = t('broremote.bau.tv.item.stein');
     } else {
       const gegner = this.ziele(b).find(g => g.id === ziel);
       if (!gegner) return;
       if (zauber === 'schwere') gegner.schwereWartet = true;
       else gegner.eisWartet = true;
-      b.zauberHinweis = `${FAHIGKEITEN[zauber].name} trifft ${gegner.name}`;
-      gegner.zauberHinweis = `${b.name}: ${FAHIGKEITEN[zauber].name} auf dein nächstes Teil`; gegner.effekt++;
+      b.zauberHinweis = tf('broremote.bau.tv.item.trifft', { item: itemText(zauber, 'name'), name: gegner.name });
+      gegner.zauberHinweis = tf('broremote.bau.tv.item.getroffen', { name: b.name, item: itemText(zauber, 'name') }); gegner.effekt++;
     }
     b.effekt++; this.verbrauchen(b);
   }
@@ -134,7 +137,7 @@ export class BauPartie {
     const { x, y } = b.platzierung;
     const steg = b.welt.createRigidBody(this.r.RigidBodyDesc.fixed().setTranslation(x, y));
     b.welt.createCollider(this.r.ColliderDesc.cuboid(ZAUBER.plattformHalb, ZAUBER.plattformHoehe).setFriction(.9), steg);
-    b.plattformen.push({ x, y }); b.zauberHinweis = 'Wolkensteg platziert'; b.effekt++; this.verbrauchen(b);
+    b.plattformen.push({ x, y }); b.zauberHinweis = t('broremote.bau.tv.item.steg'); b.effekt++; this.verbrauchen(b);
   }
   private nachschubItem(b: Bahn, dt: number): void {
     if (b.fertig || b.item) return;
@@ -148,7 +151,7 @@ export class BauPartie {
     const art = itemZiehen(b.zufall, erlaubt, b.letztesItem);
     b.item = { art, nummer: ++b.itemNummer }; b.letztesItem = art;
     this.eingabe(b.id, { art: 'reset' });
-    b.zauberHinweis = `${FAHIGKEITEN[art].name} erhalten!`; b.effekt++;
+    b.zauberHinweis = tf('broremote.bau.tv.item.erhalten', { item: itemText(art, 'name') }); b.effekt++;
   }
   private aktivenEntfernen(b: Bahn, zuruecklegen = false): void {
     if (!b.aktiv) return;
@@ -238,12 +241,12 @@ export class BauPartie {
   private endePruefen(): void {
     const lebend = this.bahnen.filter(b => !b.aufgegeben && (this.modus === 'rennen' || b.leben > 0));
     const ziel = this.bahnen.filter(b => b.halten >= REGELN.halten && !b.aufgegeben);
-    if (this.modus === 'rennen' && ziel.length) { this.gewinner = ziel.map(b => b.id); this.grund = 'Zielhöhe gehalten!'; }
-    else if (this.bahnen.length > 1 && lebend.length === 1) { this.gewinner = lebend.map(b => b.id); this.grund = 'Der letzte Turm steht.'; }
-    else if (!lebend.length) this.grund = 'Keine Leben mehr.';
-    else if (this.zeit >= REGELN.dauer) this.grund = 'Die Zeit ist um.';
+    if (this.modus === 'rennen' && ziel.length) { this.gewinner = ziel.map(b => b.id); this.grund = t('broremote.bau.tv.ende.ziel'); }
+    else if (this.bahnen.length > 1 && lebend.length === 1) { this.gewinner = lebend.map(b => b.id); this.grund = t('broremote.bau.tv.ende.letzter'); }
+    else if (!lebend.length) this.grund = t('broremote.bau.tv.ende.leben');
+    else if (this.zeit >= REGELN.dauer) this.grund = t('broremote.bau.tv.ende.zeit');
     // Nach dem letzten Teil bekommt die Physik Zeit: ein fallender Turm zählt nicht als fertig.
-    else if (this.bahnen.every(b => b.fertig) && this.bahnen.every(b => b.steine.every(s => s.koerper.isSleeping() || Math.hypot(s.koerper.linvel().x, s.koerper.linvel().y) < .12))) this.grund = 'Alle Bauteile verbaut.';
+    else if (this.bahnen.every(b => b.fertig) && this.bahnen.every(b => b.steine.every(s => s.koerper.isSleeping() || Math.hypot(s.koerper.linvel().x, s.koerper.linvel().y) < .12))) this.grund = t('broremote.bau.tv.ende.verbaut');
     if (!this.grund) return;
     this.ende = true;
     for (const b of this.bahnen) b.platzierung = undefined;

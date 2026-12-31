@@ -87,6 +87,7 @@ export default {
   'browort.ui.clan.fuerDenClan': 'Ein Wort für den ganzen Clan',
   'browort.ui.clan.serieAria': 'Clanwort-Serie {n}',
   'browort.ui.clan.ohneClan': 'Das Clanwort gibt es nur im Clan. Tritt einem bei oder gründe einen.',
+  'browort.ui.clan.ladefehler': 'Das Clanwort lässt sich gerade nicht laden.',
   'browort.ui.clan.sucht': '{name} sucht gerade das Wort aus.',
   'browort.ui.clan.jemand': 'Jemand',
   'browort.ui.clan.spaetestens': 'Spätestens um {uhr} Uhr geht es los - kommt bis dahin nichts, wählt der Zufall.',

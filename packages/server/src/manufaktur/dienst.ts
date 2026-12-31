@@ -24,11 +24,13 @@ import {
   offlineMs,
   stationVon,
   vorspulen,
+  type VorspulenOptionen,
 } from '@brauweg/manufaktur-kern';
 
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
 import { badRequest, conflict } from '../errors.js';
+import { ERTRAG_MS, SCHUB_FAKTOR, boostFenster, boostWirkt } from '../boosts.js';
 import { gutschreiben } from '../waehrung.js';
 import { rueckenFuer } from './rueckseiten.js';
 
@@ -85,8 +87,10 @@ async function speichere(
 }
 
 /** Muenzen fuers Hub und erspielte Kartenruecken — beides nur hier, nie im Client. */
-async function zahleAus(db: Db, accountId: string, meilensteine: Meilenstein[]): Promise<number> {
-  const muenzen = meilensteine.reduce((summe, m) => summe + m.muenzen, 0);
+async function zahleAus(db: Db, accountId: string, meilensteine: Meilenstein[], jetzt: Date, boostsAn: boolean): Promise<number> {
+  const roh = meilensteine.reduce((summe, m) => summe + m.muenzen, 0);
+  // Münz-Boost: Meilenstein-Münzen sind Münzen aus einem Solo-Spiel und zählen doppelt.
+  const muenzen = roh > 0 && boostsAn && (await boostWirkt(db, accountId, 'muenzen', jetzt)) ? roh * 2 : roh;
   if (muenzen > 0) await gutschreiben(db, accountId, 'coins', muenzen);
   const ruecken = rueckenFuer(meilensteine.map((m) => m.kennung));
   if (ruecken.length > 0) {
@@ -107,22 +111,35 @@ function warenwert(s: ManufakturStand): number {
 }
 
 /**
+ * Das Zeitfenster des Manufaktur-Schubs (+50 % auf die ganze Kette) für den
+ * Kern — nur mit Umfang `kisten`. Das Fenster gilt auch nach seinem Ende:
+ * Ein Stand, der erst nach 20 Minuten wieder nachgerechnet wird, hat die
+ * ersten 15 davon mit Schub verbracht, und das muss der Kern noch wissen.
+ */
+async function schubOptionen(db: Db, accountId: string, boostsAn: boolean): Promise<VorspulenOptionen | undefined> {
+  if (!boostsAn) return undefined;
+  const fenster = await boostFenster(db, accountId, 'manufaktur-schub');
+  return fenster ? { schub: { ...fenster, faktor: SCHUB_FAKTOR } } : undefined;
+}
+
+/**
  * Den Stand bis jetzt nachrechnen und liefern. Die erste Million unterwegs
  * (auch offline) zahlt ihren Meilenstein hier aus.
  */
-export async function manufakturHeute(db: Db, accountId: string, jetzt = new Date()): Promise<ManufakturAntwort> {
+export async function manufakturHeute(db: Db, accountId: string, jetzt = new Date(), boostsAn = true): Promise<ManufakturAntwort> {
   const ms = jetzt.getTime();
+  const opt = await schubOptionen(db, accountId, boostsAn);
   for (let versuch = 0; versuch < 3; versuch += 1) {
     const geladen = await lade(db, accountId);
     const alt = geladen?.stand ?? frischerStand(ms);
     const weg = ms - alt.zeit;
-    const vorgespult = vorspulen(alt, ms);
+    const vorgespult = vorspulen(alt, ms, opt);
     const meilensteine = neueMeilensteine(vorgespult);
     const stand: ManufakturStand = meilensteine.length
       ? { ...vorgespult, meilensteine: [...vorgespult.meilensteine, ...meilensteine.map((m) => m.kennung)] }
       : vorgespult;
     if (!(await speichere(db, accountId, stand, geladen?.version ?? null, jetzt))) continue;
-    const muenzen = await zahleAus(db, accountId, meilensteine);
+    const muenzen = await zahleAus(db, accountId, meilensteine, jetzt, boostsAn);
     const gewonnen = stand.taler - alt.taler;
     const produziert = warenwert(stand) - warenwert(alt);
     return {
@@ -165,27 +182,69 @@ export async function manufakturAktion(
   jetzt = new Date(),
   /** Wann der Client getippt hat (Server-Zeit nach seiner Uhr); fehlt er, gilt der Eingang. */
   bei?: number,
+  boostsAn = true,
 ): Promise<ManufakturAntwort> {
   const ms = jetzt.getTime();
+  const opt = await schubOptionen(db, accountId, boostsAn);
   const getippt = bei === undefined ? ms : Math.min(ms, Math.max(ms - NACHSICHT_MS, bei));
   for (let versuch = 0; versuch < 3; versuch += 1) {
     const geladen = await lade(db, accountId);
     const alt = geladen?.stand ?? frischerStand(ms);
     let ergebnis: ReturnType<typeof handle>;
     try {
-      ergebnis = handle(alt, aktion, getippt);
+      // Erst mit Schub nachrechnen, dann die Aktion: `handle` spult selbst
+      // vor, kennt den Schub aber nicht — von hier aus ist der Stand schon
+      // am Ziel-Takt, und sein eigenes Vorspulen tut nichts mehr.
+      ergebnis = handle(vorspulen(alt, getippt, opt), aktion, getippt);
       // Zum genannten Zeitpunkt lief die Station noch (Uhr des Geraets
       // ungenau): Dann gilt der Tipp ab Eingang, statt stumm zu verpuffen.
       if (getippt < ms && aktion.typ === 'arbeiten' && !stationVon(ergebnis.stand, aktion.ziel)?.laeuft) {
-        ergebnis = handle(alt, aktion, ms);
+        ergebnis = handle(vorspulen(alt, ms, opt), aktion, ms);
       }
     } catch (err) {
       if (err instanceof AktionAbgelehnt) throw badRequest(err.code);
       throw err;
     }
     if (!(await speichere(db, accountId, ergebnis.stand, geladen?.version ?? null, jetzt))) continue;
-    const muenzen = await zahleAus(db, accountId, ergebnis.meilensteine);
+    const muenzen = await zahleAus(db, accountId, ergebnis.meilensteine, jetzt, boostsAn);
     return { stand: ergebnis.stand, zeit: ms, offline: null, muenzen };
+  }
+  throw conflict('manufakturBeschaeftigt');
+}
+
+export interface ErtragErgebnis {
+  /** Taler, die die Stunde dem Stand gutgeschrieben hat. */
+  readonly taler: number;
+  /** Warenwert, den die Pressen in der Stunde gemacht haben (liegt im Stau, wenn weit über `taler`). */
+  readonly produziert: number;
+  /** Hub-Münzen aus Meilensteinen, die dabei fällig wurden. */
+  readonly muenzen: number;
+}
+
+/**
+ * „Manufaktur-Ertrag": eine Stunde Produktion sofort. Der Stand läuft bis
+ * jetzt, dann noch eine Stunde ohne Offline-Kappe (`voll`) und ohne dass
+ * Baustellen fertig werden; danach geht seine Uhr wieder auf jetzt zurück.
+ * Ohne diesen Rückgriff liefe die Manufaktur eine Stunde in der Zukunft: Der
+ * Client fragte nach, bekäme einen Stand von später als seine Uhr, und der
+ * Pinguin spränge. Läuft nichts (keine Meister, kein laufender Zyklus), gibt
+ * es nichts zu holen — die Karte ist dann trotzdem verbraucht, wie jede andere.
+ */
+export async function manufakturErtrag(db: Db, accountId: string, jetzt = new Date()): Promise<ErtragErgebnis> {
+  const ms = jetzt.getTime();
+  for (let versuch = 0; versuch < 3; versuch += 1) {
+    const geladen = await lade(db, accountId);
+    const alt = geladen?.stand ?? frischerStand(ms);
+    const jetztStand = vorspulen(alt, ms);
+    const spaeter = vorspulen(jetztStand, jetztStand.zeit + ERTRAG_MS, { voll: true });
+    const mitErtrag: ManufakturStand = { ...spaeter, zeit: jetztStand.zeit };
+    const meilensteine = neueMeilensteine(mitErtrag);
+    const stand: ManufakturStand = meilensteine.length
+      ? { ...mitErtrag, meilensteine: [...mitErtrag.meilensteine, ...meilensteine.map((m) => m.kennung)] }
+      : mitErtrag;
+    if (!(await speichere(db, accountId, stand, geladen?.version ?? null, jetzt))) continue;
+    const muenzen = await zahleAus(db, accountId, meilensteine, jetzt, true);
+    return { taler: stand.taler - alt.taler, produziert: warenwert(stand) - warenwert(alt), muenzen };
   }
   throw conflict('manufakturBeschaeftigt');
 }

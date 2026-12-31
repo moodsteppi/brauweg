@@ -1,6 +1,6 @@
 import { golf } from '@brauweg/game-golf';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * Zusatzpakete in der Auswahl (22.09.2026, Robins Entscheidung S3).
@@ -17,8 +17,8 @@ const shop = vi.hoisted(() => vi.fn());
 vi.mock('./api', () => ({ api: { shop } }));
 
 import type { RegalWare } from './api';
-import { t } from './i18n';
-import { SHOP_RUBRIK, sperrenAus, sperrgrund, tischFehler, useInhaltsSperren } from './inhaltspakete';
+import { setzeSprachwahl, t } from './i18n';
+import { sperrenAus, sperrgrund, tischFehler, useInhaltsSperren } from './inhaltspakete';
 import { Bahnauswahl } from './minispiele/golf/Bahnauswahl';
 import { liesLobbydaten } from './minispiele/golf/bahnwahl';
 import { KARTEN } from './minispiele/golf/karten';
@@ -54,6 +54,8 @@ beforeEach(() => {
   shop.mockReset();
 });
 
+afterEach(() => setzeSprachwahl('de'));
+
 describe('Sperren aus dem Shop', () => {
   it('sperrt nur nicht Besessenes dieses Spiels, nach Feld und Wert', () => {
     const golfSperren = sperrenAus(REGAL, 'golf');
@@ -66,7 +68,7 @@ describe('Sperren aus dem Shop', () => {
     const grund = sperrgrund({ preis: { coins: 1200, gems: 80 } });
     expect(grund).toContain('1200 Münzen');
     expect(grund).toContain('Im Shop ansehen');
-    expect(grund).toContain(SHOP_RUBRIK);
+    expect(grund).toContain('„Spielpakete“');
   });
 
   it('in der App nennt der Grund weder Preis noch Shop (Apple 3.1.1)', () => {
@@ -80,8 +82,19 @@ describe('Sperren aus dem Shop', () => {
     const absage = { code: 'inhaltspaketFehlt', messageKey: 'error.inhaltspaketFehlt', status: 403 };
     expect(tischFehler(absage, 'sonst')).toBe(t('error.inhaltspaketFehlt'));
     expect(t('error.inhaltspaketFehlt')).not.toBe('error.inhaltspaketFehlt');
+    expect(tischFehler(absage, 'sonst', true)).toBe('Dieses Spielpaket ist noch nicht freigeschaltet.');
     expect(tischFehler(new Error('weg'), 'sonst')).toBe('sonst');
     expect(tischFehler(null, 'sonst')).toBe('sonst');
+  });
+
+  it('in der App ist die Paketabsage übersetzt und nennt keinen Shop (Apple 3.1.1)', () => {
+    const absage = { code: 'inhaltspaketFehlt', messageKey: 'error.inhaltspaketFehlt', status: 403 };
+    setzeSprachwahl('en');
+    expect(tischFehler(absage, 'sonst', true)).toBe('This game pack is not unlocked yet.');
+    for (const sprache of ['de', 'en'] as const) {
+      setzeSprachwahl(sprache);
+      expect(tischFehler(absage, 'sonst', true)).not.toMatch(/shop|kauf|buy|münzen|coins/i);
+    }
   });
 });
 

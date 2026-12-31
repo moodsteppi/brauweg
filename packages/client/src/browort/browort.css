@@ -384,8 +384,9 @@
   flex: 1;
 }
 
-/* Das Tageswort liegt als Setzkasten auf dem Schreibtisch der Wortstube. */
-.hb-voll.bw.bw-tageswort {
+/* Das Tageswort liegt als Setzkasten auf dem Schreibtisch der Wortstube. Das
+   Clanwort spielt mit demselben Kasten, nur in der Clanhalle (siehe unten). */
+.hb-voll.bw:is(.bw-tageswort, .bw-clanwort) {
   --bw-gruen: #246a49;
   --bw-gelb: #e8b54c;
   --bw-grau: #485452;
@@ -400,41 +401,113 @@
   padding-left: clamp(44px, 12vw, 64px);
   background: url('/hub/start-einstiege/browort.webp') left center / auto 98% no-repeat;
 }
-.bw-tageswort .bw-mitte {
+:is(.bw-tageswort, .bw-clanwort) .bw-mitte {
   flex: 1 0 auto;
   padding: 12px 6px;
 }
-.bw-tageswort .bw-raster {
+:is(.bw-tageswort, .bw-clanwort) .bw-raster {
   padding: clamp(10px, 2.8vw, 18px);
   border: 6px solid transparent;
   border-image: url('/hub/rahmen/holz-gold.webp') 13% / 13px stretch;
   background: #27271d;
   box-shadow: 0 8px 16px #09151288;
 }
-.bw-tageswort .bw-zeile {
+:is(.bw-tageswort, .bw-clanwort) .bw-zeile {
   grid-template-columns: repeat(5, min(14.1vw, 6.8dvh, 58px));
 }
-.bw-tageswort .bw-feld {
+:is(.bw-tageswort, .bw-clanwort) .bw-feld {
   border-radius: 4px;
   border: 1px solid #7e7152;
   box-shadow: inset 0 -3px 0 #271a1026;
 }
-.bw-tageswort .bw-feld:not(.is-g):not(.is-v):not(.is-x) {
+:is(.bw-tageswort, .bw-clanwort) .bw-feld:not(.is-g):not(.is-v):not(.is-x) {
   background: linear-gradient(145deg, #e9dfbc, #c7b68f);
   color: #26342a;
 }
-.bw-tageswort .bw-feld.is-g, .bw-tageswort .bw-feld.is-x { color: #fff; }
-.bw-tageswort .bw-tastatur {
+:is(.bw-tageswort, .bw-clanwort) .bw-feld.is-g, :is(.bw-tageswort, .bw-clanwort) .bw-feld.is-x { color: #fff; }
+:is(.bw-tageswort, .bw-clanwort) .bw-tastatur {
   background: #18251f;
   border-top: 1px solid #826e4b;
 }
-.bw-tageswort .bw-tastenreihe .bw-taste {
+:is(.bw-tageswort, .bw-clanwort) .bw-tastenreihe .bw-taste {
   height: clamp(40px, 6dvh, 52px);
   box-shadow: inset 0 -3px 0 #080d082f;
 }
-.bw-tageswort .bw-taste:not(.is-g):not(.is-v):not(.is-x) {
+:is(.bw-tageswort, .bw-clanwort) .bw-taste:not(.is-g):not(.is-v):not(.is-x) {
   color: #fcf1d5;
   background: #42574b;
+}
+
+/* Clanwort: die Clanhalle statt des Nachtblaus. Es öffnet sich aus dem Clan
+   und stand bis zum 23.12.2026 als einzige Clanseite auf blauem Grund. Bild,
+   Rahmen und Farben sind die aus hub-zierwerk.css. */
+.hb-voll.bw.bw-clanwort {
+  background:
+    linear-gradient(#10251be8, #10221af5),
+    url('/hub/zierwerk/halle.webp') center / cover;
+}
+.bw.bw-clanwort .hb-voll-kopf {
+  /* Die Seite rollt als Ganzes; der Weg zurück bleibt dabei stehen. */
+  position: sticky;
+  top: 0;
+  background: #14261e;
+  border-bottom: 1px solid #8a7547;
+}
+.bw.bw-clanwort .hb-voll-titel {
+  min-width: 0;
+}
+.bw.bw-clanwort .hb-voll-titel > span,
+.bw.bw-clanwort .hb-klein {
+  color: #d6d9bc;
+}
+/* Nur der Name wird gekürzt, nicht der Satz (SatzMitName in Clanwort.tsx). */
+.bw.bw-clanwort .bw-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+  font: inherit;
+  color: inherit;
+}
+.bw.bw-clanwort .hb-voll-titel .bw-name {
+  max-width: 11em;
+}
+.bw.bw-clanwort .hb-mg-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Ein Kind der Karte darf nicht breiter werden als sie — sonst rechnet der
+   Name darin seine 100 % von sich selbst. */
+.bw.bw-clanwort .bw-warten strong {
+  max-width: 100%;
+}
+.bw.bw-clanwort .bw-mitte {
+  padding-inline: 16px;
+}
+/* Verbrauchte Buchstaben: gedämpftes Grün statt des Nachtblaus von früher. */
+.bw.bw-clanwort .bw-tastenreihe .bw-taste.is-x {
+  background: #1f2c26;
+  color: #8fa195;
+}
+/* Am PC zog sich die Karte über die ganze Fensterbreite. */
+.bw.bw-clanwort :is(.bw-rolle > *, .bw-warten) {
+  width: 100%;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+.hb.hb .bw-clanwort :is(.hb-karte, .bw-ergebnis, .hb-liste) {
+  border: 8px solid transparent;
+  border-image: var(--zier-rahmen) 13% / 8px;
+  border-radius: 4px;
+  background:
+    linear-gradient(#24392fef, #14251cf5),
+    var(--zier-holz) center / cover;
+}
+.hb.hb .bw-clanwort .hb-mg {
+  border-color: #6e775d55;
 }
 
 .bw-modus {

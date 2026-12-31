@@ -1252,6 +1252,20 @@
 .mf .mf-auftragszugang strong { font-size: 13px; }
 .mf .mf-auftragszugang small { color: #d7dfeb; font-size: 11px; }
 .mf .mf-auftragszugang.is-fertig { background: #365335; border-color: #f5c02e; }
+/*
+ * Rahmen um Ziel und Auftragsbrett. Hochkant gibt es ihn nicht: Das Ziel schwebt unten im Feld, das Brett steht oben.
+ * Im Handy-Querformat ist das Feld nur rund 180 px hoch, und das schwebende Ziel deckte ein Drittel davon zu — das
+ * Stufenschild und beim Scrollen die Meisterplaetze. Dort teilen sich beide die Zeile ueber dem Feld.
+ */
+.mf .mf-zeile { display: contents; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .mf .mf-zeile {
+    flex: none; display: flex; align-items: stretch; gap: 8px;
+    margin: 0 10px 6px;
+  }
+  .mf .mf-zeile .mf-ziel { position: static; flex: 0 1 auto; justify-content: center; }
+  .mf .mf-zeile .mf-auftragszugang { flex: 1 1 0; min-width: 0; margin: 0; }
+}
 .mf-auftraege { display: grid; gap: 16px; padding-bottom: 16px; }
 .mf-auftrag-hero { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 14px; }
 .mf-auftraege p { margin: 0; line-height: 1.5; }

@@ -201,8 +201,8 @@
 /* Zettel in Dialogen: eigener waagerechter Scrollbereich (zehn Durchgänge sind breiter als ein Handy). */
 .kg-zettel-scroll { max-width: min(100%, 92vw); overflow-x: auto; touch-action: pan-x; }
 .kg-zettel-blatt .kg-zettel-scroll { max-width: 100%; }
-.kg-wahl[aria-label="Spielerzahl"] { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)) !important; }
-.kg-wahl[aria-label="Spielerzahl"] button { padding: 10px 0; }
+.kg-wahl.kg-spielerzahl { grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)) !important; }
+.kg-wahl.kg-spielerzahl button { padding: 10px 0; }
 
 /* Menü (fertiges Spiel, 02.12.2026) */
 .kg-best { position: absolute; right: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
@@ -242,6 +242,23 @@
 .kg-konfetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; opacity: .9; animation: kg-konfetti linear infinite; }
 @keyframes kg-konfetti { from { transform: translateY(-20px) rotate(0); } to { transform: translateY(110vh) rotate(720deg); } }
 @media (prefers-reduced-motion: reduce) { .kg-konfetti { display: none; } }
+
+/* Flaches Querformat: Ab vier Spielern schob die Liste unter dem Treppchen die Knöpfe aus dem Bild.
+   Die Knopfzeile klebt deshalb unten, der Rest rollt darunter durch. Flex statt Grid, weil ein
+   klebendes Kind im Grid seine eigene Zeile nicht verlassen kann. Mittig steht der Block über
+   Auto-Ränder (Kopfzeile oben, Knopfzeile unten): Bei Überlänge werden sie null, und der Kopf
+   bleibt am Anfang. `justify-content: center` schöbe ihn über den oberen Rand, wohin man nicht
+   rollen kann, und `safe center` hilft erst ab Safari 17.6 und Chrome 115 — wir stützen iOS 16. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .kg-endstand { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 0; }
+  .kg-endstand > * { flex: none; }
+  /* `small` statt :first-child: Beim Feiern steht das Konfetti davor, und das liegt außerhalb des Flusses. */
+  .kg-endstand > small { margin-top: auto; }
+  .kg-endstand h2 { font-size: 28px; }
+  .kg-endstand .kg-zeile { position: sticky; bottom: 0; z-index: 1; width: 100%; margin-bottom: auto; padding: 8px 0 calc(env(safe-area-inset-bottom, 0px) + 12px); background: #0d0716; }
+  /* Am PC verkleinert --pc-zoom flache Fenster; 44 px müssen danach noch übrig sein. */
+  .kg-endstand .kg-zeile button { min-height: calc(46px / min(1, var(--pc-zoom, 1))); }
+}
 
 /* Anleitung beim ersten Wurf (02.12.2026) */
 .kg-coach { position: absolute; inset: 0; pointer-events: none; display: grid; align-content: end; padding: 0 44px 12px 12px; }

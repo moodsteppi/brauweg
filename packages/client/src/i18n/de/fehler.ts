@@ -112,6 +112,9 @@ export default {
   'error.playerUnknown': 'Diesen Spieler gibt es nicht.',
   'error.friendSelf': 'Mit dir selbst bist du schon befreundet.',
   'error.alreadyFriends': 'Ihr seid schon Freunde.',
+  'error.freundescodeUnbekannt': 'Zu diesem Freundescode gibt es niemanden.',
+  'error.vorschlagWeg': 'Diesen Vorschlag gibt es nicht mehr.',
+  'error.fuehrungWaehltSelbst': 'Du führst die Gruppe und wählst direkt.',
   'error.friendRequestUnknown': 'Diese Anfrage gibt es nicht mehr.',
   'error.blockedAtTable': 'An diesem Tisch sitzt jemand, den du blockiert hast.',
   'error.roundsNotMultipleOfRotation': 'Die Rundenzahl muss eine volle Geberrunde ergeben.',
@@ -168,7 +171,7 @@ export default {
   'error.manufakturHoechststufe': 'Höher geht es nicht.',
   'error.manufakturHatMeister': 'Dort arbeitet schon ein Meister.',
   'error.manufakturVoll': 'Mehr Pressen passen nicht in die Halle.',
-  'error.manufakturUmzugZuFrueh': 'Für den Umzug brauchst du alle acht Pressen.',
+  'error.manufakturUmzugZuFrueh': 'Für den Umzug brauchst du alle acht Pressen und mindestens eine Renovierung.',
   'error.manufakturKeinMeister': 'Dafür braucht es erst einen Meister.',
   'error.manufakturAbklingen': 'Der Meister ruht sich noch aus.',
   'error.manufakturLetzte': 'Das ist schon die größte Manufaktur.',
@@ -177,6 +180,14 @@ export default {
   'error.manufakturZuWenigLehrbriefe': 'Dafür fehlen noch Lehrbriefe. Du erhältst sie für Kundenaufträge.',
   'error.manufakturAusbildungWirkt': 'Warte, bis die laufende Fähigkeit beendet ist.',
   'error.manufakturAuftragOffen': 'Die Lieferung ist noch nicht vollständig.',
+  // Diese sechs wirft der Kern (aktionen.ts) schon immer, ein Text fehlte:
+  // Am Schirm stand der rohe Schlüssel.
+  'error.manufakturPoolVoll': 'Hier passt gerade kein weiterer Meister hinein.',
+  'error.manufakturZuWenigSiegel': 'Dafür fehlen noch Siegel.',
+  'error.manufakturZielOffen': 'Das Ziel ist noch nicht erreicht.',
+  'error.manufakturKeineBaustelle': 'Hier ist gerade nichts zu räumen, oder der Bautrupp arbeitet schon.',
+  'error.manufakturBaustelle': 'Räum erst den Schutt weg, dann passt die nächste Presse hinein.',
+  'error.manufakturRenovierenZuFrueh': 'Zum Renovieren brauchst du alle acht Pressen.',
   'error.manufakturUnbekannt': 'Diese Station gibt es nicht.',
   'error.manufakturBeschaeftigt': 'Gerade viel los - versuch es gleich noch einmal.',
   // Flying Bro (packages/server/src/flyingbro.ts) — auch die Codes, die der
@@ -207,6 +218,17 @@ export default {
   'error.chestUnknown': 'Diese Truhe gibt es nicht.',
   'error.chestAlreadyOpened': 'Diese Truhe hast du schon geöffnet.',
   'error.chestLocked': 'Diese Truhe braucht eine höhere Stufe.',
+  'error.kisteUnbekannt': 'Diese Kiste gibt es nicht (mehr).',
+  'error.kisteSchliesstSchon': 'Diese Kiste wird schon aufgeschlossen.',
+  'error.kisteAndereSchliesst': 'Es wird schon eine andere Kiste aufgeschlossen.',
+  'error.kisteSchonFertig': 'Diese Kiste ist schon offen. Abkürzen kostet nichts mehr.',
+  'error.kisteNochZu': 'Diese Kiste ist noch nicht aufgeschlossen.',
+  'error.kisteAufgabenFehlen': 'Die Tageskiste gibt es ab 5 erfüllten Aufgaben.',
+  'error.jokerAnzahl': 'So viele Joker gehen nicht.',
+  'error.boostUnbekannt': 'Diesen Boost gibt es nicht.',
+  'error.boostLaeuftSchon': 'Dieser Boost wirkt schon. Warte, bis er abgelaufen ist.',
+  'error.boostNichtImVorrat': 'Diese Boost-Karte hast du nicht mehr.',
+  'error.jokerFehlen': 'Dafür hast du nicht genug Joker.',
   'error.chestExpired': 'Die Tagestruhe gilt nur am selben Tag.',
   'error.questUnknown': 'Diese Aufgabe gibt es nicht.',
   'error.questNotDone': 'Diese Aufgabe ist noch nicht fertig.',
@@ -230,7 +252,11 @@ export default {
   'error.selbst': 'Dich selbst kannst du nicht einladen.',
   'error.startLaeuft': 'Das Spiel startet gerade schon.',
   'error.sucheLaeuft': 'Die Gruppe sucht gerade schon nach einem Spiel.',
-  'error.emoteNichtGekauft': 'Dieses Emote gibt es im Shop.',
+  'error.nichtAlleBereit': 'Noch nicht alle in der Gruppe sind bereit.',
+  'error.nurAdmin': 'Das dürfen nur Admins.',
+  'error.tarnnameVergeben': 'Diesen Namen trägt schon jemand anderes. Bitte einen anderen eintragen.',
+  'error.echterNameVergeben': 'Dein echter Name ist inzwischen vergeben. Bitte melde dich bei uns.',
+  'error.emoteNichtGekauft': 'Dieses Emote hast du noch nicht.',
   'error.itemNotOwned': 'Das gehört dir noch nicht.',
   'error.itemWrongSlot': 'Das gehört an eine andere Stelle.',
   'error.packUnknown': 'Dieses Angebot gibt es nicht.',
@@ -238,6 +264,8 @@ export default {
   // Zusatzpakete (22.09.2026, server/src/inhaltspakete.ts): Wer den Tisch
   // aufmacht, braucht das Paket — wer mitspielt, nicht.
   'error.inhaltspaketFehlt': 'Dieses Spielpaket gehört dir noch nicht. Du findest es im Shop unter „Spielpakete“ - mitspielen können alle ohne Kauf.',
+  // Dieselbe Absage in der App: ohne Shop und ohne Kauf (Apple 3.1.1), siehe `tischFehler`.
+  'error.inhaltspaketFehltApp': 'Dieses Spielpaket ist noch nicht freigeschaltet.',
   // Quick-Play und Favoriten (28.11.2026, server/src/schnellspiel.ts).
   'error.schnellspielLaufenderTisch': 'Du bist noch in einer Runde. Spiel sie erst zu Ende.',
   'error.schnellspielKeinSpiel': 'Für Quick-Play ist hier gerade kein Spiel ausgewählt.',
@@ -248,4 +276,6 @@ export default {
   'error.angebotUnbekannt': 'Dieses Angebot gibt es nicht.',
   'error.angebotSchonGekauft': 'Das Paket hast du schon.',
   'error.startgeschenkSchonGeholt': 'Dein Startgeschenk hast du schon abgeholt.',
+  // PC-Client (server/src/http/pc-anmeldung-routen.ts): Code älter als 5 Minuten, schon benutzt oder falsches Geheimnis.
+  'error.pcAnmeldungAbgelaufen': 'Die Anmeldung ist abgelaufen. Bitte im Client noch einmal auf „Mit Google oder Apple anmelden“ tippen.',
 } satisfies Woerterbuch;

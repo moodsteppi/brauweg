@@ -39,6 +39,7 @@ export default {
   'anmeldung.neuerLink': 'Request a new link',
   'anmeldung.gastHinweis':
     "Without email and password you can't get back into this account after signing out, and games with guests don't count for the leaderboard.",
+  'anmeldung.gastHinweisKisten': "Without email and password you can't get back into this account after signing out.",
   'anmeldung.email': 'Email',
   'anmeldung.passwort': 'Password',
   'anmeldung.passwortMindestlaenge': 'At least twelve characters.',
@@ -58,11 +59,15 @@ export default {
   'anmeldung.anbieter.appleWeiter': 'Continue with Apple',
   'anmeldung.anbieter.google': 'Sign in with Google',
   'anmeldung.anbieter.googleWeiter': 'Continue with Google',
+  'anmeldung.anbieter.googleNochmal': 'Google is ready. Tap the Google button once more.',
+  'anmeldung.anbieter.appleNochmal': 'Apple is ready. Tap the Apple button once more.',
 
   'anmeldung.nachfrage.titel': 'Player name and date of birth',
-  'anmeldung.nachfrage.text': "Almost done - just two more details and we'll create your account.",
+  'anmeldung.nachfrage.ueberschrift': 'Almost done!',
+  'anmeldung.nachfrage.text': "Just two more details and we'll create your account.",
   'anmeldung.nachfrage.spielername': 'Player name',
   'anmeldung.nachfrage.spielernameHinweis': 'This is how others see you at the table and on the leaderboards.',
+  'anmeldung.nachfrage.datumLeer': 'Choose a date',
   'anmeldung.nachfrage.abbrechen': 'Cancel',
 
   'anmeldung.arten.titel': 'Sign-in',
@@ -85,4 +90,10 @@ export default {
 
   'startbild.wirdGestartet': 'BroweGGames is starting',
   'startbild.laedt': 'BroweGGames is loading',
+
+  // Auge am Passwortfeld (PasswortFeld.tsx)
+  'passwort.verbergen': 'Hide characters',
+  'passwort.anzeigen': 'Show characters',
+  'startbild.bereit': 'Ready for your next round',
+  'startbild.vorbereitet': 'Getting your games ready',
 } satisfies Woerterbuch;

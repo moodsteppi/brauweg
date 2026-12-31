@@ -3,6 +3,11 @@ import type { Card } from '../../protocol';
 export type AssRegel = 'feuer' | 'verlust' | 'drilling';
 export interface Regeln { geberwahl: boolean; asse: AssRegel }
 export interface Sitz { name: string; bot: boolean; leben: number; hand: Card[] }
+/** Eine Zeile im Rundenverlauf. Den Satz dazu macht `verlaufstext` in `Schwimmen.tsx`, damit er mit der Sprache wechselt. */
+export type Eintrag =
+  | { art: 'gibt'; name: string; n: number }
+  | { art: 'tausch' | 'alle' | 'passen' | 'frisch' | 'klopfen' | 'sofort'; name: string }
+  | { art: 'asse' | 'aufgedeckt' | 'stechen' };
 export type Zug = { art: 'tausch'; eigen: number; mitte: number } | { art: 'alle' | 'passen' | 'klopfen' };
 export interface Spiel {
   sitze: Sitz[];
@@ -16,7 +21,7 @@ export interface Spiel {
   ablage: Card[];
   klopfer: number | null;
   paesse: number;
-  log: string[];
+  log: Eintrag[];
   verluste: number[];
 }
 const farben = ['C', 'S', 'H', 'D'];
@@ -52,7 +57,7 @@ function geben(s: Spiel, zufall: () => number): Spiel {
   const mitte = stapel.splice(-3);
   const neu: Spiel = { ...s, sitze, stapel, mitte, ablage: [], klopfer: null, paesse: 0,
     phase: s.regeln.geberwahl ? 'geberwahl' : 'zug', dran: s.regeln.geberwahl ? s.geber : danach(s, s.geber),
-    runde, verluste: [], log: [`Runde ${runde} · ${sitze[s.geber]!.name} gibt.`] };
+    runde, verluste: [], log: [{ art: 'gibt', name: sitze[s.geber]!.name, n: runde }] };
   return neu.phase === 'geberwahl' ? neu : sofortPruefen(neu);
 }
 
@@ -69,16 +74,16 @@ export function geberWaehlt(s: Spiel, zweite: boolean): Spiel {
   return sofortPruefen({ ...s, sitze, mitte: zweite ? s.sitze[s.geber]!.hand : s.mitte, phase: 'zug', dran: danach(s, s.geber) });
 }
 
-function werten(s: Spiel, verlierer: number[], text: string, nachKlopfen = false): Spiel {
+function werten(s: Spiel, verlierer: number[], eintrag: Eintrag, nachKlopfen = false): Spiel {
   const teilnehmer = aktiv(s);
   let sitze = s.sitze.map((p, i) => {
     const abzug = verlierer.includes(i) ? (s.klopfer === i && verlierer.length === 1 && nachKlopfen ? 2 : 1) : 0;
     return { ...p, leben: Math.max(-1, p.leben - abzug) };
   });
-  const log = [...s.log, text];
+  const log = [...s.log, eintrag];
   if (sitze.every(p => p.leben < 0)) {
     sitze = sitze.map((p, i) => teilnehmer.includes(i) ? { ...p, leben: 0 } : p);
-    log.push('Gleichstand im Wasser! Die letzten Spieler schwimmen ins Stechen.');
+    log.push({ art: 'stechen' });
   }
   return { ...s, sitze, phase: sitze.filter(p => p.leben >= 0).length === 1 ? 'ende' : 'wertung',
     verluste: s.sitze.map((p, i) => p.leben - sitze[i]!.leben), log };
@@ -88,9 +93,9 @@ function sofortPruefen(s: Spiel) {
   const dabei = aktiv(s);
   const feuer = dabei.filter(i => punkte(s.sitze[i]!.hand, s.regeln.asse) === 31);
   if (feuer.length) return werten(s, dabei.filter(i => !feuer.includes(i)),
-    `${feuer.map(i => s.sitze[i]!.name).join(' & ')}: 31 Punkte! Die Runde endet sofort.`);
+    { art: 'sofort', name: feuer.map(i => s.sitze[i]!.name).join(' & ') });
   const asse = dabei.filter(i => s.sitze[i]!.hand.every(k => k.rank === 'A'));
-  if (s.regeln.asse === 'verlust' && asse.length) return werten(s, asse, 'Drei Asse! Der Besitzer verliert ein Leben.');
+  if (s.regeln.asse === 'verlust' && asse.length) return werten(s, asse, { art: 'asse' });
   return s;
 }
 
@@ -105,19 +110,18 @@ export function spielen(s: Spiel, zug: Zug, zufall = Math.random): Spiel {
   let hand = [...spieler.hand], mitte = [...s.mitte], stapel = [...s.stapel], ablage = [...s.ablage];
   let paesse = 0;
   let klopfer = s.klopfer;
-  let meldung: string;
+  let art: Zug['art'] | 'frisch' = zug.art;
   switch (zug.art) {
     case 'tausch':
       if (!Number.isInteger(zug.eigen) || !Number.isInteger(zug.mitte) || !hand[zug.eigen] || !mitte[zug.mitte]) throw new Error('Ungültiger Tausch');
-      [hand[zug.eigen], mitte[zug.mitte]] = [mitte[zug.mitte]!, hand[zug.eigen]!];
-      meldung = 'tauscht eine Karte.'; break;
+      [hand[zug.eigen], mitte[zug.mitte]] = [mitte[zug.mitte]!, hand[zug.eigen]!]; break;
     case 'alle':
-      [hand, mitte] = [mitte, hand]; meldung = 'tauscht alle drei Karten.'; break;
+      [hand, mitte] = [mitte, hand]; break;
     case 'klopfen':
       if (klopfer !== null) throw new Error('Es wurde bereits geklopft');
-      klopfer = s.dran; meldung = 'klopft! Alle anderen haben noch einen Zug.'; break;
+      klopfer = s.dran; break;
     case 'passen':
-      meldung = 'schiebt.'; paesse = s.paesse + 1;
+      paesse = s.paesse + 1;
       if (paesse === aktiv(s).length) {
         ablage.push(...mitte);
         // Bei neun Spielern bleiben nur zwei Karten im Stock. Diese zuerst austeilen.
@@ -126,17 +130,17 @@ export function spielen(s: Spiel, zug: Zug, zufall = Math.random): Spiel {
           stapel = mischen(ablage, zufall); ablage = [];
           neu.push(...stapel.splice(-(3 - neu.length)));
         }
-        mitte = neu; paesse = 0; meldung = 'schiebt. Drei frische Karten kommen in die Mitte.';
+        mitte = neu; paesse = 0; art = 'frisch';
       }
       break;
   }
   const sitze = s.sitze.map((p, i) => i === s.dran ? { ...p, hand } : p);
   const neu = sofortPruefen({ ...s, sitze, mitte, stapel, ablage, paesse, klopfer,
-    dran: danach(s, s.dran), log: [...s.log, `${spieler.name} ${meldung}`] });
+    dran: danach(s, s.dran), log: [...s.log, { art, name: spieler.name }] });
   if (neu.phase !== 'zug' || neu.dran !== klopfer) return neu;
   const dabei = aktiv(neu);
   const werte = dabei.map(i => punkte(sitze[i]!.hand, s.regeln.asse));
-  return werten(neu, dabei.filter((_, n) => werte[n] === Math.min(...werte)), 'Aufgedeckt.', true);
+  return werten(neu, dabei.filter((_, n) => werte[n] === Math.min(...werte)), { art: 'aufgedeckt' }, true);
 }
 
 export function botZug(s: Spiel): Zug {

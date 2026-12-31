@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, api, type PlayerProfile, type Relationship } from '../api';
 import { inAppSichtbar } from '../app-sichtbar';
 import { t, zahl } from '../i18n';
+import { imUmfang } from '../umfang';
 import { tf, tn } from '../i18n/einsetzen';
 import { MeldenBlatt } from '../melden/MeldenBlatt';
 import { useRueckfrage, Zurueck } from './HbBlatt';
@@ -203,7 +204,7 @@ function ProfilNeu({
           {/* Wortgleich mit dem eigenen Profil — dieselbe Regel aus dem
               Server (`countsForRanking`). */}
           <p className="hb-klein hb-ohne-rand">
-            {t('spielerprofil.trophaeenHinweis')}
+            {t(imUmfang('kisten') ? 'spielerprofil.trophaeenHinweisKisten' : 'spielerprofil.trophaeenHinweis')}
           </p>
         </section>
 
@@ -307,14 +308,11 @@ function FreundKnoepfe({
   }
 }
 
-const MONATE = [
-  'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
-  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
-];
-
 /** „2026-10" → „Oktober 2026". Was nicht passt, bleibt, wie es kam. */
 function monatJahr(jahrMonat: string): string {
   const [jahr, monat] = jahrMonat.split('-');
-  const name = MONATE[Number(monat) - 1];
-  return jahr && name ? `${name} ${jahr}` : jahrMonat;
+  const nr = Number(monat);
+  // Erst prüfen, dann nachschlagen: `t` gibt zu einem unbekannten Schlüssel den Schlüssel zurück.
+  if (!jahr || !Number.isInteger(nr) || nr < 1 || nr > 12) return jahrMonat;
+  return `${t(`spielerprofil.monat.${nr}`)} ${jahr}`;
 }

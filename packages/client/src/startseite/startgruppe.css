@@ -133,6 +133,12 @@
      Hintergrund sein“): kein Kasten, randlos über die ganze Breite, unter die
      Knöpfe oben gezogen, und an allen Kanten weich ausgeblendet. */
   margin: -56px -14px -18px;
+  /* Seitlich abschneiden, nach oben nicht: Die Kachel des Pinguins ist mit
+     ihrem durchsichtigen Rand breiter als die Spalte (allein bis 1,45 × Breite,
+     lobby.ts). Ohne das bekam die rollende Seite eine Ueberbreite, und sobald
+     ein Knopf den Fokus bekam, rollte der ganze Start seitlich weg (07.12.).
+     `clip` statt `hidden`, weil hidden senkrecht mit abschnitte. */
+  overflow-x: clip;
 }
 :is(.sg, .gg) .sg-buehne::before {
   content: '';
@@ -390,11 +396,6 @@
     inset 0 -4px 0 rgba(120, 60, 0, 0.35),
     0 6px 14px rgba(0, 0, 0, 0.45);
 }
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  background: linear-gradient(180deg, #8fdc8a, #3fa44a);
-  border-color: #1f5a25;
-  color: #0f2a12;
-}
 :is(.sg, .gg) .sg-spielen:disabled {
   filter: grayscale(0.7) brightness(0.8);
 }
@@ -430,6 +431,23 @@
   gap: 6px;
   z-index: 20;
   pointer-events: none;
+}
+/* Unter einem offenen Blatt nur noch für Vorleser; zu sehen ist das Abbild darüber. */
+.sg .sg-meldungen[data-verdeckt] {
+  opacity: 0;
+}
+/* Über einem offenen Blatt (70) oder einer Seite (65), so breit wie diese. */
+.sg.sg-portal > .sg-meldungen {
+  position: fixed;
+  top: calc(56px + env(safe-area-inset-top));
+  z-index: 75;
+  max-width: calc(var(--app-breite, 30rem) - 28px);
+  margin: 0 auto;
+}
+/* Was nur einmal kommt (Raid in der App), liegt auch über Kistenöffnung (300), Kalendertür (80) und den
+   Spielen, die den ganzen Bildschirm decken (Schwimmen 1100), aber unter der Einwilligung (9000). */
+.sg.sg-portal > .sg-meldungen[data-ueberall] {
+  z-index: 5000;
 }
 :is(.sg, .gg) .sg-meldung {
   display: flex;
@@ -1257,13 +1275,6 @@
   border-width: 18px;
   border-image-width: 18px;
 }
-/* Wer nicht führt, meldet sich bereit: Holz statt Gold — Gold bleibt dem Start. */
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  border-image-source: url('/hub/menue-knopf-holz.webp');
-  border-image-slice: 40 fill;
-  color: #b8f0b0;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
-}
 :is(.sg, .gg) :is(.sg-freund, .sg-code, .sg-meldung, .sg-modus, .sg-suche, .gg-ziele, .sg-buehne-schild, .gg-plakette, .sg-name, .gg-name) {
   border: 0;
   border-radius: 0;
@@ -1518,10 +1529,6 @@
   border-image-source: url('/start/gruppe/knopf-gold.webp');
   border-image-slice: 48 fill;
 }
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  border-image-source: url('/hub/menue-knopf-holz.webp');
-  border-image-slice: 40 fill;
-}
 :is(.sg, .gg) .sg-spielen strong {
   color: #5a2e00;
   text-shadow: 0 1px 0 rgba(255, 245, 200, 0.7);
@@ -1695,6 +1702,11 @@
   color: #9ff09a;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
+/* „Bereit“ ist geschickt, die Antwort steht noch aus: grau wie gesperrt, aber nicht `disabled`,
+   sonst verlöre der Knopf den Fokus. */
+:is(.sg, .gg) .sg-spielen[data-wartet] {
+  filter: grayscale(0.7) brightness(0.85);
+}
 /* Kurse als Wisch-Karussell — nur waagerecht. `overflow-x: auto` allein macht
    auch die Senkrechte rollbar (die vergrößerte Mittelkarte ragt über), und das
    Karussell ließ sich hoch und runter schieben samt Gummiband (Robin,
@@ -1775,63 +1787,10 @@
   letter-spacing: 0.12em;
 }
 
-/* Gemeinsame Mitspielersuche der Gruppe (online auffüllen). */
-:is(.sg, .gg) .sg-suchbalken {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  background: url('/start/gruppe/holzleiste.webp') center / 100% 100% no-repeat;
-}
-:is(.sg, .gg) .sg-suchbalken-rad {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 215, 120, 0.3);
-  border-top-color: var(--sg-gold-hell);
-  animation: sg-dreh 0.9s linear infinite;
-}
 @keyframes sg-dreh {
   to {
     transform: rotate(360deg);
   }
-}
-:is(.sg, .gg) .sg-suchbalken-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-:is(.sg, .gg) .sg-suchbalken-text strong {
-  font: 400 16px var(--sg-anz);
-  color: var(--sg-gold-hell);
-}
-:is(.sg, .gg) .sg-suchbalken-text small {
-  font: 700 12px var(--sg-txt);
-  color: var(--sg-text);
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe {
-  display: flex;
-  gap: 6px;
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe .sg-holz {
-  min-width: 36px;
-}
-/* Suchbalken: Text oben in einer Zeile, Knöpfe darunter — nebeneinander war es am Handy zu eng. */
-:is(.sg, .gg) .sg-suchbalken {
-  flex-wrap: wrap;
-  row-gap: 6px;
-  padding: 10px 18px 12px;
-}
-:is(.sg, .gg) .sg-suchbalken-text small {
-  font-size: 11px;
-}
-:is(.sg, .gg) .sg-suchbalken-knoepfe {
-  flex: 1 0 100%;
-  justify-content: flex-end;
 }
 
 /* ---------- Weihnachtsausgabe (saison.ts) ---------- */
@@ -2189,50 +2148,7 @@
   padding-bottom: 0;
 }
 
-/* Modus wählen: Spielart/Kurs und freie Plätze unter den Kacheln (30.11.2026 —
-   „Spielen“ startet nur noch, eingestellt wird hier). */
-:is(.sg, .gg) .sg-modus-einstellung {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
-  margin: 0 0 6px;
-}
-.sg .sg-modus-einstellung > :is(.sg-artvorschau, .gf-fun-wahl, [aria-label="Golf-Spielweise"]) {
-  grid-column: 1 / -1;
-}
-.sg .sg-modus-einstellung > .sg-chips {
-  flex-wrap: wrap;
-  overflow: visible;
-}
 .sg .sg-artvorschau > div:last-child { flex: 1; min-width: 0; }
-:is(.sg, .gg) .sg-modus-einstellung h3 {
-  margin: 0;
-  font: 400 14px var(--sg-anz);
-  color: var(--sg-gold-hell);
-}
-:is(.sg, .gg) .sg-modus-einstellung .sg-chips {
-  margin: 0;
-  min-width: 0;
-}
-:is(.sg, .gg) .sg-modus-einstellung .sg-chips button {
-  padding-inline: 10px;
-  font-size: 13px;
-}
-/* Die Golf-Reise als leiser Link unter den Kursen, kein dritter großer Knopf. */
-:is(.sg, .gg) .sg-golfreise {
-  grid-column: 2;
-  justify-self: start;
-  margin-top: 2px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: 800 12px var(--sg-txt);
-  color: var(--sg-leise);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 
 /* Gemalte 2D-Figur (LobbyFigur.tsx, Figur2D): Bewegung per CSS statt Daumenkino.
    Im Stand still — das Dauerwippen wirkte auf Robin „längender“ (29.11.2026). */
@@ -2299,6 +2215,10 @@
 }
 .sg .sg-modi { grid-template-columns: repeat(auto-fit,minmax(min(9rem,45%),1fr)); }
 .sg .sg-modus-zelle[data-an] { grid-column: auto; }
+/* „Neu“ über der Liste: `auto-fill`, damit eine einzelne Kachel so gross bleibt wie die darunter. */
+.sg .sg-neu { flex: none; }
+.sg .sg-listen-titel { flex: none; margin: 0; font: 400 20px var(--sg-anz); color: #ffe27a; }
+.sg .sg-neu .sg-modi { grid-template-columns: repeat(auto-fill,minmax(min(9rem,45%),1fr)); }
 .sg .sg-spielsuche {
   flex: none; padding: .65rem .85rem; border: 1px solid #a87d45; border-radius: .55rem;
   background: #261e16; color: #fff3d4; font: inherit;
@@ -2320,6 +2240,20 @@
 .sg .sg-artvorschau p { margin: .15rem 0; line-height: 1.35; }
 .sg .sg-artvorschau small { color: #e8c88e; }
 .sg .sg-golfminiatur canvas { display: block; width: 100%; height: auto; }
+/* Kartrennen: die vier Strecken eines Cups unter seinem Wappen, wie bei Mario Kart (Robin, 07.12.2026). */
+.sg .sg-cupstrecken {
+  display: grid;
+  grid-template-columns: repeat(var(--anzahl, 4), minmax(0, 6rem));
+  justify-content: center;
+  gap: .4rem;
+  margin-top: .55rem;
+  padding: .45rem;
+  border-radius: .6rem;
+  background: rgba(0, 0, 0, .22);
+}
+.sg .sg-cupstrecken figure { margin: 0; display: grid; justify-items: center; gap: .2rem; text-align: center; }
+.sg .sg-cupstrecken img, .sg .sg-cupstrecken span { width: 100%; max-width: 4.2rem; aspect-ratio: 1; object-fit: contain; font-size: 2rem; display: grid; place-items: center; }
+.sg .sg-cupstrecken figcaption { font-size: .68rem; line-height: 1.15; color: #f3e2bd; }
 
 /* Der Spielname erhält den Platz neben der Moduswahl. */
 .sg[data-startseite] .sg-knoepfe {
@@ -2341,18 +2275,11 @@
 .sg[data-startseite] .sg-spielen-text {
   width: 100%;
 }
-.sg[data-startseite] .sg-spielen .sg-spielen-text :is(strong, em) {
+/* `small` mit: „Geschätzt ~30 s · Bro umschreibt“ endete bei 375 px sonst in Auslassungspunkten. */
+.sg[data-startseite] .sg-spielen .sg-spielen-text :is(strong, em, small) {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.sg[data-startseite] .sg-buehne > .sg-suchbalken {
-  position: absolute;
-  inset-inline: 14px;
-  top: 62px;
-  max-width: 32rem;
-  margin-inline: auto;
-  z-index: 4;
 }
 
 .sg .sg-wahlleiste {
@@ -2412,7 +2339,6 @@
 .sg .sg-optionen header { display: flex; align-items: center; gap: .55rem; }
 .sg .sg-optionen header h2 { margin: 0; font: 1.4rem var(--sg-anz); }
 .sg .sg-optionen-inhalt { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sg .sg-optionen-inhalt .sg-modus-einstellung { display: flex; flex-direction: column; align-items: stretch; }
 .sg .sg-optionen-inhalt .sg-chips { flex-wrap: wrap; }
 
 /* ==========================================================================
@@ -2484,3 +2410,249 @@
 }
 .sg [data-an] > .sg-einst-haken { display: grid; }
 .sg .sg-einst-mehr summary { cursor: pointer; color: var(--sg-gold-hell); font: 400 15px var(--sg-anz); padding: .3rem 0; }
+
+/* Mitspielersuche im Spielen-Knopf (Robin, 07.12.2026) statt als Balken auf der Bühne:
+   Der Goldring dreht sich, die Uhr zählt hoch, daneben der Ausweg „Mit Bots“. */
+:is(.sg, .gg) .sg-spielen[data-suche] .sg-medaillon img {
+  animation: sg-dreh 2.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.sg, .gg) .sg-spielen[data-suche] .sg-medaillon img {
+    animation: none;
+  }
+}
+:is(.sg, .gg) .sg-spielen[data-suche]:disabled {
+  /* Wer nicht führt, kann die Suche nicht abbrechen — der Knopf soll trotzdem nicht tot aussehen. */
+  filter: none;
+}
+/* Eigene Spezifität: `.sg-spielen span` macht sonst jede Spanne zur Spalte, und „Suche“ und Uhr brachen um. */
+:is(.sg, .gg) .sg-spielen .sg-suchuhr {
+  display: inline;
+  font-variant-numeric: tabular-nums;
+}
+:is(.sg, .gg) .sg-gold.sg-botknopf {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 60px;
+  padding: 0 8px;
+  line-height: 1;
+}
+:is(.sg, .gg) .sg-botknopf small {
+  font: 800 11px var(--sg-txt);
+}
+:is(.sg, .gg) .sg-botknopf strong {
+  font: 400 20px var(--sg-anz);
+}
+
+
+/* ======================================================================
+ * Feinschliff Freunde, Einladen, Modus wählen (UI-Durchsicht 23.12.2026).
+ * Steht am Ende und so spezifisch wie die Schichten oben, damit es sie
+ * überschreibt, ohne dass deren Regeln doppelt gepflegt werden.
+ * ==================================================================== */
+
+/* Lange Namen: Ein Name ohne Leerzeichen lief über den rechten Kartenrand und in den Knopf
+   daneben. Gekürzt wird nur der Name, die Stufe bleibt stehen. */
+:is(.sg, .gg) .sg-freund-text strong {
+  min-width: 0;
+}
+:is(.sg, .gg) .sg-freund-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Dunkelbraun auf der matten Messingplatte war kaum zu lesen — Gold auf Holz wie auf den Knöpfen. */
+:is(.sg, .gg) .sg-freund-text strong .sg-stufe {
+  flex: none;
+  background-image: url('/hub/menue-knopf-holz.webp');
+  color: var(--sg-gold-hell);
+}
+:is(.sg, .gg) .sg-freund-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* Auf der gemalten Zeile war das blasse Leise (68 %) kaum lesbar. */
+  color: rgba(255, 246, 227, 0.86);
+}
+:is(.sg, .gg) .sg-freund > :not(.sg-freund-bild, .sg-freund-text) {
+  flex: none;
+}
+
+/* Anfragen: Name und Satz bekommen die volle Breite, die zwei Knöpfe stehen darunter. */
+:is(.sg, .gg) .sg-freund[data-umbruch] {
+  flex-wrap: wrap;
+  row-gap: 8px;
+  /* Der gemalte Rahmen endet vor dem Kasten: Ohne die Luft unten säßen die Knöpfe auf der Leiste. */
+  padding-block: 16px 22px;
+}
+:is(.sg, .gg) .sg-freund[data-umbruch] .sg-freund-text {
+  flex: 1 1 calc(100% - 64px);
+}
+:is(.sg, .gg) .sg-freund[data-umbruch] .sg-freund-text small {
+  white-space: normal;
+}
+:is(.sg, .gg) .sg-freund[data-umbruch] > .sg-zwei-klein {
+  flex: 1 0 100%;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Offline: Früher wurde die ganze Zeile abgedunkelt, und die Namen waren kaum zu lesen. Jetzt
+   tritt nur das Bild zurück (grau, dunkler, grauer Punkt) — der Name bleibt lesbar. */
+:is(.sg, .gg) .sg-freund[data-status='offline'] {
+  filter: none;
+}
+:is(.sg, .gg) .sg-freund[data-status='offline'] .sg-freund-bild > img:first-child {
+  filter: grayscale(0.8) brightness(0.75);
+}
+:is(.sg, .gg) .sg-freund[data-status='offline'] .sg-freund-name {
+  color: #ddd3c0;
+}
+
+/* Modus wählen: Kacheln einer Zeile gleich hoch, auch wenn nur eine „1–8 Spieler“ trägt —
+   die Zelle streckt sich mit der Zeile, der Knopf darin bisher nicht. */
+:is(.sg, .gg) .sg-modus-zelle {
+  display: flex;
+}
+:is(.sg, .gg) .sg-modus-kachel {
+  flex: 1;
+  justify-content: flex-start;
+}
+:is(.sg, .gg) .sg-modi[hidden] {
+  display: none;
+}
+:is(.sg, .gg) .sg-modi-leer {
+  flex: none;
+}
+
+/* Die Filterreihe rollt waagerecht; ein weicher Rand rechts zeigt, dass sie weitergeht.
+   Der Innenabstand sorgt dafür, dass der letzte Filter am Ende ganz aus dem Verlauf rollt. */
+:is(.sg, .gg) .sg-blatt-inhalt > .sg-chips {
+  padding-right: 32px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+}
+
+/* Tippflächen mindestens 44 px: Reiter und Filter wachsen sichtbar, die kleinen Knöpfe
+   behalten ihre 36 px Platte und bekommen eine unsichtbare Trefferfläche darum. */
+:is(.sg, .gg) :is(.sg-reiter, .sg-blatt-inhalt > .sg-chips) button {
+  height: 44px;
+}
+:is(.sg, .gg) .sg-klein {
+  position: relative;
+}
+:is(.sg, .gg) .sg-klein::after {
+  content: '';
+  position: absolute;
+  /* Feste Höhe, mittig: Der Plattenrand ist je Farbe verschieden (Holz 10 px, Gold 12 px), und ein
+     Abstand vom Innenrand träfe deshalb keine 44 px. */
+  inset: 50% -10px auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+/* Teilen und Code stehen übereinander: mit 4 px Abstand überdeckten sich ihre Trefferflächen. */
+:is(.sg, .gg) .sg-banner .sg-banner-knoepfe {
+  gap: 8px;
+}
+/* „Verlassen“ bleibt eine kleine Platte in der Statuszeile, trifft sich aber wie ein ganzer Knopf. */
+:is(.sg, .gg) .sg-status button {
+  position: relative;
+}
+:is(.sg, .gg) .sg-status button::after {
+  content: '';
+  position: absolute;
+  inset: 50% -10px auto;
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+/* Sätze mit einem langen Namen darin (Hinweis, Meldung, Einladung) brechen um, statt über den
+   Rand zu laufen — gekürzt fehlte dort der Rest des Satzes. */
+:is(.sg, .gg) :is(.sg-zettel, .sg-meldung span, .sg-einladung strong) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.sg, .gg) .sg-einladung > div {
+  min-width: 0;
+}
+:is(.sg, .gg) :is(.sg-einladung, .sg-meldung) > img {
+  flex: none;
+}
+/* Namensschild auf der Bühne. */
+:is(.sg, .gg) .sg-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.sg, .gg) .sg-name > :not(.sg-name-text) {
+  flex: none;
+}
+
+/* Modus wählen: „Kartenmanufaktur“ ragte in Kachelgröße über den Rahmen. */
+:is(.sg, .gg) .sg-modus-kachel strong {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.sg, .gg) .sg-modus-kachel strong[data-langer-name] {
+  padding: 0;
+  font-size: 14px;
+}
+/* Am PC im Querformat sind die Kacheln breiter, dort reicht fast die volle Größe … */
+@media (min-width: 1100px) and (orientation: landscape) {
+  html.hub-breit :is(.sg, .gg) .sg-modus-kachel strong[data-langer-name] {
+    font-size: 16px;
+  }
+}
+/* … bei 360 px wurden auch 14 px noch abgeschnitten. */
+@media (max-width: 380px) {
+  :is(.sg, .gg) .sg-modus-kachel strong[data-langer-name] {
+    font-size: 12px;
+  }
+}
+/* Bots, Online, Nur wir teilten sich ihre Spalte zu gleichen Teilen — „Nur wir“ stieß dabei an
+   beide Ränder, während „Bots“ Luft hatte. Schmal richtet sich die Breite deshalb nach dem Wort. */
+@media (max-width: 430px) {
+  .sg .sg-wahlleiste .sg-chips button {
+    flex: 1 1 auto;
+    padding-inline: 2px;
+  }
+  .sg .sg-wahlleiste .sg-chips:not(.sg-chips-team) button {
+    min-width: 44px;
+  }
+}
+/* Bei 360 px stieß „Regeln auswählen“ rechts an den Plattenrand, und zu dritt lief „Nur wir“ über seine Platte. */
+@media (max-width: 380px) {
+  .sg .sg-wahlleiste .sg-chips:not(.sg-chips-team):has(> :nth-child(3)) button {
+    padding-inline: 0;
+    border-inline-width: 4px;
+    font-size: 11px;
+  }
+  .sg .sg-wahlleiste:has(.sg-chips:not(.sg-chips-team) > :nth-child(3)) {
+    grid-template-columns: minmax(0, 12fr) minmax(0, 13fr);
+  }
+  .sg .sg-wahlleiste .sg-optionen-knopf {
+    gap: 4px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .sg .sg-wahlleiste .sg-optionen-knopf img {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Tablet quer: Das Regal wächst mit der Breite der Spalte (41,6 cqw), das Fenster ist aber nur
+   rund 750 px hoch. In der Gruppe kam noch die Statuszeile dazu, und „Spielen“ rutschte zur
+   Hälfte unter die Fußleiste. Bühne und Regal richten sich hier deshalb nach der Höhe. */
+html.tablet.tablet-quer .sg .sg-regalbuehne {
+  align-self: center;
+  width: min(calc(100% + 28px), 62dvh);
+  margin-inline: 0;
+}

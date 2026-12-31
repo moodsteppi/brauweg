@@ -59,11 +59,13 @@ test('die interne Spielauswahl führt alle implementierten Spiele und Vorschauen
       'brobluff',
       'kegeln',
       'kart',
+      'brolegends',
       'dreckbro',
       'wuerfelglanz',
       'bauernskat',
       'maumau',
       'schwimmen',
+      'tabro',
     ],
   );
   assert.deepEqual(

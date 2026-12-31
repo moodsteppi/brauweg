@@ -21,6 +21,11 @@
  * Massstab fuer die Texte ist seit dem 27.09.2026 docs/PARTYKISTE-INHALTE.md:
  * Regel sofort klar, am Tisch spielbar, lustig; jede Karte sagt, WER kassiert
  * (Pruefprotokoll: docs/partykiste-pruefung/koenigsbecher.json).
+ *
+ * Der Client zeigt die Karten in der Sprache des Geraets und hat dafuer
+ * dieselben Texte unter `partykiste.ui.becher.karte.<id>` (i18n/de und
+ * i18n/en). Wer hier einen Text aendert, aendert ihn dort mit;
+ * `vertrag/partykiste.test.ts` im Client vergleicht beide.
  */
 
 import type { Inhalt } from './typen.js';

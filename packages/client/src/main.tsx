@@ -1,19 +1,27 @@
 import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { Altersabfrage } from './Altersabfrage';
 import { App } from './App';
 import { api } from './api';
 import { merkeHerkunft } from './herkunft';
 import { meldeBesuch } from './statistik-ereignis';
 import { installiereDruckabbruch } from './druckabbruch';
+import { t } from './i18n';
+import { tf } from './i18n/einsetzen';
 import { FeedbackWidget } from './FeedbackWidget';
+import { EinwilligungsBanner } from './EinwilligungsBanner';
 import { Schirmschutz, horcheAufNachladefehler } from './schirmschutz';
 import { musikAn, starteKlang } from './klang';
+import { pcClientEinrichten } from './pc-client';
+import { isDevFlag, istProbe } from './werkzeug-zugang';
 import './styles.css';
 import './app-hintergrund.css';
 import './screens/hub-holzrahmen.css';
 import './screens/hub-zierwerk.css';
 import './screens/hub-details.css';
+import './screens/hub-breit.css';
+import './screens/pc-rahmen.css';
 
 // Vor dem ersten Bild: Die Tonsitzung muss als "ambient" angemeldet sein,
 // bevor irgendetwas klingt, sonst haelt iOS beim ersten Ton die Musik in
@@ -39,6 +47,9 @@ merkeHerkunft((kennung) => {
 // Ein Besuch fuer die Tagesstatistik, ohne Kennung (statistik-ereignis.ts).
 meldeBesuch();
 
+// Nur im PC-Client (apps/windows): Kartstrecken vorladen, Update-Hinweis.
+pcClientEinrichten();
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Kein Wurzelelement gefunden');
 
@@ -49,19 +60,10 @@ if (!root) throw new Error('Kein Wurzelelement gefunden');
  * - /?dev=werkstatt — Avatar-Vorschau wie im Spiel
  * - /?dev=runner — Endless-Runner-Platzhalter
  * - /?dev=truhe — Truhenöffnung
- * Manche Browser/Embeds liefern fälschlich ?dev%3D… — das fangen wir ab.
+ *
+ * Wie die Proben darunter nur im Dev-Server, auf staging und lokal — nie in
+ * der Produktion. Der Schalter samt Grund steht in `werkzeug-zugang.ts`.
  */
-function isDevFlag(name: string): boolean {
-  const { search, hash, pathname } = window.location;
-  const params = new URLSearchParams(search);
-  if (params.get('dev') === name) return true;
-  if (params.has(`dev=${name}`)) return true;
-  const decoded = decodeURIComponent(search);
-  if (new RegExp(`(?:^|[?&])dev=${name}(?:&|$)`).test(decoded)) return true;
-  if (pathname === `/dev/${name}` || pathname.endsWith(`/dev/${name}`)) return true;
-  if (hash === `#${name}` || hash === `#/dev/${name}` || hash.includes(`dev=${name}`)) return true;
-  return false;
-}
 
 /**
  * Proben unter `/probe/…` — Entwuerfe, die nebeneinander verglichen werden
@@ -76,8 +78,7 @@ function isDevFlag(name: string): boolean {
  *
  * - /probe/manufaktur?fall=neu|mitte|voll|palast — die echte Kartenmanufaktur mit
  *   festen Staenden und einem nachgestellten Server aus demselben Kern. Fuer
- *   Bildschirmgroessen und gelieferte Bilder, auch im Browser (das Spiel
- *   selbst gibt es nur in der App).
+ *   Bildschirmgroessen und gelieferte Bilder, auch im Browser.
  * - /probe/flyingbro?fall=levelwahl|zielen|einsturz|levelende — der echte
  *   Flying-Bro-Bildschirm mit nachgestelltem Server aus dem Kern; die Fälle
  *   frieren Zustände ein, die man sonst nur mit dem Finger erreicht. Ohne
@@ -109,16 +110,10 @@ function isDevFlag(name: string): boolean {
  * vorgerenderte Bildfolgen (`src/figuren3d/`). Damit war die Probe erledigt und
  * ist samt ihrer Modelle geloescht.
  */
-function istProbe(name: string): boolean {
-  const { pathname, hash, search } = window.location;
-  if (pathname === `/probe/${name}`) return true;
-  if (hash === `#/probe/${name}`) return true;
-  return new URLSearchParams(search).get('probe') === name;
-}
-
 const probeBroChess = istProbe('brochess');
 const probeBroBluff = import.meta.env.DEV && istProbe('brobluff');
 const probeDreckBro = istProbe('dreckbro');
+const probeTabro = istProbe('tabro');
 const probeManufaktur = istProbe('manufaktur');
 const probeFlyingbro = istProbe('flyingbro');
 const probeTafelrundeNeu = istProbe('tafelrunde-neu');
@@ -126,7 +121,15 @@ const probeGolfNeu = istProbe('golf-neu');
 const probeGolfNeuUi = istProbe('golf-neu-ui');
 // Pinguin-Kartrennen, erster Schnitt ohne Netz (Robin, 06.12.2026) — auch auf staging, damit es am Handy fahrbar ist.
 const probeKart = istProbe('kart');
+// Prüfseite des Kart-Baukastens: jede Karosserie mit jedem Reifensatz und Skin (09.12.2026).
+const probeKartBaukasten = istProbe('kart-baukasten');
+// Zeitfahren mit Geist (09.12.2026), nur in der Entwicklung: `?strecke=` springt direkt auf die Strecke.
+const probeZeitfahren = import.meta.env.DEV && istProbe('zeitfahren');
+// „Allein gegen Bots“ mit Pokalen und Sternen (09.12.2026), nur in der Entwicklung.
+const probeAllein = import.meta.env.DEV && istProbe('kart-allein');
 const probeBrosiedler = istProbe('brosiedler');
+// BroLegends allein gegen den Bot, ohne Server (Tom, 08.12.2026) — auch auf staging, damit es am Handy spielbar ist.
+const probeBroLegends = istProbe('brolegends');
 /** Pinguin-Kegeln ohne Server: `/probe/kegeln?fall=menue|spiel|bots|kurz` (nur im Dev-Server). */
 const probeKegeln = import.meta.env.DEV && istProbe('kegeln');
 
@@ -142,6 +145,14 @@ const devRunner = isDevFlag('runner');
  * sonst nur ueber Anmeldung, Datenbank und eine tatsaechlich offene Truhe.
  */
 const devTruhe = isDevFlag('truhe');
+/**
+ * Dev-Bereich des BroweGGames-Cups: `/dev/cup` (Kennwort, nur gegen staging).
+ * Auch im fertigen Bau, weil auf staging getestet wird. In der Produktion
+ * bietet der Server die Routen gar nicht an, und `isDevFlag` öffnet die Seite
+ * dort nicht.
+ */
+const devCup = isDevFlag('cup');
+const CupDev = lazy(() => import('./cup/CupDev').then((m) => ({ default: m.CupDev })));
 /** Das neue Hub mit dem Beispielkonto aus dem Entwurf — nur im Dev-Server. */
 const devWuerfelglanz = import.meta.env.DEV && istProbe('wuerfelglanz');
 const ProbeWuerfelglanz = lazy(() => import('./proben/wuerfelglanz/ProbeWuerfelglanz').then(m => ({ default: m.ProbeWuerfelglanz })));
@@ -204,6 +215,7 @@ const ProbeFlyingbro = lazy(() =>
   import('./proben/flyingbro/ProbeFlyingbro').then((m) => ({ default: m.ProbeFlyingbro })),
 );
 const ProbeBroBluff = lazy(() => import('./proben/brobluff/ProbeBroBluff').then(m => ({ default: m.ProbeBroBluff })));
+const ProbeTabro = lazy(() => import('./proben/tabro/ProbeTabro').then((m) => ({ default: m.ProbeTabro })));
 const ProbeDreckBro = lazy(() =>
   import('./proben/dreckbro/ProbeDreckBro').then((m) => ({ default: m.ProbeDreckBro })),
 );
@@ -219,6 +231,10 @@ const ProbeTafelrundeNeu = lazy(() =>
 /* `lazy` aus doppeltem Grund: wie die anderen Proben, und weil die 3D-Bühne
    `three` nachzieht (rund 900 kB), das nur lädt, wer sie wirklich ansieht. */
 const ProbeKart = lazy(() => import('./minispiele/kart/ProbeKart').then((m) => ({ default: m.ProbeKart })));
+const ProbeKartBaukasten = lazy(() => import('./minispiele/kart/ProbeBaukasten').then((m) => ({ default: m.ProbeBaukasten })));
+const ProbeZeitfahren = lazy(() => import('./minispiele/kart/Zeitfahren').then((m) => ({ default: m.Zeitfahren })));
+const ProbeAllein = lazy(() => import('./minispiele/kart/Allein').then((m) => ({ default: m.Allein })));
+const ProbeBroLegends = lazy(() => import('./minispiele/brolegends/Allein').then((m) => ({ default: () => <m.Allein onZurueck={() => location.assign('/')} /> })));
 const ProbeGolfNeu = lazy(() => import('./proben/golf-neu/ProbeGolfNeu').then((m) => ({ default: m.ProbeGolfNeu })));
 const ProbeGolfNeuUi = lazy(() =>
   import('./proben/golf-neu-ui/ProbeGolfNeuUi').then((m) => ({ default: m.ProbeGolfNeuUi })),
@@ -229,10 +245,16 @@ const ProbeBrosiedler = lazy(() =>
 );
 const ProbeKegeln = lazy(() => import('./proben/kegeln/ProbeKegeln').then((m) => ({ default: m.ProbeKegeln })));
 const IceClash = lazy(() => import('./ice-clash/IceClash'));
+/* `lazy`: three.js und der Regelkern gehoeren nur zu dieser Seite (docs/SCHUHKARTON.md). */
+const Schuhkarton = lazy(() => import('./schuhkarton/Schuhkarton'));
+/* `lazy`: Das Modul mit allen Karten braucht nur, wer Tabro an einem Handy spielt (docs/TABRO.md). */
+const TabroGeraetSeite = lazy(() => import('./minispiele/tabro/GeraetSeite'));
 const BroRemote = lazy(() => import('./broremote/BroRemote').then(m => ({ default: m.BroRemote })));
 
 const SchwimmenProbe = lazy(() => import('./minispiele/schwimmen/Schwimmen'));
-const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe name="Du" schliessen={() => location.assign('/?dev=hub&tab=spiele')} /> : devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
+const werkzeug = devCup ? (
+  <CupDev />
+) : import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe name="Du" schliessen={() => location.assign('/?dev=hub&tab=spiele')} /> : devWuerfelglanz ? <ProbeWuerfelglanz /> : devBock ? <ProbeBock /> : devStart ? (
   <ProbeStart />
 ) : devHub ? (
   <ProbeHub />
@@ -240,6 +262,14 @@ const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe 
   <ProbeTafelrundeNeu />
 ) : probeKart ? (
   <ProbeKart />
+) : probeKartBaukasten ? (
+  <ProbeKartBaukasten />
+) : probeAllein ? (
+  <ProbeAllein onZurueck={() => location.assign('/')} />
+) : probeZeitfahren ? (
+  <ProbeZeitfahren onZurueck={() => location.assign('/')} start={new URLSearchParams(location.search).get('strecke')} />
+) : probeBroLegends ? (
+  <ProbeBroLegends />
 ) : probeGolfNeu ? (
   <ProbeGolfNeu />
 ) : probeGolfNeuUi ? (
@@ -252,6 +282,8 @@ const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe 
   <ProbeBroChess />
 ) : probeBroBluff ? (
   <ProbeBroBluff />
+) : probeTabro ? (
+  <ProbeTabro />
 ) : probeDreckBro ? (
   <ProbeDreckBro />
 ) : probeManufaktur ? (
@@ -279,15 +311,21 @@ const werkzeug = import.meta.env.DEV && istProbe('schwimmen') ? <SchwimmenProbe 
 createRoot(root).render(
   <StrictMode>
     <Schirmschutz>
-    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>BroTanks Online wird geladen…</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>Die Eisscholle wird geladen…</p>}><IceClash /></Suspense>) : window.location.pathname === '/broremote' ? (
-      <Suspense fallback={<p className="muted">BroRemote wird geladen…</p>}><BroRemote /></Suspense>
-    ) : werkzeug ? (
+    {/* Vor allem, was die Webseite zeigt — nur nicht vor den Werkzeugen und Proben. */}
+    {werkzeug ? (
       <Suspense fallback={<p className="muted">Werkzeug wird geladen…</p>}>{werkzeug}</Suspense>
+    ) : (
+    <Altersabfrage>
+    {window.location.pathname === '/tanks-online' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: 'BroTanks Online' })}</p>}><TanksOnline /></Suspense>) : window.location.pathname === '/ice-clash' ? (<Suspense fallback={<p>{t('app.laedtEisscholle')}</p>}><IceClash /></Suspense>) : window.location.pathname === '/schuhkarton' ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('schuhkarton.titel') })}</p>}><Schuhkarton /></Suspense>) : /^\/tabro\/?$/.test(window.location.pathname) ? (<Suspense fallback={<p>{tf('app.laedtSpiel', { spiel: t('game.tabro') })}</p>}><TabroGeraetSeite /></Suspense>) : window.location.pathname === '/broremote' ? (
+      <Suspense fallback={<p className="muted">{tf('app.laedtSpiel', { spiel: 'BroRemote' })}</p>}><BroRemote /></Suspense>
     ) : (
       <>
         <App />
         <FeedbackWidget />
+        <EinwilligungsBanner />
       </>
+    )}
+    </Altersabfrage>
     )}
     </Schirmschutz>
   </StrictMode>,

@@ -16,30 +16,20 @@
          skalieren. Alles waechst gleichmaessig mit, auch px-Angaben, fixe
          Ebenen und vh/dvh. Die Spaltenbreite oeffnet sich ueber
          html.tablet und --app-breite (styles.css). Tom, 03.12.2026. -->
-    <script>
-      (function () {
-        var KURZ = 740;
-        var meta = document.querySelector('meta[name="viewport"]');
-        function istTablet() {
-          var kurz = Math.min(screen.width, screen.height);
-          var grob = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-          return grob && kurz >= 700;
-        }
-        function anpassen() {
-          if (!meta || !istTablet()) return;
-          document.documentElement.classList.add('tablet');
-          var quer = window.innerWidth > window.innerHeight;
-          var kurz = Math.min(screen.width, screen.height);
-          var lang = Math.max(screen.width, screen.height);
-          var breite = Math.round(quer ? (KURZ * lang) / kurz : KURZ);
-          document.documentElement.classList.toggle('tablet-quer', quer);
-          meta.setAttribute('content', 'width=' + breite + ', viewport-fit=cover, user-scalable=no');
-        }
-        anpassen();
-        window.addEventListener('orientationchange', function () { setTimeout(anpassen, 50); });
-        window.addEventListener('resize', anpassen);
-      })();
-    </script>
+    <!-- Die beiden Skripte (Tablet-Spalte, PC-Zoom und Querformat) stehen in
+         public/frueh.js: Inline-Skripte blockt die Inhaltsrichtlinie des
+         Servers, Begründung dort. -->
+    <script src="/frueh.js"></script>
+    <!-- PC: Die Handyspalte bleibt intern 30rem breit, waechst aber als Ganzes
+         mit der Fensterhoehe — sonst wird sie auf einem hohen Bildschirm zum
+         Handtuch (480 x 1300), und alles, was sich an der Hoehe ausrichtet
+         (Pinguin auf der Buehne), geraet ausser Verhaeltnis (Robin, 07.12.2026).
+         Ziel ist das iPhone-Verhaeltnis 9 : 19,5, also 1040 px Hoehe je 480 px
+         Breite. Seit dem 09.12.2026 wird auch verkleinert (Full-HD-Fenster
+         sind nur ~900 hoch), damit Positionen und Verhaeltnisse wie am Handy
+         sind. Handy, Tablet und App bleiben unberuehrt (grober Zeiger). Ausschalten: ?pcgross=aus (bleibt gemerkt),
+         wieder an mit ?pcgross=an. Was CSS-zoom am Rest kostet, steht in
+         src/pc-gross.ts. -->
     <meta name="theme-color" content="#1a3f7a" />
     <meta
       name="description"

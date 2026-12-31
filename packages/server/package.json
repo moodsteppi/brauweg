@@ -14,6 +14,9 @@
   "license": "ISC",
   "dependencies": {
     "@brauweg/broremote-kern": "*",
+    "@brauweg/raid-kern": "*",
+    "@brauweg/royale-kern": "*",
+    "@brauweg/schuhkarton-kern": "*",
     "@brauweg/flyingbro-kern": "*",
     "@brauweg/game-api": "*",
     "@brauweg/game-brochess": "*",
@@ -32,6 +35,7 @@
     "@brauweg/game-mememory": "*",
     "@brauweg/game-partykiste": "*",
     "@brauweg/game-skat": "*",
+    "@brauweg/game-tabro": "*",
     "@brauweg/game-tafelrunde": "*",
     "@brauweg/game-wizard": "*",
     "@brauweg/manufaktur-kern": "*",
@@ -50,7 +54,8 @@
     "@brauweg/game-wuerfelglanz": "*",
     "@brauweg/game-brobluff": "*",
     "@brauweg/game-kegeln": "*",
-    "@brauweg/game-kart": "*"
+    "@brauweg/game-kart": "*",
+    "@brauweg/game-brolegends": "*"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.4",

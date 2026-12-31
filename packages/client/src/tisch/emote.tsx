@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 
 import { t } from '../i18n';
 import { EMOTES, emoteBild, emoteMit } from '../emotes';
+import { zurufTextApp } from './zuruf-weg';
 
 /**
  * Ein Zuruf, wie er ueber einem Sitz steht.
@@ -46,7 +47,7 @@ export function EmoteLeiste({
   /** Kennungen, die dem Konto gehoeren. Leer heisst: noch nichts geladen. */
   besessen: ReadonlySet<string>;
   onSenden: (emote: string) => void;
-  /** Fuehrt zum Shop. Ohne diesen Weg waere der Preis eine Sackgasse. */
+  /** Ein gesperrter Zuruf wurde angetippt: Der Tisch zeigt den `ZurufHinweis`. */
   onKaufen: () => void;
 }): React.JSX.Element {
   const [offen, setOffen] = useState(false);
@@ -103,10 +104,43 @@ export function EmoteLeiste({
                 );
               })}
             </div>
-            <p className="muted tisch-emote-hinweis">{t('tisch.zuruf.gesperrt')}</p>
+            <p className="muted tisch-emote-hinweis">{t(zurufTextApp() ?? 'tisch.zuruf.gesperrt')}</p>
           </div>
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * Das Blatt nach dem Tipp auf einen gesperrten Zuruf.
+ *
+ * Ein Baustein für alle Tische, damit die App-Weiche (`zurufTextApp`) an
+ * einer Stelle sitzt: Vorher zeichnete jeder Tisch sein eigenes Blatt, und
+ * jedes davon schickte auch in der App in den Shop. `text` ist der Satz der
+ * Webseite, in der App ersetzt ihn der eigene.
+ */
+export function ZurufHinweis({
+  titel,
+  text,
+  knopf,
+  onClose,
+}: {
+  titel: string;
+  text: string;
+  knopf: string;
+  onClose: () => void;
+}): React.JSX.Element {
+  const app = zurufTextApp();
+  return (
+    <div className="doko-sheet" onClick={onClose}>
+      <div className="doko-sheet-card" onClick={(e) => e.stopPropagation()}>
+        <h2>{titel}</h2>
+        <p className="muted">{app ? t(app) : text}</p>
+        <button className="primary" onClick={onClose}>
+          {knopf}
+        </button>
+      </div>
+    </div>
   );
 }

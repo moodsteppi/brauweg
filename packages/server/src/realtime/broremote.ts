@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
-import { BroRaum, lesen, MAX_NACHRICHT, raumkennung, type ServerNachricht } from '@brauweg/broremote-kern';
+import { absage, BroRaum, lesen, MAX_NACHRICHT, raumkennung, type ServerNachricht } from '@brauweg/broremote-kern';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 /** Kein Spielzustand im Relay. Nur Raumrechte, Sitzvergabe und adressierte Nachrichten. */
@@ -33,7 +33,7 @@ export class BroRemoteGateway {
       const jetzt = Date.now();
       for (const [id, r] of this.raeume) {
         r.raum.tick();
-        if (jetzt - r.seit > 12 * 60 * 60_000) r.raum.schliessen('Diese Lobby ist nach zwölf Stunden beendet. Öffne eine neue Lobby.');
+        if (jetzt - r.seit > 12 * 60 * 60_000) r.raum.schliessen('abgelaufen');
         if (r.raum.beendet) this.raeume.delete(id);
       }
       for (const [ip, f] of this.eroeffnungen) if (jetzt - f.seit > 60_000) this.eroeffnungen.delete(ip);
@@ -66,7 +66,7 @@ export class BroRemoteGateway {
         if (jetzt - f.seit > 60_000) { f.seit = jetzt; f.anzahl = 0; }
         this.eroeffnungen.set(ip, f);
         if (++f.anzahl > 30 || this.raeume.size >= 200) {
-          this.senden(id, { art: 'beendet', text: 'Gerade sind zu viele Lobbys offen. Bitte versuche es später erneut.' }); ws.close(); return;
+          this.senden(id, absage('beendet', 'zuVieleLobbys')); ws.close(); return;
         }
         let kennung: string;
         do { kennung = randomBytes(4).toString('hex').toUpperCase(); } while (this.raeume.has(kennung));
@@ -76,7 +76,8 @@ export class BroRemoteGateway {
       } else {
         const gefunden = raumkennung(n.raum) ? this.raeume.get(n.raum)?.raum : undefined;
         if (!gefunden || !gefunden.anmelden(id, n)) {
-          this.senden(id, { art: 'beendet', text: 'Kein Zugang zu dieser Lobby. Bitte scanne einen aktuellen QR-Code.' }); ws.close(); return;
+          // Hat der Raum selbst abgesagt, steht dessen Grund schon auf der Leitung. Das Gerät behält die erste Absage.
+          this.senden(id, absage('beendet', 'keinZugang')); ws.close(); return;
         }
         raum = gefunden;
       }
@@ -94,7 +95,7 @@ export class BroRemoteGateway {
   async close(): Promise<void> {
     clearInterval(this.takt);
     this.server.off('upgrade', this.upgrade);
-    for (const { raum } of this.raeume.values()) raum.schliessen('Der Server wird neu gestartet. Bitte öffne danach eine neue Lobby.');
+    for (const { raum } of this.raeume.values()) raum.schliessen('neustart');
     for (const ws of this.leitungen.values()) ws.terminate();
     await new Promise<void>(resolve => this.wss.close(() => resolve()));
   }

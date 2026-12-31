@@ -297,8 +297,19 @@ it("zeigt im Reiter „Alle“ die drei Gurt-Memes und führt beim Antippen in d
   const wechsel = vi.fn();
   render(<SammlungNeu me={probeKonto()} onThemeChange={vi.fn()} onSpiel={wechsel} />);
   const kachel = await screen.findByRole("button", {name:"Mememory"});
-  await waitFor(() => expect(kachel.querySelectorAll("img")).toHaveLength(2), { timeout: 8000 });
+  // Zwei Memes liegen im Gurt, das dritte Fach zeigt den Kartenrücken statt eines dunklen Felds.
+  await waitFor(() => expect(kachel.querySelectorAll("img")).toHaveLength(3), { timeout: 8000 });
+  expect(kachel.querySelectorAll('img[src="/mememory/karte-ruecken.webp"]')).toHaveLength(1);
   expect(screen.queryByText(/Alles an seinem Platz/)).not.toBeInTheDocument();
   fireEvent.click(kachel);
   expect(wechsel).toHaveBeenCalledWith("mememory");
 }, 15_000);
+
+it("zeigt beim Ladefehler einen Satz mit Knopf und lädt auf Tippen neu", async () => {
+  vi.mocked(api.shop).mockRejectedValueOnce(new Error("Funkloch"));
+  render(<SammlungNeu me={probeKonto()} onThemeChange={vi.fn()} />);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  expect(api.shop).toHaveBeenCalledTimes(2);
+});

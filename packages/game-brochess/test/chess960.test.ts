@@ -261,6 +261,21 @@ test('Rochade: Zugliste schreibt O-O und O-O-O', () => {
   assert.deepEqual(p.letzterZug, { von: 'd1', nach: 'g1' });
 });
 
+test('Rochade: steht der König schon auf dem Zielfeld, ist der letzte Zug der des Turms', () => {
+  const letzter = (fen: string, von: string, ziel: string) => {
+    const p = partie(fen);
+    return fuehreAus(p, amZug(p)!, zug(von, ziel)).letzterZug;
+  };
+  assert.deepEqual(letzter('4k3/8/8/8/8/8/8/6KR w H - 0 1', 'g1', 'h1'), { von: 'h1', nach: 'f1' });
+  assert.deepEqual(letzter('4k3/8/8/8/8/8/8/R1K5 w A - 0 1', 'c1', 'a1'), { von: 'a1', nach: 'd1' });
+  assert.deepEqual(letzter('6kr/8/8/8/8/8/8/4K3 b h - 0 1', 'g8', 'h8'), { von: 'h8', nach: 'f8' });
+  assert.deepEqual(letzter('r1k5/8/8/8/8/8/8/4K3 b a - 0 1', 'c8', 'a8'), { von: 'a8', nach: 'd8' });
+  // Der König zieht, der Turm steht schon richtig: Es bleibt der Zug des Königs.
+  assert.deepEqual(letzter('4k3/8/8/8/8/8/8/4KR2 w F - 0 1', 'e1', 'f1'), { von: 'e1', nach: 'g1' });
+  // König auf g1, aber lange Rochade: Er zieht wirklich.
+  assert.deepEqual(letzter('4k3/8/8/8/8/8/8/R5K1 w A - 0 1', 'g1', 'a1'), { von: 'g1', nach: 'c1' });
+});
+
 test('Rochade: legalActions bietet sie an, der König schlaegt den eigenen Turm nicht', () => {
   const p = partie('4k3/8/8/8/8/8/8/R3K2R w HA - 0 1');
   const aktionen = erlaubteAktionen(p, WEISS).filter((a) => a.type === 'zug');

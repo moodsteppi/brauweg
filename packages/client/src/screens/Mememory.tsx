@@ -29,11 +29,14 @@ import type { ReaktionMessage } from '../protocol';
 import { PfeilLinks } from '../zeichen';
 import { useSpielVorgabe } from '../spiel-vorgabe';
 import { useTable } from '../useTable';
+import { useZeitgeber } from '../zeitgeber';
 import { fuehlen } from '../fuehlen';
+import { inApp } from '../laufzeit';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { SpielAbschnitt, SpielRahmen } from './SpielEinstieg';
 import './spiel-einstieg-mini.css';
 import { AKZENT } from '../minispiele/mememory/akzent';
+import { rechteckImLayout } from '../pc-gross';
 
 /**
  * Mememory — Memory-Duell zu zweit.
@@ -361,6 +364,7 @@ export function Mememory({
    */
   const eckeRef = useRef<(sitz: number) => Ecke>(() => 'or');
 
+  const { starte } = useZeitgeber();
   const zeigeFlieger = useCallback(
     (zeichen: number, ecke: Ecke, motiv?: string): void => {
       const id = (fliegerNr.current += 1);
@@ -375,9 +379,10 @@ export function Mememory({
       // Der Deckel ist kein Schoenheitsfehler: Ohne ihn haelt ein Dauerklicker
       // beliebig viele Knoten am Leben, und der Bildschirm ruckelt.
       setFlieger((alt) => [...alt, { id, zeichen, motiv, ecke, ab }].slice(-FLIEGER_MAX));
-      window.setTimeout(() => setFlieger((alt) => alt.filter((f) => f.id !== id)), 1450);
+      // Je Flieger ein eigener Zweck: Es sind mehrere zugleich unterwegs.
+      starte(`flieger-${id}`, 1450, () => setFlieger((alt) => alt.filter((f) => f.id !== id)));
     },
-    [],
+    [starte],
   );
 
   /**
@@ -1077,7 +1082,7 @@ export function Mememory({
           .map(Number)
           .filter((sitz) => sitz !== sicht.dran);
         const wer = wartende[Math.floor(Math.random() * wartende.length)];
-        if (wer !== undefined) window.setTimeout(() => wirfBotMeme(wer, 'patzer'), 350);
+        if (wer !== undefined) starte('patzer', 350, () => wirfBotMeme(wer, 'patzer'));
       } else if (sicht.pause === 'mischen') {
         // Dasselbe Geraeusch wie beim Umdrehen: Es ist derselbe Vorgang,
         // nur mit dem ganzen Brett auf einmal.
@@ -1093,7 +1098,7 @@ export function Mememory({
         if (sicht.sieger === eigenerSitz) fuehlen('sieg');
       }
     }
-  }, [sicht, eigenerSitz, motivNamen, melde, wirfBotMeme]);
+  }, [sicht, eigenerSitz, motivNamen, melde, wirfBotMeme, starte]);
 
   /**
    * Der Namensblitz raeumt sich selbst weg.
@@ -1147,7 +1152,7 @@ export function Mememory({
 
   /** Mitte des Bretts in Bildschirmkoordinaten. */
   const brettMitte = (brett: HTMLElement): { x: number; y: number } => {
-    const kasten = brett.getBoundingClientRect();
+    const kasten = rechteckImLayout(brett);
     return { x: kasten.left + kasten.width / 2, y: kasten.top + kasten.height / 2 };
   };
 
@@ -1171,7 +1176,7 @@ export function Mememory({
 
     const ziel = brettMitte(brett);
     for (const karte of karten) {
-      const kasten = karte.getBoundingClientRect();
+      const kasten = rechteckImLayout(karte);
       const dx = ziel.x - (kasten.left + kasten.width / 2);
       const dy = ziel.y - (kasten.top + kasten.height / 2);
       karte.animate(
@@ -1218,7 +1223,7 @@ export function Mememory({
     if (ruhig()) return;
     const ziel = brettMitte(brett);
     karten.forEach((karte, i) => {
-      const kasten = karte.getBoundingClientRect();
+      const kasten = rechteckImLayout(karte);
       const dx = ziel.x - (kasten.left + kasten.width / 2);
       const dy = ziel.y - (kasten.top + kasten.height / 2);
       karte.animate(
@@ -1442,7 +1447,8 @@ export function Mememory({
                     <button type="button" className="spe-zeile" onClick={() => geheZu('mehr')}>
                       <span>
                         <strong>{t('mememory.mehr')}</strong>
-                        <small>{t('mememory.menue.mehrText')}</small>
+                        {/* In der App steht dahinter nur der Vorschlagskasten (MehrSeite). */}
+                        <small>{t(inApp ? 'mememory.mehrSeite.kastenText' : 'mememory.menue.mehrText')}</small>
                       </span>
                       <span className="hb-pf" aria-hidden="true">
                         ›

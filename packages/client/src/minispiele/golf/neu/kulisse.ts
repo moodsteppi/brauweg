@@ -313,10 +313,14 @@ export function kulisseFuer(karte: Kulissenkarte, kurs: Kurs3d = kursVon(karte.k
 
   /* ---- 2. Fahnen, Wimpel, Laternen ------------------------------------ */
 
-  const felder = Math.max(2, Math.round((L + FAHNE_AUSSEN * 2) / 13));
+  // Im Advent stehen die Masten doppelt so dicht: An jedem hängt eine Lichterkette quer über die Bahn.
+  const felder = Math.max(2, Math.round((L + FAHNE_AUSSEN * 2) / (kurs.advent ? 6.5 : 13)));
+  const masten: [number, number][][] = [];
   for (const s of [-1, 1]) {
     const a = s < 0 ? -FAHNE_AUSSEN : B + FAHNE_AUSSEN;
     let vorher: [number, number] | null = null;
+    const seite: [number, number][] = [];
+    masten.push(seite);
     for (let i = 0; i <= felder; i += 1) {
       const t = -FAHNE_AUSSEN + ((L + FAHNE_AUSSEN * 2) * i) / felder;
       const [x, y] = rahmen.ort(a, t);
@@ -324,6 +328,7 @@ export function kulisseFuer(karte: Kulissenkarte, kurs: Kurs3d = kursVon(karte.k
       belegt.push({ x, y, r: 0.35 });
       if (vorher) k.wimpel.push({ von: vorher, nach: [x, y], hoch: 3.1 });
       vorher = [x, y];
+      seite.push([x, y]);
     }
     // Laternen an beiden Enden jeder Seite, bei langen Bahnen auch dazwischen.
     const laternen = [1.2, L - 1.2];
@@ -338,6 +343,13 @@ export function kulisseFuer(karte: Kulissenkarte, kurs: Kurs3d = kursVon(karte.k
       k.lichter.push({ x, y, hoch: mass * 0.84 });
       belegt.push({ x, y, r: 0.45 });
     }
+  }
+
+  // Im Advent hängen die Lichterketten auch quer über die Bahn, von Mast zu
+  // gegenüberliegendem Mast. Höher als die Ketten längs (3,1), damit die Kamera
+  // hinter dem Ball unter dem Durchhang hindurchschaut.
+  if (kurs.advent) {
+    for (let i = 0; i <= felder; i += 1) k.wimpel.push({ von: masten[0][i], nach: masten[1][i], hoch: 3.4 });
   }
 
   /* ---- 3. Bäume neben dem Blickfang und hinter dem Abschlag ----------- */

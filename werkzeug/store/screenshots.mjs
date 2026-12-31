@@ -5,14 +5,14 @@
  *   cd werkzeug/store
  *   npm ci                                # Playwright, nur hier — nicht im Client-Paket
  *   npx playwright install chromium       # einmal je Rechner, falls der Browser fehlt
- *   node screenshots.mjs --geraet ios --ziel ~/Broweg/release-brauweg/screenshots-1-0
+ *   node screenshots.mjs --geraet play --ziel ~/Bro/Broweg/CONTENT/GooglePlay/1.3/screenshots-telefon
  *
  * Weitere Schalter:
  *   --geraet ios|play     nur ein Geraet (Vorgabe: beide)
  *   --motiv <name>        nur ein Motiv (Name wie in MOTIVE unten, Teilwort genuegt)
  *   --basis <url>         Server, gegen den gespielt wird (Vorgabe: staging)
- *   --umfang <liste>      welchen Umfang der Client sehen soll (Vorgabe: der von 1.0,
- *                         siehe UMFANG_1_0; `alles` = was staging wirklich liefert)
+ *   --umfang <liste>      welchen Umfang der Client sehen soll (Vorgabe: der der
+ *                         Produktion, siehe UMFANG_PRODUKTION; `alles` = was staging liefert)
  *   --ohne-umleitung      der Client spricht offen mit --basis (siehe unten)
  *   --sichtbar            Browserfenster zeigen (zum Nachsehen, wenn ein Motiv hakt)
  *
@@ -73,9 +73,11 @@
  * Chromium schreibt PNG ohne Alphakanal (Farbtyp 2) — Apple lehnt Bilder mit
  * Alphakanal ab, das prueft `pruefePng` nach jedem Bild.
  *
- * Die Motive bis zum 23.09.2026 (Partykiste, „Spielauswahl") stehen in der
- * Geschichte dieser Datei; die Partykiste gibt es in der App nicht mehr, und
- * den Knopf „Spielauswahl" seit dem neuen Hub auch nicht.
+ * Die Motive bis zum 23.09.2026 (Partykiste, „Spielauswahl") und der Satz 1.0
+ * (Reiter „Spiele", Tisch erstellen, + Bot) stehen in der Geschichte dieser
+ * Datei. Seit dem neuen Start (Dezember 2026) gibt es keinen Reiter „Spiele"
+ * mehr; alle sieben Motive von 1.0 liefen am 07.12.2026 ins Leere. Der Satz
+ * unten ist der von 1.3.
  */
 
 import { mkdir, readFile } from 'node:fs/promises';
@@ -85,8 +87,16 @@ import { parseArgs } from 'node:util';
 
 import { chromium } from 'playwright';
 
-/** Was die Produktion fuer 1.0 anbietet (`UMFANG`, docs/APP-RELEASE.md). */
-const UMFANG_1_0 = 'doppelkopf,skat,filler,brochess,kartenmanufaktur,browort,clanwort,lernpfad';
+/**
+ * Was die Produktion anbietet (`UMFANG` in Railway, abgelesen am 07.12.2026).
+ * Aendert sich die Variable dort, hier nachziehen — sonst zeigt das Store-Bild
+ * einen Reiter oder ein Spiel, das es in der App nicht gibt (Apple 2.3.3).
+ * Welche Spiele offen sind, regelt in der App zusaetzlich der Kalender
+ * (`UMFANG_KALENDER`): Der gilt auf staging fuer App-Anfragen genauso, das
+ * Skript muss ihn also nicht nachstellen.
+ */
+const UMFANG_PRODUKTION =
+  'abstimmung,backgammon,bauernskat,brochess,brosiedler,browort,clanwort,doppelkopf,dreckbro,filler,kartenmanufaktur,kegeln,lernpfad,maumau,mehrkampf,phase10,romme,schafkopf,schwimmen,shop,skat,startseite-gruppe';
 
 const { values: arg } = parseArgs({
   options: {
@@ -94,7 +104,7 @@ const { values: arg } = parseArgs({
     geraet: { type: 'string' },
     motiv: { type: 'string' },
     basis: { type: 'string', default: 'https://staging.brauweg-spielen.de' },
-    umfang: { type: 'string', default: UMFANG_1_0 },
+    umfang: { type: 'string', default: UMFANG_PRODUKTION },
     'ohne-umleitung': { type: 'boolean', default: false },
     sichtbar: { type: 'boolean', default: false },
   },
@@ -340,40 +350,6 @@ async function sichtbarSel(page, selektor) {
   return page.locator(selektor).first().isVisible().catch(() => false);
 }
 
-/**
- * Reiter „Spiele" in der Leiste unten (Profil · Spiele · Start · Sammlung ·
- * Clan). aria-label statt Text: Der Reiter heisst mit Punkt z. B.
- * „Spiele, 2 bereit" (HubRahmen.tsx).
- */
-async function zurSpielauswahl(page) {
-  await klickSel(page, 'nav.hb-tabs button[aria-label^="Spiele"]', { warte: 2500, timeout: 15_000 });
-}
-
-/** Kachel antippen → Spielseite (Trophaeen, Rangliste) → „Zum Spiel". */
-async function zumSpiel(page, spiel) {
-  await zurSpielauswahl(page);
-  await klick(page, spiel, { warte: 2500 });
-  await knopf(page, /^\s*zum spiel\s*$/i, { warte: 2500 });
-}
-
-/**
- * Doppelkopf/Skat: privaten Tisch anlegen und alle freien Plaetze mit Bots
- * fuellen. Privat, damit auf staging niemand Fremdes dazukommt — der Tisch
- * nimmt dann nur, wen der Gastgeber hereinlaesst.
- */
-async function botTisch(page, spiel, spieler) {
-  await zumSpiel(page, spiel);
-  await klick(page, 'Tisch erstellen', { warte: 2000 });
-  // Die Spielerzahl ausdruecklich waehlen: Ohne gemerkte Einstellung schickt
-  // die Lobby sonst 4 Sitze, auch bei Skat — dort gibt es nur 3
-  // („Diese Spielerzahl gibt es bei diesem Spiel nicht", CHECKLISTE.md).
-  // Skat hat nur eine Spielerzahl, dort steht der Knopf womoeglich gar nicht.
-  await klick(page, `${spieler} Spieler`, { warte: 800, timeout: 3000 }).catch(() => {});
-  await klick(page, 'Privat', { warte: 800, timeout: 3000 }).catch(() => {});
-  await knopf(page, /^\s*tisch erstellen\s*$/i, { warte: 3000 });
-  for (let i = 1; i < spieler; i++) await klick(page, '+ Bot', { warte: 1500 });
-}
-
 /** Ein API-Aufruf im Namen der Seite — ueber SCHEIN, damit ihn dieselbe Umleitung mit App-Herkunft nimmt. */
 async function api(page, methode, pfad, body) {
   return page.evaluate(
@@ -503,146 +479,96 @@ async function schachZiehen(page, farbe, nr) {
 const REIZEN = '.skat-reiz button.primary';
 
 // ---------------------------------------------------------------------------
-// Motive — Reihenfolge = Reihenfolge im Store (Satz 1.0, 27.10.2026)
+// Motive 1.3 fuer Google Play (07.12.2026). Der Hub hat keinen Reiter „Spiele"
+// mehr: Das Spiel waehlt man ueber „Modus aendern" auf der Startseite.
 // ---------------------------------------------------------------------------
+
+/** Die Tuer des Tages wegtippen, falls sie den Start verdeckt. */
+async function tuerWeg(page) {
+  await klick(page, 'Später', { timeout: 5000, warte: 1500 }).catch(() => {});
+}
+
+/** Start → Modus aendern → Spiel → Bots → Auswaehlen → Spielen. */
+async function botSpiel(page, spiel) {
+  await tuerWeg(page);
+  await klickSel(page, '[aria-label^="Modus ändern"]', { warte: 2000 });
+  await klickSel(page, `.hb button:has-text("${spiel}"), button:has-text("${spiel}")`, { warte: 1200 }).catch(() => {});
+  await klickSel(page, '[aria-label^="Mit Bots auffüllen"]', { warte: 800, timeout: 4000 }).catch(() => {});
+  await klick(page, 'Auswählen', { warte: 1500 });
+  await klickSel(page, '[aria-label^="Spielen"]', { warte: 9000 });
+}
+
+const bilderDa = (page) =>
+  page.waitForFunction(() => [...document.images].every((b) => b.complete), null, { timeout: 15_000 }).catch(() => {});
 
 const MOTIVE = [
   {
-    datei: '01-spiele',
-    titel: 'Reiter „Spiele": Doppelkopf, Skat, BroChess, Farbduell, darunter Kartenmanufaktur',
+    datei: '01-start',
     async machen(browser, geraet) {
       const { ctx, page } = await appSeite(browser, geraet);
-      await zurSpielauswahl(page);
-      // Die Kacheln laden ihre Banner nach — warten, bis alle Bilder da sind.
-      await page
-        .waitForFunction(() => [...document.images].every((b) => b.complete), null, { timeout: 15_000 })
-        .catch(() => {});
+      await tuerWeg(page);
+      await bilderDa(page);
       await page.waitForTimeout(1500);
       return { ctx, page };
     },
   },
   {
-    datei: '02-doppelkopf',
-    titel: 'Doppelkopf zu viert gegen drei Bots, Stich in Arbeit, du bist dran',
+    datei: '02-spielwahl',
     async machen(browser, geraet) {
       const { ctx, page } = await appSeite(browser, geraet);
-      await botTisch(page, 'Doppelkopf', 4);
-      await dokoAmZug(page, { liegen: 2 });
+      await tuerWeg(page);
+      await klickSel(page, '[aria-label^="Modus ändern"]', { warte: 2500 });
+      await klickSel(page, '[aria-label^="Mit Bots auffüllen"]', { warte: 800, timeout: 4000 }).catch(() => {});
+      await bilderDa(page);
+      return { ctx, page };
+    },
+  },
+  {
+    datei: '03-doppelkopf',
+    async machen(browser, geraet) {
+      const { ctx, page } = await appSeite(browser, geraet);
+      await botSpiel(page, 'Doppelkopf');
+      await dokoAmZug(page, { liegen: 2 }).catch((e) => console.warn('  ' + String(e).split('\n')[0]));
       await page.waitForTimeout(800);
       return { ctx, page, aufraeumen: true };
     },
   },
   {
-    datei: '03-doppelkopf-lernen',
-    titel: 'Doppelkopf lernen: Lektion „Bedienen & Stiche", erlaubte Karten markiert und geprueft',
+    datei: '04-skat',
     async machen(browser, geraet) {
       const { ctx, page } = await appSeite(browser, geraet);
-      // Lektion 2 ist erst nach Lektion 1 frei. Lektion 1 schliesst das
-      // Skript ueber dieselbe Route ab wie die App am Ende der Lektion
-      // (`/api/lernpfad/lektion/:id/fertig`), statt durch acht Fragen zu klicken.
-      const fertig = await api(page, 'POST', '/lernpfad/lektion/karten/fertig', {});
-      if (fertig.status !== 200) throw new Error(`Lektion 1 abschliessen: ${fertig.status}`);
-      await page.reload();
-      await page.waitForLoadState('networkidle').catch(() => {});
-      await ruhig(page);
-      await klick(page, 'Doppelkopf lernen', { warte: 2500 });
-      await klickSel(page, 'button[aria-label^="Lektion 2"]', { warte: 2500 });
-      // Erster Schritt ist eine Erklaerung, der zweite „Was darfst du legen?".
-      for (let i = 0; i < 3 && !(await sichtbarSel(page, '.ln-hand')); i++) {
-        await klickSel(page, '.ln-fuss button', { warte: 1500 });
-      }
-      await page.locator('.ln-hand').first().waitFor({ state: 'visible', timeout: 10_000 });
-      // Ole spielt Pik-Ass aus: erlaubt sind die beiden Pik-Karten.
-      const pik = page.locator('.ln-hand .ln-handkarte', { hasText: '♠' });
-      const n = await pik.count();
-      if (n === 0) throw new Error('Lektion 2: keine Pik-Karte in der Hand — Lektion geaendert?');
-      for (let i = 0; i < n; i++) {
-        await pik.nth(i).click({ timeout: 3000 });
-        await page.waitForTimeout(500);
-      }
-      await knopf(page, /^\s*prüfen\s*$/i, { warte: 1500 });
-      return { ctx, page };
-    },
-  },
-  {
-    datei: '04-skat-reizen',
-    titel: 'Skat gegen zwei Bots: „Du bist am Reizen"',
-    async machen(browser, geraet) {
-      const { ctx, page } = await appSeite(browser, geraet);
-      for (let versuch = 1; ; versuch++) {
-        await botTisch(page, 'Skat', 3);
-        // Wer zuerst reizt, haengt am Geber — kommt man in dieser Runde nicht
-        // dran (beide Bots passen vorher), neuer Tisch.
-        const ort = page.locator(REIZEN).first();
-        const dran = await ort
-          .waitFor({ state: 'visible', timeout: 45_000 })
-          .then(() => true)
-          .catch(() => false);
-        if (dran) break;
-        if (versuch >= 3) throw new Error('Skat: dreimal nicht zum Reizen gekommen');
-        await tischVerlassen(page);
-        await page.goto(`${BASIS}/`);
-        await page.waitForLoadState('networkidle').catch(() => {});
-        await ruhig(page);
-      }
+      await botSpiel(page, 'Skat');
+      await page.locator(REIZEN).first().waitFor({ state: 'visible', timeout: 60_000 }).catch(() => console.warn('  kein Reizknopf'));
       await page.waitForTimeout(1200);
       return { ctx, page, aufraeumen: true };
     },
   },
   {
-    datei: '05-browort',
-    titel: 'Browort: Wort des Tages, drei Versuche im Raster',
+    datei: '05-kalender',
     async machen(browser, geraet) {
       const { ctx, page } = await appSeite(browser, geraet);
-      await klick(page, 'Rate das Wort', { warte: 2500 });
-      // Drei gaengige Woerter aus der Liste (packages/server/src/browort/woerter.ts).
-      // Das Tageswort wechselt, also auch die Farben — ist eins davon zufaellig
-      // die Loesung, zeigt das Bild eben den Sieg.
-      for (const wort of ['karte', 'stern', 'laune']) {
-        await page.keyboard.type(wort, { delay: 90 });
-        await page.keyboard.press('Enter');
-        await page.waitForTimeout(2600);
-      }
-      await page.waitForTimeout(1000);
+      await tuerWeg(page);
+      await klickSel(page, '[aria-label^="Adventskalender"]', { warte: 3000 });
+      await bilderDa(page);
+      await page.waitForTimeout(1500);
       return { ctx, page };
     },
   },
   {
-    datei: '06-kartenmanufaktur',
-    titel: 'Kartenmanufaktur: Werkstatt mit vier Etagen, Meistern, Paternoster und Lieferwagen',
-    async machen(browser, geraet) {
-      // Ein frisches Gastkonto hat eine leere Werkstatt mit einer Presse. Die
-      // Probe `/probe/manufaktur?fall=mitte` ist die ECHTE Kartenmanufaktur
-      // (manufaktur/Kartenmanufaktur.tsx) mit einem festen Stand nach einigen
-      // Stunden Spiel, gerechnet mit demselben Kern wie der Server — nichts an
-      // der Oberflaeche ist nachgestellt, nur der Stand (main.tsx, ProbeManufaktur.tsx).
-      const { ctx, page } = await appSeite(browser, geraet, { pfad: '/probe/manufaktur?fall=mitte' });
-      await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 15_000 });
-      // Pixi laedt die Bildteile nach; ohne Pause fehlen Paternoster und Wagen.
-      await page.waitForTimeout(6000);
-      return { ctx, page };
-    },
-  },
-  {
-    datei: '07-brochess',
-    titel: 'BroChess gegen den Bot: Eroeffnung, eigene Figur angewaehlt mit Zielfeldern',
+    datei: '06-brochess',
     async machen(browser, geraet) {
       const { ctx, page } = await appSeite(browser, geraet);
-      await zumSpiel(page, 'BroChess');
-      await knopf(page, /gegen bot spielen/i, { warte: 2000 });
-      await knopf(page, /partie starten/i, { warte: 4000 });
-      // Welche Farbe man hat, entscheidet das Los — am eigenen Koenig ablesen.
-      await page.locator(KLICKBAR).first().waitFor({ state: 'visible', timeout: 30_000 });
+      await botSpiel(page, 'BroChess');
+      await page.locator(KLICKBAR).first().waitFor({ state: 'visible', timeout: 40_000 });
       const eigenes = await page.locator(KLICKBAR).first().getAttribute('aria-label');
       const farbe = /weiß/i.test(eigenes ?? '') ? 'weiss' : 'schwarz';
       for (let zug = 0; zug < 3; zug++) {
-        await page.locator(KLICKBAR).first().waitFor({ state: 'visible', timeout: 30_000 });
+        await page.locator(KLICKBAR).first().waitFor({ state: 'visible', timeout: 40_000 });
         await page.waitForTimeout(600);
         if (!(await schachZiehen(page, farbe, zug))) break;
         await page.waitForTimeout(2500);
       }
-      // Fuer das Bild eine Figur mit mehreren Zielen anwaehlen, nicht ziehen.
-      await page.locator(KLICKBAR).first().waitFor({ state: 'visible', timeout: 30_000 });
+      await page.locator(KLICKBAR).first().waitFor({ state: 'visible', timeout: 40_000 });
       await page.waitForTimeout(1500);
       const laeufer = farbe === 'weiss' ? ['f1', 'c1', 'd1'] : ['f8', 'c8', 'd8'];
       for (const f of laeufer) {
@@ -655,6 +581,24 @@ const MOTIVE = [
       }
       await page.waitForTimeout(600);
       return { ctx, page, aufraeumen: true };
+    },
+  },
+  {
+    datei: '07-dreckbro',
+    async machen(browser, geraet) {
+      const { ctx, page } = await appSeite(browser, geraet);
+      await botSpiel(page, 'DreckBro');
+      await page.waitForTimeout(8000);
+      return { ctx, page, aufraeumen: true };
+    },
+  },
+  {
+    datei: '08-kartenmanufaktur',
+    async machen(browser, geraet) {
+      const { ctx, page } = await appSeite(browser, geraet, { pfad: '/probe/manufaktur?fall=mitte' });
+      await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 15_000 });
+      await page.waitForTimeout(6000);
+      return { ctx, page };
     },
   },
 ];

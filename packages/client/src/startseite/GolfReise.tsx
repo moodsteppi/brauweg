@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { api, spielartenApi } from '../api';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 
 import { Sterne, useKurse } from './golfkurse';
 import { LobbyFigur } from './LobbyFigur';
@@ -102,7 +104,7 @@ export function GolfReise({
       }
       onResume('golf', id);
     } catch {
-      setFehler('Der Tisch ließ sich nicht öffnen — nochmal versuchen');
+      setFehler(t('sg.reise.tischFehler'));
     } finally {
       if (lebt.current) setStartet(false);
     }
@@ -111,19 +113,19 @@ export function GolfReise({
   return (
     <div className="gg gr" data-golf-reise="">
       <header className="gg-kopf">
-        <button type="button" className="gg-rund" onClick={onZurueck} aria-label="Zurück">
+        <button type="button" className="gg-rund" onClick={onZurueck} aria-label={t('sg.zurueck')}>
           <Pfeil />
         </button>
         <div className="gg-titel">
-          <h1>Golf-Reise</h1>
+          <h1>{t('sg.golfReise')}</h1>
           <small>
-            Allein gegen starke Bots · <b className="gr-gesamt">★ {gesamt}</b> von {kurse.length * 3}
+            {t('sg.reise.gegenBots')} · <b className="gr-gesamt">★ {gesamt}</b> {tf('sg.reise.vonMax', { max: kurse.length * 3 })}
           </small>
         </div>
         <span className="gr-luft" />
       </header>
 
-      <section className="gr-karte" aria-label="Karte der Kurse">
+      <section className="gr-karte" aria-label={t('sg.reise.karte')}>
         {kurse.map((x) => {
           const o = ORTE[x.id]!;
           const gesperrt = x.ab > gesamt;
@@ -140,7 +142,7 @@ export function GolfReise({
                 setGewaehlt(x.id);
                 if (!gesperrt) onKurs(x.id);
               }}
-              aria-label={`${x.name}${gesperrt ? ' — gesperrt' : ''}`}
+              aria-label={gesperrt ? tf('sg.reise.gesperrtAria', { kurs: x.name }) : x.name}
             >
               <span className="gr-ring" aria-hidden="true" />
             </button>
@@ -172,11 +174,11 @@ export function GolfReise({
         <div className="gr-info">
           <strong>{k.name}</strong>
           {zu ? (
-            <span>Noch {k.ab - gesamt} ★ bis zum Freischalten — hol sie auf den Inseln davor.</span>
+            <span>{tf('sg.reise.nochSterne', { n: k.ab - gesamt })}</span>
           ) : (
             <span>
-              {k.bestwert !== null ? `Bestwert ${k.bestwert} · ` : ''}
-              {k.sterne < 3 ? `nächster Stern ab ${naechster} Schlägen` : 'alle Sterne geholt'}
+              {k.bestwert !== null ? `${tf('sg.golf.bestwert', { n: k.bestwert })} · ` : ''}
+              {k.sterne < 3 ? tf('sg.reise.naechsterStern', { n: naechster ?? '' }) : t('sg.reise.alleSterne')}
             </span>
           )}
         </div>
@@ -184,8 +186,8 @@ export function GolfReise({
         <button type="button" className="sg-spielen gg-los" onClick={() => void spielen()} disabled={zu || startet}>
           <img src="/hub/start-einstiege/play.webp" alt="" />
           <span>
-            <strong>{zu ? 'Gesperrt' : 'Spielen'}</strong>
-            <small>{zu ? `${k.ab} ★ nötig` : `${k.name} · 6 Löcher gegen starke Bots`}</small>
+            <strong>{zu ? t('sg.reise.gesperrt') : t('sg.spielen')}</strong>
+            <small>{zu ? tf('sg.reise.noetig', { n: k.ab }) : tf('sg.reise.spielenText', { kurs: k.name })}</small>
           </span>
         </button>
       </div>

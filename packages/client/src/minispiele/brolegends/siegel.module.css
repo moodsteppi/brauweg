@@ -1,0 +1,118 @@
+/*
+ * BroLegends: das Siegel — Rahmen, Glühen in der Farbe des Elements, ein Schimmer, der über das Bild zieht, und
+ * ein paar Funken, die aufsteigen. Wer weniger Bewegung will (prefers-reduced-motion), sieht nur das Glühen.
+ */
+
+.siegel {
+  --farbe: #ffe9a8;
+  --groesse: 48px;
+  position: relative;
+  flex: none;
+  width: var(--groesse);
+  height: var(--groesse);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: calc(var(--groesse) * 0.22);
+  font-size: calc(var(--groesse) * 0.58);
+  border: 2px solid color-mix(in srgb, var(--farbe) 55%, #f2c55c);
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--farbe) 30%, transparent), transparent 70%),
+    radial-gradient(circle at 35% 28%, #3a2d78, #0e0a26 75%);
+  box-shadow:
+    0 0 calc(var(--groesse) * 0.18) color-mix(in srgb, var(--farbe) 45%, transparent),
+    inset 0 0 calc(var(--groesse) * 0.2) rgba(0, 0, 0, 0.55);
+}
+.siegel[data-rund] {
+  border-radius: 50%;
+}
+.siegel img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.siegel[data-matt] {
+  filter: grayscale(0.7) brightness(0.65);
+}
+
+/* Der Schimmer: ein heller Streifen, der schräg über das Bild zieht. */
+.siegel::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.38) 50%, transparent 60%);
+  transform: translateX(-70%);
+  pointer-events: none;
+}
+.siegel[data-lebendig] {
+  animation: gluehen 2.4s ease-in-out infinite;
+}
+.siegel[data-lebendig]::after {
+  animation: schimmer 3.2s ease-in-out infinite;
+}
+@keyframes gluehen {
+  50% {
+    box-shadow:
+      0 0 calc(var(--groesse) * 0.42) color-mix(in srgb, var(--farbe) 75%, transparent),
+      inset 0 0 calc(var(--groesse) * 0.2) rgba(0, 0, 0, 0.45);
+  }
+}
+@keyframes schimmer {
+  0%,
+  55% {
+    transform: translateX(-70%);
+  }
+  100% {
+    transform: translateX(70%);
+  }
+}
+
+/* Funken: drei Pünktchen in der Farbe des Elements steigen auf und verglimmen. */
+.funke {
+  position: absolute;
+  bottom: 8%;
+  width: calc(var(--groesse) * 0.07);
+  height: calc(var(--groesse) * 0.07);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--farbe) 70%, #fff);
+  box-shadow: 0 0 6px var(--farbe);
+  opacity: 0;
+  animation: funke 2.6s ease-out infinite;
+  pointer-events: none;
+}
+.funke:nth-of-type(1) {
+  left: 22%;
+}
+.funke:nth-of-type(2) {
+  left: 52%;
+  animation-delay: 0.9s;
+}
+.funke:nth-of-type(3) {
+  left: 76%;
+  animation-delay: 1.7s;
+}
+@keyframes funke {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(1);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(calc(var(--groesse) * -0.8)) scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siegel[data-lebendig],
+  .siegel[data-lebendig]::after,
+  .funke {
+    animation: none;
+  }
+  .funke {
+    display: none;
+  }
+}

@@ -9,7 +9,8 @@
  *
  * Auch die Anreicherung der `config` (seit dem 07.09.2026) bricht das nicht:
  * In dieser Datei steht kein Spielname, nur ein Nachschlagen in der Tabelle
- * aus `anreicherung.ts`. Wozu es sie gibt, steht dort.
+ * aus `anreicherung.ts`. Wozu es sie gibt, steht dort. Ebenso der
+ * Vorentscheid beim Einreihen (`vorentscheid.ts`, seit dem 08.12.2026).
  */
 
 import type { GameId } from '@brauweg/game-api';
@@ -26,6 +27,7 @@ import {
 } from '../tables/service.js';
 import { type Anreicherung, STANDARD_ANREICHERUNG } from './anreicherung.js';
 import { type SchlangeOptionen, Suchschlange, type Suchstand } from './schlange.js';
+import { STANDARD_VORENTSCHEID, type Vorentscheid } from './vorentscheid.js';
 
 /**
  * Nur `notify` wird gebraucht, nicht die ganze `PartyRuntime`.
@@ -51,6 +53,17 @@ export interface VermittlungOptionen extends SchlangeOptionen {
    * entstehen wie im Betrieb.
    */
   readonly anreicherung?: Partial<Record<GameId, Anreicherung>>;
+  /**
+   * Haken je Spiel, die einen Wunsch im Regelsatz schon beim Einreihen
+   * entscheiden (siehe `vorentscheid.ts`). Ohne Angabe die Standardtabelle.
+   */
+  readonly vorentscheid?: Partial<Record<GameId, Vorentscheid>>;
+  /**
+   * Wird nach dem Tischbau gerufen, bevor die Bots auffuellen — dort setzt
+   * der Cup seine Hausspieler auf die freien Plaetze (cup-hausspieler.ts).
+   * Ein Fehler darin kippt den Tisch nicht: Dann fuellen eben Bots auf.
+   */
+  readonly nachBau?: (tischId: string, gameId: GameId) => Promise<void>;
 }
 
 /**
@@ -158,6 +171,8 @@ export class Vermittlung {
   private readonly schlange: Suchschlange;
   private readonly beiFehler: (gameId: GameId, fehler: unknown) => void;
   private readonly anreicherung: Partial<Record<GameId, Anreicherung>>;
+  private readonly vorentscheid: Partial<Record<GameId, Vorentscheid>>;
+  private readonly nachBau: ((tischId: string, gameId: GameId) => Promise<void>) | undefined;
 
   constructor(
     private readonly db: Db,
@@ -167,6 +182,15 @@ export class Vermittlung {
     this.schlange = new Suchschlange(optionen);
     this.beiFehler = optionen.beiFehler ?? (() => {});
     this.anreicherung = optionen.anreicherung ?? STANDARD_ANREICHERUNG;
+    this.vorentscheid = optionen.vorentscheid ?? STANDARD_VORENTSCHEID;
+    this.nachBau = optionen.nachBau;
+  }
+
+  /** Der Regelsatz, mit dem eingereiht wird: ohne Angabe die Vorgabe des Moduls, dann der Vorentscheid des Spiels. */
+  private einreihConfig(gameId: GameId, config: unknown): unknown {
+    const grund = config ?? requireModule(gameId).defaultConfig();
+    const haken = this.vorentscheid[gameId];
+    return haken ? haken(grund) : grund;
   }
 
   /**
@@ -219,7 +243,8 @@ export class Vermittlung {
     // nicht als null: Der Topf haengt an der Spielart des Regelsatzes, und ein
     // alter Client ohne Rumpf soll bei den Nebel-Suchenden stehen, nicht in
     // einem eigenen Topf daneben.
-    this.schlange.betritt(gameId, accountId, config ?? module.defaultConfig(), gewaehlt);
+    // Erst NACH der Pruefung: Geprueft wird der Wunsch, wie er kam; was der Vorentscheid daraus macht, nimmt das Modul ohnehin an.
+    this.schlange.betritt(gameId, accountId, this.einreihConfig(gameId, config), gewaehlt);
     return this.abruf(gameId, accountId);
   }
 
@@ -247,7 +272,7 @@ export class Vermittlung {
       if (fehler.length > 0) throw new RuleSetInvalidError(fehler);
     }
     for (const accountId of accountIds) await leaveOtherWaitingTables(this.db, accountId);
-    this.schlange.betrittGruppe(gameId, accountIds, config ?? module.defaultConfig(), sitze === standard ? null : sitze, sitze);
+    this.schlange.betrittGruppe(gameId, accountIds, this.einreihConfig(gameId, config), sitze === standard ? null : sitze, sitze);
   }
 
   /** Der Suchstand eines Kontos, OHNE ein Lebenszeichen zu geben — fuer die Gruppe, die nachsieht, ob ihr Tisch steht. */
@@ -422,6 +447,14 @@ export class Vermittlung {
         // Einer, der nicht hineinkommt (voll, blockiert, kein Guthaben), darf
         // die Runde der anderen nicht kippen. Er bekommt kein Ergebnis und
         // sucht von vorn.
+        this.beiFehler(gameId, fehler);
+      }
+    }
+
+    if (this.nachBau) {
+      try {
+        await this.nachBau(table.id, gameId);
+      } catch (fehler) {
         this.beiFehler(gameId, fehler);
       }
     }

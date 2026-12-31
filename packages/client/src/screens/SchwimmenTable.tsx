@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { CardBack, CardFront } from '../CardFace';
 import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
 import { PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
@@ -44,7 +46,7 @@ export function SchwimmenTable({
   const v = view?.view ?? null;
 
   const nameOf = (seat: number): string =>
-    table?.seats.find((s) => s.seat === seat)?.displayName ?? `Bot ${seat + 1}`;
+    table?.seats.find((s) => s.seat === seat)?.displayName ?? tf('tisch.botNummer', { nummer: seat + 1 });
   const spielerName = (text: string, accountId: string | null | undefined): React.JSX.Element =>
     accountId ? (
       <button className="spielername" onClick={() => onShowProfile(accountId)}>
@@ -115,7 +117,7 @@ export function SchwimmenTable({
     return (
       <div className="doko">
         <img className="doko-bg" src={szeneBild(szene)} alt="" draggable={false} />
-        <Ladekreis text={error ?? 'Verbinde mit dem Boot …'} />
+        <Ladekreis text={error ?? t('schwimmen.verbinde')} />
       </div>
     );
   }
@@ -149,25 +151,25 @@ export function SchwimmenTable({
     } else setWahl(wahl?.seite === seite && wahl.index === index ? null : { seite, index });
   };
 
-  const leben = (l: number): string => (l < 0 ? 'raus' : l === 0 ? 'schwimmt' : `${l} ♥`);
+  const leben = (l: number): string => (l < 0 ? t('schwimmen.raus') : l === 0 ? t('schwimmen.schwimmt') : `${l} ♥`);
   let status: string;
   if (v.phase === 'geberwahl') {
     status = ichDran
-      ? 'Du gibst: Behalte deine drei Karten oder nimm blind die drei verdeckten.'
-      : `${nameOf(v.amZug ?? v.geber)} entscheidet sich für eine Hand …`;
-  } else if (ichDran) status = wahl ? 'Jetzt die Karte zum Tauschen antippen.' : 'Du bist dran: tausche, schiebe oder mach zu.';
-  else status = v.amZug !== null ? `${nameOf(v.amZug)} ist dran …` : '';
+      ? t('schwimmen.status.geberwahl')
+      : tf('schwimmen.status.geberwahlAndere', { name: nameOf(v.amZug ?? v.geber) });
+  } else if (ichDran) status = wahl ? t('schwimmen.status.antippen') : t('schwimmen.status.dran');
+  else status = v.amZug !== null ? tf('schwimmen.status.andere', { name: nameOf(v.amZug) }) : '';
 
   const lz = v.letzterZug;
   const ereignis =
     lz && lz.sitz !== ich && ereignisZeigen
       ? {
-          tausch: `${nameOf(lz.sitz)} tauscht eine Karte`,
-          alle: `${nameOf(lz.sitz)} tauscht alle drei`,
-          passen: `${nameOf(lz.sitz)} schiebt`,
-          klopfen: `${nameOf(lz.sitz)} macht zu!`,
-          geberwahl: `${nameOf(lz.sitz)} hat sich für eine Hand entschieden`,
-          frisch: 'Alle haben geschoben: drei neue Karten',
+          tausch: tf('schwimmen.ereignis.tausch', { name: nameOf(lz.sitz) }),
+          alle: tf('schwimmen.ereignis.alle', { name: nameOf(lz.sitz) }),
+          passen: tf('schwimmen.ereignis.passen', { name: nameOf(lz.sitz) }),
+          klopfen: tf('schwimmen.ereignis.klopfen', { name: nameOf(lz.sitz) }),
+          geberwahl: tf('schwimmen.ereignis.geberwahl', { name: nameOf(lz.sitz) }),
+          frisch: t('schwimmen.ereignis.frisch'),
         }[lz.art]
       : null;
 
@@ -176,11 +178,11 @@ export function SchwimmenTable({
       <KtRaum spiel="skat" />
 
       <header className="doko-top">
-        <button className="doko-icon" onClick={onLeave} aria-label="Zurück">
+        <button className="doko-icon" onClick={onLeave} aria-label={t('tisch.zurueck')}>
           ‹
         </button>
         <div className="doko-top-mid">
-          <strong>Schwimmen · Runde {v.runde}</strong>
+          <strong>{tf('schwimmen.kopf', { n: v.runde })}</strong>
           <span className="muted" role="status">
             {status}
           </span>
@@ -188,7 +190,7 @@ export function SchwimmenTable({
         <RegelKnopf onClick={() => setRegelnOffen(true)} />
       </header>
       {regelnOffen && (
-        <RegelBlattTisch titel="Schwimmen – Regeln" onClose={() => setRegelnOffen(false)}>
+        <RegelBlattTisch titel={t('schwimmen.regeln')} onClose={() => setRegelnOffen(false)}>
           <SchwimmenRegelwerk regeln={v.regeln} />
         </RegelBlattTisch>
       )}
@@ -219,7 +221,7 @@ export function SchwimmenTable({
               weg={raus || v.verlassen.includes(seat)}
               name={spielerName(nameOf(seat), accountId)}
               punkte={Math.max(0, v.leben[seat] ?? 0)}
-              band={<span className="mau-anzahl">{leben(v.leben[seat] ?? 0)}{v.klopfer === seat ? ' · hat zugemacht' : ''}</span>}
+              band={<span className="mau-anzahl">{leben(v.leben[seat] ?? 0)}{v.klopfer === seat ? ` · ${t('schwimmen.hatZugemacht')}` : ''}</span>}
               uhr={v.amZug === seat ? <TurnClock deadline={view.turnDeadline ?? null} /> : null}
               sagt={emotes[seat] ?? null}
               count={raus ? 0 : 3}
@@ -229,9 +231,9 @@ export function SchwimmenTable({
         })}
 
         <div className="mau-mitte sw-mitte" aria-live="polite">
-          <div className="mau-stapel-reihe" role="group" aria-label="Mitte">
+          <div className="mau-stapel-reihe" role="group" aria-label={t('schwimmen.mitte')}>
             {Array.from({ length: v.mitteVerdeckt }, (_, i) => (
-              <div key={`verdeckt-${i}`} className="pc mau-karte" aria-label="verdeckte Karte">
+              <div key={`verdeckt-${i}`} className="pc mau-karte" aria-label={t('partykiste.ui.verdeckteKarte')}>
                 <CardBack deck={deck} />
               </div>
             ))}
@@ -258,9 +260,9 @@ export function SchwimmenTable({
           <KtEigenesBild figur={figuren.get(ich) ?? 'basis'} aktiv={ichDran} />
         </span>
         <div className="doko-me-info">
-          <strong>{v.zuschauer ? nameOf(ich) : 'Du'}</strong>
+          <strong>{v.zuschauer ? nameOf(ich) : t('tisch.online.du')}</strong>
           <span className="muted">
-            {leben(v.leben[ich] ?? 0)} · {v.handPunkte} Punkte{v.klopfer === ich ? ' · zugemacht' : ''}
+            {leben(v.leben[ich] ?? 0)} · {tf('schwimmen.punkte', { n: v.handPunkte })}{v.klopfer === ich ? ` · ${t('schwimmen.zugemacht')}` : ''}
           </span>
         </div>
         {ichDran && <TurnClock deadline={view.turnDeadline ?? null} />}
@@ -268,17 +270,17 @@ export function SchwimmenTable({
 
       {ichDran && v.phase === 'geberwahl' && (
         <div className="mau-leiste">
-          <button className="primary" onClick={() => sende({ type: 'geberwahl', zweite: false })}>Diese Karten behalten</button>
-          <button onClick={() => sende({ type: 'geberwahl', zweite: true })}>Blind die verdeckten nehmen</button>
+          <button className="primary" onClick={() => sende({ type: 'geberwahl', zweite: false })}>{t('schwimmen.knopf.behalten')}</button>
+          <button onClick={() => sende({ type: 'geberwahl', zweite: true })}>{t('schwimmen.knopf.blind')}</button>
         </div>
       )}
       {darfTauschen && (
         <div className="mau-leiste">
-          <button onClick={() => sende({ type: 'alle' })}>Alle tauschen</button>
-          <button onClick={() => sende({ type: 'passen' })}>Schieben</button>
+          <button onClick={() => sende({ type: 'alle' })}>{t('schwimmen.knopf.alle')}</button>
+          <button onClick={() => sende({ type: 'passen' })}>{t('schwimmen.knopf.schieben')}</button>
           {v.kannKlopfen && (
             <button className="primary" onClick={() => sende({ type: 'klopfen' })}>
-              Zumachen
+              {t('schwimmen.knopf.zumachen')}
             </button>
           )}
         </div>
@@ -289,7 +291,7 @@ export function SchwimmenTable({
           Kaputt sah es nur aus, wenn eine Karte ohne Bild schmaler wurde; die
           Breite hängt deshalb am Knopf, nicht am Inhalt. */}
       {!v.zuschauer && (
-        <div className="sw-hand" role="group" aria-label="Deine Karten">
+        <div className="sw-hand" role="group" aria-label={t('schwimmen.deineKarten')}>
           {v.hand.map((k, i) => (
             <KartenKnopf
               key={k.id}
@@ -307,16 +309,16 @@ export function SchwimmenTable({
       {inWertung && v.wertung && !abrechnungWeg && (
         <div className="mau-abrechnung" role="dialog" aria-modal="true">
           <div className="mau-abrechnung-blatt">
-            <h2>Runde {v.wertung.runde}</h2>
+            <h2>{tf('schwimmen.runde', { n: v.wertung.runde })}</h2>
             <p className="mau-abrechnung-sieger">
-              {v.wertung.grund === 'einunddreissig' ? '31!' : v.wertung.grund === 'asse' ? 'Drei Asse!' : 'Aufgedeckt'}
-              {v.wertung.stechen && ' · Stechen'}
+              {v.wertung.grund === 'einunddreissig' ? '31!' : v.wertung.grund === 'asse' ? t('schwimmen.ende.asse') : t('schwimmen.ende.aufgedeckt')}
+              {v.wertung.stechen && ` · ${t('schwimmen.ende.stechen')}`}
             </p>
             <table className="mau-abrechnung-tabelle">
               <tbody>
                 {sitze.map((s) => (
                   <tr key={s} className={(v.wertung!.verluste[s] ?? 0) > 0 ? 'is-verlust' : undefined}>
-                    <th>{s === ich && !v.zuschauer ? 'Du' : nameOf(s)}</th>
+                    <th>{s === ich && !v.zuschauer ? t('tisch.online.du') : nameOf(s)}</th>
                     <td className="mau-reste">
                       {(v.wertung!.haende[s] ?? []).map((k) => (
                         <span key={k.id} className="pc mau-rest">
@@ -341,10 +343,10 @@ export function SchwimmenTable({
                   setAbrechnungWeg(true);
                 }}
               >
-                Weiter <TurnClock deadline={view.interludeDeadline ?? null} />
+                {t('schwimmen.knopf.weiter')} <TurnClock deadline={view.interludeDeadline ?? null} />
               </button>
             ) : (
-              <p className="muted">Warte auf die anderen …</p>
+              <p className="muted">{t('schwimmen.warte')}</p>
             )}
           </div>
         </div>

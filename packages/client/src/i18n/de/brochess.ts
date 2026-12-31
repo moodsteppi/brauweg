@@ -152,7 +152,6 @@ export default {
   'brochess.modi.nebel.satz': 'Du siehst nur deine Figuren und die Felder, die sie erreichen. Wer den König schlägt, gewinnt.',
   'brochess.modi.nebel.hinweis': 'Jeder sieht nur Felder mit eigenen Figuren und Felder, auf die eine eigene Figur ziehen oder schlagen könnte – alles andere liegt im Nebel, auch die Züge des Gegners dort. Es gibt kein Schach: Den König darfst du im Schach stehen lassen oder hineinziehen, und gewonnen hat, wer den König schlägt. Die Rochade geht auch durch angegriffene Felder, en passant und Umwandlung wie gewohnt. Zuschauer sehen während der Partie nur, was beide Seiten sehen; am Ende wird alles aufgedeckt.',
   'brochess.spielart.hinweis': 'Vor dem ersten Zug wählt jeder heimlich eine eigene Figur außer dem König. Sie darf zusätzlich wie eine Dame ziehen – erst dann sieht der Gegner, welche es war.',
-  'brochess.spielart.regelTitel': 'Schach durch die verdeckte Dame',
   'brochess.spielart.regelAria': 'Regel',
   'brochess.spielart.vorgabe': 'Vorgabe',
 } satisfies Woerterbuch;

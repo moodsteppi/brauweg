@@ -26,6 +26,8 @@ export interface ManufakturRoutenDeps {
   readonly requireAccount: (request: FastifyRequest) => Promise<string>;
   readonly limitSchreiben: Grenze;
   readonly limitAllgemein: Grenze;
+  /** Umfang `kisten`: Boost-Karten (Schub, Münz-Boost) wirken nur damit. */
+  readonly boostsAn?: boolean;
 }
 
 const ziel = z.discriminatedUnion('art', [
@@ -61,7 +63,7 @@ const aktion = z.discriminatedUnion('typ', [
 export function manufakturRouten(app: FastifyInstance, deps: ManufakturRoutenDeps): void {
   app.get('/api/manufaktur', { config: { rateLimit: deps.limitAllgemein } }, async (request, reply) => {
     const accountId = await deps.requireAccount(request);
-    return reply.send(await manufakturHeute(deps.db, accountId));
+    return reply.send(await manufakturHeute(deps.db, accountId, new Date(), deps.boostsAn ?? true));
   });
 
   // Eigene, grosszuegige Grenze: Ohne Meister ist jeder Zyklus ein Tipp, und
@@ -74,7 +76,7 @@ export function manufakturRouten(app: FastifyInstance, deps: ManufakturRoutenDep
       // `bei`: wann getippt wurde — der Dienst nimmt es nur mit kleiner Nachsicht an.
       const bei = z.object({ bei: z.number().finite().optional() }).parse(request.body ?? {}).bei;
       const geprueft = aktion.parse(request.body ?? {});
-      const antwort = await manufakturAktion(deps.db, accountId, geprueft, new Date(), bei);
+      const antwort = await manufakturAktion(deps.db, accountId, geprueft, new Date(), bei, deps.boostsAn ?? true);
       // `typ` ist eines der Literale oben, also ein festes Verzeichnis (statistik.ts).
       zaehleFuer(accountId, 'manufaktur_aktion', { modus: geprueft.typ });
       return reply.send(antwort);

@@ -302,3 +302,15 @@ test('Die Dauer des Servers liegt zwischen 10 und 20 Sekunden', () => {
     assert.ok(d >= 10_000 && d <= 20_000, `außerhalb: ${d}`);
   }
 });
+
+test('Der Suchstand nennt den Regelsatz des Fensters — auch dem, der mit einem anderen kam (08.12.2026, Kart-Vorladen)', () => {
+  const { schlange } = aufbau();
+  const erster = { strecke: 'bergwerk', variante: 'zufall' };
+  schlange.betritt('kart', 'anna', erster);
+  // Bert würfelte eine andere Strecke, landet aber im selben Topf (gleiche Spielart) — gefahren wird Annas.
+  schlange.betritt('kart', 'bert', { strecke: 'burghof', variante: 'zufall' });
+  assert.deepEqual(schlange.stand('kart', 'anna').config, erster);
+  assert.deepEqual(schlange.stand('kart', 'bert').config, erster, 'Bert lädt die Strecke vor, die er wirklich fährt');
+  assert.equal('config' in NIEMAND, false);
+  assert.equal(schlange.stand('kart', 'cara').config, undefined, 'wer nicht sucht, bekommt keinen Regelsatz');
+});

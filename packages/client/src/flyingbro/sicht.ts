@@ -14,6 +14,8 @@ import type { Hilfsmittel, MeilenErgebnis, MuenzErgebnis, Sterne } from '@brauwe
 export interface FlyingbroLevelStand {
   sterne: number;
   bestpunkte: number;
+  /** Der Bestwert wurde mit einem Boost erspielt (Zeichen in der Liste). */
+  boost?: string | null;
 }
 
 export interface FlyingbroAnsicht {
@@ -30,7 +32,7 @@ export interface FlyingbroAnsicht {
     wiederholungen: number;
     restWiederholungen: number;
   };
-  offenerStart: { levelId: string; hilfsmittel: string[] } | null;
+  offenerStart: { levelId: string; hilfsmittel: string[]; boost?: string | null } | null;
 }
 
 export interface FlyingbroStartAntwort {
@@ -38,6 +40,8 @@ export interface FlyingbroStartAntwort {
   start: number;
   hilfsmittel: Hilfsmittel[];
   vorrat: Record<Hilfsmittel, number>;
+  /** „zweites-leben", wenn dieser Flug die Karte bekommen hat; sonst null. */
+  boost?: string | null;
 }
 
 export interface FlyingbroErgebnisAntwort {

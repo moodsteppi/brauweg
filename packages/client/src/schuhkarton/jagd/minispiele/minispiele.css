@@ -1,0 +1,80 @@
+/* Minispiele des Alien. Alles heißt skm-…, damit sich nichts mit der Anzeige (skj-…) oder dem Rahmen trifft. */
+
+/* ------------------------------------------------ Über dem Haus */
+/* Durchsichtig und so groß wie das Bild: Was kaputt ist, steht als Modell im Haus (werkfeld/). Hier liegen nur der Finger und die schmale Leiste. */
+.skm { position: absolute; inset: 0; z-index: 20; overflow: hidden; }
+/* Die Kamera fliegt noch (anflug.ts): Die Leiste beginnt erst, wenn sie vor dem Kaputten steht, auch mitten im Spiel. */
+.skm[data-zu] { visibility: hidden; pointer-events: none; }
+.skm[data-stufe='kommt'] { pointer-events: none; }
+.skm-leiste { position: absolute; inset: 0; pointer-events: none; animation: skm-blende 0.25s linear var(--skm-ab, 0s) both; }
+/* Das Ergebnis liest man, während die Kamera schon heimfliegt; vor der Ankunft ist es weg. */
+.skm[data-stufe='kommt'] .skm-leiste { animation: skm-ausblenden 0.2s linear calc(var(--skm-seit) + 0.95s) both; }
+/* Weggehen: quer in der Ecke neben dem Feld, hochkant darunter. Kommt erst, wenn die Regeln es erlauben (1,5 s). */
+.sk .skm-weg, .sk .skm-weg:hover {
+  position: absolute; right: calc(var(--rechts) + 7px); top: calc(var(--oben) + 7px); z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte);
+  font-size: 15px; font-weight: 900; line-height: 1; touch-action: none; pointer-events: auto; animation: skm-darf 0.2s linear calc(var(--skm-seit) + 1.5s) both;
+}
+/* Einen Ausgang zumachen kann man gleich wieder lassen: Die Waffe bleibt ja in der Hand. */
+.sk .skm-weg[data-gleich] { animation-delay: var(--skm-ab, 0s); }
+.skm-weg::after { content: ''; position: absolute; inset: -8px; }
+.skm-weg b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sk .skm-weg .skj-bild { width: 20px; height: 20px; stroke-width: 7; }
+@media (max-aspect-ratio: 1/1) {
+  .sk .skm-weg, .sk .skm-weg:hover { inset: auto auto calc(var(--unten) + 9px) 50%; translate: -50% 0; display: flex; align-items: center; gap: 7px; width: auto; height: 38px; padding: 0 15px 0 11px; border-radius: 99px; }
+  .skm-weg b { position: static; width: auto; height: auto; clip-path: none; }
+  .sk .skm-weg .skj-bild { width: 14px; height: 14px; }
+}
+
+.skm-finger { position: absolute; inset: 0; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* Tasten zeigt nur, wer eine Maus oder einen Controller hat. */
+.sk .skm-glas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; stroke: none; stroke-width: 0; stroke-linecap: butt; }
+
+/* ------------------------------------------------ Satz, Punkte, Zeit */
+.sk .skm-kopf {
+  position: absolute; top: calc(var(--oben) + 5px); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 14px; min-height: 42px; padding: 3px 18px 10px; border: 3px solid var(--tinte);
+  border-radius: 14px; background: var(--creme); box-shadow: 0 4px 0 #2d2a3233; overflow: hidden; white-space: nowrap; pointer-events: none;
+}
+.sk .skm-kopf p { font-size: 20px; font-weight: 900; line-height: 1.1; }
+.skm-kopf small { display: block; font-size: 13px; font-weight: 800; line-height: 1.1; color: #8f3526; }
+.skm-kopf[data-fertig] p { animation: skm-hupf 0.4s ease-out; }
+.sk .skm-kopf[data-fertig] { background: #d5ebc2; }
+.skm-punkte { display: flex; gap: 5px; }
+.skm-punkte i { width: 15px; height: 15px; border: 2.5px solid var(--tinte); border-radius: 50%; background: #fff; }
+.skm-punkte i[data-an] { background: #6fae4e; animation: skm-punkt 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.skm-zeit { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: #e3d6b8; }
+.skm-zeit i { display: block; height: 100%; background: var(--blaugrau); transform-origin: left; }
+.skm-zeit i[data-laeuft] { animation: skm-ablauf 16s linear var(--skm-seit) both; }
+.skm-zeit i[data-steht] { animation-play-state: paused; }
+/* Der Ruf, wenn etwas danebenging (oberflaeche/Patzer.tsx): unter dem Satz. Er vergeht mit der Sperre nach dem Fehler; so lange gibt es nichts zu tun, was er verdecken könnte. */
+.skm .skj-patzer { bottom: auto; top: calc(var(--oben) + 58px); z-index: 3; padding: 5px 20px 7px; font-size: clamp(30px, 9vmin, 52px); line-height: 1.1; }
+@media (min-height: 620px) and (min-width: 1000px) {
+  .skm .skj-patzer { top: calc(var(--oben) + 104px); }
+  .sk .skm-kopf { top: calc(var(--oben) + 18px); min-height: 62px; padding: 6px 28px 16px; gap: 22px; border-radius: 20px; }
+  .sk .skm-kopf p { font-size: 30px; }
+  .skm-kopf small { font-size: 18px; }
+  .skm-punkte { gap: 8px; }
+  .skm-punkte i { width: 22px; height: 22px; border-width: 3px; }
+  .skm-zeit { height: 9px; }
+}
+/* Hochkant ist oben Platz, aber wenig Breite: der Satz über den Punkten. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .sk .skm-kopf { flex-direction: column; gap: 6px; padding: 8px 20px 16px; text-align: center; }
+  .sk .skm-kopf p { font-size: min(20px, 5.4vw); }
+  .skm .skj-patzer { top: calc(var(--oben) + 96px); }
+}
+
+/* ------------------------------------------------ Gut und falsch */
+.skm-warnrand { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 9px var(--terrakotta), inset 0 0 70px #c2604fcc; opacity: 0; transition: opacity 0.25s; }
+.skm-warnrand[data-an] { opacity: 1; transition: none; }
+
+@keyframes skm-ablauf { 0% { transform: scaleX(1); } 70% { background: var(--blaugrau); } 78% { background: var(--terrakotta); } 100% { transform: scaleX(0); background: var(--terrakotta); } }
+@keyframes skm-blende { from { opacity: 0; } to { opacity: 1; } }
+@keyframes skm-ausblenden { to { opacity: 0; } }
+@keyframes skm-darf { from { visibility: hidden; opacity: 0; } to { visibility: visible; opacity: 1; } }
+@keyframes skm-hupf { 40% { transform: scale(1.18) rotate(-2deg); } }
+@keyframes skm-punkt { from { transform: scale(0.2); } }
+
+/* Weniger Bewegung: Was im Werkfeld ruckt und springt, lassen die Spiele selbst weg. */
+@media (prefers-reduced-motion: reduce) {
+  .skm-kopf[data-fertig] p, .skm-punkte i[data-an] { animation: none; }
+}

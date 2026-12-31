@@ -22,3 +22,12 @@ export function merkeKalenderGesehen(tag: number): void {
     /* ohne Speicher: nichts zu merken */
   }
 }
+
+/** Fuer den Probetag (kalender-probe.ts): fest setzen, auch zurueck. */
+export function setzeKalenderGesehen(tag: number): void {
+  try {
+    window.localStorage.setItem(SCHLUESSEL, String(Math.max(0, tag)));
+  } catch {
+    /* ohne Speicher: nichts zu merken */
+  }
+}

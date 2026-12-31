@@ -62,6 +62,25 @@ export const SPIELART_BILDER_VORHANDEN: ReadonlySet<string> = new Set<string>([
   'kart-zufall',
   'kart-burghof',
   'kart-wolkeninsel',
+  // 07.12.2026: Piratenbucht, im selben Stil gemalt (Original: entwuerfe/kartrennen/roh/spielart-piratenbucht.png).
+  'kart-piratenbucht',
+  // 07.12.2026: Bergwerk, ebenso (Original: entwuerfe/kartrennen/roh/spielart-bergwerk.png).
+  'kart-bergwerk',
+  'kart-burgnacht',
+  'kart-cup-bro',
+  // 08.12.2026: Sofies Bauernhof, im selben Stil gemalt (Original: entwuerfe/kartrennen/roh/spielart-sofie2.png, Ferkel statt Fußballtor).
+  'kart-sofie',
+  // 09.12.2026: Weihnachtsmarkt (Cup 2), im selben Stil gemalt (Original: entwuerfe/kartrennen/roh/markt-spielart.png).
+  'kart-weihnachtsmarkt',
+  // 09.12.2026: Stern-Cup, Geschwister des Bro-Cup-Wappens (Original: entwuerfe/kartrennen/roh/cup-stern.png).
+  'kart-cup-stern',
+  // 12.12.2026: Zufallscup, das Bro-Cup-Wappen in Lila mit dem Fragewürfel aus „Zufall“ — abgeleitet, nicht neu gemalt.
+  'kart-cup-zufall',
+  // 09.12.2026: Eisberg-Gletscher (dritte Strecke im Stern-Cup), im selben Stil gemalt
+  // (Original: entwuerfe/kartrennen/roh/eis/eis-spielart.png).
+  'kart-eisberg',
+  // 09.12.2026: Göttingen (vierte Strecke im Stern-Cup), Gänseliesel am Markt im selben Stil (Original: entwuerfe/kartrennen/goettingen/bild/spielart.png).
+  'kart-goettingen',
 ]);
 
 /** Das Bild einer Spielart, oder null — dann zeichnet die Karte das Banner. */

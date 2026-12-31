@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { setzeSprachwahl } from '../../i18n';
 import type { SeatInfo } from '../../protocol';
 import { Runde } from './Runden';
-import { MINISPIEL_NAME, type PartyMinispiel, type PartyMinispielSicht, type PartykisteSicht } from './sicht';
+import { MINISPIEL_NAME, type KoenigsbecherSicht, type PartyGezogeneKarte, type PartyMinispiel, type PartyMinispielSicht, type PartykisteSicht } from './sicht';
 
 /*
  * Die drei mit Uhr am Bildschirm (23.09.2026). Die Uhr selbst prueft der
@@ -126,6 +127,50 @@ describe('10 Sekunden', () => {
 });
 
 describe('Koenigsbecher', () => {
+  afterEach(() => setzeSprachwahl('de'));
+
+  const becher = (teil: Partial<KoenigsbecherSicht>): KoenigsbecherSicht => ({
+    art: 'koenigsbecher',
+    amZug: 2,
+    kartenJeSitz: 2,
+    gezogen: [1, 1, 1, 0],
+    restKarten: 49,
+    letzte: null,
+    wahlOffen: false,
+    hand: null,
+    kassiert: [0, 0, 0, 0],
+    becher: 0,
+    koenigSitz: -1,
+    neueRegel: null,
+    offeneKarte: null,
+    flasche: [],
+    gelegt: 3,
+    sturz: null,
+    ...teil,
+  });
+
+  it('die Regel der Karte steht in der Sprache des Geräts, eine unbekannte mit den Worten des Servers', () => {
+    const vier: PartyGezogeneKarte = {
+      sitz: 1,
+      karte: { rang: 4, farbe: 0 },
+      kartenId: 'kb04',
+      folge: 'voriger',
+      ziele: [0],
+      titel: 'Voriger',
+      text: 'Wer vor dir dran war, kassiert.',
+    };
+    const zeige = (letzte: PartyGezogeneKarte): React.JSX.Element => (
+      <Runde sicht={sicht('koenigsbecher', becher({ letzte }), { amZug: 2 })} sitze={SITZE} sende={() => {}} />
+    );
+    setzeSprachwahl('en');
+    const { rerender } = render(zeige(vier));
+    expect(screen.getByText('Previous player')).toBeTruthy();
+    expect(screen.getByText('Whoever went before you takes the hit.')).toBeTruthy();
+    rerender(zeige({ ...vier, kartenId: 'kb99', titel: 'Neue Karte', text: 'Noch unbekannt.' }));
+    expect(screen.getByText('Neue Karte')).toBeTruthy();
+    expect(screen.getByText('Noch unbekannt.')).toBeTruthy();
+  });
+
   it('„Hand hoch" darf jeder tippen, auch wer nicht am Zug ist', () => {
     const sende = vi.fn();
     render(
@@ -166,5 +211,29 @@ describe('Koenigsbecher', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Hand hoch/ }));
     expect(sende).toHaveBeenCalledWith({ art: 'hochzeigen' });
+  });
+
+  it('kippt der Stapel um, wird ohne Alkohol kassiert statt getrunken', () => {
+    const FAELLE = [
+      { trinkmodus: true, sitz: 0, satz: 'Umgekippt! Du trinkst - 3 Schlücke' },
+      { trinkmodus: true, sitz: 1, satz: 'Umgekippt! Jan trinkt - 3 Schlücke' },
+      { trinkmodus: false, sitz: 0, satz: 'Umgekippt! Du kassierst - 3 Strafpunkte' },
+      { trinkmodus: false, sitz: 1, satz: 'Umgekippt! Jan kassiert - 3 Strafpunkte' },
+    ];
+    for (const { trinkmodus, sitz, satz } of FAELLE) {
+      const { unmount } = render(
+        <Runde
+          sicht={sicht(
+            'koenigsbecher',
+            becher({ sturz: { sitz, karten: 3, strich: 3, kassiert: 3, versatz: [0, 0.1, 0.2], nr: 3 } }),
+            { trinkmodus, amZug: 2 },
+          )}
+          sitze={SITZE}
+          sende={() => {}}
+        />,
+      );
+      expect(screen.getByText(satz)).toBeTruthy();
+      unmount();
+    }
   });
 });

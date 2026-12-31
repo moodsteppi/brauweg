@@ -51,11 +51,44 @@
  * Nur fuer Tests und Bildschirmfotos — auf keiner echten Ausgabe setzen.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 /**
  * Solo-Spiele des Umfangs (src/umfang.ts), die der Kalender wie Spiele
  * behandelt: in der App erst mit ihrem Tuerchen. Alles andere in FUNKTIONEN
  * ist kein Spiel und bleibt, wie `UMFANG` es sagt.
  */
+/*
+ * Probetag (Tom, 10.12.2026): Fuer Aufnahmen will man auf Staging jedes
+ * Tuerchen einmal als „heute" sehen, und zwar je Geraet — zwei Leute nehmen
+ * gleichzeitig verschiedene Tage auf, `UMFANG_KALENDER_HEUTE` gilt aber fuer
+ * alle. Der Tag haengt deshalb an der laufenden Anfrage (Kopfzeile
+ * `x-kalender-probe`, gesetzt in http/app.ts) und nie an der Produktion:
+ * Dort fuellt niemand diesen Speicher, `heute()` liest dann das Datum.
+ */
+export const kalenderProbe = new AsyncLocalStorage<number>();
+
+/**
+ * Der Probetag je Konto, fuer alles, was ausserhalb einer Anfrage laeuft —
+ * der Sieg am Tisch kommt ueber die Laufzeit, nicht ueber HTTP. Gemerkt beim
+ * Abruf des Kalenders; nach einem Neustart des Servers leer, bis die App den
+ * Kalender wieder holt (das tut sie bei jedem Start).
+ */
+export const probeKonten = new Map<string, number>();
+
+/** Die Kopfzeile lesen: 1 bis `LETZTER_TAG`, sonst nichts. */
+export function probeTagAus(roh: unknown): number | undefined {
+  if (typeof roh !== 'string' || !/^\d{1,2}$/.test(roh.trim())) return undefined;
+  const tag = Number(roh.trim());
+  return tag >= 1 && tag <= 31 ? tag : undefined;
+}
+
+/** `f` so ausfuehren, als waere fuer dieses Konto sein Probetag „heute". */
+export function mitProbeTag<T>(accountId: string, f: () => T): T {
+  const tag = probeKonten.get(accountId);
+  return tag === undefined ? f() : kalenderProbe.run(tag, f);
+}
+
 export const SPIEL_FUNKTIONEN: readonly string[] = [
   'kartenmanufaktur',
   'browort',
@@ -182,9 +215,14 @@ export function kalenderAusUmgebung(
   const fest = (heuteRoh ?? '').trim();
   const festDatum = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fest);
   if (fest && !festDatum) fehler.push(`UMFANG_KALENDER_HEUTE=${fest} (erwartet JJJJ-MM-TT)`);
-  const heute = festDatum
+  const echt = festDatum
     ? () => ({ jahr: Number(festDatum[1]), monat: Number(festDatum[2]), tag: Number(festDatum[3]) })
     : () => berlinerDatum(uhr());
+  // Der Probetag der laufenden Anfrage geht vor (nur ausserhalb der Produktion gefuellt).
+  const heute = (): KalenderDatum => {
+    const probe = kalenderProbe.getStore();
+    return probe === undefined ? echt() : { jahr: KALENDER_JAHR, monat: 12, tag: probe };
+  };
   return { kalender: { tueren, heute }, fehler };
 }
 

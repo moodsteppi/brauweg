@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { t } from "../i18n";
+import { tf } from "../i18n/einsetzen";
 import type { Stand } from "./sicht";
 const farben = ["#4af2dc", "#ffcf63", "#bf9cff", "#ff8da4"];
-const emotes = { hallo: "Hallo", haha: "Haha", ups: "Ups", jubel: "Jubel" };
-const items: Record<string, string> = {
-  anker: "Eisanker",
-  schneeball: "Schneeball",
-  wind: "Windstoß",
-};
+/** Kennungen wie auf dem Server; die Namen stehen unter `iceclash.emote.*`. */
+const emotes = ["hallo", "haha", "ups", "jubel"];
 type Punkt = { x: number; y: number };
 export function EisArena({
   stand,
@@ -36,6 +34,8 @@ export function EisArena({
       : entwurf.zug === stand.zug
         ? entwurf
         : (stand.plan ?? { x: 0, y: 0, item: false });
+  // `warnung` gilt für den angekündigten Zug; in der Pause danach bricht nichts mehr.
+  const bricht = stand.warnung && stand.phase !== "pause";
   const offen =
     stand.phase === "planung" && ich?.lebt && !stand.plan?.fest && verbunden;
   const planRef = useRef(plan);
@@ -161,13 +161,13 @@ export function EisArena({
             key={p.id}
             style={{ borderColor: farben[i], opacity: p.lebt ? 1 : 0.5 }}
           >
-            {p.id === stand.ich ? "Du" : p.name}
+            {p.id === stand.ich ? t('iceclash.arena.du') : p.name}
             <b>
               {"♛".repeat(p.siege)}
               {"○".repeat(Math.max(0, 3 - p.siege))}
             </b>
             {stand.phase === "planung" && p.lebt && (
-              <small>{p.geplant ? "✓ bereit" : "plant"}</small>
+              <small>{p.geplant ? t('iceclash.arena.geplant') : t('iceclash.arena.plant')}</small>
             )}
           </span>
         ))}
@@ -176,7 +176,7 @@ export function EisArena({
         <svg
           ref={svg}
           viewBox={`${kamera.x - w / 2} ${kamera.y - h / 2} ${w} ${h}`}
-          aria-label="Eisarena: Richtung mit einem Finger zeichnen, mit zwei Fingern zoomen"
+          aria-label={t('iceclash.arena.feld')}
           onPointerDown={runter}
           onPointerMove={bewegen}
           onPointerUp={hoch}
@@ -232,7 +232,7 @@ export function EisArena({
             stroke="#d4fdff"
             strokeWidth="4"
           />
-          {stand.warnung && (
+          {bricht && (
             <circle
               r={Math.max(0, stand.radius - 35)}
               fill="none"
@@ -310,11 +310,11 @@ export function EisArena({
                     paintOrder="stroke"
                     fontSize="13"
                   >
-                    {p.id === stand.ich ? "Du" : p.name}
+                    {p.id === stand.ich ? t('iceclash.arena.du') : p.name}
                   </text>
                 </>
               )}
-              {p.emote && p.emote in emotes && (
+              {emotes.includes(p.emote) && (
                 <image
                   className="ice-emoteblase"
                   href={`/ice-clash/emotes/${p.emote}.webp`}
@@ -356,7 +356,7 @@ export function EisArena({
       </div>
       <div className="ice-zoom">
         <button
-          aria-label="Vergrößern"
+          aria-label={t('iceclash.arena.groesser')}
           onClick={() =>
             setKamera((k) => ({ ...k, zoom: Math.min(3, k.zoom + 0.25) }))
           }
@@ -364,13 +364,13 @@ export function EisArena({
           +
         </button>
         <button
-          aria-label="Ganze Arena anzeigen"
+          aria-label={t('iceclash.arena.ganz')}
           onClick={() => setKamera({ x: 0, y: 0, zoom: 1 })}
         >
           ⤢
         </button>
         <button
-          aria-label="Verkleinern"
+          aria-label={t('iceclash.arena.kleiner')}
           onClick={() =>
             setKamera((k) => ({ ...k, zoom: Math.max(1, k.zoom - 0.25) }))
           }
@@ -381,10 +381,10 @@ export function EisArena({
       <div className="ice-emotes">
         {menue && (
           <div className="ice-emotewahl">
-            {Object.entries(emotes).map(([id, titel]) => (
+            {emotes.map((id) => (
               <button
                 key={id}
-                aria-label={`Emote ${titel}`}
+                aria-label={tf('iceclash.arena.emote', { emote: t(`iceclash.emote.${id}`) })}
                 disabled={!verbunden}
                 onClick={() => {
                   senden({ art: "emote", emote: id });
@@ -392,14 +392,14 @@ export function EisArena({
                 }}
               >
                 <img src={`/ice-clash/emotes/${id}.webp`} alt="" />
-                <small>{titel}</small>
+                <small>{t(`iceclash.emote.${id}`)}</small>
               </button>
             ))}
           </div>
         )}
         <button
           className="ice-emoteoeffner"
-          aria-label="Emotes"
+          aria-label={t('iceclash.arena.emotes')}
           aria-expanded={menue}
           onClick={() => setMenue(!menue)}
         >
@@ -409,32 +409,37 @@ export function EisArena({
       <div className="ice-planleiste">
         <div className="ice-zugkopf">
           <span>
-            RUNDE {stand.runde} · ZUG {stand.zug}
+            {tf('iceclash.arena.zugkopf', {
+              runde: stand.runde,
+              zug: stand.zug,
+            })}
           </span>
           <b>
             {stand.phase === "planung"
               ? `${Math.ceil(stand.zeit)} s`
               : stand.phase === "gleiten"
-                ? "Alle gleiten"
-                : "Rundenende"}
+                ? t('iceclash.arena.gleiten')
+                : t('iceclash.arena.rundenende')}
           </b>
         </div>
         {!verbunden ? (
-          <p role="status">Verbindung wird wiederhergestellt…</p>
+          <p role="status">{t('iceclash.arena.getrennt')}</p>
         ) : stand.phase === "pause" ? (
           <h2>
-            {stand.spieler.find((p) => p.id === stand.gewinner)?.name ??
-              "Niemand"}{" "}
-            gewinnt diese Runde
+            {tf('iceclash.arena.gewinnt', {
+              name:
+                stand.spieler.find((p) => p.id === stand.gewinner)?.name ??
+                t('iceclash.arena.niemand'),
+            })}
           </h2>
         ) : !ich?.lebt ? (
-          <p>Du schaust zu. Nächste Runde bist du wieder dabei.</p>
+          <p>{t('iceclash.arena.zuschauen')}</p>
         ) : stand.phase === "planung" ? (
           <>
             <p>
               {stand.plan?.fest
-                ? "Dein Zug ist festgelegt. Gleich geht’s los!"
-                : "Wische deine Richtung. Länger = stärker."}
+                ? t('iceclash.arena.gleichGehtsLos')
+                : t('iceclash.arena.wischen')}
             </p>
             {ich.item && (
               <button
@@ -448,7 +453,7 @@ export function EisArena({
                 }}
               >
                 {plan.item ? "✓ " : ""}
-                {items[ich.item]} mit diesem Zug einsetzen
+                {tf('iceclash.arena.item', { item: t(`iceclash.item.${ich.item}`) })}
               </button>
             )}
             <button
@@ -457,18 +462,18 @@ export function EisArena({
               onClick={() => speichern(plan, true)}
             >
               {stand.plan?.fest
-                ? "Festgelegt ✓"
+                ? t('iceclash.arena.festgelegt')
                 : Math.hypot(plan.x, plan.y) < 0.03
-                  ? "Stehen bleiben & festlegen"
-                  : "Richtung festlegen"}
+                  ? t('iceclash.arena.stehenBleiben')
+                  : t('iceclash.arena.festlegen')}
             </button>
           </>
         ) : (
-          <p>Alle Züge werden gleichzeitig ausgeführt.</p>
+          <p>{t('iceclash.arena.gleichzeitig')}</p>
         )}
-        {stand.warnung && (
+        {bricht && (
           <small className="ice-eiswarnung">
-            Nach diesem Zug bricht der markierte Eisrand ab.
+            {t('iceclash.arena.warnung')}
           </small>
         )}
       </div>

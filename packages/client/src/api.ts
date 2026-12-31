@@ -20,8 +20,54 @@ import type { ManufakturAktion, ManufakturAntwort } from './manufaktur/sicht';
 import type { Kopfzeile as BrosiedlerKopf } from './minispiele/brosiedler/oberflaeche/speicher';
 import type { FlyingbroAnsicht, FlyingbroErgebnisAntwort, FlyingbroMeldung, FlyingbroStartAntwort } from './flyingbro/sicht';
 import { apiBase, inApp, sessionToken, setSessionToken } from './laufzeit';
+import { probeKopf } from './startseite/kalender-probe';
 import { herkunft } from './herkunft';
-import { setzeKalenderFrei, setzeUmfang } from './umfang';
+import type { Quelle } from './herkunft-topf';
+import type { CupStand, CupVerlauf } from './cup/sicht';
+
+/** Die Trichterschritte (Server: TRICHTER_SCHRITTE in http/statistik-routen.ts). */
+export type TrichterSchritt =
+  | 'anmeldung_gezeigt'
+  | 'gast_gewaehlt'
+  | 'registrieren_gewaehlt'
+  | 'anbieter_gewaehlt'
+  | 'anbieter_nachfrage'
+  | 'registriert'
+  | 'hub_erreicht'
+  | 'spiel_geoeffnet'
+  | 'am_tisch';
+
+export interface AnalyseSitzungKurz {
+  sitzung: string;
+  geraet: string;
+  beginn: string;
+  ende: string;
+  ereignisse: number;
+  klicks: number;
+  plattform: string;
+  quelle: string | null;
+  angemeldet: boolean;
+  klicksBisSpiel: number | null;
+  sekundenBisSpiel: number | null;
+  schritte: string[];
+}
+
+export interface AnalyseUebersichtAntwort {
+  stufe1: { von: string; werte: Record<string, Record<string, number>> };
+  stufe2: {
+    tage: number;
+    sitzungen: number;
+    geraete: number;
+    mitSpiel: number;
+    klicksBisSpielMedian: number | null;
+    sekundenBisSpielMedian: number | null;
+    knoepfe: { name: string; anzahl: number }[];
+    ansichten: { name: string; anzahl: number }[];
+    letzte: AnalyseSitzungKurz[];
+  };
+}
+import { gibtEsHier, setzeKalenderFrei, setzeNichtHier, setzeUmfang } from './umfang';
+import { appZaehmt, jugendfrei, spielartErlaubt } from './app-inhalt';
 
 export class ApiError extends Error {
   constructor(
@@ -48,6 +94,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       // beitreten, verlassen, abmelden, abstimmen.
       ...(init.body ? { 'content-type': 'application/json' } : {}),
       ...(token ? { authorization: `Bearer ${token}` } : {}),
+      // Probetag des Kalenders, nur gegen Staging (startseite/kalender-probe.ts).
+      ...probeKopf(),
       ...init.headers,
     },
   });
@@ -71,11 +119,25 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined });
 
-const bauAnfrage = async <T>(path: string, body?: unknown): Promise<T> => {
+/**
+ * Der Rumpf einer Anfrage, die ein Konto anlegt — samt Werbelink-Kennung,
+ * falls dieser Seitenaufruf ueber eine kam (herkunft.ts). Ohne Kennung bleibt
+ * das Feld ganz weg, wie vor dem Werbetest.
+ */
+function mitHerkunft<T extends object>(rumpf: T): T & { herkunft?: string } {
+  const kennung = herkunft();
+  return kennung ? { ...rumpf, herkunft: kennung } : rumpf;
+}
+
+/** Gibt nach 8 Sekunden ohne Antwort auf. Sonst bliebe der Knopf dahinter gesperrt, und es stünde kein Grund da. */
+const mitFrist = async <T>(path: string, init: RequestInit): Promise<T> => {
   const abbruch = new AbortController(), timer = setTimeout(() => abbruch.abort(), 8000);
-  try { return await request<T>(path, { signal: abbruch.signal, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) }); }
+  try { return await request<T>(path, { ...init, signal: abbruch.signal }); }
   finally { clearTimeout(timer); }
 };
+
+const bauAnfrage = <T>(path: string, body?: unknown): Promise<T> =>
+  mitFrist<T>(path, body ? { method: 'POST', body: JSON.stringify(body) } : {});
 
 const patch = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
@@ -147,6 +209,13 @@ export interface Suchstand {
    * der Zeit davor schickt es nicht, und `suchende` zaehlt dann weiter allein.
    */
   wartende: { id: string; name: string; bildUrl: string | null }[];
+  /**
+   * Der Regelsatz des Fensters, in dem man steht (seit dem 08.12.2026) — bei
+   * einem fremden Fenster dessen, nicht der eigene. Beim Kartrennen steht darin
+   * schon die echte Strecke, auch bei „Zufall“ (server/src/suche/vorentscheid.ts),
+   * und die Geräte laden sie vor. Fehlt bei älterem Server und im Tischbau.
+   */
+  config?: unknown;
 }
 
 export interface ActiveTable {
@@ -157,6 +226,8 @@ export interface ActiveTable {
   visibility: string;
   maxRounds: number;
   seats: number;
+  /** Zaehlt fuer die Rangliste; nur dann droht beim Verlassen −10. Fehlt bei aelteren Servern. */
+  gewertet?: boolean;
 }
 
 /**
@@ -198,7 +269,7 @@ export interface Me {
   gast: boolean;
   /**
    * Womit die Kontoloeschung bestaetigt wird: Passwort, Code per Mail (Konto
-   * nur ueber Google/Apple) oder beim Gast das Wort LÖSCHEN. Fehlt es (aelterer
+   * nur ueber Google/Apple) oder beim Gast das Wort LÖSCHEN (oder DELETE). Fehlt es (aelterer
    * Server), gilt das Passwort wie bisher.
    */
   loeschenPer?: 'passwort' | 'code' | 'bestaetigung';
@@ -212,6 +283,8 @@ export interface Me {
    * (aelterer Server), gilt ebenfalls Automatisch.
    */
   sprache?: Sprache | null;
+  /** Der Server kennt den Cup (`/api/cup`). Fehlt bei älteren Servern — dann kein Cup-Reiter. */
+  cup?: boolean;
   displayName: string;
   coins: number;
   /**
@@ -242,6 +315,8 @@ export interface Me {
      * noch nicht kennt — dann gilt 0.
      */
     weg?: number;
+    /** Bereitliegende Kisten (fertige im Regal, Tageskiste, Stufenkisten); nur mit Umfang `kisten`. */
+    kisten?: number;
   };
   /**
    * Die Lernserie „Doppelkopf lernen" (Server, lernpfad.ts) — fuer die Flamme
@@ -314,6 +389,8 @@ export interface Me {
   umfang?: string[] | null;
   /** Dezember-Kalender, nur App: was hinter offenen Tuerchen steht (`null` = kein Kalender). */
   kalenderFrei?: string[] | null;
+  /** Was es auf dieser Plattform nicht gibt (Poker in der App). Optional: ein älterer Server kennt es nicht. */
+  nichtHier?: string[];
 }
 
 export interface RankingEntry {
@@ -404,6 +481,102 @@ export interface Fund {
   stand: number;
 }
 
+// --- Kisten (Kisten-Rework, Umfang `kisten`) ---------------------------------
+// Spiegel von server/src/kisten.ts und kisten-dienst.ts. Der Client würfelt und
+// rechnet nichts davon nach: Chancen, Preise, Restzeiten und Teile-Stände kommen
+// fertig vom Server, hier wird nur gezeichnet.
+
+export type KistenArt = 'holz' | 'silber' | 'gold' | 'tag' | 'diamant';
+export type TeilStufe = 'selten' | 'episch' | 'legendaer';
+export type BoostArt =
+  | 'xp'
+  | 'muenzen'
+  | 'manufaktur-schub'
+  | 'manufaktur-ertrag'
+  | 'siedler-eile'
+  | 'startschild'
+  | 'zweites-leben';
+
+export interface RegalKiste {
+  id: string;
+  art: KistenArt;
+  platz: number;
+  zustand: 'wartet' | 'schliesst' | 'fertig';
+  fertigAb: string | null;
+  /** Restzeit bis offen in ms, gemessen beim Abruf (bei `wartet` die volle Zeit). */
+  restMs: number;
+  /** Was Abkürzen jetzt kostet; 0, wenn schon fertig. */
+  abkuerzenPreis: number;
+}
+
+export interface KistenInhalt {
+  muenzen: number;
+  edelsteine: number;
+  teile: { ziel: string; art: 'skin' | 'emote'; anzahl: number }[];
+  joker: { stufe: TeilStufe; anzahl: number }[];
+  boosts: BoostArt[];
+  tischware: string | null;
+  skin: string | null;
+  uebrigeTeile: number;
+}
+
+export interface KistenFund {
+  kisteId: string;
+  art: KistenArt;
+  quelle: string;
+  inhalt: KistenInhalt;
+  /** Feste Edelsteine obendrauf (Stufenkisten). */
+  extraEdelsteine: number;
+  /** Stücke, die durch diese Kiste vollständig wurden. */
+  fertig: string[];
+  stand: { coins: number; gems: number; broJetons: number };
+}
+
+export interface SammelStueck {
+  id: string;
+  art: 'skin' | 'emote';
+  stufe: TeilStufe;
+  hat: number;
+  benoetigt: number;
+  besitzt: boolean;
+  auffuellenPreis: number;
+}
+
+export interface KistenChancen {
+  art: KistenArt;
+  muenzen: [number, number];
+  teile: { anzahl: number; chance: number; mindestEpisch: number };
+  stufen: Record<TeilStufe, number>;
+  joker: number;
+  boost: number;
+  emote: number;
+  tischware: number;
+  edelsteine: { chance: number; von: number; bis: number } | null;
+  skin: number;
+  aufschliessenMs: number;
+  preisEdelsteine: number | null;
+}
+
+export interface AktiverBoost {
+  art: BoostArt;
+  /** Ende in ISO-Zeit; null bei Boosts, die bis zum Verbrauch gelten (Startschild, Zweites Leben). */
+  bis: string | null;
+}
+
+export interface KistenUebersicht {
+  regal: (RegalKiste | null)[];
+  tag: { geholt: boolean; erfuellt: number; noetig: number };
+  stufen: { stufe: number; art: KistenArt; edelsteine: number; offen: boolean; geholt: boolean; fehltStufen: number }[];
+  sammlung: SammelStueck[];
+  joker: Record<TeilStufe, number>;
+  /** Boost-Fach: Vorrat je Art. */
+  boosts: Partial<Record<BoostArt, number>>;
+  /** Aktive Boosts; fehlt bei einem Server ohne Boost-Teil. */
+  aktiv?: AktiverBoost[];
+  kauf: { art: KistenArt; preis: number }[];
+  chancen: KistenChancen[];
+}
+
 export interface Aufgabe {
   id: string;
   nameKey: string;
@@ -463,6 +636,11 @@ export interface WegFund {
   gegenstandNeu: boolean;
   /** Münzstand danach. */
   stand: number;
+  /**
+   * Mit Umfang `kisten`: die geöffnete Kiste dieser Stufe (Weg-Truhen bekommen
+   * den neuen Inhalt). Dann gilt sie statt `coins`; fehlt ohne Umfang.
+   */
+  kiste?: Omit<KistenFund, 'stand'> | null;
 }
 
 export type Seltenheit = 'gewoehnlich' | 'selten' | 'episch' | 'legendaer';
@@ -517,7 +695,7 @@ export interface Kauftruhe {
  * `wert` ist die Kennung ohne Praefix — so heisst sie in den Themen-
  * Einstellungen. `id` traegt das Praefix und ist die Kennung fuer den Kauf.
  */
-export type WareArt = 'szene' | 'blatt' | 'ruecken' | 'emote' | 'lobbyemote' | 'wappen' | 'klang' | 'musik' | 'inhaltspaket';
+export type WareArt = 'szene' | 'blatt' | 'ruecken' | 'emote' | 'lobbyemote' | 'wappen' | 'klang' | 'musik' | 'inhaltspaket' | 'kartteil';
 
 export interface RegalWare {
   id: string;
@@ -602,16 +780,6 @@ export interface Paketkauf {
   paketId: string;
   bezahlt: number;
   gibt: { waehrung: Guthaben; betrag: number };
-  stand: { coins: number; gems: number; broJetons: number };
-}
-
-/** Was in einer gekauften Truhe war. */
-export interface Kauffund {
-  chestId: string;
-  truheId: string;
-  grad: Grad;
-  coins: number;
-  bezahlt: number;
   stand: { coins: number; gems: number; broJetons: number };
 }
 
@@ -871,6 +1039,24 @@ export interface KalenderSicht {
   tueren: KalenderTuer[];
 }
 
+/**
+ * Ein alter Server nennt der App hinter einem Tuerchen noch ein Spiel, das es
+ * dort nicht mehr gibt (Poker, umfang.ts `nichtHier`). Dann bleibt das Tuerchen
+ * eine Ueberraschung ohne Spiel, so wie der neue Server es selbst schickt.
+ */
+function kalenderHier(sicht: KalenderSicht): KalenderSicht {
+  return { ...sicht, tueren: sicht.tueren.map((t) => (t.spiel && !gibtEsHier(t.spiel) ? { tag: t.tag, zustand: t.zustand } : t)) };
+}
+
+/**
+ * Der Regelsatz für einen neuen Tisch. In der App braucht die Partykiste immer
+ * einen, auch wo sonst die Vorgabe des Moduls gälte: Die hat Trinkmodus.
+ */
+async function appRegelsatz(gameId: string, config: unknown): Promise<unknown> {
+  if (!appZaehmt(gameId)) return config;
+  return jugendfrei(gameId, config ?? (await api.defaults(gameId)).config);
+}
+
 export const api = {
   tanksStart: (partie: string, modus: import('@brauweg/broremote-kern').TanksModus) => bauAnfrage<{konto:string;partie:string}>('/brotanks/start',{partie,modus}),
   tanksErgebnis: (partie:string, ergebnis:import('@brauweg/broremote-kern').TanksErgebnis) => bauAnfrage<{muenzen:number;wiederholt:boolean}>('/brotanks/ergebnis',{partie,ergebnis}),
@@ -883,10 +1069,38 @@ export const api = {
   /** Besuch, geoeffnetes Spiel, Kalendertuer — ohne Kennung (statistik-ereignis.ts). */
   statistikEreignis: (
     ereignis:
-      | { art: 'besuch'; plattform: 'web' | 'ios' | 'android' }
+      | { art: 'besuch'; plattform: 'web' | 'ios' | 'android'; quelle?: Quelle }
       | { art: 'spiel'; spiel: string }
-      | { art: 'kalender'; tag: number },
+      | { art: 'kalender'; tag: number }
+      | { art: 'schritt'; schritt: TrichterSchritt }
+      | { art: 'weg'; spiel: string; klicks: number; sekunden: number }
+      | { art: 'installation'; plattform: 'ios' | 'android' },
   ) => post<{ ok: true }>('/statistik/ereignis', ereignis),
+  /** Stufe 2, nur nach „Zulassen“ (analyse.ts). `keepalive` beim Schliessen der Seite. */
+  analyseSenden: (
+    sendung: {
+      geraet: string;
+      sitzung: string;
+      plattform: 'web' | 'ios' | 'android';
+      quelle?: Quelle;
+      ereignisse: { t: number; art: string; name: string; wert?: string }[];
+    },
+    keepalive = false,
+  ) =>
+    request<{ ok: true }>('/analyse/ereignisse', {
+      method: 'POST',
+      body: JSON.stringify(sendung),
+      keepalive,
+    }),
+  /** Lebt der Server? `analyse` fehlt bei einem, der die Nutzungsanalyse noch nicht kennt. */
+  gesundheit: () => request<{ ok: true; analyse?: boolean }>('/health'),
+  analyseWiderruf: (geraet: string) => post<{ ok: true }>('/analyse/widerruf', { geraet }),
+  /** Nur fuer die Aufsicht (Staff): Trichter und Wege (screens/AnalyseUebersicht.tsx). */
+  analyseUebersicht: (tage: number) => request<AnalyseUebersichtAntwort>(`/analyse/uebersicht?tage=${tage}`),
+  analyseSitzung: (sitzung: string) =>
+    request<{ ereignisse: { zeit: string; art: string; name: string; wert: string | null }[] }>(
+      `/analyse/sitzung/${encodeURIComponent(sitzung)}`,
+    ),
   /** Muenz-Code einloesen — nur auf der Webseite (server/src/muenzcodes.ts). */
   codeEinloesen: (code: string) =>
     post<{ ok: true; muenzen: number; stand: number; items?: string[]; admin?: boolean }>('/me/code', { code }),
@@ -901,16 +1115,20 @@ export const api = {
      * Seit dem 23.09.2026 mit Auskunft ueber den Versand. `angemeldet` heisst:
      * Der Server verlangt keine Bestaetigung, weil kein Versanddienst haengt
      * — dann gibt es auch nichts abzuwarten.
+     *
+     * Kam der Aufruf ueber einen Werbelink, geht dessen Kennung mit wie beim
+     * Gastkonto (herkunft.ts).
      */
     post<
       { ok: true; angemeldet: boolean; token?: string } & Omit<Versandauskunft, 'bestaetigungNoetig'>
-    >('/auth/register', body).then((antwort) => {
+    >('/auth/register', mitHerkunft(body)).then((antwort) => {
       if (antwort.token) setSessionToken(antwort.token);
       return antwort;
     }),
 
   /** Ob "Mit Google anmelden" auf dieser Ausgabe eingerichtet ist. */
-  googleConfig: () => request<{ clientId: string | null }>('/auth/google/config'),
+  googleConfig: () =>
+    request<{ clientId: string | null; iosClientId?: string | null }>('/auth/google/config'),
   /** Ob "Mit Apple anmelden" eingerichtet ist — samt der bei Apple eingetragenen Return-URL. */
   appleConfig: () =>
     request<{ clientId: string | null; redirectUri: string | null }>('/auth/apple/config'),
@@ -920,6 +1138,10 @@ export const api = {
    * oeffnet so kein zweites Mal etwas.
    */
   anbieterNonce: () => post<{ nonce: string }>('/auth/nonce'),
+  /** PC-Client: im Browser die Anmeldung freigeben (server/src/http/pc-anmeldung-routen.ts). */
+  pcFreigeben: (c: string) => post<{ code: string }>('/auth/pc/freigeben', { c }),
+  /** PC-Client: Code aus dem Link plus Geheimnis der Hülle gegen das Sitzungscookie. */
+  pcEinloesen: (code: string, v: string) => post<{ ok: true }>('/auth/pc/einloesen', { code, v }),
   /**
    * Anmeldung mit dem ID-Token aus dem Google-Knopf. Cookie wie beim Login.
    * Entstuende ein NEUES Konto, kommt statt der Sitzung ein Schein zurueck:
@@ -942,11 +1164,15 @@ export const api = {
     if ('token' in antwort && antwort.token) setSessionToken(antwort.token);
     return antwort;
   },
-  /** Zweiter Schritt einer Erstanmeldung: Geburtsdatum und Anzeigename zum Schein. */
+  /**
+   * Zweiter Schritt einer Erstanmeldung: Geburtsdatum und Anzeigename zum
+   * Schein. Erst hier entsteht das Konto — deshalb geht die Werbelink-Kennung
+   * hier mit und nicht schon bei `googleLogin`/`appleLogin`.
+   */
   anbieterAbschliessen: async (schein: string, birthday: string, displayName?: string) => {
     const antwort = await post<{ ok: true; neu: boolean; token?: string }>(
       '/auth/anbieter/abschliessen',
-      { schein, birthday, ...(displayName ? { displayName } : {}) },
+      mitHerkunft({ schein, birthday, ...(displayName ? { displayName } : {}) }),
     );
     if (antwort.token) setSessionToken(antwort.token);
     return antwort;
@@ -997,16 +1223,16 @@ export const api = {
    * bekommt.
    *
    * Kam der Aufruf ueber einen Werbelink, geht dessen Kennung mit
-   * (herkunft.ts) — nur hier, weil nur das Gastkonto gezaehlt wird.
+   * (herkunft.ts) — wie bei `register` und `anbieterAbschliessen`, den
+   * beiden anderen Wegen, auf denen ein Konto entsteht.
    */
   gastLogin: async (name: string) => {
-    const kennung = herkunft();
     const antwort = await post<{
       ok: true;
       accountId: string;
       displayName: string;
       token?: string;
-    }>('/auth/gast', kennung ? { name, herkunft: kennung } : { name });
+    }>('/auth/gast', mitHerkunft({ name }));
     if (antwort.token) setSessionToken(antwort.token);
     return antwort;
   },
@@ -1048,6 +1274,7 @@ export const api = {
     request<Me>('/me').then((me) => {
       setzeUmfang(me.umfang);
       setzeKalenderFrei(me.kalenderFrei);
+      setzeNichtHier(me.nichtHier);
       return me;
     }),
   /** Kartenblatt oder Szenerie eines Spiels setzen. */
@@ -1084,6 +1311,37 @@ export const api = {
    */
   openChest: (chestId: string) => post<Fund>(`/chests/${chestId}/open`),
 
+  // --- Kisten (Umfang `kisten`) ---------------------------------------------
+
+  /** Regal, Tages- und Stufenkisten, Sammlung, Joker, Boosts, Kauf-Kisten und Chancen in einem Aufruf. */
+  kisten: () => request<KistenUebersicht>('/kisten'),
+  kisteAufschliessen: (kisteId: string) =>
+    post<{ regal: (RegalKiste | null)[] }>(`/kisten/${kisteId}/aufschliessen`),
+  kisteOeffnen: (kisteId: string) => post<KistenFund>(`/kisten/${kisteId}/oeffnen`),
+  kisteAbkuerzen: (kisteId: string) => post<KistenFund>(`/kisten/${kisteId}/abkuerzen`),
+  tagesKisteOeffnen: () => post<KistenFund>('/kisten/tag/oeffnen'),
+  stufenKisteOeffnen: (stufe: number) => post<KistenFund>(`/kisten/stufe/${stufe}/oeffnen`),
+  /**
+   * Kauf-Kiste gegen Edelsteine. `anfrage` je Kauf EINMAL würfeln und bei einer
+   * Wiederholung mitschicken: Der Server bucht sie dann nicht ein zweites Mal ab.
+   */
+  kisteKaufen: (art: KistenArt, anfrage: string) => post<KistenFund>(`/kisten/kauf/${art}`, { anfrage }),
+  jokerEinsetzen: (ziel: string, anzahl: number) =>
+    post<{ fertig: boolean; hat: number; benoetigt: number }>('/kisten/joker', { ziel, anzahl }),
+  teileAuffuellen: (ziel: string) =>
+    post<{ bezahlt: number; stand: { coins: number; gems: number; broJetons: number } }>('/kisten/auffuellen', { ziel }),
+  /**
+   * Boost-Karte einsetzen. `vorrat` ist der Rest dieser Karte; `ertrag` kommt
+   * nur beim Manufaktur-Ertrag, der sofort wirkt und nie in `aktiv` steht.
+   */
+  boostEinsetzen: (art: BoostArt) =>
+    post<{
+      art: BoostArt;
+      vorrat: number;
+      aktiv: AktiverBoost[];
+      ertrag?: { taler: number; produziert: number; muenzen: number };
+    }>(`/kisten/boost/${art}/einsetzen`),
+
   // --- Tagesaufgaben --------------------------------------------------------
 
   quests: () => request<Aufgaben>('/quests'),
@@ -1117,13 +1375,15 @@ export const api = {
    * Lauf beendet — der eine Aufruf am Lebensende des Laufs: Münzen (mit
    * Kappen), Tagesaufgaben, Tagesbestwert und Platz in der Tagesliste.
    */
-  runnerLauf: (lauf: { muenzen: number; punkte: number; meter: number }) =>
+  runnerLauf: (lauf: { muenzen: number; punkte: number; meter: number; boost?: 'startschild' }) =>
     post<{
       gutgeschrieben: number;
       stand: number;
       restHeute: number;
       limitTag: number;
       rangHeute: number;
+      /** Der Boost, den der Server diesem Lauf gutgeschrieben hat (Zeichen in der Liste). */
+      boost?: string | null;
     }>('/runner/lauf', lauf),
   /** Die heutige Tagesliste: beste zehn plus eigener Platz. */
   runnerRangliste: () =>
@@ -1135,6 +1395,8 @@ export const api = {
         meter: number;
         muenzen: number;
         du: boolean;
+        /** Mit einem Boost erspielt (Kisten-Rework: Zeichen in der Bestenliste). */
+        boost?: string | null;
       }[];
       rang: number;
       punkte: number;
@@ -1166,11 +1428,6 @@ export const api = {
   startgeschenk: () => post<{ gems: number; stand: { coins: number; gems: number; broJetons: number } }>('/shop/startgeschenk'),
   /** Ein Paket gegen Edelsteine kaufen — heute die drei Münzpakete. */
   buyPack: (paketId: string) => post<Paketkauf>(`/shop/pakete/${paketId}/buy`),
-  /**
-   * Eine Truhe gegen Edelsteine kaufen. Gekauft ist geöffnet: Was drin war,
-   * steht in der Antwort, es gibt kein zweites Antippen.
-   */
-  buyChest: (truheId: string) => post<Kauffund>(`/shop/truhen/${truheId}/buy`),
   /** Ein Stück anziehen, oder mit `null` den Platz leer machen. */
   wear: (slot: Platz, itemId: string | null) =>
     patch<{ ok: true; avatar: Getragen }>('/me/avatar', { slot, itemId }),
@@ -1185,7 +1442,7 @@ export const api = {
   /** Unumkehrbar. Das Passwort schuetzt vor dem offen liegengelassenen Geraet. */
   /**
    * Konto loeschen. Der Nachweis haengt am Konto (`Me.loeschenPer`): das
-   * Passwort, der Code aus der Mail oder beim Gast das Wort LÖSCHEN. Ein
+   * Passwort, der Code aus der Mail oder beim Gast das Wort LÖSCHEN (oder DELETE). Ein
    * blosser Text ist das Passwort — so rufen es die bisherigen Stellen auf.
    */
   deleteMe: async (
@@ -1205,11 +1462,14 @@ export const api = {
   loeschcodeAnfordern: () =>
     post<{ ok: true; versandt: boolean; mailVersand: 'resend' | 'log' }>('/me/loeschcode'),
 
-  games: () => request<GameSummary[]>('/games'),
+  // Ein alter Server nennt der App noch Spiele, die es dort nicht mehr gibt (umfang.ts, `nichtHier`).
+  games: () => request<GameSummary[]>('/games').then((liste) => liste.filter((g) => gibtEsHier(g.id))),
   /** Der Dezember-Kalender (`UMFANG_KALENDER`, server/src/kalender.ts). Nur in der App `aktiv`. */
-  kalender: () => request<KalenderSicht>('/kalender'),
+  kalender: () => request<KalenderSicht>('/kalender').then(kalenderHier),
   /** Die Belohnung eines Tuerchens abholen — nach dem ersten Sieg im Spiel. */
-  kalenderBelohnung: (spiel: string) => post<KalenderSicht>(`/kalender/belohnung/${encodeURIComponent(spiel)}`),
+  kalenderBelohnung: (spiel: string) => post<KalenderSicht>(`/kalender/belohnung/${encodeURIComponent(spiel)}`).then(kalenderHier),
+  /** Sieg in Bro Ice Clash vorlegen (Raumcode und Sitzschluessel der Arena) — der Server fragt die Arena selbst. */
+  kalenderArenaSieg: (code: string, token: string) => post<{ gemerkt: boolean }>('/kalender/arena-sieg', { code, token }),
   vote: (gameId: string) => post<{ ok: true }>(`/games/${gameId}/vote`),
   defaults: (gameId: string) => request<GameDefaults>(`/games/${gameId}/defaults`),
   /**
@@ -1230,8 +1490,9 @@ export const api = {
    * — hoert der Client damit auf (Netz weg, Tab zu), faellt er von selbst aus
    * der Schlange.
    */
-  sucheStarten: (gameId: string, config?: unknown, sitze?: number) =>
-    post<Suchstand>(
+  sucheStarten: async (gameId: string, roh?: unknown, sitze?: number) => {
+    const config = await appRegelsatz(gameId, roh);
+    return post<Suchstand>(
       `/suche/${gameId}`,
       // `sitze` nur, wenn ein Bildschirm die Tischgroesse waehlen laesst
       // (Filler Extreme 1v1 oder 1v1v1v1); sonst sucht der Server die
@@ -1239,7 +1500,8 @@ export const api = {
       config === undefined && sitze === undefined
         ? undefined
         : { config, ...(sitze === undefined ? {} : { sitze }) },
-    ),
+    );
+  },
   sucheStand: (gameId: string) => request<Suchstand>(`/suche/${gameId}`),
   sucheAbbrechen: (gameId: string) => post<{ ok: true }>(`/suche/${gameId}/abbrechen`),
 
@@ -1286,7 +1548,11 @@ export const api = {
     /* Die Antwort traegt den Beitrittscode gleich mit — ihn danach ueber
        `/tables/:id` nachzuholen waere ein zweiter Ruf fuer eine Zeile, die
        schon vorliegt. */
-  }) => post<{ id: string; joinCode: string | null }>('/tables', body),
+  }) =>
+    // Ohne Zähmung unverändert und sofort — nur die App holt für die Partykiste etwas nach.
+    appZaehmt(body.gameId)
+      ? appRegelsatz(body.gameId, body.config).then((config) => post<{ id: string; joinCode: string | null }>('/tables', { ...body, config }))
+      : post<{ id: string; joinCode: string | null }>('/tables', body),
   /**
    * `angefragt`: Der Tisch ist nicht öffentlich, man sitzt noch nicht, der
    * Gastgeber muss zusagen (Server: tables/anfragen.ts). Dann wartet der
@@ -1339,8 +1605,8 @@ export const api = {
   /** Flying Bro: Fortschritt, Vorrat, Tagesgrenzen (flyingbro/sicht.ts). */
   flyingbro: () => request<FlyingbroAnsicht>('/flyingbro'),
   /** Level beginnen — der Server merkt sich die Zeit; zu schnelle Meldungen lehnt er ab. */
-  flyingbroStart: (levelId: string, hilfsmittel: string[]) =>
-    post<FlyingbroStartAntwort>('/flyingbro/start', { levelId, hilfsmittel }),
+  flyingbroStart: (levelId: string, hilfsmittel: string[], boost?: 'zweites-leben') =>
+    post<FlyingbroStartAntwort>('/flyingbro/start', { levelId, hilfsmittel, ...(boost ? { boost } : {}) }),
   /** Versuch melden: Sterne, Meilen und Münzen rechnet der Server. */
   flyingbroErgebnis: (m: FlyingbroMeldung) => post<FlyingbroErgebnisAntwort>('/flyingbro/ergebnis', m),
   /** Shop im Spiel: nur mit Flugmeilen, nie mit Hub-Münzen (Spezifikation, „Shop im Spiel"). */
@@ -1355,6 +1621,14 @@ export const api = {
     request<{ ok: boolean }>(`/brosiedler/platz/${platz}`, { method: 'POST', body: JSON.stringify({ kopf, daten }), keepalive }),
   brosiedlerLoeschen: (platz: number, gespeichert: number) =>
     post<{ ok: boolean }>(`/brosiedler/platz/${platz}/loeschen`, { gespeichert }),
+  /** Kartrennen allein: Sterne und Krone je Pokal am Konto (minispiele/kart/pokal.ts). */
+  kartPokale: () => request<{ pokale: Record<string, { sterne: number; krone: boolean }> }>('/kart/pokale'),
+  /** Meldet den Stand des Geräts; der Server führt nur nach oben zusammen und schickt das Ergebnis zurück. */
+  kartPokaleMelden: (pokale: Record<string, { sterne: number; krone: boolean }>) =>
+    post<{ pokale: Record<string, { sterne: number; krone: boolean }> }>('/kart/pokale', { pokale }),
+  /** Tarnname fürs ganze Konto, nur für Admins (Server: tarnname.ts). Alle anderen bekommen 403. `name` trägt das Konto gerade. */
+  tarnname: () => request<{ an: boolean; eigene: string[]; name: string }>('/me/tarnname'),
+  tarnnameSetzen: (stand: { an: boolean; eigene: string[] }) => put<{ an: boolean; eigene: string[]; name: string }>('/me/tarnname', stand),
   /** Kartenmanufaktur: bis jetzt nachrechnen und zeigen (manufaktur/sicht.ts). */
   manufaktur: () => request<ManufakturAntwort>('/manufaktur'),
   /** Ausbauen, Meister, Schicht, Presse freischalten, Umziehen. */
@@ -1386,14 +1660,52 @@ export const api = {
   leaveTable: (id: string) => post<{ ok: true }>(`/tables/${id}/leave`),
   /** Eine laufende Partie endgültig verlassen (Startseite): Ein Bot spielt weiter, der Tisch ist kein Weiterspielen mehr. */
   leaveTableEndgueltig: (id: string) => post<{ ok: true }>(`/tables/${id}/leave`, { endgueltig: true }),
-  pauseTable: (id: string) => post<{ ok: true }>(`/tables/${id}/pause`),
-  resumeTable: (id: string) => post<{ ok: true }>(`/tables/${id}/resume`),
+  pauseTable: (id: string) => mitFrist<{ ok: true }>(`/tables/${id}/pause`, { method: 'POST' }),
+  resumeTable: (id: string) => mitFrist<{ ok: true }>(`/tables/${id}/resume`, { method: 'POST' }),
   /** Der festgeschriebene Regelsatz eines Tisches, zum Nachlesen am Tisch. */
   tableRules: (id: string) =>
     request<{ config: Record<string, unknown> }>(`/tables/${id}/rules`),
 
   ranking: (gameId: string) => request<RankingEntry[]>(`/rankings/${gameId}`),
   overallRanking: () => request<RankingEntry[]>('/rankings'),
+  /** BroweGGames-Cup: Rangliste, Boost-Plan, eigener Stand (server: src/cup-dienst.ts). */
+  cup: () => request<CupStand>('/cup'),
+  cupVerlauf: (vor?: string) => request<CupVerlauf>(`/cup/verlauf${vor ? `?vor=${encodeURIComponent(vor)}` : ''}`),
+  /** Dev-Bereich des Cups (`/dev/cup`, nur staging): Stand an einem beliebigen Tag. */
+  cupDev: (kennwort: string, tag: string) =>
+    request<CupStand>(`/cup/dev?tag=${encodeURIComponent(tag)}`, { headers: { 'x-dev-passwort': kennwort } }),
+  /** Dev-Bereich: eine Testrunde für sich selbst buchen. */
+  cupDevRunde: (kennwort: string, runde: { spiel: string; platz: number; gegner: 'bots' | 'menschen'; tag: string }) =>
+    request<{ tag: string; boost: number; pokale: number; sitze: number; platz: number; plus: number }>('/cup/dev/runde', {
+      method: 'POST',
+      body: JSON.stringify(runde),
+      headers: { 'x-dev-passwort': kennwort },
+    }),
+  /** Dev-Bereich: die Cup-Hausspieler sofort einen Takt spielen lassen. */
+  cupDevTakt: (kennwort: string, tag: string) =>
+    request<{ gebucht: number; tag: string; imCup: boolean }>('/cup/dev/takt', {
+      method: 'POST',
+      body: JSON.stringify({ tag }),
+      headers: { 'x-dev-passwort': kennwort },
+    }),
+  /** Automatischer Takt der Cup-Hausspieler: zuletzt, als Nächstes (für den Countdown). */
+  cupDevTaktStand: (kennwort: string) =>
+    request<{
+      an: boolean;
+      letzter: string | null;
+      letzteGebucht: number | null;
+      naechster: string | null;
+      taktMs: number;
+      tag: string;
+      jetzt: string;
+    }>('/cup/dev/takt', { headers: { 'x-dev-passwort': kennwort } }),
+  /** Probe-Cup: für das eigene Konto ist überall dieser Tag „heute“ (null = aus). */
+  cupDevProbe: (kennwort: string, tag: string | null) =>
+    request<{ tag: string | null }>('/cup/dev/probe', {
+      method: 'POST',
+      body: JSON.stringify({ tag }),
+      headers: { 'x-dev-passwort': kennwort },
+    }),
   /** Top 20 fuer einen Inhalt (bei Golf: eine Bahn) plus der eigene Platz. */
   bestenliste: (gameId: string, inhaltId: string) =>
     request<Bestenliste>(
@@ -1412,6 +1724,8 @@ export const api = {
   melden: (accountId: string, grund: Meldegrund, text?: string) =>
     post<{ ok: true }>(`/players/${accountId}/report`, { grund, ...(text ? { text } : {}) }),
 
+  freundescode: () => request<{ code: string }>('/friends/code'),
+  anfrageMitCode: (code: string) => post<{ status: 'pending' | 'accepted'; name: string }>('/friends/code', { code }),
   requestFriend: (accountId: string) =>
     post<{ status: 'pending' | 'accepted' }>(`/friends/${accountId}/request`),
   acceptFriend: (accountId: string) => post<{ ok: true }>(`/friends/${accountId}/accept`),
@@ -1700,7 +2014,11 @@ export interface Spielart {
  */
 export const spielartenApi = {
   /** Die Spielarten eines Spiels; leer, wenn es keine hat. Die erste ist die Vorgabe. */
-  liste: (gameId: string) => request<{ spielarten: Spielart[] }>(`/games/${gameId}/spielarten`),
+  liste: (gameId: string) =>
+    request<{ spielarten: Spielart[] }>(`/games/${gameId}/spielarten`).then((a) => ({
+      ...a,
+      spielarten: a.spielarten.filter((art) => spielartErlaubt(gameId, art.id)),
+    })),
 };
 
 // ---------------------------------------------------------------------------
@@ -1720,6 +2038,7 @@ export interface GruppenSicht {
     bereit: boolean;
     online: boolean;
     emote: { art: GruppenEmote; nr: number } | null;
+    vorschlag?: GruppenVorschlag;
     /** Der getragene Skin (`skin-<figur>`) oder null — `figurVonSkin` (spind/skin.ts) macht die Figur daraus. */
     skin: string | null;
     /**
@@ -1737,7 +2056,36 @@ export interface GruppenSicht {
   /** `teilnehmer`: wer dort wirklich sitzt — nur die gehen hin. */
   readonly tisch: { id: string; gameId: string; nr: number; teilnehmer: readonly string[] } | null;
   /** Läuft eine gemeinsame Mitspielersuche: Restzeit und wie viele (mit Fremden) im Fenster. */
-  readonly suche: { gameId: string; restMs: number; suchende: number } | null;
+  /** `config`: Regelsatz des Suchfensters (seit dem 08.12.2026) — das Kartrennen liest daraus die Strecke zum Vorladen. */
+  readonly suche: { gameId: string; restMs: number; suchende: number; config?: unknown } | null;
+  /** Nur beim Betroffenen: Nummer des zuletzt abgelehnten Vorschlags. */
+  readonly vorschlagAbgelehnt?: number;
+  /** Spiel mit eigener Seite als Gruppenwahl (Göttingen Raid, Schuhkarton) und der Start dorthin — neue `nr` = alle gehen hin (12.12.2026). */
+  readonly ziel?: Gruppenziel;
+  /** Teamgröße des Raids, im Modus-Blatt gewählt (20.12.2026); fehlt bei einem älteren Server. */
+  readonly teamgroesse?: RaidTeamgroesse;
+  readonly ausflug?: { ziel: Gruppenziel; nr: number; teamgroesse?: RaidTeamgroesse };
+}
+
+/** Spiele mit eigener Seite, die der Server als Gruppenwahl kennt (gruppe/dienst.ts, `GRUPPENZIELE`). */
+export type Gruppenziel = 'raid' | 'schuhkarton';
+
+/** Solo, Duo, Trio, Squad — dieselben Kennungen wie `?modus=` des Raids. */
+export type RaidTeamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
+
+/** Was ein Mitglied, das nicht führt, gern spielen würde (gruppe/dienst.ts). */
+export interface GruppenWunsch {
+  readonly spiel: string;
+  readonly art?: string | null;
+  readonly config?: unknown;
+  readonly auffuellen?: 'bots' | 'online' | 'keine';
+  readonly sitze?: number;
+  readonly runden?: number;
+  readonly teamgroesse?: RaidTeamgroesse;
+}
+export interface GruppenVorschlag extends GruppenWunsch {
+  readonly nr: number;
+  readonly hindernis?: 'gruppeZuGross' | 'spielGesperrt' | 'einstellungen';
 }
 
 export interface GruppenAbruf {
@@ -1774,13 +2122,22 @@ export const gruppeApi = {
   annehmen: (einladungId: string) => post<GruppenAbruf>(`/gruppe/einladung/${einladungId}/annehmen`),
   ablehnen: (einladungId: string) => post<{ ok: true }>(`/gruppe/einladung/${einladungId}/ablehnen`),
   verlassen: () => post<{ ok: true }>('/gruppe/verlassen'),
-  bereit: (bereit: boolean) => post<GruppenSicht>('/gruppe/bereit', { bereit }),
+  bereit: (bereit: boolean) => mitFrist<GruppenSicht>('/gruppe/bereit', { method: 'POST', body: JSON.stringify({ bereit }) }),
   emote: (emote: GruppenEmote) => post<GruppenSicht>('/gruppe/emote', { emote }),
   modus: (spiel: string, art: string | null, config?: unknown, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number, runden?: number) =>
-    put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),
+    put<GruppenSicht>('/gruppe/modus', { spiel, art, auffuellen, ...(config !== undefined ? { config: jugendfrei(spiel, config) } : {}), ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) }),
+  /** Spiel mit eigener Seite als Gruppenwahl; `los` schickt alle Mitglieder mit der Gruppenkennung dorthin. */
+  ziel: (ziel: Gruppenziel | null, los = false, teamgroesse?: RaidTeamgroesse, countdown = false) =>
+    put<GruppenSicht>('/gruppe/ziel', { ziel, los, ...(teamgroesse ? { teamgroesse } : {}), ...(countdown ? { countdown } : {}) }),
+  vorschlag: (wunsch: GruppenWunsch) => put<GruppenSicht>('/gruppe/vorschlag', wunsch),
+  vorschlagZuruecknehmen: () => post<GruppenSicht>('/gruppe/vorschlag/zuruecknehmen'),
+  vorschlagUebernehmen: (von: string, nr: number) => post<GruppenSicht>(`/gruppe/vorschlag/${von}/uebernehmen`, { nr }),
+  vorschlagAblehnen: (von: string, nr: number) => post<GruppenSicht>(`/gruppe/vorschlag/${von}/ablehnen`, { nr }),
   /** Mit Modus: Wahl und Start in EINEM Aufruf, kein Wettlauf mit einem früheren Modus-Update. */
-  start: (spiel?: string, art?: string | null, config?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number, runden?: number) =>
-    post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown, ...(sitze && spiel ? { sitze } : {}), ...(runden && spiel ? { runden } : {}) }),
+  start: async (spiel?: string, art?: string | null, roh?: unknown, auffuellen: 'bots' | 'online' | 'keine' = 'bots', countdown = false, sitze?: number, runden?: number) => {
+    const config = spiel ? await appRegelsatz(spiel, roh) : roh;
+    return post<GruppenSicht>('/gruppe/start', { ...(spiel ? { spiel, art: art ?? null } : {}), ...(config !== undefined ? { config } : {}), auffuellen, countdown, ...(sitze && spiel ? { sitze } : {}), ...(runden && spiel ? { runden } : {}) });
+  },
   /** Wer führt: die gemeinsame Mitspielersuche abbrechen. */
   countdownAbbrechen: () => post<GruppenSicht>('/gruppe/countdown/abbrechen'),
   sucheAbbrechen: () => post<GruppenSicht>('/gruppe/suche/abbrechen'),

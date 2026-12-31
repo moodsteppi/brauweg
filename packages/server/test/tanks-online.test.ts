@@ -44,7 +44,9 @@ test('Zwei Geräte teilen eine Freundespartie und ein Token verbindet denselben 
   const sb = await b.warten((n) => n.art === 'stand');
   assert.equal(sb.spieler.length, 2);
   b.senden({ art: 'start' });
-  assert.equal((await b.warten((n) => n.art === 'fehler')).fatal, undefined);
+  const zuFrueh = await b.warten((n) => n.art === 'fehler');
+  assert.equal(zuFrueh.fatal, undefined);
+  assert.equal(zuFrueh.grund, 'zuWenige');
   a.senden({ art: 'start' });
   const sa = await a.warten((n) => n.art === 'stand' && n.partie);
   const spielB = await b.warten((n) => n.art === 'stand' && n.partie);
@@ -89,7 +91,12 @@ test('Falsche Wiederverbindung erzeugt keinen Zugang', async (t) => {
   const verbinden = await probe(t),
     a = await verbinden();
   a.senden({ version: 1, art: 'weiter', code: 'AB12CD34', token: 'falsch' });
-  assert.equal((await a.warten((n) => n.art === 'fehler')).fatal, true);
+  assert.deepEqual(await a.warten((n) => n.art === 'fehler'), {
+    art: 'fehler',
+    text: 'Diese Partie ist nicht mehr verfügbar.',
+    grund: 'vorbei',
+    fatal: true,
+  });
 });
 
 test('Zwei echte Leitungen bestätigen getrennt und erhalten dieselbe gemeinsame Salve', async t => {

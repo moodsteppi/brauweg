@@ -6,6 +6,7 @@ import { CardFront } from '../CardFace';
 import type { Deck } from '../decks';
 import { kartenBild } from '../figuren3d/grafik-neu';
 import { t } from '../i18n';
+import { tf, tn } from '../i18n/einsetzen';
 import { spiele } from '../klang';
 import { Pinguin } from '../pinguin';
 import type { Card } from '../protocol';
@@ -13,7 +14,7 @@ import { imUmfang } from '../umfang';
 import { merkeGefeiert } from './gefeiert';
 import { Flamme } from './Flamme';
 import { LERN_NAMEN, type Lektion, type LernSchritt, type LernStichKarte, type Spieltag } from './sicht';
-import { LERN_SPIELE, type LernSpiel } from './spiele';
+import { lernUebung, lernUebungText, type LernSpiel } from './spiele';
 
 /**
  * Eine Lektion des Lernpfads, Schritt fuer Schritt (Emile, 17.10.2026).
@@ -91,7 +92,7 @@ export function LektionSpieler({
     api
       .lektion(lektionId, spiel)
       .then((l) => lebt && setLektion(l))
-      .catch((err: unknown) => lebt && setFehler(err instanceof ApiError ? t(err.messageKey) : 'Die Lektion lädt gerade nicht.'));
+      .catch((err: unknown) => lebt && setFehler(err instanceof ApiError ? t(err.messageKey) : t('lernen.lektion.fehler')));
     return () => {
       lebt = false;
     };
@@ -118,7 +119,7 @@ export function LektionSpieler({
       })
       .catch((err: unknown) => {
         gemeldet.current = false;
-        setFehler(err instanceof ApiError ? t(err.messageKey) : 'Das hat nicht geklappt. Versuch es gleich nochmal.');
+        setFehler(err instanceof ApiError ? t(err.messageKey) : t('lernen.lektion.meldefehler'));
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [amEnde, lektion?.id]);
@@ -127,7 +128,6 @@ export function LektionSpieler({
   // Die Übung ist ein Tisch dieses Spiels: Ohne das Spiel im Umfang gibt es
   // sie nicht (der Server lehnt sie dann ab, umfang.ts im Server).
   const mitTisch = imUmfang(spiel);
-  const info = LERN_SPIELE[spiel];
 
   const pruefe = (stimmt: boolean, wert: number): void => {
     if (antwort?.stimmt) return;
@@ -179,11 +179,11 @@ export function LektionSpieler({
       className={`hb-voll ln-lektion${tutorial ? ' ln-tut' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label={lektion?.titel ?? 'Lektion'}
+      aria-label={lektion?.titel ?? t('lernen.lektion')}
       style={tutorial ? ({ '--ln-bild': `url('${tutorial.bild}')` } as React.CSSProperties) : undefined}
     >
       <header className="ln-lektion-kopf">
-        <button type="button" className="hb-rund" onClick={onClose} aria-label="Lektion schließen">
+        <button type="button" className="hb-rund" onClick={onClose} aria-label={t('lernen.lektion.schliessen')}>
           <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -194,12 +194,12 @@ export function LektionSpieler({
           aria-valuemin={0}
           aria-valuemax={anzahl}
           aria-valuenow={Math.min(index, anzahl)}
-          aria-label="Fortschritt der Lektion"
+          aria-label={t('lernen.lektion.fortschritt')}
         >
           <span style={{ width: `${Math.round(fortschritt * 100)}%` }} />
         </div>
         {tutorial && (
-          <span className="ln-tut-nr" aria-label={`Lektion ${tutorial.nr} von ${tutorial.von}`}>
+          <span className="ln-tut-nr" aria-label={tf('lernen.lektion.nr', { nr: tutorial.nr, von: tutorial.von })}>
             {tutorial.nr}/{tutorial.von}
           </span>
         )}
@@ -211,7 +211,7 @@ export function LektionSpieler({
             {fehler}
           </p>
         )}
-        {!lektion && !fehler && <p className="hb-laden">Lektion wird geladen…</p>}
+        {!lektion && !fehler && <p className="hb-laden">{t('lernen.lektion.laedt')}</p>}
         {schritt && (
           <SchrittAnsicht
             key={index}
@@ -234,13 +234,13 @@ export function LektionSpieler({
             <img className="ln-ende-bild" src={`/hub/banner-${spiel}.webp`} alt="" />
             {mitTisch ? (
               <>
-                <h2>Bereit für den Tisch?</h2>
-                <p>{info.uebungText}</p>
+                <h2>{t('lernen.lektion.bereit')}</h2>
+                <p>{lernUebungText(spiel)}</p>
               </>
             ) : (
               <>
-                <h2>Ende der Lektion</h2>
-                <p>Die {info.uebung} am Tisch gibt es hier nicht.</p>
+                <h2>{t('lernen.lektion.ende')}</h2>
+                <p>{lernUebung(spiel, 'keinTisch')}</p>
               </>
             )}
           </div>
@@ -249,32 +249,32 @@ export function LektionSpieler({
         {amEnde && !lektion?.uebung && ergebnis && tutorial && (
           <div className="ln-ende">
             <img className="ln-ende-bild" src={tutorial.bild} alt="" />
-            <h2>{tutorial.onNaechste ? 'Lektion geschafft!' : 'Tutorial geschafft!'}</h2>
-            <p>{tutorial.onNaechste ? lektion?.titel : `Alle ${tutorial.von} Lektionen durch. Jetzt ab an den Tisch!`}</p>
+            <h2>{tutorial.onNaechste ? t('lernen.lektion.geschafft') : t('lernen.tutorial.geschafft')}</h2>
+            <p>{tutorial.onNaechste ? lektion?.titel : tn('lernen.tutorial.durch', tutorial.von)}</p>
             <p className="ln-fehlerzahl">
-              {fehlversuche === 0 ? 'Ohne einen Fehler!' : `${fehlversuche} ${fehlversuche === 1 ? 'Fehlversuch' : 'Fehlversuche'}`}
+              {fehlversuchText(fehlversuche)}
             </p>
           </div>
         )}
-        {amEnde && !lektion?.uebung && !ergebnis && !fehler && <p className="hb-laden">Wird eingetragen…</p>}
+        {amEnde && !lektion?.uebung && !ergebnis && !fehler && <p className="hb-laden">{t('lernen.lektion.wirdEingetragen')}</p>}
       </div>
 
       <footer className={`ln-fuss${antwort ? (antwort.stimmt ? ' is-richtig' : ' is-falsch') : ''}`}>
         {schritt && antwort && schritt.art !== 'erklaerung' && (
           <div className="ln-rueckmeldung" role="status">
-            <strong>{antwort.stimmt ? 'Richtig!' : 'Nicht ganz'}</strong>
+            <strong>{antwort.stimmt ? t('lernen.lektion.richtig') : t('lernen.lektion.falsch')}</strong>
             <span>
               {antwort.stimmt
                 ? schritt.merke
                 : antwort.fehlt
-                  ? 'Fast! Eine erlaubte Karte fehlt noch.'
+                  ? t('lernen.lektion.fast')
                   : schritt.hinweis}
             </span>
           </div>
         )}
         {schritt?.art === 'erklaerung' && (
           <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={weiter}>
-            Weiter
+            {t('lernen.weiter')}
           </button>
         )}
         {mehrfach && !antwort && schritt?.art === 'waehlen' && (
@@ -284,17 +284,17 @@ export function LektionSpieler({
             disabled={markiert.length === 0}
             onClick={() => pruefeAlle(schritt.richtig)}
           >
-            {markiert.length === 0 ? 'Karten antippen' : 'Prüfen'}
+            {markiert.length === 0 ? t('lernen.lektion.antippen') : t('lernen.lektion.pruefen')}
           </button>
         )}
         {schritt && schritt.art !== 'erklaerung' && antwort?.stimmt && (
           <button type="button" className="hb-kn is-haupt is-breit ln-kn-gruen" onClick={weiter}>
-            Weiter
+            {t('lernen.weiter')}
           </button>
         )}
         {schritt && antwort && !antwort.stimmt && (
           <button type="button" className="hb-kn is-haupt is-breit ln-kn-rot" onClick={nochmal}>
-            Nochmal
+            {t('lernen.lektion.nochmal')}
           </button>
         )}
         {amEnde && lektion?.uebung && mitTisch && (
@@ -306,21 +306,21 @@ export function LektionSpieler({
               setStartet(true);
               void onUebung().catch((err: unknown) => {
                 setStartet(false);
-                setFehler(err instanceof ApiError ? t(err.messageKey) : 'Der Tisch ließ sich nicht öffnen.');
+                setFehler(err instanceof ApiError ? t(err.messageKey) : t('lernen.fehler.tisch'));
               });
             }}
           >
-            {startet ? 'Tisch wird gedeckt…' : spiel === 'tafelrunde' ? 'Partie starten' : 'Runde starten'}
+            {startet ? t('lernen.lektion.tischWirdGedeckt') : lernUebung(spiel, 'starten')}
           </button>
         )}
         {amEnde && lektion?.uebung && !mitTisch && (
           <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onClose}>
-            Weiter
+            {t('lernen.weiter')}
           </button>
         )}
         {amEnde && ergebnis && tutorial && (
           <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={tutorial.onNaechste ?? onClose}>
-            {tutorial.onNaechste ? 'Nächste Lektion' : 'Fertig'}
+            {tutorial.onNaechste ? t('lernen.lektion.naechste') : t('lernen.lektion.fertig')}
           </button>
         )}
         {amEnde && ergebnis && ergebnis.belohnung && !tutorial && (
@@ -334,7 +334,7 @@ export function LektionSpieler({
                 .finally(onClose);
             }}
           >
-            Gleich anziehen
+            {t('lernen.anziehen')}
           </button>
         )}
         {amEnde && ergebnis && !tutorial && (
@@ -343,7 +343,7 @@ export function LektionSpieler({
             className={`hb-kn is-haupt is-breit${ergebnis.belohnung ? ' ln-kn-leise' : ' is-gold'}`}
             onClick={onClose}
           >
-            {ergebnis.belohnung ? 'Später' : 'Weiter'}
+            {ergebnis.belohnung ? t('lernen.spaeter') : t('lernen.weiter')}
           </button>
         )}
       </footer>
@@ -404,7 +404,7 @@ function SchrittAnsicht({
       )}
 
       {schritt.art === 'waehlen' && (
-        <div className="ln-hand" role="group" aria-label="Deine Karten">
+        <div className="ln-hand" role="group" aria-label={t('lernen.lektion.deineKarten')}>
           {schritt.hand.map((karte) => {
             const istGewaehlt = gewaehlt === karte.id;
             const stimmt = schritt.richtig.includes(karte.id);
@@ -501,7 +501,7 @@ function Stich({
           <div className="pc ln-karte">
             <CardFront card={g.karte} deck={deck} />
           </div>
-          <figcaption>{LERN_NAMEN[g.sitz]}</figcaption>
+          <figcaption>{g.sitz === 0 ? t('lernen.lektion.du') : LERN_NAMEN[g.sitz]}</figcaption>
         </figure>
       ))}
       {mitDir && (
@@ -515,11 +515,15 @@ function Stich({
               ?
             </div>
           )}
-          <figcaption>Du</figcaption>
+          <figcaption>{t('lernen.lektion.du')}</figcaption>
         </figure>
       )}
     </div>
   );
+}
+
+function fehlversuchText(n: number): string {
+  return n === 0 ? t('lernen.lektion.fehlerfrei') : tn('lernen.lektion.fehlversuche', n);
 }
 
 function Ergebnis({ tag, fehlversuche }: { tag: Spieltag; fehlversuche: number }): React.JSX.Element {
@@ -529,10 +533,10 @@ function Ergebnis({ tag, fehlversuche }: { tag: Spieltag; fehlversuche: number }
       {tag.belohnung ? (
         <>
           <div className="ln-feier-pinguin">
-            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={11} titel="Pinguin als Lern-Meister" />
+            <Pinguin getragen={{ hut: 'hut-doktorhut', oberteil: 'oberteil-meisterrobe' }} groesse={11} titel={t('lernen.meister.pinguin')} />
           </div>
-          <h2>Lern-Meister!</h2>
-          <p>Sieben Tage am Stück - dein Pinguin hat sich Doktorhut und Meisterrobe verdient. Beides liegt jetzt in deinem Kleiderschrank.</p>
+          <h2>{t('lernen.meister.ausruf')}</h2>
+          <p>{t('lernen.ergebnis.meister')}</p>
         </>
       ) : (
         <>
@@ -540,23 +544,23 @@ function Ergebnis({ tag, fehlversuche }: { tag: Spieltag; fehlversuche: number }
             <Flamme groesse={7} />
             <strong className="ln-feier-zahl">{tag.serie}</strong>
           </div>
-          <h2>Lektion geschafft!</h2>
+          <h2>{t('lernen.lektion.geschafft')}</h2>
           <p>
             {tag.neuerTag
               ? tag.serie === 1
-                ? 'Deine Serie beginnt. Komm morgen wieder, dann brennt die Flamme weiter.'
-                : `${tag.serie} Tage am Stück - weiter so!`
-              : 'Heute hast du schon gespielt, die Flamme brennt.'}
-            {tag.geschuetzt && ' Dein Wochenschutz hat den verpassten Tag überbrückt.'}
+                ? t('lernen.ergebnis.beginnt')
+                : tn('lernen.ergebnis.serie', tag.serie)
+              : t('lernen.ergebnis.schonGespielt')}
+            {tag.geschuetzt && ` ${t('lernen.ergebnis.geschuetzt')}`}
           </p>
           {tag.serie < ziel && !tag.pfad.belohnt && (
             <p className="hb-klein">
-              Noch {ziel - tag.serie} {ziel - tag.serie === 1 ? 'Tag' : 'Tage'} bis zum Lern-Meister-Outfit.
+              {tn('lernen.ergebnis.noch', ziel - tag.serie)}
             </p>
           )}
         </>
       )}
-      <p className="ln-fehlerzahl">{fehlversuche === 0 ? 'Ohne einen Fehler!' : `${fehlversuche} ${fehlversuche === 1 ? 'Fehlversuch' : 'Fehlversuche'}`}</p>
+      <p className="ln-fehlerzahl">{fehlversuchText(fehlversuche)}</p>
     </div>
   );
 }

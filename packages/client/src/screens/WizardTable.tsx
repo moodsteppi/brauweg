@@ -6,7 +6,7 @@ import { Ladekreis } from '../Ladekreis';
 import { sortByOrder } from '../cardsort';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
-import { EmoteBlase, EmoteLeiste } from '../tisch/emote';
+import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import { suitName, suitSymbol, t } from '../i18n';
 import type {
   Action,
@@ -33,7 +33,10 @@ import {
 } from '../tisch';
 import { useTischklang } from '../tisch/klangtisch';
 import { DealCeremony, prefersReducedMotion } from '../DealCeremony';
+import { useStichLiegen } from '../tisch/stich-liegen';
+import { TischFehlerzeile, useTischPause } from '../tisch/tisch-pause';
 import { useTable, type TableConnection } from '../useTable';
+import { useZeitgeber } from '../zeitgeber';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
 import { figurenAmTisch } from '../kartentisch/pinguine';
@@ -126,15 +129,7 @@ export function ZaubererTisch({
   const [zeigeRegeln, setZeigeRegeln] = useState(false);
   const [zeigeLetzten, setZeigeLetzten] = useState(false);
   const [zeigeTafel, setZeigeTafel] = useState(false);
-  const [pauseBusy, setPauseBusy] = useState(false);
-
-  const togglePause = (): void => {
-    if (!table || pauseBusy) return;
-    setPauseBusy(true);
-    void (table.paused ? api.resumeTable(tableId) : api.pauseTable(tableId))
-      .catch(() => undefined)
-      .finally(() => setPauseBusy(false));
-  };
+  const pause = useTischPause(tableId, table);
 
   /**
    * Genau EINE eigene Karte darf unterwegs sein. Ohne die Sperre schob ein
@@ -158,6 +153,7 @@ export function ZaubererTisch({
     setVorgemerkt((v) => (v === cardId ? null : cardId));
   }, []);
 
+  const { starte } = useZeitgeber();
   const startPlay = useCallback(
     (cardId: number) => {
       if (flugRef.current !== null) return;
@@ -166,18 +162,19 @@ export function ZaubererTisch({
       setVorgemerkt(null);
       const seat = view?.seat ?? 0;
       // Erst fliegen lassen, dann melden: 170 ms, damit man die Karte fallen
-      // sieht.
+      // sieht. Mit Absicht kein `starte`: Wer in diesen 170 ms den Tisch
+      // verlaesst, hat die Karte trotzdem gespielt.
       window.setTimeout(() => send({ type: 'playCard', seat, cardId }), 170);
       // Sicherheitsnetz: Lehnte der Server den Zug doch ab, loest sich die
       // Sperre nach 4 s und die Karte kehrt sichtbar in die Hand zurueck.
-      window.setTimeout(() => {
+      starte('netz', 4000, () => {
         if (flugRef.current === cardId) {
           flugRef.current = null;
           setFlugState(null);
         }
-      }, 4000);
+      });
     },
-    [send, view?.seat],
+    [send, view?.seat, starte],
   );
 
   // Sobald die Karte die Hand verlaesst, hat der Server den Zug uebernommen:
@@ -229,39 +226,9 @@ export function ZaubererTisch({
   const vorigeRunde = view?.view.history?.[(view?.view.history.length ?? 0) - 1];
   const lastTrickNow = view?.view.round?.lastTrick ?? vorigeRunde?.letzterStich ?? null;
   const lastKey = lastTrickNow ? lastTrickNow.played.map((p) => p.card.id).join('.') : null;
-  const [frozenKey, setFrozenKey] = useState<string | null>(null);
   // Nach dem Liegen gleitet der Stich zum Gewinner — dieselbe Sweep-Phase wie
   // am Doppelkopf-Tisch, damit beide Tische gleich abraeumen.
-  const [sweeping, setSweeping] = useState(false);
-  const seenKey = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (seenKey.current === undefined) {
-      seenKey.current = lastKey;
-      return;
-    }
-    if (lastKey && lastKey !== seenKey.current) {
-      seenKey.current = lastKey;
-      setFrozenKey(lastKey);
-      setSweeping(false);
-      const reduce = prefersReducedMotion();
-      let sweepHandle: ReturnType<typeof setTimeout> | undefined;
-      const handle = setTimeout(() => {
-        if (reduce) {
-          setFrozenKey((k) => (k === lastKey ? null : k));
-          return;
-        }
-        setSweeping(true);
-        sweepHandle = setTimeout(() => {
-          setSweeping(false);
-          setFrozenKey((k) => (k === lastKey ? null : k));
-        }, 440);
-      }, 1000);
-      return () => {
-        clearTimeout(handle);
-        if (sweepHandle) clearTimeout(sweepHandle);
-      };
-    }
-  }, [lastKey]);
+  const { frozenKey, sweeping } = useStichLiegen(lastKey, 1000);
 
   /**
    * Misch-/Austeilzeremonie, verkuerzt — der Zauberer gibt jede Runde neu.
@@ -506,8 +473,8 @@ export function ZaubererTisch({
           {table?.visibility === 'club_only' && view.seat !== null && (
             <button
               className="doko-icon"
-              onClick={togglePause}
-              disabled={pauseBusy}
+              onClick={pause.umschalten}
+              disabled={pause.laeuft}
               aria-label={table.paused ? t('zauberer.fortsetzenKnopf') : t('zauberer.pausierenKnopf')}
             >
               {table.paused ? '▶' : '❚❚'}
@@ -660,7 +627,8 @@ export function ZaubererTisch({
         )}
       </div>
 
-      {error && <p className="doko-error">{t(error)}</p>}
+      {/* Solange das Pausenblatt offen ist, steht sein Fehler dort: Hier schiene er doppelt durch den Schleier. */}
+      <TischFehlerzeile schluessel={[table?.paused ? null : pause.fehler, error]} />
 
       {/* Die eigene Lage in einem Satz: Gebot, Stiche, Aufspiel. */}
       <div className="doko-me">
@@ -780,15 +748,12 @@ export function ZaubererTisch({
       {zeigeRegeln && <RegelBlatt tableId={tableId} onClose={() => setZeigeRegeln(false)} />}
 
       {zeigeEmoteHinweis && (
-        <div className="doko-sheet" onClick={() => setZeigeEmoteHinweis(false)}>
-          <div className="doko-sheet-card" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('zauberer.zuruf.titel')}</h2>
-            <p className="muted">{t('zauberer.zuruf.text')}</p>
-            <button className="primary" onClick={() => setZeigeEmoteHinweis(false)}>
-              {t('zauberer.weiterSpielen')}
-            </button>
-          </div>
-        </div>
+        <ZurufHinweis
+          titel={t('zauberer.zuruf.titel')}
+          text={t('zauberer.zuruf.text')}
+          knopf={t('zauberer.weiterSpielen')}
+          onClose={() => setZeigeEmoteHinweis(false)}
+        />
       )}
 
       {/* Zu Rundenbeginn der letzte Stich der Vorrunde - gerade der ist der,
@@ -808,8 +773,14 @@ export function ZaubererTisch({
           <div className="doko-sheet-card">
             <h2>{t('zauberer.pause.titel')}</h2>
             <p className="muted">{t('zauberer.pause.text')}</p>
+            {/* Auch hier: Das Blatt liegt über der Fehlerzeile des Tisches. */}
+            {pause.fehler && (
+              <p className="error" role="alert">
+                {t(pause.fehler)}
+              </p>
+            )}
             {view.seat !== null && (
-              <button className="primary" disabled={pauseBusy} onClick={togglePause}>
+              <button className="primary" disabled={pause.laeuft} onClick={pause.umschalten}>
                 {t('zauberer.fortsetzen')}
               </button>
             )}

@@ -12,7 +12,7 @@ import {
 import { sortByOrder } from '../cardsort';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
-import { EmoteBlase, EmoteLeiste } from '../tisch/emote';
+import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import { gameTypeLabel, rankLabel, t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import type { Action, Card, RoundResult } from '../protocol';
@@ -33,7 +33,10 @@ import {
 } from '../tisch';
 import { aktionenAufteilen, armutKartenwahl } from '../tisch-armut';
 import { useTischklang } from '../tisch/klangtisch';
+import { useStichLiegen } from '../tisch/stich-liegen';
+import { TischFehlerzeile, useTischPause } from '../tisch/tisch-pause';
 import { type ConnectionStatus, useCountdown, useTable } from '../useTable';
+import { useZeitgeber } from '../zeitgeber';
 import { LernTipp } from '../lernen/LernTipp';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch, kartentischNeu } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
@@ -162,7 +165,7 @@ export function Table({
   /** Blatt mit den Tischregeln, aufklappbar im Wartebereich und in der Runde. */
   const [zeigeRegeln, setZeigeRegeln] = useState(false);
   const [zeigeLetzten, setZeigeLetzten] = useState(false);
-  const [pauseBusy, setPauseBusy] = useState(false);
+  const pause = useTischPause(tableId, table);
 
   /**
    * Zurufe: kurze Sprechblasen am Sitz, wenn jemand etwas sagt.
@@ -175,15 +178,6 @@ export function Table({
   const gesehenVorbehalte = useRef<number | null>(null);
   const gesehenAnsagen = useRef<number | null>(null);
   const blasenTimer = useRef<number[]>([]);
-
-  const togglePause = (): void => {
-    if (!table || pauseBusy) return;
-    setPauseBusy(true);
-    const call = table.paused ? api.resumeTable(tableId) : api.pauseTable(tableId);
-    void call
-      .catch(() => undefined)
-      .finally(() => setPauseBusy(false));
-  };
 
   /**
    * Eigene gelegte Karte ohne Luecke: Die Gleitanimation der Handkarte endet
@@ -198,8 +192,16 @@ export function Table({
   useEffect(() => {
     handRef.current = view?.view.round?.hand ?? [];
   });
-  /** Bricht den Stich-Freeze ab: sofort zum Gewinner gleiten statt liegen. */
-  const skipFreeze = useRef<(() => void) | null>(null);
+
+  // Der volle Stich bleibt 1,6 s liegen, bevor er abgeraeumt wird. Der Server
+  // raeumt sofort (currentTrick leer, lastTrick gefuellt); hier wird der
+  // letzte Stich kurz weitergezeigt. `skipFreeze` bricht das Liegen ab: Wer
+  // schon die naechste Karte legt, will nicht warten.
+  const lastTrickNow = view?.view.round?.lastTrick ?? null;
+  const lastKey = lastTrickNow
+    ? lastTrickNow.played.map((p) => p.card.id).join('.')
+    : null;
+  const { frozenKey, sweeping, skipFreeze } = useStichLiegen(lastKey, 1600);
 
   /**
    * Genau EINE eigene Karte darf unterwegs sein. Ohne die Sperre schob ein
@@ -218,6 +220,7 @@ export function Table({
     setVorgemerkt((v) => (v === cardId ? null : cardId));
   }, []);
 
+  const { starte } = useZeitgeber();
   const startPlay = useCallback(
     (cardId: number) => {
       if (flugRef.current !== null) return;
@@ -228,6 +231,8 @@ export function Table({
       const seat = view?.seat ?? 0;
       // Erst fliegen lassen, dann melden. Die 170 ms sind kuerzer als jede
       // Reaktionszeit und sorgen dafuer, dass man die Karte fallen sieht.
+      // Mit Absicht kein `starte`: Wer in diesen 170 ms den Tisch verlaesst,
+      // hat die Karte trotzdem gespielt - der Zug darf nicht verloren gehen.
       window.setTimeout(() => {
         selbstGelegt.current.add(cardId);
         // Liegt noch der volle letzte Stich, raeumt er sofort ab - sonst
@@ -241,22 +246,22 @@ export function Table({
         // Die Gleitanimation endet 400 ms nach dem Tipp - dann liegt die
         // Karte nahtlos im Stich, egal wie lange der Server braucht.
         const reveal = prefersReducedMotion() ? 0 : 380;
-        window.setTimeout(() => {
-          setPendingPlay((p) => p ?? { seat, card });
-        }, reveal);
+        starte('aufdecken', reveal, () => setPendingPlay((p) => p ?? { seat, card }));
       }
       // Sicherheitsnetz: Lehnte der Server den Zug doch ab, loest sich die
       // Sperre, die Karte kehrt sichtbar in die Hand zurueck und die
       // optimistische Kopie verschwindet.
-      window.setTimeout(() => {
+      // Je Karte ein eigenes Netz: Das der naechsten Karte darf dieses nicht
+      // abloesen, sonst bliebe die optimistische Kopie hier liegen.
+      starte(`netz-${cardId}`, 4000, () => {
         if (flugRef.current === cardId) {
           flugRef.current = null;
           setFlugState(null);
         }
         setPendingPlay((p) => (p && p.card.id === cardId ? null : p));
-      }, 4000);
+      });
     },
-    [send, view?.seat],
+    [send, view?.seat, skipFreeze, starte],
   );
 
   // Der Server hat den Zug uebernommen, sobald die Karte aus der Hand
@@ -304,14 +309,6 @@ export function Table({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPlay, liveTrickIds]);
 
-  // Der volle Stich bleibt eine Sekunde liegen, bevor er abgeraeumt wird.
-  // Der Server raeumt sofort (currentTrick leer, lastTrick gefuellt); hier
-  // wird der letzte Stich kurz weitergezeigt. seenKey verhindert das
-  // Aufblitzen beim Beitritt mitten in einer Runde.
-  const lastTrickNow = view?.view.round?.lastTrick ?? null;
-  const lastKey = lastTrickNow
-    ? lastTrickNow.played.map((p) => p.card.id).join('.')
-    : null;
   /**
    * Solo, das gerade zur Bestaetigung steht — null, wenn keines.
    *
@@ -373,50 +370,6 @@ export function Table({
       }, 4000),
     );
   }, [vorbehaltPhase]);
-  const [frozenKey, setFrozenKey] = useState<string | null>(null);
-  // Nach dem Liegen gleitet der Stich zum Gewinner: kurze Sweep-Phase.
-  const [sweeping, setSweeping] = useState(false);
-  const seenKey = useRef<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (seenKey.current === undefined) {
-      seenKey.current = lastKey;
-      return;
-    }
-    if (lastKey && lastKey !== seenKey.current) {
-      seenKey.current = lastKey;
-      setFrozenKey(lastKey);
-      setSweeping(false);
-      const reduce = prefersReducedMotion();
-      let sweepHandle: ReturnType<typeof setTimeout> | undefined;
-      const abraeumen = (): void => {
-        setSweeping(false);
-        setFrozenKey((k) => (k === lastKey ? null : k));
-      };
-      // Lange genug gelegen: jetzt zum Gewinner gleiten, dann abraeumen.
-      const gleiten = (): void => {
-        if (sweepHandle) return; // schon unterwegs
-        if (reduce) {
-          abraeumen();
-          return;
-        }
-        setSweeping(true);
-        sweepHandle = setTimeout(abraeumen, 440);
-      };
-      const handle = setTimeout(gleiten, 1600);
-      // Wer waehrend des Liegens schon die naechste Karte legt, will nicht
-      // warten: Der Stich gleitet sofort zum Gewinner.
-      skipFreeze.current = () => {
-        clearTimeout(handle);
-        gleiten();
-      };
-      return () => {
-        skipFreeze.current = null;
-        clearTimeout(handle);
-        if (sweepHandle) clearTimeout(sweepHandle);
-      };
-    }
-  }, [lastKey]);
-
   /**
    * Misch-/Austeilzeremonie: genau einmal nach einem vollen Geben
    * (48 Karten mit Neunen, 40 ohne) in der Vorbehaltsphase — nicht nach
@@ -442,8 +395,8 @@ export function Table({
   const endDeal = useCallback(() => {
     setDealing(false);
     setHandJustDealt(true);
-    window.setTimeout(() => setHandJustDealt(false), 450);
-  }, []);
+    starte('ausgeteilt', 450, () => setHandJustDealt(false));
+  }, [starte]);
 
   // Neues Geben: Die Kartennummern werden neu vergeben; Marker, Vormerkung
   // und optimistische Karte der alten Runde waeren dann falsch.
@@ -870,8 +823,8 @@ export function Table({
           {table?.visibility === 'club_only' && view.seat !== null && (
             <button
               className="doko-icon"
-              onClick={togglePause}
-              disabled={pauseBusy}
+              onClick={pause.umschalten}
+              disabled={pause.laeuft}
               aria-label={table.paused ? t('doko.tischFortsetzen') : t('doko.tischPausieren')}
               title={table.paused ? t('doko.fortsetzen') : t('doko.pausieren')}
             >
@@ -1025,7 +978,8 @@ export function Table({
         )}
       </div>
 
-      {error && <p className="doko-error">{t(error)}</p>}
+      {/* Solange das Pausenblatt offen ist, steht sein Fehler dort: Hier schiene er doppelt durch den Schleier. */}
+      <TischFehlerzeile schluessel={[table?.paused ? null : pause.fehler, error]} />
 
       {/* Pflichtansage blockiert alles andere */}
       {round?.pendingPflichtansage?.seat === view.seat && (
@@ -1126,15 +1080,12 @@ export function Table({
       {/* Kein Weg in den Shop mitten aus der Partie: Wer hier sitzt, spielt.
           Der Hinweis sagt, wo es sie gibt, und laesst den Tisch in Ruhe. */}
       {zeigeEmoteHinweis && (
-        <div className="doko-sheet" onClick={() => setZeigeEmoteHinweis(false)}>
-          <div className="doko-sheet-card" onClick={(e) => e.stopPropagation()}>
-            <h2>{t('doko.zuruf.titel')}</h2>
-            <p className="muted">{t('doko.zuruf.text')}</p>
-            <button className="primary" onClick={() => setZeigeEmoteHinweis(false)}>
-              {t('doko.weiterSpielen')}
-            </button>
-          </div>
-        </div>
+        <ZurufHinweis
+          titel={t('doko.zuruf.titel')}
+          text={t('doko.zuruf.text')}
+          knopf={t('doko.weiterSpielen')}
+          onClose={() => setZeigeEmoteHinweis(false)}
+        />
       )}
 
       {zeigeLetzten && round?.lastTrick && (
@@ -1152,8 +1103,14 @@ export function Table({
           <div className="doko-sheet-card">
             <h2>{t('doko.pause.titel')}</h2>
             <p className="muted">{t('doko.pause.text')}</p>
+            {/* Auch hier: Das Blatt liegt über der Fehlerzeile des Tisches. */}
+            {pause.fehler && (
+              <p className="error" role="alert">
+                {t(pause.fehler)}
+              </p>
+            )}
             {view.seat !== null && (
-              <button className="primary" disabled={pauseBusy} onClick={togglePause}>
+              <button className="primary" disabled={pause.laeuft} onClick={pause.umschalten}>
                 {t('doko.fortsetzen')}
               </button>
             )}

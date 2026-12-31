@@ -36,6 +36,7 @@ import { SpielAbschnitt, SpielRahmen } from './SpielEinstieg';
 import { Einladung } from '../minispiele/partykiste/Einladung';
 import { SpielartKarten, quickplayUnter } from '../spielarten/SpielartKarten';
 import { useSpielarten } from '../spielarten/useSpielarten';
+import { rechteckImLayout } from '../pc-gross';
 import './spiel-einstieg-mini.css';
 
 /**
@@ -540,7 +541,7 @@ export function Eiland({
         fuss={
           <>
             <button type="button" className="hb-kn is-blau is-breit" onClick={brichSucheAb}>
-              Abbrechen
+              {t('eiland.abbrechen')}
             </button>
             {spielerZeile}
           </>
@@ -680,7 +681,7 @@ export function Eiland({
         fuss={
           <>
             <button type="button" className="hb-kn is-blau is-breit" onClick={brichAb}>
-              Abbrechen
+              {t('eiland.abbrechen')}
             </button>
             {spielerZeile}
           </>
@@ -841,6 +842,9 @@ export function Karte({
     setZettelZustand(LEER);
     beendeGeste();
   }, [sicht.runde]);
+  // Wer mit dem Finger auf der Karte den Tisch verlaesst, laesst nie los: Das
+  // Gedrueckthalten nahm sonst nach dem Schliessen noch eine Kachel zurueck.
+  useEffect(() => beendeGeste, []);
 
   const kontingent = sicht.kontingent[eigenerSitz] ?? 1;
   const binBereit = sicht.bereit[eigenerSitz] === true;
@@ -1084,7 +1088,8 @@ export function Karte({
     const buehne = flugRef.current;
     const karte = karteRef.current;
     if (!buehne || !karte || !zeigtVorher) return;
-    const wurzel = buehne.getBoundingClientRect();
+    // Layout-Pixel: Die Flugkacheln stehen im (am PC gezoomten) Baum.
+    const wurzel = rechteckImLayout(buehne);
     /*
      * Woher eine Kachel kommt: die EIGENEN von unten, aus dem Vorrat in der
      * Fussleiste — von dort hat man sie ja gelegt —, die des Gegners von oben,
@@ -1093,15 +1098,16 @@ export function Karte({
      */
     const startVon = (sitz: number): DOMRect | undefined => {
       if (sitz === eigenerSitz) {
-        const vorrat = document.querySelector('.ei-fuss .ei-rest')?.getBoundingClientRect();
+        const vorratEl = document.querySelector('.ei-fuss .ei-rest');
+        const vorrat = vorratEl ? rechteckImLayout(vorratEl) : undefined;
         if (vorrat && vorrat.width > 0) return vorrat;
         // Am Ende steht kein Vorrat mehr da: dann von der unteren Kante.
         return new DOMRect(wurzel.left + wurzel.width / 2 - 20, wurzel.bottom - 40, 40, 40);
       }
-      return (
+      const kopf =
         document.querySelector('.ei-spieler:not([data-eigen]) .ei-portrait') ??
-        document.querySelector('.ei-spieler:not([data-eigen]) .ei-punkte')
-      )?.getBoundingClientRect();
+        document.querySelector('.ei-spieler:not([data-eigen]) .ei-punkte');
+      return kopf ? rechteckImLayout(kopf) : undefined;
     };
     const gestartet: Animation[] = [];
     const wecker: number[] = [];
@@ -1129,7 +1135,7 @@ export function Karte({
     for (const feld of aufloesung.felder) {
       const knopf = karte.children[gedreht ? plaetze - 1 - feld.platz : feld.platz];
       if (!(knopf instanceof HTMLElement)) continue;
-      const ziel = knopf.getBoundingClientRect();
+      const ziel = rechteckImLayout(knopf);
       const x1 = ziel.left - wurzel.left;
       const y1 = ziel.top - wurzel.top;
       const kante = ziel.width * 0.46;

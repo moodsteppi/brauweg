@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ArtiPrivat } from '@brauweg/broremote-kern';
 import { ONLINE_WAFFEN } from '@brauweg/broremote-kern/tanks/online';
-import { WAFFEN } from '@brauweg/broremote-kern/tanks/regeln';
-import { wort } from './text';
+import { waffenname, wort } from './text';
 export function OnlineSteuerung({
   arti,
   verbunden,
@@ -141,8 +140,8 @@ export function OnlineSteuerung({
         {ONLINE_WAFFEN.map((w) => (
           <button
             key={w}
-            title={WAFFEN[w].name}
-            aria-label={WAFFEN[w].name}
+            title={waffenname(w)}
+            aria-label={waffenname(w)}
             aria-pressed={ziel.waffe === w}
             disabled={!aktiv || arti.munition[w] === 0}
             onClick={() => setZiel((z) => ({ ...z, waffe: w }))}

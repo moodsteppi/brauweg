@@ -194,9 +194,11 @@ const MODULE_VERSIONS: Record<string, number> = {
   brobluff: 1,
   kegeln: 1,
   kart: 1,
+  brolegends: 12,
   bauernskat: 1,
   maumau: 1,
   schwimmen: 1,
+  tabro: 1,
 };
 
 /** Version fuer den Beitritt. Unbekannte Spiele bekommen die 1. */
@@ -672,6 +674,12 @@ export interface PartyMessage {
   seats: SeatInfo[];
   /** Gebuchte Trophäen je Sitz, gefüllt erst nach Partie-Ende. */
   trophies?: { seat: number; delta: number; reason: string }[];
+  /** Zählt die Partie für die Rangliste? Fehlt bei älteren Servern. */
+  gewertet?: boolean;
+  /** Sieges-Kisten nach Partie-Ende je Sitz: Art oder `voll` (Regal hatte keinen Platz). */
+  kisten?: { seat: number; art?: string; voll?: boolean }[];
+  /** Cup-Pokale nach Partie-Ende je Sitz (BroweGGames-Cup). Fehlt bei älteren Servern. */
+  cupPokale?: { seat: number; pokale: number; boost: number; plus?: number }[];
 }
 
 export interface ErrorMessage {
@@ -713,6 +721,17 @@ export interface KartfunkMessage {
   readonly zeit: number;
   readonly d: readonly number[];
   readonly e?: readonly (readonly number[])[];
+  /** Laufzeit des Absenders zum Server in ms (halber Ping), seit dem 08.12.2026; ältere Clients senden sie nicht. */
+  readonly l?: number;
+}
+
+/** Antwort des Servers auf einen Kartfunk mit `echo` (nur an den Absender): daran misst das Gerät seinen Ping. */
+export interface KartechoMessage {
+  readonly v: number;
+  readonly game: string;
+  readonly type: 'kartecho';
+  readonly tableId: string;
+  readonly echo: number;
 }
 
 export interface TaktMessage {
@@ -761,5 +780,6 @@ export type ServerMessage<V = GameView> =
   | EmoteMessage
   | TaktMessage
   | KartfunkMessage
+  | KartechoMessage
   | ReaktionMessage
   | ErrorMessage;

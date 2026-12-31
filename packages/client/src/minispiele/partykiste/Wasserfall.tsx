@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { FARBZEICHEN, istRoteKarte, type PartyKarte } from './sicht';
+import { tz } from './text';
 import './wasserfall.css';
 
 /**
@@ -31,7 +32,6 @@ import './wasserfall.css';
  */
 
 const DAUER_MS = 3600;
-const WORT = 'WASSERFALL';
 
 export function Wasserfall({
   kennung,
@@ -53,12 +53,13 @@ export function Wasserfall({
   }, [kennung]);
 
   if (!sichtbar || typeof document === 'undefined') return null;
+  const wort = tz('becher.wasserfall');
 
   return createPortal(
     <div
       className="wf"
       role="dialog"
-      aria-label={`Wasserfall! ${getroffen}`}
+      aria-label={`${wort}! ${getroffen}`}
       onClick={() => setSichtbar(null)}
     >
       <div className="wf-buehne">
@@ -112,7 +113,7 @@ export function Wasserfall({
       </div>
 
       <p className="wf-wort" aria-hidden="true">
-        {WORT.split('').map((b, i) => (
+        {wort.toUpperCase().split('').map((b, i) => (
           <span key={i} style={{ '--i': i } as React.CSSProperties}>
             {b}
           </span>

@@ -118,7 +118,11 @@ test('auf Railway-Staging kann auch der Browser am Würfeltisch spielen', async 
   const tisch = await s.app.inject({ method: 'POST', url: '/api/tables', headers,
     payload: { gameId: 'wuerfelglanz', seats: 1, rounds: 1 } });
   assert.equal(tisch.statusCode, 201, tisch.body);
+  process.env.RAILWAY_ENVIRONMENT_NAME = 'dev';
+  assert.equal(freigabeAuf('wuerfelglanz', 'web'), 'spielbar');
   process.env.RAILWAY_ENVIRONMENT_NAME = 'production';
+  assert.equal(freigabeAuf('wuerfelglanz', 'web'), 'aus');
+  delete process.env.RAILWAY_ENVIRONMENT_NAME;
   assert.equal(freigabeAuf('wuerfelglanz', 'web'), 'aus');
 });
 

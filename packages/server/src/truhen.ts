@@ -1,6 +1,15 @@
 /**
  * Truhen.
  *
+ * **Abgelöst durch Kisten (src/kisten.ts), sobald der Umfang `kisten` gilt.**
+ * Seit dem Weihnachtsupdate 2026 bringen Tages-, Stufen- und Weg-Kisten den
+ * neuen Inhalt (Teile, Joker, Kosmetik — bewusst Zufallsboxen, Robin
+ * 07.12.2026). Diese Datei bleibt für die Ausgabe ohne `kisten` und für
+ * `?kisten=alt`. Ihre Sperren (`chest_claim`) teilen sich beide Wege: Eine
+ * Stufe zahlt nur einmal, ob als Truhe oder als Kiste. Was unten zu Plan 11
+ * und den Zufallsboxen steht, gilt für die alten Truhen. Plan 11 und die
+ * Altersangabe werden mit dem Echtgeld im Januar angepasst.
+ *
  * Drei Arten, ein Mechanismus:
  *
  *  - **Die Tagestruhe** steht jeden Kalendertag einmal bereit. Sie ist die

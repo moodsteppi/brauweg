@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { ApiError, api, type Me, type Platz, type Preis, type RegalStueck, type Shop } from '../api';
+import { ApiError, api, type KistenUebersicht, type Me, type Platz, type Preis, type RegalStueck, type SammelStueck, type Shop } from '../api';
+import { KachelTeile, TeileLeiste } from '../kisten/TeileLeiste';
+import { kistenNeu, sammelBild, sammelName } from '../kisten/kisten';
 import { t, zahl } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { mitEdelsteinen } from '../laufzeit';
 import { LobbyFigur } from '../startseite/LobbyFigur';
 import { AnprobeFigur } from './AnprobeFigur';
-import { EMOTES, portraitVon, rasterVon, type Emote } from '../startseite/lobby';
+import { EMOTES, rasterVon, vorschauVon, type Emote } from '../startseite/lobby';
 import { Pfeil } from './ProfilNeu';
-import { eigeneFigur, figurVonSkin, kachelBild } from './skin';
+import { eigeneFigur, figurVonSkin, kachelBild, skinBekannt, skinKennung } from './skin';
 import { merkeSpindGesehen, type Reiter } from './spind-merker';
 
 import './spind.css';
@@ -44,11 +47,17 @@ export function Spind({
   const [fehler, setFehler] = useState<string | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [frage, setFrage] = useState<Kaufziel | null>(null);
-  const getragenSkin = me.avatar.skin ?? 'skin-basis';
+  // Über die Figur: Wer noch einen alten Skin trägt, sieht überall den Bro — also ist hier auch der Bro angezogen.
+  const getragenSkin = skinKennung(eigeneFigur(me));
   const [wahl, setWahl] = useState<Record<Reiter, string>>(() => ({
     skins: getragenSkin,
     emotes: 'tanzen',
+    zurufe: '',
   }));
+  // Kisten-Rework: Teile-Stand, Joker und Auffüllen (nur mit den neuen Kisten).
+  const [neu] = useState(kistenNeu);
+  const [kisten, setKisten] = useState<KistenUebersicht | null>(null);
+  const [meldung, setMeldung] = useState<string | null>(null);
   // Die Bühne spielt die gewählte Bewegung; eine ohne Schleife einmal, dann Stand.
   const [buehnenEmote, setBuehnenEmote] = useState<Emote>('stand');
   const edelsteine = mitEdelsteinen();
@@ -57,8 +66,10 @@ export function Spind({
     void api
       .shop()
       .then(setShop)
-      .catch(() => setFehler('Der Spind ließ sich nicht laden.'));
-  }, []);
+      .catch(() => setFehler(t('spind.fehler.laden')));
+    if (neu) void api.kisten().then(setKisten).catch(() => undefined);
+  }, [neu]);
+  const teileVon = (id: string): SammelStueck | undefined => kisten?.sammlung.find((s) => s.id === id);
   useEffect(laden, [laden]);
   useEffect(() => merkeSpindGesehen(), []);
 
@@ -75,8 +86,10 @@ export function Spind({
     return () => window.removeEventListener('keydown', taste);
   }, [onClose, frage, laeuft]);
 
-  const regal = (platz: Platz): RegalStueck[] => shop?.regale.find((r) => r.slot === platz)?.stuecke ?? [];
-  const skins = regal('skin');
+  const skins = useMemo(
+    (): RegalStueck[] => (shop?.regale.find((r) => r.slot === 'skin')?.stuecke ?? []).filter((s) => skinBekannt(s.id)),
+    [shop],
+  );
   /**
    * Kaufbare Emotes (seit #466 Ware `lobbyemote` in tischware.ts, Kennung
    * `lobbyemote-<emote>`). Die freien Emotes stehen bewusst nicht im Katalog.
@@ -100,7 +113,7 @@ export function Spind({
         onGeaendert();
         if (platz === 'skin') setBuehnenEmote('jubeln');
       })
-      .catch((err: unknown) => melde(err, 'Anziehen hat nicht geklappt.'))
+      .catch((err: unknown) => melde(err, t('spind.fehler.anziehen')))
       .finally(() => setLaeuft(false));
   };
 
@@ -114,7 +127,7 @@ export function Spind({
       // nicht erst suchen (wie im Kleiderschrank). Ein Emote führt er gleich vor.
       .then(() => (ziel.platz ? api.wear(ziel.platz, ziel.id).then(() => undefined) : undefined))
       .then(() => setBuehnenEmote(ziel.emote ?? 'jubeln'))
-      .catch((err: unknown) => melde(err, 'Der Kauf hat nicht geklappt.'))
+      .catch((err: unknown) => melde(err, t('spind.fehler.kauf')))
       .finally(() => {
         // Auch wenn nur das Anziehen danach scheitert, ist schon abgebucht:
         // Besitz und Guthaben in jedem Fall neu holen, sonst stünde der
@@ -144,6 +157,25 @@ export function Spind({
 
   // --- Raster je Reiter -----------------------------------------------------
   const kacheln = useMemo((): KachelDaten[] => {
+    if (reiter === 'zurufe') {
+      return (kisten?.sammlung ?? [])
+        .filter((s) => s.art === 'emote')
+        .map((s): KachelDaten => {
+          const ware = (shop?.tischware ?? []).find((w) => w.id === s.id);
+          return {
+            id: s.id,
+            name: sammelName(s.id),
+            seltenheit: s.stufe,
+            unter: s.besitzt
+              ? { art: 'gekauft' }
+              : ware
+                ? { art: 'preis', betrag: edelsteine ? ware.preis.gems : ware.preis.coins, edelsteine }
+                : { art: 'bald' },
+            bild: <img src={sammelBild(s.id)} alt="" />,
+            teile: s,
+          };
+        });
+    }
     if (reiter === 'emotes') {
       return EMOTES.map((e): KachelDaten => {
         const ware = emoteWaren.find((w) => w.wert === e.emote);
@@ -176,11 +208,12 @@ export function Spind({
             : s.geschenk
               ? { art: 'geschenk' }
               : { art: 'preis', betrag: preisVon(s), edelsteine },
-      bild: <img src={portraitVon(figurVonSkin(s.id))} alt="" />,
+      bild: <img src={vorschauVon(figurVonSkin(s.id))} alt="" />,
+      teile: teileVon(s.id),
     }));
     // preisVon hängt nur an `edelsteine`, das sich zur Laufzeit nicht ändert.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reiter, skins, getragenSkin, me, shop]);
+  }, [reiter, skins, getragenSkin, me, shop, kisten]);
 
   // --- der große Knopf ------------------------------------------------------
   const knopf = ((): { text: string; aus?: boolean; tun?: () => void } => {
@@ -190,42 +223,56 @@ export function Spind({
       const ware = emoteWaren.find((w) => w.wert === id);
       if (ware && !ware.besessen) {
         return {
-          text: 'Kaufen',
+          text: t('spind.knopf.kaufen'),
           tun: () => setFrage({ id: ware.id, nameKey: ware.nameKey, preis: ware.preis, bild: `/start/gruppe/emotes/${id}.webp`, emote: id as Emote }),
         };
       }
-      if (!ware && eintrag?.preis) return { text: 'Kommt bald', aus: true };
-      return { text: 'Vorführen', tun: () => setBuehnenEmote(id as Emote) };
+      if (!ware && eintrag?.preis) return { text: t('spind.knopf.kommtBald'), aus: true };
+      return { text: t('spind.knopf.vorfuehren'), tun: () => setBuehnenEmote(id as Emote) };
+    }
+    if (reiter === 'zurufe') {
+      const s = teileVon(id);
+      const ware = (shop?.tischware ?? []).find((w) => w.id === id);
+      if (!s) return { text: t('spind.knopf.waehlen'), aus: true };
+      if (s.besitzt) return { text: t('spind.knopf.gehoertDir'), aus: true };
+      if (!ware) return { text: t('spind.knopf.kommtBald'), aus: true };
+      return { text: t('spind.knopf.kaufen'), tun: () => setFrage({ id, nameKey: ware.nameKey, name: sammelName(id), preis: ware.preis, bild: sammelBild(id) }) };
     }
     const stueck = skins.find((s) => s.id === id);
-    if (!stueck) return { text: 'Wählen', aus: true };
+    if (!stueck) return { text: t('spind.knopf.waehlen'), aus: true };
     // Einen Skin legt man nicht ab — man zieht einen anderen an.
-    if (getragenSkin === id) return { text: 'Angezogen ✓', aus: true };
-    if (stueck.besessen) return { text: 'Anziehen', tun: () => anziehen('skin', id) };
-    if (stueck.geschenk) return { text: 'Nur zu bekommen', aus: true };
+    if (getragenSkin === id) return { text: t('spind.knopf.angezogen'), aus: true };
+    if (stueck.besessen) return { text: t('spind.knopf.anziehen'), tun: () => anziehen('skin', id) };
+    if (stueck.geschenk) return { text: t('spind.knopf.nurZuBekommen'), aus: true };
     return {
-      text: 'Kaufen',
-      tun: () => setFrage({ id: stueck.id, nameKey: stueck.nameKey, preis: stueck.preis, bild: portraitVon(figurVonSkin(stueck.id)), platz: 'skin' }),
+      text: t('spind.knopf.kaufen'),
+      tun: () => setFrage({ id: stueck.id, nameKey: stueck.nameKey, preis: stueck.preis, bild: vorschauVon(figurVonSkin(stueck.id)), platz: 'skin' }),
     };
   })();
 
   const reiterListe: { id: Reiter; name: string; zeichen: React.JSX.Element }[] = [
-    { id: 'skins', name: 'Skins', zeichen: <ZeichenSkin /> },
-    { id: 'emotes', name: 'Emotes', zeichen: <ZeichenEmote /> },
+    { id: 'skins', name: t('spind.reiter.skins'), zeichen: <ZeichenSkin /> },
+    { id: 'emotes', name: t('spind.reiter.emotes'), zeichen: <ZeichenEmote /> },
+    ...(neu ? [{ id: 'zurufe' as const, name: t('kisten.spind.zurufe'), zeichen: <ZeichenEmote /> }] : []),
   ];
+
+  // Der Preis steht fett mitten im Satz: `{preis}` bleibt beim Einsetzen stehen und ist die Trennstelle.
+  const [kostetVor, kostetNach] = tf(edelsteine ? 'spind.frage.kostet.gems' : 'spind.frage.kostet.coins', {
+    n: zahl(guthaben),
+  }).split('{preis}');
 
   const emoteFertig = (): void => setBuehnenEmote('stand');
   const schleife = rasterVon(buehnenEmote).schleife;
 
   return createPortal(
-    <div className="sp sp-spind" role="dialog" aria-modal="true" aria-label="Spind">
+    <div className="sp sp-spind" role="dialog" aria-modal="true" aria-label={t('spind.titel')}>
       <div className="sp-buehne">
         <header className="sp-kopf">
-          <button type="button" className="sp-rund" onClick={onClose} aria-label="Zurück">
+          <button type="button" className="sp-rund" onClick={onClose} aria-label={t('spind.zurueck')}>
             <Pfeil />
           </button>
-          <h1 className="sp-titel">Spind</h1>
-          <span className="sp-guthaben" aria-label={edelsteine ? `${me.gems} Edelsteine` : `${me.coins} Münzen`}>
+          <h1 className="sp-titel">{t('spind.titel')}</h1>
+          <span className="sp-guthaben" aria-label={edelsteine ? tf('spind.guthaben.gems', { n: me.gems }) : tf('spind.guthaben.coins', { n: me.coins })}>
             <img src={edelsteine ? '/hub/symbol-edelstein.webp' : '/hub/symbol-muenze.webp'} alt="" />
             {zahl(guthaben)}
           </span>
@@ -233,7 +280,7 @@ export function Spind({
         <button
           type="button"
           className="sp-buehnenfigur"
-          aria-label="Winken"
+          aria-label={t('spind.winken')}
           onClick={() => setBuehnenEmote(buehnenEmote === 'stand' ? 'winken' : buehnenEmote)}
         >
           <AnprobeFigur
@@ -246,7 +293,7 @@ export function Spind({
         </button>
       </div>
 
-      <nav className="sp-reiter" aria-label="Fächer">
+      <nav className="sp-reiter" aria-label={t('spind.faecher')}>
         {reiterListe.map((r) => (
           <button
             key={r.id}
@@ -269,7 +316,7 @@ export function Spind({
       </nav>
 
       <div className="sp-fach">
-        {!shop && reiter !== 'emotes' && !fehler && <p className="sp-hinweis">Der Spind wird aufgeschlossen …</p>}
+        {!shop && reiter !== 'emotes' && !fehler && <p className="sp-hinweis">{t('spind.laedt')}</p>}
         <div className="sp-raster">
           {kacheln.map((k) => (
             <button
@@ -279,12 +326,16 @@ export function Spind({
               data-gewaehlt={wahl[reiter] === k.id || undefined}
               style={{ backgroundImage: `url(${kachelBild(k.seltenheit)})` }}
               onClick={() => waehle(k.id)}
-              aria-label={`${k.name}${unterText(k.unter)}`}
+              aria-label={kachelText(k.name, k.unter)}
             >
               <span className="sp-kachel-bild">{k.bild}</span>
+              <Ecke unter={k.unter} />
+              {k.teile && <KachelTeile stueck={k.teile} />}
+              {/* Robin (07.12.2026): Name und Preis deutlich kleiner, der Preis erst beim Antippen —
+                  vorher deckte das Holzschild ein Drittel der Kachel und damit den halben Skin zu. */}
               <span className="sp-kachel-schild">
                 <strong>{k.name}</strong>
-                <Unterzeile unter={k.unter} />
+                {wahl[reiter] === k.id && <Unterzeile unter={k.unter} />}
               </span>
             </button>
           ))}
@@ -292,6 +343,25 @@ export function Spind({
       </div>
 
       <footer className="sp-fuss">
+        {neu && reiter !== 'emotes' && teileVon(wahl[reiter]) && (
+          <TeileLeiste
+            key={wahl[reiter]}
+            stueck={teileVon(wahl[reiter])!}
+            joker={kisten?.joker[teileVon(wahl[reiter])!.stufe] ?? 0}
+            edelsteine={edelsteine}
+            gems={me.gems}
+            onGeaendert={(text) => {
+              setMeldung(text ?? null);
+              laden();
+              onGeaendert();
+            }}
+          />
+        )}
+        {meldung && (
+          <p className="sp-hinweis" role="status">
+            {meldung}
+          </p>
+        )}
         {fehler && (
           <p className="sp-fehler" role="alert">
             {fehler}
@@ -304,20 +374,22 @@ export function Spind({
 
       {frage && (
         <div className="sp-frage-grund" onClick={() => !laeuft && setFrage(null)}>
-          <div className="sp-frage" role="alertdialog" aria-label={`${t(frage.nameKey)} kaufen`} onClick={(e) => e.stopPropagation()}>
+          <div className="sp-frage" role="alertdialog" aria-label={tf('spind.frage.aria', { name: frage.name ?? t(frage.nameKey) })} onClick={(e) => e.stopPropagation()}>
             <img className="sp-frage-bild" src={frage.bild} alt="" />
-            <h2>{t(frage.nameKey)}</h2>
+            <h2>{(frage.name ?? t(frage.nameKey))}</h2>
             <p>
-              Kostet <b>{zahl(zielPreis(frage))}</b> {edelsteine ? 'Edelsteine' : 'Münzen'} — du hast {zahl(guthaben)}.
+              {kostetVor}
+              <b>{zahl(zielPreis(frage))}</b>
+              {kostetNach}
             </p>
-            {guthaben < zielPreis(frage) && <p className="sp-fehler">Dafür reicht es noch nicht.</p>}
+            {guthaben < zielPreis(frage) && <p className="sp-fehler">{t('spind.frage.reichtNicht')}</p>}
             <div className="sp-frage-knoepfe">
               {/* Fokus auf „Abbrechen“: Die Rückfrage ist der Ort, an dem man steht, und Enter kauft so nichts. */}
               <button type="button" className="sp-holz" disabled={laeuft} onClick={() => setFrage(null)} autoFocus>
-                Abbrechen
+                {t('spind.frage.abbrechen')}
               </button>
               <button type="button" className="sp-gold sp-gold-klein" disabled={laeuft || guthaben < zielPreis(frage)} onClick={() => kaufen(frage)}>
-                {laeuft ? 'Kauft …' : 'Kaufen'}
+                {t(laeuft ? 'spind.frage.kauft' : 'spind.knopf.kaufen')}
               </button>
             </div>
           </div>
@@ -332,6 +404,8 @@ export function Spind({
 interface Kaufziel {
   readonly id: string;
   readonly nameKey: string;
+  /** Fertiger Name, wo es keinen Wörterbuch-Schlüssel gibt (Zurufe tragen ihn in emotes.ts). */
+  readonly name?: string;
   readonly preis: Preis;
   readonly bild: string;
   readonly platz?: Platz;
@@ -353,39 +427,65 @@ interface KachelDaten {
   readonly seltenheit: string;
   readonly unter: Unter;
   readonly bild: React.JSX.Element;
+  /** Teile-Stand aus den Kisten, falls das Stück gesammelt werden kann. */
+  readonly teile?: SammelStueck;
 }
 
-function unterText(unter: Unter): string {
+/** Was der Vorleser zur Kachel sagt: Name und Stand als ein Satz. */
+function kachelText(name: string, unter: Unter): string {
   switch (unter.art) {
     case 'traegt':
-      return ', angezogen';
+      return tf('spind.kachel.traegt', { name });
     case 'gekauft':
-      return ', gekauft';
+      return tf('spind.kachel.gekauft', { name });
     case 'gratis':
-      return ', gehört dir';
+      return tf('spind.kachel.gratis', { name });
     case 'geschenk':
-      return ', nur zu bekommen';
+      return tf('spind.kachel.geschenk', { name });
     case 'bald':
-      return ', kommt bald';
+      return tf('spind.kachel.bald', { name });
     case 'frei':
-      return '';
+      return name;
     case 'preis':
-      return `, ${unter.betrag} ${unter.edelsteine ? 'Edelsteine' : 'Münzen'}`;
+      return tf(unter.edelsteine ? 'spind.kachel.preis.gems' : 'spind.kachel.preis.coins', { name, n: unter.betrag });
+  }
+}
+
+/**
+ * Kleines Zeichen oben rechts in der Kachel: Haken für Getragenes und
+ * Gekauftes, Edelstein für Käufliches. Der Betrag selbst steht erst in der
+ * angetippten Kachel (`Unterzeile`) — so bleibt das Raster ruhig.
+ */
+function Ecke({ unter }: { unter: Unter }): React.JSX.Element | null {
+  switch (unter.art) {
+    case 'traegt':
+      return <span className="sp-ecke is-an" aria-hidden="true">✓</span>;
+    case 'gekauft':
+    case 'gratis':
+      return <span className="sp-ecke is-gekauft" aria-hidden="true">✓</span>;
+    case 'preis':
+      return (
+        <span className="sp-ecke is-preis" aria-hidden="true">
+          <img src={unter.edelsteine ? '/hub/symbol-edelstein.webp' : '/hub/symbol-muenze.webp'} alt="" />
+        </span>
+      );
+    default:
+      return null;
   }
 }
 
 function Unterzeile({ unter }: { unter: Unter }): React.JSX.Element | null {
   switch (unter.art) {
     case 'traegt':
-      return <span className="sp-marke is-an">✓ Angezogen</span>;
+      return <span className="sp-marke is-an">{t('spind.marke.traegt')}</span>;
     case 'gekauft':
-      return <span className="sp-marke is-gekauft">✓ Gekauft</span>;
+      return <span className="sp-marke is-gekauft">{t('spind.marke.gekauft')}</span>;
     case 'gratis':
-      return <span className="sp-marke is-gekauft">Gehört dir</span>;
+      return <span className="sp-marke is-gekauft">{t('spind.marke.gratis')}</span>;
     case 'geschenk':
-      return <span className="sp-marke">Geschenk</span>;
+      return <span className="sp-marke">{t('spind.marke.geschenk')}</span>;
     case 'bald':
-      return <span className="sp-marke">Bald</span>;
+      return <span className="sp-marke">{t('spind.marke.bald')}</span>;
     case 'frei':
       return null;
     case 'preis':

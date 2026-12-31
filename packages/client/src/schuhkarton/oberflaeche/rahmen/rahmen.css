@@ -1,0 +1,203 @@
+/* Alles um die Runde herum: Eingang, Warteraum, Freunde, Aufbau. Quer ist die Regel, hochkant geht auch. */
+/* Der PC-Zoom der App (public/frueh.js) rechnet mit der Handyspalte und macht auf flachen Fenstern alles kleiner.
+   Hier füllt die Seite das Fenster selbst: nie kleiner als echte Pixel, auf großen Bildschirmen größer. Was darin
+   steht, bekommt den neuen Wert, damit die vh-Umrechnung des Baus (pc-gross.ts) weiter stimmt. */
+.sk-voll { --sk-zoom: max(1, 1.3 * var(--pc-zoom, 0.7)); position: fixed; inset: 0; z-index: 2; zoom: calc(var(--sk-zoom) / var(--pc-zoom, 1)); background: var(--papier); }
+.sk-voll > * { --pc-zoom: var(--sk-zoom); }
+.sk-voll button { white-space: nowrap; }
+.sk svg.sk-figur, .sk svg.sk-bild { width: 100%; height: 100%; fill: #000; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; overflow: visible; }
+.sk button.sk-still { border-color: transparent; background: none; }
+.sk button.sk-still:hover:not(:disabled) { border-color: var(--tinte); background: none; }
+.sk button.sk-riesig { min-height: 60px; font-size: 21px; font-weight: 900; }
+.sk-paar { display: flex; gap: 8px; }
+.sk-paar > button { flex: 1 1 0; }
+/* Eine Wahl, ein Streifen: keine einzelnen Kästen nebeneinander. */
+.sk-schalter { display: flex; align-items: center; gap: 4px; }
+.sk .sk-schalter button { flex: 1 0 auto; padding: 8px 14px; border-color: transparent; background: none; }
+.sk .sk-schalter button[aria-checked='true'] { background: var(--tinte); color: var(--creme); opacity: 1; }
+.sk .sk-schalter button:hover:not(:disabled):not([aria-checked='true']) { border-color: var(--tinte); background: none; }
+
+/* ------------------------------------------------ Eingang und Raum passen immer ganz auf den Schirm
+   Hier rollt nichts, und nichts wird abgeschnitten. Beide messen deshalb an ihrer eigenen Fläche (cqw, cqh) statt am Fenster: Die kennt die Leiste des
+   Browsers und den PC-Zoom schon. Fehlt es an Höhe, gibt zuerst das Bild nach, dann geben die Abstände nach, dann die Schrift. Nie kleiner werden Schrift
+   (14) und Tippflächen (44). Ob das in jeder Größe und jedem Zustand stimmt, misst werkzeug/schuhkarton-passt.mjs. */
+.sk-rahmen { position: relative; box-sizing: border-box; height: 100%; overflow: hidden auto; }
+/* Ein Browser, der sich nicht an der eigenen Fläche messen kann (Safari vor 16), darf weiter rollen: Dort passt es nicht sicher. */
+@supports (container-type: size) {
+  .sk-rahmen:has(> .sk-ganz) { overflow: visible; }
+}
+.sk-ganz { height: 100%; container: ganz / size; }
+.sk .sk-ganz button { min-width: 44px; min-height: 44px; }
+
+/* ------------------------------------------------ Eingang */
+.sk-eingang { --luft: clamp(5px, 1.6cqh, 18px); position: relative; box-sizing: border-box; height: 100%; max-width: none; margin: 0; display: grid; grid-template: minmax(0, min(50cqh, 75cqw)) auto auto / minmax(0, 1fr); align-content: space-evenly; justify-items: center; gap: var(--luft); padding: var(--oben) var(--rechts) var(--unten) var(--links); }
+.sk-eingang-bild { width: 100%; min-height: 0; }
+.sk-eingang > .sk-zurueck { position: absolute; top: var(--oben); left: var(--links); width: 44px; height: 44px; margin: 0; }
+.sk-eingang-kopf, .sk-eingang-wahl { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 520px; }
+.sk-eingang-kopf { gap: clamp(2px, 0.9cqh, 10px); }
+.sk-eingang-wahl { gap: var(--luft); }
+.sk .sk-eingang h1 { font-size: clamp(30px, min(6cqh, 12cqw), 72px); line-height: 1.1; letter-spacing: -0.02em; }
+.sk-eingang-text { display: grid; font-size: clamp(15px, 2.2cqh, 21px); line-height: 1.3; }
+.sk-eingang-text > p { grid-area: 1 / 1; font-size: inherit; }
+.sk-eingang-text[data-verbindet] > .sk-vorrede { visibility: hidden; }
+.sk .sk-eingang .sk-hinweis { padding: 7px 12px; font-size: clamp(14px, 2cqh, 17px); line-height: 1.3; }
+.sk .sk-eingang-wahl button { min-height: clamp(44px, 6.6cqh, 56px); padding: 4px 8px; font-size: clamp(14px, 4.3cqw, 17px); }
+.sk .sk-eingang-wahl button.sk-riesig { min-height: clamp(50px, 8.4cqh, 68px); font-size: clamp(19px, 3cqh, 25px); }
+.sk .sk-eingang-wahl .sk-schalter button { flex: 1 1 0; padding-inline: 4px; }
+.sk-eingang-code { display: flex; flex-wrap: wrap; gap: var(--luft) 8px; }
+.sk-eingang-code input { flex: 1 1 100%; box-sizing: border-box; min-width: 0; margin: 0; }
+.sk-eingang-code button { flex: 1; }
+/* Quer zwei Spalten. Niedrig steht das Bild unter dem Titel, damit die Knöpfe die ganze Höhe haben. */
+@container ganz (orientation: landscape) and (min-width: 480px) {
+  .sk-eingang { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(296px, 42cqw); align-content: stretch; column-gap: clamp(14px, 3cqw, 72px); }
+  .sk-eingang-kopf { grid-area: 1 / 1; max-width: none; }
+  .sk .sk-eingang h1 { display: flex; align-items: center; min-height: 44px; padding-left: 46px; font-size: clamp(26px, 4.6cqw, 40px); }
+  .sk-eingang-bild { grid-area: 2 / 1; }
+  .sk-eingang-wahl { grid-area: 1 / 2 / -1 / 3; align-self: center; }
+  .sk .sk-eingang-wahl button { font-size: clamp(14px, 2cqw, 17px); }
+}
+/* Mit Höhe steht das Bild groß rechts, Titel und Knöpfe links davor. */
+@container ganz (orientation: landscape) and (min-width: 480px) and (min-height: 480px) {
+  .sk-eingang { grid-template: minmax(0, 1fr) auto auto minmax(0, 1fr) / minmax(300px, 5fr) 6fr; padding-left: calc(var(--links) + 52px); }
+  .sk-eingang-kopf { grid-area: 2 / 1; max-width: 520px; justify-self: end; }
+  .sk .sk-eingang h1 { min-height: 0; padding-left: 0; font-size: clamp(40px, 7cqh, 76px); }
+  .sk-eingang-wahl { grid-area: 3 / 1; justify-self: end; }
+  .sk-eingang-bild { grid-area: 1 / 2 / -1 / 3; }
+}
+.sk-aufbau { height: 100%; display: grid; place-content: center; justify-items: center; gap: 12px; font-size: 22px; font-weight: 800; animation: sk-erscheint 0.2s 0.25s both; }
+.sk-aufbau svg.sk-figur { height: min(40vh, 260px); }
+
+/* ------------------------------------------------ Warteraum
+   Hochkant untereinander: Kopf, Bühne, Figuren, Satz, Fuß. Die Bühne bekommt, was übrig bleibt. */
+.sk-warteraum { --luft: clamp(4px, 1.1cqh, 14px); --taste: clamp(44px, 6.2cqh, 56px); box-sizing: border-box; height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto auto auto / minmax(0, 1fr); gap: var(--luft) 0; padding: var(--oben) 0 var(--unten); animation: sk-erscheint 0.2s 0.25s both; }
+.sk-raumkopf, .sk-raumfuss, .sk-buehne { padding: 0 var(--rechts) 0 var(--links); }
+.sk-raumkopf { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6px 8px; }
+.sk .sk-raumkopf button { min-height: var(--taste); padding: 4px 12px; }
+.sk-raumkopf > .sk-still { justify-self: start; }
+.sk .sk-raumcode { justify-self: end; display: grid; text-align: center; white-space: nowrap; }
+.sk .sk-raumcode small { font-size: 14px; line-height: 16px; }
+.sk-raumcode strong { font-size: clamp(25px, 4.4cqh, 42px); font-weight: 900; line-height: 1.08; letter-spacing: 0.08em; margin-right: -0.08em; user-select: text; -webkit-user-select: text; }
+
+/* Jeder Platz ist gleich breit, und wer in der letzten Reihe übrig ist, steht in der Mitte. Die Tischplatte ist eine Fläche für alle, auf der auch die Namen stehen. */
+.sk-buehne { --spalten: 4; --reihen: 1; --tisch: clamp(58px, 8.6cqh, 88px); min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; background: linear-gradient(to top, var(--blaugrau) var(--tisch), var(--tinte) var(--tisch) calc(var(--tisch) + 3px), transparent 0) 0 0 / 100% calc(100% / var(--reihen)); }
+.sk-buehne[data-zahl='2'] { --spalten: 2; }
+.sk-buehne[data-zahl='3'] { --spalten: 3; }
+.sk-buehne:is([data-zahl='5'], [data-zahl='6']) { --spalten: 3; --reihen: 2; }
+.sk-buehne:is([data-zahl='7'], [data-zahl='8']) { --spalten: 4; --reihen: 2; }
+.sk .sk-platz { box-sizing: border-box; flex: 0 0 calc(100% / var(--spalten)); height: calc(100% / var(--reihen)); min-width: 0; display: grid; grid-template: minmax(0, 1fr) 21px auto / minmax(0, 1fr); justify-items: center; gap: 0; padding: 0 2px clamp(4px, 0.9cqh, 12px); border: 0; border-radius: 18px; background: none; color: #14242a; text-align: center; }
+.sk button.sk-platz:hover:not(:disabled) { background: none; }
+.sk button.sk-platz:disabled { opacity: 1; }
+.sk-platz svg.sk-figur { min-height: 0; transition: transform 0.15s; }
+.sk button.sk-platz:hover:not(:disabled) svg.sk-figur { transform: translateY(-6px); }
+/* Ein langer Name wird gekürzt, das „(du)“ dahinter nie. */
+.sk-platz > b { display: flex; gap: 0.25em; max-width: 100%; white-space: nowrap; font-size: clamp(14px, calc(14cqw / var(--spalten)), 19px); font-weight: 900; line-height: 21px; }
+.sk-platz > b > span { min-width: 0; margin-block: -3px; padding-block: 3px; overflow: hidden; text-overflow: ellipsis; }
+.sk .sk-platz > b > small { flex: none; font-size: 14px; }
+.sk-platz-lage { min-height: 18px; font-size: clamp(14px, calc(12cqw / var(--spalten)), 16px); font-weight: 700; line-height: 18px; white-space: normal; }
+.sk-platz-lage[data-bereit]::before { content: '✓ '; font-weight: 900; }
+.sk-platz[data-weg] svg.sk-figur { opacity: 0.45; }
+/* Für zwei Zeilen ist immer Platz: Sonst rückte bei jeder Meldung die Bühne. */
+.sk .sk-buehne-satz { display: grid; place-content: center; min-height: 2.6em; padding: 0 var(--rechts) 0 var(--links); font-size: clamp(14px, 2.1cqh, 18px); line-height: 1.3; text-align: center; text-wrap: balance; }
+
+.sk-raumfuss { display: grid; grid-template-columns: minmax(min-content, 2fr) minmax(max-content, 3fr); gap: var(--luft) 8px; }
+.sk .sk-raumfuss > button { min-height: calc(var(--taste) + 4px); padding: 3px 12px; font-size: clamp(15px, 2.1cqh, 18px); white-space: normal; }
+.sk .sk-raumfuss > button.sk-riesig { font-size: clamp(19px, 2.8cqh, 25px); white-space: nowrap; }
+/* Wer nicht Leiter ist, hat nur das Los; dann gehört ihm die ganze Zeile. */
+.sk-raumfuss > .sk-los:last-child { grid-column: 1 / -1; }
+.sk .sk-los[aria-checked='true'] { background: var(--tinte); color: var(--creme); opacity: 1; }
+.sk-plaetze { grid-column: 1 / -1; display: grid; gap: 0 8px; align-items: center; font-size: clamp(14px, 2.1cqh, 17px); font-weight: 800; line-height: 17px; text-align: center; }
+/* Eine Leiste, ein Knauf: Er hängt am Finger und rastet auf der nächsten Zahl ein. Sieben Zahlen zu je 44 sind breiter als das kleinste Handy ohne seinen Rand:
+   Dort ragt die Leiste ein paar Punkte in den Rand. Der Strich ist ein Schatten, damit er den Zahlen nichts wegnimmt. */
+.sk-platzregler { position: relative; display: flex; box-sizing: border-box; height: var(--taste); margin-inline: min(0px, calc((100% - 308px) / 2)); border-radius: 16px; background: var(--creme); box-shadow: inset 0 0 0 2px var(--tinte); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.sk-platzregler[data-zieht] { cursor: grabbing; }
+.sk-platzregler[aria-disabled] { opacity: 0.6; cursor: default; }
+.sk-platzregler > i { position: absolute; top: 5px; bottom: 5px; left: calc(var(--ort) * (100% / var(--zahl)) + 4px); width: calc(100% / var(--zahl) - 8px); border-radius: 12px; background: var(--tinte); transition: left 0.24s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.sk-platzregler[data-zieht] > i { transition: none; }
+.sk .sk-platzregler button, .sk .sk-platzregler button:hover:not(:disabled) { position: relative; flex: 1 1 44px; padding: 0; border: 0; border-radius: 13px; background: none; font-size: 19px; font-weight: 900; touch-action: inherit; cursor: inherit; }
+.sk .sk-platzregler button[data-an], .sk .sk-platzregler button[data-an]:hover:not(:disabled) { color: var(--creme); }
+.sk .sk-platzregler[aria-disabled] button:disabled { opacity: 1; }
+
+@container ganz (min-width: 390px) and (orientation: portrait) {
+  .sk-plaetze { grid-template-columns: auto minmax(308px, 1fr); }
+}
+/* Hoch genug: Zu viert stehen sie zwei und zwei, dann sind sie doppelt so groß. */
+@container ganz (orientation: portrait) and (min-height: 700px) {
+  .sk-buehne[data-zahl='4'] { --spalten: 2; --reihen: 2; }
+}
+/* Auf kurzen Handys steht der Kopf in einer Zeile, und an den Knöpfen bleiben die Zeichen. Vorgelesen wird weiter das Wort. */
+@container ganz (orientation: portrait) and (max-height: 619.9px) {
+  .sk-raumkopf { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .sk .sk-raumcode { justify-self: center; }
+  .sk .sk-raumkopf button { padding: 4px; }
+  .sk-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* Quer zwei Spalten: links die Bühne, rechts alles zum Tippen. So viel, wie die sieben Zahlen brauchen, bekommt die rechte immer. */
+@container ganz (orientation: landscape) and (min-width: 480px) {
+  .sk-warteraum { grid-template: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) / minmax(0, 1fr) calc(clamp(316px, 37cqw, 480px) + var(--rechts)); }
+  .sk-raumkopf { grid-area: 1 / 1 / 2 / -1; grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .sk .sk-raumcode { justify-self: start; padding-left: 4px; }
+  /* Der Schatten zieht den Tisch bis an den Rand des Schirms. */
+  .sk-buehne { grid-area: 2 / 1 / -1 / 2; padding-right: 0; box-shadow: 0 var(--unten) var(--blaugrau); }
+  .sk-warteraum > .sk-figurenwahl { grid-area: 3 / 2; }
+  .sk .sk-warteraum > .sk-buehne-satz { grid-area: 4 / 2; padding-left: 8px; }
+  .sk-raumfuss { grid-area: 5 / 2; padding-left: 8px; }
+  .sk-platz > b { font-size: clamp(14px, calc(9cqw / var(--spalten)), 19px); }
+  .sk-platz-lage { font-size: clamp(14px, calc(7cqw / var(--spalten)), 16px); }
+}
+@container ganz (orientation: landscape) and (max-width: 639.9px) {
+  .sk .sk-raumkopf button { padding: 4px; }
+  /* Zu viert nebeneinander sind es keine sechzig Punkte je Platz: Der Haken entfällt, und den eigenen Namen kennt man. */
+  .sk-platz-lage[data-bereit]::before { content: none; }
+  .sk-buehne:not([data-zahl='2'], [data-zahl='3'], [data-zahl='5'], [data-zahl='6']) .sk-platz > b:has(> small) > span { display: none; }
+  .sk-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* Ganz niedrig: Was die Zahlen heißen, sagt nur noch der Vorleser. */
+@container ganz (orientation: landscape) and (max-height: 339.9px) {
+  .sk-plaetze > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* ------------------------------------------------ Freunde
+   Passen nicht alle auf den Schirm, blättert man. Wie viele es je Blatt sind, rechnet Freunde.tsx aus der Höhe einer Zeile (50) und der Leiste zum Blättern (50). */
+.sk-blende { position: fixed; inset: 0; z-index: 4; box-sizing: border-box; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: var(--oben) var(--rechts) var(--unten) var(--links); background: #2d2a3299; }
+.sk-freunde { box-sizing: border-box; width: min(720px, 100%); max-height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: clamp(4px, 1cqh, 10px) 24px; padding: clamp(6px, 1.4cqh, 16px) 16px clamp(8px, 1.8cqh, 20px); border-radius: 22px; background: var(--creme); }
+.sk-freunde header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+.sk .sk-freunde h2 { margin: 0; font-size: 24px; font-weight: 900; }
+.sk .sk-freunde button { flex: none; padding: 4px 12px; }
+.sk-freunde-liste { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; font-size: 16px; }
+.sk-freunde ul { margin: 0; padding: 0; list-style: none; }
+.sk-freunde li { box-sizing: border-box; height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sk-freunde li > span { min-width: 0; display: grid; line-height: 1.2; }
+.sk-freunde li b { margin-block: -3px; padding-block: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 800; }
+.sk .sk-freunde small { font-size: 14px; }
+.sk .sk-freunde li[data-online] small { color: #3f6a26; opacity: 1; }
+.sk-freunde-blatt { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; font-weight: 800; white-space: nowrap; }
+.sk .sk-freunde-blatt button { min-width: 56px; }
+.sk .sk-freunde-blatt button:last-child > svg { transform: scaleX(-1); }
+@container ganz (max-width: 399.9px) {
+  .sk-freunde-blatt .sk-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.sk .sk-freunde .sk-hinweis { padding: 6px 12px; }
+.sk-qr { --qr: clamp(112px, 100cqh - 330px, 176px); margin: 0; display: grid; justify-self: center; justify-items: center; align-content: start; gap: 4px; font-size: 14px; line-height: 1.25; text-align: center; }
+.sk .sk-qr svg { width: var(--qr); height: var(--qr); fill: var(--tinte); stroke: none; }
+@container ganz (orientation: landscape) and (min-width: 480px) {
+  .sk-freunde { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; }
+  .sk-qr { --qr: clamp(112px, 100cqh - 150px, 176px); max-width: var(--qr); }
+}
+
+/* ------------------------------------------------ Bewegung */
+@keyframes sk-erscheint { from { opacity: 0; visibility: hidden; } }
+@keyframes sk-atmet { 50% { transform: scale(1.015, 1.03); } }
+.sk svg [class^='sk-'], .sk svg.sk-atmet { transform-box: fill-box; transform-origin: 50% 100%; }
+.sk-atmet { animation: sk-atmet 3.6s ease-in-out infinite; }
+/* Im Titelbild wippt der Arm, und das Alien blinzelt. Beide Hälften des Arms bewegen sich gleich, sonst reißt er am Scheitel. */
+@keyframes sk-titel-arm { 50% { transform: translateY(-9px); } }
+@keyframes sk-titel-lid { 0%, 94%, 98.1%, 100% { opacity: 0; } 94.1%, 98% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .sk-titel-arm { animation: sk-titel-arm 3.4s ease-in-out infinite; }
+  .sk-titel-lid { animation: sk-titel-lid 4.6s step-end infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-platzregler > i { transition: none; }
+  .sk svg [class^='sk-'], .sk svg.sk-atmet { animation: none; }
+  .sk-warteraum, .sk-aufbau { animation-duration: 0.01s; }
+}

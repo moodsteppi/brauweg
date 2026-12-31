@@ -18,19 +18,37 @@ vi.mock('../laufzeit', async () => {
 
 vi.mock('../api', async () => {
   const echt = await vi.importActual<typeof import('../api')>('../api');
-  const spiel = (id: string, availability: 'playable' | 'preview') => ({
+  const { imUmfang: frei } = await vi.importActual<typeof import('../umfang')>('../umfang');
+  const spiel = (id: string, availability: 'playable' | 'preview', abstimmbar = false) => ({
     id,
     nameKey: `game.${id}`,
     availability,
     seatCounts: [2],
     votes: 0,
-    abstimmbar: false,
+    abstimmbar,
   });
   return {
     ...echt,
     api: {
       ...echt.api,
-      games: () => Promise.resolve([spiel('doppelkopf', 'playable'), spiel('wizard', 'preview'), { ...spiel('mehrkampf', 'preview'), nameKey: 'modus.mehrkampf', abstimmbar: true }]),
+      /*
+       * Wie `/api/games` für die App (registry.ts, spieleFuer und
+       * abstimmModiFuer): Was nicht im Umfang steht, fehlt ganz; ein
+       * angekündigter Modus braucht zusätzlich `abstimmung`. Der Mehrkampf
+       * fehlt immer — er ist seit dem 28.11.2026 spielbar und steht nicht mehr
+       * in der Liste. Bis zum 23.12.2026 lieferte dieser Mock Vorschauen
+       * trotz Umfang und verdeckte so das leere „Kommt bald 0".
+       */
+      games: () =>
+        Promise.resolve([
+          ...[
+            spiel('doppelkopf', 'playable'),
+            spiel('wizard', 'playable'),
+            spiel('eiland', 'preview'),
+            spiel('schafkopf', 'preview', true),
+          ].filter((g) => frei(g.id)),
+          ...(frei('abstimmung') && frei('prosubway') ? [{ ...spiel('prosubway', 'preview', true), nameKey: 'modus.prosubway' }] : []),
+        ]),
     },
   };
 });
@@ -82,17 +100,35 @@ describe('Umfang im Client', () => {
     expect(screen.queryByText('Kartenmanufaktur')).toBeNull();
   });
 
-  it('ohne beide Solo-Spiele fehlt der ganze Abschnitt, ohne Pro-Subway auch unter „Kommt bald"', async () => {
-    setzeUmfang(['doppelkopf']);
+  it('ohne Umfang (staging) steht „Kommt bald" mit allen Bald-Spielen da', async () => {
     zeige();
     const kopf = await screen.findByRole('button', { name: /Kommt bald/ });
-    expect(screen.queryByText('Allein')).toBeNull();
-    // Der Server liefert nur die in diesem Umfang angebotenen Vorschauen.
-    expect(kopf.textContent).toContain('2');
+    expect(screen.getByRole('tab', { name: 'Kommt bald' })).toBeTruthy();
+    expect(kopf.textContent).toContain('3');
     fireEvent.click(kopf);
+    for (const name of ['Eiland', 'Schafkopf', 'Pro-Subway']) expect(screen.getByRole('group', { name })).toBeTruthy();
+  });
+
+  it('ohne Solo-Spiele im Umfang fehlt „Allein", ohne Ankündigungen auch „Kommt bald"', async () => {
+    setzeUmfang(['doppelkopf']);
+    zeige();
+    expect(await screen.findByText('Doppelkopf')).toBeTruthy();
+    expect(screen.queryByText('Allein')).toBeNull();
+    // Weder Chip noch Abschnitt: „Kommt bald 0" führte auf eine leere Liste.
+    expect(screen.queryByText(/Kommt bald/)).toBeNull();
+  });
+
+  it('mit Ankündigungen im Umfang zeigt „Kommt bald" genau diese', async () => {
+    setzeUmfang(['doppelkopf', 'schafkopf', 'prosubway']);
+    zeige();
+    const kopf = await screen.findByRole('button', { name: /Kommt bald/ });
+    expect(screen.getByRole('tab', { name: 'Kommt bald' })).toBeTruthy();
+    expect(kopf.textContent).toContain('1');
+    fireEvent.click(kopf);
+    expect(screen.getByRole('group', { name: 'Schafkopf' })).toBeTruthy();
+    expect(screen.queryByText('Eiland')).toBeNull();
+    // Ein angekündigter Modus kommt nur mit `abstimmung` vom Server.
     expect(screen.queryByText('Pro-Subway')).toBeNull();
-    // Der Mehrkampf bleibt unabhängig vom Umfang einzelner Spiele angekündigt.
-    expect(screen.getByText('BroweG-Bock')).toBeTruthy();
   });
 });
 

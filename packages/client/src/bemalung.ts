@@ -13,6 +13,8 @@
  * wächst.
  */
 
+import { t } from './i18n';
+
 /** Ein Zug mit dem Finger: eine Farbe, eine Breite, ein Weg über die Figur. */
 export interface Strich {
   /** Farbe als `#rrggbb`. */
@@ -68,27 +70,29 @@ export function ohneLetzten(bemalung: Bemalung): Bemalung {
  * mit dem Daumen keinen Farbton, und zwölf kräftige Farben sehen auf der
  * Figur besser aus als jedes selbst gemischte Graubraun. Die Reihe folgt dem
  * Farbkreis, damit man findet, was man sucht.
+ *
+ * Namen als Getter: Die Liste entsteht einmal beim Laden, die Sprache kann danach wechseln.
  */
 export const FARBEN: readonly { readonly wert: string; readonly name: string }[] = [
-  { wert: '#e8433a', name: 'Rot' },
-  { wert: '#f07d1e', name: 'Orange' },
-  { wert: '#f5c518', name: 'Gelb' },
-  { wert: '#7cc142', name: 'Grün' },
-  { wert: '#2aa876', name: 'Tanne' },
-  { wert: '#37b7d4', name: 'Türkis' },
-  { wert: '#3f7fe0', name: 'Blau' },
-  { wert: '#8b5cf0', name: 'Lila' },
-  { wert: '#e05ba8', name: 'Pink' },
-  { wert: '#8a5a2b', name: 'Braun' },
-  { wert: '#2b2b30', name: 'Schwarz' },
-  { wert: '#f6f4ef', name: 'Weiß' },
+  { wert: '#e8433a', get name() { return t('bemalung.farbe.rot'); } },
+  { wert: '#f07d1e', get name() { return t('bemalung.farbe.orange'); } },
+  { wert: '#f5c518', get name() { return t('bemalung.farbe.gelb'); } },
+  { wert: '#7cc142', get name() { return t('bemalung.farbe.gruen'); } },
+  { wert: '#2aa876', get name() { return t('bemalung.farbe.tanne'); } },
+  { wert: '#37b7d4', get name() { return t('bemalung.farbe.tuerkis'); } },
+  { wert: '#3f7fe0', get name() { return t('bemalung.farbe.blau'); } },
+  { wert: '#8b5cf0', get name() { return t('bemalung.farbe.lila'); } },
+  { wert: '#e05ba8', get name() { return t('bemalung.farbe.pink'); } },
+  { wert: '#8a5a2b', get name() { return t('bemalung.farbe.braun'); } },
+  { wert: '#2b2b30', get name() { return t('bemalung.farbe.schwarz'); } },
+  { wert: '#f6f4ef', get name() { return t('bemalung.farbe.weiss'); } },
 ];
 
 /** Breiten für den Pinsel, in Texturkoordinaten. */
 export const BREITEN: readonly { readonly wert: number; readonly name: string }[] = [
-  { wert: 0.02, name: 'Fein' },
-  { wert: 0.045, name: 'Mittel' },
-  { wert: 0.09, name: 'Dick' },
+  { wert: 0.02, get name() { return t('bemalung.pinsel.fein'); } },
+  { wert: 0.045, get name() { return t('bemalung.pinsel.mittel'); } },
+  { wert: 0.09, get name() { return t('bemalung.pinsel.dick'); } },
 ];
 
 /**

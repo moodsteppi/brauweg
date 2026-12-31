@@ -15,7 +15,7 @@
  * alle Filter.
  */
 
-import { t } from '../../i18n';
+import { hatText, t } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
 import { zahl } from './zahl';
 
@@ -30,6 +30,24 @@ export interface Kurs {
 export interface Thema {
   kennung: string;
   name: string;
+}
+
+/*
+ * Namen in der Sprache des Geräts. Der Server liefert sie auf Deutsch; kennt
+ * dieser Client einen neuen Kurs oder ein neues Thema noch nicht, bleibt sein
+ * Wort stehen.
+ */
+export function kursName(kurs: Kurs): string {
+  const key = `spielart.golf.${kurs.kennung}.name`;
+  return hatText(key) ? t(key) : kurs.name;
+}
+export function kursText(kurs: Kurs): string {
+  const key = `spielart.golf.${kurs.kennung}.text`;
+  return hatText(key) ? t(key) : kurs.beschreibung;
+}
+export function themaName(thema: Thema): string {
+  const key = `golf.thema.${thema.kennung}`;
+  return hatText(key) ? t(key) : thema.name;
 }
 
 /** Die Lobbydaten des Moduls (`GolfLobbyDaten` in game-golf). */
@@ -162,17 +180,20 @@ export function regelnAusWahl(
   return { ...rest, ...felder, ...(variante === null ? {} : { variante }) };
 }
 
-/** Stufen als kurzer Text: „Stufe 3–5", „Stufe 2", „Stufe 1, 3, 5". */
-function stufenText(stufen: readonly number[]): string {
+/** Stufen als kurze Zahlenreihe: „3-5", „2", „1, 3, 5". */
+function stufenZahlen(stufen: readonly number[]): string {
   const s = [...new Set(stufen)].sort((a, b) => a - b);
-  if (s.length === 1) return `Stufe ${s[0]}`;
+  if (s.length === 1) return `${s[0]}`;
   const zusammenhaengend = s.every((wert, i) => i === 0 || wert === s[i - 1]! + 1);
-  return zusammenhaengend ? `Stufe ${s[0]}-${s[s.length - 1]}` : `Stufe ${s.join(', ')}`;
+  return zusammenhaengend ? `${s[0]}-${s[s.length - 1]}` : s.join(', ');
 }
 
 /**
  * Der Name einer Wahl in der Tischliste — dieselbe Rechnung wie
  * `varianteFuer` im Modul (siehe Kopf). `null` für die Zufallsziehung.
+ *
+ * Bleibt deutsch: Er ist ein Regelwert und gilt für alle am Tisch. Was auf
+ * dem Bildschirm steht, bildet `beschreibeWahl`.
  */
 export function varianteFuer(regeln: Bahnregeln, daten: Lobbydaten): string | null {
   if (regeln.kurs !== undefined) return daten.kurse.find((k) => k.kennung === regeln.kurs)?.name ?? null;
@@ -182,9 +203,9 @@ export function varianteFuer(regeln: Bahnregeln, daten: Lobbydaten): string | nu
   const stufen = Array.isArray(filter.schwierigkeit) ? filter.schwierigkeit : [];
   const thema = daten.themen.find((t) => t.kennung === filter.thema)?.name ?? null;
   let text: string;
-  if (thema !== null && stufen.length > 0) text = `${thema} · ${stufenText(stufen)}`;
+  if (thema !== null && stufen.length > 0) text = `${thema} · Stufe ${stufenZahlen(stufen)}`;
   else if (thema !== null) text = `Nur ${thema}`;
-  else if (stufen.length > 0) text = stufenText(stufen);
+  else if (stufen.length > 0) text = `Stufe ${stufenZahlen(stufen)}`;
   else return null;
   return text.length <= VARIANTE_MAX ? text : 'Gefilterte Auswahl';
 }
@@ -215,19 +236,22 @@ export function gleicheWahl(a: Bahnwahl, b: Bahnwahl): boolean {
   return JSON.stringify(wahlfelder(a)) === JSON.stringify(wahlfelder(b));
 }
 
-/**
- * Die Wahl in einem Satz für alle, die nicht einstellen.
- *
- * Übersetzt wird nur der Rahmen. Der Name aus `varianteFuer` bleibt, wie das
- * Modul ihn bildet: Er steht als Regelwert am Tisch und in der Tischliste,
- * und `vertrag/golf-kurse.test.ts` hält ihn gegen die Rechnung im Modul.
- */
+/** Die Wahl in einem Satz für alle, die nicht einstellen — in ihrer Sprache. */
 export function beschreibeWahl(wahl: Bahnwahl, daten: Lobbydaten | null): string {
   if (wahl.art === 'zufall') return t('golf.bahnen.zufallSatz');
   if (daten === null) return t('golf.bahnen.eigeneWahl');
-  const name = varianteFuer(wahlfelder(wahl), daten);
-  if (wahl.art === 'filter') return tf('golf.bahnen.zufallGefiltert', { name: name ?? t('golf.bahnen.alle') });
-  return name ?? t('golf.bahnen.eigeneWahl');
+  if (wahl.art === 'filter') return tf('golf.bahnen.zufallGefiltert', { name: filterName(wahl, daten) });
+  const kurs = wahl.art === 'kurs' ? daten.kurse.find((k) => k.kennung === wahl.kurs) : undefined;
+  return kurs ? kursName(kurs) : t('golf.bahnen.eigeneWahl');
+}
+
+function filterName(wahl: Extract<Bahnwahl, { art: 'filter' }>, daten: Lobbydaten): string {
+  const thema = daten.themen.find((x) => x.kennung === wahl.thema);
+  const stufen = wahl.schwierigkeit;
+  const mehrere = new Set(stufen).size > 1;
+  const stufe = stufen.length > 0 ? tf(mehrere ? 'golf.bahnen.stufen' : 'golf.bahnen.stufe', { n: stufenZahlen(stufen) }) : null;
+  if (!thema) return stufe ?? t('golf.bahnen.alle');
+  return stufe ? `${themaName(thema)} · ${stufe}` : tf('golf.bahnen.nurThema', { thema: themaName(thema) });
 }
 
 /* --------------------------------------------------------------------------

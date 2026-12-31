@@ -18,6 +18,8 @@ import { botWurf } from '@brauweg/game-kegeln/bot';
 import { erstellen, rangliste, sichtFuer, verlassen, werfen, type Partie } from '@brauweg/game-kegeln/partie';
 import { frischerSatz, type Durchgaenge } from '@brauweg/game-kegeln/wertung';
 import type { EingabeEmpfang } from '../building/BauArena';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import type { BuehnenWurf } from '../../minispiele/kegeln/Buehne';
 import { Endstand } from '../../minispiele/kegeln/Endstand';
 import '../../minispiele/kegeln/kegeln.css';
@@ -174,11 +176,11 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
   const namen = anfang.current.map((s) => s.name);
   const farben = anfang.current.map((s) => s.farbe);
   const rang = [...platz].sort((a, b) => a.platz - b.platz);
-  const hinweis = !p.verbunden ? 'Verbindung zum Server wird wiederhergestellt …'
-    : dran !== null && fehlt ? `Warte auf ${namen[dran]} … (gleich wirft ein Bot)`
-    : dran !== null && !wurf ? `${namen[dran]} zielt am Handy` : null;
+  const hinweis = !p.verbunden ? t('kegeln.tv.verbindung')
+    : dran !== null && fehlt ? tf('kegeln.tv.warten', { name: namen[dran]! })
+    : dran !== null && !wurf ? tf('kegeln.tv.zielt', { name: namen[dran]! }) : null;
   return (
-    <Suspense fallback={<p>Die Kegelhalle wird geladen.</p>}>
+    <Suspense fallback={<p>{t('kegeln.tv.laden')}</p>}>
       <Spielansicht
         ansicht="fernseher"
         lage={{ namen, farben, boegen: sicht.boegen, durchgaenge: partie.regeln.durchgaenge, amZug: dran, stehend: partie.stehend, fertig: partie.fertig, ichDarf: false, hinweis }}
@@ -190,11 +192,11 @@ export default function KegelArena(p: Eigenschaften): React.JSX.Element {
         onBack={p.zurLobby}
         schluss={partie.fertig && !wurf ? (
           <Endstand
-            titel={(() => { const s = rang.filter((r) => r.platz === 1 && !r.verlassen); return s.length === 1 ? `${namen[s[0]!.sitz]} gewinnt!` : s.length > 1 ? 'Unentschieden!' : 'Spiel vorbei'; })()}
+            titel={(() => { const s = rang.filter((r) => r.platz === 1 && !r.verlassen); return s.length === 1 ? tf('kegeln.ende.andere', { name: namen[s[0]!.sitz]! }) : t(s.length > 1 ? 'kegeln.ende.unentschieden' : 'kegeln.ende.vorbei'); })()}
             feiern={rang.filter((r) => r.platz === 1 && !r.verlassen).length === 1}
             plaetze={rang.map((r) => ({ sitz: r.sitz, name: namen[r.sitz]!, farbe: farben[r.sitz]!, punkte: r.punkte, platz: r.platz, verlassen: r.verlassen }))}
             boegen={sicht.boegen} durchgaenge={partie.regeln.durchgaenge} namen={namen} farben={farben}
-            kinder={<button className="kg-gold" onClick={p.zurLobby}>Zurück in die Lobby</button>}
+            kinder={<button className="kg-gold" onClick={p.zurLobby}>{t('kegeln.tv.lobby')}</button>}
           />
         ) : null}
       />

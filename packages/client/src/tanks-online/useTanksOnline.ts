@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { wsUrl } from '../laufzeit';
 import type { OnlineStand } from '@brauweg/broremote-kern/tanks/online';
+import { absagetext, wort } from './text';
 type Zugang = { code: string; token: string };
 function gespeichert(): Zugang | null {
   try {
@@ -45,7 +46,7 @@ export function useTanksOnline() {
       setFehler(
         e instanceof Error
           ? e.message
-          : 'Die Verbindung konnte nicht geöffnet werden.',
+          : wort('Die Verbindung konnte nicht geöffnet werden.', 'Could not open the connection.'),
       );
       setAktiv(false);
       return;
@@ -89,7 +90,7 @@ export function useTanksOnline() {
         }
         if (n.art === 'pong') setPing(Math.max(0, Date.now() - n.zeit));
         if (n.art === 'fehler') {
-          setFehler(n.text);
+          setFehler(absagetext(n));
           if (n.fatal) {
             stoppen();
             setAktiv(false);
@@ -100,7 +101,7 @@ export function useTanksOnline() {
           }
         }
       } catch {
-        setFehler('Die Verbindung konnte nicht gelesen werden.');
+        setFehler(wort('Die Verbindung konnte nicht gelesen werden.', 'Could not read the connection.'));
         w.close();
       }
     };

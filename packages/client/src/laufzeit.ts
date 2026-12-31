@@ -31,6 +31,8 @@ declare global {
       push?: boolean;
       /** Kann diese Huelle „Mit Apple anmelden" nativ? (anmeldung/apple-nativ.ts) */
       apple?: boolean;
+      /** Kann diese Huelle „Mit Google anmelden" im Systemfenster? (anmeldung/google-nativ.ts) */
+      google?: boolean;
       /**
        * Das letzte Push-Token — fuer den, der erst nach dem Ereignis
        * `brauweg:push-token` hinsieht (apps/android, Huelle.pushTokenSkript).
@@ -54,6 +56,33 @@ const huelle = typeof window === 'undefined' ? undefined : window.BRAUWEG_APP;
 
 /** Laeuft der Client in der nativen Huelle? */
 export const inApp = huelle !== undefined;
+
+/**
+ * Die Brücke des PC-Clients (apps/windows/src/vorab.cjs).
+ *
+ * Bewusst getrennt von `BRAUWEG_APP`: Die PC-Hülle lädt die Webseite selbst,
+ * gleiche Herkunft, Cookie wie im Browser. Für alles, was `inApp` regelt
+ * (Token, Edelsteine), ist sie ein Browser — sie kann nur ein paar Dinge mehr.
+ */
+export interface PcBruecke {
+  readonly version: string;
+  readonly plattform: 'windows';
+  imBrowserOeffnen(adresse: string): Promise<void>;
+  /** Startet die Anmeldung im Standardbrowser (Google, Apple) — siehe PcAnmeldung.tsx. */
+  imBrowserAnmelden?(): Promise<void>;
+  vollbild(an: boolean): Promise<void>;
+  beiUpdate(rueckruf: (version: string) => void): void;
+  updateEinspielen(): Promise<void>;
+}
+
+declare global {
+  interface Window {
+    BRAUWEG_PC?: PcBruecke;
+  }
+}
+
+/** Die Brücke, falls dies der PC-Client ist — sonst undefined. */
+export const pcClient: PcBruecke | undefined = typeof window === 'undefined' ? undefined : window.BRAUWEG_PC;
 
 /**
  * Edelsteine zeigen? In der App vorerst nicht (Emile, 22.10.2026): Dort wird

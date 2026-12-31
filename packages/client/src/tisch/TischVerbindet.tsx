@@ -1,4 +1,5 @@
 import '../screens/spiel-einstieg.css';
+import { t } from '../i18n';
 import { Ladekreis } from '../Ladekreis';
 
 export function TischVerbindet({ fehler, erneut, zurueck }: {
@@ -7,10 +8,10 @@ export function TischVerbindet({ fehler, erneut, zurueck }: {
   zurueck: () => void;
 }) {
   return <main className="spe tisch-verbindet">
-    <Ladekreis text={fehler || 'Tisch wird aufgebaut'} />
+    <Ladekreis text={fehler || t('tisch.verbindung.aufbau')} />
     <div>
-      {fehler && <button className="hb-kn" onClick={erneut}>Neu verbinden</button>}
-      <button className="hb-kn" onClick={zurueck}>Zurück</button>
+      {fehler && <button className="hb-kn" onClick={erneut}>{t('tisch.verbindung.neu')}</button>}
+      <button className="hb-kn" onClick={zurueck}>{t('tisch.zurueck')}</button>
     </div>
   </main>;
 }

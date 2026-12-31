@@ -24,7 +24,6 @@ export default {
   'bauernskat.augen': '{augen} points',
   'bauernskat.punkte': '{punkte} pts',
   'bauernskat.vorhand': 'Leads',
-  'bauernskat.geber': 'Dealer',
   'bauernskat.du': 'You',
   'bauernskat.abrechnung.titel': 'Round {nr}: {spiel}',
   'bauernskat.abrechnung.gewinnt': '{name} wins',

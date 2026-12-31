@@ -1,5 +1,8 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
+import { inApp } from '../laufzeit';
 import { HbBlatt } from '../screens/HbBlatt';
 import {
   SPIELE_MIT_TASTEN,
@@ -12,19 +15,23 @@ import {
   tastenName,
   zuruecksetzen,
 } from './belegung';
-import { ersteEingabe, usePadSchleife } from './pads';
+import { ersteEingabe, usePadFamilie, usePadSchleife } from './pads';
 import './tasten.css';
 
 /**
  * Einstellungen → Tastenbelegung (Robin, 07.12.2026): erst die Spiele mit
  * Tasten, dann je Spiel jede Aktion mit Maus & Tastatur und Controller.
  * Antippen, neue Taste drücken, fertig — Esc bricht ab.
+ *
+ * Nicht in der App: Das einzige Spiel mit eigenen Tasten ist Kart, und das
+ * gibt es dort noch nicht. Kommt es dazu, gehört der Abschnitt zurück.
  */
-export function TastenbelegungAbschnitt(): React.JSX.Element {
+export function TastenbelegungAbschnitt(): React.JSX.Element | null {
   const [offen, setOffen] = useState<string | null>(null);
+  if (inApp) return null;
   return (
     <section className="hb-blk">
-      <h2 className="hb-ab">Tastenbelegung</h2>
+      <h2 className="hb-ab">{t('tasten.titel')}</h2>
       <div className="hb-karte hb-einst-karte tb-spiele">
         {SPIELE_MIT_TASTEN.map((s) => (
           <button key={s.spiel} type="button" className="hb-kn" onClick={() => setOffen(s.spiel)}>
@@ -33,11 +40,16 @@ export function TastenbelegungAbschnitt(): React.JSX.Element {
         ))}
       </div>
       <p className="hb-klein hb-ohne-rand">
-        {controllerFrei() ? 'Für Maus & Tastatur und Controller (Xbox, PlayStation per Bluetooth oder USB).' : 'Für Maus & Tastatur.'}
+        {t(controllerFrei() ? 'tasten.fuer.beides' : 'tasten.fuer.tastatur')}
       </p>
       {offen && <TastenBlatt spiel={offen} onClose={() => setOffen(null)} />}
     </section>
   );
+}
+
+/** „A oder B“ für den Vorleser. */
+function oderListe(namen: readonly string[]): string {
+  return namen.length ? namen.reduce((a, b) => tf('tasten.oder', { a, b })) : '';
 }
 
 type Warte = { aktion: string; art: 'tasten' | 'pad' };
@@ -48,6 +60,8 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
   useEffect(() => beiAenderung(neuZeichnen), []);
   const [warte, setWarte] = useState<Warte | null>(null);
   const mitPad = controllerFrei();
+  // Steckt ein Controller, heißen die Knöpfe wie auf ihm (PlayStation ✕/○, Switch B/A …), sonst wie bei Xbox.
+  const familie = usePadFamilie() ?? 'xbox';
   const bel = belegung(spiel);
 
   // Tastatur: die nächste Taste gilt. Im Einfangen, damit Esc nicht zugleich das Blatt schließt.
@@ -82,15 +96,15 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
     }
   });
 
-  if (!def) return <HbBlatt titel="Tastenbelegung" onClose={onClose}><p className="hb-klein">Dieses Spiel hat keine Tasten.</p></HbBlatt>;
+  if (!def) return <HbBlatt titel={t('tasten.titel')} onClose={onClose}><p className="hb-klein">{t('tasten.keine')}</p></HbBlatt>;
 
   return (
-    <HbBlatt titel={def.name} label={`Tastenbelegung ${def.name}`} onClose={warte ? () => setWarte(null) : onClose}>
-      <div className={`tb-tabelle${mitPad ? '' : ' is-ohne-pad'}`} role="table" aria-label={`Tastenbelegung ${def.name}`}>
+    <HbBlatt titel={def.name} label={tf('tasten.aria', { spiel: def.name })} onClose={warte ? () => setWarte(null) : onClose}>
+      <div className={`tb-tabelle${mitPad ? '' : ' is-ohne-pad'}`} data-pad-spiel={warte?.art === 'pad' || undefined} role="table" aria-label={tf('tasten.aria', { spiel: def.name })}>
         <div className="tb-zeile tb-kopf" role="row">
-          <span role="columnheader">Aktion</span>
-          <span role="columnheader">Maus &amp; Tastatur</span>
-          {mitPad && <span role="columnheader">Controller</span>}
+          <span role="columnheader">{t('tasten.spalte.aktion')}</span>
+          <span role="columnheader">{t('tasten.spalte.tastatur')}</span>
+          {mitPad && <span role="columnheader">{t('tasten.spalte.controller')}</span>}
         </div>
         {def.aktionen.map((a) => {
           const b = bel[a.id]!;
@@ -103,10 +117,10 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
                 <button
                   type="button"
                   className={`hb-kn tb-taste${wartetT ? ' is-gold' : ''}`}
-                  aria-label={`${a.name}: Tastatur ${b.tasten.map(tastenName).join(' oder ')}`}
+                  aria-label={tf('tasten.aria.tastatur', { aktion: a.name, belegung: oderListe(b.tasten.map(tastenName)) })}
                   onClick={() => setWarte(wartetT ? null : { aktion: a.id, art: 'tasten' })}
                 >
-                  {wartetT ? 'Taste drücken …' : b.tasten.map(tastenName).join(' / ')}
+                  {wartetT ? t('tasten.warte.taste') : b.tasten.map(tastenName).join(' / ')}
                 </button>
               </span>
               {mitPad && (
@@ -114,10 +128,10 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
                   <button
                     type="button"
                     className={`hb-kn tb-taste${wartetP ? ' is-gold' : ''}`}
-                    aria-label={`${a.name}: Controller ${b.pad.map(padName).join(' oder ')}`}
+                    aria-label={tf('tasten.aria.controller', { aktion: a.name, belegung: oderListe(b.pad.map((p) => padName(p, familie))) })}
                     onClick={() => setWarte(wartetP ? null : { aktion: a.id, art: 'pad' })}
                   >
-                    {wartetP ? 'Knopf drücken …' : b.pad.map(padName).join(' / ')}
+                    {wartetP ? t('tasten.warte.knopf') : b.pad.map((p) => padName(p, familie)).join(' / ')}
                   </button>
                 </span>
               )}
@@ -128,9 +142,9 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
       <p className="hb-klein">
         {warte
           ? warte.art === 'pad'
-            ? 'Drück den neuen Knopf auf dem Controller. Nochmal antippen bricht ab.'
-            : 'Drück die neue Taste. Esc bricht ab.'
-          : 'Antippen und die neue Taste drücken. Sie ersetzt die bisherige.'}
+            ? t('tasten.hilfe.pad')
+            : t('tasten.hilfe.tasten')
+          : t('tasten.hilfe.start')}
       </p>
       <button
         type="button"
@@ -140,7 +154,7 @@ export function TastenBlatt({ spiel, onClose }: { spiel: string; onClose: () => 
           zuruecksetzen(spiel);
         }}
       >
-        Auf Standard zurücksetzen
+        {t('tasten.zuruecksetzen')}
       </button>
     </HbBlatt>
   );

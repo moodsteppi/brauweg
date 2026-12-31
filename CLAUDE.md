@@ -1,6 +1,6 @@
 # Brauweg — für Agenten
 
-Kartenspiel-Plattform, **neunzehn Spiele haben ein Modul**: Doppelkopf,
+Kartenspiel-Plattform, **zwanzig Spiele haben ein Modul**: Doppelkopf,
 Zauberer, Skat, Cambio, Poker (easypoker), Mememory, Filler (in der Oberfläche
 „Farbduell"), Eiland, Feldherr, Tafelrunde, Golf, Partykiste, BroCooked,
 BroChess (Schach zu zweit, seit dem 25.09.2026 — hält sich an jede Annahme
@@ -8,10 +8,16 @@ der Schnittstelle), DreckBro (Pinguine einsauen, 2–5 Spieler, seit dem
 04.11.2026 — ebenso) und Würfelglanz (Würfelspiel für 1–6, seit dem
 27.11.2026, **nur in den Apps** (iOS, seit dem 05.12.2026 auch Android): `nurIos` in der Meta) und Pinguin-Kegeln
 (Bowling reihum, seit dem 30.11.2026; die Physik ist Rapier als WebAssembly,
-und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`), BroBluff und
+und der **Server rechnet jeden Wurf nach**, siehe `docs/KEGELN.md`),
+**Tabro** (Begriffe umschreiben in zwei Teams, 4–12 Leute, seit dem
+27.12.2026, Arbeitstitel; während erklärt wird, ist `currentActor` null und
+die Minute läuft als `interludeMs`; „Ein Handy für alle" unter `/tabro`
+läuft ohne Server auf dem Gerät, `docs/TABRO.md`), BroBluff und
 Bauernskat (Skat zu zweit mit offener Auslage, seit dem 04.12.2026 für
 Türchen 23 — hält sich an jede Annahme der Schnittstelle, `legalActions` ist
-vollständig). Daneben laufen
+vollständig). Seit dem 08.12.2026 gibt es dazu **BroLegends** (Pinguin-Duell auf
+zwei Lanes, Echtzeit wie das Kartrennen: der Gastgeber rechnet die Welt und
+funkt sie über `kartfunk`; nur auf staging, `docs/BROLEGENDS.md`). Daneben laufen
 Spiele ohne Modul an der Tischschicht vorbei — Runner, Kartenmanufaktur,
 Browort, Flying Bro, BroRemote, Bro Ice Clash; sie stehen gesammelt im Kopf
 von `docs/STAND.md`. Nach außen heißt das Projekt seit dem 02.11.2026
@@ -72,6 +78,7 @@ Musik — Herkunft, Lizenzen, Auslagerungsgrenze) ·
 `docs/plattform-plan.md` (das große Ganze) · `docs/TAFEL.md` (die
 Visual-Building-Tafel: lesen, pflegen, erzeugen) · `docs/TRIPO.md` (3D-Modelle
 erzeugen: wohin der API-Schlüssel gehört, was für Tafelrunde geht) ·
+`docs/PC-CLIENT.md` (Windows-Client `apps/windows` und Querformat am PC) ·
 **`docs/JETZT-AUSFUEHREN.md` (Bilder einbauen, Schritt für Schritt — die
 Werkzeuge stehen auf dem Rechner bereit)**.
 
@@ -97,7 +104,9 @@ am 06.09.2026 fiel es sonst erst Tage später am Release-Konflikt auf. Der
 Grund für die Automatik steht im Kopf von `rueckfluss.yml`: Solange der
 Rückfluss Arbeit war, wurde die Änderung stattdessen auf `staging`
 nachgetippt („Uebernahme von main <hash>"), und genau daraus entstanden die
-Konflikte.
+Konflikte. **Der dev-Weg (Aufgaben → `dev`, gebündelt → `staging`) ist
+vorbereitet, aber noch NICHT eingeschaltet** — bis dahin gilt `staging`
+(`docs/dev-umgebung.md`, 26.12.2026).
 
 **2. Alles auf Deutsch.** Bezeichner, Kommentare, Commit-Nachrichten,
 Oberflächentexte. Kommentare erklären das **Warum**, nicht das Was — und

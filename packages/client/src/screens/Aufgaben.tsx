@@ -51,9 +51,8 @@ import { tf, tn } from '../i18n/einsetzen';
  * Fehler, der laut STAND.md schon zweimal live gegangen ist. Die Farbe traegt
  * den Grad, der Deckel steht offen, sobald sie geholt ist.
  *
- * **Wird auch im Shop-Regal benutzt** (`TruheKachel` in `GameSelect.tsx`).
- * Deshalb exportiert: Eine zweite gezeichnete Truhe waere zwei Truhen, die sich
- * ab der ersten Bildlieferung unterscheiden.
+ * Eine zweite gezeichnete Truhe waere zwei Truhen, die sich ab der ersten
+ * Bildlieferung unterscheiden.
  */
 export function TruhenBild({
   grad,
@@ -201,7 +200,7 @@ function AufgabenZeile({
  * zwei erhoeht — und das sieht niemand. Tipp auf den Hintergrund schliesst.
  *
  * **Nimmt nur Grad und Betrag**, nicht den ganzen `Fund`: Damit passt auch der
- * Kauffund aus dem Shop-Regal hier durch, und der Moment sieht in beiden Faellen
+ * Fund aus dem Shop hier durch, und der Moment sieht in beiden Faellen
  * gleich aus. Exportiert aus demselben Grund.
  */
 export function FundBlatt({

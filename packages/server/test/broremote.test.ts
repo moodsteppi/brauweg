@@ -30,7 +30,7 @@ async function client(url: string) {
 test('Relay mit echten WebSockets: zwei Controller, Privatsicht, Reconnect, Spielwechsel und Ende', async t => {
   const server = createServer();
   // Beide Gateways am selben Server: keiner darf den fremden Upgrade-Pfad ablehnen.
-  const alt = new Gateway(server, {} as Db, { onUpdate() {} } as unknown as PartyRuntime, { lookupSession: async () => null });
+  const alt = new Gateway(server, {} as Db, { onUpdate() {}, onAnwesend() {} } as unknown as PartyRuntime, { lookupSession: async () => null });
   const relay = new BroRemoteGateway(server, ['https://staging.brauweg-spielen.de']);
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
   const url = `ws://127.0.0.1:${(server.address() as { port: number }).port}/ws/broremote`;
@@ -77,6 +77,27 @@ test('Relay mit echten WebSockets: zwei Controller, Privatsicht, Reconnect, Spie
   neu.senden({ art: 'eingabe', abschnitt: spiel.abschnitt, folge: 2, aktion: { art: 'steuerung', x: -1, y: 0, tasten: [] } });
   assert.equal((await h.warten('eingabe', n => n.abschnitt === spiel.abschnitt && n.aktion.art === 'steuerung')).aktion.x, -1);
   h.senden({ art: 'verlassen' }); await b.warten('beendet');
+});
+
+test('Wer nicht hineinkommt, erfährt zuerst den wahren Grund', async t => {
+  const s = createServer(), g = new BroRemoteGateway(s, ['https://staging.brauweg-spielen.de']);
+  await new Promise<void>(r => s.listen(0, '127.0.0.1', r));
+  const url = `ws://127.0.0.1:${(s.address() as { port: number }).port}/ws/broremote`;
+  const sockets: WebSocket[] = [];
+  t.after(async () => { sockets.forEach(w => w.terminate()); await g.close(); await new Promise<void>(r => s.close(() => r())); });
+  const neu = async () => { const c = await client(url); sockets.push(c.socket); return c; };
+  const h = await neu(); h.senden({ art: 'oeffnen' });
+  const { raum, einladung } = await h.warten('willkommen');
+  for (const name of ['Anna', 'Bert', 'Cleo', 'Dora']) {
+    const gast = await neu(); gast.senden({ art: 'beitreten', raum, einladung, name }); await gast.warten('willkommen');
+  }
+  const fuenfter = await neu(); fuenfter.senden({ art: 'beitreten', raum, einladung, name: 'Emil' });
+  assert.equal((await fuenfter.warten('beendet')).grund, 'voll');
+  // Der Server vergibt nur Ziffern und A bis F, diesen Raum gibt es also nie.
+  const verirrt = await neu(); verirrt.senden({ art: 'beitreten', raum: 'ZZZZZZZZ', einladung, name: 'Fritz' });
+  const ende = await verirrt.warten('beendet');
+  assert.equal(ende.grund, 'keinZugang');
+  assert.equal(ende.text, 'Kein Zugang zu dieser Lobby. Bitte scanne einen aktuellen QR-Code.');
 });
 
 test('Relay weist fremden Browser-Ursprung vor dem Handshake ab', async t => {

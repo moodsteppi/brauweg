@@ -375,6 +375,11 @@ export function verarbeite(partie: GolfPartie, sitz: number, aktion: GolfAktion)
     if (zug.art === 'ausloesen' && modusVon(partie.regeln) !== 'fun') {
       throw new RegelverstossError('ausloesenNurImFunModus');
     }
+    // Wer gemeldet hat oder gegangen ist, spielt nicht mehr. Seine Schlaege
+    // zaehlten sonst als Lebenszeichen (`interludeKey`) und hielten den Tisch
+    // beliebig lange offen. Folgenlos statt Fehler: Ein Schlag, der die eigene
+    // Meldung gerade noch kreuzt, ist kein Verstoss.
+    if (partie.meldungen[sitz] !== undefined || partie.ausstiege.some((a) => a.sitz === sitz)) return partie;
     return { ...partie, zuege: [...partie.zuege, { ...zug, sitz }] };
   }
 

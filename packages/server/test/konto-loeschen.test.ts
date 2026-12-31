@@ -65,8 +65,8 @@ test('der Weg richtet sich nach dem, was das Konto hat', () => {
   assert.equal(loeschWeg({ passwordHash: 'x', email: null }), 'passwort');
   assert.equal(loeschWeg({ passwordHash: null, email: 'a@b.de' }), 'code');
   assert.equal(loeschWeg({ passwordHash: null, email: null }), 'bestaetigung');
-  for (const ja of ['LÖSCHEN', ' löschen ', 'LOESCHEN', 'loeschen']) assert.ok(wortBestaetigt(ja), ja);
-  for (const nein of [undefined, '', 'ja', 'LOSCHEN']) assert.ok(!wortBestaetigt(nein), String(nein));
+  for (const ja of ['LÖSCHEN', ' löschen ', 'LOESCHEN', 'loeschen', 'DELETE', ' delete ']) assert.ok(wortBestaetigt(ja), ja);
+  for (const nein of [undefined, '', 'ja', 'LOSCHEN', 'DELETED', 'LÖSCHEN DELETE', 'ENTFERNEN']) assert.ok(!wortBestaetigt(nein), String(nein));
 });
 
 test('mit Passwort bleibt es beim Passwort', async (t) => {
@@ -96,6 +96,22 @@ test('mit Passwort bleibt es beim Passwort', async (t) => {
   });
   assert.equal(mit.statusCode, 200);
   assert.ok(await anonymisiert(s, anna.accountId));
+});
+
+test('ein Gast mit englischer Oberflaeche loescht sich mit DELETE', async (t) => {
+  const s = await setup();
+  t.after(() => s.close());
+  const gast = await s.app.inject({ method: 'POST', url: '/api/auth/gast', payload: { name: 'Gwen' } });
+  assert.equal(gast.statusCode, 200, gast.body);
+  const kopf = await s.kopf(gast.json().accountId);
+  const antwort = await s.app.inject({
+    method: 'DELETE',
+    url: '/api/me',
+    headers: kopf,
+    payload: { bestaetigung: 'DELETE' },
+  });
+  assert.equal(antwort.statusCode, 200, antwort.body);
+  assert.ok(await anonymisiert(s, gast.json().accountId));
 });
 
 test('ein Gast loescht sich mit dem Wort LÖSCHEN', async (t) => {

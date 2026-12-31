@@ -18,7 +18,10 @@
  * erstmal unnötig"). Neue kommen in `SPIELE_MIT_TASTEN`.
  */
 
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { imUmfang } from '../umfang';
+import type { PadFamilie } from './pads';
 
 /** Ein Knopf oder eine Stick-Richtung am Controller. */
 export type PadTaste = { knopf: number } | { achse: number; richtung: 1 | -1 };
@@ -40,16 +43,21 @@ export interface SpielTasten {
   aktionen: readonly AktionDef[];
 }
 
+/** Namen als Getter: Die Liste entsteht einmal beim Laden, die Sprache kann danach wechseln. */
 export const SPIELE_MIT_TASTEN: readonly SpielTasten[] = [
   {
     spiel: 'kart',
-    name: 'Pinguin-Kartrennen',
+    get name() { return t('game.kart'); },
     aktionen: [
-      { id: 'links', name: 'Lenken links', tasten: ['arrowleft', 'a'], pad: [{ achse: 0, richtung: -1 }, { knopf: 14 }] },
-      { id: 'rechts', name: 'Lenken rechts', tasten: ['arrowright', 'd'], pad: [{ achse: 0, richtung: 1 }, { knopf: 15 }] },
-      { id: 'drift', name: 'Driften', tasten: [' ', 'shift'], pad: [{ knopf: 5 }, { knopf: 7 }] },
-      { id: 'bremse', name: 'Bremsen', tasten: ['arrowdown', 's'], pad: [{ knopf: 6 }, { knopf: 1 }] },
-      { id: 'item', name: 'Item benutzen', tasten: ['e', 'enter'], pad: [{ knopf: 0 }, { knopf: 4 }] },
+      { id: 'links', get name() { return t('tasten.kart.links'); }, tasten: ['arrowleft', 'a'], pad: [{ achse: 0, richtung: -1 }, { knopf: 14 }] },
+      { id: 'rechts', get name() { return t('tasten.kart.rechts'); }, tasten: ['arrowright', 'd'], pad: [{ achse: 0, richtung: 1 }, { knopf: 15 }] },
+      { id: 'drift', get name() { return t('tasten.kart.drift'); }, tasten: [' ', 'shift'], pad: [{ knopf: 5 }, { knopf: 7 }] },
+      { id: 'bremse', get name() { return t('tasten.kart.bremse'); }, tasten: ['arrowdown', 's'], pad: [{ knopf: 6 }, { knopf: 1 }] },
+      { id: 'item', get name() { return t('tasten.kart.item'); }, tasten: ['e', 'enter'], pad: [{ knopf: 0 }, { knopf: 4 }] },
+      // Y/Dreieck und X/Viereck sind am Controller noch frei; gehalten schaut man nach hinten und wirft nach hinten.
+      { id: 'zurueck', get name() { return t('tasten.kart.zurueck'); }, tasten: ['r', 'c'], pad: [{ knopf: 3 }, { knopf: 2 }] },
+      // Hupe (09.12.2026): H ist im Kart sonst frei, am Controller der gedrückte linke Stick (L3) — den braucht nichts.
+      { id: 'hupe', get name() { return t('tasten.kart.hupe'); }, tasten: ['h'], pad: [{ knopf: 10 }] },
     ],
   },
 ];
@@ -134,16 +142,35 @@ export function controllerFrei(): boolean {
 /** Lesbarer Name einer Taste für die Einstellungsseite. */
 export function tastenName(key: string): string {
   const namen: Record<string, string> = {
-    ' ': 'Leertaste', arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓',
-    shift: 'Umschalt', enter: 'Enter', control: 'Strg', alt: 'Alt', tab: 'Tab', backspace: 'Rücktaste',
+    ' ': t('tasten.name.leertaste'), arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓',
+    shift: t('tasten.name.umschalt'), enter: 'Enter', control: t('tasten.name.strg'), alt: 'Alt', tab: 'Tab', backspace: t('tasten.name.ruecktaste'),
   };
   return namen[key] ?? (key.length === 1 ? key.toUpperCase() : key);
 }
 
-const KNOPF_NAMEN = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-Stick', 'R-Stick', 'Kreuz ↑', 'Kreuz ↓', 'Kreuz ←', 'Kreuz →', 'Home'];
+/** Steuerkreuz: In der Tabelle steht nur der Pfeil, das Wort davor setzt `padName` in der aktiven Sprache. */
+const KREUZ = ['↑', '↓', '←', '→'];
 
-export function padName(p: PadTaste): string {
-  if ('knopf' in p) return KNOPF_NAMEN[p.knopf] ?? `Knopf ${p.knopf}`;
+/**
+ * Knopfnamen je Gerät. Die Schnittstelle zählt nach der Lage (0 = unten, 1 = rechts, 2 = links, 3 = oben), die
+ * Aufschrift ist je Hersteller eine andere: Xbox A/B/X/Y, PlayStation ✕/○/□/△, und Nintendo hat A und B, X und Y
+ * genau vertauscht (unten B, rechts A, links Y, oben X). Ein unbekanntes Pad heißt wie Xbox — so beschriften die
+ * meisten Fremd-Controller (8BitDo, Logitech) ihre Knöpfe.
+ */
+const KNOPF_NAMEN: Record<PadFamilie, readonly string[]> = {
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-Stick', 'R-Stick', ...KREUZ, 'Home'],
+  andere: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L-Stick', 'R-Stick', ...KREUZ, 'Home'],
+  playstation: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', ...KREUZ, 'PS'],
+  nintendo: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'L-Stick', 'R-Stick', ...KREUZ, 'Home'],
+};
+
+/** Name eines Knopfs oder einer Stick-Richtung, beschriftet wie auf dem Gerät (ohne Gerät: Xbox). */
+export function padName(p: PadTaste, familie: PadFamilie = 'xbox'): string {
+  if ('knopf' in p) {
+    const name = KNOPF_NAMEN[familie][p.knopf];
+    if (name === undefined) return tf('tasten.name.knopf', { n: p.knopf });
+    return KREUZ.includes(name) ? tf('tasten.name.kreuz', { pfeil: name }) : name;
+  }
   const stick = p.achse < 2 ? 'L-Stick' : 'R-Stick';
   const waagrecht = p.achse % 2 === 0;
   return `${stick} ${waagrecht ? (p.richtung < 0 ? '←' : '→') : p.richtung < 0 ? '↑' : '↓'}`;

@@ -32,6 +32,9 @@ export default {
   'tisch.verbindung.keine': 'Keine Verbindung',
   'tisch.verbindung.verbinde': 'Verbinde…',
   'tisch.verbindung.neu': 'Neu verbinden',
+  'tisch.verbindung.aufbau': 'Tisch wird aufgebaut',
+  'tisch.pause.pausierenFehler': 'Das Pausieren hat nicht geklappt. Bitte versuch es noch einmal.',
+  'tisch.pause.fortsetzenFehler': 'Das Fortsetzen hat nicht geklappt. Bitte versuch es noch einmal.',
   'tisch.laedt': 'Tisch wird geladen…',
   'tisch.zurueck': 'Zurück',
   'tisch.schliessen': 'Schließen',
@@ -51,6 +54,9 @@ export default {
   'tisch.letzterStich': 'Letzter Stich',
   'tisch.letzterStich.an': 'Ging an {name}.',
 
+  // Regelknopf und Regelblatt am Online-Tisch (tisch-regeln/TischRegeln.tsx)
+  'tisch.regeln.knopf': 'Regeln',
+  'tisch.regeln.verstanden': 'Verstanden',
   'tisch.regeln.titel': 'Regeln an diesem Tisch',
   'tisch.regeln.fehler': 'Die Regeln ließen sich nicht laden.',
   'tisch.regeln.keine': 'Keine Sonderregeln. Es gilt das Grundspiel.',
@@ -105,11 +111,14 @@ export default {
   'tisch.ende.platz': 'Platz {platz}',
   'tisch.ende.trophaeen': 'Trophäen',
   'tisch.ende.gewertet': 'Trophäen sind gutgeschrieben. Dein Stand steht im Profil.',
-  'tisch.ende.ungewertet': 'Keine Trophäen: An Tischen mit Bots wird nicht gewertet.',
+  'tisch.ende.ungewertet': 'Keine Trophäen: Diese Partie zählt nicht für die Rangliste.',
   'tisch.ende.zurLobby': 'Zurück zur Lobby',
 
   'tisch.zuruf': 'Zuruf',
   'tisch.zuruf.gesperrt': 'Gesperrte Zurufe gibt es im Shop.',
+  // Nur in der App (tisch/zuruf-weg.ts): dort verkauft der Shop keine Zurufe.
+  'tisch.zuruf.spind': 'Weitere Zurufe gibt es gegen Münzen in deinem Profil: im Spind unter „Zurufe“.',
+  'tisch.zuruf.zu': 'Weitere Zurufe sind noch nicht freigeschaltet.',
 
   'tisch.anfragen': 'Beitrittsanfragen',
   'tisch.anfragen.titel': 'Möchten mitspielen',
@@ -137,4 +146,29 @@ export default {
   'tisch.einladen.schliessen': 'Fertig',
   'tisch.vertreten.knopf': 'Bot übernimmt',
   'tisch.vertreten.an': 'Bot spielt für dich',
+
+  // Austeilen (DealCeremony.tsx)
+  'tisch.geben.mischen.eins': 'Sammeln · Mischen · {n} Karte',
+  'tisch.geben.mischen.mehr': 'Sammeln · Mischen · {n} Karten',
+  'tisch.geben.austeilen': 'Austeilen…',
+
+  // Mehrere Spiele mit eigenem Tisch (Schwimmen, DreckBro, Bro Bluff, Kegeln, Würfelglanz, Kart, BroLegends)
+  'tisch.online.du': 'Du',
+  'tisch.online.spieler': 'Spieler {n}',
+  'tisch.online.tischcode': 'Tischcode',
+  'tisch.online.beitreten': 'Beitreten',
+  'tisch.online.spielerzahl': 'Spielerzahl',
+  'tisch.online.fehlerOeffnen': 'Der Tisch ließ sich nicht öffnen. Bitte versuche es erneut.',
+  'tisch.online.verbinde': 'Verbinde mit dem Tisch…',
+  'tisch.online.zurSpielauswahl': 'Zur Spielauswahl',
+  'tisch.online.sammelt': 'Die Runde sammelt sich',
+  'tisch.online.freierPlatz': 'Freier Platz',
+  'tisch.online.entfernen': 'Entfernen',
+  'tisch.online.mitBot': 'Mit Bot füllen',
+  'tisch.online.botRein': 'Bot rein',
+  'tisch.online.da': 'da',
+  'tisch.online.starten': 'Mit den Anwesenden starten',
+  'tisch.online.verlassen': 'Tisch verlassen',
+  'tisch.online.nichtDabei': 'Du sitzt an diesem Tisch nicht mit.',
+  'tisch.online.tischFuer': 'Tisch für {n} öffnen',
 } satisfies Woerterbuch;

@@ -8,15 +8,16 @@ import type { WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import { botWurf, type BotStufe } from '@brauweg/game-kegeln/bot';
 import { erstellen, rangliste, sichtFuer, werfen, type Partie } from '@brauweg/game-kegeln/partie';
 import { frischerSatz, type Durchgaenge } from '@brauweg/game-kegeln/wertung';
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
 import type { BuehnenWurf } from './Buehne';
 import { FARBEN, Spielansicht } from './Spielansicht';
 import { Endstand } from './Endstand';
 
 export interface Mitspieler { name: string; bot: BotStufe | null }
 
-const STUFEN: { id: BotStufe; name: string }[] = [
-  { id: 'anfaenger', name: 'Anfänger' }, { id: 'standard', name: 'Normal' }, { id: 'experte', name: 'Profi' }, { id: 'genie', name: 'Meister' },
-];
+/** Namen dazu: `kegeln.stufe.<id>`. */
+const STUFEN: readonly BotStufe[] = ['anfaenger', 'standard', 'experte', 'genie'];
 const BOT_NAMEN = ['Kegel-Kurt', 'Strike-Susi', 'Rinnen-Rudi', 'Pin-Paula', 'Bowling-Bodo'];
 const BESTLEISTUNG = 'brauweg.kegeln.best';
 
@@ -31,7 +32,7 @@ function merkeBest(d: Durchgaenge, punkte: number): boolean {
   } catch { return false; }
 }
 
-export function KegelnLokal({ onBack, name = 'Du', start }: { onBack: () => void; name?: string; start?: { spieler: Mitspieler[]; durchgaenge: Durchgaenge } }): React.JSX.Element {
+export function KegelnLokal({ onBack, name = t('tisch.online.du'), start }: { onBack: () => void; name?: string; start?: { spieler: Mitspieler[]; durchgaenge: Durchgaenge } }): React.JSX.Element {
   const [aufbau, setAufbau] = useState<{ spieler: Mitspieler[]; durchgaenge: Durchgaenge } | null>(start ?? null);
   // Eigene Rundennummer als Schlüssel: Ein gleicher Aufbau ergäbe denselben Schlüssel, und „Nochmal“ hätte nichts zurückgesetzt.
   const [runde, setRunde] = useState(0);
@@ -46,37 +47,37 @@ function Einstellen({ name, onBack, onStart }: { name: string; onBack: () => voi
   const best = bestleistung(durchgaenge);
   return (
     <main className="kg kg-menue">
-      <header className="kg-menue-kopf"><button className="kg-zurueck" onClick={onBack} aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button><div><small>AN EINEM GERÄT</small><h1>Pinguin-Kegeln</h1></div></header>
+      <header className="kg-menue-kopf"><button className="kg-zurueck" onClick={onBack} aria-label={t('tisch.zurueck')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg></button><div><small>{t('kegeln.geraet.kopf')}</small><h1>{t('game.kegeln')}</h1></div></header>
       <section className="kg-karte">
-        <h2>Wer kegelt mit?</h2>
+        <h2>{t('kegeln.geraet.wer')}</h2>
         <ul className="kg-spielerliste">
           {spieler.map((s, i) => (
             <li key={i}>
               <i style={{ background: FARBEN[i] }} />
-              <input aria-label={`Name von Spieler ${i + 1}`} value={s.name} maxLength={14} onChange={(e) => setze(i, { name: e.target.value })} />
-              <select aria-label={`Art von Spieler ${i + 1}`} value={s.bot ?? 'mensch'} onChange={(e) => setze(i, { bot: e.target.value === 'mensch' ? null : (e.target.value as BotStufe) })}>
-                <option value="mensch">Mensch</option>
-                {STUFEN.map((st) => <option key={st.id} value={st.id}>Bot · {st.name}</option>)}
+              <input aria-label={tf('kegeln.geraet.name', { n: i + 1 })} value={s.name} maxLength={14} onChange={(e) => setze(i, { name: e.target.value })} />
+              <select aria-label={tf('kegeln.geraet.art', { n: i + 1 })} value={s.bot ?? 'mensch'} onChange={(e) => setze(i, { bot: e.target.value === 'mensch' ? null : (e.target.value as BotStufe) })}>
+                <option value="mensch">{t('kegeln.geraet.mensch')}</option>
+                {STUFEN.map((st) => <option key={st} value={st}>Bot · {t(`kegeln.stufe.${st}`)}</option>)}
               </select>
-              {spieler.length > 1 && <button className="kg-weg" aria-label={`${s.name} entfernen`} onClick={() => setSpieler((l) => l.filter((_, k) => k !== i))}>×</button>}
+              {spieler.length > 1 && <button className="kg-weg" aria-label={tf('kegeln.geraet.entfernen', { name: s.name })} onClick={() => setSpieler((l) => l.filter((_, k) => k !== i))}>×</button>}
             </li>
           ))}
         </ul>
         <div className="kg-zeile">
-          <button className="kg-zweit" disabled={spieler.length >= 6} onClick={() => setSpieler((l) => [...l, { name: `Spieler ${l.length + 1}`, bot: null }])}>+ Mensch</button>
+          <button className="kg-zweit" disabled={spieler.length >= 6} onClick={() => setSpieler((l) => [...l, { name: tf('tisch.online.spieler', { n: l.length + 1 }), bot: null }])}>+ {t('kegeln.geraet.mensch')}</button>
           <button className="kg-zweit" disabled={spieler.length >= 6} onClick={() => setSpieler((l) => [...l, { name: BOT_NAMEN[l.length % BOT_NAMEN.length]!, bot: 'standard' }])}>+ Bot</button>
         </div>
-        <small>Mehrere Menschen reichen das Handy weiter, wenn sie dran sind.</small>
+        <small>{t('kegeln.geraet.mehrere')}</small>
       </section>
       <section className="kg-karte">
-        <h2>Wie lang?</h2>
-        <div className="kg-wahl" role="group" aria-label="Durchgänge">
-          <button aria-pressed={durchgaenge === 5} onClick={() => setDurchgaenge(5)}><b>Kurz</b><small>5 Durchgänge</small></button>
-          <button aria-pressed={durchgaenge === 10} onClick={() => setDurchgaenge(10)}><b>Klassisch</b><small>10 Durchgänge</small></button>
+        <h2>{t('kegeln.geraet.wieLang')}</h2>
+        <div className="kg-wahl" role="group" aria-label={t('kegeln.geraet.durchgaenge')}>
+          <button aria-pressed={durchgaenge === 5} onClick={() => setDurchgaenge(5)}><b>{t('kegeln.kurz')}</b><small>{tf('kegeln.geraet.anzahl', { n: 5 })}</small></button>
+          <button aria-pressed={durchgaenge === 10} onClick={() => setDurchgaenge(10)}><b>{t('kegeln.klassisch')}</b><small>{tf('kegeln.geraet.anzahl', { n: 10 })}</small></button>
         </div>
-        {best !== null && <small>Deine Bestleistung hier: {best} Punkte</small>}
+        {best !== null && <small>{tn('kegeln.geraet.best', best)}</small>}
       </section>
-      <button className="kg-gold" onClick={() => onStart({ spieler: spieler.map((s, i) => ({ ...s, name: s.name.trim() || `Spieler ${i + 1}` })), durchgaenge })}>Los geht’s</button>
+      <button className="kg-gold" onClick={() => onStart({ spieler: spieler.map((s, i) => ({ ...s, name: s.name.trim() || tf('tisch.online.spieler', { n: i + 1 }) })), durchgaenge })}>{t('kegeln.geraet.los')}</button>
     </main>
   );
 }
@@ -137,9 +138,10 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
   const lage = {
     namen, farben: FARBEN, boegen: sicht.boegen, durchgaenge, amZug: dran, stehend: partie.stehend, fertig: partie.fertig,
     ichDarf: dran !== null && !spieler[dran]!.bot && weiterreichen === null && !angehalten,
-    hinweis: dran !== null && spieler[dran]!.bot ? `${namen[dran]} überlegt …` : null,
+    hinweis: dran !== null && spieler[dran]!.bot ? tf('kegeln.geraet.ueberlegt', { name: namen[dran]! }) : null,
   };
   const platz = rangliste(partie).sort((a, b) => a.platz - b.platz);
+  const sieger = platz.filter((p) => p.platz === 1).map((p) => namen[p.sitz]!);
   return (
     <Spielansicht
       lage={lage}
@@ -151,22 +153,22 @@ function LokalePartie({ spieler, durchgaenge, onBack, onNochmal, onNeu }: { spie
       schluss={
         <>
           {weiterreichen !== null && (
-            <div className="kg-weiterreichen" role="dialog" aria-label="Handy weiterreichen">
+            <div className="kg-weiterreichen" role="dialog" aria-label={t('kegeln.geraet.weiterreichen')}>
               <i style={{ background: FARBEN[weiterreichen] }} />
-              <p>Reich das Handy weiter an</p>
+              <p>{t('kegeln.geraet.weiterAn')}</p>
               <h2>{namen[weiterreichen]}</h2>
-              <button className="kg-gold" onClick={() => setWeiterreichen(null)}>Ich bin {namen[weiterreichen]}</button>
+              <button className="kg-gold" onClick={() => setWeiterreichen(null)}>{tf('kegeln.geraet.ichBin', { name: namen[weiterreichen]! })}</button>
             </div>
           )}
           {partie.fertig && !wurf && (
             <Endstand
-              titel={spieler.length === 1 ? `${sicht.boegen[0]!.gesamt} Punkte!` : platz.filter((p) => p.platz === 1).length === 1 ? `${namen[platz[0]!.sitz]} gewinnt!` : 'Unentschieden!'}
-              untertitel={spieler.length === 1 ? (durchgaenge === 5 ? 'Kurze Runde' : 'Klassische Runde') : undefined}
-              hinweis={rekord ? 'Neue Bestleistung auf diesem Gerät!' : null}
-              feiern={rekord || platz.filter((p) => p.platz === 1).length === 1}
+              titel={spieler.length === 1 ? tn('kegeln.ende.punkte', sicht.boegen[0]!.gesamt) : sieger.length > 1 ? t('kegeln.ende.unentschieden') : sieger[0] === t('tisch.online.du') ? t('kegeln.ende.du') : tf('kegeln.ende.andere', { name: sieger[0]! })}
+              untertitel={spieler.length === 1 ? t(durchgaenge === 5 ? 'kegeln.ende.kurz' : 'kegeln.ende.klassisch') : undefined}
+              hinweis={rekord ? t('kegeln.ende.neueBestGeraet') : null}
+              feiern={rekord || sieger.length === 1}
               plaetze={platz.map((p) => ({ sitz: p.sitz, name: namen[p.sitz]!, farbe: FARBEN[p.sitz]!, punkte: p.punkte, platz: p.platz }))}
               boegen={sicht.boegen} durchgaenge={durchgaenge} namen={namen} farben={FARBEN}
-              kinder={<><button className="kg-gold" onClick={onNochmal}>Nochmal</button><button className="kg-zweit" onClick={onNeu}>Andere Runde</button><button className="kg-zweit" onClick={onBack}>Zurück</button></>}
+              kinder={<><button className="kg-gold" onClick={onNochmal}>{t('kegeln.nochmal')}</button><button className="kg-zweit" onClick={onNeu}>{t('kegeln.geraet.andere')}</button><button className="kg-zweit" onClick={onBack}>{t('tisch.zurueck')}</button></>}
             />
           )}
         </>

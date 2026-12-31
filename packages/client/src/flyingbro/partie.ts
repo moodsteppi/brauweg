@@ -161,6 +161,10 @@ export class Partie {
   phase: Phase = 'zielen';
   punkte = 0;
   verschossen = 0;
+  /** Boost „Zweites Leben" bereit: Ein verlorenes Level bekommt einmal einen Pelle nach. */
+  private zweitesLeben = false;
+  /** Der Nachschub kam schon (für die Anzeige). */
+  zweitesLebenGenutzt = false;
   /** Index des nächsten Bros in `reihe`, der in die Schleuder kommt. */
   naechster = 0;
   bro: FliegenderBro | null = null;
@@ -688,7 +692,15 @@ export class Partie {
     for (const g of this.giraffen) if (g.koerper) g.hoechstesY = g.koerper.translation().y;
     if (this.alleGiraffenUm()) this.beende(true);
     else if (this.naechster < this.reihe.length) this.phase = 'zielen';
-    else this.beende(false);
+    else if (this.zweitesLeben) {
+      // Boost „Zweites Leben": Statt verloren kommt EIN Pelle nach. Er steht
+      // nicht von Anfang an in der Reihe, damit er nie als übriger Bro Bonus
+      // bringt — sonst läge ein Sieg über den Höchstpunkten des Servers.
+      this.zweitesLeben = false;
+      this.zweitesLebenGenutzt = true;
+      this.reihe.push('pelle');
+      this.phase = 'zielen';
+    } else this.beende(false);
   }
 
   private beende(geschafft: boolean): void {
@@ -699,6 +711,14 @@ export class Partie {
       this.punkte += uebrig * SPIELABLAUF.bonusJeUebrigemBro;
       this.phase = 'gewonnen';
     } else this.phase = 'verloren';
+  }
+
+  /**
+   * Zweites Leben freischalten. Kommt nach dem Bau der Partie, weil die
+   * Startantwort des Servers parallel zum Laden eintrifft.
+   */
+  zweitesLebenGeben(): void {
+    if (!this.zweitesLebenGenutzt && !this.abgerechnet) this.zweitesLeben = true;
   }
 
   /** Nicht verschossene Bros (für die Anzeige der Wertung). */

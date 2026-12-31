@@ -10,37 +10,71 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { KtEigenesBild } from '../../kartentisch/Kartentisch';
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
 import type { Figur } from '../../startseite/lobby';
 import { angebotFuer, spielbar, zugFuer } from './auswahl';
 import { KartenMotiv, KartenRuecken, PinguinBild } from './Bilder';
 import './bucht.css';
 import stil from './DreckBro.module.css';
-import type { DreckBroSicht, DreckBroZug, KartenArt, LetzterZug, Ziel } from './sicht';
+import type { DreckBroSicht, DreckBroZug, KartenArt, LetzterZug, Pinguin, Ziel } from './sicht';
 
-export const KARTE: Record<KartenArt, { name: string; text: string; sorte: 'dreck' | 'angriff' | 'schutz' }> = {
-  pfuetze: { name: 'Pfütze', text: 'Ein eigener Pinguin wird eine Stufe dreckiger.', sorte: 'dreck' },
-  schlammrutsche: { name: 'Schlammrutsche', text: 'Alle deine blitzblanken Pinguine werden fleckig.', sorte: 'dreck' },
-  schneeball: { name: 'Schneeball', text: 'Ein fremder Pinguin wird eine Stufe sauberer.', sorte: 'angriff' },
-  eisregen: { name: 'Eisregen', text: 'Alle Pinguine ohne Iglu werden eine Stufe sauberer, auch deine.', sorte: 'angriff' },
-  iglu: { name: 'Iglu', text: 'Hält Eisregen ab. Hier kannst du eine Tür einbauen.', sorte: 'schutz' },
-  iglutuer: { name: 'Iglu-Tür', text: 'Verschließt ein eigenes Iglu. Stoppt Schneeball, Robbenklau und Tauwetter.', sorte: 'schutz' },
-  eisblitz: { name: 'Eisblitz', text: 'Zerstört ein fremdes Iglu samt Tür. Ein Blitzableiter schützt davor.', sorte: 'angriff' },
-  ableiter: { name: 'Blitzableiter', text: 'Setze ihn auf dein Iglu. Er hält jeden Eisblitz ab.', sorte: 'schutz' },
-  tauwetter: { name: 'Tauwetter', text: 'Schmilzt ein fremdes Iglu ohne Tür.', sorte: 'angriff' },
-  robbenklau: { name: 'Robbenklau', text: 'Tausche einen eigenen Pinguin gegen einen dreckigeren.', sorte: 'angriff' },
+type Sorte = 'dreck' | 'angriff' | 'schutz';
+
+/** Name und Text sind Getter: Als feste Zeichenketten froere die Sprache beim Laden ein. */
+const eintrag = (art: KartenArt, sorte: Sorte) => ({
+  sorte,
+  get name(): string {
+    return t(`dreckbro.karte.${art}`);
+  },
+  get text(): string {
+    return t(`dreckbro.karte.${art}.text`);
+  },
+});
+
+export const KARTE: Record<KartenArt, { readonly name: string; readonly text: string; sorte: Sorte }> = {
+  pfuetze: eintrag('pfuetze', 'dreck'),
+  schlammrutsche: eintrag('schlammrutsche', 'dreck'),
+  schneeball: eintrag('schneeball', 'angriff'),
+  eisregen: eintrag('eisregen', 'angriff'),
+  iglu: eintrag('iglu', 'schutz'),
+  iglutuer: eintrag('iglutuer', 'schutz'),
+  eisblitz: eintrag('eisblitz', 'angriff'),
+  ableiter: eintrag('ableiter', 'schutz'),
+  tauwetter: eintrag('tauwetter', 'angriff'),
+  robbenklau: eintrag('robbenklau', 'angriff'),
 };
 
-export const STUFE = ['blitzblank', 'fleckig', 'DreckBro'] as const;
+const STUFEN = ['blitzblank', 'fleckig', 'dreckbro'] as const;
+
+/** Wie dreckig ein Pinguin ist, als Wort. */
+function stufe(dreck: number): string {
+  const wort = STUFEN[dreck];
+  return wort ? t(`dreckbro.stufe.${wort}`) : String(dreck);
+}
+
+/** Ein Pinguin fuer Vorleser: wessen, wie dreckig, womit geschuetzt. */
+function ansage(p: Pinguin, nummer: number, wer: string): string {
+  const teile = [tf('dreckbro.brett.pinguin', { n: nummer, name: wer, stufe: stufe(p.dreck) })];
+  if (p.tuer) teile.push(t('dreckbro.brett.imIgluZu'));
+  else if (p.iglu) teile.push(t('dreckbro.brett.imIglu'));
+  if (p.ableiter) teile.push(t('dreckbro.brett.mitAbleiter'));
+  return teile.join(', ');
+}
 
 /** Ein Satz zum letzten Zug, fuer die Mitte des Tisches. */
 export function zugText(zug: LetzterZug | null, name: (sitz: number) => string): string {
-  if (!zug) return 'Drei voll eingesaut? Dein Platz ist sicher, die anderen spielen weiter.';
+  if (!zug) return t('dreckbro.zug.start');
   const wer = name(zug.sitz);
-  if (zug.art === 'abwerfen') return `${wer} hat ${zug.abgeworfen ? KARTE[zug.abgeworfen].name : 'eine Karte'} abgeworfen.`;
+  if (zug.art === 'abwerfen') {
+    return zug.abgeworfen
+      ? tf('dreckbro.zug.abgeworfen', { name: wer, karte: KARTE[zug.abgeworfen].name })
+      : tf('dreckbro.zug.abgeworfenOhne', { name: wer });
+  }
+  if (zug.art === 'robbenklau' && zug.ziel) return tf('dreckbro.zug.robbe', { name: wer, ziel: name(zug.ziel.sitz) });
   const karte = KARTE[zug.art].name;
-  if (zug.art === 'robbenklau' && zug.ziel) return `${wer} klaut mit der Robbe einen Pinguin von ${name(zug.ziel.sitz)}.`;
-  if (zug.ziel) return `${wer} spielt ${karte} auf einen Pinguin von ${name(zug.ziel.sitz)}.`;
-  return `${wer} spielt ${karte}.`;
+  if (zug.ziel) return tf('dreckbro.zug.aufZiel', { name: wer, karte, ziel: name(zug.ziel.sitz) });
+  return tf('dreckbro.zug.gespielt', { name: wer, karte });
 }
 
 export function KarteAnsicht({
@@ -167,10 +201,10 @@ export function Brett({
                 data-dreck={p.dreck}
                 disabled={!waehlbar}
                 onClick={() => (istEigen ? tippeEigen(i) : tippeFremd({ sitz, pinguin: i }))}
-                aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.tuer ? ', im verschlossenen Iglu' : p.iglu ? ', im Iglu' : ''}${p.ableiter ? ', mit Blitzableiter' : ''}`}
+                aria-label={ansage(p, i + 1, name(sitz))}
               >
                 <DreckFigur dreck={p.dreck} iglu={p.iglu} tuer={p.tuer} ableiter={p.ableiter} />
-                <span className="db-stufe">{STUFE[p.dreck]}</span>
+                <span className="db-stufe">{stufe(p.dreck)}</span>
                 {/* Das Iglu bekommt zusaetzlich eine Marke am Pinguin: Der Bogen
                     allein lag bei drei Pinguinen auf einer Scholle auch hinter
                     dem Nachbarn. */}
@@ -197,10 +231,10 @@ export function Brett({
               className={`${stil.pinguin}${waehlbar ? ` ${stil.waehlbar}` : ''}${gewaehlt ? ` ${stil.gewaehlt}` : ''}${p.dreck >= 2 ? ` ${stil.voll}` : ''}`}
               disabled={!waehlbar}
               onClick={() => (istEigen ? tippeEigen(i) : tippeFremd({ sitz, pinguin: i }))}
-              aria-label={`Pinguin ${i + 1} von ${name(sitz)}: ${STUFE[p.dreck] ?? p.dreck}${p.tuer ? ', im verschlossenen Iglu' : p.iglu ? ', im Iglu' : ''}${p.ableiter ? ', mit Blitzableiter' : ''}`}
+              aria-label={ansage(p, i + 1, name(sitz))}
             >
               <PinguinBild dreck={p.dreck} iglu={p.iglu} tuer={p.tuer} ableiter={p.ableiter} />
-              <span className={stil.stufe}>{STUFE[p.dreck]}</span>
+              <span className={stil.stufe}>{stufe(p.dreck)}</span>
             </button>
           );
         })}
@@ -210,20 +244,20 @@ export function Brett({
 
   let hinweis: string;
   if (sicht.ende) hinweis = '';
-  else if (!dran) hinweis = sicht.amZug !== null ? `${name(sicht.amZug)} ist am Zug …` : '';
-  else if (karte === null) hinweis = 'Du bist dran: Wähle eine Karte.';
-  else if (angebot?.ohneZiel) hinweis = 'Ausspielen oder abwerfen?';
-  else if (angebot?.zweiZiele && eigen === null && angebot.eigen.length > 0) hinweis = 'Welchen deiner Pinguine gibst du her?';
-  else if (angebot?.zweiZiele && eigen !== null) hinweis = 'Und welchen Pinguin klaut die Robbe?';
-  else if (angebot && angebot.eigen.length > 0) hinweis = 'Tippe einen deiner Pinguine an.';
-  else if (angebot && angebot.fremd.length > 0) hinweis = 'Tippe einen fremden Pinguin an.';
-  else hinweis = 'Diese Karte passt gerade nirgends – wirf sie ab.';
+  else if (!dran) hinweis = sicht.amZug !== null ? tf('dreckbro.hinweis.anderer', { name: name(sicht.amZug) }) : '';
+  else if (karte === null) hinweis = t('dreckbro.hinweis.waehlen');
+  else if (angebot?.ohneZiel) hinweis = t('dreckbro.hinweis.ohneZiel');
+  else if (angebot?.zweiZiele && eigen === null && angebot.eigen.length > 0) hinweis = t('dreckbro.hinweis.hergeben');
+  else if (angebot?.zweiZiele && eigen !== null) hinweis = t('dreckbro.hinweis.klauen');
+  else if (angebot && angebot.eigen.length > 0) hinweis = t('dreckbro.hinweis.eigen');
+  else if (angebot && angebot.fremd.length > 0) hinweis = t('dreckbro.hinweis.fremd');
+  else hinweis = t('dreckbro.hinweis.passtNicht');
 
   const platzText = (sitz: number) => {
     const rang = sicht.imZiel?.indexOf(sitz) ?? -1;
-    return rang < 0 ? '' : `Platz ${rang + 1} gesichert · `;
+    return rang < 0 ? '' : `${tf('dreckbro.brett.platzSicher', { n: rang + 1 })} · `;
   };
-  if (ich !== null && platzText(ich) && !sicht.ende) hinweis = platzText(ich) + 'Du schaust den übrigen Spielern zu.';
+  if (ich !== null && platzText(ich) && !sicht.ende) hinweis = platzText(ich) + t('dreckbro.hinweis.zuschauen');
   if (neu) {
     const voll = (sitz: number): number => (sicht.pinguine[sitz] ?? []).filter((p) => p.dreck >= 2).length;
     /* codex-Pruefung: „Bot 4 spielt Pfuetze" liess offen, was daraus wurde.
@@ -235,11 +269,11 @@ export function Brett({
       const p = wer ? sicht.pinguine[wer.sitz]?.[wer.pinguin] : undefined;
       if (wer && p && z.art !== 'robbenklau') {
         folge =
-          z.art === 'iglutuer' ? `→ Das Iglu von Pinguin ${wer.pinguin + 1} ist verschlossen.` : z.art === 'ableiter' ? '→ Dieses Iglu ist vor Eisblitzen geschützt.' : z.art === 'iglu'
-            ? `→ Pinguin ${wer.pinguin + 1} sitzt jetzt im Iglu.`
+          z.art === 'iglutuer' ? tf('dreckbro.folge.tuer', { n: wer.pinguin + 1 }) : z.art === 'ableiter' ? t('dreckbro.folge.ableiter') : z.art === 'iglu'
+            ? tf('dreckbro.folge.iglu', { n: wer.pinguin + 1 })
             : (z.art === 'tauwetter' || z.art === 'eisblitz')
-              ? `→ Pinguin ${wer.pinguin + 1} hat kein Iglu mehr.`
-              : `→ Pinguin ${wer.pinguin + 1} ist jetzt ${STUFE[p.dreck]}.`;
+              ? tf('dreckbro.folge.ohneIglu', { n: wer.pinguin + 1 })
+              : tf('dreckbro.folge.stufe', { n: wer.pinguin + 1, stufe: stufe(p.dreck) });
       }
     }
     return (
@@ -260,8 +294,8 @@ export function Brett({
                   <span className="db-schild-text">
                     <b>{name(sitz)}</b>
                     <span>
-                      {platzText(sitz)}{amZug ? 'ist am Zug · ' : ''}
-                      {sicht.handAnzahl[sitz] ?? 0} Karten · {voll(sitz)}/3 voll
+                      {platzText(sitz)}{amZug ? `${t('dreckbro.brett.amZug')} · ` : ''}
+                      {tn('dreckbro.brett.karten', sicht.handAnzahl[sitz] ?? 0)} · {tf('dreckbro.brett.voll', { n: voll(sitz) })}
                     </span>
                   </span>
                 </div>
@@ -272,7 +306,7 @@ export function Brett({
         </div>
 
         <div className="db-mitte">
-          <span className="db-stapel" aria-label={`${sicht.stapel} Karten im Stapel`}>
+          <span className="db-stapel" aria-label={tn('dreckbro.brett.stapel', sicht.stapel)}>
             <span className="db-ruecken">
               <KartenRuecken />
             </span>
@@ -282,7 +316,7 @@ export function Brett({
             {sicht.ablage ? (
               <KarteAnsicht art={sicht.ablage} klein key={`${sicht.zuege}-${sicht.ablage}`} />
             ) : (
-              <span className="db-ablage-leer">Ablage</span>
+              <span className="db-ablage-leer">{t('dreckbro.brett.ablage')}</span>
             )}
           </span>
           <p className="db-letzter" role="status">
@@ -300,7 +334,7 @@ export function Brett({
               {figurVon && <KtEigenesBild figur={figurVon(ich)} aktiv={dran} klein />}
               <span className="db-schild-text">
                 <b>{name(ich)}</b>
-                <span>{platzText(ich)}{voll(ich)}/3 voll</span>
+                <span>{platzText(ich)}{tf('dreckbro.brett.voll', { n: voll(ich) })}</span>
               </span>
             </div>
           </section>
@@ -331,12 +365,12 @@ export function Brett({
             <div className="db-knoepfe db-zugleiste">
               {angebot?.ohneZiel && (
                 <button type="button" className="hb-kn is-gold" onClick={() => onZug(angebot.ohneZiel!)}>
-                  Ausspielen
+                  {t('dreckbro.brett.ausspielen')}
                 </button>
               )}
               {angebot?.abwerfen && (
                 <button type="button" className="hb-kn" onClick={() => onZug(angebot.abwerfen!)}>
-                  Abwerfen
+                  {t('dreckbro.brett.abwerfen')}
                 </button>
               )}
             </div>
@@ -353,7 +387,7 @@ export function Brett({
           <div key={sitz} className={`${stil.gegnerZeile}${sicht.amZug === sitz && !sicht.ende ? ` ${stil.dran}` : ''}`}>
             <div className={stil.gegnerKopf}>
               <strong>{name(sitz)}</strong>
-              <span>{platzText(sitz)}{sicht.handAnzahl[sitz] ?? 0} Karten</span>
+              <span>{platzText(sitz)}{tn('dreckbro.brett.karten', sicht.handAnzahl[sitz] ?? 0)}</span>
             </div>
             {reihe(sitz, false)}
           </div>
@@ -361,13 +395,13 @@ export function Brett({
       </div>
 
       <div className={stil.mitteFeld}>
-        <span className={stil.stapel} aria-label={`${sicht.stapel} Karten im Stapel`}>
+        <span className={stil.stapel} aria-label={tn('dreckbro.brett.stapel', sicht.stapel)}>
           <span className={stil.ruecken}>
             <KartenRuecken />
           </span>
           <b>{sicht.stapel}</b>
         </span>
-        {sicht.ablage ? <KarteAnsicht art={sicht.ablage} klein /> : <span className={stil.ablageLeer}>Ablage</span>}
+        {sicht.ablage ? <KarteAnsicht art={sicht.ablage} klein /> : <span className={stil.ablageLeer}>{t('dreckbro.brett.ablage')}</span>}
         <p className={stil.letzter} role="status">
           {zugText(sicht.letzterZug, name)}
         </p>
@@ -404,12 +438,12 @@ export function Brett({
           <div className={`${stil.knoepfe} db-zugleiste`}>
             {angebot?.ohneZiel && (
               <button type="button" className="hb-kn is-gold" onClick={() => onZug(angebot.ohneZiel!)}>
-                Ausspielen
+                {t('dreckbro.brett.ausspielen')}
               </button>
             )}
             {angebot?.abwerfen && (
               <button type="button" className="hb-kn" onClick={() => onZug(angebot.abwerfen!)}>
-                Abwerfen
+                {t('dreckbro.brett.abwerfen')}
               </button>
             )}
           </div>

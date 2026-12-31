@@ -168,13 +168,39 @@ export function useWortEingabe<T extends { versuche: readonly unknown[]; geloest
   const zustand = useRef({ eingabe, aktiv, laeuft, runde });
   zustand.current = { eingabe, aktiv, laeuft, runde };
 
-  const melde = useCallback((text: string) => {
-    setMeldung(text);
-    setWackelt(true);
-    spiele('fehler');
-    window.setTimeout(() => setWackelt(false), 450);
-    window.setTimeout(() => setMeldung((m) => (m === text ? null : m)), 1800);
+  // Je Zweck höchstens EIN Zeitgeber: Der alte des vorigen Versuchs nähme sonst
+  // dem neuen das Aufdecken, Wackeln oder die Meldung vorzeitig weg.
+  const zeitgeber = useRef(new Map<'wackeln' | 'meldung' | 'aufdecken', number>());
+  const starte = useCallback((zweck: 'wackeln' | 'meldung' | 'aufdecken', ms: number, tun: () => void) => {
+    window.clearTimeout(zeitgeber.current.get(zweck));
+    zeitgeber.current.set(zweck, window.setTimeout(tun, ms));
   }, []);
+
+  // Ist die Seite zu, darf nichts mehr feuern: In der CI lief das Aufdecken
+  // nach dem Abbau von jsdom ab („window is not defined") und stoppte fremde
+  // Zusammenführungen. `weg` wird beim Einhängen zurückgesetzt, weil StrictMode
+  // jeden Effekt einmal abräumt und neu startet — sonst bliebe das Spiel stumm.
+  const weg = useRef(false);
+  useEffect(() => {
+    const offene = zeitgeber.current;
+    weg.current = false;
+    return () => {
+      weg.current = true;
+      for (const id of offene.values()) window.clearTimeout(id);
+      offene.clear();
+    };
+  }, []);
+
+  const melde = useCallback(
+    (text: string) => {
+      setMeldung(text);
+      setWackelt(true);
+      spiele('fehler');
+      starte('wackeln', 450, () => setWackelt(false));
+      starte('meldung', 1800, () => setMeldung(null));
+    },
+    [starte],
+  );
 
   const taste = useCallback(
     (taste: string): void => {
@@ -200,18 +226,28 @@ export function useWortEingabe<T extends { versuche: readonly unknown[]; geloest
         zustand.current = { ...zustand.current, laeuft: true };
         void schicke(jetzt)
           .then((neu) => {
+            // Die Seite ist zu, die Runde auf dem Server aber gespielt: Der
+            // Aufrufer lädt daraufhin Münzen, XP und Serie neu, die der Hub
+            // dahinter noch zeigt. Nur Ton und Anzeige entfallen.
+            if (weg.current) {
+              onNeu(neu);
+              return;
+            }
             setze('');
             setAufdecken(neu.versuche.length - 1);
-            window.setTimeout(() => setAufdecken(null), 160 * LAENGE + 500);
+            starte('aufdecken', 160 * LAENGE + 500, () => setAufdecken(null));
             spiele(neu.geloest ? 'sieg' : 'karte-legen');
             onNeu(neu);
           })
           .catch((err: unknown) => {
+            if (weg.current) return;
             // Eine abgebrochene Rueckfrage (Clanwort-Wahl) ist keine Stoerung.
             if (err instanceof Error && err.name === 'Abgebrochen') return;
             melde(err instanceof ApiError ? t(err.messageKey) : t('browort.ui.keineVerbindungNochmal'));
           })
-          .finally(() => setLaeuft(false));
+          .finally(() => {
+            if (!weg.current) setLaeuft(false);
+          });
         return;
       }
       if (jetzt.length < LAENGE) {
@@ -219,7 +255,7 @@ export function useWortEingabe<T extends { versuche: readonly unknown[]; geloest
         spiele('tipp', 0.5);
       }
     },
-    [melde, onNeu, schicke],
+    [melde, onNeu, schicke, starte],
   );
 
   // Die echte Tastatur (iPad mit Tastatur, Webseite): dieselben Wege.

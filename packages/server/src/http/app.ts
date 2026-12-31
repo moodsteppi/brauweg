@@ -8,6 +8,7 @@ import { tagesmarktFuer, marktAufdecken, marktKaufen, marktGratis } from '../tag
  */
 
 import { timingSafeEqual } from 'node:crypto';
+import { posix } from 'node:path';
 
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -52,9 +53,11 @@ import { mailProbe } from '../mail/probe.js';
 import type { Schluesselquelle } from '../auth/idtoken.js';
 import type { NonceSpeicher } from '../auth/nonce.js';
 import { anbieterRouten } from './anbieter-routen.js';
+import { pcAnmeldungRouten } from './pc-anmeldung-routen.js';
 import { type AppVerknuepfung, appVerknuepfungRouten } from './app-verknuepfung.js';
 import { zugangsschutz } from './zugangsschutz.js';
 import { blockiertZwischen, hatBlockiert, meldenRouten } from './melden-routen.js';
+import { anfrageMitCode, eigenerFreundescode } from '../social/freundescode.js';
 import { partykisteRouten } from './partykiste-routen.js';
 import { lernpfadRouten } from './lernpfad-routen.js';
 import { browortRouten } from './browort-routen.js';
@@ -63,12 +66,17 @@ import { buildingRouten } from './building-routen.js';
 import { flyingbroRouten } from './flyingbro-routen.js';
 import { manufakturRouten } from './manufaktur-routen.js';
 import { brosiedlerRouten } from './brosiedler-routen.js';
+import { kartPokalRouten } from './kart-pokal-routen.js';
+import { cupRouten } from './cup-routen.js';
+import { cupHausspielerAn } from '../cup-hausspieler.js';
+import { tarnnameRouten } from './tarnname-routen.js';
 import { browortKurz, browortProfil } from '../browort/dienst.js';
 import { herkunftRouten } from './herkunft-routen.js';
 import { statistikRouten } from './statistik-routen.js';
+import { analyseRouten } from './analyse-routen.js';
 import { teamRouten } from './team-routen.js';
-import { gastkontoZaehlen } from '../herkunft.js';
-import { zaehleFuer } from '../statistik.js';
+import { direktkontoZaehlen, gastkontoZaehlen } from '../herkunft.js';
+import { zaehle, zaehleFuer } from '../statistik.js';
 import { lernserieKurz } from '../lernpfad.js';
 import { pushRouten } from './push-routen.js';
 import { bockRouten } from './bock-routen.js';
@@ -88,22 +96,37 @@ import { leiterUm, stufenstand } from '../level.js';
 import { entitlementsFor } from '../entitlements.js';
 import { WAEHRUNGEN, sichtbarerStand } from '../waehrung.js';
 import { GEBURTSTAGS_OUTFIT, SLOTS, istSlot, schenken, stueckMit } from '../kosmetik.js';
-import { anziehen, getragenVon, kaufen, paketKaufen, shopFuer } from '../shop.js';
+import { anziehen, getragenVon, guthabenpaketWaehrung, JETONPAKETE, kaufen, paketKaufen, shopFuer } from '../shop.js';
 import { angebotKaufen, paketWaehrung, startgeschenkHolen } from '../angebote.js';
 import { offeneTruhen, truheKaufen, truheOeffnen, truhenFuer } from '../truhen.js';
+import {
+  bereiteKisten,
+  jokerEinsetzen,
+  kisteAbkuerzen,
+  kisteAufschliessen,
+  kisteKaufen,
+  kisteOeffnen,
+  kistenFuer,
+  stufenKisteOeffnen,
+  tagesKisteOeffnen,
+  teileAuffuellen,
+  istKaufArt,
+} from '../kisten-dienst.js';
+import { boostEinsetzen } from '../boosts-einsetzen.js';
 import { aufgabeAbholen, aufgabenFuer, offeneBelohnungen } from '../quests.js';
-import { offeneWegBelohnungen, wegFuer, wegHolen } from '../trophaeenweg.js';
+import { offeneWegBelohnungen, wegFuer, wegHolen, wegKisteHolen } from '../trophaeenweg.js';
 import { runnerCashout, runnerLauf, runnerRangliste, runnerTagesstand } from '../runner.js';
 import { TABLE_SCENES, DEFAULT_TABLE_SCENE } from '../scenes.js';
 import {
-  APP_INHALT_WIE_WEB,
-  type AppInhalt,
   appRegeln,
+  appZaehmt,
   isPlayable,
   registry,
   requireModule,
   requireSpielbar,
+  spielbarAuf,
   freigabeAuf,
+  plattformErlaubt,
   spieleFuer,
   abstimmModiFuer,
   taugtFuerApp,
@@ -111,8 +134,8 @@ import {
 } from '../games/registry.js';
 import { ALLES, FUNKTIONEN, imUmfang, umfangFuerClient, type Funktion, type Umfang } from '../umfang.js';
 import { SPRACHEN } from '../sprache.js';
-import { KALENDER_OHNE_MODUL, kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderSicht } from '../kalender.js';
-import { KALENDER_BELOHNUNG, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
+import { KALENDER_OHNE_MODUL, kalenderErlaubt, kalenderFrei, kalenderGilt, kalenderProbe, kalenderSicht, probeKonten, probeTagAus } from '../kalender.js';
+import { KALENDER_BELOHNUNG, arenaSiegMerken, belohnungAbholen, belohnungen } from '../kalender-belohnung.js';
 import {
   acceptFriendship,
   listFriendships,
@@ -319,6 +342,7 @@ export const FUNKTION_ZU_ROUTE: readonly (readonly [Funktion, RegExp, string?])[
   ['figur', /^\/api\/me\/figur$/],
   ['geburtstag', /^\/api\/me\/birthday-reward$/],
   ['startseite-gruppe', /^\/api\/gruppe(\/|$)/],
+  ['kisten', /^\/api\/kisten(\/|$)/],
 ];
 
 /**
@@ -364,6 +388,8 @@ export interface AppDeps {
   /** Die Gruppe der neuen Startseite; fehlt sie, baut `gruppenRouten` sie selbst. */
   readonly gruppe?: GruppenDienst;
   readonly arenaReservieren?: ArenaReservieren;
+  /** Bro Ice Clash: Hat der Sitz hinter Raumcode und Schlüssel gewonnen? Fehlt er (Tests), gewinnt niemand. */
+  readonly arenaSieg?: (code: string, token: string) => boolean;
   readonly cookieSecure: boolean;
   readonly sessionTtlDays: number;
   /** Verzeichnis des gebauten Clients. Fehlt es, liefert der Server nur die API. */
@@ -373,12 +399,6 @@ export interface AppDeps {
    * Rechte haengen am Konto, nicht an der Umgebung.
    */
   readonly stage?: 'production' | 'staging' | 'development';
-  /**
-   * Rueckweg fuer die App (`AppInhalt` in games/registry.ts): Partykiste
-   * ohne Trinkmodus bzw. mit gedeckelter Textschaerfe, nur fuer Anfragen aus
-   * der App. Fehlt es, sieht die App dasselbe wie die Webseite.
-   */
-  readonly appInhalt?: AppInhalt;
   /**
    * Was diese Ausgabe anbietet (`UMFANG`, src/umfang.ts). Fehlt es, ist
    * alles an — wie auf `staging` und in jedem Test, der es nicht setzt.
@@ -409,6 +429,8 @@ export interface AppDeps {
    * sie, gibt es den Knopf nicht — der Rest der Anmeldung laeuft unveraendert.
    */
   readonly googleClientId?: string | null;
+  /** iOS-Client-ID (GOOGLE_IOS_CLIENT_ID) — `aud` der Google-Anmeldung aus der App. */
+  readonly googleIosClientId?: string | null;
   /**
    * "Mit Apple anmelden": Services ID (APPLE_CLIENT_ID) und die bei Apple
    * eingetragene Return-URL. Fehlt eins davon, gibt es den Knopf nicht.
@@ -477,6 +499,11 @@ const registerSchema = z.object({
   inviteCode: z.string().min(1).optional(),
   /** Kalendertag YYYY-MM-DD — Mindestalter prueft der Auth-Service. */
   birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /**
+   * Kennung aus `?q=` (src/herkunft.ts), wie beim Gastkonto. Ungueltig
+   * heisst: ohne Herkunft anlegen, nicht abweisen.
+   */
+  herkunft: z.string().max(100).optional(),
 });
 
 /**
@@ -563,13 +590,58 @@ const BODY_LIMIT = 128 * 1024;
  * Wie eine Anfrage im Log heisst: Methode plus Routen-Muster (`/api/tables/code/:code`),
  * nie die URL mit Werten. Ohne Route (404-Weg) nur ein Platzhalter.
  */
+/**
+ * Anmelde-Routen → Vorgang fuer `anmelde_huerde` (11.12.2026). Nur diese
+ * Muster zaehlen: Eine Huerde ist, was einen Neuen vor dem ersten Spiel
+ * aufhaelt — nicht jeder 4xx der Plattform.
+ */
+const ANMELDE_VORGAENGE: Readonly<Record<string, string>> = {
+  '/api/auth/register': 'registrieren',
+  '/api/auth/verify': 'bestaetigen',
+  '/api/auth/verification/resend': 'mail_neu',
+  '/api/auth/login': 'login',
+  '/api/auth/gast': 'gast',
+  '/api/auth/gast/sichern': 'gast_sichern',
+  '/api/auth/reset-request': 'passwort_vergessen',
+  '/api/auth/reset': 'passwort_neu',
+  '/api/auth/google': 'google',
+  '/api/auth/apple': 'apple',
+  '/api/auth/anbieter/abschliessen': 'anbieter_abschluss',
+};
+
+/**
+ * Zaehlt eine abgelehnte Anmeldung — welcher Vorgang, welcher Code. Der Code
+ * kommt aus errors.ts bzw. ist eine der drei festen Klassen unten, also nie
+ * Freitext. Am 11.12.2026 hing jemand dreimal an `tokenInvalid` und viermal
+ * an `emailNotVerified`; gesehen hat das nur, wer die Railway-Zugriffe las.
+ */
+function huerdeZaehlen(request: FastifyRequest, error: unknown): void {
+  try {
+    const vorgang = ANMELDE_VORGAENGE[routenMuster(request)];
+    if (!vorgang) return;
+    let code: string;
+    if (error instanceof AppError) code = error.code;
+    else if (error instanceof ZodError) code = 'invalidInput';
+    else if ((error as { statusCode?: number }).statusCode === 429) code = 'tooManyRequests';
+    else code = 'sonstiges';
+    // Codes sind camelCase-Konstanten; was anders aussieht, ist keine.
+    if (!/^[a-zA-Z_]{1,40}$/.test(code)) code = 'sonstiges';
+    zaehle('anmelde_huerde', { modus: vorgang, ergebnis: code });
+  } catch {
+    /* eine Zaehlung darf keine Fehlerantwort verhindern */
+  }
+}
+
 export function routenMuster(request: FastifyRequest): string {
   return request.routeOptions?.url ?? '(ohne Route)';
 }
 
+/** Steht dieses Feld im Rumpf — auch wenn es `null` ist? */
+const hatFeld = (rumpf: unknown, feld: string): boolean =>
+  typeof rumpf === 'object' && rumpf !== null && feld in rumpf;
+
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, bodyLimit: BODY_LIMIT });
-  const appInhalt = deps.appInhalt ?? APP_INHALT_WIE_WEB;
   const umfang = deps.umfang ?? ALLES;
   const tischEinladungen = new TischEinladungen();
   await app.register(cookie);
@@ -720,7 +792,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // Getroffen hat es die Mitteilungs-Schalter („Das hat nicht geklappt")
     // und den Mememory-Gurt — jede Route mit `app.put` gehört hierher.
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['content-type', 'authorization'],
+    // `x-kalender-probe`: der Probetag des Kalenders, den nur Staging auswertet (src/kalender.ts).
+    allowedHeaders: ['content-type', 'authorization', 'x-kalender-probe'],
     credentials: false,
     maxAge: 86_400,
   });
@@ -728,6 +801,24 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // Nach CORS, damit die Vorabfrage der App beantwortet ist, bevor hier
   // jemand nach einem Passwort fragt — und vor allen Routen und Dateien.
   zugangsschutz(app, deps.stagingZugang ?? null, istAppHerkunft);
+
+  /*
+   * Probetag des Kalenders (src/kalender.ts): nie in der Produktion. Ohne
+   * `stage` gilt Produktion — wer den Server ohne Angabe baut, bekommt den
+   * Schalter nicht. Als Rueckruf-Haken und mit `run`, nicht `enterWith`: Nur
+   * so gilt der Tag fuer genau diese Anfrage samt allem, was sie anstoesst.
+   */
+  if ((deps.stage ?? 'production') !== 'production') {
+    const mitProbe = (request: FastifyRequest, _reply: FastifyReply, weiter: () => void): void => {
+      const tag = probeTagAus(request.headers['x-kalender-probe']);
+      if (tag === undefined) weiter();
+      else kalenderProbe.run(tag, weiter);
+    };
+    app.addHook('onRequest', mitProbe);
+    // Noch einmal nach dem Rumpf: Der wird ueber Ereignisse des Sockets gelesen,
+    // und die laufen ausserhalb von `run` — bei POST und PUT waere der Tag sonst weg.
+    app.addHook('preValidation', mitProbe);
+  }
 
   /**
    * Ratengrenzen.
@@ -886,6 +977,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     }
     for (const [funktion, route, methode] of FUNKTION_ZU_ROUTE) {
       if (methode !== undefined && request.method !== methode) continue;
+      // An derselben Route haengt die Sprache. Zu ist nur das Bild, sonst
+      // liesse sich ohne `profilbild` im Umfang die Sprache nicht speichern.
+      if (funktion === 'profilbild' && !hatFeld(request.body, 'avatar')) continue;
       if (route.test(muster) && (!imUmfang(umfang, funktion) || !kalenderErlaubt(kalenderHier, true, funktion, false))) {
         throw notFound('nichtImUmfang');
       }
@@ -893,6 +987,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   app.setErrorHandler((error, request, reply) => {
+    huerdeZaehlen(request, error);
     if (error instanceof RuleSetInvalidError) {
       return reply
         .status(error.status)
@@ -951,8 +1046,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // -------------------------------------------------------------------------
 
   app.post('/api/auth/register', { config: { rateLimit: LIMIT_AUTH } }, async (request, reply) => {
-    const body = registerSchema.parse(request.body);
+    const { herkunft, ...body } = registerSchema.parse(request.body);
     const { accountId, mailVersandt, bestaetigungNoetig } = await register(deps.auth, body);
+    // Beim Anlegen, nicht erst beim Bestaetigen: Der Link aus der Mail oeffnet
+    // eine neue Seite, und dort ist die Kennung laengst vergessen.
+    if (herkunft !== undefined) await direktkontoZaehlen(deps.db, accountId, herkunft);
     const mailVersand = deps.auth.mailer.art;
     if (bestaetigungNoetig) {
       // Ohne Sitzung: Erst bestaetigen, dann anmelden. `mailVersandt` sagt dem
@@ -1008,6 +1106,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     db: deps.db,
     auth: deps.auth,
     googleClientId: deps.googleClientId ?? null,
+    googleIosClientId: deps.googleIosClientId ?? null,
     appleClientId: deps.appleClientId ?? null,
     appleAppId: deps.appleAppId ?? null,
     appleRedirectUri: deps.appleRedirectUri ?? null,
@@ -1019,6 +1118,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     requireAccount,
     limitAuth: LIMIT_AUTH,
     limitSchreiben: LIMIT_SCHREIBEN,
+  });
+
+  // Anmeldung im PC-Client ueber den Standardbrowser (apps/windows) — siehe dort.
+  pcAnmeldungRouten(app, {
+    auth: deps.auth,
+    setSession,
+    requireAccount,
+    limitAuth: LIMIT_AUTH,
   });
 
   // Einladungslinks direkt in der App oeffnen (iOS und Android) — siehe dort.
@@ -1060,6 +1167,15 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       (await sessionFromToken(deps.db, sessionToken(request)).catch(() => null))?.accountId ?? null,
   });
 
+  // Stufe 2: Wege nur mit Einwilligung, Auswertung fuer die Aufsicht.
+  analyseRouten(app, {
+    db: deps.db,
+    kontoVielleicht: async (request) =>
+      (await sessionFromToken(deps.db, sessionToken(request)).catch(() => null))?.accountId ?? null,
+    requireAufsicht,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+  });
+
   // brotool-Dashboard und Muenz-Codes — siehe dort.
   teamRouten(app, {
     db: deps.db,
@@ -1080,6 +1196,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // Kartenmanufaktur: das Idle-Spiel — siehe dort.
   manufakturRouten(app, {
+    boostsAn: imUmfang(umfang, 'kisten'),
     db: deps.db,
     requireAccount,
     limitSchreiben: LIMIT_SCHREIBEN,
@@ -1094,6 +1211,34 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     limitAllgemein: LIMIT_ALLGEMEIN,
   });
 
+  // Kartrennen allein: Sterne und Kronen der Pokale am Konto, gefahren wird auf dem Gerät.
+  kartPokalRouten(app, {
+    db: deps.db,
+    requireAccount,
+    limitSchreiben: LIMIT_SCHREIBEN,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+  });
+
+  // BroweGGames-Cup: Rangliste, Boost-Plan und eigener Stand (src/cup.ts).
+  cupRouten(app, {
+    db: deps.db,
+    requireAccount,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+    mitHausspielern: cupHausspielerAn(deps.stage ?? 'production'),
+    stage: deps.stage,
+    plattform: plattformVon,
+    umfang,
+  });
+
+  // Tarnname am Tisch, nur für Admins (src/tarnname.ts).
+  tarnnameRouten(app, {
+    db: deps.db,
+    admins: deps.admins,
+    requireAccount,
+    limitSchreiben: LIMIT_SCHREIBEN,
+    limitAllgemein: LIMIT_ALLGEMEIN,
+  });
+
   // BroweG-Bock: Serie aus mehreren Stationstischen — siehe src/bock/dienst.ts.
   bockRouten(app, { db: deps.db, runtime: deps.runtime, bock: deps.bock, vermittlung: deps.vermittlung, umfang, requireAccount, plattform: plattformVon, limitSchreiben: LIMIT_SCHREIBEN, limitAllgemein: LIMIT_ALLGEMEIN });
   // Die Gruppe der neuen Startseite (src/gruppe/dienst.ts).
@@ -1103,6 +1248,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // Flying Bro: das Schleuderspiel allein — siehe dort.
   flyingbroRouten(app, {
+    boostsAn: imUmfang(umfang, 'kisten'),
     db: deps.db,
     requireAccount,
     limitSchreiben: LIMIT_SCHREIBEN,
@@ -1266,7 +1412,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // nicht beim naechsten Laden wieder im Beta-Clan stehen. Eingetragen wird
     // nur bei der Registrierung.
     const clubs = await clubsFor(deps.db, accountId);
-    const activeTable = await activeTableFor(deps.db, accountId);
+    const activeTable = await activeTableFor(deps.db, accountId, imUmfang(umfang, 'kisten'));
 
     /*
      * Aussehen je Spiel. Zurueck geht eine vollstaendige Tabelle ueber alle
@@ -1328,12 +1474,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
      * nicht. Die Trophaeensumme kommt aus der schon geladenen Statistik.
      */
     const trophaeen = stats.reduce((summe, zeile) => summe + zeile.trophies, 0);
-    const [truhenOffen, belohnungenOffen, wegOffen, lernen, browort] = await Promise.all([
+    const kistenAn = imUmfang(umfang, 'kisten');
+    const [truhenOffen, belohnungenOffen, wegOffen, lernen, browort, kistenBereit] = await Promise.all([
       offeneTruhen(deps.db, accountId, account.xp),
       offeneBelohnungen(deps.db, accountId),
       offeneWegBelohnungen(deps.db, accountId, trophaeen),
       lernserieKurz(deps.db, accountId),
       browortKurz(deps.db, accountId),
+      kistenAn ? bereiteKisten(deps.db, accountId, account.xp) : Promise.resolve(null),
     ]);
     // Startseiten-Umbau (28.11.2026): Favoriten, Quick-Play-Auswahl und
     // „zuletzt gespielt" — nur, was diese Ausgabe anbietet (wie `stats`).
@@ -1366,7 +1514,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        * einmal falsch geschriebene Zeile darf nicht das ganze Profil sperren.
        */
       figur: leseBemalung(figurBemalung),
-      bereit: { truhen: truhenOffen, aufgaben: belohnungenOffen, weg: wegOffen },
+      /*
+       * `kisten`: bereitliegende Kisten (fertige im Regal, Tageskiste, offene
+       * Stufenkisten), nur mit Umfang `kisten`. `truhen` bleibt daneben die
+       * alte Zahl, solange `?kisten=alt` den alten Bildschirm zeigt.
+       */
+      bereit: { truhen: truhenOffen, aufgaben: belohnungenOffen, weg: wegOffen, ...(kistenBereit !== null ? { kisten: kistenBereit } : {}) },
       /** Die Lernserie fuer die Flamme auf dem Start (lernpfad.ts) — nur die Zahlen. */
       lernen,
       /** Browort fuer seine Flamme auf dem Start: Serie und Schnitt (browort/dienst.ts). */
@@ -1392,6 +1545,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        */
       umfang: umfangFuerClient(umfang),
       /**
+       * Dieser Server kennt `/api/cup`. Die App 1.4 läuft bis zum Update-Tag
+       * gegen die alte Produktion (auch bei Apples Prüfung): Dort fehlt das
+       * Feld, und der Cup-Reiter bleibt weg, statt „ließ sich nicht laden" zu
+       * zeigen. Hier in `/api/me` und nicht über eine 404-Probe auf `/api/cup`,
+       * weil die Leiste dann schon beim ersten Zeichnen stimmt und nicht springt.
+       */
+      cup: true,
+      /**
        * Dezember-Kalender, nur in der App: was hinter offenen Tuerchen steht.
        * `null` = kein Kalender. Der Client blendet danach Spiele, Solo-Teile
        * und Angebote aus, die es noch nicht gibt (src/kalender.ts).
@@ -1400,6 +1561,25 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         const frei = kalenderFrei(umfang.kalender, kalenderGilt(umfang.kalender, plattformVon(request)));
         return frei ? [...frei].sort() : null;
       })(),
+      /**
+       * Was es auf DIESER Plattform nicht gibt, egal was Umfang und Tuerchen
+       * sagen (Poker in der App). Der Client blendet danach auch aus, was
+       * nicht aus `/api/games` kommt: Lernkurs, eigene Statistik, Einstiege.
+       *
+       * Dazu der Schuhkarton in der Produktion (Niklas, 31.12.2026): Er lässt
+       * nur Geräte mit genau derselben `PROTOKOLL`-Fassung herein, und App 1.4
+       * bringt eine alte mit. Ihre Kachel führte nur auf „Bitte lade die Seite
+       * neu", und Neuladen hilft in der App nicht. Die Zeile fällt weg, sobald
+       * eine App mit der Fassung des Servers erscheint. Ohne `UMFANG` (staging)
+       * bleibt er da, dort prüft TestFlight genau das.
+       */
+      nichtHier: [
+        ...registry
+          .all()
+          .filter((meta) => !plattformErlaubt(meta.id, plattformVon(request)))
+          .map((meta) => meta.id as string),
+        ...(!umfang.alles && plattformVon(request) !== 'web' ? ['schuhkarton'] : []),
+      ],
       themes,
       birthday,
       daysUntilBirthday: birthday ? daysUntilBirthday(birthday) : null,
@@ -1531,6 +1711,104 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   );
 
   // -------------------------------------------------------------------------
+  // Kisten (src/kisten.ts, src/kisten-dienst.ts) — nur mit Umfang `kisten`,
+  // gesperrt ueber FUNKTION_ZU_ROUTE.
+  // -------------------------------------------------------------------------
+
+  /** Regal, Tages- und Stufenkisten, Sammlung, Joker, Boosts, Kauf-Kisten und Chancen. */
+  app.get('/api/kisten', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    return reply.send(await kistenFuer(deps.db, accountId));
+  });
+
+  const kisteParam = z.object({ kisteId: z.string().uuid() });
+
+  /** Eine wartende Kiste im Regal aufschliessen. Nur eine schliesst zugleich auf. */
+  app.post('/api/kisten/:kisteId/aufschliessen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { kisteId } = kisteParam.parse(request.params);
+    return reply.send({ regal: await kisteAufschliessen(deps.db, accountId, kisteId) });
+  });
+
+  /** Eine fertige Kiste oeffnen. Gewuerfelt wird genau hier, genau einmal. */
+  app.post('/api/kisten/:kisteId/oeffnen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { kisteId } = kisteParam.parse(request.params);
+    return reply.send(await kisteOeffnen(deps.db, accountId, kisteId));
+  });
+
+  /**
+   * Mit Edelsteinen abkuerzen und sofort oeffnen.
+   *
+   * Abkuerzen, Kauf-Kiste und Auffuellen kosten Edelsteine und sind deshalb aus
+   * der App zu, wie im Shop (Emile, 22.10.2026): Der Client blendet sie dort nur
+   * aus, und die Altersfreigabe („Loot Boxes") braucht mehr als das. Eine
+   * inzwischen fertige Kiste kostet hier nichts, bleibt aber mit gesperrt — die
+   * App oeffnet sie ueber `/oeffnen`.
+   */
+  app.post('/api/kisten/:kisteId/abkuerzen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { kisteId } = kisteParam.parse(request.params);
+    if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+    return reply.send(await kisteAbkuerzen(deps.db, accountId, kisteId));
+  });
+
+  /** Die Tageskiste (ab 5 von 8 erfuellten Aufgaben, einmal am Tag). */
+  app.post('/api/kisten/tag/oeffnen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    return reply.send(await tagesKisteOeffnen(deps.db, accountId));
+  });
+
+  /** Eine Stufenkiste. Dieselbe Sperre wie die alte Stufentruhe. */
+  app.post('/api/kisten/stufe/:stufe/oeffnen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { stufe } = z.object({ stufe: z.string().regex(/^[1-9][0-9]{0,2}$/).transform(Number) }).parse(request.params);
+    return reply.send(await stufenKisteOeffnen(deps.db, accountId, stufe));
+  });
+
+  /**
+   * Eine Kauf-Kiste gegen Edelsteine, sofort offen. Zu Weihnachten nur mit
+   * erspielten Edelsteinen; Echtgeld kommt erst im Januar-Update.
+   */
+  app.post('/api/kisten/kauf/:art', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { art } = z.object({ art: z.string().min(1).max(20).regex(/^[a-z]+$/).refine(istKaufArt) }).parse(request.params);
+    // `anfrage`: je Kauf einmal gewürfelt; eine Wiederholung nach Funkloch bucht nicht doppelt.
+    const { anfrage } = z.object({ anfrage: z.string().uuid().optional() }).parse(request.body ?? {});
+    if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+    return reply.send(await kisteKaufen(deps.db, accountId, art, Math.random, anfrage));
+  });
+
+  /**
+   * Eine Boost-Karte aus dem Fach einsetzen. Die Zeit laeuft ab jetzt; von
+   * jeder Art wirkt hoechstens einer (409 `boostLaeuftSchon`, nichts
+   * abgebucht). Fehlercodes: 400 `boostUnbekannt`, 409 `boostNichtImVorrat`.
+   */
+  app.post('/api/kisten/boost/:art/einsetzen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    // Nur eine Zeichenkette in Form; ob es die Art gibt, entscheidet der Dienst gegen BOOST_ARTEN.
+    const { art } = z.object({ art: z.string().min(1).max(40) }).parse(request.params);
+    return reply.send(await boostEinsetzen(deps.db, accountId, art));
+  });
+
+  const zielSchema = z.string().min(1).max(60).regex(/^[a-z0-9-]+$/);
+
+  /** Joker auf ein Stueck derselben Stufe setzen. */
+  app.post('/api/kisten/joker', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { ziel, anzahl } = z.object({ ziel: zielSchema, anzahl: z.number().int().min(1).max(100) }).parse(request.body);
+    return reply.send(await jokerEinsetzen(deps.db, accountId, ziel, anzahl));
+  });
+
+  /** Fehlende Teile mit Edelsteinen auffuellen, anteilig vom Direktpreis. */
+  app.post('/api/kisten/auffuellen', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { ziel } = z.object({ ziel: zielSchema }).parse(request.body);
+    if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+    return reply.send(await teileAuffuellen(deps.db, accountId, ziel));
+  });
+
+  // -------------------------------------------------------------------------
   // Tagesaufgaben
   // -------------------------------------------------------------------------
 
@@ -1547,7 +1825,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const { questId } = z
         .object({ questId: z.string().min(1).max(40).regex(/^[a-z0-9-]+$/) })
         .parse(request.params);
-      return reply.send(await aufgabeAbholen(deps.db, accountId, questId));
+      return reply.send(await aufgabeAbholen(deps.db, accountId, questId, new Date(), imUmfang(umfang, 'kisten')));
     },
   );
 
@@ -1578,7 +1856,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const { schwelle } = z
         .object({ schwelle: z.string().regex(/^[1-9][0-9]{0,6}$/).transform(Number) })
         .parse(request.params);
-      return reply.send(await wegHolen(deps.db, accountId, schwelle));
+      // Mit Umfang `kisten` bringt die Station eine Kiste mit neuem Inhalt.
+      return reply.send(
+        imUmfang(umfang, 'kisten')
+          ? await wegKisteHolen(deps.db, accountId, schwelle)
+          : await wegHolen(deps.db, accountId, schwelle),
+      );
     },
   );
 
@@ -1613,7 +1896,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         coins: z.number().int().min(0).max(500),
       })
       .parse(request.body);
-    return reply.send(await runnerCashout(deps.db, accountId, body.coins));
+    return reply.send(await runnerCashout(deps.db, accountId, body.coins, new Date(), imUmfang(umfang, 'kisten')));
   });
 
   /**
@@ -1630,9 +1913,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         muenzen: z.number().int().min(0).max(500),
         punkte: z.number().int().min(0).max(100_000),
         meter: z.number().int().min(0).max(100_000),
+        // Der Boost, den der Lauf sich anrechnen will; geprueft wird er im Dienst gegen den aktiven.
+        boost: z.string().max(32).optional(),
       })
       .parse(request.body);
-    const antwort = await runnerLauf(deps.db, accountId, body);
+    const antwort = await runnerLauf(deps.db, accountId, body, new Date(), imUmfang(umfang, 'kisten'));
     // Erst nach Pruefung und Verbuchung; ohne die Zahlen des Laufs (statistik.ts).
     zaehleFuer(accountId, 'runner_lauf');
     return reply.send(antwort);
@@ -1676,13 +1961,21 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   app.get('/api/shop', { config: { rateLimit: LIMIT_ALLGEMEIN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
-    const laden = await shopFuer(deps.db, accountId);
+    const voll = await shopFuer(deps.db, accountId);
+    // BroJetons taugen nur fuer den Pokertisch. Wo es Poker nicht gibt (App),
+    // stehen sie auch nicht im Regal; das Guthaben am Konto bleibt.
+    const laden = plattformErlaubt('easypoker' as GameId, plattformVon(request)) ? voll : { ...voll, jetonpakete: [] };
     // Inhaltspakete eines Spiels erst mit dessen Tuerchen (Kalender, nur App).
     const kalenderHier = kalenderGilt(umfang.kalender, plattformVon(request)) ? umfang.kalender : undefined;
-    if (!kalenderHier) return reply.send(laden);
+    // Kart-Teile nur, wo man Kart auch spielen kann — in der App also nicht.
+    const mitKart = spielbarAuf('kart' as GameId, plattformVon(request), umfang);
     return reply.send({
       ...laden,
-      tischware: laden.tischware.filter((w) => !w.inhalt || kalenderErlaubt(kalenderHier, true, w.inhalt.spiel, true)),
+      tischware: laden.tischware.filter(
+        (w) =>
+          (mitKart || w.art !== 'kartteil') &&
+          (!kalenderHier || !w.inhalt || kalenderErlaubt(kalenderHier, true, w.inhalt.spiel, true)),
+      ),
     });
   });
 
@@ -1713,12 +2006,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       // weiter: Der Tages-Shop kauft ueber genau diese Route.
       if (waehrung === 'gems' && !imUmfang(umfang, 'shop')) throw notFound('nichtImUmfang');
       if (waehrung === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      const ware = wareMit(itemId);
+      // Dieselbe Regel wie im Regal: keine Kart-Teile, wo es Kart nicht gibt.
+      if (ware?.art === 'kartteil') requireSpielbar('kart' as GameId, plattformVon(request), umfang);
       // Edelsteine kaufen alles (Robin, 02.12.2026): jedes kaufbare Stueck
       // jederzeit zum Katalogpreis, der Tages-Deal guenstiger. Mit Muenzen
       // bleibt es beim Tagesmarkt — genau das unterscheidet die Waehrungen.
       if (waehrung === 'gems') return reply.send(await kaufen(deps.db, accountId, itemId, 'gems'));
       // Klanghalle, Wappen und eigenständige Spielinhalte behalten ihren bisherigen Kaufweg.
-      const ware = wareMit(itemId);
       if (ware && !['blatt', 'ruecken', 'szene'].includes(ware.art)) return reply.send(await kaufen(deps.db, accountId, itemId, waehrung));
       // Skins (der ganze 3D-Pinguin) kauft man im Spind zum Katalogpreis, nicht
       // im Tagesmarkt: Der fuehrt sie bewusst nicht (tagesmarkt.ts).
@@ -1759,7 +2054,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   /**
-   * Ein Paket gegen Edelsteine kaufen — heute die drei Muenzpakete.
+   * Ein Paket kaufen — die Muenzpakete gegen Edelsteine, die BroJetons gegen
+   * Muenzen. Aus der App nur gegen Muenzen, wie bei den Sonderangeboten.
    *
    * Eigener Weg und nicht `/api/shop/:itemId/buy` mit einer Paketkennung: Ein
    * Paket schuettet Guthaben aus, ein Kosmetikstueck traegt sich ins Eigentum
@@ -1774,6 +2070,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const { paketId } = z
         .object({ paketId: z.string().min(1).max(60).regex(/^[a-z0-9-]+$/) })
         .parse(request.params);
+      if (guthabenpaketWaehrung(paketId) === 'gems' && istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
+      // Kein Pokertisch, keine BroJetons: auch eine aeltere App, die das Regal
+      // noch zeigt, gibt hier keine Muenzen fuer etwas Unbrauchbares aus.
+      if (JETONPAKETE.some((paket) => paket.id === paketId) && !plattformErlaubt('easypoker' as GameId, plattformVon(request))) {
+        throw notFound('nichtImUmfang');
+      }
       return reply.send(await paketKaufen(deps.db, accountId, paketId));
     },
   );
@@ -1784,6 +2086,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    * **Gekauft ist geoeffnet:** Der Wurf steht in der Antwort, es gibt kein
    * zweites Antippen. Ein Zwischenzustand „gekauft, noch zu" waere eine Truhe,
    * die auf etwas wartet, was schon bezahlt ist.
+   *
+   * Truhen kosten immer Edelsteine, deshalb ist der ganze Weg aus der App zu.
    */
   app.post(
     '/api/shop/truhen/:truheId/buy',
@@ -1793,6 +2097,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const { truheId } = z
         .object({ truheId: z.string().min(1).max(40).regex(/^[a-z0-9-]+$/) })
         .parse(request.params);
+      if (istAppHerkunft(request.headers.origin)) throw forbidden('nurMuenzenInApp');
       return reply.send(await truheKaufen(deps.db, accountId, truheId));
     },
   );
@@ -2126,6 +2431,17 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return reply.send(await listFriendships(deps.db, meId));
   });
 
+  app.get('/api/friends/code', async (request, reply) => {
+    const meId = await requireAccount(request);
+    return reply.send({ code: await eigenerFreundescode(deps.db, meId) });
+  });
+
+  app.post('/api/friends/code', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const meId = await requireAccount(request);
+    const { code } = z.object({ code: z.string().min(1).max(20) }).parse(request.body);
+    return reply.send(await anfrageMitCode(deps.db, meId, code, (a, b) => blockiertZwischen(deps.db, a, b)));
+  });
+
   app.post('/api/friends/:accountId/request', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const meId = await requireAccount(request);
     const { accountId } = z.object({ accountId: z.string().uuid() }).parse(request.params);
@@ -2164,13 +2480,18 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       umfang.kalender,
       kalenderGilt(umfang.kalender, plattformVon(request)),
       (spiel) =>
-        isPlayable(spiel as GameId) ||
+        // Ein Tuerchen, dessen Spiel es hier nicht gibt, bleibt eine Ueberraschung.
+        (isPlayable(spiel as GameId) && plattformErlaubt(spiel as GameId, plattformVon(request))) ||
         KALENDER_OHNE_MODUL.includes(spiel) ||
         (FUNKTIONEN.includes(spiel as Funktion) && imUmfang(umfang, spiel)),
     );
     if (!sicht.aktiv || !umfang.kalender) return sicht;
     const sitzung = await sessionFromToken(deps.db, sessionToken(request));
     if (!sitzung) return sicht;
+    // Probetag fuer die Laufzeit merken bzw. vergessen (Sieg am Tisch, src/kalender-belohnung.ts).
+    const probe = kalenderProbe.getStore();
+    if (probe === undefined) probeKonten.delete(sitzung.accountId);
+    else probeKonten.set(sitzung.accountId, probe);
     const stand = await belohnungen(deps.db, umfang.kalender, sitzung.accountId);
     return {
       ...sicht,
@@ -2187,6 +2508,20 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (!kalender || !kalenderGilt(kalender, plattformVon(request))) throw notFound('keineBelohnung');
     await belohnungAbholen(deps.db, kalender, accountId, spiel);
     return reply.send(await kalenderMitBelohnung(request));
+  });
+
+  /**
+   * Sieg in Bro Ice Clash melden. Der Client legt vor, was ihm die Arena beim
+   * Beitritt gab; ob der Sitz gewonnen hat, sagt die Arena, nicht der Client.
+   * Antwortet immer mit 200 — ein verpasster Beleg ist kein Fehler am Bildschirm.
+   */
+  app.post('/api/kalender/arena-sieg', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
+    const accountId = await requireAccount(request);
+    const { code, token } = z.object({ code: z.string().min(1).max(16), token: z.string().min(1).max(96) }).parse(request.body);
+    const kalender = umfang.kalender;
+    const gilt = !!kalender && kalenderGilt(kalender, plattformVon(request));
+    const gemerkt = gilt && (await arenaSiegMerken(deps.db, kalender, accountId, 'ice-clash', deps.arenaSieg?.(code, token) ?? false));
+    return reply.send({ gemerkt });
   });
 
   app.get('/api/kalender', async (request, reply) => {
@@ -2597,8 +2932,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   };
 
   /**
-   * Ist der Rueckweg fuer die App eingeschaltet (`appInhalt`), kommt aus der
-   * App niemand an einen Tisch, dessen Regeln ueber die Grenze gehen — sonst
+   * Die App ist jugendfrei (`APP_JUGENDFREI` in games/registry.ts): Von dort
+   * kommt niemand an einen Tisch, dessen Regeln ueber die Grenze gehen — sonst
    * saesse er an einem auf der Webseite angelegten Tisch doch vor den
    * Schlucken.
    */
@@ -2607,8 +2942,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     gameId: GameId,
     tableId: string,
   ): Promise<void> => {
-    if (!istAppHerkunft(request.headers.origin) || appInhalt === APP_INHALT_WIE_WEB) return;
-    if (!taugtFuerApp(gameId, await tableRules(deps.db, tableId), appInhalt)) {
+    if (!istAppHerkunft(request.headers.origin) || !appZaehmt(gameId)) return;
+    if (!taugtFuerApp(gameId, await tableRules(deps.db, tableId))) {
       throw conflict('tischNichtInDerApp');
     }
   };
@@ -2640,7 +2975,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     const body = createTableSchema.parse(request.body);
     requireSpielbar(body.gameId, plattformVon(request), umfang);
     if (istAppHerkunft(request.headers.origin)) {
-      body.config = appRegeln(body.gameId, body.config, appInhalt);
+      body.config = appRegeln(body.gameId, body.config);
     }
     // Clantisch ohne clubId: den ersten (und in der Beta einzigen) Clan nehmen.
     let clubId = body.clubId;
@@ -2648,7 +2983,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       const clubs = await clubsFor(deps.db, accountId);
       clubId = clubs[0]?.id;
     }
-    const table = await createTable(deps.db, { accountId, ...body, clubId });
+    // Wer hier mit `fillWithBots` anlegt, hat in einem Spiel „Gegen Bots"
+    // gewählt (Lobby, Tafelrunde, Golf, Poker …): ein Bot-Tisch, ohne
+    // Trophäen und mit der Bot-Verteilung der Kisten. Die Mitspielersuche legt
+    // ihre Tische nicht hier an (suche/vermittlung.ts).
+    const table = await createTable(deps.db, { accountId, ...body, clubId, botTisch: body.fillWithBots === true });
     // Wer einen Tisch aufmacht, sucht nicht mehr: Sonst zieht ihn die
     // Vermittlung 30 Sekunden spaeter aus dem eigenen Tisch an einen fremden.
     deps.vermittlung?.verlaesstAlle(accountId);
@@ -2958,7 +3297,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       .parse(request.body ?? {});
     return reply.send(
       await mitWartenden(
-        await sucheVermittlung().betritt(gameId, accountId, config ?? null, sitze ?? null),
+        await sucheVermittlung().betritt(
+          gameId,
+          accountId,
+          // Aus der App jugendfrei, auch ohne mitgeschickten Regelsatz: Sonst
+          // suchte sie mit der Vorgabe des Moduls, und die hat den Trinkmodus an.
+          (istAppHerkunft(request.headers.origin) ? appRegeln(gameId, config) : config) ?? null,
+          sitze ?? null,
+        ),
       ),
     );
   });
@@ -3484,7 +3830,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return reply.send({ zufall: body.an });
   });
 
-  app.get('/api/health', async (_request, reply) => reply.send({ ok: true }));
+  // `analyse`: Dieser Server kennt die Nutzungsanalyse samt Abschnitt im
+  // Datenschutztext. Die App fragt erst dann nach der Einwilligung (client/src/analyse.ts).
+  app.get('/api/health', async (_request, reply) => reply.send({ ok: true, analyse: true }));
 
   /**
    * Feedback vom Staging-Widget (nur `me.stage === 'staging'` zeigt es im
@@ -3574,6 +3922,25 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    */
   if (deps.clientDir) {
     void app.register(fastifyStatic, { root: deps.clientDir });
+
+    /*
+     * Die Raid-Seiten liegen fertig gebaut im Client und wären sonst in der
+     * Produktion per Adresse erreichbar, obwohl ihr Gateway dort gar nicht
+     * läuft. Dieselbe Frage wie in realtime/umfang-gateways.ts (ohne UMFANG,
+     * also staging und lokal, ist alles an). Nur die Seiten selbst: Die
+     * Titelbilder und übrigen Dateien unter /raid/ bleiben erreichbar.
+     * Geprüft wird der Dateipfad, den die Auslieferung sieht (entschlüsselt,
+     * ohne doppelte Striche und `..`), sonst käme `//raid/` daran vorbei.
+     */
+    app.addHook('onRequest', async (request, reply) => {
+      const datei = (request.params as { '*'?: string } | undefined)?.['*'];
+      if (datei === undefined) return;
+      const pfad = posix.normalize(`/${datei}`).toLowerCase();
+      if (!pfad.startsWith('/raid/') || !(pfad.endsWith('/') || pfad.endsWith('.html'))) return;
+      if (!imUmfang(umfang, pfad === '/raid/br.html' ? 'royale' : 'raid')) {
+        return reply.status(404).send({ code: 'notFound', messageKey: 'error.notFound' });
+      }
+    });
 
     // Caching des Clients steuern.
     //

@@ -7,9 +7,9 @@
  * wiedererkennen), deshalb heißt es überall „drück einen Knopf".
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { belegung, type PadTaste } from './belegung';
+import { belegung, controllerFrei, type PadTaste } from './belegung';
 
 /** Unter diesem Ausschlag zählt ein Stick als Mitte — alte Controller zittern. */
 const TOTZONE = 0.18;
@@ -51,12 +51,50 @@ export function ersteEingabe(pad: Gamepad): PadTaste | null {
   return null;
 }
 
+/**
+ * Welcher Hersteller — nur für Namen und für Beitreten/Verlassen. Die Kennung
+ * liefert jeder Browser anders: Chrome „Xbox Wireless Controller (STANDARD
+ * GAMEPAD Vendor: 045e …)“, Firefox „045e-0b13-Xbox Wireless Controller“,
+ * deshalb zählen Herstellernummer UND Name.
+ */
+export type PadFamilie = 'xbox' | 'playstation' | 'nintendo' | 'andere';
+
+export function padFamilie(id: string): PadFamilie {
+  const k = id.toLowerCase();
+  if (/057e|nintendo|pro controller|joy-?con|switch/.test(k)) return 'nintendo';
+  if (/054c|dualsense|dualshock|playstation|sony|ps[345]/.test(k)) return 'playstation';
+  if (/045e|xbox|xinput|microsoft/.test(k)) return 'xbox';
+  return 'andere';
+}
+
+export const FAMILIEN_NAME: Record<PadFamilie, string> = {
+  xbox: 'Xbox',
+  playstation: 'PlayStation',
+  nintendo: 'Switch',
+  andere: 'Controller',
+};
+
+/**
+ * Mitfahren und Aussteigen in der Lobby. Die Schnittstelle zählt Knöpfe nach
+ * ihrer Lage (0 = unten, 1 = rechts), Nintendo beschriftet sie aber andersherum:
+ * Dort ist rechts „A“ und unten „B“. Damit „Drück A“ auf jedem Controller
+ * stimmt, tauschen die beiden bei Nintendo. Start/Menü (9) tritt überall bei.
+ */
+export function beitrittsKnoepfe(f: PadFamilie): { rein: number[]; raus: number[]; reinName: string; rausName: string } {
+  if (f === 'nintendo') return { rein: [1, 9], raus: [0], reinName: 'A', rausName: 'B' };
+  if (f === 'playstation') return { rein: [0, 9], raus: [1], reinName: '✕', rausName: '○' };
+  return { rein: [0, 9], raus: [1], reinName: 'A', rausName: 'B' };
+}
+
 export interface KartPad {
   /** −1 bis 1, stufenlos am Stick. */
   lenken: number;
   drift: boolean;
   bremse: boolean;
   item: boolean;
+  zurueck: boolean;
+  /** Gedrückt? Gehupt wird an der Flanke (Rennbild.tsx). */
+  hupe?: boolean;
 }
 
 /** Was ein Controller gerade fürs Kartrennen meldet, nach der eingestellten Belegung. */
@@ -69,6 +107,9 @@ export function kartVomPad(pad: Gamepad): KartPad {
     drift: gedrueckt(pad, b.drift!.pad),
     bremse: gedrueckt(pad, b.bremse!.pad),
     item: gedrueckt(pad, b.item!.pad),
+    // Fehlt die Aktion in einer alten gespeicherten Belegung, füllt `belegung` sie aus der Vorgabe.
+    zurueck: gedrueckt(pad, b.zurueck?.pad ?? []),
+    hupe: gedrueckt(pad, b.hupe?.pad ?? []),
   };
 }
 
@@ -89,4 +130,23 @@ export function usePadSchleife(an: boolean, jeBild: (pads: Gamepad[]) => void): 
     bild = requestAnimationFrame(lauf);
     return () => cancelAnimationFrame(bild);
   }, [an]);
+}
+
+
+/**
+ * Welcher Controller steckt gerade? Die Familie des ersten verbundenen, sonst `null` — fürs Startblatt und die
+ * Einstellungen, damit dort die Knöpfe so heißen wie auf dem Gerät in der Hand. Hinter dem Schalter `controller`:
+ * In Prod bleibt es immer `null`. Neu gezeichnet wird nur beim Wechsel, nicht je Bild.
+ */
+export function usePadFamilie(): PadFamilie | null {
+  const an = controllerFrei();
+  const [familie, setFamilie] = useState<PadFamilie | null>(() => {
+    const erstes = an ? padsJetzt()[0] : undefined;
+    return erstes ? padFamilie(erstes.id) : null;
+  });
+  usePadSchleife(an, (pads) => {
+    const neu = pads[0] ? padFamilie(pads[0].id) : null;
+    setFamilie((alt) => (alt === neu ? alt : neu));
+  });
+  return an ? familie : null;
 }

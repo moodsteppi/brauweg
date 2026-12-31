@@ -397,6 +397,21 @@ export async function paketKaufen(
   throw forbidden('packNotForSale');
 }
 
+/**
+ * Welche der beiden Shop-Waehrungen ein Paket kostet — fuer die App-Sperre an
+ * der Route. Null, wenn keine (nur gegen Geld) oder die Kennung unbekannt ist;
+ * abgewiesen wird beides ohnehin in `paketKaufen`.
+ *
+ * Nicht verwechseln mit `paketWaehrung` (angebote.ts): Das kennt nur die
+ * Sonderangebote, hier geht es um Muenz-, BroJeton- und Edelsteinpakete.
+ */
+export function guthabenpaketWaehrung(paketId: string): Waehrung | null {
+  const paket = PAKET_NACH_ID.get(paketId);
+  if (!paket) return null;
+  if (paket.gems !== null) return 'gems';
+  return paket.coins !== null ? 'coins' : null;
+}
+
 /** Wie oben, aber fuer Szenerien, Rueckseiten, Zurufe und Wappen. */
 async function kaufeWare(
   db: Db,

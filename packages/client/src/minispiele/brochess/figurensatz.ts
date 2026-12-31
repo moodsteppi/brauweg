@@ -14,11 +14,14 @@
  * Original liegt in `packages/client/art/brochess-pinguin/`.
  */
 
+import { t } from '../../i18n';
+
 export type Figurensatz = 'klassisch' | 'pinguin';
 
-export const FIGURENSAETZE: readonly { id: string; satz: Figurensatz; name: string }[] = [
-  { id: 'text', satz: 'klassisch', name: 'Klassisch' },
-  { id: 'schach-pinguin', satz: 'pinguin', name: 'Pinguine' },
+/** `name` ist ein Getter: Als feste Zeichenkette fröre die Sprache beim Laden ein. */
+export const FIGURENSAETZE: readonly { id: string; satz: Figurensatz; readonly name: string }[] = [
+  { id: 'text', satz: 'klassisch', get name() { return t('deck.klassisch'); } },
+  { id: 'schach-pinguin', satz: 'pinguin', get name() { return t('deck.schach-pinguin'); } },
 ];
 
 /** Aus dem gespeicherten Aussehen; Unbekanntes ist klassisch. */

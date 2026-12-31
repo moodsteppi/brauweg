@@ -7,11 +7,12 @@ import { neuePartie, starteLoch } from '../physik';
 import { KACHELROLLEN, KURSE3D, kursVon, modellwuensche } from './kurse3d';
 import { Lauf } from './lauf';
 import { PROBEBAHNEN, PROBE_HOEHE, PROBE_ZONEN, probebahn } from './probe-bahnen';
+import { adventskranz } from './zonen3d';
 import { bodenAn, drehkreuzGrad, kisteDa, kistenort, kistenzahl, lochEffekt, windAn } from './zustandslese';
 
 describe('Bahnen der Probe', () => {
-  it('gibt es unter ihren drei Kennungen; alles andere ist das Burgtor', () => {
-    expect(Object.keys(PROBEBAHNEN).sort()).toEqual(['burgtor', 'hoehe', 'zonen']);
+  it('gibt es unter ihren fünf Kennungen; alles andere ist das Burgtor', () => {
+    expect(Object.keys(PROBEBAHNEN).sort()).toEqual(['burgtor', 'hoehe', 'weihnachtsmarkt', 'weihnachtsmarkt2', 'zonen']);
     expect(probebahn('zonen').karte).toBe(PROBE_ZONEN);
     expect(probebahn('gibt-es-nicht')).toBe(PROBEBAHNEN.burgtor);
     expect(probebahn(null)).toBe(PROBEBAHNEN.burgtor);
@@ -19,6 +20,13 @@ describe('Bahnen der Probe', () => {
     expect(probebahn('constructor')).toBe(PROBEBAHNEN.burgtor);
     // Echte neue Bahnen gehen über ihre Kennung (seit dem 06.12.2026).
     expect(probebahn('neu-vulkangipfel-1-basaltsaeulen').karte.id).toBe('neu-vulkangipfel-1-basaltsaeulen');
+  });
+
+  it('der Adventsplatz hat seinen Adventskranz, die Glühweingasse nicht', () => {
+    expect(adventskranz(PROBEBAHNEN.weihnachtsmarkt2.karte)).toEqual({ x: 7, y: 14, r: expect.closeTo(2.4, 5) });
+    // Zwei Kugeln sind kein Kranz, und außerhalb des Weihnachtsmarkts bleibt ein Bumper ein Bumper.
+    expect(adventskranz(PROBEBAHNEN.weihnachtsmarkt.karte)).toBeNull();
+    expect(adventskranz({ ...PROBEBAHNEN.weihnachtsmarkt2.karte, kurs: 'burghof' })).toBeNull();
   });
 
   it('„zonen" enthält jede der neun Zonenarten', () => {
@@ -68,8 +76,11 @@ describe('Kurse der Bühne', () => {
   });
 
   it('die Kurse heißen wie im Modul', () => {
-    expect(KURSE3D.map((k) => k.kennung)).toEqual(['burghof', 'piratenbucht', 'eisberg', 'wolkeninseln', 'vulkangipfel']);
+    // Der Weihnachtsmarkt (15.12.2026) steht als Bühne schon da, im Modul erst mit sechs Bahnen.
+    expect(KURSE3D.map((k) => k.kennung)).toEqual(['burghof', 'piratenbucht', 'eisberg', 'wolkeninseln', 'vulkangipfel', 'weihnachtsmarkt']);
     expect(kursVon('eisberg').ordner).toBe('eisberg');
+    // Er leiht beim Kartrennen: absoluter Ordner.
+    expect(kursVon('weihnachtsmarkt').ordner).toBe('/kart/markt');
     expect(kursVon('burghof').ordner).toBe('');
   });
 
@@ -98,8 +109,8 @@ describe('Kurse der Bühne', () => {
     }
   });
 
-  it('genau ein Kurs spielt am Abend mit leuchtenden Laternen', () => {
-    expect(KURSE3D.filter((k) => k.licht.laternenAn).map((k) => k.kennung)).toEqual(['piratenbucht']);
+  it('nur Piratenbucht und Weihnachtsmarkt spielen am Abend mit leuchtenden Laternen', () => {
+    expect(KURSE3D.filter((k) => k.licht.laternenAn).map((k) => k.kennung)).toEqual(['piratenbucht', 'weihnachtsmarkt']);
   });
 });
 

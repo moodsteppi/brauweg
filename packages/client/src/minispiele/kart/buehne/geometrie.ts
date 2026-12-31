@@ -141,3 +141,52 @@ export function reihe(linie: Linie, abstand: number, nimm: (q: Abtastung) => boo
   }
   return out;
 }
+
+/**
+ * Ein Satteldach entlang der Linie: Traufe bei ±breite auf Höhe `unten`, First in der Mitte um breite·neigung
+ * höher, an Anfang und Ende ein Giebeldreieck. Beidseitig zu zeichnen (die Wicklung ist nicht ausgerichtet).
+ */
+export function satteldach(
+  linie: Linie,
+  w: { nimm: (q: Abtastung) => boolean; breite: (q: Abtastung) => number; unten: (q: Abtastung) => number; neigung: number; uv: number },
+): BufferGeometry {
+  const p = linie.proben;
+  const n = p.length;
+  const ort: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const glieder = linie.ring ? n : n - 1;
+  const punkt = (q: Abtastung, quer: number, y: number) => [q.x - q.tz * quer, y, q.z + q.tx * quer] as const;
+  const giebel = (q: Abtastung) => {
+    const b = w.breite(q);
+    const u = w.unten(q);
+    const basis = ort.length / 3;
+    ort.push(...punkt(q, -b, u), ...punkt(q, 0, u + b * w.neigung), ...punkt(q, b, u));
+    uv.push(-b / w.uv, 0, 0, (b * w.neigung) / w.uv, b / w.uv, 0);
+    index.push(basis, basis + 1, basis + 2);
+  };
+  for (let i = 0; i < glieder; i += 1) {
+    const vor = p[(i - 1 + n) % n]!;
+    const a = p[i]!;
+    const b = p[(i + 1) % n]!;
+    if (!w.nimm(a)) continue;
+    if (!w.nimm(vor) || (!linie.ring && i === 0)) giebel(a);
+    const sb = i + 1 === n ? linie.laenge : b.s;
+    for (const seite of [-1, 1]) {
+      const basis = ort.length / 3;
+      for (const [q, s] of [
+        [a, a.s],
+        [b, sb],
+      ] as const) {
+        const br = w.breite(q);
+        const u = w.unten(q);
+        ort.push(...punkt(q, seite * br, u), ...punkt(q, 0, u + br * w.neigung));
+        // Längs die Bahnlänge, quer die Dachschräge — die Ziegelreihen laufen parallel zum First.
+        uv.push(s / w.uv, 0, s / w.uv, Math.hypot(br, br * w.neigung) / w.uv);
+      }
+      index.push(basis, basis + 1, basis + 2, basis + 1, basis + 3, basis + 2);
+    }
+    if (!w.nimm(b) || (!linie.ring && i + 1 === n - 1)) giebel(b);
+  }
+  return fertig(ort, uv, index);
+}

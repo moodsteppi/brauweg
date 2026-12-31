@@ -45,6 +45,7 @@ export const SPIELNAMEN: Readonly<Record<string, string>> = {
   bauernskat: 'Bauernskat',
   maumau: 'Mau-Mau',
   kart: 'Kartrennen',
+  brolegends: 'BroLegends',
   schwimmen: 'Schwimmen',
   wuerfelglanz: 'Würfelglanz',
   browort: 'Browort',
@@ -54,6 +55,8 @@ export const SPIELNAMEN: Readonly<Record<string, string>> = {
   brosiedler: 'Brosiedler',
   kegeln: 'Pinguin-Kegeln',
   brobluff: 'BroBluff',
+  // Muss heissen wie `game.tabro` im Client; test/tabro.test.ts vergleicht beide (Namenswechsel zum Release).
+  tabro: 'Bro umschreibt',
 };
 
 /**

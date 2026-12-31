@@ -1,5 +1,10 @@
 # Bildbestellung: Münzen und Edelsteine
 
+> **Nachtrag 24.12.2026:** Das gezeichnete `EdelsteinIcon` und die Klasse
+> `front-waehrung-icon`, von denen unten die Rede ist, gibt es nicht mehr — die
+> letzte Stelle war die alte Fassung des Kleiderschranks. Der Edelstein kommt
+> aus `/hub/symbol-edelstein.webp`.
+
 Es gibt jetzt **zwei Währungen**. Münzen fallen aus Truhen und Tagesaufgaben,
 Edelsteine nur aus Kauf oder Geschenk — es gibt bewusst keinen Wechselkurs
 zwischen ihnen (`packages/server/src/waehrung.ts`).
@@ -103,6 +108,9 @@ zwischen den Zeilen die Währung.
 ---
 
 ## 4 — Zwei Pässe (optional)
+
+> **Nachtrag 24.12.2026:** `season-pass.png` ist gelöscht, kein Bildschirm hat es
+> mehr gezeigt. Der Absatz darunter beschreibt den Stand davor.
 
 Im Ordner liegen `season-pass.png` und `shop-vip.webp`. Sie stehen im Shop als
 Pass-Kacheln und **funktionieren**. Wenn die Reihe einheitlich werden soll:

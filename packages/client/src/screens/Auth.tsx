@@ -1,12 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PasswortFeld } from '../PasswortFeld';
 
 import { AnbieterKnoepfe } from '../anmeldung/AnbieterKnoepfe';
+import { analyseEinstellbar, analyseNeuFragen, analyseNotiere, beobachteWahl } from '../analyse';
+import { meldeSchritt } from '../statistik-ereignis';
 import { ApiError, api } from '../api';
 import { t } from '../i18n';
 import { inApp } from '../laufzeit';
 import '@fontsource-variable/nunito';
 import './anmeldung.css';
+import { imUmfang } from '../umfang';
+import { geraetFrei } from '../minispiele/tabro/geraet-freigabe';
+import { tf } from '../i18n/einsetzen';
 
 /**
  * `wahl` ist die Eingangsseite (Entwurf „Nachtblau & Gold", 26.09.2026):
@@ -42,6 +47,18 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
   /** Fehlerschluessel des Servers, um gezielt einen Ausweg anzubieten. */
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Tabro mit einem Handy geht ohne Konto und ohne Netz — angeboten, sobald der Server das Spiel freigibt. */
+  const [tabroFrei, setTabroFrei] = useState(false);
+  useEffect(() => { void geraetFrei().then((frei) => setTabroFrei(frei === 'ja')); }, []);
+  // Trichter (11.12.2026, docs/TRACKING.md): jeder Wechsel der Ansicht ist
+  // ein Schritt auf dem Weg — oder die Stelle, an der jemand aufhoert.
+  useEffect(() => {
+    analyseNotiere('ansicht', `anmeldung:${mode}`);
+    if (mode === 'wahl') meldeSchritt('anmeldung_gezeigt');
+    else if (mode === 'gast') meldeSchritt('gast_gewaehlt');
+    else if (mode === 'register') meldeSchritt('registrieren_gewaehlt');
+  }, [mode]);
+
   const run = async (action: () => Promise<void>): Promise<void> => {
     setBusy(true);
     setError(null);
@@ -117,6 +134,7 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
       }
       if (mode === 'register') {
         const antwort = await api.register({ email, password, displayName, birthday });
+        meldeSchritt('registriert');
         // Kein Versanddienst: Der Server verlangt dann keine Bestaetigung und
         // meldet gleich an. Auf eine Mail zu warten, die nie kommt, waere die
         // Sackgasse, in der Robin am 23.09.2026 stand.
@@ -192,12 +210,29 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
             zweck="anmelden"
             form="kacheln"
             gesperrt={busy}
-            onErfolg={() => onSignedIn()}
+            onErfolg={() => {
+              meldeSchritt('anbieter_gewaehlt');
+              onSignedIn();
+            }}
             onFehler={(fehler) => void run(() => Promise.reject(fehler))}
           />
           <button type="button" className="anm-gast" onClick={() => wechsle('gast')}>
             {t('anmeldung.ohneKonto')}
           </button>
+          {/* In der App ohne Verlaufseintrag: Sonst lädt die Zurück-Taste (Android) diesen Schirm neu, statt die App wegzulegen. */}
+          {tabroFrei && (
+            <a
+              className="anm-gast anm-tabro"
+              href="/tabro"
+              onClick={(ereignis) => {
+                if (!inApp) return;
+                ereignis.preventDefault();
+                location.replace('/tabro');
+              }}
+            >
+              {tf('tabro.weg.anmeldung', { spiel: t('game.tabro') })}
+            </a>
+          )}
           <Rechtliches />
         </div>
       </main>
@@ -277,7 +312,7 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Elem
             />
             {/* Ein Satz, keine Warnliste: Wer ohne Konto spielt, hat es eilig,
                 nicht Lust auf einen Absatz Kleingedrucktes. */}
-            <span className="muted">{t('anmeldung.gastHinweis')}</span>
+            <span className="muted">{t(imUmfang('kisten') ? 'anmeldung.gastHinweisKisten' : 'anmeldung.gastHinweis')}</span>
           </label>
         ) : (
           <>
@@ -402,6 +437,7 @@ export function Rechtliches(): React.JSX.Element {
    * Seiten liegen im App-Paket und fuehren mit „Zurück zu Brauweg" zurueck.
    */
   const neuesFenster = inApp ? {} : { target: '_blank', rel: 'noreferrer' };
+  const einstellbar = useSyncExternalStore(beobachteWahl, analyseEinstellbar);
   return (
     <p className="rechtliches">
       <a href="/rechtliches/impressum.html" {...neuesFenster}>
@@ -411,6 +447,16 @@ export function Rechtliches(): React.JSX.Element {
       <a href="/rechtliches/datenschutz.html" {...neuesFenster}>
         {t('anmeldung.datenschutz')}
       </a>
+      {/* Die Wahl der Nutzungsanalyse jederzeit aendern: holt das Banner
+          zurueck, und „Ablehnen“ loescht dann auch beim Server (analyse.ts). */}
+      {einstellbar ? (
+        <>
+          <span aria-hidden="true"> · </span>
+          <button type="button" className="rechtliches-knopf" onClick={analyseNeuFragen}>
+            {t('analyse.einstellungen')}
+          </button>
+        </>
+      ) : null}
     </p>
   );
 }

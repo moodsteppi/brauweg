@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { spielartName, spielartText } from '../spielarten/SpielartKarten';
 import { spielartBild } from '../spielarten/bilder';
 import { Abschnitt, Chipwahl, Kachelwahl } from './Einstellungsteile';
@@ -42,9 +44,9 @@ export function SchachModusWahl({
   // Dieselben Bausteine wie jedes andere Spiel im Regel-Blatt (Robin, 06.12.2026).
   return (
     <>
-      <Abschnitt zeichen="♟️" titel="Modus">
+      <Abschnitt zeichen="♟️" titel={t('sg.modus')}>
         <Kachelwahl
-          label="Schach-Modus"
+          label={t('sg.schach.modus')}
           gewaehlt={MODI.find((m) => (m.art === null ? klassisch : art === m.art))?.id}
           onWahl={(id) => {
             const m = MODI.find((x) => x.id === id);
@@ -54,18 +56,18 @@ export function SchachModusWahl({
             const frei = verfuegbar.includes(m.art ?? zeit);
             return {
               id: m.id,
-              name: m.art === null ? 'Klassisch' : spielartName('brochess', m.art),
+              name: m.art === null ? t('sg.schach.klassisch') : spielartName('brochess', m.art),
               zeichen: m.zeichen,
               gesperrt: !frei,
-              unter: frei ? undefined : 'Bald',
+              unter: frei ? undefined : t('sg.bald'),
             };
           })}
         />
       </Abschnitt>
       {klassisch && (
-        <Abschnitt zeichen="⏱️" titel="Bedenkzeit">
+        <Abschnitt zeichen="⏱️" titel={t('sg.schach.bedenkzeit')}>
           <Chipwahl
-            label="Bedenkzeit"
+            label={t('sg.schach.bedenkzeit')}
             wert={zeit}
             werte={KLASSISCH.map((z) => ({ wert: z, name: spielartName('brochess', z), gesperrt: !verfuegbar.includes(z) }))}
             onWahl={onWahl}
@@ -75,7 +77,7 @@ export function SchachModusWahl({
       <div className="sg-artvorschau" aria-live="polite">
         {bild && <img src={bild} alt="" />}
         <div>
-          <strong>{klassisch ? `Klassisch · ${spielartName('brochess', zeit)}` : spielartName('brochess', aktuell)}</strong>
+          <strong>{klassisch ? tf('sg.schach.klassischZeit', { zeit: spielartName('brochess', zeit) }) : spielartName('brochess', aktuell)}</strong>
           <p>{spielartText('brochess', aktuell)}</p>
         </div>
       </div>

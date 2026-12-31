@@ -22,6 +22,8 @@
 export type FuehlAnlass =
   // Gemeinsam
   | 'sieg'
+  // Lobby: eigene Zusage
+  | 'bereit'
   // Mememory
   | 'paar'
   // Farbduell
@@ -36,6 +38,7 @@ export type FuehlAnlass =
 
 export const FUEHL_MUSTER: Readonly<Record<FuehlAnlass, number | readonly number[]>> = {
   sieg: [120, 80, 120, 80, 200],
+  bereit: 30,
   paar: 30,
   // Kaum spuerbar: Beim Ziehen rastet die Mauer oft hintereinander ein.
   einrasten: 4,

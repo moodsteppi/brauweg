@@ -15,8 +15,8 @@
  *   beigetreten, fahren sie wie ein Handy mit — eigener Ausschnitt, eigenes
  *   Kart. Gelesen werden sie hier je Bild (eingabe/pads.ts), nicht über den
  *   Raum: Sie hängen am Fernseher selbst.
- * - Der Raum (broremote-kern) setzt die Strecke in den Seed: gerade = Burghof,
- *   ungerade = Wolkeninsel.
+ * - Der Raum (broremote-kern) setzt die Strecke in den Seed: Rest durch 4 —
+ *   0 Burghof, 1 Wolkeninsel, 2 Piratenbucht, 3 Bergwerk.
  */
 
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
@@ -24,18 +24,25 @@ import type { Aktion, KartPrivat, Privat, Spieler } from '@brauweg/broremote-ker
 
 import type { EingabeEmpfang } from '../building/BauArena';
 import { kartVomPad, padNachIndex, usePadSchleife } from '../../eingabe/pads';
+import { t } from '../../i18n';
+import { tf } from '../../i18n/einsetzen';
 import { KartBuehne, type Steuerung } from '../../minispiele/kart/Buehne';
 import { ausschnitte } from '../../minispiele/kart/buehne/Glanzlicht';
 import { ItemBild } from '../../minispiele/kart/ItemBild';
 import type { Item } from '../../minispiele/kart/items';
 import { klangWecken } from '../../minispiele/kart/klang';
+import { streckenName } from '../../minispiele/kart/namen';
 import { rundeVon } from '../../minispiele/kart/physik';
 import { onlineRennen, plaetze, type Rennen, type Startplatz } from '../../minispiele/kart/rennen';
 import { Ergebnisliste, zeilenAusRennen, zeitText } from '../../minispiele/kart/Rennbild';
 import { KART_FARBEN } from '../../minispiele/kart/sicht';
 import { baueStrecke } from '../../minispiele/kart/strecke';
 import { STRECKEN } from '../../minispiele/kart/strecken';
+import { BROREMOTE_STRECKEN } from '../../minispiele/kart/streckewunsch';
+import { pcZoom } from '../../pc-gross';
 import stil from '../../minispiele/kart/kart.module.css';
+import arena from './arena.module.css';
+import { Uebersicht } from './Uebersicht';
 
 /** So viele Karts stehen am Start; was die Menschen nicht belegen, fahren Bots. */
 const FELD = 6;
@@ -43,6 +50,8 @@ const FELD = 6;
 const PRIVAT_MS = 250;
 /** Notbremse: Hängt jemand fest (Handy weg, kein Bot-Ersatz möglich), endet das Rennen trotzdem. */
 const HOECHSTENS_S = 6 * 60;
+/** Darunter (Layout-Pixel) passen Name, Platz, Runde und Item nicht mehr nebeneinander: Die Tafel wird zweizeilig. */
+const SCHMAL = 560;
 
 type Eigenschaften = {
   id: string; seed: number; spieler: Spieler[]; verbunden: boolean;
@@ -54,12 +63,14 @@ type Eigenschaften = {
 /** Wer ein Kart lenkt: ein Handy aus dem Raum oder ein Controller am Fernseher (`pad`). */
 type Teilnehmer = { id: string; name: string; pad?: number };
 
-/** Die Strecke zum Seed, so wie der Raum sie hineingelegt hat. */
-export function streckeZumSeed(seed: number): 'burghof' | 'wolkeninsel' {
-  return (seed >>> 0) % 2 === 0 ? 'burghof' : 'wolkeninsel';
+/** Reihenfolge der Strecken im Seed; die Lobby schickt den Index als `karte`. */
+const SEED_STRECKEN = BROREMOTE_STRECKEN;
+/** Die Strecke zum Seed, so wie der Raum sie hineingelegt hat (Rest durch 3, siehe broremote-kern). */
+export function streckeZumSeed(seed: number): (typeof SEED_STRECKEN)[number] {
+  return SEED_STRECKEN[(seed >>> 0) % SEED_STRECKEN.length]!;
 }
 
-const RUHE: Steuerung = { lenken: 0, drift: false, bremse: false, zuenden: false };
+const RUHE: Steuerung = { lenken: 0, drift: false, bremse: false, zurueck: false, zuenden: false };
 
 export default function KartArena(p: Eigenschaften): React.JSX.Element {
   const werte = useRef(p);
@@ -87,6 +98,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
     rennen.current = r;
   }
   const itemVorher = useRef<boolean[]>(menschen.map(() => false));
+  const hupeVorher = useRef<boolean[]>(menschen.map(() => false));
   const steuerung = useRef<Steuerung>({ ...RUHE });
   const [, setTick] = useState(0);
   const [ende, setEnde] = useState(false);
@@ -96,11 +108,11 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
     const neu = (): void => setGroesse({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener('resize', neu);
     // R3F misst die Leinwand über das Fenster; einmal anstoßen, sonst bleibt sie beim ersten Öffnen leer (CLAUDE.md).
-    const t = setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    const anstoss = setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
     klangWecken();
     return () => {
       window.removeEventListener('resize', neu);
-      clearTimeout(t);
+      clearTimeout(anstoss);
     };
   }, []);
 
@@ -142,7 +154,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
   // Handy-Stand und Rennende.
   useEffect(() => {
     let ausgeliefert = false;
-    const t = setInterval(() => {
+    const takt = setInterval(() => {
       const r = rennen.current;
       const platz = plaetze(r);
       const alleImZiel = sitze.every((sitz) => r.fahrer[sitz]!.kart.ziel !== null);
@@ -171,7 +183,7 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
         setTimeout(() => setEnde(true), 2500);
       }
     }, PRIVAT_MS);
-    return () => clearInterval(t);
+    return () => clearInterval(takt);
   }, [menschen, sitze]);
 
   // Controller je Bild in die Tabelle des Rennens. Fehlt einer (Akku leer), fährt ein Bot, bis er zurück ist.
@@ -191,55 +203,86 @@ export default function KartArena(p: Eigenschaften): React.JSX.Element {
       h.eingabe.bremse = k.bremse;
       if (k.item && !itemVorher.current[i]) h.zuenden = true;
       itemVorher.current[i] = k.item;
+      // Hupe (L3): an der Flanke, die Bühne spielt sie mit dem Klang dieses Fahrers (hupe.ts).
+      if (k.hupe && !hupeVorher.current[i]) h.hupen = true;
+      hupeVorher.current[i] = !!k.hupe;
     });
   });
 
   const r = rennen.current;
   const platz = plaetze(r);
   const teile = ausschnitte(sichten.length, groesse.w, groesse.h);
+  const frei = sichten.length === 3 ? ausschnitte(4, groesse.w, groesse.h)[3] : undefined;
+  // Die Ausschnitte sind Leinwandpixel (= Bildschirmpixel, pc-gross.ts); die
+  // Tafeln darueber stehen im gezoomten Baum.
+  const z = pcZoom();
   const countdown = r.zeit < 0 ? Math.ceil(-r.zeit) : r.zeit < 0.8 ? 0 : -1;
   return (
-    <section style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#000' }} aria-label="Pinguin-Kartrennen auf dem Fernseher">
+    <section className={stil.werte} style={{ position: 'fixed', inset: 0, zIndex: 50, background: '#000' }} aria-label={t('broremote.kart.tv.aria')} data-pad-spiel={!ende || undefined}>
       <KartBuehne rennen={rennen} steuerung={steuerung} onStand={() => setTick((n) => n + 1)} laeuft geteilt={sichten} />
       {/* Je Ausschnitt eine kleine Tafel: Name, Platz, Runde, Item — die große Anzeige gibt es nur am Handy. */}
-      {teile.map((t, i) => {
+      {teile.map((teil, i) => {
         const f = r.fahrer[sichten[i]!]!;
         const k = f.kart;
         const item = (f.kreisel > 0 ? 'kreisel' : f.item) as Item | 'kreisel' | null;
+        const stand = k.ziel !== null ? tf('broremote.kart.tv.ziel', { zeit: zeitText(k.ziel) }) : tf('broremote.kart.runde', { n: rundeVon(k, r.strecke), von: r.strecke.plan.runden });
+        const weg = f.bot && k.ziel === null ? (menschen[i]?.pad !== undefined ? t('broremote.kart.tv.controllerWeg') : t('broremote.kart.tv.handyWeg')) : '';
+        const schmal = teil.w / z < SCHMAL;
         return (
-          <div key={i} style={{ position: 'absolute', left: t.x, bottom: t.y, width: t.w, height: t.h, pointerEvents: 'none', boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.6)' }}>
-            <div style={{ position: 'absolute', left: 12, top: 10, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderRadius: 14, background: 'rgba(20,24,40,0.62)', color: '#fff', font: '700 18px Nunito, sans-serif' }}>
+          <div key={i} style={{ position: 'absolute', left: teil.x / z, bottom: teil.y / z, width: teil.w / z, height: teil.h / z, pointerEvents: 'none', overflow: 'hidden', boxShadow: 'inset 0 0 0 2px rgba(0,0,0,0.6)' }}>
+            {/* Schneegestöber und Tauchgang wie am Handy, nur je Ausschnitt (das Lichtnetz ragt über den Rand, daher overflow). */}
+            {f.frost > 0 && <div className={stil.frost} style={{ opacity: Math.min(1, f.frost / 0.8) }} aria-hidden="true" />}
+            {k.tauchen && <div className={stil.unterwasser} aria-hidden="true" />}
+            {schmal ? (
+              <div className={arena.tafel}>
+                <div className={arena.zeile}>
+                  <span className={arena.punkt} style={{ background: f.farbe }} />
+                  <span className={arena.name}>{f.name}</span>
+                </div>
+                <div className={arena.zeile}>
+                  <span className={arena.platz}>{platz[sichten[i]!]}.</span>
+                  <span>{stand}</span>
+                </div>
+                {weg && <div className={arena.weg}>{weg}</div>}
+              </div>
+            ) : <div style={{ position: 'absolute', left: 12, top: 10, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderRadius: 14, background: 'rgba(20,24,40,0.62)', color: '#fff', font: '700 18px Nunito, sans-serif' }}>
               <span style={{ width: 14, height: 14, borderRadius: '50%', background: f.farbe }} />
               <span>{f.name}</span>
               <span style={{ font: '900 26px Nunito, sans-serif', color: '#ffd25a' }}>{platz[sichten[i]!]}.</span>
-              <span style={{ opacity: 0.85 }}>{k.ziel !== null ? `Ziel · ${zeitText(k.ziel)}` : `Runde ${rundeVon(k, r.strecke)}/${r.strecke.plan.runden}`}</span>
-              {f.bot && k.ziel === null && <span style={{ color: '#ff9a8a' }}>{menschen[i]?.pad !== undefined ? 'Controller weg' : 'Handy weg'} · Bot fährt</span>}
-            </div>
+              <span style={{ opacity: 0.85 }}>{stand}</span>
+              {weg && <span style={{ color: '#ff9a8a' }}>{weg}</span>}
+            </div>}
             {item && item !== 'kreisel' && (
-              <div style={{ position: 'absolute', right: 12, top: 10, padding: 6, borderRadius: 14, background: 'rgba(20,24,40,0.62)' }}>
-                <ItemBild item={item} gross={48} />
+              <div className={schmal ? arena.item : undefined} style={schmal ? undefined : { position: 'absolute', right: 12, top: 10, padding: 6, borderRadius: 14, background: 'rgba(20,24,40,0.62)' }}>
+                <ItemBild item={item} gross={schmal ? 32 : 48} />
               </div>
             )}
           </div>
         );
       })}
+      {/* Drei Fahrer lassen das vierte Feld frei. */}
+      {frei && (
+        <Uebersicht rennen={r} platz={platz} sitze={sitze} schmal={frei.w / z < SCHMAL} hoch={frei.h > frei.w}
+          ort={{ left: frei.x / z, bottom: frei.y / z, width: frei.w / z, height: frei.h / z }} />
+      )}
       {countdown >= 0 && !ende && (
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none', font: '900 140px Nunito, sans-serif', color: '#ffd25a', textShadow: '0 6px 0 #7a4b00, 0 10px 30px rgba(0,0,0,0.5)' }}>
-          {countdown > 0 ? countdown : 'Los!'}
+          {countdown > 0 ? countdown : t('broremote.kart.los')}
         </div>
       )}
       {ende && (
-        <div className={stil.blatt} data-unten="" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', maxWidth: 520, width: '90%' }}>
-          <p className={stil.oben}>BroRemote · {r.strecke.plan.name}</p>
-          <h1>Zieleinlauf</h1>
+        /* bottom:auto, weil data-unten sonst seinen unteren Rand mitbringt: Die Tafel endete am Handy vor der letzten Zeile. */
+        <div className={stil.blatt} data-unten="" style={{ position: 'absolute', left: '50%', top: '50%', bottom: 'auto', transform: 'translate(-50%,-50%)', maxWidth: 520, width: '90%' }}>
+          <p className={stil.oben}>BroRemote · {streckenName(r.strecke.plan)}</p>
+          <h1>{t('broremote.kart.tv.zieleinlauf')}</h1>
           <Ergebnisliste zeilen={zeilenAusRennen(r).map((z, i) => ({ ...z, ich: sitze.includes(i) }))} />
           <button type="button" className="br-knopf" onClick={p.zurLobby}>
-            Zur Lobby
+            {t('broremote.buehne.zurLobby')}
           </button>
         </div>
       )}
       <button type="button" className="br-link" style={{ position: 'absolute', right: 12, bottom: 10, color: '#fff' }} onClick={p.zurLobby}>
-        Zur Lobby
+        {t('broremote.buehne.zurLobby')}
       </button>
     </section>
   );

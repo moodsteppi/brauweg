@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { EisPartie } from "./ice-kern.js";
+import { Absage } from "./absage.js";
 import { herkunftErlaubt } from "./ws-herkunft.js";
 type Raum = {
   code: string;
@@ -102,7 +103,7 @@ export class IceGateway {
   }
   private neuerRaum(offen: boolean): Raum {
     if (this.raeume.size >= 100)
-      throw Error("Gerade sind alle Arenen belegt.");
+      throw new Absage("belegt", "Gerade sind alle Arenen belegt.");
     const code = randomBytes(4).toString("hex").toUpperCase();
     const raum: Raum = {
       code,
@@ -137,6 +138,22 @@ export class IceGateway {
     return sitze;
   }
 
+  /**
+   * Hat der Sitz hinter diesem Schlüssel die Partie gewonnen? Für die
+   * Kalender-Belohnung (src/kalender-belohnung.ts): Die Arena kennt keine
+   * Konten, der Schlüssel aus `zugang` ist der einzige Beleg, wer wo saß.
+   * Gefragt wird die Partie selbst — eine Meldung des Clients allein wäre
+   * ein Sieg auf Zuruf. Ein Raum lebt nach dem Ende noch, solange jemand
+   * verbunden ist, und zwei Minuten darüber hinaus.
+   */
+  hatGewonnen(code: string, token: string): boolean {
+    const r = this.raeume.get(code);
+    const sitz = r?.schluessel.get(token);
+    if (!r || !sitz || r.spiel.phase !== "ende") return false;
+    const p = r.spiel.spieler.find((p) => p.id === sitz);
+    return !!p && !p.bot && p.siege >= 3;
+  }
+
   private verbinden(ws: WebSocket) {
     this.anschluesse.add(ws);
     let raum: Raum | undefined,
@@ -166,14 +183,15 @@ export class IceGateway {
         }
         if (!raum) {
           if (n.version !== 2)
-            throw Error(
+            throw new Absage(
+              "veraltet",
               "Bitte lade Ice Clash neu. Die neue Version verwendet Planungszüge.",
             );
           if (n.art === "weiter") {
             const r = this.raeume.get(String(n.code));
             const sitz = r?.schluessel.get(String(n.token));
             if (!r || !sitz)
-              throw Error("Die Partie ist nicht mehr verfügbar.");
+              throw new Absage("vorbei", "Die Partie ist nicht mehr verfügbar.");
             raum = r;
             id = sitz;
             raum.leitungen.get(id)?.close();
@@ -192,7 +210,7 @@ export class IceGateway {
                     )
                   : undefined;
             if (n.art === "beitreten" && !raum)
-              throw Error("Diesen Raum gibt es nicht.");
+              throw new Absage("raumFehlt", "Diesen Raum gibt es nicht.");
             if (!raum) {
               raum = this.neuerRaum(n.art === "online");
             }
@@ -207,7 +225,7 @@ export class IceGateway {
               )
             ) {
               raum = undefined;
-              throw Error("Diese Runde ist bereits voll oder gestartet.");
+              throw new Absage("voll", "Diese Runde ist bereits voll oder gestartet.");
             }
             if (!raum.host) raum.host = id;
             const token = randomBytes(24).toString("hex");
@@ -263,6 +281,7 @@ export class IceGateway {
         this.senden(ws, {
           art: "fehler",
           text: e instanceof Error ? e.message : "Ungültige Nachricht",
+          ...(e instanceof Absage ? { grund: e.grund } : {}),
           fatal: !raum,
         });
       }

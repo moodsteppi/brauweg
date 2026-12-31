@@ -26,6 +26,9 @@ import {
   type Lobbydaten,
   ZUFALL,
   beschreibeWahl,
+  kursName,
+  kursText,
+  themaName,
   wahlUnfertig,
 } from './bahnwahl';
 import { weltMasse } from './kamera';
@@ -134,16 +137,17 @@ const MODI: readonly { art: Modus; text: string }[] = [
 
 const STUFEN = [1, 2, 3, 4, 5] as const;
 
-/** Die Themen einer Bahn als Wörter, z. B. „Sand, Eis". */
 /** „… · dein Bestes: 3" hinter den Untertitel, wenn es eine eigene Bestmarke gibt. */
 function mitBestmarke(text: string, marke: number | undefined): string {
   return marke === undefined ? text : `${text} · ${t('golf.rekord.eigenes')}: ${marke}`;
 }
 
+/** Die Themen einer Bahn als Wörter, z. B. „Sand, Eis". */
 function themenText(id: string, daten: Lobbydaten): string {
-  const namen = (daten.bahnThemen[id] ?? [])
-    .map((k) => daten.themen.find((t) => t.kennung === k)?.name)
-    .filter((n): n is string => typeof n === 'string');
+  const namen = (daten.bahnThemen[id] ?? []).flatMap((k) => {
+    const thema = daten.themen.find((x) => x.kennung === k);
+    return thema ? [themaName(thema)] : [];
+  });
   return namen.length > 0 ? namen.join(', ') : t('golf.bahnen.ohneZonen');
 }
 
@@ -223,8 +227,8 @@ export function Bahnauswahl({
               const finale = bahnen[bahnen.length - 1];
               return {
                 kennung: kurs.kennung,
-                titel: kurs.name,
-                untertitel: `${tn('golf.anzahl.loecher', kurs.bahnen.length, { n: zahl(kurs.bahnen.length) })} · ${kurs.beschreibung}`,
+                titel: kursName(kurs),
+                untertitel: `${tn('golf.anzahl.loecher', kurs.bahnen.length, { n: zahl(kurs.bahnen.length) })} · ${kursText(kurs)}`,
                 badge: Math.max(0, ...bahnen.map((b) => b?.schwierigkeit ?? 0)),
                 vorschau: finale ? <Bahnminiatur karte={finale} /> : undefined,
                 deaktiviert: fehlt ? t('golf.bahnen.neuLaden') : kursSperre?.(kurs.kennung),
@@ -253,7 +257,7 @@ export function Bahnauswahl({
             onSuchtext={setSuche}
             platzhalter={t('golf.bahnen.suchen')}
             label={t('golf.bahnen.durchsuchen')}
-            chips={daten.themen.map((t) => ({ kennung: t.kennung, text: t.name }))}
+            chips={daten.themen.map((thema) => ({ kennung: thema.kennung, text: themaName(thema) }))}
             chip={themaChip}
             onChip={(k) => setThemaChip((alt) => (alt === k ? null : k))}
           />
@@ -349,15 +353,15 @@ function FilterWahl({
       </div>
       <span className="gf-bw-zeilentitel">{t('golf.bahnen.thema')}</span>
       <div className="aw-chips" role="group" aria-label={t('golf.bahnen.thema')}>
-        {daten.themen.map((t) => (
+        {daten.themen.map((thema) => (
           <button
-            key={t.kennung}
+            key={thema.kennung}
             type="button"
             className="aw-chip"
-            aria-pressed={wahl.thema === t.kennung}
-            onClick={() => onWahl({ ...wahl, thema: wahl.thema === t.kennung ? null : t.kennung })}
+            aria-pressed={wahl.thema === thema.kennung}
+            onClick={() => onWahl({ ...wahl, thema: wahl.thema === thema.kennung ? null : thema.kennung })}
           >
-            {t.name}
+            {themaName(thema)}
           </button>
         ))}
       </div>

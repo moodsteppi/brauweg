@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Grad } from './api';
-import { zahl as inSprache } from './i18n';
+import { t, zahl as inSprache } from './i18n';
+import { tf } from './i18n/einsetzen';
 import { spiele } from './klang';
 import { truhenBild } from './truhenbild';
 import { TRUHEN_STIL, TRUHEN_ZEIT } from './truhen-ablauf';
+import { useZeitgeber } from './zeitgeber';
 import './truhen-oeffnung.css';
 export type { Grad } from './api';
 
@@ -71,6 +73,7 @@ export function TruhenOeffnung({ grad, muenzen, onFertig }: { grad: Grad; muenze
   const warten = useRef<HTMLVideoElement>(null);
   const auf = useRef<HTMLVideoElement>(null);
   const einmal = useRef(false);
+  const { starte } = useZeitgeber();
   const stil = TRUHEN_STIL[grad];
   const kaputt = useCallback(() => setErsatz(true), []);
 
@@ -103,7 +106,7 @@ export function TruhenOeffnung({ grad, muenzen, onFertig }: { grad: Grad; muenze
   const klasse = `truhe-oeffnung grad-${grad} ist-${phase}${weniger ? ' ist-ruhig' : ''}${ersatz ? ' ist-ersatz' : ''}`;
   return <div className={klasse}
     style={{ '--glut': stil.licht, '--verzoegerung': `${TRUHEN_ZEIT.belohnung}s` } as React.CSSProperties}
-    ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${stil.name} öffnen`} aria-describedby="truhe-bedienhinweis" onClick={tippen}
+    ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={tf('truhenoeffnung.aria', { truhe: stil.name })} aria-describedby="truhe-bedienhinweis" onClick={tippen}
     onKeyDown={e => {
       // Der Dialog hat genau einen bedienbaren Knopf; Tab darf nicht ins verdeckte Hub wandern.
       if (e.key === 'Tab') { e.preventDefault(); knopf.current?.focus(); }
@@ -111,28 +114,28 @@ export function TruhenOeffnung({ grad, muenzen, onFertig }: { grad: Grad; muenze
     <div className="truhe-film" aria-hidden="true" data-bild={phase === 'zu' ? bild : 'auf'}>
       {filme ? <>
         <video ref={landen} className="truhe-film-landen" src={film(grad, 'landen')} muted playsInline autoPlay preload="auto"
-          onPlaying={() => { if (phase === 'zu') window.setTimeout(() => spiele('truhe', 0.55), 330); }}
+          onPlaying={() => { if (phase === 'zu') starte('landen', 330, () => spiele('truhe', 0.55)); }}
           onEnded={gelandet} onError={kaputt} />
         <video ref={warten} className="truhe-film-warten" src={film(grad, 'warten')} muted playsInline loop preload="auto" onError={kaputt} />
         <video ref={auf} className="truhe-film-auf" src={film(grad, 'auf')} muted playsInline preload="auto" onError={kaputt} />
       </> : <img className="truhe-ersatz" src={phase === 'zu' ? truhenBild(grad) : (weniger ? offenBild(grad) : truhenBild(grad))} alt="" draggable={false} />}
     </div>
-    <header className="truhe-titel"><span>DEINE BELOHNUNG</span><h2>{stil.name}</h2></header>
+    <header className="truhe-titel"><span>{t('truhenoeffnung.kopf')}</span><h2>{stil.name}</h2></header>
     <div className="truhe-belohnung" aria-hidden="true">
       <div className="truhe-karte">
         <i className="truhe-karte-strahlen" />
         <img className="truhe-haufen" src={haufenBild(grad)} alt="" draggable={false} />
         <strong className="truhe-betrag">×<MuenzenZahl wert={muenzen} aktiv={phase !== 'zu'} weniger={weniger} /></strong>
-        <span className="truhe-art">Münzen</span>
+        <span className="truhe-art">{t('truhenoeffnung.muenzen')}</span>
       </div>
     </div>
-    <p className="truhe-ansage" role="status">{phase === 'fertig' ? `${inSprache(muenzen)} Münzen erhalten` : ''}</p>
+    <p className="truhe-ansage" role="status">{phase === 'fertig' ? tf('truhenoeffnung.erhalten', { n: inSprache(muenzen) }) : ''}</p>
     <div className="truhe-unten">
       <button ref={knopf} className="truhe-weiter" aria-disabled={phase === 'auf'}
         onClick={e => { e.stopPropagation(); tippen(); }}>
-        {phase === 'zu' ? 'Truhe öffnen' : phase === 'fertig' ? 'Weiter' : 'Wird geöffnet…'}
+        {t(phase === 'zu' ? 'truhenoeffnung.oeffnen' : phase === 'fertig' ? 'truhenoeffnung.weiter' : 'truhenoeffnung.laeuft')}
       </button>
-      <p className="truhe-hinweis" id="truhe-bedienhinweis">{phase === 'zu' ? 'Tippe auf die Truhe' : phase === 'fertig' ? 'Deine Belohnung ist gutgeschrieben' : 'Deine Belohnung kommt zum Vorschein'}</p>
+      <p className="truhe-hinweis" id="truhe-bedienhinweis">{t(`truhenoeffnung.hinweis.${phase}`)}</p>
     </div>
   </div>;
 }

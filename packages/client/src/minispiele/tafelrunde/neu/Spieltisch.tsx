@@ -68,6 +68,7 @@ import { Markenleiste, Markenpopup } from './Markenleiste';
 import stil from './neu.module.css';
 import { Regelblatt } from './Regelblatt';
 import { Rundenende, Zuschauen } from './Rundenende';
+import { pcZoom } from '../../../pc-gross';
 
 /* Die Aktionen stehen seit dem 28.11.2026 in sicht.ts — die Sicht traegt sie
    jetzt selbst (`kampfZuege`). Hier weitergereicht, damit Huelle und Probe
@@ -900,7 +901,7 @@ export function Spieltisch({
       )}
 
       {zug && gezogen && katalog[gezogen.id] && (
-        <div className={stil.zugschatten} style={{ left: zug.x, top: zug.y }} aria-hidden="true">
+        <div className={stil.zugschatten} style={{ left: zug.x / pcZoom(), top: zug.y / pcZoom() }} aria-hidden="true">
           <Figur einheit={katalog[gezogen.id]!} klasse={stil.feldFigur} />
         </div>
       )}

@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { KartenArt } from './sicht';
 import { KARTE } from './Brett';
 
@@ -24,14 +25,14 @@ const REIHE: readonly KartenArt[] = [
 export function DreckBroRegelwerk(): React.JSX.Element {
   return (
     <>
-      <h3>So geht’s</h3>
+      <h3>{t('dreckbro.regel.titel')}</h3>
       <ul>
-        <li>Jeder hat drei Pinguine und drei Karten auf der Hand.</li>
-        <li>Ein Pinguin ist blitzblank, fleckig oder DreckBro. Ziel: alle drei Pinguine auf DreckBro bringen.</li>
-        <li>Reihum spielst du genau eine Karte aus oder wirfst eine ab, dann ziehst du wieder auf drei.</li>
-        <li>Wer zuerst alle drei eingesaut hat, sichert sich Platz 1; die anderen spielen um die nächsten Plätze weiter.</li>
+        <li>{t('dreckbro.regel.hand')}</li>
+        <li>{t('dreckbro.regel.ziel')}</li>
+        <li>{t('dreckbro.regel.zug')}</li>
+        <li>{t('dreckbro.regel.ende')}</li>
       </ul>
-      <h3>Die Karten</h3>
+      <h3>{t('dreckbro.regel.karten')}</h3>
       <ul>
         {REIHE.map((art) => (
           <li key={art}>

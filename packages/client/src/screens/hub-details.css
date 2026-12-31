@@ -130,6 +130,15 @@
     linear-gradient(#273d2dec, #14261df5),
     var(--zier-holz) center/cover;
 }
+/* Installer-Link (Einstellungen, nur Browser unter Windows): ein <a>, das
+   wie ein Knopf aussieht — ohne Unterstrich, über beide Spalten der Reihe. */
+.hb.hb .hb-einst a.hb-kn {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
 .hb.hb .hb-einst .hb-regler {
   padding: 8px 0 12px;
   gap: 12px;

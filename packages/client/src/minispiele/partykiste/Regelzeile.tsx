@@ -14,8 +14,10 @@
 
 import { createContext, useContext } from 'react';
 
+import { aktiveSprache } from '../../i18n';
 import { eskalationsHinweis, inhaltsChip, inhaltsHinweis, modusChip } from './modi';
-import { haerteName, MINISPIEL_NAME, type PartyRegelsatz } from './sicht';
+import { haerteName, MINISPIEL_NAME, type PartyMinispiel, type PartyRegelsatz } from './sicht';
+import { inApp } from '../../laufzeit';
 import { tz } from './text';
 
 export function Regelzeile({
@@ -55,17 +57,41 @@ export function Regelzeile({
       <span className="pk-regelchip">
         {tz('regelzeile.haerte', { wert: haerte === null ? tz('regelzeile.steigt') : (haerteName(haerte) ?? haerte) })}
       </span>
-      {inhalte ? (
+      {inhalte && !inApp ? (
         <span className="pk-regelchip" data-pk-inhalte={regeln.inhaltsMischung ?? ''}>
           {inhalte}
         </span>
       ) : null}
-      <span className="pk-regelchip" data-alkoholfrei={regeln.trinkmodus ? undefined : ''}>
-        {regeln.trinkmodus ? tz('regelzeile.trinkmodus') : tz('regelzeile.alkoholfrei')}
-      </span>
+      {/* In der App ist nichts davon wählbar, also steht es dort auch nicht. */}
+      {inApp ? null : (
+        <span className="pk-regelchip" data-alkoholfrei={regeln.trinkmodus ? undefined : ''}>
+          {regeln.trinkmodus ? tz('regelzeile.trinkmodus') : tz('regelzeile.alkoholfrei')}
+        </span>
+      )}
       {hinweis ? <span className="pk-regelhinweis">{hinweis}</span> : null}
     </p>
   );
+}
+
+/**
+ * Sagt Leuten, die nicht auf Deutsch spielen, dass Fragen und Regeln deutsch
+ * sind. Der Server schickt sie so, und alle am Tisch sehen dieselben. Ohne den
+ * Satz haelt man das fuer einen Fehler (wie `zeigeSprachhinweis` bei Browort).
+ *
+ * Er steht im Menue, im Wartesaal und in der ersten Runde: Wer von der
+ * Startseite oder aus der Suche kommt, sieht weder Menue noch Wartesaal.
+ * Nur Bus fahren kommt ohne Texte vom Server aus; der Koenigsbecher nicht,
+ * dort bringt der Bube eine Regel-Karte. `null` heisst: die ganze Kiste.
+ */
+export function FragenHinweis({
+  minispiele,
+  className = 'spe-text',
+}: {
+  minispiele: readonly PartyMinispiel[] | null;
+  className?: string;
+}): React.JSX.Element | null {
+  if (aktiveSprache() === 'de' || minispiele?.every((id) => id === 'busfahrer')) return null;
+  return <p className={className}>{tz('menue.teileDeutsch')}</p>;
 }
 
 /**
@@ -84,5 +110,10 @@ export const RegelsatzKontext = createContext<{ regeln: PartyRegelsatz | null; r
 export function LobbyRegelzeile(): React.JSX.Element | null {
   const stand = useContext(RegelsatzKontext);
   if (!stand || !stand.regeln) return null;
-  return <Regelzeile regeln={stand.regeln} runden={stand.runden} />;
+  return (
+    <>
+      <Regelzeile regeln={stand.regeln} runden={stand.runden} />
+      <FragenHinweis minispiele={stand.regeln.minispiele} />
+    </>
+  );
 }

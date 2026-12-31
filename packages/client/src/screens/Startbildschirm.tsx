@@ -115,7 +115,7 @@ export function Startbildschirm({
         <div className="start-laden-leiste" role="progressbar" aria-label={t('startbild.laedt')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={anzeige}>
           <span className="start-laden-fuellung" style={{ width: `${anzeige}%` }} />
         </div>
-        <span className="start-status-text">{anzeige === 100 ? 'Bereit für deine nächste Runde' : 'Deine Spiele werden vorbereitet'}<b>{anzeige} %</b></span>
+        <span className="start-status-text">{anzeige === 100 ? t('startbild.bereit') : t('startbild.vorbereitet')}<b>{anzeige} %</b></span>
       </div>}
     </main>
   );

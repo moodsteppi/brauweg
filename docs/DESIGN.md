@@ -12,7 +12,14 @@ Druckpunkt und Augenzwinkern — aber nie auf Kosten der Lesbarkeit.
 Maskottchen, Shop oder Werbung — auch nicht als „Brauweg"-Wortspiel.
 **Handy zuerst:** Alles wird für Hochkant-Handys entworfen; im breiten
 Browser bleibt die Fläche auf Handybreite begrenzt (`max-width: 30rem`,
-zentriert). Eine Hand, ein Daumen: Alles Wichtige ist unten erreichbar.
+zentriert). Am PC wächst sie seit dem 07.12.2026 als Ganzes mit der
+Fensterhöhe (CSS-`zoom`, Ziel iPhone-Verhältnis 9 : 19,5; abschaltbar mit
+`?pcgross=aus`), seit dem 09.12.2026 auch kleiner, damit sie auf
+Full-HD-Fenstern die volle Höhe im Handy-Verhältnis füllt. Auch die
+Startseite bleibt am PC diese Handyspalte; Toms dreispaltige Lobby gibt es
+nur noch mit `?hubbreit=an` (`screens/hub-breit.css`) — was dabei für `vh`, Leinwände und gemessene Positionen
+gilt, steht in `packages/client/src/pc-gross.ts`. Eine Hand, ein Daumen:
+Alles Wichtige ist unten erreichbar.
 
 **Eine Viewport-Höhe:** Hub-Screens (Start, Shop, Clan, …) müssen auf
 einem typischen iPhone (inkl. Pro Max) **ohne langes Scrollen** nutzbar
@@ -141,7 +148,8 @@ draußen), Rahmen `HubRahmen.tsx`, Seiten `StartNeu`, `SpieleNeu`,
 an derselben Komponente statt einer Kopie (seit 26.09.2026): Profil
 (`ProfilTab`), „Alles ›" der Sammlung (`DeckPicker`, `TischVorschau`),
 Clan ohne Clan (`Suche`, `Gruenden`, `ClanFelder`), `ClanKrieg`,
-`Kleiderschrank`, `Stufenleiter` und die Blätter `KaufFrage`,
+`Stufenleiter` (der `Kleiderschrank` hat seit dem 24.12.2026 nur noch die
+eine Fassung) und die Blätter `KaufFrage`,
 `RanglisteBlatt`, `BaldBlatt` sowie die Clan-Blätter. So bleiben Aufrufe und
 Rückfragen an einer Stelle, nur das Aussehen verzweigt.
 

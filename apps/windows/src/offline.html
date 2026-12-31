@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>BroweGGames</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center; text-align: center;
+    background: radial-gradient(900px 600px at 50% 40%, #1f4433, #0b1410);
+    color: #f3ead7; font: 600 16px system-ui, sans-serif;
+  }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  p { color: #b9ab8c; margin: 0 0 24px; }
+  button {
+    font: 900 17px system-ui, sans-serif; padding: 12px 34px; border-radius: 10px; cursor: pointer;
+    background: linear-gradient(#ffe07a, #e3a22a); color: #3a2205; border: 2px solid #fff0b0;
+  }
+</style>
+</head>
+<body>
+  <div>
+    <h1>Keine Verbindung</h1>
+    <p>BroweGGames erreicht den Server gerade nicht. Ist das Internet da?</p>
+    <button id="nochmal">Nochmal versuchen</button>
+  </div>
+  <script>
+    // Nur eigene Adressen zurück; alles andere fängt ohnehin die Hülle ab.
+    const ziel = new URLSearchParams(location.search).get('ziel') || '';
+    const zurueck = /^https?:\/\//.test(ziel) ? ziel : 'https://www.brauweg-spielen.de/';
+    document.getElementById('nochmal').addEventListener('click', () => location.replace(zurueck));
+    window.addEventListener('online', () => location.replace(zurueck));
+  </script>
+</body>
+</html>

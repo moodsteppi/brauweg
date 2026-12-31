@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 /**
  * Der Ladekreis — ein ruhiger drehender Ring, überall derselbe.
  *
@@ -18,7 +20,7 @@ export function Ladekreis({
     <div className="ladekreis" role="status">
       {bild && <img className="ladekreis-bild" src={bild} alt="" draggable={false} />}
       <span className="ladekreis-ring" aria-hidden="true" />
-      <span className="ladekreis-text muted">{text ?? 'Wird geladen…'}</span>
+      <span className="ladekreis-text muted">{text ?? t('app.laedt')}</span>
     </div>
   );
 }

@@ -57,7 +57,11 @@ export function istPaket(x: unknown): x is Paket {
 /** Was jeder Inhalt traegt — Kennung plus die Metadaten fuer den Filter. */
 export interface Inhalt {
   readonly id: string;
-  /** Textschaerfe. Fehlt = 1 (harmlos). */
+  /**
+   * Textschaerfe. Fehlt = 1 (harmlos). Die App zeigt nur Stufe 1, deshalb ist
+   * sie seit dem 27.12.2026 auch frei von Alkohol und Trinken (geprueft in
+   * inhalte-json.test.ts); so etwas traegt mindestens 2.
+   */
   readonly haerte?: Haerte;
   /** Themenpakete, zu denen der Inhalt gehoert. Fehlt = Allgemeingut. */
   readonly paket?: readonly Paket[];

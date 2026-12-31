@@ -31,14 +31,15 @@ import {
   setSeatColor,
   setTableBotLevel,
   setzeTischregeln,
+  tableRules,
   sitzfarbWuensche,
   tableBotLevel,
   tableWithSeats,
 } from '../tables/service.js';
 import {
-  APP_INHALT_WIE_WEB,
-  type AppInhalt,
   appRegeln,
+  appZaehmt,
+  taugtFuerApp,
   plattformErlaubt,
   requireModule,
 } from '../games/registry.js';
@@ -46,12 +47,15 @@ import { requireClubMember } from '../clubs/service.js';
 import type { AdminListe } from '../admin.js';
 import type { HausspielerTarnung } from '../hausrunden.js';
 import { APP_ORIGIN } from '../http/app.js';
+import { Fehlerprotokoll } from './fehlerprotokoll.js';
+import { FUNK_ANFANG, funkBremse, type FunkStand } from './funkbremse.js';
 import {
   ENVELOPE_VERSION,
   type ClientMessage,
   type EmoteMessage,
   type ReaktionMessage,
   type ServerMessage,
+  type KartechoMessage,
   type KartfunkMessage,
   type TaktMessage,
   errorMessage,
@@ -81,8 +85,12 @@ const MOTIV_AB_MODULVERSION = 3;
 
 /** Obergrenze der Zahlen in einem Kartfunk: acht Karts zu je 40 Werten (client/src/minispiele/kart/funk.ts). */
 const KARTFUNK_WERTE = 8 * 40;
-/** Kartfunk kommt planmaessig 15-mal je Sekunde; schneller ist kein Funk mehr. */
-const KARTFUNK_ABSTAND_MS = 40;
+/**
+ * Obergrenze im Funk von BroLegends (seit dem 08.12.2026): Der Gastgeber funkt die ganze Welt — bis zu vier
+ * Champions (2 gegen 2) zu je 50 Zahlen, Bauten, bis zu 48 Vasallen, Dschungel, Geschosse, Felder
+ * (client/src/minispiele/brolegends/funk.ts, WERTE_MAX).
+ */
+const BROLEGENDS_WERTE = 800;
 
 interface Connection {
   readonly socket: WebSocket;
@@ -110,8 +118,8 @@ interface Connection {
   letzterEmote: number;
   /** Wann diese Verbindung zuletzt einen Takt-Herzschlag abgesetzt hat. */
   letzterTakt: number;
-  /** Wann diese Verbindung zuletzt einen Kartfunk abgesetzt hat. */
-  letzterFunk: number;
+  /** Stand der Kartfunk-Bremse (funkbremse.ts). */
+  funk: FunkStand;
   /** Wann diese Verbindung zuletzt eine Reaktion abgesetzt hat. */
   letzteReaktion: number;
   /**
@@ -165,7 +173,7 @@ interface Connection {
 }
 
 /** Hoechstens so viele offene Verbindungen je Konto. */
-const VERBINDUNGEN_JE_KONTO = 8;
+export const VERBINDUNGEN_JE_KONTO = 8;
 const NACHRICHTEN_FENSTER_MS = 10_000;
 const NACHRICHTEN_JE_FENSTER = 120;
 
@@ -309,9 +317,18 @@ const clientMessageSchema = z.discriminatedUnion('type', [
     /** Rennuhr des Absenders in Sekunden. */
     zeit: z.number().finite().min(-60).max(3600),
     /** Je Kart eine feste Zahl von Werten (client/src/minispiele/kart/funk.ts); acht Karts passen. */
-    d: z.array(z.number().finite()).max(KARTFUNK_WERTE),
+    d: z.array(z.number().finite()).max(Math.max(KARTFUNK_WERTE, BROLEGENDS_WERTE)),
     /** Ereignisse (Item gezuendet), je eines eine kurze Zahlenreihe. */
     e: z.array(z.array(z.number().finite()).max(8)).max(8).optional(),
+    /*
+     * Seit dem 08.12.2026 (Netz-Ausgleich): `echo` ist eine Uhrzeit des Absenders in ms — der Server schickt
+     * sie ihm als `kartecho` sofort zurueck, und der Absender misst daran seinen Ping. `l` ist seine
+     * geschaetzte Laufzeit zum Server (halber Ping, ms); sie geht an die anderen mit, damit die den Versatz
+     * der Rennuhren um die ganze Strecke Absender → Server → Empfaenger berichtigen koennen. Beides optional:
+     * Aeltere Clients senden es nicht.
+     */
+    echo: z.number().finite().min(0).max(1e10).optional(),
+    l: z.number().int().min(0).max(5000).optional(),
   }),
   z.object({
     v: z.literal(ENVELOPE_VERSION),
@@ -388,7 +405,8 @@ export interface GatewayOptions {
   readonly lookupSession?: (token: string | undefined) => Promise<SessionInfo | null>;
   /**
    * Herkuenfte der App (`APP_ORIGINS` in http/app.ts). Nur damit weiss der
-   * Gateway, welche Verbindung aus der App kommt — fuer `appInhalt`.
+   * Gateway, welche Verbindung aus der App kommt — die
+   * App ist jugendfrei (`APP_JUGENDFREI` in games/registry.ts).
    */
   readonly appOrigins?: readonly string[];
   readonly iosOrigin?: string;
@@ -405,21 +423,23 @@ export interface GatewayOptions {
    */
   readonly admins?: Pick<AdminListe, 'istAdmin'>;
   /**
-   * Rueckweg fuer die App (`AppInhalt` in games/registry.ts): Stellt jemand
-   * aus der App die Regeln eines wartenden Tisches um, wird der Regelsatz
-   * gezaehmt. Vorgabe: App = Web.
-   */
-  readonly appInhalt?: AppInhalt;
-  /**
    * Push-Mitteilungen (push/anlaesse.ts): Der Gateway meldet, wenn eine
    * Partie anlaeuft — nur er startet sie (`ensureStarted`).
    */
   readonly push?: {
     partieGestartet(laufzeit: Pick<PartyRuntime, 'get'>, tableId: string): void;
   };
+  /**
+   * Uhr der Kartfunk-Bremse, Vorgabe `Date.now`. Injizierbar, weil sich das
+   * Guthaben sonst waehrend des Tests nachfuellt: Am 24.12.2026 kamen auf
+   * einem vollen CI-Rechner 15 statt hoechstens 12 Funke durch, ohne dass an
+   * der Bremse etwas falsch war.
+   */
+  readonly funkUhr?: () => number;
 }
 
 export class Gateway {
+  private readonly fehler = new Fehlerprotokoll('Tischverbindung');
   private readonly wss: WebSocketServer;
   private readonly upgrade: (anfrage: IncomingMessage, socket: Duplex, kopf: Buffer) => void;
   private readonly httpServer: Server;
@@ -430,8 +450,8 @@ export class Gateway {
   private readonly appOrigins: readonly string[];
   private readonly hausspielerTarnen: HausspielerTarnung;
   private readonly admins: GatewayOptions['admins'];
-  private readonly appInhalt: AppInhalt;
   private readonly push: GatewayOptions['push'];
+  private readonly funkUhr: () => number;
 
   constructor(
     server: Server,
@@ -445,9 +465,9 @@ export class Gateway {
     const tarnung = options.hausspielerTarnen;
     this.hausspielerTarnen =
       typeof tarnung === 'object' ? tarnung : { web: tarnung === true, ios: tarnung === true };
-    this.appInhalt = options.appInhalt ?? APP_INHALT_WIE_WEB;
     this.admins = options.admins;
     this.push = options.push;
+    this.funkUhr = options.funkUhr ?? Date.now;
     this.lookupSession =
       options.lookupSession ?? ((token) => sessionFromToken(this.db, token));
     // maxPayload: ohne Grenze nimmt ws bis 100 MiB je Nachricht an - ein
@@ -508,6 +528,12 @@ export class Gateway {
     server.on('upgrade', this.upgrade);
     const erlaubt = options.allowedOrigins ?? [];
     this.wss.on('connection', (socket, request) => {
+      // Als Erstes, noch vor der Herkunft: ws meldet kaputte Rahmen als 'error', und ohne Zuhoerer
+      // beendet Node daran den ganzen Prozess. Auch eine abgewiesene Verbindung liest noch mit.
+      socket.on('error', (fehler) => {
+        this.fehler.melden('Verbindung', fehler);
+        socket.terminate();
+      });
       const herkunft = request.headers.origin;
       if (herkunft && !herkunftErlaubt(herkunft, request, erlaubt)) {
         socket.close();
@@ -527,6 +553,32 @@ export class Gateway {
     this.runtime.onUpdate((tableId, nurSicht) => {
       void this.broadcast(tableId, nurSicht);
     });
+    this.runtime.onAnwesend((tableId) => this.kontenAmTisch(tableId));
+  }
+
+  /**
+   * Die Konten mit einer offenen Verbindung an diesem Tisch, `ohne` ausgenommen.
+   *
+   * `readyState`, weil eine Leitung, die schon waehrend der Sitzungspruefung
+   * starb, in `connections` haengen bleibt: Ihr 'close' kam, bevor es etwas
+   * auszutragen gab.
+   */
+  private kontenAmTisch(tableId: string, ohne?: Connection): Set<string> {
+    const konten = new Set<string>();
+    for (const c of this.connections) {
+      if (c !== ohne && c.tableId === tableId && c.socket.readyState === c.socket.OPEN) konten.add(c.accountId);
+    }
+    return konten;
+  }
+
+  /**
+   * Diese Verbindung verlaesst den Tisch. Weg ist das KONTO erst, wenn keine
+   * andere Leitung mehr dort ist: Wechselt das Handy das Netz, steht die neue
+   * schon, wenn die alte stirbt.
+   */
+  private meldeWeg(connection: Connection, tableId: string): void {
+    if (this.kontenAmTisch(tableId, connection).has(connection.accountId)) return;
+    this.runtime.setPresence(tableId, connection.accountId, false);
   }
 
   /**
@@ -641,7 +693,7 @@ export class Gateway {
         letzteReaktion: 0,
         letztesMotiv: 0,
         letzterTakt: 0,
-        letzterFunk: 0,
+        funk: FUNK_ANFANG,
         sichtStand: null,
         /* Bis zum `join` gilt die vorsichtigste Annahme: alles vollstaendig. */
         moduleVersion: 1,
@@ -651,6 +703,13 @@ export class Gateway {
         admin: (await this.admins?.istAdmin(session.accountId)) ?? false,
         vordergrund: true,
       };
+      // Schon wieder weg, bevor die Sitzung geprüft war: `close` lief dann ohne
+      // `connection` durch, und niemand räumte diese Verbindung je wieder ab.
+      if (socket.readyState !== socket.OPEN) {
+        rejected = true;
+        queued.length = 0;
+        return;
+      }
       this.connections.add(accepted);
       connection = accepted;
 
@@ -673,7 +732,7 @@ export class Gateway {
         this.zuletztGesendet.delete(tableId);
       }
       // Verbindungsverlust pausiert nichts, der Zugtimer laeuft weiter.
-      this.runtime.setPresence(tableId, connection.accountId, false);
+      this.meldeWeg(connection, tableId);
     }
     this.connections.delete(connection);
   }
@@ -693,7 +752,7 @@ export class Gateway {
     // weder Datenbank noch Partie und haben in this.takt ihre eigene Bremse —
     // im Fenster erschoepften sie das Budget und die Verbindung fiele mitten
     // in der Partie.
-    // Der Kartfunk ebenso (15-mal je Sekunde, eigene Bremse in `kartfunk`).
+    // Der Kartfunk ebenso (30-mal je Sekunde, eigene Bremse in `kartfunk`).
     const art = (roh as { type?: unknown } | null)?.type;
     const zaehlt = art !== 'takt' && art !== 'kartfunk';
     if (zaehlt) {
@@ -801,6 +860,11 @@ export class Gateway {
     // Mindestversion wird beim Beitritt erzwungen, nicht mitten in der Partie.
     const module = requireModule(table.gameId);
     if (!plattformErlaubt(table.gameId, connection.ausIos ? 'app' : connection.ausApp ? 'android' : 'web')) throw forbidden('gameNotPlayable');
+    // Hier und nicht nur beim Beitritt: Wer schon sitzt (auf der Webseite
+    // hingesetzt, dann die App geoeffnet) kaeme sonst doch vor den Trinkmodus.
+    if (connection.ausApp && appZaehmt(table.gameId) && !taugtFuerApp(table.gameId, await tableRules(this.db, table.id))) {
+      throw conflict('tischNichtInDerApp');
+    }
     const expected = module.protocolVersion;
     if (!moduleVersionAccepted(message.moduleVersion, expected)) {
       send(connection.socket, errorMessage('clientTooOld'));
@@ -827,6 +891,11 @@ export class Gateway {
       }
     }
 
+    // Während der Abfragen oben kann die Leitung gestorben sein. Ihr Abgang ist
+    // dann schon verbucht (`drop`), ein Eintrag hier bliebe für immer stehen und
+    // das Konto gälte als verbunden. Ab hier bis `setPresence` kein `await`.
+    if (connection.socket.readyState !== connection.socket.OPEN) return;
+
     // Alten Raum verlassen. Ohne das blieb die Verbindung nach einem
     // Tischwechsel im vorherigen Raum eingetragen, bekam dessen Rundrufe
     // weiter und hinterliess bei jedem Wechsel einen Eintrag mehr.
@@ -834,7 +903,7 @@ export class Gateway {
       const alt = this.byTable.get(connection.tableId);
       alt?.delete(connection);
       if (alt && alt.size === 0) this.byTable.delete(connection.tableId);
-      this.runtime.setPresence(connection.tableId, connection.accountId, false);
+      this.meldeWeg(connection, connection.tableId);
     }
 
     // Erst in den Raum, dann alles Weitere. Ein Tisch, der noch auf Mitspieler
@@ -905,7 +974,7 @@ export class Gateway {
       this.tischDaten.delete(tableId);
       this.zuletztGesendet.delete(tableId);
     }
-    this.runtime.setPresence(tableId, connection.accountId, false);
+    this.meldeWeg(connection, tableId);
     connection.tableId = null;
     connection.sichtStand = null;
   }
@@ -1006,19 +1075,21 @@ export class Gateway {
   /**
    * Kartfunk: weitergereicht wie ein Takt-Herzschlag, an alle anderen am
    * Tisch, mit gestempeltem Sitz. Was zu schnell kommt oder nicht von einem
-   * Sitzenden, endet still — der naechste Funk ist in 66 ms da.
+   * Sitzenden, endet still — der naechste Funk ist in 33 ms da.
    */
   private kartfunk(
     connection: Connection,
     message: Extract<ClientMessage, { type: 'kartfunk' }>,
   ): void {
     if (connection.tableId !== message.tableId) return;
-    const jetzt = Date.now();
-    if (jetzt - connection.letzterFunk < KARTFUNK_ABSTAND_MS) return;
-    connection.letzterFunk = jetzt;
+    const { durch, stand } = funkBremse(connection.funk, this.funkUhr());
+    connection.funk = stand;
+    if (!durch) return;
 
     const party = this.runtime.get(message.tableId);
-    if (!party || party.gameId !== 'kart') return;
+    // BroLegends nimmt denselben Kanal (Welt des Gastgebers, Eingaben des Gasts); jedes Spiel hat seine Obergrenze.
+    if (!party || (party.gameId !== 'kart' && party.gameId !== 'brolegends')) return;
+    if (message.d.length > (party.gameId === 'kart' ? KARTFUNK_WERTE : BROLEGENDS_WERTE)) return;
     const seat = this.runtime.seatOf(party, connection.accountId);
     if (seat === null) return;
 
@@ -1031,8 +1102,14 @@ export class Gateway {
       zeit: message.zeit,
       d: message.d,
       ...(message.e ? { e: message.e } : {}),
+      ...(message.l === undefined ? {} : { l: message.l }),
     };
-    // Einmal serialisieren statt je Empfaenger: Bei acht Geraeten sind das 15 Nachrichten je Sekunde und Geraet.
+    // Das Echo geht nur an den Absender zurueck, sofort und ohne Umweg: Es misst die Strecke Geraet ↔ Server.
+    if (message.echo !== undefined) {
+      const echo: KartechoMessage = { v: ENVELOPE_VERSION, game: party.gameId, type: 'kartecho', tableId: message.tableId, echo: message.echo };
+      send(connection.socket, echo);
+    }
+    // Einmal serialisieren statt je Empfaenger: Bei acht Geraeten sind das 30 Nachrichten je Sekunde und Geraet.
     const text = JSON.stringify(nachricht);
     for (const ziel of this.byTable.get(message.tableId) ?? []) {
       if (ziel !== connection && ziel.socket.readyState === ziel.socket.OPEN) ziel.socket.send(text);
@@ -1171,7 +1248,7 @@ export class Gateway {
     config: Record<string, unknown>,
   ): Promise<void> {
     const regeln = connection.ausApp
-      ? appRegeln((await tableWithSeats(this.db, tableId)).table.gameId, config, this.appInhalt)
+      ? appRegeln((await tableWithSeats(this.db, tableId)).table.gameId, config)
       : config;
     await setzeTischregeln(this.db, tableId, regeln, connection.accountId);
     await this.broadcast(tableId);
@@ -1403,6 +1480,9 @@ export class Gateway {
             standings: this.runtime.standings(party),
             seats,
             trophies: party.awards,
+            gewertet: party.gewertet,
+            kisten: party.kisten,
+            cupPokale: party.cupPokale,
           }
         : null;
       return {

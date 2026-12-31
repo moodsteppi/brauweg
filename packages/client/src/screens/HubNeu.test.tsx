@@ -1,6 +1,6 @@
 import { probeTagesmarkt } from './probe-tagesmarkt';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * Das neue Hub („Nachtblau & Gold", 26.09.2026), gerendert hinter dem Schalter.
@@ -121,7 +121,7 @@ const me: Me = probeKonto({
   activeTable: { tableId: 't1', gameId: 'doppelkopf', status: 'running', paused: false, visibility: 'public', maxRounds: 8, seats: 4 },
 });
 
-async function zeige(konto: Me = me): Promise<{
+async function zeige(konto: Me = me, meAntwort: Me | Promise<Me> = konto): Promise<{
   onPick: ReturnType<typeof vi.fn>;
   onResume: ReturnType<typeof vi.fn>;
   onAvatarChange: ReturnType<typeof vi.fn>;
@@ -129,7 +129,7 @@ async function zeige(konto: Me = me): Promise<{
   const onPick = vi.fn();
   const onResume = vi.fn();
   const onAvatarChange = vi.fn();
-  kontoStand.me = konto;
+  kontoStand.me = meAntwort;
   render(
     <GameSelect
       me={konto}
@@ -151,10 +151,27 @@ function reiter(): HTMLElement {
   return screen.getByRole('navigation', { name: 'Bereiche' });
 }
 
+/*
+ * Die Leiste richtet sich nach der Uhr: Der Cup-Reiter trägt vom 1. bis zum
+ * 7.1.2027 den Zusatz „läuft" und verschwindet am 12.01.2027. Mit der echten
+ * Uhr wurden deshalb am 24.12.2026 um 0 Uhr (dem damals geplanten Start) zwei
+ * Tests auf jedem Zweig rot, ohne dass jemand etwas geändert hatte. Hier
+ * steht die Uhr fest.
+ */
+const TAG_VOR_DEM_CUP = new Date('2026-12-23T12:00:00+01:00');
+const WAEHREND_DES_CUPS = new Date('2027-01-04T12:00:00+01:00');
+
 describe('Neues Hub', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     wegStand.geholt = false;
+    // Nur Date: `findBy…` und die Oberfläche brauchen die echten Zeitgeber.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(TAG_VOR_DEM_CUP);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('holt auf dem Trophäenweg eine Station ab — Truhe geht auf, danach steht dort „Erhalten"', async () => {
@@ -192,8 +209,26 @@ describe('Neues Hub', () => {
     const namen = within(reiter())
       .getAllByRole('button')
       .map((b) => b.textContent);
-    expect(namen).toEqual(['Shop', 'Spiele', 'Start', 'Sammlung', 'Clan']);
+    // Bis zum 11.01.2027 steht der Cup rechts neben Start (screens/Cup.tsx).
+    expect(namen).toEqual(['Shop', 'Spiele', 'Start', 'Cup', 'Sammlung', 'Clan']);
     expect(within(reiter()).getByRole('button', { name: /^Start/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('lässt den Cup-Reiter weg, wenn der Server den Cup nicht kennt', async () => {
+    // Die alte Produktion schickt `cup` in /api/me nicht mit und antwortet auf /api/cup mit 404.
+    vi.setSystemTime(WAEHREND_DES_CUPS);
+    await zeige({ ...me, cup: undefined });
+    const namen = within(reiter())
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+    expect(namen).toEqual(['Shop', 'Spiele', 'Start', 'Sammlung', 'Clan']);
+  });
+
+  it('trägt am Cup-Reiter den Zusatz „läuft", solange der Cup läuft', async () => {
+    vi.setSystemTime(WAEHREND_DES_CUPS);
+    await zeige();
+    const cup = within(reiter()).getByRole('button', { name: 'Cup, läuft gerade' });
+    expect(within(cup).getByText('läuft')).toBeInTheDocument();
   });
 
   it('zieht beim waagerechten Wischen über den Inhalt den Nachbarreiter herein', async () => {
@@ -204,16 +239,17 @@ describe('Neues Hub', () => {
     Object.defineProperty(inhalt, 'clientWidth', { value: 390, configurable: true });
     fireEvent.touchStart(inhalt, { touches: [{ clientX: 300, clientY: 400 }] });
     fireEvent.touchMove(inhalt, { touches: [{ clientX: 60, clientY: 405 }] });
-    // Beim Ziehen liegt die Sammlung schon neben dem Start, nur noch nicht offen.
+    // Beim Ziehen liegt der rechte Nachbar schon neben dem Start, nur noch nicht offen —
+    // am festgestellten Tag der Cup, ab dem 05.01.2027 wieder die Sammlung.
     await act(async () => {});
     const plaetze = [...document.querySelectorAll('.hb-reiterplatz')];
-    const sammlung = plaetze[3]!;
-    expect(sammlung.hasAttribute('inert')).toBe(true);
-    expect(sammlung.querySelector('.hb-seite')!.childElementCount).toBeGreaterThan(0);
+    const nachbar = plaetze[3]!;
+    expect(nachbar.hasAttribute('inert')).toBe(true);
+    expect(nachbar.querySelector('.hb-seite')!.childElementCount).toBeGreaterThan(0);
     fireEvent.touchEnd(inhalt);
     await act(async () => {});
-    expect(within(reiter()).getByRole('button', { name: 'Sammlung' })).toHaveAttribute('aria-current', 'page');
-    expect(sammlung.hasAttribute('inert')).toBe(false);
+    expect(within(reiter()).getByRole('button', { name: 'Cup' })).toHaveAttribute('aria-current', 'page');
+    expect(nachbar.hasAttribute('inert')).toBe(false);
   });
 
   it('zeigt am Start-Reiter, dass unter „Heute" etwas bereitliegt', async () => {
@@ -231,8 +267,104 @@ describe('Neues Hub', () => {
     await zeige();
     fireEvent.click(screen.getByRole('button', { name: 'Belohnungen, 1 bereit' }));
     const titel = await screen.findByRole('heading', { name: /Truhen/ });
-    expect(titel).toHaveFocus();
+    // Warten statt sofort prüfen: Den Fokus setzt ein Effekt in HeuteNeu, und der
+    // läuft NACH dem Zeichnen. `findBy…` kann dazwischen zurückkommen (CI, 23.12.2026).
+    await waitFor(() => expect(titel).toHaveFocus());
     expect(screen.getByRole('button', { name: /Tagestruhe.*öffnen/ })).toBeInTheDocument();
+  });
+
+  it('lässt den Fokus bei den Belohnungen, wenn /api/me erst danach antwortet, und fragt nach dem Schließen', async () => {
+    let antworten: (konto: Me) => void = () => {};
+    await zeige(me, new Promise<Me>((fertig) => { antworten = fertig; }));
+    fireEvent.click(screen.getByRole('button', { name: 'Belohnungen, 1 bereit' }));
+    const titel = await screen.findByRole('heading', { name: /Truhen/ });
+    await waitFor(() => expect(titel).toHaveFocus());
+
+    await act(async () => antworten(me));
+    expect(titel).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Ja, zurück an den Tisch' })).toBeNull();
+
+    // Aufgeschoben, nicht verschluckt.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Ja, zurück an den Tisch' })).toHaveFocus();
+  });
+
+  /*
+   * Bis zum 27.12.2026 hielt nur das Aufgabenblatt die Frage zurück. Über jedem
+   * anderen Spiel oder Blatt ging sie trotzdem auf und riss einen mitten heraus.
+   */
+  const jaZurueck = (): HTMLElement | null => screen.queryByRole('button', { name: 'Ja, zurück an den Tisch' });
+
+  // Browort ist ein eigenes Bündel; auf einem vollen Rechner dauert das Laden länger als die voreingestellte Sekunde.
+  const NACHLADEN = { timeout: 20_000 };
+
+  it('fragt sofort nach dem Tisch, wenn /api/me spät antwortet und nichts offen liegt', async () => {
+    let antworten: (konto: Me) => void = () => {};
+    await zeige(me, new Promise<Me>((fertig) => { antworten = fertig; }));
+    expect(jaZurueck()).toBeNull();
+    await act(async () => antworten(me));
+    expect(jaZurueck()).toHaveFocus();
+  });
+
+  it('reißt nicht aus Browort heraus, wenn /api/me erst danach antwortet, und fragt nach dem Schließen', async () => {
+    let antworten: (konto: Me) => void = () => {};
+    await zeige(me, new Promise<Me>((fertig) => { antworten = fertig; }));
+    fireEvent.click(screen.getByRole('button', { name: /^Browort\./ }));
+    const spiel = await screen.findByRole('dialog', { name: 'Browort' }, NACHLADEN);
+
+    await act(async () => antworten(me));
+    expect(jaZurueck()).toBeNull();
+    expect(spiel).toBeInTheDocument();
+
+    fireEvent.click(within(spiel).getByRole('button', { name: 'Schließen' }));
+    expect(jaZurueck()).toHaveFocus();
+  });
+
+  it('reißt auch beim Wiedereinblenden der App nicht aus Browort; Escape schließt es beim ersten Druck', async () => {
+    await zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Nein, später' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Browort\./ }));
+    await screen.findByRole('dialog', { name: 'Browort' }, NACHLADEN);
+
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(jaZurueck()).toBeNull();
+
+    // Lag das Pop-up unsichtbar darüber, schluckte es den ersten Druck.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Browort' })).toBeNull();
+    expect(jaZurueck()).toHaveFocus();
+  });
+
+  /** Browort offen, danach die App gewechselt: Die Frage nach dem Tisch wartet jetzt dahinter. */
+  const browortMitWartenderFrage = async (): Promise<{ schliessen: () => void; onAvatarChange: ReturnType<typeof vi.fn> }> => {
+    const { onAvatarChange } = await zeige();
+    fireEvent.click(screen.getByRole('button', { name: 'Nein, später' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Browort\./ }));
+    const spiel = await screen.findByRole('dialog', { name: 'Browort' }, NACHLADEN);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    return { schliessen: () => void fireEvent.click(within(spiel).getByRole('button', { name: 'Schließen' })), onAvatarChange };
+  };
+
+  it('sieht nach dem Spiel noch einmal nach: Ist die Runde inzwischen vorbei, verschwindet die Frage', async () => {
+    const { schliessen, onAvatarChange } = await browortMitWartenderFrage();
+    kontoStand.me = { ...me, activeTable: null };
+    schliessen();
+    await act(async () => {});
+    expect(jaZurueck()).toBeNull();
+    expect(screen.queryByRole('region', { name: /Deine Runde/ })).toBeNull();
+    expect(onAvatarChange).toHaveBeenCalled();
+  });
+
+  it('bleibt nach „Nein, später“ weg, auch wenn das erneute Nachsehen erst danach antwortet', async () => {
+    const { schliessen } = await browortMitWartenderFrage();
+    let antworten: (konto: Me) => void = () => {};
+    kontoStand.me = new Promise<Me>((fertig) => { antworten = fertig; });
+    schliessen();
+    expect(jaZurueck()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Nein, später' }));
+    await act(async () => antworten(me));
+    expect(jaZurueck()).toBeNull();
+    expect(screen.getByRole('region', { name: 'Deine Runde: Doppelkopf' })).toBeInTheDocument();
   });
 
   it('führt vom Spielen-Einstieg zur Übersicht, ohne schon ein Spiel zu starten', async () => {

@@ -32,6 +32,7 @@ import { api } from '../../api';
 import { t } from '../../i18n';
 import { tf } from '../../i18n/einsetzen';
 import { Schloss, Wuerfel } from '../../zeichen';
+import { useZeitgeber } from '../../zeitgeber';
 import { motivBildPfad } from './bildpfad';
 
 /** Muss zu GURT_MAX in packages/server/src/sammlung.ts passen. */
@@ -264,7 +265,7 @@ export function SammlungSeite({
      Er kommt beim Gedrueckthalten des Namens und geht beim Loslassen. Vorher
      stand er fest unter dem Namen: dort war er laenger als das, was er
      erklaert, und stand auch fuer die da, die den Schalter laengst kennen. */
-  const halteUhr = useRef<number | null>(null);
+  const { starte, halte } = useZeitgeber();
   /**
    * Nach einem langen Druck darf der Klick den Schalter NICHT umlegen.
    *
@@ -275,23 +276,17 @@ export function SammlungSeite({
   const unterdrueckt = useRef(false);
 
   const haltAn = (): void => {
-    halteUhr.current = window.setTimeout(() => {
-      halteUhr.current = null;
-      setHilfe(true);
-    }, 400);
+    starte('hilfe', 400, () => setHilfe(true));
   };
   const haltAus = (): void => {
-    if (halteUhr.current !== null) {
-      window.clearTimeout(halteUhr.current);
-      halteUhr.current = null;
-    }
+    halte('hilfe');
     if (hilfe) {
       unterdrueckt.current = true;
       // Nur fuer den einen Klick, der jetzt gleich kommt: Bliebe die Sperre
       // stehen, ginge das naechste normale Antippen ins Leere.
-      window.setTimeout(() => {
+      starte('sperre', 350, () => {
         unterdrueckt.current = false;
-      }, 350);
+      });
     }
     setHilfe(false);
   };

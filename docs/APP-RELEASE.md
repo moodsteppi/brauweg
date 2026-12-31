@@ -24,7 +24,7 @@ nach diesem Muster:
 | --- | --- | --- |
 | laufend | Web und App zusammen auf `staging` bauen | alle |
 | Planung | Update-Tag festlegen (was muss bis wann da sein?), Stichtag 2–3 Tage davor, Umfang und nötige Railway-Variablen in die Release-Datei | Robin, Tom |
-| Stichtag | Testvariablen auf staging zurücknehmen (z. B. `UMFANG_KALENDER_HEUTE`); fester Zweig `git push origin <sha>:refs/heads/release/<datum>`; PR `release/<datum>` → `main` anlegen, **nicht mergen**, CI muss grün werden | Claude |
+| Stichtag | Testvariablen auf staging zurücknehmen (z. B. `UMFANG_KALENDER_HEUTE`, `CUP_HEUTE`); fester Zweig `git push origin <sha>:refs/heads/release/<datum>`; PR `release/<datum>` → `main` anlegen, **nicht mergen**, CI muss grün werden | Claude |
 | Stichtag | Build aus genau diesem Commit gegen die Produktion (`werkzeug/app/ios-testflight.sh`, `API_BASE` leer), kurz gegen den Prod-Server ansehen, einreichen mit **manueller Veröffentlichung** | Tom |
 | Stichtag | Android: Der Push auf `release/<datum>` startet „Android-APK" von selbst; das AAB `brauweg-play-<Version>-<Lauf>-<Commit>` in Play hochladen (Test-Track bzw. Produktion mit **verwalteter Veröffentlichung**, 4.12) | Tom |
 | Ablehnung | Korrektur auf den Release-Zweig, neuer Build, neu einreichen | Claude, Tom |
@@ -76,19 +76,26 @@ unverändert**, und nichts davon braucht einen neuen App-Build.
 `app`:
 
 - `spielbar` — wie heute.
-- `bald` — steht mit „Bald"-Marke da, lässt sich nicht starten, ohne Abstimmung.
+- `bald` — steht mit „Bald"-Marke da, lässt sich nicht starten. Abstimmen kann
+  man darüber wie über ein Vorschau-Spiel (`spieleFuer`: jedes sichtbare
+  Bald-Spiel ist abstimmbar), sofern `UMFANG` die Funktion `abstimmung` hat.
 - `aus` — gar nicht zu sehen (nur App).
 
-**Stand (Emile, 13.10.2026; Partykiste seit 21.10. „Bald"):** In der App spielbar **Doppelkopf, Skat,
-Filler (in der App „Farbduell", `APP_NAMEN` in
-`packages/client/src/i18n/index.ts`) und BroChess**; auf „Bald" alle anderen
-(Partykiste, Zauberer, Cambio, Poker, Mememory, Eiland, Feldherr, Tafelrunde, Golf,
-BroCooked); Werwolf in der App `aus`. Die App zeigt die Bald-Spiele
-zugeklappt in einer eigenen Kategorie „Kommt bald" (`SpieleNeu.tsx`). Auf
-der Webseite alles spielbar, BroChess seit #325 auch. **Seit dem 03.12.2026 ist auch Tafelrunde in der App
-spielbar** (im Dezember erst hinter ihrem Kalender-Türchen, `src/kalender.ts`). **Ein Spiel wechselt mit einer
-Zeile und einem Deploy in die App** — die installierten Apps richten sich
-beim nächsten Öffnen danach.
+**Stand 27.12.2026 — maßgeblich ist immer `FREIGABE` selbst**, diese Liste
+ist nur ihre Abschrift. In der App nicht spielbar sind:
+
+- auf „Bald": Mememory, Eiland, Feldherr, BroCooked, Kartrennen und
+  BroLegends;
+- `aus`: Poker (Tom, 27.12.2026, siehe „App jugendfrei, Webseite ab 18") und
+  Werwolf.
+
+Alle anderen Module sind in der App spielbar. Filler heißt dort „Farbduell"
+(`APP_NAMEN` in `packages/client/src/i18n/index.ts`). Der Dezember-Kalender
+(`UMFANG_KALENDER`, `packages/server/src/kalender.ts`) zeigt Spiele in der App
+erst hinter ihrem offenen Türchen; für alles ohne offenes Türchen bleibt
+`UMFANG` in der Produktion die Obergrenze (beides weiter unten). **Ein Spiel
+wechselt mit einer Zeile und einem Deploy in die App** — die installierten
+Apps richten sich beim nächsten Öffnen danach.
 
 Die Sperre greift an jedem Einstieg: Tisch anlegen, Tischliste,
 Mitspielersuche, Beitritt per Kennung und per Code, Code-Vorschau. Wer schon
@@ -100,7 +107,7 @@ Der Shop-Reiter und die Plus-Knöpfe an Münzen und Edelsteinen fehlen in der
 App (`zeigeKaufbares` in `GameSelect.tsx`, seit August). Kein Link zu einem
 Kauf auf der Webseite (Apple 3.1.1).
 
-### In der App: Mit Apple anmelden (nativ), kein Google
+### In der App: Mit Apple anmelden (nativ) und Google (Systemfenster)
 
 Seit Oktober 2026 bietet die iOS-App „Mit Apple anmelden" über den
 Systemdialog an (`apps/ios/Brauweg/AppleAnmeldung.swift`, Client
@@ -112,35 +119,71 @@ Services ID (`APPLE_CLIENT_ID`, Web) die Bundle-ID als `aud` an
 
 Voraussetzungen: die Berechtigung `com.apple.developer.applesignin` (steht in
 beiden `Push-*.entitlements`; die automatische Signierung legt die Fähigkeit
-an der App-ID an). Google gibt es in der App weiter nicht — Google lehnt
-eingebettete WebViews ab. Anmeldung in der App also: Apple, E-Mail + Passwort
-oder als Gast. Ältere App-Builds ohne den Dialog melden ihn nicht
+an der App-ID an). Ältere App-Builds ohne den Dialog melden ihn nicht
 (`BRAUWEG_APP.apple`) und zeigen den Knopf deshalb auch nicht.
 
-### Partykiste: Trinkmodus — und der Rückweg
+**Google** ist seit dem 21.12.2026 in der iOS-Hülle eingebaut
+(`apps/ios/Brauweg/GoogleAnmeldung.swift`, Client `anmeldung/google-nativ.ts`).
+Google lehnt eingebettete WebViews ab, deshalb öffnet die Hülle ein
+Systemfenster (`ASWebAuthenticationSession`, OAuth mit PKCE, ohne Googles
+SDK) und reicht das ID-Token an den Client; der schickt es wie im Web an
+`/api/auth/google`. Der Knopf erscheint in der App nur, wenn **beides**
+stimmt:
 
-In der App **wie auf der Webseite, mit Trinkmodus** (Robins Entscheidung; das
-Risiko bei Apple 1.4.3 ist bekannt). Lehnt Apple deshalb ab, genügt ein
-Deploy mit einer Umgebungsvariablen — kein neuer Build:
+- Der Build meldet die Fähigkeit (`BRAUWEG_APP.google`). Ältere Builds tun
+  das nicht und zeigen weiter nur Apple — hierfür braucht es also einen
+  neuen App-Build.
+- Auf dem Server, mit dem die App spricht, ist die Railway-Variable
+  `GOOGLE_IOS_CLIENT_ID` gesetzt: die Client-ID vom Typ **iOS**, nicht die
+  Web-ID aus `GOOGLE_CLIENT_ID`. Der Server nennt sie der App unter
+  `/api/auth/google/config` (`iosClientId`). Fehlt sie, bleibt der Knopf weg;
+  sie nachzutragen braucht keinen neuen Build. Anlegen:
+  `docs/ANMELDUNG-ANBIETER.md`, Abschnitte 1c und 3.
 
-| Variable | Wirkung (nur für Anfragen aus der App) |
-| --- | --- |
-| `APP_PARTYKISTE_TRINKMODUS=aus` | Tische aus der App zählen Strafpunkte statt Schlucke; an Trinktische der Webseite kommt aus der App niemand. |
-| `APP_PARTYKISTE_HAERTE_MAX=2` | Textschärfe höchstens „pikant". |
-| `APP_PARTYKISTE_HAERTE_MAX=1` | höchstens „harmlos" — nimmt auch alle 16 Kiffer-Einträge heraus (alle stehen auf pikant). |
+Anmeldung in der iOS-App also: Apple, Google (unter diesen Bedingungen),
+E-Mail + Passwort oder als Gast. Die Android-App hat weder den Apple- noch
+den Google-Knopf.
 
-Vorgabe: beide nicht gesetzt = App wie Web. Der Server sagt beim Start eine
-Zeile, wenn der Rückweg aktiv ist.
+### App jugendfrei, Webseite ab 18
+
+Entschieden von Tom am 27.12.2026: Die App soll bei Apple in der Stufe 13+
+bleiben (die frühere 12+ gibt es nicht mehr), die Webseite ist ab 18. Häufiges
+simuliertes Glücksspiel und häufige Alkoholbezüge heben eine App auf 18+,
+deshalb gibt es beides nur auf der Webseite
+(`docs/store/ALTERSFREIGABE.md`).
+
+| | App (iOS, Android) | Webseite (auch PC-Client) |
+| --- | --- | --- |
+| Poker | `aus`, auch hinter Türchen 9 | spielbar |
+| Partykiste | ohne Trinkmodus, nur harmlose Texte | mit Trinkmodus, alle Stufen |
+| Altersabfrage | keine | „Bist du 18 oder älter?" beim ersten Besuch (`alter.ts`, `Altersabfrage.tsx`) |
+
+- **Die Grenze steht im Code** (`APP_JUGENDFREI` in `games/registry.ts`). Die
+  Railway-Variablen `APP_PARTYKISTE_TRINKMODUS` und `APP_PARTYKISTE_HAERTE_MAX`
+  gibt es nicht mehr. Ein Schalter, der die App ohne neue Altersfreigabe
+  lockern kann, wäre eine Falle.
+- **Der Server erzwingt sie an jedem Einstieg:** Tisch anlegen, beitreten
+  (`tischNichtInDerApp`), Suche, Quick-Play und Gruppe. Sitzt ein Gruppenmitglied
+  in der App, spielen alle die jugendfreie Fassung. An einen Trinktisch der
+  Webseite kommt aus der App niemand.
+- **Robins Entscheidung vom 23.09.2026** (Partykiste in der App mit Trinkmodus)
+  ist damit abgelöst.
+- **Reihenfolge in der Produktion:** Die Partykiste hat dort heute kein
+  Türchen. `partykiste` erst als Türchen 24 in `UMFANG_KALENDER` eintragen,
+  **wenn App 1.4 freigegeben und der zugehörige Server in der Produktion ist**.
+  Version 1.3 auf den Geräten hat noch Poker und die Trinkmodus-Schalter.
 
 ### Umfang der Ausgabe: `UMFANG`
 
 Welche Spiele und Funktionen eine Ausgabe überhaupt anbietet — für Webseite
 und App aus **einer** Liste (`packages/server/src/umfang.ts`). Kommagetrennt:
 Spielkennungen der Registry (auch die Vorschau-Spiele ohne Modul wie
-`schafkopf`), die angekündigten Modi `mehrkampf` und `prosubway` und diese
-Funktionen: `kartenmanufaktur`, `browort`, `clanwort`, `lernpfad`,
-`prosubway`, `clankrieg`, `clanchat`, `shop`, `abstimmung`, `profilbild`,
-`figur`, `geburtstag`.
+`schafkopf`), `mehrkampf` (der BroweG-Bock), der angekündigte Modus
+`prosubway` und diese Funktionen (`FUNKTIONEN`): `kartenmanufaktur`, `browort`,
+`clanwort`, `lernpfad`, `prosubway`, `flyingbro`, `brosiedler`, `clankrieg`,
+`clanchat`, `shop`, `abstimmung`, `profilbild`, `figur`, `geburtstag`,
+`startseite-gruppe`, `kisten`. Dazu das Echtzeitspiel `schuhkarton`
+(`ECHTZEITSPIELE`).
 
 **Zeile für die Produktion (Board-Karte b75320d0, 27.10.2026): die Webseite
 zeigt genau den Umfang der App, samt Spielabstimmung.**
@@ -151,29 +194,38 @@ UMFANG=doppelkopf,skat,filler,brochess,kartenmanufaktur,browort,clanwort,lernpfa
 
 Damit **an**:
 
-- die sechs Spiele, die in der App `spielbar` sind — Doppelkopf, Skat, Filler,
-  BroChess, DreckBro und Bauernskat (`FREIGABE` in `registry.ts`; DreckBro
+- acht Spiele, auf Webseite und App `spielbar` — Doppelkopf, Skat, Filler,
+  BroChess, DreckBro, Bauernskat, Mau-Mau und Schwimmen (`FREIGABE` in
+  `registry.ts`; DreckBro
   seit dem 04.11.2026, es löst die Vorschau „Drecksau" ab — wer noch eine
   alte Zeile mit `drecksau` gesetzt hat, sieht das Spiel nicht; Bauernskat
-  seit dem 04.12.2026 für Türchen 23 — die Kennung stand schon als Vorschau
-  in der Zeile, deshalb ändert sich an ihr nichts);
+  seit dem 04.12.2026 für Türchen 23, Mau-Mau und Schwimmen seit dem
+  05.12.2026 — ihre Kennungen standen schon als Vorschau in der Zeile,
+  deshalb ändert sich an ihr nichts);
+- der **BroweG-Bock** (`mehrkampf`): seit dem 28.11.2026 spielbar und keine
+  Abstimmung mehr. Er hat kein eigenes Modul und steht nicht in der
+  Spielliste; seine Kennung schaltet ihn weiter frei;
 - die Solo-Funktionen der App: Kartenmanufaktur, Browort, Clanwort,
   Lernpfad samt Übungsrunde (hängt an `doppelkopf`);
-- die **Spielabstimmung** (`abstimmung`) unter „Kommt bald" mit sieben
-  Titeln: Mehrkampf und die sechs Vorschau-Spiele Schafkopf, Rommé, Mau-Mau,
-  Schwimmen, Backgammon, Phase 10
+- die **Spielabstimmung** (`abstimmung`) unter „Kommt bald" mit vier
+  Titeln, den Vorschau-Spielen Schafkopf, Rommé, Backgammon und Phase 10
   (`docs/APP-ABSTIMMUNG-NAVIGATION.md`). Jeder Titel braucht dafür seine
   eigene Kennung UND `abstimmung`: Ohne seine Kennung fehlt er ganz, ohne
-  `abstimmung` stehen die Vorschau-Spiele ohne Stimme da und der Mehrkampf
-  fehlt (bis zum 27.10.2026 kam er allein mit `abstimmung` mit). Gesperrt
+  `abstimmung` steht er ohne Stimme da. Gesperrt
   wird ohne `abstimmung` die Route `POST /api/games/:gameId/vote`, im Client
   verschwinden Stimmenzahl und „Dafür" (`SpieleNeu.tsx`).
 
 Damit **weg**, auf beiden Plattformen: alle übrigen Spiele — auch als
 „Kommt bald" (Partykiste, Zauberer, Cambio, Poker, Mememory, Eiland,
-Feldherr, Tafelrunde, Golf, BroCooked) und die Vorschau Werwolf —,
-Pro-Subway (Runner und seine Ankündigung), Clankrieg und Clan-Chat sowie
-alles, was es in der App nicht gibt:
+Feldherr, Tafelrunde, Golf, BroCooked, BroBluff, Würfelglanz, Pinguin-Kegeln,
+Kartrennen, BroLegends) und die Vorschau Werwolf —, dazu Pro-Subway (Runner
+und seine Ankündigung), Flying Bro, Brosiedler, Schuhkarton, Clankrieg und
+Clan-Chat, die Gruppen-Startseite und das Kisten-Rework. Zwei Einschränkungen:
+Ein offenes Türchen im Dezember-Kalender (nächster Abschnitt) hebt das für
+sein Spiel auf, und das Update vom 07.12.2026 sah vor, `shop`, `kegeln` und
+`brosiedler` anzuhängen (`docs/release/2026-12-07-update.md`). Bro Ice Clash,
+BroTanks und BroRemote hängen gar nicht am `UMFANG`, nur am Kalender. Ebenfalls
+weg ist, was es in der App nicht gibt:
 
 | Funktion | gesperrte Route(n) | Einstieg im Client |
 | --- | --- | --- |
@@ -242,7 +294,8 @@ für iOS. Die weiteren kommen mit dem nächsten Update.)
   eines Spiels. Shop, Clan, Profil und Lernpfad bleiben.
 - **Offenes Türchen:** Das Spiel ist in der App `spielbar`, auch wenn
   `UMFANG` es nicht nennt und `FREIGABE` es dort auf „Bald“ stellt. `aus`
-  in `FREIGABE` (Werwolf) und `nurIos` bleiben.
+  in `FREIGABE` (Poker, Werwolf) und `nurIos` bleiben: Türchen 9 öffnet Poker
+  deshalb nur auf der Webseite.
 - Gesperrt wird im **Server** (`freigabeAuf`, preHandler der Routen,
   Gruppenstart, `/api/tagesmarkt`, `/api/shop`). Der Client blendet nach
   `kalenderFrei` aus `/api/me` aus (`imKalender` in `client/src/umfang.ts`).
@@ -268,15 +321,56 @@ für iOS. Die weiteren kommen mit dem nächsten Update.)
 - Die Startzeile im Log sagt, was gilt:
   `Kalender (10 Tuerchen, nur App, heute Tag 3): 1:golf, 2:cambio, …`.
 
+### BroweGGames-Cup: `CUP_HEUTE`
+
+Neujahrscup vom 1. bis 7.1.2027 (Tom, 27.12.2026; `packages/server/src/cup.ts`,
+Reiter `packages/client/src/screens/Cup.tsx`). Geplant war er als Weihnachtsturnier
+vom 24. bis 31.12.2026; verschoben, weil der Cup zum 24.12. nicht in der Produktion
+war. Damit er zum 1.1. zählt, müssen **App-Version und Prod-Deploy vorher draußen
+sein**. Der Reiter steht bis zum 11.01.2027
+in App und Webseite auf dem Platz von BroRemote (Tom, 20.12.2026: „Cup ersetzt
+BroRemote, nur 5 Tabs“); danach kommt BroRemote zurück. Gewertet wird nach Berliner Datum.
+
+**Wertung** (Tom, 27.12.2026): Je Konto, Cup-Tag und Spiel zählen die drei
+besten Runden, ohne Grenze bei der Zahl der Spiele; der Stand ist die Summe
+über alle Tage. Pokale je Runde: `(2 + 8 · Platzanteil) · Gegnerfaktor ·
+Länge · Boost · (½ ohne menschlichen Gegner)`, gerundet, mindestens 1. Jede
+Runde wird gebucht (`cup_pokal`), ausgewählt wird beim Lesen
+(`cup-dienst.ts`); bei gleich hohen Runden zählt die früher gebuchte, gleiche
+Stände teilen sich den Platz. Die Regeltexte stecken im Client — eine
+App-Version ohne diesen Stand zeigt noch die alten.
+
+`GET /api/cup` liefert unter `cupSpiele` jedes Spiel, das die anfragende
+Plattform starten darf (in der App ohne Poker), mit dem eigenen Tagesstand;
+`GET /api/cup/verlauf` die eigenen Runden, neueste zuerst, geblättert über
+`vor`. Gezählt wird jede abgeschlossene Tischrunde, egal wo gestartet.
+
+- **`CUP_HEUTE=2027-01-01`** stellt den Cup-Tag fest — nach dem Muster von
+  `UMFANG_KALENDER_HEUTE`. **Nur auf staging gesetzt** (seit 20.12.2026), damit
+  man dort schon vor dem 1.1. Pokale sammeln und Boosts ausprobieren kann.
+- **Vor jedem Prod-Release muss sie weg — und auf der Produktion darf sie nie
+  stehen:** Dort verschöbe sie das ganze Turnier. Entfernen in Railway →
+  Projekt „Brauweg-spielen.de" → Umgebung `staging` → Dienst `@brauweg/server`
+  → Variables → `CUP_HEUTE` löschen (danach Deploy). Ohne Variable gilt der
+  echte Tag.
+- Pokale, die auf staging mit dem Testschalter gebucht wurden, tragen den
+  festgestellten Tag und bleiben in der Staging-Datenbank stehen. Die
+  Produktion sieht davon nichts. Pokale mit Dezember-Tagen (aus der Probe vor dem
+  Verschieben) zählen in der Rangliste nicht mehr mit.
+- Der Boost-Plan steht fest in `BOOST_PLAN` (`cup.ts`); `cup.test.ts` prüft,
+  dass jedes geboostete Spiel in App und Web hinter einem offenen Türchen steht.
+
 ### Moderation
 
 - **Melden und Blockieren** gibt es jetzt (Apple 1.2): im fremden Profil (am
   Tisch führt der Tipp auf einen Namen dorthin) und im Wartesaal der
   Partykiste. Meldungen gehen per Mail an alle Testkonten und stehen unter
   `/api/aufsicht/meldungen`.
-- **Clan-Chat und Profilbild-Hochladen sind in der App aus**, bis jemand die
-  Meldungen abarbeitet und es einen Filter gibt. Auf der Webseite bleibt
-  beides.
+- **Clan-Chat und Profilbild-Hochladen sollen in der App aus sein**, bis jemand
+  die Meldungen abarbeitet und es einen Filter gibt. Beim Profilbild sperrt der
+  Client das (`inApp` in `GameSelect.tsx`). **Beim Clan-Chat hängt es seit dem
+  05.12.2026 nur noch am `UMFANG`** (`mitChat` in `Clan.tsx`): Mit `clanchat` in
+  der Zeile gäbe es ihn auch in der App.
 
 ### Konto löschen (Apple 5.1.1(v))
 
@@ -362,44 +456,23 @@ Anderer Server oder Push an: `API_BASE=…` bzw. `PUSH=YES` in `ios-lokal.env`.
 - Demo-Konto: eine eigene Adresse, bestätigt, Passwort. Dazu: „Oder ‚Als Gast
   spielen' auf dem Anmeldeschirm."
 - „Die App braucht eine Internetverbindung. Freie Plätze am Tisch lassen sich
-  mit Bots füllen — Doppelkopf: Tisch anlegen, ‚Mit Bots auffüllen'. Die
-  Partykiste braucht 4 Plätze; Bots zählen mit."
+  mit Bots füllen — Doppelkopf: Tisch anlegen, ‚Mit Bots auffüllen'."
+  (Zur Partykiste gehört ab 1.4 ein eigener Absatz hinein, dass es in der App
+  keinen Trinkmodus gibt: `docs/store/PRUEFHINWEISE.md`.)
 - „Es gibt keine Käufe. Münzen und Edelsteine sind Spielwährung ohne
-  Echtgeld-Wert; Poker (noch nicht freigegeben) wird mit Spielgeld gespielt."
+  Echtgeld-Wert." (Kein Wort zu Poker: Das gibt es in der App seit dem
+  27.12.2026 nicht mehr.)
 - „Konto löschen: Profil-Tab ganz unten. Melden/Blockieren: Tipp auf einen
   Spielernamen am Tisch → Profil."
 
-**Altersfreigabe — vorgeschlagene Antworten.** Apple hat die Stufen
-2025/26 umgestellt (4+, 9+, 13+, 16+, 18+ statt 17+); **die Stufe rechnet Apple
-selbst aus den Antworten**, und die genaue Zuordnung ist hier nicht
-nachgeprüft. Ehrlich beantwortet:
+**Altersfreigabe:** Die Antworten für Apples Fragebogen samt Begründung und
+erwarteter Stufe stehen in `docs/store/ALTERSFREIGABE.md`, nur dort. Dort
+steht auch, wann sie neu gegeben werden müssen, etwa wenn ein weiteres Spiel
+in der App spielbar wird.
 
-| Frage | Antwort | Warum |
-| --- | --- | --- |
-| Alkohol, Tabak, Drogen (Bezüge) | **häufig/intensiv** | Trinkmodus der Partykiste, Kiffer-Sprüche |
-| Simuliertes Glücksspiel | **selten/mild** (heute), **häufig**, sobald Poker freigegeben ist | Poker mit Spielgeld, Truhen mit Münzspannen |
-| Grober Humor / derbe Inhalte | **häufig/intensiv** | Partykiste Stufe „derb" |
-| Sexuelle Anspielungen | **selten/mild** | einzelne „pikant"-Einträge — vor dem Ausfüllen stichprobenartig lesen |
-| Nutzerinhalte / Kontakt zu Fremden | **ja** | Spielernamen, Clan-Namen, öffentliche Tische (Chat in der App aus) |
-| Echtgeld-Glücksspiel, Wettbewerbe um Geld | **nein** | |
-| Lootboxen gegen Geld | **nein** | Truhen gibt es nur gegen Spielwährung, Käufe fehlen |
-
-**Erwartung: 18+** (früher 17+), mindestens 16+. Mit
-`APP_PARTYKISTE_TRINKMODUS=aus` und `HAERTE_MAX=1` wären die ersten beiden
-Zeilen deutlich milder — dann müsste die Freigabe neu beantwortet werden.
-
-**App-Datenschutz („Nutrition Labels") — was die App wirklich erhebt:**
-
-| Datenart | Erhoben? | Mit Person verknüpft | Zweck | Tracking |
-| --- | --- | --- | --- | --- |
-| E-Mail-Adresse | ja (nicht bei Gästen) | ja | App-Funktion (Anmeldung, Mails) | nein |
-| Name (Anzeigename) | ja | ja | App-Funktion | nein |
-| Geburtsdatum (unter „Sonstige Kontaktdaten"/„Sonstiges") | ja | ja | App-Funktion (Altersgrenze, Geburtstagsgeschenk) | nein |
-| Nutzerinhalte: Fotos | nur über die Webseite (Upload in der App aus) | ja | App-Funktion (Profilbild) | nein |
-| Nutzerinhalte: Sonstiges | ja (Clan-Name, Meldetexte) | ja | App-Funktion | nein |
-| Gameplay-Inhalte / Produktinteraktion | ja (Partien, Statistik, Trophäen) | ja | App-Funktion | nein |
-| Kennungen (Nutzer-ID) | ja | ja | App-Funktion | nein |
-| Diagnose | **nein** in der App (Feldherr-Mitschnitte gibt es nur für Feldherr, dort „bald"; das Feedback-Widget nur auf Staging) | | | |
+**App-Datenschutz („Nutrition Labels"):** Was die App erhebt und was in App
+Store Connect anzukreuzen ist, steht in `docs/store/DATENSCHUTZ-ANGABEN.md`,
+nur dort.
 
 Kein Werbe-SDK, keine Analyse von Dritten, **kein Tracking**. Die
 Datenschutz-Adresse `https://www.brauweg-spielen.de/rechtliches/datenschutz.html`
@@ -413,7 +486,7 @@ muss vor der Einreichung ausgefüllt sein (rote Lücken, siehe `APPSTORE.md`).
 
 GitHub → Actions → **„Android-APK" → Run workflow**. Nach ~10 Minuten liegt
 unter dem Lauf das Artefakt `brauweg-test-<N>` mit `app-debug.apk`. Die APK
-heißt „Brauweg Test", spricht mit **Staging** und lässt sich neben der
+heißt „BroweGGames Test", spricht mit **Staging** und lässt sich neben der
 Store-Fassung installieren (am Handy „Installation aus unbekannten Quellen"
 erlauben). Von Hand — und seit dem 05.12.2026 zusätzlich von selbst bei
 jedem Push auf `release/**` (Release-Takt, Abschnitt 0); auf `staging` nicht,
@@ -441,7 +514,9 @@ brauchbar ist.
 1. **Konto:** play.google.com/console, privates Konto, **25 $ einmalig**,
    Identitätsprüfung mit Ausweis (dauert Tage). Wer das Konto hält,
    entscheiden Robin/Tom.
-2. **App anlegen:** Name „Brauweg", Standardsprache Deutsch, **Spiel**,
+2. **App anlegen:** Name „BroweGGames" (so heißt die App im Bau, `app_name`
+   in `app/build.gradle.kts`, und im App Store — bis zum 07.12.2026 stand hier
+   noch „Brauweg"), Standardsprache Deutsch, **Spiel**,
    kostenlos. Erklärungen: keine Werbung, Zielgruppe **18+** (dann greifen die
    Familien-Regeln nicht).
 3. **Signierschlüssel (Upload-Schlüssel) erzeugen — einmal, sicher aufbewahren:**
@@ -544,25 +619,28 @@ Gleiche Wahrheit wie bei Apple (Abschnitt 3.4): erhoben werden E-Mail,
 Anzeigename, Geburtsdatum, Nutzer-ID, Spielverlauf, Nutzerinhalte
 (Clan-Name, Meldungen); **nichts wird geteilt**, nichts dient Werbung;
 Übertragung verschlüsselt (HTTPS); **Löschung auf Anfrage in der App möglich**
-(Profil-Tab) — dazu eine Lösch-URL, falls Play sie verlangt:
-`https://www.brauweg-spielen.de` (Löschen im Profil; eine eigene Seite dafür
-gibt es noch nicht, siehe Offene Punkte). Keine Sicherung des App-Speichers
-(`allowBackup=false`).
+(Profil-Tab) und ohne App über die Lösch-URL
+`https://www.brauweg-spielen.de/konto-loeschen`. Keine Sicherung des
+App-Speichers (`allowBackup=false`).
 
 ### 4.5 IARC-Fragebogen (Inhaltsbewertung)
 
-Auch hier: die ausführliche Fassung in `docs/store/`.
-
-Dieselben Antworten wie bei Apple: Alkoholbezüge (Trinkspiel) **ja**,
-Drogenbezüge **ja** (Kiffer-Sprüche), derbe Sprache **ja**, simuliertes
-Glücksspiel **ja**, Nutzerinteraktion **ja** (Mehrspieler, Namen), Käufe
-**nein**, Echtgeld **nein**. Ergebnis voraussichtlich USK 16/18 bzw. PEGI 16/18.
+Die Antworten stehen in `docs/store/ALTERSFREIGABE.md`, Abschnitt „IARC
+(Google Play ‚Inhaltsbewertung')", nur dort.
 
 ### 4.6 Upload-Schlüssel erzeugen und in die CI legen (Robin, einmal)
 
 Den Schlüssel erzeugt **ein Mensch** auf seinem eigenen Rechner — nicht die
 CI, nicht eine Claude-Sitzung. Er darf nie in einem Chat, einem Commit,
 einem PR-Text oder einem Log stehen.
+
+**Der kurze Weg (seit dem 07.12.2026):**
+`bash apps/android/werkzeug/upload-schluessel.sh` geht die Schritte 1–4
+unten der Reihe nach: Es sucht ein `keytool`, erzeugt den Schlüsselbund
+außerhalb jedes Repos (Vorgabe `~/Broweg/schluessel/android/`), überschreibt
+nie einen vorhandenen und legt auf Nachfrage die vier Secrets an. Das
+Passwort sieht das Skript nicht — `keytool` und `gh` fragen es selbst
+verdeckt ab. Die Schritte von Hand stehen darunter, für Rechner ohne Bash.
 
 **1. `keytool` besorgen.** Es gehört zum JDK. Ohne etwas zu installieren:
 das Temurin-JDK 21 als **ZIP** (adoptium.net → „Other platforms" → Windows
@@ -779,8 +857,13 @@ Produktion erst nach den 14 Tagen.
 7. **Push (optional):** Firebase-Projekt (`docs/PUSH.md`), dann die vier
    `ANDROID_FIREBASE_*`-Secrets (4.10) und `FCM_SERVICE_ACCOUNT` auf dem
    Server. Ohne sie läuft die App, fragt aber nie nach Mitteilungen.
-8. **Größe:** Play nimmt für das Basismodul höchstens **200 MB**
-   (komprimiert). Das AAB lag am 05.12.2026 bei **175 MB** — der Lauf
+8. **Größe:** Das AAB lag am 05.12.2026 bei 175 MB, am 07.12.2026 (Lauf 12,
+   `e5244ec5`) bei **191 MB** — die Datei selbst, nicht die Download-Größe,
+   die Play nach dem Hochladen ausrechnet. Die Play-Hilfe
+   „App-Größenbeschränkungen" nennt am 07.12.2026 für das Basismodul
+   **500 MB** komprimierte Download-Größe; die 200 MB, mit denen der Workflow
+   warnt, sind die ältere Grenze. Ob Play das Bundle annimmt, zeigt erst der
+   erste Upload. Der Lauf
    schreibt die Zahl in seine Zusammenfassung und warnt ab 185 MB. Wird es
    knapp: Musik auslagern (`VITE_KLANG_BASIS`, docs/KLANG.md) oder Play Asset
    Delivery.
@@ -818,7 +901,8 @@ alten Android-Version gehen, bis 100 % erreicht sind.
 ### Fertig (in diesem Repo)
 
 - Spiel-Freigabe je Plattform, serverseitig, mit Robins Werten.
-- Rückweg Partykiste ohne Trinkmodus (Umgebungsvariablen, aus).
+- Partykiste in der App fest ohne Trinkmodus und nur harmlos (`APP_JUGENDFREI`,
+  seit 27.12.2026; vorher ein Rückweg über Umgebungsvariablen).
 - Keine Käufe, keine Anbieter-Logins in der App.
 - Profilbilder, Tafelrunde-Link, Rechtstexte funktionieren in der App.
 - Melden/Blockieren; Clan-Chat und Bild-Upload in der App aus.
@@ -833,8 +917,8 @@ alten Android-Version gehen, bis 100 % erreicht sind.
 - iOS-Bauskript für den Mac ohne Kabel.
 - iOS-Hülle `apps/ios` (XcodeGen, Swift, keine Fremdbibliotheken) mit
   Universal Links, Teilen, Haptik, Wach-Halten, Zurück-Wischen, Safari-Blatt
-  für Rechtstexte, Meldung ohne Netz, Privacy Manifest, Push vorbereitet und
-  aus (Abschnitt 7). **Geschrieben, aber noch nie übersetzt** — auf den
+  für Rechtstexte, Meldung ohne Netz, Privacy Manifest, Push seit dem
+  13.10.2026 an (Abschnitt 7). **Geschrieben, aber noch nie übersetzt** — auf den
   Windows-Rechnern gibt es kein Xcode.
 
 ### Tom
@@ -869,10 +953,12 @@ alten Android-Version gehen, bis 100 % erreicht sind.
   Gerät sehen sie erst auf Toms Mac — Reihenfolge und Stolpersteine in 7.4/7.5.
   Das in früheren Fassungen genannte Repo `Brauweg-spiel-ios` hat es nie
   gegeben (Robin, 23.09.2026).
-- **Push („du bist dran")** gebaut und aus (`docs/PUSH.md`): Server
-  (Tabelle `geraet_push`, APNs/FCM-Sender, drei Anlässe), Client, Android-Seite
-  (4.10) und die iOS-Seite der Brücke in `apps/ios` sind fertig. Es fehlen der
-  APNs-Schlüssel aus Toms Konto und ein Firebase-Projekt.
+- **Push („du bist dran")** (`docs/PUSH.md`): Server (Tabelle `geraet_push`,
+  APNs/FCM-Sender, drei Anlässe), Client, Android-Seite (4.10) und die
+  iOS-Seite der Brücke in `apps/ios` sind fertig. In der iOS-Hülle ist Push
+  seit dem 13.10.2026 an (`BRAUWEG_PUSH = YES`); zugestellt wird, sobald der
+  Server den APNs-Schlüssel aus Toms Konto hat, bis dahin schreibt er die
+  Mitteilungen nur ins Log. Android bleibt ohne Firebase-Projekt aus.
 - **Zurück-Taste in den Spielen mit eigenem Menü** (Partykiste, Golf, …):
   Dort blättert sie nicht, die App geht in den Hintergrund. Soll sie im
   Schirm zurückblättern, hängt sich der Schirm selbst mit
@@ -888,8 +974,6 @@ alten Android-Version gehen, bis 100 % erreicht sind.
   Menschen mit Zusage, binnen 24 Stunden zu reagieren — Apple fragt danach.
 - **App-Symbol und Startbild** sind Platzhalter aus dem Web-Symbol (mit
   eingezeichneter Rundung). Eine Bestellung nach `CLAUDE.md` Regel 5 steht aus.
-- **Lösch-Seite fürs Web** (Play verlangt eine URL, unter der man die
-  Löschung auch ohne App anstoßen kann).
 
 ---
 
@@ -910,7 +994,7 @@ dieselben Namen an der Naht zum Client.
 | `Brauweg/HauptController.swift` | Der WKWebView: Navigation, `alert`/`confirm`/`prompt`, Safari-Blatt, Teilen, Zurück-Wischen, Meldung ohne Netz |
 | `Brauweg/Wegweiser.swift` | Welche Adresse wohin darf — nie eine fremde Seite im WebView |
 | `Brauweg/Bruecke.swift`, `Haptik.swift` | Die Brücke `window.BrauwegNativ` |
-| `Brauweg/Mitteilungen.swift` | Push — vorbereitet, aus |
+| `Brauweg/Mitteilungen.swift` | Push, seit dem 13.10.2026 an; meldet auch das Antippen einer Mitteilung |
 | `Brauweg/Fehlerschirm.swift` | „Keine Verbindung" und die Probe gegen `/api/health` |
 | `Brauweg/AppDelegat.swift`, `SzenenDelegat.swift` | Einstieg, Fenster, Universal Links |
 | `Konfiguration/` | `Info.plist`, Berechtigungen `Push-NO`/`Push-YES.entitlements`, `Lokal.xcconfig` (Team-ID, ignoriert) |
@@ -992,22 +1076,25 @@ eigener Schemata (Capacitor fährt mit `capacitor://localhost` denselben Weg),
   geprüft und der Client frisch geladen. Geht das Netz mitten im Spiel weg,
   verbindet sich der Client selbst neu.
 - **Push** (Vertrag: `docs/PUSH.md`, Abschnitt 3): Build-Einstellung
-  `BRAUWEG_PUSH`, Vorgabe `NO` — dann ist `BRAUWEG_APP.push` `false`, und der
-  Client fragt nie. Mit `YES` gilt `Push-YES.entitlements`
+  `BRAUWEG_PUSH`, seit dem 13.10.2026 auf `YES` (`apps/ios/project.yml`). Mit
+  `NO` ist `BRAUWEG_APP.push` `false`, und der Client fragt nie. Mit `YES` gilt `Push-YES.entitlements`
   (`aps-environment`), `push` wird `true`, und zusätzlich zu
   `BrauwegNativ.pushErlauben()` hängt der Rückfall
   `webkit.messageHandlers.pushErlauben` an. Die Systemabfrage kommt erst auf
   diesen Aufruf hin; danach — und nach jedem Laden, ohne neu zu fragen —
   steht `BRAUWEG_APP.pushToken = {plattform: 'ios', token}` (hex) und feuert
   `brauweg:push-token`; `token: null` heißt abgelehnt oder nicht da.
-  Vorne liegende App: kein Banner (kein `UNUserNotificationCenterDelegate`).
+  Vorne liegende App: kein Banner. Der `UNUserNotificationCenterDelegate` in
+  `Mitteilungen.swift` unterdrückt es ausdrücklich (`willPresent` meldet `[]`)
+  und bringt beim Antippen an den Tisch (`didReceive`).
   **APNs-Umgebung:** Ein Bau aus Xcode bekommt ein Sandbox-Token, TestFlight
   und Store ein Produktions-Token — `aps-environment` steht auf
   `development`, und der Export setzt es selbst auf `production`. Fest
   `production` ließe schon das Archiv scheitern (es wird mit dem
   Entwicklerprofil signiert). Der Server muss dazu passen (`APNS_UMGEBUNG`).
-  Vor dem ersten Bau mit Push im Privacy Manifest und in App Store Connect
-  die Geräte-Kennung nachtragen.
+  Die Geräte-Kennung steht im Privacy Manifest (`PrivacyInfo.xcprivacy`,
+  `NSPrivacyCollectedDataTypeDeviceID`); in App Store Connect gehört sie nach
+  `docs/store/DATENSCHUTZ-ANGABEN.md` dazu.
 
 ### 7.4 Der erste Build auf dem Mac
 

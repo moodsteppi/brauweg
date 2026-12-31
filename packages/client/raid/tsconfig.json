@@ -1,0 +1,20 @@
+/*
+ * Typprüfung für den Raid-Client und Battle Royale (`tsc --noEmit -p raid`, läuft im `build` des Clients und damit in der CI).
+ *
+ * Warum es sie gibt: Vite übersetzt ohne Typprüfung, und die tsconfig der App erfasst nur `src/`. Deshalb meldete niemand,
+ * dass `br/haupt.ts` für `aoAn` einen Wahrheitswert statt einer Funktion übergab — Battle Royale blieb vom 20. bis
+ * 22.12.2026 beim Laden stehen.
+ *
+ * Warum eine eigene Datei statt eines Eintrags in `../tsconfig.json`: Die Raid-Quellen kommen aus der Werkstatt und nennen
+ * beim Import die Endung (`./karte.ts`). Das verlangt `allowImportingTsExtensions`, und für die App soll es nicht gelten.
+ */
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    // Ersetzt die Zuordnung der App, denn Raid braucht nur diese eine: dieselbe wie `resolve.alias` in `vite.config.ts`.
+    // Beide zusammen pflegen. Aus der Quelle, weil `client` vor `raid-kern` gebaut wird und dessen `dist` noch fehlt.
+    "paths": { "@brauweg/raid-kern/*": ["../raid-kern/src/*"] }
+  },
+  "include": ["**/*.ts"]
+}

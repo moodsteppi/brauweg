@@ -87,10 +87,13 @@ export function BroChessTable({
   const [meldungAus, setMeldungAus] = useState<string | null>(null);
 
   const verlaufLaenge = view?.view.verlauf?.length ?? 0;
-  // Der neueste Zug bleibt sichtbar — die Liste rollt nach rechts mit.
+  // Der neueste Zug bleibt sichtbar — die Liste rollt nach rechts mit (am PC
+  // steht sie als Spalte neben dem Brett und rollt nach unten).
   useEffect(() => {
     const liste = zugliste.current;
-    if (liste) liste.scrollLeft = liste.scrollWidth;
+    if (!liste) return;
+    liste.scrollLeft = liste.scrollWidth;
+    liste.scrollTop = liste.scrollHeight;
   }, [verlaufLaenge]);
 
   // Am Ende einmal Sieg- oder Niederlagenklang, am Schluessel und nicht an der Sicht.
@@ -173,7 +176,7 @@ export function BroChessTable({
     setVorgemerkt(null);
   };
 
-  const spielerLeiste = (farbe: Farbe): React.JSX.Element => {
+  const spielerLeiste = (farbe: Farbe, platzAmBrett: 'oben' | 'unten'): React.JSX.Element => {
     const sitz = sitzVon(farbe);
     const dran = !sicht.ende && sicht.amZug === farbe;
     const ich = sicht.meineFarbe === farbe;
@@ -182,7 +185,7 @@ export function BroChessTable({
     const gefangen = farbe === 'w' ? sicht.geschlagen.b : sicht.geschlagen.w;
     const vorn = farbe === 'w' ? sicht.vorsprung : -sicht.vorsprung;
     return (
-      <div className={`${stil.leiste}${dran ? ` ${stil.leisteDran}` : ''}`}>
+      <div className={`${stil.leiste}${dran ? ` ${stil.leisteDran}` : ''}`} data-platz={platzAmBrett}>
         <span className={`${stil.leisteBild} ${farbe === 'w' ? stil.leisteBildWeiss : stil.leisteBildSchwarz}`}>
           <img src="/hub/pinguin/pinguin-basis.webp" alt="" />
         </span>
@@ -259,12 +262,16 @@ export function BroChessTable({
             </span>
           )}
           {sicht.chess960 && (
-            <span className={stil.kopfModus} title={t('brochess.chess960.rochade')}>
-              {tf('brochess.kopfModus', {
-                modus: t('brochess.chess960'),
-                regel: tf('brochess.chess960.kopf', { nummer: sicht.chess960.nummer }),
-              })}
-            </span>
+            <>
+              <span className={stil.kopfModus}>
+                {tf('brochess.kopfModus', {
+                  modus: t('brochess.chess960'),
+                  regel: tf('brochess.chess960.kopf', { nummer: sicht.chess960.nummer }),
+                })}
+              </span>
+              {/* Ausgeschrieben statt als title: Am Handy gibt es kein Darueberfahren. */}
+              <span className={stil.kopfRegel}>{t('brochess.chess960.rochade')}</span>
+            </>
           )}
           {sd && (
             <span className={stil.kopfModus} title={regelText(sd.regel).satz}>
@@ -284,7 +291,7 @@ export function BroChessTable({
             {meldung(zeigeMeldung, sicht.meineFarbe, nameVon)}
           </p>
         )}
-        {spielerLeiste(oben)}
+        {spielerLeiste(oben, 'oben')}
         <Brett
           sicht={sicht}
           zuege={zuege}
@@ -296,7 +303,7 @@ export function BroChessTable({
               : undefined
           }
         />
-        {spielerLeiste(unten)}
+        {spielerLeiste(unten, 'unten')}
 
         <ol className={stil.zugliste} ref={zugliste} aria-label={t('brochess.zugliste')}>
           {paare.length === 0 && <li className={stil.zuglisteLeer}>{t('brochess.keinZug')}</li>}

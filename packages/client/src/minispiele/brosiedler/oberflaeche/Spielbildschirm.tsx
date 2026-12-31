@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
+import { wirkendeBoosts } from '../../../kisten/kisten';
 import { Brosiedlerbuehne, type BuehnenHandle, type Tippen } from '../buehne/Buehne';
 import type { Bauvorschau, Feldmarkierung, Reichweite, StrassenVorschau } from '../buehne/welt';
 import { Weltadapter } from '../adapter';
@@ -201,6 +202,23 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
   });
   const adapter = anfang.adapter;
   const [sicht, setSicht] = useState<Sicht>(anfang.sicht);
+  /**
+   * Boost-Karte „Siedler-Eile": Bis zu dieser Wanduhrzeit bauen die eigenen
+   * Werften doppelt so schnell. Der Server kennt keine Bauzeit (er verwahrt
+   * nur Spielstände), also fragt der Bildschirm einmal die Minute nach.
+   */
+  const eileBis = useRef(0);
+  useEffect(() => {
+    const holen = (): void => {
+      void wirkendeBoosts().then((liste) => {
+        const bis = liste.find((b) => b.art === 'siedler-eile')?.bis;
+        eileBis.current = bis ? Date.parse(bis) : 0;
+      });
+    };
+    holen();
+    const uhr = window.setInterval(holen, 60_000);
+    return () => window.clearInterval(uhr);
+  }, []);
   const sichtRef = useRef(sicht);
   sichtRef.current = sicht;
   const buehne = useRef<BuehnenHandle>(null);
@@ -427,7 +445,7 @@ export function Spielbildschirm({ start, einstellungen, zeitraffer = 1, onEinste
       vorher = jetzt;
       const n = taktgeber.current.bild(dt);
       if (n > 0) {
-        kernTakt(stand, n);
+        kernTakt(stand, n, Date.now() < eileBis.current ? ICH : undefined);
         auffrischen();
       }
       adapter.bewege(taktgeber.current.anteil);

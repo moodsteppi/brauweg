@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Aktion, KegelPrivat } from '@brauweg/broremote-kern';
 import { BAHN_HALB, BAHN_LAENGE, KEGEL, type WurfEingabe } from '@brauweg/game-kegeln/bahn';
+import { t } from '../../i18n';
+import { tf, tn } from '../../i18n/einsetzen';
 import { VORGABE, Zielen } from '../../minispiele/kegeln/Zielen';
 import '../../minispiele/kegeln/kegeln.css';
 
@@ -52,14 +54,14 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
   return (
     <div className="kg-controller">
       <div className={`kg-controller-kopf${kegel.amZug ? ' ist-dran' : ''}`} role="status" aria-live="polite">
-        {kegel.phase === 'ende' ? <strong>{kegel.gewonnen ? 'Gewonnen! 🏆' : `Platz ${kegel.platz}`}</strong>
-          : darf ? <strong>Du bist dran!</strong>
-          : kegel.phase === 'rollen' ? <strong>Deine Kugel rollt!</strong>
-          : <strong>{kegel.dran} ist dran</strong>}
-        <span>Durchgang {kegel.durchgang}/{kegel.durchgaenge} · {kegel.punkte} Punkte · Platz {kegel.platz}</span>
+        {kegel.phase === 'ende' ? <strong>{kegel.gewonnen ? t('kegeln.handy.gewonnen') : tf('kegeln.handy.platz', { n: kegel.platz })}</strong>
+          : darf ? <strong>{t('kegeln.handy.dran')}</strong>
+          : kegel.phase === 'rollen' ? <strong>{t('kegeln.handy.rollt')}</strong>
+          : <strong>{tf('kegeln.banner.andere', { name: kegel.dran })}</strong>}
+        <span>{tn('kegeln.handy.stand', kegel.punkte, { durchgang: kegel.durchgang, von: kegel.durchgaenge, platz: kegel.platz })}</span>
       </div>
       <div className="kg-controller-mitte">
-        <svg className="kg-minibahn" viewBox="0 0 100 290" aria-label="Bahn von oben">
+        <svg className="kg-minibahn" viewBox="0 0 100 290" aria-label={t('kegeln.handy.bahn')}>
           <rect x="8" y="2" width="84" height="276" rx="6" fill="#2a1838" />
           <rect x="12" y="6" width="76" height="266" rx="3" fill="#c98e55" />
           {KEGEL.map((k, i) => (
@@ -69,7 +71,7 @@ export function KegelController({ kegel, senden }: { kegel: KegelPrivat; senden:
         </svg>
         <div className="kg-controller-geste">
           <Zielen controller aktiv={darf} vorgabe={e} onAendern={aendern} onWerfen={werfen} />
-          {!darf && <p className="kg-controller-warten">{kegel.phase === 'ende' ? 'Das Spiel ist vorbei. Schau auf den großen Bildschirm.' : kegel.phase === 'rollen' ? 'Schau auf den großen Bildschirm!' : `${kegel.dran} wirft gerade.`}</p>}
+          {!darf && <p className="kg-controller-warten">{kegel.phase === 'ende' ? t('kegeln.handy.vorbei') : kegel.phase === 'rollen' ? t('kegeln.handy.schau') : tf('kegeln.handy.wirft', { name: kegel.dran })}</p>}
         </div>
       </div>
     </div>

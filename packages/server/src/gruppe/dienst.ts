@@ -1,8 +1,17 @@
 /**
  * Die Gruppe der neuen Startseite (Robin, 29.11.2026): Man steht schon im
  * Homescreen mit Freunden zusammen — wie die Lobby großer Spiele, aber
- * hochkant. Wer führt (Krone), wählt den Modus und startet; alle landen am
- * selben Tisch und bleiben danach als Gruppe für das nächste Spiel zusammen.
+ * hochkant. Wer führt (Krone), wählt den Modus; alle landen am selben Tisch
+ * und bleiben danach als Gruppe für das nächste Spiel zusammen.
+ *
+ * **Bereit (Tom, 27.12.2026).** Ab zwei Leuten ist niemand von selbst bereit,
+ * auch wer führt nicht. Sind alle bereit, läuft der Countdown von selbst. Ein
+ * Start-Aufruf von der Führung zählt als deren Bereitschaft — so kommt die App
+ * 1.3, die nur „Spielen“ kennt, weiter an ihren Tisch. Wechselt die Wahl oder
+ * geht jemand, verfallen alle Zusagen. Allein startet „Spielen“ wie bisher.
+ *
+ * **Vorschläge.** Wer nicht führt, kann ein Spiel samt Einstellungen
+ * vorschlagen; gewählt ist es erst, wenn die Führung es übernimmt.
  *
  * **Im Speicher, nicht in der Datenbank.** Eine Gruppe lebt so lange wie die
  * Leute im Hub sind — wie eine Party. Nach einem Neustart des Servers ist man
@@ -35,7 +44,7 @@ import type { GameId } from '@brauweg/game-api';
 import * as s from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { badRequest, conflict, forbidden, notFound, RuleSetInvalidError } from '../errors.js';
-import { requireModule } from '../games/registry.js';
+import { requireModule, type Plattform } from '../games/registry.js';
 import type { PartyRuntime } from '../runtime/party.js';
 import { rundenFuer, rundenWahl, type Vermittlung } from '../suche/vermittlung.js';
 import { listFriendships, relationshipBetween } from '../social/service.js';
@@ -45,6 +54,17 @@ import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 
 /** Wer freie Plätze füllt: Bots, die Mitspielersuche — oder niemand („Nur wir“, nur Freunde am Tisch). */
 export type Auffuellen = 'bots' | 'online' | 'keine';
+/** Teamgröße im Göttingen Raid — dieselben Kennungen wie `modus` in packages/raid-kern (protokoll.ts). */
+export type Teamgroesse = 'solo' | 'duo' | 'trio' | 'squad';
+/**
+ * Spiele mit eigener Seite statt Tisch, die eine Gruppe gemeinsam öffnet. Was hier fehlt, kann die Gruppe
+ * nicht wählen: Sie zeigt dann weiter den Modus dahinter, und der startet auch. So blieb sie bis zum
+ * 26.12.2026 bei der Wahl von Schuhkarton auf Golf stehen.
+ */
+export const GRUPPENZIELE = ['raid', 'schuhkarton'] as const;
+export type Gruppenziel = (typeof GRUPPENZIELE)[number];
+/** Mehr passen dort nicht zusammen; beim Raid teilt sich eine große Gruppe auf mehrere Teams auf. */
+const ZIEL_MAX: Partial<Record<Gruppenziel, number>> = { schuhkarton: 8 };
 export const GRUPPE_MAX = 12;
 /** Gilt als online, wer so lange zuletzt nachgefragt hat. */
 export const ONLINE_MS = 15_000;
@@ -69,10 +89,31 @@ const CODE_LAENGE_GRUPPE = 5;
 export type Emote = 'winken' | 'tanzen' | 'jubeln' | 'lachen' | 'verbeugen' | 'daumen' | 'schneeball';
 export const EMOTES: readonly Emote[] = ['winken', 'tanzen', 'jubeln', 'lachen', 'verbeugen', 'daumen', 'schneeball'];
 
+/** Was ein Mitglied, das nicht führt, gern spielen würde. */
+export interface VorschlagWunsch {
+  /** Spiel der Registry, Arena oder Spiel mit eigener Seite. */
+  readonly spiel: string;
+  readonly art: string | null;
+  readonly config?: unknown;
+  readonly auffuellen?: Auffuellen;
+  readonly sitze?: number;
+  readonly runden?: number;
+  readonly teamgroesse?: Teamgroesse;
+}
+/** Warum eine Übernahme nicht ging — die Sprechblase sagt es. */
+export type VorschlagHindernis = 'gruppeZuGross' | 'spielGesperrt' | 'einstellungen';
+export type Vorschlag = VorschlagWunsch & { readonly nr: number; readonly hindernis?: VorschlagHindernis };
+/** So lange sieht das Mitglied, dass sein Vorschlag abgelehnt wurde. */
+export const ABGELEHNT_MS = 20_000;
+export const HEIM_ARENEN: readonly HeimArena[] = ['ice-clash', 'tanks-online'];
+
 interface Mitglied {
   readonly kontoId: string;
   name: string;
   bereit: boolean;
+  /** Ein Vorschlag je Mitglied, ein neuer ersetzt den alten. */
+  vorschlag?: Vorschlag;
+  abgelehnt?: { nr: number; am: number };
   /** Das letzte Emote mit laufender Nummer — der Client spielt jede neue Nummer einmal ab. */
   emote: { art: Emote; nr: number } | null;
 }
@@ -104,6 +145,16 @@ interface Gruppe {
     runden?: number };
   /** Der zuletzt gestartete Tisch — die Clients der Teilnehmer gehen von selbst hin. */
   tisch: Tisch | null;
+  /**
+   * Spiel mit eigener Seite statt Tisch (Göttingen Raid, Schuhkarton): gewählt
+   * (`ziel`) und gestartet (`ausflug`) — die Clients aller Mitglieder gehen
+   * dann mit der Gruppenkennung dorthin und landen im selben Team oder Raum (12.12.2026).
+   */
+  ziel?: Gruppenziel;
+  /** Teamgröße des Raids (Robin, 20.12.2026: Solo/Duo/Trio/Squad im Modus-Blatt, nicht im Raid selbst). */
+  teamgroesse?: Teamgroesse;
+  /** `teilnehmer`: wer beim Start dabei war und jetzt auf der Spielseite ist, siehe `amGruppentisch`. */
+  ausflug?: { ziel: Gruppenziel; nr: number; am: number; teilnehmer: readonly string[]; teamgroesse?: Teamgroesse };
   arena?: HeimArena;
   arenaSucheSeit?: number;
   arenaStart?: { spiel: HeimArena; am: number; sitze: Map<string, ArenaSitz> };
@@ -111,6 +162,8 @@ interface Gruppe {
   /** Ein Start läuft: ein zweiter (Doppeltipp, zweites Gerät) wird abgewiesen. */
   startet: boolean;
   countdown?: { bis: number; auffuellen: Auffuellen; name: string };
+  /** Die Führung hat schon „Start“ gesagt, es fehlen noch Zusagen: so wird dann gestartet. */
+  startWunsch?: { auffuellen: Auffuellen; name: string };
   startFehler?: string;
   /**
    * Die Gruppe sucht gerade gemeinsam Mitspieler (freie Plätze online
@@ -143,15 +196,23 @@ export interface GruppenSicht {
     skin: string | null;
     /** Getragenes Zubehör (Hut, Brille, Oberteil) — siehe `ZUBEHOER_PLAETZE`. */
     zubehoer: readonly string[];
+    vorschlag?: Vorschlag;
   }[];
+  /** Nur beim Betroffenen: Die Führung hat den Vorschlag mit dieser Nummer abgelehnt. */
+  readonly vorschlagAbgelehnt?: number;
   readonly modus: Gruppe['modus'];
   readonly arena?: HeimArena;
   readonly arenaSitz?: ArenaSitz & { spiel: HeimArena };
   readonly countdownRest: number | null;
   readonly startFehler?: string;
   readonly tisch: { id: string; gameId: GameId; nr: number; teilnehmer: readonly string[] } | null;
+  /** Gewähltes Spiel mit eigener Seite (statt `modus`), und der Start dorthin (`nr` neu = alle gehen hin). */
+  readonly ziel?: Gruppenziel;
+  readonly teamgroesse?: Teamgroesse;
+  readonly ausflug?: { ziel: Gruppenziel; nr: number; teamgroesse?: Teamgroesse };
   /** Läuft eine gemeinsame Suche: wie lange noch, wie viele (mit Fremden) im Fenster. */
-  readonly suche: { gameId: GameId | HeimArena; restMs: number; suchende: number } | null;
+  /** `config`: der Regelsatz des Suchfensters (Suchstand in schlange.ts) — das Kartrennen lädt daraus die Strecke vor. */
+  readonly suche: { gameId: GameId | HeimArena; restMs: number; suchende: number; config?: unknown } | null;
 }
 
 export interface FreundStand {
@@ -202,7 +263,7 @@ export function aussehenAus(zeilen: readonly { slot: string | null; itemId: stri
 
 export interface Abruf {
   readonly gruppe: GruppenSicht | null;
-  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId | HeimArena }[];
+  readonly einladungen: readonly { id: string; von: { id: string; name: string; skin: string | null }; groesse: number; modus: GameId | HeimArena | Gruppenziel }[];
   readonly freunde: readonly FreundStand[];
   /**
    * Die Mitglieder des eigenen Clans, die (noch) keine Freunde sind — Robin,
@@ -220,6 +281,12 @@ export interface GruppenOptionen {
   readonly jetzt?: () => number;
   /** Die Mitspielersuche — ohne sie gibt es nur „freie Plätze: Bots“. */
   readonly vermittlung?: Vermittlung;
+  /**
+   * Der Regelsatz, mit dem diese Gruppe wirklich startet — gefragt mit allen
+   * Konten, weil in einer Gruppe App und Webseite zusammen sitzen und die App
+   * jugendfrei ist. Wirft, wenn das Spiel fuer eines der Konten nicht geht.
+   */
+  readonly regelnFuer?: (spiel: GameId, config: unknown, kontoIds: readonly string[]) => unknown;
 }
 
 export class GruppenDienst {
@@ -234,6 +301,8 @@ export class GruppenDienst {
    * gekaufter Skin ist nach höchstens einem Takt bei allen zu sehen.
    */
   private readonly skins = new Map<string, string | null>();
+  /** Plattform je Konto — für die Frage, ob ein vorgeschlagenes Spiel bei allen läuft. */
+  private readonly plattformen = new Map<string, Plattform>();
   /** Getragenes Zubehör je Konto, gemerkt wie `skins` (`merkeSkin`). */
   private readonly zubehoer = new Map<string, readonly string[]>();
   private einladungen: Einladung[] = [];
@@ -263,7 +332,13 @@ export class GruppenDienst {
     const listen = await listFriendships(this.db, kontoId);
     const freundIds = new Set(listen.friends.map((f) => f.id));
     const clan = await this.clanVon(kontoId);
-    const clanFremde = (clan?.mitglieder ?? []).filter((m) => !freundIds.has(m.id));
+    // Namen der anderen frisch vom Konto: Ein Admin mit Tarnname (tarnname.ts) tauscht seinen Namen am Konto,
+    // und die Lobby seiner Freunde soll ihn sofort tragen (Robin, 12.12.2026). Gemerkt waren sonst der Name beim
+    // Beitritt (bis er selbst wieder abfragt), der in der Einladung und 30 s lang die Clan-Liste.
+    const einladend = this.einladungen.filter((e) => e.an === kontoId).map((e) => e.von);
+    const frisch = await this.namenVon([...(gruppe?.mitglieder.map((m) => m.kontoId) ?? []), ...einladend, ...(clan?.mitglieder.map((m) => m.id) ?? [])]);
+    for (const m of gruppe?.mitglieder ?? []) m.name = frisch.get(m.kontoId) ?? m.name;
+    const clanFremde = (clan?.mitglieder ?? []).filter((m) => !freundIds.has(m.id)).map((m) => ({ id: m.id, name: frisch.get(m.id) ?? m.name }));
     const aussehenVon = await this.aussehenAusDb([...freundIds, ...clanFremde.map((m) => m.id)]);
     const stand = (p: { id: string; name: string }): FreundStand => {
       const ihre = this.gruppeVonKonto(p.id);
@@ -285,7 +360,7 @@ export class GruppenDienst {
       .filter((e) => e.an === kontoId && this.gruppen.has(e.gruppeId) && e.gruppeId !== gruppe?.id)
       .map((e) => {
         const g = this.gruppen.get(e.gruppeId)!;
-        return { id: e.id, von: { id: e.von, name: e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.arena ?? g.modus.spiel };
+        return { id: e.id, von: { id: e.von, name: frisch.get(e.von) ?? e.vonName, skin: this.skins.get(e.von) ?? null }, groesse: g.mitglieder.length, modus: g.ziel ?? g.arena ?? g.modus.spiel };
       });
 
     return {
@@ -302,6 +377,14 @@ export class GruppenDienst {
    * frisch gelesen — wer austritt, sieht die alte Liste keinen Takt länger (codex).
    */
   private readonly clanMerker = new Map<string, { bis: number; mitglieder: { id: string; name: string }[] }>();
+
+  /** Anzeigenamen je Konto, wie sie gerade am Konto stehen (also auch ein eingeschalteter Tarnname). */
+  private async namenVon(ids: readonly string[]): Promise<Map<string, string>> {
+    const eindeutig = [...new Set(ids)];
+    if (eindeutig.length === 0) return new Map();
+    const zeilen = await this.db.select({ id: s.account.id, name: s.account.displayName }).from(s.account).where(inArray(s.account.id, eindeutig));
+    return new Map(zeilen.map((z) => [z.id, z.name]));
+  }
 
   /** Der (erste) Clan eines Kontos mit allen anderen Mitgliedern — oder null. */
   private async clanVon(kontoId: string): Promise<{ name: string; mitglieder: { id: string; name: string }[] } | null> {
@@ -397,12 +480,128 @@ export class GruppenDienst {
     if (gruppe) this.entferne(gruppe, kontoId);
   }
 
-  bereit(kontoId: string, bereit: boolean): GruppenSicht {
+  async bereit(kontoId: string, bereit: boolean): Promise<GruppenSicht> {
     this.lebt(kontoId);
     const gruppe = this.pflicht(kontoId);
+    // Ein abgelaufener Countdown startet zuerst — ein spätes „doch nicht“ hält nichts mehr auf.
+    await this.countdownWeiter(gruppe);
     const m = gruppe.mitglieder.find((x) => x.kontoId === kontoId)!;
     m.bereit = bereit;
+    if (!bereit) {
+      // Wer zurücknimmt, hält den Countdown an; die anderen bleiben bereit.
+      delete gruppe.countdown;
+      if (gruppe.fuehrt === kontoId) delete gruppe.startWunsch;
+    } else this.startWennAlleBereit(gruppe);
     return this.sicht(gruppe, kontoId);
+  }
+
+  private alleBereit(gruppe: Gruppe): boolean {
+    return gruppe.mitglieder.every((m) => m.bereit);
+  }
+
+  /** Alle zugesagt: Der Countdown läuft von selbst an, abbrechbar. */
+  private startWennAlleBereit(gruppe: Gruppe): void {
+    if (gruppe.mitglieder.length < 2 || !this.alleBereit(gruppe)) return;
+    if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) return;
+    const fuehrung = gruppe.mitglieder.find((m) => m.kontoId === gruppe.fuehrt)!;
+    this.countdownStarten(gruppe, gruppe.startWunsch ?? { auffuellen: gruppe.modus.auffuellen ?? 'online', name: fuehrung.name });
+  }
+
+  private countdownStarten(gruppe: Gruppe, wunsch: { auffuellen: Auffuellen; name: string }): void {
+    const countdown = { bis: this.jetzt() + 5000, ...wunsch };
+    gruppe.countdown = countdown;
+    delete gruppe.startFehler;
+    setTimeout(() => {
+      if (gruppe.countdown === countdown) void this.countdownWeiter(gruppe);
+    }, 5000).unref();
+  }
+
+  /** Alle Zusagen verfallen — nach einem Wechsel, wenn jemand geht und nach dem Start. */
+  private verwerfeBereitschaft(gruppe: Gruppe): void {
+    for (const m of gruppe.mitglieder) m.bereit = false;
+    delete gruppe.startWunsch;
+    delete gruppe.countdown;
+  }
+
+  /** Die Runde ist unterwegs: Zusagen und Vorschläge haben sich erledigt. */
+  private rundeGestartet(gruppe: Gruppe): void {
+    this.verwerfeBereitschaft(gruppe);
+    for (const m of gruppe.mitglieder) {
+      delete m.vorschlag;
+      delete m.abgelehnt;
+    }
+  }
+
+  /** Was gerade gewählt ist, als Zeichenkette — ändert es sich, verfallen die Zusagen. */
+  private wahlVon(gruppe: Gruppe): string {
+    if (gruppe.ziel) return stabil([gruppe.ziel, gruppe.teamgroesse]);
+    if (gruppe.arena) return stabil([gruppe.arena, gruppe.modus.auffuellen]);
+    return stabil(gruppe.modus);
+  }
+
+  // Vorschläge -------------------------------------------------------------
+
+  vorschlagen(kontoId: string, wunsch: VorschlagWunsch): GruppenSicht {
+    this.lebt(kontoId);
+    const gruppe = this.pflicht(kontoId);
+    // Wer führt, wählt direkt — ein eigener Vorschlag wäre nur ein Umweg.
+    if (gruppe.fuehrt === kontoId) throw badRequest('fuehrungWaehltSelbst');
+    if (!(GRUPPENZIELE as readonly string[]).includes(wunsch.spiel) && !(HEIM_ARENEN as readonly string[]).includes(wunsch.spiel)) requireModule(wunsch.spiel as GameId);
+    const m = gruppe.mitglieder.find((x) => x.kontoId === kontoId)!;
+    gruppe.zaehler += 1;
+    m.vorschlag = { ...wunsch, nr: gruppe.zaehler };
+    delete m.abgelehnt;
+    return this.sicht(gruppe, kontoId);
+  }
+
+  vorschlagZuruecknehmen(kontoId: string): GruppenSicht {
+    this.lebt(kontoId);
+    const gruppe = this.pflicht(kontoId);
+    delete gruppe.mitglieder.find((x) => x.kontoId === kontoId)!.vorschlag;
+    return this.sicht(gruppe, kontoId);
+  }
+
+  vorschlagAblehnen(kontoId: string, von: string, nr: number): GruppenSicht {
+    const { gruppe, m } = this.offenerVorschlag(kontoId, von, nr);
+    delete m.vorschlag;
+    m.abgelehnt = { nr, am: this.jetzt() };
+    return this.sicht(gruppe, kontoId);
+  }
+
+  /**
+   * Die Führung übernimmt — über dieselben Wege wie ihre eigene Wahl, mit
+   * denselben Prüfungen. `kann` sagt je Mitglied, ob das Spiel auf seiner
+   * Plattform läuft; geht es nicht, bleibt der Vorschlag mit Begründung stehen.
+   */
+  vorschlagUebernehmen(kontoId: string, name: string, von: string, nr: number, kann: (spiel: string, plattform: Plattform) => boolean): GruppenSicht {
+    const { gruppe, m, v } = this.offenerVorschlag(kontoId, von, nr);
+    if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
+    const scheitert = (hindernis: VorschlagHindernis): GruppenSicht => {
+      m.vorschlag = { ...v, hindernis };
+      return this.sicht(gruppe, kontoId);
+    };
+    if (!gruppe.mitglieder.every((x) => kann(v.spiel, this.plattformen.get(x.kontoId) ?? 'web'))) return scheitert('spielGesperrt');
+    try {
+      if ((GRUPPENZIELE as readonly string[]).includes(v.spiel)) this.zielWaehlen(kontoId, name, v.spiel as Gruppenziel, false, v.teamgroesse);
+      else if ((HEIM_ARENEN as readonly string[]).includes(v.spiel)) this.arenaWaehlen(kontoId, name, v.spiel as HeimArena, v.auffuellen === 'online' ? 'online' : 'bots');
+      else this.modus(kontoId, name, v.spiel as GameId, v.art, v.config, v.auffuellen, v.sitze, v.runden);
+    } catch (fehler) {
+      return scheitert((fehler as { code?: string }).code === 'gruppeZuGross' ? 'gruppeZuGross' : 'einstellungen');
+    }
+    delete m.vorschlag;
+    // Auch wenn es dasselbe ist wie vorher: Übernommen heißt neu zusagen.
+    this.verwerfeBereitschaft(gruppe);
+    return this.sicht(gruppe, kontoId);
+  }
+
+  private offenerVorschlag(kontoId: string, von: string, nr: number): { gruppe: Gruppe; m: Mitglied; v: Vorschlag } {
+    this.lebt(kontoId);
+    const gruppe = this.pflicht(kontoId);
+    if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
+    const m = gruppe.mitglieder.find((x) => x.kontoId === von);
+    // Die Nummer schützt davor, einen inzwischen ersetzten Vorschlag zu erwischen.
+    if (!m?.vorschlag || m.vorschlag.nr !== nr) throw notFound('vorschlagWeg');
+    return { gruppe, m, v: m.vorschlag };
   }
 
   emote(kontoId: string, art: Emote): GruppenSicht {
@@ -428,9 +627,12 @@ export class GruppenDienst {
       const fehler = modul.validateConfig(config, sitze, rundenFuer(spiel, sitze, config)).filter(p => p.severity === 'error');
       if (fehler.length) throw new RuleSetInvalidError(fehler);
     }
+    const vorher = this.wahlVon(gruppe);
     delete gruppe.arena;
     delete gruppe.arenaStart;
+    delete gruppe.ziel;
     gruppe.modus = { spiel, art, config, auffuellen, ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) };
+    if (this.wahlVon(gruppe) !== vorher) this.verwerfeBereitschaft(gruppe);
     return this.sicht(gruppe, kontoId);
   }
 
@@ -445,15 +647,65 @@ export class GruppenDienst {
    * und Besetzung werden zu Beginn festgeschrieben; ein zweiter Start
    * während des ersten wird abgewiesen.
    */
+  /**
+   * Spiel mit eigener Seite wählen (`los` = gleich starten): Wer führt, wählt;
+   * mit `los` gehen alle Mitglieder hin (Sicht `ausflug`, 60 s gültig).
+   */
+  zielWaehlen(kontoId: string, name: string, ziel: Gruppenziel | null, los: boolean, teamgroesse?: Teamgroesse, mitCountdown = false): GruppenSicht {
+    this.lebt(kontoId);
+    const gruppe = this.eigeneOderNeue(kontoId, name);
+    if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
+    if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
+    const vorher = this.wahlVon(gruppe);
+    if (ziel) {
+      // Einladen geht immer bis zur vollen Gruppe, darum zählt die Größe auch beim Start noch einmal.
+      if (gruppe.mitglieder.length > (ZIEL_MAX[ziel] ?? GRUPPE_MAX)) throw badRequest('gruppeZuGross');
+      gruppe.ziel = ziel;
+      // Teams gibt es nur im Raid. Ohne Angabe bleibt die zuletzt gewählte Größe (ein älterer Client schickt keine mit).
+      if (ziel !== 'raid') delete gruppe.teamgroesse;
+      else if (teamgroesse) gruppe.teamgroesse = teamgroesse;
+      delete gruppe.arena;
+      delete gruppe.arenaStart;
+    } else delete gruppe.ziel;
+    if (this.wahlVon(gruppe) !== vorher) this.verwerfeBereitschaft(gruppe);
+    if (ziel && los) {
+      const wunsch = { auffuellen: gruppe.modus.auffuellen ?? ('online' as const), name };
+      // `los` von der Führung ist ihre Zusage; fehlen noch welche, wartet der Start auf sie.
+      if (gruppe.mitglieder.length > 1) {
+        gruppe.mitglieder.find((m) => m.kontoId === kontoId)!.bereit = true;
+        if (!this.alleBereit(gruppe)) {
+          gruppe.startWunsch = wunsch;
+          return this.sicht(gruppe, kontoId);
+        }
+        if (mitCountdown) {
+          this.countdownStarten(gruppe, wunsch);
+          return this.sicht(gruppe, kontoId);
+        }
+      }
+      this.ausflugStarten(gruppe, ziel);
+    }
+    return this.sicht(gruppe, kontoId);
+  }
+
+  private ausflugStarten(gruppe: Gruppe, ziel: Gruppenziel): void {
+    if (gruppe.mitglieder.length > (ZIEL_MAX[ziel] ?? GRUPPE_MAX)) throw badRequest('gruppeZuGross');
+    gruppe.zaehler += 1;
+    gruppe.ausflug = { ziel, nr: gruppe.zaehler, am: this.jetzt(), teilnehmer: gruppe.mitglieder.map((m) => m.kontoId), ...(gruppe.teamgroesse ? { teamgroesse: gruppe.teamgroesse } : {}) };
+    this.rundeGestartet(gruppe);
+  }
+
   arenaWaehlen(kontoId: string, name: string, spiel: HeimArena, auffuellen: 'bots' | 'online'): GruppenSicht {
     this.lebt(kontoId);
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
     if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) throw conflict('startLaeuft');
     if (gruppe.mitglieder.length > 4) throw badRequest('gruppeZuGross');
+    const vorher = this.wahlVon(gruppe);
     delete gruppe.arenaStart;
+    delete gruppe.ziel;
     gruppe.arena = spiel;
     gruppe.modus.auffuellen = auffuellen;
+    if (this.wahlVon(gruppe) !== vorher) this.verwerfeBereitschaft(gruppe);
     return this.sicht(gruppe, kontoId);
   }
 
@@ -469,27 +721,52 @@ export class GruppenDienst {
     const gruppe = this.eigeneOderNeue(kontoId, name);
     if (gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
     if (gruppe.startet || gruppe.countdown) throw conflict('startLaeuft');
+    const sucheLief = !!gruppe.suche || gruppe.arenaSucheSeit !== undefined;
     // Läuft eine Suche: Ein zweiter Online-Start ist ein Doppeltipp; ein Bot-Start
     // ist „Sofort mit Bots“ — die Suche endet in DIESEM Aufruf, ohne Lücke für ein zweites Gerät.
-    if (gruppe.suche || gruppe.arenaSucheSeit !== undefined) {
+    // Zusagen braucht es dafür keine mehr, beim Suchstart hatten alle zugesagt.
+    if (sucheLief) {
       if (auffuellen === 'online') throw conflict('sucheLaeuft');
       this.sucheBeenden(gruppe);
     }
     if (wahl) {
       requireModule(wahl.spiel);
+      const vorher = this.wahlVon(gruppe);
+      const wechsel = !!gruppe.arena || !!gruppe.ziel || anderesSpiel(gruppe.modus, wahl);
       delete gruppe.arena;
+      delete gruppe.ziel;
       gruppe.modus = { ...wahl, auffuellen };
+      // Gemessen am Wechsel, nicht an `vorher`: Der Client ergänzt beim Start
+      // oft den Regelsatz der Spielart, den der Gruppenstand noch nicht kannte.
+      if (wechsel && this.wahlVon(gruppe) !== vorher) this.verwerfeBereitschaft(gruppe);
     }
+    // Vor dem Warten auf die anderen gefragt, damit ein Spiel, das für jemanden nicht geht, beim Drücken
+    // abgelehnt wird und nicht erst, wenn der Countdown abläuft.
+    if (!gruppe.arena) this.optionen.regelnFuer?.(gruppe.modus.spiel, gruppe.modus.config, gruppe.mitglieder.map((m) => m.kontoId));
+    const wunsch = { auffuellen, name };
+    if (!sucheLief && gruppe.mitglieder.length > 1) {
+      // Der Start-Aufruf der Führung ist ihre Zusage (App 1.3 kennt keine andere).
+      gruppe.mitglieder.find((m) => m.kontoId === kontoId)!.bereit = true;
+      if (!this.alleBereit(gruppe)) {
+        gruppe.startWunsch = wunsch;
+        // Ohne den alten Tisch: Ein Client, der nur auf `tisch` schaut, ginge
+        // sonst zurück an die Runde von vorhin.
+        return { ...this.sicht(gruppe, kontoId), tisch: null };
+      }
+    }
+    if (mitCountdown) {
+      this.countdownStarten(gruppe, wunsch);
+      return this.sicht(gruppe, kontoId);
+    }
+    return this.ausfuehren(gruppe, kontoId, auffuellen);
+  }
+
+  /** Der eigentliche Start — die Zusagen sind geprüft. */
+  private async ausfuehren(gruppe: Gruppe, kontoId: string, auffuellen: Auffuellen): Promise<GruppenSicht> {
     const modus = { ...gruppe.modus };
     const besetzung = gruppe.mitglieder.map((m) => m.kontoId);
-    if (mitCountdown) {
-      const countdown = { bis: this.jetzt() + 5000, auffuellen, name };
-      gruppe.countdown = countdown;
-      delete gruppe.startFehler;
-      setTimeout(() => {
-        if (gruppe.countdown === countdown) void this.countdownWeiter(gruppe);
-      }, 5000).unref();
-      return this.sicht(gruppe, kontoId);
+    if (!gruppe.arena && this.optionen.regelnFuer) {
+      modus.config = this.optionen.regelnFuer(modus.spiel, modus.config, besetzung);
     }
     if (gruppe.arena) {
       if (!this.optionen.arenaReservieren) throw conflict('arenaNichtVerfuegbar');
@@ -500,6 +777,7 @@ export class GruppenDienst {
       } else {
         this.arenaZuteilen(gruppe.arena, [gruppe]);
       }
+      this.rundeGestartet(gruppe);
       return this.sicht(gruppe, kontoId);
     }
     const modul = requireModule(modus.spiel);
@@ -565,7 +843,7 @@ export class GruppenDienst {
       }
       // Wurde während des Einreihens abgebrochen, stehen die Konten jetzt doch in der Schlange: wieder heraus.
       if (gruppe.suche !== suche) for (const id of besetzung) this.vermittlung.verlaesst(modus.spiel, id);
-      for (const m of gruppe.mitglieder) m.bereit = m.kontoId === gruppe.fuehrt;
+      this.rundeGestartet(gruppe);
       return this.sicht(gruppe, kontoId);
     }
 
@@ -580,6 +858,11 @@ export class GruppenDienst {
         rounds: runden,
         visibility: 'on_request',
         fillWithBots: true,
+        // „Gegen Bots" (auch „Sofort mit Bots" aus der Suche) ist ein
+        // Bot-Tisch: keine Trophäen, schlechtere Kisten (Robin, 07.12.2026).
+        // Nur wenn wirklich ein Bot dazukommt. Vier Freunde an vier Plätzen
+        // spielen eine gewertete Partie, auch wenn der Knopf „Bots" hieß.
+        botTisch: auffuellen === 'bots' && sitze > besetzung.length,
       });
       const teilnehmer = [kontoId];
       for (const id of besetzung) {
@@ -595,7 +878,7 @@ export class GruppenDienst {
       this.runtime.notify(tisch.id);
       gruppe.zaehler += 1;
       gruppe.tisch = { id: tisch.id, gameId: modus.spiel, nr: gruppe.zaehler, teilnehmer, am: this.jetzt() };
-      for (const m of gruppe.mitglieder) m.bereit = m.kontoId === gruppe.fuehrt;
+      this.rundeGestartet(gruppe);
       return this.sicht(gruppe, kontoId);
     } finally {
       gruppe.startet = false;
@@ -607,8 +890,10 @@ export class GruppenDienst {
     if (!start || this.jetzt() < start.bis) return;
     delete gruppe.countdown;
     try {
-      await this.starten(gruppe.fuehrt, start.name, undefined, start.auffuellen);
+      if (gruppe.ziel) this.ausflugStarten(gruppe, gruppe.ziel);
+      else await this.ausfuehren(gruppe, gruppe.fuehrt, start.auffuellen);
     } catch {
+      this.verwerfeBereitschaft(gruppe);
       gruppe.startFehler = 'Der Tisch konnte mit diesen Einstellungen nicht starten.';
     }
   }
@@ -618,6 +903,9 @@ export class GruppenDienst {
     if (!gruppe || gruppe.fuehrt !== kontoId) throw forbidden('nichtFuehrend');
     if (!gruppe.countdown || this.jetzt() >= gruppe.countdown.bis) throw conflict('startLaeuft');
     delete gruppe.countdown;
+    delete gruppe.startWunsch;
+    // Wer abbricht, ist nicht mehr bereit — sonst stünden alle auf „bereit“ und nichts liefe.
+    gruppe.mitglieder.find((m) => m.kontoId === kontoId)!.bereit = false;
     return this.sicht(gruppe, kontoId);
   }
 
@@ -734,6 +1022,10 @@ export class GruppenDienst {
     this.zubehoer.set(kontoId, zubehoer);
   }
 
+  merkePlattform(kontoId: string, plattform: Plattform): void {
+    this.plattformen.set(kontoId, plattform);
+  }
+
   private lebt(kontoId: string): void {
     this.lebenszeichen.set(kontoId, this.jetzt());
   }
@@ -766,7 +1058,7 @@ export class GruppenDienst {
       id: randomUUID(),
       code: this.freierCode(),
       fuehrt: kontoId,
-      mitglieder: [{ kontoId, name, bereit: true, emote: null }],
+      mitglieder: [{ kontoId, name, bereit: false, emote: null }],
       modus: { spiel: 'golf' as GameId, art: null, config: undefined },
       tisch: null,
       zaehler: 0,
@@ -793,9 +1085,10 @@ export class GruppenDienst {
 
   /** Geht einer, führt der Nächste; wer allein übrig bleibt, steht wieder ohne Gruppe da. */
   private entferne(gruppe: Gruppe, kontoId: string): void {
-    delete gruppe.countdown;
     delete gruppe.arenaSucheSeit;
     gruppe.mitglieder = gruppe.mitglieder.filter((m) => m.kontoId !== kontoId);
+    // Die Runde, der alle zugesagt hatten, war eine mit ihm — neu fragen statt loslaufen.
+    this.verwerfeBereitschaft(gruppe);
     // Wer geht, sucht nicht weiter für diese Gruppe — sonst säße er an ihrem Tisch, obwohl er schon woanders ist.
     if (gruppe.suche?.teilnehmer.includes(kontoId)) {
       gruppe.suche.teilnehmer = gruppe.suche.teilnehmer.filter((id) => id !== kontoId);
@@ -813,15 +1106,15 @@ export class GruppenDienst {
     }
     if (gruppe.fuehrt === kontoId) {
       gruppe.fuehrt = gruppe.mitglieder[0]!.kontoId;
-      gruppe.mitglieder[0]!.bereit = true;
+      delete gruppe.mitglieder[0]!.vorschlag;
     }
   }
 
-  /** Sitzt er am Tisch, den die Gruppe gestartet hat, und die Partie ist jung genug? */
+  /** Sitzt er am Tisch oder ist er auf der Spielseite, wohin die Gruppe gestartet ist, und die Partie ist jung genug? */
   private amGruppentisch(gruppe: Gruppe, kontoId: string, jetzt: number): boolean {
     if (gruppe.arenaStart?.sitze.has(kontoId) && jetzt - gruppe.arenaStart.am <= SPIEL_SCHONFRIST_MS) return true;
-    const t = gruppe.tisch;
-    return !!t && t.teilnehmer.includes(kontoId) && jetzt - t.am <= SPIEL_SCHONFRIST_MS;
+    // Auf /raid/ und /schuhkarton fragt niemand nach der Gruppe; ohne das löste sie sich mitten in der Runde auf.
+    return [gruppe.tisch, gruppe.ausflug].some((t) => !!t && t.teilnehmer.includes(kontoId) && jetzt - t.am <= SPIEL_SCHONFRIST_MS);
   }
 
   private aufraeumen(): void {
@@ -840,6 +1133,7 @@ export class GruppenDienst {
         this.lebenszeichen.delete(kontoId);
         this.skins.delete(kontoId);
         this.zubehoer.delete(kontoId);
+        this.plattformen.delete(kontoId);
       }
     }
   }
@@ -869,7 +1163,10 @@ export class GruppenDienst {
         emote: m.emote,
         skin: this.skins.get(m.kontoId) ?? null,
         zubehoer: this.zubehoer.get(m.kontoId) ?? [],
+        ...(m.vorschlag ? { vorschlag: m.vorschlag } : {}),
       })),
+      ...(gruppe.mitglieder.some((m) => m.kontoId === kontoId && m.abgelehnt && this.jetzt() - m.abgelehnt.am < ABGELEHNT_MS)
+        ? { vorschlagAbgelehnt: gruppe.mitglieder.find((m) => m.kontoId === kontoId)!.abgelehnt!.nr } : {}),
       modus: { ...gruppe.modus },
       arena: gruppe.arena,
       ...(gruppe.arenaStart?.sitze.has(kontoId) && this.jetzt() - gruppe.arenaStart.am < 60000
@@ -877,6 +1174,9 @@ export class GruppenDienst {
       countdownRest: gruppe.countdown ? Math.max(0, gruppe.countdown.bis - this.jetzt()) : null,
       startFehler: gruppe.startFehler,
       tisch: gruppe.tisch ? { id: gruppe.tisch.id, gameId: gruppe.tisch.gameId, nr: gruppe.tisch.nr, teilnehmer: gruppe.tisch.teilnehmer } : null,
+      ...(gruppe.ziel ? { ziel: gruppe.ziel, ...(gruppe.teamgroesse ? { teamgroesse: gruppe.teamgroesse } : {}) } : {}),
+      ...(gruppe.ausflug && this.jetzt() - gruppe.ausflug.am < 60_000
+        ? { ausflug: { ziel: gruppe.ausflug.ziel, nr: gruppe.ausflug.nr, ...(gruppe.ausflug.teamgroesse ? { teamgroesse: gruppe.ausflug.teamgroesse } : {}) } } : {}),
       suche: fenster && gruppe.arena ? {
         gameId: gruppe.arena, restMs: Math.max(0, fenster[0]!.arenaSucheSeit! + 30_000 - this.jetzt()),
         suchende: fenster.reduce((n, g) => n + g.mitglieder.length, 0),
@@ -887,7 +1187,12 @@ export class GruppenDienst {
   private suchSicht(suche: NonNullable<Gruppe['suche']>, kontoId: string): GruppenSicht['suche'] {
     const fragender = suche.teilnehmer.includes(kontoId) ? kontoId : suche.teilnehmer[0]!;
     const stand = this.vermittlung?.stand(suche.gameId, fragender);
-    return { gameId: suche.gameId, restMs: stand?.restMs ?? 0, suchende: stand?.suchende ?? suche.teilnehmer.length };
+    return {
+      gameId: suche.gameId,
+      restMs: stand?.restMs ?? 0,
+      suchende: stand?.suchende ?? suche.teilnehmer.length,
+      ...(stand?.config !== undefined ? { config: stand.config } : {}),
+    };
   }
 }
 
@@ -902,4 +1207,21 @@ function sonderSitze(
 ): number | undefined {
   if (sitze === undefined || meta.seatCounts.includes(sitze)) return undefined;
   return (meta.sitzeNurMitRegelsatz ?? []).includes(sitze) ? sitze : undefined;
+}
+
+/** JSON mit sortierten Schlüsseln — zwei gleiche Regelsätze sollen gleich aussehen. */
+function stabil(wert: unknown): string {
+  return JSON.stringify(wert, (_, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v,
+  ) ?? '';
+}
+
+/** Ist es eine andere Wahl? Was eine der Seiten nicht nennt, zählt nicht als Wechsel. */
+function anderesSpiel(
+  alt: Gruppe['modus'],
+  neu: { spiel: GameId; art: string | null; config: unknown; sitze?: number; runden?: number },
+): boolean {
+  if (alt.spiel !== neu.spiel || alt.art !== neu.art) return true;
+  const anders = (a: unknown, b: unknown): boolean => a != null && b != null && stabil(a) !== stabil(b);
+  return anders(alt.config, neu.config) || anders(alt.sitze, neu.sitze) || anders(alt.runden, neu.runden);
 }

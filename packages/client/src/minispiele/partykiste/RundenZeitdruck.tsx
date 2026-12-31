@@ -22,7 +22,7 @@ import { Buehne, Karte, Leute, Wahl, Wartet, namenFuer, type RundenProps } from 
 import { Flasche } from './Flasche';
 import { Wasserfall } from './Wasserfall';
 import { zaehlerWort, type BombeSicht, type KoenigsbecherSicht, type ZehnSekundenSicht } from './sicht';
-import { tz, tzAnzahl } from './text';
+import { tz, tzAnzahl, tzOder } from './text';
 
 /* --------------------------------------------------------------------------
  * Bombe
@@ -271,8 +271,8 @@ export function KoenigsbecherRunde({ sicht, sitze, sende }: RundenProps): React.
   const karte = letzte ? (
     <div className="pk-zd-karte">
       <Karte karte={letzte.karte} />
-      <span className="pk-zd-kartentitel">{letzte.titel}</span>
-      <span className="pk-zd-kartentext">{letzte.text}</span>
+      <span className="pk-zd-kartentitel">{tzOder(`becher.karte.${letzte.kartenId}.titel`, letzte.titel)}</span>
+      <span className="pk-zd-kartentext">{tzOder(`becher.karte.${letzte.kartenId}.text`, letzte.text)}</span>
     </div>
   ) : (
     <div className="pk-zd-karte">
@@ -358,8 +358,8 @@ export function KoenigsbecherRunde({ sicht, sitze, sende }: RundenProps): React.
         sturzName={
           daten.sturz
             ? daten.sturz.sitz === sicht.sitz
-              ? tz('becher.duTrinkst')
-              : tz('becher.trinkt', { name: namenFuer(sitze, daten.sturz.sitz) })
+              ? tz(sicht.trinkmodus ? 'becher.duTrinkst' : 'becher.duKassierst')
+              : tz(sicht.trinkmodus ? 'becher.trinkt' : 'becher.kassiert', { name: namenFuer(sitze, daten.sturz.sitz) })
             : ''
         }
         trinkWort={(zahl) => `${zahl} ${zaehlerWort(sicht.trinkmodus, zahl)}`}

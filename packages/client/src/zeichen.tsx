@@ -18,6 +18,8 @@
  * Pixelzahl an zehn Stellen wiederholt werden muss.
  */
 
+import { t } from './i18n';
+
 /** Schliessen, ablehnen, herausnehmen: ein Kreuz. */
 export function Kreuz({ className }: { className?: string }): React.JSX.Element {
   return (
@@ -67,9 +69,9 @@ export function PfeilLinks({ className }: { className?: string }): React.JSX.Ele
 }
 
 /**
- * Note — der Platzhalter im Laden fuer Klangpakete und Musikstuecke.
+ * Note — der Platzhalter fuer Klangpakete und Musikstuecke.
  *
- * Steht dort, wo es noch kein Bild gibt (siehe `glyph` in GameSelect.tsx).
+ * Steht dort, wo es noch kein Bild gibt.
  * Vorher waren es die Schriftzeichen `♪` und `♫`; gemessen sassen die
  * 2,3 px zu tief in einem 30 px hohen Feld, also fast ein Zwoelftel daneben.
  * Bei einem Zeichen, das ohnehin nur so lange dasteht, bis das Bild kommt,
@@ -259,7 +261,7 @@ export function Spieler({ className }: { className?: string }): React.JSX.Elemen
       className={`zeichen zeichen-spieler${className ? ` ${className}` : ''}`}
       viewBox="0 0 24 24"
       role="img"
-      aria-label="Spieler"
+      aria-label={t('lobby.spieler')}
     >
       <g fill="currentColor" transform="translate(0 -1.1)">
         <g opacity="0.55">

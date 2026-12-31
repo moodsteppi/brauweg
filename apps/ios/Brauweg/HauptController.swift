@@ -17,6 +17,7 @@ final class HauptController: UIViewController, WKNavigationDelegate, WKUIDelegat
     private var ansicht: WKWebView!
     private var bruecke: Bruecke!
     private var appleAnmeldung: AppleAnmeldung?
+    private var googleAnmeldung: GoogleAnmeldung?
     private let fehlerschirm = Fehlerschirm()
     private let updateschirm = Updateschirm()
     private let updates = UpdatePruefer()
@@ -461,6 +462,20 @@ final class HauptController: UIViewController, WKNavigationDelegate, WKUIDelegat
             }
         }
         appleAnmeldung?.starten(nonce: nonce)
+    }
+
+    // MARK: - Mit Google anmelden
+
+    /// Das Systemfenster liegt ueber dem WebView; das ID-Token geht an den
+    /// Client, der es wie im Web an den Server schickt (GoogleAnmeldung.swift).
+    func googleAnmelden(clientId: String, nonce: String) {
+        if googleAnmeldung == nil {
+            googleAnmeldung = GoogleAnmeldung(fenster: view.window) { [weak self] ergebnis in
+                guard let self, self.isViewLoaded else { return }
+                self.ansicht.evaluateJavaScript(Huelle.googleSkript(ergebnis), completionHandler: nil)
+            }
+        }
+        googleAnmeldung?.starten(clientId: clientId, nonce: nonce)
     }
 
     // MARK: - Push

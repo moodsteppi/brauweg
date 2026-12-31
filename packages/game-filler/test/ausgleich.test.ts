@@ -350,10 +350,10 @@ describe('Ausgleich: Fingerabdruecke der Bot-Partie mit voller Vorgabe', () => {
     'klar/2': '4c71ed5da95784c3',
     'klar/42': '139174fce223b4e1',
     'build/c0ffee1234567890abcdef0123456789': '825ca08b6c49cc93',
-    'build/1': '7e06d1ff2696667e',
+    'build/1': '10c344755088bc16', // seit dem Kaefigverbot (07.12.2026)
     'build/2': 'da00e1336077c0f6',
     'build/42': '03d70049dff91fe6',
-    'extreme/c0ffee1234567890abcdef0123456789': '3c5e71dfb1b93164',
+    'extreme/c0ffee1234567890abcdef0123456789': 'abd5715b3c5afc6b', // ebenso
     'extreme/1': 'a5ff5df691ae7c07',
     'extreme/2': 'fc59c7bf5a8e597e',
     'extreme/42': '83061520bce9d485',

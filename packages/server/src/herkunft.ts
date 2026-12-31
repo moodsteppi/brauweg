@@ -3,8 +3,11 @@
  *
  * Eine Anzeige verlinkt auf `https://brauweg-spielen.de/?q=tiktok-1`. Der
  * Client liest die Kennung beim ersten Aufruf, meldet den Besuch und haelt
- * die Kennung im Arbeitsspeicher, bis jemand ein Gastkonto anlegt
- * (client/src/herkunft.ts). Ab dort haengt sie am Konto
+ * die Kennung im Arbeitsspeicher, bis jemand ein Konto anlegt
+ * (client/src/herkunft.ts): als Gast (`gastkonten`) oder gleich mit Apple,
+ * Google oder Mail (`direktkonten`, seit dem 18.12.2026 — vom 13.11. bis
+ * 15.12. entstanden 4 von 12 neuen Konten so und fehlten in der Auswertung).
+ * Ab dort haengt sie am Konto
  * (`account.herkunft`), und jede Runde, die dieses Konto an einem Tisch zu
  * Ende spielt, zaehlt fuer sie.
  *
@@ -13,7 +16,7 @@
  * (`herkunft_zaehler`). Der Client legt dafuer nichts im Browser ab, weder
  * Cookie noch Speicher; deshalb braucht es kein Einwilligungsbanner und
  * keinen fremden Dienst. Der Preis: Wer die Seite neu laedt, bevor er ein
- * Gastkonto anlegt, ist ab da nicht mehr zuzuordnen. Das ist gewollt — ein
+ * Konto anlegt, ist ab da nicht mehr zuzuordnen. Das ist gewollt — ein
  * zweiter Weg wuerde genau das Merken einfuehren, das hier wegfallen soll.
  *
  * **Die Summen wachsen nur.** Sie stehen nicht am Konto, sondern daneben:
@@ -22,7 +25,7 @@
  * `HERKUNFT_SCHLUESSEL` (`GET /api/herkunft/auswertung`), vom bro-server.
  */
 
-import { and, asc, count, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 
 import type { Db } from './db/types.js';
 import * as s from './db/schema.js';
@@ -50,7 +53,16 @@ export function normalisiereKennung(roh: unknown): string | null {
   return KENNUNG.test(kennung) ? kennung : null;
 }
 
-type Spalte = 'besuche' | 'gastkonten' | 'runden' | 'partien';
+type Spalte = 'besuche' | 'gastkonten' | 'direktkonten' | 'runden' | 'partien';
+
+/**
+ * Wie das Konto entstanden ist. Zwei Spalten statt einer, weil es zwei
+ * verschiedene Schritte sind: Ein Gastkonto kostet einen Namen, ein Konto mit
+ * Apple, Google oder Mail eine Anmeldung samt Geburtsdatum. Zusammengelegt in
+ * `gastkonten` haette die Spalte ab dem 18.12.2026 still etwas anderes
+ * bedeutet als in allen Zeilen davor.
+ */
+type Kontoart = 'gastkonten' | 'direktkonten';
 
 async function zaehle(
   db: Db,
@@ -77,8 +89,21 @@ async function zaehle(
  * Tagesgrenze erreicht ist.
  */
 export async function besuchZaehlen(db: Db, roh: unknown, jetzt = new Date()): Promise<boolean> {
-  const kennung = normalisiereKennung(roh);
+  const kennung = await zugelassen(db, roh, jetzt);
   if (!kennung) return false;
+  await zaehle(db, kennung, 'besuche', 1, jetzt);
+  return true;
+}
+
+/**
+ * Die Kennung, falls sie gueltig ist und heute noch Platz hat — sonst null.
+ * Eine heute schon gezaehlte Kennung hat immer Platz; eine neue nur, solange
+ * die Tagesgrenze nicht erreicht ist. Fuer Besuch und Konto dieselbe Pruefung:
+ * Sonst liesse sich die Grenze ueber die Anmeldung umgehen.
+ */
+async function zugelassen(db: Db, roh: unknown, jetzt: Date): Promise<string | null> {
+  const kennung = normalisiereKennung(roh);
+  if (!kennung) return null;
 
   const tag = heute(jetzt);
   const z = s.herkunftZaehler;
@@ -88,28 +113,66 @@ export async function besuchZaehlen(db: Db, roh: unknown, jetzt = new Date()): P
     .where(and(eq(z.kennung, kennung), eq(z.tag, tag)));
   if (!bekannt) {
     const [heutige] = await db.select({ n: count() }).from(z).where(eq(z.tag, tag));
-    if ((heutige?.n ?? 0) >= KENNUNGEN_JE_TAG) return false;
+    if ((heutige?.n ?? 0) >= KENNUNGEN_JE_TAG) return null;
   }
-
-  await zaehle(db, kennung, 'besuche', 1, jetzt);
-  return true;
+  return kennung;
 }
 
 /**
- * Ein Gastkonto ist mit einer Kennung entstanden: am Konto vermerken und
- * zaehlen. Eine ungueltige Kennung ist kein Fehler — das Konto entsteht
- * trotzdem, nur ohne Herkunft. Ein Werbelink darf niemanden aussperren.
+ * Ein Konto ist mit einer Kennung entstanden: am Konto vermerken und zaehlen.
+ * Eine ungueltige Kennung ist kein Fehler — das Konto entsteht trotzdem, nur
+ * ohne Herkunft. Ein Werbelink darf niemanden aussperren.
+ *
+ * Gesetzt wird nur, wo noch keine steht: Die Kennung beschreibt, wie das
+ * Konto entstanden ist, und das aendert sich nicht mehr. Gibt es nichts zu
+ * setzen, wird auch nicht gezaehlt — sonst zaehlte ein wiederholter Aufruf
+ * dasselbe Konto zweimal.
  */
+async function kontoZaehlen(
+  db: Db,
+  accountId: string,
+  roh: unknown,
+  art: Kontoart,
+  jetzt: Date,
+): Promise<boolean> {
+  const kennung = await zugelassen(db, roh, jetzt);
+  if (!kennung) return false;
+  const gesetzt = await db
+    .update(s.account)
+    .set({ herkunft: kennung })
+    .where(and(eq(s.account.id, accountId), isNull(s.account.herkunft)))
+    .returning({ id: s.account.id });
+  if (gesetzt.length === 0) return false;
+  await zaehle(db, kennung, art, 1, jetzt);
+  return true;
+}
+
+/** Ein Gastkonto ist ueber einen Werbelink entstanden (`/api/auth/gast`). */
 export async function gastkontoZaehlen(
   db: Db,
   accountId: string,
   roh: unknown,
   jetzt = new Date(),
-): Promise<void> {
-  const kennung = normalisiereKennung(roh);
-  if (!kennung) return;
-  await db.update(s.account).set({ herkunft: kennung }).where(eq(s.account.id, accountId));
-  await zaehle(db, kennung, 'gastkonten', 1, jetzt);
+): Promise<boolean> {
+  return kontoZaehlen(db, accountId, roh, 'gastkonten', jetzt);
+}
+
+/**
+ * Ein Konto ist ohne Umweg ueber den Gast entstanden: Registrierung mit Mail
+ * (`/api/auth/register`, gezaehlt beim Anlegen, nicht erst beim Bestaetigen —
+ * wie `konto_erstellt` im Trichter, src/statistik.ts) oder Erstanmeldung mit
+ * Apple oder Google (`/api/auth/anbieter/abschliessen`, nur bei `neu`).
+ *
+ * Ein Gast, der sein Konto spaeter sichert, landet NICHT hier: Er hat seine
+ * Kennung schon und ist als Gastkonto gezaehlt.
+ */
+export async function direktkontoZaehlen(
+  db: Db,
+  accountId: string,
+  roh: unknown,
+  jetzt = new Date(),
+): Promise<boolean> {
+  return kontoZaehlen(db, accountId, roh, 'direktkonten', jetzt);
 }
 
 /**
@@ -144,6 +207,8 @@ export interface HerkunftTag {
   readonly tag: string;
   readonly besuche: number;
   readonly gastkonten: number;
+  /** Konten, die gleich mit Apple, Google oder Mail entstanden sind. */
+  readonly direktkonten: number;
   readonly runden: number;
   readonly partien: number;
 }
@@ -178,13 +243,22 @@ export async function auswertung(
   for (const zeile of zeilen) {
     let summe = summen.get(zeile.kennung);
     if (!summe) {
-      summe = { kennung: zeile.kennung, besuche: 0, gastkonten: 0, runden: 0, partien: 0, tage: [] };
+      summe = {
+        kennung: zeile.kennung,
+        besuche: 0,
+        gastkonten: 0,
+        direktkonten: 0,
+        runden: 0,
+        partien: 0,
+        tage: [],
+      };
       summen.set(zeile.kennung, summe);
     }
     summe.tage.push({
       tag: zeile.tag,
       besuche: zeile.besuche,
       gastkonten: zeile.gastkonten,
+      direktkonten: zeile.direktkonten,
       runden: zeile.runden,
       partien: zeile.partien,
     });
@@ -193,6 +267,7 @@ export async function auswertung(
     ...summe,
     besuche: summe.tage.reduce((n, t) => n + t.besuche, 0),
     gastkonten: summe.tage.reduce((n, t) => n + t.gastkonten, 0),
+    direktkonten: summe.tage.reduce((n, t) => n + t.direktkonten, 0),
     runden: summe.tage.reduce((n, t) => n + t.runden, 0),
     partien: summe.tage.reduce((n, t) => n + t.partien, 0),
   }));

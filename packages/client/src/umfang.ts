@@ -13,12 +13,15 @@
  * clankrieg, clanchat, shop, abstimmung, profilbild, figur, geburtstag —
  * und nach zwei Spielen, deren Einstieg nicht aus `/api/games` kommt:
  * `doppelkopf` (die Übungsrunde im Lernpfad) und `brocooked` (läuft allein
- * ohne Tisch, also ohne Route, die der Server sperren könnte). Der Umfang ist eine Obergrenze: Die bestehenden
+ * ohne Tisch, also ohne Route, die der Server sperren könnte). Dazu `schuhkarton`
+ * (Route /schuhkarton): Der Server meldet dafür ohne Freigabe das Gateway gar nicht erst an. Der Umfang ist eine Obergrenze: Die bestehenden
  * Weichen (`inApp` …) gelten weiter, er nimmt nur weg.
  *
  * Ein Modulwert und kein React-Zustand, weil jeder Bildschirm, der fragt,
  * erst nach `/api/me` erscheint — und `/api/me` setzt ihn (api.ts).
  */
+
+import { inApp } from './laufzeit';
 
 let frei: ReadonlySet<string> | null = null;
 
@@ -38,6 +41,29 @@ export function setzeUmfang(liste: readonly string[] | null | undefined): void {
  * `UMFANG_KALENDER`): dann aendert sich nichts.
  */
 let kalenderFrei: ReadonlySet<string> | null = null;
+
+/**
+ * Was es auf dieser Plattform gar nicht gibt (`nichtHier` in `/api/me`), egal
+ * was Umfang und Tuerchen sagen: seit dem 27.12.2026 Poker in der App, sie ist
+ * jugendfrei (Tom).
+ *
+ * `null` = der Server hat noch nichts gesagt: vor der ersten Antwort, oder weil
+ * er zu alt ist und das Feld nicht kennt. Dann gilt in der App die Vorgabe.
+ * Apple prueft eine neue App gegen die alte Produktion; ohne sie stuende dort
+ * genau in der Pruefung wieder Poker. Schickt der Server eine Liste, gilt die.
+ */
+let nichtHier: ReadonlySet<string> | null = null;
+const NICHT_IN_DER_APP: ReadonlySet<string> = new Set(['easypoker']);
+
+export function setzeNichtHier(liste: readonly string[] | null | undefined): void {
+  nichtHier = Array.isArray(liste) ? new Set(liste) : null;
+}
+
+export function gibtEsHier(kennung: string): boolean {
+  if (nichtHier) return !nichtHier.has(kennung);
+  // Erst hier gefragt, nicht beim Laden: laufzeit.ts importiert diese Datei selbst.
+  return !(inApp && NICHT_IN_DER_APP.has(kennung));
+}
 
 /** Was die Kalender-Sperre betrifft: Spiele und Solo-Spiele — nicht Shop, Clan, Profil, Lernpfad. */
 const KEIN_SPIEL: ReadonlySet<string> = new Set([
@@ -60,16 +86,8 @@ export function kalenderAktiv(): boolean {
  * nur hinter einem offenen Tuerchen — fuer alles, was ein Spiel ist; die
  * Funktionen in KEIN_SPIEL fragt der Kalender nicht.
  */
-/**
- * Steht diese Kennung hinter einem OFFENEN Türchen? Anders als `imKalender`
- * ohne Kalender nein — für Dinge, die die App nur mit Türchen zeigt
- * (Partykiste auf Tür 24, Tom 06.12.2026).
- */
-export function tuerOffen(kennung: string): boolean {
-  return kalenderFrei !== null && kalenderFrei.has(kennung);
-}
-
 export function imKalender(kennung: string): boolean {
+  if (!gibtEsHier(kennung)) return false;
   return kalenderFrei === null || KEIN_SPIEL.has(kennung) || kalenderFrei.has(kennung);
 }
 

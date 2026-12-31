@@ -1,0 +1,57 @@
+/* Die Auswahl der eigenen Figur: eine einzige Reihe von fester Höhe, seitlich zu wischen. Eine Figur mehr macht sie länger, nie höher. */
+.sk-figurenwahl { --hoch: clamp(54px, 10cqh, 96px); --sichtbar: 4.5; position: relative; min-width: 0; display: grid; gap: 3px; }
+.sk .sk-figurenwahl h2 { margin: 0; font-size: clamp(14px, 2.1cqh, 17px); font-weight: 800; line-height: 1.2; text-align: center; }
+/* Mit Absicht passt keine ganze Zahl von Figuren hinein: Eine ist immer angeschnitten, und zum Rand hin verblasst sie. Daran sieht man, dass es weitergeht. */
+.sk-figurenreihe { --aus-links: 0px; --aus-rechts: 0px; position: relative; display: flex; gap: 6px; padding: 0 var(--rechts) 0 var(--links); overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--aus-links), #000 calc(100% - var(--aus-rechts)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--aus-links), #000 calc(100% - var(--aus-rechts)), transparent); }
+.sk-figurenreihe::-webkit-scrollbar { display: none; }
+.sk-figurenwahl[data-links] > .sk-figurenreihe { --aus-links: 36px; }
+.sk-figurenwahl[data-rechts] > .sk-figurenreihe { --aus-rechts: 36px; }
+.sk .sk-figurenreihe > button { position: relative; box-sizing: border-box; flex: 0 0 calc((100% + 6px) / var(--sichtbar) - 6px); height: var(--hoch); overflow: hidden; margin: 0; padding: 5px 2px 0; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); color: var(--tinte); scroll-snap-align: center; touch-action: inherit; }
+/* Passen alle hinein, stehen sie in der Mitte. */
+.sk .sk-figurenreihe > button:first-child { margin-left: auto; }
+.sk .sk-figurenreihe > button:last-child { margin-right: auto; }
+.sk .sk-figurenreihe > button:hover:not(:disabled):not([aria-checked='true']) { background: #f3e3b9; }
+.sk .sk-figurenreihe > button[aria-checked='true'] { border-width: 4px; padding-top: 3px; background: var(--senf); }
+.sk .sk-figurenreihe > button[aria-checked='true']::after { content: '✓'; position: absolute; top: 0; right: 0; width: 19px; border-bottom-left-radius: 10px; background: var(--tinte); color: var(--creme); font-size: 14px; font-weight: 900; line-height: 19px; }
+/* Außen schnitte die Reihe den Rahmen ab. */
+.sk .sk-figurenreihe > button:focus-visible { outline-offset: -6px; }
+/* Vergeben: kein Kasten mehr, nur noch ein blasser Schatten und wer sie hat. */
+.sk .sk-figurenreihe > button:disabled { border: 2px dashed #9a8d70; background: none; opacity: 1; }
+.sk .sk-figurenreihe > button:disabled svg { opacity: 0.32; filter: grayscale(1); }
+.sk .sk-figurenreihe > button small { position: absolute; inset: auto 0 0; overflow: hidden; padding: 0 3px; text-overflow: ellipsis; background: var(--tinte); color: var(--creme); font-size: 14px; font-weight: 800; line-height: 18px; opacity: 1; }
+/* Mit der Maus lässt sich nicht wischen, dafür gibt es die beiden Pfeile. */
+.sk .sk-figurenwahl > button.sk-figurenpfeil { position: absolute; bottom: 0; width: 44px; height: var(--hoch); padding: 0; border: 0; background: none; }
+.sk .sk-figurenwahl > button.sk-figurenpfeil[data-hin='links'] { left: 0; }
+.sk .sk-figurenwahl > button.sk-figurenpfeil[data-hin='rechts'] { right: 0; }
+.sk .sk-figurenwahl > button.sk-figurenpfeil[data-hin='rechts'] > svg { transform: scaleX(-1); }
+@media not ((hover: hover) and (pointer: fine)) {
+  .sk .sk-figurenwahl > button.sk-figurenpfeil { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sk-figurenreihe { scroll-behavior: smooth; }
+}
+
+@container ganz (min-width: 345px) {
+  .sk-figurenwahl { --sichtbar: 5.5; }
+}
+@container ganz (orientation: portrait) and (min-width: 480px) {
+  .sk-figurenwahl { --sichtbar: 7.5; }
+}
+@container ganz (orientation: portrait) and (min-width: 700px) {
+  .sk-figurenwahl { --sichtbar: 9.5; }
+}
+/* Quer steht sie in der rechten Spalte. */
+@container ganz (orientation: landscape) and (min-width: 480px) {
+  .sk-figurenwahl { --hoch: clamp(52px, 16cqh, 96px); --sichtbar: 4.5; }
+  .sk-figurenreihe { padding-left: 8px; }
+}
+@container ganz (orientation: landscape) and (min-width: 1000px) {
+  .sk-figurenwahl { --sichtbar: 5.5; }
+}
+/* Niedrig: Die Überschrift hört man nur noch. */
+@container ganz (orientation: portrait) and (max-height: 619.9px) {
+  .sk .sk-figurenwahl h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container ganz (orientation: landscape) and (max-height: 359.9px) {
+  .sk .sk-figurenwahl h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}

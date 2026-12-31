@@ -2,40 +2,62 @@ import { zeichnung } from '../illustrationen';
 import { useEffect, useState } from "react";
 import type { Spiel } from "@brauweg/broremote-kern";
 import { api } from "../api";
+import { t } from "../i18n";
+import { istTestumgebung } from "../testumgebung";
 import { imKalender, imUmfang } from "../umfang";
 
-/** Dieselben Einstiege im Games-Tab und beim direkten Aufruf von BroRemote. */
+/**
+ * Dieselben Einstiege im Games-Tab und beim direkten Aufruf von BroRemote.
+ * Übersetzte Texte sind Getter: Als feste Zeichenkette fröre die Sprache beim Laden ein.
+ */
 export const BRO_SPIELE: readonly {
   id: Spiel;
-  name: string;
+  readonly name: string;
   bild: string;
-  spieler: string;
+  readonly spieler: string;
 }[] = [
   {
     id: "building",
     name: "Bro Building Battle",
     bild: zeichnung("building") ?? "/broremote/baumeister.webp",
-    spieler: "2 Handys · App zu App",
+    get spieler() {
+      return t("spielwahl.broremote.building");
+    },
   },
   {
     id: "brotanks",
     name: "BroTanks",
     bild: zeichnung("brotanks") ?? "/broremote/ausbau/tanks.webp",
-    spieler: "2–4 Spieler · Solo mit Bots",
+    get spieler() {
+      return t("spielwahl.broremote.brotanks");
+    },
   },
   {
     id: "kegeln",
-    name: "Pinguin-Kegeln",
+    get name() {
+      return t("game.kegeln");
+    },
     bild: zeichnung("kegeln") ?? "/kegeln/kachel.webp",
-    spieler: "1–4 Spieler · Fernseher als Bahn",
+    get spieler() {
+      return t("spielwahl.broremote.kegeln");
+    },
   },
   {
     id: "kart",
-    name: "Pinguin-Kartrennen",
+    get name() {
+      return t("game.kart");
+    },
     bild: "/hub/banner-kart.webp",
-    spieler: "1–4 Spieler · geteilter Fernseher",
+    get spieler() {
+      return t("spielwahl.broremote.kart");
+    },
   },
 ];
+
+/** Name eines Spiels in der Sprache des Geräts. Bro Building Battle und BroTanks heißen überall gleich. */
+export function spielName(spiel: Spiel): string {
+  return BRO_SPIELE.find((g) => g.id === spiel)?.name ?? "BroRemote";
+}
 
 /**
  * Welche BroRemote-Spiele es hier gerade gibt. Mit Kalender (App) hing bis
@@ -58,13 +80,13 @@ export function spielAusAdresse(): Spiel | null {
 }
 
 /**
- * Pinguin-Kegeln ist vorerst nur auf staging freigegeben (`imUmfang('kegeln')`).
+ * Pinguin-Kegeln ist vorerst nur auf staging und dev freigegeben (`imUmfang('kegeln')`).
  * BroRemote läuft auch ohne Anmeldung, und ohne `/api/me` kennt der Client den
  * Umfang nicht (imUmfang hieße dann „alles an“). Darum: bis `/api/me`
  * antwortet nur auf Vorschau-Adressen zeigen, danach gilt der Umfang.
  */
 export function vorschauAdresse(): boolean {
-  return /staging|localhost|127\.0\.0\.1/.test(window.location.hostname);
+  return istTestumgebung(window.location.hostname);
 }
 /**
  * Bro Building Battle steht auf Türchen 20 (Tom, 06.12.2026). In der App mit
