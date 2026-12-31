@@ -17,6 +17,9 @@ import { alsUmriss, HOLZ, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, 
 import { BLITZ, GLASREGAL, GEWITTER, ROBOTER, STRUDEL, WESEN } from './garagenmoebel';
 import { BRETTERLOCH, RUTSCHKLAPPE } from './garagenwege';
 import { baueRaumschiff } from './raumschiff';
+import { Wandgruen } from './steingruen';
+import { spruehdose, spruehe } from './steinspinne';
+import { baueSteine } from './steinwand';
 import { garagenspuren } from './wandspuren';
 import { fassade, feld, GARAGENOEFFNUNGEN, vonDrueben } from './zimmer';
 
@@ -28,17 +31,19 @@ const BETON = ['#a7a2b0', '#9f9aa9', '#aeaab6'] as const, GELB = '#e9bb3c', STAH
 const NEON = '#7df0d2';
 
 export function baueGarage(h: Haus, z: Zufall, ecken: number): void {
-  huelle(h);
+  huelle(h, ecken > 10);
   boden(h, z);
   baueRaumschiff(h, ecken);
   baueSpule(h);
   schmuck(h, ecken);
   garagenspuren(h);
+  // Unter der gesprühten Spinne, zwischen Pult und Regal.
+  h.garage.k.an(h.garage.fest, () => h.garage.k.bei(lage(50.55, 0, 63.45, 0.5), () => h.garage.k.stueck(() => spruehdose(h.garage.k))));
 }
 
 // ---------------------------------------------------------------- Hülle und Boden
 
-function huelle(h: Haus): void {
+function huelle(h: Haus, fein: boolean): void {
   // Für das Alien ist die Garage eine Grube: Außen hören ihre Mauern auf Höhe der Wiese auf, sonst verdeckten sie ihm den tiefen Boden dahinter.
   const a = { ...h.garten, fest: h.garten.oben };
   fassade(a, lage(G.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE);
@@ -46,7 +51,7 @@ function huelle(h: Haus): void {
   // Im Osten ist das große Rolltor (rolltor.ts). Draußen zählt die Höhe von der Wiese an.
   fassade(a, lage(G.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - ROLLTOR.z1, b: SUED - ROLLTOR.z0, unten: 0, oben: ROLLTOR.oben - GARAGENTIEFE, art: 'rolltor' }]);
   fassadenschmuck(h);
-  raender(h);
+  raender(h, fein);
   oeffnungen(h);
   // Hier langt das Alien hinüber: auf der Schnittkante ein farbiger Streifen, Pfeile in beide Richtungen.
   const { k, krone } = h.garten, tor = GARAGENOEFFNUNGEN[0]!, breit = tor.bis - tor.von, m = (G.z0 + INNENKANTE) / 2;
@@ -65,7 +70,7 @@ function huelle(h: Haus): void {
  * Was zwischen Wand und Fassade liegt, dort, wo die Wand abgeschnitten oder der Kamera aus dem Weg ist. Drinnen ist der Boden tiefer als draußen, also ist es rundum eine
  * Böschung: für das Alien vom Schnitt hinauf zur Wiese, und unter der weggeblendeten Wand (siehe SOCKELFUELLUNG) von der Fußleiste hinauf zum Boden daneben.
  */
-function raender(h: Haus): void {
+function raender(h: Haus, fein: boolean): void {
   const { k, fest, krone } = h.garage, b = G.x1 - G.x0, t = G.z1 - G.z0;
   /** Innen vor der Wand stehend: von `x0` bis `x1`, unten auf Höhe `u`, hinten auf Höhe `o`; `l` und `r`: So viel länger ist die hintere Kante links und rechts. */
   const schraege = (x0: number, x1: number, u: number, o: number, l = 0, r = 0): void => {
@@ -76,11 +81,13 @@ function raender(h: Haus): void {
     k.an(krone, () => schraege(0, lang, SCHNITT, GARAGENTIEFE + 0.02, l, r));
     k.an(fest, () => schraege(0, lang, SOCKELFUELLUNG, GARAGENTIEFE - 0.02, l, r));
   });
-  const loch = BRETTERLOCH.breite / 2 + 0.02, tapete: Anstrich = { muster: 'garage' }, oben = GARAGENTIEFE + SCHNITT, tor = GARAGENOEFFNUNGEN[0]!;
+  const loch = BRETTERLOCH.breite / 2 + 0.02, stein: Anstrich = { muster: 'garage', farbe: '#a59eb6' }, oben = GARAGENTIEFE + SCHNITT, tor = GARAGENOEFFNUNGEN[0]!;
   k.bei(lage(G.x0, 0, G.z0), () => {
     // Zur Küche hin reicht die Mauer für das Alien bis an deren Schnitt: Von vorn sieht es dort ein Stück mehr Wand.
-    const wand = (x0: number, x1: number, u: number): void => k.blatt([[x0, u], [x1, u], [x1, oben], [x0, oben]], tapete), x = BRETTERLOCH.x - G.x0;
-    k.an(krone, () => { wand(-D, x - loch, SCHNITT); wand(x - loch, x + loch, BRETTERLOCH.hoch + 0.02); wand(x + loch, b + D, SCHNITT); });
+    const x = BRETTERLOCH.x - G.x0;
+    baueSteine(h.garage, 'nord', 'krone', b, oben, [{ a: x - loch, b: x + loch, unten: 0, oben: BRETTERLOCH.hoch + 0.02 }], fein, (plan) => spruehe(k, 'nord', plan, fein));
+    // Neben den Ecken liegt statt der anderen Wände nur die Böschung: Dort macht ein glattes Stück die Seite zu.
+    k.an(krone, () => { for (const [x0, x1] of [[-D, -0.2], [b + 0.2, b + D]] as const) k.blatt([[x0, SCHNITT], [x1, SCHNITT], [x1, oben], [x0, oben]], stein); });
     k.an(fest, () => {
       const boden = GARAGENTIEFE + SOCKELFUELLUNG;
       schraege(0, x - loch, SOCKELFUELLUNG, boden); schraege(x + loch, tor.von - G.x0, SOCKELFUELLUNG, boden); schraege(tor.bis - G.x0, b, SOCKELFUELLUNG, boden);
@@ -233,12 +240,13 @@ export class Garagenleben {
   private readonly spule: Spulenleben;
   private readonly spinnen: Eckspinnen;
   private readonly gummi: Gummimaennchen;
+  private readonly gruen: Wandgruen;
   private readonly toast: Bone;
   private readonly lampe: Bone;
   private uhr = 0;
   private fuesse: readonly Punkt3[] = [];
 
-  constructor(h: Haus, private readonly sanft = false) {
+  constructor(h: Haus, private readonly sanft = false, fein = true) {
     const { k } = h.garage, regal = moebel('glasregal'), ecken = 12;
     // In den Gläsern: Die Augen folgen dem, der am nächsten ist.
     for (const [i, w] of WESEN.entries()) {
@@ -263,6 +271,7 @@ export class Garagenleben {
     this.spule = new Spulenleben(h, sanft);
     this.spinnen = new Eckspinnen(h, sanft);
     this.gummi = new Gummimaennchen(h, sanft);
+    this.gruen = new Wandgruen(h, sanft, fein);
     const t = moebel('roboter');
     this.toast = k.gelenk('toast');
     k.an(this.toast, () => k.bei(lage(t.x, 0, t.z), () => { for (const s of [-1, 1]) k.bei(lage(s * 0.06, 0, s * 0.42 - 0.07), () => k.bei(lage(0, 0, 0.14), () => { const p: P2[] = [[-0.72, -1], [0.72, -1], [0.72, 0.02], [0.86, 0.2], [0.7, 0.44], [-0.7, 0.44], [-0.86, 0.2], [-0.72, 0.02]]; k.platte(p, 0.2, papp('#e3b36a', 1.3), papp('#e3b36a', 1.3), papp('#a8713a', 1.1)); if (s > 0) { k.zug([[-0.3, 0.12], [-0.22, 0.2], [-0.14, 0.12]], '#8a5a2c', 6, 0.01); k.zug([[0.14, 0.12], [0.22, 0.2], [0.3, 0.12]], '#8a5a2c', 6, 0.01); k.bogen(0, 0, 0.2, '#8a5a2c', 6, 3.5, 5.9, 6); } })); }));
@@ -285,10 +294,11 @@ export class Garagenleben {
     yield* this.spule.bereiche();
     yield* this.spinnen.bereiche();
     yield* this.gummi.bereiche();
+    yield* this.gruen.bereiche();
     yield [this.toast, { x: this.roboterort.x, z: this.roboterort.z, weit: 1.6, oben: 4.6 }];
     yield [this.lampe, { x: this.roboterort.x, z: this.roboterort.z, weit: 2.4, oben: 4 }];
   }
-  *verborgen(tief: number): Generator<Bone> { yield* this.spinnen.verborgen(tief); yield* this.gummi.verborgen(tief); }
+  *verborgen(tief: number): Generator<Bone> { yield* this.spinnen.verborgen(tief); yield* this.gummi.verborgen(tief); yield* this.gruen.verborgen(tief); }
   /** Wo jemand steht; die Augen in den Gläsern und die Spinnen in den Ecken schauen hin. */
   schaue(fuesse: readonly Punkt3[]): void { this.fuesse = fuesse; }
   /** `hoch`: wie weit das, was nur Menschen sehen, aufgeklappt ist. Liefert, ob die Liste des Verborgenen neu muss. */
@@ -298,6 +308,7 @@ export class Garagenleben {
     this.stelle(hoch);
     this.spinnen.stelle(this.uhr, dt, hoch, this.fuesse);
     this.gummi.stelle(this.uhr, hoch);
+    this.gruen.stelle(this.uhr, hoch);
     return war !== hoch > 0;
   }
   private hoch = 1;

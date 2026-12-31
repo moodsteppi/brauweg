@@ -172,35 +172,24 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
       strich(c, '#7d3f50', 0.008, x, y - 0.07, x, y + 0.06, x + 0.012, y + 0.072, x + 0.024, y + 0.06);
     }
   } },
-  // Rohe Steine, darauf rechnet und kritzelt das Alien mit Kreide: ein Planet mit Ring, eine Untertasse, Pfeile, Zahlen.
-  { name: 'garage', kachel: 6.4, grund: '#a9a3b8', male(c, z) {
-    const toene = ['#a39cb3', '#aaa4ba', '#9d96ad', '#b0aabf'];
-    for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
-      c.fillStyle = toene[(i * 3 + j * 5 + 16) % 4]!;
-      c.fillRect((i + (j % 2) * 0.5) / 4 + 0.003, j / 8 + 0.004, 0.25 - 0.006, 1 / 8 - 0.008);
+  // Die Haut eines Bruchsteins, fast weiß: Die Farbe bringt jeder Stein selbst mit (jagd/modelle/steinwand.ts). Poren, Kratzer und Schraffur mit der Feder, wie überall.
+  { name: 'garage', kachel: 3.2, grund: '#f4f2f8', male(c, z) {
+    for (let i = 0; i < 9; i++) { c.globalAlpha = 0.05 + z() * 0.06; c.fillStyle = i % 3 ? '#6d6488' : '#ffffff'; c.beginPath(); c.ellipse(z(), z(), 0.05 + z() * 0.12, 0.03 + z() * 0.07, z() * 3, 0, 7); c.fill(); }
+    // Schraffur in Büscheln, immer schräg von rechts oben.
+    for (let i = 0; i < 44; i++) {
+      const x = z(), y = z(), n = 5 + Math.floor(z() * 8), l = 0.025 + z() * 0.055, w = 0.95 + z() * 0.3;
+      c.globalAlpha = 0.24 + z() * 0.26;
+      for (let j = 0; j < n; j++) { const a = x + j * 0.0085, b = y + j * 0.003 + z() * 0.006, m = l * (0.6 + z() * 0.5); strich(c, '#514766', 0.0019, a, b, a - Math.cos(w) * m, b + Math.sin(w) * m); }
     }
-    // Ein paar Steine sind dunkler gebrannt. Darüber liegen Reste von glattem Putz, mit einer Kante, wo er abgeplatzt ist.
-    for (const [i, j] of [[1, 1], [2.5, 4], [0, 6], [3, 7], [1.5, 2]] as const) { c.fillStyle = i % 1 ? '#8f879f' : '#988fa9'; c.fillRect(i / 4 + 0.003, j / 8 + 0.004, 0.25 - 0.006, 1 / 8 - 0.008); }
-    const putz = (x: number, y: number, a: number, b: number): void => {
-      const rand = Array.from({ length: 17 }, (_, i) => { const w = (i / 17) * 6.283, d = 0.74 + z() * 0.36; return [x + Math.cos(w) * a * d, y + Math.sin(w) * b * d] as const; });
-      for (const [farbe, o] of [['#7f778f', 0.005], ['#b7b1c4', 0]] as const) { c.fillStyle = farbe; c.beginPath(); for (const [px, py] of rand) c.lineTo(px + o * 0.5, py + o); c.fill(); }
-    };
-    putz(0.44, 0.86, 0.17, 0.075); putz(0.8, 0.36, 0.14, 0.085); putz(0.24, 0.5, 0.12, 0.06); putz(0.5, 0.1, 0.1, 0.05);
-    // Risse, die den Fugen folgen, und Bahnen, in denen einmal Wasser herunterlief.
-    for (const p of [[0.72, 0.42, 0.74, 0.47, 0.71, 0.5, 0.73, 0.56, 0.7, 0.59], [0.34, 0.9, 0.36, 0.94, 0.4, 0.93, 0.42, 0.98], [0.1, 0.33, 0.13, 0.36, 0.12, 0.4, 0.16, 0.43]]) { strich(c, '#6f6780', 0.0045, ...p); strich(c, '#c9c3d3', 0.002, ...p.map((e, i) => e + (i % 2 ? 0.003 : 0.004))); }
-    for (const [x, y, l, b] of [[0.04, 0.02, 0.3, 0.012], [0.065, 0.04, 0.2, 0.008], [0.6, 0.7, 0.24, 0.012], [0.63, 0.72, 0.14, 0.007], [0.95, 0.45, 0.3, 0.009]] as const) { c.globalAlpha = 0.28; strich(c, '#7a738c', b, x, y, x + 0.003, y + l * 0.6); c.globalAlpha = 0.16; strich(c, '#7a738c', b * 0.7, x + 0.003, y + l * 0.6, x, y + l); }
-    c.globalAlpha = 1;
-    schraffur(c, z, '#8a839c', 34, 0.003);
-    c.globalAlpha = 0.85;
-    const weiss = '#f1eef6', ring = (x: number, y: number, a: number, b: number, w: number, farbe: string): void => { const p: number[] = []; for (let i = 0; i <= 20; i++) { const u = (i / 20) * 6.283, s = Math.cos(u) * a, t = Math.sin(u) * b; p.push(x + s * Math.cos(w) - t * Math.sin(w), y + s * Math.sin(w) + t * Math.cos(w)); } strich(c, farbe, 0.004, ...p); };
-    ring(0.2, 0.2, 0.052, 0.052, 0, weiss); ring(0.2, 0.2, 0.1, 0.022, -0.35, '#f3d27a');
-    ring(0.68, 0.62, 0.105, 0.026, 0.08, weiss); ring(0.68, 0.592, 0.045, 0.03, 0.08, '#a9e0c6'); strich(c, weiss, 0.003, 0.64, 0.655, 0.6, 0.74); strich(c, weiss, 0.003, 0.72, 0.655, 0.75, 0.74);
-    strich(c, weiss, 0.004, 0.32, 0.24, 0.42, 0.3, 0.5, 0.42, 0.56, 0.54); strich(c, weiss, 0.004, 0.535, 0.52, 0.56, 0.54, 0.565, 0.505);
-    // Eine Rechnung, die nicht aufgeht.
-    for (const [x, y] of [[0.62, 0.14], [0.7, 0.14], [0.62, 0.2]] as const) { strich(c, weiss, 0.004, x, y - 0.018, x, y + 0.018); strich(c, weiss, 0.004, x - 0.018, y, x + 0.018, y); }
-    strich(c, weiss, 0.004, 0.76, 0.132, 0.8, 0.132); strich(c, weiss, 0.004, 0.76, 0.15, 0.8, 0.15); ring(0.85, 0.141, 0.014, 0.022, 0, weiss);
-    strich(c, '#f3d27a', 0.004, 0.68, 0.18, 0.72, 0.22); strich(c, '#f3d27a', 0.004, 0.72, 0.18, 0.68, 0.22);
-    stern(c, weiss, 0.12, 0.72, 0.022, 0.2); stern(c, '#f3d27a', 0.24, 0.84, 0.016, 0.7); stern(c, weiss, 0.92, 0.88, 0.02, 0);
+    // Kratzer, dunkel mit hellem Grat daneben, und Haarrisse.
+    for (let i = 0; i < 20; i++) { const x = z(), y = z(), w = z() * 3.1, l = 0.03 + z() * 0.1, a = Math.cos(w) * l, b = Math.sin(w) * l; c.globalAlpha = 0.34; strich(c, '#5b5270', 0.0022, x, y, x + a * 0.5 + 0.004, y + b * 0.5, x + a, y + b); c.globalAlpha = 0.8; strich(c, '#ffffff', 0.0018, x + 0.0025, y + 0.003, x + a * 0.5 + 0.0065, y + b * 0.5 + 0.003, x + a, y + b + 0.003); }
+    for (let i = 0; i < 7; i++) { let x = z(), y = z(); const p = [x, y], w = z() * 6.28; for (let j = 0; j < 6; j++) { x += Math.cos(w) * 0.022 + (z() - 0.5) * 0.026; y += Math.sin(w) * 0.022 + (z() - 0.5) * 0.026; p.push(x, y); } c.globalAlpha = 0.5; strich(c, '#463d5a', 0.0024, ...p); }
+    // Abgeplatzte Stellen: oben dunkel, unten eine helle Kante.
+    for (let i = 0; i < 12; i++) {
+      const x = z(), y = z(), r = 0.008 + z() * 0.016, rand = Array.from({ length: 7 }, (_, j) => { const w = (j / 7) * 6.283, d = r * (0.65 + z() * 0.6); return [x + Math.cos(w) * d * 1.4, y + Math.sin(w) * d] as const; });
+      for (const [farbe, deckt, o] of [['#ffffff', 0.9, 0.004], ['#8b81a3', 0.55, 0], ['#5b5270', 0.35, -0.002]] as const) { c.globalAlpha = deckt; c.fillStyle = farbe; c.beginPath(); for (const [px, py] of rand) c.lineTo(px, py + o); c.fill(); }
+    }
+    for (let i = 0; i < 150; i++) { const x = z(), y = z(), r = 0.0012 + z() * z() * 0.0045; c.globalAlpha = 0.75; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x + r * 0.5, y + r * 0.8, r, 0, 7); c.fill(); c.globalAlpha = 0.55; c.fillStyle = '#4f4664'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
     c.globalAlpha = 1;
   } },
   // Die Mauer im Garten.
@@ -300,7 +289,7 @@ function maleMuster(guete: Guete): DataArrayTexture {
       c.fillStyle = s.grund;
       c.fillRect(0, 0, 1, 1);
       // Neunmal versetzt mit demselben Zufall: So geht jeder Strich über die Kachelkante nahtlos weiter.
-      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' || s.name === 'karo' || s.name === 'ziegel' || s.name === 'garage' || s.name === 'bad' ? 1 : 9); k++) {
+      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' || s.name === 'karo' || s.name === 'ziegel' || s.name === 'bad' ? 1 : 9); k++) {
         const dx = k === 0 ? 0 : ((k % 3) - 1), dy = k === 0 ? 0 : Math.floor(k / 3) - 1;
         if (k > 0 && dx === 0 && dy === 0) continue;
         c.setTransform(n, 0, 0, n, dx * n, dy * n);
@@ -660,6 +649,8 @@ export class Bastler {
     this.schildNr = nummer(this.hier);
     try { bau(); } finally { this.schildNr = vorher; }
   }
+  /** Was `bau` baut, gehört im Ganzen zu der Wand oder dem Boden, wo seine Mitte liegt: das Mauerwerk mit seinen Fugen. Für sich steht es nicht, es geht mit seiner Wand. */
+  zusammen(bau: () => void): void { this.eines(bau); }
   private eines(bau: () => void, fuerSich = false): void {
     if (this.offen) { bau(); return; }
     this.offen = true;
@@ -735,6 +726,19 @@ export class Bastler {
     }
     const linie = a.linie ?? 0;
     if (linie > 0) for (const ring of [umriss, ...loecher]) this.zug(ring, a.linienfarbe ?? FARBE.tinte, linie, z, true);
+  }
+
+  /**
+   * Ein freies ebenes Vieleck im Raum, nach außen gewölbt und gegen den Uhrzeiger, mit einer Normale für alles: daraus sind gebrochene Steine und Blätter. `licht` macht die
+   * Farbe je Ecke heller oder dunkler, `versatz` rückt das Muster, sonst sähe man auf jedem Stein dieselbe Stelle davon.
+   */
+  facette(ecken: readonly (readonly [number, number, number])[], a: Anstrich, licht: readonly number[] | number = 1, versatz: P2 = [0, 0]): void { this.eines(() => this.vieleck(ecken, a, licht, versatz)); }
+  private vieleck(ecken: readonly (readonly [number, number, number])[], a: Anstrich, licht: readonly number[] | number, [du, dv]: P2): void {
+    let nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < ecken.length; i++) { const p = ecken[i]!, q = ecken[(i + 1) % ecken.length]!; nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]); }
+    const n = this.richtung(nx, ny, nz), farbe = alsFarbe(a.farbe ?? FARBE.weiss);
+    const nr = ecken.map(([x, y, z], i) => this.ecke(this.punkt(x, y, z), n, x + z + du, y + z + dv, a, farbe.clone().multiplyScalar(typeof licht === 'number' ? licht : licht[i]!)));
+    for (let i = 1; i + 1 < nr.length; i++) this.flaechen.index.push(nr[0]!, nr[i]!, nr[i + 1]!);
   }
 
   /** Ausgeschnittene Pappe: Vorderseite bei z = 0, Rückseite bei −dicke, dazwischen die Schnittkante. */

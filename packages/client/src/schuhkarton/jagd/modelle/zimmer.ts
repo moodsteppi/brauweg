@@ -21,6 +21,9 @@ import { BRETTERLOCH, RUTSCHKLAPPE } from './garagenwege';
 import { alsUmriss, AUSSENWAND, HOLZ, kasten, klecks, kreis, LEISTE, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, SPURFARBEN, TEPPICH, type Abteil, type Haus, type Kanten, type Zufall } from './formen';
 import { TUEROBEN } from './gartentueren';
 import { lose, type Los } from './klappern';
+import { begruene } from './steingruen';
+import { spruehe } from './steinspinne';
+import { baueSteine, type Himmel } from './steinwand';
 import { RAHMEN } from './tuerrahmen';
 
 const HALBMAUER = MAUER.dicke / 2, R = Math.PI / 2;
@@ -105,14 +108,14 @@ export function pfosten({ k, fest, wand }: Abteil, x: number, b: number, hoch: n
   k.an(wand, () => k.bei(lage(x, SCHNITT, z + dick / 2), () => k.brett(b, hoch - SCHNITT, dick, a)));
 }
 
-/** Eine Zimmerseite, wie man vor ihr steht: x nach rechts, die Wand bei z = 0. */
-function seite(a: Abteil, l: number, auf: readonly Loch[], r: Raum, z: Zufall): void {
+/** Eine Zimmerseite, wie man vor ihr steht: x nach rechts, die Wand bei z = 0. In der Garage steht dort Mauerwerk (steinwand.ts); es lässt frei, was in `auf` steht, wie die Tapete der Zimmer. */
+function seite(a: Abteil, l: number, auf: readonly Loch[], r: Raum, z: Zufall, himmel: Himmel, fein: boolean): void {
   const { k, fest, wand, loch } = a, tapete: Anstrich = { muster: TAPETE[r] }, leiste: Anstrich = { farbe: FUGENFARBE[r], muster: 'stift', linie: 1 };
   // Oben hören alle Zimmer gleich hoch auf; die Garage fängt tiefer an.
-  const hoch = MAUER.hoehe + (r === 'garage' ? GARAGENTIEFE : 0);
+  const stein = r === 'garage', hoch = MAUER.hoehe + (stein ? GARAGENTIEFE : 0);
   let ab = 0, leisteAb = 0;
   for (const o of [...auf, { a: l, b: l, unten: 0, oben: 0, art: 'ausgang' } as Loch]) {
-    feld(a, ab, o.a, 0, hoch, tapete);
+    if (!stein) feld(a, ab, o.a, 0, hoch, tapete);
     // Die Leiste reicht bis an den Türrahmen, nicht dahinter; unter der Klappe zur Garage läuft sie durch.
     // Vor den anderen Öffnungen hört sie einen Fingerbreit früher auf: Dort steht ein Rahmen davor, und zwei Enden in einer Ebene flimmerten.
     const luft = (art?: Loch['art']): number => (art === 'tuer' ? RAHMEN.breit : art && art !== 'maus' ? 0.02 : 0), vorn = luft(auf.find((e) => e.b === leisteAb)?.art), hinten = o.b > o.a ? luft(o.art) : 0, x0 = leisteAb + vorn, x1 = o.a - hinten, durch = o.art === 'rolltor' || (o.art === 'garage' && o.unten > SCHNITT);
@@ -124,14 +127,15 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Raum, z: Zufall): 
       k.bei(amBoden((x0 + x1) / 2, 0.036, 0.9, Math.PI), () => k.fleck(FLECK.kante, (x1 - x0) / 2, 0.9, FARBE.loch, 0.3, 0.3));
     });
     if (o.b > o.a) {
-      feld(a, o.a, o.b, 0, o.unten, tapete);
-      feld(a, o.a, o.b, o.oben, hoch, tapete);
+      if (!stein) { feld(a, o.a, o.b, 0, o.unten, tapete); feld(a, o.a, o.b, o.oben, hoch, tapete); }
       if (o.art === 'tuer') rahmen(a, o.a, o.b);
       if (o.art === 'maus') k.an(loch, () => k.bei(lage((o.a + o.b) / 2, 0, 0), () => mauseloch(k, tapete, z, (o.a + o.b) / 2)));
     }
     ab = o.b;
   }
-  for (const x of [0, l]) senkrecht(a, x, 0, hoch, 0.02);
+  if (stein) { baueSteine(a, himmel, 'fuss', l, hoch, auf, fein); baueSteine(a, himmel, 'wand', l, hoch - 0.5, auf, fein, (plan) => { spruehe(k, himmel, plan, fein); begruene(k, himmel, plan, fein); }); }
+  // In den Ecken der Garage greifen die Steine ineinander, da braucht es keinen Strich.
+  else for (const x of [0, l]) senkrecht(a, x, 0, hoch, 0.02);
   // Die Deckenkante: Darüber ist nur noch Papierhimmel.
   // In jeder Ecke gehört das Stück nur einer der beiden Seiten, der linken: Übereinander flimmerten sie.
   k.an(wand, () => k.bei(lage((l + 0.36) / 2, hoch - 0.7, 0.18), () => k.brett(l - 0.36, 0.7, 0.36, leiste)));
@@ -559,10 +563,10 @@ export function baueZimmer(h: Haus, z: Zufall, ecken: number): void {
   flecken(h, z, ecken);
   for (const r of RAEUME) {
     const a = h[r], f = RAUM[r], b = f.x1 - f.x0, t = f.z1 - f.z0;
-    for (const [m, l, auf] of [
-      [lage(f.x0, 0, f.z0), b, loecher('z', f.z0, f.x0, f.x1, (w) => w - f.x0)], [lage(f.x1, 0, f.z1, Math.PI), b, loecher('z', f.z1, f.x0, f.x1, (w) => f.x1 - w)],
-      [lage(f.x0, 0, f.z1, R), t, loecher('x', f.x0, f.z0, f.z1, (w) => f.z1 - w)], [lage(f.x1, 0, f.z0, -R), t, loecher('x', f.x1, f.z0, f.z1, (w) => w - f.z0)],
-    ] as const) a.k.bei(m, () => seite(a, l, r === 'garage' ? auf.map(vonDrueben) : auf, r, z));
+    for (const [himmel, m, l, auf] of [
+      ['nord', lage(f.x0, 0, f.z0), b, loecher('z', f.z0, f.x0, f.x1, (w) => w - f.x0)], ['sued', lage(f.x1, 0, f.z1, Math.PI), b, loecher('z', f.z1, f.x0, f.x1, (w) => f.x1 - w)],
+      ['west', lage(f.x0, 0, f.z1, R), t, loecher('x', f.x0, f.z0, f.z1, (w) => f.z1 - w)], ['ost', lage(f.x1, 0, f.z0, -R), t, loecher('x', f.x1, f.z0, f.z1, (w) => w - f.z0)],
+    ] as const) a.k.bei(m, () => seite(a, l, r === 'garage' ? auf.map(vonDrueben) : auf, r, z, himmel, ecken > 10));
   }
   mauerkronen(h);
   fuellungen(h);

@@ -347,6 +347,15 @@ gehen die Klappen auf oder zu, dazu blinken Warnlichter; bis 1 s danach rührt s
 - **Offen schaut der Himmel herein**, so weit, wie es offen ist: dieselben Wolken und Berge wie draußen (`Umgebung.dach`). Geschlossen kostet die Umgebung in der Garage nichts.
 - **Von oben** sieht das Alien vom Dach nur einen Hauch Glas (`dachglas` in `modelle/garagendach.ts`), sonst läge es über allem, was darunter läuft.
 
+**Die Wände** sind gemauert, nicht gemalt (`modelle/steinwand.ts`): unregelmäßige Bruchsteine, verschieden tief und schief, dazwischen Fugen bis 30 cm, Nischen, wo einer fehlt, geflickte Stellen aus Ziegeln und Risse, die durch die Steine
+gehen. In den Rissen wächst etwas (`steingruen.ts`); Farn, Efeu, Gras und Blüten wiegen sich im Luftzug, bei ruhigem Bild stehen sie still. Es ist reine Darstellung.
+
+- **Vor der Wandfläche des Kerns steht kein Stein**, das Mauerwerk liegt ganz dahinter (`TIEFEN`). So stecken weder Figuren noch Kamera darin, und was an der Wand hängt, sitzt wie vorher. Hinter jedem Schild und jedem Brett liegen glatte
+  Steine: Wer etwas Neues aufhängt, trägt es in `BEHANG` ein.
+- **Eine Tür oder Klappe** ist ein Eintrag mehr in `OEFFNUNGEN` (`modelle/zimmer.ts`). Daraus wird ein Rechteck in der Liste der Aussparungen; darum herum schneidet sich das Mauerwerk selbst zu, alle anderen Steine bleiben liegen.
+- **Die gesprühte Spinne** (`steinspinne.ts`) ist ein Zeichenbild, Zeile für Zeile nach der Vorlage, mit der Bildschirmschrift darin. Jeder Strich ist Geometrie und wird auf die Steine zugeschnitten: In Fugen und Rissen ist keine Farbe. Groß
+  hängt sie an der Südwand über dem Pult. Dem Alien sind die Wände abgeschnitten; damit es sie auch kennt, gibt es einen kleinen ersten Versuch unten an der Nordwand neben der Tür.
+
 ### Das Badezimmer
 
 Südlich vom Wohnzimmer, x 4 bis 32 und z 47,2 bis 64 (`BAD` in `jagd/badezimmer.ts`), auf derselben Höhe wie das Haus. Das Alien kommt durch die Tür in der Südwand vom Wohnzimmer (`BADTUER`, x 17,4 bis 21,8), sie schwingt von
@@ -938,6 +947,7 @@ packages/client/src/schuhkarton
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet; um wie viel die Garage tiefer liegt
   jagd/modelle/garage.ts          Wände, Boden und Schmuck der Garage; garagenmoebel.ts, raumschiff.ts, antriebsspule.ts (die Rutsche), garagentuer.ts (Tür, Podest, Treppe) und eckspinnen.ts gehören dazu
   jagd/modelle/gummimaennchen.ts zwei Kletterer aus Gummi an der Wand über dem Sofa: Sie kleben, purzeln ab und zu ein Stück hinunter und robben zurück. Reine Zier, nur Menschen sehen sie
+  jagd/modelle/steinwand.ts       das Mauerwerk der Garage: erst der Plan der Steine, dann der Bau; steingruen.ts (was in Rissen und Fugen wächst) und steinspinne.ts (das Gesprühte) gehören dazu
   jagd/modelle/garagenwege.ts     was sich an ihren Zugängen rührt: Bretter, Klappe der Rutsche, Luke, Tür; garagenleben.ts bewegt, was sonst noch lebt
   jagd/modelle/garagendach.ts     das Dach mit Klappen, Zylindern und Pult, und der Hauch davon für das Alien
   jagd/modelle/krachzeug.ts       Krachmacher
