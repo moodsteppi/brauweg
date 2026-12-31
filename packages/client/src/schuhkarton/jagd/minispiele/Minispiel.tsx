@@ -62,7 +62,7 @@ const SPIEL_TEIL = {
 /** Was groß dasteht, wenn ein Zug danebenging. Wo nichts schiefgehen kann, wird es nie gebraucht. */
 const RUF: Readonly<Record<SpielArt, Ruf>> = {
   kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben', fernseher: 'daneben', motor: 'frueh', wanne: 'daneben',
-  magnet: 'daneben', frost: 'daneben', nagler: 'daneben', schweiss: 'daneben', schaum: 'daneben', netz: 'daneben', pfropfen: 'daneben', schwerkraft: 'daneben', harpune: 'daneben', kaugummi: 'passtNicht', harz: 'daneben', dornen: 'daneben', biber: 'passtNicht',
+  magnet: 'daneben', frost: 'daneben', nagler: 'daneben', schweiss: 'daneben', schaum: 'daneben', netz: 'daneben', pfropfen: 'daneben', schwerkraft: 'daneben', harpune: 'daneben', kaugummi: 'passtNicht', harz: 'daneben', dornen: 'daneben', biber: 'daneben',
 };
 /** Und wenn es ohne Zug geschah: Der Becher lief über, ein Teller fiel. */
 const VERPASST: Partial<Record<SpielArt, Ruf>> = { kessel: 'spaet', teller: 'spaet', kaugummi: 'spaet' };

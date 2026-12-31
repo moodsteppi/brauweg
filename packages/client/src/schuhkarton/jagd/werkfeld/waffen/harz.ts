@@ -1,8 +1,8 @@
 /**
- * Harzspritze am Kobel: Das Törchen hat vier Fugen, und aus einer davon schaut immer das Eichhörnchen heraus. Wo es gerade nicht ist, klebt ein Klecks Harz sie zu; ihm auf die
- * Nase gespritzt, niest es alles wieder weg.
+ * Harzspritze am Kobel: Das Törchen bekommt vier Kleckse, einen nach dem anderen. Genau dort, wo der nächste hingehört, streckt das Eichhörnchen aber immer wieder den Kopf heraus.
+ * Ist es drinnen, klebt der Klecks; ihm auf die Nase gespritzt, niest es ihn wieder weg.
  */
-import { schautAus } from '@brauweg/schuhkarton-kern/jagd/spiele/waffen/harz';
+import { eichtakt, guckt, harzstelle } from '@brauweg/schuhkarton-kern/jagd/spiele/waffen/harz';
 import type { HarzAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPIEL } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -14,7 +14,7 @@ import { oval } from '../pfad';
 import { plopp, pocht } from '../regung';
 import { aufFeld, FAELLT, QUADRAT, unterwegs, type Waffenbau } from './gemeinsam';
 
-const { fugen, takt } = SPIEL.harz, FUGEN = [0, 1, 2, 3] as const, AUS = [{ x: -1, y: 0 }, { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }] as const;
+const { takt, rand, guckt: GUCKT } = SPIEL.harz, FUGEN = [0, 1, 2, 3] as const, STELLEN = FUGEN.map(harzstelle), AUS = STELLEN.map(({ x, y }) => ({ x: (x - 0.5) / rand, y: (y - 0.5) / rand }));
 /** Halbmesser des Törchens und der Öffnung dahinter, als Anteil des Felds: Die Fugen liegen dazwischen. */
 const TOR = 0.235, OEFFNUNG = 0.365;
 /** So schnell (s) taucht es auf und wieder ab, und so lange schüttelt es sich nach einem Treffer auf die Nase. */
@@ -30,8 +30,7 @@ const klecks = (m: Modell, r: number, nr: number): void => {
 
 export const harzbau: Waffenbau<HarzAufgabe, Teile> = {
   weise: 'schuss', flug: 0.2, fenster: QUADRAT,
-  // Dorthin, wo es noch offen ist und wo es nicht gleich auftaucht.
-  richtig(a, zeit) { const da = schautAus(a, zeit), bald = schautAus(a, zeit + 0.35), frei = FUGEN.filter((i) => !a.zu[i] && i !== da), nr = frei.find((i) => i !== bald) ?? frei[0] ?? a.zu.indexOf(false); return nr < 0 ? null : fugen[nr]!; },
+  richtig: (a) => (a.drin < a.reihe.length ? STELLEN[a.reihe[a.drin]!]! : null),
   baue(m, f) {
     const z = wuerfel(77), cx = f.x + f.b / 2, cy = f.y + f.h / 2, r = TOR * f.b, R = OEFFNUNG * f.b, holz = ['#a17d55', '#8b6a48', '#b48d62', '#93714d'] as const;
     m.stueck(() => {
@@ -65,19 +64,19 @@ export const harzbau: Waffenbau<HarzAufgabe, Teile> = {
   },
   male({ kopf, tor, ringe, kleckse, tropfen, fliegt, klatscht }, { a, zeit, t, schuss, muendung, fertig, sanft }, f) {
     if (!a) { for (const e of [kopf, tor, ...ringe, ...kleckse, ...tropfen, fliegt, klatscht]) e.weg(); return; }
-    const inDerLuft = schuss !== null && schuss.k < 1, ab = schuss ? schuss.seit - harzbau.flug : -1, getroffen = schuss?.trifft ? FUGEN.reduce<number>((best, i) => (Math.hypot(fugen[i]!.x - schuss.ziel.x, fugen[i]!.y - schuss.ziel.y) < Math.hypot(fugen[best]!.x - schuss.ziel.x, fugen[best]!.y - schuss.ziel.y) ? i : best), 0) : -1;
-    const mitte = aufFeld(f, { x: 0.5, y: 0.5 }), nr = fertig ? null : schautAus(a, zeit), letzte = a.zu.filter((zu) => !zu).length <= 1, niest = schuss !== null && !schuss.trifft && ab >= 0 && ab < NIEST ? 1 - ab / NIEST : 0;
+    const inDerLuft = schuss !== null && schuss.k < 1, ab = schuss ? schuss.seit - harzbau.flug : -1, getroffen = schuss?.trifft ? a.reihe[schuss.nr]! : -1;
+    const mitte = aufFeld(f, { x: 0.5, y: 0.5 }), nr = fertig ? undefined : a.reihe[a.drin], draussen = nr !== undefined && guckt(a, zeit), niest = schuss !== null && !schuss.trifft && ab >= 0 && ab < NIEST ? 1 - ab / NIEST : 0;
     for (const i of FUGEN) {
-      const o = aufFeld(f, fugen[i]!), zu = a.zu[i]! && !(inDerLuft && i === getroffen), frisch = i === getroffen && !inDerLuft ? plopp(ab + 0.04, 0.24) : 1;
-      if (zu) { kleckse[i]!.setze(o.x, o.y, { z: 26, dreh: i % 2 ? 0 : 90, s: frisch, sx: 1.25 }); const zieht = sanft ? 0.6 : Math.min(1, Math.max(0, ab)) ; tropfen[i]!.setze(o.x + (i % 2 ? 16 : 0), o.y + 12, { z: 36, s: 0.9, sy: i === getroffen ? 0.3 + 0.9 * zieht : 1.2 }); } else { kleckse[i]!.weg(); tropfen[i]!.weg(); }
-      // Der Ring zeigt, wo jetzt frei ist.
-      if (!zu && !fertig && (i !== nr || letzte)) ringe[i]!.setze(o.x, o.y, { z: 40, s: sanft ? 1 : pocht(t + i, 0.08) }); else ringe[i]!.weg();
+      const o = aufFeld(f, STELLEN[i]!), zu = a.reihe.indexOf(i) < a.drin && !(inDerLuft && i === getroffen), frisch = i === getroffen && !inDerLuft ? plopp(ab + 0.04, 0.24) : 1;
+      if (zu) { kleckse[i]!.setze(o.x, o.y, { z: 26, dreh: i % 2 ? -45 : 45, s: frisch, sx: 1.25 }); const zieht = sanft ? 0.6 : Math.min(1, Math.max(0, ab)); tropfen[i]!.setze(o.x + (i % 2 ? 7 : -7), o.y + 12, { z: 36, s: 0.9, sy: i === getroffen ? 0.3 + 0.9 * zieht : 1.2 }); } else { kleckse[i]!.weg(); tropfen[i]!.weg(); }
+      // Der Ring zeigt, wo der nächste hingehört, sobald dort niemand mehr schaut.
+      if (i === nr && !draussen && !inDerLuft) ringe[i]!.setze(o.x, o.y, { z: 40, s: sanft ? 1 : pocht(t + i, 0.08) }); else ringe[i]!.weg();
     }
-    // Der Kopf fährt aus der Fuge heraus, blinzelt und ist wieder weg. Klebt alles bis auf eine, bleibt er drin.
-    if (nr === null || letzte) kopf.weg();
+    // Der Kopf fährt neben dem Törchen heraus, schaut sich um und ist wieder weg.
+    if (nr === undefined || !draussen) kopf.weg();
     else {
-      const seit = (((zeit - a.ab) % takt) + takt) % takt, raus = sanft ? 1 : Math.min(1, seit / TAUCHT, (takt - seit) / TAUCHT), weit = (0.17 + 0.175 * raus) * f.b, { x, y } = AUS[nr]!, w = niest * Math.sin(t * 60) * 7;
-      kopf.setze(mitte.x + x * weit + w, mitte.y + y * weit + 16, { z: 17 + 7 * raus, s: 0.86, dreh: x * 14 + (sanft ? 0 : Math.sin(t * 7) * 5) + niest * Math.sin(t * 47) * 16, wende: x * -14 });
+      const im = eichtakt(a, zeit), raus = sanft ? 1 : Math.min(1, (im * takt) / TAUCHT, ((GUCKT - im) * takt) / TAUCHT), weit = (0.13 + 0.17 * raus) * f.b, { x, y } = AUS[nr]!, w = niest * Math.sin(t * 60) * 7;
+      kopf.setze(mitte.x + x * weit + w, mitte.y + y * weit + 14, { z: 17 + 7 * raus, s: 0.86, dreh: x * 18 + (sanft ? 0 : Math.sin(t * 7) * 5) + niest * Math.sin(t * 47) * 16, wende: x * -14 });
     }
     // Es rüttelt von innen am Törchen, solange noch etwas offen ist.
     const ruettelt = sanft || fertig ? 0 : Math.max(0, Math.sin(t * 2.3)) * Math.sin(t * 41);

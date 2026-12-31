@@ -77,6 +77,10 @@ export default {
   'schuhkarton.jagd.tat.oberlicht': 'Get out!',
   'schuhkarton.jagd.tat.abfluss': 'Get out!',
   'schuhkarton.jagd.tat.toilette': 'Get out!',
+  'schuhkarton.jagd.tat.kippfenster': 'Through',
+  'schuhkarton.jagd.tat.eichhorn': 'Ride!',
+  'schuhkarton.jagd.tat.maeher': 'Mow!',
+  'schuhkarton.jagd.tat.papierboot': 'Sail!',
   'schuhkarton.jagd.tat.grabung': 'Get out!',
 
   // What opens an exit, and which one (“That opens …”)
@@ -89,6 +93,9 @@ export default {
   'schuhkarton.jagd.werkzeug.poempel': 'Plunger',
   'schuhkarton.jagd.werkzeug.schaufel': 'Shovel',
   'schuhkarton.jagd.werkzeug.klobuerste': 'Toilet brush',
+  'schuhkarton.jagd.werkzeug.nuss': 'Nut',
+  'schuhkarton.jagd.werkzeug.laserzelle': 'Laser cell',
+  'schuhkarton.jagd.werkzeug.kurbel': 'Crank',
   'schuhkarton.jagd.farbe.blau': 'blue',
   'schuhkarton.jagd.farbe.orange': 'orange',
   'schuhkarton.jagd.farbe.pink': 'pink',

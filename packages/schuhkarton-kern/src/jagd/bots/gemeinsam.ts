@@ -20,7 +20,9 @@ import { aliensIn } from '../tun.js';
 import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht, SpielArt } from '../typen.js';
 import { nahWanne } from '../wanne.js';
 import { WANNE } from '../badezimmer.js';
-import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, STURZ, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { WILDBOEDEN, WILDTEILE } from '../wildflaechen.js';
+
 import { blattreif } from './blatthand.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
@@ -121,7 +123,7 @@ function springeAb(netz: Raster, von: Knoten, richtung: Punkt, fest: readonly Fl
   let f: Lauffigur = { ...neueLauffigur(von), nachsicht };
   // Hängt sie an einer Hecke, darf es länger dauern: Weiter weg kommt sie dabei nicht.
   // Über die Blätter der Liane geht es Sprung für Sprung (blatthand.ts), das dauert noch länger.
-  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 4 * PROBE) || (f.blatt && i <= BLATTPROBE); i++) {
+  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 5 * PROBE) || (f.blatt && i <= BLATTPROBE); i++) {
     f = menschSchritt(f, { ...richtung, springen: i < 4, ...(f.blatt && blattreif(f.blatt) ? { zieht: true } : {}) }, DT, fest).figur;
     if (!f.amBoden || i < 3) continue;
     // Da fiele er hinein.
@@ -139,7 +141,7 @@ const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.
 function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
   // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
-  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
+  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund'), ...WILDBOEDEN, ...WILDTEILE.filter((f) => !f.spitz)], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
@@ -159,7 +161,7 @@ function* baueNetz(): Generator<void, Netz> {
   /** Unten rennt er, im Rohr beeilt er sich, im Bach watet er, in der Badewanne paddelt er, und durch hohes Gras geht es langsamer. */
   const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (nahWanne(a) && a.y < WANNE.rand - 1 ? SCHWIMMEN.tempo / MENSCH.tempo : imRohr(a.y) ? ROHRWERTE.schnell : untenDrin(a.y) ? TUNNELWERTE.schnell : amBoden(a, b));
   /** So hoch kommt man nur kletternd. */
-  const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE, ...BADTEILE].filter((h) => h.griffig).map((h) => h.y));
+  const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE, ...BADTEILE, ...WILDTEILE].filter((h) => h.griffig).map((h) => h.y));
   for (const k of knoten) {
     const i = spalte(k.x), j = zeile(k.z), unten = untenDrin(k.y), fest = nah(i, j), istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, fest) && !ueberLoch(x, y, z);
     if (k.nr % 100 === 0) yield;
@@ -182,7 +184,7 @@ function* baueNetz(): Generator<void, Netz> {
         if (!istFrei(x, k.y, z)) break;
         const boden = flaecheUnter(x, z, k.y, fest)!, tief = k.y - boden.y, darunter = tief > MENSCH.stufe ? an(i + r.x * n, j + r.z * n, boden.y) : undefined;
         if (!darunter || !istFrei(x, k.y - 0.3, z)) continue;
-        k.kanten.push({ nach: darunter.nr, art: 'fallen', kosten: (n * R) / MENSCH.tempo + Math.sqrt((2 * tief) / MENSCH.schwerkraft) + WEGE.fallen, richtung: r });
+        k.kanten.push({ nach: darunter.nr, art: 'fallen', kosten: (n * R) / MENSCH.tempo + Math.sqrt((2 * tief) / MENSCH.schwerkraft) + WEGE.fallen + (tief >= STURZ.ab ? STURZ.liegen : 0), richtung: r });
         break;
       }
     }

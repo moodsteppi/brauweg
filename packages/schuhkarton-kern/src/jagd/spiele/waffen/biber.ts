@@ -1,26 +1,28 @@
 /**
- * Die Stammkanone vor dem Damm: Vier Stämme müssen quer vor das Tor, der unterste zuerst. In der Kanone dreht sich der nächste; quer liegt er nur, wenn man schießt, während er
- * gerade waagerecht steht. Sonst poltert er durch das Tor davon.
+ * Die Stammkanone am Damm: drei Reihen Äste, von unten nach oben, und in jeder treibt eine Lücke mit dem Wasser hin und her. Der Stamm ist eine Weile unterwegs, also zielt man nicht
+ * auf die Lücke, sondern dorthin, wo sie gleich sein wird.
  */
 import type { BiberAufgabe } from '../../typen.js';
 import { SPIEL } from '../../werte.js';
 import type { Spiel } from '../index.js';
-import { MITTE, entfernt, kreislauf, type Schuss } from './gemeinsam.js';
+import { MITTE, entfernt, kreislauf, zwischen, type Feldort, type Schuss } from './gemeinsam.js';
 
-const { biber: Z } = SPIEL;
+const { biber: Z } = SPIEL, EPS = 1e-6;
 
-/** So steht der Stamm jetzt, in Bogenmaß; 0 und PI sind waagerecht. */
-export const stammwinkel = (a: Pick<BiberAufgabe, 'ab' | 'start'>, zeit: number): number => kreislauf(a, Z.takt, zeit);
-export const liegtQuer = (a: Pick<BiberAufgabe, 'ab' | 'start'>, zeit: number): boolean => Math.abs(Math.sin(stammwinkel(a, zeit))) <= Z.schief;
+/** Wo die Lücke dieser Reihe um diese Zeit ist. */
+export const lueckenort = ({ ab, reihen }: Pick<BiberAufgabe, 'ab' | 'reihen'>, nr: number, zeit: number): Feldort =>
+  ({ x: MITTE.x + Z.ausschlag * Math.sin(kreislauf({ ab, start: reihen[nr]!.start }, reihen[nr]!.takt, zeit)), y: Z.hoch[nr]! });
 
 export const biber: Spiel<BiberAufgabe, Schuss<'biber'>> = {
-  neu: (zufall, zeit) => ({ art: 'biber', ab: zeit, start: zufall(), drin: 0 }),
+  neu: (zufall, zeit) => ({ art: 'biber', ab: zeit, reihen: Z.hoch.map(() => ({ takt: zwischen(zufall, Z.takt), start: zufall() })), fest: 0, landet: null }),
   zug(a, schuss, zeit) {
-    if (a.drin >= Z.lagen.length) return 'nichts';
-    if (!liegtQuer(a, zeit) || entfernt(schuss, { x: MITTE.x, y: Z.lagen[a.drin]! }) > Z.trifft) return 'falsch';
-    a.drin++;
+    if (a.fest >= a.reihen.length) return 'nichts';
+    if (entfernt(schuss, lueckenort(a, a.fest, zeit + Z.flug)) > Z.trifft) return 'falsch';
+    a.fest++;
+    a.landet = zeit + Z.flug;
     return 'gut';
   },
-  schritt: () => 'nichts',
-  fertig: (a) => a.drin >= Z.lagen.length,
+  // Wie bei der Harpune: Zu ist er erst, wenn auch der letzte Stamm sitzt.
+  schritt(a, zeit) { if (a.landet !== null && zeit >= a.landet - EPS) a.landet = null; return 'nichts'; },
+  fertig: (a) => a.fest >= a.reihen.length && a.landet === null,
 };

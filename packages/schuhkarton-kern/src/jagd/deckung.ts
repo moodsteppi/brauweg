@@ -22,6 +22,8 @@ import { imBadversteck } from './badmoebel.js';
 import { inHoehle } from './biosphaere.js';
 import { HINDERNISSE, drinnen } from './grund.js';
 import { gruenBei } from './gruen.js';
+import { WILDTEILE } from './wildflaechen.js';
+import { imWildgarten } from './wildgarten.js';
 import type { Punkt, Rechteck } from './typen.js';
 import { DECKUNG, MENSCH } from './werte.js';
 
@@ -34,8 +36,8 @@ export const DECKMOEBEL: readonly Kasten[] = [
   // Das Raumschiff: Wer darin hinter dem Rand steht, den sieht die Hand erst von oben.
   { x0: RAUMSCHIFF.x - RAUMSCHIFF.radius, x1: RAUMSCHIFF.x + RAUMSCHIFF.radius, z0: RAUMSCHIFF.z - RAUMSCHIFF.radius, z1: RAUMSCHIFF.z + RAUMSCHIFF.radius, y: RAUMSCHIFF.rand.hoehe },
 ];
-/** Die Stämme. Sie zählen als Viereck, das ist für den Schatten dahinter genau genug. */
-export const STAEMME: readonly Kasten[] = HINDERNISSE.filter((h) => h.art === 'baum').map((h) => ({ x0: h.x - h.b / 2, x1: h.x + h.b / 2, z0: h.z - h.t / 2, z1: h.z + h.t / 2, y: h.y }));
+/** Die Stämme, auch der vom Riesenbaum im Wildgarten. Sie zählen als Viereck, das ist für den Schatten dahinter genau genug. */
+export const STAEMME: readonly Kasten[] = [...HINDERNISSE, ...WILDTEILE].filter((h) => h.art === 'baum' || h.art === 'stamm').map((h) => ({ x0: h.x - h.b / 2, x1: h.x + h.b / 2, z0: h.z - h.t / 2, z1: h.z + h.t / 2, y: h.y }));
 /** Wohin ein Möbel seine Rückseite kehrt. */
 const RUECKEN: readonly (readonly [MoebelArt, 'x' | 'z', -1 | 1])[] = [['fernsehbank', 'z', 1], ['kuehlschrank', 'z', -1], ['riesenregal', 'z', -1], ['kommode', 'x', 1], ['vorratsschrank', 'z', 1]];
 /** Die Gänge zwischen einem hohen Möbel und der Wand dahinter. An beiden Enden sind sie offen: Dort schaut und langt die Hand hinein. */
@@ -58,5 +60,5 @@ export function gedeckt(hand: Punkt, p: Punkt & { y?: number }): boolean {
   if (inHoehle(p)) return true;
   if (y < 0 || Math.hypot(p.x - hand.x, p.z - hand.z) <= DECKUNG.nah) return false;
   // Durch die Hauswand deckt nichts: Wer draußen an ihr entlangläuft, stünde sonst hinter dem Regal im Zimmer.
-  return imIrrgang(p) || unterRaumschiff(p) || imBadversteck(p) || (drinnen(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
+  return imIrrgang(p) || unterRaumschiff(p) || imBadversteck(p) || (drinnen(p) && !imWildgarten(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
 }

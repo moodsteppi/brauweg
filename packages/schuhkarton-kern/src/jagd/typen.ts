@@ -21,8 +21,8 @@ export interface Punkt3 { x: number; y: number; z: number }
 /** Achsenparalleles Rechteck. x und z sind die MITTE, b die Breite (x), t die Tiefe (z). */
 export interface Rechteck { x: number; z: number; b: number; t: number }
 
-/** Die vier Zimmer des Alien, seine Garage und sein Bad. Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
-export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer';
+/** Die vier Zimmer des Alien, seine Garage, sein Bad und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
+export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'wildgarten';
 
 /** Ein fester Körper mit einer Oberseite, auf der man stehen kann: Boden, Wand, Möbel. Von der Seite und von unten hält er auf. */
 export interface Flaeche extends Rechteck {
@@ -117,7 +117,9 @@ export interface Spur extends Punkt {
  * Womit man hinauskommt: die Katzenklappe, das Küchenfenster, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
  * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange. Und das Klo im Bad: Wer den Deckel aufbekommt, springt hinein.
  */
-export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | 'eichhorn' | 'maeher' | 'papierboot';
+export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | WildfluchtArt;
+/** Die drei aus dem Wildgarten: auf dem Eichhörnchen, mit dem Rasenmäher und im Papierboot. Sie führen nicht in den Garten, sondern gleich ganz in die Freiheit. */
+export type WildfluchtArt = 'eichhorn' | 'maeher' | 'papierboot';
 /**
  * Womit man aus dem Schuhkarton kommt: ein Loch im Boden hinunter in die Tunnel, ein Loch in der Pappe oder ein Seil über den Rand. Beim Anpfiff steht stattdessen
  * unten in der Pappe das Startloch offen, bis alle hinausgelaufen sind.
@@ -133,7 +135,8 @@ export type GaragenwegArt = 'bretterloch' | 'rutsche' | 'schiffsluke';
  * dahinter fängt der Weg erst an. `steigrohr`: in der anderen Ecke der Garage hinauf unter die Decke und wieder herunter.
  */
 export type LuftwegArt = 'flieger' | 'steigrohr';
-export type DurchgangArt = 'brett' | 'rohrloch' | LuftwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
+/** `kippfenster`: vom Bad in den Wildgarten und zurück, immer offen. */
+export type DurchgangArt = 'brett' | 'rohrloch' | 'kippfenster' | LuftwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
 export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste' | 'nuss' | 'laserzelle' | 'kurbel';
 export interface Durchgang {
@@ -182,6 +185,10 @@ export type KastenZustand = 'leer' | 'zu' | 'offen';
 /** Ein Kästchen mit einem Schlüssel darin. Sind genug gesammelt, lassen sich die Ausgänge knacken. */
 export interface KastenStand extends Riegelstand { zustand: KastenZustand }
 export interface Schluessel { da: number; noetig: number }
+/** `zu`: Davor staut sich der Fluss. `kurbelt`: Jemand dreht gerade. `offen`: Das Wasser schießt hindurch, und davor sinkt der Pegel. */
+export type Dammlage = 'zu' | 'kurbelt' | 'offen';
+/** Der Damm im Wildgarten (damm.ts). `weit`: So weit ist der Schieber oben, 0 bis 1; er bleibt, wo er ist, wenn jemand aufhört. `seit`: Beginn der Lage. */
+export interface Dammstand { lage: Dammlage; seit: number; weit: number }
 
 // ---------------------------------------------------------------- Knackspiele
 
@@ -190,7 +197,7 @@ export interface Schluessel { da: number; noetig: number }
  * Person hat ihre eigene Aufgabe, alle zählen zusammen. Die Aufgabe steht von Anfang an fest und geht ganz ans Gerät: Es rechnet mit
  * denselben Regeln (knack/) und zeigt jeden Zug und jeden Fehler sofort.
  */
-export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | KnackaufgabeMehr['art'] | TerrariumArt;
+export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | 'kurbeln' | KnackaufgabeMehr['art'] | TerrariumArt;
 /** Die drei am Terrarium, in dieser Reihenfolge. Sie kommen nur dort vor, und ein Fehler darin macht Lärm und wirft an den Anfang zurück (terrarium.ts). */
 export type TerrariumArt = 'schnitt' | 'haken' | 'gloeckchen';
 export type Seite = 'links' | 'rechts';
@@ -253,7 +260,13 @@ export interface HakenAufgabe extends Laufend { art: 'haken'; bahn: Stelle[]; or
  * `gehalten`: so viele Sekunden schon. `stoesse`: So stupst die Kreatur von unten dagegen.
  */
 export interface GloeckchenAufgabe extends Laufend { art: 'gloeckchen'; ort: Stelle; schwung: Stelle; neigung: Stelle; gehalten: number; stoesse: { schritt: number; stoss: Stelle }[] }
+/**
+ * Den Damm aufkurbeln. Der Druck des Wassers steigt und fällt, jede Welle ist anders lang (`wellen`, Sekunden, der Reihe nach und dann von vorn, seit `seit`). Nur wenn er tief
+ * steht, lässt sich die Kurbel einen Zahn weiterdrehen, je Welle einmal; zu früh rutscht sie einen zurück. `zuletzt`: In dieser Welle ist schon gedreht.
+ */
+export interface KurbelAufgabe { art: 'kurbeln'; seit: number; wellen: number[]; zaehne: number; anzahl: number; zuletzt: number }
 export type Knackaufgabe =
+  | KurbelAufgabe
   | SchnittAufgabe | HakenAufgabe | GloeckchenAufgabe
   | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe | GiessAufgabe | KnackaufgabeMehr;
 /**
@@ -276,6 +289,8 @@ export type KnackZug = { um: number } & (
   | ({ spiel: 'welle' } & Wellenform)
   /** Kippt er die Kanne gerade? */
   | { spiel: 'giessen'; giesst: boolean }
+  /** Ein Ruck an der Kurbel. */
+  | { spiel: 'kurbeln' }
   | KnackZugMehr
   /** Das Stück Weg des Glasschneiders seit dem letzten Zug. */
   | { spiel: 'schnitt'; punkte: number[] }
@@ -724,12 +739,12 @@ export interface KaugummiAufgabe {
   art: 'kaugummi'; loecher: { x: number; y: number; r: number }[]; voll: boolean[]; seit: number | null; geplatzt: number;
   letzte: { x: number; y: number; r: number; um: number; wie: 'sitzt' | 'durch' | 'platzt' | 'daneben' } | null;
 }
-/** Vier Fugen ums Törchen, `zu`: welche schon verklebt sind. `plan`: aus welcher das Eichhörnchen der Reihe nach herausschaut. Dort darf man nicht hinspritzen. */
-export interface HarzAufgabe { art: 'harz'; ab: number; plan: number[]; zu: boolean[] }
-/** Drei Ranken quer über die Schneise: `wurzeln` und `ziele` sind die Höhen links und rechts. `haelt`: Diese zieht man gerade hinüber. */
-export interface DornenAufgabe { art: 'dornen'; wurzeln: number[]; ziele: number[]; dran: boolean[]; haelt: { nr: number; um: number } | null }
-/** Der Stamm in der Kanone dreht sich; quer liegt er nur, wenn er beim Schuss waagerecht war. `drin`: So viele liegen schon, von unten nach oben. */
-export interface BiberAufgabe { art: 'biber'; ab: number; start: number; drin: number }
+/** Die Harzspritze am Astloch: `reihe`: In dieser Folge kommen die Stellen am Rand dran. Dazwischen schaut das Eichhörnchen heraus und leckt frisches Harz gleich wieder ab. */
+export interface HarzAufgabe { art: 'harz'; ab: number; start: number; reihe: number[]; drin: number }
+/** Der Dornenwerfer an der Schneise. `ranken`: Knoten für Knoten von links nach rechts, der letzte ist die Spitze; der nächste muss in ihrer Reichweite liegen und nicht in der `glut`. */
+export interface DornenAufgabe { art: 'dornen'; glut: { x: number; y: number; r: number }[]; ranken: { x: number; y: number }[] }
+/** Die Stammkanone am Damm. Je Reihe treibt eine Lücke hin und her, von unten nach oben zu füllen. `landet`: Dann ist der letzte Stamm da, der traf. */
+export interface BiberAufgabe { art: 'biber'; ab: number; reihen: { takt: number; start: number }[]; fest: number; landet: number | null }
 export type Waffenaufgabe = HarzAufgabe | DornenAufgabe | BiberAufgabe | MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
@@ -813,6 +828,7 @@ export interface Welt {
   pflanze: PflanzeStand;
   post: PostStand;
   flieger: Fliegerstand;
+  damm: Dammstand;
   terrarium: TerrariumStand;
   kreatur: Kreatur;
   /** In der Reihenfolge der Schläge. */
@@ -931,7 +947,7 @@ export type EreignisInhalt =
   | { art: 'scheppern' }
   /** Jemand hat eben die Hauswand hinter sich gelassen. Das hört jeder, je Ausbruch einmal. */
   | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number } & Punkt3)
-  /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun. */
+  /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun oder auf einem der drei Wege aus dem Wildgarten; welcher es war, sagt der `ausbruch` davor. */
   | { art: 'entkommen'; mensch: MenschId; tor: number }
   /** Die Hakenkanone hat geschossen; der Ort ist der Einschlag an der Decke. Trifft sie, hängt dort ab jetzt das Seil. `gummi`: am Rolltor, auf den Kaugummi. */
   | ({ art: 'haken'; mensch: MenschId; trifft: boolean; gummi?: true } & Punkt3)
@@ -1173,6 +1189,8 @@ export interface Sicht {
   pflanze: PflanzeSicht;
   post: PostSicht;
   flieger: Fliegerstand;
+  /** Sieht jeder; dass gerade gekurbelt wird, das Alien nur, wenn es hinschaut. */
+  damm: Dammstand;
   terrarium: TerrariumSicht;
   /** Wo die Kreatur ist. null: Das Alien sieht sie gerade nicht. Dass sie frei ist, weiß es trotzdem (`nurKreatur`). */
   kreatur: KreaturSicht | null;

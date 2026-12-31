@@ -25,12 +25,13 @@ import { BRETTER, DECKENRING, FLUGZEUGPLATZ } from './fliegerplatz.js';
 import { terrariumBereit } from './terrarium.js';
 import { alsAlien, nurKreatur } from './welt.js';
 import type {
-  Stelle,
+  Dammstand, Stelle,
   Alien, AlienGeste, AlienSicht, AusbrecherSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, Fliegerstand, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, KreaturSicht, Mensch, MenschSicht, MenschStand, PflanzeSicht, PflichtSicht,
   Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, WaffeStand, TerrariumSicht, Wellenform, Welt, WerkzeugSicht,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
 import { gerundet } from './knack/leitung.js';
+import { DAMMWEG } from './damm.js';
 import { hastJetzt } from './spiele/suppe.js';
 import { ALIEN, GARTENWERTE, SPIEL, STOERT, TERRARIUMWERTE, WURF, lichtWeite } from './werte.js';
 
@@ -142,9 +143,9 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'pfropfen': return { art: 'pfropfen', ab: r3(a.ab), start: r3(a.start), drin: a.drin };
     case 'schwerkraft': return { art: 'schwerkraft', ab: r3(a.ab), start: r3(a.start), weg: [...a.weg], haelt: a.haelt && { nr: a.haelt.nr, um: r3(a.haelt.um) } };
     case 'harpune': return { art: 'harpune', ab: r3(a.ab), takte: a.takte.map(r3), stellen: a.stellen.map((s) => ({ x: r3(s.x), y: r3(s.y) })), fest: a.fest, landet: a.landet && r3(a.landet) };
-    case 'harz': return { art: 'harz', ab: r3(a.ab), plan: [...a.plan], zu: [...a.zu] };
-    case 'dornen': return { art: 'dornen', wurzeln: a.wurzeln.map(r3), ziele: a.ziele.map(r3), dran: [...a.dran], haelt: a.haelt && { nr: a.haelt.nr, um: r3(a.haelt.um) } };
-    case 'biber': return { art: 'biber', ab: r3(a.ab), start: r3(a.start), drin: a.drin };
+    case 'harz': return { art: 'harz', ab: r3(a.ab), start: r3(a.start), reihe: [...a.reihe], drin: a.drin };
+    case 'dornen': return { art: 'dornen', glut: a.glut.map((g) => ({ x: r3(g.x), y: r3(g.y), r: r3(g.r) })), ranken: a.ranken.map((p) => ({ x: r3(p.x), y: r3(p.y) })) };
+    case 'biber': return { art: 'biber', ab: r3(a.ab), reihen: a.reihen.map((r) => ({ takt: r3(r.takt), start: r3(r.start) })), fest: a.fest, landet: a.landet && r3(a.landet) };
     case 'kaugummi': return {
       art: 'kaugummi', loecher: a.loecher.map((l) => ({ x: r3(l.x), y: r3(l.y), r: r3(l.r) })), voll: [...a.voll], seit: a.seit && r3(a.seit), geplatzt: a.geplatzt,
       letzte: a.letzte && { x: r3(a.letzte.x), y: r3(a.letzte.y), r: r3(a.letzte.r), um: r3(a.letzte.um), wie: a.letzte.wie },
@@ -232,6 +233,12 @@ function fliegerSicht(welt: Welt, alien: boolean): Fliegerstand {
     bretter: bretter.map(({ knarrt, kippt }, i) => (sieht(BRETTER[i]!) ? { knarrt, kippt } : { knarrt: null, kippt: null })),
   };
 }
+/** Wie hoch der Fluss steht, sieht jeder. Dass gerade jemand kurbelt, sieht das Alien nur, wenn es hinschaut; sonst steht dort für es alles still wie beim Anpfiff. */
+function dammSicht(welt: Welt, alien: boolean): Dammstand {
+  const { lage, seit, weit } = welt.damm;
+  if (alien && lage !== 'offen' && (istWeg(welt) || !siehtStelle(welt, DAMMWEG.a))) return { lage: 'zu', seit: 0, weit: 0 };
+  return { lage, seit: r3(seit), weit: r3(weit) };
+}
 /** Es steht nicht fest an seinem Platz wie ein Ding: Wo es im Dunkeln steht und wer damit fährt, muss das Alien selbst sehen. In einer Hand sieht es jeder. */
 function flitzerSicht(welt: Welt, alien: boolean): FlitzerSicht | null {
   const fl = welt.flitzer, f = welt.menschen.find((m) => m.id === fl?.fahrer);
@@ -300,6 +307,7 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     case 'gloeckchen': return { art: 'gloeckchen', ort: s6(a.ort), schwung: s6(a.schwung), neigung: s6(a.neigung), gehalten: r3(a.gehalten), stoesse: a.stoesse.map((s) => ({ schritt: s.schritt, stoss: s3(s.stoss) })), ...laeuft(a) };
     case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
     case 'kippkasten': case 'echo': case 'halbieren': case 'schatten': case 'kaefer': return gerundet(a, r3);
+    case 'kurbeln': return { art: 'kurbeln', seit: r3(a.seit), wellen: [...a.wellen], zaehne: a.zaehne, anzahl: a.anzahl, zuletzt: a.zuletzt };
     // Der Pegel genauer als der Rest: Das Gerät rechnet Schritt für Schritt weiter, und knapp am Rand entscheidet das letzte Stück.
     case 'giessen': return { art: 'giessen', seit: r3(a.seit), schritt: a.schritt, pegel: r5(a.pegel), strahl: r5(a.strahl), giesst: a.giesst, gehalten: r3(a.gehalten), durst: [...a.durst] };
   }
@@ -374,6 +382,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     pflanze: pflanzeSicht(welt, alien),
     post: { lieferung: welt.post.lieferung, seit: r3(welt.post.seit), faellt: welt.post.faellt },
     flieger: fliegerSicht(welt, alien),
+    damm: dammSicht(welt, alien),
     terrarium: terrariumSicht(welt, alien),
     kreatur: kreaturSicht(welt, alien),
     nurKreatur: nurKreatur(welt),

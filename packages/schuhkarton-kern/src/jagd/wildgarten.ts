@@ -39,7 +39,19 @@ export const WILDHECKE = { hoch: 5.2, dick: 1.4 } as const;
 /** Das schiefe Fenster oben im Bad steht gekippt offen. `sims`: So hoch liegt das Brett, innen wie außen, und durch einen Spalt von `b` mal `h` darüber passt ein Mensch. */
 export const KIPPFENSTER = { x: 13.4, sims: 8, b: 2.4, h: 1.6, innen: 64, aussen: BADECKE.z } as const;
 /** Außen führt ein Spalier mit Efeu hinauf, von unten bis ans Fensterbrett. Daran klettert man im Takt wie an einer Hecke. */
-export const SPALIER = { x: KIPPFENSTER.x, b: 2.6, z: BADECKE.z, oben: KIPPFENSTER.sims } as const;
+/** `tief`: So weit steht es vor der Wand. Oben ist es zugleich das äußere Fensterbrett: So breit muss es sein, damit man dort stehen kann. */
+export const SPALIER = { x: KIPPFENSTER.x, b: 2.6, z: BADECKE.z, tief: 0.65, oben: KIPPFENSTER.sims } as const;
+/** Ein Blumenkasten rechts daneben an der Wand: Klettern geht nur hinauf, also springt man in zwei Sätzen hinunter. In einem wäre es zu tief (STURZ.ab), und man läge danach da. */
+export const BLUMENKASTEN = { x: 15.95, z: BADECKE.z + 0.6, b: 2.3, t: 1.2, y: 4.2, h: 0.8 } as const;
+/**
+ * Und innen im Bad: vom hinteren Wannenrand (4,2 hoch) aus. Rechts vom Fenster zwei Ablagen, jede einen Sprung höher als die davor, links davon ein Handtuch, das vom
+ * Fensterbrett bis auf den Rand hängt und an dem man klettert. `sims`: das Brett selbst. Auf Ablagen und Rand passt man auch unter dem nächsten hindurch.
+ */
+export const FENSTERWEG = {
+  sims: { ...von(12.2, 14.6, 63.2, 64), y: KIPPFENSTER.sims, dicke: 0.25 },
+  ablagen: [{ ...von(17.6, 19.2, 63.2, 64), y: 5.5, dicke: 0.15 }, { ...von(15.2, 16.8, 63.2, 64), y: 6.75, dicke: 0.15 }],
+  handtuch: { ...von(12, 12.2, 63.2, 64), y: KIPPFENSTER.sims, dicke: KIPPFENSTER.sims - 4.2 },
+} as const;
 
 /** Der Riesenbaum auf der Insel. `r`: so dick ist er unten, `wurzel`: so weit reichen die Wurzeln, `hohl`: so weit ist er innen, bis `decke` hoch. */
 export const RIESENBAUM = { x: 3.6, z: 78, r: 3.3, wurzel: 5.2, hohl: 2.3, decke: 3.2, hoch: 17, krone: 9.5 } as const;
@@ -66,6 +78,8 @@ export const FLUSS = {
   rechts: punkte([[-4.6, 65.2], [0.6, 67.2], [6.4, 69.2], [11.4, 72.4], [14.4, 77], [15.4, 81.4], [15.8, 86]]),
 } as const;
 export const FLUSSBREITE = 2.8;
+/** So schnell trägt die Strömung, wer darin watet (m/s). Dagegen kommt man immer an. */
+export const STROEMUNG = 0.7;
 /** Trockenen Fußes hinüber geht es auf Steinen, je Arm eine Reihe, und oben auf dem umgestürzten Stamm. */
 export const FLUSSSTEINE: readonly Punkt[] = punkte([[9.6, 69.6], [8.9, 71], [8.1, 72.3], [-9.2, 77.2], [-7.7, 77.2], [-6.2, 77.2], [1.2, 66], [0.6, 67.4], [-0.1, 68.8]]);
 export const FLUSSSTAMM = { a: { x: -12, z: 60.6 }, b: { x: -5, z: 57.6 }, r: 0.55, y: 0.95 } as const;
@@ -90,6 +104,9 @@ export const WILDGRUEN: readonly (Rechteck & { art: 'gras' | 'busch' | 'farn' | 
 /** Hier können Kästchen stehen: am Fluss, hinter dem Wasser in der Ecke und beim Mäher. */
 export const WILDKAESTEN: readonly Punkt3[] = [{ x: -13, y: 0, z: 57.4 }, { x: -12.6, y: 0, z: 83.6 }, { x: 31.8, y: 0, z: 67.4 }];
 
+/** Und hier kann ein Werkzeug liegen: oben links hinter dem Farn und rechts neben dem Mäher. */
+export const WILDABLAGEN: readonly Punkt3[] = [{ x: -13.4, y: 0, z: 49 }, { x: 32.8, y: 0, z: 78.6 }];
+
 /** Die drei Wege hinaus. `davor`: Hier steht man, wenn man ihn aufmacht. */
 export const WILDFLUCHTEN = {
   /** Mit einer Nuss lockt man das Eichhörnchen, und es trägt einen durch die Wipfel davon. */
@@ -99,3 +116,36 @@ export const WILDFLUCHTEN = {
   /** Mit der Kurbel öffnet man den Damm. */
   papierboot: { davor: { x: 18, y: 0, z: 83.2 }, werkzeug: 'kurbel' },
 } as const;
+
+export type Wildflucht = keyof typeof WILDFLUCHTEN;
+
+// ---------------------------------------------------------------- Fragen dazu
+
+/** Im Garten und wenigstens `rand` von Hecke und Hauswand weg? Beide Streifen reichen dafür über die Ecke hinweg, sonst bliebe zwischen ihnen eine Fuge. */
+const LAPPEN = [{ x0: WILDGARTEN.x0, x1: BADECKE.x, z0: WILDGARTEN.z0, z1: WILDGARTEN.z1 }, { x0: WILDGARTEN.x0, x1: WILDGARTEN.x1, z0: BADECKE.z, z1: WILDGARTEN.z1 }] as const;
+const klemme = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+export const imWildgartenMit = ({ x, z }: Punkt, rand: number): boolean => LAPPEN.some((f) => x >= f.x0 + rand && x <= f.x1 - rand && z >= f.z0 + rand && z <= f.z1 - rand);
+/** Die nächste Stelle darin. */
+export const inDenWildgarten = ({ x, z }: Punkt, rand = 0): Punkt => {
+  const [a, b] = LAPPEN.map((f): Punkt => ({ x: klemme(x, f.x0 + rand, f.x1 - rand), z: klemme(z, f.z0 + rand, f.z1 - rand) })) as [Punkt, Punkt];
+  return Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b;
+};
+/** Im Spalt des gekippten Fensters, mitten in der Wand. Wer dort hindurchschlüpft, ist nicht draußen. */
+export const imFensterspalt = ({ x, z }: Punkt): boolean => z > KIPPFENSTER.innen && z < KIPPFENSTER.aussen && Math.abs(x - KIPPFENSTER.x) <= KIPPFENSTER.b / 2;
+
+const STRECKEN: readonly (readonly [Punkt, Punkt])[] = [FLUSS.zulauf, FLUSS.links, FLUSS.rechts].flatMap((arm) => arm.slice(1).map((b, i) => [arm[i]!, b] as const));
+/** Wohin das Wasser hier treibt (Länge 1), oder null, wenn hier keines ist. */
+export function flussBei(x: number, z: number): Punkt | null {
+  if (!imWildgarten({ x, z })) return null;
+  let hin: Punkt | null = null, wert = FLUSSBREITE / 2;
+  for (const [a, b] of STRECKEN) {
+    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz), t = klemme(((x - a.x) * dx + (z - a.z) * dz) / (l * l), 0, 1), w = Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+    if (w < wert) { wert = w; hin = { x: dx / l, z: dz / l }; }
+  }
+  return hin;
+}
+/** Im hohlen Baum, auf dem Harz oder im Loch. */
+export const imBaum = ({ x, y = 0, z }: Punkt & { y?: number }): boolean => y > -0.5 && y < RIESENBAUM.decke && Math.hypot(x - RIESENBAUM.x, z - RIESENBAUM.z) < RIESENBAUM.r - 0.1;
+/** Mitten in dieser Richtung liegt das Loch, und so steht man davor. */
+export const LOCHRICHTUNG: Punkt = { x: Math.cos(BAUMLOCH.w), z: Math.sin(BAUMLOCH.w) };
+export const VOR_DEM_BAUM: Punkt = { x: RIESENBAUM.x + LOCHRICHTUNG.x * (RIESENBAUM.r + 0.6), z: RIESENBAUM.z + LOCHRICHTUNG.z * (RIESENBAUM.r + 0.6) };

@@ -25,8 +25,8 @@ const SCHAUT: Record<SpielArt, number> = {
   kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: -0.464, wanne: 0,
   // Vor den Ausgängen: die Mauer hinten, das Fenster und der Abfluss rechts, das Gitter links, die Luke schräg vorn, das Klo vorn, das Rolltor rechts; am gegrabenen Gang steht es draußen und schaut zum Haus.
   magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: Math.PI / 2, nagler: -0.62, schweiss: -Math.PI / 2, schwerkraft: -Math.PI / 2, harpune: 0, kaugummi: Math.PI / 2,
-  // Im Wildgarten: schräg hinüber zum Kobel, und zweimal nach vorn, zur Hecke und zum Damm.
-  harz: 0.64, dornen: 0, biber: 0,
+  // Im Wildgarten: schräg hinüber zum Kobel, geradeaus zur Hecke und am Steg vorbei zum Damm.
+  harz: 0.87, dornen: 0, biber: -1.2,
 };
 /**
  * So hält es eine Waffe: der Griff in der Rechten, der Lauf in der Linken. `ruck`: Stöße je Sekunde, 0 bei einem Strahl. `zielt`: So weit wandern beide Hände zusammen

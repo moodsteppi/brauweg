@@ -41,9 +41,10 @@ import { aufStadtgrund, imStadt, stadtDavor } from './stadt.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, WaffenArt, WerkzeugArt } from './typen.js';
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
-import { DAMM, SCHNEISE, WILDFLUCHTEN } from './wildgarten.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
+import { BADECKE, EICHHORNAST, FLUSSBOGEN, KIPPFENSTER, MAEHER, RIESENBAUM, SCHNEISE, SPALIER, STEG, WILDABLAGEN, WILDFLUCHTEN, WILDGARTEN, WILDKAESTEN, imWildgartenMit } from './wildgarten.js';
+import { WILDBOEDEN, WILDTEILE } from './wildflaechen.js';
 
 export { AUSSENWAND, GARAGE, GRUND, INNEN, drinnen } from './grund.js';
 export { BAD } from './badezimmer.js';
@@ -82,6 +83,7 @@ export function raumBei(x: number, z: number): Raum | null {
   const bereich = bereichBei({ x, z });
   if (bereich === 'garage') return 'garage';
   if (bereich === 'bad') return 'badezimmer';
+  if (bereich === 'wildgarten') return 'wildgarten';
   if (x < INNEN.x0 || x > INNEN.x1 || z < INNEN.z0 || z > INNEN.z1) return null;
   return z < MAUER.z ? (x < MAUER.x ? 'schlafzimmer' : 'flur') : x < MAUER.x ? 'wohnzimmer' : 'kueche';
 }
@@ -127,6 +129,8 @@ export function trifft(a: Punkt, b: Punkt, r: { x0: number; x1: number; z0: numb
   }
   return ab < bis - 1e-9;
 }
+/** Das Bad von außen, vom Wildgarten aus gesehen. Der Rest vom Haus gehört dazu: Dahinter ist niemand mehr, den er sähe. Ein Haar kleiner als die Wand, damit auch der sieht, der im Fenster hängt. */
+const BADKLOTZ = { x0: BADECKE.x + 0.01, x1: INNEN.x1, z0: INNEN.z0, z1: KIPPFENSTER.innen } as const;
 /** Von der Küche zur Garage: Dort ist die Wand so dick wie eine Mauer. Zum Bad genauso. */
 const TORDICKE = GARAGE.z0 - INNEN.z1;
 /** In der Garage steht nichts im Weg. Nur wer in der Mauer zur Küche steckt, ist allein im Tor zu sehen, nicht im Loch hinter dem Schrank. Im Bad genauso: in der Tür, nicht im Mauseloch. */
@@ -137,10 +141,11 @@ function inGarageFrei(a: Punkt, b: Punkt, rand: number, tor: { von: number; bis:
 }
 /**
  * Steht keine Mauer dazwischen? Durch eine Tür hindurch sieht das Alien, durch ein Mauseloch nicht, in den Garten nur durch die drei
- * Gartentüren, in die Garage nur durch ihr Tor und in das Bad nur durch seine Tür. `rand`: so weit muss es vom Türrahmen wegbleiben.
+ * Gartentüren, in die Garage nur durch ihr Tor und in das Bad nur durch seine Tür. In den Wildgarten sieht niemand von außen, und darin verstellt nur das Bad die Sicht. `rand`: so weit muss es vom Türrahmen wegbleiben.
  */
 export function freieSicht(a: Punkt, b: Punkt, rand = 0): boolean {
   const ba = bereichBei(a), bb = bereichBei(b);
+  if (ba === 'wildgarten' || bb === 'wildgarten') return ba === bb && !trifft(a, b, BADKLOTZ);
   if (ba === 'garage' || bb === 'garage' || ba === 'bad' || bb === 'bad') {
     const tor = ba === 'bad' || bb === 'bad' ? BADTUER : GARAGENTOR;
     if (ba === bb) return inGarageFrei(a, b, rand, tor);
@@ -167,7 +172,7 @@ export const GARAGENBODEN: Flaeche = { id: 'garagenboden', y: 0, dicke: 0.1, ...
 /** Das Mosaik im Bad, auch genauso hoch. */
 export const BADBODEN: Flaeche = { id: 'badboden', y: 0, dicke: 0.1, ...von(BAD.x0, BAD.x1, GRUND.z1, BAD.z1) };
 /** Nichts davon ist im Weg: Darauf steht man. */
-export const BOEDEN: ReadonlySet<Flaeche> = new Set([BODEN, GARAGENBODEN, BADBODEN]);
+export const BOEDEN: ReadonlySet<Flaeche> = new Set([BODEN, GARAGENBODEN, BADBODEN, ...WILDBOEDEN]);
 
 /** Die Stücke einer Wand zwischen ihren Öffnungen, längs gemessen. */
 function stuecke(a: number, b: number, offen: readonly (readonly [number, number])[], laenge = Infinity): [number, number][] {
@@ -408,8 +413,8 @@ export const HANDHOCH = 5.7;
 const DURCHGANGSHOCH = 1.5;
 /** Über dem Loch in der Rückwand vom Kleiderschrank. */
 const SCHRANKSTURZ: Flaeche = { id: 'sturz-schrank', ...von(schrankwand('x', SCHRANKTUEREN.loch.spalte) + SCHRANK.wand, schrankwand('x', SCHRANKTUEREN.loch.spalte + 1), SCHRANK.z0, SCHRANK.z0 + SCHRANK.wand), y: SCHRANK.hoehe, dicke: SCHRANK.hoehe - SCHRANKTUEREN.loch.hoch };
-/** Hier hält die Hand nie an: Mauern, Kühlschrank, Bücherregal und die Wände vom Kleiderschrank. Hindurch geht sie, wie sie will, und in den Kleiderschrank langt sie hinein. */
-export const HANDSPERREN: readonly Flaeche[] = [...HANDMAUERN, ...MOEBEL.filter((m) => m.art === 'kuehlschrank' || m.art === 'schrankwand' || m.art === 'riesenregal'), SCHRANKSTURZ];
+/** Hier hält die Hand nie an: Mauern, Kühlschrank, Bücherregal, die Wände vom Kleiderschrank und der Riesenbaum im Wildgarten. Hindurch geht sie, wie sie will, und in den Kleiderschrank langt sie hinein. */
+export const HANDSPERREN: readonly Flaeche[] = [...HANDMAUERN, ...MOEBEL.filter((m) => m.art === 'kuehlschrank' || m.art === 'schrankwand' || m.art === 'riesenregal'), SCHRANKSTURZ, ...WILDTEILE.filter((w) => w.art === 'stamm')];
 /** So viel Platz braucht sie daneben; an der Außenwand weniger, sonst käme sie an niemanden vor einem Ausgang heran. */
 const HANDRADIUS = 0.7, WANDNAH = 0.3;
 /**
@@ -427,8 +432,10 @@ export function amHohenVorbei(p: Punkt): Punkt {
   return aufsGelaende({ x, z }, WANDNAH);
 }
 
+/** Der Riesenbaum zählt wie eine Mauer: Auch durch ihn geistert sie nur langsam. */
+const INNENWAENDE: readonly Flaeche[] = [...HANDMAUERN, ...WILDTEILE.filter((w) => w.art === 'stamm')];
 /** Steckt die Hand hier in einer Wand? Genau dort, wo sie an ihr nie anhält; so bremst niemanden, was nur daneben geschieht. Eine offene Tür ist keine Wand. */
-export const inWand = ({ x, z }: Punkt): boolean => HANDMAUERN.some((f) => kreisGegen(x, z, HANDRADIUS - WANDRAND, f)) || HANDWAENDE.some((f) => kreisGegen(x, z, WANDNAH - WANDRAND, { id: '', y: 0, dicke: 0, ...f }));
+export const inWand = ({ x, z }: Punkt): boolean => INNENWAENDE.some((f) => kreisGegen(x, z, HANDRADIUS - WANDRAND, f)) || HANDWAENDE.some((f) => kreisGegen(x, z, WANDNAH - WANDRAND, { id: '', y: 0, dicke: 0, ...f }));
 /** Hier kommt die Hand nur langsam voran: in einer Wand, zwischen den Mänteln im Kleiderschrank und unter dem Bett. `sucht`: So hoch steht, wen sie meint; liegt der auf dem Bett, bleibt sie darüber. */
 export const bremst = (p: Punkt, sucht = 0): boolean => inWand(p) || imIrrgang({ x: p.x, y: sucht, z: p.z });
 /** Wer genau an der Wand anhält, steckt noch nicht darin, auch wenn die Rechnung um ein Haar danebenliegt. */
@@ -489,8 +496,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   schwerkraft: { x: 74.4, z: 35.8 }, harpune: { x: 27.6, z: 55.9 },
   // Vor dem Loch im Rolltor, nicht vor dem Käfig.
   kaugummi: { x: 58.4, z: 51.0 },
-  // Im Wildgarten: im Wasser vor dem Kobel, zwischen Mäher und Hecke, oberhalb vom Damm.
-  harz: { x: 10.3, z: 76.2 }, dornen: { x: 28, z: 81.2 }, biber: { x: 15.8, z: 80 },
+  // Unter dem Ast mit dem Astloch, zwischen Mäher und Hecke, und vor dem Damm neben dem Fluss.
+  harz: { x: 10.4, z: 77.2 }, dornen: { x: 28, z: 81 }, biber: { x: 18.8, z: 82.4 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
@@ -563,6 +570,8 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
   [SCHIFF.x, SCHIFF.z, SCHIFF.deck], [31, 62.4, 0],
   // Eines ganz hinten unter dem Bett.
   [BETTKASTEN.x, BETTKASTEN.z, 0],
+  // Drei im Wildgarten: So steht dort fast jede Runde wenigstens eines, das zu ist.
+  ...WILDKAESTEN.map(({ x, y, z }) => [x, z, y]),
 ].map(([x, z, y], nr) => ({ nr, x: x!, y: y!, z: z! }));
 
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
@@ -572,6 +581,7 @@ export const FEST: readonly Flaeche[] = [
   // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
   ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
   SCHRANKSTURZ,
+  ...WILDBOEDEN, ...WILDTEILE,
   BADBODEN, ...BADLOECHER.map((l, i): Flaeche => ({ id: `sturz-bad-${i}`, ...von(l.von, l.bis, BADTUER.bei, BAD.z0), y: MAUER.hoehe, dicke: MAUER.hoehe - BADLOCHHOEHE })), ...BADTEILE, AUSLASSROHR,
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: k.y + KASTENMASS.h, dicke: KASTENMASS.h })),
 ];
@@ -787,7 +797,7 @@ export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
   : Math.abs(x - f.x) <= f.b / 2 + EPS && Math.abs(z - f.z) <= f.t / 2 + EPS);
 const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'startloch', 'leiter']);
 /** Führen von einem Ort im Haus zum anderen. */
-const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'steigrohr']);
+const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'steigrohr', 'kippfenster']);
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => {
   const karton = AUS_KARTON.has(art);
   return { art, a, b, hinaus: !NACH_INNEN.has(art) && !karton, karton, unten: art === 'brett' || art === 'rohrloch' || art === 'luke' || art === 'bodenloch' || art === 'grabung' || art === 'toilette' };
@@ -839,8 +849,11 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('flieger', KANONENPLATZ, KANONENPLATZ), durchgang('steigrohr', STEIGROHR.unten, STEIGROHR.oben),
   // Unten in der Pappe, in der Lücke zwischen Schachtelstapel und Papprolle: Da laufen beim Anpfiff alle hinaus.
   ausKarton('startloch', 'z', 1, 27.3),
-  // Aus dem Wildgarten: oben vom Ast, durch die Hecke und durch den Damm, jeder gleich ganz hinaus.
-  durchgang('eichhorn', WILDFLUCHTEN.eichhorn.davor, { x: 16, y: 0, z: 88.6 }), durchgang('maeher', WILDFLUCHTEN.maeher.davor, { x: SCHNEISE.x, y: 0, z: 89 }), durchgang('papierboot', WILDFLUCHTEN.papierboot.davor, { x: DAMM.x, y: 0, z: 89 }),
+  // Durch das gekippte Fenster im Bad: innen auf dem Brett, außen oben auf dem Spalier.
+  durchgang('kippfenster', { x: KIPPFENSTER.x, y: KIPPFENSTER.sims, z: KIPPFENSTER.innen - 0.4 }, { x: SPALIER.x, y: SPALIER.oben, z: SPALIER.z + SPALIER.tief / 2 }),
+  // Aus dem Wildgarten gleich ganz hinaus: durch die Wipfel nach Westen, mit dem Mäher durch die Hecke und im Boot durch den Damm.
+  durchgang('eichhorn', WILDFLUCHTEN.eichhorn.davor, { x: WILDGARTEN.x0 - 9, y: 9, z: 72 }), durchgang('maeher', WILDFLUCHTEN.maeher.davor, { x: SCHNEISE.x, y: 0, z: WILDGARTEN.z1 + 9 }),
+  durchgang('papierboot', WILDFLUCHTEN.papierboot.davor, { x: FLUSSBOGEN.x, y: 0, z: WILDGARTEN.z1 + 9 }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
@@ -867,7 +880,8 @@ export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: { x: 57.0, z: 62.5 }, schweiss: { x: 62.5, z: 15.5 },
   schaum: { x: 61.0, z: 56.0 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 15.5, z: 8.5 }, schwerkraft: { x: 3.5, z: 28.5 },
   harpune: { x: 56.5, z: 8.0 }, kaugummi: { x: 3.5, z: 34.0 },
-  harz: { x: 57.0, z: 24.0 }, dornen: { x: 6.0, z: 4.5 }, biber: { x: 60.5, z: 9.0 },
+  // Die drei für den Wildgarten liegen oben im Flur und in der Küche.
+  harz: { x: 64.5, z: 2.0 }, dornen: { x: 47.0, z: 2.6 }, biber: { x: 62.5, z: 24.8 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage und Bad an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
@@ -883,6 +897,7 @@ export const ABLAGEN: readonly Punkt3[] = [
   [63.0, 57.6, 3.2], [36.6, 49.2],
   // Bad: vorn auf dem Waschtisch und zwischen Heizung und Klo
   [7.05, 51.3, 4], [31.4, 57.6],
+  ...WILDABLAGEN.map(({ x, y, z }) => [x, z, y]),
 ].map(([x, z, y]) => ({ x: x!, y: y ?? 0, z: z! }));
 const WAFFENLAGEN: readonly Rechteck[] = Object.values(WAFFENPLAETZE).map((p) => ({ ...p, b: 0, t: 0 }));
 /** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann, vor den Mauselöchern und vor beiden Zugängen vom Terrarium. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
@@ -898,6 +913,11 @@ const FREIHALTEN: readonly Punkt[] = [
 ];
 /** Durch diese geht man hinaus. Der Weg durch die Luft (FLIEGERWEG) gehört nicht dazu: Er braucht kein Werkzeug, und durch seinen Käfig kommt niemand in den Garten. */
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
+/** Die drei aus dem Wildgarten: Wer am anderen Ende ankommt, ist frei, ein Gartentor braucht er nicht. */
+export const WILDWEGE: readonly Durchgang[] = AUSGAENGE.filter((d) => d.art in WILDFLUCHTEN);
+export const istWildweg = (nr: number): boolean => WILDWEGE.some((d) => d.nr === nr);
+/** Vom Bad in den Wildgarten. */
+export const FENSTERSPALT: Durchgang = DURCHGAENGE.find((d) => d.art === 'kippfenster')!;
 export const FLIEGERWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'flieger')!;
 export const STEIGWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'steigrohr')!;
 /** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
@@ -1004,6 +1024,17 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
       return [start, ...bahn.map((p, i): Gangpunkt => { weit += strecken[i]!; return { ...p, bei: i === bahn.length - 1 ? 1 : los + (1 - los) * (weit / ganz) ** 0.88, tut: p.z <= GARAGE.z0 ? 'kriecht' : 'rutscht' }; })];
     }
     case 'toilette': return strudel(start, d.a, d.b);
+    // Geduckt durch den Spalt; oben ist auf beiden Seiten nur ein Brett.
+    case 'kippfenster': return [...hin(0.15), { ...mitte(0.5), y: ein.y + 0.12, bei: 0.55, tut: 'kriecht' }, { ...aus, bei: 1, tut: 'kriecht' }];
+    // Aufgesessen, hinauf in die Krone und mit weiten Sätzen davon.
+    case 'eichhorn': {
+      const { x, z, krone } = RIESENBAUM;
+      return [...hin(0.1), { x: EICHHORNAST.bis.x - 0.4, y: ein.y + 0.5, z: EICHHORNAST.bis.z, bei: 0.25, tut: 'springt', art: 'satz' }, { x: x + 4, y: ein.y + 2.6, z: z + 4.4, bei: 0.45, tut: 'springt' }, { x: x - krone * 0.7, y: ein.y + 2.2, z: z + 1, bei: 0.7, tut: 'springt' }, { ...aus, bei: 1, tut: 'springt' }];
+    }
+    // Um den Mäher herum aufgestiegen, und dann mit Schwung durch die Schneise.
+    case 'maeher': return [...hin(0.1), { x: MAEHER.x, y: MAEHER.h, z: MAEHER.z, bei: 0.3, tut: 'springt', art: 'satz' }, { x: SCHNEISE.x, y: MAEHER.h, z: SCHNEISE.z - 1, bei: 0.68, tut: 'faehrt' }, { ...aus, y: MAEHER.h, bei: 1, tut: 'faehrt' }];
+    // Ins Boot gesprungen, und die Welle reißt es mit.
+    case 'papierboot': return [...hin(0.1), { x: STEG.x - 1.9, y: 0.5, z: STEG.z, bei: 0.32, tut: 'springt', art: 'satz' }, { x: FLUSSBOGEN.x, y: 0.6, z: FLUSSBOGEN.z - 2.5, bei: 0.6, tut: 'rutscht' }, { ...aus, y: 0.4, bei: 1, tut: 'rutscht' }];
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }
@@ -1108,7 +1139,7 @@ export const stehtImWeg = (f: Flaeche, y: number, stufe: number): boolean => f.y
 
 const aufGrund = (x: number, z: number, r: number): boolean => (z <= GRUND.z1 - r + EPS
   ? x >= GRUND.x0 + r - EPS && x <= GRUND.x1 - r + EPS && z >= GRUND.z0 + r - EPS
-  : [GARAGE, BAD].some((f) => z <= f.z1 - r + EPS && x >= f.x0 + r - EPS && x <= f.x1 - r + EPS));
+  : imWildgartenMit({ x, z }, r - EPS) || [GARAGE, BAD].some((f) => z <= f.z1 - r + EPS && x >= f.x0 + r - EPS && x <= f.x1 - r + EPS));
 
 /** Passt eine Figur mit den Füßen auf y hierher, ohne in etwas zu stecken? */
 export const istFrei = (x: number, y: number, z: number, fest: readonly Flaeche[], r: number = MENSCH.radius): boolean =>
