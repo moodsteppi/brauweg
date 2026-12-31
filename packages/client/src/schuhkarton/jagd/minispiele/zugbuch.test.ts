@@ -1,7 +1,9 @@
-import type { PflichtSicht, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { SPIEL, SPIELE, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { neueAufgabe, spielSchritt, spielZug } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
+import type { LampeAufgabe, MuellAufgabe, OffeneAufgabe, PflichtSicht, SpielSicht, SpielZug, TellerAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { KNACKEN, SPIEL, SPIELE, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { Spieluhr, Vorausbuch, istOffen, vonAllein } from './vorausbuch';
 import { Zugbuch, fortschritt } from './zugbuch';
 
 type Eigen = NonNullable<PflichtSicht['eigen']>;
@@ -106,4 +108,113 @@ it('jedes Spiel hat einen Mindestabstand aus den Regeln und einen Fortschritt', 
   expect(SPIELE.map((s) => Zugbuch.abstandFuer(s))).toEqual(SPIELE.map((s) => SPIEL[s].abstand));
   expect(fortschritt({ art: 'suppe', runden: 3.999, anzahl: 6, hast: 0 })).toEqual({ stand: 3, anzahl: 6 });
   expect(fortschritt({ art: 'suppe', runden: 6, anzahl: 6, hast: 0 })).toEqual({ stand: 6, anzahl: 6 });
+});
+
+/** Der Server geht hier der Uhr des Geräts um so viel vor. */
+const VOR = 100;
+const zufall = (): (() => number) => { let n = 3; return () => (n = (n * 16807) % 2147483647) / 2147483647; };
+
+describe('Vorausbuch', () => {
+  const offen = <A extends OffeneAufgabe>(art: A['art'], jetzt = 0): { b: Vorausbuch; dort: A; melde: (um: number, nr: number, sperre?: number) => ReturnType<Vorausbuch['sicht']> } => {
+    const uhr = new Spieluhr(), b = new Vorausbuch((nr, z) => raus.push([nr, z]), art, uhr, jetzt), dort = neueAufgabe(art, zufall(), VOR + jetzt) as unknown as A;
+    const melde = (um: number, nr: number, sperre = 0): ReturnType<Vorausbuch['sicht']> => { uhr.melde(VOR + um, um); return b.sicht({ seit: 0, nr, sperre, fertig: false, aufgabe: structuredClone(dort) as unknown as SpielSicht }, um, VOR + um); };
+    melde(jetzt, 0);
+    return { b, dort, melde };
+  };
+  const richtig = (a: MuellAufgabe): SpielZug => ({ spiel: 'muell', seite: (a.stuecke[a.getan]!.sorte === 'glas') === a.glasLinks ? 'links' : 'rechts', um: 0 });
+  const daneben = (a: MuellAufgabe): SpielZug => ({ spiel: 'muell', seite: (a.stuecke[a.getan]!.sorte === 'glas') === a.glasLinks ? 'rechts' : 'links', um: 0 });
+  const am = (z: SpielZug, um: number): SpielZug => ({ ...z, um: VOR + um }) as SpielZug;
+
+  it('zeigt einen guten Zug sofort, behält ihn, bis der Server ihn kennt, und lässt dessen Aufgabe unberührt', () => {
+    const { b, dort, melde } = offen<MuellAufgabe>('muell'), vorher = JSON.stringify(dort), z = am(richtig(dort), 1);
+    expect(b.zug(z, 1)).toBe('gut');
+    expect(fortschritt(b.stand(1)!.aufgabe).stand).toBe(1);
+    expect(JSON.stringify(dort)).toBe(vorher);
+    // Eine Sicht von vor dem Zug nimmt ihn nicht zurück.
+    expect(melde(1.1, 0)).toBeNull();
+    expect(fortschritt(b.stand(1.1)!.aufgabe).stand).toBe(1);
+    spielZug(dort, z, VOR + 1);
+    expect(melde(1.3, raus.at(-1)![0])).toBeNull();
+    expect(fortschritt(b.stand(1.3)!.aufgabe).stand).toBe(1);
+    expect(b.unterwegs).toHaveLength(0);
+  });
+
+  it('nimmt mehrere Züge an, bevor der erste bestätigt ist, und schickt sie nur so dicht, wie das Spiel es erlaubt', () => {
+    const { b } = offen<MuellAufgabe>('muell');
+    for (const um of [1, 1.05, 1.1]) expect(b.zug(am(richtig(b.stand(um)!.aufgabe as MuellAufgabe), um), um)).toBe('gut');
+    expect(fortschritt(b.stand(1.1)!.aufgabe).stand).toBe(3);
+    expect(raus.map(([nr]) => nr)).toEqual([1, 2, 3]);
+
+    raus = [];
+    const zwei = offen<LampeAufgabe>('lampe');
+    for (const nr of [0, 1]) expect(zwei.b.zug({ spiel: 'lampe', nr, ...zwei.dort.sicherungen[nr]! }, 1)).toBe('gut');
+    expect(fortschritt(zwei.b.stand(1)!.aufgabe).stand).toBe(2);
+    expect(raus).toHaveLength(1);
+    zwei.b.schicke(1 + SPIEL.lampe.abstand);
+    expect(raus).toHaveLength(1);
+    zwei.b.schicke(1 + SPIEL.lampe.abstand + 0.1);
+    expect(raus.map(([nr]) => nr)).toEqual([1, 2]);
+  });
+
+  it('meldet einen Fehler sofort und den des Servers dazu nicht noch einmal', () => {
+    const { b, dort, melde } = offen<MuellAufgabe>('muell');
+    expect(b.zug(am(daneben(dort), 1), 1)).toBe('falsch');
+    expect(b.gesperrt(1.1)).toBe(true);
+    expect(b.zug(am(richtig(dort), 1.1), 1.1)).toBe('nichts');
+    expect(melde(1.3, 1, WEG.sperre - 0.05)).toBeNull();
+    expect(b.schau(1.35)).toBeNull();
+    expect(b.gesperrt(1 + WEG.sperre + 0.01)).toBe(false);
+  });
+
+  it('hält einen falschen Zug gleich nach der Sperre nur bis zu deren Ende zurück, nicht für seine eigene', () => {
+    const { b, dort } = offen<MuellAufgabe>('muell'), gleich = 1 + WEG.sperre + 0.01;
+    b.zug(am(daneben(dort), 1), 1);
+    expect(b.zug(am(daneben(dort), gleich), gleich)).toBe('falsch');
+    expect(raus).toHaveLength(1);
+    b.schicke(gleich + 0.1);
+    expect(raus.map(([nr]) => nr)).toEqual([1, 2]);
+  });
+
+  it('zeigt einen Fehler, den nur der Server gesehen hat, und hebt einen auf, den er nicht gesehen hat', () => {
+    const { melde } = offen<MuellAufgabe>('muell');
+    expect(melde(1, 0, WEG.sperre)).toBe('fehler');
+    expect(melde(1.05, 0, WEG.sperre - 0.05)).toBeNull();
+    const zwei = offen<MuellAufgabe>('muell');
+    zwei.b.zug(am(daneben(zwei.dort), 1), 1);
+    zwei.melde(1.2, raus.at(-1)![0]);
+    expect(zwei.b.gesperrt(1.21)).toBe(false);
+  });
+
+  it('sieht einen Teller fallen, bevor der Server es meldet, und zählt ihn einmal', () => {
+    const { b, dort, melde } = offen<TellerAufgabe>('teller');
+    // Vorweg geht nur das Lot hinaus. Es ist ein Zug für ein anderes Spiel und bewirkt nichts.
+    expect(raus).toEqual([[1, { spiel: 'suppe', winkel: 0 }]]);
+    const faellt = Math.min(...dort.faellt), regungen: number[] = [];
+    for (let t = 0; t < faellt + 1; t += 0.05) {
+      if (spielSchritt(dort, VOR + t - KNACKEN.leitung) === 'falsch') expect(melde(t, 1, WEG.sperre)).toBeNull();
+      if (b.schau(t) === 'fehler') regungen.push(t);
+    }
+    expect(regungen).toHaveLength(1);
+    expect(regungen[0]! - faellt).toBeLessThan(0.06);
+    expect(vonAllein(dort)).toBe(1);
+  });
+
+  it('die Uhr holt den Weg der Leitung sachte auf und läuft nie rückwärts', () => {
+    const uhr = new Spieluhr();
+    uhr.melde(VOR, 0);
+    uhr.angekommen(VOR, VOR + 0.3);
+    let davor = uhr.zeit(0);
+    for (let t = 0.02; t < 3; t += 0.02) {
+      const jetzt = uhr.zeit(t);
+      expect(jetzt - davor).toBeGreaterThan(0);
+      expect(jetzt - davor).toBeLessThan(0.025);
+      davor = jetzt;
+    }
+    expect(davor - uhr.roh(2.98)).toBeCloseTo(0.2, 1);
+    expect(davor).toBeLessThan(uhr.dort(2.98));
+  });
+
+  it('gilt genau für die Spiele, deren ganze Aufgabe schon da ist', () => {
+    expect(SPIELE.filter(istOffen)).toEqual(['rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne']);
+  });
 });

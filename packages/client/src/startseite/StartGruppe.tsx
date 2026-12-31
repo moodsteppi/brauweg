@@ -32,7 +32,7 @@ import { eigeneFigur, figurVonSkin, teileAus, teileVon } from '../spind/skin';
 import { LobbyFigur } from './LobbyFigur';
 import type { Teil } from './lobby';
 import { inApp, mitEdelsteinen } from '../laufzeit';
-import { imUmfang } from '../umfang';
+import { gibtEsHier, imUmfang } from '../umfang';
 import { lernTitel, type LernSpiel, hatLernpfad } from '../lernen/spiele';
 import { BEISPIEL_FREUNDE, EMOTES, GRUPPE_MAX, MODI, RAID_TEAMS, gruppenziel, raidTeam, passtZu, plaetzeFuer, podestPlaetze, podestPlus, portraitVon, type Emote, type Figur, type Freund, type Modus } from './lobby';
 
@@ -46,7 +46,7 @@ import { Freundescode, GruppencodeFeld } from './Codekaesten';
 import { fuehlen } from '../fuehlen';
 import { spiele as klang } from '../klang';
 import './kistenregal.css';
-import { KistenRegal } from './KistenRegal';
+import { KistenRegal, useMeldeEbene } from './KistenRegal';
 import { bereiteTruhen, kistenNeu } from '../kisten/kisten';
 import { MememoryBotStaerke } from './MememoryBotStaerke';
 
@@ -137,6 +137,8 @@ interface Meldung {
   readonly text: string;
   /** Um wen es geht: Dann kommt die Blase aus seinem Pinguin, sonst steht sie oben. */
   readonly bei?: { readonly wer: string; readonly art: MeldungsArt; readonly name: string };
+  /** Auch zu sehen, wenn gerade ein anderer Reiter offen ist. */
+  readonly ueberall?: boolean;
 }
 
 /** Gezeichnete Symbole statt Schriftzeichen: ‹ und × sitzen je nach Schrift nie genau mittig. */
@@ -232,10 +234,17 @@ export function StartGruppe({
   onBock,
   onLernen,
   onGuthaben,
+  onEbene,
   vorwahl = null,
   onVorwahlDa,
+  weggeschoben = false,
+  verdeckt = false,
 }: {
   me: Me;
+  /** Im Hub ist gerade ein anderer Reiter offen. Der Start läuft daneben weiter, ist aber weder zu sehen noch zu hören. */
+  weggeschoben?: boolean;
+  /** Der Hub hat etwas über den Start gelegt (Aufgaben, Trophäenweg, Browort). Zu sehen ist er dann nicht, vorgelesen wird er noch. */
+  verdeckt?: boolean;
   /**
    * Ein Spiel, das schon eingestellt sein soll, wenn die Lobby aufgeht (Karten
    * im Cup-Reiter, Tom, 27.12.2026). Gestartet wird es nicht: Man lädt noch
@@ -246,6 +255,12 @@ export function StartGruppe({
   onVorwahlDa?: () => void;
   /** Nach Öffnen oder Abkürzen einer Kiste: `/api/me` neu laden (Guthaben, Zahlen). */
   onGuthaben?: () => void;
+  /**
+   * Liegt hier gerade etwas über der Startseite (Blatt, Kalender, Tagestür,
+   * Kiste)? Solange wartet die Frage „Zurück an den Tisch?“ (StartAblauf.tsx):
+   * Die Blätter hängen am <body> über ihr, sie zöge unsichtbar den Fokus weg.
+   */
+  onEbene?: (offen: boolean) => void;
   /**
    * Das Tutorial (Lernpfad) eines Spiels — nur gesetzt, wenn der Lernpfad im
    * Umfang steht. Seit der neuen Startseite war er sonst nirgends mehr zu
@@ -308,6 +323,7 @@ export function StartGruppe({
     if (tagestuer === null && heuteTuer) setTagestuer(kalenderGesehen() < heuteTuer.tag ? 'offen' : 'weg');
   }, [heuteTuer?.tag, tagestuer]);
   const zeigeTagestuer = tagestuer === 'offen' && !kalenderOffen;
+  const [kisteOffen, setKisteOffen] = useState(false);
   const setTagestuerWeg = (_: true) => setTagestuer('weg');
   const kalenderSpielen = (spiel: string) => {
     setKalenderOffen(false);
@@ -331,6 +347,8 @@ export function StartGruppe({
   const katalog = heimspiele(spieleliste, !!onBock);
   const [wahlFehler, setWahlFehler] = useState('');
   const [beschaeftigt, setBeschaeftigt] = useState(false);
+  /** „Bereit“ ist geschickt, die Antwort steht noch aus. */
+  const [bereitWartet, setBereitWartet] = useState(false);
   const wahlSchluessel = 'brauweg.heimspiel.' + me.id;
   // Je Spiel und Spielart die Regeln, wie zuletzt gespielt (regelgedaechtnis.ts).
   const [gedaechtnis, setGedaechtnis] = useState(() => liesGedaechtnis(me.id));
@@ -352,13 +370,13 @@ export function StartGruppe({
 
   const weg = useCallback((nr: number) => setMeldungen((alt) => alt.filter((m) => m.nr !== nr)), []);
   const melde = useCallback(
-    (text: string, bei?: Meldung['bei']) => {
+    (text: string, bei?: Meldung['bei'], { dauer = 3200, ueberall }: { dauer?: number; ueberall?: boolean } = {}) => {
       zaehler.current += 1;
       const nr = zaehler.current;
       // Je Pinguin höchstens eine Blase: Die neue ersetzt die alte. Oben stehen höchstens drei.
-      setMeldungen((alt) => [...(bei ? alt.filter((m) => m.bei?.wer !== bei.wer) : [...alt.filter((m) => m.bei), ...alt.filter((m) => !m.bei).slice(-2)]), { nr, text, bei }]);
+      setMeldungen((alt) => [...(bei ? alt.filter((m) => m.bei?.wer !== bei.wer) : [...alt.filter((m) => m.bei), ...alt.filter((m) => !m.bei).slice(-2)]), { nr, text, bei, ueberall }]);
       // Blasen kommen nacheinander; ihre Uhr läuft erst, wenn sie zu sehen sind (unten).
-      if (!bei) spaeter(3200, () => weg(nr));
+      if (!bei) spaeter(dauer, () => weg(nr));
     },
     [spaeter, weg],
   );
@@ -369,6 +387,12 @@ export function StartGruppe({
    */
   const echt = useEchteGruppe(true);
   const istEcht = echt.art === 'echt';
+  /*
+   * Die App zeigt nie Beispiele: Bis zur ersten Antwort (und solange sie
+   * ausbleibt) blitzten dort sonst „Probe“ und erfundene Freunde auf. Eine
+   * leere Liste stimmt, und Code und Suche gehen gleich an den Server.
+   */
+  const ohneBeispiele = istEcht || inApp;
   /*
    * Die App läuft bis zum Update-Tag gegen die alte Produktion. Deren Lobby
    * kennt „Alle melden sich bereit“ nicht: Die Führung gilt dort immer als
@@ -393,9 +417,9 @@ export function StartGruppe({
     status: (f.online ? (f.inGruppe && !f.mitMir ? 'gruppe' : 'hub') : 'offline') as Freund['status'],
     zeile: f.online ? (f.inGruppe && !f.mitMir ? tn('sg.freund.inGruppe', f.gruppengroesse) : t('sg.freund.online')) : t('sg.freund.offline'),
   });
-  const freundeListe: readonly Freund[] = istEcht ? (echt.abruf?.freunde ?? []).map(alsFreund) : BEISPIEL_FREUNDE;
+  const freundeListe: readonly Freund[] = ohneBeispiele ? (echt.abruf?.freunde ?? []).map(alsFreund) : BEISPIEL_FREUNDE;
   // Der Clan im Einladen (Robin, 29.11.2026): Anfangs ist die Freundesliste oft leer, im Clan sind alle schon da.
-  const clan: { name: string; mitglieder: readonly Freund[] } | null = istEcht
+  const clan: { name: string; mitglieder: readonly Freund[] } | null = ohneBeispiele
     ? echt.abruf?.clan
       ? { name: echt.abruf.clan.name, mitglieder: echt.abruf.clan.mitglieder.map(alsFreund) }
       : null
@@ -408,6 +432,7 @@ export function StartGruppe({
         ],
       };
   const echteEinladung = istEcht ? (echt.abruf?.einladungen[0] ?? null) : null;
+  const einladungsSpiel = katalog.find((m) => m.spiel === echteEinladung?.modus)?.name;
   const [code, setCode] = useState<string | null>(null);
   // Wessen Vorschlagsfenster offen ist. Verschwindet der Vorschlag, geht es von selbst zu.
   const [vorschlagVon, setVorschlagVon] = useState<string | null>(null);
@@ -421,15 +446,20 @@ export function StartGruppe({
   const tischeGesehen = useRef<Set<string> | null>(null);
   const gruppeGesehen = useRef<string | null>(null);
   const zumTisch = useCallback(
-    (t: { id: string; gameId: string; teilnehmer: readonly string[] }, ich: string) => {
+    (tisch: { id: string; gameId: string; teilnehmer: readonly string[] }, ich: string) => {
       const set = tischeGesehen.current ?? new Set<string>();
       tischeGesehen.current = set;
-      if (set.has(t.id)) return;
-      set.add(t.id);
+      if (set.has(tisch.id)) return;
+      set.add(tisch.id);
       // Wer beim Start keinen Sitz bekam (später beigetreten, Beitritt fehlgeschlagen), bleibt hier.
-      if (t.teilnehmer.includes(ich)) onResume?.(t.gameId, t.id);
+      if (!tisch.teilnehmer.includes(ich)) return;
+      // Ein alter Server setzt die ganze Gruppe an den Tisch, auch wenn es das Spiel in der App nicht gibt (Poker).
+      // Den Platz gibt die App nicht selbst auf: Verlassen kostet Trophäen, und im Web lässt sich weiterspielen.
+      // Wer dort nicht auftaucht, zahlt nach einigen Minuten dasselbe. Darum warnt der Knopf vorher (`fehltHier`).
+      if (gibtEsHier(tisch.gameId)) onResume?.(tisch.gameId, tisch.id);
+      else melde(t('error.gameNotPlayable'));
     },
-    [onResume],
+    [onResume, melde],
   );
   useEffect(() => {
     if (!istEcht) return;
@@ -556,6 +586,8 @@ export function StartGruppe({
 
   const ichFuehre = fuehrend === ichId;
   const ichBereit = mitglieder.find((m) => m.ich)?.bereit ?? false;
+  const bereitJetzt = useRef(ichBereit);
+  bereitJetzt.current = ichBereit;
   const fuehrerName = mitglieder.find((m) => m.id === fuehrend)?.name ?? t('sg.gruppe.wort');
   const allein = mitglieder.length === 1;
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
@@ -566,6 +598,11 @@ export function StartGruppe({
   // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
   // dann der erste, den es gibt (am 1.12. Doppelkopf). Der Server sperrt den Start sonst.
   const gewaehlt = katalog.find(m => m.spiel === gewuenscht.spiel) ?? katalog[0] ?? MODI[0]!;
+  // Führt jemand im Web und wählt Poker, ist `gewaehlt` in der App nur ein Ersatz, den niemand gewählt hat.
+  // Während einer Suche gilt das für alle: Eine im Web begonnene Pokersuche läuft weiter, wenn die Führung geht
+  // oder jemand allein vom Web in die App wechselt.
+  const fehltHier = ((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel);
+  const spielZeile = fehltHier ? t('sg.wahl.fehltHier') : gewaehlt.name;
   const sichtModusRoh = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
   // Raid ohne gültige Teamgröße heißt Squad, nicht die erste Art (Solo).
   const sichtModus = sichtModusRoh.spiel === 'raid' ? { ...sichtModusRoh, art: raidTeam(sichtModusRoh.art) } : sichtModusRoh;
@@ -610,7 +647,7 @@ export function StartGruppe({
       : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
     senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
   }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
-  const kapazitaet = Math.min(GRUPPE_MAX, gewaehlt.max);
+  const kapazitaet = fehltHier ? GRUPPE_MAX : Math.min(GRUPPE_MAX, gewaehlt.max);
   /*
    * Spiel mit eigener Seite für die Gruppe (Göttingen Raid 12.12.2026, Schuhkarton
    * 26.12.2026): Startet, wer führt, kommt mit der Sicht ein neuer `ausflug` — jedes
@@ -631,11 +668,18 @@ export function StartGruppe({
       if (sessionStorage.getItem(schluessel)) return;
       sessionStorage.setItem(schluessel, '1');
     } catch { /* ohne Speicher trotzdem los */ }
+    // Den App-Bündeln fehlt der Raid absichtlich (web-uebernehmen.mjs, web-einbauen.sh), die App lüde dort nur
+    // sich selbst neu. Der PC-Client lädt die Webseite und gilt nicht als `inApp`: Er geht mit.
+    if (inApp && ausflugZiel === 'raid') {
+      // Wer gerade im Shop, beim Clan oder in den Aufgaben ist, sähe die Zeile auf dem Start nie, und sie kommt nur einmal.
+      melde(t('sg.meldung.raidNichtInApp'), undefined, { dauer: 6000, ueberall: true });
+      return;
+    }
     window.location.assign(ausflugZiel === 'raid'
       ? raidAdresse(gruppenId, meinName, meineFigur, ausflugTeam)
       : schuhkartonAdresse(gruppenId, ausflugNr, ichFuehre));
     // Teamgröße und Führung zählen nur beim Aufbruch, deshalb nicht in den Abhängigkeiten
-  }, [ausflugZiel, ausflugNr, gruppenId, meinName, meineFigur]);
+  }, [ausflugZiel, ausflugNr, gruppenId, meinName, meineFigur, melde]);
   // Einladen geht immer bis zur vollen Gruppe, auch wenn das gewählte Spiel
   // weniger Plätze hat (Robin, 05.12.2026: „müsste trotzdem einladen können,
   // nur dann das Spiel ändern müssen“) — `passt.art === 'zuviel'` öffnet vor
@@ -650,6 +694,9 @@ export function StartGruppe({
   const auffuellenRoh: Auffuellen = g?.modus.auffuellen ?? auffuellenWahl ?? 'online';
   // „Nur wir“ geht erst zu zweit — allein gäbe es keinen Tisch. Dann wie gewohnt online.
   const auffuellen: Auffuellen = auffuellenRoh === 'keine' && mitglieder.length < 2 ? 'online' : auffuellenRoh;
+
+  // Der Server startet nur, was jedes Gerät in der Gruppe spielen kann (Poker nicht, sobald jemand in der App sitzt).
+  const nichtUeberall = (e: unknown): boolean => !allein && e instanceof ApiError && e.messageKey === 'error.gameNotPlayable';
 
   /** Wer führt: Modus an den Server, ein Tisch für alle, und selbst gleich hin. */
   const starteGruppe = async (spiel: string, art: string | null, auffuellen: Auffuellen = 'online', countdown = true): Promise<void> => {
@@ -675,8 +722,8 @@ export function StartGruppe({
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
       else echt.neu();
       if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
-    } catch {
-      melde(t('sg.meldung.tischArt'));
+    } catch (e) {
+      melde(t(nichtUeberall(e) ? 'sg.vorschlag.hindernis.spielGesperrt' : 'sg.meldung.tischArt'));
     } finally {
       setBeschaeftigt(false);
     }
@@ -720,7 +767,8 @@ export function StartGruppe({
         else echt.neu();
         if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
       } catch (e) {
-        melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.tischVerbindung'));
+        if (nichtUeberall(e)) melde(t('sg.vorschlag.hindernis.spielGesperrt'));
+        else melde(e instanceof ApiError ? t(e.problems?.[0]?.messageKey ?? e.messageKey) : t('sg.meldung.tischVerbindung'));
       } finally {
         setBeschaeftigt(false);
       }
@@ -775,6 +823,10 @@ export function StartGruppe({
 
   /** Zusagen oder zurücknehmen. Die Führung sagt beim Zusagen mit dem Start-Aufruf zu (unten), alle anderen hierüber. */
   const setzeBereit = (an: boolean): void => {
+    // Solange die Antwort aussteht, zählt ein zweiter Tipp nicht: Er schickte dasselbe noch einmal. Der Knopf ist dann
+    // grau, aber nicht `disabled`: Sonst verlöre er den Fokus, und das nächste Enter (zurücknehmen, Countdown
+    // anhalten) ginge ins Leere.
+    if (beschaeftigt || bereitWartet) return;
     if (an) {
       klang('schalter');
       fuehlen('bereit');
@@ -783,16 +835,26 @@ export function StartGruppe({
       setGruppe((alt) => alt.map((m) => (m.ich ? { ...m, bereit: an } : m)));
       return;
     }
+    setBereitWartet(true);
     void gruppeApi
       .bereit(an)
       .then(uebernimm)
-      .catch((e) => melde(fehlerText(e, t('sg.meldung.tischVerbindung'))));
+      .catch((e) => {
+        // Ging nur die Antwort verloren, hat die Abfrage den neuen Stand vielleicht schon gebracht. „Bitte versuch es
+        // noch einmal“ wäre dann falsch: Der nächste Tipp nähme die Zusage wieder zurück.
+        if (e instanceof ApiError || bereitJetzt.current !== an) melde(fehlerText(e, t('sg.meldung.verbindung')));
+        echt.neu();
+      })
+      .finally(() => setBereitWartet(false));
   };
 
   const spielen = (): void => {
     // Ab zwei Leuten ist der große Knopf für alle „Bereit?“; wer schon zugesagt hat, nimmt zurück.
     if (!allein && (ichBereit || !ichFuehre)) {
-      setzeBereit(!ichBereit);
+      // Für ein Spiel, das es hier nicht gibt, sagt niemand zu: Der Start setzte einen an einen Tisch, den man nicht sieht.
+      // Zurücknehmen geht, hilft am alten Server aber nicht: Der startet auch ohne Zusagen. Darum steht der Ausweg immer da.
+      if (fehltHier) melde(t('sg.meldung.fehltHier'));
+      if (ichBereit || !fehltHier) setzeBereit(!ichBereit);
       return;
     }
     if (passt.art === 'zuviel') {
@@ -827,6 +889,13 @@ export function StartGruppe({
     // Auch allein über die Gruppe: Sie baut den Tisch mit Bots oder reiht online ein.
     if (istEcht && !reise && (!gewaehlt.ziel || gewaehlt.kategorie === 'arena')) {
       void starteGruppe(sichtModus.spiel, sichtModus.art ?? null, auffuellen);
+      return;
+    }
+    // Die App zeigt den Knopf schon, bevor der Server geantwortet hat. Der Countdown endete dann ohne Tisch, denn den gibt
+    // es nur vom Server. Von selbst startet danach nichts: Mit der Antwort kommen Spielart, Bots oder eine laufende Partie,
+    // die beim Tippen noch niemand sah. Die Golf-Reise braucht die Gruppe nicht und darf warten.
+    if (inApp && !istEcht && !gewaehlt.ziel && !(reise && echt.art === 'pruefe')) {
+      melde(t(echt.art === 'pruefe' ? 'sg.meldung.verbindet' : 'sg.meldung.verbindung'));
       return;
     }
     setJetzt(Date.now());
@@ -912,7 +981,7 @@ export function StartGruppe({
     wahlVorher.current = gruppenWahl;
     if (!vorher || !gruppenWahl || ichFuehre) return;
     const [gruppeVorher] = vorher.split(' ');
-    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(tf('sg.blase.gewaehlt', { spiel: gewaehlt.name }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(fehltHier ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: gewaehlt.name }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
   }, [gruppenWahl]);
   useEffect(() => {
     if (g?.vorschlagAbgelehnt) melde(t('sg.blase.abgelehnt'), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
@@ -979,8 +1048,12 @@ export function StartGruppe({
     try {
       const stand = await gruppeApi.countdownAbbrechen();
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand });
-    } catch { echt.neu(); }
-
+    } catch (e) {
+      // Beide heißen hier nur, dass kein Countdown mehr läuft: Jemand hat zurückgenommen (`startLaeuft`), oder die
+      // Gruppe ist weg, weil der letzte Mitspieler gegangen ist (`nichtFuehrend`). Ihre Sätze wären falsch.
+      if (!(e instanceof ApiError && ['startLaeuft', 'nichtFuehrend'].includes(e.code))) melde(fehlerText(e, t('sg.meldung.verbindung')));
+      echt.neu();
+    }
   };
 
   const nimmEinladungAn = (): void => {
@@ -1014,10 +1087,13 @@ export function StartGruppe({
     if (istEcht) {
       void gruppeApi
         .verlassen()
-        .then(() => echt.neu())
-        .catch(() => undefined);
-      setEingeladen(new Set());
-      melde(t('sg.meldung.verlassen'));
+        .then(() => {
+          setEingeladen(new Set());
+          echt.neu();
+          melde(t('sg.meldung.verlassen'));
+        })
+        // Wer noch drin ist, muss es wissen: Der nächste Start zöge ihn sonst ungefragt an den Tisch.
+        .catch((e: unknown) => melde(fehlerText(e, t('sg.meldung.verbindung'))));
       return;
     }
     setGruppe([ich]);
@@ -1032,12 +1108,16 @@ export function StartGruppe({
 
   /** Link (oder nur den Code) der Gruppe teilen — vom Einladen-Blatt und vom Banner der Freundesseite. */
   const teilen = async (nurCode: boolean): Promise<void> => {
-    if (!istEcht) {
+    if (!ohneBeispiele) {
       melde(nurCode ? t('sg.meldung.codeKopiert') : t('sg.meldung.linkKopiert'));
       return;
     }
+    let c = g?.code;
+    // Den muss man abschreiben, darum steht er länger.
+    const zeigeCode = (bekannt: string): void =>
+      melde(nurCode ? tf('sg.meldung.deinCode', { code: bekannt }) : tf('sg.meldung.deinLink', { link: linkFuer(bekannt) }), undefined, { dauer: 12_000 });
     try {
-      const c = g?.code ?? (await gruppeApi.code()).code;
+      c ??= (await gruppeApi.code()).code;
       setCode(c);
       echt.neu();
       const text = nurCode ? c : linkFuer(c);
@@ -1048,10 +1128,13 @@ export function StartGruppe({
         melde(nurCode ? tf('sg.meldung.codeKopiertMit', { code: c }) : t('sg.meldung.linkKopiert'));
       } else {
         // Weder Teilen noch Zwischenablage (alte Browser): dann wenigstens zeigen, statt „kopiert“ zu behaupten (codex).
-        melde(nurCode ? tf('sg.meldung.deinCode', { code: c }) : tf('sg.meldung.deinLink', { link: text }));
+        zeigeCode(c);
       }
-    } catch {
-      /* abgebrochen */
+    } catch (e) {
+      // Den Teilen-Dialog zu schließen ist kein Fehler. Alles andere (Browser lehnt ab, Server weg) schon.
+      if ((e as { name?: string } | null)?.name === 'AbortError') return;
+      if (c) zeigeCode(c);
+      else melde(fehlerText(e, t('sg.meldung.verbindung')));
     }
   };
 
@@ -1062,7 +1145,11 @@ export function StartGruppe({
     void gruppeApi
       .sucheAbbrechen()
       .then(() => echt.neu())
-      .catch(() => undefined);
+      .catch((e: unknown) => {
+        melde(fehlerText(e, t('sg.meldung.verbindung')));
+        // Vielleicht steht der Tisch schon oder die Suche ist doch zu Ende: den echten Stand holen.
+        echt.neu();
+      });
   const mitBotsStarten = (): void => {
     if (!g) return;
     void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
@@ -1076,6 +1163,11 @@ export function StartGruppe({
     return { name: eintrag?.name ?? spiel, bild: eintrag?.bild ?? modusBild(spiel) };
   };
   const offenerVorschlag = mitglieder.find((m) => m.id === vorschlagVon && m.vorschlag);
+  // Alles, was sich hier über die Startseite legt. Ein neues Fenster gehört mit hinein, sonst springt
+  // die Frage „Zurück an den Tisch?“ darunter auf und nimmt ihm Eingabetaste und Escape weg.
+  const ebeneOffen =
+    blatt !== null || !!offenerVorschlag || (!!kalender && kalenderOffen) || (zeigeTagestuer && !!heuteTuer) || kisteOffen;
+  useMeldeEbene(ebeneOffen, onEbene);
   const beantworte = (antwort: Promise<NonNullable<typeof g>>): void => {
     setVorschlagVon(null);
     void antwort.then(uebernimm).catch((e) => melde(fehlerText(e, t('sg.meldung.wahlNichtGespeichert'))));
@@ -1098,6 +1190,9 @@ export function StartGruppe({
       onBlase={setVorschlagVon}
     />
   );
+  const kopfzeilen = meldungen.filter((m) => !m.bei);
+  const ueberall = meldungen.some((m) => m.ueberall);
+  const meldungenDarueber = !!blatt || (ueberall && (weggeschoben || verdeckt || ebeneOffen));
   return (
     <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
       <div className="sg-oben">
@@ -1121,7 +1216,7 @@ export function StartGruppe({
           <img src="/hub/icon-freunde.webp" alt="" />
           {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}
         </button>
-        {!istEcht && (
+        {!ohneBeispiele && (
           <button type="button" className="sg-probe" onClick={() => setBlatt('probe')}>
             {t('sg.probe')}
           </button>
@@ -1155,7 +1250,7 @@ export function StartGruppe({
       {regalAn ? (
         <div className="sg-regalbuehne" data-saison={aktuelleSaison() ?? undefined}>
           {buehne}
-          <KistenRegal gems={me.gems} onGuthaben={() => onGuthaben?.()} />
+          <KistenRegal gems={me.gems} onGuthaben={() => onGuthaben?.()} onEbene={setKisteOffen} />
         </div>
       ) : (
         buehne
@@ -1178,7 +1273,7 @@ export function StartGruppe({
           daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
       <div className="sg-unten">
         <div className="sg-knoepfe">
-          {cupBoost > 1 && (
+          {cupBoost > 1 && !fehltHier && (
             <p className="sg-cupboost">
               {t('cup.lobby.boost')} <CupStern faktor={cupBoost} />
             </p>
@@ -1193,10 +1288,12 @@ export function StartGruppe({
             disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || sekunden === 0 || nurZusehen)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!allein && ichBereit && !sucht && sekunden == null) || undefined}
-            aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: gewaehlt.name })}
+            data-wartet={bereitWartet || undefined}
+            aria-disabled={bereitWartet || undefined}
+            aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: spielZeile })}
           >
             <span className="sg-medaillon" aria-hidden="true">
-              <i style={{ backgroundImage: `url(${gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
+              <i style={fehltHier ? undefined : { backgroundImage: `url(${gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
               <img src="/start/gruppe/ring.webp" alt="" />
             </span>
             {sucht ? (
@@ -1204,17 +1301,17 @@ export function StartGruppe({
                 <strong>
                   {t('sg.suche.wort')} <span className="sg-suchuhr" role="timer">{uhrzeit(suchDauer)}</span>
                 </strong>
-                <small>{tf('sg.suche.schaetzung', { spiel: gewaehlt.name })}</small>
+                <small>{fehltHier ? spielZeile : tf('sg.suche.schaetzung', { spiel: spielZeile })}</small>
                 {ichFuehre && <em>{t('sg.suche.tippen')}</em>}
               </span>
             ) : (
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || t('sg.countdown.los')) : allein ? t('sg.spielen') : ichBereit ? <>{t('sg.bereit')}<Haken kennung="knopf" /></> : t('sg.bereit.frage')}</strong>
               <small>
-                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : gewaehlt.name) : !allein && ichBereit ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : gewaehlt.name}
+                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : spielZeile) : !allein && ichBereit && !fehltHier ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : spielZeile}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
-              {sekunden == null && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
+              {sekunden == null && !fehltHier && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
             </span>
             )}
           </button>
@@ -1225,7 +1322,7 @@ export function StartGruppe({
               Spielen-Knopf. Während der Suche wird er zum grünen Ausweg „Gegen Bots“. */}
           {regalAn ? (
             sucht && ichFuehre ? (
-              <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt} aria-label={t('sg.gegenBots')}>
+              <button type="button" className="sg-moduswahl" data-bots onClick={mitBotsStarten} disabled={beschaeftigt || fehltHier} aria-label={t('sg.gegenBots')}>
                 <span>{t('sg.gegenBots.oben')}</span>
                 <span>{t('sg.gegenBots.unten')}</span>
               </button>
@@ -1237,7 +1334,7 @@ export function StartGruppe({
               </button>
             )
           ) : sucht && ichFuehre ? (
-            <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt} aria-label={t('sg.gegenBots')}>
+            <button type="button" className="sg-gold sg-botknopf" onClick={mitBotsStarten} disabled={beschaeftigt || fehltHier} aria-label={t('sg.gegenBots')}>
               <small>{t('sg.mitBots.oben')}</small>
               <strong>{t('sg.mitBots.unten')}</strong>
             </button>
@@ -1256,11 +1353,23 @@ export function StartGruppe({
       </div>
 
       {/* Immer da, damit Vorleser die neue Zeile bemerken. */}
-      <div className="sg-meldungen" aria-live="polite">
-        {meldungen.filter((m) => !m.bei).map((m) => (
-          <Kopfmeldung key={m.nr} text={m.text} />
-        ))}
+      <div className="sg-meldungen" aria-live="polite" data-verdeckt={meldungenDarueber || undefined}>
+        {kopfzeilen.map((m) => <Kopfmeldung key={m.nr} text={m.text} />)}
       </div>
+      {/* Einladen- und Freundesseite decken die Lobby ab, für die Zeilen mit `ueberall` zählt auch jede andere
+          Ebene. Darüber liegt nur ein Abbild: Zöge der Behälter selbst an `<body>` um, wäre er für Vorleser neu
+          und die Zeile bliebe ungelesen. Ist ein anderer Reiter offen, ist der Behälter mit dem ganzen Start
+          stumm; dann liest das Abbild selbst vor.
+          Zeilen mit `ueberall` bekommen ein eigenes, höheres Abbild: Sie kommen nur einmal und müssen auch über
+          Kistenöffnung, Kalendertür und Schwimmen liegen. Jedes hält den Platz der anderen Zeilen unsichtbar
+          frei, sonst lägen beide aufeinander. */}
+      {meldungenDarueber && [false, true].map((hoch) => kopfzeilen.some((m) => !!m.ueberall === hoch) && (
+        <Ueberlage key={String(hoch)}>
+          <div className="sg-meldungen" data-ueberall={hoch || undefined} {...(ueberall && weggeschoben ? { role: 'alert' } : { 'aria-hidden': true })}>
+            {kopfzeilen.map((m) => <Kopfmeldung key={m.nr} text={m.text} platzhalter={!!m.ueberall !== hoch} />)}
+          </div>
+        </Ueberlage>
+      ))}
 
       {echteEinladung && (
         <div className="sg-einladung" role="dialog" aria-label={t('sg.einladung')}>
@@ -1268,7 +1377,8 @@ export function StartGruppe({
           <div>
             <strong>{tf('sg.einladung.titel', { name: echteEinladung.von.name })}</strong>
             <small>
-              {tf('sg.einladung.unter', { n: echteEinladung.groesse, spiel: katalog.find(m => m.spiel === echteEinladung.modus)?.name ?? echteEinladung.modus })}
+              {/* Ein Spiel, das es hier nicht gibt, steht nicht im Katalog. Seine Kennung sagt niemandem etwas. */}
+              {einladungsSpiel ? tf('sg.einladung.unter', { n: echteEinladung.groesse, spiel: einladungsSpiel }) : tn('sg.freund.inGruppe', echteEinladung.groesse)}
             </small>
             <div className="sg-einladung-knoepfe">
               <button
@@ -1391,9 +1501,9 @@ export function StartGruppe({
           voll={mitglieder.length >= einladbar}
           inGruppe={mitglieder.length > 1}
           onLaden={lade}
-          code={istEcht ? (g?.code ?? code) : 'K7P2Q'}
+          code={ohneBeispiele ? (g?.code ?? code) : 'K7P2Q'}
           onCode={async (eingabe) => {
-            if (!istEcht) {
+            if (!ohneBeispiele) {
               melde(t('sg.meldung.probeKeineCodes'));
               return;
             }
@@ -1402,7 +1512,8 @@ export function StartGruppe({
               setBlatt(null);
               melde(t('sg.meldung.inDerGruppe'));
             } catch (fehler) {
-              melde(beitrittsFehler(fehler, t('sg.meldung.codeUnbekannt')));
+              const unbekannt = fehler instanceof ApiError && fehler.code === 'codeUnbekannt';
+              melde(beitrittsFehler(fehler, unbekannt ? t('sg.meldung.codeUnbekannt') : fehlerText(fehler, t('sg.meldung.verbindung'))));
             }
           }}
           onTeilen={teilen}
@@ -1413,7 +1524,8 @@ export function StartGruppe({
       {blatt === 'freunde' && (
         <FreundeSeite
           freunde={freundeListe}
-          echt={istEcht}
+          echt={ohneBeispiele}
+          verbunden={istEcht}
           inGruppe={new Set(mitglieder.map((m) => m.id))}
           eingeladen={eingeladen}
           onLaden={lade}
@@ -2460,6 +2572,7 @@ function EmoteRad({
 function FreundeSeite({
   freunde,
   echt,
+  verbunden,
   inGruppe,
   eingeladen,
   onLaden,
@@ -2472,6 +2585,8 @@ function FreundeSeite({
   onLink: () => void;
   /** Echt: Anfragen und Suche gehen an den Server; Probe: Beispiele. */
   echt: boolean;
+  /** Der Server hat geantwortet. In der App ist die Seite schon vorher echt und lädt dann noch einmal. */
+  verbunden: boolean;
   inGruppe: ReadonlySet<string>;
   eingeladen: ReadonlySet<string>;
   onLaden: (f: Freund) => void;
@@ -2482,6 +2597,7 @@ function FreundeSeite({
   const [anfragen, setAnfragen] = useState<readonly { id: string; displayName: string }[]>([]);
   const [suche, setSuche] = useState('');
   const [treffer, setTreffer] = useState<readonly { id: string; displayName: string }[] | null>(null);
+  const [suchFehler, setSuchFehler] = useState<string | null>(null);
   const [gesendet, setGesendet] = useState<ReadonlySet<string>>(new Set());
   const [hinweis, setHinweis] = useState<string | null>(null);
 
@@ -2493,18 +2609,22 @@ function FreundeSeite({
           return { id: f.id, displayName: f.name };
         }),
       );
-      return;
+      return undefined;
     }
+    // Lädt die Seite noch einmal, zählt die Antwort auf die erste Frage nicht mehr.
+    let gilt = true;
     api
       .friends()
-      .then((l) => setAnfragen(l.incoming))
-      .catch(() => setAnfragen([]));
-  }, [echt]);
+      .then((l) => gilt && setAnfragen(l.incoming))
+      .catch(() => gilt && setAnfragen([]));
+    return () => { gilt = false; };
+  }, [echt, verbunden]);
   useEffect(ladeAnfragen, [ladeAnfragen]);
 
   // Namenssuche mit kurzer Pause, damit nicht jeder Buchstabe eine Anfrage wird.
   useEffect(() => {
     const q = suche.trim();
+    setSuchFehler(null);
     if (!echt || q.length < 2) {
       setTreffer(null);
       return;
@@ -2515,13 +2635,17 @@ function FreundeSeite({
         .searchPlayers(q)
         // Eine Antwort zu einem alten Suchwort kommt nicht mehr an.
         .then((t) => gilt && setTreffer(t))
-        .catch(() => gilt && setTreffer([]));
+        .catch((e: unknown) => {
+          if (!gilt) return;
+          setTreffer(null);
+          setSuchFehler(e instanceof ApiError ? t(e.messageKey) : t('sg.meldung.verbindung'));
+        });
     }, 300);
     return () => {
       gilt = false;
       window.clearTimeout(uhr);
     };
-  }, [suche, echt]);
+  }, [suche, echt, verbunden]);
 
   const sortiert = [...freunde].sort((a, b) => Number(a.status === 'offline') - Number(b.status === 'offline'));
   const knopf = (f: Freund): React.ReactNode => {
@@ -2647,12 +2771,13 @@ function FreundeSeite({
           )}
           {reiter === 'neu' && (
             <div className="sg-neu">
-              <Freundescode echt={echt} />
+              <Freundescode echt={echt} verbunden={verbunden} />
               <label className="sg-suchfeld">
                 <Lupe />
-                <input placeholder={t('sg.neu.nameSuchen')} value={suche} onChange={(e) => setSuche(e.target.value)} aria-label={t('sg.neu.nameSuchen')} />
+                <input placeholder={t('sg.neu.nameSuchen')} value={suche} maxLength={60} onChange={(e) => setSuche(e.target.value)} aria-label={t('sg.neu.nameSuchen')} />
               </label>
               {!echt && <p className="sg-zettel">{t('sg.neu.probe')}</p>}
+              {suchFehler && <p className="sg-zettel">{suchFehler}</p>}
               {treffer?.length === 0 && <p className="sg-zettel">{t('sg.neu.niemand')}</p>}
               {treffer?.map((p) => (
                 <FreundZeile

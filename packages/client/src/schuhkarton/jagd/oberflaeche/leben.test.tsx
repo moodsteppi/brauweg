@@ -3,12 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { setzeSprachwahl } from '../../../i18n';
 import { frischeSicht } from '../proben/spielbilder';
+import { merke } from './hinweis';
 import { Stand } from './Kopf';
-import { lageAus, merke, type Lage } from './lage';
+import { lageAus, type Lage } from './lage';
 
 vi.mock('@brauweg/schuhkarton-kern/jagd/werte', async (echt) => {
   const werte = await echt<typeof import('@brauweg/schuhkarton-kern/jagd/werte')>();
-  return { ...werte, GLASWERTE: { ...werte.GLASWERTE, leben: 5 } };
+  return { ...werte, KARTONWERTE: { ...werte.KARTONWERTE, leben: 5 } };
 });
 
 beforeEach(() => setzeSprachwahl('de'));

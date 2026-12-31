@@ -396,11 +396,6 @@
     inset 0 -4px 0 rgba(120, 60, 0, 0.35),
     0 6px 14px rgba(0, 0, 0, 0.45);
 }
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  background: linear-gradient(180deg, #8fdc8a, #3fa44a);
-  border-color: #1f5a25;
-  color: #0f2a12;
-}
 :is(.sg, .gg) .sg-spielen:disabled {
   filter: grayscale(0.7) brightness(0.8);
 }
@@ -436,6 +431,23 @@
   gap: 6px;
   z-index: 20;
   pointer-events: none;
+}
+/* Unter einem offenen Blatt nur noch für Vorleser; zu sehen ist das Abbild darüber. */
+.sg .sg-meldungen[data-verdeckt] {
+  opacity: 0;
+}
+/* Über einem offenen Blatt (70) oder einer Seite (65), so breit wie diese. */
+.sg.sg-portal > .sg-meldungen {
+  position: fixed;
+  top: calc(56px + env(safe-area-inset-top));
+  z-index: 75;
+  max-width: calc(var(--app-breite, 30rem) - 28px);
+  margin: 0 auto;
+}
+/* Was nur einmal kommt (Raid in der App), liegt auch über Kistenöffnung (300), Kalendertür (80) und den
+   Spielen, die den ganzen Bildschirm decken (Schwimmen 1100), aber unter der Einwilligung (9000). */
+.sg.sg-portal > .sg-meldungen[data-ueberall] {
+  z-index: 5000;
 }
 :is(.sg, .gg) .sg-meldung {
   display: flex;
@@ -1263,13 +1275,6 @@
   border-width: 18px;
   border-image-width: 18px;
 }
-/* Wer nicht führt, meldet sich bereit: Holz statt Gold — Gold bleibt dem Start. */
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  border-image-source: url('/hub/menue-knopf-holz.webp');
-  border-image-slice: 40 fill;
-  color: #b8f0b0;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
-}
 :is(.sg, .gg) :is(.sg-freund, .sg-code, .sg-meldung, .sg-modus, .sg-suche, .gg-ziele, .sg-buehne-schild, .gg-plakette, .sg-name, .gg-name) {
   border: 0;
   border-radius: 0;
@@ -1524,10 +1529,6 @@
   border-image-source: url('/start/gruppe/knopf-gold.webp');
   border-image-slice: 48 fill;
 }
-:is(.sg, .gg) .sg-spielen:not([data-fuehrt]):not(.gg-los) {
-  border-image-source: url('/hub/menue-knopf-holz.webp');
-  border-image-slice: 40 fill;
-}
 :is(.sg, .gg) .sg-spielen strong {
   color: #5a2e00;
   text-shadow: 0 1px 0 rgba(255, 245, 200, 0.7);
@@ -1701,8 +1702,8 @@
   color: #9ff09a;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
 }
-/* Gruppenchef wartet, bis alle bereit sind (10.12.2026): Knopf gedämpft, bleibt aber
-   antippbar, damit die Meldung sagt, auf wen es ankommt. */
+/* „Bereit“ ist geschickt, die Antwort steht noch aus: grau wie gesperrt, aber nicht `disabled`,
+   sonst verlöre der Knopf den Fokus. */
 :is(.sg, .gg) .sg-spielen[data-wartet] {
   filter: grayscale(0.7) brightness(0.85);
 }
@@ -2147,50 +2148,7 @@
   padding-bottom: 0;
 }
 
-/* Modus wählen: Spielart/Kurs und freie Plätze unter den Kacheln (30.11.2026 —
-   „Spielen“ startet nur noch, eingestellt wird hier). */
-:is(.sg, .gg) .sg-modus-einstellung {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: 8px;
-  margin: 0 0 6px;
-}
-.sg .sg-modus-einstellung > :is(.sg-artvorschau, .gf-fun-wahl) {
-  grid-column: 1 / -1;
-}
-.sg .sg-modus-einstellung > .sg-chips {
-  flex-wrap: wrap;
-  overflow: visible;
-}
 .sg .sg-artvorschau > div:last-child { flex: 1; min-width: 0; }
-:is(.sg, .gg) .sg-modus-einstellung h3 {
-  margin: 0;
-  font: 400 14px var(--sg-anz);
-  color: var(--sg-gold-hell);
-}
-:is(.sg, .gg) .sg-modus-einstellung .sg-chips {
-  margin: 0;
-  min-width: 0;
-}
-:is(.sg, .gg) .sg-modus-einstellung .sg-chips button {
-  padding-inline: 10px;
-  font-size: 13px;
-}
-/* Die Golf-Reise als leiser Link unter den Kursen, kein dritter großer Knopf. */
-:is(.sg, .gg) .sg-golfreise {
-  grid-column: 2;
-  justify-self: start;
-  margin-top: 2px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: 800 12px var(--sg-txt);
-  color: var(--sg-leise);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 
 /* Gemalte 2D-Figur (LobbyFigur.tsx, Figur2D): Bewegung per CSS statt Daumenkino.
    Im Stand still — das Dauerwippen wirkte auf Robin „längender“ (29.11.2026). */
@@ -2377,7 +2335,6 @@
 .sg .sg-optionen header { display: flex; align-items: center; gap: .55rem; }
 .sg .sg-optionen header h2 { margin: 0; font: 1.4rem var(--sg-anz); }
 .sg .sg-optionen-inhalt { min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.sg .sg-optionen-inhalt .sg-modus-einstellung { display: flex; flex-direction: column; align-items: stretch; }
 .sg .sg-optionen-inhalt .sg-chips { flex-wrap: wrap; }
 
 /* ==========================================================================

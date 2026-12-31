@@ -1,8 +1,8 @@
 /**
- * Einer der drei Menschen. Von außen sagt man nur, was er tut; wie er sich dabei bewegt, steht hier:
+ * Einer der Menschen; welche Figuren zur Wahl stehen, sagt `FIGUREN`. Von außen sagt man nur, was er tut; wie er sich dabei bewegt, steht hier:
  *
  *   zustaende.ts → Zielhaltung · gang.ts → Füße · pose.ts → weicher Wechsel · koerper.ts → Knochen
- *   jagdzustaende.ts, landung.ts → was die Fangjagd dazubringt
+ *   jagdzustaende.ts, landung.ts, aufprall.ts, benommen.ts → was die Fangjagd dazubringt
  *
  * Ursprung zwischen den Füßen auf dem Boden, Blick nach +z, 1 Einheit = 1 Hausmeter.
  *
@@ -12,14 +12,16 @@
  *   m.zustand('laufen', 2.4);
  *   m.aktualisieren(dt);
  */
-import { Group, Vector3 } from 'three';
+import { Group, Vector3, type Matrix4 } from 'three';
 
+import { Aufrappeln, Quetschung, Taumel } from './mensch/aufprall';
 import { FIGUREN, type FigurNummer } from './mensch/figuren';
 import { Gang } from './mensch/gang';
 import { Koerper, type Guete } from './mensch/koerper';
 import { Landung } from './mensch/landung';
 import { lege, neuePose, RUHE, Uebergang } from './mensch/pose';
 import { stufe, wuerfel } from './mensch/rechnen';
+import { Tritte, type Trittmelder } from './mensch/tritte';
 import { baueWerkstoffe } from './mensch/werkstoffe';
 import { alsZustand, ZUSTAENDE, type MenschZustandsname, type Zustandsart, type Zustandsname } from './mensch/zustaende';
 
@@ -29,10 +31,20 @@ export interface Menschauftrag { farbe: FigurNummer; guete: Guete }
 
 export interface Menschfigur {
   gruppe: Group;
-  /** Was die Figur gerade tut. Darf jedes Bild gerufen werden; `tempo` in Hausmetern je Sekunde. */
+  /** Was die Figur gerade tut. Darf jedes Bild gerufen werden; `tempo` in Hausmetern je Sekunde, beim Tanzen die Sekunden seit dessen Beginn. */
   zustand: (name: MenschZustandsname, tempo?: number) => void;
-  /** Blinken über jedem Zustand, etwa zwei Sekunden nach der Befreiung. */
+  /** Blinken über jedem Zustand: Wer eben aus dem Schuhkarton kam, durch den greift das Alien eine Weile hindurch. */
   unangreifbar: (an: boolean) => void;
+  /** Dicker heller Umriss, auch durch die Hand des Alien zu sehen: Diese Figur ist gemeint. */
+  umrande: (an: boolean) => void;
+  /** Meldet aus `aktualisieren` jeden Fuß, der aufsetzt, und jede Hand, die zugreift. */
+  horche: (f: Trittmelder) => void;
+  /** Sie schlägt gerade auf, `wucht` 0 bis 1: am Boden, oder mit `wand` im Flug gegen etwas. */
+  pralle: (wucht: number, wand: boolean) => void;
+  /** So viel größer kreisen die Sterne, wenn ihr schlecht ist: Von hoch oben wären sie sonst Staubkörner. */
+  sterngroesse: (mal: number) => void;
+  /** Wo ihr Kopf gerade ist, im Raum von `gruppe`, und seine halbe Breite und Höhe: für das, was ihm jemand aufsetzt. */
+  kopf: { ort: Matrix4; breit: number; hoch: number };
   aktualisieren: (dt: number) => void;
   entsorgen: () => void;
 }
@@ -46,14 +58,19 @@ const FALLTEMPO = 5;
 /** Lichtwechsel je Sekunde beim Blinken. Unter drei, damit es niemandem schadet. */
 const BLINKTAKT = 2.5;
 
+/** Benommen am Boden, auf dem Rücken oder, wenn er von einer Wand herunterkam, auf dem Bauch: Daraus stemmt er sich hoch und taumelt danach. */
+const LIEGT: ReadonlySet<Zustandsname> = new Set<Zustandsname>(['liegt', 'liegt_bauch']);
+
 export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   const bau = FIGUREN[farbe], gruppe = new Group(), werkstoffe = baueWerkstoffe();
   gruppe.name = `mensch-${farbe}`;
-  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung();
+  const koerper = new Koerper(gruppe, bau, werkstoffe, guete), gang = new Gang(bau), uebergang = new Uebergang(), landung = new Landung(), tritte = new Tritte(), quetschung = new Quetschung(), taumel = new Taumel(), aufrappeln = new Aufrappeln();
+  let melde: Trittmelder = () => undefined;
 
   const soll = neuePose(), ablage = neuePose();
-  let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0;
-  let t = 0, zeit = 0;
+  let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0, anfang = 0, wucht = 0;
+  /** `seit`: Beim Tanzen sagt die Szene, wie lange schon, denn das Lied fragt dieselbe Uhr. Sonst zählt jede Figur selbst. */
+  let t = 0, zeit = 0, seit: number | null = null;
   let blinktAn = false, licht = 0, lichtIst = 0;
 
   const ort = new Vector3(), gier = { ist: 0 };
@@ -96,7 +113,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     Object.assign(soll, RUHE);
     const p = gruppe.position, w = gruppe.rotation.y;
     art.haltung(soll, {
-      t, zeit, gang, bau, nummer: farbe, tempo,
+      t, zeit, gang, bau, nummer: farbe, tempo, anfang, wucht, muehe: LIEGT.has(zustand) ? aufrappeln.muehe : 0,
       hoch: p.y - beginn.y, vor: (p.x - beginn.x) * Math.sin(w) + (p.z - beginn.z) * Math.cos(w),
     });
   }
@@ -109,31 +126,46 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
 
   return {
     gruppe,
+    kopf: { ort: koerper.kopfmatrix, breit: bau.kopf[0], hoch: bau.kopf[1] },
     zustand(name, neu = 0) {
-      const z = alsZustand(name);
+      const jubelt = alsZustand(name), z = jubelt === 'jubeln' && bau.schmuck === 'churro' ? 'tanzen' : jubelt;
       tempo = neu;
+      seit = name === 'tanzen' && neu > 0 ? neu : null;
       if (z === zustand) return;
-      const vorher = art;
+      const vorher = art, lag = LIEGT.has(zustand);
+      anfang = neu;
+      aufrappeln.beginne(neu);
       zustand = z;
       art = ZUSTAENDE[z];
       t = 0;
       beginn.copy(gruppe.position);
+      if (lag && !art.haengt) taumel.beginne(); else if (art.haengt || art.luft) taumel.vergiss();
+      if (z === 'gehoben' || z === 'zappeln') quetschung.vergiss();
       const landet = vorher.luft && !art.luft && !art.haengt;
       if (landet) landung.lande(falltempo > 0.5 ? falltempo : FALLTEMPO, art.gangart !== undefined && neu > 0.5);
       // Aus der Luft muss der Fuß beim Aufkommen schon unten sein.
       uebergang.wechsle(landet ? Math.max(24, art.haerte ?? 0) : art.haerte ?? 14);
     },
     unangreifbar(an) { blinktAn = an; },
+    horche(f) { melde = f; },
+    umrande(an) { werkstoffe.umrande(an); koerper.vorn(an); },
+    pralle(neu, wand) { wucht = neu; quetschung.pralle(neu, wand); },
+    sterngroesse(mal) { koerper.benommen.sterngroesse = mal; },
     aktualisieren(dt) {
-      t += dt;
+      t = seit ?? t + dt;
       zeit += dt;
       schritt(dt);
+      tritte.schritt(zustand, t, gruppe.position.y - beginn.y, gang, melde);
       blinke(dt);
+      if (LIEGT.has(zustand)) aufrappeln.schritt(tempo, dt);
       haltung();
       const p = uebergang.rechne(soll, dt);
       lege(ablage, p);
       landung.schritt(ablage, dt);
-      ablage.auge *= blinzeln();
+      taumel.schritt(ablage, dt);
+      quetschung.schritt(gruppe.scale, dt);
+      // Beim Tanzen starrt er: Ein Blinzeln nähme der Sache den Witz.
+      if (zustand !== 'tanzen') ablage.auge *= blinzeln();
       gruppe.updateWorldMatrix(true, false);
       koerper.anwenden(ablage, t, dt);
     },

@@ -11,6 +11,7 @@ import type { Ergebnis, Phase, Rolle, Sicht } from '@brauweg/schuhkarton-kern/ja
 
 import { wsUrl } from '../laufzeit';
 import { Spielablauf } from './jagd/spielablauf';
+import { gemerkterSkin } from './skin';
 
 export type Lage = 'aus' | 'verbindet' | 'offen' | 'wiederkommen';
 /** Dazu, was nur das Gerät feststellen kann. */
@@ -112,9 +113,11 @@ export class Netz {
   /** Der Server hat diese Leitung einem Platz zugeordnet; vorher nähme er keine Aktion an. */
   private zugangDa = false;
 
-  private betreten(n: AnServer): void {
+  /** Die zuletzt ausgesuchte Figur wünscht man sich gleich mit; ist sie vergeben, gibt der Server eine andere. */
+  private betreten(n: Extract<AnServer, { name: string }>): void {
+    const skin = gemerkterSkin();
     this.zugang = null;
-    this.eintritt = n;
+    this.eintritt = skin === undefined ? n : { ...n, skin };
     this.beginnen();
   }
 

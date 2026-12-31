@@ -1,47 +1,44 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { handSchritt } from '../src/jagd/alien-hand.js';
-import { DURCHGAENGE, MOEBEL, obersteFlaeche } from '../src/jagd/arena.js';
+import { auslauf, handSchritt, vorlauf } from '../src/jagd/handlauf.js';
+import { ankunft, DINGE, DINGMASS, DURCHGAENGE, GRUND, HANDSPERREN, KARTON, MAUER, MAUERN, dingFlaeche, gangDauer, imKarton, kreisGegen, obersteFlaeche } from '../src/jagd/arena.js';
+import { HANDWAENDE } from '../src/jagd/grund.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
-import type { Ereignis, Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
-import { versetze } from '../src/jagd/welt.js';
-import { ALIEN, DT, DURCHGANG, KLOPFEN, MENSCH, SPIELE, TAKT, WEG } from '../src/jagd/werte.js';
-import { runde, takte } from './jagd-hilfe.js';
+import type { Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
+import { versetze, wirfUm } from '../src/jagd/welt.js';
+import { ALIEN, DT, MENSCH, PANNE, SCHLAG, TAKT } from '../src/jagd/werte.js';
+import { HAUS, IM_KARTON, gemeldet, greife, handUeber, raeumeAus, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 
-const ALIENSITZ = 0;
-/** Freier Boden im Flur, weit weg von Gläsern und Möbeln. */
-const FREI: Punkt3 = { x: 14.5, y: 0, z: 6 };
+/** Freier Boden mitten im Flur, sobald die Dinge ausgeräumt sind. */
+const FREI: Punkt3 = { x: 43, y: 0, z: 10 };
 const in_ = (sekunden: number): number => Math.round(sekunden * TAKT);
 
-/** Aus dem Kern statt aus einer Sicht: Eine Sicht verschweigt, was dieser Sitz nicht wissen darf. */
-const gemeldet = (r: Runde, art: Ereignis['art']): Ereignis[] =>
-  (r as unknown as { gemerkt: { ereignis: Ereignis }[] }).gemerkt.map((g) => g.ereignis).filter((e) => e.art === art);
-
+/** Das Alien ist da, und kein Ding steht im Weg oder unter dem Finger. */
+function runde(menschen: 1 | 2 | 3 = 2): Runde { const r = rundeMitAlien(menschen); raeumeAus(r); return r; }
 function stelle(r: Runde, nr: number, ort: Punkt3): Mensch {
   const f = r.welt.menschen[nr]!;
   versetze(f, ort);
   return f;
 }
-/** Die Hand steht schon still über der Stelle. */
-function handUeber(r: Runde, p: Punkt, greift = false): void {
-  const a = r.welt.alien, f = obersteFlaeche(p.x, p.z);
-  a.hand = { x: p.x, y: (f?.y ?? 0) + ALIEN.schweben, z: p.z };
-  r.handeln(ALIENSITZ, { art: 'hand', x: p.x, z: p.z, greift });
-}
-const hand = (r: Runde, p: Punkt, greift: boolean): boolean => r.handeln(ALIENSITZ, { art: 'hand', x: p.x, z: p.z, greift });
+/** Die Hand steht schon über der Stelle und wird genau hier zum Greifen geschickt. */
+function tippe(r: Runde, p: Punkt): void { handUeber(r, p); assert.ok(greife(r, p)); }
+/** Bis dieser Griff vorbei ist: gepackt, daneben oder ein Ding bewegt. */
+function warte(r: Runde): void { for (let i = 0; i < 80 && (r.welt.alien.griff || r.welt.alien.anlauf); i++) r.schritt(); }
 let folge = 0;
 const laufe = (r: Runde, sitz: number, x: number, z: number): void => { r.handeln(sitz, { art: 'laufen', folge: ++folge, x, z, springen: false }); };
-function besetzeGlas(r: Runde, nr: 0 | 1, mensch: number): void {
-  const f = r.welt.menschen[mensch]!, g = r.welt.glaeser[nr]!;
-  versetze(f, { x: g.x, y: 0, z: g.z });
-  f.zustand = 'im_glas';
-  f.imGlas = nr;
-  f.imGlasSeit = r.welt.zeit;
-  g.insassen.push(f.id);
-}
 
 describe('Die Hand folgt', () => {
+  it('hält ein Ziel im Vorlauf ihr volles Tempo, und aus voller Fahrt kommt sie im Auslauf ohne Umkehren zum Stehen', () => {
+    let s = { ort: { x: 0, z: 0 }, v: { x: 0, z: 0 } };
+    const vor = vorlauf(ALIEN.handTempo) + 0.01;
+    for (let i = 0; i < 20; i++) s = handSchritt(s.ort, s.v, { x: s.ort.x + vor, z: 0 }, DT);
+    assert.ok(Math.abs(s.v.x - ALIEN.handTempo) < 0.01, `${s.v.x}`);
+    const halt = auslauf(s);
+    let alt = s.ort.x;
+    for (let i = 0; i < 20; i++) { s = handSchritt(s.ort, s.v, halt, DT); assert.ok(s.ort.x >= alt - 1e-9, `Schritt ${i}`); alt = s.ort.x; }
+    assert.ok(Math.abs(alt - halt.x) < 0.01);
+  });
   it('wird nie schneller als erlaubt und kommt genau an, ohne darüber hinauszuschwingen', () => {
     let s = { ort: { x: 0, z: 0 }, v: { x: 0, z: 0 } };
     const ziel = { x: 9, z: 4 }, laenge = Math.hypot(9, 4);
@@ -57,33 +54,44 @@ describe('Die Hand folgt', () => {
     assert.deepEqual(s, { ort: ziel, v: { x: 0, z: 0 } });
   });
 
-  it('schwebt über der obersten Fläche und kommt auf dem Weg keiner zu nah', () => {
+  it('schwebt über der obersten Fläche und kommt auf dem Weg keiner zu nah, auch durch die Türen in ein anderes Zimmer', () => {
     let ab: Punkt = FREI;
-    // Über Wände und Möbel in jeden Raum, auf den Schreibtisch und zurück.
-    for (const ziel of [{ x: 12, z: 6 }, { x: 8.2, z: 5 }, { x: 6.6, z: 13.2 }, { x: 0.3, z: 11 }, { x: -6, z: 15 }, { x: 23.4, z: 0.7 }, { x: 29, z: 13.8 }, FREI]) {
-      const r = runde();
+    // Quer durchs Haus: über Tische und Schränke, in den Schuhkarton, auf Sofa und Bett.
+    for (const ziel of [{ x: 49.4, z: 10.6 }, { x: 25, z: 12 }, { x: 6, z: 5 }, { x: 12, z: 26 }, { x: 10.6, z: 40.2 }, { x: 21, z: 36 }, { x: 28, z: 42 }, { x: 55.6, z: 33.5 }, { x: 62, z: 27 }, FREI]) {
+      const r = rundeMitAlien();
       handUeber(r, ab);
-      hand(r, ziel, false);
+      zeige(r, ziel);
       ab = ziel;
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 160; i++) {
         const vorher = r.welt.alien.hand;
         r.schritt();
-        const h = r.welt.alien.hand, f = obersteFlaeche(h.x, h.z);
+        const h = r.welt.alien.hand, f = obersteFlaeche(h.x, h.z, HAUS);
         assert.ok(h.y >= (f?.y ?? 0) + ALIEN.luft - 1e-6, `zu tief bei ${h.x} ${h.y} ${h.z}`);
         assert.ok(Math.hypot(h.x - vorher.x, h.z - vorher.z) <= ALIEN.handTempo * DT + 1e-6);
         assert.ok(Math.abs(h.y - vorher.y) <= ALIEN.handTempo * DT + 1e-6, 'springt in der Höhe');
       }
-      const h = r.welt.alien.hand, f = obersteFlaeche(ziel.x, ziel.z);
-      assert.ok(Math.hypot(h.x - ziel.x, h.z - ziel.z) < 1e-6, `nicht angekommen: ${h.x} ${h.z}`);
+      const h = r.welt.alien.hand, f = obersteFlaeche(ziel.x, ziel.z, HAUS);
+      assert.ok(Math.hypot(h.x - ziel.x, h.z - ziel.z) < 1e-6, `nicht angekommen: ${h.x} ${h.z} statt ${ziel.x} ${ziel.z}`);
       assert.ok(Math.abs(h.y - (f?.y ?? 0) - ALIEN.schweben) < 1e-6, `Höhe ${h.y}`);
+    }
+  });
+
+  it('geht über die Mauern hinweg, hält aber nie darin, und bleibt diesseits des Zauns, wohin der Finger auch zeigt', () => {
+    const r = runde();
+    handUeber(r, FREI);
+    for (const ziel of [{ x: -20, z: -9 }, { x: 90, z: 60 }, { x: 40.4, z: 1.5 }, { x: MAUER.x, z: 20 }, { x: 65.8, z: 36 }]) {
+      zeige(r, ziel);
+      for (let i = 0; i < 160; i++) { r.schritt(); const { x, z } = r.welt.alien.hand; assert.ok(x > GRUND.x0 && x < GRUND.x1 && z > GRUND.z0 && z < GRUND.z1, `${x} ${z}`); }
+      const { x, z } = r.welt.alien.hand;
+      assert.ok([...MAUERN, ...HANDWAENDE].every((w) => kreisGegen(x, z, 0.1, { id: '', y: 0, dicke: 0, ...w }) === null) && HANDSPERREN.every((w) => kreisGegen(x, z, 0.25, w) === null), `${x} ${z}`);
     }
   });
 });
 
 describe('Greifen', () => {
-  it('wer stehen bleibt, wird nach genau 0,45 s gepackt', () => {
+  it('ein Tipp genügt: Wer stehen bleibt, wird nach dem Anlauf gepackt', () => {
     const r = runde(), f = stelle(r, 0, FREI);
-    handUeber(r, FREI, true);
+    tippe(r, FREI);
     r.schritt();
     const [anlauf] = gemeldet(r, 'griffAnlauf');
     assert.ok(anlauf && r.welt.alien.anlauf);
@@ -93,330 +101,338 @@ describe('Greifen', () => {
     assert.deepEqual(r.welt.alien.traegt, { id: f.id, seit: r.welt.zeit });
     assert.equal(f.zustand, 'zappelt');
     const [gegriffen] = gemeldet(r, 'gegriffen');
-    assert.ok(Math.abs(gegriffen!.um - anlauf.um - 0.45) < 1e-6);
+    assert.ok(Math.abs(gegriffen!.um - anlauf.um - ALIEN.anlauf) < 1e-6);
   });
 
-  it('wer beim Anlauf quer losrennt, entkommt, in jede Richtung', () => {
-    for (const [x, z] of [[1, 0], [-1, 0], [0.7, 0.7], [-0.7, -0.7]] as const) {
+  it('der Kreis lügt nicht: Wer darin steht und zu sehen ist, hängt in der Hand, wer knapp daneben steht, nicht', () => {
+    for (const [abstand, gepackt] of [[0, true], [1.2, true], [ALIEN.griffWeite - 0.05, true], [ALIEN.griffWeite + 0.05, false], [ALIEN.griffWeite + 1, false]] as const) for (const w of [0, 1, 2.2, 4]) {
       const r = runde();
-      const f = stelle(r, 0, FREI);
-      handUeber(r, FREI, true);
-      r.schritt();
-      for (let i = 0; i < in_(ALIEN.anlauf) + 1; i++) { laufe(r, 1, x, z); r.schritt(); }
-      assert.equal(r.welt.alien.traegt, null, `gepackt bei ${x} ${z}`);
-      assert.equal(gemeldet(r, 'fehlgriff').length, 1);
-      assert.equal(f.zustand, 'laeuft');
+      stelle(r, 0, FREI);
+      tippe(r, { x: FREI.x + Math.sin(w) * abstand, z: FREI.z + Math.cos(w) * abstand });
+      warte(r);
+      assert.equal(r.welt.alien.traegt?.id === 0, gepackt, `${abstand} in Richtung ${w}`);
+      assert.equal(gemeldet(r, 'fehlgriff').length, gepackt ? 0 : 1);
     }
   });
 
-  it('wer erst 0,1 s vor dem Zupacken losläuft, entkommt nicht', () => {
+  it('stehen zwei im Kreis, nimmt sie den Näheren an der Mitte', () => {
+    const r = runde(2);
+    stelle(r, 0, { ...FREI, x: FREI.x + 1.1 });
+    stelle(r, 1, { ...FREI, x: FREI.x - 0.4 });
+    tippe(r, FREI);
+    warte(r);
+    assert.equal(r.welt.alien.traegt?.id, 1);
+  });
+
+  it('solange die Hand herunterkommt, liegt der Kreis still auf dem Boden, und alle sehen ihn; wen sie meint, weiß nur das Alien', () => {
+    const r = runde(2), f = stelle(r, 0, FREI);
+    tippe(r, FREI);
+    r.schritt();
+    const { x, z } = r.welt.alien.anlauf!;
+    for (let i = 0; i < in_(ALIEN.anlauf) - 1; i++) {
+      laufe(r, 1, 1, 0);
+      r.schritt();
+      const p = r.welt.alien.anlauf!;
+      assert.deepEqual([p.x, p.z], [x, z], 'er läuft niemandem nach');
+      for (const sitz of [0, 1, 2]) {
+        const s = r.sichtFuer(sitz).alien.anlauf!;
+        assert.ok(Math.hypot(s.x - x, s.z - z) < 0.01 && s.dauer === ALIEN.anlauf);
+        assert.equal(s.mensch, sitz === 0 ? f.id : null);
+        assert.ok(r.sichtFuer(sitz).alien.greift);
+      }
+    }
+  });
+
+  it('auch wer die Hand kommen sieht, sieht schon den Kreis; führt sie nur oder ist sie voll, sieht er keinen', () => {
+    const r = runde(2), greift = (): boolean[] => [0, 1, 2].map((sitz) => r.sichtFuer(sitz).alien.greift);
+    stelle(r, 0, FREI);
+    handUeber(r, { x: FREI.x + 9, z: FREI.z });
+    assert.deepEqual(greift(), [false, false, false]);
+    greife(r, FREI);
+    r.schritt();
+    assert.equal(r.welt.alien.anlauf, null, 'sie ist noch unterwegs');
+    assert.deepEqual(greift(), [true, true, true]);
+    while (!r.welt.alien.traegt) r.schritt();
+    assert.deepEqual(greift(), [false, false, false]);
+  });
+
+  it('auch aus der Entfernung: Sie schießt hin, ohne dass jemand den Finger führen muss', () => {
     const r = runde();
     stelle(r, 0, FREI);
-    handUeber(r, FREI, true);
+    handUeber(r, { x: FREI.x + 7, z: FREI.z });
+    greife(r, FREI);
+    const vorher = r.welt.zeit;
+    warte(r);
+    assert.equal(r.welt.alien.traegt?.id, 0);
+    assert.ok(r.welt.zeit - vorher < ALIEN.anlauf + 0.6, `${r.welt.zeit - vorher}`);
+  });
+
+  it('ist die Hand genau über einem, hilft Rennen nicht mehr, egal wohin', () => {
+    for (let i = 0; i < 8; i++) {
+      const w = (i / 8) * 2 * Math.PI, x = Math.sin(w), z = Math.cos(w), r = runde(), f = stelle(r, 0, FREI);
+      for (let n = 0; n < 6; n++) { laufe(r, 1, x, z); r.schritt(); }
+      tippe(r, f);
+      for (let n = 0; n < 40 && !r.welt.alien.traegt; n++) { laufe(r, 1, x, z); r.schritt(); }
+      assert.equal(r.welt.alien.traegt?.id, 0, `Richtung ${x.toFixed(1)} ${z.toFixed(1)}`);
+    }
+  });
+
+  it('kommt sie erst angeschossen, entkommt, wer vor ihr wegrennt; wer stehen bleibt, quer rennt oder ihr entgegenläuft, nicht', () => {
+    for (const [x, z, gepackt] of [[1, 0, false], [0, 0, true], [0, 1, true], [-1, 0, true]] as const) {
+      const r = runde(), f = stelle(r, 0, FREI);
+      handUeber(r, { x: FREI.x - 6, z: FREI.z });
+      for (let n = 0; n < 4; n++) { laufe(r, 1, x, z); r.schritt(); }
+      greife(r, f);
+      for (let n = 0; n < 60 && !r.welt.alien.traegt && !gemeldet(r, 'fehlgriff').length; n++) { laufe(r, 1, x, z); r.schritt(); }
+      assert.equal(r.welt.alien.traegt?.id === 0, gepackt, `${x} ${z}`);
+    }
+  });
+
+  it('wer am Rand des Kreises steht und beim ersten Bild hinausrennt, entkommt', () => {
+    for (const s of [-1, 1]) {
+      const r = runde();
+      stelle(r, 0, { ...FREI, x: FREI.x + s * 1.4 });
+      tippe(r, FREI);
+      r.schritt();
+      assert.ok(r.welt.alien.anlauf);
+      while (r.welt.alien.anlauf) { laufe(r, 1, s, 0); r.schritt(); }
+      assert.equal(r.welt.alien.traegt, null);
+      assert.equal(gemeldet(r, 'fehlgriff').length, 1);
+    }
+  });
+
+  it('wer erst 0,1 s vor dem Zupacken ausbricht, entkommt nicht', () => {
+    const r = runde();
+    stelle(r, 0, FREI);
+    tippe(r, FREI);
     r.schritt();
     takte(r, in_(ALIEN.anlauf) - 2);
     for (let i = 0; i < 2; i++) { laufe(r, 1, 1, 0); r.schritt(); }
     assert.equal(r.welt.alien.traegt?.id, 0);
   });
 
-  it('reicht 0,55 m weit, Mitte zu Mitte', () => {
-    for (const [abstand, gepackt] of [[0.5, true], [0.6, false]] as const) {
-      const r = runde(), f = stelle(r, 0, FREI);
-      handUeber(r, FREI, true);
-      r.schritt();
-      // Erst im Anlauf beiseite: Vorher zöge das Zielen die Hand zur Figur.
-      versetze(f, { ...FREI, x: FREI.x + abstand });
-      takte(r, in_(ALIEN.anlauf));
-      assert.equal(r.welt.alien.traegt !== null, gepackt, `${abstand}`);
-    }
+  it('wer umgeworfen ist, läuft nicht mehr weg und wird genau dort gepackt, wo er liegt', () => {
+    const r = runde(), f = stelle(r, 0, FREI);
+    wirfUm(f, { x: FREI.x - 1, z: FREI.z }, 1);
+    takte(r, in_(SCHLAG.liegen * 0.5));
+    tippe(r, f);
+    warte(r);
+    assert.equal(r.welt.alien.traegt?.id, 0);
+    assert.equal(f.liegt, 0, 'in der Hand liegt niemand mehr benommen herum');
   });
 
-  it('Loslassen im Anlauf bricht ab und kostet nichts als die angefangene Zeit', () => {
+  it('ein Tipp ist ein Griff: Danach greift sie nicht von selbst weiter', () => {
     const r = runde();
-    stelle(r, 0, FREI);
-    handUeber(r, FREI, true);
-    takte(r, 3);
-    hand(r, FREI, false);
-    takte(r, 20);
-    assert.equal(r.welt.alien.anlauf, null);
-    assert.equal(gemeldet(r, 'gegriffen').length + gemeldet(r, 'fehlgriff').length, 0);
-  });
-
-  it('ein Fehlgriff kostet 1,2 s und wird gemeldet; ein gehaltener Finger greift nicht von selbst nach', () => {
-    const r = runde();
-    handUeber(r, FREI, true);
+    tippe(r, FREI);
     takte(r, 1 + in_(ALIEN.anlauf));
     assert.equal(gemeldet(r, 'fehlgriff').length, 1);
-    assert.ok(Math.abs(r.welt.alien.fehlgriffBis - r.welt.zeit - 1.2) < 1e-6);
+    assert.ok(Math.abs(r.welt.alien.fehlgriffBis - r.welt.zeit - ALIEN.fehlgriffPause) < 1e-6);
     takte(r, 60);
-    assert.equal(gemeldet(r, 'griffAnlauf').length, 1, 'greift von selbst weiter');
+    assert.equal(gemeldet(r, 'griffAnlauf').length, 1);
   });
 
-  it('entwischt ihr jemand, packt sie frühestens nach 1,2 s Pause und einem neuen Anlauf wieder zu', () => {
+  it('entwischt ihr jemand, packt sie frühestens nach der Pause und einem neuen Anlauf wieder zu', () => {
     for (const grund of ['losgelassen', 'gezappelt'] as const) {
       const r = runde(1), f = stelle(r, 0, FREI);
-      handUeber(r, f, true);
+      tippe(r, f);
       while (!r.welt.alien.traegt) r.schritt();
-      if (grund === 'losgelassen') { takte(r, 5); hand(r, FREI, false); }
+      if (grund === 'losgelassen') { takte(r, 5); greife(r, r.welt.alien.hand); }
       while (r.welt.alien.traegt) r.schritt();
-      assert.deepEqual(gemeldet(r, 'entwischt').map((e) => e.art === 'entwischt' && e.grund), [grund]);
+      assert.deepEqual(gemeldet(r, 'entwischt').map((e) => e.grund), [grund]);
       const um = r.welt.zeit;
-      // Der Finger tippt, so schnell es geht, immer auf den, der eben entwischt ist und stehen bleibt.
-      for (let i = 0; i < 80 && !r.welt.alien.traegt; i++) { hand(r, f, r.welt.alien.anlauf !== null || i % 2 === 1); r.schritt(); }
+      // Der Finger tippt in jedem Takt auf den, der eben entwischt ist und stehen bleibt.
+      for (let i = 0; i < 80 && !r.welt.alien.traegt; i++) { greife(r, f); r.schritt(); }
       assert.ok(r.welt.alien.traegt, grund);
       const [, zweiter] = gemeldet(r, 'griffAnlauf');
       assert.ok(zweiter!.um - um >= ALIEN.entwischtPause - 1e-6 && zweiter!.um - um <= ALIEN.entwischtPause + 3 * DT, `${grund}: Anlauf nach ${zweiter!.um - um}`);
     }
   });
 
-  it('die Pause hält auch, wenn jemand hektisch drückt', () => {
+  it('hektisches Tippen bringt nichts: Während des Anlaufs zählt es nicht, und die Pause hält', () => {
     const r = runde();
     handUeber(r, FREI);
-    for (let i = 0; i < 400; i++) { hand(r, FREI, i % 2 === 0); r.schritt(); }
-    assert.equal(gemeldet(r, 'fehlgriff').length, 0, 'jeder Druck war zu kurz für einen Griff');
-    const kurz = gemeldet(r, 'griffAnlauf').map((e) => e.um);
-    kurz.slice(1).forEach((um, i) => assert.ok(um - kurz[i]! >= ALIEN.anlauf - 1e-6, `Anlauf nach ${um - kurz[i]!} s`));
-
-    const r2 = runde();
-    handUeber(r2, FREI);
-    // Lang genug gedrückt für einen Griff, sofort wieder.
-    for (let i = 0; i < 400; i++) { hand(r2, FREI, i % 12 !== 0); r2.schritt(); }
-    const daneben = gemeldet(r2, 'fehlgriff').map((e) => e.um);
-    assert.ok(daneben.length >= 5, `${daneben.length}`);
-    const anlaeufe = gemeldet(r2, 'griffAnlauf').map((e) => e.um);
+    for (let i = 0; i < 400; i++) { greife(r, FREI); r.schritt(); }
+    const anlaeufe = gemeldet(r, 'griffAnlauf').map((e) => e.um), daneben = gemeldet(r, 'fehlgriff').map((e) => e.um);
+    assert.ok(daneben.length >= 10, `${daneben.length}`);
     for (const um of daneben) assert.ok(!anlaeufe.some((a) => a > um && a < um + ALIEN.fehlgriffPause - 1e-6), 'Anlauf in der Pause');
   });
 
-  it('auf dem Weg zum Ziel greift sie nicht', () => {
+  it('ein Tipp in der Pause geht nicht verloren: Sie greift, sobald sie darf', () => {
     const r = runde();
+    tippe(r, FREI);
+    warte(r);
     stelle(r, 0, FREI);
-    handUeber(r, { x: 14.5, z: 2 }, false);
-    hand(r, { x: 14.5, z: 14 }, true);
-    takte(r, 12);
-    assert.equal(gemeldet(r, 'griffAnlauf').length, 0);
-  });
-
-  it('folgt der Finger einem Rennenden, beginnt der Griff trotzdem, auch wenn das Gerät nur jeden dritten Takt sendet', () => {
-    for (const alle of [1, 3]) {
-      const r = runde();
-      handUeber(r, { x: 14.5, z: 5 }, false);
-      for (let i = 0; i < 20; i++) { if (i % alle === 0) hand(r, { x: 14.5, z: 5 + i * MENSCH.tempo * DT }, i >= 10); r.schritt(); }
-      assert.equal(gemeldet(r, 'griffAnlauf').length, 1, `alle ${alle} Takte`);
-    }
-  });
-
-  it('am besetzten Glas dauert der Anlauf 0,9 s, am leeren nicht', () => {
-    for (const besetzt of [true, false]) {
-      const r = runde(3), nah = { x: 4.4, y: 0, z: 11.6 };
-      if (besetzt) besetzeGlas(r, 0, 1);
-      handUeber(r, nah, true);
-      r.schritt();
-      assert.equal(r.welt.alien.anlauf!.dauer, besetzt ? 0.9 : 0.45);
-    }
-    const weit = runde(3);
-    besetzeGlas(weit, 0, 1);
-    handUeber(weit, { x: 5.4, z: 11.6 }, true);
-    weit.schritt();
-    assert.equal(weit.welt.alien.anlauf!.dauer, 0.45, '3,2 m entfernt');
-  });
-
-  it('frisch befreit ist man 2 s unangreifbar', () => {
-    const r = runde(), f = stelle(r, 0, FREI);
-    f.unangreifbarBis = MENSCH.unangreifbar;
-    handUeber(r, FREI, true);
-    takte(r, 1 + in_(ALIEN.anlauf));
-    assert.equal(gemeldet(r, 'fehlgriff').length, 1);
-    takte(r, in_(MENSCH.unangreifbar));
-    hand(r, FREI, false); r.schritt();
-    hand(r, FREI, true); takte(r, 2 + in_(ALIEN.anlauf));
+    takte(r, 6);
+    assert.ok(r.welt.alien.griffPause > 0 && greife(r, FREI));
+    for (let i = 0; i < 60 && !r.welt.alien.traegt; i++) r.schritt();
     assert.equal(r.welt.alien.traegt?.id, 0);
   });
 
-  it('auf dem Schreibtisch neben dem Haus wird nicht gegriffen', () => {
+  it('führen allein greift nie, auch nicht über jemanden hinweg', () => {
     const r = runde();
-    handUeber(r, { x: 14.5, z: 20 }, true);
-    takte(r, 30);
+    stelle(r, 0, FREI);
+    handUeber(r, { x: FREI.x, z: 5 });
+    zeige(r, FREI);
+    takte(r, 40);
     assert.equal(gemeldet(r, 'griffAnlauf').length, 0);
+  });
+
+  it('wer eben aus dem Schuhkarton kam, ist kurz unangreifbar', () => {
+    const r = runde(), f = stelle(r, 0, FREI);
+    f.unangreifbarBis = r.welt.zeit + MENSCH.unangreifbar;
+    tippe(r, FREI);
+    warte(r);
+    assert.equal(gemeldet(r, 'fehlgriff').length, 1);
+    takte(r, in_(MENSCH.unangreifbar));
+    tippe(r, FREI);
+    warte(r);
+    assert.equal(r.welt.alien.traegt?.id, 0);
+  });
+
+  it('durch die Mauer greift sie nicht: Wer dahinter steht, ist nicht gemeint', () => {
+    const r = runde();
+    stelle(r, 0, { x: MAUER.x + 1, y: 0, z: 27 });
+    tippe(r, { x: MAUER.x - 1.4, z: 27 });
+    assert.equal(r.welt.alien.griff!.mensch, null);
+    warte(r);
+    assert.equal(r.welt.alien.traegt, null);
   });
 });
 
-const TISCH = MOEBEL[0]!;
+describe('Mit voller Hand', () => {
+  it('ein Tipp auf den Schuhkarton trägt ihn hin, und dort lässt sie von allein los', () => {
+    const r = runde(), f = stelle(r, 0, FREI);
+    tippe(r, FREI);
+    warte(r);
+    greife(r, IM_KARTON);
+    for (let i = 0; i < 90 && r.welt.alien.traegt; i++) r.schritt();
+    assert.deepEqual([imKarton(f), f.faenge], [true, 1]);
+  });
 
-describe('Möbel und Wände', () => {
-  it('unter Tisch, Bett und Bank ist man sicher, und wer darauf steht, nicht', () => {
-    for (const m of MOEBEL.filter((x) => x.deckt)) for (const y of [0, m.y]) {
-      const r = runde(), f = stelle(r, 0, { x: m.x, y, z: m.z });
-      handUeber(r, m, true);
-      takte(r, 1 + in_(ALIEN.anlauf));
-      assert.equal(r.welt.alien.traegt?.id ?? null, y ? f.id : null, `${m.id} auf ${y}`);
-      assert.equal(gemeldet(r, 'fehlgriff').length, y ? 0 : 1);
+  it('darüberziehen genügt auch', () => {
+    const r = runde(), f = stelle(r, 0, FREI);
+    tippe(r, FREI);
+    warte(r);
+    zeige(r, IM_KARTON);
+    for (let i = 0; i < 90 && r.welt.alien.traegt; i++) r.schritt();
+    assert.ok(imKarton(f));
+  });
+
+  it('daneben getippt lässt sie ihn dort los', () => {
+    const r = runde(), f = stelle(r, 0, FREI), hin = { x: FREI.x - 4, z: FREI.z + 3 };
+    tippe(r, FREI);
+    warte(r);
+    greife(r, hin);
+    for (let i = 0; i < 60 && r.welt.alien.traegt; i++) r.schritt();
+    assert.deepEqual([imKarton(f), f.faenge], [false, 0]);
+    assert.ok(Math.hypot(f.x - hin.x, f.z - hin.z) <= ALIEN.ablegen + 1e-6);
+  });
+});
+
+const TISCH = DINGE.find((d) => d.art === 'bank' && d.x > MAUER.x)!, PLATTE = dingFlaeche(TISCH.nr, TISCH);
+
+describe('Verstecke', () => {
+  /** Jemand hockt hier schon so lange, dass ihn nichts mehr verrät. */
+  function verstecke(r: Runde, nr: number, ort: Punkt): Mensch {
+    const f = stelle(r, nr, { x: ort.x, y: 0, z: ort.z });
+    takte(r, in_(MENSCH.untertauchen) + 1);
+    assert.ok(f.verdeckt);
+    return f;
+  }
+
+  it('wer darin oder darunter sitzt, ist sicher: Der Griff gilt dem Ding. Wer obendrauf steht, ist es nicht', () => {
+    for (const d of DINGE) {
+      const r = rundeMitAlien(1);
+      // Der Stapel vor der Haustür liegt erst da, wenn Post kam.
+      r.welt.dinge[d.nr]!.lage = 'steht';
+      const f = verstecke(r, 0, d);
+      tippe(r, d);
+      warte(r);
+      assert.deepEqual([r.welt.alien.traegt, r.welt.dinge[d.nr]!.lage === 'steht'], [null, false], `${d.nr} ${d.art}`);
+      assert.equal(gemeldet(r, 'fehlgriff').length, 0);
+      if (!DINGMASS[d.art].beine) continue;
+      const q = rundeMitAlien(1), oben = stelle(q, 0, { x: d.x, y: DINGMASS[d.art].h, z: d.z });
+      tippe(q, d);
+      warte(q);
+      assert.deepEqual([q.welt.alien.traegt?.id, q.welt.dinge[d.nr]!.lage], [oben.id, 'steht'], `auf ${d.nr} ${d.art}`);
+      assert.equal(f.id, oben.id);
     }
   });
 
   it('steht einer auf dem Tisch und einer darunter, bekommt sie den oberen', () => {
-    const r = runde(), oben = stelle(r, 0, { x: TISCH.x, y: TISCH.y, z: TISCH.z });
-    stelle(r, 1, { x: TISCH.x, y: 0, z: TISCH.z });
-    handUeber(r, oben, true);
-    takte(r, 1 + in_(ALIEN.anlauf));
-    assert.deepEqual(r.welt.alien.traegt, { id: oben.id, seit: r.welt.zeit });
+    const r = rundeMitAlien();
+    verstecke(r, 1, TISCH);
+    const oben = stelle(r, 0, { x: TISCH.x, y: PLATTE.y, z: TISCH.z });
+    tippe(r, oben);
+    warte(r);
+    assert.equal(r.welt.alien.traegt?.id, oben.id);
   });
 
-  it('neben der Kante hindurch bekommt sie niemanden, der darunter steht', () => {
-    const kante = TISCH.z + TISCH.t / 2, r = runde();
-    stelle(r, 0, { x: TISCH.x, y: 0, z: kante - 0.2 });
-    handUeber(r, { x: TISCH.x, z: kante + 0.15 }, true);
-    takte(r, 1 + in_(ALIEN.anlauf));
-    assert.equal(r.welt.alien.traegt, null);
+  it('schlüpft der Gemeinte im letzten Moment darunter, nimmt sie den Tisch', () => {
+    const r = rundeMitAlien(1), f = verstecke(r, 0, TISCH);
+    handUeber(r, { x: TISCH.x, z: TISCH.z + 5 });
+    // Der Tipp galt noch ihm, und dort sah man ihn zuletzt.
+    r.welt.alien.griff = { x: TISCH.x, z: TISCH.z + 0.4, mensch: f.id, seit: r.welt.zeit };
+    warte(r);
+    assert.deepEqual([r.welt.alien.traegt, r.welt.alien.haelt?.nr], [null, TISCH.nr]);
   });
 
-  it('durch eine Wand greift sie nicht, auch wenn dahinter jemand dicht daran steht', () => {
-    const r = runde();
-    stelle(r, 0, { x: 12.5, y: 0, z: 8 });
-    handUeber(r, { x: 11.95, z: 8 }, true);
-    takte(r, 1 + in_(ALIEN.anlauf));
-    assert.equal(r.welt.alien.traegt, null);
-    assert.equal(gemeldet(r, 'fehlgriff').length, 1);
+  it('im Mauseloch ist niemand zu packen, davor schon', () => {
+    for (const [z, gepackt] of [[MAUER.dicke, true], [0, false]] as const) {
+      const r = runde();
+      stelle(r, 0, { x: MAUER.x + z, y: 0, z: 43 });
+      takte(r, in_(MENSCH.untertauchen) + 1);
+      tippe(r, { x: MAUER.x + 1.6, z: 43 });
+      warte(r);
+      assert.equal(r.welt.alien.traegt !== null, gepackt, `${z}`);
+    }
   });
 
-  it('im Türspalt ist man noch zu packen, unter dem Boden nicht mehr', () => {
-    for (const [nr, takteVorher, gepackt] of [[0, 2, true], [2, in_(DURCHGANG.dauer.brett * 0.3), false]] as const) {
-      const weg = DURCHGAENGE[nr]!, r = runde(), f = stelle(r, 0, weg.a);
-      beginneGang(f, nr, false);
+  it('im Gitter ist man noch zu packen, unter dem Boden nicht mehr', () => {
+    const gitter = DURCHGAENGE.find((d) => d.art === 'gitter')!, brett = DURCHGAENGE[2]!;
+    for (const [weg, takteVorher, gepackt] of [[gitter, 2, true], [brett, in_(gangDauer(brett) * 0.8), false]] as const) {
+      const r = runde(), f = stelle(r, 0, ankunft(weg, true));
+      beginneGang(f, weg.nr, false);
       takte(r, takteVorher);
       assert.ok(f.gang && f.verdeckt === !gepackt);
-      handUeber(r, f, true);
-      r.welt.alien.anlauf = { x: f.x, y: 0, z: f.z, seit: -1, dauer: ALIEN.anlauf };
+      handUeber(r, f);
+      r.welt.alien.anlauf = { x: f.x, y: 0, z: f.z, seit: -1, dauer: ALIEN.anlauf, ding: null, mensch: null };
       r.schritt();
       assert.equal(r.welt.alien.traegt?.id ?? null, gepackt ? f.id : null, weg.art);
       assert.equal(f.gang === null, gepackt);
     }
   });
 
-  it('ein Griff im Verborgenen verrät niemanden: Das Zielen springt nicht zu Verdeckten', () => {
-    const r = runde(), rand = TISCH.x - TISCH.b / 2;
-    // 40 cm neben der Hand, aber unter dem Tisch.
-    stelle(r, 0, { x: rand + 0.3, y: 0, z: TISCH.z });
-    handUeber(r, { x: rand - 0.1, z: TISCH.z }, true);
-    r.schritt();
-    const a = r.welt.alien.anlauf!;
-    assert.deepEqual([a.x, a.z], [rand - 0.1, TISCH.z]);
+  it('ein Griff im Verborgenen verrät niemanden: Er geht genau dorthin, wohin er auch ohne ihn ginge', () => {
+    const rand = TISCH.x - PLATTE.b / 2, anlauf = (hockt: boolean, x: number): object => {
+      const r = rundeMitAlien(1);
+      // Knapp unter der Platte, näher an der Hand als alles andere.
+      if (hockt) verstecke(r, 0, { x: rand + 0.3, z: TISCH.z }); else takte(r, in_(MENSCH.untertauchen) + 1);
+      tippe(r, { x, z: TISCH.z });
+      r.schritt();
+      return { ...r.welt.alien.anlauf! };
+    };
+    // Einmal neben dem Tisch auf den Boden, einmal auf den Tisch.
+    for (const x of [rand - 0.6, rand - 0.1]) assert.deepEqual(anlauf(true, x), anlauf(false, x));
+    assert.equal((anlauf(true, rand - 0.1) as { ding: number }).ding, TISCH.nr);
   });
 });
 
-describe('Klopfen', () => {
-  /** Eine Runde nach dem Schutz am Anfang. */
-  const bereit = (menschen?: 1 | 2 | 3): Runde => { const r = runde(menschen); r.welt.alien.klopfPause = 0; return r; };
-  const klopfe = (r: Runde): boolean => r.handeln(ALIENSITZ, { art: 'klopfen' });
-
-  it('zu Beginn ist der Tisch sicher: 24 s lang, also bis zum ersten Ruf', () => {
+describe('Pannen bremsen die Hand', () => {
+  it('die Fliege verlängert jede Pause, nasse Socken machen langsam', () => {
     const r = runde();
-    assert.equal(klopfe(r), false);
-    takte(r, in_(WEG.ersterRuf.von) - 1);
-    assert.equal(klopfe(r), false);
-    assert.ok(KLOPFEN.anfangs > WEG.ersterRuf.bis, 'auch wenn der erste Ruf spät kommt');
-  });
-
-  it('trifft nach 0,3 s alle im Umkreis, auch unter dem Tisch, für 0,7 s', () => {
-    const r = bereit(), offen = stelle(r, 0, { x: 9.3, y: 0, z: 13.2 }), darunter = stelle(r, 1, { x: 7.4, y: 0, z: 13.2 });
-    handUeber(r, { x: 8, z: 13.2 });
-    assert.equal(klopfe(r), true);
-    takte(r, in_(KLOPFEN.anlauf) - 1);
-    assert.equal(offen.benommen + darunter.benommen, 0);
-    r.schritt();
-    assert.equal(gemeldet(r, 'geklopft').length, 1);
-    for (const f of [offen, darunter]) assert.equal(f.zustand, 'benommen');
-    takte(r, in_(KLOPFEN.benommen) - 1);
-    assert.ok(offen.benommen > 0);
-    takte(r, 2);
-    assert.equal(offen.benommen, 0);
-    assert.notEqual(offen.zustand, 'benommen');
-  });
-
-  it('aufgescheucht ist man auch unter dem Tisch zu sehen und zu greifen, aber nur kurz', () => {
-    const r = bereit(1), f = stelle(r, 0, { x: TISCH.x, y: 0, z: TISCH.z });
-    handUeber(r, TISCH);
-    r.schritt();
-    assert.equal(r.sichtFuer(ALIENSITZ).menschen.length, 0);
-    klopfe(r);
-    takte(r, in_(KLOPFEN.anlauf) + 1);
-    assert.equal(r.sichtFuer(ALIENSITZ).menschen.length, 1);
-    hand(r, TISCH, true);
-    takte(r, 2 + in_(ALIEN.anlauf));
-    assert.equal(r.welt.alien.traegt?.id, f.id);
-
-    const r2 = bereit(1);
-    stelle(r2, 0, { x: TISCH.x, y: 0, z: TISCH.z });
-    handUeber(r2, TISCH);
-    klopfe(r2);
-    takte(r2, in_(KLOPFEN.anlauf + KLOPFEN.aufgescheucht) + 1);
-    assert.equal(r2.sichtFuer(ALIENSITZ).menschen.length, 0);
-    hand(r2, TISCH, true);
-    takte(r2, 2 + in_(ALIEN.anlauf));
-    assert.equal(r2.welt.alien.traegt, null);
-  });
-
-  it('weiter weg, im Raum nebenan, unter dem Boden und im Durchgang spürt man nichts', () => {
-    const r = bereit(3), fern = stelle(r, 0, { x: 14.5, y: 0, z: 9.2 }), nebenan = stelle(r, 1, { x: 11.2, y: 0, z: 6 }), imGang = stelle(r, 2, DURCHGAENGE[0]!.b);
-    handUeber(r, { x: 12.9, z: 6 });
-    klopfe(r);
-    takte(r, in_(KLOPFEN.anlauf));
-    assert.equal(fern.benommen, 0);
-    assert.equal(nebenan.benommen, 0, 'die Wand hält den Schlag ab');
-    takte(r, in_(KLOPFEN.pause));
-    beginneGang(imGang, 0, true);
-    handUeber(r, DURCHGAENGE[0]!.b);
-    assert.equal(klopfe(r), true);
-    takte(r, in_(KLOPFEN.anlauf));
-    assert.equal(imGang.benommen, 0);
-    assert.ok(imGang.gang);
-  });
-
-  it('die Pause von 7 s hält auch bei hektischem Drücken', () => {
-    const r = bereit();
-    handUeber(r, FREI);
-    for (let i = 0; i < 20 * TAKT; i++) { klopfe(r); r.schritt(); }
-    const um = gemeldet(r, 'geklopft').map((e) => e.um);
-    assert.equal(um.length, 3);
-    um.slice(1).forEach((t, i) => assert.ok(t - um[i]! >= KLOPFEN.pause - 1e-6, `${t - um[i]!}`));
-  });
-
-  it('die Pause steht, solange das Alien weg ist, und läuft danach weiter', () => {
-    const r = bereit(), a = r.welt.alien;
-    handUeber(r, FREI);
-    assert.equal(klopfe(r), true);
-    takte(r, in_(2));
-    const rest = a.klopfPause;
-    assert.ok(Math.abs(rest - (KLOPFEN.pause - 2)) < 1e-6, `${rest}`);
-    a.pflicht = { stufe: 'geht', spiel: SPIELE[0]!, seit: r.welt.zeit, aufgabe: null, nr: 0, zugUm: r.welt.zeit, gesperrtBis: 0, fertigUm: null, stand: [] };
-    takte(r, in_(WEG.dauer.geht) - 1);
-    assert.equal(a.klopfPause, rest, 'läuft im Haus weiter');
-    a.pflicht = null;
-    takte(r, in_(1));
-    assert.ok(Math.abs(a.klopfPause - (rest - 1)) < 1e-6, `${a.klopfPause}`);
-  });
-
-  it('geht nicht, solange die Hand etwas hält oder greift, und während des Schlags greift sie nicht', () => {
-    const r = bereit();
-    stelle(r, 0, FREI);
-    handUeber(r, FREI, true);
-    r.schritt();
-    assert.equal(klopfe(r), false, 'im Anlauf');
-    takte(r, in_(ALIEN.anlauf));
-    assert.equal(r.welt.alien.traegt?.id, 0);
-    assert.equal(klopfe(r), false, 'mit einem Menschen');
-
-    const r2 = bereit();
-    handUeber(r2, FREI);
-    klopfe(r2);
-    hand(r2, FREI, true);
-    takte(r2, in_(KLOPFEN.anlauf) - 1);
-    assert.equal(r2.welt.alien.anlauf, null);
-  });
-
-  it('über dem Schreibtisch geht der Schlag nicht los und kostet keine Pause', () => {
-    const r = bereit();
-    handUeber(r, { x: -4, z: 5 });
-    assert.equal(klopfe(r), false);
-    assert.equal(r.welt.alien.klopfPause, 0);
+    r.welt.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
+    tippe(r, FREI);
+    while (!gemeldet(r, 'fehlgriff').length) r.schritt();
+    assert.ok(Math.abs(r.welt.alien.griffPause - ALIEN.fehlgriffPause * PANNE.zaeh) < 1e-6);
+    const weg = (nass: boolean): number => {
+      const q = runde();
+      if (nass) q.welt.pannen.push({ spiel: 'socken', seit: q.welt.zeit });
+      handUeber(q, FREI);
+      zeige(q, { x: 60, z: 10 });
+      takte(q, 20);
+      return q.welt.alien.hand.x - FREI.x;
+    };
+    assert.ok(Math.abs(weg(true) / weg(false) - PANNE.langsam) < 0.05);
   });
 });

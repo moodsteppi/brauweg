@@ -15,4 +15,7 @@ export default {
   'schuhkarton.spiel.botUebernimmt': 'Wenn du gehst, spielt ein Bot für dich weiter.',
   'schuhkarton.spiel.verbindungWeg': 'Verbindung weg. Ich hole dich zurück …',
   'schuhkarton.spiel.ohneWebgl': 'Dieses Gerät kann die Szene nicht zeichnen (WebGL fehlt).',
+  'schuhkarton.taste.leer': 'Leertaste',
+  'schuhkarton.taste.umschalt': 'Umschalt',
+  'schuhkarton.taste.pfeile': 'Pfeile',
 } satisfies Woerterbuch;

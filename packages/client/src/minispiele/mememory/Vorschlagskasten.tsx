@@ -980,7 +980,7 @@ export function Vorschlagskasten({
                 <input
                   className="mm-kasten-titel"
                   type="text"
-                  placeholder={bearbeitet ? 'Name' : 'Name (freiwillig)'}
+                  placeholder={t(bearbeitet ? 'mememory.kasten.name' : 'mememory.kasten.nameFreiwillig')}
                   maxLength={TITEL_MAX}
                   value={titel}
                   onChange={(e) => setTitel(e.target.value)}
@@ -1143,8 +1143,8 @@ export function Vorschlagskasten({
               <div className="mm-kasten-zeile" key={eintrag.kennung}>
                 <img src={eintrag.bild} alt={eintrag.titel ?? t('mememory.kasten.vorschlag')} />
                 <div className="mm-kasten-zeile-text">
-                  <strong>{eintrag.titel ?? 'ohne Namen'}</strong>
-                  <span>{eintrag.einreicher ?? 'unbekannt'}</span>
+                  <strong>{eintrag.titel ?? t('mememory.kasten.ohneNamen')}</strong>
+                  <span>{eintrag.einreicher ?? t('mememory.kasten.unbekannt')}</span>
                 </div>
                 <div className="mm-kasten-zeile-knoepfe">
                   <button

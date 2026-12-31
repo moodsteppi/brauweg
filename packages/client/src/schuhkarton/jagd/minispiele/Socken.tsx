@@ -1,57 +1,29 @@
 /** Die Waschmaschine ist fertig: neun Socken an der Leine, vier Paare antippen, eine bleibt übrig. Farbe und Muster gehören zusammen. */
-import { memo, useId, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { spielZug } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
-import type { Muster, SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { SpielSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { FARBE } from '../../farben';
-import { Band, Buehne, Druckring, Hand, Pappe, SPIELFARBE, STRICH, Wand, entlang, jetzt, setze, useBilder, type Ort, type Spielteil } from './Buehne';
+import { nein } from '../werkfeld/regung';
+import { baueSocken, HOCH, KORB_HOCH, KORB_QUER, QUER } from '../werkfeld/socken';
+import { Buehne, Zeigertasten, entlang, jetzt, klemme, nach, useBau, useBilder, useHand, useSeit, useWerkstatt, weich, type Ort, type Spielteil } from './Buehne';
 import { sockenVoraus } from './voraus';
 
-/** Quer oben fünf, unten vier auf Lücke; hochkant drei Leinen zu dreien. Der Punkt ist die Wäscheklammer. */
-const QUER: readonly Ort[] = Array.from({ length: 9 }, (_, i) => (i < 5 ? { x: 96 + i * 126, y: 74 + Math.abs(i - 2) * -3 } : { x: 159 + (i - 5) * 126, y: 214 + Math.abs(i - 6.5) * -3 }));
 /** Trefferfeld um die Mitte der Socke: 124 × 138. */
 const NAH = { x: 62, y: 69 } as const;
-const LEINEN_HOCH = [-92, 74, 240] as const;
-const HOCH: readonly Ort[] = Array.from({ length: 9 }, (_, i) => ({ x: 232 + (i % 3) * 128, y: LEINEN_HOCH[Math.floor(i / 3)]! }));
-const KORB_QUER: Ort = { x: 662, y: 300 }, KORB_HOCH: Ort = { x: 470, y: 410 }, RUHT_QUER: Ort = { x: 584, y: 330 }, RUHT_HOCH: Ort = { x: 420, y: 440 };
-const SOCKE = 'M-23 2H23V62C23 70 30 76 40 82C54 90 50 112 32 112H4C-14 112 -23 100 -23 84Z';
-
-const Hof = memo(function Hof({ hoch }: { hoch: boolean }): ReactNode {
-  const leinen = hoch ? LEINEN_HOCH.map((y) => `M-900 ${y - 34}Q360 ${y + 26} 1620 ${y - 34}`).join('') : 'M-900 40Q360 100 1620 40M-900 176Q360 244 1620 176';
-  return (
-    <>
-      <Wand farbe="#bcd6d8" linie="#a8c7ca" />
-      <path d="M-900 330Q-200 296 360 326T1620 318V1060H-900Z" transform={hoch ? 'translate(0 56)' : undefined} fill={FARBE.blattgruen} {...STRICH} />
-      <Pappe d="M560 -8q14 -28 44 -20q22 -26 52 -4q34 -4 34 26q-4 20 -34 18H584q-30 0 -24 -20Z" farbe={FARBE.creme} schatten={3} />
-      <Pappe d="M-34 66q14 -24 40 -16q20 -22 44 -2q26 0 24 22q-4 14 -26 14H-10q-28 0 -24 -18Z" farbe={FARBE.creme} schatten={3} />
-      <path d={leinen} fill="none" stroke={FARBE.tinte} strokeWidth="6" />
-      <path d={leinen} fill="none" stroke={FARBE.creme} strokeWidth="2.4" />
-      {!hoch && <><Band x={-30} y={62} dreh={-14} lang={46} /><Band x={748} y={62} dreh={14} lang={46} /></>}
-    </>
-  );
-});
-
-const Korb = memo(function Korb(): ReactNode {
-  return <><Pappe d="M612 288H712L700 352H624Z" farbe="#d6a868" /><path d="M618 306H708M621 324H704M640 290L646 350M662 290V350M684 290L678 350" fill="none" stroke="#a97b43" strokeWidth="4" /><path d="M606 278H718V294H606Z" fill="#c99a5f" {...STRICH} /></>;
-});
-
-const Stoff = ({ id, muster }: { id: string; muster: Muster }): ReactNode => {
-  const hell = { fill: 'none', stroke: FARBE.creme, strokeWidth: 6 } as const;
-  if (muster === 'streifen') return <pattern id={id} width="16" height="16" patternUnits="userSpaceOnUse"><path d="M8 0V16" {...hell} /></pattern>;
-  if (muster === 'ringel') return <pattern id={id} width="18" height="18" patternUnits="userSpaceOnUse"><path d="M0 9H18" {...hell} strokeWidth="7" /></pattern>;
-  if (muster === 'punkte') return <pattern id={id} width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="5" fill={FARBE.creme} /><circle cx="17" cy="17" r="5" fill={FARBE.creme} /></pattern>;
-  if (muster === 'karo') return <pattern id={id} width="22" height="22" patternUnits="userSpaceOnUse"><path d="M0 0H11V11H0ZM11 11H22V22H11Z" fill={FARBE.creme} /></pattern>;
-  return <pattern id={id} width="30" height="30" patternUnits="userSpaceOnUse"><path d="M15 3L18.4 11L27 11.6L20.4 17L22.6 25.6L15 21L7.4 25.6L9.6 17L3 11.6L11.6 11Z" fill={FARBE.creme} /></pattern>;
-};
+const RUHT_QUER: Ort = { x: 584, y: 330 }, RUHT_HOCH: Ort = { x: 420, y: 440 };
+/** So lange fliegt eine in den Korb. */
+const WEG = 0.38;
 
 export function Socken({ aufgabe, unterwegs, gesperrt, fertig, hoch, vormachen, melde }: Spielteil<Extract<SpielSicht, { art: 'socken' }>>): ReactNode {
-  const PLATZ = hoch ? HOCH : QUER, KORB = hoch ? KORB_HOCH : KORB_QUER, RUHT = hoch ? RUHT_HOCH : RUHT_QUER;
-  const nr = useId().replace(/\W/g, '');
-  const hand = useRef<SVGGElement>(null), ring = useRef<SVGGElement>(null), handOrt = useRef<Ort>(RUHT), tippt = useRef<{ wo: Ort; um: number } | null>(null);
+  const PLATZ = hoch ? HOCH : QUER, KORB = hoch ? KORB_HOCH : KORB_QUER, RUHT = hoch ? RUHT_HOCH : RUHT_QUER, { sanft } = useWerkstatt();
+  const handOrt = useRef<Ort>(RUHT), tippt = useRef<{ wo: Ort; um: number } | null>(null);
   const [gewaehlt, waehle] = useState<number | null>(null);
   const [falsch, setzeFalsch] = useState<readonly number[]>([]);
-  const lage = aufgabe && sockenVoraus(aufgabe, unterwegs);
+  const lage = aufgabe && sockenVoraus(aufgabe, unterwegs), falschUm = useSeit(gesperrt);
+  const teile = useBau((m) => baueSocken(m, aufgabe?.socken ?? [], hoch), [hoch, aufgabe && JSON.stringify(aufgabe.socken.map((s) => [s.farbe, s.muster]))]), hand = useHand('zeigt', -24, 0.84);
+  /** Wann welche verschwand, und wie hoch jede gerade liegt. */
+  const fort = useRef<(number | null)[]>([]), hebt = useRef<number[]>([]);
   const mitte = (i: number): Ort => ({ x: PLATZ[i]!.x, y: PLATZ[i]!.y + 58 });
 
   // Vorgemacht wird mit dem ersten Paar, das da hängt.
@@ -65,17 +37,31 @@ export function Socken({ aufgabe, unterwegs, gesperrt, fertig, hoch, vormachen, 
   })();
 
   useBilder((t) => {
-    const h = handOrt.current, letzter = tippt.current;
-    let ziel = RUHT, druck = false;
-    if (letzter && t - letzter.um < 0.45) { ziel = letzter.wo; druck = t - letzter.um < 0.16; } else if (paar) {
+    let zeichen = false, augen = false;
+    teile.socken.forEach((teil, i) => {
+      const p = mitte(i), schief = ((i * 47) % 13) - 6, an = gewaehlt === i && !lage?.weg[i];
+      // Wer erst später dazukommt, sieht die schon gefundenen nicht mehr fliegen.
+      if (!lage?.weg[i]) fort.current[i] = Infinity; else if (fort.current[i] === undefined) fort.current[i] = -Infinity; else if (fort.current[i] === Infinity) fort.current[i] = t;
+      const f = klemme((t - (fort.current[i] ?? Infinity)) / WEG);
+      if (f >= 1) { teil.weg(); return; }
+      if (f > 0) { const k = weich(f); teil.setze(p.x + (KORB.x - p.x) * k, p.y + (KORB.y - p.y) * k, { z: 12 + 130 * Math.sin(Math.PI * k), dreh: schief + 200 * k, s: 1 - 0.55 * k }); return; }
+      const h = (hebt.current[i] = (hebt.current[i] ?? 0) + ((an ? 1 : 0) - (hebt.current[i] ?? 0)) * 0.35), x = p.x + (gesperrt && falsch.includes(i) ? nein(t - falschUm) : 0), wackelt = an && !sanft ? 4 * Math.sin(t * 9) : 0;
+      teil.setze(x, p.y, { z: 6 + 26 * h, dreh: schief * (1 - h) + wackelt, s: 1 + 0.06 * h });
+      if (an) { teile.schein.setze(x, p.y, { z: 24 * h, dreh: wackelt, s: 1.06 }); zeichen = true; }
+      // Die übrig bleibt, schaut traurig.
+      if (fertig) { teile.augen.setze(x, p.y, { z: 6, dreh: schief }); augen = true; }
+    });
+    if (!zeichen) teile.schein.weg();
+    if (!augen) teile.augen.weg();
+    const letzter = tippt.current, eben = letzter !== null && t - letzter.um < 0.45;
+    let ziel = vormachen || eben ? RUHT : { x: RUHT.x + 60, y: RUHT.y + 280 }, druck = false;
+    if (letzter && eben) { ziel = letzter.wo; druck = t - letzter.um < 0.16; } else if (paar) {
       const a = mitte(paar[0]), b = mitte(paar[1]), v = t % 2.8;
       ziel = entlang([[0, RUHT], [0.6, a], [1, a], [1.5, b], [1.9, b], [2.5, RUHT]], v);
       druck = (v > 0.65 && v < 0.95) || (v > 1.55 && v < 1.85);
     }
-    const k = letzter && t - letzter.um < 0.45 ? 0.55 : 0.2;
-    handOrt.current = { x: h.x + (ziel.x - h.x) * k, y: h.y + (ziel.y - h.y) * k };
-    setze(hand.current, handOrt.current, druck ? ' scale(0.94)' : ''); setze(ring.current, handOrt.current);
-    if (ring.current) ring.current.style.opacity = paar && druck ? '1' : '0';
+    handOrt.current = nach(handOrt.current, ziel, eben ? 0.55 : 0.2);
+    hand.setze(handOrt.current, druck, undefined, 20);
   });
 
   const tipptAn = (o: Ort): void => {
@@ -91,27 +77,8 @@ export function Socken({ aufgabe, unterwegs, gesperrt, fertig, hoch, vormachen, 
   };
 
   return (
-    <Buehne finger={{ runter: tipptAn }}>
-      <Hof hoch={hoch} />
-      {lage && lage.socken.map((s, i) => {
-        const weg = lage.weg[i]!, p = PLATZ[i]!, id = `stoff${nr}${i}`, an = gewaehlt === i && !weg;
-        return (
-          <g key={i} className="skm-socke" data-weg={weg || undefined} data-an={an || undefined} style={{ transform: weg ? `translate(${KORB.x}px, ${KORB.y - 24}px) scale(0.42)` : `translate(${p.x}px, ${p.y}px)` }}>
-            <g className={gesperrt && falsch.includes(i) ? 'skm-nein' : 'skm-weht'} style={{ animationDelay: `${i * -0.37}s` }}>
-              <defs><Stoff id={id} muster={s.muster} /></defs>
-              <path d={SOCKE} fill={FARBE.tinte} opacity="0.2" transform="translate(4 6)" />
-              {an && <path d={SOCKE} fill="none" stroke="#fff6cf" strokeWidth="17" strokeLinejoin="round" />}
-              <path d={SOCKE} fill={SPIELFARBE[s.farbe]} /><path d={SOCKE} fill={`url(#${id})`} /><path d={SOCKE} fill="none" {...STRICH} strokeWidth={an ? 5 : 3.4} />
-              <path d="M-25 0H25V15H-25Z" fill={FARBE.creme} {...STRICH} />
-              {fertig && !weg && <g><circle cx="-8" cy="38" r="8" fill={FARBE.creme} {...STRICH} /><circle cx="12" cy="38" r="8" fill={FARBE.creme} {...STRICH} /><circle cx="-6" cy="40" r="3" fill={FARBE.tinte} /><circle cx="14" cy="40" r="3" fill={FARBE.tinte} /><path d="M-6 58Q2 51 10 58" fill="none" stroke={FARBE.creme} strokeWidth="9" strokeLinecap="round" /><path d="M-6 58Q2 51 10 58" fill="none" {...STRICH} /></g>}
-              {!weg && <path d="M-7 -14H7L5 10H-5Z" fill={FARBE.senf} {...STRICH} strokeWidth="2.6" />}
-            </g>
-          </g>
-        );
-      })}
-      <g transform={hoch ? `translate(${KORB.x - KORB_QUER.x} ${KORB.y - KORB_QUER.y})` : undefined}><Korb /></g>
-      <Druckring ref={ring} />
-      <Hand ref={hand} griff="zeigt" dreh={-24} s={0.84} />
+    <Buehne finger={{ runter: tipptAn }} zeiger={{ ab: mitte(0), halte: PLATZ.map((_, i) => mitte(i)).filter((_, i) => !lage?.weg[i]) }}>
+      {!hoch && <Zeigertasten x={34} y={326} />}
     </Buehne>
   );
 }

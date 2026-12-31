@@ -1,327 +1,212 @@
 /**
- * Die Pflicht ruft: Das Alien horcht auf (`ruf`), steht auf und geht (`geht`), ist fort (`weg`) und kommt
- * zurück (`kommt`). Hier stehen nur Zahlen: Wo ist sein Körper, wohin schaut es, was sieht man vom Nebenraum.
+ * Die Pflicht: Etwas im Haus ist kaputt, und das Alien geht es reparieren. Es läuft zu seiner Station (`geht`), steht dort mit dem Rücken zum
+ * Zimmer und werkelt (`weg`), dann fährt der Kopf herum und der Körper hinterher (`kommt`). Für die Menschen ist das die Zeit, in der
+ * niemand hinschaut; deshalb muss von hinten zu sehen sein, dass es beschäftigt ist und wann es sich umdreht.
  *
- * Alles folgt aus Stufe, Anlass und Zeit seit Stufenbeginn. Ein Gerät, das mitten in `weg` dazukommt, zeigt so
- * dasselbe wie die anderen, und niemand muss Zwischenstände verschicken. Den weichen Übergang, wenn eine Stufe
- * vorzeitig endet, legt `Pflichtlauf` darüber.
- *
- * Alle Wege zählen ab dem Sitzplatz. Fort geht es zur Zimmertür bei großem x: Sie steht außerhalb jedes
- * Menschenbilds, dort kann es verschwinden, ohne dass man es verschwinden sieht.
+ * Hier stehen nur Haltungen als Funktion der Zeit; gelaufen wird in koerperweg.ts, gezeichnet in alien.ts.
  */
-import { klemme, mische, stufe } from './netz';
+import type { Vector3 } from 'three';
 
-export const PFLICHTSTUFEN = ['ruf', 'geht', 'weg', 'kommt'] as const;
-export type PflichtStufe = (typeof PFLICHTSTUFEN)[number];
-/** Dieselben Namen wie im Regelwerk der Fangjagd, 8a. Der Kern kennt sie noch nicht; sobald doch, gelten seine. */
-export const ANLAESSE = ['kessel', 'fliege', 'suppe', 'kabel', 'socken'] as const;
-export type SpielArt = (typeof ANLAESSE)[number];
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import type { PflichtStufe, SpielArt, WaffenArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { istWaffenspiel } from '@brauweg/schuhkarton-kern/jagd/werte';
+
+import type { Handform } from './arm';
+import { klemme, stufe } from './netz';
 
 export interface PflichtAngaben {
   stufe: PflichtStufe;
-  /** Weshalb es weg muss. */
+  /** Was kaputt ist. */
   spiel: SpielArt;
-  /** Sekunden seit Beginn der Stufe. */
-  seit: number;
 }
 
-/** Sekunden je Stufe. Wie lange `weg` dauert, entscheidet das Spiel. */
-export const PFLICHT_DAUER = { ruf: 4, geht: 2, kommt: 2.5 } as const;
-
-export interface Stoss {
-  /** Sekunden seit Stufenbeginn. */
-  zeit: number;
-  /** 0 bis 1. */
-  staerke: number;
-  art: 'aufstehen' | 'schritt' | 'hinsetzen';
-}
-/**
- * Wann es rumst. Die Bewegung unten, die Kamera und der Klang lesen dieselbe Liste; eigene Zahlen an einer
- * der drei Stellen, und der Tritt käme neben dem Ton.
- */
-export const STOESSE: Readonly<Record<PflichtStufe, readonly Stoss[]>> = {
-  ruf: [],
-  geht: [
-    { zeit: 0.45, staerke: 0.7, art: 'aufstehen' },
-    { zeit: 1.05, staerke: 0.8, art: 'schritt' },
-    { zeit: 1.4, staerke: 0.6, art: 'schritt' },
-    { zeit: 1.75, staerke: 0.45, art: 'schritt' },
-  ],
-  weg: [
-    { zeit: 0.15, staerke: 0.25, art: 'schritt' },
-    { zeit: 0.55, staerke: 0.12, art: 'schritt' },
-  ],
-  kommt: [
-    { zeit: 0.1, staerke: 0.2, art: 'schritt' },
-    { zeit: 0.45, staerke: 0.35, art: 'schritt' },
-    { zeit: 0.8, staerke: 0.5, art: 'schritt' },
-    { zeit: 1.15, staerke: 0.7, art: 'schritt' },
-    { zeit: 1.5, staerke: 0.85, art: 'schritt' },
-    { zeit: 2, staerke: 1, art: 'hinsetzen' },
-  ],
+/** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Kommode rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür, der Fernseher vorn, und in der Garage steht es vor dem Raumschiff. */
+const SCHAUT: Record<SpielArt, number> = {
+  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: -0.464, wanne: 0,
+  // Vor den Ausgängen: die Mauer hinten, das Fenster und der Abfluss rechts, das Gitter links, die Luke schräg vorn, das Klo vorn, das Rolltor rechts; am gegrabenen Gang steht es draußen und schaut zum Haus.
+  magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: Math.PI / 2, nagler: -0.62, schweiss: -Math.PI / 2, schwerkraft: -Math.PI / 2, harpune: 0, kaugummi: Math.PI / 2,
+  // Im Wildgarten: schräg hinüber zum Kobel, geradeaus zur Hecke und am Steg vorbei zum Damm.
+  harz: 0.87, dornen: 0, biber: -1.2,
 };
+/**
+ * So hält es eine Waffe: der Griff in der Rechten, der Lauf in der Linken. `ruck`: Stöße je Sekunde, 0 bei einem Strahl. `zielt`: So weit wandern beide Hände zusammen
+ * nach rechts und nach oben, damit man von weitem sieht, was es dort tut: über die Scheibe fahren, von Ecke zu Ecke springen, der Naht folgen.
+ */
+const HAELT: Record<WaffenArt, { ruck: number; zielt: (t: number) => readonly [number, number] }> = {
+  magnet: { ruck: 0.7, zielt: (t) => [0.65 * Math.sin(t * 2.2), 0.1] },
+  frost: { ruck: 0, zielt: (t) => [0.85 * Math.sin(t * 1.5), 0.75 + 0.2 * Math.cos(t * 0.8)] },
+  nagler: { ruck: 1.6, zielt: (t) => [[-0.5, 0.5, 0.5, -0.5][Math.floor(t * 1.6) % 4]!, -0.45] },
+  schweiss: { ruck: 0, zielt: (t) => [-0.8 + 1.6 * ((t * 0.3) % 1), -0.2 + 0.15 * Math.sin(t * 3)] },
+  schaum: { ruck: 1.9, zielt: (t) => [[0, -0.7, 0.6, -0.3, 0.8][Math.floor(t * 1.9) % 5]!, [0.3, 0, 0.1, -0.35, -0.3][Math.floor(t * 1.9) % 5]!] },
+  netz: { ruck: 0.9, zielt: (t) => [0.4 * Math.sign(Math.sin(t * 2.83)), 0.95] },
+  pfropfen: { ruck: 1.1, zielt: (t) => [0.6 * Math.cos(t * 1.4), 0.5 * Math.sin(t * 1.4)] },
+  schwerkraft: { ruck: 0.5, zielt: (t) => [0.3 * Math.sin(t * 1.1), -0.5 + 0.35 * Math.sin(t * 2.3)] },
+  harpune: { ruck: 1.1, zielt: (t) => [[0.5, -0.55, 0][Math.floor(t * 0.8) % 3]!, -0.15] },
+  // Es wippt im Takt, in dem die Blase wächst: langsam hinauf, und dann ruckt es.
+  kaugummi: { ruck: 0.6, zielt: (t) => [-0.35 + 0.2 * Math.sin(t * 1.3), 0.35 + 0.75 * ((t * 0.6) % 1)] },
+  // Der Kobel hängt hoch. Von Fuge zu Fuge, und dazwischen lauert es, wo das Eichhörnchen gerade ist.
+  harz: { ruck: 1.3, zielt: (t) => [[-0.4, 0, 0.45, 0][Math.floor(t * 1.3) % 4]!, [2.1, 2.5, 2.1, 1.75][Math.floor(t * 1.3) % 4]!] },
+  dornen: { ruck: 0.7, zielt: (t) => [-0.8 + 1.6 * Math.min(1, ((t * 0.7) % 1) * 1.3), [-0.4, 0, 0.35][Math.floor(t * 0.7) % 3]!] },
+  biber: { ruck: 0.8, zielt: (t) => [0.15 * Math.sin(t * 2.4), -0.8 + 0.18 * (Math.floor(t * 0.8) % 4)] },
+};
+export const station = (spiel: SpielArt): { ort: { x: number; z: number }; winkel: number } => ({ ort: STATIONEN[spiel], winkel: SCHAUT[spiel] });
 
-/** Ausschlag des Wackelns, etwa -1 bis 1: für Kamera und lose Dinge, mal dem gewünschten Weg. */
-export function stosswert(stufe_: PflichtStufe, t: number): number {
-  let w = 0;
-  for (const s of STOESSE[stufe_]) {
-    const d = t - s.zeit;
-    if (d > 0 && d < 0.6) w += s.staerke * Math.exp(-d * 9) * Math.sin(d * 42);
+/** Fliegt vor seiner Nase herum, im Raum des Körpers (Blick nach −z). */
+function fliege(aus: Vector3, t: number): Vector3 {
+  return aus.set(1.9 * Math.sin(t * 1.7) + 0.5 * Math.sin(t * 5.3), 8 + 1.1 * Math.sin(t * 2.3), -3.8 + 0.7 * Math.cos(t * 1.9));
+}
+
+/** Eine Hand bei der Arbeit: Ort und Fingerrichtung im Raum des Körpers. `seite` −1 oder +1. */
+export function werkle(spiel: SpielArt, t: number, seite: 1 | -1, ort: Vector3, richtung: Vector3): { griff: number; form: Handform } {
+  if (istWaffenspiel(spiel)) {
+    // Beide Hände an der Waffe (ANSCHLAG in jagd/modelle/waffen.ts); ein Strahl zittert, ein Schuss stößt zurück.
+    const { zielt, ruck } = HAELT[spiel], [quer, hoch] = zielt(t), stoss = ruck > 0 ? Math.exp(-((t * ruck) % 1) * 7) * 0.45 : 0.05 * Math.sin(t * 37);
+    if (seite > 0) ort.set(0.75 + quer, 4.75 + hoch, -2.7 + stoss); else ort.set(-0.55 + quer, 4.6 + hoch, -4.1 + stoss * 0.8);
+    richtung.set(seite > 0 ? -0.25 : 0.4, 0.15, -1).normalize();
+    return { griff: 1, form: 'greifen' };
   }
-  return w;
-}
-
-/** Was von einem Augenblick der Pflicht zu sehen ist. Nur Zahlen, damit sich zwei Bilder mischen lassen. */
-export interface Pflichtbild {
-  /** Versatz des ganzen Körpers und Drehung um die Hochachse. */
-  x: number; y: number; z: number; dreh: number;
-  /** 0 = sitzt, 1 = steht: schmaler, Kopf über dem Rumpf. */
-  steht: number;
-  /** Schwung der Beine und Arme beim Gehen, -1 bis 1. */
-  schritt: number;
-  /** Fühler hoch, Augen auf. */
-  lauschen: number;
-  /** Kopf: Höhe, Versatz zur Seite, Nicken, Neigung zusätzlich zur Stimmung. */
-  kopfHoch: number; kopfSeit: number; nicken: number; neigung: number;
-  /** Anteil des eigenen Blicks und sein Ziel, vom Körper aus gesehen. 0 = es schaut, wohin das Spiel will. */
-  schau: number; schauX: number; schauY: number; schauZ: number;
-  /** Finger zappeln, freie Hand trommelt. */
-  unruhe: number;
-  /** 1 = Hände auf dem Tisch, 0 = sie hängen an der Seite. Gilt nur, wenn das Spiel die Hände nicht mehr führt. */
-  stuetz: number;
-  stuhlX: number; stuhlZ: number; stuhlDreh: number;
-  /** Lichtschein aus dem Nebenraum an der Wand. */
-  licht: number;
-  /** Schatten des Alien darin: Deckkraft, Ort, Größe. */
-  schatten: number; schattenX: number; schattenGross: number;
-  /** Was im Nebenraum los ist, je Anlass 0 bis 1. */
-  kessel: number; fliege: number; suppe: number; kabel: number; socken: number;
-}
-
-export const leeresBild = (): Pflichtbild => ({
-  x: 0, y: 0, z: 0, dreh: 0, steht: 0, schritt: 0, lauschen: 0, kopfHoch: 0, kopfSeit: 0, nicken: 0, neigung: 0,
-  schau: 0, schauX: 12, schauY: 0.8, schauZ: 6, unruhe: 0, stuetz: 1, stuhlX: 0, stuhlZ: 0, stuhlDreh: 0,
-  licht: 0, schatten: 0, schattenX: 40, schattenGross: 0.6, kessel: 0, fliege: 0, suppe: 0, kabel: 0, socken: 0,
-});
-const LEER = leeresBild();
-const FELDER = Object.keys(LEER) as (keyof Pflichtbild)[];
-
-/** Ab diesem Versatz ist es durch die Tür und wird nicht mehr gezeichnet. */
-export const FORT = 49;
-/** So weit hebt es sich beim Aufstehen. Höher verschwände der Kopf für jeden im Haus über dem Bildrand. */
-const HUB = 8;
-/** Weg vom Stuhl zur Tür: erst hinter dem Tisch entlang (Ecke bei x 35, z 24), dann hinaus. */
-const WEG: readonly (readonly [number, number])[] = [[0, 0], [20, 3], [38, -1], [53, -20]];
-
-function aufWeg(b: Pflichtbild, s: number): void {
-  const u = 1 - s;
-  const [p, q, r, e] = [u * u * u, 3 * u * u * s, 3 * u * s * s, s * s * s];
-  b.x = p * WEG[0]![0] + q * WEG[1]![0] + r * WEG[2]![0] + e * WEG[3]![0];
-  b.z = p * WEG[0]![1] + q * WEG[1]![1] + r * WEG[2]![1] + e * WEG[3]![1];
-}
-
-/** Gehen nach der Stoßliste: Auf jedem Stoß setzt ein Fuß auf, dazwischen federt der Körper hoch. */
-function gehen(b: Pflichtbild, stufe_: 'geht' | 'kommt', t: number, anteil: number): void {
-  const fuesse = STOESSE[stufe_].filter((s) => s.art === 'schritt');
-  const takt = fuesse[1]!.zeit - fuesse[0]!.zeit;
-  const phase = ((t - fuesse[0]!.zeit) / takt) * Math.PI;
-  b.schritt = Math.cos(phase) * anteil;
-  b.y += Math.abs(Math.sin(phase)) * 1.3 * anteil;
-  b.neigung += Math.cos(phase) * 0.07 * anteil;
-}
-
-/** Ein kurzer Ausschlag um `mitte`, 0 bis 1 bis 0. */
-const huepfer = (t: number, mitte: number, breite: number) => Math.max(0, 1 - Math.abs(t - mitte) / breite) ** 2 * (3 - 2 * Math.max(0, 1 - Math.abs(t - mitte) / breite));
-
-/** Hier regt sich nur der Kopf: Rückte der Körper, nähme er die Greifhand mit, und die gehört noch dem Spiel. */
-function ruf(b: Pflichtbild, spiel: SpielArt, t: number): void {
-  // Es horcht, schaut noch einmal zurück zu den Menschen, und dann zieht es den Blick endgültig hinüber.
-  const erst = stufe(0.12, 0.4, t) * stufe(1.75, 1.35, t);
-  const dann = stufe(1.95, 2.35, t);
-  b.lauschen = stufe(0, 0.25, t);
-  b.kopfHoch = 1.1 * huepfer(t, 0.3, 0.3) + 0.8 * dann;
-  b.schau = Math.max(erst, dann);
-  Object.assign(b, { schauX: 60, schauY: 15, schauZ: 9 });
-  b.neigung = 0.14 * erst + 0.1 * dann;
-  b.unruhe = mische(0.35, 1, dann) * stufe(0.2, 0.7, t);
-  b.licht = 0.75 * stufe(0.5, 1.6, t);
-  b[spiel] = stufe(0.6, 1.8, t);
+  const fest = (x: number, y: number, z: number): void => { ort.set(seite * x, y, z); };
+  richtung.set(-0.15 * seite, -0.45, -1).normalize();
   switch (spiel) {
-    case 'kessel':
-      // Das Pfeifen geht durch und durch: Es wird immer länger und zittert.
-      b.kopfHoch += 1.2 * stufe(2, 4, t);
-      b.neigung += 0.05 * Math.sin(t * 34) * stufe(1.6, 3, t);
-      break;
-    case 'fliege': {
-      // Der Kopf fährt der Fliege nach.
-      const w = t * 5.2;
-      b.schauX += -22 * (0.5 + 0.5 * Math.sin(w)) * dann;
-      b.schauY += 9 * Math.sin(w * 1.7) * dann;
-      b.neigung += 0.2 * Math.sin(w) * dann;
-      break;
+    case 'kabel': {
+      // Beide Hände drehen gegeneinander am Kasten; alle paar Sekunden zwickt es, und sie fahren zurück.
+      const zuckt = Math.exp(-((t % 2.6) * 5));
+      fest(1.5 + 0.35 * Math.sin(t * 7 + seite) + 1.1 * zuckt, 5.9 + 0.9 * seite * Math.sin(t * 7) + 1.2 * zuckt, -3.2 + 2 * zuckt);
+      return { griff: 0.75 - 0.75 * zuckt, form: 'greifen' };
+    }
+    case 'kessel': {
+      if (seite < 0) { fest(1.9, 5.9, -2.8); return { griff: 0.4, form: 'greifen' }; }
+      // Die rechte Hand hebt an und gießt, setzt ab, hebt an.
+      const giesst = stufe(-0.3, 0.6, Math.sin(t * 1.9));
+      fest(1.9 - 0.6 * giesst, 6.1 + 2 * giesst, -3);
+      return { griff: 0.9, form: 'greifen' };
     }
     case 'suppe':
-      // Es schnuppert dreimal, Nase hoch, und lehnt sich zum Geruch hin.
-      for (const m of [2.3, 2.85, 3.4]) b.nicken -= 0.55 * huepfer(t, m, 0.26);
-      b.kopfSeit = 2.2 * dann;
-      break;
-    case 'kabel':
-      // Es duckt sich und sucht oben die Lampe.
-      b.kopfHoch -= 2.6 * dann;
-      b.schauY += 30 * dann;
-      b.neigung += 0.12 * Math.sin(t * 3.4) * dann;
-      break;
-    case 'socken':
-      // Piep, piep, piep: Bei jedem Ton zuckt es zusammen.
-      for (const m of [2.2, 2.8, 3.4]) {
-        const p = huepfer(t, m, 0.2);
-        b.kopfHoch += 1.4 * p;
-        b.neigung += 0.22 * p;
-      }
-  }
-}
-
-/** Der Stuhl bleibt weggeschoben und schräg stehen; nach dem Aufstehen pendelt er kurz aus. */
-function stuhlFort(b: Pflichtbild, anteil: number, seit: number): void {
-  b.stuhlX = -5.5 * anteil;
-  b.stuhlZ = 1.2 * anteil;
-  b.stuhlDreh = 0.42 * anteil + (seit > 0 ? 0.16 * Math.sin(seit * 7) * Math.exp(-seit * 1.8) : 0);
-}
-
-function geht(b: Pflichtbild, spiel: SpielArt, t: number): void {
-  const auf = stufe(0.4, 0.85, t);
-  // Erst ein kleines Einsacken: Schwung holen.
-  b.y = HUB * auf - 0.9 * huepfer(t, 0.34, 0.18);
-  b.steht = auf;
-  b.stuetz = stufe(0.98, 0.72, t);
-  b.lauschen = 1;
-  aufWeg(b, klemme((t - 0.78) / 1.22, 0, 1) ** 1.15);
-  b.dreh = -0.95 * stufe(0.6, 1.15, t);
-  gehen(b, 'geht', t, stufe(0.8, 1.05, t));
-  // Von sich aus geradeaus, also dorthin, wo es hingeht.
-  b.schau = 1;
-  Object.assign(b, { schauX: mische(60, 14, stufe(0.5, 1, t)), schauY: 14, schauZ: 0 });
-  b.neigung += 0.1 * (1 - auf);
-  stuhlFort(b, stufe(0.45, 0.95, t), t - 0.95);
-  b.licht = 0.75 + 0.25 * auf;
-  b[spiel] = 1;
-}
-
-function weg(b: Pflichtbild, spiel: SpielArt, t: number): void {
-  aufWeg(b, 1);
-  Object.assign(b, { y: HUB, steht: 1, dreh: -0.95, stuetz: 0, lauschen: 1, schau: 1, schauX: 14, schauY: 14, schauZ: 0 });
-  stuhlFort(b, 1, t + PFLICHT_DAUER.geht - 0.95);
-  b.licht = 1;
-  b[spiel] = 1;
-}
-
-function kommt(b: Pflichtbild, t: number): void {
-  // Erst nur der Schatten: Er schiebt sich in den Lichtschein und wächst mit jedem Schritt.
-  b.licht = stufe(2.3, 1.7, t);
-  b.schatten = stufe(0, 0.2, t) * stufe(1.65, 1.2, t);
-  b.schattenX = mische(29, 8, stufe(0.05, 1.15, t));
-  b.schattenGross = mische(0.7, 1.12, stufe(0.05, 1.2, t));
-  aufWeg(b, 1 - stufe(0.55, 1.62, t));
-  const ab = stufe(1.6, 2, t);
-  // Es plumpst: kurz tiefer als der Sitz, dann federt es zurück.
-  b.y = HUB * (1 - ab) - 1.1 * huepfer(t, 2.07, 0.16);
-  b.steht = 1 - ab;
-  // Beim Hereinkommen sieht man schon sein Gesicht, zuletzt dreht es sich ganz zum Haus.
-  b.dreh = 1.15 * stufe(1.75, 1.3, t);
-  gehen(b, 'kommt', t, stufe(1.65, 1.45, t));
-  b.stuetz = stufe(1.5, 1.85, t);
-  b.lauschen = stufe(2.4, 1.6, t);
-  stuhlFort(b, stufe(1.95, 1.45, t), 0);
-  // Im Sitzen fährt der erste Blick einmal quer durch das Haus.
-  b.schau = stufe(2.5, 2.38, t);
-  Object.assign(b, { schauX: 12 + 9 * Math.sin((t - 1.6) * 3.6), schauY: mische(14, 0.8, stufe(1.45, 1.75, t)), schauZ: mische(0, 5, ab) });
-}
-
-/** Das Bild zur Stufe. `null` heißt: keine Pflicht, alles wie sonst. */
-export function pflichtbild(aus: Pflichtbild, p: PflichtAngaben | null): Pflichtbild {
-  Object.assign(aus, LEER);
-  if (!p) return aus;
-  if (p.stufe === 'ruf') ruf(aus, p.spiel, Math.min(p.seit, PFLICHT_DAUER.ruf));
-  else if (p.stufe === 'geht') geht(aus, p.spiel, Math.min(p.seit, PFLICHT_DAUER.geht));
-  else if (p.stufe === 'weg') weg(aus, p.spiel, p.seit);
-  else kommt(aus, Math.min(p.seit, PFLICHT_DAUER.kommt));
-  return aus;
-}
-
-/** Aus Angaben von außen wird entweder eine brauchbare Pflicht oder keine. */
-function geprueft(p: PflichtAngaben | null): PflichtAngaben | null {
-  if (!p || !PFLICHTSTUFEN.includes(p.stufe)) return null;
-  return {
-    stufe: p.stufe,
-    spiel: ANLAESSE.includes(p.spiel) ? p.spiel : 'kessel',
-    seit: Number.isFinite(p.seit) ? Math.max(0, p.seit) : 0,
-  };
-}
-
-/** Von hier an zählt die Uhr des Nebenraums; so läuft der Dampf über Stufenwechsel hinweg weiter. */
-const UHR_AB = { ruf: 0, geht: PFLICHT_DAUER.ruf, weg: PFLICHT_DAUER.ruf + PFLICHT_DAUER.geht } as const;
-
-/** Lässt die Zeit laufen und zieht beim Stufenwechsel den Unterschied zum gezeigten Bild weich heraus. */
-export class Pflichtlauf {
-  readonly bild = leeresBild();
-  /** Uhr für Dampf, Fliege und Flackern. */
-  uhr = 0;
-  private jetzt: PflichtAngaben | null = null;
-  private readonly rest = Object.fromEntries(FELDER.map((k) => [k, 0])) as unknown as Pflichtbild;
-  private uhrRest = 0;
-  private restZeit = 0;
-  private restDauer = 1;
-  /** Wurde die Zeit gerade von außen gesetzt? Dann zählt sie, und das nächste Bild rechnet nichts dazu. */
-  private gesetzt = false;
-
-  get stufe(): PflichtStufe | null {
-    return this.jetzt?.stufe ?? null;
-  }
-  /** Das Spiel führt Hand und Blick erst wieder, wenn es sitzt. */
-  get fort(): boolean {
-    return this.jetzt !== null && this.jetzt.stufe !== 'ruf';
-  }
-  /** Es gibt etwas zu zeigen, und sei es nur das Ausklingen. */
-  get laeuft(): boolean {
-    return this.jetzt !== null || this.restZeit > 0;
-  }
-
-  setze(roh: PflichtAngaben | null): void {
-    const p = geprueft(roh);
-    const alt = this.jetzt;
-    this.jetzt = p;
-    this.gesetzt = p !== null;
-    if (alt?.stufe === p?.stufe && alt?.spiel === p?.spiel) return;
-    // Differenz merken: Das nächste Bild ist genau das letzte, danach läuft sie auf null.
-    const neu = pflichtbild(leeresBild(), p);
-    for (const k of FELDER) this.rest[k] = this.bild[k] - neu[k];
-    this.uhrRest = p && p.stufe !== 'kommt' ? this.uhr - UHR_AB[p.stufe] - p.seit : 0;
-    // Ein weiter Weg braucht länger, sonst schösse es durchs Zimmer.
-    this.restDauer = 0.3 + 0.6 * klemme(Math.hypot(this.rest.x, this.rest.z) / 40, 0, 1);
-    this.restZeit = this.restDauer;
-  }
-
-  /** Ohne Übergang: für ein Gerät, das mitten hineinkommt. */
-  sofort(): void {
-    this.restZeit = 0;
-    this.uhrRest = 0;
-  }
-
-  schritt(dt: number): Pflichtbild {
-    const p = this.jetzt;
-    if (p && !this.gesetzt) p.seit += dt;
-    this.gesetzt = false;
-    pflichtbild(this.bild, p);
-    const anteil = this.restZeit / this.restDauer;
-    if (p && p.stufe !== 'kommt') this.uhr = UHR_AB[p.stufe] + p.seit + this.uhrRest * weich(anteil);
-    else this.uhr += dt;
-    if (this.restZeit > 0) {
-      const w = weich(anteil);
-      for (const k of FELDER) this.bild[k] += this.rest[k] * w;
-      this.restZeit = Math.max(0, this.restZeit - dt);
+      if (seite < 0) { fest(2, 5.9, -2.7); return { griff: 0, form: 'flach' }; }
+      fest(1.1 + 1.1 * Math.cos(t * 5), 6.5, -3.1 + 0.75 * Math.sin(t * 5));
+      richtung.set(0, -1, -0.25).normalize();
+      return { griff: 1, form: 'greifen' };
+    case 'socken': {
+      // Abwechselnd in den Korb und mit einer Socke vor die Augen.
+      const hoch = stufe(-0.5, 0.5, seite * Math.sin(t * 2.4));
+      fest(1.2 - 0.4 * hoch, 2 + 4.6 * hoch, -3.1 + 0.4 * hoch);
+      return { griff: 0.4 + 0.6 * hoch, form: 'greifen' };
     }
-    return this.bild;
+    case 'fliege': {
+      if (seite < 0) { fest(2.6, 4.2, -1.6); return { griff: 0, form: 'flach' }; }
+      const schnappt = klemme(Math.sin(t * 3.1) * 3 - 1.6, 0, 1);
+      fliege(ort, t - 0.18);
+      ort.y -= 0.9;
+      richtung.set(0.05, 0.75, -0.65).normalize();
+      return { griff: schnappt, form: 'greifen' };
+    }
+    case 'rohr': {
+      // Unter der Spüle: Die Linke hält das Rohr fest, die Rechte zieht mit der Zange an und holt neu aus.
+      if (seite < 0) { fest(0.9, 3.5, -3.1); return { griff: 1, form: 'greifen' }; }
+      const v = (t % 1.3) / 1.3, w = 1 - 1.5 * (v < 0.7 ? v / 0.7 : (1 - v) / 0.3);
+      ort.set(0.4 + 2.1 * Math.cos(w), 3.7 + 2.1 * Math.sin(w), -3);
+      return { griff: 1, form: 'faust' };
+    }
+    case 'muell': {
+      // Abwechselnd unten in den Haufen und in hohem Bogen zur Seite.
+      const wirft = stufe(-0.4, 0.4, seite * Math.sin(t * 3.4));
+      fest(0.5 + 2.4 * wirft, 3 + 2.8 * wirft, -3.2 + 0.5 * wirft);
+      return { griff: 1 - wirft, form: 'greifen' };
+    }
+    case 'katze': {
+      // Die Linke hält die Schleuder weit nach vorn, die Rechte zieht auf und lässt los.
+      if (seite < 0) { ort.set(-0.3, 4.7, -4); return { griff: 1, form: 'faust' }; }
+      const v = t % 1.7, zieht = v < 1.2 ? stufe(0, 1.1, v) : Math.max(0, 1 - (v - 1.2) / 0.08);
+      ort.set(0.3 + 1.7 * zieht, 4.7 + 0.5 * zieht, -3.8 + 2.4 * zieht);
+      return { griff: v < 1.2 ? 1 : 0, form: 'greifen' };
+    }
+    case 'teller': {
+      // Beide Arme hoch und weit auseinander, und jede Hand quirlt einen Stab.
+      const w = t * 9 + seite;
+      fest(3.3 + 0.45 * Math.cos(w), 8 + 0.8 * Math.sin(t * 2.2 + 1.5 * seite), -1.5 + 0.45 * Math.sin(w));
+      richtung.set(0.1 * seite, 0.9, -0.4).normalize();
+      return { griff: 0.9, form: 'greifen' };
+    }
+    case 'buecher':
+      // Mit beiden Händen nebeneinander den Korb hin und her, unter das, was als Nächstes fällt.
+      ort.set(1.1 * seite + 1.7 * Math.sin(t * 2.1), 4.4 + 0.3 * Math.sin(t * 6.3), -3.3);
+      richtung.set(0, 0.2, -1).normalize();
+      return { griff: 0.15, form: 'flach' };
+    case 'schalter': {
+      // Die Linke stützt sich an die Wand, die Rechte legt einen Hebel nach dem anderen um.
+      richtung.set(0, 0.1, -1).normalize();
+      if (seite < 0) { fest(2.6, 7.4, -3.4); return { griff: 0.1, form: 'flach' }; }
+      const v = t % 0.7, kippt = stufe(0.2, 0.32, v) - stufe(0.45, 0.65, v);
+      fest(-0.6 + 0.9 * (Math.floor(t / 0.7) % 4), 5.6 + 0.9 * kippt, -2.9 - 0.7 * Math.max(kippt, stufe(0.1, 0.2, v) - stufe(0.6, 0.7, v)));
+      return { griff: 0.6, form: 'faust' };
+    }
+    case 'lampe': {
+      // Die Linke leuchtet, die Rechte drückt eine Sicherung nach der anderen hinein.
+      if (seite < 0) { fest(2.8 - 0.5 * Math.sin(t * 1.4), 6.2, -2.6); return { griff: 1, form: 'faust' }; }
+      const v = t % 0.9, drueckt = stufe(0.35, 0.5, v) - stufe(0.6, 0.8, v);
+      fest(0.4 + 0.8 * (Math.floor(t / 0.9) % 3), 5 + 0.8 * (1 - drueckt), -2.5 - 1.4 * drueckt);
+      return { griff: 0.5, form: 'faust' };
+    }
+    case 'fernseher': {
+      // Der Knopf sitzt links von ihm: Die Linke holt aus und drückt, die Rechte hält sich am Gerät fest.
+      if (seite > 0) { fest(2.4, 7.2, -3.3); return { griff: 0.2, form: 'flach' }; }
+      const v = t % 1.1, drueckt = stufe(0.3, 0.42, v) - stufe(0.6, 0.85, v);
+      ort.set(-2.7, 3.9, -2.3 - 0.9 * drueckt);
+      return { griff: 0.9, form: 'faust' };
+    }
+    case 'motor': {
+      // Die Rechte lauert vor einem Stecker, reißt ihn heraus und wartet vor dem nächsten; die Linke hält sich die Funken vom Gesicht.
+      if (seite < 0) { fest(1.7, 7.6 + 0.3 * Math.sin(t * 5), -2.4); return { griff: 0.1, form: 'flach' }; }
+      const v = t % 1.4, zieht = stufe(0.75, 0.88, v) - stufe(1.1, 1.35, v);
+      ort.set(-1.5 + 0.75 * (Math.floor(t / 1.4) % 5) + 0.05 * Math.sin(t * 31) * (1 - zieht), 5.4 + 1.1 * zieht, -3.4 + 1.7 * zieht);
+      return { griff: v > 0.6 && v < 1.2 ? 1 : 0.3, form: 'greifen' };
+    }
+    case 'wanne': {
+      // An jedem Rad eine Hand, und immer nur eine davon dreht.
+      const n = Math.floor(t / 0.9), v = t % 0.9, dran = (n * 5) % 3 === 0 ? -1 : 1, dreht = seite === dran ? stufe(0.15, 0.5, v) - stufe(0.6, 0.85, v) : 0;
+      richtung.set(-0.1 * seite, 0.15, -1).normalize();
+      ort.set(seite * (1.6 + 0.5 * dreht), 5.6 - 0.7 * dreht, -3.5);
+      return { griff: 0.85, form: 'greifen' };
+    }
   }
 }
 
-const weich = (x: number) => (x > 0 ? x * x * (3 - 2 * x) : 0);
+/** So weit wiegt der Rumpf mit (m): Von hinten verdeckt er die Hände, und an ihm sieht man, dass sie zu tun haben. */
+const WIEGT: Record<SpielArt, { weit: number; tempo: number }> = {
+  kabel: { weit: 0.16, tempo: 7 }, kessel: { weit: 0.3, tempo: 1.9 }, suppe: { weit: 0.24, tempo: 5 }, socken: { weit: 0.4, tempo: 2.4 }, fliege: { weit: 0.55, tempo: 1.7 },
+  rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 }, schalter: { weit: 0.3, tempo: 4.5 }, fernseher: { weit: 0.2, tempo: 2.8 }, motor: { weit: 0.26, tempo: 2.2 }, wanne: { weit: 0.3, tempo: 2.6 },
+  magnet: { weit: 0.26, tempo: 2.4 }, frost: { weit: 0.4, tempo: 1.6 }, nagler: { weit: 0.22, tempo: 3.2 }, schweiss: { weit: 0.3, tempo: 1.3 }, schaum: { weit: 0.3, tempo: 3.8 }, netz: { weit: 0.24, tempo: 1.8 }, pfropfen: { weit: 0.28, tempo: 2.4 }, schwerkraft: { weit: 0.4, tempo: 1.1 }, harpune: { weit: 0.24, tempo: 2.1 }, kaugummi: { weit: 0.26, tempo: 1.9 }, harz: { weit: 0.24, tempo: 2.6 }, dornen: { weit: 0.4, tempo: 1.5 }, biber: { weit: 0.3, tempo: 2 },
+};
+export const wiegt = (spiel: SpielArt, t: number): number => WIEGT[spiel].weit * Math.sin(t * WIEGT[spiel].tempo);
+
+/** Wohin es dabei schaut, im Raum des Körpers. */
+export function arbeitsblick(spiel: SpielArt, t: number, aus: Vector3): Vector3 {
+  switch (spiel) {
+    case 'fliege': return fliege(aus, t);
+    case 'rohr': return aus.set(0.6 * Math.sin(t * 1.3), 3.6, -4);
+    case 'muell': return aus.set(2.2 * Math.sin(t * 3.4), 4.2, -4);
+    case 'katze': return aus.set(0.4 * Math.sin(t * 0.9), 3.4, -7);
+    // Von einem Teller zum anderen und wieder zurück.
+    case 'teller': return aus.set(2.4 * Math.sin(t * 2.2), 9.4, -3.6);
+    case 'buecher': return aus.set(1.9 * Math.sin(t * 2.1 + 0.4), 8 + 1.6 * Math.cos(t * 4.2), -4);
+    case 'lampe': return aus.set(1.6 * Math.sin(t * 1.4), 5.4, -4);
+    case 'schalter': return aus.set(1.4 * Math.sin(t * 2.2), 6, -4);
+    // Es bleibt doch am Film hängen und schielt nur zum Knopf.
+    case 'fernseher': return aus.set(-1.2 + 1.4 * Math.sin(t * 1.1), 5 + 0.6 * Math.sin(t * 1.1), -4);
+    case 'motor': return aus.set(1.4 * Math.sin(t * 0.9), 5.2 + 0.3 * Math.sin(t * 2.7), -4);
+    // Von einem Rad zum anderen, und dazwischen auf das Wasser am Boden.
+    case 'wanne': return aus.set(1.6 * Math.sin(t * 1.9), 4.6 + 0.9 * Math.sin(t * 0.8), -4);
+    // Dorthin, wohin es schießt: in den Boden, unter die Decke, sonst geradeaus.
+    case 'nagler': return aus.set(0.3 * Math.sin(t * 1.9), 1.2, -3.1);
+    case 'schwerkraft': return aus.set(0.3 * Math.sin(t * 1.9), 1.4, -4.4);
+    case 'netz': return aus.set(0.4 * Math.sin(t * 1.5), 8.6, -4.4);
+    case 'frost': return aus.set(0.9 * Math.sin(t * 1.6), 6.4, -4.4);
+    case 'kaugummi': return aus.set(0.3 * Math.sin(t * 1.3), 7.6, -4.4);
+    case 'harpune': return aus.set(0.4 * Math.sin(t * 1.7), 2.6 + 0.5 * Math.abs(Math.sin(t * 3.2)), -4.6);
+    case 'harz': return aus.set(0.3 * Math.sin(t * 2.1), 9.4, -4.4);
+    case 'dornen': return aus.set(1.1 * Math.sin(t * 1.5), 2.6, -4.6);
+    case 'biber': return aus.set(0.2 * Math.sin(t * 1.7), 1.6, -4.4);
+    case 'magnet': case 'schweiss': case 'schaum': case 'pfropfen': return aus.set(0.4 * Math.sin(t * 1.7), 3, -4.6);
+  }
+  return aus.set(0.5 * Math.sin(t * 1.3), spiel === 'socken' ? 4.4 + 1.2 * Math.sin(t * 2.4) : 5.6, -4.2);
+}

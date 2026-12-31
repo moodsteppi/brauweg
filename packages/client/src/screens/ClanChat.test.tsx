@@ -89,6 +89,11 @@ describe('Clan-Chat in der App', () => {
       screen.getByRole('heading', { name: 'Die Asse' }),
     ).toBeInTheDocument();
   });
+  it('kündigt in der App keine Clantruhe an, die es noch nicht gibt', async () => {
+    halle();
+    await screen.findByRole('heading', { name: 'Die Asse' });
+    expect(screen.queryByText('Clantruhe')).not.toBeInTheDocument();
+  });
   it('respektiert weiterhin die Freigabe des Servers', async () => {
     setzeUmfang([]);
     halle();

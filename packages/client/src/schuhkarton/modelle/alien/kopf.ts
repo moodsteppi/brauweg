@@ -96,7 +96,7 @@ export class Kopf {
   // ---------------------------------------------------------------- Aufbau
 
   private baueSchaedel(netz: Netzbauer, nummer: number, fein: boolean): void {
-    const [ringe, spalten] = fein ? [34, 56] : [20, 34];
+    const [ringe, spalten] = fein ? [22, 34] : [18, 28];
     const haut: Vector3[][] = [];
     for (let i = 1; i < ringe; i++) {
       const w = (i / ringe) * Math.PI;
@@ -125,8 +125,7 @@ export class Kopf {
       { anfang: hautInRichtung(new Vector3(0, 1, 0)), ende: hautInRichtung(new Vector3(0, -1, 0)) },
     );
 
-    // Tupfen auf dem Scheitel, unregelmäßig: das Muster macht den Kopf von
-    // oben (Alien-Kamera) und beim Schlafen erkennbar.
+    // Tupfen auf dem Scheitel, unregelmäßig: Beugt es sich herab, sieht man sie auch von unten.
     const tupfen: [number, number, number][] = [
       [-0.28, 0.16, 0.36],
       [0.16, 0.42, 0.25],
@@ -178,7 +177,7 @@ export class Kopf {
   private baueAuge(netz: Netzbauer, wurzel: Object3D, kopf: number, seite: 1 | -1, fein: boolean): void {
     const [x, y] = [seite * 2.02, 0.42];
     const mitte = new Vector3(x, y, hautVorn(x, y) - 0.16);
-    const kugel: [number, number] = fein ? [16, 24] : [10, 16];
+    const kugel: [number, number] = fein ? [10, 16] : [9, 14];
     netz.kugel(kopf, mitte, new Vector3(AUGE, AUGE, AUGE), kugel, {
       farbe: () => farbe(FARBE.creme),
       eigenlicht: 0.55,
@@ -216,7 +215,7 @@ export class Kopf {
     const lid = (oben: boolean) => {
       const k = netz.neuerKnochen(wurzel);
       const R = AUGE * 1.13;
-      const spalten = fein ? 26 : 16;
+      const spalten = fein ? 17 : 14;
       // Pol zeigt nach +y; die letzten Ringe schlagen als Lidrand nach innen um,
       // sonst wäre die Kante papierdünn und ohne Linie.
       const zeilen: [number, number][] = [
@@ -290,7 +289,7 @@ export class Kopf {
     );
     return new Schlauch(netz, wurzel, {
       gelenke: MUND_GELENKE,
-      ringe: fein ? 18 : 12,
+      ringe: fein ? 14 : 12,
       spalten: 6,
       laenge: 2,
       radius: (t) => 0.05 + 0.035 * Math.sin(t * Math.PI),
@@ -330,8 +329,8 @@ export class Kopf {
     ort.y -= 0.08;
     const schlauch = new Schlauch(netz, wurzel, {
       gelenke: FUEHLER_GELENKE,
-      ringe: fein ? 14 : 9,
-      spalten: fein ? 10 : 7,
+      ringe: fein ? 11 : 9,
+      spalten: fein ? 8 : 7,
       laenge: FUEHLER_LAENGE,
       radius: (t) => 0.21 - 0.1 * t,
       farbe: () => farbe(FARBE.pflaumeTief),
@@ -343,7 +342,7 @@ export class Kopf {
       spitze,
       new Vector3(0, FUEHLER_LAENGE + 0.24, 0),
       new Vector3(0.36, 0.44, 0.36),
-      fein ? [10, 16] : [7, 10],
+      fein ? [8, 12] : [7, 10],
       { farbe: () => farbe(FARBE.senf), stimmung: 1, eigenlicht: 0.6 },
     );
     this.fuehler.push({ seite, wurzel: ort, schlauch, aus: [0, 0], tempo: [0, 0] });
@@ -351,11 +350,10 @@ export class Kopf {
 
   // ---------------------------------------------------------------- Bewegung
 
-  /** Startlage, von der aus der Kopf zu seinem Platz fährt, und wohin er zuerst schaut. */
-  beginnen(ort: Vector3, blick?: Vector3): void {
+  /** Startlage und wohin er zuerst schaut. */
+  beginnen(ort: Vector3, blick: Vector3): void {
     this.ort.copy(ort);
     this.letzterOrt.copy(ort);
-    if (!blick) return;
     this.blickVor.copy(blick);
     this.blickAuge.copy(blick);
   }
@@ -365,11 +363,6 @@ export class Kopf {
     if (weite > 2.5 && this.seitLidschlag > 1.1) this.lidschlag = 0;
   }
 
-  /** Blickrichtung der Augen (nach der Verzögerung), für Handabstand und Proben. */
-  get blickpunkt(): Vector3 {
-    return this.blickAuge;
-  }
-
   aktualisieren(dt: number, ziel: Vector3, sollOrt: Vector3, h: Haltung, atem: number): void {
     this.zeit += dt;
     // Erst die Augen, dann der Vorläufer: So bewegt sich im ersten Bild noch
@@ -377,7 +370,7 @@ export class Kopf {
     ziehVektor(this.blickAuge, this.blickVor, 17, dt);
     ziehVektor(this.blickVor, ziel, 17, dt);
 
-    ziehVektor(this.ort, sollOrt, 3, dt);
+    ziehVektor(this.ort, sollOrt, 9, dt);
 
     // Der Kopf zieht langsamer nach als die Augen und dreht nicht ganz hin.
     this.v.subVectors(this.blickAuge, this.ort);

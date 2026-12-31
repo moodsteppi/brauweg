@@ -5,81 +5,191 @@
 .sk .skj-schirm :is(p, h2, ul, ol) { margin: 0; }
 /* Dieselbe Regel steht in rahmen.css von Eingang und Warteraum; hier noch einmal, weil die Probeseiten jene nicht laden. */
 .sk .skj-schirm svg.sk-figur { width: 100%; height: 100%; fill: #000; stroke: none; stroke-width: 1; stroke-linecap: butt; stroke-linejoin: miter; overflow: visible; }
-.sk .skj-schirm > :is(header, footer) button, .sk .skj-schluss button { min-height: 56px; padding: 8px 24px; font-size: clamp(18px, 2.6vh, 24px); }
+/* Im Eingang bricht kein Knopf um (.sk-voll); hier passt „Nicht mehr anzeigen“ auf einem schmalen Handy nur in zwei Zeilen. */
+.sk .skj-schirm > :is(header, footer) button, .sk .skj-schluss button { min-height: 56px; padding: 8px 24px; font-size: clamp(18px, 2.6vh, 24px); white-space: normal; }
 .sk .skj-schirm > :is(header, footer) .sk-haupt, .sk .skj-schluss .sk-haupt { font-weight: 900; }
 
 /* ------------------------------------------------ Anleitung */
 .skj-anleitung { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(6px, 2vh, 24px); padding: var(--oben) calc(var(--rechts) + 6px) var(--unten) calc(var(--links) + 6px); }
 .skj-anleitung header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sk .skj-anleitung h2 { font-size: clamp(26px, 5.5vh, 50px); font-weight: 900; line-height: 1.05; }
-.skj-wahl { display: flex; flex: none; padding: 3px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); }
-.sk .skj-wahl button { min-height: 56px; border-color: transparent; background: none; }
-.sk .skj-wahl button[aria-checked='true'], .sk .skj-wahl button[aria-checked='true']:hover { background: var(--tinte); color: var(--creme); }
-.skj-anleitung ol { align-self: center; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 1.6vw, 28px); width: 100%; padding: 0; list-style: none; }
+.skj-anleitung ol { align-self: center; justify-self: center; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2.4vw, 44px); width: min(100%, 165vh); padding: 0; list-style: none; }
 .skj-anleitung li { display: grid; grid-template-rows: auto 1fr; gap: clamp(4px, 1.4vh, 16px); }
-.sk .skj-schirm.skj-anleitung li svg.sk-figur { height: auto; aspect-ratio: 320 / 300; }
-.skj-anleitung li p { font-size: clamp(16px, 2.7vh, 25px); font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
-.skj-anleitung footer { display: flex; justify-content: center; gap: 12px; }
-.skj-anleitung footer button { flex: 0 1 260px; }
+.sk .skj-schirm.skj-anleitung li svg.sk-figur { height: auto; aspect-ratio: 4 / 3; }
+.skj-anleitung li > div { display: grid; align-content: start; gap: 2px; text-align: center; text-wrap: balance; }
+.sk .skj-anleitung li h3 { margin: 0; font-size: clamp(19px, 3.6vh, 32px); font-weight: 900; line-height: 1.1; }
+.skj-anleitung li p { font-size: clamp(16px, 2.6vh, 23px); font-weight: 700; line-height: 1.2; }
+/* Die Bildfolgen (Papier.tsx): vier Bilder reihum, hart geschnitten wie ein Daumenkino, das letzte bleibt länger stehen. Jede Folge blättert etwas nach der davor. */
+.skj-folge-bild { visibility: hidden; animation: 5.2s step-end calc(var(--folge) * 0.35s) infinite backwards; }
+.skj-folge-bild[data-bild='1'] { animation-name: skj-bild-1; }
+.skj-folge-bild[data-bild='2'] { animation-name: skj-bild-2; }
+.skj-folge-bild[data-bild='3'] { animation-name: skj-bild-3; }
+.skj-folge-bild[data-bild='4'] { animation-name: skj-bild-4; }
+@keyframes skj-bild-1 { 0% { visibility: visible; } 21%, 100% { visibility: hidden; } }
+@keyframes skj-bild-2 { 0% { visibility: hidden; } 21% { visibility: visible; } 42%, 100% { visibility: hidden; } }
+@keyframes skj-bild-3 { 0% { visibility: hidden; } 42% { visibility: visible; } 63%, 100% { visibility: hidden; } }
+@keyframes skj-bild-4 { 0% { visibility: hidden; } 63%, 100% { visibility: visible; } }
+.skj-lebt { transform-box: fill-box; transform-origin: 50% 100%; animation: skj-ruckelt 0.52s step-end infinite; }
+/* Die Horchwelle: Ein Bogen nach dem anderen leuchtet auf, vom Alien weg. */
+.skj-horchwelle > g { opacity: 0.25; animation: skj-welle-laeuft 1.1s calc(var(--welle) * 0.16s) infinite; }
+@keyframes skj-welle-laeuft { 0%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+@keyframes skj-ruckelt { 0% { transform: none; } 50% { transform: translate(0.8px, -1px) rotate(1.4deg); } }
+.skj-puppe-schatten { opacity: 0.3; }
+.skj-puppe-schatten * { fill: #2d2a32; stroke: #2d2a32; }
+.skj-puppe-rand * { fill: #fbf7ec; stroke: #fbf7ec; stroke-width: 18px; stroke-linejoin: round; stroke-linecap: round; }
+.skj-puppe-rand :is([stroke-width='11'], [stroke-width='13'], [stroke-width='14'], [stroke-width='16'], [stroke-width='19']) { stroke-width: 26px; }
+.skj-umriss * { fill: #37346a; stroke: #1d1b3c; }
+.skj-geist * { fill: #9fdcff; fill-opacity: 0.3; stroke: #d7f2ff; }
+.skj-anleitung footer { display: flex; align-items: center; justify-content: center; gap: 12px 16px; }
+.skj-anleitung footer > button { flex: 0 1 260px; }
+/* Laden: Der Knopf füllt sich, bis es losgehen kann. */
+.sk .skj-anleitung .skj-laedt { position: relative; overflow: hidden; isolation: isolate; }
+.sk .skj-anleitung .skj-laedt:disabled, .sk .skj-anleitung .skj-laedt:disabled:hover { opacity: 1; background: var(--creme); }
+.skj-laedt:disabled::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--senf); transform: scaleX(var(--geladen)); transform-origin: left; transition: transform 0.2s; }
+
+/* ------------------------------------------------ Karte zum Nachsehen */
+/* Der Plan liegt absolut in seinem Kasten: Safari zog ihn sonst über die ganze Seite, und die Legende stand mitten darauf. */
+.skj-kartenschau { z-index: 3; display: grid; grid-template: minmax(0, auto) minmax(0, 1fr) auto / minmax(0, 1fr) minmax(230px, 34%); gap: clamp(6px, 2vh, 18px) clamp(12px, 2.4vw, 40px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 4px) var(--unten) calc(var(--links) + 4px); }
+/* Hier zoomt und rollt nur die Karte, nie die Seite (kartengriff.ts). `clip`: Springt jemand mit der Tabtaste zu einem Zeichen außerhalb, soll nicht der Browser den Kasten verschieben. */
+.skj-hausplan { container: karte / size; position: relative; grid-area: 1 / 1 / 4 / 2; min-height: 0; border: 3px solid var(--tinte); border-radius: 20px; background: #cfe0b8; overflow: hidden; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.skj-hausplan[data-pfeile] { cursor: grab; }
+.skj-hausplan[data-zieht], .skj-hausplan[data-zieht] [data-ding] { cursor: grabbing; }
+.sk .skj-hausplan > svg, .skj-echt { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Der Plan bleibt stehen, bis die echte Welt ihr erstes Bild hat. */
+.skj-echt:not([data-da]) { visibility: hidden; }
+.skj-echt canvas { display: block; }
+/* Bündig in den Ecken: So verdecken sie am wenigsten vom Haus. */
+.skj-ansicht, .skj-zoom { position: absolute; display: flex; border: 0 solid var(--tinte); background: var(--creme); }
+.skj-ansicht { left: 0; top: 0; border-width: 0 2px 2px 0; border-radius: 17px 0; }
+.skj-zoom { right: 0; bottom: 0; flex-direction: column; border-width: 2px 0 0 2px; border-radius: 17px 0; }
+.sk .skj-ansicht button, .sk .skj-zoom button { min-width: 56px; min-height: 56px; border: 0; border-radius: 15px; background: none; }
+/* Der Rand der Karte schneidet ab, was übersteht. */
+.sk .skj-hausplan > div button:focus-visible { outline-offset: -6px; }
+.sk .skj-ansicht button { gap: 6px; padding: 0 12px 0 10px; font-size: 16px; font-weight: 800; }
+.sk .skj-ansicht button[aria-pressed='true'], .sk .skj-ansicht button[aria-pressed='true']:hover { background: var(--tinte); color: var(--creme); }
+.sk .skj-zoom button { padding: 0; font-size: 19px; }
+.skj-zoom button + button::before { content: ''; position: absolute; left: 9px; right: 9px; top: 50%; height: 2px; background: var(--tinte); opacity: 0.25; }
+/* Ist die Karte höher als das Grundstück, liegt unter dem Haus freier Rasen, daneben nicht. */
+@container karte (max-aspect-ratio: 1.2) {
+  .skj-zoom { flex-direction: row-reverse; }
+  .skj-zoom button + button::before { left: 50%; right: auto; top: 9px; bottom: 9px; width: 2px; height: auto; }
+}
+@container karte (max-width: 400px) {
+  .sk .skj-ansicht button { gap: 4px; padding: 0 9px 0 8px; font-size: 14px; }
+}
+.sk .skj-zoom button[aria-disabled='true'], .sk .skj-zoom button[aria-disabled='true']:hover { background: none; cursor: default; }
+.skj-zoom button[aria-disabled='true'] svg { opacity: 0.3; }
+/* Der längste Text passt hinein: So springt beim Antippen nichts. */
+.skj-kartentext { display: grid; align-content: center; gap: 2px; min-height: clamp(96px, 27vh, 150px); font-size: clamp(15px, min(3vh, 2vw), 21px); font-weight: 700; line-height: 1.22; }
+.sk .skj-kartentext h2 { font-size: 1.3em; font-weight: 900; line-height: 1.1; }
+.sk .skj-kartentext p { text-wrap: balance; }
+.skj-hausplan [data-ding] { cursor: pointer; outline: none; }
+.skj-hausplan [data-ding]:focus-visible > circle:first-child { fill: #ffd34d; }
+.skj-hausplan svg[data-wahl] [data-ding]:not([data-gewaehlt]) { opacity: 0.45; }
+/* Die Legende: Zeichen und ein Wort, ohne Kasten. Erst was angetippt ist, bekommt einen Grund. */
+.skj-sorten { align-self: center; display: flex; justify-content: space-between; }
+.sk .skj-sorten button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 56px; min-height: 58px; padding: 4px 5px; border: 0; border-radius: 14px; background: none; font-size: clamp(13px, 1.25vw, 17px); font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.sk .skj-sorten button[aria-pressed='true'], .sk .skj-sorten button[aria-pressed='true']:hover { background: var(--tinte); color: var(--creme); }
+.sk .skj-sorten svg { width: 32px; height: 32px; padding: 1px; border-radius: 9px; stroke: none; }
+.sk .skj-sorten button[aria-pressed='true'] svg { background: var(--creme); }
+.skj-kartenschau footer { grid-column: 2; display: grid; }
+@media (orientation: portrait) {
+  /* Die Karte nimmt sich, was Text und Legende übrig lassen: Hineingezoomt zählt jeder Streifen. */
+  .skj-kartenschau { grid-template: minmax(44%, 1fr) auto minmax(0, auto) auto / minmax(0, 1fr); }
+  .skj-hausplan { grid-area: auto; }
+  .skj-kartentext { min-height: 5.4em; font-size: min(17px, 4.5vw); text-align: center; }
+  .sk .skj-sorten button { padding: 4px 2px; font-size: clamp(11px, 3.45vw, 18px); }
+  .skj-kartenschau footer { grid-column: auto; }
+}
 
 /* ------------------------------------------------ Übung */
+/* Darin läuft das echte Spiel (jagd.css). Hier steht nur, was dazukommt. */
 .skj-uebung { user-select: none; -webkit-user-select: none; }
-.skj-buehne { position: absolute; inset: 0; touch-action: none; overflow: hidden; }
-.skj-uebung[data-rolle='alien'] .skj-buehne { cursor: none; }
-.skj-uebung .skj-ebene { pointer-events: none; }
-.sk .skj-uebung .skj-schrittzahl { position: absolute; top: var(--oben); left: var(--links); display: grid; gap: 4px; box-sizing: border-box; min-height: 44px; padding: 5px 16px 8px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); font-size: 17px; font-weight: 900; }
-.skj-schrittzahl > i { display: block; height: 7px; border-radius: 4px; background: #2d2a3233; overflow: hidden; }
-.skj-schrittzahl i i { display: block; height: 100%; background: var(--pflaume); transform-origin: left; }
-.sk .skj-uebung .skj-raus { position: absolute; top: var(--oben); right: var(--rechts); min-height: 44px; padding: 4px 16px; }
-.skj-raus::after { content: ''; position: absolute; inset: -8px; }
-.sk .skj-uebung .skj-hinweis { max-width: calc(100% - 370px); font-size: 19px; }
-.sk .skj-uebung .skj-hinweis[data-ton='gross'] { font-size: 28px; }
-.sk .skj-uebung .skj-hinweis[data-ton='ruhig'] { animation: skj-herein 0.2s ease-out; }
-.skj-stick { position: absolute; left: calc(var(--links) + 22px); bottom: calc(var(--unten) + 14px); width: 112px; height: 112px; box-sizing: border-box; border: 3px solid var(--tinte); border-radius: 50%; background: #fbf7ec99; }
-.skj-stick > i { position: absolute; inset: 30px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
-.skj-stick[data-leise] > i { background: var(--blattgruen); }
-.skj-stick > u { position: absolute; inset: -14px; border: 5px dashed #6fae4e; border-radius: 50%; }
-.skj-ebene .skj-stick kbd { top: -10px; left: calc(50% - 13px); }
-.skj-ebene .skj-stick kbd:nth-of-type(2) { top: calc(50% - 13px); left: -12px; }
-.skj-ebene .skj-stick kbd:nth-of-type(3) { top: auto; bottom: -10px; }
-.skj-ebene .skj-stick kbd:nth-of-type(4) { top: calc(50% - 13px); left: auto; right: -12px; }
-.skj-huepft { animation: skj-huepft 0.8s ease-in-out infinite alternate; }
-.skj-pulst { animation: skj-pulst 0.3s ease-in-out infinite alternate; }
-.skj-lauert { animation: skj-huepft 2.2s ease-in-out infinite alternate; }
-.skj-zwinkert { animation: skj-zwinkert 2.4s linear infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes skj-huepft { to { translate: 0 -14px; } }
-@keyframes skj-pulst { to { opacity: 0.35; } }
-@keyframes skj-zwinkert { 0%, 92%, 100% { scale: 1; } 96% { scale: 1 0.1; } }
-.skj-kessel { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding-top: 96px; box-sizing: border-box; background: #dfe3cf; }
-.sk .skj-kessel button { display: grid; place-items: center; width: min(52vh, 72vw, 420px); height: min(52vh, 72vw, 420px); border-width: 3px; border-radius: 50%; background: var(--creme); touch-action: none; animation: skj-warnen 0.18s ease-in-out infinite alternate; }
-.sk .skj-kessel .skj-bild { width: 72%; height: 72%; }
-.skj-kessel p { display: flex; gap: 12px; }
-.skj-kessel i { width: 20px; height: 20px; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); }
-.skj-kessel i[data-an] { background: var(--pflaume); }
+.skj-baut { position: absolute; left: 50%; top: 50%; translate: -50% -50%; isolation: isolate; box-sizing: border-box; width: min(320px, 80%); padding: 16px 24px; border: 3px solid var(--tinte); border-radius: 18px; background: var(--creme); overflow: hidden; font-size: 20px; font-weight: 900; text-align: center; }
+.skj-baut::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--senf); transform: scaleX(var(--geladen)); transform-origin: left; transition: transform 0.2s; }
+.skj-uebung .skj-zeile { position: absolute; top: calc(var(--oben) + 47px); left: var(--links); display: flex; gap: 4px; }
+/* Oben links steht nur, die wievielte Aufgabe es ist. Hochkant kommt der Satz unter die Reihe mit „Überspringen“, bei beiden Rollen. */
+.skj-uebung .skj-ebene { --schild: 104px; }
+@media (max-width: 760px) and (orientation: portrait) { .sk .skj-uebung .skj-anzeige .skj-ebene .skj-hinweis { top: calc(var(--oben) + 124px); } }
+.sk .skj-uebung .skj-raus, .sk .skj-filmweg { position: relative; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-width: 2px; border-radius: 999px; font-size: 16px; }
+@media (max-width: 380px) { .sk .skj-uebung .skj-raus { gap: 4px; padding: 0 9px; font-size: 14px; } }
+/* Im Film steht sonst nichts da; der Knopf liegt auf dem unteren Balken und kommt erst, wenn der Finger vom Laufen weg ist. */
+.sk .skj-filmweg { position: absolute; right: var(--rechts); bottom: var(--unten); z-index: 2; pointer-events: auto; touch-action: none; animation: skj-filmweg 0.3s 1.2s both; }
+@keyframes skj-filmweg { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+.skj-raus::after, .skj-filmweg::after { content: ''; position: absolute; inset: -8px; }
+/* Erst nach einem Augenblick bedienbar: Der letzte schnelle Tipper träfe sonst schon einen der Knöpfe. */
+.skj-schluss { animation: skj-noch-nicht 0.6s; }
+@keyframes skj-noch-nicht { 0%, 99% { pointer-events: none; } }
 .skj-schluss { position: absolute; inset: 0; display: grid; place-items: center; background: #2d2a3299; }
 .skj-schluss > div { display: grid; gap: 12px; width: min(360px, 86%); padding: 20px 24px 24px; border: 3px solid var(--tinte); border-radius: 24px; background: var(--creme); text-align: center; animation: skj-herein 0.25s ease-out; }
 .sk .skj-schluss h2 { font-size: 32px; font-weight: 900; line-height: 1.1; }
-@media (max-width: 700px) { .sk .skj-uebung .skj-hinweis { top: calc(var(--oben) + 56px); max-width: calc(100% - var(--links) - var(--rechts)); } }
 
 /* ------------------------------------------------ Ergebnis */
-.skj-ergebnis { display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 3.4fr) minmax(0, 7fr); gap: clamp(6px, 2vh, 28px) clamp(10px, 3vw, 56px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 10px) var(--unten) calc(var(--links) + 10px); animation: skj-kommt 0.35s 1.2s both; }
+.skj-ergebnis { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 3.4fr) minmax(0, 7fr); gap: clamp(6px, 2vh, 28px) clamp(10px, 3vw, 56px); padding: calc(var(--oben) + 4px) calc(var(--rechts) + 10px) var(--unten) calc(var(--links) + 10px); animation: skj-kommt 0.35s 1.2s both; }
 .skj-ende-satz { align-self: center; display: grid; gap: clamp(2px, 1.2vh, 14px); }
 .sk .skj-ende-satz small { font-size: clamp(17px, 3vh, 26px); font-weight: 900; opacity: 1; color: #8f3526; }
 .sk .skj-ende-satz small[data-sieg] { color: #3a6322; }
 .sk .skj-ergebnis h2 { margin: 0; font-size: clamp(32px, 8.4vh, 62px); font-weight: 900; line-height: 1; text-wrap: balance; }
-.skj-ende-satz p { font-size: clamp(18px, 3.4vh, 28px); }
-.skj-ende-leute { display: grid; align-self: center; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1.1fr); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 6px; height: 100%; max-height: 460px; min-height: 0; padding: 0; list-style: none; }
-.skj-ende-leute li { grid-row: span 3; display: grid; grid-template: subgrid / minmax(0, 1fr); justify-items: center; text-align: center; font-size: clamp(16px, 2.6vh, 23px); line-height: 1.15; }
-.sk .skj-ende-leute svg.sk-figur { min-height: 0; max-height: 380px; align-self: end; }
-.skj-ende-leute b { max-width: 100%; font-weight: 900; overflow-wrap: anywhere; }
-.skj-ende-figur { position: relative; box-sizing: border-box; display: block; width: 100%; max-width: 24vh; height: 100%; min-height: 0; padding: 10% 14% 4px; }
-/* Im Glas: dieselbe umgedrehte Form wie überall, über die Figur gelegt. */
-[data-lage='glas'] .skj-ende-figur::after { content: ''; position: absolute; inset: 0 6% 0; border: 4px solid var(--tinte); border-bottom-width: 7px; border-radius: 38% 38% 0 0 / 26% 26% 0 0; background: #cfe5ea80; }
-.skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 8px; border-radius: 99px; background: var(--blattgruen); font-weight: 900; }
-.skj-preise { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; list-style: none; }
-.skj-preise li { display: grid; align-content: center; padding: 6px 12px 7px; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); font-size: clamp(15px, 2.3vh, 21px); line-height: 1.15; }
-.skj-preise b { color: var(--pflaume); font-weight: 900; }
-.skj-preise span { overflow-wrap: anywhere; }
+.skj-ende-satz p { font-size: clamp(18px, 3.4vh, 28px); text-wrap: balance; }
+.skj-ende-leute { align-self: stretch; display: flex; align-items: stretch; gap: clamp(6px, 1.6vw, 26px); min-height: 0; margin-inline: -8px; padding-inline: 8px; overflow: hidden auto; }
+/* Bild, Name, wo er war und Auszeichnung liegen je in einer Zeile, damit alle auf einer Höhe stehen. */
+.skj-podest, .skj-daneben { display: grid; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.skj-podest { flex: 1 1 0; grid-template-rows: minmax(118px, 1fr) auto auto auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 3px; max-width: calc(var(--zahl) * 210px); }
+.skj-ende-leute li { display: grid; align-items: start; min-width: 0; font-size: clamp(14px, 2.5vh, 21px); line-height: 1.15; }
+.skj-podest li { grid-row: span 4; grid-template: subgrid / minmax(0, 1fr); justify-items: center; text-align: center; }
+/* Wer nicht auf dem Treppchen steht, hat eine kleine Karte. Zu acht wären fünf Spalten so schmal, dass jedes Wort zerfiele und für die Figuren keine Höhe bliebe, und bei null
+   Höhe malt Safari ein SVG in voller Größe über alles. Deshalb hat das Bild hier immer seine feste Höhe, und was nicht passt, wird gerollt. */
+.skj-daneben { --bild: clamp(56px, 11vh, 104px); flex: 0 0 34%; align-self: center; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 320px; }
+.skj-daneben:has(li:nth-child(4)) { flex-basis: 57%; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 560px; }
+.skj-daneben li { grid-template: auto auto 1fr / calc(var(--bild) * 0.78) minmax(0, 1fr); column-gap: 8px; justify-items: start; padding: 6px 8px 6px 6px; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); }
+.skj-daneben .skj-ende-buehne { grid-row: 1 / -1; align-self: center; container-type: normal; height: var(--bild); }
+.skj-daneben:has(li:nth-child(4)) li:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 3px); }
+/* Der Erste in der Mitte, der Zweite links, der Dritte rechts. */
+.skj-podest li:nth-child(1) { order: 2; }
+.skj-podest li:nth-child(2) { order: 1; }
+.skj-podest li:nth-child(3) { order: 3; }
+.skj-ende-buehne { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; container-type: size; width: 100%; height: 100%; min-height: 0; }
+.skj-ende-figur { position: relative; display: block; width: 88%; height: 52%; min-height: 0; }
+.skj-daneben .skj-ende-figur { width: 100%; height: 100%; }
+.sk .skj-ende-figur svg.sk-figur { width: 100%; height: 100%; min-height: 0; }
+/* Zwei Aliens auf einer Stufe: Schulter an Schulter, das eigene Grün und Pflaume bleiben beide zu sehen. */
+.sk [data-paar] .skj-ende-figur { display: flex; justify-content: center; width: 100%; }
+.sk [data-paar] .skj-ende-figur svg.sk-figur { flex: 1 1 0; min-width: 0; margin-inline: -3%; }
+/* Auf der Stufe steht je Name eine Zeile. */
+.skj-podest [data-paar] b { -webkit-line-clamp: 1; margin-top: 2px; overflow-wrap: normal; word-break: break-all; hyphens: none; }
+/* Eine Stufe ist ein Schuhkarton mit Deckel. */
+.skj-stufe { position: relative; flex: none; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: 44%; padding-top: 8px; border: 3px solid var(--tinte); background: linear-gradient(90deg, #c8955a 0 7%, #d9a866 7%); color: var(--tinte); font-size: clamp(20px, 5vh, 62px); font-size: min(27cqh, 62px); font-style: normal; font-weight: 900; line-height: 1; }
+.skj-stufe::before { content: ''; position: absolute; inset: -3px -6px auto; height: 9px; border: 3px solid var(--tinte); border-radius: 3px; background: #e2bb84; }
+[data-stufe='1'] .skj-stufe { min-height: 52px; background: linear-gradient(90deg, #c18e2b 0 7%, var(--senf) 7%); }
+[data-stufe='1'] .skj-stufe::before { background: #edc468; }
+[data-stufe='2'] .skj-stufe { height: 32%; min-height: 40px; font-size: clamp(18px, 18cqh, 54px); }
+[data-stufe='3'] .skj-stufe { height: 21%; min-height: 35px; font-size: clamp(16px, 11.5cqh, 44px); }
+.skj-podest [data-stufe] { z-index: 0; }
+.skj-podest [data-stufe='1'] { z-index: 1; }
+/* Im Schuhkarton: Die Pappe steht vor den Beinen der Figur. */
+[data-lage='karton'] .skj-ende-figur svg { transform: translateY(-10%); }
+[data-lage='karton'] .skj-ende-figur::after { content: ''; position: absolute; inset: 68% 6% 0; border: 4px solid var(--tinte); border-radius: 3px; background: linear-gradient(#e2bb84 0 30%, var(--tinte) 30% 36%, #d9a866 36%); }
+.skj-ende-leute b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; margin-top: 5px; font-weight: 900; overflow-wrap: anywhere; hyphens: auto; }
+.skj-ende-namen { display: grid; justify-items: center; max-width: 100%; }
+.skj-ende-leute b[data-ich] { padding: 0 8px; border-radius: 8px; background: var(--creme); }
+.skj-daneben b { -webkit-line-clamp: 1; margin-top: 0; }
+.skj-daneben b[data-ich] { margin-left: -4px; padding: 0 4px; background: #f2dca6; }
+.skj-ende-leute .skj-ende-lage { font-size: clamp(11px, 1.25vw, 18px); }
+.skj-ende-leute li[data-lage='frei'] .skj-ende-lage { padding: 1px 8px; border-radius: 99px; background: var(--blattgruen); font-weight: 900; }
+.skj-ende-preise { display: grid; justify-items: center; gap: 4px; width: 100%; padding-top: 6px; }
+.skj-ende-preise em { display: grid; justify-items: center; box-sizing: border-box; max-width: 100%; padding: 0 5px 5px; border: 2px solid var(--tinte); border-radius: 11px; background: var(--creme); color: var(--pflaume); font-size: clamp(12.5px, 2vh, 17px); font-style: normal; font-weight: 900; line-height: 1.1; overflow-wrap: break-word; }
+.skj-daneben .skj-ende-preise { justify-items: start; padding-top: 3px; }
+.skj-daneben .skj-ende-preise em { display: flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font-size: clamp(13px, 1.9vh, 16px); }
+.sk .skj-schleife { width: 24px; height: 30px; margin: -9px 0 1px; stroke: var(--tinte); stroke-width: 1.6; stroke-linejoin: round; }
+.sk .skj-daneben .skj-schleife { flex: none; width: 15px; height: 19px; margin: 0; }
+/* Ist die Seite da, wächst das Treppchen, der Dritte zuerst, und sie springen hinauf. */
+.skj-podest .skj-stufe { transform-origin: bottom; animation: skj-waechst 0.4s calc(1.4s + (2 - var(--nr)) * 0.22s) cubic-bezier(0.3, 1.5, 0.6, 1) backwards; }
+.skj-podest .skj-ende-figur { animation: skj-hinauf 0.4s calc(1.6s + (2 - var(--nr)) * 0.22s) cubic-bezier(0.3, 1.4, 0.6, 1) backwards; }
+/* Wer im Spiel tanzt, statt zu jubeln, tut es auch hier: einmal hin und her sind zwei Schläge seines Liedes (jagd/klang/tanzlied.ts). */
+.skj-ende-figur[data-tanzt] svg { transform-origin: 50% 96%; animation: skj-tanzt 1.1675s ease-in-out infinite; }
+@keyframes skj-tanzt { 0%, 100% { transform: rotate(-7deg) scaleY(0.97); } 25%, 75% { transform: scaleY(1.03); } 50% { transform: rotate(7deg) scaleY(0.97); } }
+@keyframes skj-waechst { from { transform: scaleY(0); } }
+@keyframes skj-hinauf { from { opacity: 0; transform: translateY(45%); } }
 .skj-ergebnis footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .skj-ergebnis footer button { flex: none; }
 .sk .skj-ergebnis footer .sk-haupt { min-width: min(300px, 40%); }
@@ -87,28 +197,75 @@
 @keyframes skj-kommt { from { opacity: 0; visibility: hidden; } }
 @media (max-width: 780px) {
   .skj-ergebnis { grid-template-columns: minmax(0, 2.2fr) minmax(0, 7.3fr); }
-  .sk .skj-ergebnis h2 { font-size: 25px; }
-  .skj-ende-leute { grid-template-columns: minmax(0, 1fr); column-gap: 1px; }
-  .skj-ende-leute li { font-size: 14px; }
-  .skj-ende-leute li[data-lage='frei'] > span:last-child { padding: 1px 5px; }
+}
+/* Handy quer: Die Bilder nehmen sich, was Titel und Satz übrig lassen. */
+@media (orientation: landscape) and (max-height: 480px) {
+  /* Neben der Karte ist es schmal: drei und zwei. */
+  .skj-sorten { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+  .sk .skj-sorten button { grid-column: span 2; min-height: 56px; padding: 2px 4px; }
+  .sk .skj-sorten button:nth-child(4) { grid-column: 2 / span 2; }
+  .sk .skj-sorten svg { width: 27px; height: 27px; }
+  .skj-anleitung ol { align-self: stretch; grid-template-rows: minmax(0, 1fr); width: 100%; min-height: 0; }
+  .skj-anleitung li { position: relative; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  .skj-anleitung li > div { grid-row: 2; }
+  /* Im Fluss nähme Safari die Höhe, die zur Breite passt, und das Bild läge über dem Text. */
+  .sk .skj-schirm.skj-anleitung li svg.sk-figur { height: 100%; min-height: 0; aspect-ratio: auto; position: absolute; inset: 0; grid-row: 1 / 2; }
+  .sk .skj-anleitung li h3 { font-size: min(20px, 2.2vw); white-space: nowrap; }
+  .skj-podest .skj-ende-preise em { padding-inline: 3px; font-size: 11.5px; letter-spacing: -0.02em; }
+  .sk .skj-ergebnis h2 { font-size: min(32px, 3.4vw, 5.4vw - 16px); }
+  .skj-podest { grid-template-rows: minmax(98px, 1fr) auto auto auto; }
+  .skj-podest .skj-ende-preise { gap: 2px; }
+  /* Für zwei Schleifen übereinander fehlt hier die Höhe. */
+  .skj-podest .skj-ende-preise em + em { padding-block: 3px; }
+  .sk .skj-podest .skj-ende-preise em + em .skj-schleife { display: none; }
+  .skj-ende-leute li[data-lage] .skj-ende-lage, .skj-ende-lage { padding-inline: 4px; font-size: 11px; letter-spacing: -0.03em; }
+  .skj-daneben:has(li:nth-child(4)) li { grid-template-columns: 38px minmax(0, 1fr); column-gap: 5px; padding-inline: 4px; }
+  .skj-daneben .skj-ende-preise em { gap: 3px; font-size: 11.5px; letter-spacing: -0.02em; }
+  .skj-anleitung li p { font-size: min(18px, 2.1vw); line-height: 1.15; }
 }
 /* Hochkant: Anleitung als Liste, Ergebnis untereinander. */
 @media (orientation: portrait) and (max-width: 600px) {
   .skj-anleitung header { flex-direction: column; align-items: stretch; gap: 8px; text-align: center; }
   .sk .skj-anleitung h2 { font-size: min(34px, 8.6vw); }
-  .sk .skj-schirm > footer button { padding-inline: 12px; font-size: clamp(16px, 5vw, 22px); }
+  .sk .skj-schirm > footer > button { padding-inline: 12px; font-size: clamp(16px, 5vw, 22px); }
+  .skj-anleitung footer { flex-wrap: wrap; }
+  .skj-anleitung .skj-steuer { flex: 1 0 100%; }
+  .skj-anleitung footer > button { flex: 1 1 0; }
   .skj-wahl button { flex: 1; }
   .skj-anleitung ol { grid-template-columns: minmax(0, 1fr); align-self: stretch; grid-auto-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
-  .skj-anleitung li { grid-template: minmax(0, 1fr) / 34% minmax(0, 1fr); align-items: center; gap: 12px; min-height: 0; }
+  .skj-anleitung li { grid-template: minmax(0, 1fr) / 55% minmax(0, 1fr); align-items: center; gap: 10px; min-height: 0; }
   .sk .skj-schirm.skj-anleitung li svg.sk-figur { height: 100%; min-height: 0; aspect-ratio: auto; }
-  .skj-anleitung li p { font-size: 17px; text-align: left; }
-  .skj-ergebnis { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); padding-top: calc(var(--oben) + 16px); }
+  .skj-anleitung li > div { align-content: center; gap: 4px; text-align: left; text-wrap: wrap; }
+  .sk .skj-anleitung li h3 { font-size: 20px; }
+  .skj-anleitung li p { font-size: 16px; }
+  .skj-ergebnis { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); padding-top: calc(var(--oben) + 16px); }
+  /* Das Treppchen oben, wer nicht darauf steht, darunter. */
+  .skj-ende-leute { flex-direction: column; align-items: center; justify-content: safe center; gap: clamp(8px, 2vh, 22px); }
+  .skj-podest { flex: 1 0 auto; width: 100%; max-height: 400px; }
+  .skj-daneben, .skj-daneben:has(li:nth-child(4)) { --bild: 56px; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; max-width: none; }
+  .skj-daneben li:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 3px); }
+  .skj-ende-leute .skj-ende-lage { font-size: inherit; }
+  .skj-podest[data-zahl='1'] { width: 46%; }
+  .skj-podest[data-zahl='2'] { width: 74%; }
+  .skj-ende-leute li { font-size: min(15px, 3.7vw); }
+  .skj-ende-leute:has(li:nth-child(3)) li { font-size: min(14px, 3.4vw); letter-spacing: -0.02em; }
+  .skj-ende-leute li[data-lage='frei'] .skj-ende-lage { padding-inline: 5px; }
   .skj-ende-satz { text-align: center; }
   .sk .skj-ergebnis h2 { font-size: 34px; }
-  .skj-ende-leute { max-height: 200px; column-gap: 4px; }
-  .skj-ende-leute li { font-size: min(14px, 3.5vw); letter-spacing: -0.02em; }
-  .skj-ende-leute b { hyphens: auto; }
-  .skj-ende-leute li[data-lage='frei'] > span:last-child { padding-inline: 4px; }
-  .skj-preise { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Viele Leute: Die Überschrift passt in eine Zeile, die gesparte gehört dem Treppchen. */
+  .sk .skj-ergebnis:has(.skj-daneben li:nth-child(3)) h2 { font-size: min(28px, 7vw); }
 }
-@media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .skj-schirm, .skj-schirm * { animation: none !important; }
+  /* Ohne Bewegung liegen die vier Bilder nebeneinander. */
+  .skj-folge-bild { visibility: visible; transform: translate(calc(var(--spalte) * 151px + 9px), calc(var(--zeile) * 112px + 8px)) scale(0.472); }
+  .skj-folge-bild[data-bild='1'], .skj-folge-bild[data-bild='2'] { --zeile: 0; }
+  .skj-folge-bild[data-bild='3'], .skj-folge-bild[data-bild='4'] { --zeile: 1; }
+  .skj-folge-bild[data-bild='1'], .skj-folge-bild[data-bild='3'] { --spalte: 0; }
+  .skj-folge-bild[data-bild='2'], .skj-folge-bild[data-bild='4'] { --spalte: 1; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .sk .skj-anleitung h2 { font-size: min(28px, 6.6vw); }
+  .skj-anleitung li { grid-template-columns: 46% minmax(0, 1fr); }
+  .sk .skj-anleitung li h3 { font-size: 18px; }
+  .skj-anleitung li p { line-height: 1.12; }
+}

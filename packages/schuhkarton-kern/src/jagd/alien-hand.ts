@@ -1,142 +1,192 @@
 /**
- * Die Hand: folgen, zupacken, danebengreifen.
+ * Die Hand: folgen, zupacken, danebengreifen, Dinge bewegen, loslassen.
  *
- * Ablauf eines Griffs: Finger drückt → die Hand kommt an → im Umkreis ist der nächste Mensch gemeint → ANLAUF, für alle sichtbar,
- * die Hand bleibt dabei über derselben Stelle → erst dann packt sie zu und nimmt, wer JETZT dort ist, sonst war es ein Fehlgriff.
- * Ein Druck ist ein Versuch. Loslassen im Anlauf bricht ab; bis er zu Ende gewesen wäre, beginnt kein neuer, sonst flackerte bei
- * hektischem Drücken ein Schatten nach dem anderen.
+ * Um die Hand liegt der Fangkreis (ALIEN.griffWeite): Wer darin zu sehen ist, wenn sie zupackt, hängt in der Hand, der Nächste an der Mitte zuerst. Mehr
+ * steckt nicht dahinter, damit der gezeichnete Kreis nie lügt.
+ * Ablauf eines Griffs: Tippen → gemeint ist, wer dort zu sehen ist, sonst das Ding darunter, sonst die leere Stelle → ist er schon im Kreis, bleibt die
+ * Hand, wo sie ist; sonst schießt sie hin, einem Menschen hinterher → ANLAUF: Der Kreis liegt jetzt fest auf dem Boden, für alle sichtbar, und die Hand kommt herunter → sie packt zu: Ein Mensch,
+ * der JETZT noch darin und nicht versteckt ist, hängt in der Hand; ein Topf auch, ein Busch fliegt weg; sonst war es ein Fehlgriff.
+ * Der Kreis liegt dort, wo die Hand ist, nicht dort, wo der Mensch ist: Wer ihr davonläuft, hat einen kleinen Vorsprung.
+ * Gehalten wird nichts. Mit voller Hand heißt Tippen: dorthin und loslassen. Über dem Schuhkarton lässt sie einen Menschen von allein los; darin greift sie niemanden. Mit einem
+ * Ding in der Hand fängt sie niemanden; nach dem Abstellen hat sie kurz Pause (dinge.ts).
+ * Wer an einer Hecke hängt, hält sich fest: Das dauert länger, und lässt er rechtzeitig los, greift sie in die Ranken und hängt darin (rankenPause).
+ * Greift sie nach dem Pult mit dem Knopf für das Garagendach, drückt sie ihn nur (dach.ts).
+ * Der Flitzer ist zu heben wie ein Ding, auch mit jemandem darin: Der hängt dann mit in der Hand (flitzer.ts). Steht er leer neben einem Menschen im Kreis, gilt der Griff dem Menschen.
+ * Reitet jemand auf der Kreatur, hat sie ihn nur, wenn sie genau ihn trifft (RITT.genau); sonst bekommt sie das Tier, und er fliegt herunter (reiten.ts). Beide erreicht sie auch hoch an der Wand.
+ * Eine Waffe (waffen.ts) hebt sie genauso auf, und mit ihr in der Hand heißt Tippen: dort ablegen. Liegt sie neben einem Menschen im Kreis, gilt der Griff dem Menschen.
+ * Zeigt der Finger in ein anderes Zimmer oder in den Garten, geht sie geradeaus durch die Wand wie ein Geist und ist so lange langsamer (geistern); sehen und
+ * packen kann sie weiterhin nur, wovon keine Mauer sie trennt. In den Kleiderschrank langt sie von oben hinein und wühlt sich dort genauso langsam vor. Ein Ding trägt sie nicht hinaus: Im Garten soll sich niemand verstecken können.
  *
- * Aktionen: keine; { art: 'hand' } hat runde.ts schon in alien.handZiel und alien.greift übersetzt.
- * Schreibt: alien.hand, anlauf, traegt, griffPause, fehlgriffBis.
+ * Aktionen: { art: 'greifen', x, z }. { art: 'hand' } hat runde.ts schon in alien.handZiel übersetzt.
+ * Schreibt: alien.hand, griff, ablage, anlauf, traegt, griffPause, fehlgriffBis; haelt und die Dinge über dinge.ts, den Flitzer über flitzer.ts, die Waffen über waffen.ts.
  * Meldet: griffAnlauf, fehlgriff, gegriffen. Hört auf: entwischt.
- * Wer gepackt ist (zustand 'zappelt', alien.traegt), den führt ab da fangen.ts, auch beim Loslassen.
- * Entwischt ihr jemand, egal wie, hat sie dieselbe Pause wie nach einem Fehlgriff: Sonst packte sie ihn im Fallen gleich wieder.
- * Zahlen: ALIEN.
+ * Wer gepackt ist (zustand 'zappelt', alien.traegt), den führt ab da fangen.ts. Dass sie ihn loslassen will, sagt laesstLos().
+ * Entwischt ihr jemand, egal wie, hat sie Pause: Sonst packte sie ihn im Fallen gleich wieder.
+ * Zahlen: ALIEN, DINGWERTE, PANNE.
  */
-import { WAND, griffHoehen, obersteFlaeche, raumBei } from './arena.js';
-import { wirdGefuehrt } from './bewegung.js';
-import { istWeg } from './sicht.js';
-import type { Aktion, Kontext, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
-import { loesen } from './welt.js';
-import { ALIEN, MENSCH } from './werte.js';
+import { DACHPULT, DINGE, DINGMASS, amHohenVorbei, bisKarton, dingUnter, freieSicht, imKarton, istFrei, kreisGegen } from './arena.js';
+import { unerreichbar } from './bewegung.js';
+import { drueckeDach } from './dach.js';
+import { ausserReichweite } from './fliegerlage.js';
+import { hinterGlas } from './biosphaere.js';
+import { HINDERNISSE, drinnen } from './grund.js';
+import { unerreicht } from './gruen.js';
+import { WILDTEILE } from './wildflaechen.js';
+import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
+import { flitzerBei, lassFlitzer, nimmFlitzer } from './flitzer.js';
+import { flaechenHoehe, handTakt, imHaus } from './handlauf.js';
+import { PFLANZE } from './fensterplatz.js';
+import { schuettle } from './pflanze.js';
+import { kreaturGreifbar } from './kreatur.js';
+import { wirfAb } from './reiten.js';
+import { istWeg, siehtMensch, siehtStelle } from './sicht.js';
+import type { Aktion, Alien, Griff, Kontext, Kreatur, Mensch, Punkt, RegelteilFabrik, Stoerung, Teilsicht, Welt } from './typen.js';
+import { loesen, menschVon } from './welt.js';
+import { lassWaffe, nimmWaffe, waffeBei } from './waffen.js';
+import { ALIEN, DACH, DINGWERTE, FLITZER, MENSCH, PANNE, RITT, STOERT, WAFFE } from './werte.js';
 
 const EPS = 1e-6;
 /** Zählt eine Pause herunter; der Rest einer Rundung gilt als abgelaufen, sonst dauert sie einen Takt zu lang. */
 export const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest - dt);
 /** Ist seit `seit` so viel Zeit vergangen? */
 export const istUm = (welt: Welt, seit: number, dauer: number): boolean => welt.zeit >= seit + dauer - EPS;
+/** Stört gerade eine Panne auf diese Art? */
+export const stoert = ({ pannen }: Pick<Welt, 'pannen'>, wie: Stoerung): boolean => pannen.some((p) => STOERT[p.spiel] === wie);
+/** So lange dauert diese Pause der Hand, wenn gerade etwas an ihr klebt oder kitzelt. */
+export const pause = (welt: Welt, sekunden: number): number => sekunden * (stoert(welt, 'zaeh') ? PANNE.zaeh : 1);
 
 /** Kann die Hand gerade etwas Neues anfangen? Die Pausen prüft jeder selbst. */
-export function handFrei(welt: Welt): boolean {
-  const a = welt.alien;
-  return !a.traegt && !a.anlauf && !a.klopft;
+export function handFrei({ alien: a }: Pick<Welt, 'alien'>): boolean {
+  return !a.traegt && !a.anlauf && !a.haelt && !a.flitzer && !a.waffe && !a.schlag && !a.kreatur;
 }
 
-// ---------------------------------------------------------------- Bewegung
+/** Darin verheddert sie sich: Hecken, Efeu und Holzstoß im Garten und das Spalier im Wildgarten. */
+const RANKEN = [...HINDERNISSE, ...WILDTEILE].filter((h) => h.griffig);
+const abstand = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
-/**
- * Ein Takt der Hand: Sie beschleunigt und bremst mit ALIEN.handKraft, wird nie schneller als ALIEN.handTempo und kommt genau
- * auf dem Ziel zur Ruhe, statt darüber hinauszuschwingen.
- */
-export function handSchritt(ort: Punkt, v: Punkt, ziel: Punkt, dt: number): { ort: Punkt; v: Punkt } {
-  const kraft = ALIEN.handKraft, dx = ziel.x - ort.x, dz = ziel.z - ort.z, d = Math.hypot(dx, dz);
-  if (d < 2e-3 && Math.hypot(v.x, v.z) <= kraft * dt) return { ort: { x: ziel.x, z: ziel.z }, v: { x: 0, z: 0 } };
-  // Größtes Tempo, bei dem dieser Takt samt Bremsweg noch bis zum Ziel reicht: v·dt + v²/2a = d.
-  const soll = Math.min(ALIEN.handTempo, kraft * (Math.sqrt(dt * dt + (2 * d) / kraft) - dt)), f = d > 0 ? soll / d : 0;
-  const ax = dx * f - v.x, az = dz * f - v.z, a = Math.hypot(ax, az), g = a > kraft * dt ? (kraft * dt) / a : 1;
-  const neu = { x: v.x + ax * g, z: v.z + az * g };
-  return { ort: { x: ort.x + neu.x * dt, z: ort.z + neu.z * dt }, v: neu };
+/** Lässt die Hand jetzt los, was sie hält? Einen Menschen über dem Schuhkarton von allein, sonst dort, wohin getippt wurde. */
+export function laesstLos({ alien: a, zeit }: Welt): boolean {
+  if (a.traegt && bisKarton(a.hand) === 0) return true;
+  return a.ablage !== null && (abstand(a.ablage, a.hand) <= ALIEN.ablegen || zeit - a.ablage.seit >= ALIEN.ablageFrist);
 }
-
-/** Feiner als die Wand, sonst übersähe die Hand sie. */
-const SCHRITTWEITE = WAND.dicke / 2;
-const flaechenHoehe = (p: Punkt): number => obersteFlaeche(p.x, p.z)?.y ?? 0;
 
 // ---------------------------------------------------------------- Was die Hand bekommt
 
-/** Bekommt eine Hand, die an der Stelle `p` zugreift, diese Figur in der Höhe? */
-const reichtHinauf = (f: Pick<Mensch, 'y' | 'hochzug'>, p: Punkt): boolean =>
-  f.hochzug !== null || griffHoehen(p.x, p.z).some((h) => Math.abs(f.y - h) <= ALIEN.griffHoehe + EPS);
-/**
- * Kommt ein Griff an der Stelle `p` überhaupt für diese Figur in Frage? Durch eine Wand nicht. Eine Figur, die das Alien nicht sieht,
- * darf auch das Zielen nicht verraten; deshalb fragen Zielen und Zupacken dasselbe.
- */
-const greifbar = (welt: Welt, f: Mensch, p: Punkt): boolean =>
-  f.ort === 'haus' && f.imGlas === null && !wirdGefuehrt(f) && !f.verdeckt && welt.zeit >= f.unangreifbarBis && raumBei(f.x, f.z) !== null && raumBei(f.x, f.z) === raumBei(p.x, p.z);
+/** Wer sich versteckt, den darf auch das Zielen nicht verraten; deshalb fragen Zielen und Zupacken dasselbe. In den Gang unter der dicken Hecke und in den hohlen Baum passt keine Hand. */
+const greifbar = (welt: Welt, f: Mensch): boolean =>
+  f.ort === 'haus' && !imKarton(f) && !hinterGlas(f) && !unerreichbar(f) && !f.verdeckt && !unerreicht(f) && !ausserReichweite(f) && welt.zeit >= f.unangreifbarBis;
 
-/** Wohin der Griff geht: Trifft der Finger nur knapp daneben, ist der nächste Mensch gemeint. Unter dessen Platte kommt die Hand nur, wenn er aufgescheucht ist. */
-function gemeint(welt: Welt, p: Punkt): Mensch | null {
-  let bester: Mensch | null = null, weite: number = ALIEN.umkreis;
+/** Der nächste greifbare Mensch, dessen Mitte höchstens `weite` von `p` weg ist. */
+function naechster(welt: Welt, p: Punkt, weite: number, passt: (f: Mensch) => boolean = () => true): Mensch | null {
+  let bester: Mensch | null = null;
   for (const f of welt.menschen) {
-    const abstand = Math.max(0, Math.hypot(f.x - p.x, f.z - p.z) - MENSCH.radius);
-    if (abstand > weite || !greifbar(welt, f, p) || !(aufgescheucht(welt, f) || reichtHinauf(f, f))) continue;
+    const d = abstand(f, p);
+    if (d > weite || !greifbar(welt, f) || !freieSicht(p, f) || !passt(f)) continue;
     bester = f;
-    weite = abstand;
+    weite = d;
   }
   return bester;
 }
-/** Klopfen macht die Platte darüber für kurze Zeit wertlos: Die Hand greift dann auch darunter. */
-const aufgescheucht = (welt: Welt, f: Mensch): boolean => welt.zeit < f.aufgescheuchtBis;
+
+/** Seine Kreatur, wenn sie draußen ist, es sie hier sieht und sie höchstens `weite` von `p` weg ist. */
+const kreaturBei = (welt: Welt, p: Punkt, weite: number): Kreatur | null => (kreaturGreifbar(welt) && abstand(welt.kreatur, p) <= weite && siehtStelle(welt, welt.kreatur) && freieSicht(p, welt.kreatur) ? welt.kreatur : null);
 
 // ---------------------------------------------------------------- Regelteil
 
 export const alienHand: RegelteilFabrik = () => {
   let v: Punkt = { x: 0, z: 0 };
   let vHoch = 0;
-  let drueckte = false;
-  /** Der Finger drückt, aber die Hand ist noch unterwegs oder hat Pause. */
-  let wartet = false;
   let gehoert = 0;
+  /** Der Gemeinte stand beim Tippen schon im Kreis. */
+  let bleibt = false;
 
-  function bewegen(welt: Welt, dt: number): void {
-    const a = welt.alien;
-    // Im Anlauf bleibt sie an der Stelle: Wer sieht, wohin sie greift, kann sich darauf verlassen.
-    const ziel = a.anlauf ?? a.klopft ?? a.handZiel, s = handSchritt(a.hand, v, ziel, dt);
-    // Sie steigt vor der Kante, nicht erst darüber.
-    const weg = Math.hypot(ziel.x - s.ort.x, ziel.z - s.ort.z), weit = Math.min(weg, ALIEN.handTempo * ALIEN.voraus);
-    let hoehe = flaechenHoehe(s.ort);
-    for (let d = SCHRITTWEITE; d < weit + SCHRITTWEITE; d += SCHRITTWEITE) {
-      const t = Math.min(d, weit) / (weg || 1);
-      hoehe = Math.max(hoehe, flaechenHoehe({ x: s.ort.x + (ziel.x - s.ort.x) * t, z: s.ort.z + (ziel.z - s.ort.z) * t }));
-    }
-    const h = handSchritt({ x: a.hand.y, z: 0 }, { x: vHoch, z: 0 }, { x: hoehe + ALIEN.schweben, z: 0 }, dt);
-    vHoch = h.v.x;
-    // Ist sie noch zu tief, wartet sie an der Kante, bis sie darüber hinwegkommt.
-    const frei = h.ort.x >= flaechenHoehe(s.ort) + ALIEN.luft;
-    v = frei ? s.v : { x: 0, z: 0 };
-    a.hand = { x: frei ? s.ort.x : a.hand.x, y: h.ort.x, z: frei ? s.ort.z : a.hand.z };
+  /** Die Stelle, zu der sie gerade will. */
+  const zielVon = ({ alien: a }: Welt): Punkt => a.schlag ?? a.anlauf ?? a.griff ?? a.ablage ?? a.handZiel;
+
+  /** So hoch ist der, den sie meint, sonst der Nächste, den sie um sich sieht: Steht er auf dem Tisch, geht sie darüber. Ohne beides sucht sie darunter. Was sie trägt, trägt sie über den Tisch, wenn es von dort kommt. */
+  function suchhoehe(welt: Welt): number {
+    const a = welt.alien, meint = a.anlauf ?? a.griff;
+    if (a.traegt) return a.hand.y - ALIEN.luft;
+    const f = (meint && zuFassen(welt, meint)) ?? (a.haelt || a.flitzer || a.waffe ? null : naechster(welt, a.hand, ALIEN.umschau, (m) => siehtMensch(welt, m)));
+    const tier = !f && a.griff?.kreatur && kreaturGreifbar(welt) ? welt.kreatur : null;
+    return Math.max(0, f?.y ?? tier?.y ?? 0);
   }
 
-  function beginneAnlauf(k: Kontext): void {
-    const { welt } = k, a = welt.alien, f = gemeint(welt, a.handZiel), { x, z } = f ?? a.handZiel;
-    // Der Schatten liegt auf der Fläche, auf der das Ziel steht.
-    const y = f ? Math.max(0, f.y) : griffHoehen(x, z)[0]!;
-    // Am besetzten Glas lauern soll sich nicht lohnen.
-    const lauert = welt.glaeser.some((g) => g.insassen.length > 0 && Math.hypot(g.x - x, g.z - z) < ALIEN.lauerNaehe);
-    a.anlauf = { x, y, z, seit: welt.zeit, dauer: lauert ? ALIEN.anlaufLauern : ALIEN.anlauf };
+  /** Wie sie sich bewegt, steht in handlauf.ts: Dieselbe Rechnung führt sie auf dem Gerät des Alien voraus. */
+  function bewegen({ welt, fest }: Kontext, dt: number): void {
+    const a = welt.alien, meint = a.anlauf ?? a.griff;
+    const n = handTakt({ ort: a.hand, v, hoch: vHoch }, {
+      ziel: zielVon(welt), eilt: meint !== null, langsam: stoert(welt, 'langsam'), last: a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : a.flitzer ? FLITZER.hoehe : null, bewaffnet: a.waffe !== null,
+      sucht: suchhoehe(welt), meint: meint?.mensch != null,
+    }, fest, dt);
+    a.hand = n.ort; v = n.v; vHoch = n.hoch;
+  }
+
+  function beginneAnlauf(k: Kontext, g: Griff): void {
+    const { welt } = k, a = welt.alien, f = zuFassen(welt, g) ?? (g.kreatur ? kreaturBei(welt, a.hand, ALIEN.griffWeite) : null), auto = f ? null : flitzerBei(welt, g, FLITZER.radius + DINGWERTE.umkreis), waffe = f || auto ? null : waffeBei(welt, g, WAFFE.umkreis), ding = f || auto || waffe ? null : dingUnter(g.x, g.z, welt.dinge, DINGWERTE.umkreis);
+    // Ist der Gemeinte eben unter einen Topf geschlüpft, nimmt sie den Topf.
+    const { x, z } = f ? a.hand : auto ?? waffe ?? ding ?? g;
+    // Der Kreis liegt auf der Fläche, auf der das Ziel steht.
+    const y = f ? Math.max(0, f.y) : auto ? auto.y : Math.max(0, flaechenHoehe({ x, z }, k.fest, suchhoehe(welt)));
+    a.griff = null;
+    a.anlauf = { x, y, z, seit: welt.zeit, dauer: ding || auto || waffe ? DINGWERTE.anlauf : f && 'klettert' in f && f.klettert ? ALIEN.anlaufKlettern : ALIEN.anlauf, ding: ding?.nr ?? null, mensch: f && 'id' in f ? f.id : null };
     k.melde({ art: 'griffAnlauf', dauer: a.anlauf.dauer, x, y, z });
   }
 
-  function zupacken(k: Kontext, p: Punkt3): void {
+  /** Wen dieser Griff meint, solange er noch zu sehen ist. */
+  function zuFassen(welt: Welt, { mensch }: Pick<Griff, 'mensch'>): Mensch | null {
+    const f = mensch === null ? undefined : menschVon(welt, mensch);
+    return f && greifbar(welt, f) && siehtMensch(welt, f) ? f : null;
+  }
+
+  function zupacken(k: Kontext, p: NonNullable<Alien['anlauf']>): void {
     const { welt } = k, a = welt.alien;
     a.anlauf = null;
-    let mensch: Mensch | null = null, weite: number = ALIEN.griffWeite + EPS;
-    for (const f of welt.menschen) {
-      const d = Math.hypot(f.x - p.x, f.z - p.z);
-      if (d > weite || !greifbar(welt, f, p) || !(aufgescheucht(welt, f) || reichtHinauf(f, p))) continue;
-      mensch = f;
-      weite = d;
+    if (p.ding !== null) {
+      // Es kann inzwischen weggeflogen oder zertrümmert sein.
+      if (welt.dinge[p.ding]!.lage === 'steht') (dingweise(p.ding) === 'heben' ? hebe : wehe)(k, p.ding);
+      return;
     }
+    const mensch = naechster(welt, p, ALIEN.griffWeite + EPS, (f) => Math.abs(Math.max(0, f.y) - p.y) <= ALIEN.griffHoehe && (!f.ritt || abstand(f, p) <= RITT.genau));
     if (mensch) {
+      const faehrt = mensch.fahrt !== null;
       loesen(mensch);
+      mensch.liegt = 0;
+      mensch.aufrappeln = null;
       mensch.zustand = 'zappelt';
       a.traegt = { id: mensch.id, seit: welt.zeit };
       k.melde({ art: 'gegriffen', mensch: mensch.id, x: mensch.x, y: mensch.y, z: mensch.z });
+      // Draußen zieht sie ihn vom Sitz, und das Auto rollt aus: Dort soll es stehen bleiben, damit es der Nächste nehmen kann.
+      if (faehrt && drinnen(mensch)) nimmFlitzer(k, mensch);
       return;
     }
-    a.griffPause = ALIEN.fehlgriffPause;
-    a.fehlgriffBis = welt.zeit + ALIEN.fehlgriffPause;
-    k.melde({ art: 'fehlgriff', x: p.x, y: p.y, z: p.z });
+    const tier = kreaturBei(welt, p, ALIEN.griffWeite + EPS);
+    if (tier && ((tier.reiter === null && tier.y < 1) || Math.abs(tier.y - p.y) <= ALIEN.griffHoehe)) {
+      const reiter = tier.reiter === null ? undefined : menschVon(welt, tier.reiter);
+      if (reiter) { const l = abstand(reiter, p); wirfAb(k, reiter, l > 0.1 ? { x: (reiter.x - p.x) / l, z: (reiter.z - p.z) / l } : { x: Math.sin(reiter.winkel), z: Math.cos(reiter.winkel) }); }
+      tier.reiter = null;
+      a.kreatur = { seit: welt.zeit };
+      Object.assign(tier, { lage: 'hand', seit: welt.zeit, tempo: 0, flitzt: false });
+      k.melde({ art: 'kreaturGefangen', x: tier.x, y: tier.y, z: tier.z });
+      return;
+    }
+    const auto = flitzerBei(welt, p, ALIEN.griffWeite + EPS);
+    if (auto && Math.abs(auto.y - p.y) <= ALIEN.griffHoehe) { nimmFlitzer(k, null); return; }
+    // Hat inzwischen die andere Hand sie genommen, greift diese ins Leere.
+    const waffe = p.mensch === null ? waffeBei(welt, p, WAFFE.umkreis) : null;
+    if (waffe) { nimmWaffe(k, waffe); return; }
+    // Ins Laub gegriffen: Wer darin steckt, ist danach eine Weile zu sehen (pflanze.ts). Auch, wenn er ihr eben erst hinein entwischt ist.
+    if (schuettle(k, p)) { a.griffPause = pause(welt, PFLANZE.griffPause); return; }
+    // Auf den Knopf für das Dach getippt. Hat sie dort jemanden gemeint und verfehlt, ist es ein Fehlgriff wie überall.
+    if (p.mensch === null && abstand(p, DACHPULT) <= DACH.hand + EPS) {
+      a.griffPause = pause(welt, DACH.griffPause);
+      drueckeDach(k, null);
+      return;
+    }
+    const ranken = p.mensch !== null && RANKEN.some((h) => kreisGegen(p.x, p.z, MENSCH.radius + ALIEN.griffWeite, h) !== null), dauer = ranken ? ALIEN.rankenPause : ALIEN.fehlgriffPause;
+    a.griffPause = pause(welt, dauer);
+    a.fehlgriffBis = welt.zeit + dauer;
+    k.melde({ art: 'fehlgriff', ranken, x: p.x, y: p.y, z: p.z });
   }
 
   return {
@@ -144,32 +194,47 @@ export const alienHand: RegelteilFabrik = () => {
     start(k: Kontext): void { gehoert = k.letztesEreignis; },
     schritt(k: Kontext, dt: number): void {
       const { welt } = k, a = welt.alien;
-      bewegen(welt, dt);
+      // Dem Gemeinten hinterher, solange er zu sehen ist; danach dorthin, wo er zuletzt war.
+      if (a.griff && !bleibt) { const f = zuFassen(welt, a.griff) ?? (a.griff.kreatur && kreaturGreifbar(welt) && siehtStelle(welt, welt.kreatur) ? welt.kreatur : null); if (f) { a.griff.x = f.x; a.griff.z = f.z; } }
+      bewegen(k, dt);
       a.griffPause = zaehle(a.griffPause, dt);
       // fangen.ts und pflicht.ts lassen los, wenn die Hand für diesen Takt schon dran war; die Pause zählt ab dem Entwischen.
       // Nicht, solange es weg ist: Die Pause wäre bis zur Rückkehr um und verriete bis dahin nur, dass jemand frei ist.
-      for (const e of k.ereignisseSeit(gehoert)) if (e.art === 'entwischt' && !istWeg(welt)) a.griffPause = Math.max(a.griffPause, zaehle(e.um + ALIEN.entwischtPause - welt.zeit, 0));
+      for (const e of k.ereignisseSeit(gehoert)) if (e.art === 'entwischt' && !istWeg(welt)) a.griffPause = Math.max(a.griffPause, zaehle(e.um + pause(welt, ALIEN.entwischtPause) - welt.zeit, 0));
       gehoert = k.letztesEreignis;
-      if (a.greift !== drueckte) wartet = a.greift;
-      drueckte = a.greift;
-      if (!a.greift) {
-        if (!a.anlauf) return;
-        a.griffPause = Math.max(a.griffPause, a.anlauf.seit + a.anlauf.dauer - welt.zeit);
-        a.anlauf = null;
-        return;
-      }
+      // Muss sie erst noch warten, ist er bis dahin längst woanders.
+      if (a.griffPause > 0) bleibt = false;
+      if (a.haelt && (a.griff || laesstLos(welt))) stelleAb(k);
+      // Mit jemandem darin lässt sie erst den los (fangen.ts), im Takt danach das Auto.
+      if (a.flitzer && !a.traegt && (a.griff || laesstLos(welt))) lassFlitzer(k);
+      if (a.waffe && (a.griff || laesstLos(welt))) lassWaffe(k);
+      if (!a.traegt && !a.haelt && !a.flitzer && !a.waffe) a.ablage = null;
       if (a.anlauf) {
         if (istUm(welt, a.anlauf.seit, a.anlauf.dauer)) zupacken(k, a.anlauf);
         return;
       }
-      const { x, z } = a.handZiel;
-      if (!wartet || a.griffPause > 0 || !handFrei(welt) || Math.hypot(x - a.hand.x, z - a.hand.z) > ALIEN.angekommen) return;
-      // Draußen gibt es nichts zu greifen.
-      if (raumBei(x, z) === null) return;
-      wartet = false;
-      beginneAnlauf(k);
+      if (!a.griff) return;
+      if (istUm(welt, a.griff.seit, ALIEN.griffFrist)) { a.griff = null; return; }
+      if (a.griffPause > 0 || !handFrei(welt) || abstand(a.griff, a.hand) > ALIEN.angekommen) return;
+      beginneAnlauf(k, a.griff);
     },
-    handeln(_k: Kontext, _sitz: number, _aktion: Aktion): boolean { return false; },
+    handeln({ welt }: Kontext, _sitz: number, aktion: Aktion): boolean {
+      if (aktion.art !== 'greifen') return false;
+      // Auf einen Schrank oder neben das Haus getippt: Gemeint ist die nächste Stelle, an die sie kommt. Sonst wartete sie davor.
+      const a = welt.alien, { x, z } = amHohenVorbei(aktion), seit = welt.zeit;
+      // Ausgeholt ist ausgeholt: Bis die Faust unten ist, zählt kein neuer Griff. Im Anlauf auch nicht, sonst flackerte bei hektischem Tippen ein Schatten nach dem anderen.
+      if (a.schlag || a.anlauf) return false;
+      const f = a.traegt ? null : naechster(welt, { x, z }, ALIEN.griffWeite, (m) => siehtMensch(welt, m)), mensch = f?.id ?? null, tier = a.traegt || f ? null : kreaturBei(welt, { x, z }, ALIEN.griffWeite);
+      // Mit einem Tisch in der Hand auf den getippt, der darunter saß: Dann stellt sie ihn an Ort und Stelle ab und greift nach ihm, sobald sie darf.
+      if (a.traegt || ((a.haelt || a.flitzer || a.waffe) && mensch === null && !tier)) a.ablage = { ...(a.haelt || a.flitzer ? imHaus({ x, z }) : { x, z }), seit };
+      else {
+        // Was das Alien beim Tippen im Kreis sieht, gilt: Er bleibt liegen, wo er ist. Liefe sie ihm noch nach, käme vom Rand niemand mehr davon.
+        bleibt = f !== null && a.griffPause === 0 && abstand(f, a.hand) <= ALIEN.griffWeite;
+        a.griff = { ...(bleibt ? { x: a.hand.x, z: a.hand.z } : { x, z }), seit, mensch, ...(tier ? { kreatur: true } : {}) };
+      }
+      a.handZiel = { x, z };
+      return true;
+    },
     // Alles, was man von der Hand sieht, steht schon in sicht.ts.
     sicht(_k: Kontext): Teilsicht | null { return null; },
   };

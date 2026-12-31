@@ -160,7 +160,7 @@ test('Schuhkarton als Gruppenwahl: Die Gruppe bleibt nicht auf Golf stehen, und 
   assert.deepEqual(beiBert.gruppe?.ausflug, los.ausflug, 'Bert bekommt denselben Start');
 });
 
-test('Schuhkarton hat vier Plätze: zu fünft lehnt der Server ihn ab, statt einen vor der Tür zu lassen', async (t) => {
+test('Schuhkarton hat acht Plätze: zu neunt lehnt der Server ihn ab, statt einen vor der Tür zu lassen', async (t) => {
   const a = await setup();
   t.after(() => a.close());
   const { code } = (await a.rufe(a.anna, 'POST', '/api/gruppe/code')).json() as { code: string };
@@ -170,9 +170,9 @@ test('Schuhkarton hat vier Plätze: zu fünft lehnt der Server ihn ab, statt ein
     const token = await createSession(a.ctx.auth, accountId);
     assert.equal((await a.rufe({ kopf: { authorization: `Bearer ${token}` } }, 'POST', `/api/gruppe/beitreten/${code}`)).statusCode, 200);
   };
-  await dazu('Dora');
+  for (const name of ['Dora', 'Emil', 'Fred', 'Gina', 'Hugo']) await dazu(name);
   assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' })).statusCode, 200);
-  await dazu('Emil');
+  await dazu('Ina');
   const los = await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton', los: true });
   assert.equal(los.statusCode, 400);
   assert.match(los.body, /gruppeZuGross/);

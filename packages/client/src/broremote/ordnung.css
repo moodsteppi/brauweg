@@ -419,57 +419,117 @@
   }
 }
 /* Flaches Querformat: Der Knopf zum Weitermachen lag unter dem Rand der Tafel, wer das Rollen nicht bemerkte, saß fest.
-   Hier rollt nur die Rangliste, Kopf und Knöpfe bleiben stehen. */
+   Hier rollt nur die Rangliste, Kopf und Knöpfe bleiben stehen. Gilt für BroTanks, Building Battle und BroTanks allein
+   (.bt-solo): Das läuft ohne br-gastgeber-spiel, :is() hält beide Wege auf derselben Gewichtung. */
 @media (orientation: landscape) and (max-height: 640px) {
-  .br-ordnung.br-gastgeber-spiel .bt-arena > .bt-ergebnis {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-arena > .bb-ergebnis {
     display: flex;
     flex-direction: column;
     padding: 10px 18px;
   }
-  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > :not(ol) {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis > :not(ol) {
     flex: none;
   }
-  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > .br-kicker {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis > .br-kicker {
     margin: 0;
     font-size: 10px;
     line-height: 1.4;
   }
-  .br-ordnung.br-gastgeber-spiel .bt-ergebnis h3 {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis h3 {
     margin: 0;
     font-size: 14px;
     line-height: 1.3;
   }
-  .br-ordnung.br-gastgeber-spiel .bt-arena > .bt-ergebnis h2 {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-arena > .bb-ergebnis h2 {
     margin: 0;
     font-size: 22px;
   }
-  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > p {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis > p {
     margin: 0;
     font-size: 13px;
     line-height: 1.4;
   }
-  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > ol {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis > ol {
     flex: 0 1 auto;
     min-height: 0;
     width: 100%;
     margin: 4px auto 0;
     overflow-y: auto;
   }
-  .br-ordnung.br-gastgeber-spiel .bt-ergebnis li {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis li {
     padding: 4px 0;
     font-size: 14px;
   }
   /* Nebeneinander: Zwei Knöpfe übereinander ließen der Rangliste nur eine Zeile. */
-  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > .bt-knoepfe {
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis > .bt-knoepfe {
     display: flex;
     gap: 12px;
     width: 100%;
     margin: 8px auto 0;
   }
-  .br-ordnung.br-gastgeber-spiel .bt-ergebnis > .bt-knoepfe > button {
+  /* Geteilt durch den PC-Zoom: Der verkleinert flache Fenster auf 0,7, aus 46 px würden sonst 32. */
+  .br-ordnung:is(.br-gastgeber-spiel, :has(.bt-solo)) .bb-ergebnis > .bt-knoepfe > button {
     flex: 1;
-    min-height: 46px;
+    min-height: calc(46px / min(1, var(--pc-zoom, 1)));
     padding-block: 6px;
+  }
+  /* Building Battle hat nur einen Knopf, ohne Reihe darum. */
+  .br-ordnung.br-gastgeber-spiel .bb-arena:not(.bt-arena) > .bb-ergebnis > .br-knopf {
+    min-height: calc(46px / min(1, var(--pc-zoom, 1)));
+    margin-top: 8px;
+    padding-block: 6px;
+  }
+  /* BroTanks allein: Die Seite rollt, weil unter der Bühne noch Wertung und Steuerung stehen. Wer am Rundenende bei der
+     Steuerung steht, sähe eine Tafel im Fluss nie; sie klebt deshalb am Fenster, und die Seite macht rechts Platz. */
+  .br-ordnung .bt-solo:has(.bt-ergebnis) {
+    --bt-tafel: clamp(270px, 38vw, 420px);
+    padding-right: calc(var(--bt-tafel) + 24px);
+  }
+  .br-ordnung .bt-solo .bt-arena > .bt-ergebnis {
+    position: fixed;
+    top: 12px;
+    right: calc(12px + env(safe-area-inset-right));
+    z-index: 10;
+    box-sizing: border-box;
+    width: var(--bt-tafel);
+    max-height: calc(100dvh - 24px);
+    border: 1px solid #6b7e96;
+    border-radius: 20px;
+  }
+  /* Schmale Spalte: Passen zwei Knöpfe nicht nebeneinander, rutscht der zweite darunter, statt die Schrift zu brechen. */
+  .br-ordnung .bt-solo .bt-ergebnis > .bt-knoepfe {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  .br-ordnung .bt-solo .bt-ergebnis > .bt-knoepfe > button {
+    flex: 1 0 auto;
+  }
+}
+/* Ab 900 px schweben Kopfzeile, Waffe und Zugleiste über dem Himmel. Neben der Tafel ist die Bühne im flachen Fenster
+   aber nur gut halb so breit, da verdeckten sie die Insel. Die Zugleiste bleibt: Seriensiege und Teams stehen nur dort.
+   Sie rückt unter die Bühne, zwei Karten je Reihe, damit „Ausgeschieden“ hineinpasst. Die Waffe gehört zu einem Zug, den es
+   nicht mehr gibt. */
+@media (orientation: landscape) and (max-height: 640px) and (min-width: 900px) {
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) {
+    display: flex;
+    flex-direction: column;
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) > * {
+    flex: none;
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) > .bt-arena-hud {
+    display: contents;
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) .bt-buehnenwaffe {
+    display: none;
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) .bt-zugleiste {
+    order: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .br-ordnung .bt-solo .bt-arena:has(> .bt-ergebnis) > .bb-abschluss {
+    order: 2;
   }
 }
 /* Am Handy frisst die große Überschrift sonst die halbe Tafel. Der Vorrat ist nach dem Ende bedeutungslos,

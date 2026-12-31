@@ -8,7 +8,7 @@ import { performance } from 'node:perf_hooks';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { SpielArt } from '../src/jagd/typen.js';
 import { DT } from '../src/jagd/werte.js';
-import { runde } from './jagd-hilfe.js';
+import { repariere, runde } from './jagd-hilfe.js';
 import { SPIELE, spieler, stufe } from './jagd-spiele-hilfe.js';
 
 const anzahl = Number(process.argv[2] ?? 200);
@@ -20,30 +20,33 @@ const kurz = (l: number[]): string => {
 
 for (const [teil, name, tempoFuer] of [['gespielt', 'gespielt, Tempo 0,7 bis 1,3', (i: number) => 0.7 + ((i * 7) % 61) / 100], ['niemand', 'niemand spielt', () => null]] as const) {
   if (nurTeil && nurTeil !== teil) continue;
-  const rufe: number[] = [], imSpiel: number[] = [], blind: number[] = [], summe: number[] = [];
+  const oft: number[] = [], imSpiel: number[] = [], blind: number[] = [], summe: number[] = [];
   const je = new Map<SpielArt, number[]>(SPIELE.map((s) => [s, []]));
   for (let i = 0; i < anzahl; i++) {
+    // Beim Anpfiff ist es schon weg und bleibt es mindestens WEG.vorsprung lang. Danach geht es zu jeder Panne sofort.
     const r = runde(((i % 3) + 1) as 1 | 2 | 3, 1000 + i), tempo = tempoFuer(i), spiele = tempo === null ? null : spieler(r, { tempo, leitung: 2 });
-    let n = 0, blindSeit = 0, wegSeit = 0, blindSumme = 0, vorher = stufe(r), spiel: SpielArt = 'kessel';
+    let n = 0, blindSeit = 0, wegSeit = 0, blindSumme = 0, vorher = stufe(r), spiel: SpielArt = r.welt.alien.pflicht!.spiel;
     while (!r.vorbei) {
       r.schritt();
-      const p = r.welt.alien.pflicht;
+      const p = r.welt.alien.pflicht, [panne] = r.welt.pannen;
+      // Es ist immer schon dort: Gemessen wird das Spiel, nicht der Weg.
+      if (!p && panne) repariere(r, panne.spiel);
       if (p && spiele) spiele();
       const jetzt = stufe(r);
       if (jetzt !== vorher) {
         const { zeit } = r.welt;
-        if (jetzt === 'ruf') { n++; spiel = p!.spiel; }
-        if (jetzt === 'geht') blindSeit = zeit;
+        // Wartet schon die nächste Panne, folgt auf „kommt“ im selben Takt wieder „geht“.
+        if (vorher === 'kommt') { blind.push(zeit - blindSeit); blindSumme += zeit - blindSeit; }
+        if (jetzt === 'geht') { n++; spiel = r.welt.alien.pflicht!.spiel; blindSeit = zeit; }
         if (jetzt === 'weg') wegSeit = zeit;
         if (jetzt === 'kommt') { imSpiel.push(zeit - wegSeit); je.get(spiel)!.push(zeit - wegSeit); }
-        if (jetzt === null) { blind.push(zeit - blindSeit); blindSumme += zeit - blindSeit; }
         vorher = jetzt;
       }
     }
-    rufe.push(n); summe.push(blindSumme);
+    oft.push(n); summe.push(blindSumme);
   }
   console.log(`\n${anzahl} Runden, ${name}`);
-  console.log(`  Rufe je Runde:              ${kurz(rufe)}`);
+  console.log(`  So oft weg je Runde:        ${kurz(oft)}`);
   console.log(`  Stufe weg (s):              ${kurz(imSpiel)}`);
   console.log(`  ohne Sicht je Mal (s):      ${kurz(blind)}`);
   console.log(`  ohne Sicht je Runde (s):    ${kurz(summe)}`);

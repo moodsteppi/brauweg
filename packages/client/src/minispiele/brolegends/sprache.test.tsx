@@ -36,7 +36,7 @@ import { Auswahl } from './Auswahl';
 import { Endbild, Ladebild } from './Bildschirme';
 import { Gast } from './funk';
 import { type Element, ELEMENT_REIHE } from './kern/elemente';
-import { ZUSTAND_REIHE } from './kern/faehigkeiten';
+import { ZUSTAENDE, ZUSTAND_REIHE } from './kern/faehigkeiten';
 import { BUESCHE } from './kern/karte';
 import { gegenstandNr } from './kern/laden';
 import { E, type Held, type Welt, erzeugeWelt, lerne, startOrt } from './kern/welt';
@@ -626,6 +626,29 @@ it('die Ansage nach Shift + E nennt den Rang, den die Fähigkeit jetzt hat', asy
   expect(document.querySelector('[aria-live] p')?.textContent).toMatch(/: Rank 3$/);
 });
 
+// Auf kurzen Handys lässt die Karte zweier Gegner die Zustände weg und verweist auf die Übersicht.
+it('die Übersicht nennt die Zustände der anderen mit Restzeit, bei Gefallenen keine', async () => {
+  const d = duell(4);
+  const partner = d.w.helden.find((x) => x !== d.h && x.team === d.h.team)!;
+  const [steht, liegt] = d.w.helden.filter((x) => x.team !== d.h.team) as [Held, Held];
+  setzeZustand(d.h, 'betaeubt', 3);
+  setzeZustand(partner, 'schutzengel', 1.2);
+  setzeZustand(steht, 'betaeubt', 2.4);
+  setzeZustand(liegt, 'betaeubt', 2.4);
+  liegt.tot = true;
+  await zeige(uebersicht(d, false, false, -1));
+  const marken = (wer: Held): (string | null)[] => {
+    const zeile = [...document.querySelectorAll('article')].find((x) => x.querySelector('header b')?.textContent?.startsWith(wer.name));
+    if (!zeile) throw new Error(`Keine Zeile für ${wer.name}`);
+    return [...zeile.querySelectorAll('em')].map((x) => x.textContent);
+  };
+  expect(marken(steht)).toEqual([`${ZUSTAENDE.betaeubt.wort} 3`]);
+  expect(marken(partner)).toEqual([`${ZUSTAENDE.schutzengel.wort} 2`]);
+  expect(marken(liegt)).toEqual([]);
+  // Die eigenen stehen schon im Heldenblatt.
+  expect(marken(d.h)).toEqual([]);
+});
+
 it('das Plus am Knopf nennt den neuen Rang wie Shift + E, und es tippt nur einmal', async () => {
   setzeSprachwahl('en');
   const { w, h } = duell();
@@ -655,4 +678,23 @@ it('eins heißt Einzahl: Kills, Tode, Sekunden und Waren', () => {
   expect(zeilen()).toEqual(['1 Kill', '2 Kills', '1 Tod', '2 Tode', 'Noch 1 Sekunde', 'Noch 2 Sekunden', '1 Stück', '2 Stück']);
   setzeSprachwahl('en');
   expect(zeilen()).toEqual(['1 kill', '2 kills', '1 death', '2 deaths', '1 second left', '2 seconds left', '1 item', '2 items']);
+});
+
+describe('Marken über den eigenen Leben', () => {
+  // Kurze Handys kappen die Liste von hinten. „Versteckt" hat keine zweite Anzeige und war deshalb unbemerkt weg.
+  it('„Versteckt" steht zuerst, der Elementzähler zuletzt', async () => {
+    const { w, h } = duell();
+    const busch = BUESCHE[0]!;
+    Object.assign(h, { x: busch.x, z: busch.z, yetiUhr: 48 });
+    w.gesehen[1]!.delete(h.id);
+    setzeZustand(h, 'brennt', 3.4);
+    await zeige(<Spiel w={w} />);
+    const reihe = [...document.querySelector('[class*=staerkung]')!.children].map((k) => k.textContent ?? '');
+    expect(reihe.length).toBeGreaterThanOrEqual(4);
+    expect(reihe[0]).toContain('Versteckt');
+    const brennt = reihe.findIndex((t) => t.includes('Brennt'));
+    expect(brennt).toBeGreaterThan(0);
+    expect(brennt).toBeLessThan(reihe.length - 1);
+    expect(document.querySelector('[class*=staerkung]')!.lastElementChild!.className).toContain('zaehler');
+  });
 });

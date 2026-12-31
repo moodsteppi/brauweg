@@ -38,6 +38,9 @@ export interface Lauf {
   ausgang: GainNode;
 }
 
+/** Die geladene Tonspur. `versatz` (s): Um so viel liegt alles darin später als geplant, denn je nach Browser stellt der Decoder etwas Stille voran. */
+export interface Spur { puffer: AudioBuffer; versatz: number }
+
 export interface Spielweise {
   gruppe: Gruppe;
   ziel: AudioNode;
@@ -47,6 +50,8 @@ export interface Spielweise {
   wichtig: number;
   /** -1 links bis 1 rechts. */
   seite?: number;
+  /** Woraus Aufnahmen kommen. Ohne sie bleibt ein Rezept mit Aufnahme stumm. */
+  spur?: Spur | null;
 }
 
 export class Pult {
@@ -66,7 +71,7 @@ export class Pult {
   private laeufe: Lauf[] = [];
 
   constructor(readonly ktx: BaseAudioContext, sicht: Sicht, private readonly zufall: Zufall) {
-    this.rauschen = this.weissesRauschen();
+    this.rauschen = weissesRauschen(ktx, zufall);
     this.haupt = ktx.createGain();
     this.toeneRegler = ktx.createGain();
     this.musikRegler = ktx.createGain();
@@ -99,7 +104,7 @@ export class Pult {
 
   /** Spielt ein Rezept. `null`, wenn kein Platz war. */
   spiele(rezept: Rezept, wie: Spielweise): Lauf | null {
-    if (rezept.length === 0 || wie.laut <= 0) return null;
+    if (rezept.length === 0 || wie.laut <= 0 || (!wie.spur && rezept.some((s) => s.stueck))) return null;
     const jetzt = this.ktx.currentTime;
     this.aufraeumen(jetzt);
     const um = this.platz(rezept, Math.max(wie.um, jetzt), jetzt, wie);
@@ -121,7 +126,7 @@ export class Pult {
     }
     ende.connect(wie.ziel);
 
-    const stuecke = rezept.map((s) => this.baue(s, um, ausgang));
+    const stuecke = rezept.map((s) => baueSchicht(this.ktx, s, um, ausgang, { rauschen: this.rauschen, zufall: this.zufall, spur: wie.spur }));
     const lauf: Lauf = { gruppe: wie.gruppe, wichtig: wie.wichtig, von: um, bis: um + laenge(rezept), stuecke, ausgang };
     this.laeufe.push(lauf);
     const letztes = stuecke.reduce((a, b) => (b.bis > a.bis ? b : a));
@@ -193,49 +198,6 @@ export class Pult {
 
   // -------------------------------------------------------------- Knoten bauen
 
-  private baue(s: Schicht, um: number, ziel: AudioNode): Stueck {
-    const k = this.ktx;
-    const von = um + s.ab;
-    const bis = von + s.dauer;
-    let quelle: AudioScheduledSourceNode;
-    if (s.quelle === 'rauschen') {
-      const q = k.createBufferSource();
-      q.buffer = this.rauschen;
-      q.loop = true;
-      q.start(von, this.zufall() * 1.5);
-      quelle = q;
-    } else {
-      const o = k.createOscillator();
-      o.type = s.quelle;
-      if (s.hoehe) fahre(o.frequency, s.hoehe, von);
-      o.start(von);
-      quelle = o;
-    }
-    quelle.stop(bis);
-    let kette: AudioNode = quelle;
-    if (s.filter) {
-      const f = k.createBiquadFilter();
-      f.type = s.filter.art;
-      f.Q.value = s.filter.q;
-      fahre(f.frequency, s.filter.bahn, von);
-      kette.connect(f);
-      kette = f;
-    }
-    const g = k.createGain();
-    huelle(g.gain, s, von);
-    kette.connect(g);
-    g.connect(ziel);
-    return { quelle, von, bis };
-  }
-
-  private weissesRauschen(): AudioBuffer {
-    const n = this.ktx.sampleRate;
-    const b = this.ktx.createBuffer(1, n * 2, n);
-    const d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i += 1) d[i] = this.zufall() * 2 - 1;
-    return b;
-  }
-
   /** Kurzer Nachklang aus abklingendem Rauschen, parallel zum direkten Weg. */
   private hall(von: AudioNode, sekunden: number, dumpf: number, anteil: number): void {
     const k = this.ktx;
@@ -301,6 +263,60 @@ export class Pult {
     zurueck.connect(kennlinie);
     kennlinie.connect(k.destination);
   }
+}
+
+/** Woraus eine Schicht ihr Rauschen, ihren Zufall und ihre Aufnahme nimmt. */
+export interface Vorrat { rauschen: AudioBuffer; zufall: Zufall; spur?: Spur | null }
+
+/** Zwei Sekunden weißes Rauschen; jede Schicht liest es von einer anderen Stelle an. */
+export function weissesRauschen(k: BaseAudioContext, zufall: Zufall): AudioBuffer {
+  const b = k.createBuffer(1, k.sampleRate * 2, k.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i += 1) d[i] = zufall() * 2 - 1;
+  return b;
+}
+
+/** Baut eine Schicht ab `um` und hängt sie an `ziel`. */
+export function baueSchicht(k: BaseAudioContext, s: Schicht, um: number, ziel: AudioNode, { rauschen, zufall, spur }: Vorrat): Stueck {
+  const von = um + s.ab;
+  const bis = von + s.dauer;
+  let quelle: AudioScheduledSourceNode;
+  if (s.quelle === 'aufnahme') {
+    const q = k.createBufferSource();
+    q.buffer = spur!.puffer;
+    q.playbackRate.value = s.tempo ?? 1;
+    if (s.schleife) { q.loop = true; q.loopStart = 0; q.loopEnd = s.schleife; }
+    q.start(von, Math.max(0, s.stueck![0] + spur!.versatz));
+    quelle = q;
+  } else if (s.quelle === 'rauschen') {
+    const q = k.createBufferSource();
+    q.buffer = rauschen;
+    q.loop = true;
+    q.start(von, zufall() * 1.5);
+    quelle = q;
+  } else {
+    const o = k.createOscillator();
+    o.type = s.quelle;
+    if (s.hoehe) fahre(o.frequency, s.hoehe, von);
+    o.start(von);
+    quelle = o;
+  }
+  // Eine Schleife endet erst, wenn jemand sie beendet.
+  if (Number.isFinite(bis)) quelle.stop(bis);
+  let kette: AudioNode = quelle;
+  if (s.filter) {
+    const f = k.createBiquadFilter();
+    f.type = s.filter.art;
+    f.Q.value = s.filter.q;
+    fahre(f.frequency, s.filter.bahn, von);
+    kette.connect(f);
+    kette = f;
+  }
+  const g = k.createGain();
+  huelle(g.gain, s, von);
+  kette.connect(g);
+  g.connect(ziel);
+  return { quelle, von, bis };
 }
 
 /** Bis 0,75 unverändert, darüber immer flacher bis 0,95. Eingaben über 1 bleiben bei 0,95 stehen. */

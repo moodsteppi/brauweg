@@ -7,6 +7,7 @@ import { t } from '../../i18n';
 import { tf, tn } from '../../i18n/einsetzen';
 import { ladeVor, spiele } from '../../klang';
 import { RegelBlattTisch, RegelKnopf } from '../../tisch-regeln/TischRegeln';
+import { useZuruecktaste } from '../../zuruecktaste';
 import { useTischwache } from '../partykiste/useTischwache';
 import { KartenBild, Pokal, Stand, teamName, vorzeichen } from './Brett';
 import {
@@ -37,6 +38,16 @@ export function TabroGeraet({ onZurueck }: { onZurueck: () => void }): React.JSX
   useEffect(() => { merke({ aufbau, lauf }); }, [aufbau, lauf]);
   const phase = lauf?.partie.phase;
   useTischwache({ aktiv: lauf !== null && phase !== 'ende', dranSchluessel: null });
+
+  /*
+   * Immer `true`: Bei `false` geht die Android-Hülle selbst im Verlauf zurück
+   * (MainActivity.kt) und wirft mitten im Zug auf den Anmeldeschirm.
+   */
+  useZuruecktaste(() => {
+    if (regeln) setRegeln(false);
+    else if (!lauf || (phase === 'ende' && !lauf.abschluss)) onZurueck();
+    return true;
+  });
 
   const v = lauf && sichtAmGeraet(lauf);
   const teams = (lauf?.aufbau ?? aufbau).teams;
@@ -178,8 +189,8 @@ const KLANG: Record<KartenArt, Parameters<typeof spiele>[0]> = { erraten: 'stich
 
 function Zug({ lauf, v, team, aendere }: Teil): React.JSX.Element {
   const rest = useRef(lauf.restMs);
-  /** Ein Doppeltipp soll nicht die nächste Karte treffen, die noch niemand gelesen hat. */
-  const letzterTipp = useRef(0);
+  /** Ein Doppeltipp soll nicht die nächste Karte treffen, die noch niemand gelesen hat — auch der auf „Los!" und „Weiterspielen" nicht, darum ab jetzt. */
+  const letzterTipp = useRef(Date.now());
   useEffect(() => {
     let vorher = Date.now();
     let sekunde = Math.ceil(rest.current / 1000);

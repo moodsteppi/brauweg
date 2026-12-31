@@ -1,7 +1,7 @@
 /**
  * Wie eine Sicht über die Leitung geht, ohne sie zu füllen.
  *
- * Eine volle Sicht wiegt rund 4 kB, 20-mal je Sekunde wären das 80 kB. Das meiste davon weiß das Gerät schon oder kann es
+ * Eine volle Sicht wiegt rund 8 kB, 20-mal je Sekunde wären das 160 kB. Das meiste davon weiß das Gerät schon oder kann es
  * ausrechnen. Beide Seiten halten deshalb dieselbe letzte Sicht und tun dasselbe:
  *
  *  1. `laufeWeiter`: was in einem Takt ohne Zutun passiert (Uhr, ablaufende Pausen);
@@ -19,7 +19,8 @@
  * Verborgenes bleibt verborgen: Gerechnet wird nur mit dem, was das Gerät in seiner gefilterten Sicht (sicht.ts) schon hat.
  */
 import type { Sicht } from './typen.js';
-import { DT, RUNDE } from './werte.js';
+import { uhrstand } from './uhr.js';
+import { DT } from './werte.js';
 
 /**
  * Eine Änderung als JSON: Zahl, Text, Wahrheitswert und null ersetzen. `[x]` ersetzt durch x (Liste oder Objekt). `{…}` ändert
@@ -74,19 +75,22 @@ function wende(alt: unknown, u: Aenderung): unknown {
 const ablaufend = (pause: number): number => Math.max(0, r3(pause - DT));
 
 function laufeWeiter(alt: Sicht): Sicht {
-  const zeit = r3(alt.zeit + DT), rest = Math.max(0, r3(alt.uhr.dauer - zeit)), phase = rest <= RUNDE.endspurt ? 'endspurt' : 'spiel';
+  const zeit = r3(alt.zeit + DT);
   const { eigen } = alt.alien;
   return {
-    ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, rest, phase }, ereignisse: [],
-    alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause), klopfPause: ablaufend(eigen.klopfPause) } } : alt.alien,
+    ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, ...uhrstand(alt.uhr, zeit) }, ereignisse: [],
+    alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause), schlagPause: ablaufend(eigen.schlagPause), horchPause: ablaufend(eigen.horchPause) } } : alt.alien,
   };
 }
 
 function leiteAb(s: Sicht): Sicht {
   const { figur, mensch } = s.ich;
   if (!figur) return s;
+  const { flitzer: fl } = s;
   return {
     ...s,
+    // Er macht seinem Fahrer alles nach.
+    flitzer: fl && figur.fahrt && fl.fahrer === mensch ? { ...fl, x: r3(figur.x), y: r3(figur.y), z: r3(figur.z), winkel: r3(figur.winkel), tempo: r3(figur.tempo) } : fl,
     menschen: s.menschen.map((m) => (m.id !== mensch ? m : {
       ...m, x: r3(figur.x), y: r3(figur.y), z: r3(figur.z), winkel: r3(figur.winkel), tempo: r3(figur.tempo), vy: r3(figur.vy),
       amBoden: figur.amBoden, zustand: figur.zustand, gang: figur.gang?.nr ?? null,
@@ -103,7 +107,8 @@ export class Sichtsender {
   nachricht(sicht: Sicht): string {
     const alt = this.da;
     // Eine eigene Fassung: Die Runde darf an ihrer weiterrechnen, ohne dass sich hier mitverschiebt, was das Gerät hat.
-    this.da = structuredClone(sicht);
+    // Nur die Abdrücke nicht: Die ändern sich nie, und dasselbe Objekt ist beim Vergleichen sofort gleich.
+    this.da = { ...structuredClone({ ...sicht, spuren: [] }), spuren: [...sicht.spuren] };
     if (!alt) return JSON.stringify({ t: 'sicht', voll: true, s: sicht });
     const s: { [feld: string]: Aenderung } = {};
     const sammle = (vermutet: Sicht, vorne: boolean): void => {

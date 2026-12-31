@@ -2,17 +2,20 @@
  * Was das Gerät schon zeigt, bevor der Server geantwortet hat. Jeder Zug bekommt hier seine Nummer und ein vorläufiges Urteil,
  * gefällt von denselben Regeln, die auch der Server benutzt (schuhkarton-kern/jagd/spiele). Sobald die Sicht die Nummer als
  * verbraucht meldet, zählt nur noch die Sicht. Reine Rechnung: Die Uhr des Geräts kommt immer als Zahl (Sekunden) herein.
+ * Spiele, deren ganze Aufgabe schon hier liegt, haben ein eigenes Buch (vorausbuch.ts), das genauer rechnet.
  */
 import type { PflichtSicht, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPIEL, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
+import { DORNENTEILE, dornenstand } from '@brauweg/schuhkarton-kern/jagd/spiele/waffen/dornen';
+import { gefroren } from '@brauweg/schuhkarton-kern/jagd/spiele/waffen/frost';
 
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 
 /** Der Server rundet auf seinen Takt; um so viel später erst gilt eine Sperre oder ein Mindestabstand auch dort als vorbei. */
-const LUFT = 0.06;
+export const LUFT = 0.06;
 /** Antwortet der Server so lange nicht auf einen Zug, ist er verloren, und die Vermutung fällt weg. */
-const VERLOREN = 1.5;
+export const VERLOREN = 1.5;
 
 /** Geschafft und insgesamt nötig, als Punkte gezählt. */
 export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
@@ -22,6 +25,31 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'suppe': return { stand: Math.floor(a.runden + 1e-6), anzahl: a.anzahl };
     case 'kabel': return { stand: a.verbunden.filter((v) => v !== null).length, anzahl: a.kabel.length };
     case 'socken': return { stand: a.socken.filter((s) => s.weg).length / 2, anzahl: Math.floor(a.socken.length / 2) };
+    case 'rohr': return { stand: a.voll, anzahl: a.teile.length };
+    case 'muell': return { stand: a.getan, anzahl: a.stuecke.length };
+    case 'katze': return { stand: a.treffer, anzahl: a.naepfe.length };
+    // Durchhalten lässt sich nicht zählen: Das Spiel hat dafür eine eigene Zeitleiste.
+    case 'teller': return { stand: 0, anzahl: 0 };
+    case 'buecher': return { stand: a.gefangen, anzahl: SPIEL.buecher.anzahl };
+    case 'lampe': return { stand: a.drin.filter(Boolean).length, anzahl: a.drin.length };
+    case 'schalter': return { stand: a.an.filter(Boolean).length, anzahl: a.an.length };
+    case 'fernseher': return { stand: a.an ? 0 : 1, anzahl: 1 };
+    case 'motor': return { stand: a.raus.filter(Boolean).length, anzahl: a.raus.length };
+    case 'wanne': return { stand: a.dran, anzahl: a.plan.length };
+    case 'magnet': return { stand: a.treffer, anzahl: a.platten.length };
+    // Scheibe und Naht zählen in Vierteln, wie ihre Regeln auch.
+    case 'frost': return { stand: Math.floor((gefroren(a) * 4) / a.eis.length), anzahl: 4 };
+    case 'nagler': return { stand: a.drin, anzahl: a.reihe.length };
+    case 'schweiss': return { stand: Math.floor(a.weit * 4), anzahl: 4 };
+    case 'schaum': return { stand: a.voll.reduce((n, v) => n + v, 0), anzahl: a.loecher.reduce((n, l) => n + l.gross, 0) };
+    case 'netz': return { stand: a.fest, anzahl: a.reihe.length };
+    case 'pfropfen': return { stand: a.drin, anzahl: SPIEL.pfropfen.anzahl };
+    case 'schwerkraft': return { stand: a.weg.filter(Boolean).length, anzahl: a.weg.length };
+    case 'harpune': return { stand: a.fest, anzahl: a.stellen.length };
+    case 'harz': return { stand: a.drin, anzahl: a.reihe.length };
+    case 'dornen': return { stand: dornenstand(a), anzahl: DORNENTEILE };
+    case 'biber': return { stand: a.fest, anzahl: a.reihen.length };
+    case 'kaugummi': return { stand: a.voll.filter(Boolean).length, anzahl: a.voll.length };
   }
 }
 

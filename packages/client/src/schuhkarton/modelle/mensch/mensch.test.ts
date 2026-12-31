@@ -2,18 +2,24 @@
  * Prüft die fertigen Figuren von außen: Jede Prüfung baut sie, lässt sie laufen und misst die Ecken und
  * Knochen, die auch gezeichnet würden. Wie es aussieht, zeigt nur die Probeseite (jagd/proben/mensch.html).
  */
-import { Bone, Group, Mesh, MeshBasicMaterial, SkinnedMesh, Vector3, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Bone, Group, Mesh, MeshBasicMaterial, Raycaster, SkinnedMesh, Vector3, type Object3D } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TIEFE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 
 import { baueMensch, type Menschfigur, type MenschZustandsname } from '../mensch';
+import { Aufrappeln } from './aufprall';
+import { STERNE } from './benommen';
 import { FIGUREN, type FigurNummer } from './figuren';
 import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
+import { KLUFTEN } from './pinguine';
 import { KERNZUSTAENDE, ZUSTAENDE, type Zustandsname } from './zustaende';
 
 const BILD = 1 / 60;
-const NUMMERN: readonly FigurNummer[] = [0, 1, 2];
+const NUMMERN = SKINS;
+/** Alle, die dieselbe Figur in anderen Kleidern sind. */
+const PINGUINE = NUMMERN.filter((n) => FIGUREN[n].kluft);
 const zustandsnamen = Object.keys(ZUSTAENDE) as Zustandsname[];
 const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, quetscht: 1, kriecht: 2, unangreifbar: 4.2 };
 
@@ -113,6 +119,12 @@ describe('Mensch: Füße', () => {
   });
 });
 
+/**
+ * Auf der Kreatur ist der Ort der Figur deren Rücken, rund 80 cm über dem Boden oder vor der Wand (ritthaltungen.ts): Die Schuhe liegen mit Absicht links und rechts an ihrem Leib,
+ * also ein paar Zentimeter darunter. Tiefer als so weit (m) sollen sie trotzdem nicht hängen, sonst steckten sie in ihr.
+ */
+const IM_SATTEL: Readonly<Record<string, number>> = { auf_dem_tier: 0.08, an_der_wand: 0.08, segelt: 0.08 };
+
 describe('Mensch: Haltungen', () => {
   it.each(NUMMERN)('Figur %i: jeder Zustand ist frei von ungültigen Zahlen und bleibt über dem Boden', (n) => {
     const m = baueMensch({ farbe: n, guete: 'niedrig' });
@@ -122,39 +134,87 @@ describe('Mensch: Haltungen', () => {
         rechne(m, 0.43);
         for (const p of ecken(m, 7)) {
           if (!Number.isFinite(p.x + p.y + p.z)) throw new Error(`Figur ${n}, ${z}: ungültige Ecke`);
-          if (p.y < -0.03) throw new Error(`Figur ${n}, ${z}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`);
+          if (p.y < -(IM_SATTEL[z] ?? 0.03)) throw new Error(`Figur ${n}, ${z}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`);
         }
       }
     }
     m.entsorgen();
   }, 20_000);
 
+  it('in der Hand zieht sie sich zusammen, bis der Druck sitzt, und streckt sich dann; in einem kurzen Takt genauso, nur schneller, und nie mit einem Sprung', () => {
+    for (const z of ['zappelt', 'haengt_im_auto'] as const) for (const lang of [0.4, 0.75, 1.1]) {
+      const m = baueMensch({ farbe: 1, guete: 'niedrig' }), knochen = m.gruppe.children.filter((k): k is Bone => k instanceof Bone), breite: number[][] = [];
+      const lage = (): (Vector3 | null)[] => knochen.map((k) => (k.matrix.getMaxScaleOnAxis() > 0.05 ? new Vector3().setFromMatrixPosition(k.matrix) : null));
+      m.zustand(z, 0); rechne(m, 0.5);
+      let vorher = lage(), weitester = 0;
+      for (let t = 0; t < 12 * lang; t += BILD) {
+        const u = (t / lang) % 1;
+        m.zustand(z, u); m.aktualisieren(BILD);
+        const jetzt = lage(), da = jetzt.filter((p) => p !== null), mitte = da.reduce((a, p) => a.add(p), new Vector3()).divideScalar(da.length);
+        jetzt.forEach((p, i) => { const v = vorher[i]; if (p && v) weitester = Math.max(weitester, p.distanceTo(v)); });
+        vorher = jetzt;
+        // Wie weit sie sich breitmacht: im Mittel der Abstand aller Gelenke von ihrer Mitte.
+        (breite[Math.floor(u * 10)] ??= []).push(da.reduce((a, p) => a + p.distanceTo(mitte), 0) / da.length);
+      }
+      const mittel = (i: number): number => breite[i]!.reduce((a, b) => a + b) / breite[i]!.length;
+      expect(mittel(7) - mittel(5), `${z}, ${lang} s: ${breite.map((_, i) => mittel(i).toFixed(3)).join(' ')}`).toBeGreaterThan(z === 'zappelt' ? 0.04 : 0.02);
+      // Im schnellsten Takt ist der Ruck so hart wie ein Satz ins Versteck, und dieselbe Grenze gilt („kein Zustandswechsel springt“).
+      expect(weitester, `${z}, ${lang} s`).toBeLessThan(0.36);
+      m.entsorgen();
+    }
+  });
+
+  it('auch mitten im Satz ins Versteck bleibt alles über dem Boden', () => {
+    for (const n of NUMMERN) for (const z of zustandsnamen.filter((name) => /^(hebt|rutscht)_/.test(name))) {
+      const m = baueMensch({ farbe: n, guete: 'niedrig' });
+      m.zustand('laufen', 4);
+      rechne(m, 0.5);
+      m.zustand(z, 4);
+      for (let i = 0; i < 13; i++) { m.aktualisieren(BILD); for (const p of ecken(m, 5)) if (p.y < -0.05) throw new Error(`Figur ${n}, ${z}, Bild ${i}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`); }
+      m.entsorgen();
+    }
+  }, 20_000);
+
+  it('beim Tanzen zählt die Uhr der Szene: Wer später hinsieht, sieht dieselbe Stelle, und zum Jubeln tanzt er von selbst', () => {
+    const lage = (m: Menschfigur): number[] => { m.gruppe.updateMatrixWorld(true); return m.gruppe.children.flatMap((k) => (k instanceof Bone ? k.matrixWorld.elements : [])); };
+    const bis = (von: number, ziel: number): number[] => { const m = baueMensch({ farbe: 13, guete: 'niedrig' }); for (let t = von; t < ziel + 1e-6; t += 1 / 60) { m.zustand('tanzen', t); m.aktualisieren(1 / 60); } const l = lage(m); m.entsorgen(); return l; };
+    const frueh = bis(1 / 60, 4), spaet = bis(3 - 2 / 60, 4);
+    frueh.forEach((w, i) => expect(Math.abs(w - spaet[i]!), `Wert ${i}`).toBeLessThan(0.03));
+    const m = baueMensch({ farbe: 13, guete: 'niedrig' }); m.zustand('jubelt'); for (let i = 0; i < 60; i++) m.aktualisieren(1 / 60);
+    const vorher = lage(m); for (let i = 0; i < 18; i++) m.aktualisieren(1 / 60);
+    expect(lage(m)).not.toEqual(vorher);
+    m.entsorgen();
+  });
   it('kein Zustandswechsel springt', () => {
     // Größter Weg eines sichtbaren Knochens in einem Bild, über alle Paare. Zum Vergleich: Beim Zappeln und
     // Laufen selbst sind es bis 0,11; gemessen wurden beim Wechsel höchstens 0,16. Ein Sprung läge bei 0,4 und mehr.
     const m = baueMensch({ farbe: 1, guete: 'niedrig' }), knochen = m.gruppe.children.filter((k): k is Bone => k instanceof Bone);
     const lage = (): (Vector3 | null)[] => knochen.map((k) => (k.matrix.getMaxScaleOnAxis() > 0.05 ? new Vector3().setFromMatrixPosition(k.matrix) : null));
-    let schlimmster = 0, schlimmsterJagd = 0, wo = '', woJagd = '';
+    // Ein Satz ins Versteck dauert zwei Zehntel und beginnt am Boden. Für ihn gilt das enge Maß von dort aus und dorthin zurück; aus der Luft oder aus
+    // einem anderen Satz heraus kommt er höchstens einmal vor und darf dann schneller umschlagen, solange er nicht springt.
+    const satz = (z: string): boolean => /_(hinein|heraus)$/.test(z), boden = (z: string): boolean => ['stehen', 'laufen', 'knackt'].includes(z);
+    let schlimmster = 0, schlimmsterJagd = 0, schlimmsterSatz = 0, wo = '', woJagd = '', woSatz = '';
     for (const von of zustandsnamen) for (const nach of zustandsnamen) {
       if (von === nach) continue;
       m.zustand(von, TEMPO[von] ?? 0);
       rechne(m, 0.8, 1 / 30);
-      const jagd = von in JAGDZUSTAENDE || nach in JAGDZUSTAENDE;
+      const jagd = von in JAGDZUSTAENDE || nach in JAGDZUSTAENDE, hart = (satz(von) || satz(nach)) && !boden(von) && !boden(nach);
       let vorher = lage();
       m.zustand(nach, TEMPO[nach] ?? 0);
       for (let i = 0; i < 6; i++) {
         m.aktualisieren(BILD);
         const jetzt = lage();
-        jetzt.forEach((p, k) => { const v = vorher[k], s = p && v ? p.distanceTo(v) : 0; if (jagd) { if (s > schlimmsterJagd) { schlimmsterJagd = s; woJagd = `${von} → ${nach}`; } } else if (s > schlimmster) { schlimmster = s; wo = `${von} → ${nach}`; } });
+        jetzt.forEach((p, k) => { const v = vorher[k], s = p && v ? p.distanceTo(v) : 0; if (hart) { if (s > schlimmsterSatz) { schlimmsterSatz = s; woSatz = `${von} → ${nach}`; } } else if (jagd) { if (s > schlimmsterJagd) { schlimmsterJagd = s; woJagd = `${von} → ${nach}`; } } else if (s > schlimmster) { schlimmster = s; wo = `${von} → ${nach}`; } });
         vorher = jetzt;
       }
     }
     m.entsorgen();
     expect(schlimmster, wo).toBeLessThan(0.18);
     expect(schlimmsterJagd, woJagd).toBeLessThan(0.22);
+    expect(schlimmsterSatz, woSatz).toBeLessThan(0.36);
   }, 20_000);
 
-  it('alle drei sind ungefähr 1,1 hoch und unterscheiden sich im Umriss', () => {
+  it('alle sind ungefähr 1,1 hoch und unterscheiden sich im Umriss', () => {
     const masse = NUMMERN.map((farbe) => {
       const m = baueMensch({ farbe, guete: 'hoch' });
       rechne(m, 1);
@@ -166,6 +226,59 @@ describe('Mensch: Haltungen', () => {
     for (const { hoch } of masse) { expect(hoch).toBeGreaterThan(0.85); expect(hoch).toBeLessThan(1.25); }
     expect(masse[0]!.hoch).toBeGreaterThan(masse[1]!.hoch * 1.15);
     expect(masse[1]!.breit).toBeGreaterThan(masse[0]!.breit * 1.2);
+    // 3 steht in der Statur zwischen 0 und 1, 4 ist zierlich.
+    expect(masse[3]!.breit).toBeGreaterThan(masse[0]!.breit);
+    expect(masse[3]!.breit).toBeLessThan(masse[1]!.breit);
+    expect(masse[4]!.breit).toBeLessThan(masse[3]!.breit);
+    // Der Pinguin ist kurz und rund.
+    expect(masse[5]!.breit).toBeGreaterThan(masse[4]!.breit * 1.1);
+    expect(masse[5]!.hoch).toBeLessThan(masse[0]!.hoch);
+    // Der Dino ist klein, und mit seiner Mütze ragt der Koch über alle anderen Kinder seiner Statur.
+    expect(masse[6]!.hoch).toBeLessThan(masse[4]!.hoch);
+    expect(masse[7]!.hoch).toBeGreaterThan(masse[4]!.hoch + 0.05);
+  });
+
+  it('von oben zeigt die Krempe nach hinten, die Locken und die Kochmütze sind breiter als der Kopf, und der Dino hat Zacken und Schwanz', () => {
+    const kopf = (farbe: FigurNummer): { vorn: number; hinten: number; breit: number; schwanz: number } => {
+      const m = baueMensch({ farbe, guete: 'niedrig' });
+      m.aktualisieren(BILD);
+      const alle = ecken(m), oben = alle.filter((p) => p.y > 0.62), weit = (w: (p: Vector3) => number): number => Math.max(...oben.map(w));
+      m.entsorgen();
+      return { vorn: weit((p) => p.z), hinten: weit((p) => -p.z), breit: weit((p) => p.x) + weit((p) => -p.x), schwanz: Math.max(...alle.filter((p) => p.y < 0.4).map((p) => -p.z)) };
+    };
+    const hut = kopf(3), locken = kopf(4), pinguin = kopf(5), dino = kopf(6), koch = kopf(7);
+    expect(pinguin.vorn, 'der Schnabel zeigt, wohin er schaut').toBeGreaterThan(FIGUREN[5].kopf[2] + 0.06);
+    expect(pinguin.breit, 'die Ohrenschützer stehen ab').toBeGreaterThan(FIGUREN[5].kopf[0] * 2 + 0.06);
+    expect(hut.hinten).toBeGreaterThan(hut.vorn + 0.08);
+    expect(locken.breit).toBeGreaterThan(FIGUREN[4].kopf[0] * 2 * 1.35);
+    expect(koch.breit).toBeGreaterThan(FIGUREN[7].kopf[0] * 2 * 1.35);
+    expect(dino.hinten, 'die Zacken stehen hinten über die Kapuze').toBeGreaterThan(FIGUREN[6].kopf[2] * 1.11 + 0.03);
+    // Nur sein Schwanz schaut unten weit heraus; daran erkennt man ihn auch, wenn der Kopf verdeckt ist.
+    for (const n of NUMMERN) if (n !== 6) expect(dino.schwanz, `Schwanz neben Figur ${n}`).toBeGreaterThan(kopf(n).schwanz + 0.08);
+  });
+
+  it('im Liegen legen sich Zacken und Schwanz an, und die Kochmütze weicht dem Boden aus', () => {
+    for (const n of [6, 7] as const) {
+      const m = baueMensch({ farbe: n, guete: 'niedrig' });
+      m.zustand('liegt', 1.2);
+      for (let t = 0; t < 0.9; t += BILD) { m.zustand('liegt', 1.2 - t); m.aktualisieren(BILD); }
+      expect(Math.min(...ecken(m).map((p) => p.y)), `Figur ${n}`).toBeGreaterThan(-0.02);
+      m.entsorgen();
+    }
+  });
+
+  it('Pinguine watscheln: Sie wiegen sich viel weiter zur Seite als die anderen', () => {
+    const wiegt = (farbe: FigurNummer): number => {
+      const m = baueMensch({ farbe, guete: 'niedrig' });
+      let links = 0, rechts = 0;
+      m.zustand('laufen', 1.6);
+      rechne(m, 1);
+      for (let i = 0; i < 90; i++) { m.aktualisieren(BILD); const brust = ecken(m, 3).filter((p) => p.y > 0.5 && p.y < 0.6), mitte = (Math.max(...brust.map((p) => p.x)) + Math.min(...brust.map((p) => p.x))) / 2; links = Math.min(links, mitte); rechts = Math.max(rechts, mitte); }
+      m.entsorgen();
+      return rechts - links;
+    };
+    const kind = wiegt(1);
+    for (const n of PINGUINE) expect(wiegt(n), `Figur ${n}`).toBeGreaterThan(kind * 1.5);
   });
 
   it('versteht die Namen des Auftrags und die des Regelkerns', () => {
@@ -271,10 +384,158 @@ describe('Mensch: Fangjagd', () => {
 
 });
 
+describe('Mensch: benommen', () => {
+  const benommen = (m: Menschfigur): Object3D => m.gruppe.getObjectByName('benommen')!;
+  /** So viele Sterne kreisen gerade: Ihre Knochen sind die ersten fünf, und wer weg ist, ist winzig. */
+  const sterne = (m: Menschfigur): number => benommen(m).children.filter((k): k is Bone => k instanceof Bone).slice(0, STERNE).filter((k) => new Vector3().setFromMatrixScale(k.matrix).x > 0.05).length;
+  const liege = (m: Menschfigur, von: number, bis: number, dauer: number): void => { for (let t = von; t < bis; t += BILD) { m.zustand('liegt', dauer - t); m.aktualisieren(BILD); } };
+
+  it('liegt sie, kreisen fünf Sterne, und einer nach dem anderen verschwindet, bis sie steht', () => {
+    for (const dauer of [1.25, 7]) {
+      const m = baueMensch({ farbe: 0, guete: 'niedrig' }), gezaehlt: number[] = [];
+      m.zustand('stehen');
+      rechne(m, 0.3);
+      expect(benommen(m).visible).toBe(false);
+      for (let i = 0; i < 20; i++) { liege(m, (i / 20) * dauer, ((i + 1) / 20) * dauer, dauer); gezaehlt.push(sterne(m)); }
+      expect(Math.max(...gezaehlt)).toBe(5);
+      const abwaerts = gezaehlt.slice(gezaehlt.indexOf(5));
+      expect(abwaerts).toEqual([...abwaerts].sort((a, b) => b - a));
+      expect(new Set(abwaerts).size, `${dauer} s`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('drückt sie sich hoch, stemmt sie sich mit jedem Druck ein Stück auf, und lässt sie nach, sackt sie zurück; vom Ruckeln der Leitung hebt sie sich nicht', () => {
+    const m = baueMensch({ farbe: 1, guete: 'niedrig' });
+    let rest = 6.2, uhr = 0;
+    /** Wo der Kopf ist: Nach den Sternen kommen die Knochen der beiden Spiralaugen. */
+    const kopf = (): number => new Vector3().setFromMatrixPosition(benommen(m).children.filter((k): k is Bone => k instanceof Bone)[STERNE]!.matrix).y;
+    /** `jeSekunde` Drücke; die Zeit kommt in Stufen von einem Takt. */
+    const lauf = (sekunden: number, jeSekunde: number): number => {
+      let hoch = 0, naechster = jeSekunde ? 0 : Infinity;
+      for (let t = 0; t < sekunden; t += BILD) {
+        if (t >= naechster) { rest -= 0.2; naechster += 1 / jeSekunde; }
+        rest -= BILD; uhr += BILD;
+        m.zustand('liegt', rest + (uhr % 0.05)); m.aktualisieren(BILD);
+        if (t > sekunden - 0.3) hoch = Math.max(hoch, kopf());
+      }
+      return hoch;
+    };
+    const flach = lauf(1.2, 0), flink = lauf(1.2, 4);
+    expect(flink - flach).toBeGreaterThan(0.15);
+    const ruhig = lauf(1.6, 0);
+    expect(ruhig - flach).toBeLessThan(0.05);
+  });
+
+  it('hat sie alles gespart, hält sie sich oben, bis sie steht, auch wenn niemand mehr drückt', () => {
+    const muehe = (drucke: number): number => {
+      const a = new Aufrappeln();
+      let rest = 6.2;
+      a.beginne(rest);
+      for (let i = 0; i < drucke; i++) for (let t = 0; t < 0.2; t += BILD) { if (t === 0) rest -= 0.2; rest -= BILD; a.schritt(rest, BILD); }
+      for (let t = 0; t < 1; t += BILD) { rest -= BILD; a.schritt(rest, BILD); }
+      return a.muehe;
+    };
+    expect(muehe(15)).toBeGreaterThan(0.6);
+    expect(muehe(13)).toBeLessThan(0.3);
+  });
+
+  it('steht sie wieder, ist ihr noch einen Augenblick flau, dann ist alles weg und sie so groß wie zuvor', () => {
+    const m = baueMensch({ farbe: 2, guete: 'niedrig' });
+    m.zustand('liegt', 1.25);
+    m.pralle(1, false);
+    m.aktualisieren(BILD);
+    expect(m.gruppe.scale.y).toBeLessThan(0.75);
+    expect(m.gruppe.scale.x).toBeGreaterThan(1.15);
+    liege(m, 0, 1.25, 1.25);
+    m.zustand('stehen');
+    rechne(m, 0.2);
+    expect(benommen(m).visible).toBe(true);
+    rechne(m, 1.6);
+    expect(benommen(m).visible).toBe(false);
+    expect(m.gruppe.scale.toArray()).toEqual([1, 1, 1]);
+  });
+});
+
+describe('Mensch: Pinguine in Verkleidung', () => {
+  it('jeder Pinguin hat seine eigene Kluft, und keine bleibt übrig', () => {
+    expect(new Set(PINGUINE.map((n) => FIGUREN[n].kluft)).size).toBe(PINGUINE.length);
+    expect(PINGUINE).toHaveLength(Object.keys(KLUFTEN).length);
+    // Leib und Beine sind bei allen dieselben: Verkleidet läuft niemand anders.
+    for (const n of PINGUINE) for (const mass of ['bein', 'arm', 'rumpf', 'tiefe', 'schuh', 'kopf'] as const) expect(FIGUREN[n][mass], `Figur ${n}: ${mass}`).toEqual(FIGUREN[5][mass]);
+  });
+
+  it('das Glas des Astronauten ist der einzige Aufruf, den eine Figur mehr braucht, und mit ihm kostet keine über ein Fünftel mehr als der erste Pinguin', () => {
+    for (const guete of ['hoch', 'niedrig'] as const) {
+      const last = NUMMERN.map((farbe) => {
+        const m = baueMensch({ farbe, guete }), teile = m.gruppe.children.filter((k): k is Mesh => k instanceof Mesh);
+        const aus = { aufrufe: teile.length, dreiecke: teile.reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0) };
+        m.entsorgen();
+        return aus;
+      });
+      expect(last.map((l) => l.aufrufe)).toEqual(NUMMERN.map((n) => (FIGUREN[n].kluft === 'astronaut' ? 3 : 2)));
+      // So viele hatte er, bevor die anderen dazukamen.
+      for (const n of PINGUINE) expect(last[n]!.dreiecke, `Figur ${n}, ${guete}`).toBeLessThanOrEqual(1.2 * (guete === 'hoch' ? 8_136 : 6_036));
+    }
+  });
+
+  it('in keiner Haltung greift der Astronaut durch sein Glas', () => {
+    const m = baueMensch({ farbe: 8, guete: 'niedrig' }), glas = m.gruppe.getObjectByName('glas') as Mesh, mitte = new Vector3(), hand = new Vector3();
+    glas.geometry.computeBoundingBox();
+    const halb = glas.geometry.boundingBox!.max.y;
+    let nah = Infinity, wo = '';
+    for (const z of zustandsnamen) {
+      m.zustand(z, TEMPO[z] ?? 0);
+      // Beim Wechsel dürfen sie streifen, danach nicht mehr.
+      rechne(m, 0.5);
+      for (let i = 0; i < 30; i++) {
+        rechne(m, 0.07, 0.035);
+        m.gruppe.updateMatrixWorld(true);
+        mitte.setFromMatrixPosition(glas.matrixWorld);
+        for (const name of ['handL', 'handR']) { const d = hand.setFromMatrixPosition(m.gruppe.getObjectByName(name)!.matrixWorld).distanceTo(mitte); if (d < nah) { nah = d; wo = z; } }
+      }
+    }
+    m.entsorgen();
+    expect(nah, wo).toBeGreaterThan(halb);
+  });
+
+  it('der Umhang des Ritters steckt in keiner Haltung im Leib', () => {
+    const m = baueMensch({ farbe: 12, guete: 'niedrig' }), netz = netze(m)[0]!, index = netz.geometry.index!, knochen = netz.skeleton.bones;
+    const an = netz.geometry.getAttribute('skinIndex'), schwer = netz.geometry.getAttribute('skinWeight'), umhang = knochen.findIndex((k) => k.name === 'umhang');
+    const ganzAm = (i: number): boolean => [0, 1, 2, 3].some((k) => an.getComponent(i, k) === umhang && schwer.getComponent(i, k) > 0.9);
+    // Der Leib hängt an den ersten vier Knochen, das sind die des Rumpfs.
+    const amRumpf = (i: number): boolean => [0, 1, 2, 3].every((k) => schwer.getComponent(i, k) < 0.01 || an.getComponent(i, k) < 4);
+    const stoff = Array.from({ length: an.count }, (_, i) => i).filter(ganzAm), leib: number[] = [];
+    for (let i = 0; i < index.count; i += 3) { const d = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]; if (d.every(amRumpf)) leib.push(...d); }
+    const strahl = new Raycaster(), werkstoff = new MeshBasicMaterial({ side: DoubleSide });
+    const schlimm: string[] = [];
+    for (const z of zustandsnamen) {
+      m.zustand(z, TEMPO[z] ?? 0);
+      let tief = 0;
+      for (let n = 0; n < 4; n++) {
+        rechne(m, 0.41);
+        const alle = ecken(m), form = new BufferGeometry().setFromPoints(alle);
+        form.setIndex(new BufferAttribute(new Uint32Array(leib), 1));
+        const rumpf = new Mesh(form, werkstoff), achse = knochen.slice(0, 4).map((k) => new Vector3().setFromMatrixPosition(k.matrixWorld));
+        for (const i of stoff) {
+          const p = alle[i]!, von = achse.slice(0, 3).map((a, k) => { const b = achse[k + 1]!, l = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(l) / l.lengthSq())); return a.clone().addScaledVector(l, t); }).sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0]!;
+          const weit = von.distanceTo(p);
+          strahl.set(von, p.clone().sub(von).normalize());
+          for (const t of strahl.intersectObject(rumpf)) tief = Math.max(tief, t.distance - weit);
+        }
+        form.dispose();
+      }
+      if (tief > 0.01) schlimm.push(`${z}: ${(tief * 100).toFixed(1)} cm`);
+    }
+    werkstoff.dispose();
+    m.entsorgen();
+    expect(schlimm).toEqual([]);
+  }, 60_000);
+});
+
 describe('Mensch: Last fürs Gerät', () => {
   it('keine Figur hat mehr Dreiecke als vor der Fangjagd', () => {
-    // Gemessen am Stand davor, Farbe und Umriss zusammen.
-    const vorher = { hoch: [12_864, 12_592, 14_340], niedrig: [6_456, 6_552, 7_172] };
+    // Gemessen am Stand davor, Farbe und Umriss zusammen. Ab 3 kamen alle später dazu und dürfen höchstens so viel kosten wie die teuerste alte.
+    const vorher = { hoch: [12_864, 12_592, ...Array<number>(12).fill(14_340)], niedrig: [6_456, 6_552, ...Array<number>(12).fill(7_172)] };
     for (const guete of ['hoch', 'niedrig'] as const) for (const farbe of NUMMERN) {
       const m = baueMensch({ farbe, guete }), zahl = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
       m.entsorgen();
@@ -282,16 +543,20 @@ describe('Mensch: Last fürs Gerät', () => {
     }
   });
 
-  it('bleibt mit allen dreien unter 20 % der erlaubten Dreiecke am Handy', () => {
-    const dreiecke = (guete: 'hoch' | 'niedrig'): number => NUMMERN.reduce<number>((summe, farbe) => {
+  it('braucht am Handy zu dritt unter 20 % der erlaubten Dreiecke, zu fünft unter 30 % und zu sechst unter 33 %', () => {
+    const dreiecke = (guete: 'hoch' | 'niedrig'): number[] => NUMMERN.map((farbe) => {
       const m = baueMensch({ farbe, guete });
       expect(netze(m)).toHaveLength(2);
       const s = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
       m.entsorgen();
-      return summe + s;
-    }, 0);
-    expect(dreiecke('niedrig')).toBeLessThan(24_000);
-    expect(dreiecke('hoch')).toBeLessThan(45_000);
+      return s;
+    }).sort((a, b) => b - a), summe = (zahlen: number[]): number => zahlen.reduce((a, b) => a + b, 0);
+    const niedrig = dreiecke('niedrig');
+    // Immer die teuersten, damit es für jede Auswahl gilt: Mehr als sechs stehen nie im Bild, denn zu acht sind zwei Aliens dabei.
+    expect(summe(niedrig.slice(0, 3))).toBeLessThan(24_000);
+    expect(summe(niedrig.slice(0, 5))).toBeLessThan(36_000);
+    expect(summe(niedrig.slice(0, 6))).toBeLessThan(39_600);
+    expect(summe(dreiecke('hoch').slice(0, 5))).toBeLessThan(45_000);
   });
 
   it('entsorgen gibt Geometrie, Werkstoffe und Skelett frei und nimmt die Figur aus der Szene', () => {

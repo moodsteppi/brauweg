@@ -8,6 +8,7 @@
  * - Ein Filter für alle ohne Kopfhörer: Hinter einem fehlen die Höhen, über einem liegt ein heller Glanz bei
  *   7 kHz. An diesen Bändern ordnet das Ohr oben und hinten auch dann zu, wenn beide Ohren dasselbe hören.
  */
+import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 /** Ort in Hausmetern (jagd/arena.ts im Kern): x nach rechts, y nach oben, z zum Alien hin. */
 export interface Ort { x: number; y?: number; z?: number }
@@ -22,11 +23,13 @@ export interface Ohr {
 export interface Lage { rechts: number; hoch: number; vorn: number; weit: number }
 
 /** Mitte des Hauses, Blick vom Alien zur Rückwand: So steht die Welt auf dem Bildschirm, wenn niemand ein Ohr meldet. */
-export const OHR_MITTE: Ohr = { x: 15, y: 0, z: 9, blick: { x: 0, z: -1 } };
+export const OHR_MITTE: Ohr = { x: (INNEN.x0 + INNEN.x1) / 2, y: 0, z: (INNEN.z0 + INNEN.z1) / 2, blick: { x: 0, z: -1 } };
 /** Näher als das hat ein Klang keine Richtung: Die eigene Figur soll nicht um den Kopf springen. */
 const OHNE_RICHTUNG = 0.6;
 /** Ab hier ist es nicht mehr leiser. So lang ist das Haus. */
-const FERNE = 30;
+const FERNE = INNEN.x1 - INNEN.x0;
+/** Was nur begrenzt weit reicht, ist bis hierher (m) voll da: So weit steht die Kamera von der eigenen Figur weg. */
+const NAH = 6;
 
 export function lageZu(ort: Ort, ohr: Ohr, hoeheOhneAngabe = 0): Lage {
   const dx = ort.x - ohr.x;
@@ -43,6 +46,9 @@ export const hatRichtung = (l: Lage): boolean => Number.isFinite(l.weit) && l.we
 /** 1 am Ohr, am anderen Ende des Hauses `1 - verlust`. */
 export const naeheFaktor = (l: Lage, verlust: number): number => 1 - verlust * Math.min(1, l.weit / FERNE);
 
+/** 1 in der Nähe, 0 ab der Reichweite eines Klangs. */
+export const reichFaktor = (l: Lage, reicht: number): number => Math.min(1, Math.max(0, (reicht - l.weit) / (reicht - NAH)));
+
 /** Die Ohrmuschel nimmt von vorn gut 3 dB weg (gemessen mit `messeRichtung`). Ohne Ausgleich stünde alles mit Ort zu weit hinten. */
 export const AUSGLEICH_DB = 3.4;
 
@@ -55,23 +61,31 @@ export function faerbung(l: Lage): Filterwerte {
   return hinten > oben ? { art: 'highshelf', hz: 3500, db: -9 * hinten } : { art: 'peaking', hz: 7000, db: 7 * oben };
 }
 
-export interface Richtungsweg { eingang: AudioNode; trenne(): void }
+export interface Richtungsweg {
+  eingang: AudioNode;
+  /** Der Klang ist jetzt woanders: für das eine, das so lange klingt, dass man sich dabei bewegt. */
+  stelle(l: Lage): void;
+  trenne(): void;
+}
 
 export function baueWeg(k: BaseAudioContext, l: Lage, ziel: AudioNode): Richtungsweg {
   const f = k.createBiquadFilter();
-  const w = faerbung(l);
-  f.type = w.art;
-  f.frequency.value = w.hz;
   f.Q.value = 0.9;
-  f.gain.value = w.db;
   const p = k.createPanner();
   p.panningModel = 'HRTF';
   // Die Entfernung rechnet `naeheFaktor`, der Knoten gibt nur die Richtung.
   p.rolloffFactor = 0;
-  setzeOrt(p, l.rechts / l.weit, l.hoch / l.weit, -l.vorn / l.weit);
+  const stelle = (wo: Lage): void => {
+    const w = faerbung(wo);
+    f.type = w.art;
+    f.frequency.value = w.hz;
+    f.gain.value = w.db;
+    setzeOrt(p, wo.rechts / wo.weit, wo.hoch / wo.weit, -wo.vorn / wo.weit);
+  };
+  stelle(l);
   f.connect(p);
   p.connect(ziel);
-  return { eingang: f, trenne: () => { f.disconnect(); p.disconnect(); } };
+  return { eingang: f, stelle, trenne: () => { f.disconnect(); p.disconnect(); } };
 }
 
 function setzeOrt(p: PannerNode, x: number, y: number, z: number): void {

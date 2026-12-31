@@ -192,6 +192,9 @@ export class Netzbauer {
     );
   }
 
+  /** Wie viele Ecken bis hierher in den beiden Dreieckslisten stehen; so lässt sich später nur der Anfang zeichnen. */
+  get bisher(): { haut: number; umriss: number } { return { haut: this.index.length, umriss: this.umrissIndex.length }; }
+
   fertig(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.lage), 3));
@@ -235,8 +238,20 @@ export interface SchlauchAngaben {
   radius: (t: number) => number;
   farbe: (t: number) => Color;
   umriss?: number;
-  /** Verteilt die Ringe ungleich: Anteil der Ringe → Stelle auf dem Schlauch. Ohne Angabe gleichmäßig. */
-  teilung?: (u: number) => number;
+  /** Breiter als tief: Halbmesser quer und längs zur Querachse, mal `radius`. */
+  oval?: readonly [quer: number, tief: number];
+  /** Wie rund die Kappe am Anfang ist: 1 = halbe Kugel, 0 = platt. */
+  kappe?: number;
+}
+
+/** Abstand der zwei Ringe an einer Farbgrenze, als Anteil der Länge. */
+const NAHT = 0.004;
+/** Gleichmäßig verteilt, dazu zwei dicht beieinander, wo die Farbe wechselt: Sonst verliefe Ringelwolle wie nasse Tusche. */
+function ringstellen(a: SchlauchAngaben): number[] {
+  const naehte: number[] = [], fein = 250;
+  for (let i = 1; i <= fein; i++) if (!a.farbe(i / fein).equals(a.farbe((i - 1) / fein))) naehte.push((i - 0.5) / fein);
+  const stellen = Array.from({ length: a.ringe + 1 }, (_, i) => i / a.ringe).filter((t) => t === 0 || t === 1 || naehte.every((n) => Math.abs(t - n) > 0.4 / a.ringe));
+  return [...stellen, ...naehte.flatMap((n) => [n - NAHT / 2, n + NAHT / 2])].sort((x, y) => x - y);
 }
 
 /**
@@ -267,15 +282,12 @@ export class Schlauch {
     const zeilen: { y: number; r: number; t: number }[] = [];
     const r0 = a.radius(0);
     const r1 = a.radius(1);
-    const rund = a.spalten >= 18;
+    const rund = a.spalten >= 12, kappe = a.kappe ?? 1;
     for (const w of rund ? [75, 50, 25] : [70, 35]) {
       const b = (w * Math.PI) / 180;
-      zeilen.push({ y: -Math.sin(b) * r0, r: Math.cos(b) * r0, t: 0 });
+      zeilen.push({ y: -Math.sin(b) * r0 * kappe, r: Math.cos(b) * r0, t: 0 });
     }
-    for (let i = 0; i <= a.ringe; i++) {
-      const t = a.teilung ? a.teilung(i / a.ringe) : i / a.ringe;
-      zeilen.push({ y: t * a.laenge, r: a.radius(t), t });
-    }
+    for (const t of ringstellen(a)) zeilen.push({ y: t * a.laenge, r: a.radius(t), t });
     for (const w of rund ? [15, 30, 45, 60, 76] : [25, 50, 74]) {
       const b = (w * Math.PI) / 180;
       zeilen.push({ y: a.laenge + Math.sin(b) * r1, r: Math.cos(b) * r1, t: 1 });
@@ -283,7 +295,7 @@ export class Schlauch {
     const ringe = zeilen.map(({ y, r }) =>
       Array.from({ length: a.spalten }, (_, j) => {
         const w = (j / a.spalten) * Math.PI * 2;
-        return new Vector3(Math.cos(w) * r, y, Math.sin(w) * r);
+        return new Vector3(Math.cos(w) * r * (a.oval?.[0] ?? 1), y, Math.sin(w) * r * (a.oval?.[1] ?? 1));
       }),
     );
     netz.teil(
@@ -298,7 +310,7 @@ export class Schlauch {
         },
         umriss: a.umriss,
       },
-      { anfang: new Vector3(0, -r0, 0), ende: new Vector3(0, a.laenge + r1, 0) },
+      { anfang: new Vector3(0, -r0 * kappe, 0), ende: new Vector3(0, a.laenge + r1, 0) },
     );
   }
 

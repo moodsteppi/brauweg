@@ -85,7 +85,7 @@
   opacity: 0.97;
 }
 
-/* Stufenruf oben links: Ein Punkt ist frei — gewählt wird in der Übersicht, wann man will (Tom, 14.12.2026). */
+/* Stufenruf links: Ein Punkt ist frei — gewählt wird in der Übersicht, wann man will (Tom, 14.12.2026). */
 .stufenruf {
   position: absolute;
   left: max(10px, env(safe-area-inset-left));
@@ -1333,6 +1333,31 @@
   left: 50%;
   width: 420px;
 }
+/*
+ * Die Leiste ist fest verankert, nur die Marken wachsen — und zwar nach oben ins Freie: Darunter gehängt schoben
+ * sie bei vielen Marken das Leben mitten auf die Fähigkeiten. 230 über der Leiste liegt über Knöpfen, „+" und der
+ * Angriffsmarke (startwahl.module.css, `.marke`, bis 234 vom unteren Rand).
+ */
+.spiel[data-rechner] .staerkung {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 230px;
+}
+/*
+ * In niedrigen Fenstern (Laptop mit 150 % Skalierung: 600 px) steht über der Angriffsmarke schon der eigene Pinguin,
+ * und mittige Marken verdecken ihn. Dort wachsen sie links neben ihr nach oben. Drei Zeilen Marken reichen 321 über
+ * den unteren Rand, die Füße stehen bei 44 % der Höhe — ab 730 px ist Platz, 760 lässt etwas Luft.
+ */
+@media (max-height: 760px) {
+  .spiel[data-rechner] .staerkung {
+    left: auto;
+    right: calc(50% + 115px);
+    bottom: 180px;
+    width: min(340px, calc(50vw - 125px));
+    justify-content: flex-end;
+  }
+}
 .spiel[data-rechner] .pfadknopf,
 .spiel[data-rechner] .ladenknopf,
 .spiel[data-rechner] .postenknopf {
@@ -1361,8 +1386,11 @@
   animation: none;
   box-shadow: 0 0 16px rgba(255, 196, 0, 0.9);
 }
+/* Neben der Angriffsmarke: Mittig läge der Knopf auf ihr und auf dem „+" der inneren Fähigkeiten. */
 .spiel[data-rechner] .abbruch {
-  bottom: 168px;
+  left: calc(50% + 130px);
+  bottom: 194px;
+  transform: none;
   cursor: pointer;
 }
 .spiel[data-rechner] .stufenruf {
@@ -1548,6 +1576,335 @@
 }
 
 /*
+ * ---- Handy hochkant (und jedes andere Gerät ohne Maus, das nicht flach liegt) ----
+ * Drei Dinge lagen bei vollem Stand übereinander: Übersicht und Laden auf der Gegnerkarte, die eigenen Marken auf den
+ * Meisterstücken, und bei zwei Gegnern reichte die Karte bis zum Stufenruf. Darum hat jetzt jedes seinen Ort:
+ * Rechts stehen die Knöpfe unter der Minikarte — die Gegnerkarte links darf wachsen, ohne dass etwas springt.
+ * Unten stapelt es sich fest von unten: Leben (10 bis 48), Meisterstücke (54 bis 100), darüber wachsen die Marken.
+ *
+ * Die Bedingung ist das genaue Gegenteil der Querformat-Regel darunter; wer die eine ändert, ändert die andere mit.
+ */
+@media (orientation: portrait), (min-height: 561px) {
+  .spiel:not([data-rechner]) {
+    --oben: max(8px, env(safe-area-inset-top));
+    --unten: max(10px, env(safe-area-inset-bottom));
+    --rechts: max(8px, env(safe-area-inset-right));
+    /*
+     * Zwischen Minikarte und Fähigkeiten müssen drei Knöpfe zu 44 passen (mit Luft 156). Die Fähigkeiten samt „+"
+     * reichen 346 über den Rand hinaus, der den Angriff trägt. Auf kurzen Handys gibt die Minikarte die Höhe her.
+     */
+    --karte: clamp(84px, calc(100% - var(--oben) - max(18px, env(safe-area-inset-bottom)) - 502px), 152px);
+    /* Die dritte Grenze hält auf 320 px den linken Rand frei. */
+    --leben: min(64vw, 330px, calc(100vw - 128px));
+    --lebensmitte: min(50%, calc(100% - max(18px, env(safe-area-inset-right)) - 100px - var(--leben) / 2));
+  }
+  .spiel:not([data-rechner]) .mini {
+    /* !important: Die Maße stehen am Element (Spielbild.tsx, `MINI_B`). */
+    width: auto !important;
+    height: var(--karte) !important;
+    aspect-ratio: 3 / 4;
+  }
+
+  .spiel:not([data-rechner]) :is(.pfadknopf, .ladenknopf, .postenknopf) {
+    left: auto;
+    right: var(--rechts);
+    min-height: 44px;
+    /* Schmaler als die Minikarte: Pulsierend wächst der Knopf um ein Sechstel und bliebe sonst nicht neben der Karte. */
+    max-width: 104px;
+    line-height: 1.1;
+  }
+  .spiel:not([data-rechner]) .pfadknopf {
+    top: calc(var(--oben) + var(--karte) + 8px);
+  }
+  .spiel:not([data-rechner]) .ladenknopf {
+    top: calc(var(--oben) + var(--karte) + 58px);
+  }
+  .spiel:not([data-rechner]) .postenknopf {
+    top: calc(var(--oben) + var(--karte) + 108px);
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerblock {
+    zoom: 0.8;
+  }
+  /* Unter der Mitte, in der Engelruf und Todesanzeige stehen (38 %, halbe Höhe bis 58). */
+  .spiel:not([data-rechner]) .stufenruf {
+    top: calc(38% + 64px);
+  }
+  /* Ein Stück nach links: Auf 360 px reichte der große Knopf (216 breit, pulsierend 234) sonst bis auf den Laden. */
+  .spiel:not([data-rechner]) :is(.engelruf, .tot) {
+    left: min(50%, calc(100% - var(--rechts) - 230px));
+    /* Ohne feste Breite bräche der Text um, sobald die Mitte nach links rückt; länger als der Platz bricht er doch. */
+    width: max-content;
+    max-width: min(calc(100% - 20px), calc(200% - 2 * var(--rechts) - 480px));
+  }
+
+  .spiel:not([data-rechner]) .leben {
+    --breite: var(--leben);
+    left: var(--lebensmitte);
+  }
+  .spiel:not([data-rechner]) .stuecke {
+    left: var(--lebensmitte);
+    bottom: calc(var(--unten) + 44px);
+    transform: translateX(-50%);
+  }
+  /*
+   * Die Marken wachsen nach oben. Rechts daneben steht ab der vierten Zeile die Fähigkeit Q (172 vom Rand, die Leiste
+   * endet bei 118) — 58 schmaler, und sie treffen sich nie, egal wie viele Marken es sind. Ohne Meisterstücke
+   * rücken sie an die Leiste heran.
+   */
+  .spiel:not([data-rechner]) .staerkung {
+    position: absolute;
+    left: 0;
+    right: 58px;
+    bottom: calc(100% + 6px);
+    flex-wrap: wrap-reverse;
+    justify-content: flex-start;
+    gap: 3px 4px;
+  }
+  .spiel:not([data-rechner]) .stuecke ~ .leben .staerkung {
+    bottom: calc(100% + 58px);
+  }
+  .spiel:not([data-rechner]) .staerkung em {
+    zoom: 0.85;
+  }
+  /* Der Stick ruht über den Meisterstücken; aufsetzen darf der Daumen weiter überall in der Ecke. */
+  .spiel:not([data-rechner]) .stickruhe {
+    bottom: calc(var(--unten) + 96px);
+  }
+  /* Links über dem Stick: In der Mitte läge der Knopf auf der Fähigkeit, mit der man gerade zielt. */
+  .spiel:not([data-rechner]) .abbruch {
+    left: max(10px, env(safe-area-inset-left));
+    bottom: calc(var(--unten) + 246px);
+    min-height: 44px;
+    transform: none;
+    z-index: 2;
+  }
+}
+/* Beim Zielen enden die Marken unter „Abbrechen" (246 über `--unten`, sie beginnen bei 96); der Elementzähler wartet. */
+@media (orientation: portrait) {
+  .spiel:not([data-rechner])[data-zielt] .staerkung {
+    max-height: 134px;
+    overflow: hidden;
+  }
+  .spiel:not([data-rechner])[data-zielt] .staerkung > :not(em) {
+    display: none;
+  }
+}
+
+/*
+ * Kurze Handys hochkant (iPhone SE mit Browserleisten: 375 × 553). Unter 612 px passen keine drei Knöpfe mehr zwischen
+ * Minikarte und Fähigkeiten: Der Wachposten lag auf der Ult, und ein Tipp auf sie stellte ihn auf. Darum steht er hier
+ * links neben der Minikarte — die ist so klein, dass bis zum Kopf und zur Gegnerkarte (122 vom Rand) 59 frei sind,
+ * auch bei zwei Gegnern. Übersicht und Laden rücken zusammen und bleiben 8 über dem „+" der Ult (346 + 18 vom Rand).
+ *
+ * Quer gilt dasselbe zwischen 561 und 611 (Tablet mit Browserleisten: 1184 × 585): Der Block darüber stapelt dort
+ * genauso, und erst ab 560 abwärts übernimmt das Querformat weiter unten.
+ */
+@media (orientation: portrait) and (max-height: 611px), (min-height: 561px) and (max-height: 611px) {
+  .spiel:not([data-rechner]) {
+    --karte: clamp(76px, calc(100% - var(--oben) - max(18px, env(safe-area-inset-bottom)) - 450px), 84px);
+  }
+  .spiel:not([data-rechner]) .pfadknopf {
+    top: calc(var(--oben) + var(--karte) + 4px);
+  }
+  .spiel:not([data-rechner]) .ladenknopf {
+    top: calc(var(--oben) + var(--karte) + 52px);
+  }
+  .spiel:not([data-rechner]) .postenknopf {
+    top: var(--oben);
+    /* 63 ist die Breite der Minikarte bei 84 Höhe (3 : 4). */
+    right: calc(var(--rechts) + 63px + 5px);
+    min-width: 48px;
+    max-width: 50px;
+    padding-inline: 4px;
+  }
+}
+/*
+ * Dasselbe hochkant, wo auch die linke Spalte zu eng wird: Bei zwei Gegnern reichte die Karte bis in den Stufenruf und
+ * unter „Abbrechen". Kopf und Karte rücken zusammen; „Abbrechen" sitzt knapp über dem ruhenden Stick (208 über
+ * `--unten`), und beim Zielen bleiben die Marken darunter.
+ *
+ * Unter 553 px fehlt rechts die Höhe für Übersicht und Laden. Dort sinken Angriff und Fähigkeiten gemeinsam in die 62
+ * freien Punkte unter dem Angriff — Größe und Abstände bleiben, und der Laden liegt nicht mehr auf der Ult (360 × 512).
+ */
+@media (orientation: portrait) and (max-height: 611px) {
+  .spiel:not([data-rechner]) {
+    --tiefer: clamp(0px, calc(553px - 100%), 50px);
+  }
+  .spiel:not([data-rechner]) .angriff {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 62px - var(--tiefer));
+  }
+  .spiel:not([data-rechner]) .plaetze {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 178px - var(--tiefer));
+  }
+  .spiel:not([data-rechner]) .kopf {
+    padding-block: 3px;
+  }
+  .spiel:not([data-rechner]) .seite b {
+    font-size: 22px;
+  }
+  .spiel:not([data-rechner]) .gegner {
+    top: calc(var(--oben) + 50px);
+  }
+  .spiel:not([data-rechner]) .gegnerblock {
+    zoom: 0.85;
+  }
+  .spiel:not([data-rechner]) .abbruch {
+    bottom: calc(var(--unten) + 212px);
+  }
+  .spiel:not([data-rechner])[data-zielt] .staerkung {
+    max-height: 111px;
+  }
+}
+/*
+ * Unter 540 (360 × 512) ist links kein Platz mehr für den Stufenruf: Er lag auf den eigenen Marken und auf 320 px auf Q.
+ * Er entfällt, denn die Übersicht pulst bei einem freien Punkt golden und öffnet dasselbe. Die Marken enden vor der
+ * Gegnerkarte. Beim Zielen zeigt die Karte zweier Gegner nur Leben und Fähigkeiten, sonst läge sie unter „Abbrechen".
+ */
+@media (orientation: portrait) and (max-height: 539px) {
+  .spiel:not([data-rechner]) .stufenruf {
+    display: none;
+  }
+  /* Sieben ganze Zeilen: Auf 320 px steht fast jede Marke in ihrer eigenen. */
+  .spiel:not([data-rechner]):not([data-zielt]) .staerkung {
+    max-height: 157px;
+    overflow: hidden;
+  }
+  /* Wird es voll, weicht der Elementzähler (er steht auch in der Übersicht), statt halb abgeschnitten dazustehen. */
+  .spiel:not([data-rechner]) .staerkung .zustand ~ .zustand ~ .zustand ~ :not(em) {
+    display: none;
+  }
+  .spiel:not([data-rechner])[data-zielt] .gegner[data-vier] .gegnerzeile :is(u, u ~ *) {
+    display: none;
+  }
+}
+/*
+ * Sehr kurze Handys (iPhone SE der 1. Generation: 320 × 460). Die 50 sind aufgebraucht, unter die Minikarte passt nur
+ * noch ein Knopf. Die vier Teile stehen als Quadrat: Wachposten und Minikarte, darunter Laden und Übersicht, jede
+ * Spalte so breit wie ihr oberes Teil.
+ */
+@media (orientation: portrait) and (max-height: 499px) {
+  .spiel:not([data-rechner]) {
+    /* Oben, 4 Luft, Übersicht 44, 4 Luft, dann das „+" der Ult (346 - 50 über dem Rand). */
+    --karte: clamp(56px, calc(100% - var(--oben) - max(18px, env(safe-area-inset-bottom)) - 348px), 76px);
+  }
+  .spiel:not([data-rechner]) :is(.pfadknopf, .ladenknopf) {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+  .spiel:not([data-rechner]) .pfadknopf {
+    width: 63px;
+    border-radius: 14px;
+  }
+  .spiel:not([data-rechner]) .ladenknopf {
+    top: calc(var(--oben) + 48px);
+    right: calc(var(--rechts) + 63px + 5px);
+    width: 48px;
+    border-radius: 14px;
+  }
+}
+/*
+ * Zwei Gegner hochkant bis 690 px (360 × 612): Mit allen Zuständen reichte ihre Karte bis in den Stufenruf. Das Wort
+ * steht auch über dem Pinguin, und ein Tipp auf die Karte zeigt in der Übersicht jeden Zustand mit seiner Restzeit.
+ */
+@media (orientation: portrait) and (max-height: 690px) {
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerblock {
+    zoom: 0.72;
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] .zustand {
+    display: none;
+  }
+}
+/*
+ * Der Elementzähler ist das höchste Teil der Gegnerkarte; was der Gegner spielt, sagen auch seine Fähigkeiten. Er
+ * entfällt, wo die Karte sonst auf F läge: bei zwei Gegnern unter 540 px und auf schmalen Geräten bis 611 (320 × 568,
+ * 360 × 540), unter 500 px und auf 320 px Breite bis 639 auch bei einem.
+ */
+@media (orientation: portrait) and (max-height: 539px), (orientation: portrait) and (max-height: 611px) and (max-width: 374px) {
+  .spiel:not([data-rechner]) .gegner[data-vier] .gegnerzeile > :not(em, u, small) {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 499px), (orientation: portrait) and (min-height: 612px) and (max-height: 639px) and (max-width: 340px) {
+  .spiel:not([data-rechner]) .gegner .gegnerzeile > :not(em, u, small) {
+    display: none;
+  }
+}
+/*
+ * Der Stufenruf steht über den eigenen Marken und bekommt seinen Platz von ihnen: vier Zeilen bleiben bis 611 px, sechs
+ * bis 690. Ohne Ruf dürfen sie bis unter das „+" von F wachsen (neun Zeilen). Ist es eng, weicht der Elementzähler.
+ */
+@media (orientation: portrait) and (min-height: 540px) and (max-height: 690px), (orientation: portrait) and (min-height: 540px) and (max-width: 340px) {
+  .spiel:not([data-rechner]):not([data-zielt]) .staerkung {
+    max-height: 201px;
+    overflow: hidden;
+  }
+}
+@media (orientation: portrait) and (min-height: 540px) and (max-height: 690px) and (min-width: 341px) {
+  .spiel:not([data-rechner]):not([data-zielt]) .stufenruf ~ .mitte .staerkung {
+    max-height: 134px;
+  }
+  .spiel:not([data-rechner]) .stufenruf ~ .mitte .staerkung .zustand ~ :not(em) {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (min-height: 540px) and (max-height: 611px) and (min-width: 341px) {
+  .spiel:not([data-rechner]):not([data-zielt]) .stufenruf ~ .mitte .staerkung {
+    max-height: 89px;
+  }
+}
+/* Auf 320 px reicht der Ruf bis auf Q und F. Er entfällt wie unter 540 px Höhe: Die Übersicht pulst und öffnet dasselbe. */
+@media (orientation: portrait) and (max-width: 340px) {
+  .spiel:not([data-rechner]) .stufenruf {
+    display: none;
+  }
+  .spiel:not([data-rechner]) .staerkung .zustand ~ .zustand ~ .zustand ~ :not(em) {
+    display: none;
+  }
+}
+/*
+ * Schmale Handys: Neben der Uhr passen die Namen nicht mehr („Dein Team · St. 9" lief in „bis 7 Kills"). Sie stehen
+ * darunter in einer eigenen Zeile und teilen sie sich: Der rechte nimmt, was er braucht, höchstens die Hälfte.
+ */
+@media (orientation: portrait) and (max-width: 413px) {
+  .spiel:not([data-rechner]) .kopf {
+    grid-template-columns: minmax(0, 1fr) fit-content(50%);
+    gap: 2px 6px;
+    padding-inline: 6px;
+  }
+  .spiel:not([data-rechner]) .seite {
+    display: contents;
+  }
+  .spiel:not([data-rechner]) .seite b {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: start;
+    margin-inline: 8px;
+  }
+  .spiel:not([data-rechner]) .uhr ~ .seite b {
+    justify-self: end;
+  }
+  .spiel:not([data-rechner]) .uhr {
+    grid-area: 1 / 1 / 2 / 3;
+    justify-self: center;
+    line-height: 1.05;
+  }
+  .spiel:not([data-rechner]) .seite small {
+    grid-row: 2;
+    max-width: 100%;
+    margin-top: 0;
+    font-size: 9px;
+    line-height: 1.1;
+  }
+}
+
+/* Unter 682 px träfen sich Stufenruf und „Abbrechen" am linken Rand. Wer zielt, wählt gerade nichts: Der Ruf wartet.
+   Quer bis hinunter zu 561 ebenso — darunter hat das Querformat eigene Plätze für beide. */
+@media (orientation: portrait) and (max-height: 690px), (min-height: 561px) and (max-height: 690px) {
+  .spiel:not([data-rechner])[data-zielt] .stufenruf {
+    display: none;
+  }
+}
+
+/*
  * ---- Handy im Querformat ----
  * Bei 375 px Höhe reichte der Knopfblock (2 × 2 über dem Angriff) bis unter den oberen Rand, mitten durch die
  * Minikarte, und der Engelruf lag auf der Gegnerkarte. Hier stehen die Knöpfe um den Angriff herum: die Ult darüber,
@@ -1687,6 +2044,21 @@
   }
   .spiel:not([data-rechner]) .mitte[data-ruf='engel'] .staerkung {
     display: none;
+  }
+
+  /* Zwei Gegner und volle Marken: Der Rand der Karte und der Stapel darunter rücken zusammen, sonst berühren sie sich. */
+  .spiel:not([data-rechner]) .gegner[data-vier] {
+    padding-block: 3px;
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] ~ .mitte {
+    gap: 3px;
+    bottom: max(3px, env(safe-area-inset-bottom));
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] ~ .mitte .leben {
+    row-gap: 3px;
+  }
+  .spiel:not([data-rechner]) .gegner[data-vier] ~ .mitte .staerkung {
+    row-gap: 2px;
   }
 
   /* Der Tod als Zeile im Stapel statt als Kasten auf der Gegnerkarte. */

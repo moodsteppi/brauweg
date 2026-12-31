@@ -1,0 +1,139 @@
+/* Die Karte zum Knacken. Hochkant so breit wie der Bildschirm, quer rechts unten: Links bleibt Platz zum Weglaufen, und oben sieht man
+   immer die Hand kommen. Das Feld hat immer dieselbe Form (360 x 140), deshalb springt die Karte zwischen zwei Spielen nicht. */
+.skk { position: absolute; left: var(--links); right: var(--rechts); bottom: calc(var(--unten) + 2px); box-sizing: border-box; max-width: 460px; margin-inline: auto; padding: 5px 7px 7px; display: grid; gap: 5px; border: 3px solid var(--tinte); border-radius: 22px; background: var(--papier); box-shadow: 0 6px 0 #2d2a3240; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; animation: skk-herein 0.16s ease-out; }
+.skk:is([data-art='wischen'], [data-art='draht'], [data-art='tresor'], [data-art='trennen'], [data-art='knoten'], [data-art='welle']) { cursor: grab; }
+.skk header { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 30px; }
+.sk .skk header p { font-size: 17px; font-weight: 900; line-height: 1.05; text-wrap: balance; }
+.skk[data-gesperrt] { background: #f0c9bd; border-color: #a83a1c; }
+.skk-riegel { display: flex; flex: none; gap: 1px; }
+.sk .skk-riegel svg { width: 22px; height: 28px; stroke: none; overflow: visible; }
+.skk-riegel svg[data-auf] { opacity: 0.35; }
+/* Der gegrabene Ausgang hat doppelt so viele: zu fünft nebeneinander, sonst bleibt für den Satz daneben kein Platz. */
+.sk .skk-riegel[data-viele] { flex-wrap: wrap; max-width: 86px; }
+.sk .skk-riegel[data-viele] svg { width: 16px; height: 20px; }
+.skk-buegel { transition: transform 90ms ease-out; }
+.skk-buegel[data-auf] { transform: translateY(-13px); }
+.skk-spiel { aspect-ratio: 360 / 140; min-width: 0; animation: skk-neu 0.14s ease-out; }
+.sk .skk-bild { display: block; width: 100%; height: 100%; stroke: none; overflow: visible; }
+.skk text { font: 900 15px 'Nunito Variable', system-ui, sans-serif; stroke: none; }
+.skk[data-gesperrt] .skk-feld { opacity: 0.45; }
+.skk-stand { display: block; height: 11px; box-sizing: border-box; border: 2.5px solid var(--tinte); border-radius: 9px; background: var(--creme); overflow: hidden; }
+.skk-stand > i { display: block; height: 100%; background: #6fae4e; transform-origin: left; transform: scaleX(0); transition: transform 90ms linear; }
+
+/* Der Ruf, wenn etwas danebenging (oberflaeche/Patzer.tsx): über der Zeile mit Abbrechen. Auf dem Spiel stünde er im Weg, und der Knopf muss immer frei sein, auch groß beim Horchen. */
+.skk .skj-patzer { bottom: calc(100% + 74px); padding: 5px 18px 7px; font-size: 32px; line-height: 1.1; }
+
+/* Abbrechen sitzt über der Karte, rechts am Daumen und nie auf dem Spiel. Horcht das Alien, soll man ihn sofort finden. */
+.skk-ab { position: absolute; right: 4px; bottom: calc(100% + 9px); cursor: default; }
+.sk .skk-ab button { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 46px; padding: 0 18px 0 13px; border-width: 3px; border-radius: 99px; background: var(--creme); font-size: 17px; font-weight: 900; touch-action: none; }
+.sk .skk-ab button:hover:not(:disabled) { background: var(--creme); }
+.sk .skk-ab button:active { transform: translateY(3px); }
+.sk .skk-ab .skj-bild { width: 17px; height: 17px; stroke-width: 7; }
+.sk .skk-ab button[data-ruft], .sk .skk-ab button[data-ruft]:hover:not(:disabled) { min-height: 58px; padding: 0 24px 0 18px; font-size: 21px; color: #fff; background: #a83a1c; animation: skk-ruft 0.32s ease-in-out infinite alternate; }
+
+/* ------------------------------------------------ Schloss */
+.skk-verblasst { opacity: 0; animation: skk-verblasst 0.3s ease-out; }
+
+/* ------------------------------------------------ Wischen, Latten */
+.skk-lappen[data-ruht] > g { animation: skk-wischt 0.9s ease-in-out infinite alternate; }
+.skk-latte { transition: transform 0.32s cubic-bezier(0.3, 0, 0.8, 0.5), opacity 0.32s ease-in; transform-box: fill-box; transform-origin: center; }
+.skk-latte[data-weg] { transform: translateY(-70px) rotate(24deg) scale(1.08); opacity: 0; }
+.skk-latte[data-nr='1'][data-weg], .skk-latte[data-nr='3'][data-weg] { transform: translateY(-70px) rotate(-24deg) scale(1.08); }
+.skk-latte[data-falsch] { animation: skk-wackelt 0.1s linear 4 alternate; }
+.skk-latte[data-falsch] .skk-brett { stroke: #a83a1c; stroke-width: 6; }
+.skk-latte[data-stoert] { animation: skk-hebt 0.35s ease-in-out 2; }
+.skk-latte[data-stoert] .skk-brett { stroke: #fbf7ec; stroke-width: 6; stroke-dasharray: 13 9; }
+
+/* ------------------------------------------------ Draht */
+.skk-spur { animation: skk-laeuft 0.7s linear infinite; }
+.skk-ecke { opacity: 0; } .skk-ecke[data-an] { opacity: 1; }
+.skk-puls { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.skk-griff[data-ruht] .skk-puls { animation: skk-puls 0.8s ease-out infinite; }
+.skk-griff { transform-box: fill-box; transform-origin: center; }
+.skk-griff[data-daneben='0'] { animation: skk-blinkt0 0.14s ease-in-out 4 alternate; } .skk-griff[data-daneben='1'] { animation: skk-blinkt1 0.14s ease-in-out 4 alternate; }
+
+/* ------------------------------------------------ Tresor: Der letzte Strich ist genau die Stelle und zappelt, mitsamt dem Schloss. */
+.skk-strich > :is(.skk-strahl, path) { opacity: 0; }
+.skk-strich > path:last-child { opacity: 0.25; }
+.skk-strich[data-an] > rect { fill: #6fae4e; }
+.skk-strich[data-an] > path { opacity: 1; }
+:last-child > .skk-strich[data-an] > rect { fill: var(--senf); }
+:last-child > .skk-strich[data-an], .skk-wackler[data-wackelt] { animation: skk-wackelt 0.09s linear infinite alternate; }
+:is(.skk-strich, .skk-wackler) { transform-box: fill-box; transform-origin: center; }
+.skk[data-fertig] .skk-wackler { animation: none; }
+.skk[data-fertig] .skk-wackler .skk-buegel { transform: translateY(-13px); }
+
+/* ------------------------------------------------ Was die Tasten meinen (Trennen und Knoten) */
+.skk :not([data-wahl]) > .skk-wahlring { visibility: hidden; }
+
+/* ------------------------------------------------ Trennen: Was falsch liegt, zappelt im roten Ring, was richtig liegt, hat einen Haken. */
+.skk-ding { transform-box: fill-box; transform-origin: center; animation: skk-wackelt 0.13s linear infinite alternate; }
+.skk-sorte[data-gut] .skk-ding { animation: none; }
+.skk-sorte[data-gut] .skk-falsch, .skk-sorte:not([data-gut]) .skk-hak { opacity: 0; }
+.skk-hak { transition: opacity 0.1s; }
+.skk-linie[data-gut] > path:last-child { stroke: #6fae4e; }
+.skk-regler text { font-size: 14px; } .skk-achse text { font-size: 10px; } .skk-achse { opacity: 0.65; }
+.skk-regler[data-haelt] .skk-knauf > circle, .skk-regler[data-wahl] .skk-knauf > circle { fill: #a84c3d; }
+.skk-regler[data-ruht] .skk-puls { animation: skk-pocht 1.1s ease-out infinite; }
+.skk-regler[data-ruht]:nth-child(2) .skk-puls { animation-delay: 0.18s; } .skk-regler[data-ruht]:nth-child(3) .skk-puls { animation-delay: 0.36s; }
+
+/* ------------------------------------------------ Knoten, Welle */
+.skk-garn { stroke: var(--creme); }
+.skk-faden[data-stoert] .skk-garn { stroke: #a83a1c; }
+.skk-faden[data-gut] .skk-garn { stroke: #6fae4e; }
+.skk-knopf > g { transform-box: fill-box; transform-origin: center; transition: scale 0.1s; }
+.skk-knopf[data-hat] > g:not(.skk-ziffer, .skk-wahlring) { scale: 1.28; }
+.skk-knopf:not([data-drauf]) > .skk-falsch { opacity: 0; }
+.skk-knopf[data-ruht] .skk-puls { animation: skk-puls 1s ease-out infinite; }
+.skk-mass > circle { transition: fill 0.1s; } .skk-mass[data-gut] > circle { fill: #6fae4e; } .skk-mass > path { stroke: var(--tinte); } .skk-mass[data-gut] > path { stroke: var(--creme); }
+.skk-zieh { transition: opacity 0.15s; } .skk-zieh:not([data-ruht]) { opacity: 0; }
+.skk-zieh[data-ruht] .skk-puls { animation: skk-puls 0.9s ease-out infinite; }
+
+/* ------------------------------------------------ Merken, Wippe */
+.skk-tuer { transform-box: fill-box; transform-origin: center top; transition: transform 0.13s ease-in; }
+.skk-tuer[data-offen] { transform: scaleY(0.08); transition: transform 0.09s ease-out; }
+.skk-kissen > g { transition: transform 50ms ease-out; }
+.skk-kissen[data-an] > g { transform: translateY(6px); }
+.skk-kissen[data-an] > g > rect { fill: var(--senf); }
+.skk-schluessel[data-wartet] { animation: skk-pulst 0.14s linear infinite alternate; }
+.skk-uhr { transform-box: fill-box; transform-origin: center; transition: scale 0.12s; }
+.skk-uhr[data-zaehlt] { scale: 1.1; }
+
+/* ------------------------------------------------ Gießen: Im Grünen leuchtet das Band. */
+.skk-pegel { opacity: 0.5; transition: opacity 0.1s; } .skk-pegel[data-gut] { opacity: 0.92; }
+
+/* ------------------------------------------------ Tasten und Knöpfe (Zeichen.tsx) */
+.skk kbd { position: absolute; top: -19px; left: 14px; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 24px; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 7px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; }
+.skk button kbd { top: -6px; left: -6px; padding: 0 5px; }
+.skk kbd[data-pad] { top: -23px; height: auto; padding: 0; background: none; }
+.skk button kbd[data-pad] { top: -11px; left: -9px; }
+
+/* Zwei gleiche Bewegungen mit zwei Namen, sonst liefe die zweite Regung hintereinander nicht noch einmal ab. */
+.skk[data-regung='gut0'] { animation: skk-gut0 0.2s ease-out; } .skk[data-regung='gut1'] { animation: skk-gut1 0.2s ease-out; }
+.skk[data-regung='fehler0'] { animation: skk-fehler0 0.32s linear; } .skk[data-regung='fehler1'] { animation: skk-fehler1 0.32s linear; }
+@keyframes skk-herein { from { translate: 0 40px; opacity: 0; } }
+@keyframes skk-neu { from { scale: 0.96; opacity: 0.3; } }
+@keyframes skk-gut0 { 40% { scale: 1.02; border-color: #4d8a30; background: #dcedc8; } }
+@keyframes skk-gut1 { 40% { scale: 1.02; border-color: #4d8a30; background: #dcedc8; } }
+@keyframes skk-fehler0 { 20%, 60% { translate: -9px 0; } 40%, 80% { translate: 9px 0; } }
+@keyframes skk-fehler1 { 20%, 60% { translate: -9px 0; } 40%, 80% { translate: 9px 0; } }
+@keyframes skk-ruft { to { scale: 1.08; } }
+@keyframes skk-verblasst { from { opacity: 0.9; } }
+@keyframes skk-wischt { from { translate: -6px 0; } to { translate: 26px 0; } }
+@keyframes skk-wackelt { from { translate: -2.5px 0; rotate: -2deg; } to { translate: 2.5px 0; rotate: 2deg; } }
+@keyframes skk-hebt { 50% { translate: 0 -5px; } }
+@keyframes skk-laeuft { to { stroke-dashoffset: -12; } }
+@keyframes skk-puls { from { opacity: 0.9; } to { opacity: 0; scale: 1.7; } }
+@keyframes skk-pocht { from { opacity: 0.9; } to { opacity: 0; scale: 1.28; } }
+@keyframes skk-blinkt0 { to { scale: 1.35; } }
+@keyframes skk-blinkt1 { to { scale: 1.35; } }
+@keyframes skk-pulst { to { opacity: 0.25; } }
+
+/* Quer steht die Karte rechts. Breiter als die halbe Seite nur, wo eine Einheit sonst zu klein für den Finger wäre. */
+@media (min-aspect-ratio: 1/1) { .skk { left: auto; width: min(384px, 54%); margin: 0; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 430px) { .skk { gap: 2px; padding: 3px 7px 6px; } .skk header { min-height: 26px; } .sk .skk header p { font-size: 16px; } .sk .skk-riegel svg { width: 20px; height: 26px; } }
+@media (min-width: 1200px) and (min-height: 640px) { .skk { right: 0; left: 0; margin-inline: auto; width: 440px; zoom: calc(1.25 / var(--pc-zoom, 1)); } }
+@media (prefers-reduced-motion: reduce) {
+  .skk, .skk *, .skk[data-regung] { animation: none !important; transition: none !important; }
+  .skk-griff[data-ruht] .skk-puls { opacity: 0.9; }
+}

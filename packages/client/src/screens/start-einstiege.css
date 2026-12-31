@@ -577,6 +577,37 @@
   gap: 6px;
   animation: start-klein-auf 220ms ease-out;
 }
+/*
+ * Der Streifen schwebt, die Lobby macht ihm unten Platz: Bis zum 27.12.2026 lag
+ * er auf „Spielen“ bzw. „Bereit?“ und ließ nur den oberen Rand davon frei. Im
+ * breiten Querfenster am PC steht er oben links (pc-rahmen.css); dort gilt weiter
+ * der kleine Rand aus hub-breit.css, der stärker ist als diese Regeln.
+ */
+.hb:has(.start-weiter-klein) .sg {
+  padding-bottom: 106px;
+}
+/* Mit der Fehlerzeile ist er eine Zeile höher. */
+.hb:has(.start-weiter-klein > .start-weiter-fehler) .sg {
+  padding-bottom: 130px;
+}
+/*
+ * Auf kurzen Handys und am Tablet quer stehen Bühne und Regal schon auf ihrer
+ * Mindesthöhe: Der Platz unten ließe die Lobby dann nur rollen, und „Bereit?“
+ * läge weiter unter dem Streifen. Solange er da ist, darf die Bühne kleiner
+ * werden; wo Platz ist, wächst sie trotzdem.
+ */
+.hb:has(.start-weiter-klein) .sg .sg-regalbuehne .sg-buehne {
+  min-height: 150px;
+}
+/* In der kleinen Bühne läge das Schild „Gruppe 2/8“ sonst auf den Köpfen. */
+html.tablet.tablet-quer .hb:has(.start-weiter-klein) .sg .sg-buehne-schild {
+  top: 48px;
+}
+@media (max-height: 700px) {
+  html:not(.hub-breit) .hb:has(.start-weiter-klein) .sg .sg-buehne-schild {
+    top: 48px;
+  }
+}
 /* Der ganze Streifen ist der Zurück-Knopf; das X steht außen daneben. */
 .hb .start-weiter-klein-knopf {
   flex: 1;

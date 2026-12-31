@@ -4,6 +4,7 @@ import type { Woerterbuch } from '../woerterbuch';
 export default {
   'lobby.verbindungFehlgeschlagen': 'Connection failed.',
   'lobby.fuss.clan': 'Clan table: up to 100 rounds, can be paused, clan members only.',
+  'lobby.fuss.clanKurz': 'Clan table: can be paused, clan members only.',
   'lobby.fuss.skat': 'Skat is played with three. Fill empty seats with bots at the table – it still counts for the leaderboard.',
   'lobby.fuss.skatKisten': 'Skat is played with three. Fill empty seats with bots at the table – games against bots earn no trophies.',
   'lobby.stufe.anfaenger': 'Beginner',
@@ -31,6 +32,7 @@ export default {
   'lobby.privat.unter': 'invite only',
   'lobby.nurClan': 'Clan only',
   'lobby.nurClan.unter': 'up to 100 rounds',
+  'lobby.nurClan.unterKurz': 'clan members only',
   'lobby.regeln': 'Rules',
   'lobby.regeln.standard': 'Standard',
   'lobby.sonderregeln.eins': '{n} house rule',
