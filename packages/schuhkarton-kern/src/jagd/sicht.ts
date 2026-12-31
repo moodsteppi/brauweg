@@ -46,6 +46,7 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', blatt: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
   // Dass jemand sie befreit hat, erfährt das Alien nie. Es hört sie nur, von da an.
   terrariumLaerm: 'werSieht', befreit: 'menschen', kreaturLos: 'alle', kreaturLaut: 'alle', kreaturGefangen: 'alle', kreaturMuede: 'alle', kreaturDaheim: 'alle',
+  klebt: 'alle', pelltAb: 'werSieht',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
@@ -78,6 +79,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
   if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
   if (f.tanzt !== null) sicht.tanzt = r3(f.tanzt);
   if (f.blatt) sicht.blatt = { nr: f.blatt.nr, lage: f.blatt.lage, dauer: r3(f.blatt.dauer) };
+  if (f.klebt) sicht.klebt = { ...f.klebt, ...p3(f.klebt) };
   return sicht;
 }
 
@@ -371,6 +373,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     kreatur: kreaturSicht(welt, alien),
     nurKreatur: nurKreatur(welt),
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
+    dellen: welt.dellen.map((e) => ({ ...e, ...p3(e), um: r3(e.um) })),
     spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),
     weitere: welt.aliens.filter((a) => a !== welt.alien).map((a) => { const s = alsAlien(welt, a, () => alienSicht(welt, false)); return weg ? nurOrt(s) : s; }),

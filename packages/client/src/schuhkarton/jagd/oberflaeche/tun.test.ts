@@ -231,11 +231,11 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
       const { sicht, ich } = blick(r, f), tat = wasTutTun(sicht, ich), getan = druecke(r, f), wo = `Startwert ${startwert}, Takt ${r.welt.takt}, Mensch ${f.id}`;
       versuche++;
       gesehen.set(tat.art, (gesehen.get(tat.art) ?? 0) + 1);
-      if (tat.art === 'zappeln' || tat.art === 'unterwegs') {
+      if (tat.art === 'zappeln' || tat.art === 'unterwegs' || tat.art === 'klebt') {
         // Hier ist der Knopf zum Zappeln da oder gar nicht: „tun“ darf nichts bewirken, Zappeln genau dann, wenn er es anbietet und der Druck sitzt.
         expect(getan, wo).toBe('nichts');
         const { traegt } = r.welt.alien, vorher = f.zappeln, zeit = r.welt.zeit, ging = r.handeln(f.sitz, { art: 'zappeln', um: zeit });
-        if (tat.art === 'unterwegs') expect(ging, wo).toBe(false);
+        if (tat.art !== 'zappeln') expect(ging, wo).toBe(false);
         else {
           expect(tat.stand, wo).toBeCloseTo(vorher, 2);
           expect(Math.round((f.zappeln - vorher) * TRAGEN.treffer), wo).toBe(ging && zappeltakt(traegt!, zeit).druck === 'sitzt' ? 1 : 0);

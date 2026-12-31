@@ -273,6 +273,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (!ich && raus && seit.phase === 'verlaengerung' && seit.zuschautSeit !== null && seit.zuschautSeit - seit.phaseSeit < 1 && frisch(zeit, seit.phaseSeit, KURZ.zuschauen + GLASENDE)) return { text: 'nichtFrei', ton: 'wichtig' };
   if (!ich || !tat) return !frisch(zeit, seit.zuschautSeit, KURZ.zuschauen + (raus ? GLASENDE : 0)) ? null : ruhig(raus ? 'haustier' : sicht.stand.some((s) => s.lage === 'haus' || s.lage === 'karton') ? 'freiWarten' : 'frei');
   if (inDerHand(sicht, ich.id)) return { text: 'inHand', ton: 'warnung' };
+  // Das ist selten und erklärt sich nicht von selbst: Der Satz kommt jedes Mal.
+  if (tat.art === 'klebt') return { text: 'klebt', ton: 'gross' };
   if (tat.art === 'aufstehen') return seit.geschleudert === 1 ? { text: 'aufstehen', ton: 'gross' } : null;
   // Beim zweiten Mal weiß man es, und die Zeit im Liegen reicht kaum zum Lesen.
   if (ich.zustand === 'geworfen' && seit.wuerfe === 1) return { text: 'geworfen', ton: 'warnung' };

@@ -280,6 +280,8 @@ export class Spielablauf {
     const ort = { x: f.x, y: f.y, z: f.z, mensch: m, um: s.zeit };
     if (v.art === 'sprung') this.beiEreignis({ art: 'sprung', ...ort });
     if (v.art === 'landung') this.beiEreignis({ art: 'landung', hoehe: v.hoehe, ...aufprallVon(v), ...ort });
+    if (v.art === 'klebt') this.beiEreignis({ art: 'klebt', wucht: v.wucht, pappe: v.halt.pappe === true, ...ort });
+    if (v.art === 'pelltAb') this.beiEreignis({ art: 'pelltAb', pappe: v.halt.pappe === true, ...ort });
     if (v.art === 'rumms') this.beiEreignis({ art: 'rumms', wucht: v.wucht, ...ort });
     if (v.art === 'platsch') this.beiEreignis({ art: 'platsch', laut: v.laut, hinein: v.hinein, ...ort });
     if (v.art === 'blatt') this.beiEreignis({ ...v, ...ort });
@@ -288,7 +290,7 @@ export class Spielablauf {
     if (v.art === 'gang' && OHNE_KNOPF.has(DURCHGAENGE[v.nr]!.art)) this.beiEreignis({ art: 'durchgang', durchgang: v.nr, rueck: v.rueck, ...ort });
   }
   private schonGemeldet(e: EreignisSicht): boolean {
-    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'blatt' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang] !== undefined && OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art))) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'blatt' || e.art === 'klebt' || e.art === 'pelltAb' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang] !== undefined && OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art))) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
 }
 

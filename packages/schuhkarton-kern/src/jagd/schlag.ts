@@ -23,6 +23,7 @@ import { imStadt } from './stadt.js';
 import type { Aktion, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { loesen, schleudere, wirfUm } from './welt.js';
 import { ALIEN, SCHLAG } from './werte.js';
+import { haengtAnWand } from './wandkleben.js';
 
 /** Vom Punkt bis zum Rand des Grundrisses; darin 0. */
 const bisRand = (p: Punkt, f: Rechteck): number => Math.hypot(Math.max(0, Math.abs(p.x - f.x) - f.b / 2), Math.max(0, Math.abs(p.z - f.z) - f.t / 2));
@@ -40,7 +41,7 @@ function zertruemmere(welt: Welt, ort: Punkt3): number[] {
 
 /** Nicht im Karton oder hinter Glas, unter dem Boden, in einem Durchgang oder in der Hand. */
 export const laesstSichUmwerfen = (welt: Pick<Welt, 'zeit'>, f: Mensch): boolean =>
-  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && !ausserReichweite(f) && !hinterGlas(f) && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && !ausserReichweite(f) && !hinterGlas(f) && !haengtAnWand(f) && welt.zeit >= f.unangreifbarBis;
 
 /** Gerade unterwegs durch dieses Loch? Die ersten Durchgänge sind die Löcher. */
 const steckt = (f: Mensch, loch: number): boolean => f.gang?.nr === loch;

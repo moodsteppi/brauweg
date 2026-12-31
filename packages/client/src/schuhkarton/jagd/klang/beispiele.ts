@@ -101,5 +101,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
     { art: 'ende', ergebnis: { sieger: 'menschen', grund: 'entkommen' } }, { art: 'ende', ergebnis: { sieger: 'alien', grund: 'zeitUm' } }, { art: 'ende', ergebnis: { sieger: 'unentschieden', grund: 'geteilt' } },
     { art: 'ende', ergebnis: { sieger: null, grund: 'abgebrochen' } }, { art: 'ende', ergebnis: null },
   ],
+  klebt: [true, false].map((pappe) => ({ art: 'klebt', mensch: 0, wucht: 14, pappe, ...o })),
+  pelltAb: [true, false].map((pappe) => ({ art: 'pelltAb', mensch: 0, pappe, ...o })),
 };
 export const VORFAELLE: readonly EreignisInhalt[] = Object.values(BEISPIELE).flat();

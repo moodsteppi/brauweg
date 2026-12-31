@@ -74,6 +74,8 @@ import { FLUCHTFILM, GLASFILM, KREATURFILM, Sabotagefilm, STARTFILM, type Filmau
 import type { Ablaufbild, Spielablauf } from './spielablauf';
 import { nochOffen, waffenlagen, zielOrt } from './waffenlage';
 import { Nahblick } from './terrarium/nahblick';
+import { klebende, wandlageVon, zerbroeselt } from './wandkleben';
+import { Wandkamera } from './wandkamera';
 import { istAmTerrarium } from './werkfeld/lage';
 import { ausStadtbild, imHohlraum } from './stadtblick';
 import { Werkbild } from './werkfeld/werkbild';
@@ -152,7 +154,7 @@ const DURCHSICHT = 0.65;
  * Wer umgeworfen daliegt, streckt sich der Kamera entgegen und liegt oft dicht an dem, woran er stieß. So weit hinter ihm (Meter) endet
  * dann der freie Blick; sonst bliebe genau das stehen, was ihn verdeckt.
  */
-const LIEGT = 0.35;
+const LIEGT = 0.35, VOR_DER_WAND = 1.2;
 /** So viel dunkler wird es im Film, wenn das Aufziehauto den Lichtschalter trifft. */
 const FILM_DUNKEL = 0.72;
 /** So weit (m) vor dem, was der Film zeigt, endet der freie Blick. */
@@ -289,6 +291,7 @@ export class Szene {
   /** Hakenkanone, Papierflugzeug und Fehlstart: was davon nicht am Haus hängt, und die Kamera dazu (flieger/). */
   private readonly luft: Fliegerszene;
   private readonly luftkamera = new Luftkamera(this.sanft);
+  private readonly wandkamera = new Wandkamera(this.sanft);
   /** Blickrichtung ohne das Wackeln: Gezielt wird mit ruhigem Bild. */
   private readonly ruhig = new Quaternion();
   /** Kommt erst auf das Bild, wenn dessen Zeit so weit ist: Es zeigt das Haus ein wenig später, als die Meldung eintrifft. */
@@ -875,6 +878,7 @@ export class Szene {
     this.stelleSabotagen(b, zeit, dt);
     vorrat.haus.glaeser(b.bis.stand.filter((s) => s.lage === 'raus').map((s) => s.id), b.frisch);
     vorrat.haus.krater(b.bis.krater, zeit);
+    vorrat.haus.dellen(b.bis.dellen, klebende(b.neu, b.eigen), zeit, this.vonOben);
     const tueren = this.offeneTueren(b);
     vorrat.haus.gartentueren(tueren);
     vorrat.haus.garagentor(this.torOffen(b));
@@ -918,7 +922,7 @@ export class Szene {
   private trage(zeit: number, figuren: number): void {
     if (this.wartet.length === 0) return;
     // Der eigene Sturz kommt aus der Vorhersage und ist schon auf dem Bild.
-    const reif = (e: EreignisSicht): boolean => (e.art === 'landung' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'absturz' ? this.selbst(e.mensch) || e.um <= figuren : e.um <= (KRACHT.has(e.art) ? figuren : zeit));
+    const reif = (e: EreignisSicht): boolean => (e.art === 'landung' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'absturz' || e.art === 'klebt' || e.art === 'pelltAb' ? this.selbst(e.mensch) || e.um <= figuren : e.um <= (KRACHT.has(e.art) ? figuren : zeit));
     const jetzt = this.wartet.filter(reif);
     this.wartet = this.wartet.filter((e) => !jetzt.includes(e));
     const { wirkung, dinge } = this.vorrat;
@@ -937,6 +941,7 @@ export class Szene {
         this.klappere(e, KLIRRT.ding, 0.4 + 0.6 * schwer);
         this.bebe(e, { ...BEBEN.ding, kraft: BEBEN.ding.kraft * (0.4 + 0.6 * schwer) }, BEBEN.dingSelbst * schwer);
       } else if (e.art === 'landung' || e.art === 'absturz') this.pralle(e);
+      else if (e.art === 'klebt' || e.art === 'pelltAb') zerbroeselt(wirkung, e);
       // Es spritzt über dem Wasser, nicht an den Füßen.
       else if (e.art === 'platsch') wirkung.spritzt({ x: e.x, y: e.y + PEGEL.tief, z: e.z }, { zahl: e.laut ? 18 : 6, farben: WASSERSPRITZER, wucht: e.laut ? 0.62 : 0.28, gross: e.laut ? 0.16 : 0.1 });
       else if (e.art === 'aufgestemmt') {
@@ -1102,11 +1107,13 @@ export class Szene {
       const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && e.figur.fahrt !== null, stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
-      if (b.frisch) this.luftkamera.neu();
+      if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); }
       // Beim Fliegen schaut man dorthin, wohin es geht; so steht der Stick nach der Landung richtig.
       if (weg?.art === 'flug') this.kameraMensch.gier = e.winkel;
-      const sonst = this.luftkamera.bild(dt, weg, e, k, this.lage, kamera.aspect), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
-      this.eigeneZeigen = film !== null || this.luftkamera.an || (k.figurZeigen && !this.nahblick.nah);
+      // Von der Wand zurück bleibt sie auf seiner Seite: Aus der alten Richtung flöge sie mitten durch ihn hindurch.
+      if (this.wandkamera.an && this.lage) this.kameraMensch.gier = this.lage.gier;
+      const sonst = this.wandkamera.bild(dt, e.gefuehrt || inHand ? null : wandlageVon(e.figur), this.luftkamera.bild(dt, weg, e, k, this.lage, kamera.aspect), this.lage, kamera.aspect, b.neu.dinge), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
+      this.eigeneZeigen = film !== null || this.luftkamera.an || this.wandkamera.an || (k.figurZeigen && !this.nahblick.nah);
       this.filmziel = film?.ziel ?? null;
       l = film?.lage ?? nah ?? sonst;
     } else if (this.schautZu(b)) {
@@ -1151,7 +1158,8 @@ export class Szene {
     for (const f of [this.frei, this.autofrei, ...this.dabei.map((w) => w.frei)]) f.oberwelt(this.unten, l.ort.y);
     if (e) {
       const o = inHand && g ? g.getWorldPosition(this.p) : insBild(e), fuss = { x: o.x, y: o.y, z: o.z };
-      const liegt = !inHand && (e.gefuehrt ? menschen.find((m) => m.id === ich.mensch) : e.figur)?.zustand === 'geworfen' ? LIEGT : 0;
+      // Vor der Wandkamera endet er weit vor ihm: Sonst löste sich die Wand auf, an der er klebt.
+      const liegt = this.wandkamera.an ? -VOR_DER_WAND : !inHand && (e.gefuehrt ? menschen.find((m) => m.id === ich.mensch) : e.figur)?.zustand === 'geworfen' ? LIEGT : 0;
       this.liegt = b.frisch ? liegt : this.liegt + (liegt - this.liegt) * (1 - Math.exp(-9 * dt));
       // Im Film soll frei sein, worauf sie schaut, aber nur bis kurz davor: Sonst löste sich die Maschine selbst auf.
       if (imFilm && this.filmziel) { const w = l.ort, r = this.filmziel, d = Math.hypot(r.x - w.x, r.y - w.y, r.z - w.z), k = Math.max(0, 1 - VOR_FILMZIEL / d); Object.assign(fuss, { x: w.x + (r.x - w.x) * k, y: w.y + (r.y - w.y) * k - 0.6, z: w.z + (r.z - w.z) * k }); }

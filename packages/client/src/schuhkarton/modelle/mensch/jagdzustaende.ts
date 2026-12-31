@@ -19,6 +19,7 @@ import { fuesse, fuss, haende, hand, lege, type Pose, type Seite } from './pose'
 import { klemme, mische, spur, stufe, welle } from './rechnen';
 import { SABOTAGEHALTUNGEN } from './sabotagehaltungen';
 import { schwimmt } from './schwimmen';
+import { WANDHALTUNGEN } from './wandhaltungen';
 
 /** Hand an einen Punkt vor der Figur, in Metern; `x` zählt nach außen. */
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
@@ -428,4 +429,5 @@ export const JAGDZUSTAENDE = {
   im_glas: { haltung: imGlas, haerte: 14, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },
   ...BLATTHALTUNGEN,
+  ...WANDHALTUNGEN,
 } as const satisfies Record<string, Zustandsart>;

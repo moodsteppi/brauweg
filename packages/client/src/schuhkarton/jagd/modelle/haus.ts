@@ -34,6 +34,7 @@ import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
 import { hochplatten } from './riesenmoebel';
 import { Post } from './post';
 import { baueRisse } from './risse';
+import { baueDellen, type Dellenmodell } from './dellen';
 import { rohrloecher } from './rohrloecher';
 import { wannenloch } from './stadt/wannenloch';
 import { Schiffsflug } from './schiffsflug';
@@ -88,6 +89,8 @@ export interface Hausmodell extends Modell {
   post: (p: PostSicht, liegt: boolean, fund: boolean, zeit: number) => void;
   /** `Sicht.krater`, je Bild. */
   krater: (liste: readonly Krater[], zeit: number) => void;
+  /** Je Bild: `Sicht.dellen` in den Wänden, und wer gerade darin hängt (dellen.ts). */
+  dellen: Dellenmodell['stelle'];
   /** Ereignis `krach`: Genau dieser Krachmacher spielt seine Szene. `fuss`: Dort trat jemand darauf. */
   krach: (stelle: number, fuss?: Punkt) => void;
   /** Je Bild, vor `aktualisieren`: Hier stehen Füße. Die Klaviermatten drücken genau die Tasten darunter; geliefert werden die, die eben hinuntergingen. */
@@ -175,7 +178,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   // Die Sonne reicht mit ihren Schatten nur bis zum Zaun; dahinter kosteten sie, ohne dass man einen sähe.
   weltteil.traverse((o) => { o.castShadow = false; });
   const gras = baueGras(guete, sanft);
-  gruppe.add(risse.netz, gras.netz);
+  const dellen = baueDellen(fein);
+  gruppe.add(risse.netz, gras.netz, dellen.gruppe);
   const platten = baueTischglas();
   gruppe.add(platten.netz);
   gruppe.add(sabotagen.gruppe, glaeser.netz, dach.gruppe);
@@ -234,6 +238,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); },
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
+    dellen: dellen.stelle,
     gartentueren(auf) { tueren.setze(auf); },
     gras(fuesse, dt) { gras.stelle(fuesse, dt); },
     garagentor(auf) { garage.setzeTor(auf); },
@@ -265,6 +270,6 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || eckeNeu || schiffNeu || glasNeu || fensterNeu || postNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }

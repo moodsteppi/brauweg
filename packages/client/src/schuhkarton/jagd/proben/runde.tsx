@@ -30,8 +30,8 @@ import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { ausgangZu } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Pannenart, Rolle, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { PANNE, STOERT, TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
-import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
+import { PANNE, STOERT, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { schleudere, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
 import '@fontsource-variable/nunito';
 import '../../../styles.css';
@@ -65,6 +65,8 @@ const gehtHindurch = (nr: number): (() => void) => () => {
 /** Die Hand über einen Punkt; dort bleibt sie auch, wenn ein Computergegner etwas anderes will. */
 const handUeber = (x: number, z: number): void => { Object.assign(welt.alien.handZiel, { x, z }); };
 
+/** Von hier fliegt er gegen eine Wand, an der er kleben bleibt: Ort und Richtung. */
+const KLEBEPLATZ: Readonly<Record<string, readonly [number, number, number, number]>> = { kueche: [57, 27.4, 0, -1], flur: [57, 18.6, 0, 1], garage: [57, 60, 0, 1], karton: [28.3, 40.6, 0, -1] };
 /** Das Alien ist im Haus und hat gerade nichts zu tun; sonst wäre es in den ersten Sekunden jeder Runde fort. Nichts geht kaputt. */
 const istDa = (x = 27, z = 34): void => {
   welt.alien.pflicht = null; Object.assign(welt.alien.hand, { x, z }); handUeber(x, z);
@@ -304,6 +306,25 @@ const LAGEN: Record<string, () => (() => void) | void> = {
       druck = welt.zeit + 1 / tippt;
       // Die eigene Figur drückt über das Gerät, damit Knopf und Ring mitgehen.
       if (rolle === 'mensch' && !wer) ablauf.ziehe(); else runde.handeln(m.sitz, { art: 'zappeln', um: welt.zeit });
+    };
+  },
+  // Es wirft ihn gegen eine Wand, eine Sekunde nach dem Anfang und dann alle neun. `wand`: welche; `fremd=1`: Es wirft einen anderen, und man steht daneben.
+  klebt: () => {
+    const [x, z, dx, dz] = KLEBEPLATZ[wahl.get('wand') ?? 'kueche'] ?? KLEBEPLATZ.kueche!, wer = wahl.get('fremd') === '1' ? 1 : 0, m = welt.menschen[wer]!, a = welt.alien;
+    let packt = welt.zeit + zahl('ab', 1.2), wirft = Infinity;
+    istDa(x, z); setze(wer, x, 0, z); if (wer) setze(0, 27, 0, 34);
+    return () => {
+      // Neben dem Karton zielt die Hand immer hinein: An dessen Wand fliegt er hier ohne sie.
+      if (welt.zeit >= packt && wahl.get('wand') === 'karton') { packt += 9; setze(wer, x, 1.2, z); schleudere(m, { x: dx * 11, y: 3, z: dz * 11 }, WURF.liegen); m.wurf = true; }
+      if (welt.zeit >= packt) {
+        packt += 9; wirft = welt.zeit + 0.8;
+        Object.assign(a, { traegt: { id: m.id, seit: welt.zeit } }); Object.assign(a.hand, { x, z }); handUeber(x, z); m.zustand = 'zappelt';
+      }
+      if (welt.zeit >= wirft - 0.15) handUeber(x + dx * 8, z + dz * 8);
+      // Wer danebensteht, kommt erst jetzt dazu: Vorher zielte es auf ihn.
+      if (welt.zeit >= wirft) { wirft = Infinity; bereit(); runde.handeln(0, { art: 'werfen' }); if (wer) setze(0, x + dz * 1.6 - dx, 0, z + dx * 1.6 - dz, Math.atan2(dx - dz * 0.5, dz - dx * 0.5)); }
+      // Danach schaut es daneben zu, sonst verdeckte ihn seine eigene Hand.
+      if (m.wurf || m.klebt) handUeber(x + 3, z);
     };
   },
   // So sieht das Wohnzimmer nach einer Weile aus.

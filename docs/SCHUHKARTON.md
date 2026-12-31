@@ -630,6 +630,23 @@ Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`
   jedem Knackspiel und jedem Minispiel, in dem etwas danebengehen kann (`oberflaeche/Patzer.tsx`): ein Wort, dazu wackelt es und brummt kurz.
   Beide sehen es: Um den Knopf füllen sich sechs Stücke, beim Menschen wie beim Alien, und bei jedem Treffer reißt es an der Hand, das Bild ruckt. Ab der Hälfte warnt das Alien ein Hinweis. Entwischt jemand, greift die Hand 1,2 s nicht. Hinein fällt man in die Mitte, unten, wo der Weg hinaus von vorn beginnt.
 
+### An der Wand kleben
+
+- **Wirft das Alien jemanden gegen eine Wand, bleibt er 3 s daran kleben**, betäubt und mit dem Rücken in einer Delle, die seine Form hat. Danach kippt er 1,2 s lang nach vorn herunter und
+  liegt höchstens 1,6 s auf dem Bauch; mit schnellem Drücken sind es 0,6 s (`WURF.klebt`, `loest`, `danach`, `spart` in `werte.ts`, die Regeln in `jagd/wandkleben.ts`). Hängend hilft kein Knopf.
+- **Nur der Wurf aus der Hand klebt**, im Flug, mit mindestens 6 m/s in die Wand hinein (`klebtAb`). Der Faustschlag, ein Sturz und das Auto werfen um wie immer.
+- **Wände sind Zimmerwände, Garagenwände und außen die Pappwände des Kartons.** An Türen und ihren Rahmen, Fenstern, Klappen, Glas und Möbeln prallt er ab wie bisher, ebenso wo davor kein freier
+  Boden ist oder ein Loch. Von allen Treffern auf irgendetwas Senkrechtes klebt deshalb knapp die Hälfte. Er hängt zwischen 0,7 und 1,9 m über dem Boden, dort sehen ihn beide Seiten.
+- **Greifen darf ihn das Alien wie einen Liegenden.** Ein Faustschlag daneben holt ihn nicht herunter, und stellt es ihm etwas unter die Füße, fällt er davor zu Boden.
+- **Die Dellen bleiben bis zum Ende der Runde**, die letzten sechs (`Welt.dellen`). Im Bild ist es ein fester Vorrat und ein Zeichenaufruf (`modelle/dellen.ts`): an der Mauer Putz und Risse, an der
+  Pappe Knicke.
+- **Wer klebt, sieht sich selbst**: Die Kamera fliegt vor ihn in den Raum und schaut auf die Wand zurück (`wandkamera.ts`), folgt ihm hinunter und ist zurück, ehe er aufstehen kann. Den Platz sucht sie
+  einmal beim Einschlag, nie hinter einem Möbel; in engen Ecken geht sie näher heran und das Bild weiter auf. Bei weniger Bewegung springt sie dorthin, statt zu fliegen.
+- **Für das Alien sind die Wände abgeschnitten.** Solange jemand hängt, schießt hinter ihm ein ausgezacktes Stück Wand hoch, sonst schwebte er. Hängt er auf der abgewandten Seite, ist es bis auf den
+  Rand und ein paar Striche durchsichtig.
+- Über die Leitung geht nur `klebt` mit dem Ort der Delle, solange er noch nicht steht, dazu die Ereignisse `klebt` und `pelltAb`.
+- Probe: `runde.html?lage=klebt&wand=kueche|flur|garage|karton`, mit `fremd=1` für den, der danebensteht.
+
 ### Zwei Aliens
 
 Das zweite ist grün, sonst können beide dasselbe. Sie sind ein Team und gewinnen oder verlieren zusammen.

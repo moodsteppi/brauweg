@@ -56,6 +56,7 @@ import { terrarium } from './terrarium.js';
 import { siegerVon, wertung } from './wertung.js';
 import { bad } from './bad.js';
 import { badlage, nahWanne } from './wanne.js';
+import { merkeDelle } from './wandkleben.js';
 
 /** Ein Regelteil, der einmal da ist, oder einer, den jedes Alien für sich hat. */
 type Eintrag = { einmal: RegelteilFabrik } | { jeAlien: AlienteilFabrik };
@@ -263,6 +264,8 @@ export class Runde {
       else if (v.art === 'seilkrach' || v.art === 'gelandet') this.melde({ art: v.art, mensch: f.id, ...ort });
       else if (v.art === 'absturz') this.melde({ art: 'absturz', mensch: f.id, wucht: v.wucht, wand: v.wand, ...ort });
       else if (v.art === 'hindurch') { f.draussenSeit = this.welt.zeit; this.melde({ art: 'ausbruch', mensch: f.id, durchgang: FLIEGERWEG.nr, ...ort }); }
+      else if (v.art === 'klebt') { this.melde({ art: 'klebt', mensch: f.id, wucht: v.wucht, pappe: !!v.halt.pappe, ...ort }); merkeDelle(this.welt, v.halt); }
+      else if (v.art === 'pelltAb') this.melde({ art: 'pelltAb', mensch: f.id, pappe: !!v.halt.pappe, ...ort });
       else if (v.art === 'frei') entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
     }
     this.ausbruchPruefen(f, vorfaelle.find((v) => v.art === 'durch')?.nr ?? f.gang?.nr);

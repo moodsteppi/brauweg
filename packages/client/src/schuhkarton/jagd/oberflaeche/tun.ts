@@ -11,7 +11,8 @@ import { lageVon } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
 import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, vorTerrarium, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, TERRARIUMWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { klebelage } from '@brauweg/schuhkarton-kern/jagd/wandkleben';
+import { ALIEN, TERRARIUMWERTE, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { traegerVon } from './aliens';
 
@@ -19,6 +20,8 @@ export type TatArt =
   | 'zappeln'
   /** Das Alien hat ihn geschleudert: Je schneller er drückt, desto früher steht er. */
   | 'aufstehen'
+  /** Er klebt an einer Wand: Kein Druck hilft, der Ring zeigt, wie lange noch. */
+  | 'klebt'
   /** Ein Kästchen oder ein Ausgang mit Schlössern. */
   | 'knacken'
   /** Von unten: wegstemmen, was das Alien auf das Loch gelegt hat. */
@@ -142,6 +145,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (ich.zustand === 'zielt') return tat('schiessen');
   if (ich.zustand === 'hangelt') return tat('seiltakt');
   if (ich.zustand === 'fliegt') return tat('unterwegs');
+  if (ich.zustand === 'geworfen' && ich.klebt && (ich.liegt ?? 0) > WURF.danach) return tat('klebt', Math.min(1, klebelage(ich.liegt!).seit / WURF.klebt));
   if (ich.zustand === 'geworfen' && sicht.ich.mensch === ich.id && sicht.ich.figur?.aufrappeln) return tat('aufstehen');
   // Durch die Luft geflogen und noch nicht wieder auf den Beinen, mitten im Satz ins Versteck oder mit beiden Händen an einer Maschine: Da bewirkt kein Knopf etwas.
   if (ich.gang !== null || ich.zustand === 'geworfen' || ich.zustand === 'schluepft' || ich.zustand === 'sabotiert') return tat('unterwegs');

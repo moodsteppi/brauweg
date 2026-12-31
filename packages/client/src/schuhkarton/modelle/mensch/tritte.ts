@@ -31,6 +31,7 @@ export class Tritte {
     if (neu) this.zahl = 0;
     for (let i = 0; i < gang.aufgesetzt; i += 1) melde({ art: 'fuss', tempo: gang.tempo });
     switch (zustand) {
+      case 'liegt_bauch': if (neu && vorher === 'klebt') melde({ art: 'ruecken', tempo: 0 }); break;
       case 'liegt': if (neu && vorher === 'fliegt') melde({ art: 'ruecken', tempo: 0 }); break;
       case 'zieht_hoch':
         if (neu) melde({ art: 'griff', tempo: 0 });

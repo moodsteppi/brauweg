@@ -436,6 +436,10 @@ export interface Lauffigur extends Punkt3 {
   luftweg: Luftweg | null;
   /** Auf den Blättern der Liane (blattsprung.ts). */
   blatt: Blattsprung | null;
+  /** Eben aus der Hand geschleudert und noch nirgends aufgekommen: Nur dann bleibt er an einer Wand kleben. */
+  wurf: boolean;
+  /** Hier hängt er an der Wand, kippt herunter und liegt danach davor, bis er wieder steht (wandkleben.ts). */
+  klebt: Wandhalt | null;
 }
 
 /** `hopst`: aus der Ruhe Schwung geholt. `landet`: mit den Füßen im Blatt. */
@@ -464,6 +468,10 @@ export interface Blattsprung {
   daneben: number;
   spaet: boolean;
 }
+/** Eine Stelle an einer Wand: `x`, `z` auf ihrer Fläche, `y` so hoch wie seine Füße, `nx`, `nz` die Richtung in den Raum, ein Schritt lang. `pappe`: am Schuhkarton. */
+export interface Wandhalt extends Punkt3 { nx: number; nz: number; pappe?: true }
+/** Was ein Einschlag in der Wand hinterlässt, bis zum Ende der Runde. */
+export interface Delle extends Wandhalt { um: number }
 
 /**
  * Wo auf dem Weg durch die Luft jemand ist. `keim`: Daraus folgt alles, was zufällig aussieht, für Server und Gerät gleich.
@@ -798,6 +806,8 @@ export interface Welt {
   kreatur: Kreatur;
   /** In der Reihenfolge der Schläge. */
   krater: Krater[];
+  /** In der Reihenfolge der Einschläge, höchstens WURF.dellen. */
+  dellen: Delle[];
   /** Feste Zahl von Plätzen (SPUR.plaetze), der älteste Abdruck wird überschrieben. */
   spuren: (Spur | null)[];
   /** Sobald es steht, ist die Runde nach diesem Takt zu Ende. */
@@ -998,7 +1008,10 @@ export type EreignisInhalt =
   | { art: 'endspurt' }
   /** Ab jetzt ist jeder Fang der letzte. Wer in diesem Augenblick nicht frei war, für den folgt `behalten`. */
   | { art: 'verlaengerung' }
-  | { art: 'ende'; ergebnis: Ergebnis | null };
+  | { art: 'ende'; ergebnis: Ergebnis | null }
+  /** Er bleibt an der Wand kleben, gegen die ihn das Alien schleuderte, und löst sich wieder davon. Dass er dagegenflog, sagt vorher `landung`, dass er unten ist, danach noch eine. */
+  | ({ art: 'klebt'; mensch: MenschId; wucht: number; pappe: boolean } & Punkt3)
+  | ({ art: 'pelltAb'; mensch: MenschId; pappe: boolean } & Punkt3);
 
 /** `alien`: Dieses war es, oder nur dieses geht es etwas an. Fehlt, solange es bloß eines gibt oder es keinem gehört. */
 export type Ereignis = EreignisInhalt & { nr: number; um: number; alien?: number };
@@ -1031,6 +1044,8 @@ export interface MenschSicht extends Punkt3 {
   tanzt?: number;
   /** Nur auf den Blättern der Liane: welches, und was es gerade mit ihm macht. Wie tief es hängt, sieht man an seinen Füßen. */
   blatt?: Pick<Blattsprung, 'nr' | 'lage' | 'dauer'>;
+  /** Nur, solange er an einer Wand klebt, herunterkippt oder davor liegt. */
+  klebt?: Wandhalt;
 }
 
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */
@@ -1152,6 +1167,8 @@ export interface Sicht {
   nurKreatur: boolean;
   /** Wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */
   krater: Krater[];
+  /** Und wo jemand gegen eine Wand flog. */
+  dellen: Delle[];
   /** Feste Plätze wie in der Welt; was das Alien nicht sieht, ist bei ihm null. */
   spuren: (Spur | null)[];
   /** Beim Alien es selbst, bei den Menschen das erste. */

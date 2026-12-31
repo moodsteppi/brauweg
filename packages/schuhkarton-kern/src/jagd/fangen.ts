@@ -125,6 +125,7 @@ export const fangen: RegelteilFabrik = () => {
       Object.assign(f, von);
       schleudere(f, schwung, WURF.liegen);
       f.aufrappeln = { rest: WURF.liegen - WURF.aufrappeln.schnellstens, um: 0 };
+      f.wurf = true;
       f.winkel = winkel;
       a.traegt = null;
       griff = null;
@@ -157,7 +158,7 @@ export const fangen: RegelteilFabrik = () => {
   function reisstUm(k: Kontext): void {
     const f = wurf?.getroffen && menschVon(k.welt, wurf.id);
     if (!wurf?.getroffen || !f) return;
-    if (f.zustand !== 'geworfen' || f.ort !== 'haus' || (f.amBoden && Math.hypot(f.vx, f.vz) < 1)) { wurf.getroffen = null; return; }
+    if (f.zustand !== 'geworfen' || f.ort !== 'haus' || f.klebt || (f.amBoden && Math.hypot(f.vx, f.vz) < 1)) { wurf.getroffen = null; return; }
     for (const m of k.welt.menschen) {
       if (m.id === f.id || wurf.getroffen.has(m.id) || m.verdeckt || !laesstSichUmwerfen(k.welt, m) || Math.hypot(m.x - f.x, m.z - f.z) > WURF.trifft || Math.abs(m.y - f.y) > MENSCH.hoehe || !freieSicht(f, m)) continue;
       wurf.getroffen.add(m.id);

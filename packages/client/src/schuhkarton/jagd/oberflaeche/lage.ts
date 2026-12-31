@@ -321,7 +321,7 @@ export const CHURRO = 13;
 const AUF_FUESSEN: ReadonlySet<MenschSicht['zustand']> = new Set(['steht', 'laeuft', 'springt']);
 function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: number, { echos }: Gehoert): MenschLage {
   const tat: Tat = f ? wasTutTun(sicht, f) : { art: 'nichts', stand: null, laeuft: false };
-  const frei = f !== null && tat.art !== 'zappeln' && tat.art !== 'aufstehen' && tat.art !== 'unterwegs' && f.gang === null, verdeckt = f?.geheim?.verdeckt === true;
+  const frei = f !== null && tat.art !== 'zappeln' && tat.art !== 'aufstehen' && tat.art !== 'klebt' && tat.art !== 'unterwegs' && f.gang === null, verdeckt = f?.geheim?.verdeckt === true;
   return {
     // In der Verlängerung ist jedes das letzte.
     leben: Math.min(sicht.uhr.phase === 'verlaengerung' ? 1 : Infinity, KARTONWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0)),

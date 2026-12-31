@@ -18,8 +18,9 @@ import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtwechsel } from './stadt.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
-import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3 } from './typen.js';
+import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3, Wandhalt } from './typen.js';
 import { BLATT, DURCHGANG, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
+import { bleibKleben, haengtAnWand, haltBei, klebeSchritt } from './wandkleben.js';
 
 /** Was in einem Schritt geschah. runde.ts macht daraus Ereignisse, das Gerät Klang und Staub. */
 export type Vorfall =
@@ -38,6 +39,9 @@ export type Vorfall =
   | { art: 'blatt'; was: Blattwas; nr: number; folge: number; genau: boolean }
   /** Mit dem Flitzer gegen etwas gefahren. */
   | { art: 'rumms'; wucht: number }
+  /** Bleibt an der Wand kleben, und löst sich wieder davon (wandkleben.ts). */
+  | { art: 'klebt'; wucht: number; halt: Wandhalt }
+  | { art: 'pelltAb'; halt: Wandhalt }
   /** Zielen, Seil und Papierflugzeug. */
   | Luftvorfall;
 /** Nur, wenn einer nicht gesprungen ist, sondern flog, weil ihn das Alien schlug oder schleuderte. `wucht`: so schnell war er dabei, in m/s. `wand`: Er prallte im Flug gegen etwas, das dorthin schaut, ein Schritt lang; ohne sie war es der Boden. */
@@ -61,6 +65,8 @@ const EPS = 1e-6;
 const STUECK = 0.1;
 /** So schnell (m/s) muss einer auf eine Wand zufliegen, damit es ein Aufprall ist und kein Entlangschrammen. */
 const PRALLT = 3;
+/** So hart (m/s) klatscht auf den Boden, wer von der Wand herunterkippt. Gerechnet wird sein Fall nicht, er ist eine feste Bahn. */
+const KLATSCHT = 6.2;
 const sprungTempo = (hoehe: number): number => Math.sqrt(2 * MENSCH.schwerkraft * hoehe);
 /** Zählt herunter; der Rest einer Rundung gilt als abgelaufen, sonst dauert alles einen Takt zu lang. */
 const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest - dt);
@@ -69,7 +75,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, wurf: false, klebt: null,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -83,6 +89,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   drin: f.drin,
   fahrt: f.fahrt && { ...f.fahrt },
   sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } },
+  wurf: f.wurf, klebt: f.klebt && { ...f.klebt },
 });
 
 /** Lässt eine Figur dort fallen, wo sie ist, etwa aus der Hand entwischt. Ändert sie unmittelbar. */
@@ -97,6 +104,8 @@ export function fallenLassen(f: Lauffigur): void {
   f.schwimmt = null;
   f.luftweg = null;
   f.blatt = null;
+  f.wurf = false;
+  f.klebt = null;
   f.vx = f.vz = f.vy = 0;
   f.amBoden = false;
   f.nachsicht = 0;
@@ -142,7 +151,8 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   if (f.fahrt) {
     fahren(f, f.fahrt, lenkung, flitzerKoerper(fest, dinge, f), dt, vorfaelle);
     f.sprungWunsch = 0;
-  } else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
+  } else if (f.klebt && haengtAnWand(f)) klebe(f, f.klebt, dt, fest, vorfaelle);
+  else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
   else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle)) hindurch(f, false, dt, vorfaelle);
   else if (untenDrin(f.y) && !imStadt(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
@@ -156,7 +166,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
       f.schlupf = ansatz(f, { x: lenkung.x * weg, z: lenkung.z * weg }, dinge, fest);
     }
     const satz = f.schlupf, beginnt = satz !== null && satz.rest === satz.dauer;
-    if (!satz || !schluepfe(f, zaehle(satz.rest, dt), dinge, fest)) gehenUndFallen(f, lenkung, fest, dt, vorfaelle);
+    if (!satz || !schluepfe(f, zaehle(satz.rest, dt), dinge, fest)) { gehenUndFallen(f, lenkung, fest, dt, vorfaelle); if (f.wurf) schlaegtEin(f, fest, dinge, vorfaelle); }
     // Erst jetzt: Hängt schon der erste Takt an einer Ecke, gibt es keinen Satz, und dann darf auch niemand davon hören.
     else if (beginnt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'schlupf', ding: satz.ding, raus: satz.raus, aussen: satz.raus ? satz.nach : satz.von }); }
   }
@@ -167,7 +177,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
   f.liegt = zaehle(f.liegt, dt);
-  if (f.liegt === 0) f.aufrappeln = null;
+  if (f.liegt === 0) { f.aufrappeln = null; f.klebt = null; }
   f.zustand = zustandVon(f, lenkung);
   return { figur: f, vorfaelle };
 }
@@ -639,6 +649,27 @@ function pralle(war: number, wollte: Punkt, kam: Punkt, vorfaelle: Vorfall[]): v
   // So schnell gleitet er an ihr entlang weiter.
   const entlang = Math.sqrt(Math.max(0, schnell ** 2 - wucht ** 2)), halb = (schnell - entlang) / 2;
   if (wucht >= PRALLT && war - Math.hypot(kam.x, kam.z) >= halb && war > entlang + halb) vorfaelle.push({ art: 'landung', hoehe: 0, wucht, wand });
+}
+
+/** Aus der Hand geschleudert: Trifft er eine Wand fest genug, bleibt er daran kleben. Wer vorher aufkam, prallt nur noch ab. */
+function schlaegtEin(f: Lauffigur, fest: readonly Flaeche[], dinge: readonly DingStand[], vorfaelle: Vorfall[]): void {
+  const prall = vorfaelle.find((v) => v.art === 'landung');
+  if (f.amBoden || prall) f.wurf = false;
+  if (prall?.art !== 'landung' || !prall.wand || prall.wucht! < WURF.klebtAb || f.amBoden || f.drin !== null) return;
+  const halt = haltBei(f, prall.wand, fest, dinge);
+  if (!halt) return;
+  bleibKleben(f, halt);
+  // Der Takt läuft noch: Herunterzählen kommt erst danach.
+  vorfaelle.push({ art: 'klebt', wucht: prall.wucht!, halt });
+}
+function klebe(f: Lauffigur, k: Wandhalt, dt: number, fest: readonly Flaeche[], vorfaelle: Vorfall[]): void {
+  const { loest, unten } = klebeSchritt(f, k, zaehle(f.liegt, dt), fest);
+  if (loest) vorfaelle.push({ art: 'pelltAb', halt: k });
+  if (!unten) return;
+  f.aufrappeln = { rest: WURF.spart, um: 0, ganz: WURF.spart };
+  aufBoden(f);
+  bleibeAmBoden(f, fest);
+  vorfaelle.push({ art: 'landung', hoehe: 0, wucht: KLATSCHT });
 }
 
 function bleibeAmBoden(f: Lauffigur, fest: readonly Flaeche[]): void {

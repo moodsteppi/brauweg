@@ -159,6 +159,10 @@ export const ZUORDNUNG: Zuordnung = {
     if (sieger === 'unentschieden') return 'unentschieden';
     return `${(sieger === 'alien') === (u.rolle === 'alien') ? 'sieg' : 'niederlage'}_${u.rolle}`;
   },
+  // Dass er eingeschlagen hat, klingt schon mit der `landung`; hier bröckelt der Putz, oder die Pappe knickt.
+  klebt: (e) => (e.pappe ? ['karton_hin', 'pappe_reisst'] : ['aufprall', 'kruemel_knirschen']),
+  // Erst zieht es sich wie Klebeband, dann gibt es nach. Den Plumps danach macht der Bauch (`ruecken` in bildklang.ts).
+  pelltAb: ['klebeband', 'ranken_halten'],
 };
 
 /** So lange (s) nach dem Einschlag gilt eine Panne noch als seine. */

@@ -8,7 +8,7 @@ import { keinePost } from './briefschlitz.js';
 import { imBlattwerk, neuePflanze } from './fensterplatz.js';
 import { BRETTER } from './fliegerplatz.js';
 import type { Alien, Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
-import { ALIEN, DACH, DURCHGANG, FLIEGER, MENSCH, RUNDE, SCHLAG, SPUR, TERRARIUMSPIELE, zahlenFuer } from './werte.js';
+import { ALIEN, DACH, DURCHGANG, FLIEGER, MENSCH, RUNDE, SCHLAG, SPUR, TERRARIUMSPIELE, WURF, zahlenFuer } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   const zahl = (rolle: Sitz['rolle']): number => sitze.filter((s) => s.rolle === rolle).length;
@@ -51,6 +51,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     terrarium: { nr: 0, riegel: TERRARIUMSPIELE.length, auf: 0, fortschritt: 0, knackt: [], male: 0, wieder: 0, offen: false },
     kreatur: { ...KREATURPLATZ, lage: 'drin', seit: 0, winkel: 0, tempo: 0, von: { ...KREATURPLATZ }, dauer: 0, flitzt: false },
     krater: [],
+    dellen: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,
   };
@@ -90,6 +91,8 @@ export function loesen(f: Mensch): void {
   f.schlupf = null;
   f.fahrt = null;
   f.luftweg = null;
+  f.wurf = false;
+  f.klebt = null;
 }
 
 /** Setzt eine Figur stehend an einen Ort, zum Beispiel in den Schuhkarton. Ob dort Platz ist, prüft der Aufrufer. */
@@ -101,6 +104,8 @@ export function versetze(f: Mensch, ort: Punkt3): void {
 
 /** Sie fliegt mit diesem Schwung davon und kann `liegen` Sekunden lang nichts tun. Lag sie schon und wäre später aufgestanden, bleibt es dabei: Ein Schlag obendrauf hilft niemandem auf. */
 export function schleudere(f: Mensch, schwung: Punkt3, liegen: number): void {
+  // Von der Wand gerissen: Die Zeit, die er noch gehangen hätte, liegt er nicht auch noch ab.
+  if (f.klebt) f.liegt = Math.min(f.liegt, WURF.danach);
   loesen(f);
   if (f.liegt < liegen) Object.assign(f, { liegt: liegen, aufrappeln: null });
   Object.assign(f, { vx: schwung.x, vz: schwung.z, vy: schwung.y, amBoden: false, nachsicht: 0, sprungWunsch: 0, absprungY: f.y, kanteBis: f.y, zustand: 'geworfen', tempo: Math.hypot(schwung.x, schwung.z) });

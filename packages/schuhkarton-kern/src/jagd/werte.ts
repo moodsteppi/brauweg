@@ -659,6 +659,12 @@ export const WURF = {
   pause: 0.5, geste: 0.45,
   /** Packt es ihn so bald wieder, zählt sein Zappeln weiter. Sonst käme nie frei, wen es immer wieder wirft. */
   merkt: 8,
+  /** Gegen eine Wand (wandkleben.ts): So viele Sekunden klebt er daran, so lange kippt er herunter, und so lange liegt er dann noch, wovon sich `spart` durch Drücken sparen lassen. */
+  klebt: 3, loest: 1.2, danach: 1.6, spart: 1,
+  /** So schnell (m/s) muss er sie treffen, zwischen diesen Höhen hängen seine Füße, und so weit davor kommt er unten auf. */
+  klebtAb: 6, haengt: { von: 0.7, bis: 1.9 }, faellt: 0.95,
+  /** Höchstens so viele Dellen bleiben bis zum Ende der Runde. Näher als `eigen` Meter bei einer alten ersetzt eine neue sie. */
+  dellen: 6, eigen: 1.6,
 } as const;
 
 /**

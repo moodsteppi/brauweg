@@ -167,6 +167,11 @@ export const ZUORDNUNG: Tafel = {
     if (sieger === 'unentschieden') return g(3, dumpf(80, 0.7));
     return (sieger === 'alien') === (u.rolle === 'alien') ? g(3, dumpf(60, 0.7, 60), dumpf(60, 0.8, 60), dumpf(170, 1)) : g(3, dumpf(170, 0.7));
   },
+
+  // -------------------------------------------------------- An der Wand
+  klebt: (e, u) => (e.mensch === u.ich ? g(3, dumpf(160, 1, 60), dumpf(40, 0.5, 40), fein(30, 0.4)) : u.rolle === 'alien' ? g(3, dumpf(90, 0.8)) : { stumm: 'Der Aufprall war schon zu spüren.' }),
+  // Ein Zupfen je Arm, dann gibt es nach.
+  pelltAb: (e, u) => (e.mensch === u.ich ? g(2, fein(25, 0.4, 180), fein(25, 0.5, 220), dumpf(40, 0.45)) : FREMD),
 };
 export const EREIGNISARTEN = Object.keys(ZUORDNUNG) as readonly Ereignisart[];
 
