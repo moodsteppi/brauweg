@@ -81,10 +81,13 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 ```
 
 - **Der Schuhkarton** (9 × 7,3 m, 4,1 m hoch, `KARTON` und `PAPPE` in `arena.ts`) steht frei im Wohnzimmer und ist Startplatz und Gefängnis in einem. Die Pappe ist zu hoch zum Springen und zu glatt zum Klettern.
-  - **Hinaus geht es oben.** Ringsum stehen acht Sachen als Wendeltreppe (`KARTONSACHEN`): Würfel, Knopfturm, Streichholzschachtel, Korken, Garnrolle, Papprolle, Schachtelstapel, Papprolle. Vom Boden kommt man
+  - **Am Anfang geht es ebenerdig hinaus** (`STARTLOCH`): In der Südwand klafft ein Loch, durch das man einfach hinausläuft, ohne Knopf und ohne Sprung. Alle schauen beim Anpfiff darauf, und davor liegt nichts, was Krach macht.
+    Ist niemand mehr drin, klebt es zu und bleibt es für den Rest der Runde; auch wer vorher hineingetragen wird, macht es zu (`jagd/karton.ts`). Ab dann gelten die Wege darunter: Ein Gefangener soll es schwer haben, der Start nicht.
+    Ein Alien, das gerade repariert, erfährt erst bei seiner Rückkehr, dass alle draußen sind.
+  - **Danach geht es oben hinaus.** Ringsum stehen acht Sachen als Wendeltreppe (`KARTONSACHEN`): Würfel, Knopfturm, Streichholzschachtel, Korken, Garnrolle, Papprolle, Schachtelstapel, Papprolle. Vom Boden kommt man
     nur auf den Würfel, von dort Sprung für Sprung weiter; wer danebentritt, fängt unten wieder an.
   - **Jedes Mal ein anderer Weg** (`KARTONWEGE`): zwei Löcher im Boden, erreichbar von oben durch eine Papprolle und gleich im Tunnel, zwei Löcher in der Wand, ein Seil über den Rand. Einer gilt, welcher, wird
-    ausgelost, und neu, sobald das Alien jemanden in den **leeren** Karton steckt; sitzt noch jemand darin, bleibt er, damit niemand kurz vor dem Ziel umkehren muss. Regeln in `jagd/karton.ts`.
+    ausgelost, sobald das Alien jemanden in den **leeren** Karton steckt, und jedes Mal ein anderer als zuvor; sitzt noch jemand darin, bleibt er, damit niemand kurz vor dem Ziel umkehren muss. Regeln in `jagd/karton.ts`.
   - **Der schwere Weg** hängt allein am Laufen und Springen: Wer jeden Sprung trifft, ist in fünf bis neun Sekunden draußen, wer oft danebentritt, braucht ein Vielfaches.
     Wer gut zielt, spart sich vom Würfel aus eine Sache.
   - **Der leichte Weg ist die Leiter** (`LEITER`). Sie steht in jeder Runde an derselben Stelle, und wer sie anfasst, klettert von allein hinaus, langsam und ohne dass etwas schiefgehen kann:
@@ -92,7 +95,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
     Wer nur vorbeiläuft, soll nicht 15 s festhängen.
   - **Oben springt man hinunter.** Ob Leiter, Seil, Rolle, Fenster oder Oberlicht: Man zieht sich auf die Kante und springt von dort im Bogen ab, so schnell wie bei jedem Fall (`DURCHGANG.absprung`, `gangpunkte` in `arena.ts`).
     Der Weg bleibt trotzdem fest, sonst fiele wieder in den Karton, wer nach der ganzen Leiter aus Versehen zurücklenkt. Wie die Figur dabei aussieht, sagt Stück für Stück `gangHaltung()`.
-  - **Zwei große Schilder** hängen im Schuhkarton über den Wegen: EASY über der Leiter, HARD über dem offenen Weg, zu dem man springen muss. Was nicht im Bild ist, zeigen sie vom Rand aus.
+  - **Zwei große Schilder** hängen im Schuhkarton über den Wegen: EASY über der Leiter, HARD über dem offenen Weg, zu dem man springen muss; solange das Loch vom Anfang offen ist, keines von beiden. Was nicht im Bild ist, zeigen sie vom Rand aus.
     Wer schon auf einer der Sachen steht, sieht nur noch HARD.
   - **Der Blick geht von selbst zum nächsten Sprung** (`sprungziel` in `kamera.ts`): Sobald man auf dem Würfel oder einer anderen Sache steht, dreht die Kamera zur nächsten, von der letzten aus zum Weg
     hinaus. Im Flug bleibt sie auf dem Ziel, das Alien zieht sie dabei nicht zu sich. Wer selbst wischt, behält den Blick, solange der Finger liegt, und knapp eine Sekunde danach.
@@ -883,7 +886,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   knacken.ts  knack/                          wer woran arbeitet; die fünfzehn Knackspiele, je eine Datei; Zahlen, Aufgaben und Leitung der fünf jüngsten in zahlen.ts, aufgaben.ts, leitung.ts
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
   handlauf.ts                                 wie die Hand läuft, für Kern und Gerät dieselbe Rechnung
-  karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt
+  karton.ts                                   welcher Weg aus dem Schuhkarton gerade gilt, und wann das Loch vom Anfang zugeht
   uhr.ts                                      Spielzeit, Endspurt, Verlängerung
   pflicht.ts  streich.ts  krach.ts            Pannen und Reparieren; was die Menschen anstellen; was Krach macht
   gruen.ts  rascheln.ts                       Gras, Büsche und Heckengänge; wer zu lange darin bleibt
@@ -1007,7 +1010,7 @@ Im Kopf jeder Datei steht, welche Aktionen sie nimmt, was sie schreibt und was s
   - **Menschen:** *Geschick* (knackt bis 2,6-mal so schnell oder so langsam, mit entsprechend weniger oder mehr Fehlern; der Geschickte geht zuerst an die Kästchen, der andere sucht lieber Werkzeug),
     *Mut* (wie nah am Licht er weiterarbeitet, wie bald er aus dem Versteck kommt), *Neugier* (geradewegs zum nächsten Kästchen, oder Umwege, Streiche, Terrarium, Klavier und Quietscheenten)
     und *Teamgeist* (setzt sich dazu, wo schon jemand knackt, oder geht woandershin).
-  - **Aus dem Schuhkarton** nimmt er mal die Leiter (EASY), mal den Sprungweg (HARD), jedes Mal neu gewürfelt: im Schnitt halb und halb, der Geschickte und Mutige springt öfter. Ist er nach 12 s noch drin, ist ihm jeder Weg recht.
+  - **Aus dem Schuhkarton** läuft er am Anfang durchs Loch wie alle. War er gefangen, nimmt er mal die Leiter (EASY), mal den Sprungweg (HARD), jedes Mal neu gewürfelt: im Schnitt halb und halb, der Geschickte und Mutige springt öfter. Ist er nach 12 s noch drin, ist ihm jeder Weg recht.
     Vorher sprangen sie fast immer, weil es der schnellere Weg ist.
   - **Aliens** unterscheiden sich weniger: wie oft sie horchen, wie lange sie an jemandem dranbleiben, wie genau und schnell sie zupacken, wie gern sie offene Ausgänge wieder zumachen. Ihre Minispiele bleiben davon unberührt.
 
