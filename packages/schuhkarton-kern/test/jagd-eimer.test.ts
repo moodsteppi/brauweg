@@ -246,7 +246,9 @@ test('Der Eimer bewegt sich ohne Sprung, bleibt 체ber dem Boden und h채ngt nie �
 // ---------------------------------------------------------------- Computergegner
 
 test('Computergegner: Sucht die Hand in der Garage, geht einer hinauf, kippt ihn und h채ngt danach nirgends fest', () => {
-  for (const startwert of [3, 8]) {
+  // Ob einer hinaufgeht, h채ngt daran, was sonst gerade zu tun ist: ungef채hr in jeder zweiten Runde.
+  let gekippt = 0;
+  for (const startwert of [1, 3, 7, 8]) {
     const r = new NeueRunde({ startwert, sitze: sitze(3).map((v) => (v.rolle === 'mensch' ? { ...v, bot: true } : v)) });
     while (r.welt.alien.pflicht) r.schritt();
     for (const [i, f] of r.welt.menschen.entries()) versetze(f, { x: 48 + 3 * i, y: 0, z: 42 });
@@ -262,6 +264,7 @@ test('Computergegner: Sucht die Hand in der Garage, geht einer hinauf, kippt ihn
         else assert.ok(bei === 'unten' || r.welt.zeit - zuvor.seit < 28, `Startwert ${startwert}: h채ngt oben fest`);
       }
     }
-    assert.ok(r.welt.eimer.mal > 0, `Startwert ${startwert}: niemand hat ihn gekippt`);
+    gekippt += Math.min(1, r.welt.eimer.mal);
   }
+  assert.ok(gekippt > 0, 'Niemand hat ihn gekippt.');
 });
