@@ -78,7 +78,8 @@ function spiele(rolle: Rolle, fuehrung: Fuehrung, leitung: number, fall: Fall): 
   // Der Handteller: der erste Knochen nach den Gelenken des Greifarms.
   const knochen = (innen.vorrat.aliens[0]!.gruppe.getObjectByName('alien-koerper') as SkinnedMesh).skeleton.bones, teller = knochen[knochen.findIndex((k, i) => i > 0 && k.name === '' && knochen[i - 1]!.name === 'arm1')]!;
   const ringe: Ringbild[] = [], netz = (innen.ringe ?? innen.bodenringe)!, echt = netz.ring.bind(netz);
-  vi.spyOn(netz, 'ring').mockImplementation((b) => { ringe.push({ ...b }); echt(b); });
+  // Kein `vi.spyOn`: Dessen Merkliste gibt ihr Objekt nie wieder her, und an diesem hängt die ganze Szene. So blieben alle 27 im Speicher, bis er nicht mehr reichte.
+  netz.ring = (b) => { ringe.push({ ...b }); echt(b); };
 
   const bilder: Bild[] = [], getan = new Set<string>(), VOR = 0.5;
   const stand: Stand = { r, ablauf, szene, einmal: (name, um, t, was) => { if (t >= um && !getan.has(name)) { getan.add(name); was(); } } };
