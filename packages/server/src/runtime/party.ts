@@ -364,6 +364,11 @@ export class PartyRuntime {
    * wie `beiSieg`. Vorgabe an, wie auf staging und in jedem Test.
    */
   kistenAn = true;
+  /**
+   * Muss man seine Adresse bestaetigen (index.ts, `bestaetigungPflicht`)? Dann
+   * zaehlt ein Gegner ohne Bestaetigung im Cup nur wie ein Gast.
+   */
+  bestaetigungPflicht = true;
 
   constructor(
     private readonly db: Db,
@@ -1960,6 +1965,7 @@ export class PartyRuntime {
         cupBuchen(this.db, {
           partyId: party.partyId,
           gameId: party.gameId,
+          unbestaetigteWieGaeste: this.bestaetigungPflicht,
           sitze: party.seats.map((platz) => ({
             seat: platz.index,
             accountId: platz.accountId,
