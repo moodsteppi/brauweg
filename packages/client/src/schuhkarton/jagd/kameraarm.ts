@@ -5,7 +5,8 @@
  * Nur Rechnen, wie kamera.ts. Ganz an den Nacken kommt sie nicht (`HERAN` in kamera.ts); was dann noch im Weg ist, nimmt freiblick.ts im Ganzen weg. Kleines
  * hält sie gar nicht auf, sonst ruckte sie an jedem Stuhlbein.
  */
-import { HANDMAUERN, HOCHPLATTEN, KARTONWAENDE, MASCHINENTEILE, MOEBEL, SCHRANK, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BETT, HANDMAUERN, HOCHPLATTEN, KARTONWAENDE, MASCHINENTEILE, MOEBEL, SCHRANK, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BETTARTEN } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { AUSSENWAENDE, HINDERNISSE, KRONE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -15,13 +16,15 @@ export const ARMLUFT = 0.25;
 const BREIT = 1, HOCH = 0.9;
 /** Von außen ist der Kleiderschrank ein Klotz; darin schaut die Kamera von oben hinein und fragt hier nicht. */
 const SCHRANKKLOTZ: Flaeche = { id: 'schrank', x: (SCHRANK.x0 + SCHRANK.x1) / 2, z: (SCHRANK.z0 + SCHRANK.z1) / 2, b: SCHRANK.x1 - SCHRANK.x0, t: SCHRANK.z1 - SCHRANK.z0, y: SCHRANK.hoehe, dicke: SCHRANK.hoehe };
+/** Das Riesenbett ebenso. */
+const BETTKLOTZ: Flaeche = { id: 'bett', x: (BETT.x0 + BETT.x1) / 2, z: (BETT.z0 + BETT.z1) / 2, b: BETT.x1 - BETT.x0, t: BETT.z1 - BETT.z0, y: BETT.oben, dicke: BETT.oben };
 /** Mitten im Laub sähe man nichts. Etwas schmaler als die Krone, weil sie rund ist. */
 const KRONEN: readonly Flaeche[] = HINDERNISSE.filter((h) => h.art === 'baum').map((h) => ({ id: `krone-${h.id}`, x: h.x, z: h.z, b: 1.7 * KRONE.radius, t: 1.7 * KRONE.radius, y: KRONE.oben, dicke: KRONE.oben - KRONE.unten }));
 export const HAELT_AUF: readonly Flaeche[] = [
   ...KRONEN,
   // Ein Mauseloch ist auch für sie keine Lücke.
-  ...HANDMAUERN, ...AUSSENWAENDE, ...KARTONWAENDE, ...HOCHPLATTEN, SCHRANKKLOTZ,
-  ...[...MOEBEL.filter((m) => m.art !== 'schrankwand' && m.art !== 'waesche' && m.art !== 'schuhkartons' && m.art !== 'pappwand'), ...HINDERNISSE, ...MASCHINENTEILE].filter((f) => Math.max(f.b, f.t) >= BREIT && f.dicke >= HOCH),
+  ...HANDMAUERN, ...AUSSENWAENDE, ...KARTONWAENDE, ...HOCHPLATTEN, SCHRANKKLOTZ, BETTKLOTZ,
+  ...[...MOEBEL.filter((m) => m.art !== 'schrankwand' && m.art !== 'waesche' && m.art !== 'schuhkartons' && m.art !== 'pappwand' && m.art !== 'riesenbett' && !BETTARTEN.has(m.art)), ...HINDERNISSE, ...MASCHINENTEILE].filter((f) => Math.max(f.b, f.t) >= BREIT && f.dicke >= HOCH),
 ];
 
 /** Der Anteil der Strecke von `auge` nach `nach`, den die Kamera nach hinten kommt, bevor etwas sie aufhält; 1 ist alles. */

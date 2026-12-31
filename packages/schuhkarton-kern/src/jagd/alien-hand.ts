@@ -30,6 +30,8 @@ import { imHeckengang } from './gruen.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { flitzerBei, lassFlitzer, nimmFlitzer } from './flitzer.js';
 import { flaechenHoehe, handTakt, imHaus } from './handlauf.js';
+import { PFLANZE } from './fensterplatz.js';
+import { schuettle } from './pflanze.js';
 import { istWeg, siehtMensch } from './sicht.js';
 import type { Aktion, Alien, Griff, Kontext, Mensch, Punkt, RegelteilFabrik, Stoerung, Teilsicht, Welt } from './typen.js';
 import { loesen, menschVon } from './welt.js';
@@ -145,6 +147,8 @@ export const alienHand: RegelteilFabrik = () => {
     }
     const auto = flitzerBei(welt, p, ALIEN.griffWeite + EPS);
     if (auto && Math.abs(auto.y - p.y) <= ALIEN.griffHoehe) { nimmFlitzer(k, null); return; }
+    // Ins Laub gegriffen: Wer darin steckt, ist danach eine Weile zu sehen (pflanze.ts). Auch, wenn er ihr eben erst hinein entwischt ist.
+    if (schuettle(k, p)) { a.griffPause = pause(welt, PFLANZE.griffPause); return; }
     // Auf den Knopf für das Dach getippt. Hat sie dort jemanden gemeint und verfehlt, ist es ein Fehlgriff wie überall.
     if (p.mensch === null && abstand(p, DACHPULT) <= DACH.hand + EPS) {
       a.griffPause = pause(welt, DACH.griffPause);

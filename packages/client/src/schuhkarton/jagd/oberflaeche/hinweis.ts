@@ -290,6 +290,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (tat.art === 'domino' || tat.art === 'heizung') return ruhig(tat.art);
   // Das Dach ist nur schön. Ob man dafür etwas riskiert, will man vorher wissen.
   if (tat.art === 'dach') return ruhig('dach');
+  // Wozu eine welke Pflanze gut sein soll, sieht man ihr nicht an.
+  if (tat.art === 'giessen') return ruhig('giessen');
   // Zählt der Knopf herunter, sagt er alles selbst. Sonst fragt man sich, warum hier nichts geht.
   if (tat.pause && tat.pause.lage !== 'zaehlt') return ruhig(tat.pause.lage === 'vorbei' ? 'pauseVorbei' : 'pauseSpaeter');
   if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT && ich.zustand !== 'faehrt') return ruhig('hinauf');

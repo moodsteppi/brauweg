@@ -135,6 +135,29 @@ describe('Mensch: Haltungen', () => {
     m.entsorgen();
   }, 20_000);
 
+  it('in der Hand zieht sie sich zusammen, bis der Druck sitzt, und streckt sich dann; in einem kurzen Takt genauso, nur schneller, und nie mit einem Sprung', () => {
+    for (const z of ['zappelt', 'haengt_im_auto'] as const) for (const lang of [0.4, 0.75, 1.1]) {
+      const m = baueMensch({ farbe: 1, guete: 'niedrig' }), knochen = m.gruppe.children.filter((k): k is Bone => k instanceof Bone), breite: number[][] = [];
+      const lage = (): (Vector3 | null)[] => knochen.map((k) => (k.matrix.getMaxScaleOnAxis() > 0.05 ? new Vector3().setFromMatrixPosition(k.matrix) : null));
+      m.zustand(z, 0); rechne(m, 0.5);
+      let vorher = lage(), weitester = 0;
+      for (let t = 0; t < 12 * lang; t += BILD) {
+        const u = (t / lang) % 1;
+        m.zustand(z, u); m.aktualisieren(BILD);
+        const jetzt = lage(), da = jetzt.filter((p) => p !== null), mitte = da.reduce((a, p) => a.add(p), new Vector3()).divideScalar(da.length);
+        jetzt.forEach((p, i) => { const v = vorher[i]; if (p && v) weitester = Math.max(weitester, p.distanceTo(v)); });
+        vorher = jetzt;
+        // Wie weit sie sich breitmacht: im Mittel der Abstand aller Gelenke von ihrer Mitte.
+        (breite[Math.floor(u * 10)] ??= []).push(da.reduce((a, p) => a + p.distanceTo(mitte), 0) / da.length);
+      }
+      const mittel = (i: number): number => breite[i]!.reduce((a, b) => a + b) / breite[i]!.length;
+      expect(mittel(7) - mittel(5), `${z}, ${lang} s: ${breite.map((_, i) => mittel(i).toFixed(3)).join(' ')}`).toBeGreaterThan(z === 'zappelt' ? 0.04 : 0.02);
+      // Im schnellsten Takt ist der Ruck so hart wie ein Satz ins Versteck, und dieselbe Grenze gilt („kein Zustandswechsel springt“).
+      expect(weitester, `${z}, ${lang} s`).toBeLessThan(0.36);
+      m.entsorgen();
+    }
+  });
+
   it('auch mitten im Satz ins Versteck bleibt alles über dem Boden', () => {
     for (const n of NUMMERN) for (const z of zustandsnamen.filter((name) => /^(hebt|rutscht)_/.test(name))) {
       const m = baueMensch({ farbe: n, guete: 'niedrig' });

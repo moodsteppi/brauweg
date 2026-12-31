@@ -16,11 +16,11 @@ const R = Math.PI / 2, { x0, x1, z0, z1, wand: DICK, hoehe: H, fach: FACH } = SC
 const LACK: Anstrich = { farbe: '#d98f6a', muster: 'tischholz', linie: 1.4 }, TUER: Anstrich = { ...LACK, farbe: '#e4a57f', linie: 1.2 }, KRANZ: Anstrich = { ...LACK, farbe: '#b9704d' };
 /** Innen hell und ruhig, sonst sähe man zwischen den Stapeln nichts. */
 const TAPETE: Anstrich = { farbe: '#f3e2c2', muster: 'papier', gross: 2, linie: 0 }, RUECKWAND: Anstrich = { ...HOLZ, farbe: '#c9a06f', gross: 2, linie: 1.2 };
-const BUNT = ['#c2604f', '#f3ead6', '#7fa7b4', '#dba63c', '#a9557a', '#8fb58a', '#e9c4a2', '#5f97a8'] as const;
+export const BUNT = ['#c2604f', '#f3ead6', '#7fa7b4', '#dba63c', '#a9557a', '#8fb58a', '#e9c4a2', '#5f97a8'] as const;
 
 /** Von vorn an eine Wand gestellt, egal, wie herum sie im Schrank steht: Sie läuft längs x, ist `l` lang und `t` dick. */
-const laengs = (k: Bastler, b: number, t: number, bau: (l: number, t: number) => void): void => (b >= t ? bau(b, t) : k.bei(lage(0, 0, 0, R), () => bau(t, b)));
-const beideSeiten = (k: Bastler, t: number, bau: (seite: number) => void): void => { for (const s of [0, 1]) vor(k, t / 2, s * Math.PI, () => bau(s)); };
+export const laengs = (k: Bastler, b: number, t: number, bau: (l: number, t: number) => void): void => (b >= t ? bau(b, t) : k.bei(lage(0, 0, 0, R), () => bau(t, b)));
+export const beideSeiten = (k: Bastler, t: number, bau: (seite: number) => void): void => { for (const s of [0, 1]) vor(k, t / 2, s * Math.PI, () => bau(s)); };
 
 export const SCHRANKBAU: Partial<Record<MoebelArt, Bau>> = {
   /** Eine Seite vom Schrank. Welche, sagt ihr Ort: vorn hängen die Schiebetüren, hinten ist rohes Holz. */

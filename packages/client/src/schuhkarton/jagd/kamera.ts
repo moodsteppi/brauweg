@@ -241,7 +241,7 @@ export class Menschkamera {
     return true;
   }
 
-  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel` und `rutschziel`. `irrt`: Sie ist im Kleiderschrank. */
+  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel` und `rutschziel`. `irrt`: Sie ist im Kleiderschrank oder unter dem Bett. */
   bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null, sprung: Blickziel | 'flug' | null = null, irrt = false): Kameralage & { figurZeigen: boolean } {
     this.ruhe = this.gehalten ? 0 : this.ruhe + dt;
     // Beim Springen zählt nur der nächste Sprung: Weder schwenkt sie dem Lauf nach, noch zieht das Alien.

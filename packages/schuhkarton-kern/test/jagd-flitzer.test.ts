@@ -150,7 +150,7 @@ test('hochgehoben hängt der Fahrer mit in der Hand und zappelt', () => {
   assert.deepEqual([a.traegt?.id, f.zustand, fl.lage, fl.fahrer], [f.id, 'zappelt', 'hand', f.id]);
   assert.deepEqual(gemeldet(r, 'flitzerHoch').map((e) => e.mensch), [f.id]);
   assert.equal(tun(r, f), false, 'aussteigen geht nicht mehr');
-  for (let i = 0; i < 400 && a.traegt; i++) { if (zappeltakt(r.welt.zeit - a.traegt.seit).druck === 'sitzt') r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit }); r.schritt(); }
+  for (let i = 0; i < 400 && a.traegt; i++) { if (zappeltakt(a.traegt, r.welt.zeit).druck === 'sitzt') r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit }); r.schritt(); }
   assert.deepEqual([a.traegt, f.fahrt, fl.fahrer], [null, null, null], 'losgezappelt');
   assert.ok(a.flitzer && fl.lage === 'hand', 'das Auto hält sie noch');
   assert.ok(greife(r, a.hand));

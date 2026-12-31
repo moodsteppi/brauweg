@@ -10,6 +10,7 @@ import { Group, Matrix4, Vector3 } from 'three';
 import type { FlitzerLage, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart } from '../../modelle/schnittstellen';
+import { strampeln } from '../../modelle/strampeln';
 import { amBoden, Bastler, FARBE, FLECK, lage, type Anstrich, type P2 } from '../../modelle/stil-haus';
 import { kasten, kreis } from './formen';
 
@@ -17,8 +18,8 @@ export interface Flitzerbild extends Punkt3 {
   winkel: number; tempo: number; lage: FlitzerLage;
   /** So hoch liegt, was darunter ist. */
   boden: number;
-  /** Jemand sitzt darin und will aus der Hand. */
-  zappelt: boolean;
+  /** Jemand sitzt darin und will aus der Hand: So viel des Takts, in dem er strampelt, ist um, 0 bis 1. `null`: niemand. */
+  zappelt: number | null;
 }
 export interface Flitzermodell {
   gruppe: Group;
@@ -145,7 +146,7 @@ export function baueFlitzer({ guete }: Bauart): Flitzermodell {
       else if (salto > 0) { salto = nahe(salto, salto > Math.PI ? Math.PI * 2 : 0, UEBERSCHLAG.richtet, dt); if (Math.abs(kurz(salto)) < 0.01) salto = 0; }
 
       const druck = staucht * Math.exp(-STAUCHT.aus * seit) * Math.cos(seit * STAUCHT.takt * Math.PI * 2), brummt = faehrt && b.tempo > 0.5 ? Math.sin(uhr * 61) * 0.006 : 0;
-      const pendelt = hand ? (b.zappelt ? { x: Math.sin(uhr * 13) * 0.16, z: Math.sin(uhr * 17.3) * 0.2 } : { x: Math.sin(uhr * 4.3) * 0.05, z: Math.sin(uhr * 5.2) * 0.06 }) : { x: 0, z: 0 };
+      const { holtAus, ruck } = strampeln(b.zappelt ?? 0), pendelt = hand ? (b.zappelt !== null ? { x: Math.sin(uhr * 13) * 0.16 * (1 - 0.6 * holtAus) + holtAus * 0.14 - ruck * 0.4, z: Math.sin(uhr * 17.3) * 0.2 * (1 - 0.6 * holtAus) } : { x: Math.sin(uhr * 4.3) * 0.05, z: Math.sin(uhr * 5.2) * 0.06 }) : { x: 0, z: 0 };
       wagen.matrix.copy(lage(b.x, b.y + SCHWERPUNKT + brummt, b.z, b.winkel, nase + salto + pendelt.x, seite + pendelt.z)).multiply(m.makeScale(1 + druck * 0.12, 1 - druck * 0.24, 1 + druck * 0.12)).multiply(hin);
       [-1, 1].forEach((s, i) => vorn[i]!.matrix.copy(wagen.matrix).multiply(lage(s * SPUR, RAD, ACHSE.vorn, einschlag)).multiply(m.makeRotationX(rollt)));
       hinten.matrix.copy(wagen.matrix).multiply(lage(0, RAD, ACHSE.hinten)).multiply(m.makeRotationX(rollt));

@@ -17,10 +17,11 @@
 import { DURCHGAENGE, KAESTEN, STATIONEN, STREICHE, drinnen, freieSicht, imKarton, istVerdeckt, untenDrin } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import { gedeckt } from './deckung.js';
+import { GIESSKANNE, imBlattwerk } from './fensterplatz.js';
 import { alsAlien } from './welt.js';
 import type {
   Stelle,
-  Alien, AlienGeste, AlienSicht, AusbrecherSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflichtSicht,
+  Alien, AlienGeste, AlienSicht, AusbrecherSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflanzeSicht, PflichtSicht,
   Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, Wellenform, Welt, WerkzeugSicht,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
@@ -35,7 +36,7 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', verlaengerung: 'alle', ende: 'alle',
   einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle',
-  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
+  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
@@ -201,6 +202,13 @@ const streicheSicht = (welt: Welt, alien: boolean): StreichSicht[] => welt.strei
   return s.stufe === 'setztAn' ? [] : [{ ...da, mensch: null }];
 });
 
+/** Wie bei einem Kästchen: Dass jemand gießt, sieht das Alien nur, wenn es hinsieht. */
+function pflanzeSicht(welt: Welt, alien: boolean): PflanzeSicht {
+  const { nr, riegel, auf, fortschritt, knackt, stufe, seit, schwanktSeit } = welt.pflanze;
+  return { nr, riegel, auf, fortschritt: r3(fortschritt), stufe, seit: r3(seit), schwanktSeit: r3(schwanktSeit), giesst: welt.menschen.some((f) => knackt.includes(f.id) && f.knack?.aufgabe.art === 'giessen' && f.knack.aufgabe.giesst) && (!alien || siehtStelle(welt, { ...GIESSKANNE, y: GIESSKANNE.unten })) };
+}
+
+const r5 = (v: number): number => Math.round(v * 1e5) / 1e5 || 0;
 const s3 = ([x, y]: Stelle): Stelle => [r3(x), r3(y)], form = ({ wellen, hoehe }: Wellenform): Wellenform => ({ wellen: r3(wellen), hoehe: r3(hoehe) });
 const seit = ({ drinSeit, offen }: { drinSeit: number | null; offen: boolean }): { drinSeit: number | null; offen: boolean } => ({ drinSeit: drinSeit === null ? null : r3(drinSeit), offen });
 /** Die Aufgabe geht ganz ans Gerät, es rechnet damit voraus. Sie zu verbergen brächte nur dem etwas, der sein eigenes Spiel verdirbt. */
@@ -220,6 +228,8 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     case 'knoten': return { art: 'knoten', knoepfe: a.knoepfe.map(s3), ...seit(a) };
     case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
     case 'kippkasten': case 'echo': case 'halbieren': case 'schatten': case 'kaefer': return gerundet(a, r3);
+    // Der Pegel genauer als der Rest: Das Gerät rechnet Schritt für Schritt weiter, und knapp am Rand entscheidet das letzte Stück.
+    case 'giessen': return { art: 'giessen', seit: r3(a.seit), schritt: a.schritt, pegel: r5(a.pegel), strahl: r5(a.strahl), giesst: a.giesst, gehalten: r3(a.gehalten), durst: [...a.durst] };
   }
 }
 const knackSicht = (f: Mensch): KnackSicht | null =>
@@ -230,7 +240,7 @@ const knackSicht = (f: Mensch): KnackSicht | null =>
 export function istVerborgen(welt: Welt, e: EreignisInhalt): boolean {
   if (istWeg(welt)) return !AUCH_WEG.has(e.art);
   if (EREIGNIS_FUER[e.art] === 'menschen') return true;
-  return EREIGNIS_FUER[e.art] === 'werSieht' && 'y' in e && (!siehtStelle(welt, e) || istVerdeckt(e.x, e.y, e.z, welt.dinge));
+  return EREIGNIS_FUER[e.art] === 'werSieht' && 'y' in e && (!siehtStelle(welt, e) || istVerdeckt(e.x, e.y, e.z, welt.dinge) || imBlattwerk(e, welt.pflanze, welt.zeit));
 }
 /** `weg`: Auch was kurz vor dem Weggehen geschah, kommt dann nicht mehr an, sonst stünde im ersten leeren Bild noch ein Ort. */
 const darfEreignis = ({ ereignis: { art, alien, um }, verborgen }: Gemerkt, rolle: Rolle, weg: boolean, ich: number, zeit: number): boolean => {
@@ -286,6 +296,8 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     streiche: streicheSicht(welt, alien),
     dach: { auf: welt.dach.auf, seit: r3(welt.dach.seit) },
     wanne: { ueber: r3(welt.wanne.ueber), auf: welt.wanne.auf },
+    pflanze: pflanzeSicht(welt, alien),
+    post: { lieferung: welt.post.lieferung, seit: r3(welt.post.seit), faellt: welt.post.faellt },
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
     spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),

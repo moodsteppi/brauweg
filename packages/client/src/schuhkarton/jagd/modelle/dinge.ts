@@ -20,6 +20,7 @@ import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
 import { AUSGANGFARBEN, HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
 import { kippeln, wenigerBewegung } from './klappern';
+import { poststapel } from './post';
 import { Blickwechsel } from './raumblick';
 import { BUCHFARBE, HAUFEN, KISSENFARBE, PLUESCHFARBE, SCHUHFARBE, SOCKENFARBE, SOHLE, STIEFELFARBE, TASCHENFARBE, TASSENFARBE, TOPFFARBE, TRUEMMER } from './truemmer';
 import { fundring, WERKZEUGE, werkzeugform } from './werkzeug';
@@ -131,6 +132,8 @@ const BAU: Record<DingArt, Bau> = {
     knaeuel(k, r * 0.82, h, weiss, z, ecken);
     for (let i = 0; i < 4; i++) { const w = i * 1.57 + z(), g = r * 0.42; k.bei(lage(Math.sin(w) * (r - g), 0, Math.cos(w) * (r - g), z() * 6), () => knaeuel(k, g, h * (0.4 + z() * 0.2), { ...weiss, farbe: [FARBE.senf, '#f3ead6', '#cfe0e4', '#e7bdb0'][i]! }, z, ecken)); }
   },
+  /** Briefe an das Alien, gegeneinandergelehnt, wie sie gefallen sind (post.ts). */
+  poststapel: (k) => poststapel(k),
   /** Eine Zeitung, aufgestellt wie ein Zelt. */
   zeitung(k, { b, t, h }) {
     const l = Math.hypot(t / 2, h), w = Math.atan2(t / 2, h);
@@ -285,7 +288,7 @@ const weich = (t: number): number => { const k = klemme(t); return k * k * (3 - 
 const STAUCHEN = 0.1, SPRINGEN = 0.42, STILL = 0.8;
 /** Schockwelle: so schnell läuft sie, so lange und so hoch hüpft, was sie trifft. */
 const WELLE = { tempo: 24, dauer: 0.4, hoch: 0.62 } as const;
-interface Teil { ding: Bone; schatten: Bone; haufen: Bone[]; dreh: number; bild: 'heil' | 'bricht' | 'liegt'; raum: Raum | null; x: number; z: number; ruht: boolean; regung: Regung | null; /** So weit und so hoch reicht es samt Schatten, Trümmern und Hopsern. */ weit: number; oben: number; da: boolean; wirft: boolean }
+interface Teil { ding: Bone; schatten: Bone; haufen: Bone[]; dreh: number; bild: 'heil' | 'bricht' | 'liegt' | 'fehlt'; raum: Raum | null; x: number; z: number; ruht: boolean; regung: Regung | null; /** So weit und so hoch reicht es samt Schatten, Trümmern und Hopsern. */ weit: number; oben: number; da: boolean; wirft: boolean }
 /** Sagt vor jedem Bild, wer schaut. */
 class Kamerafrage extends LOD { frage: (kamera: Camera) => void = () => {}; override update(kamera: Camera): void { this.frage(kamera); } }
 
@@ -313,7 +316,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
   let uhr = 0, wellen: { x: number; z: number; weit: number; ab: number }[] = [];
   const fern = (): Bone[] => teile.flatMap((t) => (t.wirft ? [] : [t.ding, ...t.haufen]));
   const ohneFund = (): Bone[] => [...funde.flatMap((f) => (f.ort ? [] : [f.teil])), ...ringe.filter((_, i) => !funde.some((f) => f.ort && f.farbe === i))];
-  const sortiere = (): void => verstecke([...teile.flatMap((t) => (!t.da ? [t.ding, t.schatten, ...t.haufen] : t.bild === 'liegt' ? [t.ding] : t.haufen)), ...ohneFund()], fern(), fern());
+  const sortiere = (): void => verstecke([...teile.flatMap((t) => (!t.da || t.bild === 'fehlt' ? [t.ding, t.schatten, ...t.haufen] : t.bild === 'liegt' ? [t.ding] : t.haufen)), ...ohneFund()], fern(), fern());
   sortiere();
   const wechsel = new Blickwechsel(), kugel = new Sphere();
   const imBild = (t: Teil): boolean => t.raum === null || Number.isNaN(t.x) || (wechsel.blick.intersectsSphere(kugel.set(mass.set(t.x, bodenhoehe(t) + 0.7, t.z), t.weit)) && wechsel.frei(t));
@@ -373,10 +376,12 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
         ringe[f.farbe]!.matrix.makeTranslation(f.ort.x, f.ort.y, f.ort.z).multiply(g.makeScale(s, 1, s));
       }
       for (const d of dinge) {
-        const seit = Math.max(0, zeit - d.seit), m = DINGMASS[DINGE[d.nr]!.art], t = teile[d.nr]!, bild = d.lage !== 'kaputt' ? 'heil' : seit < STAUCHEN ? 'bricht' : 'liegt';
+        const seit = Math.max(0, zeit - d.seit), m = DINGMASS[DINGE[d.nr]!.art], t = teile[d.nr]!, bild = d.lage === 'fehlt' ? 'fehlt' : d.lage !== 'kaputt' ? 'heil' : seit < STAUCHEN ? 'bricht' : 'liegt';
         // Was gerade getragen wird, gehört in kein Zimmer.
         const raum = d.lage === 'gehoben' || d.lage === 'fliegt' ? null : raumBei(d.x, d.z);
         if (bild !== t.bild || raum !== t.raum || (d.x !== t.x && !t.da)) { t.bild = bild; t.raum = raum; t.ruht = false; t.da = t.wirft = true; neu = true; }
+        // Die Post ist noch nicht gekommen.
+        if (bild === 'fehlt') continue;
         const hoch = wellen.length > 0 && (d.lage === 'steht' || bild === 'liegt') ? hopser(d.x, d.z) : 0;
         if (t.ruht && hoch === 0 && !gemeint.includes(d.nr) && !t.regung && d.x === t.x && d.z === t.z && (d.lage === 'steht' || bild === 'liegt')) continue;
         t.x = d.x; t.z = d.z; t.ruht = false;

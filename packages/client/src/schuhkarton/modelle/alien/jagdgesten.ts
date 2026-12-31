@@ -14,6 +14,7 @@ import { Vector3, type Object3D } from 'three';
 
 import { Feder } from '../../gleiten';
 import type { Alien, HandAngaben, Punkt } from '../alien';
+import { strampeln } from '../strampeln';
 import type { Handform } from './arm';
 import { klemme, mische, stufe } from './netz';
 
@@ -27,8 +28,11 @@ export interface Zeitangaben {
 }
 
 export interface Jagdgesten {
-  /** Die Hand ist über der Stelle `p` auf der obersten Fläche. Jedes Bild rufen, auch während einer Geste. */
-  fuehren(p: Punkt): void;
+  /**
+   * Die Hand ist über der Stelle `p` auf der obersten Fläche. Jedes Bild rufen, auch während einer Geste. `takt`: So viel des Takts, in dem das Gehaltene strampelt,
+   * ist um, 0 bis 1.
+   */
+  fuehren(p: Punkt, takt?: number): void;
   /** Anlauf mit Schatten, dann Zupacken bei `dauer`. Die Hand bleibt unten, bis Tragen, Fehlgriff oder Führen folgt. */
   greifen(p: Punkt, a?: Zeitangaben & { beiZugriff?: () => void }): void;
   /** Leer zugepackt: Die Hand schüttelt sich. */
@@ -86,6 +90,9 @@ const HINUEBER = 0.17;
 /** Ein Riss an der Hand: wie lange sie davon schwankt, wie schnell, wie weit zur Seite und hinauf, wie schräg, und wie weit die Finger aufgehen. */
 const RISS = { dauer: 0.7, takt: 24, weit: 0.55, hoch: 0.35, neigung: 0.6, offen: 0.35 } as const;
 
+/** Holt das Gehaltene aus, sinkt sie ein wenig mit; streckt es sich, zieht es sie zur Seite und hinauf. So viel (m) und so schräg. */
+const STRAMPELT = { sinkt: 0.12, hoch: 0.22, neigung: 0.34 } as const;
+
 interface Lauf {
   name: Jagdgeste;
   t: number;
@@ -106,7 +113,7 @@ function einmal(wann: number, was: () => void): (t: number) => void {
 export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, { hoch: schweben, x: seitlich, z: naeher, ausholen }: Schweben = SCHWEBEN.fuerMenschen): Jagdgesten {
   let lauf: Lauf | null = null;
   let last: Object3D | null = null;
-  let zappeln = 0;
+  let zappeln = 0, takt = 0;
   // Nicht −∞: Der Sinus davon ist keine Zahl, und die Hand wäre weg.
   let gerissen = -9;
   let zeit = 0;
@@ -163,8 +170,9 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
   }
 
   const g: Jagdgesten = {
-    fuehren(p) {
+    fuehren(p, um = 0) {
       const erst = !fuehrt;
+      takt = um;
       flaeche.set(p.x, p.y, p.z);
       fuehrt = true;
       // Kommt sie von nirgendwo, schwebt sie sofort dort.
@@ -217,8 +225,9 @@ export function baueJagdgesten(alien: Pick<Alien, 'hand' | 'halten' | 'welle'>, 
         schwebe(dt, 0, TRAGEN, 0);
         // Reißt es an ihr, wirft es die Hand hin und her, und die Finger geben nach.
         const seit = zeit - gerissen, k = seit < RISS.dauer ? (1 - seit / RISS.dauer) ** 1.5 : 0, w = Math.sin(seit * RISS.takt) * k;
-        ort.x += w * RISS.weit; ort.y += Math.abs(w) * RISS.hoch;
-        zeige(1 - RISS.offen * k, 'greifen', { neigung: zappelt(zeit) + w * RISS.neigung });
+        const { holtAus, ruck } = strampeln(takt);
+        ort.x += w * RISS.weit; ort.y += Math.abs(w) * RISS.hoch + zappeln * (ruck * STRAMPELT.hoch - holtAus * STRAMPELT.sinkt);
+        zeige(1 - RISS.offen * k, 'greifen', { neigung: zappelt(zeit) * (1 - 0.6 * holtAus) + zappeln * (ruck - 0.4 * holtAus) * STRAMPELT.neigung + w * RISS.neigung });
         return true;
       } }, 0);
       if (last !== objekt) alien.halten(objekt);

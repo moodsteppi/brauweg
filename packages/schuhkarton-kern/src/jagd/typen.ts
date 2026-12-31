@@ -11,6 +11,8 @@
  *    denn der Client rechnet sie voraus und hat dabei keine Serverzeit.
  */
 import type { KnackaufgabeMehr, KnackZugMehr } from './knack/aufgaben.js';
+import type { PostStand } from './briefschlitz.js';
+import type { GiessAufgabe, PflanzeStand } from './fensterplatz.js';
 
 // ---------------------------------------------------------------- Orte
 
@@ -41,9 +43,9 @@ export interface Flaeche extends Rechteck {
 
 /** Was das Alien bewegen kann und worunter oder worin man sich versteckt. Maße und Weise stehen in arena.ts (DINGMASS). */
 export type DingArt = 'hocker' | 'bank' | 'tablett' | 'karton' | 'schuh' | 'stiefel' | 'pantoffel' | 'tasse' | 'topf' | 'kissen' | 'tasche' | 'korb'
-  | 'busch' | 'papier' | 'zeitung' | 'buch' | 'socke' | 'muetze' | 'schachtel' | 'klorolle' | 'strauch';
-/** `gehoben`: hängt an der Hand und verbirgt niemanden. `fliegt`: weggeweht, noch in der Luft. `kaputt`: Trümmer, und das bleiben sie. */
-export type DingLage = 'steht' | 'gehoben' | 'fliegt' | 'kaputt';
+  | 'busch' | 'papier' | 'zeitung' | 'buch' | 'socke' | 'muetze' | 'schachtel' | 'klorolle' | 'strauch' | 'poststapel';
+/** `gehoben`: hängt an der Hand und verbirgt niemanden. `fliegt`: weggeweht, noch in der Luft. `kaputt`: Trümmer, und das bleiben sie. `fehlt`: noch gar nicht da, sein Platz bleibt frei (die Briefe in post.ts). */
+export type DingLage = 'steht' | 'gehoben' | 'fliegt' | 'kaputt' | 'fehlt';
 export interface DingStand extends Punkt {
   /** Stelle in DINGE. */
   nr: number;
@@ -61,6 +63,8 @@ export interface Hausstand {
   streiche?: readonly Pick<StreichStand, 'nr' | 'stufe'>[];
   /** Nur geparkt steht es im Weg. */
   flitzer?: (Punkt3 & Pick<Flitzer, 'lage'>) | null;
+  /** Erst wenn sie gewachsen ist, hängt ihre Ranke bis zum Boden (fensterplatz.ts). */
+  pflanze?: Pick<PflanzeStand, 'stufe'>;
 }
 /** `steht`: geparkt. `faehrt`: Jemand sitzt darin und lenkt. `hand`: Ein Alien hat es, mit oder ohne Fahrer. `rollt`: Niemand lenkt; es fliegt, rutscht oder rollt aus. */
 export type FlitzerLage = 'steht' | 'faehrt' | 'hand' | 'rollt';
@@ -164,7 +168,7 @@ export interface Schluessel { da: number; noetig: number }
  * Person hat ihre eigene Aufgabe, alle zählen zusammen. Die Aufgabe steht von Anfang an fest und geht ganz ans Gerät: Es rechnet mit
  * denselben Regeln (knack/) und zeigt jeden Zug und jeden Fehler sofort.
  */
-export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | KnackaufgabeMehr['art'];
+export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | KnackaufgabeMehr['art'];
 export type Seite = 'links' | 'rechts';
 /** Eine Stelle auf der Karte, im Feld KNACKFELD (werte.ts). */
 export type Stelle = [x: number, y: number];
@@ -209,7 +213,7 @@ export interface Wellenform { wellen: number; hoehe: number }
 /** Eine Schnur in Wellen in ihre Rille legen. */
 export interface WelleAufgabe { art: 'welle'; ziel: Wellenform; hier: Wellenform; drinSeit: number | null; offen: boolean }
 export type Knackaufgabe =
-  | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe | KnackaufgabeMehr;
+  | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe | GiessAufgabe | KnackaufgabeMehr;
 /**
  * Ein Zug. `um`: So stand die Serverzeit auf dem Bildschirm, als der Finger kam. Gewertet wird, was man sah, höchstens KNACKEN.leitung
  * zurück; ohne das träfe man mit einer langsamen Leitung nie ins Grüne. `punkte`: der Weg seit dem letzten Zug, x und y abwechselnd.
@@ -228,6 +232,8 @@ export type KnackZug = { um: number } & (
   | { spiel: 'trennen'; gewichte: Gewichte }
   | { spiel: 'knoten'; nr: number; ort: Stelle }
   | ({ spiel: 'welle' } & Wellenform)
+  /** Kippt er die Kanne gerade? */
+  | { spiel: 'giessen'; giesst: boolean }
   | KnackZugMehr
 );
 export interface Knack {
@@ -385,7 +391,7 @@ export interface Wannenstand { ueber: number; auf: boolean }
 export interface Badlage { pegel: number; boote: readonly (Flaeche & { treibt?: Punkt })[] }
 
 /** Woran jemand gerade arbeitet. Ein Druck genügt; es endet, wenn er losläuft, fertig ist oder das Alien dazwischenkommt. */
-export type TunZiel = { art: 'kasten'; nr: number } | { art: 'ausgang'; nr: number };
+export type TunZiel = { art: 'kasten'; nr: number } | { art: 'ausgang'; nr: number } | { art: 'pflanze'; nr: number };
 
 export interface Mensch extends Lauffigur {
   id: MenschId;
@@ -633,6 +639,8 @@ export interface Welt {
   streiche: StreichStand[];
   dach: Dachstand;
   wanne: Wannenstand;
+  pflanze: PflanzeStand;
+  post: PostStand;
   /** In der Reihenfolge der Schläge. */
   krater: Krater[];
   /** Feste Zahl von Plätzen (SPUR.plaetze), der älteste Abdruck wird überschrieben. */
@@ -768,6 +776,14 @@ export type EreignisInhalt =
   | ({ art: 'dach'; auf: boolean; mensch: MenschId | null } & Punkt3)
   /** In Tropfstadt (stadtleben.ts): Die Käfer tuscheln, dass dieser Gast gehen soll, sie läuten seinetwegen die Glocke, oder er hat dort etwas gefunden oder getauscht. */
   | ({ art: 'stadt'; was: 'warnt' | 'laeutet' | 'gefunden' | 'getauscht'; mensch: MenschId } & Punkt3)
+  /** Die Pflanze auf der Fensterbank hat genug Wasser und wächst. */
+  | ({ art: 'gegossen'; mensch: MenschId } & Punkt3)
+  /** Das Alien greift in ihre Blätter: Eine Weile verstecken sie niemanden. */
+  | ({ art: 'blaetter' } & Punkt3)
+  /** Der Briefschlitz klappert, gleich fallen Briefe. `lieferung`: die wievielte. */
+  | ({ art: 'post'; lieferung: number } & Punkt3)
+  /** Nur für die Menschen: In einem Umschlag steckt dieses Werkzeug. */
+  | ({ art: 'postfund'; werkzeug: WerkzeugArt } & Punkt3)
   /** Im Haus geht etwas kaputt, und es ist wieder heil. */
   | { art: 'panne'; spiel: SpielArt }
   | { art: 'behoben'; spiel: SpielArt }
@@ -820,6 +836,10 @@ export interface MenschStand { id: MenschId; lage: 'haus' | 'karton' | 'frei' | 
 export interface DurchgangSicht extends Omit<DurchgangStand, 'knackt' | 'entdeckt' | 'zustand'> { zustand: DurchgangZustand | 'unbekannt' }
 export type WerkzeugSicht = Omit<WerkzeugStand, 'gesehen'>;
 export type KastenSicht = Omit<KastenStand, 'knackt'>;
+/** `giesst`: Gerade kippt jemand die Kanne; nicht schon, wer nur davorsteht und spielt. */
+export interface PflanzeSicht extends Omit<PflanzeStand, 'knackt'> { giesst: boolean }
+/** Wann die nächste kommt und ob etwas darin steckt, erfährt niemand. */
+export type PostSicht = Pick<PostStand, 'lieferung' | 'seit' | 'faellt'>;
 export type FlitzerSicht = Pick<Flitzer, 'x' | 'y' | 'z' | 'winkel' | 'tempo' | 'lage' | 'fahrer'>;
 export interface StreichSicht extends Omit<StreichStand, 'mensch'> { mensch: MenschId | null }
 /** Das eigene Knackspiel. `ziel`: woran. */
@@ -910,6 +930,9 @@ export interface Sicht {
   dach: Dachstand;
   /** Läuft das Bad über? Sieht jeder, der hinschaut; das Alien weiß es ohnehin von der Panne. */
   wanne: Wannenstand;
+  /** Wie weit sie gewachsen ist, sieht jeder; ob jemand gießt, das Alien nur in seinem Licht. */
+  pflanze: PflanzeSicht;
+  post: PostSicht;
   /** Wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */
   krater: Krater[];
   /** Feste Plätze wie in der Welt; was das Alien nicht sieht, ist bei ihm null. */

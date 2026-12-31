@@ -30,8 +30,8 @@ export const TEPPICH: Kanten = { x0: 7.6, x1: 17.2, z0: 29.3, z1: 38.2 };
 export const SCHNITT = 0.9;
 /** So niedrig sind für das Alien die Möbel, um die seine Hand herumgreift. Höher verdeckten sie ihm den Boden dahinter. */
 export const MOEBELSCHNITT = 2;
-/** Was dem Alien niedrig genug sein muss, um dahinter oder dazwischen den Boden zu sehen: Stangen, und die Wände vom Kleiderschrank mit den Gängen darin. */
-const NIEDRIG: ReadonlySet<Moebel['art']> = new Set(['saeule', 'werkbankbein', 'stuhlbein', 'lampenstange', 'schrankwand', 'waesche', 'schuhkartons', 'pappwand']);
+/** Was dem Alien niedrig genug sein muss, um dahinter oder dazwischen den Boden zu sehen: Stangen, und die Wände vom Kleiderschrank und unter dem Bett mit den Gängen darin. */
+const NIEDRIG: ReadonlySet<Moebel['art']> = new Set(['saeule', 'werkbankbein', 'stuhlbein', 'lampenstange', 'schrankwand', 'waesche', 'schuhkartons', 'pappwand', 'buecherwand', 'kistenwand', 'geraetewand', 'bettsaum']);
 /** So hoch über dem Boden steht ein Möbel; das meiste ist unten. */
 export const fusshoehe = (m: Moebel): number => m.y - (m.dicke ?? m.y);
 /** So hoch ist ein Möbel in der Sicht des Alien. Über allem, was höher ist als die schwebende Hand, drückt sie es zusammen; was auf einem anderen steht, bleibt. */

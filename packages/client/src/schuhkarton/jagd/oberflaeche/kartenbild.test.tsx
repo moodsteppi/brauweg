@@ -12,7 +12,7 @@ import { Kartenbild, kartenlage } from './Minikarte';
 
 it.each([
   ['im Haus', { x: 14, y: 0, z: 17 }], ['unter dem Boden', { x: 14, y: -2.2, z: 17 }], ['im Garten', { x: 30, y: 0, z: -4 }], ['in der Wand', { x: 14, y: ROHREBENE, z: 23 }],
-])('die Tunnel, die Rohre, der Schuhkarton, die Gänge im Kleiderschrank stehen immer darauf und, was freigeschaltet ist, dazu, klein wie groß: %s', (_, ort) => {
+])('die Tunnel, die Rohre, der Schuhkarton, die Gänge im Kleiderschrank und unter dem Bett stehen immer darauf und, was freigeschaltet ist, dazu, klein wie groß: %s', (_, ort) => {
   const s = frischeSicht('mensch');
   stelle(s, ort); kenntAusgaenge(s, 'klappe', 'luke'); werkzeug(s, 'luke');
   for (const gross of [false, true]) {
@@ -28,6 +28,7 @@ it.each([
     const mitten = [...container.querySelectorAll('rect')].map((r) => { const [x, y, b, h] = ['x', 'y', 'width', 'height'].map((n) => Number(r.getAttribute(n))) as [number, number, number, number]; return { x: x + b / 2, z: y + h / 2 }; });
     for (const w of KARTONWAENDE) expect(mitten.some((m) => Math.hypot(m.x - w.x, m.z - w.z) < 0.01), w.id).toBe(true);
     expect(container.querySelectorAll('[data-schrank] rect')).toHaveLength(MOEBEL.filter((m) => imSchrank(m)).length);
+    expect(container.querySelectorAll('[data-bett] rect').length).toBeGreaterThan(20);
     unmount();
   }
 });

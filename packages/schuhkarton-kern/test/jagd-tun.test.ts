@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DACHPULT, DURCHGAENGE, KAESTEN, KASTENMASS, STREICHE, TIEFE } from '../src/jagd/arena.js';
-import { wirdGefuehrt } from '../src/jagd/bewegung.js';
+import { neueLauffigur, wirdGefuehrt } from '../src/jagd/bewegung.js';
+import { GIESSKANNE } from '../src/jagd/fensterplatz.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { dachFrei, OHNE_KNOPF, streicheAus, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
 import type { DurchgangZustand, KastenZustand, Mensch, Punkt3, Welt } from '../src/jagd/typen.js';
@@ -12,7 +13,7 @@ import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
-  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), flitzer: welt.flitzer,
+  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), durstig: welt.pflanze.stufe === 'trocken', flitzer: welt.flitzer,
 });
 
 /** Drückt einmal und liest ab, was dabei geschehen ist. */
@@ -21,7 +22,7 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
   const klappt = gemeldet(r, 'dach').some((e) => e.nr > ab), auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
   const wirkung: TunWirkung | null = klappt ? { art: 'dach' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
-    : !f.tutAn ? null : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
+    : !f.tutAn ? null : f.tutAn.art === 'pflanze' ? { art: 'giessen' } : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;
 }
@@ -50,8 +51,11 @@ function szene(): Szene & { r: Runde } {
     dach: () => { welt.dach = { auf: true, seit: welt.zeit }; },
   };
 }
-const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
+const AN_DER_KANNE = { x: GIESSKANNE.x + GIESSKANNE.b / 2 + 0.5, y: GIESSKANNE.unten, z: GIESSKANNE.z };
+const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] = [
   ['weit weg von allem', (s) => s.stelle(FREI), null],
+  ['neben dem Flitzer', (s) => { s.stelle({ ...FREI, x: FREI.x - 1 }); s.r.welt.flitzer = { ...neueLauffigur(FREI, 0), lage: 'steht', fahrer: null }; }, { art: 'einsteigen' }],
+  ['neben dem Flitzer, der noch rollt', (s) => { s.stelle({ ...FREI, x: FREI.x - 1 }); s.r.welt.flitzer = { ...neueLauffigur(FREI, 0), lage: 'rollt', fahrer: null }; }, null],
   ['mitten im Schuhkarton', (s) => s.stelle(IM_KARTON), null],
   ...DURCHGAENGE.flatMap((d): typeof FAELLE => [
     [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, (d.karton && d.art !== 'leiter') || OHNE_KNOPF.has(d.art) ? null : { art: 'hindurch', nr: d.nr, rueck: false }],
@@ -88,6 +92,9 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
   ['am Pult für das Dach', (s) => s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - DACH.reichweite + 0.01 }), { art: 'dach' }],
   ['einen Schritt vom Pult weg', (s) => s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - DACH.reichweite - 0.01 }), null],
   ['am Pult, während die Klappen noch gehen', (s) => { s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); s.dach(); }, null],
+  ['auf der Fensterbank an der Gießkanne', (s) => s.stelle(AN_DER_KANNE), { art: 'giessen' }],
+  ['an der Gießkanne, wenn die Pflanze schon gewachsen ist', (s) => { s.stelle(AN_DER_KANNE); s.r.welt.pflanze.stufe = 'gewachsen'; }, null],
+  ['auf dem Boden unter der Gießkanne', (s) => s.stelle({ ...AN_DER_KANNE, y: 0 }), null],
   ['unten vor der Kommode, das Fenster ist oben', (s) => { s.stelle({ x: 66, y: 0, z: 26 }); s.zustand(ausgang('fenster'), 'verriegelt'); s.schluessel(99); }, null],
 ];
 for (const [name, baue, soll] of FAELLE) test(`Tun ${name}: ${soll ? soll.art : 'nichts'}`, () => {
@@ -120,5 +127,7 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
     }
   }
   t.diagnostic(JSON.stringify(Object.fromEntries(gesehen)));
-  assert.equal(gesehen.size, 7, `nur ${[...gesehen.keys()].join(', ')} kamen vor`);
+  // Am Flitzer kommt ein Bot nur zufällig vorbei (er fährt ihn nicht), und die Pflanze gießt auch nicht jede Runde einer: Beides prüfen die
+  // Lagen oben. Ohne diese sechs aber wäre keine Runde gespielt worden.
+  for (const art of ['nichts', 'hindurch', 'streich', 'kasten', 'ansetzen', 'knacken']) assert.ok(gesehen.has(art), `nur ${[...gesehen.keys()].join(', ')} kamen vor`);
 });

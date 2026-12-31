@@ -9,7 +9,7 @@ import { t } from '../../../i18n';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import './patzer.css';
 
-export type Ruf = 'frueh' | 'spaet' | 'schnell' | 'daneben' | 'verfehlt' | 'passtNicht' | 'falsch' | 'falscheTonne' | 'beruehrt' | 'gekippt' | 'klebt' | 'nochZu' | 'schief' | 'geweckt';
+export type Ruf = 'frueh' | 'spaet' | 'schnell' | 'daneben' | 'verfehlt' | 'passtNicht' | 'falsch' | 'falscheTonne' | 'beruehrt' | 'gekippt' | 'klebt' | 'nochZu' | 'schief' | 'geweckt' | 'zuViel';
 
 /** Ruft in ein Element mit der Klasse `skj-patzer`, an React vorbei, und lässt das Gerät kurz zittern. `nach`: Sekunden, bis man ihn sieht. */
 export function rufe(el: HTMLElement, ruf: Ruf, nach = 0): void {

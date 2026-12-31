@@ -91,12 +91,14 @@ test('Hochziehen dauert 0,35 s und geht ohne Sprung nicht', () => {
 test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige ist zu erklimmen, Schrank, Kühlschrank, Regal und Lampe nicht', () => {
   const beine = DINGE.map((d) => ({ ...dingFlaeche(d.nr, d), art: d.art, teile: dingBeine(d.nr, d) })).filter((d) => d.teile.length > 0);
   for (const m of [...MOEBEL.map((f) => ({ ...f, teile: [] })), ...beine]) {
-    // Was auf dem Tisch steht, von dort aus.
-    const unten = Math.max(0, unterkante(m) > 2 ? unterkante(m) : 0);
+    // Was auf dem Tisch steht, von dort aus. Um das Bett hängt die Decke bis auf den Boden, an ihr geht es hinauf.
+    const unten = Math.max(0, unterkante(m) > 2 && m.art !== 'riesenbett' ? unterkante(m) : 0);
     let oben = false;
+    // Vor den Töpfen auf der Fensterbank ist weniger Platz für den Anlauf.
+    const anlauf = m.art === 'blumentopf' ? 0.7 : 0.9;
     // Die Rückenlehne eines Sofas und das Kopfende erreicht man von der Sitzfläche oder vom Bett aus.
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const ab of [0, 4, 8]) for (const vomSitz of [false, true]) {
-      const start = { x: m.x - dx * (m.b / 2 + 0.9), y: unten, z: m.z - dz * (m.t / 2 + 0.9) };
+      const start = { x: m.x - dx * (m.b / 2 + anlauf), y: unten, z: m.z - dz * (m.t / 2 + anlauf) };
       if (vomSitz) { const sitz = MOEBEL.find((s) => ((s.art === 'riesensofa' && m.art === 'sofalehne') || (s.art === 'riesenbett' && m.art === 'kopfende')) && liegtUeber(s, start.x, start.z)); if (!sitz) continue; start.y = sitz.y; }
       if (fehlerhaft(neueLauffigur(start))) continue;
       oben ||= spiele(start, m.griffig ? 90 : 50, (i, f) => (f.y >= m.y - 1e-9 && liegtUeber(m, f.x, f.z) ? E() : E(dx, dz, i === ab)), m.teile.length ? [m, ...m.teile] : []).f.y === m.y;

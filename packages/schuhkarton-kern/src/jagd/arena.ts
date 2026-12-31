@@ -34,13 +34,18 @@ import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, HEIZUNG, KLO, KLOSTAND, SCHIFF, S
 import { imSchaum } from './wanne.js';
 import { GRABSTELLE, KARTONLOECHER, LOECHER, TIEFE, lochBei, untenDrin } from './tunnel.js';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from './rohre.js';
+import { FENSTERBANK, FENSTERSACHEN, RANKE, rankeFlaeche } from './fensterplatz.js';
+import { FUNDPLATZ, POSTPLAETZE } from './briefschlitz.js';
 import { AUFZUG, STADTEINGANG, aufStadtgrund, imStadt, stadtDavor, stadtDrin, stadtOrt } from './stadt.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Punkt, Punkt3, Raum, Rechteck, SpielArt, StadtwegArt, WerkzeugArt } from './typen.js';
 import { DURCHGANG, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
+import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
+import { gitter } from './irrgang.js';
 
 export { AUSSENWAND, GARAGE, GRUND, INNEN, drinnen } from './grund.js';
 export { BAD } from './badezimmer.js';
 export { TIEFE, untenDrin } from './tunnel.js';
+export { BETT, bettfach, unterBett } from './bett.js';
 
 /** Der Schuhkarton im Wohnzimmer, innen gemessen. Hier fängt jede Runde an, und hier landet, wen das Alien fängt. */
 export const KARTON = { x0: 20.5, x1: 29.5, z0: 30.9, z1: 38.2 } as const;
@@ -207,7 +212,8 @@ export type MoebelArt = 'schrankwand' | 'waesche' | 'schuhkartons' | 'pappwand' 
   | 'riesenbett' | 'kopfende' | 'nachttisch' | 'leuchte' | 'riesenregal' | 'kommode' | 'vase' | 'briefe' | 'schuhregal'
   | 'kuehlschrank' | 'riesenzeile' | 'topf' | 'kessel' | 'schale' | 'saeule' | 'stuhlbein'
   | 'korken' | 'knopfturm' | 'schachtelstapel' | 'papprolle'
-  | 'vorratsschrank' | 'waschmaschine' | 'glasregal' | 'werkzeugkiste' | 'roboter' | 'gewitterglas' | 'reifen' | 'werkbankbein' | 'schraubstock' | 'pilotensitz' | 'motor';
+  | 'vorratsschrank' | 'waschmaschine' | 'glasregal' | 'werkzeugkiste' | 'roboter' | 'gewitterglas' | 'reifen' | 'werkbankbein' | 'schraubstock' | 'pilotensitz' | 'motor'
+  | 'blumentopf' | 'giesskanne' | Bettart;
 export interface Moebel extends Flaeche { art: MoebelArt }
 /**
  * Eine Regel für jedes neue Möbel: entweder dicht an der Wand oder so weit davon weg, dass eine Figur dazwischenpasst, sonst fällt jemand in den Spalt.
@@ -238,10 +244,12 @@ const moebel = (art: MoebelArt, x: number, z: number, b: number, t: number, h: n
  */
 export const SCHRANK = { x0: 15.8, x1: 26.3, z0: 1.2, z1: 6.6, spalten: 6, reihen: 3, fach: 1.4, wand: 0.3, hoehe: 9, /** So hoch sind die Wände darin: Niemand kommt hinauf, und die Kamera sieht darüber hinweg. */ innen: 1.9 } as const;
 export const imSchrank = ({ x, z }: Punkt): boolean => x > SCHRANK.x0 && x < SCHRANK.x1 && z > SCHRANK.z0 && z < SCHRANK.z1;
+/** In einem der beiden Labyrinthe: im Kleiderschrank oder unter dem Bett (bett.ts). Dort ist es dunkel und eng, für die Hand, für die Kamera und für das Licht gilt in beiden dasselbe. */
+export const imIrrgang = (p: Punkt & { y?: number }): boolean => imSchrank(p) || unterBett(p);
 /** Hier beginnt die Wand Nummer `i` dieser Achse; dahinter liegt das Fach mit derselben Nummer. */
-const schrankwand = (achse: 'x' | 'z', i: number): number => SCHRANK[`${achse}0`] + i * (SCHRANK.fach + SCHRANK.wand);
+const { streifen: schrankwand, mitte: schrankfach } = gitter({ x0: SCHRANK.x0, z0: SCHRANK.z0, b: SCHRANK.fach, t: SCHRANK.fach, wand: SCHRANK.wand });
 /** Die Mitte eines Fachs, gezählt von hinten links. */
-export const fachMitte = (spalte: number, reihe: number): Punkt => ({ x: schrankwand('x', spalte) + SCHRANK.wand + SCHRANK.fach / 2, z: schrankwand('z', reihe) + SCHRANK.wand + SCHRANK.fach / 2 });
+export const fachMitte = schrankfach;
 /** Wo es hineingeht: hinten durch das Loch, vorn durch den Spalt. `hoch`: so weit nach oben ist dort offen. */
 export const SCHRANKTUEREN = { loch: { spalte: 1, reihe: 0, hoch: LOCHHOEHE }, spalt: { spalte: 4, reihe: 2, hoch: SCHRANK.hoehe } } as const;
 const SCHRANKTEILE: readonly Moebel[] = (() => {
@@ -258,7 +266,7 @@ const SCHRANKTEILE: readonly Moebel[] = (() => {
     laengs('schuhkartons', 3, 1, 2), laengs('pappwand', 4, 0, 0), quer('pappwand', 1, 4, 4), laengs('schuhkartons', 4, 1, 1), quer('schuhkartons', 2, 4, 4),
   ];
 })();
-export interface Hochplatte extends Flaeche { art: 'esstisch' | 'stuhl' | 'couchtisch' | 'tischtuch' | 'rueckenlehne' | 'werkbank' | 'regalbrett' | 'rutschbrett' }
+export interface Hochplatte extends Flaeche { art: 'esstisch' | 'stuhl' | 'couchtisch' | 'tischtuch' | 'rueckenlehne' | 'werkbank' | 'regalbrett' | 'rutschbrett' | 'fensterbank' }
 const platte = (art: Hochplatte['art'], y: number, dicke: number, r: Rechteck): Hochplatte => ({ id: art, art, y, dicke, ...r, ...(art === 'tischtuch' ? { griffig: KLETTERN.imHaus } : {}) });
 /**
  * Was hoch über dem Boden hängt und worunter man hindurchläuft: Platten von Esstisch, Stuhl und Couchtisch, die Lehne des Stuhls und das Tischtuch, das
@@ -282,6 +290,8 @@ export const HOCHPLATTEN: readonly Hochplatte[] = [
   platte('werkbank', 3.2, 0.4, von(61.2, GARAGE.x1, 51.6, 59.0)),
   ...[[39.9, 42.9, 2.9], [43.4, 46.4, 4.2], [46.9, 50.3, 5.4]].map(([a, b, y]) => platte('regalbrett', y!, 0.25, von(a!, b!, GARAGE.z1 - 1.3, GARAGE.z1))),
   platte('regalbrett', 4.7, 0.25, von(GARAGE.x1 - 1.3, GARAGE.x1, 54.8, 58.4)),
+  // Unter dem Blumenfenster im Wohnzimmer (fensterplatz.ts).
+  platte('fensterbank', FENSTERBANK.y, FENSTERBANK.dicke, von(FENSTERBANK.x0, FENSTERBANK.x1, FENSTERBANK.z0, FENSTERBANK.z1)),
 ];
 /** Die Beine stehen mit der Mitte genau unter den Ecken, zur Hälfte draußen: Sonst hinge beim Hinaufklettern die Platte im Weg. */
 const beine = (art: MoebelArt, was: Hochplatte['art'], dick: number): Moebel[] => {
@@ -327,7 +337,8 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('radiergummi', 62.8, 45.65, 1.5, 0.7, 0.6),
   moebel('vorratsschrank', (VORRATSSCHRANK.x0 + VORRATSSCHRANK.x1) / 2, (VORRATSSCHRANK.z0 + VORRATSSCHRANK.z1) / 2, VORRATSSCHRANK.x1 - VORRATSSCHRANK.x0, VORRATSSCHRANK.z1 - VORRATSSCHRANK.z0, VORRATSSCHRANK.hoehe),
   // Schlafzimmer
-  moebel('riesenbett', 6.35, 5.5, 11.3, 11.0, 3.2), moebel('kopfende', 0.35, 5.5, 0.7, 11.0, 5.6),
+  // Das Bett ist nur oben fest: Darunter liegt ein Labyrinth (bett.ts), das hinten an dieser Liste hängt.
+  moebel('riesenbett', 6.35, 5.5, 11.3, 11.0, BETT.oben - BETT.unten, false, BETT.unten), moebel('kopfende', 0.35, 5.5, 0.7, 11.0, 5.6),
   moebel('nachttisch', 1.8, 12.8, 3.6, 3.6, 3.4), moebel('leuchte', 1.2, 12.2, 1.1, 1.1, 2, true, 3.4),
   moebel('schneekugel', 28.6, 5.0, 1.7, 1.7, 1.2, true),
   moebel('wuerfel', 14.6, 10.4, 1, 1, 1.4),
@@ -370,6 +381,10 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('papprolle', 21.15, 37.55, 1.3, 1.3, 2.7, true),
   // Der Kleiderschrank, Wand für Wand. Oben findet niemand Halt, auch nicht vom Kästchen darin aus.
   ...SCHRANKTEILE,
+  // Töpfe und Gießkanne auf der Fensterbank, und der umgedrehte Topf, über den man hinaufkommt.
+  ...FENSTERSACHEN.map((s) => moebel(s.art, s.x, s.z, s.b, s.t, s.h, s.rund, s.unten)),
+  // Unter dem Bett. Auf die Wände kommt auch vom höchsten Stapel aus niemand: Darüber ist kein Platz mehr.
+  ...BETTSTUECKE.map(({ griffig, ...s }): Moebel => ({ id: '', ...s, ...(griffig ? { griffig: KLETTERN.imHaus } : {}), ...(s.y === BETT.innen ? { spitz: true } : {}) })),
 ].map((m, i) => ({ ...m, id: `moebel-${i}` }));
 /** Was davon im Schuhkarton steht. */
 export const KARTONSACHEN: readonly Moebel[] = MOEBEL.filter((m) => imKarton({ x: m.x, y: 0, z: m.z }));
@@ -402,8 +417,8 @@ export function amHohenVorbei(p: Punkt): Punkt {
 
 /** Steckt die Hand hier in einer Wand? Genau dort, wo sie an ihr nie anhält; so bremst niemanden, was nur daneben geschieht. Eine offene Tür ist keine Wand. */
 export const inWand = ({ x, z }: Punkt): boolean => HANDMAUERN.some((f) => kreisGegen(x, z, HANDRADIUS - WANDRAND, f)) || HANDWAENDE.some((f) => kreisGegen(x, z, WANDNAH - WANDRAND, { id: '', y: 0, dicke: 0, ...f }));
-/** Hier kommt die Hand nur langsam voran: in einer Wand und zwischen den Mänteln im Kleiderschrank. */
-export const bremst = (p: Punkt): boolean => inWand(p) || imSchrank(p);
+/** Hier kommt die Hand nur langsam voran: in einer Wand, zwischen den Mänteln im Kleiderschrank und unter dem Bett. `sucht`: So hoch steht, wen sie meint; liegt der auf dem Bett, bleibt sie darüber. */
+export const bremst = (p: Punkt, sucht = 0): boolean => inWand(p) || imIrrgang({ x: p.x, y: sucht, z: p.z });
 /** Wer genau an der Wand anhält, steckt noch nicht darin, auch wenn die Rechnung um ein Haar danebenliegt. */
 const WANDRAND = 0.01;
 
@@ -526,6 +541,8 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
   [47.2, 55.0, RAUMSCHIFF.boden], [49.4, 63.4, 5.4],
   // Zwei im Bad: mitten in der Badewanne auf dem Schiff und in der Ecke hinter dem Klo.
   [SCHIFF.x, SCHIFF.z, SCHIFF.deck], [31, 62.4, 0],
+  // Eines ganz hinten unter dem Bett.
+  [BETTKASTEN.x, BETTKASTEN.z, 0],
 ].map(([x, z, y], nr) => ({ nr, x: x!, y: y!, z: z! }));
 
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
@@ -567,6 +584,8 @@ export const DINGMASS: Record<DingArt, Dingmass> = {
   klorolle: { weise: 'wehen', b: 2.0, t: 1.9, h: 1.9, rund: false, beine: false },
   /** Das einzige Versteck im Garten. */
   strauch: { weise: 'wehen', b: 2.6, t: 2.6, h: 1.8, rund: true, beine: false },
+  /** Briefe, gegeneinandergelehnt. Liegt erst da, wenn die Post kam (post.ts). */
+  poststapel: { weise: 'wehen', b: 2.6, t: 1.9, h: 1.4, rund: false, beine: false },
 };
 /** So dick ist eine Platte auf Beinen. Darunter bleibt Platz für eine stehende Figur. */
 export const PLATTE = 0.2;
@@ -599,6 +618,8 @@ export const DINGE: readonly Ding[] = [
   ding('karton', 43.95, 49.85), ding('tasche', 42.0, 60.8), ding('stiefel', 57.2, 59.5), ding('korb', 50.4, 50.6), ding('schachtel', 37.8, 59.0), ding('papier', 58.0, 53.5),
   // Bad: der Wäschekorb, eine Rolle Papier neben dem Klo, und was einer liegen lässt, der gleich in die Wanne steigt.
   ding('korb', 11.2, 50.4), ding('klorolle', 30.6, 60.1), ding('tasche', 25.8, 49.4), ding('pantoffel', 24.4, 56.2), ding('socke', 28.2, 54.4), ding('tasse', 9.6, 54.3),
+  // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
+  ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
 ].map((d, nr) => ({ ...d, nr }));
 export const VERSTECKWEITE = 7.5;
 
@@ -619,11 +640,11 @@ export function dingBeine(nr: number, ort: Punkt): Flaeche[] {
 
 /** Der geparkte Flitzer: niedrig genug, um hinaufzuspringen. */
 export const flitzerFlaeche = ({ x, y, z }: Punkt3): Flaeche => ({ id: 'flitzer', x, z, b: 2 * FLITZER.radius, t: 2 * FLITZER.radius, y: y + FLITZER.hoehe, dicke: FLITZER.hoehe, rund: true });
-/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Schuhkarton. So hoch, dass er nirgends darauf liegen bleibt. */
+/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Schuhkarton. So hoch, dass er nirgends darauf liegen bleibt; nur auf dem Bett, unter das er auch nicht passt, darf er landen. */
 const FLITZERSPERREN: readonly Flaeche[] = [
   ...MAUSELOECHER.map((m) => laengs(m.achse, MAUER[m.achse], MAUER.dicke, [m.von, m.bis])),
   von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
-].map((r, i) => ({ id: `flitzersperre-${i}`, y: 99, dicke: 99, ...r }));
+].map((r, i): Flaeche => ({ id: `flitzersperre-${i}`, y: 99, dicke: 99, ...r })).concat({ id: 'flitzersperre-bett', y: BETT.oben, dicke: BETT.oben, ...von(BETT.x0, BETT.x1, BETT.z0, BETT.z1) });
 /** Woran der Flitzer stößt: an allem, was `fest` ist, dazu an Schuhen und Kartons, in die ein Mensch einfach hineinschlüpft. Nur worin er bei `ort` schon steckt, weil es eben auf ihm landete, da fährt er heraus; `null`: ohne Ausnahme. */
 export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingStand[], ort: Punkt | null): readonly Flaeche[] => [
   ...fest.filter((f) => f.id !== 'flitzer'), ...FLITZERSPERREN,
@@ -639,8 +660,8 @@ export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingSta
  */
 export function festmacher(): (stand: Hausstand) => readonly Flaeche[] {
   let da: string | null = null, liste: readonly Flaeche[] = FEST;
-  return ({ dinge, streiche, flitzer }) => {
-    const stehend = dinge.filter((d) => d.lage === 'steht' && (DINGMASS[DINGE[d.nr]!.art].beine || istDeckel(d))), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : [])];
+  return ({ dinge, streiche, flitzer, pflanze }) => {
+    const stehend = dinge.filter((d) => d.lage === 'steht' && (DINGMASS[DINGE[d.nr]!.art].beine || istDeckel(d))), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : [])];
     const jetzt = `${auto.map((f) => `${f.x}:${f.y}:${f.z}`).join()} ${stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ')}`;
     if (jetzt === da) return liste;
     da = jetzt;
@@ -701,7 +722,7 @@ export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], l
   if (!(drinnen(DINGE[nr]!) ? imZimmer : beete)(f, luft)) return false;
   if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft)) return false;
   if (FEST.some((k) => !BOEDEN.has(k) && unterkante(k) < m.h && zuNah(f, k, luft)) || zuNah(f, AUTOSTRECKE, 0)) return false;
-  if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
+  if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt' || d.lage === 'fehlt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
   if (FREIHALTEN.some((e) => !(aufLoch && Math.hypot(e.x - ort.x, e.z - ort.z) < EPS) && zuNah(f, { x: e.x, z: e.z, b: 0, t: 0 }, aufLoch ? 0 : VORPLATZ))) return false;
   return !leute.some((p) => zuNah(f, { x: p.x, z: p.z, b: 2 * MENSCH.radius, t: 2 * MENSCH.radius }, 0));
 }
@@ -824,6 +845,8 @@ export const ABLAGEN: readonly Punkt3[] = [
 const FREIHALTEN: readonly Punkt[] = [
   ...ABLAGEN,
   { x: DACHPULT.x, z: DACHPULT.z - DACHPULT.t },
+  // Hier kommt die Ranke herunter, und hier landet der Umschlag mit dem Werkzeug.
+  { x: RANKE.x + 0.5, z: RANKE.z }, FUNDPLATZ,
   ...DURCHGAENGE.flatMap((d) => [d.a, d.b]),
   ...MAUSELOECHER.flatMap((l) => [-0.8, 0.8].map((quer) => (l.achse === 'x' ? { x: MAUER.x + quer, z: (l.von + l.bis) / 2 } : { x: (l.von + l.bis) / 2, z: MAUER.z + quer }))),
   ...BADLOECHER.flatMap((l) => [BADTUER.bei - 0.3, BAD.z0 + 0.3].map((z) => ({ x: (l.von + l.bis) / 2, z }))),

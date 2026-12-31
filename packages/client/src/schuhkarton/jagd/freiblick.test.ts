@@ -2,7 +2,7 @@
 import { Group, Mesh, MeshToonMaterial, PerspectiveCamera, ShaderLib, SkinnedMesh, Vector2, Vector3, type Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { fachMitte, freieSicht, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, MAUER, MOEBEL, PAPPE, RUTSCHBAHN, RUTSCHE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { fachMitte, freieSicht, HANDHOCH, HOCHPLATTEN, imIrrgang, INNEN, KARTON, MAUER, MOEBEL, PAPPE, RUTSCHBAHN, RUTSCHE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { DECKMOEBEL, gedeckt } from '@brauweg/schuhkarton-kern/jagd/deckung';
@@ -152,7 +152,7 @@ const tuer = (hier: readonly [number, number], dort: readonly [number, number], 
 const weich = (a: number, b: number, w: number): number => { const s = Math.min(1, Math.max(0, (w - a) / (b - a))); return s * s * (3 - 2 * s); };
 const deckung = (hand: Punkt, o: Punkt): number => {
   const weit = Math.hypot(o.x - hand.x, o.z - hand.z), nah = 1 - weich(DECKUNG.nah - 0.25, DECKUNG.nah + 0.15, weit);
-  if (imSchrank(o)) return nah;
+  if (imIrrgang(o)) return nah;
   return Math.max(nah, Math.min(...DECKMOEBEL.map((k) => {
     const ab = [Math.max(k.x0 - o.x, o.x - k.x1), Math.max(k.z0 - o.z, o.z - k.z1)] as const, dahinter = Math.hypot(Math.max(0, ab[0]), Math.max(0, ab[1]));
     if (Math.max(...ab) < 0.02 || dahinter > DECKUNG.dicht || (k.y <= HANDHOCH && hand.x > k.x0 && hand.x < k.x1 && hand.z > k.z0 && hand.z < k.z1)) return 1;
@@ -168,7 +168,7 @@ describe('Licht', () => {
     for (const hand of [{ x: 11, z: 38 }, { x: 11, z: 44 }, { x: 3, z: 45.4 }, { x: 40, z: 9 }, { x: 60, z: 10 }, { x: 24, z: 10 }, { x: 21, z: 4 }, { x: 46, z: 30 }]) for (let x = 0.4; x < 68; x += 0.55) for (let z = 0.4; z < 46; z += 0.55) {
       const licht = deckung(hand, { x, z }), auf = DECKMOEBEL.some((k) => x > k.x0 - 0.03 && x < k.x1 + 0.03 && z > k.z0 - 0.03 && z < k.z1 + 0.03);
       // Auf und in den Möbeln steht am Boden niemand, und am weichen Rand darf beides sein.
-      if (Math.hypot(x - hand.x, z - hand.z) > 9.5 || (auf && !imSchrank({ x, z })) || (licht > 0.03 && licht < 0.97)) continue;
+      if (Math.hypot(x - hand.x, z - hand.z) > 9.5 || (auf && !imIrrgang({ x, z })) || (licht > 0.03 && licht < 0.97)) continue;
       const zu = gedeckt(hand, { x, z });
       // Dasselbe gilt für einen Blick, der ein Möbel nur an der Ecke streift.
       if ([[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]].some(([a, b]) => gedeckt(hand, { x: x + a!, z: z + b! }) !== zu)) continue;
@@ -195,7 +195,7 @@ describe('Licht', () => {
     for (const { von, bis } of TUEREN) expect(text).toContain(`${von.toFixed(2)}, ${bis.toFixed(2)}`);
     for (const bei of [MAUER.x, MAUER.z]) expect(text).toContain(`${bei.toFixed(2)}, vec4(`);
     for (const k of DECKMOEBEL) expect(text).toContain(`freiMoebel(hand, o, vec4(${[k.x0, k.x1, k.z0, k.z1].map((n) => n.toFixed(2)).join(', ')})`);
-    expect(text).not.toMatch(/DECKMOEBEL|SCHRANK|DICHT|\bNAH\b|KOERPER|\bM[XZ]\b|TUER[XZ]|ZEICHEN|\bDURCH\b/);
+    expect(text).not.toMatch(/DECKMOEBEL|SCHRANK|BETT|DICHT|\bNAH\b|KOERPER|\bM[XZ]\b|TUER[XZ]|ZEICHEN|\bDURCH\b/);
   });
 });
 

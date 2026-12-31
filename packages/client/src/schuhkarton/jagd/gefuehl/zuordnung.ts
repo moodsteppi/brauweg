@@ -71,6 +71,12 @@ export const ZUORDNUNG: Tafel = {
   // -------------------------------------------------------- Das Dach der Garage
   dach: (e, u) => (u.rolle === 'alien' ? (e.mensch === null ? g(1, dumpf(30, 0.4)) : { stumm: 'Davon merkt das Alien nichts.' }) : e.mensch === u.ich ? g(2, dumpf(40, 0.5, 30), fein(25, 0.4)) : FREMD),
 
+  // -------------------------------------------------------- Die Pflanze und die Post
+  gegossen: (e, u) => (e.mensch === u.ich ? g(2, fein(30, 0.5, 40), dumpf(60, 0.6)) : FREMD),
+  blaetter: (e, u) => (u.rolle === 'alien' ? g(1, fein(25, 0.45, 30), fein(25, 0.35)) : nah(u.weit(e), 1, 8, (k) => g(2, fein(30, 0.3 + 0.4 * k, 30), fein(30, 0.4 * k)))),
+  post: (e, u) => (u.rolle === 'alien' ? { stumm: 'Der `laerm` dazu kommt im selben Augenblick.' } : nah(u.weit(e), 1, 10, (k) => g(1, fein(20, 0.25 + 0.3 * k, 40), fein(20, 0.2 + 0.3 * k)))),
+  postfund: { stumm: 'Eben hat schon die Klappe geklappert.' },
+
   // -------------------------------------------------------- Der eigene Weg
   sprung: KNOPF,
   landung: (e, u) => {

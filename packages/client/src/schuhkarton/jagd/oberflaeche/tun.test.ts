@@ -4,6 +4,7 @@
  */
 import { DACHPULT, DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -37,9 +38,11 @@ function druecke(r: Runde, f: Mensch): TatArt {
   if (f.zustand === vorher.zustand) return 'nichts';
   if (f.zustand === 'faehrt') return 'einsteigen';
   if (vorher.zustand === 'faehrt') return 'aussteigen';
-  return f.zustand === 'knackt' ? 'knacken' : 'nichts';
+  return f.zustand === 'knackt' ? (f.tutAn?.art === 'pflanze' ? 'giessen' : 'knacken') : 'nichts';
 }
 
+/** Zwischen Kanne und Kante. */
+const AN_DER_KANNE: Punkt3 = { x: 1.9, y: FENSTERBANK.y, z: GIESSKANNE.z };
 const FREI: Punkt3 = { x: 24, y: 0, z: 20 };
 
 /** Eine Runde ohne Computergegner. Gedrückt wird vom ersten Menschen, die anderen stehen abseits; aus dem Schuhkarton ist jeder schon heraus. */
@@ -114,6 +117,9 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['dach', 'am Pult in der Garage', (s) => versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 })],
     ['dach', 'offen, und wieder zu', (s) => { versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); druecke(s.r, s.f); s.welt.zeit += DACH.dauer + DACH.sperre; }],
     ['nichts', 'am Pult, aber die Klappen bewegen sich noch', (s) => { versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); druecke(s.r, s.f); s.welt.zeit += DACH.dauer; }],
+    ['giessen', 'auf der Fensterbank neben der Kanne', (s) => versetze(s.f, AN_DER_KANNE)],
+    ['nichts', 'unter der Fensterbank', (s) => versetze(s.f, { ...AN_DER_KANNE, x: AN_DER_KANNE.x + 1.6, y: 0 })],
+    ['nichts', 'die Pflanze hat schon genug', (s) => { s.welt.pflanze.stufe = 'gewachsen'; versetze(s.f, AN_DER_KANNE); }],
     ['einsteigen', 'neben dem Flitzer', (s) => s.amFlitzer()],
     ['nichts', 'neben dem Flitzer, aber darin sitzt schon jemand', (s) => { s.amFlitzer(); druecke(s.r, s.g); }],
     ['nichts', 'der Flitzer rollt noch', (s) => { s.amFlitzer(); s.welt.flitzer!.lage = 'rollt'; }],
@@ -224,7 +230,7 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
         if (tat.art === 'unterwegs') expect(ging, wo).toBe(false);
         else {
           expect(tat.stand, wo).toBeCloseTo(vorher, 2);
-          expect(Math.round((f.zappeln - vorher) * TRAGEN.treffer), wo).toBe(ging && zappeltakt(zeit - traegt!.seit).druck === 'sitzt' ? 1 : 0);
+          expect(Math.round((f.zappeln - vorher) * TRAGEN.treffer), wo).toBe(ging && zappeltakt(traegt!, zeit).druck === 'sitzt' ? 1 : 0);
         }
       } else if (tat.art === 'aufstehen') {
         // Geschleudert: Der Druck zählt, solange noch etwas zu sparen ist und er nicht auf den letzten eines anderen fällt.

@@ -9,6 +9,7 @@ import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FES
 import { BADTEILE } from '../badmoebel.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
+import { rankeFlaeche } from '../fensterplatz.js';
 import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { gruenBei, gruenTempo } from '../gruen.js';
 import { krachBei } from '../krach.js';
@@ -231,7 +232,7 @@ export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
   let da = '', lage: Lage | null = null;
   return (stand) => {
-    const { dinge, streiche, flitzer } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : [])], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
+    const { dinge, streiche, flitzer, pflanze } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : [])], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
     if (lage && jetzt === da) return lage;
     da = jetzt;
     const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();

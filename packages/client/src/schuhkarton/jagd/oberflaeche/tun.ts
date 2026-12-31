@@ -36,6 +36,8 @@ export type TatArt =
   | 'hahn' | 'heizung'
   /** Der dicke Knopf in der Garage: Er klappt das Dach auf und wieder zu. */
   | 'dach'
+  /** Die Pflanze auf der Fensterbank. */
+  | 'giessen'
   /** Der Flitzer: hinein und wieder heraus. */
   | 'einsteigen' | 'aussteigen'
   /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
@@ -84,6 +86,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   streiche: streicheAus(sicht),
   flitzer: sicht.flitzer,
   dach: dachFrei(sicht.dach, sicht.zeit),
+  durstig: sicht.pflanze.stufe === 'trocken',
 });
 /** Nummern wie in STREICHE. */
 const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
@@ -132,6 +135,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'ansetzen': return { ...tat('ansetzen'), werkzeug: werkzeugFuer(wirkung.nr)!, farbe: sicht.durchgaenge[wirkung.nr]!.farbe };
     case 'streich': return tat(STREICHTAT[wirkung.nr]!);
     case 'einsteigen': case 'aussteigen': case 'dach': return tat(wirkung.art);
+    case 'giessen': return tat('giessen', null, ich.zustand === 'knackt');
     // Durch das Loch, das er selbst gegraben hat, geht es nicht wieder hinauf ins Haus, sondern hinaus.
     case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | StadtwegArt | 'rohrloch'>);
   }

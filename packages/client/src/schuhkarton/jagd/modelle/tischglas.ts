@@ -7,6 +7,7 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from 'three';
 
 import { HOCHPLATTEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BETT } from '@brauweg/schuhkarton-kern/jagd/bett';
 
 import { SCHNITT } from './formen';
 import { PLATTENFARBE } from './riesenmoebel';
@@ -37,6 +38,14 @@ export function baueTischglas(): Tischglas {
     // Eine Spur weiter innen als der Rand: Das Brett zur Rutsche beginnt genau an der Vorderkante des Schranks.
     for (const x of [x0, x1]) for (const z of [z0 + 0.02, z1 - 0.02]) viereck([[x - BREIT / 2, SCHNITT, z], [x + BREIT / 2, SCHNITT, z], [x + BREIT / 2, u, z], [x - BREIT / 2, u, z]], STRICH);
   }
+  // Auch das Riesenbett: Darauf liegt jemand, darunter läuft jemand. Die Fläche ist blass und bis auf den Umriss vom Kissen leer: Jeder Strich darauf sähe aus wie eine Wand darunter.
+  const { x0: links, x1: rechts, z0: hinten, z1: vorn, oben } = BETT;
+  const rahmen = (x0: number, x1: number, z0: number, z1: number, breit: number, a: number): void => { for (const [p, q, d, e] of [[x0, x1, z0, z0 + breit], [x0, x1, z1 - breit, z1], [x0, x0 + breit, z0 + breit, z1 - breit], [x1 - breit, x1, z0 + breit, z1 - breit]] as const) viereck([[p, oben, e], [q, oben, e], [q, oben, d], [p, oben, d]], a); };
+  c.set(PLATTENFARBE.bett);
+  viereck([[links, oben, vorn], [rechts, oben, vorn], [rechts, oben, hinten], [links, oben, hinten]], FLAECHE * 0.4);
+  rahmen(links, rechts, hinten, vorn, BREIT, KANTE);
+  viereck([[links, BETT.unten, vorn], [rechts, BETT.unten, vorn], [rechts, oben, vorn], [links, oben, vorn]], STRICH);
+  rahmen(links + 0.3, links + 2.7, hinten + 1.3, vorn - 1.3, 0.08, STRICH * 0.6);
   const form = new BufferGeometry();
   form.setAttribute('position', new Float32BufferAttribute(ort, 3));
   form.setAttribute('color', new Float32BufferAttribute(farbe, 4));

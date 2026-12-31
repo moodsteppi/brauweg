@@ -6,6 +6,7 @@ import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from
 
 import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADLOECHER, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -42,7 +43,9 @@ const SUEDLOECHER = [{ von: GARAGENTOR.von, bis: GARAGENTOR.bis, unten: 0, oben:
   { von: BADTUER.von, bis: BADTUER.bis, unten: 0, oben: MAUER.hoehe }, { von: BADLOECHER[1].von, bis: BADLOECHER[1].bis, unten: 0, oben: LOCHHOEHE }]
   .map(({ von, bis, unten, oben }) => ({ von, bis, kasten: new Box3(new Vector3(von, unten, SUEDWAND - 0.8), new Vector3(bis, oben, SUEDWAND + 0.8)) }));
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
-const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))));
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
+  // Durch das Fenster über der Bank sieht man auch hinaus.
+  .concat(kasten(INNEN.x0 - 1, INNEN.x0 + 1, BLUMENFENSTER.oben, BLUMENFENSTER.z - BLUMENFENSTER.breite / 2, BLUMENFENSTER.z + BLUMENFENSTER.breite / 2, BLUMENFENSTER.unten));
 
 /**
  * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus und Dinge beim Zeichnen gemeinsam.

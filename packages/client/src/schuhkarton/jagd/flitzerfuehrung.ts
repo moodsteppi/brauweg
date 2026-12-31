@@ -8,6 +8,7 @@ import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Flaeche, MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { mische, mischeWinkel } from '../abgleich';
+import { taktanteil } from './alienfuehrung';
 import { bildhoehe, insBild, tiefe } from './ebene';
 import { HEBEHOEHE } from './modelle/dinge';
 import type { Flitzerbild } from './modelle/flitzer';
@@ -55,19 +56,19 @@ export class Flitzerfuehrung {
     // Die eigene Hand ist der Zeit der anderen voraus: Was sie hält, sagt die neueste Meldung.
     const s = b.hand ? neu : bis, halter = aliensIn(s).find((a) => a.flitzer), h = halter && hand(halter.nr);
     if (halter && h && s.flitzer) {
-      return { x: h.x, y: h.y + HEBEHOEHE, z: h.z, winkel: s.flitzer.winkel, tempo: 0, lage: 'hand', fahrer: s.flitzer.fahrer, zappelt: halter.traegt !== null, an: `hand:${halter.nr}` };
+      return { x: h.x, y: h.y + HEBEHOEHE, z: h.z, winkel: s.flitzer.winkel, tempo: 0, lage: 'hand', fahrer: s.flitzer.fahrer, zappelt: halter.traegt && taktanteil(halter.traegt, b.um), an: `hand:${halter.nr}` };
     }
     if (!f) return null;
     if (eigen && !eigen.gefuehrt && eigen.figur.fahrt) {
-      return { x: eigen.x, y: bildhoehe(eigen), z: eigen.z, winkel: eigen.winkel, tempo: eigen.figur.fahrt.tempo, lage: 'faehrt', fahrer: ich, zappelt: false, an: 'eigen' };
+      return { x: eigen.x, y: bildhoehe(eigen), z: eigen.z, winkel: eigen.winkel, tempo: eigen.figur.fahrt.tempo, lage: 'faehrt', fahrer: ich, zappelt: null, an: 'eigen' };
     }
     // Losgelassen ist es schon, geflogen kommt es erst mit den nächsten Meldungen: So lange bleibt es, wo es zuletzt hing.
-    if (f.lage === 'hand' && this.war) return { ...this.war, tempo: 0, lage: 'hand', fahrer: f.fahrer, zappelt: false, an: this.hing };
+    if (f.lage === 'hand' && this.war) return { ...this.war, tempo: 0, lage: 'hand', fahrer: f.fahrer, zappelt: null, an: this.hing };
     // Wer selbst eben ausgestiegen ist, sieht sich schon daneben stehen.
     const fahrer = f.fahrer === ich && eigen && !eigen.gefuehrt ? null : f.fahrer, a = von.flitzer, nah = a && Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) < SPRUNG ? a : f;
     return {
       ...insBild({ x: mische(nah.x, f.x, t), y: mische(nah.y, f.y, t), z: mische(nah.z, f.z, t) }), winkel: mischeWinkel(nah.winkel, f.winkel, t), tempo: mische(nah.tempo, f.tempo, t),
-      lage: f.lage, fahrer, zappelt: false, an: 'lauf',
+      lage: f.lage, fahrer, zappelt: null, an: 'lauf',
     };
   }
 }

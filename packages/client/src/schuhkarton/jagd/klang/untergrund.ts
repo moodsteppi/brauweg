@@ -35,7 +35,9 @@ const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = 
   schuhkartons: 'pappe', pappwand: 'pappe', buecher: 'pappe', briefe: 'pappe', schachtelstapel: 'pappe', papprolle: 'pappe',
   kuehlschrank: 'blech', cremedose: 'blech', topf: 'blech', kessel: 'blech', lampenfuss: 'blech', lampenstange: 'blech', leuchte: 'blech',
   waschmaschine: 'blech', werkzeugkiste: 'blech', roboter: 'blech', schraubstock: 'blech', motor: 'blech', gewitterglas: 'stein', reifen: 'pappe', pilotensitz: 'stoff',
+  blumentopf: 'stein', giesskanne: 'blech', fensterbank: 'stein',
   riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
+  buecherwand: 'pappe', buecherstapel: 'pappe', brueckenbuch: 'pappe', kistenwand: 'pappe', geraetewand: 'blech', bettsaum: 'stoff',
 };
 const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein', dickhecke: 'gras', heckendach: 'gras' };
 /** Im Bad ist das meiste aus Email und Kachel; hier steht der Rest. */
@@ -43,7 +45,7 @@ const BADGRUND: Partial<Record<BadteilArt, Untergrund>> = {
   schiff: 'holz', waschtisch: 'holz', lade: 'holz', tritt: 'holz', blumentopf: 'erde', stamm: 'holz', ranke: 'gras', badetuch: 'stoff', heiztuch: 'stoff', vorhang: 'stoff',
   heizrippe: 'blech', heizrohr: 'blech', hahn: 'blech', zahnpasta: 'pappe', staebchen: 'holz',
 };
-const DINGGRUND: Partial<Record<DingArt, Untergrund>> = { hocker: 'holz', bank: 'holz', tablett: 'holz' };
+const DINGGRUND: Partial<Record<DingArt, Untergrund>> = { hocker: 'holz', bank: 'holz', tablett: 'holz', poststapel: 'pappe' };
 
 export function untergrundBei(o: Punkt3, { fest, nass, ueber = 0 }: Boden): Untergrund {
   if (imRohr(o.y)) return 'blech';

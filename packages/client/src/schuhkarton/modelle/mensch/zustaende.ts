@@ -7,6 +7,7 @@ import { laufen, stehen, type Lauf, type Zustandsart } from './grundhaltung';
 import { JAGDZUSTAENDE } from './jagdzustaende';
 import { fuss, haende, hand, lege, type Pose } from './pose';
 import { mische, spur, welle } from './rechnen';
+import { strampeln } from '../strampeln';
 
 export type { Lauf, Zustandsart };
 
@@ -26,18 +27,22 @@ function gehoben(p: Pose, l: Lauf): void {
   lege(p, { auge: 1.3, braue: 0.8, zorn: -0.9, blickX: schau * 0.8, blickY: 0.5, mundBreit: 0.5, mundBogen: -0.5, mundAuf: 0.22 });
 }
 
+/** In der Hand. `tempo`: So viel des laufenden Takts ist um, 0 bis 1. Er zieht sich zusammen, je näher der Ruck kommt, und streckt sich dann mit aller Kraft. */
 function zappeln(p: Pose, l: Lauf): void {
-  const w = l.t * 3.1, a = welle(w), b = welle(w + 0.25);
-  lege(p, { roll: a * 0.2, kipp: 0.12 + b * 0.12, gier: a * 0.3 });
-  p.beuge += 0.12 + b * 0.16;
+  const { holtAus: h, ruck: r } = strampeln(l.tempo), wild = 1 - 0.7 * h, w = l.t * 3.1, a = welle(w) * wild, b = welle(w + 0.25) * wild;
+  lege(p, { roll: a * 0.2, kipp: 0.12 + b * 0.12 + h * 0.3 - r * 0.5, gier: a * 0.3 });
+  p.beuge += 0.12 + b * 0.16 + h * 0.42 - r * 0.4;
+  p.stauch += r * 0.08 - h * 0.08;
   p.brustGier += b * 0.4;
   p.beckenGier -= b * 0.35;
+  p.kopfNick += h * 0.3 - r * 0.35;
   p.kopfRoll -= a * 0.22;
-  hand(p, 'L', { x: 0.78, y: 0.1 + a * 0.62, z: 0.35 + b * 0.4, ell: 0.8 });
-  hand(p, 'R', { x: 0.78, y: 0.1 - a * 0.62, z: 0.35 - b * 0.4, ell: 0.8 });
-  fuss(p, 'L', { x: 1.2, y: 0.24 + b * 0.16, z: a * 0.7, kipp: 0.4, knie: 0.2 });
-  fuss(p, 'R', { x: 1.2, y: 0.24 - b * 0.16, z: -a * 0.7, kipp: 0.4, knie: 0.2 });
-  lege(p, { auge: 0.08, lid: 0.7, braue: 0.1, zorn: 0.9, mundBreit: 0.9, mundBogen: -0.4, mundAuf: 0.75 + b * 0.2 });
+  const arme = { x: 0.78 - h * 0.36 + r * 0.12, y: 0.1 - h * 0.3 + r * 0.5, z: 0.35 + h * 0.2 - r * 0.2, ell: 0.8 }, beine = { x: 1.2 - h * 0.15 + r * 0.25, y: 0.24 + h * 0.3 - r * 0.26, z: h * 0.3 - r * 0.25, kipp: 0.4 + r * 0.4, knie: 0.2 + h * 0.2 };
+  hand(p, 'L', { ...arme, y: arme.y + a * 0.62, z: arme.z + b * 0.4 });
+  hand(p, 'R', { ...arme, y: arme.y - a * 0.62, z: arme.z - b * 0.4 });
+  fuss(p, 'L', { ...beine, y: beine.y + b * 0.16, z: beine.z + a * 0.7 });
+  fuss(p, 'R', { ...beine, y: beine.y - b * 0.16, z: beine.z - a * 0.7 });
+  lege(p, { auge: 0.08, lid: 0.7, braue: 0.1 - h * 0.3, zorn: 0.9, mundBreit: 0.9, mundBogen: -0.4, mundAuf: 0.75 + b * 0.2 - h * 0.55 + r * 0.15 });
 }
 
 function jubeln(p: Pose, l: Lauf): void {

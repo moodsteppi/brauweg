@@ -3,8 +3,9 @@
 import { DURCHGAENGE, LEITER, STATIONEN, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { knackzug, neueKnackhand } from '@brauweg/schuhkarton-kern/jagd/bots/knacker';
 import { MENSCHEN } from '@brauweg/schuhkarton-kern/jagd/bots/werte';
+import { zappellaengen } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Aktion, Punkt, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { setzeSprachwahl, t } from '../../../i18n';
@@ -124,6 +125,22 @@ describe('Übung im echten Haus: Mensch', () => {
       }
       expect([gepackt, zurueck, u.stand.aufgabe, imKarton(m!)], `Lauf ${lauf}, zappelt ${zappelt}`).toEqual([true, false, 'verstecken', false]);
     }
+  });
+  it('in der Übung kommen die ersten Takte in der Hand ruhig, danach ist es wie im Spiel', () => {
+    const spaeter: number[] = [];
+    for (const lauf of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const u = new Uebungsrunde('mensch', 1), { menschen: [m], alien: a } = u.runde.welt;
+      Object.assign(m!, { x: 17.8 + lauf * 0.2, y: 0, z: 35.4, amBoden: true });
+      for (let i = 0; i < 20 * TAKT && !a.traegt; i++) u.schritt();
+      const griff = { ...a.traegt! };
+      // Bevor in einem Takt überhaupt ein Druck zählen kann, steht fest, wie lang er wird.
+      u.schritt(); u.schritt();
+      expect(Math.abs(a.traegt!.seit - griff.seit)).toBeLessThan(0.1);
+      const naechster = zappellaengen(a.traegt!), laengen = Array.from({ length: 9 }, naechster);
+      expect(Math.min(...laengen.slice(0, 3))).toBeGreaterThanOrEqual(0.75);
+      spaeter.push(...laengen.slice(3));
+    }
+    expect(Math.min(...spaeter)).toBeLessThan(TRAGEN.takt.schnell.bis);
   });
   it('wo der andere seine Runden dreht, ist rundherum freier Boden: kein Möbel, kein Loch', () => {
     const u = new Uebungsrunde('alien'), m = u.runde.welt.menschen[0]!, orte: Punkt[] = [];

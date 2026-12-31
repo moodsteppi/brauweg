@@ -6,7 +6,7 @@
  * nach der Rückkehr ein Bild von vor zehn Sekunden in das neue, und eine Figur blitzte dort auf, wo sie längst nicht mehr ist.
  */
 import type {
-  Aktion, Eingabe, EreignisSicht, KnackZug, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
+  Aktion, Eingabe, EreignisSicht, KnackZug, MenschId, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { aufprallVon, gerappelt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
@@ -55,6 +55,8 @@ export interface Ablaufbild {
   t: number;
   /** Das Neueste vom Server, für alles, was nicht gleitet. */
   neu: Sicht;
+  /** Nach dieser Zeit strampelt, wer in der Hand hängt, und nach ihr läuft der Ring um seinen Knopf: Beides soll im selben Augenblick so weit sein. */
+  um: number;
   eigen: Eigenbild | null;
   /** Nur beim Alien: die eigene Hand, waagerecht. */
   hand: Punkt | null;
@@ -166,26 +168,26 @@ export class Spielablauf {
       return;
     }
     if (!t) { this.gezogen = true; return; }
-    const { nr, druck } = zappeltakt(t.um - t.seit), g = this.griff?.seit === t.seit ? this.griff : { seit: t.seit, takt: -1, gut: false, treffer: 0 };
+    const { seit } = t.griff, { nr, druck } = zappeltakt(t.griff, t.um), g = this.griff?.seit === seit ? this.griff : { seit, takt: -1, gut: false, treffer: 0 };
     if (druck === 'nichts' || nr <= g.takt) return;
-    this.griff = { seit: t.seit, takt: nr, gut: druck === 'sitzt', treffer: g.treffer + (druck === 'sitzt' ? 1 : 0) };
+    this.griff = { seit, takt: nr, gut: druck === 'sitzt', treffer: g.treffer + (druck === 'sitzt' ? 1 : 0) };
     this.senden({ art: 'zappeln', um: t.um });
   }
   /** Der Ring um den großen Knopf: beim Klettern und auf der Leiter der nächste Zug, in der Hand der laufende Takt. */
   get zug(): Zug | null {
     const t = this.inDerHand();
     if (!t) return this.vorhersage.zug;
-    const { nr, im, druck } = zappeltakt(t.um - t.seit), g = this.griff?.seit === t.seit ? this.griff : null, schon = g?.takt === nr ? (g.gut ? 'gut' : 'daneben') : null;
+    const { nr, im, lang, druck } = zappeltakt(t.griff, t.um), g = this.griff?.seit === t.griff.seit ? this.griff : null, schon = g?.takt === nr ? (g.gut ? 'gut' : 'daneben') : null;
     // Jeder Takt, der vorbei ist und nicht saß, ging daneben, auch wenn niemand gedrückt hat.
     const folge = g?.treffer ?? 0, patzer = nr - (folge - (schon === 'gut' ? 1 : 0)) + (schon === 'daneben' ? 1 : 0);
-    return { seit: im, folge, sitzt: druck === 'sitzt' && !schon, schon, patzer, spaet: schon !== 'daneben' };
+    return { seit: im, lang, folge, sitzt: druck === 'sitzt' && !schon, schon, patzer, spaet: schon !== 'daneben' };
   }
   /** Geschleudert auf dem Boden: So viel dessen, was sich durch schnelles Drücken sparen lässt, ist schon gespart, 0 bis 1. `null`: Hier hilft kein Drücken. */
   get gerappelt(): number | null { const f = this.vorhersage.stand; return f && gerappelt(f); }
-  /** Seit wann die Hand einen hat, und welche Zeit im letzten Bild galt: Danach zeichnet der Ring, und danach wertet der Server. */
-  private inDerHand(): { seit: number; um: number } | null {
+  /** Der Griff, in dem man selbst hängt, und welche Zeit im letzten Bild galt: Danach zeichnet der Ring, und danach wertet der Server. */
+  private inDerHand(): { griff: { id: MenschId; seit: number }; um: number } | null {
     const s = this.sicht, t = s && traegerVon(s, s.ich.mensch)?.traegt;
-    return t ? { seit: t.seit, um: this.serverzeit(this.zeit) - DT } : null;
+    return t ? { griff: t, um: this.serverzeit(this.zeit) - DT } : null;
   }
   /** Ein Druck genügt. Zum Knacken öffnet sich danach ein kurzes Spiel; wer weitergeht, bricht es ab. */
   tun(): void { this.senden({ art: 'tun' }); }
@@ -255,7 +257,7 @@ export class Spielablauf {
     this.handOrt = hand;
     const frisch = this.frisch;
     this.frisch = false;
-    return { ...b, neu, eigen, hand, danach, fort, frisch };
+    return { ...b, neu, um: this.serverzeit(jetzt) - DT, eigen, hand, danach, fort, frisch };
   }
 
   private imFilm(e: Eingabe): Eingabe {

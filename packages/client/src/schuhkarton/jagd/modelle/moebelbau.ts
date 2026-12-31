@@ -5,7 +5,9 @@ import { KAESTEN, KASTENMASS, LACHEN, MOEBEL, type Moebel, type MoebelArt } from
 import type { KastenSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
+import { blumentopf } from './fensterplatz';
 import { abteilBei, fusshoehe, HOLZ, kasten, kreis, ROHRTIEFE, rundeck, SCHNITTKANTE, sichthoehe, SOCKELFUELLUNG, SPURFARBEN, type Haus } from './formen';
+import { BETTBAU, bettinneres, istBettwand, schwebt } from './bett';
 import { lose, nachfedern, NACHFEDERN } from './klappern';
 import { GARAGENBAU } from './garagenmoebel';
 import { RIESENBAU } from './riesenmoebel';
@@ -168,6 +170,9 @@ const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number
       augen(lage(-b / 2, m, 0, -Math.PI / 2), t / 2, [-1, -1], [1, 1]);
     });
   },
+  blumentopf: (k, m, ecken) => blumentopf(k, m, ecken),
+  /** Sie kippt beim Gießen, also baut und bewegt sie fensterplatz.ts. */
+  giesskanne() {},
   /** Zerbrochen: Der Schnee ist hinaus, das Häuschen steht noch darin. */
   schneekugel(k, { b, y: h }, ecken) {
     const r = b / 2, glas: Anstrich = { farbe: '#cfe6ee', muster: 'papier', linie: 1.2 };
@@ -190,17 +195,18 @@ const KIPPELT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 's
 export function baueMoebel(h: Haus, ecken: number): Presse[] {
   const pressen: Presse[] = [], je = new Map<string, Bone>();
   MOEBEL.forEach((m, nr) => {
-    const { k, fest, oben } = abteilBei(h, m.x, m.z), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art] ?? SCHRANKBAU[m.art] ?? GARAGENBAU[m.art], schattenlos = m.art in SCHRANKBAU, fuss = fusshoehe(m), hier = { ...m, y: m.y - fuss };
-    k.an(fest, () => k.bei(amBoden(m.x, fuss + 0.036, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + (schattenlos ? 0.22 : 0.5), m.t / 2 + (schattenlos ? 0.22 : 0.5), FARBE.tinte, 0.5, 0.5)));
+    const { k, fest, oben } = abteilBei(h, m.x, m.z), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art] ?? SCHRANKBAU[m.art] ?? BETTBAU[m.art] ?? GARAGENBAU[m.art], schrank = m.art in SCHRANKBAU, wand = schrank || istBettwand(m) || (m.art === 'bettsaum'), schattenlos = schrank || (wand && m.art !== 'bettsaum'), fuss = fusshoehe(m), hier = { ...m, y: m.y - fuss };
+    if (!schwebt(m)) k.an(fest, () => k.bei(amBoden(m.x, fuss + 0.036, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + (schattenlos ? 0.22 : 0.5), m.t / 2 + (schattenlos ? 0.22 : 0.5), FARBE.tinte, 0.5, 0.5)));
     // Alles gleich Hohe in einem Zimmer teilt sich ein Gelenk: Gedrückt wird es ab dem Boden, wo es steht, ist gleich.
     const art = `${fest.name}-${m.y}${schattenlos ? '-schrank' : ''}`;
     if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil, schattenlos }); }
     const traeger = anteil < 1 ? je.get(art)! : fest, alles = (): void => k.bei(lage(m.x, fuss, m.z), () => (riese ? riese(k, hier, ecken, oben) : MOEBELBAU[m.art]!(k, hier, ecken, nr)));
-    // Die Bretter vom Kleiderschrank sind Wände: Sie stehen nicht für sich, und gefüllt sind sie auch.
-    const bau = schattenlos ? (): void => { alles(); k.bei(amBoden(m.x, SOCKELFUELLUNG, m.z), () => k.blatt(kasten(m.b - 0.06, m.t - 0.06), SCHNITTKANTE)); } : (): void => k.stueck(alles);
+    // Die Bretter vom Kleiderschrank und alles unter dem Bett sind Wände: Sie stehen nicht für sich, und gefüllt sind sie auch.
+    const bau = wand ? (): void => { alles(); if (!schwebt(m)) k.bei(amBoden(m.x, SOCKELFUELLUNG, m.z), () => k.blatt(kasten(m.b - 0.06, m.t - 0.06), SCHNITTKANTE)); } : (): void => k.stueck(alles);
     if (KIPPELT.has(m.art)) lose(k, traeger, { art: 'steht', ort: { x: m.x, y: fuss, z: m.z }, ...(m.rund ? { weit: m.b * 0.46 } : { weit: m.b / 2, tief: m.t / 2 }), hoch: hier.y, ragt: Math.hypot(m.b, m.t) / 2, klirrt: KLIRRT.has(m.art) }, bau); else k.an(traeger, bau);
   });
   schrankinneres(h);
+  bettinneres(h);
   return pressen;
 }
 

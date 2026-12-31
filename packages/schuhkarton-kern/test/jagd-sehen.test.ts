@@ -47,6 +47,8 @@ test('unter jeder Art Ding und unter dem Boden fehlt die Figur ganz, und nichts 
   const arten = [...new Map(DINGE.map((d) => [d.art, { x: d.x, y: 0, z: d.z }])).values()];
   for (const ort of [...arten, DURCHGAENGE[1]!.b]) {
     const r = rundeMitAlien(1), f = r.welt.menschen[0]!;
+    // Die Post ist hier schon gekommen.
+    for (const d of r.welt.dinge) if (d.lage === 'fehlt') d.lage = 'steht';
     handNach(r, ort);
     versetze(f, ort);
     r.schritt();

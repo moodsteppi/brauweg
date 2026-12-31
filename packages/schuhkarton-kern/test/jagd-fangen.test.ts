@@ -12,7 +12,7 @@ import { zufallAus } from '../src/zufall.js';
 import { STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { mit } from './jagd-bots-hilfe.js';
-import { GEUEBT, IM_KARTON, gemeldet, greife, handUeber, knackSicht, knackeBis, raeumeAus, ruesteAus, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { GEUEBT, IM_KARTON, gemeldet, greife, gruenAb, handUeber, knackSicht, knackeBis, raeumeAus, ruesteAus, rundeMitAlien, taktAb, takte, type Griff } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Handgriffe
 // Die Tests stellen die Hand selbst hin und packen nach dem Vertrag von alien-hand.ts zu. Sie steht dabei immer dort, wohin
@@ -131,21 +131,21 @@ beide('wer in der Hand ist, hängt an ihr und bricht ab, woran er war', () => {
   assert.ok(f.y > 0 && f.y + MENSCH.hoehe <= r.welt.alien.hand.y + 1e-9, 'unter der Hand, über dem Boden');
 });
 
-/** Von da an, wo die Hand zupackt: wie lange sie ihn hat, wenn `druecken` in jedem Takt gefragt wird. */
-function inDerHand(druecken: (r: Runde, seit: number) => void): { dauer: number; stand: number[] } {
+/** Von da an, wo die Hand zupackt: wie lange sie ihn hat, wenn `druecken` in jedem Takt gefragt wird, und welcher Griff das war. */
+function inDerHand(druecken: (r: Runde, seit: number) => void): { dauer: number; stand: number[]; griff: Griff } {
   const r = runde(), stand: number[] = [];
   versetze(mensch(r, 0), FELD);
   packe(r, 0);
-  const { seit } = r.welt.alien.traegt!;
+  const griff = { ...r.welt.alien.traegt! }, { seit } = griff;
   while (r.welt.alien.traegt && r.welt.zeit - seit < 20) { druecken(r, r.welt.zeit - seit); stand.push(mensch(r, 0).zappeln); r.schritt(); }
   assert.deepEqual(ereignisse(r, 'entwischt').map((e) => [e.mensch, e.grund]), [[0, 'gezappelt']]);
   assert.deepEqual([mensch(r, 0).faenge, mensch(r, 0).zappeln], [0, 0]);
-  return { dauer: r.welt.zeit - seit, stand: [...new Set(stand)] };
+  return { dauer: r.welt.zeit - seit, stand: [...new Set(stand)], griff };
 }
-const sitzt = (seit: number): boolean => zappeltakt(seit).druck === 'sitzt';
+const sitzt = (r: Runde): boolean => zappeltakt(r.welt.alien.traegt!, r.welt.zeit).druck === 'sitzt';
 
 beide('wer jeden Takt trifft, ist nach ein paar Malen los, und schneller geht es nicht; wer gar nichts tut, erst wenn die Hand ermüdet', () => {
-  const frueh = (TRAGEN.treffer - 1) * TRAGEN.takt + TRAGEN.takt - TRAGEN.fenster, { dauer, stand } = inDerHand((r, seit) => { if (sitzt(seit)) zappeln(r, 0); });
+  const { dauer, stand, griff } = inDerHand((r) => { if (sitzt(r)) zappeln(r, 0); }), frueh = gruenAb(griff, TRAGEN.treffer - 1);
   assert.ok(dauer >= frueh - 1e-9 && dauer <= frueh + 2 * DT + 1e-9, `${dauer} statt ${frueh}`);
   assert.deepEqual(stand, Array.from({ length: TRAGEN.treffer + 1 }, (_, i) => i / TRAGEN.treffer));
   assert.ok(Math.abs(inDerHand(() => {}).dauer - TRAGEN.hoechstens) < 1e-9);
@@ -154,24 +154,24 @@ beide('wer jeden Takt trifft, ist nach ein paar Malen los, und schneller geht es
 beide('Hämmern bringt nichts: Je Takt zählt nur der erste Druck, und der ist zu früh; ein verpatzter kostet genau einen Takt', () => {
   const gehaemmert = inDerHand((r) => { for (let i = 0; i < 5; i++) zappeln(r, 0); });
   assert.deepEqual([gehaemmert.stand, Math.round(gehaemmert.dauer * 100) / 100], [[0], TRAGEN.hoechstens]);
-  const sauber = inDerHand((r, seit) => { if (sitzt(seit)) zappeln(r, 0); }).dauer;
-  const einmal = inDerHand((r, seit) => { if (sitzt(seit) || Math.abs(seit - TRAGEN.takt - TRAGEN.zuSpaet - 0.1) < DT / 2) zappeln(r, 0); }).dauer;
-  assert.ok(Math.abs(einmal - sauber - TRAGEN.takt) < DT + 1e-9, `${einmal} nach ${sauber}`);
+  // Im zweiten Takt drückt er zu früh: Der fehlt ihm, und ein Takt mehr macht ihn frei.
+  const einmal = inDerHand((r) => { const { nr, druck } = zappeltakt(r.welt.alien.traegt!, r.welt.zeit); if (druck === (nr === 1 ? 'daneben' : 'sitzt')) zappeln(r, 0); }), frueh = gruenAb(einmal.griff, TRAGEN.treffer);
+  assert.ok(einmal.dauer >= frueh - 1e-9 && einmal.dauer <= frueh + 2 * DT + 1e-9, `${einmal.dauer} statt ${frueh}`);
 });
 
 beide('knapp zu spät verdirbt den nächsten Takt nicht, und über eine langsame Leitung zählt, was man sah', () => {
   const r = runde(), f = mensch(r, 0);
   versetze(f, FELD); packe(r, 0);
-  const { seit } = r.welt.alien.traegt!, bisSeit = (s: number): void => { while (r.welt.zeit - seit < s - 1e-9) r.schritt(); };
-  bisSeit(TRAGEN.takt + 0.1);
+  const griff = { ...r.welt.alien.traegt! }, bisSeit = (s: number): void => { while (r.welt.zeit - griff.seit < s - 1e-9) r.schritt(); };
+  bisSeit(taktAb(griff, 1) + DT);
   assert.equal(r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit }), false);
   // Gedrückt kurz vor dem Ende des ersten Takts, angekommen erst jetzt.
-  assert.ok(r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit - 0.2 })); assert.equal(f.zappeln, 1 / TRAGEN.treffer);
-  assert.equal(r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit - 0.2 }), false, 'derselbe Takt noch einmal');
-  bisSeit(2 * TRAGEN.takt - 0.1);
+  assert.ok(r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit - 0.15 })); assert.equal(f.zappeln, 1 / TRAGEN.treffer);
+  assert.equal(r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit - 0.15 }), false, 'derselbe Takt noch einmal');
+  bisSeit(taktAb(griff, 2) - 0.1);
   // Weiter zurück als die langsamste Leitung glaubt es keiner, und in die Zukunft auch nicht.
   assert.ok(r.handeln(f.sitz, { art: 'zappeln', um: r.welt.zeit + 50 })); assert.equal(f.zappeln, 2 / TRAGEN.treffer);
-  bisSeit(3 * TRAGEN.takt + TRAGEN.zuSpaet + KNACKEN.leitung + 0.1);
+  bisSeit(taktAb(griff, 3) + 0.46 * (taktAb(griff, 4) - taktAb(griff, 3)) + KNACKEN.leitung);
   assert.ok(r.handeln(f.sitz, { art: 'zappeln', um: 0 })); assert.equal(f.zappeln, 2 / TRAGEN.treffer);
 });
 
@@ -695,10 +695,11 @@ beide('ein Bot übernimmt einen Gefangenen, in der Hand und im Schuhkarton: Der 
   const r = runde(2), f = mensch(r, 0);
   versetze(f, FELD);
   packe(r, 0);
+  const griff = { ...r.welt.alien.traegt! };
   takte(r, 10);
   r.setzeBot(1, true);
   const n = bis(r, () => r.welt.alien.traegt === null);
-  assert.ok(n + 10 <= sekunden(TRAGEN.hoechstens) && n + 10 >= sekunden((TRAGEN.treffer - 1) * TRAGEN.takt));
+  assert.ok(n + 10 <= sekunden(TRAGEN.hoechstens) && n + 10 >= sekunden(gruenAb(griff, TRAGEN.treffer - 1)));
   r.setzeBot(1, false);
   bis(r, () => f.amBoden);
   inKarton(r, 0);

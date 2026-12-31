@@ -29,7 +29,7 @@ function warte(sekunden: number): void {
 }
 /** Zeigt die Karte und wartet, bis das Spiel etwas annimmt. Die Wippe liefe sonst schon seit 0, der Käfer auch. */
 function zeige(art: KnackArt, aufgabe: Partial<Knackaufgabe> = {}): void {
-  stelle = { knack: { ziel: { art: 'ausgang', nr: 2 }, aufgabe: { ...structuredClone(AUFGABEN[art]), ...((art === 'wippe' || art === 'kaefer') && { seit: jetzt }), ...aufgabe } as Knackaufgabe, nr: 0, gesperrtBis: 0 }, riegel: 3, auf: 1, fortschritt: 0 };
+  stelle = { knack: { ziel: { art: 'ausgang', nr: 2 }, aufgabe: { ...structuredClone(AUFGABEN[art]), ...((art === 'wippe' || art === 'kaefer' || art === 'giessen') && { seit: jetzt }), ...aufgabe } as Knackaufgabe, nr: 0, gesperrtBis: 0 }, riegel: 3, auf: 1, fortschritt: 0 };
   const karte = () => <Knackspiel stelle={stelle} zeit={() => jetzt} schicke={(z) => { gesendet.push(structuredClone(z)); return ++nr; }} onWeg={weg} onAbbrechen={ab} horcht={horcht} />;
   const { rerender, unmount } = render(karte());
   neu = (mehr = {}, knack = {}) => { stelle = { ...stelle, ...mehr, knack: { ...stelle.knack, ...knack } }; rerender(karte()); };
@@ -96,7 +96,7 @@ describe('Abbrechen', () => {
     fireEvent.pointerDown(knopf(), { pointerId: 7, pointerType: 'touch' }); fireEvent.pointerUp(knopf(), { pointerId: 7, pointerType: 'touch' });
     expect(ab).toHaveBeenCalledTimes(1);
     expect(weg).not.toHaveBeenCalled();
-    expect(gesendet.slice(vorher).filter((z) => z.spiel !== 'wippe' && !(z.spiel === 'kaefer' && !z.feilt))).toEqual([]);
+    expect(gesendet.slice(vorher).filter((z) => z.spiel !== 'wippe' && !(z.spiel === 'kaefer' && !z.feilt) && !(z.spiel === 'giessen' && !z.giesst))).toEqual([]);
     expect(druecke()).toEqual(art === 'wippe' ? [null] : []);
   });
   it('am PC mit Q, Festhalten zählt einmal; die Taste kommt nirgends sonst an', () => {
@@ -609,8 +609,44 @@ describe('Einstellen: Trennen, Knoten, Welle', () => {
   });
 });
 
+describe('Gießen', () => {
+  const gegossen = (): boolean[] => gesendet.flatMap((z) => (z.spiel === 'giessen' ? [z.giesst] : [])).filter((d, i, a) => d !== a[i - 1]);
+  it('irgendwo halten kippt die Kanne, loslassen stellt sie hin', () => {
+    zeige('giessen');
+    finger('pointerDown', [40, 20]); warte(0.4); finger('pointerUp', [40, 20]); warte(0.4);
+    expect(gegossen().slice(-2)).toEqual([true, false]);
+  });
+  it('mit der Leertaste ebenso; wer das Fenster wechselt, lässt los', () => {
+    zeige('giessen');
+    taste('Space'); warte(0.4); los('Space'); warte(0.3);
+    expect(gegossen().slice(-2)).toEqual([true, false]);
+    taste('Space'); warte(0.2); fireEvent.blur(window); warte(0.3);
+    expect(gegossen().slice(-2)).toEqual([true, false]);
+  });
+  it('wer nicht loslässt, lässt den Topf überlaufen und liest, warum es nicht weitergeht', () => {
+    zeige('giessen');
+    finger('pointerDown', [180, 70]);
+    for (let i = 0; i < 300 && !karte().dataset.gesperrt; i++) warte(1 / 60);
+    expect(karte().dataset.gesperrt).toBe('true');
+    expect(karte().textContent).toContain('Übergelaufen');
+    expect(document.querySelector('.skj-patzer')!.textContent).toBe('Zu viel!');
+  });
+  it('wer im Grünen bleibt, hat es nach ein paar Sekunden geschafft', () => {
+    zeige('giessen');
+    let haelt = false;
+    for (let i = 0; i < 900 && !karte().dataset.fertig; i++) {
+      // Wo das Wasser steht, liest er wie jeder andere vom Bild ab.
+      const y = Number(/M[\d.-]+ ([\d.]+)q/.exec(document.querySelector('.skk-bild > path:nth-of-type(3)')!.getAttribute('d')!)![1]), will = y > 81;
+      if (will !== haelt) { finger(will ? 'pointerDown' : 'pointerUp', [180, 70]); haelt = will; }
+      warte(1 / 60);
+    }
+    expect(karte().dataset.fertig).toBe('true');
+    expect(jetzt - 10).toBeLessThan(9);
+  });
+});
+
 describe('Weglaufen', () => {
-  const zieht = new Set<KnackArt>(['wischen', 'draht', 'tresor', 'wippe', 'trennen', 'knoten', 'welle', 'kippkasten', 'echo', 'halbieren', 'schatten', 'kaefer']);
+  const zieht = new Set<KnackArt>(['wischen', 'draht', 'tresor', 'wippe', 'trennen', 'knoten', 'welle', 'kippkasten', 'echo', 'halbieren', 'schatten', 'kaefer', 'giessen']);
   it.each(ARTEN)('%s', (art) => {
     zeige(art);
     finger('pointerDown', [300, 100]); finger('pointerMove', [280, 100]);

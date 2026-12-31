@@ -45,10 +45,11 @@ const ZUEGE: { [A in KnackArt]: (um: number) => [KnackZug, KnackZug] } = {
   halbieren: (um) => [{ spiel: 'halbieren', strich: mitten(0), um }, { spiel: 'halbieren', strich: mitten(1), um: um + KNACK.halbieren.zeigt + 0.05 }],
   schatten: (um) => [{ spiel: 'schatten', nr: 0, ort: [100, 110], um }, { spiel: 'schatten', nr: 2, ort: [250, 120], um: um + 0.1 }],
   kaefer: (um) => [{ spiel: 'kaefer', feilt: true, um }, { spiel: 'kaefer', feilt: false, um: um + 0.1 }],
+  giessen: (um) => [{ spiel: 'giessen', giesst: true, um }, { spiel: 'giessen', giesst: false, um: um + 0.1 }],
 };
 const T = 10 + ANLAUF;
-/** Die Wippe fiele bis dahin mehrmals, wenn sie schon seit 0 liefe; auch der Käfer schläft erst jetzt ein. */
-const frisch = <A extends KnackArt>(art: A) => ({ ...structuredClone(AUFGABEN[art]), ...((art === 'wippe' || art === 'kaefer') && { seit: 10 }) });
+/** Die Wippe fiele bis dahin mehrmals, wenn sie schon seit 0 liefe; der Käfer schläft erst jetzt ein, und im Topf wäre kein Wasser mehr. */
+const frisch = <A extends KnackArt>(art: A) => ({ ...structuredClone(AUFGABEN[art]), ...((art === 'wippe' || art === 'kaefer' || art === 'giessen') && { seit: 10 }) });
 
 beforeEach(() => { gesendet = []; buch = new Knackbuch((zug) => gesendet.push(structuredClone(zug))); });
 
@@ -59,6 +60,8 @@ describe('Woran geknackt wird', () => {
     Object.assign(s.kaesten[1]!, { riegel: 3, auf: 1, fortschritt: 0.4 }); Object.assign(s.durchgaenge[2]!, { riegel: 5, auf: 2, fortschritt: 0.6 });
     knack!.ziel = { art: 'kasten', nr: 1 }; expect(knackstelle(s)).toEqual({ knack, riegel: 3, auf: 1, fortschritt: 0.4 });
     knack!.ziel = { art: 'ausgang', nr: 2 }; expect(knackstelle(s)).toEqual({ knack, riegel: 5, auf: 2, fortschritt: 0.6 });
+    // Eine Pflanze hat keine Schlösser.
+    knack!.ziel = { art: 'pflanze', nr: 0 }; expect(knackstelle(s)).toEqual({ knack, riegel: 0, auf: 0, fortschritt: 0 });
   });
 });
 
@@ -250,7 +253,7 @@ describe('Was hinausgeht', () => {
  * Gerät und Server mit einer Leitung dazwischen. Es spielt ein Bot, der wie ein Mensch danebengreift, und er sieht nur das eigene Bild.
  * Zurück kommt, wann das Gerät einen Fehler zeigte und wann der Server einen gab.
  */
-function gegenDenServer(art: KnackArt, verzug: number, saat: number, sekunden = 20) {
+function gegenDenServer(art: KnackArt, verzug: number, saat: number, sekunden = 20, spielt?: (a: Knackaufgabe, um: number) => KnackZug | null) {
   const probe = new Knackprobe(art, saat), hand = neueKnackhand(), hin: [number, () => void][] = [], her: [number, () => void][] = [], gezeigt: number[] = [], gewertet: number[] = [];
   let zahl = saat * 7919, jetzt = 0, takt = 0, nr = 0, spiel = '', versatz: number | null = null, da = false;
   const zufall = (): number => (zahl = (zahl * 16807) % 2147483647) / 2147483647;
@@ -268,7 +271,7 @@ function gegenDenServer(art: KnackArt, verzug: number, saat: number, sekunden = 
     const zeit = jetzt - versatz! - DT, b = geraet.bild(zeit)!, zeige = (r: Regung): void => { if (r === 'fehler') gezeigt.push(jetzt); };
     // Am nächsten Riegel fängt auch seine Hand von vorn an.
     if (geraet.spiel !== spiel) { spiel = geraet.spiel; Object.assign(hand, neueKnackhand()); }
-    const zug = geraet.frei(zeit) || b.gesperrt ? knackzug(hand, { ziel: { art: 'kasten', nr: 1 }, aufgabe: b.aufgabe, nr: 0, gesperrtBis: b.gesperrt ? zeit + DT : 0 }, zeit, MENSCHEN.leicht, zufall) : null;
+    const zug = spielt ? (geraet.frei(zeit) ? spielt(b.aufgabe, zeit) : null) : geraet.frei(zeit) || b.gesperrt ? knackzug(hand, { ziel: { art: 'kasten', nr: 1 }, aufgabe: b.aufgabe, nr: 0, gesperrtBis: b.gesperrt ? zeit + DT : 0 }, zeit, MENSCHEN.leicht, zufall) : null;
     if (zug) zeige(sammelt(zug) ? geraet.sammle(zug, zeit) : geraet.zug(zug, zeit));
     zeige(geraet.schritt(zeit));
   }
@@ -289,8 +292,16 @@ describe('Gerät und Server sind sich einig', () => {
       geschafft += e.geschafft; fehler += e.gezeigt.length;
     }
     expect(geschafft).toBeGreaterThan(2);
-    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen.
-    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
+    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen, und beim Gießen lässt der Bot nichts überlaufen: Das tut unten einer, der nie loslässt.
+    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'giessen'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
+  });
+  it.each([0, 60, 150])('giessen bei %i ms je Richtung, ohne je loszulassen: Jedes Überlaufen zählt auf beiden Seiten einmal', (ms) => {
+    const e = gegenDenServer('giessen', ms / 1000, 5, 20, (a, um) => (a.art === 'giessen' && !a.giesst ? { spiel: 'giessen', giesst: true, um } : null));
+    expect(e.gezeigt.length).toBeGreaterThan(3);
+    expect(e.mehr).toEqual([]);
+    expect(e.gewertet).toHaveLength(e.gezeigt.length);
+    e.gezeigt.forEach((um, i) => { expect(e.gewertet[i]! - um).toBeGreaterThan(-DT); expect(e.gewertet[i]! - um).toBeLessThan(ms / 1000 + 2 * DT); });
+    expect(e.geschafft).toBe(0);
   });
 });
 

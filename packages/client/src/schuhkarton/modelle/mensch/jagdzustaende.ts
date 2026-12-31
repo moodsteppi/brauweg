@@ -9,6 +9,7 @@ import { FLITZER, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { LENKRAD } from '../../jagd/modelle/flitzer';
 import { KLOPFEN, klopfzeit } from '../../jagd/modelle/glaslage';
+import { strampeln } from '../strampeln';
 import type { Koerperbau } from './figuren';
 import { FLUCHTHALTUNGEN } from './fluchthaltungen';
 import { GANGARTEN } from './gang';
@@ -380,16 +381,17 @@ function faehrt(p: Pose, l: Lauf): void {
   for (const [s, g] of [['L', 1], ['R', -1]] as const) fasseAn(p, s, l.bau, LENKRAD.r * 0.95, LENKRAD.y + 0.02 + g * 0.01 * rumpelt, LENKRAD.z, { ell: 0.55, auf: 0.15 });
   lege(p, { auge: 1.05 + flott * 0.15, blickX: schaut * 0.6, braue: 0.25 + flott * 0.35, zorn: flott * 0.5, mundBreit: 0.9 + flott * 0.25, mundBogen: 0.75, mundAuf: 0.08 + flott * 0.34 });
 }
-/** Das ganze Auto hängt in der Hand, und sie sitzt noch darin: Sie wirft die Arme hoch und strampelt. */
+/** Das ganze Auto hängt in der Hand, und sie sitzt noch darin: Sie duckt sich und wirft dann die Arme hoch, im selben Takt wie ohne Auto (`tempo` wie bei `zappeln`). */
 function haengtImAuto(p: Pose, l: Lauf): void {
-  const w = l.t * 3.1, a = welle(w), b = welle(w + 0.25);
+  const { holtAus: h, ruck: r } = strampeln(l.tempo), wild = 1 - 0.7 * h, w = l.t * 3.1, a = welle(w) * wild, b = welle(w + 0.25) * wild;
   imSitz(p, l);
-  p.beuge += 0.1 + b * 0.12;
+  p.beuge += 0.1 + b * 0.12 + h * 0.3 - r * 0.2;
   p.brustGier += b * 0.32;
   p.kopfRoll -= a * 0.18;
-  p.kopfNick -= 0.2;
-  hand(p, 'L', { x: 0.7, y: 0.45 + a * 0.4, z: 0.3 + b * 0.35, ell: 0.8, auf: 0.5 });
-  hand(p, 'R', { x: 0.7, y: 0.45 - a * 0.4, z: 0.3 - b * 0.35, ell: 0.8, auf: 0.5 });
+  p.kopfNick -= 0.2 + r * 0.2 - h * 0.35;
+  const arme = { x: 0.7 - h * 0.2, y: 0.45 - h * 0.35 + r * 0.4, z: 0.3, ell: 0.8, auf: 0.5 };
+  hand(p, 'L', { ...arme, y: arme.y + a * 0.4, z: arme.z + b * 0.35 });
+  hand(p, 'R', { ...arme, y: arme.y - a * 0.4, z: arme.z - b * 0.35 });
   lege(p, { auge: 1.35, blickY: 0.7, braue: 1, zorn: -0.9, mundBreit: 0.9, mundBogen: -0.3, mundAuf: 0.6 + b * 0.15 });
 }
 

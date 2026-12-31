@@ -9,7 +9,7 @@ import type { Punkt } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, GARTENWERTE, MENSCH, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { gruenBei } from '../src/jagd/gruen.js';
-import { E, HAUS, IM_KARTON, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
+import { E, HAUS, IM_KARTON, gemeldet, greife, gruenAb, handUeber, raeumeAus, runde, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const wegVon = (nr: number): { dauer: number; klettert: number; tor: number } => {
@@ -103,7 +103,7 @@ test('das Alien langt durch die Wände hinaus: Die Hand ist von überall schnell
   }
   for (const p of ecken) assert.ok(weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 + waende(p, IM_KARTON) * zoegert < TRAGEN.hoechstens, `${p.x} ${p.z}`);
   // Und aus dem größten Teil des Hauses auch jeden, der keinen Takt danebenliegt. Aus den hinteren Ecken kommt so einer frei.
-  const los = TRAGEN.treffer * TRAGEN.takt - TRAGEN.fenster, haus: Punkt[] = [];
+  const griffe = Array.from({ length: 400 }, (_, i) => gruenAb({ id: 0, seit: i }, TRAGEN.treffer - 1)), los = griffe.reduce((a, b) => a + b) / griffe.length, haus: Punkt[] = [];
   for (let x = INNEN.x0 + 1; x < INNEN.x1; x++) for (let z = INNEN.z0 + 1; z < INNEN.z1; z++) haus.push({ x, z });
   const knapp = haus.filter((p) => weit(p, IM_KARTON) / ALIEN.handTempo + 0.6 > los).length / haus.length;
   assert.ok(knapp > 0 && knapp < 0.3, `${knapp}`);
@@ -261,7 +261,7 @@ test('von jedem Ausgang ist es nicht weit bis zu einem Strauch oder Baum', () =>
 
 test('der Computergegner sucht im Garten weiter, wenn ein Ausgebrochener in einem Strauch verschwindet', () => {
   let gefunden = 0;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 12; i++) {
     const r = rundeMitAlien(1, 40 + i), f = r.welt.menschen[0]!, d = STRAEUCHER[(i * 3) % STRAEUCHER.length]!;
     r.setzeBot(0, true);
     versetze(f, { x: d.x, y: 0, z: d.z + 2.4 });
@@ -271,5 +271,6 @@ test('der Computergegner sucht im Garten weiter, wenn ein Ausgebrochener in eine
     for (let n = 0; n < 25 * TAKT && f.zustand !== 'zappelt' && !imKarton(f); n++) r.schritt();
     if (f.zustand === 'zappelt' || imKarton(f)) gefunden++;
   }
-  assert.ok(gefunden >= 4, `nur ${gefunden} von 6`);
+  // Über 100 Runden findet es ihn in drei von vier. Bei wenigen schwankt das stark, die Grenze liegt deshalb bei der Hälfte.
+  assert.ok(gefunden >= 6, `nur ${gefunden} von 12`);
 });

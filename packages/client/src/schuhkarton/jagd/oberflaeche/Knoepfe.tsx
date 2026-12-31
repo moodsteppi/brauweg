@@ -39,9 +39,10 @@ const Stuecke = ({ stand }: { stand: number }): ReactNode => (
 
 /**
  * Von wann bis wann ein Druck sitzt, seit dem letzten Zug an der Hecke und je Takt in der Hand, und so viel größer als am Ende beginnt der Ring. Beim
- * Ziehen endet er am Rand des Knopfs, beim Zappeln außen um die Stücke herum, die dort schon liegen (`--zug` in jagd.css).
+ * Ziehen endet er am Rand des Knopfs, beim Zappeln außen um die Stücke herum, die dort schon liegen (`--zug` in jagd.css). In der Hand sind es Teile des
+ * Takts, denn jeder ist anders lang (`Zug.lang`): Der grüne Streifen bleibt, wo er ist, und der Ring kommt mal schneller, mal langsamer auf ihn zu.
  */
-export const TAKTE = { ziehen: { ...KLETTERN.zug.takt, weit: 1.62 }, zappeln: { von: TRAGEN.takt - TRAGEN.fenster, bis: TRAGEN.takt, weit: 1.5 } } as const;
+export const TAKTE = { ziehen: { ...KLETTERN.zug.takt, weit: 1.62 }, zappeln: { von: 1 - TRAGEN.fenster, bis: 1, weit: 1.5 } } as const;
 export const zugweite = (seit: number, { bis, weit }: { bis: number; weit: number } = TAKTE.ziehen): number => 1 + (weit - 1) * (1 - seit / bis);
 
 /**
@@ -55,7 +56,7 @@ function Zugring({ zug, art }: { zug: () => Zug | null; art: keyof typeof TAKTE 
     let bild = 0, folge = 0, patzer: number | null = null;
     const male = (): void => {
       bild = requestAnimationFrame(male);
-      const z = zug(), weite = z && !z.schon ? zugweite(z.seit, TAKTE[art]) : 0;
+      const z = zug(), weite = z && !z.schon ? zugweite(z.seit / (z.lang ?? 1), TAKTE[art]) : 0;
       el.style.transform = `scale(${weite.toFixed(3)})`;
       el.style.opacity = weite >= 1 ? '1' : '0';
       knopf.toggleAttribute('data-sitzt', z?.sitzt === true);

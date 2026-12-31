@@ -61,6 +61,12 @@ describe('Haltung der Menschen', () => {
     expect(haltungAus({ zustand: 'geworfen', tempo: 6, amBoden: false, rest: 1, imAuto: true }).name).toBe('haengt_im_auto');
     expect(haltungAus({ zustand: 'geworfen', tempo: 6, amBoden: false, rest: 1 }).name).toBe('fliegt');
   });
+  it('in der Hand zählt nicht das Tempo, sondern wie weit der Takt ist, auch im Flitzer', () => {
+    expect(haltungAus({ zustand: 'zappelt', tempo: 6, amBoden: false, takt: 0.4 })).toEqual({ name: 'zappelt', tempo: 0.4 });
+    expect(haltungAus({ zustand: 'zappelt', tempo: 6, amBoden: false, takt: 0.4, imAuto: true })).toEqual({ name: 'haengt_im_auto', tempo: 0.4 });
+    // Eben gepackt, und wer ihn hat, steht noch nicht in der Meldung: Der Takt fängt gerade erst an.
+    expect(haltungAus({ zustand: 'zappelt', tempo: 6, amBoden: false })).toEqual({ name: 'zappelt', tempo: 0 });
+  });
   it('klettern sieht nach Klettern aus', () => { expect(haltungAus({ zustand: 'klettert', tempo: 0, amBoden: false })).toEqual({ name: 'klettert', tempo: 0 }); });
   it('wer umgeworfen wird, rudert in der Luft und liegt danach, bis die Zeit um ist', () => {
     expect(haltungAus({ zustand: 'geworfen', tempo: 7, amBoden: false, rest: 1 })).toEqual({ name: 'fliegt', tempo: 7 });

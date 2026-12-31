@@ -1,4 +1,5 @@
 import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { stadtDrin, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
@@ -152,6 +153,11 @@ describe('Der eine Hinweis', () => {
     expect(satz(60, am)).toBe('dach'); expect(hinweisSatz(lage(s).hinweis!)).not.toContain('schuhkarton.');
     expect(satz(62, (x) => { x.dach = { auf: true, seit: 61 }; })).not.toBe('dach');
     expect(satz(61 + DACH.dauer + DACH.sperre)).toBe('dach');
+  });
+  it('an der Gießkanne steht, wozu man gießt; danach ist da nichts mehr zu lesen', () => {
+    const { s, satz } = verlauf('mensch'), am = (x: Sicht): void => { x.alien.hand.x = 60; stelle(x, { x: 1.9, y: FENSTERBANK.y, z: GIESSKANNE.z }); };
+    expect(satz(60, am)).toBe('giessen'); expect(hinweisSatz(lage(s).hinweis!)).not.toContain('schuhkarton.');
+    expect(satz(62, (x) => { x.pflanze.stufe = 'gewachsen'; })).not.toBe('giessen');
   });
   it('steht das Nächste oben, sagt er vor den ersten zwei Malen, wie man hinaufkommt', () => {
     const { satz } = verlauf('mensch'), k = KAESTEN.find((e) => e.y === 6)!, um = 30;

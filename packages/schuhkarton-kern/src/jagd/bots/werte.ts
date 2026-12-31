@@ -39,15 +39,38 @@ export interface MenschStaerke {
   dehnt: number;
   /** An der Hecke: So lange nach dem letzten Zug zieht er sich wieder ein Stück hinauf. Im Takt liegt nur ein Teil davon (KLETTERN.zug). */
   zugtakt: Spanne;
-  /** In der Hand: So oft trifft er den Takt. Auf dem Boden: So viele der Drücke, mit denen er am schnellsten aufstünde, bringt er zustande. */
-  zappelt: number;
+  /** In der Hand: So oft trifft er den schnellsten Takt und so oft den längsten, dazwischen entsprechend (TRAGEN.takt). */
+  zappelt: Spanne;
+  /** Geschleudert auf dem Boden: So viele der Drücke, mit denen er am schnellsten aufstünde, bringt er zustande. */
+  rappelt: number;
 }
 /** Mittel denkt so lange nach wie jemand, der die Runde zum zweiten Mal spielt: Schneller war er gegen ein Alien, das noch übt, nach 45 s draußen. */
 export const MENSCHEN: Record<Staerke, MenschStaerke> = {
-  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], dreht: 1, schiebt: 260, dehnt: 0.7, zugtakt: [0.3, 1.1], zappelt: 0.45 },
-  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], dreht: 1.3, schiebt: 330, dehnt: 0.9, zugtakt: [0.35, 0.85], zappelt: 0.65 },
-  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], dreht: 1.8, schiebt: 480, dehnt: 1.2, zugtakt: [0.42, 0.62], zappelt: 0.9 },
+  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], dreht: 1, schiebt: 260, dehnt: 0.7, zugtakt: [0.3, 1.1], zappelt: [0.42, 0.75], rappelt: 0.45 },
+  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], dreht: 1.3, schiebt: 330, dehnt: 0.9, zugtakt: [0.35, 0.85], zappelt: [0.52, 0.88], rappelt: 0.65 },
+  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], dreht: 1.8, schiebt: 480, dehnt: 1.2, zugtakt: [0.42, 0.62], zappelt: [0.78, 0.96], rappelt: 0.9 },
 };
+
+/** Was das Wesen eines Bots ausmacht (wesen.ts), jeweils an den Enden der Spanne. In der Mitte gilt die Stärkestufe, wie sie dasteht. */
+export const WESEN = {
+  /**
+   * Geschick: So viel mal so schnell knackt der Geschickteste, so viel mal langsamer der Ungeschickteste. Fehler macht er ebenso viel seltener oder öfter, höchstens so oft.
+   * Und so viele Sekunden früher geht er lieber an ein Kästchen, als Werkzeug oder einen Ausgang zu suchen; der Ungeschickte überlässt sie eher den anderen.
+   */
+  geschick: 2.6, verziehtBis: 0.35, kasten: 12,
+  /** Mut: So viele Meter näher am Licht arbeitet er noch weiter, so viel mal kürzer bleibt er im Versteck, und so viel früher lohnt es sich ihm, den letzten Riegel trotz Licht fertig zu machen. */
+  vorsicht: 1, nachwarten: 2, gleichOffen: 0.25,
+  /** Neugier: So viel mal so oft hat er Lust auf einen Streich, und so viel mal so weit geht er dafür; so viel mal mehr zählt, wonach ihm gerade ist, statt was am nächsten liegt. */
+  unfug: 4, umweg: 2.2, laune: 2,
+  /** Ab so viel Neugier geht er auch einmal übers Klavier oder tritt auf eine Quietscheente: so oft wie einen Streich spielen, und weiter als so viele Sekunden läuft er dafür nicht. */
+  klimpertAb: 0.2, klimpertWeit: 8,
+  /** Teamgeist: So viele Sekunden weniger stört es ihn, dass an einem Kästchen schon jemand sitzt. */
+  dazu: 7,
+  /** So oft springt er aus dem Schuhkarton, statt die Leiter zu nehmen, und so viel öfter, je geschickter und je mutiger er ist. Ist er nach so vielen Sekunden noch drin, ist ihm jeder Weg recht. */
+  springt: 0.5, springtEher: 0.2, springtBis: 12,
+  /** Aliens, in kleinerer Spanne: So viel mal öfter horchen sie, so viel mal länger bleiben sie dran, so viel mal genauer und schneller packen sie zu. */
+  ohr: 1.5, zaeh: 1.35, griff: 1.2,
+} as const;
 
 /** Knackspiele, gleich für alle Stärken. */
 export const KNACKEN_BOT = {

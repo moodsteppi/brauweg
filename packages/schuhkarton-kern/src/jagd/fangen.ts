@@ -235,7 +235,7 @@ export const fangen: RegelteilFabrik = () => {
       const { welt } = k, f = menschAnSitz(welt, sitz), t = welt.alien.traegt;
       if (f?.aufrappeln) return rappleAuf(f, aktion.um);
       if (!f || t?.id !== f.id || griff?.seit !== t.seit) return false;
-      const { nr, druck } = zappeltakt(klemme(aktion.um, welt.zeit - KNACKEN.leitung, welt.zeit) - t.seit);
+      const { nr, druck } = zappeltakt(t, klemme(aktion.um, welt.zeit - KNACKEN.leitung, welt.zeit));
       if (druck === 'nichts' || nr <= griff.takt) return false;
       griff.takt = nr;
       if (druck === 'sitzt') f.zappeln = Math.min(1, Math.round(f.zappeln * TRAGEN.treffer + 1) / TRAGEN.treffer);

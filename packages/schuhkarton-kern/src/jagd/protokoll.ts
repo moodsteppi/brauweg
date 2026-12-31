@@ -33,9 +33,11 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 30 fünf weitere Figuren: Wer sie nicht kennt, könnte sie nicht zeichnen,
  * 31 fünf neue Spiele zum Knacken: Kippkasten, Echo, Halbieren, Schatten und Käfer,
  * 32 das Bad mit Wanne, Schwimmen und dem Weg durchs Klo, und unter der Wanne die Tropfstadt,
- * 33 der Garten mit hohem Gras, Büschen und Gängen durch dicke Hecken, in denen das Alien niemanden sieht, und wo jemand ausbricht, weiß es nur noch zwei Sekunden lang.
+ * 33 der Garten mit hohem Gras, Büschen und Gängen durch dicke Hecken, in denen das Alien niemanden sieht, und wo jemand ausbricht, weiß es nur noch zwei Sekunden lang,
+ * 34 die Pflanze auf der Fensterbank, die man gießt, und die Post in der Haustür,
+ * 35 das Labyrinth unter dem Bett, und jeder Takt in der Hand ist anders lang; ein altes Gerät zeigte den Ring im falschen Augenblick.
  */
-export const PROTOKOLL = 33;
+export const PROTOKOLL = 35;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -175,6 +177,7 @@ function leseKnack(roh: unknown): KnackZug | null {
       const { wellen, hoehe } = KNACK.welle;
       return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;
     }
+    case 'giessen': return typeof z.giesst === 'boolean' ? { spiel: 'giessen', giesst: z.giesst, um } : null;
     default: return leseKnackMehr(z, um, punkte);
   }
 }

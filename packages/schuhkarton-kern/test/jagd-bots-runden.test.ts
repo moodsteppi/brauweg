@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ABLAGEN, DURCHGAENGE, WERKZEUG_FUER, imKarton, raumBei } from '../src/jagd/arena.js';
-import { FLUCHT, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
+import { FLUCHT, STAERKEN, WESEN, type Staerke } from '../src/jagd/bots/werte.js';
 import { wellenankunft } from '../src/jagd/horchen.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { AusgangArt, Menschenzahl } from '../src/jagd/typen.js';
@@ -61,8 +61,8 @@ for (const [menschen, aliens] of BESETZUNGEN) test(`${menschen} gegen ${aliens =
       r.welt.menschen.forEach((f, i) => {
         const a = steht[i]!;
         if (Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) > 0.3 || f.ort !== 'haus' || imKarton(f) || f.zustand === 'zappelt') { steht[i] = { x: f.x, y: f.y, z: f.z, ohne: 0, hand: a.hand }; return; }
-        // Grund ist: Er knackt oder reißt auf, er liegt noch vom Wurf, eine Schallwelle ist unterwegs und er hält still, oder das Licht ist bei ihm (oder war es eben) und er hält sich versteckt.
-        if (r.welt.aliens.some(({ pflicht, hand }) => pflicht === null && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht)) a.hand = r.welt.zeit;
+        // Grund ist: Er knackt oder reißt auf, er liegt noch vom Wurf, eine Schallwelle ist unterwegs und er hält still, oder das Licht ist bei ihm (oder war es eben) und er hält sich versteckt. Der Ängstlichste tut das schon einen Meter früher.
+        if (r.welt.aliens.some(({ pflicht, hand }) => pflicht === null && Math.hypot(hand.x - f.x, hand.z - f.z) < ALIEN.licht + FLUCHT.vorsicht + WESEN.vorsicht)) a.hand = r.welt.zeit;
         if (!f.tutAn && f.liegt <= 0 && r.welt.zeit - a.hand > 2 && r.welt.aliens.every(({ horcht }) => !horcht || r.welt.zeit > wellenankunft(horcht, f) + 1)) a.ohne += DT;
         assert.ok(a.ohne <= 6, `Startwert ${s}, ${f.id} steht bei ${f.x} ${f.y} ${f.z}, Zeit ${r.welt.zeit}`);
       });

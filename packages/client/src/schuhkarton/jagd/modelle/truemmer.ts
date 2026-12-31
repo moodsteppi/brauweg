@@ -7,6 +7,7 @@ import type { DingArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
+import { posttruemmer } from './post';
 
 /** Höher ragt nichts auf. Das ist nicht einmal bis zum Knie. */
 export const TRUEMMERHOEHE = 0.35;
@@ -64,6 +65,7 @@ const laubhaufen: Bau = (k, { b }, _d, z, haufen) => {
 };
 
 export const TRUEMMER: Record<DingArt, Bau> = {
+  poststapel: (k, m, _d, z, haufen) => posttruemmer(k, m, z, haufen),
   tablett: zusammengebrochen({ farbe: '#8fb4c0', muster: 'stift' }, (k, b, t, _d, s) => k.blatt(kasten(b * 0.5, t * 0.46).map(([x, y]): P2 => [x + s * b * 0.1, y]), { farbe: FARBE.creme, muster: 'karo', linie: 1 }, [], 0.012)),
   bank: zusammengebrochen({ farbe: '#7fa7b4', muster: 'stift' }, (k, b, t) => k.zug([[-b * 0.4, -t * 0.16], [b * 0.44, -t * 0.16]], FARBE.tinte, 1.2, 0.01)),
   hocker: zusammengebrochen({ farbe: FARBE.senf, muster: 'stift' }, (k, b, t, _d, s) => k.blatt([[-s * b * 0.34, -s * t * 0.34], [s * b * 0.2, -s * t * 0.3], [s * b * 0.36, 0], [s * b * 0.2, s * t * 0.3], [-s * b * 0.34, s * t * 0.34]], { farbe: FARBE.terrakotta, muster: 'stoff', linie: 1 }, [], 0.012)),

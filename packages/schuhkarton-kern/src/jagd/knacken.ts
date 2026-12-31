@@ -23,7 +23,7 @@ const EPS = 1e-9;
 /** Aus so vielen, die am längsten nicht dran waren, wird gelost. */
 const AUSWAHL = 3;
 
-const standVon = (welt: Welt, ziel: TunZiel): Riegelstand => (ziel.art === 'kasten' ? welt.kaesten : welt.durchgaenge)[ziel.nr]!;
+const standVon = (welt: Welt, ziel: TunZiel): Riegelstand => (ziel.art === 'pflanze' ? welt.pflanze : (ziel.art === 'kasten' ? welt.kaesten : welt.durchgaenge)[ziel.nr]!);
 export const amKnacken = (f: Mensch): boolean => f.tutAn !== null && amWerk(f.zustand);
 
 export const knacken: RegelteilFabrik = () => {
@@ -32,6 +32,7 @@ export const knacken: RegelteilFabrik = () => {
   let laufend = 0;
 
   function artFuer(k: Kontext, wer: MenschId, ziel: TunZiel): KnackArt {
+    if (ziel.art === 'pflanze') return 'giessen';
     const { auf } = standVon(k.welt, ziel), bretter = ziel.art === 'ausgang' && DURCHGAENGE[ziel.nr]!.art === 'bretterloch';
     const hier = `${wer} ${ziel.art} ${ziel.nr} `, riegel = `${hier}${auf}`, schon = hatte.get(riegel);
     if (schon) return schon;

@@ -48,11 +48,12 @@ export function useTasten(taste: (t: Taste) => void, lass: () => void, abbrechen
         const k = kreuzVon(p);
         // Das Steuerkreuz schiebt so weit wie ein ganz ausgelenkter Stick.
         liegt.stick = p.links === NULL && k ? KREUZ[k] : p.links;
+        // Wer mit demselben Druck die Karte geöffnet hat, drückt hier noch nicht.
+        if (p.neu.has('ja') || p.neu.has('rt')) liegt.druck = true; else if (!p.unten.has('ja') && !p.unten.has('rt')) liegt.druck = false;
         if (p.neu.has('nein')) { neu.current.abbrechen?.(); return; }
         if (k && k !== zeigt) neu.current.taste(k);
         zeigt = k;
-        if (p.neu.has('ja') || p.neu.has('rt')) { liegt.druck = true; neu.current.taste('druck'); }
-        if ((p.los.has('ja') || p.los.has('rt')) && !p.unten.has('ja') && !p.unten.has('rt')) liegt.druck = false;
+        if (p.neu.has('ja') || p.neu.has('rt')) neu.current.taste('druck');
       },
     });
     window.addEventListener('keydown', runter, true); window.addEventListener('keyup', hoch, true); window.addEventListener('blur', weg);

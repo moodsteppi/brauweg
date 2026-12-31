@@ -8,6 +8,7 @@
  * - Hinter dem Möbel heißt: Es steht zwischen Hand und Figur, ist höher als sie, und sie steht dicht dahinter (DECKUNG.dicht). Mitten im Zimmer deckt nichts,
  *   dort sieht das Alien von oben über alles hinweg. Über Fernsehbank und Kommode schwebt die Hand; von dort schaut sie auf beiden Seiten hinunter.
  * - Im Kleiderschrank ist es dunkel und hängt voller Mäntel: Dort sieht sie nur, was dicht unter ihr ist, und kommt nur langsam voran (bremst in arena.ts).
+ * - Unter dem Bett (bett.ts) ist es genauso, nur stehen dort Bücher und Kisten statt der Mäntel. Wer oben darauf liegt, den deckt nichts.
  * - Unter dem Raumschiff ist es wie im Schrank, nur ohne Mäntel: Die Hand langt zwischen den Beinen hindurch und sieht dort, was dicht bei ihr ist.
  * - Im Bad deckt genauso, was niemand wegheben kann: Heizung, Vorhang, Teppichrand und das Grün im großen Topf (imBadversteck in badmoebel.ts).
  * - In hohem Gras, einem Busch und einem Heckengang (gruen.ts) ist man für die Hand gar nicht da, auch dicht unter ihr nicht. Zupacken kann sie dort trotzdem, auf gut Glück; nur in
@@ -15,7 +16,7 @@
  *
  * Gefragt wird allein nach Orten. Was daraus folgt, steht in sicht.ts; die Bots und das Gerät lesen dieselbe Regel.
  */
-import { HANDHOCH, INNEN, MAUER, MOEBEL, RAUMSCHIFF, SCHRANK, imSchrank, trifft, unterRaumschiff, type MoebelArt } from './arena.js';
+import { HANDHOCH, INNEN, MAUER, MOEBEL, RAUMSCHIFF, SCHRANK, imIrrgang, trifft, unterRaumschiff, type MoebelArt } from './arena.js';
 import { imBadversteck } from './badmoebel.js';
 import { HINDERNISSE, drinnen } from './grund.js';
 import { gruenBei } from './gruen.js';
@@ -54,5 +55,5 @@ export function gedeckt(hand: Punkt, p: Punkt & { y?: number }): boolean {
   if (gruenBei(p)) return true;
   if (y < 0 || Math.hypot(p.x - hand.x, p.z - hand.z) <= DECKUNG.nah) return false;
   // Durch die Hauswand deckt nichts: Wer draußen an ihr entlangläuft, stünde sonst hinter dem Regal im Zimmer.
-  return imSchrank(p) || unterRaumschiff(p) || imBadversteck(p) || (drinnen(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
+  return imIrrgang(p) || unterRaumschiff(p) || imBadversteck(p) || (drinnen(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
 }

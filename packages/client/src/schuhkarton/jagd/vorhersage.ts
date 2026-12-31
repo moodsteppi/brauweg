@@ -57,7 +57,9 @@ export interface Zug { seit: number; folge: number; sitzt: boolean;
   /** So oft ging es schon daneben, und ob zuletzt zu spät statt zu früh. */
   patzer: number; spaet: boolean;
   /** Nur in der Hand: Dort läuft der Takt weiter, gleich was man tut. So ging der Druck aus, der in diesem Takt schon kam; bis zum nächsten zählt keiner mehr. */
-  schon?: 'gut' | 'daneben' | null }
+  schon?: 'gut' | 'daneben' | null;
+  /** Auch nur dort: So lang ist dieser Takt, denn jeder ist es anders. */
+  lang?: number }
 
 interface Offen { folge: number; eingabe: Eingabe; gesendet: boolean }
 

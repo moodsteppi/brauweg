@@ -4,6 +4,8 @@
  */
 import { DINGE, DURCHGAENGE, GRABUNG, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
+import { keinePost } from './briefschlitz.js';
+import { imBlattwerk, neuePflanze } from './fensterplatz.js';
 import type { Alien, Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
 import { ALIEN, DACH, DURCHGANG, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
 
@@ -33,13 +35,16 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     schluessel: { da: 0, noetig: schluessel },
     // Welche es braucht und wo sie liegen, würfelt erkunden.ts.
     werkzeuge: [],
-    dinge: DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: 'steht', von: { x: d.x, z: d.z }, seit: 0 })),
+    dinge: DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: d.art === 'poststapel' ? 'fehlt' : 'steht', von: { x: d.x, z: d.z }, seit: 0 })),
     // Wo er steht, würfelt flitzer.ts.
     flitzer: null,
     streiche: [],
     // Zu, und das schon lange.
     dach: { auf: false, seit: -(DACH.dauer + DACH.sperre) },
     wanne: { ueber: 0, auf: false },
+    pflanze: neuePflanze(),
+    // Wann welche kommt, würfelt post.ts.
+    post: keinePost(),
     krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,
@@ -61,7 +66,7 @@ export const menschAnSitz = (welt: Welt, sitz: number): Mensch | undefined => we
 /** Stellt fest, ob den Menschen gerade ein Ding oder der Boden verbirgt. Dann sieht ihn das Alien nicht und greift ihn nicht. */
 export function deckungPruefen(welt: Welt, f: Mensch): void {
   // Wer von der Schockwelle umgeworfen daliegt, den verbirgt nichts, auch wenn er unter einen Tisch rutscht. Und wer eben herausklettert, ist schon zu sehen.
-  if (f.liegt > 0 || f.schlupf?.raus || !istVerdeckt(f.x, f.y, f.z, welt.dinge)) f.deckungSeit = null;
+  if (f.liegt > 0 || f.schlupf?.raus || !(istVerdeckt(f.x, f.y, f.z, welt.dinge) || imBlattwerk(f, welt.pflanze, welt.zeit))) f.deckungSeit = null;
   else f.deckungSeit ??= welt.zeit;
   f.verdeckt = f.deckungSeit !== null && (untenDrin(f.y) || welt.zeit - f.deckungSeit >= MENSCH.untertauchen - 1e-6);
 }

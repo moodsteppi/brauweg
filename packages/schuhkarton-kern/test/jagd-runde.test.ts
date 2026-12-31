@@ -84,7 +84,7 @@ test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unber
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
   // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, der Schuhkarton geht wie jeder Durchgang auf, und die anderen sehen und zählen nur.
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'rascheln', 'spuren', 'stadt', 'bad', 'wertung'].includes(n));
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'post', 'rascheln', 'spuren', 'stadt', 'bad', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
   assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
@@ -107,7 +107,8 @@ function wild(r: Runde, startwert: number, n: number, jedes: (r: Runde, i: numbe
   let ziel: Punkt = { x: 34, z: 35 };
   for (let i = 0; i < n; i++) {
     if (i % 25 === 0) { const f = r.welt.menschen[Math.floor(zufall() * r.welt.menschen.length)]!; ziel = zufall() < 0.6 ? { x: f.x, z: f.z } : { x: zufall() * 68, z: zufall() * 46 }; }
-    if (i % 160 === 80) for (const f of r.welt.menschen) if (f.ort === 'haus' && f.zustand !== 'zappelt') { const k = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!; versetze(f, { x: k.x, y: 0, z: k.z - 0.7 }); r.ruhen(f.sitz); }
+    // Dicht vor ein Kästchen, immer auf die Seite, die im Haus liegt: Das unter dem Bett steht an der Außenwand.
+    if (i % 160 === 80) for (const f of r.welt.menschen) if (f.ort === 'haus' && f.zustand !== 'zappelt') { const k = KAESTEN[Math.floor(zufall() * KAESTEN.length)]!; versetze(f, { x: k.x, y: 0, z: k.z + (k.z < 1 ? 0.7 : -0.7) }); r.ruhen(f.sitz); }
     for (const s of r.sitze) {
       if (s.rolle === 'alien') {
         const [panne] = r.welt.pannen;
@@ -225,8 +226,8 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken, 31 das ohne Bad, 32 das mit dem Garten ohne Deckung; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 33);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken, 31 das ohne Bad, 32 das mit dem Garten ohne Deckung, 33 das ohne Fensterbank und Post, 34 das ohne Labyrinth unter dem Bett und mit festem Takt in der Hand; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 35);
   assert.ok(neu.PLAETZE.at(-1) === 8 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });

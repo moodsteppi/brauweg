@@ -96,6 +96,8 @@ test('wer rechtzeitig rennt, ist beim Einschlag schon draußen', () => {
 
 for (const art of Object.keys(DINGMASS) as (keyof typeof DINGMASS)[]) test(`${art}: ein Schlag darauf macht ihn für immer kaputt, und wer darin war, fliegt heraus`, () => {
   const r = rundeMitAlien(1), d = r.welt.dinge.find((e) => DINGE[e.nr]!.art === art)!, f = stelle(r, 0, { x: d.x + 0.2, y: 0, z: d.z });
+  // Der Stapel vor der Haustür liegt erst da, wenn Post kam.
+  d.lage = 'steht';
   takte(r, in_(MENSCH.untertauchen) + 1);
   assert.ok(f.verdeckt);
   haue(r, d);
@@ -174,7 +176,7 @@ test('eine neue Runde ist wieder heil', () => {
   const r = rundeMitAlien(1);
   haue(r, r.welt.dinge[0]!);
   const neu = runde(1);
-  assert.ok(neu.welt.dinge.every((d) => d.lage === 'steht') && neu.welt.krater.length === 0);
+  assert.ok(neu.welt.dinge.every((d) => d.lage === (DINGE[d.nr]!.art === 'poststapel' ? 'fehlt' : 'steht')) && neu.welt.krater.length === 0);
 });
 
 test('die Fliege verlängert auch diese Pause, und beim Reparieren läuft sie nicht weiter', () => {

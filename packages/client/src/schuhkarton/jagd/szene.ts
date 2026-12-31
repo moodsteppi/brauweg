@@ -11,8 +11,10 @@ import {
 } from 'three';
 
 import { PEGEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
-import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, GRABUNG, HEIZREGLER, festmacher, freieSicht, imKarton, imSchrank, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, GRABUNG, HEIZREGLER, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
+import { FUNDPLATZ } from '@brauweg/schuhkarton-kern/jagd/briefschlitz';
+import { postding } from '@brauweg/schuhkarton-kern/jagd/post';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, dachFrei, dachweite, freigeschaltet, streicheAus, vorPanne } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
@@ -802,6 +804,8 @@ export class Szene {
     vorrat.haus.badtuer(this.torOffen(b, BADTUER, imBad));
     vorrat.haus.wanne(b.bis.wanne, zeit, b.bis.menschen);
     vorrat.haus.dach(dachweite(b.bis.dach, zeit), dachFrei(b.bis.dach, zeit));
+    vorrat.haus.pflanze(b.bis.pflanze, zeit);
+    vorrat.haus.post(b.bis.post, b.bis.dinge[postding(b.bis.post.lieferung)]?.lage !== 'fehlt', b.bis.werkzeuge.some((w) => !w.da && w.x === FUNDPLATZ.x && w.z === FUNDPLATZ.z), zeit);
     // Das Alien sieht über dem Schnitt keine Flügel; hörte es sie, verriete ihm der Klang mehr als sein Bild.
     if (this.v.rolle === 'mensch') this.bildklang.gartentueren(tueren, b.frisch);
     vorrat.spuren.stelle(b.bis.spuren, b.bis.zeit, b.bis.sitze);
@@ -940,7 +944,7 @@ export class Szene {
     const zeit = neu ? s.zeit : mische(b.von.zeit, s.zeit, b.t);
     const nurHand = this.v.rolle === 'alien' || (this.schautZu(b) && !this.vorDemGlas && (this.film.an || !this.zuschauer.nah));
     // Wer sich ein Stück losreißt, reißt an der Hand. Das Alien spürt es, und der in der Hand auch.
-    const riss = w.fuehrung.stelle(a, s.dinge, zeit, hand, dt, s.menschen.find((m) => m.id === a.traegt?.id)?.zappeln ?? 0);
+    const riss = w.fuehrung.stelle(a, s.dinge, zeit, hand, dt, s.menschen.find((m) => m.id === a.traegt?.id)?.zappeln ?? 0, b.um);
     if (riss && (selbst || a.traegt!.id === b.neu.ich.mensch)) this.wackeln.stoss(BEBEN.riss);
     w.gesten.aktualisieren(zier);
     // Wer mit seinen Augen schaut, sieht nur Hand und Unterarm, auch vom anderen: Zwölf Meter Körper stünden ihm vor dem halben Zimmer.
@@ -966,7 +970,7 @@ export class Szene {
     requisiten.stelle(f, this.fluchtzeit ?? 0);
     if (f) {
       this.autolage = null;
-      flitzer.stelle(f.flitzer ? { ...f.flitzer, lage: 'faehrt', boden: f.flitzer.y, zappelt: false } : null, dt, !this.faehrtDavon);
+      flitzer.stelle(f.flitzer ? { ...f.flitzer, lage: 'faehrt', boden: f.flitzer.y, zappelt: null } : null, dt, !this.faehrtDavon);
       this.faehrtDavon = f.flitzer !== undefined;
       return;
     }
@@ -1004,7 +1008,7 @@ export class Szene {
       this.zuschauer.neu();
       const ort = inHand && g ? g.getWorldPosition(this.p) : { x: e.x, y: bildhoehe(e), z: e.z };
       if (b.frisch) this.kameraMensch.neu(e.winkel);
-      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && e.figur.fahrt !== null, stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null && !imStadt(e.y), inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && imSchrank(ort));
+      const k = this.kameraMensch.bild(dt, { x: ort.x, y: ort.y, z: ort.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && e.figur.fahrt !== null, stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null && !imStadt(e.y), inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && imIrrgang(ort));
       const film = this.film.bild(b.frisch ? null : this.filmauftrag(b), k, this.lage, kamera.aspect);
       this.eigeneZeigen = film !== null || k.figurZeigen;
       this.filmziel = film?.ziel ?? null;

@@ -36,6 +36,8 @@ export interface Knackstelle {
 export function knackstelle(s: Sicht): Knackstelle | null {
   const { knack } = s.ich;
   if (!knack) return null;
+  // Eine Pflanze hat keine Schlösser.
+  if (knack.ziel.art === 'pflanze') return { knack, riegel: 0, auf: 0, fortschritt: 0 };
   const { riegel, auf, fortschritt } = (knack.ziel.art === 'kasten' ? s.kaesten : s.durchgaenge)[knack.ziel.nr]!;
   return { knack, riegel, auf, fortschritt };
 }
@@ -87,6 +89,7 @@ export class Knackbuch {
   private nachricht: Regung = null;
   private druck: Seite | null = null;
   private feilt = false;
+  private giesst = false;
   /** In einem Bild fragen mehrere kurz nacheinander. */
   private merk: { zeit: number; voraus: Voraus } | null = null;
 
@@ -98,7 +101,7 @@ export class Knackbuch {
     // Im Takt, in dem der Riegel aufspringt, steht noch die gelöste Aufgabe da. Das ist kein neues Spiel, sondern das Ende des alten.
     const geloest = alt?.ziel.art === ziel.art && alt.ziel.nr === ziel.nr && alt.aufgabe.art === aufgabe.art && anteil(aufgabe) >= 1;
     if (spiel !== this.spiel && !geloest) {
-      Object.assign(this, { spiel, ab: zeit + ANLAUF, offen: [], puffer: null, vermutet: null, gefeiert: false, nachricht: null, druck: null, feilt: false });
+      Object.assign(this, { spiel, ab: zeit + ANLAUF, offen: [], puffer: null, vermutet: null, gefeiert: false, nachricht: null, druck: null, feilt: false, giesst: false });
     } else if (alt && gesperrtBis > alt.gesperrtBis && this.vermutet === null) this.nachricht = 'fehler';
     // Eine eigene Kopie: In der Übung läuft die Aufgabe unter der Sicht weiter.
     this.stelle = { ...stelle, knack: { ...stelle.knack, aufgabe: structuredClone(aufgabe) } };
@@ -180,11 +183,12 @@ export class Knackbuch {
     return regung;
   }
 
-  /** Die Wippe, der Käfer und alles, was man einstellt, laufen weiter, während der Finger nur liegt. Diese Züge ändern hier nichts und müssen nicht nachgespielt werden. */
+  /** Die Wippe, der Käfer, die Gießkanne und alles, was man einstellt, laufen weiter, während der Finger nur liegt. Diese Züge ändern hier nichts und müssen nicht nachgespielt werden. */
   private melde(a: Knackaufgabe, zeit: number, eben: boolean, fertig: boolean, gestuerzt: boolean): void {
     // Weiß der Server vom Sturz noch nichts, bleibt es bei dem Druck davor: Ein anderer könnte ihn dort verhindern.
     const zug = a.art === 'wippe' ? { spiel: 'wippe' as const, druck: gestuerzt ? this.druck : a.druck, um: zeit }
-      : a.art === 'kaefer' ? { spiel: 'kaefer' as const, feilt: gestuerzt ? this.feilt : a.feilt, um: zeit } : bleibt(a, zeit);
+      : a.art === 'kaefer' ? { spiel: 'kaefer' as const, feilt: gestuerzt ? this.feilt : a.feilt, um: zeit }
+      : a.art === 'giessen' ? { spiel: 'giessen' as const, giesst: gestuerzt ? this.giesst : a.giesst, um: zeit } : bleibt(a, zeit);
     if (!zug) return;
     const geschehen = fertig || gestuerzt;
     if (geschehen ? !eben && zeit - this.gesendet < NACHHAKEN : zeit - this.gesendet < LEBENSZEICHEN || !this.frei(zeit)) return;
@@ -204,6 +208,7 @@ export class Knackbuch {
   private sende(zug: KnackZug, zeit: number): void {
     if (zug.spiel === 'wippe') this.druck = zug.druck;
     if (zug.spiel === 'kaefer') this.feilt = zug.feilt;
+    if (zug.spiel === 'giessen') this.giesst = zug.giesst;
     this.offen.push({ nr: this.schicke(zug), zug, zeit });
     this.gesendet = zeit;
     this.merk = null;

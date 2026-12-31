@@ -1,5 +1,5 @@
 /**
- * Die Karte zum Knacken: fünfzehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
+ * Die Karte zum Knacken: sechzehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Das Haus bleibt darüber frei, denn wer hier
  * spielt, muss die Hand kommen sehen. Hier stehen Rahmen, Finger und Tasten; jedes Spiel hat seine eigene Datei (teil.tsx). Gewertet
  * wird im Server; was man tut, zeigt die Karte sofort (knackbuch.ts).
  *
@@ -23,6 +23,7 @@ import { Zeichen } from '../oberflaeche/Zeichen';
 import { draht } from './Draht';
 import { rasten } from './drehgriff';
 import { echo } from './Echo';
+import { giessen } from './Giessen';
 import { halbieren } from './Halbieren';
 import { kaefer } from './Kaefer';
 import { kippkasten } from './Kippkasten';
@@ -46,11 +47,11 @@ import { wischen } from './Wischen';
 const WEG_PX = 44;
 const KARTE = { x: 0, y: 0, ...KNACKFELD };
 
-const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer } satisfies Record<KnackArt, unknown>;
+const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer, giessen } satisfies Record<KnackArt, unknown>;
 /** Was groß dasteht, wenn es danebenging; warum, sagt der Satz auf der Karte. Beim Wischen und überall, wo man nur einstellt, geht nichts schief. */
 const RUF: Readonly<Record<KnackArt, Ruf>> = {
   schloss: 'daneben', wischen: 'daneben', latten: 'falsch', draht: 'beruehrt', tresor: 'daneben', merken: 'falsch', wippe: 'gekippt', trennen: 'daneben', knoten: 'daneben', welle: 'daneben',
-  kippkasten: 'klebt', echo: 'nochZu', halbieren: 'schief', schatten: 'daneben', kaefer: 'geweckt',
+  kippkasten: 'klebt', echo: 'nochZu', halbieren: 'schief', schatten: 'daneben', kaefer: 'geweckt', giessen: 'zuViel',
 };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const teilFuer = (art: KnackArt): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;

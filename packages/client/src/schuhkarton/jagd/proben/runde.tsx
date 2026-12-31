@@ -2,7 +2,7 @@
  * Eine Runde Fangjagd ohne Server, zum Spielen, Ansehen und Messen. Schalter in der Adresse:
  *   rolle=mensch|alien   menschen=1..6   aliens=2 (das zweite steht bei ax2=/az2=)   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|gruen (x=, z=, winkel=, strecke=, meldung=1)|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
- *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
+ *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|bett (spalte=0..5, reihe=0..5, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
  *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
@@ -17,6 +17,7 @@
 import { createRoot } from 'react-dom/client';
 
 import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
@@ -185,6 +186,8 @@ const LAGEN: Record<string, () => (() => void) | void> = {
   loch: () => { const { nr } = DURCHGAENGE[Math.round(zahl('nr', 4))]!, l = { nr, ...LOECHER[nr]! }; istDa(l.x + 9, l.z + 4); const p = ankunft(DURCHGAENGE[l.nr]!, true); setze(0, p.x, 0, p.z, Math.PI); },
   // Im Labyrinth im Kleiderschrank, im Fach (spalte, reihe); das Alien greift daneben hinein.
   schrank: () => { const p = fachMitte(zahl('spalte', 2), zahl('reihe', 1)); istDa(zahl('ax', 26.8), zahl('az', 11)); setze(0, p.x, 0, p.z, zahl('winkel', Math.PI)); setze(1, 28.2, 0, 14); },
+  // Im Labyrinth unter dem Riesenbett, im Fach (spalte, reihe).
+  bett: () => { const p = bettfach(zahl('spalte', 4), zahl('reihe', 2)); istDa(zahl('ax', 15), zahl('az', 8)); setze(0, p.x, 0, p.z, zahl('winkel', Math.PI)); setze(1, 14, 0, 14); },
   // Vor einer Öffnung der Rohre (`nr`, `weit` davor), das Alien bei `ax`, `az`. Mit `hinein=1` läuft er hinein.
   rohreingang: () => {
     const l = ROHRLOECHER[Math.round(zahl('nr', 1))]!, weit = zahl('weit', 3), seite = zahl('seite', 0);

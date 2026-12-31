@@ -4,7 +4,7 @@
  *
  * Reine Rechnung, ohne Welt: Wohin sie will und ob sie es eilig hat, sagt der Aufrufer.
  */
-import { PAPPE, amHohenVorbei, bremst, obersteFlaeche } from './arena.js';
+import { BETT, PAPPE, amHohenVorbei, bremst, obersteFlaeche, unterBett } from './arena.js';
 import { insHaus } from './grund.js';
 import type { Flaeche, Punkt, Punkt3 } from './typen.js';
 import { ALIEN, DT, PANNE } from './werte.js';
@@ -55,7 +55,9 @@ export const flaechenHoehe = (p: Punkt, fest: readonly Flaeche[], hand: number):
 export const imHaus = (p: Punkt): Punkt => insHaus(p);
 
 export function handTakt({ ort, v, hoch }: Handlauf, w: Handziel, fest: readonly Flaeche[], dt: number): Handlauf {
-  const ziel = amHohenVorbei(w.last === null ? w.ziel : imHaus(w.ziel)), gebremst = bremst(ort);
+  const ziel = amHohenVorbei(w.last === null ? w.ziel : imHaus(w.ziel));
+  // Zwischen den Stapeln unter dem Bett stochert sie nur, wenn sie dort etwas will. Wer in den Garten zeigt, dessen Hand zieht darüber hinweg.
+  const gebremst = bremst(ort, unterBett(ziel) ? w.sucht : BETT.oben);
   const tempo = ALIEN.handTempo * (w.eilt ? ALIEN.sprint : 1) * (w.langsam ? PANNE.langsam : 1) * (gebremst ? ALIEN.geistern : 1);
   // In der Wand bremst sie sofort: Mit ihrer gewöhnlichen Kraft wäre sie halb hindurch, bevor man etwas davon merkt.
   const s = handSchritt(ort, v, ziel, dt, tempo, ALIEN.handKraft * (w.eilt || gebremst ? 2 * ALIEN.sprint : 1));

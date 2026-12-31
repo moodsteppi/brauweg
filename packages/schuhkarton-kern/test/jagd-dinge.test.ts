@@ -27,8 +27,8 @@ function nimm(r: Runde, nr: number): DingStand {
   return d;
 }
 const ganz = (r: Runde): Hausstand => ({ dinge: r.welt.dinge });
-/** Hockt dort schon lange genug, dass ihn niemand sieht. */
-function versteckt(r: Runde, f: Mensch, p: Punkt): void { versetze(f, { x: p.x, y: 0, z: p.z }); takte(r, MENSCH.untertauchen * TAKT + 1); assert.ok(f.verdeckt); }
+/** Hockt dort schon lange genug, dass ihn niemand sieht. Die Post ist dafür schon gekommen. */
+function versteckt(r: Runde, f: Mensch, p: Punkt): void { for (const d of r.welt.dinge) if (d.lage === 'fehlt') d.lage = 'steht'; versetze(f, { x: p.x, y: 0, z: p.z }); takte(r, MENSCH.untertauchen * TAKT + 1); assert.ok(f.verdeckt); }
 
 // ---------------------------------------------------------------- Heben
 

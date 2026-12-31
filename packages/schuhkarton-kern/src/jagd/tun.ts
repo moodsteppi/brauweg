@@ -8,10 +8,12 @@
  * die Regelteile vorher ab.
  */
 import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
+import { anDerKanne } from './fensterplatz.js';
 import { imRohr } from './rohre.js';
 import { imStadt } from './stadt.js';
 import { untenDrin } from './tunnel.js';
 import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
+import { startwertFuer, zufallAus } from '../zufall.js';
 import { DACH, DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
@@ -23,10 +25,28 @@ export const aliensIn = ({ alien, weitere }: Pick<Sicht, 'alien' | 'weitere'>): 
 /** `fahrt`: Wer im Flitzer sitzt, kommt an nichts heran, er steigt erst aus. */
 export interface Stehend extends Punkt3 { amBoden: boolean; fahrt?: Lauffigur['fahrt'] }
 
-/** In der Hand: der wievielte Takt, wie weit er ist und was ein Druck jetzt täte. Wer hämmert, trifft jeden Takt zu früh. */
-export function zappeltakt(seit: number): { nr: number; im: number; druck: 'sitzt' | 'daneben' | 'nichts' } {
-  const nr = Math.max(0, Math.floor((seit + EPS) / TRAGEN.takt)), im = Math.max(0, seit - nr * TRAGEN.takt);
-  return { nr, im, druck: im >= TRAGEN.takt - TRAGEN.fenster - EPS ? 'sitzt' : im < TRAGEN.zuSpaet - EPS ? 'nichts' : 'daneben' };
+type Griff = NonNullable<AlienSicht['traegt']>;
+/**
+ * Wie lang die Takte in der Hand sind, einer nach dem anderen, mit jedem Aufruf der nächste. Gewürfelt wird aus dem Augenblick des Zupackens und der Figur: Beides
+ * kennen Server und Gerät, also zeigt der Ring genau das, was zählt, und kein Griff ist wie der vorige. Auf Tausendstel gerundet, denn genauer reist `seit` nicht.
+ */
+export function zappellaengen({ id, seit }: Griff): () => number {
+  const { sonst, schnell, abstand } = TRAGEN.takt, zufall = zufallAus(startwertFuer(Math.round(seit * 1000), `zappeln ${id}`));
+  let davor: number | null = null;
+  return () => {
+    // Der erste ist nie schnell: Wer eben gepackt wurde, muss erst begreifen, was los ist.
+    const { von, bis } = davor !== null && davor > schnell.bis && zufall() < schnell.anteil ? schnell : sonst;
+    let lang = 0;
+    do lang = von + (bis - von) * zufall(); while (davor !== null && Math.abs(lang - davor) < abstand);
+    return (davor = lang);
+  };
+}
+/** In der Hand: der wievielte Takt um diese Zeit läuft, wie weit er ist, wie lang er dauert und was ein Druck dann täte. Wer hämmert, trifft jeden Takt zu früh. */
+export function zappeltakt(griff: Griff, um: number): { nr: number; im: number; lang: number; druck: 'sitzt' | 'daneben' | 'nichts' } {
+  const naechster = zappellaengen(griff);
+  let nr = 0, im = klemme(um - griff.seit, 0, TRAGEN.hoechstens), lang = naechster();
+  for (; im + EPS >= lang; lang = naechster()) { im = Math.max(0, im - lang); nr++; }
+  return { nr, im, lang, druck: im >= lang * (1 - TRAGEN.fenster) - EPS ? 'sitzt' : im < lang * TRAGEN.zuSpaet - EPS ? 'nichts' : 'daneben' };
 }
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -62,6 +82,8 @@ export const streichLaeuft = ({ streiche }: { streiche: readonly { nr: number; s
 
 /** Steht die Figur am Pult für das Dach? Egal, ob sich der Knopf gerade rührt. */
 export const vorDach = (f: Stehend): boolean => f.amBoden && !f.fahrt && Math.abs(f.y) < 1 && weit(f, DACHPULT) <= DACH.reichweite + EPS;
+/** Steht die Figur auf der Fensterbank an der Gießkanne oder am großen Topf? Egal, ob die Pflanze noch Durst hat. */
+export const vorPflanze = (f: Stehend): boolean => f.amBoden && !f.fahrt && anDerKanne(f);
 /** Wie weit das Dach offen ist, von 0 bis 1. */
 export const dachweite = ({ auf, seit }: Dachstand, zeit: number): number => { const t = klemme((zeit - seit) / DACH.dauer, 0, 1); return auf ? t : 1 - t; };
 /** Erst wenn die Klappen stehen, geht der Knopf wieder. */
@@ -113,6 +135,8 @@ export interface TunLage {
   streiche: readonly { nr: number; bereit: boolean }[];
   /** Rührt sich der Knopf für das Dach (dachFrei)? */
   dach: boolean;
+  /** Will die Pflanze auf der Fensterbank noch Wasser? */
+  durstig: boolean;
   flitzer: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null;
 }
 export const alleSchluessel = ({ da, noetig }: Schluessel): boolean => da >= noetig;
@@ -155,6 +179,7 @@ export type TunWirkung =
   | { art: 'hindurch'; nr: number; rueck: boolean }
   | { art: 'streich'; nr: number }
   | { art: 'dach' }
+  | { art: 'giessen' }
   | { art: 'einsteigen' }
   | { art: 'aussteigen' };
 
@@ -165,13 +190,13 @@ export function wirkungVonTun(lage: TunLage): TunWirkung | null {
   return wirkungAmOrt(lage) ?? (vorFlitzer(figur, flitzer) ? { art: 'einsteigen' } : null);
 }
 /** Alles, was seinen festen Platz hat, geht dem Flitzer vor: Der lässt sich wegfahren. */
-function wirkungAmOrt({ figur, kaesten, durchgaenge, schluessel, werkzeuge, streiche, dach }: TunLage): TunWirkung | null {
+function wirkungAmOrt({ figur, kaesten, durchgaenge, schluessel, werkzeuge, streiche, dach, durstig }: TunLage): TunWirkung | null {
   const kasten = vorKasten(figur);
   if (kasten !== null && kaesten[kasten]?.zustand === 'zu') return { art: 'kasten', nr: kasten };
   const vor = vorDurchgang(figur), zustand = vor && durchgaenge[vor.nr]?.zustand;
   if (!vor || !zustand || zustand === 'zu' || zustand === 'unbekannt') {
     const streich = vorStreich(figur);
-    return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : dach && vorDach(figur) ? { art: 'dach' } : null;
+    return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : dach && vorDach(figur) ? { art: 'dach' } : durstig && vorPflanze(figur) ? { art: 'giessen' } : null;
   }
   if (gehtHindurch(vor, zustand)) return { art: 'hindurch', ...vor };
   // Das Werkzeug zuerst: Es ist mit einem Druck getan.

@@ -2,6 +2,7 @@
  * Wie ein Bot die kurzen Spiele der Menschen spielt: mit dem, was in seiner Sicht steht, mit Pausen und mit Fehlern wie jemand am Handy. Er
  * schickt dieselben Züge wie ein Gerät, auch bei den Spielen, in denen der Finger liegen bleibt. Zahlen: bots/werte.ts (MENSCHEN, KNACKEN_BOT).
  */
+import { GIESSEN } from '../fensterplatz.js';
 import { knackSchritt } from '../knack/index.js';
 import { gewirr } from '../knack/knoten.js';
 import { bedeckt } from '../knack/latten.js';
@@ -145,6 +146,13 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       // Einmal zieht er sie so weit in die Länge, dass er zurückmuss.
       if (h.verzieht && Math.abs(ziel.wellen - hier.wellen) < W.genau) { h.verzieht = false; return { spiel: 'welle', wellen: ziel.wellen > 2.5 ? ziel.wellen - 0.5 : ziel.wellen + 0.5, hoehe: hier.hoehe, um }; }
       return { spiel: 'welle', wellen: naeher(hier.wellen, ziel.wellen, weit), hoehe: naeher(hier.hoehe, ziel.hoehe, (weit * (H.bis - H.von)) / (W.bis - W.von)), um };
+    }
+    // Von sich aus gießt er nicht; er kommt nur hierher, wenn er mitten darin einen Sitz übernimmt.
+    case 'giessen': {
+      const jetzt = structuredClone(a), { von, bis } = GIESSEN.streifen;
+      knackSchritt(jetzt, zeit);
+      h.um = zeit + inSpanne(st.kippt, zufall());
+      return { spiel: 'giessen', giesst: jetzt.pegel + (jetzt.strahl * GIESSEN.fliesst - 0.25) * KNACKEN_BOT.voraus < (von + bis) / 2, um };
     }
     default: return knackzugMehr(h, a, zeit, st, zufall, tippe);
   }

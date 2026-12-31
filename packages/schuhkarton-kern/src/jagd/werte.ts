@@ -496,11 +496,6 @@ export const SCHLAG = {
   geste: 0.35,
 } as const;
 
-/**
- * Aus der Hand kommt, wer im Takt zappelt. Der Takt steht fest und beginnt mit dem Zupacken; am Ende eines jeden ist ein kurzer Augenblick, in dem ein
- * Druck sitzt. Auch wer nie danebenliegt, braucht dafür also immer gleich lange: So lange hat das Alien mindestens Zeit. Aus fast jeder Ecke des
- * Hauses schafft es die Hand damit bis zum Schuhkarton, wenn sie nicht trödelt, aus dem Garten nicht mehr.
- */
 /** Einen Menschen aus der Hand schleudern: Damit hält das Alien am Ausgang mehrere zugleich auf. */
 export const WURF = {
   /** Meter je Sekunde nach vorn, wenn es auf niemanden zielt, und nach oben. */
@@ -533,17 +528,26 @@ export const WURF = {
   merkt: 8,
 } as const;
 
+/**
+ * Aus der Hand kommt, wer im Takt zappelt. Der erste beginnt mit dem Zupacken; am Ende eines jeden ist ein kurzer Augenblick, in dem ein Druck sitzt. Jeder
+ * Takt ist anders lang (zappeltakt in tun.ts), damit niemand blind mitzählen kann. Wer nie danebenliegt, ist im Mittel nach 4,3 s frei, neun von zehn Malen
+ * nach 3,7 bis 5 s: So lange hat das Alien Zeit. Aus fast jeder Ecke des Hauses schafft es die Hand damit bis zum Schuhkarton, wenn sie nicht trödelt, aus
+ * dem Garten nicht mehr.
+ */
 export const TRAGEN = {
   /**
-   * Sekunden von einem Mal zum nächsten, und so lange davor sitzt ein Druck schon. Es soll sich nach Strampeln anfühlen: lieber oft und jedes Mal ein kleines
-   * Stück als selten ein großes. Zusammen (`takt` mal `treffer`) dauert es so lange wie der Weg der Hand aus einer Ecke des Hauses bis zum Schuhkarton.
+   * Sekunden von einem Mal zum nächsten, je Takt neu gewürfelt. Es soll sich nach Strampeln anfühlen: lieber oft und jedes Mal ein kleines Stück als selten ein
+   * großes. `anteil`: So oft folgt auf einen gewöhnlichen ein schneller, nie zwei nacheinander; damit ist es ungefähr jeder fünfte. Zwei Takte hintereinander sind
+   * mindestens um `abstand` verschieden lang. Zusammen dauert es im Mittel so lange wie mit lauter Takten von 0,75 s; wer hier etwas ändert, misst das nach
+   * (jagd-zappeln.test.ts).
    */
-  takt: 0.75,
-  fenster: 0.3,
+  takt: { sonst: { von: 0.55, bis: 1.1 }, schnell: { von: 0.4, bis: 0.48, anteil: 0.3 }, abstand: 0.1 },
+  /** So viel vom Takt, an seinem Ende, sitzt ein Druck. Beim schnellsten bleiben 0,16 s: Kürzer träfe es auf einem Handy niemand mehr mit Absicht. */
+  fenster: 0.4,
   /** So oft muss er sitzen. */
   treffer: 6,
-  /** Gleich nach dem Takt zählt ein Druck gar nicht: Er war für den letzten gemeint und verdürbe sonst den nächsten. */
-  zuSpaet: 0.25,
+  /** So viel vom Takt, an seinem Anfang, zählt ein Druck gar nicht: Er war für den letzten gemeint und verdürbe sonst den nächsten. */
+  zuSpaet: 1 / 3,
   /** So lange hält sie höchstens; dann ermüdet sie von allein. */
   hoechstens: 12,
 } as const;

@@ -5,6 +5,7 @@
 import type { Object3D } from 'three';
 
 import { DINGE, DINGMASS, inWand, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { AlienSicht, DingStand, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { FLITZER, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -62,8 +63,8 @@ export class Alienfuehrung {
   }
   private verschwinde(): void { this.ort = null; this.gleiter.neu(); this.hoehe.neu(); }
 
-  /** `gezappelt`: wie weit sich der, den sie trägt, schon losgezappelt hat. */
-  stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number, gezappelt = 0): boolean {
+  /** `gezappelt`: wie weit sich der, den sie trägt, schon losgezappelt hat. `um`: die Zeit, nach der er strampelt (Ablaufbild). */
+  stelle(a: AlienSicht, dinge: readonly DingStand[], zeit: number, hand: Punkt, dt: number, gezappelt = 0, um = zeit): boolean {
     this.uhr += dt;
     this.geistere(hand, dt);
     for (const [id, bis] of this.faellt) if (this.uhr >= bis) this.faellt.delete(id);
@@ -75,7 +76,7 @@ export class Alienfuehrung {
       // Holt sie aus oder packt sie zu, liegt sie im Kern fest. Keinen Augenblick länger: Danach fährt sie dort sofort weiter, und hier gleitet sie hinterher, statt zu warten und dann zu springen.
       const liegt = a.schlag ?? a.anlauf, p = this.gleiter.bild(liegt ?? hand, liegt ? `${liegt.seit}` : '', dt, liegt ? Math.min(HIN.hoechstens, HIN.anteil * liegt.dauer) : undefined);
       this.ort = { x: p.x, y: this.hoehe.bild(liegt ? bildhoehe(liegt) : this.buehne.hoeheUnter(p), dt, STUFE), z: p.z };
-      this.gesten.fuehren(this.ort);
+      this.gesten.fuehren(this.ort, a.traegt ? taktanteil(a.traegt, um) : 0);
     }
     if (soll !== this.ist) this.wechsle(a, dinge, soll, zeit);
     const riss = gezappelt > this.gezappelt && a.traegt !== null;
@@ -143,6 +144,9 @@ export class Alienfuehrung {
     }
   }
 }
+
+/** So viel des Takts, in dem er in der Hand strampelt, ist um diese Zeit schon vorbei, 0 bis 1. */
+export function taktanteil(griff: NonNullable<AlienSicht['traegt']>, um: number): number { const { im, lang } = zappeltakt(griff, um); return im / lang; }
 
 /** Ein Wort je Tätigkeit; ändert es sich, beginnt eine neue Geste. */
 export function gesteAus(a: AlienSicht): string {

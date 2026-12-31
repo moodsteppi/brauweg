@@ -86,7 +86,7 @@ export const durchgang: RegelteilFabrik = () => {
         for (const f of knackt) gehe(k, f, s.nr, !d.hinaus && vorDurchgang(f)?.rueck === true);
       }
       // Fertig, abgelöst oder unterbrochen. Das gilt auch für die Kästchen; kasten.ts war schon dran.
-      for (const f of menschen) if (f.zustand === 'knackt' && f.tutAn?.art !== 'ausgang' && f.tutAn?.art !== 'kasten') f.zustand = 'steht';
+      for (const f of menschen) if (f.zustand === 'knackt' && f.tutAn?.art !== 'ausgang' && f.tutAn?.art !== 'kasten' && f.tutAn?.art !== 'pflanze') f.zustand = 'steht';
       for (const f of menschen) {
         const nr = f.ort === 'haus' && !f.gang && !wirdGefuehrt(f) && imKarton(f) ? laeuftHinein(f, durchgaenge) : null;
         if (nr !== null) gehe(k, f, nr, false);

@@ -9,6 +9,7 @@ import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } fr
 
 import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, RAUMSCHIFF, SCHRANK, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BETT, BETTSTUECKE } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
@@ -88,6 +89,9 @@ const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11), ...HOCHPLATTEN.filter(
 /** Der Kleiderschrank ist innen ein Labyrinth: Seine Wände sind auf der Karte so dick, dass man die Gänge auch auf der kleinen erkennt. */
 const SCHRANKPLAN = MOEBEL.filter((m) => imSchrank(m)).map((m) => ({ ...m, b: Math.max(m.b, 0.45), t: Math.max(m.t, 0.45) }));
 
+/** Unter dem Riesenbett liegt noch eines. Was über einem Eingang hängt, steht nicht darauf, sonst sähe er zu aus; worauf man klettert, ist heller. */
+const BETTPLAN = BETTSTUECKE.filter((s) => s.dicke === s.y && s.y > 0.5).map((s) => ({ ...s, b: Math.max(s.b, 0.45), t: Math.max(s.t, 0.45), hell: s.art === 'buecherstapel' }));
+
 /** Ändert sich nie. */
 const Grundriss = memo(function Grundriss(): ReactNode {
   return (
@@ -100,6 +104,8 @@ const Grundriss = memo(function Grundriss(): ReactNode {
       <g fill={FARBE.tinte} fillOpacity="0.16">{GROSSES.map((m, i) => <Kasten key={i} r={m} />)}</g>
       <rect x={SCHRANK.x0} y={SCHRANK.z0} width={SCHRANK.x1 - SCHRANK.x0} height={SCHRANK.z1 - SCHRANK.z0} fill="#f6dfb6" />
       <g fill="#8a4b33" data-schrank>{SCHRANKPLAN.map((m) => <Kasten key={m.id} r={m} />)}</g>
+      <rect x={BETT.x0} y={BETT.z0} width={BETT.x1 - BETT.x0} height={BETT.z1 - BETT.z0} fill="#f6dfb6" />
+      <g fill="#8a4b33" data-bett>{BETTPLAN.map((s, i) => <g key={i} fillOpacity={s.hell ? 0.45 : 1}><Kasten r={s} /></g>)}</g>
       <g fill={FARBE.tinte}>
         {MAUERN.map((m) => <Kasten key={m.id} r={m} />)}
         {KARTONWAENDE.map((w) => <Kasten key={w.id} r={{ ...w, b: Math.max(w.b, 0.7), t: Math.max(w.t, 0.7) }} />)}

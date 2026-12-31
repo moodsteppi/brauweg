@@ -9,8 +9,9 @@ import { ABLAGEN, AUSGAENGE, DINGE, DOMINO, DOMINOKNALL, KAESTEN, KARTON, STREIC
 import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { zappellaengen } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Aktion, AusgangArt, Ausgangfarbe, Mensch, Punkt, Rolle, Sicht, SkinId, SpielArt, Welt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, AusgangArt, Ausgangfarbe, Mensch, MenschId, Punkt, Rolle, Sicht, SkinId, SpielArt, Welt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { imGarten, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
@@ -52,6 +53,16 @@ function nebenKarton({ x, z }: Punkt, um = NEBEN_KARTON): Punkt {
 const HANDSTART: Punkt = { x: 11, z: 33 }, RUNDEN: Punkt = { x: 25, z: 24.5 }, LIEGT: Punkt = { x: 17.8, z: 41 };
 /** Unter eines davon kriecht er, unter das erste, das noch steht. */
 const UNTERSCHLUPF = [DINGE.find((d) => d.art === 'hocker')!, ...DINGE.filter((d) => d.art === 'tablett' || d.art === 'klorolle' || d.art === 'busch')];
+/** Beim ersten Mal in der Hand sind so viele Takte mindestens so lang (s): genug, um den Ring zu verstehen, bevor einer schnell kommt. */
+const RUHIG = { takte: 3, lang: 0.75 } as const;
+/** Wie lang die Takte werden, hängt allein am Zeitpunkt des Zupackens: Sie packt also ein paar Tausendstel früher zu, wenn die ersten dann ruhig sind. */
+function ruhigerGriff(griff: { id: MenschId; seit: number }): number {
+  for (let i = 0; i < 1000; i++) {
+    const seit = griff.seit - i / 1000, naechster = zappellaengen({ ...griff, seit });
+    if (Array.from({ length: RUHIG.takte }, naechster).every((lang) => lang >= RUHIG.lang)) return seit;
+  }
+  return griff.seit;
+}
 /** Was das Alien am Ende repariert. */
 const PANNE: SpielArt = 'teller';
 
@@ -91,6 +102,8 @@ export class Uebungsrunde {
     this.runde = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: false, ...(skin === undefined ? {} : { skin }) }] });
     // Der Flitzer steht jede Runde woanders: Hier läge er nur im Weg.
     this.runde.welt.flitzer = null;
+    // Post käme mitten in eine Aufgabe und lockte die Hand weg.
+    this.runde.welt.post.wann = [];
     this.sitz = rolle === 'alien' ? 0 : 1;
     this.stelleAuf();
     this.gezeigt = this.gelesen = this.runde.letztesEreignis;
@@ -208,7 +221,7 @@ export class Uebungsrunde {
         ton: 'gross',
         beginn: () => { gehalten = null; },
         fuehre: () => {
-          if (a.traegt) { gehalten ??= nebenKarton(a.hand); this.hand(gehalten); return; }
+          if (a.traegt) { if (!gehalten) { gehalten = nebenKarton(a.hand); a.traegt.seit = ruhigerGriff(a.traegt); } this.hand(gehalten); return; }
           if (gehalten) return;
           // Dorthin, wo er gleich ist: Wer wegläuft, liefe sonst immer gerade noch aus dem Kreis. Und nie über den Schuhkarton, dort fiele er gleich wieder hinein; an seiner Wand reicht der Kreis auch von etwas weiter außen.
           const hin = nebenKarton({ x: m.x + m.vx * VORHALT, z: m.z + m.vz * VORHALT }, ALIEN.griffWeite * 0.7);

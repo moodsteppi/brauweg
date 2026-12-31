@@ -12,8 +12,9 @@ import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
+import { zappellaengen } from '../src/jagd/tun.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
-import { ALIEN, DT, KNACKFELD, MENSCH } from '../src/jagd/werte.js';
+import { ALIEN, DT, KNACKFELD, MENSCH, TRAGEN } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { falscherZugMehr } from './jagd-knack-hilfe.js';
 
@@ -54,6 +55,11 @@ export const takte = (r: Runde, n: number): void => { for (let i = 0; i < n; i++
 /** Alles, was die Runde bisher gemeldet hat, soweit sie es sich noch merkt. */
 export const gemeldet = <A extends Ereignis['art']>(r: Runde, art: A): Extract<Ereignis, { art: A }>[] =>
   (r as unknown as { gemerkt: { ereignis: Ereignis }[] }).gemerkt.map((g) => g.ereignis).filter((e): e is Extract<Ereignis, { art: A }> => e.art === art);
+
+export type Griff = Parameters<typeof zappellaengen>[0];
+/** So viele Sekunden nach dem Zupacken beginnt der Takt mit dieser Nummer, und ab wann sitzt darin ein Druck. */
+export function taktAb(griff: Griff, nr: number): number { const naechster = zappellaengen(griff); let ab = 0; for (let i = 0; i < nr; i++) ab += naechster(); return ab; }
+export const gruenAb = (griff: Griff, nr: number): number => taktAb(griff, nr) * TRAGEN.fenster + taktAb(griff, nr + 1) * (1 - TRAGEN.fenster);
 
 /** Zeigt dorthin: Die Hand kommt von selbst und tut nichts. */
 export const zeige = (r: Runde, { x, z }: Punkt): boolean => r.handeln(r.welt.alien.sitz, { art: 'hand', x, z });

@@ -1,5 +1,6 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
 import { STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { zappellaengen, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Aktion, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -209,22 +210,38 @@ describe('Mensch', () => {
   });
   it('in der Hand gibt es nur einen Knopf: Der Ring läuft auf ihn zu, gedrückt wird mit Finger, E oder Leertaste, und jedes Mal, das saß, füllt ein Stück am Rand', () => {
     const voll = (): number => document.querySelectorAll('.skj-stuecke [data-voll]').length, ring = (): HTMLElement => document.querySelector<HTMLElement>('.skj-zugring')!;
-    zug = { ...HEIL, seit: 0.2, folge: 0, sitzt: false, schon: null };
+    zug = { ...HEIL, seit: 0.2, lang: 0.8, folge: 0, sitzt: false, schon: null };
     zeige('hand');
     expect(document.querySelectorAll('.skj-stuecke circle')).toHaveLength(TRAGEN.treffer); expect(voll()).toBe(0);
     druecke(/Zappeln/); lass(/Zappeln/); taste('KeyE'); taste('Space');
     expect([gezogen, getan, gehuepft]).toEqual([3, [], []]);
-    zug = { ...HEIL, seit: TRAGEN.takt - 0.1, folge: 0, sitzt: true, schon: null }; spaeter();
+    zug = { ...HEIL, seit: 0.7, lang: 0.8, folge: 0, sitzt: true, schon: null }; spaeter();
     expect(knopf(/Zappeln/).hasAttribute('data-sitzt')).toBe(true); expect(ring().style.opacity).toBe('1');
-    zug = { ...HEIL, seit: TRAGEN.takt - 0.05, folge: 1, sitzt: false, schon: 'gut' }; spaeter((s) => { s.menschen.find((m) => m.id === s.ich.mensch)!.zappeln = 1 / TRAGEN.treffer; });
+    zug = { ...HEIL, seit: 0.75, lang: 0.8, folge: 1, sitzt: false, schon: 'gut' }; spaeter((s) => { s.menschen.find((m) => m.id === s.ich.mensch)!.zappeln = 1 / TRAGEN.treffer; });
     // Bis zum nächsten Takt gibt es nichts zu treffen, also auch keinen Ring.
     expect([knopf(/Zappeln/).hasAttribute('data-sitzt'), knopf(/Zappeln/).hasAttribute('data-daneben'), ring().style.opacity, voll()]).toEqual([false, false, '0', 1]);
     const ruf = (): string | null => document.querySelector('.skj-patzer')!.textContent;
     expect(ruf()).toBe('');
-    zug = { ...HEIL, seit: 0.6, folge: 1, sitzt: false, schon: 'daneben', patzer: 1 }; spaeter();
+    zug = { ...HEIL, seit: 0.4, lang: 0.8, folge: 1, sitzt: false, schon: 'daneben', patzer: 1 }; spaeter();
     expect([knopf(/Zappeln/).hasAttribute('data-daneben'), voll(), ruf()]).toEqual([true, 1, 'Zu früh!']);
-    zug = { ...HEIL, seit: 0.1, folge: 1, sitzt: false, schon: null, patzer: 2, spaet: true }; spaeter();
+    zug = { ...HEIL, seit: 0.1, lang: 0.5, folge: 1, sitzt: false, schon: null, patzer: 2, spaet: true }; spaeter();
     expect(ruf()).toBe('Zu spät!');
+  });
+  it('in der Hand ist der Ring in jedem Takt, ob kurz oder lang, genau dann im grünen Streifen, wenn ein Druck im Kern sitzt', () => {
+    const weite = (e: string): number => Number(document.querySelector<HTMLElement>(e)!.style.transform.slice(6, -1)), griff = { id: 0, seit: 61.3 } as const, naechster = zappellaengen(griff), laengen: number[] = [];
+    zug = { ...HEIL, seit: 0, lang: 1, folge: 0, sitzt: false, schon: null }; zeige('hand');
+    const streifen = weite('.skj-zugstreifen');
+    for (let ab: number = griff.seit; laengen.length < 9; ab += laengen.at(-1)!) {
+      const lang = naechster(); laengen.push(lang);
+      for (const teil of [0.05, 0.3, 0.5, 0.59, 0.61, 0.8, 0.99]) {
+        const { im, lang: kern, druck } = zappeltakt(griff, ab + teil * lang), wo = `${lang.toFixed(2)} s, ${teil}`;
+        zug = { ...HEIL, seit: im, lang: kern, folge: 0, sitzt: druck === 'sitzt', schon: null }; spaeter();
+        expect(kern, wo).toBeCloseTo(lang, 9);
+        expect([weite('.skj-zugring') <= streifen, weite('.skj-zugring') >= 1, knopf(/Zappeln/).hasAttribute('data-sitzt')], wo).toEqual([druck === 'sitzt', true, druck === 'sitzt']);
+        expect(weite('.skj-zugstreifen')).toBe(streifen);
+      }
+    }
+    expect(Math.min(...laengen)).toBeLessThan(TRAGEN.takt.schnell.bis); expect(Math.max(...laengen)).toBeGreaterThan(0.9);
   });
   it('geschleudert gibt es nur „Aufstehen“: Jeder Druck mit Finger, E oder Leertaste zählt, der Ring zeigt sofort, wie weit er ist, und beim ersten Mal steht da, was zu tun ist', () => {
     const ring = (): number => Number(document.querySelector<SVGCircleElement>('.skj-drueckring .skj-ring-stand')!.style.strokeDashoffset);

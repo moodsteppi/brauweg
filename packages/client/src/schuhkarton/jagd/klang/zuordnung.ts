@@ -48,6 +48,7 @@ const STOFF: Record<DingArt, readonly [bruch: Klangname, versteck: Klangname]> =
   schuh: ['stoff_platzt', 'versteck_stoff'], stiefel: ['stoff_platzt', 'versteck_stoff'], pantoffel: ['stoff_platzt', 'versteck_stoff'], kissen: ['stoff_platzt', 'versteck_stoff'],
   tasche: ['stoff_platzt', 'versteck_stoff'], socke: ['stoff_platzt', 'versteck_stoff'], muetze: ['stoff_platzt', 'versteck_stoff'],
   tasse: ['tasse_zerspringt', 'versteck_tasse'], topf: ['blech_beult', 'versteck_tasse'],
+  poststapel: ['pappe_reisst', 'versteck_papier'],
 };
 /** Trifft sie vieles auf einmal, klingen davon höchstens so viele Arten: Mehr wäre nur noch Rauschen. */
 const BRUECHE = 2;
@@ -91,6 +92,12 @@ export const ZUORDNUNG: Zuordnung = {
   // Tropfstadt: Erst bimmelt einmal das Glöckchen am Rathaus, dann schlagen sie dazu auf Kronkorken. Was die Hand davon hört, ist der Lärm am Loch.
   stadt: (e) => STADT[e.was],
   dach: (e, u) => (u.rolle === 'alien' && e.mensch !== null ? { stumm: 'Davon hört das Alien nichts.' } : ['knopf_klackt', 'dach_faehrt']),
+  // Ein Platscher, und es raschelt vom Topf bis zum Boden.
+  gegossen: ['schritt_wasser', 'versteck_laub'],
+  blaetter: 'versteck_laub',
+  // Die Klappe scheppert, und Papier rutscht hindurch.
+  post: ['klappe', 'versteck_papier'],
+  postfund: 'werkzeug_blinkt',
   ausbruch: 'ausbruch',
   raschelt: 'versteck_laub',
   entkommen: 'entkommen',

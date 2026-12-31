@@ -10,6 +10,8 @@ import type { Bone } from 'three';
 import { HOCHPLATTEN, INNEN, MAUER, type Moebel, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
+import { fensterbank } from './fensterplatz';
+import { bettoberteil } from './bettdecke';
 import { abteilBei, HOLZ, kasten, kreis, rundeck, type Haus } from './formen';
 import { lose } from './klappern';
 
@@ -119,27 +121,8 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
     });
   },
 
-  /** Ein Berg aus Decke. An der Wand das Kopfende, davor das Kissen, flach genug zum Darüberlaufen. */
-  riesenbett(k, { b, t, y: h }) {
-    const holz: Anstrich = { ...HOLZ, farbe: '#b5794a', gross: 3, linie: 1.4 }, decke: Anstrich = { farbe: '#e3b558', muster: 'flausch', gross: 1.6, linie: 1.4 }, flicken = ['#c2604f', '#f3ead6', '#7fa7b4', '#c2604f', '#7fa7b4', '#f3ead6'];
-    k.quader(b, 1.5, t, holz);
-    k.bei(lage(-0.05, 1.5, -0.05), () => k.quader(b - 0.1, 0.7, t - 0.1, { farbe: FARBE.creme, muster: 'papier', linie: 1 }));
-    for (const [weit, dreh, l] of [[b / 2, R, t], [t / 2, 0, b]] as const) vor(k, weit, dreh, () => {
-      for (const y of [0.34, 1.18]) k.linie([-l / 2, y, 0.01], [l / 2, y, 0.01], 1);
-      // Die Decke hängt in Bögen über die Kante.
-      const n = Math.round(l / 1.5), zipfel: P2[] = [];
-      for (let i = 0; i <= n * 2; i++) zipfel.push([-l / 2 + (i * l) / (2 * n), i % 2 ? 1.02 : 1.3]);
-      k.blatt([...zipfel, [l / 2, 2.7], [-l / 2, 2.7]], { ...decke, farbe: '#d6a548' }, [], 0.07);
-      k.zug(zipfel, FARBE.terrakotta, 4, 0.08);
-    });
-    k.bei(lage(1.4, 0, 0), () => k.polster(rundeck(b - 2.8, t, 0.7, 3), [[1.0, 2.3], [1.0, 2.7], [0.99, h - 0.12], [0.96, h]], decke));
-    // Flicken und Steppnähte.
-    k.bei(amBoden(1.4, h + 0.012, 0), () => {
-      const bx = (b - 2.8) * 0.88, tz = t * 0.88;
-      for (let i = 0; i < 6; i++) { const x = -bx / 2 + ((i % 3) + 0.5) * (bx / 3), y = -tz / 2 + ((i % 2) + 0.5) * (tz / 2); k.blatt(kasten(bx / 3 - 0.5, tz / 2 - 0.6).map(([p, q]): P2 => [p + x, q + y]), { farbe: flicken[i]!, muster: i % 2 ? 'karo' : 'stoff', gross: i % 2 ? 1 : 4, linie: 1.2 }); k.zug(kasten(bx / 3 - 0.8, tz / 2 - 0.9).map(([p, q]): P2 => [p + x, q + y]), FARBE.creme, 2.4, 0.006, true); }
-    });
-    k.bei(lage(-b / 2 + 1.6, 0, 0), () => k.polster(rundeck(2.8, t - 2.4, 0.7), [[0.86, 2.2], [1, 2.75], [0.98, h - 0.1], [0.94, h + 0.02]], { farbe: '#f7f1e2', muster: 'flausch', linie: 1.4 }));
-  },
+  /** Ein Berg aus Decke. An der Wand das Kopfende, davor das Kissen, flach genug zum Darüberlaufen. Was darunter ist, steht in bett.ts; damit das Alien es sieht, bekommt es das Bett durchscheinend. */
+  riesenbett(k, m, _ecken, oben) { k.an(oben, () => bettoberteil(k, m)); },
 
   kopfende(k, { b, t, y: h }) {
     const holz: Anstrich = { ...HOLZ, farbe: '#b5794a', gross: 3, linie: 1.4 };
@@ -272,7 +255,7 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
 };
 
 /** Die Farbe der Platten; das Alien sieht sie durchscheinend (tischglas.ts). */
-export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl: '#7fa7b4', rueckenlehne: '#7fa7b4', tischtuch: '#c2604f', werkbank: '#b58a62', regalbrett: '#c39a6b', rutschbrett: '#dba63c' } as const;
+export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl: '#7fa7b4', rueckenlehne: '#7fa7b4', tischtuch: '#c2604f', werkbank: '#b58a62', regalbrett: '#c39a6b', rutschbrett: '#dba63c', fensterbank: '#e2cfa4', bett: '#e3b558' } as const;
 
 /** Tischplatten, Stuhl und Tischtuch, wie die Menschen sie sehen. Dem Alien verdeckten sie, was darunter läuft: Es bekommt tischglas.ts. */
 export function hochplatten(h: Haus): void {
@@ -315,6 +298,7 @@ export function hochplatten(h: Haus): void {
           k.quader(b, dicke, t, { farbe: PLATTENFARBE.rutschbrett, muster: 'tischholz', linie: 1.4 });
           k.bei(amBoden(0, dicke + 0.012, 0, Math.PI), () => { for (const y of [-0.45, 0, 0.45]) k.zug([[-0.4, y - 0.2], [0, y + 0.06], [0.4, y - 0.2]], FARBE.creme, 8, 0); });
           break;
+        case 'fensterbank': fensterbank(k, p); break;
         case 'couchtisch': k.quader(b, dicke, t, { farbe: PLATTENFARBE.couchtisch, muster: 'tischholz', linie: 1.5 }); break;
         case 'esstisch':
           k.quader(b, dicke, t, { farbe: PLATTENFARBE.esstisch, muster: 'tischholz', linie: 1.5 });

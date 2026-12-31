@@ -73,7 +73,8 @@ const fernste = (l: readonly Vector3[], ort: { x: number; z: number }): number =
 describe('Das Haus', () => {
   // Rund 16.000 davon sind die Bäume im Garten, 6000 die drei Sabotage-Maschinen, gut 6000 die vier Arten von Gängen unter dem Boden samt ihren Eingängen.
   // Die Garage mit Raumschiff, Treppe und Spuren an den Wänden kostet das Alien rund 45.000, die Menschen dazu noch Wände bis oben, Eckspinnen, das Dach und die Spuren in den Zimmern. Im Bild ist davon immer nur, was man gerade sieht.
-  it.each([['hoch', 'mensch', 362_000], ['hoch', 'alien', 264_000], ['niedrig', 'mensch', 314_000], ['niedrig', 'alien', 218_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Unter dem Bett liegt ein Labyrinth. Das Alien sieht durch das Bett hindurch, also zählt es auch bei ihm.
+  it.each([['hoch', 'mensch', 362_000], ['hoch', 'alien', 271_000], ['niedrig', 'mensch', 314_000], ['niedrig', 'alien', 223_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
     expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 24 : 26);
@@ -183,7 +184,8 @@ describe('Das Haus', () => {
     for (const z of zimmer) z.update(k);
     // Auch im eigenen Zimmer nur, was im Blickfeld liegt.
     expect(dreiecke(h)).toBeLessThan(vorher * 0.8);
-    expect(zimmer.filter((z) => z.name !== 'garten' && z.children[0]!.visible).map((z) => z.name)).toEqual(['wohnzimmer']);
+    // Durch das Fenster über der Bank sieht man am Rand noch hinaus.
+    expect(zimmer.filter((z) => z.name !== 'garten' && z.name !== 'umgebung' && z.children[0]!.visible).map((z) => z.name)).toEqual(['wohnzimmer']);
     h.entsorgen();
   });
 

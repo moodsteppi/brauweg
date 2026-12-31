@@ -220,6 +220,8 @@ Am selben Kästchen oder Ausgang bekommt niemand dasselbe Spiel zweimal.
 | `schatten` | drei Dinge vor einer Lampe so stellen, dass ihr Schatten die Hand des Alien ergibt, und kurz so lassen | gibt es nicht |
 | `kaefer` | am Bügel feilen, solange der Wachkäfer schnarcht | weitergefeilt: Er wacht auf, ein Teil ist weg |
 
+Ein elftes, `giessen`, gibt es nur an der Pflanze, siehe „Der Fensterplatz“.
+
 Bei jedem Fehler wackelt die Karte und wird rot, darüber steht groß ein Wort („Daneben!“, „Berührt!“, `RUF` in `Knackspiel.tsx`), auf ihr der Satz, woran es lag.
 
 - **Jedes Spiel hat seine eigene Bewegung**, keine kommt zweimal vor: Zeitpunkt treffen, rubbeln, Reihenfolge sehen, führen, suchen, merken,
@@ -273,6 +275,25 @@ Er steht offen und ist innen ein **Labyrinth** (`SCHRANK` in `arena.ts`): 10,5 �
   Gänge, aber wer darin ist, zeigt ihm der Server erst, wenn die Hand auf 2,4 m heran ist. Der Fangkreis geht durch die Wäsche, die Faust wirft auch dort alle um, und beim Horchen gilt, was überall gilt:
   Wer sich bewegt oder am Kästchen arbeitet, ist zu hören. Sicher ist man also nur, solange es nicht nachsieht, und am Kästchen nicht einmal das.
 - Auf der Karte ist er mit seinen Gängen eingezeichnet.
+
+### Unter dem Bett
+
+Unter dem Riesenbett im Schlafzimmer liegt das zweite und größere **Labyrinth** (`BETT` in `jagd/bett.ts`): 11,3 × 11 m, sechs mal sechs Fächer von 1,5 m. Seine Wände sind Bücherreihen, Umzugskisten und altes Gerät vom
+Alien (Bildschirm, Boxen, Platinen, Kabelrollen und mittendrin ein Rechner, so groß wie ein Schuppen). Der Grundriss steht als Zeichnung in der Datei; `ausPlan` in `irrgang.ts` macht daraus Wände, und auch der Kleiderschrank
+misst seine Fächer damit (`gitter`). Wo für beide dasselbe gilt (Kamera, Licht, langsame Hand, Deckung), fragt der Code `imIrrgang` statt nach einem von ihnen.
+
+- **Drei Zugänge**, ohne Knopf: vorn in der Mitte ist der Saum der Decke hochgeklammert, vorn rechts ist sie bis auf das Bett zurückgeschlagen, und am Fußende hängt sie über einem dritten. Vor allen dreien liegt ein Schein auf dem
+  Boden. Drinnen kommt man zu Fuß von jedem zu jedem, es gibt mehrere Wege und drei Sackgassen.
+- **Klettern kürzt ab.** Zwei Bücherstapel (1,3 m) tragen ein quer liegendes Buch: Oben geht es über den Gang hinweg, unten läuft man darunter hindurch. Zu den Stapeln führt je eine flache Stufe. Rechts sperrt ein Stapel von 0,8 m
+  den Gang nur für den, der nicht springt. Alles andere ist 1,9 m hoch und glatt.
+- **Ein Platz für ein Kästchen** (Nummer 12) ist ganz hinten in der Ecke. Wie bei jedem Platz entscheidet die Runde, ob dort eines steht. Bots laufen dafür hinein und wieder hinaus.
+- **Es ist dunkel.** Hell sind nur die Lämpchen am Gerät, vier am Kabel, die Eingänge und ein paar Streifen durch die Ritzen (`jagd/bettlicht.ts` im Client). Figuren bleiben hell. Ein Licht der Szene ist das nicht, es wird je Bildpunkt
+  gerechnet und kostet nur unter dem Bett etwas.
+- **Für das Alien** gilt, was im Kleiderschrank gilt: Die Hand kommt darin nur mit 42 % voran, und wen sie sucht, zeigt der Server erst ab 2,4 m. Will sie
+  nur daran vorbei, zieht sie ungebremst über das Bett hinweg. Das Bett selbst sieht es durchscheinend wie eine Tischplatte (`tischglas.ts`), darunter die
+  Gänge. Wer oben auf dem Bett ist, ist wie bisher zu sehen und zu greifen.
+- Von außen klettert man an der Decke hinauf auf das Bett, außer über den Eingängen und hinter dem Nachttisch. Der Flitzer kommt nicht darunter.
+- Verloren und vergessen: ein einzelner Socken, eine Murmel, Staubmäuse und ein Tagebuch in Alien-Schrift, in das es sich mit einem kleinen Menschen an der Hand gemalt hat.
 
 ### Deckung
 
@@ -404,6 +425,31 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
   niemanden, der ihm verborgen ist. Was das Alien hört, entscheidet weiter allein der Kern, für die ganze Matte.
 - Eine Szene ist immer kürzer als die Pause des Kerns (`KRACHARTEN`): Bis es wieder losgehen kann, liegt alles, wo es hingehört.
 
+### Der Fensterplatz
+
+Westwand vom Wohnzimmer, z 31 bis 38 (`jagd/fensterplatz.ts`): ein großes Fenster mit Vorhängen, darunter eine breite Fensterbank (3,6 m hoch) mit drei Blumentöpfen, klein, mittel und groß, und einer Gießkanne. Durch die Scheibe
+sieht man hinaus, hinaus kommt man nicht: Das Fenster, das ein Ausgang ist, bleibt das in der Küche.
+
+- **Die Pflanze im großen Topf lässt die Blätter hängen, bis jemand sie gießt.** Vorher führt nur der mühsame Weg hinauf: Garnrolle, umgedrehter Topf, Fensterbank, drei Sprünge ohne Deckung.
+- **Gießen** (`jagd/pflanze.ts`) geht nur von oben, neben Kanne oder großem Topf, mit dem einen Knopf („Gießen“). Dann kommt ein Knackspiel, das es an keinem Schloss gibt (`knack/giessen.ts`, Zahlen `GIESSEN`): Halten kippt die
+  Kanne, und das Wasser im Topf soll im grünen Streifen bleiben, zusammen 2,4 s lang. Die Pflanze trinkt abwechselnd kleine und große Schlucke, also muss man nachfüllen; ist der Topf voll, läuft er über, und das kostet eine Sekunde.
+  Geübt dauert es vier bis fünf Sekunden, blindes Halten führt nie zum Ziel. Wer dabei ist, ist beim Horchen zu hören wie beim Knacken.
+- **Danach wächst sie** (2,6 s), und eine Ranke hängt bis zum Boden. Daran klettert man wie an jedem Möbel, nur viel schneller als über die Töpfe. Fest wird sie erst, wenn dort niemand mehr im Weg steht. So bleibt sie bis zum
+  Ende der Runde.
+- **Oben zwischen den Blättern** (`BLATTWERK`) sieht einen das Alien nicht, mit derselben Frist wie bei jedem Versteck. Es kann hineingreifen: Dann ist es kein Fehlgriff, sondern die Blätter schlagen für 2,6 s zum Stiel hoch, und wer darin
+  sitzt, steht so lange frei da und ist zu fangen (`schuettle` in `pflanze.ts`). Computergegner als Alien schauen auf ihrer Runde auch dort nach; Menschen, die der Computer spielt, gießen nicht.
+
+### Die Post
+
+In der Haustür ist ein **Briefschlitz** (`jagd/briefschlitz.ts`, `jagd/post.ts`), hoch im rechten Flügel über der Katzenklappe. Ein- bis zweimal je Runde klappert er, und sechs Briefe für das Alien rutschen einzeln hindurch auf die
+Fußmatte: die erste Lieferung 55 bis 125 s nach dem Anpfiff, in jeder zweiten Runde 65 bis 115 s später noch eine. Zeit und Inhalt lost der Zufall der Runde aus.
+
+- **Das Klappern ist Krach** an dieser Stelle: Das Alien hört es wie einen Krachmacher, also die Richtung und sonst nichts, und kann darauf hereinfallen. Repariert es gerade oder dröhnt der Fernseher, hört es auch das nicht.
+- **Der Stapel ist danach ein Versteck** (`poststapel`, Dinge 86 und 87): zwei Plätze, einer je Lieferung. Leicht wie eine Zeitung, die Hand weht ihn also weg. Bis die Briefe liegen, hat das Ding die Lage `fehlt`: Niemand sieht es,
+  niemand stößt daran, und sein Platz bleibt frei.
+- **In sechs von zehn Runden steckt ein Werkzeug darin.** Es kommt keines dazu und keines fehlt: Ein Werkzeug, das noch niemand entdeckt hat, zieht von seiner Ablage auf die Matte um (`FUNDPLATZ`), nie vor den Augen des Alien. Ist
+  schon jedes entdeckt, sind es nur Briefe. Dass eines da ist, erfahren die Menschen sofort, das Alien erst, wenn es hinsieht.
+
 ### Der Flitzer
 
 Ein gelbes Spielzeugauto, mit dem Menschen durchs Haus fahren (`jagd/flitzer.ts`, Zahlen `FLITZER`). **Es steht in jeder Runde irgendwo anders** auf freiem Boden, nie an einem Loch, einem Kästchen,
@@ -476,13 +522,21 @@ einer Sabotage-Stelle, einem Ausgang oder dicht am Schuhkarton.
     und springt die Uhr des Geräts einmal zurück, zählen seine Drücke weiter.
   - **Was man sieht**: Der Ring um den Knopf füllt sich mit jedem Druck, der Knopf zuckt, und die Figur stemmt sich ein Stück hoch; lässt man nach, sackt sie zurück; ist alles gespart, bleibt sie oben, bis sie steht. Das sehen auch alle anderen, denn die Figur liest es
     allein daran ab, dass die Restzeit ruckweise fällt (`Aufrappeln` in `modelle/mensch/aufprall.ts`), und die Sterne um den Kopf werden entsprechend schneller weniger.
-  - Computergegner drücken so sicher, wie sie zappeln (`zappelt` in `bots/werte.ts`): leicht liegen sie rund 5,6 s, mittel 5,2 s, schwer 4,6 s.
+  - Computergegner treffen je nach Stärke 45, 65 oder 90 % der Drücke (`rappelt` in `bots/werte.ts`): leicht liegen sie rund 5,6 s, mittel 5,2 s, schwer 4,6 s.
   - Zum Ansehen: `runde.html?lage=wurf&tippt=5`, mit `rolle=alien` aus seiner Sicht, ohne `tippt` bleibt er die vollen 7 s liegen.
 - **Zerstörung.** Was die Faust direkt trifft (bis 1,1 m daneben), geht kaputt und bleibt es bis zum Ende der Runde: jedes Ding, in dem man sich verstecken kann. Im Boden bleibt eine Delle mit Rissen.
   Möbel und Schuhkarton halten.
 - **Die Hand** schafft 9,4 m/s, knapp doppelt so viel wie ein Mensch. Schneller (bis 28.12.2026 waren es 13, bis 30.12.2026 10,4) war sie in einem Zimmer überall zugleich.
-- **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`): Alle 0,75 s wird der Knopf
-  für 0,3 s grün, und jeder Druck darin zählt. **Sechs Treffer machen frei**, früher als nach gut 4 s geht es also nie (bis 30.12.2026 vier Treffer im Takt von 1,5 s, das fühlte sich nach Warten an statt nach Strampeln). In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Derselbe Ring wie beim Klettern zieht sich um den Knopf zusammen. Von den Ecken des Hauses
+- **Tragen und zappeln.** Wer in der Hand hängt, wird zum Schuhkarton gebracht, höchstens 12 s lang; dann wird die Hand von allein müde. Freizappeln geht im Takt (`TRAGEN`), und **jeder Takt ist
+  anders lang**: 0,55 bis 1,1 s, dazwischen etwa jeder fünfte schnell, 0,4 bis 0,48 s. Die letzten 40 % eines Taktes ist der Knopf grün, und ein Druck darin zählt. In einem schnellen Takt wird es also früher und kürzer grün, aber nie unter 0,16 s.
+  **Sechs Treffer machen frei**; wer keinen Takt danebenliegt, ist im Mittel nach 4,3 s frei, neun von zehn Malen nach 3,7 bis 5 s.
+  - **Warum ungleich:** Bis 31.12.2026 wurde der Knopf genau alle 0,75 s grün, und nach zwei Takten konnte man blind weitertippen (davor vier Treffer im Takt von 1,5 s, das fühlte sich nach Warten an). Die Zahlen sind so gewählt, dass es im Mittel gleich lang dauert.
+    Der erste Takt ist nie schnell, zwei schnelle folgen nie aufeinander, und zwei Takte hintereinander sind immer mindestens 0,1 s verschieden. Klettern, Leiter und Aufrappeln bleiben gleichmäßig.
+  - **Eine Rechnung für alle:** Die Längen folgen allein aus der Figur und dem Augenblick, in dem sie gepackt wurde (`zappellaengen` in `jagd/tun.ts`). Server, Gerät und Zuschauer kommen so auf denselben Takt, und in der Sicht steht nichts Neues.
+  - **Man sieht es kommen:** Die Figur zieht sich zusammen, solange der Knopf noch nicht grün ist, und streckt sich mit einem Ruck, sobald er es wird, im schnellen Takt entsprechend schneller (`modelle/strampeln.ts`). Die Hand des Alien gibt dabei nach.
+  - **Computergegner treffen nicht immer** (`zappelt` in `bots/werte.ts`): mittel rund 85 % der langen Takte und 55 % der schnellen; daneben drücken sie mal zu früh, mal zu spät. In der Übung sind die ersten drei Takte ruhig.
+
+  In jedem Takt zählt nur ein Druck, wildes Tippen bringt nichts. Derselbe Ring wie beim Klettern zieht sich um den Knopf zusammen. Von den Ecken des Hauses
   bis zum Schuhkarton braucht die Hand 3 bis 6 s, aus dem Garten bis 9 s: Aus drei Vierteln des Hauses schafft sie es auch gegen den, der keinen Takt danebenliegt; aus den hinteren Ecken oder wenn das Alien trödelt, kommt so einer frei.
   **Ging es daneben**, steht beim Zappeln, Klettern und auf der Leiter groß „Zu früh!“ oder „Zu spät!“ über dem Knopf (`Zug.patzer`, `Knoepfe.tsx`). Derselbe Ruf steht in
   jedem Knackspiel und jedem Minispiel, in dem etwas danebengehen kann (`oberflaeche/Patzer.tsx`): ein Wort, dazu wackelt es und brummt kurz.
@@ -671,6 +725,7 @@ cd packages/client && npx vitest run src/schuhkarton
 packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne Browser; Zufall nur aus dem Startwert
   runde.ts  typen.ts  werte.ts  arena.ts      Reihenfolge, Vertrag, Zahlen, Maße
   skins.ts                                    die Figuren und wer welche bekommt
+  irrgang.ts  bett.ts                         aus einer Zeichnung werden Wände (Kleiderschrank und Bett); das Labyrinth unter dem Riesenbett
   sicht.ts  protokoll.ts  sichtpost.ts        was hinausgeht, was hereindarf, wie es verschickt wird
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
@@ -688,6 +743,8 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   badezimmer.ts  badmoebel.ts                 Grundriss vom Bad und was darin fest steht
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
   flitzer.ts                                  das Auto: einsteigen, heben, werfen, ausrollen; wie es fährt, steht in bewegung.ts
+  fensterplatz.ts  pflanze.ts                 Fensterbank, Töpfe und Ranke in Zahlen; gießen, wachsen, das Versteck zwischen den Blättern
+  briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
   spiele/  bots/                              vierzehn Minispiele des Alien, zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
@@ -705,9 +762,9 @@ packages/client/src/schuhkarton
   jagd/anflug.ts                  der Flug zu dem, was das Alien repariert, und zurück; nur Rechnung
   jagd/werkfeld/                  das Kaputte als Modell an seiner Station: lage.ts sagt, wo es steht und wohin der Finger zeigt, modell.ts baut, werkbild.ts legt es über das Haus, je Spiel eine Datei
   jagd/zuschauerkamera.ts         Übersicht, freier Flug und Folgen für alle, die nicht mehr mitspielen; nur Rechnung
-  jagd/freiblick.ts               was wegfällt oder dunkel ist: Wände vor der Figur, alles außerhalb des Lichts
+  jagd/freiblick.ts               was wegfällt oder dunkel ist: Wände vor der Figur, alles außerhalb des Lichts; dazu bettlicht.ts, das Licht unter dem Bett
   jagd/schlupf.ts                 wie es aussieht, wenn jemand ins Versteck schlüpft: Haltung, Höhe, was das Ding dabei tut
-  jagd/modelle/haus.ts            das Haus aus den Listen des Kerns; zimmer.ts, riesenmoebel.ts, moebelbau.ts, schrank.ts (der Kleiderschrank mit dem Labyrinth), tischglas.ts, karton.ts, garten.ts, ausgaenge.ts und schloesser.ts gehören dazu
+  jagd/modelle/haus.ts            das Haus aus den Listen des Kerns; zimmer.ts, riesenmoebel.ts, moebelbau.ts, schrank.ts (der Kleiderschrank mit dem Labyrinth), bett.ts und bettdecke.ts (das Labyrinth unter dem Bett und was darauf liegt), tischglas.ts, karton.ts, garten.ts, ausgaenge.ts und schloesser.ts gehören dazu
   jagd/modelle/gruenzeug.ts, gras.ts, jagd/laub.ts   dicke Hecken mit ihrem Gang und Büsche; das hohe Gras, das sich biegt; was sich regt, wenn jemand hindurchläuft
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
@@ -726,6 +783,7 @@ packages/client/src/schuhkarton
   jagd/modelle/badezimmer.ts      Wände, Mosaik und Fenster vom Bad; badtuer.ts, wannenbau.ts, badmoebel.ts gehören dazu, badleben.ts bewegt, was sich rührt
   jagd/modelle/wannenleben.ts, badwasser.ts, schaumhaube.ts   Boote, Strahl und Pfütze; das Wasser selbst; der Schaum auf dem Kopf
   jagd/modelle/spiegel.ts, kloausgang.ts   das Spiegelbild über dem Waschbecken; der Ausgang durch das Klo samt Rohr im Garten
+  jagd/modelle/fensterplatz.ts, post.ts   Fenster, Fensterbank, Töpfe und die Pflanze, die wächst; Schlitz, Briefe im Fall, Stapel und Umschlag
   jagd/modelle/flitzer.ts, jagd/flitzerfuehrung.ts   das Auto samt Rädern, Federn und Überschlag; woran es im Bild gerade hängt: am Fahrer, an der Hand oder an nichts
   jagd/modelle/haustierglas.ts, glaslage.ts   die Einmachgläser auf dem Couchtisch; was darin wann geschieht und klingt
   jagd/modelle/sabotage/          Aufziehauto, Dominosteine, Riesenlaser, Fernseher, Motor: ablauf.ts rechnet, wo was wann ist, der Rest baut es
@@ -742,7 +800,7 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
   jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
-  jagd/knackspiel/                die fünfzehn Knackspiele als Karte über dem Bild
+  jagd/knackspiel/                die fünfzehn Knackspiele und das Gießen als Karte über dem Bild
   jagd/klang/rezepte.ts           jeder Klang der Fangjagd: Name, Stufe, Reichweite und die gerechnete Fassung; schritte.ts, bildklaenge.ts, krachklaenge.ts und filmklaenge.ts gehören dazu
   jagd/klang/echt.ts, spur.ts, aufnahmen.ts   welche Klänge aus echten Aufnahmen kommen, das Laden der Tonspur, was wo darin liegt (erzeugt)
   jagd/klang/untergrund.ts, bildklang.ts, bildtakt.ts   worauf jemand steht; was das Bild klingen lässt; was auf das Bild wartet
@@ -782,6 +840,14 @@ Im Kopf jeder Datei steht, welche Aktionen sie nimmt, was sie schreibt und was s
 - Das Wegenetz der Bots (`netz()` in `jagd/bots/gemeinsam.ts`) kostet gut eine Sekunde Rechenzeit, einmal je Programm. Der Server rechnet es gleich nach dem Start in
   Stücken von meist unter einer Millisekunde (`netzWeiter()`), sonst stünden zu Beginn der ersten Runde alle Spiele still. Wer das Grundstück vergrößert, misst das nach.
 - Bots sehen nur, was ein Gerät auf ihrem Sitz sähe. Ihre Zahlen (`jagd/bots/werte.ts`) sind keine Spielregeln.
+- **Jeder Bot hat sein eigenes Wesen** (`jagd/bots/wesen.ts`, Spannen in `WESEN` in `bots/werte.ts`), gezogen zu Beginn der Runde aus deren Zufall. Bis 31.12.2026 spielten alle gleich, und nach einer Runde kannte man sie.
+  Null ist die Stärkestufe, wie sie dasteht; das Wesen kommt obendrauf. Gezogen wird eher deutlich als halb und halb.
+  - **Menschen:** *Geschick* (knackt bis 2,6-mal so schnell oder so langsam, mit entsprechend weniger oder mehr Fehlern; der Geschickte geht zuerst an die Kästchen, der andere sucht lieber Werkzeug),
+    *Mut* (wie nah am Licht er weiterarbeitet, wie bald er aus dem Versteck kommt), *Neugier* (geradewegs zum nächsten Kästchen, oder Umwege, Streiche, Klavier und Quietscheenten)
+    und *Teamgeist* (setzt sich dazu, wo schon jemand knackt, oder geht woandershin).
+  - **Aus dem Schuhkarton** nimmt er mal die Leiter (EASY), mal den Sprungweg (HARD), jedes Mal neu gewürfelt: im Schnitt halb und halb, der Geschickte und Mutige springt öfter. Ist er nach 12 s noch drin, ist ihm jeder Weg recht.
+    Vorher sprangen sie fast immer, weil es der schnellere Weg ist.
+  - **Aliens** unterscheiden sich weniger: wie oft sie horchen, wie lange sie an jemandem dranbleiben, wie genau und schnell sie zupacken. Ihre Minispiele bleiben davon unberührt.
 
 ### Was verborgen bleibt
 
@@ -827,7 +893,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 33, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 35, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |

@@ -342,7 +342,10 @@ describe('Verstecke', () => {
 
   it('wer darin oder darunter sitzt, ist sicher: Der Griff gilt dem Ding. Wer obendrauf steht, ist es nicht', () => {
     for (const d of DINGE) {
-      const r = rundeMitAlien(1), f = verstecke(r, 0, d);
+      const r = rundeMitAlien(1);
+      // Der Stapel vor der Haustür liegt erst da, wenn Post kam.
+      r.welt.dinge[d.nr]!.lage = 'steht';
+      const f = verstecke(r, 0, d);
       tippe(r, d);
       warte(r);
       assert.deepEqual([r.welt.alien.traegt, r.welt.dinge[d.nr]!.lage === 'steht'], [null, false], `${d.nr} ${d.art}`);

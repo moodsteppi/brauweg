@@ -10,7 +10,8 @@ import { DT, MENSCH, SCHLUPF, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, fehlerhaft, gemeldet, greife, handUeber, rundeMitAlien, takte } from './jagd-hilfe.js';
 
-const dinge = (): DingStand[] => rundeMitAlien(1).welt.dinge.map((d) => ({ ...d }));
+/** Alle Dinge an ihrem Platz, auch die Briefe, die sonst erst mit der Post kommen. */
+const dinge = (): DingStand[] => rundeMitAlien(1).welt.dinge.map((d) => ({ ...d, lage: 'steht' }));
 const erstes = (art: DingArt): number => DINGE.find((d) => d.art === art)!.nr;
 const LANG = Math.round(SCHLUPF.dauer / DT);
 
