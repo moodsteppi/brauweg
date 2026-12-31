@@ -418,8 +418,8 @@ const RUHE_OBEN = 0.2, RUHE_UNTEN = 0.5;
 const HALB = Math.tan((ALIEN_OEFFNUNG * Math.PI) / 360);
 /** Weiter weg steht sie auch in der Übersicht nicht; hochkant geht dafür das Bild etwas weiter auf. */
 const WEITWEG = 130;
-/** Hochkant schaut die Übersicht steiler hinab: So wird das Haus im hohen Bild größer, und über dem Garten steht kein leerer Himmel. */
-const STEIL = 1.28;
+/** Hochkant schaut die Übersicht steiler hinab: So wird das Haus im hohen Bild größer, und über dem Garten steht kein leerer Himmel. Noch steiler stünde sie vor der Hecke des Wildgartens, und der Flug dorthin begänne hinter ihrem Rücken. */
+const STEIL = 1.24;
 const MITTE = { x: (WILDGARTEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + WILDGARTEN.z1) / 2 } as const;
 /** Darauf schaut die Übersicht, und so viel Luft bleibt ringsum. */
 const UEBERSICHT_Z = MITTE.z + 1.1, RAND = 1.03;
