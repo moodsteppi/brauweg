@@ -268,13 +268,13 @@ export class Figuren {
   entsorgen(): void { this.hauben.entsorgen(); }
 
   /** Stellt sie genau so hin, ohne dass die Regeln etwas davon wissen. Neigen und Rollen gehen um die Hüfte. */
-  private setze(f: Figur, { x, y, z, gier, neigt = 0, haltung, tempo }: NonNullable<Fluchtbild['figur']>, sitz: Matrix4 | null, dt: number): void {
+  private setze(f: Figur, { x, y, z, gier, neigt = 0, rollt = 0, haltung, tempo }: NonNullable<Fluchtbild['figur']>, sitz: Matrix4 | null, dt: number): void {
     const { gruppe } = f.modell;
     Object.assign(f, VERGESSEN);
     gruppe.scale.setScalar(1);
     if (sitz) sitz.decompose(gruppe.position, gruppe.quaternion, this.p);
     else {
-      gruppe.rotation.set(neigt, gier, 0, 'YXZ');
+      gruppe.rotation.set(neigt, gier, rollt, 'YXZ');
       gruppe.position.set(0, HUEFTE, 0).applyQuaternion(gruppe.quaternion).negate();
       gruppe.position.add(this.p.set(x, y + HUEFTE, z));
       // `order` zu setzen ließe die Winkel stehen und kippte jede geneigte Figur zur falschen Seite; `reorder` behält die Lage.

@@ -935,9 +935,9 @@ export type EreignisInhalt =
   /** Nur für das Alien und ohne Ort: Irgendwo ging am Schloss etwas schief. Ein guter Augenblick zum Horchen. */
   | { art: 'scheppern' }
   /** Jemand hat eben die Hauswand hinter sich gelassen. Das hört jeder, je Ausbruch einmal. */
-  | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number } & Punkt3)
+  | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number; mitMomo?: true } & Punkt3)
   /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun. Kleiner: auf der Kreatur aus dieser Öffnung (rittausgangVon in ritt.ts). */
-  | { art: 'entkommen'; mensch: MenschId; tor: number }
+  | { art: 'entkommen'; mensch: MenschId; tor: number; /** Auf dem Rücken der Kreatur. */ mitMomo?: true }
   /** Die Hakenkanone hat geschossen; der Ort ist der Einschlag an der Decke. Trifft sie, hängt dort ab jetzt das Seil. `gummi`: am Rolltor, auf den Kaugummi. */
   | ({ art: 'haken'; mensch: MenschId; trifft: boolean; gummi?: true } & Punkt3)
   /** Der Haken hat den Kaugummi im Loch getroffen, und er platzt: Der Weg durch die Luft ist wieder frei. */

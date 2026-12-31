@@ -13,8 +13,8 @@ import { TIERFARBE } from '../../farben';
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { kreis } from './formen';
 
-/** `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
-export type Haltung = 'steht' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
+/** `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. `gleitet`: im Film, ruhig in der Luft. */
+export type Haltung = 'steht' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt' | 'gleitet';
 export interface Pose extends Punkt3 {
   winkel: number;
   haltung: Haltung;
@@ -26,6 +26,13 @@ export interface Pose extends Punkt3 {
   schaut: Punkt3 | null;
   /** So hoch liegt, was unter ihr ist; `null`: kein Schatten. */
   boden: number | null;
+  /** Nur im Film (flucht/momo.ts): Nase nach unten und zur Seite gekippt, um ihre Füße. */
+  neigt?: number;
+  rollt?: number;
+  /** Nur im Film: Flügel so weit aufgespannt (0 bis 1) und so weit gehoben (Bogenmaß). */
+  schwingen?: { auf: number; schlag: number };
+  /** Nur im Film: So weit sind die Ohren nach hinten gezogen, 0 bis 1. Daran hält sich, wer auf ihr sitzt. */
+  ohren?: number;
 }
 
 /** Ein wenig kleiner als ein Mensch, die Ohren mitgezählt. */
@@ -110,6 +117,8 @@ const klemme = (w: number, g: number): number => Math.max(-g, Math.min(g, w));
 const kurz = (w: number): number => Math.atan2(Math.sin(w), Math.cos(w));
 /** Wie der Zufall, aber für dieselbe Zeit immer dasselbe. */
 const wuerfel = (n: number): number => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+/** So viel länger werden die Flügel, wenn sie zu zweit fliegt: Mit den kleinen glaubte es ihr niemand. */
+const SPANNWEITE = 1.9;
 const WEG = new Matrix4().makeScale(0, 0, 0);
 /** So weit greift ein Schritt aus (Meter), so weit schwingt ein Bein dabei, und so hoch hebt es ab (Bogenmaß). */
 const SCHRITT = { weit: 0.72, schwingt: 0.42, hebt: 0.5 } as const;
@@ -127,7 +136,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
   const alle = [schatten, rumpf, hinten, ...seiten.flatMap((e) => [e.auge, e.iris, e.lid, e.ohr, e.fluegel]), ...beine.map((b) => b.bone)];
 
   let uhr = 0, schritt = 0, hoehe = STAND, winkel = 0, kippt = 0, ohren = 0, lider = 1, gross = 1, blickQuer = 0, blickHoch = 0, schwingt = 0, haengt = 0;
-  const ort = new Vector3(), dreh = new Quaternion(), mass = new Vector3(), m = new Matrix4(), leibOrt = new Matrix4();
+  const ort = new Vector3(), dreh = new Quaternion(), gekippt = new Quaternion(), mass = new Vector3(), m = new Matrix4(), leibOrt = new Matrix4();
   const setze = (b: Bone, l: Matrix4, eltern: Matrix4 = rumpf.matrix): void => { b.matrix.copy(eltern).multiply(l); b.matrixWorldNeedsUpdate = true; };
 
   return {
@@ -136,7 +145,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       if (!p) { for (const b of alle) { b.matrix.copy(WEG); b.matrixWorldNeedsUpdate = true; } return; }
       uhr += dt;
       if (sofort) { winkel = p.winkel; hoehe = STAND; haengt = p.haltung === 'haengt' ? 1 : 0; }
-      const { haltung } = p, laeuft = haltung === 'steht' && p.tempo > 0.2, liegt = haltung === 'liegt', inDerLuft = haltung === 'fliegt' || haltung === 'zappelt' || haltung === 'schwebt';
+      const { haltung } = p, laeuft = haltung === 'steht' && p.tempo > 0.2, liegt = haltung === 'liegt', inDerLuft = haltung === 'fliegt' || haltung === 'zappelt' || haltung === 'schwebt' || haltung === 'gleitet';
       winkel += kurz(p.winkel - winkel) * (1 - Math.exp(-11 * dt));
       schritt = (schritt + (p.tempo * dt) / SCHRITT.weit) % 1;
       schwingt = nahe(schwingt, laeuft ? 1 : 0, 10, dt);
@@ -148,10 +157,12 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       kippt = nahe(kippt, p.schreck && laeuft ? 0.16 : liegt ? 0.12 : 0, 8, dt);
       const roll = schwingt * Math.sin(schritt * Math.PI * 2) * 0.05 + zittert * Math.sin(uhr * 19) * 0.3 + Math.PI * haengt, nick = kippt + zittert * Math.sin(uhr * 23.7) * 0.22 + (haltung === 'fliegt' ? -0.2 : 0);
       const zuck = haltung === 'schwebt' ? Math.sin(uhr * 2.3) * 0.12 : 0;
-      dreh.setFromRotationMatrix(lage(0, 0, 0, winkel + zittert * Math.sin(uhr * 11) * 0.35, nick, roll + zuck));
+      dreh.setFromRotationMatrix(lage(0, 0, 0, winkel + zittert * Math.sin(uhr * 11) * 0.35, nick + (p.neigt ?? 0), roll + zuck + (p.rollt ?? 0)));
       // Kopfüber hängt der Kopf so weit unter ihren Füßen, wie er sonst darüber ist.
       const y = p.y + (hoehe + wippt + atmet * 0.008) * GROESSE * (1 - 2 * haengt);
-      rumpf.matrix.compose(ort.set(p.x, y, p.z), dreh, mass.set(1 + atmet * 0.008, 1 - atmet * 0.012, 1).multiplyScalar(GROESSE));
+      ort.set(p.x, y, p.z);
+      if (p.neigt || p.rollt) ort.set(0, y - p.y, 0).applyQuaternion(gekippt.setFromRotationMatrix(lage(0, 0, 0, winkel, p.neigt ?? 0, p.rollt ?? 0))).add(mass.set(p.x, p.y, p.z));
+      rumpf.matrix.compose(ort, dreh, mass.set(1 + atmet * 0.008, 1 - atmet * 0.012, 1).multiplyScalar(GROESSE));
       rumpf.matrixWorldNeedsUpdate = true;
       leibOrt.copy(lage(0, 0.03 + (liegt ? -0.03 : 0) + schwingt * Math.sin(schritt * Math.PI * 2 + 1.2) * 0.025, -0.5, Math.sin(uhr * 1.9) * 0.04 + schwingt * Math.sin(schritt * Math.PI * 2) * 0.09, atmet * 0.03)).multiply(m.makeScale(1 + atmet * 0.02, 1 + atmet * 0.02, 1));
       setze(hinten, leibOrt);
@@ -172,6 +183,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       const offen = Math.min(lider, 1 - blinzelt);
       gross = nahe(gross, p.schreck || haltung === 'zappelt' ? 1.13 : 1, 14, dt);
       ohren = nahe(ohren, p.schreck ? 1 : liegt ? 0.75 : laeuft ? 0.25 : 0, 9, dt);
+      if (p.ohren !== undefined) ohren = p.ohren;
       for (const { s, auge, iris: i, lid: l, ohr: o, fluegel: f } of seiten) {
         setze(auge, lage(s * AUGE.x, AUGE.y, AUGE.z, s * 0.16).multiply(m.makeScale(gross, gross, gross)));
         // Ein klein wenig nach innen: Schauten beide genau geradeaus, sähe es aus, als schiele sie nach außen.
@@ -180,13 +192,14 @@ export function baueKreatur(k: Bastler): Kreaturteile {
         setze(l, lage(0, 0, 0, 0, -2.55 * offen + 0.1), auge.matrix);
         const zuckt = Math.max(0, Math.sin(uhr * 0.9 + s * 1.3) - 0.93) * 4 * Math.sin(uhr * 40);
         setze(o, lage(s * 0.215, 0.28, -0.02, s * (0.18 + ohren * 0.35), -0.05 - ohren * 0.75 + schwingt * Math.sin(schritt * Math.PI * 4) * 0.08, -s * (0.33 + ohren * 0.42 + zuckt * 0.12)));
-        const schlaegt = haltung === 'fliegt' ? Math.sin(uhr * 34) * 0.95 : haltung === 'zappelt' ? Math.sin(uhr * 27 + s) * 0.7 : p.schreck ? Math.sin(uhr * 21) * 0.35 + 0.2 : Math.sin(uhr * 2.1) * 0.06 - (liegt ? 0.5 : 0.12);
+        const schlaegt = p.schwingen ? p.schwingen.schlag : haltung === 'fliegt' ? Math.sin(uhr * 34) * 0.95 : haltung === 'zappelt' ? Math.sin(uhr * 27 + s) * 0.7 : p.schreck ? Math.sin(uhr * 21) * 0.35 + 0.2 : Math.sin(uhr * 2.1) * 0.06 - (liegt ? 0.5 : 0.12);
         setze(f, lage(s * 0.2, 0.13, -0.25, s * 0.45, 0, s * (schlaegt + 0.12)));
+        if (p.schwingen) f.matrix.multiply(m.makeScale(1 + SPANNWEITE * p.schwingen.auf, 1 + SPANNWEITE * 0.8 * p.schwingen.auf, 1));
       }
       for (const { s, w, i, bone } of beine) {
         // Je zwei gegenüberliegende Paare treten zugleich auf, wie bei jeder Spinne.
         const u = (schritt + ((i + (s > 0 ? 1 : 0)) % 2) * 0.5) % 1, wippe = Math.sin(u * Math.PI * 2), hebt = Math.max(0, Math.cos(u * Math.PI * 2));
-        const strampelt = inDerLuft ? Math.sin(uhr * (haltung === 'zappelt' ? 24 : haltung === 'schwebt' ? 5 : 15) + i * 1.7 + s) * (haltung === 'schwebt' ? 0.18 : 0.4) : 0;
+        const strampelt = inDerLuft ? Math.sin(uhr * (haltung === 'zappelt' ? 24 : haltung === 'schwebt' || haltung === 'gleitet' ? 5 : 15) + i * 1.7 + s) * (haltung === 'schwebt' || haltung === 'gleitet' ? 0.18 : 0.4) : 0;
         // Sitzt sie tiefer, stehen die Füße weiter außen; eingerollt zieht sie sie an.
         const spreizt = Math.max(0, (STAND - hoehe) * 1.9) + (liegt ? 0.12 : 0), auf = schwingt * hebt * SCHRITT.hebt + spreizt + (inDerLuft ? 0.25 + strampelt : 0) + zittert * 0.15;
         const richtung = w + schwingt * wippe * SCHRITT.schwingt * (w < R ? 1 : 1) + strampelt * 0.5;

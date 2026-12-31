@@ -12,9 +12,10 @@ import { richtungAus, type Kameralage } from '../../kamera';
 import { filmende, filmlage, FLUCHTFILM } from '../../sabotagefilm';
 import { bodenhoehe } from '../umgebung';
 import { amLagerfeuer, FLUCHTEN, fluchtmarken, type Fluchtbild } from './ablauf';
+import { MOMOWEGE, momoweg } from './momo';
 
 /** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
-const WEGE = [...AUSGAENGE, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }];
+const WEGE = [...AUSGAENGE, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }, ...MOMOWEGE];
 const QUER = 844 / 390, HOCHKANT = 390 / 844, TAKT = 1 / 30;
 /** Oben und unten liegt der schwarze Balken (schuhkarton.css, .sk-film): Dahinter sieht man nichts. */
 const FREI = 1 - 2 * 0.09;

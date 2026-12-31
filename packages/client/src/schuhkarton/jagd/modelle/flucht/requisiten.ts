@@ -1,5 +1,5 @@
 /**
- * Was nur in den Fluchtfilmen vorkommt: die Maus, die Wildgänse, die Pusteblume, der Kleiderbügel an der Leine, das Papierboot, das Stück Seife, das Vogelnest mit den Küken. Wann was wo ist, sagt ablauf.ts.
+ * Was nur in den Fluchtfilmen vorkommt: die Maus, die Wildgänse, die Pusteblume, der Kleiderbügel an der Leine, das Papierboot, das Stück Seife, das Vogelnest mit den Küken, der Mond und die Herzen. Wann was wo ist, sagt ablauf.ts.
  * Alles hängt an einem Skelett und kostet drei Zeichenaufrufe, aber nur, solange ein Film läuft; was gerade nicht gebraucht wird, malt die Grafikkarte nicht.
  */
 import type { Bone } from 'three';
@@ -241,6 +241,17 @@ function schaufel(k: Bastler): void {
   k.schlauch([[-0.17, 0.92, 0], [0.17, 0.92, 0]], 0.05, 6, papp(FARBE.terrakotta, 1.2));
   for (const s of [-1, 1]) k.schlauch([[0, 0.72, 0], [s * 0.16, 0.92, 0]], 0.035, 5, papp(FARBE.terrakotta, 1));
 }
+/** Der volle Mond, eine flache Scheibe mit Hof; vorn ist +z, der Halbmesser ist 1. */
+function mond(k: Bastler): void {
+  k.bei(lage(0, 0, -0.05), () => k.fleck(FLECK.schein, 2.1, 2.1, '#fff0c4', 0.5, 0.5));
+  k.blatt(kreis(1, 40), { farbe: '#fff3cf', linie: 1.6, licht: [0.8, 1] });
+  for (const [x, y, r] of [[-0.42, 0.3, 0.2], [0.35, 0.48, 0.12], [0.5, -0.12, 0.17], [-0.12, -0.46, 0.24], [-0.6, -0.22, 0.09], [0.12, 0.12, 0.08]] as const) k.blatt(kreis(r, 14).map(([a, b]): P2 => [a + x, b + y]), { farbe: '#efdca6', linie: 0.8, licht: [0.7, 0.9] }, [], 0.02);
+}
+/** Ein Herz, von beiden Seiten zu sehen. */
+function herz(k: Bastler): void {
+  const form = Array.from({ length: 22 }, (_, i): P2 => { const w = -(i / 22) * RUND; return [0.016 * 16 * Math.sin(w) ** 3 * 0.6, 0.6 * 0.016 * (13 * Math.cos(w) - 5 * Math.cos(2 * w) - 2 * Math.cos(3 * w) - Math.cos(4 * w))]; }).reverse();
+  k.platte(form, 0.05, { farbe: '#f0647e', linie: 1.4, licht: [0.4, 0.7] }, { farbe: '#f0647e', linie: 1.4, licht: [0.4, 0.7] }, { farbe: '#c8455f', linie: 0 });
+}
 /** Aufgeworfene Erde mit Krümeln und Grasnarbe. */
 function huegel(k: Bastler, z: Zufall, n: number): void {
   const rand = Array.from({ length: n }, () => 0.85 + z() * 0.3), ring = (r: number, y: number): P3[] => rand.map((b, j) => { const w = -(j / n) * RUND; return [Math.cos(w) * r * b, y * b, Math.sin(w) * r * b]; });
@@ -270,6 +281,7 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
   const kueken3 = Array.from({ length: MENGE.kueken }, (_, i) => { const g = neu(`kueken${i}`, 3) as [Bone, Bone, Bone]; k.stueck(() => kueken(k, ...g, KUEKENFELL[i]!, i === 2, n)); return g; });
   eines('boot', () => papierboot(k, fein)); eines('seife', () => seife(k, fein)); for (let i = 0; i < MENGE.blase; i++) eines(`blase${i}`, () => blase(k, n)); eines('schwall', () => schwall(k)); eines('schaufel', () => schaufel(k)); eines('laub', () => laubhaufen(k, z, fein));
   for (let i = 0; i < MENGE.huegel; i++) eines(`huegel${i}`, () => huegel(k, z, fein ? 9 : 7));
+  eines('mond', () => mond(k)); for (let i = 0; i < MENGE.herz; i++) eines(`herz${i}`, () => herz(k));
   // Das hohe Gras: je Fleck ein Gelenk, damit es sich neigen kann.
   const schritt = fein ? 1.15 : 1.5, felder: Halmfeld[] = [];
   for (let x = GRASFELD.x - GRASFELD.b / 2; x <= GRASFELD.x + GRASFELD.b / 2; x += schritt) for (let q = GRASFELD.z - GRASFELD.t / 2; q <= GRASFELD.z + GRASFELD.t / 2; q += schritt) {
