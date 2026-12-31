@@ -5,7 +5,7 @@
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 
 import type { Guete } from '../../modelle/schnittstellen';
-import { JAGDMODELLE, type Alien, type Dingmodell, type Flitzermodell, type Hausmodell, type Menschfigur, type Rohrmodell, type Spurenmodell, type Tunnelmodell, type Wirkungsmodell } from './auswahl';
+import { JAGDMODELLE, type Alien, type Dingmodell, type Flitzermodell, type Hausmodell, type Menschfigur, type Requisiten, type Rohrmodell, type Spurenmodell, type Tunnelmodell, type Wirkungsmodell } from './auswahl';
 
 export class Jagdvorrat {
   haus!: Hausmodell;
@@ -17,6 +17,8 @@ export class Jagdvorrat {
   tunnel!: Tunnelmodell;
   rohre!: Rohrmodell;
   flitzer!: Flitzermodell;
+  /** Was nur in den Fluchtfilmen vorkommt. */
+  requisiten!: Requisiten;
   /** Je Skin eine Figur, auch die, die diesmal niemand trägt: Gebaut wird, bevor alle ausgesucht haben. */
   readonly menschen = new Map<number, Menschfigur>();
   private readonly offen: (() => { entsorgen: () => void })[];
@@ -32,8 +34,9 @@ export class Jagdvorrat {
       ...[0, 1].map((nr) => () => (this.aliens[nr] = JAGDMODELLE.alien({ ...a, nr }))),
       () => (this.wirkung = JAGDMODELLE.wirkung(a)),
       () => (this.tunnel = JAGDMODELLE.tunnel(a)),
-      () => (this.rohre = JAGDMODELLE.rohre()),
+      () => (this.rohre = JAGDMODELLE.rohre(a)),
       () => (this.flitzer = JAGDMODELLE.flitzer(a)),
+      () => (this.requisiten = JAGDMODELLE.requisiten(a)),
       ...SKINS.map((farbe) => () => { const m = JAGDMODELLE.mensch({ ...a, farbe }); this.menschen.set(farbe, m); return m; }),
     ];
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Group, Vector3 } from 'three';
 
 import { GRUND, freieSicht, INNEN, KARTONMITTE, MAUER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Gangart } from './gangart';
@@ -59,6 +59,23 @@ describe('Der Weg des Körpers', () => {
       for (const [x, z] of weg) am(k, { x, z }, 3);
       const [x, z] = weg.at(-1)!;
       expect(Math.hypot(k.x - x, k.z - z), `${x}/${z} von ${k.x.toFixed(1)}/${k.z.toFixed(1)}`).toBeLessThan(9);
+    }
+  });
+
+  it('geht durch seine Tür in die Garage, gleichmäßig die Treppe hinunter, und ebenso wieder hinauf', () => {
+    // Aus der Küche selbst ist es um Tisch und Türrahmen herum weit, da schwebt es wie überall geradeaus. Hier steht es schon in der Tür.
+    const k = new Koerperweg(), KUECHE = { x: 58, z: 40 }, UNTEN = { x: 56, z: 62 };
+    am(k, KUECHE, 2);
+    for (const [hand, boden] of [[UNTEN, -GARAGENTIEFE], [KUECHE, 0]] as const) {
+      let vorher = k.boden, inDerMauer = 0;
+      am(k, hand, 6, () => {
+        if (k.z > INNEN.z1 && k.z < GARAGE.z0) { inDerMauer++; expect([k.geist, k.x > GARAGENTOR.von && k.x < GARAGENTOR.bis]).toEqual([0, true]); }
+        expect(Math.abs(k.boden - vorher)).toBeLessThan(0.2);
+        vorher = k.boden;
+      });
+      expect(inDerMauer).toBeGreaterThan(0);
+      expect(k.boden).toBeCloseTo(boden, 1);
+      expect(Math.hypot(hand.x - k.x, hand.z - k.z)).toBeLessThan(11);
     }
   });
 

@@ -9,6 +9,7 @@ import type { AlienSicht, DingStand, Punkt, Punkt3 } from '@brauweg/schuhkarton-
 import { FLITZER, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Feder, Gleiter } from '../gleiten';
+import { bildhoehe, insBild } from './ebene';
 import type { Alien, Jagdgesten } from './modelle/auswahl';
 import { HEBEHOEHE } from './modelle/dinge';
 
@@ -17,7 +18,7 @@ export interface Buehne {
   figur(id: number): Object3D | null;
   /** Wo im Schuhkarton die Figur jetzt steht; `null`, wenn sie nicht darin ist. */
   imKarton(id: number): Punkt | null;
-  /** Höhe der obersten Fläche an dieser Stelle, ohne Wände. */
+  /** Höhe der obersten Fläche an dieser Stelle, ohne Wände, wie sie im Bild liegt (ebene.ts). */
   hoeheUnter(p: Punkt): number;
 }
 
@@ -73,7 +74,7 @@ export class Alienfuehrung {
     else {
       // Holt sie aus oder packt sie zu, liegt sie im Kern fest. Keinen Augenblick länger: Danach fährt sie dort sofort weiter, und hier gleitet sie hinterher, statt zu warten und dann zu springen.
       const liegt = a.schlag ?? a.anlauf, p = this.gleiter.bild(liegt ?? hand, liegt ? `${liegt.seit}` : '', dt, liegt ? Math.min(HIN.hoechstens, HIN.anteil * liegt.dauer) : undefined);
-      this.ort = { x: p.x, y: this.hoehe.bild(liegt?.y ?? this.buehne.hoeheUnter(p), dt, STUFE), z: p.z };
+      this.ort = { x: p.x, y: this.hoehe.bild(liegt ? bildhoehe(liegt) : this.buehne.hoeheUnter(p), dt, STUFE), z: p.z };
       this.gesten.fuehren(this.ort);
     }
     if (soll !== this.ist) this.wechsle(a, dinge, soll, zeit);
@@ -124,7 +125,7 @@ export class Alienfuehrung {
       case 'heben': g.heben(HEBEHOEHE + (a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : FLITZER.hoehe + KOPFHOCH)); break;
       case 'wehen': {
         const d = dinge.filter((e) => e.lage === 'fliegt').sort((e, f) => f.seit - e.seit)[0];
-        if (d) g.wehen({ x: d.von.x, y: 0.4, z: d.von.z }, { x: d.x - d.von.x, z: d.z - d.von.z }, { seit: Math.max(0, zeit - d.seit) });
+        if (d) g.wehen(insBild({ x: d.von.x, y: 0.4, z: d.von.z }), { x: d.x - d.von.x, z: d.z - d.von.z }, { seit: Math.max(0, zeit - d.seit) });
         break;
       }
       case 'mensch': { const f = buehne.figur(a.traegt!.id); if (f) { g.tragen(f); this.laune('triumphiert', 2.4); } else this.ist = 'frei'; break; }

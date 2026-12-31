@@ -2,11 +2,13 @@
 import type { Material, Mesh, Object3D, PerspectiveCamera, Vector2, Vector4 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DINGE, INNEN, STARTPLAETZE, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DACHPULT, DINGE, INNEN, STARTPLAETZE, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { AlienSicht, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, lichtWeite, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
+import { ALIEN, DACH, DT, lichtWeite, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 interface Uniformen { uFreiFigur: { value: Vector4 }; uFreiHand: { value: Vector4 }; uFreiNah: { value: Vector2 }; uFreiDurch: { value: number }; uFreiLicht: { value: Vector4 } }
 
@@ -49,6 +51,7 @@ class Zeichner {
 vi.mock('three', async (echt) => ({ ...(await echt<typeof import('three')>()), WebGLRenderer: vi.fn(function () { return new Zeichner(); }) }));
 
 import { flugziel } from './anflug';
+import { insBild } from './ebene';
 import type { Kameralage } from './kamera';
 import { GLASPLATZ } from './modelle/glaslage';
 import { Jagdvorrat } from './modelle/vorrat';
@@ -553,6 +556,28 @@ describe('Wer schon entkommen ist', () => {
     b.bild(b.alt, 5);
     const u = Zeichner.alle[0]!.werte('schuhkarton-alien')[0]!;
     expect([u.uFreiHand.value.w > 0, u.uFreiNah.value.y > 0]).toEqual([true, true]);
+  });
+});
+
+describe('Die Garage', () => {
+  it.each(['mensch', 'alien'] as const)('drückt jemand den Dachknopf, fahren die Klappen auf, und wer erst danach dazukommt, sieht sie gleich offen: %s', (rolle) => {
+    const b = buehne(rolle), offen = (s: Szene): number => (s as unknown as { vorrat: Jagdvorrat }).vorrat.haus.dachOffen();
+    b.bild(b.alt, 2); expect(offen(b.alt)).toBe(0);
+    b.r.welt.dach = { auf: true, seit: b.r.welt.zeit };
+    b.bild(b.alt, Math.round(DACH.dauer / DT / 2)); expect(Math.abs(offen(b.alt) - 0.5)).toBeLessThan(0.1);
+    b.bild(b.alt, Math.round(DACH.dauer / DT)); expect(offen(b.alt)).toBe(1);
+    const neu = b.neu();
+    for (const _ of neu.waermeVor());
+    neu.uebernimm(b.alt);
+    b.bild(neu, 1); expect(offen(neu)).toBe(1);
+  });
+  it('ihr Boden liegt im Bild tiefer: Dort steht man, und dort trifft auch der Finger', () => {
+    const b = buehne('mensch'), f = b.r.welt.menschen[0]!;
+    versetze(f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 4 });
+    b.bild(b.alt, 40);
+    const s = b.ablauf.vorhersage.stand!, kamera = (b.alt as unknown as { kamera: PerspectiveCamera }).kamera, neben = { x: s.x + 1, y: 0, z: s.z }, da = b.alt.zeigtAuf(b.alt.aufSchirm(insBild(neben))!, s)!;
+    expect(kamera.position.y).toBeLessThan(5.5 - GARAGENTIEFE);
+    expect(Math.hypot(da.boden.x - neben.x, da.boden.z - neben.z)).toBeLessThan(0.1);
   });
 });
 

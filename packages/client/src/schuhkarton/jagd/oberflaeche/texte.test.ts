@@ -33,8 +33,8 @@ describe('kein Text fehlt', () => {
     const arten = [...quelle('oberflaeche/tun.ts').matchAll(/\btat\('([a-z]+)'/g)].map((m) => m[1]!).filter((a) => a !== 'nichts' && a !== 'unterwegs');
     expect(arten).toContain('zappeln');
     const wege = DURCHGAENGE.filter((d) => !d.karton && d.art !== 'rohrloch').map((d) => d.art);
-    expect(fehlen([...arten, ...wege, 'auto', 'domino', 'laser', 'fernseher', 'einsteigen', 'aussteigen'].map((a) => `tat.${a}`))).toEqual([]);
-    expect(STREICHE).toHaveLength(4);
+    expect(fehlen([...arten, ...wege, 'auto', 'domino', 'laser', 'fernseher', 'motor', 'dach', 'einsteigen', 'aussteigen'].map((a) => `tat.${a}`))).toEqual([]);
+    expect(STREICHE).toHaveLength(5);
     expect(fehlen(['zaehlt', 'spaeter', 'vorbei'].map((l) => `pause.${l}`))).toEqual([]);
     expect(fehlen(Object.values(WERKZEUG_FUER).map((w) => `werkzeug.${w}`))).toEqual([]);
     expect(fehlen(KNACKSPIELE.map((k) => `knack.${k}`))).toEqual([]);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, DINGMASS, DURCHGAENGE, INNEN, KAESTEN, KARTONWAENDE, KASTENMASS, LACHEN, MAUERN, MOEBEL, SCHNEE, STARTPLAETZE, STATIONEN, STREICHE, istFrei, unterkante } from '../src/jagd/arena.js';
+import { GARAGE, inGarage } from '../src/jagd/grund.js';
 import { KRACHMACHER, RICHTUNGEN, aufKrach, grobeRichtung, krachBei, richtungsWinkel, type Krachmacher } from '../src/jagd/krach.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { LOECHER } from '../src/jagd/tunnel.js';
@@ -33,12 +34,13 @@ function hinweg(r: Runde, f: Mensch, k: Krachmacher, tempo: number, springt = fa
 /** So viel vom Tempo, dass es gerade noch Schleichen ist. */
 const LEISE = (MENSCH.leise - 0.1) / MENSCH.tempo;
 
-test('sie liegen in allen vier Zimmern, von jeder Art gibt es welche, und keiner steckt in etwas anderem', () => {
+test('sie liegen in allen vier Zimmern und in der Garage, von jeder Art gibt es welche, und keiner steckt in etwas anderem', () => {
   assert.deepEqual(new Set(KRACHMACHER.map((k) => k.art)), new Set(Object.keys(KRACHARTEN)));
   for (const [x, z] of [[17, 11], [51, 11], [17, 34], [51, 34]]) assert.ok(KRACHMACHER.filter((k) => Math.abs(k.x - x!) < 17 && Math.abs(k.z - z!) < 12).length >= 8, `${x} ${z}`);
+  assert.ok(KRACHMACHER.filter(inGarage).length >= 3);
   for (const k of KRACHMACHER) {
     const u = vom(k), was = `${k.art} ${k.x} ${k.z}`;
-    assert.ok(u.x0 >= INNEN.x0 && u.x1 <= INNEN.x1 && u.z0 >= INNEN.z0 && u.z1 <= INNEN.z1, was);
+    assert.ok([INNEN, GARAGE].some((r) => u.x0 >= r.x0 && u.x1 <= r.x1 && u.z0 >= r.z0 && u.z1 <= r.z1), was);
     for (const m of [...MOEBEL.filter((f) => unterkante(f) === 0), ...KARTONWAENDE, ...(k.art === 'glocke' ? [] : MAUERN)]) assert.ok(!beruehrt(u, umriss(m, m.b, m.t)), `${was} in ${m.id}`);
     for (const d of DINGE) assert.ok(!beruehrt(u, umriss(d, DINGMASS[d.art].b, DINGMASS[d.art].t)), `${was} unter ${d.art}`);
     for (const c of KAESTEN) assert.ok(!beruehrt(u, umriss(c, KASTENMASS.b, KASTENMASS.t), 0.7), `${was} vor einem Kästchen`);

@@ -29,11 +29,11 @@ import { ALIEN, SPIEL, STOERT, WURF, lichtWeite } from './werte.js';
 /** alle · nur das Alien · nur die Menschen · alle, das Alien aber nur, wenn es die Stelle in diesem Augenblick sah. */
 type Empfaenger = 'alle' | 'alien' | 'menschen' | 'werSieht';
 export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
-  sprung: 'werSieht', landung: 'werSieht', schlupf: 'werSieht', durchgang: 'werSieht', angesetzt: 'werSieht', ausgangOffen: 'werSieht', entdeckt: 'menschen', werkzeugGesehen: 'menschen', werkzeug: 'werSieht', horchen: 'alle', echo: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', laerm: 'alien',
+  sprung: 'werSieht', landung: 'werSieht', schlupf: 'werSieht', durchgang: 'werSieht', angesetzt: 'werSieht', ausgangOffen: 'werSieht', entdeckt: 'menschen', werkzeugGesehen: 'menschen', werkzeug: 'werSieht', horchen: 'alle', echo: 'alle', aufgestemmt: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', laerm: 'alien',
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', verlaengerung: 'alle', ende: 'alle',
   einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle',
-  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
+  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
@@ -109,6 +109,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     };
     case 'schalter': return { art: 'schalter', an: [...a.an] };
     case 'fernseher': return { art: 'fernseher', an: a.an };
+    case 'motor': return { art: 'motor', ab: r3(a.ab), stecker: a.stecker.map((s) => ({ takt: r3(s.takt), start: r3(s.start) })), raus: [...a.raus] };
     case 'lampe': return { art: 'lampe', sicherungen: a.sicherungen.map((s) => ({ lang: r3(s.lang), kurz: r3(s.kurz) })), drin: [...a.drin] };
   }
 }
@@ -147,10 +148,12 @@ function alienSicht(welt: Welt, alien: boolean): AlienSicht {
 const durchgaengeSicht = (welt: Welt, alien: boolean): DurchgangSicht[] => welt.durchgaenge.map((s) => {
   // Unter die Erde sieht es nicht: Dass jemand gräbt, zeigt sich erst, wenn draußen das Loch aufgeht.
   const { a, hinaus } = DURCHGAENGE[s.nr]!, verborgen = alien && hinaus && s.zustand !== 'zu' && (istWeg(welt) || (untenDrin(a.y) ? s.zustand !== 'offen' : !siehtStelle(welt, a)));
+  // An einem zugelegten Loch oder den Brettern zur Garage weiß es, dass sie zu sind; wie weit jemand daran ist, zeigt sich auch dort nur, wenn es hinsieht.
+  const ungesehen = alien && !hinaus && (istWeg(welt) || !siehtStelle(welt, a));
   if (!alien && !s.entdeckt) return { nr: s.nr, zustand: 'unbekannt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
   return verborgen
     ? { nr: s.nr, zustand: 'verriegelt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: s.farbe, drin: false }
-    : { nr: s.nr, zustand: s.zustand, riegel: s.riegel, auf: s.auf, fortschritt: r3(s.fortschritt), farbe: s.farbe, drin: s.drin };
+    : { nr: s.nr, zustand: s.zustand, riegel: s.riegel, auf: ungesehen ? 0 : s.auf, fortschritt: ungesehen ? 0 : r3(s.fortschritt), farbe: s.farbe, drin: s.drin };
 });
 
 /** Schon die Liste sagt etwas: Welches Werkzeug es gibt, verrät, welche Ausgänge gehen. Darum fehlt ganz, was noch niemand gesehen hat. */
@@ -269,6 +272,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     dinge: welt.dinge.map(dingSicht),
     flitzer: flitzerSicht(welt, alien),
     streiche: streicheSicht(welt, alien),
+    dach: { auf: welt.dach.auf, seit: r3(welt.dach.seit) },
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
     spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),

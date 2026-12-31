@@ -87,8 +87,8 @@ export interface Alien {
   neu(): void;
   /** Bei jedem Schritt, sobald der Fuß aufstampft. */
   beiAufsetzen: Aufsetzen | null;
-  /** Wo es steht und wohin es schaut. */
-  readonly ort: { readonly x: number; readonly z: number; readonly winkel: number };
+  /** Wo es steht, wie hoch im Bild der Boden unter ihm liegt und wohin es schaut. */
+  readonly ort: { readonly x: number; readonly z: number; readonly boden: number; readonly winkel: number };
   /** Wie sehr es gerade ein Geist ist, 0 bis 1: solange es selbst durch eine Wand schwebt oder sein Arm in einer steckt. */
   readonly geist: number;
   aktualisieren(dt: number): void;
@@ -280,7 +280,7 @@ function baue(guete: Guete): Alien {
     const wucht = klemme(handAngaben.wucht ?? 0, -1, 1) * (handAn ? 1 : 0), lauf = klemme(tempo / 12, 0, 1);
     let beugeSoll = 0.08 + 0.16 * lauf, hockeSoll = 0;
     if (handAn && !pflicht) {
-      const nah = stufe(11, 5, Math.hypot(handort.x - weg.x, handort.z - weg.z)) * (1 - 0.7 * lauf), tief = stufe(4.5, 0.8, handort.y);
+      const nah = stufe(11, 5, Math.hypot(handort.x - weg.x, handort.z - weg.z)) * (1 - 0.7 * lauf), tief = stufe(4.5, 0.8, handort.y - weg.boden);
       beugeSoll += nah * (0.26 + 0.3 * tief + 0.12 * klemme(handAngaben.anlauf ?? 0, 0, 1));
       hockeSoll = nah * (0.15 + 0.4 * tief);
     }
@@ -294,7 +294,7 @@ function baue(guete: Guete): Alien {
     hocke = zieh(hocke, hockeSoll, straff, dt);
     wiege = zieh(wiege, gangart.gewicht * 0.42 + (werkelt ? wiegt(pflicht!.spiel, arbeitszeit) : 0), 9, dt);
 
-    leib.matrix.makeRotationY(weg.winkel + Math.PI).setPosition(weg.x, weg.hoehe, weg.z);
+    leib.matrix.makeRotationY(weg.winkel + Math.PI).setPosition(weg.x, weg.boden + weg.hoehe, weg.z);
     zurueck.copy(leib.matrix).invert();
     const hueft = STAND.huefte.y - hocke + gangart.federung;
     stelleRumpf(hueft, hub, atem);

@@ -5,13 +5,16 @@
  * Figur (kameraarm.ts), aber nicht bis in den Nacken: Was dann noch zwischen ihr und der Figur steht, nimmt `freiblick.ts` weg.
  * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst dreht, hat Vorrang, und solange sein Finger liegt, ganz allein.
  * Wer im Schuhkarton auf einer der Sachen steht, dem zeigt sie von selbst die nächste, auf die er springen muss.
- * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer.
+ * Alien: folgt der Hand; wie breit ihr Bild ist, hängt am Seitenverhältnis. Herausgezoomt zeigt sie alle vier Zimmer und die Garage.
  * Wackeln: Erschütterungen legen sich über beide.
+ * Alle Höhen gelten im Bild (ebene.ts): In der Garage geht die Kamera mit hinunter. Was mit einem Stück Kern verglichen wird, geht dafür an Ort und Stelle zurück.
  */
-import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche, RAUMSCHIFF, RUTSCHBAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { aufsGelaende, AUSSENWAND, GARAGE, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { DingStand, Durchgang, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, FLITZER, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { bodenhoehe, insBild, tiefe } from './ebene';
 import { freierArm } from './kameraarm';
 import { KARTONSCHNITT } from './modelle/karton';
 
@@ -58,6 +61,21 @@ export function sprungziel(f: Punkt3, weg: Durchgang | undefined): Punkt | 'flug
   const letzte = KARTONSACHEN.findIndex((m) => liegtUeber(m, weg.a.x, weg.a.z));
   return auf === letzte ? weg.b : KARTONSACHEN[auf + Math.sign(letzte - auf)]!;
 }
+/** `bahn`: Nicht zu einer Stelle, sondern die Rutsche entlang (`rutschgier`). */
+export interface Blickziel extends Punkt { steiler?: number; bahn?: boolean }
+/** Auf der Rutsche: so steil, dass sie über das Stück hinwegsieht, das hinter ihm noch schräg nach oben geht. */
+const RUTSCHBLICK: Blickziel = { ...RUTSCHBAHN[RUTSCHBAHN.length - 1]!, steiler: 0.3, bahn: true };
+/** So viele Meter voraus schaut man auf ihr, so straff folgt der Blick, und schneller dreht er sich nicht: Es geht mehr als einmal ganz herum, da würde einem schwindlig. Was dann fehlt, holt er unten nach. */
+const RUTSCHKURVE = { voraus: 2.4, straff: 7, tempo: 3.5 } as const;
+const BAHN = RUTSCHBAHN.map(insBild);
+/** Wohin die Rutsche ein Stück vor ihm führt. */
+export function rutschgier(f: Punkt3): number {
+  let i = 0, nah = Infinity;
+  for (const [j, p] of BAHN.entries()) { const w = Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z); if (w < nah) { nah = w; i = j; } }
+  for (let weit = 0; i + 1 < RUTSCHBAHN.length && weit < RUTSCHKURVE.voraus; i++) weit += Math.hypot(RUTSCHBAHN[i + 1]!.x - RUTSCHBAHN[i]!.x, RUTSCHBAHN[i + 1]!.z - RUTSCHBAHN[i]!.z);
+  return kurz(RUTSCHBAHN[i]!.winkel);
+}
+export const rutschziel = (art: Durchgang['art'] | undefined, rueck = false): Blickziel | null => (art === 'rutsche' && !rueck ? RUTSCHBLICK : null);
 /**
  * Der Blick zum nächsten Sprung. `straff` und `tempo` (Bogenmaß je Sekunde): In gut einer halben Sekunde
  * ist die nächste Sache in der Mitte, auch um die Ecke. `nah`: Liegt das Ziel fast unter einem, bleibt die Richtung, sonst kreiselte das Bild. `steiler`: So viel mehr
@@ -98,12 +116,22 @@ const FAHRT = { schwenkt: 1.9, weiter: 1.1, rate: 2.5 } as const;
  * höchstens (Bogenmaß je Sekunde). `ruhe`: So lange, nachdem der Finger weg ist, zieht es gar nicht. Wer den Blick wegdreht, meint das so.
  */
 const ZUG = { blick: 0.34, drehen: 1.1, straff: 2.6, ruhe: 4 } as const;
+/**
+ * Beim Laufen schaut sie ein Stück dorthin, wohin es geht: So sieht man, was von der Seite kommt, ohne zu wischen. Der Stick merkt davon nichts, sonst liefe man im Bogen.
+ * `blick`: höchstens so weit (Bogenmaß), wenn es quer zum Bild geht. Bleibt man stehen, bleibt auch das Bild, wo es ist.
+ */
+const LEHNEN = { blick: 0.24, straff: 2.4 } as const;
 /** Tiefer als so viele Meter über dem Boden steht sie nie, sonst schaute sie von unten durch die Dielen. */
 const LUFT = 0.45;
 /** Unten im Tunnel schaut sie steil in den aufgeschnittenen Gang, sonst verdeckte dessen vordere Wand die Figur, und von weiter weg: Man läuft doppelt so schnell. */
 const TUNNEL = { abstand: 8.2, hochkant: 9.4, neigung: 1.02, auge: 0.6 } as const, TUNNELWISCHEN = [-0.14, 0.4] as const;
 /** Im Kleiderschrank schaut sie so steil in den Gang, dass sie über die Wäschestapel hinwegsieht: Man sieht, wo es weitergeht. `rate`: so schnell steht sie dort. */
 const IRRGANG = { abstand: 5, hochkant: 6.2, neigung: 0.98, wischen: [-0.5, 0.35], rate: 5 } as const;
+/**
+ * Unter dem Raumschiff duckt sie sich mit: Sie steht fast waagerecht hinter ihm, tiefer als die Unterseite, sonst steckte sie im Rumpf, und niemand sähe den Lichtspalt an der
+ * Luke. `rand`: So weit vor dem Schiff fängt sie damit an.
+ */
+const GEDUCKT = { neigung: 0.03, wischen: [-0.3, 0.05], rand: 0.5, rate: 6 } as const;
 const OEFFNUNG = 60;
 /** So breit (Grad) soll das Bild mindestens sein, und so weit darf es dafür senkrecht aufgehen. */
 const MINDESTBREITE = 46, OEFFNUNG_HOECHSTENS = 80;
@@ -125,6 +153,8 @@ export class Menschkamera {
   platz = 1;
   private schwenk = 0;
   private zug = 0;
+  /** So weit schaut sie gerade in die Laufrichtung hinüber. */
+  private lehnt = 0;
   /** Um so viel steiler oder flacher als von selbst. */
   private gewischt = 0;
   private ruhe = LANGE;
@@ -136,17 +166,18 @@ export class Menschkamera {
     this.blick = null;
     this.ruhe = LANGE;
     this.gewischt = 0;
-    this.schwenk = this.zug = 0;
+    this.schwenk = this.zug = this.lehnt = 0;
     this.arm = null;
     this.ziel = null;
+    this.davor = null;
     if (gier !== undefined) this.gier = gier;
   }
 
   /** Wischen oder ziehen, in Bildpunkten. */
   drehe(dx: number, dy: number): void {
     // Was das Alien gedreht hat, gehört ab jetzt dem Finger: So springt nichts zurück, wenn er übernimmt.
-    this.gier = kurz(this.gier + this.zug - dx * JE_PX);
-    this.zug = 0;
+    this.gier = kurz(this.gier + this.zug + this.lehnt - dx * JE_PX);
+    this.zug = this.lehnt = 0;
     this.gewischt = klemme(this.gewischt + dy * JE_PX, WISCHEN_VON, WISCHEN_BIS);
     this.ruhe = 0;
   }
@@ -162,27 +193,35 @@ export class Menschkamera {
   private tief = 0;
   /** Wie weit sie schon steht, wie sie im Kleiderschrank soll, 0 bis 1. */
   private irrt = 0;
+  /** Wie weit sie sich schon unter das Raumschiff duckt, 0 bis 1. */
+  private duckt = 0;
   /** Wie schnell sie gerade fährt, geglättet, 0 bis 1. */
   private fahrt = 0;
   /** Die Sache im Schuhkarton, zu der es als Nächstes geht, und in welcher Richtung sie liegt. */
-  private ziel: { ort: Punkt; gier: number } | null = null;
+  private ziel: { ort: Blickziel; gier: number } | null = null;
+  /** So stand der Blick vor der Rutsche. Unten geht er dorthin zurück, sonst schaute man danach dauernd steil hinab. */
+  private davor: number | null = null;
 
   /** Dreht zum nächsten Sprung. Steht man auf einer neuen Sache, gilt, was man auf der letzten gewischt hat, nicht mehr. */
-  private zumSprung(dt: number, f: Figurenlage, sprung: Punkt | 'flug' | null): boolean {
-    if (sprung === null) this.ziel = null; else if (sprung !== 'flug') {
+  private zumSprung(dt: number, f: Figurenlage, sprung: Blickziel | 'flug' | null): boolean {
+    if (this.ruhe === 0) this.davor = null;
+    if (sprung === null) {
+      this.ziel = null;
+      if (this.davor !== null) { this.gewischt = naehere(this.gewischt, this.davor, SPRUNG.straff, dt); if (Math.abs(this.gewischt - this.davor) < 0.005) this.davor = null; }
+    } else if (sprung !== 'flug') {
       const weit = Math.hypot(sprung.x - f.x, sprung.z - f.z);
-      if (sprung !== this.ziel?.ort && !this.gehalten) this.ruhe = LANGE;
-      this.ziel = { ort: sprung, gier: weit > SPRUNG.nah ? Math.atan2(sprung.x - f.x, sprung.z - f.z) : this.ziel?.gier ?? this.gier };
+      if (sprung !== this.ziel?.ort && !this.gehalten) { this.ruhe = LANGE; if (sprung.steiler !== undefined) this.davor = this.gewischt; }
+      this.ziel = { ort: sprung, gier: sprung.bahn ? rutschgier(f) : weit > SPRUNG.nah ? Math.atan2(sprung.x - f.x, sprung.z - f.z) : this.ziel?.gier ?? this.gier };
     }
     if (!this.ziel) return false;
-    const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1), rest = kurz(this.ziel.gier - this.gier);
-    this.gier = kurz(this.gier + klemme(rest * (1 - Math.exp(-SPRUNG.straff * dt)), -SPRUNG.tempo * dt, SPRUNG.tempo * dt) * frei);
-    this.gewischt = naehere(this.gewischt, SPRUNG.steiler, SPRUNG.straff * frei, dt);
+    const frei = klemme((this.ruhe - RUHE) / 0.6, 0, 1), rest = kurz(this.ziel.gier - this.gier), { straff, tempo } = this.ziel.ort.bahn ? RUTSCHKURVE : SPRUNG;
+    this.gier = kurz(this.gier + klemme(rest * (1 - Math.exp(-straff * dt)), -tempo * dt, tempo * dt) * frei);
+    this.gewischt = naehere(this.gewischt, this.ziel.ort.steiler ?? SPRUNG.steiler, SPRUNG.straff * frei, dt);
     return true;
   }
 
-  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel`. `irrt`: Sie ist im Kleiderschrank. */
-  bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null, sprung: Punkt | 'flug' | null = null, irrt = false): Kameralage & { figurZeigen: boolean } {
+  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel` und `rutschziel`. `irrt`: Sie ist im Kleiderschrank. */
+  bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null, sprung: Blickziel | 'flug' | null = null, irrt = false): Kameralage & { figurZeigen: boolean } {
     this.ruhe = this.gehalten ? 0 : this.ruhe + dt;
     // Beim Springen zählt nur der nächste Sprung: Weder schwenkt sie dem Lauf nach, noch zieht das Alien.
     const springt = this.zumSprung(dt, f, sprung);
@@ -196,26 +235,33 @@ export class Menschkamera {
     const zu = fang ? kurz(Math.atan2(fang.x - f.x, fang.z - f.z) - this.gier) : 0, kraft = (fang?.kraft ?? 0) * klemme((this.ruhe - ZUG.ruhe) / 1.2, 0, 1), steht = f.tempo <= 0.5;
     if (steht) this.gier = kurz(this.gier + (Math.abs(zu) < Math.PI / 2 ? Math.sin(zu) : Math.sign(zu)) * kraft * ZUG.drehen * dt);
     this.zug = naehere(this.zug, steht ? 0 : Math.sin(zu) * kraft * ZUG.blick, ZUG.straff, dt);
+    if (steht || springt) { this.gier = kurz(this.gier + this.lehnt); this.lehnt = 0; }
+    else this.lehnt = naehere(this.lehnt, Math.sin(f.winkel - this.gier) * klemme(f.tempo / MENSCH.tempo, 0, 1) * LEHNEN.blick * frei, LEHNEN.straff, dt);
 
     // Unter der Kellerluke bleibt sie über den Dielen, der Boden davor löst sich auf. Im Tunnel gibt es darüber nichts mehr.
     this.tief = this.blick ? naehere(this.tief, unten ? 1 : 0, 9, dt) : unten ? 1 : 0;
     this.irrt = this.blick ? naehere(this.irrt, irrt ? 1 : 0, IRRGANG.rate, dt) : irrt ? 1 : 0;
-    const soll = { x: f.x, y: unten ? f.y + TUNNEL.auge : Math.max(f.y, 0) + AUGE, z: f.z }, b = this.blick;
+    const soll = { x: f.x, y: unten ? f.y + TUNNEL.auge : Math.max(f.y, bodenhoehe(f)) + AUGE, z: f.z }, b = this.blick;
     if (!b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4) this.blick = soll; else {
       b.x = naehere(b.x, soll.x, 18, dt);
       b.z = naehere(b.z, soll.z, 18, dt);
       // Die Höhe folgt träger: Beim Hüpfen soll die Figur springen und nicht das Zimmer.
       b.y = naehere(b.y, soll.y, 9, dt);
     }
+    const im = f.y + tiefe(f), unterm = im > -1e-6 && im < RAUMSCHIFF.unten && Math.hypot(f.x - RAUMSCHIFF.x, f.z - RAUMSCHIFF.z) < RAUMSCHIFF.radius + GEDUCKT.rand ? 1 : 0;
+    this.duckt = b ? naehere(this.duckt, unterm, GEDUCKT.rate, dt) : unterm;
     const auge = this.blick!, je = (oben: number, tief: number): number => oben + (tief - oben) * this.tief;
     const eng = (sonst: number, darin: number): number => sonst + (darin - sonst) * this.irrt;
     const weit = je(eng(ABSTAND + (ABSTAND_HOCHKANT - ABSTAND) * hoch + FAHRT.weiter * this.fahrt, IRRGANG.abstand + (IRRGANG.hochkant - IRRGANG.abstand) * hoch), TUNNEL.abstand + (TUNNEL.hochkant - TUNNEL.abstand) * hoch);
-    const sonst = je(eng(NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, IRRGANG.neigung + klemme(this.gewischt, ...IRRGANG.wischen)), TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug;
-    const nah = HERAN.nah + (HERAN.hochkant - HERAN.nah) * hoch, steil = (l: number): number => sonst + HERAN.steiler * (1 - klemme((l - nah) / (weit - nah), 0, 1));
-    const bei = (l: number, neigung: number): Punkt3 => { const r = richtungAus(gier, neigung); return { x: auge.x - r.x * l, y: Math.max(LUFT, auge.y - r.y * l), z: auge.z - r.z * l }; };
+    const normal = NEIGUNG + (NEIGUNG_HOCHKANT - NEIGUNG) * hoch + this.gewischt, geduckt = GEDUCKT.neigung + klemme(this.gewischt, ...GEDUCKT.wischen);
+    const sonst = je(eng(normal + (geduckt - normal) * this.duckt, IRRGANG.neigung + klemme(this.gewischt, ...IRRGANG.wischen)), TUNNEL.neigung + klemme(this.gewischt, ...TUNNELWISCHEN)), gier = this.gier + this.zug + this.lehnt;
+    const nah = HERAN.nah + (HERAN.hochkant - HERAN.nah) * hoch, steil = (l: number): number => sonst + HERAN.steiler * (1 - this.duckt) * (1 - klemme((l - nah) / (weit - nah), 0, 1));
+    const bei = (l: number, neigung: number): Punkt3 => { const r = richtungAus(gier, neigung); const x = auge.x - r.x * l, z = auge.z - r.z * l; return { x, y: Math.max(bodenhoehe({ x, z }) + LUFT, auge.y - r.y * l), z }; };
     // Näher heran schaut sie steiler hinab, und dort kann wieder etwas anderes im Weg sein: Also noch einmal, bis es passt.
     let dahin = weit;
-    for (let mal = 0; mal < 4; mal++) { const s = weit * freierArm(auge, bei(weit, steil(dahin))); if (s >= dahin) break; dahin = s; }
+    // Was sie aufhält, steht im Kern. Ihr Weg wird dafür um so viel gehoben, wie das Bild dort, wo die Figur ist, darunterliegt.
+    const auf = tiefe(auge), gehoben = (p: Punkt3): Punkt3 => ({ x: p.x, y: p.y + auf, z: p.z });
+    for (let mal = 0; mal < 4; mal++) { const s = weit * freierArm(gehoben(auge), gehoben(bei(weit, steil(dahin)))); if (s >= dahin) break; dahin = s; }
     // Im Tunnel und im Kleiderschrank schaut sie von oben hinein.
     const soweit = Math.max(nah, dahin + (weit - dahin) * Math.max(this.tief, this.irrt));
     this.arm = this.arm === null || !b ? soweit : naehere(this.arm, soweit, soweit < this.arm ? HERAN.hinein : HERAN.hinaus, dt);
@@ -304,7 +350,7 @@ const HALB = Math.tan((ALIEN_OEFFNUNG * Math.PI) / 360);
 const WEITWEG = 130;
 /** Hochkant schaut die Übersicht steiler hinab: So wird das Haus im hohen Bild größer, und über dem Garten steht kein leerer Himmel. */
 const STEIL = 1.28;
-const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + INNEN.z1) / 2 } as const;
+const MITTE = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + GARAGE.z1) / 2 } as const;
 /** Darauf schaut die Übersicht, und so viel Luft bleibt ringsum. */
 const UEBERSICHT_Z = MITTE.z + 1.1, RAND = 1.03;
 
@@ -317,6 +363,8 @@ export class Alienkamera {
   eng = false;
   private x: number = MITTE.x;
   private z: number = MITTE.z;
+  /** So hoch ist der Boden, auf den sie schaut: Über der Garage sinkt sie mit. */
+  private boden = 0;
   private weite = 0;
   private gestellt = false;
 
@@ -332,30 +380,32 @@ export class Alienkamera {
     // Der Rand hält sie an: drinnen am Haus, mit einem Streifen Garten, und draußen am Zaun. Dazwischen gleitet sie, sonst spränge das Bild in der Tür.
     const feld = randUm(hand);
     x = zwischen(x, feld.x0 - 0.8 + breit / 2, feld.x1 + 0.8 - breit / 2);
-    z = zwischen(z, feld.z0 - bisZumRand(hoch, OBERKANTE + 1.2, 1), INNEN.z1 + 0.6 - bisZumRand(hoch, 0, -1));
+    z = zwischen(z, feld.z0 - bisZumRand(hoch, OBERKANTE + 1.2, 1), feld.z1 + 0.6 - bisZumRand(hoch, 0, -1));
     const folge = !this.gestellt ? Infinity : this.eng ? STICKFOLGE : 3.2;
     this.x = folge === Infinity ? x : naehere(this.x, x, folge, dt);
     this.z = folge === Infinity ? z : naehere(this.z, z, folge, dt);
+    this.boden = this.gestellt ? naehere(this.boden, bodenhoehe(hand), 3.2, dt) : bodenhoehe(hand);
     this.gestellt = true;
     this.weite = naehere(this.weite, this.uebersicht ? 1 : 0, 6, dt);
 
     const w = this.weite, steil = ALIEN_NEIGUNG + (STEIL - ALIEN_NEIGUNG) * hochkant(seiten), neigung = ALIEN_NEIGUNG + (steil - ALIEN_NEIGUNG) * w;
-    const breitAlles = INNEN.x1 - INNEN.x0 + 2, hochAlles = (INNEN.z1 - INNEN.z0 + 2.6) * Math.sin(steil) + OBERKANTE * Math.cos(steil);
+    const breitAlles = INNEN.x1 - INNEN.x0 + 2, hochAlles = (GARAGE.z1 - INNEN.z0 + 2.6) * Math.sin(steil) + OBERKANTE * Math.cos(steil);
     const nah = breit / (2 * HALB * seiten), alles = Math.max(breitAlles / seiten, hochAlles), fern = klemme(alles / (2 * HALB) + 2, nah, WEITWEG);
     const d = nah + (fern - nah) * w, halb = HALB + (Math.max(HALB, oeffnungFuer(fern, seiten, steil)) - HALB) * w;
     const zx = this.x + (MITTE.x - this.x) * w, zz = this.z + (UEBERSICHT_Z - this.z) * w;
-    return { ort: { x: zx, y: ZIELHOEHE + d * Math.sin(neigung), z: zz + d * Math.cos(neigung) }, gier: Math.PI, neigung, oeffnung: Math.atan(halb) / (GRAD / 2) };
+    return { ort: { x: zx, y: ZIELHOEHE + this.boden * (1 - w) + d * Math.sin(neigung), z: zz + d * Math.cos(neigung) }, gier: Math.PI, neigung, oeffnung: Math.atan(halb) / (GRAD / 2) };
   }
 }
-/** Wie weit der Rand des Bilds hinausdarf: Je näher die Hand einer Außenwand kommt, desto mehr vom Garten dahinter. */
-function randUm(hand: Punkt): { x0: number; x1: number; z0: number } {
+/** Wie weit der Rand des Bilds hinausdarf: Je näher die Hand einer Außenwand kommt, desto mehr vom Garten dahinter, und vorn von der Garage. */
+function randUm(hand: Punkt): { x0: number; x1: number; z0: number; z1: number } {
   const auf = (weg: number): number => klemme((RANDNAH - weg) / RANDNAH, 0, 1), je = (innen: number, aussen: number, weg: number): number => innen + (aussen - innen) * auf(weg);
-  return { x0: je(INNEN.x0, GRUND.x0, hand.x - INNEN.x0), x1: je(INNEN.x1, GRUND.x1, INNEN.x1 - hand.x), z0: je(INNEN.z0, GRUND.z0, hand.z - INNEN.z0) };
+  return { x0: je(INNEN.x0, GRUND.x0, hand.x - INNEN.x0), x1: je(INNEN.x1, GRUND.x1, INNEN.x1 - hand.x), z0: je(INNEN.z0, GRUND.z0, hand.z - INNEN.z0),
+    z1: je(INNEN.z1, GARAGE.z1 + AUSSENWAND, Math.hypot(Math.max(0, INNEN.z1 - hand.z), Math.max(0, GARAGE.x0 - hand.x, hand.x - GARAGE.x1))) };
 }
 /** Die vier Ecken des Hauses, wie sie aus der Übersicht gerade noch hineinmüssen. Vorn ist es der Kamera näher und deshalb breiter. */
 function oeffnungFuer(d: number, seiten: number, neigung: number): number {
   const s = Math.sin(neigung), c = Math.cos(neigung);
-  return Math.max(...[[0, INNEN.z1], [OBERKANTE, INNEN.z0]].map(([y, z]) => {
+  return Math.max(...[[-GARAGENTIEFE, GARAGE.z1], [0, GARAGE.z1 + AUSSENWAND], [OBERKANTE, INNEN.z0]].map(([y, z]) => {
     const auf = y! - ZIELHOEHE, vor = z! - UEBERSICHT_Z, tief = d - auf * s - vor * c;
     return (Math.max(Math.abs(auf * c - vor * s), (INNEN.x1 - INNEN.x0) / 2 / seiten) * RAND) / tief;
   }));
@@ -401,20 +451,26 @@ function plattenUnter(menschen: readonly Punkt3[]): Flaeche[] {
 }
 /** Wer gerade springt, steht noch auf dem Tisch. */
 const KNAPP = 1.5;
-/** Worüber die Hand an dieser Stelle schwebt: Tisch, Schrank oder Boden, nie eine Wand. */
-export const hoeheUnter = (p: Punkt, flaechen: readonly Flaeche[]): number => obersteFlaeche(p.x, p.z, flaechen, Infinity)?.y ?? 0;
+/** Worüber die Hand an dieser Stelle schwebt: Tisch, Schrank oder Boden, nie eine Wand. Die Flächen kommen aus dem Kern, die Höhe gilt im Bild. */
+export const hoeheUnter = (p: Punkt, flaechen: readonly Flaeche[]): number => (obersteFlaeche(p.x, p.z, flaechen, Infinity)?.y ?? 0) - tiefe(p);
 /**
  * Worauf ein Sehstrahl zuerst trifft, als Ort für die Hand. Wer auf den Tisch zeigt, meint den Tisch und nicht den Boden dahinter,
- * den eine einzige Ebene bei y = 0 träfe.
+ * den eine einzige Ebene bei y = 0 träfe. In der Garage ist der Boden tiefer; dazwischen geht es in der Mauer schräg hinab, das trifft ein Halbieren genau genug.
  */
 export function strahlAufArena(ort: Punkt3, r: Punkt3, flaechen: readonly Flaeche[]): Punkt | null {
   if (r.y > -1e-3) return null;
   const auf = (h: number): { t: number; x: number; z: number } => { const t = (h - ort.y) / r.y; return { t, x: ort.x + r.x * t, z: ort.z + r.z * t }; };
   let best = auf(0);
   if (best.t <= 0) return null;
+  const unten = auf(-GARAGENTIEFE);
+  if (tiefe(unten) > 0) {
+    let [ueber, unter] = [best.t, unten.t];
+    for (let i = 0; i < 14; i++) { const t = (ueber + unter) / 2, y = ort.y + r.y * t; if (y > -tiefe({ x: ort.x + r.x * t, z: ort.z + r.z * t })) ueber = t; else unter = t; }
+    best = { t: unter, x: ort.x + r.x * unter, z: ort.z + r.z * unter };
+  }
   for (const f of flaechen) {
-    const p = auf(f.y);
+    const p = auf(f.y - tiefe(f));
     if (p.t > 0 && p.t < best.t && liegtUeber(f, p.x, p.z)) best = p;
   }
-  return { x: klemme(best.x, GRUND.x0, GRUND.x1), z: klemme(best.z, GRUND.z0, GRUND.z1) };
+  return aufsGelaende(best);
 }

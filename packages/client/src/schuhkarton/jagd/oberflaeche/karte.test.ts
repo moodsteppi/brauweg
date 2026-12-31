@@ -28,14 +28,14 @@ describe('Karte', () => {
     expect([kartenlage(s, 0)!.ich.skin, kartenlage(s, 0)!.andere[0]!.skin]).toEqual([5, 4]);
     alleSchluessel(s); expect(kartenlage(s, 0)!.alle).toBe(true);
   });
-  it('zeigt an jedem Ausgang, was man über ihn weiß; wer selbst draußen ist, braucht keine Karte', () => {
-    const s = frischeSicht('mensch'), raus = DURCHGAENGE.find((d) => d.art === 'klappe')!, stand = (): string[] => kartenlage(s, 0)!.ausgaenge.map((a) => a.stand), wo = (): string => kartenlage(s, 0)!.ausgaenge.find((a) => a.nr === raus.nr)!.stand;
-    expect(stand()).toEqual(Array.from({ length: 8 }, () => 'frage'));
-    kenntAusgaenge(s, 'klappe', 'luke', 'abfluss'); expect(stand().sort()).toEqual(['nichts', 'nichts', 'nichts', 'nichts', 'nichts', 'zu', 'zu', 'zu']);
-    expect(kartenlage(s, 0)!.ausgaenge.map((a) => a.farbe)).toEqual([0, null, 2, null, null, null, 0, null]);
-    alleSchluessel(s); expect(wo()).toBe('zu');
-    werkzeug(s, 'klappe'); expect(wo()).toBe('bereit');
-    s.durchgaenge[raus.nr]!.zustand = 'offen'; expect(wo()).toBe('offen');
+  it('zeigt einen Ausgang erst, wenn sein Werkzeug eingesammelt ist; wer selbst draußen ist, braucht keine Karte', () => {
+    const s = frischeSicht('mensch'), raus = DURCHGAENGE.find((d) => d.art === 'klappe')!, da = (): unknown => kartenlage(s, 0)!.ausgaenge;
+    expect(da()).toEqual([]);
+    // Davorzustehen genügt nicht, und wo das Werkzeug liegt, zu wissen, auch nicht.
+    kenntAusgaenge(s, 'klappe', 'luke', 'abfluss'); werkzeug(s, 'klappe', 3); expect(da()).toEqual([]);
+    werkzeug(s, 'klappe'); expect(da()).toEqual([{ nr: raus.nr, farbe: 0, stand: 'zu' }]);
+    alleSchluessel(s); expect(da()).toEqual([{ nr: raus.nr, farbe: 0, stand: 'bereit' }]);
+    s.durchgaenge[raus.nr]!.zustand = 'offen'; expect(da()).toEqual([{ nr: raus.nr, farbe: 0, stand: 'offen' }]);
     istFrei(s, ich(s).id); expect(kartenlage(s, 0)).toBeNull();
   });
   it('ein Werkzeug steht darauf, solange es daliegt', () => {

@@ -1,26 +1,26 @@
 /** Sagt wirkungVonTun() vorher, was ein Druck auf den großen Knopf bewirkt? Gedrückt wird über handeln(), abgelesen an der Welt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, KAESTEN, KASTENMASS, STREICHE, TIEFE } from '../src/jagd/arena.js';
+import { DACHPULT, DURCHGAENGE, KAESTEN, KASTENMASS, STREICHE, TIEFE } from '../src/jagd/arena.js';
 import { wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
-import { streicheAus, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
+import { dachFrei, streicheAus, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
 import type { DurchgangZustand, KastenZustand, Mensch, Punkt3, Welt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DURCHGANG, KASTEN, PANNE, TUNNELWERTE, WEG, zahlenFuer } from '../src/jagd/werte.js';
+import { DACH, DURCHGANG, KASTEN, PANNE, TUNNELWERTE, WEG, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
-  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), flitzer: welt.flitzer,
+  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), flitzer: welt.flitzer,
 });
 
 /** Drückt einmal und liest ab, was dabei geschehen ist. */
 function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const ab = r.letztesEreignis, ging = r.handeln(f.sitz, { art: 'tun' });
   const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
-  const auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
-  const wirkung: TunWirkung | null = auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
+  const klappt = gemeldet(r, 'dach').some((e) => e.nr > ab), auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
+  const wirkung: TunWirkung | null = klappt ? { art: 'dach' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
     : !f.tutAn ? null : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;
@@ -32,7 +32,7 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
 const FREI = { x: 45.5, y: 0, z: 14 };
 /** Gerade noch nah genug am ersten Kästchen. */
 const AM_KASTEN = { ...KAESTEN[0]!, z: KAESTEN[0]!.z + KASTENMASS.t / 2 + KASTEN.reichweite - 0.01 };
-interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; stand(nr: number, was: { drin?: boolean; auf?: number }): void }
+interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; stand(nr: number, was: { drin?: boolean; auf?: number }): void; /** Eben hat jemand den Knopf für das Dach gedrückt. */ dach(): void }
 function szene(): Szene & { r: Runde } {
   const r = runde(2);
   // Bis auch die Streiche bereit sind; das ist kurz vor der ersten Panne.
@@ -47,6 +47,7 @@ function szene(): Szene & { r: Runde } {
     schluessel: (da) => { welt.schluessel.da = da; },
     werkzeug: () => { const { da } = welt.schluessel; ruesteAus(r); welt.schluessel.da = da; for (const d of welt.durchgaenge) d.drin = false; },
     stand: (nr, was) => { Object.assign(welt.durchgaenge[nr]!, was); },
+    dach: () => { welt.dach = { auf: true, seit: welt.zeit }; },
   };
 }
 const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
@@ -71,7 +72,7 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
         [`von außen an ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
         [`mitten im Schuhkarton, während ${d.art} ${d.nr} offen ist`, (s: Szene) => { s.stelle(IM_KARTON); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
       ]
-      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, d.art === 'rohrloch' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
+      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, d.art === 'rohrloch' || d.art === 'rutsche' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
   ]),
   ['am Kästchen, noch zu', (s) => { s.stelle(AM_KASTEN); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],
   ['auf dem Kästchen', (s) => { s.stelle({ ...KAESTEN[0]!, y: KAESTEN[0]!.y + KASTENMASS.h }); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],
@@ -84,6 +85,9 @@ const FAELLE: [string, (s: Szene) => void, TunWirkung | null][] = [
   ['im Tunnel unter einem Kästchen', (s) => { s.stelle({ x: KAESTEN[0]!.x, y: -TIEFE, z: KAESTEN[0]!.z }); s.kasten(0, 'zu'); }, null],
   ['im Sprung über dem Brett', (s) => { s.stelle(DURCHGAENGE[1]!.a); Object.assign(s.f, { amBoden: false, zustand: 'springt' }); }, null],
   ...STREICHE.map(({ nr, x, y, z }): (typeof FAELLE)[number] => [`an der Stelle für Streich ${nr}`, (s) => s.stelle({ x, y, z }), { art: 'streich', nr }]),
+  ['am Pult für das Dach', (s) => s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - DACH.reichweite + 0.01 }), { art: 'dach' }],
+  ['einen Schritt vom Pult weg', (s) => s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - DACH.reichweite - 0.01 }), null],
+  ['am Pult, während die Klappen noch gehen', (s) => { s.stelle({ x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); s.dach(); }, null],
   ['unten vor der Kommode, das Fenster ist oben', (s) => { s.stelle({ x: 66, y: 0, z: 26 }); s.zustand(ausgang('fenster'), 'verriegelt'); s.schluessel(99); }, null],
 ];
 for (const [name, baue, soll] of FAELLE) test(`Tun ${name}: ${soll ? soll.art : 'nichts'}`, () => {

@@ -7,7 +7,7 @@ import type { Modell, Teil } from './modell';
 
 export const TOPF: Ort = { x: 360, y: 206 }, RAND = 138;
 const INNEN = 118, KREIS = 2 * Math.PI, SUPPE = '#dd9540';
-/** So viele Stücke hat der Rand, die nacheinander rot werden. */
+/** So viele Stücke hat die Anzeige auf dem Rand. */
 export const GLUT = 30;
 /** Sechs Schaumberge über dem Rand, einer je Runde. */
 export const SCHAUM = Array.from({ length: SPIEL.suppe.runden }, (_, i) => { const w = (i / SPIEL.suppe.runden) * KREIS - 0.9; return { x: TOPF.x + Math.cos(w) * 120, y: TOPF.y + Math.sin(w) * 114, dreh: (w * 180) / Math.PI + 90 }; });
@@ -33,8 +33,8 @@ export function baueSuppe(m: Modell): Suppenteile {
       m.pappe('M-70 -50Q-50 -72 -28 -50Q-50 -34 -70 -50Z', '#6f9650', { z: 6, dick: 4 }); m.strich('M-66 -50H-34', '#4d7034', 2.6, 6.8);
     }),
     blasen: BLASEN.map(([, , r]) => m.teil('blase', () => { m.kugel(0, 0, 0, r, { farbe: '#f5cf90', linie: 1.4 }, { rz: r * 0.8, ecken: 14 }); m.strich(`M${-r * 0.5} ${-r * 0.1}Q${-r * 0.45} ${-r * 0.5} ${-r * 0.05} ${-r * 0.55}`, { farbe: '#ffffff', licht: [0.4, 0.4] }, 3, r * 0.82); })),
-    // Der Rand läuft rot voll, je hastiger man rührt.
-    glut: Array.from({ length: GLUT }, (_, i) => m.teil('glut', () => { const a = (i / GLUT) * KREIS, b = ((i + 1.04) / GLUT) * KREIS, r = RAND - 7, p = (w: number): string => `${(Math.sin(w) * r).toFixed(1)} ${(-Math.cos(w) * r).toFixed(1)}`; m.strich(`M${p(a)}L${p((a + b) / 2)}L${p(b)}`, { farbe: '#ff6a3a', licht: [0.5, 0.5] }, 15, 15.4, true); })),
+    // Der Rand läuft voll, je hastiger man rührt. Hellblau und dunkel eingefasst: Rot sähe man auf dem roten Topf nicht.
+    glut: Array.from({ length: GLUT }, (_, i) => m.teil('glut', () => { const a = (i / GLUT) * KREIS, b = ((i + 1.04) / GLUT) * KREIS, r = RAND - 7, p = (w: number): string => `${(Math.sin(w) * r).toFixed(1)} ${(-Math.cos(w) * r).toFixed(1)}`; const d = `M${p(a)}L${p((a + b) / 2)}L${p(b)}`; m.strich(d, FARBE.tinte, 20, 15.1, true); m.strich(d, { farbe: '#a9e2ff', licht: [0.75, 0.75] }, 13, 15.5, true); })),
     schaum: SCHAUM.map((_, i) => m.teil('schaum', () => { for (const [a, b, r] of [[-32, 2, 17], [-10, -9, 21], [15, -4, 19], [34, 4, 15], [2, 12, 16], [-20, 12, 13]] as const) m.kugel(a, b, 4 + (r % 5), r, FARBE.creme, { rz: r * 0.9, ecken: 12 }); m.strich(i % 2 ? 'M-16 -10Q-8 -20 0 -10' : 'M10 -8Q18 -16 24 -6', '#dcc394', 3.4, 26); })),
     spritzer: Array.from({ length: 7 }, () => m.teil('spritzer', () => { m.kugel(0, 0, 0, 9, { farbe: '#f0a94c', licht: [0.35, 0.35] }, { ry: 12, ecken: 10 }); })),
     // Ein Kochlöffel: Die Kelle steckt in der Suppe, der Stiel steht zum Alien hin heraus.

@@ -7,10 +7,11 @@
  * ist. Zeichnet nichts.
  */
 import { freieSicht, HOCHPLATTEN, INNEN, KARTON, MAUERN, MOEBEL, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAND, GARTENTUEREN, GRIFFIG, GRUND, HANDWAENDE, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTOR, GARAGENTREPPE, GARTENTUEREN, GRIFFIG, GRUND, HANDWAENDE, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { klemme } from './netz';
+import { bodenhoehe } from '../../jagd/ebene';
+import { klemme, stufe, zieh } from './netz';
 
 /** So viel Platz braucht es ringsum. Schmaler als der Bauch: Zwischen Esstisch und Küchenzeile sind nur gut vier Meter. */
 const LEIBRADIUS = 1.6;
@@ -18,6 +19,8 @@ const LEIBRADIUS = 1.6;
 const SCHRITTHOCH = 1.5;
 /** Durch schmalere Türen passt sein Kopf nicht. */
 const KOPFBREIT = 6;
+/** So weit reicht die Treppe in die Garage, an der es seitlich nicht hinunterkann. */
+const SEITLICH = GARAGENTREPPE.podest + (GARAGENTREPPE.stufen - 1) * GARAGENTREPPE.tritt;
 /** Vom Schuhkarton bleibt es weiter weg als von Möbeln: Dort sitzt jemand darin und sähe seine Schuhspitze durch die Pappe kommen. */
 const KARTONRAND = PAPPE.dicke + 0.7;
 /**
@@ -28,20 +31,24 @@ const IM_WEG: readonly Rechteck[] = [
   ...MAUERN, ...HOCHPLATTEN, ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
   { x: (KARTON.x0 + KARTON.x1) / 2, z: (KARTON.z0 + KARTON.z1) / 2, b: KARTON.x1 - KARTON.x0 + 2 * KARTONRAND, t: KARTON.z1 - KARTON.z0 + 2 * KARTONRAND },
   ...MOEBEL.filter((m) => m.art === 'lampenstange'),
+  // Von der Treppe in die Garage steigt es nicht zur Seite hinunter, solange die noch höher ist als eine Stufe.
+  ...[GARAGENTOR.von, GARAGENTOR.bis].map((x): Rechteck => ({ x, z: GARAGE.z0 + SEITLICH / 2, b: 0.1, t: SEITLICH })),
   ...HANDWAENDE, ...HINDERNISSE.filter((h) => h.y > SCHRITTHOCH && !GRIFFIG.has(h.art)),
   ...GARTENTUEREN.filter((t) => t.bis - t.von < KOPFBREIT).map((t) => { const quer = t.bei + (t.seite * AUSSENWAND) / 2, m = (t.von + t.bis) / 2, l = t.bis - t.von; return t.achse === 'x' ? { x: quer, z: m, b: AUSSENWAND, t: l } : { x: m, z: quer, b: l, t: AUSSENWAND }; }),
 ];
 
 /** Steht es hier nirgends drin? */
 export function platzDa(x: number, z: number, radius = LEIBRADIUS): boolean {
-  if (x < GRUND.x0 + radius || x > GRUND.x1 - radius || z < GRUND.z0 + radius || z > INNEN.z1 - radius) return false;
+  if (x < GRUND.x0 + radius || x > GRUND.x1 - radius || z < GRUND.z0 + radius || z > GARAGE.z1 - radius) return false;
+  // Hinter dem Haus geht es nur durch die große Tür weiter, und dort ist nur die Garage.
+  if (z > INNEN.z1 - radius && (z < GARAGE.z0 + radius ? x < GARAGENTOR.von + radius || x > GARAGENTOR.bis - radius : x < GARAGE.x0 + radius || x > GARAGE.x1 - radius)) return false;
   return IM_WEG.every((f) => {
     const dx = Math.max(0, Math.abs(x - f.x) - f.b / 2), dz = Math.max(0, Math.abs(z - f.z) - f.t / 2);
     return dx * dx + dz * dz >= radius * radius;
   });
 }
 
-const BREIT = Math.round(GRUND.x1 - GRUND.x0), TIEF = Math.round(INNEN.z1 - GRUND.z0), ZAHL = BREIT * TIEF;
+const BREIT = Math.round(GRUND.x1 - GRUND.x0), TIEF = Math.round(GARAGE.z1 - GRUND.z0), ZAHL = BREIT * TIEF;
 const mitteX = (n: number): number => GRUND.x0 + (n % BREIT) + 0.5, mitteZ = (n: number): number => GRUND.z0 + Math.floor(n / BREIT) + 0.5;
 const zelle = (x: number, z: number): number =>
   klemme(Math.floor(z - GRUND.z0), 0, TIEF - 1) * BREIT + klemme(Math.floor(x - GRUND.x0), 0, BREIT - 1);
@@ -76,6 +83,8 @@ export const GEISTERWEG = { umweg: 5, tempo: 13, dauer: { von: 0.7, bis: 2.6 }, 
 /** Meter je Sekunde. Seine Hand ist schneller, dafür ist der Arm lang. */
 const TEMPO = { schlendern: 4, rennen: 17, kraft: 30 } as const;
 const DREHEN = 5.5;
+/** So straff (je Sekunde) folgt der Körper dem Boden, wenn der ansteigt. */
+const STEIGT = 7;
 
 export interface Laufziel {
   /** Wonach es greift; steht es an einer Station, deren Ort. */
@@ -93,6 +102,8 @@ export class Koerperweg {
   vz = 0;
   /** Wie sehr es gerade ein Geist ist, 0 bis 1. Nur dann geht es durch Wände. */
   geist = 0;
+  /** So hoch liegt im Bild der Boden unter ihm (ebene.ts), geglättet: Auf der Treppe zur Garage steigt der Körper gleichmäßig, nur die Füße gehen Stufe für Stufe. */
+  boden = 0;
   /** So hoch schweben seine Füße gerade über dem Boden; nur als Geist mehr als 0. */
   get hoehe(): number { return GEISTERWEG.hoch * this.geist; }
   private durch: { von: Punkt; nach: Punkt; t: number; dauer: number } | null = null;
@@ -110,6 +121,11 @@ export class Koerperweg {
   neu(): void { this.gestellt = false; this.durch = null; this.geist = this.ruhe = 0; }
 
   schritt(dt: number, ziel: Laufziel | null): void {
+    const war = this.gestellt;
+    this.gehe(dt, ziel);
+    if (!this.durch) this.boden = war ? zieh(this.boden, bodenhoehe(this), STEIGT, dt) : bodenhoehe(this);
+  }
+  private gehe(dt: number, ziel: Laufziel | null): void {
     this.ruhe = Math.max(0, this.ruhe - dt);
     if (this.durch) { this.geistere(dt, this.durch, ziel?.ort ?? null); return; }
     if (!ziel) { this.bremse(dt); return; }
@@ -156,6 +172,7 @@ export class Koerperweg {
     this.vx = dx / d.dauer;
     this.vz = dz / d.dauer;
     this.geist = klemme(Math.min(d.t, d.dauer - d.t) / GEISTERWEG.blende, 0, 1);
+    this.boden = bodenhoehe(d.von) + (bodenhoehe(d.nach) - bodenhoehe(d.von)) * stufe(0, 1, u);
     if (hand) this.drehe(dt, Math.atan2(hand.x - this.x, hand.z - this.z));
     if (d.t < d.dauer) return;
     this.durch = null;

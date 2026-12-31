@@ -1,9 +1,9 @@
-import { ABLAGEN, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DACH, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { GLASENDE } from '../sabotagefilm';
@@ -146,6 +146,12 @@ describe('Der eine Hinweis', () => {
     satz(62, (s) => { s.alien.geste = 'ruhig'; }); expect(satz(61 + KURZ.kreis)).toBeUndefined();
     expect(satz(70, (s) => { s.alien.geste = 'fehlgriff'; })).toBeUndefined();
   });
+  it('am Dachknopf steht, dass er nur schön ist; solange die Klappen fahren, ist da nichts zu drücken und nichts zu lesen', () => {
+    const { s, satz } = verlauf('mensch'), am = (x: Sicht): void => { x.alien.hand.x = 4; stelle(x, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); };
+    expect(satz(60, am)).toBe('dach'); expect(hinweisSatz(lage(s).hinweis!)).not.toContain('schuhkarton.');
+    expect(satz(62, (x) => { x.dach = { auf: true, seit: 61 }; })).not.toBe('dach');
+    expect(satz(61 + DACH.dauer + DACH.sperre)).toBe('dach');
+  });
   it('steht das Nächste oben, sagt er vor den ersten zwei Malen, wie man hinaufkommt', () => {
     const { satz } = verlauf('mensch'), k = KAESTEN.find((e) => e.y === 6)!, um = 30;
     expect(satz(um, (s) => { s.alien.hand.x = 4; for (const e of s.kaesten) e.zustand = e.nr === k.nr ? 'zu' : 'leer'; s.schluessel.da = 1; stelle(s, { x: k.x, y: 0, z: k.z + 5 }); })).toBe('hinauf');
@@ -217,6 +223,11 @@ describe('Der eine Hinweis', () => {
     const { satz } = verlauf('mensch'), luke = (s: Sicht) => s.durchgaenge[DURCHGAENGE.find((d) => d.art === 'luke')!.nr]!;
     satz(1); satz(30, (s) => { kenntAusgaenge(s, 'luke', 'klappe', 'fenster'); werkzeug(s, 'luke'); }); satz(39);
     expect(satz(40, (s) => { Object.assign(luke(s), { drin: true, zustand: 'offen', auf: luke(s).riegel }); })).not.toBe('angesetzt');
+  });
+  it('legt das Alien etwas auf ein Loch im Boden, steht nichts von einem Werkzeug da, das sitzt', () => {
+    const { satz } = verlauf('mensch'), loch = DURCHGAENGE.find((d) => d.art === 'brett')!.nr;
+    satz(1); satz(30, (s) => { s.durchgaenge[loch]!.zustand = 'offen'; }); satz(39);
+    expect(satz(40, (s) => { Object.assign(s.durchgaenge[loch]!, { drin: true, zustand: 'verriegelt', auf: 0 }); })).not.toBe('angesetzt');
   });
   it('wer ein Werkzeug entdeckt, kennt damit auch dessen Ausgang; gemeldet wird das Werkzeug', () => {
     const { s, satz } = verlauf('mensch'); satz(1); satz(30);
@@ -483,16 +494,17 @@ describe('Unter der Erde und im Garten', () => {
     stelle(s, { x: 68.6, y: ROHREBENE, z: 12 });
     const erste = lage(s).mensch!.ziel!.weg[0]!; expect(erste.x).toBeCloseTo(68.6); expect(rohrDavor(ROHRLOECHER[0]!)).not.toEqual(erste);
   });
-  it('zu jedem Ausgang, von dem man weiß, zeigt ein Pfeil, blass, bis Schlüssel und Werkzeug da sind; das Alien kennt alle vier von Anfang an', () => {
+  it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle vier von Anfang an', () => {
     expect(lage(draussen()).auswege).toEqual([]);
     expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 4 }, () => ['ausgang', true, false]));
     const s = draussen(), blass = (): boolean[] => lage(s).auswege.filter((a) => a.art === 'ausgang').map((a) => a.zu);
     kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
+    expect(blass()).toEqual([]);
+    werkzeug(s, 'luke'); expect(lage(s).auswege.map((a) => a.farbe)).toEqual([2]);
+    for (const art of ['klappe', 'fenster'] as const) werkzeug(s, art);
     expect(blass()).toEqual([true, true, true]);
-    alleSchluessel(s); expect(blass()).toEqual([true, true, true]);
     // Zu dem, wohin schon der Wegpunkt führt, zeigt kein zweiter.
-    for (const art of ['klappe', 'fenster', 'luke'] as const) werkzeug(s, art);
-    expect(blass()).toEqual([false, false]);
+    alleSchluessel(s); expect(blass()).toEqual([false, false]);
     // Sind an einem alle Schlösser auf, braucht er keine Schlüssel mehr.
     s.schluessel.da = 0; expect(blass()).toEqual([true, true, true]);
     const d = s.durchgaenge[DURCHGAENGE.find((x) => x.art === 'fenster')!.nr]!; d.auf = d.riegel; expect(blass()).toEqual([true, false, true]);
@@ -500,9 +512,9 @@ describe('Unter der Erde und im Garten', () => {
   });
   it('zum gegrabenen Ausgang geht es durch ein Loch: Von oben zeigen Pfeil und Weg dorthin, unten im selben Tunnel auf ihn selbst, und dem Alien auf das Erdloch draußen', () => {
     const s = draussen(), netz = TUNNELNETZE.findIndex((n) => n.sackgasse), loecher = LOECHER.filter((l) => l.netz === netz), pfeil = (): { x: number; z: number } => lage(s).auswege.find((a) => a.nr === GRABUNG.nr)!.ort;
-    kenntAusgaenge(s, 'grabung');
+    kenntAusgaenge(s, 'grabung'); werkzeug(s, 'grabung');
     expect(loecher.some((l) => l.x === pfeil().x && l.z === pfeil().z)).toBe(true);
-    alleSchluessel(s); werkzeug(s, 'grabung');
+    alleSchluessel(s);
     const ende = { x: GRABUNG.a.x, z: GRABUNG.a.z }, weg = lage(s).mensch!.ziel!.weg; expect(weg.at(-1)).toEqual(ende); expect(loecher.some((l) => l.x === weg.at(-2)!.x && l.z === weg.at(-2)!.z)).toBe(true);
     stelle(s, { x: GRABUNG.a.x - 6, y: -TIEFE, z: GRABUNG.a.z }); expect(lage(s).mensch!.ziel!.weg).toEqual([ende]);
     s.schluessel.da = 0; expect(pfeil()).toEqual(GRABUNG.a);

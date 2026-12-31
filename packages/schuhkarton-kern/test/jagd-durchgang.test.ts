@@ -24,7 +24,7 @@ test('jede Runde lassen sich drei der sieben Ausgänge im Haus öffnen, welche, 
     assert.deepEqual([grabung.zustand, grabung.riegel, grabung.farbe], ['verriegelt', zahlenFuer(2).riegel * DURCHGANG.grabung, DURCHGANG.offenHaus]);
     assert.equal(hinaus.filter((d) => d.zustand === 'verriegelt').length, DURCHGANG.offenHaus);
     assert.ok(hinaus.every((d) => d.riegel === zahlenFuer(2).riegel && d.auf === 0));
-    assert.ok(durchgaenge.filter((d) => !DURCHGAENGE[d.nr]!.hinaus && !DURCHGAENGE[d.nr]!.karton).every((d) => d.zustand === 'offen'));
+    assert.ok(durchgaenge.filter((d) => !DURCHGAENGE[d.nr]!.hinaus && !DURCHGAENGE[d.nr]!.karton).every((d) => d.zustand === (DURCHGAENGE[d.nr]!.art === 'bretterloch' ? 'verriegelt' : 'offen')), 'verriegelt ist nur das Loch hinter den Brettern');
     for (const d of hinaus) if (d.zustand !== 'zu') offen.set(d.nr, (offen.get(d.nr) ?? 0) + 1);
   }
   assert.equal(offen.size, 7);

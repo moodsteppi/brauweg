@@ -281,7 +281,7 @@ describe('Runde', () => {
     expect(screen.queryByRole('button', { name: /Springen/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ganzes Haus' })).toBeNull();
     // Nach der ersten Abwesenheit. Länger als höchstens dauert sie nicht.
-    zeige('alien', false, {}, false, WEG.hoechstens + WEG.dauer.kommt + 1);
+    zeige('alien', false, {}, false, WEG.dauer.geht + WEG.hoechstens + WEG.dauer.kommt + 0.5);
     const knopf = await screen.findByRole('button', { name: 'Ganzes Haus' }), vorher = Leitung.letzte!.gesendet.length;
     expect(knopf).toHaveAttribute('aria-pressed', 'false');
     fireEvent.pointerDown(knopf);

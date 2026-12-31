@@ -82,10 +82,13 @@
 .skj-uebung .skj-zeile { position: absolute; top: calc(var(--oben) + 47px); left: var(--links); display: flex; gap: 4px; }
 /* Oben links steht nur, die wievielte Aufgabe es ist. Hochkant kommt der Satz unter die Reihe mit „Überspringen“, bei beiden Rollen. */
 .skj-uebung .skj-ebene { --schild: 104px; }
-@media (max-width: 760px) and (orientation: portrait) { .sk .skj-uebung .skj-anzeige .skj-ebene .skj-hinweis { top: calc(var(--oben) + 102px); } }
-.sk .skj-uebung .skj-raus { position: relative; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-width: 2px; border-radius: 999px; font-size: 16px; }
+@media (max-width: 760px) and (orientation: portrait) { .sk .skj-uebung .skj-anzeige .skj-ebene .skj-hinweis { top: calc(var(--oben) + 124px); } }
+.sk .skj-uebung .skj-raus, .sk .skj-filmweg { position: relative; display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-width: 2px; border-radius: 999px; font-size: 16px; }
 @media (max-width: 380px) { .sk .skj-uebung .skj-raus { gap: 4px; padding: 0 9px; font-size: 14px; } }
-.skj-raus::after { content: ''; position: absolute; inset: -8px; }
+/* Im Film steht sonst nichts da; der Knopf liegt auf dem unteren Balken und kommt erst, wenn der Finger vom Laufen weg ist. */
+.sk .skj-filmweg { position: absolute; right: var(--rechts); bottom: var(--unten); z-index: 2; pointer-events: auto; touch-action: none; animation: skj-filmweg 0.3s 1.2s both; }
+@keyframes skj-filmweg { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+.skj-raus::after, .skj-filmweg::after { content: ''; position: absolute; inset: -8px; }
 /* Erst nach einem Augenblick bedienbar: Der letzte schnelle Tipper träfe sonst schon einen der Knöpfe. */
 .skj-schluss { animation: skj-noch-nicht 0.6s; }
 @keyframes skj-noch-nicht { 0%, 99% { pointer-events: none; } }

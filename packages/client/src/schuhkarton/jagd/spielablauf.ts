@@ -83,6 +83,10 @@ export class Spielablauf {
    * drückt oder springt, will weg: Dann ruft das `beiAufbruch`, und der Film ist aus.
    */
   filmt = false;
+  /** Läuft gerade der Film der eigenen Flucht? Setzt die Szene; so lange wartet das Ergebnis der Runde. */
+  flieht = false;
+  /** Den eigenen Fluchtfilm gab es in dieser Runde schon. */
+  gesehen = false;
   beiAufbruch: (() => void) | null = null;
   private losgelassen = false;
   private readonly uhr = new Zeitabgleich();

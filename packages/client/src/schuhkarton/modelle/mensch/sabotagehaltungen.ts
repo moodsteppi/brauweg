@@ -1,9 +1,9 @@
 /**
- * Was ein Mensch bei den vier Sabotagen tut: am Schlüssel des Aufziehautos kurbeln, den ersten Dominostein anschieben, den Abzug der Laserpistole ziehen, den Fernseher anmachen, und danach
+ * Was ein Mensch bei den fünf Sabotagen tut: am Schlüssel des Aufziehautos kurbeln, den ersten Dominostein anschieben, den Abzug der Laserpistole ziehen, den Fernseher anmachen, am Seil vom Motor reißen, und danach
  * zuschauen, was er angerichtet hat. Das `tempo` ist hier die Zeit seit dem Druck in Sekunden: Daraus rechnet sabotage/ablauf.ts, wo die Maschine gerade ist, und so
  * bleiben die Hände daran, auch wenn jemand erst mittendrin dazukommt.
  */
-import { fernsehlage, KURBELN, laserlage, steinspitze, steinwinkel } from '../../jagd/modelle/sabotage/ablauf';
+import { fernsehlage, KURBELN, laserlage, SEILZUG, seilzug, steinspitze, steinwinkel } from '../../jagd/modelle/sabotage/ablauf';
 import type { Koerperbau } from './figuren';
 import { anstrengung, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuss, haende, hand, lege, type Pose, type Seite } from './pose';
@@ -13,7 +13,7 @@ import { klemme, mische, spur, stufe, welle } from './rechnen';
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
   hand(p, s, { raum: 1, rx: x / bau.bein, ry: y / bau.bein, rz: z / bau.bein, ...mehr });
 /** So weit vor ihr ist, woran sie arbeitet (STREICHE und MASCHINEN im Kern). */
-const SCHLUESSEL = { hoch: 0.6, vorn: 0.3, weit: 0.2 }, STEIN = { vorn: 0.32, hoch: 0.86 }, HOLM = { vorn: 0.45, hoch: 0.8, weit: 0.16 }, KNOPF = { vorn: 0.44, hoch: 0.95, tief: 0.11 };
+const SCHLUESSEL = { hoch: 0.6, vorn: 0.3, weit: 0.2 }, STEIN = { vorn: 0.32, hoch: 0.86 }, HOLM = { vorn: 0.45, hoch: 0.8, weit: 0.16 }, KNOPF = { vorn: 0.44, hoch: 0.95, tief: 0.11 }, GRIFF = { vorn: 0.56, hoch: 0.75 };
 
 /** Beide Hände an den Ohren des Schlüssels: Der ganze Oberkörper dreht mit, dann fasst sie schnell nach. */
 function kurbelt(p: Pose, l: Lauf): void {
@@ -81,6 +81,26 @@ function drueckt(p: Pose, l: Lauf): void {
   if (los > 0.3) lege(p, { auge: 1.25, mundAuf: 0.4, mundBogen: 0.6, zorn: -0.2, braue: 0.7 });
 }
 
+/** Eine Hand stemmt sich gegen das Gehäuse, die andere reißt am Seil: Der ganze Körper wirft sich herum, und beim dritten Mal fliegt der Arm hoch. */
+function reisst(p: Pose, l: Lauf): void {
+  const { bau } = l, t = l.tempo, zug = seilzug(t), [erster, , dritter] = SEILZUG.ab, los = stufe(dritter + SEILZUG.reisst, dritter + SEILZUG.reisst + 0.12, t);
+  // Vor jedem Zug beugt sie sich weit vor.
+  const holt = (1 - zug) * Math.max(...SEILZUG.ab.map((ab) => stufe(ab - 0.2, ab - 0.04, t) * (1 - stufe(ab, ab + 0.12, t))));
+  lege(p, { beckenY: mische(0.92, 0.78, holt) - 0.05 * zug, beckenZ: 0.06 * holt - 0.24 * zug, kipp: 0.3 * holt - 0.26 * zug, wurzelY: 0.06 * zug });
+  p.beuge += 0.2 + 0.24 * holt - 0.16 * zug;
+  p.brustGier -= 0.6 * zug - 0.25 * holt;
+  p.kopfGier += 0.35 * zug;
+  p.kopfNick += 0.14 * holt - 0.18 * zug;
+  p.stauch -= 0.03 * holt;
+  haende(p, { x: 0.6, y: 0.35, z: 0.3, ell: 0.6 });
+  fasseAn(p, 'L', bau, 0.24, 0.72, 0.4, { ell: 0.5, auf: 0.8, raum: stufe(0, erster, t) * (1 - los) });
+  fasseAn(p, 'R', bau, 0.04 + 0.1 * zug, GRIFF.hoch + 0.12 * zug, GRIFF.vorn - SEILZUG.weit * zug, { ell: 0.45 + 0.6 * zug, auf: 0.1, raum: stufe(0, erster - 0.04, t) * (1 - los) });
+  fuss(p, 'L', { x: 1.25, z: 0.34, kipp: -0.2 * zug, dreh: 0.15, knie: 0.3 });
+  fuss(p, 'R', { x: 1.35, z: -0.4 - 0.1 * zug, kipp: 0.3 * holt, dreh: 0.5, knie: 0.3 });
+  anstrengung(p, l, 0.35 + 0.6 * zug);
+  if (los > 0.3) lege(p, { auge: 1.3, mundAuf: 0.5, mundBogen: 0.6, zorn: -0.3, braue: 0.8 });
+}
+
 /** Danach: erst weggeduckt mit den Händen an den Ohren, dann schaut sie mit offenem Mund hin. `tempo`: Sekunden, bis es kracht; danach negativ. */
 function staunt(p: Pose, l: Lauf): void {
   const bis = l.tempo, duckt = stufe(1.5, 1, bis) * stufe(-0.55, -0.1, bis), bebt = Math.exp(-4 * Math.abs(Math.min(0, bis))) * (bis < 0 ? 1 : 0), freut = stufe(-0.5, -0.8, bis), huepft = freut * Math.max(0, welle(l.t * 1.9));
@@ -100,5 +120,6 @@ export const SABOTAGEHALTUNGEN = {
   schiebt: { haltung: schiebt, haerte: 26 },
   zieht_ab: { haltung: zieht, haerte: 26 },
   drueckt: { haltung: drueckt, haerte: 28 },
+  reisst: { haltung: reisst, haerte: 32 },
   staunt: { haltung: staunt, haerte: 18 },
 } as const satisfies Record<string, Zustandsart>;

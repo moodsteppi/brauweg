@@ -4,7 +4,7 @@
  * versperrte es die Sicht auf das, worüber man springen muss. Die Apfelbäume im Garten sind zum Verstecken da: ein dicker Stamm, darüber die Krone.
  */
 import { INNEN, LUKENSCHACHT } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { BAECHE, GARAGE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { LUKE } from './ausgaenge';
@@ -173,18 +173,12 @@ function apfelbaum(k: Bastler, r: number, hoch: number, z: Zufall, ecken: number
   });
 }
 
-/** Ein Baum aus Pappe, hinter dem Zaun: ein Stamm und drei Kugeln Laub. */
-function baum(k: Bastler, x: number, z: number, g: number, ecken: number): void {
-  k.bei(lage(x, 0, z, x + z), () => k.stueck(() => {
-    k.drehkoerper([[0.7 * g, -0.1], [0.45 * g, 2 * g], [0.4 * g, 5 * g]], 7, { farbe: FARBE.holzTief, muster: 'dielen', linie: 1.3 });
-    for (const [dx, y, dz, r, f] of [[0, 7.2, 0, 2.9, 0], [1.9, 5.6, 0.8, 2, 1], [-1.8, 5.8, -0.5, 2.1, 2]] as const) k.bei(lage(dx * g, y * g, dz * g), () => k.kugel(r * g, ecken > 10 ? 8 : 6, { farbe: GRAS[f], muster: 'stift', gross: 3, linie: 1.4 }));
-  }));
-}
-
 export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean): void {
-  const ecken = fein ? 14 : 8, haus: Kanten = { x0: INNEN.x0 - 0.3, x1: INNEN.x1 + 0.3, z0: INNEN.z0 - 0.3, z1: INNEN.z1 + 0.3 };
+  const ecken = fein ? 14 : 8, h0: Kanten = { x0: INNEN.x0 - 0.3, x1: INNEN.x1 + 0.3, z0: INNEN.z0 - 0.3, z1: INNEN.z1 + 0.3 },
+    // Die Garage steht hinten an der Küche: ein einziges Loch mit Ecken, denn zwei, die sich berühren, zerlegt der Dreieckschneider falsch.
+    haus: P2[] = [[h0.x0, -h0.z1], [GARAGE.x0 - 0.3, -h0.z1], [GARAGE.x0 - 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -h0.z1], [h0.x1, -h0.z1], [h0.x1, -h0.z0], [h0.x0, -h0.z0]];
   k.an(boden, () => {
-    k.bei(amBoden(0, -0.04, 0), () => k.blatt(alsUmriss({ x0: GRUND.x0 - 70, x1: GRUND.x1 + 70, z0: GRUND.z0 - 70, z1: GRUND.z1 + 70 }), { farbe: WIESE, muster: 'stift', gross: 6 }, [alsUmriss(haus)]));
+    k.bei(amBoden(0, -0.04, 0), () => k.blatt(alsUmriss({ x0: GRUND.x0 - 70, x1: GRUND.x1 + 70, z0: GRUND.z0 - 70, z1: GRUND.z1 + 70 }), { farbe: WIESE, muster: 'stift', gross: 6 }, [haus]));
     for (const b of BAECHE) {
       const f = von(b), quer = b.b > b.t;
       k.bei(amBoden(0, 0, 0), () => {
@@ -214,13 +208,12 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
       k.blatt(kasten(2.3, 2.2), { farbe: '#cfe6bd', muster: 'papier', linie: 1.3 });
       for (const y of [-0.65, 0.05]) k.zug([[-0.6, y], [0, y + 0.6], [0.6, y]], FARBE.laubTief, 7, 0.01);
     })), t);
-    // Hinter dem Zaun: hohes Gras und Bäume. Dorthin will man.
+    // Hinter dem Zaun: hohes Gras. Was dahinter kommt, Straße, Wald und Berge, steht in `umgebung.ts`.
     for (let i = 0; i < (fein ? 64 : 40); i++) {
       const w = z() * 236, d = 0.9 + z() ** 2 * 9, [x, zz] = w < 98 ? [GRUND.x0 + w, GRUND.z0 - d] : w < 159 ? [GRUND.x0 - d, GRUND.z0 + w - 98] : [GRUND.x1 + d, GRUND.z0 + Math.min(60, w - 159)];
       if (GARTENTORE.some((t) => { const m = tormitte(t); return Math.hypot(x - m.x, zz - m.z) < 4.5; })) continue;
       k.bei(lage(x, -0.04, zz, z() * 6.28), () => { for (let j = 0; j < 3; j++) k.bei(lage((j - 1) * 0.22, 0, (z() - 0.5) * 0.3, z() * 1.2 - 0.6, 0.12 + z() * 0.2, (j - 1) * -0.2), () => { const h = 1 + z() * 1.3; k.blatt([[-0.09, 0], [0.09, 0], [0.07, h * 0.6], [0, h], [-0.07, h * 0.6]], { farbe: GRAS[(i + j) % 3]!, muster: 'stift', linie: 0.9 }); }); });
     }
-    for (const [x, zz, g] of [[-22, -8, 1.1], [-24, 16, 1.3], [-21, 33, 1], [8, -23, 1.2], [41, -24, 1], [66, -22, 1.3], [92, -8, 1.1], [94, 20, 1.2], [91, 38, 1]] as const) baum(k, x, zz, g, ecken);
     // Unter der Kellerluke führt ein kurzer Gang unter der Wand hindurch. Man sieht ihn nur, solange man darin steckt.
     const f: Kanten = { x0: LUKENSCHACHT.x - 1.6, x1: LUKE.a.x + 1.6, z0: LUKE.a.z - 1.2, z1: LUKE.a.z + 1.2 }, holz: Anstrich = { farbe: '#8d6a4b', muster: 'dielen', linie: 1.1 };
     k.bei(amBoden(0, -GRUBE - 0.03, 0), () => k.blatt(alsUmriss({ x0: f.x0 - 8, x1: f.x1 + 8, z0: f.z0 - 8, z1: f.z1 + 8 }), { farbe: '#4d3a34', muster: 'stift', gross: 3 }));

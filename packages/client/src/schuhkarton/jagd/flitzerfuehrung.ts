@@ -8,6 +8,7 @@ import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Flaeche, MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { mische, mischeWinkel } from '../abgleich';
+import { bildhoehe, insBild, tiefe } from './ebene';
 import { HEBEHOEHE } from './modelle/dinge';
 import type { Flitzerbild } from './modelle/flitzer';
 import type { Ablaufbild } from './spielablauf';
@@ -46,7 +47,7 @@ export class Flitzerfuehrung {
     this.hing = an;
     const r = this.rest, p = { x: ort.x + r.x, y: ort.y + r.y, z: ort.z + r.z, winkel: kurz(ort.winkel + r.winkel) };
     this.war = p;
-    return { ...ort, ...p, boden: flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0, sofort };
+    return { ...ort, ...p, boden: bildhoehe({ ...p, y: flaecheUnter(p.x, p.z, p.y + tiefe(p) + 0.1, fest)?.y ?? 0 }), sofort };
   }
 
   private haengt(b: Ablaufbild, hand: (nr: number) => Punkt3 | null): (Omit<Flitzerlage, 'boden' | 'sofort'> & { an: string }) | null {
@@ -58,14 +59,14 @@ export class Flitzerfuehrung {
     }
     if (!f) return null;
     if (eigen && !eigen.gefuehrt && eigen.figur.fahrt) {
-      return { x: eigen.x, y: eigen.y, z: eigen.z, winkel: eigen.winkel, tempo: eigen.figur.fahrt.tempo, lage: 'faehrt', fahrer: ich, zappelt: false, an: 'eigen' };
+      return { x: eigen.x, y: bildhoehe(eigen), z: eigen.z, winkel: eigen.winkel, tempo: eigen.figur.fahrt.tempo, lage: 'faehrt', fahrer: ich, zappelt: false, an: 'eigen' };
     }
     // Losgelassen ist es schon, geflogen kommt es erst mit den nächsten Meldungen: So lange bleibt es, wo es zuletzt hing.
     if (f.lage === 'hand' && this.war) return { ...this.war, tempo: 0, lage: 'hand', fahrer: f.fahrer, zappelt: false, an: this.hing };
     // Wer selbst eben ausgestiegen ist, sieht sich schon daneben stehen.
     const fahrer = f.fahrer === ich && eigen && !eigen.gefuehrt ? null : f.fahrer, a = von.flitzer, nah = a && Math.hypot(f.x - a.x, f.y - a.y, f.z - a.z) < SPRUNG ? a : f;
     return {
-      x: mische(nah.x, f.x, t), y: mische(nah.y, f.y, t), z: mische(nah.z, f.z, t), winkel: mischeWinkel(nah.winkel, f.winkel, t), tempo: mische(nah.tempo, f.tempo, t),
+      ...insBild({ x: mische(nah.x, f.x, t), y: mische(nah.y, f.y, t), z: mische(nah.z, f.z, t) }), winkel: mischeWinkel(nah.winkel, f.winkel, t), tempo: mische(nah.tempo, f.tempo, t),
       lage: f.lage, fahrer, zappelt: false, an: 'lauf',
     };
   }

@@ -6,12 +6,13 @@
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
 import { DOMINO, DURCHGAENGE, drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { STOERT, STREICH, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DROEHNT, STOERT, STREICH, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { GLASENDE } from '../sabotagefilm';
 import { pflichtFuer } from './aliens';
@@ -93,8 +94,8 @@ export const STILLE: Gehoert = { echos: [], gescheppert: null, ausbruch: null, l
 /** Das Wichtigste, was diese Sicht über Ausgänge und Werkzeuge mehr weiß als die vorige. Wer etwas aufhebt, erfährt nebenbei, wo es hinausgeht. */
 function fundAus({ bekannt }: Seit, { durchgaenge, werkzeuge, zeit }: Sicht): Fund | null {
   const fund = (art: Fund['art'], nr: number, farbe = durchgaenge[nr]!.farbe): Fund => ({ art, um: zeit, farbe, werkzeug: werkzeugFuer(nr)! });
-  // Geht es dabei gleich auf, sagt das schon der offene Ausgang.
-  const sitzt = durchgaenge.find((d) => d.drin && !bekannt.drin[d.nr] && d.zustand === 'verriegelt');
+  // Geht es dabei gleich auf, sagt das schon der offene Ausgang. Legt das Alien etwas auf ein Loch im Boden, ist es auch verriegelt, aber dort sitzt kein Werkzeug.
+  const sitzt = durchgaenge.find((d) => d.drin && !bekannt.drin[d.nr] && d.zustand === 'verriegelt' && werkzeugFuer(d.nr) !== null);
   if (sitzt) return fund('angesetzt', sitzt.nr);
   const geholt = werkzeuge.find((w) => w.da && !bekannt.werkzeuge[w.art]);
   if (geholt) return fund('geholt', ausgangZu(geholt.art), geholt.farbe);
@@ -205,7 +206,7 @@ function koedersatz({ zeit, streiche, alien }: Sicht, ich: MenschSicht, stufe: P
   const s = streiche.find((e) => e.nr === DOMINO && e.mensch === ich.id && e.stufe !== 'setztAn'), { los, trifft } = STREICH.ablauf[DOMINO]!;
   if (!s) return null;
   if (zeit - s.seit < los + KURZ.koeder) return { text: 'koeder', ton: 'gross' };
-  return s.stufe === 'vorbei' && zeit - s.seit < trifft + KURZ.laut && stufe === null && !alien.pannen.some((p) => p.spiel === 'fernseher') ? { text: 'koederKracht', ton: 'wichtig' } : null;
+  return s.stufe === 'vorbei' && zeit - s.seit < trifft + KURZ.laut && stufe === null && !alien.pannen.some((p) => DROEHNT.has(p.spiel)) ? { text: 'koederKracht', ton: 'wichtig' } : null;
 }
 /**
  * Neben dem Schuhkarton liegt an jeder Seite ein Loch. Wer eben wieder heraus ist, soll dorthin, bevor das Alien ihn gleich noch einmal holt; und
@@ -259,6 +260,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (fund) return fund;
   if (!tat.laeuft && frisch(zeit, seit.schluesselSeit, KURZ.ziel)) return { text: schluesselsatz(sicht), ton: 'wichtig' };
   if (imRohr(ich.y)) return frisch(zeit, seit.rohrSeit, KURZ.unten) ? ruhig('rohr') : null;
+  if (tat.art === 'stemmen') return tat.laeuft ? null : { text: 'stemmen', ton: 'wichtig' };
   if (untenDrin(ich.y)) return frisch(zeit, seit.untenSeit, KURZ.unten) ? ruhig('unten') : null;
   const panne = pannen.find((p) => frisch(zeit, p.seit, KURZ.panne));
   if (panne && stufe === null) return { text: `panne.${panne.spiel}`, ton: 'ruhig', spiel: panne.spiel };
@@ -269,6 +271,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (fehlt) return { text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: fehlt };
   // Als einzige Sabotage macht sie nichts kaputt. Wozu sie dann gut ist, sieht man ihr nicht an.
   if (tat.art === 'domino') return ruhig('domino');
+  // Das Dach ist nur schön. Ob man dafür etwas riskiert, will man vorher wissen.
+  if (tat.art === 'dach') return ruhig('dach');
   // Zählt der Knopf herunter, sagt er alles selbst. Sonst fragt man sich, warum hier nichts geht.
   if (tat.pause && tat.pause.lage !== 'zaehlt') return ruhig(tat.pause.lage === 'vorbei' ? 'pauseVorbei' : 'pauseSpaeter');
   if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT && ich.zustand !== 'faehrt') return ruhig('hinauf');
@@ -292,7 +296,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, aus
   if (frisch(zeit, ausbruch, KURZ.ausbruch)) return { text: 'ausbruch', ton: 'warnung' };
   // Ab der Hälfte eilt es.
   if (alien.traegt) return (sicht.menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0) >= 0.5 ? { text: 'reisstSichLos', ton: 'warnung' } : ruhig('inKarton');
-  if (alien.haelt) return ruhig('abstellen');
+  if (alien.haelt) return lochDarunter(alien.haelt.nr, alien.hand, sicht.dinge) ? { text: 'zudecken', ton: 'wichtig' } : ruhig('abstellen');
   if (alien.flitzer) return ruhig('flitzerHand');
   if (seit.phase === 'verlaengerung' && frisch(zeit, seit.phaseSeit, KURZ.verlaengerung)) return { text: 'verlaengerungAlien', ton: 'gross' };
   if (seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurtAlien', ton: 'wichtig' };

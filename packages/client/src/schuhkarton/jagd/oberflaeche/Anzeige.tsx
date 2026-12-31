@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Aktion, MenschId, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
+import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle, vibrationAn } from '../../oberflaeche/fuehlbar';
 import { Symbol } from '../../oberflaeche/rahmen/Symbole';
 import { useGeraet } from '../eingabe/geraet';
@@ -55,6 +56,8 @@ export interface AnzeigeProps {
   onUebersicht: (an: boolean) => void;
   /** Beim Zuschauen: zwischen dem ganzen Haus und dem Fliegen wechseln, und jemandem folgen, dem nächsten oder diesem. */
   onZuschauen: (was: 'haus' | 'naechster' | { folge: Folgeziel }) => void;
+  /** Genug gesehen: Der Film ist aus. */
+  onFilmweg?: () => void;
   onVerlassen: () => void;
   uebung?: UebungAnzeige;
 }
@@ -69,7 +72,7 @@ function Hinweiszeile({ hinweis }: { hinweis: Hinweis }): ReactNode {
   );
 }
 
-export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZiehen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onZuschauen, onVerlassen, uebung }: AnzeigeProps): ReactNode {
+export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZiehen, onGreifen, onSchlag, onHorchen, onReparieren, onUebersicht, onZuschauen, onFilmweg, onVerlassen, uebung }: AnzeigeProps): ReactNode {
   const lage = useLage(quelle);
   const [menue, setMenue] = useState(false), [karteGross, setKarteGross] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', dabei = mensch !== null && mensch.drin && !ende;
@@ -104,7 +107,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const karte = (): void => { fuehle('druck'); setKarteGross((an) => !an); };
   const schaut = lage?.zuschauen ?? null, fliegt = schaut && !schaut.filmt ? schaut : null, schaue = (was: Parameters<typeof onZuschauen>[0]): void => { if (fliegt) { fuehle('druck'); onZuschauen(was); } };
 
-  const ueberspringt = uebung?.satz && !alien?.weg && !menue ? uebung.onUeberspringen : undefined;
+  const filmweg = lage?.ueberspringbar && onFilmweg ? () => { fuehle('druck'); onFilmweg(); } : undefined, ueberspringt = filmweg ?? (uebung?.satz && !alien?.weg && !menue ? uebung.onUeberspringen : undefined);
   const tasten = useRef<Tasten | null>(null), rolle = useRef<Lage['rolle'] | null>(null);
   rolle.current = lage?.rolle ?? null;
   tasten.current = {
@@ -146,6 +149,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
       {jagt && alien.ziel && <Wegpunkt quelle={quelle} ziel={alien.ziel} platz={wegpunkt} />}
       {!knackt && !ende && <Auswege quelle={quelle} rolle={lage.rolle} auswege={lage.auswege} pannen={jagt ? alien.pannen : undefined} karton={jagt && alien.karton} davor={alien?.davor} wegpunkt={wegpunkt} gesichter={gesichter} />}
       {horcht && <Horchwarnung quelle={quelle} lage={horcht} />}
+      {filmweg && <button type="button" className="skj-filmweg" {...beimDruck(filmweg)}><Symbol art="weiter" />{t('schuhkarton.ueberspringen')}<Zeichen griff="weiter" /></button>}
       <div className="skj-ebene">
         {!alien?.weg && <Stand lage={lage} schritt={uebung?.schritt} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
         {!alien?.weg && <div className="skj-zeile">{dabei && <Taschen werkzeuge={lage.werkzeuge} />}

@@ -13,6 +13,7 @@ import {
 
 import type { DingArt, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { bodenhoehe } from '../ebene';
 import { STERNGELB } from '../../modelle/mensch/benommen';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { FARBE } from '../../modelle/stil-haus';
@@ -335,8 +336,9 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
       s.weg.y -= FALLEN * dt;
       s.ort.addScaledVector(s.weg, dt);
       s.dreh += s.wirbel * dt;
-      if (s.ort.y < 0.08 && s.weg.y < 0) {
-        s.ort.y = 0.08;
+      const liegt = bodenhoehe(s.ort) + 0.08;
+      if (s.ort.y < liegt && s.weg.y < 0) {
+        s.ort.y = liegt;
         s.weg.set(s.weg.x * 0.45, -s.weg.y * 0.3, s.weg.z * 0.45);
         s.wirbel *= 0.4;
       }
@@ -397,7 +399,7 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
       // An der Wand liegt die Stelle einen Körper weit von ihm weg, und der Staub fällt an ihr herunter.
       const da = wand ? { x: ort.x - wand.x * 0.3, y: ort.y + 0.5, z: ort.z - wand.z * 0.3 } : ort;
       wellen.push({ t: 0, ort: wand ? { x: da.x + wand.x * 0.12, y: da.y, z: da.z + wand.z * 0.12 } : { ...ort }, umkreis: wand ? weit * 0.6 : weit, wand });
-      if (!wand && k > 0.15) schmauch(ort, ort.y > 0.05 ? Math.min(0.8, z(0.5, 1.7)) : z(0.5, 1.7));
+      if (!wand && k > 0.15) schmauch(ort, ort.y - bodenhoehe(ort) > 0.05 ? Math.min(0.8, z(0.5, 1.7)) : z(0.5, 1.7));
       const n = Math.round((fein ? 20 : 13) * (0.45 + 0.55 * k)), nachAussen = wand ? Math.atan2(wand.x, wand.z) : 0;
       // Der Staub rollt als Kranz nach außen, an der Wand nur zu der Seite, die frei ist; in der Mitte steigt er auf.
       for (let i = 0; i < n; i++) {
@@ -421,10 +423,10 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
     },
     geraschel({ x, z }, art) {
       const toene = SPLITTER[art], n = Math.round((GERASCHEL[art] ?? 0) * (fein ? 1 : 0.6));
-      for (let i = 0; i < n; i++) stueck({ x, y: 0.5, z }, toene[i % toene.length]!, zufall(0.14, 0.26), 0.3);
+      for (let i = 0; i < n; i++) stueck({ x, y: bodenhoehe({ x, z }) + 0.5, z }, toene[i % toene.length]!, zufall(0.14, 0.26), 0.3);
     },
     spritzt(ort, { zahl, farben, wucht, gross }) {
-      for (let i = 0, n = Math.round(zahl * (fein ? 1 : 0.6)); i < n; i++) stueck({ x: ort.x, y: Math.max(0, ort.y - 0.7), z: ort.z }, farben[i % farben.length]!, gross * zufall(0.8, 1.3), wucht);
+      for (let i = 0, n = Math.round(zahl * (fein ? 1 : 0.6)); i < n; i++) stueck({ x: ort.x, y: Math.max(bodenhoehe(ort), ort.y - 0.7), z: ort.z }, farben[i % farben.length]!, gross * zufall(0.8, 1.3), wucht);
     },
     staub(ort, staerke, klein = 1) {
       const n = Math.round((fein ? 8 : 5) * (0.5 + 0.5 * staerke));

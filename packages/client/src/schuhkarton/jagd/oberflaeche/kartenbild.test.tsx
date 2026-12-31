@@ -1,34 +1,46 @@
 /** Die Karte gezeichnet: Was man immer darauf sehen soll, darf in keiner Lage fehlen. */
-import { AUSGAENGE, DOMINO, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { ROHREBENE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { DOMINO, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ROHREBENE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TUNNEL } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { NETZFARBEN, ROHRFARBE } from '../modelle/formen';
-import { frischeSicht, stelle } from '../proben/spielbilder';
+import { frischeSicht, kenntAusgaenge, stelle, werkzeug } from '../proben/spielbilder';
 import { Kartenbild, kartenlage } from './Minikarte';
 
 it.each([
   ['im Haus', { x: 14, y: 0, z: 17 }], ['unter dem Boden', { x: 14, y: -2.2, z: 17 }], ['im Garten', { x: 30, y: 0, z: -4 }], ['in der Wand', { x: 14, y: ROHREBENE, z: 23 }],
-])('die Tunnel, die Rohre, der Schuhkarton, die Gänge im Kleiderschrank und alle Ausgänge stehen immer darauf, klein wie groß: %s', (_, ort) => {
+])('die Tunnel, die Rohre, der Schuhkarton, die Gänge im Kleiderschrank stehen immer darauf und, was freigeschaltet ist, dazu, klein wie groß: %s', (_, ort) => {
   const s = frischeSicht('mensch');
-  stelle(s, ort);
+  stelle(s, ort); kenntAusgaenge(s, 'klappe', 'luke'); werkzeug(s, 'luke');
   for (const gross of [false, true]) {
     const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={gross} />), plan = container.querySelector('[data-tunnel]')!;
     // Jeder Gang zweimal: ein dunkler Rand und darauf die Farbe seines Netzes.
     expect(plan.querySelectorAll('path')).toHaveLength(TUNNEL.length * 2);
     expect(plan.querySelectorAll('circle')).toHaveLength(LOECHER.length);
     // Die Rohre in eigener Farbe und gestrichelt, damit niemand sie für einen Tunnel hält; an jeder Öffnung ein Ring.
-    const rohre = container.querySelector('[data-rohr]')!, strich = [...rohre.querySelectorAll('path')].at(-1)!;
+    const rohre = container.querySelector('[data-rohr]')!, strich = [...rohre.querySelectorAll(':scope > path')].at(-1)!;
     expect(strich.getAttribute('stroke')).toBe(ROHRFARBE); expect(strich.getAttribute('stroke-dasharray')).toBeTruthy(); expect(NETZFARBEN).not.toContain(ROHRFARBE);
-    expect(rohre.querySelectorAll('circle')).toHaveLength(ROHRLOECHER.length);
-    expect(container.querySelectorAll('[data-ausgang]').length).toBeGreaterThanOrEqual(AUSGAENGE.length);
+    expect(rohre.querySelectorAll(':scope > circle')).toHaveLength(ROHRLOECHER.length); expect(rohre.querySelectorAll('[data-stopfen]')).toHaveLength(STOPFEN.length);
+    expect(container.querySelectorAll('[data-ausgang="zu"]')).toHaveLength(1);
     const mitten = [...container.querySelectorAll('rect')].map((r) => { const [x, y, b, h] = ['x', 'y', 'width', 'height'].map((n) => Number(r.getAttribute(n))) as [number, number, number, number]; return { x: x + b / 2, z: y + h / 2 }; });
     for (const w of KARTONWAENDE) expect(mitten.some((m) => Math.hypot(m.x - w.x, m.z - w.z) < 0.01), w.id).toBe(true);
     expect(container.querySelectorAll('[data-schrank] rect')).toHaveLength(MOEBEL.filter((m) => imSchrank(m)).length);
     unmount();
   }
+});
+
+// Als die Garage dazukam, reichte die große Karte tiefer als der Rasen: Unten blieb ein blasser Streifen.
+it('der Rasen füllt die große Karte bis an jeden Rand', () => {
+  const s = frischeSicht('mensch');
+  stelle(s, { x: 14, y: 0, z: 17 });
+  const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross />), zahl = (wert: string | null): number => Number(wert);
+  const [x, y, b, h] = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number], rasen = container.querySelector('rect')!;
+  const links = zahl(rasen.getAttribute('x')), oben = zahl(rasen.getAttribute('y'));
+  expect(links).toBeLessThanOrEqual(x); expect(oben).toBeLessThanOrEqual(y);
+  expect(links + zahl(rasen.getAttribute('width'))).toBeGreaterThanOrEqual(x + b); expect(oben + zahl(rasen.getAttribute('height'))).toBeGreaterThanOrEqual(y + h);
+  unmount();
 });
 
 it('der Flitzer steht darauf, solange er dasteht; fährt einer oder hat ihn die Hand, fehlt er', () => {
@@ -54,7 +66,7 @@ describe('wo man sabotieren kann', () => {
   };
   it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; die Dominosteine gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO ? 'bereit' : 'wartet'))); });
   it('leuchtet, wo es jetzt geht, und verschwindet, wo in dieser Runde nichts mehr geht', () => {
-    expect(blitze({ bereit: [false, true, true, false], vorbei: [true, false, false, true] })).toEqual(['bereit', 'bereit']);
+    expect(blitze({ bereit: [false, true, true, false, true], vorbei: [true, false, false, true, false] })).toEqual(['bereit', 'bereit', 'bereit']);
     expect(blitze({ bereit: STREICHE.map(() => false), vorbei: STREICHE.map(() => true) })).toEqual([]);
   });
   it('stört im Garten nicht mehr', () => { expect(blitze(undefined, { x: 30, y: 0, z: -4 })).toEqual([]); });

@@ -107,7 +107,7 @@ test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige 
 // ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
 
 test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ändert keine Eingabe etwas', () => {
-  for (const d of DURCHGAENGE) for (const rueck of d.hinaus || d.karton ? [false] : [false, true]) {
+  for (const d of DURCHGAENGE) for (const rueck of d.hinaus || d.karton || d.art === 'rutsche' ? [false] : [false, true]) {
     const aus = ankunft(d, rueck), f = neueLauffigur(rueck ? d.b : ankunft(d, true)), vonKante = ['leiter', 'seil', 'wandloch', 'fenster', 'oberlicht'].includes(d.art);
     beginneGang(f, d.nr, rueck);
     const n = Math.ceil(gangDauer(d) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), i % 3 === 0)), davor = s.verlauf.at(-2)!;

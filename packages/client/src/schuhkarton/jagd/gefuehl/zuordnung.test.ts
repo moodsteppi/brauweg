@@ -60,6 +60,11 @@ describe('Wen es angeht', () => {
       expect(muster[1]).toEqual(muster[0]); expect(muster[2]).toEqual(muster[0]);
     }
   });
+  it('das Dach verrät ihm niemanden: Nur den Knopf, den es selbst drückt, spürt es', () => {
+    const dach = (mensch: 1 | null): EreignisInhalt => ({ art: 'dach', auf: true, mensch, ...ORT });
+    expect([spuert(antwortAuf(dach(1), ALIEN)), spuert(antwortAuf(dach(null), ALIEN))]).toEqual([false, true]);
+    expect(kraft(antwortAuf(dach(1), mensch(1)))).toBeGreaterThan(kraft(antwortAuf(dach(1), mensch(2))));
+  });
   it('sein eigener Schlag, sein Griff und die Panne kommen auch bei ihm an', () => { for (const art of ['schlag', 'gegriffen', 'fehlgriff', 'geschleudert', 'panne'] as const) expect(rang(antwortAuf(VORFAELLE.find((x) => x.art === art)!, ALIEN)), art).toBeGreaterThanOrEqual(2); });
   it('der Einschlag einer Szene ist mehr als die Faust direkt neben einem', () => {
     const ganz = (a: Antwort): number => (spuert(a) ? a.pulse.reduce((n, p) => n + p.kraft * p.ms, 0) : 0);

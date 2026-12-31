@@ -39,6 +39,7 @@ import { pflicht } from './pflicht.js';
 import { schlag } from './schlag.js';
 import { verteileSkins } from './skins.js';
 import { spuren } from './spuren.js';
+import { dach } from './dach.js';
 import { streich } from './streich.js';
 import { siegerVon, wertung } from './wertung.js';
 
@@ -63,12 +64,12 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, krach, knacken, kasten, durchgang, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, krach, knacken, kasten, durchgang, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich, dach].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Kästchen, dann dem Durchgang, dann einem Streich, zuletzt dem Flitzer.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Kästchen, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kasten', 'durchgang', 'streich', 'flitzer'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kasten', 'durchgang', 'streich', 'dach', 'flitzer'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 

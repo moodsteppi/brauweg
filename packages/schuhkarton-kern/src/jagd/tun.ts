@@ -1,17 +1,17 @@
 /**
  * Was ein Druck auf den großen Knopf bewirkt, für den Kern und für das Gerät.
  *
- * Die Regelteile (kasten, durchgang, streich, flitzer, beim Alien pflicht) entscheiden in handeln() mit genau diesen Prüfungen, und wirkungVonTun() fragt sie in der
+ * Die Regelteile (kasten, durchgang, streich, dach, flitzer, beim Alien pflicht) entscheiden in handeln() mit genau diesen Prüfungen, und wirkungVonTun() fragt sie in der
  * Reihenfolge von HANDELN aus runde.ts ab. Damit beschriftet das Gerät den Knopf. Ob beides zusammenpasst, prüft jagd-tun.test.ts.
  *
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DOMINO, DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
+import { DACHPULT, DOMINO, DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
 import { imRohr } from './rohre.js';
 import { untenDrin } from './tunnel.js';
-import type { AlienSicht, AusgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
-import { DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
+import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
+import { DACH, DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -59,6 +59,13 @@ export const streicheAus = ({ zusatz }: Pick<Sicht, 'zusatz'>): readonly Streich
 /** Ist eine Sabotage angefangen, aber noch nichts kaputt? So lange geht keine zweite, und von allein geht auch nichts kaputt. Die Dominosteine machen nichts kaputt und halten auch nichts auf. */
 export const streichLaeuft = ({ streiche }: { streiche: readonly { nr: number; stufe: StreichStufe }[] }): boolean => streiche.some((s) => s.nr !== DOMINO && s.stufe !== 'vorbei');
 
+/** Steht die Figur am Pult für das Dach? Egal, ob sich der Knopf gerade rührt. */
+export const vorDach = (f: Stehend): boolean => f.amBoden && !f.fahrt && Math.abs(f.y) < 1 && weit(f, DACHPULT) <= DACH.reichweite + EPS;
+/** Wie weit das Dach offen ist, von 0 bis 1. */
+export const dachweite = ({ auf, seit }: Dachstand, zeit: number): number => { const t = klemme((zeit - seit) / DACH.dauer, 0, 1); return auf ? t : 1 - t; };
+/** Erst wenn die Klappen stehen, geht der Knopf wieder. */
+export const dachFrei = ({ seit }: Dachstand, zeit: number): boolean => zeit - seit >= DACH.dauer + DACH.sperre - 1e-3;
+
 /** Was das Alien von hier aus reparieren kann: das nächste Kaputte in Reichweite seiner Hand, ohne Mauer dazwischen. */
 export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne[] }): SpielArt | null {
   let bestes: SpielArt | null = null, wert: number = WEG.reichweite + EPS;
@@ -77,7 +84,7 @@ export function vorDurchgang(f: Stehend): VorDurchgang | null {
   if (!f.amBoden || f.fahrt || imRohr(f.y)) return null;
   const unten = untenDrin(f.y);
   let bester: VorDurchgang | null = null, wert = Infinity;
-  for (const d of DURCHGAENGE) for (const rueck of d.art === 'rohrloch' ? [] : d.hinaus ? [false] : [false, true]) {
+  for (const d of DURCHGAENGE) for (const rueck of d.art === 'rohrloch' ? [] : d.hinaus || d.art === 'rutsche' ? [false] : [false, true]) {
     const ende = rueck ? d.b : d.a, w = weit(f, ende);
     if (w > wert || w > (unten ? TUNNELWERTE.reichweite : d.art === 'brett' ? DURCHGANG.loch.reichweite : DURCHGANG.reichweite) + EPS || Math.abs(f.y - ende.y) > DURCHGANG.hoehe) continue;
     wert = w;
@@ -101,6 +108,8 @@ export interface TunLage {
   werkzeuge: readonly { art: WerkzeugArt; da: boolean }[];
   /** Wo gerade ein Streich geht (streicheAus). */
   streiche: readonly { nr: number; bereit: boolean }[];
+  /** Rührt sich der Knopf für das Dach (dachFrei)? */
+  dach: boolean;
   flitzer: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null;
 }
 export const alleSchluessel = ({ da, noetig }: Schluessel): boolean => da >= noetig;
@@ -123,13 +132,18 @@ export function laeuftHinein(f: Punkt3, durchgaenge: readonly Pick<DurchgangSich
     return dx * x + dz * z >= -KARTONWERTE.davor && Math.abs(dx * z - dz * x) <= KARTONWERTE.hinein;
   })?.nr ?? null;
 }
+/** Hier braucht niemand Schlüssel. */
+const MIT_HAENDEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['bretterloch', 'brett']);
 /** Das Werkzeug für diesen Ausgang steckt schon oder ist wenigstens in der Tasche. */
 export const istVersorgt = ({ nr, drin }: Pick<DurchgangSicht, 'nr' | 'drin'>, werkzeuge: TunLage['werkzeuge']): boolean => drin || hatWerkzeug(werkzeuge, nr);
+/** Diesen Ausgang haben die Menschen freigeschaltet: Sein Werkzeug ist eingesammelt, oder er steht schon offen. Vorher zeigt ihn ihnen nichts, weder Pfeil noch Karte noch Schild: Sonst stünden lauter Ziele da, an denen sie noch nichts ausrichten können. */
+export const freigeschaltet = (d: Pick<DurchgangSicht, 'nr' | 'drin' | 'zustand'> | undefined, werkzeuge: TunLage['werkzeuge']): boolean => d?.zustand === 'offen' || (d?.zustand === 'verriegelt' && istVersorgt(d, werkzeuge));
 /**
  * Ein Ausgang braucht zweierlei: Seine Schlösser gehen mit allen Schlüsseln auf, und sein Werkzeug muss angesetzt sein. Was zuerst kommt, ist gleich; auch
- * wer noch Schlüssel sucht, kann das Werkzeug schon anbringen.
+ * wer noch Schlüssel sucht, kann das Werkzeug schon anbringen. Die Bretter vor dem Loch zur Garage reißt man mit bloßen Händen ab, und auch was auf einem
+ * Loch im Boden liegt, stemmt man so weg.
  */
-export const kannKnacken = ({ zustand, auf, riegel }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && auf < riegel && alleSchluessel(schluessel);
+export const kannKnacken = ({ nr, zustand, auf, riegel }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && auf < riegel && (MIT_HAENDEN.has(DURCHGAENGE[nr]!.art) || alleSchluessel(schluessel));
 export const kannAnsetzen = ({ nr, zustand, drin }: Vorne, { werkzeuge }: Pick<TunLage, 'werkzeuge'>): boolean => zustand === 'verriegelt' && !drin && hatWerkzeug(werkzeuge, nr);
 export type TunWirkung =
   | { art: 'kasten'; nr: number }
@@ -137,6 +151,7 @@ export type TunWirkung =
   | { art: 'knacken'; nr: number }
   | { art: 'hindurch'; nr: number; rueck: boolean }
   | { art: 'streich'; nr: number }
+  | { art: 'dach' }
   | { art: 'einsteigen' }
   | { art: 'aussteigen' };
 
@@ -147,13 +162,13 @@ export function wirkungVonTun(lage: TunLage): TunWirkung | null {
   return wirkungAmOrt(lage) ?? (vorFlitzer(figur, flitzer) ? { art: 'einsteigen' } : null);
 }
 /** Alles, was seinen festen Platz hat, geht dem Flitzer vor: Der lässt sich wegfahren. */
-function wirkungAmOrt({ figur, kaesten, durchgaenge, schluessel, werkzeuge, streiche }: TunLage): TunWirkung | null {
+function wirkungAmOrt({ figur, kaesten, durchgaenge, schluessel, werkzeuge, streiche, dach }: TunLage): TunWirkung | null {
   const kasten = vorKasten(figur);
   if (kasten !== null && kaesten[kasten]?.zustand === 'zu') return { art: 'kasten', nr: kasten };
   const vor = vorDurchgang(figur), zustand = vor && durchgaenge[vor.nr]?.zustand;
   if (!vor || !zustand || zustand === 'zu' || zustand === 'unbekannt') {
     const streich = vorStreich(figur);
-    return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : null;
+    return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : dach && vorDach(figur) ? { art: 'dach' } : null;
   }
   if (gehtHindurch(vor, zustand)) return { art: 'hindurch', ...vor };
   // Das Werkzeug zuerst: Es ist mit einem Druck getan.

@@ -2,6 +2,7 @@
 import { Group, Vector3, type Matrix4 } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import type { Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Schlupf, Sitz } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -10,9 +11,10 @@ import { bildhoehe, ebeneVon, type Ebene } from './ebene';
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Tritt } from '../modelle/mensch/tritte';
 import type { Menschfigur } from './modelle/auswahl';
+import { amLagerfeuer, type Fluchtbild } from './modelle/flucht/ablauf';
 import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
-import { AUTO, DOMINO, FERNSEHER, LASER, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, DOMINO, FERNSEHER, LASER, MOTOR, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
 /**
@@ -26,7 +28,7 @@ export interface Haltungslage {
 }
 /** Wer im Flitzer sitzt, und wo dessen Sitz im Bild gerade ist. */
 export interface Autositz { mensch: MenschId; ort: Matrix4 }
-const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt' };
+const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt', [MOTOR]: 'reisst' };
 
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
@@ -70,6 +72,10 @@ const STAUBT = { ab: 1.1, takt: 0.045 } as const;
 /** Was bei einem Neuanfang vergessen ist. */
 const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null } as const;
 const HIER: Punkt = { x: 0, z: 0 };
+/** So hoch (m) ist die Hüfte: Darum dreht sich, wer im Film durch die Luft wirbelt. */
+const HUEFTE = 0.55;
+/** Wer gerade seine Flucht sieht und wie er darin steht; `sitz`: Dann sitzt er im Flitzer. */
+export interface Fluchtfigur { mensch: MenschId; bild: Fluchtbild['figur']; sitz: Matrix4 | null }
 
 export class Figuren {
   readonly gruppe = new Group();
@@ -128,8 +134,11 @@ export class Figuren {
   sterngroesse(mal: number): void { for (const m of this.modelle.values()) m.sterngroesse(mal); }
   gruppeVon(id: number): Group | null { const f = this.liste.get(id as MenschId); return f?.da ? f.modell.gruppe : null; }
 
-  /** `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `sitz`: Diesen bestimmt der Flitzer. `ebene`: Wer selbst im Tunnel oder im Rohr ist, sieht nur, wer auch dort ist. */
-  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben', sitz: Autositz | null = null): void {
+  /**
+   * `haelt`: Das Alien hat sie in der Hand, dann bestimmt dessen Hand den Ort. `sitz`: Diesen bestimmt der Flitzer. `ebene`: Wer selbst im Tunnel oder im Rohr ist, sieht nur, wer auch dort ist.
+   * `film`: Von diesem läuft gerade die Flucht (modelle/flucht/ablauf.ts).
+   */
+  stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben', sitz: Autositz | null = null, film: Fluchtfigur | null = null): void {
     this.flecken.length = this.rutscher.length = this.fuesse.length = 0;
     this.besetze(b.neu.sitze);
     const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
@@ -138,6 +147,19 @@ export class Figuren {
       const eigen = id === ich ? b.eigen : null, m = (eigen ? b.neu : b.bis).menschen.find((e) => e.id === id), o = eigen ?? ortVon(b.von, b.bis, b.t, id);
       const { gruppe } = f.modell, inHand = haelt(id);
       f.da = m !== undefined && o !== null;
+      if (!f.da && !inHand && film?.mensch !== id && b.bis.stand.some((s) => s.id === id && s.lage === 'frei')) {
+        // Die Entkommenen sitzen draußen auf der Lichtung beisammen. Wer hinausfliegt, findet sie dort.
+        f.imGlas = null;
+        gruppe.visible = ebene === 'oben';
+        this.setze(f, { ...amLagerfeuer(id), haltung: 'am_feuer', tempo: 0 }, null, dt);
+        continue;
+      }
+      if (film?.mensch === id && !inHand) {
+        f.imGlas = null;
+        gruppe.visible = film.bild !== null;
+        if (film.bild) this.setze(f, film.bild, film.sitz, dt);
+        continue;
+      }
       if (!f.da && !inHand) {
         // Wer raus ist, landet im Einmachglas: Er fällt hinein, und danach klopft er an die Scheibe.
         const drin = b.bis.stand.some((s) => s.id === id && s.lage === 'raus');
@@ -162,7 +184,7 @@ export class Figuren {
       f.gehalten = inHand;
       const imAuto = !inHand && sitz?.mensch === id;
       if (f.imAuto !== imAuto) {
-        const weg = imAuto ? this.p.setFromMatrixPosition(sitz!.ort) : this.p.set(o.x, bildhoehe(o.y), o.z), weit = weg.distanceTo(gruppe.position);
+        const weg = imAuto ? this.p.setFromMatrixPosition(sitz!.ort) : this.p.set(o.x, bildhoehe(o), o.z), weit = weg.distanceTo(gruppe.position);
         // Wer hinausgeschleudert wird, fliegt schon von selbst.
         f.satz = !b.frisch && !inHand && m.zustand !== 'geworfen' && weit > SATZ.ab && weit < SATZ.weit ? { von: gruppe.position.clone(), dauer: weit < SATZ.nah ? SATZ.dauer : SATZ.faellt, seit: 0 } : null;
         f.imAuto = imAuto;
@@ -176,7 +198,7 @@ export class Figuren {
       } else if (!inHand) {
         this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
         const weg = this.federe(f, dt);
-        gruppe.position.set(o.x + weg.x, bildhoehe(o.y) + hoch, o.z + weg.z);
+        gruppe.position.set(o.x + weg.x, bildhoehe(o) + hoch, o.z + weg.z);
         gruppe.rotation.y = o.winkel + f.dreh;
         this.staube(f, l.zustand === 'geworfen' && l.amBoden && gruppe.visible ? l.tempo : 0, dt);
       }
@@ -193,12 +215,29 @@ export class Figuren {
       this.geht = null;
 
       if (gruppe.visible && !inHand && !imAuto && l.gang === null) {
-        const p = gruppe.position, y = l.amBoden || p.y < -0.5 ? p.y - hoch : flaecheUnter(p.x, p.z, p.y + 0.1, fest)?.y ?? 0;
+        const p = gruppe.position, wo = ebeneVon(o.y), y = l.amBoden || wo === 'tunnel' ? p.y - hoch : bildhoehe({ x: p.x, y: wo === 'rohr' ? ROHREBENE : flaecheUnter(p.x, p.z, o.y + 0.1, fest)?.y ?? 0, z: p.z });
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
       if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null) this.fuesse.push({ x: o.x, y: o.y, z: o.z });
     }
+  }
+
+  /** Stellt sie genau so hin, ohne dass die Regeln etwas davon wissen. Neigen und Rollen gehen um die Hüfte. */
+  private setze(f: Figur, { x, y, z, gier, neigt = 0, haltung, tempo }: NonNullable<Fluchtbild['figur']>, sitz: Matrix4 | null, dt: number): void {
+    const { gruppe } = f.modell;
+    Object.assign(f, VERGESSEN);
+    gruppe.scale.setScalar(1);
+    if (sitz) sitz.decompose(gruppe.position, gruppe.quaternion, this.p);
+    else {
+      gruppe.rotation.set(neigt, gier, 0, 'YXZ');
+      gruppe.position.set(0, HUEFTE, 0).applyQuaternion(gruppe.quaternion).negate();
+      gruppe.position.add(this.p.set(x, y + HUEFTE, z));
+      gruppe.rotation.order = 'XYZ';
+    }
+    f.modell.zustand(haltung, tempo);
+    f.modell.unangreifbar(false);
+    f.modell.aktualisieren(dt);
   }
 
   private readonly p = new Vector3();

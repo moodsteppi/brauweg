@@ -67,13 +67,15 @@ describe('Was die Sicht hergibt', () => {
     for (const o of [{ tempo: 0 }, { lage: 'rollt', fahrer: null }, { lage: 'hand' }, { lage: 'steht', fahrer: null }]) expect(rufe(o)).toEqual([]);
   });
   it('der Kessel pfeift vom Herd her weiter, solange er kaputt ist, und fällt seinem eigenen Anfang nicht ins Wort', () => {
-    const rufe = (seit: number, spiel: 'kessel' | 'kabel' | 'fernseher' = 'kessel') => dauerklaenge(sicht('mensch', (s) => { s.zeit = 40; s.alien.pannen = [{ spiel, seit }]; }), null);
+    const rufe = (seit: number, spiel: 'kessel' | 'kabel' | 'fernseher' | 'motor' = 'kessel') => dauerklaenge(sicht('mensch', (s) => { s.zeit = 40; s.alien.pannen = [{ spiel, seit }]; }), null);
     expect(rufe(30)).toEqual([{ name: 'kessel_pfeift', ort: STATIONEN.kessel }]);
     expect(rufe(39.5)).toEqual([]);
     expect(rufe(30, 'kabel')).toEqual([]);
     // Ebenso redet der Fernseher, bis ihn jemand ausmacht.
     expect(rufe(30, 'fernseher').map((x) => x.name)).toEqual(['fernseher_laeuft']);
     expect(rufe(39.5, 'fernseher')).toEqual([]);
+    expect(rufe(30, 'motor').map((x) => x.name)).toEqual(['motor_laeuft']);
+    expect(rufe(39.5, 'motor')).toEqual([]);
   });
 });
 

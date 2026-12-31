@@ -161,7 +161,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter } satisfies Record<DurchgangArt, number>,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1 } satisfies Record<DurchgangArt, number>,
   /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
   absprung: 0.4,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
@@ -176,6 +176,10 @@ export const DURCHGANG = {
   offenHaus: 3,
   /** So viel mal so viele Schlösser hat die Grabung: Dort unten greift einen niemand, dafür dauert es. */
   grabung: 2,
+  /** So viele Spiele, bis die Bretter vor dem Loch zur Garage weg sind. Einen Schlüssel oder Werkzeug braucht es dafür nicht. */
+  bretter: 2,
+  /** Liegt etwas Schweres auf einem Loch im Boden, stemmt man es von unten weg: So viele Knackspiele braucht das. */
+  deckel: 1,
 } as const;
 /** Was die Menschen erst herausfinden müssen (erkunden.ts), in Metern. Es zählt allein der Umkreis, auch durch eine Mauer hindurch: Niemand muss hinsehen. */
 export const ERKUNDEN = {
@@ -212,6 +216,8 @@ export const ROHRWERTE = {
   /** So weit hinter der Öffnung kommt man an und so weit davor wieder heraus. */
   hinter: 0.5,
   davor: 0.8,
+  /** So weit vor der Mitte eines verstopften Stücks endet die Leitung. Was darin steckt, ist kürzer: Man läuft dagegen und steht nicht darin. */
+  stopfen: 1.25,
   /** Langsamer (m/s) steht er still, und das Blech schweigt. */
   steht: 0.05,
 } as const;
@@ -296,6 +302,8 @@ export const DINGWERTE = {
   geste: 0.5,
   /** Verzeihen beim Zielen auf ein Ding. */
   umkreis: 0.35,
+  /** So nah (m) an einem Loch im Boden losgelassen, legt sich etwas Schweres genau darauf. */
+  aufsLoch: 1.8,
 } as const;
 
 /** Das Spielzeugauto zum Mitfahren. */
@@ -356,10 +364,10 @@ export const HORCHEN = {
    * stehen zu bleiben. Für jeden kommt die große genau so viel später an als die kleine.
    */
   anlauf: 0.52,
-  /** Meter je Sekunde. Bis in die letzte Ecke braucht sie gut drei Sekunden. */
+  /** Meter je Sekunde. Bis in die letzte Ecke braucht sie knapp vier Sekunden. */
   tempo: 24,
-  /** Weiter läuft sie nicht: Das ist die Diagonale des Hauses. */
-  weite: 83,
+  /** Weiter läuft sie nicht: Das ist der Weg aus der hintersten Ecke vom Schlafzimmer bis in die der Garage. */
+  weite: 91,
   /** So lange, nachdem man sie über sich laufen sah, zählt Stillhalten noch. Darin stecken Leitung und Daumen. */
   nachsicht: 0.2,
 } as const;
@@ -373,9 +381,11 @@ export const KRACH = {
   ruht: 0.4,
   /** So weit (Bogenmaß) verwackelt die Richtung, bevor sie auf eine von acht gerundet wird. */
   wackelt: 0.3,
-  /** Solange der Fernseher läuft, hört das Alien so oft (s), aus welcher Richtung, und sonst nichts. Näher als `daneben` weiß es ohnehin Bescheid. */
-  fernseher: { alle: 2.5, daneben: 6 },
+  /** Solange der Fernseher oder der Motor läuft, hört das Alien so oft (s), aus welcher Richtung, und sonst nichts. Näher als `daneben` weiß es ohnehin Bescheid. */
+  droehnt: { alle: 2.5, daneben: 6 },
 } as const;
+/** Diese Pannen übertönen jeden Krachmacher. */
+export const DROEHNT: ReadonlySet<SpielArt> = new Set(['fernseher', 'motor']);
 /**
  * `wann`: Bei `schnell` kommt man schleichend darüber, bei `immer` nur mit einem Sprung oder außen herum. `hoch`: So hoch muss der Fuß dabei
  * sein. `pause`: So lange danach ist es still.
@@ -463,6 +473,12 @@ export const SCHLAG = {
   liegen: 1.25,
   /** So weit neben der Faust geht ein Ding noch kaputt. */
   bruch: 1.1,
+  /**
+   * Auf ein Loch im Boden: So nah (m) muss die Faust ihm kommen, damit der Schlag bis in den Tunnel geht. Wer dort höchstens `darunter` von der Mitte weg ist, fliegt
+   * heraus, mit `weit` m/s zur Seite und `hoch` nach oben, und liegt so lange, dass die Hand ihn holen kann, wenn sie gleich zugreift. Wer nur in der Nähe ist
+   * (`nah`), prallt gegen die Erdwand und sieht `sterne` Sekunden lang Sterne.
+   */
+  loch: { trifft: 1.6, darunter: 1.4, hinaus: { weit: 4, hoch: 7.5 }, liegen: 2.6, nah: 5, stoss: { nah: 11, fern: 8 }, sterne: 1.5 },
   griffPause: 0.4,
   pause: 9,
   /** So lange liegt die Faust noch da. */
@@ -540,8 +556,8 @@ export const WEG = {
   aufhoeren: 1.5,
   /** Weg ist es aber immer ein paar Sekunden, auch wenn es sofort fertig ist: So lange haben die Menschen freie Bahn. */
   mindestens: 2.5,
-  /** Länger bleibt es nicht: Dann ist es zurück, und die Panne ist noch da. */
-  hoechstens: 15,
+  /** Länger dauert keine Aufgabe: Danach gilt sie als geschafft, auch wenn sie es nicht ist. Wer das Alien spielt, soll jagen und nicht in einem Minispiel festsitzen. */
+  hoechstens: 12,
   /** Unter so vielen Sekunden fertig: Beim Zurückkommen kann es sofort horchen. */
   schnell: 8,
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */
@@ -578,12 +594,13 @@ export const PANNE = {
   langsam: 0.68,
   // spurlos, taub und faustlos brauchen keine Zahl: Dann geht es gar nicht.
 } as const;
-/** Was die Menschen selbst anstellen (streich.ts): am Riesenlaser abdrücken, das Aufziehauto loslassen, den Fernseher anmachen, Dominosteine umstoßen. */
+/** Was die Menschen selbst anstellen (streich.ts): am Riesenlaser abdrücken, das Aufziehauto loslassen, den Fernseher anmachen, den Motor vom Raumschiff anwerfen, Dominosteine umstoßen. */
 export const STREICH = {
   /** So nah muss man an der Stelle stehen. */
   reichweite: 1.1,
-  /** So oft geht der Fernseher je Runde an. Auto und Laser gehen nur einmal; dazwischen liegt jedes Mal PANNE.ruhe. */
+  /** So oft gehen der Fernseher und der Motor je Runde an. Auto und Laser gehen nur einmal; dazwischen liegt jedes Mal PANNE.ruhe. */
   fernseher: 3,
+  motor: 2,
   /** Die Dominosteine gehen, sooft sie stehen: So lange liegen sie nach dem Krach, und so lange brauchen sie, bis alle wieder aufrecht sind. */
   domino: { liegt: 22, stehtAuf: 2.2 },
   /**
@@ -603,16 +620,27 @@ export const STREICH = {
     { los: 0.9, trifft: 8, ende: 1.5 },
     { los: 1.0, trifft: 2.7, ende: 4.1 },
     { los: 0.7, trifft: 1.0, ende: 2.6 },
+    // Zweimal am Seil gezogen, beim dritten Mal springt er an.
+    { los: 1.5, trifft: 1.9, ende: 4.4 },
   ] as readonly { los: number; trifft: number; ende: number }[],
 } as const;
-/** Wie jede Panne stört. Sechs Arten für dreizehn Spiele: Sonst müsste man für jede eine neue Regel lernen. */
+/** Das Dach der Garage (dach.ts). */
+export const DACH = {
+  /** So lange brauchen die Klappen von zu bis offen, und so lange danach rührt sich der Knopf noch nicht: Sonst zappelten sie bei jedem Tippen hin und her. */
+  dauer: 5, sperre: 1,
+  /** So nah muss ein Mensch an der Mitte vom Pult stehen, und so nah daran muss die Hand zufassen. */
+  reichweite: 1.5, hand: 1.6,
+  /** Danach hat sie nur kurz Pause: Danebengegriffen hat sie ja nicht. */
+  griffPause: 0.5,
+} as const;
+/** Wie jede Panne stört. Sechs Arten für vierzehn Spiele: Sonst müsste man für jede eine neue Regel lernen. */
 export const STOERT: Record<SpielArt, Stoerung> = {
   // Das Licht ist aus.
   kabel: 'dunkel', lampe: 'dunkel', schalter: 'dunkel',
   // Rauch über dem Boden, und Wasser, das alles wegspült.
   suppe: 'spurlos', rohr: 'spurlos',
-  // Es pfeift und klirrt, und der Fernseher übertönt alles.
-  kessel: 'taub', teller: 'taub', fernseher: 'taub',
+  // Es pfeift und klirrt, und Fernseher und Motor übertönen alles.
+  kessel: 'taub', teller: 'taub', fernseher: 'taub', motor: 'taub',
   // Die Fliege kitzelt, der Müll klebt an den Fingern.
   fliege: 'zaeh', muell: 'zaeh',
   // Kalte Füße, und eine Katze am Bein.
@@ -624,9 +652,9 @@ export const STOERT: Record<SpielArt, Stoerung> = {
 export const lichtWeite = (pannen: readonly { spiel: SpielArt }[]): number =>
   pannen.reduce<number>((w, { spiel }) => w * (STOERT[spiel] === 'dunkel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
 
-export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher'];
-/** Den Schalter und den Fernseher drückt nur ein Mensch; alles andere geht auch von allein kaputt. */
-export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher');
+export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor'];
+/** Schalter, Fernseher und Motor macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
+export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
@@ -677,6 +705,8 @@ export const SPIEL = {
   },
   schalter: { abstand: 0.12, anzahl: 4 },
   fernseher: { abstand: 0 },
+  /** `funkt`: Anteil des Takts, in dem ein Stecker Funken sprüht. Gleich am Anfang funkt mindestens die Hälfte, damit man sieht, worum es geht. */
+  motor: { abstand: 0.2, stecker: 5, takt: { von: 1.5, bis: 2.3 }, funkt: 0.55 },
   /** Anteile der langen und der kurzen Bildseite. Je eine Sicherung in jedem Drittel der langen, die mittlere nicht im Licht, das am Anfang in der Mitte steht. `licht`: Halbmesser, Anteil der kurzen Seite. */
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
 } as const;

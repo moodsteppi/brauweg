@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { stoert } from '../src/jagd/alien-hand.js';
 import { DINGE, DURCHGAENGE, INNEN, KARTONWEGE, MAUER, MOEBEL, STARTPLAETZE, STATIONEN, bisKarton, drinnen, freieSicht, imKarton } from '../src/jagd/arena.js';
 import { lagemacher, netz, sucheWege, wegNach, weit } from '../src/jagd/bots/gemeinsam.js';
 import { JAGD, MENSCHEN, STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
@@ -29,7 +30,7 @@ function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
 
 test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder eines Regelteils', () => {
   // Die Spiele, tun, krach und horchen rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht und wann die Welle da ist.
-  const erlaubt = /^(\.\/(gemeinsam|werte|knacker)|\.\.\/(typen|werte|arena|deckung|grund|tunnel|rohre|karton|bewegung|horchen|krach|tun|knack\/[a-z]+|spiele\/(rohr|teller|schalter)))\.js$/;
+  const erlaubt = /^(\.\/(gemeinsam|werte|knacker)|\.\.\/(typen|werte|arena|deckung|grund|tunnel|rohre|karton|bewegung|horchen|krach|tun|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter)))\.js$/;
   for (const datei of ['mensch', 'alien', 'knacker', 'gemeinsam', 'werte']) {
     const text = readFileSync(new URL(`../../src/jagd/bots/${datei}.ts`, import.meta.url), 'utf8');
     for (const [, woher] of text.matchAll(/from '([^']+)'/g)) assert.match(woher!, erlaubt, `${datei}.ts`);
@@ -120,7 +121,7 @@ test('nach der Rückkehr fängt es von vorn an: dort, wo es repariert hat, und w
   }
 });
 
-test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach einer Minute in fast jeder Ecke der vier Zimmer', () => {
+test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach gut einer Minute in fast jeder Ecke der vier Zimmer', () => {
   const punkte: Punkt[] = [];
   for (let x = INNEN.x0 + 1; x < INNEN.x1; x += 2) for (let z = INNEN.z0 + 1; z < INNEN.z1; z += 2) punkte.push({ x, z });
   let gehoben = 0, geschaut = 0;
@@ -129,7 +130,8 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach ei
     r.setzeBot(0, true);
     // Unter einen Tisch sieht es, indem es ihn hebt, hinter einen Busch, indem es ihn wegweht. Was davon kommt, hängt am Weg.
     let nachgesehen = 0;
-    for (let da = 0; da < 60;) {
+    // Seit es die Garage gibt, ist es davon eine Weile dort. In einer Minute allein kam es je nach Weg auf 0,67 bis 0,88 der vier Zimmer.
+    for (let da = 0; da < 75;) {
       // Es geht nur ums Suchen: Kaputt ist hier nie etwas.
       r.welt.pannen = [];
       unterDemBoden(r, f);
@@ -164,8 +166,8 @@ test('es geht einem Echo und einer frischen Spur nach, bevor es weitersucht', ()
       // Zur Zimmermitte hin, damit sie nicht unter einem Schrank liegt. Die Spur zeigt weiter: Dorthin will es, nicht zum Abdruck selbst.
       const ziel = was === 'echo' ? laut : { x: laut.x, z: laut.z + 2 };
       let nah = Infinity;
-      // Der Weg zum Echo kann durch eine Wand führen, und darin ist die Hand langsamer.
-      for (let i = 0; i < (was === 'echo' ? 6 : 5) / DT; i++) { unterDemBoden(r, f); r.schritt(); nah = Math.min(nah, weit(r.welt.alien.hand, ziel)); }
+      // Der Weg zum Echo kann durch eine Wand führen, und darin ist die Hand langsamer; und seit es die Garage gibt, sucht es öfter ganz hinten im Haus.
+      for (let i = 0; i < (was === 'echo' ? 7 : 5) / DT; i++) { unterDemBoden(r, f); r.schritt(); nah = Math.min(nah, weit(r.welt.alien.hand, ziel)); }
       if (nah < 1.2) dort++;
     }
     // Einem Abdruck geht es erst nach, wenn es dort fertig ist, wo es gerade sucht.
@@ -353,7 +355,8 @@ test('sitzt er am Schloss und die Schallwelle kommt, lässt er meistens los, ein
     // Weit weg und dunkel: Er soll nur mit der Welle zu tun haben.
     const fern = (): Punkt => ({ x: f.x < 34 ? 64 : 4, z: f.z < 20 ? 40 : 4 });
     for (let i = 0; i < 60 / DT && f.zustand !== 'knackt'; i++) { handUeber(r, fern()); r.welt.alien.horchPause = 9; r.schritt(); }
-    if (f.zustand !== 'knackt') continue;
+    // Hat er unterwegs den Motor angeworfen, hört das Alien gerade gar nichts.
+    if (f.zustand !== 'knackt' || stoert(r.welt, 'taub')) continue;
     const ort = { x: f.x, z: f.z }, ab = r.letztesEreignis;
     r.welt.alien.horchPause = 0;
     assert.ok(r.handeln(0, { art: 'horchen' }));

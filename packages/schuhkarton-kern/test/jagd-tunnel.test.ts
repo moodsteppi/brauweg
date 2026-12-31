@@ -76,13 +76,15 @@ test('hinunter, laufen und an einem anderen Loch wieder hinauf', () => {
   assert.deepEqual(gemeldet(r, 'durchgang').map((e) => [e.durchgang, e.rueck]), [[erstes, false], [zweites, true]]);
 });
 
-test('kein Griff und keine Faust reicht hinunter, auch nicht unter dem Schuhkarton, und unten bleibt keine Spur', () => {
+test('kein Griff reicht hinunter, und die Faust nur neben einem Loch (jagd-schlag.test.ts); auch unter dem Schuhkarton ist man sicher, und unten bleibt keine Spur', () => {
   for (const nr of [1, 6, 13]) {
     const r = rundeMitAlien(1), f = unten(r, nr);
     r.welt.spuren.fill(null);
     handUeber(r, f);
     greife(r, f);
     takte(r, 2 * TAKT);
+    // Daneben in die Dielen: Durch den Boden kommt der Schlag nicht.
+    handUeber(r, { x: f.x + (f.x < 34 ? 4 : -4), z: f.z });
     schlage(r);
     for (let i = 0; i < 3 * TAKT; i++) { r.handeln(1, { art: 'laufen', x: Math.sin(i / 5), z: Math.cos(i / 5), springen: false }); r.schritt(); }
     assert.ok(untenDrin(f.y) && f.liegt === 0 && f.zustand !== 'zappelt', `Loch ${nr}`);

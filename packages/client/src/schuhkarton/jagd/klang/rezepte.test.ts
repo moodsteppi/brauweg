@@ -7,7 +7,7 @@ import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { EREIGNIS_FUER, istVerborgen } from '@brauweg/schuhkarton-kern/jagd/sicht';
 import type { DingArt, KartonwegArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DINGWERTE, DURCHGANG, SCHLAG, SPIELE, STREICH, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DACH, DINGWERTE, DURCHGANG, SCHLAG, SPIELE, STREICH, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 import { instrumentRezept } from '../../klang/musik';
 import { handy, lautheit, wahreSpitze } from '../../klang/messen';
@@ -66,7 +66,8 @@ describe('Rezepte', () => {
       const r = KLAENGE[name].baue(zufallAus(saat));
       expect(fehlerIn(r)).toEqual([]);
       expect(stimmenVon(r)).toBeLessThanOrEqual(4);
-      expect(laenge(r)).toBeLessThanOrEqual(4);
+      // Nur das Dach brummt länger: so lange, wie seine Klappen fahren.
+      expect(laenge(r)).toBeLessThanOrEqual(name === 'dach_faehrt' ? DACH.dauer + 0.4 : 4);
     }
   });
 
@@ -84,7 +85,7 @@ describe('Rezepte', () => {
   });
 
   it('Dauerklänge reihen sich ohne Lücke aneinander', () => {
-    for (const n of ['nesteln', 'zappeln', 'kessel_pfeift', 'fernseher_laeuft', 'flitzer_faehrt'] as const) {
+    for (const n of ['nesteln', 'zappeln', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'flitzer_faehrt'] as const) {
       expect(KLAENGE[n].pause - laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThan(0.15);
     }
   });
@@ -147,13 +148,21 @@ describe('Zuordnung', () => {
       else expect(klaengeZu(e, u).length, name).toBeGreaterThan(0);
     }
     // Wer hier etwas ergänzt, hat entschieden, dass es still bleibt.
-    expect([...stumm].sort()).toEqual(['behalten', 'behoben', 'ende niemand', 'flitzerHoch', 'flitzerWurf', 'krach', 'streich']);
+    expect([...stumm].sort()).toEqual(['behalten', 'behoben', 'dach', 'ende niemand', 'flitzerHoch', 'flitzerWurf', 'krach', 'streich']);
+  });
+
+  it('drückt ein Mensch den Dachknopf, hört das Alien nichts, auch wenn es zusieht; seinen eigenen Druck hört es', () => {
+    const druck = (mensch: 0 | null) => ({ art: 'dach', auf: true, mensch, x: 0, y: 0, z: 0 }) as const;
+    expect(klaengeZu(druck(0), { rolle: 'alien' })).toEqual([]);
+    for (const [mensch, rolle] of [[null, 'alien'], [null, 'mensch'], [0, 'mensch']] as const) expect(klaengeZu(druck(mensch), { rolle }).length, `${mensch} ${rolle}`).toBeGreaterThan(0);
+    // Es brummt so lange, wie die Klappen fahren.
+    expect(Math.abs(laenge(KLAENGE.dach_faehrt.baue(zufallAus(1))) - DACH.dauer)).toBeLessThan(0.4);
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
     // Schritte, Griffe und Türen meldet die Szene (bildklang.ts), ebenso jeden Aufschlag im Film (`MARKEN`), am Einmachglas und auf den Krachmachern.
     const film = Object.values(MARKEN).flat().flatMap((m) => m.klang ?? []), glas = Array.from({ length: 400 }, (_, i) => glasklaenge(0, i / 60, (i + 1) / 60)).flat(), krach = KRACHMACHER.flatMap((k) => (k.art === 'klavier' ? ['klavier_taste'] : noten(k.art).map((n) => n.name)));
-    const da = new Set<string>(['nesteln', 'zappeln', 'kessel_pfeift', 'fernseher_laeuft', 'flitzer_faehrt', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...UNTERGRUENDE.map((u) => `schritt_${u}`), ...BILDNAMEN, ...film, ...glas, ...krach, 'klirren', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    const da = new Set<string>(['nesteln', 'zappeln', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'flitzer_faehrt', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...UNTERGRUENDE.map((u) => `schritt_${u}`), ...BILDNAMEN, ...film, ...glas, ...krach, 'klirren', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 

@@ -29,6 +29,7 @@ const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = 
   waesche: 'stoff', riesensofa: 'stoff', armlehne: 'stoff', sofalehne: 'stoff', riesenbett: 'stoff', tischtuch: 'stoff', knopfturm: 'stein',
   schuhkartons: 'pappe', pappwand: 'pappe', buecher: 'pappe', briefe: 'pappe', schachtelstapel: 'pappe', papprolle: 'pappe',
   kuehlschrank: 'blech', cremedose: 'blech', topf: 'blech', kessel: 'blech', lampenfuss: 'blech', lampenstange: 'blech', leuchte: 'blech',
+  waschmaschine: 'blech', werkzeugkiste: 'blech', roboter: 'blech', schraubstock: 'blech', motor: 'blech', gewitterglas: 'stein', reifen: 'pappe', pilotensitz: 'stoff',
   riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
 };
 const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein' };
@@ -51,6 +52,7 @@ function aufFlaeche(id: string): Untergrund {
     // Die Kästchen mit den Schlüsseln, und die Mauern selbst.
     case 'kasten': return 'blech';
     case 'mauer': case 'sturz': return 'stein';
+    case 'raumschiff': return 'blech';
     default: return MOEBELGRUND[art as Hochplatte['art']] ?? 'holz';
   }
 }
@@ -65,7 +67,7 @@ function amBoden(o: Punkt3, nass: boolean): Untergrund {
   if (lache) return lache.farbe === 3 ? 'teppich' : 'wasser';
   switch (raumBei(o.x, o.z)) {
     case 'schlafzimmer': return 'teppich';
-    case 'kueche': return 'stein';
+    case 'kueche': case 'garage': return 'stein';
     case 'wohnzimmer': return o.x > TEPPICH.x0 && o.x < TEPPICH.x1 && o.z > TEPPICH.z0 && o.z < TEPPICH.z1 ? 'teppich' : 'holz';
     default: return 'holz';
   }

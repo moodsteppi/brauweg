@@ -7,6 +7,7 @@
  */
 import { Quaternion, Vector3, type Bone, type Object3D } from 'three';
 
+import { bodenhoehe } from '../../jagd/ebene';
 import { FARBE, farbe } from './farben';
 import { bezier, klemme, mische, Schlauch, setzeKnochen, stufe, type Netzbauer } from './netz';
 import { STAND } from './stand';
@@ -87,12 +88,14 @@ export class Gangart {
     return (f.ort.x - x) * Math.sin(winkel) + (f.ort.z - z) * Math.cos(winkel);
   }
 
-  /** Ruheplatz eines Fußes neben der Körpermitte. */
+  /** Ruheplatz eines Fußes neben der Körpermitte, auf dem Boden, wie er dort im Bild liegt. */
   private platz(aus: Vector3, seite: number, x: number, z: number, winkel: number): Vector3 {
-    return aus.set(x - Math.cos(winkel) * seite * STAND.fuss, 0, z + Math.sin(winkel) * seite * STAND.fuss);
+    aus.set(x - Math.cos(winkel) * seite * STAND.fuss, 0, z + Math.sin(winkel) * seite * STAND.fuss);
+    aus.y = bodenhoehe(aus);
+    return aus;
   }
 
-  schritt(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number; hoehe: number }): void {
+  schritt(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number; hoehe: number; boden: number }): void {
     if (!this.gestellt) {
       this.gestellt = true;
       this.feder = this.schwung = 0;
@@ -112,30 +115,30 @@ export class Gangart {
       f.ort.lerpVectors(f.von, this.nach, s);
       f.winkel = f.vonWinkel + kurz(k.winkel - f.vonWinkel) * s;
       // Langsam hoch, schnell hinunter: Er stampft.
-      f.ort.y = f.hoch * Math.sin(Math.PI * t ** 1.7);
+      f.ort.y += f.hoch * Math.sin(Math.PI * t ** 1.7);
       if (t < 1) continue;
       f.t = -1;
-      f.ort.y = 0;
+      f.ort.y = this.nach.y;
       this.letzter = f.seite;
       const staerke = klemme(0.35 + tempo * 0.045, 0.35, 1);
       this.schwung -= 1.6 + 2.4 * staerke;
-      this.beiAufsetzen?.({ x: f.ort.x, y: 0, z: f.ort.z }, staerke);
+      this.beiAufsetzen?.({ x: f.ort.x, y: f.ort.y, z: f.ort.z }, staerke);
     }
     this.federe(dt);
   }
 
   /** Beide Füße hängen unter dem Körper ein Stück nach hinten, einer etwas weiter. Unten setzt es sacht wieder auf. */
-  private schwebe(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number; hoehe: number }): void {
+  private schwebe(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number; hoehe: number; boden: number }): void {
     this.luft = k.hoehe > 0;
     const tempo = Math.hypot(k.vx, k.vz) || 1, zug = this.luft ? NACHGEZOGEN * Math.min(1, k.hoehe * 2) : 0;
     for (const f of this.fuesse) {
       this.platz(f.ort, f.seite, k.x, k.z, k.winkel);
       f.ort.addScaledVector(this.v.set(-k.vx / tempo, 0, -k.vz / tempo), zug * (f.seite > 0 ? 1 : 0.6));
-      f.ort.y = k.hoehe;
+      f.ort.y = k.boden + k.hoehe;
       f.winkel = k.winkel;
       f.t = -1;
     }
-    if (!this.luft) { this.schwung -= 3; this.beiAufsetzen?.({ x: k.x, y: 0, z: k.z }, SACHT); }
+    if (!this.luft) { this.schwung -= 3; this.beiAufsetzen?.({ x: k.x, y: k.boden, z: k.z }, SACHT); }
     this.federe(dt);
   }
 

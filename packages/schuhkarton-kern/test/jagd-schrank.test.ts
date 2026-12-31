@@ -115,7 +115,7 @@ function blick(r: Runde, hand: Punkt, wo: Punkt3): boolean {
 test('hinter jedem hohen Möbel ist ein Gang, in dem man läuft; das Alien sieht einen dort nicht, bis die Hand am offenen Ende oder dicht dran ist', () => {
   const r = rundeMitAlien(1);
   raeumeAus(r);
-  assert.equal(GAENGE.length, 5);
+  assert.equal(GAENGE.length, 6);
   for (const g of GAENGE) {
     const laengsX = g.b > g.t, mitte = { x: g.x, z: g.z }, name = `${g.x} ${g.z}`, vor = (d: number): Punkt => {
       // Auf die andere Seite des Möbels: Die Wand steht hinter dem Gang.
@@ -212,7 +212,8 @@ test('im Schrank wühlt die Hand sich langsam durch die Mäntel, und die Faust w
 });
 
 test('Deckung gilt nur dicht hinter dem Möbel und für den, der niedriger ist', () => {
-  for (const k of DECKMOEBEL) assert.ok(k.y >= 2.6);
+  // Am niedrigsten ist der Rand vom Raumschiff, und hinter dem steht man noch einen Meter höher.
+  for (const k of DECKMOEBEL) assert.ok(k.y >= 2.4);
   const kommode = MOEBEL.find((m) => m.art === 'kommode')!, hinten = { x: 67.4, z: 9 }, vorn = { x: 60, z: 9 };
   assert.ok(gedeckt(vorn, hinten) && !gedeckt(vorn, { ...hinten, y: kommode.y }) && !gedeckt(vorn, { ...hinten, y: -2.2 }));
   // Mitten im Zimmer sieht es von oben über alles hinweg.

@@ -43,12 +43,12 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
   const gastgeber = lobby.leute.find((p) => p.id === lobby.gastgeber)?.name ?? '';
   const zufall = lobby.aliens.length === 0, zwei = aliensFuer(lobby.plaetze) > 1;
   return (
-    <div className="sk-warteraum">
+    <div className="sk-ganz"><div className="sk-warteraum">
       <header className="sk-raumkopf">
-        <button type="button" className="sk-still" data-pad-zurueck="waehlen" onClick={onVerlassen}><Symbol art="verlassen" />{t('schuhkarton.verlassen')}</button>
+        <button type="button" className="sk-still" data-pad-zurueck="waehlen" onClick={onVerlassen}><Symbol art="verlassen" /><span className="sk-wort">{t('schuhkarton.verlassen')}</span></button>
         <p className="sk-raumcode"><small>{t('schuhkarton.code')}</small><strong>{lobby.code}</strong></p>
-        <button type="button" onClick={() => void teileRaum(lobby).then(setGeteilt)}><Symbol art={geteilt === 'kopiert' ? 'haken' : 'teilen'} />{geteilt === 'kopiert' ? t('schuhkarton.kopiert') : t('schuhkarton.teilen')}</button>
-        <button type="button" onClick={() => setFreunde(true)}><Symbol art="freunde" />{t('schuhkarton.freunde')}</button>
+        <button type="button" onClick={() => void teileRaum(lobby).then(setGeteilt)}><Symbol art={geteilt === 'kopiert' ? 'haken' : 'teilen'} /><span className="sk-wort">{geteilt === 'kopiert' ? t('schuhkarton.kopiert') : t('schuhkarton.teilen')}</span></button>
+        <button type="button" onClick={() => setFreunde(true)}><Symbol art="freunde" /><span className="sk-wort">{t('schuhkarton.freunde')}</span></button>
       </header>
 
       <div className="sk-buehne" role={zwei ? 'group' : 'radiogroup'} aria-label={t(zwei ? 'schuhkarton.wahlZwei' : 'schuhkarton.wahl')} data-zahl={lobby.plaetze}>
@@ -58,7 +58,7 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
           const inhalt = (
             <>
               <PlatzBild p={p} alien={alle.slice(0, i).filter((a) => a.rolle === 'alien').length} />
-              <b>{name}{p.id === lobby.ich && <small> ({t('schuhkarton.du')})</small>}</b>
+              <b><span>{name}</span>{p.id === lobby.ich && <small> ({t('schuhkarton.du')})</small>}</b>
               <span className="sk-platz-lage" id={`sk-lage-${i}`} data-bereit={(p.id !== null && p.da) || undefined}>{lage}</span>
             </>
           );
@@ -91,6 +91,6 @@ export function Warteraum({ lobby, hinweis, getrennt, senden, onVerlassen }: {
         {chef && <button type="button" className="sk-haupt sk-riesig" data-pad-haupt disabled={getrennt} onClick={() => senden({ t: 'start' })}><Symbol art="los" />{t('schuhkarton.los')}</button>}
       </footer>
       {freunde && <Freunde lobby={lobby} onZu={() => setFreunde(false)} />}
-    </div>
+    </div></div>
   );
 }

@@ -14,6 +14,7 @@ import { BEIN, DINGE, dingBeine, DINGMASS, PLATTE, raumBei, type Ding, type Ding
 import type { Ausgangfarbe, DingArt, DingStand, Punkt, Punkt3, Raum, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DINGWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { bodenhoehe, insBild } from '../ebene';
 import { rege, REGDAUER, seiteVon, WEISE, type Regung } from '../schlupf';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
@@ -314,7 +315,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
   const sortiere = (): void => verstecke([...teile.flatMap((t) => (!t.da ? [t.ding, t.schatten, ...t.haufen] : t.bild === 'liegt' ? [t.ding] : t.haufen)), ...ohneFund()], fern(), fern());
   sortiere();
   const wechsel = new Blickwechsel(), kugel = new Sphere();
-  const imBild = (t: Teil): boolean => t.raum === null || Number.isNaN(t.x) || (wechsel.blick.intersectsSphere(kugel.set(mass.set(t.x, 0.7, t.z), t.weit)) && wechsel.frei(t));
+  const imBild = (t: Teil): boolean => t.raum === null || Number.isNaN(t.x) || (wechsel.blick.intersectsSphere(kugel.set(mass.set(t.x, bodenhoehe(t) + 0.7, t.z), t.weit)) && wechsel.frei(t));
   gruppe.frage = (kamera) => {
     if (!wechsel.neu(kamera)) return;
     let neu = false;
@@ -325,12 +326,13 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
     if (neu) sortiere();
   };
 
+  /** `y`: so hoch über dem Boden. */
   function setze(nr: number, x: number, y: number, zz: number, dreh = 0, kipp = 0, roll = 0): void {
-    const { ding, schatten } = teile[nr]!;
-    ding.matrix.copy(lage(x, y, zz, dreh, kipp, roll));
+    const { ding, schatten } = teile[nr]!, boden = bodenhoehe({ x, z: zz });
+    ding.matrix.copy(lage(x, boden + y, zz, dreh, kipp, roll));
     // Je höher es hängt, desto kleiner und blasser wäre der Fleck; blasser kann er nicht, also nur kleiner.
     const s = 1 - 0.45 * klemme(y / 3);
-    schatten.matrix.makeTranslation(x, 0, zz).multiply(g.makeScale(s, 1, s));
+    schatten.matrix.makeTranslation(x, boden, zz).multiply(g.makeScale(s, 1, s));
   }
   /** Wie hoch die Schockwellen etwas an dieser Stelle gerade werfen. */
   function hopser(x: number, zz: number): number {
@@ -347,12 +349,12 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
       t.ding.matrix.scale(mass.set(1 + seit, mische(1, 0.45, seit / STAUCHEN), 1 + seit));
       return;
     }
-    const auf = klemme((seit - STAUCHEN) / SPRINGEN), nach = klemme((seit - STAUCHEN - SPRINGEN) / 0.16);
+    const boden = bodenhoehe({ x, z: zz }), auf = klemme((seit - STAUCHEN) / SPRINGEN), nach = klemme((seit - STAUCHEN - SPRINGEN) / 0.16);
     t.haufen.forEach((b, i) => {
       const weit = mische(0.5, 1, 1 - (1 - auf) ** 2), y = Math.sin(auf * Math.PI) * (0.5 + i * 0.22) + Math.sin(nach * Math.PI) * 0.07 + hoch * 0.3, dreh = (1 - auf) * (i - 1) * 0.9;
-      b.matrix.copy(lage(x, y, zz, t.dreh + dreh, (1 - auf) * auf * (i % 2 ? 0.9 : -0.8), (1 - auf) * auf * (i - 1) * 0.9)).scale(mass.set(weit, 1, weit));
+      b.matrix.copy(lage(x, boden + y, zz, t.dreh + dreh, (1 - auf) * auf * (i % 2 ? 0.9 : -0.8), (1 - auf) * auf * (i - 1) * 0.9)).scale(mass.set(weit, 1, weit));
     });
-    t.schatten.matrix.makeTranslation(x, 0, zz).multiply(g.makeScale(0.95, 1, 0.95));
+    t.schatten.matrix.makeTranslation(x, boden, zz).multiply(g.makeScale(0.95, 1, 0.95));
   }
 
   return {
@@ -361,7 +363,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
       let neu = false;
       for (const [i, f] of funde.entries()) {
         const w = werkzeuge.find((e) => e.art === f.art && !e.da);
-        if (f.ort?.x !== w?.x || f.ort?.z !== w?.z || (w && w.farbe !== f.farbe)) { f.ort = w ? { x: w.x, y: w.y, z: w.z } : null; f.farbe = w?.farbe ?? f.farbe; neu = true; }
+        if (f.ort?.x !== w?.x || f.ort?.z !== w?.z || (w && w.farbe !== f.farbe)) { f.ort = w ? insBild({ x: w.x, y: w.y, z: w.z }) : null; f.farbe = w?.farbe ?? f.farbe; neu = true; }
         if (!f.ort) continue;
         // Schräg, damit man es von vorn und von oben erkennt.
         f.teil.matrix.copy(lage(f.ort.x, f.ort.y + 0.72 + 0.08 * Math.sin(uhr * 2.2 + i), f.ort.z, uhr * 0.9 + i, -0.85));
@@ -380,8 +382,8 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
           zerbrich(t, d.x, d.z, seit, hoch);
           t.ruht = seit > STILL && hoch === 0;
         } else if (d.lage === 'gehoben') {
-          const s = weich(seit / HEBEN), h = hand(d.nr) ?? { x: d.x, y: 0, z: d.z };
-          setze(d.nr, mische(d.von.x, h.x, s), mische(0, h.y + HEBEHOEHE, s), mische(d.von.z, h.z, s), 0, Math.sin(uhr * 5.2) * 0.05 * s, Math.sin(uhr * 4.1 + 1) * 0.06 * s);
+          const s = weich(seit / HEBEN), h = hand(d.nr) ?? insBild({ x: d.x, y: 0, z: d.z }), x = mische(d.von.x, h.x, s), zz = mische(d.von.z, h.z, s);
+          setze(d.nr, x, mische(bodenhoehe(d.von), h.y + HEBEHOEHE, s) - bodenhoehe({ x, z: zz }), zz, 0, Math.sin(uhr * 5.2) * 0.05 * s, Math.sin(uhr * 4.1 + 1) * 0.06 * s);
         } else if (d.lage === 'fliegt') {
           const f = klemme(seit / DINGWERTE.flug), dx = d.x - d.von.x, dz = d.z - d.von.z, l = Math.hypot(dx, dz) || 1, roll = Math.sin(f * Math.PI) * 0.9;
           setze(d.nr, mische(d.von.x, d.x, f), Math.sin(f * Math.PI) * FLUGHOEHE, mische(d.von.z, d.z, f), weich(f) * Math.PI * 2, (dz / l) * roll, (-dx / l) * roll);
@@ -392,7 +394,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
           const w = gemeint.includes(d.nr) ? Math.sin(uhr * 52) : 0, kippelt = d.lage === 'steht' && (d.von.x !== d.x || d.von.z !== d.z) && !sanft ? kippeln(seit - (m.weise === 'heben' ? HEBEN : DINGWERTE.flug), m) : null;
           setze(d.nr, d.x + w * 0.03, hoch + (kippelt?.hoch ?? 0), d.z, 0, hoch * 0.12 + (kippelt?.vor ?? 0), w * 0.018 + hoch * 0.1 + (kippelt?.quer ?? 0));
           if (t.regung && uhr - t.regung.ab >= REGDAUER) t.regung = null;
-          if (t.regung) rege(t.ding.matrix, t.regung, d.x, d.z, uhr - t.regung.ab);
+          if (t.regung) rege(t.ding.matrix, t.regung, d.x, d.z, uhr - t.regung.ab, bodenhoehe(d));
           t.ruht = hoch === 0 && w === 0 && !t.regung && !kippelt;
         }
       }

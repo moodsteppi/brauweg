@@ -7,8 +7,8 @@
  * Körper: ein stehender Zylinder. Worauf er steht, entscheidet seine Mitte; woran er stößt, sein ganzer Umfang.
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
-import { DURCHGAENGE, GRUND, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
-import { imWasser } from './grund.js';
+import { DURCHGAENGE, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, unterkante } from './arena.js';
+import { aufsGelaende, imWasser } from './grund.js';
 import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
@@ -125,7 +125,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
     f.sprungWunsch = 0;
   } else if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
   else if (insRohr(f, lenkung, vorfaelle)) hindurch(f, false, dt, vorfaelle);
-  else if (untenDrin(f.y)) untenLaufen(f, lenkung, dt);
+  else if (untenDrin(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.klettert) klettern(f, f.klettert, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else {
@@ -334,18 +334,21 @@ function insRohr(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
   return true;
 }
 
-/** Unter dem Boden und in den Rohren: schneller als oben, ohne Springen, und Erde oder Blech halten einen in der Bahn. */
-function untenLaufen(f: Lauffigur, lenkung: Punkt, dt: number): void {
-  const rohr = imRohr(f.y), zwischen = rohr ? zwischenBlech : zwischenErde, tempo = MENSCH.tempo * (rohr ? ROHRWERTE : TUNNELWERTE).schnell, vx = lenkung.x * tempo, vz = lenkung.z * tempo, von = { x: f.x, z: f.z };
+/** Unter dem Boden und in den Rohren: schneller als oben, ohne Springen, und Erde oder Blech halten einen in der Bahn. Wen die Faust durch ein Loch traf, der rutscht und prallt dagegen. */
+function untenLaufen(f: Lauffigur, lenkung: Punkt, dt: number, vorfaelle: Vorfall[]): void {
+  const rohr = imRohr(f.y), zwischen = rohr ? zwischenBlech : zwischenErde, tempo = MENSCH.tempo * (rohr ? ROHRWERTE : TUNNELWERTE).schnell, liegt = f.liegt > 0, von = { x: f.x, z: f.z };
+  const rest = Math.exp(-MENSCH.reibung * dt), war = f.tempo * rest, vx = liegt ? f.vx : lenkung.x * tempo, vz = liegt ? f.vz : lenkung.z * tempo;
   if (lenkung.x || lenkung.z) f.winkel = Math.atan2(lenkung.x, lenkung.z);
   const stuecke = Math.max(1, Math.ceil((Math.hypot(vx, vz) * dt) / STUECK));
   for (let i = 0; i < stuecke; i++) Object.assign(f, zwischen(f.x + (vx * dt) / stuecke, f.z + (vz * dt) / stuecke));
   f.y = rohr ? ROHREBENE : -TIEFE;
-  f.vx = f.vz = 0;
+  f.vx = liegt ? vx * rest : 0;
+  f.vz = liegt ? vz * rest : 0;
   f.sprungWunsch = 0;
   f.hochzug = null;
   aufBoden(f);
   f.tempo = Math.hypot(f.x - von.x, f.z - von.z) / dt;
+  if (liegt) pralle(war, { x: vx, z: vz }, { x: (f.x - von.x) / dt, z: (f.z - von.z) / dt }, vorfaelle);
 }
 
 // ---------------------------------------------------------------- Laufen, springen, fallen
@@ -357,8 +360,7 @@ const breite = (f: Pick<Lauffigur, 'fahrt'>): number => (f.fahrt ? FLITZER.radiu
 function freigeschoben(x: number, y: number, z: number, stufe: number, fest: readonly Flaeche[], r: number = MENSCH.radius): Punkt | null {
   for (let runde = 0; runde < 5; runde++) {
     let geschoben = false;
-    x = klemme(x, GRUND.x0 + r, GRUND.x1 - r);
-    z = klemme(z, GRUND.z0 + r, GRUND.z1 - r);
+    ({ x, z } = aufsGelaende({ x, z }, r));
     for (const k of fest) {
       if (!stehtImWeg(k, y, stufe)) continue;
       const p = kreisGegen(x, z, r, k);
@@ -366,7 +368,7 @@ function freigeschoben(x: number, y: number, z: number, stufe: number, fest: rea
       geschoben ||= Math.hypot(p.x - x, p.z - z) > EPS;
       x = p.x; z = p.z;
     }
-    if (!geschoben) return { x: klemme(x, GRUND.x0 + r, GRUND.x1 - r), z: klemme(z, GRUND.z0 + r, GRUND.z1 - r) };
+    if (!geschoben) return aufsGelaende({ x, z }, r);
   }
   return null;
 }
@@ -510,9 +512,11 @@ function pralle(war: number, wollte: Punkt, kam: Punkt, vorfaelle: Vorfall[]): v
 function bleibeAmBoden(f: Lauffigur, fest: readonly Flaeche[]): void {
   const boden = flaecheUnter(f.x, f.z, f.y + MENSCH.stufe, fest);
   // Kleine Absätze geht man auch hinunter, ohne abzuheben.
-  if (!boden || boden.y < f.y - MENSCH.stufe - EPS) { f.amBoden = false; f.vy = 0; return; }
-  f.y = boden.y;
-  aufBoden(f);
+  const bleibt = boden !== null && boden.y >= f.y - MENSCH.stufe - EPS, hinunter = !bleibt || boden.y < f.y - EPS;
+  if (bleibt) { f.y = boden.y; aufBoden(f); } else { f.amBoden = false; f.vy = 0; }
+  // Seitlich von einer Treppe herunter: Die Stufe daneben, über die eben noch der Rand der Figur ragte, ist von hier unten eine Mauer. Sonst steckte er einen Takt lang darin.
+  const p = hinunter ? freigeschoben(f.x, f.y, f.z, bleibt ? MENSCH.stufe : MENSCH.stufeLuft, fest, breite(f)) : null;
+  if (p) { f.x = p.x; f.z = p.z; }
 }
 
 function fallen(f: Lauffigur, fest: readonly Flaeche[], h: number, vorfaelle: Vorfall[]): void {

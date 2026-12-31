@@ -14,6 +14,7 @@ import { bereiteVor } from './jagd/modelle/vorrat';
 import { Anleitung, anleitungAus } from './jagd/oberflaeche/Anleitung';
 import { Ergebnis } from './jagd/oberflaeche/Ergebnis';
 import { Kartenschau } from './jagd/oberflaeche/Kartenschau';
+import { useAbspann } from './jagd/abspann';
 import { Spielflaeche } from './jagd/Spielflaeche';
 import { ladeZugang, Netz } from './netz';
 import { Eingang, saubererCode } from './oberflaeche/rahmen/Eingang';
@@ -130,12 +131,12 @@ export default function Schuhkarton(): ReactNode {
   // Der Raum ging nicht auf: Dann steht am Eingang, warum.
   useEffect(() => { if (stand.grund) { sofortAls.current = null; setAnleitung((a) => (a?.laden ? null : a)); } }, [stand.grund]);
 
-  const sicht = netz.ablauf.sicht;
+  const sicht = netz.ablauf.sicht, abgespannt = useAbspann(kopf?.phase === 'ende', netz.ablauf);
   if (kopf) {
     return (
       <div className="sk">
         <Spielflaeche rolle={kopf.rolle} verbunden={stand.lage === 'offen'} ablauf={netz.ablauf} tu={tu} onVerlassen={verlassen} />
-        {kopf.phase === 'ende' && lobby && sicht && (
+        {abgespannt && lobby && sicht && (
           <Ergebnis sicht={sicht} gastgeber={lobby.gastgeber === lobby.ich ? null : lobby.leute.find((l) => l.id === lobby.gastgeber)?.name ?? ''} onVerlassen={verlassen}
             onNochmal={() => {
               setAufbau(absage);

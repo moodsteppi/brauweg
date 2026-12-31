@@ -9,9 +9,11 @@
  * ist weniger Bewegung eingestellt; dann blendet die Szene über (`blendet`).
  */
 import { FEST, GRUND, INNEN, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { weich } from './anflug';
+import { bodenhoehe, tiefe as abgesenkt } from './ebene';
 import { Alienkamera, kurz, Menschkamera, menschOeffnung, richtungAus, type Figurenlage, type Kameralage } from './kamera';
 
 export type Zuschauart = 'haus' | 'frei' | 'folgen';
@@ -29,8 +31,8 @@ const GRAD = Math.PI / 180;
 export const FLIEGT = { langsam: 8, schnell: 30, unten: 2, oben: 32 } as const;
 /** So schnell kommt sie auf Tempo und wieder zum Stehen. */
 const TRAEGE = 6;
-/** Dorthin darf sie: über Haus und Garten und ein Stück darum herum. Vorn mehr, denn von dort schaut man ins Haus hinein. */
-export const RAUM = { x0: GRUND.x0 - 8, x1: GRUND.x1 + 8, z0: GRUND.z0 - 8, z1: GRUND.z1 + 26, unten: 0.5, oben: 46 } as const;
+/** Dorthin darf sie: über Haus und Garten und ein Stück darum herum. Vorn mehr, denn von dort schaut man ins Haus hinein. `unten`: über dem Boden, auch über dem der Garage. */
+export const RAUM = { x0: GRUND.x0 - 8, x1: GRUND.x1 + 8, z0: GRUND.z0 - 8, z1: GARAGE.z1 + 26, unten: 0.5, oben: 46 } as const;
 /** Fast senkrecht hinab und hinauf; ganz senkrecht wüsste niemand mehr, wo vorn ist. */
 const NEIGUNG = 1.45;
 /** Wie die Kamera des Menschen: So fühlt sich der Finger in beiden gleich an. */
@@ -41,6 +43,8 @@ export const UMSCHALTEN = { nah: 8.5, fern: 10.5 } as const;
 export const ZOOM = { rad: 0.28, finger: 1.1 } as const;
 /** So viele Meter lässt sie zu allem, was fest ist, und so schnell gleitet sie hinaus, wenn sie darin stehen bleibt. */
 const LUFT = 0.35, HINAUS = 7;
+/** Je Sekunde: so rasch folgt sie dem Boden, wo er tiefer oder höher wird. */
+const SINKT = 10;
 /** Sekunden für jeden Wechsel. Der erste ist der lange Flug hinauf. */
 const DAUER = { hinauf: 2.6, haus: 1.5, frei: 0.7, folgen: 1.1 } as const;
 /** Das Alien ist so viel größer als ein Mensch, dass sie mit demselben Abstand nur seine Socken sähe. */
@@ -51,7 +55,7 @@ const HINEIN = { weit: 24, neigung: 0.72 } as const;
 const OHR = 26;
 
 /** Alles, worin man stecken bleiben könnte. Dünne Platten zählen nicht, durch die ist man gleich hindurch. */
-const DICK = FEST.filter((f) => f.dicke > 0.5 && f.y > 0.3).map((f) => ({ x0: f.x - f.b / 2, x1: f.x + f.b / 2, z0: f.z - f.t / 2, z1: f.z + f.t / 2, y0: f.y - f.dicke, y1: f.y }));
+const DICK = FEST.filter((f) => f.dicke > 0.5 && f.y > 0.3).map((f) => ({ x0: f.x - f.b / 2, x1: f.x + f.b / 2, z0: f.z - f.t / 2, z1: f.z + f.t / 2, y0: f.y - f.dicke - abgesenkt(f), y1: f.y - abgesenkt(f) }));
 
 const steckt = (o: Punkt3): (typeof DICK)[number] | undefined =>
   DICK.find((k) => o.x > k.x0 - LUFT && o.x < k.x1 + LUFT && o.z > k.z0 - LUFT && o.z < k.z1 + LUFT && o.y < k.y1 + LUFT && o.y > k.y0 - LUFT);
@@ -116,6 +120,8 @@ export class Zuschauerkamera {
   private ort: Punkt3 = { x: 0, y: 0, z: 0 };
   private gier = Math.PI;
   private neigung = 0;
+  /** So hoch ist der Boden unter ihr. Er geht weich mit, sonst spränge sie, wenn sie durch die Garagenwand hinausfliegt. */
+  private grund = 0;
   private v: Punkt3 = { x: 0, y: 0, z: 0 };
   /** So viele Sekunden vollen Flugs stehen vom Zoomen noch aus. */
   private schub = 0;
@@ -186,13 +192,15 @@ export class Zuschauerkamera {
     const war = this.art, b = blickAus(this.stand), t = Math.min(b.weite / engeVon(menschOeffnung(this.seiten)), (RAUM.oben - 0.8) / Math.max(0.12, Math.sin(b.neigung)));
     Object.assign(this, { art: 'frei', gier: b.gier, neigung: b.neigung, v: { x: 0, y: 0, z: 0 }, schub: 0 });
     // Hinter jemandem steht sie schon, wie sie soll.
-    if (war === 'folgen' && !this.weg) { this.ort = { ...this.stand.ort }; return; }
+    if (war === 'folgen' && !this.weg) { this.ort = { ...this.stand.ort }; this.grund = bodenhoehe(this.ort); return; }
     this.stelleVor(b.ziel, t);
     this.wechselt = true;
   }
   private stelleVor(ziel: Punkt3, weit: number): void {
     const r = richtungAus(this.gier, this.neigung);
-    this.ort = { x: ziel.x - r.x * weit, y: Math.max(RAUM.unten, ziel.y - r.y * weit), z: ziel.z - r.z * weit };
+    const x = ziel.x - r.x * weit, z = ziel.z - r.z * weit;
+    this.grund = bodenhoehe({ x, z });
+    this.ort = { x, y: Math.max(this.grund + RAUM.unten, ziel.y - r.y * weit), z };
   }
 
   bild(dt: number, { zuletzt, seiten, wo }: Zuschauerbild): Kameralage {
@@ -225,9 +233,10 @@ export class Zuschauerkamera {
       const f = this.ziel === null ? null : wo(this.ziel), m = this.ziel !== null && alienNr(this.ziel) !== null ? ALIEN_MASS : 1;
       if (!f) return null;
       if (this.frisch) { this.hinten.neu(f.winkel); this.frisch = false; }
-      // Fürs Alien ist einfach alles kleiner gerechnet und danach wieder groß.
-      const { ort, gier, neigung, oeffnung } = this.hinten.bild(dt, { x: f.x / m, y: Math.max(0, f.y) / m, z: f.z / m, winkel: f.winkel, tempo: f.tempo / m }, this.seiten);
-      return { ort: { x: ort.x * m, y: ort.y * m, z: ort.z * m }, gier, neigung, oeffnung };
+      // Fürs Alien ist einfach alles kleiner gerechnet und danach wieder groß. Klein gerechnet stünde es aber in einem anderen Zimmer, also rechnet sie ab dem Boden unter ihm.
+      const ab = m === 1 ? 0 : f.y, hoch = m === 1 ? Math.max(bodenhoehe(f), f.y) : 0;
+      const { ort, gier, neigung, oeffnung } = this.hinten.bild(dt, { x: f.x / m, y: hoch, z: f.z / m, winkel: f.winkel, tempo: f.tempo / m }, this.seiten);
+      return { ort: { x: ort.x * m, y: ort.y * m + ab, z: ort.z * m }, gier, neigung, oeffnung };
     }
     this.fliegt(dt, l);
     return { ort: { ...this.ort }, gier: this.gier, neigung: this.neigung, oeffnung: menschOeffnung(this.seiten) };
@@ -248,8 +257,9 @@ export class Zuschauerkamera {
       if (raus && l) { const s = Math.min(1, (HINAUS * dt) / l); ort.x += raus.x * s; ort.y += raus.y * s; ort.z += raus.z * s; }
     }
     ort.x = klemme(ort.x, RAUM.x0, RAUM.x1);
-    ort.y = klemme(ort.y, RAUM.unten, RAUM.oben);
     ort.z = klemme(ort.z, RAUM.z0, RAUM.z1);
+    this.grund += (bodenhoehe(ort) - this.grund) * (1 - Math.exp(-SINKT * dt));
+    ort.y = klemme(ort.y, this.grund + RAUM.unten, RAUM.oben);
   }
 
   /** Von wo man zuhört: aus der Kamera, aber nie von weiter weg, als man etwas hört. */

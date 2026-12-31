@@ -11,7 +11,7 @@ import { dingtext, dingtitel, kartending, type Zeichen } from './kartendinge';
 import { Hausplan, ZEICHEN } from './Minikarte';
 import './rahmen.css';
 
-const SORTEN: readonly Zeichen[] = ['karton', 'kasten', 'ausgang', 'streich', 'tunnel', 'rohr', 'tor'];
+const SORTEN: readonly Zeichen[] = ['karton', 'kasten', 'ausgang', 'streich', 'dach', 'tunnel', 'rohr', 'tor'];
 
 export function Kartenschau({ onZu }: { onZu: () => void }): ReactNode {
   const [nur, setNur] = useState<Zeichen | null>(null), [gewaehlt, setGewaehlt] = useState<string | null>(null), ding = kartending(gewaehlt);

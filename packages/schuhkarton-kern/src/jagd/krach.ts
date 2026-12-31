@@ -8,14 +8,14 @@
  *
  * Aktionen: keine. Schreibt: Mensch.lautBis. Meldet: krach (wo und was, für die Menschen) und laerm (nur die Richtung, nur für das Alien).
  * Kracht der große Dominostein um (streich.ts), klingt das für das Alien genauso: Es kann nicht wissen, ob dort gerade jemand ist.
- * Läuft der Fernseher (streich.ts), übertönt er das alles: Dann hört das Alien nur noch, und immer wieder, aus welcher Richtung er dröhnt.
+ * Läuft der Fernseher oder der Motor vom Raumschiff (streich.ts), übertönt er das alles: Dann hört das Alien nur noch, und immer wieder, aus welcher Richtung er dröhnt.
  * Ist das Alien weg, hört es nichts. Zahlen: KRACH. Was wo liegt, steht hier und ändert sich nie; dass Dosen umgefallen sind, ist nur Bild.
  */
-import { FERNSEHER, STREICHE, imKarton } from './arena.js';
+import { STREICHE, imKarton } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { istWeg } from './sicht.js';
 import type { Kontext, KrachArt, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht } from './typen.js';
-import { KRACH, KRACHARTEN, MENSCH } from './werte.js';
+import { DROEHNT, KRACH, KRACHARTEN, MENSCH } from './werte.js';
 
 /** Rund mit `r` oder ein Rechteck aus `b` (längs x) und `t` (längs z). */
 export interface Krachmacher extends Punkt { nr: number; art: KrachArt; r: number; b: number; t: number }
@@ -33,7 +33,7 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   ...rund('kruemel', 1, [3.8, 29.0], [18.0, 42.2]), ...rund('ente', 0.35, [6.6, 38.4], [17.6, 30.6]), ...rund('dosen', 0.55, [29.3, 28.6]), ...eckig('klavier', 2.6, 1, [9.6, 41.0]),
   ...rund('murmeln', 0.8, [28.2, 39.4]),
   // Küche
-  ...rund('murmeln', 0.8, [36.6, 42.2], [58.6, 28.6]), ...rund('ente', 0.35, [48.6, 39.2], [62.9, 29]), ...rund('dosen', 0.55, [43.4, 39.2]), ...rund('kruemel', 1, [52.6, 39.2], [53.4, 31.2]),
+  ...rund('murmeln', 0.8, [36.4, 39.8], [58.6, 28.6]), ...rund('ente', 0.35, [48.6, 39.2], [62.9, 29]), ...rund('dosen', 0.55, [43.4, 39.2]), ...rund('kruemel', 1, [52.6, 39.2], [53.4, 31.2]),
   ...eckig('diele', 1.6, 0.9, [42, 34.4], [51.3, 44]), ...eckig('folie', 2.2, 1.6, [60.2, 25.2]),
   // Schlafzimmer
   ...rund('ente', 0.35, [20.8, 8.2], [2.6, 17]), ...eckig('diele', 1.6, 0.9, [13.4, 12.3], [22, 14.4]), ...rund('kruemel', 1, [18.2, 15.2]), ...rund('murmeln', 0.8, [27.3, 14.0]),
@@ -41,6 +41,8 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   // Flur
   ...rund('dosen', 0.55, [45.4, 8.6]), ...rund('murmeln', 0.8, [50.4, 6.2]), ...rund('ente', 0.35, [56, 11.4], [40.4, 14.9]), ...eckig('folie', 2.2, 1.6, [45.6, 16.9]), ...rund('kruemel', 1, [50.4, 19.8]),
   ...eckig('diele', 1.6, 0.9, [38.6, 9.6], [60.4, 19.8]), ...eckig('klavier', 2.6, 1, [55, 20.6]), ...eckig('glocke', 3.4, 0.3, [49.8, 2.6]),
+  // Garage: Farbdosen, Schrauben, Späne und eine Ente, die niemand vermisst.
+  ...rund('dosen', 0.55, [53.4, 50.2]), ...rund('murmeln', 0.8, [46.6, 50.6]), ...rund('kruemel', 1, [39.2, 56.5]), ...rund('ente', 0.35, [59.9, 54.2]),
 ].map((k, nr) => ({ nr, ...k }));
 
 /** Steht hier jemand darauf? */
@@ -58,9 +60,9 @@ export function grobeRichtung(von: Punkt, nach: Punkt, wackelt: number): number 
   return ((Math.round((w * RICHTUNGEN) / (2 * Math.PI)) % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN;
 }
 
-/** Kein Alien überhört das, außer es ist weg oder der Fernseher dröhnt. Es erfährt nur, aus welcher Richtung es kam. */
+/** Kein Alien überhört das, außer es ist weg oder etwas dröhnt. Es erfährt nur, aus welcher Richtung es kam. */
 export function laermt(k: Kontext, ort: Punkt): void {
-  const { welt } = k, uebertoent = welt.pannen.some((p) => p.spiel === 'fernseher');
+  const { welt } = k, uebertoent = welt.pannen.some((p) => DROEHNT.has(p.spiel));
   for (const alien of welt.aliens) {
     // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
     const richtung = grobeRichtung(alien.hand, ort, (k.zufall() * 2 - 1) * KRACH.wackelt);
@@ -74,20 +76,20 @@ export const krach: RegelteilFabrik = () => {
   /** Je Krachmacher: Vorher macht er keinen Ton mehr. */
   const wiederUm = KRACHMACHER.map(() => 0);
   let droehntUm = 0;
-  /** Dröhnt der Fernseher? Dann sagt er jedem Alien, das da ist, immer wieder grob, wo er steht. */
-  function fernseher(k: Kontext): void {
-    const { welt } = k, da = STREICHE[FERNSEHER]!;
-    if (!welt.pannen.some((p) => p.spiel === 'fernseher')) { droehntUm = 0; return; }
+  /** Dröhnt etwas? Dann sagt es jedem Alien, das da ist, immer wieder grob, wo es steht. */
+  function droehnt(k: Kontext): void {
+    const { welt } = k, da = STREICHE.find((s) => s.spiel !== null && DROEHNT.has(s.spiel) && welt.pannen.some((p) => p.spiel === s.spiel));
+    if (!da) { droehntUm = 0; return; }
     if (welt.zeit < droehntUm) return;
-    droehntUm = welt.zeit + KRACH.fernseher.alle;
-    for (const alien of welt.aliens) if (!istWeg({ alien }) && Math.hypot(alien.hand.x - da.x, alien.hand.z - da.z) > KRACH.fernseher.daneben) k.melde({ art: 'laerm', richtung: grobeRichtung(alien.hand, da, 0) }, alien.nr);
+    droehntUm = welt.zeit + KRACH.droehnt.alle;
+    for (const alien of welt.aliens) if (!istWeg({ alien }) && Math.hypot(alien.hand.x - da.x, alien.hand.z - da.z) > KRACH.droehnt.daneben) k.melde({ art: 'laerm', richtung: grobeRichtung(alien.hand, da, 0) }, alien.nr);
   }
   return {
     name: 'krach',
     start(_k: Kontext): void {},
     schritt(k: Kontext, _dt: number): void {
       const { welt } = k;
-      fernseher(k);
+      droehnt(k);
       for (const f of welt.menschen) {
         if (!machtKrach(f) || f.tempo < KRACH.ruht) continue;
         const da = krachBei(f, MENSCH.radius * 0.5);

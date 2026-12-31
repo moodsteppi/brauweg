@@ -7,8 +7,8 @@
  * die Ecken des Hauses und durch die Lücken in den Zäunen. Über Hecken springt oder klettert man, die zählen nicht. Im Schuhkarton führt der
  * Weg über die Sachen darin; den kennt lage.ts.
  */
-import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAENDE, HINDERNISSE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSSENWAENDE, GARAGE, HINDERNISSE, INNEN, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 /** So weit bleibt der Weg von jeder Ecke weg. */
@@ -52,7 +52,10 @@ interface Wege { rest: number[]; danach: (number | null)[] }
 
 /** Durch welche Wände es nicht geht, und die Punkte vor und hinter jedem Durchlass. Die beiden eines Paars gehören zusammen. */
 interface Plan { steht: readonly Rechteck[]; paare: readonly Paar[] }
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE], paare: [...DURCHLAESSE, ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+/** Zwischen Küche und Garage: eine Mauer vom Haus und eine von ihr. Zu Fuß geht es nur durch das Loch, auch wenn noch Bretter davor sind; die Rutsche führt nur hinein. */
+const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE.z0) / 2, b: INNEN.x1 - INNEN.x0 + 2, t: GARAGE.z0 - INNEN.z1 };
+const LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, SUEDWAND], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun')],

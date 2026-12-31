@@ -77,6 +77,11 @@ const schraffur = (c: CanvasRenderingContext2D, z: () => number, farbe: string, 
   }
   c.globalAlpha = 1;
 };
+/** Wo zwei Bahnen Tapete aneinanderstoßen: eine Kante mit Licht daneben, an zwei Stellen steht sie ein wenig ab. */
+const naht = (c: CanvasRenderingContext2D, x: number, dunkel: string, hell: string): void => {
+  strich(c, dunkel, 0.0028, x, -0.02, x, 1.02); strich(c, hell, 0.0024, x + 0.004, -0.02, x + 0.004, 1.02);
+  for (const y of [0.31, 0.78]) { c.fillStyle = dunkel; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 0.013, y + 0.022); c.lineTo(x, y + 0.05); c.fill(); }
+};
 const maserung = (c: CanvasRenderingContext2D, z: () => number, farbe: string, zahl: number, breite: number): void => {
   for (let i = 0; i < zahl; i++) {
     const x = z(), y = (i + z()) / zahl, l = 0.25 + z() * 0.6, h = (z() - 0.5) * 0.03;
@@ -118,6 +123,7 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     for (let i = 0; i < 4; i++) { c.fillStyle = i % 2 ? '#c9dcb4' : '#bcd3a5'; c.fillRect(i / 4, 0, 0.25, 1); }
     for (let i = 0; i < 4; i++) strich(c, '#e6efd6', 0.006, i / 4, 0, i / 4, 1);
     schraffur(c, z, '#a5c08f', 40, 0.004);
+    naht(c, 0.004, '#93ae7e', '#dfe9cd');
     for (const [x, y, t] of [[0.125, 0.24, 0], [0.375, 0.74, 1], [0.625, 0.24, 2], [0.875, 0.74, 0]] as const) {
       strich(c, '#6d9a63', 0.009, x, y + 0.17, x - 0.02, y + 0.08, x + 0.02, y, x, y - 0.07);
       rund(c, '#7fae70', x - 0.045, y + 0.06, 0.045, 0.018, 0.7); rund(c, '#7fae70', x + 0.045, y + 0.1, 0.045, 0.018, -0.7);
@@ -128,6 +134,7 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
   } },
   { name: 'schlafen', kachel: 5.6, grund: '#7fabb9', male(c, z) {
     schraffur(c, z, '#6c9aaa', 70, 0.006);
+    naht(c, 0.004, '#5f8d9d', '#a3c6d0'); naht(c, 0.44, '#6896a5', '#97bdc8');
     for (const [x, y, r, g] of [[0.2, 0.2, 0.05, 1], [0.7, 0.36, 0.07, 0], [0.34, 0.68, 0.07, 0], [0.84, 0.84, 0.05, 1], [0.52, 0.06, 0.02, 0], [0.06, 0.5, 0.02, 1], [0.6, 0.6, 0.02, 1], [0.92, 0.1, 0.02, 0], [0.14, 0.88, 0.02, 0]] as const) {
       stern(c, g ? '#fbf7ec' : '#ecc76c', x, y, r, z() * 0.8 - 0.4);
     }
@@ -137,6 +144,9 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     c.fillStyle = '#eccb80';
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) c.fillRect(i / 4, j / 4, 0.25, 0.25);
     schraffur(c, z, '#dba63c', 40, 0.004);
+    // Zwei Kacheln haben einen Sprung, an einer Ecke fehlt ein Stück.
+    strich(c, '#c08f3e', 0.0035, 0.52, 0.02, 0.57, 0.09, 0.6, 0.11, 0.62, 0.21); strich(c, '#c08f3e', 0.003, 0.57, 0.09, 0.54, 0.15); strich(c, '#c9a35a', 0.003, 0.02, 0.6, 0.09, 0.66, 0.11, 0.73);
+    c.fillStyle = '#cfa65a'; c.beginPath(); for (const [x, y] of [[0.25, 0.75], [0.285, 0.75], [0.272, 0.768], [0.25, 0.782]] as const) c.lineTo(x, y); c.fill();
     for (let i = 0; i < 4; i++) { c.globalAlpha = 0.6; strich(c, '#fffaf0', 0.008, i / 4, -0.1, i / 4, 1.1); strich(c, '#fffaf0', 0.008, -0.1, i / 4, 1.1, i / 4); }
     c.globalAlpha = 1;
     for (const [x, y] of [[0.375, 0.375], [0.875, 0.875]] as const) {
@@ -151,6 +161,7 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     for (let i = 0; i < 6; i += 2) { c.fillStyle = '#d5ad9a'; c.fillRect(i / 6, 0, 1 / 6, 1); }
     schraffur(c, z, '#c99f8c', 50, 0.004);
     for (let i = 0; i < 6; i++) strich(c, '#efd9cb', 0.006, i / 6, 0, i / 6, 1);
+    naht(c, 0.337, '#bb907d', '#ecd3c4');
     // Schlüssel und Schirme, immer abwechselnd.
     for (const [x, y] of [[1 / 12, 0.22], [7 / 12, 0.72]] as const) {
       rund(c, '#f6ead9', x, y - 0.05, 0.03); rund(c, '#d5ad9a', x, y - 0.05, 0.014);
@@ -160,6 +171,37 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
       c.fillStyle = '#a4586a'; c.beginPath(); c.arc(x, y, 0.06, Math.PI, 0); c.fill();
       strich(c, '#7d3f50', 0.008, x, y - 0.07, x, y + 0.06, x + 0.012, y + 0.072, x + 0.024, y + 0.06);
     }
+  } },
+  // Rohe Steine, darauf rechnet und kritzelt das Alien mit Kreide: ein Planet mit Ring, eine Untertasse, Pfeile, Zahlen.
+  { name: 'garage', kachel: 6.4, grund: '#a9a3b8', male(c, z) {
+    const toene = ['#a39cb3', '#aaa4ba', '#9d96ad', '#b0aabf'];
+    for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
+      c.fillStyle = toene[(i * 3 + j * 5 + 16) % 4]!;
+      c.fillRect((i + (j % 2) * 0.5) / 4 + 0.003, j / 8 + 0.004, 0.25 - 0.006, 1 / 8 - 0.008);
+    }
+    // Ein paar Steine sind dunkler gebrannt. Darüber liegen Reste von glattem Putz, mit einer Kante, wo er abgeplatzt ist.
+    for (const [i, j] of [[1, 1], [2.5, 4], [0, 6], [3, 7], [1.5, 2]] as const) { c.fillStyle = i % 1 ? '#8f879f' : '#988fa9'; c.fillRect(i / 4 + 0.003, j / 8 + 0.004, 0.25 - 0.006, 1 / 8 - 0.008); }
+    const putz = (x: number, y: number, a: number, b: number): void => {
+      const rand = Array.from({ length: 17 }, (_, i) => { const w = (i / 17) * 6.283, d = 0.74 + z() * 0.36; return [x + Math.cos(w) * a * d, y + Math.sin(w) * b * d] as const; });
+      for (const [farbe, o] of [['#7f778f', 0.005], ['#b7b1c4', 0]] as const) { c.fillStyle = farbe; c.beginPath(); for (const [px, py] of rand) c.lineTo(px + o * 0.5, py + o); c.fill(); }
+    };
+    putz(0.44, 0.86, 0.17, 0.075); putz(0.8, 0.36, 0.14, 0.085); putz(0.24, 0.5, 0.12, 0.06); putz(0.5, 0.1, 0.1, 0.05);
+    // Risse, die den Fugen folgen, und Bahnen, in denen einmal Wasser herunterlief.
+    for (const p of [[0.72, 0.42, 0.74, 0.47, 0.71, 0.5, 0.73, 0.56, 0.7, 0.59], [0.34, 0.9, 0.36, 0.94, 0.4, 0.93, 0.42, 0.98], [0.1, 0.33, 0.13, 0.36, 0.12, 0.4, 0.16, 0.43]]) { strich(c, '#6f6780', 0.0045, ...p); strich(c, '#c9c3d3', 0.002, ...p.map((e, i) => e + (i % 2 ? 0.003 : 0.004))); }
+    for (const [x, y, l, b] of [[0.04, 0.02, 0.3, 0.012], [0.065, 0.04, 0.2, 0.008], [0.6, 0.7, 0.24, 0.012], [0.63, 0.72, 0.14, 0.007], [0.95, 0.45, 0.3, 0.009]] as const) { c.globalAlpha = 0.28; strich(c, '#7a738c', b, x, y, x + 0.003, y + l * 0.6); c.globalAlpha = 0.16; strich(c, '#7a738c', b * 0.7, x + 0.003, y + l * 0.6, x, y + l); }
+    c.globalAlpha = 1;
+    schraffur(c, z, '#8a839c', 34, 0.003);
+    c.globalAlpha = 0.85;
+    const weiss = '#f1eef6', ring = (x: number, y: number, a: number, b: number, w: number, farbe: string): void => { const p: number[] = []; for (let i = 0; i <= 20; i++) { const u = (i / 20) * 6.283, s = Math.cos(u) * a, t = Math.sin(u) * b; p.push(x + s * Math.cos(w) - t * Math.sin(w), y + s * Math.sin(w) + t * Math.cos(w)); } strich(c, farbe, 0.004, ...p); };
+    ring(0.2, 0.2, 0.052, 0.052, 0, weiss); ring(0.2, 0.2, 0.1, 0.022, -0.35, '#f3d27a');
+    ring(0.68, 0.62, 0.105, 0.026, 0.08, weiss); ring(0.68, 0.592, 0.045, 0.03, 0.08, '#a9e0c6'); strich(c, weiss, 0.003, 0.64, 0.655, 0.6, 0.74); strich(c, weiss, 0.003, 0.72, 0.655, 0.75, 0.74);
+    strich(c, weiss, 0.004, 0.32, 0.24, 0.42, 0.3, 0.5, 0.42, 0.56, 0.54); strich(c, weiss, 0.004, 0.535, 0.52, 0.56, 0.54, 0.565, 0.505);
+    // Eine Rechnung, die nicht aufgeht.
+    for (const [x, y] of [[0.62, 0.14], [0.7, 0.14], [0.62, 0.2]] as const) { strich(c, weiss, 0.004, x, y - 0.018, x, y + 0.018); strich(c, weiss, 0.004, x - 0.018, y, x + 0.018, y); }
+    strich(c, weiss, 0.004, 0.76, 0.132, 0.8, 0.132); strich(c, weiss, 0.004, 0.76, 0.15, 0.8, 0.15); ring(0.85, 0.141, 0.014, 0.022, 0, weiss);
+    strich(c, '#f3d27a', 0.004, 0.68, 0.18, 0.72, 0.22); strich(c, '#f3d27a', 0.004, 0.72, 0.18, 0.68, 0.22);
+    stern(c, weiss, 0.12, 0.72, 0.022, 0.2); stern(c, '#f3d27a', 0.24, 0.84, 0.016, 0.7); stern(c, weiss, 0.92, 0.88, 0.02, 0);
+    c.globalAlpha = 1;
   } },
   // Die Mauer im Garten.
   { name: 'ziegel', kachel: 1.6, grund: '#e9cdb6', male(c, z) {
@@ -220,7 +262,7 @@ const SCHICHTEN: readonly { name: string; kachel: number; grund: string; bild?: 
     strich(c, '#c2604f', 0.012, 0.72, 0.31, 0.78, 0.35, 0.8, 0.28);
   } },
 ];
-export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'flur' | 'ziegel' | 'flausch' | 'karo' | 'band' | 'stoff' | 'tischholz' | 'wirDrei' | 'herz' | 'heftseite';
+export type Muster = 'papier' | 'dielen' | 'pappe' | 'welle' | 'stift' | 'wohnen' | 'schlafen' | 'kueche' | 'flur' | 'garage' | 'ziegel' | 'flausch' | 'karo' | 'band' | 'stoff' | 'tischholz' | 'wirDrei' | 'herz' | 'heftseite';
 const SCHICHT = new Map(SCHICHTEN.map((s, i) => [s.name, { nummer: i, kachel: s.kachel, bild: s.bild === true }]));
 
 function maleMuster(guete: Guete): DataArrayTexture {
@@ -237,7 +279,7 @@ function maleMuster(guete: Guete): DataArrayTexture {
       c.fillStyle = s.grund;
       c.fillRect(0, 0, 1, 1);
       // Neunmal versetzt mit demselben Zufall: So geht jeder Strich über die Kachelkante nahtlos weiter.
-      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' || s.name === 'karo' || s.name === 'ziegel' ? 1 : 9); k++) {
+      for (let k = 0; k < (s.bild || s.name === 'wohnen' || s.name === 'kueche' || s.name === 'welle' || s.name === 'karo' || s.name === 'ziegel' || s.name === 'garage' ? 1 : 9); k++) {
         const dx = k === 0 ? 0 : ((k % 3) - 1), dy = k === 0 ? 0 : Math.floor(k / 3) - 1;
         if (k > 0 && dx === 0 && dy === 0) continue;
         c.setTransform(n, 0, 0, n, dx * n, dy * n);
@@ -523,8 +565,10 @@ function vermiss(toepfe: readonly Topf[], fuerSich: readonly boolean[]): Stueckm
   const n = fuerSich.length, min = new Float32Array(n * 3).fill(Infinity), max = new Float32Array(n * 3).fill(-Infinity), ort = new Int16Array(n * 4), halb = new Uint8Array(n * 4);
   for (const t of toepfe) t.stueck.forEach((nr, i) => { for (let e = 0; e < 3; e++) { const w = t.ort[i * 3 + e]!, k = nr * 3 + e; if (w < min[k]!) min[k] = w; if (w > max[k]!) max[k] = w; } });
   for (let nr = 0; nr < n; nr++) {
-    for (let e = 0; e < 3; e++) { const a = min[nr * 3 + e]!, b = max[nr * 3 + e]!; ort[nr * 4 + e] = Math.round((klemme((a + b) / 2 / STUECKORT, -1, 1) || 0) * 32767); halb[nr * 4 + e] = Math.round((klemme((b - a) / 2 / STUECKMASS) || 0) * 255); }
-    ort[nr * 4 + 3] = fuerSich[nr] ? 32767 : 0;
+    // Was weiter draußen liegt oder größer ist, als sich packen lässt, gilt nicht als Gegenstand: Seine Mitte wäre falsch. Dort kommt auch keine Figur hin.
+    let passt = true;
+    for (let e = 0; e < 3; e++) { const a = min[nr * 3 + e]!, b = max[nr * 3 + e]!; passt &&= Math.abs(a + b) / 2 <= STUECKORT && (b - a) / 2 <= STUECKMASS; ort[nr * 4 + e] = Math.round((klemme((a + b) / 2 / STUECKORT, -1, 1) || 0) * 32767); halb[nr * 4 + e] = Math.round((klemme((b - a) / 2 / STUECKMASS) || 0) * 255); }
+    ort[nr * 4 + 3] = fuerSich[nr] && passt ? 32767 : 0;
   }
   return { ort, halb };
 }

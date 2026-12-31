@@ -63,7 +63,7 @@ describe('Fliegen', () => {
     lenke({ vor: 1 }); lauf(1.5); lenke({});
     const a = lauf(1.5);
     lenke({ vor: 1 }); const b = lauf(0.3), r = richtungAus(a.gier, a.neigung), l = weit(a, b);
-    expect([(b.ort.x - a.ort.x) / l, (b.ort.y - a.ort.y) / l, (b.ort.z - a.ort.z) / l].map((v) => Math.round(v * 50) / 50)).toEqual([r.x, r.y, r.z].map((v) => Math.round(v * 50) / 50));
+    for (const k of ['x', 'y', 'z'] as const) expect(Math.abs((b.ort[k] - a.ort[k]) / l - r[k]), k).toBeLessThan(0.02);
     lenke({}); const c = lauf(1.5); lenke({ rechts: 1 }); const d = lauf(0.4);
     expect(d.ort.y).toBeCloseTo(c.ort.y, 1);
     // Es schaut nach −z, rechts ist also +x.

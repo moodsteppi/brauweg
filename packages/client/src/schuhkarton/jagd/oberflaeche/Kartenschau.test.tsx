@@ -49,9 +49,9 @@ describe('Die Karte zum Nachsehen', () => {
     fireEvent.keyDown(zeichen()[0]!, { key: 'Enter' });
     expect(titel()).toBe(zeichen()[0]!.getAttribute('aria-label'));
   });
-  it('jede Sabotage, jeder Ausgang und jeder Tunnel hat einen eigenen Namen, jede Sabotage auch ihren eigenen Satz', () => {
+  it('jede Sabotage, jeder Ausgang und jeder Tunnel hat einen eigenen Namen, jede Sabotage auch ihren eigenen Satz; einen Dachknopf gibt es nur einmal', () => {
     render(<Kartenschau onZu={() => undefined} />);
-    for (const [sorte, namen, saetze] of [['streich', 4, 4], ['ausgang', 8, 8], ['tunnel', 4, 1]] as const) {
+    for (const [sorte, namen, saetze] of [['streich', 5, 5], ['ausgang', 8, 8], ['tunnel', 4, 1], ['dach', 1, 1]] as const) {
       fireEvent.click(sorten().find((b) => b.textContent === t(`schuhkarton.karte.sorte.${sorte}`))!);
       const gelesen = zeichen().map((_, i) => { fireEvent.click(zeichen()[i]!); return [titel()!, satz()] as const; });
       expect([new Set(gelesen.map(([n]) => n)).size, new Set(gelesen.map(([, s]) => s)).size], sorte).toEqual([namen, saetze]);

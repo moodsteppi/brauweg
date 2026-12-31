@@ -1,22 +1,27 @@
 /** Läuft dem Pfeil nach, wie es jemand auf dem Handy tut: Er muss überall ankommen, ohne je durch eine Mauer zu zeigen. */
 import { DURCHGAENGE, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARTENTORE, HINDERNISSE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARTENTORE, HINDERNISSE, INNEN, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
 import { gartenweiser, wegweiser } from './wegweiser';
 
+/** Zwischen Küche und Garage führt kein offener Weg durch die Mauer, nur das Loch hinter dem Vorratsschrank. */
+const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE.z0) / 2, b: INNEN.x1 - INNEN.x0, t: GARAGE.z0 - INNEN.z1 }, LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
 /** Was im Haus steht und niemand durchlaufen kann. */
-const STEHT: readonly Rechteck[] = [...MAUERN, ...KARTONWAENDE], IM_HAUS: Punkt = { x: 8, z: 34 };
+const STEHT: readonly Rechteck[] = [...MAUERN, ...KARTONWAENDE, SUEDWAND], IM_HAUS: Punkt = { x: 8, z: 34 };
+const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const drin = (p: Punkt, r: Rechteck): boolean => Math.abs(p.x - r.x) < r.b / 2 && Math.abs(p.z - r.z) < r.t / 2;
 
-/** Folgt dem Pfeil in kurzen Schritten und gibt den Weg zurück. */
+/** Folgt dem Pfeil in kurzen Schritten und gibt den Weg zurück. Zeigt er auf das Loch in der Wand, schlüpft man dort hindurch: im Spiel ein Druck auf den Knopf. */
 function lauf(von: Punkt, ziel: Punkt): Punkt[] {
   const weiter = wegweiser(), ziele = [ziel], weg = [von];
   for (let p = von; Math.hypot(ziel.x - p.x, ziel.z - p.z) > 0.6 && weg.length < 2000;) {
     const w = weiter(p, ziele);
     expect(w, `kein Weg von ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).not.toBeNull();
-    const hin = w!.weg[0]!, d = Math.hypot(hin.x - p.x, hin.z - p.z), s = Math.min(1, 0.25 / d);
+    const hin = w!.weg[0]!, [hier, drueben] = weit(hin, LOCH.a) < 0.01 ? [LOCH.a, LOCH.b] : [LOCH.b, LOCH.a];
+    if (weit(hin, hier) < 0.01 && weit(p, hier) < 0.01) { p = { x: drueben.x, z: drueben.z }; weg.push(p); continue; }
+    const d = Math.hypot(hin.x - p.x, hin.z - p.z), s = Math.min(1, 0.25 / d);
     p = { x: p.x + (hin.x - p.x) * s, z: p.z + (hin.z - p.z) * s };
     weg.push(p);
   }
@@ -60,6 +65,7 @@ describe('Wegweiser', () => {
       for (let i = 1; i < alles.length; i += 1) {
         const a = alles[i - 1]!, b = alles[i]!, d = Math.hypot(b.x - a.x, b.z - a.z);
         summe += d;
+        if (weit(a, LOCH.a) < 0.01 && weit(b, LOCH.b) < 0.01) continue; // Hier schlüpft man.
         for (let s = 0; s <= d; s += 0.2) { const p = { x: a.x + ((b.x - a.x) * s) / d, z: a.z + ((b.z - a.z) * s) / d }; expect(STEHT.some((r) => drin(p, r)), `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBe(false); }
       }
       expect(summe).toBeCloseTo(laenge, 3);

@@ -3,12 +3,14 @@
  * machen kann sie nur die Faust (schlag.ts).
  *
  * Aktionen: keine. Wann es geschieht, entscheidet alien-hand.ts (heben, wehen, stelleAb) und pflicht.ts (stelleAb, wenn es gehen muss).
+ *   Etwas Schweres, über einem Loch im Boden losgelassen, liegt genau darauf und macht es zu, bis es jemand von unten wegstemmt (durchgang.ts) oder das Alien es wieder nimmt.
  * Schreibt: welt.dinge, alien.haelt, alien.griffPause, alien.wehtBis. Meldet: dingHoch, dingHin, dingWeg.
  * Der eigene Takt lässt nur Fliegendes landen. Zahlen: DINGWERTE, Maße: DINGMASS.
  */
-import { DINGE, DINGMASS, freieSicht, imKarton, platzFuerDing } from './arena.js';
+import { DINGE, DINGMASS, dingPasst, freieSicht, imKarton, machtDicht, platzFuerDing } from './arena.js';
 import { pause } from './alien-hand.js';
 import { siehtMensch } from './sicht.js';
+import { lochBei } from './tunnel.js';
 import type { Aktion, DingStand, Kontext, Punkt, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
 import { DINGWERTE, FLITZER } from './werte.js';
 
@@ -34,11 +36,18 @@ export function hebe(k: Kontext, nr: number): void {
   k.melde({ art: 'dingHoch', ding: nr, x: d.x, y: 0, z: d.z });
 }
 
+/** Lässt die Hand hier etwas los, das schwer genug ist: auf welches Loch im Boden legt es sich dann? Nicht, solange dort gerade jemand hindurchklettert. Auch das Gerät fragt danach: Es zeigt vorher, dass es passt. */
+export function lochDarunter(nr: number, hand: Punkt, dinge: readonly DingStand[], gaenge: readonly (number | null)[] = [], leute: readonly Punkt[] = []): Punkt | null {
+  const loch = machtDicht(nr) ? lochBei(hand.x, hand.z, DINGWERTE.aufsLoch) : null;
+  return loch && !gaenge.includes(loch.nr) && dingPasst(nr, loch, dinge, leute, true) ? { x: loch.x, z: loch.z } : null;
+}
+
 /** Aus der Hand auf den Boden, so nah wie möglich an der Stelle darunter. Ohne Ding in der Hand geschieht nichts. */
 export function stelleAb(k: Kontext): void {
   const { welt } = k, a = welt.alien;
   if (!a.haelt) return;
-  const d = welt.dinge[a.haelt.nr]!, ort = platzFuerDing(d.nr, a.hand, welt.dinge, [...freizuhalten(welt), ...flitzerplatz(welt)]) ?? d.von;
+  const d = welt.dinge[a.haelt.nr]!, leute = [...freizuhalten(welt), ...flitzerplatz(welt)];
+  const ort = lochDarunter(d.nr, a.hand, welt.dinge, welt.menschen.map((f) => f.gang?.nr ?? null), leute) ?? platzFuerDing(d.nr, a.hand, welt.dinge, leute) ?? d.von;
   d.lage = 'steht';
   d.von = { x: a.hand.x, z: a.hand.z };
   d.x = ort.x;
@@ -51,7 +60,14 @@ export function stelleAb(k: Kontext): void {
 
 /** Weg damit, ein paar Meter in irgendeine Richtung. Danach hat die Hand kurz Pause. */
 export function wehe(k: Kontext, nr: number): void {
-  const { welt } = k, a = welt.alien, d = welt.dinge[nr]!, von = ortVon(d);
+  const { welt } = k, a = welt.alien;
+  fliege(k, nr);
+  a.griffPause = Math.max(a.griffPause, pause(welt, DINGWERTE.wehen));
+  a.wehtBis = welt.zeit + DINGWERTE.geste;
+}
+/** Es fliegt davon, geweht oder von unten weggestemmt. */
+export function fliege(k: Kontext, nr: number): void {
+  const { welt } = k, d = welt.dinge[nr]!, von = ortVon(d);
   k.melde({ art: 'dingWeg', ding: nr, x: d.x, y: 0, z: d.z });
   const ab = k.zufall() * 2 * Math.PI, { weite } = DINGWERTE, weit = weite.von + k.zufall() * (weite.bis - weite.von);
   // Es fliegt nicht gegen die nächste Wand und bleibt daran kleben: Die Richtung mit dem kürzesten Umweg gewinnt.
@@ -68,8 +84,6 @@ export function wehe(k: Kontext, nr: number): void {
   d.x = ziel.x;
   d.z = ziel.z;
   d.seit = welt.zeit;
-  a.griffPause = Math.max(a.griffPause, pause(welt, DINGWERTE.wehen));
-  a.wehtBis = welt.zeit + DINGWERTE.geste;
 }
 
 export const dinge: RegelteilFabrik = () => ({

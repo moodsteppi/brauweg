@@ -32,7 +32,7 @@ export const KLANGNAMEN = [
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'kessel_pfeift', 'fernseher_laeuft', 'behoben', 'flitzer_faehrt',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
   ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...FILMNAMEN,
@@ -681,6 +681,28 @@ export const KLAENGE: Record<Klangname, Klang> = {
       ];
     },
   },
+  motor_laeuft: {
+    stufe: 'leise', wichtig: 1, pause: 1.9,
+    // Dröhnt, bis die Stecker draußen sind: ein tiefes Bollern, das ab und zu stolpert, und darüber heult leise der Antrieb.
+    baue: (r) => {
+      const huelle: Bahn = [[0, 0], [0.12, 1], [1.9, 1], [2, 0]], schlag: [number, number][] = [];
+      for (let t = 0; t < 1.9; t += 0.066 + (r() < 0.12 ? 0.05 : 0)) schlag.push([t, 0.65 + r() * 0.35]);
+      return [
+        { quelle: 'sawtooth', ab: 0, dauer: 2, laut: 1, hoehe: beben([[0, 74], [2, 74]], 9, 0.04), huelle: schlaege(schlag, 0.06, 2), filter: { art: 'lowpass', q: 1.4, bahn: [[0, 620], [2, 620]] } },
+        { quelle: 'rauschen', ab: 0, dauer: 2, laut: 0.55, huelle: schlaege(schlag, 0.04, 2), filter: { art: 'bandpass', q: 0.9, bahn: [[0, 480], [2, 480]] } },
+        { quelle: 'triangle', ab: 0, dauer: 2, laut: 0.28, hoehe: beben([[0, 540], [1, 600], [2, 540]], 6, 0.03), huelle },
+      ];
+    },
+  },
+  dach_faehrt: {
+    stufe: 'leise', wichtig: 1, pause: 1,
+    // Zwei kleine Motoren ziehen fünf Sekunden an den Klappen: Sie laufen an, surren, und am Ende setzt es weich auf. Das Surren liegt hoch genug, dass es auch aus einem Handy kommt.
+    baue: () => [
+      { quelle: 'triangle', ab: 0, dauer: 5, laut: 0.8, hoehe: beben([[0, 210], [0.5, 336], [4.4, 344], [5, 190]], 7, 0.012), huelle: [[0, 0], [0.35, 1], [4.4, 0.9], [5, 0]] },
+      { quelle: 'sawtooth', ab: 0, dauer: 5, laut: 0.4, hoehe: beben([[0, 105], [0.5, 168], [4.4, 172], [5, 95]], 11, 0.012), huelle: [[0, 0], [0.4, 1], [4.4, 0.9], [5, 0]], filter: { art: 'bandpass', q: 0.8, bahn: [[0, 500], [0.6, 1200], [5, 500]] } },
+      ...plumps(110, 0.2, 0.7, 4.8),
+    ],
+  },
   panne_fliege: {
     stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Sie kreist dreimal vorbei und setzt sich: Das Summen bricht ab.
@@ -821,6 +843,20 @@ export const KLAENGE: Record<Klangname, Klang> = {
     stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Der Vorspann, viel zu laut.
     baue: () => [...VORSPANN.map(([midi, ab, dauer]) => blaeser(midi, ab, dauer, 1)), ...VORSPANN.slice(2).map(([midi, ab, dauer]) => blaeser(midi - 5, ab, dauer, 0.6))],
+  },
+  panne_motor: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Er springt an und heult auf, dann klirrt im ganzen Haus, was nicht fest steht. Danach übernimmt `motor_laeuft`.
+    baue: (r) => {
+      const schlag: [number, number][] = [];
+      for (let t = 0.1, je = 0.13; t < 1.75; t += je, je = Math.max(0.055, je * 0.9)) schlag.push([t, 0.7 + r() * 0.3]);
+      return [
+        ...plumps(120, 0.2, 0.9),
+        { quelle: 'sawtooth', ab: 0, dauer: 1.8, laut: 1, hoehe: beben([[0, 48], [0.7, 128], [1.1, 92], [1.8, 79]], 9, 0.04), huelle: schlaege(schlag, 0.075, 1.8), filter: { art: 'lowpass', q: 1.5, bahn: [[0, 420], [0.7, 1500], [1.8, 700]] } },
+        { quelle: 'rauschen', ab: 0, dauer: 1.8, laut: 0.7, huelle: schlaege(schlag, 0.05, 1.8), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 300], [0.7, 900], [1.8, 500]] } },
+        { quelle: 'triangle', ab: 0.3, dauer: 1.4, laut: 0.35, hoehe: beben([[0, 340], [0.5, 720], [1.4, 560]], 6, 0.03), huelle: bogen(1.4, 0.4, 0.4) },
+      ];
+    },
   },
   behoben: {
     stufe: 'mittel', wichtig: 4, pause: 0.5, mitte: true, imHaus: true,

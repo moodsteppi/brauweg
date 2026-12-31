@@ -2,11 +2,13 @@
 import { Group, Mesh, MeshToonMaterial, PerspectiveCamera, ShaderLib, SkinnedMesh, Vector2, Vector3, type Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { fachMitte, freieSicht, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, MAUER, MOEBEL, PAPPE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { fachMitte, freieSicht, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, MAUER, MOEBEL, PAPPE, RUTSCHBAHN, RUTSCHE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { DECKMOEBEL, gedeckt } from '@brauweg/schuhkarton-kern/jagd/deckung';
-import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { insBild } from './ebene';
 import { davor, Freiblick, KOERPER, mitFreiblick, mitFreiecke, wandZwischen } from './freiblick';
 import { baueHaus } from './modelle/haus';
 import { JAGDMODELLE } from './modelle/auswahl';
@@ -15,6 +17,9 @@ import { STUECKMASS, STUECKORT } from '../modelle/stil-haus';
 /** So steht die Kamera eines Menschen, der von ihr weg in Richtung (dx, dz) schaut. */
 const hinter = (p: Punkt, dx: number, dz: number, weit = 4.3): { x: number; y: number; z: number } => ({ x: p.x - dx * weit, y: 3, z: p.z - dz * weit });
 const namen = (p: Punkt, dx: number, dz: number): string[] => davor(hinter(p, dx, dz), { ...p, y: 0 }).map((k) => k.name).sort();
+
+/** Dasselbe in der Garage, wo alles tiefer liegt. */
+const drunten = (p: Punkt, dx: number, dz: number, y = -GARAGENTIEFE): string[] => davor({ ...hinter(p, dx, dz), y: y + 3 }, { ...p, y }).map((k) => k.name).sort();
 
 describe('Im Weg', () => {
   it('kennt jede Seite des Schuhkartons, jede Mauer und jedes Möbel, hinter dem man verschwindet', () => {
@@ -52,7 +57,12 @@ describe('Im Weg', () => {
   it('im Kleiderschrank steht nie mehr im Weg, als sich zugleich auflösen kann', () => {
     let meist = 0;
     for (let s = 0; s < 6; s++) for (let r = 0; r < 3; r++) for (let w = 0; w < 6.3; w += 0.2) meist = Math.max(meist, namen(fachMitte(s, r), Math.sin(w), Math.cos(w)).length);
-    expect(meist).toBeGreaterThan(1); expect(meist).toBeLessThanOrEqual(6);
+    expect(meist).toBeGreaterThan(1); expect(meist).toBeLessThanOrEqual(8);
+  });
+  it('in der Garage auch nicht, auch nicht in ihren Ecken', () => {
+    let meist = 0;
+    for (let x = GARAGE.x0 + 0.6; x < GARAGE.x1; x += 1.7) for (let z = GARAGE.z0 + 0.6; z < GARAGE.z1; z += 1.7) for (let w = 0; w < 6.3; w += 0.4) meist = Math.max(meist, drunten({ x, z }, Math.sin(w), Math.cos(w)).length);
+    expect(meist).toBeGreaterThan(3); expect(meist).toBeLessThanOrEqual(8);
   });
   it('was am Schuhkarton hängt, verschwindet mit seiner Seite: der Aufkleber, das Seil, die Flicken', () => {
     const h = baueHaus({ guete: 'hoch' }), schwebt: string[] = [];
@@ -79,16 +89,51 @@ describe('Im Weg', () => {
   });
   it('ein Möbel nimmt nie die Wand mit, an der es lehnt', () => {
     const halb = MAUER.dicke / 2;
-    for (const k of KOERPER.filter((e) => !/^(mauer|karton)-|^(west|ost|nord|sued)$/.test(e.name))) {
+    for (const k of KOERPER.filter((e) => !/^(mauer|karton|garage)-|^(west|ost|nord|sued)$/.test(e.name))) {
+      if (k.z0 > INNEN.z1) {
+        expect(k.x0, k.name).toBeGreaterThan(GARAGE.x0); expect(k.x1, k.name).toBeLessThan(GARAGE.x1);
+        expect(k.z0, k.name).toBeGreaterThan(GARAGE.z0); expect(k.z1, k.name).toBeLessThan(GARAGE.z1);
+        continue;
+      }
       expect(k.x0, k.name).toBeGreaterThan(INNEN.x0); expect(k.x1, k.name).toBeLessThan(INNEN.x1);
       expect(k.z0, k.name).toBeGreaterThan(INNEN.z0); expect(k.z1, k.name).toBeLessThan(INNEN.z1);
       expect(k.x1 < MAUER.x - halb || k.x0 > MAUER.x + halb, k.name).toBe(true);
       expect(k.z1 < MAUER.z - halb || k.z0 > MAUER.z + halb, k.name).toBe(true);
     }
   });
+  it('in der Garage fällt eine Wand samt ihrer Fassade weg, jede bis auf den Sockel über ihrem eigenen Boden', () => {
+    const mitte = { x: 47, z: 57 };
+    expect(drunten({ x: GARAGE.x0 + 1.6, z: 55 }, 1, 0)).toEqual(expect.arrayContaining(['garage-west', 'garage-west-aussen']));
+    expect(drunten({ x: 44, z: GARAGE.z1 - 0.6 }, 0, -1)).toEqual(expect.arrayContaining(['garage-sued', 'garage-sued-aussen']));
+    expect(drunten({ x: 50, z: GARAGE.z0 + 0.6 }, 0, 1)).toEqual(expect.arrayContaining(['garage-nord', 'sued']));
+    expect(drunten(mitte, 0, 1).filter((n) => /garage|sued/.test(n))).toEqual([]);
+    for (const k of KOERPER.filter((e) => e.name.startsWith('garage-'))) expect(k.y0, k.name).toBeCloseTo(k.name.endsWith('-aussen') ? 0.2 : 0.2 - GARAGENTIEFE);
+    // Innen und außen teilen sich die Mauer ohne Lücke, und kein Stück gehört zu beiden.
+    const [innen, aussen] = ['garage-west', 'garage-west-aussen'].map((n) => KOERPER.find((k) => k.name === n)!);
+    expect(aussen!.x1).toBe(innen!.x0);
+  });
+  it('was in der Garage steht, steht im Bild auf ihrem Boden, und wer auf dem Podest steht, dem fehlt nichts unter den Füßen', () => {
+    for (const m of MOEBEL.filter((e) => e.dicke > 1.6 && e.z > GARAGE.z0)) expect(KOERPER.find((k) => k.name === m.id)!.teile[0]!.oben, m.id).toBeCloseTo(m.y - GARAGENTIEFE);
+    const podest = TREPPE[0]!;
+    expect(davor({ x: podest.x, y: 3, z: podest.z + 5 }, { x: podest.x, y: 0, z: podest.z })).toEqual([]);
+  });
+  it('auf der Rutsche bleibt das Blech stehen; erst unten gibt der obere Teil der Spule den Blick frei', () => {
+    const { mitte } = RUTSCHE, auf = (i: number): Punkt3 => insBild(RUTSCHBAHN[i]!), ende = RUTSCHBAHN.length - 3, von = (f: Punkt3, y: number): string[] => davor({ x: mitte.x, y: f.y + y, z: mitte.z }, f).map((k) => k.name).filter((n) => n.startsWith('rutsche'));
+    // Oben auf der Spirale fehlt nichts, auch wenn die Kamera über dem Glaskern steht.
+    expect(von(auf(8), 3)).toEqual([]);
+    expect(von(auf(ende), 4)).toEqual(['rutsche-oben']);
+    // Wer daneben steht, für den geht sie im Ganzen weg wie jedes andere Ding.
+    expect(davor({ x: mitte.x, y: 1, z: mitte.z - 3.4 }, { x: mitte.x, y: -GARAGENTIEFE, z: mitte.z + 3.6 }).map((k) => k.name)).toContain('rutsche');
+    expect(davor({ x: mitte.x, y: 1, z: mitte.z - 3.4 }, { x: mitte.x, y: -GARAGENTIEFE, z: mitte.z + 3.6 }).map((k) => k.name)).not.toContain('rutsche-oben');
+  });
   it('wandZwischen fragt nach Wänden zwischen zwei Stellen am Boden', () => {
     expect(wandZwischen({ x: KARTON.x0 - 3, z: 34 }, { x: KARTON.x0 + 1, z: 34 })).toBe(true);
     expect(wandZwischen({ x: KARTON.x0 + 2, z: 34 }, { x: KARTON.x1 - 2, z: 35 })).toBe(false);
+    // Zwischen Küche und Garage steht die Mauer, und auch das große Tor darin ist für Menschen zu.
+    const tor = (GARAGENTOR.von + GARAGENTOR.bis) / 2;
+    expect(wandZwischen({ x: 45, z: 44 }, { x: 45, z: 49 })).toBe(true);
+    expect(wandZwischen({ x: tor, z: 45 }, { x: tor, z: 49 })).toBe(true);
+    expect(wandZwischen({ x: 45, z: 50 }, { x: 60, z: 50 })).toBe(false);
   });
 });
 

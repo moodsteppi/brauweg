@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 import { ersteGuete, merkeNiedrig } from '../guete';
 import type { Guete } from '../modelle/schnittstellen';
 import { starteJagd } from './anschluss';
+import { insBild } from './ebene';
 import { useGeraete } from './eingabe/geraete';
 import { laufAb } from './eingabe/mensch';
 import { knackstelle, type Knackstelle } from './knackspiel/knackbuch';
@@ -72,7 +73,8 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
     sicht: () => ablauf.sicht,
     blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false, hinein: ablauf.wirftHinein, ...(szene.current && { zuschauer: { art: szene.current.zuschauer.art, ziel: szene.current.zuschauer.ziel, filmt: szene.current.filmt } }) }),
     gehoert: () => gehoert.current,
-    imBild: (ort) => szene.current?.imBild(ort) ?? null,
+    // Schilder und Pfeile kennen nur die Orte aus dem Kern.
+    imBild: (ort) => szene.current?.imBild(insBild(ort)) ?? null,
     zug: () => ablauf.zug,
     gerappelt: () => ablauf.gerappelt,
     ziel: () => uebt.current?.ziel ?? null,
@@ -158,7 +160,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
       <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => { if (!brichFilmAb(ablauf)) tu(a); }} springen={(an) => { if (an) brichFilmAb(ablauf); ablauf.springen(an); }} onZiehen={() => ablauf.ziehe()}
         onGreifen={() => ablauf.greifeHier()} onSchlag={() => ablauf.schlage()} onHorchen={() => ablauf.horche()} onReparieren={(spiel) => ablauf.repariere(spiel)}
         onUebersicht={(an) => { if (szene.current) szene.current.kameraAlien.uebersicht = an; }}
-        onZuschauen={(was) => schaue(szene.current?.zuschauer, was, ablauf.sicht)} onVerlassen={onVerlassen} uebung={uebung} />
+        onZuschauen={(was) => schaue(szene.current?.zuschauer, was, ablauf.sicht)} onFilmweg={() => szene.current?.ueberspringeFilm()} onVerlassen={onVerlassen} uebung={uebung} />
       {stelle && <Knackspiel stelle={stelle} zeit={zeit} schicke={(zug) => ablauf.knackzug(zug)} onWeg={laufeWeg} onAbbrechen={() => ablauf.lasse()} horcht={horcht} />}
       {/* Ohne Bild fliegt auch nichts: Dann ist die Leiste gleich da. */}
       {aufgabe && <Minispiel {...aufgabe} fliegt={davor === null && !ohneBild} guete={guete} haenge={haenge} tu={tu} />}

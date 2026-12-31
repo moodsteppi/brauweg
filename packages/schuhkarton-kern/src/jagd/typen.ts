@@ -18,8 +18,8 @@ export interface Punkt3 { x: number; y: number; z: number }
 /** Achsenparalleles Rechteck. x und z sind die MITTE, b die Breite (x), t die Tiefe (z). */
 export interface Rechteck { x: number; z: number; b: number; t: number }
 
-/** Die vier Zimmer des Alien. Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
-export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur';
+/** Die vier Zimmer des Alien und seine Garage. Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
+export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage';
 
 /** Ein fester Körper mit einer Oberseite, auf der man stehen kann: Boden, Wand, Möbel. Von der Seite und von unten hält er auf. */
 export interface Flaeche extends Rechteck {
@@ -74,6 +74,8 @@ export interface Flitzer extends Lauffigur { lage: FlitzerLage; /** Wer darin si
  */
 export type StreichStufe = 'setztAn' | 'laeuft' | 'vorbei';
 /** Eine Sabotage, die in dieser Runde jemand angefangen hat. `seit`: wann er ansetzte; wie weit alles danach ist, folgt allein daraus (STREICH.ablauf). */
+/** Das Dach der Garage: Wohin die Klappen gehen oder gegangen sind, und seit wann. Wie weit sie sind, rechnet dachweite() in tun.ts. */
+export interface Dachstand { auf: boolean; seit: number }
 export interface StreichStand { nr: number; stufe: StreichStufe; seit: number; mensch: MenschId }
 /** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
 export interface Krater extends Punkt3 { um: number }
@@ -100,7 +102,9 @@ export type KartonwegArt = 'bodenloch' | 'wandloch' | 'seil';
 /** Auch aus dem Schuhkarton, aber ohne Springen: Sie steht immer da und braucht ihre Zeit. */
 export type LeiterArt = 'leiter';
 /** Ein loses Bodenbrett führt hinunter in die Tunnel (tunnel.ts) und wieder herauf, ein Rohrloch in die Rohre in den Wänden (rohre.ts), ein Ausgang hinaus in den Garten. */
-export type DurchgangArt = 'brett' | 'rohrloch' | KartonwegArt | LeiterArt | AusgangArt;
+/** In die Garage: ein vernageltes Loch hinter dem Vorratsschrank, das ohne Schlüssel aufgeht und dann in beide Richtungen, und eine Rutsche, die nur hinunterführt. Und von dort weiter: die Luke unter dem Raumschiff, hinauf wie hinunter. */
+export type GaragenwegArt = 'bretterloch' | 'rutsche' | 'schiffsluke';
+export type DurchgangArt = 'brett' | 'rohrloch' | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
 export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel';
 export interface Durchgang {
@@ -275,8 +279,8 @@ export interface Uhr {
 
 /** Zugleich die Zustandsnamen für das Modell. */
 export type MenschZustand =
-  // Schreibt die Bewegung. `quetscht` durch das Lüftungsgitter, `kriecht` durch jeden anderen Durchgang, `schluepft` in ein Versteck oder heraus.
-  | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'klettert' | 'quetscht' | 'kriecht' | 'schluepft'
+  // Schreibt die Bewegung. `quetscht` durch das Lüftungsgitter, `kriecht` durch jeden anderen Durchgang, `rutscht` in die Garage, `schluepft` in ein Versteck oder heraus.
+  | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'klettert' | 'quetscht' | 'kriecht' | 'rutscht' | 'schluepft'
   // Schreiben Regelteile. Wer dabei losläuft oder springt, bricht ab: Die Bewegung setzt den Zustand dann zurück.
   | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
@@ -448,7 +452,7 @@ export interface Alien {
 // ---------------------------------------------------------------- Pannen
 
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
-export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher';
+export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor';
 /** Was Töne macht, wenn man darauftritt (krach.ts). */
 export type KrachArt = 'ente' | 'diele' | 'glocke' | 'folie' | 'kruemel' | 'dosen' | 'klavier' | 'murmeln';
 /**
@@ -529,9 +533,14 @@ export interface BuecherAufgabe { art: 'buecher'; plan: Buch[]; dran: number; ge
 export interface SchalterAufgabe { art: 'schalter'; an: boolean[] }
 /** Jemand hat den Fernseher angemacht: ein Druck auf den Ausknopf, mehr nicht. */
 export interface FernseherAufgabe { art: 'fernseher'; an: boolean }
+/**
+ * Der Motor vom Raumschiff läuft: Seine Stecker müssen heraus, jeder aber nur, während er nicht funkt. Jeder funkt in seinem eigenen Takt (Sekunden); `start` ist
+ * der Anteil davon, bei dem er zur Serverzeit `ab` stand.
+ */
+export interface MotorAufgabe { art: 'motor'; ab: number; stecker: { takt: number; start: number }[]; raus: boolean[] }
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
-export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe;
+export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe;
 export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe | OffeneAufgabe;
 
 /**
@@ -560,7 +569,9 @@ export type SpielZug =
   | { spiel: 'lampe'; nr: number; lang: number; kurz: number }
   | { spiel: 'schalter'; nr: number }
   /** Auf den Ausknopf. */
-  | { spiel: 'fernseher' };
+  | { spiel: 'fernseher' }
+  /** An diesem Stecker gezogen. */
+  | { spiel: 'motor'; stecker: number; um: number };
 
 // ---------------------------------------------------------------- Ausgang
 
@@ -597,6 +608,7 @@ export interface Welt {
   flitzer: Flitzer | null;
   /** In der Reihenfolge, in der sie jemand begann. */
   streiche: StreichStand[];
+  dach: Dachstand;
   /** In der Reihenfolge der Schläge. */
   krater: Krater[];
   /** Feste Zahl von Plätzen (SPUR.plaetze), der älteste Abdruck wird überschrieben. */
@@ -693,6 +705,8 @@ export type EreignisInhalt =
   | ({ art: 'horchen' } & Punkt3)
   /** Die Welle fand jemanden, der sich gerade bewegte oder Lärm machte. `unten`: Er steckt im Tunnel, der Boden bebt über ihm. */
   | ({ art: 'echo'; mensch: MenschId; unten: boolean } & Punkt3)
+  /** Jemand stemmte von unten weg, was auf einem Loch im Boden lag. Das hört jeder, und jeder weiß, wo. */
+  | ({ art: 'aufgestemmt'; mensch: MenschId; durchgang: number } & Punkt3)
   /** Jemand ist auf etwas getreten, das Töne macht. `stelle`: seine Nummer in KRACHMACHER. */
   | ({ art: 'krach'; stelle: number; mensch: MenschId } & Punkt3)
   /** Nur für das Alien: Aus dieser von acht Richtungen kam es, gemessen von seiner Hand. Mehr hört es nicht heraus. */
@@ -722,6 +736,8 @@ export type EreignisInhalt =
   | ({ art: 'flitzerKracht'; mensch: MenschId | null; wucht: number } & Punkt3)
   /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */
   | ({ art: 'streich'; stelle: number; mensch: MenschId } & Punkt3)
+  /** Der Knopf für das Dach der Garage ist gedrückt; `auf`: Es geht jetzt auf. `mensch`: null, wenn es ein Alien war. */
+  | ({ art: 'dach'; auf: boolean; mensch: MenschId | null } & Punkt3)
   /** Im Haus geht etwas kaputt, und es ist wieder heil. */
   | { art: 'panne'; spiel: SpielArt }
   | { art: 'behoben'; spiel: SpielArt }
@@ -855,6 +871,8 @@ export interface Sicht {
   flitzer: FlitzerSicht | null;
   /** Solange jemand erst ansetzt, erfährt das Alien nur davon, wenn es die Stelle sieht, und wer es war, auch danach nur dann. Was von selbst läuft, hört und sieht jeder. */
   streiche: StreichSicht[];
+  /** Das Dach der Garage sieht jeder, auch wer später dazukommt. */
+  dach: Dachstand;
   /** Wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */
   krater: Krater[];
   /** Feste Plätze wie in der Welt; was das Alien nicht sieht, ist bei ihm null. */

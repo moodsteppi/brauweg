@@ -292,9 +292,11 @@ describe('Mensch', () => {
     expect(karte().getAttribute('aria-expanded')).toBe('false'); expect(karte().querySelectorAll('[data-ich]')).toHaveLength(1);
     const klein = karte().innerHTML.length;
     druecke('Karte'); expect(karte().getAttribute('aria-expanded')).toBe('true');
+    // Und das Kreuz in der Ecke: Wer darauf tippt, wird sie wieder los.
+    expect(karte().querySelectorAll('[data-kreuz]')).toHaveLength(1);
     // Groß stehen auch die Gänge unter dem Boden darauf.
     expect(karte().innerHTML.length).toBeGreaterThan(klein);
-    taste('KeyM'); expect(karte().getAttribute('aria-expanded')).toBe('false');
+    taste('KeyM'); expect(karte().getAttribute('aria-expanded')).toBe('false'); expect(karte().querySelector('[data-kreuz]')).toBeNull();
     const vorher = karte().innerHTML;
     spaeter((s) => { s.alien.hand.x += 8; s.alien.hand.z -= 5; }, 200); expect(karte().innerHTML).toBe(vorher);
     expect(getan).toEqual([]);

@@ -5,7 +5,7 @@
 import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from 'three';
 
 import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Blick, Saeule } from '../../modelle/stil-haus';
@@ -18,7 +18,7 @@ const AUFGELOEST = 3.2;
 const NAH = { drin: 18, oben: 50 } as const;
 /** Höher ragt nichts auf, so weit steht die Fassade über das Zimmer hinaus und so weit ein Türrahmen über die Mitte der Mauer. */
 const DECKE = MAUER.hoehe + 1, UEBERSTAND = 1.5, HERUEBER = 0.9;
-const kasten = (x0: number, x1: number, y1: number, z0: number, z1: number): Box3 => new Box3(new Vector3(x0, 0, z0), new Vector3(x1, y1, z1));
+const kasten = (x0: number, x1: number, y1: number, z0: number, z1: number, y0 = 0): Box3 => new Box3(new Vector3(x0, y0, z0), new Vector3(x1, y1, z1));
 /** `aussen`: Wer vor dem Haus steht oder durch die aufgelöste Außenwand hinausschaut, sieht auch am Ende einer Mauer vorbei. */
 const DURCHBLICKE = [
   ...TUEREN.map((t) => ({ ...t, oben: MAUER.hoehe, aussen: false })), ...MAUSELOECHER.map((t) => ({ ...t, oben: LOCHHOEHE, aussen: false })),
@@ -27,7 +27,13 @@ const DURCHBLICKE = [
   achse, von, bis, aussen, kasten: achse === 'x' ? kasten(MAUER.x - 0.6, MAUER.x + 0.6, oben, von, bis) : kasten(von, bis, oben, MAUER.z - 0.6, MAUER.z + 0.6),
 }));
 const raumkasten = (west: boolean, nord: boolean): { west: boolean; nord: boolean; kasten: Box3 } => ({ west, nord, kasten: kasten(west ? INNEN.x0 - UEBERSTAND : MAUER.x - HERUEBER, west ? MAUER.x + HERUEBER : INNEN.x1 + UEBERSTAND, DECKE, nord ? INNEN.z0 - UEBERSTAND : MAUER.z - HERUEBER, nord ? MAUER.z + HERUEBER : INNEN.z1 + UEBERSTAND) });
-const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raumkasten(true, true), flur: raumkasten(false, true), wohnzimmer: raumkasten(true, false), kueche: raumkasten(false, false) };
+const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raumkasten(true, true), flur: raumkasten(false, true), wohnzimmer: raumkasten(true, false), kueche: raumkasten(false, false),
+  // Sie hängt vorn an der Küche: Was für die gilt, gilt auch für sie, nur liegt noch eine Mauer dazwischen (`suedDurch`).
+  garage: { west: false, nord: false, kasten: kasten(GARAGE.x0 - UEBERSTAND, GARAGE.x1 + UEBERSTAND, DECKE, GARAGE.z0 - UEBERSTAND, GARAGE.z1 + UEBERSTAND, -GARAGENTIEFE) } };
+/** Die Mauer zwischen Küche und Garage, und was durch sie hindurchführt: das Tor, das Loch unten und die Klappe oben. */
+const SUEDWAND = (INNEN.z1 + GARAGE.z0) / 2;
+const SUEDLOECHER = [{ von: GARAGENTOR.von, bis: GARAGENTOR.bis, unten: 0, oben: MAUER.hoehe }, ...DURCHGAENGE.filter((d) => d.art === 'bretterloch' || d.art === 'rutsche').map(({ a }) => ({ von: a.x - 1.1, bis: a.x + 1.1, unten: a.y - 0.6 - GARAGENTIEFE, oben: a.y + 2.2 }))]
+  .map(({ von, bis, unten, oben }) => ({ von, bis, kasten: new Box3(new Vector3(von, unten, SUEDWAND - 0.8), new Vector3(bis, oben, SUEDWAND + 0.8)) }));
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))));
 
@@ -58,6 +64,8 @@ export class Blickfeld implements Blick {
   private hier: Raum | null = null;
   private durchblicke: readonly (typeof DURCHBLICKE)[number][] = [];
   private readonly mauerWeg = { x: false, z: false };
+  /** Sieht man durch die Mauer zwischen Küche und Garage, weil sie sich auflöst? */
+  private suedWeg = false;
   /** Die Außenwand löst sich womöglich auf: weil die Kamera an ihr steht oder schon davor, oder weil die Figur dahinter ist. */
   private wandWeg = false;
   private pappe: readonly Pappwand[] = [];
@@ -70,22 +78,29 @@ export class Blickfeld implements Blick {
     this.pappe = tief || kriecht || y > PAPPE.hoehe - 0.1 ? [] : PAPPWAENDE;
     // Wer mit dem Rücken zur Außenwand steht, dessen Kamera schwebt vor dem Haus.
     const ix = klemme(x, INNEN.x0 + 0.1, INNEN.x1 - 0.1), iz = klemme(z, INNEN.z0 + 0.1, INNEN.z1 - 0.1);
-    this.hier = tief || y > MAUER.hoehe ? null : raumBei(ix, iz);
-    const l = Math.hypot(this.nach.x, this.nach.z) || 1;
+    const l = Math.hypot(this.nach.x, this.nach.z) || 1, hinten = z > SUEDWAND;
+    // Vorn neben der Garage lässt sich nicht sagen, ob die Figur im Haus steht oder in ihr. Dann zählt keine Mauer.
+    this.hier = tief || y > MAUER.hoehe ? null : !hinten ? raumBei(ix, iz) : x > GARAGE.x0 - 0.6 && x < GARAGE.x1 + 0.6 ? 'garage' : x < GARAGE.x0 - FIGURWEIT ? raumBei(ix, iz) : null;
+    const hin = z + (this.nach.z / l) * FIGURWEIT;
+    this.suedWeg = Math.abs(z - SUEDWAND) < AUFGELOEST || (hinten ? hin < SUEDWAND + 1 : hin > SUEDWAND - 1);
     for (const a of ['x', 'z'] as const) {
       const hin = this.ort[a] + (this.nach[a] / l) * FIGURWEIT, rand = this.ort[a] < MAUER[a] ? -1.6 : 1.6;
       this.mauerWeg[a] = Math.abs(this.ort[a] - MAUER[a]) < AUFGELOEST || (hin - MAUER[a] - rand) * rand < 0;
     }
-    const amRand = (x: number, z: number): number => Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z);
+    const amRand = (x: number, z: number): number => (this.hier === 'garage' ? (z < SUEDWAND ? Infinity : Math.min(x - GARAGE.x0, GARAGE.x1 - x, GARAGE.z1 - z)) : Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z));
     this.wandWeg = amRand(x, z) < AUFGELOEST || amRand(x + (this.nach.x / l) * FIGURWEIT, z + (this.nach.z / l) * FIGURWEIT) < 0;
     this.durchblicke = this.wandWeg ? DURCHBLICKE : DURCHBLICKE.filter((d) => !d.aussen);
   }
   raum(r: Raum): boolean {
-    const { hier } = this, dort = RAEUME[r];
-    if (hier === r) return true;
+    const dort = RAEUME[r];
+    if (this.hier === r) return true;
     if (!this.blick.intersectsBox(dort.kasten)) return false;
-    if (hier === null) return true;
+    if (this.hier === null) return true;
+    if ((this.hier === 'garage' || r === 'garage') && !this.suedWeg && !SUEDLOECHER.some((d) => this.blick.intersectsBox(d.kasten))) return false;
+    const hier = this.hier === 'garage' ? 'kueche' : this.hier;
     const { west, nord } = RAEUME[hier], quer = west !== dort.west, laengs = nord !== dort.nord;
+    // Zwischen Küche und Garage steht nur die Mauer von eben.
+    if (!quer && !laengs) return true;
     /** Sieht man durch die Mauer dieser Achse, und zwar durch deren Stück auf dieser Seite der anderen? */
     const durch = (achse: 'x' | 'z', davor: boolean): boolean => this.mauerWeg[achse]
       || this.durchblicke.some((d) => d.achse === achse && (d.von < (achse === 'x' ? MAUER.z : MAUER.x)) === davor && this.blick.intersectsBox(d.kasten));
@@ -95,6 +110,11 @@ export class Blickfeld implements Blick {
   /** Verdeckt es keine Wand? Ob es im Bild ist, sagt `blick`. */
   readonly frei = (s: Saeule): boolean => this.hier === null || (this.ohneMauer(s) && !this.pappe.some((w) => this.hinter(w, s)));
   private ohneMauer(s: Saeule): boolean {
+    const c = this.ort.z - SUEDWAND, p = s.z - SUEDWAND;
+    if (!this.suedWeg && c * p < 0 && Math.abs(p) > s.weit) {
+      const a = c / (c - p), l = this.ort.x + (s.x - this.ort.x) * a, rand = s.weit * a + 0.8;
+      if (!SUEDLOECHER.some((d) => l > d.von - rand && l < d.bis + rand)) return false;
+    }
     return (['x', 'z'] as const).every((achse) => {
       const c = this.ort[achse] - MAUER[achse], p = s[achse] - MAUER[achse];
       if (this.mauerWeg[achse] || c * p >= 0 || Math.abs(p) < s.weit) return true;
@@ -118,6 +138,15 @@ export class Blickfeld implements Blick {
     return nah > FIGURWEIT + 0.5 && u > von + 0.05 && o < bis - 0.05;
   }
   readonly nah = ({ center, radius }: Sphere): boolean => center.distanceTo(this.ort) - radius < (this.hier === null ? NAH.oben : NAH.drin);
+  private readonly tief = { blick: new Frustum(), ort: new Vector3() };
+  /** Derselbe Blick für ein Stück Haus, das als Ganzes um `t` hinuntergerückt ist: in dessen eigenen Maßen. */
+  tiefer(t: number): Blick {
+    const { blick, ort } = this.tief;
+    blick.copy(this.blick);
+    for (const e of blick.planes) e.constant -= e.normal.y * t;
+    ort.copy(this.ort).setY(this.ort.y + t);
+    return { blick, frei: this.frei, nah: ({ center, radius }) => center.distanceTo(ort) - radius < (this.hier === null ? NAH.oben : NAH.drin) };
+  }
   /** Vom Garten sieht man drinnen nur etwas durch einen Ausgang oder eine offene Gartentür, oder wenn die Außenwand weg ist. */
   garten(): boolean { return this.hier === null || this.wandWeg || AUSGAENGE.some((k) => this.blick.intersectsBox(k)); }
 }

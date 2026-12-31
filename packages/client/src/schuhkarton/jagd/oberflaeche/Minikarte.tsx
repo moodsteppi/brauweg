@@ -7,13 +7,14 @@
  */
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
-import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, SCHRANK, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAECHE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { alleSchluessel, istVersorgt, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
-import { imRohr, ROHRE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, RAUMSCHIFF, SCHRANK, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { imRohr, ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, MenschId, Punkt, Rechteck, Sicht, SkinId, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { Symbol } from '../../oberflaeche/rahmen/Symbole';
 import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
 import { FARBE, SKINFARBE } from '../../farben';
@@ -30,8 +31,8 @@ export interface Kartenlage {
   andere: (Punkt & { id: MenschId; skin: SkinId; karton: boolean })[];
   /** Nummern der Kästchen, die noch zu sind. */
   kaesten: number[];
-  /** Alle sieben: `frage`, solange es niemand weiß, und `nichts`, wo man es weiß und es nicht hinausgeht. `bereit`: Schlüssel und Werkzeug sind da. Wer weiß, dass es hinausgeht, kennt auch die Farbe. */
-  ausgaenge: { nr: number; farbe: Ausgangfarbe | null; stand: 'frage' | 'nichts' | 'zu' | 'bereit' | 'offen' }[];
+  /** Nur, was freigeschaltet ist (tun.ts). `bereit`: Auch die Schlüssel sind da. */
+  ausgaenge: { nr: number; farbe: Ausgangfarbe | null; stand: 'zu' | 'bereit' | 'offen' }[];
   /** Was man entdeckt hat und noch keiner geholt. */
   werkzeuge: (Punkt & { art: WerkzeugArt; farbe: Ausgangfarbe })[];
   /** Wo man in dieser Runde noch einen Streich spielen kann, und ob es jetzt gleich geht. */
@@ -56,9 +57,9 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
     ich: { skin: skinVon(sicht.sitze, f.id), x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
     andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, skin: skinVon(sicht.sitze, m.id), x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
     kaesten: KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu').map((k) => k.nr),
-    ausgaenge: AUSGAENGE.map(({ nr }) => {
-      const d = sicht.durchgaenge[nr], zustand = d?.zustand;
-      return { nr, farbe: d?.farbe ?? null, stand: zustand === 'offen' ? 'offen' : zustand === 'verriegelt' ? ((alle || d!.auf >= d!.riegel) && istVersorgt(d!, sicht.werkzeuge) ? 'bereit' : 'zu') : zustand === 'zu' ? 'nichts' : 'frage' };
+    ausgaenge: AUSGAENGE.flatMap(({ nr }) => {
+      const d = sicht.durchgaenge[nr];
+      return d && freigeschaltet(d, sicht.werkzeuge) ? [{ nr, farbe: d.farbe, stand: d.zustand === 'offen' ? 'offen' as const : alle || d.auf >= d.riegel ? 'bereit' as const : 'zu' as const }] : [];
     }),
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
     streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
@@ -84,6 +85,8 @@ const Grundriss = memo(function Grundriss(): ReactNode {
   return (
     <g>
       {BODEN.map(([farbe, x, z]) => <rect key={farbe} x={x ? MAUER.x : INNEN.x0} y={z ? MAUER.z : INNEN.z0} width={INNEN.x1 / 2} height={INNEN.z1 / 2} fill={farbe} />)}
+      <rect x={GARAGE.x0} y={GARAGE.z0} width={GARAGE.x1 - GARAGE.x0} height={GARAGE.z1 - GARAGE.z0} fill="#c9c2d6" stroke={FARBE.tinte} strokeWidth="1.4" data-garage />
+      <circle cx={RAUMSCHIFF.x} cy={RAUMSCHIFF.z} r={RAUMSCHIFF.radius} fill="#a9a1c0" stroke={FARBE.tinte} strokeWidth="0.7" />
       <g fill={FARBE.tinte} fillOpacity="0.16">{GROSSES.map((m, i) => <Kasten key={i} r={m} />)}</g>
       <rect x={SCHRANK.x0} y={SCHRANK.z0} width={SCHRANK.x1 - SCHRANK.x0} height={SCHRANK.z1 - SCHRANK.z0} fill="#f6dfb6" />
       <g fill="#8a4b33" data-schrank>{SCHRANKPLAN.map((m) => <Kasten key={m.id} r={m} />)}</g>
@@ -92,6 +95,8 @@ const Grundriss = memo(function Grundriss(): ReactNode {
         {KARTONWAENDE.map((w) => <Kasten key={w.id} r={{ ...w, b: Math.max(w.b, 0.7), t: Math.max(w.t, 0.7) }} />)}
       </g>
       <rect x={INNEN.x0} y={INNEN.z0} width={INNEN.x1} height={INNEN.z1} fill="none" stroke={FARBE.tinte} strokeWidth="1.4" />
+      {/* Seine Tür mit der Treppe dahinter: Hier langt nur das Alien hindurch. */}
+      <path d={`M${GARAGENTOR.von} ${(INNEN.z1 + GARAGE.z0) / 2}H${GARAGENTOR.bis}`} stroke="#6f9c8c" strokeWidth="1.2" />
     </g>
   );
 });
@@ -100,7 +105,7 @@ const Grundriss = memo(function Grundriss(): ReactNode {
 const Gartenplan = memo(function Gartenplan(): ReactNode {
   return (
     <g>
-      <rect x={GRUND.x0 - 10} y={GRUND.z0 - 20} width={GRUND.x1 - GRUND.x0 + 20} height={GRUND.z1 - GRUND.z0 + 40} fill="#cfe0b8" />
+      <rect x={GRUND.x0 - 10} y={GRUND.z0 - 20} width={GRUND.x1 - GRUND.x0 + 20} height={GRUND.z1 - GRUND.z0 + 60} fill="#cfe0b8" />
       <path d={`M${GRUND.x0} ${GRUND.z1}V${GRUND.z0}H${GRUND.x1}V${GRUND.z1}Z`} fill="#a9c987" stroke={FARBE.tinte} strokeWidth="1.2" />
       <g fill="#8cc4d6">{BAECHE.map((r, i) => <Kasten key={i} r={r} />)}</g>
       <g fill="#5e7f45">{HINDERNISSE.filter((h) => h.art === 'hecke').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.2), t: Math.max(h.t, 1.2) }} />)}</g>
@@ -109,6 +114,7 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
       <g fill="#4f8a45" stroke={FARBE.tinte} strokeWidth="0.6" data-baum>{HINDERNISSE.filter((h) => h.art === 'baum').map((h) => <circle key={h.id} cx={h.x} cy={h.z} r={1.9} />)}</g>
       <g fill="#c08a4c">{HINDERNISSE.filter((h) => h.art === 'kasten' || h.art === 'holzstoss').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.4), t: Math.max(h.t, 1.4) }} />)}</g>
       <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
+      <rect x={GARAGE.x0 - 0.6} y={GARAGE.z0 - 0.6} width={GARAGE.x1 - GARAGE.x0 + 1.2} height={GARAGE.z1 - GARAGE.z0 + 1.2} fill={FARBE.tinte} />
     </g>
   );
 });
@@ -130,6 +136,8 @@ const Rohrplan = memo(function Rohrplan({ kraeftig, s }: { kraeftig: boolean; s:
     <g data-rohr>
       <path d={wege} fill="none" stroke={FARBE.creme} strokeWidth={kraeftig ? 1.7 : 1.5 * s} strokeLinecap="round" />
       <path d={wege} fill="none" stroke={ROHRFARBE} strokeWidth={kraeftig ? 1.1 : 1 * s} strokeDasharray={kraeftig ? STRICHELUNG.kraeftig : STRICHELUNG.sonst} />
+      {/* Verstopft: ein Pfropf quer über der Leitung, mit einem Kreuz darin. */}
+      {STOPFEN.map((p) => <g key={p.womit} data-stopfen={p.womit} transform={`translate(${p.x} ${p.z}) scale(${kraeftig ? 1 : s})`}><circle r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" /><path d="M-0.6 -0.6L0.6 0.6M0.6 -0.6L-0.6 0.6" stroke={FARBE.creme} strokeWidth="0.5" strokeLinecap="round" /></g>)}
       {ROHRLOECHER.map((l, i) => <circle key={i} cx={l.x + l.nx * 0.5} cy={l.z + l.nz * 0.5} r={kraeftig ? 1.25 : 1.2 * s} fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth={kraeftig ? 0.9 : 0.8 * s} />)}
     </g>
   );
@@ -144,6 +152,13 @@ const Streich = ({ x, z, s, bereit }: Punkt & { s: number; bereit: boolean }): R
     <path d="M0.9 -2.4L-1.6 0.5H-0.2L-0.9 2.4L1.6 -0.6H0.2Z" fill={bereit ? '#ffd34d' : FARBE.creme} stroke={bereit ? '#ffd34d' : FARBE.creme} strokeWidth="0.35" strokeLinejoin="round" />
   </g>
 );
+/** Der Knopf für das Dach der Garage: zwei Klappen mit Warnstreifen, die nach oben aufgehen. */
+const Dach = ({ x, z, s }: Punkt & { s: number }): ReactNode => (
+  <g transform={`translate(${x} ${z}) scale(${s})`} data-dach strokeLinejoin="round" strokeLinecap="round">
+    <circle r="3.5" fill={FARBE.creme} /><circle r="3" fill="#756a9c" stroke={FARBE.tinte} strokeWidth="0.5" />
+    <path d="M-1.9 1.5L-1.5 -1.7M1.9 1.5L1.5 -1.7" stroke="#ffd34d" strokeWidth="1.1" /><path d="M0 1.6V-1.3M-0.9 -0.5L0 -1.5L0.9 -0.5" fill="none" stroke={FARBE.creme} strokeWidth="0.75" />
+  </g>
+);
 /** Der Flitzer von oben, gelb wie in echt, die Nase voraus. */
 const Auto = ({ x, z, grad, s }: Punkt & { grad: number; s: number }): ReactNode => (
   <g transform={`translate(${x} ${z}) rotate(${grad}) scale(${s})`} data-flitzer strokeLinejoin="round">
@@ -152,15 +167,13 @@ const Auto = ({ x, z, grad, s }: Punkt & { grad: number; s: number }): ReactNode
   </g>
 );
 const TUERFARBE = { offen: '#6fae4e', bereit: '#6fae4e', zu: '#b58449', frage: FARBE.senf } as const;
-/** In der Farbe des Ausgangs, die Gartentore grün. Wo nichts mehr fehlt, leuchtet es hell auf. */
-const Tuer = ({ x, z, s, stand, farbe = null }: Punkt & { s: number; farbe?: Ausgangfarbe | null; stand: Kartenlage['ausgaenge'][number]['stand'] }): ReactNode => (
+/** In der Farbe des Ausgangs, die Gartentore grün. Wo nichts mehr fehlt, leuchtet es hell auf. `frage` steht nur auf der Karte im Eingang: Welche in einer Runde gehen, weiß dort niemand. */
+const Tuer = ({ x, z, s, stand, farbe = null }: Punkt & { s: number; farbe?: Ausgangfarbe | null; stand: Kartenlage['ausgaenge'][number]['stand'] | 'frage' }): ReactNode => (
   <g transform={`translate(${x} ${z}) scale(${s})`} data-ausgang={stand}>
-    {stand === 'nichts' ? <path d="M-1.4 -1.4L1.4 1.4M1.4 -1.4L-1.4 1.4" fill="none" stroke="#b5371b" strokeWidth="1.3" strokeLinecap="round" /> : <>
-      {(stand === 'offen' || stand === 'bereit') && <rect x="-3.7" y="-3.7" width="7.4" height="7.4" rx="1.9" fill={FARBE.creme} stroke={FARBE.tinte} strokeWidth="0.6" />}
-      <rect x="-2.6" y="-2.6" width="5.2" height="5.2" rx="1.1" fill={farbe === null ? TUERFARBE[stand] : AUSGANGFARBEN[farbe]} stroke={FARBE.tinte} strokeWidth="0.9" />
-      {stand === 'frage' ? <path d="M-1 -0.7A1 0.95 0 1 1 0.5 0.1Q0 0.4 0 0.8M0 1.55V1.56" fill="none" stroke={FARBE.tinte} strokeWidth="0.85" strokeLinecap="round" />
-        : <path d={stand === 'offen' ? 'M-1.2 0H1.1M0.2 -1L1.2 0L0.2 1' : 'M-1 -0.1H1V1.2H-1ZM-0.6 -0.2V-0.7a0.6 0.6 0 0 1 1.2 0V-0.2'} fill={stand === 'offen' ? 'none' : FARBE.creme} stroke={FARBE.creme} strokeWidth={stand === 'offen' ? 0.8 : 0.35} />}
-    </>}
+    {(stand === 'offen' || stand === 'bereit') && <rect x="-3.7" y="-3.7" width="7.4" height="7.4" rx="1.9" fill={FARBE.creme} stroke={FARBE.tinte} strokeWidth="0.6" />}
+    <rect x="-2.6" y="-2.6" width="5.2" height="5.2" rx="1.1" fill={farbe === null ? TUERFARBE[stand] : AUSGANGFARBEN[farbe]} stroke={FARBE.tinte} strokeWidth="0.9" />
+    {stand === 'frage' ? <path d="M-1 -0.7A1 0.95 0 1 1 0.5 0.1Q0 0.4 0 0.8M0 1.55V1.56" fill="none" stroke={FARBE.tinte} strokeWidth="0.85" strokeLinecap="round" />
+      : <path d={stand === 'offen' ? 'M-1.2 0H1.1M0.2 -1L1.2 0L0.2 1' : 'M-1 -0.1H1V1.2H-1ZM-0.6 -0.2V-0.7a0.6 0.6 0 0 1 1.2 0V-0.2'} fill={stand === 'offen' ? 'none' : FARBE.creme} stroke={FARBE.creme} strokeWidth={stand === 'offen' ? 0.8 : 0.35} />}
   </g>
 );
 /** Rund und in der Farbe seines Ausgangs, der eckig ist; auf der kleinen Karte ist das Bild darin nur ein Punkt. */
@@ -173,13 +186,14 @@ export const ZEICHEN: Record<Zeichen, ReactNode> = {
   karton: <path d="M-3.6 -2.4H3.6V2.8H-3.6ZM-3.6 -0.8H3.6" fill="#cf9f63" stroke={FARBE.tinte} strokeWidth="0.9" strokeLinejoin="round" />,
   kasten: <Schluessel x={0} z={-0.6} s={1} />,
   streich: <Streich x={0} z={0} s={1} bereit />,
+  dach: <Dach x={0} z={0} s={1} />,
   ausgang: <Tuer x={0} z={0} s={1.2} stand="frage" />,
   tunnel: <circle r="3" fill={FARBE.tinte} stroke={NETZFARBEN[0]} strokeWidth="1.8" />,
   rohr: <><path d="M-4.6 0H4.6" stroke={ROHRFARBE} strokeWidth="1.6" strokeDasharray="1.6 1" /><circle r="2.3" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="1.5" /></>,
   tor: <Tuer x={0} z={0} s={1} stand="offen" />,
 };
 /** Wie die Zimmer heißen und wo dafür Platz ist, ohne dass ein Zeichen darauf liegt. */
-const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6]] as const;
+const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6], ['garage', 52.6, 49.8]] as const;
 /** Das Zeichen zu einem Ding auf dem Plan, an seinem Ort. Die Löcher und Öffnungen selbst zeichnet schon der Plan der Wege. */
 function bildVon({ sorte, x, z }: Kartending, s: number, gross: boolean): ReactNode {
   switch (sorte) {
@@ -187,6 +201,7 @@ function bildVon({ sorte, x, z }: Kartending, s: number, gross: boolean): ReactN
     case 'ausgang': return <Tuer s={s} x={x} z={z} stand="frage" />;
     case 'kasten': return <Schluessel s={s * 0.9} x={x} z={z} />;
     case 'streich': return <Streich s={s} x={x} z={z} bereit />;
+    case 'dach': return <Dach s={s * 0.9} x={x} z={z} />;
     case 'tor': return <Tuer s={s} x={x} z={z} stand="offen" />;
     case 'tunnel': return <circle cx={x} cy={z} r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" />;
     case 'rohr': return <circle cx={x} cy={z} r="1.25" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="0.9" />;
@@ -225,7 +240,7 @@ export function Hausplan({ nur, gewaehlt, onWahl }: { nur: Zeichen | null; gewae
 }
 
 /** Nur das Haus, oder mit dem Garten ringsum. Beide gleich geformt, sonst spränge die Karte in der Höhe. */
-const KARTE_HAUS = '-3 -3 74 53', KARTE_WEIT = '-17.5 -21 103 73.8';
+const KARTE_HAUS = '-3 -3 74 71', KARTE_WEIT = '-17.5 -21 103 98.8';
 
 export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readonly Punkt[]; gross: boolean }): ReactNode {
   // Auf der großen Karte müssen die Zeichen nicht mehr so viel größer sein als das, was sie zeigen.
@@ -240,7 +255,7 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       {lage.ausgaenge.map(({ nr, stand, farbe }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} farbe={farbe} />)}
       {!draussen && lage.streiche.map(({ nr, bereit }) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} bereit={bereit} />)}
       {!lage.alle && lage.kaesten.map((nr) => <Schluessel key={nr} s={s} x={KAESTEN[nr]!.x} z={KAESTEN[nr]!.z} />)}
-      {weit && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand={draussen ? 'offen' : 'zu'} />; })}
+      {draussen && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand="offen" />; })}
       {lage.flitzer && <Auto s={s * 1.1} {...lage.flitzer} />}
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}
       {lage.andere.map((a) => (
@@ -275,6 +290,8 @@ export function Minikarte({ quelle, ziel, gross, onGross }: { quelle: Spielquell
   return (
     <button type="button" className="skj-karte" data-gross={gross || undefined} aria-expanded={gross} aria-label={t('schuhkarton.jagd.karte')} {...beimDruck(onGross)}>
       <Kartenbild lage={bild} weg={ziel?.weg ?? []} gross={gross} /><Tastenzeichen griff="karte" />
+      {/* Die ganze Karte ist der Knopf. Das Kreuz sagt nur, dass man sie so wieder los wird. */}
+      {gross && <span className="skj-kartenkreuz" data-kreuz><Symbol art="zu" /></span>}
     </button>
   );
 }

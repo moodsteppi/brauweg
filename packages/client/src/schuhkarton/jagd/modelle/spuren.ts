@@ -6,6 +6,7 @@ import { spurDauer } from '@brauweg/schuhkarton-kern/jagd/spuren';
 import type { Sitz, Spur } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPUR } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { bodenhoehe } from '../ebene';
 import { SKINFARBE } from '../../farben';
 import { FARBE, lage, mische } from '../../modelle/stil-haus';
 import { skinVon } from '../../skin';
@@ -66,7 +67,7 @@ export function baueSpuren(): Spurenmodell {
         bis = i + 1;
         const blass = Math.min(1, rest / VERGEHEN), g = mische(0.55, s.satt ? 1.45 : 1.1, blass);
         // Über dem Schnee, der ein wenig höher liegt als der Boden.
-        netz.setMatrixAt(i, m.copy(lage(s.x, 0.046, s.z, s.winkel)).scale({ x: s.links ? -g : g, y: 1, z: g } as never));
+        netz.setMatrixAt(i, m.copy(lage(s.x, bodenhoehe(s) + 0.046, s.z, s.winkel)).scale({ x: s.links ? -g : g, y: 1, z: g } as never));
         netz.setColorAt(i, farbe.copy(FARBEN[skinVon(sitze, s.wer)]!).lerp(SCHNEE.some((f) => aufFleck(f, s.x, s.z)) ? SCHNEEHELL : PAPPE, (s.satt ? 0 : 0.2) + 0.55 * (1 - blass)));
       }
       // Leere Plätze am Ende kosten sonst so viel wie volle.

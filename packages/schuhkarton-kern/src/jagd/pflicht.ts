@@ -1,6 +1,6 @@
 /**
  * Pannen und Reparieren: Hin und wieder geht im Haus etwas kaputt und stört das Alien, das Licht zum Beispiel. Es darf damit weitermachen;
- * heil wird es erst, wenn es selbst hinläuft (STATIONEN) und dort das Minispiel schafft. Dabei steht es mit dem Rücken zum Haus und sieht
+ * heil wird es erst, wenn es selbst hinläuft (STATIONEN) und dort das Minispiel schafft oder WEG.hoechstens lang daran sitzt. Dabei steht es mit dem Rücken zum Haus und sieht
  * nichts, und die Menschen haben freie Bahn.
  *
  * Stufen: geht (hockt sich davor, Hände leer) → weg (Minispiel) → kommt (dreht sich um) → wieder da, mit der Hand dort, wo es repariert hat.
@@ -75,7 +75,7 @@ export const pflicht: AlienteilFabrik = () => {
     let warDa = false;
     /** So lange bleibt es dieses Mal mindestens weg. */
     let mindestens: number = WEG.mindestens;
-    /** Und so lange höchstens, wenn es nicht fertig wird. */
+    /** Und so lange höchstens: Wer bis dahin nicht fertig ist, hat es trotzdem geschafft. */
     let hoechstens: number = WEG.hoechstens;
 
     const stelle = (k: Kontext, p: Pflicht, stufe: PflichtStufe): void => { p.stufe = stufe; p.seit = k.welt.zeit; };
@@ -114,8 +114,12 @@ export const pflicht: AlienteilFabrik = () => {
       // Ein Druck auf den Ausknopf ist schnell getan, und sonst nichts: Dafür gibt es auch kein Horchen zur Belohnung.
       const knopf = p.spiel === 'fernseher';
       if (!p.aufgabe || p.fertigUm !== null || !spielFertig(p.aufgabe) || (!knopf && zeit - p.seit < WEG.schnellstens)) return;
-      p.fertigUm = zeit;
-      k.melde({ art: 'spielFertig', schnell: !knopf && zeit - p.seit < WEG.schnell - EPS });
+      geschafft(k, p, !knopf && zeit - p.seit < WEG.schnell - EPS);
+    }
+    function geschafft(k: Kontext, p: Pflicht, schnell: boolean): void {
+      const { welt } = k;
+      p.fertigUm = welt.zeit;
+      k.melde({ art: 'spielFertig', schnell });
       if (!welt.pannen.some((e) => e.spiel === p.spiel)) return;
       welt.pannen = welt.pannen.filter((e) => e.spiel !== p.spiel);
       k.melde({ art: 'behoben', spiel: p.spiel });
@@ -141,7 +145,8 @@ export const pflicht: AlienteilFabrik = () => {
             return;
           case 'weg':
             if (p.aufgabe && p.fertigUm === null) { const bis = welt.zeit - (istSpaet(p.spiel) ? KNACKEN.leitung : 0); werten(k, p, spielSchritt(p.aufgabe, bis), bis); }
-            if (p.fertigUm === null ? vorbei < hoechstens : p.spiel === 'fernseher' ? welt.zeit - p.fertigUm < WEG.knopf - EPS : vorbei < mindestens) return;
+            if (p.fertigUm === null && vorbei >= hoechstens) geschafft(k, p, false);
+            if (p.fertigUm === null || (p.spiel === 'fernseher' ? welt.zeit - p.fertigUm < WEG.knopf - EPS : vorbei < mindestens)) return;
             umdrehen(k, p);
             return;
           case 'kommt':

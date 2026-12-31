@@ -2,14 +2,14 @@
  * Hält der Knopf, was er verspricht? Die Beschriftung kommt aus der Sicht, gedrückt wird in einer echten Runde, und was dabei
  * geschah, steht danach in ihrer Welt.
  */
-import { DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DACHPULT, DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
-import { PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DACH, PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { zufallAus } from '../../klang/schicht';
@@ -25,14 +25,15 @@ const blick = (r: Runde, f: Mensch): { sicht: Sicht; ich: MenschSicht } => {
 const tatVon = (r: Runde, f: Mensch) => { const { sicht, ich } = blick(r, f); return wasTutTun(sicht, ich); };
 const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 
-const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher'];
+const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor'];
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
-  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin() };
+  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach };
   r.handeln(f.sitz, { art: 'tun' });
   if (drin() > vorher.drin) return 'ansetzen';
   if (f.gang && f.gang !== vorher.gang) return vorher.unten && !DURCHGAENGE[f.gang.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
   if (f.zustand === 'sabotiert' && vorher.zustand !== 'sabotiert') return STREICHTAT[r.welt.streiche.at(-1)!.nr]!;
+  if (r.welt.dach !== vorher.dach) return 'dach';
   if (f.zustand === vorher.zustand) return 'nichts';
   if (f.zustand === 'faehrt') return 'einsteigen';
   if (vorher.zustand === 'faehrt') return 'aussteigen';
@@ -102,13 +103,16 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ]),
     ['leiter', 'steht immer offen, gleich welcher Weg gilt', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
     ['nichts', 'von außen führt sie nicht hinein', (s) => versetze(s.f, LEITER.b)],
-    ...(['auto', 'domino', 'laser', 'fernseher'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
+    ...(['auto', 'domino', 'laser', 'fernseher', 'motor'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
       const am = (s: Szene): void => { versetze(s.f, STREICHE[nr]!); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
       return [
         [tat, 'eine Sabotage', am],
         ['nichts', `${tat}, aber das lief eben schon`, (s) => { am(s); const { spiel } = STREICHE[nr]!; if (spiel) s.welt.pannen.push({ spiel, seit: 0 }); else s.welt.streiche.push({ nr, stufe: 'vorbei', seit: s.welt.zeit - 9, mensch: 1 }); }],
       ];
     }),
+    ['dach', 'am Pult in der Garage', (s) => versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 })],
+    ['dach', 'offen, und wieder zu', (s) => { versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); druecke(s.r, s.f); s.welt.zeit += DACH.dauer + DACH.sperre; }],
+    ['nichts', 'am Pult, aber die Klappen bewegen sich noch', (s) => { versetze(s.f, { x: DACHPULT.x, y: 0, z: DACHPULT.z - 1 }); druecke(s.r, s.f); s.welt.zeit += DACH.dauer; }],
     ['einsteigen', 'neben dem Flitzer', (s) => s.amFlitzer()],
     ['nichts', 'neben dem Flitzer, aber darin sitzt schon jemand', (s) => { s.amFlitzer(); druecke(s.r, s.g); }],
     ['nichts', 'der Flitzer rollt noch', (s) => { s.amFlitzer(); s.welt.flitzer!.lage = 'rollt'; }],
@@ -124,7 +128,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     const s = szene(), pause = (nr: number) => { versetze(s.f, STREICHE[nr]!); const t = tatVon(s.r, s.f); expect(t.art).toBe('nichts'); return t.pause; };
     // Nach dem Anpfiff ruht erst einmal alles außer den Dominosteinen.
     s.welt.alien.pflicht = null;
-    for (const [nr, art] of [[0, 'auto'], [2, 'laser'], [3, 'fernseher']] as const) expect(pause(nr)).toMatchObject({ art, lage: 'zaehlt', rest: PANNE.ruhe });
+    for (const [nr, art] of [[0, 'auto'], [2, 'laser'], [3, 'fernseher'], [4, 'motor']] as const) expect(pause(nr)).toMatchObject({ art, lage: 'zaehlt', rest: PANNE.ruhe });
     versetze(s.f, STREICHE[1]!); expect(sagt(s.r, s.f)).toBe('domino'); expect(druecke(s.r, s.f)).toBe('domino');
     // Erst lässt er los.
     while (s.f.zustand === 'sabotiert') s.r.schritt();

@@ -68,6 +68,9 @@ export const ZUORDNUNG: Tafel = {
   flitzerWurf: (e, u) => (e.mensch !== null ? { stumm: 'Wer darin sitzt, wird mit geschleudert, und das war schon zu spüren.' } : u.rolle === 'alien' ? g(3, dumpf(65, 0.75)) : FREMD),
   flitzerKracht: (e, u) => (e.mensch === u.ich ? g(3, dumpf(130, 1, 40), dumpf(60, 0.6)) : u.rolle === 'alien' ? g(2, dumpf(60, 0.6)) : nah(u.weit(e), 2, 12, (k) => g(2, dumpf(30 + 40 * k, 0.2 + 0.5 * k)))),
 
+  // -------------------------------------------------------- Das Dach der Garage
+  dach: (e, u) => (u.rolle === 'alien' ? (e.mensch === null ? g(1, dumpf(30, 0.4)) : { stumm: 'Davon merkt das Alien nichts.' }) : e.mensch === u.ich ? g(2, dumpf(40, 0.5, 30), fein(25, 0.4)) : FREMD),
+
   // -------------------------------------------------------- Der eigene Weg
   sprung: KNOPF,
   landung: (e, u) => {
@@ -88,6 +91,7 @@ export const ZUORDNUNG: Tafel = {
   // -------------------------------------------------------- Horchen
   horchen: (e, u) => (u.rolle === 'alien' ? KNOPF : nah(u.weit(e), 4, 26, (k) => g(1, dumpf(35, 0.2 + 0.35 * k)))),
   echo: (e, u) => (e.mensch === u.ich ? g(3, dumpf(60, 0.75, 40), dumpf(60, 0.75)) : u.rolle === 'alien' ? g(2, fein(45, 0.7)) : FREMD),
+  aufgestemmt: (e, u) => (e.mensch === u.ich ? g(3, dumpf(110, 1, 30), dumpf(50, 0.6)) : u.rolle === 'alien' ? g(3, dumpf(70, 0.8, 40), fein(40, 0.7)) : nah(u.weit(e), 2, 18, (k) => g(2, dumpf(30 + 60 * k, 0.2 + 0.6 * k)))),
   laerm: g(2, fein(30, 0.5)),
   scheppern: g(1, fein(20, 0.4, 40), fein(20, 0.4)),
 
@@ -183,6 +187,9 @@ export const FILMSTOESSE: Readonly<Record<Filmklang | Glasklang, Antwort>> = {
   blech_beult: { stumm: 'Das Rohrstück fällt erst, wenn der Einschlag noch nachbebt.' },
   knopf_klackt: STOESSE.klick,
   fernseher_an: gedaempft(STOESSE.beben, 0.6),
+  seil_ratscht: STOESSE.klick,
+  motor_hustet: gedaempft(STOESSE.beben, 0.5),
+  motor_an: STOESSE.beben,
   glas_rein: g(3, dumpf(110, 0.9)),
   deckel_schraubt: g(3, fein(35, 0.5, 200), fein(35, 0.5, 200), dumpf(45, 0.7)),
   glas_klopft: { stumm: 'Das geht noch die ganze Runde so weiter.' },

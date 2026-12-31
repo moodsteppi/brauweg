@@ -4,7 +4,8 @@
  *
  * Reine Rechnung, ohne Welt: Wohin sie will und ob sie es eilig hat, sagt der Aufrufer.
  */
-import { INNEN, PAPPE, amHohenVorbei, bremst, klemme, obersteFlaeche } from './arena.js';
+import { PAPPE, amHohenVorbei, bremst, obersteFlaeche } from './arena.js';
+import { insHaus } from './grund.js';
 import type { Flaeche, Punkt, Punkt3 } from './typen.js';
 import { ALIEN, DT, PANNE } from './werte.js';
 
@@ -51,7 +52,7 @@ export interface Handziel {
 /** Feiner als die Pappe vom Schuhkarton, sonst übersähe die Hand sie. */
 const SCHRITTWEITE = PAPPE.dicke / 2;
 export const flaechenHoehe = (p: Punkt, fest: readonly Flaeche[], hand: number): number => obersteFlaeche(p.x, p.z, fest, hand)?.y ?? 0;
-export const imHaus = ({ x, z }: Punkt): Punkt => ({ x: klemme(x, INNEN.x0, INNEN.x1), z: klemme(z, INNEN.z0, INNEN.z1) });
+export const imHaus = (p: Punkt): Punkt => insHaus(p);
 
 export function handTakt({ ort, v, hoch }: Handlauf, w: Handziel, fest: readonly Flaeche[], dt: number): Handlauf {
   const ziel = amHohenVorbei(w.last === null ? w.ziel : imHaus(w.ziel)), gebremst = bremst(ort);

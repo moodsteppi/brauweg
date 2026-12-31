@@ -5,10 +5,10 @@
  *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
  *   damit an, bevor jemand spielt; wer es früher braucht, rechnet den Rest am Stück (netz). Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { ankunft, autoFlaeche, flitzerFlaeche, BODEN, DURCHGAENGE, FEST, GRUND, HOCHPLATTEN, MOEBEL, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
+import { ankunft, autoFlaeche, flitzerFlaeche, BODEN, DURCHGAENGE, FEST, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
-import { HINDERNISSE, imWasser } from '../grund.js';
+import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { krachBei } from '../krach.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
@@ -60,10 +60,10 @@ interface Kantentafel {
 interface Raster { knoten: Knoten[]; zellen: number[][] }
 export interface Netz extends Raster { tafel: Kantentafel }
 
-const R = WEGE.raster, BREIT = Math.round((GRUND.x1 - GRUND.x0) / R), TIEF = Math.floor((GRUND.z1 - GRUND.z0) / R);
-const mitteX = (i: number): number => GRUND.x0 + (i + 0.5) * R, mitteZ = (j: number): number => GRUND.z0 + (j + 0.5) * R;
+const R = WEGE.raster, BREIT = Math.round((GELAENDE.x1 - GELAENDE.x0) / R), TIEF = Math.floor((GELAENDE.z1 - GELAENDE.z0) / R);
+const mitteX = (i: number): number => GELAENDE.x0 + (i + 0.5) * R, mitteZ = (j: number): number => GELAENDE.z0 + (j + 0.5) * R;
 const zelle = (v: number, n: number): number => Math.max(0, Math.min(n - 1, Math.floor(v / R)));
-const spalte = (x: number): number => zelle(x - GRUND.x0, BREIT), zeile = (z: number): number => zelle(z - GRUND.z0, TIEF);
+const spalte = (x: number): number => zelle(x - GELAENDE.x0, BREIT), zeile = (z: number): number => zelle(z - GELAENDE.z0, TIEF);
 
 /**
  * Was in der Nähe einer Zelle steht, in derselben Reihenfolge wie in der ganzen Liste: Für jede Frage alles auf dem Grundstück durchzugehen,
@@ -76,7 +76,7 @@ function umgebung(alle: readonly Flaeche[], rand: number): (i: number, j: number
     const a = Math.floor(i / KACHEL), b = Math.floor(j / KACHEL), nr = a * TIEF + b;
     let hier = gemerkt.get(nr);
     if (!hier) {
-      const x0 = GRUND.x0 + a * KACHEL * R - rand, x1 = x0 + KACHEL * R + 2 * rand, z0 = GRUND.z0 + b * KACHEL * R - rand, z1 = z0 + KACHEL * R + 2 * rand;
+      const x0 = GELAENDE.x0 + a * KACHEL * R - rand, x1 = x0 + KACHEL * R + 2 * rand, z0 = GELAENDE.z0 + b * KACHEL * R - rand, z1 = z0 + KACHEL * R + 2 * rand;
       gemerkt.set(nr, hier = alle.filter((f) => { const t = f.rund ? f.b : f.t; return f.x + f.b / 2 >= x0 && f.x - f.b / 2 <= x1 && f.z + t / 2 >= z0 && f.z - t / 2 <= z1; }));
     }
     return hier;
@@ -129,7 +129,7 @@ const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.
 function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
   // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
-  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, ...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE], 0.1);
+  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...HINDERNISSE], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
@@ -154,8 +154,8 @@ function* baueNetz(): Generator<void, Netz> {
     if (k.nr % 100 === 0) yield;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
       const n = an(i + dx, j + dz, k.y);
-      // Schräg nur, wenn beide Seiten frei sind, sonst bliebe er an der Ecke hängen; und nie über eine dünne Stelle im Weg hinweg.
-      if (n && (!dx || !dz || (an(i + dx, j, k.y) && an(i, j + dz, k.y))) && (unten ? (imRohr(k.y) ? passtInsRohr : imTunnel)((k.x + n.x) / 2, (k.z + n.z) / 2) : istFrei((k.x + n.x) / 2, k.y, (k.z + n.z) / 2))) k.kanten.push({ nach: n.nr, art: 'gehen', kosten: (Math.hypot(dx, dz) * R) / tempo(k, n) });
+      // Eine niedrige Stufe hinauf läuft er wie die Figur einfach. Schräg nur, wenn beide Seiten frei sind, sonst bliebe er an der Ecke hängen; und nie über eine dünne Stelle im Weg hinweg.
+      if (n && (!dx || !dz || (an(i + dx, j, k.y) && an(i, j + dz, k.y))) && (unten ? (imRohr(k.y) ? passtInsRohr : imTunnel)((k.x + n.x) / 2, (k.z + n.z) / 2) : istFrei((k.x + n.x) / 2, Math.max(k.y, n.y), (k.z + n.z) / 2))) k.kanten.push({ nach: n.nr, art: 'gehen', kosten: (Math.hypot(dx, dz) * R) / tempo(k, n) });
     }
     if (unten) continue;
     for (const r of RICHTUNGEN) {
@@ -181,8 +181,8 @@ function* baueNetz(): Generator<void, Netz> {
     // Ein Loch hat keinen Knoten in der Mitte: hinein geht es vom Rand, und heraus kommt man daneben.
     const a = knotenBei(netz, d.a), b = knotenBei(netz, d.b, 1), kosten = gangDauer(d) + WEGE.gang;
     knoten[a]!.kanten.push({ nach: b, art: 'gang', kosten, gang: d.nr });
-    // In den Schuhkarton hinein geht es nicht.
-    if (!d.karton) knoten[b]!.kanten.push({ nach: knotenBei(netz, ankunft(d, true)), art: 'gang', kosten, gang: d.nr });
+    // In den Schuhkarton hinein geht es nicht, und die Rutsche hinauf auch nicht.
+    if (!d.karton && d.art !== 'rutsche') knoten[b]!.kanten.push({ nach: knotenBei(netz, ankunft(d, true)), art: 'gang', kosten, gang: d.nr });
   }
   return { ...netz, tafel: yield* baueTafel(knoten) };
 }

@@ -18,7 +18,7 @@ import { gedeckt } from '../deckung.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { ROHRLOECHER, imRohr } from '../rohre.js';
-import { untenDrin } from '../tunnel.js';
+import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { aliensIn, alleSchluessel, istVersorgt, streicheAus } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js';
@@ -30,6 +30,8 @@ import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, type MenschStaerke, typ
 type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
   | { art: 'schluessel'; nr: number }
   | { art: 'hinaus'; nr: number }
+  /** Er sitzt im Tunnel fest, alle Löcher sind zu: Das nächste stemmt er auf. */
+  | { art: 'stemmen'; nr: number }
   /** Nachsehen, ob es dort hinausgeht. */
   | { art: 'hinsehen'; nr: number }
   /** Nach Werkzeug suchen, wo welches liegen könnte (Nummer in ABLAGEN), und eines holen, das schon jemand gesehen hat. */
@@ -192,7 +194,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
 
   function karteFuer({ s, ich, m, k, lage }: Bild): Karte {
     for (const [weg, bis] of m.gesperrt) if (bis < k.zeit) m.gesperrt.delete(weg);
-    const zu = new Set(DURCHGAENGE.filter((d) => (d.karton ? s.durchgaenge[d.nr]!.zustand !== 'offen' : m.kennt.get(d.nr) === 'zu')).map((d) => d.nr));
+    const zu = new Set(DURCHGAENGE.filter((d) => (d.karton ? s.durchgaenge[d.nr]!.zustand !== 'offen' : m.kennt.get(d.nr) === 'zu' || (d.art === 'bretterloch' && m.kennt.get(d.nr) !== 'offen') || (d.art === 'brett' && s.durchgaenge[d.nr]!.zustand !== 'offen'))).map((d) => d.nr));
     // Im Garten hängt die Hand ohnehin gleich über ihm und kommt mit. Machte sie dort jeden Weg teuer, liefe er vor ihr hin und her, statt zum Tor.
     const haende = handlichter(s).filter((h) => !imGarten(ich) || weit(h, ich) >= FLUCHT.klebt);
     return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), haende, lage });
@@ -279,8 +281,23 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     return beste;
   }
 
+  function stemmen({ s, ich, k }: Bild, karte: Karte): Vorhaben | null {
+    if (!untenDrin(ich.y) || imRohr(ich.y)) return null;
+    const { netz: hier } = tunnelBei(ich.x, ich.z).tunnel, loecher = [...LOECHER.entries()].filter(([, l]) => l.netz === hier);
+    if (loecher.some(([nr]) => s.durchgaenge[nr]!.zustand === 'offen')) return null;
+    let beste: Vorhaben | null = null, wert = Infinity;
+    for (const [nr] of loecher) {
+      const ort = DURCHGAENGE[nr]!.b, knoten = knotenBei(netz(), ort, 1);
+      if (knoten < 0 || karte.dauer[knoten]! >= wert) continue;
+      wert = karte.dauer[knoten]!;
+      beste = { art: 'stemmen', nr, knoten, ort, seit: k.zeit };
+    }
+    return beste;
+  }
+
   function vornehmen(b: Bild, karte: Karte): Vorhaben | null {
-    const { s, ich, m, k } = b;
+    const { s, ich, m, k } = b, fest = stemmen(b, karte);
+    if (fest) return fest;
     if (imGarten(ich)) return zumTor(b, karte);
     if (imLicht(b, ich)) {
       m.wartetBis = k.zeit + inSpanne(FLUCHT.nachwarten, k.zufall());
@@ -375,6 +392,7 @@ export const botMenschMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => (
     if (!vorbei && amWerk(ich.zustand)) { steh(b); knacke(b); return true; }
     if (v.art === 'hinaus' && m.kennt.get(v.nr) === 'zu') return false;
     if (hatGesehen(b, v)) return false;
+    if (v.art === 'stemmen' && s.durchgaenge[v.nr]!.zustand === 'offen') return false;
     if (v.art === 'schluessel' && (s.kaesten[v.nr]!.zustand !== 'zu' || alleSchluessel(s.schluessel))) return false;
     // Der Knoten ist nah, aber nicht genau die Stelle. Erst hinstellen, dann drücken.
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);

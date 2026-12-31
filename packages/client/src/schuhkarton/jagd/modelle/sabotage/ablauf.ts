@@ -1,18 +1,19 @@
 /**
- * Wie die vier Sabotagen ablaufen: Aus den Sekunden seit dem Druck folgt, wo jedes Teil gerade ist. Nur Rechnen, ohne three.js: Darum lässt sich jeder Augenblick
+ * Wie die fünf Sabotagen ablaufen: Aus den Sekunden seit dem Druck folgt, wo jedes Teil gerade ist. Nur Rechnen, ohne three.js: Darum lässt sich jeder Augenblick
  * prüfen, alle sehen dasselbe, und wer mitten hinein zuschaltet, sieht es genauso weit. Wann es losgeht und wann es kracht, sagt der Kern (STREICH.ablauf), wo die
  * Maschinen stehen, auch (MASCHINEN in arena.ts).
  */
-import { DOMINO, FERNSEHER, MASCHINEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, FERNSEHER, MASCHINEN, MOTOR, RAUMSCHIFF as S, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { klemme, mische } from '../../../modelle/stil-haus';
+import { MOTORPLATTE } from '../raumschiff';
 
-const { auto: A, domino: D, laser: L, fernseher: F } = MASCHINEN;
+const { auto: A, domino: D, laser: L, fernseher: F, motor: M } = MASCHINEN;
 /** Nummern in STREICHE. */
 export const AUTO = STREICHE.find((s) => s.spiel === 'schalter')!.nr, LASER = STREICHE.find((s) => s.spiel === 'rohr')!.nr;
-export { DOMINO, FERNSEHER };
+export { DOMINO, FERNSEHER, MOTOR };
 export const zeiten = (nr: number): { los: number; trifft: number; ende: number } => STREICH.ablauf[nr]!;
 
 const stufe = (a: number, b: number, t: number): number => { const u = klemme((t - a) / (b - a)); return u * u * (3 - 2 * u); };
@@ -199,6 +200,29 @@ export function fernsehlage(t: number, laeuft: boolean, aus: number): Fernsehlag
   return { knopf: t > 0 ? knopf : laeuft ? 0.3 : 0, breit: stufe(0, strich, u), hoch: 0.012 + 0.988 * stufe(strich, auf, u) };
 }
 
+// ---------------------------------------------------------------- Motor
+
+const MZ = zeiten(MOTOR);
+/** Dreimal am Seil wie bei einem Rasenmäher: Zweimal hustet er nur, beim dritten Mal springt er an. `ab`: Da reißt der Arm nach hinten, `reisst` lang; danach zieht die Feder den Griff zurück. */
+export const SEILZUG = { ab: [0.2, 0.68, 1.14], reisst: 0.24, zurueck: 0.18, weit: 0.56 } as const;
+/** Bogenmaß je Sekunde, wenn er läuft. */
+const DREHT = 23;
+export interface Motorlage { /** Wie weit der Griff herausgezogen ist, 0 bis 1. */ seil: number; dreh: number; /** Wie sehr es ihn schüttelt, 0 bis 1. */ bebt: number; /** Wie viel Rauch kommt, 0 bis 1. */ rauch: number }
+export const seilzug = (t: number): number => SEILZUG.ab.reduce((w, ab) => Math.max(w, stufe(ab, ab + SEILZUG.reisst, t) * (1 - stufe(ab + SEILZUG.reisst + 0.03, ab + SEILZUG.reisst + 0.03 + SEILZUG.zurueck, t))), 0);
+/** `aus`: Sekunden, seit er zuletzt lief. Dann trudelt er aus. */
+export function motorlage(t: number, laeuft: boolean, uhr: number, aus: number): Motorlage {
+  // Jeder Zug dreht ihn ein Stück, und dabei hustet er.
+  const ruck = SEILZUG.ab.map((ab) => Math.max(0, t - ab - 0.1)), husten = t > 0 && t < MZ.trifft ? Math.max(...ruck.map((u) => (u > 0 ? Math.exp(-u * 6) * (1 - Math.exp(-u * 30)) : 0))) : 0;
+  if (laeuft || (t >= MZ.los && t < MZ.trifft)) {
+    const an = laeuft && t < MZ.trifft ? 1 : stufe(MZ.los, MZ.trifft + 0.35, t);
+    return { seil: seilzug(t), dreh: uhr * DREHT, bebt: Math.max(husten, an), rauch: an };
+  }
+  const rest = Math.exp(-aus * 2.6);
+  return { seil: seilzug(t), dreh: ruck.reduce((w, u) => w + 5 * (1 - Math.exp(-u * 5)), 0) + (uhr - aus) * DREHT + (DREHT / 2.6) * (1 - rest), bebt: Math.max(husten * 0.7, rest * 0.8), rauch: Math.max(husten * 0.6, rest) };
+}
+/** Woran gezogen wird. */
+export const seilgriff = (seil: number): Punkt3 => ({ x: M.seil.x, y: M.seil.y + 0.12 * seil, z: M.seil.z + SEILZUG.weit * seil });
+
 // ---------------------------------------------------------------- Was dabei zu hören und zu spüren ist
 
 export type Filmklang =
@@ -206,12 +230,14 @@ export type Filmklang =
   | 'schluessel_ratscht' | 'auto_faehrt' | 'auto_springt' | 'auto_kracht' | 'strom_knistert'
   // Was dabei noch zu Boden fällt: das Blechauto und das Stück Rohr.
   | 'dose_scheppert' | 'blech_beult'
-  | 'knopf_klackt' | 'fernseher_an';
+  | 'knopf_klackt' | 'fernseher_an'
+  | 'seil_ratscht' | 'motor_hustet' | 'motor_an';
 /** Ein Augenblick im Ablauf. `staub` und `beben` von 0 bis 1; `hoehe`: so viel höher als sonst klingt es. `teile`: So viele Fetzen in diesen Farben fliegen. Wer mitten hinein zuschaltet, holt nichts nach. */
 export interface Marke { um: number; ort: Punkt3; klang?: Filmklang; staerke?: number; hoehe?: number; staub?: number; beben?: number; blitz?: number; teile?: { zahl: number; farben: readonly string[]; wucht: number; gross: number } }
 
-const FUNKEN = ['#fff6c9', '#ffd23f', '#ff8a3c'] as const, WASSER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const, SCHERBEN = ['#f6ecd6', '#ffffff', '#4f86a8', '#8a5a9c'] as const, GLUT = ['#ff7ad9', '#ffd1f3', '#ffffff'] as const;
-const schalter: Punkt3 = { x: A.schalter.x, y: A.schalter.y + 0.6, z: A.schalter.z }, rohr: Punkt3 = { x: L.ziel.x, y: L.ziel.y, z: L.z }, ausknopf: Punkt3 = { x: F.knopf.x, y: F.knopf.y, z: F.vorn }, muendung: Punkt3 = { x: L.muendung.x, y: L.muendung.y, z: L.z };
+const FUNKEN = ['#fff6c9', '#ffd23f', '#ff8a3c'] as const, WASSER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const, SCHERBEN = ['#f6ecd6', '#ffffff', '#4f86a8', '#8a5a9c'] as const, GLUT = ['#ff7ad9', '#ffd1f3', '#ffffff'] as const, RUSS = ['#7df0d2', '#ffd23f', '#8d86a3', '#c9c2d4'] as const;
+const schalter: Punkt3 = { x: A.schalter.x, y: A.schalter.y + 0.6, z: A.schalter.z }, rohr: Punkt3 = { x: L.ziel.x, y: L.ziel.y, z: L.z }, ausknopf: Punkt3 = { x: F.knopf.x, y: F.knopf.y, z: F.vorn }, muendung: Punkt3 = { x: L.muendung.x, y: L.muendung.y, z: L.z }, motor: Punkt3 = { x: M.x, y: M.unten + 0.9, z: M.z };
+const motorluke: Punkt3 = { x: S.x + Math.cos(MOTORPLATTE.winkel) * (MOTORPLATTE.weit + 0.2), y: MOTORPLATTE.y + 0.2, z: S.z + Math.sin(MOTORPLATTE.winkel) * (MOTORPLATTE.weit + 0.2) };
 const jeZeit = (marken: readonly Marke[]): readonly Marke[] => [...marken].sort((a, b) => a.um - b.um);
 export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
   [AUTO]: jeZeit([
@@ -251,6 +277,15 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     { um: 0.16, ort: ausknopf, klang: 'knopf_klackt', staerke: 0.4, hoehe: 1.2 },
     { um: FERNSEHZEITEN.drin, ort: ausknopf, klang: 'knopf_klackt' },
     { um: FZ.trifft, ort: { x: F.x, y: F.y + 2.6, z: F.vorn }, klang: 'fernseher_an', blitz: 0.35 },
+  ]),
+  [MOTOR]: jeZeit([
+    ...SEILZUG.ab.map((um, i): Marke => ({ um, ort: { x: M.seil.x, y: M.seil.y, z: M.seil.z }, klang: 'seil_ratscht', staerke: 0.7 + 0.15 * i, hoehe: 0.94 + 0.08 * i })),
+    ...SEILZUG.ab.slice(0, 2).map((um, i): Marke => ({ um: um + 0.2, ort: motor, klang: 'motor_hustet', staerke: 0.7 + 0.2 * i, hoehe: 0.92 + 0.1 * i, staub: 0.25 + 0.1 * i, beben: 0.12 })),
+    { um: MZ.los + 0.06, ort: motor, klang: 'motor_an', staub: 0.4, beben: 0.35 },
+    { um: MZ.trifft, ort: motor, beben: 0.85, blitz: 0.45, staub: 0.8, teile: { zahl: 14, farben: RUSS, wucht: 0.7, gross: 0.15 } },
+    // Außen fliegt die Motorplatte auf, dann wackelt das ganze Raumschiff, und es spritzt noch dreimal aus der Öffnung.
+    { um: MZ.trifft + 0.12, ort: motorluke, klang: 'blech_beult', staerke: 0.6, staub: 0.7, teile: { zahl: 10, farben: FUNKEN, wucht: 0.6, gross: 0.14 } },
+    ...[0.55, 1.05, 1.6].map((ab): Marke => ({ um: MZ.trifft + ab, ort: motorluke, beben: 0.4 - ab * 0.12, staub: 0.3, teile: { zahl: 5, farben: RUSS, wucht: 0.3, gross: 0.12 } })),
   ]),
 };
 /** Was zwischen zwei Bildern dran war. Springt die Zeit weiter als eine halbe Sekunde, kam jemand gerade erst dazu. */

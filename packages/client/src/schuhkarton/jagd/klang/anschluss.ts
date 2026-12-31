@@ -36,8 +36,8 @@ const LAERM_WEIT = 9;
 const KARTONORT: Ort = { x: (KARTON.x0 + KARTON.x1) / 2, y: 0, z: (KARTON.z0 + KARTON.z1) / 2 };
 /** So lange klingt `panne_kessel` allein (s). */
 const KESSELBEGINN = 1.4;
-/** Und so lange der Vorspann im Fernseher (s). Danach redet er von der Bank her weiter, bis ihn jemand ausmacht. */
-const FILMBEGINN = 1.2, FERNSEHER: Ort = { x: MASCHINEN.fernseher.x, y: MASCHINEN.fernseher.y + 2, z: MASCHINEN.fernseher.vorn };
+/** Und so lange der Vorspann im Fernseher (s). Danach redet er von der Bank her weiter, bis ihn jemand ausmacht. Genauso der Motor in der Garage. */
+const FILMBEGINN = 1.2, MOTORBEGINN = 1.6, FERNSEHER: Ort = { x: MASCHINEN.fernseher.x, y: MASCHINEN.fernseher.y + 2, z: MASCHINEN.fernseher.vorn };
 
 /** Langsamer (m/s) schnurrt der Flitzer nicht. */
 const ROLLT = 0.6;
@@ -75,6 +75,8 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   if (kessel && s.zeit - kessel.seit > KESSELBEGINN) rufe.push({ name: 'kessel_pfeift', ort: STATIONEN.kessel });
   const film = s.alien.pannen.find((p) => p.spiel === 'fernseher');
   if (film && s.zeit - film.seit > FILMBEGINN) rufe.push({ name: 'fernseher_laeuft', ort: FERNSEHER });
+  const motor = s.alien.pannen.find((p) => p.spiel === 'motor');
+  if (motor && s.zeit - motor.seit > MOTORBEGINN) rufe.push({ name: 'motor_laeuft', ort: { x: MASCHINEN.motor.x, y: MASCHINEN.motor.oben, z: MASCHINEN.motor.z } });
   const auto = s.flitzer;
   if (auto?.lage === 'faehrt' && auto.tempo > ROLLT) rufe.push({ name: 'flitzer_faehrt', ort: auto });
   for (const m of s.menschen) {

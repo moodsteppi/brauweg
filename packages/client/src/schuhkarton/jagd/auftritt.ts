@@ -13,6 +13,7 @@ import { Feder, Gleiter } from '../gleiten';
 import { ALIENFARBEN } from '../modelle/alien/farben';
 import { SCHWEBEN } from '../modelle/alien/jagdgesten';
 import { Alienfuehrung, type Buehne } from './alienfuehrung';
+import { bildhoehe } from './ebene';
 import { Freiblick } from './freiblick';
 import { geisterwellen } from './geisterwellen';
 import { JAGDMODELLE, type Alien, type Jagdgesten } from './modelle/auswahl';
@@ -68,7 +69,7 @@ export class Auftritt {
   geisterringe(ringe: Ringe, koerper: boolean, uhr: number): void {
     const { modell, ort: hand } = this;
     if (hand) for (const r of geisterwellen({ x: hand.x, y: hand.y + 2.6, z: hand.z }, 1, 2.6, this.fuehrung.geist, uhr)) ringe.ring(r);
-    if (koerper) for (const r of geisterwellen({ x: modell.ort.x, y: 5.4, z: modell.ort.z }, 1.8, 5, modell.geist, uhr)) ringe.ring(r);
+    if (koerper) for (const r of geisterwellen({ x: modell.ort.x, y: modell.ort.boden + 5.4, z: modell.ort.z }, 1.8, 5, modell.geist, uhr)) ringe.ring(r);
   }
 
   // ------------------------------------------------------------ Der Fangkreis, wie ihn die Menschen sehen
@@ -89,6 +90,6 @@ export class Auftritt {
     // Gilt der Griff einem Ding, dann zittert das; einen Kreis gibt es dafür nicht.
     if (!greift || (anlauf && anlauf.ding !== null)) { this.warnort.neu(); this.warnhoehe.neu(); return null; }
     const p = this.warnort.bild(anlauf ?? auf(), anlauf ? `${anlauf.seit}` : '', dt, WARNHIN);
-    return { ...p, y: this.warnhoehe.bild(anlauf ? anlauf.y : hoeheUnter(p), dt, STUFE) };
+    return { ...p, y: this.warnhoehe.bild(anlauf ? bildhoehe(anlauf) : hoeheUnter(p), dt, STUFE) };
   }
 }

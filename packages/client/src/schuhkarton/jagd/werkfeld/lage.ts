@@ -8,6 +8,7 @@
  */
 import type { Punkt3, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { insBild } from '../ebene';
 import { richtungAus, type Kameralage } from '../kamera';
 
 /** Eine Stelle auf dem Feld, nach rechts und nach UNTEN gezählt. */
@@ -41,7 +42,7 @@ interface Station {
 export interface Bogen { hin: number; heran: number; dreht: number; spaet: number; steil: number; buckel: number }
 const NORD = Math.PI, OST = Math.PI / 2, SUED = 0, LIEGT = Math.PI / 2;
 const p = (x: number, y: number, z: number, mass: number): Platz => ({ mitte: { x, y, z }, mass });
-/** Die Dinge selbst stehen in modelle/zimmer.ts, riesenmoebel.ts und sabotage/. */
+/** Die Dinge selbst stehen in modelle/zimmer.ts, riesenmoebel.ts, garage.ts und sabotage/. */
 const STATION: Readonly<Record<SpielArt, Station>> = {
   // Der Sicherungskasten im Flur. Links davon ragt das Bücherregal vor, quer rückt das Feld deshalb nach rechts.
   kabel: { quer: p(47.6, 2.8, 0.6, 0.0083), hoch: p(45.75, 3.1, 0.6, 0.0072), gier: NORD, neigung: 0.1, platz: 8 },
@@ -50,12 +51,12 @@ const STATION: Readonly<Record<SpielArt, Station>> = {
   // Von oben in den roten Topf: Das Feld ist sein Rand.
   suppe: { quer: p(65.94, 7.08, 39.4, 0.0094), hoch: p(66.13, 7.08, 39.4, 0.0094), gier: OST, neigung: 1.08, kipp: LIEGT, platz: 5.5, sicht: { quer: { x: 184, y: 50, b: 352, h: 310 }, hoch: { x: 194, y: 110, b: 332, h: 200 } } },
   // Der offene Schrank unter der Spüle. Gegenüber steht der Esstisch: Weiter weg wäre sie unter seiner Platte.
-  rohr: { quer: p(63.24, 2.85, 36, 0.0058), hoch: p(63.24, 2.75, 36, 0.0044), gier: OST, neigung: 0.16, platz: 2.88, bogen: { spaet: 5.8 } },
+  rohr: { quer: p(63.24, 2.85, 36, 0.0058), hoch: p(63.24, 2.75, 36, 0.0044), gier: OST, neigung: 0.16, platz: 2.88, bogen: { heran: 1.8, spaet: 5.8 } },
   // Auf dem Teppich im Schlafzimmer, wo die Wäsche liegt.
   socken: { quer: p(17.4, 0.14, 9.3, 0.009), hoch: p(17.2, 0.14, 9.5, 0.0082), gier: NORD, neigung: 1.2, kipp: LIEGT, platz: 8 },
   // Vor dem Schirm der Stehlampe.
   fliege: { quer: p(28.5, 8.9, 28.1, 0.0112), hoch: p(28.5, 8.9, 28.1, 0.0092), gier: 2.27, neigung: 0.04, platz: 8 },
-  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { spaet: 2.6 } },
+  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { spaet: 3 } },
   katze: { quer: p(30.6, 0.12, 18.1, 0.0095), hoch: p(30.2, 0.12, 17.5, 0.0078), gier: OST, neigung: 1.12, kipp: LIEGT, platz: 8, bogen: { spaet: 3 } },
   // Statt des kleinen Regals eines, auf dem sich vier Teller drehen.
   teller: { quer: p(19.6, 5.9, 24.7, 0.0085), hoch: p(19.75, 6.3, 24.7, 0.0076), gier: NORD, neigung: 0.16, platz: 8 },
@@ -64,6 +65,9 @@ const STATION: Readonly<Record<SpielArt, Station>> = {
   // Die Lochwand mit dem Werkzeug auf der Kommode.
   lampe: { quer: p(64.2, 7.4, 10.3, 0.0105), hoch: p(64.2, 7.9, 9.6, 0.0082), gier: OST, neigung: 0.05, platz: 8 },
   schalter: { quer: p(30.1, 2.65, 0.9, 0.0085), hoch: p(31.3, 2.9, 0.9, 0.0076), gier: NORD, neigung: 0.1, platz: 8 },
+  // Vor der offenen Motorplatte am Raumschiff (modelle/raumschiff.ts). Sie lehnt sich zurück wie eine Motorhaube, das Feld davor auch, und die Kamera schaut schräg hinein.
+  // Aus der Übersicht ist es der weiteste Flug bis ganz nah heran, und davor steht die Außenwand der Küche: Sie schaut früh hin, kommt gleichmäßig näher und senkt sich erst, wenn sie darüber hinweg ist.
+  motor: { quer: p(52.5, 2.98, 52.55, 0.0056), hoch: p(52.5, 3.02, 52.55, 0.0052), gier: -0.604, neigung: 0.5, kipp: 0.42, platz: 6, bogen: { hin: 4, heran: 1.15, dreht: 1.65, spaet: 3.85, steil: 1.1, buckel: 0.45 } },
   // Unten links am Fernseher, von vorn gesehen. Die Mitte liegt so, dass der große Knopf des Spiels genau auf dem vom Gerät sitzt (werkfeld/fernseher.ts).
   // Als Einziger schaut er nach Norden: Die Kamera muss sich ganz umdrehen. Das tut sie, während sie steil von oben schaut und noch weit weg ist, sonst risse sie das Bild herum.
   fernseher: { quer: p(14.313, 4.23, 43.3, 0.0085), hoch: p(15.116, 4.33, 43.3, 0.0078), gier: SUED, neigung: 0.08, platz: 7, bogen: { hin: 2.35, heran: 1.06, dreht: 2, spaet: 1.29, steil: 1.2, buckel: 1.4 } },
@@ -72,9 +76,10 @@ const STATION: Readonly<Record<SpielArt, Station>> = {
 /** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */
 export interface Werklage extends Platz { feld: Feld; /** Muss ganz im Bild sein. */ sicht: Feld; /** Stelle des Felds, die in `mitte` liegt. */ um: Ort; rechts: Punkt3; oben: Punkt3; vorn: Punkt3 }
 export function werklage(spiel: SpielArt, hoch: boolean): Werklage {
-  const s = STATION[spiel], { gier: g, kipp: k = 0 } = s, feld = feldFuer(spiel, hoch);
+  const s = STATION[spiel], { gier: g, kipp: k = 0 } = s, feld = feldFuer(spiel, hoch), platz = hoch ? s.hoch : s.quer;
   return {
-    ...(hoch ? s.hoch : s.quer), feld, sicht: s.sicht?.[hoch ? 'hoch' : 'quer'] ?? feld, um: { x: feld.x + feld.b / 2, y: feld.y + feld.h / 2 },
+    // Die Plätze stehen in den Höhen der Regeln. In der Garage liegt das Bild tiefer, und die Kamera schaut auf das Bild.
+    mitte: insBild(platz.mitte), mass: platz.mass, feld, sicht: s.sicht?.[hoch ? 'hoch' : 'quer'] ?? feld, um: { x: feld.x + feld.b / 2, y: feld.y + feld.h / 2 },
     rechts: { x: -Math.cos(g), y: 0, z: Math.sin(g) }, oben: { x: Math.sin(g) * Math.sin(k), y: Math.cos(k), z: Math.cos(g) * Math.sin(k) }, vorn: { x: -Math.sin(g) * Math.cos(k), y: Math.sin(k), z: -Math.cos(g) * Math.cos(k) },
   };
 }

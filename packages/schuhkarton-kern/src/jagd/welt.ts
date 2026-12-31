@@ -5,7 +5,7 @@
 import { DINGE, DURCHGAENGE, GRABUNG, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import type { Alien, Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
-import { ALIEN, DURCHGANG, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
+import { ALIEN, DACH, DURCHGANG, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   const zahl = (rolle: Sitz['rolle']): number => sitze.filter((s) => s.rolle === rolle).length;
@@ -27,7 +27,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     }])),
     aliens, alien: aliens[0]!, pannen: [],
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
-    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d === GRABUNG ? riegel * DURCHGANG.grabung : d.hinaus ? riegel : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: false })),
+    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus || d.art === 'bretterloch' ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d === GRABUNG ? riegel * DURCHGANG.grabung : d.hinaus ? riegel : d.art === 'bretterloch' ? DURCHGANG.bretter : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: d.art === 'bretterloch' })),
     // In welchen einer ist, würfelt kasten.ts.
     kaesten: KAESTEN.map((x) => ({ nr: x.nr, zustand: 'zu', riegel: kastenRiegel, auf: 0, fortschritt: 0, knackt: [] })),
     schluessel: { da: 0, noetig: schluessel },
@@ -37,6 +37,8 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     // Wo er steht, würfelt flitzer.ts.
     flitzer: null,
     streiche: [],
+    // Zu, und das schon lange.
+    dach: { auf: false, seit: -(DACH.dauer + DACH.sperre) },
     krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,

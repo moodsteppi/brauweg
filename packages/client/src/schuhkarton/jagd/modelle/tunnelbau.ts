@@ -30,12 +30,17 @@ const STRECKEN = Math.max(...TUNNELNETZE.map((n) => n.strecken.length)), LOCHZAH
 /** So nah (waagerecht, m) muss die Hand über einem Loch hängen, damit sein Licht warnt. */
 export const LAUERT = 4.5;
 
+/** Das wievielte Loch ist das erste in diesem Netz? */
+const ERSTES = TUNNELNETZE.map((_, nr) => TUNNELNETZE.slice(0, nr).reduce((s, n) => s + n.loecher.length, 0));
+
 export interface Tunnelbild {
   netz: number; figur: Punkt; zeit: number;
   /** Wo die Hand des Alien ist; null, solange es weg ist. */
   hand: Punkt | null;
   /** Die Schallwelle, solange sie läuft: Mitte und wie weit sie schon ist. */
   welle: (Punkt & { weite: number }) | null;
+  /** Auf welchen Löchern etwas liegt (gezählt wie in LOECHER): Dort fällt kein Licht herunter. */
+  zu?: ReadonlySet<number>;
   /** Wie weit am Ende des einen Gangs gegraben ist. */
   grabung?: DurchgangSicht;
 }
@@ -256,9 +261,9 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
         if (b.netz === NISCHE.netz) u.uNische.value.set(NISCHE.x, NISCHE.z, NISCHE.r); else u.uNische.value.set(0, 0, -1e3);
       }
       u.uLoch.value.forEach((w, i) => {
-        const l = n.loecher[i], rot = l && b.hand && Math.hypot(b.hand.x - l.x, b.hand.z - l.z) < LAUERT ? 1 : 0;
-        w.set(l?.x ?? 0, l?.z ?? 0, l ? w.z + (rot - w.z) * 0.15 : 0, l ? 1 : 0);
-        if (l) strahlen[i]!.material.uniforms.uRot!.value = w.z;
+        const l = n.loecher[i], zu = b.zu?.has(ERSTES[b.netz]! + i) === true, rot = l && b.hand && Math.hypot(b.hand.x - l.x, b.hand.z - l.z) < LAUERT ? 1 : 0;
+        w.set(l?.x ?? 0, l?.z ?? 0, l ? w.z + (rot - w.z) * 0.15 : 0, l && !zu ? 1 : 0);
+        if (l) { strahlen[i]!.material.uniforms.uRot!.value = w.z; strahlen[i]!.visible = !zu; }
       });
       if (n.sackgasse) grabstelle?.stelle(b.grabung, b.zeit);
       u.uFigur.value.set(b.figur.x, b.figur.z);

@@ -61,12 +61,17 @@
 .sk [data-rolle='mensch'] .skj-andere:is([data-reihen='3'], [data-reihen='4']) .skj-bild { width: 21px; height: 21px; }
 
 /* ------------------------------------------------ Die Karte der Menschen */
-.sk .skj-ebene .skj-karte, .sk .skj-ebene .skj-karte:hover { position: absolute; top: var(--oben); right: var(--rechts); box-sizing: border-box; width: clamp(92px, calc(100% - var(--links) - var(--rechts) - var(--schild) - 8px), 132px); min-width: 0; min-height: 0; padding: 0; overflow: visible; border: 2px solid var(--tinte); border-radius: 12px; background: #fbf7ece0; }
+.sk .skj-ebene .skj-karte, .sk .skj-ebene .skj-karte:hover { position: absolute; top: var(--oben); right: var(--rechts); box-sizing: border-box; width: clamp(92px, calc(100% - var(--links) - var(--rechts) - var(--schild) - 8px), var(--karte, 132px)); min-width: 0; min-height: 0; padding: 0; overflow: visible; border: 2px solid var(--tinte); border-radius: 12px; background: #fbf7ece0; }
 .sk .skj-karte svg { display: block; width: 100%; height: auto; border-radius: 10px; opacity: 0.94; }
 .skj-karte::after { content: ''; position: absolute; inset: -6px; }
+/* Das Kreuz in der Ecke der großen Karte ragt ein Stück hinaus: So liegt es auf keinem Zeichen. */
+.skj-kartenkreuz { position: absolute; top: -13px; right: -9px; display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte); }
+.sk .skj-karte .skj-kartenkreuz svg { width: 20px; height: 20px; border-radius: 0; opacity: 1; }
 /* Groß, solange man nachsieht. Quer bleiben die Knöpfe darunter frei. */
-.sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { width: min(100% - var(--links) - var(--rechts), 560px, (100vh - 190px) * 1.42); z-index: 1; }
+.sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { width: min(100% - var(--links) - var(--rechts), 560px, (100vh - 150px) * 1.04); z-index: 1; }
 @media (max-width: 340px) { .sk .skj-ebene .skj-karte:not([data-gross]) { top: calc(var(--oben) + 47px); } }
+/* Quer sitzt „Abbrechen“ über dem Knackspiel: Auf flachen Geräten endet die Karte darüber. */
+@media (orientation: landscape) and (max-height: 400px) { .sk .skj-ebene { --karte: 106px; } }
 /* Quer liegt die große Karte über der Mitte: Der Hinweis rückt unter das Schild. */
 @media (min-width: 761px) and (max-width: 1100px) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:has(.skj-karte[data-gross]) .skj-hinweis { left: var(--links); top: calc(var(--oben) + 50px); translate: none; max-width: 260px; } }
 
@@ -161,9 +166,11 @@
 /* So breit ist das Schild oben links; bei Menschen kommen die Leben dazu. Der Satz steht in der Mitte und darf es nicht verdecken. */
 .skj-ebene:has(.skj-leben) { --schild: 232px; }
 @media (max-width: 760px) {
+  /* Mit der Garage ist der Plan fast so hoch wie breit: Etwas schmaler bleibt darunter noch Platz für den Satz. */
+  .skj-ebene { --karte: 118px; }
   .sk .skj-hinweis { top: calc(var(--oben) + 50px); max-width: calc(100% - var(--links) - var(--rechts)); }
   /* Unter der Karte und, solange sie groß ist, darüber: Eine Warnung darf sie nie verdecken. */
-  .sk .skj-anzeige[data-rolle='mensch'] .skj-hinweis { top: calc(var(--oben) + 102px); }
+  .sk .skj-anzeige[data-rolle='mensch'] .skj-hinweis { top: calc(var(--oben) + 124px); }
   .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:has(.skj-karte[data-gross]) .skj-hinweis { top: calc(var(--oben) + 50px); z-index: 2; }
   .sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { top: calc(var(--oben) + 112px); }
   /* Neben drei Werkzeugen ist bis zur Karte nur noch Platz für das Gesicht; im Schuhkarton, draußen oder weg sagt dann die Farbe. */
@@ -176,7 +183,7 @@
   .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere[data-reihen='3']) .skj-hinweis { top: calc(var(--oben) + 138px); }
 }
 /* Dort sitzt die Karte unter dem Schild statt daneben. */
-@media (max-width: 340px) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:not(:has(.skj-karte[data-gross])) .skj-hinweis { top: calc(var(--oben) + 124px); } }
+@media (max-width: 340px) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:not(:has(.skj-karte[data-gross])) .skj-hinweis { top: calc(var(--oben) + 146px); } }
 /* Quer ist zwischen Schild und Karte Platz: Tiefer säße der Satz genau vor der Figur. */
 @media (min-width: 560px) and (max-width: 760px) and (orientation: landscape) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:not(:has(.skj-karte[data-gross])) .skj-hinweis { top: calc(var(--oben) + 50px); max-width: calc(100% - 2 * (var(--rechts) + 140px)); } }
 @keyframes skj-herein { from { scale: 0.7; opacity: 0; } }

@@ -1,12 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, liegtUeber, MAUERN, MOEBEL, festmacher, SCHRANK, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, liegtUeber, MAUERN, MOEBEL, festmacher, RAUMSCHIFF, SCHRANK, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import { ALIEN, DT as TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { aufsGelaende, GARAGE, GARAGENTIEFE, GARAGENTOR, INNEN as HAUS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { ALIEN, DT as TAKT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import type { DingStand, Hausstand } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { bodenhoehe, tiefe } from './ebene';
 import { Alienkamera, ausDerFerne, bildbreite, hoeheUnter, hochkant, kurz, Menschkamera, richtungAus, sprungziel, stickZuWelt, strahlAufArena, Wackeln, zeigeflaechen, type Figurenlage, type Kameralage } from './kamera';
 
 const DT = 1 / 60;
@@ -157,6 +159,18 @@ describe('Kamera des Menschen', () => {
     expect(Math.abs(k.gier)).toBeLessThan(0.2);
   });
 
+  it.each([-1, 1])('schaut beim Laufen gleich ein Stück dorthin, wohin es geht, und bleibt so stehen, wenn man anhält: %i', (seite) => {
+    const k = new Menschkamera(), quer = { tempo: MENSCH.tempo, winkel: (seite * Math.PI) / 2 };
+    laufe(k, 1, () => ({}));
+    let war = k.bild(DT, lage(quer), QUER);
+    // Der Stick dreht sich dabei nur so langsam mit wie immer; das Bild ist ihm voraus, und nie springt es.
+    for (let t = 0; t < 0.6; t += DT) { const b = k.bild(DT, lage(quer), QUER); expect((b.gier - war.gier) * seite).toBeGreaterThan(0); expect(Math.abs(b.gier - war.gier)).toBeLessThan(0.03); war = b; }
+    expect((war.gier - k.gier) * seite).toBeGreaterThan(0.1); expect((war.gier - k.gier) * seite).toBeLessThan(0.24);
+    const steht = laufe(k, 1, () => ({})); expect(steht.gier).toBeCloseTo(war.gier, 6);
+    // Auch wer den Finger auflegt, übernimmt das Bild, wie es ist.
+    for (let t = 0; t < 0.5; t += DT) war = k.bild(DT, lage(quer), QUER);
+    k.halte(true); expect(k.bild(DT, lage(quer), QUER).gier).toBeCloseTo(war.gier, 6);
+  });
   it('dreht sich nicht mit, wenn man auf sie zuläuft', () => {
     const k = new Menschkamera();
     laufe(k, 4, () => ({ tempo: 4, winkel: Math.PI }));
@@ -218,7 +232,7 @@ describe('Kamera des Menschen', () => {
       // Losgelassen hat er noch eine Weile Vorrang, dann schaut die Kamera wieder selbst.
       k.halte(false);
       expect(kurz(mit(k, 0.8, bei(1.5), m).gier - war.gier)).toBeCloseTo(80 * JE_PX, 6);
-      expect(Math.abs(kurz(mit(k, 8, bei(-1.5), m).gier - war.gier - 80 * JE_PX))).toBeGreaterThan(0.2);
+      expect(Math.abs(kurz(mit(k, 8, bei(-1.5), m).gier - war.gier - 80 * JE_PX))).toBeGreaterThan(0.1);
     });
     it('läuft es genau hinter einem her, pendelt der Blick nicht', () => {
       const k = new Menschkamera();
@@ -415,6 +429,45 @@ describe('Wackeln', () => {
   });
 });
 
+describe('In der tieferen Garage', () => {
+  /** Neben dem Raumschiff, ringsum frei. */
+  const frei = { x: 55.4, z: 57.5 };
+  it('steht die Kamera eines Menschen genauso hinter ihm wie im Haus, nur tiefer, und nie unter ihrem Boden', () => {
+    const drueben = new Menschkamera().bild(0, lage({ ...frei, y: -GARAGENTIEFE })), hier = new Menschkamera().bild(0, lage());
+    expect(drueben.ort.y).toBeCloseTo(hier.ort.y - GARAGENTIEFE);
+    expect(drueben.neigung).toBeCloseTo(hier.neigung);
+    for (const dy of [-900, 900]) { const k = new Menschkamera(); k.bild(0, lage({ ...frei, y: -GARAGENTIEFE })); k.drehe(0, dy); const b = k.bild(0, lage({ ...frei, y: -GARAGENTIEFE })); expect(b.ort.y).toBeGreaterThan(bodenhoehe(b.ort) + 0.4); }
+  });
+  it('duckt sie sich unter dem Raumschiff mit, auch wenn das im Bild tiefer steht', () => {
+    const b = new Menschkamera().bild(0, lage({ x: RAUMSCHIFF.x - 1, y: -GARAGENTIEFE, z: RAUMSCHIFF.z })), oben = new Menschkamera().bild(0, lage({ x: RAUMSCHIFF.x, y: RAUMSCHIFF.boden - GARAGENTIEFE, z: RAUMSCHIFF.z }));
+    expect(b.ort.y).toBeLessThan(RAUMSCHIFF.unten - GARAGENTIEFE);
+    expect(oben.neigung).toBeGreaterThan(b.neigung + 0.2);
+  });
+  it('hält sie vor denselben Möbeln an, obwohl die im Bild tiefer stehen als im Kern', () => {
+    const m = MOEBEL.find((e) => e.art === 'glasregal')!, f = { x: m.x, z: m.z + m.t / 2 + 0.6 }, k = new Menschkamera();
+    k.neu(0);
+    const b = k.bild(0, lage({ ...f, y: -GARAGENTIEFE }));
+    expect(b.ort.z).toBeGreaterThan(f.z - 2.6);
+  });
+  it('sinkt die des Alien mit seiner Hand hinab, ohne Ruck, und zeigt die Hand gleich groß', () => {
+    const k = new Alienkamera(), start = { x: 57.4, z: 44 };
+    let vorher = k.bild(0, start, QUER).ort.y;
+    const oben = vorher;
+    for (let z = start.z; z < 58; z += 6 * DT) { const y = k.bild(DT, { x: start.x, z }, QUER).ort.y; expect(Math.abs(y - vorher)).toBeLessThan(0.06); vorher = y; }
+    for (let i = 0; i < 180; i++) vorher = k.bild(DT, { x: start.x, z: 58 }, QUER).ort.y;
+    expect(vorher).toBeCloseTo(oben - GARAGENTIEFE, 1);
+  });
+  it('passt sie auch in der Übersicht ganz ins Bild, bis hinunter auf den Boden', () => {
+    for (const [name, seiten] of GERAETE) {
+      const k = new Alienkamera();
+      k.uebersicht = true;
+      let b = k.bild(0, frei, seiten);
+      for (let i = 0; i < 240; i++) b = k.bild(DT, frei, seiten);
+      for (const x of [GARAGE.x0, GARAGE.x1]) { const p = imBild(b, seiten, { x, y: -GARAGENTIEFE, z: GARAGE.z1 }); expect(Math.max(Math.abs(p.x), Math.abs(p.y)), name).toBeLessThanOrEqual(1); }
+    }
+  });
+});
+
 describe('Sehstrahl ins Haus', () => {
   const oben = zeigeflaechen(), OBEN = oben(DA, []), bank = DINGE.find((d) => d.art === 'bank')!;
   const von = new Alienkamera().bild(0, bank, QUER).ort;
@@ -436,9 +489,10 @@ describe('Sehstrahl ins Haus', () => {
     let getroffen = 0;
     for (const f of OBEN) {
       // Unter einer höheren Fläche oder dahinter sieht man die Mitte nicht.
-      if (f.y <= 0 || hoeheUnter(f, OBEN) !== f.y) continue;
-      const k = new Alienkamera().bild(0, f, QUER).ort, l = weit({ x: f.x, y: f.y, z: f.z }, k);
-      const p = strahlAufArena(k, { x: (f.x - k.x) / l, y: (f.y - k.y) / l, z: (f.z - k.z) / l }, OBEN)!, davor = hoeheUnter(p, OBEN) > f.y;
+      const y = f.y - tiefe(f);
+      if (f.y <= 0 || hoeheUnter(f, OBEN) !== y) continue;
+      const k = new Alienkamera().bild(0, f, QUER).ort, l = weit({ x: f.x, y, z: f.z }, k);
+      const p = strahlAufArena(k, { x: (f.x - k.x) / l, y: (y - k.y) / l, z: (f.z - k.z) / l }, OBEN)!, davor = hoeheUnter(p, OBEN) > y;
       if (davor) continue;
       expect(Math.hypot(p.x - f.x, p.z - f.z), f.id).toBeLessThan(0.6);
       getroffen++;
@@ -461,6 +515,20 @@ describe('Sehstrahl ins Haus', () => {
     expect(hoeheUnter({ x: x + 2, z: z + 1 }, da(0))).toBe(0);
     const p = nach(x + 2, y, z + 1, da(y))!;
     expect(p.x).toBeCloseTo(x + 2); expect(p.z).toBeCloseTo(z + 1);
+  });
+  it('trifft auch den tieferen Boden der Garage, genau wo man ihn sieht, und davor und daneben den im Haus und die Wiese', () => {
+    const boden = (p: { x: number; z: number }) => ({ ...p, y: bodenhoehe(p) });
+    for (let x = GARAGE.x0 + 0.5; x < GARAGE.x1; x += 1.3) for (let z = HAUS.z1 - 2; z < GARAGE.z1; z += 0.9) {
+      const k = new Alienkamera().bild(0, { x, z }, QUER).ort, w = boden({ x, z }), l = weit(w, k), p = strahlAufArena(k, { x: (x - k.x) / l, y: (w.y - k.y) / l, z: (z - k.z) / l }, [])!;
+      // Ohne Möbel: Auf dem Podest und den Stufen ginge es sonst tiefer weiter. Am Rand der Mauer liegt die Schräge davor.
+      if ((x > GARAGENTOR.von && x < GARAGENTOR.bis) || (z > HAUS.z1 - 1.5 && z < GARAGE.z0 + 0.2)) continue;
+      expect(Math.hypot(p.x - x, p.z - z), `${x} ${z}`).toBeLessThan(0.02);
+    }
+    for (const p of [{ x: GARAGE.x0 - 3, z: 52 }, { x: GARAGE.x1 + 3, z: 60 }]) expect(hoeheUnter(p, OBEN)).toBe(0);
+    expect(hoeheUnter({ x: 47, z: 57 }, OBEN)).toBe(-GARAGENTIEFE);
+    // Auf dem Podest schwebt die Hand so hoch wie in der Küche davor.
+    expect(hoeheUnter({ x: (GARAGENTOR.von + GARAGENTOR.bis) / 2, z: GARAGE.z0 + 0.8 }, OBEN)).toBeCloseTo(0);
+    expect(aufsGelaende({ x: 47, z: 57 })).toEqual({ x: 47, z: 57 });
   });
   it('trifft den Boden und bleibt im Garten; in den Himmel gibt es nichts', () => {
     const k = new Alienkamera().bild(0, { x: 25.4, z: 33.2 }, QUER).ort, l = weit({ x: 25.4, y: 0, z: 33.2 }, k), p = strahlAufArena(k, { x: (25.4 - k.x) / l, y: -k.y / l, z: (33.2 - k.z) / l }, OBEN)!;

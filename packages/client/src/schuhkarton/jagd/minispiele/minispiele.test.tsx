@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { funkt } from '@brauweg/schuhkarton-kern/jagd/spiele/motor';
 import { passt as rohrPasst } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
 import { schalterLoesung } from '@brauweg/schuhkarton-kern/jagd/spiele/schalter';
 import { wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
@@ -27,6 +28,7 @@ import { verbindeGeraete } from '../eingabe/geraete';
 import { Probepad } from '../eingabe/padprobe';
 import type { Padknopf } from '../eingabe/padwerte';
 import * as TVKNOPF from '../werkfeld/fernseher';
+import * as STECKBRETT from '../werkfeld/motor';
 import { ARM } from '../werkfeld/hand';
 import { durchblick, type Durchblick } from '../werkfeld/lage';
 import { JE, type Teil } from '../werkfeld/modell';
@@ -137,6 +139,9 @@ const schiesse = (winkel: number, weit?: number): void => { const [von, nach] = 
 const teller = (i: number): Ort => (hochkant ? { x: [256, 464][i % 2]!, y: i < 2 ? 10 : 252 } : { x: 96 + i * 176, y: 146 });
 /** Der rote Knopf am Fernseher. */
 const ausknopf = (): Ort => (hochkant ? TVKNOPF.HOCH : TVKNOPF.QUER);
+const motorstecker = (i: number): Ort => (hochkant ? STECKBRETT.HOCH : STECKBRETT.QUER).stecker[i]!;
+/** Der erste Stecker, der noch drin ist und bestimmt nicht gleich wieder funkt; `null`: gerade keiner. */
+const ruhiger = (a: Extract<SpielSicht, { art: 'motor' }>, zeit: number): number | null => { const i = a.stecker.findIndex((_, nr) => !a.raus[nr] && [0, 0.1, 0.2, 0.35].every((s) => !funkt(a, nr, zeit + s))); return i < 0 ? null : i; };
 const schalter = (nr: number): Ort => (hochkant ? { x: 216 + 96 * nr, y: 236 } : { x: 153 + 138 * nr, y: 232 });
 const korb = (x: number): Ort => (hochkant ? { x: 168 + x * 384, y: 400 } : { x: 60 + x * 600, y: 320 });
 const sicherung = ({ lang, kurz }: { lang: number; kurz: number }): Ort => (hochkant ? { x: 160 + kurz * 400, y: -112 + lang * 560 } : { x: lang * 720, y: 38 + kurz * 336 });
@@ -189,6 +194,9 @@ function guterZug(t: Tisch): void {
     }
     case 'lampe': { const a = t.aufgabe('lampe'), wo = sicherung(a.sicherungen[a.drin.indexOf(false)]!); leuchte(wo); t.takt(6); tippe(wo); return; }
     case 'fernseher': tippe(ausknopf()); return;
+    case 'motor':
+      for (let i = 0; i < 90 && !t.eigen.fertig; i++) { const nr = ruhiger(t.aufgabe('motor'), t.schirm); if (nr !== null) { tippe(motorstecker(nr)); return; } t.takt(); }
+      return;
     case 'schalter': tippe(schalter(schalterLoesung(t.aufgabe('schalter').an)[0]!));
   }
 }
@@ -360,10 +368,11 @@ describe('Der Ruf, wenn etwas danebenging', () => {
     t.sekunden(0.5); falsch(); expect(mal()).toBe('1');
     t.sekunden(1.2); falsch(); expect([mal(), ruf()]).toEqual(['0', 'Falsche Tonne!']);
   });
-  it('läuft die Zeit ab, steht es da; wer selbst weggeht oder fertig ist, liest nichts davon', () => {
+  it('läuft die Zeit ab, ist es geschafft; niemand liest dann, dass er etwas verpatzt hat', () => {
     const t = new Tisch('kabel');
     t.sekunden(WEG.hoechstens + 0.2);
-    expect([document.querySelector<HTMLElement>('.skm')!.dataset.stufe, ruf()]).toEqual(['kommt', 'Zeit um!']);
+    expect([document.querySelector<HTMLElement>('.skm')!.dataset.stufe, ruf()]).toEqual(['kommt', '']);
+    expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.heil.kabel']);
     cleanup();
     const u = new Tisch('kabel');
     u.sekunden(WEG.aufhoeren + 0.2);
@@ -620,6 +629,24 @@ describe('Spiele, deren ganze Aufgabe schon da ist', () => {
     tippe({ x: 5, y: 5 });
     expect(t.zuege('schalter')).toHaveLength(2);
   });
+  it('Motor: Wer an einem Stecker zieht, der gerade Funken sprüht, bekommt eine gewischt; die Ziffern gehen auch', () => {
+    const t = new Tisch('motor');
+    t.sekunden(0.5);
+    for (let i = 0; i < 90 && !funkt(t.aufgabe('motor'), 1, t.schirm); i++) t.takt();
+    taste('Digit2');
+    expect(t.punkte).toBe(0);
+    expect(t.warnt).toBe(true);
+    t.sekunden(1.2);
+    for (let i = 0; i < 90 && ![0, 0.1, 0.2].every((s) => !funkt(t.aufgabe('motor'), 1, t.schirm + s)); i++) t.takt();
+    taste('Digit2');
+    expect(t.punkte).toBe(1);
+    t.takt(12);
+    expect(t.aufgabe('motor').raus).toEqual([false, true, false, false, false]);
+    // Den gezogenen fasst man nicht noch einmal an.
+    const vorher = t.zuege('motor').length;
+    tippe(motorstecker(1));
+    expect(t.zuege('motor')).toHaveLength(vorher);
+  });
   it('Lampe: Was nicht im Licht liegt, verrät die Welt nicht: Es ist gar nicht da', () => {
     const t = new Tisch('lampe');
     t.sekunden(0.5);
@@ -731,11 +758,13 @@ describe('Rahmen', () => {
     expect(container.innerHTML).toBe('');
     expect(render(<Minispiel pflicht={null} pannen={[]} zeit={0} tu={() => undefined} />).container.innerHTML).toBe('');
   });
-  it('mit dem Hingehen steht es in der Welt und ist nach dem Heimweg wieder fort; was liegen bleibt, ist weiter kaputt', () => {
+  it('mit dem Hingehen steht es in der Welt und ist nach dem Heimweg wieder fort; wer aufhört, lässt es kaputt', () => {
     const t = new Tisch('socken', 'geht');
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('geht');
     expect(document.querySelector('.skm-kopf')!.textContent).toContain(de['schuhkarton.minispiel.panne.socken']);
-    t.sekunden(WEG.dauer.geht + WEG.hoechstens + 0.1);
+    t.sekunden(WEG.dauer.geht + WEG.aufhoeren + 0.2);
+    fireEvent.pointerDown(document.querySelector('.skm-weg')!, { button: 0 });
+    t.takt(4);
     expect(document.querySelector<HTMLElement>('.skm')!.dataset.stufe).toBe('kommt');
     expect(document.querySelector('.skm-kopf')!.textContent).toBe(de['schuhkarton.minispiel.bleibtKaputt']);
     // Das Laken liegt noch voll, auch wenn die Sicht keine Aufgabe mehr nennt.
@@ -774,7 +803,7 @@ describe('Rahmen', () => {
     for (const art of SPIELE) {
       const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke),
         rohr: [rohr({ spalte: 0, zeile: 0 }), rohr({ spalte: 2, zeile: 2 })], muell: [muell()], katze: [...schleuder(0.4), ...schleuder(-0.4)], teller: [0, 1, 2, 3].map(teller), buecher: [korb(0.1), korb(0.9)],
-        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()] }[art];
+        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()], motor: [0, 1, 2, 3, 4].map(motorstecker) }[art];
       for (const z of ziele) expect(z.x - 32 >= f.x && z.x + 32 <= f.x + f.b && z.y - 32 >= f.y && z.y + 32 <= f.y + f.h, `${art} ${z.x}, ${z.y}`).toBe(true);
     }
   });
@@ -851,6 +880,7 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
     lampe: (t) => { const a = t.aufgabe('lampe'); fahre(t, () => sicherung(a.sicherungen[a.drin.indexOf(false)]!), 'kegel', false); drueck(t); },
     schalter: (t) => { const nr = schalterLoesung(t.aufgabe('schalter').an)[0]!; fahre(t, () => schalter(nr)); drueck(t); },
     fernseher: (t) => { drueck(t); },
+    motor: (t) => { const a = t.aufgabe('motor'), nr = a.raus.indexOf(false); fahre(t, () => motorstecker(nr)); for (let i = 0; i < 90 && ![0, 0.1, 0.2, 0.35].every((s) => !funkt(a, nr, t.schirm + s)); i++) t.takt(); drueck(t); },
   };
   it.each(SPIELE)('%s lässt sich durchspielen', (art) => {
     const t = new Tisch(art);

@@ -1,18 +1,20 @@
 /**
- * In den Wänden: ein Netz aus Lüftungsrohren, in dem man wirklich läuft. Hinein geht es durch runde Öffnungen dicht über dem Boden, in jedem Zimmer zwei, drei
+ * In den Wänden: ein Netz aus Lüftungsrohren, in dem man wirklich läuft. Hinein geht es durch runde Öffnungen dicht über dem Boden, in jedem Zimmer zwei und in der Garage eine, drei
  * davon in Möbeln: einfach hineinlaufen, einen Knopf braucht es nicht. Wer drin ist, sucht sich an den Abzweigungen aus, wo er wieder herauskommt.
  *
- * Anders als die Tunnel, die in der Mitte des Hauses von einem Zimmer ins nächste führen, ist das hier EINE Leitung für alle vier: durch die Außenwände um das
- * Haus herum und quer durch die lange Mauer. Dafür ist man darin langsamer, und Blech dröhnt: Horcht das Alien, findet es jeden, der sich darin bewegt; wer
+ * Anders als die Tunnel, die in der Mitte des Hauses von einem Zimmer ins nächste führen, läuft die Leitung hier durch die Außenwände um das Haus herum und quer durch die
+ * lange Mauer. An zwei Stellen ist sie verstopft (`STOPFEN`), so sind es zwei Hälften: Schlafzimmer und Wohnzimmer hier, Flur, Küche, Garage und die Wand neben der Küchentür dort.
+ * Von einer Hälfte in die andere muss man durchs Haus, also am Alien vorbei. Dafür ist man darin langsamer, und Blech dröhnt: Horcht das Alien, findet es jeden, der sich darin bewegt; wer
  * stillsteht, den nicht (im Tunnel hilft auch das nichts, horchen.ts). Sehen und greifen kann es drinnen niemanden; vor der Öffnung ist man wieder dran.
  *
- *    +------Schrank------------Regal-+     Für die Regeln liegen die Rohre auf einer Ebene für sich tief unter dem Haus, wie die Tunnel: So steht nie jemand
+ *    +------Schrank-----####---Regal-+     Für die Regeln liegen die Rohre auf einer Ebene für sich tief unter dem Haus, wie die Tunnel: So steht nie jemand
  *    |                               |     zugleich in der Wand und im Zimmer, und was unten gilt (untenDrin), gilt auch hier. Dass man in der Wand ist, zeigt
- *    +-----Wand-------+---Wand-------+     das Bild; der Grundriss ist genau der von Mauern und Möbeln. Über den Türen führt die Leitung oben hinüber.
+ *    +-----Wand--####-+---Wand-------+     das Bild; der Grundriss ist genau der von Mauern und Möbeln. Über den Türen führt die Leitung oben hinüber.
  *    |                |          Spüle
  *    |              Wand             |
  *   Wand                             |
- *                     Wand-----------+
+ *                     Wand---+-------+
+ *                          Garage
  */
 import { aufLinie } from './tunnel.js';
 import type { Punkt } from './typen.js';
@@ -41,7 +43,9 @@ export const ROHRLOECHER: readonly Rohrloch[] = [
   // Flur: im untersten Fach vom Schuhregal und neben der Tür zur Küche.
   loch('schuhregal', 58, 3.4, 0, 1, 4), loch('wand', 43.4, 22.4, 0, -1),
   // Küche: im Schrank unter der Spüle und gegenüber in der Südwand.
-  loch('spuele', 63.6, 25, -1, 0, 5), loch('wand', 39.8, 46, 0, -1),
+  loch('spuele', 63.6, 25, -1, 0, 5), loch('wand', 46, 46, 0, -1),
+  // Garage: gleich neben dem Raumschiff in derselben Wand, nur auf der anderen Seite.
+  loch('wand', 51.6, 47.2, 0, 1),
 ];
 /** So weit vor (oder hinter) der Mitte einer Öffnung. */
 const vor = (l: Rohrloch, weit: number): Punkt => ({ x: l.x + l.nx * weit, z: l.z + l.nz * weit });
@@ -55,9 +59,14 @@ const QUER = 23, LAENGS = 34, W = -0.6, O = 68.6, N = -0.6, S = 46.6;
 const linie = (...p: readonly Punkt[]): Rohr[] => p.slice(1).map((b, i) => ({ a: p[i]!, b }));
 /** Wo der Stich zu dieser Öffnung abzweigt. */
 const ab = (nr: number): Punkt => vor(ROHRLOECHER[nr]!, -ROHRLOECHER[nr]!.tief);
+/** Hier kommt niemand durch. Womit es verstopft ist, zeigt das Bild (rohrstopfen.ts). Beide Stellen liegen in der Mauer und nicht über einer Tür, wo die Leitung frei hängt. */
+export interface Stopfen extends Punkt { womit: 'technik' | 'haushalt' }
+export const STOPFEN: readonly Stopfen[] = [{ womit: 'technik', x: 52.8, z: N }, { womit: 'haushalt', x: 30.8, z: QUER }];
+/** Die Leitung bis zum Stopfen (−1: von Westen) und dahinter weiter (1). */
+const am = (nr: number, seite: -1 | 1): Punkt => ({ x: STOPFEN[nr]!.x + seite * ROHRWERTE.stopfen, z: STOPFEN[nr]!.z });
 export const ROHRE: readonly Rohr[] = [
-  ...linie(ab(2), { x: W, z: QUER }, { x: W, z: N }, ab(0), ab(4), { x: O, z: N }, { x: O, z: QUER }, ab(6), { x: O, z: S }, ab(7)),
-  ...linie({ x: W, z: QUER }, ab(1), { x: LAENGS, z: QUER }, ab(5), { x: O, z: QUER }), ...linie({ x: LAENGS, z: QUER }, ab(3)),
+  ...linie(ab(2), { x: W, z: QUER }, { x: W, z: N }, ab(0), am(0, -1)), ...linie(am(0, 1), ab(4), { x: O, z: N }, { x: O, z: QUER }, ab(6), { x: O, z: S }, ab(8), ab(7)),
+  ...linie({ x: W, z: QUER }, ab(1), am(1, -1)), ...linie(am(1, 1), { x: LAENGS, z: QUER }, ab(5), { x: O, z: QUER }), ...linie({ x: LAENGS, z: QUER }, ab(3)),
   ...ROHRLOECHER.map((l, nr) => ({ a: ab(nr), b: vor(l, 0) })),
 ];
 
@@ -86,7 +95,7 @@ const NACH = ROHRLOECHER.map((l) => {
   for (let mal = 0; mal < ECKEN.length; mal++) for (const { a, b, lang } of ENDEN) for (const [von, ueber] of [[a, b], [b, a]] as const) if (rest[ueber]! + lang < rest[von]!) { rest[von] = rest[ueber]! + lang; danach[von] = ueber; }
   return { rest, danach };
 });
-/** Der kürzeste Weg im Rohr von hier zu dieser Öffnung: um welche Ecken, zuletzt sie selbst, und wie weit. */
+/** Der kürzeste Weg im Rohr von hier zu dieser Öffnung: um welche Ecken, zuletzt sie selbst, und wie weit. Liegt sie hinter einem Stopfen, ist die Länge unendlich und der Weg sagt nichts. */
 export function rohrweg(p: Punkt, nr: number): { weg: Punkt[]; laenge: number } {
   const { rest, danach } = NACH[nr]!, weit = (e: number): number => Math.hypot(ECKEN[e]!.x - p.x, ECKEN[e]!.z - p.z) + rest[e]!;
   const hier = ENDEN[ROHRE.reduce((n, r, i) => { const d = (o: Rohr): number => { const m = aufLinie(o, p.x, p.z); return Math.hypot(m.x - p.x, m.z - p.z); }; return d(r) < d(ROHRE[n]!) - 1e-9 ? i : n; }, 0)]!;

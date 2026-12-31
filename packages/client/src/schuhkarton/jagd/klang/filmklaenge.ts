@@ -1,5 +1,5 @@
 /**
- * Was in den kleinen Filmen klingt: Laserkanone, Dominobahn, Aufziehauto, Fernseher, und das Einmachglas für den, der raus ist. Kein Ereignis löst diese Klänge aus, sondern das Bild selbst, im
+ * Was in den kleinen Filmen klingt: Laserkanone, Dominobahn, Aufziehauto, Fernseher, Motor, und das Einmachglas für den, der raus ist. Kein Ereignis löst diese Klänge aus, sondern das Bild selbst, im
  * selben Augenblick, in dem sich dort etwas rührt (`beiKlang` in szene.ts): Ein Stein fällt, wenn er fällt.
  *
  * Hier stehen die gerechneten Fassungen. Sind die Aufnahmen geladen, spielt das Pult stattdessen, was in echt.ts steht.
@@ -13,6 +13,7 @@ export const FILMNAMEN = [
   'stein_schabt', 'domino_kippt', 'regal_rumst', 'teller_scherben',
   'schluessel_ratscht', 'auto_faehrt', 'auto_springt', 'auto_kracht', 'strom_knistert',
   'knopf_klackt', 'fernseher_an',
+  'seil_ratscht', 'motor_hustet', 'motor_an',
   'glas_rein', 'deckel_schraubt', 'glas_klopft',
 ] as const;
 export type Filmname = (typeof FILMNAMEN)[number];
@@ -196,5 +197,36 @@ export const FILMKLAENGE: Record<Filmname, Klang> = {
       { quelle: 'rauschen', ab: 0, dauer: 0.4, laut: 0.8, huelle: ruckeln(r, 0.4, 9, 0.15), filter: { art: 'highpass', q: 0.8, bahn: [[0, 3200], [0.4, 2400]] } },
       ...VORSPANN.slice(0, 2).map(([midi, ab, dauer]) => blaeser(midi, 0.42 + ab, dauer, 0.8)),
     ],
+  },
+  // ------------------------------------------------------------ Der Motor vom Raumschiff
+  seil_ratscht: {
+    stufe: 'mittel', wichtig: 4, pause: 0.2,
+    // Das Seil reißt von der Trommel, immer schneller, dann zieht die Feder es surrend zurück.
+    baue: (r) => { const zaehne = [0, 0.032, 0.06, 0.085, 0.108, 0.129, 0.148, 0.166, 0.183, 0.2, 0.217].map((t) => [t, 0.6 + r() * 0.4] as const), h = streue(r, 520, 0.05); return [
+      { quelle: 'sawtooth', ab: 0, dauer: 0.24, laut: 0.8, hoehe: [[0, h * 0.8], [0.24, h * 1.3]], huelle: schlaege(zaehne, 0.02, 0.24), filter: { art: 'bandpass', q: 1, bahn: [[0, 900], [0.24, 2200]] } },
+      { quelle: 'rauschen', ab: 0, dauer: 0.24, laut: 1, huelle: schlaege(zaehne, 0.016, 0.24), filter: { art: 'bandpass', q: 1, bahn: [[0, 1400], [0.24, 3400]] } },
+      { quelle: 'rauschen', ab: 0.27, dauer: 0.2, laut: 0.45, huelle: bogen(0.2, 0.03, 0.12), filter: { art: 'bandpass', q: 1.4, bahn: [[0, 2600], [0.2, 1100]] } },
+    ]; },
+  },
+  motor_hustet: {
+    stufe: 'mittel', wichtig: 4, pause: 0.2,
+    // Zweimal zündet er, dann säuft er ab.
+    baue: (r) => { const h = streue(r, 66, 0.08), puff = [[0, 1], [0.1, 0.75], [0.23, 0.45]] as const; return [
+      { quelle: 'sawtooth', ab: 0, dauer: 0.4, laut: 1, hoehe: [[0, h * 1.3], [0.4, h * 0.7]], huelle: schlaege(puff, 0.09, 0.4), filter: { art: 'lowpass', q: 1.4, bahn: [[0, 1500], [0.4, 650]] } },
+      { quelle: 'rauschen', ab: 0, dauer: 0.4, laut: 0.9, huelle: schlaege(puff, 0.07, 0.4), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 1200], [0.4, 600]] } },
+    ]; },
+  },
+  motor_an: {
+    stufe: 'laut', wichtig: 5, pause: 1,
+    // Diesmal kommt er: stottert, fängt sich, heult auf.
+    baue: (r) => {
+      const schlag: [number, number][] = [];
+      for (let t = 0, je = 0.15; t < 1.35; t += je, je = Math.max(0.05, je * 0.86)) schlag.push([t, 0.7 + r() * 0.3]);
+      return [
+        { quelle: 'sawtooth', ab: 0, dauer: 1.4, laut: 1, hoehe: beben([[0, 64], [0.8, 150], [1.4, 104]], 9, 0.04), huelle: schlaege(schlag, 0.075, 1.4), filter: { art: 'lowpass', q: 1.5, bahn: [[0, 700], [0.8, 2400], [1.4, 1300]] } },
+        { quelle: 'rauschen', ab: 0, dauer: 1.4, laut: 0.8, huelle: schlaege(schlag, 0.05, 1.4), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 600], [0.8, 1700], [1.4, 1000]] } },
+        ...plumps(105, 0.24, 0.9, 0.36),
+      ];
+    },
   },
 };

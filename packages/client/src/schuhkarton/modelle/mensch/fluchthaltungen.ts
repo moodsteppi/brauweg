@@ -1,0 +1,69 @@
+/** Haltungen, die es nur in den Fluchtfilmen gibt (jagd/modelle/flucht/ablauf.ts): reiten, im Sitzen winken, an etwas über dem Kopf hängen, aus einem Loch spähen, am Lagerfeuer sitzen. Regeln hat keine davon. */
+import { atem, type Lauf, type Zustandsart } from './grundhaltung';
+import { fuesse, fuss, haende, hand, lege, type Pose } from './pose';
+import { stufe, welle } from './rechnen';
+
+/** Rittlings, die Hände vorn im Fell oder Gefieder, und es wirft sie auf und ab. */
+function reitet(p: Pose, l: Lauf): void {
+  const hopst = welle(l.t * 2.6), weht = welle(l.t * 1.1);
+  lege(p, { beckenY: 0.42 + hopst * 0.05, beckenZ: -0.05, kipp: 0.08 });
+  p.beuge += 0.42 - hopst * 0.06;
+  p.stauch += hopst * 0.02;
+  p.kopfNick -= 0.34;
+  p.kopfRoll += weht * 0.06;
+  fuesse(p, { x: 2.1, y: 0.08 + hopst * 0.03, z: 0.12, kipp: 0.15, dreh: 0.35, knie: 0.5 });
+  haende(p, { x: 0.16, y: -0.42, z: 0.72, ell: 0.35, auf: 0.1 });
+  lege(p, { auge: 1.2, braue: 0.6, mundBreit: 1.15, mundBogen: 0.9, mundAuf: 0.32 + hopst * 0.08 });
+}
+/** Sitzt, eine Hand stützt, die andere winkt: Auf Wiedersehen. */
+function winkt(p: Pose, l: Lauf): void {
+  const w = welle(l.t * 1.9);
+  lege(p, { beckenY: 0.32, beckenZ: -0.08, kipp: -0.06 });
+  p.stauch += atem(l) * 0.01;
+  p.brustGier += w * 0.08;
+  p.kopfRoll += w * 0.09;
+  fuesse(p, { x: 1.1, y: 0.1, z: 0.88, kipp: -0.4, dreh: 0.14, knie: 0.3 });
+  fuss(p, 'L', { y: 0.16 + 0.05 * welle(l.t * 0.8) });
+  hand(p, 'L', { x: 0.45, y: 0.72, z: 0.14 + w * 0.06, ell: 0.35, auf: 0.75, finger: 1 });
+  p.handLx += w * 0.36;
+  hand(p, 'R', { x: 0.36, y: -0.72, z: -0.2, ell: 0.2, auf: 0.5 });
+  lege(p, { auge: 1.1, lid: 1, braue: 0.55, mundBreit: 1.2, mundBogen: 1, mundAuf: 0.38 });
+}
+/** Hängt mit beiden Händen an einem Griff über dem Kopf; die Beine schwingen nach. */
+function haengtDran(p: Pose, l: Lauf): void {
+  const w = welle(l.t * 0.9), v = welle(l.t * 0.9 - 0.12);
+  lege(p, { beckenY: 1, beckenZ: 0, kipp: 0.05 + w * 0.07 });
+  p.kopfNick -= 0.22;
+  p.stauch += 0.03;
+  haende(p, { x: 0.1, y: 0.98, z: 0.06, ell: 0.25, auf: 0.1 });
+  for (const [s, m] of [['L', 1], ['R', -1]] as const) fuss(p, s, { x: 0.8, y: 0.12 + m * v * 0.1, z: -0.2 - v * 0.3 + m * w * 0.1, kipp: 0.7, dreh: 0.1, knie: 0.35 });
+  lege(p, { auge: 1.3, blickY: -0.3, braue: 0.9, mundBreit: 1.1, mundBogen: 0.7, mundAuf: 0.45 });
+}
+/** Schaut über einen Rand, die Finger darauf. `tempo`: wohin der Kopf gedreht ist, −1 bis 1. */
+function spaeht(p: Pose, l: Lauf): void {
+  const hin = Math.max(-1, Math.min(1, l.tempo)), blinzelt = stufe(0.94, 1, welle(l.t * 0.45));
+  p.kopfGier += hin * 0.85;
+  p.brustGier += hin * 0.2;
+  haende(p, { x: 0.42, y: -0.06, z: 0.55, ell: 0.5, auf: 0.2 });
+  lege(p, { auge: 1.3 * (1 - blinzelt), blickX: hin * 0.7, braue: 0.8, zorn: -0.4, mundBreit: 0.6, mundBogen: 0.1, mundAuf: 0.08 });
+}
+
+/** Sitzt am Feuer, die Hände zur Wärme hin, und wiegt sich ein wenig: Es ist geschafft. */
+function amFeuer(p: Pose, l: Lauf): void {
+  const w = welle(l.t * 0.32), reibt = stufe(0.55, 0.8, welle(l.t * 0.21));
+  lege(p, { beckenY: 0.3, beckenZ: -0.12, kipp: 0.02, roll: w * 0.05 });
+  p.stauch += atem(l) * 0.012;
+  p.beuge += 0.2;
+  p.kopfRoll += w * 0.08;
+  fuesse(p, { x: 1.2, y: 0.05, z: 0.92, kipp: -0.35, dreh: 0.2, knie: 0.5 });
+  haende(p, { x: 0.34 - 0.24 * reibt, y: -0.1 + 0.03 * welle(l.t * 3) * reibt, z: 0.82, ell: 0.4, auf: 0.6 });
+  lege(p, { auge: 1.05, lid: 0.9, braue: 0.4, mundBreit: 1.1, mundBogen: 0.95, mundAuf: 0.12 });
+}
+
+export const FLUCHTHALTUNGEN = {
+  am_feuer: { haltung: amFeuer, haerte: 10, haengt: true },
+  reitet: { haltung: reitet, haerte: 20, haengt: true },
+  winkt: { haltung: winkt, haerte: 16, haengt: true },
+  haengt_dran: { haltung: haengtDran, haerte: 20, haengt: true },
+  spaeht: { haltung: spaeht, haerte: 14, haengt: true },
+} as const satisfies Record<string, Zustandsart>;

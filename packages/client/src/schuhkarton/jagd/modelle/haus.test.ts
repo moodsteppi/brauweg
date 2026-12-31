@@ -2,7 +2,8 @@
 import { Color, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Vector3, type Bone, type LOD, type Object3D, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MASCHINENTEILE, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MASCHINENTEILE, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -11,6 +12,7 @@ import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Ausgangfarbe, DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SkinId, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { station } from '../../modelle/alien/pflicht';
+import { tiefe } from '../ebene';
 import { baueDinge, HEBEHOEHE, type Dingmodell } from './dinge';
 import { sichthoehe, TEPPICH } from './formen';
 import { baueHaus, SCHNITT, type Hausmodell } from './haus';
@@ -20,10 +22,13 @@ import { ALLE_RAEUME, auskunft, Blickfeld } from './raumblick';
 import { baueSpuren } from './spuren';
 import { TRUEMMERHOEHE } from './truemmer';
 
-const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; h.gruppe.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
+/** Was gezeichnet wird; das Dach der Garage gibt es nur in der Sicht der Menschen. */
+const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (kind.name !== 'umgebung' && h.gruppe.visible) kind.traverseVisible((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
+/** Ohne das, was hinter dem Zaun steht: Das hat seine eigenen Proben (umgebung.test.ts). */
+const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (kind.name !== 'umgebung') kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /**
  * Alle gezeichneten Ecken der Flächen in der Welt, so wie die Grafikkarte sie setzt, je mit dem Namen ihres Gelenks (ohne Gelenk: null);
- * mit `teil` nur die an Gelenken, die so heißen. Jeder Aufruf geht das ganze Haus durch: Wer viele Gelenke ansieht, ruft einmal auf und teilt selbst auf.
+ * mit `teil` nur die an Gelenken, die so heißen. Die Höhe zählt wie im Kern: In der Garage liegt das Bild tiefer als die Regeln (ebene.ts), und das ist hier wieder herausgerechnet. Jeder Aufruf geht das ganze Haus durch: Wer viele Gelenke ansieht, ruft einmal auf und teilt selbst auf.
  */
 function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector3][] {
   h.gruppe.updateMatrixWorld(true);
@@ -35,13 +40,15 @@ function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector
       const gelenk = netz instanceof SkinnedMesh ? netz.skeleton.bones[netz.geometry.getAttribute('skinIndex').getX(i)]!.name : null;
       if (gelenk !== null && !teil.test(gelenk)) continue;
       const v = new Vector3().fromBufferAttribute(ort, i);
-      aus.push([gelenk, (netz instanceof SkinnedMesh ? netz.applyBoneTransform(i, v) : v).applyMatrix4(netz.matrixWorld)]);
+      (netz instanceof SkinnedMesh ? netz.applyBoneTransform(i, v) : v).applyMatrix4(netz.matrixWorld);
+      v.y += tiefe(v);
+      aus.push([gelenk, v]);
     }
   }
   return aus;
 }
 const ecken = (h: Hausmodell | Dingmodell, teil?: RegExp): Vector3[] => eckenJe(h, teil).map(([, e]) => e);
-const dreiecke = (h: Hausmodell | Dingmodell): number => netze(h).reduce((s, n) => s + Math.min(n.geometry.index!.count, n.geometry.drawRange.count) / 3, 0);
+const dreiecke = (h: Hausmodell): number => gezeichnet(h).reduce((s, n) => s + Math.min(n.geometry.index!.count, n.geometry.drawRange.count) / 3, 0);
 /** Die Ausgänge mit Schild, Balken und Schlössern. */
 const IM_HAUS = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'grabung');
 const alle = (zustand: DurchgangZustand, auf = 0, farbe: Ausgangfarbe = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? farbe : null, drin: false }));
@@ -63,10 +70,11 @@ const fernste = (l: readonly Vector3[], ort: { x: number; z: number }): number =
 
 describe('Das Haus', () => {
   // Rund 16.000 davon sind die Bäume im Garten, 6000 die drei Sabotage-Maschinen, gut 6000 die vier Arten von Gängen unter dem Boden samt ihren Eingängen.
-  it.each([['hoch', 'mensch', 170_500], ['hoch', 'alien', 155_500], ['niedrig', 'mensch', 137_500], ['niedrig', 'alien', 123_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Die Garage mit Raumschiff, Treppe und Spuren an den Wänden kostet das Alien rund 45.000, die Menschen dazu noch Wände bis oben, Eckspinnen, das Dach und die Spuren in den Zimmern. Im Bild ist davon immer nur, was man gerade sieht.
+  it.each([['hoch', 'mensch', 256_000], ['hoch', 'alien', 201_000], ['niedrig', 'mensch', 219_000], ['niedrig', 'alien', 166_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
-    // Das Alien hat eines mehr: die durchscheinenden Tischplatten.
-    expect(netze(h).filter((n) => n.visible)).toHaveLength(rolle === 'alien' ? 16 : 15);
+    // Die Menschen haben dazu das Dach der Garage. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach.
+    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 20 : 21);
     expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });
@@ -130,7 +138,7 @@ describe('Das Haus', () => {
   it('ringsum ist Garten, und an den Stationen liegt, was das Alien repariert', () => {
     // Ohne das Stück Rohr, das der Laser trifft: Es hängt am Rand der Station oben in der Leitung.
     const h = hausFuer('mensch'), p = ecken(h, /^(?!sabotage-)/).filter(ohneKrach);
-    expect(Math.min(...p.map((e) => e.x))).toBeLessThan(INNEN.x0 - 40);
+    expect(p.some((e) => e.x < INNEN.x0 - 40)).toBe(true);
     // So flach, dass jeder darüberläuft. Die Platte des Riesentischs hängt hoch darüber, und die Rampe des Aufziehautos kennt der Kern.
     const moebel = [...MOEBEL, ...MASCHINENTEILE].map((m) => ueber(m, 0.55));
     for (const art of ['kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter'] as const) {
@@ -164,7 +172,7 @@ describe('Das Haus', () => {
     // Aus der Ecke des Wohnzimmers in dessen andere Ecke; dann zur Tür der Küche; dann von hoch oben.
     expect(schau([12, 3, 40], [2, 0, 45])).toEqual(['wohnzimmer']);
     expect(schau([24, 3, 35], [34, 1, 35])).toContain('kueche');
-    expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(4);
+    expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(5);
     const h = hausFuer('mensch'), zimmer = h.gruppe.children.filter((o) => (o as LOD).isLOD) as LOD[];
     k.position.set(12, 3, 40); k.lookAt(2, 0, 45); k.updateMatrixWorld();
     const vorher = dreiecke(h);
@@ -324,8 +332,8 @@ describe('Ausgänge und Durchgänge', () => {
     }
   });
 
-  // Die Öffnungen der Rohre sind immer offen: An ihnen hängt nichts. Und der gegrabene Ausgang ist unten im Tunnel (unten.test.ts).
-  it.each(DURCHGAENGE.filter((d) => d.art !== 'rohrloch' && d.art !== 'grabung').map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
+  // Die Öffnungen der Rohre und die Rutsche sind immer offen: An ihnen hängt nichts. Die Luke im Raumschiff ist geheim und verrät sich nicht. Am Loch zur Garage sieht man die Bretter selbst. Und der gegrabene Ausgang ist unten im Tunnel (unten.test.ts).
+  it.each(DURCHGAENGE.filter((d) => !['rohrloch', 'grabung', 'bretterloch', 'rutsche', 'schiffsluke'].includes(d.art)).map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, `${was}-${nr}-0`)[0] !== 0;
     h.durchgaenge(alle('zu'));
     expect([da('sperre'), da('frei')]).toEqual([true, false]);
@@ -334,12 +342,12 @@ describe('Ausgänge und Durchgänge', () => {
     h.entsorgen();
   });
 
-  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Solange niemand nachgesehen hat, hängt ein Fragezeichen da und sonst nichts, was verrät, ob es hinausgeht', (_, nr) => {
+  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Solange niemand nachgesehen hat, hängt nichts da, was verrät, ob es hinausgeht', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, was)[0] !== 0;
-    const bild = (): boolean[] => [da(`frage-${nr}`), da(`frei-${nr}-0`), da(`sperre-${nr}-0`), da(`balken-${nr}`)];
-    h.durchgaenge(alle('verriegelt')); expect(bild()).toEqual([false, true, false, true]);
+    const bild = (): boolean[] => [da(`frei-${nr}-0`), da(`sperre-${nr}-0`), da(`balken-${nr}`)];
+    h.durchgaenge(alle('verriegelt')); expect(bild()).toEqual([true, false, true]);
     h.neu(); h.durchgaenge(DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: 'unbekannt', riegel: 3, auf: 0, fortschritt: 0, farbe: null, drin: false })));
-    expect(bild()).toEqual([true, false, false, false]);
+    expect(bild()).toEqual([false, false, false]);
     h.entsorgen();
   });
 
@@ -350,6 +358,9 @@ describe('Ausgänge und Durchgänge', () => {
     h.durchgaenge(alle('verriegelt', 0, 0)); expect(bunt()).toEqual([0]);
     h.durchgaenge(alle('offen', 3, 0)); expect(bunt()).toEqual([0]);
     h.durchgaenge(alle('zu')); expect(bunt()).toEqual([]);
+    // Die Menschen sehen beides erst, wenn sie ihn freigeschaltet haben.
+    h.neu(); h.durchgaenge(alle('verriegelt', 0, 1), () => false); expect(bunt()).toEqual([]);
+    h.durchgaenge(alle('verriegelt', 0, 1), (d) => d.nr === nr); expect(bunt()).toEqual([1]);
     h.entsorgen();
   });
 
@@ -374,6 +385,61 @@ describe('Ausgänge und Durchgänge', () => {
     const h = baueHaus({ guete: 'niedrig' }), da = (): boolean[] => ['zu', 'auf'].map((was) => knochen(h, `erdloch-${was}`)[0]! > 0.5);
     for (const zustand of ['unbekannt', 'zu', 'verriegelt'] as const) { h.neu(); h.durchgaenge(alle('zu').map((d) => ({ ...d, zustand }))); expect(da(), zustand).toEqual([true, false]); }
     h.durchgaenge(alle('offen', 3)); laufe(h, 1.5); expect(da()).toEqual([false, true]);
+    h.entsorgen();
+  });
+});
+
+describe('Die Garage', () => {
+  it('das Raumschiff steht auf drei Beinen; sein Boden liegt, wo man läuft, und Rand und Haube sind da, wo man anstößt; darunter kann man hindurch', () => {
+    for (const rolle of ['mensch', 'alien'] as const) {
+      const h = hausFuer(rolle), p = ecken(h).filter((e) => e.z > GARAGE.z0);
+      // Über dem Rand stößt man noch bis zum Anfang der Haube an: Dort ist Glas, und das ist kein Netz mit Flächen. Fürs Alien ist die Haube mit den Wänden abgeschnitten.
+      for (const f of RUMPF.filter((e) => rolle === 'mensch' || e.id !== 'raumschiff-haube')) { const oben = f.id.startsWith('raumschiff-rand-') ? RAUMSCHIFF.rand.hoehe : f.y; expect(p.some((e) => ueber(f, 0.15)(e) && Math.abs(e.y - oben) < 0.2), `${rolle}: ${f.id}`).toBe(true); }
+      const beine = RUMPF.filter((e) => e.id.startsWith('raumschiff-bein')), { x, z, radius, unten } = RAUMSCHIFF;
+      expect(beine).toHaveLength(3);
+      // Ganz am Rand hängt der dünne Schlauch vom Tank herunter, und am Boden liegt flaches Werkzeug: Beides hält niemanden auf.
+      expect(p.filter((e) => Math.hypot(e.x - x, e.z - z) < radius - 0.9 && e.y > 0.25 && e.y < unten - 0.25 && !beine.some((b) => ueber(b, 0.35)(e))).map((e) => e.toArray().map((w) => Math.round(w * 100) / 100)), `${rolle}: darunter`).toEqual([]);
+      h.entsorgen();
+    }
+  });
+  it('die Rutsche liegt unter dem, der rutscht, von der Klappe bis zum Boden', () => {
+    const h = hausFuer('mensch'), p = ecken(h).filter((e) => e.z > INNEN.z1 - 1);
+    for (const o of RUTSCHBAHN) expect(p.some((e) => Math.abs(e.z - o.z) < 0.9 && Math.abs(e.x - o.x) < RUTSCHE.b && Math.abs(e.y - o.y) < 0.6), `${o.y} bei ${o.z}`).toBe(true);
+    h.entsorgen();
+  });
+  it('vor dem Loch zur Küche hängen auf beiden Seiten zwei Bretter; je gelöstem Spiel fällt eines, und in der nächsten Runde sind sie wieder da', () => {
+    const h = hausFuer('mensch'), haengt = (): boolean[] => ['kueche', 'garage'].flatMap((o) => [0, 1].map((nr) => Math.abs(knochen(h, `bretterloch-${o}-${nr}`)[1]!) < 0.5));
+    h.durchgaenge(alle('verriegelt')); expect(haengt()).toEqual([true, true, true, true]);
+    h.durchgaenge(alle('verriegelt', 1)); laufe(h, 1.5); expect(haengt()).toEqual([false, true, false, true]);
+    h.durchgaenge(alle('offen')); laufe(h, 1.5); expect(haengt()).toEqual([false, false, false, false]);
+    h.neu(); h.durchgaenge(alle('verriegelt')); expect(haengt()).toEqual([true, true, true, true]);
+    h.entsorgen();
+  });
+  it('die Flügel der Tür fahren auseinander, sobald das Alien hindurchwill, und danach wieder zu', () => {
+    const h = hausFuer('mensch'), spalt = (): number => knochen(h, 'garagentuer-1')[12]! - knochen(h, 'garagentuer--1')[12]!;
+    expect(spalt()).toBeCloseTo(0);
+    h.garagentor(true); laufe(h, 1); expect(spalt()).toBeGreaterThan(0.9 * (GARAGENTOR.bis - GARAGENTOR.von));
+    h.garagentor(false); laufe(h, 1); expect(spalt()).toBeCloseTo(0);
+    h.entsorgen();
+  });
+  it('dahinter führt eine Treppe hinunter: Das Podest liegt auf Höhe der Küche, und jede Stufe ist da, wo der Kern sie hat', () => {
+    expect(TREPPE[0]!.y).toBeCloseTo(GARAGENTIEFE);
+    for (const rolle of ['mensch', 'alien'] as const) {
+      const h = hausFuer(rolle), p = ecken(h).filter((e) => e.z > GARAGE.z0 - 0.01);
+      for (const f of TREPPE) {
+        expect(p.some((e) => ueber(f, 0.02)(e) && Math.abs(e.y - f.y) < 0.02), `${rolle}: ${f.id}`).toBe(true);
+        expect(p.filter((e) => ueber(f, -0.05)(e) && e.y > f.y + 0.1 && e.y < 8).map((e) => e.toArray()), `${rolle}: auf ${f.id}`).toEqual([]);
+      }
+      h.entsorgen();
+    }
+  });
+  it('liegt im Bild tiefer als das Haus, ihre Wände reichen bis dort hinunter, und oben schließt sie mit ihm ab', () => {
+    const h = hausFuer('mensch'), p = ecken(h).filter((e) => e.x > GARAGE.x0 - 0.05 && e.x < GARAGE.x1 + 0.05 && e.z > GARAGE.z0 - 0.01 && e.z < GARAGE.z1 + 0.05);
+    for (const [was, wand] of [['Westen', (e: Vector3) => Math.abs(e.x - GARAGE.x0) < 0.03], ['Osten', (e: Vector3) => Math.abs(e.x - GARAGE.x1) < 0.03], ['Süden', (e: Vector3) => Math.abs(e.z - GARAGE.z1) < 0.03], ['Norden', (e: Vector3) => Math.abs(e.z - GARAGE.z0) < 0.03]] as const) {
+      const w = p.filter(wand).map((e) => e.y);
+      expect(Math.min(...w), was).toBeLessThan(0.01);
+      expect(Math.max(...w), was).toBeGreaterThan(MAUER.hoehe + GARAGENTIEFE - 0.1);
+    }
     h.entsorgen();
   });
 });
@@ -547,8 +613,8 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
   it('wer durch die Klappe geht, lässt sie schwingen; am Seil und an der Leiter ebenso', () => {
     const h = hausFuer('mensch');
     h.durchgaenge(alle('offen')); laufe(h, 1.5);
-    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung'].includes(e.art))) {
-      const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
+    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch'].includes(e.art))) {
+      const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : d.art === 'rutsche' ? /^rutschklappe$/ : d.art === 'schiffsluke' ? /^schiffsluke-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
       h.durch(d.nr); laufe(h, 0.15);
       expect(da(), d.art).not.toBe(still);
       laufe(h, 2);

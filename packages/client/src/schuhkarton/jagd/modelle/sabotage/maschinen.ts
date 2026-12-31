@@ -1,5 +1,5 @@
 /**
- * Die vier Maschinen, mit denen die Menschen etwas kaputt machen oder das Alien weglocken, und was über ihnen schwebt: ein Pfeil, solange sie bereit sind. Das wissen nur die Menschen, also
+ * Die fünf Maschinen, mit denen die Menschen etwas kaputt machen oder das Alien weglocken, und was über ihnen schwebt: ein Pfeil, solange sie bereit sind. Das wissen nur die Menschen, also
  * sieht ihn auch nur, wer einer ist. Wo gerade jedes Teil ist, rechnet ablauf.ts aus der Zeit seit dem Druck; hier wird es nur hingestellt.
  */
 import { Group, type Bone } from 'three';
@@ -10,11 +10,12 @@ import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amBoden, FARBE, lage, type Anstrich, type P2, type Saeule } from '../../../modelle/stil-haus';
 import { abteilBei, kasten, kreis, type Haus } from '../formen';
 import { RAUM } from '../zimmer';
-import { AUTO, DOMINO, FERNSEHER, LASER, zeiten } from './ablauf';
+import { AUTO, DOMINO, FERNSEHER, LASER, MOTOR, zeiten } from './ablauf';
 import { baueAuto } from './auto';
 import { baueDomino } from './domino';
 import { baueFernseher } from './fernseher';
 import { baueLaser } from './laser';
+import { baueMotor } from './motor';
 
 export interface Maschine {
   bones: readonly Bone[];
@@ -36,7 +37,7 @@ export interface Sabotagelage { nr: number; bereit: boolean; t: number | null }
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie }), PINK = '#c65fa6';
 const PFEIL: readonly P2[] = [[0, -0.4], [0.36, 0.04], [0.14, 0.04], [0.14, 0.42], [-0.14, 0.42], [-0.14, 0.04], [-0.36, 0.04]];
 /** Darüber schwebt der Pfeil. */
-const PFEILORT = { [AUTO]: { x: MASCHINEN.auto.x, y: 1.95, z: MASCHINEN.auto.z + 0.5 }, [DOMINO]: { x: MASCHINEN.domino.x, y: 2.3, z: 29.65 }, [LASER]: { x: MASCHINEN.laser.abzug.x, y: 1.55, z: 36.62 }, [FERNSEHER]: { x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y + 2.3, z: 42.8 } } as Readonly<Record<number, { x: number; y: number; z: number }>>;
+const PFEILORT = { [AUTO]: { x: MASCHINEN.auto.x, y: 1.95, z: MASCHINEN.auto.z + 0.5 }, [DOMINO]: { x: MASCHINEN.domino.x, y: 2.3, z: 29.65 }, [LASER]: { x: MASCHINEN.laser.abzug.x, y: 1.55, z: 36.62 }, [FERNSEHER]: { x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y + 2.3, z: 42.8 }, [MOTOR]: { x: MASCHINEN.motor.x, y: MASCHINEN.motor.oben + 0.9, z: MASCHINEN.motor.seil.z } } as Readonly<Record<number, { x: number; y: number; z: number }>>;
 /** Lässt er vorher los oder wird er gepackt, geht alles so schnell wieder zurück. */
 const ZURUECK = 3;
 
@@ -70,10 +71,10 @@ export class Sabotagen {
   constructor(h: Haus) {
     this.gruppe.name = 'sabotagen';
     schaltkasten(h);
-    const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher } as const;
+    const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher, [MOTOR]: baueMotor } as const;
     this.liste = STREICHE.map(({ nr, spiel, x, y, z }) => {
       const a = abteilBei(h, x, z), { k, boden, fest } = a, pfeil = k.gelenk(`streich-pfeil-${nr}`), rosa: Anstrich = { ...papp(PINK, 1.6), licht: [0.4, 0.6] };
-      // Oben auf der Bank liegt der Kreis auf dem Holz.
+      // Oben auf der Bank und im Raumschiff liegt der Kreis dort, wo man steht.
       k.an(y > 0 ? fest : boden, () => k.bei(amBoden(x, y + 0.034, z), () => { k.blatt(kreis(0.62, 16), { farbe: '#efd3e6', muster: 'papier', linie: 1.4, linienfarbe: FARBE.pflaume }); k.bogen(0, 0, 0.48, PINK, 5); }));
       k.an(pfeil, () => k.platte(PFEIL, 0.1, rosa, rosa, papp(FARBE.pflaume, 1)));
       const maschine = bau[nr]!(a);
@@ -93,7 +94,7 @@ export class Sabotagen {
     }
   }
   neu(): void { for (const s of this.liste) { s.t = 0; s.bereit = false; } this.kaputt = new Set(); }
-  *bereiche(): Generator<readonly [Bone, Saeule]> { for (const { nr, maschine, pfeil } of this.liste) { yield* maschine.saeulen; yield [pfeil, { ...PFEILORT[nr]!, weit: 1, oben: 3 }]; } }
+  *bereiche(): Generator<readonly [Bone, Saeule]> { for (const { nr, maschine, pfeil } of this.liste) { yield* maschine.saeulen; yield [pfeil, { ...PFEILORT[nr]!, weit: 1, oben: PFEILORT[nr]!.y + 1.2 }]; } }
   /** Von oben verdeckte der Pfeil nur: Das Alien repariert an der Station. */
   *verborgen(tief: number): Generator<Bone> { for (const s of this.liste) { if (!s.bereit || tief >= 1) yield s.pfeil; yield* s.maschine.weg?.(s.t, this.istKaputt(s)) ?? []; } }
   private istKaputt({ spiel }: Pick<Stelle, 'spiel'>): boolean { return spiel !== null && this.kaputt.has(spiel); }

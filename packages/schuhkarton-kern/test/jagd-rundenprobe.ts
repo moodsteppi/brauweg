@@ -26,7 +26,7 @@ const EPS = 1e-6;
 // ---------------------------------------------------------------- Was nach jedem Takt gilt
 
 /** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. */
-const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'ausbruch', 'entkommen', 'endspurt', 'ende']);
+const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende']);
 
 function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);

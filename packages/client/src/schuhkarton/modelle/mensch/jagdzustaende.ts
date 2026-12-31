@@ -10,6 +10,7 @@ import { FLITZER, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { LENKRAD } from '../../jagd/modelle/flitzer';
 import { KLOPFEN, klopfzeit } from '../../jagd/modelle/glaslage';
 import type { Koerperbau } from './figuren';
+import { FLUCHTHALTUNGEN } from './fluchthaltungen';
 import { GANGARTEN } from './gang';
 import { anstrengung, atem, laufen, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuesse, fuss, haende, hand, lege, type Pose, type Seite } from './pose';
@@ -297,6 +298,21 @@ function kriecht(p: Pose, l: Lauf): void {
   lege(p, { auge: 0.95, blickY: 0.3, zorn: 0.5, braue: 0.1, mundBreit: 0.6, mundBogen: 0.05 });
 }
 
+/** Die Rutsche in die Garage hinunter: auf dem Hosenboden, zurückgelehnt, die Beine voraus und die Arme in der Luft. */
+function rutscht(p: Pose, l: Lauf): void {
+  const w = l.t * 2.6 + l.nummer * 0.3, a = welle(w), b = welle(w + 0.25), auf = stufe(0, 0.25, l.t);
+  lege(p, { beckenY: mische(0.74, 0.46, auf), beckenZ: -0.3 * auf, kipp: -0.42 * auf });
+  p.beuge += 0.12 + b * 0.06;
+  p.brustGier += a * 0.14;
+  p.kopfNick += 0.2 - b * 0.06;
+  p.kopfRoll += a * 0.1;
+  fuss(p, 'L', { x: 1.15 + a * 0.12, y: 0.24 + Math.max(0, a) * 0.14, z: 1.05, kipp: -0.75, dreh: 0.12, knie: 0.15 });
+  fuss(p, 'R', { x: 1.15 - a * 0.12, y: 0.24 + Math.max(0, -a) * 0.14, z: 1.02, kipp: -0.75, dreh: 0.12, knie: 0.15 });
+  hand(p, 'L', { x: 0.62 + b * 0.1, y: 0.72 + a * 0.12, z: 0.1 + b * 0.15, ell: 0.5, auf: 1 });
+  hand(p, 'R', { x: 0.62 - b * 0.1, y: 0.72 - a * 0.12, z: 0.1 - b * 0.15, ell: 0.5, auf: 1 });
+  lege(p, { auge: 1.25, blickY: 0.05, braue: 0.8, zorn: -0.2, mundBreit: 1.15, mundBogen: 0.9, mundAuf: 0.55 + b * 0.1 });
+}
+
 /** Schloss, Stange oder Schraube: halb in der Hocke davor, die Hände arbeiten gegeneinander, dazwischen ein Blick über die Schulter. */
 function knackt(p: Pose, l: Lauf): void {
   const { bau } = l, w = welle(l.t * 2.4), v = welle(l.t * 2.4 + 0.25), umsehen = spur((l.t + l.nummer * 0.7) % 3.4, [0, 0], [2.3, 0], [2.5, 1], [3, 1], [3.2, 0]);
@@ -396,11 +412,13 @@ export const JAGDZUSTAENDE = {
   rutscht_heraus: { haltung: rutschtHeraus, haerte: 36, haengt: true },
   quetscht: { haltung: quetscht, haerte: 18, haengt: true },
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },
+  rutscht: { haltung: rutscht, haerte: 18, haengt: true },
   knackt: { haltung: knackt, haerte: 17 },
   // Was mit dem Auto geschieht, spielt das Auto; sie federt darin nicht noch einmal für sich.
   faehrt: { haltung: faehrt, haerte: 18, haengt: true },
   haengt_im_auto: { haltung: haengtImAuto, haerte: 18, haengt: true },
   ...SABOTAGEHALTUNGEN,
+  ...FLUCHTHALTUNGEN,
   // Nur im Bild: Für den Kern ist, wer im Glas sitzt, nicht mehr da.
   im_glas: { haltung: imGlas, haerte: 14, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },

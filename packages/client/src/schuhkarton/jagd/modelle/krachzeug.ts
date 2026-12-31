@@ -8,7 +8,8 @@
  */
 import { type Bone, Matrix4 } from 'three';
 
-import { INNEN, KARTONWAENDE, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { INNEN, KARTONWAENDE, MAUERN, MOEBEL, RUMPF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { aufKrach, KRACHMACHER, type Krachmacher } from '@brauweg/schuhkarton-kern/jagd/krach';
 import type { KrachArt, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KRACHARTEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -135,7 +136,7 @@ export function trittAuf(k: Krachmacher, fuss?: Punkt): Tritt & { lang: number }
   return { w: mitten ? R : Math.atan2(-dx, -dz) - dreh, x: mitten ? -lang / 4 : laengs(k, fuss!), lang };
 }
 /** Bis hierhin kann etwas rollen, ohne in einem Möbel oder einer Wand zu verschwinden. */
-const platzUm = ({ x, z }: Punkt): number => Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z, ...[...MAUERN, ...KARTONWAENDE, ...MOEBEL.filter((m) => fusshoehe(m) < 1)].map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.b / 2), Math.max(0, Math.abs(z - m.z) - m.t / 2))));
+const platzUm = ({ x, z }: Punkt): number => { const r = z > INNEN.z1 ? GARAGE : INNEN; return Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z, ...[...MAUERN, ...KARTONWAENDE, ...RUMPF, ...MOEBEL.filter((m) => fusshoehe(m) < 1)].map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.b / 2), Math.max(0, Math.abs(z - m.z) - m.t / 2)))); };
 
 interface Stueck {
   k: Krachmacher; wo: Matrix4; ruhe: readonly Matrix4[]; teile: Bone[]; seit: number; tritt: Tritt;

@@ -31,14 +31,14 @@ export const SCHNITT = 0.9;
 /** So niedrig sind für das Alien die Möbel, um die seine Hand herumgreift. Höher verdeckten sie ihm den Boden dahinter. */
 export const MOEBELSCHNITT = 2;
 /** Was dem Alien niedrig genug sein muss, um dahinter oder dazwischen den Boden zu sehen: Stangen, und die Wände vom Kleiderschrank mit den Gängen darin. */
-const NIEDRIG: ReadonlySet<Moebel['art']> = new Set(['saeule', 'stuhlbein', 'lampenstange', 'schrankwand', 'waesche', 'schuhkartons', 'pappwand']);
+const NIEDRIG: ReadonlySet<Moebel['art']> = new Set(['saeule', 'werkbankbein', 'stuhlbein', 'lampenstange', 'schrankwand', 'waesche', 'schuhkartons', 'pappwand']);
 /** So hoch über dem Boden steht ein Möbel; das meiste ist unten. */
 export const fusshoehe = (m: Moebel): number => m.y - (m.dicke ?? m.y);
 /** So hoch ist ein Möbel in der Sicht des Alien. Über allem, was höher ist als die schwebende Hand, drückt sie es zusammen; was auf einem anderen steht, bleibt. */
 export const sichthoehe = (m: Moebel): number => (NIEDRIG.has(m.art) ? SCHNITT : m.y > HANDHOCH && fusshoehe(m) === 0 ? MOEBELSCHNITT : m.y);
 
 /**
- * Ein Stück Haus mit eigenen Netzen: je Zimmer eines und der Garten. Was nicht im Bild ist, lässt die Grafikkarte so ganz aus.
+ * Ein Stück Haus mit eigenen Netzen: je Zimmer eines, die Garage und der Garten. Was nicht im Bild ist, lässt die Grafikkarte so ganz aus.
  * An `wand` hängen die Wände über dem Schnitt und an `oben`, was sonst nur die Menschen sehen: Tischplatten, Lampen, Bilder. Das Alien
  * schaut von oben darauf und sähe darunter nichts. `loch`: die Mauselöcher, für das Alien so niedrig wie die Mauer. `krone`: die
  * Schnittflächen, die nur das Alien sieht. `boden`: was flach liegt und deshalb keinen Schatten wirft.
@@ -59,7 +59,6 @@ export const kasten = (b: number, h: number): P2[] => [[-b / 2, -h / 2], [b / 2,
 /** Rechteck mit runden Ecken; `teile` je Ecke. */
 export const rundeck = (b: number, t: number, r: number, teile = 2): P2[] =>
   ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sy], ecke) => Array.from({ length: teile + 1 }, (_, i): P2 => { const w = ((ecke + i / teile) * Math.PI) / 2; return [sx * (b / 2 - r) + Math.cos(w) * r, sy * (t / 2 - r) + Math.sin(w) * r]; }));
-/** Umriss einer Bodenfläche in der Zeichenebene von `amBoden`, die nach hinten zählt. */
 /**
  * Von einer Wand, die der Kamera im Weg steht, bleibt unten ein Sockel (FUSSLEISTE in freiblick.ts). Etwas tiefer liegt in jeder ein Blatt, das man sonst nie sieht: Es
  * füllt den Sockel, sonst schaute man in etwas Hohles.
@@ -67,6 +66,7 @@ export const rundeck = (b: number, t: number, r: number, teile = 2): P2[] =>
 export const SOCKELFUELLUNG = 0.14;
 /** So sieht aufgeschnittene Pappe aus. */
 export const SCHNITTKANTE: Anstrich = { muster: 'welle', linie: 1.1 };
+/** Umriss einer Bodenfläche in der Zeichenebene von `amBoden`, die nach hinten zählt. */
 export const alsUmriss = (f: Kanten): P2[] => [[f.x0, -f.z1], [f.x1, -f.z1], [f.x1, -f.z0], [f.x0, -f.z0]];
 /** Ein verlaufener Fleck um seine Mitte. Er bleibt innerhalb der Ellipse aus dem Kern: Wo keine Farbe liegt, darf keine kleben bleiben, und umgekehrt nur knapp. */
 export const klecks = (f: Fleck, anteil: number, ecken: number, z: Zufall, zacken = 0.1): P2[] =>

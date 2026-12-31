@@ -1,4 +1,4 @@
-/** Die Schilder an den Ausgängen: das mit dem laufenden Männchen, im Haus in der Farbe des Ausgangs und grün über jedem Gartentor, und das gelbe mit dem Fragezeichen. */
+/** Die Schilder an den Ausgängen: das mit dem laufenden Männchen, im Haus in der Farbe des Ausgangs und grün über jedem Gartentor, dazu die Tafel mit dem Werkzeug. */
 import { Matrix4 } from 'three';
 
 import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -22,16 +22,6 @@ export function fluchtmann(k: Bastler, x: number, y: number, z: number, dreh: nu
   });
 }
 
-/** Hier könnte es hinausgehen: Es war noch niemand da, um nachzusehen. So groß wie das andere, denn es wird dagegen getauscht. */
-export function fragezeichen(k: Bastler, x: number, y: number, z: number, dreh: number, g = 1.5): void {
-  k.bei(lage(x, y, z, dreh), () => {
-    k.quader(0.86 * g, 0.62 * g, 0.06, { farbe: FARBE.senf, muster: 'stift', linie: 1.3, licht: [0.25, 0.3] });
-    for (const s of [1, -1]) k.bei(lage(0, 0.31 * g, s * 0.036, s > 0 ? 0 : Math.PI), () => {
-      k.zug(([[-0.12, 0.09], [-0.08, 0.18], [0.02, 0.21], [0.12, 0.16], [0.12, 0.06], [0.01, -0.02], [0.01, -0.09]] as P2[]).map(([a, b]): P2 => [a * g, b * g]), FARBE.tinte, 9);
-      k.zug([[0.01 * g, -0.18 * g], [0.01 * g, -0.2 * g]], FARBE.tinte, 11);
-    });
-  });
-}
 /** Der farbige Rand um die Tafel mit dem Werkzeug. */
 export function tafelrahmen(k: Bastler, x: number, y: number, z: number, dreh: number, farbe: string): void {
   k.bei(lage(x, y, z, dreh), () => k.bei(lage(0, -0.6, -0.055), () => k.quader(1.54, 1.2, 0.04, { farbe, muster: 'stift', linie: 1.3, licht: [0.25, 0.3] })));

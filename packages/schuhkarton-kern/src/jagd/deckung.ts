@@ -8,25 +8,28 @@
  * - Hinter dem Möbel heißt: Es steht zwischen Hand und Figur, ist höher als sie, und sie steht dicht dahinter (DECKUNG.dicht). Mitten im Zimmer deckt nichts,
  *   dort sieht das Alien von oben über alles hinweg. Über Fernsehbank und Kommode schwebt die Hand; von dort schaut sie auf beiden Seiten hinunter.
  * - Im Kleiderschrank ist es dunkel und hängt voller Mäntel: Dort sieht sie nur, was dicht unter ihr ist, und kommt nur langsam voran (bremst in arena.ts).
+ * - Unter dem Raumschiff ist es wie im Schrank, nur ohne Mäntel: Die Hand langt zwischen den Beinen hindurch und sieht dort, was dicht bei ihr ist.
  *
  * Gefragt wird allein nach Orten. Was daraus folgt, steht in sicht.ts; die Bots und das Gerät lesen dieselbe Regel.
  */
-import { HANDHOCH, INNEN, MAUER, MOEBEL, SCHRANK, imSchrank, trifft, type MoebelArt } from './arena.js';
+import { HANDHOCH, INNEN, MAUER, MOEBEL, RAUMSCHIFF, SCHRANK, imSchrank, trifft, unterRaumschiff, type MoebelArt } from './arena.js';
 import { HINDERNISSE, drinnen } from './grund.js';
 import type { Punkt, Rechteck } from './typen.js';
 import { DECKUNG, MENSCH } from './werte.js';
 
-const DECKEND: ReadonlySet<MoebelArt> = new Set(['fernsehbank', 'fernseher', 'kuehlschrank', 'riesenregal', 'kommode']);
+const DECKEND: ReadonlySet<MoebelArt> = new Set(['fernsehbank', 'fernseher', 'kuehlschrank', 'riesenregal', 'kommode', 'vorratsschrank', 'gewitterglas', 'roboter']);
 interface Kasten { x0: number; x1: number; z0: number; z1: number; y: number }
 /** Alles, wohinter man sich stellen kann. Der Kleiderschrank zählt als ein Klotz, seine Wände einzeln hätten am Spalt eine Lücke. */
 export const DECKMOEBEL: readonly Kasten[] = [
   ...MOEBEL.filter((m) => DECKEND.has(m.art)).map((m) => ({ x0: m.x - m.b / 2, x1: m.x + m.b / 2, z0: m.z - m.t / 2, z1: m.z + m.t / 2, y: m.y })),
   { x0: SCHRANK.x0, x1: SCHRANK.x1, z0: SCHRANK.z0, z1: SCHRANK.z1, y: SCHRANK.hoehe },
+  // Das Raumschiff: Wer darin hinter dem Rand steht, den sieht die Hand erst von oben.
+  { x0: RAUMSCHIFF.x - RAUMSCHIFF.radius, x1: RAUMSCHIFF.x + RAUMSCHIFF.radius, z0: RAUMSCHIFF.z - RAUMSCHIFF.radius, z1: RAUMSCHIFF.z + RAUMSCHIFF.radius, y: RAUMSCHIFF.rand.hoehe },
 ];
 /** Die Stämme. Sie zählen als Viereck, das ist für den Schatten dahinter genau genug. */
 export const STAEMME: readonly Kasten[] = HINDERNISSE.filter((h) => h.art === 'baum').map((h) => ({ x0: h.x - h.b / 2, x1: h.x + h.b / 2, z0: h.z - h.t / 2, z1: h.z + h.t / 2, y: h.y }));
 /** Wohin ein Möbel seine Rückseite kehrt. */
-const RUECKEN: readonly (readonly [MoebelArt, 'x' | 'z', -1 | 1])[] = [['fernsehbank', 'z', 1], ['kuehlschrank', 'z', -1], ['riesenregal', 'z', -1], ['kommode', 'x', 1]];
+const RUECKEN: readonly (readonly [MoebelArt, 'x' | 'z', -1 | 1])[] = [['fernsehbank', 'z', 1], ['kuehlschrank', 'z', -1], ['riesenregal', 'z', -1], ['kommode', 'x', 1], ['vorratsschrank', 'z', 1]];
 /** Die Gänge zwischen einem hohen Möbel und der Wand dahinter. An beiden Enden sind sie offen: Dort schaut und langt die Hand hinein. */
 export const GAENGE: readonly Rechteck[] = [
   ...RUECKEN.map(([art, achse, seite]): Rechteck => {
@@ -45,5 +48,5 @@ export function gedeckt(hand: Punkt, p: Punkt & { y?: number }): boolean {
   const y = p.y ?? 0;
   if (y < 0 || Math.hypot(p.x - hand.x, p.z - hand.z) <= DECKUNG.nah) return false;
   // Durch die Hauswand deckt nichts: Wer draußen an ihr entlangläuft, stünde sonst hinter dem Regal im Zimmer.
-  return imSchrank(p) || (drinnen(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
+  return imSchrank(p) || unterRaumschiff(p) || (drinnen(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
 }

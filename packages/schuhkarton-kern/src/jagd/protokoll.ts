@@ -2,7 +2,8 @@
  * Was über die Leitung /ws/schuhkarton geht. Der Server glaubt dem Gerät nichts außer dem Knopfdruck: `leseAktion` prüft jede
  * Aktion auf Form und Wertebereich, `rolleVon` sagt, wer sie auslösen darf.
  */
-import { GRUND, klemme } from './arena.js';
+import { klemme } from './arena.js';
+import { aufsGelaende } from './grund.js';
 import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
 import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SkinId, SpielZug } from './typen.js';
@@ -26,9 +27,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * mehr, und durch die Wände führen Rohre, 23 Sabotagen laufen als Maschinen ab: Laser, Dominosteine, Aufziehauto, 24 zum Knacken gibt es
  * Trennen, Entwirren und die Welle, und wer geschleudert wurde, tippt sich auf die Beine, 25 der gegrabene Ausgang mit der Schaufel, und im
  * Garten stehen Bäume und Sträucher, 26 bis zu acht Plätze und ab sechs davon zwei Aliens,
- * 27 der Flitzer, 28 die Dominosteine locken das Alien an, statt etwas kaputt zu machen.
+ * 27 der Flitzer, 28 die Dominosteine locken das Alien an, statt etwas kaputt zu machen, 29 die Garage mit dem Raumschiff, seinem Motor, dem
+ * vernagelten Loch, der Rutsche und dem Dach zum Aufklappen.
  */
-export const PROTOKOLL = 28;
+export const PROTOKOLL = 29;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -139,6 +141,7 @@ function leseZug(roh: unknown): SpielZug | null {
     case 'lampe': return stelle(z.nr, SPIEL.lampe.drittel.length) && anteil(z.lang) && anteil(z.kurz) ? { spiel: 'lampe', nr: z.nr, lang: z.lang, kurz: z.kurz } : null;
     case 'schalter': return stelle(z.nr, SPIEL.schalter.anzahl) ? { spiel: 'schalter', nr: z.nr } : null;
     case 'fernseher': return { spiel: 'fernseher' };
+    case 'motor': return stelle(z.stecker, SPIEL.motor.stecker) && zahl(z.um) ? { spiel: 'motor', stecker: z.stecker, um: z.um } : null;
     default: return null;
   }
 }
@@ -192,7 +195,7 @@ export function leseAktion(roh: unknown): Aktion | null {
     case 'hand':
     case 'greifen':
       if (!zahl(n.x) || !zahl(n.z)) return null;
-      return { art: n.art, x: klemme(n.x, GRUND.x0, GRUND.x1), z: klemme(n.z, GRUND.z0, GRUND.z1) };
+      return { art: n.art, ...aufsGelaende({ x: n.x, z: n.z }) };
     case 'schlag': return { art: 'schlag' };
     case 'werfen': return { art: 'werfen' };
     case 'horchen': return { art: 'horchen' };

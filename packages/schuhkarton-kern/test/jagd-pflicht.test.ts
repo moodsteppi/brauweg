@@ -155,7 +155,8 @@ test('der Weg: kurz hinhocken, das Spiel, heil, umdrehen, und die Hand ist dort,
   }
 });
 
-test('schafft es das Spiel nicht, ist es nach 15 s wieder da, und die Panne ist es auch noch', () => {
+test('wird es mit dem Spiel nicht fertig, gilt es nach 12 s als geschafft: Die Panne ist behoben, aber schnell war es nicht', () => {
+  assert.equal(WEG.hoechstens, 12);
   const r = mitPanne('fliege');
   repariere(r, 'fliege');
   bis(r, () => stufe(r) === 'weg');
@@ -163,9 +164,8 @@ test('schafft es das Spiel nicht, ist es nach 15 s wieder da, und die Panne ist 
   bis(r, () => stufe(r) === 'kommt');
   nah(r.welt.zeit - ab, WEG.hoechstens);
   bis(r, () => stufe(r) === null);
-  assert.ok(r.welt.pannen.some((p) => p.spiel === 'fliege'));
-  assert.deepEqual(gemeldet(r, 'behoben'), []);
-  assert.ok(repariere(r, 'fliege'), 'und gleich noch einmal');
+  assert.deepEqual(r.welt.pannen, []);
+  assert.deepEqual([gemeldet(r, 'behoben').map((e) => e.spiel), gemeldet(r, 'spielFertig').at(-1)!.schnell], [['fliege'], false]);
 });
 
 test('auch nach dem Reparieren eines Streichs hat es so lange Ruhe wie nach einer eigenen Panne', () => {
@@ -288,12 +288,12 @@ test('nach 15 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor
     nah(m.weg, weg, `fertig nach ${nach}, ${erstes ? 'beim Anpfiff' : 'später'}:`);
     assert.deepEqual([m.schnell, m.horcht], [schnell, schnell[0] ?? false], 'War es schnell, darf es sofort horchen.');
   };
-  fertig(null, false, WEG.hoechstens, []);
+  fertig(null, false, WEG.hoechstens, [false]);
   fertig(2, false, WEG.mindestens, [true]);
   fertig(7.95, false, 8, [true]);
   fertig(8, false, 8.05, [false]);
-  fertig(12, false, 12.05, [false]);
-  fertig(null, true, WEG.vorsprungHoechstens, []);
+  fertig(11, false, 11.05, [false]);
+  fertig(null, true, WEG.vorsprungHoechstens, [false]);
   fertig(2, true, WEG.vorsprung, [true]);
   fertig(11, true, 11.05, [false]);
 });
@@ -362,12 +362,12 @@ test('während es weg ist, steht in seiner Sicht nichts aus dem Haus; die Gegenp
   const da = r.welt.zeit;
   assert.ok(wegTakte > 250);
   assert.deepEqual([...gefunden].sort(), [...VERRAETER].sort(), 'ohne die Sperre stünde all das darin');
-  // Wieder da: Es sieht das Haus, aber nichts, was in der Zwischenzeit geschah, kommt nach.
+  // Wieder da: Es sieht das Haus, aber nichts, was in der Zwischenzeit geschah, kommt nach. Dass die Zeit um ist und die Panne damit behoben, weiß es selbst.
   r.welt.pannen = [];
   handUeber(r, { x: 25, z: 9 });
   const danach = r.sichtFuer(0, 0);
   assert.ok(danach.menschen.length > 0);
-  for (const e of danach.ereignisse) if (e.um > geht && e.um < da) assert.ok(e.art.startsWith('alien') || e.art.startsWith('spiel') || e.art === 'panne', `${e.art} kommt nach`);
+  for (const e of danach.ereignisse) if (e.um > geht && e.um < da) assert.ok(e.art.startsWith('alien') || e.art.startsWith('spiel') || ['panne', 'behoben'].includes(e.art), `${e.art} kommt nach`);
 });
 
 test('zwei Runden, in denen die Menschen Verschiedenes tun: Das Alien bekommt, solange es weg ist, Zeichen für Zeichen dasselbe', () => {

@@ -10,7 +10,7 @@ import { ABLAGEN, DURCHGAENGE, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KART
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { alleSchluessel, istVersorgt, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, freigeschaltet, istVersorgt, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SkinId, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DURCHGANG, KANTE, KARTONWERTE, ROHRWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -122,6 +122,8 @@ export interface Lage {
   alien: AlienLage | null;
   /** Nur für Menschen, die nicht mehr mitspielen, solange die Runde läuft. */
   zuschauen: ZuschauLage | null;
+  /** Man sieht gerade, wie man im Glas landet oder flieht. */
+  ueberspringbar: boolean;
 }
 
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ nr: d.nr, ort: d.a }));
@@ -139,9 +141,9 @@ const UM_DIE_ECKE = 1;
 function ausDemRohr(f: Punkt, orte: readonly Punkt[]): Wegstueck | null {
   let bestes: Wegstueck | null = null;
   for (const [nr, l] of ROHRLOECHER.entries()) {
-    const danach = weiter(rohrDavor(l), orte);
+    const drin = rohrweg(f, nr), danach = drin.laenge < Infinity ? weiter(rohrDavor(l), orte) : null;
     if (!danach) continue;
-    const drin = rohrweg(f, nr), laenge = drin.laenge / ROHRWERTE.schnell + danach.laenge;
+    const laenge = drin.laenge / ROHRWERTE.schnell + danach.laenge;
     if (!bestes || laenge < bestes.laenge) bestes = { weg: [...drin.weg.slice(drin.weg.length > 1 && weitZu(f, drin.weg[0]!) < UM_DIE_ECKE ? 1 : 0), ...danach.weg], laenge };
   }
   return bestes;
@@ -202,7 +204,7 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), vorKaestchen);
   const wege = (passt: (d: DurchgangSicht) => boolean): Punkt[] => AUSGAENGE.filter((d) => passt(sicht.durchgaenge[d.nr]!)).map((d) => d.ort);
   const inFarbe = (z: Ziel | null, ende: Punkt | undefined): Ziel | null => z && { ...z, farbe: sicht.durchgaenge[AUSGAENGE.find((d) => d.ort === ende)!.nr]!.farbe };
-  const offen = wege((d) => d.zustand === 'offen'), bereit = offen.length ? offen : wege((d) => d.zustand === 'verriegelt' && istVersorgt(d, sicht.werkzeuge));
+  const offen = wege((d) => d.zustand === 'offen'), bereit = offen.length ? offen : wege((d) => freigeschaltet(d, sicht.werkzeuge));
   if (bereit.length) { const weg = hin(bereit); return inFarbe(ziel('ausgang', weg, nah), weg?.weg.at(-1)); }
   const liegen = sicht.werkzeuge.filter((w) => !w.da && ablage(w) >= 0);
   if (liegen.length) {
@@ -224,7 +226,7 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
 }
 
 /**
- * Jeder Ausgang, durch den man hinauskann, soweit man es weiß, und jedes Werkzeug, das man liegen sah. Im Schuhkarton stehen dafür die beiden Wege aus ihm heraus da. Ist jemand im Garten, zählen für ihn und
+ * Für Menschen jeder Ausgang, den sie freigeschaltet haben, und jedes Werkzeug, das sie liegen sahen; für das Alien jeder, durch den man hinauskann. Im Schuhkarton stehen dafür die beiden Wege aus ihm heraus da. Ist jemand im Garten, zählen für ihn und
  * für das Alien nur noch die Tore. Wohin der Wegpunkt schon führt, zeigt kein zweiter Pfeil.
  */
 function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Ausweg[] {
@@ -247,7 +249,8 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
   const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort: dort }): Ausweg[] => {
     const ort = zeigbar(dort);
     const d = sicht.durchgaenge[nr];
-    return d?.zustand === 'offen' || d?.zustand === 'verriegelt' ? [{ art: 'ausgang', nr, ort, farbe: d.farbe, offen: d.zustand === 'offen', zu: d.zustand !== 'offen' && ((ohneSchluessel && d.auf < d.riegel) || !istVersorgt(d, sicht.werkzeuge)) }] : [];
+    if (!d || !(sicht.ich.rolle === 'mensch' ? freigeschaltet(d, sicht.werkzeuge) : d.zustand === 'offen' || d.zustand === 'verriegelt')) return [];
+    return [{ art: 'ausgang', nr, ort, farbe: d.farbe, offen: d.zustand === 'offen', zu: d.zustand !== 'offen' && ((ohneSchluessel && d.auf < d.riegel) || !istVersorgt(d, sicht.werkzeuge)) }];
   }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art, farbe: w.farbe }))];
   return alle.filter((a) => !dort || a.ort.x !== dort.x || a.ort.z !== dort.z);
 }
@@ -320,6 +323,7 @@ export function lageAus(sicht: Sicht, seit: Seit, blick: Blick = { gier: Math.PI
     mensch,
     // Oben im Bild ist beim Alien immer hinten im Haus.
     alien: istAlien ? { ...alienLage(sicht, seit, blick.uebersicht), hinein: sicht.alien.traegt !== null && blick.hinein === true, ziel: uebung && uebungsziel(uebung, sicht.alien.hand, Math.PI) } : null,
+    ueberspringbar: mensch !== null && !mensch.drin && (blick.zuschauer?.filmt ?? false),
     zuschauen: schaut ? { art, filmt, ziel: art === 'folgen' ? gefolgt : null, aliens: 1 + sicht.weitere.length, da: sicht.menschen.map(({ id }) => ({ id, skin: skinVon(sicht.sitze, id) })) } : null,
   };
 }

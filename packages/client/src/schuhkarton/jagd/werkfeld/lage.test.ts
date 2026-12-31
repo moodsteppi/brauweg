@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { BODEN, FEST, MOEBEL, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BODEN, FEST, MOEBEL, RAUMSCHIFF, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { imBlick } from '../anflug';
+import { insBild, tiefe } from '../ebene';
 import { durchblick, endlage, istHoch, QUERFELD, werklage, zurWelt, type Ort } from './lage';
 
 const SPIELE = Object.keys(STATIONEN) as SpielArt[];
@@ -51,13 +53,28 @@ describe('Das Werkfeld', () => {
     for (const spiel of SPIELE) for (const hoch of [true, false]) {
       const l = werklage(spiel, hoch);
       for (const o of stellen(spiel, hoch)) {
-        const w = zurWelt(l, o);
+        // In den Höhen des Kerns: Die Garage liegt im Bild tiefer.
+        const w = zurWelt(l, o); w.y += tiefe(l.mitte);
         // Was dort unter der Arbeitsplatte, in der Fernsehbank oder unter dem Boden läge, benutzt kein Spiel.
         if (w.y < (unter[spiel] ?? -1)) continue;
         const drin = FEST.find((f) => f.id !== BODEN.id && f !== ersetzt && Math.abs(w.x - f.x) < f.b / 2 && Math.abs(w.z - f.z) < f.t / 2 && w.y < f.y - 0.05 && w.y > f.y - f.dicke);
         expect(w.y, `${spiel} ${hoch}`).toBeGreaterThan(0);
         expect(drin && `${spiel} ${hoch ? 'hoch' : 'quer'} ${o.x},${o.y} in ${drin.id}`).toBeUndefined();
       }
+    }
+  });
+
+  it('beim Motor liegt es im Bild so tief wie die ganze Garage, und dort steht auch die Kamera', () => {
+    const m = STATIONEN.motor;
+    for (const [b, h] of MASSE) {
+      const l = werklage('motor', istHoch(b / h)), k = endlage('motor', b / h);
+      expect(insBild({ x: m.x, y: 0, z: m.z }).y).toBe(-GARAGENTIEFE);
+      expect(Math.hypot(l.mitte.x - m.x, l.mitte.z - m.z)).toBeLessThan(4);
+      // Vor der offenen Platte, nicht in der Luft darüber.
+      expect(l.mitte.y).toBeGreaterThan(RAUMSCHIFF.unten - GARAGENTIEFE);
+      expect(l.mitte.y).toBeLessThan(RAUMSCHIFF.rand.hoehe - GARAGENTIEFE);
+      expect(k.ort.y).toBeGreaterThan(l.mitte.y);
+      expect(k.ort.y).toBeLessThan(l.mitte.y + 4);
     }
   });
 

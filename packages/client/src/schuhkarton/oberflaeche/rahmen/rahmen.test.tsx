@@ -204,6 +204,12 @@ it('Titelbild: die Datei für die Startseite ist dieselbe Zeichnung wie im Code,
   expect(datei).not.toMatch(/<text|<image/);
 });
 
+it('Titelbild im Eingang: freistehend, für Vorleser unsichtbar und ohne Text', () => {
+  const insel = renderToStaticMarkup(<Titelbild insel />);
+  expect(insel).toMatch(/^<svg [^>]*class="sk-bild" aria-hidden="true"/);
+  expect(insel).not.toMatch(/<text|<image|<title|<rect width="800"/);
+});
+
 it('Startseite: der Eintrag steht nur da, wo Schuhkarton im Umfang ist', () => {
   const eintrag = () => heimspiele(null, false).find((m) => m.spiel === 'schuhkarton');
   try {

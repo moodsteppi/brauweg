@@ -10,7 +10,7 @@ export const ZIEL: Record<Stufe, number> = { leise: -31, mittel: -26, laut: -21,
 /** Musik zählt im Mittel über ihr ganzes Stück. */
 export const ZIEL_MUSIK: Record<Musikstufe, number> = {
   ruhig: -31, jagd: -27, endspurt: -24, frei: -27, bett_kessel: -30, bett_fliege: -30, bett_suppe: -30, bett_kabel: -30, bett_socken: -30,
-  bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30,
+  bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30, bett_motor: -30,
 };
 /** Kein einzelner Klang geht mit seiner Spitze darüber (dBFS), damit der Begrenzer bei ihm ruht. */
 export const SPITZE_HOECHSTENS = -3.5;
@@ -92,8 +92,11 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   panne_lampe: -14.9,
   panne_schalter: -8.9,
   panne_fernseher: -19.1,
+  panne_motor: -11.3,
   kessel_pfeift: -32.1,
   fernseher_laeuft: -21.1,
+  motor_laeuft: -19.5,
+  dach_faehrt: -26.5,
   flitzer_faehrt: -20.2,
   behoben: -15.4,
   alien_geht: -18.3,
@@ -149,6 +152,9 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   strom_knistert: -7.5,
   knopf_klackt: -7.1,
   fernseher_an: -13.8,
+  seil_ratscht: -7.6,
+  motor_hustet: -8.5,
+  motor_an: -8.1,
   glas_rein: -12.7,
   deckel_schraubt: -14.3,
   glas_klopft: -9.8,
@@ -259,6 +265,9 @@ export const ECHT_DB: Partial<Record<Klangname, number>> = {
   strom_knistert: -6.2,
   knopf_klackt: -7.6,
   fernseher_an: -11.9,
+  seil_ratscht: -7.6,
+  motor_hustet: -8.8,
+  motor_an: -7.3,
   glas_rein: -10.4,
   deckel_schraubt: -12.1,
   glas_klopft: -7.3,
@@ -281,4 +290,5 @@ export const MUSIK_DB: Partial<Record<Musikstufe, number>> = {
   bett_lampe: -16.4,
   bett_schalter: -10.5,
   bett_fernseher: -10.7,
+  bett_motor: -12.9,
 };

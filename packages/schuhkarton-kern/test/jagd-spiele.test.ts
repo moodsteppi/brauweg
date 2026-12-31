@@ -13,8 +13,8 @@ import { SPIELE, bis, eigen, gleich, richtigerZug, rundeMit, spieler, stufe, tak
 
 const sende = (r: Runde, zug: SpielZug, nr = r.welt.alien.pflicht!.nr + 1): boolean => r.handeln(0, { art: 'spiel', nr, zug });
 const sekunden = (r: Runde, s: number): void => takte(r, Math.round(s / DT));
-/** Was es dem Alien zu seinen Zügen sagte. `ab`: nur, was danach kam. */
-const zuege = (r: Runde, ab = 0): (boolean | string)[] => r.sichtFuer(0).ereignisse.flatMap((e): (boolean | string)[] => (e.um < ab ? [] : e.art === 'spielZug' ? [e.gut] : e.art === 'spielFertig' ? ['fertig'] : []));
+/** Was es dem Alien zu seinen Zügen sagte. `ab`: nur, was danach kam. Sonst seit dieser Aufgabe: Die erste der Runde ist nach WEG.hoechstens von selbst geschafft und sagt das auch. */
+const zuege = (r: Runde, ab = eigen(r)?.seit ?? 0): (boolean | string)[] => r.sichtFuer(0).ereignisse.flatMap((e): (boolean | string)[] => (e.um < ab ? [] : e.art === 'spielZug' ? [e.gut] : e.art === 'spielFertig' ? ['fertig'] : []));
 
 // Am Fernseher gibt es nichts zu knobeln (jagd-fernseher.test.ts).
 for (const art of SPIELE.filter((s) => s !== 'fernseher')) {

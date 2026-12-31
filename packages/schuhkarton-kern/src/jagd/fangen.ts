@@ -21,7 +21,8 @@
  * Meldet: entwischt (mit Grund), imKarton, behalten, geschleudert, geworfen. Zahlen: TRAGEN, WURF, KNACKEN.leitung, KARTONWERTE.leben, JE_ZAHL. Orte: KARTONMITTE.
  */
 import { laesstLos, pause } from './alien-hand.js';
-import { GRUND, INNEN, KARTON, KARTONMITTE, PAPPE, bisKarton, drinnen, freieSicht, imKarton, inWand, istFrei, klemme } from './arena.js';
+import { GARAGE, GRUND, INNEN, KARTON, KARTONMITTE, PAPPE, bisKarton, freieSicht, imKarton, inWand, istFrei, klemme } from './arena.js';
+import { bereichBei } from './grund.js';
 import { fallenLassen, rappleAuf } from './bewegung.js';
 import { abwurfplatz, schickeLos } from './flitzer.js';
 import { neuerWeg } from './karton.js';
@@ -38,20 +39,20 @@ type Grund = Extract<EreignisInhalt, { art: 'entwischt' }>['grund'];
 const EPS = 1e-9;
 
 /**
- * Die nächste Stelle auf dieser Höhe, an der eine Figur fällt, ohne in etwas zu stecken, in Ringen um `ort`, zuerst zur Mitte des Hauses hin.
- * Nie auf der anderen Seite der Außenwand. `fest`: woran man gerade stößt.
+ * Die nächste Stelle auf dieser Höhe, an der eine Figur fällt, ohne in etwas zu stecken, in Ringen um `ort`, zuerst zur Mitte des Hauses hin, in der Garage zu ihrer.
+ * Nie auf der anderen Seite der Außenwand oder der Wand zur Garage. `fest`: woran man gerade stößt.
  */
 export function freieStelle(fest: readonly Flaeche[], ort: Punkt3, r: number = MENSCH.radius): Punkt3 {
-  const im = drinnen(ort), rand = im ? INNEN : GRUND;
+  const wo = bereichBei(ort), rand = { haus: INNEN, garage: GARAGE, garten: GRUND }[wo], mitte = wo === 'garage' ? GARAGE : INNEN;
   const x = klemme(ort.x, rand.x0 + r, rand.x1 - r), z = klemme(ort.z, rand.z0 + r, rand.z1 - r);
-  const vorn = Math.atan2((INNEN.x0 + INNEN.x1) / 2 - x, (INNEN.z0 + INNEN.z1) / 2 - z);
+  const vorn = Math.atan2((mitte.x0 + mitte.x1) / 2 - x, (mitte.z0 + mitte.z1) / 2 - z);
   for (let weit = 0; weit <= rand.x1 - rand.x0; weit += r) {
     // So viele Figuren passen nebeneinander auf den Ring.
     const plaetze = weit > r ? Math.floor(Math.PI / Math.asin(r / weit)) : 1;
     for (let i = 0; i < plaetze; i++) {
       const seite = i % 2 ? (i + 1) / 2 : -i / 2, winkel = vorn + (seite * 2 * Math.PI) / plaetze;
       const p = { x: x + Math.sin(winkel) * weit, y: ort.y, z: z + Math.cos(winkel) * weit };
-      if (drinnen(p) === im && istFrei(p.x, p.y, p.z, fest, r)) return p;
+      if (bereichBei(p) === wo && istFrei(p.x, p.y, p.z, fest, r)) return p;
     }
   }
   return { x, y: ort.y, z };

@@ -48,7 +48,7 @@ test('anmachen kann ihn nur, wer auf der Bank steht, vor dem Knopf', () => {
 
 test('läuft er, hört das Alien immer wieder, aus welcher Richtung, und sonst nichts; wer nah dran ist, weiß es ohnehin', () => {
   const r = an(), { alien } = r.welt, laerm = (): number[] => gemeldet(r, 'laerm').map((e) => e.richtung), richtung = grobeRichtung(alien.hand, TV, 0);
-  takte(r, 4 * KRACH.fernseher.alle * TAKT);
+  takte(r, 4 * KRACH.droehnt.alle * TAKT);
   assert.ok(laerm().length >= 4, `${laerm()}`);
   assert.deepEqual([...new Set(laerm())], [richtung]);
   // Jemand tritt auf die Ente: Er ist laut, aber das geht im Getöse unter.
@@ -62,7 +62,7 @@ test('läuft er, hört das Alien immer wieder, aus welcher Richtung, und sonst n
   assert.equal(r.handeln(0, { art: 'horchen' }), false);
   handUeber(r, STATIONEN.fernseher);
   const nah = laerm().length;
-  takte(r, 3 * KRACH.fernseher.alle * TAKT);
+  takte(r, 3 * KRACH.droehnt.alle * TAKT);
   assert.equal(laerm().length, nah);
 });
 
@@ -72,7 +72,7 @@ test('ein Druck auf den Ausknopf, und es ist still: Das Alien ist gleich wieder 
   assert.deepEqual([laeuft(r), r.welt.streiche.length], [false, 0], 'als wäre nichts gewesen');
   assert.equal(gemeldet(r, 'spielFertig').at(-1)!.schnell, false);
   const still = gemeldet(r, 'laerm').length;
-  takte(r, 3 * KRACH.fernseher.alle * TAKT);
+  takte(r, 3 * KRACH.droehnt.alle * TAKT);
   assert.equal(gemeldet(r, 'laerm').length, still);
 });
 
@@ -98,5 +98,5 @@ test('er geht wieder an, aber mit Ruhe dazwischen und nicht öfter als vorgesehe
   }
   assert.deepEqual([geht(r), vorbei(r)], [false, true]);
   r.welt.pannen = [];
-  assert.deepEqual(streicheAus(r.sichtFuer(1)).map((s) => s.vorbei), [false, false, false, true]);
+  assert.deepEqual(streicheAus(r.sichtFuer(1)).map((s) => s.vorbei), [false, false, false, true, false]);
 });

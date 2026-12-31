@@ -8,14 +8,19 @@
  *   gefährlichsten Augenblick noch einen Druck. Der Weg aus dem Schuhkarton steht offen (karton.ts), und dort oben braucht es gar keinen Druck: Wer hineinläuft, ist
  *   unterwegs. Nur an der Leiter wird gedrückt, denn sie hält einen lange fest, und daran vorbei will man auch.
  *   Wer im Sprung über einem Loch im Boden herunterkommt, fällt ebenso ohne Druck hinein; das rechnet bewegung.ts, damit das Gerät es im selben Takt zeigt.
- * Schreibt: durchgaenge (zustand, knackt, drin, farbe), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, angesetzt, ausgangOffen. Den Ausbruch meldet runde.ts, wenn
+ *   Legt das Alien etwas Schweres auf ein Loch im Boden (dinge.ts), ist es zu. Von unten stemmt man es weg: ein Knackspiel, dann fliegt das Ding beiseite. Das kracht so, dass
+ *   jedes Alien die Stelle erfährt, nicht nur die Richtung. Hinauf geht es danach nicht von selbst: Manchmal will man gerade nicht dort sein, wo es gekracht hat.
+ * Schreibt: durchgaenge (zustand, knackt, drin, farbe), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, angesetzt, ausgangOffen, aufgestemmt. Den Ausbruch meldet runde.ts, wenn
  *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
  * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, jeder bekommt eine Farbe, der Rest ist vernagelt. Die Grabung nimmt daran nicht teil, sie geht immer und hat ihre eigene Farbe. Bodenbretter sind immer offen.
+ *   Vor dem Loch zur Garage hängen jede Runde Bretter; sie gehen von beiden Seiten ab, ohne Schlüssel und Werkzeug (DURCHGANG.bretter).
  */
-import { DURCHGAENGE, GRABUNG, gangDauer, imKarton } from './arena.js';
+import { DURCHGAENGE, GRABUNG, deckelAuf, gangDauer, imKarton } from './arena.js';
 import { beginneGang, wirdGefuehrt } from './bewegung.js';
+import { fliege } from './dinge.js';
 import { gehtHindurch, kannAnsetzen, kannKnacken, laeuftHinein, vorDurchgang } from './tun.js';
 import type { Aktion, Ausgangfarbe, Kontext, Mensch, RegelteilFabrik, Teilsicht } from './typen.js';
+import { LOECHER } from './tunnel.js';
 import { menschAnSitz } from './welt.js';
 import { DURCHGANG, MENSCH } from './werte.js';
 
@@ -37,6 +42,21 @@ export const durchgang: RegelteilFabrik = () => {
     if (DURCHGAENGE[nr]!.karton) f.unangreifbarBis = k.welt.zeit + gangDauer(DURCHGAENGE[nr]!) + MENSCH.unangreifbar;
   }
 
+  /** Liegt etwas darauf, ist ein Loch zu, und zwar jedes Mal wieder ganz; nimmt es jemand weg, ist es offen. */
+  function deckel({ welt }: Kontext): void {
+    for (const nr of LOECHER.keys()) {
+      const s = welt.durchgaenge[nr]!, zu = deckelAuf(nr, welt.dinge) !== null;
+      if (zu && s.zustand === 'offen') Object.assign(s, { zustand: 'verriegelt', riegel: DURCHGANG.deckel, auf: 0, fortschritt: 0, drin: true });
+      else if (!zu && s.zustand === 'verriegelt') Object.assign(s, { zustand: 'offen', fortschritt: 1 });
+    }
+  }
+  function stemmeWeg(k: Kontext, nr: number, wer: readonly Mensch[]): void {
+    const { a } = DURCHGAENGE[nr]!, d = deckelAuf(nr, k.welt.dinge);
+    if (d) fliege(k, d.nr);
+    for (const f of wer) { f.tutAn = null; f.knack = null; f.zustand = 'steht'; }
+    k.melde({ art: 'aufgestemmt', mensch: wer[0]?.id ?? 0, durchgang: nr, ...a });
+  }
+
   return {
     name: 'durchgang',
     start(k: Kontext): void {
@@ -47,6 +67,7 @@ export const durchgang: RegelteilFabrik = () => {
     },
     schritt(k: Kontext, _dt: number): void {
       const { menschen, durchgaenge } = k.welt;
+      deckel(k);
       for (const s of durchgaenge) {
         const daran = menschen.filter((f) => f.tutAn?.art === 'ausgang' && f.tutAn.nr === s.nr);
         // Losgelaufen oder gepackt: Den Zustand hat dann schon jemand anders gesetzt.
@@ -59,8 +80,10 @@ export const durchgang: RegelteilFabrik = () => {
         s.zustand = 'offen';
         s.fortschritt = 1;
         s.knackt = [];
-        k.melde({ art: 'ausgangOffen', durchgang: s.nr, ...DURCHGAENGE[s.nr]!.a });
-        for (const f of knackt) gehe(k, f, s.nr, false);
+        const d = DURCHGAENGE[s.nr]!;
+        if (d.art === 'brett') { stemmeWeg(k, s.nr, knackt); continue; }
+        if (d.hinaus) k.melde({ art: 'ausgangOffen', durchgang: s.nr, ...d.a });
+        for (const f of knackt) gehe(k, f, s.nr, !d.hinaus && vorDurchgang(f)?.rueck === true);
       }
       // Fertig, abgelöst oder unterbrochen. Das gilt auch für die Kästchen; kasten.ts war schon dran.
       for (const f of menschen) if (f.zustand === 'knackt' && f.tutAn?.art !== 'ausgang' && f.tutAn?.art !== 'kasten') f.zustand = 'steht';

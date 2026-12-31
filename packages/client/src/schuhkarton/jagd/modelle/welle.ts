@@ -10,6 +10,7 @@ import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh, Shader
 import type { Welle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { BODEN_GLSL } from '../ebene';
 import { FARBE } from '../../modelle/stil-haus';
 
 export interface Wellenmodell { netz: Mesh; stelle(w: Welle | null, zeit: number): void; entsorgen(): void }
@@ -44,13 +45,14 @@ export function baueWelle(): Wellenmodell {
     uniforms: { uWeite: weite, uZeit: uhr, uFarbe: { value: new Color(FARBE.senf) }, uRot: { value: new Color('#e2572f') }, uHell: { value: new Color(FARBE.creme) }, uTinte: { value: new Color(FARBE.tinte) } },
     vertexShader: /* glsl */ `
       attribute vec4 aLage; uniform float uWeite[${VORWELLEN + 1}]; varying vec4 vLage; varying float vWinkel;
+      ${BODEN_GLSL}
       void main() {
         float weit = aLage.z < 0.5 ? uWeite[0] : uWeite[1], gross = aLage.z < 0.5 ? ${KLEIN} : 1.0;
         float r = max(0.0, weit - aLage.x * mix(gross, 1.0, 0.35));
         vWinkel = aLage.w;
         float hoch = aLage.y * ${HOCH.toFixed(1)} * gross;
         vLage = vec4((weit - r) / mix(gross, 1.0, 0.35), aLage.y, gross, weit);
-        gl_Position = weit > 0.05 && weit < ${HORCHEN.weite.toFixed(1)} ? projectionMatrix * modelViewMatrix * vec4(position.x * r, 0.07 + hoch, position.z * r, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+        gl_Position = weit > 0.05 && weit < ${HORCHEN.weite.toFixed(1)} ? projectionMatrix * modelViewMatrix * vec4(position.x * r, boden(modelMatrix[3].xz + position.xz * r) + 0.07 + hoch, position.z * r, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uFarbe; uniform vec3 uRot; uniform vec3 uHell; uniform vec3 uTinte; uniform float uZeit; varying vec4 vLage; varying float vWinkel;

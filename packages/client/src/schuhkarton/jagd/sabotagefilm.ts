@@ -3,15 +3,19 @@
  * dran. Bei den Dominosteinen zeigt er nur den Schubs und gleitet gleich zurück: Dort will man weg sein, bevor es kracht. Nur wer drückt, sieht ihn; für alle anderen läuft dasselbe im Haus ab, aber ihr Blick gehört ihnen.
  *
  * Dazu der allerletzte: Wer zum dritten Mal gefangen wird, sieht einmal zu, wie er ins Einmachglas fällt und der Deckel zugeht (GLASFILM). Danach schaut er frei zu.
+ * Und wer entkommt, sieht seine Flucht (FLUCHTFILM); wie die aussieht, steht in modelle/flucht/ablauf.ts.
  *
  * Nur Rechnen: kein three.js. Wo sie wann steht, sind Stützpunkte; dazwischen fährt sie weich und nie über einen hinaus, damit sie in keinem Möbel landet (sabotagefilm.test.ts).
  */
 import { MASCHINEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { insBild } from './ebene';
+import { weich, type Stelle, type Stuetze } from './filmweg';
 import { hochkant, kurz, type Kameralage } from './kamera';
+import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { AUTO, autoLage, DOMINO, FERNSEHER, LASER, LASERZEITEN, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, autoLage, DOMINO, FERNSEHER, LASER, LASERZEITEN, MOTOR, SEILZUG, zeiten } from './modelle/sabotage/ablauf';
 
 export const FILM = {
   /** Sekunden, in denen sie aus der Spielkamera heranfährt. */
@@ -20,15 +24,15 @@ export const FILM = {
   hochkant: 1.55,
 } as const;
 
-type Stelle = readonly [number, number, number];
-/** Wann, wo sie steht, wohin sie schaut und wie weit sie offen ist (Grad). */
-interface Stuetze { t: number; ort: Stelle; ziel: Stelle | ((t: number) => Stelle); offen: number }
-const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), DX = MASCHINEN.domino.x, { fernseher: TV } = MASCHINEN;
+const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), DX = MASCHINEN.domino.x, { fernseher: TV, motor: MO } = MASCHINEN;
 const dasAuto = (vor: number) => (t: number): Stelle => { const l = autoLage(t); return [l.x, l.y + 0.45, l.z - vor]; };
 
 /** Der Film zum Glas von Mensch `id` hat die Nummer `GLASFILM + id`. */
 export const GLASFILM = 10;
 export const GLASENDE = 4.6;
+/** Der Film zur Flucht durch Ausgang `nr` hat die Nummer `FLUCHTFILM + nr`. */
+export const FLUCHTFILM = 100;
+const fluchtfilm = ({ stuetzen, schnitte, steht, dauer }: Flucht): Film => ({ stuetzen, schnitte, dauer, schnitt: true, ruhig: steht.map((s, i) => [i === 0 ? 0 : schnitte[i - 1]!, s]) });
 /** Über die Bücher hinweg, die davor auf dem Tisch liegen. */
 const glasfilm = ({ x, y, z }: Punkt3): Film => ({
   stuetzen: [
@@ -40,6 +44,7 @@ const glasfilm = ({ x, y, z }: Punkt3): Film => ({
   ],
   ruhig: [[0, 2]],
   schnitt: true,
+  dauer: GLASENDE,
 });
 
 interface Film {
@@ -49,10 +54,15 @@ interface Film {
   heim?: number;
   /** Fängt mit einem Schnitt an: Sein Ort liegt ganz woanders im Haus, dorthin zu fahren ginge durch die Wände. */
   schnitt?: boolean;
+  /** Zu diesen Zeiten springt sie mitten im Film. Dazwischen zählen nur die Stützen dieser einen Einstellung. */
+  schnitte?: readonly number[];
+  /** Ohne das dauert er so lange wie die Sabotage dieser Nummer. */
+  dauer?: number;
 }
 /** Je Sabotage und je Glas. `ruhig`: Wer weniger Bewegung eingestellt hat, sieht nur diese stehenden Bilder, jedes ab seiner Zeit, mit einer Blende dazwischen. */
 const FILME: Readonly<Record<number, Film>> = {
   ...Object.fromEntries(GLAESER.map((id) => [GLASFILM + id, glasfilm(GLASPLATZ[id])])),
+  ...Object.fromEntries(Object.entries(FLUCHTEN).map(([nr, f]) => [FLUCHTFILM + Number(nr), fluchtfilm(f)])),
   [AUTO]: {
     stuetzen: [
       { t: 0, ort: [30.1, 1.5, 12.5], ziel: [31.8, 0.7, 11.1], offen: 50 },
@@ -100,19 +110,22 @@ const FILME: Readonly<Record<number, Film>> = {
     ],
     ruhig: [[0, 1], [ZF.trifft - 0.05, 3]],
   },
+  // Dicht am Griff, solange er zieht. Springt der Motor an, steigt sie zwischen den Rippen der Haube hinaus und schaut von draußen zu, wie die Motorplatte auffliegt.
+  [MOTOR]: {
+    stuetzen: [
+      { t: 0, ort: [52.0, 3.75, 57.9], ziel: [MO.x, 2.75, 56.1], offen: 50 },
+      { t: SEILZUG.ab[2], ort: [51.9, 3.5, 57.6], ziel: [MO.x, 2.8, 56.0], offen: 44 },
+      { t: ZM.los + 0.05, ort: [52.2, 4.1, 57.7], ziel: [MO.x, 2.9, 55.4], offen: 52 },
+      { t: ZM.los + 0.62, ort: [55.2, 4.9, 55.2], ziel: [MO.x + 1.2, 2.9, 54.0], offen: 58 },
+      { t: ZM.trifft + 0.75, ort: [55.9, 3.5, 50.6], ziel: [52.2, 3.0, 53.2], offen: 58 },
+      { t: ZM.ende, ort: [56.6, 4.2, 49.6], ziel: [51.6, 3.5, 54.0], offen: 60 },
+    ],
+    ruhig: [[0, 1], [ZM.trifft - 0.05, 5]],
+  },
 };
 
-/** Kubisch durch die Stützpunkte; die Steigung ist so begrenzt, dass sie zwischen zweien nie über deren Werte hinausschießt (Fritsch und Carlson). */
-function weich(zeit: readonly number[], wert: readonly number[], t: number): number {
-  const n = zeit.length - 1;
-  if (t <= zeit[0]!) return wert[0]!;
-  if (t >= zeit[n]!) return wert[n]!;
-  const i = zeit.findIndex((z) => z > t) - 1, steil = (j: number): number => (wert[j + 1]! - wert[j]!) / (zeit[j + 1]! - zeit[j]!);
-  const m = (j: number): number => { if (j === 0 || j === n) return 0; const a = steil(j - 1), b = steil(j); return a * b <= 0 ? 0 : (2 * a * b) / (a + b); };
-  const h = zeit[i + 1]! - zeit[i]!, u = (t - zeit[i]!) / h, u2 = u * u, u3 = u2 * u;
-  return (2 * u3 - 3 * u2 + 1) * wert[i]! + (u3 - 2 * u2 + u) * h * m(i) + (3 * u2 - 2 * u3) * wert[i + 1]! + (u3 - u2) * h * m(i + 1);
-}
-const punkt = ([x, y, z]: Stelle): Punkt3 => ({ x, y, z }), GRAD = Math.PI / 180;
+/** Die Stützpunkte stehen in den Höhen der Regeln. In der Garage liegt das Bild tiefer. */
+const punkt = ([x, y, z]: Stelle): Punkt3 => insBild({ x, y, z }), GRAD = Math.PI / 180;
 
 function lageAus(ort: Punkt3, ziel: Punkt3, offen: number, seiten: number): Kameralage {
   const x = ziel.x - ort.x, y = ziel.y - ort.y, z = ziel.z - ort.z, k = 1 + (FILM.hochkant - 1) * hochkant(seiten);
@@ -120,20 +133,20 @@ function lageAus(ort: Punkt3, ziel: Punkt3, offen: number, seiten: number): Kame
 }
 /** Wo die Filmkamera `t` Sekunden nach dem Druck steht. `ziel`: worauf sie schaut. */
 export function filmlage(nr: number, t: number, seiten: number, ruhig = false): Kameralage & { ziel: Punkt3 } {
-  const { stuetzen, ruhig: bilder } = FILME[nr]!, bei = (z: Stuetze['ziel']): Stelle => (typeof z === 'function' ? z(t) : z);
+  const { stuetzen: alle, ruhig: bilder, schnitte = [] } = FILME[nr]!, ab = schnitte.filter((s) => s <= t).at(-1) ?? 0, bis = schnitte.find((s) => s > t) ?? Infinity, stuetzen = ruhig ? alle : alle.filter((s) => s.t >= ab && s.t < bis), bei = (z: Stuetze['ziel']): Stelle => (typeof z === 'function' ? z(t) : z);
   if (ruhig) {
     const s = stuetzen[bilder.filter(([ab]) => ab <= t).at(-1)?.[1] ?? 0]!, ziel = punkt(typeof s.ziel === 'function' ? s.ziel(s.t) : s.ziel), ort = punkt(s.ort);
     return { ...lageAus(ort, ziel, s.offen, seiten), ziel };
   }
   const zeit = stuetzen.map((s) => s.t), durch = (w: (s: Stuetze) => number): number => weich(zeit, stuetzen.map(w), t);
-  const ort = { x: durch((s) => s.ort[0]), y: durch((s) => s.ort[1]), z: durch((s) => s.ort[2]) }, ziel = { x: durch((s) => bei(s.ziel)[0]), y: durch((s) => bei(s.ziel)[1]), z: durch((s) => bei(s.ziel)[2]) };
+  const ort = punkt([durch((s) => s.ort[0]), durch((s) => s.ort[1]), durch((s) => s.ort[2])]), ziel = punkt([durch((s) => bei(s.ziel)[0]), durch((s) => bei(s.ziel)[1]), durch((s) => bei(s.ziel)[2])]);
   return { ...lageAus(ort, ziel, durch((s) => s.offen), seiten), ziel };
 }
 /** Bei welchem stehenden Bild man ist: Wechselt es, wird überblendet. */
 const bildnummer = (nr: number, t: number): number => FILME[nr]!.ruhig.filter(([ab]) => ab <= t).length;
 
 /** Ist er vorbei? */
-const ende = (nr: number): number => (nr >= GLASFILM ? GLASENDE : zeiten(nr).ende);
+export const filmende = (nr: number): number => FILME[nr]?.dauer ?? zeiten(nr).ende;
 
 export interface Filmauftrag { nr: number; t: number }
 export interface Filmbild { lage: Kameralage; ziel: Punkt3 }
@@ -152,9 +165,11 @@ export class Sabotagefilm {
   constructor(/** Am Gerät ist weniger Bewegung eingestellt. */ private readonly ruhig = false) {}
 
   get an(): boolean { return this.laeuft !== null; }
+  /** Steht sie in einem Fluchtfilm, also weit weg vom Haus? */
+  get weitDraussen(): boolean { return this.laeuft !== null && this.laeuft.nr >= FLUCHTFILM; }
   abbrechen(): void { this.aus = this.laeuft?.nr ?? this.aus; }
   /** Zeigt er das? Nicht, wenn es vorbei oder weggedrückt ist. */
-  soll(a: Filmauftrag | null): a is Filmauftrag { return a !== null && a.nr !== this.aus && a.t < ende(a.nr); }
+  soll(a: Filmauftrag | null): a is Filmauftrag { return a !== null && a.nr !== this.aus && a.t < filmende(a.nr); }
   /** Springt die Ansicht im nächsten Bild? Dann braucht es vorher eines von der alten. */
   blendet(a: Filmauftrag | null): boolean {
     if (!this.soll(a)) return this.laeuft !== null;
@@ -167,7 +182,7 @@ export class Sabotagefilm {
     if (this.laeuft?.nr !== a.nr) this.laeuft = { nr: a.nr, von: zuletzt ?? spielkamera, war: 0 };
     this.laeuft!.war = bildnummer(a.nr, a.t);
     const l = filmlage(a.nr, a.t, seiten, this.ruhig), u = this.ruhig || FILME[a.nr]!.schnitt ? 1 : Math.min(1, a.t / FILM.hin), k = u * u * (3 - 2 * u);
-    const { heim } = FILME[a.nr]!, rest = heim && !this.ruhig ? Math.min(1, (ende(a.nr) - a.t) / heim) : 1;
+    const { heim } = FILME[a.nr]!, rest = heim && !this.ruhig ? Math.min(1, (filmende(a.nr) - a.t) / heim) : 1;
     if (rest < 1) return { ziel: l.ziel, lage: zwischen(spielkamera, l, rest * rest * (3 - 2 * rest)) };
     return { ziel: l.ziel, lage: k >= 1 ? l : zwischen(this.laeuft!.von, l, k) };
   }

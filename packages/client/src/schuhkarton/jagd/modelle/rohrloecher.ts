@@ -51,7 +51,7 @@ function lang(k: Bastler, von: readonly [number, number, number], bis: readonly 
   }));
 }
 
-/** Wohin die Leitung über jeder Öffnung weiterläuft (1 = von vorn gesehen nach rechts), wie hoch und wie weit; in den Möbeln sieht man keine. */
+/** Wohin die Leitung über jeder Öffnung weiterläuft (1 = von vorn gesehen nach rechts), wie hoch und wie weit; in den Möbeln sieht man keine, und in der Garage hinge sie vor dem Brett mit den Steckern. */
 const LEITUNGEN: Readonly<Record<number, readonly [seite: number, hoch: number, quer: number]>> = { 1: [1, 2.9, 1.7], 2: [-1, 2.8, 1.8], 3: [-1, 2.9, 1.7], 5: [1, 3, 1.8], 7: [1, 2.8, 1.9] };
 
 function loch(h: Haus, l: Rohrloch, nr: number): void {

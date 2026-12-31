@@ -39,7 +39,7 @@ const vorn = (m: Moebel): number => (m.z > (MAUER.z + INNEN.z1) / 2 ? Math.PI : 
 /** Fransen, jede so lang wie ein Bein. */
 const fransen = (k: Bastler, b: number, t: number): void => vor(k, t / 2, 0, () => { for (let x = -b / 2 + 0.2; x < b / 2; x += 0.42) k.linie([x, 0.6, 0.02], [x + 0.04, 0.08, 0.02], 3.4, FARBE.senf); });
 /** Ringsum eingeschnitzt, alle 0,7 m: So sieht man, dass man hier hinaufkommt. */
-const kerben = (k: Bastler, b: number, t: number, h: number, farbe: string): void => {
+export const kerben = (k: Bastler, b: number, t: number, h: number, farbe: string): void => {
   for (const [weit, dreh, l] of [[t / 2, 0, b], [t / 2, Math.PI, b], [b / 2, R, t], [b / 2, -R, t]] as const) vor(k, weit, dreh, () => { for (let y = 0.6; y < h - 0.3; y += 0.7) k.linie([-l * 0.36, y, 0.01], [l * 0.36, y, 0.01], 3.4, farbe); });
 };
 const naht = (k: Bastler, punkte: readonly P2[], farbe: string = FARBE.creme): void => k.zug(punkte, farbe, 3);
@@ -267,7 +267,7 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
 };
 
 /** Die Farbe der Platten; das Alien sieht sie durchscheinend (tischglas.ts). */
-export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl: '#7fa7b4', rueckenlehne: '#7fa7b4', tischtuch: '#c2604f' } as const;
+export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl: '#7fa7b4', rueckenlehne: '#7fa7b4', tischtuch: '#c2604f', werkbank: '#b58a62', regalbrett: '#c39a6b', rutschbrett: '#dba63c' } as const;
 
 /** Tischplatten, Stuhl und Tischtuch, wie die Menschen sie sehen. Dem Alien verdeckten sie, was darunter läuft: Es bekommt tischglas.ts. */
 export function hochplatten(h: Haus): void {
@@ -288,6 +288,27 @@ export function hochplatten(h: Haus): void {
             k.blatt([...saum, [b / 2, dicke + 0.04], [-b / 2, dicke + 0.04]], { muster: 'karo', linie: 1.2 }, [], 0.01);
             k.zug(saum, FARBE.terrakotta, 4, 0.02);
           });
+          break;
+        case 'werkbank':
+          k.quader(b, dicke, t, { farbe: PLATTENFARBE.werkbank, muster: 'tischholz', gross: 2, linie: 1.5 });
+          // Was auf der Platte liegt, ist flach: Hier läuft man. Ein Bauplan, Brandflecken, ein Ring vom Kaffee.
+          k.bei(amBoden(0, dicke + 0.012, 0), () => {
+            k.bei(lage(-0.1, -0.6, 0, 0, 0, 0.14), () => { k.blatt(kasten(1.9, 2.5), { farbe: '#3f6f9c', muster: 'papier', linie: 1.2 }); k.zug(kreis(1, 18).map(([p, q]): P2 => [p * 0.7, q * 0.2]), '#dfeefa', 2.4, 0.006, true); k.zug(kreis(1, 12).filter(([, q]) => q >= -0.01).map(([p, q]): P2 => [p * 0.34, 0.12 + q * 0.34]), '#dfeefa', 2.4, 0.006); for (const y of [-0.6, -0.8, 0.85]) k.zug([[-0.7, y], [0.5, y]], '#dfeefa', 1.6, 0.006); });
+            for (const [x, y, g] of [[0.7, 2.6, 0.34], [-0.8, 1.5, 0.22], [0.5, -3, 0.28]] as const) k.bei(lage(x, y, 0), () => k.fleck(FLECK.rund, g, g, '#2b1d16', 0.7, 0.7));
+            k.bogen(-0.7, 2.9, 0.3, '#6d4a30', 4);
+          });
+          break;
+        case 'regalbrett': {
+          k.quader(b, dicke, t, { ...HOLZ, farbe: PLATTENFARBE.regalbrett, gross: 2, linie: 1.4 });
+          // Darunter Winkel aus Holz, an der Wand entlang.
+          const laengs = b > t, l = laengs ? b : t;
+          for (const s of [-1, 1]) k.bei(laengs ? lage(s * (l / 2 - 0.4), 0, t / 2, R) : lage(b / 2, 0, s * (l / 2 - 0.4), Math.PI), () => k.bei(lage(0, 0, 0.07), () => k.platte([[0, -0.95], [0.16, -0.95], [(laengs ? t : b) - 0.2, -0.02], [0, -0.02]], 0.14, HOLZ, HOLZ, { ...HOLZ, farbe: FARBE.holzTief })));
+          break;
+        }
+        case 'rutschbrett':
+          // Vom Schrank hinüber zur Klappe, mit Pfeilen: Hier geht es los.
+          k.quader(b, dicke, t, { farbe: PLATTENFARBE.rutschbrett, muster: 'tischholz', linie: 1.4 });
+          k.bei(amBoden(0, dicke + 0.012, 0, Math.PI), () => { for (const y of [-0.45, 0, 0.45]) k.zug([[-0.4, y - 0.2], [0, y + 0.06], [0.4, y - 0.2]], FARBE.creme, 8, 0); });
           break;
         case 'couchtisch': k.quader(b, dicke, t, { farbe: PLATTENFARBE.couchtisch, muster: 'tischholz', linie: 1.5 }); break;
         case 'esstisch':

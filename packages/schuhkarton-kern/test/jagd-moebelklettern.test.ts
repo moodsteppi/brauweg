@@ -1,13 +1,14 @@
 /** Klettern im Haus: am Tischbein auf den Tisch, über den Stuhl oder die Armlehne, und die Hand des Alien findet einen dort, wo man wirklich ist. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ABLAGEN, HOCHPLATTEN, KAESTEN, KASTENMASS, MOEBEL, istFrei, liegtUeber, unterkante, type MoebelArt } from '../src/jagd/arena.js';
+import { ABLAGEN, FEST, HOCHPLATTEN, KAESTEN, KASTENMASS, MOEBEL, flaecheUnter, istFrei, liegtUeber, unterkante, type MoebelArt } from '../src/jagd/arena.js';
 import { neueLauffigur } from '../src/jagd/bewegung.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, KANTE, KLETTERN, MENSCH, TAKT } from '../src/jagd/werte.js';
 import { E, HAUS, fehlerhaft, greife, handUeber, raeumeAus, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
 
-const TISCHE = HOCHPLATTEN.filter((p) => p.dicke < 1), ESSTISCH = TISCHE.find((p) => p.art === 'esstisch')!;
+// Ohne die Bretter in der Garage: Die hängen an der Wand, dort springt man hinauf (jagd-arena.test.ts).
+const TISCHE = HOCHPLATTEN.filter((p) => p.dicke < 1 && p.art !== 'regalbrett' && p.art !== 'rutschbrett'), ESSTISCH = TISCHE.find((p) => p.art === 'esstisch')!;
 const eins = (art: MoebelArt) => MOEBEL.find((m) => m.art === art)!;
 /** Unter dem Esstisch, zwischen seinen Beinen; oben ist dort neben der Schale Platz. */
 const DARUNTER = { x: ESSTISCH.x + 3, y: 0, z: ESSTISCH.z + 2 }, DARAUF = { ...DARUNTER, y: ESSTISCH.y };
@@ -15,7 +16,11 @@ const DARUNTER = { x: ESSTISCH.x + 3, y: 0, z: ESSTISCH.z + 2 }, DARAUF = { ...D
 test('an jedem Tisch- und Stuhlbein geht es von außen hinauf bis auf die Platte, und es dauert keine vier Sekunden', () => {
   let gezaehlt = 0;
   for (const p of TISCHE) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    const ecke = { x: p.x + (i * p.b) / 2, z: p.z + (j * p.t) / 2 }, start = { x: ecke.x + i * 1.2, y: 0, z: ecke.z };
+    const ecke = { x: p.x + (i * p.b) / 2, z: p.z + (j * p.t) / 2 }, da = { x: ecke.x + i * 1.2, z: ecke.z };
+    // Vor einem Bein der Werkbank liegt die unterste Stufe der Garagentreppe.
+    const start = { ...da, y: flaecheUnter(da.x, da.z, MENSCH.stufe, FEST)?.y ?? 0 };
+    // Die Werkbank steht hinten an der Wand.
+    if (p.art === 'werkbank' && i > 0) continue;
     if (fehlerhaft(neueLauffigur(start))) continue;
     const { f, verlauf } = spiele(start, 4 * TAKT, (_, g) => (g.y >= p.y && g.amBoden ? E() : E(-i, 0)));
     assert.equal(f.y, p.y, `${p.art} ${i} ${j}: ${f.x} ${f.y} ${f.z}`);
@@ -23,7 +28,7 @@ test('an jedem Tisch- und Stuhlbein geht es von außen hinauf bis auf die Platte
     for (const g of verlauf) assert.equal(fehlerhaft(g), null);
     gezaehlt++;
   }
-  assert.equal(gezaehlt, 4 * TISCHE.length);
+  assert.equal(gezaehlt, 4 * TISCHE.length - 2);
 });
 
 test('im Haus klettert man schneller als an der Hecke, und wer im Takt zieht, noch schneller', () => {
@@ -56,9 +61,11 @@ test('Umwege gibt es auch: vom Stuhl auf den Esstisch und von der Armlehne auf d
 });
 
 test('Kästchen und Werkzeuge stehen auch oben: Jedes hat freien Platz davor, und wer darunter steht, kommt nicht heran', () => {
-  const oben = [...KAESTEN.map((k) => ({ ...k, z: k.z + KASTENMASS.t / 2 + 0.5 })), ...ABLAGEN].filter((p) => p.y > 0);
-  assert.ok(oben.length >= 8);
-  for (const p of oben) assert.ok(istFrei(p.x, p.y, p.z, HAUS), `${p.x} ${p.y} ${p.z}`);
+  const kaesten = KAESTEN.filter((k) => k.y > 0), ablagen = ABLAGEN.filter((p) => p.y > 0);
+  assert.ok(kaesten.length + ablagen.length >= 8);
+  // Auf dem schmalen Wandbrett steht man daneben statt davor.
+  for (const k of kaesten) assert.ok([[0, 1], [1, 0], [-1, 0]].some(([i, j]) => { const p = { x: k.x + i! * (KASTENMASS.b / 2 + 0.5), z: k.z + j! * (KASTENMASS.t / 2 + 0.5) }; return istFrei(p.x, k.y, p.z, HAUS) && flaecheUnter(p.x, p.z, k.y, HAUS)?.y === k.y; }), `${k.x} ${k.y} ${k.z}`);
+  for (const p of ablagen) assert.ok(istFrei(p.x, p.y, p.z, HAUS), `${p.x} ${p.y} ${p.z}`);
   const k = KAESTEN.find((e) => liegtUeber(ESSTISCH, e.x, e.z))!, r = rundeMitAlien(1), f = r.welt.menschen[0]!;
   raeumeAus(r);
   r.welt.kaesten[k.nr]!.zustand = 'zu';

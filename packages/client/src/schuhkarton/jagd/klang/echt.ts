@@ -11,6 +11,7 @@ import { HORCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { aufnahme, midiHz, perk, streue, type Bahn, type Filter, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
 import { AUFNAHMEN, type Aufnahme } from './aufnahmen';
 import { blaeser, kalimba, VORSPANN } from './bausteine';
+import { FILMKLAENGE } from './filmklaenge';
 import { AUFSCHLAG, KLANGNAMEN, KLAENGE, type Klangname } from './rezepte';
 
 export interface Wie {
@@ -99,6 +100,11 @@ const GEMISCHT: Partial<Record<Klangname, Mischung>> = {
   fernseher_an: (_, nimm) => [
     nimm('strom_knistert', { laut: 0.5, tempo: 1.9, filter: { art: 'highpass', q: 0.7, bahn: [[0, 900], [0.6, 900]] } }), ...VORSPANN.slice(0, 2).map(([midi, ab, dauer]) => blaeser(midi, 0.42 + ab, dauer, 0.7)),
   ],
+  // Die Trommel ratscht wie ein Aufziehschlüssel, dann läuft das Seil zurück.
+  seil_ratscht: (_, nimm) => [nimm('schluessel_ratscht', { tempo: 1.25 }), nimm('seil', { ab: 0.24, laut: 0.3, tempo: 2.6 })],
+  // Einen Motor haben wir nicht aufgenommen: Den Schlag gegen das Blech gibt es in echt, das Bollern ist gerechnet.
+  motor_hustet: (r, nimm) => [nimm('dose_scheppert', { laut: 0.35, tempo: 0.6, filter: { art: 'lowpass', q: 0.7, bahn: [[0, 1200], [0.4, 700]] } }), ...FILMKLAENGE.motor_hustet.baue(r)],
+  motor_an: (r, nimm) => [nimm('beben', { laut: 0.6, streu: IM_TAKT }), nimm('blech_beult', { laut: 0.4, tempo: 0.8 }), ...FILMKLAENGE.motor_an.baue(r).slice(0, 2)],
   // Dasselbe Blechspielzeug wie im Film, nur größer: also langsamer und tiefer.
   flitzer_faehrt: (_, nimm) => [nimm('auto_faehrt', { streu: IM_TAKT })],
   // Es stampft auf und reibt sich die Hände.

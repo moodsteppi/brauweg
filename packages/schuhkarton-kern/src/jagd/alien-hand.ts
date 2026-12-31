@@ -10,6 +10,7 @@
  * Gehalten wird nichts. Mit voller Hand heißt Tippen: dorthin und loslassen. Über dem Schuhkarton lässt sie einen Menschen von allein los; darin greift sie niemanden. Mit einem
  * Ding in der Hand fängt sie niemanden; nach dem Abstellen hat sie kurz Pause (dinge.ts).
  * Wer an einer Hecke hängt, hält sich fest: Das dauert länger, und lässt er rechtzeitig los, greift sie in die Ranken und hängt darin (rankenPause).
+ * Greift sie nach dem Pult mit dem Knopf für das Garagendach, drückt sie ihn nur (dach.ts).
  * Der Flitzer ist zu heben wie ein Ding, auch mit jemandem darin: Der hängt dann mit in der Hand (flitzer.ts). Steht er leer neben einem Menschen im Kreis, gilt der Griff dem Menschen.
  * Zeigt der Finger in ein anderes Zimmer oder in den Garten, geht sie geradeaus durch die Wand wie ein Geist und ist so lange langsamer (geistern); sehen und
  * packen kann sie weiterhin nur, wovon keine Mauer sie trennt. In den Kleiderschrank langt sie von oben hinein und wühlt sich dort genauso langsam vor. Ein Ding trägt sie nicht hinaus: Im Garten soll sich niemand verstecken können.
@@ -21,8 +22,9 @@
  * Entwischt ihr jemand, egal wie, hat sie Pause: Sonst packte sie ihn im Fallen gleich wieder.
  * Zahlen: ALIEN, DINGWERTE, PANNE.
  */
-import { DINGE, DINGMASS, amHohenVorbei, bisKarton, dingUnter, freieSicht, imKarton, istFrei, kreisGegen } from './arena.js';
+import { DACHPULT, DINGE, DINGMASS, amHohenVorbei, bisKarton, dingUnter, freieSicht, imKarton, istFrei, kreisGegen } from './arena.js';
 import { unerreichbar } from './bewegung.js';
+import { drueckeDach } from './dach.js';
 import { HINDERNISSE } from './grund.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { flitzerBei, lassFlitzer, nimmFlitzer } from './flitzer.js';
@@ -30,7 +32,7 @@ import { flaechenHoehe, handTakt, imHaus } from './handlauf.js';
 import { istWeg, siehtMensch } from './sicht.js';
 import type { Aktion, Alien, Griff, Kontext, Mensch, Punkt, RegelteilFabrik, Stoerung, Teilsicht, Welt } from './typen.js';
 import { loesen, menschVon } from './welt.js';
-import { ALIEN, DINGWERTE, FLITZER, MENSCH, PANNE, STOERT } from './werte.js';
+import { ALIEN, DACH, DINGWERTE, FLITZER, MENSCH, PANNE, STOERT } from './werte.js';
 
 const EPS = 1e-6;
 /** Zählt eine Pause herunter; der Rest einer Rundung gilt als abgelaufen, sonst dauert sie einen Takt zu lang. */
@@ -142,6 +144,12 @@ export const alienHand: RegelteilFabrik = () => {
     }
     const auto = flitzerBei(welt, p, ALIEN.griffWeite + EPS);
     if (auto && Math.abs(auto.y - p.y) <= ALIEN.griffHoehe) { nimmFlitzer(k, null); return; }
+    // Auf den Knopf für das Dach getippt. Hat sie dort jemanden gemeint und verfehlt, ist es ein Fehlgriff wie überall.
+    if (p.mensch === null && abstand(p, DACHPULT) <= DACH.hand + EPS) {
+      a.griffPause = pause(welt, DACH.griffPause);
+      drueckeDach(k, null);
+      return;
+    }
     const ranken = p.mensch !== null && HINDERNISSE.some((h) => h.griffig && kreisGegen(p.x, p.z, MENSCH.radius + ALIEN.griffWeite, h) !== null), dauer = ranken ? ALIEN.rankenPause : ALIEN.fehlgriffPause;
     a.griffPause = pause(welt, dauer);
     a.fehlgriffBis = welt.zeit + dauer;

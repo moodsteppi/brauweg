@@ -241,7 +241,8 @@ beide('losgelassen über Wand, Möbel, Pappe oder draußen: Man landet frei im H
     handNach(r, x, z);
     lasse(r);
     // Über einem Schrank oder vor dem Haus lässt sie nicht los, sie nimmt die nächste Stelle, an die sie kommt.
-    bis(r, () => r.welt.alien.traegt === null, 45);
+    // Südlich vom Haus ist neben der Garage nichts, und dort schleicht sie wie in einer Wand.
+    bis(r, () => r.welt.alien.traegt === null, 75);
     assert.ok(!imKarton(f), `${x} ${z}`);
     assert.ok(istFrei(f.x, f.y, f.z, kontext(r).fest), `${x} ${z}: fällt schon in etwas los`);
     bis(r, () => f.amBoden, 100);

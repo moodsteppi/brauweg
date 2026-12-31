@@ -12,7 +12,12 @@
  *           | Bach   |                                      |              |
  *           | Zaun-HOLZ                                     |              |
  *       Tor | EFEU   |                                      |              |
- *   z 46.6  +--------+--------------------------------------+--------------+
+ *   z 46.6  +--------+-------------------+============+-----+--------------+
+ *                                        |   Garage   |
+ *   z 64.6                               +------------+
+ *
+ * Hinten an der Küche hängt die Garage. Sie gehört zum Haus: Dort ist es dunkel, und in den Garten führt von ihr aus nichts. Das Alien geht durch seine große
+ * Tür in der Küche hinein und eine Treppe hinunter, Menschen kommen durch ein Rohr, durch das Loch hinter dem Vorratsschrank oder über die Rutsche (arena.ts).
  *
  * Wer aus einem Ausgang kommt, ist erst im Garten und noch nicht frei: Das ist er hinter einem der drei Tore. Auf jedem Weg dorthin muss er
  * dreimal klettern (GROSS geschrieben): Das dauert, und solange er hängt, kann er kaum ausweichen. Dazwischen liegen niedrige Hecken zum
@@ -33,8 +38,34 @@ export const GRUND = { x0: -15, x1: 83, z0: -14, z1: UMRISS.z1 } as const;
 const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
 const klotz = (id: string, y: number, r: Rechteck): Flaeche => ({ id, y, dicke: y, ...r });
 
-/** Im Haus, die Außenwände nicht mitgezählt. */
-export const drinnen = ({ x, z }: Punkt): boolean => x >= INNEN.x0 && x <= INNEN.x1 && z >= INNEN.z0 && z <= INNEN.z1;
+/** Die Garage, innen gemessen. Zwischen ihr und der Küche steht eine Mauer, so dick wie die im Haus: Darin läuft ein Rohr. */
+export const GARAGE = { x0: 36, x1: 64, z0: 47.2, z1: 64 } as const;
+/**
+ * So viel tiefer als das Haus liegt sie, eine kleine Treppe des Alien. Das ist nur im Bild so: Die Regeln rechnen auf einer Ebene, und ihr Boden ist dort wie überall 0.
+ * Hinunter rückt sie ebene.ts im Client. Was hier darum auf dieser Höhe liegt, ist im Bild so hoch wie der Küchenboden.
+ */
+export const GARAGENTIEFE = 1.5;
+/** Haus, Garten und Garage zusammen, etwa für Karte und Wegenetz. In den Ecken links und rechts der Garage ist nichts. */
+export const GELAENDE = { ...GRUND, z1: GARAGE.z1 + AUSSENWAND } as const;
+
+/** Die Mauer zur Küche gehört zur Garage: Wer durch das Loch darin kriecht, ist nicht draußen. */
+export const inGarage = ({ x, z }: Punkt): boolean => z > INNEN.z1 && z <= GARAGE.z1 && x >= GARAGE.x0 && x <= GARAGE.x1;
+/** Im Haus oder in der Garage, die Außenwände nicht mitgezählt. */
+export const drinnen = (p: Punkt): boolean => (p.x >= INNEN.x0 && p.x <= INNEN.x1 && p.z >= INNEN.z0 && p.z <= INNEN.z1) || inGarage(p);
+export type Bereich = 'haus' | 'garage' | 'garten';
+export const bereichBei = (p: Punkt): Bereich => (inGarage(p) ? 'garage' : drinnen(p) ? 'haus' : 'garten');
+
+type Feld = { x0: number; x1: number; z0: number; z1: number };
+const zwischen = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+const inFeld = ({ x, z }: Punkt, f: Feld, rand: number): Punkt => ({ x: zwischen(x, f.x0 + rand, f.x1 - rand), z: zwischen(z, f.z0 + rand, f.z1 - rand) });
+/** Zur Küche hin hat die Garage hier keinen Rand, sonst käme die Hand nicht durch das Tor. */
+const ZUM_HAUS = 2;
+const HINTEN: Feld = { ...GARAGE, z0: INNEN.z1 - ZUM_HAUS };
+const naeher = (p: Punkt, a: Punkt, b: Punkt): Punkt => (Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b);
+/** Die nächste Stelle, an der jemand sein kann: im Haus, im Garten bis zum Zaun oder in der Garage. `rand`: so weit bleibt er von den Grenzen weg. */
+export const aufsGelaende = (p: Punkt, rand = 0): Punkt => (p.z <= GRUND.z1 - rand ? inFeld(p, GRUND, rand) : naeher(p, inFeld(p, GRUND, rand), inFeld(p, HINTEN, rand)));
+/** Die nächste Stelle im Haus oder in der Garage. */
+export const insHaus = (p: Punkt, rand = 0): Punkt => (p.z <= INNEN.z1 - rand ? inFeld(p, INNEN, rand) : naeher(p, inFeld(p, INNEN, rand), inFeld(p, HINTEN, rand)));
 
 // ---------------------------------------------------------------- Außenwände und Gartentüren
 
@@ -42,6 +73,9 @@ const HOCH = 12;
 export const AUSSENWAENDE: readonly Flaeche[] = [
   von(UMRISS.x0, UMRISS.x1, UMRISS.z0, INNEN.z0), von(UMRISS.x0, UMRISS.x1, INNEN.z1, UMRISS.z1),
   von(UMRISS.x0, INNEN.x0, INNEN.z0, INNEN.z1), von(INNEN.x1, UMRISS.x1, INNEN.z0, INNEN.z1),
+  // Die Garage: Zur Küche hin wird die Wand dicker, dann links, rechts und hinten.
+  von(GARAGE.x0 - AUSSENWAND, GARAGE.x1 + AUSSENWAND, UMRISS.z1, GARAGE.z0), von(GARAGE.x0 - AUSSENWAND, GARAGE.x0, GARAGE.z0, GARAGE.z1), von(GARAGE.x1, GARAGE.x1 + AUSSENWAND, GARAGE.z0, GARAGE.z1),
+  von(GARAGE.x0 - AUSSENWAND, GARAGE.x1 + AUSSENWAND, GARAGE.z1, GARAGE.z1 + AUSSENWAND),
 ].map((r, i) => klotz(`aussen-${i}`, HOCH, r));
 
 /** Eine Öffnung längs einer Linie: `achse` x heißt, sie steht bei x = `bei` und reicht in z von `von` bis `bis`. */
@@ -53,10 +87,24 @@ export const GARTENTUEREN: readonly (Oeffnung & { seite: -1 | 1 })[] = [
   { achse: 'x', bei: INNEN.x0, seite: -1, von: 14.8, bis: 22 },
   { achse: 'x', bei: INNEN.x1, seite: 1, von: 18, bis: 22.4 },
 ];
+/** Die Tür von der Küche in die Garage, auch nur für das Alien: Für Menschen ist sie zu schwer. */
+export const GARAGENTOR: Oeffnung & { seite: 1 } = { achse: 'z', bei: INNEN.z1, seite: 1, von: 54.4, bis: 60.4 };
+/** Dahinter ein Podest auf Höhe der Küche, `podest` tief, und davor Stufen, so breit wie die Tür. Auf jeder ist Platz für einen Menschen, und jede kommt er hinauf (MENSCH.stufe). */
+export const GARAGENTREPPE = { podest: 1.6, stufen: 4, tritt: 0.8 } as const;
+/** Podest und Stufen, von oben nach unten. */
+export const TREPPE: readonly Flaeche[] = Array.from({ length: GARAGENTREPPE.stufen + 1 }, (_, i): Flaeche => {
+  const { podest, stufen, tritt } = GARAGENTREPPE, y = Math.round(GARAGENTIEFE * (1 - i / (stufen + 1)) * 100) / 100, z0 = GARAGE.z0 + (i ? podest + (i - 1) * tritt : 0);
+  return klotz(`garagentreppe-${i}`, y, von(GARAGENTOR.von, GARAGENTOR.bis, z0, z0 + (i ? tritt : podest)));
+});
+/** Wie hoch man dort auf der Treppe steht; daneben 0. */
+export const treppenhoehe = ({ x, z }: Punkt): number => TREPPE.find((f) => Math.abs(x - f.x) < f.b / 2 && z >= f.z - f.t / 2 && z < f.z + f.t / 2)?.y ?? 0;
+/** So weit reicht für die Hand, was hinter Haus und Garage liegt. Dort ist nichts mehr: Sie soll immer nach drinnen ausweichen. */
+const NICHTS = 300;
 /** Woran die Hand draußen und drinnen entlanggleitet: die Außenwände ohne ihre Türen. */
 export const HANDWAENDE: readonly Rechteck[] = [
-  // Hinter der Südwand ist nichts mehr: Sie reicht für die Hand weiter hinaus, damit sie immer nach drinnen ausweicht.
-  von(UMRISS.x0, UMRISS.x1, INNEN.z1, UMRISS.z1 + 4),
+  von(UMRISS.x0, GARAGE.x0, INNEN.z1, NICHTS), von(GARAGE.x1, UMRISS.x1, INNEN.z1, NICHTS), von(GARAGE.x0, GARAGE.x1, GARAGE.z1, NICHTS),
+  // Über die Ecken hinweg: Endeten beide Wände genau dort, schöbe jede die Hand in die andere.
+  von(UMRISS.x0, GARAGENTOR.von, INNEN.z1, GARAGE.z0), von(GARAGENTOR.bis, UMRISS.x1, INNEN.z1, GARAGE.z0),
   ...GARTENTUEREN.flatMap((t) => {
     const aussen = t.bei + t.seite * AUSSENWAND, a = Math.min(t.bei, aussen), b = Math.max(t.bei, aussen), [l0, l1] = t.achse === 'x' ? [UMRISS.z0, UMRISS.z1] : [UMRISS.x0, UMRISS.x1];
     return [[l0, t.von], [t.bis, l1]].map(([u, v]) => (t.achse === 'x' ? von(a, b, u!, v!) : von(u!, v!, a, b)));

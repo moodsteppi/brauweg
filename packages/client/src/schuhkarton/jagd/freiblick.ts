@@ -13,18 +13,21 @@
  *    Zierde: Was im Dunkeln geschieht, schickt der Server nicht, und ein heller leerer Boden sähe aus, als wäre niemand dort.
  *  - Arm und Hand des Alien lassen sich durchscheinend stellen, damit es sieht, wonach es greift.
  *
+ * Alle Höhen gelten im Bild, auch die der Körper: In der Garage liegen sie tiefer als im Kern (ebene.ts).
+ *
  * Ränder lösen sich in Punkte auf statt in Glas (das bräuchte Sortieren). Der Ort eines Bildpunkts kommt aus `gl_FragCoord`, nicht aus
  * einem eigenen Varying: So passt derselbe Zusatz vor jeden Stoff, auch vor die mit Gelenken, ohne dessen Eckenrechnung zu kennen.
  */
 import { Vector2, Vector3, Vector4, type Material, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 
-import { FEST, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHRANK, TUEREN, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { FEST, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, RAUMSCHIFF, RUTSCHBAHN, RUTSCHE as SPULE, SCHRANK, TUEREN, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { DECKMOEBEL } from '@brauweg/schuhkarton-kern/jagd/deckung';
-import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { STUECKMASS, STUECKORT } from '../modelle/stil-haus';
+import { bodenhoehe, insBild, tiefe } from './ebene';
 import { ARMLUFT } from './kameraarm';
 import { auskunft } from './modelle/raumblick';
 import { RAHMEN } from './modelle/tuerrahmen';
@@ -33,12 +36,14 @@ import { RAHMEN } from './modelle/tuerrahmen';
 const FUSSLEISTE = 0.2;
 /** So weit steht vor der Pappe des Schuhkartons innen etwas vor (ein Flicken) und außen (das Seil, der Aufkleber), und was an den Mauern hängt (Rahmen, Bilder, Schlösser). */
 const NEBEN = 0.13, DRAUSSEN = 0.4, BEHANG = 0.5;
-/** Bis hier reicht, was flach auf dem Boden liegt (Teppich, Fußmatte, Schnee). Und tiefer steht nur, wer unter den Dielen kriecht. */
+/** Bis hier reicht, was flach auf dem Boden liegt (Teppich, Fußmatte, Schnee). Und tiefer unter ihm ist nur, wer unter den Dielen kriecht. */
 const BODEN = 0.07, KRIECHT = -0.3;
-/** So viele große Körper können zugleich im Weg sein. Mehr kreuzt der kurze Blick der Menschenkamera nie, auch nicht im Kleiderschrank. */
-const KOERPER_ZUGLEICH = 6;
+/** So viele große Körper können zugleich im Weg sein. Mehr kreuzt der kurze Blick der Menschenkamera nie, auch nicht im Kleiderschrank oder in einer Ecke der Garage, wo jede Wand zwei sind. */
+const KOERPER_ZUGLEICH = 8;
 /** Hier hören Dielen und Möbel nach unten auf. */
 const UNTERKANTE = -0.5;
+/** So weit hinter der Tapete der Garage fängt an, was schon zur anderen Seite der Mauer gehört. */
+const INNEN_AB = 0.2;
 const zahl = (n: number): string => n.toFixed(2);
 const vier = (k: { x0: number; x1: number; z0: number; z1: number }): string => `vec4(${[k.x0, k.x1, k.z0, k.z1].map(zahl).join(', ')})`;
 
@@ -46,9 +51,11 @@ const vier = (k: { x0: number; x1: number; z0: number; z1: number }): string => 
 
 /** Ein Körper, der im Ganzen verschwindet: `teile` sagen, wo er wirklich steht, die Kanten, was mit ihm verschwindet. `geist`: Er wird durchscheinend, statt wie eine Wand bis auf einen Sockel zu fehlen. */
 export interface Koerper { name: string; aussen: boolean; geist: boolean; x0: number; x1: number; z0: number; z1: number; y0: number; y1: number; teile: readonly (Rechteck & { unten: number; oben: number })[] }
-const AUSSEN: ReadonlySet<string> = new Set(['west', 'ost', 'nord', 'sued']);
+const AUSSEN: ReadonlySet<string> = new Set(['west', 'ost', 'nord', 'sued', 'garage-nord', ...['west', 'ost', 'sued'].flatMap((s) => [`garage-${s}`, `garage-${s}-aussen`])]);
 const um = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, teile: Koerper['teile'], y0 = FUSSLEISTE, geist = false): Koerper => ({ name, aussen: AUSSEN.has(name), geist, x0, x1, z0, z1, y0, y1, teile });
 const voll = (r: Rechteck, oben: number, unten = 0): Koerper['teile'][number] => ({ x: r.x, z: r.z, b: r.b, t: r.t, unten, oben });
+/** Dasselbe in der Garage, wo im Bild alles tiefer steht. */
+const drunten = (k: Koerper): Koerper => ({ ...k, y0: k.y0 - GARAGENTIEFE, y1: k.y1 - GARAGENTIEFE, teile: k.teile.map((t) => ({ ...t, unten: t.unten - GARAGENTIEFE, oben: t.oben - GARAGENTIEFE })) });
 /** Höher ist keine Mauer, noch steht etwas darauf. */
 const HOCH = 14;
 /** Die vier Seiten des Schuhkartons. Jede verschwindet mit allem, was daran klebt. */
@@ -60,8 +67,32 @@ function kartonseiten(): Koerper[] {
   ];
 }
 
+/** Ab dieser Höhe über dem Garagenboden gehört die Spule zu ihrem oberen Teil: Er fängt unter der Stelle an, an der sie geteilt gebaut ist (antriebsspule.ts). */
+const SPULENOBERTEIL = 2.7;
+const RUTSCHE = 'rutsche', RUTSCHE_OBEN = 'rutsche-oben', SCHIFFSBODEN = 'raumschiff-boden', BAHN: readonly Punkt3[] = RUTSCHBAHN.map(insBild);
+/** Wer auf ihr sitzt, unter dem bleibt sie stehen, auch wenn er schon tiefer ist als ihr oberes Ende. */
+const rutscht = (p: Punkt3): boolean => BAHN.some((b, i) => {
+  const a = BAHN[i - 1];
+  if (!a) return false;
+  const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z], t = klemme(((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1);
+  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t, p.z - a.z - dz * t) < 0.6;
+});
+/**
+ * Das Raumschiff: rundum vier Stücke vom Rand, damit für jemanden darin nur das wegfällt, was zwischen ihm und der Kamera steht, und der Boden für jemanden, der dahinter
+ * steht. Wer darunter ist, für den bleibt alles, dort duckt sich die Kamera mit (kamera.ts).
+ */
+function schiff(): Koerper[] {
+  const { x, z, radius, unten, boden, rand } = RAUMSCHIFF, weit = radius + 1.4, innen = radius - rand.dick - 0.35, oben = 7.4, posten = FEST.filter((f) => f.id.startsWith('raumschiff-rand-')).map((f) => voll(f, rand.hoehe, unten)), auf = boden + 0.03;
+  const seite = (name: string, x0: number, x1: number, z0: number, z1: number): Koerper => um(`raumschiff-${name}`, x0, x1, z0, z1, oben, posten.filter((p) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1), auf, true);
+  const platte = FEST.find((f) => f.id === SCHIFFSBODEN)!, kante = 1.7 * radius;
+  return [
+    seite('west', x - weit, x - innen, z - weit, z + weit), seite('ost', x + innen, x + weit, z - weit, z + weit), seite('nord', x - weit, x + weit, z - weit, z - innen), seite('sued', x - weit, x + weit, z + innen, z + weit),
+    um(SCHIFFSBODEN, x - weit, x + weit, z - weit, z + weit, auf, [voll({ x, z, b: kante, t: kante }, platte.y, unten)], unten - 0.3, true),
+  ];
+}
 function sammle(): Koerper[] {
-  const { x0, x1, z0, z1 } = INNEN, h = MAUER.dicke / 2 + BEHANG, d = 1.2;
+  const rutschteile = FEST.filter((f) => f.id.startsWith('rutsche-')), { mitte, fuss } = SPULE;
+  const { x0, x1, z0, z1 } = INNEN, h = MAUER.dicke / 2 + BEHANG, d = 1.2, g = GARAGE, gx = (g.x0 + g.x1) / 2, gz = (g.z0 + g.z1) / 2;
   const mauer = (achse: 'x' | 'z'): Koerper['teile'] => {
     const bei = MAUER[achse], quer = (r: Rechteck): boolean => (achse === 'x' ? r.b < r.t : r.b > r.t) && Math.abs(r[achse] - bei) < 0.01;
     // Der Türrahmen steht auf beiden Seiten vor. Ohne ihn verdeckte er halb, wer dicht dahinter an der Wand steht.
@@ -77,7 +108,7 @@ function sammle(): Koerper[] {
   /** Der Kasten um ein Möbel endet an den Wänden seines Zimmers: Was dahintersteht, verschwindet mit, aber nie die Wand, an der es lehnt. */
   const imZimmer = (r: Rechteck, rand: number): readonly [number, number, number, number] => {
     const halb = MAUER.dicke / 2, west = r.x < MAUER.x, nord = r.z < MAUER.z;
-    return [Math.max(r.x - r.b / 2 - rand, west ? x0 : MAUER.x + halb), Math.min(r.x + r.b / 2 + rand, west ? MAUER.x - halb : x1), Math.max(r.z - r.t / 2 - rand, nord ? z0 : MAUER.z + halb), Math.min(r.z + r.t / 2 + rand, nord ? MAUER.z - halb : z1)]
+    return (inGarage(r) ? [Math.max(r.x - r.b / 2 - rand, g.x0), Math.min(r.x + r.b / 2 + rand, g.x1), Math.max(r.z - r.t / 2 - rand, g.z0), Math.min(r.z + r.t / 2 + rand, g.z1)] : [Math.max(r.x - r.b / 2 - rand, west ? x0 : MAUER.x + halb), Math.min(r.x + r.b / 2 + rand, west ? MAUER.x - halb : x1), Math.max(r.z - r.t / 2 - rand, nord ? z0 : MAUER.z + halb), Math.min(r.z + r.t / 2 + rand, nord ? MAUER.z - halb : z1)])
       .map((v, i) => v + (i % 2 ? -0.02 : 0.02)) as [number, number, number, number];
   };
   /** Eine Wand vom Kleiderschrank: außen mit allem, was daran hängt, innen nur sie selbst, sonst fehlte der nächsten ein Stück. */
@@ -86,17 +117,37 @@ function sammle(): Koerper[] {
     return [west - (west < a + 0.01 && r.b < r.t ? dran : frei), ost + (ost > b - 0.01 && r.b < r.t ? dran : frei), nord - (nord < c + 0.01 && r.t < r.b ? dran : frei), sued + (sued > d - 0.01 && r.t < r.b ? dran : frei)];
   };
   const sturz = FEST.find((f) => f.id === 'sturz-schrank')!;
+  /** Zwischen Küche und Garage, für beide Seiten dasselbe. */
+  const doppelt = voll({ x: gx, z: (z1 + g.z0) / 2, b: g.x1 - g.x0 + d, t: g.z0 - z1 }, HOCH, -GARAGENTIEFE);
+  /** Eine Außenwand der Garage: Innen reicht sie bis auf deren Boden, die Fassade nur bis auf die Wiese. Beide gehen zusammen, jede behält ihren Sockel. `x`, `z`: ganz außen, dazwischen, ganz innen. */
+  const garagenwand = (seite: string, x: readonly number[] | null, z: readonly number[] | null, wo: Rechteck): Koerper[] => {
+    const teile = [voll(wo, HOCH, -GARAGENTIEFE)];
+    return [0, 1].map((innen) => {
+      const [a, b] = x ? [x[innen]!, x[innen + 1]!].sort((p, q) => p - q) as [number, number] : [g.x0 - d, g.x1 + d], [c, e] = z ? [z[innen]!, z[innen + 1]!].sort((p, q) => p - q) as [number, number] : [g.z0 + 0.1, g.z1 + d];
+      return um(`garage-${seite}${innen ? '' : '-aussen'}`, a, b, c, e, HOCH, teile, innen ? FUSSLEISTE - GARAGENTIEFE : FUSSLEISTE);
+    });
+  };
+  const hier = (r: Rechteck, k: Koerper): Koerper => (inGarage(r) ? drunten(k) : k);
   return [
     um('mauer-x', MAUER.x - h, MAUER.x + h, z0 - 1, z1 + 1, HOCH, mauer('x')), um('mauer-z', x0 - 1, x1 + 1, MAUER.z - h, MAUER.z + h, HOCH, mauer('z')),
     um('west', x0 - d, x0 + BEHANG, z0 - d, z1 + d, HOCH, [voll({ x: x0 - d / 4, z: (z0 + z1) / 2, b: d / 2, t: z1 - z0 + 2 }, HOCH)]),
     um('ost', x1 - BEHANG, x1 + d, z0 - d, z1 + d, HOCH, [voll({ x: x1 + d / 4, z: (z0 + z1) / 2, b: d / 2, t: z1 - z0 + 2 }, HOCH)]),
     um('nord', x0 - d, x1 + d, z0 - d, z0 + BEHANG, HOCH, [voll({ x: (x0 + x1) / 2, z: z0 - d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH)]),
-    um('sued', x0 - d, x1 + d, z1 - BEHANG, z1 + d, HOCH, [voll({ x: (x0 + x1) / 2, z: z1 + d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH)]),
+    // Vor der Küche ist sie doppelt: Dahinter kommt gleich die Wand der Garage, und beide gehen zusammen. Der Sockel bleibt auf jeder Seite über ihrem eigenen Boden stehen.
+    um('sued', x0 - d, x1 + d, z1 - BEHANG, g.z0 - INNEN_AB, HOCH, [voll({ x: (x0 + x1) / 2, z: z1 + d / 4, b: x1 - x0 + 2, t: d / 2 }, HOCH), doppelt]),
+    um('garage-nord', g.x0 - INNEN_AB, g.x1 + INNEN_AB, g.z0 - INNEN_AB, g.z0 + BEHANG, HOCH, [doppelt], FUSSLEISTE - GARAGENTIEFE),
+    ...garagenwand('west', [g.x0 - d, g.x0 - INNEN_AB, g.x0 + BEHANG], null, { x: g.x0 - d / 4, z: gz, b: d / 2, t: g.z1 - g.z0 + d }),
+    ...garagenwand('ost', [g.x1 + d, g.x1 + INNEN_AB, g.x1 - BEHANG], null, { x: g.x1 + d / 4, z: gz, b: d / 2, t: g.z1 - g.z0 + d }),
+    ...garagenwand('sued', null, [g.z1 + d, g.z1 + INNEN_AB, g.z1 - BEHANG], { x: gx, z: g.z1 + d / 4, b: g.x1 - g.x0 + d, t: d / 2 }),
     ...kartonseiten(),
     // Möbel, hinter denen man ganz verschwindet. Was darauf steht, geht mit.
-    ...MOEBEL.filter((m) => m.dicke > 1.6).map((m) => um(m.id, ...(imSchrank(m) ? schrankwand(m) : imZimmer(m, 0.35)), m.y + 6, [voll(m, m.y, unterkante(m))], unterkante(m) + FUSSLEISTE, !imSchrank(m))),
+    ...MOEBEL.filter((m) => m.dicke > 1.6).map((m) => hier(m, um(m.id, ...(imSchrank(m) ? schrankwand(m) : imZimmer(m, 0.35)), m.y + 6, [voll(m, m.y, unterkante(m))], unterkante(m) + FUSSLEISTE, !imSchrank(m)))),
     um(sturz.id, ...schrankwand(sturz), sturz.y + 6, [voll(sturz, sturz.y, unterkante(sturz))], unterkante(sturz) - 0.2),
-    ...HOCHPLATTEN.map((p) => um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y, unterkante(p))], unterkante(p) - 0.1, true)),
+    ...HOCHPLATTEN.map((p) => hier(p, um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y, unterkante(p))], unterkante(p) - 0.1, true))),
+    // Unter dem Blech läuft man hindurch, und die Spule ist rund: Ein einziger Kasten um alles träfe auch, wer weit daneben steht.
+    drunten(um(RUTSCHE, SPULE.x - SPULE.b / 2 - 0.3, mitte.x + fuss + 0.6, g.z0 + 0.1, mitte.z + fuss + 0.4, 8.5, rutschteile.map((f) => voll(f.rund ? { ...f, b: f.b * 0.86, t: f.t * 0.86 } : f, f.y, unterkante(f))), 0.02, true)),
+    drunten(um(RUTSCHE_OBEN, SPULE.x - SPULE.b / 2 - 0.3, mitte.x + fuss + 0.6, g.z0 + 0.1, mitte.z + fuss + 0.4, 8.5, [voll({ ...mitte, b: 2 * fuss * 0.86, t: 2 * fuss * 0.86 }, 7.4, SPULENOBERTEIL)], SPULENOBERTEIL, true)),
+    ...schiff().map(drunten),
   ];
 }
 export const KOERPER: readonly Koerper[] = sammle();
@@ -117,21 +168,26 @@ function trifft(a: Punkt3, b: Punkt3, r: Koerper['teile'][number]): boolean {
   }
   return false;
 }
+/** Steht jemand darin oder darunter? */
+const imSchiff = (p: Punkt3): boolean => Math.hypot(p.x - RAUMSCHIFF.x, p.z - RAUMSCHIFF.z) < RAUMSCHIFF.radius;
 /** Steht die Figur darauf? Der Tisch unter den eigenen Füßen bleibt stehen, auch wenn man von schräg unten hinaufschaut. */
-const traegt = (r: Koerper['teile'][number], p: Punkt3): boolean => p.y > 1 && p.y > r.oben - 0.15 && Math.abs(p.x - r.x) < r.b / 2 + 0.3 && Math.abs(p.z - r.z) < r.t / 2 + 0.3;
+const traegt = (r: Koerper['teile'][number], p: Punkt3): boolean => p.y > 1 - tiefe(p) && p.y > r.oben - 0.15 && Math.abs(p.x - r.x) < r.b / 2 + 0.3 && Math.abs(p.z - r.z) < r.t / 2 + 0.3;
+const kriecht = (p: Punkt3): boolean => p.y < KRIECHT - tiefe(p);
 /**
  * Wer gerade durch die Außenwand schlüpft oder unter einer Mauer hindurchkriecht, steckt mitten darin. Dann muss sie ringsum weg, sonst
  * sähe man von der Flucht nur eine halbe Pappwand.
  */
-const stecktIn = (k: Koerper, p: Punkt3): boolean => { const rand = p.y < KRIECHT ? 0.9 : k.aussen ? 0.2 : -9; return k.teile.some((r) => Math.abs(p.x - r.x) < r.b / 2 + rand && Math.abs(p.z - r.z) < r.t / 2 + rand); };
+const stecktIn = (k: Koerper, p: Punkt3): boolean => { const rand = kriecht(p) ? 0.9 : k.aussen ? 0.2 : -9; return k.teile.some((r) => Math.abs(p.x - r.x) < r.b / 2 + rand && Math.abs(p.z - r.z) < r.t / 2 + rand); };
 /** Welche Körper zwischen Kamera und Figur stehen. Geprüft wird auch zum Kopf und zu beiden Schultern, sonst fehlte ein halber Mensch. */
 export function davor(kamera: Punkt3, figur: Punkt3): Koerper[] {
   const l = Math.hypot(figur.x - kamera.x, figur.z - kamera.z) || 1, sx = (-(figur.z - kamera.z) / l) * 0.3, sz = ((figur.x - kamera.x) / l) * 0.3;
-  const ziele = [[0, 0.5, 0], [0, 1.05, 0], [sx, 0.6, sz], [-sx, 0.6, -sz]].map(([x, y, z]) => ({ x: figur.x + x!, y: Math.max(0, figur.y) + y!, z: figur.z + z! }));
-  return KOERPER.filter((k) => stecktIn(k, figur) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r))));
+  const ziele = [[0, 0.5, 0], [0, 1.05, 0], [sx, 0.6, sz], [-sx, 0.6, -sz]].map(([x, y, z]) => ({ x: figur.x + x!, y: Math.max(bodenhoehe(figur), figur.y) + y!, z: figur.z + z! }));
+  // Auf den letzten Metern fährt die Kamera zwischen den Windungen und mitten durch den Glaskern. Dann geht weg, was darüber noch kommt, und das Blech unter ihm bleibt.
+  const faehrt = rutscht(figur), da = (k: Koerper): boolean => (k.name === RUTSCHE ? !faehrt : k.name !== RUTSCHE_OBEN || (faehrt && figur.y < k.y0 - 0.8));
+  return KOERPER.filter((k) => da(k) && !(k.name === SCHIFFSBODEN && imSchiff(figur)) && (stecktIn(k, figur) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r)))));
 }
 /** Steht zwischen den beiden eine Wand? Auf Augenhöhe gefragt. */
-export const wandZwischen = (kamera: Punkt, figur: Punkt): boolean => davor({ ...kamera, y: 1 }, { ...figur, y: 0 }).length > 0;
+export const wandZwischen = (kamera: Punkt, figur: Punkt): boolean => davor({ ...kamera, y: bodenhoehe(kamera) + 1 }, { ...figur, y: bodenhoehe(figur) }).length > 0;
 
 // ---------------------------------------------------------------- Zusatz für die Grafikkarte
 
@@ -221,9 +277,11 @@ void freiesLicht() {
   vec2 o = vec2(dot(p, uFreiX.xyz) + uFreiX.w, dot(p, uFreiZ.xyz) + uFreiZ.w), m = uFreiLicht.xy;
   float hell = 1.0 - smoothstep(uFreiLicht.z - 0.7, uFreiLicht.z + 0.25, length(o - m));
   // Draußen im Garten ist es immer hell: Dort sieht das Alien jeden. Hinein fällt das Licht nur durch die Gartentüren.
-  if (o.x < HAUSX0 || o.x > HAUSX1 || o.y < HAUSZ0) hell = 1.0;
-  else if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD);
-  if (hell > 0.0 && o.x > HAUSX0 && o.x < HAUSX1 && o.y > HAUSZ0) hell *= freiDeckung(m, o);
+  // Vorn steht nur die Garage; links und rechts von ihr und davor ist Wiese.
+  bool vorn = o.y > HAUSZ1 && (o.x < GARAGEX0 || o.x > GARAGEX1 || o.y > GARAGEZ1);
+  if (vorn || o.x < HAUSX0 || o.x > HAUSX1 || o.y < HAUSZ0) hell = 1.0;
+  else if (hell > 0.0) hell *= freiTuer(m, o, MX, TUERX) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD) * freiTuer(m.yx, o.yx, GARAGENWAND, GARAGENTOR);
+  if (hell > 0.0 && !vorn && o.x > HAUSX0 && o.x < HAUSX1 && o.y > HAUSZ0) hell *= freiDeckung(m, o);
   gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiLicht.w);
 }
 void freierGeist() {
@@ -233,7 +291,9 @@ void freierGeist() {
 `.replace('DECKMOEBEL', DECKMOEBEL.map((k) => `hell = min(hell, freiMoebel(hand, o, ${vier(k)}, ${k.y <= HANDHOCH ? '1.0' : '0.0'}));`).join('\n  '))
   .replace(/\bSCHRANK\b/g, vier(SCHRANK)).replace(/\bDICHT\b/g, zahl(DECKUNG.dicht)).replace(/\bNAH\b/g, zahl(DECKUNG.nah))
   .replace(/\bKOERPER\b/g, String(KOERPER_ZUGLEICH)).replace(/\bMX\b/g, zahl(MAUER.x)).replace(/\bMZ\b/g, zahl(MAUER.z))
-  .replace(/\bHAUS([XZ][01])\b/g, (_, k: string) => zahl(INNEN[k.toLowerCase() as 'x0' | 'x1' | 'z0']))
+  .replace(/\bHAUS([XZ][01])\b/g, (_, k: string) => zahl(INNEN[k.toLowerCase() as 'x0' | 'x1' | 'z0' | 'z1']))
+  .replace(/\bGARAGE([XZ]1|X0)\b/g, (_, k: string) => zahl(GARAGE[k.toLowerCase() as 'x0' | 'x1' | 'z1']))
+  .replace(/\bGARAGENWAND\b/g, zahl((INNEN.z1 + GARAGE.z0) / 2)).replace(/\bGARAGENTOR\b/g, `vec4(${[GARAGENTOR.von, GARAGENTOR.bis, GARAGENTOR.von, GARAGENTOR.bis].map(zahl).join(', ')})`)
   .replace(/\bGARTEN(WEST|OST|NORD)\b/g, (_, k: string) => { const t = GARTENTUEREN.find((g) => (k === 'NORD' ? g.achse === 'z' : g.achse === 'x' && g.seite === (k === 'OST' ? 1 : -1)))!; return `vec4(${[t.von, t.bis, t.von, t.bis].map(zahl).join(', ')})`; })
   .replace(/\bTUER([XZ])\b/g, (_, a: string) => `vec4(${TUEREN.filter((t) => t.achse === a.toLowerCase()).flatMap((t) => [t.von, t.bis]).map(zahl).join(', ')})`);
 
@@ -509,8 +569,8 @@ export class Freiblick {
     // Was der Kamera auf der Nase sitzt (ein Lampenschirm, ein Stuhlbein), wäre ein Balken quer durchs Bild.
     if (!schwebt) { const weit = o.distanceTo(fuss as Vector3); this.u.uFreiNah.value.set(weit * 0.32, weit * 0.36); }
     // Der Fußboden samt Teppich löst sich nie auf, sonst sähe man vorn im Bild in das Dunkle darunter. Nur wer selbst dort unten kriecht, muss hindurchsehen.
-    this.u.uFreiBoden.value = schwebt || fuss.y < KRIECHT ? -1e4 : BODEN - o.y;
-    if (!schwebt) auskunft(kamera).kriecht = fuss.y < KRIECHT;
+    this.u.uFreiBoden.value = schwebt || kriecht(fuss) ? -1e4 : BODEN + Math.min(bodenhoehe(fuss), bodenhoehe(o)) - o.y;
+    if (!schwebt) auskunft(kamera).kriecht = kriecht(fuss);
     // Worauf die Figur steht, bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
     this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(fuss.y + 0.06 - o.y, -0.3));
     this.raeume(schwebt ? [] : davor(o, fuss), o, fuss, dt);

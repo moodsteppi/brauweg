@@ -10,6 +10,7 @@ import { LOECHER, TIEFE, tunnelBei, TUNNELNETZE } from '@brauweg/schuhkarton-ker
 import type { DurchgangSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN, MENSCH, ROHRWERTE, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { rohrtiefe } from '../ebene';
 import { NETZFARBEN } from './formen';
 import { baueHaus } from './haus';
 import { GANGARTEN } from './loecher';
@@ -93,7 +94,7 @@ describe('Rohre', () => {
   const bild = (mehr: Partial<Rohrbild> = {}): Rohrbild => ({ figur: ROHRLOECHER[1]!, zeit: 5, hand: null, welle: null, da: 1, ...mehr });
   const werte = (m: Mesh): Record<string, { value: unknown }> => (m.material as ShaderMaterial).uniforms;
   it('sind ein einziges Netz und kosten nichts, solange niemand darin ist', () => {
-    const m = baueRohre();
+    const m = baueRohre({ guete: 'hoch' });
     m.stelle(null); expect(sichtbar(m.gruppe)).toEqual([]);
     m.stelle(bild({ da: 0 })); expect(sichtbar(m.gruppe)).toEqual([]);
     m.stelle(bild({ da: 0.4 })); expect(sichtbar(m.gruppe)).toHaveLength(1);
@@ -102,11 +103,12 @@ describe('Rohre', () => {
     m.entsorgen();
   });
   it('das Blech liegt um jede Strecke, die der Kern kennt: Am Boden läuft man, an den Seiten ist Schluss, und der Kopf schaut heraus', () => {
-    const m = baueRohre();
+    const m = baueRohre({ guete: 'hoch' });
     m.stelle(bild());
     const { position: ort, aArt: art, aLauf: lauf } = sichtbar(m.gruppe)[0]!.geometry.attributes as Record<string, { count: number; getX(i: number): number; getY(i: number): number; getZ(i: number): number }>;
     const blech = Array.from({ length: ort!.count }, (_, i) => i).filter((i) => art!.getX(i) === 1 || art!.getX(i) === 2).map((i) => ({ x: ort!.getX(i), y: ort!.getY(i), z: ort!.getZ(i), quer: lauf!.getX(i) }));
-    for (const { a, b } of ROHRE) for (const p of [a, b]) expect(blech.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 0.01 && Math.abs(e.y) < 0.02), `${p.x} ${p.z}`).toBe(true);
+    // Nur das letzte Stück zur Garage fällt ab, dort liegt der Boden tiefer.
+    for (const { a, b } of ROHRE) for (const p of [a, b]) expect(blech.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 0.01 && Math.abs(e.y + rohrtiefe(p)) < 0.02), `${p.x} ${p.z}`).toBe(true);
     // So weit, wie jemand neben die Mitte kann, reicht es ihm nur bis zum Knöchel; ganz außen geht es bis zum Schnitt. Was in eine andere Strecke hineinragt, lässt der Stoff weg.
     expect(Math.max(...blech.filter((e) => e.quer <= ROHRWERTE.halb).map((e) => e.y))).toBeLessThan(0.15);
     expect(Math.max(...blech.map((e) => e.y))).toBeCloseTo(ROHRSCHNITT, 1);
@@ -115,7 +117,7 @@ describe('Rohre', () => {
     m.entsorgen();
   });
   it('jede Öffnung wird rot, solange die Hand davor lauert, und nur die', () => {
-    const m = baueRohre(), rot = (hand: Rohrbild['hand']): number[] => { for (let i = 0; i < 60; i++) m.stelle(bild({ hand, zeit: 5 + i / 30 })); return (werte(sichtbar(m.gruppe)[0]!).uLoch!.value as { z: number }[]).map((l) => Math.round(l.z * 100) / 100); };
+    const m = baueRohre({ guete: 'hoch' }), rot = (hand: Rohrbild['hand']): number[] => { for (let i = 0; i < 60; i++) m.stelle(bild({ hand, zeit: 5 + i / 30 })); return (werte(sichtbar(m.gruppe)[0]!).uLoch!.value as { z: number }[]).map((l) => Math.round(l.z * 100) / 100); };
     expect(rot(null)).toEqual(ROHRLOECHER.map(() => 0));
     ROHRLOECHER.forEach((l, nr) => { const da = rot({ x: l.x + l.nx, z: l.z + l.nz }); expect(da[nr], `Öffnung ${nr}`).toBe(1); expect(da.filter((r) => r > 0), `Öffnung ${nr}`).toHaveLength(1); });
     m.entsorgen();

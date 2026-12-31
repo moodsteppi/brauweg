@@ -37,6 +37,7 @@ import { Kabel } from './Kabel';
 import { Katze } from './Katze';
 import { Kessel } from './Kessel';
 import { Lampe } from './Lampe';
+import { Motor } from './Motor';
 import { Muell } from './Muell';
 import { Rohr } from './Rohr';
 import { Schalter } from './Schalter';
@@ -51,12 +52,12 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 
 /** Der Rahmen reicht jedem Spiel nur die eigene Aufgabe; das weiß der Übersetzer hier nicht mehr. */
 const SPIEL_TEIL = {
-  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter, fernseher: Fernseher,
+  kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter, fernseher: Fernseher, motor: Motor,
 } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht> & Offenteil<OffeneAufgabe>>>;
 
 /** Was groß dasteht, wenn ein Zug danebenging. Wo nichts schiefgehen kann, wird es nie gebraucht. */
 const RUF: Readonly<Record<SpielArt, Ruf>> = {
-  kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben', fernseher: 'daneben',
+  kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben', fernseher: 'daneben', motor: 'frueh',
 };
 /** Und wenn es ohne Zug geschah: Der Becher lief über, ein Teller fiel. */
 const VERPASST: Partial<Record<SpielArt, Ruf>> = { kessel: 'spaet', teller: 'spaet' };
@@ -194,12 +195,6 @@ function Reparatur({ stufe, spiel, kaputt, eigen, zeit, fliegt, alien, guete, ha
     if (regung) zeige(regung, wo, 0, VERPASST[spiel]);
     return regung;
   }, [buch, zeige]);
-  // Die Zeit lief ab, bevor es fertig war. Wer von sich aus weggeht, weiß das selbst.
-  const gegangen = useRef(false), eben = useRef(stufe);
-  useEffect(() => {
-    if (eben.current === 'weg' && stufe === 'kommt' && !fertig && !gegangen.current) setzeRuf({ wort: 'zeitUm' });
-    eben.current = stufe;
-  }, [stufe]);
   const flaeche = useRef<HTMLDivElement>(null), seiten = useSeiten(flaeche), hoch = istHoch(seiten);
   const werk = useMemo(() => new Werkfeld(spiel, hoch, guete, alien), [spiel, hoch, guete, alien]);
   useEffect(() => { haenge?.(werk); return () => { haenge?.(null); werk.entsorgen(); }; }, [werk, haenge]);
@@ -220,7 +215,7 @@ function Reparatur({ stufe, spiel, kaputt, eigen, zeit, fliegt, alien, guete, ha
   const annahme = useMemo((): Werkstatt => ({ offen: offen && !zu, beginnt: () => faengtAn(true), feld: werk.lage.feld, werk, blick: durchblick(spiel, seiten), seiten, sanft }), [offen, zu, werk, seiten, sanft]);
 
   // Vor dem Anpfiff gibt es nichts, wohin es könnte.
-  const kannWeg = offen && panne, darfWeg = kannWeg && zeit - eigen.seit >= WEG.aufhoeren, gehWeg = (): void => { fuehle('druck'); gegangen.current = true; tuJetzt.current({ art: 'aufhoeren' }); }, wegJetzt = useRef<(() => void) | null>(null);
+  const kannWeg = offen && panne, darfWeg = kannWeg && zeit - eigen.seit >= WEG.aufhoeren, gehWeg = (): void => { fuehle('druck'); tuJetzt.current({ art: 'aufhoeren' }); }, wegJetzt = useRef<(() => void) | null>(null);
   wegJetzt.current = darfWeg ? gehWeg : null;
   useEffect(() => {
     const ab = new AbortController();

@@ -1,58 +1,57 @@
-/* Die Auswahl der eigenen Figur. Hochkant ein Streifen unter der Bühne, quer eine Tafel rechts daneben: Dort fehlt die Höhe. */
-.sk-figurenwahl { box-sizing: border-box; min-width: 0; padding: 16px var(--rechts) 0 var(--links); }
-.sk .sk-figurenwahl h2 { margin: 0 0 4px; font-size: 16px; font-weight: 800; line-height: 20px; text-align: center; }
-/* Alle acht nebeneinander gehen erst ab 500 Pixeln, darunter wäre die Tippfläche zu schmal: Dort sind es zwei Reihen zu vier. */
-.sk-figurenwahl > div { display: grid; grid-template-columns: repeat(4, minmax(56px, 1fr)); gap: 4px; max-width: 420px; margin: 0 auto; }
-.sk .sk-figurenwahl button { position: relative; box-sizing: border-box; min-width: 0; height: 60px; min-height: 44px; overflow: hidden; margin: 0; padding: 5px 2px 0; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); color: var(--tinte); }
-.sk .sk-figurenwahl button:hover:not(:disabled):not([aria-checked='true']) { background: #f3e3b9; }
-.sk .sk-figurenwahl button[aria-checked='true'] { border-width: 4px; padding-top: 3px; background: var(--senf); }
-.sk .sk-figurenwahl button[aria-checked='true']::after { content: '✓'; position: absolute; top: 0; right: 0; width: 18px; border-bottom-left-radius: 10px; background: var(--tinte); color: var(--creme); font-size: 13px; font-weight: 900; line-height: 18px; }
+/* Die Auswahl der eigenen Figur: eine einzige Reihe von fester Höhe, seitlich zu wischen. Eine Figur mehr macht sie länger, nie höher. */
+.sk-figurenwahl { --hoch: clamp(54px, 10cqh, 96px); --sichtbar: 4.5; position: relative; min-width: 0; display: grid; gap: 3px; }
+.sk .sk-figurenwahl h2 { margin: 0; font-size: clamp(14px, 2.1cqh, 17px); font-weight: 800; line-height: 1.2; text-align: center; }
+/* Mit Absicht passt keine ganze Zahl von Figuren hinein: Eine ist immer angeschnitten, und zum Rand hin verblasst sie. Daran sieht man, dass es weitergeht. */
+.sk-figurenreihe { --aus-links: 0px; --aus-rechts: 0px; position: relative; display: flex; gap: 6px; padding: 0 var(--rechts) 0 var(--links); overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; touch-action: pan-x; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--aus-links), #000 calc(100% - var(--aus-rechts)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--aus-links), #000 calc(100% - var(--aus-rechts)), transparent); }
+.sk-figurenreihe::-webkit-scrollbar { display: none; }
+.sk-figurenwahl[data-links] > .sk-figurenreihe { --aus-links: 36px; }
+.sk-figurenwahl[data-rechts] > .sk-figurenreihe { --aus-rechts: 36px; }
+.sk .sk-figurenreihe > button { position: relative; box-sizing: border-box; flex: 0 0 calc((100% + 6px) / var(--sichtbar) - 6px); height: var(--hoch); overflow: hidden; margin: 0; padding: 5px 2px 0; border: 2px solid var(--tinte); border-radius: 14px; background: var(--creme); color: var(--tinte); scroll-snap-align: center; touch-action: inherit; }
+/* Passen alle hinein, stehen sie in der Mitte. */
+.sk .sk-figurenreihe > button:first-child { margin-left: auto; }
+.sk .sk-figurenreihe > button:last-child { margin-right: auto; }
+.sk .sk-figurenreihe > button:hover:not(:disabled):not([aria-checked='true']) { background: #f3e3b9; }
+.sk .sk-figurenreihe > button[aria-checked='true'] { border-width: 4px; padding-top: 3px; background: var(--senf); }
+.sk .sk-figurenreihe > button[aria-checked='true']::after { content: '✓'; position: absolute; top: 0; right: 0; width: 19px; border-bottom-left-radius: 10px; background: var(--tinte); color: var(--creme); font-size: 14px; font-weight: 900; line-height: 19px; }
+/* Außen schnitte die Reihe den Rahmen ab. */
+.sk .sk-figurenreihe > button:focus-visible { outline-offset: -6px; }
 /* Vergeben: kein Kasten mehr, nur noch ein blasser Schatten und wer sie hat. */
-.sk .sk-figurenwahl button:disabled { border: 2px dashed #9a8d70; background: none; opacity: 1; }
-.sk .sk-figurenwahl button:disabled svg { opacity: 0.32; filter: grayscale(1); }
-.sk .sk-figurenwahl button small { position: absolute; inset: auto 0 0; overflow: hidden; padding: 0 3px; text-overflow: ellipsis; background: var(--tinte); color: var(--creme); font-size: 12px; font-weight: 800; line-height: 18px; opacity: 1; }
-
-@media (min-width: 500px) and (orientation: portrait) {
-  .sk-figurenwahl > div { grid-template-columns: repeat(8, minmax(56px, 1fr)); max-width: 640px; }
-  .sk .sk-figurenwahl button { height: 68px; }
+.sk .sk-figurenreihe > button:disabled { border: 2px dashed #9a8d70; background: none; opacity: 1; }
+.sk .sk-figurenreihe > button:disabled svg { opacity: 0.32; filter: grayscale(1); }
+.sk .sk-figurenreihe > button small { position: absolute; inset: auto 0 0; overflow: hidden; padding: 0 3px; text-overflow: ellipsis; background: var(--tinte); color: var(--creme); font-size: 14px; font-weight: 800; line-height: 18px; opacity: 1; }
+/* Mit der Maus lässt sich nicht wischen, dafür gibt es die beiden Pfeile. */
+.sk .sk-figurenwahl > button.sk-figurenpfeil { position: absolute; bottom: 0; width: 44px; height: var(--hoch); padding: 0; border: 0; background: none; }
+.sk .sk-figurenwahl > button.sk-figurenpfeil[data-hin='links'] { left: 0; }
+.sk .sk-figurenwahl > button.sk-figurenpfeil[data-hin='rechts'] { right: 0; }
+.sk .sk-figurenwahl > button.sk-figurenpfeil[data-hin='rechts'] > svg { transform: scaleX(-1); }
+@media not ((hover: hover) and (pointer: fine)) {
+  .sk .sk-figurenwahl > button.sk-figurenpfeil { display: none; }
 }
-@media (orientation: landscape) {
-  .sk-warteraum { grid-template-columns: minmax(0, 1fr) auto; }
-  .sk-warteraum > * { grid-column: 1 / -1; }
-  .sk-warteraum > .sk-buehne { grid-column: 1; }
-  .sk-warteraum > .sk-figurenwahl { grid-area: 2 / 2; align-self: center; padding: 0 var(--rechts) 0 10px; }
-  .sk-figurenwahl > div { grid-template-columns: repeat(2, clamp(56px, 7vw, 104px)); gap: 4px; }
-  /* Vier Reihen müssen neben die Bühne passen, auch wenn das Handy quer nur 360 Pixel hoch ist. */
-  .sk .sk-figurenwahl button { height: clamp(44px, 11vh, 96px); }
+@media (prefers-reduced-motion: no-preference) {
+  .sk-figurenreihe { scroll-behavior: smooth; }
 }
 
-/* Niedrig (Handy mit Browserleiste): Die Überschrift hört man nur noch, und ab fünf Plätzen stehen alle in einer Reihe. In zweien blieben von den Figuren nur die Namen.
-   Aus demselben Grund liegen hochkant auch die acht Figuren zur Auswahl in einer Reihe, obwohl jede Fläche dann nur gut 40 Pixel breit ist. */
-@media (orientation: portrait) and (max-height: 740px), (orientation: landscape) and (max-height: 360px) {
-  .sk-figurenwahl > div { row-gap: 2px; }
+@container ganz (min-width: 345px) {
+  .sk-figurenwahl { --sichtbar: 5.5; }
+}
+@container ganz (orientation: portrait) and (min-width: 480px) {
+  .sk-figurenwahl { --sichtbar: 7.5; }
+}
+@container ganz (orientation: portrait) and (min-width: 700px) {
+  .sk-figurenwahl { --sichtbar: 9.5; }
+}
+/* Quer steht sie in der rechten Spalte. */
+@container ganz (orientation: landscape) and (min-width: 480px) {
+  .sk-figurenwahl { --hoch: clamp(52px, 16cqh, 96px); --sichtbar: 4.5; }
+  .sk-figurenreihe { padding-left: 8px; }
+}
+@container ganz (orientation: landscape) and (min-width: 1000px) {
+  .sk-figurenwahl { --sichtbar: 5.5; }
+}
+/* Niedrig: Die Überschrift hört man nur noch. */
+@container ganz (orientation: portrait) and (max-height: 619.9px) {
   .sk .sk-figurenwahl h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@media (orientation: portrait) and (max-height: 740px) {
-  .sk-figurenwahl { padding-top: 6px; }
-  .sk-figurenwahl > div { grid-template-columns: repeat(8, minmax(0, 1fr)); column-gap: 1px; }
-  .sk .sk-figurenwahl button { height: 50px; padding-inline: 0; border-radius: 10px; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) { display: flex; flex-wrap: nowrap; align-content: stretch; background: linear-gradient(to top, var(--blaugrau) 82px, var(--tinte) 82px 85px, transparent 85px); }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) .sk-platz { flex: 1 1 0; grid-template-rows: minmax(0, 1fr) 20px 44px; padding: 0 1px 4px; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) .sk-platz > b { font-size: 14px; line-height: 20px; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) .sk-platz-lage { font-size: 12px; line-height: 14px; }
-}
-/* Zu siebt und acht ist je Platz nur noch Raum für ein Wort. */
-@media (orientation: portrait) and (max-height: 740px) and (max-width: 499px) {
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='7'], [data-zahl='8']) .sk-platz { grid-template-rows: minmax(0, 1fr) 18px 16px; padding-inline: 0; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='7'], [data-zahl='8']) .sk-platz > b { font-size: 12px; line-height: 18px; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='7'], [data-zahl='8']) .sk-platz-lage { font-size: 11px; white-space: nowrap; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='7'], [data-zahl='8']) [data-bot] .sk-platz-lage { visibility: hidden; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='7'], [data-zahl='8']) { background: linear-gradient(to top, var(--blaugrau) 52px, var(--tinte) 52px 55px, transparent 55px); }
-}
-/* Das kleinste Handy mit offener Browserleiste: Dass ein Bot nur wartet, bis jemand kommt, sagt schon sein Name; der Platz gehört den Figuren. */
-@media (orientation: portrait) and (max-height: 600px) {
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) .sk-platz { grid-template-rows: minmax(0, 1fr) 18px 16px; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) .sk-platz-lage { white-space: nowrap; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) [data-bot] .sk-platz-lage { visibility: hidden; }
-  .sk .sk-warteraum > .sk-buehne:is([data-zahl='5'], [data-zahl='6'], [data-zahl='7'], [data-zahl='8']) { background: linear-gradient(to top, var(--blaugrau) 52px, var(--tinte) 52px 55px, transparent 55px); }
+@container ganz (orientation: landscape) and (max-height: 359.9px) {
+  .sk .sk-figurenwahl h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }

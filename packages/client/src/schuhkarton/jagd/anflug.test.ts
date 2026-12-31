@@ -6,6 +6,7 @@ import type { Flaeche, Punkt, Punkt3, SpielArt } from '@brauweg/schuhkarton-kern
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Anflug, endlage, FLUG, flug, flugziel, imBlick, waendeOben, type Flugauftrag } from './anflug';
+import { bodenhoehe, tiefe } from './ebene';
 import { Alienkamera, kurz, richtungAus, type Kameralage } from './kamera';
 
 const SPIELE = Object.keys(STATIONEN) as SpielArt[];
@@ -44,9 +45,9 @@ const erwarteGleich = (a: Kameralage, b: Kameralage, was: string): void => {
   expect(a.neigung, was).toBeCloseTo(b.neigung, 9);
   expect(a.oeffnung, was).toBeCloseTo(b.oeffnung, 6);
 };
-/** Steckt die Kamera in etwas, das fest dasteht? Mit so viel Luft ringsum, dass auch keine Ecke des Bildes hineinragt. */
+/** Steckt die Kamera in etwas, das fest dasteht? Mit so viel Luft ringsum, dass auch keine Ecke des Bildes hineinragt. Verglichen wird in den Höhen des Kerns: In der Garage liegt das Bild tiefer. */
 const LUFT = 0.35;
-const stecktIn = (p: Punkt3): Flaeche | undefined => FEST.find((f) => f.id !== BODEN.id && Math.abs(p.x - f.x) < f.b / 2 + LUFT && Math.abs(p.z - f.z) < f.t / 2 + LUFT && p.y < f.y + LUFT && p.y > f.y - f.dicke - LUFT);
+const stecktIn = (ort: Punkt3): Flaeche | undefined => { const p = { ...ort, y: ort.y + tiefe(ort) }; return FEST.find((f) => f.id !== BODEN.id && Math.abs(p.x - f.x) < f.b / 2 + LUFT && Math.abs(p.z - f.z) < f.t / 2 + LUFT && p.y < f.y + LUFT && p.y > f.y - f.dicke - LUFT); };
 
 describe('Der Flug zum Kaputten', () => {
   it('beginnt genau bei der alten Kamera und endet frontal und nah davor', () => {
@@ -60,8 +61,8 @@ describe('Der Flug zum Kaputten', () => {
       expect(abstand({ x: ende.ort.x + r.x * weit, y: ende.ort.y + r.y * weit, z: ende.ort.z + r.z * weit }, ziel), was).toBeLessThan(1e-6);
       expect(weit, was).toBeLessThan(10.5);
       expect(weit, was).toBeLessThan(abstand(von.ort, ziel) / 2);
-      // Frontal: Nur was am Boden liegt, sieht man von schräg oben.
-      if (!LIEGT.has(spiel)) expect(ende.neigung, was).toBeLessThan(0.3);
+      // Frontal: Nur was am Boden liegt, sieht man von schräg oben. Die Motorplatte lehnt sich zurück wie eine Haube, und die Kamera schaut hinein.
+      if (!LIEGT.has(spiel)) expect(ende.neigung, was).toBeLessThan(spiel === 'motor' ? 0.55 : 0.3);
       expect(ende.oeffnung, `${was} ${seiten}`).toBeLessThanOrEqual(72);
     }
   });
@@ -90,7 +91,7 @@ describe('Der Flug zum Kaputten', () => {
     const drin: string[] = [];
     for (const { was, spiel, seiten, von } of faelle()) for (let i = 0; i <= 120; i++) {
       const { ort } = flug(von, spiel, seiten, i / 120), f = stecktIn(ort);
-      if (f || ort.y < 0.8) drin.push(`${was} ${i}: ${f?.id ?? 'boden'} (${ort.x.toFixed(1)} ${ort.y.toFixed(1)} ${ort.z.toFixed(1)})`);
+      if (f || ort.y < bodenhoehe(ort) + 0.8) drin.push(`${was} ${i}: ${f?.id ?? 'boden'} (${ort.x.toFixed(1)} ${ort.y.toFixed(1)} ${ort.z.toFixed(1)})`);
     }
     expect(drin.slice(0, 40)).toEqual([]);
   });

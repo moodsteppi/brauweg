@@ -6,7 +6,7 @@
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
 import { DURCHGAENGE, LEITER, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { aliensIn, alleSchluessel, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorStreich, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangArt, KartonwegArt, MenschSicht, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -19,6 +19,8 @@ export type TatArt =
   | 'aufstehen'
   /** Ein Kästchen oder ein Ausgang mit Schlössern. */
   | 'knacken'
+  /** Von unten: wegstemmen, was das Alien auf das Loch gelegt hat. */
+  | 'stemmen'
   /** Das Werkzeug an seinem Ausgang anbringen: ein Druck, und es sitzt. */
   | 'ansetzen'
   /** Hindurch; jeder Durchgang hat sein eigenes Wort und Bild. Die Wege oben im Schuhkarton und die Rohre haben keinen Knopf, da läuft man hinein. */
@@ -27,8 +29,10 @@ export type TatArt =
   | 'hinauf'
   /** An der Hecke: mit den Armen nachhelfen. */
   | 'ziehen'
-  /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine als Köder, den Laser aufs Wasserrohr, den Fernseher an. */
-  | 'auto' | 'domino' | 'laser' | 'fernseher'
+  /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine als Köder, den Laser aufs Wasserrohr, den Fernseher an, den Motor vom Raumschiff an. */
+  | 'auto' | 'domino' | 'laser' | 'fernseher' | 'motor'
+  /** Der dicke Knopf in der Garage: Er klappt das Dach auf und wieder zu. */
+  | 'dach'
   /** Der Flitzer: hinein und wieder heraus. */
   | 'einsteigen' | 'aussteigen'
   /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
@@ -76,9 +80,10 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   werkzeuge: sicht.werkzeuge,
   streiche: streicheAus(sicht),
   flitzer: sicht.flitzer,
+  dach: dachFrei(sicht.dach, sicht.zeit),
 });
 /** Nummern wie in STREICHE. */
-const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher'];
+const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor'];
 /** Vor welcher Sabotage steht er, die gerade Pause hat, und wie lange noch? */
 function pauseHier(sicht: Sicht, { figur, streiche }: TunLage): Pause | null {
   // In der Übung gibt es keine.
@@ -118,10 +123,10 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (!wirkung) { const pause = pauseHier(sicht, hier); return pause ? { ...tat('nichts'), pause } : tat('nichts'); }
   switch (wirkung.art) {
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
-    case 'knacken': return tat('knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
+    case 'knacken': return tat(DURCHGAENGE[wirkung.nr]!.art === 'brett' ? 'stemmen' : 'knacken', riegelStand(sicht.durchgaenge[wirkung.nr]!), ich.zustand === 'knackt');
     case 'ansetzen': return { ...tat('ansetzen'), werkzeug: werkzeugFuer(wirkung.nr)!, farbe: sicht.durchgaenge[wirkung.nr]!.farbe };
     case 'streich': return tat(STREICHTAT[wirkung.nr]!);
-    case 'einsteigen': case 'aussteigen': return tat(wirkung.art);
+    case 'einsteigen': case 'aussteigen': case 'dach': return tat(wirkung.art);
     // Durch das Loch, das er selbst gegraben hat, geht es nicht wieder hinauf ins Haus, sondern hinaus.
     case 'hindurch': return tat(untenDrin(ich.y) && !DURCHGAENGE[wirkung.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[wirkung.nr]!.art as Exclude<DurchgangArt, KartonwegArt | 'rohrloch'>);
   }

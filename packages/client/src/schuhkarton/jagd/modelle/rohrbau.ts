@@ -8,12 +8,15 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial, Vector2, Vector4 } from 'three';
 
 import { imSchrank, INNEN, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAENDE } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { ROHRE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { AUSSENWAENDE, GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN, MENSCH, ROHRWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { ABFALL, rohrtiefe } from '../ebene';
+import type { Guete } from '../../modelle/schnittstellen';
 import { ROHRFARBE } from './formen';
+import { baueStopfen } from './rohrstopfen';
 import { LAUERT, type Tunnelbild } from './tunnelbau';
 
 /** So weit ist das Blech von der Mitte weg: so weit wie jemand laufen kann, seine Schultern und eine Handbreit. */
@@ -31,6 +34,9 @@ export interface Rohrmodell { gruppe: Group; stelle(b: Rohrbild | null): void; e
 /** Was ein Stück ist: Zimmer und Garten im Schnitt, Rohr, Stich zu einer Öffnung (mit Pfeilen am Boden), Ziegel, Holz und der Boden vor einer Öffnung. */
 const ART = { grund: 0, rohr: 1, stich: 2, ziegel: 3, holz: 4, davor: 5 } as const;
 
+/** Das Blech geht auch dort weiter, wo niemand durchkommt; was darin steckt, baut rohrstopfen.ts. Die Stiche zu den Öffnungen stehen wie im Kern ganz hinten. */
+const BLECHE = [...STOPFEN.map(({ x, z }) => ({ a: { x: x - ROHRWERTE.stopfen, z }, b: { x: x + ROHRWERTE.stopfen, z } })), ...ROHRE];
+
 function form(): BufferGeometry {
   const ort: number[] = [], normale: number[] = [], art: number[] = [], lauf: number[] = [], index: number[] = [];
   /** `quer`: Abstand von der eigenen Mitte. `laengs`: So weit ist es vom Anfang der Strecke, −1 in einem Kessel. `bogen`: am Querschnitt entlang gemessen, für die Nieten. */
@@ -42,17 +48,22 @@ function form(): BufferGeometry {
   flach(-90, 160, -90, 140, ROHRSCHNITT, ART.grund);
   for (const w of [...AUSSENWAENDE, ...MAUERN]) kasten(w, ART.ziegel, 0.004);
   for (const m of MOEBEL) if (imSchrank(m) || m.art === 'schuhregal' || m.art === 'riesenzeile') kasten(m, ART.holz, 0.006);
-  for (const l of ROHRLOECHER) flach(l.x - 3, l.x + 3, l.z - 3, l.z + 3, -0.03, ART.davor);
+  // Vor der Öffnung in der Garage liegt der Boden tiefer.
+  for (const l of ROHRLOECHER) flach(l.x - 3, l.x + 3, l.z - 3, l.z + 3, -0.03 - rohrtiefe(l), ART.davor);
 
   // Je Punkt des Querschnitts: wohin das Blech dort schaut und wie weit er am Bogen entlang von der Mitte liegt.
   const neigung = QUERSCHNITT.map((_, i) => { const [a, b] = [QUERSCHNITT[Math.max(0, i - 1)]!, QUERSCHNITT[Math.min(QUERSCHNITT.length - 1, i + 1)]!], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return i === 0 ? [0, 1] as const : [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] as const; });
   const bogen = QUERSCHNITT.map((_, i) => QUERSCHNITT.slice(1, i + 1).reduce((s, q, j) => s + Math.hypot(q[0] - QUERSCHNITT[j]![0], q[1] - QUERSCHNITT[j]![1]), 0));
   // `hoch`: eine Spur Abstand, denn in der Mitte einer Kreuzung liegen mehrere Rinnen fast auf derselben Höhe, und sonst flimmerten sie dort.
-  const ecke = (m: Punkt, rx: number, rz: number, i: number, laengs: number, seite: number, hoch = 0): Ecke => { const [d, y] = QUERSCHNITT[i]!, [nd, ny] = neigung[i]!; return { p: [m.x + rx * d, y + hoch, m.z + rz * d], n: [rx * nd, ny, rz * nd], quer: d, laengs, bogen: bogen[i]! * seite }; };
-  ROHRE.forEach(({ a, b }, nr) => {
-    const l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, stich = nr >= ROHRE.length - ROHRLOECHER.length;
-    const hoch = stich ? 0.006 : 0;
-    for (const s of [1, -1]) for (let i = 0; i + 1 < QUERSCHNITT.length; i++) viereck([ecke(a, s * nx, s * nz, i, 0, s, hoch), ecke(b, s * nx, s * nz, i, l, s, hoch), ecke(b, s * nx, s * nz, i + 1, l, s, hoch), ecke(a, s * nx, s * nz, i + 1, 0, s, hoch)], stich ? ART.stich : ART.rohr);
+  // Fällt es ab, bleibt der Rand oben: Dort ist die Mauer aufgeschnitten.
+  const ecke = (m: Punkt, rx: number, rz: number, i: number, laengs: number, seite: number, hoch = 0): Ecke => { const [d, y] = QUERSCHNITT[i]!, [nd, ny] = neigung[i]!; return { p: [m.x + rx * d, y + hoch - (i + 1 < QUERSCHNITT.length ? rohrtiefe(m) : 0), m.z + rz * d], n: [rx * nd, ny, rz * nd], quer: d, laengs, bogen: bogen[i]! * seite }; };
+  BLECHE.forEach(({ a, b }, nr) => {
+    const l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, stich = nr >= BLECHE.length - ROHRLOECHER.length;
+    const hoch = stich ? 0.006 : 0, weg = [{ p: a, l: 0 }, ...(rohrtiefe(b) > 0 ? [{ p: { x: b.x, z: ABFALL }, l: ABFALL - a.z }] : []), { p: b, l }];
+    for (const [j, n] of weg.slice(1).entries()) {
+      const v = weg[j]!;
+      for (const s of [1, -1]) for (let i = 0; i + 1 < QUERSCHNITT.length; i++) viereck([ecke(v.p, s * nx, s * nz, i, v.l, s, hoch), ecke(n.p, s * nx, s * nz, i, n.l, s, hoch), ecke(n.p, s * nx, s * nz, i + 1, n.l, s, hoch), ecke(v.p, s * nx, s * nz, i + 1, v.l, s, hoch)], stich ? ART.stich : ART.rohr);
+    }
   });
   // Um jede Ecke und Abzweigung ein runder Kessel. An einer Öffnung ist keiner: Dort geht es hinaus.
   const enden = ROHRE.flatMap((r) => [r.a, r.b]).filter((p, i, alle) => alle.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.01) === i && !ROHRLOECHER.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 0.01));
@@ -70,13 +81,13 @@ function form(): BufferGeometry {
 }
 
 const BLECH = /* glsl */ `
-uniform vec4 uStrecken[${ROHRE.length}]; uniform vec4 uLoch[${ROHRLOECHER.length}]; uniform vec2 uHin[${ROHRLOECHER.length}]; uniform vec2 uFigur; uniform vec3 uFarbe; uniform vec4 uWelle; uniform float uDa;
+uniform vec4 uStrecken[${BLECHE.length}]; uniform vec4 uLoch[${ROHRLOECHER.length}]; uniform vec2 uHin[${ROHRLOECHER.length}]; uniform vec2 uFigur; uniform vec3 uFarbe; uniform vec4 uWelle; uniform float uDa;
 varying vec3 vOrt; varying vec3 vN; varying vec3 vLauf; varying float vArt;
 float wuerfel(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float korn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wuerfel(i), wuerfel(i + vec2(1.0, 0.0)), f.x), mix(wuerfel(i + vec2(0.0, 1.0)), wuerfel(i + 1.0), f.x), f.y); }
 float mitte(vec2 p) {
   float d = 1e3;
-  for (int i = 0; i < ${ROHRE.length}; i++) { vec2 a = uStrecken[i].xy, r = uStrecken[i].zw - a; d = min(d, length(p - a - r * clamp(dot(p - a, r) / max(dot(r, r), 1e-4), 0.0, 1.0))); }
+  for (int i = 0; i < ${BLECHE.length}; i++) { vec2 a = uStrecken[i].xy, r = uStrecken[i].zw - a; d = min(d, length(p - a - r * clamp(dot(p - a, r) / max(dot(r, r), 1e-4), 0.0, 1.0))); }
   return d;
 }
 /** Wie weit es bis zum hellen Fleck vor der nächsten Öffnung ist; unter 0 steht man darin. */
@@ -103,7 +114,7 @@ void main() {
     if (rand < 0.0 || davor(p) < 0.0) discard;
     if (vArt < 0.5) {
       // Dunkle Zimmer, die Dielen ahnt man nur; draußen Rasen.
-      bool drin = p.x > ${INNEN.x0.toFixed(1)} && p.x < ${INNEN.x1.toFixed(1)} && p.y > ${INNEN.z0.toFixed(1)} && p.y < ${INNEN.z1.toFixed(1)};
+      bool drin = ${[INNEN, GARAGE].map((r) => `(p.x > ${r.x0.toFixed(1)} && p.x < ${r.x1.toFixed(1)} && p.y > ${r.z0.toFixed(1)} && p.y < ${r.z1.toFixed(1)})`).join(' || ')};
       farbe = drin ? vec3(0.07, 0.055, 0.075) * (fract(p.y / 0.8) < 0.05 ? 0.6 : 1.0) : mix(vec3(0.028, 0.05, 0.036), vec3(0.036, 0.064, 0.045), step(0.5, korn(p * 1.7)));
     } else if (vArt < 3.5) {
       // Ziegel im Schnitt, jede zweite Reihe versetzt.
@@ -159,12 +170,12 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function baueRohre(): Rohrmodell {
-  const gruppe = new Group(), geometrie = form();
+export function baueRohre({ guete }: { guete: Guete }): Rohrmodell {
+  const gruppe = new Group(), geometrie = form(), stopfen = baueStopfen(guete);
   gruppe.name = 'rohre';
   gruppe.visible = false;
   const u = {
-    uStrecken: { value: ROHRE.map(({ a, b }) => new Vector4(a.x, a.z, b.x, b.z)) }, uLoch: { value: ROHRLOECHER.map((l) => new Vector4(l.x, l.z, 0, 1)) }, uHin: { value: ROHRLOECHER.map((l) => new Vector2(l.nx, l.nz)) },
+    uStrecken: { value: BLECHE.map(({ a, b }) => new Vector4(a.x, a.z, b.x, b.z)) }, uLoch: { value: ROHRLOECHER.map((l) => new Vector4(l.x, l.z, 0, 1)) }, uHin: { value: ROHRLOECHER.map((l) => new Vector2(l.nx, l.nz)) },
     uFigur: { value: new Vector2() }, uFarbe: { value: new Color(ROHRFARBE) }, uWelle: { value: new Vector4() }, uDa: { value: 1 },
   };
   const blech = new ShaderMaterial({
@@ -173,17 +184,20 @@ export function baueRohre(): Rohrmodell {
   });
   const netz = new Mesh(geometrie, blech);
   netz.frustumCulled = false;
-  gruppe.add(netz);
+  gruppe.add(netz, stopfen.gruppe);
   return {
     gruppe,
     stelle(b) {
       gruppe.visible = b !== null && b.da > 0;
       if (!b) return;
       u.uDa.value = b.da;
+      // Das Blech löst sich in Punkte auf, der Kram darin kann das nicht: Er ist erst da, wenn das Rohr es fast ganz ist.
+      stopfen.gruppe.visible = b.da > 0.6;
+      stopfen.stelle(b.zeit);
       ROHRLOECHER.forEach((l, i) => { const w = u.uLoch.value[i]!, rot = b.hand && Math.hypot(b.hand.x - l.x, b.hand.z - l.z) < LAUERT ? 1 : 0; w.z += (rot - w.z) * 0.15; });
       u.uFigur.value.set(b.figur.x, b.figur.z);
       if (b.welle) u.uWelle.value.set(b.welle.x, b.welle.z, b.welle.weite, 1 - 0.4 * Math.min(1, b.welle.weite / HORCHEN.weite)); else u.uWelle.value.w = 0;
     },
-    entsorgen() { geometrie.dispose(); blech.dispose(); },
+    entsorgen() { geometrie.dispose(); blech.dispose(); stopfen.entsorgen(); },
   };
 }

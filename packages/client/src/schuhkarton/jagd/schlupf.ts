@@ -52,37 +52,37 @@ const SPALT = 0.95;
 const schwingt = (t: number, je: number, fall: number): number => (t <= 0 ? 0 : Math.sin(t * Math.PI * 2 * je) * Math.exp(-fall * t));
 
 const m = new Matrix4(), hin = new Matrix4(), achse = new Vector3();
-/** Kippt `ziel` um die Kante bei (x, z) und staucht es. Winkel über null heben die Seite, auf die `seite` zeigt. */
-function kippe(ziel: Matrix4, x: number, z: number, seite: Punkt, winkel: number, breit: number, hoch: number): void {
-  hin.makeTranslation(x, 0, z).multiply(m.makeRotationAxis(achse.set(-seite.z, 0, seite.x), winkel)).multiply(m.makeScale(breit, hoch, breit)).multiply(m.makeTranslation(-x, 0, -z));
+/** Kippt `ziel` um die Kante bei (x, z) auf der Höhe `y` und staucht es. Winkel über null heben die Seite, auf die `seite` zeigt. */
+function kippe(ziel: Matrix4, x: number, y: number, z: number, seite: Punkt, winkel: number, breit: number, hoch: number): void {
+  hin.makeTranslation(x, y, z).multiply(m.makeRotationAxis(achse.set(-seite.z, 0, seite.x), winkel)).multiply(m.makeScale(breit, hoch, breit)).multiply(m.makeTranslation(-x, -y, -z));
   ziel.premultiply(hin);
 }
 
-/** Bewegt das Ding, das in `ziel` an (x, z) steht, zur Zeit `t` nach dem Beginn. */
-export function rege(ziel: Matrix4, r: Regung, x: number, z: number, t: number): void {
+/** Bewegt das Ding, das in `ziel` an (x, z) auf einem Boden der Höhe `y` steht, zur Zeit `t` nach dem Beginn. */
+export function rege(ziel: Matrix4, r: Regung, x: number, z: number, t: number, y = 0): void {
   const { b, t: tief } = DINGMASS[r.art], quer = Math.abs(r.seite.x) * b + Math.abs(r.seite.z) * tief, halb = quer / 2;
   switch (r.weise) {
     case 'springt': {
       // Hinein: Es platscht zusammen und federt. Heraus: Erst drückt es sich, dann schnellt es hoch.
       const s = schwingt(t - (r.raus ? 0 : 0.05), 3.4, 6.5) * (r.raus ? -1 : 1);
-      kippe(ziel, x, z, r.seite, -0.2 * s, 1 + 0.17 * s, 1 - 0.3 * s);
+      kippe(ziel, x, y, z, r.seite, -0.2 * s, 1 + 0.17 * s, 1 - 0.3 * s);
       return;
     }
     case 'klettert': {
       // Er kippelt zu dem hin, der sich an den Rand hängt, und stößt beim Zurückfallen noch einmal an.
       const zieht = weich(0, 0.08, t) * (1 - weich(0.14, 0.26, t)), nach = schwingt(t - 0.24, 4.2, 9), w = 0.13 * zieht + 0.05 * Math.abs(nach);
-      kippe(ziel, x + r.seite.x * halb, z + r.seite.z * halb, r.seite, -w, 1 + 0.03 * nach, 1 - 0.09 * nach);
+      kippe(ziel, x + r.seite.x * halb, y, z + r.seite.z * halb, r.seite, -w, 1 + 0.03 * nach, 1 - 0.09 * nach);
       return;
     }
     case 'hebt': {
       const auf = weich(0, 0.07, t) * (1 - weich(0.16, 0.28, t)), prellt = t > 0.28 ? Math.abs(schwingt(t - 0.28, 3.2, 10)) : 0;
-      kippe(ziel, x - r.seite.x * halb, z - r.seite.z * halb, r.seite, Math.asin(Math.min(0.9, SPALT / quer)) * auf + 0.09 * prellt, 1, 1 - 0.05 * prellt);
+      kippe(ziel, x - r.seite.x * halb, y, z - r.seite.z * halb, r.seite, Math.asin(Math.min(0.9, SPALT / quer)) * auf + 0.09 * prellt, 1, 1 - 0.05 * prellt);
       return;
     }
     case 'rutscht': {
       // Möbel stehen fest und zittern nur; Zeitung und Socke bauschen sich.
       const luft = r.art === 'zeitung' || r.art === 'socke' ? 1 : r.art === 'buch' ? 0.4 : 0.16, s = schwingt(t - 0.03, 4, 7) * luft;
-      kippe(ziel, x, z, r.seite, 0.12 * s, 1 + 0.08 * s, 1 - 0.1 * s);
+      kippe(ziel, x, y, z, r.seite, 0.12 * s, 1 + 0.08 * s, 1 - 0.1 * s);
     }
   }
 }

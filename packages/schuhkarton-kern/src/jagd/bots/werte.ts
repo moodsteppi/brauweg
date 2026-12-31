@@ -212,4 +212,6 @@ export const MINISPIEL = {
   stoesse: 7,
   /** So schnell schiebt er den Korb (Breiten je Sekunde), und so sehr muss ein Teller wackeln, bis er es merkt. */
   korb: 1.6, merkt: 0.25,
+  /** So lange (s) muss ein Stecker noch Ruhe geben, damit es an ihm zieht. */
+  stecker: 0.15,
 } as const;

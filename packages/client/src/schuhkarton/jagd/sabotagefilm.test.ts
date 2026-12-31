@@ -1,31 +1,35 @@
-import { DINGE, DINGMASS, FEST, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DINGE, DINGMASS, FEST, RAUMSCHIFF, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
+import { tiefe } from './ebene';
 import type { Kameralage } from './kamera';
-import { AUTO, DOMINO, FERNSEHER, LASER, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, DOMINO, FERNSEHER, LASER, MOTOR, zeiten } from './modelle/sabotage/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { FILM, filmlage, GLASFILM, Sabotagefilm } from './sabotagefilm';
 
-const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher' };
+const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor' };
 const SPIEL: Kameralage = { ort: { x: 30, y: 3, z: 20 }, gier: 0.4, neigung: 0.3, oeffnung: 55 };
 /** So nah (m) darf nichts vor die Linse, sonst schaut man hinein. */
 const LUFT = 0.13;
 const zeitpunkte = (nr: number): number[] => Array.from({ length: Math.round(zeiten(nr).ende * 60) }, (_, i) => i / 60);
 
-/** Worin steckt dieser Punkt? */
-function steckt({ x, y, z }: Punkt3): string | null {
-  for (const f of FEST) if (Math.abs(x - f.x) < f.b / 2 + LUFT && Math.abs(z - f.z) < f.t / 2 + LUFT && y < f.y + LUFT && y > f.y - (f.dicke ?? f.y) - LUFT) return f.id;
+/** Gegen die Haube läuft man nur; zu sehen sind Rippen, zwischen denen die Kamera hinausfährt. Auch über dem Rand vom Cockpit ist nur Luft. */
+const GEBAUT = FEST.filter((f) => f.id !== 'raumschiff-haube').map((f) => (f.id.startsWith('raumschiff-rand-') ? { ...f, y: RAUMSCHIFF.rand.hoehe, dicke: RAUMSCHIFF.rand.hoehe - RAUMSCHIFF.unten } : f));
+/** Worin steckt dieser Punkt? Er kommt aus dem Bild, und das liegt in der Garage tiefer als das, womit hier verglichen wird. */
+function steckt({ x, y: imBild, z }: Punkt3): string | null {
+  const y = imBild + tiefe({ x, z });
+  for (const f of GEBAUT) if (Math.abs(x - f.x) < f.b / 2 + LUFT && Math.abs(z - f.z) < f.t / 2 + LUFT && y < f.y + LUFT && y > f.y - (f.dicke ?? f.y) - LUFT) return f.id;
   for (const d of DINGE) { const m = DINGMASS[d.art]; if (Math.hypot(x - d.x, z - d.z) < Math.hypot(m.b, m.t) / 2 + LUFT && y < m.h + LUFT) return `${d.art} ${d.nr}`; }
   return null;
 }
 
-describe.each([AUTO, DOMINO, LASER, FERNSEHER])('Der Film zu Sabotage %i', (nr) => {
+describe.each([AUTO, DOMINO, LASER, FERNSEHER, MOTOR])('Der Film zu Sabotage %i', (nr) => {
   it(`${NAMEN[nr]}: Die Kamera steckt nie in Boden, Mauer, Möbel oder Ding`, () => {
     for (const ruhig of [false, true]) for (const t of zeitpunkte(nr)) {
       const { ort } = filmlage(nr, t, 1.8, ruhig);
       expect(steckt(ort), `bei ${t.toFixed(2)}`).toBeNull();
-      expect(ort.y).toBeGreaterThan(0.3);
+      expect(ort.y + tiefe(ort)).toBeGreaterThan(0.3);
     }
   });
   it('sie fährt, sie springt nicht', () => {
@@ -105,4 +109,4 @@ describe('Wann er läuft', () => {
   });
 });
 
-it('jede Sabotage im Kern hat ihren Film', () => { expect(STREICHE.map((s) => s.nr).sort()).toEqual([AUTO, DOMINO, LASER, FERNSEHER].sort()); });
+it('jede Sabotage im Kern hat ihren Film', () => { expect(STREICHE.map((s) => s.nr).sort()).toEqual([AUTO, DOMINO, LASER, FERNSEHER, MOTOR].sort()); });

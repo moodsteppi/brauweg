@@ -4,13 +4,14 @@ import { baueMensch, type Menschauftrag, type Menschfigur } from '../../modelle/
 import type { Bauart } from '../../modelle/schnittstellen';
 import { baueDinge, type Dingmodell } from './dinge';
 import { baueFlitzer, type Flitzermodell } from './flitzer';
+import { baueRequisiten, type Requisiten } from './flucht/requisiten';
 import { baueHaus, type Hausmodell } from './haus';
 import { baueRohre, type Rohrmodell } from './rohrbau';
 import { baueSpuren, type Spurenmodell } from './spuren';
 import { baueTunnel, type Tunnelmodell } from './tunnelbau';
 import { baueWirkung, type Wirkungsmodell } from './wirkung';
 
-export type { Alien, Dingmodell, Flitzermodell, Hausmodell, Jagdgesten, Menschfigur, Rohrmodell, Spurenmodell, Tunnelmodell, Wirkungsmodell };
+export type { Alien, Dingmodell, Flitzermodell, Hausmodell, Jagdgesten, Menschfigur, Requisiten, Rohrmodell, Spurenmodell, Tunnelmodell, Wirkungsmodell };
 
 export const JAGDMODELLE: {
   haus: (a: Bauart) => Hausmodell;
@@ -21,8 +22,9 @@ export const JAGDMODELLE: {
   gesten: (a: Alien, schweben?: Schweben) => Jagdgesten;
   wirkung: (a: Bauart) => Wirkungsmodell;
   tunnel: (a: Bauart) => Tunnelmodell;
-  rohre: () => Rohrmodell;
+  rohre: (a: Bauart) => Rohrmodell;
   flitzer: (a: Bauart) => Flitzermodell;
+  requisiten: (a: Bauart) => Requisiten;
 } = {
   haus: baueHaus,
   dinge: baueDinge,
@@ -34,4 +36,5 @@ export const JAGDMODELLE: {
   tunnel: baueTunnel,
   rohre: baueRohre,
   flitzer: baueFlitzer,
+  requisiten: baueRequisiten,
 };

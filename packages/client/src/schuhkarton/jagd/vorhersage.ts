@@ -10,8 +10,9 @@
  *    Takten und Bestätigungen; ohne das läge die Figur nach jedem verspäteten Paket bis zu drei Schritte zu weit vorn.
  *  - Eine Abweichung verschwindet weich. Was davon übrig bleibt, misst `messung`.
  */
-import { amHohenVorbei, DINGE, DINGMASS, festmacher, GRUND, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { amHohenVorbei, DINGE, DINGMASS, festmacher } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { imTakt, lauffigurVon, menschSchritt, rappleAuf, wirdGefuehrt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { aufsGelaende } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { auslauf, handTakt, vorlauf, type Handlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
 import type { Aktion, AlienSicht, Eingabe, Flaeche, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, DT, FLITZER, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -447,4 +448,4 @@ const rund = (w: number): number => Math.round(w * 100) / 100 + 0;
 const gerundet = (p: Punkt): Punkt => ({ x: rund(p.x), z: rund(p.z) });
 /** Am Rand und in einem Schrank stünde das Ziel daneben, und sie liefe schräg. */
 const stehtFrei = (p: Punkt): boolean => { const an = amHohenVorbei(p); return an.x === p.x && an.z === p.z; };
-const aufGrund = (p: Punkt): Punkt => ({ x: klemme(p.x, GRUND.x0, GRUND.x1), z: klemme(p.z, GRUND.z0, GRUND.z1) });
+const aufGrund = (p: Punkt): Punkt => aufsGelaende(p);
