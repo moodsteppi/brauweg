@@ -54,7 +54,6 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   kreaturLos: [{ art: 'kreaturLos', ...o }],
   kreaturLaut: [false, true].map((flitzt) => ({ art: 'kreaturLaut', flitzt, ...o })),
   kreaturGefangen: [{ art: 'kreaturGefangen', ...o }],
-  kreaturMuede: [{ art: 'kreaturMuede', ...o }],
   kreaturDaheim: [{ art: 'kreaturDaheim' }],
   streich: [{ art: 'streich', stelle: 0, mensch: 0, ...o }],
   dach: ([null, 0] as const).flatMap((mensch) => [true, false].map((auf) => ({ art: 'dach' as const, auf, mensch, ...o }))),

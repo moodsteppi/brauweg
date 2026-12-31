@@ -45,6 +45,7 @@ import { baueTischglas } from './tischglas';
 import { zimmerspuren } from './wandspuren';
 import { Umgebung } from './umgebung';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
+import { Ziegeldach } from './ziegeldach';
 
 export { SCHNITT } from './formen';
 export type Ansicht = 'alien' | 'mensch';
@@ -135,7 +136,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   rohrloecher(h);
   const stadtdeckel = wannenloch(h);
   baueBiosphaere(h.schlafzimmer, wuerfel(83), fein);
-  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h, sanft), wege = new Ausgaenge(h, z, sanft), tueren = new Gartentueren(h, sanft), garage = new Garagenwege(h, sanft), dach = new Garagendach(h, satz, guete, sanft), leben = new Garagenleben(h, sanft), bad = new Badleben(h, ecken, sanft), krach = new Krachzeug(h, wuerfel(23), fein, sanft), sabotagen = new Sabotagen(h), ecke = new Fliegerecke(h, sanft), schiff = new Schiffsflug(h, sanft), glaeser = new Haustierglaeser(h), risse = baueRisse(fein), fenster = new Fensterplatz(h, sanft), post = new Post(h, sanft), klappern = new Klapperzeug(h, sanft);
+  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h, sanft), wege = new Ausgaenge(h, z, sanft), tueren = new Gartentueren(h, sanft), garage = new Garagenwege(h, sanft), dach = new Garagendach(h, satz, guete, sanft), ziegel = new Ziegeldach(satz, guete, sanft), leben = new Garagenleben(h, sanft), bad = new Badleben(h, ecken, sanft), krach = new Krachzeug(h, wuerfel(23), fein, sanft), sabotagen = new Sabotagen(h), ecke = new Fliegerecke(h, sanft), schiff = new Schiffsflug(h, sanft), glaeser = new Haustierglaeser(h), risse = baueRisse(fein), fenster = new Fensterplatz(h, sanft), post = new Post(h, sanft), klappern = new Klapperzeug(h, sanft);
   const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...garage.bereiche(), ...leben.bereiche(), ...bad.bereiche(), ...dach.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...sabotagen.bereiche(), ...ecke.bereiche(), ...schiff.bereiche(), ...glaeser.bereiche(), ...fenster.bereiche(), ...post.bereiche(), ...klappern.bereiche()];
   garage.schiff = schiff;
   let draussen = true, stadtda = false;
@@ -182,7 +183,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   gruppe.add(risse.netz, gras.netz, dellen.gruppe);
   const platten = baueTischglas();
   gruppe.add(platten.netz);
-  gruppe.add(sabotagen.gruppe, glaeser.netz, dach.gruppe);
+  gruppe.add(sabotagen.gruppe, glaeser.netz, dach.gruppe, ziegel.gruppe);
 
   const innen = pressen.filter((p) => p.schattenlos).map((p) => p.bone);
   let rolle: Ansicht | null = null, tief = 0, ziel = 0, gehoben = 0, sortiert = false;
@@ -266,10 +267,11 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), eckeNeu = ecke.aktualisieren(dt, tief), schiffNeu = schiff.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt), fensterNeu = fenster.aktualisieren(dt), postNeu = post.aktualisieren(dt, tief);
       klappern.aktualisieren(dt);
+      ziegel.aktualisieren(dt, tief, rolle !== 'alien');
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || eckeNeu || schiffNeu || glasNeu || fensterNeu || postNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); dach.entsorgen(); ziegel.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }

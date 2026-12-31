@@ -548,8 +548,8 @@ Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`
 - **Lautlos geschafft erfährt das Alien nichts.** Wer sie befreit hat, sieht einen kurzen Film (`KREATURFILM`), dann läuft sie durch alle Zimmer (`KREATURNETZ`, der Weg folgt allein dem Rundenzufall) und flitzt weg, wenn eine Hand nahe kommt.
 - **Solange sie frei ist, hört das Alien nur sie** (`nurKreatur` in der Sicht): Krachmacher, Schritte, Fernseher, Motor, Dominosteine, Post, Platschen, ein Deckel, der von einem Loch auffliegt, und das Echo beim Horchen kommen nicht an, und sein Gerät spielt sie auch nicht ab (`dringtDurch` in `klang/anschluss.ts`).
   Dafür trippelt und fiept sie, und ein Pfeil mit ihrem Gesicht zeigt, wo. Sehen kann es wie immer, und bricht jemand in den Garten aus, wird es gewarnt. Dass sie fort ist, liest es, sobald es sie zum ersten Mal hört.
-- **Einfangen** geht mit demselben Griff wie bei einem Menschen. Damit endet die Taubheit sofort; in einer Blase schwebt sie heim, und so lange ist die Hand beschäftigt. Bei zwei Aliens darf jedes sie fangen. Fängt sie niemand, trottet sie nach 75 s
-  müde selbst zurück. Danach hat das Terrarium 45 s Pause, die am Knopf steht wie bei den Sabotagen, und je Runde geht es höchstens zweimal.
+- **Einfangen** geht mit demselben Griff wie bei einem Menschen. Damit endet die Taubheit sofort; in einer Blase schwebt sie heim, und so lange ist die Hand beschäftigt. Bei zwei Aliens darf jedes sie fangen. Von selbst geht sie nie: Ohne Fang bleibt
+  das Alien bis zum Ende der Runde taub für alles andere. Nach ihrer Heimkehr hat das Terrarium 45 s Pause, die am Knopf steht wie bei den Sabotagen, und je Runde geht es höchstens zweimal.
 - **Computergegner:** Menschen versuchen es manchmal, mit Fehlern, und umso öfter, je neugieriger und geschickter sie sind (`WESEN.unfug`, `WESEN.zutrauen`). Ein näheres Kästchen geht vor, dem Geschickten auch ein weiteres; Aliens laufen ihr nach. In das Glashaus gehen Bots nur dafür (`bots/knacker.ts`, `bots/alien.ts`).
 - **Wo es liegt:** Bild `jagd/modelle/biosphaere.ts` (was steht), `biosphaerenleben.ts` (was sich bewegt: ein Netz mit Shader und die Ameisen als Instanzen, zusammen zwei Zeichenaufrufe, ab 19 m Abstand keiner), `terrarium.ts` (Kasten, Deckel, Klappe),
   `kreatur.ts` (die Figur), `jagd/kreaturfuehrung.ts` (wo sie im Bild ist und was sie dort tut). Die Aufgaben liegen in `jagd/terrarium/` und spielen am echten Kasten (`werkfeld/`), geprüft werden sie im Kern unter `knack/`.
@@ -932,6 +932,7 @@ packages/client/src/schuhkarton
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
   jagd/modelle/rohrstopfen.ts     womit die Rohre an zwei Stellen verstopft sind
+  jagd/modelle/ziegeldach.ts      das Dach über Haus und Bad, nur von außen da
   jagd/modelle/umgebung.ts        Straße, Wald, Bach und Berge hinter dem Zaun, nur zum Ansehen
   jagd/modelle/flucht/, jagd/filmweg.ts, jagd/abspann.ts   die Fluchtfilme: Ablauf und Requisiten, weiche Wege für Kamera und Figuren, wann danach das Ergebnis kommt
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet; um wie viel die Garage tiefer liegt
@@ -1189,6 +1190,13 @@ es wird keine Modelldatei geladen.
 - **Die Umgebung** (`jagd/modelle/umgebung.ts`) liegt hinter dem Zaun und ist nur zum Ansehen: im Norden die Straße mit Laternen, Auto, Bus, Briefkasten und Haltestelle, ringsum Wald mit drei Lichtungen, Stämmen, Steinen und
   einem Bach, dahinter Berge mit Schnee, darüber Wolken und Vögel. Der Kern kennt davon nichts. Drei Zeichenaufrufe; der Wald hängt je Feld an einem Gelenk, und nur Felder im Bild werden gezeichnet. Berge, Wolken und
   Vögel gibt es nur für den, der draußen ist: Drinnen ragten sie über die Mauern, dorthin, wo das Haus seine Decke hätte.
+- **Das Ziegeldach** (`jagd/modelle/ziegeldach.ts`) gibt es nur von außen: ein Walmdach über den vier Zimmern, ein kleineres über dem Bad, das darin einläuft, dazu Gauben, Schornstein und Regenrinne. Die Garage behält ihr eigenes. Reine Darstellung,
+  der Kern kennt es nicht.
+  - **Zu sehen ist es**, wenn die Kamera vor dem Haus steht und die Figur, der sie folgt, auch: im Garten, in den Fluchtfilmen, für Zuschauer auf der Straße. **Nie** sieht es das Alien, und niemand, der im Haus, in Rohr, Garage, Tunnel oder Tropfstadt ist
+    oder von oben hineinschaut, auch nicht auf der Karte in 3D. Was „im Haus“ heißt, sagt `imHaus()` in `raumblick.ts`; ob die Figur drin ist, trägt die Szene in `auskunft(kamera).drin` ein.
+  - Entschieden wird das erst beim Zeichnen: Nach einem Schnitt stimmt so schon das erste Bild. Wer hinausläuft, für den klappt es in 0,4 s auf; kommt die Kamera ins Haus, ist es im selben Bild weg.
+  - Die Traufe liegt bei 12,8 m, das Holz darunter bei 12,4 m und höher: Gleich daneben liegt die Decke der Garage (bis 12,2 m). Wer sie höher baut oder einen Film höher als 12 m am Haus entlangführt, den hält `ziegeldach.test.ts` auf.
+  - Ein Ziegel liegt unten 20 cm über der Fläche und oben fast darauf, so streiten nie zwei um dieselbe Ebene. Drei Zeichenaufrufe; Seiten, die von der Kamera wegschauen, bleiben weg. Einen Schatten wirft es nicht, er läge über dem ganzen Haus.
 - **Fluchtfilme** (seit 31.12.2026): Wer durch ein Gartentor ist, sieht einen kurzen Film, wie er entkommt, je Ausgang ein anderer: Klappe: im Spielzeugauto über die Straße. Fenster: auf einer Gans davon. Luke: unter der Straße
   durch und aus dem Gully. Gitter: an einer Pusteblume durch die Luft. Mauerloch: auf der Maus durchs hohe Gras in den Wald. Oberlicht: am Bügel die Wäscheleine hinunter. Abfluss: im Papierboot den Bach hinab. Erdloch: durch die Erde. Toilette: auf einem Stück Seife aus dem Rohr, den Rinnstein entlang und quer über die Straße. Papierflugzeug: mit einem Looping über den Wald und in ein Vogelnest; hier fängt der Film an, sobald man über die Grenze ist. Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er sieht ihn.
   - `jagd/modelle/flucht/ablauf.ts` rechnet ohne three.js aus den Sekunden seit dem Tor, wo alles ist und wo die Kamera steht (`jagd/filmweg.ts`), `requisiten.ts` baut, was nur dort vorkommt, `sabotagefilm.ts` spielt ihn ab

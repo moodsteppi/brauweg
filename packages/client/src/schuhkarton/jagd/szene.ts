@@ -62,6 +62,7 @@ import { glasklaenge, GLASPLATZ } from './modelle/glaslage';
 import { AUTO, lichtAus, marken, MOTOR, zeiten } from './modelle/sabotage/ablauf';
 import type { Sabotagelage } from './modelle/sabotage/maschinen';
 import type { Besucher } from './modelle/stadt';
+import { auskunft, imHaus } from './modelle/raumblick';
 import { SCHILDER } from './modelle/schilder';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { VORWELLEN, wellenstart } from './modelle/welle';
@@ -834,7 +835,7 @@ export class Szene {
     return bester;
   }
   /** Seine Kreatur, wenn sie draußen herumläuft und es sie sieht. */
-  private tierDa(): Punkt3 | null { const k = this.v.ablauf.sicht?.kreatur; return this.v.rolle === 'alien' && (k?.lage === 'frei' || k?.lage === 'muede') ? this.kreatur.pose : null; }
+  private tierDa(): Punkt3 | null { const k = this.v.ablauf.sicht?.kreatur; return this.v.rolle === 'alien' && k?.lage === 'frei' ? this.kreatur.pose : null; }
   private tierBei(z: Zeiger): Punkt3 | null {
     const o = this.tierDa(), p = o && this.aufSchirm({ x: o.x, y: o.y + 0.4, z: o.z });
     return p && Math.hypot(p.x + this.rand.left - z.x, p.y + this.rand.top - z.y) < FINGER ? o : null;
@@ -1211,6 +1212,8 @@ export class Szene {
   /** Haus, Dinge und Flitzer machen den Blick auf `fuss` frei. `wer` dort steht: Sitzt er im Flitzer, bleibt der ganz. */
   private gibFrei(fuss: Punkt3 | null, wer: number | null, dt: number): void {
     const { width, height } = this.renderer.domElement, darin = wer !== null && this.autolage?.fahrer === wer;
+    // Dann gibt es kein Dach, auch wenn die Kamera schon vor der Wand schwebt (ziegeldach.ts).
+    auskunft(this.kamera).drin = fuss !== null && imHaus(fuss);
     this.frei.stelle(this.kamera, fuss, width, height, false, dt);
     this.autofrei.stelle(this.kamera, darin ? null : fuss, width, height, false, dt);
     if (darin || !fuss) this.autofrei.ganz();

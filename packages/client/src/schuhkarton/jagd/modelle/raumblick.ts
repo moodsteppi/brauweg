@@ -8,7 +8,7 @@ import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER,
 import { BAD, BADLOECHER, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -53,9 +53,17 @@ const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.ar
 const TORLOCH = kasten(LOCH.x - 1, LOCH.x + 1, LOCH.y + LOCH.hoch + 0.6 - GARAGENTIEFE, LOCH.z - LOCH.breit - 0.6, LOCH.z + LOCH.breit + 0.6, LOCH.y - LOCH.hoch - 0.6 - GARAGENTIEFE);
 
 /**
+ * Ist dort Haus oder Erde? Das Haus reicht bis an die Außenseite seiner Wände, Bad und Garage gehören dazu, und wie hoch es ist, zählt nicht: Von oben schaut man hinein.
+ * Für alle, bei denen es so ist, gibt es kein Dach (ziegeldach.ts).
+ */
+export const imHaus = ({ x, y, z }: { x: number; y: number; z: number }): boolean => y < UNTER_DEN_DIELEN || (x > UMRISS.x0 && x < UMRISS.x1 && z > UMRISS.z0 && z < UMRISS.z1)
+  || [BAD, GARAGE].some((r) => x > r.x0 - AUSSENWAND && x < r.x1 + AUSSENWAND && z >= UMRISS.z1 && z < r.z1 + AUSSENWAND);
+const UNTER_DEN_DIELEN = -0.3;
+
+/**
  * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus und Dinge beim Zeichnen gemeinsam.
  */
-export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean; /** Im Rolltor der Garage ist ein Loch: Dahinter sieht man den Garten. */ loch?: boolean; /** Die Kamera ist in Tropfstadt unter der Wanne: Vom Haus sieht sie nur durch das Loch in der Front etwas. */ stadt: boolean }
+export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean; /** Im Rolltor der Garage ist ein Loch: Dahinter sieht man den Garten. */ loch?: boolean; /** Die Kamera ist in Tropfstadt unter der Wanne: Vom Haus sieht sie nur durch das Loch in der Front etwas. */ stadt: boolean; /** Die Figur, der die Kamera folgt, ist im Haus oder unter der Erde, auch wenn die Kamera selbst schon vor der Wand steht. */ drin?: boolean }
 const AUSKUNFT = new WeakMap<Camera, Auskunft>();
 export function auskunft(kamera: Camera): Auskunft {
   let a = AUSKUNFT.get(kamera);

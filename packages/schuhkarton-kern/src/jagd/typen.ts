@@ -90,10 +90,10 @@ export interface StreichStand { nr: number; stufe: StreichStufe; seit: number; m
  */
 export interface TerrariumStand extends Riegelstand { male: number; wieder: number; offen: boolean }
 /**
- * `drin`: im Terrarium. `raus`: Der Deckel ist eben auf, sie klettert leise hinaus. `frei`: Sie läuft durchs Haus, und das Alien hört nur noch sie. `muede`: Es fing sie niemand,
- * jetzt trottet sie heim. `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
+ * `drin`: im Terrarium. `raus`: Der Deckel ist eben auf, sie klettert leise hinaus. `frei`: Sie läuft durchs Haus, und das Alien hört nur noch sie, bis es sie fängt.
+ * `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
  */
-export type KreaturLage = 'drin' | 'raus' | 'frei' | 'muede' | 'hand' | 'heim';
+export type KreaturLage = 'drin' | 'raus' | 'frei' | 'hand' | 'heim';
 /** Halb Spinne, halb Fledermaus (kreatur.ts). `seit`: Beginn der Lage. `von`: Von hier flattert sie los (`raus`, `heim`). `dauer`: So lange ist sie dabei unterwegs. */
 export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean }
 /** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
@@ -971,8 +971,6 @@ export type EreignisInhalt =
   /** Ein Geräusch an ihrer Stelle, solange sie frei ist, immer wieder. `flitzt`: Sie erschrickt und rennt. */
   | ({ art: 'kreaturLaut'; flitzt: boolean } & Punkt3)
   | ({ art: 'kreaturGefangen' } & Punkt3)
-  /** Fünfviertelminuten sind um: Sie hat genug und geht von selbst. Ab hier hört das Alien wieder alles. */
-  | ({ art: 'kreaturMuede' } & Punkt3)
   /** Zurück im Terrarium, der Deckel ist zu. */
   | { art: 'kreaturDaheim' }
   /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */

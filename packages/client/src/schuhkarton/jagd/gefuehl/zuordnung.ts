@@ -113,7 +113,6 @@ export const ZUORDNUNG: Tafel = {
   // Ihre Füßchen: Das Alien soll sie auch ohne Ton merken.
   kreaturLaut: (e, u) => (u.rolle === 'alien' ? g(1, ...(e.flitzt ? [fein(18, 0.6, 25), fein(18, 0.6, 25), fein(18, 0.6)] : [fein(16, 0.4, 45), fein(16, 0.4)])) : nah(u.weit(e), 1, 7, (k) => g(1, fein(14, 0.4 * k, 40), fein(14, 0.4 * k)))),
   kreaturGefangen: (_e, u) => (u.rolle === 'alien' ? g(3, dumpf(80, 0.85)) : g(1, fein(30, 0.45))),
-  kreaturMuede: (_e, u) => (u.rolle === 'alien' ? g(1, fein(30, 0.4)) : g(1, fein(25, 0.35))),
   kreaturDaheim: { stumm: 'Dass sie gefangen oder müde ist, war schon zu spüren.' },
 
   // -------------------------------------------------------- Schlösser, Schlüssel, Ausgänge

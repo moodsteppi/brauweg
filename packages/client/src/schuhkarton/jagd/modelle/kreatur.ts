@@ -22,7 +22,6 @@ export interface Pose extends Punkt3 {
   tempo: number;
   /** Mit aufgerissenen Augen und angelegten Ohren. */
   schreck: boolean;
-  muede: boolean;
   /** Dorthin schaut sie; ohne Ziel sieht sie sich um. */
   schaut: Punkt3 | null;
   /** So hoch liegt, was unter ihr ist; `null`: kein Schatten. */
@@ -143,7 +142,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       schwingt = nahe(schwingt, laeuft ? 1 : 0, 10, dt);
       haengt = nahe(haengt, haltung === 'haengt' ? 1 : 0, 7, dt);
       const atmet = Math.sin(uhr * (liegt ? 1.7 : 2.6)), sitzt = haltung === 'steht' && !laeuft;
-      hoehe = nahe(hoehe, liegt ? 0.33 : sitzt ? 0.41 : p.schreck ? 0.43 : p.muede ? 0.42 : STAND, 9, dt);
+      hoehe = nahe(hoehe, liegt ? 0.33 : sitzt ? 0.41 : p.schreck ? 0.43 : STAND, 9, dt);
       // Beim Laufen wippt sie, bei jedem Tritt einmal; auf der Flucht hoppelt sie fast.
       const wippt = schwingt * Math.abs(Math.sin(schritt * Math.PI * 2)) * (p.schreck ? 0.13 : 0.055), zittert = haltung === 'zappelt' ? 1 : 0;
       kippt = nahe(kippt, p.schreck && laeuft ? 0.16 : liegt ? 0.12 : 0, 8, dt);
@@ -169,10 +168,10 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       blickHoch = nahe(blickHoch, klemme(hoch, 0.42), 13, dt);
       const n = Math.floor(uhr / BLINZELT.alle), t = uhr - n * BLINZELT.alle - wuerfel(n) * 2, zu = (ab: number): number => { const u = (t - ab) / BLINZELT.dauer; return u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0; };
       const blinzelt = p.schreck || inDerLuft ? 0 : Math.max(zu(0), wuerfel(n + 0.3) > 0.6 ? zu(0.24) : 0);
-      lider = nahe(lider, liegt ? 0 : p.muede ? 0.45 : 1, liegt ? 4 : 9, dt);
+      lider = nahe(lider, liegt ? 0 : 1, liegt ? 4 : 9, dt);
       const offen = Math.min(lider, 1 - blinzelt);
       gross = nahe(gross, p.schreck || haltung === 'zappelt' ? 1.13 : 1, 14, dt);
-      ohren = nahe(ohren, p.schreck ? 1 : liegt ? 0.75 : p.muede ? 0.6 : laeuft ? 0.25 : 0, 9, dt);
+      ohren = nahe(ohren, p.schreck ? 1 : liegt ? 0.75 : laeuft ? 0.25 : 0, 9, dt);
       for (const { s, auge, iris: i, lid: l, ohr: o, fluegel: f } of seiten) {
         setze(auge, lage(s * AUGE.x, AUGE.y, AUGE.z, s * 0.16).multiply(m.makeScale(gross, gross, gross)));
         // Ein klein wenig nach innen: Schauten beide genau geradeaus, sähe es aus, als schiele sie nach außen.

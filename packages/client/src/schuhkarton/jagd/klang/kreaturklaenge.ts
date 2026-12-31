@@ -8,7 +8,7 @@ import { beben, bogen, perk, streue, zisch, type Bahn } from '../../klang/schich
 import { kalimba, klack, ruckeln, schlaege } from './bausteine';
 import type { Klang } from './rezepte';
 
-export const KREATURNAMEN = ['glas_quietscht', 'gloeckchen_rasselt', 'kreatur_trippelt', 'kreatur_fiept', 'kreatur_quietscht', 'kreatur_los', 'kreatur_gefangen', 'kreatur_gaehnt'] as const;
+export const KREATURNAMEN = ['glas_quietscht', 'gloeckchen_rasselt', 'kreatur_trippelt', 'kreatur_fiept', 'kreatur_quietscht', 'kreatur_los', 'kreatur_gefangen'] as const;
 export type Kreaturname = (typeof KREATURNAMEN)[number];
 
 /** Zwei kurze Laute hintereinander, der zweite etwas höher: „fi-iep". */
@@ -83,15 +83,6 @@ export const KREATURKLAENGE: Record<Kreaturname, Klang> = {
     baue: (r) => { const h = streue(r, 2100, 0.04); return [
       { quelle: 'sine', ab: 0, dauer: 0.42, laut: 1, hoehe: beben([[0, h * 1.15], [0.42, h * 0.5]], 17, 0.05), huelle: bogen(0.42, 0.01, 0.25) },
       klack(300, 0.02, 0.7, 0.12), zisch('lowpass', 1500, 400, 0.8, 0.16, 0.6, 0.02), kalimba(67, 0.4, 0.4, 0.6),
-    ]; },
-  },
-  kreatur_gaehnt: {
-    stufe: 'mittel', wichtig: 4, pause: 2, mitte: true, imHaus: true,
-    // „Uaah": weit auf und langsam hinunter.
-    baue: (r) => { const h = streue(r, 980, 0.04), dauer = 0.95; return [
-      { quelle: 'triangle', ab: 0, dauer, laut: 1, hoehe: beben([[0, h], [0.24, h * 1.25], [dauer, h * 0.55]], 6, 0.02), huelle: bogen(dauer, 0.12, 0.5), filter: { art: 'lowpass', q: 1.2, bahn: [[0, 1200], [0.3, 3200], [dauer, 900]] } },
-      { quelle: 'rauschen', ab: 0.1, dauer: 0.7, laut: 0.18, huelle: bogen(0.7, 0.15, 0.4), filter: { art: 'bandpass', q: 1, bahn: [[0, 1800], [0.7, 900]] } },
-      kalimba(64, 0.9, 0.35, 0.4),
     ]; },
   },
 };
