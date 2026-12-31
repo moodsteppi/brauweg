@@ -21,6 +21,7 @@ import { baueDamm, BOCK, dammknochen, stelleDamm } from './damm';
 import { baueEichhorn, eichhornknochen, stelleEichhorn } from './eichhorn';
 import { ASTRICHTUNG, KOBEL, KOBELTOR } from './kobelmass';
 import { baueMaeher, maeherknochen, stelleMaeher } from './maeher';
+import { HECKE_TIEF } from './index';
 import { amUmriss, baueSchneise, schneisenknochen, stelleSchneise } from './schneise';
 import { baueBiber, biberknochen, stelleBiber } from './tiere';
 import { HARZGOLD } from './waffen';
@@ -67,6 +68,7 @@ export class Wildfluchten {
   private readonly teile: Record<Fluchtort, readonly Bone[]>;
   private readonly da: Record<Fluchtort, boolean> = { eichhorn: true, maeher: true, papierboot: true };
   private uhr = 0;
+  private tief = 0;
   private readonly laute: Laut[] = [];
   /** Erst ab dann meldet sich das Eichhörnchen wieder, und der Mäher tuckert weiter. */
   private still = { eichhorn: 0, maeher: 0 };
@@ -131,8 +133,9 @@ export class Wildfluchten {
   /** Wen das Eichhörnchen gerade sehen kann. */
   schaue(fuesse: readonly Punkt3[]): void { this.fuesse = fuesse; }
 
-  aktualisieren(dt: number): void {
-    this.uhr += dt;
+  /** `tief`: Für das Alien sinkt die Hecke, dann auch dieses Stück. */
+  aktualisieren(dt: number, tief = 0): void {
+    this.uhr += dt; this.tief = tief;
     for (const o of ORTE) {
       const w = this.wege[o], auf = w.zustand === 'offen' ? 1 : 0, geh = (v: number, ziel: number, dauer: number): number => (Math.abs(ziel - v) <= dt / dauer ? ziel : v + (Math.sign(ziel - v) * dt) / dauer);
       if (o === 'maeher') { if (auf && w.brennt === 0) this.laute.push({ name: 'laser_brennt', ort: KLINGT.schneise }); const war = w.brennt; w.brennt = auf ? geh(w.brennt, 1, DAUER.brennt) : 0; if (war < 1 && w.brennt === 1) this.laute.push({ name: 'hecke_faellt', ort: KLINGT.schneise }); w.offen = auf ? (w.brennt >= 1 ? geh(w.offen, 1, DAUER.kippt) : w.offen) : w.geflickt ? 1 : 0; } else w.offen = geh(w.offen, auf, o === 'eichhorn' ? DAUER.tor : DAUER.schieber);
@@ -151,9 +154,9 @@ export class Wildfluchten {
     if (maeher.zustand === 'offen' && this.uhr >= this.still.maeher && hoert(KLINGT.maeher, 13)) { this.laute.push({ name: 'maeher_tuckert', ort: KLINGT.maeher }); this.still.maeher = this.uhr + 1.08; }
     this.stelle();
   }
-  /** Für den Fluss und die Hecke (index.ts): wie weit der Damm offen ist, und ob statt der Hecke hier das Stück mit dem Loch steht. */
+  /** Wie weit das Wasser hindurchschießt und das Stück Hecke gefallen ist, 0 bis 1. */
   get stroemt(): number { return this.wege.papierboot.geflickt ? 0 : this.schieber.weit; }
-  get gebrannt(): number { const { brennt, geflickt } = this.wege.maeher; return brennt > 0 || geflickt ? 1 : 0; }
+  get gebrannt(): number { return this.wege.maeher.offen; }
   /** Zum Aufräumen mit dem übrigen Haus. */
   get netz(): Fertig { return this.fertig; }
 
@@ -178,7 +181,7 @@ export class Wildfluchten {
     // Der Mäher: Die Laser fahren den Umriss nach, bis der Pfropf fällt.
     const brennt = m.zustand === 'offen' && m.brennt < 1, weit = SCHNEISE.z - (MAEHER.z + 1.95), [ux, uy] = amUmriss(m.brennt);
     stelleMaeher(this.maeher, lage(MAEHER.x, 0, MAEHER.z), { t, zelle: m.drin, laeuft: m.zustand === 'offen', strahl: brennt ? Math.hypot(weit, ux) : 0, ...(brennt ? { ziel: [0.92, -0.92].map((x) => [Math.atan2(ux - x, weit), Math.atan2(1.02 - uy, weit)] as const) } : {}) });
-    stelleSchneise(this.schneise, lage(SCHNEISE.x, 0, SCHNEISE.z), { t, brennt: m.brennt, offen: m.offen, dornen: m.flick, unberuehrt: this.gebrannt === 0 });
+    stelleSchneise(this.schneise, lage(SCHNEISE.x, 0, SCHNEISE.z).multiply(new Matrix4().makeScale(1, mische(1, HECKE_TIEF, this.tief), 1)), { t, brennt: m.brennt, offen: m.offen, dornen: m.flick });
     // Der Damm, das Boot an seiner Leine und der Biber, dem er gehört.
     const { weit: hoch, kracht } = this.schieber, b = this.dammbild ?? { druck: 0.4, gruen: { von: 0, bis: 0.3 } }, strom = klemme(hoch * 1.15 - 0.15);
     stelleDamm(this.damm, lage(DAMM.x, 0, DAMM.z), { t, weit: p.geflickt ? 1 - p.flick : hoch, kurbel: p.drin && !p.geflickt ? hoch * UMDREHUNGEN : null, druck: b.druck, gruen: b.gruen, strom: p.geflickt ? 1 - p.flick : strom, staemme: p.flick * 4, kracht });

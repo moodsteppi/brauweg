@@ -280,9 +280,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), eckeNeu = ecke.aktualisieren(dt, tief), schiffNeu = schiff.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt), fensterNeu = fenster.aktualisieren(dt), postNeu = post.aktualisieren(dt, tief);
       klappern.aktualisieren(dt);
-      wild.aktualisieren(dt);
-      wildgarten.damm(wild.stroemt);
-      wildgarten.schneise(wild.gebrannt);
+      wild.aktualisieren(dt, tief);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
       wildgarten.aktualisieren(dt, tief);
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }

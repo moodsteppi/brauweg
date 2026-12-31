@@ -15,7 +15,7 @@ import { LASERROT } from './maeher';
 
 const R = Math.PI / 2, papp = (farbe: string, linie = 1.2): Anstrich => ({ farbe, muster: 'stift', linie }), glueht = (farbe: string, licht: readonly [number, number] = [0.8, 1]): Anstrich => ({ farbe, linie: 0, licht });
 /** Dieselben Töne wie die Hecke links und rechts davon. */
-const LAUB = [...HECKENGRUEN.mitte, HECKENGRUEN.hell[0], HECKENGRUEN.hell[2]] as const, WAND: Anstrich = { farbe: HECKENGRUEN.mitte[0], muster: 'stift', gross: 2 }, INNEN = '#35582f', KOHLE = '#2c2426';
+const LAUB = [HECKENGRUEN.mitte[1], HECKENGRUEN.mitte[0], ...HECKENGRUEN.hell] as const, WAND: Anstrich = { farbe: HECKENGRUEN.mitte[0], muster: 'stift', gross: 2 }, INNEN = '#35582f', KOHLE = '#2c2426';
 const { b: BREIT } = SCHNEISE, { hoch: HOCH, dick: DICK } = WILDHECKE;
 
 /** Der Umriss, unten links beginnend und gegen den Uhrzeiger: Reifen, Kotflügel, Schultern, ein Kopf mit Dutt und links davon die Antenne. */
@@ -43,7 +43,7 @@ const drinnen = (x: number, y: number, rand: number): boolean => {
 const BLATT: readonly P2[] = [[0, -0.13], [0.085, -0.03], [0.07, 0.1], [0, 0.19], [-0.07, 0.1], [-0.085, -0.03]];
 /** Ein Blatt an der Hecke, `s` = 1 draußen, −1 zum Garten hin. */
 function blatt(k: Bastler, z: Zufall, x: number, y: number, tief: number, s: 1 | -1, g: number): void {
-  k.bei(lage(x, y, tief, s > 0 ? 0 : Math.PI), () => k.bei(lage(0, 0, 0.03 + z() * 0.05, (z() - 0.5) * 0.9, -0.25 - z() * 0.5, z() * 6.3), () => k.blatt(BLATT.map(([a, b]): P2 => [a * g, b * g]), papp(LAUB[Math.floor(z() * 5)]!, 0.9))));
+  k.bei(lage(x, y, tief, s > 0 ? 0 : Math.PI), () => k.bei(lage(0, 0, 0.03 + z() * 0.05, (z() - 0.5) * 0.9, -0.25 - z() * 0.5, z() * 6.3), () => k.blatt(BLATT.map(([a, b]): P2 => [a * g, b * g]), { farbe: LAUB[Math.floor(z() * 5)]!, linie: 0, licht: [0.12, 0.2] })));
 }
 
 export interface Schneisenglieder { hecke: Bone; pfropf: Bone; glut: readonly Bone[]; asche: Bone; ranken: readonly Bone[] }
@@ -64,7 +64,7 @@ export function baueSchneise(k: Bastler, neu: (name: string) => Bone, fein: bool
     for (let i = 0; i < zahl; i++) { const x = (z() * 2 - 1) * (am - 0.08), y = 0.15 + z() * (HOCH - 0.5); if (drinnen(x, y, 0.24)) continue; const s = i % 2 ? 1 : -1; blatt(k, z, x, y, s > 0 ? DICK : 0, s, 1.2 + z() * 1.2); }
     for (let i = 0; i < Math.round(breit * (fein ? 1.6 : 0.8)); i++) {
       const x = (z() * 2 - 1) * (am - 0.2), y = 0.6 + z() * (HOCH - 1.3); if (drinnen(x, y, 0.4)) continue;
-      for (const s of [1, -1]) k.bei(lage(x * s, y, s > 0 ? DICK + 0.1 : -0.1, s > 0 ? 0 : Math.PI, -0.2), () => { const f = i % 3 ? '#fff6f0' : '#f3a9bd'; for (let j = 0; j < 5; j++) k.blatt(kreis(0.075, 7).map(([a, b]): P2 => [a + Math.cos(j * 1.257) * 0.09, b + Math.sin(j * 1.257) * 0.09]), papp(f, 0.8), [], j * 0.003); k.blatt(kreis(0.05, 7), papp(FARBE.senf, 0.8), [], 0.02); });
+      for (const s of [1, -1]) k.bei(lage(x * s, y, s > 0 ? DICK + 0.1 : -0.1, s > 0 ? 0 : Math.PI, -0.2), () => { const f = i % 3 ? '#fff6f0' : '#f3a9bd'; for (let j = 0; j < 5; j++) k.blatt(kreis(0.075, 7).map(([a, b]): P2 => [a + Math.cos(j * 1.257) * 0.09, b + Math.sin(j * 1.257) * 0.09]), { farbe: f, linie: 0.8, licht: [0.3, 0.4] }, [], j * 0.003); k.blatt(kreis(0.05, 7), { farbe: FARBE.senf, linie: 0.8, licht: [0.3, 0.4] }, [], 0.02); });
     }
   });
   k.an(g.pfropf, () => {
@@ -117,12 +117,9 @@ export interface Schneisenlage {
   dornen: number;
   /** Der Pfropf bleibt platt liegen, statt zu Asche zu zerfallen; nur im Film. */
   liegt?: boolean;
-  /** Noch steht hier die Hecke des Gartens (hecke.ts); dieses Stück wartet, bis der erste Strahl sie trifft. */
-  unberuehrt?: boolean;
 }
 const LEER = new Matrix4().makeScale(0, 0, 0), M = new Matrix4();
-export function stelleSchneise(g: Schneisenglieder, ort: Matrix4, { t, brennt, offen, dornen, liegt = false, unberuehrt = false }: Schneisenlage): void {
-  if (unberuehrt) { for (const b of schneisenknochen(g)) b.matrix.copy(LEER); return; }
+export function stelleSchneise(g: Schneisenglieder, ort: Matrix4, { t, brennt, offen, dornen, liegt = false }: Schneisenlage): void {
   g.hecke.matrix.copy(ort);
   // Er kippt um seine untere Außenkante, erst zögernd, dann mit Schwung, und federt einmal nach.
   const faellt = offen < 1 ? offen * offen * 0.97 : 1, weg = !liegt && (offen >= 1 || dornen > 0);
