@@ -1,5 +1,5 @@
 /**
- * Das Zumachen mit den zehn Waffen, gespielt mit Finger, Maus, Controller und Tasten gegen eine echte Runde. Wohin man zielen muss, sagt dieselbe Stelle, nach der
+ * Das Zumachen mit den dreizehn Waffen, gespielt mit Finger, Maus, Controller und Tasten gegen eine echte Runde. Wohin man zielen muss, sagt dieselbe Stelle, nach der
  * die Hand es vormacht (`Waffenbau.richtig`): Zeigte sie daneben, ließe sich hier keines lösen.
  */
 import { DURCHGAENGE, STATIONEN, WAFFE_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';

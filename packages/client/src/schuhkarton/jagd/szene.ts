@@ -263,7 +263,6 @@ export class Szene {
   private readonly flug: Anflug;
   private readonly film: Sabotagefilm;
   private readonly nahblick: Nahblick;
-  private readonly kurbelblick = new Kurbelblick(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   private readonly renderer: WebGLRenderer;
   private readonly szene = new Scene();
   private readonly kamera = new PerspectiveCamera(50, 1, 0.12, 460);
@@ -313,6 +312,7 @@ export class Szene {
   private lage: Kameralage | null = null;
   /** Am Gerät ist weniger Bewegung eingestellt. */
   private readonly sanft = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  private readonly kurbelblick = new Kurbelblick(this.sanft);
   private readonly wackeln = new Wackeln(this.sanft);
   /** Hakenkanone, Papierflugzeug und Fehlstart: was davon nicht am Haus hängt, und die Kamera dazu (flieger/). */
   private readonly luft: Fliegerszene;
@@ -960,7 +960,8 @@ export class Szene {
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
     vorrat.haus.liane(this.figuren.fuesse);
-    vorrat.haus.wildfluchten(dammbild(b.neu, zeit), this.figuren.fuesse);
+    // Das Alien hört davon nichts: Wo gerade gekurbelt wird oder das Eichhörnchen schimpft, soll es selbst sehen.
+    for (const l of vorrat.haus.wildfluchten(dammbild(b.neu, zeit), this.figuren.fuesse)) if (this.v.rolle === 'mensch') this.klinge(l.name, l.ort, 1, l.hoehe);
     this.luft.stelle(b, zeit, zier);
     for (const a of vorrat.haus.betritt(this.figuren.fuesse)) this.krachklang.taste(a.stelle, a.taste);
     this.stelleKamera(b, dt);

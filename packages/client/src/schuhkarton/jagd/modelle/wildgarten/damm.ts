@@ -102,7 +102,7 @@ export function baueDamm(k: Bastler, neu: (name: string) => Bone, fein: boolean)
   k.an(g.sickert, () => { for (const [x, y, l] of [[-0.5, 0.5, 0.3], [0.24, 0.3, 0.22], [0.62, 0.72, 0.36]] as const) k.schlauch([[x, y, 0.1], [x, y - 0.04, 0.24], [x, y - l, 0.36]], (t) => 0.035 + t * 0.02, 5, WASSER); k.bei(amBoden(0.1, 0.03, 0.6), () => k.blatt(kreis(0.5, 12).map(([a, b]): P2 => [a, b * 0.5]), { ...WASSER, linie: 1 })); });
   // Der Schwall in drei Stücken: eine Zunge, die aus dem Tor schießt, sich überschlägt und breit wird.
   g.schwall.forEach((b, i) => k.an(b, () => zunge(k, i)));
-  g.gischt.forEach((b, i) => k.an(b, () => { for (const [x, y, q, r] of [[0, 0, 0, 0.2], [0.2, 0.08, 0.06, 0.13], [-0.17, 0.05, 0.08, 0.14], [0.03, 0.17, -0.05, 0.12]] as const) k.bei(lage(x, y, q), () => k.kugel(r * (0.8 + (i % 3) * 0.2), 7, GISCHT)); }));
+  g.gischt.forEach((b, i) => k.an(b, () => { for (const [x, y, q, r] of [[0, 0, 0, 0.2], [0.2, 0.08, 0.06, 0.13], [-0.17, 0.05, 0.08, 0.14], [0.03, 0.17, -0.05, 0.12]] as const) k.bei(lage(x, y, q), () => k.kugel(r * (0.8 + (i % 3) * 0.2), fein ? 7 : 5, GISCHT)); }));
   // Was die Stammkanone zurücklässt: vier Stämme quer davor, jeder mit einer blauen Banderole.
   g.stamm.forEach((b, i) => k.an(b, () => stamm(k, 1.16, 0.2, i)));
   return g;
