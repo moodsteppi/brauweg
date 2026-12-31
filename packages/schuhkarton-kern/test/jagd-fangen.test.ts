@@ -738,11 +738,13 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
       if (!w.alien.traegt && greifbar.length && zufall() < 0.004) packe(r, greifbar[Math.floor(zufall() * greifbar.length)]!.id);
       else if (w.alien.traegt && zufall() < 0.05) { handNach(r, zufall() < 0.7 ? IM_KARTON.x : zufall() * 80 - 6, IM_KARTON.z); if (zufall() < 0.7) lasse(r); }
       if (zufall() < 0.001) r.setzeBot(1, !r.sitze[1]!.bot);
+      const verlaengert = w.uhr.phase === 'verlaengerung';
       r.schritt();
       for (const f of w.menschen) {
         inHand[f.id] = f.zustand === 'zappelt' ? inHand[f.id]! + 1 : 0;
         assert.ok(inHand[f.id]! <= sekunden(TRAGEN.hoechstens), `Runde ${nr}: ${f.id} hängt in der Hand`);
-        assert.equal(f.faenge >= KARTONWERTE.leben, f.ort === 'raus');
+        // In der Verlängerung behält das Alien jeden, den es fängt, auch beim ersten Mal.
+        if (f.faenge >= KARTONWERTE.leben || !verlaengert) assert.equal(f.faenge >= KARTONWERTE.leben, f.ort === 'raus');
         if (f.ort === 'haus' && f.amBoden && !f.gang && inHand[f.id] === 0) assert.ok(istFrei(f.x, f.y, f.z, fest) || istFrei(f.x, f.y + MENSCH.stufe, f.z, fest), `Runde ${nr}: ${f.id} steckt in etwas bei ${f.x} ${f.y} ${f.z}, ${f.zustand}`);
       }
     }

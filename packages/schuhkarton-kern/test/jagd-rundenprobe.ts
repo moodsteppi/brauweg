@@ -94,12 +94,16 @@ const kommtWeg = (f: Mensch, fest: readonly Flaeche[], dinge: readonly DingStand
   return false;
 });
 
-function pruefeMenschen(r: Runde, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
+/** `fiel`: wie schnell jeder vor diesem Takt stieg oder fiel. */
+function pruefeMenschen(r: Runde, fiel: Map<MenschId, number>, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
   for (const f of r.welt.menschen) {
+    const zuletzt = fiel.get(f.id) ?? 0;
+    fiel.set(f.id, f.vy);
     if (f.ort !== 'haus') continue;
     if (wirdGefuehrt(f)) continue;
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
-    const fehler = fehlerhaft(f, [], vorher);
+    // Trifft die Faust jemanden mitten im Fall, fliegt er schon wieder hoch; bewegt hat er sich in diesem Takt aber noch fallend, dicht an einer Kante vorbei.
+    const fehler = fehlerhaft(f.vy > 0 && zuletzt < 0 && !f.amBoden ? { ...f, vy: zuletzt } : f, [], vorher);
     assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
     if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug && f.liegt <= 0) assert.ok(kommtWeg(f, fest, r.welt.dinge), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
   }
@@ -113,7 +117,7 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
   const r = runde(menschen, startwert, true, aliens), { welt } = r, wild = bots ? null : wilde(r, startwert);
   const ereignisse = r as unknown as { gemerkt: { ereignis: Ereignis }[] };
   const b: Befund = { menschen, aliens, startwert, sieger: '', grund: '', dauer: 0, fluchten: [], weg: 0, zahl: new Map() };
-  const zuletzt = new Map<MenschId, DurchgangArt>(), festFuer = festmacher();
+  const zuletzt = new Map<MenschId, DurchgangArt>(), fiel = new Map<MenschId, number>(), festFuer = festmacher();
   let nr = 0, bisher = 0, haus: readonly Flaeche[] | null = null;
   while (!r.vorbei) {
     // Wer gerade durch einen Ausgang klettert oder im Garten ist, während die Zeit abläuft, hat noch das Nachspiel.
@@ -128,7 +132,7 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
     // Nur wenn sich etwas bewegt hat; Büsche ändern an `fest` nichts, darum auch jede Sekunde einmal.
     if (fest !== haus || welt.takt % 20 === 0) assert.equal(falschGestellt(welt.dinge), null, wo);
     haus = fest;
-    pruefeMenschen(r, vorher, fest, wo);
+    pruefeMenschen(r, fiel, vorher, fest, wo);
     pruefeFlitzer(r, fest, wo);
     for (const alien of welt.aliens) if (istWeg({ alien }) && !r.vorbei) { pruefeAbwesend(r.sichtFuer(alien.sitz, bisher), wo); b.weg++; }
     bisher = r.letztesEreignis;
