@@ -60,7 +60,7 @@ export interface Schwarmwelt {
   /** Wie der Tautropfen fährt und wie lang das Rohr ist, in Sekunden. */
   aufzug?: { x: number; z: number; halt: number; faehrt: number }; rohr?: { zu: Ziel; dauer: number };
   /** Um die Statue. */
-  statue?: Ziel; brutplatz?: Ziel; schutz?: Ziel; larven?: number;
+  statue?: Ziel; brutplatz?: Ziel; schutz?: Ziel; /** Wo die Larven liegen, wenn alles ruhig ist. */ larven?: readonly (readonly [number, number])[];
 }
 
 const WEGE: Readonly<Record<Exclude<Beruf, 'sammeln'>, readonly Arbeit[]>> = {
@@ -140,7 +140,7 @@ export class Schwarm {
       this.warte[i] = this.ganz(b === 0 ? 140 : 40);
     }
     this.reiz.fill(0.2);
-    if (welt.brutplatz) for (let i = 0; i < (welt.larven ?? 0); i++) { const [x, z] = this.irgendwo({ ...welt.brutplatz, r: welt.brutplatz.r * 0.72 }); this.larven.push({ x, z, ort: 0, bei: -1, heim: [x, z] }); }
+    for (const [x, z] of welt.larven ?? []) this.larven.push({ x, z, ort: 0, bei: -1, heim: [x, z] });
   }
 
   // ------------------------------------------------------------ Würfel, Gitter, Wege
@@ -150,7 +150,7 @@ export class Schwarm {
   zelleBei(x: number, z: number): number { const n = this.n, i = Math.floor((x - this.welt.ab) * this.je), k = Math.floor((z - this.welt.ab) * this.je); return i < 0 || k < 0 || i >= n || k >= n ? 0 : k * n + i; }
   private offen(c: number): boolean { const f = this.welt.frei[c]!; return f === 1 || (f === 2 && this.bruecke_steht); }
   private irgendwo(ziel: Ziel): [number, number] {
-    for (let mal = 0; mal < 12; mal++) { const w = this.ganz(VOLL), r = ziel.r * 0.85 * Math.sqrt(this.wurf()), x = ziel.x + SIN[w]! * r, z = ziel.z + COS[w]! * r; if (this.welt.frei[this.zelleBei(x, z)] === 1) return [x, z]; }
+    for (let mal = 0; mal < 12; mal++) { const w = this.ganz(VOLL), r = ziel.r * 0.85 * Math.sqrt(this.wurf()), x = ziel.x + SIN[w]! * r, z = ziel.z + COS[w]! * r; const c = this.zelleBei(x, z); if (this.welt.frei[c] === 1 && (mal > 6 || this.dichte[c] === 0)) return [x, z]; }
     return [ziel.x, ziel.z];
   }
   /** Von jeder Zelle der kürzeste Weg zu einem Ziel: wie weit, und wohin man dafür schaut. An der Wand entlang zählt mehr, sonst schrammten alle daran. */
@@ -219,7 +219,7 @@ export class Schwarm {
     const nr = this.quellenNr++, wo = s[nr % s.length]!;
     this.naechste = this.takt + Math.round((7 + this.wurf() * 9) / SCHRITT);
     if (this.quellen.some((q) => Math.hypot(q.x - wo.x, q.z - wo.z) < 0.5)) return;
-    this.lege({ x: wo.x, z: wo.z, menge: nr % 4 === 3 && !this.brocken ? 1 : 70 + this.ganz(60), schwer: nr % 4 === 3 && !this.brocken });
+    this.lege({ x: wo.x, z: wo.z, menge: nr % 4 === 3 && !this.brocken ? 1 : 110 + this.ganz(80), schwer: nr % 4 === 3 && !this.brocken });
   }
   /** Die Alarmwelle: Was sie eben erreicht hat, steckt seine Nachbarn an. */
   private breiteAus(): void {
@@ -309,21 +309,25 @@ export class Schwarm {
       if (gegen > 320) {
         if (this.kontakt[j] === 0 && this.warte[j] === 0 && this.alarm[i] === 0 && this.wurf() < 0.16) this.begegne(i, j);
         zu = (zu + 130) & MASKE;
-      } else if (gegen < 180) { tempo *= this.warte[j]! > 0 ? 0.6 : 0.62; zu = (zu + (((i ^ this.takt) & 8) ? 60 : -60)) & MASKE; }
+      } else if (gegen < 180) { tempo *= this.warte[j]! > 0 ? 0.35 : 0.55; zu = (zu + (((i ^ this.takt) & 8) ? 60 : -60)) & MASKE; }
       else zu = (zu + 90) & MASKE;
     }
-    const d = wende(w[i]!, zu);
+    const d = wende(w[i]!, zu), hier = this.zelleBei(x[i]!, z[i]!);
     w[i] = (w[i]! + Math.max(-95, Math.min(95, d))) & MASKE;
     // Wer sich weit drehen muss, wird dabei langsamer.
     const v = tempo * SCHRITT * (Math.abs(d) > 200 ? 0.45 : 1);
     for (const k of [0, 90, -90, 190, -190, 300, -300]) {
       const r = (w[i]! + k) & MASKE, nx = x[i]! + SIN[r]! * v, nz = z[i]! + COS[r]! * v, q = this.zelleBei(nx, nz);
+      // Wo schon eine steht, geht sie nur selten darüber: So entsteht Abstand, und an Engstellen ein Stau.
+      if (q !== hier && this.dichte[q]! > 0 && this.offen(q) && this.wurf() < 0.86) continue;
       if (!this.offen(q)) { if (k === 0 && this.welt.frei[q] === 2 && this.beruf[i] === 0 && this.draenge(i)) return; continue; }
       if (this.welt.frei[q] === 2) this.verkehr += 0.02;
+      if (q !== hier) { this.dichte[hier] = Math.max(0, this.dichte[hier]! - 1); this.dichte[q]!++; }
       x[i] = nx; z[i] = nz; if (k) w[i] = (w[i]! + k * 0.5) & MASKE;
       return;
     }
-    w[i] = (w[i]! + 400 + this.ganz(220)) & MASKE;
+    // Kein Platz: einen Schritt warten. Steht sie an einer Wand, dreht sie um.
+    if (!this.offen(this.zelleBei(x[i]! + SIN[w[i]!]! * 0.09, z[i]! + COS[w[i]!]! * 0.09))) w[i] = (w[i]! + 400 + this.ganz(220)) & MASKE;
   }
   /** Sie stehen sich gegenüber und betasten sich. Wer satt ist, füttert; wer weiß, wo es etwas gibt, steckt an. */
   private begegne(i: number, j: number): void {
@@ -495,7 +499,7 @@ export class Schwarm {
       case LAGE.brocken: { if (!this.brocken) lage[i] = 0; return; }
       case LAGE.rohr: {
         t[i] = t[i]! + SCHRITT / welt.rohr!.dauer;
-        if (t[i]! >= 1) { const b = welt.ziele.brut!; lage[i] = 0; t[i] = 0; this.x[i] = this.vx[i] = b.x - 0.4; this.z[i] = this.vz[i] = b.z; this.fertig(i); }
+        if (t[i]! >= 1) { const b = welt.ziele.brut!; lage[i] = 0; t[i] = 0; this.x[i] = this.vx[i] = b.x - 0.34; this.z[i] = this.vz[i] = b.z; this.fertig(i); }
         return;
       }
       case LAGE.statue: {

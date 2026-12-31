@@ -1,10 +1,10 @@
 /** Aus dem Grundriss wird das Gitter, auf dem der Schwarm läuft. */
-import { AUFZUG, FEST, FUTTERSTELLEN, grabung, HOEHLE, KAMMERN, kammer, LUECKE, ROEHREN, STATUE, BRUECKEN, imStrom } from './ameisengrund';
+import { AUFZUG, FEST, FUTTERSTELLEN, grabung, HOEHLE, KAMMERN, kammer, LUECKE, NESTER, ROEHREN, STATUE, BRUECKEN, imStrom } from './ameisengrund';
 import { Schwarm, SCHRITT, type Schwarmwelt, type Ziel } from './schwarm';
 
 export const ZELLE = 0.1, SEITE = 112, AB = -5.6;
 /** Die Mündung vom Rohr im Reaktor. Und wo der Turm wächst, an dem gebaut wird. */
-export const ROHRMUND: Ziel = { x: 3.4, z: -0.42, r: 0.12 }, BAUSTELLE: Ziel = { x: -0.98, z: -0.72, r: 0.24 };
+export const ROHRMUND: Ziel = { x: 2.82, z: -0.42, r: 0.12 }, BAUSTELLE: Ziel = { x: -0.84, z: -0.72, r: 0.22 };
 
 export function ameisenwelt(): Schwarmwelt {
   const frei = new Uint8Array(SEITE * SEITE);
@@ -18,11 +18,11 @@ export function ameisenwelt(): Schwarmwelt {
   }
   const ziele: Record<string, Ziel> = Object.fromEntries(KAMMERN.map(({ name, x, z, r }) => [name, { x, z, r }]));
   // Vor der Königin, nicht unter ihr.
-  ziele.thron = { x: 0, z: -3.95, r: 0.62 }; ziele.bau = BAUSTELLE; ziele.platz = { x: 0, z: -1.2, r: 1.25 };
+  ziele.thron = { x: 0, z: -3.95, r: 0.56 }; ziele.bau = BAUSTELLE; ziele.platz = { x: 0, z: -1.2, r: 1.05 };
   return {
     n: SEITE, zelle: ZELLE, ab: AB, frei, ziele, nest: 'reaktor', luecke: LUECKE, futterstellen: FUTTERSTELLEN, kundschaft: ['wiese', 'west', 'ost', 'wiese', 'muell'],
     berufe: { sammeln: 150, brut: 42, pilz: 46, muell: 26, bau: 30, wache: 24, zofe: 34 },
-    aufzug: AUFZUG, rohr: { zu: ROHRMUND, dauer: ROEHREN[0]!.dauer }, statue: STATUE, brutplatz: kammer('brut'), schutz: { x: 0, z: -3.95, r: 0.6 }, larven: 26,
+    aufzug: AUFZUG, rohr: { zu: ROHRMUND, dauer: ROEHREN[0]!.dauer }, statue: STATUE, brutplatz: kammer('brut'), schutz: { x: 0, z: -3.95, r: 0.55 }, larven: NESTER.flatMap((n) => [0, 1, 2, 3, 4, 5].map((i): readonly [number, number] => { const w = i * 1.257, r = i === 5 ? 0 : n.r * 0.55; return [n.x + Math.sin(w) * r, n.z + Math.cos(w) * r]; })),
   };
 }
 export const KOPFZAHL = 352;
