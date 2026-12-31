@@ -880,8 +880,8 @@ export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: { x: 57.0, z: 62.5 }, schweiss: { x: 62.5, z: 15.5 },
   schaum: { x: 61.0, z: 56.0 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 15.5, z: 8.5 }, schwerkraft: { x: 3.5, z: 28.5 },
   harpune: { x: 56.5, z: 8.0 }, kaugummi: { x: 3.5, z: 34.0 },
-  // Die drei für den Wildgarten liegen oben im Flur und in der Küche.
-  harz: { x: 64.5, z: 2.0 }, dornen: { x: 47.0, z: 2.6 }, biber: { x: 62.5, z: 24.8 },
+  // Die drei für den Wildgarten liegen oben im Flur.
+  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 46.5, z: 6.0 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage und Bad an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
