@@ -15,7 +15,7 @@ import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
-  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), durstig: welt.pflanze.stufe === 'trocken', terrarium: { bereit: r.sichtFuer(f.sitz).terrarium.bereit, besetzt: r.welt.menschen.some((m) => m !== f && m.tutAn?.art === 'terrarium') }, flitzer: welt.flitzer, flieger: lageVon(welt.flieger, welt.zeit),
+  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), durstig: welt.pflanze.stufe === 'trocken', terrarium: { bereit: r.sichtFuer(f.sitz).terrarium.bereit, besetzt: r.welt.menschen.some((m) => m !== f && m.tutAn?.art === 'terrarium') }, flitzer: welt.flitzer, kreatur: welt.kreatur, flieger: lageVon(welt.flieger, welt.zeit),
 });
 
 /** Drückt einmal und liest ab, was dabei geschehen ist. */

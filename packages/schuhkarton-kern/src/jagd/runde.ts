@@ -85,9 +85,9 @@ const NACH_BEWEGUNG: readonly Eintrag[] = [
   ...[dinge, tanz, krach, knacken, kasten, pflanze, terrarium, durchgang, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst der Kreatur, die läuft sonst weg, dann Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'pflanze', 'flitzer', 'tanz'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kreatur', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'pflanze', 'flitzer', 'tanz'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
@@ -258,6 +258,7 @@ export class Runde {
       else if (v.art === 'schlupf') this.melde({ art: 'schlupf', mensch: f.id, ding: v.ding, raus: v.raus, ...v.aussen, y: 0 });
       else if (v.art === 'platsch') this.melde({ art: 'platsch', mensch: f.id, laut: v.laut, hinein: v.hinein, ...ort });
       else if (v.art === 'blatt') this.melde({ art: 'blatt', was: v.was, mensch: f.id, nr: v.nr, folge: v.folge, genau: v.genau, ...ort });
+      else if (v.art === 'ritt') this.melde({ art: 'ritt', was: v.was, mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'rumms') this.melde({ art: 'rumms', mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
       else if (v.art === 'schuss') this.melde({ art: 'haken', mensch: f.id, trifft: v.trifft, ...(v.gummi && { gummi: true as const }), ...zielstelle(v.daneben, v.gummi) });
