@@ -26,7 +26,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     menschen: sitze.flatMap((s): Mensch[] => (s.mensch === null ? [] : [{
       ...neueLauffigur(STARTPLAETZE[s.mensch]!),
       id: s.mensch, sitz: s.nr, ort: 'haus', tutAn: null, knack: null, faenge: 0, zappeln: 0,
-      unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, nass: 0, lautBis: 0, draussenSeit: null,
+      unangreifbarBis: 0, deckungSeit: null, verdeckt: false, sohle: 0, nass: 0, lautBis: 0, draussenSeit: null, tanzt: null,
     }])),
     aliens, alien: aliens[0]!, pannen: [],
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.

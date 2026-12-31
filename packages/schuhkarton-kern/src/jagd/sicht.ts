@@ -76,6 +76,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
   // Gedeckt sagt nichts darüber, wo die Hand ist, was sie nicht ohnehin sähen: Menschen sehen sie immer.
   if (!alien) sicht.geheim = { verdeckt: f.verdeckt, gedeckt: !f.verdeckt && !imKarton(f) && welt.aliens.every((a) => gedeckt(a.hand, f)) };
   if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
+  if (f.tanzt !== null) sicht.tanzt = r3(f.tanzt);
   return sicht;
 }
 

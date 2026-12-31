@@ -253,6 +253,9 @@
 .sk .skj-knoepfe .skj-los { width: 66px; height: 66px; margin: 0 14px 0 0; }
 .sk .skj-los .skj-bild { width: 28px; height: 28px; }
 .skj-los b { font-size: 13px; }
+/* Tanzen: hell, solange er steht, und farbig, solange er tanzt. Im Laufen bleibt der Knopf stehen, nur blass: Verschwände er bei jedem Schritt, zappelte die Ecke. */
+.sk .skj-knoepfe .skj-tanz[aria-disabled='true'] { opacity: 0.45; }
+.sk .skj-knoepfe .skj-tanz[aria-pressed='true'], .sk .skj-knoepfe .skj-tanz[aria-pressed='true']:hover { background: var(--senf); }
 /* Aufstehen: so groß wie Zappeln, denn auch hier liegt man da und tut nichts anderes. Er pocht viermal je Sekunde: So schnell drückt, wer am schnellsten wieder steht. */
 .sk .skj-knoepfe .skj-tun[data-tat='aufstehen'] { width: 132px; height: 132px; margin: 0 24px 24px 0; animation: skj-herein 0.18s ease-out, skj-pocht 0.25s ease-out 0.18s infinite; }
 .sk .skj-tun[data-tat='aufstehen'] .skj-bild { width: 58px; height: 58px; }

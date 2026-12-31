@@ -77,6 +77,8 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
 /** Loslassen: eine offene Hand, und er fällt. */
+/** Eine Figur, die sich in den Hüften wiegt, mit zwei Noten. */
+export const Tanzbild = (): ReactNode => <Bild><path d="M20 20q8 8 1 15M20 22l-10-7M21 23l9 6M21 35l-7 11M21 35l9 10" strokeWidth="4.5" fill="none" /><circle cx="19" cy="11" r="6.5" fill={senf} /><path d="M35 24V9l9-3v14" strokeWidth="3.4" fill="none" /><circle cx="32" cy="24" r="3.4" fill={FARBE.tinte} /><circle cx="41" cy="20" r="3.4" fill={FARBE.tinte} /></Bild>;
 export const Losbild = (): ReactNode => <Bild><path d="M14 2v18" stroke={FARBE.tinte} strokeWidth="7" /><path d="M14 2v18" stroke={senf} strokeWidth="3" /><Kerl x={28} y={12} /><path d="M28 33v12m-6-6 6 6 6-6" strokeWidth="4.5" /></Bild>;
 export const TatBild = ({ art }: { art: Bildart }): ReactNode => { const bild = TAT[art] ?? STREICH[art]; return bild ? <Bild>{bild}</Bild> : null; };
 

@@ -32,6 +32,7 @@ export function verbindePadtasten(rolle: () => Rolle | null, jetzt: () => Tasten
       if (gross && !springt) { springt = true; t.springen(true); }
       if (!unten.has('ja') && !unten.has('rt')) lass();
       if (neu.has('oben')) t.karte();
+      if (neu.has('links')) t.horchen();
     },
   });
 }

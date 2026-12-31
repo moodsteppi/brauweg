@@ -207,6 +207,7 @@ export function leseAktion(roh: unknown): Aktion | null {
     case 'tun': return { art: 'tun' };
     case 'lassen': return { art: 'lassen' };
     case 'zappeln': return zahl(n.um) ? { art: 'zappeln', um: n.um } : null;
+    case 'tanzen': return zahl(n.winkel) ? { art: 'tanzen', winkel: Math.atan2(Math.sin(n.winkel), Math.cos(n.winkel)) } : null;
     case 'hand':
     case 'greifen':
       if (!zahl(n.x) || !zahl(n.z)) return null;

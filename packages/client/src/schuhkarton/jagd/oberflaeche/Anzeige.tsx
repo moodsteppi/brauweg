@@ -105,6 +105,8 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     springen(true);
   };
   const loslassen = (): void => { if (mensch && dabei && kannLoslassen(mensch.tat.art)) kurzSpringen(); };
+  /** Dabei schaut er in die Kamera, also zu dem, der ihn spielt. */
+  const tanzen = (): void => { if (mensch && dabei && (mensch.tanz === 'geht' || mensch.tanz === 'laeuft')) { fuehle('druck'); tu({ art: 'tanzen', winkel: quelle.blick().gier + Math.PI }); } };
   const jagt = alien !== null && !alien.weg && !ende;
   const uebersicht = (): void => { if (jagt) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
   const greifen = (): void => { if (!jagt || alien.waffe?.vor === 'falsch') return; fuehle('halten'); if (alien.davor) onReparieren(alien.davor); else if (alien.waffe?.vor) tu({ art: 'zumachen' }); else onGreifen(); };
@@ -122,7 +124,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   tasten.current = {
     tun: schaut ? () => schaue('naechster') : alien ? greifen : tun,
     springen: alien ? (an) => { if (an) schlag(); } : druck,
-    horchen: mensch ? loslassen : horchen, karte: schaut ? () => schaue('haus') : alien ? uebersicht : () => { if (dabei) karte(); },
+    horchen: !mensch ? horchen : kannLoslassen(mensch.tat.art) ? loslassen : tanzen, karte: schaut ? () => schaue('haus') : alien ? uebersicht : () => { if (dabei) karte(); },
     zurueck: () => { if (!ende) setMenue((an) => !an); },
     ueberspringen: ueberspringt,
     schautZu: schaut !== null,
@@ -171,7 +173,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
           : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && (mensch.versteckt || mensch.gedeckt) && <p className="skj-versteckt" data-halb={!mensch.versteckt || undefined} role="status"><Versteckbild />{t(mensch.versteckt ? 'schuhkarton.jagd.versteckt' : 'schuhkarton.jagd.gedeckt')}</p>}
         {klickrat && !zeigt && !schaut?.filmt && geraet === 'tasten' && <p className="skj-klickrat"><Symbol art="maus" />{t('schuhkarton.jagd.klickenUmsehen')}</p>}
-        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} gerappelt={quelle.gerappelt} onDruck={druck} onLoslassen={loslassen} />}
+        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} gerappelt={quelle.gerappelt} onDruck={druck} onLoslassen={loslassen} onTanzen={tanzen} />}
         {fliegt && <Zuschauknoepfe lage={fliegt} onHaus={() => schaue('haus')} onFolgen={() => schaue('naechster')} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue rolle={lage.rolle} uebt={!!uebung} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}

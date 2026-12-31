@@ -1299,7 +1299,7 @@ export class Szene {
     if (k.da || !e || zeit < wellenankunft(w, e)) return;
     k.da = true;
     this.wackeln.stoss(this.unten > 0.5 ? BEBEN.welleUnten : BEBEN.welle);
-    if (this.unten < 0.5) this.vorrat.wirkung.staub(insBild({ x: e.x, y: Math.max(0, e.y), z: e.z }), 0.4);
+    if (this.unten < 0.5 && e.figur.zustand !== 'schwimmt') this.vorrat.wirkung.staub(insBild({ x: e.x, y: Math.max(0, e.y), z: e.z }), 0.4, 0.55);
   }
   /** Es klopft auf den Boden: einmal leicht, dann mit Wucht. Dabei hüpft im ganzen Haus alles, worunter die große Welle gerade durchläuft. */
   private klopfe(ort: Punkt3, stark: boolean): void {

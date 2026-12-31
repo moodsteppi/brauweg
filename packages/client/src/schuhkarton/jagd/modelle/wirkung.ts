@@ -167,11 +167,13 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
   const stoffWolke = new ShaderMaterial({
     vertexShader: /* glsl */ `
       attribute vec2 aBild; // was es zeigt, und wie weit es gedreht ist
-      varying vec2 vOrt; varying vec3 vFarbe; varying float vTief; varying float vBild;
+      varying vec2 vOrt; varying vec3 vFarbe; varying float vTief; varying float vBild; varying float vArt;
       void main() {
         vec4 mitte = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float gross = length(instanceMatrix[0].xyz), c = cos(aBild.y), s = sin(aBild.y);
-        vOrt = position.xy; vFarbe = instanceColor; vBild = aBild.x;
+        vOrt = position.xy; vFarbe = instanceColor; vBild = aBild.x; vArt = aBild.y;
+        // Ein Wölkchen dicht vor der Kamera füllte sonst das halbe Bild. Es dreht sich auch nicht: Sein Schatten liegt immer unten, nur die Buckel sitzen jedes Mal anders.
+        if (aBild.x < 0.5) { gross = min(gross, length(mitte.xyz) * 0.075); c = 1.0; s = 0.0; }
         // Der Zackenstern steckte halb im Boden: Er rückt auf die Kamera zu, bis er davor ist.
         if (aBild.x > 1.5) mitte.xyz *= 1.0 - min(0.5, gross * 0.9 / length(mitte.xyz));
         mitte.xy += mat2(c, s, -s, c) * position.xy * gross;
@@ -181,7 +183,7 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
         vTief = (fern.z / fern.w - gl_Position.z / gl_Position.w) * 0.5;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vOrt; varying vec3 vFarbe; varying float vTief; varying float vBild;
+      varying vec2 vOrt; varying vec3 vFarbe; varying float vTief; varying float vBild; varying float vArt;
       // Wie weit der Rand eines Sterns in dieser Richtung ist: zwischen Spitze und Kerbe gerade, wie mit der Schere geschnitten.
       float zacke(float w, float n, float kerbe) {
         float a = 3.1415927 / n, d = abs(mod(w, 2.0 * a) - a), k = a - d;
@@ -203,8 +205,11 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
           #include <colorspace_fragment>
           return;
         }
+        // Ungleiche Buckel rundherum: Ganz rund sähe ein einzelnes Wölkchen aus wie ein Ball, der in der Luft hängt, und mit gleichen wie eine Blume.
+        float dick = fwidth(r), w = atan(vOrt.x, vOrt.y), weit = 0.8 + 0.12 * abs(cos(w * 2.0 + vArt)) + 0.08 * abs(cos(w * 3.0 - vArt * 1.7));
+        if (r > weit) discard;
         // Überall gleich dünn, wie die Linien am Haus; an kleinen Wölkchen entsprechend schmaler.
-        float rand = step(1.0 - clamp(2.0 * fwidth(r), 0.03, 0.2), r);
+        float rand = step(weit - clamp(2.0 * dick, 0.03, 0.2), r);
         // Unten ein Schattenbogen, sonst wären es Pappscheiben.
         float schatten = step(0.62, length(vOrt - vec2(-0.2, 0.3)) * 0.85);
         gl_FragColor = vec4(mix(vFarbe * mix(1.0, 0.72, schatten), vec3(0.026, 0.023, 0.032), rand), 1.0);
@@ -266,7 +271,7 @@ export function baueWirkung({ guete }: Bauart): Wirkungsmodell {
 
   function wolke(ort: Punkt3, winkel: number, abstand: number, tempo: number, hoch: number, gross: number, dauer: number, ton: string): void {
     const i = naechsteWolke++ % WOLKEN, s = staubt[i]!;
-    Object.assign(s, { t: 0, dauer, gross, bild: WOLKE, dreh: 0, wirbel: 0 });
+    Object.assign(s, { t: 0, dauer, gross, bild: WOLKE, dreh: (i * 2.4) % 6.28, wirbel: 0 });
     s.ort.set(ort.x + Math.sin(winkel) * abstand, ort.y + gross * 0.35, ort.z + Math.cos(winkel) * abstand);
     s.weg.set(Math.sin(winkel) * tempo, hoch, Math.cos(winkel) * tempo);
     wolken.setColorAt(i, farbe.set(ton));

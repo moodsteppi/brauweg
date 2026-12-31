@@ -36,6 +36,7 @@ export default {
 
   // Der große Knopf: was er gerade tut
   'schuhkarton.jagd.springen': 'Jump',
+  'schuhkarton.jagd.tanzen': 'Dance',
   'schuhkarton.jagd.pause.zaehlt': 'in {n}\u00a0s',
   'schuhkarton.jagd.pause.spaeter': 'Later',
   'schuhkarton.jagd.pause.vorbei': 'Used',

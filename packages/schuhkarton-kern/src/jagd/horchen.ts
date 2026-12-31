@@ -28,9 +28,9 @@ export const wellenankunft = (w: Welle, p: { x: number; z: number }): number => 
 /** Sitzt er gerade an einer Aufgabe? Nur die Hände ruhen lassen genügt nicht, er muss abbrechen oder weggehen. */
 export const amWerk = (zustand: MenschZustand): boolean => zustand === 'knackt';
 /** Bewegt er sich, arbeitet er, oder klingt noch etwas nach? */
-export const istLaut = (f: Mensch, zeit: number): boolean => (f.tempo > MENSCH.leise && !f.schwimmt) || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || zeit < f.lautBis;
+export const istLaut = (f: Mensch, zeit: number): boolean => (f.tempo > MENSCH.leise && !f.schwimmt) || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || f.tanzt !== null || zeit < f.lautBis;
 /** Im Blech ist auch der leiseste Schritt zu hören. */
-export const droehnt = (f: Pick<Mensch, 'tempo' | 'lautBis'>, zeit: number): boolean => f.tempo > ROHRWERTE.steht || zeit < f.lautBis;
+export const droehnt = (f: Pick<Mensch, 'tempo' | 'lautBis' | 'tanzt'>, zeit: number): boolean => f.tempo > ROHRWERTE.steht || f.tanzt !== null || zeit < f.lautBis;
 /** Findet die Welle ihn? */
 const verraten = (f: Mensch, zeit: number): boolean => (imRohr(f.y) || imStadt(f.y) ? f.gang === null && droehnt(f, zeit) : untenDrin(f.y)) || (!f.verdeckt && f.gang === null && istLaut(f, zeit));
 

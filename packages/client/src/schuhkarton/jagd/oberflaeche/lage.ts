@@ -12,6 +12,7 @@ import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { alleSchluessel, freigeschaltet, istVersorgt, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imStadt, stadtDavor, stadtDrin } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { kannTanzen } from '@brauweg/schuhkarton-kern/jagd/tanz';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Pannenart, Phase, Punkt, Punkt3, Schluessel, Sicht, SkinId, Stoerung, WaffenArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DURCHGANG, KANTE, KARTONWERTE, ROHRWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -58,6 +59,8 @@ export interface MenschLage {
   ziel: Ziel | null;
   /** Das Alien horcht: stehen bleiben! */
   horcht: Horchlage | null;
+  /** Nur beim Churro: Hier könnte er tanzen, dazu müsste er stehen (`wartet`), er kann es jetzt (`geht`), oder er tut es (`laeuft`). */
+  tanz: 'wartet' | 'geht' | 'laeuft' | null;
   tat: Tat;
 }
 export interface Ziel {
@@ -310,19 +313,25 @@ function alienLage({ alien, menschen, waffen, durchgaenge }: Sicht, { faustPause
   };
 }
 
+/** Der Churro ist der einzige, der tanzt: Sein Skin hat diese Nummer. */
+export const CHURRO = 13;
+/** Beim Klettern und Schwimmen ist vom Tanzen keine Rede. */
+const AUF_FUESSEN: ReadonlySet<MenschSicht['zustand']> = new Set(['steht', 'laeuft', 'springt']);
 function menschLage(sicht: Sicht, id: MenschId, f: MenschSicht | null, gier: number, { echos }: Gehoert): MenschLage {
   const tat: Tat = f ? wasTutTun(sicht, f) : { art: 'nichts', stand: null, laeuft: false };
+  const frei = f !== null && tat.art !== 'zappeln' && tat.art !== 'aufstehen' && tat.art !== 'unterwegs' && f.gang === null, verdeckt = f?.geheim?.verdeckt === true;
   return {
     // In der Verlängerung ist jedes das letzte.
     leben: Math.min(sicht.uhr.phase === 'verlaengerung' ? 1 : Infinity, KARTONWERTE.leben - (sicht.stand.find((s) => s.id === id)?.faenge ?? 0)),
     drin: f !== null,
-    frei: f !== null && tat.art !== 'zappeln' && tat.art !== 'aufstehen' && tat.art !== 'unterwegs' && f.gang === null,
+    frei,
     // Unter der Erde sieht es niemanden, aber es spürt jeden: „Versteckt“ wäre dort ein falsches Versprechen.
     // In den Rohren stimmt es, solange man stillsteht.
     versteckt: f?.geheim?.verdeckt === true && (imRohr(f.y) || imStadt(f.y) ? f.tempo <= ROHRWERTE.steht : !untenDrin(f.y)),
     gedeckt: f?.geheim?.gedeckt === true,
     ziel: f && zielVon(sicht, f, gier),
     horcht: horchlage(sicht, f, echos),
+    tanz: !f || !frei || !AUF_FUESSEN.has(f.zustand) || skinVon(sicht.sitze, id) !== CHURRO || (verdeckt && !untenDrin(f.y)) ? null : f.tanzt !== undefined ? 'laeuft' : kannTanzen(f, verdeckt) ? 'geht' : 'wartet',
     tat: { ...tat, stand: tat.stand === null ? null : hundertstel(tat.stand) },
   };
 }

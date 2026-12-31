@@ -854,7 +854,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   gruen.ts  rascheln.ts                       Gras, Büsche und Heckengänge; wer zu lange darin bleibt
   dinge.ts  schluepfen.ts  deckung.ts         heben und wegwehen; der Satz ins Versteck und heraus; wen ein hohes Möbel vor dem Alien verdeckt
   spuren.ts  horchen.ts                       Abdrücke; Schallwelle und Echo
-  dach.ts                                     das Dach der Garage: auf und zu, ohne Folgen
+  dach.ts  tanz.ts                            das Dach der Garage: auf und zu, ohne Folgen; Tanzen, nur zum Spaß
   badezimmer.ts  badmoebel.ts                 Grundriss vom Bad und was darin fest steht
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
@@ -888,7 +888,7 @@ packages/client/src/schuhkarton
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
   jagd/modelle/waffen.ts, waffenform.ts, waffenspur.ts, jagd/waffenlage.ts   die neun Waffen des Alien samt Strahl; wie sie aussehen; was sie am Ausgang zurücklassen; wo sie im Bild gerade sind
-  jagd/modelle/wirkung.ts, welle.ts   Einschlag und Aufprall: Staub, Splitter, Schockwelle, Brandfleck; die Schallwellen beim Horchen
+  jagd/modelle/wirkung.ts, welle.ts   Einschlag und Aufprall: Staub (dicht vor der Kamera nie groß), Splitter, Schockwelle, Brandfleck; die Schallwellen beim Horchen
   jagd/modelle/werkzeug.ts, schilder.ts   die acht Werkzeuge; Fluchtschild und Werkzeugtafel an den Ausgängen
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
@@ -1064,6 +1064,7 @@ es wird keine Modelldatei geladen.
 - **Dino und Kochmütze** weichen ebenso aus: Zacken legen sich flach, der Schwanz geht zu den Füßen hin weg und klemmt im Türspalt zwischen den Beinen, die weiche Haube wird dort schmal. Bund und Haube sind ein Netz
   zwischen Kopf und eigenem Knochen, deshalb biegt sich der Stoff, statt zu knicken. Leitfarbe der Kochmütze ist Königsblau, weil ein gewöhnliches Orange auf Karte und Boden zwischen Terrakotta und Senf läge.
 - **Der Churro** ist eine einzige gerippte Teigstange: Kopf und Leib gehen ineinander über, die Knopfaugen sitzen auf zwei seitlichen Beulen, die Arme sind dünn, die Beine kurz. Wenn er jubelt, tanzt er: `tanz.ts` spielt gemessene Kurven ab (`tanzkurven.ts`, 24 Werte je Sekunde, gerechnet und nicht von Hand geändert).
+  **Als Churro tanzt man auch mitten in der Runde** (`jagd/tanz.ts`): Neben dem Sprungknopf sitzt ein kleiner, „Tanzen“. Er dreht sich dabei zur Kamera und tanzt, bis man noch einmal drückt, losläuft, springt oder gepackt wird. Alle sehen es, das Alien auch, und beim Horchen gilt er als laut (`istLaut`). Die Regeln fragen nicht, wer tanzt, denn der Skin ist reine Ansicht: Nur das Gerät zeigt den Knopf allein dem Churro (`tanz` in `oberflaeche/lage.ts`). In Verstecken geht es nicht.
   Gezeichnet steht er in `oberflaeche/rahmen/Churro.tsx`, sein kleines Gesicht ist das obere Stück derselben Stange. Seine Leitfarbe ist ein grelles Orange, die Fußspur geht noch weiter ins Rote: Karamell, wie er
   aussieht, wäre von Senf, Leder und Terrakotta nicht zu unterscheiden.
 
@@ -1260,6 +1261,7 @@ Grenze ist der Sinn der Anzeige. Alles gilt hochkant wie quer, auch die Minispie
 | Mensch schleicht | Stick nur halb ziehen, der Knauf wird grün; mit Finger: nah an der Figur bleiben, der Ring wird grün | Umschalt halten | Stick halb, LT halten oder Stick drücken (rastet ein, bis man steht) |
 | Mensch springt oder tut etwas (hindurch, knacken, zappeln, aufstehen, ziehen, Sabotage) | der eine Knopf unten rechts | Leertaste oder linke Maustaste; E tut nur, was in Reichweite ist, und springt nie | A oder RT |
 | Mensch klettert | gegen Tischbein, Möbel oder Hecke laufen, dabei im Takt auf den Knopf; zurücklaufen heißt loslassen | ebenso | ebenso |
+| Mensch lässt Seil oder Hakenkanone los; der Churro tanzt | kleiner Knopf neben dem großen | Q | X |
 | Mensch schaut auf die Karte | die kleine Karte antippen | M | Y |
 | Knackspiel | auf der Karte tippen, ziehen oder halten; „Abbrechen“ darüber | Leertaste, Pfeile, Maus; Q bricht ab | A, linker Stick oder Steuerkreuz; B bricht ab |
 | Alien führt die Hand, mit **Finger** (voreingestellt) | Finger ziehen, die Hand liegt genau darunter und ist durchsichtig | Maus, oder WASD und Pfeile (Umschalt: langsam) | linker Stick (LT: langsam) |

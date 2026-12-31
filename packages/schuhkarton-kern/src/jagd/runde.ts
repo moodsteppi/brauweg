@@ -48,6 +48,7 @@ import { spuren } from './spuren.js';
 import { dach } from './dach.js';
 import { streich } from './streich.js';
 import { stadt } from './stadtleben.js';
+import { tanz } from './tanz.js';
 import { pflanze } from './pflanze.js';
 import { post } from './post.js';
 import { waffen } from './waffen.js';
@@ -80,12 +81,12 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, krach, knacken, kasten, pflanze, terrarium, durchgang, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, tanz, krach, knacken, kasten, pflanze, terrarium, durchgang, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
  * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'pflanze', 'flitzer'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'pflanze', 'flitzer', 'tanz'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 

@@ -110,6 +110,19 @@ describe('Mensch', () => {
     ['imKarton', ['Springen']], ['kartonrolle', ['Springen']], ['kartonloch', ['Springen']], ['kartonseil', ['Springen']], ['kartonleiter', ['Leiter']], ['aufLeiter', ['Ziehen']], ['hand', ['Zappeln']], ['klettert', ['Ziehen']], ['unterwegs', []], ['liegt', []], ['geschleudert', ['Aufstehen']], ['frei', ['Fliegen', 'Folgen']],
   ])('%s: %j', (name, soll) => { zeige(name); expect(knoepfe()).toEqual(soll); });
 
+  it('nur der Churro hat daneben einen Knopf zum Tanzen: Er schaut dabei in die Kamera, im Laufen wartet der Knopf', () => {
+    const churro = (s: Sicht): void => { for (const x of s.sitze) if (x.mensch === s.ich.mensch) x.skin = 13; }, ich = (s: Sicht) => s.menschen.find((f) => f.id === s.ich.mensch)!;
+    const knopf = (): HTMLElement => screen.getByRole('button', { name: /^Tanzen/ });
+    zeige('mensch'); spaeter(heraus);
+    expect(knoepfe()).toEqual(['Springen']); taste('KeyQ'); expect(getan).toEqual([]);
+    spaeter((s) => { churro(s); Object.assign(ich(s), { zustand: 'laeuft', tempo: 4 }); });
+    expect(knopf().getAttribute('aria-disabled')).toBe('true'); druecke(/^Tanzen/); expect(getan).toEqual([]);
+    spaeter((s) => { churro(s); Object.assign(ich(s), { zustand: 'steht', tempo: 0 }); });
+    expect(knopf().getAttribute('aria-pressed')).toBe('false'); druecke(/^Tanzen/); taste('KeyQ');
+    expect(getan).toEqual([{ art: 'tanzen', winkel: 2 * Math.PI }, { art: 'tanzen', winkel: 2 * Math.PI }]);
+    spaeter((s) => { churro(s); Object.assign(ich(s), { zustand: 'steht', tempo: 0, tanzt: s.zeit }); });
+    expect(knopf().getAttribute('aria-pressed')).toBe('true');
+  });
   it('ein Druck genügt, mit Finger wie mit E, und Festhalten zählt nicht noch einmal', () => {
     zeige('kasten');
     druecke(/Knacken/); lass(/Knacken/);

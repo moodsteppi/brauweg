@@ -29,6 +29,8 @@ describe('Ins Versteck schlüpfen', () => {
     expect(name('bank', false)).toBe('rutscht_hinein');
     // Fehlt die Angabe (altes Bild aus dem Verlauf), läuft die Figur einfach weiter.
     expect(haltungAus({ zustand: 'schluepft', tempo: 4, amBoden: true }).name).toBe('laeuft');
+    // Wer tanzt, tanzt nur im Stehen: Läuft er auf dem eigenen Gerät schon los, weiß der Server davon noch nichts.
+    expect((['steht', 'laeuft', 'springt'] as const).map((zustand) => haltungAus({ zustand, tempo: 0, amBoden: true, tanzt: true }).name)).toEqual(['tanzen', 'laeuft', 'springt']);
     for (const d of DINGE) for (const raus of [false, true]) expect(schlupfhaltung(d.nr, raus)).toMatch(/^(springt|klettert|hebt|rutscht)_(hinein|heraus)$/);
   });
 

@@ -13,7 +13,7 @@ import { tf } from '../../../i18n/einsetzen';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import type { Zug } from '../vorhersage';
-import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Losbild, Pannenbild, Springbild, TatBild, Waffenbild, Werkzeugbild, Wurfbild, Einwurfbild } from './Bilder';
+import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Losbild, Pannenbild, Springbild, Tanzbild, TatBild, Waffenbild, Werkzeugbild, Wurfbild, Einwurfbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { AlienLage, MenschLage } from './lage';
 import { rufe } from './Patzer';
@@ -113,13 +113,14 @@ function Drueckring({ gerappelt }: { gerappelt: () => number | null }): ReactNod
  * Der eine Knopf des Menschen. Er bleibt derselbe, auch wenn sich ändert, was er tut: Läge der Finger beim Wechsel auf einem anderen, hörte der
  * Sprung nie auf. Wie lange er unten ist, zählt; deshalb bleibt der Finger gefangen, auch wenn der Daumen rutscht.
  */
-export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck, onLoslassen }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; gerappelt: () => number | null; onDruck: (an: boolean) => void; /** Von der Hakenkanone weg oder vom Seil herunter: der kleine Knopf daneben. */ onLoslassen?: (() => void) | undefined }): ReactNode {
+export function MenschKnoepfe({ mensch: { tat, frei, tanz = null }, zug, gerappelt, onDruck, onLoslassen, onTanzen }: { mensch: Pick<MenschLage, 'tat' | 'frei'> & Partial<Pick<MenschLage, 'tanz'>>; zug: () => Zug | null; gerappelt: () => number | null; onDruck: (an: boolean) => void; /** Von der Hakenkanone weg oder vom Seil herunter: der kleine Knopf daneben. */ onLoslassen?: (() => void) | undefined; /** Nur der Churro hat ihn. */ onTanzen?: (() => void) | undefined }): ReactNode {
   const hoch = (): void => onDruck(false), hat = hatKnopf(tat.art), pause = tat.pause && { ...tat.pause, wort: tf(`schuhkarton.jagd.pause.${tat.pause.lage}`, { n: tat.pause.rest }) };
   // Verschwindet der Knopf unter dem Daumen, erfährt er auf dem iPhone nichts mehr vom Loslassen, und der Sprung bliebe gedrückt.
   useEffect(() => { if (!hat && !frei) onDruck(false); }, [hat, frei]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="skj-knoepfe">
-      {onLoslassen && kannLoslassen(tat.art) && <button type="button" className="skj-klein skj-los" {...beimDruck(onLoslassen)}><Losbild /><b>{t('schuhkarton.jagd.loslassen')}</b><Zeichen griff="horchen" /></button>}
+      {onLoslassen && kannLoslassen(tat.art) && <button type="button" className="skj-klein skj-los" {...beimDruck(onLoslassen)}><Losbild /><b>{t('schuhkarton.jagd.loslassen')}</b><Zeichen griff="nebenbei" /></button>}
+      {onTanzen && tanz && !kannLoslassen(tat.art) && <button type="button" className="skj-klein skj-los skj-tanz" aria-pressed={tanz === 'laeuft'} aria-disabled={tanz === 'wartet'} {...beimDruck(onTanzen)}><Tanzbild /><b>{t('schuhkarton.jagd.tanzen')}</b><Zeichen griff="nebenbei" /></button>}
       {(hat || frei) && (
         <button type="button" className={hat ? 'skj-gross skj-tun' : 'skj-gross skj-springen'} data-tat={hat ? tat.art : undefined} data-pause={pause?.lage} aria-label={hat ? undefined : pause ? `${pause.wort}, ${t('schuhkarton.jagd.springen')}` : t('schuhkarton.jagd.springen')} style={farbstil(tat.farbe)}
           onPointerDown={(e: PointerEvent<HTMLButtonElement>) => {

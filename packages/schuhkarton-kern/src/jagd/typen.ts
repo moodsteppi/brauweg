@@ -495,6 +495,8 @@ export interface Mensch extends Lauffigur {
   lautBis: number;
   /** Seit er durch einen Ausgang die Hauswand hinter sich ließ; null = er ist drinnen. Setzt runde.ts, und eine kurze Weile danach weiß das Alien, wo er ist (GARTENWERTE.meldung). */
   draussenSeit: number | null;
+  /** Seit wann er tanzt (tanz.ts). */
+  tanzt: number | null;
 }
 
 // ---------------------------------------------------------------- Alien
@@ -777,6 +779,8 @@ export type MenschAktion =
   | { art: 'lassen' }
   /** In der Hand im Takt gedrückt (tun.ts, zappeltakt). `um` wie bei KnackZug: Gewertet wird, was man sah. */
   | { art: 'zappeln'; um: number }
+  /** Lostanzen, und noch einmal: aufhören (tanz.ts). Dabei schaut er in die Richtung `winkel`: zu dem, der ihn spielt, denn von hinten sähe man es kaum. */
+  | { art: 'tanzen'; winkel: number }
   /** Ein Zug im Knackspiel. `nr` zählt das Gerät hoch (Sicht: ich.knack.nr); jede Nummer gilt nur einmal. */
   | { art: 'knack'; nr: number; zug: KnackZug };
 
@@ -980,6 +984,8 @@ export interface MenschSicht extends Punkt3 {
   geheim?: { verdeckt: boolean; gedeckt: boolean };
   /** Nur, solange er umgeworfen ist: So viele Sekunden noch, bis er wieder steht. */
   liegt?: number;
+  /** Nur, solange er tanzt: seit wann. */
+  tanzt?: number;
 }
 
 /** Was beide Seiten über jeden Menschen wissen, auch wenn das Alien ihn gerade nicht sieht. */
