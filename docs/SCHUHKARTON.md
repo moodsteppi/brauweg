@@ -718,6 +718,9 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 ### Festlegungen, die man nicht im Code sucht
 
 - **Einen Namen fragt das Spiel nicht.** Er kommt aus dem Konto von Brauweg Spielen; wer als Gast spielt, heißt dort schon irgendwie.
+- **Eingang, Raum und Freunde-Fenster passen immer ganz auf den Schirm**, hochkant und quer, ab 320 × 568. Wird es eng, gibt zuerst das Bild nach, dann entfallen Beschriftungen, nie ein Knopf; seitlich wischen lässt sich nur die
+  Reihe der Figuren, und die Freunde blättern, statt zu rollen. `node werkzeug/schuhkarton-passt.mjs` misst das im Browser an `proben/raum.html`, in allen Größen und Zuständen, deutsch und englisch, mit und ohne Kerbe. Wer dort etwas
+  dazustellt, lässt es laufen. Safari vor 16 kann sich nicht an der eigenen Fläche messen, dort darf die Seite weiter rollen.
 - **Plätze** stellt man mit einem Regler ein, der sich ziehen und wischen lässt und einrastet (`Platzregler.tsx`). Jeder Knopf im Eingang, Warteraum und Ergebnis hat ein Symbol (`Symbole.tsx`).
 - Wer nach 45 s nicht zurück ist, dessen Platz spielt ein Bot. Kommt die Person später in derselben Runde zurück, bekommt
   sie ihn wieder.
@@ -862,6 +865,8 @@ es wird keine Modelldatei geladen.
   durch und aus dem Gully. Gitter: an einer Pusteblume durch die Luft. Mauerloch: auf der Maus durchs hohe Gras in den Wald. Oberlicht: am Bügel die Wäscheleine hinunter. Abfluss: im Papierboot den Bach hinab. Erdloch: durch die Erde. Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er sieht ihn.
   - `jagd/modelle/flucht/ablauf.ts` rechnet ohne three.js aus den Sekunden seit dem Tor, wo alles ist und wo die Kamera steht (`jagd/filmweg.ts`), `requisiten.ts` baut, was nur dort vorkommt, `sabotagefilm.ts` spielt ihn ab
     wie die Sabotagen. Tippen überspringt ihn. Ist weniger Bewegung eingestellt, steht je Einstellung ein Bild.
+  - Wer auf etwas sitzt, wird über `aufgesessen` gesetzt, sonst löst sich die Figur bei jeder Neigung vom Sitz. Wo eine Filmkamera steht, darf nichts Zufälliges wachsen: Der Platz gehört in `KAMERAPLAETZE` (`umgebung.ts`). Uhr, Schlüssel und
+    Taschen sind während des Films weg, „Überspringen“ bleibt. `ablauf.test.ts` prüft, dass Figur und Kamera über dem Boden bleiben, außer an Schnitten nichts springt und die Figur quer und hochkant im Bild ist.
   - Entkommt der Letzte, wartet das Ergebnis auf seinen Film (`jagd/abspann.ts`), höchstens 10 s.
 - **Die Schallwelle** (`jagd/modelle/welle.ts`) ist ein Zeichenaufruf, die kleine eingeschlossen. Wie weit sie ist, sagt `wellenweite()` aus dem Kern: Bild und Regel dürfen nie auseinanderlaufen.
 

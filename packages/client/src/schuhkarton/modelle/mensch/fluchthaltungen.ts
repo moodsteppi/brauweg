@@ -29,10 +29,12 @@ function winkt(p: Pose, l: Lauf): void {
   hand(p, 'R', { x: 0.36, y: -0.72, z: -0.2, ell: 0.2, auf: 0.5 });
   lege(p, { auge: 1.1, lid: 1, braue: 0.55, mundBreit: 1.2, mundBogen: 1, mundAuf: 0.38 });
 }
+/** So hoch über dem Ort der Figur sind beim Hängen die Hände, bei allen gleich: Der Griff ist im Film für alle derselbe, und wer kurze Arme oder Beine hat, griffe sonst darunter ins Leere. */
+export const GRIFFHOEHE = 0.98;
 /** Hängt mit beiden Händen an einem Griff über dem Kopf; die Beine schwingen nach. */
 function haengtDran(p: Pose, l: Lauf): void {
   const w = welle(l.t * 0.9), v = welle(l.t * 0.9 - 0.12);
-  lege(p, { beckenY: 1, beckenZ: 0, kipp: 0.05 + w * 0.07 });
+  lege(p, { beckenY: 1, beckenZ: 0, kipp: 0.05 + w * 0.07, wurzelY: (GRIFFHOEHE - l.bau.bein - l.bau.rumpf - l.bau.arm) / l.bau.bein });
   p.kopfNick -= 0.22;
   p.stauch += 0.03;
   haende(p, { x: 0.1, y: 0.98, z: 0.06, ell: 0.25, auf: 0.1 });
@@ -51,11 +53,12 @@ function spaeht(p: Pose, l: Lauf): void {
 /** Sitzt am Feuer, die Hände zur Wärme hin, und wiegt sich ein wenig: Es ist geschafft. */
 function amFeuer(p: Pose, l: Lauf): void {
   const w = welle(l.t * 0.32), reibt = stufe(0.55, 0.8, welle(l.t * 0.21));
-  lege(p, { beckenY: 0.3, beckenZ: -0.12, kipp: 0.02, roll: w * 0.05 });
+  // Etwas über dem Boden: Bei zwei Figuren steckte der Hosenboden sonst im Gras.
+  lege(p, { beckenY: 0.28, beckenZ: -0.12, kipp: 0.02, roll: w * 0.05 });
   p.stauch += atem(l) * 0.012;
   p.beuge += 0.2;
   p.kopfRoll += w * 0.08;
-  fuesse(p, { x: 1.2, y: 0.05, z: 0.92, kipp: -0.35, dreh: 0.2, knie: 0.5 });
+  fuesse(p, { x: 1.2, y: 0.04, z: 0.95, kipp: -0.35, dreh: 0.2, knie: 0.5 });
   haende(p, { x: 0.34 - 0.24 * reibt, y: -0.1 + 0.03 * welle(l.t * 3) * reibt, z: 0.82, ell: 0.4, auf: 0.6 });
   lege(p, { auge: 1.05, lid: 0.9, braue: 0.4, mundBreit: 1.1, mundBogen: 0.95, mundAuf: 0.12 });
 }

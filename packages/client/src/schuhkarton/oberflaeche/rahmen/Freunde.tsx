@@ -97,9 +97,9 @@ export function Freunde({ lobby, onZu }: { lobby: Lobby; onZu: () => void }): Re
                 )}
           {blaetter > 1 && (
             <div className="sk-freunde-blatt" role="group" aria-label={t('schuhkarton.freunde')}>
-              <button type="button" disabled={hier === 0} onClick={() => setBlatt(hier - 1)}><Symbol art="zurueck" />{t('schuhkarton.zurueck')}</button>
+              <button type="button" disabled={hier === 0} onClick={() => setBlatt(hier - 1)}><Symbol art="zurueck" /><span className="sk-wort">{t('schuhkarton.zurueck')}</span></button>
               <span role="status">{tf('schuhkarton.freunde.blatt', { n: hier + 1, alle: blaetter })}</span>
-              <button type="button" disabled={hier === blaetter - 1} onClick={() => setBlatt(hier + 1)}>{t('schuhkarton.weiter')}<Symbol art="weiter" /></button>
+              <button type="button" disabled={hier === blaetter - 1} onClick={() => setBlatt(hier + 1)}><span className="sk-wort">{t('schuhkarton.weiter')}</span><Symbol art="zurueck" /></button>
             </div>
           )}
           {liste.length === 0 && <button type="button" className="sk-haupt" onClick={() => void teileRaum(lobby).then((w) => setAntwort(w === 'kopiert' ? t('schuhkarton.kopiert') : w === 'nein' ? t('schuhkarton.teilenGehtNicht') : null))}>{t('schuhkarton.teilen')}</button>}

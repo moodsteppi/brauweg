@@ -233,7 +233,8 @@ export class Figuren {
       gruppe.rotation.set(neigt, gier, 0, 'YXZ');
       gruppe.position.set(0, HUEFTE, 0).applyQuaternion(gruppe.quaternion).negate();
       gruppe.position.add(this.p.set(x, y + HUEFTE, z));
-      gruppe.rotation.order = 'XYZ';
+      // `order` zu setzen ließe die Winkel stehen und kippte jede geneigte Figur zur falschen Seite; `reorder` behält die Lage.
+      gruppe.rotation.reorder('XYZ');
     }
     f.modell.zustand(haltung, tempo);
     f.modell.unangreifbar(false);

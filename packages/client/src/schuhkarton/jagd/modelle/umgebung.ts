@@ -36,11 +36,19 @@ const strassenmitte = (x: number): number => STRASSE.z - Math.max(0, (Math.abs(x
 /** Vor jedem Gartentor führt ein Weg auf eine Lichtung: Dorthin ist man geflohen. */
 export const LICHTUNGEN = [{ x: -41, z: 45, r: 12 }, { x: 31, z: -60, r: 13 }, { x: 110, z: 2, r: 11 }] as const;
 
+/** Hier stehen und fahren die Kameras der Fluchtfilme (flucht/ablauf.ts): Mitte und Umkreis. Was dort zufällig wüchse, rückt an den Rand davon, sonst hätte man einen Halm oder Pilz vor der Linse. */
+export const KAMERAPLAETZE: readonly (readonly [x: number, z: number, umkreis: number])[] = [[30.6, -62.6, 1.4], [-18.6, 3, 2.4], [-29.4, 7.8, 2], [75.8, -50.6, 2], [90.5, 44.5, 3.2], [96, 47.6, 3.6], [102.5, 50.5, 4.4], [97, 50.8, 1.6], [101, 53, 1.6], [104.4, 54.6, 1.6], [91.6, 38.7, 2.4], [-33.4, 48.8, 2], [-35, 46, 1.7], [-26.8, 40.8, 1.6], [93.2, 48.6, 2.2], [90.6, 45.9, 3.6], [-33.5, 46.6, 2.5]];
+function beiseite(x: number, z: number): P2 {
+  for (const [mx, mz, r] of KAMERAPLAETZE) { const dx = x - mx, dz = z - mz, l = Math.hypot(dx, dz); if (l < r) [x, z] = l < 1e-6 ? [mx + r, mz] : [mx + (dx / l) * r, mz + (dz / l) * r]; }
+  return [x, z];
+}
+
 /** Der Bach: Er kommt unter dem Zaun heraus, wo drinnen der Abfluss ist, und läuft durch ein flaches Tal in den Wald. Weg, von oben gesehen. */
 export const BACH: readonly P2[] = [[84.1, 44.6], [88, 43.4], [94, 45.6], [100, 50], [107, 51.6], [115, 50], [124, 53], [134, 58.5], [146, 61], [162, 60]];
 /** So breit ist er bis zum Rand des Wassers. */
 export const BACHBREIT = 1.7;
-function zumBach(x: number, z: number): number {
+/** Wie weit es bis zu seiner Mitte ist. */
+export function zumBach(x: number, z: number): number {
   let nah = Infinity;
   for (let i = 1; i < BACH.length; i++) {
     const [ax, az] = BACH[i - 1]!, [bx, bz] = BACH[i]!, u = klemme(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2));
@@ -400,7 +408,7 @@ export class Umgebung {
     this.wagen = k.gelenk('auto');
     const feld = (x: number, zz: number): Bone => this.feld(x, zz);
     /** Baut etwas dort auf den Boden, wo er gerade liegt. */
-    const auf = (x: number, zz: number, bau: () => void, dreh = z() * RUND): void => k.an(feld(x, zz), () => k.bei(lage(x, bodenhoehe(x, zz), zz, dreh), bau));
+    const auf = (wx: number, wz: number, bau: () => void, dreh = z() * RUND): void => { const [x, zz] = beiseite(wx, wz); k.an(feld(x, zz), () => k.bei(lage(x, bodenhoehe(x, zz), zz, dreh), bau)); };
     k.an(boden, () => { for (let i = 0; i < NETZ.length - 1; i++) k.haut([NETZ[i]!, NETZ[i + 1]!], { farbe: HANG[i]!, muster: 'stift', gross: 6, linie: 0 }, 0.86); });
     strasse(p, feld, boden);
     bach(p, boden, auf);
@@ -461,12 +469,12 @@ export class Umgebung {
       for (const [w, g, f] of [[0, 1, FARBE.terrakotta], [2.1, 0.8, FARBE.senf], [4.2, 0.7, '#f0c45c']] as const) k.bei(lage(0, 0.25, 0, w), () => k.bei(lage(0, 0, 0.2), () => { const flamme: P2[] = [[-0.4 * g, 0], [0.4 * g, 0], [0.5 * g, 0.6 * g], [0.16 * g, 1 * g], [0, 1.7 * g], [-0.2 * g, 0.9 * g], [-0.5 * g, 0.6 * g]]; k.blatt(flamme, { farbe: f, linie: 1.2, licht: [0.5, 1] }); k.blatt(flamme, { farbe: f, licht: [0.5, 1] }, [], -0.01, true); }));
     });
     for (const w of [0.5, 2.2, 3.7]) auf(west.x + Math.sin(w) * 4.8, west.z + Math.cos(w) * 4.8, () => stamm(p, 4.4, 0.55, false), w);
-    // Gegenüber vom Haus: gefällte Stämme, Stümpfe, Pilze im Kreis.
-    auf(nord.x - 4, nord.z + 1, () => stamm(p, 8.5, 0.95), 0.5);
+    // Gegenüber vom Haus: gefällte Stämme, Stümpfe, Pilze im Kreis. Dazwischen bleibt eine Gasse frei: Durch sie flieht das Spielzeugauto.
+    auf(nord.x - 9.6, nord.z + 1, () => stamm(p, 8.5, 0.95), 0.5);
     auf(nord.x + 5.5, nord.z - 3.5, () => stamm(p, 6.4, 0.75), -0.7);
     for (const [dx, dz, r, h] of [[1.5, 4, 1, 1.1], [7.6, 3, 0.8, 0.8], [-7.6, -4.6, 1.2, 1.3], [0.8, -6.6, 0.7, 0.9]] as const) auf(nord.x + dx, nord.z + dz, () => stumpf(p, r, h));
     for (let i = 0; i < (fein ? 9 : 6); i++) { const w = (i / (fein ? 9 : 6)) * RUND; auf(nord.x + 2.4 + Math.sin(w) * 1.9, nord.z - 0.6 + Math.cos(w) * 1.9, () => pilz(p, 0.8 + z() * 0.7, i % 3 ? FARBE.terrakotta : FARBE.senf)); }
-    for (const [dx, dz, g] of [[-9, 4, 1.7], [10, -1.6, 2.1], [8.2, -6.8, 1.1], [-2.8, -8, 1.5]] as const) auf(nord.x + dx, nord.z + dz, () => stein(p, g, true));
+    for (const [dx, dz, g] of [[-12.4, 6.4, 1.7], [10, -1.6, 2.1], [8.2, -6.8, 1.1], [-2.8, -8, 1.5]] as const) auf(nord.x + dx, nord.z + dz, () => stein(p, g, true));
     // Im Osten ein Holzstoß und große Steine, von denen einer aussieht, als schliefe er.
     for (const [y, dz] of [[0, -1.3], [0, 0], [0, 1.3], [1.05, -0.65], [1.05, 0.65], [2.1, 0]] as const) k.an(this.feld(ost.x, ost.z), () => k.bei(lage(ost.x + 3, y, ost.z - 5 + dz), () => stamm(p, 7, 0.62, false)));
     auf(ost.x + 1, ost.z + 5, () => { stein(p, 2.6, true); for (const s of [-1, 1]) k.bei(lage(s * 0.75, 1.35, 1.92, s * 0.15, -0.3), () => k.bogen(0, 0, 0.3, FARBE.tinte, 2.6, Math.PI + 0.3, RUND - 0.3, 6)); }, -R - 0.4);

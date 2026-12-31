@@ -106,7 +106,7 @@ const HALM = ['#8dbb78', '#7fae66', '#9dc06a', '#b3bf6a'] as const;
 /** Ein Büschel hohes Gras, höher als ein Mensch. */
 function grasbueschel(k: Bastler, z: Zufall, halme: number): void {
   for (let i = 0; i < halme; i++) {
-    const h = 1.35 + z() * 0.95, b = 0.07 + z() * 0.04, dreh = z() * RUND, a: Anstrich = { farbe: HALM[Math.floor(z() * 4)]!, muster: 'stift', linie: i % 2 ? 0 : 0.8 };
+    const h = 1 + z() * 0.8, b = 0.07 + z() * 0.04, dreh = z() * RUND, a: Anstrich = { farbe: HALM[Math.floor(z() * 4)]!, muster: 'stift', linie: i % 2 ? 0 : 0.8 };
     k.bei(lage((z() - 0.5) * 1.1, -0.04, (z() - 0.5) * 1.1, dreh, 0.05 + z() * 0.2), () => { beide(k, [[-b, 0], [b, 0], [b * 0.8, h * 0.55], [0.03, h], [-b * 0.8, h * 0.55]], a); if (z() < 0.18) k.bei(lage(0.02, h - 0.1, 0), () => k.kugel(0.055, 5, papp('#c9a25f', 0.8), 0.2)); });
   }
 }

@@ -25,6 +25,7 @@ import { Minikarte } from './Minikarte';
 import { Wegpunkt } from './Wegpunkt';
 import { Zuschauerreihe, Zuschauknoepfe } from './Zuschauen';
 import './jagd.css';
+import './rahmen.css';
 import { AlienKnoepfe, MenschKnoepfe } from './Knoepfe';
 import { AndereReihe, Menue, Stand, Taschen } from './Kopf';
 import { Laermbogen } from './Laermbogen';
@@ -108,6 +109,8 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const schaut = lage?.zuschauen ?? null, fliegt = schaut && !schaut.filmt ? schaut : null, schaue = (was: Parameters<typeof onZuschauen>[0]): void => { if (fliegt) { fuehle('druck'); onZuschauen(was); } };
 
   const filmweg = lage?.ueberspringbar && onFilmweg ? () => { fuehle('druck'); onFilmweg(); } : undefined, ueberspringt = filmweg ?? (uebung?.satz && !alien?.weg && !menue ? uebung.onUeberspringen : undefined);
+  // Uhr, Schlüssel und Taschen schauten sonst unter dem schwarzen Balken hervor; im Menü gelten sie wieder.
+  const imFilm = filmweg !== undefined && !menue;
   const tasten = useRef<Tasten | null>(null), rolle = useRef<Lage['rolle'] | null>(null);
   rolle.current = lage?.rolle ?? null;
   tasten.current = {
@@ -151,8 +154,8 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
       {horcht && <Horchwarnung quelle={quelle} lage={horcht} />}
       {filmweg && <button type="button" className="skj-filmweg" {...beimDruck(filmweg)}><Symbol art="weiter" />{t('schuhkarton.ueberspringen')}<Zeichen griff="weiter" /></button>}
       <div className="skj-ebene">
-        {!alien?.weg && <Stand lage={lage} schritt={uebung?.schritt} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
-        {!alien?.weg && <div className="skj-zeile">{dabei && <Taschen werkzeuge={lage.werkzeuge} />}
+        {!alien?.weg && !imFilm && <Stand lage={lage} schritt={uebung?.schritt} offen={menue} onMenue={() => { fuehle('druck'); setMenue((an) => !an); }} />}
+        {!alien?.weg && !imFilm && <div className="skj-zeile">{dabei && <Taschen werkzeuge={lage.werkzeuge} />}
           {fliegt && <Zuschauerreihe lage={fliegt} name={name} onFolge={(folge) => schaue({ folge })} />}
           {!uebung ? <AndereReihe andere={lage.andere} name={name} /> : uebung.satz && !menue && <button type="button" className="skj-raus" onClick={uebung.onUeberspringen}><Symbol art="weiter" />{t('schuhkarton.ueberspringen')}<Zeichen griff="weiter" /></button>}
         </div>}

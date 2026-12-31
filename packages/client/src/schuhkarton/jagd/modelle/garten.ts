@@ -10,6 +10,7 @@ import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } fro
 import { LUKE } from './ausgaenge';
 import { alsUmriss, GRUBE, HOLZ, kasten, kreis, type Abteil, type Kanten, type Zufall } from './formen';
 import { fluchtmann } from './schilder';
+import { BACHBREIT, zumBach } from './umgebung';
 
 const R = Math.PI / 2;
 const WIESE = '#9cc381', GRAS = ['#7fae66', '#6f9f63', '#8dbb78'] as const, BLUETEN = [FARBE.creme, FARBE.senf, '#d98f8a', FARBE.terrakotta] as const;
@@ -208,11 +209,12 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
       k.blatt(kasten(2.3, 2.2), { farbe: '#cfe6bd', muster: 'papier', linie: 1.3 });
       for (const y of [-0.65, 0.05]) k.zug([[-0.6, y], [0, y + 0.6], [0.6, y]], FARBE.laubTief, 7, 0.01);
     })), t);
-    // Hinter dem Zaun: hohes Gras. Was dahinter kommt, Straße, Wald und Berge, steht in `umgebung.ts`.
+    // Hinter dem Zaun: hohes Gras. Was dahinter kommt, Straße, Wald und Berge, steht in `umgebung.ts`. Im Bach wächst keins; gewürfelt wird trotzdem, sonst rückte alles danach woandershin.
     for (let i = 0; i < (fein ? 64 : 40); i++) {
       const w = z() * 236, d = 0.9 + z() ** 2 * 9, [x, zz] = w < 98 ? [GRUND.x0 + w, GRUND.z0 - d] : w < 159 ? [GRUND.x0 - d, GRUND.z0 + w - 98] : [GRUND.x1 + d, GRUND.z0 + Math.min(60, w - 159)];
       if (GARTENTORE.some((t) => { const m = tormitte(t); return Math.hypot(x - m.x, zz - m.z) < 4.5; })) continue;
-      k.bei(lage(x, -0.04, zz, z() * 6.28), () => { for (let j = 0; j < 3; j++) k.bei(lage((j - 1) * 0.22, 0, (z() - 0.5) * 0.3, z() * 1.2 - 0.6, 0.12 + z() * 0.2, (j - 1) * -0.2), () => { const h = 1 + z() * 1.3; k.blatt([[-0.09, 0], [0.09, 0], [0.07, h * 0.6], [0, h], [-0.07, h * 0.6]], { farbe: GRAS[(i + j) % 3]!, muster: 'stift', linie: 0.9 }); }); });
+      const trocken = zumBach(x, zz) > BACHBREIT + 0.6;
+      k.bei(lage(x, -0.04, zz, z() * 6.28), () => { for (let j = 0; j < 3; j++) k.bei(lage((j - 1) * 0.22, 0, (z() - 0.5) * 0.3, z() * 1.2 - 0.6, 0.12 + z() * 0.2, (j - 1) * -0.2), () => { const h = 1 + z() * 1.3; if (trocken) k.blatt([[-0.09, 0], [0.09, 0], [0.07, h * 0.6], [0, h], [-0.07, h * 0.6]], { farbe: GRAS[(i + j) % 3]!, muster: 'stift', linie: 0.9 }); }); });
     }
     // Unter der Kellerluke führt ein kurzer Gang unter der Wand hindurch. Man sieht ihn nur, solange man darin steckt.
     const f: Kanten = { x0: LUKENSCHACHT.x - 1.6, x1: LUKE.a.x + 1.6, z0: LUKE.a.z - 1.2, z1: LUKE.a.z + 1.2 }, holz: Anstrich = { farbe: '#8d6a4b', muster: 'dielen', linie: 1.1 };

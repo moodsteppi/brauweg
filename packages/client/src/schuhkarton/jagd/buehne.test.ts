@@ -220,6 +220,18 @@ describe('Skins', () => {
   });
 });
 
+describe('Im Fluchtfilm', () => {
+  it('neigt sich eine Figur um die Hüfte, egal wohin sie schaut', () => {
+    const v = new Jagdvorrat('niedrig').alles(), f = new Figuren(v.menschen), s = { ich: { mensch: 0 }, sitze: [], stand: [], ...HAUSSTAND, menschen: [] } as unknown as Sicht;
+    for (const gier of [0, 0.8, Math.PI / 2, 2.4, -1.9]) for (const neigt of [0, 0.7, -1.2]) {
+      f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND), 'oben', null, { mensch: 0, bild: { x: 3, y: 2, z: -5, gier, neigt, haltung: 'steht', tempo: 0 }, sitz: null });
+      const { gruppe } = v.menschen.get(0)!, huefte = new Vector3(0, 0.55, 0).applyQuaternion(gruppe.quaternion).add(gruppe.position), oben = new Vector3(0, 1, 0).applyQuaternion(gruppe.quaternion);
+      for (const [ist, soll] of [[huefte, [3, 2.55, -5]], [oben, [Math.sin(neigt) * Math.sin(gier), Math.cos(neigt), Math.sin(neigt) * Math.cos(gier)]]] as const) ist.toArray().forEach((n, i) => expect(n).toBeCloseTo(soll[i]!, 5));
+    }
+    v.entsorgen();
+  });
+});
+
 describe('Schattenfleck unter der Figur', () => {
   const flecken = (m: object): Figuren['flecken'] => {
     const v = new Jagdvorrat('niedrig');

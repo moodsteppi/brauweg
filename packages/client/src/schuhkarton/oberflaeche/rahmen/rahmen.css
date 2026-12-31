@@ -136,7 +136,8 @@
   .sk-warteraum { grid-template: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) / minmax(0, 1fr) calc(clamp(316px, 37cqw, 480px) + var(--rechts)); }
   .sk-raumkopf { grid-area: 1 / 1 / 2 / -1; grid-template-columns: auto minmax(0, 1fr) auto auto; }
   .sk .sk-raumcode { justify-self: start; padding-left: 4px; }
-  .sk-buehne { grid-area: 2 / 1 / -1 / 2; padding-right: 0; }
+  /* Der Schatten zieht den Tisch bis an den Rand des Schirms. */
+  .sk-buehne { grid-area: 2 / 1 / -1 / 2; padding-right: 0; box-shadow: 0 var(--unten) var(--blaugrau); }
   .sk-warteraum > .sk-figurenwahl { grid-area: 3 / 2; }
   .sk .sk-warteraum > .sk-buehne-satz { grid-area: 4 / 2; padding-left: 8px; }
   .sk-raumfuss { grid-area: 5 / 2; padding-left: 8px; }
@@ -162,7 +163,7 @@
 .sk-freunde header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
 .sk .sk-freunde h2 { margin: 0; font-size: 24px; font-weight: 900; }
 .sk .sk-freunde button { flex: none; padding: 4px 12px; }
-.sk-freunde-liste { display: grid; align-content: start; gap: 6px; font-size: 16px; }
+.sk-freunde-liste { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; font-size: 16px; }
 .sk-freunde ul { margin: 0; padding: 0; list-style: none; }
 .sk-freunde li { box-sizing: border-box; height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sk-freunde li > span { min-width: 0; display: grid; line-height: 1.2; }
@@ -170,6 +171,11 @@
 .sk .sk-freunde small { font-size: 14px; }
 .sk .sk-freunde li[data-online] small { color: #3f6a26; opacity: 1; }
 .sk-freunde-blatt { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; font-weight: 800; white-space: nowrap; }
+.sk .sk-freunde-blatt button { min-width: 56px; }
+.sk .sk-freunde-blatt button:last-child > svg { transform: scaleX(-1); }
+@container ganz (max-width: 399.9px) {
+  .sk-freunde-blatt .sk-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .sk .sk-freunde .sk-hinweis { padding: 6px 12px; }
 .sk-qr { --qr: clamp(112px, 100cqh - 330px, 176px); margin: 0; display: grid; justify-self: center; justify-items: center; align-content: start; gap: 4px; font-size: 14px; line-height: 1.25; text-align: center; }
 .sk .sk-qr svg { width: var(--qr); height: var(--qr); fill: var(--tinte); stroke: none; }
