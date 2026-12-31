@@ -185,7 +185,11 @@ export const freigeschaltet = (d: Pick<DurchgangSicht, 'nr' | 'drin' | 'zustand'
  * wer noch Schlüssel sucht, kann das Werkzeug schon anbringen. Die Bretter vor dem Loch zur Garage reißt man mit bloßen Händen ab, und auch was auf einem
  * Loch im Boden liegt, stemmt man so weg.
  */
-export const kannKnacken = ({ nr, zustand, auf, riegel }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && auf < riegel && (MIT_HAENDEN.has(DURCHGAENGE[nr]!.art) || alleSchluessel(schluessel));
+/** Das letzte Schloss am Damm ist das Aufkurbeln. */
+export const istKurbel = ({ nr, auf, riegel }: Pick<Vorne, 'nr' | 'auf' | 'riegel'>): boolean => DURCHGAENGE[nr]!.art === 'papierboot' && auf === riegel - 1;
+/** Und dafür muss die Kurbel erst einmal daran sein. */
+export const wartetAufKurbel = (d: Pick<Vorne, 'nr' | 'auf' | 'riegel' | 'drin'>): boolean => istKurbel(d) && !d.drin;
+export const kannKnacken = ({ nr, zustand, auf, riegel, drin }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && auf < riegel && !wartetAufKurbel({ nr, auf, riegel, drin }) && (MIT_HAENDEN.has(DURCHGAENGE[nr]!.art) || alleSchluessel(schluessel));
 export const kannAnsetzen = ({ nr, zustand, drin }: Vorne, { werkzeuge }: Pick<TunLage, 'werkzeuge'>): boolean => zustand === 'verriegelt' && !drin && hatWerkzeug(werkzeuge, nr);
 export type TunWirkung =
   | { art: 'kasten'; nr: number }

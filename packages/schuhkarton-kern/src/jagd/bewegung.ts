@@ -13,6 +13,7 @@ import { aufsGelaende, imWasser, vorDerWand } from './grund.js';
 import { beginneBlattsprung, faengtBlatt, federe, springtInsBlatt } from './blattsprung.js';
 import { fliege, hangle, ziele, type Luftvorfall } from './luftweg.js';
 import { gruenBei, gruenTempo } from './gruen.js';
+import { STROEMUNG, flussBei } from './wildgarten.js';
 import { insWasser, schwimmen, treibeMit } from './schwimmen.js';
 import { nahWanne, RUHIGES_BAD } from './wanne.js';
 import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
@@ -663,7 +664,9 @@ function gehenUndFallen(f: Lauffigur, lenkung: Punkt, fest: readonly Flaeche[], 
     springe(f, vorfaelle);
   }
 
-  trage(f, vx, vz, fest, dt, vorfaelle);
+  // Im Fluss trägt das Wasser mit, auch wer darin steht. Sein Tempo zählt trotzdem nur, was er selbst läuft: Treiben ist leise.
+  const treibt = f.amBoden && f.liegt === 0 && Math.abs(f.y) < 0.05 ? flussBei(f.x, f.z) : null;
+  trage(f, vx + (treibt?.x ?? 0) * STROEMUNG, vz + (treibt?.z ?? 0) * STROEMUNG, fest, dt, vorfaelle);
   if (f.gang) { f.tempo = 0; return; }
   f.tempo = Math.min(Math.hypot(f.x - vonX, f.z - vonZ) / dt, Math.hypot(vx, vz));
   if (!f.amBoden && !stand) f.nachsicht = zaehle(f.nachsicht, dt);

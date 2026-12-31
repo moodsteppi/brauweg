@@ -8,7 +8,7 @@
  * Selbst erledigt sie, was keinem Regelteil allein gehört: Uhr und Endspurt, die Bewegung, wer in den Garten ausbricht und wer durch ein Tor
  * entkommt, `verdeckt` und wohin die Hand soll.
  */
-import { DURCHGAENGE, FLIEGERWEG, HAUSTUERKLAPPE, festmacher } from './arena.js';
+import { DURCHGAENGE, FLIEGERWEG, HAUSTUERKLAPPE, festmacher, istWildweg } from './arena.js';
 import { aufprallVon, Eingabepuffer, menschSchritt, wirdGefuehrt } from './bewegung.js';
 import { rolleVon } from './protokoll.js';
 import { baueSicht, istVerborgen, istWeg, type Gemerkt } from './sicht.js';
@@ -47,6 +47,7 @@ import { verteileSkins } from './skins.js';
 import { spuren } from './spuren.js';
 import { dach } from './dach.js';
 import { eimer } from './eimer.js';
+import { damm } from './damm.js';
 import { streich } from './streich.js';
 import { stadt } from './stadtleben.js';
 import { tanz } from './tanz.js';
@@ -84,7 +85,7 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, tanz, krach, knacken, kasten, pflanze, terrarium, durchgang, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, eimer, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, tanz, krach, knacken, kasten, pflanze, terrarium, durchgang, damm, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, eimer, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
  * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich, dem Dach oder dem Farbeimer, zuletzt dem Flitzer.
@@ -270,13 +271,16 @@ export class Runde {
       else if (v.art === 'pelltAb') this.melde({ art: 'pelltAb', mensch: f.id, pappe: !!v.halt.pappe, ...ort });
       else if (v.art === 'frei') entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
     }
+    const durch = vorfaelle.find((v) => v.art === 'durch')?.nr;
     // Gefahren geht es ohne Knopf und ohne Klettern hinaus, und das nur durch die Katzenklappe.
-    this.ausbruchPruefen(f, vorfaelle.find((v) => v.art === 'durch')?.nr ?? f.gang?.nr ?? (f.fahrt && vorDerWand(f) ? HAUSTUERKLAPPE : undefined));
+    this.ausbruchPruefen(f, durch ?? f.gang?.nr ?? (f.fahrt && vorDerWand(f) ? HAUSTUERKLAPPE : undefined));
+    // Eichhörnchen, Mäher und Boot tragen ihn bis in die Freiheit, ohne Umweg über ein Gartentor.
+    if (durch !== undefined && istWildweg(durch)) entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
     const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f, (f.fahrt?.wartet ?? 0) >= FLITZER.schranke - 1e-6) : null;
     if (tor !== null) entkommen({ melde: (e) => this.melde(e) }, f, tor);
   }
 
-  /** Die feste Grenze ist die Hauswand: Gemeldet wird, sobald er sie im Ausgang `nr` hinter sich hat, nicht erst, wenn er draußen steht. Noch einmal erst, wenn er wieder drinnen war. */
+  /** Die feste Grenze ist die Hauswand, im Wildgarten die Hecke: Gemeldet wird, sobald er sie im Ausgang `nr` hinter sich hat, nicht erst, wenn er draußen steht. Noch einmal erst, wenn er wieder drinnen war. */
   private ausbruchPruefen(f: Mensch, nr: number | undefined): void {
     if (drinnen(f)) f.draussenSeit = null;
     else if (f.draussenSeit === null && nr !== undefined && DURCHGAENGE[nr]!.hinaus && vorDerWand(f)) {

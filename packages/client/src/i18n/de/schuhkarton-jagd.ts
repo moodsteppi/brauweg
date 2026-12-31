@@ -80,6 +80,10 @@ export default {
   'schuhkarton.jagd.tat.oberlicht': 'Raus!',
   'schuhkarton.jagd.tat.abfluss': 'Raus!',
   'schuhkarton.jagd.tat.toilette': 'Raus!',
+  'schuhkarton.jagd.tat.kippfenster': 'Durch',
+  'schuhkarton.jagd.tat.eichhorn': 'Raus!',
+  'schuhkarton.jagd.tat.maeher': 'Raus!',
+  'schuhkarton.jagd.tat.papierboot': 'Raus!',
   'schuhkarton.jagd.tat.grabung': 'Raus!',
 
   // Womit ein Ausgang aufgeht
@@ -92,6 +96,9 @@ export default {
   'schuhkarton.jagd.werkzeug.poempel': 'Pömpel',
   'schuhkarton.jagd.werkzeug.schaufel': 'Schaufel',
   'schuhkarton.jagd.werkzeug.klobuerste': 'Klobürste',
+  'schuhkarton.jagd.werkzeug.nuss': 'Nuss',
+  'schuhkarton.jagd.werkzeug.laserzelle': 'Laserzelle',
+  'schuhkarton.jagd.werkzeug.kurbel': 'Kurbel',
   'schuhkarton.jagd.farbe.blau': 'blauen',
   'schuhkarton.jagd.farbe.orange': 'orangen',
   'schuhkarton.jagd.farbe.pink': 'pinken',

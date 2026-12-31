@@ -84,7 +84,7 @@ test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unber
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
   // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, der Schuhkarton geht wie jeder Durchgang auf, die Kreatur fängt man mit demselben Griff wie einen Menschen, und die anderen sehen und zählen nur.
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'kreatur', 'post', 'rascheln', 'spuren', 'fehlstart', 'stadt', 'bad', 'waffen', 'wertung'].includes(n));
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'kreatur', 'post', 'rascheln', 'spuren', 'fehlstart', 'stadt', 'bad', 'damm', 'waffen', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
   assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
@@ -99,7 +99,8 @@ function wild(r: Runde, startwert: number, n: number, jedes: (r: Runde, i: numbe
   const haende = r.sitze.map(() => neueKnackhand());
   /** Meist richtig, sonst käme kein Riegel je ein Stück weit; ab und zu daneben oder für ein anderes Spiel. */
   const knack = (sitz: number): KnackZug => {
-    const a = r.welt.menschen.find((f) => f.sitz === sitz)!.knack?.aufgabe, { zeit } = r.welt;
+    // Ist sein Riegel eben aufgegangen, liegt die alte Aufgabe noch einen Takt lang da, ohne dass er daran arbeitet: Dann gilt sie nicht mehr.
+    const a = knackSicht(r.welt.menschen.find((f) => f.sitz === sitz)!)?.aufgabe, { zeit } = r.welt;
     if (!a || zufall() < 0.1) return zufall() < 0.5 ? { spiel: 'schloss', um: zeit } : { spiel: 'merken', feld: 1, um: zeit };
     const f = r.welt.menschen.find((x) => x.sitz === sitz)!;
     return (zufall() < 0.95 ? knackzug(haende[sitz]!, knackSicht(f)!, zeit, GEUEBT, zufall) : falscherZug(a, zeit)) ?? { spiel: 'merken', feld: 0, um: zeit };

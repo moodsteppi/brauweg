@@ -46,7 +46,7 @@ it('der Rasen füllt die große Karte bis an jeden Rand', () => {
 });
 
 it('sobald der Garten darauf ist, steht darin, wo man verschwindet: Gras, Büsche und die Gänge durch die Hecken', () => {
-  const s = frischeSicht('mensch'), zahl = (art: string): number => GRUEN.filter((g) => g.art === art).length;
+  const s = frischeSicht('mensch'), zahl = (art: string): number => GRUEN.filter((g) => g.art === art && !g.wild).length;
   stelle(s, { x: 30, y: 0, z: -4 });
   const { container } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={false} />);
   expect(['data-gras', 'data-heckengang', 'data-gartenbusch'].map((n) => container.querySelector(`[${n}]`)!.childElementCount)).toEqual([zahl('gras'), zahl('heckengang'), zahl('busch')]);

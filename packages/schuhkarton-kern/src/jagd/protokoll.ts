@@ -41,7 +41,8 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 39 Tropfstadt eng unter dem Becken, und hinein läuft man ohne Durchgang: Ein altes Gerät stieße sich dort an Wänden, die es nicht mehr gibt. Dazu der Tanz des Churros, die Blätter an der Wanne, die Kaugummikanone, das Kleben an der Wand und das Startloch im Schuhkarton,
  * 40 mit dem Flitzer durch die Katzenklappe und über die Autostrecke: Ein altes Gerät führe gegen die Haustür und durch die Kiesel hindurch.,
  * 40 die Kreatur aus dem Terrarium bleibt frei, bis ein Alien sie fängt: Die Lage „müde“ gibt es nicht mehr
- * 40 der Farbeimer in der Garage: ein neuer Durchgang vom Rohr hinauf auf sein Brett, sein Stand in der Sicht, bunte Spuren, und in der Farbe rutscht man: Ein altes Gerät liefe dort anders als der Server.
+ * 40 der Farbeimer in der Garage: ein neuer Durchgang vom Rohr hinauf auf sein Brett, sein Stand in der Sicht, bunte Spuren, und in der Farbe rutscht man: Ein altes Gerät liefe dort anders als der Server,
+ * 40 der Wildgarten hinter dem Bad mit Kippfenster, Fluss und Riesenbaum, drei Ausgängen, die gleich ganz hinausführen, dem Damm zum Aufkurbeln und drei neuen Waffen.
  */
 export const PROTOKOLL = 40;
 export const PFAD = '/ws/schuhkarton';
@@ -188,6 +189,7 @@ function leseKnack(roh: unknown): KnackZug | null {
       return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;
     }
     case 'giessen': return typeof z.giesst === 'boolean' ? { spiel: 'giessen', giesst: z.giesst, um } : null;
+    case 'kurbeln': return { spiel: 'kurbeln', um };
     default: return leseKnackMehr(z, um, punkte);
   }
 }

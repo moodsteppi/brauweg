@@ -22,6 +22,9 @@
  *
  * Genauso hängt hinten am Wohnzimmer das Bad (badezimmer.ts), nur ohne Treppe: Dorthin kommen Menschen durch ein Mauseloch oder unten durch die Tür.
  *
+ * Links und unten um das Bad herum liegt der Wildgarten (wildgarten.ts). Er ist kein Stück von diesem Garten hier, sondern ein Zimmer unter freiem Himmel: Ringsum steht eine
+ * Hecke, hinein kommen Menschen nur durch das gekippte Fenster im Bad, und wer dort ist, gilt nicht als ausgebrochen.
+ *
  * Wer aus einem Ausgang kommt, ist erst im Garten und noch nicht frei: Das ist er hinter einem der drei Tore. Der Weg dorthin ist ein Wechsel: Etwa zwei
  * Drittel der Zeit rennt er offen über den Rasen, wo ihn das Alien von überall sieht, dazwischen verschluckt ihn zwei- bis viermal etwas Grünes (gruen.ts):
  * hohes Gras, ein Busch, der Gang durch eine dicke Hecke (GROSS: TUNNEL). Kletterstellen (GROSS geschrieben) hat ein Weg höchstens eine, denn wer hängt, kann kaum
@@ -34,6 +37,7 @@ import { AESTE, AUTOTOR, HUETCHEN, HUETCHENPLAETZE, KIESEL, KIESELREIHEN, SCHANZ
 import { BAD, BADLOECHER, BADTUER } from './badezimmer.js';
 import type { Flaeche, Punkt, Rechteck } from './typen.js';
 import { FLITZER, MENSCH } from './werte.js';
+import { BADECKE, WILDGARTEN, flussBei, imFensterspalt, imWildgarten, imWildgartenMit, inDenWildgarten } from './wildgarten.js';
 
 export const INNEN = { x0: 0, x1: 68, z0: 0, z1: 46 } as const;
 export const AUSSENWAND = 0.6;
@@ -52,19 +56,21 @@ export const GARAGE = { x0: 36, x1: 64, z0: 47.2, z1: 64 } as const;
  * Hinunter rückt sie ebene.ts im Client. Was hier darum auf dieser Höhe liegt, ist im Bild so hoch wie der Küchenboden.
  */
 export const GARAGENTIEFE = 1.5;
-/** Haus, Garten, Garage und Bad zusammen, etwa für Karte und Wegenetz. In den Ecken daneben ist nichts. */
-export const GELAENDE = { ...GRUND, z1: GARAGE.z1 + AUSSENWAND } as const;
+/** Haus, Garten, Garage, Bad und Wildgarten zusammen, etwa für Karte und Wegenetz. In den Ecken daneben ist nichts. */
+export const GELAENDE = { ...GRUND, z1: WILDGARTEN.z1 } as const;
 
 /** Die Mauer zur Küche gehört zur Garage: Wer durch das Loch darin kriecht, ist nicht draußen. */
 export const inGarage = ({ x, z }: Punkt): boolean => z > INNEN.z1 && z <= GARAGE.z1 && x >= GARAGE.x0 && x <= GARAGE.x1;
 /** Genauso das Bad mit der Mauer zum Wohnzimmer. */
 export const imBad = ({ x, z }: Punkt): boolean => z > INNEN.z1 && z <= BAD.z1 && x >= BAD.x0 && x <= BAD.x1;
-/** Im Haus, in der Garage oder im Bad, die Außenwände nicht mitgezählt. */
-export const drinnen = (p: Punkt): boolean => (p.x >= INNEN.x0 && p.x <= INNEN.x1 && p.z >= INNEN.z0 && p.z <= INNEN.z1) || inGarage(p) || imBad(p);
-/** Hinter der Hauswand, nicht mehr darin: Über diese Grenze geht, wer ausbricht. */
-export const vorDerWand = (p: Punkt): boolean => !drinnen(p) && (p.x < UMRISS.x0 || p.x > UMRISS.x1 || p.z < UMRISS.z0);
-export type Bereich = 'haus' | 'garage' | 'bad' | 'garten';
-export const bereichBei = (p: Punkt): Bereich => (inGarage(p) ? 'garage' : imBad(p) ? 'bad' : drinnen(p) ? 'haus' : 'garten');
+/** Im Wildgarten oder im Spalt des Fensters, durch das man hineinkommt. */
+export const imWilden = (p: Punkt): boolean => imWildgarten(p) || imFensterspalt(p);
+/** Im Haus, in der Garage, im Bad oder im Wildgarten, die Außenwände nicht mitgezählt. */
+export const drinnen = (p: Punkt): boolean => (p.x >= INNEN.x0 && p.x <= INNEN.x1 && p.z >= INNEN.z0 && p.z <= INNEN.z1) || inGarage(p) || imBad(p) || imWilden(p);
+/** Hinter der Hauswand oder der Hecke vom Wildgarten, nicht mehr darin: Über diese Grenze geht, wer ausbricht. */
+export const vorDerWand = (p: Punkt): boolean => !drinnen(p) && (p.x < UMRISS.x0 || p.x > UMRISS.x1 || p.z < UMRISS.z0 || p.z > WILDGARTEN.z1);
+export type Bereich = 'haus' | 'garage' | 'bad' | 'wildgarten' | 'garten';
+export const bereichBei = (p: Punkt): Bereich => (inGarage(p) ? 'garage' : imBad(p) ? 'bad' : imWilden(p) ? 'wildgarten' : drinnen(p) ? 'haus' : 'garten');
 
 type Feld = { x0: number; x1: number; z0: number; z1: number };
 const zwischen = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
@@ -75,10 +81,12 @@ const HINTEN: Feld = { ...GARAGE, z0: INNEN.z1 - ZUM_HAUS }, IM_BAD: Feld = { ..
 /** Garage oder Bad, was näher liegt. */
 const angebaut = ({ x }: Punkt): Feld => (x > (BAD.x1 + GARAGE.x0) / 2 ? HINTEN : IM_BAD);
 const naeher = (p: Punkt, a: Punkt, b: Punkt): Punkt => (Math.hypot(a.x - p.x, a.z - p.z) <= Math.hypot(b.x - p.x, b.z - p.z) ? a : b);
-/** Die nächste Stelle, an der jemand sein kann: im Haus, im Garten bis zum Zaun, in der Garage oder im Bad. `rand`: so weit bleibt er von den Grenzen weg. */
-export const aufsGelaende = (p: Punkt, rand = 0): Punkt => (p.z <= GRUND.z1 - rand ? inFeld(p, GRUND, rand) : naeher(p, inFeld(p, GRUND, rand), inFeld(p, angebaut(p), rand)));
-/** Die nächste Stelle im Haus, in der Garage oder im Bad. */
+/** Die nächste Stelle, an der jemand sein kann: im Haus, im Garten bis zum Zaun, in der Garage, im Bad oder im Wildgarten. `rand`: so weit bleibt er von den Grenzen weg. */
+export const aufsGelaende = (p: Punkt, rand = 0): Punkt => (p.z <= GRUND.z1 - rand ? inFeld(p, GRUND, rand) : naeher(p, naeher(p, inFeld(p, GRUND, rand), inFeld(p, angebaut(p), rand)), inDenWildgarten(p, rand)));
+/** Die nächste Stelle im Haus, in der Garage oder im Bad. In den Wildgarten kommt so nichts: Dinge und Flitzer bleiben im Haus. */
 export const insHaus = (p: Punkt, rand = 0): Punkt => (p.z <= INNEN.z1 - rand ? inFeld(p, INNEN, rand) : naeher(p, inFeld(p, INNEN, rand), inFeld(p, angebaut(p), rand)));
+/** Und dasselbe mit dem Wildgarten: überall, wo jemand sein kann, der nicht ausgebrochen ist. */
+export const insInnere = (p: Punkt, rand = 0): Punkt => naeher(p, insHaus(p, rand), inDenWildgarten(p, rand));
 
 // ---------------------------------------------------------------- Außenwände und Gartentüren
 
@@ -119,7 +127,10 @@ export const treppenhoehe = ({ x, z }: Punkt): number => TREPPE.find((f) => Math
 const NICHTS = 300;
 /** Woran die Hand draußen und drinnen entlanggleitet: die Außenwände ohne ihre Türen. */
 export const HANDWAENDE: readonly Rechteck[] = [
-  von(UMRISS.x0, BAD.x0, INNEN.z1, NICHTS), von(BAD.x1, GARAGE.x0, INNEN.z1, NICHTS), von(BAD.x0, BAD.x1, BAD.z1, NICHTS), von(GARAGE.x1, UMRISS.x1, INNEN.z1, NICHTS), von(GARAGE.x0, GARAGE.x1, GARAGE.z1, NICHTS),
+  von(BAD.x1, GARAGE.x0, INNEN.z1, BADECKE.z), von(WILDGARTEN.x1, GARAGE.x0, INNEN.z1, NICHTS),
+  // Zwischen Bad und Wildgarten zwei Wände, und zum Garten hin die Hecke. Hinter seinen anderen Hecken ist nichts.
+  von(BADECKE.x, BAD.x0, INNEN.z1, BADECKE.z), von(BADECKE.x, BAD.x1, BAD.z1, BADECKE.z), von(GRUND.x0 - NICHTS, BAD.x0, UMRISS.z1, WILDGARTEN.z0), von(GRUND.x0 - NICHTS, GARAGE.x0, WILDGARTEN.z1, NICHTS),
+  von(GARAGE.x1, UMRISS.x1, INNEN.z1, NICHTS), von(GARAGE.x0, GARAGE.x1, GARAGE.z1, NICHTS),
   // Über die Ecken hinweg: Endeten beide Wände genau dort, schöbe jede die Hand in die andere.
   von(UMRISS.x0, BADTUER.von, INNEN.z1, BAD.z0), von(BADTUER.bis, GARAGENTOR.von, INNEN.z1, GARAGE.z0), von(GARAGENTOR.bis, UMRISS.x1, INNEN.z1, GARAGE.z0),
   ...GARTENTUEREN.flatMap((t) => {
@@ -159,7 +170,8 @@ export const GRIFFIG: ReadonlySet<HindernisArt> = new Set(['rankhecke', 'efeumau
 
 /** Wasser, quer durch einen Streifen Garten: Darin watet man langsam. */
 export const BAECHE: readonly Rechteck[] = [von(GRUND.x0, UMRISS.x0, 33.6, 37.6), von(36.6, 40.6, GRUND.z0, UMRISS.z0), von(UMRISS.x1, GRUND.x1, 14, 18)];
-export const imWasser = (x: number, z: number): boolean => BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 && Math.abs(z - b.z) < b.t / 2);
+/** In einem der Bäche oder im Fluss im Wildgarten. */
+export const imWasser = (x: number, z: number): boolean => flussBei(x, z) !== null || BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 && Math.abs(z - b.z) < b.t / 2);
 
 /** So breit und so hoch ist der Gang durch eine dicke Hecke: Einer passt aufrecht hindurch, und niemand kommt darin an ihm vorbei, ohne ihn zu streifen. */
 export const HECKENGANG = { breit: 1.7, hoch: 1.75 } as const;

@@ -29,7 +29,8 @@ import { drueckeDach } from './dach.js';
 import { ausserReichweite } from './fliegerlage.js';
 import { hinterGlas } from './biosphaere.js';
 import { HINDERNISSE, drinnen } from './grund.js';
-import { imHeckengang } from './gruen.js';
+import { unerreicht } from './gruen.js';
+import { WILDTEILE } from './wildflaechen.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { flitzerBei, lassFlitzer, nimmFlitzer } from './flitzer.js';
 import { flaechenHoehe, handTakt, imHaus } from './handlauf.js';
@@ -57,6 +58,8 @@ export function handFrei({ alien: a }: Pick<Welt, 'alien'>): boolean {
   return !a.traegt && !a.anlauf && !a.haelt && !a.flitzer && !a.waffe && !a.schlag && !a.kreatur;
 }
 
+/** Darin verheddert sie sich: Hecken, Efeu und Holzstoß im Garten und das Spalier im Wildgarten. */
+const RANKEN = [...HINDERNISSE, ...WILDTEILE].filter((h) => h.griffig);
 const abstand = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Lässt die Hand jetzt los, was sie hält? Einen Menschen über dem Schuhkarton von allein, sonst dort, wohin getippt wurde. */
@@ -67,9 +70,9 @@ export function laesstLos({ alien: a, zeit }: Welt): boolean {
 
 // ---------------------------------------------------------------- Was die Hand bekommt
 
-/** Wer sich versteckt, den darf auch das Zielen nicht verraten; deshalb fragen Zielen und Zupacken dasselbe. In den Gang unter der dicken Hecke passt keine Hand. */
+/** Wer sich versteckt, den darf auch das Zielen nicht verraten; deshalb fragen Zielen und Zupacken dasselbe. In den Gang unter der dicken Hecke und in den hohlen Baum passt keine Hand. */
 const greifbar = (welt: Welt, f: Mensch): boolean =>
-  f.ort === 'haus' && !imKarton(f) && !hinterGlas(f) && !unerreichbar(f) && !f.verdeckt && !imHeckengang(f) && !ausserReichweite(f) && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !imKarton(f) && !hinterGlas(f) && !unerreichbar(f) && !f.verdeckt && !unerreicht(f) && !ausserReichweite(f) && welt.zeit >= f.unangreifbarBis;
 
 /** Der nächste greifbare Mensch, dessen Mitte höchstens `weite` von `p` weg ist. */
 function naechster(welt: Welt, p: Punkt, weite: number, passt: (f: Mensch) => boolean = () => true): Mensch | null {
@@ -174,7 +177,7 @@ export const alienHand: RegelteilFabrik = () => {
       drueckeDach(k, null);
       return;
     }
-    const ranken = p.mensch !== null && HINDERNISSE.some((h) => h.griffig && kreisGegen(p.x, p.z, MENSCH.radius + ALIEN.griffWeite, h) !== null), dauer = ranken ? ALIEN.rankenPause : ALIEN.fehlgriffPause;
+    const ranken = p.mensch !== null && RANKEN.some((h) => kreisGegen(p.x, p.z, MENSCH.radius + ALIEN.griffWeite, h) !== null), dauer = ranken ? ALIEN.rankenPause : ALIEN.fehlgriffPause;
     a.griffPause = pause(welt, dauer);
     a.fehlgriffBis = welt.zeit + dauer;
     k.melde({ art: 'fehlgriff', ranken, x: p.x, y: p.y, z: p.z });

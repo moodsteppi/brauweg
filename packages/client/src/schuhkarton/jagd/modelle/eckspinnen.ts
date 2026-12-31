@@ -5,16 +5,16 @@
  */
 import { Matrix4, type Bone } from 'three';
 
-import type { Punkt3, Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { mischeWinkel } from '../../abgleich';
 import { FARBE, FLECK, klemme, lage, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
 import { kreis, type Haus } from './formen';
-import { RAUM } from './zimmer';
+import { RAUM, type Zimmer } from './zimmer';
 
 type P3 = readonly [number, number, number];
 /** In welcher Ecke: `x` und `z` sagen, an welchem Ende des Zimmers. `oben`: So hoch sitzt die Spitze des Netzes, gleich unter der Deckenkante. `vor`: So weit vor der Ecke hängt sie, wo für VOR kein Platz ist. */
-interface Platz { raum: Raum; x: 0 | 1; z: 0 | 1; oben: number; vor?: number; fell: string; bauch: string }
+interface Platz { raum: Zimmer; x: 0 | 1; z: 0 | 1; oben: number; vor?: number; fell: string; bauch: string }
 const PLAETZE: readonly Platz[] = [
   // In den beiden anderen Ecken der Garage ist kein Platz: Dort sind der Kasten vom Rolltor und das Steigrohr. Die zweite wohnt unter dem Brett mit dem Papierflugzeug, neben seiner Strebe.
   { raum: 'garage', x: 0, z: 0, oben: 12.1, fell: '#a9e0c6', bauch: '#d8f3e4' }, { raum: 'garage', x: 0, z: 1, oben: 10.1, vor: 0.85, fell: '#f3c3a9', bauch: '#fbe4d6' },
@@ -95,6 +95,6 @@ export class Eckspinnen {
       e.faden.matrix.copy(lage(e.x, e.platz.oben - 0.2, e.z, 0, -pendelt * 0.12, pendelt * 0.22)).multiply(m.makeScale(1, Math.max(0.001, (lang - 0.2 - KOERPER * 0.7) * hoch), 1));
     }
   }
-  private imZimmer(r: Raum, { x, z }: Punkt3): boolean { const f = RAUM[r]; return x > f.x0 - 1 && x < f.x1 + 1 && z > f.z0 - 1 && z < f.z1 + 1; }
+  private imZimmer(r: Zimmer, { x, z }: Punkt3): boolean { const f = RAUM[r]; return x > f.x0 - 1 && x < f.x1 + 1 && z > f.z0 - 1 && z < f.z1 + 1; }
 }
 const m = new Matrix4();

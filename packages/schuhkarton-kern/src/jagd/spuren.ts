@@ -2,7 +2,7 @@
  * Spuren: Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der dort lief. Im Schnee und nach einer Lache ist er satt und bleibt viel
  * länger. Das Alien sieht die Spuren in seinem Licht und kann ihnen folgen; laufen viele durcheinander, wird das schwer.
  *
- * Wer in der Badewanne war oder durch die Pfütze davor lief (wanne.ts), hinterlässt ein paar nasse Abdrücke; sie trocknen schnell, und auf dem Teppich ist Schluss.
+ * Wer in der Badewanne war, durch die Pfütze davor lief (wanne.ts) oder durch den Fluss im Wildgarten watete, hinterlässt ein paar nasse Abdrücke; sie trocknen schnell, und auf dem Teppich ist Schluss.
  *
  * Wer in der Garage durch die Farbe aus dem großen Eimer lief (eimer.ts), hinterlässt bunte, und die sieht das Alien von weitem am besten.
  *
@@ -15,6 +15,7 @@ import { FARBEIMER, SPUR } from './werte.js';
 import { aufTeppich } from './badmoebel.js';
 import { inFarbe } from './eimerplatz.js';
 import { inPfuetze } from './wanne.js';
+import { flussBei } from './wildgarten.js';
 
 /** Wie lange ein Abdruck zu sehen ist. */
 export const spurDauer = ({ satt, nass, bunt }: Pick<Spur, 'satt' | 'nass' | 'bunt'>): number => (bunt ? FARBEIMER.spur : nass ? SPUR.trocknet : satt ? SPUR.satt : SPUR.dauer);
@@ -34,7 +35,7 @@ export const spuren: RegelteilFabrik = () => {
       return;
     }
     // Mit nassen Füßen tapst man noch ein paar Schritte weit; der Teppich macht sie trocken.
-    if (inPfuetze(f, welt.wanne.ueber)) { f.nass = SPUR.nass; return; }
+    if (inPfuetze(f, welt.wanne.ueber) || flussBei(f.x, f.z)) { f.nass = SPUR.nass; return; }
     if (aufTeppich(f)) f.nass = 0;
     // Und mit Farbe aus dem Eimer noch viel weiter. In der Farbe selbst sieht man keinen Tritt.
     const farbe = inFarbe(f, welt.eimer, welt.zeit);
