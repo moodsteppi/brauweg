@@ -99,6 +99,8 @@ export interface Seit {
   streichSeit: number | null;
   /** Seit wann man zum ersten Mal im Flitzer sitzt. */
   flitzerSeit: number | null;
+  /** Das erste Mal auf der Kreatur. */
+  rittSeit: number | null;
   /** Seit wann die Kreatur frei herumläuft; null, solange nicht. Und so oft lief sie schon. */
   losSeit: number | null;
   /** Seit wann man nur noch zuschaut. */
@@ -194,6 +196,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     neueWaffe: neu ? { art: neu.art, um: zeit } : alt?.neueWaffe ?? null,
     streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO && s.nr !== HEIZREGLER) ? zeit : null),
     flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
+    rittSeit: alt?.rittSeit ?? (f?.ritt ? zeit : null),
     losSeit: sicht.nurKreatur ? alt?.losSeit ?? zeit : null,
     zuschautSeit: ich.mensch !== null && !f ? alt?.zuschautSeit ?? zeit : null,
     zuletzt: zeit,
@@ -201,7 +204,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, koeder: 4, verlaengerung: 6, waffe: 5, machtZu: 3.5, los: 5 } as const;
+export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, ritt: 5, koeder: 4, verlaengerung: 6, waffe: 5, machtZu: 3.5, los: 5 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So viele Sekunden im Schuhkarton, dann steht da, dass es auch eine Leiter gibt. */
@@ -312,6 +315,9 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: 'garten', ton: 'gross' };
 
   if (ich.zustand === 'faehrt' && frisch(zeit, seit.flitzerSeit, KURZ.flitzer)) return { text: 'flitzer', ton: 'gross' };
+
+  // Dass es auch die Wände hinaufgeht, errät niemand. Hängt er schon an einer, weiß er es.
+  if (ich.ritt) return ich.ritt.lage === 'boden' && tat.art === 'absitzen' && frisch(zeit, seit.rittSeit, KURZ.ritt) ? { text: 'ritt', ton: 'gross' } : null;
 
   if (luft) return luft;
 

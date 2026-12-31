@@ -9,6 +9,7 @@
  * das Gerät dem Kern ohne Höhe. Das Haus selbst baut sie in den Maßen des Kerns und rückt sie als Ganzes hinunter (haus.ts).
  */
 import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARAGENTREPPE, inGarage, INNEN, treppenhoehe, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { torhub } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { imRohr, ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTHUB } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -49,6 +50,12 @@ export const insBild = <P extends Punkt3>(p: P): P => ({ ...p, y: bildhoehe(p) }
  * Wer zwischen zwei Takten gleitet oder den Abstand zweier Orte misst, fragt deshalb zuerst hier.
  */
 export const hoeheWie = (y: number, wie: number): number => (imStadt(wie) === imStadt(y) ? y : imStadt(wie) ? y + STADTHUB : y - STADTHUB);
+/**
+ * Wer durch die Tür des Alien reitet, dem springt die Zahl für die Höhe auf der Schwelle um die Tiefe der Garage, im Bild rührt sich nichts (`tiefe` oben). Wer zwischen zwei Takten gleitet, zählt deshalb beide Enden so, als lägen
+ * sie schon auf der Seite, auf der er gerade ist.
+ */
+export const hoeheHier = (p: Punkt3, hier: Punkt): number => p.y + torhub(p, hier);
+export const gleite = (a: Punkt3, b: Punkt3, t: number): Punkt3 => { const o = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, y = hoeheHier(a, o); return { ...o, y: y + (hoeheHier(b, o) - y) * t }; };
 /** So hoch ist im Bild der bloße Boden: überall 0, in der Garage tiefer, auf ihrer Treppe dazwischen. Darauf läuft das Alien. */
 export const bodenhoehe = (p: Punkt): number => treppenhoehe(p) - tiefe(p);
 

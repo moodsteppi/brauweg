@@ -17,18 +17,21 @@
  * Ist jemand im Garten, zeigen sie auf die Tore. Bewegt werden sie mit jedem Bild an React vorbei, wie der Wegpunkt. Vorgelesen wird nur
  * der Wegpunkt; mehrere Richtungen auf dem Bildschirm sagen ohne Bild nichts.
  */
-import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
 
 import { FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Pannenart, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
+import { TIERFARBE } from '../../farben';
 import { Fluchtbild, Kartonbild, Pannenbild, TatBild, Waffenbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import { KARTONORT, pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
 import { DAHEIM, imWeg, inPunkten, machePlatz, Platzmacher, verschoben, type Kasten, type Versatz } from './platzmachen';
 import { platzAmSchirm, type Platz, type Raender, type Rahmen } from './Wegpunkt';
 
+/** Hat ein Ausgang keine eigene Farbe, trägt sein Zeichen die der Kreatur, auf der man gerade sitzt. */
+const TIERSTIL = { '--ausgang': TIERFARBE } as CSSProperties;
 /** So weit vom Rand (px), so weit von einem anderen Zeichen, und so hoch über dem Boden hängt das Schild (Meter). */
 const RAND = 27, ABSTAND = 36, VOM_WEGPUNKT = 48, VOM_GESICHT = 62, HOCH = 2.4;
 /** Dasselbe für das Zeichen zu etwas Kaputtem: Es ist größer. */
@@ -159,7 +162,7 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       {karton && <span data-art="karton"><i /><b><Kartonbild /></b></span>}
       {pannen.map((spiel) => <span key={spiel} data-art="panne" data-davor={spiel === davor || undefined}><i /><b><Pannenbild spiel={spiel} /></b></span>)}
       {auswege.map((a) => (
-        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} data-ruft={a.ruft} style={farbstil(a.farbe)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : a.art === 'waffe' || a.ruft ? <Waffenbild /> : a.art === 'ausgang' && a.nr === FLIEGERWEG.nr ? <TatBild art="abheben" /> : <Fluchtbild />}</b></span>
+        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} data-ruft={a.ruft} style={farbstil(a.farbe) ?? (a.tier && TIERSTIL)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : a.art === 'waffe' || a.ruft ? <Waffenbild /> : a.art === 'ausgang' && a.nr === FLIEGERWEG.nr ? <TatBild art="abheben" /> : <Fluchtbild />}</b></span>
       ))}
     </div>
   );

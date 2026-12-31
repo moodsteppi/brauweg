@@ -8,6 +8,7 @@
  * seine eigene Hand tut (die steht auf der neuesten Zeit). Und was gar kein Bild hat, wartet erst recht nicht: Warnung, Signal, Musik.
  */
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { RITTWAS } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { OHNE_KNOPF } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { EreignisSicht, MenschId, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Ereignisart } from './zuordnung';
@@ -23,10 +24,10 @@ const WER: Partial<Record<Ereignisart, 'hand' | 'figur' | 'haus'>> = {
   dingHoch: 'hand', dingHin: 'hand', dingWeg: 'hand', horchen: 'hand', flitzerHoch: 'hand', flitzerWurf: 'hand',
   // Ob gezappelt oder losgelassen: Zu sehen ist, wie jemand fällt. Den eigenen Fall kennt die Vorhersage nicht, solange die Hand führt.
   entwischt: 'haus', geworfen: 'haus', ausgangOffen: 'haus', flitzerKracht: 'haus',
-  sprung: 'figur', landung: 'figur', schlupf: 'figur', durchgang: 'figur', einsteigen: 'figur', aussteigen: 'figur', rumms: 'figur', blatt: 'figur',
+  sprung: 'figur', landung: 'figur', schlupf: 'figur', durchgang: 'figur', einsteigen: 'figur', aussteigen: 'figur', rumms: 'figur', blatt: 'figur', ritt: 'figur',
 };
-/** Diese Durchgänge beginnt die Vorhersage selbst, die übrigen führt der Server. */
-const vorhergesagt = (e: EreignisSicht): boolean => e.art !== 'durchgang' || OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art);
+/** Diese Durchgänge und alles, was aus dem Weg auf der Kreatur folgt, beginnt die Vorhersage selbst; den Rest führt der Server. */
+const vorhergesagt = (e: EreignisSicht): boolean => (e.art === 'ritt' ? RITTWAS.has(e.was) : e.art !== 'durchgang' || OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art));
 
 export function wartetAufsBild(e: EreignisSicht, { rolle, ich }: { rolle: Rolle; ich: MenschId | null }): boolean {
   const wer = WER[e.art];
