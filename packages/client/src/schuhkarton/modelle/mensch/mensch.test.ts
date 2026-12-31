@@ -119,6 +119,12 @@ describe('Mensch: Füße', () => {
   });
 });
 
+/**
+ * Auf der Kreatur ist der Ort der Figur deren Rücken, rund 80 cm über dem Boden oder vor der Wand (ritthaltungen.ts): Die Schuhe liegen mit Absicht links und rechts an ihrem Leib,
+ * also ein paar Zentimeter darunter. Tiefer als so weit (m) sollen sie trotzdem nicht hängen, sonst steckten sie in ihr.
+ */
+const IM_SATTEL: Readonly<Record<string, number>> = { auf_dem_tier: 0.08, an_der_wand: 0.08, segelt: 0.08 };
+
 describe('Mensch: Haltungen', () => {
   it.each(NUMMERN)('Figur %i: jeder Zustand ist frei von ungültigen Zahlen und bleibt über dem Boden', (n) => {
     const m = baueMensch({ farbe: n, guete: 'niedrig' });
@@ -128,7 +134,7 @@ describe('Mensch: Haltungen', () => {
         rechne(m, 0.43);
         for (const p of ecken(m, 7)) {
           if (!Number.isFinite(p.x + p.y + p.z)) throw new Error(`Figur ${n}, ${z}: ungültige Ecke`);
-          if (p.y < -0.03) throw new Error(`Figur ${n}, ${z}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`);
+          if (p.y < -(IM_SATTEL[z] ?? 0.03)) throw new Error(`Figur ${n}, ${z}: Ecke ${(-p.y * 100).toFixed(1)} cm unter dem Boden`);
         }
       }
     }
@@ -169,6 +175,16 @@ describe('Mensch: Haltungen', () => {
     }
   }, 20_000);
 
+  it('beim Tanzen zählt die Uhr der Szene: Wer später hinsieht, sieht dieselbe Stelle, und zum Jubeln tanzt er von selbst', () => {
+    const lage = (m: Menschfigur): number[] => { m.gruppe.updateMatrixWorld(true); return m.gruppe.children.flatMap((k) => (k instanceof Bone ? k.matrixWorld.elements : [])); };
+    const bis = (von: number, ziel: number): number[] => { const m = baueMensch({ farbe: 13, guete: 'niedrig' }); for (let t = von; t < ziel + 1e-6; t += 1 / 60) { m.zustand('tanzen', t); m.aktualisieren(1 / 60); } const l = lage(m); m.entsorgen(); return l; };
+    const frueh = bis(1 / 60, 4), spaet = bis(3 - 2 / 60, 4);
+    frueh.forEach((w, i) => expect(Math.abs(w - spaet[i]!), `Wert ${i}`).toBeLessThan(0.03));
+    const m = baueMensch({ farbe: 13, guete: 'niedrig' }); m.zustand('jubelt'); for (let i = 0; i < 60; i++) m.aktualisieren(1 / 60);
+    const vorher = lage(m); for (let i = 0; i < 18; i++) m.aktualisieren(1 / 60);
+    expect(lage(m)).not.toEqual(vorher);
+    m.entsorgen();
+  });
   it('kein Zustandswechsel springt', () => {
     // Größter Weg eines sichtbaren Knochens in einem Bild, über alle Paare. Zum Vergleich: Beim Zappeln und
     // Laufen selbst sind es bis 0,11; gemessen wurden beim Wechsel höchstens 0,16. Ein Sprung läge bei 0,4 und mehr.

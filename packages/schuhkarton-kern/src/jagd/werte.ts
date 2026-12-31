@@ -116,6 +116,8 @@ export const KLETTERN = {
   geradeImHaus: 0.82,
   /** So viel schneller geht es an Möbeln, Tischbeinen und Tischtüchern hinauf: Sie sind mehr als doppelt so hoch wie die Hecken. */
   imHaus: 2,
+  /** Und am Spalier, das höher ist als alles andere: Es dauert auch so noch gut vier Sekunden. */
+  spalier: 1.5,
   zug: {
     /** So lange nach dem letzten Zug sitzt der nächste: von, bis (Sekunden). */
     takt: { von: 0.4, bis: 0.65 },
@@ -162,9 +164,11 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
-    flieger: 0, steigrohr: 4.6 } satisfies Record<DurchgangArt, number>,
+    flieger: 0, steigrohr: 4.6,
+    // Vom Rohr in der Wand auf das Brett mit dem Farbeimer (eimerplatz.ts); hinunter rutscht man auch hier (`rutscht` in FARBEIMER).
+    farbrohr: 2.4 } satisfies Record<DurchgangArt, number>,
   /** Im Steigrohr von oben nach unten. */
   rutscht: 1.8,
   /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
@@ -181,6 +185,8 @@ export const DURCHGANG = {
   offenHaus: 3,
   /** So viel mal so viele Schlösser hat die Grabung: Dort unten greift einen niemand, dafür dauert es. */
   grabung: 2,
+  /** So viele der möglichen Ausgänge liegen im Wildgarten: immer einer, und mit dieser Wahrscheinlichkeit zwei. Nie alle drei. */
+  zweiWilde: 0.3,
   /** So viele Spiele, bis die Bretter vor dem Loch zur Garage weg sind. Einen Schlüssel oder Werkzeug braucht es dafür nicht. */
   bretter: 2,
   /** Liegt etwas Schweres auf einem Loch im Boden, stemmt man es von unten weg: So viele Knackspiele braucht das. */
@@ -376,6 +382,8 @@ export const KNACK = {
   /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
   welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
   ...KNACKZAHLEN,
+  /** Am Damm. Der Druck schwingt zwischen 0 und 1, jede Welle ist `welle` Sekunden lang, und bis `leicht` lässt sich drehen: gut ein Drittel davon. Geübt dauert es rund fünf Sekunden. */
+  kurbeln: { zaehne: 4, welle: { von: 0.95, bis: 1.6 }, wellen: 9, leicht: 0.3 },
   /**
    * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler sechs bis zehn Sekunden und verzeiht nichts: Ein Fehler macht Lärm und wirft an den Anfang zurück.
    *
@@ -425,6 +433,48 @@ export const KREATUR = {
   hand: 1.4, fliegt: 15, flug: { von: 2.4, bis: 4.6 },
 } as const;
 
+/**
+ * Auf der Kreatur reiten (ritt.ts, reiten.ts). Meter, Sekunden, m/s, m/s². Schneller als zu Fuß (4,8) und langsamer als die Hand (9,4): Wer geradeaus flieht, wird eingeholt, wer Haken schlägt und die
+ * Wände nimmt, nicht.
+ */
+export const RITT = {
+  /** So breit und hoch ist sie mit jemandem darauf. */
+  radius: 0.45, hoehe: 1.5,
+  /** So nah muss man sein, um aufzuspringen, und so viel höher oder tiefer darf man stehen. */
+  reichweite: 2.5, hoch: 1.2,
+  /** Der Satz auf ihren Rücken; diesen Anteil davon duckt sie sich erst, und er holt aus. */
+  steigt: 0.75, duckt: 0.3,
+  tempo: 7.2, gas: 26, bremse: 34, /** Bogenmaß je Sekunde. */ dreht: 12,
+  /** An der Wand, in jede Richtung. */
+  wand: 5,
+  /** So niedrig, dass sie einfach weiterläuft, und bis hierher springt sie mit einem Satz hinauf oder darüber. Alles Höhere klettert sie hoch. */
+  stufe: 0.35, huepft: 2.1, /** So viel höher als nötig. */ luft: 0.3, schwerkraft: 24, /** So viele Sekunden vorher springt sie ab. */ voraus: 0.26,
+  /** Höher als das reichen ihre Füße nie: Darüber ist die Decke. */
+  decke: 9.7,
+  /** Die Schwelle in den Türen des Alien zu Garage und Bad. */
+  schwelle: 0.9,
+  /** So lange braucht sie über eine Kante, und so weit dahinter steht sie. */
+  kante: 0.3, dahinter: 0.15,
+  /** Unter einem Brett, das so weit (m) aus der Wand ragt, läuft sie nach vorn und darum herum. */
+  ueberhang: 3.2,
+  /** So viel Platz (m) ist an der Wand für den Reiter hinter ihr. */
+  davor: 0.6,
+  /** Wer den Stick weniger weit drückt, klettert über die Kante hinab, statt darüber hinauszusegeln. */
+  gemaechlich: 0.8,
+  /** Mit offenen Flügeln: so schnell voran und hinunter, so eng die Kurven (Bogenmaß je Sekunde). Fällt sie nach einem Sprung so tief, spannt sie sie von selbst auf. */
+  segelt: 6.2, sinkt: 2.8, kurve: 3.6, flattertAb: 0.9,
+  /** So schnell stößt sie sich von der Wand ab, von ihr weg und hinauf. */
+  stoesst: 4.5, hochAb: 3,
+  /** Vor einem Ausgang: So weit darf sie davon weg sein, geradeaus und zur Seite, und so weit unter seinem Rand. */
+  ausgang: { weit: 2, seite: 0.7, tiefer: 1.4 },
+  /** Kommt die Hand dem Reiter so nah, hat sie genau ihn. Weiter daneben erwischt sie nur die Kreatur, und die ist größer. */
+  genau: 0.8,
+  /** Abgeworfen: so fliegt er weg, und so lange liegt er. */
+  wirftAb: { vor: 4.2, hoch: 4.8, liegen: 1.7 },
+  /** Ist ein Mensch so nah, wird sie langsam, setzt sich und schaut ihn an, höchstens so lange. Danach läuft sie eine Weile weiter, sonst käme sie nie vom Fleck. */
+  neugier: { weit: 3.6, setztSich: 2.4, schleicht: 1.7, dauer: 3.2, satt: 5 },
+} as const;
+
 // ---------------------------------------------------------------- Dinge und Spuren
 
 export const DINGWERTE = {
@@ -471,6 +521,19 @@ export const FLITZER = {
   stoss: { nah: 9, fern: 4, hoch: 4 },
   /** Hier steht es am Anfang, je Runde woanders: So weit rundherum ist frei, und so weit sind Löcher und alles mit einem eigenen Knopf weg. */
   start: { frei: 0.9, loch: 1.9, knopf: 2.6, karton: 3 },
+  /**
+   * Im Garten rollt es schwerer als auf Dielen (autostrecke.ts): So viel bleibt vom Tempo auf dem Rasen, mitten durch einen Busch, auf den Ästen und in der Pfütze. Im hohen Gras und im Bach gilt
+   * dasselbe wie zu Fuß (GARTENWERTE), wenn das weniger ist. Auf Brettern rollt es wie im Haus.
+   */
+  rasen: 0.66, busch: 0.55, holpern: 0.42, matsch: 0.25,
+  /** Über die Kante der Schanze: dieser Anteil vom Tempo geht nach oben. Mit Anlauf reicht es über die ganze Pfütze, getrödelt nicht. */
+  schanze: 0.36,
+  /** So viele Sekunden braucht die Schranke am Ende, bis sie oben ist. */
+  schranke: 2,
+  /** Draußen gegen etwas gefahren, schlingert es: so viele Sekunden, so kräftig schwenkt die Schnauze (Bogenmaß je Sekunde), und so viel bleibt dabei vom Tempo. */
+  schlingern: { dauer: 0.7, weit: 7, tempo: 0.55 },
+  /** Steht es im Garten so lange herum (Sekunden), kommt es an seinen Platz im Haus zurück, und nach einer Flucht auch; dort ist dann so viel frei, und so weit sind alle weg. */
+  heim: { leer: 30, flucht: 20, frei: 0.6, leute: 2 },
 } as const;
 
 /** Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der lief. */
@@ -508,8 +571,8 @@ export const HORCHEN = {
   anlauf: 0.52,
   /** Meter je Sekunde. Bis in die letzte Ecke braucht sie knapp vier Sekunden. */
   tempo: 24,
-  /** Weiter läuft sie nicht: Das ist der Weg aus der hintersten Ecke vom Schlafzimmer bis in die der Garage. */
-  weite: 91,
+  /** Weiter läuft sie nicht: Das ist der Weg aus der hintersten Ecke vom Flur bis in die vom Wildgarten. */
+  weite: 122,
   /** So lange, nachdem man sie über sich laufen sah, zählt Stillhalten noch. Darin stecken Leitung und Daumen. */
   nachsicht: 0.2,
 } as const;
@@ -860,7 +923,7 @@ export const WAFFE = {
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
   morsch: 2,
 } as const;
-export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi'];
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
 /** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
 const WAFFENSPIEL = {
@@ -893,6 +956,12 @@ const WAFFENSPIEL = {
     abstand: 0, beginnt: 0.03, waechst: 0.17, platzt: 0.3, passt: 0.03, trifft: 0.1, rueckt: 0.03,
     orte: [{ x: 0.27, y: 0.3 }, { x: 0.72, y: 0.36 }, { x: 0.46, y: 0.74 }], gross: [{ von: 0.1, bis: 0.12 }, { von: 0.135, bis: 0.155 }, { von: 0.175, bis: 0.195 }],
   },
+  /** Vier Stellen am Rand des Astlochs, `rand` von der Mitte. In jedem Takt schaut das Eichhörnchen so lange heraus (`guckt`, Anteil). */
+  harz: { abstand: 0.3, stellen: 4, rand: 0.27, takt: 1.7, guckt: 0.45, trifft: 0.12 },
+  /** Eine Ranke reicht `weit` und wenigstens `nah`; hat ihre Spitze `drueben` erreicht, ist die Schneise zu. `glut`: Auf ihr verbrennt jeder Samen, `tief`: so weit liegt sie über oder unter der Mitte. */
+  dornen: { abstand: 0.3, anfang: 0.06, drueben: 0.92, weit: 0.27, nah: 0.08, glut: { orte: [0.3, 0.55, 0.79], r: 0.16, tief: { von: 0.18, bis: 0.24 } } },
+  /** Reihe für Reihe von unten (`hoch`) treibt die Lücke `ausschlag` weit um die Mitte. Der Stamm fliegt `flug` Sekunden: Man zielt dorthin, wo sie dann ist. */
+  biber: { abstand: 0.4, hoch: [0.78, 0.56, 0.34], ausschlag: 0.3, takt: { von: 2.6, bis: 3.4 }, flug: 0.45, trifft: 0.11 },
 } as const;
 
 export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];
@@ -991,4 +1060,30 @@ export const BLATT = {
   blick: 1.5, dreht: 9, heran: 12,
   /** So lange ist nach einem Klatscher Ruhe, ehe das Alien denselben noch einmal hört. */
   krachPause: 0.8,
+} as const;
+
+/** Der große Farbeimer auf dem Brett in der Garage (eimer.ts). Alle Zeiten in Sekunden, `pause` und was davor steht ab dem Druck. */
+export const FARBEIMER = {
+  /** So nah muss man am Platz dahinter stehen. */
+  reichweite: 1.15,
+  /** Er stemmt sich dagegen, der Eimer kippt über die Kante, und dann fällt er. Bis er kippt, kann ihn das Alien noch davon abhalten. */
+  hin: 0.25, kippt: 0.65, faellt: 0.6,
+  /** Danach tritt er an die Kante und schaut ihm nach, bis so lange nach dem Knall. */
+  staunt: 0.5,
+  /** So lange nach dem Druck steht der nächste oben. Am Ende davon zieht ihn die Winde hinauf: Haken senken, aufrichten, heben, zurückrollen, absetzen. */
+  pause: 38, winde: { haken: 2.4, richtet: 0.9, hebt: 6, rollt: 1.7, setzt: 0.6 },
+  /** So nah (m) am Aufschlag trifft er eine Hand und einen Menschen, und der darf nicht höher stehen als `hoch`. */
+  hand: 2.2, mensch: 1.5, hoch: 2,
+  /** Die getroffene Hand lässt los und tut so lange nichts; so lange klebt ihrem Alien die Farbe am Rand der Augen. */
+  benommen: 1.5, geblendet: 2.5,
+  /** So lange bleibt, wen er trifft, danach bunt. */
+  bunt: 12,
+  /** So lange liegt die Farbe auf dem Boden, so viele Tritte weit trägt man sie, und so lange sieht man die. */
+  klecks: 25, tritte: 18, spur: 30,
+  /** In der Farbe rutscht man: So schnell (je Sekunde) greifen die Sohlen noch, und so lange klebt sie danach daran. */
+  griff: 4.2, glatt: 0.3,
+  /** So lange läuft man im Rohr an der Abzweigung gegen das Blech, bis es hinaufgeht, und so schnell geht es hinunter. */
+  drang: 0.3, rutscht: 1.1,
+  /** So lange ist, wer ihn kippte, noch zu hören, wenn das Alien horcht. */
+  laut: 3,
 } as const;

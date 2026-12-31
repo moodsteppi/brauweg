@@ -1,4 +1,4 @@
-/** Haltungen, die es nur in den Fluchtfilmen gibt (jagd/modelle/flucht/ablauf.ts): reiten, im Sitzen winken, auf etwas surfen, an etwas über dem Kopf hängen, aus einem Loch spähen, am Lagerfeuer sitzen. Regeln hat keine davon. */
+/** Haltungen, die es nur in den Fluchtfilmen gibt (jagd/modelle/flucht/ablauf.ts): reiten, im Sitzen winken, auf etwas surfen, an etwas über dem Kopf hängen, aus einem Loch spähen, am Lagerfeuer sitzen, sich an den Ohren der Kreatur festhalten und sie drücken. Regeln hat keine davon. */
 import { atem, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuesse, fuss, haende, hand, lege, type Pose } from './pose';
 import { stufe, welle } from './rechnen';
@@ -79,7 +79,38 @@ function amFeuer(p: Pose, l: Lauf): void {
   lege(p, { auge: 1.05, lid: 0.9, braue: 0.4, mundBreit: 1.1, mundBogen: 0.95, mundAuf: 0.12 });
 }
 
+/** Eine Hand an eine Stelle, gemessen von den Füßen der Figur in Metern: Am Ohr der Kreatur sollen kurze wie lange Arme ankommen. */
+const fasst = (p: Pose, l: Lauf, s: 'L' | 'R', x: number, y: number, z: number, auf: number): void => hand(p, s, { raum: 1, rx: x / l.bau.bein, ry: y / l.bau.bein, rz: z / l.bau.bein, ell: 0.4, auf });
+/** Hier fasst er sie an den Ohren, von seinen Füßen aus (jagd/modelle/flucht/momo.ts setzt ihn passend hin). */
+export const OHRGRIFF = { x: 0.3, y: 0.3, z: 0.2 } as const;
+/** Sitzt der Kreatur im Nacken und hält sich an ihren Ohren fest. `tempo`: 1 = es geht steil dahin, er duckt sich und reißt die Augen auf. */
+function haeltOhren(p: Pose, l: Lauf): void {
+  const wild = Math.max(0, Math.min(1, l.tempo)), w = welle(l.t * 1.3), lang = Math.max(0, l.bau.rumpf - 0.33);
+  lege(p, { beckenY: 0.36 + w * 0.02, beckenZ: -0.1, kipp: 0.06 + wild * 0.12 });
+  p.beuge += 0.12 + wild * 0.14 + lang * 0.9;
+  p.kopfNick -= 0.12 + wild * 0.16 + lang * 0.7;
+  p.kopfRoll += w * 0.07;
+  fuesse(p, { x: 3.4, y: 0.02, z: 0.75, kipp: -0.2, dreh: 0.5, knie: 0.4 });
+  for (const s of ['L', 'R'] as const) fasst(p, l, s, OHRGRIFF.x, OHRGRIFF.y + w * 0.01, OHRGRIFF.z, 0.2);
+  lege(p, { auge: 1.15 + wild * 0.2, braue: 0.6 + wild * 0.3, mundBreit: 1.35 - wild * 0.2, mundBogen: 1, mundAuf: 0.1 + wild * 0.55 + w * 0.02 });
+}
+/** Kniet halb links neben ihr, drückt die Backe an ihren Kopf und schließt die Augen. */
+function druecktSie(p: Pose, l: Lauf): void {
+  const w = welle(l.t * 0.8), da = stufe(0, 0.35, l.t);
+  lege(p, { beckenY: 0.8 - 0.1 * da, beckenZ: -0.05, kipp: 0.05, roll: w * 0.03 });
+  p.beuge += 0.2 * da;
+  p.neige += (0.2 + w * 0.04) * da;
+  p.kopfRoll += (0.3 + w * 0.05) * da;
+  p.stauch += atem(l) * 0.015;
+  fuesse(p, { x: 1.2, y: 0, z: 0 });
+  fasst(p, l, 'R', 0.42, 0.62, 0.3, 0.3);
+  fasst(p, l, 'L', 0.08, 0.36, 0.42, 0.3);
+  lege(p, { auge: 1 - da, lid: 1, braue: 0.5, mundBreit: 1.2, mundBogen: 1, mundAuf: 0.12 });
+}
+
 export const FLUCHTHALTUNGEN = {
+  haelt_ohren: { haltung: haeltOhren, haerte: 20, haengt: true },
+  drueckt_sie: { haltung: druecktSie, haerte: 12, haengt: true },
   am_feuer: { haltung: amFeuer, haerte: 10, haengt: true },
   reitet: { haltung: reitet, haerte: 20, haengt: true },
   winkt: { haltung: winkt, haerte: 16, haengt: true },

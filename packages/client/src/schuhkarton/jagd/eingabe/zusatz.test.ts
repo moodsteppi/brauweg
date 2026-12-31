@@ -39,6 +39,14 @@ describe('Mensch', () => {
     pad.blick(0, 0); weiter();
     expect(kamera.haelt.mock.lastCall).toEqual([false]);
   });
+  it('auch der Finger dreht so schnell, wie es im Menü eingestellt ist; bei der Vorgabe klebt das Bild an ihm', () => {
+    z.umsehen.drehen(30, -10);
+    expect(kamera.drehen).toHaveBeenLastCalledWith(30, -10);
+    setzeTempo(TEMPO.bis); z.umsehen.drehen(30, -10);
+    expect(kamera.drehen.mock.lastCall![0]).toBeGreaterThan(60);
+    setzeTempo(TEMPO.von); z.umsehen.drehen(30, -10);
+    expect(kamera.drehen.mock.lastCall![0]).toBeLessThan(15);
+  });
   it('halten Finger und Stick sie zugleich, lässt erst der Letzte los', () => {
     pad.blick(1, 0); weiter(); z.umsehen.haelt(true); pad.blick(0, 0); weiter();
     expect(kamera.haelt.mock.calls).toEqual([[true]]);

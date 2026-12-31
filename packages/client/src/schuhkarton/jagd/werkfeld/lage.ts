@@ -7,11 +7,13 @@
  * und lässt sich für jedes Bildmaß hin und zurück prüfen.
  */
 import type { Punkt3, SpielArt, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DAMM, SCHNEISE, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { TERRARIUMFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { insBild } from '../ebene';
 import { richtungAus, type Kameralage } from '../kamera';
 import { DECKEL_Y, LOCH, SCHALE, SCHEIBE_Z } from '../modelle/terrariummass';
+import { KOBELTOR } from '../modelle/wildgarten/kobelmass';
 
 /** Eine Stelle auf dem Feld, nach rechts und nach UNTEN gezählt. */
 export interface Ort { x: number; y: number }
@@ -61,12 +63,12 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Von oben in den roten Topf: Das Feld ist sein Rand.
   suppe: { quer: p(65.94, 7.08, 39.4, 0.0094), hoch: p(66.13, 7.08, 39.4, 0.0094), gier: OST, neigung: 1.08, kipp: LIEGT, platz: 5.5, sicht: { quer: { x: 184, y: 50, b: 352, h: 310 }, hoch: { x: 194, y: 110, b: 332, h: 200 } } },
   // Der offene Schrank unter der Spüle. Gegenüber steht der Esstisch: Weiter weg wäre sie unter seiner Platte.
-  rohr: { quer: p(63.24, 2.85, 36, 0.0058), hoch: p(63.24, 2.75, 36, 0.0044), gier: OST, neigung: 0.16, platz: 2.88, bogen: { heran: 1.8, spaet: 5.8 } },
+  rohr: { quer: p(63.24, 2.85, 36, 0.0058), hoch: p(63.24, 2.75, 36, 0.0044), gier: OST, neigung: 0.16, platz: 2.88, bogen: { hin: 2.46, heran: 1.4, dreht: 0.86, spaet: 4.39, steil: 1.29, buckel: 0.93 } },
   // Auf dem Teppich im Schlafzimmer, wo die Wäsche liegt.
   socken: { quer: p(17.4, 0.14, 9.3, 0.009), hoch: p(17.2, 0.14, 9.5, 0.0082), gier: NORD, neigung: 1.2, kipp: LIEGT, platz: 8 },
   // Vor dem Schirm der Stehlampe.
   fliege: { quer: p(28.5, 8.9, 28.1, 0.0112), hoch: p(28.5, 8.9, 28.1, 0.0092), gier: 2.27, neigung: 0.04, platz: 8 },
-  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { spaet: 3 } },
+  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { hin: 2.4, heran: 1.9, dreht: 0.92, spaet: 3.41, steil: 1.23, buckel: 1.06 } },
   katze: { quer: p(30.6, 0.12, 18.1, 0.0095), hoch: p(30.2, 0.12, 17.5, 0.0078), gier: OST, neigung: 1.12, kipp: LIEGT, platz: 8, bogen: { spaet: 3 } },
   // Statt des kleinen Regals eines, auf dem sich vier Teller drehen.
   teller: { quer: p(19.6, 5.9, 24.7, 0.0085), hoch: p(19.75, 6.3, 24.7, 0.0076), gier: NORD, neigung: 0.16, platz: 8 },
@@ -88,9 +90,9 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   gloeckchen: { ...amGlas(SCHALE.x, DECKEL_Y + 0.02, SCHALE.z), gier: NORD, neigung: 1.02, kipp: LIEGT, platz: 4, sicht: { quer: { x: 40, y: -20, b: 360, h: 330 }, hoch: { x: 34, y: -40, b: 340, h: 370 } } },
   fernseher: { quer: p(14.313, 4.23, 43.3, 0.0085), hoch: p(15.116, 4.33, 43.3, 0.0078), gier: SUED, neigung: 0.08, platz: 7, bogen: { hin: 2.35, heran: 1.06, dreht: 2, spaet: 1.29, steil: 1.2, buckel: 1.4 } },
   // Über dem linken Ende der Badewanne, wo der Hahn sitzt, von vorn gesehen. Auch sie schaut nach Norden hinaus und muss sich drehen, solange sie noch hoch ist.
-  wanne: { quer: p(10.6, 6.75, 60.1, 0.0084), hoch: p(10.6, 7.45, 60.1, 0.0077), gier: SUED, neigung: 0.1, platz: 7.4, bogen: { hin: 4.92, heran: 0.96, dreht: 1.54, spaet: 0.92, steil: 1.53, buckel: 1.04 } },
+  wanne: { quer: p(10.6, 6.75, 60.1, 0.0084), hoch: p(10.6, 7.45, 60.1, 0.0077), gier: SUED, neigung: 0.1, platz: 7.4, bogen: { hin: 5.19, heran: 1.28, dreht: 2.14, spaet: 1.28, steil: 1.44, buckel: 1.1 } },
 
-  // Die zehn Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
+  // Die Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
   magnet: { quer: p(50, 1.9, 0.62, 0.0088), hoch: p(50, 2.5, 0.62, 0.0076), gier: NORD, neigung: 0.12, platz: 8, sicht: SCHUSSFELD },
   frost: { quer: p(67.0, 7.2, 26, 0.0086), hoch: p(67.0, 7.85, 26, 0.0076), gier: OST, neigung: 0.1, platz: 8, sicht: SCHUSSFELD },
   // Die Luke liegt gleich hinter der Mauer zum Wohnzimmer: Sie bleibt länger oben, sonst flöge sie hindurch.
@@ -108,6 +110,11 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   harpune: { quer: p(27.6, 3.44, 60.93, 0.0086), hoch: p(27.6, 3.44, 60.26, 0.0078), gier: SUED, neigung: 1.12, kipp: LIEGT, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 4.37, heran: 1.65, dreht: 1 } },
   // Hoch oben vor dem Loch im Rolltor. Dazwischen steht dieselbe Außenwand wie vor dem Motor.
   kaugummi: { quer: p(63.2, 8.2, 51.2, 0.0086), hoch: p(63.2, 8.7, 51.2, 0.0076), gier: OST, neigung: 0.06, platz: 8, sicht: SCHUSSFELD },
+  // Zu Damm und Schneise muss sie sich ganz umdrehen, und aus der Übersicht kommt sie von weit her: Die Bögen sind für alle Bildmaße durchgerechnet (anflug.test.ts).
+  // Im Wildgarten: vor dem Törchen vom Kobel, vor der Schneise und vor dem Damm, auf der Seite, auf der das Wasser steht.
+  harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 6, heran: 1.04, dreht: 1.43, spaet: 3.62, steil: 1.16, buckel: 0.17 } },
+  dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD, bogen: { hin: 4.86, heran: 1.01, dreht: 1.08, spaet: 4.22, steil: 1.1, buckel: 1.8 } },
+  biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 5.79, heran: 1.1, dreht: 1.39, spaet: 0.83, steil: 1.52, buckel: 1.22 } },
 };
 
 /** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */

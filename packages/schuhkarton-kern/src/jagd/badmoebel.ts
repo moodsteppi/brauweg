@@ -5,6 +5,7 @@
  * So kommt man hinauf:
  *   Wannenrand     Die Ranke aus dem großen Topf wächst links über die Kacheln. Dazwischen hängen das Badetuch und der Vorhang. Rechts an der Seite steht eine Liane mit federnden
  *                  Blättern: Daran klettert niemand, man springt von Blatt zu Blatt (blattsprung.ts).
+ *   Kippfenster    Vom hinteren Wannenrand aus: rechts über zwei Ablagen, von einer zur nächsten gesprungen, links am Handtuch hinauf. Draußen liegt der Wildgarten.
  *   Waschtisch     Zwei Schubladen stehen offen, daneben hängt ein Faden Zahnseide.
  *   Klo            Der Tritthocker, zwei Stufen.
  *   Heizung        Am Handtuch.
@@ -13,12 +14,13 @@
 import { BAD, WANNE } from './badezimmer.js';
 import type { Flaeche, Punkt, Punkt3, Rechteck } from './typen.js';
 import { KLETTERN, MENSCH } from './werte.js';
+import { FENSTERWEG } from './wildgarten.js';
 
 const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
 
 export type BadteilArt = 'sims' | 'wanne' | 'wannengrund' | 'ranke' | 'badetuch' | 'vorhang' | 'staebchen' | 'schiff' | 'hahn' | 'flasche'
   | 'blumentopf' | 'stamm' | 'waschtisch' | 'becken' | 'lade' | 'zahnseide' | 'zahnbuerste' | 'zahnglas' | 'zahnpasta' | 'heizrippe' | 'heizrohr' | 'heiztuch'
-  | 'klo' | 'spuelkasten' | 'tritt';
+  | 'klo' | 'spuelkasten' | 'tritt' | 'fenstersims' | 'ablage' | 'fensterhandtuch';
 export interface Badteil extends Flaeche { art: BadteilArt }
 /** `y`: Oberkante, `dicke`: so weit reicht es hinunter, ohne Angabe bis zum Boden. */
 const teil = (art: BadteilArt, y: number, r: Rechteck, mehr: { dicke?: number; rund?: boolean; spitz?: boolean; griffig?: boolean } = {}): Omit<Badteil, 'id'> => ({
@@ -71,8 +73,8 @@ export const ZAHNSEIDE = { faden: von(7.4, 7.62, 52.78, 53.22), dose: { x: 6.85,
 export const ZAHNBUERSTE = { x: 4.6, z: 48.65, b: 0.7, h: 2.7 } as const;
 export const ZAHNGLAS = { x: 6.55, z: 48.65, b: 1.0, h: 1.4 } as const;
 export const ZAHNPASTA = { x: 5.9, z: 52.25, b: 0.8, t: 1.0, h: 0.5 } as const;
-/** An der rechten Wand: fünf dicke Rippen mit vier Spalten dazwischen, in die genau einer passt. `regler`: der Drehknopf am Ende neben dem Mauseloch. */
-export const HEIZUNG = { x0: 30.6, x1: BAD.x1, z0: 50.2, rippe: 0.5, spalt: 0.75, rippen: 5, hoch: 5, regler: { x: 31.3, y: 0.95, z: 49.75 } } as const;
+/** An der rechten Wand: vier dicke Rippen mit drei Spalten dazwischen, in die genau einer passt. Gleich dahinter öffnet sich der Gang in die Garage (VERBINDUNG in grund.ts), für eine fünfte ist kein Platz. `regler`: der Drehknopf am Ende neben dem Mauseloch. */
+export const HEIZUNG = { x0: 30.6, x1: BAD.x1, z0: 50.2, rippe: 0.5, spalt: 0.75, rippen: 4, hoch: 5, regler: { x: 31.3, y: 0.95, z: 49.75 } } as const;
 const rippe = (i: number): number => HEIZUNG.z0 + i * (HEIZUNG.rippe + HEIZUNG.spalt);
 const HEIZENDE = rippe(HEIZUNG.rippen - 1) + HEIZUNG.rippe;
 /** Das Handtuch hängt über den beiden letzten Rippen und verschließt den Spalt dazwischen. */
@@ -125,6 +127,8 @@ export const BADTEILE: readonly Badteil[] = [
   teil('heiztuch', HEIZUNG.hoch, HEIZTUCH, { griffig: true }),
   teil('klo', KLO.brille, von(KLO.x0, KLO.x1, KLO.z0, KLO.z1)), teil('spuelkasten', KLO.kasten.y, { x: KLO.kasten.x, z: KLO.kasten.z, b: KLO.kasten.b, t: KLO.kasten.t }),
   ...TRITTE.map((t) => teil('tritt', t.y, { x: t.x, z: t.z, b: t.b, t: t.t })),
+  // Hinauf zum gekippten Fenster.
+  ...([['fenstersims', FENSTERWEG.sims], ...FENSTERWEG.ablagen.map((a) => ['ablage', a] as const), ['fensterhandtuch', FENSTERWEG.handtuch]] as const).map(([art, { x, z, b, t, y, dicke }]) => teil(art, y, { x, z, b, t }, { dicke, griffig: art === 'fensterhandtuch' })),
 ].map((t, i) => ({ id: `bad-${i}`, ...t }));
 
 // ---------------------------------------------------------------- Verstecke, die niemand wegträgt

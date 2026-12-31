@@ -4,7 +4,7 @@
  * (OffeneAufgabe), damit es mit denselben Funktionen vorausrechnen kann.
  *
  * Ein Spiel kennt nur seine Aufgabe. Zugnummer, Sperre nach einem Fehler, Mindestabstand und alle Ereignisse führt pflicht.ts
- * für alle gleich. Die zehn, mit denen das Alien einen Ausgang zumacht, stehen in waffen/. Ein neues Spiel: SpielArt, Aufgabe, Zug und Sicht in typen.ts, Zahlen in werte.ts (SPIELE, SPIEL, STOERT), der Zug in
+ * für alle gleich. Die dreizehn, mit denen das Alien einen Ausgang zumacht, stehen in waffen/. Ein neues Spiel: SpielArt, Aufgabe, Zug und Sicht in typen.ts, Zahlen in werte.ts (SPIELE, SPIEL, STOERT), der Zug in
  * protokoll.ts, das Runden in sicht.ts, wo das Alien es spielt in arena.ts (STATIONEN), wie der Bot in bots/alien.ts, eine Datei hier. Es
  * darf keinem anderen in der Mechanik gleichen, auch nicht denen der Menschen (knack/).
  */

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { istLaut } from '../src/jagd/horchen.js';
 import { leseAktion, rolleVon } from '../src/jagd/protokoll.js';
 import type { Runde } from '../src/jagd/runde.js';
+import { TANZWEITE } from '../src/jagd/tanz.js';
 import { DT } from '../src/jagd/werte.js';
 import { raeumeAus, runde, takte } from './jagd-hilfe.js';
 
@@ -60,4 +61,20 @@ test('Über die Leitung kommt nur ein Tanz mit einer echten Richtung, und nur ei
   assert.ok(Math.abs((leseAktion({ art: 'tanzen', winkel: 7 }) as { winkel: number }).winkel - (7 - 2 * Math.PI)) < 1e-9);
   for (const winkel of [undefined, 'links', NaN, Infinity]) assert.equal(leseAktion({ art: 'tanzen', winkel }), null);
   assert.equal(rolleVon({ art: 'tanzen', winkel: 0 }), 'mensch');
+});
+
+test('Wer neben einem Tanzenden anfängt, steigt in dessen Tanz ein; außer Hörweite beginnt er seinen eigenen', () => {
+  for (const [weit, mit] of [[3, true], [TANZWEITE + 5, false]] as const) {
+    const r = runde(3), [a, b] = [r.welt.menschen[0]!, r.welt.menschen[1]!], sitz = (f: typeof a): number => r.sitze.find((s) => s.mensch === f.id)!.nr;
+    raeumeAus(r);
+    Object.assign(a, { x: 20, y: 0, z: 34 });
+    Object.assign(b, { x: 20 + weit, y: 0, z: 34 });
+    takte(r, 5);
+    tanze(r, sitz(a));
+    takte(r, 40);
+    const seit = r.welt.zeit;
+    tanze(r, sitz(b));
+    assert.ok(a.tanzt !== null && b.tanzt !== null, 'Einer von beiden tanzt nicht.');
+    if (mit) assert.equal(b.tanzt, a.tanzt); else assert.ok(b.tanzt! >= seit - DT, 'Er tanzt zu einem Lied, das er nicht hört.');
+  }
 });

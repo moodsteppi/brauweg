@@ -123,9 +123,9 @@ describe('Umschalten der Güte', () => {
   it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild das Haus vor der eigenen Figur auf wie vorher: %s', (wie) => {
     const b = buehne('mensch');
     b.bild(b.alt, 3);
-    // Haus und Flitzer haben je ihren eigenen Freiblick, beide gehören dieser Szene.
+    // Haus, Flitzer und Kreatur haben je ihren eigenen Freiblick, alle drei gehören dieser Szene.
     const alt = Zeichner.alle[0]!, vorher = alt.werte(HAUS)[0]!.uFreiFigur, eigene = new Set(alt.werte(HAUS).map((u) => u.uFreiFigur));
-    expect(eigene.size).toBe(2);
+    expect(eigene.size).toBe(3);
     expect(vorher.value.w).toBeGreaterThan(0);
     const neu = b.neu();
     if (wie === 'gescheitert') {

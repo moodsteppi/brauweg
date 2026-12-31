@@ -4,7 +4,7 @@
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|gruen (x=, z=, winkel=, strecke=, meldung=1)|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|bett (spalte=0..5, reihe=0..5, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
- *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
+ *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), momofilm (art=…, nach=<Sekunden>: der Fluchtfilm auf der Kreatur), kurbeln (am Damm), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *        waffe (art=klappe|… stand=liegt|hand|davor|falsch|spielt): der Ausgang ist offen, und die Waffe dazu liegt da, ist in der Hand oder macht ihn gerade zu; als Mensch steht man davor
  *   skin=0..13           Figur des ersten Menschen
@@ -18,20 +18,23 @@
 import { createRoot } from 'react-dom/client';
 
 import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { FAHRLINIE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { beginneGang, beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { EIMERROHR, KIPPPLATZ } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { DECKENRING, FLUGBRETT, FLUGZEUGPLATZ, KANONENPLATZ, STEIGBRETT, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { neuerFlug, neuesSeil, neuesZielen } from '@brauweg/schuhkarton-kern/jagd/luftweg';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { RITTAUSGAENGE, rittTor } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { ROHREBENE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { istSkin } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { ausgangZu } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Pannenart, Rolle, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, EreignisInhalt, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Pannenart, Rolle, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { PANNE, STOERT, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
-import { schleudere, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
+import { entkommen, schleudere, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
 import '@fontsource-variable/nunito';
 import '../../../styles.css';
@@ -150,6 +153,22 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     greift(x, z);
     return () => { if (wirft > 0 && a.flitzer && welt.zeit > ab + wirft) { a.handZiel = { x: a.hand.x + 1, z: a.hand.z - 0.3 }; runde.handeln(0, { art: 'werfen' }); } };
   },
+  // Im Flitzer vor der offenen Katzenklappe, oder mit x=, z= und winkel= irgendwo auf der Autostrecke dahinter. `faehrt=1`: Er fährt sie ab bis zur Schranke und hinaus.
+  autostrecke: () => {
+    const m = welt.menschen[0]!, x = zahl('x', 50), z = zahl('z', 3.6), nr = gang('klappe').nr;
+    istDa(zahl('ax', 16), zahl('az', 40)); oeffne(nr); welt.durchgaenge[nr]!.zustand = 'offen';
+    parkt(x, z, zahl('winkel', Math.PI)); versetzt(m, x, z); welt.flitzer!.fahrer = m.id; welt.flitzer!.lage = 'faehrt'; m.fahrt = { tempo: 0 }; m.zustand = 'faehrt'; setze(1, 46, 0, -7.4, -2.4);
+    // Die Linie in Punkten zu zehn Zentimetern; er schaut immer ein Stück voraus.
+    const linie = FAHRLINIE.slice(1).flatMap((b, i) => { const a = FAHRLINIE[i]!, n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1); return Array.from({ length: n }, (_, j) => ({ x: a.x + ((b.x - a.x) * j) / n, z: a.z + ((b.z - a.z) * j) / n })); });
+    const weit = (p: { x: number; z: number }): number => Math.hypot(p.x - m.x, p.z - m.z);
+    let da = linie.reduce((n, p, i) => (weit(p) < weit(linie[n]!) ? i : n), 0);
+    return () => {
+      if (!zahl('faehrt', 0) || !m.fahrt) return;
+      while (da < linie.length - 1 && weit(linie[da]!) < 1.7) da++;
+      const p = linie[da]!, l = weit(p) || 1, aus = m.z < -13.2 && m.x > 57;
+      runde.handeln(1, { art: 'laufen', x: aus ? 0 : (p.x - m.x) / l, z: aus ? -1 : (p.z - m.z) / l, springen: false, folge: welt.takt + 1 });
+    };
+  },
   // Die Faust neben dem Fahrer.
   flitzerschlag: () => {
     const x = zahl('x', 13), z = zahl('z', 40), m = welt.menschen[0]!;
@@ -247,12 +266,29 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     if (stand === 'bereit' || stand === 'offen') oeffne(d.nr);
     if (stand === 'offen') welt.durchgaenge[d.nr]!.zustand = 'offen';
     if (stand === 'gefunden') Object.assign(welt.durchgaenge[d.nr]!, { zustand: 'verriegelt', farbe: farbeFuer(d.nr) });
-    setze(0, a.x + dx * weit, 0, a.z + (dx ? 0 : weit), dx ? (dx < 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI);
+    // Im Wildgarten führt nicht jeder Weg gerade davor: einmal auf dem Ast, einmal hinter dem Mäher, einmal vom Steg aus.
+    const wild = ({ eichhorn: [8.7, 11.1, 78.97, 1.37], maeher: [28.4, 0, 70.6, -0.08], papierboot: [19.6, 0, 79.6, -0.5] } as Record<string, readonly [number, number, number, number]>)[d.art];
+    if (wild) setze(0, ...wild); else setze(0, a.x + dx * weit, 0, a.z + (dx ? 0 : weit), dx ? (dx < 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI);
     return () => { if (stand === 'frage') welt.durchgaenge[d.nr]!.entdeckt = false; };
   },
+  // Am Damm, die Kurbel steckt schon; `auf`: so viele Zähne ist der Schieber oben.
+  kurbeln: () => { const d = gang('papierboot'), s = welt.durchgaenge[d.nr]!; istDa(34, 8); alleDa(); oeffne(d.nr, s.riegel - 1); s.drin = true; setze(0, d.a.x, 0, d.a.z, 0); return tutImmer(); },
   // Durch einen Ausgang hinaus, immer wieder.
+  // Sofort der Film auf der Kreatur: art=fenster|torloch|mauerloch|oberlicht, alles andere ist der allgemeine Anfang.
+  momofilm: () => {
+    istDa(34, 30); setze(0, 30, 0, 34, 0);
+    // Gemeldet wird sonst nur aus den Regeln heraus; hier soll es ohne den Ritt dorthin gehen.
+    const melde = (e: EreignisInhalt): void => (runde as unknown as { melde: (e: EreignisInhalt) => void }).melde(e), ab = welt.takt + Math.round(zahl('nach', 1.5) * TAKT), art = wahl.get('art'), a = RITTAUSGAENGE.find((r) => r.art === art), d = DURCHGAENGE.find((e) => e.art === art);
+    if (art === 'torloch') welt.flieger.loch = welt.zeit;
+    if (d) welt.durchgaenge[d.nr]!.zustand = 'offen';
+    return () => {
+      if (welt.takt < ab || welt.menschen[0]!.ort !== 'haus') return;
+      if (!a && d) melde({ art: 'ausbruch', mensch: 0, durchgang: d.nr, ...d.b });
+      entkommen({ melde: (e: EreignisInhalt) => melde(e.art === 'entkommen' ? { ...e, mitMomo: true } : e) }, welt.menschen[0]!, a ? rittTor(a.nr) : 0);
+    };
+  },
   hinaus: () => { const d = gang((wahl.get('art') ?? 'mauerloch') as AusgangArt); istDa(34, d.a.z < 24 ? 40 : 8); alleDa(); welt.durchgaenge[d.nr]!.zustand = 'offen'; setze(0, d.a.x, d.a.y, d.a.z, 0); return gehtHindurch(d.nr); },
-  // Alle neun Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
+  // Alle Werkzeuge nebeneinander auf dem Boden, so nah, dass man sie sieht und nicht aufhebt.
   werkzeuge: () => {
     istDa(54, 34); setze(0, 40.6, 0, 42, Math.PI); welt.werkzeuge.length = 0;
     for (const [i, art] of Object.values(WERKZEUG_FUER).entries()) welt.werkzeuge.push({ art, farbe: (i === 7 ? 3 : i % 3) as Ausgangfarbe, x: 36.4 + (i % 4) * 2.6, y: 0, z: 38.6 - 2.2 * Math.floor(i / 4), gesehen: true, da: false });
@@ -385,6 +421,21 @@ const LAGEN: Record<string, () => (() => void) | void> = {
       if (welt.menschen[0]!.x < 41.5) setze(0, 45.6, 0, -6, -Math.PI / 2);
       const { zug } = ablauf.vorhersage;
       if (rolle === 'mensch') { ablauf.richtung = () => ({ x: -1, z: 0 }); if (zieht && zug?.sitzt && zug.seit > 0.5) ablauf.ziehe(); } else runde.handeln(1, { art: 'laufen', x: -1, z: 0, springen: false, folge: welt.takt + 1 });
+    };
+  },
+  // Der große Farbeimer; `stand`: rohr (an der Abzweigung), brett (daneben), los (`seit` Sekunden nach dem Druck; `seit=-1`: er drückt nach einer Sekunde selbst). Das Alien hält
+  // die Hand bei `ax`, `az`. `spuren=1`: Der Zweite läuft unten durch die Farbe.
+  eimer: () => {
+    const stand = wahl.get('stand') ?? 'brett', seit = zahl('seit', -1);
+    istDa(zahl('ax', 40), zahl('az', 58));
+    if (stand === 'rohr') { setze(0, zahl('x', EIMERROHR.x), ROHREBENE, zahl('z', 45), zahl('winkel', 0)); setze(1, 47, 0, 58); return; }
+    setze(0, zahl('x', KIPPPLATZ.x), zahl('y', KIPPPLATZ.y), zahl('z', KIPPPLATZ.z), zahl('winkel', 0));
+    setze(1, zahl('x2', 46), 0, zahl('z2', 57), 2);
+    if (stand === 'los' && seit >= 0) welt.eimer = { lage: 'kippt', seit: welt.zeit - seit, mal: zahl('mal', 1) };
+    const da = welt.zeit;
+    return () => {
+      if (stand === 'los' && seit < 0 && welt.zeit - da > 1 && welt.eimer.lage === 'steht') runde.handeln(1, { art: 'tun' });
+      if (wahl.has('spuren')) { const g = welt.menschen[1]!, hin = g.x < 49 || (g.winkel > 0 && g.x < 57); runde.handeln(2, { art: 'laufen', x: hin ? 1 : -1, z: (54.1 - g.z) * 0.5, springen: false, folge: welt.takt + 1 }); }
     };
   },
   // Der Weg durch die Luft; `stand`: kaefig (`auf` Schlösser sind schon auf), offen, zielt, seil (`y`), brett, flug (dazu `x`, `y`, `z`, `winkel`), rohr, steigbrett.

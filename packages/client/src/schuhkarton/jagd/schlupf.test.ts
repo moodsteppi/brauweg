@@ -30,7 +30,9 @@ describe('Ins Versteck schlüpfen', () => {
     // Fehlt die Angabe (altes Bild aus dem Verlauf), läuft die Figur einfach weiter.
     expect(haltungAus({ zustand: 'schluepft', tempo: 4, amBoden: true }).name).toBe('laeuft');
     // Wer tanzt, tanzt nur im Stehen: Läuft er auf dem eigenen Gerät schon los, weiß der Server davon noch nichts.
-    expect((['steht', 'laeuft', 'springt'] as const).map((zustand) => haltungAus({ zustand, tempo: 0, amBoden: true, tanzt: true }).name)).toEqual(['tanzen', 'laeuft', 'springt']);
+    expect((['steht', 'laeuft', 'springt'] as const).map((zustand) => haltungAus({ zustand, tempo: 0, amBoden: true, tanzt: 2 }).name)).toEqual(['tanzen', 'laeuft', 'springt']);
+    // Sein Lied kommt vom selben Zeitpunkt, also gehört auch das Bild dorthin.
+    expect(haltungAus({ zustand: 'steht', tempo: 0, amBoden: true, tanzt: 2 }).tempo).toBe(2);
     for (const d of DINGE) for (const raus of [false, true]) expect(schlupfhaltung(d.nr, raus)).toMatch(/^(springt|klettert|hebt|rutscht)_(hinein|heraus)$/);
   });
 

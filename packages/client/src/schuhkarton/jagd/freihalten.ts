@@ -15,7 +15,7 @@ export interface Schild extends Punkt3 { dreh: number; b: number; h: number }
 export interface Leib extends Punkt3 { halb: number; hoch: number }
 
 /** So viele Schilder kennt die Grafikkarte, vier je Zahlenpaket. */
-export const SCHILDER_HOECHSTENS = 24;
+export const SCHILDER_HOECHSTENS = 32;
 /** So breit und hoch ist ein Mensch, mit etwas Luft; wer an einem Schloss arbeitet, braucht mehr: Auch das Schloss vor ihm soll man sehen. */
 export const LEIB = { halb: 0.42, hoch: 1.3 } as const, AM_SCHLOSS = { halb: 0.85, hoch: 1.45 } as const;
 /** So nah (m) muss jemand vorbeikommen, bis ein Schild weicht, und so weit weg sein, bis es wiederkommt. Dazwischen bleibt es, wie es ist: Sonst flackerte es. */

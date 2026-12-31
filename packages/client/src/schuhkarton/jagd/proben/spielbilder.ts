@@ -52,7 +52,7 @@ export function vorKasten(s: Sicht, nr = 1): void {
 /** Immer dieselbe Zahlenfolge. */
 function wuerfel(n: number): () => number { return () => (n = (n * 16807) % 2147483647) / 2147483647; }
 /** Mitten im Knacken: je Spiel eine Aufgabe, wie der Kern sie stellt, begonnen bei 0. */
-export const AUFGABEN = Object.fromEntries([...KNACKSPIELE, 'giessen' as const].map((art) => [art, neueKnackaufgabe(art, wuerfel(48271), 0)])) as { readonly [A in KnackArt]: Extract<Knackaufgabe, { art: A }> };
+export const AUFGABEN = Object.fromEntries([...KNACKSPIELE, 'giessen' as const, 'kurbeln' as const].map((art) => [art, neueKnackaufgabe(art, wuerfel(48271), 0)])) as { readonly [A in KnackArt]: Extract<Knackaufgabe, { art: A }> };
 export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: KnackArt): void {
   ich(s).zustand = 'knackt';
   s.ich.knack = { ziel, aufgabe: structuredClone(AUFGABEN[art]), nr: 0, gesperrtBis: 0 };

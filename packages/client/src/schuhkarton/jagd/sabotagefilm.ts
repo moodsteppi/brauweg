@@ -5,11 +5,14 @@
  * Dazu der allerletzte: Wer zum dritten Mal gefangen wird, sieht einmal zu, wie er ins Einmachglas fällt und der Deckel zugeht (GLASFILM). Danach schaut er frei zu.
  * Und wer entkommt, sieht seine Flucht (FLUCHTFILM); wie die aussieht, steht in modelle/flucht/ablauf.ts.
  *
+ * Und der zum Farbeimer in der Garage (FARBFILM): Vom Brett aus sähe man ihn nur hinter der Kante verschwinden. Von der Seite sieht man, wen er trifft.
+ *
  * Und der zur Kreatur (KREATURFILM): Wer sie befreit hat, sieht, wie sie auf den Rand klettert und davonflattert. Das Alien ahnt davon noch nichts.
  *
  * Nur Rechnen: kein three.js. Wo sie wann steht, sind Stützpunkte; dazwischen fährt sie weich und nie über einen hinaus, damit sie in keinem Möbel landet (sabotagefilm.test.ts).
  */
 import { MASCHINEN, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { EIMERBRETT, eimerlage, KNALLUM, LOSUM, SCHAUTUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { hinaus } from '@brauweg/schuhkarton-kern/jagd/kreatur';
@@ -70,6 +73,13 @@ export const KREATURENDE = KREATUR.raus + 0.45;
 const beimGlas = (x: number, y: number, z: number): Stelle => [x + VERSATZ.x, y, z + VERSATZ.z];
 /** Wo ihr Kopf ist, während sie hinausklettert. */
 const dieKreatur = (t: number): Stelle => { const o = hinaus(Math.min(1, t / KREATUR.raus)); return [o.x, o.y + 0.5, o.z]; };
+
+/** Gezählt wird ab dem Druck. Am Ende gleitet sie zurück; laufen kann man da schon wieder. */
+export const FARBFILM = 40;
+const HEIM = 0.55;
+export const FARBENDE = SCHAUTUM + HEIM;
+/** Sie folgt dem Eimer hinunter, aber nicht ganz so tief: Dann bleibt das Brett mit dem, der ihm nachschaut, am oberen Rand im Bild. */
+const derEimer = (t: number): Stelle => { const { x, y, z } = eimerlage({ lage: 'kippt', seit: 0, mal: 1 }, t).mitte; return [x - 0.2, EIMERBRETT.y + 0.4 + (y - EIMERBRETT.y - 0.4) * 0.6, z]; };
 
 interface Film {
   stuetzen: readonly Stuetze[];
@@ -150,6 +160,18 @@ const FILME: Readonly<Record<number, Film>> = {
     ruhig: [[0, 1], [2, 3], [5, 7]],
     heim: 0.5,
     dauer: KREATURENDE,
+  },
+  // Erst von der Seite, wie er stemmt; dann weicht sie über die Treppe zurück, bis Brett, Eimer und Boden zugleich zu sehen sind.
+  [FARBFILM]: {
+    stuetzen: [
+      { t: 0, ort: [55.5, 6.5, 50.4], ziel: derEimer, offen: 50 },
+      { t: LOSUM - 0.2, ort: [56.0, 5.7, 52.4], ziel: derEimer, offen: 50 },
+      { t: KNALLUM, ort: [56.7, 4.6, 55.4], ziel: derEimer, offen: 56 },
+      { t: FARBENDE, ort: [56.9, 4.7, 56.0], ziel: [52.9, 2.3, 51.4], offen: 58 },
+    ],
+    ruhig: [[0, 1], [LOSUM, 3]],
+    heim: HEIM,
+    dauer: FARBENDE,
   },
   // Dicht am Griff, solange er zieht. Springt der Motor an, steigt sie zwischen den Rippen der Haube hinaus und schaut von draußen zu, wie die Motorplatte auffliegt.
   [MOTOR]: {

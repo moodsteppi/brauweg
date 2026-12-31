@@ -12,12 +12,13 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { hinterGlas } from '../biosphaere.js';
 import { gedeckt } from '../deckung.js';
+import { EIMERKNALL, KIPPPLATZ, aufEimerbrett } from '../eimerplatz.js';
 import { DECKENRING } from '../fliegerplatz.js';
-import { GARTENTORE, drinnen, tormitte } from '../grund.js';
+import { GARTENTORE, drinnen, inGarage, tormitte } from '../grund.js';
 import { gruenBei, gruenRand } from '../gruen.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { kartonweg } from '../karton.js';
@@ -26,17 +27,18 @@ import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { imStadt } from '../stadt.js';
 import { heimweg } from '../stadtnetz.js';
-import { aliensIn, alleSchluessel, istVersorgt, streicheAus, zappeltakt } from '../tun.js';
+import { aliensIn, alleSchluessel, istVersorgt, streicheAus, vorEimer, zappeltakt } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js';
+import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, RITT, TRAGEN, WURF } from '../werte.js';
 import { aufDemBrett, luftstick, neueFliegerhand, type Fliegerhand } from './flieger.js';
 import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
 import { WANNE } from '../badezimmer.js';
+import { reitstick, rittLohnt, type Rittplan } from './ritt.js';
 import { ausDerWanne } from './wasser.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, WESEN, type MenschStaerke, type Spanne, type Staerke } from './werte.js';
-import { eigeneFolge, geschickt, nimmtDenFlieger, springtHinaus, zieheMensch, type MenschWesen } from './wesen.js';
+import { eigeneFolge, geschickt, nimmtDenFlieger, springtHinaus, willReiten, zieheMensch, type MenschWesen } from './wesen.js';
 
 /** Was er gerade vorhat. `ort` ist die Stelle, an der er es tut; `knoten` der nächste im Wegenetz. */
 type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
@@ -55,6 +57,8 @@ type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
   | { art: 'klimpern'; nr: number }
   /** Die Kreatur befreien. */
   | { art: 'terrarium' }
+  /** Auf das Brett in der Garage und den Farbeimer hinunterkippen, sobald eine Hand darunter ist. */
+  | { art: 'eimer' }
   /** Draußen: durch dieses Gartentor. */
   | { art: 'tor'; nr: number }
   /** In Deckung oder ins Dunkle. Danach wartet er dort, bis die Hand weg ist. */
@@ -84,6 +88,9 @@ interface Merker {
   terrariumAb: number | null;
   /** So oft ging ihm dort eben etwas daneben. */
   terrariumFehler: number;
+  /** Ab dann lockt ihn der Farbeimer. Er hat dafür seine eigene Folge, damit alles andere bleibt, wie es war. */
+  eimerAb: number;
+  eimerwurf: () => number;
   vorhaben: Vorhaben | null;
   weg: Wegstueck[];
   /** Dann sucht er spätestens neu, und so schnell nicht noch einmal. */
@@ -117,6 +124,10 @@ interface Merker {
   zugUm: number | null;
   /** Will er durch die Luft hinaus (bots/flieger.ts)? */
   fliegt: boolean;
+  /** Ob er diesmal auf die Kreatur springen will: gewürfelt, sobald sie frei ist (`seit` ist ihr Beginn). `befreite`: Er war es, der sie herausließ. */
+  reitet: { seit: number; will: boolean } | null;
+  befreite: boolean;
+  ritt: Rittplan | null;
   luft: Fliegerhand;
 }
 type Bild = { s: Sicht; ich: MenschSicht; f: Lauffigur; m: Merker; k: BotKontext; sitz: number; lage: Lage };
@@ -128,17 +139,19 @@ const reizt = ({ neugier, geschick }: MenschWesen): number => WESEN.unfug ** neu
 export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<MenschWesen>): RegelteilFabrik<BotKontext> => () => {
   const merker = new Map<number, Merker>(), lageFuer = lagemacher();
   const neu = (k: BotKontext): Merker => {
-    // Zum Käfig und ins Steigrohr zieht ihn keine Laune; gewürfelt wird dafür auch nichts, damit alles andere bleibt, wie es war.
-    const laune = DURCHGAENGE.map((d) => (d === FLIEGERWEG || d === STEIGWEG ? 0 : k.zufall() * VORHABEN.laune));
+    // Zum Käfig und in die Rohre nach oben zieht ihn keine Laune; gewürfelt wird dafür auch nichts, damit alles andere bleibt, wie es war.
+    const laune = DURCHGAENGE.map((d) => (d === FLIEGERWEG || d === STEIGWEG || d === FARBWEG ? 0 : k.zufall() * VORHABEN.laune));
     // Der erste Durchgang ist kein Ausgang, nach dieser Laune fragt niemand.
     const eigen = eigeneFolge(laune[0]! / VORHABEN.laune), w: MenschWesen = { ...zieheMensch(eigen), ...wesen?.(merker.size) };
+    const eimerwurf = eigeneFolge(laune[1]! / VORHABEN.laune);
     return {
+      eimerwurf, eimerAb: k.zeit + inSpanne(VORHABEN.eimer, eimerwurf()) / 2,
       wesen: w, st: geschickt(MENSCHEN[staerke], w), eigen, hinaus: null,
       gesehenUm: k.zeit, kennt: new Map(), laune, suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, koederAb: k.zeit + (k.zufall() * VORHABEN.koeder[0]) / 2,
       klimpertAb: w.neugier < WESEN.klimpertAb ? Infinity : k.zeit + inSpanne(VORHABEN.streich, eigen()) / 2, terrariumAb: null, terrariumFehler: 0, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
       uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, lauert: null, ueberlegtBis: 0,
       steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, rappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
-      fliegt: nimmtDenFlieger(w, eigeneFolge(1 - laune[0]! / VORHABEN.laune)()), luft: neueFliegerhand(),
+      fliegt: nimmtDenFlieger(w, eigeneFolge(1 - laune[0]! / VORHABEN.laune)()), luft: neueFliegerhand(), reitet: null, befreite: false, ritt: null,
     };
   };
   /** So viel mal mehr oder weniger als sonst, je nachdem, wie neugierig er ist. */
@@ -328,6 +341,19 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return kasten && karte.dauer[kasten.knoten]! + VORHABEN.schluessel - WESEN.kasten * (m.wesen.geschick - m.wesen.neugier) < karte.dauer[knoten]! ? null : { art: 'terrarium', knoten, ort: { x, y, z }, seit: k.zeit };
   }
 
+  /** Wie weit ist die nächste Hand von der Stelle weg, an der der Farbeimer aufschlägt? */
+  const handAmEimer = ({ s }: Bild): number => Math.min(...aliensIn(s).filter((a) => !pflichtVon(a)).map(({ hand }) => (inGarage(hand) ? weit(hand, EIMERKNALL) : Infinity)));
+  /** Sucht das Alien in der Garage, ist der Eimer da und der Weg hinauf kurz: Dann reizt es ihn. Kann er schon hinaus, hält er sich damit nicht mehr auf. */
+  function eimer(b: Bild, karte: Karte): Vorhaben | null {
+    const { s, m, k } = b, dabei = m.vorhaben?.art === 'eimer';
+    if (s.eimer.lage !== 'steht' || handAmEimer(b) > VORHABEN.eimerHand || (dabei ? k.zeit - m.vorhaben!.seit > VORHABEN.eimerWartet : k.zeit < m.eimerAb)) return null;
+    if (!dabei && alleSchluessel(s.schluessel) && AUSGAENGE.some((d) => bereit(b, d.nr))) return null;
+    const { x, y, z } = KIPPPLATZ, knoten = knotenBei(netz(), { x, y, z }, 1);
+    if (knoten < 0 || (!dabei && karte.dauer[knoten]! >= VORHABEN.eimerWeit * jeNeugier(m, WESEN.umweg))) return null;
+    if (!dabei) m.eimerAb = k.zeit + inSpanne(VORHABEN.eimer, m.eimerwurf()) / jeNeugier(m, WESEN.unfug);
+    return { art: 'eimer', knoten, ort: { x, y, z }, seit: k.zeit };
+  }
+
   /** Geht es hier hinaus, sobald alle Schlüssel da sind? */
   const bereit = ({ s, m }: Bild, nr: number): boolean => { const weiss = m.kennt.get(nr); return weiss === 'offen' || (weiss === 'verriegelt' && istVersorgt(s.durchgaenge[nr]!, s.werkzeuge)); };
   /**
@@ -405,6 +431,9 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     const { s, ich, m, k } = b, fest = stemmen(b, karte);
     if (fest) return fest;
     if (imGarten(ich)) return zumTor(b, karte);
+    // Oben hinter dem Eimer wartet er ja gerade auf das Licht.
+    const oben = m.vorhaben?.art === 'eimer' && aufEimerbrett(ich) ? eimer(b, karte) : null;
+    if (oben) return oben;
     if (imLicht(b, ich)) {
       m.wartetBis = k.zeit + inSpanne(FLUCHT.nachwarten, k.zufall()) / WESEN.nachwarten ** m.wesen.mut;
       const v = m.vorhaben, d = v?.art === 'hinaus' ? s.durchgaenge[v.nr]! : v?.art === 'schluessel' ? s.kaesten[v.nr]! : null, dran = d !== null && ich.zustand === 'knackt' && d.auf === d.riegel - 1 && d.fortschritt >= VORHABEN.gleichOffen - WESEN.gleichOffen * m.wesen.mut;
@@ -412,7 +441,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       return ich.geheim?.verdeckt ? { art: 'fort', knoten: knotenBei(netz(), ich), ort: { x: ich.x, y: ich.y, z: ich.z }, seit: k.zeit } : fort(b, karte);
     }
     if (k.zeit < m.wartetBis && m.vorhaben?.art === 'fort') return m.vorhaben;
-    return streich(b, karte) ?? zumFlieger(b, karte) ?? befreien(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
+    return streich(b, karte) ?? zumFlieger(b, karte) ?? befreien(b, karte) ?? eimer(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
   }
 
   // -------------------------------------------------------------- Laufen
@@ -428,6 +457,12 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   function insRohr(b: Bild, gang: number): void {
     const l = ROHRLOECHER[gang - ROHRGAENGE[0]!.nr]!, { f } = b, seite = imRohr(f.y) ? 1 : -1, quer = 1.5 * ((f.x - l.x) * l.nz - (f.z - l.z) * l.nx);
     laufe(b, l.nx * seite - l.nz * quer, l.nz * seite + l.nx * quer);
+  }
+
+  /** Genauso das zweite Rohr: unten weiter gegen die Wand nach Norden, oben nach Westen unter die Haube. */
+  function insFarbrohr(b: Bild): void {
+    const { f } = b, { a, b: oben } = FARBWEG, quer = (d: number): number => Math.max(-0.5, Math.min(0.5, 1.5 * d));
+    if (imRohr(f.y)) laufe(b, quer(a.x - f.x), -1); else laufe(b, -1, quer(oben.z - f.z));
   }
 
   /** Ein Schritt auf dem Weg. true, solange noch Weg vor ihm liegt. */
@@ -465,6 +500,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       // Noch halb im Versteck daneben: Da ginge er nicht hindurch und hielte es für versperrt.
       if (f.schlupf) return true;
       if (DURCHGAENGE[kante.gang!]!.art === 'rohrloch') { if (!f.gang) insRohr(b, kante.gang!); return true; }
+      if (kante.gang === FARBWEG.nr) { if (!f.gang) insFarbrohr(b); return true; }
       // Aus dem Schuhkarton geht es oben von selbst; nur an der Leiter drückt man auch dort.
       const { karton, art } = DURCHGAENGE[kante.gang!]!;
       if (!f.gang && (!karton || art === 'leiter') && !k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
@@ -508,10 +544,20 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
+    // Gedrückt wird in kippt(), sobald eine Hand darunter ist.
+    if (v.art === 'eimer') return s.eimer.lage === 'steht' && k.zeit - v.seit < VORHABEN.eimerWartet;
     if (v.art === 'klimpern') { m.klimpertAb = k.zeit + inSpanne(VORHABEN.streich, m.eigen()) / jeNeugier(m, WESEN.unfug); return false; }
     if (v.art === 'streich') { const bis = (s: Spanne): number => k.zeit + inSpanne(s, k.zufall()) / jeNeugier(m, WESEN.unfug); if (LAERMORT[v.nr] !== undefined) m.koederAb = bis(VORHABEN.koeder); else m.streichAb = bis(VORHABEN.streich); }
     if (v.art === 'terrarium') { m.terrariumAb = k.zeit + inSpanne(VORHABEN.terrarium, m.eigen()) / reizt(m.wesen); m.terrariumFehler = 0; }
     return k.handeln(sitz, { art: 'tun' }) && v.art !== 'streich';
+  }
+
+  /** Er steht hinter dem Farbeimer, und darunter ist eine Hand: weg damit. */
+  function kippt(b: Bild): boolean {
+    const { s, f, m, k, sitz } = b;
+    if (s.eimer.lage !== 'steht' || !vorEimer(f) || handAmEimer(b) > VORHABEN.eimerNah || !k.handeln(sitz, { art: 'tun' })) return false;
+    verwerfe(m); m.neuUm = 0; m.flucht = null; m.gefahr = null; m.springt = false;
+    return true;
   }
 
   /** An der Kanone, am Seil, im Flugzeug und oben auf dem Brett: Dort gibt es kein Wegenetz und nichts zu überlegen. */
@@ -524,6 +570,31 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     verwerfe(m); m.neuUm = 0; m.flucht = null; m.gefahr = null; m.springt = false;
     k.handeln(sitz, { art: 'laufen', x: stick.x, z: stick.z, springen: false, zieht: stick.zieht === true });
     if ('ein' in stick && stick.ein) k.handeln(sitz, { art: 'tun' });
+    return true;
+  }
+
+  /** Auf der Kreatur, und wenn sie nahe ist und er will, zu ihr hin. */
+  function reiten(b: Bild): boolean {
+    const { s, ich, f, m, k, sitz } = b, c = s.kreatur;
+    for (const e of s.ereignisse) if (e.art === 'befreit') m.befreite = e.mensch === ich.id;
+    if (f.ritt) {
+      const { x, z, tun, plan } = reitstick(f, s, m.ritt, k.zeit);
+      m.ritt = plan;
+      verwerfe(m); m.neuUm = 0; m.flucht = null; m.gefahr = null; m.springt = false;
+      k.handeln(sitz, { art: 'laufen', x, z, springen: false });
+      // Ein zweites Mal steigt er auf dasselbe Tier nicht: Wäre er hinausgekommen, wäre er ja weg.
+      if (tun && k.handeln(sitz, { art: 'tun' }) && m.reitet) m.reitet.will = false;
+      return true;
+    }
+    m.ritt = null;
+    if (c?.lage !== 'frei') { m.reitet = null; return false; }
+    if (m.reitet?.seit !== c.seit) m.reitet = { seit: c.seit, will: willReiten(m.wesen, m.befreite, m.eigen()) };
+    if (!m.reitet!.will || c.reiter !== null || !f.amBoden || f.gang || f.schlupf || imKarton(ich) || hinterGlas(ich) || untenDrin(ich.y) || !drinnen(ich) || Math.abs(ich.y - c.y) > 1 || weit(c, ich) > VORHABEN.reitenNah || !freieSicht(ich, c) || !rittLohnt(s)) return false;
+    if (weit(c, ich) <= RITT.reichweite) { steh(b); if (k.handeln(sitz, { art: 'tun' })) { verwerfe(m); return true; } }
+    if (!geradeFrei(netz(), b.lage, ich, c)) return false;
+    const l = weit(c, ich) || 1;
+    verwerfe(m); m.neuUm = 0;
+    laufe(b, (c.x - ich.x) / l, (c.z - ich.z) / l, steckt(b));
     return true;
   }
 
@@ -572,7 +643,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (f.fahrt) { steh(b); k.handeln(b.sitz, { art: 'tun' }); return; }
     // Nach Tropfstadt gerät er nur aus Versehen: auf dem kürzesten Weg wieder hinaus.
     if (imStadt(ich.y)) { verwerfe(m); m.neuUm = 0; const hin = f.gang ? null : heimweg(f); laufe(b, hin?.x ?? 0, hin?.z ?? 0, steckt(b) || (f.klettert !== null && !m.springt)); return; }
-    if (luft(b)) return;
+    if (reiten(b)) return;
+    if (luft(b) || kippt(b)) return;
     if (f.gang && !m.weg.length) { steh(b); return; }
     if (m.vorhaben && hatGesehen(b, m.vorhaben) && m.uebergangSeit === null) { verwerfe(m); m.neuUm = 0; }
     if (!imKarton(ich)) m.hinaus = null; else m.hinaus ??= { springt: springtHinaus(m.wesen, m.eigen()), bis: k.zeit + WESEN.springtBis };

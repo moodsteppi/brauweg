@@ -72,6 +72,8 @@ export function gepolstert(k: Bastler, umriss: readonly P2[], stufen: readonly (
 export const SOCKELFUELLUNG = 0.14;
 /** So sieht aufgeschnittene Pappe aus. */
 export const SCHNITTKANTE: Anstrich = { muster: 'welle', linie: 1.1 };
+/** Das eckige Loch in der hinteren Wand vom Bad, in dem das schiefe Fenster sitzt (badezimmer.ts). */
+export const FENSTERLOCH = { x0: 9.9, x1: 16.5, unten: 7.7, oben: 11.25 } as const;
 /** Umriss einer Bodenfläche in der Zeichenebene von `amBoden`, die nach hinten zählt. */
 export const alsUmriss = (f: Kanten): P2[] => [[f.x0, -f.z1], [f.x1, -f.z1], [f.x1, -f.z0], [f.x0, -f.z0]];
 /** Ein verlaufener Fleck um seine Mitte. Er bleibt innerhalb der Ellipse aus dem Kern: Wo keine Farbe liegt, darf keine kleben bleiben, und umgekehrt nur knapp. */

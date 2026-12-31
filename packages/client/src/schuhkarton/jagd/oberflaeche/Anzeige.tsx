@@ -19,6 +19,7 @@ import { beiMausweg, brauchtZeiger, useKlickrat } from '../eingabe/mausblick';
 import { Auswege } from './Auswege';
 import { Pannenbild, Versteckbild, Waffenbild, Werkzeugbild } from './Bilder';
 import type { Hinweis, Ton } from './hinweis';
+import { Farbrand } from './Farbrand';
 import { Freihalter } from './Freihalter';
 import { Horchpfeile } from './Horchpfeile';
 import { Horchwarnung } from './Horchwarnung';
@@ -87,7 +88,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'sitzt' : 'druck'); onZiehen(); return; }
     if (ziehtSofort(mensch.tat.art)) { fuehle('halten'); onZiehen(); return; }
     if (brauchtTempo(mensch.tat.art)) { fuehle((quelle.gerappelt() ?? 1) < 1 ? 'halten' : 'druck'); onZiehen(); return; }
-    if (mensch.tat.art === 'umkehren') { kurzSpringen(); return; }
+    if (mensch.tat.art === 'umkehren' || mensch.tat.art === 'segeln') { kurzSpringen(); return; }
     if (mensch.tat.art === 'unterwegs' || mensch.tat.art === 'klebt') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
@@ -155,6 +156,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     <div className="skj-anzeige" data-rolle={lage.rolle} data-weg={alien?.weg || undefined} data-menue={menue || undefined}>
       {!ende && <Freihalter quelle={quelle} />}
       {lage.phase === 'verlaengerung' && <Verlaengerungsrand quelle={quelle} />}
+      {jagt && <Farbrand quelle={quelle} />}
       {jagt && <Laermbogen quelle={quelle} />}
       {jagt && <Horchpfeile quelle={quelle} stehen={gesichter} />}
       {dabei && mensch.ziel && !knackt && <Wegpunkt quelle={quelle} ziel={mensch.ziel} platz={wegpunkt} />}

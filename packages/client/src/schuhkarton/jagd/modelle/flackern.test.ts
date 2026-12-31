@@ -7,12 +7,13 @@ import { Group, InstancedBufferGeometry, Mesh, PerspectiveCamera, ShaderChunk, S
 import { describe, expect, it } from 'vitest';
 
 import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { HEBTUM, KNALLUM, LOSUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { BRETTER } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { stadtOrt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DurchgangZustand } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { FARBEIMER, FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { amBoden, Bastler, FLECK, lage, type Anstrich } from '../../modelle/stil-haus';
 import { insBild } from '../ebene';
@@ -90,6 +91,16 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
     h.ansicht('mensch');
     for (const t of [1.5, 4, 9]) {
       h.sabotagen(STREICHE.map(({ nr }) => ({ nr, bereit: false, t })), new Set(), 1 / 30);
+      h.aktualisieren(1 / 30);
+      expect(stellen([h.gruppe]), `nach ${t} s`).toEqual([]);
+    }
+    h.entsorgen();
+  }, 240_000);
+  it('während der Farbeimer kippt, unten liegt und der nächste hinaufkommt', () => {
+    const h = baueHaus({ guete: 'hoch' });
+    h.ansicht('mensch');
+    for (const [lage, t] of [['kippt', LOSUM - 0.1], ['liegt', KNALLUM + 2], ['winde', HEBTUM + 0.3], ['winde', FARBEIMER.pause - 1]] as const) {
+      h.eimer({ lage, seit: 0, mal: 1 }, t);
       h.aktualisieren(1 / 30);
       expect(stellen([h.gruppe]), `nach ${t} s`).toEqual([]);
     }
