@@ -19,46 +19,54 @@ const PAUSE = 30_000;
 /** So viel Stille (s) stellt ein Decoder höchstens voran. Mehr heißt: Das ist nicht unsere Datei. */
 const VERSATZ = 0.15;
 
-let spur: Spur | null = null, laedt = false, wieder = 0, halter = 0;
-
-export function leiheSpur(): Leihe {
-  let meine = true;
-  halter += 1;
-  lade();
-  return {
-    // Wer die Töne erst mitten in der Runde aufdreht, soll sie auch noch bekommen.
-    da: () => { if (!spur) lade(); return spur; },
-    zurueck: () => {
-      if (!meine) return;
-      meine = false;
-      halter -= 1;
-      if (halter === 0) spur = null;
-    },
+/**
+ * Eine Datei für alle, die sie brauchen: Sie kommt einmal und geht mit dem Letzten. `sofort`: schon beim Leihen laden, sonst erst, wenn jemand fragt.
+ * Auch das Tanzlied (tanzklang.ts) wird so verliehen.
+ */
+export function verleih(hole: () => Promise<Spur | null>, sofort: boolean): () => Leihe {
+  let spur: Spur | null = null, laedt = false, wieder = 0, halter = 0;
+  const lade = (): void => {
+    if (spur || laedt || Date.now() < wieder || holeEinstellungen().sounds === 0) return;
+    laedt = true;
+    void hole().catch(() => null).then((s) => {
+      laedt = false;
+      if (!s) wieder = Date.now() + PAUSE;
+      else if (halter > 0) spur = s;
+    });
+  };
+  return () => {
+    let meine = true;
+    halter += 1;
+    if (sofort) lade();
+    return {
+      // Wer die Töne erst mitten in der Runde aufdreht, soll sie auch noch bekommen.
+      da: () => { if (!spur) lade(); return spur; },
+      zurueck: () => {
+        if (!meine) return;
+        meine = false;
+        halter -= 1;
+        if (halter === 0) spur = null;
+      },
+    };
   };
 }
 
-function lade(): void {
-  if (spur || laedt || Date.now() < wieder || holeEinstellungen().sounds === 0) return;
-  laedt = true;
-  void hole().catch(() => null).then((s) => {
-    laedt = false;
-    if (!s) wieder = Date.now() + PAUSE;
-    else if (halter > 0) spur = s;
-  });
-}
-
-async function hole(): Promise<Spur | null> {
+/** Holt eine Tondatei und entpackt sie in der angegebenen Rate. `null`: Dieser Browser kann es nicht, oder es gibt sie nicht. */
+export async function entpacke(pfad: string, rate: number): Promise<AudioBuffer | null> {
   const Bau = globalThis.OfflineAudioContext ?? (globalThis as { webkitOfflineAudioContext?: typeof OfflineAudioContext }).webkitOfflineAudioContext;
   if (!Bau) return null;
-  const antwort = await fetch(TONSPUR.pfad);
+  const antwort = await fetch(pfad);
   if (!antwort.ok) return null;
   const roh = await antwort.arrayBuffer();
-  const k = new Bau(1, 1, RATE);
+  const k = new Bau(1, 1, rate);
   // Alte Safaris kennen nur die Rückrufe, neue liefern ein Versprechen.
-  const puffer = await new Promise<AudioBuffer>((gut, schlecht) => { void k.decodeAudioData(roh, gut, schlecht)?.catch(schlecht); });
-  const versatz = versatzVon(puffer.getChannelData(0), puffer.sampleRate);
-  return versatz === null || puffer.duration < TONSPUR.dauer + versatz - 0.05 ? null : { puffer, versatz };
+  return new Promise<AudioBuffer>((gut, schlecht) => { void k.decodeAudioData(roh, gut, schlecht)?.catch(schlecht); });
 }
+
+export const leiheSpur = verleih(async () => {
+  const puffer = await entpacke(TONSPUR.pfad, RATE), versatz = puffer && versatzVon(puffer.getChannelData(0), puffer.sampleRate);
+  return !puffer || versatz === null || puffer.duration < TONSPUR.dauer + versatz - 0.05 ? null : { puffer, versatz };
+}, true);
 
 /** Wo der Knacks am Anfang sitzt, sagt, wie viel Stille der Decoder vorangestellt hat. `null`: Da ist keiner. */
 export function versatzVon(werte: Float32Array, rate: number): number | null {

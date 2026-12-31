@@ -36,7 +36,7 @@ describe('Das hohe Gras', () => {
         const g = GRUEN.find((e) => e.art === 'gras' && Math.abs(a[i * 16 + 12]! - e.x) <= e.b / 2 && Math.abs(a[i * 16 + 14]! - e.z) <= e.t / 2);
         expect(g, `${a[i * 16 + 12]} ${a[i * 16 + 14]}`).toBeDefined(); je.set(g!.nr, (je.get(g!.nr) ?? 0) + 1);
       }
-      for (const g of GRUEN) if (g.art === 'gras') expect(je.get(g.nr)! / (g.b * g.t), `${g.nr}`).toBeGreaterThan(guete === 'hoch' ? 2.2 : 1.6);
+      for (const g of GRUEN) if (g.art === 'gras' && !g.wild) expect(je.get(g.nr)! / (g.b * g.t), `${g.nr}`).toBeGreaterThan(guete === 'hoch' ? 2.2 : 1.6);
       m.entsorgen();
     }
   });

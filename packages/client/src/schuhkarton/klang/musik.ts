@@ -7,14 +7,14 @@ import { beben, bogen, midiHz, perk, zisch, type Rezept } from './schicht';
 
 export type Instrument = 'kalimba' | 'bass' | 'zupf' | 'rassel' | 'holz' | 'pauke' | 'teppich' | 'glas' | 'uhr' | 'stich' | 'treiber' | 'besen';
 
-export interface Note {
+export interface Note<I extends string = Instrument> {
   /** Beginn in Schlägen (Viertel) ab Taktanfang, 0 bis unter 4. */
   schlag: number;
   /** Länge in Schlägen. */
   dauer: number;
   midi: number;
   laut: number;
-  instrument: Instrument;
+  instrument: I;
 }
 
 const HALBTON: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -26,8 +26,8 @@ export function midiAus(name: string): number {
 }
 
 /** Einen Takt Notenschrift lesen. */
-export function lies(takt: string, instrument: Instrument, laut: number): Note[] {
-  const noten: Note[] = [];
+export function lies<I extends string = Instrument>(takt: string, instrument: I, laut: number): Note<I>[] {
+  const noten: Note<I>[] = [];
   const achtel = takt.trim().split(/\s+/);
   if (achtel.length !== 8) throw new Error(`Takt braucht acht Achtel: ${takt}`);
   achtel.forEach((z, i) => {

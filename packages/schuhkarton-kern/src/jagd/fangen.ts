@@ -23,6 +23,7 @@
 import { laesstLos, pause } from './alien-hand.js';
 import { BAD, GARAGE, GRUND, INNEN, KARTON, KARTONMITTE, PAPPE, bisKarton, freieSicht, imKarton, inWand, istFrei, klemme } from './arena.js';
 import { bereichBei } from './grund.js';
+import { WILDGARTEN } from './wildgarten.js';
 import { fallenLassen, rappleAuf } from './bewegung.js';
 import { abwurfplatz, schickeLos } from './flitzer.js';
 import { neuerWeg, startlochOffen } from './karton.js';
@@ -39,11 +40,11 @@ type Grund = Extract<EreignisInhalt, { art: 'entwischt' }>['grund'];
 const EPS = 1e-9;
 
 /**
- * Die nächste Stelle auf dieser Höhe, an der eine Figur fällt, ohne in etwas zu stecken, in Ringen um `ort`, zuerst zur Mitte des Hauses hin, in Garage und Bad zu deren.
+ * Die nächste Stelle auf dieser Höhe, an der eine Figur fällt, ohne in etwas zu stecken, in Ringen um `ort`, zuerst zur Mitte des Hauses hin, in Garage, Bad und Wildgarten zu deren.
  * Nie auf der anderen Seite der Außenwand oder der Wand zur Garage. `fest`: woran man gerade stößt.
  */
 export function freieStelle(fest: readonly Flaeche[], ort: Punkt3, r: number = MENSCH.radius): Punkt3 {
-  const wo = bereichBei(ort), rand = { haus: INNEN, garage: GARAGE, bad: BAD, garten: GRUND }[wo], mitte = wo === 'garage' ? GARAGE : wo === 'bad' ? BAD : INNEN;
+  const wo = bereichBei(ort), rand = { haus: INNEN, garage: GARAGE, bad: BAD, wildgarten: WILDGARTEN, garten: GRUND }[wo], mitte = wo === 'garage' ? GARAGE : wo === 'bad' ? BAD : wo === 'wildgarten' ? WILDGARTEN : INNEN;
   const x = klemme(ort.x, rand.x0 + r, rand.x1 - r), z = klemme(ort.z, rand.z0 + r, rand.z1 - r);
   const vorn = Math.atan2((mitte.x0 + mitte.x1) / 2 - x, (mitte.z0 + mitte.z1) / 2 - z);
   for (let weit = 0; weit <= rand.x1 - rand.x0; weit += r) {

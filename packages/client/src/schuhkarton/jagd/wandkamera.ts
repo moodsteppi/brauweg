@@ -100,7 +100,7 @@ export class Wandkamera {
   }
 }
 
-function zwischen(a: Kameralage, b: Kameralage, u: number): Kameralage {
+export function zwischen(a: Kameralage, b: Kameralage, u: number): Kameralage {
   return {
     ort: { x: mische(a.ort.x, b.ort.x, u), y: mische(a.ort.y, b.ort.y, u), z: mische(a.ort.z, b.ort.z, u) }, gier: kurz(a.gier + kurz(b.gier - a.gier) * u), neigung: mische(a.neigung, b.neigung, u),
     oeffnung: mische(a.oeffnung, b.oeffnung, u), ...((a.kippen || b.kippen) && { kippen: mische(a.kippen ?? 0, b.kippen ?? 0, u) }),

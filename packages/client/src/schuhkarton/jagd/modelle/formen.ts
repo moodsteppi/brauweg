@@ -59,7 +59,7 @@ export const kasten = (b: number, h: number): P2[] => [[-b / 2, -h / 2], [b / 2,
 /** Rechteck mit runden Ecken; `teile` je Ecke. */
 export const rundeck = (b: number, t: number, r: number, teile = 2): P2[] =>
   ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sy], ecke) => Array.from({ length: teile + 1 }, (_, i): P2 => { const w = ((ecke + i / teile) * Math.PI) / 2; return [sx * (b / 2 - r) + Math.cos(w) * r, sy * (t / 2 - r) + Math.sin(w) * r]; }));
-/** Ein Polster mit Deckel, für alles Große, das oben flach endet. Ohne ihn schaut man von oben hinein (hohl.test.ts); liefe es stattdessen auf einen Punkt zu, zöge sich das Karo in die Mitte. */
+/** Ein Polster mit Deckel, für alles Große, das oben flach endet. Ohne ihn schaut man von oben hinein (deckel.test.ts); liefe es stattdessen auf einen Punkt zu, zöge sich das Karo in die Mitte. */
 export function gepolstert(k: Bastler, umriss: readonly P2[], stufen: readonly (readonly [anteil: number, y: number])[], a: Anstrich): void {
   const [g, y] = stufen[stufen.length - 1]!;
   k.polster(umriss, stufen, a);
@@ -72,6 +72,8 @@ export function gepolstert(k: Bastler, umriss: readonly P2[], stufen: readonly (
 export const SOCKELFUELLUNG = 0.14;
 /** So sieht aufgeschnittene Pappe aus. */
 export const SCHNITTKANTE: Anstrich = { muster: 'welle', linie: 1.1 };
+/** Das eckige Loch in der hinteren Wand vom Bad, in dem das schiefe Fenster sitzt (badezimmer.ts). */
+export const FENSTERLOCH = { x0: 9.9, x1: 16.5, unten: 7.7, oben: 11.25 } as const;
 /** Umriss einer Bodenfläche in der Zeichenebene von `amBoden`, die nach hinten zählt. */
 export const alsUmriss = (f: Kanten): P2[] => [[f.x0, -f.z1], [f.x1, -f.z1], [f.x1, -f.z0], [f.x0, -f.z0]];
 /** Ein verlaufener Fleck um seine Mitte. Er bleibt innerhalb der Ellipse aus dem Kern: Wo keine Farbe liegt, darf keine kleben bleiben, und umgekehrt nur knapp. */

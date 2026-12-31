@@ -10,15 +10,16 @@
  *   Wer im Sprung über einem Loch im Boden herunterkommt, fällt ebenso ohne Druck hinein; das rechnet bewegung.ts, damit das Gerät es im selben Takt zeigt.
  *   Legt das Alien etwas Schweres auf ein Loch im Boden (dinge.ts), ist es zu. Von unten stemmt man es weg: ein Knackspiel, dann fliegt das Ding beiseite. Das kracht so, dass
  *   jedes Alien die Stelle erfährt, nicht nur die Richtung. Hinauf geht es danach nicht von selbst: Manchmal will man gerade nicht dort sein, wo es gekracht hat.
+ * Am Damm im Wildgarten kommt die Kurbel vor dem letzten Schloss: Das ist hier keines, sondern das Aufkurbeln (wartetAufKurbel in tun.ts, knack/kurbeln.ts).
  * Schreibt: durchgaenge (zustand, knackt, drin, farbe), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, angesetzt, ausgangOffen, aufgestemmt. Den Ausbruch meldet runde.ts, wenn
  *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
- * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, jeder bekommt eine Farbe, der Rest ist vernagelt. Die Grabung und der Käfig mit der Hakenkanone (flieger.ts) nehmen daran nicht teil, sie gehen immer und haben ihre eigene Farbe. Bodenbretter sind immer offen.
+ * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, davon einer oder zwei im Wildgarten (DURCHGANG.zweiWilde), jeder bekommt eine Farbe, der Rest ist vernagelt. Die Grabung und der Käfig mit der Hakenkanone (flieger.ts) nehmen daran nicht teil, sie gehen immer und haben ihre eigene Farbe. Bodenbretter sind immer offen.
  *   Vor dem Loch zur Garage hängen jede Runde Bretter; sie gehen von beiden Seiten ab, ohne Schlüssel und Werkzeug (DURCHGANG.bretter).
  */
-import { AUSGAENGE, DURCHGAENGE, FLIEGERWEG, GRABUNG, deckelAuf, gangDauer, imKarton } from './arena.js';
+import { AUSGAENGE, DURCHGAENGE, WILDWEGE, FLIEGERWEG, GRABUNG, deckelAuf, gangDauer, imKarton } from './arena.js';
 import { beginneGang, wirdGefuehrt } from './bewegung.js';
 import { fliege } from './dinge.js';
-import { gehtHindurch, kannAnsetzen, kannKnacken, laeuftHinein, vorDurchgang } from './tun.js';
+import { gehtHindurch, kannAnsetzen, kannKnacken, laeuftHinein, vorDurchgang, wartetAufKurbel } from './tun.js';
 import type { Aktion, Ausgangfarbe, Kontext, Mensch, RegelteilFabrik, Teilsicht } from './typen.js';
 import { LOECHER } from './tunnel.js';
 import { menschAnSitz } from './welt.js';
@@ -61,7 +62,9 @@ export const durchgang: RegelteilFabrik = () => {
     name: 'durchgang',
     start(k: Kontext): void {
       const ausgaenge = AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => d.nr);
-      for (const nr of auslosen(ausgaenge, DURCHGANG.offenHaus, k.zufall)) k.welt.durchgaenge[nr]!.zustand = 'zu';
+      const wilde = WILDWEGE.map((d) => d.nr), offen = Math.min(DURCHGANG.offenHaus, k.zufall() < DURCHGANG.zweiWilde ? 2 : 1);
+      const zu = [...auslosen(wilde, offen, k.zufall), ...auslosen(ausgaenge.filter((nr) => !wilde.includes(nr)), DURCHGANG.offenHaus - offen, k.zufall)];
+      for (const nr of zu) k.welt.durchgaenge[nr]!.zustand = 'zu';
       ausgaenge.map((nr) => k.welt.durchgaenge[nr]!).filter((s) => s.zustand !== 'zu').forEach((s, i) => { s.farbe = i as Ausgangfarbe; });
       k.welt.durchgaenge[GRABUNG.nr]!.farbe = DURCHGANG.offenHaus as Ausgangfarbe;
       k.welt.durchgaenge[FLIEGERWEG.nr]!.farbe = (DURCHGANG.offenHaus + 1) as Ausgangfarbe;
@@ -75,6 +78,8 @@ export const durchgang: RegelteilFabrik = () => {
         const knackt = s.zustand === 'verriegelt' ? daran.filter((f) => f.zustand === 'knackt') : [];
         for (const f of daran) if (!knackt.includes(f)) f.tutAn = null;
         s.knackt = knackt.map((f) => f.id);
+        // Er drehte schon das vorletzte Schloss auf, aber die Kurbel fehlt noch.
+        if (wartetAufKurbel(s)) { for (const f of knackt) f.tutAn = null; s.knackt = []; }
         if (s.zustand !== 'verriegelt' || s.auf < s.riegel) continue;
         // Die Schlösser sind auf, aber ohne Werkzeug rührt sich nichts: Hier ist erst einmal nichts mehr zu tun.
         if (!s.drin) { for (const f of knackt) f.tutAn = null; s.knackt = []; continue; }

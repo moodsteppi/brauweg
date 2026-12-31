@@ -1,6 +1,7 @@
 /**
  * In den Wänden: ein Netz aus Lüftungsrohren, in dem man wirklich läuft. Hinein geht es durch runde Öffnungen dicht über dem Boden, in jedem Zimmer zwei und in der Garage eine, drei
  * davon in Möbeln: einfach hineinlaufen, einen Knopf braucht es nicht. Wer drin ist, sucht sich an den Abzweigungen aus, wo er wieder herauskommt.
+ * Gleich hinter der Öffnung der Garage geht es zusätzlich senkrecht hinauf, auf das Brett mit dem Farbeimer (eimerplatz.ts); das ist ein eigener Durchgang (`FARBWEG` in arena.ts).
  *
  * Anders als die Tunnel, die in der Mitte des Hauses von einem Zimmer ins nächste führen, läuft die Leitung hier durch die Außenwände um das Haus herum und quer durch die
  * lange Mauer. An zwei Stellen ist sie verstopft (`STOPFEN`), so sind es zwei Hälften: Schlafzimmer und Wohnzimmer hier, Flur, Küche, Garage und die Wand neben der Küchentür dort.

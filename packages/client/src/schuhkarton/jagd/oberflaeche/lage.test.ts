@@ -1,4 +1,5 @@
 import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOTOR, FAHRLINIE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -657,6 +658,53 @@ describe('Unter der Erde und im Garten', () => {
     expect(lage(a).hinweis).toEqual({ text: 'ausbruch', ton: 'warnung' });
     a.ausbrecher = []; expect(lage(a).hinweis?.text).not.toBe('ausbruch');
     expect(s.ich.rolle).toBe('mensch');
+  });
+});
+
+describe('Mit dem Flitzer hinaus', () => {
+  const faehrt = (ort: Punkt3, klappe: 'offen' | 'verriegelt' = 'offen'): Sicht => {
+    const s = draussen(); s.zeit = 60;
+    vor(s, 'klappe', klappe); stelle(s, ort); ich(s).zustand = 'faehrt';
+    return s;
+  };
+  const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!, ENDE = FAHRLINIE.at(-1)!;
+  it('zur offenen Katzenklappe führt der Pfeil und gleich hindurch; solange sie zu ist, zählt sie nicht', () => {
+    for (const ort of [{ x: 40, y: 0, z: 8 }, { ...KLAPPE.a, z: KLAPPE.a.z + 1 }, { x: 50, y: 0, z: 0.3 }]) {
+      const z = lage(faehrt(ort)).mensch!.ziel!;
+      expect(z.art).toBe('ausgang');
+      expect(z.weg.at(-1)).toEqual(FAHRLINIE[1]);
+      expect(z.weg[0]!.z).toBeLessThan(ort.z);
+    }
+    expect(lage(faehrt({ x: 40, y: 0, z: 8 }, 'verriegelt')).mensch!.ziel?.weg.at(-1)).not.toEqual(FAHRLINIE[1]);
+  });
+  it('draußen führt der Pfeil im Auto die Autostrecke entlang, zu Fuß wie immer zu einem der Tore', () => {
+    let vorher = Infinity;
+    for (const p of FAHRLINIE.slice(1, -1)) {
+      const s = faehrt({ ...p, y: 0 }), z = lage(s).mensch!.ziel!;
+      expect([z.art, z.weg.at(-1)], `${p.x}/${p.z}`).toEqual(['tor', ENDE]);
+      // Er zeigt nie zurück, und es wird immer kürzer.
+      expect(FAHRLINIE.findIndex((q) => q.x === z.weg[0]!.x && q.z === z.weg[0]!.z)).toBeGreaterThan(FAHRLINIE.indexOf(p));
+      expect(z.weit).toBeLessThanOrEqual(vorher); vorher = z.weit;
+      expect(lage(s).auswege.every((a) => a.nr === AUTOTOR.nr)).toBe(true);
+      ich(s).zustand = 'laeuft';
+      expect(lage(s).auswege.some((a) => a.nr === AUTOTOR.nr)).toBe(false);
+    }
+    // Wer daneben im Garten steht, muss an ihren Anfang.
+    expect(lage(faehrt({ x: 38, y: 0, z: -4 })).mensch!.ziel!.weg.slice(-FAHRLINIE.length + 1)).toEqual(FAHRLINIE.slice(1));
+  });
+  it('das Alien sieht die Schranke nur, solange es draußen jemanden fahren sieht', () => {
+    const s = frischeSicht('alien'), schranke = (): boolean => lage(s).auswege.some((a) => a.nr === AUTOTOR.nr && a.art === 'tor');
+    alleSchluessel(s); imGarten(s);
+    expect(schranke()).toBe(false);
+    s.flitzer = { x: 52, y: 0, z: -7, winkel: 0, tempo: 4, lage: 'faehrt', fahrer: 1 }; expect(schranke()).toBe(true);
+    s.flitzer.lage = 'steht'; expect(schranke()).toBe(false);
+  });
+  it('drei kurze Sätze: dass man hindurchpasst, wohin draußen, und dass die Schranke wartet', () => {
+    const satz = (ort: Punkt3, seit?: Partial<Seit>): string | undefined => { const s = faehrt(ort); return lage(s, { ...merke(null, s), flitzerSeit: 0, gartenSeit: null, ...seit }).hinweis?.text; };
+    expect(satz({ x: 50, y: 0, z: 4 })).toBe('durchfahren');
+    expect(satz({ x: 50, y: 0, z: -2 }, { gartenSeit: 59 })).toBe('autostrecke');
+    expect(satz({ x: 58, y: 0, z: -13 }, { gartenSeit: 40 })).toBe('schranke');
+    expect(satz({ x: 52, y: 0, z: -7 }, { gartenSeit: 40 })).toBeUndefined();
   });
 });
 

@@ -54,7 +54,7 @@ export function verbindeZusatz(flaeche: HTMLElement, rolle: Rolle, kamera: Requi
       const t = tasten?.richtung() ?? { rechts: 0, vor: 0 }, rechts = stick.x + t.rechts, vor = t.vor - stick.y, l = Math.hypot(rechts, vor), hoechstens = leise ? SCHLEICHEN : 1;
       return l > hoechstens ? { rechts: (rechts / l) * hoechstens, vor: (vor / l) * hoechstens } : { rechts, vor };
     },
-    umsehen: { drehen: kamera.drehen, haelt: (an) => halte('finger', an) },
+    umsehen: { drehen: (dx, dy) => { const f = tempoFaktor(); kamera.drehen(dx * f, dy * f); }, haelt: (an) => halte('finger', an) },
     loslassen() { tasten?.loslassen(); lass(); },
     entsorgen() { ab.abort(); abPad(); abMaus(); lass(); },
   };

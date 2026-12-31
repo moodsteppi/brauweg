@@ -3,86 +3,35 @@
  * Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er selbst sieht den Film.
  *
  * Nur Rechnen, ohne three.js: Aus den Sekunden seit dem Tor folgt, wo alle und alles ist und wo die Kamera steht. Zwischen zwei Einstellungen wird hart geschnitten.
- * Die Requisiten baut requisiten.ts, abgespielt wird er wie die Sabotagen (sabotagefilm.ts).
+ * Womit sie gebaut sind, steht in drehbuch.ts, die drei Filme aus dem Wildgarten in wild.ts, der auf der Kreatur in momo.ts. Die Requisiten baut requisiten.ts, abgespielt wird er wie die Sabotagen (sabotagefilm.ts).
  */
 import { AUSGAENGE, FLIEGERWEG, OBERLICHT } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOTOR } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { GARTENTORE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { MenschId, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import type { MenschZustandsname } from '../../../modelle/mensch';
 import { GRIFFHOEHE } from '../../../modelle/mensch/fluchthaltungen';
 import { klemme, mische } from '../../../modelle/stil-haus';
-import { aufWeg, richtung, tempo, type Stelle, type Stuetze, type Wegpunkt } from '../../filmweg';
-import type { Klangname } from '../../klang/rezepte';
+import { aufWeg, richtung, tempo, type Stelle, type Wegpunkt } from '../../filmweg';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from '../umgebung';
+import { amBoden, aufgesessen, film, HUEFTE, MENGE, mitfahrt, R, RUND, satz, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './drehbuch';
+import { MOMOFILME } from './momo';
+import { EICHHORNFILM, FLUTFILM, MAEHERFILM } from './wild';
 
-/** Was nur in den Filmen vorkommt. Von manchem gibt es mehrere. */
-export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9, kueken: 3 } as const;
-export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'seife' | 'schwall' | 'schaufel' | 'laub' | 'gras' | 'flieger' | 'nest' | `gans${number}` | `samen${number}` | `huegel${number}` | `blase${number}` | `kueken${number}`;
-export interface Teil extends Punkt3 { gier?: number; neigt?: number; rollt?: number; /** 1 = so groß wie gebaut. */ gross?: number; /** Nur längs z gestreckt. */ lang?: number }
-export interface Fluchtbild {
-  /** Der Entkommene; `null`: gerade nicht zu sehen. `neigt` und `rollt` um die Hüfte. */
-  figur: (Punkt3 & { gier: number; neigt?: number; haltung: MenschZustandsname; tempo: number }) | null;
-  /** Das Spielzeugauto; dann sitzt er darin. */
-  flitzer?: (Punkt3 & { winkel: number; tempo: number }) | undefined;
-  /** Das Auto der Nachbarn; ohne das fährt es, wie es immer fährt. */
-  wagen?: Punkt | undefined;
-  teile: Partial<Record<Requisit, Teil>>;
-  /** Durch das hohe Gras läuft etwas: wo es jetzt ist und wo es eben war. Die Halme weichen aus und schwingen nach. */
-  streift?: readonly Punkt[] | undefined;
-}
-/** Ein Augenblick, in dem etwas zu hören oder zu spüren ist. `staub` und `beben` von 0 bis 1; `teile`: So viele Fetzen in diesen Farben fliegen. */
-export interface Fluchtmarke { um: number; ort: Punkt3; klang?: Klangname; staerke?: number; hoehe?: number; staub?: number; beben?: number; teile?: { zahl: number; farben: readonly string[]; wucht: number; gross: number } }
-export interface Flucht {
-  dauer: number;
-  /** Zu diesen Zeiten springt die Kamera in die nächste Einstellung. */
-  schnitte: readonly number[];
-  stuetzen: readonly Stuetze[];
-  /** Je Einstellung die Stütze, die als stehendes Bild gilt, wenn weniger Bewegung eingestellt ist. */
-  steht: readonly number[];
-  bild: (t: number) => Fluchtbild;
-  marken: readonly Fluchtmarke[];
-}
+export { MENGE, type Flucht, type Fluchtbild, type Fluchtmarke, type Requisit, type Teil } from './drehbuch';
 
 /** Wo im Papierboot die Füße dessen sind, der darin sitzt: so weit hinter der Mitte und so hoch. */
 const SITZT = { y: 0.16, z: 0.62 } as const;
-const RUND = Math.PI * 2, R = Math.PI / 2;
-/** Eine Einstellung. `steht` (s): So sieht sie als stehendes Bild aus, wenn weniger Bewegung eingestellt ist. */
-interface Einstellung { stuetzen: readonly Stuetze[]; steht: number }
-/** Setzt den Film aus seinen Einstellungen zusammen; geschnitten wird dort, wo die nächste anfängt. */
-function film(dauer: number, szenen: readonly Einstellung[], bild: Flucht['bild'], marken: readonly Fluchtmarke[]): Flucht {
-  const stuetzen = szenen.flatMap((e) => e.stuetzen);
-  return { dauer, schnitte: szenen.slice(1).map((e) => e.stuetzen[0]!.t), stuetzen, steht: szenen.map((e) => stuetzen.findIndex((s) => s.t >= e.steht - 1e-9)), bild, marken };
-}
-/** Die Kamera fährt neben etwas her: `ort` sagt, wo sie gerade ist, `offen` geht vom ersten zum zweiten Wert. Alle Stützen teilen sich ein Ziel, gerechnet wird es je Bild einmal. */
-function mitfahrt(von: number, bis: number, [offen, zuletzt]: readonly [number, number], ort: (t: number, u: number) => Stelle, ziel: (t: number) => Stelle): Stuetze[] {
-  const n = Math.ceil((bis - von) / 0.12);
-  let wann = NaN, wo: Stelle = [0, 0, 0];
-  const einmal = (t: number): Stelle => { if (t !== wann) { wann = t; wo = ziel(t); } return wo; };
-  return Array.from({ length: n + 1 }, (_, i) => { const u = i / n, t = von + (bis - 0.01 - von) * u; return { t, ort: ort(t, u), ziel: einmal, offen: mische(offen, zuletzt, u) }; });
-}
-const stufe = (a: number, b: number, t: number): number => { const u = klemme((t - a) / (b - a)); return u * u * (3 - 2 * u); };
-const stelle = ({ x, y, z }: Punkt3, hoch = 0): Stelle => [x, y + hoch, z];
-/** Ein Satz von `a` nach `b`, `hoch` Meter über die gerade Linie. */
-const satz = (a: Punkt3, b: Punkt3, hoch: number, u: number): Punkt3 => ({ x: mische(a.x, b.x, u), y: mische(a.y, b.y, u) + hoch * 4 * u * (1 - u), z: mische(a.z, b.z, u) });
-/** Geneigt wird eine Figur um die Hüfte, so hoch über den Füßen (figuren.ts); ein Reittier dagegen um seinen eigenen Ort. */
-const HUEFTE = 0.55;
-/** Wo die Füße dessen sind, der aufsitzt: `y` hoch und `z` hinter der Mitte. Er geht jede Bewegung mit, als wäre er angewachsen, sonst rutschte er bei jedem Satz über den Rücken. */
-function aufgesessen(auf: Teil, y: number, z: number): Punkt3 {
-  const { gier = 0, neigt = 0, rollt = 0 } = auf, seit = -y * Math.sin(rollt), hoch = y * Math.cos(rollt) + HUEFTE, vor = hoch * Math.sin(neigt) - z * Math.cos(neigt);
-  return { x: auf.x + Math.cos(gier) * seit + Math.sin(gier) * vor, y: auf.y + hoch * Math.cos(neigt) + z * Math.sin(neigt) - HUEFTE, z: auf.z - Math.sin(gier) * seit + Math.cos(gier) * vor };
-}
-/** Stellt es auf die Wiese: Hinten steigt sie an. */
-const amBoden = (p: Punkt3): Punkt3 => ({ ...p, y: p.y + Math.max(0, bodenhoehe(p.x, p.z)) });
 const LAUB = ['#c98d3c', '#b5562f', '#8dab62', '#dba63c'] as const, WASSER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const, ERDE = ['#7a5a3c', '#96714c', '#5e4630'] as const, FLAUM = ['#fffdf6', '#f3eee0'] as const;
 const nr = (art: string): number => AUSGAENGE.find((d) => d.art === art)!.nr;
 const NORDTOR = tormitte(GARTENTORE.find((t) => t.achse === 'z')!), SPUR = STRASSE.z + 2.6;
 
-// ---------------------------------------------------------------- Katzenklappe: im Spielzeugauto über die Straße
+// ---------------------------------------------------------------- Katzenklappe oder Autostrecke: im Spielzeugauto über die Straße
 
-const KLAPPE = AUSGAENGE.find((d) => d.art === 'klappe')!.b;
-const AUTO: { klappe: Wegpunkt[]; strasse: Wegpunkt[]; wald: Wegpunkt[]; nachbar: Wegpunkt[] } = {
-  klappe: [[-0.5, KLAPPE.x, 0, 5], [0.35, KLAPPE.x, 0, 0], [1, KLAPPE.x - 0.1, 0, -5], [2, KLAPPE.x - 0.5, 0, -12]],
+/** Am Ende der Autostrecke geht es unter der offenen Schranke hindurch und gleich nach links, zur Lücke gegenüber. */
+const SCHRANKE: Punkt3 = { ...tormitte(AUTOTOR), y: 0 };
+const AUTO: { schranke: Wegpunkt[]; strasse: Wegpunkt[]; wald: Wegpunkt[]; nachbar: Wegpunkt[] } = {
+  schranke: [[-0.6, SCHRANKE.x - 2.4, 0, -12.3], [0.35, SCHRANKE.x - 0.1, 0, -14.4], [1, SCHRANKE.x - 1.6, 0, -18.4], [2, SCHRANKE.x - 7.6, 0, -21.4]],
   strasse: [[1, NORDTOR.x, 0, -19.6], [1.4, NORDTOR.x, 0, -22.6], [2.7, NORDTOR.x + 0.2, 0, -32.4], [4.4, NORDTOR.x + 0.6, 0, -45]],
   wald: [[3.8, NORDTOR.x + 0.6, 0, -43], [5.2, NORDTOR.x + 1.6, 0, -52.6], [6.2, NORDTOR.x + 1.9, 0, -59.4], [7.6, NORDTOR.x - 0.6, 0, -69]],
   // Er kommt gerade noch zum Stehen.
@@ -92,15 +41,15 @@ const AUTO: { klappe: Wegpunkt[]; strasse: Wegpunkt[]; wald: Wegpunkt[]; nachbar
 const BORDE = [STRASSE.z + STRASSE.halb + 0.2, STRASSE.z - STRASSE.halb - 0.2];
 const hopser = (z: number): number => BORDE.reduce((h, b) => { const u = (b + 0.5 - z) / 2.6; return h + (u > 0 && u < 1 ? 0.55 * 4 * u * (1 - u) : 0); }, 0);
 const autoBei = (t: number): Punkt3 & { winkel: number; tempo: number } => {
-  const weg = t < 1.4 ? AUTO.klappe : t < 4.2 ? AUTO.strasse : AUTO.wald, p = amBoden(aufWeg(weg, t));
+  const weg = t < 1.4 ? AUTO.schranke : t < 4.2 ? AUTO.strasse : AUTO.wald, p = amBoden(aufWeg(weg, t));
   return { ...p, y: p.y + (t < 1.4 ? 0 : hopser(p.z)), winkel: richtung(weg, t), tempo: tempo(weg, t) };
 };
 const AUTOFILM = film(7, [
   { steht: 0.7, stuetzen: [
-    { t: 0, ort: [KLAPPE.x + 2.6, 0.9, -5.4], ziel: [KLAPPE.x, 0.6, -0.8], offen: 44 },
-    { t: 0.4, ort: [KLAPPE.x + 2.6, 0.95, -5.6], ziel: (t) => stelle(autoBei(t), 0.6), offen: 46 },
-    { t: 0.7, ort: [KLAPPE.x + 2.6, 0.95, -5.8], ziel: (t) => stelle(autoBei(t), 0.7), offen: 50 },
-    { t: 1.39, ort: [KLAPPE.x + 2.4, 1.2, -7], ziel: (t) => stelle(autoBei(t), 0.6), offen: 54 },
+    { t: 0, ort: [SCHRANKE.x - 3.6, 0.9, -19.4], ziel: (t) => stelle(autoBei(t), 0.8), offen: 40 },
+    { t: 0.4, ort: [SCHRANKE.x - 3.7, 0.95, -19.6], ziel: (t) => stelle(autoBei(t), 0.8), offen: 42 },
+    { t: 0.7, ort: [SCHRANKE.x - 3.8, 1, -19.9], ziel: (t) => stelle(autoBei(t), 0.75), offen: 46 },
+    { t: 1.39, ort: [SCHRANKE.x - 4, 1.2, -21.4], ziel: (t) => stelle(autoBei(t), 0.6), offen: 54 },
   ] },
   { steht: 2.9, stuetzen: [
     { t: 1.4, ort: [NORDTOR.x + 6.6, 1.1, -32], ziel: (t) => stelle(autoBei(t), 0.8), offen: 32 },
@@ -116,7 +65,7 @@ const AUTOFILM = film(7, [
     { t: 7, ort: [NORDTOR.x + 4.2, 1.4, -63], ziel: (t) => stelle(autoBei(t), 0.8), offen: 48 },
   ] },
 ], (t) => ({ figur: { ...autoBei(t), gier: 0, haltung: t > 4.7 ? 'winkt' : 'faehrt', tempo: 6 }, flitzer: autoBei(t), wagen: aufWeg(AUTO.nachbar, t), teile: {} }), [
-  { um: 0.2, ort: KLAPPE, klang: 'klappe', staerke: 0.9 }, { um: 0.3, ort: KLAPPE, klang: 'auto_springt' }, { um: 0.5, ort: KLAPPE, staub: 0.4 },
+  { um: 0.1, ort: SCHRANKE, klang: 'auto_springt' }, { um: 0.35, ort: SCHRANKE, klang: 'ausgang_offen', staerke: 0.5 }, { um: 0.5, ort: SCHRANKE, staub: 0.4 },
   { um: 1.45, ort: { x: NORDTOR.x, y: 0.4, z: -23 }, klang: 'auto_faehrt' }, { um: 2.2, ort: { x: NORDTOR.x - 9, y: 1, z: SPUR }, klang: 'stein_schabt', hoehe: 1.5 }, { um: 2.5, ort: { x: NORDTOR.x - 4.4, y: 0, z: SPUR }, staub: 0.8, beben: 0.25 },
   { um: 3.85, ort: { x: NORDTOR.x, y: 0.4, z: BORDE[1]! }, klang: 'auto_springt', hoehe: 1.15 }, { um: 5, ort: { x: NORDTOR.x + 1.6, y: 0.4, z: -52 }, klang: 'entkommen' },
 ]);
@@ -541,11 +490,12 @@ const FLIEGERFILM = film(7.5, [
 
 // ---------------------------------------------------------------- Alle zusammen
 
-/** Je Ausgang sein Film; der Schlüssel ist die Nummer des Durchgangs. */
+/** Je Ausgang sein Film; der Schlüssel ist die Nummer des Durchgangs. Auf der Kreatur hinaus: `momoweg` (momo.ts). */
 export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   [nr('klappe')]: AUTOFILM, [nr('fenster')]: GANSFILM, [nr('luke')]: GULLYFILM, [nr('gitter')]: PUSTEFILM,
   [nr('mauerloch')]: MAUSFILM, [nr('oberlicht')]: LEINENFILM, [nr('abfluss')]: BOOTSFILM, [nr('grabung')]: GRABFILM,
   [nr('toilette')]: SEIFENFILM, [FLIEGERWEG.nr]: FLIEGERFILM,
+  [nr('eichhorn')]: EICHHORNFILM, [nr('maeher')]: MAEHERFILM, [nr('papierboot')]: FLUTFILM, ...MOMOFILME,
 };
 /** Was zwischen den beiden Bildern geschah. Wer mitten hinein kommt oder lange weg war, holt nichts nach. */
 export const fluchtmarken = (weg: number, vorher: number, jetzt: number): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : FLUCHTEN[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));

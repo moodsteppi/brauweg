@@ -1,7 +1,7 @@
-import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, FARBWEG, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, istWildweg, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER } from '../src/jagd/badezimmer.js';
 import { BECKEN, imBecken } from '../src/jagd/badmoebel.js';
-import { UMRISS } from '../src/jagd/grund.js';
+import { UMRISS, VERBINDUNG } from '../src/jagd/grund.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { Runde } from '../src/jagd/runde.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
@@ -15,6 +15,7 @@ import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, Pannenart } from '../src/jagd/typen.js';
 import { zappellaengen } from '../src/jagd/tun.js';
 import { pegelBei, schwimmhoehe } from '../src/jagd/wanne.js';
+import { imWildgartenMit } from '../src/jagd/wildgarten.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH, TRAGEN } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -25,6 +26,8 @@ export const sitze = (menschen: Menschenzahl, bot = false, aliens = menschen > 4
   ...Array.from({ length: aliens }, (_, i) => ({ rolle: 'alien' as const, name: i === 0 ? 'Alien' : 'Zweites Alien', bot })),
   ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `Mensch ${i + 1}`, bot })),
 ];
+/** Alle, die in den Garten vor dem Haus führen. Die drei aus dem Wildgarten führen gleich ganz hinaus (jagd-wildgarten). */
+export const GARTENAUSGAENGE = AUSGAENGE.filter((d) => !istWildweg(d.nr));
 /** Die Nummer dieses Ausgangs. */
 export const ausgang = (art: AusgangArt | 'flieger'): number => DURCHGAENGE.find((d) => d.art === art)!.nr;
 /** Alle haben, was es zum Ausbrechen braucht: die Schlüssel und das Werkzeug für jeden Ausgang, auch für einen, den der Test selbst aufmacht. Es steckt schon, nur die Schlösser sind noch zu. */
@@ -150,15 +153,17 @@ export function spiele(start: Punkt3 | Lauffigur, n: number, eingabe: (takt: num
 /** Steckt die Figur in etwas, steht sie unter dem Boden, aber weder im Tunnel noch im Rohr, oder jenseits des Zauns? Meldet den Grund oder null. */
 export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: readonly Flaeche[] = [...FEST, ...zusatz]): string | null {
   for (const [name, wert] of Object.entries(f)) if (typeof wert === 'number' && !Number.isFinite(wert)) return `${name} ist ${wert}`;
-  // Im Durchgang führt ihn der Weg durch Wand und Boden.
-  if (f.gang) return f.y < -TIEFE - 1e-6 && f.y !== ROHREBENE ? `tiefer als der Tunnel: ${f.y}` : null;
+  // Im Durchgang führt ihn der Weg durch Wand und Boden, und zum Farbeimer steigt er schon im Rohr an der Wand hinauf.
+  if (f.gang) return f.y < -TIEFE - 1e-6 && !(f.gang.nr === FARBWEG.nr ? imRohr(f.y) : f.y === ROHREBENE) ? `tiefer als der Tunnel: ${f.y}` : null;
   if (imRohr(f.y)) return f.y !== ROHREBENE || !passtInsRohr(f.x, f.z) ? `im Blech: ${f.x} ${f.y} ${f.z}` : null;
   if (untenDrin(f.y)) return Math.abs(f.y + TIEFE) > 1e-9 || !imTunnel(f.x, f.z) ? `in der Erde: ${f.x} ${f.y} ${f.z}` : null;
   if (f.y < -1e-6) return `unter dem Boden: ${f.y}`;
   const r = MENSCH.radius - 1e-6;
   // Ins Bad geht es durch zwei Löcher in der Mauer, ganz ohne Durchgang. Wer um ihre Ecke biegt, ist ihr näher als eine Armlänge; dass er nicht darin steckt, prüft unten `fest`.
   const imLoch = f.z > GRUND.z1 - 1 && f.z < BAD.z0 + 1 && BADLOECHER.some((l) => f.x > l.von && f.x < l.bis);
-  if (!imLoch && [GRUND, GARAGE, BAD].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
+  // Im Gang zwischen Bad und Garage halten ihn dessen eigene Wände.
+  const imGang = Math.abs(f.x - (VERBINDUNG.x0 + VERBINDUNG.x1) / 2) < (VERBINDUNG.x1 - VERBINDUNG.x0) / 2 + 1 && f.z >= VERBINDUNG.z0 + r && f.z <= VERBINDUNG.z1 - r;
+  if (!imLoch && !imWildgartenMit(f, r) && !imGang && [GRUND, GARAGE, BAD].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
   // In der Wanne trägt ihn das Wasser. Wer vom Rand hineinfällt, taucht erst unter und steigt dann auf, also gilt alles zwischen Grund und Wasserspiegel.
   if (f.schwimmt) { if (!imBecken(f.x, f.z) || f.y < BECKEN.grund - 1e-6 || f.y > schwimmhoehe(pegelBei(1)) + 1e-6) return `schwimmt neben dem Wasser: ${f.x} ${f.y} ${f.z}`; }
   else if (f.amBoden) {

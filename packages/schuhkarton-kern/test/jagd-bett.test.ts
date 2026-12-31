@@ -115,7 +115,7 @@ test('von jedem Eingang führt ein Weg im Netz der Bots zum Kästchen und zu jed
   }
   // Durch die Bücher hindurch kommt niemand an das Kästchen.
   for (const p of [bettfach(1, 0), bettfach(1, 1), bettfach(0, 2)]) assert.equal(vorKasten({ ...boden(p), amBoden: true }), null);
-  assert.deepEqual([TRUHE.x, TRUHE.z, TRUHE.nr], [BETTKASTEN.x, BETTKASTEN.z, KAESTEN.length - 1], 'hinten an der Liste');
+  assert.deepEqual([TRUHE.x, TRUHE.z, TRUHE.nr], [BETTKASTEN.x, BETTKASTEN.z, 14], 'an seinem Platz in der Liste');
   assert.ok(KASTEN.reichweite < bettfach(1, 0).x - 0.75 + MENSCH.radius - TRUHE.x - KASTENMASS.b / 2);
 });
 

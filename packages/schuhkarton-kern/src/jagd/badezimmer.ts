@@ -8,13 +8,13 @@
  *          |becken                              Heizung
  *          |mit Spiegel        ( Teppich )            |
  *          |                                          |
- *          |Topf  Ranke  Loch     Handtuch Vorhang    |
- *   z 57,5 +──────+──────────────────────+            |
+ *          |Topf  Ranke  Loch     Handtuch Vorhang    ─── Gang in
+ *   z 57,5 +──────+──────────────────────+            ─── die Garage
  *          |Sims  |  Wanne mit Booten    |Ranke  Klo  |
  *   z 64   +──────+──────────────────────+────────────+
  *
  * Durch die Tür kommt nur das Alien. Menschen nehmen das Mauseloch neben dem Sessel oder das Loch, das unten in der Tür selbst ist. Dort ist man, anders
- * als im Mauseloch, zu sehen.
+ * als im Mauseloch, zu sehen. Rechts hinter der Heizung führt ein offener Gang in die Garage (VERBINDUNG in grund.ts): Dort läuft man einfach hindurch.
  */
 import type { Rechteck } from './typen.js';
 

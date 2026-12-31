@@ -11,6 +11,7 @@
  * Was andauert, hat kein Ereignis. Dafür nimmt `ereignis` auch den Namen eines Klangs, und die Szene ruft ihn
  * jedes Bild, solange der Zustand gilt; die Klänge reihen sich von selbst aneinander:
  * `nesteln` (Zustand knackt), `zappeln` (je Tippen), `kessel_pfeift` (solange der Kessel kaputt ist).
+ * Das Tanzlied des Churros ist dafür zu lang und muss zum Bild passen: `tanz(lage)`, ebenfalls jedes Mal gerufen.
  * Die Schritte des Alien meldet die Szene mit `schritt`, denn wann ein Fuß aufsetzt, weiß nur sie. Alles andere, was am
  * Bild hängt und nicht am Server (Schritte und Griffe der Menschen, die Sabotagefilme), kommt über `klinge`.
  *
@@ -36,6 +37,7 @@ import { landestaerke } from './klang/bildklang';
 import { bettZu, JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, reichFaktor, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
+import { Tanzklang, type Tanzlage } from './klang/tanzklang';
 import { ebenSabotiert, GEISTERT, klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle, type SpielArt } from './klang/zuordnung';
 
 export type { Klangname } from './klang/rezepte';
@@ -70,6 +72,8 @@ export interface JagdKlang {
   /** Was die Szene im Bild sieht und kein Ereignis meldet. */
   readonly klinge: Klangmelder;
   lage(l: JagdLage): void;
+  /** Jemand tanzt, jeden Augenblick gerufen. `aus`: Er hat aufgehört, dann kommt der Schluss. `null`: Hier ist keiner zu hören. */
+  tanz(l: Tanzlage | 'aus' | null): void;
   entsorgen(): void;
 }
 
@@ -85,6 +89,8 @@ export interface JagdKlangWahl {
   rolle?: Rolle;
   /** Die Tonspur mit den Aufnahmen, sobald sie da ist (klang/spur.ts). Ohne sie klingt alles gerechnet. */
   spur?: () => Spur | null;
+  /** Das Tanzlied, sobald es gerechnet ist (klang/tanzklang.ts). Ohne es tanzt man still. */
+  lied?: () => Spur | null;
   /** Startwert der Klangstreuung, für Probe und Test. */
   zufall?: number;
 }
@@ -97,6 +103,10 @@ const ZURUECK = 0.32;
 const MUSIK_ZURUECK = 0.25;
 /** Und so weit die Musik für einen geholten Schlüssel (8 dB). */
 const MUSIK_PLATZ = 0.4;
+/** Vom Spiel bleibt beim Tanzen nur eine Ahnung (26 dB): Zwei Stücke in zwei Tempi vertragen sich nicht. Aus der Ferne entsprechend mehr. */
+const MUSIK_TANZ = 0.05;
+/** So schnell (s) macht sie dem Tanz Platz, und so kommt sie wieder. */
+const TANZ_IN = 0.12, TANZ_AUS = 0.7;
 /** Am anderen Ende des Hauses halb so laut. Der Anlauf verliert kaum etwas: Auch die ferne Hand ist eine Nachricht. */
 const VERLUST = 0.5;
 const VERLUST_ANLAUF = 0.15;
@@ -120,7 +130,12 @@ export class Jagdklang implements JagdKlang {
   readonly vorn: GainNode;
   /** Die Musik vor dem Zurücktreten. */
   readonly musikweg: GainNode;
+  /** Dahinter: wie viel von der Musik neben dem Tanzlied übrig bleibt. */
+  readonly tanzplatz: GainNode;
   private readonly musik: JagdMusik;
+  private readonly tanzlied: Tanzklang;
+  /** Wie laut das Tanzlied beim letzten Blick hier war. */
+  private getanzt = 0;
   private readonly rolle: Rolle;
   private readonly zufall: Zufall;
   private readonly spur: () => Spur | null;
@@ -152,7 +167,10 @@ export class Jagdklang implements JagdKlang {
     this.musikweg = k.createGain();
     this.rest.connect(pult.toene);
     this.vorn.connect(pult.toene);
-    this.musikweg.connect(pult.musik);
+    this.tanzplatz = k.createGain();
+    this.musikweg.connect(this.tanzplatz);
+    this.tanzplatz.connect(pult.musik);
+    this.tanzlied = new Tanzklang(pult, this.rest, wahl.lied ?? ((): null => null));
     this.musik = new JagdMusik(pult, this.musikweg);
     ladeOhrmuschel(k);
     if (!this.aufnahme) this.uhr = setInterval(() => this.takt(), TAKT_MS);
@@ -164,6 +182,7 @@ export class Jagdklang implements JagdKlang {
     this.pflicht = s.alien.pflicht;
     this.sabotiert = ebenSabotiert(s);
     if (!this.taub || vorher) return;
+    this.tanz(null);
     const { arena } = this;
     this.pult.beende((l) => arena.has(l) || l.gruppe === 'stimme', this.pult.ktx.currentTime, TAUB_IN);
     arena.clear();
@@ -202,6 +221,17 @@ export class Jagdklang implements JagdKlang {
     if (this.aufnahme) this.takt();
   }
 
+  tanz(l: Tanzlage | 'aus' | null): void {
+    if (this.zu || this.schlaeft()) return;
+    const hoert = !this.taub && holeEinstellungen().sounds > 0;
+    let anteil = 0;
+    if (hoert && l !== null && l !== 'aus') anteil = this.tanzlied.spiele(l, this.ohr); else this.tanzlied.still(TAUB_IN);
+    // Nur, wenn sich etwas ändert: Der Weg der Musik soll nicht zwanzigmal je Sekunde neue Anweisungen sammeln.
+    if (Math.abs(anteil - this.getanzt) < 0.02 && (anteil > 0) === (this.getanzt > 0)) return;
+    this.tanzplatz.gain.setTargetAtTime(1 - (1 - MUSIK_TANZ) * anteil, this.pult.ktx.currentTime, anteil > this.getanzt ? TANZ_IN : TANZ_AUS);
+    this.getanzt = anteil;
+  }
+
   entsorgen(): void {
     if (this.zu) return;
     this.zu = true;
@@ -215,7 +245,8 @@ export class Jagdklang implements JagdKlang {
     const trenne = (): void => {
       for (const w of this.wege) w.weg.trenne();
       this.wege = [];
-      for (const g of [this.rest, this.vorn, this.musikweg]) g.disconnect();
+      this.tanzlied.entsorgen();
+      for (const g of [this.rest, this.vorn, this.musikweg, this.tanzplatz]) g.disconnect();
     };
     if (this.aufnahme) trenne(); else setTimeout(trenne, 200);
   }

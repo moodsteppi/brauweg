@@ -7,6 +7,7 @@
 import type { PflichtSicht, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPIEL, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Urteil } from '@brauweg/schuhkarton-kern/jagd/spiele/index';
+import { DORNENTEILE, dornenstand } from '@brauweg/schuhkarton-kern/jagd/spiele/waffen/dornen';
 import { gefroren } from '@brauweg/schuhkarton-kern/jagd/spiele/waffen/frost';
 
 type Eigen = NonNullable<PflichtSicht['eigen']>;
@@ -45,6 +46,9 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'pfropfen': return { stand: a.drin, anzahl: SPIEL.pfropfen.anzahl };
     case 'schwerkraft': return { stand: a.weg.filter(Boolean).length, anzahl: a.weg.length };
     case 'harpune': return { stand: a.fest, anzahl: a.stellen.length };
+    case 'harz': return { stand: a.drin, anzahl: a.reihe.length };
+    case 'dornen': return { stand: dornenstand(a), anzahl: DORNENTEILE };
+    case 'biber': return { stand: a.fest, anzahl: a.reihen.length };
     case 'kaugummi': return { stand: a.voll.filter(Boolean).length, anzahl: a.voll.length };
   }
 }

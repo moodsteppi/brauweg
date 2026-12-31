@@ -6,6 +6,7 @@
  *   Nicht getroffen wird, wer hinter einer Mauer ist, im Schuhkarton oder im Terrarium sitzt oder eben erst herauskam. Im Mauseloch schützt die Mauer nur
  *   vor dem Griff, nicht vor der Welle. Und wer unter dem Boden ist, ist nur neben einem Loch in Gefahr: Haut die Faust genau darauf,
  *   fliegt heraus, wer darunter steht oder gerade hindurchklettert, und wer nah daran ist, prallt gegen die Erdwand und liegt kurz.
+ *   Haut sie gegen den hohlen Baum im Wildgarten, fliegt genauso heraus, wer darin sitzt, durch das Loch zwischen den Wurzeln (gegenDenBaum).
  * Schreibt: alien.schlag (bis zum Einschlag), schlagPause (ab dem Drücken; sie steht, solange das Alien weg ist), schlagBis, griffPause;
  *   dinge (kaputt), krater, Figuren über wirfUm() aus welt.ts, den Flitzer über stosseFlitzer().
  * Meldet: schlagAnlauf, schlag, geworfen. Zahlen: SCHLAG.
@@ -24,6 +25,7 @@ import type { Aktion, Kontext, Mensch, Punkt, Punkt3, Rechteck, RegelteilFabrik,
 import { loesen, schleudere, wirfUm } from './welt.js';
 import { ALIEN, SCHLAG } from './werte.js';
 import { haengtAnWand } from './wandkleben.js';
+import { LOCHRICHTUNG, RIESENBAUM, VOR_DEM_BAUM, imBaum } from './wildgarten.js';
 
 /** Vom Punkt bis zum Rand des Grundrisses; darin 0. */
 const bisRand = (p: Punkt, f: Rechteck): number => Math.hypot(Math.max(0, Math.abs(p.x - f.x) - f.b / 2), Math.max(0, Math.abs(p.z - f.z) - f.t / 2));
@@ -39,9 +41,9 @@ function zertruemmere(welt: Welt, ort: Punkt3): number[] {
   return dinge;
 }
 
-/** Nicht im Karton oder hinter Glas, unter dem Boden, in einem Durchgang oder in der Hand. */
+/** Nicht im Karton, hinter Glas oder im hohlen Baum, unter dem Boden, in einem Durchgang oder in der Hand. */
 export const laesstSichUmwerfen = (welt: Pick<Welt, 'zeit'>, f: Mensch): boolean =>
-  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && !ausserReichweite(f) && !hinterGlas(f) && !haengtAnWand(f) && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && !ausserReichweite(f) && !hinterGlas(f) && !imBaum(f) && !haengtAnWand(f) && welt.zeit >= f.unangreifbarBis;
 
 /** Gerade unterwegs durch dieses Loch? Die ersten Durchgänge sind die Löcher. */
 const steckt = (f: Mensch, loch: number): boolean => f.gang?.nr === loch;
@@ -81,6 +83,19 @@ function insLoch(k: Kontext, ort: Punkt3): void {
   }
 }
 
+/** Der ganze Stamm dröhnt: Wer darin sitzt, fliegt durch das Loch hinaus und liegt davor so lange wie einer, den es aus einem Tunnel warf. Wie weit herum die Faust trifft, ist gleich. */
+function gegenDenBaum(k: Kontext, ort: Punkt3): void {
+  if (Math.hypot(ort.x - RIESENBAUM.x, ort.z - RIESENBAUM.z) > RIESENBAUM.r + SCHLAG.loch.trifft) return;
+  const { weit, hoch } = SCHLAG.loch.hinaus;
+  for (const f of k.welt.menschen) {
+    if (f.ort !== 'haus' || unerreichbar(f) || f.gang || !imBaum(f) || k.welt.zeit < f.unangreifbarBis) continue;
+    loesen(f);
+    Object.assign(f, { ...VOR_DEM_BAUM, y: 0 });
+    k.melde({ art: 'geworfen', mensch: f.id, x: f.x, y: f.y, z: f.z });
+    schleudere(f, { x: LOCHRICHTUNG.x * weit, y: hoch, z: LOCHRICHTUNG.z * weit }, SCHLAG.loch.liegen);
+  }
+}
+
 function einschlag(k: Kontext, ort: Punkt3): void {
   const { welt } = k, dinge = zertruemmere(welt, ort);
   // Erst jetzt messen: Die Delle ist im Boden, nicht in der Luft, wo eben noch die Tischplatte war.
@@ -96,6 +111,7 @@ function einschlag(k: Kontext, ort: Punkt3): void {
   }
   // Nach der Welle: Wer eben aus dem Loch flog, den wirft sie nicht gleich noch einmal um.
   insLoch(k, ort);
+  gegenDenBaum(k, ort);
   // Danach: Wer darin saß, ist eben hinausgeflogen.
   stosseFlitzer(welt, ort);
 }

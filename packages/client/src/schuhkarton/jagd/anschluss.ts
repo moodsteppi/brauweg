@@ -16,6 +16,7 @@ import { zuschauEingabe } from './eingabe/zuschauer';
 import { fingerAlsStick, lenktImBild, stickAmGeraet } from './flieger/bedienung';
 import { verbindeGefuehl } from './gefuehl/anschluss';
 import { stickZuWelt } from './kamera';
+import { reitwand, Rittlenkung } from './rittkamera';
 import type { Klangmelder } from './klang';
 import { verbindeJagdKlang } from './klang/anschluss';
 import { Jagdvorrat } from './modelle/vorrat';
@@ -117,8 +118,9 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   let schaut = false;
   // Im Film gehört die Kamera dem Film. Wer dabei die Maus bewegt, soll danach nicht woandershin schauen als vorher.
   const zusatz = verbindeZusatz(flaeche, rolle, { drehen: (dx, dy) => { if (!szene.filmt) (schaut ? szene.zuschauer : szene.kameraMensch).drehe(dx, dy); }, haelt: (an) => (schaut ? szene.zuschauer : szene.kameraMensch).halte(an) }), { umsehen } = zusatz;
-  /** An der Hakenkanone und im Papierflugzeug lenkt man vom Bild aus, sonst läuft man, wohin die Kamera schaut. */
-  const alsWeg = (rechts: number, vor: number): Punkt => { const f = ablauf.vorhersage.stand; return f && lenktImBild(f) ? stickAmGeraet(f, rechts, vor) : stickZuWelt(rechts, vor, szene.kameraMensch.gier); };
+  const ritt = new Rittlenkung();
+  /** An der Hakenkanone und im Papierflugzeug lenkt man vom Bild aus, sonst läuft man, wohin die Kamera schaut. An der Wand heißt nach oben hinauf (rittkamera.ts). */
+  const alsWeg = (rechts: number, vor: number): Punkt => { const f = ablauf.vorhersage.stand; return f && lenktImBild(f) ? stickAmGeraet(f, rechts, vor) : ritt.richtung(f && reitwand(f), szene.kameraMensch.gier, rechts, vor); };
   const mitStick = (): Griff => {
     const e = menschEingabe(flaeche, umsehen);
     ablauf.richtung = () => { const r = e.richtung(), z = zusatz.richtung(); return alsWeg(r.rechts + z.rechts, r.vor + z.vor); };
@@ -141,7 +143,15 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
         szene.laufziel = null;
         return tasten ? alsWeg(rechts, vor) : alsWeg(z.rechts, z.vor);
       }
-      const r = !f || wirdGefuehrt(f) ? { x: 0, z: 0 } : tasten ? stickZuWelt(rechts, vor, szene.kameraMensch.gier) : lauf.richtung(f, finger && szene.zeigtAuf(finger, f), e.langsam());
+      const wand = f && reitwand(f);
+      if (f && wand && !tasten) {
+        // Am Boden hinter der Wand gibt es nichts, worauf der Finger zeigen könnte.
+        lauf.halt();
+        szene.laufziel = null;
+        const z = finger ? szene.zeigtDaneben(finger, f) : { rechts: 0, vor: 0 };
+        return ritt.richtung(wand, szene.kameraMensch.gier, z.rechts, z.vor);
+      }
+      const r = !f || wirdGefuehrt(f) ? { x: 0, z: 0 } : tasten ? alsWeg(rechts, vor) : lauf.richtung(f, finger && szene.zeigtAuf(finger, f), e.langsam());
       szene.laufziel = lauf.ziel;
       return r;
     };

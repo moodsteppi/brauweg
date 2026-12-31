@@ -52,3 +52,7 @@
 @keyframes skk-schnitttipp { 0% { opacity: 0; } 12%, 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes skk-naht { 0%, 12% { stroke-dashoffset: 100; } 60%, 100% { stroke-dashoffset: 0; } }
 @keyframes skk-faehrt { 0%, 12% { translate: 0 0; } 60%, 100% { translate: 0 94px; } }
+
+/* Beim Kurbeln schaut man auf den Damm: Die Karte bleibt schmal, der Knopf füllt sie. */
+.skk[data-art='kurbeln'] { max-width: 400px; cursor: pointer; }
+.skk[data-art='kurbeln'] .skk-spiel { aspect-ratio: 360 / 138; }

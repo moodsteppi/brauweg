@@ -57,6 +57,9 @@ export const springtHinaus = ({ geschick, mut }: MenschWesen, zufall: number): b
  */
 export const nimmtDenFlieger = ({ geschick, mut }: MenschWesen, zufall: number): boolean => zufall < VORHABEN.flieger * (1 + geschick) * (1 + mut);
 
+/** Springt er auf die Kreatur, wenn sie frei herumläuft? Je mutiger, desto eher, und wer sie selbst befreit hat, weiß erst recht, wozu. */
+export const willReiten = ({ mut }: MenschWesen, befreite: boolean, zufall: number): boolean => zufall < VORHABEN.reiten * (1 + mut) * (befreite ? VORHABEN.reitenBefreit : 1);
+
 export function geuebt(st: AlienStaerke, { ohr, griff }: AlienWesen): AlienStaerke {
   const hoert = WESEN.ohr ** ohr, genau = WESEN.griff ** griff;
   return { ...st, horcht: mal(st.horcht, 1 / hoert), hoertHin: Math.min(1, st.hoertHin * hoert), daneben: st.daneben / genau, reaktion: mal(st.reaktion, 1 / genau) };

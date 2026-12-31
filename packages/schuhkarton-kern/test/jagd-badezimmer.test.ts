@@ -7,6 +7,7 @@ import { BADTEILE, BADVERSTECKE, LADEN, TEPPICH, TRITTE, imBadversteck } from '.
 import { knotenBei, lagemacher, netz, sucheWege } from '../src/jagd/bots/gemeinsam.js';
 import { gedeckt } from '../src/jagd/deckung.js';
 import { aufsGelaende, bereichBei, imBad, insHaus } from '../src/jagd/grund.js';
+import { imWildgarten } from '../src/jagd/wildgarten.js';
 import type { Flaeche, Punkt } from '../src/jagd/typen.js';
 import { DECKUNG, KANTE, MENSCH } from '../src/jagd/werte.js';
 import { E, HAUS, runde, spiele } from './jagd-hilfe.js';
@@ -15,15 +16,15 @@ const mitte = (BADTUER.von + BADTUER.bis) / 2, drin = { x: mitte, z: 52 }, davor
 const luecke = (a: Flaeche, b: Flaeche): number => Math.max(Math.abs(a.x - b.x) - (a.b + b.b) / 2, Math.abs(a.z - b.z) - (a.t + b.t) / 2);
 
 test('das Bad gehört zum Haus, hineinsehen kann das Alien nur durch seine Tür, und aus Garten und Garage niemand', () => {
-  assert.deepEqual([bereichBei(drin), bereichBei({ x: 10, z: 46.6 }), bereichBei({ x: 10, z: 45.9 }), bereichBei({ x: 3, z: 50 }), bereichBei({ x: 34, z: 50 })], ['bad', 'bad', 'haus', 'garten', 'garten']);
+  assert.deepEqual([bereichBei(drin), bereichBei({ x: 10, z: 46.6 }), bereichBei({ x: 10, z: 45.9 }), bereichBei({ x: 3, z: 50 }), bereichBei({ x: 34, z: 50 })], ['bad', 'bad', 'haus', 'wildgarten', 'garten']);
   assert.ok(raumBei(drin.x, drin.z) === 'badezimmer' && drinnen(drin));
   for (const [a, b] of [[davor, drin], [drin, davor], [{ x: 5, z: 48 }, { x: 31, z: 63 }]] as const) assert.ok(freieSicht(a, b));
   for (const [a, b] of [[{ x: 10, z: 40 }, { x: 10, z: 52 }], [{ x: 60, z: 40 }, drin], [{ x: 20, z: 10 }, drin], [{ x: -4, z: 44 }, { x: 6, z: 50 }], [{ x: 40, z: 52 }, { x: 30, z: 52 }]] as const) assert.ok(!freieSicht(a, b) && !freieSicht(b, a), `${a.x} ${a.z}`);
-  assert.deepEqual([aufsGelaende({ x: 3, z: 55 }), insHaus({ x: 18, z: 70 }), insHaus({ x: 40, z: 70 })], [{ x: BAD.x0, z: 55 }, { x: 18, z: BAD.z1 }, { x: 40, z: 64 }]);
+  assert.deepEqual([aufsGelaende({ x: 3.9, z: 55 }), insHaus({ x: 18, z: 70 }), insHaus({ x: 40, z: 70 })], [{ x: BAD.x0, z: 55 }, { x: 18, z: BAD.z1 }, { x: 40, z: 64 }]);
   // Die Hand hält auch hier nie in einer Wand.
   for (let x = -14; x <= 35; x += 0.7) for (let z = 44; z <= 70; z += 0.7) {
     const p = amHohenVorbei({ x, z });
-    assert.ok(!inWand(p) && (imBad(p) || p.z <= 46.6 || bereichBei(p) === 'garage'), `${x} ${z}: ${p.x} ${p.z}`);
+    assert.ok(!inWand(p) && (imBad(p) || imWildgarten(p) || p.z <= 46.6 || bereichBei(p) === 'garage'), `${x} ${z}: ${p.x} ${p.z}`);
     if (x > BAD.x0 + 1 && x < BAD.x1 - 1 && z > BAD.z0 + 1 && z < BAD.z1 - 1) assert.ok(imBad(p), `${x} ${z}`);
   }
 });

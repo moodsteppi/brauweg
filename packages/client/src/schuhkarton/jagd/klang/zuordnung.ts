@@ -29,10 +29,17 @@ export interface Stumm { stumm: string }
 export type Antwort = Klangname | readonly Klangname[] | Stumm;
 type Zuordnung = { readonly [A in Ereignisart]: Antwort | ((e: Extract<EreignisInhalt, { art: A }>, u: Umstand) => Antwort) };
 
-const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', startloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult' };
+const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'klappe', fenster: 'klappe', luke: 'dielen', gitter: 'gitter', mauerloch: 'broeckeln', oberlicht: 'seil', abfluss: 'rohr_rutscht', toilette: 'spuelung', kippfenster: 'klappe', eichhorn: 'eichhorn_keckert', maeher: 'motor_an', papierboot: 'platsch_laut', grabung: 'broeckeln', rohrloch: 'blech_beult', bretterloch: 'holz_bricht', rutsche: 'rohr_rutscht', schiffsluke: 'klappe', bodenloch: 'rolle_rutscht', wandloch: 'pappe_schlupf', startloch: 'pappe_schlupf', seil: 'seil', leiter: 'diele_knarrt', flieger: 'gitter', steigrohr: 'blech_beult', farbrohr: 'blech_beult' };
 const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | readonly Klangname[]> = { warnt: 'gloeckchen', laeutet: ['gloeckchen', 'dose_scheppert'], gefunden: 'schluessel', getauscht: ['schluessel_alle', 'knopf_klackt'] };
 /** Auf den Blättern der Liane. */
 const BLATT: Record<Blattwas, Klangname | readonly Klangname[]> = { landet: 'versteck_laub', schnellt: 'sprung', hopst: 'sprung', daneben: ['landung', 'knack_fehler'], rutscht: ['ranken_halten', 'knack_fehler'] };
+/** Auf der Kreatur. Ihr Trippeln dazu dauert an (`dauerklaenge` in anschluss.ts), und kommt sie hart auf, hört man es auch. */
+const RITT: Record<Extract<EreignisInhalt, { art: 'ritt' }>['was'] | 'plumpst', Antwort> = {
+  auf: ['sprung', 'kreatur_juchzt'], ab: 'sprung', wirft: 'kreatur_quietscht', springt: 'sprung', wand: 'kreatur_klettert', segelt: ['kreatur_fluegel', 'kreatur_juchzt'], plumpst: 'landung',
+  kante: { stumm: 'Über die Kante trippelt sie wie davor und danach.' }, landet: { stumm: 'Mit offenen Flügeln setzt sie ganz sacht auf.' },
+};
+/** Schneller (m/s) als mit offenen Flügeln. */
+const AUFGESETZT = 4;
 /** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
 const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
@@ -104,7 +111,6 @@ export const ZUORDNUNG: Zuordnung = {
   kreaturLos: 'kreatur_los',
   kreaturLaut: (e) => ['kreatur_trippelt', e.flitzt ? 'kreatur_quietscht' : 'kreatur_fiept'],
   kreaturGefangen: 'kreatur_gefangen',
-  kreaturMuede: 'kreatur_gaehnt',
   // Der Deckel fällt wieder zu.
   kreaturDaheim: 'klirren',
   streich: { stumm: 'Vom ersten Handgriff an klingt der Film (marken in modelle/sabotage/ablauf.ts).' },
@@ -136,11 +142,13 @@ export const ZUORDNUNG: Zuordnung = {
   schlag: ({ dinge }) => ['einschlag', ...[...new Set(dinge.flatMap((nr) => (DINGE[nr] ? [STOFF[DINGE[nr].art][0]] : [])))].slice(0, BRUECHE)],
   einsteigen: 'auto_springt',
   aussteigen: 'sprung',
+  ritt: (e) => RITT[e.was === 'landet' && e.wucht > AUFGESETZT ? 'plumpst' : e.was],
   // Ein Streifer scheppert, erst ein richtiger Aufprall kracht.
   rumms: (e) => (e.wucht >= 6 ? 'auto_kracht' : 'dose_scheppert'),
   flitzerHoch: (e) => (e.mensch === null ? 'moebel_hoch' : { stumm: 'Dass sie jemanden hat, klingt schon.' }),
   flitzerWurf: (e) => (e.mensch === null ? 'weggeweht' : { stumm: 'Wer darin sitzt, wird mit geschleudert, und das klingt schon.' }),
   flitzerKracht: 'auto_kracht',
+  flitzerHeim: 'auto_springt',
   geworfen: 'geworfen',
   geschleudert: ['weggeweht', 'geworfen'],
   // Wer die Sabotage hat krachen hören, braucht nicht noch einen Alarm. Das Alien schon: Es soll hin.
@@ -164,6 +172,10 @@ export const ZUORDNUNG: Zuordnung = {
   klebt: (e) => (e.pappe ? ['karton_hin', 'pappe_reisst'] : ['aufprall', 'kruemel_knirschen']),
   // Erst zieht es sich wie Klebeband, dann gibt es nach. Den Plumps danach macht der Bauch (`ruecken` in bildklang.ts).
   pelltAb: ['klebeband', 'ranken_halten'],
+  // Der große Farbeimer: Das Brett ächzt, er kratzt über die Kante, schlägt auf wie ein Fass, und dann platscht es. Danach zieht das Seil an, und oben setzt der nächste auf.
+  eimerKippt: ['brett_knarrt', 'moebel_hoch'],
+  eimerKnallt: (e) => ['einschlag', 'blech_beult', 'platsch_laut', ...(e.hand || e.menschen.length ? ['bekleckst' as const] : [])],
+  eimerWinde: (e) => (e.oben ? 'moebel_hin' : 'seil'),
 };
 
 /** So lange (s) nach dem Einschlag gilt eine Panne noch als seine. */
