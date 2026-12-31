@@ -61,11 +61,12 @@ const BADFENSTER = kasten(FENSTERLOCH.x0, FENSTERLOCH.x1, FENSTERLOCH.oben, BAD.
 const TORLOCH = kasten(LOCH.x - 1, LOCH.x + 1, LOCH.y + LOCH.hoch + 0.6 - GARAGENTIEFE, LOCH.z - LOCH.breit - 0.6, LOCH.z + LOCH.breit + 0.6, LOCH.y - LOCH.hoch - 0.6 - GARAGENTIEFE);
 
 /**
- * Ist dort Haus oder Erde? Das Haus reicht bis an die Außenseite seiner Wände, Bad und Garage gehören dazu, und wie hoch es ist, zählt nicht: Von oben schaut man hinein.
+ * Ist dort Haus oder Erde? Das Haus reicht bis an die Außenseite seiner Wände, Bad, Garage und der Gang dazwischen gehören dazu, und wie hoch es ist, zählt nicht: Von oben schaut man hinein.
  * Für alle, bei denen es so ist, gibt es kein Dach (ziegeldach.ts).
  */
 export const imHaus = ({ x, y, z }: { x: number; y: number; z: number }): boolean => y < UNTER_DEN_DIELEN || (x > UMRISS.x0 && x < UMRISS.x1 && z > UMRISS.z0 && z < UMRISS.z1)
-  || [BAD, GARAGE].some((r) => x > r.x0 - AUSSENWAND && x < r.x1 + AUSSENWAND && z >= UMRISS.z1 && z < r.z1 + AUSSENWAND);
+  || [BAD, GARAGE].some((r) => x > r.x0 - AUSSENWAND && x < r.x1 + AUSSENWAND && z >= UMRISS.z1 && z < r.z1 + AUSSENWAND)
+  || (x > VERBINDUNG.x0 && x < VERBINDUNG.x1 && z > VERBINDUNG.z0 - AUSSENWAND && z < VERBINDUNG.z1 + AUSSENWAND);
 const UNTER_DEN_DIELEN = -0.3;
 
 /**
