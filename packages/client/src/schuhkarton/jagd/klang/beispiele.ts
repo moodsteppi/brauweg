@@ -87,6 +87,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   flitzerHoch: ([null, 0] as const).map((mensch) => ({ art: 'flitzerHoch', mensch, ...o })),
   flitzerWurf: ([null, 0] as const).map((mensch) => ({ art: 'flitzerWurf', mensch, ...o })),
   flitzerKracht: ([null, 0] as const).map((mensch) => ({ art: 'flitzerKracht', mensch, wucht: 9, ...o })),
+  flitzerHeim: [{ art: 'flitzerHeim', ...o }],
   geworfen: [{ art: 'geworfen', mensch: 0, ...o }],
   geschleudert: [{ art: 'geschleudert', mensch: 0, ...o }],
   panne: SPIELE.map((spiel) => ({ art: 'panne', spiel })),
@@ -104,5 +105,8 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   ],
   klebt: [true, false].map((pappe) => ({ art: 'klebt', mensch: 0, wucht: 14, pappe, ...o })),
   pelltAb: [true, false].map((pappe) => ({ art: 'pelltAb', mensch: 0, pappe, ...o })),
+  eimerKippt: [{ art: 'eimerKippt', mensch: 0, ...o }],
+  eimerKnallt: ([[false, []], [true, []], [false, [0]]] as const).map(([hand, menschen]) => ({ art: 'eimerKnallt', mensch: 0, farbe: 1, hand, menschen: [...menschen], ...o })),
+  eimerWinde: [true, false].map((oben) => ({ art: 'eimerWinde', oben, ...o })),
 };
 export const VORFAELLE: readonly EreignisInhalt[] = Object.values(BEISPIELE).flat();

@@ -3,8 +3,8 @@
  *
  * Der Reihe nach (KreaturLage): Sie sitzt in ihrem Glaskasten im Terrarium (`drin`). Hat jemand ihn lautlos geöffnet (terrarium.ts), klettert sie leise hinaus (`raus`), stupst die große Klappe auf und läuft dann durch alle Zimmer
  * (`frei`). Dort trippelt und fiept sie, und das Alien hört nichts anderes mehr (nurKreatur in welt.ts; wer Lärm meldet, fragt dort nach). Kommt ihr die Hand nahe, rennt sie weg und ist danach
- * kurz außer Atem. Packt sie eine Hand (alien-hand.ts), zappelt sie darin (`hand`) und schwebt dann in einer Blase heim (`heim`). Von allein geht sie
- * nie heim: Fängt sie niemand, bleibt sie draußen und laut.
+ * kurz außer Atem. Packt sie eine Hand (alien-hand.ts), zappelt sie darin (`hand`) und schwebt dann in einer Blase heim (`heim`). Von selbst geht sie nie: Wer sie nicht fängt, hört bis zum
+ * Ende der Runde nur sie.
  *
  * Ihr Weg führt über feste Stellen im Haus (KREATURNETZ). Was lose herumliegt, hält sie nicht auf: Da hüpft sie hinüber. Wohin sie will, ist gelost; auf der Flucht nimmt sie die Stelle, die sie am weitesten
  * von der Hand wegbringt.

@@ -52,6 +52,8 @@ const naht = (k: Bastler, punkte: readonly P2[], farbe: string = FARBE.creme): v
 function stehschuh(k: Bastler, farbe: string): void {
   k.quader(2.5, 0.16, 0.74, { farbe: FARBE.creme, linie: 1 });
   k.haut([[-1.2, 0.3, 0.95], [-0.4, 0.34, 0.95], [0.5, 0.36, 0.52], [1.22, 0.24, 0.32]].map(([x, w, h]) => ([[-1, 0.16], [-0.8, 1], [0.8, 1], [1, 0.16]] as const).map(([s, y]) => [x!, y === 1 ? h! : y, s * w!] as const)), { farbe, muster: 'stoff', linie: 1.1 });
+  // Ferse und Spitze, sonst schaut man hindurch.
+  for (const [x, w, h, dreh] of [[-1.2, 0.3, 0.95, -R], [1.22, 0.24, 0.32, R]] as const) k.bei(lage(x, 0, 0, dreh), () => k.blatt([[-w, 0.16], [w, 0.16], [w * 0.8, h], [-w * 0.8, h]], { farbe, muster: 'stoff', linie: 0 }));
   k.bei(amBoden(-0.8, 0.96, 0), () => k.blatt(kasten(0.6, 0.4), { farbe: '#3a2c2a' }));
 }
 

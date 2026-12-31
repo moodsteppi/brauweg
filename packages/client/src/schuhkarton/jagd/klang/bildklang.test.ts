@@ -24,9 +24,10 @@ describe('Klang aus dem Bild', () => {
   });
   it('in Gras, Busch und Heckengang raschelt jeder Schritt dazu, beim Schleichen nicht', () => {
     for (const g of GRUEN) {
-      const namen = (tempo: number): string[] => klaengeZum({ art: 'fuss', tempo }, { x: g.x, y: 0, z: g.z }, TROCKEN).map((k) => k.name);
-      expect(namen(MENSCH.tempo), `${g.art} ${g.nr}`).toEqual(['schritt_gras', 'versteck_laub']);
-      expect(namen(MENSCH.leise), `${g.art} ${g.nr}`).toEqual(['schritt_gras']);
+      // Im hohlen Baum steht man auf Harz, nicht auf Gras.
+      const boden = g.art === 'baumloch' ? 'schritt_stein' : 'schritt_gras', namen = (tempo: number): string[] => klaengeZum({ art: 'fuss', tempo }, { x: g.x, y: 0, z: g.z }, TROCKEN).map((k) => k.name);
+      expect(namen(MENSCH.tempo), `${g.art} ${g.nr}`).toEqual([boden, 'versteck_laub']);
+      expect(namen(MENSCH.leise), `${g.art} ${g.nr}`).toEqual([boden]);
     }
   });
   it('der Aufprall nach dem Wurf ist Körper und Boden zusammen', () => {

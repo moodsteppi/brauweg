@@ -5,11 +5,14 @@
  * Dazu der allerletzte: Wer zum dritten Mal gefangen wird, sieht einmal zu, wie er ins Einmachglas fällt und der Deckel zugeht (GLASFILM). Danach schaut er frei zu.
  * Und wer entkommt, sieht seine Flucht (FLUCHTFILM); wie die aussieht, steht in modelle/flucht/ablauf.ts.
  *
+ * Und der zum Farbeimer in der Garage (FARBFILM): Vom Brett aus sähe man ihn nur hinter der Kante verschwinden. Von der Seite sieht man, wen er trifft.
+ *
  * Und der zur Kreatur (KREATURFILM): Wer sie befreit hat, sieht, wie sie auf den Rand klettert und davonflattert. Das Alien ahnt davon noch nichts.
  *
  * Nur Rechnen: kein three.js. Wo sie wann steht, sind Stützpunkte; dazwischen fährt sie weich und nie über einen hinaus, damit sie in keinem Möbel landet (sabotagefilm.test.ts).
  */
 import { MASCHINEN, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { EIMERBRETT, eimerlage, KNALLUM, LOSUM, SCHAUTUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { hinaus } from '@brauweg/schuhkarton-kern/jagd/kreatur';
@@ -21,8 +24,7 @@ import { insBild } from './ebene';
 import { weich, type Stelle, type Stuetze } from './filmweg';
 import { schiffslage, SCHLAEGT_AUF } from './flieger/schiffslage';
 import { hochkant, kurz, type Kameralage } from './kamera';
-import type { Flucht } from './modelle/flucht/ablauf';
-import { ALLE_FLUCHTEN } from './modelle/flucht/rittfilm';
+import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 
@@ -72,6 +74,13 @@ const beimGlas = (x: number, y: number, z: number): Stelle => [x + VERSATZ.x, y,
 /** Wo ihr Kopf ist, während sie hinausklettert. */
 const dieKreatur = (t: number): Stelle => { const o = hinaus(Math.min(1, t / KREATUR.raus)); return [o.x, o.y + 0.5, o.z]; };
 
+/** Gezählt wird ab dem Druck. Am Ende gleitet sie zurück; laufen kann man da schon wieder. */
+export const FARBFILM = 40;
+const HEIM = 0.55;
+export const FARBENDE = SCHAUTUM + HEIM;
+/** Sie folgt dem Eimer hinunter, aber nicht ganz so tief: Dann bleibt das Brett mit dem, der ihm nachschaut, am oberen Rand im Bild. */
+const derEimer = (t: number): Stelle => { const { x, y, z } = eimerlage({ lage: 'kippt', seit: 0, mal: 1 }, t).mitte; return [x - 0.2, EIMERBRETT.y + 0.4 + (y - EIMERBRETT.y - 0.4) * 0.6, z]; };
+
 interface Film {
   stuetzen: readonly Stuetze[];
   ruhig: readonly (readonly [ab: number, stuetze: number])[];
@@ -87,7 +96,7 @@ interface Film {
 /** Je Sabotage und je Glas. `ruhig`: Wer weniger Bewegung eingestellt hat, sieht nur diese stehenden Bilder, jedes ab seiner Zeit, mit einer Blende dazwischen. */
 const FILME: Readonly<Record<number, Film>> = {
   ...Object.fromEntries(GLAESER.map((id) => [GLASFILM + id, glasfilm(GLASPLATZ[id])])),
-  ...Object.fromEntries(Object.entries(ALLE_FLUCHTEN).map(([nr, f]) => [FLUCHTFILM + Number(nr), fluchtfilm(f)])),
+  ...Object.fromEntries(Object.entries(FLUCHTEN).map(([nr, f]) => [FLUCHTFILM + Number(nr), fluchtfilm(f)])),
   [AUTO]: {
     stuetzen: [
       { t: 0, ort: [30.1, 1.5, 12.5], ziel: [31.8, 0.7, 11.1], offen: 50 },
@@ -151,6 +160,18 @@ const FILME: Readonly<Record<number, Film>> = {
     ruhig: [[0, 1], [2, 3], [5, 7]],
     heim: 0.5,
     dauer: KREATURENDE,
+  },
+  // Erst von der Seite, wie er stemmt; dann weicht sie über die Treppe zurück, bis Brett, Eimer und Boden zugleich zu sehen sind.
+  [FARBFILM]: {
+    stuetzen: [
+      { t: 0, ort: [55.5, 6.5, 50.4], ziel: derEimer, offen: 50 },
+      { t: LOSUM - 0.2, ort: [56.0, 5.7, 52.4], ziel: derEimer, offen: 50 },
+      { t: KNALLUM, ort: [56.7, 4.6, 55.4], ziel: derEimer, offen: 56 },
+      { t: FARBENDE, ort: [56.9, 4.7, 56.0], ziel: [52.9, 2.3, 51.4], offen: 58 },
+    ],
+    ruhig: [[0, 1], [LOSUM, 3]],
+    heim: HEIM,
+    dauer: FARBENDE,
   },
   // Dicht am Griff, solange er zieht. Springt der Motor an, steigt sie zwischen den Rippen der Haube hinaus und schaut von draußen zu, wie die Motorplatte auffliegt.
   [MOTOR]: {

@@ -3,6 +3,7 @@ import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Vector3, type SkinnedMesh 
 
 import { MAUER, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARAGE, GARAGENTOR, INNEN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { imWildgarten } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -35,8 +36,8 @@ const nase = (a: Alien): Vector3 => {
   const e = a.gruppe.getObjectByName('kopf')!.matrixWorld.elements;
   return new Vector3(e[8], 0, e[10]).normalize();
 };
-/** Mitte des Zimmers, in dem es steht. In der Garage steht mitten darin das Raumschiff, an dem es werkelt: Dort liegt hinter ihm die Tür, durch die es kam. Draußen vor der Hauswand ist es der Garten hinter ihm. */
-const zimmer = (p: { x: number; z: number }): Vector3 => p.x > INNEN.x1 ? new Vector3(p.x + 8, 0, p.z) : p.z > GARAGE.z0 ? new Vector3((GARAGENTOR.von + GARAGENTOR.bis) / 2, 0, GARAGE.z0) : new Vector3(p.x < MAUER.x ? 17 : 51, 0, p.z < MAUER.z ? 11.5 : 34.5);
+/** Mitte des Zimmers, in dem es steht. In der Garage steht mitten darin das Raumschiff, an dem es werkelt: Dort liegt hinter ihm die Tür, durch die es kam. Draußen vor der Hauswand ist es der Garten hinter ihm, im Wildgarten dessen oberer Rand, denn dort liegen alle Ausgänge unten. */
+const zimmer = (p: { x: number; z: number }): Vector3 => imWildgarten(p) ? new Vector3(p.x, 0, p.z - 8) : p.x > INNEN.x1 ? new Vector3(p.x + 8, 0, p.z) : p.z > GARAGE.z0 ? new Vector3((GARAGENTOR.von + GARAGENTOR.bis) / 2, 0, GARAGE.z0) : new Vector3(p.x < MAUER.x ? 17 : 51, 0, p.z < MAUER.z ? 11.5 : 34.5);
 const richtung = (winkel: number): Vector3 => new Vector3(Math.sin(winkel), 0, Math.cos(winkel));
 
 describe('Pflicht des Alien', () => {

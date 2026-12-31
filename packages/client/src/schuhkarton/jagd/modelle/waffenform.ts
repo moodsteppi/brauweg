@@ -1,5 +1,5 @@
 /**
- * Die zehn Waffen, mit denen das Alien einen offenen Ausgang wieder zumacht: Spielzeug aus Pappe und Blech, jedes vorn so geformt wie das, was es tut. Dieselbe Form liegt im Haus
+ * Die dreizehn Waffen, mit denen das Alien einen offenen Ausgang wieder zumacht: Spielzeug aus Pappe und Blech, jedes vorn so geformt wie das, was es tut. Dieselbe Form liegt im Haus
  * (waffen.ts), steckt in seiner Hand und steht im Minispiel vor dem Ausgang (werkfeld/waffe.ts).
  *
  * Gebaut wird längs auf x, vorn ist +x und oben +y, der Griff ist im Nullpunkt. Rund 2,6 m lang: Das Alien hält sie mit einer Hand, und ein Mensch stünde aufrecht dahinter.
@@ -8,6 +8,7 @@ import type { WaffenArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { kreis } from './formen';
+import { biberform, BIBERBLAU, dornenform, DORNGRUEN, harzform, HARZGOLD } from './wildgarten/waffen';
 
 const R = Math.PI / 2, papp = (farbe: string, linie = 1.6): Anstrich => ({ farbe, muster: 'stift', linie }), leuchtet = (farbe: string, linie = 1.2): Anstrich => ({ farbe, linie, licht: [0.45, 0.85] });
 const STAHL = '#c3cfd2', DUNKEL = '#4c4653';
@@ -127,7 +128,11 @@ const FORM: Record<WaffenArt, (k: Bastler) => void> = {
     k.bei(lage(1.36, 0, 0), () => k.kugel(0.3, 11, { farbe: '#ff8fbe', linie: 1.6, licht: [0.2, 0.35] }));
     griff(k, '#e0a93a');
   },
+  // Die drei aus dem Wildgarten.
+  harz(k) { harzform(k); griff(k, '#e8b44a'); },
+  dornen(k) { dornenform(k); griff(k, '#c94be6'); },
+  biber(k) { biberform(k); griff(k, '#4a9ac0'); },
 };
 export const waffenform = (k: Bastler, art: WaffenArt): void => FORM[art](k);
 /** Welche Farbe der Strahl hat, im Haus wie im Minispiel. */
-export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe' };
+export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe', harz: HARZGOLD, dornen: DORNGRUEN, biber: BIBERBLAU };

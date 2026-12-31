@@ -1,23 +1,25 @@
 /**
- * Das Bad südlich vom Wohnzimmer: Fassade, das Mosaik am Boden, das schiefe Fenster und die Ränder für die Sicht des Alien. Die Wände baut zimmer.ts wie in jedem
- * Zimmer, die Tür badtuer.ts, die Wanne wannenbau.ts und alles Übrige badmoebel.ts. Wo etwas steht, sagt der Kern (badezimmer.ts und badmoebel.ts dort).
+ * Das Bad südlich vom Wohnzimmer: Fassade, das Mosaik am Boden, und die Ränder für die Sicht des Alien. Die Wände baut zimmer.ts wie in jedem
+ * Zimmer, die Tür badtuer.ts, das schiefe Fenster samt dem Weg hinauf kippfenster.ts, die Wanne wannenbau.ts und alles Übrige badmoebel.ts. Wo etwas steht, sagt der Kern (badezimmer.ts und badmoebel.ts dort).
  */
-import { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
-import { alsUmriss, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
+import { alsUmriss, FENSTERLOCH, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
 import { baueBadmoebel } from './badmoebel';
+import { gangdecke } from './gangbogen';
+import { fensterrahmen } from './kippfenster';
 import { baueWanne } from './wannenbau';
 import { fassade } from './zimmer';
 
-const B = BAD, D = AUSSENWAND, R = Math.PI / 2, SUED = B.z1 + D, HAUSKANTE = INNEN.z1 + D;
+const B = BAD, V = VERBINDUNG, D = AUSSENWAND, R = Math.PI / 2, SUED = B.z1 + D, HAUSKANTE = INNEN.z1 + D;
 
 export function baueBad(h: Haus, z: Zufall, ecken: number): void {
   huelle(h);
   mosaik(h, z);
-  fenster(h);
+  fensterrahmen(h);
   baueWanne(h, z, ecken);
   baueBadmoebel(h, z, ecken);
 }
@@ -27,10 +29,11 @@ export function baueBad(h: Haus, z: Zufall, ecken: number): void {
 function huelle(h: Haus): void {
   const a = h.garten, { k, krone, fest } = a;
   fassade(a, lage(B.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE);
-  fassade(a, lage(B.x0 - D, 0, SUED), B.x1 - B.x0 + 2 * D);
-  fassade(a, lage(B.x1 + D, 0, SUED, R), SUED - HAUSKANTE);
+  fassade(a, lage(B.x0 - D, 0, SUED), B.x1 - B.x0 + 2 * D, [{ a: FENSTERLOCH.x0 - B.x0 + D, b: FENSTERLOCH.x1 - B.x0 + D, unten: FENSTERLOCH.unten, oben: FENSTERLOCH.oben, art: 'garage' }]);
+  // Hier geht der Gang zur Garage ab (verbindung.ts).
+  fassade(a, lage(B.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - V.z1, b: SUED - V.z0, unten: -0.05, oben: gangdecke(B.x1 + D) + 0.02, art: 'gang' }]);
   // Was zwischen Wand und Fassade liegt: oben die Schnittkante für das Alien, tief unten die Füllung für den Sockel einer weggeblendeten Wand.
-  const ringe = [{ x0: B.x0 - D, x1: B.x0, z0: HAUSKANTE, z1: SUED }, { x0: B.x1, x1: B.x1 + D, z0: HAUSKANTE, z1: SUED }, { x0: B.x0, x1: B.x1, z0: B.z1, z1: SUED }], nord = { x0: B.x0, x1: B.x1, z0: HAUSKANTE, z1: B.z0 };
+  const ringe = [{ x0: B.x0 - D, x1: B.x0, z0: HAUSKANTE, z1: SUED }, { x0: B.x1, x1: B.x1 + D, z0: HAUSKANTE, z1: V.z0 }, { x0: B.x1, x1: B.x1 + D, z0: V.z1, z1: SUED }, { x0: B.x0, x1: B.x1, z0: B.z1, z1: SUED }], nord = { x0: B.x0, x1: B.x1, z0: HAUSKANTE, z1: B.z0 };
   k.an(krone, () => {
     for (const r of [...ringe, nord]) k.bei(amBoden(0, SCHNITT, 0), () => k.blatt(alsUmriss(r), SCHNITTKANTE));
     // Hier langt das Alien hinüber: auf der Schnittkante ein farbiger Streifen, Pfeile in beide Richtungen.
@@ -130,40 +133,4 @@ function rundbild(k: Bastler, stein: (p: readonly P2[], farbe: string, hoch?: nu
     });
   });
   void z;
-}
-
-// ---------------------------------------------------------------- Das Fenster
-
-/** Schief, klein und ganz oben über der Wanne: links fast senkrecht, oben fast gerade, rechts schräg nach außen, unten erst flach und dann hinauf. Von drinnen gesehen. */
-const ECKEN: readonly P2[] = [[397, 370], [545, 364], [888, 293], [785, 90], [383, 95]].map(([x, y]): P2 => [(x! - 620) * 0.0116, (235 - y!) * 0.0116]);
-export const FENSTERORT = { x: 13.4, y: 9.15 } as const;
-/** Jede Ecke etwas rund, um `r` von ihr weg. */
-const gerundet = (p: readonly P2[], r: number): P2[] => p.flatMap(([x, y], i) => {
-  const [ax, ay] = p[(i + p.length - 1) % p.length]!, [bx, by] = p[(i + 1) % p.length]!, zu = (qx: number, qy: number): P2 => { const l = Math.hypot(qx - x, qy - y); return [x + ((qx - x) / l) * r, y + ((qy - y) / l) * r]; }, a = zu(ax, ay), b = zu(bx, by);
-  return [0, 0.25, 0.5, 0.75, 1].map((t): P2 => [(1 - t) ** 2 * a[0] + 2 * t * (1 - t) * x + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * t * (1 - t) * y + t * t * b[1]]);
-});
-/** Um die Mitte vergrößert. */
-const weiter = (p: readonly P2[], um: number): P2[] => p.map(([x, y]): P2 => { const l = Math.hypot(x, y); return [x * (1 + um / l), y * (1 + um / l)]; });
-function fenster(h: Haus): void {
-  const glas = gerundet(ECKEN, 0.32), rahmen = gerundet(weiter(ECKEN, 0.42), 0.42), holz: Anstrich = { farbe: '#f4ead2', muster: 'stift', linie: 1.5 }, { x, y } = FENSTERORT;
-  const bau = (k: Bastler, innen: boolean): void => {
-    const spiegel = (p: readonly P2[]): P2[] => (innen ? [...p] : p.map(([a, b]): P2 => [-a, b]).reverse());
-    k.stueck(() => {
-      k.bei(lage(0, 0, 0.3), () => k.platte(spiegel(rahmen), 0.3, holz, holz, holz, [spiegel(glas)]));
-      // Milchglas: Hinaus sieht man nicht, aber der Mond steht dahinter.
-      k.blatt(spiegel(glas), { farbe: innen ? '#7f9fd0' : '#f3d9a0', muster: 'papier', licht: innen ? [0.35, 0.8] : [0.2, 0.75] }, [], 0.05);
-      if (innen) {
-        k.bei(lage(1.05, 0.55, 0.06), () => { k.blatt(kreis(0.72, 20), { farbe: '#a9c2e6', licht: [0.4, 0.85] }); k.blatt(kreis(0.5, 18), { farbe: '#f6f1d8', licht: [0.5, 1] }, [], 0.006); });
-        for (const [a, b, l] of [[-1.6, 0.9, 0.5], [-0.9, -0.3, 0.4], [-1.9, -0.6, 0.36], [2, -0.4, 0.3]] as const) k.zug([[a, b], [a + l * 0.5, b + 0.09], [a + l, b]], '#dbe8f7', 5, 0.064);
-      }
-      // Das Kreuz in der Mitte, auch das nicht ganz gerade.
-      for (const [von, bis] of [[[-2.62, -0.02], [2.6, 0.32]], [[-0.18, 1.62], [0.12, -1.3]]] as const) k.schlauch([[innen ? von[0] : -von[0], von[1], 0.16], [innen ? bis[0] : -bis[0], bis[1], 0.16]], 0.1, 5, holz);
-    });
-  };
-  const { k, oben, boden } = h.badezimmer;
-  k.an(oben, () => k.bei(lage(x, y, B.z1, Math.PI), () => bau(k, true)));
-  const g = h.garten;
-  g.k.an(g.wand, () => g.k.bei(lage(x, y, SUED), () => bau(g.k, false)));
-  // Das Mondlicht fällt schräg herein und liegt als heller Fleck vor dem Teppich.
-  k.an(boden, () => k.bei(amBoden(20.6, 0.037, 50.4, 0.5), () => k.fleck(FLECK.fenster, 2.6, 1.7, '#bcd3ff', 0, 0.28)));
 }

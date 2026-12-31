@@ -16,7 +16,7 @@ import { MUSIK_DB } from './aussteuerung';
 import type { Pannenart, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { istWaffenspiel } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-/** Jede Reparatur hat ihr eigenes, die zehn Waffen teilen sich eines: Sie werden auch alle gleich bedient. */
+/** Jede Reparatur hat ihr eigenes, die dreizehn Waffen teilen sich eines: Sie werden auch alle gleich bedient. */
 type Bett = `bett_${Pannenart | 'waffe'}`;
 export const bettZu = (spiel: SpielArt): Bett => `bett_${istWaffenspiel(spiel) ? 'waffe' : spiel}`;
 export type Musikstufe = 'ruhig' | 'jagd' | 'endspurt' | 'frei' | Bett;

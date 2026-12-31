@@ -19,8 +19,8 @@ import { kreis } from './formen';
  * Rückwärts hinab läuft sie mit negativem Tempo: Kopfüber hinge auch, wer auf ihr sitzt, und niemand sähe mehr, wo oben ist.
  */
 export interface Wandstand { nx: number; nz: number; kopf: number }
-/** `segelt`: mit weit aufgespannten Flügeln. `duckt`: ganz flach, jemand springt gleich auf. `stemmt`: Sie drückt mit dem Kopf gegen etwas. `kuschelt`: Die Augen fallen ihr zu, und sie wiegt sich. `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
-export type Haltung = 'steht' | 'segelt' | 'duckt' | 'stemmt' | 'kuschelt' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
+/** `segelt`: mit weit aufgespannten Flügeln. `duckt`: ganz flach, jemand springt gleich auf. `stemmt`: Sie drückt mit dem Kopf gegen etwas. `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
+export type Haltung = 'steht' | 'segelt' | 'duckt' | 'stemmt' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
 export interface Pose extends Punkt3 {
   winkel: number;
   haltung: Haltung;
@@ -33,8 +33,6 @@ export interface Pose extends Punkt3 {
   /** So hoch liegt, was unter ihr ist; `null`: kein Schatten. */
   boden: number | null;
   wand?: Wandstand | null;
-  /** In der Luft: vorn hinab und zur Seite gelegt (Bogenmaß). */
-  flug?: { neigt: number; rollt: number } | null;
   /** Von oben sind die Wände abgeschnitten: Dort gehört auch an der Wand ihr Schatten auf den Boden, sonst schwebte sie ohne jeden Anhalt. */
   anWand?: boolean;
   /** Jemand sitzt auf ihr: Dafür plustert sie sich auf. */
@@ -180,7 +178,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       // Beim Laufen wippt sie, bei jedem Tritt einmal; auf der Flucht hoppelt sie fast.
       const wippt = schwingt * Math.abs(Math.sin(schritt * Math.PI * 2)) * (p.schreck ? 0.13 : 0.055), zittert = haltung === 'zappelt' ? 1 : 0;
       kippt = nahe(kippt, haltung === 'stemmt' ? 0.3 : p.schreck && laeuft ? 0.16 : liegt ? 0.12 : 0, 8, dt);
-      const roll = schwingt * Math.sin(schritt * Math.PI * 2) * 0.05 + zittert * Math.sin(uhr * 19) * 0.3 + Math.PI * haengt + (haltung === 'kuschelt' ? Math.sin(uhr * 3.1) * 0.09 : 0), nick = kippt + (haltung === 'kuschelt' ? 0.1 : 0) + zittert * Math.sin(uhr * 23.7) * 0.22 + (haltung === 'fliegt' ? -0.2 : 0) - druck * 0.14;
+      const roll = schwingt * Math.sin(schritt * Math.PI * 2) * 0.05 + zittert * Math.sin(uhr * 19) * 0.3 + Math.PI * haengt, nick = kippt + zittert * Math.sin(uhr * 23.7) * 0.22 + (haltung === 'fliegt' ? -0.2 : 0) - druck * 0.14;
       const zuck = haltung === 'schwebt' ? Math.sin(uhr * 2.3) * 0.12 : 0;
       if (wand) {
         const s = Math.sin(wand.kopf), c = Math.cos(wand.kopf);
@@ -188,13 +186,11 @@ export function baueKreatur(k: Bastler): Kreaturteile {
         vorn.set(oben.z * s, c, -oben.x * s);
       } else { oben.set(0, 1, 0); vorn.set(Math.sin(winkel), 0, Math.cos(winkel)); }
       soll.setFromRotationMatrix(m.makeBasis(rechts.crossVectors(oben, vorn), oben, vorn));
-      if (p.flug) soll.multiply(dreh.setFromRotationMatrix(lage(0, 0, 0, 0, p.flug.neigt, p.flug.rollt)));
       // Am Boden dreht sie sich wie eh und je; nur vom Boden an die Wand, um Ecken und zurück kippt der ganze Körper.
-      if (sofort || (!wand && !p.flug && !gekippt)) richtung.copy(soll); else { richtung.slerp(soll, 1 - Math.exp(-KIPPT * dt)); gekippt = wand !== null || !!p.flug || richtung.angleTo(soll) > 0.01; }
-      if (sofort) gekippt = wand !== null || !!p.flug;
+      if (sofort || (!wand && !gekippt)) richtung.copy(soll); else { richtung.slerp(soll, 1 - Math.exp(-KIPPT * dt)); gekippt = wand !== null || richtung.angleTo(soll) > 0.01; }
+      if (sofort) gekippt = wand !== null;
       oben.set(0, 1, 0).applyQuaternion(richtung);
-      const kletternd = p.flug ? 0 : 1 - Math.max(0, oben.y);
-      fuss.set(p.x - (p.flug ? 0 : oben.x * ANDERWAND.nah), p.y + ANDERWAND.hinauf * kletternd, p.z - (p.flug ? 0 : oben.z * ANDERWAND.nah));
+      fuss.set(p.x - oben.x * ANDERWAND.nah, p.y + (1 - Math.max(0, oben.y)) * ANDERWAND.hinauf, p.z - oben.z * ANDERWAND.nah);
       dreh.setFromRotationMatrix(lage(0, 0, 0, zittert * Math.sin(uhr * 11) * 0.35, nick, roll + zuck)).premultiply(richtung);
       // Kopfüber hängt der Kopf so weit unter ihren Füßen, wie er sonst darüber ist.
       ort.copy(fuss).addScaledVector(oben, (hoehe + wippt + atmet * 0.008) * leibmass * (1 - 2 * haengt));
@@ -219,7 +215,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       blickHoch = nahe(blickHoch, klemme(hoch, 0.42), 13, dt);
       const n = Math.floor(uhr / BLINZELT.alle), t = uhr - n * BLINZELT.alle - wuerfel(n) * 2, zu = (ab: number): number => { const u = (t - ab) / BLINZELT.dauer; return u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0; };
       const blinzelt = p.schreck || inDerLuft ? 0 : Math.max(zu(0), wuerfel(n + 0.3) > 0.6 ? zu(0.24) : 0);
-      lider = nahe(lider, liegt ? 0 : haltung === 'kuschelt' ? 0.12 : 1, liegt ? 4 : 9, dt);
+      lider = nahe(lider, liegt ? 0 : 1, liegt ? 4 : 9, dt);
       const offen = Math.min(lider, 1 - blinzelt);
       gross = nahe(gross, p.schreck || haltung === 'zappelt' ? 1.13 : haltung === 'stemmt' ? 0.92 : 1, 14, dt);
       ohren = nahe(ohren, p.traegt ? 0.3 : p.schreck ? 1 : liegt ? 0.75 : laeuft ? 0.25 : 0, 9, dt);

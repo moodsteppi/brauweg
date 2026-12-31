@@ -88,25 +88,10 @@ function holtAus(p: Pose, l: Lauf): void {
   lege(p, { auge: 1.15, blickY: 0.3, braue: 0.6, mundBreit: 0.9, mundBogen: 0.7, mundAuf: 0.14 });
 }
 
-/** Beide Arme um ihren Kopf, die Wange im Fell, und so wiegen sie sich. */
-function kuschelt(p: Pose, l: Lauf): void {
-  const w = welle(l.t * 0.49), da = stufe(0, 0.3, l.t);
-  lege(p, { beckenY: 0.93, beckenZ: 0.06 * da, kipp: 0.13 * da, roll: w * 0.05 });
-  p.beuge += 0.16 * da;
-  p.stauch += atem(l) * 0.01;
-  p.kopfNick += 0.06;
-  p.kopfRoll += (0.3 + w * 0.08) * da;
-  fuesse(p, { x: 1.05, knie: 0.15 });
-  hand(p, 'L', { x: 0.42, y: 0.2, z: 0.82, ell: 0.6, auf: 0.35 });
-  hand(p, 'R', { x: 0.42, y: -0.08, z: 0.84, ell: 0.5, auf: 0.35 });
-  lege(p, { auge: 0, lid: 1, braue: 0.35, mundBreit: 1.15, mundBogen: 1, mundAuf: 0.04 });
-}
-
 export const RITTHALTUNGEN = {
   auf_dem_tier: { haltung: aufDemTier, haerte: 20, haengt: true },
   an_der_wand: { haltung: anDerWand, haerte: 18, haengt: true },
   segelt: { haltung: segelt, haerte: 18, haengt: true },
   stemmt_mit: { haltung: stemmtMit, haerte: 18, haengt: true },
   holt_aus: { haltung: holtAus, haerte: 30 },
-  kuschelt: { haltung: kuschelt, haerte: 12 },
 } as const satisfies Record<string, Zustandsart>;

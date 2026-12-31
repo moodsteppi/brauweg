@@ -74,6 +74,7 @@ export const ZUORDNUNG: Tafel = {
   flitzerHoch: (e, u) => (e.mensch !== null ? { stumm: 'Dass sie jemanden hat, war schon zu spüren.' } : u.rolle === 'alien' ? g(1, dumpf(35, 0.45)) : nah(u.weit(e), 1, 8, (k) => g(1, dumpf(30, 0.4 * k)))),
   flitzerWurf: (e, u) => (e.mensch !== null ? { stumm: 'Wer darin sitzt, wird mit geschleudert, und das war schon zu spüren.' } : u.rolle === 'alien' ? g(3, dumpf(65, 0.75)) : FREMD),
   flitzerKracht: (e, u) => (e.mensch === u.ich ? g(3, dumpf(130, 1, 40), dumpf(60, 0.6)) : u.rolle === 'alien' ? g(2, dumpf(60, 0.6)) : nah(u.weit(e), 2, 12, (k) => g(2, dumpf(30 + 40 * k, 0.2 + 0.5 * k)))),
+  flitzerHeim: { stumm: 'Es steht einfach wieder da, und niemand hat es angefasst.' },
 
   // -------------------------------------------------------- Das Dach der Garage
   dach: (e, u) => (u.rolle === 'alien' ? (e.mensch === null ? g(1, dumpf(30, 0.4)) : { stumm: 'Davon merkt das Alien nichts.' }) : e.mensch === u.ich ? g(2, dumpf(40, 0.5, 30), fein(25, 0.4)) : FREMD),
@@ -179,6 +180,11 @@ export const ZUORDNUNG: Tafel = {
   klebt: (e, u) => (e.mensch === u.ich ? g(3, dumpf(160, 1, 60), dumpf(40, 0.5, 40), fein(30, 0.4)) : u.rolle === 'alien' ? g(3, dumpf(90, 0.8)) : { stumm: 'Der Aufprall war schon zu spüren.' }),
   // Ein Zupfen je Arm, dann gibt es nach.
   pelltAb: (e, u) => (e.mensch === u.ich ? g(2, fein(25, 0.4, 180), fein(25, 0.5, 220), dumpf(40, 0.45)) : FREMD),
+  eimerKippt: (e, u) => (e.mensch === u.ich ? g(2, dumpf(45, 0.4, 60), dumpf(90, 0.65)) : FREMD),
+  // Wen er trifft, der spürt den Eimer; wer ihn gekippt hat, dass es geklappt hat.
+  eimerKnallt: (e, u) => (u.rolle === 'alien' ? (e.hand ? g(3, dumpf(140, 1, 40), fein(60, 0.5, 40), fein(60, 0.4)) : nah(u.weit(e), 3, 26, (k) => g(2, dumpf(40 + 60 * k, 0.3 + 0.5 * k))))
+    : u.ich !== null && e.menschen.includes(u.ich) ? g(3, dumpf(150, 1, 40), fein(60, 0.5, 40), fein(60, 0.4)) : e.mensch === u.ich ? g(3, dumpf(120, 0.9)) : nah(u.weit(e), 3, 20, (k) => g(2, dumpf(40 + 60 * k, 0.3 + 0.5 * k)))),
+  eimerWinde: (e, u) => (e.oben && u.rolle === 'mensch' ? nah(u.weit(e), 1, 6, (k) => g(1, dumpf(30, 0.5 * k))) : { stumm: 'Die Winde hört man nur.' }),
 };
 export const EREIGNISARTEN = Object.keys(ZUORDNUNG) as readonly Ereignisart[];
 

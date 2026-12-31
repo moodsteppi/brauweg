@@ -1,5 +1,5 @@
 /**
- * Das Zumachen mit den zehn Waffen: Man richtet sie auf den Ausgang und schießt. Die Bedienung ist bei allen dieselbe, damit niemand zehnmal neu lernt: Das Fadenkreuz folgt
+ * Das Zumachen mit den dreizehn Waffen: Man richtet sie auf den Ausgang und schießt. Die Bedienung ist bei allen dieselbe, damit niemand dreizehnmal neu lernt: Das Fadenkreuz folgt
  * dem Finger, der Maus oder dem Stick, und Loslassen (A, Leertaste) schießt. Ein Strahl brennt, solange man hält, die Schwerkraftkanone hält so lange fest, und die Kaugummikanone bläst so lange auf.
  * Was am Ausgang steht und was dabei geschieht, sagt der `Waffenbau` der jeweiligen Waffe (werkfeld/waffen/).
  */

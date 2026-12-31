@@ -4,6 +4,7 @@
  */
 import { GIESSEN } from '../fensterplatz.js';
 import { knackSchritt } from '../knack/index.js';
+import { gibtNach, welleBei } from '../knack/kurbeln.js';
 import { gewirr } from '../knack/knoten.js';
 import { bedeckt } from '../knack/latten.js';
 import { gruen, zeigerOrt } from '../knack/schloss.js';
@@ -172,6 +173,13 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       return { spiel: 'welle', wellen: naeher(hier.wellen, ziel.wellen, weit), hoehe: naeher(hier.hoehe, ziel.hoehe, (weit * (H.bis - H.von)) / (W.bis - W.von)), um };
     }
     // Von sich aus gießt er nicht; er kommt nur hierher, wenn er mitten darin einen Sitz übernimmt.
+    // Er wartet auf das Tal und reißt nicht gleich am Anfang; einmal reißt er zu früh.
+    case 'kurbeln': {
+      h.um = zeit + KNACKEN_BOT.takt;
+      const { nr, im } = welleBei(a, zeit);
+      if (nr <= a.zuletzt || !(h.verzieht ? im > 0.12 && im < 0.25 : gibtNach(a, zeit) && im > 0.42)) return null;
+      return tippe({ spiel: 'kurbeln', um });
+    }
     case 'giessen': {
       const jetzt = structuredClone(a), { von, bis } = GIESSEN.streifen;
       knackSchritt(jetzt, zeit);

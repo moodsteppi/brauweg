@@ -133,7 +133,7 @@ export const GARAGENBAU: Partial<Record<MoebelArt, Bau>> = {
     for (let i = 0; i < 4; i++) k.bei(lage(0, 0.2, -t / 2 + 0.33 + i * 0.65), () => k.quader(b, 0.1, 0.56, { ...HOLZ, farbe: '#d2aa78', linie: 1.1 }));
     // Beine aus Federn und Schuhe aus alten Bügeleisen, dazwischen eine Kiste, an der er lehnt.
     for (const s of [-1, 1]) k.bei(lage(s * 0.86, 0.3, -0.12), () => {
-      k.polster([[-0.4, -0.5], [0.4, -0.5], [0.44, 0.2], [0, 0.95], [-0.44, 0.2]].map(([x, y]): P2 => [x! * 0.95, y!]), [[1, 0], [1, 0.16], [0.7, 0.42]], papp('#d9785f', 1.3));
+      k.polster([[-0.4, -0.5], [0.4, -0.5], [0.44, 0.2], [0, 0.95], [-0.44, 0.2]].map(([x, y]): P2 => [x! * 0.95, y!]), [[1, 0], [1, 0.16], [0.7, 0.42], [0, 0.42]], papp('#d9785f', 1.3));
       k.bei(lage(0, 0.4, 0.05), () => { for (let i = 0; i < 5; i++) k.bei(lage(0, i * 0.2, 0, 0, 0.12), () => k.drehkoerper([[0.2, 0], [0.3, 0.05], [0.2, 0.1]], 9, STAHL)); });
     });
     k.bei(lage(0, 0.3, 0.55), () => k.quader(1.5, unten - 0.34, 1.0, { ...papp('#d9b98a', 1.2), muster: 'pappe' }));

@@ -13,12 +13,14 @@ import { HOLZ, kreis, type Zufall } from '../formen';
 import { bauePapierflieger } from '../papierflieger';
 import { bodenhoehe } from '../umgebung';
 import { GRASFELD, leineBei, MENGE, NEST, type Requisit, type Teil } from './ablauf';
+import type { Wildbild } from './wild';
+import { baueWildkulisse } from './wildkulisse';
 
 type P3 = [number, number, number];
 export interface Requisiten {
   gruppe: Group;
   /** `null`: Es läuft kein Film. `t` sind seine Sekunden; danach laufen Beine, Flügel und Halme. */
-  stelle: (b: { teile: Partial<Record<Requisit, Teil>>; streift?: readonly Punkt[] | undefined } | null, t: number) => void;
+  stelle: (b: { teile: Partial<Record<Requisit, Teil>>; streift?: readonly Punkt[] | undefined; wild?: Wildbild } | null, t: number) => void;
   entsorgen: () => void;
 }
 const R = Math.PI / 2, RUND = Math.PI * 2;
@@ -235,10 +237,6 @@ function schwall(k: Bastler): void {
   k.haut([quer(0, 0.7, 0.34), quer(0.3, 0.95, 0.24), quer(0.75, 1.1, 0.2), quer(0.94, 0.9, 0.26), quer(1, 0.2, 0.08)], { farbe: '#86bfd0', muster: 'stift', linie: 1.4, licht: [0.12, 0.12] }, 0.1);
   for (const x of [-0.42, 0.05, 0.46]) k.schlauch([[x, 0.33, 0.04], [x * 1.3, 0.27, 0.4], [x * 1.4, 0.24, 0.8]], 0.035, 4, { farbe: '#ffffff', linie: 0 });
 }
-/** Die Sonne, weit hinter dem Wald und schon ganz tief: eine Scheibe wie aus Papier geschnitten, mit zwei blassen Höfen. */
-function abendsonne(k: Bastler): void {
-  for (const [r, farbe, vor] of [[27, '#ffc596', 0], [20, '#ffd49a', 0.6], [13, '#fff0b8', 1.2]] as const) k.bei(lage(0, 0, vor), () => k.blatt(kreis(r, 40), { farbe, linie: 0, licht: [1, 1] }));
-}
 /** Die Schaufel, wie sie aus der Erde schaut: Griff und Stiel. */
 function schaufel(k: Bastler): void {
   k.schlauch([[0, -0.4, 0], [0, 0.75, 0]], 0.05, 6, { ...HOLZ, linie: 1.2 });
@@ -270,7 +268,6 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
   for (let i = 0; i < MENGE.samen; i++) eines(`samen${i}`, () => samen(k, fein ? 12 : 8, 1.4));
   eines('pusteblume', () => pusteblume(k, fein));
   eines('buegel', () => buegel(k)); eines('leine', () => leine(k, fein)); eines('gully', () => gully(k, fein)); eines('deckel', () => deckel(k, fein));
-  eines('abendsonne', () => abendsonne(k));
   eines('flieger', () => bauePapierflieger(k)); eines('nest', () => nest(k, wuerfel(815), fein));
   const kueken3 = Array.from({ length: MENGE.kueken }, (_, i) => { const g = neu(`kueken${i}`, 3) as [Bone, Bone, Bone]; k.stueck(() => kueken(k, ...g, KUEKENFELL[i]!, i === 2, n)); return g; });
   eines('boot', () => papierboot(k, fein)); eines('seife', () => seife(k, fein)); for (let i = 0; i < MENGE.blase; i++) eines(`blase${i}`, () => blase(k, n)); eines('schwall', () => schwall(k)); eines('schaufel', () => schaufel(k)); eines('laub', () => laubhaufen(k, z, fein));
@@ -283,7 +280,10 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
     k.an(b, () => k.stueck(() => grasbueschel(k, z, fein ? 7 : 5)));
   }
   alle.set('gras', felder.map((f) => f.b));
-  const fertig = k.fertig(gruppe, guete, fein ? 0.6 : 0.9), knochen = [...alle];
+  // Die drei Filme aus dem Wildgarten haben ihre eigene Bühne; solange eine davon spielt, ist von hier nichts zu sehen.
+  const eigenes = new Group(), wild = baueWildkulisse({ guete });
+  gruppe.add(eigenes, wild.gruppe);
+  const fertig = k.fertig(eigenes, guete, fein ? 0.6 : 0.9), knochen = [...alle];
   gruppe.visible = false;
 
   const m = new Matrix4(), s = new Matrix4();
@@ -303,7 +303,9 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
     gruppe,
     stelle(b, t) {
       gruppe.visible = b !== null;
-      if (!b) return;
+      wild.stelle(b?.wild ?? null, t);
+      eigenes.visible = b !== null && !b.wild;
+      if (!b || b.wild) return;
       const weg: Bone[] = [];
       for (const [r, teile] of knochen) {
         const p = b.teile[r];
@@ -336,6 +338,6 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
       if (b.teile.gras) for (const f of felder) neige(f, t, b.streift ?? []);
       fertig.verstecke(weg);
     },
-    entsorgen() { fertig.entsorgen(); gruppe.removeFromParent(); },
+    entsorgen() { fertig.entsorgen(); wild.entsorgen(); gruppe.removeFromParent(); },
   };
 }

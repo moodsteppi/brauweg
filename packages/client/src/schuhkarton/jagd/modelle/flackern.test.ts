@@ -3,16 +3,17 @@
  * Netze durch, wie die Szene sie zeichnet, und nennt jede Stelle mit Ort, Farben und Größe. Wer hier etwas findet: Die beiden trennen (ein, zwei Zentimeter reichen
  * überall) oder weglassen, was hinten liegt. Ein Versatz im Stoff hülfe nur in eine Richtung.
  */
-import { Group, InstancedBufferGeometry, Mesh, PerspectiveCamera, ShaderChunk, ShaderLib, type Material, type Object3D } from 'three';
+import { Group, InstancedBufferGeometry, Mesh, PerspectiveCamera, ShaderChunk, ShaderLib, type LOD, type Material, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { HEBTUM, KNALLUM, LOSUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { BRETTER } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { stadtOrt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DurchgangZustand } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { FARBEIMER, FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { amBoden, Bastler, FLECK, lage, type Anstrich } from '../../modelle/stil-haus';
 import { insBild } from '../ebene';
@@ -67,6 +68,18 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
     expect(stellen([h.gruppe])).toEqual([]);
     h.entsorgen();
   }, 240_000);
+  // Das Ziegeldach gibt es nur für eine Kamera draußen, und von jeder aus nur die Seiten, die zu ihr schauen: deshalb zwei, über Eck.
+  it.each(['hoch', 'niedrig'] as const)('am Haus von außen, mit Dach: Güte %s', (guete) => {
+    const h = baueHaus({ guete }), dach = h.gruppe.getObjectByName('ziegeldach') as LOD;
+    h.ansicht('mensch');
+    for (const [x, z] of [[130, -60], [-60, 130]] as const) {
+      const k = new PerspectiveCamera(60, 1.6, 0.1, 500);
+      k.position.set(x, 40, z); k.lookAt(34, 14, 30); k.updateMatrixWorld(true);
+      h.aktualisieren(1 / 30); dach.update(k);
+      expect(stellen([h.gruppe], ueberall).filter((s) => /ziegeldach/.test(s)), `von ${x}, ${z}`).toEqual([]);
+    }
+    h.entsorgen();
+  }, 240_000);
   it.each(['hoch', 'niedrig'] as const)('an allem, was der Alien hochhebt: Güte %s', (guete) => {
     const d = baueDinge({ guete });
     d.stelle({ dinge: DINGE.map(({ nr, x, z }) => ({ nr, x, z, lage: 'gehoben', seit: 0, von: { x, z } })), zeit: 10, hand: () => null, gemeint: [], werkzeuge: [] });
@@ -78,6 +91,16 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
     h.ansicht('mensch');
     for (const t of [1.5, 4, 9]) {
       h.sabotagen(STREICHE.map(({ nr }) => ({ nr, bereit: false, t })), new Set(), 1 / 30);
+      h.aktualisieren(1 / 30);
+      expect(stellen([h.gruppe]), `nach ${t} s`).toEqual([]);
+    }
+    h.entsorgen();
+  }, 240_000);
+  it('während der Farbeimer kippt, unten liegt und der nächste hinaufkommt', () => {
+    const h = baueHaus({ guete: 'hoch' });
+    h.ansicht('mensch');
+    for (const [lage, t] of [['kippt', LOSUM - 0.1], ['liegt', KNALLUM + 2], ['winde', HEBTUM + 0.3], ['winde', FARBEIMER.pause - 1]] as const) {
+      h.eimer({ lage, seit: 0, mal: 1 }, t);
       h.aktualisieren(1 / 30);
       expect(stellen([h.gruppe]), `nach ${t} s`).toEqual([]);
     }

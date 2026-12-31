@@ -20,11 +20,12 @@
 import { useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
 
 import { FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOTOR } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import type { Pannenart, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
 import { TIERFARBE } from '../../farben';
-import { Fluchtbild, Kartonbild, Pannenbild, TatBild, Waffenbild, Werkzeugbild } from './Bilder';
+import { Autobild, Fluchtbild, Kartonbild, Pannenbild, TatBild, Waffenbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import { KARTONORT, pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
 import { DAHEIM, imWeg, inPunkten, machePlatz, Platzmacher, verschoben, type Kasten, type Versatz } from './platzmachen';
@@ -41,6 +42,8 @@ const PANNE_OBEN = { hoch: 42, quer: 58 } as const;
 /** Und für die beiden Schilder im Schuhkarton (px), halb so breit und so hoch, wie sie mit ihrer Spitze sind. */
 const SCHILD = { breit: 100, hoch: 66, abstand: 150 } as const;
 const istSchild = (art: Ausweg['art']): art is 'easy' | 'hard' => art === 'easy' || art === 'hard';
+/** Die Schranke am Ende der Autostrecke: gelb und mit dem Flitzer darauf, zu Fuß kommt man dort nicht hinaus. */
+const istAutotor = (a: Ausweg): boolean => a.art === 'tor' && a.nr === AUTOTOR.nr;
 type Stelle = { x: number; y: number };
 
 /** So viel Bild verdeckt ein Zeichen um seine Mitte (px), die Spitze unten mitgezählt: das kleine, das zu etwas Kaputtem, das Schild im Schuhkarton. */
@@ -162,7 +165,7 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       {karton && <span data-art="karton"><i /><b><Kartonbild /></b></span>}
       {pannen.map((spiel) => <span key={spiel} data-art="panne" data-davor={spiel === davor || undefined}><i /><b><Pannenbild spiel={spiel} /></b></span>)}
       {auswege.map((a) => (
-        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} data-ruft={a.ruft} style={farbstil(a.farbe) ?? (a.tier && TIERSTIL)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : a.art === 'waffe' || a.ruft ? <Waffenbild /> : a.art === 'ausgang' && a.nr === FLIEGERWEG.nr ? <TatBild art="abheben" /> : <Fluchtbild />}</b></span>
+        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} data-ruft={a.ruft} data-auto={istAutotor(a) || undefined} style={farbstil(a.farbe) ?? (a.tier && TIERSTIL)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : a.art === 'waffe' || a.ruft ? <Waffenbild /> : a.art === 'ausgang' && a.nr === FLIEGERWEG.nr ? <TatBild art="abheben" /> : istAutotor(a) ? <Autobild /> : <Fluchtbild />}</b></span>
       ))}
     </div>
   );

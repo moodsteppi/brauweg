@@ -53,7 +53,7 @@ function bueschel(halme: number): BufferGeometry {
 
 export function baueGras(guete: Guete, sanft: boolean): Grasmodell {
   const z = wuerfel(83), stellen: { x: number; z: number }[] = [];
-  for (const g of GRUEN) if (g.art === 'gras') {
+  for (const g of GRUEN) if (g.art === 'gras' && !g.wild) {
     const schritt = 1 / Math.sqrt(DICHTE[guete]), nx = Math.max(1, Math.round(g.b / schritt)), nz = Math.max(1, Math.round(g.t / schritt));
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const p = { x: g.x - g.b / 2 + ((i + 0.15 + z() * 0.7) * g.b) / nx, z: g.z - g.t / 2 + ((j + 0.15 + z() * 0.7) * g.t) / nz };
