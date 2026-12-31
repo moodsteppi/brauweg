@@ -10,11 +10,12 @@ import type {
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { aufprallVon, gerappelt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { RITTWAS } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { OHNE_KNOPF, wurfplatz, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
-import { hoeheWie } from './ebene';
+import { gleite, hoeheHier, hoeheWie } from './ebene';
 import { traegerVon } from './oberflaeche/aliens';
 import { Handfuehrung, Vorhersage, type Eigenbild, type Zug } from './vorhersage';
 
@@ -287,12 +288,13 @@ export class Spielablauf {
     if (v.art === 'rumms') this.beiEreignis({ art: 'rumms', wucht: v.wucht, ...ort });
     if (v.art === 'platsch') this.beiEreignis({ art: 'platsch', laut: v.laut, hinein: v.hinein, ...ort });
     if (v.art === 'blatt') this.beiEreignis({ ...v, ...ort });
+    if (v.art === 'ritt') this.beiEreignis({ art: 'ritt', was: v.was, wucht: v.wucht, ...ort });
     if (v.art === 'schlupf') this.beiEreignis({ art: 'schlupf', ding: v.ding, raus: v.raus, ...ort, ...v.aussen });
     // In ein Loch gefallen ist auch ein Gang, aber den Weg durch ein Loch meldet der Server: Mit dem Knopf entscheidet nur er darüber.
     if (v.art === 'gang' && OHNE_KNOPF.has(DURCHGAENGE[v.nr]!.art)) this.beiEreignis({ art: 'durchgang', durchgang: v.nr, rueck: v.rueck, ...ort });
   }
   private schonGemeldet(e: EreignisSicht): boolean {
-    return (e.art === 'sprung' || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'blatt' || e.art === 'klebt' || e.art === 'pelltAb' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang] !== undefined && OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art))) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+    return (e.art === 'sprung' || (e.art === 'ritt' && RITTWAS.has(e.was)) || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'blatt' || e.art === 'klebt' || e.art === 'pelltAb' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang] !== undefined && OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art))) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
 }
 
@@ -316,7 +318,7 @@ export function ortVon(von: Sicht, bis: Sicht, t: number, id: number | null): (P
   const b = bis.menschen.find((m) => m.id === id);
   if (!b) return null;
   const a = von === bis ? b : von.menschen.find((m) => m.id === id);
-  const ay = a ? hoeheWie(a.y, b.y) : 0;
-  if (!a || Math.hypot(b.x - a.x, b.y - ay, b.z - a.z) > 1.5) return { x: b.x, y: b.y, z: b.z, winkel: b.winkel };
-  return { x: mische(a.x, b.x, t), y: mische(ay, b.y, t), z: mische(a.z, b.z, t), winkel: mischeWinkel(a.winkel, b.winkel, t) };
+  const ay = a ? hoeheWie(a.y, b.y) : 0, von3 = a && { x: a.x, y: ay, z: a.z };
+  if (!a || !von3 || Math.hypot(b.x - a.x, b.y - hoeheHier(von3, b), b.z - a.z) > 1.5) return { x: b.x, y: b.y, z: b.z, winkel: b.winkel };
+  return { ...gleite(von3, b, t), winkel: mischeWinkel(a.winkel, b.winkel, t) };
 }

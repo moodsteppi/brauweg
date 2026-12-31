@@ -28,6 +28,7 @@ import { horchlage, type Horchlage } from './horchwarnung';
 import { wasTutTun, type Tat } from './tun';
 import type { Uebungsziel } from './uebungslauf';
 import type { ZuschauLage } from './Zuschauen';
+import { reitetGerade, rittwege } from './ritt';
 import { gartenweiser, wegweiser, type Wegstueck } from './wegweiser';
 
 const SCHRITT = 5;
@@ -86,7 +87,8 @@ export interface Ziel {
 /** Wo es hinausgeht, für den Pfeil dorthin (Auswege.tsx), und wo ein Werkzeug liegt; `nr` ist dann seine Ablage. */
 /** `easy` und `hard` gibt es nur im Schuhkarton: die Leiter, die dauert, aber immer klappt, und der Weg, zu dem man hinaufspringen muss. */
 /** `waffe`: Hier liegt, womit das Alien den Ausgang mit dieser Nummer wieder zumacht. `ruft`: Es trägt sie, und dorthin soll sie. */
-export interface Ausweg { art: 'ausgang' | 'tor' | 'werkzeug' | 'waffe' | 'easy' | 'hard'; ruft?: true; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt; farbe?: Ausgangfarbe | null }
+/** `tier`: Dort kommt man auf der Kreatur hinaus. */
+export interface Ausweg { tier?: true; art: 'ausgang' | 'tor' | 'werkzeug' | 'waffe' | 'easy' | 'hard'; ruft?: true; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt; farbe?: Ausgangfarbe | null }
 /** Ein Werkzeug, von dem man weiß, dass man es braucht. `drin`: Es steckt schon in seinem Ausgang. */
 export interface Bedarf { art: WerkzeugArt; farbe: Ausgangfarbe | null; stand: 'fehlt' | 'liegt' | 'da' | 'drin' }
 export interface AlienLage {
@@ -224,8 +226,8 @@ function kartonziel(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
 }
 /** Wohin als Nächstes und auf welchem Weg. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf, oder man läuft einfach weiter. */
 function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
-  // An Kanone und Seil und im Flug zählt nur der nächste Handgriff.
-  if (f.gang !== null || f.zustand === 'zappelt' || inDerLuft(f)) return null;
+  // An Kanone und Seil und im Flug zählt nur der nächste Handgriff, und auf der Kreatur sind mehrere Wege gleich gut: Die stehen alle da (ritt.ts).
+  if (f.gang !== null || f.zustand === 'zappelt' || inDerLuft(f) || reitetGerade(f)) return null;
   if (imKarton(f)) return kartonziel(sicht, f, gier);
   const unten = untenDrin(f.y), stadt = imStadt(f.y), alle = alleSchluessel(sicht.schluessel);
   const ziel = (art: Ziel['art'], weg: Wegstueck | null, ab: number): Ziel | null => {
@@ -277,6 +279,8 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
   }).sort((a, b) => (a.farbe ?? 4) - (b.farbe ?? 4));
 }
 
+/** Damit sich ihre Zeichen von denen der Ausgänge zu Fuß unterscheiden. */
+const AB_HIER_RITT = 100;
 /** Ist die Hand so nah, sieht man die Waffe selbst: Ein Zeichen darüber verdeckte sie nur. */
 const WAFFE_VOR_AUGEN = 4;
 /** Wo die Waffen des Alien liegen und wohin die in seiner Hand gehört. Das bleibt stehen, auch wenn schon jemand im Garten ist: Gerade dann ist der Ausgang ja offen. */
@@ -293,6 +297,7 @@ function mitWaffen({ alien, waffen, durchgaenge, flieger }: Sicht, alle: Ausweg[
 function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Ausweg[] {
   // Mit jemandem in der Hand zählt nur der Schuhkarton.
   if (sicht.ergebnis || sicht.ich.rolle === 'alien' && (sicht.alien.pflicht || sicht.alien.traegt) || sicht.ich.rolle === 'mensch' && (!f || f.zustand === 'zappelt')) return [];
+  if (f && reitetGerade(f)) return rittwege(sicht).map(({ nr, ort, farbe }): Ausweg => ({ tier: true, art: 'ausgang', nr: AB_HIER_RITT + nr, ort, farbe, offen: true, zu: false }));
   // In Tropfstadt zeigten sie durch die Decke; hinaus führt erst einmal nur das Loch.
   if (f && imStadt(f.y)) return [];
   if (f && imKarton(f)) {

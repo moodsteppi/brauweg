@@ -49,7 +49,7 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   terrariumLaerm: 'werSieht', befreit: 'menschen', kreaturLos: 'alle', kreaturLaut: 'alle', kreaturGefangen: 'alle', kreaturDaheim: 'alle',
   klebt: 'alle', pelltAb: 'werSieht',
   // Dass er kippt, sieht nur, wer hinschaut. Den Knall hört jeder.
-  eimerKippt: 'werSieht', eimerKnallt: 'alle', eimerWinde: 'werSieht',
+  eimerKippt: 'werSieht', eimerKnallt: 'alle', eimerWinde: 'werSieht', ritt: 'werSieht',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
@@ -82,6 +82,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
   if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
   if (f.tanzt !== null) sicht.tanzt = r3(f.tanzt);
   if (f.blatt) sicht.blatt = { nr: f.blatt.nr, lage: f.blatt.lage, dauer: r3(f.blatt.dauer) };
+  if (f.ritt) { const { lage, nx, nz, ausgang, nach, rest, dauer } = f.ritt; sicht.ritt = { lage, nx: r3(nx), nz: r3(nz), ausgang, nach: nach && p3(nach), rest: r3(rest), dauer: r3(dauer) }; }
   if (f.klebt) sicht.klebt = { ...f.klebt, ...p3(f.klebt) };
   if (welt.zeit < f.buntBis) sicht.bunt = f.farbe;
   return sicht;
@@ -257,7 +258,7 @@ function terrariumSicht(welt: Welt, alien: boolean): TerrariumSicht {
 }
 /** Läuft sie draußen herum, muss das Alien sie selbst sehen. Klettert sie im Dunkeln erst hinaus, glaubt es sie noch in ihrem Terrarium. */
 function kreaturSicht(welt: Welt, alien: boolean): KreaturSicht | null {
-  const c = welt.kreatur, da = { ...p3(c), lage: c.lage, seit: r3(c.seit), winkel: r3(c.winkel), tempo: r3(c.tempo), von: p3(c.von), dauer: r3(c.dauer), flitzt: c.flitzt };
+  const c = welt.kreatur, da = { ...p3(c), lage: c.lage, seit: r3(c.seit), winkel: r3(c.winkel), tempo: r3(c.tempo), von: p3(c.von), dauer: r3(c.dauer), flitzt: c.flitzt, reiter: c.reiter, flattert: c.flattert };
   if (!alien || c.lage === 'drin' || (!istWeg(welt) && (c.lage === 'hand' || c.lage === 'heim' || siehtStelle(welt, c)))) return da;
   return c.lage === 'raus' ? { ...da, ...KREATURPLATZ, lage: 'drin', winkel: 0, von: { ...KREATURPLATZ }, dauer: 0 } : null;
 }

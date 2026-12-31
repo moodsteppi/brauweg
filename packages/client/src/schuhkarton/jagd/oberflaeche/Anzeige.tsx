@@ -88,7 +88,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'sitzt' : 'druck'); onZiehen(); return; }
     if (ziehtSofort(mensch.tat.art)) { fuehle('halten'); onZiehen(); return; }
     if (brauchtTempo(mensch.tat.art)) { fuehle((quelle.gerappelt() ?? 1) < 1 ? 'halten' : 'druck'); onZiehen(); return; }
-    if (mensch.tat.art === 'umkehren') { kurzSpringen(); return; }
+    if (mensch.tat.art === 'umkehren' || mensch.tat.art === 'segeln') { kurzSpringen(); return; }
     if (mensch.tat.art === 'unterwegs' || mensch.tat.art === 'klebt') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');

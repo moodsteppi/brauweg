@@ -33,6 +33,7 @@ import { fliegerzeichen } from './flieger';
 import { Eimermarke, Fliegermarke, Garagenplan, Gummimarke, type Fliegerstelle } from './fliegerkarte';
 import type { Flaeche } from './kartenzoom';
 import type { Spielquelle, Ziel } from './lage';
+import { reitetGerade, rittwege, type Rittweg } from './ritt';
 import { stadtkarte, Stadtplan, type Stadtkarte } from './Stadtplan';
 import { Wildplan } from './Wildplan';
 import { Zeichen as Tastenzeichen } from './Zeichen';
@@ -56,7 +57,9 @@ export interface Kartenlage {
   /** Der Flitzer, solange er für jeden dasteht. In der Hand fehlt er: Er verriete, wo sie ist. */
   flitzer: (Punkt & { grad: number }) | null;
   /** Die Kreatur: in ihrem Terrarium, oder wo sie gerade läuft. Fehlt, sobald man sie in dieser Runde nicht mehr befreien kann. */
-  kreatur: (Punkt & { stand: 'bereit' | 'wartet' | 'frei' }) | null;
+  kreatur: (Punkt & { stand: 'bereit' | 'wartet' | 'frei' | 'traegt' }) | null;
+  /** Nur wer auf ihr reitet: wo sie mit ihm hinauskommt. */
+  ritt: Rittweg[];
   /** Alle Schlüssel sind da: Ab jetzt zählen die Ausgänge. */
   alle: boolean;
   /** Man steckt unter dem Boden, in einem Rohr, oder man ist schon im Garten. */
@@ -74,12 +77,14 @@ const zehntel = (n: number): number => Math.round(n * 10) / 10;
 export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   const f = sicht.menschen.find((m) => m.id === sicht.ich.mensch);
   if (!f) return null;
-  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, luft = fliegerzeichen(sicht, f), tier = sicht.kreatur, daheim = tier?.lage !== 'frei';
+  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, reitet = reitetGerade(f), luft = reitet ? null : fliegerzeichen(sicht, f), tier = sicht.kreatur, daheim = tier?.lage !== 'frei';
   return {
     ich: { skin: skinVon(sicht.sitze, f.id), x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
     andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, skin: skinVon(sicht.sitze, m.id), x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
     kaesten: KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu').map((k) => k.nr),
-    ausgaenge: AUSGAENGE.flatMap(({ nr }) => {
+    ritt: reitet ? rittwege(sicht) : [],
+    // Auf ihr zählen nur ihre Ausgänge; die anderen stünden daneben und sähen genauso offen aus.
+    ausgaenge: reitet ? [] : AUSGAENGE.flatMap(({ nr }) => {
       const d = sicht.durchgaenge[nr];
       return d && freigeschaltet(d, sicht.werkzeuge) ? [{ nr, farbe: d.farbe, stand: d.zustand === 'offen' ? 'offen' as const : alle || d.auf >= d.riegel ? 'bereit' as const : 'zu' as const }] : [];
     }),
@@ -88,7 +93,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
     streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
     flitzer: fl && fl.fahrer === null && fl.lage !== 'hand' ? { x: zehntel(fl.x), z: zehntel(fl.z), grad: Math.round((180 - (fl.winkel * 180) / Math.PI) / 5) * 5 } : null,
-    kreatur: !daheim ? { x: zehntel(tier!.x), z: zehntel(tier!.z), stand: 'frei' } : sicht.terrarium.vorbei ? null : { x: TERRARIUM.x, z: TERRARIUM.z, stand: sicht.terrarium.bereit ? 'bereit' : 'wartet' },
+    kreatur: !daheim ? { x: zehntel(tier!.x), z: zehntel(tier!.z), stand: tier!.reiter === null ? 'frei' : 'traegt' } : sicht.terrarium.vorbei ? null : { x: TERRARIUM.x, z: TERRARIUM.z, stand: sicht.terrarium.bereit ? 'bereit' : 'wartet' },
     alle,
     unten: untenDrin(f.y) && !imRohr(f.y) && !imStadt(f.y),
     rohr: imRohr(f.y),
@@ -247,11 +252,11 @@ const Auto = ({ x, z, grad, s }: Punkt & { grad: number; s: number }): ReactNode
     <path d="M-1.6 -2.4Q0 -4 1.6 -2.4V3H-1.6Z" fill="none" stroke={FARBE.tinte} strokeWidth="0.8" /><path d="M-0.8 -0.5H0.8V1.7H-0.8Z" fill={FARBE.tinte} />
   </g>
 );
-/** Das Gesicht der Kreatur: auf hellem Grund, wenn man sie jetzt befreien kann, grau, solange nicht, und ohne Grund, wenn sie draußen läuft. */
+/** Das Gesicht der Kreatur: auf hellem Grund, wenn man sie jetzt befreien kann, grau, solange nicht, und ohne Grund, wenn sie draußen läuft. Trägt sie jemanden, ist sie größer: Dessen Zeichen liegt mitten auf ihr, und ringsum sollen noch Ohren und Beine zu sehen sein. */
 const Tier = ({ x, z, s, stand }: NonNullable<Kartenlage['kreatur']> & { s: number }): ReactNode => (
   <g transform={`translate(${x} ${z}) scale(${s})`} data-kreatur={stand}>
-    {stand !== 'frei' && <circle r="3.7" fill={stand === 'bereit' ? TIERFARBE : '#b9b3bd'} stroke={FARBE.tinte} strokeWidth="0.8" />}
-    <g transform={`translate(0 0.3) scale(${stand === 'frei' ? 0.23 : 0.17})`} stroke={stand === 'frei' ? FARBE.creme : FARBE.tinte} strokeWidth="4" paintOrder="stroke"><KreaturG /></g>
+    {(stand === 'bereit' || stand === 'wartet') && <circle r="3.7" fill={stand === 'bereit' ? TIERFARBE : '#b9b3bd'} stroke={FARBE.tinte} strokeWidth="0.8" />}
+    <g transform={`translate(0 0.3) scale(${stand === 'frei' ? 0.23 : stand === 'traegt' ? 0.33 : 0.17})`} stroke={stand === 'frei' || stand === 'traegt' ? FARBE.creme : FARBE.tinte} strokeWidth="4" paintOrder="stroke"><KreaturG /></g>
   </g>
 );
 const TUERFARBE = { offen: '#6fae4e', bereit: '#6fae4e', zu: '#b58449', frage: FARBE.senf } as const;
@@ -353,6 +358,7 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       <Stadtzeichen s={s} />
       {weg.length > 0 && <path d={`M${[ich, ...weg].map((p) => `${p.x} ${p.z}`).join('L')}`} fill="none" stroke={FARBE.pflaume} strokeWidth={gross ? 0.9 : 1.3} strokeDasharray={gross ? '1.6 1.3' : '2.2 1.8'} strokeLinejoin="round" />}
       {lage.ausgaenge.map(({ nr, stand, farbe }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} farbe={farbe} />)}
+      {lage.ritt.map(({ nr, ort, farbe }) => <Tuer key={`ritt${nr}`} s={s} x={ort.x} z={ort.z} stand="offen" farbe={farbe} />)}
       <Garagenplan s={s} />
       {!draussen && lage.streiche.map(({ nr, bereit }) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} bereit={bereit} />)}
       {!draussen && lage.kreatur && <Tier s={s * (lage.kreatur.stand === 'bereit' ? 1.1 : 1)} {...lage.kreatur} />}

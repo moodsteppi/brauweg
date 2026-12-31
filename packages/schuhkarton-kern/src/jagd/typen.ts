@@ -12,6 +12,7 @@
  */
 import type { KnackaufgabeMehr, KnackZugMehr } from './knack/aufgaben.js';
 import type { PostStand } from './briefschlitz.js';
+import type { Rittwas } from './ritt.js';
 import type { GiessAufgabe, PflanzeStand } from './fensterplatz.js';
 
 // ---------------------------------------------------------------- Orte
@@ -99,7 +100,7 @@ export interface TerrariumStand extends Riegelstand { male: number; wieder: numb
  */
 export type KreaturLage = 'drin' | 'raus' | 'frei' | 'hand' | 'heim';
 /** Halb Spinne, halb Fledermaus (kreatur.ts). `seit`: Beginn der Lage. `von`: Von hier flattert sie los (`raus`, `heim`). `dauer`: So lange ist sie dabei unterwegs. */
-export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean }
+export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean; /** Wer auf ihr sitzt (reiten.ts). Sie ist dabei immer `frei`. */ reiter: MenschId | null; /** `heim`: Sie hat jemanden hinausgebracht und fliegt aus eigener Kraft, nicht in der Blase. */ flattert: boolean }
 /** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
 export interface Krater extends Punkt3 { um: number }
 
@@ -373,6 +374,8 @@ export type MenschZustand =
   | 'geworfen'
   // Sitzt im Flitzer und lenkt ihn.
   | 'faehrt'
+  // Sitzt auf der Kreatur (ritt.ts).
+  | 'reitet'
   // An der Hakenkanone, am Seil unter der Decke, im Papierflugzeug (luftweg.ts).
   | 'zielt' | 'hangelt' | 'fliegt'
   // Schreiben Regelteile. Die Bewegung rührt die Figur nicht an, bis der Zustand ein anderer ist. `sabotiert`: am Abzug, am Dominostein, am Schlüssel des Autos.
@@ -418,6 +421,13 @@ export interface Gang {
  * Der Teil eines Menschen, den menschSchritt() liest und schreibt. Er geht ungerundet an das eigene Gerät (Sicht.ich.figur),
  * damit dessen Vorhersage auf dasselbe Ergebnis kommt. Alle Zeiten sind Restsekunden.
  */
+/**
+ * Reitet auf der Kreatur (ritt.ts). `steigt`: springt gerade auf. `boden`: rennt oder steht. `springt`: über etwas hinweg. `wand`: klettert; `nx`, `nz` zeigen von der Wand weg (Länge 1). `kante`: hinauf auf einen
+ * Schrank oder von oben an seine Wand. `segelt`: mit offenen Flügeln. `stemmt`: Sie drückt den Ausgang `ausgang` (RITTAUSGAENGE) auf. `rest` von `dauer` läuft bei `steigt`, `kante` und `stemmt`, `von` und
+ * `nach` gelten bei den ersten beiden.
+ */
+export interface Ritt { lage: 'steigt' | 'boden' | 'springt' | 'wand' | 'kante' | 'segelt' | 'stemmt'; rest: number; dauer: number; nx: number; nz: number; tempo: number; ausgang: number | null; von: Punkt3 | null; nach: Punkt3 | null }
+
 /** Mit einem Satz über den Rand eines Verstecks (schluepfen.ts). `tempo`: So schnell kam sie an. */
 export interface Schlupf { ding: number; raus: boolean; von: Punkt; nach: Punkt; tempo: number; rest: number; dauer: number }
 /** Unterwegs im Flitzer. `tempo`: so schnell dreht der Motor ihn gerade, in m/s. `schlingert`: noch so viele Sekunden, weil er draußen eben anstieß; das Vorzeichen sagt, wohin er zuerst schwenkt. `wartet`: so viele Sekunden steht
@@ -448,6 +458,8 @@ export interface Lauffigur extends Punkt3 {
   drin: number | null;
   /** Sitzt im Flitzer, auch wenn ihn gerade eine Hand hält oder er durch die Luft fliegt. */
   fahrt: Fahrt | null;
+  /** Sitzt auf der Kreatur. Der Ort ist dann der von ihr. */
+  ritt: Ritt | null;
   /** Vorlauf: Der Sprung ist gewünscht. Nachsicht: Der Boden ist gerade erst weg. */
   sprungWunsch: number;
   nachsicht: number;
@@ -976,7 +988,7 @@ export type EreignisInhalt =
   | { art: 'scheppern' }
   /** Jemand hat eben die Hauswand hinter sich gelassen. Das hört jeder, je Ausbruch einmal. */
   | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number } & Punkt3)
-  /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun oder auf einem der drei Wege aus dem Wildgarten; welcher es war, sagt der `ausbruch` davor. */
+  /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun oder auf einem der drei Wege aus dem Wildgarten; welcher es war, sagt der `ausbruch` davor. Kleiner: auf der Kreatur aus dieser Öffnung (rittausgangVon in ritt.ts). */
   | { art: 'entkommen'; mensch: MenschId; tor: number }
   /** Die Hakenkanone hat geschossen; der Ort ist der Einschlag an der Decke. Trifft sie, hängt dort ab jetzt das Seil. `gummi`: am Rolltor, auf den Kaugummi. */
   | ({ art: 'haken'; mensch: MenschId; trifft: boolean; gummi?: true } & Punkt3)
@@ -1024,6 +1036,8 @@ export type EreignisInhalt =
   /** Ein Geräusch an ihrer Stelle, solange sie frei ist, immer wieder. `flitzt`: Sie erschrickt und rennt. */
   | ({ art: 'kreaturLaut'; flitzt: boolean } & Punkt3)
   | ({ art: 'kreaturGefangen' } & Punkt3)
+  /** Jemand reitet auf ihr. `auf`: springt auf, `ab`: steigt ab, `wirft`: Hand oder Faust haben ihn heruntergeholt, `stemmt`: Sie drückt einen Ausgang auf. Der Rest kommt von ihrem Weg (Rittwas in ritt.ts). */
+  | ({ art: 'ritt'; was: 'auf' | 'ab' | 'wirft' | 'stemmt' | Rittwas; mensch: MenschId; wucht: number } & Punkt3)
   /** Zurück im Terrarium, der Deckel ist zu. */
   | { art: 'kreaturDaheim' }
   /** Ein Mensch macht sich an einer Sabotage zu schaffen; die `panne` dazu kommt erst mit dem Einschlag (STREICH.ablauf). `stelle`: ihre Nummer in STREICHE. */
@@ -1108,6 +1122,8 @@ export interface MenschSicht extends Punkt3 {
   tanzt?: number;
   /** Nur auf den Blättern der Liane: welches, und was es gerade mit ihm macht. Wie tief es hängt, sieht man an seinen Füßen. */
   blatt?: Pick<Blattsprung, 'nr' | 'lage' | 'dauer'>;
+  /** Nur, solange er reitet: Daraus folgt auch, wie sie unter ihm liegt. */
+  ritt?: Pick<Ritt, 'lage' | 'nx' | 'nz' | 'ausgang' | 'nach'> & { rest: number; dauer: number };
   /** Nur, solange er an einer Wand klebt, herunterkippt oder davor liegt. */
   klebt?: Wandhalt;
   /** Nur, solange er voll Farbe ist: welche, ab 1. */

@@ -29,15 +29,16 @@ import { imStadt } from '../stadt.js';
 import { heimweg } from '../stadtnetz.js';
 import { aliensIn, alleSchluessel, istVersorgt, streicheAus, vorEimer, zappeltakt } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js';
+import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, RITT, TRAGEN, WURF } from '../werte.js';
 import { aufDemBrett, luftstick, neueFliegerhand, type Fliegerhand } from './flieger.js';
 import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
 import { WANNE } from '../badezimmer.js';
+import { reitstick, type Rittplan } from './ritt.js';
 import { ausDerWanne } from './wasser.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, WESEN, type MenschStaerke, type Spanne, type Staerke } from './werte.js';
-import { eigeneFolge, geschickt, nimmtDenFlieger, springtHinaus, zieheMensch, type MenschWesen } from './wesen.js';
+import { eigeneFolge, geschickt, nimmtDenFlieger, springtHinaus, willReiten, zieheMensch, type MenschWesen } from './wesen.js';
 
 /** Was er gerade vorhat. `ort` ist die Stelle, an der er es tut; `knoten` der nächste im Wegenetz. */
 type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
@@ -123,6 +124,10 @@ interface Merker {
   zugUm: number | null;
   /** Will er durch die Luft hinaus (bots/flieger.ts)? */
   fliegt: boolean;
+  /** Ob er diesmal auf die Kreatur springen will: gewürfelt, sobald sie frei ist (`seit` ist ihr Beginn). `befreite`: Er war es, der sie herausließ. */
+  reitet: { seit: number; will: boolean } | null;
+  befreite: boolean;
+  ritt: Rittplan | null;
   luft: Fliegerhand;
 }
 type Bild = { s: Sicht; ich: MenschSicht; f: Lauffigur; m: Merker; k: BotKontext; sitz: number; lage: Lage };
@@ -146,7 +151,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       klimpertAb: w.neugier < WESEN.klimpertAb ? Infinity : k.zeit + inSpanne(VORHABEN.streich, eigen()) / 2, terrariumAb: null, terrariumFehler: 0, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
       uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, lauert: null, ueberlegtBis: 0,
       steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, rappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
-      fliegt: nimmtDenFlieger(w, eigeneFolge(1 - laune[0]! / VORHABEN.laune)()), luft: neueFliegerhand(),
+      fliegt: nimmtDenFlieger(w, eigeneFolge(1 - laune[0]! / VORHABEN.laune)()), luft: neueFliegerhand(), reitet: null, befreite: false, ritt: null,
     };
   };
   /** So viel mal mehr oder weniger als sonst, je nachdem, wie neugierig er ist. */
@@ -568,6 +573,31 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return true;
   }
 
+  /** Auf der Kreatur, und wenn sie nahe ist und er will, zu ihr hin. */
+  function reiten(b: Bild): boolean {
+    const { s, ich, f, m, k, sitz } = b, c = s.kreatur;
+    for (const e of s.ereignisse) if (e.art === 'befreit') m.befreite = e.mensch === ich.id;
+    if (f.ritt) {
+      const { x, z, tun, plan } = reitstick(f, s, m.ritt, k.zeit);
+      m.ritt = plan;
+      verwerfe(m); m.neuUm = 0; m.flucht = null; m.gefahr = null; m.springt = false;
+      k.handeln(sitz, { art: 'laufen', x, z, springen: false });
+      // Ein zweites Mal steigt er auf dasselbe Tier nicht: Wäre er hinausgekommen, wäre er ja weg.
+      if (tun && k.handeln(sitz, { art: 'tun' }) && m.reitet) m.reitet.will = false;
+      return true;
+    }
+    m.ritt = null;
+    if (c?.lage !== 'frei') { m.reitet = null; return false; }
+    if (m.reitet?.seit !== c.seit) m.reitet = { seit: c.seit, will: willReiten(m.wesen, m.befreite, m.eigen()) };
+    if (!m.reitet!.will || c.reiter !== null || !f.amBoden || f.gang || f.schlupf || imKarton(ich) || hinterGlas(ich) || untenDrin(ich.y) || !drinnen(ich) || Math.abs(ich.y - c.y) > 1 || weit(c, ich) > VORHABEN.reitenNah || !freieSicht(ich, c)) return false;
+    if (weit(c, ich) <= RITT.reichweite) { steh(b); if (k.handeln(sitz, { art: 'tun' })) { verwerfe(m); return true; } }
+    if (!geradeFrei(netz(), b.lage, ich, c)) return false;
+    const l = weit(c, ich) || 1;
+    verwerfe(m); m.neuUm = 0;
+    laufe(b, (c.x - ich.x) / l, (c.z - ich.z) / l, steckt(b));
+    return true;
+  }
+
   /** Auf den Blättern der Liane bleibt nur, wer hinaufwill. Wen eines auffing, weil er vom Rand fiel, der springt wieder ab. */
   function aufDemBlatt(b: Bild): boolean {
     const { f, m, k } = b, kante = m.weg[0]?.kante;
@@ -613,6 +643,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (f.fahrt) { steh(b); k.handeln(b.sitz, { art: 'tun' }); return; }
     // Nach Tropfstadt gerät er nur aus Versehen: auf dem kürzesten Weg wieder hinaus.
     if (imStadt(ich.y)) { verwerfe(m); m.neuUm = 0; const hin = f.gang ? null : heimweg(f); laufe(b, hin?.x ?? 0, hin?.z ?? 0, steckt(b) || (f.klettert !== null && !m.springt)); return; }
+    if (reiten(b)) return;
     if (luft(b) || kippt(b)) return;
     if (f.gang && !m.weg.length) { steh(b); return; }
     if (m.vorhaben && hatGesehen(b, m.vorhaben) && m.uebergangSeit === null) { verwerfe(m); m.neuUm = 0; }

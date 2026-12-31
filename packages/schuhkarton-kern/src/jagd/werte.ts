@@ -433,6 +433,50 @@ export const KREATUR = {
   hand: 1.4, fliegt: 15, flug: { von: 2.4, bis: 4.6 },
 } as const;
 
+/**
+ * Auf der Kreatur reiten (ritt.ts, reiten.ts). Meter, Sekunden, m/s, m/s². Schneller als zu Fuß (4,8) und langsamer als die Hand (9,4): Wer geradeaus flieht, wird eingeholt, wer Haken schlägt und die
+ * Wände nimmt, nicht.
+ */
+export const RITT = {
+  /** So breit und hoch ist sie mit jemandem darauf. */
+  radius: 0.45, hoehe: 1.5,
+  /** So nah muss man sein, um aufzuspringen, und so viel höher oder tiefer darf man stehen. */
+  reichweite: 2.5, hoch: 1.2,
+  /** Der Satz auf ihren Rücken; diesen Anteil davon duckt sie sich erst, und er holt aus. */
+  steigt: 0.75, duckt: 0.3,
+  tempo: 7.2, gas: 26, bremse: 34, /** Bogenmaß je Sekunde. */ dreht: 12,
+  /** An der Wand, in jede Richtung. */
+  wand: 5,
+  /** So niedrig, dass sie einfach weiterläuft, und bis hierher springt sie mit einem Satz hinauf oder darüber. Alles Höhere klettert sie hoch. */
+  stufe: 0.35, huepft: 2.1, /** So viel höher als nötig. */ luft: 0.3, schwerkraft: 24, /** So viele Sekunden vorher springt sie ab. */ voraus: 0.26,
+  /** Höher als das reichen ihre Füße nie: Darüber ist die Decke. */
+  decke: 9.7,
+  /** Die Schwelle in den Türen des Alien zu Garage und Bad. */
+  schwelle: 0.9,
+  /** So lange braucht sie über eine Kante, und so weit dahinter steht sie. */
+  kante: 0.3, dahinter: 0.15,
+  /** Unter einem Brett, das so weit (m) aus der Wand ragt, läuft sie nach vorn und darum herum. */
+  ueberhang: 3.2,
+  /** So viel Platz (m) ist an der Wand für den Reiter hinter ihr. */
+  davor: 0.6,
+  /** Wer den Stick weniger weit drückt, klettert über die Kante hinab, statt darüber hinauszusegeln. */
+  gemaechlich: 0.8,
+  /** Mit offenen Flügeln: so schnell voran und hinunter, so eng die Kurven (Bogenmaß je Sekunde). Fällt sie nach einem Sprung so tief, spannt sie sie von selbst auf. */
+  segelt: 6.2, sinkt: 2.8, kurve: 3.6, flattertAb: 0.9,
+  /** So schnell stößt sie sich von der Wand ab, von ihr weg und hinauf. */
+  stoesst: 4.5, hochAb: 3,
+  /** Vor einem Ausgang: So weit darf sie davon weg sein, geradeaus und zur Seite, und so weit unter seinem Rand. */
+  ausgang: { weit: 2, seite: 0.7, tiefer: 1.4 },
+  /** So lange stemmt sie eine Öffnung auf. Nach dem ersten Augenblick (`ruhe`) bricht ab, wer den Stick so weit drückt. */
+  stemmt: { dauer: 2.5, ruhe: 0.45, bricht: 0.5 },
+  /** Kommt die Hand dem Reiter so nah, hat sie genau ihn. Weiter daneben erwischt sie nur die Kreatur, und die ist größer. */
+  genau: 0.8,
+  /** Abgeworfen: so fliegt er weg, und so lange liegt er. */
+  wirftAb: { vor: 4.2, hoch: 4.8, liegen: 1.7 },
+  /** Ist ein Mensch so nah, wird sie langsam, setzt sich und schaut ihn an, höchstens so lange. Danach läuft sie eine Weile weiter, sonst käme sie nie vom Fleck. */
+  neugier: { weit: 3.6, setztSich: 2.4, schleicht: 1.7, dauer: 3.2, satt: 5 },
+} as const;
+
 // ---------------------------------------------------------------- Dinge und Spuren
 
 export const DINGWERTE = {

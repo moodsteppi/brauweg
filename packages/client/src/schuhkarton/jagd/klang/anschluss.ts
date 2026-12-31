@@ -100,9 +100,15 @@ export function vortaenzer(s: Sicht, ohr: Ohr | undefined, bisher: MenschId | nu
   return wer;
 }
 
+/** Ab diesem Tempo (m/s) hört man ihre Füßchen. */
+const TRIPPELT = 0.8;
 /** Was gerade andauert. Jedes Bild gerufen, reihen sich die Klänge von selbst aneinander. */
 export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname; ort: Ort }[] {
   const rufe: { name: Klangname; ort: Ort }[] = [];
+  // Mit jemandem auf dem Rücken trippelt sie ohne Pause, und ihre Flügel hört man auch: Leise ist sie nie, auch für das Alien nicht.
+  const reiter = s.menschen.find((m) => m.ritt), lage = reiter?.ritt?.lage;
+  if (reiter && lage === 'segelt') rufe.push({ name: 'kreatur_fluegel', ort: reiter });
+  else if (reiter && reiter.tempo > TRIPPELT) rufe.push({ name: lage === 'wand' || lage === 'kante' ? 'kreatur_klettert' : 'kreatur_trippelt', ort: reiter });
   if (hoertNurSie(s)) return rufe;
   // Den Anfang macht das Ereignis, und der pfeift eine Weile allein.
   const kessel = s.alien.pannen.find((p) => p.spiel === 'kessel');

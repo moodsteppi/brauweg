@@ -53,7 +53,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     flieger: { seil: null, flugzeug: 0, fehlstarts: 0, start: null, loch: null, gummi: null, bretter: BRETTER.map(() => ({ knarrt: null, kippt: null })) },
     damm: { lage: 'zu', seit: 0, weit: 0 },
     terrarium: { nr: 0, riegel: TERRARIUMSPIELE.length, auf: 0, fortschritt: 0, knackt: [], male: 0, wieder: 0, offen: false },
-    kreatur: { ...KREATURPLATZ, lage: 'drin', seit: 0, winkel: 0, tempo: 0, von: { ...KREATURPLATZ }, dauer: 0, flitzt: false },
+    kreatur: { ...KREATURPLATZ, lage: 'drin', seit: 0, winkel: 0, tempo: 0, von: { ...KREATURPLATZ }, dauer: 0, flitzt: false, reiter: null, flattert: false },
     krater: [],
     dellen: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
@@ -78,8 +78,8 @@ export const menschAnSitz = (welt: Welt, sitz: number): Mensch | undefined => we
 
 /** Stellt fest, ob den Menschen gerade ein Ding oder der Boden verbirgt. Dann sieht ihn das Alien nicht und greift ihn nicht. */
 export function deckungPruefen(welt: Welt, f: Mensch): void {
-  // Wer von der Schockwelle umgeworfen daliegt, den verbirgt nichts, auch wenn er unter einen Tisch rutscht. Und wer eben herausklettert, ist schon zu sehen.
-  if (f.liegt > 0 || f.schlupf?.raus || !(istVerdeckt(f.x, f.y, f.z, welt.dinge) || imBlattwerk(f, welt.pflanze, welt.zeit))) f.deckungSeit = null;
+  // Wer von der Schockwelle umgeworfen daliegt, den verbirgt nichts, auch wenn er unter einen Tisch rutscht. Auf der Kreatur auch nichts, die ist nicht zu übersehen. Und wer eben herausklettert, ist schon zu sehen.
+  if (f.liegt > 0 || f.ritt || f.schlupf?.raus || !(istVerdeckt(f.x, f.y, f.z, welt.dinge) || imBlattwerk(f, welt.pflanze, welt.zeit))) f.deckungSeit = null;
   else f.deckungSeit ??= welt.zeit;
   f.verdeckt = f.deckungSeit !== null && (untenDrin(f.y) || welt.zeit - f.deckungSeit >= MENSCH.untertauchen - 1e-6);
 }
@@ -91,9 +91,10 @@ export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
   if (f.hochzug || f.klettert || f.gang || f.schwimmt || f.blatt || (f.luftweg && f.luftweg.art !== 'zielt')) fallenLassen(f);
-  else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.zustand === 'faehrt' || f.zustand === 'zielt' || f.schlupf) f.zustand = 'steht';
+  else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.zustand === 'faehrt' || f.zustand === 'reitet' || f.zustand === 'zielt' || f.schlupf) f.zustand = 'steht';
   f.schlupf = null;
   f.fahrt = null;
+  f.ritt = null;
   f.luftweg = null;
   f.wurf = false;
   f.klebt = null;

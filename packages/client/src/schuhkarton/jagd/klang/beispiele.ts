@@ -81,6 +81,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
     ...(['heben', 'wehen'] as const).flatMap(dinge).map(({ nr }) => ({ art: 'schlag' as const, dinge: [nr], ...o })),
   ],
   einsteigen: [{ art: 'einsteigen', mensch: 0, ...o }],
+  ritt: (['auf', 'ab', 'wirft', 'stemmt', 'springt', 'wand', 'kante', 'segelt', 'landet'] as const).flatMap((was) => (was === 'landet' ? [1, 8] : [0]).map((wucht) => ({ art: 'ritt' as const, was, mensch: 0 as const, wucht, ...o }))),
   aussteigen: [{ art: 'aussteigen', mensch: 0, ...o }],
   rumms: [3, 9].map((wucht) => ({ art: 'rumms', mensch: 0, wucht, ...o })),
   flitzerHoch: ([null, 0] as const).map((mensch) => ({ art: 'flitzerHoch', mensch, ...o })),

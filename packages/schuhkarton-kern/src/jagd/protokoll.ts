@@ -40,10 +40,11 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 38 die Waffen, mit denen das Alien offene Ausgänge wieder zumacht, und das Terrarium mit der Kreatur: Solange sie draußen ist, hört das Alien nur sie,
  * 39 Tropfstadt eng unter dem Becken, und hinein läuft man ohne Durchgang: Ein altes Gerät stieße sich dort an Wänden, die es nicht mehr gibt. Dazu der Tanz des Churros, die Blätter an der Wanne, die Kaugummikanone, das Kleben an der Wand und das Startloch im Schuhkarton,
  * 40 die Kreatur aus dem Terrarium bleibt frei, bis ein Alien sie fängt: Die Lage „müde“ gibt es nicht mehr,
- * 41 mit dem Flitzer durch die Katzenklappe und über die Autostrecke: Ein altes Gerät führe gegen die Haustür und durch die Kiesel hindurch,,
+ * 41 mit dem Flitzer durch die Katzenklappe und über die Autostrecke: Ein altes Gerät führe gegen die Haustür und durch die Kiesel hindurch,
  * 41 der Farbeimer in der Garage: ein neuer Durchgang vom Rohr hinauf auf sein Brett, sein Stand in der Sicht, bunte Spuren, und in der Farbe rutscht man: Ein altes Gerät liefe dort anders als der Server,,
  * 41 der Wildgarten hinter dem Bad mit Kippfenster, Fluss und Riesenbaum, drei Ausgängen, die gleich ganz hinausführen, dem Damm zum Aufkurbeln und drei neuen Waffen,,
- * 41 der offene Gang zwischen Bad und Garage: Ein altes Gerät stieße sich dort an zwei Wänden und ließe jeden vor der Tür zappeln..
+ * 41 der offene Gang zwischen Bad und Garage: Ein altes Gerät stieße sich dort an zwei Wänden und ließe jeden vor der Tür zappeln,
+ * 41 Reiten auf der Kreatur: eine neue Lage der Figur, ihr Weg an der Wand und eigene Nummern für die Ausgänge zu zweit.
  */
 export const PROTOKOLL = 41;
 export const PFAD = '/ws/schuhkarton';

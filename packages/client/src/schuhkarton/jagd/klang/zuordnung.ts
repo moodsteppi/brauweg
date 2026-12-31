@@ -33,6 +33,13 @@ const DURCHGANG: Record<DurchgangArt, Klangname> = { brett: 'dielen', klappe: 'k
 const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | readonly Klangname[]> = { warnt: 'gloeckchen', laeutet: ['gloeckchen', 'dose_scheppert'], gefunden: 'schluessel', getauscht: ['schluessel_alle', 'knopf_klackt'] };
 /** Auf den Blättern der Liane. */
 const BLATT: Record<Blattwas, Klangname | readonly Klangname[]> = { landet: 'versteck_laub', schnellt: 'sprung', hopst: 'sprung', daneben: ['landung', 'knack_fehler'], rutscht: ['ranken_halten', 'knack_fehler'] };
+/** Auf der Kreatur. Ihr Trippeln dazu dauert an (`dauerklaenge` in anschluss.ts), und kommt sie hart auf, hört man es auch. */
+const RITT: Record<Extract<EreignisInhalt, { art: 'ritt' }>['was'] | 'plumpst', Antwort> = {
+  auf: ['sprung', 'kreatur_juchzt'], ab: 'sprung', wirft: 'kreatur_quietscht', stemmt: ['kreatur_fiept', 'dielen'], springt: 'sprung', wand: 'kreatur_klettert', segelt: ['kreatur_fluegel', 'kreatur_juchzt'], plumpst: 'landung',
+  kante: { stumm: 'Über die Kante trippelt sie wie davor und danach.' }, landet: { stumm: 'Mit offenen Flügeln setzt sie ganz sacht auf.' },
+};
+/** Schneller (m/s) als mit offenen Flügeln. */
+const AUFGESETZT = 4;
 /** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
 const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
@@ -135,6 +142,7 @@ export const ZUORDNUNG: Zuordnung = {
   schlag: ({ dinge }) => ['einschlag', ...[...new Set(dinge.flatMap((nr) => (DINGE[nr] ? [STOFF[DINGE[nr].art][0]] : [])))].slice(0, BRUECHE)],
   einsteigen: 'auto_springt',
   aussteigen: 'sprung',
+  ritt: (e) => RITT[e.was === 'landet' && e.wucht > AUFGESETZT ? 'plumpst' : e.was],
   // Ein Streifer scheppert, erst ein richtiger Aufprall kracht.
   rumms: (e) => (e.wucht >= 6 ? 'auto_kracht' : 'dose_scheppert'),
   flitzerHoch: (e) => (e.mensch === null ? 'moebel_hoch' : { stumm: 'Dass sie jemanden hat, klingt schon.' }),

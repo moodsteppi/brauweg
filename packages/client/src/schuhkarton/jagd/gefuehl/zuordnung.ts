@@ -42,6 +42,11 @@ const FALL = { ab: 1.2, voll: 3.5 } as const;
 /** So schnell (m/s) schlägt auf, wer umgeworfen oder geschleudert wurde: ab `sanft` spürt man mehr als den Sturz, ab `hart` nicht noch mehr. */
 const WUCHT = { sanft: 5, hart: 18 } as const;
 
+const RITT: Record<Extract<EreignisInhalt, { art: 'ritt' }>['was'], Antwort> = {
+  auf: g(2, fein(25, 0.4, 60), dumpf(45, 0.6, 40), fein(25, 0.5)), ab: g(1, fein(20, 0.4)), wirft: g(3, dumpf(110, 1, 40), fein(50, 0.6)), stemmt: g(2, dumpf(60, 0.55, 90), dumpf(60, 0.65, 90), dumpf(60, 0.75)),
+  springt: g(1, fein(20, 0.4)), wand: g(1, fein(14, 0.45, 25), fein(14, 0.45, 25), fein(14, 0.35)), kante: g(1, dumpf(25, 0.3)), segelt: g(2, dumpf(35, 0.45, 40), fein(30, 0.3)), landet: g(1, dumpf(35, 0.4)),
+};
+
 export const ZUORDNUNG: Tafel = {
   // -------------------------------------------------------- Die Hand
   griffAnlauf: (e, u) => (u.rolle === 'alien' ? KNOPF : nah(u.weit(e), 1.5, 6, (k) => g(2, dumpf(45, 0.3 + 0.4 * k)))),
@@ -63,6 +68,8 @@ export const ZUORDNUNG: Tafel = {
   // -------------------------------------------------------- Der Flitzer
   einsteigen: (e, u) => (e.mensch === u.ich ? g(2, dumpf(30, 0.5, 40), fein(30, 0.5)) : FREMD),
   aussteigen: (e, u) => (e.mensch === u.ich ? g(1, fein(20, 0.4)) : FREMD),
+  // Auf der Kreatur: Aufspringen, Griff in die Wand und Aufkommen spürt man, das Laufen selbst nicht.
+  ritt: (e, u) => (e.mensch !== u.ich ? (u.rolle === 'alien' && e.was === 'wirft' ? g(2, dumpf(50, 0.6)) : FREMD) : RITT[e.was]),
   rumms: (e, u) => { const k = Math.min(1, e.wucht / 8); return e.mensch === u.ich ? g(3, dumpf(40 + 70 * k, 0.4 + 0.6 * k, 30), dumpf(35, 0.5 * k)) : nah(u.weit(e), 2, 9, (n) => g(1, dumpf(30, 0.5 * k * n))); },
   flitzerHoch: (e, u) => (e.mensch !== null ? { stumm: 'Dass sie jemanden hat, war schon zu spüren.' } : u.rolle === 'alien' ? g(1, dumpf(35, 0.45)) : nah(u.weit(e), 1, 8, (k) => g(1, dumpf(30, 0.4 * k)))),
   flitzerWurf: (e, u) => (e.mensch !== null ? { stumm: 'Wer darin sitzt, wird mit geschleudert, und das war schon zu spüren.' } : u.rolle === 'alien' ? g(3, dumpf(65, 0.75)) : FREMD),
@@ -114,7 +121,7 @@ export const ZUORDNUNG: Tafel = {
   // Ihre Füßchen: Das Alien soll sie auch ohne Ton merken.
   kreaturLaut: (e, u) => (u.rolle === 'alien' ? g(1, ...(e.flitzt ? [fein(18, 0.6, 25), fein(18, 0.6, 25), fein(18, 0.6)] : [fein(16, 0.4, 45), fein(16, 0.4)])) : nah(u.weit(e), 1, 7, (k) => g(1, fein(14, 0.4 * k, 40), fein(14, 0.4 * k)))),
   kreaturGefangen: (_e, u) => (u.rolle === 'alien' ? g(3, dumpf(80, 0.85)) : g(1, fein(30, 0.45))),
-  kreaturDaheim: { stumm: 'Dass sie gefangen oder müde ist, war schon zu spüren.' },
+  kreaturDaheim: { stumm: 'Dass sie gefangen ist, war schon zu spüren.' },
 
   // -------------------------------------------------------- Schlösser, Schlüssel, Ausgänge
   knackZug: { stumm: 'Die Karte meldet jeden Zug sofort (Knackspiel.tsx, Patzer.tsx).' },
