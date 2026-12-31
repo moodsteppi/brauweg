@@ -5,13 +5,13 @@
  * Nur Maße, damit Regeln, Bots und Bild dieselben nehmen. Höhen zählen vom Boden der Garage; im Bild liegt sie tiefer als das Haus (GARAGENTIEFE in grund.ts). Was hier
  * im Weg steht, stellt arena.ts zu FEST. Zahlen zum Klettern und Fliegen stehen in werte.ts (KANONE, SEIL, FLUG, BRETT, STURZ).
  */
-import { GARAGE, GARAGENTIEFE, GRUND } from './grund.js';
+import { GARAGE, GARAGENTIEFE, GRUND, drinnen } from './grund.js';
 import type { Flaeche, Punkt, Punkt3, Rechteck } from './typen.js';
 import { KANONE } from './werte.js';
 
 const PI = Math.PI;
 
-/** Ein Gitterkäfig an der Westwand, mit Platz zur Rutsche hin: Dort steht eine Schachtel, sonst wäre die Ecke dahinter eine Falle ohne Versteck. Darin steht die Hakenkanone; aufgeschlossen wird vorn, zur Garage hin. */
+/** Ein Gitterkäfig an der Westwand, mit Platz zur Rutsche hin: Dort öffnet sich der Gang ins Bad. Darin steht die Hakenkanone; aufgeschlossen wird vorn, zur Garage hin. */
 export const KAEFIG: Rechteck & { hoehe: number } = { x: 37.55, z: 59.1, b: 3.1, t: 3, hoehe: 4.4 };
 /** Hier steht, wer ihn aufschließt, und danach, wer mit der Kanone zielt. */
 export const KANONENPLATZ: Punkt3 = { x: 39.65, y: 0, z: 59.1 };
@@ -66,8 +66,8 @@ export const zielstelle = ({ x, z }: Punkt, gummi: boolean): Punkt3 => (gummi ? 
  */
 export const FLUGGRENZE = { x0: GRUND.x0, x1: GRUND.x1, z0: GRUND.z0, z1: 70 } as const;
 export const ueberDerGrenze = ({ x, z }: Punkt): boolean => x < FLUGGRENZE.x0 || x > FLUGGRENZE.x1 || z < FLUGGRENZE.z0 || z > FLUGGRENZE.z1;
-/** Neben oder hinter der Garage: Hier läuft niemand, auch das Alien reicht nicht hin. Wer hier aufkommt, ist frei. */
-export const nebenDerGarage = ({ x, z }: Punkt): boolean => z > GRUND.z1 && (x < GARAGE.x0 || x > GARAGE.x1 || z > GARAGE.z1);
+/** Neben oder hinter der Garage: Hier läuft niemand, auch das Alien reicht nicht hin. Wer hier aufkommt, ist frei. Der Gang ins Bad und das Bad selbst gehören nicht dazu. */
+export const nebenDerGarage = (p: Punkt): boolean => p.z > GRUND.z1 && !drinnen(p);
 
 const quader = (id: string, r: Rechteck, y: number, dicke: number): Flaeche => ({ id, x: r.x, z: r.z, b: r.b, t: r.t, y, dicke });
 /** Was davon im Weg steht. Der Käfig bleibt auch offen, wo er ist: Man geht nicht hinein, die Kanone schaut heraus. */

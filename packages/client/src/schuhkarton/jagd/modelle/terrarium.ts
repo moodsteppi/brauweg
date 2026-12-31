@@ -88,7 +88,7 @@ export interface Terrariumbild {
   /** Wie weit die große Klappe aufgeschwungen ist (Bogenmaß). */
   klappe: number;
 }
-export interface Terrariummodell { gruppe: Group; /** `leben`: wo die Kamera ist und wer im großen Terrarium läuft. */ stelle(b: Terrariumbild, leben: Omit<Biosphaerenbild, 'klappe'>, dt: number, sofort?: boolean): void; entsorgen(): void }
+export interface Terrariummodell { gruppe: Group; /** Der Platz auf dem Rücken der Kreatur (kreatur.ts). */ readonly sitz: Matrix4; /** `leben`: wo die Kamera ist und wer im großen Terrarium läuft. */ stelle(b: Terrariumbild, leben: Omit<Biosphaerenbild, 'klappe'>, dt: number, sofort?: boolean): void; entsorgen(): void }
 
 const SCHEIBENVERTEX = /* glsl */ `
   attribute vec2 aFeld; attribute float aVorn;
@@ -189,6 +189,7 @@ export function baueTerrarium({ guete }: Bauart): Terrariummodell {
 
   return {
     gruppe,
+    sitz: wesen.sitz,
     stelle(b, umwelt, dt, sofort = false) {
       const scharnier = lage(X, FUSS + H - DECKELDICKE, Z - T / 2);
       deckel.matrix.copy(scharnier.multiply(lage(0, 0, 0, 0, -b.deckel * 1.9)));

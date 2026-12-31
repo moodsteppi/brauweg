@@ -96,7 +96,7 @@ function rad(k: Bastler, s: number): void {
 }
 
 /** Wie schnell sich Nase, Seitenlage und Einschlag an das anpassen, was gerade geschieht (je Sekunde), und wie weit höchstens. */
-const FEDERT = { rate: 9, nase: 0.1, seite: 0.13, einschlag: 0.5 } as const;
+const FEDERT = { rate: 9, nase: 0.1, seite: 0.13, einschlag: 0.5, steigt: 0.42 } as const;
 /** Ab so viel Luft (m) darunter überschlägt es sich, so schnell (Bogenmaß je Sekunde). Danach fällt es auf die Räder. */
 const UEBERSCHLAG = { ab: 0.35, dreht: 9.5, richtet: 14 } as const;
 /** So schnell schwingt das Stauchen aus (je Sekunde), und so oft je Sekunde wippt es dabei. */
@@ -123,7 +123,7 @@ export function baueFlitzer({ guete }: Bauart): Flitzermodell {
 
   const sitz = new Matrix4(), hin = new Matrix4().makeTranslation(0, -SCHWERPUNKT, 0), m = new Matrix4(), mass = new Vector3();
   let nase = 0, seite = 0, einschlag = 0, rollt = 0, salto = 0, uhr = 0, staucht = 0, seit = 0;
-  let war: { winkel: number; tempo: number } | null = null;
+  let war: { winkel: number; tempo: number; y: number } | null = null;
 
   return {
     gruppe, sitz,
@@ -132,12 +132,14 @@ export function baueFlitzer({ guete }: Bauart): Flitzermodell {
       gruppe.visible = b !== null;
       if (!b) { war = null; return; }
       uhr += dt; seit += dt;
-      if (sofort || !war) { nase = seite = einschlag = salto = staucht = 0; war = { winkel: b.winkel, tempo: b.tempo }; }
-      const hand = b.lage === 'hand', luft = Math.max(0, b.y - b.boden), fliegt = !hand && luft > UEBERSCHLAG.ab;
+      if (sofort || !war) { nase = seite = einschlag = salto = staucht = 0; war = { winkel: b.winkel, tempo: b.tempo, y: b.y }; }
+      // Über die Schanze (autostrecke.ts) überschlägt es sich nicht: Wer lenkt, hat es im Griff. Die Nase zeigt dabei dorthin, wohin es geht, hinauf wie hinunter.
+      const hand = b.lage === 'hand', luft = Math.max(0, b.y - b.boden), fliegt = !hand && b.lage !== 'faehrt' && luft > UEBERSCHLAG.ab;
+      const steigt = dt > 0 && b.lage === 'faehrt' && b.tempo > 1 ? klemme((b.y - war.y) / dt / b.tempo, FEDERT.steigt) : 0;
       const dreht = dt > 0 ? kurz(b.winkel - war.winkel) / dt : 0, gibtGas = dt > 0 ? (b.tempo - war.tempo) / dt : 0, faehrt = !hand && !fliegt;
-      war = { winkel: b.winkel, tempo: b.tempo };
+      war = { winkel: b.winkel, tempo: b.tempo, y: b.y };
       // Gas hebt die Nase, Bremsen drückt sie hinunter, die Kurve legt es nach außen.
-      nase = nahe(nase, faehrt ? klemme(-gibtGas * 0.009, FEDERT.nase) : 0, FEDERT.rate, dt);
+      nase = nahe(nase, faehrt ? klemme(-gibtGas * 0.009, FEDERT.nase) - steigt : 0, FEDERT.rate, dt);
       seite = nahe(seite, faehrt ? klemme(dreht * b.tempo * 0.009, FEDERT.seite) : 0, FEDERT.rate, dt);
       einschlag = nahe(einschlag, faehrt ? klemme(dreht * 0.2, FEDERT.einschlag) : 0, FEDERT.rate * 1.4, dt);
       // In der Hand drehen sich die Räder noch leer aus und wackeln, wenn einer darin strampelt.

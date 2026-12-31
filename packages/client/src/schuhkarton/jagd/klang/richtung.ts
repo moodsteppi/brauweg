@@ -61,23 +61,31 @@ export function faerbung(l: Lage): Filterwerte {
   return hinten > oben ? { art: 'highshelf', hz: 3500, db: -9 * hinten } : { art: 'peaking', hz: 7000, db: 7 * oben };
 }
 
-export interface Richtungsweg { eingang: AudioNode; trenne(): void }
+export interface Richtungsweg {
+  eingang: AudioNode;
+  /** Der Klang ist jetzt woanders: für das eine, das so lange klingt, dass man sich dabei bewegt. */
+  stelle(l: Lage): void;
+  trenne(): void;
+}
 
 export function baueWeg(k: BaseAudioContext, l: Lage, ziel: AudioNode): Richtungsweg {
   const f = k.createBiquadFilter();
-  const w = faerbung(l);
-  f.type = w.art;
-  f.frequency.value = w.hz;
   f.Q.value = 0.9;
-  f.gain.value = w.db;
   const p = k.createPanner();
   p.panningModel = 'HRTF';
   // Die Entfernung rechnet `naeheFaktor`, der Knoten gibt nur die Richtung.
   p.rolloffFactor = 0;
-  setzeOrt(p, l.rechts / l.weit, l.hoch / l.weit, -l.vorn / l.weit);
+  const stelle = (wo: Lage): void => {
+    const w = faerbung(wo);
+    f.type = w.art;
+    f.frequency.value = w.hz;
+    f.gain.value = w.db;
+    setzeOrt(p, wo.rechts / wo.weit, wo.hoch / wo.weit, -wo.vorn / wo.weit);
+  };
+  stelle(l);
   f.connect(p);
   p.connect(ziel);
-  return { eingang: f, trenne: () => { f.disconnect(); p.disconnect(); } };
+  return { eingang: f, stelle, trenne: () => { f.disconnect(); p.disconnect(); } };
 }
 
 function setzeOrt(p: PannerNode, x: number, y: number, z: number): void {

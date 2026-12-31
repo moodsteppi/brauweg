@@ -36,7 +36,7 @@ test('neun Öffnungen, in jedem Zimmer zwei und in der Garage eine, vier davon i
       const q = { x: l.x - l.nx * 0.1 + l.nz * s, z: l.z - l.nz * 0.1 + l.nx * s };
       assert.ok(!drinnen(q) || [...MOEBEL, ...MAUERN, ...AUSSENWAENDE].some((m) => Math.abs(q.x - m.x) <= m.b / 2 && Math.abs(q.z - m.z) <= m.t / 2 && m.y - m.dicke <= 0 && m.y >= 1.2), `${name}: dahinter ist nichts bei ${s}`);
     }
-    for (const [was, wo, um] of [['Kästchen', KAESTEN, 1.6], ['Ablage', ABLAGEN, 0.6], ['Streich', STREICHE, 2], ['Station', Object.values(STATIONEN), 2], ['Durchgang', DURCHGAENGE.filter((d) => d.art !== 'rohrloch').map((d) => d.a), 2], ['Mauseloch', MAUSELOECHER.flatMap((m) => [m.von, m.bis].map((v) => (m.achse === 'x' ? { x: MAUER.x, z: v } : { x: v, z: MAUER.z }))), 1.6]] as const)
+    for (const [was, wo, um] of [['Kästchen', KAESTEN, 1.6], ['Ablage', ABLAGEN, 0.6], ['Streich', STREICHE, 2], ['Station', Object.values(STATIONEN), 2], ['Durchgang', DURCHGAENGE.filter((d) => d.art !== 'rohrloch' && d.art !== 'farbrohr').map((d) => d.a), 2], ['Mauseloch', MAUSELOECHER.flatMap((m) => [m.von, m.bis].map((v) => (m.achse === 'x' ? { x: MAUER.x, z: v } : { x: v, z: MAUER.z }))), 1.6]] as const)
       for (const w of wo) assert.ok(weit(w, p) > um, `${name}: ${was} bei ${w.x} ${w.z}`);
   }
 });

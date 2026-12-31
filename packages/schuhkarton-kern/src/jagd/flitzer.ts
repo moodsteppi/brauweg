@@ -12,11 +12,15 @@
  * - Werfen (fangen.ts): mit Fahrer oder ohne. Beim ersten Aufprall fliegt der Fahrer hinaus. Leer reißt es um, wem es zu nahe kommt.
  * Kaputt geht es nie, und es liegt nie im Schuhkarton (FLITZERSPERREN in arena.ts).
  *
+ * Hinaus fährt man durch die offene Katzenklappe, ohne auszusteigen, und dahinter über die Autostrecke bis zur Schranke (autostrecke.ts). Dort ist man frei, und das Auto ist mit weg. Wer im
+ * Garten gefangen wird oder aussteigt, lässt es stehen, und jeder kann es dort wieder nehmen. Braucht es draußen lange keiner mehr, steht es wieder an seinem Platz vom Anfang, nach einer Flucht auch.
+ *
  * Schreibt: welt.flitzer, alien.flitzer, von seinem Fahrer Ort, Zustand und `fahrt`. Meldet: einsteigen, aussteigen, flitzerHoch, flitzerWurf, flitzerKracht,
- * geworfen. Zahlen: FLITZER.
+ * geworfen, flitzerHeim. Zahlen: FLITZER.
  */
-import { DURCHGAENGE, INNEN, KAESTEN, STREICHE, aufAutostrecke, bisKarton, flaecheUnter, flitzerKoerper, freieSicht, istFrei, kreisGegen, stehtImWeg } from './arena.js';
+import { DURCHGAENGE, HAUSTUERKLAPPE, INNEN, KAESTEN, STREICHE, aufAutostrecke, bisKarton, drinnen, flaecheUnter, flitzerKoerper, freieSicht, istFrei, kreisGegen, stehtImWeg } from './arena.js';
 import { pause } from './alien-hand.js';
+import { TUERLOCH, imTuerloch } from './autostrecke.js';
 import { lauffigurVon, menschSchritt, neueLauffigur } from './bewegung.js';
 import { freieStelle } from './fangen.js';
 import { laesstSichUmwerfen } from './schlag.js';
@@ -72,8 +76,9 @@ export function stosseFlitzer({ flitzer: fl, menschen }: Welt, ort: Punkt): void
 
 // ---------------------------------------------------------------- Einsteigen und aussteigen
 
-/** Neben dem Auto, am liebsten an einer der Türen; `null`: nirgends ist Platz. */
+/** Neben dem Auto, am liebsten an einer der Türen; `null`: nirgends ist Platz. Mitten in der Haustür geht es davor oder dahinter hinaus, je nachdem, was näher ist. */
 function daneben({ fest }: Kontext, f: Mensch): Punkt3 | null {
+  if (imTuerloch(f)) { const { a, b } = DURCHGAENGE[HAUSTUERKLAPPE]!; return f.z > TUERLOCH.z ? { ...a } : { ...b }; }
   const weit = FLITZER.radius + MENSCH.radius + 0.05;
   for (const grad of [90, -90, 120, -120, 60, -60, 150, -150, 180, 30, -30, 0]) {
     const w = f.winkel + (grad * Math.PI) / 180, p = { x: f.x + Math.sin(w) * weit, z: f.z + Math.cos(w) * weit }, boden = flaecheUnter(p.x, p.z, f.y + MENSCH.stufe, fest)?.y ?? 0;
@@ -95,6 +100,8 @@ function taugt({ welt, fest }: Kontext, p: Punkt3): boolean {
 export const flitzer: RegelteilFabrik = () => {
   /** Wen es in diesem Flug schon umgerissen hat oder wer gerade erst herauskam. */
   let verschont = new Set<MenschId>();
+  /** Sein Platz vom Anfang. `fort`: Jemand ist damit entkommen. `leer`: so lange ist es das schon, oder so lange steht es unbenutzt im Garten. */
+  let platz: { ort: Punkt3; winkel: number } | null = null, fort = false, leer = 0;
 
   function haengtAn({ hand }: { hand: Punkt3 }, fl: Flitzer): void {
     Object.assign(fl, unterDerHand(hand), { vx: 0, vz: 0, vy: 0, tempo: 0, amBoden: false, lage: 'hand' });
@@ -138,17 +145,38 @@ export const flitzer: RegelteilFabrik = () => {
     Object.assign(fl, { vx: 0, vz: 0, tempo: 0, lage: 'steht' });
   }
 
+  /** Ist sein Platz gerade verstellt oder steht jemand davor, dem es vor der Nase auftauchte, wartet es noch. */
+  function kommtHeim(k: Kontext): void {
+    if (!platz) return;
+    const { welt, fest } = k, { ort, winkel } = platz, { frei, leute } = FLITZER.heim;
+    if (flitzerKoerper(fest, welt.dinge, null).some((f) => stehtImWeg(f, 0, 0) && kreisGegen(ort.x, ort.z, frei, f) !== null) || welt.menschen.some((f) => f.ort === 'haus' && abstand(f, ort) < leute)) return;
+    welt.flitzer = { ...neueLauffigur(ort, winkel), lage: 'steht', fahrer: null };
+    fort = false;
+    leer = 0;
+    k.melde({ art: 'flitzerHeim', ...ort });
+  }
+
   return {
     name: 'flitzer',
     start(k: Kontext): void {
       let p: Punkt3 = { x: 0, y: 0, z: 0 };
       do p = { x: INNEN.x0 + k.zufall() * (INNEN.x1 - INNEN.x0), y: 0, z: INNEN.z0 + k.zufall() * (INNEN.z1 - INNEN.z0) }; while (!taugt(k, p));
-      k.welt.flitzer = { ...neueLauffigur(p, (k.zufall() * 2 - 1) * Math.PI), lage: 'steht', fahrer: null };
+      platz = { ort: p, winkel: (k.zufall() * 2 - 1) * Math.PI };
+      fort = false;
+      leer = 0;
+      k.welt.flitzer = { ...neueLauffigur(p, platz.winkel), lage: 'steht', fahrer: null };
     },
     schritt(k: Kontext, dt: number): void {
       const { welt } = k, fl = welt.flitzer;
-      if (!fl) return;
+      if (!fl) {
+        if (fort && (leer += dt) >= FLITZER.heim.flucht) kommtHeim(k);
+        return;
+      }
+      leer = fl.lage === 'steht' && !drinnen(fl) ? leer + dt : 0;
+      if (leer >= FLITZER.heim.leer) { kommtHeim(k); return; }
       const f = fl.fahrer === null ? undefined : menschVon(welt, fl.fahrer), halter = welt.aliens.find((a) => a.flitzer);
+      // Auf und davon, und das Auto mit ihm.
+      if (f?.ort === 'frei') { welt.flitzer = null; fort = true; leer = 0; return; }
       // Umgeworfen, losgezappelt oder im Schuhkarton: Wer ihn herausholt, nimmt ihm nur `fahrt`, den Rest macht das Auto hier.
       if (fl.fahrer !== null && (f?.ort !== 'haus' || !f.fahrt)) verliertFahrer(fl);
       if (halter) haengtAn(halter, fl);

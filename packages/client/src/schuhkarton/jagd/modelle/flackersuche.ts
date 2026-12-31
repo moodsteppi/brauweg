@@ -4,10 +4,10 @@
  *
  * Gesucht wird in den echten Netzen, so wie die Szene sie zeichnet, nicht in den Bauplänen. Nur für die Prüfung (flackern.test.ts), das Spiel lädt das nie.
  */
-import { InstancedMesh, SkinnedMesh, Vector3, type BufferAttribute, type Material, type Mesh, type Object3D } from 'three';
+import { InstancedBufferGeometry, InstancedMesh, SkinnedMesh, Vector3, type BufferAttribute, type Material, type Mesh, type Object3D } from 'three';
 
 import { INNEN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAND, GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, inVerbindung } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { bodenhoehe } from '../ebene';
 
@@ -37,8 +37,8 @@ export function sammle(ziel: ReturnType<typeof leereListe>, wurzel: Object3D, te
   const geh = (o: Object3D, name: string): void => {
     if (!o.visible || !nur(o)) return;
     const netz = o as Mesh;
-    // Striche rückt ihr Stoff ohnehin zur Kamera hin.
-    if (netz.isMesh && !(netz instanceof InstancedMesh) && netz.name !== 'linien') lies(netz, name);
+    // Striche rückt ihr Stoff ohnehin zur Kamera hin. Und wo Kopien stehen, weiß nur ihr Programm: Hier lägen sie alle aufeinander im Ursprung.
+    if (netz.isMesh && !(netz instanceof InstancedMesh) && !(netz.geometry instanceof InstancedBufferGeometry) && netz.name !== 'linien') lies(netz, name);
     for (const k of o.children) geh(k, o.name || name);
   };
   const lies = (netz: Mesh, name: string): void => {
@@ -56,7 +56,8 @@ export function sammle(ziel: ReturnType<typeof leereListe>, wurzel: Object3D, te
       for (let e = 0; e < 3; e++) ziel.bild.push(bild?.getX(index[i + e]!) ?? 0, bild?.getY(index[i + e]!) ?? 0);
       // Erde und Blech der Gänge malt ihr eigener Stoff, je nach Art und Ort: Gleiche Art am selben Ort sieht gleich aus.
       ziel.farbe.push(farbe?.getX(nr) ?? 1, farbe?.getY(nr) ?? 1, farbe?.getZ(nr) ?? 1, licht?.getX(nr) ?? 0, muster?.getX(nr) ?? -1 - (art?.getX(nr) ?? 99));
-      ziel.dicht.push(netz.name === 'flecken' ? 2 : (netz.material as Material).depthWrite ? 1 : 0);
+      // Im Wildgarten zittert jedes Blatt in seinem eigenen Takt: Zwei liegen nie lange in einer Ebene. Mit allem anderen darf trotzdem keines streiten.
+      ziel.dicht.push(netz.name === 'flecken' ? 2 : netz.name === 'laub' ? 0 : (netz.material as Material).depthWrite ? 1 : 0);
       ziel.gelenk.push(`${teil}/${name}/${haut && knochen ? haut.skeleton.bones[knochen.getX(nr)]!.name : '-'}`);
     }
   };
@@ -166,6 +167,7 @@ export function imFreien({ x, y, z }: Vector3): boolean {
   const boden = bodenhoehe({ x, z }), d = MAUER.dicke / 2, a = AUSSENWAND;
   if (y < boden + 0.05 || y > 40) return false;
   if (y > MAUER.hoehe + 0.5) return true;
+  if (inVerbindung({ x, z })) return true;
   if (x > GARAGE.x0 - a && x < GARAGE.x1 + a && z > INNEN.z1 && z < GARAGE.z1 + a) return x > GARAGE.x0 && x < GARAGE.x1 && z > GARAGE.z0 && z < GARAGE.z1;
   if (x < INNEN.x0 - a || x > INNEN.x1 + a || z < INNEN.z0 - a || z > INNEN.z1 + a) return true;
   const tuer = (achse: 'x' | 'z', l: number): boolean => TUEREN.some((t) => t.achse === achse && l > t.von && l < t.bis);

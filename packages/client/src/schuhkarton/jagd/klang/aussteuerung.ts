@@ -12,6 +12,9 @@ export const ZIEL_MUSIK: Record<Musikstufe, number> = {
   ruhig: -31, jagd: -27, endspurt: -24, frei: -27, bett_kessel: -30, bett_fliege: -30, bett_suppe: -30, bett_kabel: -30, bett_socken: -30,
   bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30, bett_motor: -30, bett_wanne: -30, bett_waffe: -30,
 };
+/** Das Tanzlied zählt ebenso im Mittel. Neben dem Tanzenden ist es so laut wie die Musik im Endspurt, denn die des Spiels tritt dafür zurück, und leiser als alles, was warnt. */
+export const ZIEL_TANZLIED = -24;
+export const TANZLIED_DB = -17.5;
 /** Kein einzelner Klang geht mit seiner Spitze darüber (dBFS), damit der Begrenzer bei ihm ruht. */
 export const SPITZE_HOECHSTENS = -3.5;
 
@@ -63,6 +66,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   gegriffen: -11.3,
   entwischt: -17.7,
   zappeln: -15.1,
+  tanz_schluss: -21.9,
   karton_rein: -7.5,
   klebeband: -9.1,
   sprung: -18.7,
@@ -189,6 +193,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   kreatur_quietscht: -19.3,
   kreatur_los: -15.5,
   kreatur_gefangen: -20.1,
+  ente_schnattert: -13.7,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

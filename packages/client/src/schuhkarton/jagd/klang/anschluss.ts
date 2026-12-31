@@ -12,16 +12,19 @@
 import { festmacher, KARTON, KREATURPLATZ, MASCHINEN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { EreignisSicht, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { EreignisSicht, MenschId, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { SchuhkartonKlang, type Pult } from '../../klang';
+import { skinVon } from '../../skin';
 import { pflichtFuer } from '../oberflaeche/aliens';
+import { CHURRO } from '../oberflaeche/lage';
 import { klangJagd, type JagdKlang, type JagdLage, type Klangmelder } from '../klang';
 import { bodenAus, landestaerke } from './bildklang';
 import { Bildtakt, wartetAufsBild } from './bildtakt';
 import type { Klangname } from './rezepte';
 import type { Ohr, Ort } from './richtung';
 import { leiheSpur } from './spur';
+import { leiheLied, type Tanzlage } from './tanzklang';
 import { untergrundBei } from './untergrund';
 
 /** So oft wird nachgesehen (ms). Der Server schickt höchstens 20 Sichten je Sekunde. */
@@ -41,6 +44,13 @@ const FILMBEGINN = 1.2, MOTORBEGINN = 1.6, FERNSEHER: Ort = { x: MASCHINEN.ferns
 
 /** Langsamer (m/s) schnurrt der Flitzer nicht. */
 const ROLLT = 0.6;
+
+/** So hoch (m) über den Füßen kommt das Lied her: Er pfeift es selbst. */
+const KOPFHOCH = 0.8;
+/** Tanzen mehrere, führt einer. Ein anderer übernimmt erst, wenn er so viel näher ist: Sonst spränge das Lied zwischen zweien hin und her. */
+const FUEHRT = 1.3;
+/** Erst sagt der Schlussklang der Runde, wie sie ausging, dann (s) setzt auf dem Treppchen das Lied ein. Laut wäre es dort zu viel. */
+export const FEIER = { ab: 2.7, laut: 0.7 } as const;
 
 const eigene = (s: Sicht): MenschSicht | undefined => s.menschen.find((m) => m.id === s.ich.mensch);
 
@@ -72,15 +82,33 @@ export const hoertNurSie = (s: Sicht | null): boolean => s !== null && s.ich.rol
 /** Diese Vorfälle machen Menschen, oder das Haus macht sie. Alles andere tut es selbst, oder es ist eine Meldung. */
 const VON_MENSCHEN: ReadonlySet<EreignisSicht['art']> = new Set<EreignisSicht['art']>([
   'sprung', 'schlupf', 'durchgang', 'angesetzt', 'ausgangOffen', 'werkzeug', 'knackZug', 'riegel', 'schluessel', 'bekleckst', 'einsteigen', 'aussteigen', 'rumms', 'terrariumLaerm', 'laerm', 'scheppern', 'krach', 'streich',
-  'aufgestemmt', 'platsch', 'gegossen', 'post', 'blatt',
+  'aufgestemmt', 'platsch', 'gegossen', 'post', 'blatt', 'eimerKippt', 'eimerKnallt', 'eimerWinde',
 ]);
 export const dringtDurch = (e: EreignisSicht, s: Sicht | null): boolean => !hoertNurSie(s) || !(VON_MENSCHEN.has(e.art) || (e.art === 'landung' && e.wucht === undefined) || (e.art === 'dach' && e.mensch !== null));
 /** Aus dem Bild hört es dann nur noch, was es selbst in der Hand hat: das Einmachglas und dessen Deckel. */
 const SEINS = /^(glas_rein|deckel_)/;
 
+/** Zu wessen Tanz das Lied gerade gehört: zum eigenen, sonst zum nächsten. Wer führt, führt, solange kein anderer deutlich näher ist. */
+export function vortaenzer(s: Sicht, ohr: Ohr | undefined, bisher: MenschId | null): MenschSicht | null {
+  let wer: MenschSicht | null = null, weit = Infinity;
+  for (const m of s.menschen) {
+    if (m.tanzt === undefined) continue;
+    if (m.id === s.ich.mensch) return m;
+    const d = (ohr ? Math.hypot(m.x - ohr.x, m.y - ohr.y, m.z - ohr.z) : 0) / (m.id === bisher ? FUEHRT : 1);
+    if (d < weit) { weit = d; wer = m; }
+  }
+  return wer;
+}
+
+/** Ab diesem Tempo (m/s) hört man ihre Füßchen. */
+const TRIPPELT = 0.8;
 /** Was gerade andauert. Jedes Bild gerufen, reihen sich die Klänge von selbst aneinander. */
 export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname; ort: Ort }[] {
   const rufe: { name: Klangname; ort: Ort }[] = [];
+  // Mit jemandem auf dem Rücken trippelt sie ohne Pause, und ihre Flügel hört man auch: Leise ist sie nie, auch für das Alien nicht.
+  const reiter = s.menschen.find((m) => m.ritt), lage = reiter?.ritt?.lage;
+  if (reiter && lage === 'segelt') rufe.push({ name: 'kreatur_fluegel', ort: reiter });
+  else if (reiter && reiter.tempo > TRIPPELT) rufe.push({ name: lage === 'wand' || lage === 'kante' ? 'kreatur_klettert' : 'kreatur_trippelt', ort: reiter });
   if (hoertNurSie(s)) return rufe;
   // Den Anfang macht das Ereignis, und der pfeift eine Weile allein.
   const kessel = s.alien.pannen.find((p) => p.spiel === 'kessel');
@@ -121,7 +149,8 @@ export interface Jagdquelle {
   beiKlang?(f: Klangmelder): () => void;
   /** Meldet je Bild, welche Uhrzeit des Servers gerade zu sehen ist. Fehlt sie, klingt jeder Vorfall sofort. */
   beiBild?(f: (zeit: number) => void): () => void;
-  readonly ablauf: { readonly sicht: Sicht | null };
+  /** `gefeiert`: seit wann (s, Uhr des Geräts) das Ergebnis zu sehen ist. */
+  readonly ablauf: { readonly sicht: Sicht | null; readonly gefeiert?: number | null };
 }
 export interface Anschlusswahl {
   /** Die Kamera. Ohne sie hört man aus der eigenen Figur mit Blick zur Rückwand. */
@@ -134,7 +163,9 @@ export interface Anschlusswahl {
 export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlusswahl = {}): () => void {
   const geraet = wahl.geraet ?? new SchuhkartonKlang({ sicht: rolle });
   let pult: Pult | null = null, klang: JagdKlang | null = null, vorher: Sicht | null = null;
-  const spur = leiheSpur(), fest = festmacher();
+  const spur = leiheSpur(), lied = leiheLied(), fest = festmacher();
+  /** Welche Zeit des Servers zuletzt zu sehen war und wann (s). */
+  let bild: { zeit: number; um: number } | null = null, fuehrt: MenschId | null = null;
   const gib = (e: EreignisSicht, ort?: Ort): void => {
     if (!dringtDurch(e, netz.ablauf.sicht)) return;
     klang?.ereignis(e, ort);
@@ -145,23 +176,42 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     if (e.art === 'blatt' && e.was === 'schnellt') for (const halbton of e.genau ? [0, 7] : [0]) klang?.klinge('knack_gut', e, 0.9, 2 ** ((2 * Math.min(e.folge - 1, 6) + halbton) / 12));
   };
   const takt = new Bildtakt<{ e: EreignisSicht; ort?: Ort }>(({ e, ort }) => gib(e, ort));
-  const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da }); };
+  const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da, lied: lied.da }); };
   const abPult = geraet.beiPult((p) => {
     pult = p;
     neu();
     return () => { klang?.entsorgen(); klang = null; pult = null; };
   });
+  /** Das Lied läuft nach derselben Uhr wie die Figur im Bild, sonst tanzte er daneben. */
+  const tanz = (s: Sicht, ohr: Ohr | undefined): Tanzlage | 'aus' | null => {
+    const jetzt = performance.now() / 1000;
+    if (s.uhr.phase === 'ende') {
+      fuehrt = null;
+      const seit = jetzt - (netz.ablauf.gefeiert ?? jetzt);
+      return seit >= FEIER.ab && s.stand.some((e) => e.lage === 'frei' && skinVon(s.sitze, e.id) === CHURRO) ? { seit, laut: FEIER.laut } : null;
+    }
+    const wer = hoertNurSie(s) ? null : vortaenzer(s, ohr, fuehrt), vorher = fuehrt;
+    fuehrt = wer?.id ?? null;
+    // Aus dem Blick ist nicht zu Ende getanzt: Dann verklingt es bloß, und der Schlusston wäre eine falsche Nachricht.
+    if (!wer) return !hoertNurSie(s) && s.menschen.some((m) => m.id === vorher) ? 'aus' : null;
+    const seit = (bild ? bild.zeit + jetzt - bild.um : s.zeit) - wer.tanzt!;
+    return { seit, ort: wer.id === s.ich.mensch ? undefined : { x: wer.x, y: wer.y + KOPFHOCH, z: wer.z } };
+  };
   const sieh = (): void => {
     const s = netz.ablauf.sicht;
     if (!s) return;
     // Die Uhr springt zurück: eine neue Runde. Ihre Musik darf wieder spielen.
-    if (vorher && s.takt < vorher.takt) { neu(); vorher = null; takt.leeren(); }
+    if (vorher && s.takt < vorher.takt) { neu(); vorher = bild = fuehrt = null; takt.leeren(); }
     klang?.sicht({ zeit: s.zeit, streiche: s.streiche, alien: { pflicht: pflichtFuer(s) } });
     takt.spaetestens(s.zeit);
+    // Schon am Anfang der Runde rechnen, nicht erst beim ersten Schritt.
+    if (klang && s.sitze.some((z) => z.skin === CHURRO)) lied.da();
+    const ohr = ohrAus(s, wahl.ohr?.());
     if (s.uhr.phase !== 'ende') {
-      klang?.lage({ ...lageAus(s), ohr: ohrAus(s, wahl.ohr?.()) });
+      klang?.lage({ ...lageAus(s), ohr });
       for (const r of dauerklaenge(s, vorher)) klang?.ereignis(r.name, r.ort);
     }
+    klang?.tanz(tanz(s, ohr));
     vorher = s;
   };
   geraet.start();
@@ -173,9 +223,9 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     if (netz.beiBild && s && wartetAufsBild(e, { rolle, ich: s.ich.mensch })) takt.nimm(e.um, { e, ort });
     else gib(e, ort);
   });
-  const abBild = netz.beiBild?.((zeit) => takt.bild(zeit));
+  const abBild = netz.beiBild?.((zeit) => { bild = { zeit, um: performance.now() / 1000 }; takt.bild(zeit); });
   const abKlang = netz.beiKlang?.((...k) => { if (!hoertNurSie(netz.ablauf.sicht) || SEINS.test(k[0])) klang?.klinge(...k); });
   const abSchritt = netz.beiAlienschritt?.((ort, staerke) => klang?.schritt(ort, staerke));
   const uhr = setInterval(sieh, TAKT_MS);
-  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abBild?.(); abKlang?.(); abPult(); geraet.entsorgen(); spur.zurueck(); };
+  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abBild?.(); abKlang?.(); abPult(); geraet.entsorgen(); spur.zurueck(); lied.zurueck(); };
 }

@@ -57,7 +57,7 @@ export class Garagenwege {
     for (const [a, z, dreh, muster] of [[h.kueche, INNEN.z1, Math.PI, 'kueche'], [h.garage, GARAGE.z0, 0, 'garage']] as const) {
       const { k, fest, boden } = a, wo = lage(BRETTERLOCH.x, 0, z, dreh), b = BRETTERLOCH.breite / 2 + 0.02, hoch = BRETTERLOCH.hoch + 0.02;
       k.an(fest, () => k.bei(wo, () => {
-        k.blatt([[-b, 0], ...RAND, [b, 0], [b, hoch], [-b, hoch]], { muster }, [], 0.004);
+        k.blatt([[-b, 0], ...RAND, [b, 0], [b, hoch], [-b, hoch]], { muster, ...(muster === 'garage' && { farbe: '#a59eb6' }) }, [], 0.004);
         k.zug(RAND, '#5d5468', 9, 0.012);
         k.zug(RAND, FARBE.tinte, 1.8, 0.02);
       }));

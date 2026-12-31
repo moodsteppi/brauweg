@@ -1,4 +1,7 @@
-/** Woraus die Fluchtfilme gebaut sind: was in einem Bild steht, die Einstellungen, die Kamera, die mitfährt, und wie jemand auf etwas sitzt. Die Filme stehen in ablauf.ts und momo.ts. Nur Rechnen. */
+/**
+ * Woraus jeder Fluchtfilm gemacht ist: was in einem Bild steht, wie Einstellungen aneinandergereiht werden und wie die Kamera neben etwas herfährt. Nur Rechnen, ohne three.js.
+ * Die Filme selbst stehen in ablauf.ts und, für die drei Wege aus dem Wildgarten, in wild.ts; der auf der Kreatur in momo.ts.
+ */
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { MenschZustandsname } from '../../../modelle/mensch';
@@ -7,6 +10,7 @@ import type { Stelle, Stuetze } from '../../filmweg';
 import type { Klangname } from '../../klang/rezepte';
 import type { Pose } from '../kreatur';
 import { bodenhoehe } from '../umgebung';
+import type { Wildbild } from './wild';
 
 /** Was nur in den Filmen vorkommt. Von manchem gibt es mehrere. */
 export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9, kueken: 3, herz: 4 } as const;
@@ -20,6 +24,8 @@ export interface Fluchtbild {
   /** Das Auto der Nachbarn; ohne das fährt es, wie es immer fährt. */
   wagen?: Punkt | undefined;
   teile: Partial<Record<Requisit, Teil>>;
+  /** Die Kulisse der drei Fluchten aus dem Wildgarten (wild.ts). */
+  wild?: Wildbild;
   /** Die Kreatur, wenn sie mitspielt; ohne das ist sie dort, wo sie nach den Regeln ist. */
   momo?: Pose | undefined;
   /** 0 = Tag wie sonst, 1 = der Himmel und das Licht am Abend. */

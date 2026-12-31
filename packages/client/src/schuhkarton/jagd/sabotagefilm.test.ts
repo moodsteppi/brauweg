@@ -1,4 +1,5 @@
 import { DINGE, DINGMASS, FEST, RAUMSCHIFF, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { EIMERBRETT, EIMERKNALL, KNALLUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -8,7 +9,7 @@ import { tiefe } from './ebene';
 import type { Kameralage } from './kamera';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { FILM, filmlage, GLASFILM, KREATURENDE, KREATURFILM, Sabotagefilm, STARTENDE, STARTFILM } from './sabotagefilm';
+import { FARBENDE, FARBFILM, FILM, filmlage, GLASFILM, KREATURENDE, KREATURFILM, Sabotagefilm, STARTENDE, STARTFILM } from './sabotagefilm';
 
 const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor', [WASSERHAHN]: 'Wasserhahn', [HEIZREGLER]: 'Heizung', [STARTFILM]: 'Fehlstart' };
 const SPIEL: Kameralage = { ort: { x: 30, y: 3, z: 20 }, gier: 0.4, neigung: 0.3, oeffnung: 55 };
@@ -60,6 +61,27 @@ describe('Der Film zur Kreatur', () => {
         alt = l;
       }
       expect(schnitte).toBeLessThanOrEqual(ruhig ? 2 : 0);
+    }
+  });
+});
+
+describe('Der Film zum Farbeimer', () => {
+  it('Die Kamera steckt nirgends, springt nicht, und nach dem Knall sieht man die Stelle und den, der oben an der Kante steht', () => {
+    for (const seiten of [0.5, 1.8]) for (const ruhig of [false, true]) {
+      let alt = filmlage(FARBFILM, 0, seiten, ruhig), spruenge = 0;
+      for (let t = 0; t < FARBENDE; t += 1 / 60) {
+        const l = filmlage(FARBFILM, t, seiten, ruhig);
+        expect(steckt(l.ort), `bei ${t.toFixed(2)}, ${seiten}`).toBeNull();
+        if (Math.hypot(l.ort.x - alt.ort.x, l.ort.y - alt.ort.y, l.ort.z - alt.ort.z) > 0.6) spruenge++;
+        alt = l;
+      }
+      expect(spruenge).toBe(ruhig ? 1 : 0);
+      const { ort, gier, neigung, oeffnung } = filmlage(FARBFILM, KNALLUM + 0.1, seiten, ruhig), halb = (oeffnung * Math.PI) / 360;
+      for (const [was, x, y, z] of [['unten', EIMERKNALL.x, 0, EIMERKNALL.z], ['oben', EIMERKNALL.x, EIMERBRETT.y + 0.9, EIMERBRETT.vorn - 0.45]] as const) {
+        const h = y - tiefe({ x, z }) - ort.y, weit = Math.hypot(x - ort.x, z - ort.z);
+        expect(Math.abs(-Math.atan2(h, weit) - neigung), `${was}, ${seiten}`).toBeLessThan(halb);
+        expect(Math.abs(Math.atan2(x - ort.x, z - ort.z) - gier), `${was}, ${seiten}`).toBeLessThan(Math.atan(Math.tan(halb) * seiten));
+      }
     }
   });
 });

@@ -5,7 +5,8 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { GLASHAUS, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { kartonweg, startlochOffen } from '@brauweg/schuhkarton-kern/jagd/karton';
@@ -18,6 +19,7 @@ import { DROEHNT, STOERT, STREICH, WURF, istWaffenspiel } from '@brauweg/schuhka
 
 import { GLASENDE } from '../sabotagefilm';
 import { pflichtFuer } from './aliens';
+import { eimersatz, eimersatzAlien } from './eimerhinweis';
 import { fliegersatz, fliegersatzAlien } from './flieger';
 import { stadtsatz, stadtseit, type Stadtseit } from './stadthinweis';
 import { handDroht, hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
@@ -99,6 +101,8 @@ export interface Seit {
   streichSeit: number | null;
   /** Seit wann man zum ersten Mal im Flitzer sitzt. */
   flitzerSeit: number | null;
+  /** Das erste Mal auf der Kreatur. */
+  rittSeit: number | null;
   /** Seit wann die Kreatur frei herumläuft; null, solange nicht. Und so oft lief sie schon. */
   losSeit: number | null;
   /** Seit wann man nur noch zuschaut. */
@@ -194,6 +198,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     neueWaffe: neu ? { art: neu.art, um: zeit } : alt?.neueWaffe ?? null,
     streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO && s.nr !== HEIZREGLER) ? zeit : null),
     flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
+    rittSeit: alt?.rittSeit ?? (f?.ritt ? zeit : null),
     losSeit: sicht.nurKreatur ? alt?.losSeit ?? zeit : null,
     zuschautSeit: ich.mensch !== null && !f ? alt?.zuschautSeit ?? zeit : null,
     zuletzt: zeit,
@@ -201,7 +206,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, koeder: 4, verlaengerung: 6, waffe: 5, machtZu: 3.5, los: 5 } as const;
+export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, ritt: 5, koeder: 4, verlaengerung: 6, waffe: 5, machtZu: 3.5, los: 5 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So viele Sekunden im Schuhkarton, dann steht da, dass es auch eine Leiter gibt. */
@@ -262,6 +267,9 @@ function koedersatz({ zeit, streiche, alien }: Sicht, ich: MenschSicht, stufe: P
 const fluchtInsLoch = ({ zeit }: Sicht, ich: MenschSicht, { stufe, kartons, rausSeit, lochSeit }: Seit): boolean =>
   !untenDrin(ich.y) && !ich.geheim?.verdeckt && stufe === null && ((kartons > 1 && frisch(zeit, rausSeit, KURZ.insLoch)) || frisch(zeit, lochSeit, KURZ.insLoch));
 
+/** So nah (m) an der offenen Katzenklappe erfährt, wer im Flitzer sitzt, dass er hindurchpasst. */
+const KLAPPENNAH = 7;
+
 /** So viele Sekunden vor der Verlängerung heißt es für alle im Schuhkarton noch einmal: raus da. */
 const RAUSDA = 15;
 
@@ -298,6 +306,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };
   const stadt = stadtsatz(sicht, ich, seit.stadt);
   if (stadt) return stadt;
+  const eimer = eimersatz(sicht, ich, (nah, ort) => aliensIn(sicht).some((a) => a.pflicht === null && weit(ort, a.hand) < nah));
+  if (eimer) return eimer;
   const koeder = koedersatz(sicht, ich, stufe);
   if (koeder) return koeder;
   if (frisch(zeit, seit.losSeit, KURZ.los)) return { text: 'befreit', ton: 'gross' };
@@ -309,9 +319,17 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (ich.zustand === 'klettert') return seit.kletterungen <= ERKLAERT ? ruhig('klettern') : null;
   if (ich.blatt) return seit.federungen <= ERKLAERT ? ruhig('federn') : null;
   if (badet(ich)) return seit.baeder <= ERKLAERT ? ruhig('schwimmen') : null;
-  if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: 'garten', ton: 'gross' };
+  const faehrt = ich.zustand === 'faehrt';
+  // Erst hier merkt man, dass die Schranke wartet, bis jemand davorsteht: Der Satz kommt jedes Mal.
+  if (faehrt && vorSchranke(ich)) return { text: 'schranke', ton: 'gross' };
+  if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: faehrt ? 'autostrecke' : 'garten', ton: 'gross' };
 
-  if (ich.zustand === 'faehrt' && frisch(zeit, seit.flitzerSeit, KURZ.flitzer)) return { text: 'flitzer', ton: 'gross' };
+  if (faehrt && frisch(zeit, seit.flitzerSeit, KURZ.flitzer)) return { text: 'flitzer', ton: 'gross' };
+  // Der Knopf zeigt das Aussteigen. Dass man hier sitzen bleiben kann, sagt sonst nichts.
+  if (faehrt && drinnen(ich) && sicht.durchgaenge[HAUSTUERKLAPPE]?.zustand === 'offen' && weit(ich, DURCHGAENGE[HAUSTUERKLAPPE]!.a) < KLAPPENNAH) return { text: 'durchfahren', ton: 'wichtig' };
+
+  // Dass es auch die Wände hinaufgeht, errät niemand. Hängt er schon an einer, weiß er es.
+  if (ich.ritt) return ich.ritt.lage === 'boden' && tat.art === 'absitzen' && frisch(zeit, seit.rittSeit, KURZ.ritt) ? { text: 'ritt', ton: 'gross' } : null;
 
   if (luft) return luft;
 
@@ -361,6 +379,8 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   if (alien.kreatur) return ruhig('kreaturHand');
   // Der andere ist gleich weg, und die Hand ist voll.
   if (alien.traegt && sicht.menschen.some((m) => m.id !== alien.traegt!.id && m.zustand !== 'geworfen' && !m.blinkt && !drinnen(m) && weit(m, alien.hand) < WURF.weite)) return { text: 'wirf', ton: 'gross' };
+  const farbe = eimersatzAlien(sicht);
+  if (farbe) return farbe;
   const luft = alien.traegt ? null : fliegersatzAlien(sicht, abflug);
   if (luft?.ton === 'warnung') return luft;
   // Genau so lange, wie der Server auch den Ort dazu schickt.

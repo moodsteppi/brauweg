@@ -1,6 +1,6 @@
 /**
  * Der Fluchtfilm auf der Kreatur: Sie springt mit ihm aus der Öffnung, spannt die Flügel auf und gleitet über Vorgarten und Straße in den Abend, dreht vor dem Mond ein Looping und landet am
- * Waldrand, wo er sie drückt. Nur der Anfang richtet sich nach dem Ausgang, ab der Straße ist es für alle derselbe Film. Womit er gebaut ist, steht in bau.ts.
+ * Waldrand, wo er sie drückt. Nur der Anfang richtet sich nach dem Ausgang, ab der Straße ist es für alle derselbe Film. Womit er gebaut ist, steht in drehbuch.ts.
  */
 import { AUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
@@ -12,21 +12,21 @@ import { aufWeg, richtung, type Stelle, type Wegpunkt } from '../../filmweg';
 import { bildhoehe } from '../../ebene';
 import type { Pose } from '../kreatur';
 import { LICHTUNGEN } from '../umgebung';
-import { amBoden, film, HUEFTE, mitfahrt, RUND, satz, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './bau';
+import { amBoden, film, HUEFTE, mitfahrt, RUND, satz, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './drehbuch';
 
 // ---------------------------------------------------------------- Wo es losgeht
 
 /** `ort`: die Öffnung, gleich vor der Wand, dort setzt sie zum Sprung an. `hin`: nach draußen. `kamera`: so weit vor der Wand, zur Seite und über dem Ansatz. `hoch`: Dann fällt sie erst ein Stück. */
-interface Anfang { ort: Punkt3; hin: Punkt; hoch: boolean; kamera: { vor: number; seit: number; hoch: number }; /** So weit zieht sie zur Seite: am nächsten Baum vorbei. */ zieht: number; /** Hier ist nichts, worauf sie stehen könnte: Sie kommt schon im Flug heraus. */ frei?: true }
+interface Anfang { ort: Punkt3; hin: Punkt; hoch: boolean; kamera: { vor: number; seit: number; hoch: number }; /** So weit zieht sie zur Seite: am nächsten Baum vorbei. */ zieht: number; /** Durch ein Loch nimmt sie ein paar Krümel in diesen Farben mit. */ kruemel?: readonly string[]; /** Hier ist nichts, worauf sie stehen könnte: Sie kommt schon im Flug heraus. */ frei?: true }
 const vonNr = (art: string): Punkt3 => AUSGAENGE.find((d) => d.art === art)!.a;
 const NORD: Punkt = { x: 0, z: -1 }, OST: Punkt = { x: 1, z: 0 };
 /** Hinaus geht es nur, wo schon offen ist (RITTAUSGAENGE in ritt.ts): Sie kommt einfach heraus, aufgestemmt wird nichts. */
 const ANFAENGE = {
   // Vor dem Fenster läuft ein Rohr am Haus entlang; von dort springt sie, dahinter sähe man nur die halbe Kreatur.
   fenster: { ort: { x: UMRISS.x1 + 0.42, y: 6.8, z: vonNr('fenster').z }, hin: OST, hoch: true, kamera: { vor: 8, seit: 1.4, hoch: 0.5 }, zieht: 0.4 },
-  torloch: { frei: true, ort: { x: LOCH.x + 1.9, y: LOCH.y - GARAGENTIEFE - 0.9, z: LOCH.z }, hin: OST, hoch: true, kamera: { vor: 7.6, seit: 1.8, hoch: 1.2 }, zieht: 0.4 },
+  torloch: { frei: true, kruemel: ['#4a5688', '#39426b', '#8a92b8'], ort: { x: LOCH.x + 1.9, y: LOCH.y - GARAGENTIEFE - 0.9, z: LOCH.z }, hin: OST, hoch: true, kamera: { vor: 7.6, seit: 1.8, hoch: 1.2 }, zieht: 0.4 },
   // Ein Stück vor der Wand: Im Loch selbst steckte sie zwischen den Ziegeln.
-  mauerloch: { ort: { x: vonNr('mauerloch').x, y: 0, z: UMRISS.z0 - 0.9 }, hin: NORD, hoch: false, kamera: { vor: 7.4, seit: 2.2, hoch: 1.5 }, zieht: 0.8 },
+  mauerloch: { kruemel: ['#a5563f', '#c98a6c', '#cfc6b4'], ort: { x: vonNr('mauerloch').x, y: 0, z: UMRISS.z0 - 0.9 }, hin: NORD, hoch: false, kamera: { vor: 7.4, seit: 2.2, hoch: 1.5 }, zieht: 0.8 },
   oberlicht: { ort: { x: vonNr('oberlicht').x, y: 4.3, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: true, kamera: { vor: 6.8, seit: -1, hoch: 0.6 }, zieht: -0.2 },
   // Wer anderswo herauskommt, springt mit ihr im Vorgarten los; hier steht nichts im Bild.
   irgendwo: { ort: { x: vonNr('klappe').x - 0.4, y: 0, z: UMRISS.z0 - 1.5 }, hin: NORD, hoch: false, kamera: { vor: 5.9, seit: -2.2, hoch: 1.5 }, zieht: -0.8 },
@@ -131,7 +131,7 @@ function momofilm(a: Anfang): Flucht {
     // Die Kamera rechnet in den Höhen der Regeln, und vor dem Rolltor liegen die höher als das Bild (ebene.ts); gezeigt wird die Kreatur aber dort, wo sie hier steht.
     kopf = (t: number, hoch = 0.75): Stelle => { const p = bei(t); return stelle(p, hoch + p.y - bildhoehe(p)); }, { vor, seit, hoch } = a.kamera;
   const laut = (um: number, m: Omit<Fluchtmarke, 'um' | 'ort'>): Fluchtmarke => { const { x, y, z } = bei(um); return { um, ort: { x, y: y + 0.4, z }, ...m }; };
-  const schwinge = (um: number, staerke = 0.8): Fluchtmarke => laut(um, { klang: 'versteck_stoff', hoehe: 0.62, staerke });
+  const schwinge = (um: number, staerke = 0.8): Fluchtmarke => laut(um, { klang: 'kreatur_fluegel', staerke });
   return film(DAUER, [
     // Von draußen auf die Öffnung: Sie springt auf einen zu.
     { steht: 1.2, stuetzen: [
@@ -151,9 +151,9 @@ function momofilm(a: Anfang): Flucht {
       { t: DAUER, ort: [KAMERA.x - 0.5, 1.1, KAMERA.z + 0.5], ziel: (t) => kopf(t, 0.78), offen: 36 },
     ] },
   ], (t) => bild(a, weg, t), [
-    laut(0.12, { klang: 'kreatur_trippelt' }), laut(SPRUNG, { klang: 'sprung' }), laut(SPRUNG + 0.06, { klang: 'kreatur_los' }), laut(0.6, { klang: 'weggeweht', staerke: 0.8, beben: 0.1 }),
+    laut(0.12, { klang: 'kreatur_trippelt' }), laut(SPRUNG, { klang: 'sprung' }), ...(a.kruemel ? [{ um: SPRUNG, ort: { x: a.ort.x - a.hin.x * 0.5, y: a.ort.y + 0.8, z: a.ort.z - a.hin.z * 0.5 }, teile: { zahl: 8, farben: a.kruemel, wucht: 0.4, gross: 0.2 } }] : []), laut(SPRUNG + 0.06, { klang: 'kreatur_juchzt' }), laut(0.6, { klang: 'weggeweht', staerke: 0.8, beben: 0.1 }),
     schwinge(1.05), schwinge(1.4), laut(1.9, { klang: 'weggeweht', staerke: 0.6, hoehe: 0.85 }), laut(2.7, { klang: 'kreatur_fiept' }), schwinge(3.45, 0.7), laut(3.8, { klang: 'weggeweht', staerke: 0.8, hoehe: 1.15 }),
-    laut(4.25, { klang: 'kreatur_quietscht' }), schwinge(5.3), schwinge(5.65), laut(LANDET, { klang: 'versteck_laub', beben: 0.12 }), { um: LANDET, ort: { x: LANDEPLATZ.x - Math.sin(SCHLUSS), y: LANDEPLATZ.y, z: LANDEPLATZ.z - Math.cos(SCHLUSS) }, staub: 0.35 }, laut(6.9, { klang: 'entkommen' }), laut(7.3, { klang: 'kreatur_fiept', hoehe: 1.1 }),
+    laut(4.25, { klang: 'kreatur_juchzt', hoehe: 1.1 }), schwinge(5.3), schwinge(5.65), laut(LANDET, { klang: 'versteck_laub', beben: 0.12 }), { um: LANDET, ort: { x: LANDEPLATZ.x - Math.sin(SCHLUSS), y: LANDEPLATZ.y, z: LANDEPLATZ.z - Math.cos(SCHLUSS) }, staub: 0.35 }, laut(6.9, { klang: 'entkommen' }), laut(7.3, { klang: 'kreatur_fiept', hoehe: 1.1 }),
   ]);
 }
 

@@ -156,6 +156,8 @@ export const rittausgangVon = (tor: number): Rittausgang | null => (tor <= -2 ? 
 // ---------------------------------------------------------------- Ein Schritt
 
 export type Rittwas = 'springt' | 'wand' | 'kante' | 'segelt' | 'landet';
+/** Das alles folgt allein aus dem Weg: Das Gerät weiß es, ehe der Server antwortet. */
+export const RITTWAS: ReadonlySet<string> = new Set<Rittwas>(['springt', 'wand', 'kante', 'segelt', 'landet']);
 /** Hierhin kommt, was in diesem Schritt geschah. */
 export interface Rittbuch { push(v: { art: 'ritt'; was: Rittwas; wucht: number }): unknown }
 

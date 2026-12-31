@@ -5,10 +5,11 @@
  *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
  *   damit an, bevor jemand spielt; wer es früher braucht, rechnet den Rest am Stück (netz). Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FEST, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, STEIGWEG, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
+import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FEST, GANGBODEN, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, STEIGWEG, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
 import { BADTEILE } from '../badmoebel.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
+import { EIMERTEILE, eimerFlaeche } from '../eimerplatz.js';
 import { rankeFlaeche } from '../fensterplatz.js';
 import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { gruenBei, gruenTempo } from '../gruen.js';
@@ -20,7 +21,10 @@ import { aliensIn } from '../tun.js';
 import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht, SpielArt } from '../typen.js';
 import { nahWanne } from '../wanne.js';
 import { WANNE } from '../badezimmer.js';
-import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, STURZ, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { BAUMPILZE, EICHHORNAST, PILZMASS } from '../wildgarten.js';
+import { WILDBOEDEN, WILDTEILE } from '../wildflaechen.js';
+
 import { blattreif } from './blatthand.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
@@ -121,7 +125,7 @@ function springeAb(netz: Raster, von: Knoten, richtung: Punkt, fest: readonly Fl
   let f: Lauffigur = { ...neueLauffigur(von), nachsicht };
   // Hängt sie an einer Hecke, darf es länger dauern: Weiter weg kommt sie dabei nicht.
   // Über die Blätter der Liane geht es Sprung für Sprung (blatthand.ts), das dauert noch länger.
-  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 4 * PROBE) || (f.blatt && i <= BLATTPROBE); i++) {
+  for (let i = 1; i <= PROBE || ((f.klettert || f.hochzug) && i <= 5 * PROBE) || (f.blatt && i <= BLATTPROBE); i++) {
     f = menschSchritt(f, { ...richtung, springen: i < 4, ...(f.blatt && blattreif(f.blatt) ? { zieht: true } : {}) }, DT, fest).figur;
     if (!f.amBoden || i < 3) continue;
     // Da fiele er hinein.
@@ -139,7 +143,7 @@ const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.
 function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
   // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
-  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund')], 0.1);
+  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, GANGBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), ...EIMERTEILE.filter((f) => !f.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund'), ...WILDBOEDEN, ...WILDTEILE.filter((f) => !f.spitz)], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
@@ -159,7 +163,7 @@ function* baueNetz(): Generator<void, Netz> {
   /** Unten rennt er, im Rohr beeilt er sich, im Bach watet er, in der Badewanne paddelt er, und durch hohes Gras geht es langsamer. */
   const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (nahWanne(a) && a.y < WANNE.rand - 1 ? SCHWIMMEN.tempo / MENSCH.tempo : imRohr(a.y) ? ROHRWERTE.schnell : untenDrin(a.y) ? TUNNELWERTE.schnell : amBoden(a, b));
   /** So hoch kommt man nur kletternd. */
-  const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE, ...BADTEILE].filter((h) => h.griffig).map((h) => h.y));
+  const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE, ...BADTEILE, ...WILDTEILE].filter((h) => h.griffig).map((h) => h.y));
   for (const k of knoten) {
     const i = spalte(k.x), j = zeile(k.z), unten = untenDrin(k.y), fest = nah(i, j), istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, fest) && !ueberLoch(x, y, z);
     if (k.nr % 100 === 0) yield;
@@ -182,10 +186,20 @@ function* baueNetz(): Generator<void, Netz> {
         if (!istFrei(x, k.y, z)) break;
         const boden = flaecheUnter(x, z, k.y, fest)!, tief = k.y - boden.y, darunter = tief > MENSCH.stufe ? an(i + r.x * n, j + r.z * n, boden.y) : undefined;
         if (!darunter || !istFrei(x, k.y - 0.3, z)) continue;
-        k.kanten.push({ nach: darunter.nr, art: 'fallen', kosten: (n * R) / MENSCH.tempo + Math.sqrt((2 * tief) / MENSCH.schwerkraft) + WEGE.fallen, richtung: r });
+        k.kanten.push({ nach: darunter.nr, art: 'fallen', kosten: (n * R) / MENSCH.tempo + Math.sqrt((2 * tief) / MENSCH.schwerkraft) + WEGE.fallen + (tief >= STURZ.ab ? STURZ.liegen : 0), richtung: r });
         break;
       }
     }
+  }
+  // Die Pilze am Riesenbaum stehen im Kreis, kein Sprung geht dort nach einer der vier Richtungen: Von jedem geradeaus zum nächsten, und vom letzten auf den Ast.
+  for (const [i, ziel] of [...BAUMPILZE.slice(1), { ...EICHHORNAST.von, x: EICHHORNAST.von.x + 0.5 }].entries()) {
+    const hier = BAUMPILZE[i]!;
+    for (const k of knoten) {
+      if (Math.abs(k.y - hier.y) > 0.05 || weit(k, hier) > PILZMASS.b / 2) continue;
+      const l = weit(k, ziel), richtung = { x: (ziel.x - k.x) / l, z: (ziel.z - k.z) / l }, probe = springeProbe(netz, k, richtung, FEST);
+      if (probe) k.kanten.push({ nach: probe.nach, art: 'springen', kosten: probe.dauer + WEGE.springen, richtung });
+    }
+    yield;
   }
   for (const d of DURCHGAENGE) {
     // Unter die Decke will kein Bot: Dort sitzt er sicher, und die Runde steht. Wer fliegt, geht am Seil hinauf (bots/flieger.ts).
@@ -236,7 +250,7 @@ export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
   let da = '', lage: Lage | null = null;
   return (stand) => {
-    const { dinge, streiche, flitzer, pflanze, terrarium } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium)], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
+    const { dinge, streiche, flitzer, pflanze, terrarium, eimer } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer)], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
     if (lage && jetzt === da) return lage;
     da = jetzt;
     const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();
