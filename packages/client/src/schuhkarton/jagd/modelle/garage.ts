@@ -5,6 +5,7 @@
 import { Matrix4, type Bone } from 'three';
 
 import { MOEBEL, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { AUSSENWAND, GARAGE, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -41,7 +42,8 @@ function huelle(h: Haus): void {
   const a = { ...h.garten, fest: h.garten.oben };
   fassade(a, lage(G.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE);
   fassade(a, lage(G.x0 - D, 0, SUED), G.x1 - G.x0 + 2 * D);
-  fassade(a, lage(G.x1 + D, 0, SUED, R), SUED - HAUSKANTE);
+  // Im Osten ist das große Rolltor (rolltor.ts). Draußen zählt die Höhe von der Wiese an.
+  fassade(a, lage(G.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - ROLLTOR.z1, b: SUED - ROLLTOR.z0, unten: 0, oben: ROLLTOR.oben - GARAGENTIEFE, art: 'rolltor' }]);
   fassadenschmuck(h);
   raender(h);
   oeffnungen(h);
@@ -186,8 +188,8 @@ function schmuck(h: Haus, ecken: number): void {
     k.zug(kreis(0.85, 22), '#ff9ed2', 13, 0.02, true); k.zug(kreis(1, 28).map(([x, y]): P2 => [x * 1.7, y * 0.38 + x * 0.5]).filter(([x, y]) => y < x * 0.294 + 0.05 || Math.abs(x) > 0.9), NEON, 11, 0.03);
     for (const [x, y] of [[-1.7, 0.9], [1.6, -1.1], [-1.2, -1.2]] as const) { k.zug([[x - 0.16, y], [x + 0.16, y]], '#ffe9a8', 8, 0.02); k.zug([[x, y - 0.16], [x, y + 0.16]], '#ffe9a8', 8, 0.02); }
   });
-  // Ostwand über der Werkbank: die Lochwand mit Werkzeug, daneben die Umrisse von allem, was fehlt.
-  an(G.x1 - 0.02, 7.2, 55.4, -R, () => {
+  // Ostwand über der Werkbank, neben dem Rolltor: die Lochwand mit Werkzeug, daneben die Umrisse von allem, was fehlt.
+  an(G.x1 - 0.02, 7.2, 58.5, -R, () => {
     k.bei(lage(0, -1.7, 0.08), () => k.brett(7, 3.4, 0.16, { ...HOLZ, farbe: '#c9a878', linie: 1.5 }));
     k.bei(lage(0, 0, 0.165), () => {
       for (let i = 0; i < 11; i++) for (let j = 0; j < 5; j++) k.blatt(kasten(0.07, 0.07).map(([x, y]): P2 => [x + (i - 5) * 0.62, y + (j - 2) * 0.62]), { farbe: '#7a5f3e' });

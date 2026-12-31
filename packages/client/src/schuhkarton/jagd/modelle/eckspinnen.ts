@@ -13,10 +13,11 @@ import { kreis, type Haus } from './formen';
 import { RAUM } from './zimmer';
 
 type P3 = readonly [number, number, number];
-/** In welcher Ecke: `x` und `z` sagen, an welchem Ende des Zimmers. `oben`: So hoch sitzt die Spitze des Netzes, gleich unter der Deckenkante. */
-interface Platz { raum: Raum; x: 0 | 1; z: 0 | 1; oben: number; fell: string; bauch: string }
+/** In welcher Ecke: `x` und `z` sagen, an welchem Ende des Zimmers. `oben`: So hoch sitzt die Spitze des Netzes, gleich unter der Deckenkante. `vor`: So weit vor der Ecke hängt sie, wo für VOR kein Platz ist. */
+interface Platz { raum: Raum; x: 0 | 1; z: 0 | 1; oben: number; vor?: number; fell: string; bauch: string }
 const PLAETZE: readonly Platz[] = [
-  { raum: 'garage', x: 1, z: 0, oben: 12.1, fell: '#a9e0c6', bauch: '#d8f3e4' }, { raum: 'garage', x: 0, z: 1, oben: 12.1, fell: '#f3c3a9', bauch: '#fbe4d6' },
+  // In den beiden anderen Ecken der Garage ist kein Platz: Dort sind der Kasten vom Rolltor und das Steigrohr. Die zweite wohnt unter dem Brett mit dem Papierflugzeug, neben seiner Strebe.
+  { raum: 'garage', x: 0, z: 0, oben: 12.1, fell: '#a9e0c6', bauch: '#d8f3e4' }, { raum: 'garage', x: 0, z: 1, oben: 10.1, vor: 0.85, fell: '#f3c3a9', bauch: '#fbe4d6' },
   { raum: 'schlafzimmer', x: 0, z: 0, oben: 10.9, fell: '#f0dd9a', bauch: '#fbf2cf' }, { raum: 'schlafzimmer', x: 1, z: 1, oben: 10.9, fell: '#d4c3f2', bauch: '#ece3fb' },
   { raum: 'flur', x: 1, z: 0, oben: 10.9, fell: '#a9d8e6', bauch: '#dbf0f6' },
   { raum: 'wohnzimmer', x: 0, z: 1, oben: 10.9, fell: '#f3b9c4', bauch: '#fbe0e5' }, { raum: 'wohnzimmer', x: 1, z: 0, oben: 10.9, fell: '#f0dd9a', bauch: '#fbf2cf' },
@@ -69,7 +70,7 @@ export class Eckspinnen {
       const bone = k.gelenk(`eckspinne-${i}`), faden = k.gelenk(`eckfaden-${i}`);
       k.an(bone, () => k.stueck(() => spinne(k, platz)));
       k.an(faden, () => k.linie([0, 0, 0], [0, -1, 0], 1.6, '#f6f3fa'));
-      return { platz, bone, faden, x: ex + sx * VOR, z: ez + sz * VOR, gier: Math.atan2(sx, sz), nick: 0.2, versatz: i * 6.1 };
+      return { platz, bone, faden, x: ex + sx * (platz.vor ?? VOR), z: ez + sz * (platz.vor ?? VOR), gier: Math.atan2(sx, sz), nick: 0.2, versatz: i * 6.1 };
     });
     this.stelle(0, 0, 1, []);
   }

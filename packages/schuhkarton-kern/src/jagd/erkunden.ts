@@ -9,7 +9,7 @@
  * Schreibt: durchgaenge (entdeckt), werkzeuge. Meldet: entdeckt, werkzeugGesehen, werkzeug.
  * Ausgelost wird in start(), nach durchgang.ts: für jeden Ausgang, der geht, sein Werkzeug an eine Ablage in einem anderen Zimmer.
  */
-import { ABLAGEN, AUSGAENGE, GRABUNG, WERKZEUG_FUER, freieSicht, raumBei } from './arena.js';
+import { ABLAGEN, AUSGAENGE, FLIEGERWEG, GRABUNG, WERKZEUG_FUER, freieSicht, raumBei } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { ausgangZu } from './tun.js';
 import { imStadt } from './stadt.js';
@@ -36,7 +36,8 @@ export const erkunden: RegelteilFabrik = () => ({
     const beiMir = (p: Punkt, nah: number): Mensch | undefined => da.find((f) => !imStadt(f.y) && weit(f, p) <= nah);
     /** Nehmen kann es nur, wer davor steht, und zwar auf derselben Höhe: Was oben auf dem Tisch liegt, bekommt man von unten nicht. */
     const greift = (p: Punkt3): Mensch | undefined => da.find((f) => !wirdGefuehrt(f) && weit(f, p) <= ERKUNDEN.greifen && Math.abs(f.y - p.y) < MENSCH.hoehe && freieSicht(f, p));
-    for (const d of AUSGAENGE) {
+    // Den Käfig mit der Hakenkanone findet man genauso, gelost wird er nie (flieger.ts).
+    for (const d of [...AUSGAENGE, FLIEGERWEG]) {
       const s = durchgaenge[d.nr]!, f = s.entdeckt ? undefined : da.find((e) => untenDrin(e.y) === untenDrin(d.a.y) && !imStadt(e.y) && weit(e, d.a) <= ERKUNDEN.ausgang);
       if (!f) continue;
       s.entdeckt = true;

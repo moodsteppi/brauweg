@@ -2,7 +2,7 @@
  * Feste Sichten für die Tests der Anzeige und für die Probeseite. Grundlage ist immer eine echte Runde; geändert wird nur, was das
  * Bild zeigen soll. So bleibt jedes Feld vorhanden, das die Sicht wirklich hat.
  */
-import { ABLAGEN, DURCHGAENGE, imKarton, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STARTPLAETZE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, AUSGAENGE, DURCHGAENGE, imKarton, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STARTPLAETZE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Ausgangfarbe, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -25,7 +25,7 @@ export function frischeSicht(rolle: 'mensch' | 'alien', menschen = 3, namen: rea
   // Jede Runde beginnt damit, dass das Alien fort ist; die Bilder zeigen das, wo es dazugehört.
   s.alien.pflicht = null;
   // Vom Haus hat noch keiner etwas gesehen: Was man auf einem Bild kennt, sagt das Bild.
-  if (rolle === 'mensch') { s.werkzeuge = []; for (const d of s.durchgaenge) if (DURCHGAENGE[d.nr]!.hinaus) Object.assign(d, { zustand: 'unbekannt', farbe: null }); }
+  if (rolle === 'mensch') { s.werkzeuge = []; for (const { nr } of AUSGAENGE) Object.assign(s.durchgaenge[nr]!, { zustand: 'unbekannt', farbe: null }); }
   return s;
 }
 
@@ -60,7 +60,7 @@ export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: KnackArt): void 
 const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!.nr;
 export const alleSchluessel = (s: Sicht): void => { s.schluessel.da = s.schluessel.noetig; };
 /** Die Farbe, die ein Ausgang auf diesen Bildern hat. */
-const farbeVon = (art: DurchgangArt): Ausgangfarbe | null => { const i = DURCHGAENGE.filter((d) => d.hinaus).findIndex((d) => d.art === art); return art === 'grabung' ? 3 : i < 0 ? null : (i % 3) as Ausgangfarbe; };
+const farbeVon = (art: DurchgangArt): Ausgangfarbe | null => { const i = AUSGAENGE.findIndex((d) => d.art === art); return art === 'grabung' ? 3 : i < 0 ? null : (i % 3) as Ausgangfarbe; };
 /** Vor diesen Durchgang, auf der Seite, von der es hinausgeht. */
 export function vor(s: Sicht, art: DurchgangArt, zustand: DurchgangZustand, fortschritt = 0): void {
   const d = DURCHGAENGE.find((x) => x.art === art)!;
@@ -80,7 +80,7 @@ export function werkzeug(s: Sicht, fuer: AusgangArt, liegtAuf: number | null = n
 }
 /** Was die Menschen über die Ausgänge wissen: Diese drei gehen auf, die anderen sind vernagelt. */
 export function kenntAusgaenge(s: Sicht, ...moeglich: AusgangArt[]): void {
-  for (const d of DURCHGAENGE) if (d.hinaus) Object.assign(s.durchgaenge[d.nr]!, moeglich.some((a) => a === d.art) ? { zustand: 'verriegelt', farbe: farbeVon(d.art) } : { zustand: 'zu', farbe: null });
+  for (const d of AUSGAENGE) Object.assign(s.durchgaenge[d.nr]!, moeglich.some((a) => a === d.art) ? { zustand: 'verriegelt', farbe: farbeVon(d.art) } : { zustand: 'zu', farbe: null });
 }
 /** Das Werkzeug sitzt schon an diesem Ausgang. */
 export const steckt = (s: Sicht, art: AusgangArt): void => { s.durchgaenge.find((d) => DURCHGAENGE[d.nr]!.art === art)!.drin = true; };

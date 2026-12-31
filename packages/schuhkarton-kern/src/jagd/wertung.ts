@@ -14,6 +14,7 @@
  * höchstens einmal und jede Person bekommt höchstens eine; hat niemand etwas dafür getan, gibt es sie in dieser Runde nicht.
  */
 import { DURCHGAENGE, imKarton } from './arena.js';
+import { DARUEBER } from './fliegerlage.js';
 import { siehtStelle } from './sicht.js';
 import { imGarten } from './welt.js';
 import type { Aktion, Ereignis, Kontext, Mensch, MenschId, RegelteilFabrik, Teilsicht, Welt } from './typen.js';
@@ -41,6 +42,7 @@ export const TITEL = {
   schnellsterAusbruch: { de: 'Schnellster Ausbruch', en: 'Fastest breakout' },
   bestesVersteck: { de: 'Bestes Versteck', en: 'Best hiding spot' },
   laengsteUngefangen: { de: 'Längste Zeit ungefangen', en: 'Longest time uncaught' },
+  flugkapitaen: { de: 'Flugkapitän', en: 'Flight captain' },
   meisteFaenge: { de: 'Meiste Fänge', en: 'Most catches' },
   schnellsterFang: { de: 'Schnellster Fang', en: 'Fastest catch' },
 } as const;
@@ -50,7 +52,7 @@ export interface Auszeichnung {
   art: AuszeichnungArt;
   sitz: number;
   titel: { de: string; en: string };
-  /** Die Zahl dahinter: Anzahl, Meter (Abstand der Hand bei der Flucht) oder Sekunden (geknackt, versteckt, ungefangen, im Schuhkarton; vom Griff bis dort hinein). */
+  /** Die Zahl dahinter: Anzahl, Meter (Abstand der Hand bei der Flucht) oder Sekunden (geknackt, versteckt, ungefangen, im Schuhkarton, geflogen; vom Griff bis dort hinein). */
   wert: number;
 }
 
@@ -69,6 +71,9 @@ interface Zaehler {
   /** So nah kam die Hand auf dem Weg durch den letzten Ausgang und den Garten. */
   handNah: number;
   flucht: number | null;
+  /** So lange war er im Papierflugzeug in der Luft, und so lange, wenn er damit entkam. */
+  geflogen: number;
+  davon: number | null;
 }
 interface AlienZaehler { faenge: number; schnellster: number | null }
 
@@ -78,6 +83,8 @@ function fuerMenschen(welt: Welt, zaehler: ReadonlyMap<MenschId, Zaehler>): Ausz
   const abEins = (w: number): number | null => (w > 0 ? w : null);
   const wertung: [AuszeichnungArt, (z: Zaehler) => number | null][] = [
     ['tueroeffner', (z) => abEins(z.geknackt)],
+    // Zuerst: Schwerer kommt niemand hinaus.
+    ['flugkapitaen', (z) => z.davon],
     ['knappsteFlucht', (z) => z.flucht],
     ['schnellsterAusbruch', (z) => z.ausbruch],
     ['bestesVersteck', (z) => abEins(z.versteckt)],
@@ -147,6 +154,7 @@ export const wertung: RegelteilFabrik = () => {
         // Weiter weg war es keine knappe Flucht.
         const z = zaehler.get(e.mensch)!;
         if (z.handNah <= ALIEN.knapp) z.flucht = z.handNah;
+        if (e.tor === DARUEBER) z.davon = z.geflogen;
         break;
       }
     }
@@ -161,8 +169,9 @@ export const wertung: RegelteilFabrik = () => {
         z.laengste = Math.max(z.laengste, z.ungefangen += dt);
       }
       if (f.zustand === 'knackt') z.geknackt += dt;
+      if (f.zustand === 'fliegt') z.geflogen += dt; else z.geflogen = 0;
       if (f.verdeckt && !imKarton(f) && !f.gang && welt.aliens.some((alien) => siehtStelle({ alien, pannen: welt.pannen }, f))) z.versteckt += dt;
-      z.handNah = (f.gang && DURCHGAENGE[f.gang.nr]!.hinaus) || imGarten(f) ? Math.min(z.handNah, ...welt.aliens.map(({ hand }) => Math.hypot(hand.x - f.x, hand.z - f.z))) : Infinity;
+      z.handNah = (f.gang && DURCHGAENGE[f.gang.nr]!.hinaus) || imGarten(f) ? Math.min(z.handNah, ...welt.aliens.map(({ hand }) => Math.hypot(hand.x - f.x, hand.z - f.z, f.luftweg ? f.y : 0))) : Infinity;
     }
   }
 
@@ -170,7 +179,7 @@ export const wertung: RegelteilFabrik = () => {
     name: 'wertung',
     start(k: Kontext): void {
       aliens = k.welt.aliens.map(() => ({ faenge: 0, schnellster: null }));
-      for (const f of k.welt.menschen) zaehler.set(f.id, { drin: 0, ausbruch: null, geknackt: 0, versteckt: 0, ungefangen: 0, laengste: 0, handNah: Infinity, flucht: null });
+      for (const f of k.welt.menschen) zaehler.set(f.id, { drin: 0, ausbruch: null, geknackt: 0, versteckt: 0, ungefangen: 0, laengste: 0, handNah: Infinity, flucht: null, geflogen: 0, davon: null });
     },
     schritt(k: Kontext, dt: number): void {
       // Erst die Ereignisse: Wer in diesem Takt durchs Tor lief, dessen letzter Abstand zur Hand steht noch vom Takt davor.

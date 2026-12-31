@@ -1,5 +1,5 @@
 /**
- * Was nur in den Fluchtfilmen vorkommt: die Maus, die Wildgänse, die Pusteblume, der Kleiderbügel an der Leine, das Papierboot, das Stück Seife. Wann was wo ist, sagt ablauf.ts.
+ * Was nur in den Fluchtfilmen vorkommt: die Maus, die Wildgänse, die Pusteblume, der Kleiderbügel an der Leine, das Papierboot, das Stück Seife, das Vogelnest mit den Küken. Wann was wo ist, sagt ablauf.ts.
  * Alles hängt an einem Skelett und kostet drei Zeichenaufrufe, aber nur, solange ein Film läuft; was gerade nicht gebraucht wird, malt die Grafikkarte nicht.
  */
 import type { Bone } from 'three';
@@ -10,8 +10,9 @@ import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import type { Bauart } from '../../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, type P2 } from '../../../modelle/stil-haus';
 import { HOLZ, kreis, type Zufall } from '../formen';
+import { bauePapierflieger } from '../papierflieger';
 import { bodenhoehe } from '../umgebung';
-import { GRASFELD, leineBei, MENGE, type Requisit, type Teil } from './ablauf';
+import { GRASFELD, leineBei, MENGE, NEST, type Requisit, type Teil } from './ablauf';
 
 type P3 = [number, number, number];
 export interface Requisiten {
@@ -69,6 +70,50 @@ function gans(k: Bastler, leib: Bone, fluegel: readonly Bone[], spitzen: readonl
     k.an(fluegel[i]!, () => k.bei(liegt, () => { beide(k, seite(innen), papp(GRAU, 1.2)); k.zug(seite([[0.1, -0.2], [1.2, -0.16]]).slice(0, 2), GRAUHELL, 2.4, -0.012); for (const x of [0.35, 0.7, 1.05]) k.zug([[s * x, -0.36], [s * x, -0.05]], '#6b605a', 1.2, 0.01); }));
     k.an(spitzen[i]!, () => k.bei(liegt, () => beide(k, seite(aussen), papp('#6b605a', 1.2))));
   });
+}
+
+const KUEKENFELL = ['#f2d98a', '#f3c7a0', '#e9e2c8'] as const;
+/** Ein Küken, fast so groß wie ein Mensch: ein Ball aus Flaum mit viel zu großen Augen. Vorn ist +z. `ei`: Es trägt noch die halbe Schale auf dem Kopf. */
+function kueken(k: Bastler, leib: Bone, kopf: Bone, schnabel: Bone, farbe: string, ei: boolean, n: number): void {
+  const fell: Anstrich = { farbe, muster: 'flausch', linie: 1.4 };
+  k.an(leib, () => {
+    k.bei(lage(0, 0.46, 0), () => k.kugel(0.54, n + 2, fell, 0.5));
+    k.bei(lage(0, 0.4, 0.09), () => k.kugel(0.47, n, { farbe: '#fff6dc', muster: 'flausch', linie: 0 }, 0.42));
+    for (const s of [-1, 1]) k.bei(lage(s * 0.5, 0.62, 0, s * R, 0.35), () => beide(k, [[-0.2, 0.1], [-0.16, -0.24], [-0.02, -0.36], [0.16, -0.22], [0.2, 0.1]], { ...fell, linie: 1.2 }));
+    k.bei(lage(0, 0.42, -0.5, Math.PI, -0.5), () => beide(k, [[-0.12, 0], [0.12, 0], [0.09, 0.24], [0, 0.3], [-0.09, 0.24]], fell));
+  });
+  k.an(kopf, () => {
+    k.bei(lage(0, 0.26, 0.04), () => k.kugel(0.4, n + 2, fell, 0.37));
+    for (const s of [-1, 1]) k.bei(lage(s * 0.17, 0.33, 0.32, s * 0.36), () => {
+      k.kugel(0.15, n, { farbe: '#ffffff', linie: 1.1, licht: [0.12, 0.5] }, 0.165);
+      k.bei(lage(-s * 0.02, 0, 0.146), () => { k.blatt(kreis(0.098, 12), { farbe: FARBE.tinte }); k.blatt(kreis(0.034, 7).map(([x, y]): P2 => [x + 0.034, y + 0.042]), { farbe: '#ffffff', licht: [0.4, 0.9] }, [], 0.004); });
+    });
+    // Der Oberschnabel und dahinter der rote Schlund, den man sieht, wenn es den Schnabel aufreißt.
+    k.bei(lage(0, 0.19, 0.38, 0, R - 0.1), () => k.drehkoerper([[0.13, 0], [0.1, 0.12], [0.035, 0.27], [0, 0.29]], 7, papp(FARBE.terrakotta, 1.1)));
+    k.bei(lage(0, 0.14, 0.405), () => k.blatt(kreis(0.1, 9), { farbe: '#a63f45' }));
+    if (ei) { const zack = Array.from({ length: 14 }, (_, i): P3 => { const w = -(i / 14) * RUND, y = i % 2 ? 0.46 : 0.57; return [Math.cos(w) * 0.405, y, Math.sin(w) * 0.405 + 0.04]; }), ring = (r: number, y: number): P3[] => zack.map((_, i) => { const w = -(i / 14) * RUND; return [Math.cos(w) * r, y, Math.sin(w) * r + 0.04]; }); k.haut([zack, ring(0.36, 0.68), ring(0.2, 0.8), ring(0, 0.84)], { farbe: '#cfe3df', muster: 'papier', linie: 1.4 }, 0.6); }
+    else for (const [x, w] of [[-0.06, 0.4], [0.02, -0.1], [0.08, -0.5]] as const) k.schlauch([[x, 0.6, 0.02], [x - w * 0.12, 0.74, 0], [x - w * 0.34, 0.84, -0.03]], (t) => 0.026 - t * 0.016, 4, { ...fell, linie: 0.9 });
+  });
+  k.an(schnabel, () => k.bei(lage(0, 0, 0, 0, R + 0.06), () => k.drehkoerper([[0.1, 0], [0.075, 0.11], [0.02, 0.2], [0, 0.21]], 7, papp(FARBE.terrakotta, 1))));
+}
+/** Das Nest auf seinem Stamm. Es steht am Boden, vorn ist +z; der Boden des Nests liegt in NEST.y Höhe. */
+function nest(k: Bastler, z: Zufall, fein: boolean): void {
+  const n = fein ? 12 : 9, rinde: Anstrich = papp('#8b6d50', 1.4), y = NEST.y;
+  k.drehkoerper([[2.1, -0.3], [1.5, 0.35], [1.2, 1.7], [1.12, y - 1.5], [1.5, y - 0.6]], n, rinde, 0.7);
+  for (let i = 0; i < 5; i++) { const w = i * 1.27; k.linie([Math.cos(w) * 1.34, 0.9, Math.sin(w) * 1.34], [Math.cos(w + 0.12) * 1.16, y - 1.6 - (i % 3) * 0.5, Math.sin(w + 0.12) * 1.16], 1.4); }
+  // Ein Aststumpf und ein Zweig, der noch grünt.
+  k.schlauch([[-0.9, 2.5, 0.3], [-1.7, 2.9, 0.5], [-2.2, 3.4, 0.55]], (t) => 0.32 - t * 0.08, 6, rinde);
+  k.schlauch([[0.9, 3, 0.4], [2, 3.3, 0.9], [2.9, 3.9, 1.1]], (t) => 0.18 - t * 0.11, 5, rinde);
+  for (let i = 0; i < 6; i++) k.bei(lage(2 + i * 0.18, 3.35 + i * 0.11, 0.9 + (i % 2 ? 0.16 : -0.1), i * 1.9, -0.7), () => beide(k, [[0, 0], [0.15, 0.2], [0.11, 0.44], [0, 0.56], [-0.11, 0.44], [-0.15, 0.2]], papp(i % 2 ? '#7fae66' : '#9dc06a', 1)));
+  k.drehkoerper([[1.3, y - 0.75], [2.55, y - 0.35], [3.05, y + 0.3], [2.85, y + 0.68], [2.5, y + 0.52], [2.1, y + 0.08], [0, y]], n + 4, papp('#a17d55', 1.2), -1);
+  // Zweige, kreuz und quer um den Rand geflochten.
+  const holz = ['#7d5f43', '#b08d61', '#93714d', '#c7a877'] as const;
+  for (let i = 0; i < (fein ? 46 : 26); i++) {
+    const w = i * 2.4, lang = 0.45 + z() * 0.4, r = 2.72 + z() * 0.3, h = y - 0.2 + z() * 0.85, quer = (z() - 0.5) * 0.5, p = (u: number, d: number, s: number): P3 => [Math.cos(w + u * lang) * (r + d), h + s, Math.sin(w + u * lang) * (r + d)];
+    k.schlauch([p(-1, 0.22, -quer), p(0, 0.06, 0), p(1, 0.26, quer)], 0.05 + z() * 0.035, 4, papp(holz[i % 4]!, 0.8));
+  }
+  // Drinnen ist es weich: Federn, und die andere Hälfte der Eierschale.
+  for (let i = 0; i < (fein ? 16 : 9); i++) { const w = i * 2.4, r = 0.4 + 1.6 * Math.sqrt((i + 0.5) / 16); k.bei(lage(Math.cos(w) * r, y + 0.05 + i * 0.004, Math.sin(w) * r, z() * RUND, -R + 0.12 + z() * 0.15), () => beide(k, [[0, -0.3], [0.1, -0.1], [0.12, 0.12], [0, 0.34], [-0.12, 0.12], [-0.1, -0.1]], papp(i % 3 ? '#fffdf6' : '#dfe3dd', 0.8))); }
 }
 
 // ---------------------------------------------------------------- Pflanzen
@@ -221,6 +266,8 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
   for (let i = 0; i < MENGE.samen; i++) eines(`samen${i}`, () => samen(k, fein ? 12 : 8, 1.4));
   eines('pusteblume', () => pusteblume(k, fein));
   eines('buegel', () => buegel(k)); eines('leine', () => leine(k, fein)); eines('gully', () => gully(k, fein)); eines('deckel', () => deckel(k, fein));
+  eines('flieger', () => bauePapierflieger(k)); eines('nest', () => nest(k, wuerfel(815), fein));
+  const kueken3 = Array.from({ length: MENGE.kueken }, (_, i) => { const g = neu(`kueken${i}`, 3) as [Bone, Bone, Bone]; k.stueck(() => kueken(k, ...g, KUEKENFELL[i]!, i === 2, n)); return g; });
   eines('boot', () => papierboot(k, fein)); eines('seife', () => seife(k, fein)); for (let i = 0; i < MENGE.blase; i++) eines(`blase${i}`, () => blase(k, n)); eines('schwall', () => schwall(k)); eines('schaufel', () => schaufel(k)); eines('laub', () => laubhaufen(k, z, fein));
   for (let i = 0; i < MENGE.huegel; i++) eines(`huegel${i}`, () => huegel(k, z, fein ? 9 : 7));
   // Das hohe Gras: je Fleck ein Gelenk, damit es sich neigen kann.
@@ -271,6 +318,15 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
           g[1 + j]!.matrix.copy(g[0].matrix).multiply(lage(seite * 0.3, 0.16, 0.1, 0, 0, seite * schlag));
           g[3 + j]!.matrix.copy(g[1 + j]!.matrix).multiply(m.copy(lage(seite * 1.24, 0, 0, 0, 0, seite * nach)));
         });
+      });
+      kueken3.forEach(([rumpf, kopf, schnabel], i) => {
+        const p = b.teile[`kueken${i}`], f = b.teile.flieger;
+        if (!p || !f) return;
+        // Der Kopf folgt dem Flugzeug, sobald es über sie weg ist; liegt es im Nest, reißen alle den Schnabel auf.
+        const dx = f.x - p.x, dz = f.z - p.z, weit = Math.hypot(dx, dz), roh = Math.atan2(dx, dz) - (p.gier ?? 0), w = Math.atan2(Math.sin(roh), Math.cos(roh)), da = f.y - p.y < 1.4 && Math.abs(w) < R;
+        const seit = Math.abs(w) < 1.2 ? w : Math.sign(w) * 1.2 * ((Math.PI - Math.abs(w)) / (Math.PI - 1.2)), hoch = da ? 0.12 : 0.34, auf = da ? 0.12 + Math.max(0, Math.sin(t * 13 + i * 2.1)) * 0.7 : 0.05;
+        kopf.matrix.copy(rumpf.matrix).multiply(lage(0, 0.82, 0.05, seit, -hoch, Math.sin(t * 2.3 + i * 1.7) * 0.12));
+        schnabel.matrix.copy(kopf.matrix).multiply(lage(0, 0.1, 0.36, 0, auf));
       });
       if (b.teile.gras) for (const f of felder) neige(f, t, b.streift ?? []);
       fertig.verstecke(weg);

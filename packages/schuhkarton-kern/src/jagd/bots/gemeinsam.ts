@@ -5,7 +5,7 @@
  *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
  *   damit an, bevor jemand spielt; wer es früher braucht, rechnet den Rest am Stück (netz). Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FEST, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
+import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FEST, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, STEIGWEG, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
 import { BADTEILE } from '../badmoebel.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
@@ -185,7 +185,8 @@ function* baueNetz(): Generator<void, Netz> {
   }
   for (const d of DURCHGAENGE) {
     // Nach Tropfstadt will kein Bot. Gerät er hinein, führt ihn stadtnetz.ts wieder heraus.
-    if (d.hinaus || STADTWEG.has(d.art)) continue;
+    // Unter die Decke will kein Bot: Dort sitzt er sicher, und die Runde steht. Wer fliegt, geht am Seil hinauf (bots/flieger.ts).
+    if (d.hinaus || STADTWEG.has(d.art) || d === STEIGWEG) continue;
     // Ein Loch hat keinen Knoten in der Mitte: hinein geht es vom Rand, und heraus kommt man daneben.
     const a = knotenBei(netz, d.a), b = knotenBei(netz, d.b, 1), kosten = gangDauer(d) + WEGE.gang;
     knoten[a]!.kanten.push({ nach: b, art: 'gang', kosten, gang: d.nr });

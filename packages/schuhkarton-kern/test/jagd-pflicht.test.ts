@@ -308,7 +308,7 @@ function gehe(r: Runde): Runde { stoere(r, 'kabel'); assert.ok(repariere(r, 'kab
 /** Bringt Leben ins Haus: Menschen laufen und hinterlassen Spuren, Riegel gehen auf, und jedes Ereignis kommt der Reihe nach. */
 function trubel(r: Runde): () => void {
   const { welt } = r, k = kontext(r), arten = Object.keys(EREIGNIS_FUER) as EreignisInhalt['art'][];
-  const eigene = new Set<string>(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende']);
+  const eigene = new Set<string>(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende']);
   let i = 0;
   return () => {
     i++;

@@ -168,6 +168,16 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   deckel_knarrt: -6.7,
   spuelung: -11.3,
   panne_wanne: -11.4,
+  haken_trifft: -7.9,
+  haken_daneben: -6.6,
+  seil_kracht: -8.9,
+  papier_hebt_ab: -20.7,
+  papier_knallt: -8.7,
+  papier_landet: -10.2,
+  schiff_startet: -13.2,
+  tor_reisst: -11.6,
+  brett_knarrt: -3.7,
+  flug_wind: -20.1,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

@@ -35,7 +35,7 @@ import { useLage, type Lage, type Spielquelle } from './lage';
 import { verbindePadtasten } from './padtasten';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
-import { brauchtTakt, brauchtTempo, hatKnopf } from './tun';
+import { brauchtTakt, brauchtTempo, hatKnopf, kannLoslassen, ziehtSofort } from './tun';
 import type { Uebungsziel } from './uebungslauf';
 import { Verlaengerungsrand } from './Verlaengerungsrand';
 import { Zeichen } from './Zeichen';
@@ -79,11 +79,15 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const [menue, setMenue] = useState(false), [karteGross, setKarteGross] = useState(false), [vibration, setVibration] = useState(vibrationAn);
   const mensch = lage?.mensch ?? null, alien = lage?.alien ?? null, ende = lage?.phase === 'ende', dabei = mensch !== null && mensch.drin && !ende;
 
+  /** Loslassen und im Steigrohr umkehren sind für die Regeln ein Sprung: kurz gedrückt und wieder hoch. */
+  const kurzSpringen = (): void => { fuehle('druck'); springen(true); springen(false); };
   const tun = (): void => {
     if (!mensch || !dabei) return;
     // Sitzt der Druck, spürt man es auch.
     if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'sitzt' : 'druck'); onZiehen(); return; }
+    if (ziehtSofort(mensch.tat.art)) { fuehle('halten'); onZiehen(); return; }
     if (brauchtTempo(mensch.tat.art)) { fuehle((quelle.gerappelt() ?? 1) < 1 ? 'halten' : 'druck'); onZiehen(); return; }
+    if (mensch.tat.art === 'umkehren') { kurzSpringen(); return; }
     if (mensch.tat.art === 'unterwegs') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
@@ -100,6 +104,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     springt.current = true;
     springen(true);
   };
+  const loslassen = (): void => { if (mensch && dabei && kannLoslassen(mensch.tat.art)) kurzSpringen(); };
   const jagt = alien !== null && !alien.weg && !ende;
   const uebersicht = (): void => { if (jagt) { fuehle('druck'); onUebersicht(!alien.uebersicht); } };
   const greifen = (): void => { if (!jagt) return; fuehle('halten'); if (alien.davor) onReparieren(alien.davor); else onGreifen(); };
@@ -117,7 +122,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   tasten.current = {
     tun: schaut ? () => schaue('naechster') : alien ? greifen : tun,
     springen: alien ? (an) => { if (an) schlag(); } : druck,
-    horchen, karte: schaut ? () => schaue('haus') : alien ? uebersicht : () => { if (dabei) karte(); },
+    horchen: mensch ? loslassen : horchen, karte: schaut ? () => schaue('haus') : alien ? uebersicht : () => { if (dabei) karte(); },
     zurueck: () => { if (!ende) setMenue((an) => !an); },
     ueberspringen: ueberspringt,
     schautZu: schaut !== null,
@@ -166,7 +171,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
           : hinweis && <Hinweiszeile hinweis={hinweis} />}
         {dabei && (mensch.versteckt || mensch.gedeckt) && <p className="skj-versteckt" data-halb={!mensch.versteckt || undefined} role="status"><Versteckbild />{t(mensch.versteckt ? 'schuhkarton.jagd.versteckt' : 'schuhkarton.jagd.gedeckt')}</p>}
         {klickrat && !zeigt && !schaut?.filmt && geraet === 'tasten' && <p className="skj-klickrat"><Symbol art="maus" />{t('schuhkarton.jagd.klickenUmsehen')}</p>}
-        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} gerappelt={quelle.gerappelt} onDruck={druck} />}
+        {dabei && !knackt && <MenschKnoepfe mensch={mensch} zug={quelle.zug} gerappelt={quelle.gerappelt} onDruck={druck} onLoslassen={loslassen} />}
         {fliegt && <Zuschauknoepfe lage={fliegt} onHaus={() => schaue('haus')} onFolgen={() => schaue('naechster')} />}
         {jagt && <AlienKnoepfe alien={alien} onGreifen={greifen} onSchlag={schlag} onHorchen={horchen} onUebersicht={uebersicht} />}
         {menue && <Menue rolle={lage.rolle} uebt={!!uebung} vibration={vibration} onVibration={setVibration} onZu={() => setMenue(false)} onVerlassen={onVerlassen} />}

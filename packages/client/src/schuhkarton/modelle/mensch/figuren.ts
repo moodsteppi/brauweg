@@ -13,14 +13,20 @@
  * unterscheiden sich allein in Farben und Kluft; was eine Kluft anzieht, steht in pinguine.ts. Von oben zählen die Glaskuppel, der weiße
  * Streifen über der roten Haube, die braune Lederkappe mit Brille, Flecken, Hörner und Ohren, der blaue Federbusch über dem Silber.
  *
+ * 13 ist ein Churro (churro.ts): eine lange, gerippte Teigstange auf kurzen Beinen, mit Knopfaugen auf zwei Beulen und dünnen Armen. Von oben
+ * zählt der ausgefranste achtzackige Stern seines Endes. Wo andere jubeln, tanzt er (tanz.ts).
+ *
  * Die Leitfarben auf Karte, Ringen und Pfeilen stehen in SKINFARBE (farben.ts).
  */
 import type { SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 export type FigurNummer = SkinId;
-export type Kopfschmuck = 'tolle' | 'knoten' | 'muetze' | 'suedwester' | 'locken' | 'pinguin' | 'dino' | 'kochmuetze';
+export type Kopfschmuck = 'tolle' | 'knoten' | 'muetze' | 'suedwester' | 'locken' | 'pinguin' | 'dino' | 'kochmuetze' | 'churro';
 /** Was ein Pinguin anhat (pinguine.ts). */
 export type Kluft = 'frack' | 'astronaut' | 'rennfahrer' | 'pilot' | 'kuh' | 'ritter';
+
+export interface Gesicht { abstand: number; augen: number; gross: number; nase: number; mund: number }
+export const GESICHT: Gesicht = { abstand: 0.36, augen: 0.06, gross: 1, nase: -0.12, mund: -0.5 };
 
 export interface Koerperbau {
   /** Höhe der Hüfte über der Sohle. */
@@ -43,6 +49,8 @@ export interface Koerperbau {
   armDicke: number;
   hand: number;
   kopf: readonly [number, number, number];
+  /** Wo Augen (Abstand, Höhe, Größe), Nase und Mund sitzen, in Kopfradien. Ohne Angabe wie bei einem Menschen (GESICHT). */
+  gesicht?: Gesicht;
   schmuck: Kopfschmuck;
   /** Nur bei Pinguinen. */
   kluft?: Kluft;
@@ -158,4 +166,15 @@ export const FIGUREN: Record<FigurNummer, Koerperbau> = {
   10: pinguin('pilot', { haar: '#3c4157', oben: '#3c4157', akzent: '#94502a' }),
   11: pinguin('kuh', { haut: '#fdfaf3', hautDunkel: '#f3a3b3', wange: '#f7a6bc', haar: '#4f4954', oben: '#fdfaf3', saum: '#fbdde0', hose: '#fdfaf3', schuh: '#8a808b', akzent: '#f0bf52' }),
   12: pinguin('ritter', { haar: '#2f3142', oben: '#2f3142', saum: '#9caecb', akzent: '#2a55d8' }),
+  13: {
+    bein: 0.205, huefte: 0.082, beinDicke: 0.034, schuh: [0.048, 0.038, 0.084],
+    rumpf: 0.58, profil: [[0, 0.116], [0.3, 0.111], [0.7, 0.111], [1, 0.115]], tiefe: 0.94, boden: 0.045,
+    hals: 0, schulter: 0.1, arm: 0.215, armDicke: 0.022, hand: 0.028,
+    kopf: [0.12, 0.112, 0.112], gesicht: { abstand: 0.92, augen: 0.2, gross: 1.05, nase: -0.29, mund: -0.74 }, schmuck: 'churro',
+    farben: {
+      haut: '#f3dd96', hautDunkel: '#74431f', wange: '#dc9a47', haar: '#9c5a24',
+      oben: '#f3dd96', saum: '#dc9a47', hose: '#ecc27c', schuh: '#b5653a', akzent: '#d8915a',
+    },
+    schwung: 1.35, takt: 1.15,
+  },
 };

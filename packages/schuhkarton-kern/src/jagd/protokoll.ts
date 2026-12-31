@@ -35,9 +35,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 32 das Bad mit Wanne, Schwimmen und dem Weg durchs Klo, und unter der Wanne die Tropfstadt,
  * 33 der Garten mit hohem Gras, Büschen und Gängen durch dicke Hecken, in denen das Alien niemanden sieht, und wo jemand ausbricht, weiß es nur noch zwei Sekunden lang,
  * 34 die Pflanze auf der Fensterbank, die man gießt, und die Post in der Haustür,
- * 35 das Labyrinth unter dem Bett, und jeder Takt in der Hand ist anders lang; ein altes Gerät zeigte den Ring im falschen Augenblick.
+ * 35 das Labyrinth unter dem Bett, und jeder Takt in der Hand ist anders lang; ein altes Gerät zeigte den Ring im falschen Augenblick,
+ * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 ist für das Terrarium vergeben).
  */
-export const PROTOKOLL = 35;
+export const PROTOKOLL = 37;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

@@ -19,6 +19,7 @@ import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glasla
 import { haubenweite, Schaumhauben } from './modelle/schaumhaube';
 import type { Fuesse } from './laub';
 import { traegerVon } from './oberflaeche/aliens';
+import { legeSich, neueSchwebelage, schwebe, type Schwebelage } from './flieger/schweben';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
@@ -47,6 +48,10 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'sabotiert') return { name: HANDGRIFF[l.sabotage?.nr ?? DOMINO]!, tempo: l.sabotage?.t ?? 0 };
   // Losgelassen schaut er zu, was daraus wird, solange er dabei stehen bleibt.
   if (l.zustand === 'steht' && l.sabotage && l.sabotage.t < zeiten(l.sabotage.nr).ende) return { name: 'staunt', tempo: zeiten(l.sabotage.nr).trifft - l.sabotage.t };
+  // An der Hakenkanone drückt er ab wie am Laser, am Seil klettert er, und im Papierflugzeug sitzt er wie im Auto. `fliegt` heißt beim Modell, wen das Alien geschleudert hat.
+  if (l.zustand === 'zielt') return { name: 'zieht_ab', tempo: 0.5 };
+  if (l.zustand === 'hangelt') return { name: 'klettert', tempo: l.tempo };
+  if (l.zustand === 'fliegt') return { name: 'faehrt', tempo: l.tempo };
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   return { name: l.zustand, tempo: l.tempo };
 }
@@ -71,6 +76,8 @@ interface Figur {
   imAuto: boolean;
   /** Gerade auf den Sitz gehüpft oder von ihm herunter: von wo, wie lange das dauert und seit wann. In den Regeln ist sie sofort dort. */
   satz: { von: Vector3; dauer: number; seit: number } | null;
+  /** Sitzt im Papierflugzeug und liegt mit ihm in der Kurve. */
+  schwebt: Schwebelage | null;
 }
 /** Höchstens so weit (m) ist ein Satz ins Auto oder heraus, so lange (s) dauert er, und so hoch geht er. Fällt einer aus der Hand in den Schuhkarton, dauert es ein wenig länger. */
 const SATZ = { ab: 0.2, weit: 5, nah: 1.8, dauer: 0.28, faellt: 0.42, hoch: 0.42 } as const;
@@ -81,7 +88,7 @@ const ABPRALL = { weit: 0.75, dauer: 0.42 } as const;
 /** Rutscht sie schneller als so viele Meter je Sekunde, staubt es, alle so viele Sekunden ein Wölkchen. */
 const STAUBT = { ab: 1.1, takt: 0.045 } as const;
 /** Was bei einem Neuanfang vergessen ist. */
-const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity } as const;
+const VERGESSEN = { gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, schwebt: null } as const;
 const HIER: Punkt = { x: 0, z: 0 };
 /** So hoch (m) ist die Hüfte: Darum dreht sich, wer im Film durch die Luft wirbelt. */
 const HUEFTE = 0.55;
@@ -196,6 +203,7 @@ export class Figuren {
 
       if (f.gehalten && !inHand) { gruppe.scale.setScalar(1); gruppe.rotation.set(0, 0, 0); }
       f.gehalten = inHand;
+      if (inHand) f.schwebt = null;
       const imAuto = !inHand && sitz?.mensch === id;
       if (f.imAuto !== imAuto) {
         const weg = imAuto ? this.p.setFromMatrixPosition(sitz!.ort) : this.p.set(o.x, bildhoehe(o), o.z), weit = weg.distanceTo(gruppe.position);
@@ -213,7 +221,9 @@ export class Figuren {
         this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
         const weg = this.federe(f, dt);
         gruppe.position.set(o.x + weg.x, bildhoehe(o) + hoch, o.z + weg.z);
-        gruppe.rotation.y = o.winkel + f.dreh;
+        if (l.zustand === 'fliegt') schwebe((f.schwebt ??= neueSchwebelage(o.x, gruppe.position.y, o.z, o.winkel)), o.x, gruppe.position.y, o.z, o.winkel, dt);
+        else if (f.schwebt) { f.schwebt = null; gruppe.rotation.set(0, 0, 0); }
+        if (f.schwebt) legeSich(gruppe, f.schwebt); else gruppe.rotation.y = o.winkel + f.dreh;
         this.staube(f, l.zustand === 'geworfen' && l.amBoden && gruppe.visible ? l.tempo : 0, dt);
       }
       const springt = this.springe(f, dt);
@@ -235,7 +245,7 @@ export class Figuren {
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
-      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo });
+      if ((gruppe.visible || id === ich) && !inHand && !imAuto && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo });
     }
     this.hauben.fertig();
   }

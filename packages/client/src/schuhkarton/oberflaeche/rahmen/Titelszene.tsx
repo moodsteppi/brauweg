@@ -6,11 +6,11 @@ import { Fluchtschild, HAUSFARBE } from '../../jagd/oberflaeche/Kulisse';
 import { AlienArm, MenschG } from './Figuren';
 
 /** Dicker als in der Anleitung: Auf dem Handy ist das ganze Bild keine 350 Punkte breit. */
-const STRICH = { stroke: FARBE.tinte, strokeWidth: 5, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
-const FEIN = { ...STRICH, strokeWidth: 3.5 } as const;
+export const STRICH = { stroke: FARBE.tinte, strokeWidth: 5, strokeLinejoin: 'round', strokeLinecap: 'round' } as const;
+export const FEIN = { ...STRICH, strokeWidth: 3.5 } as const;
 
 /** Die Farben der Spielwelt, von Karte, Haus und Garage abgenommen. */
-const WELT = {
+export const WELT = {
   himmel: '#cfe3e6', fern: '#8fb98a', wiese: HAUSFARBE.wiese, halm: '#7fae66', weg: '#ead0a0', strasse: '#8d8792', wasser: '#a5d3e0', fels: '#a9b3b8', tanne: '#4b8a68', tanne2: '#3f7760', laub: '#83b05a', laub2: '#a5bf5c', stamm: '#8f5d3c',
   tor: '#5f9a58', knauf: '#e0a03a', bretter: '#d8b27c', fuge: '#a47d4c', zaun: '#f0dcb4',
 } as const;
@@ -18,6 +18,8 @@ const ZIMMER = {
   blau: '#6fa3b6', blau2: '#5d90a4', rosa: '#dfaa98', rosa2: '#cd9584', gruen: '#c0d6a0', gruen2: '#a6c386', gelb: '#f3dc9a', gelb2: '#e8bf5e', flausch: '#b3a0c4', dielen: '#d3a273', dielen2: '#b98454', hell: '#e6dfce', kachel: '#f1f3e8', kachel2: '#a5c7c1',
   grau: '#9d96ad', grau2: '#89829b', beton: '#b5b0be', beton2: '#8f889c',
 } as const;
+/** So weit nach vorn reichen Bad und Garage; hier steht ihre vordere Mauer. */
+export const VORN = 590;
 const LAMPEN = ['#7df0d2', FARBE.senf, '#ff9ed2'] as const;
 
 /* ------------------------------------------------ Landschaft */
@@ -78,9 +80,9 @@ export const Landschaft = ({ insel }: { insel?: boolean }): ReactNode => (
     {insel
       ? <Strasse oben="M36 312C76 272 134 250 210 246H560C640 246 712 256 762 284" unten="M772 318C712 286 640 274 560 274H210C140 278 84 298 32 350" mitte="M44 330C90 286 140 264 210 260M560 260C640 260 706 270 760 298" />
       : <Strasse oben="M-10 312C50 266 130 250 210 246H560C640 246 730 254 810 284" unten="M810 320C730 284 640 274 560 274H210C140 278 60 300 -10 352" mitte="M-10 332C54 284 138 264 210 260M560 260C640 260 730 270 810 302" />}
-    <Laterne x={630} y={316} s={1.12} />
-    <Bach ende={insel ? [588, 572] : [620, 620]} /><Laubbaum x={676} y={446} s={0.92} />
-    <path d="M34 430l8 -15m-1 21l15 -13M622 372l8 -15m-1 21l15 -13M300 508l8 -14m-1 20l14 -12M690 520l8 -14m-1 20l14 -12M30 500l8 -14m0 20l14 -12" fill="none" stroke={WELT.halm} strokeWidth="5" strokeLinecap="round" />
+    <Laterne x={608} y={312} s={0.84} />
+    <Bach ende={insel ? [588, 572] : [620, 620]} /><Laubbaum x={676} y={402} s={0.8} />
+    <path d="M150 330l8 -15m-1 21l15 -13M644 462l8 -14m-1 20l14 -12M678 530l8 -14m-1 20l14 -12M124 486l8 -14m0 20l14 -12" fill="none" stroke={WELT.halm} strokeWidth="5" strokeLinecap="round" />
     <Vogel x={690} y={76} s={0.9} /><Vogel x={736} y={104} s={0.55} />
   </>
 );
@@ -109,7 +111,7 @@ export const Schluessel = ({ x, y, s = 1, dreh = 0 }: { x: number; y: number; s?
     <path d="M0 9V43M0 40H12M0 30H9" stroke={FARBE.senf} strokeWidth="6.5" /><circle r="11" stroke={FARBE.senf} strokeWidth="7" />
   </g>
 );
-const Mauerkrone = ({ d, farbe }: { d: string; farbe: string }): ReactNode => (
+export const Mauerkrone = ({ d, farbe }: { d: string; farbe: string }): ReactNode => (
   <g fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={FARBE.tinte} strokeWidth="14" /><path d={d} stroke={farbe} strokeWidth="6.5" /></g>
 );
 /** Die Ränder der Mauern von oben: außen herum, quer zwischen den Zimmern und einmal längs. */
@@ -168,14 +170,14 @@ const Tisch = ({ x, y }: { x: number; y: number }): ReactNode => (
 /** Die Garage, vorn rechts angebaut: grauer Beton, Leuchtplanet an der Wand, mittendrin das runde Raumschiff. */
 export const Garage = (): ReactNode => (
   <>
-    <path d="M371 432H612L665 556V592H371Z" fill={WELT.bretter} {...STRICH} />
-    <path d="M371 432H612L665 556H371Z" fill={ZIMMER.grau} /><path d="M665 556L612 432L602 498L626 556Z" fill={ZIMMER.grau2} />
+    <path d={`M371 432H612L675 ${VORN}V${VORN + 36}H371Z`} fill={WELT.bretter} {...STRICH} />
+    <path d={`M371 432H612L675 ${VORN}H371Z`} fill={ZIMMER.grau} /><path d={`M675 ${VORN}L612 432L602 498L640 ${VORN}Z`} fill={ZIMMER.grau2} />
     <path d="M456 450h22m62 0h22M548 468h22M436 486h22m110 0h22" stroke={ZIMMER.grau2} strokeWidth="7" />
     <g fill="none" strokeLinecap="round"><circle cx="410" cy="464" r="11" stroke={LAMPEN[2]} strokeWidth="6" /><path d="M389 472Q412 472 431 456" stroke={LAMPEN[0]} strokeWidth="6" /></g>
-    <path d="M371 498H602L626 556H371Z" fill={ZIMMER.beton} {...FEIN} /><path d="M371 526H613M420 498L416 556M560 498L576 556" stroke={ZIMMER.beton2} strokeWidth="3" />
-    <Untertasse x={494} y={512} />
-    <Mauerkrone d="M371 432H612L665 556H371Z" farbe="#cfc8d8" />
-    <path d="M371 575H665" stroke={WELT.fuge} strokeWidth="3" /><path d="M371 566V592H665V566" fill="none" {...STRICH} />
+    <path d={`M371 498H602L640 ${VORN}H371Z`} fill={ZIMMER.beton} {...FEIN} /><path d={`M371 530H615M420 498L414 ${VORN}M560 498L582 ${VORN}`} stroke={ZIMMER.beton2} strokeWidth="3" />
+    <Untertasse x={497} y={528} s={1.08} />
+    <Mauerkrone d={`M371 432H612L675 ${VORN}H371Z`} farbe="#cfc8d8" />
+    <path d={`M371 ${VORN + 18}H675`} stroke={WELT.fuge} strokeWidth="3" /><path d={`M371 ${VORN + 10}V${VORN + 36}H675V${VORN + 10}`} fill="none" {...STRICH} />
   </>
 );
 const Untertasse = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
@@ -224,24 +226,24 @@ export const Zaun = ({ x, y, n }: { x: number; y: number; n: number }): ReactNod
   </g>
 );
 /** Das Gartentor mit dem Fluchtschild, Mitte unten bei (x, y). Der Pfeil zeigt nach links, dorthin, wo der Weg hinausführt. */
-export const Gartentor = ({ x, y }: { x: number; y: number }): ReactNode => (
-  <g transform={`translate(${x} ${y})`} fill={WELT.tor} {...STRICH} strokeWidth="4">
+export const Gartentor = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
+  <g transform={`translate(${x} ${y}) scale(${s})`} fill={WELT.tor} {...STRICH} strokeWidth="4">
     <path d="M-60 0V-92H-44V0ZM60 0V-92H44V0Z" /><path d="M-44 -86H44V-76H-44Z" />
     <circle cx="-52" cy="-100" r="13" fill={WELT.knauf} /><circle cx="52" cy="-100" r="13" fill={WELT.knauf} />
     <g transform="scale(-1 1)"><Fluchtschild x={0} y={-82} s={0.9} /></g>
   </g>
 );
-/** Der Weg vom Haus durchs Tor und links hinauf zur Straße. */
+/** Der Weg vorn am Haus entlang, durchs Tor und links hinauf zur Straße. */
 export const Weg = (): ReactNode => (
-  <path d="M206 476H252C256 520 254 552 236 574C190 598 96 592 62 536C40 490 74 440 62 392C56 356 62 330 76 312L106 294C94 330 92 356 100 388C112 440 88 486 108 518C132 546 200 552 206 476Z" fill={WELT.weg} {...FEIN} />
+  <path d="M694 570L654 561V540H170C130 540 112 520 112 488C112 452 118 420 106 388C94 354 92 330 106 294L76 312C60 340 50 370 46 400C42 440 30 470 36 500C44 546 96 574 170 580C340 588 560 586 694 582Z" fill={WELT.weg} {...FEIN} />
 );
 
 /** Der Rumpf hört am Saum auf, darunter kommen eigene Beine. */
 const RUMPF = 'sk-titel-rumpf';
-/** Einer im Lauf nach links, Füße bei (x, y). Die Figuren können nur stehen; hier laufen sie mit angezogenem Knie, sonst liest man die Flucht nicht. */
+/** Einer im Lauf nach links, Füße bei (x, y); die Striche hinter ihm folgen der Biegung des Wegs. Die Figuren können nur stehen; hier laufen sie mit angezogenem Knie, sonst liest man die Flucht nicht. */
 export const Renner = ({ x, y, s }: { x: number; y: number; s: number }): ReactNode => (
   <>
-    <path d={`M${x + 52 * s} ${y - 6}h22M${x + 48 * s} ${y - 22}h14`} stroke={FARBE.creme} strokeWidth="6" strokeLinecap="round" />
+    <path d={`M${x} ${y + 12}q5 12 15 18M${x + 17} ${y + 8}q4 9 11 14`} fill="none" stroke={FARBE.creme} strokeWidth="6" strokeLinecap="round" />
     <g transform={`translate(${x} ${y}) rotate(-9) scale(${s})`}>
         <path d="M8 -36L15 -19L34 -19M-8 -36L-25 -27L-24 -8" fill="none" stroke={FARBE.tinte} strokeWidth="16" strokeLinejoin="round" /><path d="M8 -36L15 -19L34 -19M-8 -36L-25 -27L-24 -8" fill="none" stroke="#3b4353" strokeWidth="10.5" strokeLinejoin="round" />
         <ellipse cx="38" cy="-20" rx="6" ry="10" fill={FARBE.creme} {...FEIN} /><ellipse cx="-28" cy="-4" rx="11" ry="6" fill={FARBE.creme} {...FEIN} />

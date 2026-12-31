@@ -3,7 +3,7 @@
  * und Tasten außer Laufen, Umsehen und der Hand gehören dorthin.
  */
 import { wirdGefuehrt } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import type { EreignisSicht, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { EreignisSicht, Punkt, Punkt3, Rolle } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Guete } from '../modelle/schnittstellen';
 import { alienEingabe, alienStick, type AlienZiele, type Zeiger } from './eingabe/alien';
@@ -13,6 +13,7 @@ import { Nachlauf } from './eingabe/nachlauf';
 import { beiSteuerung, holeSteuerung, type Steuerung } from './eingabe/steuerung';
 import { verbindeZusatz } from './eingabe/zusatz';
 import { zuschauEingabe } from './eingabe/zuschauer';
+import { fingerAlsStick, lenktImBild, stickAmGeraet } from './flieger/bedienung';
 import { verbindeGefuehl } from './gefuehl/anschluss';
 import { stickZuWelt } from './kamera';
 import type { Klangmelder } from './klang';
@@ -116,9 +117,11 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   let schaut = false;
   // Im Film gehört die Kamera dem Film. Wer dabei die Maus bewegt, soll danach nicht woandershin schauen als vorher.
   const zusatz = verbindeZusatz(flaeche, rolle, { drehen: (dx, dy) => { if (!szene.filmt) (schaut ? szene.zuschauer : szene.kameraMensch).drehe(dx, dy); }, haelt: (an) => (schaut ? szene.zuschauer : szene.kameraMensch).halte(an) }), { umsehen } = zusatz;
+  /** An der Hakenkanone und im Papierflugzeug lenkt man vom Bild aus, sonst läuft man, wohin die Kamera schaut. */
+  const alsWeg = (rechts: number, vor: number): Punkt => { const f = ablauf.vorhersage.stand; return f && lenktImBild(f) ? stickAmGeraet(f, rechts, vor) : stickZuWelt(rechts, vor, szene.kameraMensch.gier); };
   const mitStick = (): Griff => {
     const e = menschEingabe(flaeche, umsehen);
-    ablauf.richtung = () => { const r = e.richtung(), z = zusatz.richtung(); return stickZuWelt(r.rechts + z.rechts, r.vor + z.vor, szene.kameraMensch.gier); };
+    ablauf.richtung = () => { const r = e.richtung(), z = zusatz.richtung(); return alsWeg(r.rechts + z.rechts, r.vor + z.vor); };
     return { sperren: nichts, entsorgen: () => e.entsorgen() };
   };
   const demFingerNach = (): Griff => {
@@ -132,7 +135,12 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     ablauf.richtung = () => {
       const f = ablauf.vorhersage.stand, { rechts, vor } = e.richtung(), tasten = rechts !== 0 || vor !== 0;
       // In der Hand führt der Server. Wer danach wieder steht, läuft nicht dem Tipp von vorhin nach.
-      if (!f || wirdGefuehrt(f) || tasten) lauf.halt();
+      if (!f || wirdGefuehrt(f) || tasten || lenktImBild(f)) lauf.halt();
+      if (f && lenktImBild(f)) {
+        const kasten = flaeche.getBoundingClientRect(), z = finger ? fingerAlsStick({ x: finger.x - kasten.left, y: finger.y - kasten.top }, kasten.width, kasten.height) : { rechts: 0, vor: 0 };
+        szene.laufziel = null;
+        return tasten ? alsWeg(rechts, vor) : alsWeg(z.rechts, z.vor);
+      }
       const r = !f || wirdGefuehrt(f) ? { x: 0, z: 0 } : tasten ? stickZuWelt(rechts, vor, szene.kameraMensch.gier) : lauf.richtung(f, finger && szene.zeigtAuf(finger, f), e.langsam());
       szene.laufziel = lauf.ziel;
       return r;

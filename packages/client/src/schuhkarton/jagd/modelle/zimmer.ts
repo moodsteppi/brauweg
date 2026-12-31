@@ -9,6 +9,7 @@
 import { INNEN, KARTON, LACHEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, SCHNEE, STATIONEN, TUEREN, type Durchbruch } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADLOECHER, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
+import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -45,7 +46,7 @@ export const LOCHSTAUCHUNG = SCHNITT / LOCHOBEN;
 // ---------------------------------------------------------------- Mauern
 
 /** `garage`: durch die doppelte Mauer hinter der Küche; ihre Laibungen baut garage.ts. */
-interface Oeffnung { von: number; bis: number; unten: number; oben: number; art: 'tuer' | 'maus' | 'ausgang' | 'garten' | 'garage' }
+interface Oeffnung { von: number; bis: number; unten: number; oben: number; art: 'tuer' | 'maus' | 'ausgang' | 'garten' | 'garage' | 'rolltor' }
 const tuer = (t: Durchbruch): Oeffnung => ({ von: t.von, bis: t.bis, unten: 0, oben: TUERHOEHE, art: 'tuer' });
 const maus = (t: Durchbruch): Oeffnung => ({ von: t.von - LOCHRAND, bis: t.bis + LOCHRAND, unten: 0, oben: LOCHOBEN, art: 'maus' });
 const um = (mitte: number, breite: number, unten: number, oben: number): Oeffnung => ({ von: mitte - breite / 2, bis: mitte + breite / 2, unten, oben, art: 'ausgang' });
@@ -78,6 +79,8 @@ const OEFFNUNGEN: readonly (Oeffnung & { achse: 'x' | 'z'; bei: number })[] = [
   ...BADOEFFNUNGEN.map((o) => ({ ...o, achse: 'z' as const, bei: GARAGENMAUER })),
   // Das Fenster über der Bank mit den Blumentöpfen (fensterplatz.ts). Hinaus geht es dort nicht.
   { achse: 'x', bei: INNEN.x0, ...um(BLUMENFENSTER.z, BLUMENFENSTER.breite, BLUMENFENSTER.unten, BLUMENFENSTER.oben) },
+  // Das Rolltor nach draußen (rolltor.ts), in den Maßen der Garage.
+  { achse: 'x', bei: GARAGE.x1, von: ROLLTOR.z0, bis: ROLLTOR.z1, unten: ROLLTOR.unten, oben: ROLLTOR.oben, art: 'rolltor' },
 ];
 /** Wo man durch die Außenwand hinein- und hinausschaut: die Glastüren und die beiden Fenster. Gitter, Mauerloch und Rohr sind verstellt. */
 export const FENSTERGLAS: readonly Durchblick[] = OEFFNUNGEN.filter((o) => o.art === 'garten' || (o.art === 'ausgang' && o.unten > 0));
@@ -112,7 +115,7 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Raum, z: Zufall): 
     feld(a, ab, o.a, 0, hoch, tapete);
     // Die Leiste reicht bis an den Türrahmen, nicht dahinter; unter der Klappe zur Garage läuft sie durch.
     // Vor den anderen Öffnungen hört sie einen Fingerbreit früher auf: Dort steht ein Rahmen davor, und zwei Enden in einer Ebene flimmerten.
-    const luft = (art?: Loch['art']): number => (art === 'tuer' ? RAHMEN.breit : art && art !== 'maus' ? 0.02 : 0), vorn = luft(auf.find((e) => e.b === leisteAb)?.art), hinten = o.b > o.a ? luft(o.art) : 0, x0 = leisteAb + vorn, x1 = o.a - hinten, durch = o.art === 'garage' && o.unten > SCHNITT;
+    const luft = (art?: Loch['art']): number => (art === 'tuer' ? RAHMEN.breit : art && art !== 'maus' ? 0.02 : 0), vorn = luft(auf.find((e) => e.b === leisteAb)?.art), hinten = o.b > o.a ? luft(o.art) : 0, x0 = leisteAb + vorn, x1 = o.a - hinten, durch = o.art === 'rolltor' || (o.art === 'garage' && o.unten > SCHNITT);
     if (!durch) leisteAb = o.b;
     if (!durch && x1 - x0 > 0.05) k.an(fest, () => {
       k.bei(lage((x0 + x1) / 2, 0, 0.05), () => k.brett(x1 - x0, LEISTENHOEHE, 0.1, leiste));
@@ -216,7 +219,11 @@ export function fassade(a: Abteil, m: ReturnType<typeof lage>, l: number, auf: r
     }
     for (const x of [0, l]) senkrecht(a, x, 0, MAUER.hoehe, 0.02);
     // Bretterfugen.
-    k.an(a.wand, () => { for (const y of [2.6, 5.2, 7.8, 10.4]) k.linie([0, y, 0.01], [l, y, 0.01], 1); });
+    k.an(a.wand, () => { for (const y of [2.6, 5.2, 7.8, 10.4]) {
+      // Durch das Rolltor schaut man hindurch, davor hinge die Fuge in der Luft.
+      const tor = auf.find((o) => o.art === 'rolltor' && y > o.unten && y < o.oben);
+      for (const [von, bis] of tor ? [[0, tor.a], [tor.b, l]] as const : [[0, l]] as const) k.linie([von, y, 0.01], [bis, y, 0.01], 1);
+    } });
   });
 }
 /** Fassade zum Garten, dazu die Schnittfläche der Außenwand. */

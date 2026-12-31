@@ -13,6 +13,7 @@
 import { amHohenVorbei, dingFlaeche, freieSicht, imKarton, obersteFlaeche, untenDrin } from './arena.js';
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { unerreichbar } from './bewegung.js';
+import { ausserReichweite } from './fliegerlage.js';
 import { stosseFlitzer } from './flitzer.js';
 import { istWeg } from './sicht.js';
 import { LOECHER, lochBei, tunnelBei } from './tunnel.js';
@@ -38,7 +39,7 @@ function zertruemmere(welt: Welt, ort: Punkt3): number[] {
 
 /** Nicht im Karton, unter dem Boden, in einem Durchgang oder in der Hand. */
 export const laesstSichUmwerfen = (welt: Pick<Welt, 'zeit'>, f: Mensch): boolean =>
-  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && !ausserReichweite(f) && welt.zeit >= f.unangreifbarBis;
 
 /** Gerade unterwegs durch dieses Loch? Die ersten Durchgänge sind die Löcher. */
 const steckt = (f: Mensch, loch: number): boolean => f.gang?.nr === loch;

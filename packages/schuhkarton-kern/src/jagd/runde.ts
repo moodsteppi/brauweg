@@ -8,7 +8,7 @@
  * Selbst erledigt sie, was keinem Regelteil allein gehört: Uhr und Endspurt, die Bewegung, wer in den Garten ausbricht und wer durch ein Tor
  * entkommt, `verdeckt` und wohin die Hand soll.
  */
-import { DURCHGAENGE, festmacher } from './arena.js';
+import { DURCHGAENGE, FLIEGERWEG, festmacher } from './arena.js';
 import { aufprallVon, Eingabepuffer, menschSchritt, wirdGefuehrt } from './bewegung.js';
 import { rolleVon } from './protokoll.js';
 import { baueSicht, istVerborgen, istWeg, type Gemerkt } from './sicht.js';
@@ -26,6 +26,10 @@ import { alienHand } from './alien-hand.js';
 import { botAlien } from './bots/alien.js';
 import { botMensch } from './bots/mensch.js';
 import { dinge } from './dinge.js';
+import { fehlstart } from './fehlstart.js';
+import { flieger } from './flieger.js';
+import { DARUEBER } from './fliegerlage.js';
+import { DECKENRING } from './fliegerplatz.js';
 import { durchgang } from './durchgang.js';
 import { erkunden } from './erkunden.js';
 import { fangen } from './fangen.js';
@@ -66,16 +70,17 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `erkunden` steht hinter `durchgang`, weil der erst auslost, welche Ausgänge gehen und welches Werkzeug es dafür braucht.
  * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
  * `flitzer` kommt nach Faust und Hand: Erst dann steht fest, wer noch darin sitzt und wohin er gehört.
+ * `fehlstart` steht hinter `streich`: Erst dann steht fest, ob der Motor zum zweiten Mal lief. `flieger` kommt gleich danach und wirft mit ab, was oben sitzt.
  * `krach` und `rascheln` hören auf die Füße, vor `horchen`: Wer eben auf die Ente trat, ist für die Welle schon laut.
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, krach, knacken, kasten, pflanze, durchgang, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich, dach, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, krach, knacken, kasten, pflanze, durchgang, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich, dach, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst dem Kästchen, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kasten', 'durchgang', 'streich', 'dach', 'pflanze', 'flitzer'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'flieger', 'kasten', 'durchgang', 'streich', 'dach', 'pflanze', 'flitzer'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
@@ -182,8 +187,8 @@ export class Runde {
       const f = menschAnSitz(this.welt, sitz);
       if (!f || f.ort !== 'haus') return false;
       if (aktion.art === 'laufen') { this.puffer.get(sitz)!.lege(aktion, aktion.folge); return true; }
-      // In der Hand, im Durchgang, halb im Versteck und auf der Nase bleibt nur das Zappeln; wer geschleudert wurde, rappelt sich damit auf.
-      if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang || f.schlupf || f.liegt > 0)) return false;
+      // In der Hand, im Durchgang, am Seil oder im Flug, halb im Versteck und auf der Nase bleibt nur das Zappeln; wer geschleudert wurde, rappelt sich damit auf.
+      if (aktion.art !== 'zappeln' && (wirdGefuehrt(f) || f.gang || f.schlupf || f.luftweg || f.liegt > 0)) return false;
     }
     // Ein Alien fragt nur seine eigenen Teile. Ein Mensch fragt alle: Welches ihn in der Hand hat, weiß erst der Teil.
     return this.handelnde.some((a) => (!alien || !a.alien || a.alien === alien) && this.mit(a, () => a.teil.handeln(a.k, sitz, aktion)));
@@ -247,6 +252,11 @@ export class Runde {
       else if (v.art === 'platsch') this.melde({ art: 'platsch', mensch: f.id, laut: v.laut, hinein: v.hinein, ...ort });
       else if (v.art === 'rumms') this.melde({ art: 'rumms', mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
+      else if (v.art === 'schuss') this.melde({ art: 'haken', mensch: f.id, trifft: v.trifft, x: DECKENRING.x + v.daneben.x, y: DECKENRING.y, z: DECKENRING.z + v.daneben.z });
+      else if (v.art === 'seilkrach' || v.art === 'gelandet') this.melde({ art: v.art, mensch: f.id, ...ort });
+      else if (v.art === 'absturz') this.melde({ art: 'absturz', mensch: f.id, wucht: v.wucht, wand: v.wand, ...ort });
+      else if (v.art === 'hindurch') { f.draussenSeit = this.welt.zeit; this.melde({ art: 'ausbruch', mensch: f.id, durchgang: FLIEGERWEG.nr, ...ort }); }
+      else if (v.art === 'frei') entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
     }
     this.ausbruchPruefen(f, vorfaelle.find((v) => v.art === 'durch')?.nr ?? f.gang?.nr);
     const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f) : null;

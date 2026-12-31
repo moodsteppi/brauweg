@@ -72,7 +72,7 @@ export function Ergebnis({ sicht, gastgeber, onNochmal, onVerlassen }: {
     return (
       <li key={mensch ?? `alien${alien ?? ''}`} data-stufe={stufe ?? undefined} data-lage={lage ?? undefined} data-paar={leute.length > 1 || undefined} style={{ '--nr': i } as CSSProperties}>
         <span className="skj-ende-buehne">
-          <span className="skj-ende-figur">
+          <span className="skj-ende-figur" data-tanzt={(lage === 'frei' && mensch !== null && skinVon(sitze, mensch) === 13) || undefined}>
             {mensch === null
               ? leute.map((s) => <AlienBild key={s.nr} nr={aliens.indexOf(s)} laune={sieger === 'alien' ? 'froh' : sieger === 'menschen' ? 'traurig' : 'ruhig'} />)
               : <MenschBild id={skinVon(sitze, mensch)} haltung={lage === 'frei' ? 'jubelt' : 'steht'} miene={lage === 'frei' ? 'froh' : lage === 'haus' ? 'ruhig' : 'erschrocken'} />}

@@ -19,6 +19,7 @@
  */
 import { STATIONEN, klemme } from './arena.js';
 import { stelleAb } from './dinge.js';
+import { unterwegs } from './fehlstart.js';
 import { lassFlitzer } from './flitzer.js';
 import { standVon } from './sicht.js';
 import { fehlerUm, istSpaet, neueAufgabe, spielFertig, spielSchritt, spielZug, type Urteil } from './spiele/index.js';
@@ -163,6 +164,8 @@ export const pflicht: AlienteilFabrik = () => {
         if (aktion.art === 'reparieren') {
           const { alien, aliens, pannen: da } = k.welt, panne = da.find((e) => e.spiel === aktion.spiel);
           if (p || alien.traegt || !panne || aliens.some((a) => a.pflicht?.spiel === aktion.spiel) || vorPanne({ hand: alien.hand, pannen: [panne] }) === null) return false;
+          // Solange das Schiff herumfliegt, ist sein Motor nicht zu fassen.
+          if (aktion.spiel === 'motor' && unterwegs(k.welt.flieger, zeit)) return false;
           losgehen(k, aktion.spiel, false);
           return true;
         }

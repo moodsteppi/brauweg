@@ -162,7 +162,11 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, stadtloch: 0.6, stadtaufzug: 2.8, toilette: 3 } satisfies Record<DurchgangArt, number>,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, stadtloch: 0.6, stadtaufzug: 2.8, toilette: 3,
+    // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
+    flieger: 0, steigrohr: 4.6 } satisfies Record<DurchgangArt, number>,
+  /** Im Steigrohr von oben nach unten. */
+  rutscht: 1.8,
   /** So hoch (m) springt man von einer Kante ab, bevor es hinuntergeht. */
   absprung: 0.4,
   /** So nah muss man stehen, waagerecht und in der Höhe. */
@@ -191,6 +195,88 @@ export const ERKUNDEN = {
   /** So nah geht man daran vorbei und hat es. */
   greifen: 1.1,
 } as const;
+
+// ---------------------------------------------------------------- Der Weg durch die Luft (flieger.ts, luftweg.ts)
+
+/** Der Weg in jeder Runde und der schwerste: Schlüssel, Schuss, Seil, zweimal der Motor, dann durch das Loch. */
+export const FLIEGER = {
+  /** So viele Schlösser hat der Käfig mehr als ein gewöhnlicher Ausgang. Dafür braucht er kein Werkzeug. */
+  riegelMehr: 1,
+  /** Beim wievielten Mal in einer Runde der Motor das ganze Schiff mitnimmt: ins Rolltor (fehlstart.ts). */
+  fehlstarts: 2,
+  /** So lange nach dem Abflug hängt wieder ein Papierflugzeug da. */
+  neues: 40,
+  /** So nah muss man an Seil und Flugzeug sein. */
+  reichweite: 1.1,
+  /** Höher als das greift und schlägt keine Hand mehr hin. */
+  hoch: 8,
+} as const;
+/**
+ * Der Fehlstart (fehlstart.ts), Sekunden ab dem Augenblick, in dem der Motor zum zweiten Mal anspringt: Es stottert, zündet und hebt ab, schießt los, kracht ins Rolltor
+ * und liegt danach wieder auf seinem Platz. Nach denselben Zahlen bewegt der Client das Schiff.
+ */
+export const FEHLSTART = {
+  zuendet: 1.1, schiesst: 2.1, kracht: 2.8, liegt: 4.4,
+  /** So fegt es jemanden fort (m/s); mehrere fliegen so weit auseinander (Bogenmaß). */
+  wurf: { tempo: 6, hoch: 3.2, liegen: 1.9, faecher: 0.4 },
+  /** So nah an der Bahn und ab dieser Höhe (Füße) erwischt es einen auf dem Weg zum Tor. */
+  bahn: { breit: 4.6, unten: 4.5 },
+} as const;
+/** Die Hakenkanone: Das Fadenkreuz treibt, der Stick hält dagegen. Meter an der Decke, gemessen vom Ring. */
+export const KANONE = {
+  /** So weit daneben beginnt es, und weiter als `weit` kommt es nie. */
+  beginn: 2.2, weit: 3,
+  /** So schnell schiebt es der Stick, und so schnell treibt es von allein (m/s). */
+  tempo: 2.6, schwankt: 1.2,
+  trifft: 0.55,
+  /** So lange lädt sie nach einem Fehlschuss nach. */
+  laedt: 1.4,
+} as const;
+/**
+ * Am Seil: dasselbe Spiel wie beim Zappeln in der Hand. Fehlerfrei sind es gut 15 Sekunden bis nach oben, mit manchem Fehler bis 25. Wer gar nicht drückt, rutscht mit
+ * jedem dritten ausgelassenen Takt ein Stück hinunter, dem Alien entgegen.
+ */
+export const SEIL = {
+  takt: { sonst: { von: 0.55, bis: 1.1 }, schnell: { von: 0.4, bis: 0.48, anteil: 0.3 }, abstand: 0.1 },
+  fenster: 0.4,
+  zuSpaet: 1 / 3,
+  /** So viele Meter bringt ein Zug, und so schnell geht es damit hinauf (m/s). */
+  zug: 0.46, tempo: 1.6,
+  /** Beim wievielten Verfehlen es Krach macht; so weit rutscht man dann, und so schnell. */
+  patzer: 3, rutscht: 0.3, faellt: 2.5,
+  /** So weit unter dem Brett fassen die Arme schon die Kante. */
+  arme: 1,
+  /** Bis hierher (Füße) zieht das Alien einen vom Seil. */
+  greifbar: 4,
+} as const;
+/** Das Papierflugzeug. Winkel in Bogenmaß, alles andere in Metern und Sekunden. */
+export const FLUG = {
+  /** So hoch hebt es sich beim Abstoßen vom Brett, und so schnell ist es dann. */
+  hebt: 0.4, beginnt: 5.4,
+  /** Ohne Stick zeigt die Nase so weit nach unten; ganz hoch und ganz runter kommt dazu. */
+  gleitet: 0.13, hoch: 0.34, runter: 0.42,
+  /** So schnell folgen Nase und Flügel dem Stick (je Sekunde), und so schnell dreht es sich ganz auf der Seite (Bogenmaß je Sekunde). */
+  traege: 4.5, kurve: 1.35,
+  /** Damit kostet Höhe, was Tempo bringt: Neigung mal `schwerkraft` gegen den Luftwiderstand. In der Kurve bremst es mehr. */
+  schwerkraft: 10, bremst: 0.036, kurveBremst: 0.7,
+  langsam: 2.6, schnell: 10,
+  /** Langsamer als das trägt die Luft es nicht mehr: So stark sackt dann die Nase weg (Bogenmaß je fehlendem m/s). */
+  traegt: 4, sackt: 0.36,
+  /** Schon ab `zaeh` schleppt es sich nur noch: Wer die Nase oben lässt, bleibt nicht länger in der Luft, er kommt nur nicht so weit. */
+  zaeh: 5.2, schleppt: 0.9,
+  /** Unter dem Dach kommt es nicht höher. */
+  decke: 11.4,
+  /** So breit stößt es an; die Flügelspitzen biegen sich. `mitte` über den Füßen, und so weit muss sie vom Rand des Lochs weg sein. */
+  radius: 0.55, mitte: 0.5, eng: 0.4,
+  /** Tiefer als das (Füße) greift und schlägt das Alien wieder hin. */
+  greifbar: 3,
+} as const;
+/** Die beiden Bretter unter dem Dach: Dort oben ist man sicher, aber nicht ewig. Nach `geduld` Sekunden kippt es, `knarrt` Sekunden vorher hört und sieht man es kommen. */
+export const BRETT = { geduld: [45, 20] as readonly number[], knarrt: 6, /** So lange hängt es schief. */ schief: 2.5, /** So schnell rutscht man hinunter (m/s). */ schubst: 7 } as const;
+/** Aus großer Höhe schlägt man auf wie einer, den das Alien geschleudert hat. Regal und Werkbank sind nicht hoch genug. */
+export const STURZ = { ab: 7, /** So lange liegt man danach, mit schnellem Drücken nur so lange. */ liegen: 3.4, schnellstens: 1.6,
+  /** Mit dem Flugzeug gegen die Wand: So prallt man ab, zurück und nach oben (m/s). */
+  prallt: 2.6, hoch: 1.5 } as const;
 
 /** Unter dem Boden (tunnel.ts). */
 export const TUNNELWERTE = {

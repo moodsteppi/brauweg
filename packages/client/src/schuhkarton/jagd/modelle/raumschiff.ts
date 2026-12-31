@@ -2,9 +2,11 @@
  * Das Raumschiff des Alien in der Garage. Es steht auf drei Beinen, man läuft darunter hindurch. Hinein geht es heimlich: durch eine lose Platte in der Unterseite, an
  * der nur ein Lichtspalt und ein paar Kratzer verraten, dass sie nicht festsitzt. Oben sitzt die Glaskuppel, innen stehen Sitz, Pult und der Motor (sabotage/motor.ts).
  * Außen am Rumpf liegt über dem Motor die Motorplatte: Zu sieht man nur einen Deckel, läuft der Motor heiß, klappt er auf, und dahinter liegt, was das Alien repariert.
- * Von der Kuppel sieht das Alien nichts, sie hängt an `oben`; so schaut es von oben hinein.
+ * Von der Kuppel sieht das Alien nichts, sie klappt mit den Wänden weg; so schaut es von oben hinein.
+ *
+ * Rumpf, Boden, Haube und Beine hängen an eigenen Gelenken: Beim Fehlstart fliegt es damit ins Rolltor (schiffsflug.ts).
  */
-import type { Matrix4 } from 'three';
+import type { Bone, Matrix4 } from 'three';
 
 import { RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
 
@@ -24,17 +26,23 @@ export const MOTORPLATTE = { winkel: Math.atan2(-0.823, 0.568), weit: 5.5, y: 2.
 /** Die Mitte ihrer Öffnung in der Welt, mit dem Gesicht nach außen. */
 export const vorDerPlatte = (): Matrix4 => lage(S.x, 0, S.z).multiply(an(MOTORPLATTE.winkel, MOTORPLATTE.weit, MOTORPLATTE.y, false, -MOTORPLATTE.lehnt));
 /** Dieselbe Stelle, wenn schon um die Mitte des Schiffs gebaut wird, wahlweise mit dem Gesicht nach innen. */
-const an = (w: number, r: number, y: number, nachInnen = false, kippt = 0): Matrix4 => lage(Math.cos(w) * r, y, Math.sin(w) * r, R - w + (nachInnen ? Math.PI : 0), kippt);
+export const an = (w: number, r: number, y: number, nachInnen = false, kippt = 0): Matrix4 => lage(Math.cos(w) * r, y, Math.sin(w) * r, R - w + (nachInnen ? Math.PI : 0), kippt);
 /** Wo der Boden drinnen aufhört und die Wand hochgeht. */
 const INNEN = 3.65, LUKE = { x: S.luke.x - S.x, z: S.luke.z - S.z, r: 0.78 } as const;
 
+/** Die Gelenke, an denen es hängt. `boden` trägt das Cockpit, und je Bein eines. */
+export interface Schiffsgelenke { rumpf: Bone; boden: Bone; haube: Bone; beine: readonly Bone[] }
+export const schiffsgelenke = ({ garage: { k } }: Haus): Schiffsgelenke => {
+  const g = (name: string): Bone => k.gelenke.find((b) => b.name === `schiff-${name}`) ?? k.gelenk(`schiff-${name}`);
+  return { rumpf: g('rumpf'), boden: g('boden'), haube: g('haube'), beine: S.beine.winkel.map((_, i) => g(`bein-${i}`)) };
+};
 export function baueRaumschiff(h: Haus, ecken: number): void {
-  const { k, fest, oben, boden } = h.garage, n = ecken > 12 ? 44 : 28;
+  const { k, boden } = h.garage, n = ecken > 12 ? 44 : 28, g = schiffsgelenke(h);
   k.bei(lage(S.x, 0, S.z), () => {
-    k.an(fest, () => k.stueck(() => { rumpf(k, n); bucht(k); }));
-    k.an(fest, () => { beine(k); deck(k); });
-    k.an(fest, () => k.stueck(() => cockpit(k)));
-    k.an(oben, () => k.stueck(() => kuppel(k, n)));
+    k.an(g.rumpf, () => k.stueck(() => { rumpf(k, n); bucht(k); }));
+    for (const [i, b] of g.beine.entries()) k.an(b, () => bein(k, S.beine.winkel[i]!));
+    k.an(g.boden, () => { deck(k); k.stueck(() => cockpit(k)); });
+    k.an(g.haube, () => k.stueck(() => kuppel(k, n)));
     k.an(boden, () => verraten(k));
   });
 }
@@ -47,7 +55,8 @@ function rumpf(k: Bastler, n: number): void {
   const halb = 0.32, ringsum = (p: readonly P2[], a: Anstrich): void => k.haut(Array.from({ length: n + 1 }, (_, i) => { const w = MOTORPLATTE.winkel + mische(halb, 2 * Math.PI - halb, i / n); return p.map(([r, y]) => [Math.cos(w) * r, y, Math.sin(w) * r] as const); }), a, 0.5);
   ringsum([[5.72, 2.32], [5.86, 2.36], [5.86, 2.54], [5.7, 2.6], [5.6, 2.5]], papp(FARBE.senf, 1.3));
   ringsum([[5.7, 2.6], [4.7, 3.206], [4.7, 3.1], [5.6, 2.5]], HELL);
-  k.drehkoerper([[3.74, 3.4], [INNEN, 3.3], [INNEN, S.boden]], n, papp('#a39cb9', 1.2), 0.5);
+  // Nach unten reicht die Innenwand über den Boden hinaus: Liegt das Schiff danach schief, klaffte dort sonst ein Spalt.
+  k.drehkoerper([[3.74, 3.4], [INNEN, 3.3], [INNEN, S.unten + 0.05]], n, papp('#a39cb9', 1.2), 0.5);
   // Fenster und Flicken auf der Schräge; wo die Motorplatte sitzt, ist Platz.
   const frei = (w: number): boolean => Math.abs(Math.atan2(Math.sin(w - MOTORPLATTE.winkel), Math.cos(w - MOTORPLATTE.winkel))) > 0.52;
   for (let i = 0; i < 11; i++) { const w = (i / 11) * 2 * Math.PI; if (frei(w)) k.bei(an(w, 5.06, 3.0, false, -1.0), () => {
@@ -86,9 +95,8 @@ function bucht(k: Bastler): void {
     for (const x of [-1, 1]) for (const yy of [-1, 1]) k.bei(lage(x * (b / 2 - 0.1), yy * (hh / 2 - 0.09), 0.008), () => k.blatt(kreis(0.06, 6), { farbe: '#5f5873' }));
   });
 }
-function beine(k: Bastler): void {
-  const { weit, winkel } = S.beine;
-  for (const w of winkel) k.bei(an(w, weit, 0), () => k.stueck(() => {
+function bein(k: Bastler, w: number): void {
+  k.bei(an(w, S.beine.weit, 0), () => k.stueck(() => {
     k.drehkoerper([[0.62, 0], [0.66, 0.06], [0.52, 0.17], [0.2, 0.24]], 14, papp(FARBE.senf, 1.4));
     k.drehkoerper([[0.19, 0.18], [0.19, 1.0]], 10, CHROM);
     k.drehkoerper([[0.3, 0.92], [0.33, 0.96], [0.33, S.unten]], 12, papp('#8d86a3', 1.3));
@@ -108,8 +116,8 @@ function deck(k: Bastler): void {
     // Der Rahmen der Luke, innen gut zu finden: Von hier geht es wieder hinaus.
     k.bei(lage(LUKE.x, -LUKE.z, 0.01), () => { k.blatt(kreis(LUKE.r + 0.2, 8), { farbe: GELB, muster: 'stift', linie: 1.4 }); k.blatt(kreis(LUKE.r + 0.02, 8), { farbe: '#3b3444', linie: 1.2 }, [], 0.004); });
   });
-  // Ein Lichtband dort, wo der Rand aus dem Boden steigt.
-  k.haut(Array.from({ length: 37 }, (_, i) => { const w = (i / 36) * 2 * Math.PI, c = Math.cos(w), s = Math.sin(w); return ([[INNEN - 0.03, y + 0.2], [INNEN - 0.03, y + 0.12], [INNEN + 0.01, y + 0.12], [INNEN + 0.01, y + 0.2]] as const).map(([r, yy]) => [c * r, yy, s * r] as const).reverse(); }), { farbe: NEON, linie: 0, licht: [0.4, 1] });
+  // Ein Lichtband dort, wo der Rand aus dem Boden steigt. Es reicht tief in die Wand: Liegt das Schiff schief, geriete seine Rückseite sonst mit ihr in eine Ebene.
+  k.haut(Array.from({ length: 37 }, (_, i) => { const w = (i / 36) * 2 * Math.PI, c = Math.cos(w), s = Math.sin(w); return ([[INNEN - 0.03, y + 0.2], [INNEN - 0.03, y + 0.12], [INNEN + 0.08, y + 0.12], [INNEN + 0.08, y + 0.2]] as const).map(([r, yy]) => [c * r, yy, s * r] as const).reverse(); }), { farbe: NEON, linie: 0, licht: [0.4, 1] });
 }
 /** Vor dem Sitz das Pult mit einem Schirm, auf dem ein Planet kreist, ringsum an der Wand Anzeigen, die niemand lesen kann. */
 function cockpit(k: Bastler): void {

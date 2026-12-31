@@ -5,7 +5,7 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { DOMINO, DURCHGAENGE, drinnen, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
@@ -17,6 +17,7 @@ import { DROEHNT, STOERT, STREICH, WURF } from '@brauweg/schuhkarton-kern/jagd/w
 
 import { GLASENDE } from '../sabotagefilm';
 import { pflichtFuer } from './aliens';
+import { fliegersatz, fliegersatzAlien } from './flieger';
 import { stadtsatz, stadtseit, type Stadtseit } from './stadthinweis';
 import { handDroht, hatKnopf, inDerHand, wasFehlt, type Tat } from './tun';
 
@@ -79,6 +80,8 @@ export interface Seit {
   /** Was man über die Ausgänge und Werkzeuge weiß, das Neueste daran, und so oft stand man schon vor einem vernagelten. */
   bekannt: { ausgaenge: readonly DurchgangSicht['zustand'][]; drin: readonly boolean[]; werkzeuge: Partial<Record<WerkzeugArt, boolean>> };
   fund: Fund | null;
+  /** Seit wann man vom Käfig mit der Hakenkanone weiß. */
+  kaefigSeit: number | null;
   vernagelt: number;
   /** Seit wann man, wieder draußen, zum ersten Mal etwas kaputt machen konnte. Die Dominosteine zählen nicht: Die gehen von Anfang an, und davor steht ihr eigener Satz. */
   streichSeit: number | null;
@@ -93,7 +96,7 @@ export interface Seit {
 /** Wen das Horchen verraten hat. `um` ist Spielzeit. */
 export interface Echo extends Punkt { mensch: MenschId; um: number }
 /** Was zu hören war. Es steht in keiner Sicht, sondern kommt als Vorfall; das Gerät merkt sich das Letzte davon. */
-export interface Gehoert { echos: readonly Echo[]; /** Da hat sich jemand beim Knacken vertan. Spielzeit, null = noch nie. */ gescheppert: number | null;
+export interface Gehoert { echos: readonly Echo[]; /** Da hob jemand mit dem Papierflugzeug ab. */ abflug?: number | null; /** Da hat sich jemand beim Knacken vertan. Spielzeit, null = noch nie. */ gescheppert: number | null;
   /** Beim Alien: aller Krach dieser Runde, je mit der groben Richtung (krach.ts). Beim Menschen: wann er selbst welchen gemacht hat. */
   laerm: readonly { um: number; richtung: number }[]; krach: readonly number[] }
 export const STILLE: Gehoert = { echos: [], gescheppert: null, laerm: [], krach: [] };
@@ -107,7 +110,8 @@ function fundAus({ bekannt }: Seit, { durchgaenge, werkzeuge, zeit }: Sicht): Fu
   const geholt = werkzeuge.find((w) => w.da && !bekannt.werkzeuge[w.art]);
   if (geholt) return fund('geholt', ausgangZu(geholt.art), geholt.farbe);
   const liegt = werkzeuge.find((w) => bekannt.werkzeuge[w.art] === undefined);
-  const neu = durchgaenge.filter((d) => bekannt.ausgaenge[d.nr] === 'unbekannt' && d.zustand !== 'unbekannt'), auf = neu.find((d) => d.zustand !== 'zu');
+  // Der Weg durch die Luft hat kein Werkzeug und seinen eigenen Satz (flieger.ts).
+  const neu = durchgaenge.filter((d) => d.nr !== FLIEGERWEG.nr && bekannt.ausgaenge[d.nr] === 'unbekannt' && d.zustand !== 'unbekannt'), auf = neu.find((d) => d.zustand !== 'zu');
   // Mit dem Werkzeug lernt man auch seinen Ausgang kennen; entdeckt hat man dann aber das Werkzeug.
   if (auf && (!liegt || auf.nr !== ausgangZu(liegt.art))) return fund('moeglich', auf.nr);
   if (liegt) return fund('liegt', ausgangZu(liegt.art), liegt.farbe);
@@ -160,6 +164,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     horchtBis: horcht ? null : liefSchon ? zeit : alt?.horchtBis ?? null,
     bekannt: { ausgaenge: sicht.durchgaenge.map((d) => d.zustand), drin: sicht.durchgaenge.map((d) => d.drin), werkzeuge: Object.fromEntries(sicht.werkzeuge.map((w) => [w.art, w.da])) },
     fund: fund ?? alt?.fund ?? null,
+    kaefigSeit: alt?.kaefigSeit ?? (ich.rolle === 'mensch' && sicht.durchgaenge[FLIEGERWEG.nr]?.zustand === 'verriegelt' ? zeit : null),
     vernagelt: (alt?.vernagelt ?? 0) + (fund?.art === 'vernagelt' ? 1 : 0),
     streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO && s.nr !== HEIZREGLER) ? zeit : null),
     flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
@@ -194,7 +199,7 @@ function fundsatz({ werkzeuge }: Sicht, { fund, vernagelt }: Seit): Hinweis | nu
 }
 /** Gibt es etwas, wohin man gerade gehen kann: einen Ausgang, an dem nichts fehlt, ein Werkzeug, das daliegt, oder einen Weg, den noch keiner kennt? */
 const wohin = ({ durchgaenge, werkzeuge }: Sicht): boolean =>
-  werkzeuge.some((w) => !w.da) || durchgaenge.some((d) => d.zustand === 'unbekannt' || (werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || (d.zustand === 'verriegelt' && istVersorgt(d, werkzeuge)))));
+  werkzeuge.some((w) => !w.da) || durchgaenge.some((d) => (d.zustand === 'unbekannt' && d.nr !== FLIEGERWEG.nr) || (werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || (d.zustand === 'verriegelt' && istVersorgt(d, werkzeuge)))));
 /** Alle Schlüssel sind beisammen. Was fehlt noch: gar nichts, ein Werkzeug oder überhaupt ein Ausgang? */
 function schluesselsatz({ durchgaenge, werkzeuge }: Sicht): string {
   const moeglich = durchgaenge.filter((d) => werkzeugFuer(d.nr) !== null && (d.zustand === 'offen' || d.zustand === 'verriegelt'));
@@ -252,6 +257,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
 
   if (!imStadt(ich.y) && aliensIn(sicht).some(({ geste, hand, flitzer }) => ((geste === 'heben' && !flitzer) || geste === 'wehen') && weit(ich, hand) < MEIN_VERSTECK)) return { text: 'aufgedeckt', ton: 'warnung' };
   if (handDroht(sicht, ich)) return { text: 'loslassen', ton: 'gross' };
+  const luft = fliegersatz(sicht, ich, seit.kaefigSeit);
+  if (luft && luft.ton !== 'ruhig') return luft;
   if (seit.phase === 'verlaengerung' && frisch(zeit, seit.phaseSeit, KURZ.verlaengerung)) return { text: 'verlaengerung', ton: 'gross' };
   if (stufe === 'kommt') return { text: 'kommt', ton: 'gross' };
   if (stufe === 'geht' || (stufe === 'weg' && frisch(zeit, seit.stufeSeit, KURZ.istWeg))) return { text: 'istWeg', ton: 'gross' };
@@ -270,6 +277,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: 'garten', ton: 'gross' };
 
   if (ich.zustand === 'faehrt' && frisch(zeit, seit.flitzerSeit, KURZ.flitzer)) return { text: 'flitzer', ton: 'gross' };
+
+  if (luft) return luft;
 
   // Über das Knacken selbst sagt die Karte alles.
   if (!tat.laeuft && seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurt', ton: 'wichtig' };
@@ -304,15 +313,18 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   return alleSchluessel(sicht.schluessel) && !wohin(sicht) ? ruhig('suchtWerkzeug') : null;
 }
 
-export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, laerm }: Gehoert = STILLE): Hinweis | null {
+export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abflug, laerm }: Gehoert = STILLE): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
   const { zeit, alien } = sicht;
   // Solange es repariert, gehört der Schirm dem Minispiel.
   if (alien.pflicht) return null;
   // Der andere ist gleich weg, und die Hand ist voll.
   if (alien.traegt && sicht.menschen.some((m) => m.id !== alien.traegt!.id && m.zustand !== 'geworfen' && !m.blinkt && !drinnen(m) && weit(m, alien.hand) < WURF.weite)) return { text: 'wirf', ton: 'gross' };
+  const luft = alien.traegt ? null : fliegersatzAlien(sicht, abflug);
+  if (luft?.ton === 'warnung') return luft;
   // Genau so lange, wie der Server auch den Ort dazu schickt.
   if (sicht.ausbrecher.length) return { text: 'ausbruch', ton: 'warnung' };
+  if (luft) return luft;
   // Ab der Hälfte eilt es.
   if (alien.traegt) return (sicht.menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0) >= 0.5 ? { text: 'reisstSichLos', ton: 'warnung' } : ruhig('inKarton');
   if (alien.haelt) return lochDarunter(alien.haelt.nr, alien.hand, sicht.dinge) ? { text: 'zudecken', ton: 'wichtig' } : ruhig('abstellen');

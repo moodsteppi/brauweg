@@ -1,5 +1,5 @@
 /** Die Nähte der Spielfläche gegen eine echte Runde: Knöpfe, Geräusche und Kamera kommen an, eine Reparatur öffnet das Minispiel. */
-import { DURCHGAENGE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, FLIEGERWEG, GRABUNG, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { Aktion, Rolle, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
@@ -152,6 +152,16 @@ describe('Knöpfe', () => {
     const echo = (mensch: number): void => act(() => { jagd.start.mock.calls[0]![0].beiEreignis({ art: 'echo', mensch, x: 26, y: 0, z: 5, um: runde.welt.zeit }); vi.advanceTimersByTime(60); });
     echo(1); expect(satz()).not.toBe(gehoert);
     echo(0); expect(satz()).toBe(gehoert);
+  });
+
+  it('bricht jemand aus, liest das Alien, ob er rennt oder fliegt', () => {
+    for (const [durchgang, satz] of [[GRABUNG.nr, 'Jemand bricht aus!'], [FLIEGERWEG.nr, 'Da fliegt jemand! Greif zu, wenn er tief ist.']] as const) {
+      // Wer eben durch die Hauswand ist, steht zwei Sekunden lang in `ausbrecher`; wie er hinauskam, sagt nur das Ereignis.
+      zeige('alien', () => { versetze(runde.welt.menschen[0]!, { x: 70, y: 0, z: 51 }); runde.welt.menschen[0]!.draussenSeit = runde.welt.zeit; });
+      act(() => { jagd.start.mock.calls.at(-1)![0].beiEreignis({ art: 'ausbruch', mensch: 0, durchgang, x: 66, y: 7, z: 51, um: runde.welt.zeit }); vi.advanceTimersByTime(60); });
+      expect(document.querySelector('.skj-hinweis')?.textContent).toBe(satz);
+      cleanup();
+    }
   });
 });
 

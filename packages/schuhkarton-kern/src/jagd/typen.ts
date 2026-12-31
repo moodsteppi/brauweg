@@ -113,7 +113,12 @@ export type LeiterArt = 'leiter';
 export type GaragenwegArt = 'bretterloch' | 'rutsche' | 'schiffsluke';
 /** Hinunter nach Tropfstadt unter der Badewanne, und dort mit dem Aufzug hinauf und hinab (stadt.ts). Beides ohne Knopf. */
 export type StadtwegArt = 'stadtloch' | 'stadtaufzug';
-export type DurchgangArt = 'brett' | 'rohrloch' | StadtwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
+/**
+ * Der Weg durch die Luft (flieger.ts). `flieger`: der Käfig mit der Hakenkanone; er zählt als Ausgang und geht mit denselben Schlüsseln auf, aber hindurch geht dort niemand,
+ * dahinter fängt der Weg erst an. `steigrohr`: in der anderen Ecke der Garage hinauf unter die Decke und wieder herunter.
+ */
+export type LuftwegArt = 'flieger' | 'steigrohr';
+export type DurchgangArt = 'brett' | 'rohrloch' | StadtwegArt | LuftwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
 export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste';
 export interface Durchgang {
@@ -146,8 +151,8 @@ export interface Riegelstand {
  * offen. Von den Wegen aus dem Karton steht immer einer offen (karton.ts).
  */
 export type DurchgangZustand = 'zu' | 'verriegelt' | 'offen';
-/** Welche Farbe ein Ausgang diese Runde hat; die letzte gehört immer der Grabung. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
-export type Ausgangfarbe = 0 | 1 | 2 | 3;
+/** Welche Farbe ein Ausgang diese Runde hat; die 3 gehört immer der Grabung, die 4 dem Papierflugzeug. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
+export type Ausgangfarbe = 0 | 1 | 2 | 3 | 4;
 /**
  * `entdeckt`: Die Menschen wissen, ob es hier hinausgeht (erkunden.ts). Bretter kennen sie von Anfang an. `farbe`: nur an den Ausgängen, die diese
  * Runde gehen. `drin`: Sein Werkzeug steckt schon; die Schlösser (`auf`) gehen davon nicht auf.
@@ -255,7 +260,7 @@ export type Rolle = 'alien' | 'mensch';
 /** Nummer des Menschen in der Runde, in der Reihenfolge der Sitze. Wie er aussieht, sagt sein Skin. */
 export type MenschId = 0 | 1 | 2 | 3 | 4 | 5;
 /** Aussehen und Leitfarbe eines Menschen (skins.ts). Nur Ansicht: Keine Regel fragt danach. */
-export type SkinId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+export type SkinId = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 export type Menschenzahl = 1 | 2 | 3 | 4 | 5 | 6;
 
 /** Ohne `skin` bekommt der Sitz die nächste freie Figur. */
@@ -301,12 +306,15 @@ export type MenschZustand =
   | 'geworfen'
   // Sitzt im Flitzer und lenkt ihn.
   | 'faehrt'
+  // An der Hakenkanone, am Seil unter der Decke, im Papierflugzeug (luftweg.ts).
+  | 'zielt' | 'hangelt' | 'fliegt'
   // Schreiben Regelteile. Die Bewegung rührt die Figur nicht an, bis der Zustand ein anderer ist. `sabotiert`: am Abzug, am Dominostein, am Schlüssel des Autos.
   | 'zappelt' | 'jubelt' | 'sabotiert';
 
 /**
  * Eine Eingabe für einen Takt. `springen` heißt: Der Knopf ist unten. Ein Sprung beginnt nur beim Herunterdrücken. `zieht`: In genau diesem
- * Takt kam ein Druck auf den großen Knopf; er zählt nur beim Klettern (KLETTERN.zug) und auf der Leiter (KARTONWERTE.zug).
+ * Takt kam ein Druck auf den großen Knopf; er zählt nur beim Klettern (KLETTERN.zug), auf der Leiter (KARTONWERTE.zug), an der Hakenkanone und am Seil (luftweg.ts).
+ * Beim Zielen und Fliegen sind x und z der Stick, wie er auf dem Bildschirm steht, und keine Richtung im Haus.
  */
 export interface Eingabe extends Punkt { springen: boolean; zieht?: boolean }
 
@@ -380,9 +388,37 @@ export interface Lauffigur extends Punkt3 {
    * Wer aus der Hand geschleudert wurde, kommt durch schnelles Drücken früher hoch (`rappleAuf`). `rest`: So viele Sekunden lassen sich noch
    * sparen. `um`: von wann der letzte Druck ist, der zählte. `null` = hier hilft kein Drücken.
    */
-  aufrappeln: { rest: number; um: number } | null;
+  aufrappeln: { rest: number; um: number; /** So viele waren es am Anfang; fehlt beim Wurf aus der Hand, dort gilt WURF. */ ganz?: number } | null;
   /** Schwimmt in der Badewanne: Mit dem großen Knopf zieht sie durch, im Takt wie beim Klettern. */
   schwimmt: Armzug | null;
+  /** Unterwegs nach oben oder hinaus (luftweg.ts). */
+  luftweg: Luftweg | null;
+}
+
+/**
+ * Wo auf dem Weg durch die Luft jemand ist. `keim`: Daraus folgt alles, was zufällig aussieht, für Server und Gerät gleich.
+ * `zielt`: Fadenkreuz `x`, `z` in Metern vom Ring, nach `laedt` Sekunden schießt sie wieder. `seil`: der `nr`-te Takt, `im` von `lang` Sekunden sind um, `druck` sagt, was
+ * der Druck darin war, `patzer` zählt bis SEIL.patzer, `folge` die Treffer hintereinander, und `schwung` Meter bringt der letzte Zug noch (unter 0: Es rutscht).
+ * `flug`: `nase` und `rollt` von -1 bis 1 (hoch, rechts), `draussen` schon durch das Loch; `loch`: Es ist da.
+ */
+export type Luftweg =
+  | { art: 'zielt'; keim: number; seit: number; x: number; z: number; laedt: number }
+  | { art: 'seil'; keim: number; nr: number; im: number; lang: number; druck: 'sitzt' | 'daneben' | null; patzer: number; folge: number; schwung: number }
+  | { art: 'flug'; seit: number; tempo: number; nase: number; rollt: number; draussen: boolean; loch: boolean };
+/** Was von diesem Weg die ganze Runde betrifft; jeder sieht es. Zeiten in Sekunden seit Rundenbeginn. */
+export interface Fliegerstand {
+  /** Seit wann das Seil hängt; null: Es hat noch niemand getroffen. */
+  seil: number | null;
+  /** Ab wann wieder ein Papierflugzeug auf dem Brett steht; 0: Es stand immer da. */
+  flugzeug: number;
+  /** So oft lief der Motor vom Raumschiff schon. */
+  fehlstarts: number;
+  /** Seit wann das Schiff verrücktspielt: beim zweiten Mal hebt es ab (fehlstart.ts). Wo es wann ist, folgt allein aus dieser Zeit. */
+  start: number | null;
+  /** Seit wann das Loch im Rolltor ist. */
+  loch: number | null;
+  /** Je Brett (BRETTER): seit wann es knarrt und seit wann es kippt. */
+  bretter: { knarrt: number | null; kippt: number | null }[];
 }
 
 /** Die Badewanne: Wie weit ist sie übergelaufen (0 bis 1), und läuft der Hahn noch? Daraus folgen Wasserstand und Pfütze (wanne.ts). */
@@ -641,6 +677,7 @@ export interface Welt {
   wanne: Wannenstand;
   pflanze: PflanzeStand;
   post: PostStand;
+  flieger: Fliegerstand;
   /** In der Reihenfolge der Schläge. */
   krater: Krater[];
   /** Feste Zahl von Plätzen (SPUR.plaetze), der älteste Abdruck wird überschrieben. */
@@ -749,8 +786,24 @@ export type EreignisInhalt =
   | { art: 'scheppern' }
   /** Jemand hat eben die Hauswand hinter sich gelassen. Das hört jeder, je Ausbruch einmal. */
   | ({ art: 'ausbruch'; mensch: MenschId; durchgang: number } & Punkt3)
-  /** Durch dieses Gartentor, und damit frei. */
+  /** Durch dieses Gartentor, und damit frei. -1 (DARUEBER): im Papierflugzeug über den Zaun. */
   | { art: 'entkommen'; mensch: MenschId; tor: number }
+  /** Die Hakenkanone hat geschossen; der Ort ist der Einschlag an der Decke. Trifft sie, hängt dort ab jetzt das Seil. */
+  | ({ art: 'haken'; mensch: MenschId; trifft: boolean } & Punkt3)
+  /** Am Seil zum dritten Mal verfehlt. Das hört jeder, und das Alien weiß, wo. */
+  | ({ art: 'seilkrach'; mensch: MenschId } & Punkt3)
+  /** Das Papierflugzeug hebt ab. Das erfährt jeder, aber nur dieses eine Mal, wo. */
+  | ({ art: 'abflug'; mensch: MenschId } & Punkt3)
+  /** Gegen Wand oder Möbel geflogen; das Flugzeug ist hin. `wand`: von dort weg, ein Schritt lang. */
+  | ({ art: 'absturz'; mensch: MenschId; wucht: number; wand: Punkt } & Punkt3)
+  /** Weich aufgekommen. Zu Fuß geht es weiter. */
+  | ({ art: 'gelandet'; mensch: MenschId } & Punkt3)
+  /** Das Raumschiff spielt verrückt, gleich hebt es ab. Und jetzt ist es ins Rolltor gekracht: Der Ort ist die Mitte vom Loch. */
+  | ({ art: 'fehlstart' } & Punkt3)
+  | ({ art: 'loch' } & Punkt3)
+  /** Eines der Bretter unter dem Dach (BRETTER) gibt gleich nach, und jetzt kippt es. */
+  | ({ art: 'knarrt'; brett: number } & Punkt3)
+  | ({ art: 'kippt'; brett: number } & Punkt3)
   /** Die Faust holt aus, und sie schlägt ein. `dinge`: Das ging dabei kaputt. */
   | ({ art: 'schlagAnlauf'; dauer: number } & Punkt3)
   | ({ art: 'schlag'; dinge: number[] } & Punkt3)
@@ -933,6 +986,7 @@ export interface Sicht {
   /** Wie weit sie gewachsen ist, sieht jeder; ob jemand gießt, das Alien nur in seinem Licht. */
   pflanze: PflanzeSicht;
   post: PostSicht;
+  flieger: Fliegerstand;
   /** Wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */
   krater: Krater[];
   /** Feste Plätze wie in der Welt; was das Alien nicht sieht, ist bei ihm null. */

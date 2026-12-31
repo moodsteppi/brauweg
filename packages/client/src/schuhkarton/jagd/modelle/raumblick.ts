@@ -7,6 +7,7 @@ import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from
 import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADLOECHER, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
+import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -43,14 +44,17 @@ const SUEDLOECHER = [{ von: GARAGENTOR.von, bis: GARAGENTOR.bis, unten: 0, oben:
   { von: BADTUER.von, bis: BADTUER.bis, unten: 0, oben: MAUER.hoehe }, { von: BADLOECHER[1].von, bis: BADLOECHER[1].bis, unten: 0, oben: LOCHHOEHE }]
   .map(({ von, bis, unten, oben }) => ({ von, bis, kasten: new Box3(new Vector3(von, unten, SUEDWAND - 0.8), new Vector3(bis, oben, SUEDWAND + 0.8)) }));
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
-const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette' && d.art !== 'flieger').map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
   // Durch das Fenster über der Bank sieht man auch hinaus.
   .concat(kasten(INNEN.x0 - 1, INNEN.x0 + 1, BLUMENFENSTER.oben, BLUMENFENSTER.z - BLUMENFENSTER.breite / 2, BLUMENFENSTER.z + BLUMENFENSTER.breite / 2, BLUMENFENSTER.unten));
+
+/** Das Loch im Rolltor, im Bild. */
+const TORLOCH = kasten(LOCH.x - 1, LOCH.x + 1, LOCH.y + LOCH.hoch + 0.6 - GARAGENTIEFE, LOCH.z - LOCH.breit - 0.6, LOCH.z + LOCH.breit + 0.6, LOCH.y - LOCH.hoch - 0.6 - GARAGENTIEFE);
 
 /**
  * Was man zum Aussortieren über das Spiel wissen muss. Es hängt an der Kamera: Nur sie haben Haus und Dinge beim Zeichnen gemeinsam.
  */
-export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean }
+export interface Auskunft { /** Die Wände sind für das Alien abgeschnitten. */ tief: boolean; /** Die Figur kriecht unter den Dielen; dann fallen ringsum ganze Wände weg. */ kriecht: boolean; /** Im Rolltor der Garage ist ein Loch: Dahinter sieht man den Garten. */ loch?: boolean }
 const AUSKUNFT = new WeakMap<Camera, Auskunft>();
 export function auskunft(kamera: Camera): Auskunft {
   let a = AUSKUNFT.get(kamera);
@@ -79,12 +83,14 @@ export class Blickfeld implements Blick {
   /** Die Außenwand löst sich womöglich auf: weil die Kamera an ihr steht oder schon davor, oder weil die Figur dahinter ist. */
   private wandWeg = false;
   private pappe: readonly Pappwand[] = [];
+  private torloch = false;
 
   setze(kamera: Camera): void {
     const { x, y, z } = this.ort.copy(kamera.position);
     kamera.getWorldDirection(this.nach);
     this.blick.setFromProjectionMatrix(m.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
-    const { tief, kriecht } = auskunft(kamera);
+    const { tief, kriecht, loch = false } = auskunft(kamera);
+    this.torloch = loch;
     this.pappe = tief || kriecht || y > PAPPE.hoehe - 0.1 ? [] : PAPPWAENDE;
     // Wer mit dem Rücken zur Außenwand steht, dessen Kamera schwebt vor dem Haus.
     const ix = klemme(x, INNEN.x0 + 0.1, INNEN.x1 - 0.1), iz = klemme(z, INNEN.z0 + 0.1, INNEN.z1 - 0.1);
@@ -160,7 +166,7 @@ export class Blickfeld implements Blick {
     return { blick, frei: this.frei, nah: ({ center, radius }) => center.distanceTo(ort) - radius < (this.hier === null ? NAH.oben : NAH.drin) };
   }
   /** Vom Garten sieht man drinnen nur etwas durch einen Ausgang oder eine offene Gartentür, oder wenn die Außenwand weg ist. */
-  garten(): boolean { return this.hier === null || this.wandWeg || AUSGAENGE.some((k) => this.blick.intersectsBox(k)); }
+  garten(): boolean { return this.hier === null || this.wandWeg || (this.torloch && this.blick.intersectsBox(TORLOCH)) || AUSGAENGE.some((k) => this.blick.intersectsBox(k)); }
 }
 
 /** Merkt sich, wohin zuletzt geschaut wurde: Neu sortiert wird erst, wenn sich das Bild spürbar bewegt hat. */
@@ -170,7 +176,7 @@ export class Blickwechsel extends Blickfeld {
   private readonly v = new Vector3();
   /** Liefert, ob seit dem letzten Ja genug anders ist. */
   neu(kamera: Camera): boolean {
-    const linse = kamera.projectionMatrix.elements[0]! + kamera.projectionMatrix.elements[5]! * 7, a = auskunft(kamera), stand = (a.tief ? 2 : 0) + (a.kriecht ? 1 : 0);
+    const linse = kamera.projectionMatrix.elements[0]! + kamera.projectionMatrix.elements[5]! * 7, a = auskunft(kamera), stand = (a.loch ? 4 : 0) + (a.tief ? 2 : 0) + (a.kriecht ? 1 : 0);
     if (this.ort.distanceTo(kamera.position) < 0.25 && kamera.getWorldDirection(this.v).dot(this.nach) > 0.9998 && linse === this.linse && stand === this.stand) return false;
     this.linse = linse; this.stand = stand;
     this.setze(kamera);

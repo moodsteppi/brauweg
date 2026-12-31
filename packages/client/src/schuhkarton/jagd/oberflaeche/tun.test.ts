@@ -2,9 +2,10 @@
  * Hält der Knopf, was er verspricht? Die Beschriftung kommt aus der Sicht, gedrückt wird in einer echten Runde, und was dabei
  * geschah, steht danach in ihrer Welt.
  */
-import { DACHPULT, DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DACHPULT, DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STEIGWEG, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
+import { DECKENRING, FLUGZEUGPLATZ } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -36,6 +37,7 @@ function druecke(r: Runde, f: Mensch): TatArt {
   if (f.zustand === 'sabotiert' && vorher.zustand !== 'sabotiert') return STREICHTAT[r.welt.streiche.at(-1)!.nr]!;
   if (r.welt.dach !== vorher.dach) return 'dach';
   if (f.zustand === vorher.zustand) return 'nichts';
+  if (f.luftweg) return f.luftweg.art === 'zielt' ? 'zielen' : f.luftweg.art === 'seil' ? 'hangeln' : 'abheben';
   if (f.zustand === 'faehrt') return 'einsteigen';
   if (vorher.zustand === 'faehrt') return 'aussteigen';
   return f.zustand === 'knackt' ? (f.tutAn?.art === 'pflanze' ? 'giessen' : 'knacken') : 'nichts';
@@ -120,6 +122,12 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['giessen', 'auf der Fensterbank neben der Kanne', (s) => versetze(s.f, AN_DER_KANNE)],
     ['nichts', 'unter der Fensterbank', (s) => versetze(s.f, { ...AN_DER_KANNE, x: AN_DER_KANNE.x + 1.6, y: 0 })],
     ['nichts', 'die Pflanze hat schon genug', (s) => { s.welt.pflanze.stufe = 'gewachsen'; versetze(s.f, AN_DER_KANNE); }],
+    ['zielen', 'vor dem offenen Käfig an der Hakenkanone', (s) => s.vor('flieger', 'offen')],
+    ['nichts', 'dort, aber das Seil hängt schon', (s) => { s.vor('flieger', 'offen'); s.welt.flieger.seil = 0; }],
+    ['knacken', 'vor dem Käfig, alle Schlüssel da', (s) => { s.alleSchluessel(); s.vor('flieger', 'verriegelt'); }],
+    ['hangeln', 'unter dem Ring, wenn das Seil hängt', (s) => { s.welt.flieger.seil = 0; versetze(s.f, { x: DECKENRING.x, y: 0, z: DECKENRING.z }); }],
+    ['abheben', 'oben neben dem Papierflugzeug', (s) => { s.welt.flieger.seil = 0; versetze(s.f, FLUGZEUGPLATZ); }],
+    ['nichts', 'oben, aber es ist eben erst eines weggeflogen', (s) => { s.welt.flieger.flugzeug = 99; versetze(s.f, FLUGZEUGPLATZ); }],
     ['einsteigen', 'neben dem Flitzer', (s) => s.amFlitzer()],
     ['nichts', 'neben dem Flitzer, aber darin sitzt schon jemand', (s) => { s.amFlitzer(); druecke(s.r, s.g); }],
     ['nichts', 'der Flitzer rollt noch', (s) => { s.amFlitzer(); s.welt.flitzer!.lage = 'rollt'; }],
@@ -238,10 +246,10 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
         const { rest, um } = f.aufrappeln!, { liegt } = f, zeit = r.welt.zeit, zaehlt = rest > 1e-6 && zeit - um > WURF.aufrappeln.abstand;
         expect(r.handeln(f.sitz, { art: 'zappeln', um: zeit }), wo).toBe(zaehlt);
         expect(f.liegt < liegt, wo).toBe(zaehlt);
-      } else if (tat.art === 'ziehen') {
-        // An der Hecke, im Wasser und auf der Leiter reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
+      } else if (tat.art === 'ziehen' || tat.art === 'schiessen' || tat.art === 'seiltakt' || tat.art === 'umkehren') {
+        // An der Hecke, im Wasser, auf der Leiter, an der Kanone, am Seil und im Steigrohr reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');
-        expect(f.klettert ?? f.schwimmt ?? f.gang?.zug, wo).toBeTruthy();
+        expect(f.klettert ?? f.schwimmt ?? f.luftweg ?? f.gang?.zug ?? (f.gang?.nr === STEIGWEG.nr || null), wo).toBeTruthy();
       } else if (tat.laeuft) expect(['nichts', tat.art], wo).toContain(getan);
       else if (tat.art !== getan) {
         const daneben = RUNDUNG.some((x) => RUNDUNG.some((z) => wasTutTun(sicht, { ...ich, x: ich.x + x, z: ich.z + z }).art === getan));

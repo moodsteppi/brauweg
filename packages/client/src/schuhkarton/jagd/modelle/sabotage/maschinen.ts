@@ -9,6 +9,7 @@ import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, lage, type Anstrich, type P2, type Saeule } from '../../../modelle/stil-haus';
 import { abteilBei, kasten, kreis, type Haus } from '../formen';
+import { schiffsgelenke } from '../raumschiff';
 import { RAUM } from '../zimmer';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './ablauf';
 import { baueAuto } from './auto';
@@ -77,8 +78,8 @@ export class Sabotagen {
     const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher, [MOTOR]: baueMotor, [WASSERHAHN]: baueWannenhahn, [HEIZREGLER]: baueHeizregler } as const;
     this.liste = STREICHE.map(({ nr, spiel, x, y, z }) => {
       const a = abteilBei(h, x, z), { k, boden, fest } = a, pfeil = k.gelenk(`streich-pfeil-${nr}`), rosa: Anstrich = { ...papp(PINK, 1.6), licht: [0.4, 0.6] };
-      // Oben auf der Bank und im Raumschiff liegt der Kreis dort, wo man steht.
-      k.an(y > 0 ? fest : boden, () => k.bei(amBoden(x, y + 0.034, z), () => { k.blatt(kreis(0.62, 16), { farbe: '#efd3e6', muster: 'papier', linie: 1.4, linienfarbe: FARBE.pflaume }); k.bogen(0, 0, 0.48, PINK, 5); }));
+      // Oben auf der Bank und im Raumschiff liegt der Kreis dort, wo man steht; im Schiff fliegt er mit.
+      k.an(nr === MOTOR ? schiffsgelenke(h).boden : y > 0 ? fest : boden, () => k.bei(amBoden(x, y + 0.034, z), () => { k.blatt(kreis(0.62, 16), { farbe: '#efd3e6', muster: 'papier', linie: 1.4, linienfarbe: FARBE.pflaume }); k.bogen(0, 0, 0.48, PINK, 5); }));
       k.an(pfeil, () => k.platte(PFEIL, 0.1, rosa, rosa, papp(FARBE.pflaume, 1)));
       const maschine = bau[nr]!(a);
       if (maschine.netz) this.gruppe.add(maschine.netz);

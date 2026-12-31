@@ -118,6 +118,18 @@ export const ZUORDNUNG: Tafel = {
   raschelt: (e, u) => (e.mensch === u.ich ? g(1, fein(25, 0.4)) : FREMD),
   entkommen: (e, u) => (e.mensch === u.ich ? g(3, dumpf(60, 0.7, 60), dumpf(60, 0.8, 60), dumpf(150, 1)) : u.rolle === 'alien' ? g(3, dumpf(90, 0.8)) : g(1, fein(30, 0.45))),
 
+  // -------------------------------------------------------- Der Weg durch die Luft
+  haken: (e, u) => (e.mensch === u.ich ? g(3, dumpf(90, 0.95, 260), e.trifft ? fein(45, 0.8) : dumpf(35, 0.4)) : FREMD),
+  seilkrach: (e, u) => (e.mensch === u.ich ? g(3, dumpf(110, 1, 40), dumpf(70, 0.7)) : u.rolle === 'alien' ? g(3, dumpf(60, 0.7)) : FREMD),
+  abflug: (e, u) => (e.mensch === u.ich ? g(3, fein(40, 0.6, 30), dumpf(60, 0.7)) : u.rolle === 'alien' ? g(3, dumpf(80, 0.85, 60), dumpf(80, 0.85)) : g(1, fein(30, 0.45))),
+  absturz: (e, u) => (e.mensch === u.ich ? g(3, dumpf(150, 1, 50), dumpf(60, 0.6)) : FREMD),
+  gelandet: (e, u) => (e.mensch === u.ich ? g(2, dumpf(50, 0.6)) : FREMD),
+  // Es stottert, dann hebt es ab. Den Aufprall spürt das ganze Haus.
+  fehlstart: (e, u) => nah(u.weit(e), 4, 40, (k) => g(3, dumpf(40, 0.3 + 0.4 * k, 90), dumpf(40, 0.3 + 0.4 * k, 120), dumpf(160, 0.4 + 0.5 * k))),
+  loch: (e, u) => nah(u.weit(e), 6, 60, (k) => g(3, dumpf(120 + 80 * k, 0.5 + 0.5 * k, 40), dumpf(70, 0.3 + 0.4 * k))),
+  knarrt: (e, u) => nah(u.weit(e), 1, 5, (k) => g(2, dumpf(40, 0.4 * k, 50), dumpf(40, 0.5 * k))),
+  kippt: (e, u) => nah(u.weit(e), 1, 5, (k) => g(3, dumpf(80, 0.8 * k))),
+
   // -------------------------------------------------------- Sabotage und Reparatur
   streich: (e, u) => (e.mensch === u.ich ? g(2, dumpf(40, 0.7)) : FREMD),
   panne: (_e, u) => (u.rolle === 'alien' ? g(3, dumpf(70, 0.85, 60), dumpf(70, 0.85)) : g(2, dumpf(50, 0.75, 50), dumpf(40, 0.6))),

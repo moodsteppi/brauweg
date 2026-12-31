@@ -72,7 +72,7 @@ test('Besetzung: zwei bis acht Sitze, ab sechs davon zwei Aliens; je mehr Mensch
 test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unberührt', () => {
   assert.deepEqual(verteileSkins([null, null, null]), [0, 1, 2]);
   assert.deepEqual(verteileSkins([5, null, 0, 5, null, null]), [5, 1, 0, 2, 3, 4], 'der erste gewinnt, auch gegen jemanden ohne Wunsch davor');
-  assert.deepEqual([0, 12, 13, -1, 0.5, '1', null, undefined].map(istSkin), [true, true, ...Array<boolean>(6).fill(false)]);
+  assert.deepEqual([0, SKINS.length - 1, SKINS.length, -1, 0.5, '1', null, undefined].map(istSkin), [true, true, ...Array<boolean>(6).fill(false)]);
   assert.deepEqual(verteileSkins([12, null, 8, null]), [12, 0, 8, 1]);
   assert.ok(SKINS.length > Math.max(...neu.PLAETZE), 'auch in einem vollen Raum bleibt eine Wahl');
   const vorgabe = sitze(4), r = new Runde({ startwert: 1, sitze: vorgabe.map((s, i) => ({ ...s, skin: ([3, 5, 5, 0] as const)[i] })) });
@@ -84,7 +84,7 @@ test('Skins: jede Figur einmal, Wünsche zuerst, und der Sitz bleibt davon unber
 
 test('jede Kennung in HANDELN gibt es, und kein Regelteil fehlt darin', () => {
   // Diese nehmen keine Aktion entgegen: Was die Hand mit den Dingen tut, folgt aus ihrem Griff, der Schuhkarton geht wie jeder Durchgang auf, und die anderen sehen und zählen nur.
-  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'post', 'rascheln', 'spuren', 'stadt', 'bad', 'wertung'].includes(n));
+  const teile = TAKTFOLGE.filter((n) => n !== 'bewegung' && !n.startsWith('bot-') && !['dinge', 'erkunden', 'karton', 'krach', 'post', 'rascheln', 'spuren', 'fehlstart', 'stadt', 'bad', 'wertung'].includes(n));
   assert.deepEqual([...HANDELN].sort(), [...teile].sort());
   assert.equal(new Set(TAKTFOLGE).size, TAKTFOLGE.length);
   assert.ok(TAKTFOLGE.indexOf('pflicht') < TAKTFOLGE.indexOf('bewegung') && TAKTFOLGE.at(-1) === 'wertung');
@@ -226,8 +226,8 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken, 31 das ohne Bad, 32 das mit dem Garten ohne Deckung, 33 das ohne Fensterbank und Post, 34 das ohne Labyrinth unter dem Bett und mit festem Takt in der Hand; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 35);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken, 31 das ohne Bad, 32 das mit dem Garten ohne Deckung, 33 das ohne Fensterbank und Post, 34 das ohne Labyrinth unter dem Bett und mit festem Takt in der Hand, 35 das ohne Papierflugzeug (36 ist für das Terrarium); ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 37);
   assert.ok(neu.PLAETZE.at(-1) === 8 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });

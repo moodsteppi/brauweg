@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { ABLAGEN, DURCHGAENGE, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DURCHGAENGE, FLIEGERWEG, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -20,6 +20,7 @@ import { skinVon } from '../../skin';
 import type { Zug } from '../vorhersage';
 import type { Bildkasten } from '../freihalten';
 import { SPRUNGHOEHE } from '../kamera';
+import { fliegerzeichen } from './flieger';
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
 import { horchlage, type Horchlage } from './horchwarnung';
 import { wasTutTun, type Tat } from './tun';
@@ -128,7 +129,10 @@ export interface Lage {
   ueberspringbar: boolean;
 }
 
-const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus).map((d) => ({ nr: d.nr, ort: d.a }));
+/** An der Hakenkanone, am Seil oder im Papierflugzeug. */
+const inDerLuft = ({ zustand }: Pick<MenschSicht, 'zustand'>): boolean => zustand === 'zielt' || zustand === 'hangelt' || zustand === 'fliegt';
+/** Der Weg durch die Luft gehört nicht dazu: Er hat seine eigenen Schritte (flieger.ts). */
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d !== FLIEGERWEG).map((d) => ({ nr: d.nr, ort: d.a }));
 /** Zum gegrabenen Ausgang geht es nur durch dieses Tunnelnetz: erst zu einem seiner Löcher, dann unten weiter. */
 const GRABNETZ = tunnelBei(GRABUNG.a.x, GRABUNG.a.z).tunnel.netz, GRABLOECHER = LOECHER.filter((l) => l.netz === GRABNETZ);
 const untenZu = (l: Punkt): number => Math.hypot(l.x - GRABUNG.a.x, l.z - GRABUNG.a.z) / TUNNELWERTE.schnell;
@@ -183,7 +187,8 @@ function kartonziel(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
 }
 /** Wohin als Nächstes und auf welchem Weg. Ist man schon da, zeigt nichts mehr dorthin: Dann steht dort der Knopf, oder man läuft einfach weiter. */
 function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
-  if (f.gang !== null || f.zustand === 'zappelt') return null;
+  // An Kanone und Seil und im Flug zählt nur der nächste Handgriff.
+  if (f.gang !== null || f.zustand === 'zappelt' || inDerLuft(f)) return null;
   if (imKarton(f)) return kartonziel(sicht, f, gier);
   const unten = untenDrin(f.y), stadt = imStadt(f.y), alle = alleSchluessel(sicht.schluessel);
   const ziel = (art: Ziel['art'], weg: Wegstueck | null, ab: number): Ziel | null => {
@@ -246,7 +251,11 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
     // Wer schon oben springt, hat sich entschieden: EASY stünde ihm nur vor der Figur.
     return f.gang !== null ? [] : [...(f.y < SPRUNGHOEHE ? [{ art: 'easy' as const, d: LEITER }] : []), ...(offen ? [{ art: 'hard' as const, d: DURCHGAENGE[offen.nr]! }] : [])].map(({ art, d }) => ({ art, nr: d.nr, ort: d.a, offen: true, zu: false }));
   }
-  const laeuftDraussen = (m: MenschSicht): boolean => m.gang === null && m.zustand !== 'zappelt' && !untenDrin(m.y) && !drinnen(m);
+  const zeichen = fliegerzeichen(sicht, f), luft: Ausweg[] = zeichen ? [{ art: 'ausgang', nr: FLIEGERWEG.nr, farbe: 4, ...zeichen }] : [];
+  // Wer zielt, am Seil hängt oder fliegt, hat sich entschieden: Alle anderen Zeichen nähmen ihm nur die Sicht.
+  if (f && inDerLuft(f)) return luft;
+  // Wer fliegt, braucht kein Tor.
+  const laeuftDraussen = (m: MenschSicht): boolean => m.gang === null && m.zustand !== 'zappelt' && !inDerLuft(m) && !untenDrin(m.y) && !drinnen(m);
   const tore = f ? laeuftDraussen(f) : sicht.menschen.some(laeuftDraussen), ohneSchluessel = !alleSchluessel(sicht.schluessel), dort = ziel?.weg.at(-1);
   /** Was unter der Erde liegt, zeigt sich von oben an dem Loch, das hineinführt, und dem Alien dort, wo man herauskommt. */
   const zeigbar = (ort: Punkt3): Punkt3 => {
@@ -260,7 +269,7 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
     const d = sicht.durchgaenge[nr];
     if (!d || !(sicht.ich.rolle === 'mensch' ? freigeschaltet(d, sicht.werkzeuge) : d.zustand === 'offen' || d.zustand === 'verriegelt')) return [];
     return [{ art: 'ausgang', nr, ort, farbe: d.farbe, offen: d.zustand === 'offen', zu: d.zustand !== 'offen' && ((ohneSchluessel && d.auf < d.riegel) || !istVersorgt(d, sicht.werkzeuge)) }];
-  }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art, farbe: w.farbe }))];
+  }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art, farbe: w.farbe })), ...luft];
   return alle.filter((a) => !dort || a.ort.x !== dort.x || a.ort.z !== dort.z);
 }
 

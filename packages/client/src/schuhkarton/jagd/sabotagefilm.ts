@@ -7,11 +7,14 @@
  *
  * Nur Rechnen: kein three.js. Wo sie wann steht, sind Stützpunkte; dazwischen fährt sie weich und nie über einen hinaus, damit sie in keinem Möbel landet (sabotagefilm.test.ts).
  */
-import { MASCHINEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { MASCHINEN, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { insBild } from './ebene';
 import { weich, type Stelle, type Stuetze } from './filmweg';
+import { schiffslage, SCHLAEGT_AUF } from './flieger/schiffslage';
 import { hochkant, kurz, type Kameralage } from './kamera';
 import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
@@ -26,6 +29,14 @@ export const FILM = {
 
 const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), ZH = zeiten(WASSERHAHN), ZR = zeiten(HEIZREGLER), DX = MASCHINEN.domino.x, { fernseher: TV, motor: MO } = MASCHINEN;
 const dasAuto = (vor: number) => (t: number): Stelle => { const l = autoLage(t); return [l.x, l.y + 0.45, l.z - vor]; };
+
+/** Springt der Motor zum zweiten Mal an, geht sein Film anders weiter: Das Schiff hebt ab und kracht ins Rolltor. Bis dahin ist er derselbe. */
+export const STARTFILM = 9;
+const SCHIFFSTART = ZM.trifft, KRACHT = SCHIFFSTART + FEHLSTART.kracht;
+export const STARTENDE = SCHIFFSTART + 5.9;
+const dasSchiff = (t: number): Stelle => { const l = schiffslage(Math.max(0, t - SCHIFFSTART)); return [RAUMSCHIFF.x + l.x, 3.1 + l.y, RAUMSCHIFF.z + l.z]; };
+/** Welche Nummer man wegdrückt: Wer den Film vom Motor nicht sehen will, bekommt danach auch nicht den vom Start. */
+const urfilm = (nr: number | undefined): number | null => (nr === STARTFILM ? MOTOR : nr ?? null);
 
 /** Der Film zum Glas von Mensch `id` hat die Nummer `GLASFILM + id`. */
 export const GLASFILM = 10;
@@ -143,6 +154,24 @@ const FILME: Readonly<Record<number, Film>> = {
     ruhig: [[0, 1]],
     heim: 0.55,
   },
+  // Sie flieht zur Südseite, sieht zu, wie es stottert und abhebt, schwenkt ihm nach zum Tor und wieder zurück, bis es liegt. Zuletzt schaut sie durch das Loch in den Himmel.
+  [STARTFILM]: {
+    stuetzen: [
+      { t: 0, ort: [52.0, 3.75, 57.9], ziel: [MO.x, 2.75, 56.1], offen: 50 },
+      { t: SEILZUG.ab[2], ort: [51.9, 3.5, 57.6], ziel: [MO.x, 2.8, 56.0], offen: 44 },
+      { t: ZM.los + 0.05, ort: [52.2, 4.1, 57.7], ziel: [MO.x, 2.9, 55.4], offen: 52 },
+      { t: SCHIFFSTART + 0.15, ort: [55.6, 5.0, 58.3], ziel: dasSchiff, offen: 60 },
+      { t: SCHIFFSTART + 0.75, ort: [57.0, 4.6, 61.2], ziel: dasSchiff, offen: 64 },
+      { t: SCHIFFSTART + FEHLSTART.schiesst - 0.1, ort: [56.5, 4.2, 62.0], ziel: dasSchiff, offen: 60 },
+      { t: KRACHT, ort: [56.0, 4.3, 62.0], ziel: dasSchiff, offen: 66 },
+      { t: SCHIFFSTART + SCHLAEGT_AUF, ort: [57.0, 4.7, 61.4], ziel: dasSchiff, offen: 62 },
+      { t: SCHIFFSTART + FEHLSTART.liegt + 0.15, ort: [57.0, 4.9, 61.0], ziel: [50.8, 3.0, 56.8], offen: 62 },
+      { t: SCHIFFSTART + 5.2, ort: [56.4, 5.8, 58.6], ziel: [LOCH.x, LOCH.y - 0.4, LOCH.z + 0.2], offen: 58 },
+      { t: STARTENDE, ort: [57.4, 6.4, 57.0], ziel: [LOCH.x, LOCH.y, LOCH.z], offen: 52 },
+    ],
+    ruhig: [[0, 1], [SCHIFFSTART - 0.05, 4], [KRACHT - 0.05, 6], [SCHIFFSTART + FEHLSTART.liegt, 8], [SCHIFFSTART + 5.0, 9]],
+    dauer: STARTENDE,
+  },
 };
 
 /** Die Stützpunkte stehen in den Höhen der Regeln. In der Garage liegt das Bild tiefer. */
@@ -188,9 +217,9 @@ export class Sabotagefilm {
   get an(): boolean { return this.laeuft !== null; }
   /** Steht sie in einem Fluchtfilm, also weit weg vom Haus? */
   get weitDraussen(): boolean { return this.laeuft !== null && this.laeuft.nr >= FLUCHTFILM; }
-  abbrechen(): void { this.aus = this.laeuft?.nr ?? this.aus; }
+  abbrechen(): void { this.aus = urfilm(this.laeuft?.nr) ?? this.aus; }
   /** Zeigt er das? Nicht, wenn es vorbei oder weggedrückt ist. */
-  soll(a: Filmauftrag | null): a is Filmauftrag { return a !== null && a.nr !== this.aus && a.t < filmende(a.nr); }
+  soll(a: Filmauftrag | null): a is Filmauftrag { return a !== null && urfilm(a.nr) !== this.aus && a.t < filmende(a.nr); }
   /** Springt die Ansicht im nächsten Bild? Dann braucht es vorher eines von der alten. */
   blendet(a: Filmauftrag | null): boolean {
     if (!this.soll(a)) return this.laeuft !== null;
@@ -198,7 +227,7 @@ export class Sabotagefilm {
   }
   /** `spielkamera`: wo sie ohne den Film stünde; `zuletzt`: wo sie im letzten Bild stand. `null`: Es läuft keiner. */
   bild(a: Filmauftrag | null, spielkamera: Kameralage, zuletzt: Kameralage | null, seiten: number): Filmbild | null {
-    if (a?.nr !== this.aus) this.aus = null;
+    if (urfilm(a?.nr) !== this.aus) this.aus = null;
     if (!this.soll(a)) { this.laeuft = null; return null; }
     if (this.laeuft?.nr !== a.nr) this.laeuft = { nr: a.nr, von: zuletzt ?? spielkamera, war: 0 };
     this.laeuft!.war = bildnummer(a.nr, a.t);

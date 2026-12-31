@@ -86,7 +86,7 @@ describe('Reihe der Figuren', () => {
   };
   const reihe = (): HTMLElement => screen.getByRole('radiogroup', { name: 'Deine Figur' });
 
-  it.each([8, 13, 30])('mit %i Figuren: Alle stehen in einer Reihe, und die eigene rückt in die Mitte', (zahl) => {
+  it.each([8, 14, 30])('mit %i Figuren: Alle stehen in einer Reihe, und die eigene rückt in die Mitte', (zahl) => {
     for (let i = vorher; i < zahl; i++) vorrat.push(i as SkinId);
     const { nach } = vermiss(), eigene = (SKINS.length - 2) as SkinId;
     render(<Figurenwahl lobby={lobby(eigene)} senden={() => undefined} />);

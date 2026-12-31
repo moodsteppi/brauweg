@@ -79,6 +79,7 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   if (motor && s.zeit - motor.seit > MOTORBEGINN) rufe.push({ name: 'motor_laeuft', ort: { x: MASCHINEN.motor.x, y: MASCHINEN.motor.oben, z: MASCHINEN.motor.z } });
   const auto = s.flitzer;
   if (auto?.lage === 'faehrt' && auto.tempo > ROLLT) rufe.push({ name: 'flitzer_faehrt', ort: auto });
+  for (const m of s.menschen) if (m.zustand === 'fliegt') rufe.push({ name: 'flug_wind', ort: m });
   for (const m of s.menschen) {
     if (m.zustand === 'knackt') rufe.push({ name: 'nesteln', ort: m });
     const eben = vorher?.menschen.find((v) => v.id === m.id);

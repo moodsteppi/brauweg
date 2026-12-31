@@ -513,9 +513,9 @@ describe('Unter der Erde und im Garten', () => {
       ich(s).tempo = 4; expect(lage(s).mensch!.versteckt).toBe(false);
     }
   });
-  it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle vier von Anfang an', () => {
+  it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle fünf von Anfang an, auch den Käfig mit der Hakenkanone', () => {
     expect(lage(draussen()).auswege).toEqual([]);
-    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 4 }, () => ['ausgang', true, false]));
+    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 5 }, () => ['ausgang', true, false]));
     const s = draussen(), blass = (): boolean[] => lage(s).auswege.filter((a) => a.art === 'ausgang').map((a) => a.zu);
     kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
     expect(blass()).toEqual([]);

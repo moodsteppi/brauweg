@@ -1,0 +1,34 @@
+/**
+ * Der Weg durch die Luft: was gerade geht, für Kern, Gerät und Bots. Gehandelt wird in flieger.ts.
+ */
+import { STEIGWEG } from './arena.js';
+import { DECKENRING, FLUGZEUGPLATZ, KANONENPLATZ } from './fliegerplatz.js';
+import type { DurchgangSicht, Fliegerstand, Lauffigur, Punkt, Punkt3 } from './typen.js';
+import { DURCHGANG, FLIEGER, FLUG, SEIL } from './werte.js';
+
+const EPS = 1e-9;
+const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** An dieser Stelle in `entkommen.tor`: nicht durch ein Tor, sondern im Papierflugzeug darüber hinweg. */
+export const DARUEBER = -1;
+
+/** Steht oben ein Papierflugzeug bereit? */
+export const flugzeugDa = ({ flugzeug }: Pick<Fliegerstand, 'flugzeug'>, zeit: number): boolean => zeit >= flugzeug - EPS;
+
+/** Was ein Druck auf den großen Knopf hier bewirkt: an die Kanone, ans Seil, ins Flugzeug. `da`: Es steht eines bereit. */
+export type Fliegerwirkung = { art: 'zielen' } | { art: 'hangeln' } | { art: 'abheben' };
+export interface Fliegerlage extends Pick<Fliegerstand, 'seil'> { da: boolean }
+export function wirkungAmFlieger(f: Punkt3 & { amBoden: boolean }, { seil, da }: Fliegerlage, kaefig: DurchgangSicht['zustand'] | undefined): Fliegerwirkung | null {
+  if (!f.amBoden) return null;
+  if (seil === null) return kaefig === 'offen' && Math.abs(f.y) < 0.3 && weit(f, KANONENPLATZ) <= DURCHGANG.reichweite + EPS ? { art: 'zielen' } : null;
+  if (Math.abs(f.y) < 0.3) return weit(f, DECKENRING) <= FLIEGER.reichweite + EPS ? { art: 'hangeln' } : null;
+  return da && Math.abs(f.y - FLUGZEUGPLATZ.y) < 0.3 && weit(f, FLUGZEUGPLATZ) <= FLIEGER.reichweite + 0.4 + EPS ? { art: 'abheben' } : null;
+}
+export const lageVon = (s: Fliegerstand, zeit: number): Fliegerlage => ({ seil: s.seil, da: flugzeugDa(s, zeit) });
+
+/** Zu hoch für Griff, Faust und Wurf: oben am Seil, auf den Brettern unter dem Dach, im Flug, solange er hoch ist. Im Steigrohr kommt sie auch unten nicht an ihn heran. */
+export function ausserReichweite(f: Pick<Lauffigur, 'y' | 'luftweg' | 'gang'>): boolean {
+  if (f.gang?.nr === STEIGWEG.nr) return true;
+  const { luftweg } = f;
+  return f.y > (luftweg?.art === 'flug' ? FLUG.greifbar : luftweg?.art === 'seil' ? SEIL.greifbar : FLIEGER.hoch);
+}

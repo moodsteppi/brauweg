@@ -42,7 +42,7 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   ...rund('dosen', 0.55, [45.4, 8.6]), ...rund('murmeln', 0.8, [50.4, 6.2]), ...rund('ente', 0.35, [56, 11.4], [40.4, 14.9]), ...eckig('folie', 2.2, 1.6, [45.6, 16.9]), ...rund('kruemel', 1, [50.4, 19.8]),
   ...eckig('diele', 1.6, 0.9, [38.6, 9.6], [60.4, 19.8]), ...eckig('klavier', 2.6, 1, [55, 20.6]), ...eckig('glocke', 3.4, 0.3, [49.8, 2.6]),
   // Garage: Farbdosen, Schrauben, Späne und eine Ente, die niemand vermisst.
-  ...rund('dosen', 0.55, [53.4, 50.2]), ...rund('murmeln', 0.8, [46.6, 50.6]), ...rund('kruemel', 1, [39.2, 56.5]), ...rund('ente', 0.35, [59.9, 54.2]),
+  ...rund('dosen', 0.55, [53.4, 50.2]), ...rund('murmeln', 0.8, [46.6, 50.6]), ...rund('kruemel', 1, [41.7, 56.6]), ...rund('ente', 0.35, [59.9, 54.2]),
 ].map((k, nr) => ({ nr, ...k }));
 
 /** Steht hier jemand darauf? */

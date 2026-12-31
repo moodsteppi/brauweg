@@ -8,6 +8,7 @@ import type { KartonwegArt, SkinId, SpielArt, WerkzeugArt } from '@brauweg/schuh
 
 import { FARBE, SKINFARBE } from '../../farben';
 import { ALIENFARBEN } from '../../modelle/alien/palette';
+import { Churrogesicht } from '../../oberflaeche/rahmen/Churro';
 import { istPinguin, Pinguingesicht } from '../../oberflaeche/rahmen/Pinguine';
 import type { TatArt } from './tun';
 
@@ -59,8 +60,17 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   bretterloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="m11 44-2-9 4-8 7-3 5-5 8 4 6 9-1 12Z" fill={LOCH} /><Kriecher x={21} y={35} /><path d="m5 11 37 9" stroke={FARBE.tinte} strokeWidth="12" /><path d="m5 11 37 9" stroke={HOLZ} strokeWidth="6.5" /><path d="M8 11.7h.1M38 19h.1" strokeWidth="4" /></>,
   rutsche: <><path d="M20 2h9v42h-9Z" fill="#7fcab4" /><path d="M41 7q2 7-16 9T9 25q1 7 18 8t17 10" stroke={FARBE.tinte} strokeWidth="11" /><path d="M41 7q2 7-16 9T9 25q1 7 18 8t17 10" stroke={terrakotta} strokeWidth="5.5" /><path d="M20 2h9v9h-9Z" fill="#7fcab4" /><g transform="translate(-13 6)"><path d="M21 23v-6a6 6 0 0 1 12 0v2l9 2v5H25Z" fill={blaugrau} /><circle cx="27" cy="7.5" r="5.5" fill={creme} /></g></>,
   schiffsluke: <><path d="M13 13a11 9 0 0 1 22 0Z" fill={GLAS} /><path d="M3 18q0-6 21-6t21 6q-4 8-21 8T3 18Z" fill="#b9b0cc" /><path d="M16 24h16l-2 4H18Z" fill={LOCH} /><path d="m33 26 8 5" strokeWidth="5" /><path d="M9 16h.1M39 16h.1" stroke={senf} strokeWidth="4.5" /><Kerl x={24} y={27} /><path d="M10 43v-9m-4 4 4-4 4 4" strokeWidth="4" /></>,
+  // Der Weg durch die Luft: die Hakenkanone, das Fadenkreuz, das Seil hinauf und das Papierflugzeug. Und im Steigrohr wieder hinunter.
+  zielen: <><path d="M9 44 13 30h16l5 14Z" fill={blaugrau} /><path d="m14 31 14-20 9 6-13 19Z" fill={senf} /><path d="M33 13c-1-6 2-10 7-10M33 13c5 3 9 1 11-3" strokeWidth="4" /><circle cx="20" cy="31" r="4.5" fill={creme} /></>,
+  schiessen: <><circle cx="24" cy="24" r="16" fill={creme} /><circle cx="24" cy="24" r="8" fill={terrakotta} /><path d="M24 3v13m0 16v13M3 24h13m16 0h13" strokeWidth="4" /></>,
+  hangeln: <><path d="M15 3v42" stroke={FARBE.tinte} strokeWidth="7" /><path d="M15 3v42" stroke={senf} strokeWidth="3" /><Kerl x={24} y={22} /><path d="M39 36V11m-6 7 6-7 6 7" strokeWidth="4.5" /></>,
+  seiltakt: <><path d="M24 2v44" stroke={FARBE.tinte} strokeWidth="7" /><path d="M24 2v44" stroke={senf} strokeWidth="3" /><path d="M17 12h14v8H17ZM15 26h14v8H15Z" fill={creme} /><path d="M41 32V13m-5 6 5-6 5 6M7 32V13m-5 6 5-6 5 6" strokeWidth="4" /></>,
+  abheben: <><path d="M3 27 45 7 31 39 21 29Z" fill={papier} /><path d="M45 7 21 29v13l6-8" fill={GLAS} /><path d="M8 38c3-2 5-2 8-1M5 44c4-2 7-2 11 0" strokeWidth="3" /></>,
+  umkehren: <><path d="M14 3h20v42H14Z" fill={STAHL} /><path d="M12 9h24M12 39h24" strokeWidth="5" /><path d="M24 15v18m-7-7 7 7 7-7" strokeWidth="5" /></>,
   luke: <><path d="M4 30 24 20l20 10-20 13Z" fill={LOCH} /><path d="M24 20 44 30V11L24 3Z" fill={HOLZ} /><Kerl x={20} y={15} /></>,
 };
+/** Loslassen: eine offene Hand, und er fällt. */
+export const Losbild = (): ReactNode => <Bild><path d="M14 2v18" stroke={FARBE.tinte} strokeWidth="7" /><path d="M14 2v18" stroke={senf} strokeWidth="3" /><Kerl x={28} y={12} /><path d="M28 33v12m-6-6 6 6 6-6" strokeWidth="4.5" /></Bild>;
 export const TatBild = ({ art }: { art: Bildart }): ReactNode => { const bild = TAT[art] ?? STREICH[art]; return bild ? <Bild>{bild}</Bild> : null; };
 
 /** Womit ein Ausgang aufgeht; jedes liegt schräg im Feld. */
@@ -196,8 +206,8 @@ export const Menuebild = (): ReactNode => <Bild><path d="M8 14h32M8 24h32M8 34h3
 /** Zeigt nach oben; wohin es wirklich geht, dreht das Element ringsum. */
 export const Pfeilbild = ({ farbe }: { farbe: string }): ReactNode => <Bild><path d="M24 5 38 38 24 30 10 38Z" fill={farbe} /></Bild>;
 
-/** Gesicht einer Figur mit ihrem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. Bei den verkleideten Pinguinen ist es der Kopf ihrer Zeichnung. */
-export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (id !== 5 && istPinguin(id) ? <Bild><Pinguingesicht id={id} /></Bild> : (
+/** Gesicht einer Figur mit ihrem Erkennungszeichen, damit niemand nur nach der Farbe gehen muss. Bei den verkleideten Pinguinen und beim Churro ist es der Kopf ihrer Zeichnung. */
+export const Gesicht = ({ id }: { id: SkinId }): ReactNode => (id === 13 ? <Bild><Churrogesicht /></Bild> : id !== 5 && istPinguin(id) ? <Bild><Pinguingesicht id={id} /></Bild> : (
   <Bild>
     {id === 1 && <><circle cx="10" cy="11" r="6" fill="#3a2430" /><circle cx="38" cy="11" r="6" fill="#3a2430" /></>}
     {id === 4 && <path d="M6 33a7.5 7.5 0 0 1-2-13a7.5 7.5 0 0 1 6-11a8 8 0 0 1 14-4a8 8 0 0 1 14 4a7.5 7.5 0 0 1 6 11a7.5 7.5 0 0 1-2 13Z" fill="#4d3034" />}

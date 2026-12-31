@@ -25,6 +25,7 @@
 import { DACHPULT, DINGE, DINGMASS, amHohenVorbei, bisKarton, dingUnter, freieSicht, imKarton, istFrei, kreisGegen } from './arena.js';
 import { unerreichbar } from './bewegung.js';
 import { drueckeDach } from './dach.js';
+import { ausserReichweite } from './fliegerlage.js';
 import { HINDERNISSE } from './grund.js';
 import { imHeckengang } from './gruen.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
@@ -64,7 +65,7 @@ export function laesstLos({ alien: a, zeit }: Welt): boolean {
 
 /** Wer sich versteckt, den darf auch das Zielen nicht verraten; deshalb fragen Zielen und Zupacken dasselbe. In den Gang unter der dicken Hecke passt keine Hand. */
 const greifbar = (welt: Welt, f: Mensch): boolean =>
-  f.ort === 'haus' && !imKarton(f) && !unerreichbar(f) && !f.verdeckt && !imHeckengang(f) && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !imKarton(f) && !unerreichbar(f) && !f.verdeckt && !imHeckengang(f) && !ausserReichweite(f) && welt.zeit >= f.unangreifbarBis;
 
 /** Der nächste greifbare Mensch, dessen Mitte höchstens `weite` von `p` weg ist. */
 function naechster(welt: Welt, p: Punkt, weite: number, passt: (f: Mensch) => boolean = () => true): Mensch | null {

@@ -5,7 +5,7 @@
 import type { SkinId } from './typen.js';
 
 /** Mehr als Plätze: Auch die Aliens haben eine ausgesucht, für die Runde, in der sie Mensch sind, und wer als Letzter kommt, soll noch wählen können. */
-export const SKINS: readonly SkinId[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+export const SKINS: readonly SkinId[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 export const istSkin = (v: unknown): v is SkinId => SKINS.some((s) => s === v);
 
 /** Erst die Wünsche, der erste gewinnt; wer keinen hat oder zu spät kam, nimmt die nächste freie Figur. */

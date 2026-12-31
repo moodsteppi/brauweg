@@ -235,6 +235,13 @@
 .sk .skj-knoepfe .skj-tun[data-tat='zappeln'] { --zug: -16px; width: 132px; height: 132px; margin: 0 28px 28px 0; }
 .sk .skj-tun[data-tat='zappeln'] .skj-bild { width: 54px; height: 54px; }
 .skj-tun[data-tat='zappeln'] b { font-size: 19px; }
+/* Am Seil in der Garage dasselbe Spiel, nur ohne Stücke; daneben ein kleiner Knopf zum Loslassen. Er steht hoch genug, dass ihn im Eifer niemand trifft. */
+.sk .skj-knoepfe .skj-tun[data-tat='seiltakt'] { width: 124px; height: 124px; margin: 0 26px 26px 0; }
+.sk .skj-tun[data-tat='seiltakt'] .skj-bild { width: 52px; height: 52px; }
+.skj-tun[data-tat='seiltakt'] b { font-size: 17px; }
+.sk .skj-knoepfe .skj-los { width: 66px; height: 66px; margin: 0 14px 0 0; }
+.sk .skj-los .skj-bild { width: 28px; height: 28px; }
+.skj-los b { font-size: 13px; }
 /* Aufstehen: so groß wie Zappeln, denn auch hier liegt man da und tut nichts anderes. Er pocht viermal je Sekunde: So schnell drückt, wer am schnellsten wieder steht. */
 .sk .skj-knoepfe .skj-tun[data-tat='aufstehen'] { width: 132px; height: 132px; margin: 0 24px 24px 0; animation: skj-herein 0.18s ease-out, skj-pocht 0.25s ease-out 0.18s infinite; }
 .sk .skj-tun[data-tat='aufstehen'] .skj-bild { width: 58px; height: 58px; }

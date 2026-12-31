@@ -6,6 +6,7 @@ import { WebSocket } from 'ws';
 import { PFAD, PROTOKOLL, sichtErgaenzen, type AnClient, type AnServer, type Plaetze } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SchuhkartonGateway } from '../src/realtime/schuhkarton.js';
 import { umfangAusUmgebung, imUmfang } from '../src/umfang.js';
@@ -33,7 +34,8 @@ async function aufbau(t: TestContext, wiederkommen = 45_000) {
     });
     ws.on('close', (code) => { stand.zu = code; });
     await new Promise<void>((r, f) => { ws.once('open', () => r()); ws.once('error', f); });
-    const bis = async <T>(was: string, pruefe: () => T | null | undefined | false, frist = 5000): Promise<T> => {
+    // Großzügig, denn der erste Bot eines Laufs rechnet das ganze Wegenetz am Stück: Auf einem vollen Rechner dauert das länger als alles andere hier.
+    const bis = async <T>(was: string, pruefe: () => T | null | undefined | false, frist = 30_000): Promise<T> => {
       const ende = Date.now() + frist;
       while (Date.now() < ende) {
         const e = pruefe();
@@ -259,13 +261,13 @@ test('Figuren: Jeder sucht sich eine aus, keine gibt es zweimal, und Bots nehmen
   // Aussuchen darf jeder, nicht nur wer den Raum aufgemacht hat.
   ben.senden({ t: 'skin', skin: 5 });
   assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'skinVergeben', fatal: false });
-  for (const skin of [-1, 13, 1.5, '2', null, undefined]) {
+  for (const skin of [-1, SKINS.length, 1.5, '2', null, undefined]) {
     ben.senden({ t: 'skin', skin } as Record<string, unknown>);
     assert.equal((await ben.warte('fehler')).grund, 'ungueltig');
   }
   // Auch die letzte der Reihe geht. Die Bots nehmen deshalb keine andere: Sie zählen von unten.
-  ben.senden({ t: 'skin', skin: 12 });
-  assert.deepEqual(await figuren(anna, (s) => s[1] === 12), [5, 12, 1, 0]);
+  ben.senden({ t: 'skin', skin: SKINS.at(-1)! });
+  assert.deepEqual(await figuren(anna, (s) => s[1] === SKINS.length - 1), [5, SKINS.length - 1, 1, 0]);
   ben.senden({ t: 'skin', skin: 2 });
   assert.deepEqual(await figuren(anna, (s) => s[1] === 2), [5, 2, 1, 0]);
   // Was Ben nicht mehr trägt, ist wieder frei; auch das Alien darf wählen.
@@ -285,7 +287,7 @@ test('Figuren: Jeder sucht sich eine aus, keine gibt es zweimal, und Bots nehmen
   for (const s of sichten) assert.deepEqual(s.sitze.map((x) => [x.mensch, x.skin]), [[null, null], [0, 2], [1, 1], [2, 3]]);
   // In der Runde steht fest, wer wie aussieht: Es geschieht nichts, und niemand bekommt eine Absage.
   ben.senden({ t: 'skin', skin: 4 });
-  ben.senden({ t: 'skin', skin: 13 } as Record<string, unknown>);
+  ben.senden({ t: 'skin', skin: SKINS.length } as Record<string, unknown>);
   assert.equal((await ben.warte('fehler')).grund, 'ungueltig', 'die erste Absage gilt erst der zweiten Nachricht');
   assert.equal(ben.stand.sicht!.sitze[1]!.skin, 2);
 });

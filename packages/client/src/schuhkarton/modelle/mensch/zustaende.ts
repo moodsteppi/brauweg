@@ -7,6 +7,7 @@ import { laufen, stehen, type Lauf, type Zustandsart } from './grundhaltung';
 import { JAGDZUSTAENDE } from './jagdzustaende';
 import { fuss, haende, hand, lege, type Pose } from './pose';
 import { mische, spur, welle } from './rechnen';
+import { tanzen } from './tanz';
 import { strampeln } from '../strampeln';
 
 export type { Lauf, Zustandsart };
@@ -66,6 +67,7 @@ export const ZUSTAENDE = {
   gehoben: { haltung: gehoben, haerte: 12, haengt: true },
   zappeln: { haltung: zappeln, haerte: 16, haengt: true },
   jubeln: { haltung: jubeln, haerte: 15 },
+  tanzen: { haltung: tanzen, haerte: 12 },
   ...JAGDZUSTAENDE,
 } as const satisfies Record<string, Zustandsart>;
 export type Zustandsname = keyof typeof ZUSTAENDE;

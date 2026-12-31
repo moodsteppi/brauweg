@@ -30,7 +30,7 @@ Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nic
 
 Leere Plätze spielen Bots.
 
-Wer man ist, sucht man sich im Warteraum aus: Schal, Dutts, Mütze, Regenhut, Locken, Pinguin, Dino, Kochmütze, Astronaut, Rennfahrer, Pilot, Kuh oder Ritter. Jede Figur gibt es je Raum nur einmal; spielen können alle dasselbe.
+Wer man ist, sucht man sich im Warteraum aus: Schal, Dutts, Mütze, Regenhut, Locken, Pinguin, Dino, Kochmütze, Astronaut, Rennfahrer, Pilot, Kuh, Ritter oder Churro. Jede Figur gibt es je Raum nur einmal; spielen können alle dasselbe.
 
 Jede Zahl steht in `packages/schuhkarton-kern/src/jagd/werte.ts`, jedes Maß in `jagd/arena.ts`, `jagd/grund.ts` (Garten), `jagd/tunnel.ts` und `jagd/rohre.ts`, sonst nirgends. Die Tabellen
 hier sind zum Nachlesen; weichen sie ab, gilt der Code.
@@ -464,6 +464,47 @@ einer Sabotage-Stelle, einem Ausgang oder dicht am Schuhkarton.
 - Computergegner fahren nicht. Ein Bot-Alien greift nach dem, der darin sitzt, und wirft das leere Auto gleich wieder weg.
 - **Auf der Karte** der Menschen steht es, solange es dasteht. Fährt jemand, sieht man ihn; hat es die Hand, steht es nirgends, sonst verriete es, wo sie ist. Das Alien sieht es nur im Licht seiner Hand.
 
+### Der Weg durch die Luft
+
+Der neunte Fluchtweg, in **jeder** Runde zusätzlich zu den drei gelosten Ausgängen, und der schwerste. Er führt aus der Garage über alles hinweg: Käfig auf, Haken an die Decke, am Seil hinauf, ins Papierflugzeug
+und durch ein Loch im Rolltor davon, ohne Gartentor. Regeln in `jagd/flieger.ts`, `luftweg.ts` und `fehlstart.ts`, Maße in `fliegerplatz.ts`, Zahlen in `werte.ts` (`FLIEGER`, `KANONE`, `SEIL`, `FLUG`, `FEHLSTART`, `BRETT`, `STURZ`).
+
+| Schritt | Was man tut | Was danebengehen kann |
+| --- | --- | --- |
+| **Käfig** | alle Schlüssel da, dann knacken wie jeden Ausgang; ein Schloss mehr als dort, dafür kein Werkzeug | |
+| **Hakenkanone** | Fadenkreuz auf den Ring an der Decke, großer Knopf | es schwankt; daneben: Krach, 1,4 s nachladen |
+| **Seil** | im Takt ziehen, derselbe Ring wie beim Zappeln, 15 s fehlerfrei, bis rund 25 s mit Fehlern | beim **dritten** Verfehlen (daneben oder ausgelassen) `seilkrach`: Alle hören es, das Alien sieht wo |
+| **Papierflugzeug** | einsteigen und lenken: links, rechts, Nase hoch oder runter | gegen Wand oder Möbel: Absturz, benommen, Krach, das Flugzeug ist weg |
+| **Loch** | hindurch, über die Grundstücksgrenze, egal wohin | wer im Garten landet, läuft zu Fuß weiter zum Tor |
+
+- **Seil und Loch bleiben bis zum Ende** der Runde, für alle. Beides kann niemand wieder schließen. Das Papierflugzeug trägt einen; 40 s nach dem Abflug hängt ein neues da.
+- **Ein Durchgang wie die anderen, aber kein Ausgang:** Der Käfig steht als `flieger` in `DURCHGAENGE` (`FLIEGERWEG`), damit Schlösser, Karte und Pfeile ihn von selbst kennen. In `AUSGAENGE` fehlt er: Er wird nicht gelost,
+  braucht kein Werkzeug, und durch ihn hindurch kommt man nirgendwohin. Seine Farbe ist die fünfte (`Ausgangfarbe` 4, Violett).
+  Auf der Karte steht er wie jeder Ausgang erst, wenn ihn jemand gefunden hat (`erkunden.ts`).
+- **Wo das Alien noch hinkommt:** am Seil bis 4 m, im Flug unter 3 m, auf dem Boden immer. Darüber greift und schlägt es ins Leere (`ausserReichweite` in `fliegerlage.ts`). Es sieht einen aber, und Horchen findet einen dort wie überall, sobald man sich rührt.
+- **Was das Alien erfährt:** jeden Fehlschuss, jedes dritte Verfehlen am Seil, jeden Absturz und harten Aufprall mit der Richtung wie bei jedem Krach, den Abflug einmal mit Ort. Einen dauerhaften Ort bekommt es nie.
+  Vom Loch wissen alle; ob das Seil hängt, das Flugzeug fehlt oder ein Brett knarrt, sieht es nur, wo es gerade hinschaut (`fliegerSicht` in `sicht.ts`).
+- **Fliegen ist Gleiten** (`fliege` in `luftweg.ts`): Es sinkt immer. Nase hoch kostet Tempo, Nase runter kostet Höhe, geschenkt gibt es nichts. Wird es zu langsam, sackt die Nase weg. Geradeaus sind es vom Brett bis zum Loch gut fünf Sekunden.
+- **Zielen, Hangeln und Fliegen laufen über die Vorhersage** wie Laufen und Auto: `Lauffigur.luftweg` trägt den ganzen Zustand samt Keim, Server und Gerät rechnen dieselben Schritte. Gezielt und geflogen wird **vom Bild aus** (rechts ist rechts,
+  `jagd/flieger/bedienung.ts` im Client), nicht vom Haus aus wie beim Laufen.
+  Wer zielt, hangelt oder fliegt, sieht nur noch das Zeichen dieses Wegs; die der anderen Ausgänge nähmen ihm die Sicht. Unter dem Flugzeug läuft sein Schatten mit: Daran liest der Pilot die Höhe ab, und das Alien, wo es fliegt.
+- **Computergegner** nehmen ihn kaum: `VORHABEN.flieger`, im Mittel wollen 3 % der Bots überhaupt, je mutiger und geschickter, desto eher (`nimmtDenFlieger` in `bots/wesen.ts`). Dabei treffen sie so oft daneben wie beim Zappeln. Ohne Loch gehen sie oben eine halbe Minute auf und ab und fliegen dann trotzdem; danach nehmen sie einen gewöhnlichen Ausgang.
+- Wer so entkommt, bekommt die Auszeichnung „Flugkapitän“. Das Ereignis dazu ist `ausbruch` mit dem Durchgang 47 und danach `entkommen` mit `tor: -1` (`DARUEBER`).
+
+**Der Fehlstart.** Das Loch entsteht erst, wenn der Motor im Raumschiff in dieser Runde zum **zweiten** Mal läuft. Dann stottert es, zündet, hebt ab und kracht ins große Rolltor an der Ostseite. Es fällt auf seinen Platz zurück und liegt dort schief,
+mit eingeknicktem Bein, und raucht weiter; begehbar bleibt es wie vorher. `Sicht.flieger.start` ist der Augenblick, aus dem Server und Gerät alles andere rechnen (`jagd/flieger/schiffslage.ts`). Wer später dazukommt, sieht darum dasselbe wie alle.
+
+- Wer im Schiff, darunter oder in seiner Bahn ist, fliegt hinaus wie geworfen: benommen, nie verloren. Wer den Motor angelassen hat, sieht einen Film bis zum Loch (`STARTFILM` in `sabotagefilm.ts`).
+- Die Panne „Motor“ läuft dabei wie jedes Mal: Das Alien hört so lange nichts anderes und muss danach die Stecker ziehen, sobald das Schiff wieder liegt. Ein drittes Mal gibt es nicht (`STREICH.motor`).
+- Ob das Dach offen ist, macht keinen Unterschied.
+
+**Das Steigrohr** steht in der Ecke gegenüber. Unten läuft man hinein wie in jedes Rohr, klettert ein paar Sekunden und kommt auf einem kleinen Brett unter dem Dach heraus, mit Blick auf das Flugzeug. Hinüber reicht kein Sprung.
+Es ist ein eigener Durchgang (`steigrohr`) und gehört nicht zum Netz in `rohre.ts`. Im Rohr und auf dem Brett greift einen niemand, durch das Glas sieht einen das Alien aber.
+Oben dreht die Kamera von selbst zum Flugzeug (`brettziel` in `jagd/flieger/kamera.ts`). Auf beiden Brettern schaut sie einem dicht über die Schulter; die gewohnte stünde hinter der Mauer oder über dem Dach.
+
+- **Niemand sitzt die Runde aus:** Beide Bretter kippen, das kleine nach 20 s, das am Flugzeug nach 45 s. Sechs Sekunden vorher knarren und zittern sie.
+- **Aus großer Höhe schlägt man auf** wie geschleudert: Beben, Staub, Sterne, benommen, mit schnellem Drücken früher wieder auf den Beinen, und das Alien hört es. Das gilt ab 7 m (`STURZ`); Regal und Werkbank sind niedriger, da bleibt alles beim Alten.
+
 ### Spuren
 
 - **Jeder Tritt bleibt stehen**, überall im Haus, in der Farbe dessen, der lief: 40 s lang, blasser gegen Ende. Zu dritt wird es schnell
@@ -745,6 +786,8 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   flitzer.ts                                  das Auto: einsteigen, heben, werfen, ausrollen; wie es fährt, steht in bewegung.ts
   fensterplatz.ts  pflanze.ts                 Fensterbank, Töpfe und Ranke in Zahlen; gießen, wachsen, das Versteck zwischen den Blättern
   briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
+  flieger.ts  luftweg.ts  takt.ts             der Weg durch die Luft: was daraus für die Runde folgt; zielen, hangeln, fliegen; der Takt am großen Knopf
+  fehlstart.ts  fliegerplatz.ts  fliegerlage.ts   das Raumschiff kracht ins Rolltor; Maße; wer gerade außer Reichweite ist und was der Knopf dort tut
   spiele/  bots/                              vierzehn Minispiele des Alien, zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
@@ -785,6 +828,8 @@ packages/client/src/schuhkarton
   jagd/modelle/spiegel.ts, kloausgang.ts   das Spiegelbild über dem Waschbecken; der Ausgang durch das Klo samt Rohr im Garten
   jagd/modelle/fensterplatz.ts, post.ts   Fenster, Fensterbank, Töpfe und die Pflanze, die wächst; Schlitz, Briefe im Fall, Stapel und Umschlag
   jagd/modelle/flitzer.ts, jagd/flitzerfuehrung.ts   das Auto samt Rädern, Federn und Überschlag; woran es im Bild gerade hängt: am Fahrer, an der Hand oder an nichts
+  jagd/flieger/                   Weg durch die Luft auf dem Gerät: bedienung.ts, kamera.ts, szene.ts (Haken, Flugzeug, Wind, Trümmer), schweben.ts, schiffslage.ts und lochform.ts (nur Rechnung)
+  jagd/modelle/fliegerecke.ts, hakenkanone.ts, papierflieger.ts, rolltor.ts, schiffsflug.ts   Käfig, Seil, Bretter und Steigrohr; Kanone; Flugzeug; Tor mit Loch; das Schiff beim Fehlstart und als Wrack
   jagd/modelle/haustierglas.ts, glaslage.ts   die Einmachgläser auf dem Couchtisch; was darin wann geschieht und klingt
   jagd/modelle/sabotage/          Aufziehauto, Dominosteine, Riesenlaser, Fernseher, Motor: ablauf.ts rechnet, wo was wann ist, der Rest baut es
   jagd/sabotagefilm.ts            die Kamerafahrten beim Sabotieren und die ins Einmachglas
@@ -863,6 +908,9 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - **Eingang, Raum und Freunde-Fenster passen immer ganz auf den Schirm**, hochkant und quer, ab 320 × 568. Wird es eng, gibt zuerst das Bild nach, dann entfallen Beschriftungen, nie ein Knopf; seitlich wischen lässt sich nur die
   Reihe der Figuren, und die Freunde blättern, statt zu rollen. `node werkzeug/schuhkarton-passt.mjs` misst das im Browser an `proben/raum.html`, in allen Größen und Zuständen, deutsch und englisch, mit und ohne Kerbe. Wer dort etwas
   dazustellt, lässt es laufen. Safari vor 16 kann sich nicht an der eigenen Fläche messen, dort darf die Seite weiter rollen.
+- **Das Titelbild** im Eingang (`rahmen/Bilder.tsx`, Teile in `Titelszene.tsx`, das Bad in `Titelbad.tsx`) zeigt das Haus, wie es im Spiel liegt: hinten vier Zimmer, vorn links das Bad, rechts daneben die Garage. Die Kacheln von
+  Brauweg nehmen dieselbe Zeichnung als Datei (`public/schuhkarton/titel.svg`); wer am Bild etwas ändert, schreibt sie mit `renderToStaticMarkup(<Titelbild />)` neu, `rahmen.test.tsx` vergleicht beide. Alien, Haus, Bad und Garage passen
+  ganz in die quadratische Kachel. In der breiten (16:9) fehlen oben die Fühler und unten der Saum.
 - **Plätze** stellt man mit einem Regler ein, der sich ziehen und wischen lässt und einrastet (`Platzregler.tsx`). Jeder Knopf im Eingang, Warteraum und Ergebnis hat ein Symbol (`Symbole.tsx`).
 - Wer nach 45 s nicht zurück ist, dessen Platz spielt ein Bot. Kommt die Person später in derselben Runde zurück, bekommt
   sie ihn wieder.
@@ -893,7 +941,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 35, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 37, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
@@ -934,7 +982,10 @@ es wird keine Modelldatei geladen.
   - Was weit absteht, weicht aus: Frackschöße und Umhang heben sich vom Boden und legen sich an, wo es eng ist, der Umhang schwingt nur nach außen, damit er nie durch den Leib sticht, und der Federbusch fällt nach hinten, sonst schaute er im Kriechgang oben heraus. Die Antenne schiebt der Astronaut zusammen.
   - Der **Glashelm** (`kuppel.ts`) ist das einzige durchsichtige Teil und deshalb ein eigenes Netz, also ein Zeichenaufruf mehr. Hände und Boden bleiben außerhalb der Kugel (`Huelle`), die Sterne der Benommenheit kreisen darum herum.
 - **Dino und Kochmütze** weichen ebenso aus: Zacken legen sich flach, der Schwanz geht zu den Füßen hin weg und klemmt im Türspalt zwischen den Beinen, die weiche Haube wird dort schmal. Bund und Haube sind ein Netz
-  zwischen Kopf und eigenem Knochen, deshalb biegt sich der Stoff, statt zu knicken. Leitfarbe der Kochmütze ist Königsblau, weil Orange auf Karte und Boden zwischen Terrakotta und Senf läge.
+  zwischen Kopf und eigenem Knochen, deshalb biegt sich der Stoff, statt zu knicken. Leitfarbe der Kochmütze ist Königsblau, weil ein gewöhnliches Orange auf Karte und Boden zwischen Terrakotta und Senf läge.
+- **Der Churro** ist eine einzige gerippte Teigstange: Kopf und Leib gehen ineinander über, die Knopfaugen sitzen auf zwei seitlichen Beulen, die Arme sind dünn, die Beine kurz. Wenn er jubelt, tanzt er: `tanz.ts` spielt gemessene Kurven ab (`tanzkurven.ts`, 24 Werte je Sekunde, gerechnet und nicht von Hand geändert).
+  Gezeichnet steht er in `oberflaeche/rahmen/Churro.tsx`, sein kleines Gesicht ist das obere Stück derselben Stange. Seine Leitfarbe ist ein grelles Orange, die Fußspur geht noch weiter ins Rote: Karamell, wie er
+  aussieht, wäre von Senf, Leder und Terrakotta nicht zu unterscheiden.
 
 - **Der Körper des Alien ist Zierde.** Die Regeln kennen nur seine Hand. Wo es steht, rechnet jedes Gerät selbst aus dem Weg der Hand (`modelle/alien/koerperweg.ts`):
   durch Türen, nie durch Mauern und Riesenmöbel, und wo das 5 m Umweg wären, als Geist geradeaus hindurch (`GEISTERWEG`). Es stößt niemanden um und verrät dem Alien nichts.
@@ -1018,7 +1069,7 @@ es wird keine Modelldatei geladen.
   einem Bach, dahinter Berge mit Schnee, darüber Wolken und Vögel. Der Kern kennt davon nichts. Drei Zeichenaufrufe; der Wald hängt je Feld an einem Gelenk, und nur Felder im Bild werden gezeichnet. Berge, Wolken und
   Vögel gibt es nur für den, der draußen ist: Drinnen ragten sie über die Mauern, dorthin, wo das Haus seine Decke hätte.
 - **Fluchtfilme** (seit 31.12.2026): Wer durch ein Gartentor ist, sieht einen kurzen Film, wie er entkommt, je Ausgang ein anderer: Klappe: im Spielzeugauto über die Straße. Fenster: auf einer Gans davon. Luke: unter der Straße
-  durch und aus dem Gully. Gitter: an einer Pusteblume durch die Luft. Mauerloch: auf der Maus durchs hohe Gras in den Wald. Oberlicht: am Bügel die Wäscheleine hinunter. Abfluss: im Papierboot den Bach hinab. Erdloch: durch die Erde. Toilette: auf einem Stück Seife aus dem Rohr, den Rinnstein entlang und quer über die Straße. Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er sieht ihn.
+  durch und aus dem Gully. Gitter: an einer Pusteblume durch die Luft. Mauerloch: auf der Maus durchs hohe Gras in den Wald. Oberlicht: am Bügel die Wäscheleine hinunter. Abfluss: im Papierboot den Bach hinab. Erdloch: durch die Erde. Toilette: auf einem Stück Seife aus dem Rohr, den Rinnstein entlang und quer über die Straße. Papierflugzeug: mit einem Looping über den Wald und in ein Vogelnest; hier fängt der Film an, sobald man über die Grenze ist. Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er sieht ihn.
   - `jagd/modelle/flucht/ablauf.ts` rechnet ohne three.js aus den Sekunden seit dem Tor, wo alles ist und wo die Kamera steht (`jagd/filmweg.ts`), `requisiten.ts` baut, was nur dort vorkommt, `sabotagefilm.ts` spielt ihn ab
     wie die Sabotagen. Tippen überspringt ihn. Ist weniger Bewegung eingestellt, steht je Einstellung ein Bild.
   - Wer auf etwas sitzt, wird über `aufgesessen` gesetzt, sonst löst sich die Figur bei jeder Neigung vom Sitz. Wo eine Filmkamera steht, darf nichts Zufälliges wachsen: Der Platz gehört in `KAMERAPLAETZE` (`umgebung.ts`). Uhr, Schlüssel und

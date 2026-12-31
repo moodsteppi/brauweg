@@ -48,12 +48,13 @@ function surft(p: Pose, l: Lauf): void {
 export const GRIFFHOEHE = 0.98;
 /** Hängt mit beiden Händen an einem Griff über dem Kopf; die Beine schwingen nach. */
 function haengtDran(p: Pose, l: Lauf): void {
-  const w = welle(l.t * 0.9), v = welle(l.t * 0.9 - 0.12);
-  lege(p, { beckenY: 1, beckenZ: 0, kipp: 0.05 + w * 0.07, wurzelY: (GRIFFHOEHE - l.bau.bein - l.bau.rumpf - l.bau.arm) / l.bau.bein });
+  // Bei einem langen Rumpf wie dem des Churro sitzen die Schultern tiefer darunter, und die Füße müssen höher.
+  const w = welle(l.t * 0.9), v = welle(l.t * 0.9 - 0.12), lang = Math.max(0, l.bau.rumpf - 0.33);
+  lege(p, { beckenY: 1, beckenZ: 0, kipp: 0.05 + w * 0.07, wurzelY: (GRIFFHOEHE - l.bau.bein - l.bau.rumpf - l.bau.arm + lang * 0.05) / l.bau.bein });
   p.kopfNick -= 0.22;
   p.stauch += 0.03;
   haende(p, { x: 0.1, y: 0.98, z: 0.06, ell: 0.25, auf: 0.1 });
-  for (const [s, m] of [['L', 1], ['R', -1]] as const) fuss(p, s, { x: 0.8, y: 0.12 + m * v * 0.1, z: -0.2 - v * 0.3 + m * w * 0.1, kipp: 0.7, dreh: 0.1, knie: 0.35 });
+  for (const [s, m] of [['L', 1], ['R', -1]] as const) fuss(p, s, { x: 0.8, y: 0.12 + lang * 0.8 + m * v * 0.1, z: -0.2 - v * 0.3 + m * w * 0.1, kipp: 0.7, dreh: 0.1, knie: 0.35 });
   lege(p, { auge: 1.3, blickY: -0.3, braue: 0.9, mundBreit: 1.1, mundBogen: 0.7, mundAuf: 0.45 });
 }
 /** Schaut über einen Rand, die Finger darauf. `tempo`: wohin der Kopf gedreht ist, −1 bis 1. */

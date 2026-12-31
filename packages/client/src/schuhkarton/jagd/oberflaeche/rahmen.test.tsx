@@ -172,6 +172,16 @@ describe('Ergebnis', () => {
       cleanup();
     }
   });
+  it('der Churro tanzt, wenn er draußen ist, sonst steht er still wie alle', () => {
+    for (const lage of ['frei', 'raus'] as const) {
+      const s = ende('menschen'), wer = s.stand[0]!;
+      wer.lage = lage;
+      s.sitze.find((x) => x.mensch === wer.id)!.skin = 13;
+      const { container } = render(<Ergebnis sicht={s} gastgeber={null} onNochmal={() => undefined} onVerlassen={() => undefined} />);
+      expect(container.querySelectorAll('[data-tanzt]'), lage).toHaveLength(lage === 'frei' ? 1 : 0);
+      cleanup();
+    }
+  });
   it('kaputte Auszeichnungen fallen weg, die Sprache stimmt', () => {
     setzeSprachwahl('en');
     expect(auszeichnungen(ende('alien').zusatz)).toEqual([{ sitz: 1, titel: 'Door opener' }]);

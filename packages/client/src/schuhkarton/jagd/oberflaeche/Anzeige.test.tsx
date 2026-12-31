@@ -1,7 +1,7 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
-import { STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { STATIONEN, STEIGWEG, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { zappellaengen, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, MenschZustand, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
@@ -121,6 +121,18 @@ describe('Mensch', () => {
     zeige('imKarton');
     expect([...document.querySelectorAll('.skj-auswege b')].map((b) => b.textContent)).toEqual(['EASY', 'HARD']);
     expect(document.querySelector<HTMLElement>('.skj-wegpunkt')!.dataset.schritt).toBe('weiter');
+  });
+  it('am Seil zieht der große Knopf im Takt, und daneben lässt einer los; an der Kanone schießt er, und im Steigrohr dreht er um', () => {
+    const ist = (zustand: MenschZustand, gang: number | null = null) => (s: Sicht): void => { const f = s.menschen.find((m) => m.id === s.ich.mensch)!; Object.assign(f, { zustand, gang, y: gang === null ? 4 : 5 }); };
+    zug = { ...HEIL, seit: 0.5, folge: 0, sitzt: true };
+    zeige('mensch'); spaeter(heraus); spaeter(ist('hangelt'));
+    expect(knoepfe()).toEqual(['Los!', 'Ziehen']); expect(document.querySelector('.skj-zugring')).not.toBeNull();
+    druecke(/Ziehen/); lass(/Ziehen/); expect([gezogen, gehuepft, getan]).toEqual([1, [], []]);
+    druecke(/Los!/); lass(/Los!/); expect([gezogen, gehuepft]).toEqual([1, [true, false]]);
+    spaeter(ist('zielt'));
+    druecke(/Feuer!/); lass(/Feuer!/); expect([gezogen, gehuepft, getan]).toEqual([2, [true, false], []]);
+    spaeter(ist('laeuft', STEIGWEG.nr)); expect(knoepfe()).toEqual(['Zurück']);
+    druecke(/Zurück/); lass(/Zurück/); expect([gezogen, gehuepft, getan]).toEqual([2, [true, false, true, false], []]);
   });
   it('an der Hecke zieht jeder Druck; der Ring läuft auf den Knopf zu, und sitzt der Zug, wird der Knopf grün', () => {
     zug = { ...HEIL, seit: 0.1, folge: 0, sitzt: false };
@@ -448,10 +460,11 @@ describe('Alien', () => {
   it('solange es jemanden trägt, führt ein Zeichen zum Schuhkarton und keins mehr zu den Ausgängen', () => {
     zeige('alien');
     const zeichen = (art: string): number => document.querySelectorAll(`.skj-auswege [data-art="${art}"]`).length;
-    expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 4]);
+    // Drei geloste, die Grabung und der Käfig mit der Hakenkanone.
+    expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 5]);
     spaeter((s) => { s.alien.traegt = { id: 0, seit: s.zeit } as never; });
     expect([zeichen('karton'), zeichen('ausgang')]).toEqual([1, 0]); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.inKarton']]);
-    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 4]);
+    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 5]);
   });
   it('nach dem Schlag läuft ein Ring, und so lange tut der Knopf nichts', () => {
     zeige('alienFaust');

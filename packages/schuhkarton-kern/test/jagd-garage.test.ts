@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DACHPULT, DURCHGAENGE, FEST, MOTOR, RAUMSCHIFF, STREICHE, flaecheUnter, gangDauer, obersteFlaeche, raumBei } from '../src/jagd/arena.js';
+import { unterwegs } from '../src/jagd/fehlstart.js';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, GARAGENTREPPE, TREPPE, inGarage, treppenhoehe } from '../src/jagd/grund.js';
 import { KRACHMACHER, grobeRichtung } from '../src/jagd/krach.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -69,8 +70,9 @@ function reisseAn(r: Runde): Runde {
   assert.equal(r.handeln(1, { art: 'tun' }), true);
   return bis(r, laeuft);
 }
-/** Das Alien geht hin und zieht einen Stecker nach dem anderen. */
+/** Das Alien geht hin und zieht einen Stecker nach dem anderen. Beim zweiten Mal fliegt das Schiff erst gegen das Tor; so lange kommt es nicht heran. */
 function stelleAb(r: Runde): void {
+  if (unterwegs(r.welt.flieger, r.welt.zeit)) { assert.equal(repariere(r, 'motor'), false); bis(r, () => !unterwegs(r.welt.flieger, r.welt.zeit)); }
   assert.equal(repariere(r, 'motor'), true);
   bis(r, () => !laeuft(r), spieler(r));
   bis(r, () => stufe(r) === null);

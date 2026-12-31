@@ -30,6 +30,8 @@ export interface Kameralage {
   neigung: number;
   /** Senkrechter Bildwinkel in Grad. */
   oeffnung: number;
+  /** Zur Seite gelegt, wie im Papierflugzeug in der Kurve; positiv kippt sie nach links. */
+  kippen?: number;
 }
 
 /** Auf ±π, damit ein Vergleich zweier Richtungen immer den kurzen Weg nimmt. */

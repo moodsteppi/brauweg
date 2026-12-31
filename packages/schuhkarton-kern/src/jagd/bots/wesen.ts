@@ -6,7 +6,7 @@
  *   Eigenschaft ausmacht, steht dort in WESEN.
  */
 import { startwertFuer, zufallAus } from '../../zufall.js';
-import { WESEN, type AlienStaerke, type MenschStaerke, type Spanne } from './werte.js';
+import { VORHABEN, WESEN, type AlienStaerke, type MenschStaerke, type Spanne } from './werte.js';
 
 export interface MenschWesen {
   /** Wie schnell und wie sicher er knackt und wie lange er überlegt. */
@@ -49,6 +49,11 @@ export function geschickt(st: MenschStaerke, { geschick }: MenschWesen): MenschS
 }
 /** Springt er diesmal aus dem Schuhkarton, oder nimmt er die Leiter? Gewürfelt wird jedes Mal neu: Auch der Vorsichtige springt hin und wieder. */
 export const springtHinaus = ({ geschick, mut }: MenschWesen, zufall: number): boolean => zufall < WESEN.springt + WESEN.springtEher * (geschick + mut);
+/**
+ * Nimmt er sich den Weg durch die Luft vor? Dazu gehört Mut und Geschick: Wem eins davon ganz fehlt, der lässt es, wer beides hat, tut es viermal so oft. Beide sind im
+ *   Mittel 0 und wissen nichts voneinander, über alle Bots gerechnet bleibt es also genau bei VORHABEN.flieger.
+ */
+export const nimmtDenFlieger = ({ geschick, mut }: MenschWesen, zufall: number): boolean => zufall < VORHABEN.flieger * (1 + geschick) * (1 + mut);
 
 export function geuebt(st: AlienStaerke, { ohr, griff }: AlienWesen): AlienStaerke {
   const hoert = WESEN.ohr ** ohr, genau = WESEN.griff ** griff;

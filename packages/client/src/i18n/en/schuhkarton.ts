@@ -128,6 +128,7 @@ export default {
   'schuhkarton.figur.10': 'Pilot',
   'schuhkarton.figur.11': 'Cow',
   'schuhkarton.figur.12': 'Knight',
+  'schuhkarton.figur.13': 'Churro',
   'schuhkarton.du': 'you',
   'schuhkarton.bot': 'Bot {n}',
   'schuhkarton.bereit': 'ready',

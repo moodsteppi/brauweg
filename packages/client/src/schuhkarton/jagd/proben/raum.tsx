@@ -6,7 +6,7 @@
  *   meldung=<Grund> (Hinweiszeile, Gründe siehe text.ts)   zurueck=1 („Noch einmal versuchen“)   raum=CODE (kam über einen Link)   verbindet=1
  * Raum:
  *   plaetze=2..8   leute=1..8 (der Rest sind Bots)   gast=1 (nicht Leiter)   aliens=0..2 (schon ausgesucht)   lang=1 (längste Namen)   weg=1 (jemand ist gerade weg)
- *   hinweis=<Grund> (Fehlerzeile; sie bleibt hier stehen)   getrennt=1 (Leitung weg)   skin=0.. (die eigene Figur)   figuren=13 (so viele stehen zur Wahl)
+ *   hinweis=<Grund> (Fehlerzeile; sie bleibt hier stehen)   getrennt=1 (Leitung weg)   skin=0.. (die eigene Figur)   figuren=14 (so viele stehen zur Wahl)
  * Freunde:
  *   freunde=0..40   freunde=gast|fehler|laedt
  */

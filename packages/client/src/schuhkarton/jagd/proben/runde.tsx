@@ -16,9 +16,11 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
-import { beginneGang, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { beginneGang, beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { DECKENRING, FLUGBRETT, FLUGZEUGPLATZ, KANONENPLATZ, STEIGBRETT, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { neuerFlug, neuesSeil, neuesZielen } from '@brauweg/schuhkarton-kern/jagd/luftweg';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { ROHREBENE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -78,7 +80,7 @@ const farbeFuer = (nr: number): Ausgangfarbe => (wahl.has('farbe') ? zahl('farbe
 const inDieTasche = (art: WerkzeugArt): void => { const w = welt.werkzeuge.find((e) => e.art === art); if (w) Object.assign(w, { gesehen: true, da: true }); else welt.werkzeuge.push({ art, farbe: farbeFuer(ausgangZu(art)), x: 0, y: 0, z: 0, gesehen: true, da: true }); };
 const oeffne = (nr: number, auf = 0): void => { Object.assign(welt.durchgaenge[nr]!, { zustand: 'verriegelt', auf, entdeckt: true, farbe: farbeFuer(nr), drin: true }); inDieTasche(WERKZEUG_FUER[DURCHGAENGE[nr]!.art as AusgangArt]); for (const k of welt.kaesten) if (k.zustand === 'zu') k.zustand = 'offen'; welt.schluessel.da = welt.schluessel.noetig; };
 /** Alle Schlüssel sind da, und jeder Ausgang lässt sich aufschließen. */
-const alleDa = (): void => { for (const d of welt.durchgaenge) if (DURCHGAENGE[d.nr]!.hinaus) oeffne(d.nr); };
+const alleDa = (): void => { for (const d of AUSGAENGE) oeffne(d.nr); };
 /** Drückt in jeder Sekunde einmal „Tun“, bis etwas daraus wird. */
 const tutImmer = (): (() => void) => () => { if (welt.takt % TAKT === 0 && !welt.menschen[0]!.tutAn) runde.handeln(1, { art: 'tun' }); };
 /** Läuft im Kreis, damit Spuren entstehen. */
@@ -363,6 +365,24 @@ const LAGEN: Record<string, () => (() => void) | void> = {
       if (rolle === 'mensch') { ablauf.richtung = () => ({ x: -1, z: 0 }); if (zieht && zug?.sitzt && zug.seit > 0.5) ablauf.ziehe(); } else runde.handeln(1, { art: 'laufen', x: -1, z: 0, springen: false, folge: welt.takt + 1 });
     };
   },
+  // Der Weg durch die Luft; `stand`: kaefig (`auf` Schlösser sind schon auf), offen, zielt, seil (`y`), brett, flug (dazu `x`, `y`, `z`, `winkel`), rohr, steigbrett.
+  // `loch=1`: Der Fehlstart ist lange her. `start=s`: Er beginnt erst in so vielen Sekunden.
+  flieger: () => {
+    const stand = wahl.get('stand') ?? 'kaefig', d = welt.durchgaenge[FLIEGERWEG.nr]!, f = welt.menschen[0]!;
+    istDa(zahl('ax', 30), zahl('az', 20)); alleDa();
+    Object.assign(d, { zustand: stand === 'kaefig' ? 'verriegelt' : 'offen', auf: zahl('auf', 0) });
+    if (['seil', 'brett', 'flug'].includes(stand) || wahl.has('seil')) welt.flieger.seil = welt.zeit - 9;
+    if (wahl.has('loch')) Object.assign(welt.flieger, { fehlstarts: 2, start: welt.zeit - 60, loch: welt.zeit - 57 });
+    if (wahl.has('start')) Object.assign(welt.flieger, { fehlstarts: 2, start: welt.zeit + zahl('start', 1) });
+    setze(0, zahl('x', KANONENPLATZ.x), zahl('y', 0), zahl('z', KANONENPLATZ.z), zahl('winkel', -Math.PI / 2)); setze(1, 44, 0, 61, 2);
+    if (stand === 'brett') setze(0, FLUGBRETT.steig.x, FLUGBRETT.y, FLUGBRETT.steig.z + 0.6, -0.5);
+    if (stand === 'steigbrett') setze(0, STEIGBRETT.x, STEIGBRETT.y, STEIGBRETT.z, -Math.PI / 2);
+    if (stand === 'rohr') setze(0, STEIGROHR.unten.x, 0, STEIGROHR.unten.z - 2.2, 0);
+    if (stand === 'zielt') beginneLuftweg(f, neuesZielen(zahl('keim', 5)), { ...KANONENPLATZ, y: 0 }, -Math.PI / 2);
+    if (stand === 'seil') beginneLuftweg(f, neuesSeil(zahl('keim', 5)), { x: DECKENRING.x, y: zahl('y', 3), z: DECKENRING.z }, -Math.PI / 2);
+    if (stand === 'flug') beginneLuftweg(f, neuerFlug(welt.flieger.loch !== null), { x: zahl('x', FLUGZEUGPLATZ.x), y: zahl('y', FLUGZEUGPLATZ.y + 0.4), z: zahl('z', FLUGZEUGPLATZ.z) }, zahl('winkel', FLUGZEUGPLATZ.winkel));
+    if (wahl.has('sx') || wahl.has('sz')) return () => { if (rolle === 'mensch') ablauf.richtung = () => ({ x: zahl('sx', 0), z: zahl('sz', 0) }); };
+  },
   // Oben auf den Möbeln, `nr`: 0 Esstisch, 1 darunter, 2 am Tischbein hinauf, 3 Arbeitsplatte am Fenster, 4 Sofa, 5 Bett, 6 Stuhl, 7 Kommode, 8 Couchtisch, 9 Fernsehbank, 10 Schuhregal.
   oben: () => {
     const nr = Math.round(zahl('nr', 0)), [x, y, z, winkel] = ([[55.8, 6, 38.6, 2.4], [55.8, 0, 38.6, 2.4], [43.9, 0, 30.2, Math.PI / 2], [65.4, 5.5, 27.6, 1.2], [12.6, 3.2, 26.6, 0.4], [7, 3.2, 7.4, 0.8], [51.2, 3.4, 43.4, Math.PI], [65.2, 5.5, 11, -1.4], [12, 3, 33.2, 0.6], [8, 2.6, 44, 2.6], [57.6, 3.4, 2.2, 0.4]] as const)[nr] ?? [55.8, 6, 38.6, 0];
@@ -376,9 +396,10 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     istDa(m.x + 14 > 60 ? m.x - 14 : m.x + 14, m.z); setze(0, m.x - 2, 0, m.z, Math.PI / 2);
     return () => { if (Math.abs(welt.menschen[0]!.x - m.x) > 2.4) setze(0, m.x - 2.2, 0, m.z, Math.PI / 2); runde.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false, folge: welt.takt + 1 }); };
   },
-  // Vor einer Sabotage, `nr` wie in STREICHE. Mit `los=1` drückt er sofort; `fremd=1`: Ein anderer tut es, und man sieht zu. `pause=1`: Sie geht noch nicht, der Knopf zählt.
+  // Vor einer Sabotage, `nr` wie in STREICHE. Mit `los=1` drückt er sofort; `fremd=1`: Ein anderer tut es, und man sieht zu. `pause=1`: Sie geht noch nicht, der Knopf zählt. `zweites=1` (Motor): Einmal lief er schon, also startet das Schiff.
   streich: () => {
     const s = STREICHE[Math.round(zahl('nr', 0))]!, wer = wahl.get('fremd') === '1' ? 1 : 0;
+    if (wahl.get('zweites') === '1') welt.flieger.fehlstarts = 1;
     istDa(s.nr === 0 ? 48 : 10, s.nr === 0 ? 40 : 8); setze(wer, s.x, s.y, s.z, s.winkel); if (wer) setze(0, s.x + zahl('dx', 5), 0, s.z + zahl('dz', 3), -2.2);
     // Gleich zu Beginn geht noch keine.
     if (wahl.get('pause') !== '1') welt.zeit += PANNE.ruhe;

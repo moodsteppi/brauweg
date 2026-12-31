@@ -1,19 +1,20 @@
 /**
  * Was ein Druck auf den großen Knopf bewirkt, für den Kern und für das Gerät.
  *
- * Die Regelteile (kasten, durchgang, streich, dach, flitzer, beim Alien pflicht) entscheiden in handeln() mit genau diesen Prüfungen, und wirkungVonTun() fragt sie in der
+ * Die Regelteile (flieger, kasten, durchgang, streich, dach, flitzer, beim Alien pflicht) entscheiden in handeln() mit genau diesen Prüfungen, und wirkungVonTun() fragt sie in der
  * Reihenfolge von HANDELN aus runde.ts ab. Damit beschriftet das Gerät den Knopf. Ob beides zusammenpasst, prüft jagd-tun.test.ts.
  *
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
+import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
 import { anDerKanne } from './fensterplatz.js';
+import { wirkungAmFlieger, type Fliegerlage, type Fliegerwirkung } from './fliegerlage.js';
 import { imRohr } from './rohre.js';
 import { imStadt } from './stadt.js';
+import { taktlaengen } from './takt.js';
 import { untenDrin } from './tunnel.js';
 import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
-import { startwertFuer, zufallAus } from '../zufall.js';
 import { DACH, DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
@@ -22,25 +23,15 @@ const EPS = 1e-9;
 /** Alle Aliens einer Sicht, das eigene oder erste vorn. */
 export const aliensIn = ({ alien, weitere }: Pick<Sicht, 'alien' | 'weitere'>): AlienSicht[] => [alien, ...weitere];
 
-/** `fahrt`: Wer im Flitzer sitzt, kommt an nichts heran, er steigt erst aus. */
-export interface Stehend extends Punkt3 { amBoden: boolean; fahrt?: Lauffigur['fahrt'] }
+/** `fahrt`: Wer im Flitzer sitzt, kommt an nichts heran, er steigt erst aus. `luftweg`: Wer zielt, hangelt oder fliegt, erst recht nicht. */
+export interface Stehend extends Punkt3 { amBoden: boolean; fahrt?: Lauffigur['fahrt']; luftweg?: Lauffigur['luftweg'] }
 
 type Griff = NonNullable<AlienSicht['traegt']>;
 /**
  * Wie lang die Takte in der Hand sind, einer nach dem anderen, mit jedem Aufruf der nächste. Gewürfelt wird aus dem Augenblick des Zupackens und der Figur: Beides
  * kennen Server und Gerät, also zeigt der Ring genau das, was zählt, und kein Griff ist wie der vorige. Auf Tausendstel gerundet, denn genauer reist `seit` nicht.
  */
-export function zappellaengen({ id, seit }: Griff): () => number {
-  const { sonst, schnell, abstand } = TRAGEN.takt, zufall = zufallAus(startwertFuer(Math.round(seit * 1000), `zappeln ${id}`));
-  let davor: number | null = null;
-  return () => {
-    // Der erste ist nie schnell: Wer eben gepackt wurde, muss erst begreifen, was los ist.
-    const { von, bis } = davor !== null && davor > schnell.bis && zufall() < schnell.anteil ? schnell : sonst;
-    let lang = 0;
-    do lang = von + (bis - von) * zufall(); while (davor !== null && Math.abs(lang - davor) < abstand);
-    return (davor = lang);
-  };
-}
+export const zappellaengen = ({ id, seit }: Griff): (() => number) => taktlaengen(Math.round(seit * 1000), `zappeln ${id}`, TRAGEN, (lang) => lang);
 /** In der Hand: der wievielte Takt um diese Zeit läuft, wie weit er ist, wie lang er dauert und was ein Druck dann täte. Wer hämmert, trifft jeden Takt zu früh. */
 export function zappeltakt(griff: Griff, um: number): { nr: number; im: number; lang: number; druck: 'sitzt' | 'daneben' | 'nichts' } {
   const naechster = zappellaengen(griff);
@@ -102,7 +93,7 @@ export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne
 }
 
 /** Da läuft man einfach hinein (rohre.ts, stadt.ts). */
-export const OHNE_KNOPF: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['rohrloch', 'stadtloch', 'stadtaufzug']);
+export const OHNE_KNOPF: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['rohrloch', 'steigrohr', 'stadtloch', 'stadtaufzug']);
 export interface VorDurchgang { nr: number; /** Steht am Ende `b`: unten im Tunnel unter einem Loch oder außen am Schuhkarton. */ rueck: boolean }
 /** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. Wo man einfach hineinläuft, zählt hier nicht. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {
@@ -138,6 +129,8 @@ export interface TunLage {
   /** Will die Pflanze auf der Fensterbank noch Wasser? */
   durstig: boolean;
   flitzer: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null;
+  /** Seil und Papierflugzeug (lageVon in fliegerlage.ts). */
+  flieger: Fliegerlage;
 }
 export const alleSchluessel = ({ da, noetig }: Schluessel): boolean => da >= noetig;
 /** Womit dieser Ausgang aufgeht; null bei einem Bodenbrett und im Schuhkarton. */
@@ -146,7 +139,7 @@ export const werkzeugFuer = (nr: number): WerkzeugArt | null => { const { art } 
 export const ausgangZu = (art: WerkzeugArt): number => DURCHGAENGE.find((d) => werkzeugFuer(d.nr) === art)!.nr;
 export const hatWerkzeug = (werkzeuge: TunLage['werkzeuge'], nr: number): boolean => { const art = werkzeugFuer(nr); return art === null || werkzeuge.some((w) => w.art === art && w.da); };
 /** Aus dem Schuhkarton führt ein Weg nur hinaus, und gedrückt wird dort allein an der Leiter: In Loch, Rolle und Seil läuft man hinein (laeuftHinein). */
-export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSicht['zustand']): boolean => zustand === 'offen' && (!DURCHGAENGE[nr]!.karton || (!rueck && DURCHGAENGE[nr]!.art === 'leiter'));
+export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSicht['zustand']): boolean => zustand === 'offen' && nr !== FLIEGERWEG.nr && (!DURCHGAENGE[nr]!.karton || (!rueck && DURCHGAENGE[nr]!.art === 'leiter'));
 /**
  * In welchen offenen Weg aus dem Schuhkarton läuft die Figur gerade hinein? In die Rolle fällt sie, in der Pappe zählt, ob sie bis an die Wand heran ist. Auch mitten
  * im Sprung: Wer dort weiter auf „Springen“ tippt, steht nie.
@@ -181,13 +174,15 @@ export type TunWirkung =
   | { art: 'dach' }
   | { art: 'giessen' }
   | { art: 'einsteigen' }
-  | { art: 'aussteigen' };
+  | { art: 'aussteigen' }
+  | Fliegerwirkung;
 
 /** null = der Druck bewirkt nichts. */
 export function wirkungVonTun(lage: TunLage): TunWirkung | null {
   const { figur, flitzer } = lage;
   if (figur.fahrt) return figur.amBoden ? { art: 'aussteigen' } : null;
-  return wirkungAmOrt(lage) ?? (vorFlitzer(figur, flitzer) ? { art: 'einsteigen' } : null);
+  if (figur.luftweg) return null;
+  return wirkungAmFlieger(figur, lage.flieger, lage.durchgaenge[FLIEGERWEG.nr]?.zustand) ?? wirkungAmOrt(lage) ?? (vorFlitzer(figur, flitzer) ? { art: 'einsteigen' } : null);
 }
 /** Alles, was seinen festen Platz hat, geht dem Flitzer vor: Der lässt sich wegfahren. */
 function wirkungAmOrt({ figur, kaesten, durchgaenge, schluessel, werkzeuge, streiche, dach, durstig }: TunLage): TunWirkung | null {

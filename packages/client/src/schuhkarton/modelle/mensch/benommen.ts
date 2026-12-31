@@ -6,6 +6,7 @@
  */
 import { Group, Matrix4, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, type Color, type Object3D } from 'three';
 
+import { aufStange } from './churro';
 import type { Koerperbau } from './figuren';
 import { farbton, Netzbauer } from './netz';
 import type { Pose, Seite } from './pose';
@@ -70,7 +71,12 @@ export class Benommen {
     };
     this.spiralen = { L: spirale(), R: spirale() };
     this.wangen = n.neuerKnochen();
-    for (const s of [1, -1]) {
+    if (bau.schmuck === 'churro') {
+      // Auf der Stange, unter den Beulen: Eine Kugel wie bei den anderen läge in ihr drin.
+      for (const s of [1, -1]) n.kugel(this.wangen, GRUENLICH, [0, 0, 0], [0.24, 0.2, 1], fein ? [5, 12] : [4, 9], {
+        umriss: 0, form: (p) => { aufStange(bau.kopf, p.x + s * 0.5, p.y - 0.5, p, p.z >= 0 ? 1.03 : 0.93); },
+      });
+    } else for (const s of [1, -1]) {
       // Wie die rosigen in koerper.ts, nur größer und eine Haut weiter außen.
       const mitte = new Vector3(s * 0.56 * kx, -0.34 * ky, 0), r = kx * 0.27;
       mitte.z = Math.sqrt(Math.max(0.02, 1 - 0.56 ** 2 - 0.34 ** 2)) * kz;

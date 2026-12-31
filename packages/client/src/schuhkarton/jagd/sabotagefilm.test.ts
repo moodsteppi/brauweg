@@ -1,18 +1,20 @@
 import { DINGE, DINGMASS, FEST, RAUMSCHIFF, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { tiefe } from './ebene';
 import type { Kameralage } from './kamera';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { FILM, filmlage, GLASFILM, Sabotagefilm } from './sabotagefilm';
+import { FILM, filmlage, GLASFILM, Sabotagefilm, STARTENDE, STARTFILM } from './sabotagefilm';
 
-const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor', [WASSERHAHN]: 'Wasserhahn', [HEIZREGLER]: 'Heizung' };
+const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor', [WASSERHAHN]: 'Wasserhahn', [HEIZREGLER]: 'Heizung', [STARTFILM]: 'Fehlstart' };
 const SPIEL: Kameralage = { ort: { x: 30, y: 3, z: 20 }, gier: 0.4, neigung: 0.3, oeffnung: 55 };
 /** So nah (m) darf nichts vor die Linse, sonst schaut man hinein. */
 const LUFT = 0.13;
-const zeitpunkte = (nr: number): number[] => Array.from({ length: Math.round(zeiten(nr).ende * 60) }, (_, i) => i / 60);
+const zeitpunkte = (nr: number): number[] => Array.from({ length: Math.round((nr === STARTFILM ? STARTENDE : zeiten(nr).ende) * 60) }, (_, i) => i / 60);
 
 /** Gegen die Haube läuft man nur; zu sehen sind Rippen, zwischen denen die Kamera hinausfährt. Auch über dem Rand vom Cockpit ist nur Luft. */
 const GEBAUT = FEST.filter((f) => f.id !== 'raumschiff-haube').map((f) => (f.id.startsWith('raumschiff-rand-') ? { ...f, y: RAUMSCHIFF.rand.hoehe, dicke: RAUMSCHIFF.rand.hoehe - RAUMSCHIFF.unten } : f));
@@ -24,7 +26,7 @@ function steckt({ x, y: imBild, z }: Punkt3): string | null {
   return null;
 }
 
-describe.each([AUTO, DOMINO, LASER, FERNSEHER, MOTOR, WASSERHAHN, HEIZREGLER])('Der Film zu Sabotage %i', (nr) => {
+describe.each([AUTO, DOMINO, LASER, FERNSEHER, MOTOR, WASSERHAHN, HEIZREGLER, STARTFILM])('Der Film zu Sabotage %i', (nr) => {
   it(`${NAMEN[nr]}: Die Kamera steckt nie in Boden, Mauer, Möbel oder Ding`, () => {
     for (const ruhig of [false, true]) for (const t of zeitpunkte(nr)) {
       const { ort } = filmlage(nr, t, 1.8, ruhig);
@@ -110,3 +112,21 @@ describe('Wann er läuft', () => {
 });
 
 it('jede Sabotage im Kern hat ihren Film', () => { expect(STREICHE.map((s) => s.nr).sort()).toEqual([AUTO, DOMINO, LASER, FERNSEHER, MOTOR, WASSERHAHN, HEIZREGLER].sort()); });
+
+describe('Der Film zum Fehlstart', () => {
+  it('fängt genauso an wie der vom Motor und schaut danach dem Schiff nach, bis zum Tor und zurück', () => {
+    // Bis der Motor anspringt, weiß noch niemand, welcher der beiden es wird.
+    for (let t = 0; t < zeiten(MOTOR).los; t += 0.1) { const a = filmlage(STARTFILM, t, 1.8).ort, b = filmlage(MOTOR, t, 1.8).ort; expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), `bei ${t}`).toBeLessThan(0.25); }
+    const hin = filmlage(STARTFILM, zeiten(MOTOR).trifft + FEHLSTART.kracht, 1.8), her = filmlage(STARTFILM, STARTENDE - 0.01, 1.8);
+    expect(hin.ziel.x).toBeGreaterThan(RAUMSCHIFF.x + 8);
+    expect(Math.hypot(her.ziel.x - LOCH.x, her.ziel.z - LOCH.z), 'am Ende sieht man durch das Loch').toBeLessThan(0.3);
+  });
+  it('wer den Film vom Motor weggedrückt hat, bekommt auch den vom Start nicht', () => {
+    const f = new Sabotagefilm();
+    f.bild({ nr: MOTOR, t: 0.5 }, SPIEL, SPIEL, 1.8);
+    f.abbrechen();
+    expect(f.soll({ nr: STARTFILM, t: zeiten(MOTOR).trifft + 0.1 })).toBe(false);
+    expect(new Sabotagefilm().soll({ nr: STARTFILM, t: zeiten(MOTOR).trifft + 2 })).toBe(true);
+    expect(new Sabotagefilm().soll({ nr: STARTFILM, t: STARTENDE })).toBe(false);
+  });
+});

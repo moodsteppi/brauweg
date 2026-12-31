@@ -26,6 +26,8 @@ import { skinVon } from '../../skin';
 import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { WerkzeugG } from './Bilder';
 import { angetippt, dingtitel, kartendinge, TIPPNAH, type Eintrag, type Zeichen } from './kartendinge';
+import { fliegerzeichen } from './flieger';
+import { Fliegermarke, Garagenplan, type Fliegerstelle } from './fliegerkarte';
 import type { Flaeche } from './kartenzoom';
 import type { Spielquelle, Ziel } from './lage';
 import { stadtkarte, Stadtplan, type Stadtkarte } from './Stadtplan';
@@ -39,6 +41,8 @@ export interface Kartenlage {
   kaesten: number[];
   /** Nur, was freigeschaltet ist (tun.ts). `bereit`: Auch die Schlüssel sind da. */
   ausgaenge: { nr: number; farbe: Ausgangfarbe | null; stand: 'zu' | 'bereit' | 'offen' }[];
+  /** Der Weg durch die Luft, sobald man vom Käfig weiß. */
+  flieger: Fliegerstelle | null;
   /** Was man entdeckt hat und noch keiner geholt. */
   werkzeuge: (Punkt & { art: WerkzeugArt; farbe: Ausgangfarbe })[];
   /** Wo man in dieser Runde noch einen Streich spielen kann, und ob es jetzt gleich geht. */
@@ -60,7 +64,7 @@ const zehntel = (n: number): number => Math.round(n * 10) / 10;
 export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
   const f = sicht.menschen.find((m) => m.id === sicht.ich.mensch);
   if (!f) return null;
-  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer;
+  const alle = alleSchluessel(sicht.schluessel), fl = sicht.flitzer, luft = fliegerzeichen(sicht, f);
   return {
     ich: { skin: skinVon(sicht.sitze, f.id), x: zehntel(f.x), z: zehntel(f.z), grad: Math.round((180 - (gier * 180) / Math.PI) / 5) * 5 },
     andere: sicht.menschen.filter((m) => m.id !== f.id).map((m) => ({ id: m.id, skin: skinVon(sicht.sitze, m.id), x: zehntel(m.x), z: zehntel(m.z), karton: imKarton(m) })),
@@ -69,6 +73,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
       const d = sicht.durchgaenge[nr];
       return d && freigeschaltet(d, sicht.werkzeuge) ? [{ nr, farbe: d.farbe, stand: d.zustand === 'offen' ? 'offen' as const : alle || d.auf >= d.riegel ? 'bereit' as const : 'zu' as const }] : [];
     }),
+    flieger: luft && { x: zehntel(luft.ort.x), z: zehntel(luft.ort.z), stand: luft.offen ? 'offen' : luft.zu ? 'zu' : 'bereit' },
     werkzeuge: sicht.werkzeuge.filter((w) => !w.da).map(({ art, farbe, x, z }) => ({ art, farbe, x: zehntel(x), z: zehntel(z) })),
     streiche: streicheAus(sicht).flatMap(({ nr, bereit, vorbei }) => (vorbei ? [] : [{ nr, bereit }])),
     flitzer: fl && fl.fahrer === null && fl.lage !== 'hand' ? { x: zehntel(fl.x), z: zehntel(fl.z), grad: Math.round((180 - (fl.winkel * 180) / Math.PI) / 5) * 5 } : null,
@@ -216,10 +221,10 @@ export const ZEICHEN: Record<Eintrag, ReactNode> = {
 /** Wie die Zimmer heißen und wo dafür Platz ist, ohne dass ein Zeichen darauf liegt. */
 const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6], ['garage', 52.6, 49.8], ['bad', 12.6, 52.4]] as const;
 /** Das Zeichen zu einem Ding auf dem Plan. Die Löcher und Öffnungen selbst zeichnet schon der Plan der Wege. */
-const Dingbild = memo(function Dingbild({ sorte, s, gross }: { sorte: Zeichen; s: number; gross: boolean }): ReactNode {
+const Dingbild = memo(function Dingbild({ sorte, art, s, gross }: { sorte: Zeichen; art?: string | undefined; s: number; gross: boolean }): ReactNode {
   switch (sorte) {
     case 'karton': return <g transform={`scale(${gross ? 1.8 : 1.2})`}>{ZEICHEN.start}</g>;
-    case 'ausgang': return <Tuer s={s} x={0} z={0} stand="frage" />;
+    case 'ausgang': return art === 'flieger' ? <Fliegermarke s={s * 0.95} x={0} z={0} stand="zu" /> : <Tuer s={s} x={0} z={0} stand="frage" />;
     case 'kasten': return <Schluessel s={s * 0.9} x={0} z={0} />;
     case 'streich': return <Streich s={s} x={0} z={0} bereit />;
     case 'dach': return <Dach s={s * 0.9} x={0} z={0} />;
@@ -247,13 +252,13 @@ export function Hausplan({ nur, gewaehlt, onWahl, ausschnitt, mass, echt }: { nu
   };
   return (
     <svg ref={svg} viewBox={`${ausschnitt.x} ${ausschnitt.z} ${ausschnitt.b} ${ausschnitt.t}`} role="group" aria-label={t('schuhkarton.karte')} style={{ stroke: 'none' }} data-wahl={gewaehlt === null ? undefined : ''} onClick={zuTipp}>
-      {!echt && <><Gartenplan /><Grundriss /></>}
+      {!echt && <><Gartenplan /><Grundriss />{nur === null && <Garagenplan s={s} />}</>}
       {nur === 'wege' && <><Tunnelplan kraeftig s={s} mass={mass} /><Rohrplan kraeftig s={s} mass={mass} /></>}
       {dinge.map((d) => (
         <g key={d.id} transform={`translate(${d.x} ${d.z}) scale(${mass})`} data-ding={d.id} data-zeichen={d.sorte} data-gewaehlt={d.id === gewaehlt || undefined} role="button" tabIndex={0} aria-pressed={d.id === gewaehlt} aria-label={dingtitel(d)}
           onKeyDown={(e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); onWahl(d.id === gewaehlt ? null : d.id); }}>
           <circle r={d.id === gewaehlt ? 5.4 : TIPPNAH / 2} fill={d.id === gewaehlt ? '#ffd34d' : 'transparent'} stroke={d.id === gewaehlt ? FARBE.tinte : 'none'} strokeWidth="0.9" />
-          <Dingbild sorte={d.sorte} s={s} gross={nur !== null} />
+          <Dingbild sorte={d.sorte} art={d.art} s={s} gross={nur !== null} />
         </g>
       ))}
       {/* Über den Zeichen, damit man sie immer lesen kann, aber für den Finger nicht da. */}
@@ -280,11 +285,13 @@ export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readon
       <Stadtzeichen s={s} />
       {weg.length > 0 && <path d={`M${[ich, ...weg].map((p) => `${p.x} ${p.z}`).join('L')}`} fill="none" stroke={FARBE.pflaume} strokeWidth={gross ? 0.9 : 1.3} strokeDasharray={gross ? '1.6 1.3' : '2.2 1.8'} strokeLinejoin="round" />}
       {lage.ausgaenge.map(({ nr, stand, farbe }) => <Tuer key={nr} s={s} x={DURCHGAENGE[nr]!.a.x} z={DURCHGAENGE[nr]!.a.z} stand={stand} farbe={farbe} />)}
+      <Garagenplan s={s} />
       {!draussen && lage.streiche.map(({ nr, bereit }) => <Streich key={nr} s={s} x={STREICHE[nr]!.x} z={STREICHE[nr]!.z} bereit={bereit} />)}
       {!lage.alle && lage.kaesten.map((nr) => <Schluessel key={nr} s={s} x={KAESTEN[nr]!.x} z={KAESTEN[nr]!.z} />)}
       {draussen && GARTENTORE.map((t) => { const { x, z } = tormitte(t); return <Tuer key={`tor${t.nr}`} s={s} x={x} z={z} stand="offen" />; })}
       {lage.flitzer && <Auto s={s * 1.1} {...lage.flitzer} />}
       {!draussen && lage.werkzeuge.map((w) => <Fund key={w.art} s={s} {...w} />)}
+      {lage.flieger && <Fliegermarke s={s} {...lage.flieger} />}
       {lage.andere.map((a) => (
         <g key={a.id} transform={`translate(${a.x} ${a.z}) scale(${s})`} data-karton={a.karton || undefined}>
           <circle r="1.9" fill={SKINFARBE[a.skin]} stroke={FARBE.tinte} strokeWidth="0.9" />

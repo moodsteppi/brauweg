@@ -7,10 +7,12 @@ import { Group, InstancedBufferGeometry, Mesh, PerspectiveCamera, ShaderChunk, S
 import { describe, expect, it } from 'vitest';
 
 import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BRETTER } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { stadtOrt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DurchgangZustand } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { amBoden, Bastler, FLECK, lage, type Anstrich } from '../../modelle/stil-haus';
 import { insBild } from '../ebene';
@@ -57,6 +59,13 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
   });
   it.each([['mensch', 'niedrig', 'zu'], ['mensch', 'hoch', 'offen'], ['alien', 'niedrig', 'offen'], ['mensch', 'niedrig', 'zu', true]] as const)('im Haus und im Garten: %s, Güte %s, Ausgänge %s', (rolle, guete, zustand, kaputt?: boolean) => {
     expect(runde(rolle, guete, zustand, kaputt)).toEqual([]);
+  }, 240_000);
+  it.each(['mensch', 'alien'] as const)('nach dem Fehlstart: %s. Das Loch ist im Rolltor, das Raumschiff liegt schief, das Seil hängt', (rolle) => {
+    const h = baueHaus({ guete: 'hoch' }), stand = { seil: 1, flugzeug: 0, fehlstarts: 2, start: 5, loch: 5 + FEHLSTART.kracht, bretter: BRETTER.map(() => ({ knarrt: null, kippt: null })) };
+    h.ansicht(rolle);
+    for (let i = 0; i < 90; i++) { h.flieger(stand, 40 + i / 30, null); h.aktualisieren(1 / 30); }
+    expect(stellen([h.gruppe])).toEqual([]);
+    h.entsorgen();
   }, 240_000);
   it.each(['hoch', 'niedrig'] as const)('an allem, was der Alien hochhebt: Güte %s', (guete) => {
     const d = baueDinge({ guete });

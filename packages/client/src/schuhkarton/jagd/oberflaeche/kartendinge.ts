@@ -2,7 +2,7 @@
  * Was auf der Karte vor dem Spiel steht (Kartenschau.tsx) und sich antippen lässt: jedes Zeichen mit seinem Ort, seinem Namen und zwei Sätzen, was es damit auf sich hat.
  * Nur Dinge, die in jeder Runde am selben Ort sind.
  */
-import { AUSGAENGE, DACHPULT, KAESTEN, KARTON, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DACHPULT, FLIEGERWEG, KAESTEN, KARTON, STEIGWEG, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAENDE, GARTENTORE, GRUND, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -30,20 +30,23 @@ const SABOTAGEN = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'hei
 const DINGE: readonly Kartending[] = [
   { id: 'karton', sorte: 'karton', x: (KARTON.x0 + KARTON.x1) / 2, z: (KARTON.z0 + KARTON.z1) / 2 },
   ...AUSGAENGE.map((d): Kartending => ({ id: `ausgang-${d.nr}`, sorte: 'ausgang', art: d.art, x: d.a.x, z: d.a.z })),
+  { id: 'flieger', sorte: 'ausgang', art: 'flieger', x: FLIEGERWEG.a.x, z: FLIEGERWEG.a.z },
   ...KAESTEN.map((k): Kartending => ({ id: `kasten-${k.nr}`, sorte: 'kasten', x: k.x, z: k.z - 1 })),
   ...STREICHE.map((s): Kartending => ({ id: `streich-${s.nr}`, sorte: 'streich', art: SABOTAGEN[s.nr]!, x: s.x, z: s.z })),
   { id: 'dach', sorte: 'dach', x: DACHPULT.x, z: DACHPULT.z - 1 },
   ...GARTENTORE.map((tor): Kartending => ({ id: `tor-${tor.nr}`, sorte: 'tor', ...tormitte(tor) })),
   ...LOECHER.map((l, i): Kartending => ({ id: `tunnel-${i}`, sorte: 'tunnel', art: NETZE[l.netz]!, x: l.x, z: l.z })),
   ...ROHRLOECHER.map((l, i): Kartending => ({ id: `rohr-${i}`, sorte: 'rohr', x: l.x + l.nx * 0.5, z: l.z + l.nz * 0.5 })),
+  { id: 'steigrohr', sorte: 'rohr', art: 'steigrohr', x: STEIGWEG.a.x, z: STEIGWEG.a.z },
 ];
 /** Alles zugleich, dann aber ohne die Löcher und Öffnungen der Geheimwege: Mit denen läge alles übereinander. Oder nur, was zu einem Eintrag der Legende gehört. */
 export const kartendinge = (nur: Eintrag | null): readonly Kartending[] => DINGE.filter((d) => (nur === null ? !gehoert('wege', d.sorte) : gehoert(nur, d.sorte)));
 export const kartending = (id: string | null): Kartending | null => DINGE.find((d) => d.id === id) ?? null;
 
 export const dingtitel = ({ sorte, art }: Kartending): string => t(art ? `schuhkarton.karte.${sorte}.${art}` : `schuhkarton.karte.sorte.${sorte}`);
-/** Zu den Sabotagen gehört je ein eigener Satz, zu den Ausgängen das Werkzeug. Der gegrabene geht als Einziger immer. */
+/** Zu den Sabotagen gehört je ein eigener Satz, zu den Ausgängen das Werkzeug. Der gegrabene geht immer, der durch die Luft auch, und der braucht keines. */
 export function dingtext({ sorte, art }: Kartending): string {
+  if (art === 'flieger' || art === 'steigrohr') return t(`schuhkarton.karte.${sorte}.${art}.text`);
   if (sorte === 'streich') return t(`schuhkarton.karte.streich.${art}.text`);
   if (sorte === 'ausgang') return t(art === 'grabung' ? 'schuhkarton.karte.ausgang.grabung.text' : 'schuhkarton.karte.ausgang.text').replace('{werkzeug}', t(`schuhkarton.jagd.werkzeug.${WERKZEUG_FUER[art as AusgangArt]}`));
   return t(`schuhkarton.karte.${sorte}`);

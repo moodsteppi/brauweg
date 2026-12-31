@@ -28,6 +28,7 @@
  * Alles steht auf einem Boden der Höhe 0. Was das Alien hochheben oder wegwehen kann, sind DINGE: Sie stehen am Anfang dort, wo die Liste sagt,
  * danach, wo das Alien sie hingestellt hat, und nach einem Faustschlag gar nicht mehr.
  */
+import { FLIEGERTEILE, KANONENPLATZ, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, UMRISS, aufsGelaende, bereichBei, drinnen, tormitte, type Oeffnung } from './grund.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, inBadwand, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, HEIZUNG, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
@@ -547,7 +548,7 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
 
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE,
+  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE,
   { id: 'dachpult', x: DACHPULT.x, z: DACHPULT.z, b: DACHPULT.b, t: DACHPULT.t, y: DACHPULT.h, dicke: DACHPULT.h, spitz: true },
   // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
   ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
@@ -615,7 +616,7 @@ export const DINGE: readonly Ding[] = [
   ding('strauch', 4.8, -11.2), ding('strauch', 11.2, -4.8), ding('strauch', 47.8, -7.4), ding('strauch', 11.1, -12.2), ding('strauch', 47.3, -12.4), ding('strauch', 53.8, -11.2), ding('strauch', 60.6, -5.6), ding('strauch', 73.2, -4.2),
   ding('strauch', 80.8, 12.6), ding('strauch', 70.4, 20.6), ding('strauch', 75.2, 26.9), ding('strauch', 72.6, 39.2), ding('strauch', 79.6, 34.6),
   // Garage
-  ding('karton', 43.95, 49.85), ding('tasche', 42.0, 60.8), ding('stiefel', 57.2, 59.5), ding('korb', 50.4, 50.6), ding('schachtel', 37.8, 59.0), ding('papier', 58.0, 53.5),
+  ding('karton', 43.95, 49.85), ding('tasche', 42.2, 61.2), ding('stiefel', 57.2, 59.5), ding('korb', 50.4, 50.6), ding('schachtel', 37.6, 56.1), ding('papier', 58.0, 53.5),
   // Bad: der Wäschekorb, eine Rolle Papier neben dem Klo, und was einer liegen lässt, der gleich in die Wanne steigt.
   ding('korb', 11.2, 50.4), ding('klorolle', 30.6, 60.1), ding('tasche', 25.8, 49.4), ding('pantoffel', 24.4, 56.2), ding('socke', 28.2, 54.4), ding('tasse', 9.6, 54.3),
   // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
@@ -762,7 +763,7 @@ export const liegtUeber = (f: Flaeche, x: number, z: number): boolean => (f.rund
   : Math.abs(x - f.x) <= f.b / 2 + EPS && Math.abs(z - f.z) <= f.t / 2 + EPS);
 const AUS_KARTON: ReadonlySet<DurchgangArt> = new Set<KartonwegArt | LeiterArt>(['bodenloch', 'wandloch', 'seil', 'leiter']);
 /** Führen von einem Ort im Haus zum anderen. */
-const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'stadtloch', 'stadtaufzug']);
+const NACH_INNEN: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['brett', 'rohrloch', 'bretterloch', 'rutsche', 'schiffsluke', 'stadtloch', 'stadtaufzug', 'steigrohr']);
 const durchgang = (art: DurchgangArt, a: Punkt3, b: Punkt3): Omit<Durchgang, 'nr'> => {
   const karton = AUS_KARTON.has(art);
   return { art, a, b, hinaus: !NACH_INNEN.has(art) && !karton, karton, unten: art === 'brett' || art === 'rohrloch' || art === 'luke' || art === 'bodenloch' || art === 'grabung' || art === 'stadtloch' || art === 'stadtaufzug' || art === 'toilette' };
@@ -813,6 +814,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   // Unter die Badewanne nach Tropfstadt, und dort mit dem Aufzug. In beides läuft man hinein wie in die Rohre.
   durchgang('stadtloch', stadtDavor, stadtDrin),
   durchgang('stadtaufzug', stadtOrt(AUFZUG.unten.x, AUFZUG.unten.y, AUFZUG.unten.z), stadtOrt(AUFZUG.oben.x, AUFZUG.oben.y, AUFZUG.oben.z)),
+  // Der Käfig mit der Hakenkanone: Aufgeschlossen wird er wie ein Ausgang, aber dahinter geht es nach oben und nicht nach draußen (flieger.ts). Und das Rohr in der Ecke gegenüber.
+  durchgang('flieger', KANONENPLATZ, KANONENPLATZ), durchgang('steigrohr', STEIGROHR.unten, STEIGROHR.oben),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter');
@@ -851,10 +854,14 @@ const FREIHALTEN: readonly Punkt[] = [
   ...MAUSELOECHER.flatMap((l) => [-0.8, 0.8].map((quer) => (l.achse === 'x' ? { x: MAUER.x + quer, z: (l.von + l.bis) / 2 } : { x: (l.von + l.bis) / 2, z: MAUER.z + quer }))),
   ...BADLOECHER.flatMap((l) => [BADTUER.bei - 0.3, BAD.z0 + 0.3].map((z) => ({ x: (l.von + l.bis) / 2, z }))),
 ];
-export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus);
+/** Durch diese geht man hinaus. Der Weg durch die Luft (FLIEGERWEG) gehört nicht dazu: Er braucht kein Werkzeug, und durch seinen Käfig kommt niemand in den Garten. */
+export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
+export const FLIEGERWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'flieger')!;
+export const STEIGWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'steigrohr')!;
 /** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
 export const GRABUNG: Durchgang = AUSGAENGE.find((d) => d.art === 'grabung')!;
-export const gangDauer = (d: Durchgang): number => DURCHGANG.dauer[d.art];
+/** `rueck` macht nur im Steigrohr einen Unterschied: Hinunter rutscht man. */
+export const gangDauer = (d: Durchgang, rueck = false): number => (rueck && d.art === 'steigrohr' ? DURCHGANG.rutscht : DURCHGANG.dauer[d.art]);
 /**
  * Wo man danach steht. Aus einem Loch im Boden springt man heraus und kommt links daneben auf: hinten steht die Leiter, vorn liegen die Bretter. Mitten über dem
  * Loch stünde man in der Luft.
@@ -942,6 +949,11 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'schiffsluke': {
       const y = RAUMSCHIFF.boden, im = { ...RAUMSCHIFF.luke, y };
       return rueck ? [start, { ...im, bei: 0.4, tut: 'laeuft' }, { ...aus, bei: 1, tut: 'faellt', art: 'faellt' }] : [...hin(0.15), { ...im, y: y - ARMLANG, bei: 0.4, tut: 'springt', art: 'satz' }, { ...aus, bei: 1, tut: 'zieht_hoch', art: 'kante' }];
+    }
+    // Unten hinein, in der Mitte senkrecht hinauf und oben wieder heraus. In beide Richtungen dieselben Punkte: Wer umkehrt, macht dort weiter, wo er ist.
+    case 'steigrohr': {
+      const um = Math.PI, innen = (y: number): Punkt3 => ({ x: STEIGROHR.x, y, z: STEIGROHR.z }), los = 0.08;
+      return [{ ...start, winkel: 0 }, { ...innen(ein.y), bei: los, tut: 'kriecht', winkel: 0 }, { ...innen(aus.y), bei: 1 - los, tut: rueck ? 'rutscht' : 'klettert', winkel: 0 }, { ...aus, bei: 1, tut: 'kriecht', winkel: um }];
     }
     // Durch die Klappe, und dann immer schneller hinunter.
     case 'rutsche': {

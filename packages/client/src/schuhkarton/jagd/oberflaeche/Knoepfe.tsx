@@ -6,19 +6,19 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 
 import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KLETTERN, SEIL, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import type { Zug } from '../vorhersage';
-import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Pannenbild, Springbild, TatBild, Werkzeugbild, Wurfbild, Einwurfbild } from './Bilder';
+import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Losbild, Pannenbild, Springbild, TatBild, Werkzeugbild, Wurfbild, Einwurfbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { AlienLage, MenschLage } from './lage';
 import { rufe } from './Patzer';
 import { tatName } from './texte';
-import { hatKnopf } from './tun';
+import { hatKnopf, kannLoslassen } from './tun';
 import { Zeichen } from './Zeichen';
 
 const Ring = ({ stand }: { stand: number }): ReactNode => (
@@ -39,10 +39,10 @@ const Stuecke = ({ stand }: { stand: number }): ReactNode => (
 
 /**
  * Von wann bis wann ein Druck sitzt, seit dem letzten Zug an der Hecke und je Takt in der Hand, und so viel größer als am Ende beginnt der Ring. Beim
- * Ziehen endet er am Rand des Knopfs, beim Zappeln außen um die Stücke herum, die dort schon liegen (`--zug` in jagd.css). In der Hand sind es Teile des
+ * Ziehen endet er am Rand des Knopfs, beim Zappeln außen um die Stücke herum, die dort schon liegen (`--zug` in jagd.css). In der Hand und am Seil sind es Teile des
  * Takts, denn jeder ist anders lang (`Zug.lang`): Der grüne Streifen bleibt, wo er ist, und der Ring kommt mal schneller, mal langsamer auf ihn zu.
  */
-export const TAKTE = { ziehen: { ...KLETTERN.zug.takt, weit: 1.62 }, zappeln: { von: 1 - TRAGEN.fenster, bis: 1, weit: 1.5 } } as const;
+export const TAKTE = { ziehen: { ...KLETTERN.zug.takt, weit: 1.62 }, zappeln: { von: 1 - TRAGEN.fenster, bis: 1, weit: 1.5 }, seiltakt: { von: 1 - SEIL.fenster, bis: 1, weit: 1.5 } } as const;
 export const zugweite = (seit: number, { bis, weit }: { bis: number; weit: number } = TAKTE.ziehen): number => 1 + (weit - 1) * (1 - seit / bis);
 
 /**
@@ -63,7 +63,7 @@ function Zugring({ zug, art }: { zug: () => Zug | null; art: keyof typeof TAKTE 
       knopf.toggleAttribute('data-daneben', z?.schon === 'daneben');
       // Es saß: Der Knopf federt einmal, in der Hand wirft es ihn hin und her. Daneben zittert er nur.
       if (z && z.folge > folge) {
-        if (art === 'ziehen') knopf.animate?.([{ scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
+        if (art !== 'zappeln') knopf.animate?.([{ scale: 1.22 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
         else knopf.animate?.([0, 17, -14, 9, -5, 0].map((w, i) => ({ rotate: `${w}deg`, scale: 1 + 0.045 * (5 - i) })), { duration: 480, easing: 'ease-out' });
       } else if (z && patzer !== null && z.patzer > patzer) {
         // Daneben: Der Knopf zuckt, und darüber steht, woran es lag.
@@ -113,12 +113,13 @@ function Drueckring({ gerappelt }: { gerappelt: () => number | null }): ReactNod
  * Der eine Knopf des Menschen. Er bleibt derselbe, auch wenn sich ändert, was er tut: Läge der Finger beim Wechsel auf einem anderen, hörte der
  * Sprung nie auf. Wie lange er unten ist, zählt; deshalb bleibt der Finger gefangen, auch wenn der Daumen rutscht.
  */
-export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; gerappelt: () => number | null; onDruck: (an: boolean) => void }): ReactNode {
+export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck, onLoslassen }: { mensch: Pick<MenschLage, 'tat' | 'frei'>; zug: () => Zug | null; gerappelt: () => number | null; onDruck: (an: boolean) => void; /** Von der Hakenkanone weg oder vom Seil herunter: der kleine Knopf daneben. */ onLoslassen?: (() => void) | undefined }): ReactNode {
   const hoch = (): void => onDruck(false), hat = hatKnopf(tat.art), pause = tat.pause && { ...tat.pause, wort: tf(`schuhkarton.jagd.pause.${tat.pause.lage}`, { n: tat.pause.rest }) };
   // Verschwindet der Knopf unter dem Daumen, erfährt er auf dem iPhone nichts mehr vom Loslassen, und der Sprung bliebe gedrückt.
   useEffect(() => { if (!hat && !frei) onDruck(false); }, [hat, frei]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="skj-knoepfe">
+      {onLoslassen && kannLoslassen(tat.art) && <button type="button" className="skj-klein skj-los" {...beimDruck(onLoslassen)}><Losbild /><b>{t('schuhkarton.jagd.loslassen')}</b><Zeichen griff="horchen" /></button>}
       {(hat || frei) && (
         <button type="button" className={hat ? 'skj-gross skj-tun' : 'skj-gross skj-springen'} data-tat={hat ? tat.art : undefined} data-pause={pause?.lage} aria-label={hat ? undefined : pause ? `${pause.wort}, ${t('schuhkarton.jagd.springen')}` : t('schuhkarton.jagd.springen')} style={farbstil(tat.farbe)}
           onPointerDown={(e: PointerEvent<HTMLButtonElement>) => {
@@ -131,7 +132,7 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck }
           onClick={(e) => { if (e.detail === 0) { onDruck(true); hoch(); } }}>
           {hat && tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
           {tat.art === 'aufstehen' && <Drueckring gerappelt={gerappelt} />}
-          {(tat.art === 'ziehen' || tat.art === 'zappeln') && <Zugring key={tat.art} zug={zug} art={tat.art} />}
+          {(tat.art === 'ziehen' || tat.art === 'zappeln' || tat.art === 'seiltakt') && <Zugring key={tat.art} zug={zug} art={tat.art} />}
           {/* Vor einer Sabotage, die gerade nicht geht: was hier wäre und wann. Springen kann man weiter, das sagt das kleine Zeichen in der Ecke. */}
           {pause && <>{pause.stand !== null && <Ring stand={pause.stand} />}<TatBild art={pause.art} /><b>{pause.wort}</b><i className="skj-schuld"><Springbild /></i></>}
           {pause ? null : !hat ? <Springbild /> : tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}{hat && <b>{tatName(tat.art)}</b>}<Zeichen griff="gross" />

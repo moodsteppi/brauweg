@@ -12,10 +12,10 @@
  *   jedes Alien die Stelle erfährt, nicht nur die Richtung. Hinauf geht es danach nicht von selbst: Manchmal will man gerade nicht dort sein, wo es gekracht hat.
  * Schreibt: durchgaenge (zustand, knackt, drin, farbe), Mensch.gang/tutAn/zustand/unangreifbarBis. Meldet: durchgang, angesetzt, ausgangOffen, aufgestemmt. Den Ausbruch meldet runde.ts, wenn
  *   die Bewegung am anderen Ende ankommt, und das Entkommen, wenn jemand durch ein Gartentor läuft.
- * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, jeder bekommt eine Farbe, der Rest ist vernagelt. Die Grabung nimmt daran nicht teil, sie geht immer und hat ihre eigene Farbe. Bodenbretter sind immer offen.
+ * Ausgelost wird in start(): DURCHGANG.offenHaus Ausgänge lassen sich öffnen, jeder bekommt eine Farbe, der Rest ist vernagelt. Die Grabung und der Käfig mit der Hakenkanone (flieger.ts) nehmen daran nicht teil, sie gehen immer und haben ihre eigene Farbe. Bodenbretter sind immer offen.
  *   Vor dem Loch zur Garage hängen jede Runde Bretter; sie gehen von beiden Seiten ab, ohne Schlüssel und Werkzeug (DURCHGANG.bretter).
  */
-import { DURCHGAENGE, GRABUNG, deckelAuf, gangDauer, imKarton } from './arena.js';
+import { AUSGAENGE, DURCHGAENGE, FLIEGERWEG, GRABUNG, deckelAuf, gangDauer, imKarton } from './arena.js';
 import { beginneGang, wirdGefuehrt } from './bewegung.js';
 import { fliege } from './dinge.js';
 import { gehtHindurch, kannAnsetzen, kannKnacken, laeuftHinein, vorDurchgang } from './tun.js';
@@ -60,10 +60,11 @@ export const durchgang: RegelteilFabrik = () => {
   return {
     name: 'durchgang',
     start(k: Kontext): void {
-      const ausgaenge = DURCHGAENGE.filter((d) => d.hinaus && d !== GRABUNG).map((d) => d.nr);
+      const ausgaenge = AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => d.nr);
       for (const nr of auslosen(ausgaenge, DURCHGANG.offenHaus, k.zufall)) k.welt.durchgaenge[nr]!.zustand = 'zu';
       ausgaenge.map((nr) => k.welt.durchgaenge[nr]!).filter((s) => s.zustand !== 'zu').forEach((s, i) => { s.farbe = i as Ausgangfarbe; });
       k.welt.durchgaenge[GRABUNG.nr]!.farbe = DURCHGANG.offenHaus as Ausgangfarbe;
+      k.welt.durchgaenge[FLIEGERWEG.nr]!.farbe = (DURCHGANG.offenHaus + 1) as Ausgangfarbe;
     },
     schritt(k: Kontext, _dt: number): void {
       const { menschen, durchgaenge } = k.welt;
@@ -83,6 +84,8 @@ export const durchgang: RegelteilFabrik = () => {
         const d = DURCHGAENGE[s.nr]!;
         if (d.art === 'brett') { stemmeWeg(k, s.nr, knackt); continue; }
         if (d.hinaus) k.melde({ art: 'ausgangOffen', durchgang: s.nr, ...d.a });
+        // Durch den Käfig geht niemand hindurch: Er steht jetzt vor der Hakenkanone (flieger.ts).
+        if (d === FLIEGERWEG) { for (const f of knackt) { f.tutAn = f.knack = null; f.zustand = 'steht'; } continue; }
         for (const f of knackt) gehe(k, f, s.nr, !d.hinaus && vorDurchgang(f)?.rueck === true);
       }
       // Fertig, abgelöst oder unterbrochen. Das gilt auch für die Kästchen; kasten.ts war schon dran.

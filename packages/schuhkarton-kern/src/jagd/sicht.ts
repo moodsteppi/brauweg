@@ -11,17 +11,19 @@
  *  - wo jemand ausbricht, außer im ersten Augenblick: Ab der Hauswand steht er GARTENWERTE.meldung Sekunden lang in `ausbrecher`, auch wenn ihn schon etwas deckt;
  *  - wo der Flitzer steht oder fährt, solange es ihn nicht sieht;
  *  - was im Dunkeln geschieht, außer wen seine Schallwelle findet (horchen.ts) und aus welcher groben Richtung ein Krachmacher zu hören war (krach.ts), welche Spuren dort liegen und wie weit ein Ausgang geknackt ist;
- *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer ausbricht und wer entkommt.
+ *  - solange es weg ist (istWeg), nichts aus dem Haus außer, wer ausbricht und wer entkommt, dass jemand im Papierflugzeug abhebt und dass sein Raumschiff ins Garagentor kracht;
+ *  - ob in der Garage das Seil hängt, das Papierflugzeug fehlt oder ein Brett knarrt, solange es nicht hinschaut.
  * Was die Menschen nicht erfahren: welcher Ausgang diese Runde aufgeht und wo ein Werkzeug liegt, ehe einer von ihnen dort war (erkunden.ts), wie lange seine Pausen dauern, wie lange es noch wegbleibt und wie sein Minispiel steht.
  */
 import { DURCHGAENGE, KAESTEN, STATIONEN, STREICHE, drinnen, freieSicht, imKarton, istVerdeckt, untenDrin } from './arena.js';
 import { lauffigurVon } from './bewegung.js';
 import { gedeckt } from './deckung.js';
 import { GIESSKANNE, imBlattwerk } from './fensterplatz.js';
+import { BRETTER, DECKENRING, FLUGZEUGPLATZ } from './fliegerplatz.js';
 import { alsAlien } from './welt.js';
 import type {
   Stelle,
-  Alien, AlienGeste, AlienSicht, AusbrecherSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflanzeSicht, PflichtSicht,
+  Alien, AlienGeste, AlienSicht, AusbrecherSicht, DingStand, DurchgangSicht, Ereignis, EreignisInhalt, EreignisSicht, Fliegerstand, FlitzerSicht, KastenSicht, Knackaufgabe, KnackSicht, Mensch, MenschSicht, MenschStand, PflanzeSicht, PflichtSicht,
   Punkt, Punkt3, Rolle, Sicht, Sitz, Spielaufgabe, SpielSicht, Spur, StreichSicht, Teilsicht, Wellenform, Welt, WerkzeugSicht,
 } from './typen.js';
 import { fliegeOrt } from './spiele/fliege.js';
@@ -35,12 +37,13 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   sprung: 'werSieht', landung: 'werSieht', schlupf: 'werSieht', durchgang: 'werSieht', angesetzt: 'werSieht', ausgangOffen: 'werSieht', entdeckt: 'menschen', werkzeugGesehen: 'menschen', werkzeug: 'werSieht', horchen: 'alle', echo: 'alle', aufgestemmt: 'alle', ausbruch: 'alle', scheppern: 'alien', krach: 'werSieht', raschelt: 'menschen', laerm: 'alien',
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', verlaengerung: 'alle', ende: 'alle',
+  haken: 'werSieht', seilkrach: 'alle', abflug: 'alle', absturz: 'werSieht', gelandet: 'werSieht', fehlstart: 'alle', loch: 'alle', knarrt: 'werSieht', kippt: 'werSieht',
   einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle',
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
 };
 /** Nur das erreicht das Alien, solange es weg ist. Ein neues Ereignis bleibt bis zu seiner Rückkehr ungesagt und verfällt. */
 const AUCH_WEG: ReadonlySet<EreignisInhalt['art']> = new Set<EreignisInhalt['art']>([
-  'panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende',
+  'panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende',
 ]);
 
 /** Ein Ereignis und, je Alien, ob es die Stelle in diesem Augenblick nicht sah. */
@@ -178,6 +181,14 @@ const kaestenSicht = (welt: Welt, alien: boolean): KastenSicht[] => welt.kaesten
 
 /** Wo alles steht, sieht jeder. Wer darunter sitzt, steht nirgends. */
 const dingSicht = (d: DingStand): DingStand => ({ nr: d.nr, x: r3(d.x), z: r3(d.z), lage: d.lage, von: { x: r3(d.von.x), z: r3(d.von.z) }, seit: r3(d.seit) });
+/** Vom Loch im Rolltor und vom Fehlstart wissen alle, auch wer später dazukommt. Ob das Seil hängt, ein Flugzeug fehlt oder oben ein Brett knarrt, sieht das Alien nur, wo es hinschaut. */
+function fliegerSicht(welt: Welt, alien: boolean): Fliegerstand {
+  const { seil, flugzeug, fehlstarts, start, loch, bretter } = welt.flieger, sieht = (p: Punkt): boolean => !alien || siehtStelle(welt, p);
+  return {
+    seil: sieht(DECKENRING) ? seil : null, flugzeug: sieht(FLUGZEUGPLATZ) ? flugzeug : 0, fehlstarts, start, loch,
+    bretter: bretter.map(({ knarrt, kippt }, i) => (sieht(BRETTER[i]!) ? { knarrt, kippt } : { knarrt: null, kippt: null })),
+  };
+}
 /** Es steht nicht fest an seinem Platz wie ein Ding: Wo es im Dunkeln steht und wer damit fährt, muss das Alien selbst sehen. In einer Hand sieht es jeder. */
 function flitzerSicht(welt: Welt, alien: boolean): FlitzerSicht | null {
   const fl = welt.flitzer, f = welt.menschen.find((m) => m.id === fl?.fahrer);
@@ -298,6 +309,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     wanne: { ueber: r3(welt.wanne.ueber), auf: welt.wanne.auf },
     pflanze: pflanzeSicht(welt, alien),
     post: { lieferung: welt.post.lieferung, seit: r3(welt.post.seit), faellt: welt.post.faellt },
+    flieger: fliegerSicht(welt, alien),
     krater: welt.krater.map((e) => ({ ...p3(e), um: r3(e.um) })),
     spuren: spurenSicht(welt, alien),
     alien: alienSicht(welt, alien),

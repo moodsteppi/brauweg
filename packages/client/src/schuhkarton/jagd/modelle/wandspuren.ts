@@ -107,7 +107,7 @@ export function garagenspuren(h: Haus): void {
   const { k, oben } = h.garage, an = (m: Matrix4, bau: () => void): void => k.an(oben, () => k.bei(m, () => k.stueck(bau)));
   const { nord, sued, west, ost } = WAND;
   // Fünf Stellen, an denen der Putz ab ist, jede mit einem Riss, der weiterläuft.
-  for (const [m, b, hh, same, bis] of [[nord(42.2, 10.4), 3, 1.9, 3, [1.7, -1.8]], [west(57.2, 9.9), 3.2, 2.1, 11, [1.6, -2.2]], [sued(61.4, 9.1), 3.1, 2.3, 19, [-1.9, -2.3]], [ost(49.5, 8.9), 3, 2.4, 27, [-1.7, 2.2]], [sued(49.6, 9), 2.2, 1.6, 35, [1.5, 1.7]]] as const) an(m, () => {
+  for (const [m, b, hh, same, bis] of [[nord(42.2, 10.4), 3, 1.9, 3, [1.7, -1.8]], [west(55.2, 9.9), 3.2, 2.1, 11, [1.6, -2.2]], [sued(61.4, 9.1), 3.1, 2.3, 19, [-1.9, -2.3]], [ost(57.1, 10.5), 3, 2.4, 27, [2.2, 0.9]], [sued(49.6, 9), 2.2, 1.6, 35, [1.5, 1.7]]] as const) an(m, () => {
     riss(k, [bis[0] * 0.5, bis[1] * 0.4], bis, wuerfel(same + 1));
     putzloch(k, b, hh, same);
   });
@@ -124,12 +124,13 @@ export function garagenspuren(h: Haus): void {
     for (const x of [-0.4, 0.3]) k.schlauch([[x, 0.95, 0.14], [x, 3.4, 0.14], [x + 0.2, 5.4, 0.12]], 0.07, 5, papp('#6d6780', 0.9));
   });
   an(west(55.6, 5.2), () => { plakat(k); });
-  an(ost(61.6, 6.2), () => vermisst(k));
-  an(west(62.4, 10.6), () => luefter(k, 1.9, 1.3));
-  an(ost(61.2, 10.4), () => luefter(k, 2.4, 1.4));
-  an(west(54.4, 11.7), () => rohr(k, 10.6, 1.9));
-  // Über dem Schraubstock ist einmal eine Ölkanne geplatzt, auf dem zweiten Brett ein Farbeimer umgefallen.
-  an(ost(53, 4.7), () => spritzer(k, 1.5, '#3b3444', 51));
+  an(ost(60.9, 3.9), () => vermisst(k));
+  // Beide Gitter sitzen über den hohen Brettern (fliegerecke.ts); das Rohr hört vor dem Flugbrett auf, sonst stieße man sich dort den Kopf.
+  an(west(61.2, 11.55), () => luefter(k, 1.9, 1.3));
+  an(ost(60.9, 11.55), () => luefter(k, 2.4, 1.4));
+  an(west(52.6, 11.7), () => rohr(k, 9, 1.9));
+  // Unter dem Werkzeugbrett ist einmal eine Ölkanne geplatzt, auf dem zweiten Brett ein Farbeimer umgefallen.
+  an(ost(57, 3.95), () => spritzer(k, 0.95, '#3b3444', 51));
   an(sued(44.9, 3.94), () => laeufe(k, 1.5, 1.3, '#6fbfae', 59));
   an(sued(47.6, 5.14), () => laeufe(k, 0.8, 0.9, '#d9785f', 63));
   // Mit Kreide: wie viele es schon gefangen hat. Der Strich ganz am Ende ist wieder weggewischt.

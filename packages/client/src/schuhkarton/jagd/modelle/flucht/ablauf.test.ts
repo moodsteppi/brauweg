@@ -1,5 +1,6 @@
 /** Die Fluchtfilme, nachgerechnet: Jeder Ausgang hat einen, man sieht den Entkommenen in jeder Einstellung, hochkant wie quer, und nichts steckt im Boden oder in der Wand. */
-import { AUSGAENGE, DINGE, DINGMASS, FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DINGMASS, FEST, FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { HINDERNISSE, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { Euler, Vector3 } from 'three';
@@ -12,6 +13,8 @@ import { filmende, filmlage, FLUCHTFILM } from '../../sabotagefilm';
 import { bodenhoehe } from '../umgebung';
 import { amLagerfeuer, FLUCHTEN, fluchtmarken, type Fluchtbild } from './ablauf';
 
+/** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
+const WEGE = [...AUSGAENGE, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }];
 const QUER = 844 / 390, HOCHKANT = 390 / 844, TAKT = 1 / 30;
 /** Oben und unten liegt der schwarze Balken (schuhkarton.css, .sk-film): Dahinter sieht man nichts. */
 const FREI = 1 - 2 * 0.09;
@@ -25,7 +28,7 @@ function imBild(l: Kameralage, seiten: number, p: Punkt3): { x: number; y: numbe
 }
 /** Wo man hinschauen soll: der Entkommene. Solange er noch im Haus oder unter der Erde ist, dorthin, wo er gleich herauskommt: Ausgang, Gully, Erdhügel oder der Laubhaufen, in dem er verschwand. */
 function held(nr: number, b: Fluchtbild): Punkt3 {
-  const f = b.figur, imHaus = f && f.x > UMRISS.x0 && f.x < UMRISS.x1 && f.z > UMRISS.z0 && f.z < UMRISS.z1, { a, b: raus } = AUSGAENGE.find((d) => d.nr === nr)!;
+  const f = b.figur, imHaus = f && f.x > UMRISS.x0 && f.x < UMRISS.x1 && f.z > UMRISS.z0 && f.z < UMRISS.z1, { a, b: raus } = WEGE.find((d) => d.nr === nr)!;
   if (f && imHaus) return { x: (a.x + raus.x) / 2, y: f.y + 0.6, z: (a.z + raus.z) / 2 };
   const da = f && f.y > -0.9 ? f : b.teile.huegel0 ?? b.teile.laub ?? b.teile.gully!;
   return { x: da.x, y: da.y + (da === f ? 0.6 : 0.3), z: da.z };
@@ -45,15 +48,15 @@ function steckt({ x, y, z }: Punkt3, rand = 0.2): string | null {
 }
 
 it('jeder Ausgang hat seinen eigenen Film, und keiner dauert länger, als das Ergebnis auf ihn wartet', () => {
-  expect(Object.keys(FLUCHTEN).map(Number).sort()).toEqual(AUSGAENGE.map((d) => d.nr).sort());
-  expect(new Set(Object.values(FLUCHTEN)).size).toBe(AUSGAENGE.length);
-  for (const d of AUSGAENGE) {
+  expect(Object.keys(FLUCHTEN).map(Number).sort()).toEqual(WEGE.map((d) => d.nr).sort());
+  expect(new Set(Object.values(FLUCHTEN)).size).toBe(WEGE.length);
+  for (const d of WEGE) {
     expect(filmende(FLUCHTFILM + d.nr)).toBe(FLUCHTEN[d.nr]!.dauer);
     expect(FLUCHTEN[d.nr]!.dauer * 1000).toBeLessThan(ABSPANN.hoechstens - 1000);
   }
 });
 
-describe.each(AUSGAENGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_, nr) => {
+describe.each(WEGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_, nr) => {
   const f = FLUCHTEN[nr]!, anfaenge = [0, ...f.schnitte], einstellung = (t: number): number => anfaenge.filter((a) => a <= t).length - 1;
 
   it('Einstellungen, stehende Bilder und Marken liegen dort, wo sie hingehören', () => {
@@ -129,8 +132,8 @@ describe.each(AUSGAENGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s
   });
 });
 
-it.each([['mauerloch', 'maus'], ['fenster', 'gans0'], ['abfluss', 'boot']] as const)('durch %s: wer auf oder in etwas sitzt, geht jede Bewegung mit (%s)', (art, was) => {
-  const nr = AUSGAENGE.find((d) => d.art === art)!.nr, f = FLUCHTEN[nr]!, abstand: number[] = [];
+it.each([['mauerloch', 'maus'], ['fenster', 'gans0'], ['abfluss', 'boot'], ['flieger', 'flieger']] as const)('durch %s: wer auf oder in etwas sitzt, geht jede Bewegung mit (%s)', (art, was) => {
+  const nr = WEGE.find((d) => d.art === art)!.nr, f = FLUCHTEN[nr]!, abstand: number[] = [];
   for (let t = 1.2; t < 4.5; t += TAKT) {
     const { figur, teile } = f.bild(t), m = teile[was]!, p = figur!, k = 0.55;
     // Die Figur dreht sich um die Hüfte (figuren.ts), das Tier um seinen Ort: Gemessen wird von dem einen zum anderen.

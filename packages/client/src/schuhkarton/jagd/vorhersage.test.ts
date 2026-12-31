@@ -7,15 +7,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { amHohenVorbei, DINGE, DURCHGAENGE, festmacher, GRUND, HANDSPERREN, LEITER, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { DECKENRING, FLUGZEUGPLATZ, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { vorlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
+import { neuerFlug, neuesSeil } from '@brauweg/schuhkarton-kern/jagd/luftweg';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { imRohr, ROHREBENE, ROHRLOECHER, rohrBei, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { AUFZUG, imStadt, oertlich, stadtDavor, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { STADTWEG } from '@brauweg/schuhkarton-kern/jagd/stadtnetz';
+import { taktdruck } from '@brauweg/schuhkarton-kern/jagd/takt';
 import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DT, DURCHGANG, MENSCH, ROHRWERTE, SCHLAG, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, DURCHGANG, MENSCH, ROHRWERTE, SCHLAG, SEIL, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Handfuehrung, Vorhersage, type Handstand } from './vorhersage';
 
@@ -120,7 +123,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
-  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && !STADTWEG.has(d.art) && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
+  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && d.art !== 'steigrohr' && !STADTWEG.has(d.art) && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
       start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], tun: 0.6, eingabe: () => ({}),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
@@ -223,6 +226,27 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     mit.oben.forEach((t, i) => expect(t).toBeLessThan(ohne.oben[i]! - 4));
     expect(mit.f.groesster).toBeLessThan(1);
     expect(mit.f.daneben).toBeLessThan(0.05);
+  });
+
+  it('läuft ohne Knopf ins Steigrohr und kommt oben auf dem Brett heraus', () => {
+    const f = pruefe('Steigrohr', { start: { x: STEIGROHR.unten.x, y: 0, z: STEIGROHR.unten.z - 1.5 }, sekunden: 9, eingabe: (_t, ort) => ({ z: ort.y > 1 ? 0 : 1 }) });
+    for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(STEIGROHR.oben.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(STEIGROHR.oben.y, 1); }
+    expect(f.groesster).toBeLessThan(1);
+  });
+
+  it('hangelt sich am Seil im Takt hinauf und fliegt im Papierflugzeug: Gerät und Server rechnen dieselbe Bahn', () => {
+    const seil = pruefe('Seil', { start: { x: DECKENRING.x, y: 2, z: DECKENRING.z }, sekunden: 8, vorbereiten: (r) => { r.welt.flieger.seil = 0; }, dabei: (r, t) => {
+      // Der Keim kommt sonst vom Server, wenn er hinaufspringt. Hier hängt er gleich am Anfang.
+      if (t < 0.02) beginneLuftweg(r.welt.menschen[0]!, neuesSeil(5), { x: DECKENRING.x, y: 2, z: DECKENRING.z }, 0);
+    }, eingabe: (_t, _ort, f) => { const s = f?.luftweg; return { zieht: s?.art === 'seil' && s.druck === null && taktdruck(s.im + DT, s.lang, SEIL) === 'sitzt' }; } });
+    for (const { server } of seil.fahrten) expect(server.y).toBeGreaterThan(4);
+    expect(seil.groesster).toBeLessThan(1);
+    expect(seil.daneben).toBeLessThan(0.08);
+    const flug = pruefe('Papierflugzeug', { start: { ...FLUGZEUGPLATZ }, sekunden: 3.6, dabei: (r, t) => { if (t < 0.02) beginneLuftweg(r.welt.menschen[0]!, neuerFlug(false), { ...FLUGZEUGPLATZ, y: FLUGZEUGPLATZ.y + 0.4 }, FLUGZEUGPLATZ.winkel); },
+      eingabe: (t) => ({ x: t < 1 ? 0 : t < 2.2 ? 0.8 : -0.5, z: t < 1.6 ? 0.3 : -0.4 }) });
+    expect(flug.groesster).toBeLessThan(1);
+    expect(flug.daneben).toBeLessThan(0.35);
+    expect(flug.mehrRuck).toBeLessThan(0.12);
   });
 
   it('vom Faustschlag umgeworfen: fliegt mit dem Server, bleibt liegen, solange er es sagt, und läuft dann weiter', () => {

@@ -2,8 +2,10 @@ import { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { AUSGAENGE, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { KAEFIG } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { GARAGENTIEFE, GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 
+import { tiefe } from './ebene';
 import { mitFreiecke, vonObenZuSehen } from './freiblick';
 import { AM_SCHLOSS, durchblickt, gezeigte, kastenUm, LEIB, Rahmen, Schilderblick, SCHILDER_HOECHSTENS, verdeckt, type Leib, type Schild } from './freihalten';
 import { baueHaus } from './modelle/haus';
@@ -109,6 +111,8 @@ describe('Die Schilder im Haus', () => {
     // Beim Klo stehen sie hinten auf dem Spülkasten.
     for (const { a, art } of AUSGAENGE) if (art !== 'grabung') expect(SCHILDER.filter((s) => Math.hypot(s.x - a.x, s.z - a.z) < (art === 'toilette' ? 8 : 4) && s.y > a.y).length, art).toBeGreaterThanOrEqual(2);
     for (const t of GARTENTORE) expect(SCHILDER.filter((s) => Math.abs((t.achse === 'x' ? s.x : s.z) - t.bei) < 0.2 && Math.abs((t.achse === 'x' ? s.z : s.x) - (t.von + t.bis) / 2) < 0.2)).toHaveLength(1);
+    // Der Käfig in der Garage hat eines. Es wird fast zuletzt gebaut: Wäre die Liste voll, fehlte es.
+    expect(SCHILDER.filter((s) => Math.hypot(s.x - KAEFIG.x, s.z - KAEFIG.z) < 2.5 && s.y > KAEFIG.hoehe - GARAGENTIEFE - 0.5)).toHaveLength(1);
     expect(zahl).toBeLessThanOrEqual(SCHILDER_HOECHSTENS);
     // Jede Nummer kommt in den Modellen vor, und jede Ecke damit liegt an ihrem Schild.
     const nummern = new Set<number>();
@@ -120,7 +124,7 @@ describe('Die Schilder im Haus', () => {
         if (nr === 0) continue;
         nummern.add(nr);
         const s = SCHILDER[nr - 1]!;
-        expect(Math.hypot(ort.getX(i) - s.x, ort.getY(i) - s.y - s.h / 2, ort.getZ(i) - s.z), `Schild ${nr}`).toBeLessThan(1.5);
+        expect(Math.hypot(ort.getX(i) - s.x, ort.getY(i) - tiefe(s) - s.y - s.h / 2, ort.getZ(i) - s.z), `Schild ${nr}`).toBeLessThan(1.5);
       }
     });
     expect([...nummern].sort((a, b) => a - b)).toEqual(SCHILDER.map((_, i) => i + 1));

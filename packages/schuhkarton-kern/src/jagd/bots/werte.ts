@@ -158,6 +158,10 @@ export const VORHABEN = {
   koeder: [35, 90] as Spanne, koederWeit: 2.5,
   /** So viel näher muss ein anderes Gartentor sein, bevor er unterwegs umkehrt. */
   tortreue: 2.5,
+  /** So viele von hundert nehmen sich den Weg durch die Luft vor: Er ist lang und geht meistens schief. Oben warten sie so lange (s) auf das Loch im Tor, und nach dieser Zeit lassen sie es ganz. */
+  flieger: 0.03, fliegerWartet: 30, fliegerVersucht: 110,
+  /** So weit (m) zielt und lenkt er daneben. */
+  fliegerSchief: 0.6,
 } as const;
 
 export const FLUCHT = {

@@ -107,7 +107,7 @@ describe('Warteraum', () => {
     const senden = zeige(lobby({ ich: 'p2', aliens: ['p2'], leute: [person(1, 'Bo', true, 3), person(2, 'Kim', true, 0)] }));
     expect(figuren().map((e) => [e.getAttribute('aria-label'), e.getAttribute('aria-checked'), e.disabled])).toEqual([
       ['Schal', 'true', false], ['Dutts', 'false', false], ['Mütze', 'false', false], ['Regenhut, hat Bo', 'false', true], ['Locken', 'false', false], ['Pinguin', 'false', false], ['Dino', 'false', false], ['Kochmütze', 'false', false],
-      ['Astronaut', 'false', false], ['Rennfahrer', 'false', false], ['Pilot', 'false', false], ['Kuh', 'false', false], ['Ritter', 'false', false]]);
+      ['Astronaut', 'false', false], ['Rennfahrer', 'false', false], ['Pilot', 'false', false], ['Kuh', 'false', false], ['Ritter', 'false', false], ['Churro', 'false', false]]);
     fireEvent.click(figuren()[3]!);
     expect(senden).not.toHaveBeenCalled();
     expect(gemerkterSkin()).toBeUndefined();
@@ -124,7 +124,7 @@ describe('Warteraum', () => {
     expect(figuren().map((e) => e.disabled)).toEqual(SKINS.map((s) => s === 1));
   });
   it('aus dem Gerätespeicher kommt nur, was es gibt', () => {
-    for (const [roh, was] of [['7', 7], ['0', 0], ['12', 12], ['13', undefined], ['', undefined], ['pinguin', undefined], ['1.5', undefined]] as const) { localStorage.setItem('schuhkarton-skin', roh); expect(gemerkterSkin(), roh).toBe(was); }
+    for (const [roh, was] of [['7', 7], ['0', 0], ['13', 13], ['14', undefined], ['', undefined], ['pinguin', undefined], ['1.5', undefined]] as const) { localStorage.setItem('schuhkarton-skin', roh); expect(gemerkterSkin(), roh).toBe(was); }
   });
   it('jede Figur hat ihre eigene Zeichnung, ihr eigenes Gesicht und ihre eigene Leitfarbe; ausgelost wird mit Fragezeichen, die Figur bleibt zu sehen', () => {
     const bilder = SKINS.map((s) => renderToStaticMarkup(<MenschBild id={s} />));

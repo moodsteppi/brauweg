@@ -7,6 +7,7 @@
  *   ?bild=jagd              jeder Zustand der Fangjagd ein Bild, von schräg hinten; `?sicht=oben` von oben
  *   ?bild=<jagdzustand>     vier Bilder des Ablaufs, schräg von hinten und von oben, mit echter Bewegung
  *   ?bild=sprint            Laufen mit 4,2 m/s, sechs Bilder eines Doppelschritts
+ *   ?bild=tanzen            der ganze Tanz des Churros in 48 Bildern von vorn; `?ab=4&takt=0.1` zeigt ein Stück genauer
  *   ?bild=fern              alle aus 15 m Höhe, senkrecht und schräg
  *   ?bild=liegt&tippt=4     geschleudert statt umgeworfen, und so oft je Sekunde drückt er sich hoch (0 = gar nicht)
  *   ?nur=5                  nur diese Figuren (Nummern durch Komma), dafür groß
@@ -41,7 +42,7 @@ const tempoBei = (z: Zustandsname, t: number): number => (z === 'liegt' ? Math.m
 function istSabotage(z: string): boolean { return z in SABOTAGEHALTUNGEN; }
 /** Wann die vier Bilder entstehen: Beginn und Abstand in Sekunden. */
 const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
-  stehen: [1, 1.7], laufen: [1, 0.09], gehoben: [1, 0.6], zappeln: [1, 0.08], jubeln: [0.9, 0.12],
+  stehen: [1, 1.7], laufen: [1, 0.09], gehoben: [1, 0.6], zappeln: [1, 0.08], jubeln: [0.9, 0.12], tanzen: [5, 0.12],
 };
 
 type Jagdname = keyof typeof JAGDZUSTAENDE;
@@ -263,6 +264,16 @@ function standbild(name: string): void {
       if (i) rechne(0.05);
       zelle(i % 3, Math.floor(i / 3) * 2, 3, 4, { von: [0, 1.1, 5.2], auf: [0, 0.55, 0], weit: 20 }, `4,2 m/s · ${i * 50} ms`, 2.5);
       zelle(i % 3, Math.floor(i / 3) * 2 + 1, 3, 4, { von: [0, 5.2, 3.2], auf: [0, 0.4, 0], weit: 20 }, '', 2.5);
+    }
+  } else if (name === 'tanzen') {
+    const ab = Number(frage.get('ab') ?? 0.1), takt = Number(frage.get('takt') ?? 0.24);
+    stelle('stehen');
+    rechne(0.5);
+    stelle('tanzen');
+    rechne(ab);
+    for (let i = 0; i < 48; i++) {
+      if (i) rechne(takt);
+      zelle(i % 12, Math.floor(i / 12), 12, 4, { von: [0, 0.75, 6], auf: [0, 0.55, 0], weit: 12.5 }, (ab + i * takt).toFixed(2), 0.1);
     }
   } else if (name === 'fern') {
     // Jeder tut etwas anderes, wie im Spiel; so sieht man, ob Farbe und Umriss reichen.

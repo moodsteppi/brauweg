@@ -1,6 +1,6 @@
 /**
  * Alle Figuren als Zeichnung, passend zu den Modellen im Spiel: gleiche Farben, gleiche Erkennungszeichen
- * (Schal, Dutts, Zipfelmütze, Südwester, Locken mit Haarband, Dino-Kostüm, Kochmütze, Ringelärmel; die Pinguine stehen in Pinguine.tsx). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
+ * (Schal, Dutts, Zipfelmütze, Südwester, Locken mit Haarband, Dino-Kostüm, Kochmütze, Ringelärmel; die Pinguine stehen in Pinguine.tsx, der Churro in Churro.tsx). Alles sind Gruppen, damit Warteraum, Anleitung und Ergebnis
  * dieselbe Zeichnung in ihre Szenen stellen. Farben stehen in den Teilen selbst, nicht im CSS: Das Titelbild
  * wird daraus als einzelne Datei geschrieben.
  */
@@ -10,11 +10,12 @@ import type { SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, SKINFARBE } from '../../farben';
 import { ZWEITES } from '../../modelle/alien/palette';
+import { Churro } from './Churro';
 import { istPinguin, Pinguin, type PinguinId } from './Pinguine';
 import { HAENDE, STRICH, type Haltung, type Miene } from './zeichnung';
 
-/** Alle, die Arme und Beine haben. */
-type KindId = Exclude<SkinId, PinguinId>;
+/** Alle, die Arme und Beine wie ein Mensch haben. */
+type KindId = Exclude<SkinId, PinguinId | 13>;
 const HAUT: Record<KindId, string> = { 0: '#f0c79c', 1: '#d99a6c', 2: '#b97a50', 3: '#eab98c', 4: '#a8714e', 6: '#f4d0ac', 7: '#9c6644' };
 const HOSE: Record<KindId, string> = { 0: '#3b4353', 1: '#6b2f4b', 2: '#4a3a33', 3: '#3a4a58', 4: FARBE.flieder, 6: FARBE.tuerkis, 7: '#3b4353' };
 const SCHUH: Record<KindId, string> = { 0: '#fbf7ec', 1: '#dba63c', 2: '#7a3358', 3: '#3f6b78', 4: FARBE.terrakotta, 6: '#1f9786', 7: FARBE.terrakotta };
@@ -143,6 +144,7 @@ export function MenschG({ id, x = 0, y = 0, s = 1, haltung = 'steht', miene = 'f
     </>
   );
   if (istPinguin(id)) return <g transform={lage}><g className={className}><Pinguin id={id} haltung={haltung} miene={miene} /></g></g>;
+  if (id === 13) return <g transform={lage}><g className={className}><Churro haltung={haltung} miene={miene} /></g></g>;
   const farbe = id === 4 || id === 7 ? FARBE.creme : SKINFARBE[id], haut = HAUT[id], [lx, ly, rx, ry] = HAENDE[haltung];
   return (
     <g transform={lage}>

@@ -2,12 +2,13 @@
  * Eine neue Welt anlegen und die Handgriffe, die mehrere Regelteile brauchen. Was hier steht, soll kein Regelteil noch einmal
  * selbst schreiben.
  */
-import { DINGE, DURCHGAENGE, GRABUNG, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
+import { DINGE, DURCHGAENGE, FLIEGERWEG, GRABUNG, KAESTEN, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import { keinePost } from './briefschlitz.js';
 import { imBlattwerk, neuePflanze } from './fensterplatz.js';
+import { BRETTER } from './fliegerplatz.js';
 import type { Alien, Kontext, Mensch, Menschenzahl, MenschId, Punkt, Punkt3, Sitz, Welt } from './typen.js';
-import { ALIEN, DACH, DURCHGANG, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
+import { ALIEN, DACH, DURCHGANG, FLIEGER, MENSCH, RUNDE, SCHLAG, SPUR, zahlenFuer } from './werte.js';
 
 export function neueWelt(sitze: readonly Sitz[]): Welt {
   const zahl = (rolle: Sitz['rolle']): number => sitze.filter((s) => s.rolle === rolle).length;
@@ -29,7 +30,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     }])),
     aliens, alien: aliens[0]!, pannen: [],
     // Welcher Ausgang diese Runde vernagelt ist, würfelt durchgang.ts, und welcher Weg aus dem Schuhkarton führt, karton.ts.
-    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus || d.art === 'bretterloch' ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d === GRABUNG ? riegel * DURCHGANG.grabung : d.hinaus ? riegel : d.art === 'bretterloch' ? DURCHGANG.bretter : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: d.art === 'bretterloch' })),
+    durchgaenge: DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: d.hinaus || d.art === 'bretterloch' ? 'verriegelt' : d.karton && d.art !== 'leiter' ? 'zu' : 'offen', riegel: d === GRABUNG ? riegel * DURCHGANG.grabung : d === FLIEGERWEG ? riegel + FLIEGER.riegelMehr : d.hinaus ? riegel : d.art === 'bretterloch' ? DURCHGANG.bretter : 0, auf: 0, fortschritt: 0, knackt: [], entdeckt: !d.hinaus, farbe: null, drin: d.art === 'bretterloch' || d === FLIEGERWEG })),
     // In welchen einer ist, würfelt kasten.ts.
     kaesten: KAESTEN.map((x) => ({ nr: x.nr, zustand: 'zu', riegel: kastenRiegel, auf: 0, fortschritt: 0, knackt: [] })),
     schluessel: { da: 0, noetig: schluessel },
@@ -45,6 +46,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     pflanze: neuePflanze(),
     // Wann welche kommt, würfelt post.ts.
     post: keinePost(),
+    flieger: { seil: null, flugzeug: 0, fehlstarts: 0, start: null, loch: null, bretter: BRETTER.map(() => ({ knarrt: null, kippt: null })) },
     krater: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
     ergebnis: null,
@@ -77,10 +79,11 @@ export function deckungPruefen(welt: Welt, f: Mensch): void {
 export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
-  if (f.hochzug || f.klettert || f.gang || f.schwimmt) fallenLassen(f);
-  else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.zustand === 'faehrt' || f.schlupf) f.zustand = 'steht';
+  if (f.hochzug || f.klettert || f.gang || f.schwimmt || (f.luftweg && f.luftweg.art !== 'zielt')) fallenLassen(f);
+  else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.zustand === 'faehrt' || f.zustand === 'zielt' || f.schlupf) f.zustand = 'steht';
   f.schlupf = null;
   f.fahrt = null;
+  f.luftweg = null;
 }
 
 /** Setzt eine Figur stehend an einen Ort, zum Beispiel in den Schuhkarton. Ob dort Platz ist, prüft der Aufrufer. */

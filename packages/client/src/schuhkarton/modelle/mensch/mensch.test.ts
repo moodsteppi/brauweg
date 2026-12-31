@@ -519,7 +519,7 @@ describe('Mensch: Pinguine in Verkleidung', () => {
 describe('Mensch: Last fürs Gerät', () => {
   it('keine Figur hat mehr Dreiecke als vor der Fangjagd', () => {
     // Gemessen am Stand davor, Farbe und Umriss zusammen. Ab 3 kamen alle später dazu und dürfen höchstens so viel kosten wie die teuerste alte.
-    const vorher = { hoch: [12_864, 12_592, ...Array<number>(11).fill(14_340)], niedrig: [6_456, 6_552, ...Array<number>(11).fill(7_172)] };
+    const vorher = { hoch: [12_864, 12_592, ...Array<number>(12).fill(14_340)], niedrig: [6_456, 6_552, ...Array<number>(12).fill(7_172)] };
     for (const guete of ['hoch', 'niedrig'] as const) for (const farbe of NUMMERN) {
       const m = baueMensch({ farbe, guete }), zahl = netze(m).reduce((a, k) => a + (k.geometry.index?.count ?? 0) / 3, 0);
       m.entsorgen();

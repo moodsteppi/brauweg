@@ -45,11 +45,12 @@ const satteFarbe = (f: string): Color => { const c = new Color(f), hsl = { h: 0,
 /**
  * Je Skin eine. Vier leuchten mehr als die Jacke: Der Blaue trägt genau das Blau des Teppichs, abgedunkeltes Senf läse sich im Schatten wie
  * Terrakotta, Flieder wie Blau, und Rosa ginge auf Pappe unter. Türkis bleibt heller als der Teppich, und Königsblau ist so tief, dass es
- * auch blass weder wie Hellblau noch wie Lila aussieht. Orange fiele auf den Dielen kaum auf und läge zwischen Terrakotta und Senf.
+ * auch blass weder wie Hellblau noch wie Lila aussieht. Ein mildes Orange fiele auf den Dielen kaum auf und läge zwischen Terrakotta und Senf;
+ * das des Churros ist darum so grell und geht ins Rote.
  * Der Astronaut hinterlässt Mondstaub: Weiß wäre im Schnee nicht zu sehen, und er hätte es dort leichter als alle anderen. Die Spur des
  * Rennfahrers ist dunkler als er, sonst sähe sie aus wie Terrakotta.
  */
-const FARBEN = [new Color('#4a9cf0'), ...SKINFARBE.slice(1, 3).map(satteFarbe), new Color('#f5bd12'), new Color('#b04fe0'), new Color('#ff6aa8'), new Color('#10c2ae'), new Color('#1f33b0'), new Color('#8b93a6'), new Color('#7a0a2c'), new Color('#5a3a0c'), new Color('#fff23d'), new Color('#93d2ff')], PAPPE = new Color(FARBE.pappeHell), SCHNEEHELL = new Color('#eef6fa');
+const FARBEN = [new Color('#4a9cf0'), ...SKINFARBE.slice(1, 3).map(satteFarbe), new Color('#f5bd12'), new Color('#b04fe0'), new Color('#ff6aa8'), new Color('#10c2ae'), new Color('#1f33b0'), new Color('#8b93a6'), new Color('#7a0a2c'), new Color('#5a3a0c'), new Color('#fff23d'), new Color('#93d2ff'), new Color('#ff5a00')], PAPPE = new Color(FARBE.pappeHell), SCHNEEHELL = new Color('#eef6fa');
 
 /** Aus der Pfütze im Bad kommt nur Wasser an die Sohle. Ein Hauch der eigenen Farbe bleibt, damit man sieht, wessen Weg es ist. */
 const WASSER = new Color('#8fd4ec'), HAUCH = 0.22;

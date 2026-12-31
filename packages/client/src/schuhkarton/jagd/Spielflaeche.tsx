@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
+import { FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, AlienSicht, EreignisSicht, PflichtSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../i18n';
@@ -87,8 +88,11 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
         flaeche: flaeche.current!, rolle, guete: aktuell.current, ablauf,
         beiEreignis: (e: EreignisSicht) => {
           const um = ablauf.sicht?.zeit ?? 0;
-          if (e.art === 'echo') gehoert.current = { ...gehoert.current, echos: [...gehoert.current.echos.slice(-5), { mensch: e.mensch, x: e.x, z: e.z, um }] };
+          // Kracht das Seil, steht fest, wer da hängt und wo: genau das, was sonst die Schallwelle verrät.
+          if (e.art === 'echo' || e.art === 'seilkrach') gehoert.current = { ...gehoert.current, echos: [...gehoert.current.echos.slice(-5), { mensch: e.mensch, x: e.x, z: e.z, um }] };
           if (e.art === 'scheppern') gehoert.current = { ...gehoert.current, gescheppert: um };
+          // Wer im Papierflugzeug hinausfliegt, rennt nicht durch den Garten: Dafür hat das Alien einen eigenen Satz.
+          if (e.art === 'abflug' || (e.art === 'ausbruch' && e.durchgang === FLIEGERWEG.nr)) gehoert.current = { ...gehoert.current, abflug: um };
           if (e.art === 'laerm') gehoert.current = { ...gehoert.current, laerm: [...gehoert.current.laerm, { um, richtung: e.richtung }] };
           if ((e.art === 'krach' || e.art === 'raschelt') && e.mensch === ablauf.sicht?.ich.mensch) gehoert.current = { ...gehoert.current, krach: [...gehoert.current.krach, um] };
         },

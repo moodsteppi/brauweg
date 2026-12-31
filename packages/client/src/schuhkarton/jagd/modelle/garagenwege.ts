@@ -49,6 +49,8 @@ export class Garagenwege {
   private durch = Infinity;
   private tief = false;
   private erstes = true;
+  /** Fliegt das Raumschiff, fliegt seine Luke mit (schiffsflug.ts). */
+  schiff: { readonly rumpf: Matrix4; readonly boden: Matrix4; readonly bewegt: boolean } | null = null;
 
   constructor(h: Haus, private readonly sanft = false) {
     // Von beiden Seiten vernagelt: Man kommt auch von der Garage aus zurück.
@@ -120,7 +122,7 @@ export class Garagenwege {
   schwinge(nr: number): void { if (nr === RUTSCH.nr && !this.sanft) this.durch = 0; if (nr === LUKE.nr) this.geklettert = 0; }
   /** Liefert, ob die Liste des Verborgenen neu gerechnet werden muss. */
   aktualisieren(dt: number, tief: number): boolean {
-    let bewegt = this.zittert > 0 || this.durch < SCHWINGT || this.geklettert < LUKENZEIT.ruhe;
+    let bewegt = this.zittert > 0 || this.durch < SCHWINGT || this.geklettert < LUKENZEIT.ruhe || this.schiff?.bewegt === true;
     this.uhr += dt;
     this.zittert = Math.max(0, this.zittert - dt);
     this.durch += dt;
@@ -146,5 +148,6 @@ export class Garagenwege {
     this.klappe.matrix.copy(lage(RUTSCHKLAPPE.x, RUTSCHKLAPPE.oben + GARAGENTIEFE - 0.08, MITTE, 0, -w));
     const g = this.geklettert, zu = klemme((g - LUKENZEIT.bis) / LUKENZEIT.zu), auf = g < LUKENZEIT.ruhe ? klemme(g / LUKENZEIT.auf) * (1 - zu * zu) + (zu === 1 ? 0.12 * Math.exp(-(g - LUKENZEIT.bis - LUKENZEIT.zu) * 6) * Math.abs(Math.sin((g - LUKENZEIT.bis - LUKENZEIT.zu) * 13)) : 0) : 0, l = lukenlage(auf);
     this.luke[0].matrix.copy(l.unten); this.luke[1].matrix.copy(l.oben);
+    if (this.schiff) { this.luke[0].matrix.premultiply(this.schiff.rumpf); this.luke[1].matrix.premultiply(this.schiff.boden); }
   }
 }

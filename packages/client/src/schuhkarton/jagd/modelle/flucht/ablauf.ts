@@ -5,7 +5,7 @@
  * Nur Rechnen, ohne three.js: Aus den Sekunden seit dem Tor folgt, wo alle und alles ist und wo die Kamera steht. Zwischen zwei Einstellungen wird hart geschnitten.
  * Die Requisiten baut requisiten.ts, abgespielt wird er wie die Sabotagen (sabotagefilm.ts).
  */
-import { AUSGAENGE, OBERLICHT } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, FLIEGERWEG, OBERLICHT } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARTENTORE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { MenschId, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -17,8 +17,8 @@ import type { Klangname } from '../../klang/rezepte';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from '../umgebung';
 
 /** Was nur in den Filmen vorkommt. Von manchem gibt es mehrere. */
-export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9 } as const;
-export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'seife' | 'schwall' | 'schaufel' | 'laub' | 'gras' | `gans${number}` | `samen${number}` | `huegel${number}` | `blase${number}`;
+export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9, kueken: 3 } as const;
+export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | 'deckel' | 'gully' | 'boot' | 'seife' | 'schwall' | 'schaufel' | 'laub' | 'gras' | 'flieger' | 'nest' | `gans${number}` | `samen${number}` | `huegel${number}` | `blase${number}` | `kueken${number}`;
 export interface Teil extends Punkt3 { gier?: number; neigt?: number; rollt?: number; /** 1 = so groß wie gebaut. */ gross?: number; /** Nur längs z gestreckt. */ lang?: number }
 export interface Fluchtbild {
   /** Der Entkommene; `null`: gerade nicht zu sehen. `neigt` und `rollt` um die Hüfte. */
@@ -477,13 +477,75 @@ const SEIFENFILM = film(7.4, [
   schaeumt(0.75, 10, 0.5), schaeumt(1.7, 6, 0.4), schaeumt(2.5, 7, 0.4), { um: 2.9, ort: { x: -6, y: 1, z: SPUR }, klang: 'stein_schabt', hoehe: 1.6 }, schaeumt(3.4, 7, 0.4), { um: 5.05, ort: { x: 22, y: 0.4, z: BORDE[1]! }, klang: 'sprung' }, schaeumt(5.5, 18, 1), schaeumt(6.3, 26, 1.1), { um: 6.6, ort: seifeBei(6.6), klang: 'entkommen' },
 ]);
 
+// ---------------------------------------------------------------- Loch im Garagentor: im Papierflugzeug über den Wald und in ein Vogelnest
+
+/** Das Nest sitzt auf einem abgebrochenen Stamm auf der Lichtung im Osten; `y`: so hoch liegt sein Boden. */
+export const NEST = { x: LICHTUNGEN[2].x - 2.8, y: 5.2, z: LICHTUNGEN[2].z - 0.4 } as const;
+/** So fliegt er übers Haus davon, und so kommt er durch die Schneise auf das Nest zu. */
+const KURS = 2.87, ANFLUG = R;
+/** Über den Wipfeln dreht er ein Looping: hier unten, so weit im Halbmesser, von wann bis wann. */
+const LOOPING = { x: 97, y: 21.5, z: 30, r: 3.1, von: 2.8, bis: 4.2, weiter: 2.2 } as const;
+const voraus = ({ x, y, z }: Punkt3, kurs: number, vor: number, seit = 0, hoch = 0): Punkt3 => ({ x: x + Math.sin(kurs) * vor + Math.cos(kurs) * seit, y: y + hoch, z: z + Math.cos(kurs) * vor - Math.sin(kurs) * seit });
+const LANDUNG = 5.98, FLIEGER: { tor: Wegpunkt[]; nest: Wegpunkt[] } = {
+  tor: [[-0.1, 65, 8.3, 51.2], [0.7, 74, 8.9, 50.8], [1.5, 83, 10.6, 49], [2.2, 90.4, 13, 45.4]],
+  // Dicht über die Köpfe der Küken hinweg.
+  nest: ([[4.4, -22, 6.4], [5.1, -11.4, 3.9], [5.55, -5, 2.6], [5.78, -1.6, 2.05], [LANDUNG, 0.55, 0.64], [6.3, 0.95, 0.56]] as const).map(([t, vor, hoch]): Wegpunkt => { const p = voraus(NEST, ANFLUG, vor, 0, hoch); return [t, p.x, p.y, p.z]; }),
+};
+/** So steil geht es dort nach oben: negativ, wie sich etwas mit der Nase nach oben neigt. */
+const steigung = (weg: readonly Wegpunkt[], t: number): number => { const a = aufWeg(weg, t - 0.06), b = aufWeg(weg, t + 0.06); return -Math.atan2(b.y - a.y, Math.max(1e-3, Math.hypot(b.x - a.x, b.z - a.z))); };
+const fliegerBei = (t: number): Teil & { gier: number; neigt: number } => {
+  if (t < 2.2) return { ...aufWeg(FLIEGER.tor, t), gier: richtung(FLIEGER.tor, t), neigt: steigung(FLIEGER.tor, t), rollt: 0.16 * stufe(0.8, 1.7, t) };
+  if (t < 4.4) {
+    const { r, von, bis, weiter } = LOOPING, schnell = (RUND * r + weiter) / (bis - von), u = klemme((t - von) / (bis - von)), w = u * RUND;
+    // Davor und danach geradeaus, dazwischen einmal herum; dabei kommt er ein Stück weiter, sonst sähe es aus wie an einer Schnur.
+    return { ...voraus(LOOPING, KURS, schnell * (Math.min(0, t - von) + Math.max(0, t - bis)) + Math.sin(w) * r + u * weiter, 0, r * (1 - Math.cos(w))), gier: KURS, neigt: -w };
+  }
+  // Es plumpst ins Nest, federt nach und liegt dann mit der Nase auf dem Rand.
+  const da = klemme((t - LANDUNG) / 0.3), federt = t < LANDUNG ? 0 : Math.exp(-(t - LANDUNG) * 4) * Math.sin((t - LANDUNG) * 15) * 0.1;
+  return { ...aufWeg(FLIEGER.nest, t), gier: ANFLUG + 0.1 * da, neigt: mische(t < LANDUNG ? steigung(FLIEGER.nest, t) : 0.5, -0.1, da) + federt, rollt: 0.08 * da };
+};
+/** Die Küken sitzen hinten im Nest und schauen dorthin, wo er landet; `vor` und `seit` von der Mitte aus. */
+const KUEKEN = [{ vor: -1.05, seit: -1.5, gross: 1 }, { vor: -1, seit: 1.5, gross: 0.92 }, { vor: -1.65, seit: 0.05, gross: 1.14 }] as const;
+const FLIEGERFILM = film(7.5, [
+  // Aus dem Loch heraus, auf einen zu und über den Zaun davon.
+  { steht: 1.1, stuetzen: [
+    { t: 0, ort: [79.4, 8.2, 45], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 26 },
+    { t: 0.8, ort: [79.6, 8.3, 45], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 38 },
+    { t: 1.3, ort: [79.9, 8.4, 45], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 48 },
+    { t: 2.19, ort: [80.6, 8.7, 44.8], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 44 },
+  ] },
+  // Über den Wipfeln einmal kopfüber, dahinter das Haus.
+  { steht: 3.1, stuetzen: mitfahrt(2.2, 4.4, [44, 50], (t, u) => stelle(voraus(LOOPING, KURS, mische(-5.4, 5.8, u), -7 - 2.4 * Math.sin(Math.PI * klemme(u * 1.15)), 1.6 + 1.6 * u)), (t) => { const p = fliegerBei(t); return [mische(LOOPING.x, p.x, 0.8), mische(LOOPING.y + LOOPING.r, p.y + 0.5, 0.72), mische(LOOPING.z, p.z, 0.8)]; }) },
+  // Vom Rand des Nests aus: Er kommt durch die Schneise herunter, dicht über drei Köpfe hinweg.
+  { steht: 7, stuetzen: [
+    { t: 4.4, ort: stelle(voraus(NEST, ANFLUG, 5.6, 2.3, 2.7)), ziel: (t) => stelle(fliegerBei(t), 0.5), offen: 24 },
+    { t: 5.3, ort: stelle(voraus(NEST, ANFLUG, 5.7, 2.2, 2.7)), ziel: (t) => stelle(fliegerBei(t), 0.5), offen: 30 },
+    { t: 6, ort: stelle(voraus(NEST, ANFLUG, 5.9, 2, 2.6)), ziel: (t) => stelle(fliegerBei(t), 0.55), offen: 44 },
+    { t: 7.5, ort: stelle(voraus(NEST, ANFLUG, 5.7, 1.4, 2.2)), ziel: (t) => stelle(fliegerBei(t), 0.8), offen: 34 },
+  ] },
+], (t) => {
+  const f = fliegerBei(t), steht = t >= 6.75, teile: Fluchtbild['teile'] = { flieger: f };
+  if (t >= 4.4) {
+    teile.nest = { x: NEST.x, y: 0, z: NEST.z, gier: ANFLUG };
+    // Sie ducken sich, wenn es über sie wegfliegt, und hüpfen danach vor Aufregung.
+    KUEKEN.forEach(({ vor, seit, gross }, i) => { teile[`kueken${i}`] = { ...voraus(NEST, ANFLUG, vor, seit, -0.3 * stufe(5.35, 5.65, t) * (1 - stufe(6, 6.25, t)) + (t > 6.3 ? Math.abs(Math.sin((t + i * 0.23) * 6.5)) * 0.13 : 0)), gier: Math.atan2(-seit, 1.6 - vor) + ANFLUG, gross }; });
+  }
+  const sitzt = aufgesessen(f, 0, 0);
+  return { figur: steht ? { ...sitzt, y: sitzt.y + 0.55 * Math.max(0, Math.sin(klemme((t - 6.75) / 0.36) * Math.PI)), gier: f.gier + 0.12, haltung: t < 7.1 ? 'springt' : 'jubelt', tempo: 0 } : { ...sitzt, gier: f.gier, neigt: f.neigt, haltung: t > 6.35 ? 'winkt' : 'faehrt', tempo: 6 }, teile };
+}, [
+  { um: 0.1, ort: { x: 66, y: 8.4, z: 51.2 }, klang: 'versteck_papier', staerke: 1 }, { um: 0.9, ort: { x: 77, y: 9.4, z: 50.4 }, klang: 'weggeweht', staerke: 0.8, hoehe: 1.1 },
+  { um: 2.85, ort: { ...LOOPING }, klang: 'weggeweht', staerke: 0.8 }, { um: 3.55, ort: { ...LOOPING, y: LOOPING.y + 6 }, klang: 'weggeweht', staerke: 0.6, hoehe: 1.3 },
+  { um: 5.2, ort: NEST, klang: 'ente_quietscht', hoehe: 1.7, staerke: 0.5 }, { um: LANDUNG, ort: NEST, klang: 'versteck_laub', beben: 0.3, teile: { zahl: 18, farben: FLAUM, wucht: 0.6, gross: 0.32 } },
+  { um: 6.3, ort: NEST, klang: 'ente_quietscht', hoehe: 1.85, staerke: 0.6 }, { um: 6.55, ort: NEST, klang: 'ente_quietscht', hoehe: 1.6, staerke: 0.6 }, { um: 6.85, ort: NEST, klang: 'entkommen' },
+]);
+
 // ---------------------------------------------------------------- Alle zusammen
 
 /** Je Ausgang sein Film; der Schlüssel ist die Nummer des Durchgangs. */
 export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   [nr('klappe')]: AUTOFILM, [nr('fenster')]: GANSFILM, [nr('luke')]: GULLYFILM, [nr('gitter')]: PUSTEFILM,
   [nr('mauerloch')]: MAUSFILM, [nr('oberlicht')]: LEINENFILM, [nr('abfluss')]: BOOTSFILM, [nr('grabung')]: GRABFILM,
-  [nr('toilette')]: SEIFENFILM,
+  [nr('toilette')]: SEIFENFILM, [FLIEGERWEG.nr]: FLIEGERFILM,
 };
 /** Was zwischen den beiden Bildern geschah. Wer mitten hinein kommt oder lange weg war, holt nichts nach. */
 export const fluchtmarken = (weg: number, vorher: number, jetzt: number): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : FLUCHTEN[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));

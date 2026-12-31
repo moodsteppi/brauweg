@@ -17,10 +17,11 @@
  */
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
+import { FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt3, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
-import { Fluchtbild, Kartonbild, Pannenbild, Werkzeugbild } from './Bilder';
+import { Fluchtbild, Kartonbild, Pannenbild, TatBild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import { KARTONORT, pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
 import { DAHEIM, imWeg, inPunkten, machePlatz, Platzmacher, verschoben, type Kasten, type Versatz } from './platzmachen';
@@ -156,7 +157,7 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       {karton && <span data-art="karton"><i /><b><Kartonbild /></b></span>}
       {pannen.map((spiel) => <span key={spiel} data-art="panne" data-davor={spiel === davor || undefined}><i /><b><Pannenbild spiel={spiel} /></b></span>)}
       {auswege.map((a) => (
-        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} style={farbstil(a.farbe)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : <Fluchtbild />}</b></span>
+        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} style={farbstil(a.farbe)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : a.art === 'ausgang' && a.nr === FLIEGERWEG.nr ? <TatBild art="abheben" /> : <Fluchtbild />}</b></span>
       ))}
     </div>
   );

@@ -124,7 +124,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     gruppe,
     kopf: { ort: koerper.kopfmatrix, breit: bau.kopf[0], hoch: bau.kopf[1] },
     zustand(name, neu = 0) {
-      const z = alsZustand(name);
+      const jubelt = alsZustand(name), z = jubelt === 'jubeln' && bau.schmuck === 'churro' ? 'tanzen' : jubelt;
       tempo = neu;
       if (z === zustand) return;
       const vorher = art, lag = zustand === 'liegt';
@@ -159,7 +159,8 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       landung.schritt(ablage, dt);
       taumel.schritt(ablage, dt);
       quetschung.schritt(gruppe.scale, dt);
-      ablage.auge *= blinzeln();
+      // Beim Tanzen starrt er: Ein Blinzeln nähme der Sache den Witz.
+      if (zustand !== 'tanzen') ablage.auge *= blinzeln();
       gruppe.updateWorldMatrix(true, false);
       koerper.anwenden(ablage, t, dt);
     },

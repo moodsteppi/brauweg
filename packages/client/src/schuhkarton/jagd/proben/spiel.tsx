@@ -5,7 +5,7 @@
  *   schritt=1..8 (bei dieser Aufgabe beginnt die Übung)
  *   laden=0..1 (Anleitung als Ladeschirm, so weit ist er)   zufall=1 (dabei steht die Rolle noch nicht fest)
  *   menschen=1..6 (Ergebnis und Warteraum; dort steht das Alien dazu)   aliens=2 (ab vier Menschen)   leute=1..8 (so viele Geräte im Warteraum, der Rest sind Bots)
- *   figuren=12,8,9 (wer im Warteraum was trägt, der Reihe nach)
+ *   figuren=12,8,9 (wer im Warteraum was trägt, der Reihe nach; beim Ergebnis nur die Menschen)
  *   gast=1 (nicht Gastgeber)   lang=1 (längste Namen)   en=1
  */
 import { useState, type ReactNode } from 'react';
@@ -41,6 +41,7 @@ const melde = (was: string) => (): void => { console.info(was); };
 function Ende(): ReactNode {
   const s = frischeSicht(rolle, menschen, namen, aliens), frei = Math.max(0, Math.min(menschen, Number(wahl.get('frei') ?? menschen) || 0)), zeit = wahl.has('zeit');
   s.uhr = { ...s.uhr, phase: 'ende', rest: 96 };
+  if (wahl.has('figuren')) { const wunsch = wahl.get('figuren')!.split(',').map(Number); for (const x of s.sitze) { const w = x.mensch === null ? null : wunsch[x.mensch]; if (istSkin(w)) x.skin = w; } }
   // Lief die Zeit ab, sind manche noch im Haus oder im Schuhkarton; sonst hat das Alien jeden behalten, der nicht frei ist.
   for (const [i, x] of s.stand.entries()) { if (i < frei) x.lage = 'frei'; else if (!zeit || i % 3 === 2) x.lage = 'raus'; else if (i % 3 === 1) insKarton(s, x.id as MenschId); else x.lage = 'haus'; }
   s.ergebnis = { sieger: siegerVon(s.stand.map((x) => ({ ort: x.lage === 'frei' ? 'frei' : 'haus' }))), grund: zeit ? 'zeitUm' : frei === menschen ? 'entkommen' : frei ? 'geteilt' : 'dreimalGefangen' };

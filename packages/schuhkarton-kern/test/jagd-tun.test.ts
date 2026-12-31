@@ -1,9 +1,11 @@
 /** Sagt wirkungVonTun() vorher, was ein Druck auf den großen Knopf bewirkt? Gedrückt wird über handeln(), abgelesen an der Welt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DACHPULT, DURCHGAENGE, KAESTEN, KASTENMASS, STREICHE, TIEFE } from '../src/jagd/arena.js';
+import { DACHPULT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KASTENMASS, STEIGWEG, STREICHE, TIEFE } from '../src/jagd/arena.js';
 import { neueLauffigur, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import { GIESSKANNE } from '../src/jagd/fensterplatz.js';
+import { lageVon } from '../src/jagd/fliegerlage.js';
+import { DECKENRING, FLUGZEUGPLATZ } from '../src/jagd/fliegerplatz.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { dachFrei, OHNE_KNOPF, streicheAus, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
 import type { DurchgangZustand, KastenZustand, Mensch, Punkt3, Welt } from '../src/jagd/typen.js';
@@ -13,7 +15,7 @@ import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
-  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), durstig: welt.pflanze.stufe === 'trocken', flitzer: welt.flitzer,
+  figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), durstig: welt.pflanze.stufe === 'trocken', flitzer: welt.flitzer, flieger: lageVon(welt.flieger, welt.zeit),
 });
 
 /** Drückt einmal und liest ab, was dabei geschehen ist. */
@@ -21,7 +23,7 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const ab = r.letztesEreignis, ging = r.handeln(f.sitz, { art: 'tun' });
   const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
   const klappt = gemeldet(r, 'dach').some((e) => e.nr > ab), auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
-  const wirkung: TunWirkung | null = klappt ? { art: 'dach' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
+  const wirkung: TunWirkung | null = f.luftweg ? { art: ({ zielt: 'zielen', seil: 'hangeln', flug: 'abheben' } as const)[f.luftweg.art] } : klappt ? { art: 'dach' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
     : !f.tutAn ? null : f.tutAn.art === 'pflanze' ? { art: 'giessen' } : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;
@@ -33,7 +35,7 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
 const FREI = { x: 45.5, y: 0, z: 14 };
 /** Gerade noch nah genug am ersten Kästchen. */
 const AM_KASTEN = { ...KAESTEN[0]!, z: KAESTEN[0]!.z + KASTENMASS.t / 2 + KASTEN.reichweite - 0.01 };
-interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; stand(nr: number, was: { drin?: boolean; auf?: number }): void; /** Eben hat jemand den Knopf für das Dach gedrückt. */ dach(): void }
+interface Szene { f: Mensch; stelle(ort: Punkt3): void; zustand(nr: number, z: DurchgangZustand): void; kasten(nr: number, z: KastenZustand): void; schluessel(da: number): void; werkzeug(): void; stand(nr: number, was: { drin?: boolean; auf?: number }): void; /** Eben hat jemand den Knopf für das Dach gedrückt. */ dach(): void; /** Das Seil hängt. */ seil(): void }
 function szene(): Szene & { r: Runde } {
   const r = runde(2);
   // Bis auch die Streiche bereit sind; das ist kurz vor der ersten Panne.
@@ -48,6 +50,7 @@ function szene(): Szene & { r: Runde } {
     schluessel: (da) => { welt.schluessel.da = da; },
     werkzeug: () => { const { da } = welt.schluessel; ruesteAus(r); welt.schluessel.da = da; for (const d of welt.durchgaenge) d.drin = false; },
     stand: (nr, was) => { Object.assign(welt.durchgaenge[nr]!, was); },
+    seil: () => { welt.flieger.seil = 0; },
     dach: () => { welt.dach = { auf: true, seit: welt.zeit }; },
   };
 }
@@ -58,7 +61,7 @@ const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] =
   ['neben dem Flitzer, der noch rollt', (s) => { s.stelle({ ...FREI, x: FREI.x - 1 }); s.r.welt.flitzer = { ...neueLauffigur(FREI, 0), lage: 'rollt', fahrer: null }; }, null],
   ['mitten im Schuhkarton', (s) => s.stelle(IM_KARTON), null],
   ...DURCHGAENGE.flatMap((d): typeof FAELLE => [
-    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, (d.karton && d.art !== 'leiter') || OHNE_KNOPF.has(d.art) ? null : { art: 'hindurch', nr: d.nr, rueck: false }],
+    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, (d.karton && d.art !== 'leiter') || OHNE_KNOPF.has(d.art) ? null : d === FLIEGERWEG ? { art: 'zielen' } : { art: 'hindurch', nr: d.nr, rueck: false }],
     [`vor ${d.art} ${d.nr}, vernagelt`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'zu'); s.schluessel(99); }, null],
     ...(d.hinaus
       ? [
@@ -78,6 +81,10 @@ const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] =
       ]
       : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, OHNE_KNOPF.has(d.art) || d.art === 'rutsche' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
   ]),
+  ['am Seil, das ein anderer hinaufgeschossen hat', (s) => { s.stelle({ ...DECKENRING, y: 0 }); s.seil(); }, { art: 'hangeln' }],
+  ['unter dem Ring, das Seil hängt noch nicht', (s) => s.stelle({ ...DECKENRING, y: 0 }), null],
+  ['am Papierflugzeug', (s) => { s.stelle(FLUGZEUGPLATZ); s.seil(); }, { art: 'abheben' }],
+  ['am Käfig, aber geschossen hat schon jemand', (s) => { s.stelle(FLIEGERWEG.a); s.zustand(FLIEGERWEG.nr, 'offen'); s.seil(); }, null],
   ['am Kästchen, noch zu', (s) => { s.stelle(AM_KASTEN); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],
   ['auf dem Kästchen', (s) => { s.stelle({ ...KAESTEN[0]!, y: KAESTEN[0]!.y + KASTENMASS.h }); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],
   ...(['offen', 'leer'] as const).map((z): (typeof FAELLE)[number] => [`am Kästchen, ${z}`, (s) => { s.stelle(AM_KASTEN); s.kasten(0, z); }, null]),
@@ -108,11 +115,11 @@ for (const [name, baue, soll] of FAELLE) test(`Tun ${name}: ${soll ? soll.art : 
 
 test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
   const gesehen = new Map<string, number>();
-  for (const menschen of [1, 2, 3] as const) for (const startwert of [201, 202]) {
+  for (const menschen of [1, 2, 3] as const) for (const startwert of [201, 205]) {
     const r = runde(menschen, startwert, true), zufall = zufallAus(startwert * 31 + menschen);
     for (r.schritt(); !r.vorbei; r.schritt()) {
       // Unterwegs nimmt runde.ts keinen Druck an, und die Anzeige bietet dann auch keinen Knopf an.
-      const frei = r.welt.menschen.filter((f) => f.ort === 'haus' && !wirdGefuehrt(f) && !f.gang && !f.schlupf && f.liegt <= 0).map((f) => ({ f, sagt: vorhersage(r, f) }));
+      const frei = r.welt.menschen.filter((f) => f.ort === 'haus' && !wirdGefuehrt(f) && !f.gang && !f.schlupf && !f.luftweg && f.liegt <= 0).map((f) => ({ f, sagt: vorhersage(r, f) }));
       // An einem Ausgang steht ein Bot nur einen Takt lang und nur ein, zwei Mal je Runde: Das zählt immer. Am Kästchen nur selten,
       // denn der Druck bricht ab, was er dort gerade tut: Sonst käme er nie zu einem Schlüssel.
       const selten = frei.find(({ sagt }) => sagt?.art === 'ansetzen' || sagt?.art === 'knacken'), wahl = selten ?? frei[Math.floor(zufall() * frei.length)];
@@ -127,7 +134,7 @@ test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
     }
   }
   t.diagnostic(JSON.stringify(Object.fromEntries(gesehen)));
-  // Am Flitzer kommt ein Bot nur zufällig vorbei (er fährt ihn nicht), und die Pflanze gießt auch nicht jede Runde einer: Beides prüfen die
-  // Lagen oben. Ohne diese sechs aber wäre keine Runde gespielt worden.
+  // Am Flitzer kommt ein Bot nur zufällig vorbei (er fährt ihn nicht), die Pflanze gießt nicht jede Runde einer, und zur Hakenkanone will
+  // kaum einer: Das alles prüfen die Lagen oben. Ohne diese sechs aber wäre keine Runde gespielt worden.
   for (const art of ['nichts', 'hindurch', 'streich', 'kasten', 'ansetzen', 'knacken']) assert.ok(gesehen.has(art), `nur ${[...gesehen.keys()].join(', ')} kamen vor`);
 });

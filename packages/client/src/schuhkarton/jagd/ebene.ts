@@ -7,7 +7,7 @@
  * deshalb hier hindurch, ehe es gezeichnet wird, ehe die Kamera darauf zielt und ehe der Finger darauf trifft; zurück muss nie etwas, denn wohin jemand will, sagt
  * das Gerät dem Kern ohne Höhe. Das Haus selbst baut sie in den Maßen des Kerns und rückt sie als Ganzes hinunter (haus.ts).
  */
-import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARAGENTREPPE, INNEN, treppenhoehe } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARAGENTREPPE, inGarage, INNEN, treppenhoehe, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { imRohr, ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEBENE, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -29,8 +29,19 @@ export function tiefe({ x, z }: Punkt): number {
 /** Die Leitung bleibt auf Höhe der Küche; erst das letzte Stück zur Öffnung in der Garage fällt ab. Darin läuft niemand, wer so weit kommt, ist schon auf dem Weg hinaus. */
 export const ABFALL = 46.75;
 export const rohrtiefe = ({ z }: Punkt): number => GARAGENTIEFE * zwischen((z - ABFALL) / (GARAGE.z0 - ABFALL));
+/**
+ * Wer durch das Loch im Rolltor hinausfliegt, käme gleich hinter der Mauer um die Tiefe der Garage höher heraus. Statt dieser Stufe gleitet er im Bild ein Stück flacher:
+ * Auf `weit` Metern verliert sich der Unterschied, und je tiefer er fliegt, desto früher. Unter `ab` ist nichts mehr davon da, dort liegt die Wiese für alle gleich.
+ */
+const HINAUSFLUG = { weit: 16, ab: 3.2, ganz: 5.6 } as const;
+function hinausflug({ x, y, z }: Punkt3): number {
+  if (y <= HINAUSFLUG.ab || (z <= UMRISS.z1 && x > INNEN.x0 && x < INNEN.x1) || inGarage({ x, z })) return 0;
+  const dx = Math.max(0, GARAGE.x0 - AUSSENWAND - x, x - GARAGE.x1 - AUSSENWAND), dz = Math.max(0, GARAGE.z0 - z, z - GARAGE.z1 - AUSSENWAND);
+  // In den Mauern gilt schon `tiefe`.
+  return dx === 0 && dz === 0 ? 0 : GARAGENTIEFE * zwischen(1 - Math.hypot(dx, dz) / HINAUSFLUG.weit) * zwischen((y - HINAUSFLUG.ab) / (HINAUSFLUG.ganz - HINAUSFLUG.ab));
+}
 /** So hoch steht im Bild, wer für die Regeln hier steht. */
-export const bildhoehe = (p: Punkt3): number => (imStadt(p.y) ? p.y - STADTEBENE - TORHOEHE : imRohr(p.y) ? p.y - ROHREBENE - rohrtiefe(p) : p.y - tiefe(p));
+export const bildhoehe = (p: Punkt3): number => (imStadt(p.y) ? p.y - STADTEBENE - TORHOEHE : imRohr(p.y) ? p.y - ROHREBENE - rohrtiefe(p) : p.y - tiefe(p) - hinausflug(p));
 export const insBild = <P extends Punkt3>(p: P): P => ({ ...p, y: bildhoehe(p) });
 /** So hoch ist im Bild der bloße Boden: überall 0, in der Garage tiefer, auf ihrer Treppe dazwischen. Darauf läuft das Alien. */
 export const bodenhoehe = (p: Punkt): number => treppenhoehe(p) - tiefe(p);

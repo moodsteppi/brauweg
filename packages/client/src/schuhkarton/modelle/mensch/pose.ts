@@ -4,7 +4,7 @@
  *
  * Einheiten: Becken und Füße in Beinlängen, Hände in Armlängen ab der Schulter, Punkte am Kopf in
  * Kopfradien, Winkel in Bogenmaß. So passt eine Haltung auf alle drei Körper. +z ist vorn, +x der linke
- * Arm; `ell` hebt den Ellbogen, `auf` klappt die Hand hoch; bei Händen und Füßen zählt x nach außen, damit rechts und links dieselben Zahlen haben.
+ * Arm; `ell` hebt den Ellbogen (unter null hängt er durch), `auf` klappt die Hand hoch; bei Händen und Füßen zählt x nach außen, damit rechts und links dieselben Zahlen haben.
  */
 const HAND = { x: 0.2, y: -0.93, z: 0.08, ell: 0, kopf: 0, kx: 0.3, ky: -0.3, kz: 1.15, raum: 0, rx: 0.5, ry: 1, rz: 0.8, finger: 0, daumen: 0, auf: 0 };
 const FUSS = { x: 1, y: 0, z: 0, kipp: 0, dreh: 0.16, knie: 0 };

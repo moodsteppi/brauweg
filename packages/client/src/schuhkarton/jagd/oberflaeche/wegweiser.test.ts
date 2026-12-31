@@ -78,7 +78,8 @@ describe('Wegweiser', () => {
 });
 
 describe('Im Garten', () => {
-  const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus);
+  // Durch den Käfig mit der Hakenkanone geht niemand hinaus, und wer fliegt, braucht kein Tor.
+  const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
   it('führt er von jedem Ausgang zu einem Tor, über Hecken und Kästen, aber nie durch einen Zaun oder das Laub einer dicken Hecke', () => {
     const weiter = gartenweiser(), tore = GARTENTORE.map((t) => tormitte(t)), zaeune = HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke');
     for (const { b, art } of AUSGAENGE) {

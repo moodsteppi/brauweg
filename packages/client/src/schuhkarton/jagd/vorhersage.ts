@@ -18,6 +18,7 @@ import type { Aktion, AlienSicht, Badlage, Eingabe, Flaeche, Lauffigur, Punkt, P
 import { badlage, nahWanne, RUHIGES_BAD } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import { ALIEN, DT, FLITZER, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
+import { seilzug } from './flieger/bedienung';
 import { kurz } from './kamera';
 
 /** Nach einem Ruckler wird so viel nachgeholt; mehr wäre ein Satz durchs halbe Zimmer. */
@@ -58,7 +59,7 @@ export interface Zug { seit: number; folge: number; sitzt: boolean;
   patzer: number; spaet: boolean;
   /** Nur in der Hand: Dort läuft der Takt weiter, gleich was man tut. So ging der Druck aus, der in diesem Takt schon kam; bis zum nächsten zählt keiner mehr. */
   schon?: 'gut' | 'daneben' | null;
-  /** Auch nur dort: So lang ist dieser Takt, denn jeder ist es anders. */
+  /** So lang ist dieser Takt, wo jeder anders lang ist, also dort und am Seil: Dann zeigt der Ring Teile davon. */
   lang?: number }
 
 interface Offen { folge: number; eingabe: Eingabe; gesendet: boolean }
@@ -90,9 +91,10 @@ export class Vorhersage {
 
   /** Die eigene Figur im neuesten gerechneten Takt. */
   get stand(): Lauffigur | null { return this.jetzt; }
-  /** null, solange sie nirgends hängt. */
+  /** null, solange sie nirgends hängt, weder an einer Kante noch am Seil in der Garage. */
   get zug(): Zug | null {
-    const g = this.jetzt?.klettert ?? this.jetzt?.schwimmt ?? this.jetzt?.gang?.zug;
+    const g = this.jetzt?.klettert ?? this.jetzt?.schwimmt ?? this.jetzt?.gang?.zug, w = this.jetzt?.luftweg;
+    if (w?.art === 'seil') return seilzug(w, this.rest);
     return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT), patzer: g.patzer, spaet: g.spaet } : null;
   }
 

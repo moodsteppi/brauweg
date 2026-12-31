@@ -12,9 +12,10 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, ROHRGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
+import { DECKENRING } from '../fliegerplatz.js';
 import { GARTENTORE, drinnen, tormitte } from '../grund.js';
 import { gruenBei, gruenRand } from '../gruen.js';
 import { amWerk, wellenankunft } from '../horchen.js';
@@ -27,11 +28,12 @@ import { heimweg, STADTWEG } from '../stadtnetz.js';
 import { aliensIn, alleSchluessel, istVersorgt, streicheAus, zappeltakt } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, TRAGEN, WURF } from '../werte.js';
+import { aufDemBrett, luftstick, neueFliegerhand, type Fliegerhand } from './flieger.js';
 import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { ausDerWanne } from './wasser.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, WESEN, type MenschStaerke, type Spanne, type Staerke } from './werte.js';
-import { eigeneFolge, geschickt, springtHinaus, zieheMensch, type MenschWesen } from './wesen.js';
+import { eigeneFolge, geschickt, nimmtDenFlieger, springtHinaus, zieheMensch, type MenschWesen } from './wesen.js';
 
 /** Was er gerade vorhat. `ort` ist die Stelle, an der er es tut; `knoten` der nächste im Wegenetz. */
 type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
@@ -104,6 +106,9 @@ interface Merker {
   knack: Knackhand;
   /** An der Hecke und auf der Leiter: Dann kommt der nächste Zug. null, solange er nirgends hängt. */
   zugUm: number | null;
+  /** Will er durch die Luft hinaus (bots/flieger.ts)? */
+  fliegt: boolean;
+  luft: Fliegerhand;
 }
 type Bild = { s: Sicht; ich: MenschSicht; f: Lauffigur; m: Merker; k: BotKontext; sitz: number; lage: Lage };
 
@@ -111,7 +116,8 @@ type Bild = { s: Sicht; ich: MenschSicht; f: Lauffigur; m: Merker; k: BotKontext
 export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<MenschWesen>): RegelteilFabrik<BotKontext> => () => {
   const merker = new Map<number, Merker>(), lageFuer = lagemacher();
   const neu = (k: BotKontext): Merker => {
-    const laune = DURCHGAENGE.map((d) => (STADTWEG.has(d.art) ? 0 : k.zufall() * VORHABEN.laune));
+    // Zum Käfig und ins Steigrohr zieht ihn keine Laune; gewürfelt wird dafür auch nichts, damit alles andere bleibt, wie es war.
+    const laune = DURCHGAENGE.map((d) => (STADTWEG.has(d.art) || d === FLIEGERWEG || d === STEIGWEG ? 0 : k.zufall() * VORHABEN.laune));
     // Der erste Durchgang ist kein Ausgang, nach dieser Laune fragt niemand.
     const eigen = eigeneFolge(laune[0]! / VORHABEN.laune), w: MenschWesen = { ...zieheMensch(eigen), ...wesen?.(merker.size) };
     return {
@@ -120,6 +126,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       klimpertAb: w.neugier < WESEN.klimpertAb ? Infinity : k.zeit + inSpanne(VORHABEN.streich, eigen()) / 2, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
       uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, lauert: null, ueberlegtBis: 0,
       steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, rappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
+      fliegt: nimmtDenFlieger(w, eigeneFolge(1 - laune[0]! / VORHABEN.laune)()), luft: neueFliegerhand(),
     };
   };
   /** So viel mal mehr oder weniger als sonst, je nachdem, wie neugierig er ist. */
@@ -305,6 +312,17 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return beste;
   }
 
+  /** Zum Käfig mit der Hakenkanone, und hängt das Seil, dorthin. Von da an führt ihn luft(). Hinsehen muss er vorher nicht: Der Käfig steht jede Runde da und ist nie vernagelt. */
+  function zumFlieger({ s, m, k }: Bild, karte: Karte): Vorhaben | null {
+    if (!m.fliegt || (s.flieger.seil === null && !alleSchluessel(s.schluessel))) return null;
+    // Einmal versucht er es. Wird nichts daraus, nimmt er einen Ausgang wie alle anderen.
+    m.luft.seit ??= k.zeit;
+    if (k.zeit - m.luft.seit > VORHABEN.fliegerVersucht) { m.fliegt = false; return null; }
+    const ort = s.flieger.seil === null ? FLIEGERWEG.a : { ...DECKENRING, y: 0 }, knoten = knotenBei(netz(), ort, 1);
+    // Kommt er dort nicht hin, geht er wie alle anderen.
+    if (knoten < 0 || !Number.isFinite(karte.dauer[knoten]!)) return null;
+    return { art: 'hinaus', nr: FLIEGERWEG.nr, knoten, ort, seit: k.zeit };
+  }
   /** Der Ausgang, durch den er am schnellsten draußen wäre. */
   function hinaus(b: Bild, karte: Karte): Vorhaben | null {
     const { s, m, k } = b;
@@ -356,7 +374,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       return ich.geheim?.verdeckt ? { art: 'fort', knoten: knotenBei(netz(), ich), ort: { x: ich.x, y: ich.y, z: ich.z }, seit: k.zeit } : fort(b, karte);
     }
     if (k.zeit < m.wartetBis && m.vorhaben?.art === 'fort') return m.vorhaben;
-    return streich(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
+    return streich(b, karte) ?? zumFlieger(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
   }
 
   // -------------------------------------------------------------- Laufen
@@ -453,6 +471,19 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return k.handeln(sitz, { art: 'tun' }) && v.art !== 'streich';
   }
 
+  /** An der Kanone, am Seil, im Flugzeug und oben auf dem Brett: Dort gibt es kein Wegenetz und nichts zu überlegen. */
+  function luft({ s, f, m, k, sitz }: Bild): boolean {
+    const wurf = (): number => k.zufall();
+    const stick = f.luftweg ? luftstick(f, f.luftweg, m.luft, { trifft: m.st.zappelt, schief: VORHABEN.fliegerSchief }, wurf) : aufDemBrett(f, s.flieger, m.luft, k.zeit, VORHABEN.fliegerWartet);
+    if (!stick) return false;
+    // Wer oben war, geht nicht noch einmal, gleich wie es ausging.
+    if ('ein' in stick) m.fliegt = false;
+    verwerfe(m); m.neuUm = 0; m.flucht = null; m.gefahr = null; m.springt = false;
+    k.handeln(sitz, { art: 'laufen', x: stick.x, z: stick.z, springen: false, zieht: stick.zieht === true });
+    if ('ein' in stick && stick.ein) k.handeln(sitz, { art: 'tun' });
+    return true;
+  }
+
   // -------------------------------------------------------------- Ein Takt
 
   function denke(b: Bild): void {
@@ -486,6 +517,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (f.fahrt) { steh(b); k.handeln(b.sitz, { art: 'tun' }); return; }
     // Nach Tropfstadt gerät er nur aus Versehen: auf dem kürzesten Weg wieder hinaus.
     if (imStadt(ich.y)) { verwerfe(m); m.neuUm = 0; const hin = f.gang ? null : heimweg(f); laufe(b, hin?.x ?? 0, hin?.z ?? 0, steckt(b) || (f.klettert !== null && !m.springt)); return; }
+    if (luft(b)) return;
     if (f.gang && !m.weg.length) { steh(b); return; }
     if (m.vorhaben && hatGesehen(b, m.vorhaben) && m.uebergangSeit === null) { verwerfe(m); m.neuUm = 0; }
     if (!imKarton(ich)) m.hinaus = null; else m.hinaus ??= { springt: springtHinaus(m.wesen, m.eigen()), bis: k.zeit + WESEN.springtBis };

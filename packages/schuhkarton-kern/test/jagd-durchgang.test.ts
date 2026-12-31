@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ankunft, DURCHGAENGE, GRABUNG, WERKZEUG_FUER, drinnen, gangDauer } from '../src/jagd/arena.js';
+import { ankunft, DURCHGAENGE, FLIEGERWEG, GRABUNG, WERKZEUG_FUER, drinnen, gangDauer } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
@@ -17,11 +17,12 @@ function anKlappe(menschen: 1 | 2 | 3, wer = 1): { r: Runde; f: Mensch[]; stand:
   return { r, f, stand };
 }
 
-test('jede Runde lassen sich drei der acht Ausgänge im Haus öffnen, welche, wechselt; die Grabung und die Bretter gehen immer', () => {
+test('jede Runde lassen sich drei der acht Ausgänge im Haus öffnen, welche, wechselt; die Grabung, die Bretter und der Käfig in der Garage gehen immer', () => {
   const offen = new Map<number, number>(), n = 700, soll = n * 3 / 8;
   for (let s = 1; s <= n; s++) {
-    const r = runde(2, s), { durchgaenge } = r.welt, hinaus = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.nr !== GRABUNG.nr), grabung = durchgaenge[GRABUNG.nr]!;
+    const r = runde(2, s), { durchgaenge } = r.welt, hinaus = durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.nr !== GRABUNG.nr && d.nr !== FLIEGERWEG.nr), grabung = durchgaenge[GRABUNG.nr]!;
     assert.deepEqual([grabung.zustand, grabung.riegel, grabung.farbe], ['verriegelt', zahlenFuer(2).riegel * DURCHGANG.grabung, DURCHGANG.offenHaus]);
+    assert.equal(durchgaenge[FLIEGERWEG.nr]!.zustand, 'verriegelt');
     assert.equal(hinaus.filter((d) => d.zustand === 'verriegelt').length, DURCHGANG.offenHaus);
     assert.ok(hinaus.every((d) => d.riegel === zahlenFuer(2).riegel && d.auf === 0));
     assert.ok(durchgaenge.filter((d) => !DURCHGAENGE[d.nr]!.hinaus && !DURCHGAENGE[d.nr]!.karton).every((d) => d.zustand === (DURCHGAENGE[d.nr]!.art === 'bretterloch' ? 'verriegelt' : 'offen')), 'verriegelt ist nur das Loch hinter den Brettern');
@@ -85,7 +86,7 @@ test('erst die Schlösser, dann das Werkzeug: Danach hat man die Hände frei, un
 test('jeder Ausgang, der geht, hat seine eigene Farbe, ein vernagelter keine; wer ihn nicht kennt, erfährt sie nicht', () => {
   for (let s = 1; s <= 40; s++) {
     const r = runde(2, s), hinaus = r.welt.durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus);
-    assert.deepEqual(hinaus.filter((d) => d.zustand !== 'zu').map((d) => d.farbe).sort(), [0, 1, 2, 3]);
+    assert.deepEqual(hinaus.filter((d) => d.zustand !== 'zu').map((d) => d.farbe).sort(), [0, 1, 2, 3, 4]);
     assert.ok(hinaus.every((d) => (d.farbe === null) === (d.zustand === 'zu')));
     assert.ok(r.sichtFuer(1).durchgaenge.every((d) => d.farbe === null));
     assert.deepEqual(r.sichtFuer(0).durchgaenge.map((d) => d.farbe), r.welt.durchgaenge.map((d) => d.farbe), 'das Alien kennt sie');
