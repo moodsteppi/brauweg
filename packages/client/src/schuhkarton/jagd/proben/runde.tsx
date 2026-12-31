@@ -18,6 +18,7 @@
 import { createRoot } from 'react-dom/client';
 
 import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { FAHRLINIE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { beginneGang, beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { EIMERROHR, KIPPPLATZ } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
@@ -150,6 +151,22 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     if (zahl('faehrt', 0)) { versetzt(m, x, z); welt.flitzer!.fahrer = m.id; m.fahrt = { tempo: 0 }; m.zustand = 'faehrt'; }
     greift(x, z);
     return () => { if (wirft > 0 && a.flitzer && welt.zeit > ab + wirft) { a.handZiel = { x: a.hand.x + 1, z: a.hand.z - 0.3 }; runde.handeln(0, { art: 'werfen' }); } };
+  },
+  // Im Flitzer vor der offenen Katzenklappe, oder mit x=, z= und winkel= irgendwo auf der Autostrecke dahinter. `faehrt=1`: Er fährt sie ab bis zur Schranke und hinaus.
+  autostrecke: () => {
+    const m = welt.menschen[0]!, x = zahl('x', 50), z = zahl('z', 3.6), nr = gang('klappe').nr;
+    istDa(zahl('ax', 16), zahl('az', 40)); oeffne(nr); welt.durchgaenge[nr]!.zustand = 'offen';
+    parkt(x, z, zahl('winkel', Math.PI)); versetzt(m, x, z); welt.flitzer!.fahrer = m.id; welt.flitzer!.lage = 'faehrt'; m.fahrt = { tempo: 0 }; m.zustand = 'faehrt'; setze(1, 46, 0, -7.4, -2.4);
+    // Die Linie in Punkten zu zehn Zentimetern; er schaut immer ein Stück voraus.
+    const linie = FAHRLINIE.slice(1).flatMap((b, i) => { const a = FAHRLINIE[i]!, n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1); return Array.from({ length: n }, (_, j) => ({ x: a.x + ((b.x - a.x) * j) / n, z: a.z + ((b.z - a.z) * j) / n })); });
+    const weit = (p: { x: number; z: number }): number => Math.hypot(p.x - m.x, p.z - m.z);
+    let da = linie.reduce((n, p, i) => (weit(p) < weit(linie[n]!) ? i : n), 0);
+    return () => {
+      if (!zahl('faehrt', 0) || !m.fahrt) return;
+      while (da < linie.length - 1 && weit(linie[da]!) < 1.7) da++;
+      const p = linie[da]!, l = weit(p) || 1, aus = m.z < -13.2 && m.x > 57;
+      runde.handeln(1, { art: 'laufen', x: aus ? 0 : (p.x - m.x) / l, z: aus ? -1 : (p.z - m.z) / l, springen: false, folge: welt.takt + 1 });
+    };
   },
   // Die Faust neben dem Fahrer.
   flitzerschlag: () => {

@@ -138,7 +138,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   gehört wird man beim Horchen trotzdem. Hinaus führt ein Loch gleich hinter der Außenwand (`GRABLOCH`), und ab da kann das Alien einen im Garten fangen wie jeden anderen.
   - Entdeckt wird er nur von unten, auf 9 m im selben Tunnel, oder mit der Schaufel. Wegpunkt und Pfeil zeigen von oben auf ein Loch, das in diesen Tunnel führt, dem Alien auf das Erdloch draußen.
   - Das Alien sieht nicht, wie weit gegraben ist; es erfährt es erst, wenn das Loch da ist, dann aber sofort. Bild: `modelle/grabung.ts`.
-- **Vor dem Haus** liegt links, oben und rechts ein **Garten**, ringsum ein Zaun mit drei Toren. Von keinem Ausgang ist ein Tor geradeaus zu
+- **Vor dem Haus** liegt links, oben und rechts ein **Garten**, ringsum ein Zaun mit drei Toren und einer Schranke nur für den Flitzer (Die Autostrecke). Von keinem Ausgang ist ein Tor geradeaus zu
   erreichen: Dazwischen liegen dicke Hecken, Gras, Büsche, Zäune, Kästen und Bäche mit Trittsteinen; wer danebentritt, watet mit 0,42-fachem Tempo. Ein geübter Läufer
   braucht 12 bis 16 s, damit das Alien auch von der anderen Seite des Hauses noch hinkommt.
 - **Offen und gedeckt im Wechsel** (seit dem 31.12.2026, `jagd/gruen.ts`). Auf jedem der acht Wege ist man den größeren Teil der Zeit, 60 bis 75 %, für das Alien zu sehen; dazwischen liegen zwei bis vier Deckungen
@@ -496,13 +496,31 @@ Ein gelbes Spielzeugauto, mit dem Menschen durchs Haus fahren (`jagd/flitzer.ts`
 einer Sabotage-Stelle, einem Ausgang oder dicht am Schuhkarton.
 
 - **Fahren:** Daneben heißt der Knopf „Fahren“, darin „Raus“. Der Stick sagt wie beim Laufen, wohin; die Schnauze braucht einen Augenblick, bis sie dorthin zeigt. Höchstens 7,6 m/s, zu Fuß sind es 4,8. Springen,
-  klettern, knacken und verstecken geht darin nicht, und in Mauselöcher, unter Schuhe und in den Garten passt es nicht. Wer in Fahrt aussteigt, lässt es weiterrollen; es wirft um, wem es dabei zu nahe kommt.
+  klettern, knacken und verstecken geht darin nicht, und in Mauselöcher und unter Schuhe passt es nicht. Hinaus kommt es nur durch die Katzenklappe (siehe Autostrecke). Wer in Fahrt aussteigt, lässt es weiterrollen; es wirft um, wem es dabei zu nahe kommt.
 - **Es ist laut:** Wer damit fährt, wird vom Horchen gefunden wie einer, der rennt, und jeder Krachmacher unter den Rädern geht los. Ein Zusammenstoß (`rumms`) verrät nichts: Ihn hört nur, wer hinsieht.
 - **Das Alien hebt es hoch** wie ein Ding. Sitzt jemand darin, hat es ihn mit: Er zappelt sich frei wie sonst, oder es lässt ihn in den Schuhkarton fallen und behält das Auto.
 - **Es schlägt darauf:** Die Schockwelle wirft den Fahrer hinaus wie jeden anderen, und das Auto bekommt einen Stoß.
 - **Es wirft das Auto,** mit Fahrer oder leer, mit demselben Knopf wie einen Menschen. Beim ersten Aufprall fliegt der Fahrer in hohem Bogen hinaus; wie lange er liegt, läuft da schon. Kaputt geht es nie.
 - Computergegner fahren nicht. Ein Bot-Alien greift nach dem, der darin sitzt, und wirft das leere Auto gleich wieder weg.
 - **Auf der Karte** der Menschen steht es, solange es dasteht. Fährt jemand, sieht man ihn; hat es die Hand, steht es nirgends, sonst verriete es, wo sie ist. Das Alien sieht es nur im Licht seiner Hand.
+
+### Die Autostrecke
+
+Ist die **Katzenklappe** offen, passt auch der Flitzer hindurch: einfach hineinfahren, niemand muss dafür aussteigen (`jagd/autostrecke.ts`, dort steht auch der Plan). Das Loch (`TUERLOCH`) ist dafür 2,2 m breit und 1,5 m
+hoch. Für das Auto ist die Hauswand dort offen, solange es der Ausgang ist (`flitzerKoerper` in `arena.ts`); zu ist zu, auch für das Auto. Zu Fuß geht es wie durch jeden Ausgang mit dem Knopf.
+
+- **Die Gabelung:** Links geht es weiter zu Fuß, am Weg dorthin hat sich nichts geändert. Rechts liegt eine Strecke nur für das Auto, eingefasst von rot-weißen Kieselreihen, über die kein Rad kommt; zu Fuß hüpft man darüber.
+- **Die Strecke** (`FAHRLINIE`): Slalom um zwei Töpfe und zwei Hütchen, Kehre, durch einen Busch, über vier Äste (`HOLPERN`, 42 % Tempo), eng um den Baum, auf Brettern Anlauf nehmen und über die Schanze. Wer dafür zu langsam ist, landet in
+  der Pfütze dahinter, und die bremst auf ein Viertel. Auf dem Rasen rollt das Auto mit zwei Dritteln des Tempos.
+- **Anstoßen** wirft niemanden hinaus: Das Auto schlingert 0,7 s lang (`FLITZER.schlingern`) und verliert so lange Tempo.
+- **Die Schranke** (`AUTOTOR`, Nummer 3 nach den drei Gartentoren) geht hoch, solange ein Auto davorsteht, und braucht dafür 2 s. Dahinter ist man entkommen, und das Auto ist mit weg. Zu Fuß geht dort niemand hinaus.
+- **Zeiten** ab der Haustür: zu Fuß rund 14 s bis zum nächsten Tor, gut gefahren knapp 9 s, ordentlich 9 bis 11 s, schlecht 12 bis über 14 s. Geprüft in `jagd-autostrecke.test.ts`.
+- **Das Alien** darf auch hier zugreifen: Es hebt das Auto mit dem Fahrer auf, schlägt ihn hinaus oder wirft es. Beim Ausbruch gilt dasselbe wie zu Fuß: 2 s Standort und eine Meldung, danach nichts mehr.
+- **Ein leeres Auto** bleibt im Garten stehen, und jeder kann es dort nehmen. Braucht es 30 s lang niemand, steht es wieder an seinem Platz vom Anfang der Runde (`flitzerHeim`), nach einer Flucht nach 20 s. Es taucht nie auf, solange jemand
+  näher als 2 m an diesem Platz ist.
+- **Pfeil, Karte, Hinweise:** Im Auto führt der Pfeil zur offenen Klappe und draußen die Strecke entlang, zu Fuß zu den Toren (`fahrweg` und `klappenweg` in `oberflaeche/lage.ts`). Auf beiden Karten sind Bahn, Kiesel, Schanze und Pfütze
+  eingezeichnet, die Schranke hat ein eigenes gelbes Zeichen.
+- Computergegner gehen zu Fuß und machen um die Strecke keinen Bogen: Für sie ist sie Garten, in dem ein paar niedrige Steine liegen.
 
 ### Der Weg durch die Luft
 
@@ -924,7 +942,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   blattsprung.ts  bots/blatthand.ts           die Blätter der Liane: Feder, Zeitfenster und Flug; wie Computergegner darauf drücken
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
   terrarium.ts  kreatur.ts  biosphaere.ts     die lautlosen Aufgaben; die Kreatur auf der Flucht und in der Hand; das Glashaus mit allem, worauf man darin steht
-  flitzer.ts                                  das Auto: einsteigen, heben, werfen, ausrollen; wie es fährt, steht in bewegung.ts
+  flitzer.ts  autostrecke.ts                  das Auto: einsteigen, heben, werfen, ausrollen, heimkommen; wie es fährt, steht in bewegung.ts. Die Strecke vor der Haustür in Zahlen
   fensterplatz.ts  pflanze.ts                 Fensterbank, Töpfe und Ranke in Zahlen; gießen, wachsen, das Versteck zwischen den Blättern
   briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
   flieger.ts  luftweg.ts  takt.ts             der Weg durch die Luft: was daraus für die Runde folgt; zielen, hangeln, fliegen; der Takt am großen Knopf
@@ -959,6 +977,7 @@ packages/client/src/schuhkarton
   jagd/modelle/rohrbau.ts, rohrloecher.ts   die Rohre von innen; Öffnungen und Leitungen, wie man sie im Haus und von außen sieht
   jagd/modelle/rohrstopfen.ts     womit die Rohre an zwei Stellen verstopft sind
   jagd/modelle/ziegeldach.ts      das Dach über Haus und Bad, nur von außen da
+  jagd/modelle/autobahn.ts        die Autostrecke im Vorgarten: Bahn, Kiesel, Hütchen, Äste, Schanze, Schilder an der Gabelung und die Schranke
   jagd/modelle/umgebung.ts        Straße, Wald, Bach und Berge hinter dem Zaun, nur zum Ansehen
   jagd/modelle/flucht/, jagd/filmweg.ts, jagd/abspann.ts   die Fluchtfilme: Ablauf und Requisiten, weiche Wege für Kamera und Figuren, wann danach das Ergebnis kommt
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet; um wie viel die Garage tiefer liegt
@@ -1226,7 +1245,7 @@ es wird keine Modelldatei geladen.
   - Entschieden wird das erst beim Zeichnen: Nach einem Schnitt stimmt so schon das erste Bild. Wer hinausläuft, für den klappt es in 0,4 s auf; kommt die Kamera ins Haus, ist es im selben Bild weg.
   - Die Traufe liegt bei 12,8 m, das Holz darunter bei 12,4 m und höher: Gleich daneben liegt die Decke der Garage (bis 12,2 m). Wer sie höher baut oder einen Film höher als 12 m am Haus entlangführt, den hält `ziegeldach.test.ts` auf.
   - Ein Ziegel liegt unten 20 cm über der Fläche und oben fast darauf, so streiten nie zwei um dieselbe Ebene. Drei Zeichenaufrufe; Seiten, die von der Kamera wegschauen, bleiben weg. Einen Schatten wirft es nicht, er läge über dem ganzen Haus.
-- **Fluchtfilme** (seit 31.12.2026): Wer durch ein Gartentor ist, sieht einen kurzen Film, wie er entkommt, je Ausgang ein anderer: Klappe: im Spielzeugauto über die Straße. Fenster: auf einer Gans davon. Luke: unter der Straße
+- **Fluchtfilme** (seit 31.12.2026): Wer durch ein Gartentor ist, sieht einen kurzen Film, wie er entkommt, je Ausgang ein anderer: Klappe: im Spielzeugauto unter der Schranke hindurch und über die Straße; denselben sieht jeder, der über die Autostrecke flieht, egal, durch welchen Ausgang er vorher hinauskam. Fenster: auf einer Gans davon. Luke: unter der Straße
   durch und aus dem Gully. Gitter: an einer Pusteblume durch die Luft. Mauerloch: auf der Maus durchs hohe Gras in den Wald. Oberlicht: am Bügel die Wäscheleine hinunter. Abfluss: im Papierboot den Bach hinab. Erdloch: durch die Erde. Toilette: auf einem Stück Seife aus dem Rohr, den Rinnstein entlang und quer über die Straße. Papierflugzeug: mit einem Looping über den Wald und in ein Vogelnest; hier fängt der Film an, sobald man über die Grenze ist. Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er sieht ihn.
   - `jagd/modelle/flucht/ablauf.ts` rechnet ohne three.js aus den Sekunden seit dem Tor, wo alles ist und wo die Kamera steht (`jagd/filmweg.ts`), `requisiten.ts` baut, was nur dort vorkommt, `sabotagefilm.ts` spielt ihn ab
     wie die Sabotagen. Tippen überspringt ihn. Ist weniger Bewegung eingestellt, steht je Einstellung ein Bild.
@@ -1330,7 +1349,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`; `autostrecke` mit `x=`, `z=`, `winkel=`, `faehrt=1` fährt sie bis zum Ende ab), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
 | `minispiele.html?spiel=socken` | die vierzehn Minispiele des Alien und die zehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |

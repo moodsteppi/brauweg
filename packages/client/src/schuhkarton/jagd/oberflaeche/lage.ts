@@ -6,7 +6,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { ABLAGEN, ausgangOrt, DURCHGAENGE, FLIEGERWEG, GRABUNG, drinnen, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STARTLOCH, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, ausgangOrt, DURCHGAENGE, FLIEGERWEG, GRABUNG, drinnen, HAUSTUERKLAPPE, imKarton, KAESTEN, KARTON, KARTONSACHEN, LEITER, kreisGegen, liegtUeber, PAPPE, STARTLOCH, STATIONEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOTOR, FAHRLINIE, STRECKE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg, startlochOffen } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -145,9 +146,36 @@ const ROLLTORLOCH = { nr: FLIEGERWEG.nr, ort: ausgangOrt(FLIEGERWEG.nr) };
 const GRABNETZ = tunnelBei(GRABUNG.a.x, GRABUNG.a.z).tunnel.netz, GRABLOECHER = LOECHER.filter((l) => l.netz === GRABNETZ);
 const untenZu = (l: Punkt): number => Math.hypot(l.x - GRABUNG.a.x, l.z - GRABUNG.a.z) / TUNNELWERTE.schnell;
 const TORE = GARTENTORE.map((t) => ({ nr: t.nr, ort: { ...tormitte(t), y: 0 } }));
+/** Nur für den, der im Flitzer sitzt: die Schranke am Ende der Autostrecke. */
+const AUTOTORE = [{ nr: AUTOTOR.nr, ort: { ...tormitte(AUTOTOR), y: 0 } }];
 /** Die Ablage, auf der dieses Werkzeug liegt: Für den Wegweiser muss eine Stelle immer dasselbe Objekt sein. */
 const ablage = (w: Punkt): number => ABLAGEN.findIndex((a) => Math.hypot(a.x - w.x, a.z - w.z) < 0.01);
 const weiter = wegweiser(), imGarten = gartenweiser();
+
+/** So weit voraus zeigt der Pfeil auf der Autostrecke: Zeigte er auf den nächsten Knick, stünde er schon unter der Schnauze. */
+const VORAUS = 2.4;
+/** Im Flitzer geht es draußen immer über die Autostrecke. Wer daneben im Garten steht, muss erst an ihren Anfang. */
+function fahrweg(f: Punkt): Wegstueck | null {
+  if (Math.abs(f.x - STRECKE.x) > STRECKE.b / 2 || Math.abs(f.z - STRECKE.z) > STRECKE.t / 2) {
+    const hin = imGarten(f, [FAHRLINIE[1]!]);
+    return hin && { weg: [...hin.weg, ...FAHRLINIE.slice(2)], laenge: hin.laenge + FAHRLAENGE };
+  }
+  let nah = Infinity, da = 0;
+  for (let i = 1; i < FAHRLINIE.length; i++) {
+    const a = FAHRLINIE[i - 1]!, b = FAHRLINIE[i]!, dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((f.x - a.x) * dx + (f.z - a.z) * dz) / (dx * dx + dz * dz))), d = Math.hypot(f.x - a.x - dx * u, f.z - a.z - dz * u);
+    if (d < nah) { nah = d; da = i; }
+  }
+  const rest = FAHRLINIE.slice(da), weit = rest.findIndex((p, i) => i === rest.length - 1 || weitZu(f, p) > VORAUS), weg = rest.slice(weit);
+  return { weg, laenge: weg.reduce((n, p, i) => n + weitZu(p, i ? weg[i - 1]! : f), 0) };
+}
+const FAHRLAENGE = FAHRLINIE.slice(2).reduce((n, p, i) => n + weitZu(p, FAHRLINIE[i + 1]!), 0);
+/** Ist die Katzenklappe offen, führt der Pfeil im Flitzer dorthin und gleich hindurch: Nur dort passt er hinaus, und aussteigen muss dafür niemand. */
+const VOR_DER_KLAPPE = 1.6;
+function klappenweg(f: Punkt, hin: Wegstueck | null): Wegstueck | null {
+  const raus = FAHRLINIE[1]!, { a } = DURCHGAENGE[HAUSTUERKLAPPE]!;
+  if (weitZu(f, a) < VOR_DER_KLAPPE || (Math.abs(f.x - a.x) < 1 && f.z < a.z)) return { weg: [raus], laenge: weitZu(f, raus) };
+  return hin && { weg: [...hin.weg, raus], laenge: hin.laenge + weitZu(a, raus) };
+}
 
 /** So nah an einer Ecke im Rohr zeigt das Zeichen schon um sie herum. */
 const UM_DIE_ECKE = 1;
@@ -207,7 +235,8 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
     if (weg.laenge < ab && !hinauf) return null;
     return { art, unten: unten && !stadt, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: stadt ? stadtDrin.y : weg.weg.length === 1 ? hoehe : 0, hinauf };
   };
-  if (!unten && !drinnen(f)) return ziel('tor', imGarten(f, TORE.map((t) => t.ort)), 0);
+  const faehrt = f.zustand === 'faehrt';
+  if (!unten && !drinnen(f)) return ziel('tor', faehrt ? fahrweg(f) : imGarten(f, TORE.map((t) => t.ort)), 0);
   const zuOben = (orte: readonly Punkt[]): Wegstueck | null => (imRohr(f.y) ? ausDemRohr(f, orte) : stadt ? ausDerStadt(f, orte) : unten ? vonUnten(f, orte) : weiter(f, orte)), amGraben = unten && !stadt && !imRohr(f.y) && tunnelBei(f.x, f.z).tunnel.netz === GRABNETZ;
   /** Der gegrabene Ausgang liegt unten: Wer schon in seinem Netz ist, läuft hin, alle anderen erst zu einem Loch, das hineinführt. */
   const zurGrabung = (): Wegstueck | null => {
@@ -222,6 +251,8 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   },
     // Erst, wo der Knopf angeht, darf der Wegpunkt weg; an ein Kästchen reicht man weiter heran.
     vorKaestchen = unten ? 0 : 1.2, nah = amGraben ? TUNNELWERTE.reichweite * 0.9 : unten ? 0 : DURCHGANG.reichweite * 0.9;
+  const klappe = sicht.durchgaenge[HAUSTUERKLAPPE];
+  if (faehrt && klappe?.zustand === 'offen') { const z = ziel('ausgang', klappenweg(f, hin([DURCHGAENGE[HAUSTUERKLAPPE]!.a])), 0); return z && { ...z, farbe: klappe.farbe }; }
   if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), vorKaestchen);
   const wege = (passt: (d: DurchgangSicht) => boolean): Punkt[] => AUSGAENGE.filter((d) => passt(sicht.durchgaenge[d.nr]!)).map((d) => d.ort);
   const inFarbe = (z: Ziel | null, ende: Punkt | undefined): Ziel | null => z && { ...z, farbe: sicht.durchgaenge[AUSGAENGE.find((d) => d.ort === ende)!.nr]!.farbe };
@@ -284,7 +315,9 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
     const l = GRABLOECHER.reduce((a, b) => (Math.hypot(b.x - f.x, b.z - f.z) < Math.hypot(a.x - f.x, a.z - f.z) ? b : a));
     return { x: l.x, y: 0, z: l.z };
   };
-  const alle = tore ? TORE.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort: dort }): Ausweg[] => {
+  // Durch die Schranke kommt nur, wer fährt, und wer fährt, soll dorthin. Dem Alien zeigt sie sich, solange es dort ein Auto fahren sieht.
+  const draussenTore = f ? (f.zustand === 'faehrt' ? AUTOTORE : TORE) : sicht.flitzer?.lage === 'faehrt' && !drinnen(sicht.flitzer) ? [...TORE, ...AUTOTORE] : TORE;
+  const alle = tore ? draussenTore.map(({ nr, ort }): Ausweg => ({ art: 'tor', nr, ort, offen: true, zu: false })) : [...AUSGAENGE.flatMap(({ nr, ort: dort }): Ausweg[] => {
     const ort = zeigbar(dort);
     const d = sicht.durchgaenge[nr];
     if (!d || !(sicht.ich.rolle === 'mensch' ? freigeschaltet(d, sicht.werkzeuge) : d.zustand === 'offen' || d.zustand === 'verriegelt')) return [];

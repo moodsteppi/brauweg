@@ -1,15 +1,17 @@
 /**
  * Draußen: der Vorgarten zwischen Haus und Zaun. Wer aus einem Ausgang kommt, steht hier und ist noch nicht frei; das ist er hinter einem
- * der drei Tore. Alles, woran man stößt, kommt mit seinen Maßen aus dem Kern (jagd/grund.ts). Die dicken Hecken, die Büsche
+ * der drei Tore. Die Strecke für den Flitzer und ihre Schranke stehen in autobahn.ts. Alles, woran man stößt, kommt mit seinen Maßen aus dem Kern (jagd/grund.ts). Die dicken Hecken, die Büsche
  * und der Boden unter dem hohen Gras stehen in gruenzeug.ts, das Gras selbst in gras.ts. Die Apfelbäume im Garten sind zum Verstecken da: ein dicker Stamm, darüber die Krone.
  */
 import { INNEN, LUKENSCHACHT } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOTOR, zurFahrlinie } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BAECHE, GARAGE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { gruenBei, GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { LUKE } from './ausgaenge';
+import { bahnboden, gabelung, streckenstueck } from './autobahn';
 import { alsUmriss, GRUBE, HOLZ, kasten, kreis, type Abteil, type Kanten, type Zufall } from './formen';
 import { busch, gangboden, grasboden, heckenteil } from './gruenzeug';
 import { fluchtmann } from './schilder';
@@ -86,6 +88,7 @@ function griffig(k: Bastler, lang: number, tief: number, hoch: number, sprossen:
 
 function hindernis(k: Bastler, h: Hindernis, z: Zufall, ecken: number): void {
   if (h.art === 'dickhecke' || h.art === 'heckendach') { heckenteil(k, h, z, ecken > 10); return; }
+  if (streckenstueck(k, h, ecken > 10)) return;
   const laengs = h.b >= h.t, lang = laengs ? h.b : h.t, tief = laengs ? h.t : h.b, dreh = laengs ? 0 : R;
   // Ohne Schatten am Fuß schwebte es: Draußen reicht die Sonne der Schattenkarte nicht hin.
   // Unter einem runden Topf ist er rund, und auf einem Stein im Bach liegt er über dem Wasser.
@@ -198,10 +201,11 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
     }
     grasboden(k, z);
     gangboden(k, z);
+    bahnboden(k, fein);
     // Kurzes Gras: nur Striche am Boden, darüber stolpert kein Blick.
     for (let i = 0; i < (fein ? 110 : 70); i++) {
       const x = GRUND.x0 + 0.5 + z() * (GRUND.x1 - GRUND.x0 - 1), zz = GRUND.z0 + 0.5 + z() * (GRUND.z1 - GRUND.z0 - 1);
-      if ((x > UMRISS.x0 - 0.6 && x < UMRISS.x1 + 0.6 && zz > UMRISS.z0 - 0.6) || HINDERNISSE.some((h) => Math.abs(x - h.x) < h.b / 2 + 0.3 && Math.abs(zz - h.z) < h.t / 2 + 0.3) || gruenBei({ x, y: 0, z: zz }) !== null || BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 + 0.7 && Math.abs(zz - b.z) < b.t / 2 + 0.7)) continue;
+      if ((x > UMRISS.x0 - 0.6 && x < UMRISS.x1 + 0.6 && zz > UMRISS.z0 - 0.6) || HINDERNISSE.some((h) => Math.abs(x - h.x) < h.b / 2 + 0.3 && Math.abs(zz - h.z) < h.t / 2 + 0.3) || gruenBei({ x, y: 0, z: zz }) !== null || zurFahrlinie({ x, z: zz }) < 1.2 || BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 + 0.7 && Math.abs(zz - b.z) < b.t / 2 + 0.7)) continue;
       k.bei(amBoden(x, -0.02, zz, z() * 0.8 - 0.4), () => { for (const s of [-1, 0, 1]) k.zug([[s * 0.1, 0], [s * 0.22, 0.3 + (s ? 0 : 0.14)]], GRAS[1], 2.2, 0.004); });
     }
   });
@@ -211,10 +215,11 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
     const luecke = (nr: number): readonly [number, number] => { const t = GARTENTORE[nr]!; return [t.von - 0.44, t.bis + 0.44]; };
     // Von außen sieht man den Zaun nur im Süden: Von dort schaut das Alien herein.
     zaunreihe(k, fein, 'x', GRUND.x0, GRUND.z0, GRUND.z1, [luecke(0)], [1]);
-    zaunreihe(k, fein, 'z', GRUND.z0, GRUND.x0, GRUND.x1, [luecke(1)], [1]);
+    zaunreihe(k, fein, 'z', GRUND.z0, GRUND.x0, GRUND.x1, [luecke(1), [AUTOTOR.von - 0.42, AUTOTOR.bis + 0.42]], [1]);
     zaunreihe(k, fein, 'x', GRUND.x1, GRUND.z0, GRUND.z1, [luecke(2)], [-1]);
     zaunreihe(k, fein, 'z', GRUND.z1, GRUND.x0, UMRISS.x0, []);
     zaunreihe(k, fein, 'z', GRUND.z1, UMRISS.x1, GRUND.x1, []);
+    gabelung(k);
     for (const t of GARTENTORE) tor(k, fein, () => k.an(boden, () => k.bei(amBoden(0, 0.012, 1.7), () => {
       k.blatt(kasten(2.3, 2.2), { farbe: '#cfe6bd', muster: 'papier', linie: 1.3 });
       for (const y of [-0.65, 0.05]) k.zug([[-0.6, y], [0, y + 0.6], [0.6, y]], FARBE.laubTief, 7, 0.01);
@@ -222,7 +227,7 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
     // Hinter dem Zaun: hohes Gras. Was dahinter kommt, Straße, Wald und Berge, steht in `umgebung.ts`. Im Bach wächst keins; gewürfelt wird trotzdem, sonst rückte alles danach woandershin.
     for (let i = 0; i < (fein ? 64 : 40); i++) {
       const w = z() * 236, d = 0.9 + z() ** 2 * 9, [x, zz] = w < 98 ? [GRUND.x0 + w, GRUND.z0 - d] : w < 159 ? [GRUND.x0 - d, GRUND.z0 + w - 98] : [GRUND.x1 + d, GRUND.z0 + Math.min(60, w - 159)];
-      if (GARTENTORE.some((t) => { const m = tormitte(t); return Math.hypot(x - m.x, zz - m.z) < 4.5; })) continue;
+      if (GARTENTORE.some((t) => { const m = tormitte(t); return Math.hypot(x - m.x, zz - m.z) < 4.5; }) || (zz < GRUND.z0 && Math.abs(x - (AUTOTOR.von + AUTOTOR.bis) / 2) < 2.6)) continue;
       const trocken = zumBach(x, zz) > BACHBREIT + 0.6;
       k.bei(lage(x, -0.04, zz, z() * 6.28), () => { for (let j = 0; j < 3; j++) k.bei(lage((j - 1) * 0.22, 0, (z() - 0.5) * 0.3, z() * 1.2 - 0.6, 0.12 + z() * 0.2, (j - 1) * -0.2), () => { const h = 1 + z() * 1.3; if (trocken) k.blatt([[-0.09, 0], [0.09, 0], [0.07, h * 0.6], [0, h], [-0.07, h * 0.6]], { farbe: GRAS[(i + j) % 3]!, muster: 'stift', linie: 0.9 }); }); });
     }

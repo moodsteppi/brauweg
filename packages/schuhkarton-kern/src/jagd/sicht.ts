@@ -42,7 +42,7 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   griffAnlauf: 'alle', fehlgriff: 'alle', gegriffen: 'alle', entwischt: 'alle', imKarton: 'alle', behalten: 'alle',
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', verlaengerung: 'alle', ende: 'alle',
   haken: 'werSieht', seilkrach: 'alle', abflug: 'alle', absturz: 'werSieht', gelandet: 'werSieht', fehlstart: 'alle', loch: 'alle', geplatzt: 'werSieht', knarrt: 'werSieht', kippt: 'werSieht',
-  einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle',
+  einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle', flitzerHeim: 'werSieht',
   schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', blatt: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
   // Dass jemand sie befreit hat, erfährt das Alien nie. Es hört sie nur, von da an.
   terrariumLaerm: 'werSieht', befreit: 'menschen', kreaturLos: 'alle', kreaturLaut: 'alle', kreaturGefangen: 'alle', kreaturDaheim: 'alle',

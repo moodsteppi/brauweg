@@ -27,10 +27,13 @@
  * hohes Gras, ein Busch, der Gang durch eine dicke Hecke (GROSS: TUNNEL). Kletterstellen (GROSS geschrieben) hat ein Weg höchstens eine, denn wer hängt, kann kaum
  * ausweichen. Das Alien kommt durch die drei Gartentüren hinterher, die für Menschen zu schwer sind. Wie lang ein Weg sein muss, sagt seine Hand: Auch von der
  * anderen Seite des Hauses soll sie noch rechtzeitig da sein. Das prüft jagd-garten.test.ts.
+ *
+ * Rechts vor der Haustür liegt die Strecke für den Flitzer mit einer eigenen Schranke im Zaun (autostrecke.ts).
  */
+import { AESTE, AUTOTOR, HUETCHEN, HUETCHENPLAETZE, KIESEL, KIESELREIHEN, SCHANZENSTUFEN, STRECKENTOEPFE } from './autostrecke.js';
 import { BAD, BADLOECHER, BADTUER } from './badezimmer.js';
 import type { Flaeche, Punkt, Rechteck } from './typen.js';
-import { MENSCH } from './werte.js';
+import { FLITZER, MENSCH } from './werte.js';
 
 export const INNEN = { x0: 0, x1: 68, z0: 0, z1: 46 } as const;
 export const AUSSENWAND = 0.6;
@@ -132,22 +135,24 @@ export const GARTENTORE: readonly (Oeffnung & { nr: number })[] = [
   { achse: 'x' as const, bei: GRUND.x0, von: 42.2, bis: 45.2 }, { achse: 'z' as const, bei: GRUND.z0, von: 24.5, bis: 27.5 }, { achse: 'x' as const, bei: GRUND.x1, von: 2.5, bis: 5.5 },
 ].map((t, nr) => ({ ...t, nr }));
 export const tormitte = (t: Oeffnung): Punkt => (t.achse === 'x' ? { x: t.bei, z: (t.von + t.bis) / 2 } : { x: (t.von + t.bis) / 2, z: t.bei });
-/** So nah am Zaun ist man hindurch. */
-const HINDURCH = MENSCH.radius + 0.35;
-export const torBei = ({ x, z }: Punkt): number | null => GARTENTORE.find((t) => {
+/** So nah am Zaun ist man hindurch, zu Fuß und mit den Rädern voran. */
+const HINDURCH = MENSCH.radius + 0.35, GEFAHREN = FLITZER.radius + 0.12;
+/** `faehrt`: Er sitzt im Flitzer, und die Schranke ist oben. */
+export const torBei = ({ x, z }: Punkt, faehrt = false): number | null => (faehrt ? [...GARTENTORE, AUTOTOR] : GARTENTORE).find((t) => {
   const [quer, laengs] = t.achse === 'x' ? [x, z] : [z, x];
-  return Math.abs(quer - t.bei) <= HINDURCH && laengs > t.von && laengs < t.bis;
+  return Math.abs(quer - t.bei) <= (faehrt ? GEFAHREN : HINDURCH) && laengs > t.von && laengs < t.bis;
 })?.nr ?? null;
 
 /**
  * Über die Hecke springt man, auf den Kasten zieht man sich hinauf, am Zaun kommt niemand vorbei. Der Stein ragt trocken aus dem Bach. An der
  * hohen Hecke, der Mauer mit Efeu und dem Holzstoß klettert man langsam hinauf (KLETTERN). Vom Baum zählt nur der Stamm: Man läuft unter der Krone
  * hindurch, und wer dicht dahinter steht, ist gedeckt. Die dicke Hecke ist so dicht, dass niemand hinüberkommt, nur hindurch: Unter `heckendach` führt ein Gang.
+ * `kiesel`, `huetchen`, `ast` und `schanze` gehören zur Autostrecke (autostrecke.ts).
  */
-export type HindernisArt = 'baum' | 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf' | 'rankhecke' | 'efeumauer' | 'holzstoss' | 'dickhecke' | 'heckendach';
+export type HindernisArt = 'baum' | 'hecke' | 'kasten' | 'zaun' | 'stein' | 'topf' | 'rankhecke' | 'efeumauer' | 'holzstoss' | 'dickhecke' | 'heckendach' | 'kiesel' | 'huetchen' | 'ast' | 'schanze';
 export interface Hindernis extends Flaeche { art: HindernisArt }
 /** Der Zaun ist so hoch, dass man auch von der Hecke daneben nicht hinaufspringt: Sonst balancierte man oben an allem vorbei. */
-const HOEHE: Record<HindernisArt, number> = { baum: 4.6, hecke: 0.9, kasten: 1.3, zaun: 4.2, stein: 0.42, topf: 0.8, rankhecke: 3, efeumauer: 3, holzstoss: 2.3, dickhecke: 3.4, heckendach: 3.4 };
+const HOEHE: Record<HindernisArt, number> = { baum: 4.6, hecke: 0.9, kasten: 1.3, zaun: 4.2, stein: 0.42, topf: 0.8, rankhecke: 3, efeumauer: 3, holzstoss: 2.3, dickhecke: 3.4, heckendach: 3.4, kiesel: KIESEL.hoch, huetchen: HUETCHEN.hoch, ast: AESTE.hoch, schanze: 0 };
 /** Die Krone über dem Stamm. Daran stößt niemand, aber wer sie zeichnet und wer die Kamera führt, muss dasselbe meinen. */
 export const KRONE = { radius: 2.9, unten: HOEHE.baum - 0.3, oben: HOEHE.baum + 3.9 } as const;
 export const GRIFFIG: ReadonlySet<HindernisArt> = new Set(['rankhecke', 'efeumauer', 'holzstoss']);
@@ -187,9 +192,9 @@ const steine = (b: Rechteck): Rechteck[] => {
     return { x: b.x + (quer ? l : q), z: b.z + (quer ? q : l), b: STEIN, t: STEIN };
   }));
 };
-const RUND: ReadonlySet<HindernisArt> = new Set(['stein', 'topf', 'baum']);
+const RUND: ReadonlySet<HindernisArt> = new Set(['stein', 'topf', 'baum', 'huetchen']);
 /** Darauf steht niemand, auch nicht mit einem Sprung von nebenan. */
-const SPITZ: ReadonlySet<HindernisArt> = new Set(['zaun', 'baum', 'dickhecke', 'heckendach']);
+const SPITZ: ReadonlySet<HindernisArt> = new Set(['zaun', 'baum', 'dickhecke', 'heckendach', 'huetchen']);
 export const HINDERNISSE: readonly Hindernis[] = ([
   ...DICKHECKEN.flatMap(gangstuecke),
   // Links vom Haus. Wer den Gang nicht nimmt, muss zwischen Baum und Hauswand hindurch und danach durch das ganze Gras.
@@ -207,6 +212,9 @@ export const HINDERNISSE: readonly Hindernis[] = ([
   // Neben den Wegen, nie darauf: Ein Bogen zum Baum kostet Zeit, dafür schüttelt man dort die Hand ab.
   ...[[-11.8, 15.4], [-3.2, 23.2], [-12.4, 28.6], [-5, 42.4], [2.6, -4.2], [14.6, -10.4], [26.8, -8.4], [49.4, -11], [60.8, -10.8], [72.8, -11.4], [78, 12.8], [73.6, 20.4], [73, 33.6], [76.4, 43]].map(([x, z]): [HindernisArt, Rechteck] => ['baum', { x: x!, z: z!, b: STAMM, t: STAMM }]),
   ...BAECHE.flatMap(steine).map((r): [HindernisArt, Rechteck] => ['stein', r]),
-] as [HindernisArt, Rechteck][]).map(([art, r], i) => ({
-  ...klotz(`garten-${i}`, HOEHE[art], r), art, ...(art === 'heckendach' ? { dicke: HOEHE.heckendach - HECKENGANG.hoch } : {}), ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: 1 } : {}), ...(SPITZ.has(art) ? { spitz: true } : {}),
+  // Die Autostrecke.
+  ...KIESELREIHEN.map((r) => ['kiesel', r]), ...STRECKENTOEPFE.map((p) => ['topf', { ...p, b: 1.4, t: 1.4 }]), ...HUETCHENPLAETZE.map((p) => ['huetchen', { ...p, b: 2 * HUETCHEN.radius, t: 2 * HUETCHEN.radius }]),
+  ...AESTE.plaetze.map((x) => ['ast', von(x - AESTE.dick / 2, x + AESTE.dick / 2, AESTE.z0, AESTE.z1)]), ...SCHANZENSTUFEN.map(({ hoch, ...r }) => ['schanze', r, hoch]),
+] as [HindernisArt, Rechteck, number?][]).map(([art, r, hoch], i) => ({
+  ...klotz(`garten-${i}`, hoch ?? HOEHE[art], r), art, ...(art === 'heckendach' ? { dicke: HOEHE.heckendach - HECKENGANG.hoch } : {}), ...(RUND.has(art) ? { rund: true } : {}), ...(GRIFFIG.has(art) ? { griffig: 1 } : {}), ...(SPITZ.has(art) ? { spitz: true } : {}),
 }));

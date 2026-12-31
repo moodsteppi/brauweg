@@ -75,6 +75,8 @@ export default {
   'schuhkarton.karte.tunnel': 'Gleiche Farbe, gleicher Tunnel. Dort kommt das Alien nicht hin.',
   'schuhkarton.karte.rohr': 'Rohre in den Wänden: einfach hineinlaufen.',
   'schuhkarton.karte.tor': 'Durch eines dieser Gartentore bist du entkommen!',
+  'schuhkarton.karte.tor.auto': 'Autoschranke',
+  'schuhkarton.karte.tor.auto.text': 'Mit dem Spielzeugauto durch die Katzenklappe und über die Strecke: Hier fährst du hinaus!',
   'schuhkarton.karte.sorte.karton': 'Schuhkarton',
   'schuhkarton.karte.sorte.kasten': 'Kästchen',
   'schuhkarton.karte.sorte.dach': 'Dachknopf',

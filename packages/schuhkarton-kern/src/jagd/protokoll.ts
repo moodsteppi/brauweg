@@ -38,7 +38,8 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 35 das Labyrinth unter dem Bett, und jeder Takt in der Hand ist anders lang; ein altes Gerät zeigte den Ring im falschen Augenblick,
  * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 gab es nie),
  * 38 die Waffen, mit denen das Alien offene Ausgänge wieder zumacht, und das Terrarium mit der Kreatur: Solange sie draußen ist, hört das Alien nur sie,
- * 39 Tropfstadt eng unter dem Becken, und hinein läuft man ohne Durchgang: Ein altes Gerät stieße sich dort an Wänden, die es nicht mehr gibt. Dazu der Tanz des Churros, die Blätter an der Wanne, die Kaugummikanone, das Kleben an der Wand und das Startloch im Schuhkarton.,
+ * 39 Tropfstadt eng unter dem Becken, und hinein läuft man ohne Durchgang: Ein altes Gerät stieße sich dort an Wänden, die es nicht mehr gibt. Dazu der Tanz des Churros, die Blätter an der Wanne, die Kaugummikanone, das Kleben an der Wand und das Startloch im Schuhkarton,
+ * 40 mit dem Flitzer durch die Katzenklappe und über die Autostrecke: Ein altes Gerät führe gegen die Haustür und durch die Kiesel hindurch.,
  * 40 die Kreatur aus dem Terrarium bleibt frei, bis ein Alien sie fängt: Die Lage „müde“ gibt es nicht mehr
  * 40 der Farbeimer in der Garage: ein neuer Durchgang vom Rohr hinauf auf sein Brett, sein Stand in der Sicht, bunte Spuren, und in der Farbe rutscht man: Ein altes Gerät liefe dort anders als der Server.
  */

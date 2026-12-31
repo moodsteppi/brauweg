@@ -5,7 +5,8 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { GLASHAUS, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { kartonweg, startlochOffen } from '@brauweg/schuhkarton-kern/jagd/karton';
@@ -263,6 +264,9 @@ function koedersatz({ zeit, streiche, alien }: Sicht, ich: MenschSicht, stufe: P
 const fluchtInsLoch = ({ zeit }: Sicht, ich: MenschSicht, { stufe, kartons, rausSeit, lochSeit }: Seit): boolean =>
   !untenDrin(ich.y) && !ich.geheim?.verdeckt && stufe === null && ((kartons > 1 && frisch(zeit, rausSeit, KURZ.insLoch)) || frisch(zeit, lochSeit, KURZ.insLoch));
 
+/** So nah (m) an der offenen Katzenklappe erfährt, wer im Flitzer sitzt, dass er hindurchpasst. */
+const KLAPPENNAH = 7;
+
 /** So viele Sekunden vor der Verlängerung heißt es für alle im Schuhkarton noch einmal: raus da. */
 const RAUSDA = 15;
 
@@ -312,9 +316,14 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (ich.zustand === 'klettert') return seit.kletterungen <= ERKLAERT ? ruhig('klettern') : null;
   if (ich.blatt) return seit.federungen <= ERKLAERT ? ruhig('federn') : null;
   if (badet(ich)) return seit.baeder <= ERKLAERT ? ruhig('schwimmen') : null;
-  if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: 'garten', ton: 'gross' };
+  const faehrt = ich.zustand === 'faehrt';
+  // Erst hier merkt man, dass die Schranke wartet, bis jemand davorsteht: Der Satz kommt jedes Mal.
+  if (faehrt && vorSchranke(ich)) return { text: 'schranke', ton: 'gross' };
+  if (frisch(zeit, seit.gartenSeit, KURZ.garten)) return { text: faehrt ? 'autostrecke' : 'garten', ton: 'gross' };
 
-  if (ich.zustand === 'faehrt' && frisch(zeit, seit.flitzerSeit, KURZ.flitzer)) return { text: 'flitzer', ton: 'gross' };
+  if (faehrt && frisch(zeit, seit.flitzerSeit, KURZ.flitzer)) return { text: 'flitzer', ton: 'gross' };
+  // Der Knopf zeigt das Aussteigen. Dass man hier sitzen bleiben kann, sagt sonst nichts.
+  if (faehrt && drinnen(ich) && sicht.durchgaenge[HAUSTUERKLAPPE]?.zustand === 'offen' && weit(ich, DURCHGAENGE[HAUSTUERKLAPPE]!.a) < KLAPPENNAH) return { text: 'durchfahren', ton: 'wichtig' };
 
   if (luft) return luft;
 

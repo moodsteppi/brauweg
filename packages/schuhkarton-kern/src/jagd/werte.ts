@@ -473,6 +473,19 @@ export const FLITZER = {
   stoss: { nah: 9, fern: 4, hoch: 4 },
   /** Hier steht es am Anfang, je Runde woanders: So weit rundherum ist frei, und so weit sind Löcher und alles mit einem eigenen Knopf weg. */
   start: { frei: 0.9, loch: 1.9, knopf: 2.6, karton: 3 },
+  /**
+   * Im Garten rollt es schwerer als auf Dielen (autostrecke.ts): So viel bleibt vom Tempo auf dem Rasen, mitten durch einen Busch, auf den Ästen und in der Pfütze. Im hohen Gras und im Bach gilt
+   * dasselbe wie zu Fuß (GARTENWERTE), wenn das weniger ist. Auf Brettern rollt es wie im Haus.
+   */
+  rasen: 0.66, busch: 0.55, holpern: 0.42, matsch: 0.25,
+  /** Über die Kante der Schanze: dieser Anteil vom Tempo geht nach oben. Mit Anlauf reicht es über die ganze Pfütze, getrödelt nicht. */
+  schanze: 0.36,
+  /** So viele Sekunden braucht die Schranke am Ende, bis sie oben ist. */
+  schranke: 2,
+  /** Draußen gegen etwas gefahren, schlingert es: so viele Sekunden, so kräftig schwenkt die Schnauze (Bogenmaß je Sekunde), und so viel bleibt dabei vom Tempo. */
+  schlingern: { dauer: 0.7, weit: 7, tempo: 0.55 },
+  /** Steht es im Garten so lange herum (Sekunden), kommt es an seinen Platz im Haus zurück, und nach einer Flucht auch; dort ist dann so viel frei, und so weit sind alle weg. */
+  heim: { leer: 30, flucht: 20, frei: 0.6, leute: 2 },
 } as const;
 
 /** Jeder Tritt am Boden bleibt eine Weile stehen, in der Farbe dessen, der lief. */

@@ -69,6 +69,8 @@ export interface Hausstand {
   terrarium?: { offen: boolean };
   /** Oben auf dem Brett oder unten auf dem Boden steht er im Weg (eimerplatz.ts). */
   eimer?: Pick<EimerStand, 'lage'>;
+  /** Durch die offene Katzenklappe passt auch der Flitzer (autostrecke.ts). */
+  durchgaenge?: readonly { zustand: DurchgangZustand | 'unbekannt' }[];
 }
 /** `steht`: geparkt. `faehrt`: Jemand sitzt darin und lenkt. `hand`: Ein Alien hat es, mit oder ohne Fahrer. `rollt`: Niemand lenkt; es fliegt, rutscht oder rollt aus. */
 export type FlitzerLage = 'steht' | 'faehrt' | 'hand' | 'rollt';
@@ -403,6 +405,9 @@ export interface Gang {
  */
 /** Mit einem Satz über den Rand eines Verstecks (schluepfen.ts). `tempo`: So schnell kam sie an. */
 export interface Schlupf { ding: number; raus: boolean; von: Punkt; nach: Punkt; tempo: number; rest: number; dauer: number }
+/** Unterwegs im Flitzer. `tempo`: so schnell dreht der Motor ihn gerade, in m/s. `schlingert`: noch so viele Sekunden, weil er draußen eben anstieß; das Vorzeichen sagt, wohin er zuerst schwenkt. `wartet`: so viele Sekunden steht
+ * er schon vor der Schranke der Autostrecke. Beides fehlt, solange es nichts zu sagen gibt. */
+export interface Fahrt { tempo: number; schlingert?: number; wartet?: number }
 
 export interface Lauffigur extends Punkt3 {
   /** Schwung, der in der Luft bleibt: ein Rest vom Anlauf. */
@@ -426,8 +431,8 @@ export interface Lauffigur extends Punkt3 {
   schlupf: Schlupf | null;
   /** In diesem Ding steckt sie; null = in keinem. */
   drin: number | null;
-  /** Sitzt im Flitzer, auch wenn ihn gerade eine Hand hält oder er durch die Luft fliegt. `tempo`: so schnell dreht der Motor ihn gerade, in m/s. */
-  fahrt: { tempo: number } | null;
+  /** Sitzt im Flitzer, auch wenn ihn gerade eine Hand hält oder er durch die Luft fliegt. */
+  fahrt: Fahrt | null;
   /** Vorlauf: Der Sprung ist gewünscht. Nachsicht: Der Boden ist gerade erst weg. */
   sprungWunsch: number;
   nachsicht: number;
@@ -986,6 +991,8 @@ export type EreignisInhalt =
   | ({ art: 'flitzerWurf'; mensch: MenschId | null } & Punkt3)
   /** Ohne jemanden am Steuer kommt er auf oder prallt irgendwo dagegen. `mensch`: Den wirft es dabei heraus. */
   | ({ art: 'flitzerKracht'; mensch: MenschId | null; wucht: number } & Punkt3)
+  /** Draußen brauchte es keiner mehr, oder jemand ist damit entkommen: Jetzt steht es wieder an seinem Platz im Haus. */
+  | ({ art: 'flitzerHeim' } & Punkt3)
   /** Am Terrarium ging etwas daneben: Es quietscht, schabt oder klingelt, und die Aufgabe fängt von vorn an. `was`: welche. Die Richtung hört jedes Alien (`laerm`). */
   | ({ art: 'terrariumLaerm'; mensch: MenschId; was: TerrariumArt } & Punkt3)
   /** Nur für die Menschen: Der Deckel ist auf, und das Alien weiß von nichts. */

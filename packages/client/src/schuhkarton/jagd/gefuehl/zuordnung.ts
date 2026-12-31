@@ -67,6 +67,7 @@ export const ZUORDNUNG: Tafel = {
   flitzerHoch: (e, u) => (e.mensch !== null ? { stumm: 'Dass sie jemanden hat, war schon zu spüren.' } : u.rolle === 'alien' ? g(1, dumpf(35, 0.45)) : nah(u.weit(e), 1, 8, (k) => g(1, dumpf(30, 0.4 * k)))),
   flitzerWurf: (e, u) => (e.mensch !== null ? { stumm: 'Wer darin sitzt, wird mit geschleudert, und das war schon zu spüren.' } : u.rolle === 'alien' ? g(3, dumpf(65, 0.75)) : FREMD),
   flitzerKracht: (e, u) => (e.mensch === u.ich ? g(3, dumpf(130, 1, 40), dumpf(60, 0.6)) : u.rolle === 'alien' ? g(2, dumpf(60, 0.6)) : nah(u.weit(e), 2, 12, (k) => g(2, dumpf(30 + 40 * k, 0.2 + 0.5 * k)))),
+  flitzerHeim: { stumm: 'Es steht einfach wieder da, und niemand hat es angefasst.' },
 
   // -------------------------------------------------------- Das Dach der Garage
   dach: (e, u) => (u.rolle === 'alien' ? (e.mensch === null ? g(1, dumpf(30, 0.4)) : { stumm: 'Davon merkt das Alien nichts.' }) : e.mensch === u.ich ? g(2, dumpf(40, 0.5, 30), fein(25, 0.4)) : FREMD),

@@ -37,6 +37,7 @@ import { GRABSTELLE, KARTONLOECHER, LOECHER, TIEFE, lochBei, untenDrin } from '.
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from './rohre.js';
 import { FENSTERBANK, FENSTERSACHEN, RANKE, rankeFlaeche } from './fensterplatz.js';
 import { EIMERROHR, EIMERTEILE, eimerFlaeche } from './eimerplatz.js';
+import { FAHRBREIT, SCHWELLE, imTuerloch, mitTuerloch, zurFahrlinie } from './autostrecke.js';
 import { FUNDPLATZ, POSTPLAETZE } from './briefschlitz.js';
 import { aufStadtgrund, imStadt, stadtDavor } from './stadt.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, WaffenArt, WerkzeugArt } from './typen.js';
@@ -628,9 +629,9 @@ export const DINGE: readonly Ding[] = [
   ding('stiefel', 37.2, 6.4), ding('schuh', 42.6, 6.8), ding('bank', 43.0, 12.8), ding('busch', 37.0, 17.6), ding('zeitung', 41.0, 20.8), ding('schuh', 48.6, 15.6),
   ding('pantoffel', 53.6, 9.6), ding('stiefel', 54.4, 5.6), ding('karton', 53.2, 18.4), ding('schuh', 61.6, 4.4), ding('tasche', 60.0, 8.4), ding('muetze', 58.4, 11.4), ding('pantoffel', 59.4, 16.4),
   ding('socke', 65.1, 20.6), ding('schuh', 46.6, 20.4),
-  // Garten: neben den Wegen von den Ausgängen zu den Toren, so dass von jedem aus einer in der Nähe ist.
+  // Garten: neben den Wegen von den Ausgängen zu den Toren, so dass von jedem aus einer in der Nähe ist. Zwei stehen zwischen den Bahnen der Autostrecke.
   ding('strauch', -10.4, 18.2), ding('strauch', -7.4, 12.8), ding('strauch', -12.9, 12.4), ding('strauch', -13.4, 41), ding('strauch', -2.6, 45.0),
-  ding('strauch', 4.8, -11.2), ding('strauch', 11.2, -4.8), ding('strauch', 47.8, -7.4), ding('strauch', 11.1, -12.2), ding('strauch', 47.3, -12.4), ding('strauch', 53.8, -11.2), ding('strauch', 60.6, -5.6), ding('strauch', 73.2, -4.2),
+  ding('strauch', 4.8, -11.2), ding('strauch', 11.2, -4.8), ding('strauch', 47.2, -2.3), ding('strauch', 11.1, -12.2), ding('strauch', -8.6, -6.4), ding('strauch', 54, -10.1), ding('strauch', 57.2, -10.1), ding('strauch', 73.2, -4.2),
   ding('strauch', 80.8, 12.6), ding('strauch', 70.4, 20.6), ding('strauch', 75.2, 26.9), ding('strauch', 72.6, 39.2), ding('strauch', 79.6, 34.6),
   // Garage
   ding('karton', 43.95, 49.85), ding('tasche', 42.2, 61.2), ding('stiefel', 57.2, 59.5), ding('korb', 50.4, 50.6), ding('schachtel', 37.6, 56.1), ding('papier', 58.0, 53.5),
@@ -665,14 +666,20 @@ const FLITZERSPERREN: readonly Flaeche[] = [
   ...MAUSELOECHER.map((m) => laengs(m.achse, MAUER[m.achse], MAUER.dicke, [m.von, m.bis])),
   von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), GLASGRUND, von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
 ].map((r, i): Flaeche => ({ id: `flitzersperre-${i}`, y: 99, dicke: 99, ...r })).concat({ id: 'flitzersperre-bett', y: BETT.oben, dicke: BETT.oben, ...von(BETT.x0, BETT.x1, BETT.z0, BETT.z1) });
-/** Woran der Flitzer stößt: an allem, was `fest` ist, dazu an Schuhen und Kartons, in die ein Mensch einfach hineinschlüpft. Nur worin er bei `ort` schon steckt, weil es eben auf ihm landete, da fährt er heraus; `null`: ohne Ausnahme. */
+/** Die Wand mit der Haustür, und dieselbe mit dem Loch unten darin, durch das er fährt, solange die Katzenklappe offen ist. */
+const VORDERWAND = AUSSENWAENDE[0]!, VORDERWAND_OFFEN = mitTuerloch(VORDERWAND);
+/**
+ * Woran der Flitzer stößt: an allem, was `fest` ist, dazu an Schuhen und Kartons, in die ein Mensch einfach hineinschlüpft. Nur worin er bei `ort` schon steckt, weil es eben auf ihm landete, da
+ * fährt er heraus; `null`: ohne Ausnahme. Genauso kommt er noch aus der Haustür, wenn das Alien die Klappe zumacht, während er darin steht.
+ */
 export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingStand[], ort: Punkt | null): readonly Flaeche[] => [
-  ...fest.filter((f) => f.id !== 'flitzer'), ...FLITZERSPERREN,
+  ...fest.filter((f) => f.id !== 'flitzer' && f !== VORDERWAND), ...FLITZERSPERREN, ...(fest.includes(SCHWELLE) || (ort && imTuerloch(ort)) ? VORDERWAND_OFFEN : [VORDERWAND]),
   ...dinge.filter((d) => d.lage === 'steht' && !DINGMASS[DINGE[d.nr]!.art].beine).map((d) => dingFlaeche(d.nr, d)).filter((f) => !ort || !liegtUeber(f, ort.x, ort.z)),
 ];
 
 /**
- * Woran man gerade stößt: das Feste, das Aufziehauto, der geparkte Flitzer, die große Klappe vom Terrarium, solange sie zu ist, und die Dinge auf Beinen, die stehen. Was in der Hand hängt, fliegt oder
+ * Woran man gerade stößt: das Feste, das Aufziehauto, der geparkte Flitzer, die große Klappe vom Terrarium, solange sie zu ist, und die Dinge auf Beinen, die stehen. Dazu die Schwelle der offenen
+ * Katzenklappe, an der niemand stößt, aber die der Flitzer kennen muss. Was in der Hand hängt, fliegt oder
  * in Trümmern liegt, stößt niemanden, und in Schuhe und Kartons schlüpft man hinein.
  *
  * Liefert dieselbe Liste, solange sich nichts bewegt hat: Sie wird in jedem Takt und vom Gerät je Bild gebraucht. Jede Runde und jedes
@@ -680,8 +687,9 @@ export const flitzerKoerper = (fest: readonly Flaeche[], dinge: readonly DingSta
  */
 export function festmacher(): (stand: Hausstand) => readonly Flaeche[] {
   let da: string | null = null, liste: readonly Flaeche[] = FEST;
-  return ({ dinge, streiche, flitzer, pflanze, terrarium, eimer }) => {
-    const stehend = dinge.filter((d) => d.lage === 'steht' && (DINGMASS[DINGE[d.nr]!.art].beine || istDeckel(d))), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer)];
+  return ({ dinge, streiche, flitzer, pflanze, terrarium, eimer, durchgaenge }) => {
+    const stehend = dinge.filter((d) => d.lage === 'steht' && (DINGMASS[DINGE[d.nr]!.art].beine || istDeckel(d))), auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer),
+      ...(durchgaenge?.[HAUSTUERKLAPPE]?.zustand === 'offen' ? [SCHWELLE] : [])];
     const jetzt = `${auto.map((f) => `${f.x}:${f.y}:${f.z}`).join()} ${stehend.map((d) => `${d.nr}:${d.x}:${d.z}`).join(' ')}`;
     if (jetzt === da) return liste;
     da = jetzt;
@@ -725,7 +733,9 @@ const zuNah = (a: Rechteck, b: Rechteck, luft: number): boolean => Math.abs(a.x 
 export const aufAutostrecke = ({ x, z }: Punkt, rand: number): boolean => zuNah({ x, z, b: 0, t: 0 }, AUTOSTRECKE, rand);
 /** Was im Garten wächst, bleibt im Garten, alles andere im Haus. Im Bach und vor einem Tor steht nichts. */
 const beete = (f: Rechteck, luft: number): boolean => f.x - f.b / 2 > GRUND.x0 + luft && f.x + f.b / 2 < GRUND.x1 - luft && f.z - f.t / 2 > GRUND.z0 + luft && f.z + f.t / 2 < GRUND.z1 - luft
-  && !zuNah(f, von(UMRISS.x0, UMRISS.x1, UMRISS.z0, UMRISS.z1), luft) && !BAECHE.some((b) => zuNah(f, b, 0)) && !GARTENTORE.some((t) => zuNah(f, { ...tormitte(t), b: 0, t: 0 }, 1.4));
+  && !zuNah(f, von(UMRISS.x0, UMRISS.x1, UMRISS.z0, UMRISS.z1), luft) && !BAECHE.some((b) => zuNah(f, b, 0)) && !GARTENTORE.some((t) => zuNah(f, { ...tormitte(t), b: 0, t: 0 }, 1.4))
+  // Auf der Autostrecke auch nicht: An einem Strauch bleibt der Flitzer hängen.
+  && zurFahrlinie(f) > f.b / 2 + FAHRBREIT;
 const imZimmer = (f: Rechteck, luft: number): boolean => [INNEN, GARAGE, BAD].some((r) => f.x - f.b / 2 >= r.x0 + luft && f.x + f.b / 2 <= r.x1 - luft && f.z - f.t / 2 >= r.z0 + luft && f.z + f.t / 2 <= r.z1 - luft);
 /** Eine Figur passt gerade noch vorbei. */
 const GASSE = 2 * MENSCH.radius + 0.1;
@@ -894,6 +904,8 @@ const FREIHALTEN: readonly Punkt[] = [
 ];
 /** Durch diese geht man hinaus. Der Weg durch die Luft (FLIEGERWEG) gehört nicht dazu: Er braucht kein Werkzeug, und durch seinen Käfig kommt niemand in den Garten. */
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
+/** Die Katzenklappe in der Haustür: Durch sie passt auch der Flitzer (autostrecke.ts). */
+export const HAUSTUERKLAPPE: number = AUSGAENGE.find((d) => d.art === 'klappe')!.nr;
 export const FLIEGERWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'flieger')!;
 export const STEIGWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'steigrohr')!;
 export const FARBWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'farbrohr')!;

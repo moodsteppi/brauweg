@@ -11,7 +11,7 @@ import {
 } from 'three';
 
 import { PEGEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
-import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HEIZREGLER, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, HEIZREGLER, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { FUNDPLATZ } from '@brauweg/schuhkarton-kern/jagd/briefschlitz';
 import { postding } from '@brauweg/schuhkarton-kern/jagd/post';
@@ -19,6 +19,7 @@ import { hinterGlas, inHoehle } from '@brauweg/schuhkarton-kern/jagd/biosphaere'
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, dachFrei, dachweite, freigeschaltet, streicheAus, vorOffenem, vorPanne, waffePasst } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { AUTOTOR, imHolpern, inPfuetze, vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AUSSENWAND, drinnen, GARAGE, GARAGENTOR, GARTENTUEREN, imBad, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -143,6 +144,10 @@ const BLITZ = { hell: 1.1, fall: 16 } as const;
 const WUCHT = { sanft: 5, hart: 18 } as const;
 /** So hart (m/s) kracht das Auto, wenn es mehr nicht sein kann; und schneller als `fahne` fährt es nur mit einer Staubfahne, alle `takt` Sekunden ein Wölkchen. */
 const FLITZT = { hart: 9, fahne: 5, takt: 0.07 } as const;
+/** Auf der Autostrecke: In der Pfütze spritzt es, auf den Ästen rumpelt es, alle `takt` Sekunden, solange es schneller fährt als `ab`. */
+const STRECKENTAKT = { takt: 0.16, ab: 0.6 } as const;
+/** So lange (s) steht im Fluchtfilm die Schranke noch offen: bis zum ersten Schnitt. */
+const FLUCHT_DURCH_SCHRANKE = 1.4;
 /** Ab `steht` (0 bis 1) hält das Bild einen Augenblick an, und es blitzt. So weit (m) hüpft, was herumsteht, schwach und mit voller Wucht. */
 const AUFPRALL = { steht: 0.45, huepft: [1.5, 5] } as const;
 /** So viel größer sind die Sterne um einen Benommenen für den, der von oben zuschaut. */
@@ -524,6 +529,8 @@ export class Szene {
     if (e.art === 'eimerKippt') this.gekippt = e.mensch;
     if (e.art === 'krach') { this.vorrat.haus.krach(e.stelle, e); this.krachklang.krach(e.stelle, this.sanft); }
     if (e.art === 'ausbruch' && this.selbst(e.mensch)) this.hinausDurch = e.durchgang;
+    // Wer über die Autostrecke flieht, sitzt auch im Film im Auto, egal, durch welchen Ausgang er vorher einmal hinauskam.
+    if (e.art === 'entkommen' && e.tor === AUTOTOR.nr && this.selbst(e.mensch)) this.hinausDurch = HAUSTUERKLAPPE;
     if (e.art === 'durchgang') {
       this.vorrat.haus.durch(e.durchgang);
       // An einem bloßen Loch hängt nichts, was schwingen könnte.
@@ -1074,15 +1081,29 @@ export class Szene {
     requisiten.stelle(f, this.fluchtzeit ?? 0);
     if (f) {
       this.autolage = null;
+      // Sie steht noch offen, solange er hinausfährt.
+      if (f.flitzer) haus.schranke(this.fluchtzeit! < FLUCHT_DURCH_SCHRANKE, true);
       flitzer.stelle(f.flitzer ? { ...f.flitzer, lage: 'faehrt', boden: f.flitzer.y, zappelt: null } : null, dt, !this.faehrtDavon);
       this.faehrtDavon = f.flitzer !== undefined;
       return;
     }
     const l = (this.autolage = this.auto.bild(b, dt, (nr) => this.auftritte[nr]!.ort, this.fest(b.bis)));
     this.vorrat.flitzer.stelle(l, dt, l?.sofort);
+    haus.schranke(l !== null && l.lage === 'faehrt' && vorSchranke(l));
+    this.rumpelt(l, dt);
     if (!l || l.lage === 'hand' || l.tempo < FLITZT.fahne || l.y - l.boden > 0.15 || (this.staubfahne += dt) < FLITZT.takt) return;
     this.staubfahne = 0;
     this.vorrat.wirkung.fahne({ x: l.x - Math.sin(l.winkel) * 0.6, y: l.y + 0.05, z: l.z - Math.cos(l.winkel) * 0.6 }, 0);
+  }
+  private streckentakt = 0;
+  private rumpelt(l: Flitzerlage | null, dt: number): void {
+    const nass = l !== null && inPfuetze(l), wo = l && l.lage === 'faehrt' && l.y - l.boden < 0.1 && (nass || imHolpern(l));
+    this.streckentakt = wo ? this.streckentakt + dt : STRECKENTAKT.takt;
+    if (!l || !wo || l.tempo < STRECKENTAKT.ab || this.streckentakt < STRECKENTAKT.takt) return;
+    this.streckentakt = 0;
+    if (nass) this.vorrat.wirkung.spritzt({ x: l.x, y: 0.9, z: l.z }, { zahl: 5, farben: WASSERSPRITZER, wucht: 0.34, gross: 0.09 });
+    else this.vorrat.flitzer.ruettle(0.3);
+    this.klinge(nass ? 'platsch_leise' : 'schritt_holz', l, 0.6);
   }
   private stelleTerrarium(b: Ablaufbild, dt: number): void {
     const l = this.kreatur.bild(b, dt, (nr) => this.auftritte[nr]!.ort, this.fest(b.bis), this.werk.feld?.spiel === 'gloeckchen');

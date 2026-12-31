@@ -8,7 +8,7 @@
  * Selbst erledigt sie, was keinem Regelteil allein gehört: Uhr und Endspurt, die Bewegung, wer in den Garten ausbricht und wer durch ein Tor
  * entkommt, `verdeckt` und wohin die Hand soll.
  */
-import { DURCHGAENGE, FLIEGERWEG, festmacher } from './arena.js';
+import { DURCHGAENGE, FLIEGERWEG, HAUSTUERKLAPPE, festmacher } from './arena.js';
 import { aufprallVon, Eingabepuffer, menschSchritt, wirdGefuehrt } from './bewegung.js';
 import { rolleVon } from './protokoll.js';
 import { baueSicht, istVerborgen, istWeg, type Gemerkt } from './sicht.js';
@@ -19,7 +19,7 @@ import type {
 import { drinnen, torBei, vorDerWand } from './grund.js';
 import { bisEnde, uhrstand } from './uhr.js';
 import { alsAlien, deckungPruefen, entkommen, imGarten, menschAnSitz, neueWelt } from './welt.js';
-import { DT, EREIGNISSE_MERKEN, GARTENWERTE, aliensFuer, zahlenFuer } from './werte.js';
+import { DT, EREIGNISSE_MERKEN, FLITZER, GARTENWERTE, aliensFuer, zahlenFuer } from './werte.js';
 import { startwertFuer, zufallAus } from '../zufall.js';
 
 import { alienHand } from './alien-hand.js';
@@ -270,8 +270,9 @@ export class Runde {
       else if (v.art === 'pelltAb') this.melde({ art: 'pelltAb', mensch: f.id, pappe: !!v.halt.pappe, ...ort });
       else if (v.art === 'frei') entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
     }
-    this.ausbruchPruefen(f, vorfaelle.find((v) => v.art === 'durch')?.nr ?? f.gang?.nr);
-    const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f) : null;
+    // Gefahren geht es ohne Knopf und ohne Klettern hinaus, und das nur durch die Katzenklappe.
+    this.ausbruchPruefen(f, vorfaelle.find((v) => v.art === 'durch')?.nr ?? f.gang?.nr ?? (f.fahrt && vorDerWand(f) ? HAUSTUERKLAPPE : undefined));
+    const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f, (f.fahrt?.wartet ?? 0) >= FLITZER.schranke - 1e-6) : null;
     if (tor !== null) entkommen({ melde: (e) => this.melde(e) }, f, tor);
   }
 

@@ -140,6 +140,7 @@ export const ZUORDNUNG: Zuordnung = {
   flitzerHoch: (e) => (e.mensch === null ? 'moebel_hoch' : { stumm: 'Dass sie jemanden hat, klingt schon.' }),
   flitzerWurf: (e) => (e.mensch === null ? 'weggeweht' : { stumm: 'Wer darin sitzt, wird mit geschleudert, und das klingt schon.' }),
   flitzerKracht: 'auto_kracht',
+  flitzerHeim: 'auto_springt',
   geworfen: 'geworfen',
   geschleudert: ['weggeweht', 'geworfen'],
   // Wer die Sabotage hat krachen hören, braucht nicht noch einen Alarm. Das Alien schon: Es soll hin.

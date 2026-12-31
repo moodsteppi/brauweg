@@ -6,6 +6,7 @@
  * Die Requisiten baut requisiten.ts, abgespielt wird er wie die Sabotagen (sabotagefilm.ts).
  */
 import { AUSGAENGE, FLIEGERWEG, OBERLICHT } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUTOTOR } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { GARTENTORE, tormitte, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { MenschId, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -78,11 +79,12 @@ const LAUB = ['#c98d3c', '#b5562f', '#8dab62', '#dba63c'] as const, WASSER = ['#
 const nr = (art: string): number => AUSGAENGE.find((d) => d.art === art)!.nr;
 const NORDTOR = tormitte(GARTENTORE.find((t) => t.achse === 'z')!), SPUR = STRASSE.z + 2.6;
 
-// ---------------------------------------------------------------- Katzenklappe: im Spielzeugauto über die Straße
+// ---------------------------------------------------------------- Katzenklappe oder Autostrecke: im Spielzeugauto über die Straße
 
-const KLAPPE = AUSGAENGE.find((d) => d.art === 'klappe')!.b;
-const AUTO: { klappe: Wegpunkt[]; strasse: Wegpunkt[]; wald: Wegpunkt[]; nachbar: Wegpunkt[] } = {
-  klappe: [[-0.5, KLAPPE.x, 0, 5], [0.35, KLAPPE.x, 0, 0], [1, KLAPPE.x - 0.1, 0, -5], [2, KLAPPE.x - 0.5, 0, -12]],
+/** Am Ende der Autostrecke geht es unter der offenen Schranke hindurch und gleich nach links, zur Lücke gegenüber. */
+const SCHRANKE: Punkt3 = { ...tormitte(AUTOTOR), y: 0 };
+const AUTO: { schranke: Wegpunkt[]; strasse: Wegpunkt[]; wald: Wegpunkt[]; nachbar: Wegpunkt[] } = {
+  schranke: [[-0.6, SCHRANKE.x - 2.4, 0, -12.3], [0.35, SCHRANKE.x - 0.1, 0, -14.4], [1, SCHRANKE.x - 1.6, 0, -18.4], [2, SCHRANKE.x - 7.6, 0, -21.4]],
   strasse: [[1, NORDTOR.x, 0, -19.6], [1.4, NORDTOR.x, 0, -22.6], [2.7, NORDTOR.x + 0.2, 0, -32.4], [4.4, NORDTOR.x + 0.6, 0, -45]],
   wald: [[3.8, NORDTOR.x + 0.6, 0, -43], [5.2, NORDTOR.x + 1.6, 0, -52.6], [6.2, NORDTOR.x + 1.9, 0, -59.4], [7.6, NORDTOR.x - 0.6, 0, -69]],
   // Er kommt gerade noch zum Stehen.
@@ -92,15 +94,15 @@ const AUTO: { klappe: Wegpunkt[]; strasse: Wegpunkt[]; wald: Wegpunkt[]; nachbar
 const BORDE = [STRASSE.z + STRASSE.halb + 0.2, STRASSE.z - STRASSE.halb - 0.2];
 const hopser = (z: number): number => BORDE.reduce((h, b) => { const u = (b + 0.5 - z) / 2.6; return h + (u > 0 && u < 1 ? 0.55 * 4 * u * (1 - u) : 0); }, 0);
 const autoBei = (t: number): Punkt3 & { winkel: number; tempo: number } => {
-  const weg = t < 1.4 ? AUTO.klappe : t < 4.2 ? AUTO.strasse : AUTO.wald, p = amBoden(aufWeg(weg, t));
+  const weg = t < 1.4 ? AUTO.schranke : t < 4.2 ? AUTO.strasse : AUTO.wald, p = amBoden(aufWeg(weg, t));
   return { ...p, y: p.y + (t < 1.4 ? 0 : hopser(p.z)), winkel: richtung(weg, t), tempo: tempo(weg, t) };
 };
 const AUTOFILM = film(7, [
   { steht: 0.7, stuetzen: [
-    { t: 0, ort: [KLAPPE.x + 2.6, 0.9, -5.4], ziel: [KLAPPE.x, 0.6, -0.8], offen: 44 },
-    { t: 0.4, ort: [KLAPPE.x + 2.6, 0.95, -5.6], ziel: (t) => stelle(autoBei(t), 0.6), offen: 46 },
-    { t: 0.7, ort: [KLAPPE.x + 2.6, 0.95, -5.8], ziel: (t) => stelle(autoBei(t), 0.7), offen: 50 },
-    { t: 1.39, ort: [KLAPPE.x + 2.4, 1.2, -7], ziel: (t) => stelle(autoBei(t), 0.6), offen: 54 },
+    { t: 0, ort: [SCHRANKE.x - 3.6, 0.9, -19.4], ziel: (t) => stelle(autoBei(t), 0.8), offen: 40 },
+    { t: 0.4, ort: [SCHRANKE.x - 3.7, 0.95, -19.6], ziel: (t) => stelle(autoBei(t), 0.8), offen: 42 },
+    { t: 0.7, ort: [SCHRANKE.x - 3.8, 1, -19.9], ziel: (t) => stelle(autoBei(t), 0.75), offen: 46 },
+    { t: 1.39, ort: [SCHRANKE.x - 4, 1.2, -21.4], ziel: (t) => stelle(autoBei(t), 0.6), offen: 54 },
   ] },
   { steht: 2.9, stuetzen: [
     { t: 1.4, ort: [NORDTOR.x + 6.6, 1.1, -32], ziel: (t) => stelle(autoBei(t), 0.8), offen: 32 },
@@ -116,7 +118,7 @@ const AUTOFILM = film(7, [
     { t: 7, ort: [NORDTOR.x + 4.2, 1.4, -63], ziel: (t) => stelle(autoBei(t), 0.8), offen: 48 },
   ] },
 ], (t) => ({ figur: { ...autoBei(t), gier: 0, haltung: t > 4.7 ? 'winkt' : 'faehrt', tempo: 6 }, flitzer: autoBei(t), wagen: aufWeg(AUTO.nachbar, t), teile: {} }), [
-  { um: 0.2, ort: KLAPPE, klang: 'klappe', staerke: 0.9 }, { um: 0.3, ort: KLAPPE, klang: 'auto_springt' }, { um: 0.5, ort: KLAPPE, staub: 0.4 },
+  { um: 0.1, ort: SCHRANKE, klang: 'auto_springt' }, { um: 0.35, ort: SCHRANKE, klang: 'ausgang_offen', staerke: 0.5 }, { um: 0.5, ort: SCHRANKE, staub: 0.4 },
   { um: 1.45, ort: { x: NORDTOR.x, y: 0.4, z: -23 }, klang: 'auto_faehrt' }, { um: 2.2, ort: { x: NORDTOR.x - 9, y: 1, z: SPUR }, klang: 'stein_schabt', hoehe: 1.5 }, { um: 2.5, ort: { x: NORDTOR.x - 4.4, y: 0, z: SPUR }, staub: 0.8, beben: 0.25 },
   { um: 3.85, ort: { x: NORDTOR.x, y: 0.4, z: BORDE[1]! }, klang: 'auto_springt', hoehe: 1.15 }, { um: 5, ort: { x: NORDTOR.x + 1.6, y: 0.4, z: -52 }, klang: 'entkommen' },
 ]);

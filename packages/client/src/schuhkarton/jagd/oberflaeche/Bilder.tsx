@@ -124,6 +124,8 @@ const PANNE: Record<Pannenart, ReactNode> = {
 };
 /** Der Flitzer von der Seite, die Nase rechts. */
 const Cabrio = (): ReactNode => <><path d="M3 38V25l5-3h7l3 8h10l3-7 11 4q4 2 4 6v5Z" fill={senf} /><path d="m29 24-5-8" strokeWidth="4" /><circle cx="13" cy="38" r="6.5" fill={LOCH} /><circle cx="36" cy="38" r="6.5" fill={LOCH} /><path d="M13 38v.1M36 38v.1" stroke={creme} strokeWidth="5" /></>;
+/** Nur der Flitzer: hier geht es mit ihm hinaus. */
+export const Autobild = (): ReactNode => <Bild><g transform="translate(0 -6)"><Cabrio /></g></Bild>;
 /** Womit man sabotiert: das Aufziehauto, die Dominosteine, die Laserpistole, der Fernseher, der Motor. Dazu das Dach der Garage, der Flitzer und die Gießkanne. */
 const STREICH: Partial<Record<Bildart, ReactNode>> = {
   auto: <><path d="M9 22V11M3 6h12v5H3Z" fill={senf} /><path d="M3 34v-9l9-3 5-9h14l7 9 7 2v10Z" fill={terrakotta} /><path d="M19 22l2-5h7l4 5Z" fill={GLAS} /><circle cx="14" cy="36" r="6.5" fill={LOCH} /><circle cx="35" cy="36" r="6.5" fill={LOCH} /></>,

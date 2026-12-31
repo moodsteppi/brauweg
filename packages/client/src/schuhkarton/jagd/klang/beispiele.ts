@@ -86,6 +86,7 @@ const BEISPIELE: { readonly [A in EreignisInhalt['art']]: readonly Extract<Ereig
   flitzerHoch: ([null, 0] as const).map((mensch) => ({ art: 'flitzerHoch', mensch, ...o })),
   flitzerWurf: ([null, 0] as const).map((mensch) => ({ art: 'flitzerWurf', mensch, ...o })),
   flitzerKracht: ([null, 0] as const).map((mensch) => ({ art: 'flitzerKracht', mensch, wucht: 9, ...o })),
+  flitzerHeim: [{ art: 'flitzerHeim', ...o }],
   geworfen: [{ art: 'geworfen', mensch: 0, ...o }],
   geschleudert: [{ art: 'geschleudert', mensch: 0, ...o }],
   panne: SPIELE.map((spiel) => ({ art: 'panne', spiel })),
