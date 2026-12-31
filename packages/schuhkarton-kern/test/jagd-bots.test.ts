@@ -13,6 +13,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { Aktion, Ereignis, Mensch, MenschId, Punkt, Sicht } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, SPIELE, WEG, WURF, lichtWeite } from '../src/jagd/werte.js';
+import { wellenankunft } from '../src/jagd/horchen.js';
 import { zufallAus } from '../src/zufall.js';
 import { botsVon, lausche, mit, mitschrift } from './jagd-bots-hilfe.js';
 import { IM_KARTON, handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
@@ -32,8 +33,8 @@ function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
 
 test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder eines Regelteils', () => {
   // Die Spiele, tun, krach, horchen, fensterplatz, das Bad und die Blätter der Liane rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht, wann die Welle da ist ob oben ein Papierflugzeug hängt und wann ein Blatt umkehrt.
-  // gruen und biosphaere sind wie grund nur Landkarte: wo Gras, Busch, Heckengang und Terrarium liegen, nicht wer darin ist.
-  const erlaubt = /^(\.\/(gemeinsam|werte|wesen|knacker|knacker-mehr|waffen|wasser|flieger|blatthand)|\.\.\/(\.\.\/zufall|typen|werte|arena|deckung|grund|gruen|tunnel|rohre|stadt|stadtnetz|karton|bewegung|fensterplatz|horchen|krach|tun|fliegerlage|fliegerplatz|badezimmer|badmoebel|biosphaere|wanne|blattsprung|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter|waffen\/[a-z]+)))\.js$/;
+  // gruen, biosphaere und wildgarten sind wie grund nur Landkarte: wo Gras, Busch, Heckengang, Terrarium und Baum liegen, nicht wer darin ist.
+  const erlaubt = /^(\.\/(gemeinsam|werte|wesen|knacker|knacker-mehr|waffen|wasser|flieger|blatthand)|\.\.\/(\.\.\/zufall|typen|werte|arena|deckung|grund|gruen|tunnel|rohre|stadt|stadtnetz|karton|bewegung|fensterplatz|horchen|krach|tun|fliegerlage|fliegerplatz|badezimmer|badmoebel|wildgarten|wildflaechen|biosphaere|wanne|blattsprung|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter|waffen\/[a-z]+)))\.js$/;
   for (const datei of ['mensch', 'alien', 'knacker', 'knacker-mehr', 'flieger', 'blatthand', 'gemeinsam', 'waffen', 'werte', 'wesen']) {
     const text = readFileSync(new URL(`../../src/jagd/bots/${datei}.ts`, import.meta.url), 'utf8');
     for (const [, woher] of text.matchAll(/from '([^']+)'/g)) assert.match(woher!, erlaubt, `${datei}.ts`);
@@ -124,7 +125,7 @@ test('nach der Rückkehr fängt es von vorn an: dort, wo es repariert hat, und w
   }
 });
 
-test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach gut einer Minute in fast jeder Ecke der vier Zimmer', () => {
+test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach gut anderthalb Minuten in fast jeder Ecke der vier Zimmer', () => {
   const punkte: Punkt[] = [];
   for (let x = INNEN.x0 + 1; x < INNEN.x1; x += 2) for (let z = INNEN.z0 + 1; z < INNEN.z1; z += 2) punkte.push({ x, z });
   let gehoben = 0, geschaut = 0;
@@ -135,7 +136,8 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach gu
     let nachgesehen = 0;
     // Seit es die Garage gibt, ist es davon eine Weile dort. In einer Minute allein kam es je nach Weg auf 0,67 bis 0,88 der vier Zimmer.
     // Mit dem Bad dazu sind es nach 75 Sekunden 0,68 bis 0,85, nach 90 dann 0,84 bis 0,89.
-    for (let da = 0; da < 90;) {
+    // Mit dem Wildgarten, in dem es davon 5 bis 31 Sekunden ist: nach 90 Sekunden 0,65 bis 0,89, nach 105 dann 0,80 bis 0,90.
+    for (let da = 0; da < 105;) {
       // Es geht nur ums Suchen: Kaputt ist hier nie etwas.
       r.welt.pannen = [];
       unterDemBoden(r, f);
@@ -360,19 +362,22 @@ test('sitzt er am Schloss und die Schallwelle kommt, lässt er meistens los, ein
     const fern = (): Punkt => ({ x: f.x < 34 ? 64 : 4, z: f.z < 20 ? 40 : 4 });
     for (let i = 0; i < 60 / DT && f.zustand !== 'knackt'; i++) { handUeber(r, fern()); r.welt.alien.horchPause = 9; r.schritt(); }
     // Hat er unterwegs den Motor angeworfen, hört das Alien gerade gar nichts.
-    if (f.zustand !== 'knackt' || stoert(r.welt, 'taub')) continue;
+    // Und geht mitten in der Welle das Terrarium auf, läuft er mit der Kreatur davon: Es geht hier um Schlösser.
+    if (f.zustand !== 'knackt' || f.tutAn?.art === 'terrarium' || stoert(r.welt, 'taub')) continue;
     const ort = { x: f.x, z: f.z }, ab = r.letztesEreignis;
     r.welt.alien.horchPause = 0;
     assert.ok(r.handeln(0, { art: 'horchen' }));
     let liess = false;
-    while (r.welt.alien.horcht) { r.schritt(); liess ||= f.zustand !== 'knackt'; assert.ok(weit(f, ort) < 0.5, 'er bleibt in Reichweite'); }
+    // Bis sie eine Sekunde an ihm vorbei ist. Danach läuft sie noch bis ans Ende vom Wildgarten, und so lange darf er längst fertig und woanders sein.
+    const vorbei = wellenankunft(r.welt.alien.horcht!, ort) + 1;
+    while (r.welt.zeit < vorbei) { r.schritt(); liess ||= f.zustand !== 'knackt'; assert.ok(weit(f, ort) < 0.5, 'er bleibt in Reichweite'); }
     const gehoert = r.sichtFuer(0, ab).ereignisse.some((e) => e.art === 'echo');
     runden++;
     if (!gehoert) { assert.ok(liess); still++; }
     for (let i = 0; i < 2 / DT && f.zustand !== 'knackt'; i++) r.schritt();
     assert.equal(f.zustand, 'knackt', 'weiter geht es');
   }
-  assert.ok(runden >= 5 && still >= runden - 2, `${still} von ${runden}`);
+  assert.ok(runden >= 4 && still >= runden - 2, `${still} von ${runden}`);
 });
 
 test('aus dem Schuhkarton klettern sie von selbst heraus, gleich welcher Weg es ist, und brauchen dafür so lange wie ein geübter Mensch', () => {
