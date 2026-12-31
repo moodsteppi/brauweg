@@ -22,6 +22,7 @@ import { FLIEGERKLAENGE, FLIEGERNAMEN } from './fliegerklaenge';
 import { KRACHKLAENGE, KRACHNAMEN } from './krachklaenge';
 import { KREATURKLAENGE, KREATURNAMEN } from './kreaturklaenge';
 import { SCHRITTE, SCHRITTNAMEN } from './schritte';
+import { WILDKLAENGE, WILDNAMEN } from './wildklaenge';
 
 export const KLANGNAMEN = [
   'dielen', 'klappe', 'gitter', 'broeckeln', 'seil', 'rohr_rutscht', 'rolle_rutscht', 'pappe_schlupf',
@@ -38,7 +39,7 @@ export const KLANGNAMEN = [
   'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
-  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN,
+  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN, ...WILDNAMEN,
 ] as const;
 export type Klangname = (typeof KLANGNAMEN)[number];
 
@@ -87,7 +88,7 @@ const FAELLT_ZU = 0.26;
 // ---------------------------------------------------------------- Klänge
 
 export const KLAENGE: Record<Klangname, Klang> = {
-  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...KREATURKLAENGE, ...FILMKLAENGE, ...BADKLAENGE, ...FLIEGERKLAENGE,
+  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...KREATURKLAENGE, ...FILMKLAENGE, ...BADKLAENGE, ...FLIEGERKLAENGE, ...WILDKLAENGE,
   // ------------------------------------------------------------ Durch das Haus
   dielen: {
     stufe: 'mittel', wichtig: 2, pause: 0.6,

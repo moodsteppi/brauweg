@@ -82,7 +82,7 @@ export function baueSchneise(k: Bastler, neu: (name: string) => Bone, fein: bool
     PUNKTE.forEach(([x, y], i) => {
       if (y < 0.06 || i % 2) return;
       const [a, b] = PUNKTE[(i + 2) % PUNKTE.length]!, w = Math.atan2(b - y, a - x);
-      for (const tief of [-0.02, DICK + 0.02]) { const s = tief > 0 ? 1 : -1; k.bei(lage((x + a) / 2, (y + b) / 2, tief, 0, 0, w), () => { const form: P2[] = [[-0.24, -0.09 - z() * 0.09], [0, -0.05], [0.24, -0.1 - z() * 0.08], [0.22, 0.05], [-0.22, 0.05]]; k.blatt(form, papp(KOHLE, 0.8), [], s * 0.01, s < 0); }); if (i % 6 === 0) k.bei(lage(x, y, tief + s * 0.04), () => { k.kugel(0.05 + z() * 0.035, 6, glueht('#ff8a3c', [0.7, 1])); k.fleck(FLECK.schein, 0.26, 0.26, '#ff8a3c', 0.5, 0.7); }); }
+      for (const tief of [-0.02, DICK + 0.02]) { const s = tief > 0 ? 1 : -1; k.bei(lage((x + a) / 2, (y + b) / 2, tief, 0, 0, w), () => { const form: P2[] = [[-0.24, -0.09 - z() * 0.09], [0, -0.05], [0.24, -0.1 - z() * 0.08], [0.22, 0.05], [-0.22, 0.05]]; k.blatt(form, papp(KOHLE, 0.8), [], s * (0.01 + (i % 8) * 0.008), s < 0); }); if (i % 6 === 0) k.bei(lage(x, y, tief + s * 0.1), () => { k.kugel(0.05 + z() * 0.035, 6, glueht('#ff8a3c', [0.7, 1])); k.fleck(FLECK.schein, 0.26, 0.26, '#ff8a3c', 0.5, 0.7); }); }
     });
     for (const [x, tief, l] of [[-0.9, 0.5, 0.3], [0.2, 0.9, 0.42], [0.8, 0.3, 0.26], [-0.2, 0.2, 0.34]] as const) k.bei(amBoden(x, 0.03, tief), () => k.blatt(kreis(l, 9).map(([a, b], i): P2 => [a * (i % 2 ? 0.8 : 1), b * 0.6]), { farbe: '#4a3d38', muster: 'stift' }));
     for (const x of [-0.85, 0.75]) k.bei(lage(x, 1.5, DICK / 2), () => k.fleck(FLECK.dampf, 0.42, 1.2, '#8b8580', 0.45, 0.4));

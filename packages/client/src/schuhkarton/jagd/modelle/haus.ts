@@ -46,7 +46,7 @@ import { zimmerspuren } from './wandspuren';
 import { Umgebung } from './umgebung';
 import { baueWildgarten, type Wildgartenmodell } from './wildgarten';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
-import { Wildfluchten, type Dammbild } from './wildgarten/fluchtorte';
+import { Wildfluchten, type Dammbild, type Laut } from './wildgarten/fluchtorte';
 
 export { SCHNITT } from './formen';
 export type Ansicht = 'alien' | 'mensch';
@@ -111,8 +111,8 @@ export interface Hausmodell extends Modell {
   himmel: () => number;
   /** Wo das Auto der Nachbarn im Film einer Flucht fährt; `null`: wie immer. Gilt mit dem nächsten `aktualisieren`. */
   nachbar: (ort: Punkt | null) => void;
-  /** Je Bild: wie weit der Damm im Wildgarten ist (`null`: so weit wie sein Ausgang) und wer dort herumläuft; das Eichhörnchen schaut ihm nach. */
-  wildfluchten: (damm: Dammbild | null, fuesse: readonly Punkt3[]) => void;
+  /** Je Bild: wie weit der Damm im Wildgarten ist (`null`: so weit wie sein Ausgang) und wer dort herumläuft; das Eichhörnchen schaut ihm nach. Liefert, was sich dort seit dem letzten Mal hören ließ. */
+  wildfluchten: (damm: Dammbild | null, fuesse: readonly Punkt3[]) => Laut[];
   /** Neue Runde: Der nächste Stand steht sofort da, nichts fällt oder klappt erst noch auf. */
   neu: () => void;
 }
@@ -248,7 +248,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       stelleWaende();
     },
     durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); },
-    wildfluchten(damm, fuesse) { wild.setzeDamm(damm); wild.schaue(fuesse); },
+    wildfluchten(damm, fuesse) { wild.setzeDamm(damm); wild.schaue(fuesse); return wild.hole(); },
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     dellen: dellen.stelle,

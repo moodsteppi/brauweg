@@ -11,6 +11,7 @@ import type { Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-
 import { DAMM, EICHHORNAST, MAEHER, SCHNEISE, STEG, WILDFLUCHTEN, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { amBoden, Bastler, FARBE, klemme, lage, mische, wuerfel, type Anstrich, type Fertig, type Guete, type P2, type Stoffsatz } from '../../../modelle/stil-haus';
+import type { Wildklangname } from '../../klang/wildklaenge';
 import { HAUSFARBEN, HOLZ, kreis } from '../formen';
 import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { fluchtmann, tafelrahmen, werkzeugtafel } from '../schilder';
@@ -44,6 +45,8 @@ const KASTEN: Record<Fluchtort, Box3> = {
 /** Was die Regeln über den Damm sagen, schon als Zahlen fürs Bild. */
 export interface Dammbild { /** 0 zu, 1 ganz offen. */ weit: number; /** Der Zeiger auf dem Manometer. */ druck: number; gruen: { von: number; bis: number }; /** Jetzt gäbe die Kurbel nach. */ leicht: boolean }
 
+/** Was in diesem Bild zu hören ist. */
+export interface Laut { name: Wildklangname; ort: Punkt3; hoehe?: number }
 interface Weg { zustand: DurchgangSicht['zustand'] | null; drin: boolean; geflickt: boolean; farbe: Ausgangfarbe | null; offen: number; brennt: number; flick: number }
 const LEER = new Matrix4().makeScale(0, 0, 0);
 
@@ -64,6 +67,9 @@ export class Wildfluchten {
   private readonly teile: Record<Fluchtort, readonly Bone[]>;
   private readonly da: Record<Fluchtort, boolean> = { eichhorn: true, maeher: true, papierboot: true };
   private uhr = 0;
+  private readonly laute: Laut[] = [];
+  /** Erst ab dann meldet sich das Eichhörnchen wieder, und der Mäher tuckert weiter. */
+  private still = { eichhorn: 0, maeher: 0 };
   private dammbild: Dammbild | null = null;
   /** Wie weit der Schieber zu sehen ist: Er kommt ruckweise nach. `kracht`: Eben sprang die Kurbel zurück, 1 bis 0. */
   private schieber = { weit: 0, kracht: 0 };
@@ -77,7 +83,7 @@ export class Wildfluchten {
     this.tor = neu('kobel')('tor'); this.harz = neu('kobel')('harz'); this.boot = neu('boot')('rumpf'); this.leine = neu('boot')('leine');
     this.eich = baueEichhorn(k, neu('eichhorn'), n); this.maeher = baueMaeher(k, neu('maeher'), n); this.schneise = baueSchneise(k, neu('schneise'), fein); this.damm = baueDamm(k, neu('damm'), fein); this.biber = baueBiber(k, neu('biber'), n);
     k.an(this.fest.eichhorn, () => this.baueKobel(n)); k.an(this.tor, () => k.stueck(() => baueTor(k))); k.an(this.harz, () => baueHarz(k, n));
-    k.an(this.fest.papierboot, () => k.stueck(() => baueSteg(k))); k.an(this.boot, () => k.stueck(() => bauePapierboot(k, fein))); k.an(this.leine, () => k.schlauch(Array.from({ length: 7 }, (_, i) => { const u = i / 6; return [u, -0.35 * 4 * u * (1 - u), 0] as const; }), 0.035, 5, papp('#e0c48c', 0.9)));
+    k.an(this.fest.papierboot, () => k.stueck(() => baueLaterne(k))); k.an(this.boot, () => k.stueck(() => bauePapierboot(k, fein))); k.an(this.leine, () => k.schlauch(Array.from({ length: 7 }, (_, i) => { const u = i / 6; return [u, -0.35 * 4 * u * (1 - u), 0] as const; }), 0.035, 5, papp('#e0c48c', 0.9)));
     // Schlösser: am Törchen, quer über dem Zellenfach und am Bock vor der Welle.
     this.reihen = {
       eichhorn: new Schlossreihe(k, 'wild-eichhorn', TORLAGE.clone().multiply(lage(0, -0.12, 0.3)), RIEGEL, 0.34, 0.9),
@@ -117,9 +123,11 @@ export class Wildfluchten {
   setzeDamm(b: Dammbild | null): void {
     if (b && this.dammbild === null) this.schieber.weit = b.weit;
     // Ein Zahn zurück heißt: zu früh gerissen. Fällt er ganz, war es eine Waffe oder jemand ging weg.
-    else if (b && this.dammbild && b.weit > 0 && b.weit < this.dammbild.weit) this.schieber.kracht = 1;
+    else if (b && this.dammbild && b.weit > 0 && b.weit < this.dammbild.weit) { this.schieber.kracht = 1; this.laute.push({ name: 'kurbel_springt', ort: KLINGT.kurbel }); } else if (b && this.dammbild && b.weit > this.dammbild.weit) this.laute.push(b.weit >= 1 ? { name: 'damm_schwall', ort: KLINGT.damm } : { name: 'kurbel_ratscht', ort: KLINGT.kurbel, hoehe: 1 + 0.12 * b.weit });
     this.dammbild = b;
   }
+  /** Holt ab, was seit dem letzten Mal zu hören war. */
+  hole(): Laut[] { return this.laute.splice(0); }
   /** Wen das Eichhörnchen gerade sehen kann. */
   schaue(fuesse: readonly Punkt3[]): void { this.fuesse = fuesse; }
 
@@ -127,7 +135,7 @@ export class Wildfluchten {
     this.uhr += dt;
     for (const o of ORTE) {
       const w = this.wege[o], auf = w.zustand === 'offen' ? 1 : 0, geh = (v: number, ziel: number, dauer: number): number => (Math.abs(ziel - v) <= dt / dauer ? ziel : v + (Math.sign(ziel - v) * dt) / dauer);
-      if (o === 'maeher') { w.brennt = auf ? geh(w.brennt, 1, DAUER.brennt) : 0; w.offen = auf ? (w.brennt >= 1 ? geh(w.offen, 1, DAUER.kippt) : w.offen) : w.geflickt ? 1 : 0; } else w.offen = geh(w.offen, auf, o === 'eichhorn' ? DAUER.tor : DAUER.schieber);
+      if (o === 'maeher') { if (auf && w.brennt === 0) this.laute.push({ name: 'laser_brennt', ort: KLINGT.schneise }); const war = w.brennt; w.brennt = auf ? geh(w.brennt, 1, DAUER.brennt) : 0; if (war < 1 && w.brennt === 1) this.laute.push({ name: 'hecke_faellt', ort: KLINGT.schneise }); w.offen = auf ? (w.brennt >= 1 ? geh(w.offen, 1, DAUER.kippt) : w.offen) : w.geflickt ? 1 : 0; } else w.offen = geh(w.offen, auf, o === 'eichhorn' ? DAUER.tor : DAUER.schieber);
       w.flick = w.geflickt ? geh(w.flick, 1, o === 'maeher' ? DAUER.dornen : DAUER.flickt) : 0;
       this.reihen[o].aktualisieren(dt);
     }
@@ -138,6 +146,9 @@ export class Wildfluchten {
     let ziel = Math.sin(this.uhr * 0.6) * 0.5;
     if (naechster && naechster.weit < SCHAUT) { const roh = Math.atan2(naechster.p.x - wo.x, naechster.p.z - wo.z) - EICHGIER; ziel = klemme(Math.atan2(Math.sin(roh), Math.cos(roh)), -1.15, 1.15); }
     this.blick += (ziel - this.blick) * Math.min(1, dt * 5); this.nah += ((naechster && naechster.weit < WITTERT ? 1 : 0) - this.nah) * Math.min(1, dt * 4);
+    const { eichhorn, maeher } = this.wege, hoert = (p: Punkt3, weit: number): boolean => this.fuesse.some((f) => Math.hypot(f.x - p.x, f.z - p.z) + Math.abs(f.y - p.y) < weit);
+    if (!eichhorn.geflickt && this.uhr >= this.still.eichhorn && this.nah > 0.5) { const nagt = eichhorn.drin && eichhorn.zustand !== 'offen'; this.laute.push({ name: nagt ? 'eichhorn_nagt' : 'eichhorn_keckert', ort: EICHPLATZ, hoehe: eichhorn.zustand === 'offen' ? 1.12 : 1 }); this.still.eichhorn = this.uhr + (nagt ? 1.6 : 6); }
+    if (maeher.zustand === 'offen' && this.uhr >= this.still.maeher && hoert(KLINGT.maeher, 13)) { this.laute.push({ name: 'maeher_tuckert', ort: KLINGT.maeher }); this.still.maeher = this.uhr + 1.08; }
     this.stelle();
   }
   /** Für den Fluss und die Hecke (index.ts): wie weit der Damm offen ist, und ob statt der Hecke hier das Stück mit dem Loch steht. */
@@ -175,7 +186,7 @@ export class Wildfluchten {
     const zieht = p.geflickt ? 0 : strom, bx = STEG.x - STEG.b / 2 - 1.05, bz = STEG.z + 0.2 + 0.35 * zieht;
     this.boot.matrix.copy(lage(bx + 0.05 * Math.sin(t * 0.9), 0.34 + 0.05 * Math.sin(t * 1.9) * (1 + zieht), bz, 0.12 * Math.sin(t * 0.7) + 0.1 * zieht, 0.03 * Math.sin(t * 1.6), 0.06 * Math.sin(t * 1.3 + 1) * (1 + zieht)));
     // Von ihrem Pfahl bis an den Rand vom Boot; zerrt der Strom, wird sie straff.
-    const von = { x: STEG.x - STEG.b / 2 + 0.12, y: 0.86, z: STEG.z - STEG.t / 2 + 0.12 }, hin = { x: bx + 0.66, y: 0.88, z: bz - 0.5 }, dx = hin.x - von.x, dy = hin.y - von.y, dz = hin.z - von.z;
+    const von = { x: STEG.x - STEG.b / 2 + 0.02, y: 0.8, z: STEG.z - STEG.t / 2 - 0.03 }, hin = { x: bx + 0.66, y: 0.88, z: bz - 0.5 }, dx = hin.x - von.x, dy = hin.y - von.y, dz = hin.z - von.z;
     this.leine.matrix.copy(lage(von.x, von.y, von.z, Math.atan2(-dz, dx), 0, Math.atan2(dy, Math.hypot(dx, dz)))).multiply(new Matrix4().makeScale(Math.hypot(dx, dy, dz), mische(1, 0.1, zieht), 1));
   }
 
@@ -193,7 +204,7 @@ export class Wildfluchten {
       for (const [i, farbe] of HAUSFARBEN.entries()) k.an(this.farben[o][i]!, () => {
         fluchtmann(k, s.x, s.y, s.z, s.dreh, 1.3, farbe); tafelrahmen(k, q.x, q.y, q.z, s.dreh, farbe);
         // Auf dem Ast ist nur für einen schmalen Ring Platz.
-        const r = s.boden ? 1.1 : 0.62; k.bei(amBoden(s.ring.x, s.ring.y + 0.05, s.ring.z), () => k.blatt(kreis(r, 24), { farbe, muster: 'stift', linie: 1.6, licht: [0.3, 0.5] }, [kreis(r * 0.74, 20)]));
+        const r = s.boden ? 1.1 : 0.62; k.bei(amBoden(s.ring.x, s.ring.y + 0.075, s.ring.z), () => k.blatt(kreis(r, 24), { farbe, muster: 'stift', linie: 1.6, licht: [0.3, 0.5] }, [kreis(r * 0.74, 20)]));
       });
     }
   }
@@ -222,6 +233,8 @@ const TORLAGE = lage(KOBELTOR.x, KOBELTOR.y, KOBELTOR.z, KOBELTOR.gier + Math.PI
 /** Hier sitzt es, ein Stück vor dem Kobel, und schaut den Ast entlang zum Stamm. */
 const EICHPLATZ: Punkt3 = { x: EICHHORNAST.bis.x - ASTRICHTUNG.x * 0.35, y: EICHHORNAST.bis.y, z: EICHHORNAST.bis.z - ASTRICHTUNG.z * 0.35 + 0.1 }, EICHGIER = Math.atan2(-ASTRICHTUNG.x, -ASTRICHTUNG.z);
 
+const KLINGT = { kurbel: { x: DAMM.kurbel.x, y: 1, z: DAMM.kurbel.z }, damm: { x: DAMM.x, y: 0.8, z: DAMM.z }, schneise: { x: SCHNEISE.x, y: 1.5, z: SCHNEISE.z }, maeher: { x: MAEHER.x, y: 0.9, z: MAEHER.z } } as const;
+
 function baueTor(k: Bastler): void {
   const r = KOBEL.tor;
   k.bei(lage(0, 0, 0.07), () => { k.platte(kreis(r, 18), 0.09, { farbe: '#d14a3a', muster: 'dielen', linie: 1.6 }, papp('#a3352a', 1.3), papp('#a3352a', 1)); const s = r * 0.42; k.blatt([[0, -0.1], [-s * 0.72, s * 0.5], [-s * 0.6, s * 0.9], [-s * 0.26, s * 0.94], [0, s * 0.62], [s * 0.26, s * 0.94], [s * 0.6, s * 0.9], [s * 0.72, s * 0.5]], papp('#33241f', 1.2), [], 0.01); k.bei(lage(r * 0.68, 0.02, 0.05), () => k.kugel(0.055, 7, papp('#f0c04a', 1))); });
@@ -234,10 +247,7 @@ function baueHarz(k: Bastler, n: number): void {
     for (const [dx, l] of [[-0.1, 0.34], [0.08, 0.22]] as const) k.bei(lage(x + dx, y - 0.12, 0.22), () => k.drehkoerper([[0, -l - 0.05], [0.055, -l], [0.035, -l * 0.4], [0.05, 0]], 7, a, 0));
   }
 }
-/** Der Steg: Bohlen auf vier Pfählen, an einem hängt eine Laterne. */
-function baueSteg(k: Bastler): void {
-  const { x, z, b, t, y } = STEG, n = 5, w = wuerfel(91);
-  for (let i = 0; i < n; i++) k.bei(lage(x - b / 2 + ((i + 0.5) * b) / n, y - 0.09, z + (w() - 0.5) * 0.1, (w() - 0.5) * 0.05), () => k.quader(b / n - 0.04, 0.09, t + w() * 0.2, { farbe: ['#b98a55', '#c79a64', '#a87b4e'][i % 3]!, muster: 'dielen', linie: 1.3, quer: true }));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.bei(lage(x + sx * (b / 2 - 0.12), -0.3, z + sz * (t / 2 - 0.12)), () => { const hoch = sx < 0 && sz < 0 ? 1.3 : sx < 0 ? 1.0 : 0.58; k.drehkoerper([[0.1, 0], [0.095, hoch], [0, hoch + 0.05]], 7, { farbe: '#8d6748', muster: 'dielen', linie: 1.3 }); if (sx < 0 && sz < 0) for (const h of [1.1, 1.17]) k.bei(lage(0, h, 0), () => k.drehkoerper([[0.1, 0], [0.135, 0.03], [0.1, 0.06]], 7, papp('#e0c48c', 0.9))); });
-  k.bei(lage(x + b / 2 - 0.12, 0.28, z - t / 2 + 0.12), () => { k.schlauch([[0, 0, 0], [0, 1.3, 0], [-0.1, 1.46, 0], [-0.3, 1.44, 0]], 0.04, 6, papp('#5f6d71', 1.1)); k.bei(lage(-0.3, 1.08, 0), () => { k.drehkoerper([[0.1, 0], [0.12, 0.03], [0.12, 0.26], [0.05, 0.34], [0, 0.35]], 8, { farbe: FARBE.lampe, linie: 1.3, licht: [0.55, 0.95] }); }); });
+/** Den Steg selbst baut der Garten (uferzeug.ts); hier kommt die Laterne für die Nachtfahrt dazu. */
+function baueLaterne(k: Bastler): void {
+  k.bei(lage(STEG.x + STEG.b / 2 - 0.16, STEG.y - 0.03, STEG.z - STEG.t / 2 + 0.2), () => { k.schlauch([[0, 0, 0], [0, 1.26, 0], [-0.1, 1.42, 0], [-0.3, 1.4, 0]], 0.04, 6, papp('#5f6d71', 1.1)); k.bei(lage(-0.3, 1.04, 0), () => k.drehkoerper([[0.1, 0], [0.12, 0.03], [0.12, 0.26], [0.05, 0.34], [0, 0.35]], 8, { farbe: FARBE.lampe, linie: 1.3, licht: [0.55, 0.95] })); });
 }
