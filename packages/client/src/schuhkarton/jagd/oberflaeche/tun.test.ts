@@ -223,12 +223,21 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
 /** So weit kann die Sicht danebenliegen: Sie rundet die Figur auf Millimeter. */
 const RUNDUNG = [0, -0.002, 0.002];
 
-it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
+/**
+ * Eine Prüfung je Runde, und alle paar Takte kommt der Prozess zu Wort: Vitest wartet höchstens 60 Sekunden auf eine Meldung.
+ * Am Stück rechneten die vier Runden in der CI 139 Sekunden (31.12.2026), über diese Frist und über die der Prüfung.
+ */
+const RUNDEN = [[1, 301], [2, 302], [3, 303], [3, 304]] as const;
+const durchatmen = (): Promise<void> => new Promise((weiter) => { setTimeout(weiter, 0); });
+
+describe('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
   const gesehen = new Map<string, number>();
-  let gerundet = 0, versuche = 0;
-  for (const [menschen, startwert] of [[1, 301], [2, 302], [3, 303], [3, 304]] as const) {
+  let gerundet = 0, versuche = 0, gespielt = 0;
+
+  it.each(RUNDEN)('%i Menschen, Startwert %i', async (menschen, startwert) => {
     const r = neueRunde(menschen, startwert, true), zufall = zufallAus(startwert);
     for (r.schritt(); !r.vorbei; r.schritt()) {
+      if (r.welt.takt % 200 === 0) await durchatmen();
       const f = r.welt.menschen[Math.floor(zufall() * menschen)]!;
       if (zufall() > 0.06 || f.ort !== 'haus') continue;
       // Der Computergegner lässt für diesen einen Druck los und spielt danach weiter.
@@ -263,7 +272,12 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
       }
       r.setzeBot(f.sitz, true);
     }
-  }
-  expect(gesehen.size, `nur ${[...gesehen.keys()].join(', ')} kamen vor`).toBeGreaterThanOrEqual(6);
-  expect(gerundet, `${gerundet} von ${versuche} hingen an der Rundung`).toBeLessThanOrEqual(versuche / 100);
-}, 120_000);
+    gespielt++;
+  }, 120_000);
+
+  it('über alle Runden kommen genug verschiedene Knöpfe vor, und kaum einer hängt an der Rundung', () => {
+    expect(gespielt, 'zählt nur, wenn alle Runden vorher durchgelaufen sind').toBe(RUNDEN.length);
+    expect(gesehen.size, `nur ${[...gesehen.keys()].join(', ')} kamen vor`).toBeGreaterThanOrEqual(6);
+    expect(gerundet, `${gerundet} von ${versuche} hingen an der Rundung`).toBeLessThanOrEqual(versuche / 100);
+  });
+});
