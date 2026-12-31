@@ -38,7 +38,7 @@ import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from './rohre.js';
 import { FENSTERBANK, FENSTERSACHEN, RANKE, rankeFlaeche } from './fensterplatz.js';
 import { FUNDPLATZ, POSTPLAETZE } from './briefschlitz.js';
 import { AUFZUG, STADTEINGANG, aufStadtgrund, imStadt, stadtDavor, stadtDrin, stadtOrt } from './stadt.js';
-import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Punkt, Punkt3, Raum, Rechteck, SpielArt, StadtwegArt, WerkzeugArt } from './typen.js';
+import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, StadtwegArt, WaffenArt, WerkzeugArt } from './typen.js';
 import { DURCHGANG, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
@@ -472,6 +472,9 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kabel: { x: 47.2, z: 5.0 }, kessel: { x: 61.0, z: 32.6 }, suppe: { x: 61.0, z: 39.4 }, socken: { x: 17.6, z: 8.6 }, fliege: { x: 28.4, z: 28.2 },
   rohr: { x: 61.0, z: 36.0 }, muell: { x: 46.2, z: 27.4 }, katze: { x: 30.0, z: 16.4 }, teller: { x: 22.4, z: 27.0 }, buecher: { x: 40.4, z: 6.4 }, lampe: { x: 61.0, z: 11.4 },
   schalter: { x: 31.0, z: 4.2 }, fernseher: { x: 12.4, z: 40.0 }, motor: { x: 52.7, z: 51.1 }, wanne: { x: 9.4, z: 55.8 },
+  // Mit der Waffe steht es vor dem Ausgang, den sie zumacht (WAFFE_FUER). Den gegrabenen Gang sieht es nur draußen: Dort liegt das Loch im Gras.
+  magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 26.4 }, nagler: { x: 6.8, z: 19.0 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: { x: 62.4, z: 44.2 },
+  schwerkraft: { x: 74.4, z: 35.8 }, harpune: { x: 27.6, z: 55.9 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
@@ -500,7 +503,7 @@ export const DOMINO = 1, FERNSEHER = 3, MOTOR = 4, WASSERHAHN = 5, HEIZREGLER = 
 /** Hier schlägt der große Dominostein auf: Von dort hört ihn das Alien. */
 export const DOMINOKNALL: Punkt = { x: MASCHINEN.domino.x, z: 24.6 };
 /** Wo man für jede steht und wohin man dabei schaut (Bogenmaß wie Lauffigur.winkel): hinter dem Schlüssel des Autos, hinter dem ersten Stein, neben dem Abzug, vor dem Knopf auf der Fernsehbank. */
-export const STREICHE: readonly (Punkt3 & { nr: number; spiel: SpielArt | null; winkel: number })[] = [
+export const STREICHE: readonly (Punkt3 & { nr: number; spiel: Pannenart | null; winkel: number })[] = [
   { nr: 0, spiel: 'schalter', x: MASCHINEN.auto.x, y: 0, z: 11.56, winkel: Math.PI }, { nr: DOMINO, spiel: null, x: MASCHINEN.domino.x, y: 0, z: 30.06, winkel: Math.PI },
   { nr: 2, spiel: 'rohr', x: 41.4, y: 0, z: 36.66, winkel: Math.PI / 2 },
   { nr: FERNSEHER, spiel: 'fernseher', x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y, z: 42.72, winkel: 0 },
@@ -712,6 +715,8 @@ const imZimmer = (f: Rechteck, luft: number): boolean => [INNEN, GARAGE, BAD].so
 const GASSE = 2 * MENSCH.radius + 0.1;
 /** So weit bleibt jedes Ende eines Durchgangs frei. */
 const VORPLATZ = 0.9;
+/** Und so weit der Platz einer Waffe: Sie soll nur nicht unter etwas verschwinden. */
+const WAFFENRAND = 0.5;
 
 /**
  * Passt dieses Ding hierher? Nicht auf Festes, nicht in den Schuhkarton, nicht auf ein anderes Ding, nicht vor einen Durchgang, und nicht so dicht an eine Wand, dass
@@ -724,6 +729,7 @@ export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], l
   if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft)) return false;
   if (FEST.some((k) => !BOEDEN.has(k) && unterkante(k) < m.h && zuNah(f, k, luft)) || zuNah(f, AUTOSTRECKE, 0)) return false;
   if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt' || d.lage === 'fehlt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
+  if (WAFFENLAGEN.some((e) => zuNah(f, e, WAFFENRAND))) return false;
   if (FREIHALTEN.some((e) => !(aufLoch && Math.hypot(e.x - ort.x, e.z - ort.z) < EPS) && zuNah(f, { x: e.x, z: e.z, b: 0, t: 0 }, aufLoch ? 0 : VORPLATZ))) return false;
   return !leute.some((p) => zuNah(f, { x: p.x, z: p.z, b: 2 * MENSCH.radius, t: 2 * MENSCH.radius }, 0));
 }
@@ -829,6 +835,19 @@ export const STADTGAENGE: Readonly<Record<StadtwegArt, Durchgang>> = { stadtloch
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
   klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel', grabung: 'schaufel', toilette: 'klobuerste',
 };
+/** Womit das Alien ihn wieder zumacht. Für einen Ausgang, der hier fehlt, gibt es nichts: Der bleibt offen. */
+export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
+  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune',
+};
+/**
+ * Hier liegt sie, wenn ihr Ausgang aufgeht: am anderen Ende des Hauses, so weit weg, wie es darin geht, und nie zwei an derselben Stelle. Das Alien soll einmal quer
+ * hindurchmüssen und noch einmal zurück. Dass es stimmt, rechnet jagd-waffen.test.ts nach.
+ */
+export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
+  magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: { x: 57.0, z: 62.5 }, schweiss: { x: 62.5, z: 15.5 },
+  schaum: { x: 61.0, z: 56.0 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 6.0, z: 13.0 }, schwerkraft: { x: 8.0, z: 19.5 },
+  harpune: { x: 56.5, z: 8.0 },
+};
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage und Bad an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
   // Wohnzimmer
@@ -844,7 +863,8 @@ export const ABLAGEN: readonly Punkt3[] = [
   // Bad: vorn auf dem Waschtisch und zwischen Heizung und Klo
   [7.05, 51.3, 4], [31.4, 57.6],
 ].map(([x, z, y]) => ({ x: x!, y: y ?? 0, z: z! }));
-/** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann und vor den Mauselöchern. */
+const WAFFENLAGEN: readonly Rechteck[] = Object.values(WAFFENPLAETZE).map((p) => ({ ...p, b: 0, t: 0 }));
+/** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann und vor den Mauselöchern. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
 const FREIHALTEN: readonly Punkt[] = [
   ...ABLAGEN,
   { x: DACHPULT.x, z: DACHPULT.z - DACHPULT.t },
@@ -860,6 +880,8 @@ export const FLIEGERWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'flieger'
 export const STEIGWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'steigrohr')!;
 /** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
 export const GRABUNG: Durchgang = AUSGAENGE.find((d) => d.art === 'grabung')!;
+/** Hier sieht das Alien einen Ausgang: innen davor, beim gegrabenen Gang das Loch im Garten. */
+export const ausgangOrt = (nr: number): Punkt3 => (nr === GRABUNG.nr ? { ...GRABLOCH, y: 0 } : DURCHGAENGE[nr]!.a);
 /** `rueck` macht nur im Steigrohr einen Unterschied: Hinunter rutscht man. */
 export const gangDauer = (d: Durchgang, rueck = false): number => (rueck && d.art === 'steigrohr' ? DURCHGANG.rutscht : DURCHGANG.dauer[d.art]);
 /**

@@ -1,7 +1,7 @@
 /** Die Nähte der Spielfläche gegen eine echte Runde: Knöpfe, Geräusche und Kamera kommen an, eine Reparatur öffnet das Minispiel. */
 import { DURCHGAENGE, FLIEGERWEG, GRABUNG, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import type { Aktion, Rolle, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, Rolle, Sicht, Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -167,7 +167,7 @@ describe('Knöpfe', () => {
 
 describe('Das Alien repariert', () => {
   /** Etwas ist kaputt, und die Hand steht davor. */
-  const stehtVor = (spiel: SpielArt): void => { Object.assign(runde.welt.alien.hand, STATIONEN[spiel]); Object.assign(runde.welt.alien.handZiel, STATIONEN[spiel]); runde.welt.pannen = [{ spiel, seit: runde.welt.zeit }]; };
+  const stehtVor = (spiel: Pannenart): void => { Object.assign(runde.welt.alien.hand, STATIONEN[spiel]); Object.assign(runde.welt.alien.handZiel, STATIONEN[spiel]); runde.welt.pannen = [{ spiel, seit: runde.welt.zeit }]; };
   const repariere = (): void => { stehtVor('kabel'); expect(runde.handeln(0, { art: 'reparieren', spiel: 'kabel' })).toBe(true); };
   const buehne = (): Element | null => document.querySelector('.skm-finger');
 

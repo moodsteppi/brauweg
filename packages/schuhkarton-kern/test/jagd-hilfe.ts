@@ -11,7 +11,7 @@ import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
-import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, SpielArt } from '../src/jagd/typen.js';
+import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, Pannenart } from '../src/jagd/typen.js';
 import { zappellaengen } from '../src/jagd/tun.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH, TRAGEN } from '../src/jagd/werte.js';
@@ -68,7 +68,7 @@ export const greife = (r: Runde, { x, z }: Punkt): boolean => r.handeln(r.welt.a
 export const schlage = (r: Runde): boolean => r.handeln(r.welt.alien.sitz, { art: 'schlag' });
 /** Die Hand steht schon still über der Stelle, in Schwebehöhe. */
 /** Stellt es vor das Kaputte und lässt es anfangen. Hinlaufen muss es sonst selbst. */
-export function repariere(r: Runde, spiel: SpielArt): boolean {
+export function repariere(r: Runde, spiel: Pannenart): boolean {
   handUeber(r, STATIONEN[spiel]);
   return r.handeln(r.welt.alien.sitz, { art: 'reparieren', spiel });
 }

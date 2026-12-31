@@ -356,9 +356,11 @@ describe('Das Alien repariert', () => {
 
   it('das Alien hört je Spiel ein eigenes Bett, und auf dem Rückweg verrät die Musik keine Jagd', () => {
     als('alien'); laufe(3, JAGD);
-    for (const spiel of ['kessel', 'fliege', 'suppe', 'kabel', 'socken'] as const) {
-      stelle('geht', spiel); laufe(2, JAGD); expect(klang.stand().stufe).toBe(`bett_${spiel}`);
-      stelle('weg', spiel); laufe(5.3, JAGD); expect(klang.stand().stufe).toBe(`bett_${spiel}`);
+    // Die Waffen teilen sich eines.
+    for (const spiel of ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'netz'] as const) {
+      const bett = `bett_${spiel === 'netz' ? 'waffe' : spiel}`;
+      stelle('geht', spiel); laufe(2, JAGD); expect(klang.stand().stufe).toBe(bett);
+      stelle('weg', spiel); laufe(5.3, JAGD); expect(klang.stand().stufe).toBe(bett);
       stelle('kommt', spiel); laufe(2.5, JAGD); expect(klang.stand().stufe).toBe('ruhig');
       stelle(null); laufe(4, JAGD); expect(klang.stand().stufe).toBe('jagd');
     }

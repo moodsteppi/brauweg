@@ -3,6 +3,7 @@
  * Leitung. Zu sehen ist nur das Werkfeld, aus der Kamera, vor der es im Haus steht; das Haus selbst fehlt, damit die Seite schnell da ist.
  * Mit Haus und Kameraflug: runde.html?rolle=alien&lage=pflicht&spiel=kabel. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
  *   spiel=kessel|fliege|suppe|kabel|socken|rohr|muell|katze|teller|buecher|lampe|schalter   sofort dieses
+ *         |magnet|frost|nagler|schweiss|schaum|netz|pfropfen|schwerkraft|harpune                    ebenso, mit einer Waffe an ihrem Ausgang
  *   ab=geht|weg                              Stufe, in der es losgeht (Voreinstellung geht)
  *   anpfiff=1                                das erste der Runde: Da ist noch nichts kaputt, und es ist schon dort (nicht mit kabel und lampe: Im Dunkeln beginnt keine)
  *   punkte=<n>                               so viele gute Züge sind schon getan; bei den Tellern so viele Sekunden durchgehalten
@@ -19,9 +20,9 @@ import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { passt } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
 import { spielzeit, wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
-import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, STATIONEN, WAFFE_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, Sicht, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { SPIELE, STOERT, TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { SPIELE, STOERT, TAKT, WAFFENSPIELE, istWaffenspiel } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import '@fontsource-variable/nunito';
 import '../../../styles.css';
@@ -40,7 +41,9 @@ const verzug = Math.max(0, Number(wahl.get('verzug')) || 0), guete = wahl.get('g
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = {
   kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe', schalter: 'Schalter', fernseher: 'Fernseher', motor: 'Motor', wanne: 'Wanne',
+  magnet: 'Magnetkanone', frost: 'Froststrahler', nagler: 'Nagler', schweiss: 'Schweißstrahler', schaum: 'Schaumkanone', netz: 'Netzwerfer', pfropfen: 'Pfropfenschießer', schwerkraft: 'Schwerkraftkanone', harpune: 'Pömpelharpune',
 };
+const ALLE: readonly SpielArt[] = [...SPIELE, ...WAFFENSPIELE];
 type Ab = 'geht' | 'weg';
 
 let saat = Number(wahl.get('saat')) || 1;
@@ -50,11 +53,18 @@ function rundeMit(art: SpielArt, ab: Ab): Runde {
     const r = new Runde({ startwert: saat++, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: true }, { rolle: 'mensch', name: 'Mensch', bot: true }] });
     const { alien } = r.welt;
     r.schritt();
-    if (wahl.has('anpfiff') && STOERT[art] !== 'dunkel') { if (alien.pflicht?.spiel !== art) continue; return r; }
+    if (wahl.has('anpfiff') && !istWaffenspiel(art) && STOERT[art] !== 'dunkel') { if (alien.pflicht?.spiel !== art) continue; return r; }
     while (alien.pflicht && !r.vorbei) r.schritt();
-    r.welt.pannen = [{ spiel: art, seit: r.welt.zeit }];
     Object.assign(alien.hand, STATIONEN[art]);
-    if (!r.handeln(0, { art: 'reparieren', spiel: art })) continue;
+    if (istWaffenspiel(art)) {
+      const { nr } = DURCHGAENGE.find((d) => WAFFE_FUER[d.art] === art)!;
+      r.welt.durchgaenge[nr]!.zustand = 'offen'; r.schritt();
+      Object.assign(r.welt.waffen.find((w) => w.art === art)!, { lage: 'hand' }); alien.waffe = { art, seit: r.welt.zeit }; Object.assign(alien.hand, STATIONEN[art]);
+      if (!r.handeln(0, { art: 'zumachen' })) continue;
+    } else {
+      r.welt.pannen = [{ spiel: art, seit: r.welt.zeit }];
+      if (!r.handeln(0, { art: 'reparieren', spiel: art })) continue;
+    }
     while (ab === 'weg' && alien.pflicht?.stufe === 'geht') r.schritt();
     return r;
   }
@@ -186,7 +196,7 @@ function Probe(): ReactNode {
         {!s && (
           <div className="wahl">
             {z && <p><span>{NAMEN[z.spiel]}: {z.sekunden === null ? 'liegen geblieben' : `${z.sekunden.toFixed(1)} s`}, Fehler: {z.fehler}</span></p>}
-            {SPIELE.map((art) => <button key={art} type="button" data-spiel={art} onClick={() => starte(art)}>{NAMEN[art]}</button>)}
+            {ALLE.map((art) => <button key={art} type="button" data-spiel={art} onClick={() => starte(art)}>{NAMEN[art]}</button>)}
           </div>
         )}
         {s && <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} guete={guete} haenge={haenge} tu={tu} />}
@@ -194,7 +204,7 @@ function Probe(): ReactNode {
     </div>
   );
 }
-const erstes = SPIELE.find((a) => a === wahl.get('spiel')), ab = wahl.get('ab') === 'weg' ? 'weg' : 'geht';
+const erstes = ALLE.find((a) => a === wahl.get('spiel')), ab = wahl.get('ab') === 'weg' ? 'weg' : 'geht';
 if (erstes) starte(erstes, ab);
 verbindeGeraete();
 createRoot(document.getElementById('root')!).render(<Probe />);

@@ -17,7 +17,7 @@ import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
 import { STADTWEG } from '../stadtnetz.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
 import { aliensIn } from '../tun.js';
-import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht } from '../typen.js';
+import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht, SpielArt } from '../typen.js';
 import { nahWanne } from '../wanne.js';
 import { WANNE } from '../badezimmer.js';
 import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, TUNNELWERTE, lichtWeite } from '../werte.js';
@@ -349,6 +349,7 @@ export function geradeFrei({ knoten, zellen }: Raster, { fest }: Lage, a: Punkt3
 
 /** Was die Bots von Abschnitt 8a lesen: die Stufe, und nur beim Alien selbst das Minispiel. */
 export interface Pflichtblick {
+  spiel: SpielArt;
   stufe: 'geht' | 'weg' | 'kommt';
   eigen?: { seit: number; nr: number; sperre: number; fertig: boolean; aufgabe: Spielblick | null };
 }

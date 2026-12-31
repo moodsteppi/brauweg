@@ -110,7 +110,13 @@
 .sk .skj-auswege [data-art='karton'] .skj-bild { width: 34px; height: 34px; }
 .skj-auswege [data-art='karton'] i { left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(var(--dreh, 180deg)) translateY(-37px); }
 .skj-auswege [data-davor] b { background: #d5ebc2; box-shadow: 0 0 0 4px #57ad3f; }
+/* Die Waffe zu einem offenen Ausgang, und der Ausgang, zu dem sie gehört, solange das Alien sie trägt: so groß wie eine Panne, aber in seiner Farbe. */
+.skj-auswege :is([data-art='waffe'], [data-ruft]) { z-index: 1; }
+.skj-auswege :is([data-art='waffe'], [data-ruft]) b { width: 48px; height: 48px; border-width: 3px; border-radius: 50%; background: radial-gradient(circle, var(--creme) 50%, var(--ausgang, var(--senf)) 53%); box-shadow: 0 0 0 3px #fbf7ec; animation: skj-lockt 0.5s ease-in-out infinite alternate; }
+.sk .skj-auswege :is([data-art='waffe'], [data-ruft]) .skj-bild { width: 30px; height: 30px; }
+.skj-auswege [data-ruft] b { border-radius: 12px; }
 .skj-auswege i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; transform: rotate(var(--dreh, 180deg)) translateY(-19px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.skj-auswege :is([data-art='waffe'], [data-ruft]) i { left: -9px; top: -9px; width: 18px; height: 18px; transform: rotate(var(--dreh, 180deg)) translateY(-35px); }
 .skj-auswege [data-zu] { opacity: 0.86; }
 .skj-auswege [data-art='werkzeug'] b { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle, var(--creme) 54%, var(--ausgang, var(--senf)) 58%); }
 /* Offen, oder ein Tor: Dort geht es jetzt wirklich hinaus. */
@@ -163,6 +169,8 @@
 .sk .skj-hinweis[data-ton='warnung'] { border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 18px; animation: skj-warnen 0.35s ease-in-out infinite alternate; }
 .sk .skj-hinweis[data-ton='gross'] { border: 3px solid var(--tinte); background: var(--creme); color: var(--tinte); font-size: 22px; font-weight: 900; line-height: 1.1; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis .skj-bild { width: 40px; height: 40px; }
+.skj-hinweis .skj-farbfeld { width: 40px; height: 40px; }
+.sk .skj-hinweis .skj-farbfeld .skj-bild { width: 25px; height: 25px; }
 /* So breit ist das Schild oben links; bei Menschen kommen die Leben dazu. Der Satz steht in der Mitte und darf es nicht verdecken. */
 .skj-ebene:has(.skj-leben) { --schild: 232px; }
 @media (max-width: 760px) {
@@ -228,6 +236,9 @@
 .sk .skj-hand .skj-greifen, .sk .skj-hand .skj-greifen:hover { background: var(--senf); }
 .sk .skj-hand .skj-greifen[data-davor], .sk .skj-hand .skj-greifen[data-davor]:hover { background: #8fd06f; animation: skj-lockt 0.45s ease-in-out infinite alternate; }
 .sk .skj-hand .skj-greifen[data-voll], .sk .skj-hand .skj-greifen[data-voll]:hover { background: var(--blattgruen); }
+/* Mit der Waffe vor einem offenen Ausgang: in seiner Farbe, wenn sie passt, sonst grau mit einem Strich hindurch. */
+.sk .skj-hand .skj-greifen[data-vor='passt'], .sk .skj-hand .skj-greifen[data-vor='passt']:hover { background: radial-gradient(circle, var(--creme) 58%, var(--ausgang, #8fd06f) 62%); animation: skj-lockt 0.45s ease-in-out infinite alternate; }
+.sk .skj-hand .skj-greifen[data-vor='falsch'], .sk .skj-hand .skj-greifen[data-vor='falsch']:hover { background: #cfc8bb; }
 /* Er springt ins Auge, wenn es etwas zu tun gibt. */
 .skj-tun { animation: skj-herein 0.18s ease-out; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }

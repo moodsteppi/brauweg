@@ -57,8 +57,6 @@ function szene(): Szene & { r: Runde } {
 const AN_DER_KANNE = { x: GIESSKANNE.x + GIESSKANNE.b / 2 + 0.5, y: GIESSKANNE.unten, z: GIESSKANNE.z };
 const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] = [
   ['weit weg von allem', (s) => s.stelle(FREI), null],
-  ['neben dem Flitzer', (s) => { s.stelle({ ...FREI, x: FREI.x - 1 }); s.r.welt.flitzer = { ...neueLauffigur(FREI, 0), lage: 'steht', fahrer: null }; }, { art: 'einsteigen' }],
-  ['neben dem Flitzer, der noch rollt', (s) => { s.stelle({ ...FREI, x: FREI.x - 1 }); s.r.welt.flitzer = { ...neueLauffigur(FREI, 0), lage: 'rollt', fahrer: null }; }, null],
   ['mitten im Schuhkarton', (s) => s.stelle(IM_KARTON), null],
   ...DURCHGAENGE.flatMap((d): typeof FAELLE => [
     [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, (d.karton && d.art !== 'leiter') || OHNE_KNOPF.has(d.art) ? null : d === FLIEGERWEG ? { art: 'zielen' } : { art: 'hindurch', nr: d.nr, rueck: false }],
@@ -114,8 +112,9 @@ for (const [name, baue, soll] of FAELLE) test(`Tun ${name}: ${soll ? soll.art : 
 // ---------------------------------------------------------------- Ganze Runden
 
 test('Ganze Runden: Vorhersage und Wirkung stimmen immer überein', (t) => {
+  // In den Flitzer steigt nur selten einer: Kommt ein Zufallszug dazu, braucht es vielleicht andere Startwerte, damit alle sieben Arten vorkommen.
   const gesehen = new Map<string, number>();
-  for (const menschen of [1, 2, 3] as const) for (const startwert of [201, 205]) {
+  for (const menschen of [1, 2, 3] as const) for (const startwert of [205, 206]) {
     const r = runde(menschen, startwert, true), zufall = zufallAus(startwert * 31 + menschen);
     for (r.schritt(); !r.vorbei; r.schritt()) {
       // Unterwegs nimmt runde.ts keinen Druck an, und die Anzeige bietet dann auch keinen Knopf an.

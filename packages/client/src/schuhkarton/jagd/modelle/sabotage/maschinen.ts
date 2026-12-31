@@ -5,7 +5,7 @@
 import { Group, type Bone } from 'three';
 
 import { MASCHINEN, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, lage, type Anstrich, type P2, type Saeule } from '../../../modelle/stil-haus';
 import { abteilBei, kasten, kreis, type Haus } from '../formen';
@@ -62,12 +62,12 @@ function schaltkasten(h: Haus): void {
   });
 }
 
-interface Stelle { nr: number; spiel: SpielArt | null; maschine: Maschine; pfeil: Bone; bereit: boolean; t: number }
+interface Stelle { nr: number; spiel: Pannenart | null; maschine: Maschine; pfeil: Bone; bereit: boolean; t: number }
 
 export class Sabotagen {
   readonly gruppe = new Group();
   private readonly liste: Stelle[];
-  private kaputt: ReadonlySet<SpielArt> = new Set();
+  private kaputt: ReadonlySet<Pannenart> = new Set();
   private uhr = 0;
   private hoch = 1;
   private war = '';
@@ -89,7 +89,7 @@ export class Sabotagen {
   }
 
   /** Je Bild. Das Alien bekommt hier nie eine bereite; was läuft und was kaputt ist, sieht jeder. */
-  setze(alle: readonly Sabotagelage[], kaputt: ReadonlySet<SpielArt>, dt: number): void {
+  setze(alle: readonly Sabotagelage[], kaputt: ReadonlySet<Pannenart>, dt: number): void {
     this.kaputt = kaputt;
     for (const s of this.liste) {
       const l = alle.find((a) => a.nr === s.nr), t = l?.t ?? null;

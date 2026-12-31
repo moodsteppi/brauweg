@@ -33,7 +33,7 @@ import { stimmeRezept } from '../klang/stimme';
 import { ECHT_DB, KLANG_DB } from './klang/aussteuerung';
 import { echtesRezept, greifer, type Nimm } from './klang/echt';
 import { landestaerke } from './klang/bildklang';
-import { JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
+import { bettZu, JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, reichFaktor, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
 import { ebenSabotiert, GEISTERT, klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle, type SpielArt } from './klang/zuordnung';
@@ -242,7 +242,7 @@ export class Jagdklang implements JagdKlang {
     const p = this.pflicht;
     if (!p) return sonst;
     if (this.rolle === 'mensch') return p.stufe === 'kommt' ? sonst : 'frei';
-    if (p.stufe !== 'kommt') return `bett_${p.spiel}`;
+    if (p.stufe !== 'kommt') return bettZu(p.spiel);
     // Auf dem Rückweg weiß das Alien noch nichts, also darf auch die Musik keine Jagd ankündigen. Die Uhr kennt es.
     return sonst === 'endspurt' ? sonst : 'ruhig';
   }

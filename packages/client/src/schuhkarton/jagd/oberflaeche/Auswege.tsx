@@ -7,6 +7,8 @@
  *
  * Trägt das Alien jemanden, zeigt stattdessen nur ein großes auf den Schuhkarton.
  *
+ * Ist einer offen, liegt irgendwo die Waffe, die ihn wieder zumacht: Zu ihr führt ein großes in derselben Farbe, und trägt das Alien sie, ist das des Ausgangs so groß.
+ *
  * Genauso, nur größer und rot, für alles, was beim Alien kaputt ist: Es muss hinlaufen und dort reparieren.
  *
  * Steht dort ein Mensch, den man sehen soll, macht das Zeichen Platz (platzmachen.ts): Über seinem Ausgang rückt es zur Seite und zeigt von dort hin, am Rand
@@ -18,10 +20,10 @@
 import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 
 import { FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Punkt3, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Pannenart, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { t } from '../../../i18n';
-import { Fluchtbild, Kartonbild, Pannenbild, TatBild, Werkzeugbild } from './Bilder';
+import { Fluchtbild, Kartonbild, Pannenbild, TatBild, Waffenbild, Werkzeugbild } from './Bilder';
 import { farbstil } from './farbstil';
 import { KARTONORT, pannenort, richtung, type Ausweg, type Spielquelle } from './lage';
 import { DAHEIM, imWeg, inPunkten, machePlatz, Platzmacher, verschoben, type Kasten, type Versatz } from './platzmachen';
@@ -101,7 +103,7 @@ function gradZu(quelle: Spielquelle, ort: Stelle & { z: number }): number {
 
 const KEINE: readonly never[] = [];
 /** Wegpunkt und Gesichter (Horchpfeile) sagen mehr als ein Ausgang: Vor ihnen weicht er aus. */
-export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false, davor = null, wegpunkt, gesichter }: { quelle: Spielquelle; rolle: 'mensch' | 'alien'; auswege: readonly Ausweg[]; pannen?: readonly SpielArt[]; /** Dorthin mit dem Gefangenen. */ karton?: boolean; davor?: SpielArt | null; wegpunkt?: MutableRefObject<Stelle | null>; gesichter?: MutableRefObject<readonly Stelle[]> }): ReactNode {
+export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false, davor = null, wegpunkt, gesichter }: { quelle: Spielquelle; rolle: 'mensch' | 'alien'; auswege: readonly Ausweg[]; pannen?: readonly Pannenart[]; /** Dorthin mit dem Gefangenen. */ karton?: boolean; davor?: Pannenart | null; wegpunkt?: MutableRefObject<Stelle | null>; gesichter?: MutableRefObject<readonly Stelle[]> }): ReactNode {
   const halter = useRef<HTMLDivElement>(null), jetzt = useRef({ auswege, pannen, karton });
   jetzt.current = { auswege, pannen, karton };
   useEffect(() => {
@@ -128,7 +130,7 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       const mehr = PANNE_RAND - RAND, weiter: Raender = { links: raender.links + mehr, rechts: raender.rechts - mehr, oben: raender.oben + (rahmen.h > rahmen.b ? PANNE_OBEN.hoch : PANNE_OBEN.quer), unten: raender.unten - mehr };
       const schilder: Raender = { links: SCHILD.breit, rechts: rahmen.b - SCHILD.breit, oben: raender.oben + SCHILD.hoch - RAND, unten: rahmen.h - SCHILD.hoch };
       // Wohin mit dem Gefangenen, kommt zuerst, dann was kaputt ist: Davor rücken die Ausgänge zur Seite.
-      const zeichen: { ort: Punkt3; r: Raender; weg: number; schild?: boolean }[] = [...(jetzt.current.karton ? [{ ort: KARTONORT, r: weiter, weg: PANNE_ABSTAND }] : []), ...jetzt.current.pannen.map((spiel) => ({ ort: pannenort(spiel), r: weiter, weg: PANNE_ABSTAND })), ...jetzt.current.auswege.map(({ art, ort }) => ({ ort: { ...ort, y: ort.y + HOCH }, ...(istSchild(art) ? { r: schilder, weg: SCHILD.abstand, schild: true } : { r: raender, weg: ABSTAND }) }))];
+      const zeichen: { ort: Punkt3; r: Raender; weg: number; schild?: boolean }[] = [...(jetzt.current.karton ? [{ ort: KARTONORT, r: weiter, weg: PANNE_ABSTAND }] : []), ...jetzt.current.pannen.map((spiel) => ({ ort: pannenort(spiel), r: weiter, weg: PANNE_ABSTAND })), ...jetzt.current.auswege.map(({ art, ort, ruft }) => ({ ort: { ...ort, y: ort.y + HOCH }, ...(istSchild(art) ? { r: schilder, weg: SCHILD.abstand, schild: true } : art === 'waffe' || ruft ? { r: weiter, weg: PANNE_ABSTAND } : { r: raender, weg: ABSTAND }) }))];
       zeichen.forEach(({ ort, r, weg, schild }, i) => {
         const kind = el.children[i] as HTMLElement | undefined;
         if (!kind) return;
@@ -157,7 +159,7 @@ export function Auswege({ quelle, rolle, auswege, pannen = KEINE, karton = false
       {karton && <span data-art="karton"><i /><b><Kartonbild /></b></span>}
       {pannen.map((spiel) => <span key={spiel} data-art="panne" data-davor={spiel === davor || undefined}><i /><b><Pannenbild spiel={spiel} /></b></span>)}
       {auswege.map((a) => (
-        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} style={farbstil(a.farbe)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : a.art === 'ausgang' && a.nr === FLIEGERWEG.nr ? <TatBild art="abheben" /> : <Fluchtbild />}</b></span>
+        <span key={`${a.art}${a.nr}`} data-art={a.art} data-offen={a.offen || undefined} data-zu={a.zu || undefined} data-ruft={a.ruft} style={farbstil(a.farbe)}><i /><b>{istSchild(a.art) ? t(`schuhkarton.jagd.${a.art}`) : a.werkzeug ? <Werkzeugbild art={a.werkzeug} /> : a.art === 'waffe' || a.ruft ? <Waffenbild /> : a.art === 'ausgang' && a.nr === FLIEGERWEG.nr ? <TatBild art="abheben" /> : <Fluchtbild />}</b></span>
       ))}
     </div>
   );

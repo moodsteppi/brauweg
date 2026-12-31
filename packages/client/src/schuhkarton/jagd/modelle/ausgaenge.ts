@@ -8,7 +8,8 @@
  */
 import { Matrix4, type Bone } from 'three';
 
-import { DURCHGAENGE, INNEN, KARTONWEGE, LUKENSCHACHT, PAPPE, OBERLICHT as OBERLICHT_UNTEN, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, INNEN, KARTONWEGE, LUKENSCHACHT, PAPPE, OBERLICHT as OBERLICHT_UNTEN, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KLO } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -22,6 +23,7 @@ import { nachfedern, NACHFEDERN } from './klappern';
 import { baueLoch } from './loecher';
 import { fluchtmann, tafelrahmen, werkzeugtafel } from './schilder';
 import { istWeg, Schlossreihe } from './schloesser';
+import { spurVon } from './waffenspur';
 
 type D = (typeof DURCHGAENGE)[number];
 export const BRETTER = DURCHGAENGE.filter((d) => d.art === 'brett');
@@ -79,7 +81,7 @@ function pendeln({ a, b, karton }: D, w: number): Matrix4 {
   return lage(a.x, y, a.z, 0, quer ? w : 0, quer ? 0 : w).multiply(lage(-a.x, -y, -a.z));
 }
 /** Knochen eines Durchgangs. `teile` bewegen sich, `frei` ist zu sehen, wenn hier etwas geht, `sperre`, wenn nicht. */
-interface Weg { teile: Bone[]; frei: Bone[]; /** Alles, was die Farbe des Ausgangs hat, einmal je Farbe. */ farben: Bone[]; farbe: Ausgangfarbe | null; sperre: Bone[]; /** Am Oberlicht und am Rand des Schuhkartons: Es hängt erst, wenn es auf ist. */ seil: Bone | null; balken: Bone | null; reihe: Schlossreihe | null; offen: number; ziel: number; /** Sekunden, seit es angeschlagen ist, und seit sich jemand hindurchgezwängt hat. */ steht: number; durch: number; gefallen: number; zustand: DurchgangSicht['zustand'] | null }
+interface Weg { teile: Bone[]; frei: Bone[]; /** Alles, was die Farbe des Ausgangs hat, einmal je Farbe. */ farben: Bone[]; farbe: Ausgangfarbe | null; sperre: Bone[]; /** Am Oberlicht und am Rand des Schuhkartons: Es hängt erst, wenn es auf ist. */ seil: Bone | null; /** Was die Waffe des Alien daran zurückließ. */ spur: Bone | null; geflickt: boolean; balken: Bone | null; reihe: Schlossreihe | null; offen: number; ziel: number; /** Sekunden, seit es angeschlagen ist, und seit sich jemand hindurchgezwängt hat. */ steht: number; durch: number; gefallen: number; zustand: DurchgangSicht['zustand'] | null }
 
 export class Ausgaenge {
   private readonly wege: Weg[];
@@ -88,13 +90,13 @@ export class Ausgaenge {
   constructor(h: Haus, z: Zufall, private readonly sanft = false) {
     this.wege = DURCHGAENGE.map((d) => {
       // Die Öffnungen der Rohre stehen immer offen, an ihnen bewegt sich nichts (rohrloecher.ts). Der Weg nach oben in der Garage baut sich selbst (fliegerecke.ts).
-      if (d.art === 'rohrloch' || d.art === 'bretterloch' || d.art === 'rutsche' || d.art === 'schiffsluke' || d.art === 'stadtloch' || d.art === 'stadtaufzug' || d.art === 'flieger' || d.art === 'steigrohr') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], seil: null, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
-      if (d === GRABUNG) return { teile: ['zu', 'auf'].map((was) => h.garten.k.gelenk(`erdloch-${was}`)), frei: [], farben: [], farbe: null, sperre: [], seil: null, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
+      if (d.art === 'rohrloch' || d.art === 'bretterloch' || d.art === 'rutsche' || d.art === 'schiffsluke' || d.art === 'stadtloch' || d.art === 'stadtaufzug' || d.art === 'flieger' || d.art === 'steigrohr') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], seil: null, spur: null, geflickt: false, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
+      if (d === GRABUNG) return { teile: ['zu', 'auf'].map((was) => h.garten.k.gelenk(`erdloch-${was}`)), frei: [], farben: [], farbe: null, sperre: [], seil: null, spur: null, geflickt: false, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
       // Jedes Ende gehört dem Zimmer, in dem es liegt, das äußere dem Garten.
       const enden = (d.hinaus ? [d.a, d.b] : [d.a]).map((p) => abteilBei(h, p.x, p.z)), innen = enden[0]!.k;
       const je = (was: string): Bone[] => enden.map(({ k }, i) => k.gelenk(`${was}-${d.nr}-${i}`));
       return {
-        teile: d === LUKE ? je('teil') : d.karton ? [] : [innen.gelenk(`teil-${d.nr}-0`)], frei: je('frei'), farben: d.hinaus ? HAUSFARBEN.map((_, i) => innen.gelenk(`farbe-${d.nr}-${i}`)) : [], farbe: null, sperre: je('sperre'), seil: d === OBERLICHT || d.art === 'seil' ? innen.gelenk(`seil-${d.nr}`) : null, balken: d.hinaus ? innen.gelenk(`balken-${d.nr}`) : null, reihe: null,
+        teile: d === LUKE ? je('teil') : d.karton ? [] : [innen.gelenk(`teil-${d.nr}-0`)], frei: je('frei'), farben: d.hinaus ? HAUSFARBEN.map((_, i) => innen.gelenk(`farbe-${d.nr}-${i}`)) : [], farbe: null, sperre: je('sperre'), seil: d === OBERLICHT || d.art === 'seil' ? innen.gelenk(`seil-${d.nr}`) : null, spur: d.hinaus && spurVon(WAFFE_FUER[d.art as AusgangArt]) ? innen.gelenk(`spur-${d.nr}`) : null, geflickt: false, balken: d.hinaus ? innen.gelenk(`balken-${d.nr}`) : null, reihe: null,
         offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null,
       };
     });
@@ -116,13 +118,13 @@ export class Ausgaenge {
   /** Was sich bewegt oder kommt und geht, bleibt an seinem Ende des Weges; Balken und Schlösser hängen innen. */
   *bereiche(): Generator<readonly [Bone, Saeule]> {
     for (const [nr, w] of this.wege.entries()) for (const [i, { x, y, z }] of (nr === GRABUNG.nr ? [GRABUNG.b, GRABUNG.b] : [DURCHGAENGE[nr]!.a, DURCHGAENGE[nr]!.b]).entries()) {
-      for (const b of [w.teile[i], w.frei[i], w.sperre[i], ...(i ? [] : [...w.farben, w.balken, w.seil, ...(w.reihe?.gelenke ?? [])])]) if (b) yield [b, { x, z, weit: WEGBEREICH + (y > 1 ? 2.2 : 0), oben: Math.max(6, y + 4.5) }];
+      for (const b of [w.teile[i], w.frei[i], w.sperre[i], ...(i ? [] : [...w.farben, w.balken, w.seil, w.spur, ...(w.reihe?.gelenke ?? [])])]) if (b) yield [b, { x, z, weit: WEGBEREICH + (y > 1 ? 2.2 : 0), oben: Math.max(6, y + 4.5) }];
     }
   }
   /** Kreuze, Zettel, Balken und Schlösser, die es gerade nicht gibt. `tief`: Die Pappe des Schuhkartons ist für das Alien abgeschnitten, und was oben an ihr hing, schwebte sonst in der Luft. */
   *verborgen(tief: number): Generator<Bone> {
     if (tief > 0) for (const d of KARTONWEGE) if (d.art !== 'bodenloch') { const { frei, sperre, seil } = this.wege[d.nr]!; yield* [...frei, ...sperre, ...(seil ? [seil] : [])]; }
-    for (const w of this.wege) for (const b of [...w.frei, ...w.farben, ...w.sperre, ...(w.balken ? [w.balken] : []), ...(w.seil ? [w.seil] : []), ...(w.reihe?.gelenke ?? [])]) if (istWeg(b)) yield b;
+    for (const w of this.wege) for (const b of [...w.frei, ...w.farben, ...w.sperre, ...(w.balken ? [w.balken] : []), ...(w.seil ? [w.seil] : []), ...(w.spur ? [w.spur] : []), ...(w.reihe?.gelenke ?? [])]) if (istWeg(b)) yield b;
   }
 
   /** Ein Loch im Boden, je Tunnelnetz ein anderes (loecher.ts). */
@@ -149,6 +151,12 @@ export class Ausgaenge {
     w.reihe = new Schlossreihe(k, `ausgang-${d.nr}`, wo.clone().multiply(lage(0, 0.02, 0.05)), RIEGEL, 0.44, 1.15);
   }
 
+  /** Was die Waffe des Alien an diesem Ausgang zurücklässt. `wo`: seine Mitte, z zum Betrachter. */
+  private beklebe(k: Bastler, d: D, wo: Matrix4): void {
+    const { spur } = this.wege[d.nr]!;
+    if (spur) k.an(spur, () => k.bei(wo, () => spurVon(WAFFE_FUER[d.art as AusgangArt])!(k)));
+  }
+
   /** Die untere Hälfte der Haustür mit der Katzenklappe darin. Die Flügel darüber gehören dem Alien (`gartentueren.ts`). */
   private haustuerklappe(h: Haus, z: Zufall): void {
     const w = this.wege[KLAPPE.nr]!, { x } = KLAPPE.a, { k, fest } = h.flur, halb = KLAPPENBREITE / 2 + 0.03, breit = (HAUSTUER.bis - HAUSTUER.von) / 2, tuer: Anstrich = { farbe: '#4f8a97', muster: 'tischholz', gross: 0.6, linie: 1.4 };
@@ -167,6 +175,7 @@ export class Ausgaenge {
     this.verriegle(h.flur, KLAPPE, lage(x, 0.72, INNEN.z0 + 0.24), 2.1);
     this.beschildere(h.flur, KLAPPE, x, 1.5, INNEN.z0 + 0.3, 0);
     k.an(w.frei[0]!, () => zettel(k, x, KLAPPE.a.z + 0.95, 0, z, 0, FARBE.creme));
+    this.beklebe(k, KLAPPE, lage(x, SCHNITT / 2, INNEN.z0 + 0.09));
     k.an(w.sperre[0]!, () => k.bei(lage(x, SCHNITT / 2, INNEN.z0 + 0.14), () => kreuz(k, 1.4, 0.8)));
     const { k: g } = h.garten;
     g.an(w.sperre[1]!, () => g.bei(lage(x, SCHNITT / 2, INNEN.z0 - AUSSENWAND - 0.04, Math.PI), () => kreuz(g, 1.4, 0.8)));
@@ -197,6 +206,7 @@ export class Ausgaenge {
     this.beschildere(h.kueche, FENSTER, INNEN.x1 - 0.3, oben + 0.5, fz, -R);
     // Einer auf der Arbeitsplatte und einer unten davor: Von dort sieht man das Fenster kaum.
     k.an(w.frei[0]!, () => { zettel(k, INNEN.x1 - 1.7, fz, -R, z, PLATTE, FARBE.creme); zettel(k, INNEN.x1 - 5.6, fz, -R, z, 0, FARBE.creme); });
+    this.beklebe(k, FENSTER, lage(INNEN.x1 + 0.02, (unten + oben) / 2, fz, -R));
     k.an(w.sperre[0]!, () => k.bei(lage(INNEN.x1 - 0.02, (unten + oben) / 2, fz, -R), () => kreuz(k, 2.2, 1.4)));
     const { k: g } = h.garten;
     g.an(w.sperre[1]!, () => g.bei(lage(INNEN.x1 + AUSSENWAND + 0.02, (unten + oben) / 2, fz, R), () => kreuz(g, 2.2, 1.4)));
@@ -214,6 +224,7 @@ export class Ausgaenge {
       }));
       k.an(w.sperre[i]!, () => k.bei(amBoden(p.x, 0.17, p.z), () => kreuz(k, 1.8, 1.8)));
     }
+    this.beklebe(h.schlafzimmer.k, LUKE, amBoden(LUKE.a.x, 0.17, LUKE.a.z));
     // Hier liegt der Balken auf der Klappe, und die Schlösser zeigen nach oben.
     this.verriegle(h.schlafzimmer, LUKE, lage(LUKE.a.x, 0.22, LUKE.a.z - 0.12, 0, -R), 2.2);
     const { k } = h.schlafzimmer;
@@ -234,6 +245,7 @@ export class Ausgaenge {
     this.verriegle(h.wohnzimmer, GITTER, lage(INNEN.x0 + 0.18, 0.72, gz, R), 2.1);
     this.beschildere(h.wohnzimmer, GITTER, INNEN.x0 + 0.12, 1.7, gz, R);
     k.an(w.frei[0]!, () => zettel(k, GITTER.a.x + 0.95, gz, R, z, 0, FARBE.creme));
+    this.beklebe(k, GITTER, lage(INNEN.x0 + 0.17, SCHNITT / 2, gz, R));
     k.an(w.sperre[0]!, () => k.bei(lage(INNEN.x0 + 0.14, SCHNITT / 2, gz, R), () => kreuz(k, 1.4, 0.8)));
     const { k: g } = h.garten;
     g.an(w.sperre[1]!, () => g.bei(lage(INNEN.x0 - AUSSENWAND - 0.04, SCHNITT / 2, gz, -R), () => kreuz(g, 1.4, 0.8)));
@@ -259,6 +271,7 @@ export class Ausgaenge {
     this.verriegle(h.schlafzimmer, MAUERLOCH, lage(x, 0.72, INNEN.z0 + 0.42), 2.3);
     this.beschildere(h.schlafzimmer, MAUERLOCH, x, hoch + 0.35, INNEN.z0 + 0.14, 0, true);
     k.an(w.frei[0]!, () => zettel(k, x, MAUERLOCH.a.z + 1.2, 0, z, 0, FARBE.creme));
+    this.beklebe(k, MAUERLOCH, lage(x, 0.8, INNEN.z0 + 0.16));
     k.an(w.sperre[0]!, () => k.bei(lage(x, 0.8, INNEN.z0 + 0.4), () => kreuz(k, 1.9, 1.3)));
     g.an(w.sperre[1]!, () => g.bei(lage(x, 0.8, INNEN.z0 - AUSSENWAND - 0.14, Math.PI), () => kreuz(g, 1.9, 1.3)));
   }
@@ -290,6 +303,7 @@ export class Ausgaenge {
     this.beschildere(h.flur, OBERLICHT, x, 1.7, wand + 0.14, 0, true);
     // Der Pfeil sagt, dass es hinaufgeht.
     k.an(w.frei[0]!, () => { zettel(k, x, OBERLICHT.a.z + 1.1, 0, z, 0, FARBE.creme); k.bei(lage(x + 1.05, 2.75, wand + 0.05), () => { k.zug([[0, 0], [0, 1]], FARBE.laub, 14); k.zug([[-0.34, 0.6], [0, 1.02], [0.34, 0.6]], FARBE.laub, 14); }); });
+    this.beklebe(k, OBERLICHT, lage(x, (unten + oben) / 2, wand + 0.12));
     k.an(w.sperre[0]!, () => { k.bei(lage(x, (unten + oben) / 2, wand + 0.16), () => kreuz(k, 2.2, 1.7)); k.bei(lage(x, SCHNITT / 2, wand + 0.32), () => kreuz(k, 1.9, 0.8)); });
     const { k: g } = h.garten;
     g.an(w.sperre[1]!, () => g.bei(lage(x, (unten + oben) / 2, wand - AUSSENWAND - 0.16, Math.PI), () => kreuz(g, 2.2, 1.7)));
@@ -315,6 +329,7 @@ export class Ausgaenge {
     this.verriegle(h.kueche, ABFLUSS, lage(INNEN.x1 - 0.48, 0.72, az, -R), 1.9);
     this.beschildere(h.kueche, ABFLUSS, INNEN.x1 - 0.12, 1.4, az, -R, true);
     k.an(w.frei[0]!, () => zettel(k, ABFLUSS.a.x - 1.5, az, -R, z, 0, FARBE.creme));
+    this.beklebe(k, ABFLUSS, lage(INNEN.x1 - 0.3, r, az, -R));
     k.an(w.sperre[0]!, () => k.bei(lage(INNEN.x1 - 0.42, r, az, -R), () => kreuz(k, 1.4, 0.8)));
     g.an(w.sperre[1]!, () => g.bei(lage(INNEN.x1 + AUSSENWAND + 0.68, r, az, R), () => kreuz(g, 1.4, 0.8)));
   }
@@ -324,6 +339,7 @@ export class Ausgaenge {
     const { teile, frei, farben, sperre } = this.wege[TOILETTE.nr]!;
     baueKloausgang(h, { deckel: teile[0]!, frei, farben, sperre });
     this.verriegle(h.badezimmer, TOILETTE, RIEGELORT, 2.4);
+    this.beklebe(h.badezimmer.k, TOILETTE, amBoden((KLO.x0 + KLO.x1) / 2, KLO.brille + 0.05, (KLO.z0 + KLO.z1) / 2));
   }
 
   // -------------------------------------------------------------- Bewegung
@@ -337,9 +353,10 @@ export class Ausgaenge {
       const w = this.wege[d.nr];
       if (!w) continue;
       w.reihe?.setze(d.zustand === 'zu' || d.zustand === 'unbekannt' ? 0 : d.riegel, d.zustand === 'offen' ? d.riegel : d.auf, d.fortschritt);
-      const farbe = frei(d) ? d.farbe : null;
-      if (d.zustand === w.zustand && farbe === w.farbe) continue;
+      const farbe = frei(d) ? d.farbe : null, geflickt = d.geflickt === true;
+      if (d.zustand === w.zustand && farbe === w.farbe && geflickt === w.geflickt) continue;
       w.farbe = farbe;
+      w.geflickt = geflickt;
       w.ziel = d.zustand === 'offen' ? 1 : 0;
       if (w.zustand === null) { w.offen = w.ziel; w.gefallen = d.zustand === 'verriegelt' ? 0 : 1; }
       w.zustand = d.zustand;
@@ -377,6 +394,7 @@ export class Ausgaenge {
     // Vom Rand des Schuhkartons rollt es sich nach unten ab.
     if (w.seil) { if (ganz > 0) w.seil.matrix.copy(pendeln(d, 0.1 * nach + 0.14 * pendelt)).multiply(new Matrix4().makeScale(1, ganz, 1).setPosition(0, d.karton ? PAPPE.hoehe * (1 - ganz) : 0, 0)); else w.seil.matrix.makeScale(0, 0, 0); }
     for (const b of w.sperre) da(b, w.zustand === 'zu');
+    if (w.spur) da(w.spur, w.geflickt && w.zustand === 'verriegelt');
     if (w.balken) { if (w.gefallen >= 1) w.balken.matrix.makeScale(0, 0, 0); else w.balken.matrix.makeTranslation(0, -1.2 * w.gefallen * w.gefallen, 0); }
     const setze = (i: number, m: Matrix4): void => { w.teile[i]!.matrix.copy(m); };
     // Offen schlägt es an und federt, wer sich hindurchzwängt, nimmt es ein Stück mit; und zu prallt es höchstens zurück.

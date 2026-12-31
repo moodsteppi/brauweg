@@ -8,12 +8,12 @@
 import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
-import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, PflichtStufe, Phase, Punkt, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DROEHNT, STOERT, STREICH, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Ausgangfarbe, DurchgangSicht, MenschId, MenschSicht, Pannenart, PflichtStufe, Phase, Punkt, Sicht, WaffenArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DROEHNT, STOERT, STREICH, WURF, istWaffenspiel } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { GLASENDE } from '../sabotagefilm';
 import { pflichtFuer } from './aliens';
@@ -29,7 +29,9 @@ export interface Hinweis {
   ton: Ton;
   n?: number;
   /** Das Bild zur Panne. */
-  spiel?: SpielArt;
+  spiel?: Pannenart;
+  /** Die Waffe des Alien, um die es geht. */
+  waffe?: WaffenArt;
   /** Das Werkzeug, um das es geht, als Bild und Wort, und die Farbe des Ausgangs, zu dem es gehört. */
   werkzeug?: WerkzeugArt;
   farbe?: Ausgangfarbe;
@@ -83,6 +85,12 @@ export interface Seit {
   /** Seit wann man vom Käfig mit der Hakenkanone weiß. */
   kaefigSeit: number | null;
   vernagelt: number;
+  /** Der Ausgang, den das Alien zuletzt wieder zugemacht hat. */
+  wiederZu: { nr: number; um: number } | null;
+  /** Seit wann es gerade einen zumacht. Und beim Alien: welche Waffen es kennt, und die, die zuletzt dazukam. */
+  machtZuSeit: number | null;
+  waffen: readonly WaffenArt[];
+  neueWaffe: { art: WaffenArt; um: number } | null;
   /** Seit wann man, wieder draußen, zum ersten Mal etwas kaputt machen konnte. Die Dominosteine zählen nicht: Die gehen von Anfang an, und davor steht ihr eigener Satz. */
   streichSeit: number | null;
   /** Seit wann man zum ersten Mal im Flitzer sitzt. */
@@ -133,7 +141,7 @@ const badet = (f: { zustand: string; gang: number | null } | undefined): boolean
 export function merke(vorher: Seit | null, sicht: Sicht): Seit {
   const { zeit, ich, alien } = sicht, alt = vorher && zeit >= vorher.zuletzt ? vorher : null;
   const aliens = aliensIn(sicht), stufe = pflichtFuer(sicht)?.stufe ?? null, { phase } = sicht.uhr, f = ich.mensch === null ? undefined : sicht.menschen.find((m) => m.id === ich.mensch), liegt = f?.zustand === 'geworfen', rappelt = liegt && Boolean(ich.figur?.aufrappeln), klettert = f?.zustand === 'klettert' && f.gang === null, imKasten = f !== undefined && nochImKarton(f);
-  const fund = alt && ich.rolle === 'mensch' ? fundAus(alt, sicht) : null;
+  const fund = alt && ich.rolle === 'mensch' ? fundAus(alt, sicht) : null, zugemacht = alt && sicht.durchgaenge.find((d) => d.zustand === 'verriegelt' && alt.bekannt.ausgaenge[d.nr] === 'offen'), neu = ich.rolle === 'alien' ? sicht.waffen.find((w) => !alt?.waffen.includes(w.art)) : undefined;
   const { horcht } = alien, liefSchon = alt !== null && alt.horchtVon !== null && alt.horchtBis === null;
   return {
     stufe, stufeSeit: alt?.stufe === stufe ? alt.stufeSeit : zeit,
@@ -166,6 +174,11 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     fund: fund ?? alt?.fund ?? null,
     kaefigSeit: alt?.kaefigSeit ?? (ich.rolle === 'mensch' && sicht.durchgaenge[FLIEGERWEG.nr]?.zustand === 'verriegelt' ? zeit : null),
     vernagelt: (alt?.vernagelt ?? 0) + (fund?.art === 'vernagelt' ? 1 : 0),
+    wiederZu: zugemacht ? { nr: zugemacht.nr, um: zeit } : alt?.wiederZu ?? null,
+    machtZuSeit: aliens.some(({ pflicht: p }) => p && p.stufe !== 'kommt' && istWaffenspiel(p.spiel)) ? alt?.machtZuSeit ?? zeit : null,
+    // Solange es fort ist, sieht es keine; danach sind es trotzdem dieselben.
+    waffen: alien.pflicht && alt ? alt.waffen : sicht.waffen.map((w) => w.art),
+    neueWaffe: neu ? { art: neu.art, um: zeit } : alt?.neueWaffe ?? null,
     streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO && s.nr !== HEIZREGLER) ? zeit : null),
     flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
     zuschautSeit: ich.mensch !== null && !f ? alt?.zuschautSeit ?? zeit : null,
@@ -174,7 +187,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
 }
 
 /** So lange stehen die kurzen Hinweise (Sekunden). */
-export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, koeder: 4, verlaengerung: 6 } as const;
+export const KURZ = { zuschauen: 9, karton: 5, insLoch: 3, kreis: 4, istWeg: 2.5, endspurt: 4, ziel: 6, panne: 4, wahl: 6, suchen: 5, gehoert: 2.5, unten: 5, garten: 4, laut: 2.5, fund: 4, streich: 6, flitzer: 4, koeder: 4, verlaengerung: 6, waffe: 5, machtZu: 3.5 } as const;
 /** Hebt oder pustet die Hand so nah etwas weg, ist es das eigene Versteck. */
 const MEIN_VERSTECK = 2.4;
 /** So viele Sekunden im Schuhkarton, dann steht da, dass es auch eine Leiter gibt. */
@@ -260,6 +273,9 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const luft = fliegersatz(sicht, ich, seit.kaefigSeit);
   if (luft && luft.ton !== 'ruhig') return luft;
   if (seit.phase === 'verlaengerung' && frisch(zeit, seit.phaseSeit, KURZ.verlaengerung)) return { text: 'verlaengerung', ton: 'gross' };
+  // Solange es daran arbeitet, ist der Ausgang noch offen: Wer nah ist, kann es schaffen. Danach fehlt nichts, was man schon hatte.
+  if (frisch(zeit, seit.machtZuSeit, KURZ.machtZu)) return { text: 'machtZu', ton: 'gross' };
+  if (seit.wiederZu && frisch(zeit, seit.wiederZu.um, KURZ.waffe)) return { text: 'wiederZu', ton: 'warnung', werkzeug: werkzeugFuer(seit.wiederZu.nr) ?? undefined, farbe: sicht.durchgaenge[seit.wiederZu.nr]!.farbe ?? undefined };
   if (stufe === 'kommt') return { text: 'kommt', ton: 'gross' };
   if (stufe === 'geht' || (stufe === 'weg' && frisch(zeit, seit.stufeSeit, KURZ.istWeg))) return { text: 'istWeg', ton: 'gross' };
   if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };
@@ -313,6 +329,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   return alleSchluessel(sicht.schluessel) && !wohin(sicht) ? ruhig('suchtWerkzeug') : null;
 }
 
+const farbeVon = ({ waffen, durchgaenge }: Sicht, art: WaffenArt): Ausgangfarbe | undefined => durchgaenge[waffen.find((w) => w.art === art)?.durchgang ?? -1]?.farbe ?? undefined;
 export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abflug, laerm }: Gehoert = STILLE): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
   const { zeit, alien } = sicht;
@@ -328,7 +345,13 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   // Ab der Hälfte eilt es.
   if (alien.traegt) return (sicht.menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0) >= 0.5 ? { text: 'reisstSichLos', ton: 'warnung' } : ruhig('inKarton');
   if (alien.haelt) return lochDarunter(alien.haelt.nr, alien.hand, sicht.dinge) ? { text: 'zudecken', ton: 'wichtig' } : ruhig('abstellen');
+  if (alien.waffe) {
+    const { art } = alien.waffe, vor = vorOffenem({ hand: alien.hand, durchgaenge: sicht.durchgaenge }), farbe = farbeVon(sicht, art);
+    return vor === null ? { text: 'waffeHin', ton: 'ruhig', waffe: art, farbe } : waffePasst(art, vor) ? null : { text: 'waffeFalsch', ton: 'warnung', waffe: art, farbe };
+  }
   if (alien.flitzer) return ruhig('flitzerHand');
+  const { neueWaffe } = seit;
+  if (neueWaffe && frisch(zeit, neueWaffe.um, KURZ.waffe) && sicht.waffen.some((w) => w.art === neueWaffe.art && w.lage === 'liegt')) return { text: 'waffeDa', ton: 'wichtig', waffe: neueWaffe.art, farbe: farbeVon(sicht, neueWaffe.art) };
   if (seit.phase === 'verlaengerung' && frisch(zeit, seit.phaseSeit, KURZ.verlaengerung)) return { text: 'verlaengerungAlien', ton: 'gross' };
   if (seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurtAlien', ton: 'wichtig' };
   if (seit.reparaturen === 1 && frisch(zeit, seit.stufeSeit, KURZ.suchen)) return { text: 'suchen', ton: 'wichtig' };

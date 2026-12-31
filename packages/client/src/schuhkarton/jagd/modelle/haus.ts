@@ -8,7 +8,7 @@ import { Box3, Group, Matrix4, Vector3, type Bone, type Object3D } from 'three';
 
 import { DURCHGAENGE, MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
-import type { DurchgangSicht, Fliegerstand, KastenSicht, Krater, MenschId, MenschSicht, PflanzeSicht, PostSicht, Punkt, Punkt3, SpielArt, Wannenstand } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, Fliegerstand, KastenSicht, Krater, MenschId, MenschSicht, Pannenart, PflanzeSicht, PostSicht, Punkt, Punkt3, Wannenstand } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/stil-haus';
@@ -91,7 +91,7 @@ export interface Hausmodell extends Modell {
   /** Ereignis `durchgang`: Was dort aufgeklappt ist oder hängt, schwingt hinter dem her, der hindurch ist. */
   durch: (nr: number) => void;
   /** Je Bild: welche Sabotagen bereit sind, wie weit jede schon abgelaufen ist, und was gerade kaputt ist. */
-  sabotagen: (alle: readonly Sabotagelage[], kaputt: ReadonlySet<SpielArt>, dt: number) => void;
+  sabotagen: (alle: readonly Sabotagelage[], kaputt: ReadonlySet<Pannenart>, dt: number) => void;
   /** Je Bild: wer raus ist. Für den steht ein Einmachglas auf dem Couchtisch. `sofort`: Der Deckel ist schon drauf. */
   glaeser: (raus: readonly MenschId[], sofort: boolean) => void;
   /** Wie weit die Kamera im Freien ist, 0 bis 1: So blau ist der Himmel. */

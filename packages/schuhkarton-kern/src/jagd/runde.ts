@@ -49,6 +49,7 @@ import { streich } from './streich.js';
 import { stadt } from './stadtleben.js';
 import { pflanze } from './pflanze.js';
 import { post } from './post.js';
+import { waffen } from './waffen.js';
 import { siegerVon, wertung } from './wertung.js';
 import { bad } from './bad.js';
 import { badlage, nahWanne } from './wanne.js';
@@ -67,6 +68,7 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
 /**
  * Nach der Bewegung. `dinge` lässt landen, was fliegt. `knacken` sieht, wer noch dabei ist, `kasten` und `durchgang` öffnen, was geknackt ist. Alle
  * vor dem Alien: Im Gleichstand gewinnt, wer hindurchwill. `fangen` liest, was die Hand gepackt hat.
+ * `waffen` steht gleich dahinter: Kaum ist ein Ausgang offen, liegt schon bereit, womit das Alien ihn wieder zumacht.
  * `erkunden` steht hinter `durchgang`, weil der erst auslost, welche Ausgänge gehen und welches Werkzeug es dafür braucht.
  * `schlag` kommt vor der Hand: Wen die Welle umwirft, den bekommt sie frühestens im nächsten Takt.
  * `flitzer` kommt nach Faust und Hand: Erst dann steht fest, wer noch darin sitzt und wohin er gehört.
@@ -75,7 +77,7 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, krach, knacken, kasten, pflanze, durchgang, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich, dach, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, krach, knacken, kasten, pflanze, durchgang, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, karton, spuren, streich, dach, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
  * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Durchgang, dann einem Streich oder dem Dach, zuletzt dem Flitzer.

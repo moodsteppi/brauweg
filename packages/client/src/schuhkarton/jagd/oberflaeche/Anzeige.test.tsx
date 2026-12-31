@@ -1,7 +1,7 @@
 /** Die Anzeige bedient wie ein Mensch: Finger, Tasten, Vorlesename. Feste Sichten kommen aus derselben Quelle wie die Probeseite. */
 import { STATIONEN, STEIGWEG, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { zappellaengen, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, MenschZustand, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, MenschZustand, Pannenart, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KLETTERN, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
@@ -33,7 +33,7 @@ let getan: Aktion[], hand: string[], gehuepft: boolean[], gezogen: number, zug: 
 function Spiel({ verbunden = true, knackt }: { verbunden?: boolean; knackt?: boolean }): ReactNode {
   const [quelle] = useState<Spielquelle>(() => ({ sicht: () => jetzt, blick: () => ({ gier: Math.PI, uebersicht, zuschauer: blick, hinein }), gehoert: () => gehoert, imBild: () => (imBild ? { x: 0.5, y: 0.5 } : null), zug: () => zug, gerappelt: () => gerappelt }));
   return <Anzeige quelle={quelle} verbunden={verbunden} knackt={knackt} tu={(a) => getan.push(a)} springen={(an) => gehuepft.push(an)} onZiehen={() => { gezogen++; }}
-    onGreifen={() => hand.push('greifen')} onSchlag={() => hand.push('schlag')} onHorchen={() => hand.push('horchen')} onReparieren={(spiel: SpielArt) => hand.push(spiel)} onUebersicht={(an) => { uebersicht = an; }} onZuschauen={(was) => geschaut.push(was)} onVerlassen={() => undefined} />;
+    onGreifen={() => hand.push('greifen')} onSchlag={() => hand.push('schlag')} onHorchen={() => hand.push('horchen')} onReparieren={(spiel: Pannenart) => hand.push(spiel)} onUebersicht={(an) => { uebersicht = an; }} onZuschauen={(was) => geschaut.push(was)} onVerlassen={() => undefined} />;
 }
 function zeige(name: Bildname, mehr: { verbunden?: boolean; knackt?: boolean } = {}): void {
   jetzt = bildsicht(name);
@@ -456,6 +456,23 @@ describe('Alien', () => {
     expect(knoepfe()).toEqual(['Ganzes Haus', 'Horchen', 'Schlag', 'Abstellen']);
     druecke(/Schlag/); taste('Space'); druecke(/Abstellen/);
     expect(hand).toEqual(['greifen']); expect(knopf(/Schlag/).getAttribute('aria-disabled')).toBe('true');
+  });
+  it('vor dem passenden Ausgang macht der große Knopf ihn zu, und abgelegt wird mit dem kleinen daneben', () => {
+    zeige('alienWaffeHand');
+    expect(knoepfe()).toEqual(['Ganzes Haus', 'Horchen', 'Schlag', 'Abstellen']);
+    druecke(/Abstellen/); expect([getan, hand]).toEqual([[], ['greifen']]);
+    cleanup(); hand = [];
+    zeige('alienWaffeDavor');
+    expect(knoepfe()).toEqual(['Ganzes Haus', 'Horchen', 'Ablegen', 'Zumachen']);
+    druecke(/Zumachen/); expect([getan, hand]).toEqual([[{ art: 'zumachen' }], []]);
+    druecke(/Ablegen/); expect(hand).toEqual(['greifen']);
+  });
+  it('am falschen Ausgang sagt der Knopf es und tut nichts', () => {
+    zeige('alienWaffeFalsch');
+    expect(knoepfe()).toEqual(['Ganzes Haus', 'Horchen', 'Ablegen', 'Falsch']);
+    druecke(/Falsch/); taste('KeyE');
+    expect([getan, hand]).toEqual([[], []]);
+    expect(knopf(/Falsch/).getAttribute('aria-disabled')).toBe('true');
   });
   it('solange es jemanden trägt, führt ein Zeichen zum Schuhkarton und keins mehr zu den Ausgängen', () => {
     zeige('alien');

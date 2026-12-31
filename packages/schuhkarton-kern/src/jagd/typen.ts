@@ -157,9 +157,11 @@ export type Ausgangfarbe = 0 | 1 | 2 | 3 | 4;
  * `entdeckt`: Die Menschen wissen, ob es hier hinausgeht (erkunden.ts). Bretter kennen sie von Anfang an. `farbe`: nur an den Ausgängen, die diese
  * Runde gehen. `drin`: Sein Werkzeug steckt schon; die Schlösser (`auf`) gehen davon nicht auf.
  */
-export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean; farbe: Ausgangfarbe | null; drin: boolean }
+export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean; farbe: Ausgangfarbe | null; drin: boolean; /** Das Alien hat ihn schon einmal mit seiner Waffe zugemacht. Solange er zu ist, klebt sie noch daran. */ geflickt?: true }
 /** Ein Werkzeug irgendwo im Haus. `gesehen`: Einer der Menschen hat es entdeckt. `da`: Sie haben es, und zwar alle, wie die Schlüssel. `farbe`: die seines Ausgangs. */
 export interface WerkzeugStand extends Punkt3 { art: WerkzeugArt; farbe: Ausgangfarbe; gesehen: boolean; da: boolean }
+/** Eine Waffe des Alien: Solange ihr Ausgang offen ist, liegt sie am anderen Ende des Hauses oder ist in einer Hand. `seit`: seitdem ist sie dort. */
+export interface WaffeStand extends Punkt { art: WaffenArt; durchgang: number; lage: 'liegt' | 'hand'; seit: number }
 /** `leer`: steht schon beim Anpfiff offen, darin war nie etwas. */
 export type KastenZustand = 'leer' | 'zu' | 'offen';
 /** Ein Kästchen mit einem Schlüssel darin. Sind genug gesammelt, lassen sich die Ausgänge knacken. */
@@ -492,6 +494,8 @@ export interface Alien {
   haelt: { nr: number; seit: number } | null;
   /** Der Flitzer in der Hand. Sitzt jemand darin, steht der zugleich in `traegt`. */
   flitzer: { seit: number } | null;
+  /** Die Waffe in der Hand (waffen.ts). Auch damit fängt sie niemanden, und sie behält sie, während sie damit zumacht. */
+  waffe: { art: WaffenArt; seit: number } | null;
   /** Die Faust holt aus; am Ende von `dauer` schlägt sie genau hier ein. */
   schlag: (Punkt3 & { seit: number; dauer: number }) | null;
   /** Restsekunden bis zum nächsten Griff, bis zum nächsten Schlag und bis zum nächsten Horchen. */
@@ -512,8 +516,11 @@ export interface Alien {
 
 // ---------------------------------------------------------------- Pannen
 
+/** Womit das Alien einen offenen Ausgang wieder zumacht, je Ausgang eine (WAFFE_FUER in arena.ts). Auch das ist ein Minispiel, aber keine Panne. */
+export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune';
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
-export type SpielArt = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne';
+export type Pannenart = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne';
+export type SpielArt = Pannenart | WaffenArt;
 /** Was Töne macht, wenn man darauftritt (krach.ts). */
 export type KrachArt = 'ente' | 'diele' | 'glocke' | 'folie' | 'kruemel' | 'dosen' | 'klavier' | 'murmeln';
 /**
@@ -521,7 +528,7 @@ export type KrachArt = 'ente' | 'diele' | 'glocke' | 'folie' | 'kruemel' | 'dose
  * kommt schlecht voran · faustlos: kein Schlag.
  */
 export type Stoerung = 'dunkel' | 'spurlos' | 'taub' | 'zaeh' | 'langsam' | 'faustlos';
-export interface Panne { spiel: SpielArt; seit: number }
+export interface Panne { spiel: Pannenart; seit: number }
 /** Das Alien geht hin, repariert (Minispiel) und kommt wieder. Wann es losgeht, entscheidet es selbst. */
 export type PflichtStufe = 'geht' | 'weg' | 'kommt';
 
@@ -601,16 +608,39 @@ export interface FernseherAufgabe { art: 'fernseher'; an: boolean }
 export interface MotorAufgabe { art: 'motor'; ab: number; stecker: { takt: number; start: number }[]; raus: boolean[] }
 /** Die Badewanne läuft über. `plan`: der Reihe nach, an welchem Griff man drehen muss, 0 links, 1 rechts; `dran`: So viele sind schon zu. `ab`: Serverzeit, zu der es anfing. */
 export interface WanneAufgabe { art: 'wanne'; ab: number; plan: number[]; dran: number }
+/**
+ * Die Waffen. Alle Stellen liegen in einem Feld von 0 bis 1, x nach rechts und y nach unten; gezielt wird immer auf eine Stelle darin. Was sich bewegt, ist aus `ab`
+ * und der Serverzeit zu rechnen, `start` ist der Anteil seines Takts zu Beginn. Wie jede spielt, steht in spiele/waffen/.
+ */
+export interface MagnetAufgabe { art: 'magnet'; ab: number; platten: { versatz: number; takt: number; start: number }[]; treffer: number }
+/** `eis`: je Feld der Scheibe, seit wann es gefroren ist. `strahl`: Dort traf er zuletzt auf. */
+export interface FrostAufgabe { art: 'frost'; eis: (number | null)[]; strahl: { x: number; y: number; um: number } | null }
+/** `reihe`: In dieser Folge kommen die Ecken dran. */
+export interface NaglerAufgabe { art: 'nagler'; ab: number; start: number; reihe: number[]; drin: number }
+/** `bogen`: Phasen der Naht. `weit`: Anteil, der schon dicht ist. */
+export interface SchweissAufgabe { art: 'schweiss'; bogen: number[]; weit: number; um: number | null }
+/** `auf`: So lange nach `ab` bricht es auf. `gross`: So viele Kleckse braucht es. */
+export interface SchaumAufgabe { art: 'schaum'; ab: number; loecher: { x: number; y: number; auf: number; gross: number }[]; voll: number[] }
+/** `reihe`: Nummern der Haken, je zwei hintereinander halten einen Faden. */
+export interface NetzAufgabe { art: 'netz'; wind: number; reihe: number[]; fest: number }
+export interface PfropfenAufgabe { art: 'pfropfen'; ab: number; start: number; drin: number }
+export interface SchwerkraftAufgabe { art: 'schwerkraft'; ab: number; start: number; weg: boolean[]; haelt: { nr: number; um: number } | null }
+/** `takte`: So lange ist der Deckel bei jedem Wurf in der Luft, danach geht es von vorn los. `stellen`: Dorthin sollen die Saugnäpfe, der Reihe nach. `landet`: Dann ist der letzte da, der traf. */
+export interface HarpuneAufgabe { art: 'harpune'; ab: number; takte: number[]; stellen: { x: number; y: number }[]; fest: number; landet: number | null }
+export type Waffenaufgabe = MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe;
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
-export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe;
+export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe | Waffenaufgabe;
 export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe | OffeneAufgabe;
 
+/** Alle Waffen bedient man gleich: dorthin gezielt und geschossen. Wer einen Strahl führt, schickt so einen Zug nach dem anderen, solange der Finger unten ist. */
+export type Waffenzug = { [W in WaffenArt]: { spiel: W; x: number; y: number; um: number } }[WaffenArt];
 /**
  * Ein Zug im Minispiel. Das Spiel steht dabei, damit ein Nachzügler nicht im nächsten Spiel landet. `um`, wo es auf den Augenblick ankommt:
  * die Serverzeit auf dem Bildschirm, wie bei KnackZug.
  */
 export type SpielZug =
+  | Waffenzug
   /** Finger auf dem Kessel (es fließt) oder losgelassen. */
   | { spiel: 'kessel'; haelt: boolean }
   /** Dorthin geschlagen, im Feld von 0 bis 1. */
@@ -669,6 +699,8 @@ export interface Welt {
   /** Für jeden Ausgang, der diese Runde aufgeht, eines. */
   werkzeuge: WerkzeugStand[];
   dinge: DingStand[];
+  /** Je offenem Ausgang eine, womit das Alien ihn wieder zumacht. */
+  waffen: WaffeStand[];
   /** null: In dieser Runde gibt es keinen, etwa beim Üben. */
   flitzer: Flitzer | null;
   /** In der Reihenfolge, in der sie jemand begann. */
@@ -718,7 +750,9 @@ export type AlienAktion =
   /** Auf den Boden klopfen und lauschen, wer sich verrät. Geht auch mit voller Hand. */
   | { art: 'horchen' }
   /** Hingehen und diese Panne beheben. */
-  | { art: 'reparieren'; spiel: SpielArt }
+  | { art: 'reparieren'; spiel: Pannenart }
+  /** Mit der Waffe in der Hand vor ihrem offenen Ausgang: anlegen. */
+  | { art: 'zumachen' }
   /** Mitten im Reparieren aufhören und zurück ins Haus. Die Panne bleibt. */
   | { art: 'aufhoeren' }
   /** Ein Zug im Minispiel. `nr` zählt das Gerät hoch, je Spiel ab 1 (Sicht: pflicht.eigen.nr); jede Nummer gilt nur einmal. */
@@ -837,15 +871,23 @@ export type EreignisInhalt =
   | ({ art: 'post'; lieferung: number } & Punkt3)
   /** Nur für die Menschen: In einem Umschlag steckt dieses Werkzeug. */
   | ({ art: 'postfund'; werkzeug: WerkzeugArt } & Punkt3)
+  /** Nur für das Alien: Ein Ausgang ist offen, und hier liegt, womit es ihn wieder zumacht. */
+  | ({ art: 'waffeDa'; waffe: WaffenArt } & Punkt3)
+  | ({ art: 'waffeHoch'; waffe: WaffenArt } & Punkt3)
+  | ({ art: 'waffeHin'; waffe: WaffenArt } & Punkt3)
+  /** Es legt auf diesen Ausgang an, und er ist zu. Der Ort ist der Ausgang. */
+  | ({ art: 'zumachen'; durchgang: number } & Punkt3)
+  | ({ art: 'ausgangZu'; durchgang: number } & Punkt3)
   /** Im Haus geht etwas kaputt, und es ist wieder heil. */
-  | { art: 'panne'; spiel: SpielArt }
-  | { art: 'behoben'; spiel: SpielArt }
+  | { art: 'panne'; spiel: Pannenart }
+  | { art: 'behoben'; spiel: Pannenart }
   | { art: 'alienGeht' }
   | { art: 'alienKommt' }
   /** Es ist wieder da, mit der Hand dort, wo es repariert hat. */
   | { art: 'alienDa' }
   /** Nur für das Alien: ein Schritt geschafft oder ein Fehler. */
-  | { art: 'spielZug'; gut: boolean }
+  /** `waffe`: mit ihr geschossen, nicht repariert; so klingt es auch. */
+  | { art: 'spielZug'; gut: boolean; waffe?: true }
   /** Nur für das Alien. `schnell`: Zur Belohnung kann es beim Zurückkommen sofort horchen. */
   | { art: 'spielFertig'; schnell: boolean }
   | { art: 'endspurt' }
@@ -938,6 +980,7 @@ export interface AlienSicht {
   traegt: Alien['traegt'];
   haelt: Alien['haelt'];
   flitzer: Alien['flitzer'];
+  waffe: Alien['waffe'];
   /** Nur bei der Geste `werfen`: in welche Richtung. */
   wurf?: Punkt;
   schlag: Alien['schlag'];
@@ -975,6 +1018,8 @@ export interface Sicht {
   /** Nur, was dieser Sitz davon weiß: die Menschen, was sie gefunden haben, das Alien, was in seinem Licht liegt und was sie schon haben. */
   werkzeuge: WerkzeugSicht[];
   dinge: DingStand[];
+  /** Das Alien kennt jede, solange es im Haus ist: Es sind ja seine. Ein Mensch sieht, was in seinem Zimmer liegt oder in einer Hand ist. */
+  waffen: WaffeStand[];
   /** null: Es gibt keinen, oder das Alien sieht ihn gerade nicht. */
   flitzer: FlitzerSicht | null;
   /** Solange jemand erst ansetzt, erfährt das Alien nur davon, wenn es die Stelle sieht, und wer es war, auch danach nur dann. Was von selbst läuft, hört und sieht jeder. */

@@ -279,7 +279,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
 });
 
 describe('Hand des Alien', () => {
-  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, flitzer: null, pannen: [] }, /** Mitten im Wohnzimmer über dem Schuhkarton: Die Hand schwebt darüber hinweg. */ HIER = { x: 27, z: 34 };
+  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, waffe: null, flitzer: null, pannen: [] }, /** Mitten im Wohnzimmer über dem Schuhkarton: Die Hand schwebt darüber hinweg. */ HIER = { x: 27, z: 34 };
   /** Lässt so viele Sekunden vergehen, 60 Bilder je Sekunde; `server` steht, wo er steht. */
   const lass = (h: Handfuehrung, sekunden: number, server: Punkt, stand: Handstand = RUHT, senden: (a: Aktion) => void = () => undefined): Punkt => {
     let p = server;
@@ -333,6 +333,8 @@ describe('Hand des Alien', () => {
     };
     const warm = durch(RUHT), kalt = durch({ ...RUHT, pannen: [{ spiel: 'socken', seit: 0 }] });
     expect(warm).toBeLessThan(200); expect(kalt).toBeGreaterThan(warm * 1.2);
+    // Eine Waffe des Alien ist schwer. Das Gerät weiß es, sonst liefe die Hand voraus und müsste zurück.
+    expect(durch({ ...RUHT, waffe: { art: 'netz', seit: 0 } })).toBeGreaterThan(warm * 1.1);
   });
 
   /** Der Stick zeigt so lange in eine Richtung; der Server ist überall einverstanden. */

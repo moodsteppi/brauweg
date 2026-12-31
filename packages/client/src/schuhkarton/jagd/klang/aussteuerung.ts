@@ -10,7 +10,7 @@ export const ZIEL: Record<Stufe, number> = { leise: -31, mittel: -26, laut: -21,
 /** Musik zählt im Mittel über ihr ganzes Stück. */
 export const ZIEL_MUSIK: Record<Musikstufe, number> = {
   ruhig: -31, jagd: -27, endspurt: -24, frei: -27, bett_kessel: -30, bett_fliege: -30, bett_suppe: -30, bett_kabel: -30, bett_socken: -30,
-  bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30, bett_motor: -30, bett_wanne: -30,
+  bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30, bett_motor: -30, bett_wanne: -30, bett_waffe: -30,
 };
 /** Kein einzelner Klang geht mit seiner Spitze darüber (dBFS), damit der Begrenzer bei ihm ruht. */
 export const SPITZE_HOECHSTENS = -3.5;
@@ -35,6 +35,10 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   schluessel: -17.3,
   schluessel_alle: -17.8,
   ausgang_offen: -13.7,
+  waffe_da: -15.1,
+  waffe_summt: -10.2,
+  waffe_schuss: -19.4,
+  ausgang_zu: -10.9,
   horchen: -18.6,
   echo: -16.6,
   echo_unten: -13,
@@ -312,4 +316,5 @@ export const MUSIK_DB: Partial<Record<Musikstufe, number>> = {
   bett_fernseher: -10.7,
   bett_motor: -12.9,
   bett_wanne: -9.6,
+  bett_waffe: -12,
 };

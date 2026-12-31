@@ -5,7 +5,7 @@ import { DINGE, KAESTEN, KARTONWEGE, TIEFE } from '../src/jagd/arena.js';
 import { wellenankunft, wellenweite } from '../src/jagd/horchen.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { LOECHER } from '../src/jagd/tunnel.js';
-import type { EreignisSicht, Mensch, Punkt3, SpielArt } from '../src/jagd/typen.js';
+import type { EreignisSicht, Mensch, Punkt3, Pannenart } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, HORCHEN, KNACKEN, MENSCH, PANNE, TAKT } from '../src/jagd/werte.js';
 import { IM_KARTON, falscherZug, gib, handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
@@ -143,7 +143,7 @@ test('Alle sehen die Welle und die Echos: Wen es gehört hat, der weiß es und k
 
 test('Danach braucht es ' + HORCHEN.pause + ' s; mit voller Hand geht es, bei pfeifendem Kessel nicht', () => {
   const { r } = lage(BAHN);
-  const stoere = (...arten: SpielArt[]): void => { r.welt.pannen = arten.map((spiel) => ({ spiel, seit: r.welt.zeit })); };
+  const stoere = (...arten: Pannenart[]): void => { r.welt.pannen = arten.map((spiel) => ({ spiel, seit: r.welt.zeit })); };
   assert.ok(horche(r) && !horche(r));
   let n = 0;
   while (r.welt.alien.horchPause > 0) { r.schritt(); n++; assert.ok(n <= HORCHEN.pause * TAKT + 1); }

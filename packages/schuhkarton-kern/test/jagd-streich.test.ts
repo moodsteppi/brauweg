@@ -6,7 +6,7 @@ import { schalterLoesung, umgelegt } from '../src/jagd/spiele/schalter.js';
 import { richtungsWinkel } from '../src/jagd/krach.js';
 import { neueAufgabe, spielFertig, spielZug } from '../src/jagd/spiele/index.js';
 import { streicheAus, vorStreich } from '../src/jagd/tun.js';
-import type { Mensch, SpielArt, StreichSicht } from '../src/jagd/typen.js';
+import type { Mensch, Pannenart, StreichSicht } from '../src/jagd/typen.js';
 import { versetze, wirfUm } from '../src/jagd/welt.js';
 import { DT, KRACH, PANNE, SPIEL, STOERT, STREICH, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
@@ -26,7 +26,7 @@ function lage(nr = 0): { r: Runde; f: Mensch; tu: () => boolean; hin: (nr: numbe
 /** Spielt weiter, bis die Maschine so weit ist, und einen Takt mehr. */
 const bis = (r: Runde, nr: number, was: 'los' | 'trifft'): void => { const { seit } = r.welt.streiche.at(-1)!; while (r.welt.zeit < seit + STREICH.ablauf[nr]![was] + DT / 2) r.schritt(); };
 const laeuft = (r: Runde, sitz = 1): StreichSicht[] => r.sichtFuer(sitz).streiche;
-const kaputt = (r: Runde): SpielArt[] => r.welt.pannen.map((p) => p.spiel);
+const kaputt = (r: Runde): Pannenart[] => r.welt.pannen.map((p) => p.spiel);
 const bereit = (r: Runde, sitz = 1): boolean[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.bereit);
 
 test('Horcht das Alien, während jemand ansetzt, findet es ihn, auch wenn er sich danach nicht mehr rührt', () => {

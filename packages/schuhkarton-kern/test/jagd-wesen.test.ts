@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DURCHGAENGE, LEITER, imKarton } from '../src/jagd/arena.js';
-import { ALIENS, MENSCHEN, WESEN } from '../src/jagd/bots/werte.js';
+import { neuerWaffenplan } from '../src/jagd/bots/waffen.js';
+import { ALIENS, MENSCHEN, WAFFENBOT, WESEN } from '../src/jagd/bots/werte.js';
 import { eigeneFolge, geschickt, geuebt, springtHinaus, zieheAlien, zieheMensch, type MenschWesen } from '../src/jagd/bots/wesen.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { alleSchluessel } from '../src/jagd/tun.js';
@@ -48,7 +49,7 @@ test('das Wesen kommt aus dem Zufall der Runde: gleiche Zahl, gleiches Wesen, un
 
 test('ein gewöhnliches Wesen ist genau die Stärkestufe, und die Stufen verschieben weiter alles', () => {
   assert.deepEqual(geschickt(MENSCHEN.mittel, GEWOEHNLICH), MENSCHEN.mittel);
-  assert.deepEqual(geuebt(ALIENS.mittel, { ohr: 0, zaeh: 0, griff: 0 }), ALIENS.mittel);
+  assert.deepEqual(geuebt(ALIENS.mittel, { ohr: 0, zaeh: 0, griff: 0, riegelt: 0 }), ALIENS.mittel);
   for (const geschick of [-1, -0.4, 0.4, 1]) {
     const [leicht, schwer] = [geschickt(MENSCHEN.leicht, { ...GEWOEHNLICH, geschick }), geschickt(MENSCHEN.schwer, { ...GEWOEHNLICH, geschick })];
     assert.ok(schwer.wischt > leicht.wischt && schwer.verzieht < leicht.verzieht && schwer.zug[1] < leicht.zug[1]);
@@ -63,6 +64,16 @@ test('Aliens unterscheiden sich weniger als Menschen', () => {
     for (const [a, b] of [[st.daneben, ALIENS.mittel.daneben], [st.reaktion[1], ALIENS.mittel.reaktion[1]], [st.horcht[1], ALIENS.mittel.horcht[1]]] as const) assert.ok(a / b < WESEN.geschick && b / a < WESEN.geschick);
     // Ihre Minispiele gehören nicht dazu.
     assert.deepEqual([st.minispiel, st.patzer], [ALIENS.mittel.minispiel, ALIENS.mittel.patzer]);
+  }
+});
+
+test('ein Alien macht offene Ausgänge lieber wieder zu als das andere, aber keines immer oder nie', () => {
+  const plan = (riegelt: number) => neuerWaffenplan({ riegelt });
+  assert.deepEqual(plan(0), neuerWaffenplan(), 'ein gewöhnliches ist genau die Stärkestufe');
+  assert.ok(plan(-1).weit < plan(0).weit && plan(0).weit < plan(1).weit);
+  for (const nutzt of Object.values(WAFFENBOT.nutzt)) {
+    const oft = [-1, 0, 1].map((r) => nutzt ** (1 / plan(r).gern));
+    assert.ok(oft[0]! > 0.2 && oft[0]! < oft[1]! && oft[1]! < oft[2]! && oft[2]! < 1, oft.join(' '));
   }
 });
 

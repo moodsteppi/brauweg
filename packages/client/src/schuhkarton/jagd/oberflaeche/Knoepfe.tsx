@@ -1,11 +1,11 @@
 /**
  * Was unter dem rechten Daumen liegt: ein großer Knopf, der sich nach der Lage richtet. Beim Menschen gibt es nur ihn: Ist etwas in Reichweite, tut
  * er genau das, sonst springt er. Beim Alien greift er oder stellt ab, dazu kommen kleinere: daneben der Faustschlag, darüber das Horchen und klein die Übersicht. Laufen und die Hand führen brauchen keinen.
- * Steht das Alien vor etwas Kaputtem, repariert der große Knopf.
+ * Steht das Alien vor etwas Kaputtem, repariert der große Knopf. Mit der Waffe vor ihrem Ausgang macht er ihn zu, vor einem falschen sagt er das; abgelegt wird sie so lange mit dem kleinen daneben.
  */
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 
-import type { SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KLETTERN, SEIL, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
@@ -13,7 +13,7 @@ import { tf } from '../../../i18n/einsetzen';
 import { beimDruck } from '../../oberflaeche/druck';
 import { fuehle } from '../../oberflaeche/fuehlbar';
 import type { Zug } from '../vorhersage';
-import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Losbild, Pannenbild, Springbild, TatBild, Werkzeugbild, Wurfbild, Einwurfbild } from './Bilder';
+import { Abstellbild, Faustbild, Handbild, Hausbild, Horchbild, Losbild, Pannenbild, Springbild, TatBild, Waffenbild, Werkzeugbild, Wurfbild, Einwurfbild } from './Bilder';
 import { farbstil } from './farbstil';
 import type { AlienLage, MenschLage } from './lage';
 import { rufe } from './Patzer';
@@ -144,7 +144,7 @@ export function MenschKnoepfe({ mensch: { tat, frei }, zug, gerappelt, onDruck, 
 
 /** Ein Knopf mit Pause. Er bleibt drückbar, auch wenn gerade nichts geht: Ein gesperrter ließe den Finger auf das Haus dahinter durch. */
 function Pausenknopf({ art, stand, aus, schuld, bild, onDruck }: {
-  art: 'schlag' | 'werfen' | 'hinein' | 'horchen'; stand: number | null; aus: boolean; /** Diese Panne ist schuld, dass gar nichts geht. */ schuld: SpielArt | null; bild: ReactNode; onDruck: () => void;
+  art: 'schlag' | 'werfen' | 'hinein' | 'ablegen' | 'horchen'; stand: number | null; aus: boolean; /** Diese Panne ist schuld, dass gar nichts geht. */ schuld: Pannenart | null; bild: ReactNode; onDruck: () => void;
 }): ReactNode {
   return (
     <button type="button" className={`skj-pause skj-${art}`} aria-disabled={aus || schuld !== null || stand !== null} {...beimDruck(onDruck)}>
@@ -154,8 +154,8 @@ function Pausenknopf({ art, stand, aus, schuld, bild, onDruck }: {
   );
 }
 
-export function AlienKnoepfe({ alien: { uebersicht, voll, zappelt = null, wirft = false, hinein = false, davor, faust, faustlos, horchen, taub }, onGreifen, onSchlag, onHorchen, onUebersicht }: {
-  alien: Partial<Pick<AlienLage, 'zappelt' | 'wirft' | 'hinein'>> & Pick<AlienLage, 'uebersicht' | 'voll' | 'davor' | 'faust' | 'faustlos' | 'horchen' | 'taub'>; /** Was der große Knopf gerade sagt: greifen, abstellen oder reparieren. */ onGreifen: () => void; /** Zuschlagen, oder wegwerfen, wen sie trägt. */ onSchlag: () => void; onHorchen: () => void;
+export function AlienKnoepfe({ alien: { uebersicht, voll, zappelt = null, wirft = false, hinein = false, waffe = null, davor, faust, faustlos, horchen, taub }, onGreifen, onSchlag, onHorchen, onUebersicht }: {
+  alien: Partial<Pick<AlienLage, 'zappelt' | 'wirft' | 'hinein' | 'waffe'>> & Pick<AlienLage, 'uebersicht' | 'voll' | 'davor' | 'faust' | 'faustlos' | 'horchen' | 'taub'>; /** Was der große Knopf gerade sagt: greifen, abstellen, reparieren oder zumachen. */ onGreifen: () => void; /** Zuschlagen, oder wegwerfen, wen sie trägt. */ onSchlag: () => void; onHorchen: () => void;
   /** Fehlt in der Übung: Dort ist ohnehin alles zu sehen. */
   onUebersicht?: () => void;
 }): ReactNode {
@@ -165,6 +165,9 @@ export function AlienKnoepfe({ alien: { uebersicht, voll, zappelt = null, wirft 
     if (zappelt !== null && zappelt > vorher.current) { fuehle('warnung'); gross.current?.animate?.([0, -13, 11, -7, 4, 0].map((w) => ({ rotate: `${w}deg` })), { duration: 480, easing: 'ease-out' }); }
     vorher.current = zappelt ?? 0;
   }, [zappelt]);
+  const vor = waffe?.vor ?? null, falsch = vor === 'falsch';
+  // Vor dem falschen Ausgang geschieht nichts, und das soll man spüren.
+  const tu = (): void => { if (falsch) { fuehle('warnung'); gross.current?.animate?.([0, -9, 9, -6, 6, 0].map((x) => ({ translate: `${x}px` })), { duration: 360, easing: 'ease-out' }); } else onGreifen(); };
   return (
     <div className="skj-knoepfe skj-hand">
       {onUebersicht && (
@@ -176,10 +179,11 @@ export function AlienKnoepfe({ alien: { uebersicht, voll, zappelt = null, wirft 
       {/* Hat sie jemanden oder den Flitzer, ist es derselbe Knopf: Schlagen kann sie dann ohnehin nicht. */}
       {wirft
         ? <Pausenknopf art={hinein ? 'hinein' : 'werfen'} stand={null} aus={false} schuld={null} bild={hinein ? <Einwurfbild /> : <Wurfbild />} onDruck={onSchlag} />
+        : vor ? <Pausenknopf art="ablegen" stand={null} aus={false} schuld={null} bild={<Abstellbild />} onDruck={onSchlag} />
         : <Pausenknopf art="schlag" stand={faust} aus={voll} schuld={faustlos} bild={<Faustbild />} onDruck={onSchlag} />}
-      <button ref={gross} type="button" className="skj-gross skj-greifen" data-voll={voll || undefined} data-davor={davor ?? undefined} {...beimDruck(onGreifen)}>
+      <button ref={gross} type="button" className="skj-gross skj-greifen" data-voll={voll || undefined} data-davor={davor ?? undefined} data-vor={vor ?? undefined} aria-disabled={falsch || undefined} style={vor && !falsch ? farbstil(waffe?.farbe) : undefined} {...beimDruck(tu)}>
         {zappelt !== null && <Stuecke stand={zappelt} />}
-        {voll ? <Abstellbild /> : davor ? <Pannenbild spiel={davor} /> : <Handbild />}<b>{t(voll ? 'schuhkarton.jagd.abstellen' : davor ? 'schuhkarton.jagd.reparieren' : 'schuhkarton.jagd.greifen')}</b><Zeichen griff="greifen" />
+        {vor ? <Waffenbild kreuz={falsch} /> : voll ? <Abstellbild /> : davor ? <Pannenbild spiel={davor} /> : <Handbild />}<b>{t(vor ? `schuhkarton.jagd.${falsch ? 'falsch' : 'zumachen'}` : voll ? 'schuhkarton.jagd.abstellen' : davor ? 'schuhkarton.jagd.reparieren' : 'schuhkarton.jagd.greifen')}</b><Zeichen griff="greifen" />
       </button>
     </div>
   );

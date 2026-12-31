@@ -9,7 +9,7 @@
  * Andere Startwerte: FANGJAGD_AB=61 FANGJAGD_RUNDEN=20 (je Besetzung).
  */
 import assert from 'node:assert/strict';
-import { DURCHGAENGE, KAESTEN, drinnen, festmacher, flitzerKoerper, istFrei } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN, WAFFE_FUER, drinnen, festmacher, flitzerKoerper, istFrei } from '../src/jagd/arena.js';
 import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
@@ -27,13 +27,18 @@ const EPS = 1e-6;
 // ---------------------------------------------------------------- Was nach jedem Takt gilt
 
 /** Nichts davon gehört zu dem, was im Haus geschieht; alles andere wäre ein Leck. */
-const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende']);
+const DARF_WEG: ReadonlySet<EreignisInhalt['art']> = new Set(['panne', 'behoben', 'zumachen', 'ausgangZu', 'alienGeht', 'alienKommt', 'alienDa', 'spielZug', 'spielFertig', 'fehlstart', 'loch', 'abflug', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung', 'ende']);
 
 function pruefeAbwesend(s: Sicht, wo: string): void {
   assert.deepEqual([s.menschen, s.zusatz], [[], {}], `${wo}: Das Alien ist weg und sieht etwas`);
-  assert.ok(s.durchgaenge.every((d) => d.fortschritt === 0 && d.auf === 0 && (!DURCHGAENGE[d.nr]!.hinaus || d.zustand !== 'offen')), `${wo}: Ausgänge`);
+  // Den Ausgang, vor dem es mit der Waffe steht, hat es vor Augen.
+  const vorSich = (d: Sicht['durchgaenge'][number]): boolean => s.alien.waffe !== null && WAFFE_FUER[DURCHGAENGE[d.nr]!.art] === s.alien.waffe.art;
+  assert.ok(s.durchgaenge.every((d) => vorSich(d) || (d.fortschritt === 0 && d.auf === 0 && (!DURCHGAENGE[d.nr]!.hinaus || d.zustand !== 'offen'))), `${wo}: Ausgänge`);
   assert.ok(s.kaesten.every((k) => k.fortschritt === 0 && k.auf === 0 && k.zustand !== 'offen') && s.spuren.every((p) => p === null), `${wo}: Kästchen und Spuren`);
-  const { traegt, anlauf, haelt, flitzer, schlag } = s.alien;
+  const { traegt, anlauf, haelt, flitzer, schlag, waffe, pflicht } = s.alien;
+  // Nur die Waffe behält es in der Hand, und die auch nur, wenn es damit zumacht.
+  assert.ok(waffe === null || waffe.art === pflicht?.spiel, `${wo}: Waffe`);
+  assert.deepEqual(s.waffen, [], `${wo}: Waffen`);
   assert.deepEqual([traegt, anlauf, haelt, flitzer, schlag, s.flitzer], [null, null, null, null, null, null], `${wo}: Hand`);
   for (const e of s.ereignisse) assert.ok(DARF_WEG.has(e.art), `${wo}: erfährt ${e.art}`);
   // Wer ausbricht, das erfährt es auch dort, aber nicht länger.
@@ -41,7 +46,7 @@ function pruefeAbwesend(s: Sicht, wo: string): void {
 }
 
 function pruefeZahlen(r: Runde, wo: string): void {
-  const { aliens, menschen, durchgaenge, kaesten, schluessel, dinge } = r.welt;
+  const { aliens, menschen, durchgaenge, kaesten, schluessel, dinge, waffen } = r.welt;
   const anteil = (n: number, was: string): void => assert.ok(n >= 0 && n <= 1 + EPS, `${wo}: ${was} ist ${n}`);
   for (const f of menschen) {
     anteil(f.zappeln, 'Zappeln');
@@ -66,6 +71,11 @@ function pruefeZahlen(r: Runde, wo: string): void {
   // In einer Hand ist immer nur eins, ein Mensch oder ein Ding, und in zwei Händen nie dasselbe.
   assert.ok(aliens.every((a) => !(a.haelt && a.traegt)), `${wo}: Hand`);
   assert.deepEqual(dinge.filter((d) => d.lage === 'gehoben').map((d) => d.nr), aliens.flatMap((a) => (a.haelt ? [a.haelt.nr] : [])).sort((a, b) => a - b), `${wo}: gehoben`);
+  // Je Ausgang höchstens eine Waffe, und nur, solange er offen ist; jede liegt oder ist in genau einer Hand, und dort ist sonst nichts.
+  for (const w of waffen) assert.ok(durchgaenge[w.durchgang]!.zustand === 'offen' && WAFFE_FUER[DURCHGAENGE[w.durchgang]!.art] === w.art, `${wo}: ${w.art} ohne offenen Ausgang`);
+  assert.equal(new Set(waffen.map((w) => w.durchgang)).size, waffen.length, `${wo}: zwei Waffen für einen Ausgang`);
+  assert.deepEqual(waffen.filter((w) => w.lage === 'hand').map((w) => w.art).sort(), aliens.flatMap((a) => (a.waffe ? [a.waffe.art] : [])).sort(), `${wo}: Waffe in der Hand`);
+  assert.ok(aliens.every((a) => !a.waffe || (!a.traegt && !a.haelt && !a.flitzer)), `${wo}: Hand mit Waffe`);
   const getragen = aliens.flatMap((a) => (a.traegt ? [a.traegt.id] : []));
   assert.equal(new Set(getragen).size, getragen.length, `${wo}: zwei Hände, ein Mensch`);
   // Ein Ding ist nur einmal kaputt, und daran sitzt höchstens eines.
@@ -97,13 +107,15 @@ const kommtWeg = (f: Mensch, fest: readonly Flaeche[], dinge: readonly DingStand
   return false;
 });
 
-/** `fiel`: wie schnell jeder vor diesem Takt stieg oder fiel. */
-function pruefeMenschen(r: Runde, fiel: Map<MenschId, number>, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
+/** `fiel`: wie schnell jeder vor diesem Takt stieg oder fiel. `gefuehrt`: wer im Takt davor nicht selbst lief. */
+function pruefeMenschen(r: Runde, fiel: Map<MenschId, number>, gefuehrt: Set<MenschId>, vorher: readonly Flaeche[], fest: readonly Flaeche[], wo: string): void {
   for (const f of r.welt.menschen) {
     const zuletzt = fiel.get(f.id) ?? 0;
     fiel.set(f.id, f.vy);
     if (f.ort !== 'haus') continue;
-    if (wirdGefuehrt(f)) continue;
+    if (wirdGefuehrt(f)) { gefuehrt.add(f.id); continue; }
+    // Trifft die Faust ihn mitten im Streich, liegt er, wo der Weg dorthin ihn gerade hatte, vielleicht dicht am Domino. Daneben schiebt ihn erst der nächste Takt.
+    if (gefuehrt.delete(f.id) && f.liegt > 0) continue;
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     // Trifft die Faust jemanden mitten im Fall, fliegt er schon wieder hoch; bewegt hat er sich in diesem Takt aber noch fallend, dicht an einer Kante vorbei.
     const fehler = fehlerhaft(f.vy > 0 && zuletzt < 0 && !f.amBoden ? { ...f, vy: zuletzt } : f, [], vorher);
@@ -120,7 +132,7 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
   const r = runde(menschen, startwert, true, aliens), { welt } = r, wild = bots ? null : wilde(r, startwert);
   const ereignisse = r as unknown as { gemerkt: { ereignis: Ereignis }[] };
   const b: Befund = { menschen, aliens, startwert, sieger: '', grund: '', dauer: 0, fluchten: [], weg: 0, zahl: new Map() };
-  const zuletzt = new Map<MenschId, DurchgangArt>(), fiel = new Map<MenschId, number>(), festFuer = festmacher();
+  const zuletzt = new Map<MenschId, DurchgangArt>(), fiel = new Map<MenschId, number>(), gefuehrt = new Set<MenschId>(), festFuer = festmacher();
   let nr = 0, bisher = 0, haus: readonly Flaeche[] | null = null;
   while (!r.vorbei) {
     // Wer gerade durch einen Ausgang klettert oder im Garten ist, während die Zeit abläuft, hat noch das Nachspiel.
@@ -137,7 +149,7 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
     // Nur wenn sich etwas bewegt hat; Büsche ändern an `fest` nichts, darum auch jede Sekunde einmal.
     if (fest !== haus || welt.takt % 20 === 0) assert.equal(falschGestellt(welt.dinge), null, wo);
     haus = fest;
-    pruefeMenschen(r, fiel, vorher, fest, wo);
+    pruefeMenschen(r, fiel, gefuehrt, vorher, fest, wo);
     pruefeFlitzer(r, fest, wo);
     for (const alien of welt.aliens) if (istWeg({ alien }) && !r.vorbei) { pruefeAbwesend(r.sichtFuer(alien.sitz, bisher), wo); b.weg++; }
     bisher = r.letztesEreignis;

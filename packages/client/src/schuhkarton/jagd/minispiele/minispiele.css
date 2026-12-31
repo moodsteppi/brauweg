@@ -14,6 +14,8 @@
   position: absolute; right: calc(var(--rechts) + 7px); top: calc(var(--oben) + 7px); z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; border: 3px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte);
   font-size: 15px; font-weight: 900; line-height: 1; touch-action: none; pointer-events: auto; animation: skm-darf 0.2s linear calc(var(--skm-seit) + 1.5s) both;
 }
+/* Einen Ausgang zumachen kann man gleich wieder lassen: Die Waffe bleibt ja in der Hand. */
+.sk .skm-weg[data-gleich] { animation-delay: var(--skm-ab, 0s); }
 .skm-weg::after { content: ''; position: absolute; inset: -8px; }
 .skm-weg b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sk .skm-weg .skj-bild { width: 20px; height: 20px; stroke-width: 7; }

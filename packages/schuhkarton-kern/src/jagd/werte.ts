@@ -5,7 +5,7 @@
  * (test/jagd-ausgleich-simulation.ts).
  */
 import { KNACKZAHLEN } from './knack/zahlen.js';
-import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, SpielArt, Stoerung, Zahlen } from './typen.js';
+import type { KrachArt, DurchgangArt, Farbe, Form, KnackArt, Menschenzahl, Muster, Pannenart, SpielArt, Stoerung, WaffenArt, Zahlen } from './typen.js';
 
 /** Takte je Sekunde. Server, Vorhersage im Client und Tests rechnen mit genau diesem Schritt. */
 export const TAKT = 20;
@@ -767,7 +767,7 @@ export const DACH = {
   griffPause: 0.5,
 } as const;
 /** Wie jede Panne stört. Sechs Arten für vierzehn Spiele: Sonst müsste man für jede eine neue Regel lernen. */
-export const STOERT: Record<SpielArt, Stoerung> = {
+export const STOERT: Record<Pannenart, Stoerung> = {
   // Das Licht ist aus.
   kabel: 'dunkel', lampe: 'dunkel', schalter: 'dunkel',
   // Rauch über dem Boden, und Wasser, das alles wegspült.
@@ -784,18 +784,67 @@ export const STOERT: Record<SpielArt, Stoerung> = {
   buecher: 'faustlos',
 };
 /** Der Lichtkreis bei diesen Pannen. */
-export const lichtWeite = (pannen: readonly { spiel: SpielArt }[]): number =>
+export const lichtWeite = (pannen: readonly { spiel: Pannenart }[]): number =>
   pannen.reduce<number>((w, { spiel }) => w * (STOERT[spiel] === 'dunkel' ? PANNE.dunkel : spiel === 'suppe' ? PANNE.rauch : 1), ALIEN.licht);
 
-export const SPIELE: readonly SpielArt[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];
+/** Womit das Alien Ausgänge wieder zumacht (waffen.ts). */
+export const WAFFE = {
+  /** So weit neben ihrer Mitte darf der Griff liegen. Sie ist gut anderthalb Meter lang. */
+  umkreis: 1.2,
+  /** So viel langsamer ist die Hand damit. Sie soll ankommen, solange noch jemand im Haus ist, aber man soll sie kommen sehen. */
+  tempo: 0.8,
+  /** Nach dem Ablegen greift sie so lange nicht: weniger als nach einem Ding, denn darunter versteckt sich niemand. */
+  ablegen: 0.5,
+  /** So nah muss die Hand dem Ausgang sein oder der Stelle davor (STATIONEN). */
+  reichweite: 3.4,
+  /** Wer nach so vielen Sekunden noch zielt, hat getroffen: Länger soll keine Aufgabe das Alien aufhalten, diese nicht und keine andere. */
+  hoechstens: WEG.hoechstens,
+  /** Schneller als so ist keiner zu, wie gut auch immer man schießt. */
+  mindestens: 2.5,
+  /** So lange sieht es noch zu, wie der Ausgang zuschnappt. */
+  danach: 0.8,
+  /** Frühestens so lange nach dem Zumachen kommt die nächste Waffe für denselben Ausgang. */
+  wieder: 6,
+  /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
+  morsch: 1,
+} as const;
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune'];
+export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
+/** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
+const WAFFENSPIEL = {
+  /** Die Platte schwingt um die Stelle, auf die man zielt, `versatz` daneben. */
+  magnet: { abstand: 0.3, platten: 3, ausschlag: 0.26, takt: { von: 1.7, bis: 2.1 }, versatz: { von: 0.14, bis: 0.24 }, trifft: 0.1 },
+  /** `strahl`: Halbmesser, so groß, dass eine Bahn zwei Reihen auch dann nimmt, wenn der Daumen um 20 Bildpunkte schwankt. `tempo`: So schnell läuft er dem Finger höchstens nach. Nach `absetzen` ohne Strahl fängt er neu an, und nach `taut` ist ein Feld wieder frei. */
+  frost: { abstand: 0, spalten: 5, zeilen: 4, strahl: 0.2, tempo: 0.8, absetzen: 0.25, taut: 7 },
+  /** `ecke`: So weit liegt jede von der Mitte. `wackelt`: Bogenmaß, solange kein Nagel steckt. */
+  nagler: { abstand: 0.25, ecke: 0.29, wackelt: 0.42, takt: 2.4, trifft: 0.115 },
+  /** Der Brenner fährt von selbst (`tempo` in Nähten je Sekunde), man führt ihn nur auf und ab. Weiter als `daneben` spritzt es. */
+  schweiss: { abstand: 0, tempo: 0.3, trifft: 0.11, daneben: 0.27, absetzen: 0.25, hub: [0.19, 0.08], wellen: [1.1, 2.3] },
+  /** `alle`: So lange nach dem einen bricht das nächste auf. `weg`: So weit liegen zwei mindestens auseinander. */
+  schaum: { abstand: 0.15, loecher: 5, grosse: 2, alle: 0.5, rand: 0.15, weg: 0.3, trifft: 0.13 },
+  /** Der Faden sinkt mit dem Quadrat des Wegs und treibt im Wind. `ab`: Dort steht die Waffe. */
+  netz: { abstand: 0.35, haken: { x: 0.31, y: 0.26 }, ab: { x: 0.5, y: 1.15 }, sinkt: 0.15, wind: { von: 0.05, bis: 0.13 }, trifft: 0.11 },
+  /** `strom`: So weit drückt ihn das Wasser zur Seite; mit jedem, der steckt, wird es weniger. */
+  pfropfen: { abstand: 0.35, anzahl: 3, strom: 0.3, weniger: 0.22, takt: 3, trifft: 0.11 },
+  /** Die Brocken ziehen auf einer Bahn um das Loch. `haelt`: So lange muss einer am Strahl hängen, bis er loslässt, wo man will. */
+  schwerkraft: { abstand: 0, brocken: 4, bahn: 0.37, takt: 8, greift: 0.13, loch: 0.15, haelt: 0.15 },
+  /**
+   * Der Deckel ist je Wurf `luft` Sekunden oben und liegt danach `liegt`. `flug`: So lange braucht der Saugnapf; klafft der Deckel bei seiner Ankunft höchstens noch um `drueckt`, haftet
+   * er. `haelt`: So viel niedriger fliegt er mit jedem, der klebt. `breit` und `tief`: Dort liegen die Stellen, jede wenigstens `weg` neben den anderen.
+   */
+  harpune: { abstand: 0.35, naepfe: 3, flug: 0.35, luft: { von: 0.85, bis: 1.2 }, liegt: 0.45, wuerfe: 7, drueckt: 0.22, haelt: 0.22, breit: { von: 0.16, bis: 0.72 }, tief: { von: 0.3, bis: 0.75 }, weg: 0.27, trifft: 0.12 },
+} as const;
+
+export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];
 /** Schalter, Fernseher und Motor macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
-export const VON_ALLEIN: readonly SpielArt[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne');
+export const VON_ALLEIN: readonly Pannenart[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
  * Kessel und Suppe brauchen keinen: Einfüllen dauert, und zu schnelles Rühren spritzt. Teller und Bücher dauern so lange, wie sie dauern.
  */
 export const SPIEL = {
+  ...WAFFENSPIEL,
   kessel: { abstand: 0, becher: 3, /** Füllung je Sekunde. */ tempo: { von: 0.55, bis: 0.75 }, /** Untere Kante des grünen Felds. */ gruen: { von: 0.6, bis: 0.74 }, breite: 0.18 },
   fliege: {
     abstand: 0.25, treffer: 5, umkreis: 0.12,

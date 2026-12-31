@@ -9,7 +9,7 @@ import { STAPELUNGEN } from './knack/latten.js';
 import { ROHRE } from './spiele/rohr.js';
 import type { Aktion, AlienAktion, KnackZug, Rolle, Seite, Sicht, SkinId, SpielZug } from './typen.js';
 import type { Aenderung } from './sichtpost.js';
-import { KNACK, KNACKFELD, SPIEL, SPIELE, aliensFuer } from './werte.js';
+import { KNACK, KNACKFELD, SPIEL, SPIELE, WAFFENSPIELE, aliensFuer } from './werte.js';
 
 export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
 
@@ -36,9 +36,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 33 der Garten mit hohem Gras, Büschen und Gängen durch dicke Hecken, in denen das Alien niemanden sieht, und wo jemand ausbricht, weiß es nur noch zwei Sekunden lang,
  * 34 die Pflanze auf der Fensterbank, die man gießt, und die Post in der Haustür,
  * 35 das Labyrinth unter dem Bett, und jeder Takt in der Hand ist anders lang; ein altes Gerät zeigte den Ring im falschen Augenblick,
- * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 ist für das Terrarium vergeben).
+ * 37 der Weg durch die Luft: Hakenkanone, Seil, Papierflugzeug und Loch im Rolltor, dazu das Steigrohr und der harte Aufprall (36 ist für das Terrarium vergeben),
+ * 38 die Waffen, mit denen das Alien offene Ausgänge wieder zumacht.
  */
-export const PROTOKOLL = 37;
+export const PROTOKOLL = 38;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -120,7 +121,7 @@ export const ERSETZT = 4002;
 
 const zahl = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'werfen', 'horchen', 'reparieren', 'aufhoeren', 'spiel']);
+const ALIEN_ARTEN: ReadonlySet<string> = new Set<AlienAktion['art']>(['hand', 'greifen', 'schlag', 'werfen', 'horchen', 'reparieren', 'zumachen', 'aufhoeren', 'spiel']);
 export const rolleVon = (aktion: Aktion): Rolle => (ALIEN_ARTEN.has(aktion.art) ? 'alien' : 'mensch');
 
 const stelle = (v: unknown, anzahl: number): v is number => zahl(v) && Number.isInteger(v) && v >= 0 && v < anzahl;
@@ -134,7 +135,8 @@ const LATTEN = STAPELUNGEN[0]!.length;
 /** Nur Form und Wertebereich; ob der Zug stimmt, entscheidet das Spiel (spiele/). */
 function leseZug(roh: unknown): SpielZug | null {
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
-  const z = roh as Record<string, unknown>;
+  const z = roh as Record<string, unknown>, waffe = WAFFENSPIELE.find((w) => w === z.spiel);
+  if (waffe) return anteil(z.x) && anteil(z.y) && zahl(z.um) ? { spiel: waffe, x: z.x, y: z.y, um: z.um } : null;
   switch (z.spiel) {
     case 'kessel': return typeof z.haelt === 'boolean' ? { spiel: 'kessel', haelt: z.haelt } : null;
     case 'fliege': return anteil(z.x) && anteil(z.y) ? { spiel: 'fliege', x: z.x, y: z.y } : null;
@@ -209,6 +211,7 @@ export function leseAktion(roh: unknown): Aktion | null {
     case 'schlag': return { art: 'schlag' };
     case 'werfen': return { art: 'werfen' };
     case 'horchen': return { art: 'horchen' };
+    case 'zumachen': return { art: 'zumachen' };
     case 'aufhoeren': return { art: 'aufhoeren' };
     case 'reparieren': {
       const spiel = SPIELE.find((s) => s === n.spiel);

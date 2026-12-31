@@ -70,6 +70,8 @@ export const WESEN = {
   springt: 0.5, springtEher: 0.2, springtBis: 12,
   /** Aliens, in kleinerer Spanne: So viel mal öfter horchen sie, so viel mal länger bleiben sie dran, so viel mal genauer und schneller packen sie zu. */
   ohr: 1.5, zaeh: 1.35, griff: 1.2,
+  /** Und zu den Waffen: So viel eher holt es eine (als Hochzahl, damit aus selten nie immer wird), und so viel mal weiter läuft es dafür. */
+  riegelt: 1.6, riegeltWeit: 1.3,
 } as const;
 
 /** Knackspiele, gleich für alle Stärken. */
@@ -251,4 +253,18 @@ export const MINISPIEL = {
   korb: 1.6, merkt: 0.25,
   /** So lange (s) muss ein Stecker noch Ruhe geben, damit es an ihm zieht. */
   stecker: 0.15,
+} as const;
+
+/** Offene Ausgänge wieder zumachen, siehe waffen.ts. */
+export const WAFFENBOT = {
+  /** So oft kümmert er sich überhaupt um einen offenen Ausgang; sein Wesen verschiebt es (WESEN.riegelt). */
+  nutzt: { leicht: 0.45, mittel: 0.65, schwer: 0.85 } as Readonly<Record<Staerke, number>>,
+  /** So lange plant er dafür, ohne Fehler: wie jemand, der es ein paarmal gemacht hat. */
+  spiel: { leicht: [7, 10], mittel: [5, 8], schwer: [3.6, 5.5] } as Readonly<Record<Staerke, Spanne>>,
+  /** Weiter läuft er nicht, um eine zu holen; wie weit genau, macht auch sein Wesen aus. Kommt er später näher vorbei, nimmt er sie dann mit. */
+  weit: 45,
+  /** Läuft jemand so nah an der vollen Hand vorbei, lässt er sie fallen und greift zu; wer schon draußen ist, zählt aus größerer Entfernung. */
+  laesst: 7, laesstDraussen: 16,
+  /** Froststrahler: So viele Scheibenbreiten fährt er insgesamt ab. Schwerkraftkanone: So lange trägt er einen Brocken bis zum Loch. */
+  bahn: 4, haelt: 0.6,
 } as const;

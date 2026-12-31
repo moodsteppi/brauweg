@@ -11,7 +11,7 @@ import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { zappellaengen } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Aktion, AusgangArt, Ausgangfarbe, Mensch, MenschId, Punkt, Rolle, Sicht, SkinId, SpielArt, Welt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, AusgangArt, Ausgangfarbe, Mensch, MenschId, Pannenart, Punkt, Rolle, Sicht, SkinId, Welt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { imGarten, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
@@ -64,7 +64,7 @@ function ruhigerGriff(griff: { id: MenschId; seit: number }): number {
   return griff.seit;
 }
 /** Was das Alien am Ende repariert. */
-const PANNE: SpielArt = 'teller';
+const PANNE: Pannenart = 'teller';
 
 /** Sekunden: so lange liegt man im Versteck, so lange sucht die Hand einen höchstens, so weit zielt sie voraus, so lange steht ein Zuruf, so lange nach dem Aufruf horcht es, so selten muss man auf eine Pause warten. */
 const VERSTECKT = 1.2, JAGT_HOECHSTENS = 20, VORHALT = 0.25, ZURUF = 2, VOR_DEM_HORCHEN = 1.8, PAUSE = 1.5;

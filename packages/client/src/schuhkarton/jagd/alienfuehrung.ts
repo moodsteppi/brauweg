@@ -13,6 +13,7 @@ import { Feder, Gleiter } from '../gleiten';
 import { bildhoehe, insBild } from './ebene';
 import type { Alien, Jagdgesten } from './modelle/auswahl';
 import { HEBEHOEHE } from './modelle/dinge';
+import { WAFFENHOCH } from './modelle/waffen';
 
 /** Was die Hand auf der Bühne anfassen kann. */
 export interface Buehne {
@@ -123,7 +124,7 @@ export class Alienfuehrung {
       } else if (soll !== 'werfen') g.loslassen();
     }
     switch (soll.split(':')[0]) {
-      case 'heben': g.heben(HEBEHOEHE + (a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : FLITZER.hoehe + KOPFHOCH)); break;
+      case 'heben': g.heben(HEBEHOEHE + (a.waffe ? WAFFENHOCH : a.haelt ? DINGMASS[DINGE[a.haelt.nr]!.art].h : FLITZER.hoehe + KOPFHOCH)); break;
       case 'wehen': {
         const d = dinge.filter((e) => e.lage === 'fliegt').sort((e, f) => f.seit - e.seit)[0];
         if (d) g.wehen(insBild({ x: d.von.x, y: 0.4, z: d.von.z }), { x: d.x - d.von.x, z: d.z - d.von.z }, { seit: Math.max(0, zeit - d.seit) });
@@ -154,6 +155,7 @@ export function gesteAus(a: AlienSicht): string {
   // Auch mit jemandem darin hält sie das Auto und nicht ihn.
   if (a.flitzer) return 'heben:flitzer';
   if (a.traegt) return `mensch:${a.traegt.id}`;
+  if (a.waffe) return 'heben:waffe';
   if (a.haelt) return `heben:${a.haelt.nr}`;
   if (a.anlauf) return `greifen:${a.anlauf.seit}`;
   if (a.schlag) return `schlagen:${a.schlag.seit}`;

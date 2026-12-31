@@ -10,10 +10,10 @@ import { ABLAGEN, DURCHGAENGE, FLIEGERWEG, GRABUNG, drinnen, imKarton, KAESTEN, 
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { alleSchluessel, freigeschaltet, istVersorgt, vorPanne, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, freigeschaltet, istVersorgt, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imStadt, stadtDavor, stadtDrin } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Phase, Punkt, Punkt3, Schluessel, Sicht, SkinId, SpielArt, Stoerung, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DurchgangSicht, KartonwegArt, MenschId, MenschSicht, Pannenart, Phase, Punkt, Punkt3, Schluessel, Sicht, SkinId, Stoerung, WaffenArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DURCHGANG, KANTE, KARTONWERTE, ROHRWERTE, STOERT, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { skinVon } from '../../skin';
@@ -81,7 +81,8 @@ export interface Ziel {
 }
 /** Wo es hinausgeht, für den Pfeil dorthin (Auswege.tsx), und wo ein Werkzeug liegt; `nr` ist dann seine Ablage. */
 /** `easy` und `hard` gibt es nur im Schuhkarton: die Leiter, die dauert, aber immer klappt, und der Weg, zu dem man hinaufspringen muss. */
-export interface Ausweg { art: 'ausgang' | 'tor' | 'werkzeug' | 'easy' | 'hard'; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt; farbe?: Ausgangfarbe | null }
+/** `waffe`: Hier liegt, womit das Alien den Ausgang mit dieser Nummer wieder zumacht. `ruft`: Es trägt sie, und dorthin soll sie. */
+export interface Ausweg { art: 'ausgang' | 'tor' | 'werkzeug' | 'waffe' | 'easy' | 'hard'; ruft?: true; nr: number; ort: Punkt3; offen: boolean; /** Es fehlen noch Schlüssel oder das Werkzeug. */ zu: boolean; werkzeug?: WerkzeugArt; farbe?: Ausgangfarbe | null }
 /** Ein Werkzeug, von dem man weiß, dass man es braucht. `drin`: Es steckt schon in seinem Ausgang. */
 export interface Bedarf { art: WerkzeugArt; farbe: Ausgangfarbe | null; stand: 'fehlt' | 'liegt' | 'da' | 'drin' }
 export interface AlienLage {
@@ -94,10 +95,10 @@ export interface AlienLage {
   faust: number | null;
   horchen: number | null;
   /** Diese Panne verhindert den Schlag oder das Horchen ganz, bis sie behoben ist. */
-  faustlos: SpielArt | null;
-  taub: SpielArt | null;
+  faustlos: Pannenart | null;
+  taub: Pannenart | null;
   /** Was gerade kaputt ist, das Älteste zuerst. Zu jedem führt ein Zeichen (Auswege.tsx). */
-  pannen: SpielArt[];
+  pannen: Pannenart[];
   /** Es trägt jemanden: Dann führt ein Zeichen zum Schuhkarton, und nur dann. */
   karton: boolean;
   /** So weit hat sich der, den es trägt, schon losgezappelt, 0 bis 1; null: Es trägt niemanden. */
@@ -107,7 +108,9 @@ export interface AlienLage {
   /** Wirft es ihn jetzt, landet er im Schuhkarton. */
   hinein: boolean;
   /** Davor ist die Hand gerade, und sie ist leer: Der große Knopf repariert. */
-  davor: SpielArt | null;
+  davor: Pannenart | null;
+  /** Die Waffe in der Hand, die Farbe ihres Ausgangs, und ob die Hand gerade vor einem offenen ist: vor ihrem oder vor einem falschen. */
+  waffe: { art: WaffenArt; farbe: Ausgangfarbe | null; vor: 'passt' | 'falsch' | null } | null;
   /** Nur in der Übung. Im Spiel sucht das Alien selbst. */
   ziel: Ziel | null;
 }
@@ -237,6 +240,15 @@ function bedarfAus({ werkzeuge, durchgaenge }: Sicht): Bedarf[] {
   }).sort((a, b) => (a.farbe ?? 4) - (b.farbe ?? 4));
 }
 
+/** Ist die Hand so nah, sieht man die Waffe selbst: Ein Zeichen darüber verdeckte sie nur. */
+const WAFFE_VOR_AUGEN = 4;
+/** Wo die Waffen des Alien liegen und wohin die in seiner Hand gehört. Das bleibt stehen, auch wenn schon jemand im Garten ist: Gerade dann ist der Ausgang ja offen. */
+function mitWaffen({ alien, waffen, durchgaenge }: Sicht, alle: Ausweg[], zeigbar: (ort: Punkt3) => Punkt3): Ausweg[] {
+  const farbe = (nr: number): Ausgangfarbe | null => durchgaenge[nr]?.farbe ?? null, nr = waffen.find((w) => w.art === alien.waffe?.art)?.durchgang;
+  const ruft = nr === undefined || vorOffenem({ hand: alien.hand, durchgaenge }) === nr ? [] : AUSGAENGE.filter((d) => d.nr === nr).map((d): Ausweg => ({ art: 'ausgang', nr, ort: zeigbar(d.ort), farbe: farbe(nr), offen: true, zu: false, ruft: true }));
+  return [...ruft, ...alle.filter((a) => a.art !== 'ausgang' || a.nr !== nr), ...waffen.filter((w) => w.lage === 'liegt' && Math.hypot(w.x - alien.hand.x, w.z - alien.hand.z) > WAFFE_VOR_AUGEN).map((w): Ausweg => ({ art: 'waffe', nr: w.durchgang, ort: { x: w.x, y: 0, z: w.z }, farbe: farbe(w.durchgang), offen: false, zu: false }))];
+}
+
 /**
  * Für Menschen jeder Ausgang, den sie freigeschaltet haben, und jedes Werkzeug, das sie liegen sahen; für das Alien jeder, durch den man hinauskann. Im Schuhkarton stehen dafür die beiden Wege aus ihm heraus da. Ist jemand im Garten, zählen für ihn und
  * für das Alien nur noch die Tore. Wohin der Wegpunkt schon führt, zeigt kein zweiter Pfeil.
@@ -270,20 +282,22 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
     if (!d || !(sicht.ich.rolle === 'mensch' ? freigeschaltet(d, sicht.werkzeuge) : d.zustand === 'offen' || d.zustand === 'verriegelt')) return [];
     return [{ art: 'ausgang', nr, ort, farbe: d.farbe, offen: d.zustand === 'offen', zu: d.zustand !== 'offen' && ((ohneSchluessel && d.auf < d.riegel) || !istVersorgt(d, sicht.werkzeuge)) }];
   }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art, farbe: w.farbe })), ...luft];
+  if (sicht.ich.rolle === 'alien') return mitWaffen(sicht, alle, zeigbar);
   return alle.filter((a) => !dort || a.ort.x !== dort.x || a.ort.z !== dort.z);
 }
 
 /** Hier schwebt das Zeichen zu etwas Kaputtem: über dem Ding, nicht davor auf dem Boden. */
-export const pannenort = (spiel: SpielArt): Punkt3 => ({ ...STATIONEN[spiel], y: 4 });
+export const pannenort = (spiel: Pannenart): Punkt3 => ({ ...STATIONEN[spiel], y: 4 });
 /** Und das zum Schuhkarton über seiner Mitte: Dort lässt die Hand los. */
 export const KARTONORT: Punkt3 = { x: (KARTON.x0 + KARTON.x1) / 2, y: PAPPE.hoehe, z: (KARTON.z0 + KARTON.z1) / 2 };
 
 /** In so vielen Schritten läuft der Ring um einen Knopf; dazwischen gleitet er von selbst (jagd.css). */
 const RINGSCHRITTE = 20;
 const ring = (rest: number, von: number): number | null => (rest > 0 ? Math.floor((1 - rest / Math.max(rest, von)) * RINGSCHRITTE) / RINGSCHRITTE : null);
-function alienLage({ alien, menschen }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
-  const schuld = (was: Stoerung): SpielArt | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
-  const wirft = alien.traegt !== null || alien.flitzer !== null, voll = wirft || alien.haelt !== null;
+function alienLage({ alien, menschen, waffen, durchgaenge }: Sicht, { faustPause, horchPause }: Seit, uebersicht: boolean): AlienLage {
+  const schuld = (was: Stoerung): Pannenart | null => alien.pannen.find((p) => STOERT[p.spiel] === was)?.spiel ?? null;
+  const wirft = alien.traegt !== null || alien.flitzer !== null, voll = wirft || alien.haelt !== null || alien.waffe !== null;
+  const { waffe } = alien, vor = waffe && !alien.pflicht ? vorOffenem({ hand: alien.hand, durchgaenge }) : null;
   return {
     weg: alien.pflicht !== null, uebersicht, voll,
     faust: ring(alien.eigen?.schlagPause ?? 0, faustPause), horchen: ring(alien.eigen?.horchPause ?? 0, horchPause),
@@ -292,6 +306,7 @@ function alienLage({ alien, menschen }: Sicht, { faustPause, horchPause }: Seit,
     ziel: null, wirft, hinein: false,
     zappelt: alien.traegt && (menschen.find((m) => m.id === alien.traegt!.id)?.zappeln ?? 0),
     pannen: alien.pannen.map((p) => p.spiel), davor: voll || alien.pflicht ? null : vorPanne(alien),
+    waffe: waffe && { art: waffe.art, farbe: durchgaenge[waffen.find((w) => w.art === waffe.art)?.durchgang ?? -1]?.farbe ?? null, vor: vor === null ? null : waffePasst(waffe.art, vor) ? 'passt' : 'falsch' },
   };
 }
 

@@ -8,7 +8,7 @@
  * Still bleiben darf ein Vorfall nur mit Grund: `{ stumm: '…' }`.
  */
 import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { DingArt, DurchgangArt, EreignisInhalt, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DingArt, DurchgangArt, EreignisInhalt, Pannenart, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Stimmung } from '../../klang/stimme';
 import type { Klangname } from './rezepte';
@@ -34,7 +34,7 @@ const STADT: Record<'warnt' | 'laeutet' | 'gefunden' | 'getauscht', Klangname | 
 /** Beim Heben klingt Hohles aus Pappe anders als der Rest. */
 const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 'klorolle']);
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
-const PANNE: Record<SpielArt, Klangname> = {
+const PANNE: Record<Pannenart, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
   rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter', fernseher: 'panne_fernseher', motor: 'panne_motor', wanne: 'panne_wanne',
 };
@@ -76,6 +76,12 @@ export const ZUORDNUNG: Zuordnung = {
   angesetzt: ['riegel', 'werkzeug_geholt'],
   // Am Klo knarrt dazu der Deckel.
   ausgangOffen: (e) => (DURCHGAENGE[e.durchgang]?.art === 'toilette' ? ['ausgang_offen', 'deckel_knarrt'] : 'ausgang_offen'),
+  waffeDa: 'waffe_da',
+  waffeHoch: 'moebel_hoch',
+  waffeHin: 'moebel_hin',
+  // Beide Seiten hören, dass jetzt eine Waffe warmläuft: Wer noch hinauswill, muss sich beeilen.
+  zumachen: 'waffe_summt',
+  ausgangZu: 'ausgang_zu',
   entdeckt: (e) => (e.moeglich ? 'ausgang_entdeckt' : 'zugenagelt'),
   werkzeugGesehen: 'werkzeug_blinkt',
   werkzeug: 'werkzeug_geholt',
@@ -127,7 +133,8 @@ export const ZUORDNUNG: Zuordnung = {
   alienGeht: 'alien_geht',
   alienKommt: 'alien_kommt',
   alienDa: 'alien_da',
-  spielZug: (e) => (e.gut ? 'spiel_gut' : 'spiel_fehler'),
+  // Ein Schuss ist erst einmal ein Schuss, und danach hört man, ob er saß.
+  spielZug: (e) => (e.waffe ? ['waffe_schuss', e.gut ? 'spiel_gut' : 'spiel_fehler'] : e.gut ? 'spiel_gut' : 'spiel_fehler'),
   spielFertig: 'spiel_geschafft',
   endspurt: 'endspurt',
   verlaengerung: 'verlaengerung',

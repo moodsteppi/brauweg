@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react';
 
-import type { KartonwegArt, SkinId, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { KartonwegArt, Pannenart, SkinId, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, SKINFARBE } from '../../farben';
 import { ALIENFARBEN } from '../../modelle/alien/palette';
@@ -95,7 +95,7 @@ const BOLLERT = <><path d="M13 20h22l4 6v14H9V26Z" fill={terrakotta} /><path d="
 const LAEUFT = <><path d="M6 12h20q12 0 12 12v3H28v-3q0-3-3-3H6Z" fill={STAHL} /><path d="M16 12V6M9 5h14" stroke={terrakotta} strokeWidth="5" /><path d="M29 30h8v9h-8Z" fill={GLAS} /><path d="M3 41q5-4 10 0t10 0 10 0 10 0" stroke={blaugrau} strokeWidth="5" /></>;
 const KLOPFT = <><path d="M6 14h7v28H6Zm11 0h7v28h-7Zm11 0h7v28h-7Z" fill={creme} /><path d="M3 20h36M3 36h36" strokeWidth="4" /><path d="M40 28h6" strokeWidth="5" /><path d="M10 9q-3-3 0-6m11 6q-3-3 0-6m11 6q-3-3 0-6" stroke={terrakotta} strokeWidth="3.5" /></>;
 /** Was im Haus kaputtgehen kann. */
-const PANNE: Record<SpielArt, ReactNode> = {
+const PANNE: Record<Pannenart, ReactNode> = {
   kessel: <><path d="M9 26a13 11 0 0 1 26 0l3 17H6Z" fill={blaugrau} /><path d="M36 32c4-1 5-6 9-9M14 17c0-12 16-12 16 0" /><path d="M22 14v-3" strokeWidth="5" /><path d="M40 16c-3-4 3-6 0-10" /></>,
   fliege: <><path d="M22 22C10 5 0 14 8 21s14 3 14 1Zm4 0C38 5 48 14 40 21s-14 3-14 1Z" fill={GLAS} /><path d="M17 27a7 8 0 0 1 14 0v7a7 8 0 0 1-14 0Z" fill={pflaume} /><path d="M20 21h.1M28 21h.1" stroke={terrakotta} strokeWidth="6" /><path d="m16 31-7 4m23-4 7 4" /></>,
   suppe: <><path d="M7 21h34v16a6 6 0 0 1-6 6H13a6 6 0 0 1-6-6Z" fill={blaugrau} /><path d="M5 21c0-7 6-9 9-6 3-5 9-5 11 0 4-5 9-3 10 0 4-2 9 1 8 6-2 3-4 1-5 3s0 7-3 7-2-7-4-9c-3 1-20 0-22 1s0 6-2 6-2-7-2-8Z" fill={terrakotta} /></>,
@@ -128,7 +128,12 @@ const Gruppe = ({ x, y, s = 1, children }: { x: number; y: number; s?: number; c
   <g transform={`translate(${x} ${y}) scale(${s}) translate(-24 -24)`} fill="none" stroke={FARBE.tinte} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{children}</g>
 );
 type Lage = { x: number; y: number; s?: number };
-export const Pannenbild = ({ spiel }: { spiel: SpielArt }): ReactNode => <Bild>{PANNE[spiel]}</Bild>;
+export const Pannenbild = ({ spiel }: { spiel: Pannenart }): ReactNode => <Bild>{PANNE[spiel]}</Bild>;
+
+/** Die Waffen des Alien. Klein sehen sie alle gleich aus: Welche es ist, sagt die Farbe ihres Ausgangs, die von außen kommt (farbstil.ts). `kreuz`: Hier passt sie nicht. */
+const WAFFE = <><path d="M32 13h13M32 22h13" strokeWidth="5" /><path d="M4 9h25l4 4v9l-4 4H18l-3 4 3 13H7L4 27Z" fill={blaugrau} /><path d="M8 13h15v9H8Z" fill="var(--ausgang, #f2c53d)" /><circle cx="42" cy="17.5" r="4.5" fill="var(--ausgang, #f2c53d)" /><path d="M18 30c7 1 8-3 7-4M11 9V4h10v5" /></>;
+export const Waffenbild = ({ kreuz = false }: { kreuz?: boolean }): ReactNode => <Bild>{WAFFE}{kreuz && <><path d="M8 40 40 8" stroke={creme} strokeWidth="11" /><path d="M8 40 40 8" stroke={terrakotta} strokeWidth="6" /></>}</Bild>;
+export const WaffenG = (lage: Lage): ReactNode => <Gruppe {...lage}>{WAFFE}</Gruppe>;
 
 export const WerkzeugG = ({ art, ...lage }: Lage & { art: WerkzeugArt }): ReactNode => <Gruppe {...lage}>{WERKZEUG[art]}</Gruppe>;
 export const Werkzeugbild = ({ art }: { art: WerkzeugArt }): ReactNode => <Bild>{WERKZEUG[art]}</Bild>;

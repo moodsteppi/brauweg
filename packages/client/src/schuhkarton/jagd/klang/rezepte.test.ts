@@ -203,6 +203,16 @@ describe('Zuordnung', () => {
     expect(pannen('alien')).toEqual(pannen('mensch'));
   });
 
+  it('jede Waffe des Alien hört man warmlaufen und schießen, und das Zumachen hören beide Seiten gleich', () => {
+    const o = { x: 20, y: 0, z: 20, durchgang: 18 };
+    for (const rolle of ['mensch', 'alien'] as const) {
+      expect(klaengeZu({ art: 'zumachen', ...o }, { rolle })).toEqual(['waffe_summt']);
+      expect(klaengeZu({ art: 'ausgangZu', ...o }, { rolle })).toEqual(['ausgang_zu']);
+    }
+    expect(klaengeZu({ art: 'spielZug', gut: true, waffe: true }, { rolle: 'alien' })).toEqual(['waffe_schuss', 'spiel_gut']);
+    expect(klaengeZu({ art: 'spielZug', gut: true }, { rolle: 'alien' })).toEqual(['spiel_gut']);
+  });
+
   it('hat eine Sabotage sie ausgelöst, schweigt der Alarm bei den Menschen, denn den Einschlag hören sie im Film; das Alien hört ihn', () => {
     for (const { nr, spiel } of STREICHE) {
       // Die Dominosteine lösen keine Panne aus.

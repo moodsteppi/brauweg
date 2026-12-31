@@ -13,7 +13,7 @@ import { funkt } from '@brauweg/schuhkarton-kern/jagd/spiele/motor';
 import { passt as rohrPasst } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
 import { schalterLoesung } from '@brauweg/schuhkarton-kern/jagd/spiele/schalter';
 import { wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
-import type { Aktion, PflichtSicht, PflichtStufe, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Aktion, PflichtSicht, PflichtStufe, Pannenart, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, SPIEL, SPIELE, STOERT, VON_ALLEIN, WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import type { BufferGeometry, Mesh, ShaderMaterial } from 'three';
@@ -49,7 +49,7 @@ class Tisch {
   private readonly sichten: ReturnType<Runde['sichtFuer']>[] = [];
   private readonly neu: (e: React.ReactElement) => void;
   private jetzige: Aktion[] = [];
-  constructor(readonly art: SpielArt, ab: PflichtStufe = 'weg', private readonly leitung = 0, anpfiff = false) {
+  constructor(readonly art: Pannenart, ab: PflichtStufe = 'weg', private readonly leitung = 0, anpfiff = false) {
     feld = feldFuer(art, hochkant); blick = durchblick(art, bild().width / bild().height);
     // Jede Runde beginnt mitten in einer Aufgabe, und da ist noch nichts kaputt.
     const merke = `${art}-${anpfiff}`;
@@ -94,9 +94,9 @@ class Tisch {
   sekunden(s: number): void { this.takt(Math.round(s / DT)); }
   get eigen(): Eigen { return this.r.sichtFuer(0, this.r.letztesEreignis).alien.pflicht!.eigen!; }
   /** Die Aufgabe, wie sie zuletzt auf dem Bildschirm ankam. */
-  aufgabe<A extends SpielArt>(_art: A): Extract<SpielSicht, { art: A }> { return this.eigen.aufgabe as Extract<SpielSicht, { art: A }>; }
+  aufgabe<A extends Pannenart>(_art: A): Extract<SpielSicht, { art: A }> { return this.eigen.aufgabe as Extract<SpielSicht, { art: A }>; }
   /** Alle Züge eines Spiels, die hinausgingen. */
-  zuege<S extends SpielArt>(spiel: S): Extract<SpielZug, { spiel: S }>[] { return this.getan.flatMap((a) => (a.art === 'spiel' && a.zug.spiel === spiel ? [a.zug as Extract<SpielZug, { spiel: S }>] : [])); }
+  zuege<S extends Pannenart>(spiel: S): Extract<SpielZug, { spiel: S }>[] { return this.getan.flatMap((a) => (a.art === 'spiel' && a.zug.spiel === spiel ? [a.zug as Extract<SpielZug, { spiel: S }>] : [])); }
   get punkte(): number { return document.querySelectorAll('.skm-punkte i[data-an]').length; }
   get warnt(): boolean { return document.querySelector('.skm-warnrand[data-an]') !== null; }
 }
@@ -333,7 +333,7 @@ describe('Der Ruf, wenn etwas danebenging', () => {
   let gebrummt: ReturnType<typeof vi.fn>;
   beforeEach(() => { gebrummt = vi.fn(); vergissVibration(); Object.defineProperty(navigator, 'vibrate', { value: gebrummt, configurable: true }); });
   afterEach(() => { delete (navigator as { vibrate?: unknown }).vibrate; });
-  const FALSCH: Partial<Record<SpielArt, [string, (t: Tisch) => void]>> = {
+  const FALSCH: Partial<Record<Pannenart, [string, (t: Tisch) => void]>> = {
     kessel: ['frueh', (t) => { runter(KANNE); t.sekunden(0.3); hoch(KANNE); }],
     fliege: ['verfehlt', (t) => { const da = fliegeBei(t.aufgabe('fliege')); tippe({ x: da.x > 360 ? 230 : 490, y: da.y }); }],
     suppe: ['schnell', (t) => { let w = 0; runter(imTopf(w)); for (let i = 0; i < 30 && !t.warnt; i++) { t.takt(); w += 2 * Math.PI * 2.6 * DT; zieh(imTopf(w)); } }],
@@ -344,7 +344,7 @@ describe('Der Ruf, wenn etwas danebenging', () => {
     teller: ['frueh', (t) => { const a = t.aufgabe('teller'); tippe(teller(a.faellt.indexOf(Math.max(...a.faellt)))); }],
     buecher: ['verfehlt', (t) => { for (let i = 0; i < 80 && !t.warnt; i++) { zieheKorb(t, true); t.takt(); } }],
   };
-  it.each(Object.keys(FALSCH) as SpielArt[])('%s: steht sofort groß da, rüttelt und brummt genau einmal; nach einem guten Zug steht nichts da', (art) => {
+  it.each(Object.keys(FALSCH) as Pannenart[])('%s: steht sofort groß da, rüttelt und brummt genau einmal; nach einem guten Zug steht nichts da', (art) => {
     const t = new Tisch(art), [wort, tu] = FALSCH[art]!;
     t.sekunden(0.5);
     expect([ruf(), mal()]).toEqual(['', null]);
@@ -864,7 +864,7 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
   /** Wohin die Schleuder gerade zeigt, im Bogenmaß: So liegt die Linie aus Punkten; quer ist geradeaus rechts. */
   const zielt = (): number => ((stehen('linie')[0]!.dreh! - 90) * Math.PI) / 180;
   const RAHMEN = 'wahl';
-  const ZUG: Record<SpielArt, (t: Tisch) => void> = {
+  const ZUG: Record<Pannenart, (t: Tisch) => void> = {
     kessel: (t) => { const c = t.aufgabe('kessel').becher!; b.knopf(true); t.sekunden((c.von + c.bis) / 2 / c.tempo); b.knopf(false); t.takt(); },
     fliege: (t) => { fahre(t, () => fliegeBei(t.aufgabe('fliege')), 'zeiger', false); drueck(t); },
     // Mit dem Stick im Kreis, mit den Pfeilen halten und rechtzeitig loslassen.

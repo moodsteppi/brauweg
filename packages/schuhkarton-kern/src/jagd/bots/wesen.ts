@@ -25,6 +25,8 @@ export interface AlienWesen {
   zaeh: number;
   /** Wie genau und wie schnell es zupackt. */
   griff: number;
+  /** Oben macht es offene Ausgänge gern wieder zu und läuft dafür weit, unten jagt es lieber weiter (waffen.ts). */
+  riegelt: number;
 }
 
 /** Die eigene Zufallsfolge eines Bots für alles, was mit dem Wesen zu tun hat. Eine einzige Zahl aus dem Zufall der Runde genügt dafür, und dessen Folge bleibt für alles andere, wie sie war. */
@@ -32,7 +34,7 @@ export const eigeneFolge = (zahl: number): (() => number) => zufallAus(startwert
 /** Öfter deutlich als halb und halb: Zwischen lauter Mittelmäßigen fiele keiner auf. */
 const eigenschaft = (zufall: () => number): number => Math.sin((zufall() - 0.5) * Math.PI);
 export const zieheMensch = (zufall: () => number): MenschWesen => ({ geschick: eigenschaft(zufall), mut: eigenschaft(zufall), neugier: eigenschaft(zufall), teamgeist: eigenschaft(zufall) });
-export const zieheAlien = (zufall: () => number): AlienWesen => ({ ohr: eigenschaft(zufall), zaeh: eigenschaft(zufall), griff: eigenschaft(zufall) });
+export const zieheAlien = (zufall: () => number): AlienWesen => ({ ohr: eigenschaft(zufall), zaeh: eigenschaft(zufall), griff: eigenschaft(zufall), riegelt: eigenschaft(zufall) });
 
 const mal = ([von, bis]: Spanne, m: number): Spanne => [von * m, bis * m];
 

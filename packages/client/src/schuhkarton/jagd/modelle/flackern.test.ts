@@ -29,11 +29,11 @@ const stellen = (teile: readonly Object3D[], ...da: [] | [() => boolean]): strin
 /** Im Tunnel, im Rohr und am Wagen kommt die Kamera überall hin. */
 const ueberall = (): boolean => true;
 
-/** Haus und Sachen darin, wie sie nach drei Sekunden stehen. */
+/** Haus und Sachen darin, wie sie nach drei Sekunden stehen. Verriegelte Ausgänge hat das Alien geflickt: Dann klebt noch etwas mehr daran (waffenspur.ts). */
 function runde(rolle: 'mensch' | 'alien', guete: 'hoch' | 'niedrig', zustand: DurchgangZustand, kaputt = false): string[] {
   const h = baueHaus({ guete }), d = baueDinge({ guete });
   h.ansicht(rolle);
-  h.durchgaenge(DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf: 0, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? 0 : null, drin: false })));
+  h.durchgaenge(DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf: 0, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? 0 : null, drin: false, ...(hinaus && zustand === 'verriegelt' && { geflickt: true as const }) })));
   for (let i = 0; i < 90; i++) h.aktualisieren(1 / 30);
   d.stelle({ dinge: DINGE.map(({ nr, x, z }) => ({ nr, x, z, lage: kaputt ? 'kaputt' : 'steht', seit: 0, von: { x, z } })), zeit: 10, hand: () => null, gemeint: [], werkzeuge: [] });
   const l = stellen([h.gruppe, d.gruppe]);
@@ -57,7 +57,7 @@ describe('Nichts liegt in einer Ebene mit etwas anderem', () => {
     expect(probe(mitSchein(-0.012)), 'zwölf Millimeter darunter').toEqual([]);
     expect(probe(mitSchein(0.004)), 'darüber').toEqual([]);
   });
-  it.each([['mensch', 'niedrig', 'zu'], ['mensch', 'hoch', 'offen'], ['alien', 'niedrig', 'offen'], ['mensch', 'niedrig', 'zu', true]] as const)('im Haus und im Garten: %s, Güte %s, Ausgänge %s', (rolle, guete, zustand, kaputt?: boolean) => {
+  it.each([['mensch', 'niedrig', 'zu'], ['mensch', 'hoch', 'offen'], ['alien', 'niedrig', 'offen'], ['mensch', 'hoch', 'verriegelt'], ['mensch', 'niedrig', 'zu', true]] as const)('im Haus und im Garten: %s, Güte %s, Ausgänge %s', (rolle, guete, zustand, kaputt?: boolean) => {
     expect(runde(rolle, guete, zustand, kaputt)).toEqual([]);
   }, 240_000);
   it.each(['mensch', 'alien'] as const)('nach dem Fehlstart: %s. Das Loch ist im Rolltor, das Raumschiff liegt schief, das Seil hängt', (rolle) => {

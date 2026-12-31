@@ -2,10 +2,10 @@
  * Feste Sichten für die Tests der Anzeige und für die Probeseite. Grundlage ist immer eine echte Runde; geändert wird nur, was das
  * Bild zeigen soll. So bleibt jedes Feld vorhanden, das die Sicht wirklich hat.
  */
-import { ABLAGEN, AUSGAENGE, DURCHGAENGE, imKarton, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STARTPLAETZE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, AUSGAENGE, DURCHGAENGE, imKarton, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STARTPLAETZE, STATIONEN, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import type { AusgangArt, Ausgangfarbe, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { AusgangArt, Ausgangfarbe, DurchgangArt, DurchgangZustand, KnackArt, Knackaufgabe, KnackSicht, MenschId, MenschSicht, Pannenart, PflichtStufe, Punkt3, Sicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { neueKnackaufgabe } from '@brauweg/schuhkarton-kern/jagd/knack/index';
 import { KNACKSPIELE, SCHLAG, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -102,7 +102,7 @@ export function istFrei(s: Sicht, id: MenschId): void {
 }
 export function pflicht(s: Sicht, stufe: PflichtStufe, spiel: SpielArt = 'kessel'): void { s.alien.pflicht = { stufe, spiel }; }
 /** Eben kaputtgegangen, in dieser Reihenfolge. */
-export function kaputt(s: Sicht, ...spiele: SpielArt[]): void { s.alien.pannen = spiele.map((spiel, i) => ({ spiel, seit: s.zeit - 0.5 * (spiele.length - i) })); }
+export function kaputt(s: Sicht, ...spiele: Pannenart[]): void { s.alien.pannen = spiele.map((spiel, i) => ({ spiel, seit: s.zeit - 0.5 * (spiele.length - i) })); }
 
 export interface Spielbild { rolle: 'mensch' | 'alien'; aendere: (s: Sicht) => void }
 const mensch = (aendere: (s: Sicht) => void): Spielbild => ({ rolle: 'mensch', aendere: (s) => { alleDraussen(s); aendere(s); } });
@@ -114,6 +114,14 @@ const packt = (s: Sicht, id: MenschId): void => {
   if (!s.menschen.some((m) => m.id === id)) s.menschen.push({ ...frischeSicht('mensch').menschen.find((m) => m.id === id)!, ...s.alien.hand, zustand: 'zappelt' });
 };
 
+/** Dieser Ausgang ist offen, und seine Waffe liegt da oder ist in der Hand; die ist dann vor dem Ausgang, der bei `vor` steht. */
+export function waffeFuer(s: Sicht, art: AusgangArt, liegt: boolean, davor: AusgangArt | null = null): void {
+  const { nr } = DURCHGAENGE.find((d) => d.art === art)!, waffe = WAFFE_FUER[art]!;
+  Object.assign(s.durchgaenge[nr]!, { zustand: 'offen', entdeckt: true, farbe: farbeVon(art) });
+  s.waffen = [...s.waffen.filter((w) => w.art !== waffe), { art: waffe, durchgang: nr, ...WAFFENPLAETZE[waffe], lage: liegt ? 'liegt' : 'hand', seit: s.zeit - 1 }];
+  if (!liegt) { s.alien.waffe = { art: waffe, seit: s.zeit - 1 }; s.alien.geste = 'heben'; }
+  if (davor) Object.assign(s.alien.hand, STATIONEN[WAFFE_FUER[davor]!]);
+}
 /** Der erste Mensch rennt durch den Garten. Im Offenen sieht ihn dort auch das Alien, das sonst nur sieht, wer im selben Zimmer ist. */
 export function imGarten(s: Sicht): void {
   const m = s.menschen[0] ?? structuredClone(frischeSicht('mensch').menschen[0]!);
@@ -191,6 +199,10 @@ export const SPIELBILDER = {
   alienTraegt: alien((s) => packt(s, 2)),
   alienFaust: alien((s) => { s.alien.eigen = { griffPause: 0.4, schlagPause: SCHLAG.pause, horchPause: 0 }; }),
   alienHaelt: alien((s) => { s.alien.haelt = { nr: 4, seit: 59 }; s.alien.geste = 'heben'; }),
+  alienWaffeLiegt: alien((s) => waffeFuer(s, 'klappe', true)),
+  alienWaffeHand: alien((s) => waffeFuer(s, 'klappe', false)),
+  alienWaffeDavor: alien((s) => waffeFuer(s, 'klappe', false, 'klappe')),
+  alienWaffeFalsch: alien((s) => { waffeFuer(s, 'gitter', true); waffeFuer(s, 'klappe', false, 'gitter'); }),
   alienFlitzer: alien((s) => { s.alien.flitzer = { seit: 59 }; s.alien.geste = 'heben'; s.flitzer = { ...s.alien.hand, winkel: 0, tempo: 0, lage: 'hand', fahrer: null }; }),
 } satisfies Record<string, Spielbild>;
 export type Bildname = keyof typeof SPIELBILDER;

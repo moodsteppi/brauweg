@@ -7,15 +7,15 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WERKZEUG_FUER, bisKarton, freieSicht, klemme } from './arena.js';
+import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STATIONEN, STREICHE, WAFFE_FUER, WERKZEUG_FUER, ausgangOrt, bisKarton, freieSicht, klemme } from './arena.js';
 import { anDerKanne } from './fensterplatz.js';
 import { wirkungAmFlieger, type Fliegerlage, type Fliegerwirkung } from './fliegerlage.js';
 import { imRohr } from './rohre.js';
 import { imStadt } from './stadt.js';
 import { taktlaengen } from './takt.js';
 import { untenDrin } from './tunnel.js';
-import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Punkt, Punkt3, Schluessel, Sicht, SpielArt, StreichStufe, WerkzeugArt } from './typen.js';
-import { DACH, DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TRAGEN, TUNNELWERTE, WEG, WURF } from './werte.js';
+import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, FlitzerSicht, KastenZustand, Lauffigur, Panne, Pannenart, Punkt, Punkt3, Schluessel, Sicht, StreichStufe, WaffenArt, WerkzeugArt } from './typen.js';
+import { DACH, DURCHGANG, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, STREICH, TRAGEN, TUNNELWERTE, WAFFE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -81,8 +81,8 @@ export const dachweite = ({ auf, seit }: Dachstand, zeit: number): number => { c
 export const dachFrei = ({ seit }: Dachstand, zeit: number): boolean => zeit - seit >= DACH.dauer + DACH.sperre - 1e-3;
 
 /** Was das Alien von hier aus reparieren kann: das nächste Kaputte in Reichweite seiner Hand, ohne Mauer dazwischen. */
-export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne[] }): SpielArt | null {
-  let bestes: SpielArt | null = null, wert: number = WEG.reichweite + EPS;
+export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne[] }): Pannenart | null {
+  let bestes: Pannenart | null = null, wert: number = WEG.reichweite + EPS;
   for (const { spiel } of pannen) {
     const w = weit(hand, STATIONEN[spiel]);
     if (w > wert || !freieSicht(hand, STATIONEN[spiel])) continue;
@@ -94,6 +94,19 @@ export function vorPanne({ hand, pannen }: { hand: Punkt; pannen: readonly Panne
 
 /** Da läuft man einfach hinein (rohre.ts, stadt.ts). */
 export const OHNE_KNOPF: ReadonlySet<DurchgangArt> = new Set<DurchgangArt>(['rohrloch', 'steigrohr', 'stadtloch', 'stadtaufzug']);
+/** Passt diese Waffe zu diesem Ausgang? */
+export const waffePasst = (waffe: WaffenArt, nr: number): boolean => WAFFE_FUER[DURCHGAENGE[nr]!.art] === waffe;
+/** Vor welchem offenen Ausgang ist die Hand? Gemeint ist der Ausgang selbst oder die Stelle, an der das Alien beim Zumachen steht. Ob die Waffe passt, ist eine andere Frage. */
+export function vorOffenem({ hand, durchgaenge }: { hand: Punkt; durchgaenge: readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[] }): number | null {
+  let bester: number | null = null, wert: number = WAFFE.reichweite + EPS;
+  for (const { nr, zustand } of durchgaenge) {
+    const waffe = WAFFE_FUER[DURCHGAENGE[nr]!.art];
+    if (!waffe || zustand !== 'offen') continue;
+    for (const p of [ausgangOrt(nr), STATIONEN[waffe]]) if (weit(hand, p) <= wert && freieSicht(hand, p)) { wert = weit(hand, p); bester = nr; }
+  }
+  return bester;
+}
+
 export interface VorDurchgang { nr: number; /** Steht am Ende `b`: unten im Tunnel unter einem Loch oder außen am Schuhkarton. */ rueck: boolean }
 /** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. Wo man einfach hineinläuft, zählt hier nicht. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {

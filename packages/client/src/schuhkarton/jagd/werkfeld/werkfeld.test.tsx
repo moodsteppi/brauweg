@@ -1,12 +1,12 @@
-/** Die Modelle aller dreizehn Werkfelder: Sie stehen in der Welt, wo man sie anfasst, kosten wenig und hinterlassen nichts. */
+/** Die Modelle aller Werkfelder, der Pannen und der Waffen: Sie stehen in der Welt, wo man sie anfasst, kosten wenig und hinterlassen nichts. */
 import { cleanup, render } from '@testing-library/react';
 import { Box3, BufferGeometry, Material, PerspectiveCamera, Vector3, type Mesh } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PflichtSicht, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
-import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { SPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DURCHGAENGE, STATIONEN, WAFFE_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { istWaffenspiel, SPIELE, WAFFENSPIELE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { richtungAus } from '../kamera';
 import { Minispiel } from '../minispiele/Minispiel';
@@ -19,16 +19,19 @@ function pflicht(art: SpielArt): { pflicht: PflichtSicht; zeit: number } {
   const r = new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] }), { alien } = r.welt;
   r.schritt();
   while (alien.pflicht) r.schritt();
-  r.welt.pannen = [{ spiel: art, seit: r.welt.zeit }];
+  if (istWaffenspiel(art)) {
+    r.welt.durchgaenge[DURCHGAENGE.find((d) => WAFFE_FUER[d.art] === art)!.nr]!.zustand = 'offen'; r.schritt();
+    Object.assign(r.welt.waffen.find((w) => w.art === art)!, { lage: 'hand' }); alien.waffe = { art, seit: r.welt.zeit };
+  } else r.welt.pannen = [{ spiel: art, seit: r.welt.zeit }];
   Object.assign(alien.hand, STATIONEN[art]);
-  r.handeln(0, { art: 'reparieren', spiel: art });
+  r.handeln(0, istWaffenspiel(art) ? { art: 'zumachen' } : { art: 'reparieren', spiel: art });
   while ((alien.pflicht as PflichtSicht | null)?.stufe !== 'weg') r.schritt();
   return { pflicht: structuredClone(r.sichtFuer(0, r.letztesEreignis).alien.pflicht!), zeit: r.welt.zeit };
 }
 const MASS = { quer: [844, 390], hoch: [390, 844] } as const;
 let wie: keyof typeof MASS = 'quer', werk: Werkfeld | null = null;
 const haenge = (w: Werkfeld | null): void => { werk = w; };
-const zeige = (art: SpielArt, guete: 'hoch' | 'niedrig' = 'niedrig') => render(<Minispiel {...pflicht(art)} pannen={[{ spiel: art, seit: 0 }]} guete={guete} haenge={haenge} tu={() => undefined} />);
+const zeige = (art: SpielArt, guete: 'hoch' | 'niedrig' = 'niedrig') => render(<Minispiel {...pflicht(art)} pannen={istWaffenspiel(art) ? [] : [{ spiel: art, seit: 0 }]} guete={guete} haenge={haenge} tu={() => undefined} />);
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['performance', 'requestAnimationFrame', 'cancelAnimationFrame', 'setTimeout', 'clearTimeout'] });
@@ -39,7 +42,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.use
 
 const netze = (): Mesh[] => { const l: Mesh[] = []; werk!.szene.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
 
-describe.each(SPIELE)('Werkfeld %s', (art) => {
+describe.each([...SPIELE, ...WAFFENSPIELE])('Werkfeld %s', (art) => {
   it('hinterlässt nichts: Jede Form und jeder Stoff, der auf die Grafikkarte kam, wird auch wieder frei', () => {
     wie = 'quer';
     const frei = new Set<unknown>();

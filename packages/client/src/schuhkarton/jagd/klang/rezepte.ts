@@ -25,7 +25,7 @@ import { SCHRITTE, SCHRITTNAMEN } from './schritte';
 export const KLANGNAMEN = [
   'dielen', 'klappe', 'gitter', 'broeckeln', 'seil', 'rohr_rutscht', 'rolle_rutscht', 'pappe_schlupf',
   'ausgang_entdeckt', 'zugenagelt', 'werkzeug_blinkt', 'werkzeug_geholt',
-  'nesteln', 'knack_gut', 'knack_fehler', 'riegel', 'schluessel', 'schluessel_alle', 'ausgang_offen',
+  'nesteln', 'knack_gut', 'knack_fehler', 'riegel', 'schluessel', 'schluessel_alle', 'ausgang_offen', 'waffe_da', 'waffe_summt', 'waffe_schuss', 'ausgang_zu',
   'horchen', 'echo', 'echo_unten', 'scheppern',
   'laerm',
   'moebel_hoch', 'moebel_hin', 'karton_hoch', 'karton_hin', 'weggeweht',
@@ -230,6 +230,45 @@ export const KLAENGE: Record<Klangname, Klang> = {
   ausgang_offen: {
     stufe: 'laut', wichtig: 5, pause: 0.3,
     baue: () => [...plumps(190, 0.16, 0.6), kalimba(72, 0.08, 0.35, 0.8), kalimba(76, 0.17, 0.35, 0.9), kalimba(79, 0.26, 0.4, 0.9), kalimba(84, 0.36, 0.7)],
+  },
+
+  // ------------------------------------------------------------ Die Waffen des Alien
+  waffe_da: {
+    stufe: 'mittel', wichtig: 4, pause: 0.5,
+    // Irgendwo im Haus wacht ein Gerät auf: Drei Lämpchen gehen an, darunter fängt ein kleiner Trafo zu brummen an.
+    baue: (r) => {
+      const h = streue(r, 140, 0.03);
+      return [
+        perk('square', midiHz(76), midiHz(76), 0.1, 0.4), perk('square', midiHz(83), midiHz(83), 0.1, 0.4, 0.13), kalimba(88, 0.27, 0.5, 0.8),
+        { quelle: 'sawtooth', ab: 0.2, dauer: 0.75, laut: 0.55, hoehe: beben([[0, h], [0.75, h * 1.3]], 11, 0.03), huelle: [[0, 0], [0.12, 1], [0.5, 0.8], [0.75, 0]], filter: { art: 'bandpass', q: 1, bahn: [[0, 700], [0.75, 1300]] } },
+      ];
+    },
+  },
+  waffe_summt: {
+    stufe: 'laut', wichtig: 5, pause: 1, imHaus: true,
+    // Sie läuft warm: ein Brummen mit Schwebung, in dem es immer schneller tickt. Es steigt kaum, denn ansteigen darf nur die Hand.
+    baue: (r) => {
+      const h = streue(r, 165, 0.03), ticks: [number, number][] = [];
+      for (let t = 0.1, je = 0.17; t < 1.05; t += je, je = Math.max(0.045, je * 0.86)) ticks.push([t, 0.7 + 0.3 * r()]);
+      return [
+        klack(520, 0, 0.7, 0.08),
+        { quelle: 'sawtooth', ab: 0.04, dauer: 1.1, laut: 0.8, hoehe: beben([[0, h], [1.1, h * 1.25]], 17, 0.025), huelle: [[0, 0], [0.1, 0.7], [0.95, 1], [1.1, 0]], filter: { art: 'bandpass', q: 0.9, bahn: [[0, 650], [1.1, 1500]] } },
+        { quelle: 'triangle', ab: 0, dauer: 1.1, laut: 0.8, hoehe: [[0, 1240], [1.1, 1500]], huelle: schlaege(ticks, 0.03, 1.1) },
+      ];
+    },
+  },
+  waffe_schuss: {
+    stufe: 'mittel', wichtig: 4, pause: 0.1, imHaus: true,
+    // Pjuu: ein Spielzeugstrahl, der durch die Töne fällt, und ein kleiner Schubs dazu.
+    baue: (r) => { const h = streue(r, 1750, 0.05); return [
+      { quelle: 'square', ab: 0, dauer: 0.24, laut: 0.7, hoehe: [[0, h], [0.08, h * 0.46], [0.24, h * 0.16]], huelle: [[0, 0], [0.004, 1], [0.1, 0.55], [0.24, 0]], filter: { art: 'lowpass', q: 1.2, bahn: [[0, 5200], [0.24, 1300]] } },
+      perk('triangle', 260, 90, 0.2, 0.8, 0.005), zisch('highpass', 2600, 1700, 0.7, 0.08, 0.4),
+    ]; },
+  },
+  ausgang_zu: {
+    stufe: 'laut', wichtig: 5, pause: 0.3, imHaus: true,
+    // Dieselben vier Töne wie beim Aufgehen, nur hinunter: So weiß man ohne hinzusehen, welcher Augenblick das war. Am Ende sitzt es fest.
+    baue: (r) => [kalimba(84, 0, 0.18, 0.8), kalimba(79, 0.1, 0.18, 0.8), kalimba(76, 0.2, 0.18, 0.8), kalimba(72, 0.3, 0.5, 0.9), ...plumps(170, 0.2, 0.9, 0.42), klack(streue(r, 430, 0.04), 0.44, 0.7, 0.1)],
   },
 
   // ------------------------------------------------------------ Das Alien horcht

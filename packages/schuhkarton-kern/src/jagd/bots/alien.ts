@@ -25,7 +25,7 @@ import { imStadt, stadtDavor } from '../stadt.js';
 import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
 import type { Aktion, BotKontext, Menschenzahl, MenschId, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DECKUNG, DROEHNT, DT, SCHLAG, SPIEL, lichtWeite } from '../werte.js';
+import { ALIEN, DECKUNG, DROEHNT, DT, SCHLAG, SPIEL, istWaffenspiel, lichtWeite } from '../werte.js';
 import { funkt } from '../spiele/motor.js';
 import { passt } from '../spiele/rohr.js';
 import { schalterLoesung } from '../spiele/schalter.js';
@@ -33,6 +33,7 @@ import { wackelt } from '../spiele/teller.js';
 import { inSpanne, pflichtVon, weit, type Pflichtblick, type Spielblick } from './gemeinsam.js';
 import { ALIENS, BLICK, JAGD, MINISPIEL, WESEN, type AlienStaerke, type Spanne, type Staerke } from './werte.js';
 import { eigeneFolge, geuebt, zieheAlien } from './wesen.js';
+import { istWaffenaufgabe, kuemmertSichUmWaffe, neuerWaffenplan, waffendauer, waffenstand, zugMitWaffe, type Waffenplan } from './waffen.js';
 
 interface Spielstand { seit: number; ab: number; dauer: number; nr: number; patzerBei: number; winkel: number; haelt: boolean; zuletzt: number }
 /**
@@ -87,6 +88,7 @@ interface Merker {
   amKartonSeit: number | null;
   meidetBis: number;
   spiel: Spielstand | null;
+  waffen: Waffenplan;
 }
 
 /** Zwischen den Blättern auf der Fensterbank sieht es nach wie unter einem Ding: Es greift hinein, und sie schwanken auseinander. */
@@ -108,6 +110,7 @@ const RUNDE: readonly (Punkt & { nr: number | null; eng?: boolean })[] = [
 
 /** Wie viele gute Züge das Spiel braucht und wie viele schon getan sind. */
 function stand(a: Spielblick): { getan: number; von: number } {
+  if (istWaffenaufgabe(a)) return waffenstand(a);
   switch (a.art) {
     case 'kessel': return { getan: a.voll, von: a.anzahl };
     case 'fliege': return { getan: a.runde, von: a.anzahl };
@@ -135,6 +138,7 @@ type Zug = Extract<Aktion, { art: 'spiel' }>['zug'];
  * der geplanten Dauer um ist. `patzt`: Diesen Zug verpatzt es, wie ein Mensch, der zu früh loslässt oder danebenschlägt.
  */
 function zugFuer(a: Spielblick, sp: Spielstand, zeit: number, patzt: boolean, zufall: () => number): Zug | null {
+  if (istWaffenaufgabe(a)) return zugMitWaffe(a, sp, zeit, patzt, zufall);
   const { getan, von } = stand(a), faellig = sp.ab + (sp.dauer * (getan + 1)) / von, dran = zeit >= faellig && zeit - sp.zuletzt >= 0.35;
   switch (a.art) {
     case 'kessel': {
@@ -217,7 +221,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     return {
       st, bleibtDran: WESEN.zaeh ** w.zaeh,
       gesehen: new Map(), draussen: new Map(), durchsucht: new Map(), gehoert: null, laerm: null, alarm: false, horchUm: null, spurUm: 0, schont: new Map(), imKarton: new Set(), warf: null, ziel: null, zielSeit: 0, griffUm: 0, daneben: null, faust: false,
-      druck: null, abgelegt: false, repariertUm: null, ruheBis: k.zeit + st.reaktion[1], war: RUNDE.map(() => 0), geprueft: new Map(), suche: null, amKartonSeit: null, meidetBis: 0, spiel: null,
+      druck: null, abgelegt: false, repariertUm: null, ruheBis: k.zeit + st.reaktion[1], war: RUNDE.map(() => 0), geprueft: new Map(), suche: null, amKartonSeit: null, meidetBis: 0, spiel: null, waffen: neuerWaffenplan(w),
     };
   };
 
@@ -227,7 +231,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     const seit = e.seit;
     if (m.spiel?.seit !== seit) {
       const ansehen = inSpanne(MINISPIEL.ansehen, k.zufall());
-      m.spiel = { seit, ab: seit + ansehen, dauer: inSpanne(m.st.minispiel, k.zufall()) - ansehen, nr: e.nr, winkel: 0, haelt: false, zuletzt: seit,
+      m.spiel = { seit, ab: seit + ansehen, dauer: inSpanne(istWaffenaufgabe(a) ? waffendauer(staerke) : m.st.minispiel, k.zufall()) - ansehen, nr: e.nr, winkel: 0, haelt: false, zuletzt: seit,
         patzerBei: k.zufall() < m.st.patzer ? Math.floor(k.zufall() * stand(a).von) : -1 };
     }
     const sp = m.spiel;
@@ -236,8 +240,8 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     if (e.sperre > 0) { sp.patzerBei = -1; sp.haelt = false; sp.zuletzt = Math.max(sp.zuletzt, k.zeit + e.sperre + MINISPIEL.schreck - 0.2); return; }
     const patzt = stand(a).getan === sp.patzerBei, zug = zugFuer(a, sp, k.zeit, patzt, () => k.zufall());
     if (!zug) return;
-    // An den Schaltern gibt es keine Sperre, an der es den Fehler merkt: Sonst legte es denselben immer wieder um.
-    if (patzt && zug.spiel === 'schalter') sp.patzerBei = -1;
+    // An den Schaltern und mit der Schwerkraftkanone gibt es keine Sperre, an der es den Fehler merkt: Sonst machte es denselben immer wieder.
+    if (patzt && (zug.spiel === 'schalter' || zug.spiel === 'schwerkraft')) sp.patzerBei = -1;
     k.handeln(sitz, { art: 'spiel', nr: ++sp.nr, zug });
     if (zug.spiel === 'kessel') sp.haelt = zug.haelt;
     sp.zuletzt = k.zeit;
@@ -434,6 +438,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
     }
 
     const eigen = alien.eigen ?? { griffPause: 0, schlagPause: 0, horchPause: 0 }, f = waehle(k, m, s);
+    if (kuemmertSichUmWaffe(k, sitz, m.waffen, s, f, staerke, { fuehre, greife: (p) => greife(p, true), frei: k.zeit >= m.ruheBis && eigen.griffPause === 0 })) { m.suche = null; return; }
     if (repariere(k, sitz, m, s, f !== null)) return;
     if (!f) {
       horche(k, sitz, m, s);
@@ -503,7 +508,7 @@ export const botAlienMit = (staerke: Staerke): RegelteilFabrik<BotKontext> => ()
           m.gesehen.clear();
           m.ruheBis = k.zeit + m.st.reaktion[1];
           if (s.ereignisse.some((e) => e.art === 'ausbruch')) m.alarm = true;
-          if (p.stufe !== 'weg' || (m.alarm && k.handeln(sitz, { art: 'aufhoeren' }))) continue;
+          if (p.stufe !== 'weg' || (m.alarm && !istWaffenspiel(p.spiel) && k.handeln(sitz, { art: 'aufhoeren' }))) continue;
           spiele(k, sitz, m, p);
           continue;
         }

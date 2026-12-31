@@ -6,7 +6,7 @@
  * nach der Rückkehr ein Bild von vor zehn Sekunden in das neue, und eine Figur blitzte dort auf, wo sie längst nicht mehr ist.
  */
 import type {
-  Aktion, Eingabe, EreignisSicht, KnackZug, MenschId, Punkt, Punkt3, Sicht, SpielArt, SpielZug,
+  Aktion, Eingabe, EreignisSicht, KnackZug, MenschId, Pannenart, Punkt, Punkt3, Sicht, SpielZug,
 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { aufprallVon, gerappelt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
@@ -214,7 +214,9 @@ export class Spielablauf {
   get wirftHinein(): boolean { return this.sicht?.alien.traegt != null && this.handOrt !== null && wurfplatz(this.handOrt, this.hand.wurfrichtung) !== null; }
   /** Auf den Boden klopfen und lauschen. Geht auch mit voller Hand. */
   horche(): void { if (this.handFrei) this.senden({ art: 'horchen' }); }
-  repariere(spiel: SpielArt): void { if (this.handFrei) this.senden({ art: 'reparieren', spiel }); }
+  repariere(spiel: Pannenart): void { if (this.handFrei) this.senden({ art: 'reparieren', spiel }); }
+  /** Mit seiner Waffe vor dem offenen Ausgang: anlegen. Ob sie passt, entscheidet der Server. */
+  macheZu(): void { if (this.handFrei) this.senden({ art: 'zumachen' }); }
   /** Ein Zug im Minispiel. Der Server verlangt steigende Nummern; doppelt Angekommenes verwirft er daran. */
   spielzug(zug: SpielZug): void {
     if (this.sicht?.alien.pflicht?.stufe !== 'weg') return;
@@ -230,7 +232,7 @@ export class Spielablauf {
   /** Kann das Alien seine Hand gerade steuern? */
   get handFrei(): boolean { const s = this.sicht; return !!s && s.ich.rolle === 'alien' && !istFort(s); }
   /** Hat sie jemanden oder ein Ding? Dann heißt Tippen abstellen. */
-  get haeltEtwas(): boolean { const a = this.sicht?.alien; return !!a && (a.traegt !== null || a.haelt !== null || a.flitzer !== null); }
+  get haeltEtwas(): boolean { const a = this.sicht?.alien; return !!a && (a.traegt !== null || a.haelt !== null || a.flitzer !== null || a.waffe !== null); }
 
   // -------------------------------------------------------------- Bild
 
@@ -293,7 +295,7 @@ function suchhoehe({ alien: a, menschen }: Sicht, hand: Punkt): number {
   if (a.traegt) return Math.max(0, a.hand.y - ALIEN.luft);
   const meint = a.anlauf && menschen.find((m) => m.id === a.anlauf!.mensch);
   if (meint) return Math.max(0, meint.y);
-  let hoch = 0, weite: number = a.haelt || a.flitzer ? 0 : ALIEN.umschau;
+  let hoch = 0, weite: number = a.haelt || a.flitzer || a.waffe ? 0 : ALIEN.umschau;
   for (const m of menschen) {
     const d = Math.hypot(m.x - hand.x, m.z - hand.z);
     if (d > weite || m.blinkt || imKarton(m) || !freieSicht(hand, m)) continue;

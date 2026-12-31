@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  AUSGAENGE, BAD, BOEDEN, inWand, BODEN, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE, VORRATSSCHRANK, DINGE, DINGMASS, DURCHGAENGE, FEST, FLIEGERWEG, GRABUNG, MASCHINENTEILE, STREICHE, autoFlaeche, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, STEIGWEG, TIEFE, TUEREN,
+  AUSGAENGE, WAFFE_FUER, BAD, BOEDEN, inWand, BODEN, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE, VORRATSSCHRANK, DINGE, DINGMASS, DURCHGAENGE, FEST, FLIEGERWEG, GRABUNG, MASCHINENTEILE, STREICHE, autoFlaeche, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTPLAETZE, STATIONEN, STEIGWEG, TIEFE, TUEREN,
   SCHRANK, VERSTECKWEITE, amHohenVorbei, ankunft, bisKarton, imIrrgang, imSchrank, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
 } from '../src/jagd/arena.js';
@@ -15,7 +15,7 @@ import { ROHREBENE, ROHRLOECHER, imRohr, passtInsRohr } from '../src/jagd/rohre.
 import { LOECHER, imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import { OHNE_KNOPF, vorDurchgang, vorKasten } from '../src/jagd/tun.js';
 import type { DingStand, Flaeche, Gang, Hausstand, Punkt, Raum, Rechteck } from '../src/jagd/typen.js';
-import { DT, DURCHGANG, KANTE, MENSCH } from '../src/jagd/werte.js';
+import { DT, DURCHGANG, KANTE, MENSCH, SPIELE } from '../src/jagd/werte.js';
 import { E, HAUS, spiele } from './jagd-hilfe.js';
 
 const buecher = MOEBEL.find((m) => m.art === 'buecher' && unterkante(m) === 0)!;
@@ -60,8 +60,11 @@ test('alle beginnen im Schuhkarton; in jedem Zimmer gibt es etwas zu reparieren,
   assert.equal(STARTPLAETZE.length, 6);
   for (const p of STARTPLAETZE) assert.ok(istFrei(p.x, p.y, p.z, HAUS) && imKarton(p));
   for (const a of STARTPLAETZE) for (const b of STARTPLAETZE) assert.ok(a === b || Math.hypot(a.x - b.x, a.z - b.z) >= breit);
-  assert.deepEqual([...new Set(Object.values(STATIONEN).map((p) => raumBei(p.x, p.z)))].sort(), [...ZIMMER, 'garage', 'badezimmer'].sort());
-  for (const [spiel, p] of Object.entries(STATIONEN)) assert.ok(raumBei(p.x, p.z) && HANDSPERREN.every((f) => kreisGegen(p.x, p.z, 0.7, f) === null), spiel);
+  assert.deepEqual([...new Set(SPIELE.map((s) => raumBei(STATIONEN[s].x, STATIONEN[s].z)))].sort(), [...ZIMMER, 'garage', 'badezimmer'].sort());
+  for (const [spiel, p] of Object.entries(STATIONEN)) {
+    // Den gegrabenen Gang macht es vom Garten aus zu.
+    assert.ok((raumBei(p.x, p.z) || spiel === WAFFE_FUER.grabung) && HANDSPERREN.every((f) => kreisGegen(p.x, p.z, 0.7, f) === null), spiel);
+  }
 });
 
 test('Mauern halten Blick und Hand auf, Türen nicht; ein Mauseloch ist nur für die Kleinen da', () => {

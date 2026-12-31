@@ -10,7 +10,7 @@ import { ROHRLOECHER, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { STADTWEG } from '@brauweg/schuhkarton-kern/jagd/stadtnetz';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { KARTONWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
-import type { Ausgangfarbe, DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SkinId, SpielArt, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Ausgangfarbe, DingArt, DingStand, DurchgangSicht, DurchgangZustand, KastenSicht, Krater, Raum, SkinId, Pannenart, WerkzeugSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { station } from '../../modelle/alien/pflicht';
 import { tiefe } from '../ebene';
@@ -63,7 +63,7 @@ const knochen = (h: Hausmodell | Dingmodell, name: string): number[] => {
 const hausFuer = (rolle: 'alien' | 'mensch', guete: 'hoch' | 'niedrig' = 'niedrig'): Hausmodell => { const h = baueHaus({ guete }); h.ansicht(rolle); h.aktualisieren(0); return h; };
 const ueber = (r: { x: number; z: number; b: number; t: number }, rand: number) => (e: Vector3): boolean => Math.abs(e.x - r.x) <= r.b / 2 + rand && Math.abs(e.z - r.z) <= r.t / 2 + rand;
 /** Wie genau es an seiner Station dorthin schaut: 1 genau, 0 quer dazu. */
-const richtungZu = (art: SpielArt, x: number, z: number): number => { const { ort, winkel } = station(art), weit = Math.hypot(x - ort.x, z - ort.z); return ((x - ort.x) * Math.sin(winkel) + (z - ort.z) * Math.cos(winkel)) / weit; };
+const richtungZu = (art: Pannenart, x: number, z: number): number => { const { ort, winkel } = station(art), weit = Math.hypot(x - ort.x, z - ort.z); return ((x - ort.x) * Math.sin(winkel) + (z - ort.z) * Math.cos(winkel)) / weit; };
 /** Krachmacher liegen mit Absicht im Weg; man läuft über sie hinweg. */
 const ohneKrach = (e: Vector3): boolean => !KRACHMACHER.some((m) => ueber({ x: m.x, z: m.z, b: m.b || 2 * m.r, t: m.t || 2 * m.r }, 0.35)(e));
 const hoechste = (l: readonly Vector3[]): number => Math.max(-9, ...l.map((e) => e.y));
@@ -75,7 +75,7 @@ describe('Das Haus', () => {
   // Die Garage mit Raumschiff, Treppe und Spuren an den Wänden kostet das Alien rund 45.000, die Menschen dazu noch Wände bis oben, Eckspinnen, das Dach und die Spuren in den Zimmern. Im Bild ist davon immer nur, was man gerade sieht.
   // Unter dem Bett liegt ein Labyrinth. Das Alien sieht durch das Bett hindurch, also zählt es auch bei ihm.
   // Der Weg durch die Luft (Rolltor, Käfig mit Kanone, Rohr, Bretter, Flugzeug) macht davon rund 16.000 aus, beim Alien 12.000.
-  it.each([['hoch', 'mensch', 362_000], ['hoch', 'alien', 281_000], ['niedrig', 'mensch', 314_000], ['niedrig', 'alien', 233_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 362_000], ['hoch', 'alien', 284_000], ['niedrig', 'mensch', 314_000], ['niedrig', 'alien', 236_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
     expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 24 : 26);
@@ -368,6 +368,16 @@ describe('Ausgänge und Durchgänge', () => {
     // Die Menschen sehen beides erst, wenn sie ihn freigeschaltet haben.
     h.neu(); h.durchgaenge(alle('verriegelt', 0, 1), () => false); expect(bunt()).toEqual([]);
     h.durchgaenge(alle('verriegelt', 0, 1), (d) => d.nr === nr); expect(bunt()).toEqual([1]);
+    h.entsorgen();
+  });
+
+  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Was die Waffe des Alien daran geklebt hat, hängt erst nach dem Zumachen da und nur, bis er wieder aufgeht', (_, nr) => {
+    const h = baueHaus({ guete: 'niedrig' }), da = (): boolean => knochen(h, `spur-${nr}`)[0] !== 0, geflickt = (z: 'offen' | 'verriegelt') => alle(z).map((d) => ({ ...d, geflickt: true as const }));
+    h.durchgaenge(alle('verriegelt')); expect(da()).toBe(false);
+    h.durchgaenge(alle('offen')); expect(da()).toBe(false);
+    h.durchgaenge(geflickt('verriegelt')); expect(da()).toBe(true);
+    h.durchgaenge(geflickt('offen')); expect(da()).toBe(false);
+    h.neu(); h.durchgaenge(alle('verriegelt')); expect(da()).toBe(false);
     h.entsorgen();
   });
 

@@ -1,4 +1,4 @@
-import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTPLAETZE, STATIONEN, WAFFENPLAETZE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -9,7 +9,7 @@ import { DACH, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { GLASENDE } from '../sabotagefilm';
-import { alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, steckt, stelle, vor, werkzeug } from '../proben/spielbilder';
+import { alleSchluessel, bildsicht, frischeSicht, ich, imGarten, insKarton, istFrei, kaputt, kenntAusgaenge, pflicht, steckt, stelle, vor, waffeFuer, werkzeug } from '../proben/spielbilder';
 import { KURZ, LEITERSATZ, merke, STILLE, type Gehoert, type Seit } from './hinweis';
 import { lageAus, richtung, type Lage } from './lage';
 import { hinweisSatz, zielSatz } from './texte';
@@ -342,6 +342,55 @@ describe('Der eine Hinweis', () => {
     expect(satz(60, (s) => { s.alien.pflicht = null; s.alien.pannen = []; })).toBeUndefined();
     // Danach sagt eine Zeile nur noch, was kaputt ist.
     expect(satz(80, (s) => kaputt(s, 'socken'))).toBe('kaputt');
+  });
+});
+
+describe('Ausgänge wieder zumachen', () => {
+  const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!.nr, GITTER = DURCHGAENGE.find((d) => d.art === 'gitter')!.nr;
+  it('geht einer auf, sagt es dem Alien kurz, was zu tun ist, und zeigt in seiner Farbe zur Waffe', () => {
+    const { s, satz } = verlauf('alien', bildsicht('alien'));
+    satz(60);
+    expect(satz(61, (x) => waffeFuer(x, 'klappe', true))).toBe('waffeDa');
+    const { hinweis, auswege } = lage(s), waffe = auswege.find((a) => a.art === 'waffe')!;
+    expect(hinweis).toMatchObject({ waffe: 'magnet', farbe: s.durchgaenge[KLAPPE]!.farbe });
+    expect(waffe).toMatchObject({ nr: KLAPPE, farbe: s.durchgaenge[KLAPPE]!.farbe, ort: WAFFENPLAETZE.magnet });
+    expect(satz(61 + KURZ.waffe)).toBeUndefined();
+    const { hand } = s.alien, dort = { ...hand };
+    Object.assign(hand, { x: WAFFENPLAETZE.magnet.x + 1, z: WAFFENPLAETZE.magnet.z });
+    expect(lage(s).auswege.some((a) => a.art === 'waffe')).toBe(false);
+    Object.assign(hand, dort);
+    // Wer sie fallen lässt, weiß es schon.
+    satz(70, (x) => { x.waffen[0]!.lage = 'hand'; x.alien.waffe = { art: 'magnet', seit: 70 }; });
+    expect(satz(75, (x) => { x.waffen[0]!.lage = 'liegt'; x.alien.waffe = null; })).toBeUndefined();
+    // Die nächste ist wieder neu.
+    expect(satz(80, (x) => waffeFuer(x, 'gitter', true))).toBe('waffeDa');
+  });
+  it('trägt es sie, führt der Pfeil zum Ausgang; dort passt sie oder eben nicht', () => {
+    const hand = lage(bildsicht('alienWaffeHand'));
+    expect(hand.hinweis).toMatchObject({ text: 'waffeHin', waffe: 'magnet' });
+    expect(hand.auswege.filter((a) => a.ruft).map((a) => a.nr)).toEqual([KLAPPE]);
+    expect(hand.auswege.some((a) => a.art === 'waffe')).toBe(false);
+    expect(hand.alien).toMatchObject({ voll: true, waffe: { art: 'magnet', vor: null } });
+    const davor = lage(bildsicht('alienWaffeDavor')); expect([davor.alien!.waffe!.vor, davor.hinweis]).toEqual(['passt', null]);
+    // Vor Ort sieht man die Waffe und den Ausgang selbst; ein Zeichen verdeckte sie nur.
+    expect(davor.auswege.some((a) => a.nr === KLAPPE)).toBe(false);
+    const falsch = lage(bildsicht('alienWaffeFalsch')); expect([falsch.alien!.waffe!.vor, falsch.hinweis!.text]).toEqual(['falsch', 'waffeFalsch']);
+    expect(falsch.auswege.filter((a) => a.art === 'waffe').map((a) => a.nr)).toEqual([GITTER]);
+  });
+  it('die Menschen sehen keine Zeichen zu den Waffen; sie erfahren, dass es zumacht, und danach, dass ihnen nichts fehlt', () => {
+    const s0 = draussen(); vor(s0, 'klappe', 'offen'); stelle(s0, FREI); alleSchluessel(s0); werkzeug(s0, 'klappe');
+    const { s, satz } = verlauf('mensch', s0);
+    satz(100); satz(110);
+    expect(lage(s).auswege.some((a) => a.art === 'waffe' || a.ruft)).toBe(false);
+    expect(satz(120, (x) => pflicht(x, 'geht', 'magnet'))).toBe('machtZu');
+    expect(satz(120 + KURZ.machtZu)).not.toBe('machtZu');
+    expect(satz(125, (x) => { pflicht(x, 'kommt', 'magnet'); x.durchgaenge[KLAPPE]!.zustand = 'verriegelt'; })).toBe('wiederZu');
+    expect(satz(125 + KURZ.waffe)).not.toBe('wiederZu');
+  });
+  it('gewöhnliches Aufschließen ist kein Zumachen', () => {
+    const { satz } = verlauf('mensch');
+    satz(100, (x) => { x.durchgaenge[KLAPPE]!.zustand = 'zu'; });
+    expect(satz(101, (x) => { x.durchgaenge[KLAPPE]!.zustand = 'verriegelt'; })).not.toBe('wiederZu');
   });
 });
 

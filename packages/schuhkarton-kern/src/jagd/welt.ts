@@ -17,7 +17,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     nr, sitz: s.nr,
     // Wo es wirklich beginnt, entscheidet pflicht.ts: Beim Anpfiff ist es am Reparieren.
     hand: { ...STATIONEN.fliege, y: ALIEN.schweben }, handZiel: { ...STATIONEN.fliege }, griff: null, ablage: null, anlauf: null, traegt: null,
-    haelt: null, flitzer: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
+    haelt: null, flitzer: null, waffe: null, schlag: null, griffPause: 0, schlagPause: 0, horchPause: 0, horcht: null, fehlgriffBis: 0, wehtBis: 0, wurf: null, schlagBis: 0, pflicht: null,
   }));
   return {
     takt: 0,
@@ -37,6 +37,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     // Welche es braucht und wo sie liegen, würfelt erkunden.ts.
     werkzeuge: [],
     dinge: DINGE.map((d) => ({ nr: d.nr, x: d.x, z: d.z, lage: d.art === 'poststapel' ? 'fehlt' : 'steht', von: { x: d.x, z: d.z }, seit: 0 })),
+    waffen: [],
     // Wo er steht, würfelt flitzer.ts.
     flitzer: null,
     streiche: [],

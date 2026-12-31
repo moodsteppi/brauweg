@@ -4,7 +4,7 @@
  * (OffeneAufgabe), damit es mit denselben Funktionen vorausrechnen kann.
  *
  * Ein Spiel kennt nur seine Aufgabe. Zugnummer, Sperre nach einem Fehler, Mindestabstand und alle Ereignisse führt pflicht.ts
- * für alle gleich. Ein neues Spiel: SpielArt, Aufgabe, Zug und Sicht in typen.ts, Zahlen in werte.ts (SPIELE, SPIEL, STOERT), der Zug in
+ * für alle gleich. Die neun, mit denen das Alien einen Ausgang zumacht, stehen in waffen/. Ein neues Spiel: SpielArt, Aufgabe, Zug und Sicht in typen.ts, Zahlen in werte.ts (SPIELE, SPIEL, STOERT), der Zug in
  * protokoll.ts, das Runden in sicht.ts, wo das Alien es spielt in arena.ts (STATIONEN), wie der Bot in bots/alien.ts, eine Datei hier. Es
  * darf keinem anderen in der Mechanik gleichen, auch nicht denen der Menschen (knack/).
  */
@@ -25,6 +25,7 @@ import { socken } from './socken.js';
 import { suppe } from './suppe.js';
 import { teller } from './teller.js';
 import { wanne } from './wanne.js';
+import { waffenspiele } from './waffen/index.js';
 
 /** gut: ein Schritt geschafft · weiter: angenommen, noch nichts geschafft · falsch: Fehler, sperrt kurz · nichts: ohne Wirkung. */
 export type Urteil = 'gut' | 'weiter' | 'falsch' | 'nichts';
@@ -42,7 +43,7 @@ export interface Spiel<A, Z> {
 }
 
 type AlleSpiele = { [S in SpielArt]: Spiel<Extract<Spielaufgabe, { art: S }>, Extract<SpielZug, { spiel: S }>> };
-const ALLE: AlleSpiele = { kessel, fliege, suppe, kabel, socken, rohr, muell, katze, teller, buecher, lampe, schalter, fernseher, motor, wanne };
+const ALLE: AlleSpiele = { kessel, fliege, suppe, kabel, socken, rohr, muell, katze, teller, buecher, lampe, schalter, fernseher, motor, wanne, ...waffenspiele };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const spielFuer = (art: SpielArt): Spiel<Spielaufgabe, SpielZug> => ALLE[art] as unknown as Spiel<Spielaufgabe, SpielZug>;
 

@@ -6,6 +6,7 @@
  *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
  *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
+ *        waffe (art=klappe|… stand=liegt|hand|davor|falsch|spielt): der Ausgang ist offen, und die Waffe dazu liegt da, ist in der Hand oder macht ihn gerade zu; als Mensch steht man davor
  *   skin=0..12           Figur des ersten Menschen
  *   offen=1              alle Durchgänge stehen offen
  *   nurbild=1            ohne Anzeige und Eingabe, zum Ansehen des Hauses
@@ -16,7 +17,7 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { beginneGang, beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { DECKENRING, FLUGBRETT, FLUGZEUGPLATZ, KANONENPLATZ, STEIGBRETT, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
@@ -28,8 +29,8 @@ import { istSkin } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { ausgangZu } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Rolle, Sicht, SpielArt, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { PANNE, TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Aktion, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Pannenart, Rolle, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { PANNE, STOERT, TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
 import '@fontsource-variable/nunito';
@@ -71,8 +72,8 @@ const istDa = (x = 27, z = 34): void => {
   if (b) { b.pflicht = null; Object.assign(b.hand, ort); Object.assign(b.handZiel, ort); }
 };
 /** `spiel=` in der Adresse, falls es so eines gibt. */
-const spielWahl = (): SpielArt | null => { const s = wahl.get('spiel'); return s !== null && s in STATIONEN ? s as SpielArt : null; };
-const panne = (spiel: SpielArt): void => { welt.pannen = [{ spiel, seit: welt.zeit }]; };
+const spielWahl = (): Pannenart | null => { const s = wahl.get('spiel'); return s !== null && s in STOERT ? s as Pannenart : null; };
+const panne = (spiel: Pannenart): void => { welt.pannen = [{ spiel, seit: welt.zeit }]; };
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
 const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
 /** Die Farbe, die ein Ausgang hier hat; `farbe=0|1|2` legt sie fest. */
@@ -418,6 +419,17 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     const ab = welt.zeit + (wahl.get('gleich') === '1' ? 2 : zahl('nach', 0));
     istDa(24, 27); setze(1, 13, 0, 38, Math.PI); setze(0, 34, 0, 30, 1);
     return () => { if (welt.zeit >= ab) Object.assign(welt.menschen[0]!, { ort: 'raus', faenge: 3 }); };
+  },
+  waffe: () => {
+    const { nr, art, a } = gang((wahl.get('art') ?? 'klappe') as DurchgangArt), waffe = WAFFE_FUER[art]!, platz = WAFFENPLAETZE[waffe], vor = STATIONEN[waffe], stand = wahl.get('stand') ?? 'liegt', anderer = STATIONEN[waffe === 'schweiss' ? 'magnet' : 'schweiss'];
+    alleDa(); welt.durchgaenge[nr]!.zustand = 'offen'; if (stand === 'falsch') welt.durchgaenge[gang(waffe === 'schweiss' ? 'klappe' : 'gitter').nr]!.zustand = 'offen';
+    istDa(); runde.schritt();
+    const wo = stand === 'liegt' ? { x: platz.x + zahl('dx', 2), z: platz.z + zahl('dz', -2) } : stand === 'hand' ? { x: zahl('ax', 30), z: zahl('az', 38) } : stand === 'falsch' ? anderer : vor;
+    istDa(wo.x, wo.z);
+    const w = welt.waffen.find((e) => e.art === waffe)!;
+    if (stand !== 'liegt') { Object.assign(w, { lage: 'hand', seit: welt.zeit - 2 }); welt.alien.waffe = { art: waffe, seit: welt.zeit - 2 }; }
+    setze(0, zahl('x', stand === 'liegt' ? platz.x + 3 : a.x + (a.x > 60 ? -5 : a.x < 6 ? 5 : 2.5)), 0, zahl('z', stand === 'liegt' ? platz.z - 3 : a.z + (a.z < 6 ? 5 : 2.5)), zahl('winkel', Math.PI)); setze(1, 23.4, 0, 33.8, 1); setze(2, 26.8, 0, 35.8, -2);
+    if (stand === 'spielt') runde.handeln(0, { art: 'zumachen' });
   },
   // Etwas ist kaputt und das Alien geht hin; ab da laufen alle drei Stufen von selbst.
   pflicht: () => { const art = spielWahl() ?? 'kabel', ort = STATIONEN[art]; istDa(ort.x, ort.z); panne(art); setze(0, 44, 0, 14, 1.9); runde.handeln(0, { art: 'reparieren', spiel: art }); },
