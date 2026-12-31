@@ -485,11 +485,7 @@ Drei Völker leben dort, jedes in fünf Farben: **Glimmer** hüten den Stein, **
 - **Die Karte** zeigt klein die Stadt, solange man darin ist, und groß weiter das Haus.
 - **Zu hören** sind leise und jedes an seinem Ort die Schaufeln des Rads im Glas, das Leck am Abfluss, Zahnräder und Türglöckchen (`jagd/klang/stadtklang.ts`), gemischt aus vorhandenen Klängen; unter dem Bauch tropft es lauter, am Rand klingelt es mehr. Das Klatschen folgt dem Rad: `radtempo(druck)` dreht es auch im Bild.
 
-### Der Wildgarten
-
-Der Raum unter freiem Himmel hinter dem Bad. Grundriss und Maße: `wildgarten.ts` im Kern.
-
-#### Die drei Wege hinaus
+### Die drei Wege aus dem Wildgarten
 
 Alle drei führen gleich ganz in die Freiheit, ohne Weg zum Gartentor. Schlüssel und Werkzeug gelten wie überall.
 
@@ -647,16 +643,21 @@ Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`
   Dafür trippelt und fiept sie, und ein Pfeil mit ihrem Gesicht zeigt, wo. Sehen kann es wie immer, und bricht jemand in den Garten aus, wird es gewarnt. Dass sie fort ist, liest es, sobald es sie zum ersten Mal hört.
 - **Einfangen** geht mit demselben Griff wie bei einem Menschen. Damit endet die Taubheit sofort; in einer Blase schwebt sie heim, und so lange ist die Hand beschäftigt. Bei zwei Aliens darf jedes sie fangen. Von selbst geht sie nie: Ohne Fang bleibt
   das Alien bis zum Ende der Runde taub für alles andere. Nach ihrer Heimkehr hat das Terrarium 45 s Pause, die am Knopf steht wie bei den Sabotagen, und je Runde geht es höchstens zweimal.
+- **Reiten** (`jagd/ritt.ts` die Bewegung, `reiten.ts` was daraus für die Runde folgt, Zahlen in `RITT`): Läuft sie frei herum und man steht höchstens 2,5 m neben ihr, heißt der große Knopf „Reiten“. In der Nähe eines Menschen wird sie langsam und
+  setzt sich, vor einer Hand flitzt sie. Es reitet immer nur einer.
+  - **Tempo:** am Boden 7,2 m/s, schneller als zu Fuß und langsamer als die Hand; Niedriges überspringt sie. Wer gegen etwas Höheres läuft, klettert es ohne Knopf hinauf (5 m/s), um Ecken und auf Schränke. An der Wand heißt der Knopf „Segeln“:
+    Sie lässt los und gleitet mit offenen Flügeln hinunter. In Verstecke, Tunnel und Mauselöcher passt sie mit Reiter nicht.
+  - **Hinaus** geht es auf ihr **nur durch Ausgänge, die schon offen sind** (`rittOffen`, Orte in `RITTAUSGAENGE`): Sie öffnet nichts. Das kaputte Rolltor zählt, sobald das Loch da ist und kein Kaugummi darin steckt; was das Alien mit einer Waffe
+    zugemacht hat, ist auch für sie zu. Wer hinausreitet, ist sofort entkommen, ohne den Weg durch den Garten, und sie fliegt allein heim. Pfeile und Karte zeigen beim Reiten nur diese offenen Ausgänge, ist keiner offen, dann nichts.
+  - **Abgeworfen** wird man, wenn die Hand nur sie erwischt oder die Faust daneben einschlägt; man liegt kurz benommen da. Trifft die Hand genau den Reiter (0,8 m), ist er gefangen, und sie läuft allein weiter. Laut ist sie die ganze Zeit.
+  - **Im Bild** kommt der eigene Ritt aus der Vorhersage. Für die Regeln ist sie auch an der Wand ein stehender Zylinder; dass ihr Körper kippt, weiß nur `modelle/kreatur.ts`. An der Wand steht die Kamera schräg daneben (`rittkamera.ts`), und der Stick zählt nach
+    der Wand statt nach dem Blick. Die Kreatur hat ihren eigenen Freiblick (`tierfrei` in `szene.ts`), sonst löste sich ihr Kopf auf, wenn die Kamera dicht davorsteht.
 - **Computergegner:** Menschen versuchen es manchmal, mit Fehlern, und umso öfter, je neugieriger und geschickter sie sind (`WESEN.unfug`, `WESEN.zutrauen`). Ein näheres Kästchen geht vor, dem Geschickten auch ein weiteres; Aliens laufen ihr nach. In das Glashaus gehen Bots nur dafür (`bots/knacker.ts`, `bots/alien.ts`).
 - **Wo es liegt:** Bild `jagd/modelle/biosphaere.ts` (was steht), `biosphaerenleben.ts` (was sich bewegt: ein Netz mit Shader und die Ameisen als Instanzen, zusammen zwei Zeichenaufrufe, ab 19 m Abstand keiner), `terrarium.ts` (Kasten, Deckel, Klappe),
   `kreatur.ts` (die Figur), `jagd/kreaturfuehrung.ts` (wo sie im Bild ist und was sie dort tut). Die Aufgaben liegen in `jagd/terrarium/` und spielen am echten Kasten (`werkfeld/`), geprüft werden sie im Kern unter `knack/`.
   Die Geräuschkulisse (`klang/biosphaerenklang.ts`) mischt vorhandene Aufnahmen: Wasserfall, Tropfen, Farn.
 
-### Der Wildgarten
-
-Der abgeschlossene Garten links und unten um das Bad. Maße und Orte stehen in `jagd/wildgarten.ts`.
-
-#### Die Ameisenstadt
+### Die Ameisenstadt im Riesenbaum
 
 Der Riesenbaum ist hohl. Drinnen steht man auf einem klaren Stück Harz (`HARZBODEN`), und darunter liegt eine Stadt der Ameisen, aufgeschnitten wie in einem Ameisenkasten. Sie ist nur zum Ansehen: Der Kern kennt keine Ameisen, und das Alien sieht sie nicht (erschreckte Ameisen verrieten ihm sonst, wo jemand steht).
 

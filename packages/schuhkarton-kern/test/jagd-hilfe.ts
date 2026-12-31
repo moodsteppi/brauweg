@@ -1,4 +1,4 @@
-import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, istWildweg, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, FARBWEG, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, istWildweg, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER } from '../src/jagd/badezimmer.js';
 import { BECKEN, imBecken } from '../src/jagd/badmoebel.js';
 import { UMRISS, VERBINDUNG } from '../src/jagd/grund.js';
@@ -153,8 +153,8 @@ export function spiele(start: Punkt3 | Lauffigur, n: number, eingabe: (takt: num
 /** Steckt die Figur in etwas, steht sie unter dem Boden, aber weder im Tunnel noch im Rohr, oder jenseits des Zauns? Meldet den Grund oder null. */
 export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: readonly Flaeche[] = [...FEST, ...zusatz]): string | null {
   for (const [name, wert] of Object.entries(f)) if (typeof wert === 'number' && !Number.isFinite(wert)) return `${name} ist ${wert}`;
-  // Im Durchgang führt ihn der Weg durch Wand und Boden.
-  if (f.gang) return f.y < -TIEFE - 1e-6 && f.y !== ROHREBENE ? `tiefer als der Tunnel: ${f.y}` : null;
+  // Im Durchgang führt ihn der Weg durch Wand und Boden, und zum Farbeimer steigt er schon im Rohr an der Wand hinauf.
+  if (f.gang) return f.y < -TIEFE - 1e-6 && !(f.gang.nr === FARBWEG.nr ? imRohr(f.y) : f.y === ROHREBENE) ? `tiefer als der Tunnel: ${f.y}` : null;
   if (imRohr(f.y)) return f.y !== ROHREBENE || !passtInsRohr(f.x, f.z) ? `im Blech: ${f.x} ${f.y} ${f.z}` : null;
   if (untenDrin(f.y)) return Math.abs(f.y + TIEFE) > 1e-9 || !imTunnel(f.x, f.z) ? `in der Erde: ${f.x} ${f.y} ${f.z}` : null;
   if (f.y < -1e-6) return `unter dem Boden: ${f.y}`;
