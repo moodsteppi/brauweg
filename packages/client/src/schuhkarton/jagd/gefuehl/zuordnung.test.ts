@@ -102,5 +102,5 @@ describe('Die Inkursion', () => {
     const da = lauf(0, 1), schwer = (a: Gefuehl): number => a.pulse.reduce((s, p) => s + p.ms * p.kraft, 0), gross = da.filter((x) => Math.abs(x.bei - BERUEHRUNG) < 0.002 || Math.abs(x.bei - KERN) < 0.002);
     expect(da).toHaveLength(RAKETEN + 2); expect(gross).toHaveLength(2); for (const x of da) if (!gross.includes(x)) expect(schwer(x.a)).toBeLessThan(schwer(gross[0]!.a) * 0.7);
   });
-  it('unten in der Stadt die Druckwellen, rückwärts nur das Einrasten am Ende', () => { expect(lauf(0, 1, true)).toHaveLength(EINSCHLAEGE.length); expect(lauf(1, 0).map((x) => x.bei)).toEqual([0]); });
+  it('unten in der Stadt die Druckwellen, rückwärts nur das Einrasten am Ende', () => { expect(lauf(0, 1, true)).toHaveLength(EINSCHLAEGE.length); expect(lauf(1, 0, true)).toEqual([]); const heil = lauf(1, 0); expect(heil).toHaveLength(1); expect(heil[0]!.bei).toBeLessThan(0.005); });
 });

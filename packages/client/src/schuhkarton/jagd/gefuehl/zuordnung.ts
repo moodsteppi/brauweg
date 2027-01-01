@@ -270,7 +270,7 @@ export const FILMSTOESSE: Readonly<Record<Filmklang | Glasklang, Antwort>> = {
  * `von` bis `bis`: so weit ist sie in diesem Bild gekommen. Von mehreren zählt das Stärkste.
  */
 export function inkursionsstoss(von: number, bis: number, unten: boolean): Antwort {
-  if (bis < von) return bis <= 0.004 && von > 0.004 ? g(3, fein(18, 0.6, 70), dumpf(45, 0.5)) : { stumm: 'Zurück läuft die Zeit weich.' };
+  if (bis < von) return !unten && bis <= 0.004 && von > 0.004 ? g(3, fein(18, 0.6, 70), dumpf(45, 0.5)) : { stumm: 'Zurück läuft die Zeit weich.' };
   const starke = (unten ? TONLISTE.filter((t) => t.art === 'druckwelle' && t.t > von && t.t <= bis) : TAKTE.filter((t) => t.u > von && t.u <= bis)).map((t): Gefuehl | null => (
     t.art === 'beruehrung' ? g(3, dumpf(160, 1, 40), dumpf(110, 0.8, 50), dumpf(70, 0.5)) : t.art === 'kern' ? g(3, dumpf(260, 1, 60), dumpf(140, 0.6, 80), dumpf(80, 0.3)) : t.art === 'einschlag' || t.art === 'druckwelle' ? gedaempft(STOESSE.einschlag, 0.25 + 0.45 * t.staerke) : null)).filter((x) => x !== null);
   return starke.sort((a, b) => b.rang * 10 + b.pulse[0]!.ms * b.pulse[0]!.kraft - a.rang * 10 - a.pulse[0]!.ms * a.pulse[0]!.kraft)[0] ?? { stumm: 'Hier schlägt nichts ein.' };
