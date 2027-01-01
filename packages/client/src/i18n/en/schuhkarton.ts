@@ -54,7 +54,7 @@ export default {
   'schuhkarton.karte.streich.hahn': 'Water tap',
   'schuhkarton.karte.streich.hahn.text': 'Turn it on until the tub overflows! The alien is slow in the puddle.',
   'schuhkarton.karte.streich.heizung': 'Boiler',
-  'schuhkarton.karte.streich.heizung.text': 'Turn the valve too far! Then it bangs all over the house. The alien can’t hear you and has to fix it.',
+  'schuhkarton.karte.streich.heizung.text': 'Turn it too far! It bangs all over the house, and the alien can’t hear you until it fixes the boiler.',
   'schuhkarton.karte.dach': 'The big button opens and closes the roof. It is no way out, but the alien does not hear it either.',
   'schuhkarton.karte.ausgang.klappe': 'Cat flap',
   'schuhkarton.karte.ausgang.fenster': 'Kitchen window',
