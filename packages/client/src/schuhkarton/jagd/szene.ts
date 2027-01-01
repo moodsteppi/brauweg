@@ -11,7 +11,7 @@ import {
 } from 'three';
 
 import { PEGEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
-import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, HEIZREGLER, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { FUNDPLATZ } from '@brauweg/schuhkarton-kern/jagd/briefschlitz';
 import { postding } from '@brauweg/schuhkarton-kern/jagd/post';

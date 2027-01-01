@@ -16,13 +16,12 @@ import { Gummimaennchen } from './gummimaennchen';
 import { alsUmriss, HOLZ, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
 import { BLITZ, GLASREGAL, GEWITTER, ROBOTER, STRUDEL, WESEN } from './garagenmoebel';
 import { BRETTERLOCH, RUTSCHKLAPPE } from './garagenwege';
-import { gangdecke } from './gangbogen';
 import { baueRaumschiff } from './raumschiff';
 import { Wandgruen } from './steingruen';
 import { spruehdose, spruehe } from './steinspinne';
 import { baueSteine } from './steinwand';
 import { garagenspuren } from './wandspuren';
-import { fassade, feld, GARAGENOEFFNUNGEN, vonDrueben } from './zimmer';
+import { BADKERBE, fassade, feld, GARAGENOEFFNUNGEN, vonDrueben } from './zimmer';
 
 const R = Math.PI / 2, G = GARAGE, V = VERBINDUNG, D = AUSSENWAND, S = RAUMSCHIFF, SUED = G.z1 + D;
 /** Die Mauer zur Küche ist doppelt: Außen am Haus sitzt die Wand des Hauses, daran die der Garage. */
@@ -47,8 +46,8 @@ export function baueGarage(h: Haus, z: Zufall, ecken: number): void {
 function huelle(h: Haus, fein: boolean): void {
   // Für das Alien ist die Garage eine Grube: Außen hören ihre Mauern auf Höhe der Wiese auf, sonst verdeckten sie ihm den tiefen Boden dahinter.
   const a = { ...h.garten, fest: h.garten.oben };
-  // Hier kommt der Spinnentunnel vom Bad an (verbindung.ts).
-  fassade(a, lage(G.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE, [{ a: V.z0 - HAUSKANTE, b: V.z1 - HAUSKANTE, unten: -0.05, oben: gangdecke(G.x0 - D) + 0.02, art: 'gang' }]);
+  // Nach Westen nur hinter dem Spinnentunnel, zur Rohrgasse hin: Davor steht hier schon die Wand vom Heizraum, und zwei in einer Ebene flackern.
+  fassade(a, lage(G.x0 - D, 0, BADKERBE.z, -R), SUED - BADKERBE.z);
   fassade(a, lage(G.x0 - D, 0, SUED), G.x1 - G.x0 + 2 * D);
   // Im Osten ist das große Rolltor (rolltor.ts). Draußen zählt die Höhe von der Wiese an.
   fassade(a, lage(G.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - ROLLTOR.z1, b: SUED - ROLLTOR.z0, unten: 0, oben: ROLLTOR.oben - GARAGENTIEFE, art: 'rolltor' }]);
