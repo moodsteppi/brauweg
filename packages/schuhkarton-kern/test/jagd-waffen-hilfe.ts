@@ -1,6 +1,6 @@
 import { FLIEGERWEG, STATIONEN, WAFFE_FUER } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
-import { schlitzort, vorhaltAlgen } from '../src/jagd/spiele/waffen/algen.js';
+import { sporenziel } from '../src/jagd/spiele/waffen/algen.js';
 import { lueckenort } from '../src/jagd/spiele/waffen/biber.js';
 import { eisfeld } from '../src/jagd/spiele/waffen/frost.js';
 import { samenort } from '../src/jagd/spiele/waffen/dornen.js';
@@ -42,7 +42,7 @@ export function waffenzug(a: Waffenaufgabe, um: number, ruht: number): Waffenzug
     case 'harpune': return a.fest < a.stellen.length && kommtRecht(a, um) ? auf(a.stellen[a.fest]!) : null;
     case 'harz': return a.drin < a.reihe.length && !guckt(a, um) && eichtakt(a, um) < 0.95 ? auf(harzstelle(a.reihe[a.drin]!)) : null;
     case 'dornen': return auf(samenort(a));
-    case 'algen': { const nr = a.zu.indexOf(false); return nr < 0 ? null : auf(vorhaltAlgen(schlitzort(a, nr, um))); }
+    case 'algen': { const p = sporenziel(a, um); return p && auf(p); }
     case 'biber': return a.fest < a.reihen.length ? auf(lueckenort(a, a.fest, um + SPIEL.biber.flug)) : null;
     case 'kaugummi': { const loch = a.loecher[a.voll.indexOf(false)]; return loch && (a.seit === null || blase(a, um) >= loch.r - 0.01) ? auf(loch) : null; }
   }

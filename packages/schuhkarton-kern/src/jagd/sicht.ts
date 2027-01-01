@@ -153,7 +153,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'harpune': return { art: 'harpune', ab: r3(a.ab), takte: a.takte.map(r3), stellen: a.stellen.map((s) => ({ x: r3(s.x), y: r3(s.y) })), fest: a.fest, landet: a.landet && r3(a.landet) };
     case 'harz': return { art: 'harz', ab: r3(a.ab), start: r3(a.start), reihe: [...a.reihe], drin: a.drin };
     case 'dornen': return { art: 'dornen', glut: a.glut.map((g) => ({ x: r3(g.x), y: r3(g.y), r: r3(g.r) })), ranken: a.ranken.map((p) => ({ x: r3(p.x), y: r3(p.y) })) };
-    case 'algen': return { art: 'algen', ab: r3(a.ab), start: r3(a.start), zu: [...a.zu] };
+    case 'algen': return { art: 'algen', ab: r3(a.ab), saeulen: a.saeulen.map((s) => ({ takt: r3(s.takt), start: r3(s.start) })), strom: r3(a.strom), zu: [...a.zu], landet: a.landet && r3(a.landet) };
     case 'biber': return { art: 'biber', ab: r3(a.ab), reihen: a.reihen.map((r) => ({ takt: r3(r.takt), start: r3(r.start) })), fest: a.fest, landet: a.landet && r3(a.landet) };
     case 'kaugummi': return {
       art: 'kaugummi', loecher: a.loecher.map((l) => ({ x: r3(l.x), y: r3(l.y), r: r3(l.r) })), voll: [...a.voll], seit: a.seit && r3(a.seit), geplatzt: a.geplatzt,

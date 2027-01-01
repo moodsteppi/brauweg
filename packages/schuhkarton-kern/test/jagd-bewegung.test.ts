@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { BECKEN as AQUARIUM } from '../src/jagd/aquarium.js';
 import { test } from 'node:test';
 import { ankunft, DINGE, DURCHGAENGE, FEST, FLIEGERWEG, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, FARBWEG, STEIGWEG, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER, BADTUER } from '../src/jagd/badezimmer.js';
@@ -99,8 +100,8 @@ test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige 
     // Was auf dem Tisch steht, von dort aus. Um das Bett hängt die Decke bis auf den Boden, an ihr geht es hinauf.
     const unten = Math.max(0, unterkante(m) > 2 && m.art !== 'riesenbett' ? unterkante(m) : 0);
     let oben = false;
-    // Vor den Töpfen auf der Fensterbank ist weniger Platz für den Anlauf.
-    const anlauf = m.art === 'blumentopf' ? 0.7 : 0.9;
+    // Vor den Töpfen auf der Fensterbank ist weniger Platz für den Anlauf, und zwischen Futtertisch und Aquarium auch.
+    const anlauf = m.art === 'blumentopf' || (m.art === 'saeule' && Math.abs(AQUARIUM.x0 - m.x) < 2) ? 0.7 : 0.9;
     // Die Rückenlehne eines Sofas und das Kopfende erreicht man von der Sitzfläche oder vom Bett aus, das nächste Becken vom niedrigeren davor.
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const ab of [0, 4, 8]) for (const vomSitz of [false, true]) {
       const start = { x: m.x - dx * (m.b / 2 + anlauf), y: unten, z: m.z - dz * (m.t / 2 + anlauf) };

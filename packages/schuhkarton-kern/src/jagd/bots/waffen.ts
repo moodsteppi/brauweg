@@ -5,7 +5,7 @@
  *   und sie nicht am anderen Ende liegt. Läuft ihm unterwegs einer vor die Hand, legt er sie weg und greift zu; danach darf er sie wieder holen.
  */
 import { MITTE, entfernt, type Feldort } from '../spiele/waffen/gemeinsam.js';
-import { schlitzort, vorhaltAlgen } from '../spiele/waffen/algen.js';
+import { drift, sporenziel } from '../spiele/waffen/algen.js';
 import { lueckenort } from '../spiele/waffen/biber.js';
 import { DORNENTEILE, dornenstand, samenort } from '../spiele/waffen/dornen.js';
 import { eisfeld } from '../spiele/waffen/frost.js';
@@ -93,7 +93,8 @@ export function zugMitWaffe(a: Waffenaufgabe, sp: { ab: number; dauer: number; z
     case 'dornen': return zeit >= sp.ab && zeit - sp.zuletzt >= Math.max(0.35, sp.dauer / WAFFENBOT.samen) ? { spiel: 'dornen', ...(patzt ? a.glut[0]! && { x: a.glut[0]!.x, y: a.glut[0]!.y } : samenort(a)), um: zeit } : null;
     case 'biber': return dran ? auf(lueckenort(a, a.fest, zeit + (patzt ? -SPIEL.biber.flug : SPIEL.biber.flug)), SPIEL.biber.trifft) : null;
     // Beim Patzen vergisst es den Sog.
-    case 'algen': { const nr = a.zu.indexOf(false), p = nr < 0 ? MITTE : schlitzort(a, nr, zeit); return dran && nr >= 0 ? auf(patzt ? { x: 1.2 * MITTE.x - 0.2 * p.x, y: 1.2 * MITTE.y - 0.2 * p.y } : vorhaltAlgen(p), SPIEL.algen.trifft) : null; }
+    // Beim Patzen hat es die Strömung vergessen und zielt tief.
+    case 'algen': { const p = dran ? sporenziel(a, zeit) : null; return p && auf(patzt ? { x: p.x + 2 * drift(a, zeit + SPIEL.algen.flug), y: p.y + 2 * SPIEL.algen.trifft } : p, patzt ? SPIEL.algen.trifft / 2 : SPIEL.algen.trifft); }
     // Beim Patzen schießt es, wenn der Deckel noch steigt.
     case 'harpune': return dran && kommtRecht(a, zeit) !== patzt ? auf(a.stellen[a.fest]!, patzt ? SPIEL.harpune.trifft / 2 : SPIEL.harpune.trifft) : null;
     case 'kaugummi': {

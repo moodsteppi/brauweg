@@ -2,15 +2,19 @@
 import { DURCHGAENGE, FENSTERSPALT, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAENDE, GARTENTORE, HINDERNISSE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GLASHAUS, SCHLUPFLOCH, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
+import { unterWasser } from './beckenweg';
 import { gartenweiser, wegweiser } from './wegweiser';
 
 /** Zwei Wege sind kein Loch im Plan, dort schlüpft man hindurch: in die Garage nur hinter dem Vorratsschrank, in den Wildgarten nur durch das gekippte Fenster. */
 const SCHLUPFE = [DURCHGAENGE.find((d) => d.art === 'bretterloch')!, FENSTERSPALT].map(({ a, b }) => [a, b] as const);
 /** Was im Haus steht und niemand durchlaufen kann. Die Löcher ins Bad und die Tür zu den Terrarien fehlen darin von selbst. */
 const STEHT: readonly Rechteck[] = [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE], IM_HAUS: Punkt = { x: 8, z: 34 };
+/** Was unter Wasser liegt, findet beckenweg.ts: Das Aquarium ist für diesen Wegweiser ein Klotz. */
+const IM_TROCKENEN = KAESTEN.filter((k) => !unterWasser(k));
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const drin = (p: Punkt, r: Rechteck): boolean => Math.abs(p.x - r.x) < r.b / 2 && Math.abs(p.z - r.z) < r.t / 2;
 
@@ -32,7 +36,7 @@ function lauf(von: Punkt, ziel: Punkt): Punkt[] {
 describe('Wegweiser', () => {
   // Durch das Loch im Boden landet man in einem Tunnel; von dort rechnet lage.ts.
   it.each(KARTONWEGE.filter((d) => d.b.y >= 0).map((d) => [d.art, d.b.x, d.b.z] as const))('führt von draußen vor dem Schuhkarton (%s, %f, %f) zu jedem Kästchen und jedem Ausgang, und nie durch eine Mauer oder die Pappe', (_, x, z) => {
-    for (const ziel of [...KAESTEN, ...DURCHGAENGE.filter((d) => d.hinaus).map((d) => d.a)]) {
+    for (const ziel of [...IM_TROCKENEN, ...DURCHGAENGE.filter((d) => d.hinaus && !unterWasser(d.a)).map((d) => d.a)]) {
       const weg = lauf({ x, z }, ziel);
       expect(weg.length, `zu ${ziel.x}, ${ziel.z}`).toBeLessThan(700);
       for (const p of weg) expect(STEHT.some((r) => drin(p, r)), `${p.x.toFixed(2)}, ${p.z.toFixed(2)}`).toBe(false);
@@ -59,7 +63,7 @@ describe('Wegweiser', () => {
     for (const p of weg.slice(0, -1)) expect(p.z).toBeLessThan(KARTON.z0);
   });
   it('für die Karte gibt er den ganzen Weg an: Er endet am Ziel, ist so lang wie seine Stücke und läuft durch keine Mauer und keine Pappe', () => {
-    for (const ziel of KAESTEN) {
+    for (const ziel of IM_TROCKENEN) {
       const { weg, laenge } = wegweiser()(IM_HAUS, [ziel])!, alles = [IM_HAUS, ...weg];
       expect(weg.at(-1)).toBe(ziel);
       let summe = 0;
@@ -79,6 +83,10 @@ describe('Wegweiser', () => {
     const loch = wegweiser()({ x: 45, y: VERSATZ.y, z: 53 }, [kueche])!.weg.find((p) => !imGlas(p))!;
     expect([loch.x > SCHLUPFLOCH.x0, loch.x < SCHLUPFLOCH.x1, loch.z >= GLASHAUS.z1]).toEqual([true, true, true]);
   });
+  it('um das große Aquarium geht es außen herum, unter den Tischen mit den Terrarien hindurch', () => {
+    const drin = (p: Punkt): boolean => p.x > BECKEN.x0 && p.x < BECKEN.x1 && p.z > BECKEN.z0 && p.z < BECKEN.z1, weg = lauf({ x: 46, z: 63 }, { x: 62, z: 56 });
+    expect(weg.some(drin)).toBe(false); expect(weg.length * 0.25).toBeLessThan(26);
+  });
   it('in den Wildgarten und zurück geht es nur durch das Kippfenster im Bad, von überall im Garten; oben auf dem Brett zeigt er schon auf die andere Seite', () => {
     const { a: innen, b: aussen } = FENSTERSPALT, durchs = (weg: readonly Punkt[], erst: Punkt, dann: Punkt): boolean => { const i = weg.findIndex((p) => weit(p, erst) < 0.01); return i >= 0 && weit(weg[i + 1]!, dann) < 0.01; };
     for (const p of [{ x: 22, z: 70 }, { x: 31, z: 84 }, { x: -12, z: 82 }, { x: -8, z: 50 }]) {
@@ -96,8 +104,8 @@ describe('Wegweiser', () => {
 });
 
 describe('Im Garten', () => {
-  // Durch den Käfig mit der Hakenkanone geht niemand hinaus, und wer fliegt, braucht kein Tor.
-  const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
+  // Durch den Käfig mit der Hakenkanone geht niemand hinaus, und wer fliegt oder durch den Filter kommt, braucht kein Tor.
+  const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger' && d.art !== 'filter');
   it('führt er von jedem Ausgang zu einem Tor, über Hecken und Kästen, aber nie durch einen Zaun oder das Laub einer dicken Hecke', () => {
     const weiter = gartenweiser(), tore = GARTENTORE.map((t) => tormitte(t)), zaeune = HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke');
     for (const { b, art } of AUSGAENGE) {

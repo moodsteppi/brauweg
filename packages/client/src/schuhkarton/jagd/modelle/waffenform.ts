@@ -1,5 +1,5 @@
 /**
- * Die dreizehn Waffen, mit denen das Alien einen offenen Ausgang wieder zumacht: Spielzeug aus Pappe und Blech, jedes vorn so geformt wie das, was es tut. Dieselbe Form liegt im Haus
+ * Die vierzehn Waffen, mit denen das Alien einen offenen Ausgang wieder zumacht: Spielzeug aus Pappe und Blech, jedes vorn so geformt wie das, was es tut. Dieselbe Form liegt im Haus
  * (waffen.ts), steckt in seiner Hand und steht im Minispiel vor dem Ausgang (werkfeld/waffe.ts).
  *
  * Gebaut wird längs auf x, vorn ist +x und oben +y, der Griff ist im Nullpunkt. Rund 2,6 m lang: Das Alien hält sie mit einer Hand, und ein Mensch stünde aufrecht dahinter.
@@ -7,6 +7,7 @@
 import type { WaffenArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
+import { ALGENGRUEN, algenform } from './aquarium/werkzeug';
 import { kreis } from './formen';
 import { biberform, BIBERBLAU, dornenform, DORNGRUEN, harzform, HARZGOLD } from './wildgarten/waffen';
 
@@ -132,9 +133,9 @@ const FORM: Record<WaffenArt, (k: Bastler) => void> = {
   harz(k) { harzform(k); griff(k, '#e8b44a'); },
   dornen(k) { dornenform(k); griff(k, '#c94be6'); },
   biber(k) { biberform(k); griff(k, '#4a9ac0'); },
-  // Platzhalter für den Algenwerfer.
-  algen(k) { dornenform(k); griff(k, '#3f8f7a'); },
+  // Und die aus dem Aquarium.
+  algen(k) { algenform(k); griff(k, '#3f8f7a'); },
 };
 export const waffenform = (k: Bastler, art: WaffenArt): void => FORM[art](k);
 /** Welche Farbe der Strahl hat, im Haus wie im Minispiel. */
-export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe', harz: HARZGOLD, dornen: DORNGRUEN, biber: BIBERBLAU, algen: '#6fd0a0' };
+export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe', harz: HARZGOLD, dornen: DORNGRUEN, biber: BIBERBLAU, algen: ALGENGRUEN };

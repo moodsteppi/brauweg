@@ -13,7 +13,7 @@ import type { Lauffigur, Mensch, MenschZustand, Punkt, Punkt3 } from '../src/jag
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, MENSCH, TAUCHEN } from '../src/jagd/werte.js';
 import { PLAETZE, TOR, amPlatz, schwimmstick } from '../src/jagd/bots/schwimmer.js';
-import { E, HAUS, gemeldet, greife as tippe, raeumeAus, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
+import { E, HAUS, fehlerhaft, gemeldet, greife as tippe, raeumeAus, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 
 const FILTER = DURCHGAENGE.find((d) => d.art === 'filter')!;
 /** Stellt die Hand dorthin, ohne Weg. */
@@ -81,6 +81,11 @@ test('Man schwimmt überallhin, steckt nirgends, und niemand fällt aus dem Beck
       assert.equal(in_?.id, undefined, `steckt in ${in_?.id} bei ${f.x} ${f.y} ${f.z}`);
     }
   }
+});
+
+test('Wer am Rand von Wrack, Sims oder Höhle hinabsinkt, rutscht daneben und steckt nie darin', () => {
+  for (const [x, y, z] of [[54.72, 2.2, 61.2], [56.4, 2.2, 60.4], [50.75, 7, 62.5], [49, 7, 61.25], [49, 3.5, 59.85]] as const) for (const [lx, lz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+    schwimme(schwimmer({ x, y, z }), lx, lz, false, 4, (f) => assert.equal(fehlerhaft(f, [], HAUS), null));
 });
 
 test('Zu jeder Kiste ist Platz, und die Höhle hat einen Mund, durch den man schwimmt', () => {
@@ -155,6 +160,15 @@ test('Reiten: festhalten, gut doppelt so schnell, kurz getippt loslassen, und de
   assert.equal(r.welt.fische[1]!.los, null);
 });
 
+test('Am Fisch hat er keine Hand frei, auch nicht neben einer Kiste', () => {
+  const k = UNTERWASSERKISTEN[1]!, nr = KAESTEN.find((e) => e.x === k.x && e.z === k.z)!.nr, { r, f } = imBecken({ x: k.x, y: 0, z: k.z - 0.85 });
+  Object.assign(r.welt.kaesten[nr]!, { zustand: 'zu', riegel: 2, auf: 0 });
+  f.taucht!.fisch = 0;
+  Object.assign(r.welt.fische[0]!, { reiter: f.id });
+  assert.equal(r.handeln(f.sitz, { art: 'tun' }), false);
+  assert.equal(f.tutAn, null);
+});
+
 test('Eine Qualle zu berühren tut weh: Er zuckt, verliert Fisch und Schloss, und das Alien hört es', () => {
   const { r, f } = imBecken({ x: 58, y: 7, z: 61 });
   f.taucht!.fisch = 2; r.welt.fische[2]!.reiter = f.id;
@@ -206,6 +220,26 @@ test('Haut die Faust an die Scheibe, treibt eine Druckwelle alle darin davon; dr
   assert.ok(f.z > 59.8 && f.taucht, `${f.z}`);
   takte(r, 20);
   assert.equal(f.liegt, 0);
+});
+
+test('Geworfen im Wasser und durch eine Wasserhaut hinein: Er schwimmt danach weiter und steckt nirgends', () => {
+  const werfen = (von: Punkt3, ziel: Punkt): Mensch => {
+    const { r, f } = imBecken(von);
+    hand(r, { x: von.x, z: von.z + (imWasser(von) ? 0.2 : -0.2) });
+    for (let i = 0; i < 200 && f.zustand !== 'zappelt'; i++) { Object.assign(f, von, { vx: 0, vy: 0, vz: 0 }); if (i % 30 === 0) tippe(r, f); r.schritt(); }
+    assert.equal(f.zustand, 'zappelt');
+    takte(r, 20);
+    zeige(r, ziel);
+    assert.ok(r.handeln(r.welt.alien.sitz, { art: 'werfen' }));
+    zeige(r, { x: 20, z: 5 });
+    takte(r, 90);
+    assert.ok(istFrei(f.x, f.y + 0.01, f.z, HAUS), `${f.x} ${f.y} ${f.z}`);
+    return f;
+  };
+  const drin = werfen({ x: 55, y: 4, z: 59 }, { x: 62, z: 59 });
+  assert.ok(drin.taucht && drin.zustand === 'taucht' && drin.x > 55.5, `${drin.zustand} ${drin.x}`);
+  const hinein = werfen({ x: 57.8, y: 0, z: 56.4 }, { x: 57.8, z: 60 });
+  assert.ok(hinein.taucht && imWasser(hinein), `${hinein.x} ${hinein.y} ${hinein.z}`);
 });
 
 test('Wer hinauskommt, hinterlässt nasse Spuren', () => {

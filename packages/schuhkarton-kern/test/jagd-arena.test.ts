@@ -178,9 +178,10 @@ test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Plat
     const r = inGarage(a) ? GARAGE : imBad(a) ? BAD : imTerrarienraum(a) ? TERRARIENRAUM : INNEN;
     for (const l of [a.x - a.b / 2 - r.x0, r.x1 - a.x - a.b / 2, a.z - a.t / 2 - r.z0, r.z1 - a.z - a.t / 2]) assert.ok(l > -1e-9 && (l < 0.35 || l >= breit), `${a.id} am Rand: ${l}`);
   }
+  // Der Tisch mit dem Planeten steht auf einem Fuß in der Mitte; hinauf geht es über die Bücher davor (jagd-planet.test.ts).
   // Die Regalbretter, die Fensterbank und das Brett im Flur hängen an der Wand, das Rutschbrett liegt auf, und die Werkbank steht hinten an der Wand.
   // Die beiden Tische der Terrarien lehnen an der Wand und haben hinten keine (terrarienraum.ts); das Brett vor dem Schlupfloch hängt am Tisch.
-  for (const p of HOCHPLATTEN) if (!['momotisch', 'beckentisch', 'schlupfbrett', 'tischtuch', 'rueckenlehne', 'regalbrett', 'rutschbrett', 'fensterbank', 'fensterbrett'].includes(p.art)) assert.equal(MOEBEL.filter((m) => m.griffig && m.y === p.y && Math.abs(Math.abs(m.x - p.x) - p.b / 2) < 1e-9 && Math.abs(Math.abs(m.z - p.z) - p.t / 2) < 1e-9).length, p.art === 'werkbank' ? 2 : 4, `${p.art}: an jeder Ecke ein Bein, an dem es außen hinaufgeht`);
+  for (const p of HOCHPLATTEN) if (!['momotisch', 'beckentisch', 'schlupfbrett', 'planettisch', 'tischtuch', 'rueckenlehne', 'regalbrett', 'rutschbrett', 'fensterbank', 'fensterbrett'].includes(p.art)) assert.equal(MOEBEL.filter((m) => m.griffig && m.y === p.y && Math.abs(Math.abs(m.x - p.x) - p.b / 2) < 1e-9 && Math.abs(Math.abs(m.z - p.z) - p.t / 2) < 1e-9).length, p.art === 'werkbank' ? 2 : 4, `${p.art}: an jeder Ecke ein Bein, an dem es außen hinaufgeht`);
 });
 
 test('die Maschinen der Sabotagen: Sie stehen frei, man kommt überall vorbei, und vor jeder ist Platz', () => {

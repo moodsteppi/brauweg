@@ -1008,8 +1008,11 @@ const WAFFENSPIEL = {
   dornen: { abstand: 0.3, anfang: 0.06, drueben: 0.92, weit: 0.27, nah: 0.08, glut: { orte: [0.3, 0.55, 0.79], r: 0.16, tief: { von: 0.18, bis: 0.24 } } },
   /** Reihe für Reihe von unten (`hoch`) treibt die Lücke `ausschlag` weit um die Mitte. Der Stamm fliegt `flug` Sekunden: Man zielt dorthin, wo sie dann ist. */
   biber: { abstand: 0.4, hoch: [0.78, 0.56, 0.34], ausschlag: 0.3, takt: { von: 2.6, bis: 3.4 }, flug: 0.45, trifft: 0.11 },
-  /** Fünf Schlitze, `rand` von der Mitte, das Rad braucht `takt` Sekunden je Umdrehung. `sog`: Auf so viel seines Abstands von der Mitte saugt der Filter jeden Samen heran. */
-  algen: { abstand: 0.3, schlitze: 5, rand: 0.24, takt: 11, sog: 0.72, trifft: 0.1 },
+  /**
+   * `schlitze`: dort sitzen sie nebeneinander. Darunter steigt je eine Blase von `unten` nach `oben` und `eiert` dabei; nur solange sie dazwischen ist (`gilt`, Anteil des Wegs), nimmt sie eine Spore mit. Die
+   * ist `flug` Sekunden unterwegs und wird dabei bis zu `drift` zur Seite getrieben, in `stromtakt` Sekunden einmal hin und her. `steigt`: So lange braucht sie mit der Blase höchstens hinauf.
+   */
+  algen: { abstand: 0.45, schlitze: [0.22, 0.5, 0.78], unten: 0.95, oben: 0.17, eiert: 0.035, takt: { von: 2.3, bis: 2.9 }, gilt: { von: 0.1, bis: 0.86 }, flug: 0.4, drift: 0.13, stromtakt: 4.6, steigt: 0.7, trifft: 0.105 },
 } as const;
 
 export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung'];

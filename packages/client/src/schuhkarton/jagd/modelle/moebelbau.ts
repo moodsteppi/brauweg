@@ -194,8 +194,8 @@ const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number
 export interface Presse { bone: Bone; anteil: number; schattenlos: boolean }
 /** Was nicht schwer genug ist, um stehen zu bleiben, wenn die Faust daneben einschlägt. */
 const KIPPELT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel', 'buecher', 'knopfturm', 'garnrolle', 'korken', 'wuerfel', 'schachtelstapel']), KLIRRT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel']);
-/** Die Becken baut der Ordner `terrarien` selbst. */
-const TERRARIEN: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['becken']);
+/** Die Becken baut der Ordner `terrarien` selbst, den Planeten der Ordner `planet`. */
+const TERRARIEN: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['becken', 'planetenfuss', 'planetenglas', 'planetenstufe']);
 export function baueMoebel(h: Haus, ecken: number): Presse[] {
   const pressen: Presse[] = [], je = new Map<string, Bone>();
   MOEBEL.forEach((dort, nr) => {

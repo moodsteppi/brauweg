@@ -67,7 +67,7 @@ export default {
   'schuhkarton.minispiel.satz.schwerkraft': 'Grab earth, drop it in!',
   'schuhkarton.minispiel.satz.harpune': 'Fire as it falls!',
   'schuhkarton.minispiel.satz.kaugummi': 'Hold until it fits!',
-  'schuhkarton.minispiel.satz.algen': 'Aim a little further out!',
+  'schuhkarton.minispiel.satz.algen': 'Hit the bubbles!',
   'schuhkarton.minispiel.satz.biber': 'Aim ahead of the gap!',
   'schuhkarton.minispiel.satz.dornen': 'Grow across, around the embers!',
   'schuhkarton.minispiel.satz.harz': 'Fire while it hides!',

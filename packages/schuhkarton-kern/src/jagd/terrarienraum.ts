@@ -22,7 +22,6 @@ export const TERRARIENRAUM = { x0: 36, x1: 64, z0: 47.2, z1: 64 } as const;
 /** Steht immer offen. `seite`: In diese Richtung geht es aus der Küche. */
 export const TERRARIENTUER = { achse: 'z', bei: 46, seite: 1, von: 54.4, bis: 60.4 } as const;
 
-export const AQUARIUM = { x0: 51.4, x1: 61.6, z0: 60.7, z1: 64, hoehe: 5.2 } as const;
 /** Auf vier Beinen, man läuft darunter hindurch. */
 export const FUTTERTISCH = { x0: 38.4, x1: 45.4, z0: 59.4, z1: 62.5, hoehe: 3 } as const;
 
@@ -38,7 +37,11 @@ export const SPACARIUM = { x0: 38.6, x1: 45.2, z0: 60.3, z1: 62.4, boden: FUTTER
  * Mitten im Raum, auf einem eigenen Tisch mit einem dicken Fuß: ein Glaskasten, in dem ein kleiner Planet schwebt. `tisch` und `glas` sind halbe Breiten: Um das Glas herum bleibt ein
  * Rand, auf dem man steht. Alles bleibt niedriger, als die Hand schwebt.
  */
-export const PLANETARIUM = { x: 57.6, z: 52.4, tisch: 1.9, platte: 0.3, fuss: 0.6, glas: 1.35, boden: 2.4, hoehe: 5.4, planet: 1.05 } as const;
+export const PLANETARIUM = { x: 57.6, z: 52.4, tisch: 1.9, platte: 0.3, fuss: 0.6, glas: 1.35, boden: 2.4, hoehe: 5.4, planet: 1.05,
+  /** Der Messinghebel am Sockel, auf der Seite zur Tür neben den Büchern: Drehpunkt ohne Höhe des Bocks (`y` ist die Tischplatte), `winkel` der ganze Ausschlag im Bogenmaß zwischen Stellung 0 und 1. */
+  hebel: { x: 58.55, y: 2.4, z: 50.96, winkel: 1.4 } } as const;
+/** Davor ein Stapel dicker Bücher: die Stufe hinauf auf den Tisch des Planeten, auf der Seite zur Tür. Er schließt an die Tischkante an. */
+export const PLANETENSTUFE = { x: PLANETARIUM.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 0.6, b: 1.8, t: 1.2, hoehe: 0.9 } as const;
 /** So dick sind die Tischbeine. Man klettert daran hinauf. */
 export const TISCHBEIN = 0.9;
 /** Wo sie stehen, je Tisch die Mitte. Hinten lehnen beide an der Wand, dort sind keine: In die Ritze dahinter fiele jemand hinein. */

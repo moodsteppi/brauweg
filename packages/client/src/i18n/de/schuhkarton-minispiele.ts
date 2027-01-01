@@ -68,7 +68,7 @@ export default {
   'schuhkarton.minispiel.satz.schwerkraft': 'Fang Erde, wirf sie hinein!',
   'schuhkarton.minispiel.satz.harpune': 'Schieß, sobald er fällt!',
   'schuhkarton.minispiel.satz.kaugummi': 'Halten, bis sie passt!',
-  'schuhkarton.minispiel.satz.algen': 'Ziel etwas weiter nach außen!',
+  'schuhkarton.minispiel.satz.algen': 'Triff die Blasen!',
   'schuhkarton.minispiel.satz.biber': 'Ziel vor die Lücke!',
   'schuhkarton.minispiel.satz.dornen': 'Hinüber, um die Glut herum!',
   'schuhkarton.minispiel.satz.harz': 'Schieß, wenn es drinnen ist!',

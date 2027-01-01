@@ -49,15 +49,10 @@ function futtertisch(h: Haus, _w: Zufall, fein: boolean): void {
       for (const x of [-2.1, 0, 2.1]) k.bei(lage(x, 0.2, -t / 2 - 0.006, Math.PI), () => { k.blatt(kasten(1.7, 0.27), { farbe: '#a87657', muster: 'tischholz', linie: 1.2 }); k.blatt(kasten(0.3, 0.06), { farbe: '#d9a548', linie: 0.9 }, [], 0.008); });
     });
     k.bei(lage(0, 0.4, 0), () => {
-      // Flach, hier läuft man: die Liste mit Häkchen, ein Schneidebrett mit Resten, die Pinzette, ein Klecks.
-      k.bei(amBoden(-0.5, 0.014, 0.1, 0.12), () => { k.blatt(kasten(1.25, 1.6), { farbe: '#fff8e4', muster: 'papier', linie: 1.3 }); for (let i = 0; i < 5; i++) { const y = 0.5 - i * 0.26; k.zug([[-0.12, y], [0.3 + 0.18 * Math.sin(i * 3), y]], '#7a7488', 2.2, 0.005); k.blatt(kasten(0.17, 0.17).map(([u, v]): P2 => [u - 0.4, v + y]), { farbe: '#fffdf4', linie: 1.2 }, [], 0.004); if (i < 3) k.zug([[-0.47, y], [-0.4, y - 0.06], [-0.29, y + 0.12]], '#2f9a5f', 3, 0.01); } });
-      k.bei(amBoden(-2.3, 0.02, -0.25, -0.15), () => { k.blatt(rundeck(1.5, 1.1, 0.16, 3), { farbe: '#e0b981', muster: 'tischholz', linie: 1.4 }); for (const [u, v, g] of [[-0.42, 0.12, 0.1], [0.04, 0.26, 0.07], [0.36, -0.1, 0.09], [-0.1, -0.24, 0.06]] as const) k.blatt(fladen(g * 2, g * 1.5, 6, 0.2, u * 9).map(([p, q]): P2 => [p + u, q + v]), { farbe: u > 0 ? '#d9566f' : '#7fb04f', linie: 0.9 }, [], 0.008); });
-      k.bei(amBoden(0.75, 0.014, -0.55, 0.5), () => { for (const s of [-1, 1]) k.blatt([[-0.6, s * 0.02], [-0.5, s * 0.09], [0.1, s * 0.11], [0.6, s * 0.015], [0.1, s * 0.055], [-0.5, s * 0.035]].map(([u, v]): P2 => [u!, v!]), { farbe: '#b9c6d4', linie: 0.9 }, [], s > 0 ? 0.004 : 0); });
-      k.bei(amBoden(0.55, 0.014, 0.75, 0.3), () => k.blatt(fladen(0.5, 0.34, 9, 0.22), { farbe: '#79b87c' }));
-      // Hinten an der Kante: Dosen, Näpfe und eine Waage.
-      dose(k, -3.05, 1.12, 0.3, 0.72, '#d9566f', '#ffe9c4', Math.PI - 0.2, n, 0); dose(k, -2.35, 1.2, 0.25, 0.52, '#4f9fae', '#fff3d6', Math.PI + 0.15, n, 1); dose(k, -1.72, 1.12, 0.3, 0.88, '#e8a53f', '#fff6dc', Math.PI, n, 2); dose(k, -1.24, 1.28, 0.18, 0.6, '#6f9a4c', '#f7edc8', Math.PI + 0.3, n, 0);
-      for (const [x, f, i] of [[-0.78, '#8d6fc0', '#7fb04f'], [-0.2, '#4f9fae', '#d9566f']] as const) k.bei(lage(x, 0, 1.2), () => { k.drehkoerper([[0, 0], [0.16, 0], [0.26, 0.17], [0.22, 0.17], [0.15, 0.08], [0, 0.08]], n, papp(f, 1.3)); k.drehkoerper([[0.2, 0.13], [0.1, 0.19], [0, 0.2]], fein ? 7 : 5, papp(i, 0)); });
-      k.bei(lage(0.55, 0, 1.1), () => { k.quader(0.62, 0.2, 0.5, papp('#efe3c8', 1.3)); k.bei(lage(0, 0.1, -0.256, Math.PI), () => { k.blatt(kreis(0.085, 9), { farbe: '#fffdf4', linie: 0.9 }); k.zug([[0, 0], [0.04, 0.05]], '#d9566f', 2.4, 0.004); }); k.bei(lage(0, 0.2, 0), () => { k.drehkoerper([[0.05, 0], [0.05, 0.1], [0.32, 0.14], [0.34, 0.19], [0.28, 0.17], [0, 0.17]], n, papp('#b9c6d4', 1.2)); k.bei(lage(0.04, 0.22, 0.02), () => k.kugel(0.1, 6, papp('#d9566f', 1), 0.07)); }); });
+      // Darauf steht das Spacarium (../spacarium/). Davor bleibt ein Rand zum Laufen, also liegt dort nur Flaches: die Liste mit Häkchen, eine Sternkarte, die Pinzette.
+      k.bei(amBoden(1.9, 0.014, -1.12, 0.12), () => { k.blatt(kasten(0.95, 0.66), { farbe: '#fff8e4', muster: 'papier', linie: 1.3 }); for (let i = 0; i < 3; i++) { const y = 0.19 - i * 0.19; k.zug([[-0.14, y], [0.24 + 0.1 * Math.sin(i * 3), y]], '#7a7488', 2.2, 0.005); k.blatt(kasten(0.13, 0.13).map(([u, v]): P2 => [u - 0.32, v + y]), { farbe: '#fffdf4', linie: 1.2 }, [], 0.004); if (i < 2) k.zug([[-0.37, y], [-0.32, y - 0.04], [-0.23, y + 0.09]], '#2f9a5f', 3, 0.01); } });
+      k.bei(amBoden(-0.5, 0.014, -1.1, -0.1), () => { k.blatt(rundeck(1.15, 0.68, 0.05, 2), { farbe: '#2f2a5c', muster: 'papier', linie: 1.3 }); const P: readonly P2[] = [[-0.42, 0.12], [-0.22, -0.04], [0.02, 0.06], [0.14, -0.16], [0.4, -0.08]]; k.zug(P, '#a58cf0', 1.6, 0.005); for (const [x, y] of [...P, [0.3, 0.2] as P2, [-0.3, -0.22] as P2]) k.blatt(kreis(0.03, 5).map(([a, b]): P2 => [a + x, b + y]), { farbe: '#ffe9a8', linie: 0.7 }, [], 0.01); });
+      k.bei(amBoden(-2.35, 0.014, -1.05, 0.35), () => { for (const s of [-1, 1]) k.blatt([[-0.6, s * 0.02], [-0.5, s * 0.09], [0.1, s * 0.11], [0.6, s * 0.015], [0.1, s * 0.055], [-0.5, s * 0.035]].map(([u, v]): P2 => [u!, v!]), { farbe: '#b9c6d4', linie: 0.9 }, [], s > 0 ? 0.004 : 0); });
     });
   }));
   // Unter dem Tisch nur ein Schatten, hindurch läuft man.
@@ -78,12 +73,6 @@ function lampen(h: Haus, _w: Zufall, fein: boolean): void {
         k.bei(lage(0, 0.14, 0), () => k.kugel(0.2, fein ? 9 : 6, papp('#fff3cf', 1, [0.8, 1])));
       });
     });
-    // Über dem Aquarium eine lange Leuchte an zwei Ketten. Sie hängt so hoch wie alles hier: über der Kamera von jemandem, der auf dem Deckel steht.
-    k.stueck(() => k.bei(lage(56.5, 10.5, 62.35), () => {
-      k.quader(7.6, 0.28, 0.74, papp('#4f6f9a', 1.5));
-      k.bei(lage(0, -0.006, 0, 0, R), () => k.blatt(kasten(7.2, 0.5), { farbe: '#d8fbff', licht: [0.8, 1] }));
-      for (const x of [-3, 3]) k.linie([x, 0.28, 0], [x, MAUER.hoehe - 10.55, 0], 1.6, '#2d2a32');
-    }));
   });
 }
 function mooskugeln(h: Haus, w: Zufall, fein: boolean): void {
@@ -135,7 +124,7 @@ function einmachglas(k: Bastler, x: number, hoch: number, r: number, farbe: stri
   });
 }
 function suedwand(h: Haus, _w: Zufall, fein: boolean): void {
-  const { k, oben, wand } = h.terrarien, z = T.z1 - 0.005, n = fein ? 8 : 6;
+  const { k, oben } = h.terrarien, z = T.z1 - 0.005, n = fein ? 8 : 6;
   // Zwei Borde mit Gläsern über dem Futtertisch.
   k.an(oben, () => {
     for (const [y, x0, x1, glaeser] of [[5.0, 37.3, 45.9, [[0.55, 0.8, 0.28, '#6fc7b8', 0], [1.3, 0.6, 0.24, '#e7a04f', 2], [2.0, 0.95, 0.3, '#a77fd6', 1], [2.9, 0.66, 0.27, '#e07b93', 0], [4.0, 0.85, 0.26, '#7fb85c', 1], [5.9, 0.7, 0.3, '#5aa7d0', 2], [6.7, 0.95, 0.27, '#e7a04f', 0], [7.7, 0.62, 0.26, '#a77fd6', 1]]], [6.9, 38.4, 44.6, [[0.6, 0.72, 0.28, '#5aa7d0', 1], [1.5, 0.95, 0.27, '#e07b93', 2], [2.7, 0.66, 0.3, '#7fb85c', 0], [4.3, 0.85, 0.28, '#6fc7b8', 1], [5.3, 0.6, 0.26, '#e7a04f', 0]]]] as const) k.stueck(() => {
@@ -143,20 +132,6 @@ function suedwand(h: Haus, _w: Zufall, fein: boolean): void {
       for (const x of [x0 + 0.7, x1 - 0.7]) k.schlauch([[x, y - 0.75, z - 0.04], [x, y - 0.5, z - 0.1], [x, y - 0.16, z - 0.62]], 0.045, 5, messing());
       k.bei(lage(x1, y, z - 0.44, Math.PI), () => glaeser.filter((_, i) => fein || i % 2 === 0).forEach(([x, hoch, r, farbe, was]) => einmachglas(k, x, hoch, r, farbe, was, n)));
     });
-  });
-  k.an(wand, () => {
-    // Die Tafel mit der Qualle: Schirm, Fäden, Pfeile und Zahlen in einer Schrift, die keiner lesen kann.
-    k.bei(nachNorden(49.5, 5.7, z), () => plakat(k, 2.6, 3.3, '#2f3560', () => {
-      k.blatt([[-0.8, 0.25], [0.8, 0.25], [0.74, 0.7], [0.42, 1.12], [0, 1.28], [-0.42, 1.12], [-0.74, 0.7]], { farbe: '#f09ad0', linie: 1.4, licht: GLIMMT });
-      for (let i = 0; i < 6; i++) k.zug(Array.from({ length: 5 }, (_, j): P2 => [-0.62 + i * 0.25 + 0.07 * Math.sin(j * 1.9 + i), 0.2 - j * (0.22 + 0.05 * (i % 3))]), i % 2 ? '#ffd0ee' : '#8ff2ea', 2.6, 0.006);
-      for (const [u, v, l] of [[0.85, 0.9, 0.3], [0.8, -0.2, 0.34], [-1.1, -0.5, 0.3]] as const) { k.zug([[u, v], [u + l, v + 0.12]], '#e9e4ff', 2, 0.006); }
-      for (let i = 0; i < 4; i++) k.zug([[-0.9, -1.1 - i * 0.12], [-0.2 + 0.3 * Math.sin(i * 2), -1.1 - i * 0.12]], '#9aa0d8', 2.2, 0.006);
-    }));
-    // Vom Filter steigen Schläuche hinauf zu einem Kasten an der Wand.
-    k.bei(nachNorden(60.2, 6.3, z), () => { k.brett(1.1, 1.5, 0.3, papp('#4b5878', 1.4)); k.bei(lage(0, 0.95, 0.306), () => { k.blatt(kreis(0.3, 14), { farbe: '#f4ead2', linie: 1.3 }); k.zug([[0, 0], [0.16, 0.14]], '#e0503f', 3, 0.006); }); for (const [u, f] of [[-0.3, '#8dffb0'], [0, '#ffd27a'], [0.3, '#ff8fc8']] as const) k.bei(lage(u, 0.3, 0.306), () => k.blatt(kreis(0.07, 8), { farbe: f, linie: 0.9, licht: LEUCHTET })); });
-    for (const [x, u, f] of [[60.5, 0.25, '#4a9a7a'], [59.9, -0.35, '#c8894a']] as const) k.schlauch([[x, 6.34, z - 0.14], [x + u, 5.95, z - 0.2], [x + u * 1.2, 5.55, z - 0.16], [x + u, 5.22, z - 0.14]], 0.06, 6, papp(f, 1.1));
-    // Die Schlafliste der Fische: lauter Monde, immer dünner.
-    k.bei(nachNorden(53.6, 7.0, z).multiply(lage(0, 0, 0, 0, 0, -0.04)), () => plakat(k, 2.3, 1.1, '#f1e9fa', () => { for (let i = 0; i < 5; i++) k.bei(lage(-0.85 + i * 0.42, 0.05, 0), () => { k.blatt(kreis(0.15, 12), { farbe: '#f2c24f', linie: 0.9 }); if (i) k.blatt(kreis(0.15, 12).map(([a, b]): P2 => [a + 0.3 - i * 0.065, b]).filter(([a]) => a < 0.16), { farbe: '#5b5480' }, [], 0.004); }); }));
   });
 }
 function westwand(h: Haus, _w: Zufall, fein: boolean): void {
@@ -204,7 +179,7 @@ function nordwand(h: Haus, _w: Zufall, fein: boolean): void {
 function ranken(h: Haus, w: Zufall, fein: boolean): void {
   const { k, oben } = h.terrarien, blatt = (x: number, y: number, z: number, dreh: number, g: number, i: number): void => k.bei(lage(x, y, z, dreh, 0.25, Math.PI + (w() - 0.5) * 1.3), () => k.blatt([[0, 0], [0.42 * g, 0.42 * g], [0, 1.1 * g], [-0.42 * g, 0.42 * g]], { farbe: ['#4f8a52', '#6fa858', '#3f7350', '#8dbb5c'][i % 4]!, muster: 'papier', linie: 0.9 }));
   k.an(oben, () => {
-    for (const [x, z, dreh, lang, oberhalb] of [[46.9, T.z1 - 0.1, Math.PI, 2.6, 9.2], [51.1, T.z1 - 0.1, Math.PI, 3.6, 9.6], [61.9, T.z1 - 0.1, Math.PI, 2.2, 8.8], [T.x1 - 0.1, 50.3, -R, 3.2, 9.4], [T.x1 - 0.1, 54.3, -R, 2.0, 9.0], [T.x0 + 0.1, 57.3, R, 2.4, 9.2], [T.x0 + 0.1, 63.1, R, 3.4, 9.5], [51.2, T.z0 + 0.1, 0, 2.6, 9.3]] as const) k.stueck(() => {
+    for (const [x, z, dreh, lang, oberhalb] of [[46.2, T.z1 - 0.1, Math.PI, 2.6, 9.2], [41.1, T.z1 - 0.1, Math.PI, 2.4, 10.6], [T.x1 - 0.1, 50.3, -R, 3.2, 9.4], [T.x1 - 0.1, 54.3, -R, 2.0, 9.0], [T.x0 + 0.1, 57.3, R, 2.4, 9.2], [T.x0 + 0.1, 63.1, R, 3.4, 9.5], [51.2, T.z0 + 0.1, 0, 2.6, 9.3]] as const) k.stueck(() => {
       const quer: P3 = Math.abs(Math.sin(dreh)) > 0.5 ? [0, 0, 1] : [1, 0, 0], p = Array.from({ length: 6 }, (_, j): P3 => { const t = j / 5, s = 0.16 * Math.sin(t * 7 + x); return [x + quer[0] * s, oberhalb - t * lang, z + quer[2] * s]; });
       k.schlauch(p, (t) => 0.045 - 0.025 * t, 5, papp('#3f6b45', 1));
       const n = Math.round(lang * (fein ? 2.9 : 1.6)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, [a, b, c] = p[Math.min(5, Math.floor(t * 5.99))]!; blatt(a + quer[0] * (i % 2 ? 0.1 : -0.1) + Math.sin(dreh) * (0.04 + 0.01 * (i % 3)), b - (t * 5.99 % 1) * (lang / 5), c + quer[2] * (i % 2 ? 0.1 : -0.1) + Math.cos(dreh) * (0.04 + 0.01 * (i % 3)), dreh, 0.42 - 0.14 * t, i); }
@@ -218,9 +193,9 @@ function ranken(h: Haus, w: Zufall, fein: boolean): void {
 function boden(h: Haus, _w: Zufall, fein: boolean): void {
   const { k, boden } = h.terrarien, schein = (x: number, z: number, b: number, t: number, farbe: string, hell: number): void => k.bei(amBoden(x, 0.036, z), () => k.fleck(FLECK.schein, b, t, farbe, hell, hell + 0.2));
   k.an(boden, () => {
-    schein(56.5, 60.1, 5.4, 1.9, '#58d6e6', 0.42); schein(60.7, 49.2, 1.5, 1.8, '#ffb45e', 0.3); schein(60.7, 52, 1.5, 1.8, '#b98cff', 0.32); schein(60.7, 55.2, 1.5, 2, '#7fe0b0', 0.3);
+    schein(55.5, 57.0, 8.4, 1.05, '#58d6e6', 0.42); schein(46.2, 60.8, 1.3, 3.4, '#58d6e6', 0.36); schein(60.7, 49.2, 1.5, 1.8, '#ffb45e', 0.3); schein(60.7, 52, 1.5, 1.8, '#b98cff', 0.32); schein(60.7, 55.2, 1.5, 2, '#7fe0b0', 0.3);
     // Ein Abfluss, zu dem hin es feucht ist.
-    k.bei(amBoden(57.4, 0.022, 56.8), () => k.blatt(fladen(1.9, 1.4, fein ? 13 : 9, 0.14), { farbe: '#3d5a66' }));
-    k.bei(amBoden(57.4, 0.034, 56.8), () => { k.blatt(kreis(0.36, 14), { farbe: '#8f99a5', linie: 1.3 }); for (let i = -2; i <= 2; i++) k.zug([[i * 0.13, -0.28 + Math.abs(i) * 0.07], [i * 0.13, 0.28 - Math.abs(i) * 0.07]], '#2d2a32', 3, 0.004); });
+    k.bei(amBoden(55.6, 0.022, 56.9), () => k.blatt(fladen(1.9, 1.4, fein ? 13 : 9, 0.14), { farbe: '#3d5a66' }));
+    k.bei(amBoden(55.6, 0.034, 56.9), () => { k.blatt(kreis(0.36, 14), { farbe: '#8f99a5', linie: 1.3 }); for (let i = -2; i <= 2; i++) k.zug([[i * 0.13, -0.28 + Math.abs(i) * 0.07], [i * 0.13, 0.28 - Math.abs(i) * 0.07]], '#2d2a32', 3, 0.004); });
   });
 }
