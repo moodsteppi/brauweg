@@ -12,6 +12,7 @@ import { KLOPFEN, klopfzeit } from '../../jagd/modelle/glaslage';
 import { BOCK, GRIFFWEITE, KURBELKREIS } from '../../jagd/modelle/wildgarten/kurbelmass';
 import { strampeln } from '../strampeln';
 import { BLATTHALTUNGEN } from './blatthaltungen';
+import { NETZHALTUNGEN } from './netzhaltungen';
 import type { Koerperbau } from './figuren';
 import { FLUCHTHALTUNGEN } from './fluchthaltungen';
 import { GANGARTEN } from './gang';
@@ -458,5 +459,6 @@ export const JAGDZUSTAENDE = {
   im_glas: { haltung: imGlas, haerte: 14, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },
   ...BLATTHALTUNGEN,
+  ...NETZHALTUNGEN,
   ...WANDHALTUNGEN,
 } as const satisfies Record<string, Zustandsart>;

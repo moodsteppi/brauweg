@@ -425,6 +425,8 @@ function imLasernetz(f: Lauffigur, lenkung: Punkt, zieht: boolean, dt: number, v
   const fertig = windeDurch(f, f.netz, lenkung, drueckt, dt, vorfaelle);
   aufBoden(f);
   f.nachsicht = 0;
+  // Wer hineinfällt, ist erst unten, wenn er unten ist.
+  f.amBoden = f.y === 0;
   if (fertig) f.netz = null;
 }
 

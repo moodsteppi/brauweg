@@ -123,7 +123,6 @@ function stelle(f: Lauffigur, n: Netzgang, dt: number): void {
   else if (n.lage === 'zurueck') f.x = hier - n.hin * NETZ.abstand * netzweg(u);
   else f.x = Math.abs(hier - f.x) < 1e-3 ? hier : f.x + (hier - f.x) * heran;
   f.vx = f.vz = f.vy = 0;
-  f.amBoden = true;
   f.tempo = Math.min(MENSCH.leise, Math.hypot(f.x - vorher.x, f.z - vorher.z) / dt);
   const soll = (n.hin * Math.PI) / 2, fehlt = Math.atan2(Math.sin(soll - f.winkel), Math.cos(soll - f.winkel));
   f.winkel += fehlt * (1 - Math.exp(-NETZ.dreht * dt));
