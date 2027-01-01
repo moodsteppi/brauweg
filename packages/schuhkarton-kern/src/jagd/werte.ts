@@ -1085,6 +1085,35 @@ export const BLATT = {
   krachPause: 0.8,
 } as const;
 
+/**
+ * Das Lasernetz im Spinnentunnel (lasernetz.ts). Alle Längen in Metern, alle Zeiten in Sekunden. Wer jedes Mal trifft, ist in rund fünf Sekunden hindurch, so lange wie die Liane hinauf:
+ * je Ebene vier Zehntel, bis die Lücke offen ist, und sechs hindurch.
+ */
+export const NETZ = {
+  /** So viele Ebenen, der erste Platz liegt bei diesem x, und so weit ist es von Platz zu Platz. Davor bleiben das Bad und die Luke zum Heizraum frei. */
+  ebenen: 5, erster: 31.35, abstand: 0.8,
+  /** So lange nach dem Hinstellen ist die Lücke zum ersten Mal am weitesten, danach immer wieder in diesem Takt. */
+  erst: 0.42, takt: 1,
+  /** So weit neben diesem Augenblick sitzt ein Druck noch, und so dicht daran geht es gleich durch zwei. */
+  fenster: { gut: 0.15, genau: 0.045 },
+  /** So bald nach dem Landen zählt noch kein Druck: Er war für die Ebene davor. */
+  pause: 0.12,
+  /** So lange dauert es hindurch; dieser Anteil davon ist am Anfang und am Ende Ausholen und Landen. */
+  hindurch: 0.64, holtAus: 0.14,
+  /** Mit jedem Treffer hintereinander geht alles um so viel schneller, höchstens `folge` Mal. */
+  flotter: 0.06, folge: 4,
+  /** So lange zuckt man am Faden, und so lange wirft es einen zurück, wenn es so oft hintereinander danebenging. */
+  zuckt: 0.5, zurueck: 0.62, daneben: 2,
+  /** So weit muss der Stick längs des Gangs liegen, damit er etwas heißt. */
+  lenkt: 0.3,
+  /** So schnell gleitet man auf seinen Platz und dreht sich dorthin, wohin es geht (je Sekunde). */
+  heran: 14, dreht: 12,
+  /** So lange ist nach einem Zischen Ruhe, ehe das Alien dasselbe noch einmal hört. */
+  krachPause: 0.8,
+  /** So schnell rechnet das Wegenetz damit (m/s). */
+  wegtempo: 0.72,
+} as const;
+
 /** Der große Farbeimer auf dem Brett in der Garage (eimer.ts). Alle Zeiten in Sekunden, `pause` und was davor steht ab dem Druck. */
 export const FARBEIMER = {
   /** So nah muss man am Platz dahinter stehen. */

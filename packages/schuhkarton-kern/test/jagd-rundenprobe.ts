@@ -124,7 +124,7 @@ function pruefeMenschen(r: Runde, fiel: Map<MenschId, number>, gefuehrt: Set<Men
     if (gefuehrt.delete(f.id) && f.liegt > 0) continue;
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     // Trifft die Faust jemanden mitten im Fall, fliegt er schon wieder hoch; bewegt hat er sich in diesem Takt aber noch fallend, dicht an einer Kante vorbei.
-    const fehler = fehlerhaft(f.vy > 0 && zuletzt < 0 && !f.amBoden ? { ...f, vy: zuletzt } : f, [], vorher);
+    const fehler = fehlerhaft(f.vy > 0 && zuletzt < 0 && !f.amBoden ? { ...f, vy: zuletzt } : f, [], vorher, r.welt.dinge);
     assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
     if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug && f.liegt <= 0) assert.ok(kommtWeg(f, fest, r.welt.dinge), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
   }
@@ -145,10 +145,10 @@ export function spiele([menschen, aliens]: readonly [Menschenzahl, number], star
     assert.ok(welt.takt < (RUNDE.dauer + RUNDE.verlaengerung + GARTENWERTE.nachspiel + 1) / DT, `${menschen} gegen ${aliens}, Startwert ${startwert}: Die Runde endet nicht`);
     wild?.();
     // Damit hat die Bewegung in diesem Takt gerechnet. Stellt die Hand danach jemandem ein Tischbein in den Weg, schiebt ihn erst der nächste Takt daneben.
-    const steht = festFuer(welt), pegel = pegelBei(welt.wanne.ueber), um = welt.zeit;
+    const steht = festFuer(welt), pegel = pegelBei(welt.wanne.ueber);
     r.schritt();
-    // Die Boote in der Wanne treiben mit der Uhr, und die Bewegung sah sie noch, wo sie vor diesem Takt lagen: Wer still im Wasser liegt, den schiebt das Boot erst im nächsten beiseite. Ob schon jemand daraufstand, hängt daran, wer zuerst dran war: Darum zählt jedes leer und voll.
-    const boote = bootflaechen(pegel, um, []), vorher = [...steht, ...boote, ...boote.map((b) => ({ ...b, y: b.y - BOOTHOCH.sinkt }))];
+    // Die Boote in der Wanne treiben mit der Uhr, und die stellt die Runde weiter, bevor sich jemand bewegt: Gerechnet wurde mit den Booten von jetzt. Ob schon jemand daraufstand, hängt daran, wer zuerst dran war: Darum zählt jedes leer und voll.
+    const boote = bootflaechen(pegel, welt.zeit, []), vorher = [...steht, ...boote, ...boote.map((b) => ({ ...b, y: b.y - BOOTHOCH.sinkt }))];
     const wo = `${menschen} gegen ${aliens}, Startwert ${startwert}${bots ? '' : ' (wild)'}, Takt ${welt.takt}`;
     pruefeZahlen(r, wo);
     const fest = festFuer(welt);

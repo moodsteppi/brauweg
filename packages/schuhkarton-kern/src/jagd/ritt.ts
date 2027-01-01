@@ -17,7 +17,7 @@ import { BADTUER, HEIZTUER } from './badezimmer.js';
 import { BECKEN, PEGEL } from './badmoebel.js';
 import { GLASHAUS } from './biosphaere.js';
 import { LOCH } from './fliegerplatz.js';
-import { AUSSENWAENDE, GARAGE, GARAGENTIEFE, GARAGENTOR, insHaus } from './grund.js';
+import { AUSSENWAENDE, GARAGE, GARAGENTIEFE, GARAGENTOR, insHaus, type Oeffnung } from './grund.js';
 import type { DingStand, DurchgangSicht, Fliegerstand, Flaeche, Lauffigur, Punkt, Punkt3, Ritt } from './typen.js';
 import { RITT, ROHRWERTE } from './werte.js';
 
@@ -31,21 +31,25 @@ const zwischen = (id: string, x0: number, x1: number, z0: number, z1: number, un
 /** Daran findet sie keinen Halt: so hoch ist sonst nichts. */
 const GLATT = 99;
 /** Die drei Türen des Alien in der doppelten Mauer. Mit ihr geht sie auf, bis auf die Schwelle. */
-const FLUEGELTUEREN: readonly { von: number; bis: number }[] = [GARAGENTOR, BADTUER, HEIZTUER];
+const FLUEGELTUEREN: readonly Oeffnung[] = [GARAGENTOR, BADTUER, HEIZTUER], TUERTIEF = GARAGE.x0 - INNEN.x1;
 /** Schneidet die Türen aus einer Wand heraus. */
 function mitTueren(f: Flaeche): Flaeche[] {
   const x0 = f.x - f.b / 2, x1 = f.x + f.b / 2, z0 = f.z - f.t / 2, z1 = f.z + f.t / 2;
-  if (z0 < INNEN.z1 - 0.01 || z1 > GARAGE.z0 + 0.01) return [f];
-  const t = FLUEGELTUEREN.find((d) => d.von < x1 - EPS && d.bis > x0 + EPS);
+  const t = FLUEGELTUEREN.find(({ achse, bei, von, bis }) => {
+    const [q0, q1, l0, l1] = achse === 'x' ? [x0, x1, z0, z1] : [z0, z1, x0, x1];
+    return q0 > bei - 0.01 && q1 < bei + TUERTIEF + 0.01 && von < l1 - EPS && bis > l0 + EPS;
+  });
   if (!t) return [f];
   // In einem Stück Wand können zwei Türen sitzen.
-  return [[x0, Math.min(x1, t.von)], [Math.max(x0, t.bis), x1]].flatMap(([a, b], i) => (b! - a! > EPS ? mitTueren(zwischen(`${f.id}-${i}`, a!, b!, z0, z1, unterkante(f), f.y)) : []));
+  const [l0, l1] = t.achse === 'x' ? [z0, z1] : [x0, x1];
+  return [[l0, Math.min(l1, t.von)], [Math.max(l0, t.bis), l1]].flatMap(([a, b], i) => (b! - a! > EPS
+    ? mitTueren(t.achse === 'x' ? zwischen(`${f.id}-${i}`, x0, x1, a!, b!, unterkante(f), f.y) : zwischen(`${f.id}-${i}`, a!, b!, z0, z1, unterkante(f), f.y)) : []));
 }
 const klotz = (id: string, r: { x0: number; x1: number; z0: number; z1: number }, oben: number, rand = 0): Flaeche => zwischen(id, r.x0 - rand, r.x1 + rand, r.z0 - rand, r.z1 + rand, 0, oben);
 const STATISCH: ReadonlySet<Flaeche> = new Set(FEST), WANDTEILE: ReadonlySet<Flaeche> = new Set(AUSSENWAENDE);
 const HAUS: readonly Flaeche[] = [
   ...FEST.flatMap((f) => (WANDTEILE.has(f) || f.id.startsWith('sturz-bad') ? mitTueren(f) : [f])),
-  ...FLUEGELTUEREN.map((t, i) => zwischen(`ritt-schwelle-${i}`, t.von, t.bis, INNEN.z1, GARAGE.z0, 0, RITT.schwelle)),
+  ...FLUEGELTUEREN.map((t, i) => (t.achse === 'x' ? zwischen(`ritt-schwelle-${i}`, t.bei, t.bei + TUERTIEF, t.von, t.bis, 0, RITT.schwelle) : zwischen(`ritt-schwelle-${i}`, t.von, t.bis, t.bei, t.bei + TUERTIEF, 0, RITT.schwelle))),
   // Alles, wo nur ein Mensch hineinpasst.
   ...MAUSELOECHER.map((m, i) => { const a = MAUER[m.achse] - MAUER.dicke / 2, b = a + MAUER.dicke; return m.achse === 'x' ? zwischen(`ritt-maus-${i}`, a, b, m.von, m.bis, 0, MAUER.hoehe) : zwischen(`ritt-maus-${i}`, m.von, m.bis, a, b, 0, MAUER.hoehe); }),
   klotz('ritt-schrank', SCHRANK, SCHRANK.hoehe), klotz('ritt-bett', { ...BETT, x0: INNEN.x0 }, BETT.oben), klotz('ritt-terrarium', GLASHAUS, GLASHAUS.hoehe), klotz('ritt-karton', KARTON, GLATT, PAPPE.dicke),
@@ -127,7 +131,7 @@ export const RITTAUSGAENGE: readonly Rittausgang[] = (() => {
   const f = durch('fenster'), m = durch('mauerloch'), o = durch('oberlicht');
   return ([
     { art: 'fenster', durchgang: f.nr, ort: { x: INNEN.x1, y: 6.45, z: f.a.z }, n: { x: -1, z: 0 }, breit: 2.1, unten: 5.75, oben: 7.15 },
-    { art: 'torloch', durchgang: durch('flieger').nr, ort: { x: LOCH.x, y: LOCH.y, z: LOCH.z }, n: { x: -1, z: 0 }, breit: 2 * LOCH.breit, unten: LOCH.y - LOCH.hoch, oben: LOCH.y + LOCH.hoch },
+    { art: 'torloch', durchgang: durch('flieger').nr, ort: { x: LOCH.x, y: LOCH.y, z: LOCH.z }, n: { x: 0, z: 1 }, breit: 2 * LOCH.breit, unten: LOCH.y - LOCH.hoch, oben: LOCH.y + LOCH.hoch },
     { art: 'mauerloch', durchgang: m.nr, ort: { x: m.a.x, y: 0.85, z: INNEN.z0 }, n: { x: 0, z: 1 }, breit: 1.8, unten: 0, oben: 1.7 },
     { art: 'oberlicht', durchgang: o.nr, ort: { x: o.a.x, y: 5.05, z: INNEN.z0 }, n: { x: 0, z: 1 }, breit: 2, unten: 4.2, oben: 5.9 },
   ] as const).map((a, nr) => ({ ...a, nr }));
@@ -173,8 +177,8 @@ const dreheZu = (f: Lauffigur, x: number, z: number, hoechstens: number): void =
 const naehere = (ist: number, soll: number, schritt: number): number => (ist < soll ? Math.min(soll, ist + schritt) : Math.max(soll, ist - schritt));
 /** In der Tür zur Garage liegt deren Boden im Bild tiefer; für die Regeln springt dort die Zahl, und niemand sieht etwas davon (ebene.ts im Client). */
 export const torhub = (von: Punkt, nach: Punkt): number => {
-  if (nach.x <= GARAGENTOR.von || nach.x >= GARAGENTOR.bis || (von.z < GARAGE.z0) === (nach.z < GARAGE.z0)) return 0;
-  return nach.z >= GARAGE.z0 ? GARAGENTIEFE : -GARAGENTIEFE;
+  if (nach.z <= GARAGENTOR.von || nach.z >= GARAGENTOR.bis || (von.x < GARAGE.x0) === (nach.x < GARAGE.x0)) return 0;
+  return nach.x >= GARAGE.x0 ? GARAGENTIEFE : -GARAGENTIEFE;
 };
 function setze(f: Lauffigur, p: Punkt): void { const hub = torhub(f, p); f.x = p.x; f.z = p.z; f.y = Math.max(0, f.y + hub); f.absprungY += hub; }
 /** Wohin sie kommt, wenn sie nach x, z will; null: gar nicht. Hinter der Tür zur Garage zählt schon die Höhe dort. */

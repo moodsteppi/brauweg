@@ -19,7 +19,7 @@ import { pause } from './alien-hand.js';
 import { KARTON, KREATURNETZ, KREATURPLATZ, TERRARIUM, freieSicht, imKarton, klemme, trifft } from './arena.js';
 import { BADTUER, HEIZRAUM, HEIZTUER } from './badezimmer.js';
 import { GLASHAUS, KLAPPE } from './biosphaere.js';
-import { GARAGE, GARAGENTOR, INNEN, TUNNELLUKE, VERBINDUNG, bereichBei, imSpinnentunnel } from './grund.js';
+import { GARAGENTOR, TUNNELLUKE, VERBINDUNG, bereichBei, imSpinnentunnel } from './grund.js';
 import { wellenweite } from './horchen.js';
 import { NACHBARN, weg } from './kreaturwege.js';
 import { fuehre, reitknopf } from './reiten.js';
@@ -131,8 +131,9 @@ export const kreatur: RegelteilFabrik = () => {
   }
   /** Von wo sie gerade ist: durch die Tür, wenn sie in Garage, Bad oder Heizraum steckt, und dann zur nächsten festen Stelle im selben Zimmer. Aus dem Spinnentunnel läuft sie erst zu seiner Luke. */
   function findeZurueck(k: Kontext): void {
-    const c = k.welt.kreatur, wo = bereichBei(c), tuer = wo === 'garage' ? GARAGENTOR : wo === 'bad' ? BADTUER : wo === 'heizraum' ? HEIZTUER : null, x = tuer ? (tuer.von + tuer.bis) / 2 : 0, luke = (TUNNELLUKE.von + TUNNELLUKE.bis) / 2;
-    zurueck = [...(imSpinnentunnel(c) ? [{ x: luke, z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 }, { x: luke, z: HEIZRAUM.z1 - 1 }] : []), ...(tuer ? [{ x, z: GARAGE.z0 + 1.5 }, { x, z: INNEN.z1 - 1.2 }] : [])];
+    const c = k.welt.kreatur, wo = bereichBei(c), tuer = wo === 'garage' ? GARAGENTOR : wo === 'bad' ? BADTUER : wo === 'heizraum' ? HEIZTUER : null, mitte = tuer ? (tuer.von + tuer.bis) / 2 : 0, luke = (TUNNELLUKE.von + TUNNELLUKE.bis) / 2;
+    const davor = (tief: number): Punkt[] => (tuer ? [tuer.achse === 'x' ? { x: tuer.bei + tief, z: mitte } : { x: mitte, z: tuer.bei + tief }] : []);
+    zurueck = [...(imSpinnentunnel(c) ? [{ x: luke, z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 }, { x: luke, z: HEIZRAUM.z1 - 1 }] : []), ...davor(2.7), ...davor(-1.2)];
     const ab = zurueck.at(-1) ?? c, sichtbar = PUNKTE.map((p, nr) => ({ nr, w: weit(p, ab) })).filter(({ nr }) => freieSicht(ab, PUNKTE[nr]!) && !trifft(ab, PUNKTE[nr]!, UM_DEN_KARTON)).sort((a, b) => a.w - b.w)[0];
     von = nach = sichtbar?.nr ?? VOR_DER_KLAPPE;
     zurueck.push(PUNKTE[von]!);

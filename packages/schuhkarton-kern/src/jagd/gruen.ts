@@ -31,14 +31,14 @@ const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: 
 /** Wo der Weg hindurchführt, reicht das Gras von einer Seite bis zur anderen: Außen herum geht es nicht. */
 const GRAS: readonly Rechteck[] = [
   // Links vor der Kletterhecke, neben dem Rohr der Toilette: Wer aus Gitter oder Rohr kommt, ist erst einmal zu sehen. Oben zwischen Haustür und Bach und vor dem Tor.
-  von(-10.4, -8.4, 27.6, 31.9), von(41.4, 46, GRUND.z0, UMRISS.z0), von(24.3, 28.2, -9.6, -4.4),
-  // Rechts: im Gang von oben herunter, im Hof vor dem Tor und unter dem Fenster.
-  von(UMRISS.x1, 75.6, 0.8, 5.4), von(76.6, 81, 5.2, 10.4), von(UMRISS.x1, GRUND.x1, 28.8, 32.2),
+  von(-10.4, -8.4, 27.6, 31.9), von(43.8, 46.2, GRUND.z0, UMRISS.z0), von(24.3, 28.2, -9.6, -4.4),
+  // Rechts: zwischen Haus und Zaun, im Hof vor dem Tor und wo der Gang durch die Hecke endet.
+  von(UMRISS.x1, 75.6, -4, 3.4), von(75.9, 78, -3.6, 0.8), von(76.2, 79.4, 6.3, 8.6),
   // Hier kommt nur vorbei, wer außen herumwill.
   von(-13.6, -5.6, 2.4, 7.6),
 ];
 /** Mitte und Durchmesser. Jeder steht mitten auf dem kürzesten Weg. */
-const BUESCHE: readonly (readonly [x: number, z: number, d: number])[] = [[-2.5, 39.6, 3.8], [15.3, -6.6, 3], [56.4, -6.7, 3.4], [72.6, 12.6, 2.8]];
+const BUESCHE: readonly (readonly [x: number, z: number, d: number])[] = [[-2.5, 39.6, 3.8], [15.3, -6.6, 3], [56.4, -6.7, 3.4], [78.6, -8.6, 3.4]];
 
 export const GRUEN: readonly Gruen[] = [
   ...GRAS.map((r) => ({ ...r, art: 'gras' as const })),

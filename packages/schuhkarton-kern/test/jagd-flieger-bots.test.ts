@@ -8,6 +8,7 @@ import { VORHABEN } from '../src/jagd/bots/werte.js';
 import { nimmtDenFlieger, zieheMensch, type MenschWesen } from '../src/jagd/bots/wesen.js';
 import { DARUEBER } from '../src/jagd/fliegerlage.js';
 import { FLUGZEUGPLATZ, KANONENPLATZ, brettUnter } from '../src/jagd/fliegerplatz.js';
+import { ortImPlan, richtungIn } from '../src/jagd/garagenplan.js';
 import { neuesZielen, ziele, type Luftvorfall } from '../src/jagd/luftweg.js';
 import { Runde } from '../src/jagd/runde.js';
 import type { Mensch } from '../src/jagd/typen.js';
@@ -119,11 +120,12 @@ test('Wer so entkommt, ist am Ende Flugkapitän, mit den Sekunden in der Luft; w
     const { r, f } = kaefigAuf();
     r.welt.flieger.seil = r.welt.zeit;
     if (loch) r.welt.flieger.loch = r.welt.zeit;
-    versetze(f, { x: FLUGZEUGPLATZ.x - 0.6, y: FLUGZEUGPLATZ.y, z: FLUGZEUGPLATZ.z - 1.2 });
+    const neben = richtungIn({ x: -0.6, z: -1.2 });
+    versetze(f, { x: FLUGZEUGPLATZ.x + neben.x, y: FLUGZEUGPLATZ.y, z: FLUGZEUGPLATZ.z + neben.z });
     assert.equal(druecke(r, f), true);
-    // Eine einfache Bahn: hinüber, etwas nach links, und hindurch.
+    // Eine einfache Bahn: hinüber, etwas nach links, hindurch und geradeaus über die Einfahrt, im Plan der Garage gerechnet.
     for (let i = 0; i < 400 && f.luftweg; i++) {
-      const soll = Math.atan2((f.x < 55 ? 57 : 72) - f.x, 51.2 - f.z), weg = Math.atan2(Math.sin(soll - f.winkel), Math.cos(soll - f.winkel));
+      const hier = ortImPlan(f), hin = richtungIn({ x: (hier.x < 55 ? 57 : 110) - hier.x, z: 51.2 - hier.z }), soll = Math.atan2(hin.x, hin.z), weg = Math.atan2(Math.sin(soll - f.winkel), Math.cos(soll - f.winkel));
       lenke(r, f, { x: loch ? Math.max(-1, Math.min(1, -weg * 2.4)) : 1, z: 0 });
       r.schritt();
     }

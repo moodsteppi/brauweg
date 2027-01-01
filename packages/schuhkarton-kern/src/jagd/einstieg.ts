@@ -33,7 +33,7 @@ const ANSATZ: Partial<Record<DurchgangArt, (d: Durchgang) => Stelle[]>> = {
   klappe: geradeaus(), gitter: geradeaus(), abfluss: geradeaus(), mauerloch: geradeaus(0.85), oberlicht: geradeaus(0.8), fenster: geradeaus(0.95),
   luke: ({ a }) => [ziel(a, 0.7, EINSTIEG.loch)],
   bretterloch: beidseits(), kippfenster: beidseits(0.9),
-  rutsche: ({ a }) => [wand(a, { x: 0, z: 1 }, { breit: 0.8 })],
+  rutsche: ({ a }) => [wand(a, { x: 1, z: 0 }, { breit: 0.8 })],
   // Sie hält einen lange fest, und an ihr vorbei will man auch: Hier zählt erst, wer einen Augenblick dagegenläuft.
   leiter: ({ a, b }) => [wand(a, nach(a, b), { breit: 0.5, drang: EINSTIEG.leiter })],
   schiffsluke: () => [ziel({ ...RAUMSCHIFF.luke, y: 0 }, 0.7, EINSTIEG.loch), ziel({ ...RAUMSCHIFF.luke, y: RAUMSCHIFF.boden }, 0.7, EINSTIEG.loch, { rueck: true })],

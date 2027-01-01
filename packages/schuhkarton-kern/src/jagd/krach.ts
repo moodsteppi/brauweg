@@ -13,6 +13,7 @@
  */
 import { STREICHE, imKarton } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
+import { ortIn } from './garagenplan.js';
 import { istWeg } from './sicht.js';
 import type { Kontext, KrachArt, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht } from './typen.js';
 import { nurKreatur } from './welt.js';
@@ -41,9 +42,11 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   ...eckig('folie', 2.2, 1.6, [27.8, 17]), ...rund('dosen', 0.55, [19.4, 12.9]), ...eckig('klavier', 2.6, 1, [24, 18.8]),
   // Flur
   ...rund('dosen', 0.55, [45.4, 8.6]), ...rund('murmeln', 0.8, [50.4, 6.2]), ...rund('ente', 0.35, [56, 11.4], [40.4, 14.9]), ...eckig('folie', 2.2, 1.6, [45.6, 16.9]), ...rund('kruemel', 1, [50.4, 19.8]),
-  ...eckig('diele', 1.6, 0.9, [38.6, 9.6], [60.4, 19.8]), ...eckig('klavier', 2.6, 1, [55, 20.6]), ...eckig('glocke', 3.4, 0.3, [49.8, 2.6]),
-  // Garage: Farbdosen, Schrauben, Späne und eine Ente, die niemand vermisst.
-  ...rund('dosen', 0.55, [53.4, 50.2]), ...rund('murmeln', 0.8, [46.6, 50.6]), ...rund('kruemel', 1, [45.2, 57.6]), ...rund('ente', 0.35, [59.9, 54.2]),
+  ...eckig('diele', 1.6, 0.9, [38.6, 9.6], [60.4, 17.2]), ...eckig('klavier', 2.6, 1, [55, 20.6]), ...eckig('glocke', 3.4, 0.3, [49.8, 2.6]),
+  // Garage, in ihrem Bauplan gemessen: Farbdosen, Schrauben, Späne und eine Ente, die niemand vermisst.
+  ...[...rund('dosen', 0.55, [53.4, 50.2]), ...rund('murmeln', 0.8, [46.3, 50.2]), ...rund('kruemel', 1, [45.2, 57.6]), ...rund('ente', 0.35, [59.9, 54.2])].map(ortIn),
+  // Terrarien: verschütteter Sand, Glasperlen vom Aquarium, ein loses Brett in der Tür und noch eine Ente.
+  ...rund('kruemel', 1, [59.4, 50.2]), ...rund('murmeln', 0.8, [49.8, 58.6]), ...eckig('diele', 1.6, 0.9, [55.6, 48.2]), ...rund('ente', 0.35, [37.9, 53.2]),
 ].map((k, nr) => ({ nr, ...k }));
 
 /** Steht hier jemand darauf? */

@@ -79,6 +79,9 @@ export interface Seit {
   /** Seit wann er auf den Blättern der Liane springt, und zum wievielten Mal. */
   federtSeit: number | null;
   federungen: number;
+  /** Dasselbe für das Lasernetz im Spinnentunnel. */
+  netzSeit: number | null;
+  netze: number;
   /** Von so viel läuft die Pause der Faust und die des Horchens gerade herunter; 0, solange sie bereit sind. */
   faustPause: number;
   horchPause: number;
@@ -183,6 +186,8 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     baeder: (alt?.baeder ?? 0) + (badet(f) && (alt?.schwimmtSeit ?? null) === null ? 1 : 0),
     federtSeit: f?.blatt ? alt?.federtSeit ?? zeit : null,
     federungen: (alt?.federungen ?? 0) + (f?.blatt && (alt?.federtSeit ?? null) === null ? 1 : 0),
+    netzSeit: f?.netz ? alt?.netzSeit ?? zeit : null,
+    netze: (alt?.netze ?? 0) + (f?.netz && (alt?.netzSeit ?? null) === null ? 1 : 0),
     faustPause: alien.eigen?.schlagPause ? Math.max(alt?.faustPause ?? 0, alien.eigen.schlagPause) : 0,
     horchPause: alien.eigen?.horchPause ? Math.max(alt?.horchPause ?? 0, alien.eigen.horchPause) : 0,
     horchtVon: horcht?.seit ?? alt?.horchtVon ?? null,
@@ -319,6 +324,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   // Was beim Horchen zu tun ist, sagt die Horchwarnung (horchwarnung.ts), viel größer als jede Zeile hier.
   if (ich.zustand === 'klettert') return seit.kletterungen <= ERKLAERT ? ruhig('klettern') : null;
   if (ich.blatt) return seit.federungen <= ERKLAERT ? ruhig('federn') : null;
+  if (ich.netz) return seit.netze <= ERKLAERT ? ruhig('winden') : null;
   if (badet(ich)) return seit.baeder <= ERKLAERT ? ruhig('schwimmen') : null;
   const faehrt = ich.zustand === 'faehrt';
   // Erst hier merkt man, dass die Schranke wartet, bis jemand davorsteht: Der Satz kommt jedes Mal.

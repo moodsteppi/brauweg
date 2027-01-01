@@ -64,12 +64,12 @@ describe('Der Weg des Körpers', () => {
 
   it('geht durch seine Tür in die Garage, gleichmäßig die Treppe hinunter, und ebenso wieder hinauf', () => {
     // Aus der Küche selbst ist es um Tisch und Türrahmen herum weit, da schwebt es wie überall geradeaus. Hier steht es schon in der Tür.
-    const k = new Koerperweg(), KUECHE = { x: 58, z: 40 }, UNTEN = { x: 56, z: 62 };
+    const mitte = (GARAGENTOR.von + GARAGENTOR.bis) / 2, k = new Koerperweg(), KUECHE = { x: INNEN.x1 - 8, z: mitte }, UNTEN = { x: GARAGE.x0 + 13, z: mitte };
     am(k, KUECHE, 2);
     for (const [hand, boden] of [[UNTEN, -GARAGENTIEFE], [KUECHE, 0]] as const) {
       let vorher = k.boden, inDerMauer = 0;
       am(k, hand, 6, () => {
-        if (k.z > INNEN.z1 && k.z < GARAGE.z0) { inDerMauer++; expect([k.geist, k.x > GARAGENTOR.von && k.x < GARAGENTOR.bis]).toEqual([0, true]); }
+        if (k.x > INNEN.x1 && k.x < GARAGE.x0) { inDerMauer++; expect([k.geist, k.z > GARAGENTOR.von && k.z < GARAGENTOR.bis]).toEqual([0, true]); }
         expect(Math.abs(k.boden - vorher)).toBeLessThan(0.2);
         vorher = k.boden;
       });
@@ -79,13 +79,14 @@ describe('Der Weg des Körpers', () => {
     }
   });
 
-  it('für den Spinnentunnel vom Bad in die Garage ist es viel zu groß: Seine Hand langt hinein, und will sie weiter, schwebt es ihr durch die Wand nach', () => {
+  it('für den Spinnentunnel vom Bad zu den Terrarien ist es viel zu groß: Seine Hand langt hinein, und will sie weiter, schwebt es ihr durch die Wand nach', () => {
     const k = new Koerperweg(), z = (VERBINDUNG.z0 + VERBINDUNG.z1) / 2;
     for (const x of [25, 30, 34, 38, 43]) {
       am(k, { x, z }, 5, () => { if (k.geist === 0) expect(platzDa(k.x, k.z, 1.55), `${k.x}/${k.z}`).toBe(true); });
       expect(Math.hypot(x - k.x, z - k.z), `${x} von ${k.x.toFixed(1)}/${k.z.toFixed(1)}`).toBeLessThan(11); expect(k.geist).toBe(0);
     }
-    expect(k.boden).toBeCloseTo(-GARAGENTIEFE, 1);
+    // Beide Enden des Tunnels liegen auf der Höhe des Hauses.
+    expect(k.boden).toBeCloseTo(0, 1);
   });
 
   it('bleibt stehen, solange die Hand in der Nähe bleibt', () => {

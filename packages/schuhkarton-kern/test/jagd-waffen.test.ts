@@ -6,6 +6,7 @@ import { neuerWaffenplan } from '../src/jagd/bots/waffen.js';
 import { WAFFENBOT } from '../src/jagd/bots/werte.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
+import { TERRARIENRAUM } from '../src/jagd/terrarienraum.js';
 import { imWildgarten } from '../src/jagd/wildgarten.js';
 import { vorOffenem, waffePasst } from '../src/jagd/tun.js';
 import type { Alien, AusgangArt, Punkt } from '../src/jagd/typen.js';
@@ -38,7 +39,7 @@ describe('Wo sie liegt', () => {
   it('gegenüber: jeder Platz ist frei, im Haus, am anderen Ende und ihr eigener', () => {
     assert.deepEqual(ZU.map(([, waffe]) => waffe).sort(), [...WAFFENSPIELE].sort(), 'jeder Ausgang eine andere');
     const frei: Punkt[] = [];
-    for (let x = INNEN.x0 + 1; x < INNEN.x1; x++) for (let z = INNEN.z0 + 1; z < GARAGE.z1; z++) if (raumBei(x, z) && !imWildgarten({ x, z }) && istFrei(x, 0, z, HAUS, 1.1) && !imKarton({ x, y: 0, z })) frei.push({ x, z });
+    for (let x = INNEN.x0 + 1; x < GARAGE.x1; x++) for (let z = INNEN.z0 + 1; z < TERRARIENRAUM.z1; z++) if (raumBei(x, z) && !imWildgarten({ x, z }) && istFrei(x, 0, z, HAUS, 1.1) && !imKarton({ x, y: 0, z })) frei.push({ x, z });
     for (const [art, waffe] of ZU) {
       const p = WAFFENPLAETZE[waffe], ort = ausgangOrt(ausgang(art)), hoechstens = Math.max(...frei.map((q) => weit(q, ort)));
       assert.ok(istFrei(p.x, 0, p.z, HAUS, 1) && raumBei(p.x, p.z) && bisKarton(p) > 2, `${waffe} liegt nicht frei`);

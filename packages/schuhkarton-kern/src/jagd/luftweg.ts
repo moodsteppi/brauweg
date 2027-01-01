@@ -114,7 +114,7 @@ function stoesst(x: number, y: number, z: number, loch: boolean, fest: readonly 
   for (const k of fest) {
     if (!stehtImWeg(k, y, 0)) continue;
     const p = kreisGegen(x, z, FLUG.radius, k);
-    if (!p || (loch && k.id === LOCH.wand && imLoch(y + FLUG.mitte, z, FLUG.eng))) continue;
+    if (!p || (loch && k.id === LOCH.wand && imLoch(y + FLUG.mitte, x, FLUG.eng))) continue;
     const l = Math.hypot(p.x - x, p.z - z) || 1;
     return { x: (p.x - x) / l, z: (p.z - z) / l };
   }

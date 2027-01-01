@@ -302,7 +302,7 @@ test('nach 15 s ist Schluss, vor 4 s geht es nie zurück, beim Anpfiff nicht vor
 
 const KLAPPE = ausgang('klappe');
 /** Eine Runde, in der die Klappe nicht vernagelt ist, und das Alien ist da. */
-function mitKlappe(menschen: 1 | 2 | 3): Runde { for (let s = 7; ; s++) { const r = rundeMitAlien(menschen, s); if (r.welt.durchgaenge[KLAPPE]!.zustand === 'verriegelt') return r; } }
+function mitKlappe(menschen: 1 | 2 | 3): Runde { for (let s = 7; ; s++) { const r = rundeMitAlien(menschen, s); if (r.welt.durchgaenge[KLAPPE]!.zustand === 'verriegelt' && r.welt.kaesten[2]!.zustand !== 'leer') return r; } }
 /** Es geht das Licht reparieren. */
 function gehe(r: Runde): Runde { stoere(r, 'kabel'); assert.ok(repariere(r, 'kabel')); return r; }
 /** Bringt Leben ins Haus: Menschen laufen und hinterlassen Spuren, Riegel gehen auf, und jedes Ereignis kommt der Reihe nach. */

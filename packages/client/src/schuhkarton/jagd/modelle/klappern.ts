@@ -7,6 +7,7 @@
  */
 import { Matrix4, type Bone } from 'three';
 
+import { ortIn, richtungImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { lage, type Bastler, type Saeule } from '../../modelle/stil-haus';
@@ -80,21 +81,21 @@ export function kippeln(seit: number, { b, t }: { b: number; t: number }): { hoc
 /** Im Gerät ist „weniger Bewegung“ eingestellt. */
 export const wenigerBewegung = (): boolean => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-interface Stueck extends Los { bone: Bone; traeger: Bone; stoesse: { t: number; kraft: number; w: number }[] }
+interface Stueck extends Los { /** Wo es im Haus ist. Nur in der Garage ist das woanders als `ort`: Gebaut ist sie in ihrem Plan. */ dort: Punkt3; gedreht: boolean; bone: Bone; traeger: Bone; stoesse: { t: number; kraft: number; w: number }[] }
 export class Klapperzeug {
   private readonly liste: Stueck[];
 
   /** `sanft`: Im Gerät ist „weniger Bewegung“ eingestellt. Dann zittert es nur. */
   constructor(h: Haus, private readonly sanft = false) {
-    this.liste = Object.values(h).flatMap(({ k }) => k.gelenke.flatMap((bone) => { const los = LOSE.get(bone); return los ? [{ ...los, bone, stoesse: [] }] : []; }));
+    this.liste = Object.entries(h).flatMap(([o, { k }]) => k.gelenke.flatMap((bone) => { const los = LOSE.get(bone), gedreht = o === 'garage'; return los ? [{ ...los, dort: gedreht ? ortIn(los.ort) : los.ort, gedreht, bone, stoesse: [] }] : []; }));
   }
   /** Bei `ort` kracht es, und bis `weit` Meter ringsum spürt man es. Liefert, was davon am lautesten klirrt. */
   bebe(ort: Punkt, weit: number, kraft: number): Geklirr | null {
     let lautestes: Geklirr | null = null;
     for (const s of this.liste) {
-      const dx = s.ort.x - ort.x, dz = s.ort.z - ort.z, d = Math.hypot(dx, dz), stark = kraft * (1 - (d / weit) ** 2), nah = stark * (this.sanft ? 0.3 : 1);
-      if (s.klirrt && stark > (lautestes?.kraft ?? 0)) lautestes = { ort: s.ort, kraft: stark, nach: d / BEBENTEMPO };
-      if (d < weit && nah > 0.03 && s.stoesse.length < STOESSE) s.stoesse.push({ t: -d / BEBENTEMPO, kraft: nah, w: Math.atan2(dx, dz) });
+      const dx = s.dort.x - ort.x, dz = s.dort.z - ort.z, d = Math.hypot(dx, dz), stark = kraft * (1 - (d / weit) ** 2), nah = stark * (this.sanft ? 0.3 : 1);
+      if (s.klirrt && stark > (lautestes?.kraft ?? 0)) lautestes = { ort: s.dort, kraft: stark, nach: d / BEBENTEMPO };
+      if (d < weit && nah > 0.03 && s.stoesse.length < STOESSE) { const weg = s.gedreht ? richtungImPlan({ x: dx, z: dz }) : { x: dx, z: dz }; s.stoesse.push({ t: -d / BEBENTEMPO, kraft: nah, w: Math.atan2(weg.x, weg.z) }); }
     }
     return lautestes;
   }

@@ -204,6 +204,9 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   laser_brennt: -15.3,
   hecke_faellt: -12.6,
   maeher_tuckert: -16.3,
+  netz_summt: -23.6,
+  netz_saust: -9.6,
+  netz_zischt: -9.3,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

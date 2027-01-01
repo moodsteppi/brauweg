@@ -2,6 +2,7 @@
 import { BADETUCH, SCHIFF } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { FEST, KAESTEN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { winkelIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
@@ -89,11 +90,11 @@ describe('Und wann sie Ruhe gibt', () => {
   const [kiste, unten, dann] = bretter as [Absatz, Absatz, Absatz];
 
   it('wer davonläuft oder hinabspringt, den dreht sie nicht herum, bis er wieder hinschaut', () => {
-    const s = new Steigblick(), hin = Math.PI / 2, lauf = (a: Absatz, w: number, zeit = 1): Blickziel | 'flug' | null => { let z: Blickziel | 'flug' | null = null; for (let t = 0; t < zeit; t += DT) z = s.ziel(DT, steht(mitte(a), w, 4), ZU); return z; };
-    expect(lauf(dann, hin)).toBe(dann.blick); expect(lauf(dann, -hin)).toBeNull();
+    const s = new Steigblick(), hin = winkelIn(Math.PI / 2), fort = winkelIn(-Math.PI / 2), lauf = (a: Absatz, w: number, zeit = 1): Blickziel | 'flug' | null => { let z: Blickziel | 'flug' | null = null; for (let t = 0; t < zeit; t += DT) z = s.ziel(DT, steht(mitte(a), w, 4), ZU); return z; };
+    expect(lauf(dann, hin)).toBe(dann.blick); expect(lauf(dann, fort)).toBeNull();
     // Hinab aufs Brett darunter: Dort schaut er weiter hinab, auch wenn er stehen bleibt.
-    expect(s.ziel(DT, steht({ ...mitte(unten), y: 3.6 }, -hin, 4), ZU)).toBeNull();
-    expect(lauf(unten, -hin)).toBeNull(); expect(s.ziel(DT, steht(mitte(unten), -hin), ZU)).toBeNull();
+    expect(s.ziel(DT, steht({ ...mitte(unten), y: 3.6 }, fort, 4), ZU)).toBeNull();
+    expect(lauf(unten, fort)).toBeNull(); expect(s.ziel(DT, steht(mitte(unten), fort), ZU)).toBeNull();
     expect(lauf(unten, hin)).toBe(unten.blick);
   });
 
@@ -105,7 +106,7 @@ describe('Und wann sie Ruhe gibt', () => {
 
   it('gleich nach der Landung zählt der Schwung noch nicht als Umkehr', () => {
     const s = new Steigblick(); s.ziel(DT, steht(mitte(kiste)), ZU);
-    for (let t = 0; t < 0.5; t += DT) expect(s.ziel(DT, steht(mitte(unten), -Math.PI / 2, 4), ZU)).toBe(unten.blick);
+    for (let t = 0; t < 0.5; t += DT) expect(s.ziel(DT, steht(mitte(unten), winkelIn(-Math.PI / 2), 4), ZU)).toBe(unten.blick);
   });
 
   it('am Boden fängt sie erst dicht davor an, und nur, wenn er hinschaut', () => {

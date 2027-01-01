@@ -7,7 +7,7 @@
  */
 import type { Bone } from 'three';
 
-import { AUSSENWAND, GARAGENTIEFE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, HEIZRAUM, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { HEIZUNG, KESSEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
@@ -118,11 +118,8 @@ function raum({ heizraum: { k, boden, fest, wand, oben, krone } }: Haus, ecken: 
   seite(lage(H.x0, 0, H.z1, R), H.z1 - H.z0, []);
   seite(lage(H.x1, 0, H.z0, -R), H.z1 - H.z0, []);
   k.an(oben, () => { rohre(k, ecken); tafel(k); lampe(k); });
-  // Die Schnittfläche der Außenwand im Osten fällt zur Garage hinab, die tiefer liegt.
-  k.an(krone, () => {
-    const hoch = Math.hypot(D, GARAGENTIEFE), w = Math.atan2(GARAGENTIEFE, D);
-    k.bei(lage(H.x1, SCHNITT, H.z1, 0, 0, -w).multiply(lage(0, 0, 0, 0, -R)), () => k.blatt([[0, 0], [hoch, 0], [hoch, H.z1 - H.z0], [0, H.z1 - H.z0]], SCHNITTKANTE));
-  });
+  // Die Schnittfläche der Wand zum Terrarienraum.
+  k.an(krone, () => k.bei(amBoden(0, SCHNITT, 0), () => k.blatt(alsUmriss({ x0: H.x1, x1: H.x1 + D, z0: H.z0, z1: H.z1 }), SCHNITTKANTE)));
 }
 
 /** Der Kessel hängt an einem eigenen Gelenk: Steht er unter Druck, bebt er samt Drehrad, Druckuhr und Ventil, die davor sitzen (sabotage/badmaschinen.ts). */
