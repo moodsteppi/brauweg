@@ -655,7 +655,7 @@ export class Koerper {
     hinaus();
     ziel.y = Math.max(ziel.y, hand * 0.8);
     // Teig dehnt sich: Hält der Churro sich an etwas fest, werden seine kurzen Arme dafür länger.
-    const am = A * (1.05 + (bau.schmuck === 'churro' ? 1.3 * imRaum : 0));
+    const am = A * (1.05 + (bau.schmuck === 'churro' ? 1.3 * imRaum : p.reich));
     const reicht = (): void => {
       v3.subVectors(ziel, schulter);
       const weit = v3.length();

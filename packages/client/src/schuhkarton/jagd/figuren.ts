@@ -24,6 +24,7 @@ import type { Fuesse } from './laub';
 import { traegerVon } from './oberflaeche/aliens';
 import { legeSich, neueSchwebelage, schwebe, type Schwebelage } from './flieger/schweben';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
+import { KURBELPLATZ } from './modelle/wildgarten/kurbelmass';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
@@ -45,6 +46,8 @@ export interface Haltungslage {
   klebt?: boolean;
   /** Er reitet, und das tut sie mit ihm gerade. `anWand`: Sie hängt dabei an einer Wand. */
   ritt?: { lage: Ritt['lage']; anWand: boolean } | null;
+  /** Er hat die Kurbel am Damm in den Händen: So steht sie gerade, in Umdrehungen. */
+  kurbel?: number | null;
 }
 /** Wer im Flitzer sitzt, und wo dessen Sitz im Bild gerade ist. */
 export interface Autositz { mensch: MenschId; ort: Matrix4 }
@@ -74,6 +77,7 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'fliegt') return { name: 'faehrt', tempo: l.tempo };
   if (l.blatt && (l.zustand === 'federt' || l.zustand === 'schnellt')) return blatthaltung(l.blatt, l.blatt.fuesse);
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
+  if (l.zustand === 'knackt' && typeof l.kurbel === 'number') return { name: 'dreht_kurbel', tempo: l.kurbel };
   return { name: l.zustand, tempo: l.tempo };
 }
 
@@ -103,6 +107,8 @@ interface Figur {
   schwebt: Schwebelage | null;
   /** Klebt an der Wand oder liegt danach davor: Von dort flog er im Bild herein, und so lange ist das her. */
   klebt: { von: Vector3; seit: number } | null;
+  /** So weit ist sie im Bild schon an der Kurbel, 0 bis 1. In den Regeln steht sie, wo sie gerade war, als sie ansetzte. */
+  kurbelt: number;
 }
 /** So viele Sekunden rutscht er beim Einschlag im Bild an die Stelle, an der er hängen bleibt. */
 const HINEIN = 0.07;
@@ -116,8 +122,10 @@ const ABPRALL = { weit: 0.75, dauer: 0.42 } as const;
 const STAUBT = { ab: 1.1, takt: 0.045 } as const;
 /** Der Satz auf ihren Rücken geht so hoch (m). */
 const AUFSPRUNG = 0.75;
+/** Näher (m) steht jeder, der am Damm kurbelt, und so lange (s) braucht er im Bild bis vor die Kurbel und wieder zurück. */
+const KURBELN = { nah: 1.8, tritt: 0.28 } as const;
 /** Was bei einem Neuanfang vergessen ist. */
-const VERGESSEN = { aufsprung: null, gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, schwebt: null, klebt: null } as const;
+const VERGESSEN = { aufsprung: null, gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, schwebt: null, klebt: null, kurbelt: 0 } as const;
 const HIER: Punkt = { x: 0, z: 0 }, OBEN = new Vector3(0, 1, 0);
 /** So hoch (m) ist die Hüfte: Darum dreht sich, wer im Film durch die Luft wirbelt. */
 const HUEFTE = 0.55;
@@ -136,6 +144,9 @@ export class Figuren {
   private readonly hauben = new Schaumhauben();
   /** Wen der Farbeimer traf. */
   private readonly farbhauben = new Farbhauben();
+
+  /** So steht die Kurbel am Damm in diesem Bild, in Umdrehungen; die Szene sagt es vor `stelle`. */
+  kurbel: number | null = null;
 
   /** Wo der steht, der sich gerade bewegt; `null`: Von ihm hört man nichts. */
   private geht: Punkt3 | null = null;
@@ -195,6 +206,7 @@ export class Figuren {
     this.besetze(b.neu.sitze);
     const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
     const ich = b.neu.ich.mensch, taktVon = (s: Sicht, id: MenschId): number | undefined => { const t = traegerVon(s, id)?.traegt; return t ? taktanteil(t, b.um) : undefined; };
+    const kurbler = this.kurbler(b);
     for (const [id, f] of this.liste) {
       const eigen = id === ich ? b.eigen : null, m = (eigen ? b.neu : b.bis).menschen.find((e) => e.id === id), o = eigen ?? ortVon(b.von, b.bis, b.t, id);
       const { gruppe } = f.modell, inHand = haelt(id);
@@ -246,6 +258,10 @@ export class Figuren {
         if (!imAuto) gruppe.rotation.set(0, 0, 0);
       }
       const l = eigen && !eigen.gefuehrt ? eigen.figur : m;
+      // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
+      const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'knackt' || m.zustand === 'sabotiert') ? m.zustand : l.zustand;
+      const kurbelt = kurbler === id && zustand === 'knackt' && !inHand && !imAuto && !reitet;
+      if (inHand || imAuto) f.kurbelt = 0;
       const hoch = inHand || imAuto ? 0 : this.schluepfe(f, l.schlupf, o, dt);
       if (imAuto) {
         f.dreh = 0; f.geworfen = null; f.schlupf = f.prall = null;
@@ -260,13 +276,12 @@ export class Figuren {
         if (l.zustand === 'fliegt') schwebe((f.schwebt ??= neueSchwebelage(o.x, gruppe.position.y, o.z, o.winkel)), o.x, gruppe.position.y, o.z, o.winkel, dt);
         else if (f.schwebt) { f.schwebt = null; gruppe.rotation.set(0, 0, 0); }
         if (f.schwebt) legeSich(gruppe, f.schwebt); else gruppe.rotation.y = o.winkel + f.dreh;
+        this.trittHeran(f, kurbelt, b.frisch ? Infinity : dt);
         this.staube(f, l.zustand === 'geworfen' && l.amBoden && gruppe.visible ? l.tempo : 0, dt);
       }
       const springt = reitet && steigt ? (f.aufsprung!.seit < RITT.steigt * RITT.duckt ? 'holt_aus' : 'springt') : this.springe(f, dt);
 
-      // Das Knacken und die Sabotage kennt nur der Server; die Vorhersage steht dabei bloß still.
-      const zustand = l !== m && l.zustand === 'steht' && (m.zustand === 'knackt' || m.zustand === 'sabotiert') ? m.zustand : l.zustand;
-      const { name, tempo } = haltungAus({ zustand, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: m.zustand === 'sabotiert' && b.bis.eimer.lage !== 'steht' && !b.bis.streiche.some((s) => s.mensch === id && s.stufe !== 'vorbei') ? { nr: EIMERGRIFF, t: zeit - b.bis.eimer.seit! } : sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto: imAuto && !reitet, ritt: reitet && { lage: reitet.lage, anWand: l.ritt ? l.ritt.nx !== 0 || l.ritt.nz !== 0 : false } });
+      const { name, tempo } = haltungAus({ zustand, kurbel: kurbelt ? this.kurbel : null, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: m.zustand === 'sabotiert' && b.bis.eimer.lage !== 'steht' && !b.bis.streiche.some((s) => s.mensch === id && s.stufe !== 'vorbei') ? { nr: EIMERGRIFF, t: zeit - b.bis.eimer.seit! } : sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto: imAuto && !reitet, ritt: reitet && { lage: reitet.lage, anWand: l.ritt ? l.ritt.nx !== 0 || l.ritt.nz !== 0 : false } });
       if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.
@@ -307,6 +322,22 @@ export class Figuren {
   }
 
   private readonly p = new Vector3();
+  /**
+   * Wer die Kurbel am Damm in den Händen hat. Ansetzen können dort mehrere, aber sie hat nur einen Griff. Man selbst geht vor: Auf dem eigenen Gerät dreht sie sich nach dem eigenen Finger.
+   */
+  private kurbler({ neu, bis, eigen }: Ablaufbild): MenschId | null {
+    if (this.kurbel === null) return null;
+    const daran = (s: Sicht): MenschId[] => (s.damm.lage !== 'kurbelt' ? [] : s.menschen.filter((m) => m.zustand === 'knackt' && Math.hypot(m.x - KURBELPLATZ.x, m.z - KURBELPLATZ.z) < KURBELN.nah).map((m) => m.id));
+    return (eigen && daran(neu).find((id) => id === neu.ich.mensch)) ?? daran(bis).find((id) => !eigen || id !== neu.ich.mensch) ?? null;
+  }
+  /** Stellt sie im Bild genau vor die Kurbel, mit dem Gesicht zu ihr, damit ihre Hände den Griff erreichen, und danach wieder dorthin, wo sie nach den Regeln steht. */
+  private trittHeran(f: Figur, an: boolean, dt: number): void {
+    f.kurbelt = Math.max(0, Math.min(1, f.kurbelt + (an ? dt : -dt) / KURBELN.tritt));
+    if (f.kurbelt === 0) return;
+    const { position: p, rotation: r } = f.modell.gruppe, u = f.kurbelt * f.kurbelt * (3 - 2 * f.kurbelt);
+    p.x += (KURBELPLATZ.x - p.x) * u; p.z += (KURBELPLATZ.z - p.z) * u;
+    r.y -= Math.atan2(Math.sin(r.y), Math.cos(r.y)) * u;
+  }
   /** Erst holt er aus, während sie sich duckt, dann geht es im Bogen auf ihren Rücken. In den Regeln läuft dasselbe geradeaus. */
   private springeAuf(f: Figur, { ort, rest }: Tiersitz, dt: number): void {
     const { gruppe } = f.modell, a = (f.aufsprung ??= { von: gruppe.position.clone(), seit: Math.max(0, RITT.steigt - rest) }), ziel = this.p.setFromMatrixPosition(ort);

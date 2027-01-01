@@ -10,6 +10,7 @@ import { DAMM } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { amBoden, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kreis, type Zufall } from '../formen';
+import { BOCK, KURBELGROESSE, KURBELKREIS } from './kurbelmass';
 import { kurbelform } from './werkzeuge';
 
 type P3 = readonly [number, number, number];
@@ -18,10 +19,6 @@ const AST = ['#8a6443', '#a07a52', '#74543a', '#b48d62', '#94704c'] as const, EI
 const { b: BREIT, h: HOCH } = DAMM;
 /** Die Öffnung in der Mitte, und so weit hebt sich der Schieber darin. */
 const TOR = { b: 1.5, hoch: 1.36, hub: 1.3 } as const, BALKEN = 2.62;
-/** Der Bock mit der Welle, vom Damm aus. */
-export const BOCK = { x: DAMM.kurbel.x - DAMM.x, z: DAMM.kurbel.z - DAMM.z, welle: 1.02 } as const;
-/** So weit außen läuft der Griff der Kurbel um die Welle, und so weit vor dem Bock. */
-export const KURBELKREIS = { r: 0.667, vor: 0.26 } as const;
 
 export interface Dammglieder { fest: Bone; schieber: Bone; rad: Bone; ritzel: Bone; kette: Bone; kurbel: Bone; leer: Bone; sickert: Bone; schwall: readonly Bone[]; gischt: readonly Bone[]; stamm: readonly Bone[] }
 export const dammknochen = (g: Dammglieder): Bone[] => [g.fest, g.schieber, g.rad, g.ritzel, g.kette, g.kurbel, g.leer, g.sickert, ...g.schwall, ...g.gischt, ...g.stamm];
@@ -84,7 +81,7 @@ export function baueDamm(k: Bastler, neu: (name: string) => Bone, fein: boolean)
   k.an(g.rad, () => zahnrad(k, 0.42, 11, 0.1, MESSING)); k.an(g.ritzel, () => zahnrad(k, 0.25, 8, 0.1, MESSING));
   // Die Kette von der Welle zum großen Rad; ihre Glieder laufen, wenn sie zieht.
   k.an(g.kette, () => { const l = Math.hypot(BOCK.x - 0.44, BOCK.welle - BALKEN + 0.02), m = Math.round(l / 0.2); for (const s of [-1, 1]) for (let i = 0; i < m; i++) k.bei(lage((i + 0.5) * (l / m), s * 0.19, 0, 0, i % 2 ? R : 0, 0), () => k.quader(0.16, 0.055, 0.055, { ...EISEN, linie: 0.8 })); });
-  k.an(g.kurbel, () => k.bei(new Matrix4().makeScale(1.15, 1.15, 1.15), () => kurbelform(k)));
+  k.an(g.kurbel, () => k.bei(new Matrix4().makeScale(KURBELGROESSE, KURBELGROESSE, KURBELGROESSE), () => kurbelform(k)));
   // Die leere Welle: ein Vierkant, rot umrandet, und daneben, was fehlt.
   k.an(g.leer, () => { k.bei(lage(0, 0, -0.2), () => k.quader(0.1, 0.1, 0.16, { farbe: '#c8d0d4', linie: 1.2 })); k.bei(lage(0, 0.05, -0.16, Math.PI), () => k.bogen(0, 0, 0.24, '#ff6a55', 5, 0.5, RUND - 0.6, 14)); k.bei(lage(0, 0.05, -0.16, Math.PI), () => k.zug([[0.09, 0.2], [0.21, 0.13], [0.2, 0.27]], '#ff6a55', 5)); });
   // Was durch die Ritzen tropft, solange er zu ist.
@@ -122,8 +119,11 @@ export interface Dammlage {
   kracht?: number;
 }
 const LEER = new Matrix4().makeScale(0, 0, 0), M = new Matrix4();
+const zittern = (t: number, kracht: number): number => kracht * Math.sin(t * 70) * 0.03;
+/** So steht sie im Bild, in Umdrehungen: Quietscht es, zittert sie mit, und mit ihr die Hände daran. */
+export const kurbelstand = (kurbel: number, t: number, kracht: number): number => kurbel + (zittern(t, kracht) * 3) / RUND;
 export function stelleDamm(g: Dammglieder, ort: Matrix4, { t, weit, kurbel, strom, staemme, kracht = 0 }: Dammlage): void {
-  const zittert = kracht * Math.sin(t * 70) * 0.03, dreht = weit * 3.1;
+  const zittert = zittern(t, kracht), dreht = weit * 3.1;
   g.fest.matrix.copy(ort);
   g.schieber.matrix.copy(ort).multiply(lage(zittert * 0.6, 0.02 + TOR.hub * weit, 0, 0, 0, Math.sin(weit * 21) * 0.02 + zittert));
   // Das große Rad greift in die Zahnstange, die Welle zieht es über die Kette.
@@ -133,7 +133,7 @@ export function stelleDamm(g: Dammglieder, ort: Matrix4, { t, weit, kurbel, stro
   g.kette.matrix.copy(ort).multiply(lage(0.55, BALKEN - 0.02 + zittert, -0.26, -Math.asin(dz / l), 0, 0)).multiply(M.makeRotationZ(Math.atan2(dy, Math.hypot(dx, dz)) + kracht * 0.06 * Math.sin(t * 50)));
   const welle = lage(BOCK.x, BOCK.welle, BOCK.z);
   if (kurbel === null) { g.kurbel.matrix.copy(LEER); if (weit < 1 && staemme === 0) g.leer.matrix.copy(ort).multiply(welle); else g.leer.matrix.copy(LEER); }
-  else { g.kurbel.matrix.copy(ort).multiply(welle).multiply(lage(0, 0, -KURBELKREIS.vor, 0, 0, kurbel * RUND + zittert * 3)); g.leer.matrix.copy(LEER); }
+  else { g.kurbel.matrix.copy(ort).multiply(welle).multiply(lage(0, 0, -KURBELKREIS.vor, 0, 0, kurbelstand(kurbel, t, kracht) * RUND)); g.leer.matrix.copy(LEER); }
   if (weit < 0.05 && staemme === 0) g.sickert.matrix.copy(ort).multiply(M.makeScale(1, 1 + 0.06 * Math.sin(t * 9), 1)); else g.sickert.matrix.copy(LEER);
   g.schwall.forEach((b, i) => {
     const da = klemme(strom * 3 - i), auf = klemme(0.12 + weit * 1.05);

@@ -987,11 +987,12 @@ export class Szene {
     for (const w of this.dabei) this.stelleWelle(w, b, zeit);
     this.stelleFlitzer(b, zier);
     this.stelleTerrarium(b, zier);
+    this.figuren.kurbel = vorrat.haus.kurbel(dammbild(b.neu), dt);
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
     vorrat.haus.liane(this.figuren.fuesse);
     // Das Alien hört davon nichts: Wo gerade gekurbelt wird oder das Eichhörnchen schimpft, soll es selbst sehen.
-    for (const l of vorrat.haus.wildfluchten(dammbild(b.neu), this.figuren.fuesse)) if (this.v.rolle === 'mensch') this.klinge(l.name, l.ort, 1, l.hoehe);
+    for (const l of vorrat.haus.wildfluchten(this.figuren.fuesse)) if (this.v.rolle === 'mensch') this.klinge(l.name, l.ort, 1, l.hoehe);
     this.luft.stelle(b, zeit, zier);
     for (const a of vorrat.haus.betritt(this.figuren.fuesse)) this.krachklang.taste(a.stelle, a.taste);
     this.stelleKamera(b, dt);

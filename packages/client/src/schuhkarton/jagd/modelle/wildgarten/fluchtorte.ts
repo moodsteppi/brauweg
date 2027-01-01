@@ -17,9 +17,10 @@ import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { fluchtmann, tafelrahmen, werkzeugtafel } from '../schilder';
 import { istWeg, Schlossreihe } from '../schloesser';
 import { bauePapierboot } from './boot';
-import { baueDamm, BOCK, dammknochen, stelleDamm } from './damm';
+import { baueDamm, dammknochen, kurbelstand, stelleDamm } from './damm';
 import { baueEichhorn, eichhornknochen, stelleEichhorn } from './eichhorn';
 import { ASTRICHTUNG, KOBEL, KOBELTOR } from './kobelmass';
+import { BOCK } from './kurbelmass';
 import { baueMaeher, maeherknochen, stelleMaeher } from './maeher';
 import { HECKE_TIEF } from './index';
 import { amUmriss, baueSchneise, schneisenknochen, stelleSchneise } from './schneise';
@@ -38,6 +39,8 @@ const SCHAUT = 9, WITTERT = 3.4;
 const RATSCHT = 1 / 3;
 /** Es quietschte, und gleich darauf meldet es der Server noch einmal: Liegt beides so nah beieinander (s), ist es dasselbe. */
 const DASSELBE = 0.6;
+/** So schnell (je Sekunde) kommt die Kurbel dem Finger nach, und so weich dem Stand eines anderen: Der rückt nur etwa sechsmal je Sekunde vor, und sonst ruckte sie mitsamt den Händen daran. */
+const FOLGT = { eigen: 24, fern: 9 } as const;
 /** Zum Aussortieren: Mitte und halbes Maß jedes Orts. */
 const KASTEN: Record<Fluchtort, Box3> = {
   eichhorn: new Box3(new Vector3(KOBEL.x - 5, 9.5, KOBEL.z - 4), new Vector3(KOBEL.x + 4, 16.5, KOBEL.z + 4)),
@@ -46,7 +49,7 @@ const KASTEN: Record<Fluchtort, Box3> = {
 };
 
 /** Was die Regeln über den Damm sagen, schon als Zahlen fürs Bild. */
-export interface Dammbild { /** 0 zu, 1 ganz offen. */ weit: number; /** So steht die Kurbel, und so weit wurde insgesamt gedreht, beides in Umdrehungen. */ kurbel: number; gedreht: number; /** Wann sie zuletzt quietschte. */ quietschUm: number | null }
+export interface Dammbild { /** 0 zu, 1 ganz offen. */ weit: number; /** So steht die Kurbel, und so weit wurde insgesamt gedreht, beides in Umdrehungen. */ kurbel: number; gedreht: number; /** Wann sie zuletzt quietschte. */ quietschUm: number | null; /** Jemand anderes dreht: Von dem kommt nur alle paar Bilder ein Stand, dazwischen läuft sie gleichmäßig weiter. */ fern?: boolean }
 
 /** Was in diesem Bild zu hören ist. */
 export interface Laut { name: Wildklangname | 'hahn_quietscht'; ort: Punkt3; hoehe?: number }
@@ -76,7 +79,9 @@ export class Wildfluchten {
   private still = { eichhorn: 0, maeher: 0 };
   private dammbild: Dammbild | null = null;
   /** Wie weit der Schieber zu sehen ist: Er kommt weich nach, die Kurbel auch. `kracht`: Eben hat es gequietscht, 1 bis 0. */
-  private schieber = { weit: 0, kurbel: 0, kracht: 0 };
+  private schieber = { weit: 0, kurbel: 0, schwung: 0, kracht: 0 };
+  /** Sie ist in diesem Bild schon weiter; `aktualisieren` dreht dann nicht noch einmal. */
+  private gedreht = false;
   private fuesse: readonly Punkt3[] = [];
   private blick = 0;
   private nah = 0;
@@ -92,7 +97,8 @@ export class Wildfluchten {
     this.reihen = {
       eichhorn: new Schlossreihe(k, 'wild-eichhorn', TORLAGE.clone().multiply(lage(0, -0.12, 0.3)), RIEGEL, 0.34, 0.9),
       maeher: new Schlossreihe(k, 'wild-maeher', lage(MAEHER.x, 1.12, MAEHER.z - 1.96, Math.PI), RIEGEL, 0.34, 0.95),
-      papierboot: new Schlossreihe(k, 'wild-damm', lage(DAMM.x + BOCK.x, 0.92, DAMM.z + BOCK.z - 0.42, Math.PI), RIEGEL, 0.36, 0.95),
+      // Über den Köpfen: Davor kurbelt jemand, und tiefer hingen sie ihm in den Händen.
+      papierboot: new Schlossreihe(k, 'wild-damm', lage(DAMM.x + BOCK.x, 1.3, DAMM.z + BOCK.z - 0.27, Math.PI), RIEGEL, 0.36, 0.95),
     };
     this.schilder();
     this.teile = {
@@ -126,7 +132,9 @@ export class Wildfluchten {
   /** `null`: Die Regeln sagen nichts über ihn; dann steht er so weit offen wie sein Ausgang. */
   setzeDamm(b: Dammbild | null): void {
     const war = this.dammbild;
-    if (b && war === null) Object.assign(this.schieber, { weit: b.weit, kurbel: b.kurbel });
+    // Wechselt, wer dreht, zählt der die Umdrehungen anders: Gleich werden soll nur die Stellung, sonst wirbelte sie erst herum.
+    if (b && war && !b.fern !== !war.fern) this.schieber.kurbel += Math.round(b.kurbel - this.schieber.kurbel);
+    if (b && war === null) Object.assign(this.schieber, { weit: b.weit, kurbel: b.kurbel, schwung: 0 });
     else if (b && war) {
       if (b.weit >= 1 && war.weit < 1) this.laute.push({ name: 'damm_schwall', ort: KLINGT.damm });
       else if (b.weit < 1 && Math.floor(b.gedreht / RATSCHT) > Math.floor(war.gedreht / RATSCHT)) this.laute.push({ name: 'kurbel_ratscht', ort: KLINGT.kurbel, hoehe: 1 + 0.25 * b.weit });
@@ -139,9 +147,25 @@ export class Wildfluchten {
   /** Wen das Eichhörnchen gerade sehen kann. */
   schaue(fuesse: readonly Punkt3[]): void { this.fuesse = fuesse; }
 
+  /**
+   * Dreht die Kurbel ein Bild weiter und sagt, wie sie jetzt steht, in Umdrehungen; `null`: Es steckt keine. Gefragt wird, bevor die Figuren sich aufstellen: So sind die Hände daran im
+   * selben Bild, wo der Griff ist.
+   */
+  drehe(dt: number): number | null {
+    const s = this.schieber, { drin, geflickt } = this.wege.papierboot;
+    if (!this.gedreht) {
+      this.gedreht = true; this.uhr += dt; s.kracht = Math.max(0, s.kracht - dt / 0.6);
+      const soll = this.dammbild?.kurbel ?? s.kurbel, h = FOLGT.fern;
+      if (this.dammbild?.fern) { const fall = Math.exp(-h * dt), rest = s.kurbel - soll, v = (s.schwung + h * rest) * dt; s.kurbel = soll + (rest + v) * fall; s.schwung = (s.schwung - h * v) * fall; }
+      else { s.kurbel += (soll - s.kurbel) * Math.min(1, dt * FOLGT.eigen); s.schwung = 0; }
+    }
+    return drin && !geflickt ? kurbelstand(s.kurbel, this.zeit, s.kracht) : null;
+  }
+  private get zeit(): number { return this.sanft ? 1.3 : this.uhr; }
+
   /** `tief`: Für das Alien sinkt die Hecke, dann auch dieses Stück. */
   aktualisieren(dt: number, tief = 0): void {
-    this.uhr += dt; this.tief = tief;
+    this.drehe(dt); this.gedreht = false; this.tief = tief;
     for (const o of ORTE) {
       const w = this.wege[o], auf = w.zustand === 'offen' ? 1 : 0, geh = (v: number, ziel: number, dauer: number): number => (Math.abs(ziel - v) <= dt / dauer ? ziel : v + (Math.sign(ziel - v) * dt) / dauer);
       if (o === 'maeher') { if (auf && w.brennt === 0) this.laute.push({ name: 'laser_brennt', ort: KLINGT.schneise }); const war = w.brennt; w.brennt = auf ? geh(w.brennt, 1, DAUER.brennt) : 0; if (war < 1 && w.brennt === 1) this.laute.push({ name: 'hecke_faellt', ort: KLINGT.schneise }); w.offen = auf ? (w.brennt >= 1 ? geh(w.offen, 1, DAUER.kippt) : w.offen) : w.geflickt ? 1 : 0; } else w.offen = geh(w.offen, auf, o === 'eichhorn' ? DAUER.tor : DAUER.schieber);
@@ -149,8 +173,7 @@ export class Wildfluchten {
       this.reihen[o].aktualisieren(dt);
     }
     const s = this.schieber, soll = this.dammbild?.weit ?? this.wege.papierboot.offen;
-    s.weit = Math.abs(soll - s.weit) < 0.004 ? soll : s.weit + (soll - s.weit) * Math.min(1, dt * (soll > s.weit ? 7 : 14)); s.kracht = Math.max(0, s.kracht - dt / 0.6);
-    s.kurbel += ((this.dammbild?.kurbel ?? s.kurbel) - s.kurbel) * Math.min(1, dt * 24);
+    s.weit = Math.abs(soll - s.weit) < 0.004 ? soll : s.weit + (soll - s.weit) * Math.min(1, dt * (soll > s.weit ? 7 : 14));
     // Es dreht den Kopf nach dem, der ihm am nächsten ist.
     const wo = EICHPLATZ, naechster = this.fuesse.map((p) => ({ p, weit: Math.hypot(p.x - wo.x, p.z - wo.z) + Math.abs(p.y - wo.y) * 0.4 })).sort((a, b) => a.weit - b.weit)[0];
     let ziel = Math.sin(this.uhr * 0.6) * 0.5;
@@ -173,7 +196,7 @@ export class Wildfluchten {
     this.fertig.verstecke(weg);
   }
   private stelle(): void {
-    const { eichhorn: e, maeher: m, papierboot: p } = this.wege, t = this.sanft ? 1.3 : this.uhr;
+    const { eichhorn: e, maeher: m, papierboot: p } = this.wege, t = this.zeit;
     for (const o of ORTE) { const w = this.wege[o]; this.fest[o].matrix.identity(); if (w.farbe !== null) this.frei[o].matrix.identity(); else this.frei[o].matrix.copy(LEER); this.farben[o].forEach((b, i) => { if (i === w.farbe) b.matrix.identity(); else b.matrix.copy(LEER); }); }
     // Das Törchen schwingt auf; zugeklebt rüttelt es nur noch.
     const auf = e.offen * e.offen * (3 - 2 * e.offen), ruettelt = e.flick >= 1 ? Math.max(0, Math.sin(t * 1.7)) * Math.sin(t * 43) * 0.02 : 0;

@@ -196,6 +196,8 @@ describe('Mensch: Haltungen', () => {
     let schlimmster = 0, schlimmsterJagd = 0, schlimmsterSatz = 0, wo = '', woJagd = '', woSatz = '';
     for (const von of zustandsnamen) for (const nach of zustandsnamen) {
       if (von === nach) continue;
+      // Die Blätter zum Hochschnellen wachsen nur an der Wanne, der Damm ist draußen: Von der Kurbel stößt sich nie jemand in einem Bild von einem Blatt ab.
+      if (von === 'dreht_kurbel' && nach === 'stoesst') continue;
       m.zustand(von, TEMPO[von] ?? 0);
       rechne(m, 0.8, 1 / 30);
       const jagd = von in JAGDZUSTAENDE || nach in JAGDZUSTAENDE, hart = (satz(von) || satz(nach)) && !boden(von) && !boden(nach);

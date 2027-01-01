@@ -22,8 +22,8 @@ const MERKT = 1.8;
 const WENDET = 0.25;
 /** So voll ist der Ring beim Höchsttempo, und in seinem Maß (Halbmesser 100) liegt er hier. */
 const RING = { r: 82, dick: 20 } as const, UMFANG = 2 * Math.PI * RING.r;
-/** Der Ring ist so viel größer als der Kreis, auf dem der Griff läuft, mindestens aber so groß (px): Darunter kreist kein Daumen. */
-const UM_DEN_GRIFF = 1.5, MINDESTENS = 84;
+/** Der Ring ist so viel größer als der Kreis, auf dem der Griff läuft: Die Hände daran bleiben darin zu sehen. Mindestens ist er so groß (px): Darunter kreist kein Daumen. */
+const UM_DEN_GRIFF = 1.9, MINDESTENS = 84;
 
 interface Kurbelhand extends Hand { /** Der Finger liegt in dieser Richtung (Umdrehungen ab oben, im Uhrzeigersinn) und wandert dann weiter. */ fasse(w: number): void; fuehre(w: number): void }
 /** Nur was weiter ist als je zuvor, zählt. */

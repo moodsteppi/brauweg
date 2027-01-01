@@ -88,7 +88,7 @@ describe('Kurbeln am Damm', () => {
   it('wer selbst kurbelt, dem folgt sie sofort; bei allen anderen dreht sie sich mit dem Schieber', () => {
     Object.assign(EIGENE_HAND, { kurbel: -1.3, gedreht: 1.3, quietschUm: null });
     expect(dammbild(s(true))).toEqual({ weit: 0.25, kurbel: -1.3, gedreht: 1.3, quietschUm: null });
-    expect(dammbild(s(false))).toEqual({ weit: 0.25, kurbel: 3, gedreht: 3, quietschUm: 12 });
+    expect(dammbild(s(false))).toEqual({ weit: 0.25, kurbel: 3, gedreht: 3, quietschUm: 12, fern: true });
   });
   it.each([['hochkant', 390 / 844], ['schmal', 360 / 740], ['quer', 844 / 390]])('%s liegt der Kreis der Kurbel ganz im Bild, über oder links neben der Karte', (_n, seiten) => {
     const { x, y, r } = kurbelmitte(seiten), quer = r / seiten;
