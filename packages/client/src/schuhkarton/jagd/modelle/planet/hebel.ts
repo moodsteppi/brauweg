@@ -32,6 +32,8 @@ export class Hebel {
     ];
     this.netz = new Mesh(mergeGeometries(teile)!, new MeshToonMaterial({ vertexColors: true }));
     for (const t of teile) t.dispose();
+    // Kein Alien: Sonst gäbe ihm der Freiblick das Durchscheinen mit, das nur dessen Haut bekommt.
+    this.netz.material.userData.bleibtFest = true;
     this.netz.name = 'planetenhebel';
     this.netz.position.set(H.x, H.y + DREHPUNKT, H.z);
     this.stelle(0);
