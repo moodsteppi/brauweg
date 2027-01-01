@@ -5,30 +5,35 @@ import { ABLAGEN, BAD, BOEDEN, DINGE, DURCHGAENGE, FEST, GARAGE, KAESTEN, STATIO
 import { BADVERSTECKE, HEIZUNG, KESSEL, imBadversteck } from '../src/jagd/badmoebel.js';
 import { HEIZRAUM, HEIZTUER } from '../src/jagd/badezimmer.js';
 import { knotenBei, lagemacher, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
+import { netzreif } from '../src/jagd/bots/netzhand.js';
 import { nebenDerGarage } from '../src/jagd/fliegerplatz.js';
 import { AUSSENWAENDE, GANGSTURZ, TUNNELLUKE, VERBINDUNG, aufsGelaende, bereichBei, imBad, imHeizraum, imSpinnentunnel, inGarage, insHaus, inVerbindung } from '../src/jagd/grund.js';
 import { KRACHMACHER } from '../src/jagd/krach.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DT, FLITZER, MENSCH, RITT } from '../src/jagd/werte.js';
+import { DT, FLITZER, MENSCH, NETZ, RITT } from '../src/jagd/werte.js';
 import { E, HAUS, fehlerhaft, greife, handUeber, runde, rundeMitAlien, spiele, zeige } from './jagd-hilfe.js';
 
 const V = VERBINDUNG, Z = (V.z0 + V.z1) / 2, X = (V.x0 + V.x1) / 2, HINTEN = (HEIZUNG.x1 + V.x0) / 2, IM_BAD = { x: HINTEN, y: 0, z: Z }, IN_GARAGE = { x: 36.8, y: 0, z: Z };
+/** Länger als so viele Sekunden hält das Lasernetz niemanden auf, der trifft. */
+const NETZZEIT = 5.6;
 const LUKE = (TUNNELLUKE.von + TUNNELLUKE.bis) / 2, IM_RAUM = { x: 31.2, z: 49.6 };
 
-test('von einem Raum in den anderen läuft man einfach hindurch, in beide Richtungen, an jeder Seite und schräg, ohne hängen zu bleiben', () => {
+test('von einem Raum in den anderen kommt man zu Fuß hindurch, in beide Richtungen, an jeder Seite und schräg, ohne hängen zu bleiben: erst laufen, dann durch das Lasernetz', () => {
   for (const [ab, nach, r] of [[IM_BAD, inGarage, 1], [IN_GARAGE, imBad, -1]] as const) {
     assert.ok(!nach(ab));
     for (const [z, quer] of [[Z, 0], [V.z0 + 0.3, 0], [V.z1 - 0.3, 0], [Z, 0.3], [Z, -0.1]] as const) {
-      const s = spiele({ ...ab, z }, 60, () => E(r * Math.cos(quer), Math.sin(quer))), durch = s.verlauf.findIndex((f) => (r > 0 ? f.x > V.x1 + 0.3 : f.x < V.x0 - 0.3));
+      const s = spiele({ ...ab, z }, 180, (_, f) => ({ ...E(r * Math.cos(quer), Math.sin(quer)), zieht: f.netz !== null && netzreif(f.netz) })), durch = s.verlauf.findIndex((f) => (r > 0 ? f.x > V.x1 + 0.3 : f.x < V.x0 - 0.3));
       assert.ok(durch > 0, `${r} ${z} ${quer}: bis ${s.f.x} ${s.f.z}`);
-      assert.ok(durch * DT < ((V.x1 - V.x0 + 2) / MENSCH.tempo) * 1.5 + 0.4, `${r} ${z} ${quer}: ${durch * DT}`);
+      assert.ok(durch * DT < ((V.x1 - V.x0 + 2) / MENSCH.tempo) * 1.5 + 0.4 + NETZZEIT, `${r} ${z} ${quer}: ${durch * DT}`);
       for (const f of s.verlauf) assert.ok(f.y >= 0 && f.gang === null && fehlerhaft(f) === null, `${f.x} ${f.z}: ${fehlerhaft(f)}`);
     }
   }
+  // Ohne zu drücken, bleibt er vor der ersten Ebene stehen.
+  for (const [ab, r, platz] of [[IM_BAD, 1, 0], [IN_GARAGE, -1, NETZ.ebenen]] as const) assert.equal(spiele(ab, 200, () => E(r, 0)).f.netz?.platz, platz);
   // Springen stößt an die Decke, mehr nicht.
-  const hoch = spiele({ x: X, y: 0, z: Z }, 20, (i) => E(0, 0, i < 3));
+  const hoch = spiele({ x: V.x0 + 1, y: 0, z: Z }, 20, (i) => E(0, 0, i < 3));
   assert.ok(Math.max(...hoch.verlauf.map((f) => f.y)) <= V.hoch - MENSCH.hoehe + 1e-6 && hoch.f.y === 0);
-  // Auf der Kreatur kommt man auch hindurch, der Flitzer ebenso: dafür ist er gebaut. Viel Luft bleibt nicht.
+  // Auf der Kreatur läuft man einfach hindurch, es ist ihr eigenes Netz, und mit dem Flitzer ebenso: dafür ist er gebaut. Viel Luft bleibt nicht.
   for (let x = V.x0 - 0.5; x <= V.x1 + 0.5; x += 0.25) assert.ok(istFrei(x, 0, Z, FEST, RITT.radius) && V.hoch > RITT.hoehe && istFrei(x, 0, Z, FEST, FLITZER.radius), `${x}`);
   assert.ok(V.hoch - RITT.hoehe < 0.5 && V.z1 - V.z0 < 4 * RITT.radius);
 });
@@ -151,9 +156,10 @@ test('das Wegenetz verbindet Bad, Heizraum und Garage durch den Tunnel, und wer 
   for (const k of drin) assert.ok(k.kanten.some((e) => e.art === 'gehen' && n.knoten[e.nach]!.x > k.x) && k.kanten.some((e) => e.art === 'gehen' && n.knoten[e.nach]!.x < k.x), `${k.x} ${k.z}`);
   const BADSEITE = { x: 23, y: 0, z: 53 }, GARAGENSEITE = { x: 38, y: 0, z: 56 }, RAUM = { ...IM_RAUM, y: 0 };
   for (const [a, b] of [[BADSEITE, GARAGENSEITE], [GARAGENSEITE, BADSEITE], [BADSEITE, RAUM], [GARAGENSEITE, RAUM], [RAUM, GARAGENSEITE]] as const) {
+    const durchsNetz = a === GARAGENSEITE || b === GARAGENSEITE;
     const start = knotenBei(n, a), ziel = knotenBei(n, b), karte = sucheWege(n, { ...such, start }), weg = wegNach(karte, ziel);
     assert.ok(weg.length > 0 && weg.every((s) => s.kante.art === 'gehen'), `ohne Durchgang und ohne Sprung: ${a.x} ${b.x}`);
-    assert.ok(weg.some((s) => inVerbindung(n.knoten[s.kante.nach]!)) && karte.dauer[ziel]! < 8, `${a.x} ${b.x}: ${karte.dauer[ziel]}`);
+    assert.ok(weg.some((s) => inVerbindung(n.knoten[s.kante.nach]!)) && karte.dauer[ziel]! < 8 + (durchsNetz ? NETZZEIT : 0) && (!durchsNetz || karte.dauer[ziel]! > NETZZEIT), `${a.x} ${b.x}: ${karte.dauer[ziel]}`);
   }
   assert.ok(HAUS.length > FEST.length);
 });

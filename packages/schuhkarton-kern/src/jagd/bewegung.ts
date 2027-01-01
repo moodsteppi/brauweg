@@ -12,6 +12,7 @@ import { imBecken } from './badmoebel.js';
 import { anDerKante, aufBrettern, imHolpern, inPfuetze, vorSchranke } from './autostrecke.js';
 import { aufsGelaende, imWasser, vorDerWand } from './grund.js';
 import { beginneBlattsprung, faengtBlatt, federe, springtInsBlatt } from './blattsprung.js';
+import { beginneNetz, verfaengtSich, windeDurch } from './lasernetz.js';
 import { fliege, hangle, ziele, type Luftvorfall } from './luftweg.js';
 import { gruenBei, gruenTempo } from './gruen.js';
 import { STROEMUNG, flussBei } from './wildgarten.js';
@@ -23,7 +24,7 @@ import { kopieRitt, reite, rittHinaus, type Rittwas } from './ritt.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtwechsel } from './stadt.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
-import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Fahrt, Flaeche, Fliegerstand, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3, Wandhalt } from './typen.js';
+import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Fahrt, Flaeche, Fliegerstand, Kletterhalt, Lauffigur, MenschZustand, Netzwas, Punkt, Punkt3, Wandhalt } from './typen.js';
 import { BLATT, DURCHGANG, FARBEIMER, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
 import { bleibKleben, haengtAnWand, haltBei, klebeSchritt } from './wandkleben.js';
 
@@ -42,6 +43,8 @@ export type Vorfall =
   | { art: 'platsch'; laut: boolean; hinein: boolean }
   /** Auf den Blättern der Liane; `nr`: auf welchem. */
   | { art: 'blatt'; was: Blattwas; nr: number; folge: number; genau: boolean }
+  /** Im Lasernetz; `nr`: an welcher Ebene, `hin`: in welche Richtung. */
+  | { art: 'netz'; was: Netzwas; nr: number; hin: 1 | -1; folge: number; genau: boolean }
   /** Auf der Kreatur: über etwas hinweg, an die Wand, über eine Kante, mit den Flügeln, wieder unten. */
   | { art: 'ritt'; was: Rittwas; wucht: number }
   /** Mit dem Flitzer gegen etwas gefahren. */
@@ -82,7 +85,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, wurf: false, klebt: null, glatt: 0, drang: 0, haelt: null,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, netz: null, wurf: false, klebt: null, glatt: 0, drang: 0, haelt: null,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -96,7 +99,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   drin: f.drin,
   fahrt: f.fahrt && { ...f.fahrt },
   ritt: f.ritt && kopieRitt(f.ritt),
-  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } },
+  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } }, netz: f.netz && { ...f.netz },
   wurf: f.wurf, klebt: f.klebt && { ...f.klebt }, glatt: f.glatt, drang: f.drang, haelt: f.haelt && { ...f.haelt },
 });
 
@@ -113,6 +116,7 @@ export function fallenLassen(f: Lauffigur): void {
   f.schwimmt = null;
   f.luftweg = null;
   f.blatt = null;
+  f.netz = null;
   f.wurf = false;
   f.klebt = null;
   f.vx = f.vz = f.vy = 0;
@@ -165,6 +169,8 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   // Eben durchs Kippfenster geklettert und den Stick noch gedrückt: Dahinter geht es tief hinunter, da soll er sich erst neu entscheiden.
   const lenkung = f.haelt && aufDemSims(f) ? { x: 0, z: 0 } : will;
   if (nass) { fest = bad.boote.length > 0 ? [...fest, ...bad.boote] : fest; treibeMit(f, bad, dt); }
+  // Wer aufsteigt oder einsteigt, ist frei davon.
+  if (f.fahrt || f.ritt || f.klebt || f.luftweg || f.gang) f.netz = null;
   if (f.fahrt) {
     fahren(f, f.fahrt, lenkung, flitzerKoerper(fest, dinge, f), dt, vorfaelle);
     f.sprungWunsch = 0;
@@ -182,6 +188,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   else if (f.schwimmt) schwimmen(f, lenkung, eingabe.zieht === true, fest, bad, dt, vorfaelle);
   else if (f.klettert) klettern(f, f.klettert, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (f.blatt || insBlatt(f, lenkung, vorfaelle)) aufBlaettern(f, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
+  else if (f.netz || verfaengtSich(f)) imLasernetz(f, lenkung, eingabe.zieht === true, dt, vorfaelle);
   else {
     if (!f.schlupf && f.amBoden && f.liegt === 0 && f.sprungWunsch === 0 && dinge.length > 0) {
       const weg = MENSCH.tempo * dt;
@@ -228,6 +235,7 @@ function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.klettert) return 'klettert';
   if (f.schlupf) return 'schluepft';
   if (f.schwimmt) return 'schwimmt';
+  if (f.netz) return f.netz.lage === 'steht' ? 'duckt' : f.netz.lage === 'huscht' ? 'huscht' : 'zuckt';
   if (f.blatt) return f.blatt.lage === 'fliegt' ? 'schnellt' : f.blatt.lage === 'rutscht' ? 'faellt' : 'federt';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
   if (GEBUNDEN.has(f.zustand) && lenkung.x === 0 && lenkung.z === 0) return f.zustand;
@@ -406,12 +414,26 @@ function aufBlaettern(f: Lauffigur, lenkung: Punkt, zieht: boolean, fest: readon
   f.tempo = 0;
 }
 
+// ---------------------------------------------------------------- Durch das Lasernetz
+
+/** Wann die Lücke offen ist und wohin es geht, rechnet lasernetz.ts. Hier steht nur, wie es beginnt und danach weitergeht. */
+function imLasernetz(f: Lauffigur, lenkung: Punkt, zieht: boolean, dt: number, vorfaelle: Vorfall[]): void {
+  f.netz ??= beginneNetz(f, lenkung);
+  const drueckt = zieht || f.sprungWunsch > 0;
+  f.sprungWunsch = 0;
+  f.wurf = false;
+  const fertig = windeDurch(f, f.netz, lenkung, drueckt, dt, vorfaelle);
+  aufBoden(f);
+  f.nachsicht = 0;
+  if (fertig) f.netz = null;
+}
+
 // ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
 
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
   const d = DURCHGAENGE[nr]!, dauer = !rueck && imFall(d, f) ? DURCHGANG.loch.fall : gangDauer(d, rueck);
-  f.hochzug = f.klettert = f.schlupf = f.schwimmt = f.blatt = null;
+  f.hochzug = f.klettert = f.schlupf = f.schwimmt = f.blatt = f.netz = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
   f.nachsicht = 0;
@@ -499,7 +521,7 @@ function insFarbrohr(f: Lauffigur, lenkung: Punkt, dt: number, vorfaelle: Vorfal
 
 /** Alles andere, was offen steht (einstieg.ts). `drang`: So lange lief er schon bis zum letzten Takt dagegen. */
 function insOffene(f: Lauffigur, lenkung: Punkt, drang: number, dt: number, offen: Offen, vorfaelle: Vorfall[]): boolean {
-  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.schwimmt || f.blatt) return false;
+  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.schwimmt || f.blatt || f.netz) return false;
   const vor = einstiegVoraus(f, lenkung, offen);
   if (!vor || f.haelt?.nr === vor.nr) return false;
   if (drang + dt < vor.drang - EPS) { f.drang = drang + dt; return false; }

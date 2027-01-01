@@ -24,17 +24,19 @@ import { gruenBei, gruenRand } from '../gruen.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { kartonweg } from '../karton.js';
 import { KRACHMACHER } from '../krach.js';
+import { imNetz } from '../lasernetz.js';
 import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { imStadt } from '../stadt.js';
 import { heimweg } from '../stadtnetz.js';
 import { aliensIn, alleSchluessel, istVersorgt, streicheAus, vorEimer, zappeltakt } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, RITT, TRAGEN, WURF } from '../werte.js';
+import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, NETZ, RITT, TRAGEN, WURF } from '../werte.js';
 import { aufDemBrett, luftstick, neueFliegerhand, type Fliegerhand } from './flieger.js';
 import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, offenZu, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
+import { netzplan } from './netzhand.js';
 import { WANNE } from '../badezimmer.js';
 import { reitstick, rittLohnt, type Rittplan } from './ritt.js';
 import { ausDerWanne } from './wasser.js';
@@ -164,6 +166,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       // Auf dem Blatt drückt er einmal je Landung.
       const wartet = f.blatt.lage === 'federt' && f.blatt.hin === null;
       if (!wartet) m.zugUm = null; else m.zugUm ??= k.zeit - f.blatt.seit + blattplan(f.blatt, m.st.zugtakt, k.zufall());
+      k.handeln(sitz, { art: 'laufen', x, z, springen: false, zieht: m.zugUm !== null && k.zeit + DT >= m.zugUm });
+      m.springt = false;
+      return;
+    }
+    if (f.netz) {
+      // Ebenso vor jeder Ebene des Lasernetzes, aber nur, wenn er auch weiterwill. Dreht er erst um, fängt der Takt neu an.
+      const wartet = f.netz.lage === 'steht' && Math.sign(x) === f.netz.hin;
+      if (!wartet) m.zugUm = null; else m.zugUm ??= k.zeit - f.netz.seit + netzplan(f.netz, m.st.zugtakt, k.zufall());
       k.handeln(sitz, { art: 'laufen', x, z, springen: false, zieht: m.zugUm !== null && k.zeit + DT >= m.zugUm });
       m.springt = false;
       return;
@@ -480,6 +490,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     const { m, f, k } = b, n = netz(), stueck = m.weg[0];
     if (!stueck) return false;
     const { kante } = stueck, ziel = n.knoten[kante.nach]!, von = n.knoten[stueck.von]!;
+    if (f.netz) {
+      // Im Lasernetz zählt nur die Richtung: dorthin, wo sein Weg es wieder verlässt. Endet er darin, bleibt er auf dem Platz, der am nächsten liegt.
+      const raus = m.weg.findIndex((w) => !imNetz(n.knoten[w.kante.nach]!)), p = n.knoten[m.weg[raus < 0 ? m.weg.length - 1 : raus]!.kante.nach]!;
+      if (raus < 0 && Math.abs(p.x - f.x) <= NETZ.abstand / 2 + 0.01) { m.weg = []; return false; }
+      laufe(b, Math.sign(p.x - f.x), 0);
+      if (raus > 0) m.weg.splice(0, raus);
+      return true;
+    }
     if (kante.art === 'gehen') {
       // So weit vorausschauen, wie es geradeaus geht. Sonst liefe er im Zickzack über das Raster.
       let bis = 0;
