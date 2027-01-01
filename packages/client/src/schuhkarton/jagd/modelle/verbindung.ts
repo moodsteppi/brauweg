@@ -13,7 +13,7 @@ import { AUSSENWAND, GARAGE, GARAGENTIEFE, TUNNELLUKE, VERBINDUNG } from '@brauw
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { TUNNELKNICK } from '../ebene';
-import { kasten, kreis, SCHNITT, SCHNITTKANTE, type Haus, type Zufall } from './formen';
+import { kasten, kreis, ROHRGASSE, SCHNITT, SCHNITTKANTE, type Haus, type Zufall } from './formen';
 import { bogenlinie, gangboden, KAEMPFER, zwickel } from './gangbogen';
 
 const V = VERBINDUNG, D = AUSSENWAND, R = Math.PI / 2, MITTE = (V.z0 + V.z1) / 2, HALB = (V.z1 - V.z0) / 2;
@@ -159,8 +159,8 @@ function deckel({ heizraum: { k, fest, krone } }: Haus): void {
       for (const x of [32.1, 32.75, 33.4, 34.05]) k.bei(lage(x, 0.2, 0.004), () => socke(k, 0.8));
     });
   });
-  // Nach Süden, zur Rohrgasse hin, hört er auf: Dort sieht man die Mauer von außen.
-  k.an(fest, () => k.bei(lage(HEIZRAUM.x0, 0, z1), () => k.blatt([[0, -0.05], [x1 - HEIZRAUM.x0, -0.05], [x1 - HEIZRAUM.x0, SCHNITT], [0, SCHNITT]], { farbe: '#e2c79a', muster: 'pappe', gross: 3 })));
+  // Nach Süden, zur Rohrgasse hin, hört er auf: Dort sieht man die Mauer von außen. Weiter vorn gehört sie dem Bad.
+  k.an(fest, () => k.bei(lage(ROHRGASSE.x0, 0, z1), () => k.blatt([[0, -0.05], [x1 - ROHRGASSE.x0, -0.05], [x1 - ROHRGASSE.x0, SCHNITT], [0, SCHNITT]], { farbe: '#e2c79a', muster: 'pappe', gross: 3 })));
 }
 
 // ---------------------------------------------------------------- Was der Spinne gehört

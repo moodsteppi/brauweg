@@ -120,7 +120,8 @@ export function gangboden(k: Bastler, z: Zufall): void {
   for (const g of HECKENGAENGE) {
     const { x, z: zz, b, t } = g, laengs = b > t;
     k.bei(amBoden(0, 0, 0), () => k.blatt(alsUmriss({ x0: x - b / 2 - (laengs ? 0.5 : 0), x1: x + b / 2 + (laengs ? 0.5 : 0), z0: zz - t / 2 - (laengs ? 0 : 0.5), z1: zz + t / 2 + (laengs ? 0 : 0.5) }), { farbe: '#6f6a4c', muster: 'stift', gross: 1.5, linie: 1.1 }, [], 0.006));
-    for (let i = 0; i < Math.max(b, t) * 1.5; i++) k.bei(amBoden(x + (z() - 0.5) * (b - 0.3), 0.012, zz + (z() - 0.5) * (t - 0.3), z() * 6.28), () => k.blatt(blattform(0.24), { farbe: ['#8a7a4a', '#5f7a4c', '#a8894f'][i % 3]!, linie: 0.8 }));
+    // Jede Farbe auf ihrer eigenen Höhe: Wo zwei Blätter übereinander liegen, flackern sie sonst.
+    for (let i = 0; i < Math.max(b, t) * 1.5; i++) k.bei(amBoden(x + (z() - 0.5) * (b - 0.3), 0.012 + (i % 3) * 0.005, zz + (z() - 0.5) * (t - 0.3), z() * 6.28), () => k.blatt(blattform(0.24), { farbe: ['#8a7a4a', '#5f7a4c', '#a8894f'][i % 3]!, linie: 0.8 }));
   }
 }
 /** Der dunklere Boden, auf dem hohes Gras steht, mit krummem Rand: Von oben ist es sofort eine Fläche. */

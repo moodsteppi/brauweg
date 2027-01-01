@@ -47,7 +47,7 @@ const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gr
 /** Im Bad ist das meiste aus Email und Kachel; hier steht der Rest. */
 const BADGRUND: Partial<Record<BadteilArt, Untergrund>> = {
   schiff: 'holz', waschtisch: 'holz', lade: 'holz', tritt: 'holz', blumentopf: 'erde', stamm: 'holz', ranke: 'gras', badetuch: 'stoff', heiztuch: 'stoff', vorhang: 'stoff', fensterhandtuch: 'stoff', ablage: 'holz',
-  heizrippe: 'blech', heizrohr: 'blech', hahn: 'blech', zahnpasta: 'pappe', staebchen: 'holz',
+  heizrippe: 'blech', heizrohr: 'blech', kessel: 'blech', hahn: 'blech', zahnpasta: 'pappe', staebchen: 'holz',
 };
 /** Was hier fehlt, ist aus Holz. */
 const WILDGRUND: Partial<Record<WildteilArt, Untergrund>> = { stein: 'stein', blumenkasten: 'erde', maeher: 'blech', kurbel: 'blech' };
@@ -103,6 +103,8 @@ function amBoden(o: Punkt3, nass: boolean): Untergrund {
   switch (raumBei(o.x, o.z)) {
     case 'schlafzimmer': return 'teppich';
     case 'kueche': case 'garage': return 'stein';
+    // Mit dem Spinnentunnel und seiner Luke: Ziegel und Estrich.
+    case 'heizraum': return 'stein';
     case 'wildgarten': return imWasser(o.x, o.z) ? 'wasser' : imBaum(o) ? 'stein' : 'gras';
     case 'badezimmer': return aufTeppich(o) ? 'teppich' : 'stein';
     case 'wohnzimmer': return o.x > TEPPICH.x0 && o.x < TEPPICH.x1 && o.z > TEPPICH.z0 && o.z < TEPPICH.z1 ? 'teppich' : 'holz';
