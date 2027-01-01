@@ -338,7 +338,7 @@ export class Figuren {
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
-      if ((gruppe.visible || id === ich) && !inHand && !imAuto && !reitet && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null, netz });
+      if ((gruppe.visible || id === ich) && !inHand && !imAuto && !reitet && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, winkel: o.winkel, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null, netz });
     }
     this.hauben.fertig(); this.farbhauben.fertig(); this.luftblasen.fertig();
   }

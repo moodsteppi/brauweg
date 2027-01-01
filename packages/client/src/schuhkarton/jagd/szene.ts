@@ -29,7 +29,7 @@ import { stadtAus } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
 import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AlienSicht, DurchgangArt, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, HORCHEN, KREATUR, lichtWeite, MENSCH, SCHLAG, SITZE, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, HORCHEN, KREATUR, lichtWeite, MENSCH, SCHLAG, SITZE, STREICH, TAUCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { imWildgarten, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { mische } from '../abgleich';
@@ -576,6 +576,9 @@ export class Szene {
     if (e.art === 'schlag' || e.art === 'dingHin' || (e.art === 'landung' && e.wucht !== undefined) || e.art === 'platsch' || e.art === 'absturz' || e.art === 'eimerKnallt' || KRACHT.has(e.art) || imFilm) this.wartet.push(e);
     if (e.art === 'befreit') this.befreit = e.mensch;
     if (e.art === 'eimerKippt') this.gekippt = e.mensch;
+    if (e.art === 'stromschlag') this.vorrat.haus.aquarium.stromschlag(e.qualle);
+    if (e.art === 'wasserhaut') this.vorrat.haus.aquarium.hindurch(e);
+    if (e.art === 'druckwelle') this.vorrat.haus.aquarium.druckwelle(e);
     if (e.art === 'krach') { this.vorrat.haus.krach(e.stelle, e); this.krachklang.krach(e.stelle, this.sanft); }
     if (e.art === 'ausbruch' && this.selbst(e.mensch)) { this.ausgang = e.durchgang; this.hinausDurch = e.mitMomo ? momoweg(DURCHGAENGE[e.durchgang]?.art) : fluchtweg(e.durchgang, null); }
     // Der Film fängt an dem Tor an, durch das man lief. Auf der Kreatur geht es auch ohne den Weg durch den Garten hinaus: Dann ist das hier die einzige Meldung.
@@ -1000,6 +1003,7 @@ export class Szene {
     this.figuren.kurbel = vorrat.haus.kurbel(dammbild(b.neu), dt);
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
+    this.stelleAquarium(b, zeit);
     vorrat.haus.liane(this.figuren.fuesse);
     vorrat.haus.lasernetz(this.figuren.fuesse, [this.kreatur.pose, this.autolage].filter((p) => p !== null), b.neu.ich.mensch);
     // Das Alien hört davon nichts: Wo gerade gekurbelt wird oder das Eichhörnchen schimpft, soll es selbst sehen.
@@ -1225,6 +1229,14 @@ export class Szene {
     if (nass) this.vorrat.wirkung.spritzt({ x: l.x, y: 0.9, z: l.z }, { zahl: 5, farben: WASSERSPRITZER, wucht: 0.34, gross: 0.09 });
     else this.vorrat.flitzer.ruettle(0.3);
     this.klinge(nass ? 'platsch_leise' : 'schritt_holz', l, 0.6);
+  }
+  /** Das große Aquarium: Wen ein Fisch trägt, bei dem ist er, und die Hand schiebt Wasser vor sich her. */
+  private stelleAquarium(b: Ablaufbild, zeit: number): void {
+    const { fuesse } = this.figuren;
+    this.vorrat.haus.aquarium.stelle({
+      zeit, fische: b.bis.fische, leute: fuesse, hand: this.dabei.map((w) => w.ort).find((o) => o !== null) ?? null,
+      geritten: (f) => { const p = fuesse.find((e) => e.mensch === f.reiter); return p ? { x: p.x, y: p.y + TAUCHEN.mitte, z: p.z, winkel: p.winkel ?? 0, neigung: 0 } : null; },
+    });
   }
   private stelleTerrarium(b: Ablaufbild, dt: number): void {
     const l = this.kreatur.bild(b, dt, (nr) => this.auftritte[nr]!.ort, this.fest(b.bis), this.werk.feld?.spiel === 'gloeckchen', this.vonOben);
