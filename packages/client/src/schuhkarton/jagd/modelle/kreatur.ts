@@ -19,8 +19,8 @@ import { kreis } from './formen';
  * Rückwärts hinab läuft sie mit negativem Tempo: Kopfüber hinge auch, wer auf ihr sitzt, und niemand sähe mehr, wo oben ist.
  */
 export interface Wandstand { nx: number; nz: number; kopf: number }
-/** `segelt`: mit weit aufgespannten Flügeln. `duckt`: ganz flach, jemand springt gleich auf. `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `zappelt`: in der Hand. */
-export type Haltung = 'steht' | 'segelt' | 'duckt' | 'liegt' | 'haengt' | 'fliegt' | 'zappelt' | 'schwebt';
+/** `segelt`: mit weit aufgespannten Flügeln. `duckt`: ganz flach, jemand springt gleich auf. `liegt`: zusammengerollt, sie schläft. `haengt`: kopfüber an ihrem Ast. `fliegt`: mit den Flügeln. `putzt`: Sie sitzt und fährt sich mit den Vorderbeinen übers Gesicht. `zappelt`: in der Hand. */
+export type Haltung = 'steht' | 'segelt' | 'duckt' | 'liegt' | 'haengt' | 'fliegt' | 'putzt' | 'zappelt' | 'schwebt';
 export interface Pose extends Punkt3 {
   winkel: number;
   haltung: Haltung;
@@ -166,7 +166,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
   for (const { bone } of beine) k.an(bone, () => bein(k));
   const alle = [schatten, rumpf, hinten, ...seiten.flatMap((e) => [e.auge, e.iris, e.lid, e.ohr, e.fluegel]), ...beine.map((b) => b.bone)];
 
-  let uhr = 0, schritt = 0, hoehe = STAND, winkel = 0, kippt = 0, ohren = 0, lider = 1, gross = 1, blickQuer = 0, blickHoch = 0, schwingt = 0, haengt = 0, plustert = 0, spannt = 0, gekippt = false;
+  let uhr = 0, schritt = 0, hoehe = STAND, winkel = 0, kippt = 0, ohren = 0, lider = 1, gross = 1, blickQuer = 0, blickHoch = 0, schwingt = 0, haengt = 0, plustert = 0, spannt = 0, putzt = 0, gekippt = false;
   const ort = new Vector3(), dreh = new Quaternion(), mass = new Vector3(), m = new Matrix4(), leibOrt = new Matrix4(), sitz = new Matrix4();
   /** So liegt sie im Raum: Ihr Rücken zeigt nach `oben`, ihr Kopf nach `vorn`. */
   const richtung = new Quaternion(), soll = new Quaternion(), rechts = new Vector3(), oben = new Vector3(), vorn = new Vector3(), fuss = new Vector3(), eins = new Vector3(1, 1, 1);
@@ -187,7 +187,8 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       const leibmass = GROESSE * (1 + PLUSTERT * plustert);
       schwingt = nahe(schwingt, laeuft ? 1 : 0, 10, dt);
       haengt = nahe(haengt, haltung === 'haengt' ? 1 : 0, 7, dt);
-      const atmet = Math.sin(uhr * (liegt ? 1.7 : 2.6)), sitzt = haltung === 'steht' && !laeuft && !wand;
+      const atmet = Math.sin(uhr * (liegt ? 1.7 : 2.6)), sitzt = (haltung === 'steht' && !laeuft && !wand) || haltung === 'putzt';
+      putzt = nahe(putzt, haltung === 'putzt' ? 1 : 0, 7, dt);
       hoehe = nahe(hoehe, haltung === 'duckt' ? 0.3 : liegt ? 0.33 : p.traegt ? 0.45 : sitzt ? 0.41 : p.schreck ? 0.43 : STAND, 9, dt);
       // Beim Laufen wippt sie, bei jedem Tritt einmal; auf der Flucht hoppelt sie fast.
       const wippt = schwingt * Math.abs(Math.sin(schritt * Math.PI * 2)) * (p.schreck ? 0.13 : 0.055), zittert = haltung === 'zappelt' ? 1 : 0;
@@ -230,7 +231,7 @@ export function baueKreatur(k: Bastler): Kreaturteile {
       blickHoch = nahe(blickHoch, klemme(hoch, 0.42), 13, dt);
       const n = Math.floor(uhr / BLINZELT.alle), t = uhr - n * BLINZELT.alle - wuerfel(n) * 2, zu = (ab: number): number => { const u = (t - ab) / BLINZELT.dauer; return u > 0 && u < 1 ? Math.sin(u * Math.PI) : 0; };
       const blinzelt = p.schreck || inDerLuft ? 0 : Math.max(zu(0), wuerfel(n + 0.3) > 0.6 ? zu(0.24) : 0);
-      lider = nahe(lider, liegt ? 0 : 1, liegt ? 4 : 9, dt);
+      lider = nahe(lider, liegt ? 0 : haltung === 'putzt' ? 0.35 : 1, liegt ? 4 : 9, dt);
       const offen = Math.min(lider, 1 - blinzelt);
       gross = nahe(gross, p.schreck || haltung === 'zappelt' ? 1.13 : 1, 14, dt);
       ohren = nahe(ohren, p.traegt ? 0.3 : p.schreck ? 1 : liegt ? 0.75 : laeuft ? 0.25 : 0, 9, dt);
@@ -256,9 +257,11 @@ export function baueKreatur(k: Bastler): Kreaturteile {
         // Je zwei gegenüberliegende Paare treten zugleich auf, wie bei jeder Spinne.
         const u = (schritt + ((i + (s > 0 ? 1 : 0)) % 2) * 0.5) % 1, wippe = Math.sin(u * Math.PI * 2), hebt = Math.max(0, Math.cos(u * Math.PI * 2));
         const strampelt = inDerLuft ? Math.sin(uhr * (haltung === 'zappelt' ? 24 : haltung === 'schwebt' ? 5 : 15) + i * 1.7 + s) * (haltung === 'schwebt' ? 0.18 : 0.4) : 0;
+        // Beim Putzen wechseln sich die beiden vorderen ab.
+        const wischt = i === 0 ? putzt * Math.max(0, klemme(0.5 + 1.6 * s * Math.sin(uhr * 2.1), 1)) : 0;
         // Sitzt sie tiefer, stehen die Füße weiter außen; eingerollt zieht sie sie an.
-        const spreizt = Math.max(0, (STAND - hoehe) * 1.9) + (liegt ? 0.12 : 0) - (haltung === 'segelt' ? 0.1 : 0), auf = schwingt * hebt * SCHRITT.hebt + spreizt + (inDerLuft ? 0.25 + strampelt : 0) + zittert * 0.15;
-        const richtung = w + schwingt * wippe * SCHRITT.schwingt * (w < R ? 1 : 1) + strampelt * 0.5;
+        const spreizt = Math.max(0, (STAND - hoehe) * 1.9) + (liegt ? 0.12 : 0) - (haltung === 'segelt' ? 0.1 : 0), auf = schwingt * hebt * SCHRITT.hebt + spreizt + (inDerLuft ? 0.25 + strampelt : 0) + zittert * 0.15 + wischt * (1.25 + 0.22 * Math.sin(uhr * 11));
+        const richtung = w - wischt * 0.35 + schwingt * wippe * SCHRITT.schwingt * (w < R ? 1 : 1) + strampelt * 0.5;
         // `w` zählt von vorn nach außen; das Bein selbst zeigt nach +x.
         setze(bone, lage(s * Math.sin(w) * 0.27, -0.13, Math.cos(w) * 0.27 - 0.1, s > 0 ? R - (Math.PI - richtung) + 0 : R + (Math.PI - richtung) - 0, 0, auf));
       }

@@ -5,10 +5,11 @@
  * Zeichnet nichts und kennt keine Regel. Was sie im Terrarium treibt, hängt nur an der Uhr der Runde: So sehen es alle gleich.
  */
 import { flaecheUnter, TERRARIUM } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { hinterGlas, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { HINAUS } from '@brauweg/schuhkarton-kern/jagd/kreatur';
 import { tierort } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { RITT } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Flaeche, KreaturLage, MenschId, MenschSicht, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { mische, mischeWinkel } from '../abgleich';
@@ -33,6 +34,8 @@ const TAG = { runde: 26, schlaeft: 11, haengt: 22 } as const;
 const KRABBELT = 1.7, DECKEL = { auf: 9, zu: 7 } as const;
 /** Die große Klappe schwingt so weit auf (Bogenmaß), federt dabei nach und fällt am Ende zu. */
 const KLAPPE = { auf: 2.75, zieht: 46, bremst: 5.2, prallt: 0.22 } as const;
+/** Auf dem Tisch, in Sekunden: So lange sieht sie sich um, dann putzt sie sich, und von vorn. Zuletzt duckt sie sich. `dreht`: so weit dabei zur Seite (Bogenmaß). */
+const WARTET = { runde: 4.2, schaut: 2.1, springt: 0.9, dreht: 0.9 } as const;
 /** Die Blase wächst und platzt in so vielen Sekunden. */
 const BLASE = 0.28;
 /** An der Wand dreht sie den Kopf dorthin, wohin sie klettert, höchstens so weit (Bogenmaß) neben hinauf und so straff (je Sekunde). */
@@ -74,7 +77,9 @@ export class Kreaturfuehrung {
     const blase = k?.lage === 'heim' && !k.flattert ? Math.min(1, (zeit - k.seit) / BLASE, Math.max(0, (k.seit + k.dauer - zeit) / BLASE)) : 0;
     const draussen = k ? !da : bis.nurKreatur;
     this.schwinge(bis.terrarium.offen, dt, b.frisch);
-    return { loch: auf >= 1 || draussen, riegel: auf >= 2 || draussen, deckel: this.deckel, schale: !draussen && !spielt, kreatur: pose, blase, klappe: this.klappe.w, sofort };
+    // Die Hülle platzt, sobald es losgeht; kurz vorher flackert sie.
+    const huelle = k?.lage === 'wartet' ? { da: Math.min(1, Math.max(0, zeit - k.seit) / BLASE), rest: k.seit + k.dauer - zeit } : null;
+    return { loch: auf >= 1 || draussen, riegel: auf >= 2 || draussen, deckel: this.deckel, schale: !draussen && !spielt, kreatur: pose, blase, huelle, klappe: this.klappe.w, sofort };
   }
   /** Eine Feder zieht die Klappe auf; zu fällt sie von selbst und hüpft noch einmal. */
   private schwinge(offen: boolean, dt: number, sofort: boolean): void {
@@ -106,7 +111,7 @@ export class Kreaturfuehrung {
         if (s < HINAUS.wartet) { ort = { ...ort, y: Math.max(ort.y, NEST.y) }; winkel = 0.15; schaut = { x: ort.x - 0.5, y: ort.y + 3, z: ort.z + 1.4 }; }
         else if (s < HINAUS.klettert) winkel = 0.2;
         else if (s < HINAUS.schaut) { winkel = s < (HINAUS.klettert + HINAUS.schaut) / 2 ? -0.75 : 0.7; schaut = { x: ort.x + Math.sin(winkel) * 5, y: ort.y - 1, z: ort.z + 5 }; }
-        else if (s >= HINAUS.flattert) { winkel = Math.PI / 2; boden = 0; tempo = KRABBELT; schaut = { x: ort.x + 5, y: s < HINAUS.stupst ? 1.6 : 0.6, z: ort.z }; }
+        else if (s >= HINAUS.flattert) { winkel = Math.PI / 2; boden = VERSATZ.y; tempo = KRABBELT; schaut = { x: ort.x + 5, y: VERSATZ.y + (s < HINAUS.stupst ? 1.6 : 0.6), z: ort.z }; }
         break;
       }
       case 'hand': {
@@ -115,6 +120,16 @@ export class Kreaturfuehrung {
         if (h) ort = { x: h.x, y: h.y + HEBEHOEHE, z: h.z };
         haltung = 'zappelt';
         winkel = k.winkel;
+        break;
+      }
+      case 'wartet': {
+        // Sie sieht sich um, putzt sich, und zuletzt duckt sie sich zum Sprung. Ist jemand da, schaut sie ihn an und macht sich klein für ihn: Steig auf!
+        const s = zeit - k.seit, gast = bis.menschen.find((f) => Math.hypot(f.x - ort.x, f.z - ort.z) < RITT.neugier.weit && Math.abs(f.y - ort.y) < RITT.hoch);
+        boden = VERSATZ.y; tempo = 0;
+        if (gast) { schaut = { x: gast.x, y: bildhoehe(gast) + 0.8, z: gast.z }; haltung = Math.hypot(gast.x - ort.x, gast.z - ort.z) <= RITT.reichweite ? 'duckt' : 'steht'; }
+        else if (k.dauer - s < WARTET.springt) haltung = 'duckt';
+        else if (s % WARTET.runde > WARTET.schaut) haltung = 'putzt';
+        else winkel = k.winkel + WARTET.dreht * Math.sin((s / WARTET.schaut) * 2 * Math.PI);
         break;
       }
       case 'heim': haltung = k.flattert ? 'segelt' : 'schwebt'; ort.y = bildhoehe(ort); break;
