@@ -44,6 +44,11 @@ export class Planetenfenster {
   private texturen: Texture[] | null = null;
   private uhr = 0;
 
+  /** Wie weit die Inkursion ist (0: heile Erde). Gesetzt von `stelleInkursion`. */
+  private u = 0;
+  /** Stellung des Messinghebels am Sockel, 0 bis 1. */
+  private hebel = 0;
+
   constructor(private readonly sanft = false, private readonly lade: (pfad: string, fertig: () => void) => Texture = (pfad, fertig) => new TextureLoader().load(pfad, fertig)) {
     const uniforms: ShaderMaterial['uniforms'] = {
       uMitte: { value: new Vector3(MITTE.x, MITTE.y, MITTE.z) }, uSonne: { value: new Vector3(...SONNE).normalize() }, uZeit: { value: 0 }, uDa: { value: 0 },
@@ -66,6 +71,12 @@ export class Planetenfenster {
       return t;
     });
   }
+  /** Die Inkursion an der Stelle `u` (inkursion.ts); `zeit` ist nur fürs Flackern. */
+  stelleInkursion(u: number, zeit: number): void {
+    this.u = Math.min(1, Math.max(0, u));
+    void zeit;
+  }
+  stelleHebel(w: number): void { this.hebel = Math.min(1, Math.max(0, w)); }
   /** Für das Alien ist der Kasten weg, damit er ihm nicht die Sicht nimmt. Mit „weniger Bewegung“ dreht sich alles sehr langsam. */
   aktualisieren(dt: number, tief: number): void {
     this.netz.visible = tief <= 0.3;
