@@ -34,6 +34,8 @@ export class Hebel {
     // Er gehört nicht zum Alien: Nur dessen Arm wird durchscheinend (freiblick.ts).
     this.netz.material.userData.bleibtFest = true;
     for (const t of teile) t.dispose();
+    // Er gehört nicht zum Alien: Ohne das schiene er mit dessen Arm durch.
+    this.netz.material.userData.bleibtFest = true;
     this.netz.name = 'planetenhebel';
     this.netz.position.set(H.x, H.y + DREHPUNKT, H.z);
     this.stelle(0);

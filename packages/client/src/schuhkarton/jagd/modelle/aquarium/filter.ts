@@ -15,6 +15,7 @@ import { HAUSFARBEN, kreis } from '../formen';
 import { istWeg, Schlossreihe } from '../schloesser';
 import { GLIMMT, LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
 import { Filteralgen } from './filteralgen';
+import { fluchtmann, tafelrahmen, werkzeugtafel } from '../schilder';
 import { kieshoehe, R } from './mass';
 import { kieselstein } from './werkzeug';
 
@@ -46,6 +47,8 @@ export class Filter {
   constructor(k: Bastler, private readonly fest: Bone, private readonly rad: Bone, private readonly klappe: Bone, fein: boolean) {
     // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe, so weit vorn, dass auch die Algen sie nicht verdecken.
     this.farben = HAUSFARBEN.map((farbe, i) => { const g = k.gelenk(`filter-farbe-${i}`); k.an(g, () => k.bei(lage(F.x, F.y, VORN - 0.02, 0, -R), () => k.drehkoerper([[FILTEROEFFNUNG + 0.25, 0], [FILTEROEFFNUNG + 0.31, 0.05], [FILTEROEFFNUNG + 0.37, 0]], fein ? 24 : 15, papp(farbe, 1.1, LEUCHTET), -1))); return g; });
+    // Die Schilder wie an jedem Ausgang, in der Farbe des Besitzers: rechts das Männchen, links die Tafel mit dem Kiesel. Seitlich und bündig an der Wand: Über dem Kasten verdeckte ein Schild dem Alien den, der darunter taucht.
+    for (const [i, farbe] of HAUSFARBEN.entries()) k.an(this.farben[i]!, () => { fluchtmann(k, F.x - 2.35, F.y + 0.1, F.z - 0.08, Math.PI, 1.3, farbe); tafelrahmen(k, F.x + 2.35, F.y + 0.6, F.z - 0.08, Math.PI, farbe); werkzeugtafel(k, 'kiesel', F.x + 2.35, F.y + 0.6, F.z - 0.1, Math.PI); });
     this.reihe = new Schlossreihe(k, 'filter', lage(F.x, F.y - 0.3, VORN - 0.56, Math.PI), RIEGEL, 0.4, 1);
     const gehaeuse = papp('#4a6a8f', 1.5), hell = papp('#7fa6c4', 1.4), messing = papp('#e0a94a', 1.3), n = fein ? 22 : 14;
     this.algen = new Filteralgen(k, (was) => k.gelenk(`aquarium-${was}`), { ...ALGENPLATZ, z: VORN - 0.13 }, fein);
