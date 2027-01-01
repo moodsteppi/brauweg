@@ -1,5 +1,5 @@
 /**
- * Der Bodenblick allein, ohne Server: `?t=0.5` zeigt ein Bild, `?film=1` lässt ihn laufen (rund 5 s, in Schleife).
+ * Der Bodenblick allein, ohne Server: `?t=0.5` zeigt ein Bild, `?film=1` lässt ihn laufen (DAUER Sekunden, in Schleife; `&dauer=3` kürzer).
  * `&guete=niedrig` und `&sanft=1` wie im Spiel. Auf `window.bodenblick` liegt `bild(t)` für Aufnahmen.
  */
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
@@ -21,4 +21,4 @@ const zeichne = (): void => {
 const passe = (): void => { renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); auge.aspect = innerWidth / innerHeight; zeichne(); };
 addEventListener('resize', passe); passe();
 Object.assign(window, { bodenblick: { bild(x: number) { t = x; zeichne(); return { aufrufe: renderer.info.render.calls, dreiecke: renderer.info.render.triangles }; } } });
-if (wahl.get('film') === '1') { const ab = performance.now(); (function lauf() { t = (((performance.now() - ab) / 1000) % DAUER) / DAUER; zeichne(); requestAnimationFrame(lauf); })(); }
+if (wahl.get('film') === '1') { const ab = performance.now(), dauer = Number(wahl.get('dauer') ?? DAUER); (function lauf() { t = (((performance.now() - ab) / 1000) % dauer) / dauer; zeichne(); requestAnimationFrame(lauf); })(); }

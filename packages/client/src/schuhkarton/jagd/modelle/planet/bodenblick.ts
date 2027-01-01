@@ -4,11 +4,11 @@
  *
  * Alles hängt nur an `t` (siehe bodenblick-takt.ts). Die Kulisse ist unsichtbar, bis `stelle` sie zeigt; wer den Film beendet, setzt `gruppe.visible = false`.
  */
-import { BufferAttribute, BufferGeometry, Color, CustomBlending, Group, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, CustomBlending, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, ShaderMaterial, SphereGeometry, TextureLoader, Vector2, Vector3, Vector4 } from 'three';
 
 import type { Guete } from '../../../modelle/schnittstellen';
 import { HIMMEL_ECKEN, HIMMEL_PUNKTE, STADT_ECKEN, STADT_PUNKTE, TEILCHEN_ECKEN, TEILCHEN_PUNKTE } from './bodenblick-shader';
-import { BLITZE, DAUER, EINSCHLAEGE, kamera, licht, ORT, type Kamera } from './bodenblick-takt';
+import { BLITZE, DAUER, EINSCHLAEGE, huellkurve, kamera, licht, ORT, RAKETEN, type Kamera } from './bodenblick-takt';
 
 export interface Bodenblick {
   gruppe: Group;
@@ -66,11 +66,14 @@ class Stadtbau {
   }
 }
 
-/** Hauptstraße bei x = 0, Querstraßen bei z = −9 − 18k. Die Laternen stehen so, wie der Straßenshader sie rechnet. */
+/** Längsstraßen bei |x| = 0, 22 und 44, Querstraßen bei z = −9 − 18k. Die Laternen stehen so, wie der Straßenshader sie rechnet. */
 export function laternen(fein: boolean): P3[] {
   const l: P3[] = [];
-  for (let i = 0; i < 20; i++) for (const s of [-1, 1]) l.push([s * 3, 2.4, -3 - i * 6]);
-  for (let k = 0; k < 5; k++) for (let i = -7; i <= 6; i++) { const x = i * 7 + 3.5; if (Math.abs(x) > 6 && (fein || i % 2 === 0)) l.push([x, 2.2, -9 - 18 * k + 2.2]); }
+  for (let i = 0; i < 20; i++) for (const s of [-1, 1]) {
+    l.push([s * 3, 2.4, -3 - i * 6]);
+    if (i > 1) l.push([s * 22, 2.4, -3 - i * 6], ...(fein || i % 2 === 0 ? [[s * 44, 2.4, -3 - i * 6] as P3] : []));
+  }
+  for (let k = 0; k < 6; k++) for (let i = -7; i <= 6; i++) { const x = i * 7 + 3.5; if (Math.abs(x) > 6 && (fein || i % 2 === 0)) l.push([x, 2.2, -9 - 18 * k + 2.2]); }
   return l;
 }
 
@@ -81,9 +84,9 @@ function baueStadt(fein: boolean): BufferGeometry {
   s.viereck([[-184, 0, 10], [184, 0, 10], [184, 0, -184], [-184, 0, -184]], '#262a35', STRASSE);
   // Häuserblöcke zwischen den Straßen.
   let i = 0;
-  for (let reihe = 0; reihe < 6; reihe++) for (const halb of [0, 1]) for (let spalte = 0; spalte < 5; spalte++) for (const seite of [-1, 1]) {
+  for (let reihe = 0; reihe < 6; reihe++) for (const halb of [0, 1]) for (const spalte of [9, 16.8, 29, 36.8, 49]) for (const seite of [-1, 1]) {
     i++;
-    const z = -15 - reihe * 18 - halb * 6, x = seite * (9 + spalte * 8.2);
+    const z = -15 - reihe * 18 - halb * 6, x = seite * spalte;
     const hoch = 2.6 + 5 * los(i, 1) ** 2 + (los(i, 2) > 0.92 ? 3.5 : 0), b = 5.4 + 1.6 * los(i, 3), t = 4.2 + 1.2 * los(i, 4);
     s.klotz(x, z, b, t, 0, hoch, WAENDE[i % WAENDE.length]!, DAECHER[i % DAECHER.length]!);
     if (fein && reihe < 2 && los(i, 5) > 0.5) s.klotz(x + (los(i, 6) - 0.5) * 2, z, 1, 1, hoch, hoch + 0.8, '#6f6a76', '#43454f', PAPPE);
@@ -91,7 +94,7 @@ function baueStadt(fein: boolean): BufferGeometry {
   // Ganz hinten nur noch Umrisse.
   for (let j = 0; j < 30; j++) { const x = -140 + j * 9.6 + (los(j, 9) - 0.5) * 5; s.klotz(x, -128 - los(j, 10) * 22, 5 + 5 * los(j, 11), 4, 0, 3 + 9 * los(j, 12) ** 2, '#4d4a5a', '#3a3944', PAPPE); }
   // Bäume nur hier und da, auf beiden Seiten: In einer Reihe würden sie zum grünen Balken.
-  laternen(fein).forEach(([x, , z], j) => { if (z > -80 && los(j, 21) > (fein ? 0.55 : 0.7)) s.krone(x + Math.sign(x) * 0.9, 1.8, z - 2.6, 0.75 + 0.5 * los(j, 20)); });
+  laternen(fein).forEach(([x, , z], j) => { if (z > -80 && Math.abs(x) < 20 && los(j, 21) > (fein ? 0.55 : 0.7)) s.krone(x + Math.sign(x) * 0.9, 1.8, z - 2.6, 0.75 + 0.5 * los(j, 20)); });
   // Vorn angeschnitten das Dach, auf dem man steht: schräge Kante, Brüstung, Kamin und Antenne.
   const dach = 10.6, l = -9, r = 9, vl = -5.4, vr = -6.6;
   s.viereck([[l, dach, 2], [r, dach, 2], [r, dach, vr], [l, dach, vl]], '#6d5648', PAPPE);
@@ -105,53 +108,54 @@ function baueStadt(fein: boolean): BufferGeometry {
   return s.geometrie();
 }
 
-const GLUT = 0, SAEULE = 1, FEUERBALL = 2, PILZ = 3, STAUB = 4, LATERNE = 5, SPIEGEL = 6, BLITZ = 7;
+const GLUT = 0, SAEULE = 1, FEUERBALL = 2, PILZ = 3, STAUB = 4, LATERNE = 5, SPIEGEL = 6, BLITZ = 7, BROCKEN = 8, AUTO = 9, SCHEIN = 10;
 interface Teil { art: number; a: P3; b?: P3; zahl: readonly [number, number, number, number]; /** Wie fern, nur zum Ordnen. */ z?: number }
-
-/** Wann jede Rakete startet, wie lange sie fliegt, woher und wohin. Negative Starts: Beim ersten Bild hängt schon etwas am Himmel. */
-const RAKETEN: readonly (readonly [number, number, P3, P3])[] = [
-  [-1.6, 3, [-34, 2, -92], [-8, 38, -100]],
-  [-0.9, 2.6, [46, 42, -96], [20, 3, -110]],
-  [0.35, 2.4, [9, 4, -84], [36, 36, -90]],
-  [0.9, 2.7, [-54, 40, -110], [-24, 3, -105]],
-  [2.0, 2.4, [-16, 3, -74], [-30, 34, -84]],
-  [2.8, 2.3, [24, 46, -100], [4, 3, -118]],
-];
 
 function teile(fein: boolean): Teil[] {
   const t: Teil[] = [];
-  const puffs = fein ? 60 : 30;
-  RAKETEN.forEach(([ab, flug, a, b], i) => {
+  const puffs = fein ? 60 : 34;
+  RAKETEN.forEach(([start, weg, a, b], i) => {
+    const ab = start * DAUER, flug = weg * DAUER;
     const z = (a[2] + b[2]) / 2;
-    for (let j = 0; j < puffs; j++) t.push({ art: SAEULE, a, b, zahl: [ab, flug, (j + 0.5) / puffs, (fein ? 1 : 1.45) * (0.75 + 0.5 * los(i * 40 + j, 1))], z });
+    for (let j = 0; j < puffs; j++) t.push({ art: SAEULE, a, b, zahl: [ab, flug, (j + 0.5) / puffs, (fein ? 1.2 : 1.6) * (0.75 + 0.5 * los(i * 40 + j, 1))], z });
     t.push({ art: GLUT, a, b, zahl: [ab, flug, 0, 1.6], z: z + 0.1 });
   });
   EINSCHLAEGE.forEach((e, i) => {
-    const nah = e.z > -80, hoch = nah ? 15 : 22;
-    t.push({ art: FEUERBALL, a: [e.x, nah ? 7 : 10, e.z], zahl: [e.um, i, los(i, 2), (nah ? 9 : 14) * e.gross], z: e.z + 2 });
+    const nah = e.z > -80, hoch = nah ? 15 : 22, um = e.t * DAUER;
+    t.push({ art: FEUERBALL, a: [e.x, nah ? 7 : 10, e.z], zahl: [um, i, los(i, 2), (nah ? 9 : 14) * e.gross], z: e.z + 2 });
     const n = fein ? 14 : 8;
     for (let j = 0; j < n; j++) {
       const hut = j >= n / 2, w = los(i * 20 + j, 3) * Math.PI * 2;
       const ziel: P3 = hut ? [e.x + Math.cos(w) * 5.5 * e.gross, hoch + Math.sin(w) * 2, e.z] : [e.x + (los(i * 20 + j, 4) - 0.5) * 2, 3 + (j / (n / 2)) * hoch, e.z];
-      t.push({ art: PILZ, a: [e.x, 3, e.z], b: ziel, zahl: [e.um, i, los(i * 20 + j, 5), (hut ? 5 : 2.8) * e.gross], z: e.z });
+      t.push({ art: PILZ, a: [e.x, 3, e.z], b: ziel, zahl: [um, i, los(i * 20 + j, 5), (hut ? 5 : 2.8) * e.gross], z: e.z });
     }
+    t.push({ art: SCHEIN, a: [e.x, hoch / 2, e.z], zahl: [um, i, 0, 26 * e.gross], z: e.z + 4 });
+    for (let j = 0; j < (fein ? 22 : 12); j++) t.push({ art: BROCKEN, a: [e.x, 4, e.z], zahl: [um, i, los(i * 50 + j, 12), (0.22 + 0.3 * los(i * 50 + j, 13)) * e.gross], z: e.z + 3 });
     if (nah) for (let j = 0; j < (fein ? 26 : 14); j++) {
       const q = los(j, 6) - 0.5, vorn = los(j, 7);
-      t.push({ art: STAUB, a: [e.x + q * 6, 2.5, e.z], b: [e.x * (1 - vorn) + q * 26, 2.4 + los(j, 8) * 4, e.z + 10 + vorn * 30], zahl: [e.um, i, los(j, 9), 2.6 + 2.2 * los(j, 10)], z: e.z + 10 + vorn * 30 });
+      t.push({ art: STAUB, a: [e.x + q * 6, 2.5, e.z], b: [e.x * (1 - vorn) + q * 26, 2.4 + los(j, 8) * 4, e.z + 10 + vorn * 30], zahl: [um, i, los(j, 9), 2.6 + 2.2 * los(j, 10)], z: e.z + 10 + vorn * 30 });
     }
   });
   laternen(fein).forEach((p, i) => {
     t.push({ art: LATERNE, a: p, zahl: [0, 0, los(i, 30), 0.55], z: p[2] });
     t.push({ art: SPIEGEL, a: [p[0] * 0.9, 0.05, p[2]], zahl: [0, 0, los(i, 31), 1], z: p[2] });
   });
+  // Winzige Autos auf den Längs- und Querstraßen; sie fahren, wie die Zeit läuft, und rückwärts zurück.
+  for (let j = 0; j < (fein ? 34 : 20); j++) {
+    const quer = j % 3 === 0, hin = los(j, 60) > 0.5;
+    const spur = [1.1, 22, -22, 44, -44][j % 5]! * (j % 5 === 0 && !hin ? -1 : 1), reihe = -9 - 18 * (1 + (j % 4));
+    const a: P3 = quer ? [-56, 0.5, reihe] : [spur, 0.5, -130], b: P3 = quer ? [56, 0.5, reihe] : [spur, 0.5, -8];
+    t.push({ art: AUTO, a: hin ? a : b, b: hin ? b : a, zahl: [0, quer ? 0.07 : 0.06, los(j, 61), 0.5], z: quer ? reihe : -60 });
+  }
   BLITZE.forEach((e, i) => {
+    const um = e.t * DAUER;
     const strang = (von: P3, nach: P3, stuecke: number, dick: number, was: number): P3[] => {
       let vor = von;
       const punkte: P3[] = [von];
       for (let j = 1; j <= stuecke; j++) {
         const f = j / stuecke, zack = j === stuecke ? 0 : 1;
         const p: P3 = [von[0] + (nach[0] - von[0]) * f + (los(was + j, 40) - 0.5) * 7 * zack, von[1] + (nach[1] - von[1]) * f + (los(was + j, 41) - 0.5) * 3 * zack, e.z];
-        t.push({ art: BLITZ, a: vor, b: p, zahl: [e.um, i, 0, dick * e.gross], z: e.z });
+        t.push({ art: BLITZ, a: vor, b: p, zahl: [um, i, 0, dick * e.gross], z: e.z });
         punkte.push(p);
         vor = p;
       }
@@ -180,10 +184,25 @@ function baueTeilchen(fein: boolean): BufferGeometry {
   return g;
 }
 
+export const BILDER = ['farbe', 'hoehe', 'wolken', 'lichter'] as const;
+
 /** `sanft`: weiche, schwächere Aufleuchten und weniger Wackeln, für alle, die das Blitzen nicht vertragen. */
 export function baueBodenblick(guete: Guete, sanft = false): Bodenblick {
-  const fein = guete !== 'niedrig';
-  const uniforms = { uSek: { value: 0 }, uBlitz: { value: new Vector3() }, uVon: { value: new Vector3(0, 0.3, -1) } };
+  const fein = guete !== 'niedrig', zahl = EINSCHLAEGE.length;
+  const uniforms = {
+    uSek: { value: 0 }, uT: { value: 0 }, uBlitz: { value: new Vector3() }, uVon: { value: new Vector3(0, 0.3, -1) }, uOrt: { value: new Vector3(ORT.x, ORT.y, ORT.z) },
+    uHerd: { value: EINSCHLAEGE.map((e) => new Vector4(e.x, e.z > -80 ? 7 : 10, e.z, 0)) }, uWelle: { value: EINSCHLAEGE.map(() => new Vector2()) },
+    uAus: { value: EINSCHLAEGE.map((e) => new Vector4(e.x, e.z, e.t * DAUER, 10 * e.gross)) },
+    uDa: { value: 0 }, tFarbe: { value: null as unknown }, tHoehe: { value: null as unknown }, tWolken: { value: null as unknown }, tLichter: { value: null as unknown },
+  };
+  // Die Bilder des kleinen Planeten. Bis alle da sind, hilft sich der Himmel mit Rauschen.
+  let fehlt = BILDER.length;
+  const lader = new TextureLoader(), bilder = BILDER.map((name) => {
+    const t = lader.load(`${import.meta.env.BASE_URL}spiele/schuhkarton/planet/${name}.webp`, () => { if (--fehlt === 0) uniforms.uDa.value = 1; });
+    t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
+    uniforms[`t${name[0]!.toUpperCase()}${name.slice(1)}` as 'tFarbe'].value = t;
+    return t;
+  });
   const himmel = new Mesh(new SphereGeometry(185, fein ? 32 : 24, fein ? 16 : 12), new ShaderMaterial({ uniforms, vertexShader: HIMMEL_ECKEN, fragmentShader: HIMMEL_PUNKTE, defines: { STUFEN: fein ? 5 : 3 }, side: 1 }));
   const stadt = new Mesh(baueStadt(fein), new ShaderMaterial({ uniforms, vertexShader: STADT_ECKEN, fragmentShader: STADT_PUNKTE }));
   const teilchen = new Mesh(baueTeilchen(fein), new ShaderMaterial({ uniforms, vertexShader: TEILCHEN_ECKEN, fragmentShader: TEILCHEN_PUNKTE, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, side: 2 }));
@@ -201,7 +220,15 @@ export function baueBodenblick(guete: Guete, sanft = false): Bodenblick {
     gruppe,
     stelle(t) {
       const u = Math.min(1, Math.max(0, t)), l = licht(u, sanft);
-      uniforms.uSek.value = u * DAUER;
+      const s = u * DAUER;
+      uniforms.uSek.value = s;
+      uniforms.uT.value = u;
+      EINSCHLAEGE.forEach((e, i) => {
+        const a = s - e.t * DAUER;
+        // Helles Aufleuchten, danach brennt es schwach weiter.
+        uniforms.uHerd.value[i]!.w = a <= 0 ? 0 : e.gross * (huellkurve(a * 0.95, sanft) * 0.85 + 0.035 * Math.min(1, a * 3));
+        uniforms.uWelle.value[i]!.set(Math.max(0, a) * 44, a <= 0 ? 0 : Math.exp(-a * 2.6) * e.gross * (sanft ? 0.25 : 0.6));
+      });
       uniforms.uBlitz.value.set(...l.farbe);
       uniforms.uVon.value.set(...l.von);
       gruppe.visible = true;
@@ -211,6 +238,7 @@ export function baueBodenblick(guete: Guete, sanft = false): Bodenblick {
       if (weg) return;
       weg = true;
       for (const m of netze) { m.geometry.dispose(); m.material.dispose(); }
+      for (const t of bilder) t.dispose();
       gruppe.removeFromParent();
     },
   };
