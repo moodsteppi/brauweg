@@ -7,7 +7,7 @@
  */
 import { BufferAttribute, BufferGeometry, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial } from 'three';
 
-import { RAHMEN } from './rahmen';
+import { RAHMEN, RAHMEN_PUNKTE } from './rahmen';
 import { HALBMESSER } from './shader';
 import { ABGEFANGEN, ACHSE, FLUEGE, halberAbstand, PHASE, RAKETEN, type Flug } from './verlauf';
 
@@ -116,10 +116,12 @@ export class Raketen {
           vec3 p = bahn(t) + (vor * position.x * 0.22 + (quer * position.y + hoch * position.z) * 0.05) * mix(0.3, 1.0, nah);
           vWelt = inDieWelt(p, mass);
           vHinten = 0.5 - 0.5 * position.x;
-          gl_Position = fliegt && verdeckt(bahn(t)) < 0.5 ? vorDasGlas(vWelt) : vec4(0.0, 0.0, 2.0, 1.0);
+          gl_Position = fliegt && verdeckt(bahn(t)) < 0.5 ? projectionMatrix * viewMatrix * vec4(vWelt, 1.0) : vec4(0.0, 0.0, 2.0, 1.0);
         }`,
       fragmentShader: /* glsl */ `varying vec3 vWelt; varying float vHinten;
+        ${RAHMEN_PUNKTE}
         void main() {
+          gl_FragDepth = tiefeVorDemGlas(vWelt);
           vec3 n = normalize(cross(dFdx(vWelt), dFdy(vWelt)));
           vec3 c = vec3(0.16, 0.17, 0.2) + vec3(0.7, 0.72, 0.78) * abs(dot(n, normalize(vec3(-0.6, 0.6, 0.5))));
           // Vom eigenen Feuer am Heck angestrahlt.
@@ -131,7 +133,7 @@ export class Raketen {
 
     const spur = new Mesh(mit(band(glieder)), new ShaderMaterial({
       ...durchsichtig,
-      vertexShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying float vBleibt;
+      vertexShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying float vBleibt; varying vec3 vWelt;
         uniform float uSog;
         ${GEMEINSAM}
         /** Wo die Spur beim Anteil \`s\` liegt: Je älter der Rauch, desto weiter hat ihn der Wirbel verweht. */
@@ -158,12 +160,15 @@ export class Raketen {
           vec3 rechts = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), oben = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
           vSonnig = dot(seite, normalize(oben * 0.6 - rechts * 0.8));
           vDa = (uU > aZeit.x && spitze > 0.005 ? 1.0 : 0.0) * (1.0 - verdeckt(rauchort(s, alter) * zieht)) * (1.0 - smoothstep(0.75, 1.0, uSog));
-          gl_Position = vorDasGlas(welt);
+          vWelt = welt;
+          gl_Position = projectionMatrix * viewMatrix * vec4(welt, 1.0);
         }`.replace(/QUER_WEG/g, 'normalize(vec3(-0.8199, 0.4717, 0.12))'),
-      fragmentShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying float vBleibt;
+      fragmentShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying float vBleibt; varying vec3 vWelt;
+        ${RAHMEN_PUNKTE}
         float wuerfel(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wuerfel(i), wuerfel(i + vec2(1, 0)), f.x), mix(wuerfel(i + vec2(0, 1)), wuerfel(i + vec2(1, 1)), f.x), f.y); }
         void main() {
+          gl_FragDepth = tiefeVorDemGlas(vWelt);
           float r = abs(vQuer), alt = max(vAlter, 0.0);
           float flocken = rausch(vec2(vWeg * 0.9, vQuer * 1.8 + 5.0)) * 0.65 + rausch(vec2(vWeg * 2.7, vQuer * 4.0)) * 0.35;
           float zerfasert = smoothstep(0.02, 0.07, alt);
@@ -181,7 +186,7 @@ export class Raketen {
 
     const feuer = new Mesh(teile(fein), new ShaderMaterial({
       ...durchsichtig,
-      vertexShader: /* glsl */ `attribute vec4 aTeil; varying vec2 vEck; varying float vArt; varying float vDa; varying float vAlter; varying float vZufall; varying float vHell;
+      vertexShader: /* glsl */ `attribute vec4 aTeil; varying vec2 vEck; varying float vArt; varying float vDa; varying float vAlter; varying float vZufall; varying float vHell; varying vec3 vWelt;
         ${GEMEINSAM}
         const float R = ${R.toFixed(1)};
         void main() {
@@ -256,15 +261,20 @@ export class Raketen {
           da *= 1.0 - verdeckt(p);
           float mass;
           bool flach = dot(flachA, flachA) > 0.0;
-          vec4 ort = vorDasGlas(inDieWelt(p + (flachA * position.x + flachB * position.y) * gross, mass));
-          if (!flach) ort.xy += position.xy * gross * mass * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+          vec3 welt = inDieWelt(p + (flachA * position.x + flachB * position.y) * gross, mass);
+          // Zur Kamera gedreht: die Ecke liegt entlang ihrer Rechts- und Hochachse.
+          if (!flach) welt += (vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * position.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * position.y) * gross * mass;
+          vWelt = welt;
+          vec4 ort = projectionMatrix * viewMatrix * vec4(welt, 1.0);
           vEck = position.xy; vArt = aTeil.x; vDa = da; vAlter = alter; vZufall = los; vHell = aMehr.x;
           gl_Position = da > 0.002 ? ort : vec4(0.0, 0.0, 2.0, 1.0);
         }`,
-      fragmentShader: /* glsl */ `uniform float uFunk; varying vec2 vEck; varying float vArt; varying float vDa; varying float vAlter; varying float vZufall; varying float vHell;
+      fragmentShader: /* glsl */ `uniform float uFunk; varying vec2 vEck; varying float vArt; varying float vDa; varying float vAlter; varying float vZufall; varying float vHell; varying vec3 vWelt;
+        ${RAHMEN_PUNKTE}
         float wuerfel(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wuerfel(i), wuerfel(i + vec2(1, 0)), f.x), mix(wuerfel(i + vec2(0, 1)), wuerfel(i + vec2(1, 1)), f.x), f.y); }
         void main() {
+          gl_FragDepth = tiefeVorDemGlas(vWelt);
           int art = int(vArt + 0.5);
           float r = length(vEck), rand = 1.0 - smoothstep(0.85, 1.0, r);
           vec3 c = vec3(0.0); float deckt = 0.0;
@@ -306,7 +316,8 @@ export class Raketen {
     feuer.name = 'planetenfeuer';
 
     this.netze = [koerper, spur, feuer];
-    this.netze.forEach((n, i) => { n.frustumCulled = false; n.raycast = () => {}; n.renderOrder = 3 + i; });
+    // Ohne Freiblick (freiblick.ts): Flammen und Rauch zwischen Auge und Figur zerfielen sonst in Rasterpunkte. `bleibtFest` allein nähme nur die Durchsicht am Arm.
+    this.netze.forEach((n, i) => { n.material.userData.ohneFreiblick = true; n.frustumCulled = false; n.raycast = () => {}; n.renderOrder = 3 + i; });
     this.stelle(0);
   }
   /** Zu sehen nur, solange Raketen oder ihr Rauch unterwegs sind. */

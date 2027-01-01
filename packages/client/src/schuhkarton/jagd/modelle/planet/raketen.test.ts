@@ -37,6 +37,11 @@ describe('die Raketen der Inkursion', () => {
     expect([...zeiten].reverse().map(da).reverse()).toEqual(hin);
     r.entsorgen();
   });
+  it('nehmen sich vom Freiblick aus, sonst zerfielen sie vor der Figur in Rasterpunkte', () => {
+    const r = baue(false);
+    for (const n of r.netze) expect(n.material.userData.ohneFreiblick).toBe(true);
+    r.entsorgen();
+  });
   it('geben jede Form und jeden Stoff frei', () => {
     const r = baue(true);
     let frei = 0;
