@@ -161,6 +161,7 @@ export default {
   'schuhkarton.jagd.hinweis.panne.fernseher': 'Der Fernseher dröhnt. Das Alien hört euch nicht.',
   'schuhkarton.jagd.hinweis.panne.motor': 'Der Motor dröhnt. Das Alien hört euch nicht.',
   'schuhkarton.jagd.hinweis.panne.wanne': 'Die Wanne läuft über. In der Pfütze ist das Alien langsam.',
+  'schuhkarton.jagd.hinweis.panne.heizung': 'Beim Alien klopft die Heizung. Es hört euch nicht.',
   'schuhkarton.jagd.hinweis.inHand': 'Drück, sobald der Knopf grün ist! So kommst du frei.',
   'schuhkarton.jagd.zuschauen.haus': 'Ganzes Haus',
   'schuhkarton.jagd.zuschauen.fliegen': 'Fliegen',

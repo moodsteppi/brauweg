@@ -18,6 +18,7 @@ export default {
   'schuhkarton.minispiel.satz.fernseher': 'Drück den roten Knopf!',
   'schuhkarton.minispiel.satz.motor': 'Zieh Stecker, die nicht funken!',
   'schuhkarton.minispiel.satz.wanne': 'Dreh am Rad, das klappert!',
+  'schuhkarton.minispiel.satz.heizung': 'Mach alle vier gleich hoch!',
   // Was kaputt ist; vor dem Anpfiff ist es noch nichts
   'schuhkarton.minispiel.vorher': 'Noch schnell vor der Jagd:',
   'schuhkarton.minispiel.panne.kessel': 'Der Kessel pfeift!',
@@ -35,6 +36,7 @@ export default {
   'schuhkarton.minispiel.panne.fernseher': 'Der Fernseher plärrt!',
   'schuhkarton.minispiel.panne.motor': 'Der Motor dröhnt!',
   'schuhkarton.minispiel.panne.wanne': 'Die Wanne läuft über!',
+  'schuhkarton.minispiel.panne.heizung': 'In der Heizung klopft es!',
   // Wie es ausging
   'schuhkarton.minispiel.geschafft': 'Geschafft! Gleich geht’s los.',
   'schuhkarton.minispiel.heil.kessel': 'Geschafft! Endlich Ruhe.',
@@ -52,6 +54,7 @@ export default {
   'schuhkarton.minispiel.heil.fernseher': 'Aus! Endlich Ruhe.',
   'schuhkarton.minispiel.heil.motor': 'Aus! Endlich Ruhe.',
   'schuhkarton.minispiel.heil.wanne': 'Zu! Es tropft nur noch.',
+  'schuhkarton.minispiel.heil.heizung': 'Ruhe in den Rohren!',
   'schuhkarton.minispiel.liegenlassen': 'Egal, das bleibt liegen.',
   'schuhkarton.minispiel.bleibtKaputt': 'Egal, das bleibt kaputt.',
   // Mit einer Waffe einen Ausgang wieder zumachen: was zu tun ist, wie sie heißt, wie es ausging
