@@ -544,6 +544,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (k.zeit - m.steckt.seit > WEGE.aufgeben) { m.steckt.seit = k.zeit; m.neuUm = 0; m.versatz = { x: k.zufall() - 0.5, z: k.zufall() - 0.5 }; }
       return true;
     }
+    // Will er schwimmen und steht noch in der Wasserhaut, geht er erst ganz hinein. Ein Absprung ist das nicht: Sonst hielte er den Weg für versperrt und stünde dort herum.
+    if (kante.art === 'schwimmen' && weit(f, TOR) < 2) { laufe(b, Math.max(-0.5, Math.min(0.5, TOR.x - f.x)), 1); return true; }
     if (m.uebergangSeit === null) { m.uebergangSeit = k.zeit; m.hobAb = false; }
     const vorbei = k.zeit - m.uebergangSeit, da = f.amBoden && m.hobAb && Math.abs(f.y - ziel.y) < 0.35 && weit(f, ziel) < (kante.art === 'gang' ? 0.9 : 1.2);
     if (da) { m.uebergangSeit = null; m.weg.shift(); return laufeWeg(b); }
