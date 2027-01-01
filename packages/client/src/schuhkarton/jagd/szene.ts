@@ -7,11 +7,11 @@
  */
 import {
   CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PCFShadowMap,
-  PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Material, type Object3D,
+  PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Bone, type Material, type Object3D,
 } from 'three';
 
 import { PEGEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
-import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, HEIZREGLER, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { FUNDPLATZ } from '@brauweg/schuhkarton-kern/jagd/briefschlitz';
 import { postding } from '@brauweg/schuhkarton-kern/jagd/post';
@@ -67,8 +67,10 @@ import { eimerton } from './modelle/eimerfarben';
 import { SCHNITT } from './modelle/formen';
 import { glasklaenge, GLASPLATZ } from './modelle/glaslage';
 import { AUTO, lichtAus, marken, MOTOR, zeiten } from './modelle/sabotage/ablauf';
+import { TUERBLICK } from './modelle/sabotage/badablauf';
 import type { Sabotagelage } from './modelle/sabotage/maschinen';
 import type { Besucher } from './modelle/stadt';
+import { Figurenwache, umFuesse, umGelenke, type Bewacht } from './figurenwache';
 import { auskunft, imHaus } from './modelle/raumblick';
 import { SCHILDER } from './modelle/schilder';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
@@ -285,6 +287,18 @@ export class Szene {
   /** Hat eine Hand diesen Menschen, ihn selbst oder das Auto mit ihm darin? */
   private gegriffen(id: number): boolean { return this.haelt(id) || (this.autolage?.lage === 'hand' && this.autolage.fahrer === id); }
   private readonly frei: Freiblick;
+  /** Zeichnet von Alien, Menschen und Kreatur nur, wen diese Kamera sehen kann. Muss als Erstes in der Szene stehen. */
+  private readonly wache = new Figurenwache(() => (this.v.rolle === 'alien' ? [] : this.bewacht ??= this.figurennetze()));
+  private bewacht: readonly Bewacht[] | null = null;
+  private figurennetze(): Bewacht[] {
+    const netz = (o: Object3D, ...namen: string[]): Object3D[] => namen.flatMap((n) => o.getObjectByName(n) ?? []), gelenke = (o: Object3D): Object3D[] => { const l: Object3D[] = []; o.traverse((e) => { if ((e as Partial<Bone>).isBone) l.push(e); }); return l; };
+    const { menschen, terrarium: { tier } } = this.vorrat;
+    return [
+      ...[...menschen.values()].map(({ gruppe }) => ({ netze: netz(gruppe, 'mensch', 'umriss'), da: umFuesse(gruppe, 0.8, 1.8) })),
+      ...this.auftritte.map(({ modell: { gruppe } }) => ({ netze: netz(gruppe, 'alien-koerper', 'alien-umriss'), da: umGelenke(gelenke(gruppe), 2.6) })),
+      { netze: netz(tier, 'flaechen', 'linien', 'flecken'), da: umGelenke(gelenke(tier), 1.2) },
+    ];
+  }
   /** Der Flitzer für sich: Er wird durchscheinend, wenn er vor der eigenen Figur steht, aber nicht, wenn sie darin sitzt. */
   private readonly autofrei: Freiblick;
   /** Und die Kreatur, solange jemand auf ihr sitzt. */
@@ -375,7 +389,7 @@ export class Szene {
     this.sonne.shadow.mapSize.setScalar(2048);
     Object.assign(this.sonne.shadow, { bias: -0.0006, normalBias: 0.03 });
     Object.assign(this.sonne.shadow.camera, { left: -37, right: 37, top: 30, bottom: -30, near: 1, far: 90 });
-    this.szene.add(this.himmel, this.sonne, this.sonne.target);
+    this.szene.add(this.wache, this.himmel, this.sonne, this.sonne.target);
 
     const vorrat = (this.vorrat = abloesung?.vorrat ?? nimmVorrat(guete));
     this.figuren = new Figuren(vorrat.menschen, (nr, raus, ort) => { vorrat.dinge.rege(nr, raus, ort); vorrat.wirkung.geraschel(ort, DINGE[nr]!.art); }, this.bildklang.tritt);
@@ -650,7 +664,9 @@ export class Szene {
       if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); }
     });
     for (const o of stuecke) if (o !== nur) o.visible = false;
+    this.wache.an = false;
     this.renderer.render(this.szene, this.kamera);
+    this.wache.an = true;
     for (const o of stuecke) o.visible = true;
     for (const o of lose) o.frustumCulled = true;
     for (const o of verborgen) o.visible = false;
@@ -757,6 +773,8 @@ export class Szene {
     const art = eigen ? neu.ich.knack?.aufgabe.art : undefined;
     return art !== undefined && istAmTerrarium(art) ? art : null;
   }
+  /** Platzt am Kessel das Ventil, schaut der Film zuletzt durch die große Tür ins Wohnzimmer. Sie braucht einen Moment, bis sie offen ist. */
+  private filmZeigtHeiztuer(b: Ablaufbild): boolean { const f = this.film.an ? this.filmauftrag(b) : null; return f?.nr === HEIZREGLER && f.t >= TUERBLICK - 0.5; }
   /** Wer die Kreatur zuletzt befreit hat. */
   private befreit: MenschId | null = null;
   /** Und wer zuletzt den Farbeimer gekippt hat. */
@@ -956,7 +974,7 @@ export class Szene {
     vorrat.haus.gartentueren(tueren);
     vorrat.haus.garagentor(this.torOffen(b));
     vorrat.haus.badtuer(this.torOffen(b, BADTUER, imBad));
-    vorrat.haus.heiztuer(this.torOffen(b, HEIZTUER, imHeizraum) || aliensIn(b.bis).some((a) => a.pflicht?.spiel === 'heizung'));
+    vorrat.haus.heiztuer(this.torOffen(b, HEIZTUER, imHeizraum) || aliensIn(b.bis).some((a) => a.pflicht?.spiel === 'heizung') || this.filmZeigtHeiztuer(b));
     vorrat.haus.wanne(b.bis.wanne, zeit, b.bis.menschen);
     vorrat.haus.dach(dachweite(b.bis.dach, zeit), dachFrei(b.bis.dach, zeit));
     vorrat.haus.eimer(b.bis.eimer, zeit);
@@ -1350,6 +1368,8 @@ export class Szene {
     const { width, height } = this.renderer.domElement, darin = wer !== null && this.autolage?.fahrer === wer;
     // Dann gibt es kein Dach, auch wenn die Kamera schon vor der Wand schwebt (ziegeldach.ts).
     auskunft(this.kamera).drin = fuss !== null && imHaus(fuss);
+    // Ohne Figur löst sich nichts auf, aber die Kamera schwebt irgendwo, auch einmal in einer Wand: Dann wird geschätzt.
+    if (!fuss) auskunft(this.kamera).weg = undefined;
     this.frei.stelle(this.kamera, fuss, width, height, false, dt);
     this.autofrei.stelle(this.kamera, darin ? null : fuss, width, height, false, dt);
     if (darin || !fuss) this.autofrei.ganz();

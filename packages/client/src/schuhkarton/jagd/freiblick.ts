@@ -37,7 +37,7 @@ import { bodenhoehe, insBild, tiefe } from './ebene';
 import { durchblickt, SCHILDER_HOECHSTENS, type Durchblick } from './freihalten';
 import { ARMLUFT } from './kameraarm';
 import { badkoerper, mitGang, WANNENFRONT } from './freiblick-bad';
-import { auskunft } from './modelle/raumblick';
+import { auskunft, WANDBIT } from './modelle/raumblick';
 import { RAHMEN } from './modelle/tuerrahmen';
 import { imHohlraum } from './stadtblick';
 
@@ -173,6 +173,13 @@ function sammle(): Koerper[] {
   ];
 }
 export const KOERPER: readonly Koerper[] = sammle();
+/** Welche Wand fehlt, wenn dieser Körper fort ist: Dahinter muss dann alles gezeichnet werden (raumblick.ts). Was hier nicht steht, ist ein Möbel oder der Schuhkarton. */
+const WAND_ZU: Readonly<Record<string, number>> = {
+  'mauer-x': WANDBIT.x, 'mauer-z': WANDBIT.z, sued: WANDBIT.sued | WANDBIT.aussen, 'garage-nord': WANDBIT.sued, 'bad-nord': WANDBIT.sued, 'heiz-nord': WANDBIT.sued,
+  'heiz-west': WANDBIT.mundBad, 'heiz-sued': WANDBIT.luke, 'tunnel-nord': WANDBIT.luke, 'tunnel-sued': WANDBIT.kerbe, 'bad-kerbe': WANDBIT.kerbe,
+  ...Object.fromEntries(['', '-aussen'].map((s) => [`garage-west${s}`, WANDBIT.mundGarage | WANDBIT.aussen])),
+  ...Object.fromEntries(['west', 'ost', 'nord', 'bad-west', 'bad-ost', 'bad-sued', ...['ost', 'sued'].flatMap((s) => [`garage-${s}`, `garage-${s}-aussen`])].map((n) => [n, WANDBIT.aussen])),
+};
 
 /** So weit vor einer Wand fängt sie an zu verschwinden, sonst führe die Kamera hindurch, solange sie noch da ist. Weniger als die Luft, die sie sonst davor lässt (kameraarm.ts). */
 const WANDNAEHE = ARMLUFT - 0.05;
@@ -690,6 +697,7 @@ export class Freiblick {
     this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(Math.max(fuss.y, imHohlraum(fuss) ? 0 : fuss.y) + 0.06 - o.y, -0.3));
     this.im = schwebt ? [] : davor(o, fuss, dt > 0 ? this.im : []);
     this.raeume(this.im, o, fuss, dt);
+    if (!schwebt) { let weg = 0; for (const k of this.weg.keys()) weg |= WAND_ZU[k.name] ?? 0; auskunft(kamera).weg = weg; }
   }
   /** Blendet aus, was im Weg steht, und blendet wieder ein, was es nicht mehr tut. */
   private raeume(im: readonly Koerper[], kamera: Punkt3, fuss: Punkt3, dt: number): void {

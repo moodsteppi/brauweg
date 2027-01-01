@@ -33,7 +33,7 @@ import { baueKarton } from './karton';
 import { Klapperzeug, wenigerBewegung, type Geklirr } from './klappern';
 import { Krachzeug, type Anschlag } from './krachzeug';
 import { baueMoebel, Kaesten } from './moebelbau';
-import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
+import { auskunft, Blickwechsel, Sichtgruppe, TUERBIT } from './raumblick';
 import { hochplatten } from './riesenmoebel';
 import { Post } from './post';
 import { baueRisse } from './risse';
@@ -164,7 +164,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     const wechsel = new Blickwechsel(), tiefer = o === 'garage' ? GARAGENTIEFE : 0;
     let da = true;
     const teil = new Sichtgruppe((kamera) => {
-      Object.assign(auskunft(kamera), { tief: tief > 0, loch: ecke.loch });
+      Object.assign(auskunft(kamera), { tief: tief > 0, loch: ecke.loch, tueren: (garage.torZu ? 0 : TUERBIT.garage) + bad.offen });
       if (!wechsel.neu(kamera)) return da;
       // Unter den Dielen gibt es vom Haus nichts zu sehen. Die anderen Zimmer blendet freiblick.ts aus; die Garage liegt so tief, dass ihr unterer Rand noch da stünde.
       da = o === 'garten' || (wechsel.raum(o) && !(o === 'garage' && auskunft(kamera).kriecht));
@@ -201,7 +201,9 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   gruppe.add(wildgarten.gruppe);
   const gras = baueGras(guete, sanft);
   const dellen = baueDellen(fein);
-  gruppe.add(risse.netz, gras.netz, dellen.gruppe);
+  // Es wächst nur draußen: Wer von dort nichts sieht, braucht auch keinen Halm.
+  weltteil.inhalt.add(gras.netz);
+  gruppe.add(risse.netz, dellen.gruppe);
   const platten = baueTischglas();
   gruppe.add(platten.netz);
   // Die drei Wege aus dem Wildgarten bauen und bewegen sich selbst.

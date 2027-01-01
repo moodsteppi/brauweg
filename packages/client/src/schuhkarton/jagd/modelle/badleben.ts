@@ -11,6 +11,7 @@ import { Kippfenster } from './kippfenster';
 import { Klostrudel } from './kloausgang';
 import { Lianenleben, type Blattgast } from './lianenleben';
 import { Spiegelglas } from './spiegel';
+import { TUERBIT } from './raumblick';
 import { Wannenleben } from './wannenleben';
 
 export class Badleben {
@@ -35,6 +36,8 @@ export class Badleben {
   *bereiche(): Generator<readonly [Bone, Saeule]> { yield* this.tuer.bereiche(); yield* this.heiztuer.bereiche(); yield* this.wanne.bereiche(); yield* this.strudel.bereiche(); yield* this.liane.bereiche(); yield* this.fenster.bereiche(); }
   *verborgen(tief: number): Generator<Bone> { yield* this.tuer.verborgen(tief); yield* this.heiztuer.verborgen(tief); yield* this.fenster.verborgen(tief); }
   setzeTuer(auf: boolean): void { this.tuer.setze(auf); }
+  /** Welche der beiden Türen nicht ganz zu sind (`TUERBIT`). */
+  get offen(): number { return (this.tuer.zu ? 0 : TUERBIT.bad) + (this.heiztuer.zu ? 0 : TUERBIT.heiz); }
   setzeHeiztuer(auf: boolean): void { this.heiztuer.setze(auf); }
   setzeWanne(w: Wannenstand, zeit: number, leute: readonly (Punkt3 & Partial<Pick<MenschSicht, 'zustand' | 'tempo'>>)[]): void { this.wanne.setze(w, zeit, leute); }
   /** Wer in welchem Blatt der Liane steht und wo man ihn sieht. */

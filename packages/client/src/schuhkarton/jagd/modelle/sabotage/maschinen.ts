@@ -81,7 +81,7 @@ export class Sabotagen {
       // Oben auf der Bank und im Raumschiff liegt der Kreis dort, wo man steht; im Schiff fliegt er mit.
       k.an(nr === MOTOR ? schiffsgelenke(h).boden : y > 0 ? fest : boden, () => k.bei(amBoden(x, y + 0.034, z), () => { k.blatt(kreis(0.62, 16), { farbe: '#efd3e6', muster: 'papier', linie: 1.4, linienfarbe: FARBE.pflaume }); k.bogen(0, 0, 0.48, PINK, 5); }));
       k.an(pfeil, () => k.platte(PFEIL, 0.1, rosa, rosa, papp(FARBE.pflaume, 1)));
-      const maschine = bau[nr]!(a);
+      const maschine = bau[nr]!(a, h);
       if (maschine.netz) this.gruppe.add(maschine.netz);
       return { nr, spiel, maschine, pfeil, bereit: false, t: 0 };
     });

@@ -109,6 +109,8 @@ class Schiebetuer {
   private readonly x: number;
   private readonly halb: number;
   private offen = 0;
+  /** Ganz zu: Dann sieht man nur noch durch das Loch unten. */
+  get zu(): boolean { return this.offen < 0.002 && this.ziel === 0; }
   private ziel = 0;
   private seit = Infinity;
 

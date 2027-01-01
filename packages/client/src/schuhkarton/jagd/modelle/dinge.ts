@@ -289,7 +289,7 @@ const weich = (t: number): number => { const k = klemme(t); return k * k * (3 - 
 const STAUCHEN = 0.1, SPRINGEN = 0.42, STILL = 0.8;
 /** Schockwelle: so schnell läuft sie, so lange und so hoch hüpft, was sie trifft. */
 const WELLE = { tempo: 24, dauer: 0.4, hoch: 0.62 } as const;
-interface Teil { ding: Bone; schatten: Bone; haufen: Bone[]; dreh: number; bild: 'heil' | 'bricht' | 'liegt' | 'fehlt'; raum: Raum | null; x: number; z: number; ruht: boolean; regung: Regung | null; /** So weit und so hoch reicht es samt Schatten, Trümmern und Hopsern. */ weit: number; oben: number; da: boolean; wirft: boolean }
+interface Teil { ding: Bone; schatten: Bone; haufen: Bone[]; dreh: number; bild: 'heil' | 'bricht' | 'liegt' | 'fehlt'; /** `null`: in einer Hand oder in der Luft, also womöglich überall. */ raum: Raum | 'draussen' | null; x: number; z: number; ruht: boolean; regung: Regung | null; /** So weit und so hoch reicht es samt Schatten, Trümmern und Hopsern. */ weit: number; oben: number; da: boolean; wirft: boolean }
 /** Sagt vor jedem Bild, wer schaut. */
 class Kamerafrage extends LOD { frage: (kamera: Camera) => void = () => {}; override update(kamera: Camera): void { this.frage(kamera); } }
 
@@ -302,7 +302,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
     k.an(schatten, () => k.bei(amBoden(0, 0.064, 0), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.35, m.t / 2 + 0.35, FARBE.tinte, 0.5, 0.5)));
     haufen.forEach((b, i) => k.an(b, () => k.stueck(() => TRUEMMER[d.art](k, m, d, z, i))));
     // Rundes liegt jedes Mal anders, Eckiges nur gewendet: Sonst ragte es weiter hinaus, als es vorher stand.
-    return { ding, schatten, haufen, dreh: m.rund ? d.nr * 2.4 : (d.nr % 2) * Math.PI, bild: 'heil', raum: raumBei(d.x, d.z), x: NaN, z: NaN, ruht: false, regung: null, weit: Math.hypot(m.b, m.t) / 2 + 1.8, oben: m.h + WELLE.hoch + 0.2, da: true, wirft: true };
+    return { ding, schatten, haufen, dreh: m.rund ? d.nr * 2.4 : (d.nr % 2) * Math.PI, bild: 'heil', raum: raumBei(d.x, d.z) ?? 'draussen', x: NaN, z: NaN, ruht: false, regung: null, weit: Math.hypot(m.b, m.t) / 2 + 1.8, oben: m.h + WELLE.hoch + 0.2, da: true, wirft: true };
   });
   // Höchstens drei liegen herum, aber welche, weiß vorher niemand.
   const funde = WERKZEUGE.map((art) => {
@@ -320,7 +320,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
   const sortiere = (): void => verstecke([...teile.flatMap((t) => (!t.da || t.bild === 'fehlt' ? [t.ding, t.schatten, ...t.haufen] : t.bild === 'liegt' ? [t.ding] : t.haufen)), ...ohneFund()], fern(), fern());
   sortiere();
   const wechsel = new Blickwechsel(), kugel = new Sphere();
-  const imBild = (t: Teil): boolean => t.raum === null || Number.isNaN(t.x) || (wechsel.blick.intersectsSphere(kugel.set(mass.set(t.x, bodenhoehe(t) + 0.7, t.z), t.weit)) && wechsel.frei(t));
+  const imBild = (t: Teil): boolean => t.raum === null || Number.isNaN(t.x) || (wechsel.blick.intersectsSphere(kugel.set(mass.set(t.x, bodenhoehe(t) + 0.7, t.z), t.weit)) && (t.raum === 'draussen' ? wechsel.garten() : wechsel.frei(t)));
   gruppe.frage = (kamera) => {
     if (!wechsel.neu(kamera)) return;
     let neu = false;
@@ -379,7 +379,7 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
       for (const d of dinge) {
         const seit = Math.max(0, zeit - d.seit), m = DINGMASS[DINGE[d.nr]!.art], t = teile[d.nr]!, bild = d.lage === 'fehlt' ? 'fehlt' : d.lage !== 'kaputt' ? 'heil' : seit < STAUCHEN ? 'bricht' : 'liegt';
         // Was gerade getragen wird, gehört in kein Zimmer.
-        const raum = d.lage === 'gehoben' || d.lage === 'fliegt' ? null : raumBei(d.x, d.z);
+        const raum = d.lage === 'gehoben' || d.lage === 'fliegt' ? null : raumBei(d.x, d.z) ?? 'draussen';
         if (bild !== t.bild || raum !== t.raum || (d.x !== t.x && !t.da)) { t.bild = bild; t.raum = raum; t.ruht = false; t.da = t.wirft = true; neu = true; }
         // Die Post ist noch nicht gekommen.
         if (bild === 'fehlt') continue;

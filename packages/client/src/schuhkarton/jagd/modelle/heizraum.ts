@@ -5,6 +5,8 @@
  * In die Rohrgasse hinter dem Tunnel kommt niemand, und hineinschauen kann nur, wer von oben aufs Haus sieht: das Alien, wer zuschaut und die Karte. Deshalb hängt alles, was darin steht, an der
  * `krone`, und die Menschen zeichnen nichts davon.
  */
+import type { Bone } from 'three';
+
 import { AUSSENWAND, GARAGENTIEFE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, HEIZRAUM, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
@@ -100,7 +102,8 @@ function raum({ heizraum: { k, boden, fest, wand, oben, krone } }: Haus, ecken: 
     // Ein Abfluss im Boden, und eine Pfütze, die nicht recht hineinfindet.
     k.bei(amBoden(29.35, 0.014, 48.5), () => { k.blatt(kreis(0.72, 16).map(([x, y]): P2 => [x * 1.25 + 0.3, y * 0.8 - 0.1]), { farbe: '#7fb6c4', linie: 0.7, linienfarbe: '#4f86a8' }); k.blatt(kreis(0.34, 14), DUNKEL, [], 0.006); for (const x of [-0.18, 0, 0.18]) k.zug([[x, -0.24], [x, 0.24]], '#a7a2b0', 3, 0.012); });
   });
-  k.an(fest, () => kessel(k, ecken));
+  k.an(kesselgelenk(k), () => kessel(k, ecken));
+  k.an(fest, () => kesselrohre(k));
   // Der Sockel ist dunkel gestrichen, mit einer hellen Kante.
   const tuer = [HEIZTUER.von - 0.36, HEIZTUER.bis + 0.36] as const, luke = [TUNNELLUKE.von - 0.2, TUNNELLUKE.bis + 0.2] as const, farbe = papp('#4a7c86', 0), strich = '#f4ead2';
   const seite = (wo: ReturnType<typeof lage>, l: number, frei: readonly (readonly [number, number])[]): void => k.bei(wo, () => {
@@ -122,7 +125,9 @@ function raum({ heizraum: { k, boden, fest, wand, oben, krone } }: Haus, ecken: 
   });
 }
 
-/** Ein kupferner Bauch auf zwei Füßen. Drehrad, Druckuhr und Ventil sitzen davor und sind beweglich, also nicht hier. */
+/** Der Kessel hängt an einem eigenen Gelenk: Steht er unter Druck, bebt er samt Drehrad, Druckuhr und Ventil, die davor sitzen (sabotage/badmaschinen.ts). */
+export const kesselgelenk = (k: Bastler): Bone => k.gelenke.find((b) => b.name === 'kessel') ?? k.gelenk('kessel');
+/** Ein kupferner Bauch auf zwei Füßen. */
 function kessel(k: Bastler, ecken: number): void {
   const { x, y, z0, z1, r } = ROHKESSEL, lang = z1 - z0, n = ecken > 10 ? 18 : 11;
   k.stueck(() => {
@@ -146,8 +151,11 @@ function kessel(k: Bastler, ecken: number): void {
       k.blatt([[-0.13, -0.2], [0.13, -0.2], [0.15, -0.02], [0.05, 0.06], [0.03, 0.21], [-0.06, 0.06], [-0.15, 0.08]], { farbe: '#ffe9ad', licht: [0.9, 1] }, [], 0.02);
     });
   });
+}
+/** Seine Rohre stehen fest: Zur Garage kalt zurück, und unter dem Tunnel hindurch nach hinten. */
+function kesselrohre(k: Bastler): void {
+  const { x, z1, r } = ROHKESSEL;
   k.stueck(() => {
-    // Zur Garage kalt zurück, und unter dem Tunnel hindurch nach hinten.
     k.schlauch([[x + r - 0.1, 0.6, 50.4], [H.x1 + 0.02, 0.6, 50.4]], 0.12, 7, BLAU);
     k.schlauch([[x - 0.45, 0.7, z1 - 0.2], [HIN + 0.1, 0.56, z1 + 0.3], [HIN, 0.5, z1 + 0.5], [HIN, 0.5, H.z1 + 0.02]], 0.1, 7, ROT);
     k.schlauch([[x - 0.55, 0.42, z1 - 0.4], [ZURUECK + 0.06, 0.34, z1 + 0.2], [ZURUECK, 0.3, z1 + 0.45], [ZURUECK, 0.3, H.z1 + 0.02]], 0.09, 6, BLAU);

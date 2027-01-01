@@ -266,7 +266,7 @@ const HAUCH = { klappe: 0.09, kante: 0.5, rahmen: 0.34 } as const;
 /** Rahmen und Klappen als ein einziges Netz, für das Alien. Die Ecken der Klappen werden neu gerechnet, wenn sie sich bewegen. */
 class Dachglas {
   readonly netz: Mesh;
-  readonly stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide });
+  readonly stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   private readonly form = new BufferGeometry();
   private readonly beweglich: { nr: number; s: -1 | 1; u: number; z: number }[] = [];
   private winkel = NaN;

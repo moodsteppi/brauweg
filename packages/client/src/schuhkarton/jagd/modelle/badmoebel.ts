@@ -2,6 +2,8 @@
  * Was im Bad außer der Wanne steht: Waschtisch mit allem fürs Zähneputzen, Heizung, Klo mit Tritthocker, Teppich und drei Topfpflanzen. Jede Platte und jede Rippe
  * steht genau da, wo man im Kern dagegenläuft (badmoebel.ts dort). Was sich rührt, steht in badleben.ts, das Spiegelbild in spiegel.ts.
  */
+import type { Bone } from 'three';
+
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { HEIZTUCH, HEIZUNG, KLO, LADEN, SPIEGEL, TEPPICH, TOEPFE, TRITTE, WASCHBECKEN, WASCHTISCH, ZAHNBUERSTE, ZAHNGLAS, ZAHNPASTA, ZAHNSEIDE } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 
@@ -142,9 +144,11 @@ function wandzeug({ k, oben }: Abteil): void {
 
 // ---------------------------------------------------------------- Heizung
 
-function heizung({ k, fest, boden }: Abteil): void {
+/** Klopft es in den Rohren, ruckt der ganze Heizkörper samt Handtuch zur Seite (sabotage/badmaschinen.ts). */
+export const heizkoerpergelenk = (k: Bastler): Bone => k.gelenke.find((b) => b.name === 'heizkoerper') ?? k.gelenk('heizkoerper');
+function heizung({ k, boden }: Abteil): void {
   const { x0, x1, z0, rippe, spalt, rippen, hoch } = HEIZUNG, tief = x1 - x0, m = (x0 + x1) / 2, lack: Anstrich = { farbe: '#f6e3c8', muster: 'stift', linie: 1.4 }, ende = z0 + (rippen - 1) * (rippe + spalt) + rippe;
-  k.an(fest, () => {
+  k.an(heizkoerpergelenk(k), () => {
     k.stueck(() => {
       // Jede Rippe ist unten wie oben rund und in der Mitte ausgespart: So sieht man auch, dass dahinter noch eine kommt.
       const form = rundeck(tief, hoch - 0.02, 0.45, 4).map(([x, y]): P2 => [x, y + hoch / 2]), rille = rundeck(0.34, hoch - 1.7, 0.16, 3).map(([x, y]): P2 => [x - 0.28, y + hoch / 2]);

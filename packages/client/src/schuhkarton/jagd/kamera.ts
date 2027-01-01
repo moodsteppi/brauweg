@@ -14,13 +14,14 @@
  */
 import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche, RAUMSCHIFF, RUTSCHBAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { aufsGelaende, AUSSENWAND, GARAGE, GARAGENTIEFE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { aufsGelaende, AUSSENWAND, GARAGE, GARAGENTIEFE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN, gruenBei, type Gruen } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import type { DingStand, Durchgang, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { imBaum, WILDGARTEN, WILDHECKE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { ALIEN, FLITZER, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { bodenhoehe, insBild, tiefe, TUNNELKNICK, tunneltiefe } from './ebene';
+import { KAEMPFER } from './modelle/gangbogen';
 import { freierArm, GANGDECKE } from './kameraarm';
 import { augenhoehe, hierHaelt, nimmtStadt, sacht, STADTKAMERA, zurOeffnung } from './stadtblick';
 import { KARTONSCHNITT } from './modelle/karton';
@@ -153,6 +154,20 @@ type Gang = Pick<Gruen, 'x' | 'z' | 'b' | 't'>;
 const SPINNENTUNNEL: Gang = { x: (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2, b: VERBINDUNG.x1 - VERBINDUNG.x0, t: VERBINDUNG.z1 - VERBINDUNG.z0 };
 /** So schräg (Bogenmaß) fällt er hinter seinem Knick. Dort schaut sie mit hinab oder hinauf, sonst stieße sie an seine Decke und käme oben hinaus. */
 const TUNNELRAMPE = Math.atan2(tunneltiefe(VERBINDUNG.x1), VERBINDUNG.x1 - TUNNELKNICK);
+/** So weit bleibt sie von seinem Gewölbe weg. Näher daran ragte eine Ecke des Bildes hindurch, und man sähe hinter die Ziegel. */
+const BOGENLUFT = 0.3;
+/** Ein halber Kreis über `KAEMPFER`, um `BOGENLUFT` kleiner als der aus Ziegeln: 1 am Rand, darunter drinnen. */
+const imBogen = (quer: number, hoch: number, halb: number): number => Math.hypot(quer / (halb - BOGENLUFT), Math.max(0, hoch - KAEMPFER) / (VERBINDUNG.hoch - KAEMPFER - BOGENLUFT));
+/** Dieselbe Stelle, im Spinnentunnel aber nicht in einer seiner runden Ecken: Der Kern kennt ihn nur eckig. `ort` ist in Bildhöhen. */
+export function unterBogen(ort: Punkt3): Punkt3 {
+  const { x, z } = SPINNENTUNNEL, halb = SPINNENTUNNEL.t / 2, quer = ort.z - z, hoch = ort.y + tunneltiefe(ort.x);
+  if (hoch < 0 || hoch > VERBINDUNG.hoch || Math.abs(ort.x - x) > SPINNENTUNNEL.b / 2 + 0.5 || quer > halb || ort.z < HEIZRAUM.z1 - 0.5) return ort;
+  const luke = ort.x - (TUNNELLUKE.von + TUNNELLUKE.bis) / 2, weit = (TUNNELLUKE.bis - TUNNELLUKE.von) / 2, durch = quer < 0 && Math.abs(luke) < weit, drin = imBogen(quer, hoch, halb), quert = durch ? imBogen(luke, hoch, weit) : Infinity;
+  if (Math.min(drin, quert) <= 1 || (quer < -halb && !durch)) return ort;
+  // Wo sich beide kreuzen, reicht es, unter einem davon zu sein. Davor und dahinter fängt es sanft an, sonst ruckte sie in der Öffnung.
+  const inLuke = quert < drin, ganz = klemme((inLuke ? ort.z - HEIZRAUM.z1 + 0.5 : SPINNENTUNNEL.b / 2 + 0.5 - Math.abs(ort.x - x)) / 0.5, 0, 1), m = 1 + (1 / Math.min(drin, quert) - 1) * ganz;
+  return { x: inLuke ? ort.x + luke * (m - 1) : ort.x, y: hoch > KAEMPFER ? ort.y - (hoch - KAEMPFER) * (1 - m) : ort.y, z: inLuke ? ort.z : z + quer * m };
+}
 const HECKENGAENGE: readonly Gang[] = [...GRUEN.filter((g) => g.art === 'heckengang'), SPINNENTUNNEL];
 /** In hohem Gras und im Busch: So viel vom Abstand bleibt. */
 const IM_GRUENEN = { abstand: 0.82, rate: 3 } as const;
@@ -336,12 +351,14 @@ export class Menschkamera {
     this.arm = this.arm === null || !b ? soweit : naehere(this.arm, soweit, soweit < this.arm ? HERAN.hinein : HERAN.hinaus, dt);
     let neigung = steil(this.arm), ort = bei(this.arm, neigung), wohin = gier;
     // In Tropfstadt hält sie, was dort steht. Rückt es sie zur Seite, schaut sie um so viel anders, dass die Figur an ihrer Stelle im Bild bleibt.
+    const winkelZu = (p: Punkt3): readonly [number, number] => [Math.atan2(auge.x - p.x, auge.z - p.z), Math.atan2(p.y - auge.y, Math.hypot(p.x - auge.x, p.z - auge.z))];
+    if (this.heckt > 0) { const war = winkelZu(ort); ort = unterBogen(ort); const ist = winkelZu(ort); wohin = kurz(gier + kurz(ist[0] - war[0])); neigung += ist[1] - war[1]; }
     if (imStadt || this.unterm || this.hockt > 0 || this.holtNach) {
-      const war = ort, zu = (p: Punkt3): readonly [number, number] => [Math.atan2(auge.x - p.x, auge.z - p.z), Math.atan2(p.y - auge.y, Math.hypot(p.x - auge.x, p.z - auge.z))];
+      const war = ort;
       if (imStadt) ort = hierHaelt(ort, auge);
       if (this.neben && b) { const d = sacht(this.neben, { x: ort.x - f.x, y: ort.y - f.y, z: ort.z - f.z }, dt); ort = { x: f.x + d.x, y: f.y + d.y, z: f.z + d.z }; const h = imStadt ? hierHaelt(ort, auge) : ort; if (Math.hypot(h.x - ort.x, h.y - ort.y, h.z - ort.z) < STADTKAMERA.eilt * dt) ort = h; }
-      const [g0, n0] = zu(war), [g1, n1] = zu(ort);
-      wohin = kurz(gier + kurz(g1 - g0)); neigung += n1 - n0;
+      const [g0, n0] = winkelZu(war), [g1, n1] = winkelZu(ort);
+      wohin = kurz(wohin + kurz(g1 - g0)); neigung += n1 - n0;
       this.unterm = imStadt ? ort : null; this.holtNach = !imStadt && b !== null && Math.hypot(ort.x - war.x, ort.y - war.y, ort.z - war.z) > 0.01;
     }
     this.neben = { x: ort.x - f.x, y: ort.y - f.y, z: ort.z - f.z };
