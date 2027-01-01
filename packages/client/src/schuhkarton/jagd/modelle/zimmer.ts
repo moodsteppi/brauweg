@@ -558,7 +558,7 @@ function katze(h: Haus): void {
     k.blatt([[0, 2.22], [0.12, 2.36], [-0.12, 2.36]], { farbe: FARBE.terrakotta }, [], 0.012);
     for (const a of [-0.2, 0, 0.2]) k.zug([[a, 3.16], [a, 2.94]], FARBE.tinte, 2, 0.012); });
   }));
-  k.an(boden, () => liegt(k, x + 1.5, z + 0.9, 0, kreis(0.85, 16), papp(FARBE.terrakotta, 1.5), () => { k.blatt(kreis(0.62, 14), { farbe: '#7d3529', linie: 1.2 }, [], 0.008); k.blatt(mal(FISCH, 0.72), { farbe: '#9fc3cf', linie: 1.1 }, [], 0.016); }, 0.16));
+  k.an(boden, () => liegt(k, x - 2.3, z + 0.2, 0, kreis(0.85, 16), papp(FARBE.terrakotta, 1.5), () => { k.blatt(kreis(0.62, 14), { farbe: '#7d3529', linie: 1.2 }, [], 0.008); k.blatt(mal(FISCH, 0.72), { farbe: '#9fc3cf', linie: 1.1 }, [], 0.016); }, 0.16));
 }
 
 function tellerUndBuecher(h: Haus): void {
