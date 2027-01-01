@@ -6,9 +6,9 @@
  */
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMaterial } from 'three';
 
-import { AQUARIUM, WELTBECKEN } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { AQUARIUM, WELTBECKEN, type Welt } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
-import { BLASENQUELLEN, becken, DECKELTIEF, GLASTIEF, innen, KUGEL, LAMPEN, LUFT, MOOSKUGELN, WANNE, WASSER } from './mass';
+import { BLASENQUELLEN, becken, DECKELTIEF, GLASTIEF, imStand, innen, LAMPEN, LUFT, MOOSKUGELN, WANNE, WASSER } from './mass';
 
 const ART = { glas: 0, wasser: 1, spiegel: 2, blase: 3, nebel: 4, kegel: 5, kugel: 6, strahl: 7, funke: 8 } as const;
 
@@ -96,7 +96,9 @@ type Drei = readonly [number, number, number];
 type Zwei = readonly [number, number];
 function netz(fein: boolean): BufferGeometry {
   const ort: number[] = [], normale: number[] = [], art: number[] = [], feld: number[] = [], mass: number[] = [], ziel: number[] = [], ton: number[] = [], index: number[] = [], f = new Color();
-  const ecke = (p: Drei, n: Drei, a: number, u: Zwei, m: Zwei, z: Drei, farbe: string): number => { f.set(farbe); ort.push(...p); normale.push(...n); art.push(a); feld.push(...u); mass.push(...m); ziel.push(...z); ton.push(f.r, f.g, f.b); return ort.length / 3 - 1; };
+  /** Was zu einer der drei Welten gehört, ist groß gezeichnet und kommt hier auf ihren Tisch. */
+  let steht: Welt | null = null;
+  const ecke = (p: Drei, n: Drei, a: number, u: Zwei, m: Zwei, z: Drei, farbe: string): number => { f.set(farbe); ort.push(...(steht ? imStand(steht, p) : p)); normale.push(...n); art.push(a); feld.push(...u); mass.push(...m); ziel.push(...z); ton.push(f.r, f.g, f.b); return ort.length / 3 - 1; };
   const viereck = (a: number, p: readonly [Drei, Drei, Drei, Drei], n: Drei, u: readonly [Zwei, Zwei, Zwei, Zwei], m: Zwei, farbe: string, z: Drei = [0, 0, 0]): void => { const i = p.map((q, j) => ecke(q, n, a, u[j]!, m, z, farbe)); index.push(i[0]!, i[1]!, i[2]!, i[0]!, i[2]!, i[3]!); };
   const RUNDUM: readonly [Zwei, Zwei, Zwei, Zwei] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   const punkt = (a: number, p: Drei, m: Zwei, z: Drei, farbe: string): void => viereck(a, [p, p, p, p], [0, 0, 1], RUNDUM, m, farbe, z);
@@ -113,18 +115,24 @@ function netz(fein: boolean): BufferGeometry {
   liegt(ART.spiegel, A.x0 + 0.08, A.x1 - 0.08, WASSER, A.z0 + 0.1, A.z1 - 0.08, '#ffffff');
   // In der Kristallhöhle und im Pilzwald schwebt Glitzern, über dem Moos liegt Nebel.
   const P = innen(becken('pilzwald')), K = innen(becken('kristalle'));
-  for (let i = 0; i < (fein ? 9 : 4); i++) punkt(ART.funke, [K.x0 + 0.3 + ((i * 0.83) % 1.5), 1.2 + ((i * 0.47) % 1.2), K.z0 + 0.3 + ((i * 1.31) % 3.1)], [0.06, i * 2.3], [0.15, 0.2, 0.25], i % 2 ? '#8ff2ea' : '#f5b0ea');
-  for (let i = 0; i < (fein ? 14 : 6); i++) punkt(ART.funke, [P.x0 + 0.25 + ((i * 0.91) % 1.6), 1.1 + ((i * 0.73) % 2.5), P.z0 + 0.3 + ((i * 1.67) % 4.6)], [0.085, i * 1.9], [0.25, 0.35, 0.4], i % 3 ? '#e4ff9a' : '#9bffe0');
+  steht = 'kristalle';
+  for (let i = 0; i < (fein ? 9 : 4); i++) punkt(ART.funke, [K.x0 + 0.3 + ((i * 0.83) % 1.5), 1.2 + ((i * 0.47) % 1.2), K.z0 + 0.3 + ((i * 1.31) % 3.1)], [0.05, i * 2.3], [0.1, 0.12, 0.14], i % 2 ? '#8ff2ea' : '#f5b0ea');
+  steht = 'pilzwald';
+  for (let i = 0; i < (fein ? 14 : 6); i++) punkt(ART.funke, [P.x0 + 0.25 + ((i * 0.91) % 1.6), 1.1 + ((i * 0.73) % 2.5), P.z0 + 0.3 + ((i * 1.67) % 4.6)], [0.06, i * 1.9], [0.15, 0.2, 0.22], i % 3 ? '#e4ff9a' : '#9bffe0');
   for (const y of fein ? [0.98, 1.25, 1.6] : [1.1]) liegt(ART.nebel, P.x0 - 0.05, P.x1, y, P.z0 - 0.05, P.z1 + 0.05, '#dff3ea');
   // Was aus den Düsen kommt, fällt langsam auf den Deckel. Das Maß 2 heißt: Für das Alien ist es mit den Düsen weg.
-  if (fein) for (const z of [58.9, 61.3]) viereck(ART.nebel, [[62.9, 5.65, z - 0.35], [63.6, 5.65, z + 0.35], [63.5, 4.3, z + 0.8], [62.2, 4.3, z - 0.8]], [0, 0, 1], RUNDUM, [2, 1], '#f0fbf6');
+  if (fein) for (const z of [58.9, 61.3]) viereck(ART.nebel, [[62.9, 5.2, z - 0.35], [63.6, 5.2, z + 0.35], [63.5, 4.3, z + 0.8], [62.2, 4.3, z - 0.8]], [0, 0, 1], RUNDUM, [2, 1], '#f0fbf6');
+  steht = null;
   for (const [i, l] of LAMPEN.entries()) for (let j = 0, n = fein ? 3 : 2; j < n; j++) { const a = (j / n) * Math.PI + 0.3, c = Math.cos(a), s = Math.sin(a), o = 0.5; viereck(ART.kegel, [[l.x - c * o, l.y + 0.02, l.z - s * o], [l.x + c * o, l.y + 0.02, l.z + s * o], [l.x + c * l.weit, l.bis + 0.03, l.z + s * l.weit], [l.x - c * l.weit, l.bis + 0.03, l.z - s * l.weit]], [-s, 0, c], [[-1, 0], [1, 0], [1, 1], [-1, 1]], [1, i], l.farbe); }
 
-  for (const q of WELTBECKEN) {
-    const farbe = { duenen: '#ffe2b0', kristalle: '#cbbcff', pilzwald: '#b6f0cf' }[q.welt], x = q.x0 + e, x1 = q.x1 - LUFT, z0 = q.z0 + e, z1 = q.z1 - e;
+  for (const { welt } of WELTBECKEN) {
+    const q = becken(welt);
+    steht = welt;
+    const farbe = { duenen: '#ffe2b0', kristalle: '#cbbcff', pilzwald: '#b6f0cf' }[welt], x = q.x0 + e, x1 = q.x1 - LUFT, z0 = q.z0 + e, z1 = q.z1 - e;
     scheibe(ART.glas, x, z0, x1, z0, q.hoehe - 0.1, farbe); scheibe(ART.glas, x, z1, x1, z1, q.hoehe - 0.1, farbe); scheibe(ART.glas, x, z1, x, z0, q.hoehe - 0.1, farbe);
     deckel(q, farbe);
   }
+  steht = null;
   scheibe(ART.wasser, A.x0 + e, A.z0 + e, A.x0 + e, A.z1 - LUFT, A.hoehe - 0.1, '#bfeaf5'); scheibe(ART.wasser, A.x1 - e, A.z1 - LUFT, A.x1 - e, A.z0 + e, A.hoehe - 0.1, '#bfeaf5'); scheibe(ART.wasser, A.x1 - e, A.z0 + e, A.x0 + e, A.z0 + e, A.hoehe - 0.1, '#bfeaf5');
   deckel(A, '#bfeaf5');
   /** Eine Glaskugel. `oben`: Sie hängt an der Decke, und das Alien sieht sie nicht. */
@@ -134,8 +142,6 @@ function netz(fein: boolean): BufferGeometry {
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const [a, b, c, d] = [nr[j]![i]!, nr[j]![i + 1]!, nr[j + 1]![i + 1]!, nr[j + 1]![i]!]; index.push(a, c, b, a, d, c); }
   };
   for (const { x, y, z, r } of MOOSKUGELN) kugel(x, y, z, r, '#c9f2e4', true, 0.08, fein ? 11 : 9);
-  for (let i = 0; i < (fein ? 8 : 3); i++) { const a = i * 2.4, r = 0.3 + 0.1 * (i % 6); punkt(ART.blase, [KUGEL.x + Math.cos(a) * r, KUGEL.y - 0.85, KUGEL.z + Math.sin(a) * r], [0.022 + 0.012 * (i % 3), 0], [1.6, i * 0.137, 0.11], '#ffffff'); }
-  kugel(KUGEL.x, KUGEL.y, KUGEL.z, KUGEL.r, '#6f9cf0', false, 0.16, fein ? 22 : 16);
 
   const g = new BufferGeometry();
   for (const [name, werte, je] of [['position', ort, 3], ['normal', normale, 3], ['aArt', art, 1], ['aFeld', feld, 2], ['aMass', mass, 2], ['aZiel', ziel, 3], ['aTon', ton, 3]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(werte), je));

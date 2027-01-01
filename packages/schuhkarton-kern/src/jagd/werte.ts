@@ -444,6 +444,8 @@ export const TERRARIUMWERTE = {
 export const KREATUR = {
   /** Vom offenen Deckel über den Felsen bis vor die große Klappe. So lange hört sie niemand. */
   raus: 4.8,
+  /** Dann sitzt sie so lange davor auf dem Tisch. Das reicht, um aus der Höhle zu ihr zu laufen und aufzusteigen. */
+  wartet: 8,
   /** Schneller als ein Mensch, langsamer als die Hand. Kommt die ihr so nah (`erschrickt`), rennt sie `sprintet` lang; danach ist sie so lange außer Atem (`schnauft`). */
   trippelt: 5.2, rennt: 8.8, keucht: 3.6,
   erschrickt: 4.6, sprintet: 1.1, schnauft: 1.5,

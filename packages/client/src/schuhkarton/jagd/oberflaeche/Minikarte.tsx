@@ -19,7 +19,7 @@ import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarto
 import { imRohr, ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { ebeneX } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
-import { AQUARIUM, QUALLENKUGEL, TERRARIENRAUM, TERRARIENTUER, WELTBECKEN, type Welt } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { AQUARIUM, TERRARIENRAUM, TERRARIENTUER, WELTBECKEN, type Welt } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { NETZ } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { imWildgarten } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
@@ -111,7 +111,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
 const BODEN = [['#ecd3ad', 0, 1], ['#f0ece0', 1, 1], ['#b9d3d6', 0, 0], ['#e2dccb', 1, 0]] as const;
 const Kasten = ({ r }: { r: Rechteck }): ReactNode => <rect x={r.x - r.b / 2} y={r.z - r.t / 2} width={r.b} height={r.t} />;
 /** Nur was groß genug ist, um sich daran zurechtzufinden. */
-const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11 && m.art !== 'terrarium' && m.art !== 'becken' && m.art !== 'aquarium'), ...HOCHPLATTEN.filter((p) => p.dicke < 1)];
+const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11 && m.art !== 'terrarium' && m.art !== 'becken'), ...HOCHPLATTEN.filter((p) => p.dicke < 1)];
 
 /** Der Kleiderschrank ist innen ein Labyrinth: Seine Wände sind auf der Karte so dick, dass man die Gänge auch auf der kleinen erkennt. */
 const SCHRANKPLAN = MOEBEL.filter((m) => imSchrank(m)).map((m) => ({ ...m, b: Math.max(m.b, 0.45), t: Math.max(m.t, 0.45) }));
@@ -161,7 +161,6 @@ const Terrarienplan = (): ReactNode => {
       <rect x={r.x0} y={r.z0} width={r.x1 - r.x0} height={r.z1 - r.z0} fill="#d6e4cf" strokeWidth="1.4" />
       <rect x={a.x0} y={a.z0} width={a.x1 - a.x0} height={a.z1 - a.z0} fill="#5fb4d6" />
       {WELTBECKEN.map((b) => <rect key={b.welt} x={b.x0} y={b.z0} width={b.x1 - b.x0} height={b.z1 - b.z0} fill={WELTFARBE[b.welt]} />)}
-      <circle cx={QUALLENKUGEL.x} cy={QUALLENKUGEL.z} r={QUALLENKUGEL.r} fill="#a9e2e6" />
       <rect x={t.von} y={t.bei - 0.9} width={t.bis - t.von} height={r.z0 - t.bei + 1.8} fill="#d6e4cf" stroke="none" />
       <path d={`M${t.von} ${t.bei - 0.7}V${r.z0 + 0.7}M${t.bis} ${t.bei - 0.7}V${r.z0 + 0.7}`} strokeWidth="0.9" />
     </g>

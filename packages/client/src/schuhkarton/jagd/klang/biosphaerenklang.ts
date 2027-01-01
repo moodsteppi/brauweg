@@ -4,9 +4,9 @@
  *
  * Dazu der Raum mit den Terrarien an der Küche: Wer darin steht, hört das Aquarium blubbern und die Quallenkugel glucksen. Durch die Mauer dringt davon nichts.
  */
-import { GLASHAUS, TUEMPEL, WASSERFALL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { GLASHAUS, TUEMPEL, VERSATZ, WASSERFALL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { imTerrarienraum } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { AQUARIUM, QUALLENKUGEL } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Klangmelder } from '../klang';
@@ -34,15 +34,15 @@ export class Biosphaerenklang {
     const schlag = (takt: number, versatz = 0): number | null => { const n = Math.floor((zeit - versatz) / takt); return n > Math.floor((war - versatz) / takt) ? n : null; };
     if (ohr.y > -0.5 && imTerrarienraum(ohr)) {
       const p = schlag(PERLEN.takt), g = schlag(GLUCKSEN.takt);
-      if (p !== null) this.klinge('schritt_wasser', { x: AQUARIUM.x0 + (AQUARIUM.x1 - AQUARIUM.x0) * wert(p), y: 1, z: AQUARIUM.z0 }, PERLEN.laut * (0.5 + wert(p + 0.5)), PERLEN.hoch * (0.85 + 0.3 * wert(p + 0.2)));
-      if (g !== null) this.klinge('schritt_wasser', { x: QUALLENKUGEL.x, y: 2, z: QUALLENKUGEL.z }, GLUCKSEN.laut, GLUCKSEN.hoch * (0.9 + 0.2 * wert(g)));
+      if (p !== null) this.klinge('schritt_wasser', { x: BECKEN.x0 + (BECKEN.x1 - BECKEN.x0) * wert(p), y: 1, z: BECKEN.z0 }, PERLEN.laut * (0.5 + wert(p + 0.5)), PERLEN.hoch * (0.85 + 0.3 * wert(p + 0.2)));
+      if (g !== null) this.klinge('schritt_wasser', { x: BECKEN.x0 + 4, y: 6, z: BECKEN.z0 }, GLUCKSEN.laut, GLUCKSEN.hoch * (0.9 + 0.2 * wert(g)));
       // Kein Abbruch: Das große Glashaus steht in diesem Raum und ist daneben auch zu hören.
     }
     const { x0, x1, z0, z1 } = GLASHAUS, weg = Math.hypot(Math.max(x0 - ohr.x, 0, ohr.x - x1), Math.max(z0 - ohr.z, 0, ohr.z - z1)), nah = ohr.y < -0.5 ? 0 : Math.max(0, 1 - weg / REICHT);
     if (nah <= 0) return;
     const f = schlag(FALL.takt), t = schlag(TROPFEN.takt, TROPFEN.takt * TROPFEN.trifft), r = schlag(FARN.takt);
-    if (f !== null) this.klinge('schritt_wasser', { x: WASSERFALL.x, y: 0.3, z: TUEMPEL.z - 0.4 }, nah * FALL.laut * (0.6 + 0.8 * wert(f)), FALL.hoch * (0.85 + 0.4 * wert(f + 0.5)));
-    if (t !== null) this.klinge('schritt_wasser', { ...TROPFSTELLE, y: 0.1 }, nah * TROPF.laut, TROPF.hoch * (0.95 + 0.1 * wert(t)));
-    if (r !== null) this.klinge('versteck_laub', { x: x0 + 1 + 8 * wert(r), y: 1, z: z1 - 1.3 }, nah * FARN.laut * (0.5 + wert(r + 0.3)), FARN.hoch * (0.9 + 0.3 * wert(r + 0.7)));
+    if (f !== null) this.klinge('schritt_wasser', { x: WASSERFALL.x, y: VERSATZ.y + 0.3, z: TUEMPEL.z - 0.4 }, nah * FALL.laut * (0.6 + 0.8 * wert(f)), FALL.hoch * (0.85 + 0.4 * wert(f + 0.5)));
+    if (t !== null) this.klinge('schritt_wasser', { ...TROPFSTELLE, y: VERSATZ.y + 0.1 }, nah * TROPF.laut, TROPF.hoch * (0.95 + 0.1 * wert(t)));
+    if (r !== null) this.klinge('versteck_laub', { x: x0 + 1 + 8 * wert(r), y: VERSATZ.y + 1, z: z1 - 1.3 }, nah * FARN.laut * (0.5 + wert(r + 0.3)), FARN.hoch * (0.9 + 0.3 * wert(r + 0.7)));
   }
 }

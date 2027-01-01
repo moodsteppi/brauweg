@@ -7,7 +7,7 @@ import { AUTOTOR } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AUSSENWAENDE, GARTENTORE, GRUND, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { EIMER } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { QUALLENKUGEL } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
@@ -41,7 +41,7 @@ const DINGE: readonly Kartending[] = [
   { id: 'dach', sorte: 'dach', x: DACHPULT.x - 1, z: DACHPULT.z - 2.4 },
   { id: 'terrarium', sorte: 'terrarium', x: TERRARIUM.x, z: TERRARIUM.z },
   // Der Raum zwischen Küche und Spinnentunnel. Sein Zeichen steht auf der Kugel mit den Quallen: Die ist von überall darin zu sehen.
-  { id: 'terrarienraum', sorte: 'terrarienraum', x: QUALLENKUGEL.x, z: QUALLENKUGEL.z },
+  { id: 'terrarienraum', sorte: 'terrarienraum', x: PLANETARIUM.x, z: PLANETARIUM.z },
   ...GARTENTORE.map((tor): Kartending => ({ id: `tor-${tor.nr}`, sorte: 'tor', ...tormitte(tor) })),
   { id: `tor-${AUTOTOR.nr}`, sorte: 'tor', art: 'auto', ...tormitte(AUTOTOR) },
   ...LOECHER.map((l, i): Kartending => ({ id: `tunnel-${i}`, sorte: 'tunnel', art: NETZE[l.netz]!, x: l.x, z: l.z })),

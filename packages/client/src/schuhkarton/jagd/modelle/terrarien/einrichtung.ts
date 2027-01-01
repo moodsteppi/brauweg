@@ -1,14 +1,14 @@
 /**
- * Alles Übrige im Terrarienraum: das Gestell der Quallenkugel, der Futtertisch, was an den Wänden hängt und von der Decke. Auf dem Boden liegt nur Flaches: Durch den Raum laufen alle, auch
+ * Alles Übrige im Terrarienraum: der Futtertisch, was an den Wänden hängt und von der Decke. Auf dem Boden liegt nur Flaches: Durch den Raum laufen alle, auch
  * die Kreatur. Was höher hängt, hängt über Kopfhöhe; am Futtertisch liegt vorn nur Papier und Besteck, alles Hohe steht hinten an der Kante.
  */
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { FUTTERTISCH, QUALLENKUGEL, TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { FUTTERTISCH, TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kasten, kreis, rundeck, type Haus, type Zufall } from '../formen';
 import { bueschel, fladen, GLIMMT, LEUCHTET, nachNorden, nachWesten, papp, R, type P3 } from './bauteile';
-import { KUGEL, LAMPEN, MOOSKUGELN } from './mass';
+import { LAMPEN, MOOSKUGELN } from './mass';
 
 const T = TERRARIENRAUM, DUNKEL: Anstrich = { farbe: '#3a3550', muster: 'stift', linie: 1.3 }, HOLZ: Anstrich = { farbe: '#8a5f48', muster: 'tischholz', linie: 1.5, gross: 1.4 };
 const messing = (): Anstrich => papp('#d9a548', 1.3);
@@ -16,7 +16,6 @@ const messing = (): Anstrich => papp('#d9a548', 1.3);
 const nachOsten = (x: number, y: number, z: number): ReturnType<typeof lage> => lage(x, y, z, R), nachSueden = (x: number, y: number, z: number): ReturnType<typeof lage> => lage(x, y, z);
 
 export function baueEinrichtung(h: Haus, w: Zufall, fein: boolean): void {
-  quallensockel(h, w, fein);
   futtertisch(h, w, fein);
   lampen(h, w, fein);
   mooskugeln(h, w, fein);
@@ -28,21 +27,7 @@ export function baueEinrichtung(h: Haus, w: Zufall, fein: boolean): void {
   boden(h, w, fein);
 }
 
-// ---------------------------------------------------------------- Kugel und Tisch
-
-/** Ein Gestell wie um einen Globus. Sein Deckel ist so breit wie das Hindernis und liegt genau auf dessen Höhe. */
-function quallensockel(h: Haus, _w: Zufall, fein: boolean): void {
-  const { k, fest } = h.terrarien, { r, hoehe } = QUALLENKUGEL, n = fein ? 16 : 12, unten = KUGEL.y - KUGEL.r;
-  k.an(fest, () => k.bei(lage(KUGEL.x, 0, KUGEL.z), () => k.stueck(() => {
-    k.drehkoerper([[r - 0.06, 0], [r - 0.02, 0.1], [r - 0.16, 0.2], [0.74, 0.28], [0.6, 0.5], [0.72, 0.74], [0.95, unten + 0.1], [0.88, unten + 0.14], [0.55, unten + 0.04], [0, unten - 0.02]], n, papp('#5d4a86', 1.5), 0.8);
-    k.drehkoerper([[0.615, 0.44], [0.67, 0.5], [0.625, 0.56]], n, messing(), -1);
-    // Zwei Knöpfe und ein Lämpchen: Von unten wird das Wasser angestrahlt.
-    for (const [w, f, l] of [[2.2, '#ff8fc8', true], [2.55, '#7df0e0', true], [5.3, '#ffd27a', true]] as const) k.bei(lage(Math.sin(w) * 0.99, 0.24, Math.cos(w) * 0.99, w, -0.9), () => { k.kugel(0.07, 7, papp(f, 1.2, l ? LEUCHTET : undefined), 0.05); });
-    for (let i = 0; i < 4; i++) { const a = i * R + 0.5, bogen: P3[] = Array.from({ length: fein ? 8 : 5 }, (_, j, l = fein ? 7 : 4): P3 => { const t = -0.98 + (j / l) * 1.86, g = KUGEL.r + 0.055; return [Math.cos(a) * Math.cos(t) * g, KUGEL.y + Math.sin(t) * g, Math.sin(a) * Math.cos(t) * g]; }); k.schlauch(bogen, 0.045, 6, messing()); }
-    k.bei(lage(0, hoehe - 0.15, 0), () => k.drehkoerper([[0, 0], [r - 0.06, 0], [r - 0.02, 0.05], [r - 0.02, 0.11], [r - 0.06, 0.15], [0, 0.15]], n, messing(), 0.8));
-    k.bei(amBoden(0, hoehe + 0.01, 0), () => { k.blatt(kreis(r - 0.3, n), { farbe: '#5d4a86', muster: 'stift', linie: 1.2 }); });
-  })));
-}
+// ---------------------------------------------------------------- Futtertisch
 
 function dose(k: Bastler, x: number, z: number, r: number, hoch: number, farbe: string, band: string, dreh: number, n: number, zeichen: 0 | 1 | 2): void {
   k.bei(lage(x, 0, z, dreh), () => {
@@ -121,7 +106,7 @@ function ostwand(h: Haus, _w: Zufall, fein: boolean): void {
   const { k, wand } = h.terrarien, x = T.x1 - 0.005;
   k.an(wand, () => {
     // Das Thermometer, mannshoch, neben der Ecke. Rot bis weit über der Mitte: So mögen sie es hier.
-    k.bei(nachWesten(x, 2.1, 48.35), () => {
+    k.bei(nachWesten(x, 3.7, 48.35), () => {
       k.blatt(rundeck(0.95, 3.4, 0.4, 4).map(([a, b]): P2 => [a, b + 1.7]), { farbe: '#fff3d6', muster: 'papier', linie: 1.5 }, [], 0.03);
       k.blatt(kreis(0.24, 14).map(([a, b]): P2 => [a, b + 0.42]), { farbe: '#e0503f', linie: 1.3, licht: GLIMMT }, [], 0.04);
       k.blatt([[-0.1, 0.55], [0.1, 0.55], [0.1, 3.05], [0, 3.13], [-0.1, 3.05]], { farbe: '#e9f3f2', linie: 1.2 }, [], 0.036); k.blatt([[-0.06, 0.55], [0.06, 0.55], [0.06, 2.3], [-0.06, 2.3]], { farbe: '#e0503f', licht: GLIMMT }, [], 0.044);
@@ -129,11 +114,11 @@ function ostwand(h: Haus, _w: Zufall, fein: boolean): void {
       k.blatt(kreis(0.11, 9).map(([a, b]): P2 => [a - 0.28, b + 2.75]), { farbe: '#f0a53f', linie: 0.9 }, [], 0.036);
     });
     // Wer hier gerade wohnt: das Bild einer Düne mit Wurm, und daneben der Querschnitt von einem Pilz.
-    k.bei(nachWesten(x, 4.2, 55.7).multiply(lage(0, 0, 0, 0, 0, 0.03)), () => plakat(k, 1.9, 1.5, '#f7e7c2', () => { k.blatt([[-0.9, -0.7], [0.9, -0.7], [0.9, -0.2], [0.3, 0], [-0.3, -0.3], [-0.9, -0.1]], { farbe: '#e3a457' }); k.blatt([...Array.from({ length: 9 }, (_, i): P2 => { const a = Math.PI * (1 - i / 8); return [-0.35 + Math.cos(a) * 0.4, -0.25 + Math.sin(a) * 0.62]; }), ...Array.from({ length: 9 }, (_, i): P2 => { const a = (Math.PI * i) / 8; return [-0.35 + Math.cos(a) * 0.2, -0.25 + Math.sin(a) * 0.4]; })].reverse(), { farbe: '#c25f7c', linie: 1.3 }, [], 0.006); k.blatt(kreis(0.16, 9).map(([a, b]): P2 => [a - 0.05, b - 0.3]), { farbe: '#e08aa0', linie: 1.2 }, [], 0.01); k.blatt(kreis(0.08, 7).map(([a, b]): P2 => [a - 0.05, b - 0.3]), { farbe: '#5b2036' }, [], 0.014); k.zug([[0.3, 0.45], [0.75, 0.45]], '#7a7488', 2.4, 0.004); k.zug([[0.3, 0.3], [0.6, 0.3]], '#7a7488', 2.4, 0.004); }));
+    k.bei(nachWesten(x, 5.9, 51.9).multiply(lage(0, 0, 0, 0, 0, 0.03)), () => plakat(k, 1.9, 1.5, '#f7e7c2', () => { k.blatt([[-0.9, -0.7], [0.9, -0.7], [0.9, -0.2], [0.3, 0], [-0.3, -0.3], [-0.9, -0.1]], { farbe: '#e3a457' }); k.blatt([...Array.from({ length: 9 }, (_, i): P2 => { const a = Math.PI * (1 - i / 8); return [-0.35 + Math.cos(a) * 0.4, -0.25 + Math.sin(a) * 0.62]; }), ...Array.from({ length: 9 }, (_, i): P2 => { const a = (Math.PI * i) / 8; return [-0.35 + Math.cos(a) * 0.2, -0.25 + Math.sin(a) * 0.4]; })].reverse(), { farbe: '#c25f7c', linie: 1.3 }, [], 0.006); k.blatt(kreis(0.16, 9).map(([a, b]): P2 => [a - 0.05, b - 0.3]), { farbe: '#e08aa0', linie: 1.2 }, [], 0.01); k.blatt(kreis(0.08, 7).map(([a, b]): P2 => [a - 0.05, b - 0.3]), { farbe: '#5b2036' }, [], 0.014); k.zug([[0.3, 0.45], [0.75, 0.45]], '#7a7488', 2.4, 0.004); k.zug([[0.3, 0.3], [0.6, 0.3]], '#7a7488', 2.4, 0.004); }));
     // Ein Rohr für den Nebel, mit drei Düsen über dem Pilzwald, und die Schläuche hinunter.
     const rohr = papp('#6f8f9a', 1.3);
-    k.schlauch([[x - 0.14, 6.1, 57.2], [x - 0.14, 6.1, 63.6]], 0.08, 7, rohr);
-    for (const z of [58.9, 61.3, 63.2]) { k.schlauch([[x - 0.14, 6.1, z], [x - 0.3, 5.95, z], [x - 0.42, 5.7, z]], 0.055, 6, rohr); k.bei(lage(x - 0.46, 5.62, z, 0, 0, -0.45), () => k.drehkoerper([[0.12, 0], [0.06, 0.14], [0, 0.15]], fein ? 8 : 6, messing())); }
+    k.schlauch([[x - 0.14, 6.1, 57.2], [x - 0.14, 6.1, 53.5]], 0.08, 7, rohr);
+    for (const z of [53.8, 55.2, 56.5]) { k.schlauch([[x - 0.14, 6.1, z], [x - 0.3, 5.95, z], [x - 0.42, 5.7, z]], 0.055, 6, rohr); k.bei(lage(x - 0.46, 5.62, z, 0, 0, -0.45), () => k.drehkoerper([[0.12, 0], [0.06, 0.14], [0, 0.15]], fein ? 8 : 6, messing())); }
     k.schlauch([[x - 0.14, 6.1, 57.2], [x - 0.12, 5.6, 56.9], [x - 0.12, 4.9, 57.15], [x - 0.1, 3.1, 57.1]], 0.05, 6, papp('#4a9a7a', 1.1));
   });
 }
@@ -233,11 +218,9 @@ function ranken(h: Haus, w: Zufall, fein: boolean): void {
 function boden(h: Haus, _w: Zufall, fein: boolean): void {
   const { k, boden } = h.terrarien, schein = (x: number, z: number, b: number, t: number, farbe: string, hell: number): void => k.bei(amBoden(x, 0.036, z), () => k.fleck(FLECK.schein, b, t, farbe, hell, hell + 0.2));
   k.an(boden, () => {
-    schein(56.5, 60.1, 5.4, 1.9, '#58d6e6', 0.42); schein(60.9, 52.4, 1.7, 2.3, '#ffb45e', 0.4); schein(60.9, 56.4, 1.6, 2.2, '#b98cff', 0.42); schein(60.6, 59.5, 1.8, 1.4, '#7fe0b0', 0.36); schein(KUGEL.x, KUGEL.z, 2.9, 2.9, '#ff9ad8', 0.4);
+    schein(56.5, 60.1, 5.4, 1.9, '#58d6e6', 0.42); schein(60.7, 49.2, 1.5, 1.8, '#ffb45e', 0.3); schein(60.7, 52, 1.5, 1.8, '#b98cff', 0.32); schein(60.7, 55.2, 1.5, 2, '#7fe0b0', 0.3);
     // Ein Abfluss, zu dem hin es feucht ist.
-    k.bei(amBoden(53.2, 0.022, 58.3), () => k.blatt(fladen(1.9, 1.4, fein ? 13 : 9, 0.14), { farbe: '#3d5a66' }));
-    k.bei(amBoden(53.2, 0.034, 58.3), () => { k.blatt(kreis(0.36, 14), { farbe: '#8f99a5', linie: 1.3 }); for (let i = -2; i <= 2; i++) k.zug([[i * 0.13, -0.28 + Math.abs(i) * 0.07], [i * 0.13, 0.28 - Math.abs(i) * 0.07]], '#2d2a32', 3, 0.004); });
-    // Die Kabel der Kugel laufen flach zur Wand.
-    for (const [s, f] of [[0, '#4f9f9a'], [0.14, '#9a7a48']] as const) k.bei(amBoden(0, 0.03, 0), () => k.zug([[55.6 - s, -56.9], [54.6 - s, -57.5], [51.4 - s, -57.3], [50.9 - s, -58.9], [50.8 - s, -63.9]], f, 2.4, 0.004));
+    k.bei(amBoden(57.4, 0.022, 56.8), () => k.blatt(fladen(1.9, 1.4, fein ? 13 : 9, 0.14), { farbe: '#3d5a66' }));
+    k.bei(amBoden(57.4, 0.034, 56.8), () => { k.blatt(kreis(0.36, 14), { farbe: '#8f99a5', linie: 1.3 }); for (let i = -2; i <= 2; i++) k.zug([[i * 0.13, -0.28 + Math.abs(i) * 0.07], [i * 0.13, 0.28 - Math.abs(i) * 0.07]], '#2d2a32', 3, 0.004); });
   });
 }
