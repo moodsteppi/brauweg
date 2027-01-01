@@ -68,6 +68,9 @@ export default {
   'schuhkarton.jagd.tat.reiten': 'Ride',
   'schuhkarton.jagd.tat.absitzen': 'Get off',
   'schuhkarton.jagd.tat.segeln': 'Glide',
+  'schuhkarton.jagd.tat.auftauchen': 'Go up',
+  'schuhkarton.jagd.tat.festhalten': 'Grab on',
+  'schuhkarton.jagd.tat.abstossen': 'Let go',
 
   // What opens an exit, and which one (“That opens …”)
   'schuhkarton.jagd.werkzeug.schraubenzieher': 'Screwdriver',
@@ -81,6 +84,7 @@ export default {
   'schuhkarton.jagd.werkzeug.klobuerste': 'Toilet brush',
   'schuhkarton.jagd.werkzeug.nuss': 'Nut',
   'schuhkarton.jagd.werkzeug.laserzelle': 'Laser cell',
+  'schuhkarton.jagd.werkzeug.kiesel': 'Pebble',
   'schuhkarton.jagd.werkzeug.kurbel': 'Crank',
   'schuhkarton.jagd.farbe.blau': 'blue',
   'schuhkarton.jagd.farbe.orange': 'orange',
@@ -115,6 +119,7 @@ export default {
   'schuhkarton.jagd.hinweis.stadtFund.muenze': 'A coin! Use it to pay the card reader.',
   'schuhkarton.jagd.hinweis.stadtTausch': 'Traded! There is a new sign on your map.',
   'schuhkarton.jagd.hinweis.garten': 'Run to the gate! Grass and hedges hide you.',
+  'schuhkarton.jagd.hinweis.tauchen': 'Hold the button to rise, let go to sink.',
   'schuhkarton.jagd.hinweis.hinauf': 'That’s up high! Run into a table leg or the furniture to climb.',
   'schuhkarton.jagd.patzer.frueh': 'Too early!',
   'schuhkarton.jagd.patzer.spaet': 'Too late!',

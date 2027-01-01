@@ -1,4 +1,4 @@
-import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, FARBWEG, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, istWildweg, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, FARBWEG, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, istWildweg, kreisGegen, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER } from '../src/jagd/badezimmer.js';
 import { BECKEN, imBecken } from '../src/jagd/badmoebel.js';
 import { UMRISS, VERBINDUNG, imHeizraum, inVerbindung } from '../src/jagd/grund.js';
@@ -11,6 +11,7 @@ import { neueKnackaufgabe } from '../src/jagd/knack/index.js';
 import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
+import { rittkoerper } from '../src/jagd/ritt.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, Pannenart } from '../src/jagd/typen.js';
@@ -20,7 +21,7 @@ import { STADTEBENE, STADTFEST, STADTRAND, aufStadtgrund, imStadt } from '../src
 import { TERRARIENRAUM, TERRARIENTUER } from '../src/jagd/terrarienraum.js';
 import { imWildgartenMit } from '../src/jagd/wildgarten.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
-import { ALIEN, DT, KNACKFELD, MENSCH, TAKT, TRAGEN } from '../src/jagd/werte.js';
+import { ALIEN, DT, KNACKFELD, MENSCH, RITT, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { falscherZugMehr } from './jagd-knack-hilfe.js';
 
@@ -165,7 +166,7 @@ export function spiele(start: Punkt3 | Lauffigur, n: number, eingabe: (takt: num
 }
 
 /** Steckt die Figur in etwas, steht sie unter dem Boden, aber weder im Tunnel noch im Rohr, oder jenseits des Zauns? Meldet den Grund oder null. */
-export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: readonly Flaeche[] = [...FEST, ...zusatz]): string | null {
+export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: readonly Flaeche[] = [...FEST, ...zusatz], dinge: readonly DingStand[] = []): string | null {
   for (const [name, wert] of Object.entries(f)) if (typeof wert === 'number' && !Number.isFinite(wert)) return `${name} ist ${wert}`;
   // Im Durchgang führt ihn der Weg durch Wand und Boden, und zum Farbeimer steigt er schon im Rohr an der Wand hinauf.
   if (f.gang) return f.y < -TIEFE - 1e-6 && !(f.gang.nr === FARBWEG.nr ? imRohr(f.y) : f.y === ROHREBENE) ? `tiefer als der Tunnel: ${f.y}` : null;
@@ -187,7 +188,9 @@ export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: 
   if (f.schwimmt) { if (!imBecken(f.x, f.z) || f.y < BECKEN.grund - 1e-6 || f.y > schwimmhoehe(pegelBei(1)) + 1e-6) return `schwimmt neben dem Wasser: ${f.x} ${f.y} ${f.z}`; }
   else if (f.amBoden) {
     const boden = flaecheUnter(f.x, f.z, f.y + 1e-3, fest);
-    if (!boden || Math.abs(boden.y - f.y) > 1e-3) return `steht auf nichts: ${f.x} ${f.y} ${f.z}`;
+    // Wer reitet, den trägt Momo: Für sie sind auch Schuhe und Kartons Klötze, und ihre Beine reichen weiter als seine Füße.
+    const traegt = !!f.ritt && rittkoerper(fest, dinge, f).some((k) => Math.abs(k.y - f.y) <= 1e-3 && kreisGegen(f.x, f.z, RITT.radius, k) !== null);
+    if (!traegt && (!boden || Math.abs(boden.y - f.y) > 1e-3)) return `steht auf nichts: ${f.x} ${f.y} ${f.z}`;
   }
   // Wer zu klettern anfängt, während sein Rand noch über einer Stufe ist (Werkbank neben der Garagentreppe), hängt im ersten Augenblick ebenso.
   const amFuss = f.klettert !== null && f.y < 0.3;

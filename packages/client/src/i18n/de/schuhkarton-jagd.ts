@@ -71,6 +71,9 @@ export default {
   'schuhkarton.jagd.tat.reiten': 'Reiten',
   'schuhkarton.jagd.tat.absitzen': 'Absitzen',
   'schuhkarton.jagd.tat.segeln': 'Segeln',
+  'schuhkarton.jagd.tat.auftauchen': 'Hinauf',
+  'schuhkarton.jagd.tat.festhalten': 'Greif zu',
+  'schuhkarton.jagd.tat.abstossen': 'Lass los',
 
   // Womit ein Ausgang aufgeht
   'schuhkarton.jagd.werkzeug.schraubenzieher': 'Schraubenzieher',
@@ -84,6 +87,7 @@ export default {
   'schuhkarton.jagd.werkzeug.klobuerste': 'Klobürste',
   'schuhkarton.jagd.werkzeug.nuss': 'Nuss',
   'schuhkarton.jagd.werkzeug.laserzelle': 'Laserzelle',
+  'schuhkarton.jagd.werkzeug.kiesel': 'Kiesel',
   'schuhkarton.jagd.werkzeug.kurbel': 'Kurbel',
   'schuhkarton.jagd.farbe.blau': 'blauen',
   'schuhkarton.jagd.farbe.orange': 'orangen',
@@ -118,6 +122,7 @@ export default {
   'schuhkarton.jagd.hinweis.stadtFund.muenze': 'Eine Münze! Damit bezahlst du beim Kartenleser.',
   'schuhkarton.jagd.hinweis.stadtTausch': 'Getauscht! Neues Zeichen auf deiner Karte.',
   'schuhkarton.jagd.hinweis.garten': 'Renn zum Tor! Gras und Hecken verbergen dich.',
+  'schuhkarton.jagd.hinweis.tauchen': 'Knopf halten: hinauf. Loslassen: sinken.',
   'schuhkarton.jagd.hinweis.hinauf': 'Das ist oben! Lauf gegen Tischbein oder Möbel, dann kletterst du.',
   'schuhkarton.jagd.patzer.frueh': 'Zu früh!',
   'schuhkarton.jagd.patzer.spaet': 'Zu spät!',

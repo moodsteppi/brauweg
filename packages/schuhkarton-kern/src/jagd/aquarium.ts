@@ -1,0 +1,43 @@
+/**
+ * Das große Aquarium im Terrarienraum (terrarienraum.ts), vom Boden bis zur Decke: Maße und Orte, sonst nichts. Man geht durch eine Wasserhaut hinein, schwimmt darin in alle Richtungen
+ * und kommt durch die Filterklappe nach draußen. Der Boden liegt auf 0 wie im ganzen Raum.
+ *
+ * Von oben (Norden oben):
+ *
+ *        x 47        50,2  51,8      57  58,6            64
+ * z 57,6 +-----------[ oben ]--------[unten]-------------+     oben: auf Höhe von Momos Tisch, mit einem Brett davor
+ *        |                                        Quallen|
+ *   60   +---------+                 Wrack               |
+ *        |  Höhle  = Mund          (Untertasse)          |
+ *   64   +---------+-------------------------[Filter]----+     Filter: hoch oben in der Südwand, dahinter ist draußen
+ *
+ * Und von vorn, die Höhe: Kies bis 0,3; die Höhle bis 2,6, darüber das Riff bis zum Sims auf 6; die Filterklappe auf 7,6; darüber der Wasserspiegel dicht unter der Decke.
+ */
+import { MOMOTISCH } from './terrarienraum.js';
+import type { Punkt3 } from './typen.js';
+
+/** Außen gemessen. Die Ost- und die Südseite sind die Wände vom Zimmer, die Nord- und die Westseite sind Glas. */
+export const BECKEN = { x0: 47, x1: 64, z0: 57.6, z1: 64, hoehe: 12, glas: 0.25 } as const;
+/** Bis hierher steht das Wasser. Höher kommt der Kopf nicht. */
+export const WASSERSPIEGEL = 11.4;
+/** Durch diese Öffnungen in der Nordscheibe läuft man einfach hindurch, ohne Knopf: Eine Wasserhaut hält das Wasser. Innen bildet sich die Luftblase um den Kopf. */
+export const WASSERHAUT = {
+  unten: { x0: 57, x1: 58.6, y0: 0, y1: 1.7 },
+  oben: { x0: 50.2, x1: 51.8, y0: MOMOTISCH.hoehe, y1: MOMOTISCH.hoehe + 1.7 },
+} as const;
+/** Das Brett von Momos Tisch zur oberen Wasserhaut. */
+export const STEGBRETT = { x0: 50, x1: 52, z0: MOMOTISCH.z1, z1: BECKEN.z0, hoehe: MOMOTISCH.hoehe } as const;
+/** Die Höhle im Riff. Ihr Mund schaut nach Osten ins Becken. */
+export const RIFFHOEHLE = { x0: 47.3, x1: 52, z0: 60, z1: 63.8, hoch: 2.2, dach: 2.6, mund: { z0: 61.2, z1: 62.8, hoch: 1.8 } } as const;
+/** Oben auf dem Riff über der Höhle kann man stehen. */
+export const RIFFSIMS = { x0: 47.3, x1: 50.6, z0: 61.4, z1: 63.8, hoehe: 6 } as const;
+/** Die Untertasse, die hier untergegangen ist. Unter ihrem Rand steht eine Kiste. */
+export const WRACK = { x: 56.4, z: 62.2, r: 1.6, hoehe: 1.5 } as const;
+/** Mitte der Filterklappe in der Südwand: der Ausgang. Dreht sich ihr Rad, kommt niemand hindurch; ein Kiesel zwischen den Zähnen hält es an. */
+export const FILTERKLAPPE: Punkt3 = { x: 61, y: 7.6, z: 64 };
+/** Quallen schweben wie ein Vorhang vor dem Filter. Zwischen ihnen ist immer wieder eine Lücke. */
+export const QUALLENFELD = { x0: 57.6, x1: 63.6, y0: 5, y1: 10.2, z0: 60.4, z1: 62.6, anzahl: 7 } as const;
+/** Hier stehen Kisten: in der Höhle, am Wrack und oben auf dem Riff. */
+export const UNTERWASSERKISTEN: readonly Punkt3[] = [{ x: 48.3, y: 0, z: 62 }, { x: 54.2, y: 0, z: 63 }, { x: 48.4, y: RIFFSIMS.hoehe, z: 62.8 }];
+/** So viele große Fische lassen sich reiten. Jeder schwimmt seine eigene Runde. */
+export const REITFISCHE = 4;
