@@ -495,6 +495,16 @@ Ein Zimmer unter freiem Himmel, x −15 bis 34 und z 47,4 bis 86, im Westen und 
   - **Kamera und Karte**: `wildkamera.ts` hält die Kamera in der Hecke und zeigt den hohlen Baum von innen, `oberflaeche/Wildplan.tsx` zeichnet den Garten auf der Karte.
   - **Griffe von außen** (`haus.wildwelt`): `damm(0..1)` senkt das Wasser und lässt es schießen (stellt allein `haus.ts`, nach dem Schieber, wie er zu sehen ist), `harzloch(true)` nimmt den Boden über der Harzhöhle weg. In der Hecke bleibt an `SCHNEISE` eine Lücke, und der Steg fehlt: Beides stellen die Fluchtwege hinein.
 
+### Der Terrarienraum
+
+Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/terrarienraum.ts`, das große Terrarium der Kreatur hat einen eigenen Abschnitt.
+
+- **Bild** (`jagd/modelle/terrarien/`, zusammengesetzt in `raum.ts`): `baueTerrarienraum` baut alles Feste in das Netz des Zimmers, `Terrarienleben` bewegt Fische, Quallen, Wurm und Schnecken an Gelenken darin.
+- **Glas, Wasser, Blasen, Nebel und Lampenschein** sind ein einziges Netz (`luft.ts`), also ein Zeichenaufruf. Lichtquellen gibt es keine eigenen: Dunkel wirkt der Raum nur durch seine Farben und die hellen Flecken vor den Becken.
+- **Auf den Deckeln steht man.** Ihre Oberkante kommt aus dem Kern, und der Deckel der Quallenkugel ist so breit wie ihr Hindernis, sonst stünde am Rand jemand in der Luft. `terrarien.test.ts` prüft beides, dazu Kosten, Flackern und dass nichts aus seinem Hindernis ragt.
+- **Auf „niedrig“** bekommt nur Großes einen Umriss aus Tusche (`spare` in `bauteile.ts`): Bei Rundem kostet er so viel wie das Ding selbst.
+- **Nachsehen:** `proben/terrarien.html`, mit `sicht=alien` und `regeln=1`.
+
 ### Die Rohre
 
 In den Mauern und hinter den Schränken liegt **ein** Netz aus Lüftungsrohren für alle vier Zimmer und die Garage (`ROHRE` und `ROHRLOECHER` in `jagd/rohre.ts`): durch die Außenwände um das Haus herum und quer durch die lange Mauer in der Mitte.
