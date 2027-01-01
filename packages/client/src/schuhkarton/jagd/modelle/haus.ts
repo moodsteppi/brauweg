@@ -1,5 +1,5 @@
 /**
- * Das Haus des Alien: vier Zimmer im Ring, im Wohnzimmer der Schuhkarton mit den Menschen, hinter der Küche die Garage, ringsum der Garten und hinter dessen Zaun Straße, Wald und Berge (`umgebung.ts`).
+ * Das Haus des Alien: vier Zimmer im Ring, im Wohnzimmer der Schuhkarton mit den Menschen, rechts neben der Küche die Garage und hinter ihr die Terrarien, ringsum der Garten und hinter dessen Zaun Straße, Wald und Berge (`umgebung.ts`).
  *
  * Kosten: Je Zimmer drei Zeichenaufrufe, für den Garten drei und drei für alles hinter dem Zaun, alle mit denselben Werkstoffen, dazu einer für alle Dellen im Boden.
  * Ein Zimmer, das niemand sehen kann, wird gar nicht erst gezeichnet, und von den übrigen nur, was im Blickfeld liegt.
@@ -7,7 +7,7 @@
 import { Box3, Group, Matrix4, Vector3, type Bone, type Object3D } from 'three';
 
 import { DURCHGAENGE, MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { ortImPlan, richtungImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { DurchgangSicht, EimerStand, Fliegerstand, KastenSicht, Krater, MenschId, MenschSicht, Pannenart, PflanzeSicht, PostSicht, Punkt, Punkt3, Wannenstand } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
@@ -25,6 +25,7 @@ import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueBiosphaere } from './biosphaere';
 import { baueGarage, Garagenleben } from './garage';
 import { DACHOEFFNUNG, Garagendach } from './garagendach';
+import { GARAGENSTAND } from './garagenlage';
 import { Garagenwege } from './garagenwege';
 import { Autoschranke } from './autobahn';
 import { baueGarten } from './garten';
@@ -38,6 +39,7 @@ import { auskunft, Blickwechsel, Sichtgruppe, TUERBIT } from './raumblick';
 import { hochplatten } from './riesenmoebel';
 import { Post } from './post';
 import { baueRisse } from './risse';
+import { baueTerrarienhuelle } from './terrarienhuelle';
 import { baueDellen, type Dellenmodell } from './dellen';
 import { rohrloecher } from './rohrloecher';
 import { wannenloch } from './stadt/wannenloch';
@@ -139,8 +141,8 @@ const SCHRITTBEBEN = 0.35;
 /** Sekunden, bis die Wände unten oder oben sind. */
 const SENKZEIT = 0.6;
 /** Das Loch im Dach der Garage: Steht es offen, sieht man auch dadurch hinaus. */
-const DACHLOCH = new Box3(new Vector3(DACHOEFFNUNG.x0, MAUER.hoehe - 0.5, DACHOEFFNUNG.z0), new Vector3(DACHOEFFNUNG.x1, MAUER.hoehe + 0.5, DACHOEFFNUNG.z1));
-const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer', 'heizraum', 'wildgarten'];
+const DACHLOCH = new Box3(new Vector3(DACHOEFFNUNG.x0, MAUER.hoehe - 0.5, DACHOEFFNUNG.z0), new Vector3(DACHOEFFNUNG.x1, MAUER.hoehe + 0.5, DACHOEFFNUNG.z1)).applyMatrix4(GARAGENSTAND);
+const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer', 'heizraum', 'terrarien', 'wildgarten'];
 
 export function baueHaus({ guete }: Bauart): Hausmodell {
   const sanft = wenigerBewegung();
@@ -154,19 +156,19 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueBad(h, wuerfel(83), ecken);
   baueVerbindung(h, wuerfel(97));
   baueHeizraum(h, ecken);
+  baueTerrarienhuelle(h);
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
   rohrloecher(h);
   const stadtdeckel = wannenloch(h);
-  baueBiosphaere(h.schlafzimmer, wuerfel(83), fein);
+  baueBiosphaere(h.terrarien, wuerfel(83), fein);
   const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h, sanft), wege = new Ausgaenge(h, z, sanft), tueren = new Gartentueren(h, sanft), garage = new Garagenwege(h, sanft), dach = new Garagendach(h, satz, guete, sanft), ziegel = new Ziegeldach(satz, guete, sanft), leben = new Garagenleben(h, sanft, fein), bad = new Badleben(h, ecken, sanft), krach = new Krachzeug(h, wuerfel(23), fein, sanft), sabotagen = new Sabotagen(h), ecke = new Fliegerecke(h, sanft), eimer = new Farbeimermodell(h, fein), schiff = new Schiffsflug(h, sanft), glaeser = new Haustierglaeser(h), risse = baueRisse(fein), fenster = new Fensterplatz(h, sanft), post = new Post(h, sanft), klappern = new Klapperzeug(h, sanft), schranke = new Autoschranke(h);
   const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...garage.bereiche(), ...leben.bereiche(), ...bad.bereiche(), ...dach.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...sabotagen.bereiche(), ...ecke.bereiche(), ...eimer.bereiche(), ...schiff.bereiche(), ...glaeser.bereiche(), ...fenster.bereiche(), ...post.bereiche(), ...klappern.bereiche(), ...schranke.bereiche()];
   garage.schiff = schiff;
   let draussen = true, stadtda = false;
   const fertig = ORTE.map((o): Fertig => {
-    // Gebaut wird die Garage in den Maßen der Regeln, mit dem Boden bei 0. Hier rückt sie als Ganzes hinunter (ebene.ts).
-    const wechsel = new Blickwechsel(), tiefer = o === 'garage' ? GARAGENTIEFE : 0;
+    const wechsel = new Blickwechsel();
     let da = true;
     const teil = new Sichtgruppe((kamera) => {
       Object.assign(auskunft(kamera), { tief: tief > 0, loch: ecke.loch, tueren: (garage.torZu ? 0 : TUERBIT.garage) + bad.offen });
@@ -174,12 +176,13 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       // Unter den Dielen gibt es vom Haus nichts zu sehen. Die anderen Zimmer blendet freiblick.ts aus; die Garage liegt so tief, dass ihr unterer Rand noch da stünde.
       da = o === 'garten' || (wechsel.raum(o) && !(o === 'garage' && auskunft(kamera).kriecht));
       if (o === 'garten' && wechsel.garten() !== draussen) { draussen = !draussen; sortiere(); }
-      if (da) f.siehe(tiefer ? wechsel.tiefer(tiefer) : wechsel);
-      else if (o !== 'garten' && !auskunft(kamera).kriecht) { const tuer = wechsel.nurTuer(o, tiefer); if (tuer) { da = true; f.siehe(tuer); } }
+      if (da) f.siehe(o === 'garage' ? wechsel.imPlan() : wechsel);
+      else if (o !== 'garten' && !auskunft(kamera).kriecht) { const tuer = wechsel.nurTuer(o); if (tuer) { da = true; f.siehe(tuer); } }
       return da;
     });
     teil.name = o;
-    teil.position.y = -tiefer;
+    // Gebaut ist die Garage in ihrem Plan, mit dem Boden bei 0. Hier kommt sie als Ganzes an ihren Platz (garagenlage.ts).
+    if (o === 'garage') teil.applyMatrix4(GARAGENSTAND);
     gruppe.add(teil);
     const { k } = h[o], f = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, ortsfest.filter((b) => k.gelenke.includes(b)), bereiche.filter(([b]) => k.gelenke.includes(b)));
     // Das Wasser im Bad kommt und geht mit dem Zimmer.
@@ -290,7 +293,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     dach(offen, frei) { dach.setze(offen, frei); umgebung.dach = offen; },
     flieger(stand, zeit, kreuz) { ecke.setzeStand(stand, zeit, kreuz); schiff.setze(stand.start, zeit); },
     eimer(stand, zeit) { eimer.setze(stand, zeit); },
-    hakenschuss() { const m = ecke.muendung.premultiply(new Matrix4().makeTranslation(0, -GARAGENTIEFE, 0)); ecke.schiesst(); return m; },
+    hakenschuss() { const m = ecke.muendung.premultiply(GARAGENSTAND); ecke.schiesst(); return m; },
     seilruck() { ecke.ruckt(); },
     dachOffen: () => dach.offen,
     pflanze(p, zeit) { fenster.setze(p, zeit); },

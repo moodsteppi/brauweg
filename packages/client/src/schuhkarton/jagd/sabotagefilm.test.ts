@@ -77,7 +77,7 @@ describe('Der Film zum Farbeimer', () => {
       }
       expect(spruenge).toBe(ruhig ? 1 : 0);
       const { ort, gier, neigung, oeffnung } = filmlage(FARBFILM, KNALLUM + 0.1, seiten, ruhig), halb = (oeffnung * Math.PI) / 360;
-      for (const [was, x, y, z] of [['unten', EIMERKNALL.x, 0, EIMERKNALL.z], ['oben', EIMERKNALL.x, EIMERBRETT.y + 0.9, EIMERBRETT.vorn - 0.45]] as const) {
+      for (const [was, x, y, z] of [['unten', EIMERKNALL.x, 0, EIMERKNALL.z], ['oben', EIMERKNALL.x, EIMERBRETT.y + 0.9, EIMERBRETT.z]] as const) {
         const h = y - tiefe({ x, z }) - ort.y, weit = Math.hypot(x - ort.x, z - ort.z);
         expect(Math.abs(-Math.atan2(h, weit) - neigung), `${was}, ${seiten}`).toBeLessThan(halb);
         expect(Math.abs(Math.atan2(x - ort.x, z - ort.z) - gier), `${was}, ${seiten}`).toBeLessThan(Math.atan(Math.tan(halb) * seiten));

@@ -19,7 +19,6 @@ import { rege, REGDAUER, seiteVon, WEISE, type Regung } from '../schlupf';
 import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, mische, wuerfel, type Anstrich, type P2 } from '../../modelle/stil-haus';
 import { AUSGANGFARBEN, HOLZ, kasten, kreis, rundeck, type Zufall } from './formen';
-import { anRampe } from './gangbogen';
 import { kippeln, wenigerBewegung } from './klappern';
 import { poststapel } from './post';
 import { Blickwechsel } from './raumblick';
@@ -334,10 +333,10 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
   /** `y`: so hoch über dem Boden. */
   function setze(nr: number, x: number, y: number, zz: number, dreh = 0, kipp = 0, roll = 0): void {
     const { ding, schatten } = teile[nr]!, boden = bodenhoehe({ x, z: zz });
-    anRampe(ding.matrix.copy(lage(x, boden + y, zz, dreh, kipp, roll)), { x, z: zz }, 1 - klemme(y));
+    ding.matrix.copy(lage(x, boden + y, zz, dreh, kipp, roll));
     // Je höher es hängt, desto kleiner und blasser wäre der Fleck; blasser kann er nicht, also nur kleiner.
     const s = 1 - 0.45 * klemme(y / 3);
-    anRampe(schatten.matrix.makeTranslation(x, boden, zz), { x, z: zz }).multiply(g.makeScale(s, 1, s));
+    schatten.matrix.makeTranslation(x, boden, zz).multiply(g.makeScale(s, 1, s));
   }
   /** Wie hoch die Schockwellen etwas an dieser Stelle gerade werfen. */
   function hopser(x: number, zz: number): number {
@@ -357,10 +356,10 @@ export function baueDinge({ guete }: Bauart): Dingmodell {
     const boden = bodenhoehe({ x, z: zz }), auf = klemme((seit - STAUCHEN) / SPRINGEN), nach = klemme((seit - STAUCHEN - SPRINGEN) / 0.16);
     t.haufen.forEach((b, i) => {
       const weit = mische(0.5, 1, 1 - (1 - auf) ** 2), y = Math.sin(auf * Math.PI) * (0.5 + i * 0.22) + Math.sin(nach * Math.PI) * 0.07 + hoch * 0.3, dreh = (1 - auf) * (i - 1) * 0.9;
-      anRampe(b.matrix.copy(lage(x, boden + y, zz, t.dreh + dreh, (1 - auf) * auf * (i % 2 ? 0.9 : -0.8), (1 - auf) * auf * (i - 1) * 0.9)), { x, z: zz }, 1 - klemme(y)).scale(mass.set(weit, 1, weit));
+      b.matrix.copy(lage(x, boden + y, zz, t.dreh + dreh, (1 - auf) * auf * (i % 2 ? 0.9 : -0.8), (1 - auf) * auf * (i - 1) * 0.9)).scale(mass.set(weit, 1, weit));
     });
     // Tiefer als sonst: Die Trümmer liegen fast auf dem Boden und darüber.
-    anRampe(t.schatten.matrix.makeTranslation(x, boden - 0.028, zz), { x, z: zz }).multiply(g.makeScale(0.95, 1, 0.95));
+    t.schatten.matrix.makeTranslation(x, boden - 0.028, zz).multiply(g.makeScale(0.95, 1, 0.95));
   }
 
   return {

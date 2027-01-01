@@ -10,6 +10,7 @@ import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { mischeWinkel } from '../../abgleich';
 import { FARBE, FLECK, klemme, lage, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
 import { kreis, type Haus } from './formen';
+import { gaesteImPlan } from './garagenlage';
 import { RAUM, type Zimmer } from './zimmer';
 
 type P3 = readonly [number, number, number];
@@ -78,8 +79,9 @@ export class Eckspinnen {
   }
   *bereiche(): Generator<readonly [Bone, Saeule]> { for (const { bone, faden, x, z, platz } of this.tiere) for (const b of [bone, faden]) yield [b, { x, z, weit: 1, oben: platz.oben + 1 }]; }
   *verborgen(tief: number): Generator<Bone> { if (tief >= 0.9) for (const { bone, faden } of this.tiere) { yield bone; yield faden; } }
-  /** `hoch`: wie weit das, was nur Menschen sehen, aufgeklappt ist. `fuesse`: wo jemand steht, in den Höhen der Regeln; in denen ist auch die Garage gebaut. */
+  /** `hoch`: wie weit das, was nur Menschen sehen, aufgeklappt ist. `fuesse`: wo jemand steht. Die in der Garage leben in ihrem Plan. */
   stelle(t: number, dt: number, hoch: number, fuesse: readonly Punkt3[]): void {
+    const drueben = gaesteImPlan(fuesse);
     for (const e of this.tiere) {
       const u = (t + e.versatz) % RUNDE, weich = (a: number): number => { const s = klemme(a); return s * s * (3 - 2 * s); };
       // Hinab lässt sie sich fallen und federt nach; hinauf klettert sie Zug um Zug.
@@ -87,7 +89,7 @@ export class Eckspinnen {
       const wippt = this.sanft ? 0 : Math.sin(t * 2.1 + e.versatz), pendelt = this.sanft ? 0 : seil * 0.16 * Math.sin(t * 1.35 + e.versatz);
       const lang = 0.75 + seil * TIEF + wippt * 0.05, x = e.x + pendelt * 0.8, z = e.z + pendelt * 0.5, y = e.platz.oben - lang;
       let nah: Punkt3 | null = null, weit = SEHWEITE;
-      for (const f of fuesse) { const d = Math.hypot(f.x - x, f.z - z); if (d < weit && this.imZimmer(e.platz.raum, f)) { weit = d; nah = f; } }
+      for (const f of e.platz.raum === 'garage' ? drueben : fuesse) { const d = Math.hypot(f.x - x, f.z - z); if (d < weit && this.imZimmer(e.platz.raum, f)) { weit = d; nah = f; } }
       // Ohne Besuch schaut sie sich im Zimmer um.
       const mitte = Math.atan2(e.platz.x ? -1 : 1, e.platz.z ? -1 : 1), soll = nah ? Math.atan2(nah.x - x, nah.z - z) : mitte + (this.sanft ? 0 : 0.7 * Math.sin(t * 0.43 + e.versatz * 2));
       const kopf = nah ? klemme(Math.atan2(y - nah.y - 0.9, Math.max(0.5, weit)), -0.5, 1.05) : 0.25, a = dt === 0 ? 1 : 1 - Math.exp(-DREHT * dt);

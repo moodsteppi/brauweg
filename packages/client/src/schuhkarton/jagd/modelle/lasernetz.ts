@@ -13,7 +13,6 @@ import { NETZ } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { klemme, mische, stufe } from '../../modelle/mensch/rechnen';
 import type { Netzlage } from '../netzbild';
 import { bauscht, faeden, fadenlinie, netzpunkt, SPEICHEN, speiche, type Faden } from '../netzform';
-import { gangboden } from './gangbogen';
 
 export interface Netzgast extends Punkt { mensch: MenschId; netz?: Netzlage | null }
 
@@ -171,9 +170,9 @@ export class Lasernetz {
       return NACH.weit * e.stark * Math.exp(-NACH.zaeh * e.seit) * Math.sin(NACH.schnell * e.seit) * wand * (1 - e.weicht);
     };
     const setze = (nr: number, p: { q: number; y: number }, r: { q: number; y: number }, dick: number, hell: number): void => {
-      const x = ebeneX(nr), boden = gangboden(x);
-      A.set([x + neben(nr, p.q, p.y), boden + p.y, NETZMITTE + p.q], n * 3);
-      B.set([x + neben(nr, r.q, r.y), boden + r.y, NETZMITTE + r.q], n * 3);
+      const x = ebeneX(nr);
+      A.set([x + neben(nr, p.q, p.y), p.y, NETZMITTE + p.q], n * 3);
+      B.set([x + neben(nr, r.q, r.y), r.y, NETZMITTE + r.q], n * 3);
       C.set([dick, hell, this.deckt[nr]!], n * 3);
       n++;
     };

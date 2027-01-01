@@ -11,7 +11,6 @@ import { SKINFARBE } from '../../farben';
 import { FARBE, lage, mische } from '../../modelle/stil-haus';
 import { skinVon } from '../../skin';
 import { eimerton } from './eimerfarben';
-import { anRampe } from './gangbogen';
 
 export interface Spurenmodell { netz: InstancedMesh; stelle: (spuren: readonly (Spur | null)[], zeit: number, sitze: readonly Sitz[]) => void; entsorgen: () => void }
 
@@ -75,7 +74,7 @@ export function baueSpuren(): Spurenmodell {
         bis = i + 1;
         const blass = Math.min(1, rest / VERGEHEN), g = mische(0.55, s.satt ? 1.45 : 1.1, blass);
         // Über dem Schnee, der ein wenig höher liegt als der Boden.
-        netz.setMatrixAt(i, anRampe(m.copy(lage(s.x, bodenhoehe(s) + 0.046, s.z, s.winkel)), s).scale({ x: s.links ? -g : g, y: 1, z: g } as never));
+        netz.setMatrixAt(i, m.copy(lage(s.x, bodenhoehe(s) + 0.046, s.z, s.winkel)).scale({ x: s.links ? -g : g, y: 1, z: g } as never));
         if (s.bunt) { netz.setColorAt(i, farbe.set(eimerton(s.bunt)).lerp(PAPPE, 0.5 * (1 - blass))); continue; }
         if (s.nass) { netz.setColorAt(i, farbe.copy(WASSER).lerp(FARBEN[skinVon(sitze, s.wer)]!, HAUCH)); continue; }
         netz.setColorAt(i, farbe.copy(FARBEN[skinVon(sitze, s.wer)]!).lerp(SCHNEE.some((f) => aufFleck(f, s.x, s.z)) ? SCHNEEHELL : PAPPE, (s.satt ? 0 : 0.2) + 0.55 * (1 - blass)));

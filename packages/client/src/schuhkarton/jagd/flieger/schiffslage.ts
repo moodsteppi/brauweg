@@ -2,11 +2,13 @@
  * Wo das Raumschiff beim Fehlstart in jedem Augenblick ist: Es stottert, hebt ab, holt aus, schießt ins Rolltor, steckt einen Wimpernschlag darin, fällt zurück auf seinen Platz
  * und bleibt schief liegen. Nur Rechnen, ohne three.js; aus denselben Zeiten, nach denen die Regeln jeden aus der Bahn fegen (FEHLSTART im Kern). Wer später dazukommt, sieht
  * darum genau denselben Augenblick wie alle anderen.
+ *
+ * Alles hier zählt im Plan der Garage (garagenplan.ts im Kern): Dort wird das Schiff gebaut und geflogen, und mit der Garage dreht es sich an seinen Platz.
  */
-import { RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { RAUMSCHIFF_MASS as S } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { FEHLSTART } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-const { zuendet, schiesst, kracht, liegt } = FEHLSTART, S = RAUMSCHIFF;
+const { zuendet, schiesst, kracht, liegt } = FEHLSTART;
 /** Dann schlägt es wieder auf seinem Platz auf; bis `liegt` hüpft es noch einmal und kommt zur Ruhe. */
 export const SCHLAEGT_AUF = kracht + (liegt - kracht) * 0.72;
 /** So lange steckt es im Tor. */

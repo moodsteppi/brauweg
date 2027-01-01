@@ -13,13 +13,10 @@
 import { platzX } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
 import { NETZ } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-import { tunneltiefe } from '../../jagd/ebene';
 import type { Lauf, Zustandsart } from './grundhaltung';
 import { fuss, hand, lege, type Pose, type Seite } from './pose';
 import { klemme, mische, stufe, welle } from './rechnen';
 
-/** So steil (Bogenmaß) fällt der Gang dort vom Bad weg ab: Wer flach am Boden liegt, liegt schräg wie er. */
-const GEFAELLE = Math.atan2(tunneltiefe(platzX(NETZ.ebenen)) - tunneltiefe(platzX(0)), NETZ.ebenen * NETZ.abstand);
 const SEITEN = [['L', 1], ['R', -1]] as const;
 /** Ein Arm im Bogen um die Schulter: 0 hängt er, positiv geht es nach vorn und oben (π ist senkrecht hoch). `weit`: so weit steht er zur Seite ab. */
 function arm(p: Pose, s: Seite, winkel: number, weit: number, ell = 0.3, lang = 0.96): void {
@@ -38,12 +35,12 @@ const bogen = (von: number, bis: number, u: number, flach = 0.62): number => { c
 /** Ein Satz nach vorn: erst bleibt der Körper zurück, dann überholt er seine Füße. So ist er schneller durch die Ebene, als der Kern ihn schiebt. */
 const satz = (u: number): number => { const v = klemme((u - 0.06) / 0.88, 0, 1); return -Math.sin(2 * Math.PI * v) * Math.sin(Math.PI * v); };
 /** Das Gleiche für jede: So viel ihrer Zeit ist um, und sie geht in der Hocke los und kommt in ihr an. */
-/** `seite`: Dorthin liegt die Lücke der dritten Ebene, 1 ist links. `schraeg`: So fällt der Boden vor ihr ab. */
-interface Hindurch { u: number; seite: number; b: number; hocke: number; schraeg: number }
+/** `seite`: Dorthin liegt die Lücke der dritten Ebene, 1 ist links. */
+interface Hindurch { u: number; seite: number; b: number; hocke: number }
 function hindurch(l: Lauf): Hindurch {
   // Ohne Dauer (in einer Vorschau) gilt die gewöhnliche.
   const dauer = Math.abs(l.tempo) || NETZ.hindurch, u = klemme(l.t / dauer, 0, 1), seite = Math.sign(l.tempo) || 1;
-  return { u, seite, schraeg: l.tempo === 0 ? 0 : -seite * GEFAELLE, b: l.bau.bein, hocke: 1 - stufe(0.08, 0.26, u) + stufe(0.78, 1, u) };
+  return { u, seite, b: l.bau.bein, hocke: 1 - stufe(0.08, 0.26, u) + stufe(0.78, 1, u) };
 }
 /** Dreht die ganze Figur um eine Stelle `h` Meter über der Hüfte statt um die Hüfte selbst. */
 function dreheUm(p: Pose, kipp: number, h: number, b: number): void {
@@ -51,8 +48,6 @@ function dreheUm(p: Pose, kipp: number, h: number, b: number): void {
   p.wurzelY += (h * (1 - Math.cos(kipp))) / b;
   p.wurzelZ -= (h * Math.sin(kipp)) / b;
 }
-/** Wer seinem Platz voraus ist, hat auf der Schräge einen anderen Boden unter sich als dort. */
-const aufDerSchraege = (p: Pose, { schraeg }: Hindurch, ganz: number): void => { p.wurzelY -= p.wurzelZ * Math.tan(schraeg) * ganz; };
 const gesicht = (p: Pose, mut: number): void => lege(p, { auge: 1.15, braue: 0.45 - 0.5 * mut, zorn: 0.6 * mut, mundBreit: 0.85, mundBogen: mische(0.3, 0.55, mut), mundAuf: 0.3 });
 
 /** Wer einen Schwanz oder einen langen Zipfel hat, steht so viel (m) weiter vorn: Er hinge sonst in der Ebene hinter ihm. */
@@ -101,17 +96,16 @@ function drueber(p: Pose, l: Lauf): void {
 function baeuchlings(p: Pose, l: Lauf): void {
   const h = hindurch(l), { u, b } = h, flach = stufe(0.03, 0.29, u) * (1 - stufe(0.64, 0.92, u)), knie = stufe(0.5, 0.68, u) * (1 - stufe(0.82, 1, u)), dick = bauch(l);
   hocke(p, h.hocke * (1 - flach));
-  p.kipp += (1.5 + h.schraeg) * flach;
+  p.kipp += 1.5 * flach;
   p.wurzelY += ((dick - b) * stufe(0.07, 0.31, u) * (1 - stufe(0.64, 0.92, u)) + 0.06 * Math.sin(Math.PI * klemme(u / 0.26, 0, 1))) / b;
   p.wurzelZ += (0.08 * satz(u) - 0.28 * stufe(0.07, 0.19, u) * (1 - stufe(0.3, 0.48, u)) - 0.14 * stufe(0.62, 0.74, u) * (1 - stufe(0.9, 1, u))) / b;
-  aufDerSchraege(p, h, flach);
   p.beckenZ -= 0.1 * flach;
   p.beuge -= 0.14 * flach;
   // Der Blick geht nach vorn, nicht in den Teppich.
   p.kopfNick -= 0.8 * flach;
   const paddelt = Math.sin(u * 26) * flach;
   // Die Hüfte sinkt schneller, als die Beine nach hinten ausschwingen: So lange zieht sie sie an, sonst steckten die Füße im Boden.
-  const hoch = b * (1 + p.wurzelY), an = Math.max(0, 1 - hoch / (b * Math.max(0.2, Math.cos(p.kipp - h.schraeg * flach)))) * stufe(0, 0.1, flach) * (1 - stufe(1.2, 1.45, p.kipp));
+  const hoch = b * (1 + p.wurzelY), an = Math.max(0, 1 - hoch / (b * Math.max(0.2, Math.cos(p.kipp)))) * stufe(0, 0.1, flach) * (1 - stufe(1.2, 1.45, p.kipp));
   for (const [s, g] of SEITEN) {
     arm(p, s, mische(mische(-0.8, 1.5, stufe(0.02, 0.16, u)), -0.35, stufe(0.16, 0.36, u)) + 1.1 * stufe(0.66, 0.84, u), mische(0.32, 0.5, flach), 0.25, mische(0.9, 0.84, flach));
     fuss(p, s, { x: 1.15 + 0.3 * knie, y: flach * (0.05 + 0.05 * g * paddelt) + Math.max(0.62 * knie, Math.min(0.7, an)), z: -((0.08 * l.bau.schuh[2]) / 0.09 / b) * flach * (1 - 0.4 * knie) + 0.1 * knie + g * 0.05 * (1 - flach), kipp: 1.1 * flach * (1 - knie), dreh: 0.2, knie: 0.12 + 0.3 * knie });
@@ -164,10 +158,8 @@ function hecht(p: Pose, l: Lauf): void {
 function limbo(p: Pose, l: Lauf): void {
   const h = hindurch(l), { u, b } = h, biegt = stufe(0.06, 0.3, u) * (1 - stufe(0.8, 1, u)), w = Math.sin(u * 30) * biegt, tief = Math.max(0.3, bauch(l) + 0.07);
   hocke(p, h.hocke * (1 - biegt) * 0.9);
-  p.kipp += h.schraeg * biegt;
   // Erst schieben sich die Füße vor, der Kopf bleibt noch. Am Ende ist sie ihrem Platz ein Stück voraus: Aufrichten kann sie sich erst, wenn auch der Kopf hindurch ist.
   p.wurzelZ += (0.2 * biegt + 0.2 * stufe(0.5, 0.8, u) * (1 - stufe(0.9, 1, u)) + 0.08 * satz(u)) / b;
-  aufDerSchraege(p, h, biegt);
   p.beckenY = mische(p.beckenY, tief / b, biegt);
   // Die Knie tragen, die Hüfte schiebt sich vor, und von dort an liegt alles waagerecht in der Luft.
   p.beckenKipp -= 1.05 * biegt;
