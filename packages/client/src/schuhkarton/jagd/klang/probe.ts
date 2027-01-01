@@ -8,6 +8,7 @@
  *     p.knoepfe();                       // zum Anhören: ein Knopf je Klang und Musikstufe
  *     console.table(await p.messeKlaenge());
  *     console.table([await p.messeTanzlied()]);
+ *     console.table(await p.messeInkursion()); p.inkursionsregler(); // zum Anhören: ein Schieber, der die Zeit dreht
  *     console.log(await p.aussteuern()); // neue Tafeln für aussteuerung.ts
  *     console.table(await p.messeKlaenge(undefined, undefined, await p.tonspur())); // dasselbe mit den echten Aufnahmen
  *
@@ -15,10 +16,12 @@
  */
 import { endwert, handy, klanglaenge, lautheit, RATE, wahreSpitze, zaehleQuellen } from '../../klang/messen';
 import { Pult, type Spur } from '../../klang/pult';
-import { gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
+import { dbFaktor, gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
 import { Jagdklang, klangJagd, type JagdKlangSicht, type JagdLage, type Ort } from '../klang';
-import { ECHT_DB, KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, TANZLIED_DB, ZIEL, ZIEL_MUSIK, ZIEL_TANZLIED } from './aussteuerung';
+import { ECHT_DB, INKURSION_DB, KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, TANZLIED_DB, ZIEL, ZIEL_INKURSION, ZIEL_MUSIK, ZIEL_TANZLIED } from './aussteuerung';
 import { ECHTE, echtesRezept, greifer } from './echt';
+import { baueBaender, type Inkursionsbaender, type Zeitrichtung } from './inkursionsklang';
+import { INKURSIONSTOENE } from './inkursionstoene';
 import { MUSIKSTUFEN, TAKTE, TEMPO, type Musikstufe } from './musik';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
 import { OHR_MITTE } from './richtung';
@@ -64,12 +67,12 @@ export async function tonspur(): Promise<Spur> {
   throw new Error('Die Tonspur kam nicht an.');
 }
 
-async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false, rolle: Rolle = 'mensch', spur: Spur | null = null, lied: Spur | null = null): Promise<Aufnahme> {
+async function nimmAuf(sekunden: number, taten: readonly Tat[], saat = 1, takte = false, rolle: Rolle = 'mensch', spur: Spur | null = null, lied: Spur | null = null, baender: Inkursionsbaender | null = null): Promise<Aufnahme> {
   const off = new OfflineAudioContext(2, Math.ceil(sekunden * RATE), RATE);
   const quellen = zaehleQuellen(off);
   const pult = new Pult(off, rolle, zufallAus(saat));
   pult.regelnSofort(1, 1);
-  const klang = new Jagdklang(pult, { zufall: saat, rolle, spur: () => spur, lied: () => lied });
+  const klang = new Jagdklang(pult, { zufall: saat, rolle, spur: () => spur, lied: () => lied, baender: () => baender });
   const offen = [...taten].sort((a, b) => a.um - b.um);
   const tu = (bis: number): void => { while (offen.length && offen[0]!.um <= bis + 1e-6) offen.shift()!.tu(klang); };
   tu(0);
@@ -142,6 +145,30 @@ export async function messeTanzlied(): Promise<Zeile> {
   return { name: 'tanzlied', stufe: 'tanz', ziel: ZIEL_TANZLIED, lautheit: lautheit(k, Infinity), spitze: wahreSpitze(k), handy: lautheit(k.map(handy), Infinity), laenge: k[0]!.length / RATE, stimmen: a.stimmen, ende: a.verworfen };
 }
 
+/** Jeder fertige Ton der Inkursion, vorwärts und, wo es ihn gibt, rückwärts. */
+export async function messeInkursion(): Promise<(Zeile & { zurueck: number })[]> {
+  const baender = (await baueBaender())!;
+  return Promise.all(INKURSIONSTOENE.map(async (name) => {
+    const nimm = async (spur: Spur): Promise<Float32Array[]> => {
+      const k = new OfflineAudioContext(2, Math.ceil((spur.puffer.duration + 0.1) * RATE), RATE), q = k.createBufferSource(), g = k.createGain();
+      q.buffer = spur.puffer; g.gain.value = dbFaktor(INKURSION_DB[name]); q.connect(g).connect(k.destination); q.start();
+      const p = await k.startRendering(); return [p.getChannelData(0), p.getChannelData(1)];
+    };
+    const { vor, zurueck } = baender[name], k = await nimm(vor), z = zurueck && await nimm(zurueck);
+    return { name, stufe: 'inkursion', ziel: ZIEL_INKURSION[name], lautheit: lautheit(k), spitze: wahreSpitze(k), handy: lautheit(k.map(handy)), laenge: klanglaenge(k), stimmen: 1, ende: endwert(k), zurueck: z ? lautheit(z) : NaN };
+  }));
+}
+/** Der ganze Film in `hin` Sekunden und danach in `her` Sekunden zurück, mit `jeSekunde` Rufen: So kommt er im Spiel an. */
+export async function nimmInkursion(hin = 14, her = 6, jeSekunde = 60, baender?: Inkursionsbaender): Promise<Aufnahme> {
+  const b = baender ?? (await baueBaender())!, ende = VORLAUF + hin + 1 + her, taten: Tat[] = [];
+  for (let t = VORLAUF; t < ende; t += 1 / jeSekunde) {
+    const s = t - VORLAUF, r: Zeitrichtung = s < hin ? 1 : s < hin + 1 ? 0 : -1, u = r === 1 ? s / hin : r === 0 ? 1 : Math.max(0, 1 - (s - hin - 1) / her);
+    taten.push({ um: t, tu: (k) => k.inkursion(u, r) });
+  }
+  taten.push({ um: ende, tu: (k) => k.inkursion(0, -1) }, { um: ende + 0.05, tu: (k) => k.inkursion(null, 0) });
+  return nimmAuf(ende + 2, taten, 1, false, 'mensch', null, null, b);
+}
+
 /** Rechnet aus der Messung die neue Tafel. Zweimal anwenden, wenn der Begrenzer beim ersten Mal noch griff. */
 export async function aussteuern(): Promise<string> {
   const neu = (alt: number, z: Zeile): number => Math.floor((alt + Math.min(z.ziel - z.lautheit + 0.05, SPITZE_HOECHSTENS - z.spitze)) * 10) / 10;
@@ -149,6 +176,7 @@ export async function aussteuern(): Promise<string> {
   return `export const KLANG_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(), KLANG_DB)};\n`
     + `export const ECHT_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(ECHTE, undefined, await tonspur()), ECHT_DB)};\n`
     + `export const MUSIK_DB: Partial<Record<Musikstufe, number>> = ${satz(await messeMusik(), MUSIK_DB)};\n`
+    + `export const INKURSION_DB: Record<Inkursionston, number> = ${satz(await messeInkursion(), INKURSION_DB)};\n`
     + `export const TANZLIED_DB = ${neu(TANZLIED_DB, await messeTanzlied())};\n`;
 }
 
@@ -275,6 +303,22 @@ export async function messeWeggehen(rolle: Rolle): Promise<{ wechsel: Aufnahme['
 }
 
 // ---------------------------------------------------------------- Anhören
+
+/** Ein Schieber für `u`: Schieben dreht die Zeit, loslassen hält sie an, der Knopf lässt den Film laufen. */
+export async function inkursionsregler(dauer = 14): Promise<void> {
+  const ktx = new AudioContext(), pult = new Pult(ktx, 'mensch', Math.random), b = await baueBaender(), klang = klangJagd(pult, { baender: () => b });
+  pult.regelnSofort(0.5, 0);
+  const s = document.createElement('input'), los = document.createElement('button'); let u = 0, ziel = 0, laeuft = false, vorher = performance.now();
+  Object.assign(s, { type: 'range', min: '0', max: '1', step: '0.001', value: '0' }); s.style.width = '90%'; los.textContent = 'Film läuft / hält';
+  s.oninput = () => { void ktx.resume(); laeuft = false; ziel = Number(s.value); }; los.onclick = () => { void ktx.resume(); laeuft = !laeuft; ziel = u; };
+  document.body.prepend(s, los);
+  const bild = (): void => {
+    const jetzt = performance.now(), dt = (jetzt - vorher) / 1000, alt = u; vorher = jetzt;
+    u = laeuft ? Math.min(1, u + dt / dauer) : ziel; if (laeuft) s.value = String(u);
+    klang.inkursion(u, u > alt ? 1 : u < alt ? -1 : 0); requestAnimationFrame(bild);
+  };
+  bild();
+}
 
 /** Hängt Knöpfe an die Seite. Der Ort liegt schräg über und hinter einem, damit man die Richtung mitprüft. */
 export function knoepfe(): void {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { FEST, flaecheUnter, HOCHPLATTEN, MOEBEL } from '../src/jagd/arena.js';
+import { netz } from '../src/jagd/bots/gemeinsam.js';
 import { PLANETARIUM, PLANETENSTUFE } from '../src/jagd/terrarienraum.js';
 import { KANTE, MENSCH } from '../src/jagd/werte.js';
 
@@ -13,6 +14,20 @@ test('vom Boden auf die Bücher und von dort auf den Tisch, jeder Schritt in Rei
   assert.ok(P.boden > KANTE.hoehe, 'ohne die Bücher ginge es nicht');
   // Die Stufe schließt an die Tischkante an: Dazwischen fällt niemand durch.
   assert.ok(Math.abs(S.z + S.t / 2 - (P.z - P.tisch)) < 1e-9);
+});
+
+test('auch Bots finden hinauf zum Planeten und wieder herunter', () => {
+  const { knoten } = netz();
+  const erreicht = (ab: number): Set<number> => {
+    const da = new Set([ab]), reihe = [ab];
+    for (let n = 0; n < reihe.length; n++) for (const e of knoten[reihe[n]!]!.kanten) if (!da.has(e.nach)) { da.add(e.nach); reihe.push(e.nach); }
+    return da;
+  };
+  const unten = knoten.findIndex((k) => k.y === 0 && Math.abs(k.x - P.x) < 1 && Math.abs(k.z - (P.z - 6)) < 1);
+  // Am Hebel selbst: ein Wegpunkt auf dem Rand, keinen Meter davon entfernt.
+  const amHebel = knoten.findIndex((k) => Math.abs(k.y - P.boden) < 0.05 && Math.hypot(k.x - P.hebel.x, k.z - P.hebel.z) < 0.9);
+  assert.ok(unten >= 0 && amHebel >= 0);
+  assert.ok(erreicht(unten).has(amHebel) && erreicht(amHebel).has(unten));
 });
 
 test('um das Glas bleibt ein Rand, auf dem eine Figur steht', () => {

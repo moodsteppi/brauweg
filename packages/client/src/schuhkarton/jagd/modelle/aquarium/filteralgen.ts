@@ -17,13 +17,13 @@ const klemme = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v), LEER = new Ma
 
 /** Ein Büschel von rund einer Öffnungsweite, um seine Wurzel gebaut, mit dem Gesicht nach −z. */
 function bueschel(k: Bastler, nr: number, fein: boolean): void {
-  const n = (nr === 4 ? 10 : 6) + (fein ? 1 : 0);
+  const n = fein ? (nr === 4 ? 11 : 7) : nr === 4 ? 7 : 4;
   for (let i = 0; i < n; i++) {
     const w = (i / n) * 2 * Math.PI + nr, l = 0.52 + 0.2 * Math.sin(i * 2.4 + nr), x = Math.cos(w) * l, y = Math.sin(w) * l * 0.75, z = -0.08 - 0.05 * (i % 3);
     // Jeder Faden steigt am Ende ein wenig auf: Unter Wasser hängt nichts.
-    k.schlauch([[x * 0.15, y * 0.15, z - 0.06], [x * 0.65, y * 0.5, z - 0.1], [x, y + 0.2, z]], (t) => 0.1 - 0.075 * t, fein ? 5 : 3, papp(ALGENTOENE[(i + nr) % 3]!, 1));
+    k.schlauch([[x * 0.15, y * 0.15, z - 0.06], [x * 0.65, y * 0.5, z - 0.1], [x, y + 0.2, z]], (t) => 0.1 - 0.075 * t, fein ? 4 : 3, papp(ALGENTOENE[(i + nr) % 3]!, 1));
   }
-  k.bei(lage(0, 0, -0.16), () => k.kugel(0.3, fein ? 9 : 6, papp(ALGENTOENE[nr % 3]!, 1.3)));
+  k.bei(lage(0, 0, -0.16), () => k.kugel(0.3, fein ? 9 : 5, papp(ALGENTOENE[nr % 3]!, 1.3)));
   // Nur das große guckt: eins ist ein Gag, fünf wären ein Publikum.
   if (nr === 4) {
     for (const s of [-1, 1]) { k.bei(lage(s * 0.12, 0.07, -0.41), () => k.kugel(0.095, 6, { farbe: '#ffffff', linie: 1.1 })); k.bei(lage(s * 0.11, 0.06, -0.49), () => k.kugel(0.045, 5, { farbe: '#2a2430', linie: 0 })); }

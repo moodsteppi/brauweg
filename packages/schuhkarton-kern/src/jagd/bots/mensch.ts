@@ -15,7 +15,7 @@
 import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { imWasser, vorFisch } from '../beckenleben.js';
 import { wirdGefuehrt } from '../bewegung.js';
-import { hinterGlas } from '../biosphaere.js';
+import { WARTEPLATZ, hinterGlas } from '../biosphaere.js';
 import { gedeckt } from '../deckung.js';
 import { richtungImPlan, richtungIn } from '../garagenplan.js';
 import { einstiegRichtung } from '../einstieg.js';
@@ -63,6 +63,8 @@ type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
   | { art: 'klimpern'; nr: number }
   /** Die Kreatur befreien. */
   | { art: 'terrarium' }
+  /** Zu ihr auf den Tisch, solange sie dort noch wartet. */
+  | { art: 'aufsteigen' }
   /** Auf das Brett in der Garage und den Farbeimer hinunterkippen, sobald eine Hand darunter ist. */
   | { art: 'eimer' }
   /** Draußen: durch dieses Gartentor. */
@@ -369,6 +371,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     return kasten && karte.dauer[kasten.knoten]! + VORHABEN.schluessel - WESEN.kasten * (m.wesen.geschick - m.wesen.neugier) < karte.dauer[knoten]! ? null : { art: 'terrarium', knoten, ort: { x, y, z }, seit: k.zeit };
   }
 
+  /** Die Kreatur sitzt eben frei auf ihrem Tisch: Will er reiten, und kommt er noch rechtzeitig, läuft er hin. Den Rest macht `reiten`. */
+  function aufsteigen({ s, m, k }: Bild, karte: Karte): Vorhaben | null {
+    const c = s.kreatur;
+    if (c?.lage !== 'wartet' || c.reiter !== null || !m.reitet?.will || !rittLohnt(s)) return null;
+    const { x, y, z } = WARTEPLATZ, knoten = knotenBei(netz(), { x, y, z }, 1);
+    return knoten < 0 || k.zeit + karte.dauer[knoten]! > c.seit + c.dauer ? null : { art: 'aufsteigen', knoten, ort: { x, y, z }, seit: k.zeit };
+  }
+
   /** Wie weit ist die nächste Hand von der Stelle weg, an der der Farbeimer aufschlägt? */
   const handAmEimer = ({ s }: Bild): number => Math.min(...aliensIn(s).filter((a) => !pflichtVon(a)).map(({ hand }) => (inGarage(hand) ? weit(hand, EIMERKNALL) : Infinity)));
   /** Sucht das Alien in der Garage, ist der Eimer da und der Weg hinauf kurz: Dann reizt es ihn. Kann er schon hinaus, hält er sich damit nicht mehr auf. */
@@ -469,7 +479,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       return ich.geheim?.verdeckt ? { art: 'fort', knoten: knotenBei(netz(), ich), ort: { x: ich.x, y: ich.y, z: ich.z }, seit: k.zeit } : fort(b, karte);
     }
     if (k.zeit < m.wartetBis && m.vorhaben?.art === 'fort') return m.vorhaben;
-    return streich(b, karte) ?? zumFlieger(b, karte) ?? befreien(b, karte) ?? eimer(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
+    return aufsteigen(b, karte) ?? streich(b, karte) ?? zumFlieger(b, karte) ?? befreien(b, karte) ?? eimer(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
   }
 
   // -------------------------------------------------------------- Laufen
@@ -609,6 +619,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
     // Gedrückt wird in kippt(), sobald eine Hand darunter ist.
+    if (v.art === 'aufsteigen') return s.kreatur?.lage === 'wartet' && s.kreatur.reiter === null;
     if (v.art === 'eimer') return s.eimer.lage === 'steht' && k.zeit - v.seit < VORHABEN.eimerWartet;
     if (v.art === 'klimpern') { m.klimpertAb = k.zeit + inSpanne(VORHABEN.streich, m.eigen()) / jeNeugier(m, WESEN.unfug); return false; }
     if (v.art === 'streich') { const bis = (s: Spanne): number => k.zeit + inSpanne(s, k.zufall()) / jeNeugier(m, WESEN.unfug); if (LAERMORT[v.nr] !== undefined) m.koederAb = bis(VORHABEN.koeder); else m.streichAb = bis(VORHABEN.streich); }
@@ -651,8 +662,10 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       return true;
     }
     m.ritt = null;
-    if (c?.lage !== 'frei') { m.reitet = null; return false; }
-    if (m.reitet?.seit !== c.seit) m.reitet = { seit: c.seit, will: willReiten(m.wesen, m.befreite, m.eigen()) };
+    if (c?.lage !== 'frei' && c?.lage !== 'wartet') { m.reitet = null; return false; }
+    // Ob er will, entscheidet sich einmal, wenn sie sich auf den Tisch setzt: Läuft sie dann los, ist es noch dasselbe Tier.
+    const los = c.lage === 'wartet' ? c.seit + c.dauer : c.seit;
+    if (!m.reitet || los > m.reitet.seit + 0.5) m.reitet = { seit: los, will: willReiten(m.wesen, m.befreite, m.eigen()) };
     if (!m.reitet!.will || c.reiter !== null || !f.amBoden || f.gang || f.schlupf || imKarton(ich) || hinterGlas(ich) || untenDrin(ich.y) || !drinnen(ich) || Math.abs(ich.y - c.y) > 1 || weit(c, ich) > VORHABEN.reitenNah || !freieSicht(ich, c) || !rittLohnt(s)) return false;
     if (weit(c, ich) <= RITT.reichweite) { steh(b); if (k.handeln(sitz, { art: 'tun' })) { verwerfe(m); return true; } }
     if (!geradeFrei(netz(), b.lage, ich, c)) return false;

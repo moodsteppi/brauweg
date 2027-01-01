@@ -13,6 +13,7 @@ import { GARAGENBAU } from './garagenmoebel';
 import { RIESENBAU } from './riesenmoebel';
 import { istWeg, Schlossreihe } from './schloesser';
 import { SCHRANKBAU, schrankinneres } from './schrank';
+import { TISCHBAU } from './terrarien/tische';
 import { TERRARIUMBAU } from './terrarium';
 
 const STAHL: Anstrich = { farbe: '#aebcbf', muster: 'stift', linie: 1.1 };
@@ -193,13 +194,13 @@ const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number
 export interface Presse { bone: Bone; anteil: number; schattenlos: boolean }
 /** Was nicht schwer genug ist, um stehen zu bleiben, wenn die Faust daneben einschlägt. */
 const KIPPELT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel', 'buecher', 'knopfturm', 'garnrolle', 'korken', 'wuerfel', 'schachtelstapel']), KLIRRT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel']);
-/** Becken, Aquarium und Quallenkugel baut der Ordner `terrarien` selbst. */
-const TERRARIEN: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['becken', 'aquarium', 'quallenkugel', 'planetenfuss', 'planetenglas', 'planetenstufe']);
+/** Die Becken baut der Ordner `terrarien` selbst, den Planeten der Ordner `planet`. */
+const TERRARIEN: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['becken', 'planetenfuss', 'planetenglas', 'planetenstufe']);
 export function baueMoebel(h: Haus, ecken: number): Presse[] {
   const pressen: Presse[] = [], je = new Map<string, Bone>();
   MOEBEL.forEach((dort, nr) => {
     if (TERRARIEN.has(dort.art)) return;
-    const { k, fest, oben, da: m } = platzFuer(h, dort), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art] ?? SCHRANKBAU[m.art] ?? BETTBAU[m.art] ?? GARAGENBAU[m.art] ?? TERRARIUMBAU[m.art], schrank = m.art in SCHRANKBAU, wand = schrank || istBettwand(m) || (m.art === 'bettsaum'), schattenlos = schrank || (wand && m.art !== 'bettsaum'), fuss = fusshoehe(m), hier = { ...m, y: m.y - fuss };
+    const { k, fest, oben, da: m } = platzFuer(h, dort), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art] ?? SCHRANKBAU[m.art] ?? BETTBAU[m.art] ?? GARAGENBAU[m.art] ?? TERRARIUMBAU[m.art] ?? TISCHBAU[m.art], schrank = m.art in SCHRANKBAU, wand = schrank || istBettwand(m) || (m.art === 'bettsaum'), schattenlos = schrank || (wand && m.art !== 'bettsaum'), fuss = fusshoehe(m), hier = { ...m, y: m.y - fuss };
     if (!schwebt(m)) k.an(fest, () => k.bei(amBoden(m.x, fuss + 0.036, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + (schattenlos ? 0.22 : 0.5), m.t / 2 + (schattenlos ? 0.22 : 0.5), FARBE.tinte, 0.5, 0.5)));
     // Alles gleich Hohe in einem Zimmer teilt sich ein Gelenk: Gedrückt wird es ab dem Boden, wo es steht, ist gleich.
     const art = `${fest.name}-${m.y}${schattenlos ? '-schrank' : ''}`;

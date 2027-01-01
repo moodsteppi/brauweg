@@ -22,6 +22,7 @@ import { CHURRO } from '../oberflaeche/lage';
 import { klangJagd, type JagdKlang, type JagdLage, type Klangmelder } from '../klang';
 import { bodenAus, landestaerke } from './bildklang';
 import { Bildtakt, wartetAufsBild } from './bildtakt';
+import { leiheInkursion, type Inkursionsmelder } from './inkursionsklang';
 import type { Klangname } from './rezepte';
 import type { Ohr, Ort } from './richtung';
 import { leiheSpur } from './spur';
@@ -156,6 +157,8 @@ export interface Jagdquelle {
   beiAlienschritt?(f: (ort: Ort, staerke: number) => void): () => void;
   /** Alles andere, was am Bild hängt: Schritte und Griffe der Menschen, die Sabotagefilme. */
   beiKlang?(f: Klangmelder): () => void;
+  /** Meldet je Bild, wie weit die Inkursion am kleinen Planeten ist. */
+  beiInkursion?(f: Inkursionsmelder): () => void;
   /** Meldet je Bild, welche Uhrzeit des Servers gerade zu sehen ist. Fehlt sie, klingt jeder Vorfall sofort. */
   beiBild?(f: (zeit: number) => void): () => void;
   readonly ablauf: { readonly sicht: Sicht | null };
@@ -171,7 +174,7 @@ export interface Anschlusswahl {
 export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlusswahl = {}): () => void {
   const geraet = wahl.geraet ?? new SchuhkartonKlang({ sicht: rolle });
   let pult: Pult | null = null, klang: JagdKlang | null = null, vorher: Sicht | null = null;
-  const spur = leiheSpur(), lied = leiheLied(), fest = festmacher();
+  const spur = leiheSpur(), lied = leiheLied(), welten = leiheInkursion(), fest = festmacher();
   /** Welche Zeit des Servers zuletzt zu sehen war und wann (s). */
   let bild: { zeit: number; um: number } | null = null, fuehrt: MenschId | null = null;
   const gib = (e: EreignisSicht, ort?: Ort): void => {
@@ -184,7 +187,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     if ((e.art === 'blatt' && e.was === 'schnellt') || (e.art === 'netz' && e.was === 'huscht')) for (const halbton of e.genau ? [0, 7] : [0]) klang?.klinge('knack_gut', e, 0.9, 2 ** ((2 * Math.min(e.folge - 1, 6) + halbton) / 12));
   };
   const takt = new Bildtakt<{ e: EreignisSicht; ort?: Ort }>(({ e, ort }) => gib(e, ort));
-  const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da, lied: lied.da }); };
+  const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da, lied: lied.da, baender: welten.da }); };
   const abPult = geraet.beiPult((p) => {
     pult = p;
     neu();
@@ -229,7 +232,8 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
   });
   const abBild = netz.beiBild?.((zeit) => { bild = { zeit, um: performance.now() / 1000 }; takt.bild(zeit); });
   const abKlang = netz.beiKlang?.((...k) => { if (!hoertNurSie(netz.ablauf.sicht) || SEINS.test(k[0])) klang?.klinge(...k); });
+  const abWelten = netz.beiInkursion?.((...i) => klang?.inkursion(...i));
   const abSchritt = netz.beiAlienschritt?.((ort, staerke) => klang?.schritt(ort, staerke));
   const uhr = setInterval(sieh, TAKT_MS);
-  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abBild?.(); abKlang?.(); abPult(); geraet.entsorgen(); spur.zurueck(); lied.zurueck(); };
+  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abBild?.(); abKlang?.(); abWelten?.(); abPult(); geraet.entsorgen(); spur.zurueck(); lied.zurueck(); welten.zurueck(); };
 }
