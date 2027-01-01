@@ -174,7 +174,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueTerrarienraum(h, wuerfel(131), fein);
   bauePlanetentisch(h, fein);
   baueSpacarium(h, fein);
-  const planet = new Planetenfenster(sanft);
+  const planet = new Planetenfenster(sanft, undefined, fein);
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
@@ -206,7 +206,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     // Das Wasser im Bad kommt und geht mit dem Zimmer.
     if (o === 'badezimmer') teil.inhalt.add(...bad.netze);
     if (o === 'heizraum') teil.inhalt.add(...bad.heiznetze);
-    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze, planet.netz);
+    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze, ...planet.teile);
     return f;
   });
   // Was hinter dem Zaun liegt, sieht nur, wer auch den Garten sieht.
