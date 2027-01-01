@@ -608,6 +608,8 @@ export class Freiblick {
   }
 
   private stoff(m: Material): void {
+    // Die Trümmer der Inkursion stehen für kein Ding im Zimmer und leuchten selbst: Nichts daran löst sich auf oder wird dunkel.
+    if (m.userData.immerGanz) return;
     if (this.schon.has(m)) return;
     this.schon.add(m);
     const da = JE_STOFF.get(m), werte = da ?? new WeakMap<object, Werte>();
