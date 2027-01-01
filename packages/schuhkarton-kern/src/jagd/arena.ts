@@ -415,7 +415,8 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('terrarium', TERRARIUM.x, TERRARIUM.z, TERRARIUM.b, TERRARIUM.t, TERRARIUM.h, false, TERRARIUM.y),
   // Flur: Bücherregal, Kommode, Schuhregal; zwei Dosen Schuhcreme sind umgekippt.
   moebel('riesenregal', 40.4, 2.7, 7.6, 3.0, 9),
-  moebel('kommode', 65.2, 13.9, 3.2, 16.6, 5.5),
+  // Oben bleibt die Tür zum Garten frei, unten ein Durchschlupf zur Mauer: Sonst wäre der Gang hinter ihr eine Sackgasse, in der das Alien jeden hätte.
+  moebel('kommode', 65.2, 13.2, 3.2, 15.2, 5.5),
   moebel('vase', 65.2, 9.6, 1.5, 1.5, 2.4, true, 5.5), moebel('briefe', 65.3, 19.2, 1.9, 2.6, 0.3, false, 5.5),
   moebel('schuhregal', 57.6, 1.7, 5.6, 3.4, 3.4),
   moebel('cremedose', 54.0, 14.2, 1.3, 1.0, 0.8),
@@ -690,12 +691,12 @@ export const DINGE: readonly Ding[] = [
   ding('socke', 24.8, 15.7), ding('tasse', 25.6, 8.6), ding('hocker', 28.6, 9.6), ding('pantoffel', 28.7, 2.0), ding('kissen', 27.6, 20.2), ding('zeitung', 31.0, 16.4), ding('papier', 18.25, 20.6),
   // Flur: Hier ziehen sie die Schuhe aus.
   ding('stiefel', 37.2, 6.4), ding('schuh', 42.6, 6.8), ding('bank', 43.0, 12.8), ding('busch', 37.0, 17.6), ding('zeitung', 41.0, 20.8), ding('schuh', 48.6, 15.6),
-  ding('pantoffel', 53.6, 9.6), ding('stiefel', 54.4, 5.6), ding('karton', 53.2, 18.4), ding('schuh', 61.6, 4.4), ding('tasche', 60.0, 8.4), ding('muetze', 58.4, 11.4), ding('pantoffel', 59.4, 16.4),
+  ding('pantoffel', 53.6, 9.6), ding('stiefel', 54.4, 5.6), ding('karton', 53.2, 18.4), ding('schuh', 61.6, 4.4), ding('tasche', 60.0, 8.4), ding('muetze', 58.4, 11.4), ding('pantoffel', 59.6, 20.4),
   ding('socke', 65.4, 2.7), ding('schuh', 46.6, 20.4),
   // Garten: neben den Wegen von den Ausgängen zu den Toren, so dass von jedem aus einer in der Nähe ist. Zwei stehen zwischen den Bahnen der Autostrecke.
   ding('strauch', -10.4, 18.2), ding('strauch', -7.4, 12.8), ding('strauch', -12.9, 12.4), ding('strauch', -13.4, 41), ding('strauch', -2.6, 45.0),
   ding('strauch', 4.8, -11.2), ding('strauch', 11.2, -4.8), ding('strauch', 47.2, -2.3), ding('strauch', 11.1, -12.2), ding('strauch', -8.6, -6.4), ding('strauch', 54, -10.1), ding('strauch', 57.2, -10.1), ding('strauch', 72.2, -6.8),
-  ding('strauch', 77.4, 2.2), ding('strauch', 73.9, 3.6), ding('strauch', 77.4, -12.2), ding('strauch', 81.3, -12.3), ding('strauch', 81.4, -2.7),
+  ding('strauch', 77.7, 2.2), ding('strauch', 73.9, 3.6), ding('strauch', 77.4, -12.2), ding('strauch', 81.3, -12.3), ding('strauch', 81.4, -2.7),
   // Garage, in ihrem Bauplan gemessen.
   ...([['karton', 37.4, 50.2], ['tasche', 42.2, 61.2], ['stiefel', 59.6, 59.2], ['korb', 49.2, 50.8], ['schachtel', 42, 56.4], ['papier', 58.0, 53.5]] as const).map(([art, x, z]) => { const p = ortIn({ x, z }); return ding(art, p.x, p.z); }),
   // Bad: der Wäschekorb, eine Rolle Papier neben dem Klo, und was einer liegen lässt, der gleich in die Wanne steigt.
