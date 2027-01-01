@@ -6,10 +6,10 @@ import { ABSPANN, useAbspann } from './abspann';
 import { bildsicht, istFrei } from './proben/spielbilder';
 import type { Spielablauf } from './spielablauf';
 
-type Teil = Pick<Spielablauf, 'sicht' | 'flieht' | 'gesehen' | 'gefeiert'>;
+type Teil = Pick<Spielablauf, 'sicht' | 'flieht' | 'gesehen'>;
 let ablauf: Teil;
 /** Am Ende der Runde, als Mensch: entkommen oder nicht. */
-const nach = (frei: boolean): Teil => { const sicht = bildsicht('mensch'); if (frei) istFrei(sicht, sicht.ich.mensch!); return { sicht, flieht: false, gesehen: false, gefeiert: null }; };
+const nach = (frei: boolean): Teil => { const sicht = bildsicht('mensch'); if (frei) istFrei(sicht, sicht.ich.mensch!); return { sicht, flieht: false, gesehen: false }; };
 const starte = () => renderHook(({ ende }) => useAbspann(ende, ablauf as Spielablauf), { initialProps: { ende: false } });
 const warte = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms); }); };
 

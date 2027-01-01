@@ -91,8 +91,6 @@ export class Spielablauf {
   flieht = false;
   /** Den eigenen Fluchtfilm gab es in dieser Runde schon. */
   gesehen = false;
-  /** Seit wann (s, Uhr des Geräts) das Ergebnis zu sehen ist; `null`, solange gespielt wird. Dort tanzt der Churro, und dazu gehört sein Lied. */
-  gefeiert: number | null = null;
   beiAufbruch: (() => void) | null = null;
   private losgelassen = false;
   private readonly uhr = new Zeitabgleich();

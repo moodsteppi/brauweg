@@ -15,7 +15,6 @@ import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { EreignisSicht, MenschId, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { SchuhkartonKlang, type Pult } from '../../klang';
-import { skinVon } from '../../skin';
 import { pflichtFuer } from '../oberflaeche/aliens';
 import { CHURRO } from '../oberflaeche/lage';
 import { klangJagd, type JagdKlang, type JagdLage, type Klangmelder } from '../klang';
@@ -49,8 +48,6 @@ const ROLLT = 0.6;
 const KOPFHOCH = 0.8;
 /** Tanzen mehrere, führt einer. Ein anderer übernimmt erst, wenn er so viel näher ist: Sonst spränge das Lied zwischen zweien hin und her. */
 const FUEHRT = 1.3;
-/** Erst sagt der Schlussklang der Runde, wie sie ausging, dann (s) setzt auf dem Treppchen das Lied ein. Laut wäre es dort zu viel. */
-export const FEIER = { ab: 2.7, laut: 0.7 } as const;
 
 const eigene = (s: Sicht): MenschSicht | undefined => s.menschen.find((m) => m.id === s.ich.mensch);
 
@@ -149,8 +146,7 @@ export interface Jagdquelle {
   beiKlang?(f: Klangmelder): () => void;
   /** Meldet je Bild, welche Uhrzeit des Servers gerade zu sehen ist. Fehlt sie, klingt jeder Vorfall sofort. */
   beiBild?(f: (zeit: number) => void): () => void;
-  /** `gefeiert`: seit wann (s, Uhr des Geräts) das Ergebnis zu sehen ist. */
-  readonly ablauf: { readonly sicht: Sicht | null; readonly gefeiert?: number | null };
+  readonly ablauf: { readonly sicht: Sicht | null };
 }
 export interface Anschlusswahl {
   /** Die Kamera. Ohne sie hört man aus der eigenen Figur mit Blick zur Rückwand. */
@@ -182,14 +178,10 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     neu();
     return () => { klang?.entsorgen(); klang = null; pult = null; };
   });
-  /** Das Lied läuft nach derselben Uhr wie die Figur im Bild, sonst tanzte er daneben. */
+  /** Das Lied läuft nach derselben Uhr wie die Figur im Bild, sonst tanzte er daneben. Nach der Runde, auf dem Treppchen, bleibt es still. */
   const tanz = (s: Sicht, ohr: Ohr | undefined): Tanzlage | 'aus' | null => {
+    if (s.uhr.phase === 'ende') { fuehrt = null; return null; }
     const jetzt = performance.now() / 1000;
-    if (s.uhr.phase === 'ende') {
-      fuehrt = null;
-      const seit = jetzt - (netz.ablauf.gefeiert ?? jetzt);
-      return seit >= FEIER.ab && s.stand.some((e) => e.lage === 'frei' && skinVon(s.sitze, e.id) === CHURRO) ? { seit, laut: FEIER.laut } : null;
-    }
     const wer = hoertNurSie(s) ? null : vortaenzer(s, ohr, fuehrt), vorher = fuehrt;
     fuehrt = wer?.id ?? null;
     // Aus dem Blick ist nicht zu Ende getanzt: Dann verklingt es bloß, und der Schlusston wäre eine falsche Nachricht.
