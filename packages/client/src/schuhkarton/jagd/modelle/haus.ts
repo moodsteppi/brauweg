@@ -39,6 +39,7 @@ import { auskunft, Blickwechsel, Sichtgruppe, TUERBIT } from './raumblick';
 import { hochplatten } from './riesenmoebel';
 import { Post } from './post';
 import { baueRisse } from './risse';
+import { baueSpacarium, Spacariumleben } from './spacarium/spacarium';
 import { baueTerrarienraum, Terrarienleben } from './terrarien/raum';
 import { baueTerrarienhuelle } from './terrarienhuelle';
 import { baueDellen, type Dellenmodell } from './dellen';
@@ -161,13 +162,14 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueHeizraum(h, ecken);
   baueTerrarienhuelle(h);
   baueTerrarienraum(h, wuerfel(131), fein);
+  baueSpacarium(h, fein);
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
   rohrloecher(h);
   const stadtdeckel = wannenloch(h);
   baueBiosphaere(h.terrarien, wuerfel(83), fein);
-  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h, sanft), wege = new Ausgaenge(h, z, sanft), tueren = new Gartentueren(h, sanft), garage = new Garagenwege(h, sanft), dach = new Garagendach(h, satz, guete, sanft), ziegel = new Ziegeldach(satz, guete, sanft), leben = new Garagenleben(h, sanft, fein), bad = new Badleben(h, ecken, sanft), terrarien = new Terrarienleben(h, fein, sanft), krach = new Krachzeug(h, wuerfel(23), fein, sanft), sabotagen = new Sabotagen(h), ecke = new Fliegerecke(h, sanft), eimer = new Farbeimermodell(h, fein), schiff = new Schiffsflug(h, sanft), glaeser = new Haustierglaeser(h), risse = baueRisse(fein), fenster = new Fensterplatz(h, sanft), post = new Post(h, sanft), klappern = new Klapperzeug(h, sanft), schranke = new Autoschranke(h);
+  const pressen = baueMoebel(h, ecken), kaesten = new Kaesten(h, sanft), wege = new Ausgaenge(h, z, sanft), tueren = new Gartentueren(h, sanft), garage = new Garagenwege(h, sanft), dach = new Garagendach(h, satz, guete, sanft), ziegel = new Ziegeldach(satz, guete, sanft), leben = new Garagenleben(h, sanft, fein), bad = new Badleben(h, ecken, sanft), terrarien = new Terrarienleben(h, fein, sanft), spacarium = new Spacariumleben(fein, sanft), krach = new Krachzeug(h, wuerfel(23), fein, sanft), sabotagen = new Sabotagen(h), ecke = new Fliegerecke(h, sanft), eimer = new Farbeimermodell(h, fein), schiff = new Schiffsflug(h, sanft), glaeser = new Haustierglaeser(h), risse = baueRisse(fein), fenster = new Fensterplatz(h, sanft), post = new Post(h, sanft), klappern = new Klapperzeug(h, sanft), schranke = new Autoschranke(h);
   const ortsfest = [...ORTE.flatMap((o) => { const { boden, fest, krone, wand, oben, loch } = h[o]; return [boden, fest, krone, wand, oben, loch]; }), ...pressen.map((p) => p.bone)], bereiche = [...kaesten.bereiche(), ...tueren.bereiche(), ...garage.bereiche(), ...leben.bereiche(), ...bad.bereiche(), ...terrarien.bereiche(), ...dach.bereiche(), ...wege.bereiche(), ...krach.bereiche(), ...sabotagen.bereiche(), ...ecke.bereiche(), ...eimer.bereiche(), ...schiff.bereiche(), ...glaeser.bereiche(), ...fenster.bereiche(), ...post.bereiche(), ...klappern.bereiche(), ...schranke.bereiche()];
   garage.schiff = schiff;
   let draussen = true, stadtda = false;
@@ -192,7 +194,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     // Das Wasser im Bad kommt und geht mit dem Zimmer.
     if (o === 'badezimmer') teil.inhalt.add(...bad.netze);
     if (o === 'heizraum') teil.inhalt.add(...bad.heiznetze);
-    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze);
+    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze);
     return f;
   });
   // Was hinter dem Zaun liegt, sieht nur, wer auch den Garten sieht.
@@ -286,7 +288,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     dellen: dellen.stelle,
     gartentueren(auf) { tueren.setze(auf); },
     schranke(autoDavor, gleich) { schranke.setze(autoDavor, gleich); },
-    gras(fuesse, dt) { gras.stelle(fuesse, dt); wildgarten.fuesse(fuesse, dt); },
+    gras(fuesse, dt) { gras.stelle(fuesse, dt); spacarium.gaeste(fuesse); wildgarten.fuesse(fuesse, dt); },
     wildwelt: wildgarten,
     garagentor(auf) { garage.setzeTor(auf); },
     badtuer(auf) { bad.setzeTuer(auf); },
@@ -311,11 +313,12 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); sortiert = false; },
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); spacarium.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); sortiert = false; },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), terrarienNeu = terrarien.aktualisieren(dt, tief), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), eckeNeu = ecke.aktualisieren(dt, tief), eimerNeu = eimer.aktualisieren(tief), schiffNeu = schiff.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt), fensterNeu = fenster.aktualisieren(dt), postNeu = post.aktualisieren(dt, tief);
       klappern.aktualisieren(dt);
+      spacarium.aktualisieren(dt);
       ziegel.aktualisieren(dt, tief, rolle !== 'alien');
       schranke.aktualisieren(dt);
       wild.aktualisieren(dt, tief);
@@ -326,6 +329,6 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || terrarienNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || eckeNeu || eimerNeu || schiffNeu || glasNeu || fensterNeu || postNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); wildgarten.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); terrarien.entsorgen(); dach.entsorgen(); ziegel.entsorgen(); eimer.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); wildgarten.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); terrarien.entsorgen(); spacarium.entsorgen(); dach.entsorgen(); ziegel.entsorgen(); eimer.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }
