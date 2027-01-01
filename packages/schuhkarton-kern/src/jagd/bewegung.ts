@@ -8,6 +8,7 @@
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
 import { DURCHGAENGE, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, FARBWEG, STEIGWEG, umkehrbar, unterkante } from './arena.js';
+import { imBecken } from './badmoebel.js';
 import { anDerKante, aufBrettern, imHolpern, inPfuetze, vorSchranke } from './autostrecke.js';
 import { aufsGelaende, imWasser, vorDerWand } from './grund.js';
 import { beginneBlattsprung, faengtBlatt, federe, springtInsBlatt } from './blattsprung.js';
@@ -588,11 +589,16 @@ function amLochVorbei(f: Lauffigur, x: number, z: number): Punkt {
   return { x: x + nx * weit + nz * entlang, z: z + nz * weit - nx * entlang };
 }
 
-/** Die nächste freie Stelle im Umkreis von einem Meter. */
-function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
-  for (let weit = 0.1; weit < 1.05; weit += 0.1) for (let i = 0; i < 16; i++) {
+/**
+ * Die nächste freie Stelle im Umkreis von einem Meter. In der Wanne von zweien: Wen ein Boot an die Wand drückt, neben Badetuch oder Stäbchen, der kommt erst auf der
+ * anderen Seite des Boots wieder hoch.
+ */
+export function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
+  const bis = imBecken(f.x, f.z) ? 2.05 : 1.05;
+  for (let weit = 0.1; weit < bis; weit += 0.1) for (let i = 0; i < 16; i++) {
     const x = f.x + Math.sin((i * Math.PI) / 8) * weit, z = f.z + Math.cos((i * Math.PI) / 8) * weit;
-    if (istFrei(x, f.y, z, fest)) return { x, z };
+    // Weiter als einen Meter nur innerhalb der Wanne: Sonst käme er durch ihren Rand hinaus.
+    if ((weit < 1.05 || imBecken(x, z)) && istFrei(x, f.y, z, fest)) return { x, z };
   }
   return null;
 }
