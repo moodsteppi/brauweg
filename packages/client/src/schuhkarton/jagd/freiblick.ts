@@ -624,7 +624,7 @@ export class Freiblick {
       // Boden und Farbtropfen gehören nicht zum Alien: Sie werden nie durchscheinend und sparen sich die Rechnung.
       if (m.userData.bleibtFest) s.fragmentShader = s.fragmentShader.replace(DURCH_HAUT, '');
       // Wasser ist selbst durchsichtig: Um einen Schwimmer herum fehlte es sonst.
-      if (m.name === 'badwasser' || m.name === 'flusswasser') s.fragmentShader = s.fragmentShader.replace('  if (uFreiFigur.w <= 0.0) return;\n', '  return;\n');
+      if (m.name === 'badwasser' || m.name === 'flusswasser' || m.name === 'aquariumwasser') s.fragmentShader = s.fragmentShader.replace('  if (uFreiFigur.w <= 0.0) return;\n', '  return;\n');
     };
     // Ohne eigenen Schlüssel nähme three das Programm desselben Stoffs aus einer Szene ohne Freiblick.
     m.customProgramCacheKey = () => `${schluessel.call(m)}|frei${m.userData.bleibtFest ? '|fest' : ''}`;

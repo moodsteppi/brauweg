@@ -19,6 +19,7 @@ import { DROEHNT, STOERT, STREICH, WURF, istWaffenspiel } from '@brauweg/schuhka
 
 import { GLASENDE } from '../sabotagefilm';
 import { pflichtFuer } from './aliens';
+import { beckensatz, beckensatzAlien, beckenseit, handImWasser, type Beckenseit } from './beckenhinweis';
 import { eimersatz, eimersatzAlien } from './eimerhinweis';
 import { fliegersatz, fliegersatzAlien } from './flieger';
 import { stadtsatz, stadtseit, type Stadtseit } from './stadthinweis';
@@ -69,6 +70,9 @@ export interface Seit {
   rohrSeit: number | null;
   /** Und für Tropfstadt. */
   stadt: Stadtseit;
+  /** Und fürs große Aquarium; beim Alien, seit wann seine Hand zum ersten Mal darin ist. */
+  becken: Beckenseit;
+  handNassSeit: number | null;
   gartenSeit: number | null;
   /** Seit wann man an einer Hecke hängt, und so oft war das schon. */
   klettertSeit: number | null;
@@ -178,6 +182,8 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     lochSeit: alt?.lochSeit ?? (f && !imKasten && (alt?.untenSeit ?? null) === null && !untenDrin(f.y) && aliens.some((a) => a.pflicht === null && weit(f, a.hand) < HAND_NAH) && LOECHER.some((l) => weit(f, l) < LOCH_NAH) ? zeit : null),
     untenSeit: alt?.untenSeit ?? (f && untenDrin(f.y) && !imRohr(f.y) && !imStadt(f.y) ? zeit : null),
     stadt: stadtseit(alt?.stadt ?? null, sicht),
+    becken: beckenseit(alt?.becken ?? null, sicht),
+    handNassSeit: alt?.handNassSeit ?? (ich.rolle === 'alien' && handImWasser(sicht) ? zeit : null),
     rohrSeit: alt?.rohrSeit ?? (f && imRohr(f.y) ? zeit : null),
     gartenSeit: f && f.gang === null && !untenDrin(f.y) && !drinnen(f) ? alt?.gartenSeit ?? zeit : null,
     klettertSeit: klettert ? alt?.klettertSeit ?? zeit : null,
@@ -273,13 +279,15 @@ function koedersatz({ zeit, streiche, alien }: Sicht, ich: MenschSicht, stufe: P
 const fluchtInsLoch = ({ zeit }: Sicht, ich: MenschSicht, { stufe, kartons, rausSeit, lochSeit }: Seit): boolean =>
   !untenDrin(ich.y) && !ich.geheim?.verdeckt && stufe === null && ((kartons > 1 && frisch(zeit, rausSeit, KURZ.insLoch)) || frisch(zeit, lochSeit, KURZ.insLoch));
 
+/** Der Ausgang hoch oben im Aquarium. */
+const FILTER = DURCHGAENGE.find((d) => d.art === 'filter')?.nr;
 /** So nah (m) an der offenen Katzenklappe erfährt, wer im Flitzer sitzt, dass er hindurchpasst. */
 const KLAPPENNAH = 7;
 
 /** So viele Sekunden vor der Verlängerung heißt es für alle im Schuhkarton noch einmal: raus da. */
 const RAUSDA = 15;
 
-export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit, { echos, krach }: Gehoert = STILLE, ziel: { hinauf: boolean; weit: number } | null = null): Hinweis | null {
+export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | null, seit: Seit, { echos, krach }: Gehoert = STILLE, ziel: { hinauf: boolean; weit: number; schwimmt?: boolean } | null = null): Hinweis | null {
   if (sicht.ergebnis || sicht.uhr.phase === 'ende') return null;
   const { zeit, alien: { pannen } } = sicht, { stufe } = seit;
   // Wer raus ist, sieht erst den Film dazu (lage.ts lässt den Satz so lange weg).
@@ -312,6 +320,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (echos.some((e) => e.mensch === ich.id && frisch(zeit, e.um, KURZ.gehoert) && zeit >= e.um)) return { text: 'gehoert', ton: 'warnung' };
   const stadt = stadtsatz(sicht, ich, seit.stadt);
   if (stadt) return stadt;
+  const filter = FILTER === undefined ? undefined : sicht.durchgaenge[FILTER], becken = beckensatz(sicht, ich, seit.becken, filter?.zustand === 'offen');
+  if (becken && becken.ton !== 'ruhig') return becken;
   const eimer = eimersatz(sicht, ich, (nah, ort) => aliensIn(sicht).some((a) => a.pflicht === null && weit(ort, a.hand) < nah));
   if (eimer) return eimer;
   const koeder = koedersatz(sicht, ich, stufe);
@@ -339,6 +349,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (ich.ritt) return ich.ritt.lage === 'boden' && tat.art === 'absitzen' && frisch(zeit, seit.rittSeit, KURZ.ritt) ? { text: 'ritt', ton: 'gross' } : null;
 
   if (luft) return luft;
+  if (becken) return becken;
 
   // Über das Knacken selbst sagt die Karte alles.
   if (!tat.laeuft && seit.phase === 'endspurt' && frisch(zeit, seit.phaseSeit, KURZ.endspurt)) return { text: 'endspurt', ton: 'wichtig' };
@@ -370,7 +381,9 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const vor = ich.zustand === 'steht' ? vorDurchgang(ich) : null;
   if (vor && DURCHGAENGE[vor.nr]!.art !== 'brett' && sicht.durchgaenge[vor.nr]?.zustand === 'offen' && vor.nr !== FLIEGERWEG.nr) return ruhig('hinein');
   if (tat.pause && tat.pause.lage !== 'zaehlt') return ruhig(tat.pause.lage === 'vorbei' ? 'pauseVorbei' : 'pauseSpaeter');
-  if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT && ich.zustand !== 'faehrt') return ruhig('hinauf');
+  // Im Wasser klettert niemand: Da hält man den Knopf.
+  if (ich.taucht) return ziel?.hinauf && ziel.schwimmt && ziel.weit <= DAVOR && seit.becken.tauchgaenge <= ERKLAERT ? ruhig('becken.oben') : null;
+  if (ziel?.hinauf && !ziel.schwimmt && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT && ich.zustand !== 'faehrt') return ruhig('hinauf');
   // Zum ersten Mal draußen: erst, was zu suchen ist, dann, was noch.
   if (seit.kartons === 1 && da === 0 && frisch(zeit, seit.rausSeit, KURZ.ziel)) return ruhig('sucht', noetig);
   if (seit.kartons === 1 && !frisch(zeit, seit.rausSeit, KURZ.ziel) && frisch(zeit, seit.rausSeit, 2 * KURZ.ziel)) return ruhig('erkunden');
@@ -389,7 +402,7 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   if (alien.kreatur) return ruhig('kreaturHand');
   // Der andere ist gleich weg, und die Hand ist voll.
   if (alien.traegt && sicht.menschen.some((m) => m.id !== alien.traegt!.id && m.zustand !== 'geworfen' && !m.blinkt && !drinnen(m) && weit(m, alien.hand) < WURF.weite)) return { text: 'wirf', ton: 'gross' };
-  const farbe = eimersatzAlien(sicht);
+  const farbe = eimersatzAlien(sicht) ?? beckensatzAlien(sicht, seit.handNassSeit);
   if (farbe) return farbe;
   const luft = alien.traegt ? null : fliegersatzAlien(sicht, abflug);
   if (luft?.ton === 'warnung') return luft;

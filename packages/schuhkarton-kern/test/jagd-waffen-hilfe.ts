@@ -1,5 +1,6 @@
 import { FLIEGERWEG, STATIONEN, WAFFE_FUER } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
+import { sporenziel } from '../src/jagd/spiele/waffen/algen.js';
 import { lueckenort } from '../src/jagd/spiele/waffen/biber.js';
 import { eisfeld } from '../src/jagd/spiele/waffen/frost.js';
 import { samenort } from '../src/jagd/spiele/waffen/dornen.js';
@@ -18,7 +19,7 @@ import { SPIEL } from '../src/jagd/werte.js';
 import { ausgang, handUeber } from './jagd-hilfe.js';
 
 /** So lange zielt ein geübter Mensch, bis er schießt. Strahlen führt er ohne Pause. */
-const RUHE: Record<WaffenArt, number> = { magnet: 0.9, frost: 0, nagler: 0.8, schweiss: 0, schaum: 0.45, netz: 0.9, pfropfen: 1, schwerkraft: 0.4, harpune: 0.7, kaugummi: 0.4, harz: 0.6, dornen: 0.6, biber: 0.9 };
+const RUHE: Record<WaffenArt, number> = { magnet: 0.9, frost: 0, nagler: 0.8, schweiss: 0, schaum: 0.45, netz: 0.9, pfropfen: 1, schwerkraft: 0.4, harpune: 0.7, kaugummi: 0.4, harz: 0.6, dornen: 0.6, biber: 0.9, algen: 0.8 };
 /** Der nächste richtige Zug, allein aus dem, was in der Sicht steht. `ruht`: So lange tat er schon nichts. */
 export function waffenzug(a: Waffenaufgabe, um: number, ruht: number): Waffenzug | null {
   if (ruht < RUHE[a.art] - 1e-6 && !(a.art === 'kaugummi' && a.seit !== null)) return null;
@@ -41,6 +42,7 @@ export function waffenzug(a: Waffenaufgabe, um: number, ruht: number): Waffenzug
     case 'harpune': return a.fest < a.stellen.length && kommtRecht(a, um) ? auf(a.stellen[a.fest]!) : null;
     case 'harz': return a.drin < a.reihe.length && !guckt(a, um) && eichtakt(a, um) < 0.95 ? auf(harzstelle(a.reihe[a.drin]!)) : null;
     case 'dornen': return auf(samenort(a));
+    case 'algen': { const p = sporenziel(a, um); return p && auf(p); }
     case 'biber': return a.fest < a.reihen.length ? auf(lueckenort(a, a.fest, um + SPIEL.biber.flug)) : null;
     case 'kaugummi': { const loch = a.loecher[a.voll.indexOf(false)]; return loch && (a.seit === null || blase(a, um) >= loch.r - 0.01) ? auf(loch) : null; }
   }

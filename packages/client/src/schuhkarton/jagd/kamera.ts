@@ -205,7 +205,7 @@ export class Menschkamera {
     this.davor = null;
     this.hockt = this.hinter = 0;
     this.unterm = this.neben = this.enge = this.gangarm = null;
-    this.heckt = this.gangseite = this.gangdreh = 0;
+    this.heckt = this.gangseite = this.gangdreh = this.vorbei = 0;
     if (gier !== undefined) this.gier = gier;
   }
 
@@ -215,6 +215,7 @@ export class Menschkamera {
     this.gier = kurz(this.gier + this.zug + this.lehnt - dx * JE_PX);
     this.zug = this.lehnt = 0;
     this.gewischt = klemme(this.gewischt + dy * JE_PX, WISCHEN_VON, WISCHEN_BIS);
+    this.hub += dy * JE_PX;
     this.ruhe = 0;
   }
 
@@ -240,7 +241,11 @@ export class Menschkamera {
   private gangseite: -1 | 0 | 1 = 0;
   private gangdreh = 0;
   /** Wohin das Bild schaut. Im Gang ist das nicht ganz, wohin der Spieler dreht: Quer ist dort kein Platz. Danach richtet sich der Stick, sonst liefe er schräg zum Bild. */
-  get blickgier(): number { return kurz(this.gier + this.gangdreh); }
+  get blickgier(): number { return kurz(this.gier + this.gangdreh + this.vorbei); }
+  /** Um so viel schaut eine andere Kamera, die gerade gilt, daran vorbei (wasserkamera.ts). */
+  vorbei = 0;
+  /** So weit hat der Finger sie seit Beginn steiler gestellt, ohne Anschlag. Die Kamera unter Wasser hat ihre eigenen Grenzen und fragt nur, was dazukam. */
+  hub = 0;
   /** Und wie weit im Lasernetz. */
   private spinnt = 0;
   /** Wie weit sie schon steht, wie sie in Tropfstadt soll, 0 bis 1; wo sie dort zuletzt war, solange dessen Wände für sie gelten; und wo sie war, gemessen von der Figur. */

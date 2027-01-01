@@ -508,6 +508,35 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 - **Auf „niedrig“** bekommt nur Großes einen Umriss aus Tusche (`spare` in `bauteile.ts`): Bei Rundem kostet er so viel wie das Ding selbst.
 - **Nachsehen:** `proben/terrarien.html`, mit `sicht=alien` und `regeln=1`.
 
+### Aquarium und Spacarium
+
+**Der kleine Planet** (`PLANETARIUM` und `PLANETENSTUFE` in `jagd/terrarienraum.ts`, Bild in `jagd/modelle/planet/`). Mitten im Terrarienraum steht auf einem dicken Fuß ein Glaskasten von 2,7 m, in dem mehr Raum ist, als hineinpasst.
+
+- **Hinauf** geht es für Menschen über den Bücherstapel auf der Seite zur Tür (0,9 m) und von dort auf die Platte (2,4 m). Um das Glas bleibt ein Rand von 55 cm. Das Glas ist `spitz`: kein Halt. Unter dem Tisch läuft man hindurch.
+- **Die Scheiben** (`fenster.ts`, `shader.ts`) sind ein Netz aus zehn Dreiecken. Für jeden Bildpunkt läuft ein Strahl zum Planeten; es wird nichts zweimal gezeichnet, und es kostet nur, was von den Scheiben im Bild ist. Alle Scheiben teilen sich ein gedachtes Auge, das in derselben Richtung viel weiter weg steht als das wirkliche (`9 + 1,9 × Abstand`): Der Planet wirkt fern und riesig, und wer nah herangeht, sieht wie durch ein Bullauge hinein.
+- **Zu sehen:** Kontinente, Meer mit Tiefe und Sonnenglanz, Gebirge, Wüsten, Wälder, Eiskappen, ziehende Wolken mit vier Wirbelstürmen samt Schatten, blauer und an der Dämmerung roter Saum, Städte bei Nacht, Gewitter, Polarlicht, Mond, Sterne und Nebel. Aus der Nähe: ein Satellit, alle 26 s ein Raketenstart und fünf Schiffe mit Kielwasser.
+- **Texturen** rechnet `python3 scripts/fangjagd-planet-bauen.py` selbst (nichts aus dem Netz): `public/spiele/schuhkarton/planet/` mit `farbe.webp` 172 kB, `hoehe.webp` 57 kB, `wolken.webp` 33 kB, `lichter.webp` 14 kB, zusammen rund 280 kB (Grenze 600 kB, `planet.test.ts`). Geladen werden sie erst, wenn die Scheiben zum ersten Mal gezeichnet werden.
+- **Für das Alien** sind Kasten und Rahmen weg, von der Platte bleibt wie bei jedem Tisch nur Glas.
+- **Ansehen:** `npx vite` in `packages/client`, dann `/src/schuhkarton/jagd/proben/planet.html`.
+**Das Spacarium** (`SPACARIUM` in `jagd/terrarienraum.ts`, `modelle/spacarium/`) steht auf dem Futtertisch: ein Becken, in dem ein Stück Weltall ist, größer als das Becken selbst.
+
+- **Das Dunkel** (`weltall.ts`) zeichnet nur die Rückseiten des Kastens, und jeder Bildpunkt rechnet aus, wohin der Blick dort hinausginge. Die Sterne liegen auf drei gedachten Kugeln, 5, 10 und 26 m weit,
+  und verschieben sich beim Vorbeigehen gegeneinander. So gibt es von keiner Seite und auch nicht von oben eine Rückwand. Der Nebel ist einmal beim Bauen gemalt (`nebelbild`, sechs Bilder zu 96 × 96).
+  Der Planet mit dem Ring hängt wirklich im Becken, aber auch ihn rechnet der Bildpunkt: Das Ganze sind 12 Dreiecke.
+- **Die Wanne ist innen hohl und ohne Strich.** Striche rücken ein Stück zur Kamera, damit sie nicht in ihrer Fläche verschwinden; hinten schienen sie durch das Weltall, und man sah wieder eine Wand.
+- **Die Wesen** (`nervennetz.ts`, nur Rechnen) treiben, suchen den Nächsten und strecken ihm einen Faden entgegen, der sich auf halbem Weg gabelt. Trifft er, hält er 8 bis 16 s. Feuert eines, läuft ein Impuls
+  durch Arme und Faden, teilt sich an der Gabel und lässt die anderen feuern; danach ist jedes eine halbe Sekunde erschöpft, deshalb läuft die Welle nicht zurück. Steht jemand am Glas (bis 3,4 m), wenden
+  sie sich hin, kommen näher, feuern rund doppelt so oft, und der Impuls läuft weiter.
+- **Gezeichnet** werden sie in einem Aufruf (`nervenbild.ts`), zusammen mit Glanz und Schein auf dem Tisch. Addiert wird ohne Umrechnung in den Farbraum: Mit ihr summierten sich die Höfe zu Weiß.
+- Solange niemand hinsieht, steht alles still. Ansehen: `proben/terrarien.html`. Gemessen: rund 2.000 Dreiecke, bei Güte niedrig 830.
+
+**Aquarium in der Anzeige** (`jagd/oberflaeche/`):
+
+- **Der Weg** (`beckenweg.ts`): Der Wegweiser rechnet sonst nur am Boden; im Aquarium zählt auch die Höhe. Hinein geht es durch die Wasserhaut, die schneller erreicht ist, vom Boden also fast immer die
+  untere, von Momos Tisch aus die obere. Drinnen führt er um das Riff herum, in die Höhle durch ihren Mund. Liegt das Ziel höher, sagt die Anzeige „hinaufschwimmen“ (`Ziel.schwimmt`) statt „hinaufklettern“.
+- **Die Sätze** (`beckenhinweis.ts`) kommen nur die ersten ein, zwei Male: Man ertrinkt nicht, Knopf halten heißt hinauf, am Fisch lässt kurzes Tippen los. Qualle und die Lücke vor dem offenen Filter stehen jedes Mal da.
+- **Auf der Karte** rückt das Kästchen auf dem Riff zur Seite (`kastenplatz`), es läge sonst genau auf dem in der Höhle. Aquarium, Spacarium und der kleine Planet sind Zeichen zum Antippen, in der Legende unter „Orte“.
+
 ### Die Rohre
 
 In den Mauern und hinter den Schränken liegt **ein** Netz aus Lüftungsrohren für alle vier Zimmer und die Garage (`ROHRE` und `ROHRLOECHER` in `jagd/rohre.ts`): durch die Außenwände um das Haus herum und quer durch die lange Mauer in der Mitte.

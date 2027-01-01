@@ -80,6 +80,10 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'fliegt') return { name: 'faehrt', tempo: l.tempo };
   if (l.blatt && (l.zustand === 'federt' || l.zustand === 'schnellt')) return blatthaltung(l.blatt, l.blatt.fuesse);
   if (l.zustand === 'duckt' || l.zustand === 'huscht' || l.zustand === 'zuckt') return l.netz ? netzhaltung(l.netz) : { name: 'steht', tempo: 0 };
+  // Platzhalter, bis die Figur unter Wasser eigene Haltungen hat (taucht, haengt_am_fisch, elektrisiert).
+  if (l.zustand === 'taucht') return { name: 'schwimmt', tempo: l.tempo };
+  if (l.zustand === 'haengt_am_fisch') return { name: 'klettert', tempo: l.tempo };
+  if (l.zustand === 'elektrisiert') return { name: 'faellt', tempo: 0 };
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   if (l.zustand === 'knackt' && typeof l.kurbel === 'number') return { name: 'dreht_kurbel', tempo: l.kurbel };
   return { name: l.zustand, tempo: l.tempo };
@@ -304,7 +308,7 @@ export class Figuren {
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
-      if ((gruppe.visible || id === ich) && !inHand && !imAuto && !reitet && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null, netz });
+      if ((gruppe.visible || id === ich) && !inHand && !imAuto && !reitet && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, winkel: o.winkel, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null, netz });
     }
     this.hauben.fertig(); this.farbhauben.fertig();
   }

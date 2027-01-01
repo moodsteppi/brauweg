@@ -92,8 +92,8 @@ describe('Das Haus', () => {
   // Der Terrarienraum mit seinen vier Becken, der Quallenkugel und allem, was darin schwimmt, kostet bei voller Güte 44.000, bei wenig 19.000 (terrarien/terrarien.test.ts). Im Bild ist er nur, wenn man darin steht oder durch die Tür der Küche schaut.
   it.each([['hoch', 'mensch', 529_000], ['hoch', 'alien', 394_000], ['niedrig', 'mensch', 418_000], ['niedrig', 'alien', 308_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
-    // Die Menschen haben dazu das Dach der Garage, den Spiegel im Bad und das Lasernetz im Spinnentunnel. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr, und Glas und Wasser bei den Terrarien noch eines.
-    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 34 : 37);
+    // Die Menschen haben dazu das Dach der Garage, den Spiegel im Bad und das Lasernetz im Spinnentunnel. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr, und Glas und Wasser bei den Terrarien noch eines, dazu die Scheiben vom kleinen Planeten (nur bei den Menschen).
+    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 34 : 38);
     expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });

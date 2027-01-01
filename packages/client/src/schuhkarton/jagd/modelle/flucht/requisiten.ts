@@ -12,6 +12,8 @@ import { amBoden, Bastler, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, t
 import { HOLZ, kreis, type Zufall } from '../formen';
 import { bauePapierflieger } from '../papierflieger';
 import { bodenhoehe } from '../umgebung';
+import type { Beutelbild } from './beutel';
+import { baueBeutelzeug } from './beutelbau';
 import { GRASFELD, leineBei, MENGE, NEST, type Requisit, type Teil } from './ablauf';
 import type { Wildbild } from './wild';
 import { baueWildkulisse } from './wildkulisse';
@@ -20,7 +22,7 @@ type P3 = [number, number, number];
 export interface Requisiten {
   gruppe: Group;
   /** `null`: Es läuft kein Film. `t` sind seine Sekunden; danach laufen Beine, Flügel und Halme. */
-  stelle: (b: { teile: Partial<Record<Requisit, Teil>>; streift?: readonly Punkt[] | undefined; wild?: Wildbild } | null, t: number) => void;
+  stelle: (b: { teile: Partial<Record<Requisit, Teil>>; streift?: readonly Punkt[] | undefined; wild?: Wildbild; beutel?: Beutelbild } | null, t: number) => void;
   entsorgen: () => void;
 }
 const R = Math.PI / 2, RUND = Math.PI * 2;
@@ -300,8 +302,8 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
   }
   alle.set('gras', felder.map((f) => f.b));
   // Die drei Filme aus dem Wildgarten haben ihre eigene Bühne; solange eine davon spielt, ist von hier nichts zu sehen.
-  const eigenes = new Group(), wild = baueWildkulisse({ guete });
-  gruppe.add(eigenes, wild.gruppe);
+  const eigenes = new Group(), wild = baueWildkulisse({ guete }), beutel = baueBeutelzeug({ guete });
+  gruppe.add(eigenes, wild.gruppe, beutel.gruppe);
   const fertig = k.fertig(eigenes, guete, fein ? 0.6 : 0.9), knochen = [...alle];
   gruppe.visible = false;
 
@@ -323,8 +325,9 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
     stelle(b, t) {
       gruppe.visible = b !== null;
       wild.stelle(b?.wild ?? null, t);
-      eigenes.visible = b !== null && !b.wild;
-      if (!b || b.wild) return;
+      beutel.stelle(b?.beutel ?? null, t);
+      eigenes.visible = b !== null && !b.wild && !b.beutel;
+      if (!b || b.wild || b.beutel) return;
       const weg: Bone[] = [];
       for (const [r, teile] of knochen) {
         const p = b.teile[r];
@@ -357,6 +360,6 @@ export function baueRequisiten({ guete }: Bauart): Requisiten {
       if (b.teile.gras) for (const f of felder) neige(f, t, b.streift ?? []);
       fertig.verstecke(weg);
     },
-    entsorgen() { fertig.entsorgen(); wild.entsorgen(); gruppe.removeFromParent(); },
+    entsorgen() { fertig.entsorgen(); wild.entsorgen(); beutel.entsorgen(); gruppe.removeFromParent(); },
   };
 }

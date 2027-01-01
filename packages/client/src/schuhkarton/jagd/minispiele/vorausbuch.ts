@@ -14,7 +14,7 @@ import { LUFT, VERLOREN, fortschritt, type Offen, type Regung } from './zugbuch'
 type Eigen = NonNullable<PflichtSicht['eigen']>;
 type OffeneArt = OffeneAufgabe['art'];
 
-const OFFENE: Record<OffeneArt, true> = { rohr: true, muell: true, katze: true, teller: true, buecher: true, lampe: true, schalter: true, fernseher: true, motor: true, wanne: true, heizung: true, magnet: true, frost: true, nagler: true, schweiss: true, schaum: true, netz: true, pfropfen: true, schwerkraft: true, harpune: true, kaugummi: true, harz: true, dornen: true, biber: true };
+const OFFENE: Record<OffeneArt, true> = { rohr: true, muell: true, katze: true, teller: true, buecher: true, lampe: true, schalter: true, fernseher: true, motor: true, wanne: true, heizung: true, magnet: true, frost: true, nagler: true, schweiss: true, schaum: true, netz: true, pfropfen: true, schwerkraft: true, harpune: true, kaugummi: true, harz: true, dornen: true, biber: true, algen: true };
 export const istOffen = (art: SpielArt): art is OffeneArt => art in OFFENE;
 const offeneAufgabe = (a: SpielSicht | null): OffeneAufgabe | null => (a && istOffen(a.art) ? (a as OffeneAufgabe) : null);
 
