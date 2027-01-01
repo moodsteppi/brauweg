@@ -5,8 +5,9 @@
 import {
   aufFleck, DINGE, drinnen, flaecheUnter, HOCHPLATTEN, imKarton, LACHEN, MOEBEL, raumBei, SCHNEE, STATIONEN, untenDrin, type Hochplatte, type MoebelArt,
 } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { aufBrettern, inPfuetze as inStreckenpfuetze } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
-import { GLASHAUS, inHoehle, TUEMPEL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { hinterGlas, inHoehle, TUEMPEL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { GRIFFIG, HINDERNISSE, imWasser, type HindernisArt } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { BAUPLAETZE, imKanal, imStadt, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
@@ -42,7 +43,8 @@ const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = 
   blumentopf: 'stein', giesskanne: 'blech', fensterbank: 'stein',
   riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
   // Auf den Becken der Terrarien steht man auf Glas; das klingt hart.
-  becken: 'stein', aquarium: 'stein', quallenkugel: 'stein',
+  becken: 'stein', sandsack: 'stoff', futtersack: 'stoff',
+  planetenfuss: 'holz', planetenstufe: 'pappe', planetenglas: 'stein', planettisch: 'holz',
   buecherwand: 'pappe', buecherstapel: 'pappe', brueckenbuch: 'pappe', kistenwand: 'pappe', geraetewand: 'blech', bettsaum: 'stoff',
 };
 const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein', dickhecke: 'gras', heckendach: 'gras', kiesel: 'stein', huetchen: 'pappe', ast: 'holz', schanze: 'holz' };
@@ -63,7 +65,7 @@ export function untergrundBei(o: Punkt3, { fest, nass, ueber = 0 }: Boden): Unte
   if (o.y > 3 && imBecken(o.x, o.z)) return 'holz';
   if (inPfuetze(o, ueber)) return 'wasser';
   const f = flaecheUnter(o.x, o.z, o.y + NAH, fest);
-  return f && f.y > 0.05 && f.y > o.y - NAH ? aufFlaeche(f.id) : amBoden(o, nass);
+  return f && f.y > 0.05 && !(f.id === 'momotisch' && hinterGlas(o)) && f.y > o.y - NAH ? aufFlaeche(f.id) : amBoden(o, nass);
 }
 
 const HUETTEN: ReadonlySet<string> = new Set(BAUPLAETZE.filter((p) => p.viertel === 'arm').map((p) => p.id));
@@ -96,7 +98,9 @@ function aufFlaeche(id: string): Untergrund {
 function amBoden(o: Punkt3, nass: boolean): Untergrund {
   if (!drinnen(o)) return imWasser(o.x, o.z) || inStreckenpfuetze(o) ? 'wasser' : aufBrettern(o) ? 'holz' : 'gras';
   if (imKarton(o)) return 'pappe';
-  if (o.x > GLASHAUS.x0 && o.x < GLASHAUS.x1 && o.z > GLASHAUS.z0 && o.z < GLASHAUS.z1) return Math.hypot((o.x - TUEMPEL.x) / TUEMPEL.rx, (o.z - TUEMPEL.z) / TUEMPEL.rz) < 1 ? 'wasser' : inHoehle(o) ? 'stein' : 'erde';
+  if (hinterGlas(o)) return Math.hypot((o.x - TUEMPEL.x) / TUEMPEL.rx, (o.z - TUEMPEL.z) / TUEMPEL.rz) < 1 ? 'wasser' : inHoehle(o) ? 'stein' : 'erde';
+  // Im großen Aquarium liegt Sand.
+  if (o.x > BECKEN.x0 && o.x < BECKEN.x1 && o.z > BECKEN.z0 && o.z < BECKEN.z1) return 'erde';
   if (SCHNEE.some((s) => aufFleck(s, o.x, o.z))) return 'schnee';
   if (nass && Math.hypot(o.x - STATIONEN.rohr.x, o.z - STATIONEN.rohr.z) < PFUETZE) return 'wasser';
   const lache = LACHEN.find((l) => aufFleck(l, o.x, o.z));

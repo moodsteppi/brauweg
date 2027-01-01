@@ -11,6 +11,7 @@
 import type { Server } from 'node:http';
 
 import { imUmfang, type Umfang } from '../umfang.js';
+import { abweisen } from './abweisen.js';
 import { RaidGateway } from './raid.js';
 import { RoyaleGateway } from './royale.js';
 import { SchuhkartonGateway } from './schuhkarton.js';
@@ -47,7 +48,7 @@ export function umfangGatewaysAnmelden(
   }
   server.on('upgrade', (anfrage, socket) => {
     if (!pfade.has(anfrage.url?.split('?')[0] ?? '')) {
-      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+      abweisen(socket, '404 Not Found', 'Connection: close');
     }
   });
   return { schuhkarton };

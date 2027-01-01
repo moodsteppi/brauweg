@@ -96,9 +96,8 @@ export interface StreichStand { nr: number; stufe: StreichStufe; seit: number; m
 export interface TerrariumStand extends Riegelstand { male: number; wieder: number; offen: boolean }
 /**
  * `drin`: im Terrarium. `raus`: Der Deckel ist eben auf, sie klettert leise hinaus. `frei`: Sie läuft durchs Haus, und das Alien hört nur noch sie, bis es sie fängt.
- * `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
+ * `wartet`: Sie sitzt vor der Klappe auf dem Tisch, still und für keine Hand zu fassen; aufsteigen kann man schon. `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
  */
-/** `wartet`: Eben befreit, sitzt sie noch einen Augenblick oben auf dem Tisch vor der Klappe und lässt jemanden aufsteigen. Packen kann sie dort niemand. */
 export type KreaturLage = 'drin' | 'raus' | 'wartet' | 'frei' | 'hand' | 'heim';
 /** Halb Spinne, halb Fledermaus (kreatur.ts). `seit`: Beginn der Lage. `von`: Von hier flattert sie los (`raus`, `heim`). `dauer`: So lange ist sie dabei unterwegs. */
 export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean; /** Wer auf ihr sitzt (reiten.ts). Sie ist dabei immer `frei`. */ reiter: MenschId | null; /** `heim`: Sie hat jemanden hinausgebracht und fliegt aus eigener Kraft, nicht in der Blase. */ flattert: boolean }
@@ -838,8 +837,8 @@ export interface HarzAufgabe { art: 'harz'; ab: number; start: number; reihe: nu
 export interface DornenAufgabe { art: 'dornen'; glut: { x: number; y: number; r: number }[]; ranken: { x: number; y: number }[] }
 /** Die Stammkanone am Damm. Je Reihe treibt eine Lücke hin und her, von unten nach oben zu füllen. `landet`: Dann ist der letzte Stamm da, der traf. */
 export interface BiberAufgabe { art: 'biber'; ab: number; reihen: { takt: number; start: number }[]; fest: number; landet: number | null }
-/** Der Algenwerfer am Filter: `zu`: welche Schlitze schon zugewachsen sind. Das Rad mit ihnen dreht sich (spiele/waffen/algen.ts). */
-export interface AlgenAufgabe { art: 'algen'; ab: number; start: number; zu: boolean[] }
+/** Der Algenwerfer am Filter. `saeulen`: So steigen die Blasen unter jedem Schlitz. `strom`: wo die Strömung in ihrem Hin und Her anfing. `zu`: welche Schlitze zuwachsen. `landet`: Dann ist die letzte Spore oben. */
+export interface AlgenAufgabe { art: 'algen'; ab: number; saeulen: { takt: number; start: number }[]; strom: number; zu: boolean[]; landet: number | null }
 export type Waffenaufgabe = AlgenAufgabe | HarzAufgabe | DornenAufgabe | BiberAufgabe | MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */

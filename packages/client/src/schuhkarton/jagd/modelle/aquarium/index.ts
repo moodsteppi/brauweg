@@ -11,7 +11,7 @@ import { Box3, Group, Vector3, type Bone } from 'three';
 
 import { BECKEN, STEGBRETT, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { fischort, neueFische, type Fischlage } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
-import type { FischStand, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, FischStand, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Bastler, lage, wuerfel, type Fertig, type Guete, type Stoffsatz } from '../../../modelle/stil-haus';
 import { SCHNITT } from '../formen';
@@ -19,7 +19,7 @@ import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { spare } from '../terrarien/bauteile';
 import { baueFerne, baueRahmen } from './becken';
 import { Reitfische } from './fische';
-import { Filter, type Filterstand } from './filter';
+import { Filter, type Filterlaut, type Filterstand } from './filter';
 import { Kleintiere } from './kleintiere';
 import { baueKorallen } from './korallen';
 import { baueAquariumluft } from './luft';
@@ -58,7 +58,11 @@ export interface Aquariummodell {
   druckwelle(ort: Punkt3): void;
   neu(): void;
   /** Wie es um die Klappe im Filter steht. */
-  filter(stand: Filterstand): void;
+  filter(d: DurchgangSicht, frei: boolean): void;
+  /** Was am Filter eben zu hören war. */
+  hole(): Filterlaut[];
+  /** `offen`: Ein Kiesel klemmt im Rad. `algen`: zugewachsen. */
+  readonly filterstand: Filterstand;
   /** `tief`: wie weit die Wände für das Alien unten sind. */
   aktualisieren(dt: number, tief: number): void;
   entsorgen(): void;
@@ -91,10 +95,11 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz);
   let stand: Beckenstand = { zeit: 0, fische: neueFische(), geritten: () => null, leute: [], hand: null }, letzteZeit = 0, schreck: (Punkt3 & { bis: number }) | null = null;
   const warHand = new Vector3(NaN);
+  const verstecke = (): void => netz.verstecke([...(tiefer >= 1 ? [wand, ferne] : []), ...filter.weg], [wand, ferne]);
   const stelle = (): void => {
     const auf = 1 - tiefer * tiefer * (3 - 2 * tiefer);
     for (const b of [wand, ferne]) b.matrix.makeScale(1, Math.max(0.001, auf), 1).setPosition(0, SCHNITT * (1 - auf), 0);
-    netz.verstecke(tiefer >= 1 ? [wand, ferne] : [], [wand, ferne]);
+    verstecke();
     u.uTief.value = 1 - auf;
   };
   /** Die Truhe geht alle paar Sekunden einen Spalt auf, lässt einen Schwall Blasen heraus und klappt wieder zu. */
@@ -129,13 +134,15 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
     hindurch(ort) { luft.ring(ort.x, ort.y + 0.6, 1); luft.schub({ x: ort.x, y: ort.y + 0.6, z: BECKEN.z0 + 0.5 }); },
     druckwelle(ort) { schreck = { ...ort, bis: u.uUhr.value + 0.6 }; luft.schub(ort); },
     neu() { luft.neu(); filter.neu(); fische.neu(); schreck = null; },
-    filter(stand) { filter.setze(stand); },
+    filter(d, frei) { filter.setze(d, frei); },
+    hole: () => filter.hole(),
+    get filterstand() { return filter.lage; },
     aktualisieren(dt, tief) {
       u.uUhr.value = (u.uUhr.value + dt * (sanft ? 0.4 : 1)) % 3600;
       satz.uniformen.uTag.value = haus.uniformen.uTag.value; satz.uniformen.uZeit.value = haus.uniformen.uZeit.value;
       // Steht die Spielzeit (Probeseite, Ende der Runde), schwimmen sie trotzdem weiter.
       if (stand.zeit === letzteZeit) stand = { ...stand, zeit: stand.zeit + dt }; letzteZeit = stand.zeit;
-      if (da) { lebe(dt); filter.aktualisieren(dt); oeffne(u.uUhr.value); }
+      if (da) { lebe(dt); filter.aktualisieren(dt); verstecke(); oeffne(u.uUhr.value); }
       if (tief !== tiefer) { tiefer = tief; stelle(); }
     },
     entsorgen() { netz.entsorgen(); luft.entsorgen(); wald.entsorgen(); schwarm.entsorgen(); quallen.entsorgen(); satz.entsorgen(); },

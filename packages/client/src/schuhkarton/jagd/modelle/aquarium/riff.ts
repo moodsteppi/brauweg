@@ -17,7 +17,7 @@ function bogen(x: number, z0: number, z1: number, hoch: number, n: number, rund:
   const mitte = (z0 + z1) / 2, halb = (z1 - z0) / 2;
   return Array.from({ length: n + 1 }, (_, i): P3 => {
     const a = Math.PI * (1 - i / n), c = Math.cos(a), s = Math.sin(a), e = 2 / rund, g = 1 + rau * (i % 2 ? 1 : -0.4) * (0.5 + 0.5 * Math.sin(x * 3.1 + i * 1.7));
-    return [x, Math.max(-0.1, Math.abs(s) ** e * hoch * (s > 0.97 ? 1 : g) - (i === 0 || i === n ? 0.1 : 0)), mitte - Math.sign(-c) * -1 * Math.abs(c) ** e * halb * (Math.abs(c) > 0.99 ? 1 : g)];
+    return [x, Math.max(-0.1, Math.abs(s) ** e * hoch * (s > 0.97 ? 1 : g) - (i === 0 || i === n ? 0.1 : 0)), mitte + Math.sign(c) * Math.abs(c) ** e * halb * (Math.abs(c) > 0.99 ? 1 : g)];
   });
 }
 function hoehle(k: Bastler, fein: boolean): void {
@@ -45,13 +45,15 @@ export function baueGrund(k: Bastler, w: Zufall, fein: boolean): void {
   // Flecken aus dunklerem und hellem Kies, und verstreute Glasperlen: Sonst wäre er eine leere Fläche.
   for (let i = 0; i < (fein ? 26 : 12); i++) { const x = B.x0 + 0.8 + w() * (B.x1 - B.x0 - 1.6), z = B.z0 + 0.6 + w() * (B.z1 - B.z0 - 1.2); if (x > H.x0 - 0.8 && x < H.x1 + 0.6 && z > H.z0 - 0.7) continue; flicken(k, x, z, 0.5 + w() * 0.9, 0.35 + w() * 0.5, w() * 3, i % 3 ? '#f2cf96' : '#fff1cd', 0.008 + (i % 4) * 0.004, fein); }
   for (let i = 0; i < (fein ? 52 : 24); i++) { const x = B.x0 + 0.3 + w() * (B.x1 - B.x0 - 0.6), z = B.z0 + 0.25 + w() * (B.z1 - B.z0 - 0.5), r = 0.03 + w() * w() * 0.07; k.bei(lage(x, kieshoehe(x, z) + r * 0.25, z, w() * 3), () => k.kugel(r, 5, { farbe: KIESEL[i % KIESEL.length]!, linie: 0, muster: 'papier' }, r * 0.62)); }
-  k.stueck(() => { hoehle(k, fein); turm(k, fein); for (const [i, [x, y, z, r, f]] of ABSAETZE.entries()) k.bei(lage(x, y, z, i * 1.9), () => k.kugel(r, fein ? 8 : 6, i % 2 ? FELS : FELSHELL, r * f)); });
+  // Die Höhle ist kein Gegenstand für sich: Ein solcher löst sich ganz auf, sobald die Kamera darin steckt (freiblick.ts), und drinnen stünde man dann im Freien. Der Turm darüber darf weichen.
+  k.zusammen(() => hoehle(k, fein));
+  k.stueck(() => { turm(k, fein); for (const [i, [x, y, z, r, f]] of ABSAETZE.entries()) k.bei(lage(x, y, z, i * 1.9), () => k.kugel(r, fein ? 8 : 6, i % 2 ? FELS : FELSHELL, r * f)); });
   // Krusten in Farbe auf dem Fels: Algenrasen, Schwämme.
   const KRUSTE = ['#e86f9a', '#57c2a8', '#f2a65a', '#8f6fd0', '#d8e07a'] as const;
   for (let i = 0; i < (fein ? 30 : 14); i++) {
     const f = KRUSTE[i % KRUSTE.length]!, g = 0.16 + w() * 0.26, t = i % 3;
     // Oben auf der Höhle, an ihrer Nordseite und auf dem Sims, jeder in einer eigenen Höhe.
-    const [m, y] = t === 0 ? [amBoden(51 + w() * 0.8, H.dach + 0.012 + i * 0.0012, 61.2 + w() * 2.1), 0] : t === 1 ? [amBoden(48 + w() * 2.2, S.hoehe + 0.01 + i * 0.0012, 61.9 + w() * 1.5), 0] : [amBoden(47.9 + w() * 3.2, H.dach + 0.012 + i * 0.0012, 60.45 + w() * 0.65), 0];
+    const [m, y] = t === 0 ? [amBoden(51 + w() * 0.8, H.dach + 0.012 + i * 0.0012, 61.2 + w() * 2.1), 0] : t === 1 ? [amBoden(49.35 + w() * 0.9, S.hoehe + 0.01 + i * 0.0012, 61.9 + w() * 1.5), 0] : [amBoden(47.9 + w() * 3.2, H.dach + 0.012 + i * 0.0012, 60.45 + w() * 0.65), 0];
     void y; k.bei(m, () => k.blatt(fladen(g * 2, g * 1.5, fein ? 9 : 7, 0.22, i), { farbe: f, muster: 'flausch', linie: fein ? 0.9 : 0 }));
   }
   // Große Steine am Rand: runde Brocken in Gruppen.

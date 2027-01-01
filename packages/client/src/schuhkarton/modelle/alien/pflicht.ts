@@ -26,8 +26,8 @@ const SCHAUT: Record<SpielArt, number> = {
   kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: winkelIn(-0.464), wanne: 0, heizung: 0,
   // Vor den Ausgängen: die Mauer hinten, das Fenster rechts, das Gitter links, die Luke schräg vorn, das Klo vorn, Abfluss und Rolltor hinten in der Garage; am gegrabenen Gang steht es draußen und schaut zum Haus.
   magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: winkelIn(Math.PI / 2), nagler: -0.62, schweiss: -Math.PI / 2, schwerkraft: 0, harpune: 0, kaugummi: winkelIn(Math.PI / 2),
-  // Im Wildgarten: schräg hinüber zum Kobel, geradeaus zur Hecke und am Steg vorbei zum Damm.
-  harz: 0.87, dornen: 0, biber: -1.2, algen: -1.2,
+  // Im Wildgarten: schräg hinüber zum Kobel, geradeaus zur Hecke und am Steg vorbei zum Damm. Der Filter hängt an der Südwand vom Terrarienraum.
+  harz: 0.87, dornen: 0, biber: -1.2, algen: 0,
 };
 /**
  * So hält es eine Waffe: der Griff in der Rechten, der Lauf in der Linken. `ruck`: Stöße je Sekunde, 0 bei einem Strahl. `zielt`: So weit wandern beide Hände zusammen
@@ -48,7 +48,8 @@ const HAELT: Record<WaffenArt, { ruck: number; zielt: (t: number) => readonly [n
   // Der Kobel hängt hoch. Von Fuge zu Fuge, und dazwischen lauert es, wo das Eichhörnchen gerade ist.
   harz: { ruck: 1.3, zielt: (t) => [[-0.4, 0, 0.45, 0][Math.floor(t * 1.3) % 4]!, [2.1, 2.5, 2.1, 1.75][Math.floor(t * 1.3) % 4]!] },
   dornen: { ruck: 0.7, zielt: (t) => [-0.8 + 1.6 * Math.min(1, ((t * 0.7) % 1) * 1.3), [-0.4, 0, 0.35][Math.floor(t * 0.7) % 3]!] },
-  algen: { ruck: 0.3, zielt: (t) => [0.2 * Math.sin(t * 1.3), -0.3 + 0.1 * Math.sin(t * 2.1)] },
+  // Der Filter hängt hoch. Es geht mit der Blase hinauf und ruckt, wenn sie oben ist.
+  algen: { ruck: 0.7, zielt: (t) => [[-0.35, 0.3, 0][Math.floor(t * 0.7) % 3]!, 0.6 + 0.8 * ((t * 0.7) % 1)] },
   biber: { ruck: 0.8, zielt: (t) => [0.15 * Math.sin(t * 2.4), -0.8 + 0.18 * (Math.floor(t * 0.8) % 4)] },
 };
 export const station = (spiel: SpielArt): { ort: { x: number; z: number }; winkel: number } => ({ ort: STATIONEN[spiel], winkel: SCHAUT[spiel] });
@@ -217,7 +218,7 @@ export function arbeitsblick(spiel: SpielArt, t: number, aus: Vector3): Vector3 
     case 'harpune': return aus.set(0.4 * Math.sin(t * 1.7), 2.6 + 0.5 * Math.abs(Math.sin(t * 3.2)), -4.6);
     case 'harz': return aus.set(0.3 * Math.sin(t * 2.1), 9.4, -4.4);
     case 'dornen': return aus.set(1.1 * Math.sin(t * 1.5), 2.6, -4.6);
-    case 'algen': return aus.set(0.2 * Math.sin(t * 1.3), 2.2, -4.4);
+    case 'algen': return aus.set(0.5 * Math.sin(t * 1.5), 7.4 + 0.5 * Math.sin(t * 2.2), -4.4);
     case 'biber': return aus.set(0.2 * Math.sin(t * 1.7), 1.6, -4.4);
     case 'magnet': case 'schweiss': case 'schaum': case 'pfropfen': return aus.set(0.4 * Math.sin(t * 1.7), 3, -4.6);
   }

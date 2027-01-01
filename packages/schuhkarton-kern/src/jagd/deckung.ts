@@ -7,6 +7,7 @@
  *
  * - Hinter dem Möbel heißt: Es steht zwischen Hand und Figur, ist höher als sie, und sie steht dicht dahinter (DECKUNG.dicht). Mitten im Zimmer deckt nichts,
  *   dort sieht das Alien von oben über alles hinweg. Über Fernsehbank und Kommode schwebt die Hand; von dort schaut sie auf beiden Seiten hinunter.
+ * - Unter dem Raumschiff und unter dem großen Terrarium ist man wie unter einem Dach: Dort sieht sie nur, wer dicht neben ihr ist.
  * - In der Höhle im Terrarium sieht sie niemanden, so nah sie auch kommt: Da ist Fels darüber, und hinein langt sie nicht.
  * - Im Kleiderschrank ist es dunkel und hängt voller Mäntel: Dort sieht sie nur, was dicht unter ihr ist, und kommt nur langsam voran (bremst in arena.ts).
  * - Unter dem Bett (bett.ts) ist es genauso, nur stehen dort Bücher und Kisten statt der Mäntel. Wer oben darauf liegt, den deckt nichts.
@@ -20,7 +21,7 @@
 import { HANDHOCH, INNEN, MAUER, MOEBEL, RAUMSCHIFF, SCHRANK, imIrrgang, trifft, unterRaumschiff, type MoebelArt } from './arena.js';
 import { imBadversteck } from './badmoebel.js';
 import { inRiffhoehle } from './beckenkoerper.js';
-import { inHoehle } from './biosphaere.js';
+import { inHoehle, unterGlashaus } from './biosphaere.js';
 import { HINDERNISSE, drinnen } from './grund.js';
 import { gruenBei } from './gruen.js';
 import { WILDTEILE } from './wildflaechen.js';
@@ -28,7 +29,7 @@ import { imWildgarten } from './wildgarten.js';
 import type { Punkt, Rechteck } from './typen.js';
 import { DECKUNG, MENSCH } from './werte.js';
 
-const DECKEND: ReadonlySet<MoebelArt> = new Set(['fernsehbank', 'fernseher', 'kuehlschrank', 'riesenregal', 'kommode', 'vorratsschrank', 'gewitterglas', 'roboter', 'becken', 'aquarium', 'quallenkugel']);
+const DECKEND: ReadonlySet<MoebelArt> = new Set(['fernsehbank', 'fernseher', 'kuehlschrank', 'riesenregal', 'kommode', 'vorratsschrank', 'gewitterglas', 'roboter', 'becken']);
 interface Kasten { x0: number; x1: number; z0: number; z1: number; y: number }
 /** Alles, wohinter man sich stellen kann. Der Kleiderschrank zählt als ein Klotz, seine Wände einzeln hätten am Spalt eine Lücke. */
 export const DECKMOEBEL: readonly Kasten[] = [
@@ -63,5 +64,5 @@ export function gedeckt(hand: Punkt, p: Punkt & { y?: number }): boolean {
   if (inRiffhoehle({ ...p, y })) return Math.hypot(p.x - hand.x, p.z - hand.z) > DECKUNG.nah;
   if (y < 0 || Math.hypot(p.x - hand.x, p.z - hand.z) <= DECKUNG.nah) return false;
   // Durch die Hauswand deckt nichts: Wer draußen an ihr entlangläuft, stünde sonst hinter dem Regal im Zimmer.
-  return imIrrgang(p) || unterRaumschiff(p) || imBadversteck(p) || (drinnen(p) && !imWildgarten(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
+  return imIrrgang(p) || unterRaumschiff(p) || unterGlashaus(p) || imBadversteck(p) || (drinnen(p) && !imWildgarten(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));
 }

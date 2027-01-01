@@ -72,7 +72,7 @@ const glasfilm = ({ x, y, z }: Punkt3): Film => ({
 export const KREATURFILM = 30;
 export const KREATURENDE = KREATUR.raus + 0.45;
 /** Ein Ort im eigenen Maß des großen Terrariums (biosphaere.ts). */
-const beimGlas = (x: number, y: number, z: number): Stelle => [x + VERSATZ.x, y, z + VERSATZ.z];
+const beimGlas = (x: number, y: number, z: number): Stelle => [x + VERSATZ.x, y + VERSATZ.y, z + VERSATZ.z];
 /** Wo ihr Kopf ist, während sie hinausklettert. */
 const dieKreatur = (t: number): Stelle => { const o = hinaus(Math.min(1, t / KREATUR.raus)); return [o.x, o.y + 0.5, o.z]; };
 

@@ -1,10 +1,10 @@
 /** Das große Aquarium gegen die Maße des Kerns: Worauf man steht, ist da und eben; wo man schwimmt, ist frei; Tiere bleiben im Wasser; und das Ganze kostet nicht mehr, als ein Handy trägt. */
-import { PerspectiveCamera, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
+import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { BECKEN, FILTERKLAPPE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { fischlage, imWasser, neueFische } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
-import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { gezeichneteEcken, Stoffsatz, wuerfel, type Guete } from '../../../modelle/stil-haus';
 import { fertigeListe, flackerstellen, leereListe, sammle } from '../flackersuche';
@@ -13,6 +13,8 @@ import { baueAquarium, type Aquariummodell } from './index';
 import { kieshoehe, WASSER } from './mass';
 import { Schwarm } from './schwarm';
 
+/** Gemalt ist das Glas in der Mitte seiner Dicke: Bis dahin sieht man eine Flossenspitze noch im Wasser. */
+const vorDerScheibe = (p: Vector3): boolean => p.x > BECKEN.x0 + BECKEN.glas / 2 && p.x < BECKEN.x1 && p.z > BECKEN.z0 + BECKEN.glas / 2 && p.z < BECKEN.z1 && p.y > 0 && p.y < WASSER.y1;
 const netze = (m: Aquariummodell): Mesh[] => { const l: Mesh[] = []; m.gruppe.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
 const baue = (guete: Guete): Aquariummodell => { const m = baueAquarium(guete, new Stoffsatz(guete), false); m.aktualisieren(0.03, 0); return m; };
 /** Alle gezeichneten Ecken des Gebastelten in der Welt, mit ihrem Gelenk. */
@@ -29,9 +31,25 @@ const schaut = (m: Aquariummodell, von: Punkt3, nach: Punkt3, tief = false): boo
 };
 
 describe('Das große Aquarium', () => {
-  it.each([['hoch', 66_000], ['niedrig', 28_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und sieben Aufrufe', (guete, grenze) => {
+  it.each([['hoch', 67_000], ['niedrig', 28_500]] as const)('kostet bei Güte %s höchstens %i Dreiecke und sieben Aufrufe', (guete, grenze) => {
     const m = baue(guete), zahl = netze(m).map((n) => (gezeichneteEcken(n.geometry).length / 3) * ((n.geometry as InstancedBufferGeometry).isInstancedBufferGeometry ? (n.geometry as InstancedBufferGeometry).instanceCount : 1)).reduce((a, b) => a + b, 0);
     expect(zahl).toBeLessThan(grenze); expect(netze(m).length).toBeLessThanOrEqual(7);
+    m.entsorgen();
+  });
+  it('zeigt die Höhle von innen und von außen: Ihre Haut schaut nach beiden Seiten und ist nicht umgestülpt', () => {
+    const m = baue('niedrig'), n = netze(m).find((e) => e.name === 'flaechen') as SkinnedMesh, ort = n.geometry.getAttribute('position');
+    m.gruppe.updateMatrixWorld(true); n.skeleton.update();
+    const p = gezeichneteEcken(n.geometry).map((i) => n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i))), treffer = new Vector3();
+    /** Wie weit es in diese Richtung bis zur nächsten Fläche ist, die einen anschaut. */
+    const frei = (von: Punkt3, nach: readonly [number, number, number]): number => {
+      const s = new Ray(new Vector3(von.x, von.y, von.z), new Vector3(...nach).normalize()); let weit = Infinity;
+      for (let i = 0; i + 2 < p.length; i += 3) if (s.intersectTriangle(p[i]!, p[i + 1]!, p[i + 2]!, true, treffer)) weit = Math.min(weit, treffer.distanceTo(s.origin));
+      return weit;
+    };
+    const drin = { x: 49.2, y: 1.1, z: 62 }, h = RIFFHOEHLE;
+    for (const [weg, hoechstens] of [[[0, 0, -1], drin.z - h.z0], [[0, 0, 1], h.z1 - drin.z], [[0, 1, 0], h.hoch - drin.y + 0.2], [[-1, 0, 0], drin.x - h.x0 + 0.1]] as const) expect(frei(drin, weg), weg.join()).toBeLessThan(hoechstens);
+    // Zum Mund hinaus ist der Weg frei, und von Norden steht der Fels davor.
+    expect(frei(drin, [1, 0, 0])).toBeGreaterThan(h.x1 - drin.x + 0.5); expect(frei({ x: 49.2, y: 1.1, z: h.z0 - 1.6 }, [0, 0, 1])).toBeLessThan(1.9);
     m.entsorgen();
   });
   it('wird nur gezeichnet, wenn jemand in den Terrarienraum hineinsieht', () => {
@@ -58,11 +76,17 @@ describe('Das große Aquarium', () => {
     expect(Math.max(...e.filter((p) => Math.hypot(p.x - WRACK.x, p.z - WRACK.z) < 0.8).map((p) => p.y))).toBeLessThan(WRACK.hoehe + 0.15);
   });
   it('die Klappe schwingt auf, wenn das Rad steht, und fällt wieder zu', () => {
-    const m = baue('niedrig'), breit = (): number => { const p = ecken(m).filter((q) => q.gelenk === 'aquarium-klappe').map((q) => q.p); return Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x)); }, zu = breit();
-    m.filter('offen'); for (let i = 0; i < 60; i++) m.aktualisieren(1 / 30, 0);
+    const m = baue('niedrig'), d = (zustand: 'zu' | 'offen' | 'verriegelt', mehr = {}): DurchgangSicht => ({ nr: 0, zustand, riegel: 3, auf: 0, fortschritt: 0, farbe: 1, drin: false, ...mehr }), breit = (): number => { const p = ecken(m).filter((q) => q.gelenk === 'aquarium-klappe').map((q) => q.p); return Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x)); }, zu = breit();
+    m.filter(d('offen'), true); for (let i = 0; i < 60; i++) m.aktualisieren(1 / 30, 0);
     expect(breit()).toBeLessThan(zu * 0.75);
-    m.filter('algen'); for (let i = 0; i < 60; i++) m.aktualisieren(1 / 30, 0);
+    m.filter(d('verriegelt', { geflickt: true }), true); for (let i = 0; i < 60; i++) m.aktualisieren(1 / 30, 0);
     expect(breit()).toBeCloseTo(zu, 1);
+  });
+  it('Schlösser und Farbe verraten den Ausgang erst, wenn er freigeschaltet ist', () => {
+    const m = baue('niedrig'), teil = (was: RegExp): number => new Set(ecken(m).filter((q) => was.test(q.gelenk)).filter((q, _, l) => l.some((e) => e.gelenk === q.gelenk && e.p.distanceTo(q.p) > 0.05)).map((q) => q.gelenk)).size, d = (zustand: 'unbekannt' | 'verriegelt', auf = 0): DurchgangSicht => ({ nr: 0, zustand, riegel: 3, auf, fortschritt: 0, farbe: 2, drin: false });
+    m.filter(d('unbekannt'), false); m.aktualisieren(0.03, 0); expect([teil(/schloss-filter/), teil(/filter-farbe/)]).toEqual([0, 0]);
+    m.filter(d('verriegelt'), false); m.aktualisieren(0.03, 0); expect([teil(/schloss-filter/), teil(/filter-farbe/)]).toEqual([3, 0]);
+    m.filter(d('verriegelt', 1), true); for (let i = 0; i < 50; i++) m.aktualisieren(1 / 30, 0); expect([teil(/schloss-filter/), teil(/filter-farbe/)]).toEqual([2, 1]);
   });
   it('die Reitfische sind dort, wo der Kern sie hat, und bleiben dabei ganz im Wasser', () => {
     const m = baue('niedrig');
@@ -72,7 +96,7 @@ describe('Das große Aquarium', () => {
       for (let nr = 0; nr < 4; nr++) {
         const p = e.filter((q) => q.gelenk.startsWith(`fisch-${nr}-`)).map((q) => q.p), l = fischlage(nr, zeit), mitte = p.reduce((s, q) => s.add(q), new Vector3()).divideScalar(p.length);
         expect(mitte.distanceTo(new Vector3(l.x, l.y, l.z)), `Fisch ${nr} bei ${zeit}`).toBeLessThan(0.9);
-        expect(p.filter((q) => !imWasser(q)).length, `Fisch ${nr} bei ${zeit}`).toBe(0);
+        expect(p.filter((q) => !vorDerScheibe(q)).length, `Fisch ${nr} bei ${zeit}`).toBe(0);
       }
     }
   });

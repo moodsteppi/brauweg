@@ -11,7 +11,9 @@ import type { Stelle, Stuetze } from '../../filmweg';
 import type { Klangname } from '../../klang/rezepte';
 import type { Pose } from '../kreatur';
 import { bodenhoehe } from '../umgebung';
+import type { Beutelbild } from './beutel';
 import type { Wildbild } from './wild';
+import type { Wurmbild } from './wurm';
 
 /** Was nur in den Filmen vorkommt. Von manchem gibt es mehrere. */
 export const MENGE = { samen: 6, huegel: 13, gans: 3, blase: 9, kueken: 3, herz: 4 } as const;
@@ -19,7 +21,7 @@ export type Requisit = 'maus' | 'schirm' | 'pusteblume' | 'buegel' | 'leine' | '
 export interface Teil extends Punkt3 { gier?: number; neigt?: number; rollt?: number; /** 1 = so groß wie gebaut. */ gross?: number; /** Nur längs z gestreckt. */ lang?: number }
 export interface Fluchtbild {
   /** Der Entkommene; `null`: gerade nicht zu sehen. `neigt` und `rollt` um die Hüfte. */
-  figur: (Punkt3 & { gier: number; neigt?: number; rollt?: number; haltung: MenschZustandsname; tempo: number }) | null;
+  figur: (Punkt3 & { gier: number; neigt?: number; rollt?: number; haltung: MenschZustandsname; tempo: number; /** 1 = so groß wie sonst. */ gross?: number; /** Der Länge nach gezogen: Im Sog des Wurmlochs wird er wie Kaugummi. */ lang?: number }) | null;
   /** Das Spielzeugauto; dann sitzt er darin. */
   flitzer?: (Punkt3 & { winkel: number; tempo: number; /** Er sitzt noch nicht darin. */ leer?: boolean }) | undefined;
   /** Das Auto der Nachbarn; ohne das fährt es, wie es immer fährt. */
@@ -27,6 +29,10 @@ export interface Fluchtbild {
   teile: Partial<Record<Requisit, Teil>>;
   /** Die Kulisse der drei Fluchten aus dem Wildgarten (wild.ts). */
   wild?: Wildbild;
+  /** Was nur im Film durch den Filter vorkommt (beutel.ts). */
+  beutel?: Beutelbild;
+  /** Der Weg durch das Wurmloch und die Kapsel danach (wurm.ts). */
+  wurm?: Wurmbild;
   /** Die Kreatur, wenn sie mitspielt; ohne das ist sie dort, wo sie nach den Regeln ist. */
   momo?: Pose | undefined;
   /** 0 = Tag wie sonst, 1 = der Himmel und das Licht am Abend. */

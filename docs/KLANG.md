@@ -32,6 +32,8 @@ Eine eigene Tonspur aus Aufnahmen, die ihre Sammlungen als CC0 führen, und selb
 [schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); wie sie gebaut wird und was gerechnet bleibt: [SCHUHKARTON.md](SCHUHKARTON.md), „Klang“.
 Der Heizkessel (`panne_heizung`, `heizung_klopft`) braucht keine neuen Dateien: Er mischt vorhandene Aufnahmen daraus, tiefer gespielt (`echt.ts`); das Gluckern und seine Musik sind gerechnet.
 Auch im großen Aquarium ist alles gerechnet (`wasserklaenge.ts`), ohne Aufnahme und ohne fremde Quelle.
+Ebenso der Film durch das Wurmloch mit der Rettungskapsel (`wurmklaenge.ts`).
+Die Inkursion am kleinen Planeten (Riss, drei Raketen, drei Einschläge, Zusammenstoß, Grollen, „wieder heil“) ist ganz gerechnet (`klang/inkursionstoene.ts`), ohne Aufnahme und ohne Datei; rückwärts laufen dieselben Töne umgedreht.
 
 **Nicht CC0:** `public/klang/fangjagd/tanzlied.mp3`, das Lied zum Tanz des Churros, ist die Tonspur eines Videos, das der Auftraggeber geliefert hat. Er hat am 31.12.2026 bestätigt, dass sie verwendet werden darf; die Genehmigung selbst liegt nicht im Repo.
 Näheres in [SCHUHKARTON.md](SCHUHKARTON.md), „Das Tanzlied“.
