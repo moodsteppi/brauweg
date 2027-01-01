@@ -26,6 +26,9 @@ describe.each([['hoch', true], ['niedrig', false]] as const)('Trümmer, Güte %s
     expect(g.filter((x) => x > 2 * mitte).length / g.length).toBeLessThan(0.2);
     expect(bruchgroesse(0.25, 1, 99)).toBeCloseTo(2); expect(bruchgroesse(0, 1, 9)).toBe(9);
   });
+  it('werden nah an der Kamera nicht aufgelöst und bekommen ihre Tiefe je Bildpunkt', () => {
+    for (const m of t.netze) { expect(m.material.userData.ohneFreiblick).toBe(true); expect(m.material.fragmentShader).toContain('gl_FragDepth = tiefeVorDemGlas('); }
+  });
   it('haben nirgends eine ungültige Zahl', () => { for (const m of t.netze) for (const a of Object.values(m.geometry.attributes)) expect(Array.from(a.array).every(Number.isFinite)).toBe(true); });
   it('sieht man vom Stoß bis zur Implosion, danach nur noch Funken vom Ring an, und rückwärts genauso', () => {
     const da = (u: number): boolean[] => { t.stelle(u); return t.netze.map((m) => m.visible); }, orte = [0, PHASE.stoss, 0.66, PHASE.sog, 0.929, PHASE.implosion, 0.94, 0.96, 1], hin = orte.map(da);
