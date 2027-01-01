@@ -62,6 +62,7 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   schiessen: <><circle cx="24" cy="24" r="16" fill={creme} /><circle cx="24" cy="24" r="8" fill={terrakotta} /><path d="M24 3v13m0 16v13M3 24h13m16 0h13" strokeWidth="4" /></>,
   hangeln: <><path d="M15 3v42" stroke={FARBE.tinte} strokeWidth="7" /><path d="M15 3v42" stroke={senf} strokeWidth="3" /><Kerl x={24} y={22} /><path d="M39 36V11m-6 7 6-7 6 7" strokeWidth="4.5" /></>,
   federn: <><path d="M4 36q20-15 40-3-20 12-40 3Z" fill={blattgruen} /><path d="M10 35q14-6 27-2" fill="none" /><path d="M24 24V5m-7 7 7-7 7 7" strokeWidth="4" /><path d="M9 43q14 4 30 0" fill="none" /></>,
+  winden: <><path d="M4 5 18 19M44 5 30 19M4 43 18 30M44 43 30 30M24 2v11M24 36v10M2 24h11M35 24h11" stroke="#c04bf0" strokeWidth="3" /><path d="M24 12 33 16 36 24 33 32 24 36 15 32 12 24 15 16Z" fill="none" stroke="#c04bf0" strokeWidth="3" /><Kerl x={24} y={17} /></>,
   seiltakt: <><path d="M24 2v44" stroke={FARBE.tinte} strokeWidth="7" /><path d="M24 2v44" stroke={senf} strokeWidth="3" /><path d="M17 12h14v8H17ZM15 26h14v8H15Z" fill={creme} /><path d="M41 32V13m-5 6 5-6 5 6M7 32V13m-5 6 5-6 5 6" strokeWidth="4" /></>,
   abheben: <><path d="M3 27 45 7 31 39 21 29Z" fill={papier} /><path d="M45 7 21 29v13l6-8" fill={GLAS} /><path d="M8 38c3-2 5-2 8-1M5 44c4-2 7-2 11 0" strokeWidth="3" /></>,
   umkehren: <><path d="M14 3h20v42H14Z" fill={STAHL} /><path d="M12 9h24M12 39h24" strokeWidth="5" /><path d="M24 15v18m-7-7 7 7 7-7" strokeWidth="5" /></>,

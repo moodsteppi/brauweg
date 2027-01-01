@@ -38,9 +38,9 @@ const mische = (a: number, b: number, t: number): number => a + (b - a) * t;
 const mischeMal = (a: number, b: number, t: number): number => a * (b / a) ** t;
 /**
  * Sie schaut früh hin (hin), dreht sich (dreht) und kommt heran (heran), solange sie noch hoch über Mauern und Schränken ist, erst noch etwas steiler von oben
- * (buckel, höchstens steil), und senkt sich zuletzt (spaet) im Bogen davor hinunter. Bei 1 ginge alles gleichzeitig, und sie flöge schräg durch die Mauer.
+ * (buckel, höchstens steil), und senkt sich zuletzt (spaet) im Bogen davor hinunter. Den Gegenstand holt sie dabei in die Bildmitte (mitte). Bei 1 ginge alles gleichzeitig, und sie flöge schräg durch die Mauer.
  */
-const SONST: Bogen = { hin: 2.4, heran: 1.9, dreht: 1.9, spaet: 2, steil: 1.28, buckel: 0.8 };
+const SONST: Bogen = { hin: 2.4, heran: 1.9, dreht: 1.9, spaet: 2, steil: 1.28, buckel: 0.8, mitte: 2 };
 const frueh = (s: number, wie: number): number => 1 - (1 - s) ** wie;
 
 /** Wo ein Punkt im Bild ist: `quer` nach rechts und `hoch` nach oben, von der Mitte an gerechnet und in Längen je Meter Tiefe. */
@@ -50,7 +50,10 @@ export function imBlick({ ort, gier, neigung }: Kameralage, p: Punkt3): { quer: 
 }
 /** Das Gegenstück: Wie muss sie von `ort` aus schauen, damit der Punkt genau dort im Bild ist? */
 function blickAuf(ort: Punkt3, p: Punkt3, quer: number, hoch: number): { gier: number; neigung: number } {
-  const x = p.x - ort.x, y = p.y - ort.y, z = p.z - ort.z, auf = Math.hypot(hoch, 1), neigung = Math.atan(hoch) - Math.asin(klemme((y * Math.hypot(quer, auf)) / (Math.hypot(x, y, z) * auf), -1, 1));
+  const x = p.x - ort.x, y = p.y - ort.y, z = p.z - ort.z, auf = Math.hypot(hoch, 1);
+  // Steht sie fast senkrecht darüber, lässt sich der Punkt nicht so weit an die Seite legen, ohne den Kopf schief zu halten: Dann liegt er so weit außen, wie es eben geht.
+  const geht = (auf * Math.hypot(x, z)) / Math.max(1e-9, Math.abs(y)); quer = klemme(quer, -geht, geht);
+  const neigung = Math.atan(hoch) - Math.asin(klemme((y * Math.hypot(quer, auf)) / (Math.hypot(x, y, z) * auf), -1, 1));
   return { neigung, gier: Math.atan2(x, z) + Math.atan2(quer, Math.cos(neigung) + hoch * Math.sin(neigung)) };
 }
 
@@ -60,10 +63,10 @@ function blickAuf(ort: Punkt3, p: Punkt3, quer: number, hoch: number): { gier: n
  * wandert. Folgte der Blick nur dem Bogen, rutschte er beim Näherkommen erst einmal zum Rand hinaus.
  */
 export function flug(spielkamera: Kameralage, spiel: SpielArt, seiten: number, t: number): Kameralage {
-  const ende = endlage(spiel, seiten), ziel = flugziel(spiel, seiten), { hin, heran, dreht, spaet, steil, buckel } = { ...SONST, ...bogenZu(spiel) }, s = weich(t), nah = frueh(s, heran), a = spielkamera, r = richtungAus(a.gier, a.neigung), weitA = Math.max(1, (a.ort.y - ziel.y) / Math.max(0.2, -r.y)), weitB = Math.hypot(ende.ort.x - ziel.x, ende.ort.y - ziel.y, ende.ort.z - ziel.z);
+  const ende = endlage(spiel, seiten), ziel = flugziel(spiel, seiten), { hin, heran, dreht, spaet, steil, buckel, mitte } = { ...SONST, ...bogenZu(spiel) }, s = weich(t), nah = frueh(s, heran), a = spielkamera, r = richtungAus(a.gier, a.neigung), weitA = Math.max(1, (a.ort.y - ziel.y) / Math.max(0.2, -r.y)), weitB = Math.hypot(ende.ort.x - ziel.x, ende.ort.y - ziel.y, ende.ort.z - ziel.z);
   const gier = a.gier + kurz(ende.gier - a.gier) * frueh(s, dreht), neigung = mische(a.neigung, ende.neigung, s ** spaet) + buckel * Math.max(0, steil - a.neigung) * Math.sin(Math.PI * s), weit = mischeMal(weitA, weitB, nah), b = richtungAus(gier, neigung);
   const ort = (k: 'x' | 'y' | 'z'): number => mische(a.ort[k] + r[k] * weitA, ziel[k], frueh(s, hin)) - b[k] * weit;
-  const o = { x: ort('x'), y: ort('y'), z: ort('z') }, enge = Math.tan((a.oeffnung / 2) * GRAD), offen = mischeMal(enge, Math.tan((ende.oeffnung / 2) * GRAD), s), da = imBlick(a, ziel), noch = ((1 - s) ** 2 * offen) / enge;
+  const o = { x: ort('x'), y: ort('y'), z: ort('z') }, enge = Math.tan((a.oeffnung / 2) * GRAD), offen = mischeMal(enge, Math.tan((ende.oeffnung / 2) * GRAD), s), da = imBlick(a, ziel), noch = ((1 - s) ** mitte * offen) / enge;
   return { ort: o, ...blickAuf(o, ziel, da.quer * noch, da.hoch * noch), oeffnung: (2 * Math.atan(offen)) / GRAD };
 }
 

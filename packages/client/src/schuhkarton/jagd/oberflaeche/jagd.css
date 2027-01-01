@@ -68,7 +68,7 @@
 .skj-kartenkreuz { position: absolute; top: -13px; right: -9px; display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte); }
 .sk .skj-karte .skj-kartenkreuz svg { width: 20px; height: 20px; border-radius: 0; opacity: 1; }
 /* Groß, solange man nachsieht. Quer bleiben die Knöpfe darunter frei. */
-.sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { width: min(100% - var(--links) - var(--rechts), 560px, (100vh - 150px) * 1.04); z-index: 1; }
+.sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { width: min(100% - var(--links) - var(--rechts), 560px, (100vh - 150px) * 1.1); z-index: 1; }
 @media (max-width: 340px) { .sk .skj-ebene .skj-karte:not([data-gross]) { top: calc(var(--oben) + 47px); } }
 /* Quer sitzt „Abbrechen“ über dem Knackspiel: Auf flachen Geräten endet die Karte darüber. */
 @media (orientation: landscape) and (max-height: 400px) { .sk .skj-ebene { --karte: 106px; } }
@@ -248,9 +248,9 @@
 .sk .skj-tun[data-tat='zappeln'] .skj-bild { width: 54px; height: 54px; }
 .skj-tun[data-tat='zappeln'] b { font-size: 19px; }
 /* Am Seil in der Garage dasselbe Spiel, nur ohne Stücke; daneben ein kleiner Knopf zum Loslassen. Er steht hoch genug, dass ihn im Eifer niemand trifft. */
-.sk .skj-knoepfe .skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) { width: 124px; height: 124px; margin: 0 26px 26px 0; }
-.sk .skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) .skj-bild { width: 52px; height: 52px; }
-.skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) b { font-size: 17px; }
+.sk .skj-knoepfe .skj-tun:is([data-tat='seiltakt'], [data-tat='federn'], [data-tat='winden']) { width: 124px; height: 124px; margin: 0 26px 26px 0; }
+.sk .skj-tun:is([data-tat='seiltakt'], [data-tat='federn'], [data-tat='winden']) .skj-bild { width: 52px; height: 52px; }
+.skj-tun:is([data-tat='seiltakt'], [data-tat='federn'], [data-tat='winden']) b { font-size: 17px; }
 .sk .skj-knoepfe .skj-los { width: 66px; height: 66px; margin: 0 14px 0 0; }
 .sk .skj-los .skj-bild { width: 28px; height: 28px; }
 .skj-los b { font-size: 13px; }
@@ -353,7 +353,10 @@
 .skj-auswege b, .skj-auswege i { transition: scale 0.16s ease-out; }
 .sk .skj-anzeige .skj-wegpunkt { transition: opacity 0.2s, scale 0.16s ease-out; }
 .skj-anzeige :is(.skj-hinweis, .skj-horcht p, .skj-versteckt, .skj-klickrat, .skj-echo, .skj-laerm b, .skj-taschen, .skj-andere)[data-blass], .skj-wegpunkt[data-blass] > *, .skj-auswege > [data-blass] { opacity: 0.22 !important; }
-.skj-anzeige :is(.skj-stand, .skj-karte, .skj-knoepfe button)[data-blass] { opacity: 0.45 !important; }
+/* Der Knopf fürs Zappeln und für jeden Takt nie: War er eben noch zum Springen da, trägt er das Zeichen womöglich noch. */
+.skj-anzeige :is(.skj-stand, .skj-karte, .skj-knoepfe button:not(.skj-tun))[data-blass] { opacity: 0.45 !important; }
+/* Im Lasernetz ist der Knopf groß und hochkant kein Platz daneben; dass man dort versteckt ist, sagte das Schild schon am Eingang. */
+.skj-anzeige:has(.skj-tun[data-tat='winden']) .skj-versteckt { visibility: hidden; }
 .skj-auswege [data-blass] b { scale: 0.62; }
 .skj-auswege [data-blass] i { opacity: 0; }
 .skj-wegpunkt[data-blass] { scale: 0.62; }

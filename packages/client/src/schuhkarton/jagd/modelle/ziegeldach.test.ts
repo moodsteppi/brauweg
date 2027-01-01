@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAND, GARAGE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { FLUCHTEN } from './flucht/ablauf';
 import { baueHaus, type Hausmodell } from './haus';
@@ -16,9 +17,9 @@ type Ort = readonly [number, number, number];
 type Dach = LOD & { inhalt: Group };
 const ORTE = {
   garten: [30, 3, -10], hinterDemHaus: [18, 4, 76], strasse: [30, 3, -45], nest: [113, 8, 2], schleife: [104, 23, 40],
-  zimmer: [40, 5, 20], bad: [18, 5, 58], garage: [50, 5, 58], tunnel: [30, -2, -8], ueberDemHaus: [34, 30, 20], ueberDerGarage: [50, 24, 60],
+  zimmer: [40, 5, 20], bad: [18, 5, 58], terrarien: [50, 5, 58], garage: [78, 5, 34], tunnel: [30, -2, -8], ueberDemHaus: [34, 30, 20], ueberDerGarage: [78, 24, 34], ueberDenTerrarien: [50, 24, 60],
 } as const satisfies Record<string, Ort>;
-const DRAUSSEN = ['garten', 'hinterDemHaus', 'strasse', 'nest', 'schleife'] as const, DRIN = ['zimmer', 'bad', 'garage', 'tunnel', 'ueberDemHaus', 'ueberDerGarage'] as const;
+const DRAUSSEN = ['garten', 'hinterDemHaus', 'strasse', 'nest', 'schleife'] as const, DRIN = ['zimmer', 'bad', 'terrarien', 'garage', 'tunnel', 'ueberDemHaus', 'ueberDerGarage', 'ueberDenTerrarien'] as const;
 
 const haus = (rolle: 'mensch' | 'alien' = 'mensch', guete: 'hoch' | 'niedrig' = 'niedrig'): Hausmodell => { const h = baueHaus({ guete }); h.ansicht(rolle); h.aktualisieren(0); return h; };
 const dach = (h: Hausmodell): Dach => h.gruppe.getObjectByName('ziegeldach') as Dach;
@@ -87,24 +88,25 @@ describe('Das Ziegeldach', () => {
     h.entsorgen();
   });
 
-  it('liegt auf der Mauer, deckt Haus und Bad ganz zu und ragt ringsum darüber hinaus', () => {
+  it('liegt auf der Mauer, deckt Haus, Bad und Terrarien ganz zu und ragt ringsum darüber hinaus', () => {
     const h = haus('mensch', 'hoch'), alle = ecken(dach(h).inhalt), l = AUSSENWAND;
     // Der unterste Balken steckt ein paar Zentimeter in der Wand: So klafft nichts.
     expect(Math.min(...alle.map((e) => e.y))).toBeGreaterThan(MAUER.hoehe - 0.08);
-    for (const r of [UMRISS, { x0: BAD.x0 - l, x1: BAD.x1 + l, z0: BAD.z0, z1: BAD.z1 + l }]) for (let u = 0; u <= 1; u += 0.05) for (let v = 0; v <= 1; v += 0.05) expect(dachhoehe(r.x0 + (r.x1 - r.x0) * u, r.z0 + (r.z1 - r.z0) * v)!).toBeGreaterThan(MAUER.hoehe + 0.8);
-    for (const [x, z] of [[UMRISS.x0 - 0.8, 20], [UMRISS.x1 + 0.8, 20], [30, UMRISS.z0 - 0.8], [18, BAD.z1 + l + 0.8], [BAD.x0 - l - 0.8, 60]] as const) expect(dachhoehe(x, z), `${x}, ${z}`).not.toBeNull();
-    expect(dachhoehe(50, 56), 'über der Garage liegt ihr eigenes').toBeNull();
+    for (const r of [UMRISS, ...[BAD, TERRARIENRAUM].map((e) => ({ x0: e.x0 - l, x1: e.x1 + l, z0: e.z0, z1: e.z1 + l }))]) for (let u = 0; u <= 1; u += 0.05) for (let v = 0; v <= 1; v += 0.05) expect(dachhoehe(r.x0 + (r.x1 - r.x0) * u, r.z0 + (r.z1 - r.z0) * v)!).toBeGreaterThan(MAUER.hoehe + 0.8);
+    for (const [x, z] of [[UMRISS.x0 - 0.8, 20], [UMRISS.x1 + 0.8, 20], [30, UMRISS.z0 - 0.8], [18, BAD.z1 + l + 0.8], [BAD.x0 - l - 0.8, 60], [50, TERRARIENRAUM.z1 + l + 0.8], [TERRARIENRAUM.x1 + l + 0.8, 60]] as const) expect(dachhoehe(x, z), `${x}, ${z}`).not.toBeNull();
+    expect(dachhoehe((GARAGE.x0 + GARAGE.x1) / 2, (GARAGE.z0 + GARAGE.z1) / 2), 'über der Garage liegt ihr eigenes').toBeNull();
     h.entsorgen();
   });
+  // Gezählt wird, was wirklich über sie hinausragt. Auf der Mauer dazwischen liegt nur der unterste Balken.
   it('kommt dem Dach der Garage nicht in die Quere, ob das zu ist, aufgeht oder offen steht', () => {
-    const h = haus('mensch', 'hoch'), neben = ecken(dach(h).inhalt).filter((e) => e.x > GARAGE.x0 - AUSSENWAND && e.x < GARAGE.x1 + AUSSENWAND && e.z > UMRISS.z1);
-    const unten = Math.min(...neben.map((e) => e.y)), vorn = Math.max(...neben.map((e) => e.z));
+    const h = haus('mensch', 'hoch'), neben = ecken(dach(h).inhalt).filter((e) => e.z > GARAGE.z0 - AUSSENWAND && e.z < GARAGE.z1 + AUSSENWAND && e.x > GARAGE.x0);
+    const unten = Math.min(...neben.map((e) => e.y)), vorn = Math.max(...neben.map((e) => e.x));
     expect(neben.length).toBeGreaterThan(100);
     for (const w of [0, 0.25, 0.5, 0.75, 1]) {
       h.dach(w, true); h.aktualisieren(0);
       const daneben = ecken(h.gruppe.getObjectByName('garagendach')!);
-      expect(Math.max(...daneben.filter((e) => e.z < vorn + 0.3).map((e) => e.y)), `darunter, offen ${w}`).toBeLessThan(unten - 0.02);
-      expect(Math.min(...daneben.filter((e) => e.y > unten - 0.02).map((e) => e.z), Infinity), `davor, offen ${w}`).toBeGreaterThan(vorn + 0.3);
+      expect(Math.max(...daneben.filter((e) => e.x < vorn + 0.3).map((e) => e.y)), `darunter, offen ${w}`).toBeLessThan(unten - 0.02);
+      expect(Math.min(...daneben.filter((e) => e.y > unten - 0.02).map((e) => e.x), Infinity), `davor, offen ${w}`).toBeGreaterThan(vorn + 0.3);
     }
     h.entsorgen();
   });

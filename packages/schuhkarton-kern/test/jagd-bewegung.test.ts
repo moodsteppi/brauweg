@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ankunft, DINGE, DURCHGAENGE, FEST, FLIEGERWEG, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, FARBWEG, STEIGWEG, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER, BADTUER } from '../src/jagd/badezimmer.js';
-import { GARAGE, inGarage, VERBINDUNG } from '../src/jagd/grund.js';
+import { VERBINDUNG, imTerrarienraum } from '../src/jagd/grund.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
+import { TERRARIENTUER } from '../src/jagd/terrarienraum.js';
 import { ROHREBENE, imRohr } from '../src/jagd/rohre.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
@@ -97,10 +98,10 @@ test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige 
     let oben = false;
     // Vor den Töpfen auf der Fensterbank ist weniger Platz für den Anlauf.
     const anlauf = m.art === 'blumentopf' ? 0.7 : 0.9;
-    // Die Rückenlehne eines Sofas und das Kopfende erreicht man von der Sitzfläche oder vom Bett aus.
+    // Die Rückenlehne eines Sofas und das Kopfende erreicht man von der Sitzfläche oder vom Bett aus, das nächste Becken vom niedrigeren davor.
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const ab of [0, 4, 8]) for (const vomSitz of [false, true]) {
       const start = { x: m.x - dx * (m.b / 2 + anlauf), y: unten, z: m.z - dz * (m.t / 2 + anlauf) };
-      if (vomSitz) { const sitz = MOEBEL.find((s) => ((s.art === 'riesensofa' && m.art === 'sofalehne') || (s.art === 'riesenbett' && m.art === 'kopfende')) && liegtUeber(s, start.x, start.z)); if (!sitz) continue; start.y = sitz.y; }
+      if (vomSitz) { const sitz = MOEBEL.find((s) => ((s.art === 'riesensofa' && m.art === 'sofalehne') || (s.art === 'riesenbett' && m.art === 'kopfende') || (s.art === 'becken' && m.art === 'becken' && s.y < m.y)) && liegtUeber(s, start.x, start.z)); if (!sitz) continue; start.y = sitz.y; }
       if (fehlerhaft(neueLauffigur(start))) continue;
       oben ||= spiele(start, m.griffig ? 90 : 50, (i, f) => (f.y >= m.y - 1e-9 && liegtUeber(m, f.x, f.z) ? E() : E(dx, dz, i === ab)), m.teile.length ? [m, ...m.teile] : []).f.y === m.y;
     }
@@ -130,7 +131,6 @@ test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ände
 
 // ---------------------------------------------------------------- Wohin man NICHT kommt
 
-const GANGMITTE = (VERBINDUNG.x0 + VERBINDUNG.x1) / 2;
 /** Zufällige, aber zielstrebige Eingaben: eine Richtung länger halten, oft springen, auch gegen Wände. */
 function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: Lauffigur) => void): void {
   const zufall = zufallAus(startwert);
@@ -146,8 +146,6 @@ function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: L
     if (f.gang) f = neueLauffigur(ankunft(DURCHGAENGE[f.gang.nr]!, true));
     // Nach Tropfstadt läuft man einfach hinein; dort gilt anderes (jagd-stadt.test.ts).
     if (imStadt(f.y)) f = neueLauffigur(stadtDavor);
-    // Durch das Bad kommt er bis in die Garage; auch für die gibt es eine eigene Prüfung (jagd-garage.test.ts). Hier kehrt er im Gang wieder um.
-    if (inGarage(f) && f.x > GARAGE.x0 + 2) f = neueLauffigur({ x: GANGMITTE - 0.1, y: 0, z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 });
     assert.equal(fehlerhaft(f, [], HAUS), null, `Startwert ${startwert}, Takt ${i}`);
     jedes(f);
   }
@@ -169,7 +167,7 @@ test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer 
     const [quer, laengs] = o.achse === 'x' ? [f.x, f.z] : [f.z, f.x];
     return Math.abs(quer - o.bei) < 0.4 && laengs > o.von && laengs < o.bis;
   };
-  const durchs: Parameters<typeof in_>[0][] = [...[...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] })), ...BADLOECHER.map((l) => ({ ...l, achse: 'z' as const, bei: BADTUER.bei })),
+  const durchs: Parameters<typeof in_>[0][] = [...[...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] })), ...BADLOECHER.map((l) => ({ ...l, achse: 'z' as const, bei: BADTUER.bei })), TERRARIENTUER,
     ...[VERBINDUNG.x0, VERBINDUNG.x1].map((x) => ({ achse: 'x' as const, bei: x, von: VERBINDUNG.z0, bis: VERBINDUNG.z1 }))];
   let gewechselt = 0;
   for (const [nr, start] of [STARTPLAETZE[0]!, STARTPLAETZE[1]!, { x: 13, y: 0, z: 29 }, { x: 3.8, y: 0, z: 40 }, { x: 32, y: 0, z: 33 }, { x: 58, y: 0, z: 21 }].entries()) {
@@ -199,7 +197,7 @@ test('nicht durch Boden und Wand, bei jedem Tempo', () => {
       const start: Lauffigur = { ...neueLauffigur({ x, y, z }), amBoden: false, zustand: 'geworfen', liegt: 3, vx: Math.sin(r) * tempo, vz: Math.cos(r) * tempo, vy: hoch };
       const { verlauf, f } = spiele(start, 60, () => E(), TISCHTEILE);
       const rand = MENSCH.radius - 1e-6;
-      for (const v of verlauf) assert.ok(v.y >= 0 && v.x >= INNEN.x0 + rand && v.x <= INNEN.x1 - rand && v.z >= INNEN.z0 + rand && v.z <= INNEN.z1 - rand, `${tempo} m/s: ${v.x} ${v.y} ${v.z}`);
+      for (const v of verlauf) assert.ok(v.y >= 0 && v.x >= INNEN.x0 + rand && v.x <= INNEN.x1 - rand && v.z >= INNEN.z0 + rand && (v.z <= INNEN.z1 - rand || (v.x > TERRARIENTUER.von && v.x < TERRARIENTUER.bis) || imTerrarienraum(v)), `${tempo} m/s: ${v.x} ${v.y} ${v.z}`);
       assert.ok(f.amBoden, `${tempo} m/s, ${x} ${y} ${z}: noch in der Luft`);
       assert.equal(fehlerhaft(f, TISCHTEILE), null);
     }

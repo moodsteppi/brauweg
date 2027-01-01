@@ -12,7 +12,6 @@ import { FELS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { AUSSENWAENDE, HINDERNISSE, KRONE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { TUNNELKNICK, tunneltiefe } from './ebene';
 
 /** So viel Luft bleibt zwischen ihr und dem Möbel. Das ist mehr als die nahe Schnittebene des Bilds, auch in dessen Ecken. */
 export const ARMLUFT = 0.25;
@@ -39,11 +38,8 @@ export const HAELT_AUF: readonly Flaeche[] = [
   ...[...MOEBEL.filter((m) => m.art !== 'schrankwand' && m.art !== 'waesche' && m.art !== 'schuhkartons' && m.art !== 'pappwand' && m.art !== 'riesenbett' && !BETTARTEN.has(m.art) && m.art !== 'terrarium'), ...BADTEILE.filter((b) => !BADLUFTIG.has(b.art)), ...BROCKEN, ...HINDERNISSE, ...MASCHINENTEILE].filter((f) => Math.max(f.b, f.t) >= BREIT && f.dicke >= HOCH),
 ];
 
-/** Über dem Spinnentunnel, in Bildhöhen: erst eben, dann fällt seine Decke mit dem Boden, hier in Stufen. Jede ist so tief wie an ihrem tieferen Ende, und es sind viele, sonst bliebe der Kamera auf der Rampe kein Platz hinter dem Kopf. */
-export const GANGDECKE: readonly Flaeche[] = [[VERBINDUNG.x0, TUNNELKNICK] as const, ...Array.from({ length: 16 }, (_, i) => [0, 1].map((e) => TUNNELKNICK + ((VERBINDUNG.x1 - TUNNELKNICK) * (i + e)) / 16) as [number, number])].map(([a, b], i): Flaeche => {
-  const { z0, z1, hoch } = VERBINDUNG, y = 12;
-  return { id: `gangdecke-${i}`, x: (a + b) / 2, z: (z0 + z1) / 2, b: b - a, t: z1 - z0, y, dicke: y - hoch + tunneltiefe(b) };
-});
+/** Über dem Spinnentunnel. */
+export const GANGDECKE: readonly Flaeche[] = [(({ x0, x1, z0, z1, hoch }, y): Flaeche => ({ id: 'gangdecke', x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0, y, dicke: y - hoch }))(VERBINDUNG, 12)];
 
 /** Der Anteil der Strecke von `auge` nach `nach`, den die Kamera nach hinten kommt, bevor etwas sie aufhält; 1 ist alles. */
 export function freierArm(auge: Punkt3, nach: Punkt3, was: readonly Flaeche[] = HAELT_AUF): number {

@@ -20,12 +20,13 @@ import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, dachFrei, dachweite, freigeschaltet, streicheAus, vorOffenem, vorPanne, waffePasst } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { BADTUER, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUTOTOR, imHolpern, inPfuetze, vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
-import { AUSSENWAND, drinnen, GARAGE, GARAGENTOR, GARTENTUEREN, imBad, imHeizraum, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, drinnen, GARAGENTOR, GARTENTUEREN, imBad, imHeizraum, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { rittausgangVon } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { stadtAus } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AlienSicht, DurchgangArt, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, HORCHEN, KREATUR, lichtWeite, MENSCH, SCHLAG, SITZE, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -144,6 +145,8 @@ const KLIRRT = {
 } as const;
 /** Das alles rüttelt am Auto. */
 const KRACHT: ReadonlySet<EreignisSicht['art']> = new Set<EreignisSicht['art']>(['rumms', 'flitzerKracht', 'einsteigen', 'aufgestemmt']);
+/** Was vom gestreiften Laserfaden abspringt. */
+const LASERFUNKEN = ['#ff7ff0', '#c04bf0', '#fff1ff'] as const;
 const WASSERSPRITZER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const;
 const LOECHRIG: ReadonlySet<DurchgangArt | undefined> = new Set<DurchgangArt>(['bodenloch', 'wandloch', 'rohrloch']);
 /** Im Augenblick des Einschlags steht alles, was nur Zierde ist, so lange fast still; Orte und Regeln laufen weiter. */
@@ -594,6 +597,7 @@ export class Szene {
     if (e.art === 'panne' && !imFilm) this.klappere(STATIONEN[e.spiel], KLIRRT.panne);
     if (e.art === 'fehlgriff' && e.ranken) this.vorrat.wirkung.geraschel(insBild(e), 'busch');
     if (e.art === 'blatt') this.stiebe(e);
+    if (e.art === 'netz') this.funke(e);
     if (e.art === 'raschelt') this.vorrat.wirkung.geraschel(insBild(e), 'busch');
     // Eine Waffe erscheint oder wird abgelegt, und ein Ausgang schlägt wieder zu.
     if (e.art === 'waffeDa' || e.art === 'waffeHin') this.vorrat.wirkung.staub(insBild(e), 0.35);
@@ -607,6 +611,12 @@ export class Szene {
       wirkung.spritzt(ort, { zahl: 2 + mehr + (e.genau ? 4 : 0), farben: WASSERSPRITZER, wucht: 0.26 + 0.03 * mehr, gross: 0.07 });
       if (mehr > 1 || e.genau) wirkung.spritzt(ort, { ...LAUB, zahl: 1 + mehr, gross: 0.09 });
     } else if (e.was === 'daneben' || e.was === 'rutscht') wirkung.spritzt(ort, { ...LAUB, zahl: 4, gross: 0.11 });
+  }
+
+  /** Am Faden sprühen Funken, wo er einen erwischt. Ein Treffer bleibt sauber: Da schwingt nur das Netz nach. */
+  private funke(e: Extract<EreignisSicht, { art: 'netz' }>): void {
+    const { wirkung } = this.vorrat, ort = insBild(e);
+    if (e.was !== 'huscht') wirkung.spritzt({ x: ort.x + 0.3 * e.hin, y: ort.y + 0.62, z: ort.z }, { zahl: e.was === 'zurueck' ? 14 : 9, farben: LASERFUNKEN, wucht: 0.42, gross: 0.06 });
   }
 
   entsorgen(): void {
@@ -645,7 +655,7 @@ export class Szene {
     const { haus, dinge, flitzer, requisiten, waffen, terrarium, spuren, wirkung, tunnel, rohre, stadt, ameisen } = this.vorrat;
     const stuecke = [haus.gruppe, dinge.gruppe, flitzer.gruppe, ...(this.v.rolle === 'mensch' ? [requisiten.gruppe] : []), waffen.gruppe, terrarium.gruppe, spuren.netz, ...this.auftritte.flatMap((w) => w.netze), wirkung.gruppe, this.luft.gruppe, ...(this.v.rolle === 'mensch' ? [tunnel.gruppe, rohre.gruppe, stadt.gruppe, ameisen.gruppe] : []), ...this.figuren.gruppe.children, ...[this.ringe, this.bodenringe, this.farbringe].flatMap((r) => (r ? [r.netz] : [])), ...(this.flecken ? [this.flecken] : [])]
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
-    this.kamera.position.set(MITTE.x, 22, GARAGE.z1 + 12);
+    this.kamera.position.set(MITTE.x, 22, TERRARIENRAUM.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
     if (einzeln) {
       for (const o of stuecke) { this.renderer.compile(o, this.kamera, this.szene); yield; }
@@ -991,6 +1001,7 @@ export class Szene {
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
     vorrat.haus.liane(this.figuren.fuesse);
+    vorrat.haus.lasernetz(this.figuren.fuesse, [this.kreatur.pose, this.autolage].filter((p) => p !== null), b.neu.ich.mensch);
     // Das Alien hört davon nichts: Wo gerade gekurbelt wird oder das Eichhörnchen schimpft, soll es selbst sehen.
     for (const l of vorrat.haus.wildfluchten(this.figuren.fuesse)) if (this.v.rolle === 'mensch') this.klinge(l.name, l.ort, 1, l.hoehe);
     this.luft.stelle(b, zeit, zier);
@@ -1260,7 +1271,8 @@ export class Szene {
       const unterwegs = inHand || e.gefuehrt || imBlatt || e.figur.fahrt !== null || e.figur.ritt !== null || e.figur.schwimmt !== null || e.figur.gang !== null;
       if (b.frisch || unterwegs) this.steigblick.neu();
       const hinauf = unterwegs ? null : this.steigblick.ziel(dt, e, (nr) => b.neu.kaesten[nr]?.zustand === 'zu');
-      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e) ?? hinauf, !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
+      const { x: sx, z: sz } = this.v.ablauf.richtung(), stick = Math.hypot(sx, sz);
+      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y), netz: !inHand && !e.gefuehrt && e.figur.netz ? { hin: e.figur.netz.hin, los: stick < 0.15 } : null }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e) ?? hinauf, !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
       if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); }
@@ -1457,7 +1469,7 @@ export class Szene {
     const hand = oben.filter((a) => !a.pflicht).map((a) => a.hand).sort((p, q) => Math.hypot(p.x - e.x, p.z - e.z) - Math.hypot(q.x - e.x, q.z - e.z))[0] ?? null;
     const bild = { figur: e, zeit, hand, welle: horcht && { x: horcht.x, z: horcht.z, weite: wellenweite(horcht, zeit) }, grabung: b.bis.durchgaenge[GRABUNG.nr]!, zu: new Set(b.bis.durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.art === 'brett' && d.zustand !== 'offen').map((d) => d.nr)) };
     // Die Rohre liegen auf Höhe der Zimmer und deckten sie zu, bevor die sich aufgelöst haben: Also kommen und gehen sie mit ihnen.
-    if (this.imBlech) { tunnel.stelle(null); rohre.stelle({ ...bild, da: this.unten, auge: this.kamera.position.z }); }
+    if (this.imBlech) { tunnel.stelle(null); rohre.stelle({ ...bild, da: this.unten, auge: this.kamera.position }); }
     else { rohre.stelle(null); if (typeof netz === 'number') tunnel.stelle({ ...bild, netz }); }
   }
   /**
@@ -1478,11 +1490,13 @@ export class Szene {
     return b.bis.menschen.flatMap((m): Besucher[] => { const g = imStadt(m.y) || (m.id === b.neu.ich.mensch && b.eigen && imStadt(b.eigen.y)) ? this.figuren.gruppeVon(m.id) : null, { x, y, z } = g?.position ?? HIER; return g ? [{ id: m.id, ort: { x, y, z }, tempo: m.gang ? 0 : m.tempo }] : []; });
   }
   /** Die Tür zur Garage geht auf, sobald eine Hand dorthin will, und bleibt offen, solange sie drüben ist. Die zum Bad und zum Heizraum ebenso; die zweite steht auch offen, während es am Kessel etwas richtet. */
-  private torOffen({ bis, eigen }: Ablaufbild, { von, bis: ende, bei }: { von: number; bis: number; bei: number } = GARAGENTOR, drueben: (p: Punkt) => boolean = inGarage): boolean {
-    const nah = (o: Punkt, weit: number): boolean => Math.hypot(Math.abs(bei - o.z), Math.max(0, von - o.x, o.x - ende)) < weit, r = this.kreatur.reiter;
+  private torOffen({ bis, eigen }: Ablaufbild, { achse, von, bis: ende, bei }: { achse: 'x' | 'z'; von: number; bis: number; bei: number } = GARAGENTOR, drueben: (p: Punkt) => boolean = inGarage): boolean {
+    // `vor`: noch so weit bis zur Tür, drüben negativ. Die zur Garage steht in der rechten Wand, die anderen in der vorderen.
+    const vor = (o: Punkt): number => bei - (achse === 'x' ? o.x : o.z), neben = (o: Punkt): number => { const l = achse === 'x' ? o.z : o.x; return Math.max(0, von - l, l - ende); };
+    const nah = (o: Punkt, weit: number): boolean => Math.hypot(Math.abs(vor(o)), neben(o)) < weit, r = this.kreatur.reiter;
     // Auf der Kreatur kommt auch ein Mensch hindurch: Sie stupst die Tür auf.
     if (r && nah(eigen && r.mensch === this.v.ablauf.sicht?.ich.mensch ? eigen : r.ort, REITERTUER)) return true;
-    return aliensIn(bis).some((a) => !a.pflicht && (drueben(a.hand) || Math.hypot(Math.max(0, bei - a.hand.z), Math.max(0, von - a.hand.x, a.hand.x - ende)) < TUERNAH));
+    return aliensIn(bis).some((a) => !a.pflicht && (drueben(a.hand) || Math.hypot(Math.max(0, vor(a.hand)), neben(a.hand)) < TUERNAH));
   }
   /** Von seinen Gartentüren steht nur die offen, durch die gerade eine Hand hinauswill oder hinausgreift. Stünden sie schon auf, sobald jemand draußen ist, sähe man lauter Löcher im Haus. */
   private offeneTueren({ bis }: Ablaufbild): boolean[] {

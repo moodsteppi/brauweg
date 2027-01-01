@@ -122,12 +122,14 @@ test('hinter jedem hohen Möbel ist ein Gang, in dem man läuft; das Alien sieht
       const zurWand = laengsX ? (g.z < 1 || (g.z > 23 && g.z < 30) ? 1 : -1) : -1;
       return laengsX ? { x: g.x, z: g.z + zurWand * d } : { x: g.x + zurWand * d, z: g.z };
     };
+    // Nur der hinter dem Vorratsschrank ist eine Sackgasse: Unten stößt er an die Mauer, und weiter als bis an sie kommt niemand.
+    const sack = g.z > 40 && !laengsX, bis = sack ? 0.5 - MENSCH.radius / g.t : 0.5;
     assert.ok(frei(mitte), `${name}: kein Platz`);
-    for (let t = -0.5; t <= 0.5; t += 0.05) assert.ok(frei(laengsX ? { x: g.x + t * g.b, z: g.z } : { x: g.x, z: g.z + t * g.t }), `${name}: kein Durchgang bei ${t}`);
+    for (let t = -0.5; t <= bis; t += 0.05) assert.ok(frei(laengsX ? { x: g.x + t * g.b, z: g.z } : { x: g.x, z: g.z + t * g.t }), `${name}: kein Durchgang bei ${t}`);
     assert.ok(!blick(r, vor(7), boden(mitte)), `${name}: von vorn`);
     assert.ok(blick(r, mitte, boden(mitte)), `${name}: darüber`);
     // Von jedem offenen Ende sieht sie hinein, solange das Licht reicht.
-    for (const s of [-1, 1]) {
+    for (const s of sack ? [-1] : [-1, 1]) {
       const l = (laengsX ? g.b : g.t) / 2, ende = laengsX ? { x: g.x + s * (l + 0.4), z: g.z } : { x: g.x, z: g.z + s * (l + 0.4) };
       if (weit(ende, mitte) < ALIEN.licht) assert.ok(blick(r, ende, boden(mitte)), `${name}: vom Ende ${s}`);
     }
@@ -212,8 +214,8 @@ test('im Schrank wühlt die Hand sich langsam durch die Mäntel, und die Faust w
 });
 
 test('Deckung gilt nur dicht hinter dem Möbel und für den, der niedriger ist', () => {
-  // Am niedrigsten ist der Rand vom Raumschiff, und hinter dem steht man noch einen Meter höher.
-  for (const k of DECKMOEBEL) assert.ok(k.y >= 2.4);
+  // Am niedrigsten ist das kleinste Becken bei den Terrarien: Auch hinter dem verschwindet einer ganz, der am Boden steht.
+  for (const k of DECKMOEBEL) assert.ok(k.y > MENSCH.hoehe);
   const kommode = MOEBEL.find((m) => m.art === 'kommode')!, hinten = { x: 67.4, z: 9 }, vorn = { x: 60, z: 9 };
   assert.ok(gedeckt(vorn, hinten) && !gedeckt(vorn, { ...hinten, y: kommode.y }) && !gedeckt(vorn, { ...hinten, y: -2.2 }));
   // Mitten im Zimmer sieht es von oben über alles hinweg.

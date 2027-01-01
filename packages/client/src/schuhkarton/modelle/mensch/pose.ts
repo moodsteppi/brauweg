@@ -30,6 +30,8 @@ export const RUHE = {
   mundBreit: 1, mundBogen: 0.45, mundAuf: 0,
   /** Benommen (benommen.ts). sterne: 1 = alle fünf kreisen um den Kopf, darunter werden es weniger; schwindel: Spiralen statt Augen; flau: grüne Wangen, schiefer Mund. */
   sterne: 0, schwindel: 0, flau: 0,
+  /** Unter Strom (netzhaltungen.ts): Haare und Fell stehen ab, und sie leuchtet lila. */
+  strom: 0,
 };
 export type Pose = typeof RUHE;
 export type Feld = keyof Pose;
@@ -75,6 +77,8 @@ export class Uebergang {
       if (this.erstes) { aus[f] = ziel[f]; continue; }
       if (this.wechselt) {
         rest[f] = aus[f] - ziel[f];
+        // Nach einer ganzen Rolle oder Drehung steht sie wieder wie vorher, sie muss sich nicht zurückdrehen.
+        if ((f === 'kipp' || f === 'gier') && Math.abs(rest[f]) > Math.PI) { const ganze = 2 * Math.PI * Math.round(rest[f] / (2 * Math.PI)); rest[f] -= ganze; aus[f] -= ganze; }
         // Gedeckelt: Ein schneller Schlenker darf nicht über das Ziel hinausschießen.
         const grenze = Math.abs(rest[f]) * h + 0.4;
         schwung[f] = Math.max(-grenze, Math.min(grenze, tempo[f]));

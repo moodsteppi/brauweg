@@ -251,10 +251,10 @@ describe('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => 
         const { rest, um } = f.aufrappeln!, { liegt } = f, zeit = r.welt.zeit, zaehlt = rest > 1e-6 && zeit - um > WURF.aufrappeln.abstand;
         expect(r.handeln(f.sitz, { art: 'zappeln', um: zeit }), wo).toBe(zaehlt);
         expect(f.liegt < liegt, wo).toBe(zaehlt);
-      } else if (tat.art === 'ziehen' || tat.art === 'schiessen' || tat.art === 'seiltakt' || tat.art === 'umkehren') {
-        // An der Hecke, im Wasser, auf der Leiter, an der Kanone, am Seil und in den beiden Rohren hinauf reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
+      } else if (tat.art === 'ziehen' || tat.art === 'schiessen' || tat.art === 'seiltakt' || tat.art === 'umkehren' || tat.art === 'winden') {
+        // An der Hecke, im Wasser, auf der Leiter, im Lasernetz, an der Kanone, am Seil und in den beiden Rohren hinauf reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');
-        expect(f.klettert ?? f.schwimmt ?? f.luftweg ?? f.gang?.zug ?? ((f.gang && umkehrbar(f.gang.nr)) || null), wo).toBeTruthy();
+        expect(f.klettert ?? f.schwimmt ?? f.netz ?? f.luftweg ?? f.gang?.zug ?? ((f.gang && umkehrbar(f.gang.nr)) || null), wo).toBeTruthy();
       } else if (tat.laeuft) expect(['nichts', tat.art], wo).toContain(getan);
       else if (tat.art !== getan) {
         const daneben = RUNDUNG.some((x) => RUNDUNG.some((z) => wasTutTun(sicht, { ...ich, x: ich.x + x, z: ich.z + z }).art === getan));

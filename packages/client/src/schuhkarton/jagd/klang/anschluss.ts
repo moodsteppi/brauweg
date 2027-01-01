@@ -12,6 +12,7 @@
 import { festmacher, KARTON, KREATURPLATZ, MASCHINEN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { ebeneX, NETZMITTE } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
 import type { EreignisSicht, MenschId, MenschSicht, Rolle, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { SchuhkartonKlang, type Pult } from '../../klang';
@@ -99,6 +100,8 @@ export function vortaenzer(s: Sicht, ohr: Ohr | undefined, bisher: MenschId | nu
 
 /** Ab diesem Tempo (m/s) hört man ihre Füßchen. */
 const TRIPPELT = 0.8;
+/** Mitten im Lasernetz, und so weit (m) davon summt es noch. */
+const NETZORT = { x: ebeneX(2), y: 0.9, z: NETZMITTE }, SUMMT_BIS = 7;
 /** Was gerade andauert. Jedes Bild gerufen, reihen sich die Klänge von selbst aneinander. */
 export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname; ort: Ort }[] {
   const rufe: { name: Klangname; ort: Ort }[] = [];
@@ -114,6 +117,9 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   if (film && s.zeit - film.seit > FILMBEGINN) rufe.push({ name: 'fernseher_laeuft', ort: FERNSEHER });
   const motor = s.alien.pannen.find((p) => p.spiel === 'motor');
   if (motor && s.zeit - motor.seit > MOTORBEGINN) rufe.push({ name: 'motor_laeuft', ort: { x: MASCHINEN.motor.x, y: MASCHINEN.motor.oben, z: MASCHINEN.motor.z } });
+  // Das Netz summt, solange man selbst in der Nähe ist. Wer es nur von oben sieht, hört davon nichts.
+  const nah = s.menschen.find((m) => m.id === s.ich.mensch);
+  if (nah && Math.abs(nah.y) < 1 && Math.hypot(nah.x - NETZORT.x, nah.z - NETZORT.z) < SUMMT_BIS) rufe.push({ name: 'netz_summt', ort: NETZORT });
   const auto = s.flitzer;
   if (auto?.lage === 'faehrt' && auto.tempo > ROLLT) rufe.push({ name: 'flitzer_faehrt', ort: auto });
   for (const m of s.menschen) if (m.zustand === 'fliegt') rufe.push({ name: 'flug_wind', ort: m });
@@ -169,7 +175,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     // Wer geflogen kommt, landet nicht auf den Füßen.
     if (e.art === 'landung' && e.wucht === undefined && s) klang?.klinge(`schritt_${untergrundBei(e, bodenAus(s, fest(s)))}`, e, landestaerke(e.hoehe));
     // Jeder Treffer hintereinander klingt einen Schritt höher, ein ganz genauer mit der Quinte dazu.
-    if (e.art === 'blatt' && e.was === 'schnellt') for (const halbton of e.genau ? [0, 7] : [0]) klang?.klinge('knack_gut', e, 0.9, 2 ** ((2 * Math.min(e.folge - 1, 6) + halbton) / 12));
+    if ((e.art === 'blatt' && e.was === 'schnellt') || (e.art === 'netz' && e.was === 'huscht')) for (const halbton of e.genau ? [0, 7] : [0]) klang?.klinge('knack_gut', e, 0.9, 2 ** ((2 * Math.min(e.folge - 1, 6) + halbton) / 12));
   };
   const takt = new Bildtakt<{ e: EreignisSicht; ort?: Ort }>(({ e, ort }) => gib(e, ort));
   const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da, lied: lied.da }); };

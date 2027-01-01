@@ -3,7 +3,8 @@
  * prüfen, alle sehen dasselbe, und wer mitten hinein zuschaltet, sieht es genauso weit. Wann es losgeht und wann es kracht, sagt der Kern (STREICH.ablauf), wo die
  * Maschinen stehen, auch (MASCHINEN in arena.ts).
  */
-import { DOMINO, FERNSEHER, HEIZREGLER, MASCHINEN, MOTOR, RAUMSCHIFF as S, STREICHE, WASSERHAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, FERNSEHER, HEIZREGLER, MASCHINEN, MOTOR, MOTOR_MASS as M, RAUMSCHIFF_MASS as S, STREICHE, WASSERHAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ortIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -11,7 +12,7 @@ import { klemme, mische } from '../../../modelle/stil-haus';
 import { MOTORPLATTE } from '../raumschiff';
 import { BADMARKEN } from './badablauf';
 
-const { auto: A, domino: D, laser: L, fernseher: F, motor: M } = MASCHINEN;
+const { auto: A, domino: D, laser: L, fernseher: F } = MASCHINEN;
 /** Nummern in STREICHE. */
 export const AUTO = STREICHE.find((s) => s.spiel === 'schalter')!.nr, LASER = STREICHE.find((s) => s.spiel === 'rohr')!.nr;
 export { DOMINO, FERNSEHER, HEIZREGLER, MOTOR, WASSERHAHN };
@@ -221,7 +222,7 @@ export function motorlage(t: number, laeuft: boolean, uhr: number, aus: number):
   const rest = Math.exp(-aus * 2.6);
   return { seil: seilzug(t), dreh: ruck.reduce((w, u) => w + 5 * (1 - Math.exp(-u * 5)), 0) + (uhr - aus) * DREHT + (DREHT / 2.6) * (1 - rest), bebt: Math.max(husten * 0.7, rest * 0.8), rauch: Math.max(husten * 0.6, rest) };
 }
-/** Woran gezogen wird. */
+/** Woran gezogen wird, im Plan der Garage. */
 export const seilgriff = (seil: number): Punkt3 => ({ x: M.seil.x, y: M.seil.y + 0.12 * seil, z: M.seil.z + SEILZUG.weit * seil });
 
 // ---------------------------------------------------------------- Was dabei zu hören und zu spüren ist
@@ -239,8 +240,8 @@ export type Filmklang =
 export interface Marke { um: number; ort: Punkt3; klang?: Filmklang; staerke?: number; hoehe?: number; staub?: number; beben?: number; blitz?: number; teile?: { zahl: number; farben: readonly string[]; wucht: number; gross: number } }
 
 const FUNKEN = ['#fff6c9', '#ffd23f', '#ff8a3c'] as const, WASSER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const, SCHERBEN = ['#f6ecd6', '#ffffff', '#4f86a8', '#8a5a9c'] as const, GLUT = ['#ff7ad9', '#ffd1f3', '#ffffff'] as const, RUSS = ['#7df0d2', '#ffd23f', '#8d86a3', '#c9c2d4'] as const;
-const schalter: Punkt3 = { x: A.schalter.x, y: A.schalter.y + 0.6, z: A.schalter.z }, rohr: Punkt3 = { x: L.ziel.x, y: L.ziel.y, z: L.z }, ausknopf: Punkt3 = { x: F.knopf.x, y: F.knopf.y, z: F.vorn }, muendung: Punkt3 = { x: L.muendung.x, y: L.muendung.y, z: L.z }, motor: Punkt3 = { x: M.x, y: M.unten + 0.9, z: M.z };
-const motorluke: Punkt3 = { x: S.x + Math.cos(MOTORPLATTE.winkel) * (MOTORPLATTE.weit + 0.2), y: MOTORPLATTE.y + 0.2, z: S.z + Math.sin(MOTORPLATTE.winkel) * (MOTORPLATTE.weit + 0.2) };
+const schalter: Punkt3 = { x: A.schalter.x, y: A.schalter.y + 0.6, z: A.schalter.z }, rohr: Punkt3 = { x: L.ziel.x, y: L.ziel.y, z: L.z }, ausknopf: Punkt3 = { x: F.knopf.x, y: F.knopf.y, z: F.vorn }, muendung: Punkt3 = { x: L.muendung.x, y: L.muendung.y, z: L.z }, motor: Punkt3 = ortIn({ x: M.x, y: M.unten + 0.9, z: M.z });
+const motorluke: Punkt3 = ortIn({ x: S.x + Math.cos(MOTORPLATTE.winkel) * (MOTORPLATTE.weit + 0.2), y: MOTORPLATTE.y + 0.2, z: S.z + Math.sin(MOTORPLATTE.winkel) * (MOTORPLATTE.weit + 0.2) });
 const jeZeit = (marken: readonly Marke[]): readonly Marke[] => [...marken].sort((a, b) => a.um - b.um);
 export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
   [AUTO]: jeZeit([
@@ -282,7 +283,7 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     { um: FZ.trifft, ort: { x: F.x, y: F.y + 2.6, z: F.vorn }, klang: 'fernseher_an', blitz: 0.35 },
   ]),
   [MOTOR]: jeZeit([
-    ...SEILZUG.ab.map((um, i): Marke => ({ um, ort: { x: M.seil.x, y: M.seil.y, z: M.seil.z }, klang: 'seil_ratscht', staerke: 0.7 + 0.15 * i, hoehe: 0.94 + 0.08 * i })),
+    ...SEILZUG.ab.map((um, i): Marke => ({ um, ort: MASCHINEN.motor.seil, klang: 'seil_ratscht', staerke: 0.7 + 0.15 * i, hoehe: 0.94 + 0.08 * i })),
     ...SEILZUG.ab.slice(0, 2).map((um, i): Marke => ({ um: um + 0.2, ort: motor, klang: 'motor_hustet', staerke: 0.7 + 0.2 * i, hoehe: 0.92 + 0.1 * i, staub: 0.25 + 0.1 * i, beben: 0.12 })),
     { um: MZ.los + 0.06, ort: motor, klang: 'motor_an', staub: 0.4, beben: 0.35 },
     { um: MZ.trifft, ort: motor, beben: 0.85, blitz: 0.45, staub: 0.8, teile: { zahl: 14, farben: RUSS, wucht: 0.7, gross: 0.15 } },

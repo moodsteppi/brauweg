@@ -1,5 +1,5 @@
 /**
- * Das große Terrarium im Schlafzimmer: eine kleine Welt hinter Glas, in der man herumläuft. Hier stehen nur Maße und Flächen; wer daran etwas darf, steht in terrarium.ts, wer darin wohnt, in kreatur.ts.
+ * Das große Terrarium im Raum hinter der Küche (terrarienraum.ts): eine kleine Welt hinter Glas, in der man herumläuft. Hier stehen nur Maße und Flächen; wer daran etwas darf, steht in terrarium.ts, wer darin wohnt, in kreatur.ts.
  *
  *   x 4,6      6,6  8,6     10,4  12          15,6
  * z 12,2 +--------------------+----------------+
@@ -22,10 +22,10 @@ import type { Flaeche, Punkt, Punkt3, Rechteck } from './typen.js';
 import { MENSCH } from './werte.js';
 
 /**
- * Alles hier und in seinen Modellen ist in seinem eigenen Maß gezeichnet (der Plan oben). So weit steht es davon im Zimmer verschoben: Zwischen dem Bett und dem Glas bleibt ein Gang, und vor keinem der drei
- * Eingänge unter das Bett ist es im Weg. Wer es umstellt, ändert nur das, und dazu, was darum herum liegt: KREATURNETZ, Tunnelloch, Krachmacher und Dinge.
+ * Alles hier und in seinen Modellen ist in seinem eigenen Maß gezeichnet (der Plan oben). So weit steht es davon im Haus verschoben: dicht an der Wand zur Küche, links davon
+ * bleibt der Weg aus dem Spinnentunnel frei. Wer es umstellt, ändert nur das, und dazu, was darum herum liegt: KREATURNETZ, Tunnelloch, Krachmacher und Dinge.
  */
-export const VERSATZ = { x: 1.5, z: 0.3 } as const;
+export const VERSATZ = { x: 35, z: 35.3 } as const;
 const X = (x: number): number => Math.round((x + VERSATZ.x) * 1000) / 1000, Z = (z: number): number => Math.round((z + VERSATZ.z) * 1000) / 1000;
 
 const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });

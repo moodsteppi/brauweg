@@ -3,8 +3,9 @@ import { Group, Mesh, MeshToonMaterial, PerspectiveCamera, ShaderLib, SkinnedMes
 import { describe, expect, it } from 'vitest';
 
 import { fachMitte, freieSicht, HANDHOCH, HOCHPLATTEN, imIrrgang, INNEN, KARTON, MAUER, MOEBEL, PAPPE, RUTSCHBAHN, RUTSCHE, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARAGENTIEFE, GARAGENTOR, inGarage, TREPPE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { BAD, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { TERRARIENRAUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { DECKMOEBEL, gedeckt } from '@brauweg/schuhkarton-kern/jagd/deckung';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DECKUNG } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -90,9 +91,9 @@ describe('Im Weg', () => {
   });
   it('ein Möbel nimmt nie die Wand mit, an der es lehnt', () => {
     const halb = MAUER.dicke / 2;
-    for (const k of KOERPER.filter((e) => !/^(mauer|karton|garage|bad|heiz|tunnel)-|^(west|ost|nord|sued)$/.test(e.name))) {
-      if (k.z0 > INNEN.z1) {
-        const r = k.name === 'kessel' ? HEIZRAUM : k.x0 < BAD.x1 ? BAD : GARAGE;
+    for (const k of KOERPER.filter((e) => !/^(mauer|karton|garage|terrarien|bad|heiz|tunnel)-|^(west|ost|nord|sued)$/.test(e.name))) {
+      if (k.z0 > INNEN.z1 || k.x0 > INNEN.x1) {
+        const r = k.x0 > INNEN.x1 ? GARAGE : k.name === 'kessel' ? HEIZRAUM : k.x0 < BAD.x1 ? BAD : TERRARIENRAUM;
         expect(k.x0, k.name).toBeGreaterThan(r.x0); expect(k.x1, k.name).toBeLessThan(r.x1);
         expect(k.z0, k.name).toBeGreaterThan(r.z0); expect(k.z1, k.name).toBeLessThan(r.z1);
         continue;
@@ -104,15 +105,16 @@ describe('Im Weg', () => {
     }
   });
   it('in der Garage fällt eine Wand samt ihrer Fassade weg, jede bis auf den Sockel über ihrem eigenen Boden', () => {
-    const mitte = { x: 47, z: 57 };
-    expect(drunten({ x: GARAGE.x0 + 1.6, z: 51 }, 1, 0)).toEqual(expect.arrayContaining(['garage-west', 'garage-west-aussen']));
-    expect(drunten({ x: 44, z: GARAGE.z1 - 0.6 }, 0, -1)).toEqual(expect.arrayContaining(['garage-sued', 'garage-sued-aussen']));
-    expect(drunten({ x: 50, z: GARAGE.z0 + 0.6 }, 0, 1)).toEqual(expect.arrayContaining(['garage-nord', 'sued']));
-    expect(drunten(mitte, 0, 1).filter((n) => /garage|sued/.test(n))).toEqual([]);
+    const mitte = { x: 79, z: 37.3 };
+    expect(drunten({ x: GARAGE.x1 - 0.6, z: 40.3 }, -1, 0)).toEqual(expect.arrayContaining(['garage-ost', 'garage-ost-aussen']));
+    expect(drunten({ x: 72.8, z: GARAGE.z0 + 1.6 }, 0, 1)).toEqual(expect.arrayContaining(['garage-nord', 'garage-nord-aussen']));
+    expect(drunten({ x: 72.8, z: GARAGE.z1 - 0.6 }, 0, -1)).toEqual(expect.arrayContaining(['garage-sued', 'garage-sued-aussen']));
+    expect(drunten({ x: GARAGE.x0 + 0.6, z: 34.3 }, 1, 0)).toEqual(expect.arrayContaining(['garage-west', 'ost']));
+    expect(drunten(mitte, 1, 0).filter((n) => /garage|ost/.test(n))).toEqual([]);
     for (const k of KOERPER.filter((e) => e.name.startsWith('garage-'))) expect(k.y0, k.name).toBeCloseTo(k.name.endsWith('-aussen') ? 0.2 : 0.2 - GARAGENTIEFE);
     // Innen und außen teilen sich die Mauer ohne Lücke, und kein Stück gehört zu beiden.
-    const [innen, aussen] = ['garage-west', 'garage-west-aussen'].map((n) => KOERPER.find((k) => k.name === n)!);
-    expect(aussen!.x1).toBe(innen!.x0);
+    const [innen, aussen] = ['garage-nord', 'garage-nord-aussen'].map((n) => KOERPER.find((k) => k.name === n)!);
+    expect(aussen!.z1).toBe(innen!.z0);
   });
   it('wer durch den Spinnentunnel läuft, dem bleibt das Gewölbe stehen, und schaut man von der Seite hinein, geht nur diese Wand weg', () => {
     const halb = (VERBINDUNG.z0 + VERBINDUNG.z1) / 2;
@@ -129,9 +131,9 @@ describe('Im Weg', () => {
     expect(von(35, 49.6, { x: 32.9, y: 0, z: 49.6 })).toContain('kessel'); expect(KOERPER.find((k) => k.name === 'kessel')!.geist).toBe(true);
   });
   it('was in der Garage steht, steht im Bild auf ihrem Boden, und wer auf dem Podest steht, dem fehlt nichts unter den Füßen', () => {
-    for (const m of MOEBEL.filter((e) => e.dicke > 1.6 && e.z > GARAGE.z0)) expect(KOERPER.find((k) => k.name === m.id)!.teile[0]!.oben, m.id).toBeCloseTo(m.y - GARAGENTIEFE);
+    for (const m of MOEBEL.filter((e) => e.dicke > 1.6 && inGarage(e))) expect(KOERPER.find((k) => k.name === m.id)!.teile[0]!.oben, m.id).toBeCloseTo(m.y - GARAGENTIEFE);
     const podest = TREPPE[0]!;
-    expect(davor({ x: podest.x, y: 3, z: podest.z + 5 }, { x: podest.x, y: 0, z: podest.z })).toEqual([]);
+    expect(davor({ x: podest.x + 5, y: 3, z: podest.z }, { x: podest.x, y: 0, z: podest.z })).toEqual([]);
   });
   it('auf der Rutsche bleibt das Blech stehen; erst unten gibt der obere Teil der Spule den Blick frei', () => {
     const { mitte } = RUTSCHE, auf = (i: number): Punkt3 => insBild(RUTSCHBAHN[i]!), ende = RUTSCHBAHN.length - 3, von = (f: Punkt3, y: number): string[] => davor({ x: mitte.x, y: f.y + y, z: mitte.z }, f).map((k) => k.name).filter((n) => n.startsWith('rutsche'));
@@ -147,9 +149,13 @@ describe('Im Weg', () => {
     expect(wandZwischen({ x: KARTON.x0 + 2, z: 34 }, { x: KARTON.x1 - 2, z: 35 })).toBe(false);
     // Zwischen Küche und Garage steht die Mauer, und auch das große Tor darin ist für Menschen zu.
     const tor = (GARAGENTOR.von + GARAGENTOR.bis) / 2;
-    expect(wandZwischen({ x: 45, z: 44 }, { x: 45, z: 49 })).toBe(true);
-    expect(wandZwischen({ x: tor, z: 45 }, { x: tor, z: 49 })).toBe(true);
-    expect(wandZwischen({ x: 45, z: 50 }, { x: 60, z: 50 })).toBe(false);
+    expect(wandZwischen({ x: 66, z: 39.3 }, { x: 71, z: 39.3 })).toBe(true);
+    expect(wandZwischen({ x: 67, z: tor }, { x: 71, z: tor })).toBe(true);
+    expect(wandZwischen({ x: 72, z: 39.3 }, { x: 72, z: 24.3 })).toBe(false);
+    // Zu den Terrarien steht eine Tür offen, daneben die Wand.
+    const offen = (TERRARIENTUER.von + TERRARIENTUER.bis) / 2;
+    expect(wandZwischen({ x: offen, z: 45 }, { x: offen, z: 49 })).toBe(false);
+    expect(wandZwischen({ x: 50, z: 45 }, { x: 50, z: 49 })).toBe(true);
   });
 });
 
