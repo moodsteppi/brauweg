@@ -47,7 +47,7 @@ const flecken = (k: Bastler, liste: readonly (readonly [x: number, y: number, z:
 
 /** Der Koffer: kantig, gemütlich, mit Sechsecken wie Aufklebern und einem Henkel auf dem Rücken. */
 const KOFFER: Bau = {
-  takt: 1.5, weite: 0.22, griff: [0, 0.66, 0.1],
+  takt: 1.5, weite: 0.22, griff: [0, 0.56, 0.08], gross: 0.84,
   glieder: [
     { an: 0, bau(k, fein) {
       const a = papp('#6fd6b8', 1.5), n = fein ? 16 : 10, tuch = papp('#a05fb8', 1, GLIMMT);
@@ -87,7 +87,7 @@ const SEGLER: Bau = {
 };
 /** Der Wels: dick, dunkel, mit Barteln und Reihen von Lichtern wie ein Nachtbus. Auf dem Rücken hat er eine Reihe weicher Höcker. */
 const WELS: Bau = {
-  takt: 1.15, weite: 0.26, griff: [0, 0.44, 0.08], gross: 0.78,
+  takt: 1.15, weite: 0.26, griff: [0, 0.44, 0.08], gross: 0.74,
   glieder: [
     { an: 0, bau(k, fein) {
       const n = fein ? 15 : 9, a = papp('#2f9aa0', 1.6);

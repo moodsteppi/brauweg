@@ -193,7 +193,7 @@ function ranken(h: Haus, w: Zufall, fein: boolean): void {
 function boden(h: Haus, _w: Zufall, fein: boolean): void {
   const { k, boden } = h.terrarien, schein = (x: number, z: number, b: number, t: number, farbe: string, hell: number): void => k.bei(amBoden(x, 0.036, z), () => k.fleck(FLECK.schein, b, t, farbe, hell, hell + 0.2));
   k.an(boden, () => {
-    schein(55.5, 56.9, 8.4, 1.5, '#58d6e6', 0.42); schein(46.2, 60.8, 1.3, 3.4, '#58d6e6', 0.36); schein(60.9, 52.4, 1.7, 2.3, '#ffb45e', 0.4); schein(60.9, 56.4, 1.6, 2.2, '#b98cff', 0.42);
+    schein(55.5, 57.0, 8.4, 1.05, '#58d6e6', 0.42); schein(46.2, 60.8, 1.3, 3.4, '#58d6e6', 0.36); schein(60.9, 52.4, 1.7, 2.3, '#ffb45e', 0.4); schein(60.9, 56.4, 1.6, 2.2, '#b98cff', 0.42);
     // Ein Abfluss, zu dem hin es feucht ist.
     k.bei(amBoden(55.6, 0.022, 56.9), () => k.blatt(fladen(1.9, 1.4, fein ? 13 : 9, 0.14), { farbe: '#3d5a66' }));
     k.bei(amBoden(55.6, 0.034, 56.9), () => { k.blatt(kreis(0.36, 14), { farbe: '#8f99a5', linie: 1.3 }); for (let i = -2; i <= 2; i++) k.zug([[i * 0.13, -0.28 + Math.abs(i) * 0.07], [i * 0.13, 0.28 - Math.abs(i) * 0.07]], '#2d2a32', 3, 0.004); });

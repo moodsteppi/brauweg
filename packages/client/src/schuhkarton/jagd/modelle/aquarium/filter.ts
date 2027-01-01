@@ -7,16 +7,17 @@
 import { Matrix4, type Bone } from 'three';
 
 import { FILTERKLAPPE, WASSERSPIEGEL } from '@brauweg/schuhkarton-kern/jagd/aquarium';
-import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { lage, type Bastler, type P2 } from '../../../modelle/stil-haus';
-import { kreis } from '../formen';
+import { HAUSFARBEN, kreis } from '../formen';
+import { Schlossreihe } from '../schloesser';
 import { GLIMMT, LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
 import { kieshoehe, R } from './mass';
 
 /** So weit ist die Öffnung; ein Mensch passt gebückt hindurch. */
 export const FILTEROEFFNUNG = 0.78;
-const F = FILTERKLAPPE, VORN = F.z - 0.72, r = FILTEROEFFNUNG;
+const RIEGEL = 4, F = FILTERKLAPPE, VORN = F.z - 0.72, r = FILTEROEFFNUNG;
 /** Mitte vom Rad, und wo der Kiesel zwischen Rad und Rand steckt (Welt). */
 export const RADMITTE: Punkt3 = { x: F.x, y: F.y, z: VORN + 0.28 };
 export const KIESELPLATZ: Punkt3 = { x: F.x - r * 0.62, y: F.y - r * 0.55, z: VORN + 0.16 };
@@ -32,7 +33,13 @@ export class Filter {
   private winkel = 0;
   private stand: Filterstand = 'zu';
   private sofort = true;
+  private farbe: number | null = null;
+  private readonly farben: readonly Bone[];
+  private readonly reihe: Schlossreihe;
   constructor(k: Bastler, private readonly fest: Bone, private readonly rad: Bone, private readonly klappe: Bone, fein: boolean) {
+    // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe.
+    this.farben = HAUSFARBEN.map((farbe, i) => { const g = k.gelenk(`filter-farbe-${i}`); k.an(g, () => k.bei(lage(F.x, F.y, VORN - 0.02, 0, -R), () => k.drehkoerper([[FILTEROEFFNUNG + 0.25, 0], [FILTEROEFFNUNG + 0.31, 0.05], [FILTEROEFFNUNG + 0.37, 0]], fein ? 24 : 15, papp(farbe, 1.1, LEUCHTET), -1))); return g; });
+    this.reihe = new Schlossreihe(k, 'filter', lage(F.x, F.y - 0.1, VORN - 0.2, Math.PI), RIEGEL, 0.4, 1);
     const gehaeuse = papp('#4a6a8f', 1.5), hell = papp('#7fa6c4', 1.4), messing = papp('#e0a94a', 1.3), n = fein ? 22 : 14;
     k.an(fest, () => k.stueck(() => {
       // Ein Kasten mit einem runden Loch: vorn eine Platte mit Ausschnitt, ringsum Wände.
@@ -69,8 +76,16 @@ export class Filter {
       k.bei(lage(m - r + 0.1, 0, -0.08, 0, -R), () => k.drehkoerper([[0.08, 0], [0.08, 0.04], [0, 0.05]], 8, messing));
     }));
   }
-  neu(): void { this.sofort = true; }
-  setze(s: Filterstand): void { this.stand = s; }
+  neu(): void { this.sofort = true; this.reihe.neu(); }
+  /** `frei`: Die Menschen haben ihn freigeschaltet; vorher verrät nichts, dass es hier hinausgeht. */
+  setze(d: DurchgangSicht, frei: boolean): void {
+    const geheim = d.zustand === 'zu' || d.zustand === 'unbekannt';
+    this.stand = d.zustand === 'offen' ? 'offen' : d.geflickt ? 'algen' : 'zu';
+    this.farbe = frei && !geheim ? d.farbe : null;
+    this.reihe.setze(geheim ? 0 : d.riegel, d.zustand === 'offen' ? d.riegel : d.auf, d.fortschritt);
+  }
+  /** So steht es gerade; danach richtet sich, was an `KIESELPLATZ` und `ALGENPLATZ` zu sehen ist. */
+  get lage(): Filterstand { return this.stand; }
   /** Wie schnell das Rad dreht, 0 bis 1; für den Klang und den Sog. */
   get tempo(): number { return this.dreht; }
   aktualisieren(dt: number): void {
@@ -83,6 +98,8 @@ export class Filter {
     const ruckelt = this.stand === 'offen' ? 0.05 * Math.sin(this.winkel * 0) : 0, t = this.auf, schwung = t * t * (3 - 2 * t) + 0.08 * Math.sin(t * Math.PI * 3) * t * (1 - t);
     this.rad.matrix.copy(lage(RADMITTE.x, RADMITTE.y, RADMITTE.z)).multiply(DREH.makeRotationZ(this.winkel + ruckelt));
     this.klappe.matrix.copy(lage(ANGEL.x, F.y, ANGEL.z, -schwung * 1.95));
+    this.reihe.aktualisieren(dt);
+    this.farben.forEach((b, i) => { if (i === this.farbe) b.matrix.identity(); else b.matrix.makeScale(0, 0, 0); b.matrixWorldNeedsUpdate = true; });
     for (const b of [this.rad, this.klappe]) b.matrixWorldNeedsUpdate = true;
     void this.fest;
   }
