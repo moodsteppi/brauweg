@@ -27,9 +27,9 @@ describe('Was sich im Terrarium bewegt', () => {
   });
   it('lässt sich aus der Ferne weg und kommt mit der Klappe zurecht', () => {
     const { leben, netze: alle } = netze('hoch');
-    const bild = (x: number, klappe: number) => leben.stelle({ zeit: 12, klappe, kamera: { x, y: 3, z: 17 }, fuesse: [] });
-    bild(10, 0); const nah = alle.filter((m) => m.visible).length;
-    bild(10, 2.5); for (const m of alle) if ((m.material as ShaderMaterial).uniforms) for (const u of Object.values((m.material as ShaderMaterial).uniforms)) if (typeof u.value === 'number') expect(Number.isFinite(u.value)).toBe(true);
-    bild(80, 0); expect(alle.filter((m) => m.visible).length).toBeLessThan(nah);
+    const bild = (weg: number, klappe: number) => leben.stelle({ zeit: 12, klappe, kamera: { x: (GLASHAUS.x0 + GLASHAUS.x1) / 2 + weg, y: 3, z: (GLASHAUS.z0 + GLASHAUS.z1) / 2 }, fuesse: [] });
+    bild(0, 0); const nah = alle.filter((m) => m.visible).length;
+    bild(0, 2.5); for (const m of alle) if ((m.material as ShaderMaterial).uniforms) for (const u of Object.values((m.material as ShaderMaterial).uniforms)) if (typeof u.value === 'number') expect(Number.isFinite(u.value)).toBe(true);
+    bild(40, 0); expect(alle.filter((m) => m.visible).length).toBeLessThan(nah);
   });
 });

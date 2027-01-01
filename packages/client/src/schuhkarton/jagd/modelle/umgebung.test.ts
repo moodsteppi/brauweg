@@ -139,7 +139,7 @@ describe('Die Umgebung', () => {
   });
 
   it('steht das Dach der Garage offen, schaut auch dort der Himmel herein, soweit es offen ist', () => {
-    const h = haus(), drin = kamera([50, 2, 50], [51, 5.5, 58]), wolken = (): boolean => welt(h).children[0]!.visible;
+    const h = haus(), drin = kamera([78, 2, 26], [78, 5.5, 34]), wolken = (): boolean => welt(h).children[0]!.visible;
     const nach = (offen: number): number => { h.dach(offen, true); for (let i = 0; i < 60; i++) schau(h, drin); return h.himmel(); };
     expect(nach(0)).toBe(0); expect(wolken()).toBe(false);
     expect(nach(0.4)).toBeCloseTo(0.4, 5); expect(wolken()).toBe(true);

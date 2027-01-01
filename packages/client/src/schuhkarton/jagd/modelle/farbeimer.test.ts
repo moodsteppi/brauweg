@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 
 import { FARBWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import {
-  EIMER_MASS as EIMER, EIMERBRETT_MASS as EIMERBRETT, EIMERFARBEN, EIMERKNALL_MASS as EIMERKNALL, eimerlageMass as eimerlage, EIMERROHR_MASS as EIMERROHR, HAKENUM, HEBTUM, KIPPPLATZ_MASS as KIPPPLATZ,
+  EIMER_MASS as EIMER, EIMERBRETT_MASS as EIMERBRETT, EIMERFARBEN, EIMERKNALL_MASS as EIMERKNALL, eimerlageMass as eimerlage, EIMERROHR_MASS as EIMERROHR, HAKENUM, HEBTUM, KIPPPLATZ,
   KLECKS_MASS as KLECKS, KNALLUM, LOSUM, WINDE_MASS as WINDE,
 } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
+import { ortImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { EimerStand, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
@@ -129,8 +130,9 @@ describe('Was dazu gesagt und gezeigt wird', () => {
     expect(eimersatzAlien(s)).toBeNull();
   });
   it('oben schaut die Kamera hinaus und steiler hinab, unten nicht', () => {
-    expect(eimerblick(KIPPPLATZ)).toMatchObject({ x: EIMERKNALL.x });
-    expect(eimerblick(KIPPPLATZ)!.z).toBeGreaterThan(EIMERKNALL.z);
+    // Im Plan geht es nach +z hinaus, dorthin kippt der Eimer auch.
+    const hin = ortImPlan(eimerblick(KIPPPLATZ)!);
+    expect(hin.x).toBeCloseTo(EIMERKNALL.x); expect(hin.z).toBeGreaterThan(EIMERKNALL.z);
     expect(eimerblick({ ...KIPPPLATZ, y: 0 })).toBeNull();
   });
   it('die Farbe am Bildrand ist sofort da und nach der Zeit aus den Regeln wieder weg', () => {

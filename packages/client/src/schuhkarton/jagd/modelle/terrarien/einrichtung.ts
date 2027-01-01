@@ -70,9 +70,9 @@ function futtertisch(h: Haus, _w: Zufall, fein: boolean): void {
       k.bei(amBoden(0.75, 0.014, -0.55, 0.5), () => { for (const s of [-1, 1]) k.blatt([[-0.6, s * 0.02], [-0.5, s * 0.09], [0.1, s * 0.11], [0.6, s * 0.015], [0.1, s * 0.055], [-0.5, s * 0.035]].map(([u, v]): P2 => [u!, v!]), { farbe: '#b9c6d4', linie: 0.9 }, [], s > 0 ? 0.004 : 0); });
       k.bei(amBoden(0.55, 0.014, 0.75, 0.3), () => k.blatt(fladen(0.5, 0.34, 9, 0.22), { farbe: '#79b87c' }));
       // Hinten an der Kante: Dosen, Näpfe und eine Waage.
-      dose(k, -3.05, 1.12, 0.3, 0.72, '#d9566f', '#ffe9c4', Math.PI - 0.2, n, 0); dose(k, -2.35, 1.2, 0.25, 0.52, '#4f9fae', '#fff3d6', Math.PI + 0.15, n, 1); dose(k, -1.72, 1.12, 0.3, 0.88, '#e8a53f', '#fff6dc', Math.PI, n, 2); dose(k, -2.68, 1.26, 0.2, 0.9, '#6f9a4c', '#f7edc8', Math.PI + 0.3, n, 0);
-      for (const [x, f, i] of [[-0.95, '#8d6fc0', '#7fb04f'], [-0.35, '#4f9fae', '#d9566f']] as const) k.bei(lage(x, 0, 1.2), () => { k.drehkoerper([[0, 0], [0.16, 0], [0.26, 0.17], [0.22, 0.17], [0.15, 0.08], [0, 0.08]], n, papp(f, 1.3)); k.drehkoerper([[0.2, 0.13], [0.1, 0.19], [0, 0.2]], fein ? 7 : 5, papp(i, 0)); });
-      k.bei(lage(0.45, 0, 1.1), () => { k.quader(0.62, 0.2, 0.5, papp('#efe3c8', 1.3)); k.bei(lage(0, 0.1, -0.256, Math.PI), () => { k.blatt(kreis(0.085, 9), { farbe: '#fffdf4', linie: 0.9 }); k.zug([[0, 0], [0.04, 0.05]], '#d9566f', 2.4, 0.004); }); k.bei(lage(0, 0.2, 0), () => { k.drehkoerper([[0.05, 0], [0.05, 0.1], [0.32, 0.14], [0.34, 0.19], [0.28, 0.17], [0, 0.17]], n, papp('#b9c6d4', 1.2)); k.bei(lage(0.04, 0.22, 0.02), () => k.kugel(0.1, 6, papp('#d9566f', 1), 0.07)); }); });
+      dose(k, -3.05, 1.12, 0.3, 0.72, '#d9566f', '#ffe9c4', Math.PI - 0.2, n, 0); dose(k, -2.35, 1.2, 0.25, 0.52, '#4f9fae', '#fff3d6', Math.PI + 0.15, n, 1); dose(k, -1.72, 1.12, 0.3, 0.88, '#e8a53f', '#fff6dc', Math.PI, n, 2); dose(k, -1.24, 1.28, 0.18, 0.6, '#6f9a4c', '#f7edc8', Math.PI + 0.3, n, 0);
+      for (const [x, f, i] of [[-0.78, '#8d6fc0', '#7fb04f'], [-0.2, '#4f9fae', '#d9566f']] as const) k.bei(lage(x, 0, 1.2), () => { k.drehkoerper([[0, 0], [0.16, 0], [0.26, 0.17], [0.22, 0.17], [0.15, 0.08], [0, 0.08]], n, papp(f, 1.3)); k.drehkoerper([[0.2, 0.13], [0.1, 0.19], [0, 0.2]], fein ? 7 : 5, papp(i, 0)); });
+      k.bei(lage(0.55, 0, 1.1), () => { k.quader(0.62, 0.2, 0.5, papp('#efe3c8', 1.3)); k.bei(lage(0, 0.1, -0.256, Math.PI), () => { k.blatt(kreis(0.085, 9), { farbe: '#fffdf4', linie: 0.9 }); k.zug([[0, 0], [0.04, 0.05]], '#d9566f', 2.4, 0.004); }); k.bei(lage(0, 0.2, 0), () => { k.drehkoerper([[0.05, 0], [0.05, 0.1], [0.32, 0.14], [0.34, 0.19], [0.28, 0.17], [0, 0.17]], n, papp('#b9c6d4', 1.2)); k.bei(lage(0.04, 0.22, 0.02), () => k.kugel(0.1, 6, papp('#d9566f', 1), 0.07)); }); });
     });
   }));
   // Unter dem Tisch nur ein Schatten, hindurch läuft man.
@@ -93,11 +93,11 @@ function lampen(h: Haus, _w: Zufall, fein: boolean): void {
         k.bei(lage(0, 0.14, 0), () => k.kugel(0.2, fein ? 9 : 6, papp('#fff3cf', 1, [0.8, 1])));
       });
     });
-    // Über dem Aquarium eine lange Leuchte an zwei Ketten, hoch genug, dass darunter niemand anstößt.
-    k.stueck(() => k.bei(lage(56.5, 8.7, 62.35), () => {
+    // Über dem Aquarium eine lange Leuchte an zwei Ketten. Sie hängt so hoch wie alles hier: über der Kamera von jemandem, der auf dem Deckel steht.
+    k.stueck(() => k.bei(lage(56.5, 10.5, 62.35), () => {
       k.quader(7.6, 0.28, 0.74, papp('#4f6f9a', 1.5));
       k.bei(lage(0, -0.006, 0, 0, R), () => k.blatt(kasten(7.2, 0.5), { farbe: '#d8fbff', licht: [0.8, 1] }));
-      for (const x of [-3, 3]) k.linie([x, 0.28, 0], [x, MAUER.hoehe - 8.75, 0], 1.6, '#2d2a32');
+      for (const x of [-3, 3]) k.linie([x, 0.28, 0], [x, MAUER.hoehe - 10.55, 0], 1.6, '#2d2a32');
     }));
   });
 }
@@ -161,7 +161,7 @@ function suedwand(h: Haus, _w: Zufall, fein: boolean): void {
   });
   k.an(wand, () => {
     // Die Tafel mit der Qualle: Schirm, Fäden, Pfeile und Zahlen in einer Schrift, die keiner lesen kann.
-    k.bei(nachNorden(48.5, 4.3, z), () => plakat(k, 2.6, 3.3, '#2f3560', () => {
+    k.bei(nachNorden(49.5, 5.7, z), () => plakat(k, 2.6, 3.3, '#2f3560', () => {
       k.blatt([[-0.8, 0.25], [0.8, 0.25], [0.74, 0.7], [0.42, 1.12], [0, 1.28], [-0.42, 1.12], [-0.74, 0.7]], { farbe: '#f09ad0', linie: 1.4, licht: GLIMMT });
       for (let i = 0; i < 6; i++) k.zug(Array.from({ length: 5 }, (_, j): P2 => [-0.62 + i * 0.25 + 0.07 * Math.sin(j * 1.9 + i), 0.2 - j * (0.22 + 0.05 * (i % 3))]), i % 2 ? '#ffd0ee' : '#8ff2ea', 2.6, 0.006);
       for (const [u, v, l] of [[0.85, 0.9, 0.3], [0.8, -0.2, 0.34], [-1.1, -0.5, 0.3]] as const) { k.zug([[u, v], [u + l, v + 0.12]], '#e9e4ff', 2, 0.006); }
@@ -231,7 +231,7 @@ function ranken(h: Haus, w: Zufall, fein: boolean): void {
 
 /** Vor jedem Becken liegt sein Licht auf dem Boden. Das macht den Raum dunkel, ohne dass er es ist. */
 function boden(h: Haus, _w: Zufall, fein: boolean): void {
-  const { k, boden } = h.terrarien, schein = (x: number, z: number, b: number, t: number, farbe: string, hell: number): void => k.bei(amBoden(x, 0.045, z), () => k.fleck(FLECK.schein, b, t, farbe, hell, hell + 0.2));
+  const { k, boden } = h.terrarien, schein = (x: number, z: number, b: number, t: number, farbe: string, hell: number): void => k.bei(amBoden(x, 0.036, z), () => k.fleck(FLECK.schein, b, t, farbe, hell, hell + 0.2));
   k.an(boden, () => {
     schein(56.5, 60.1, 5.4, 1.9, '#58d6e6', 0.42); schein(60.9, 52.4, 1.7, 2.3, '#ffb45e', 0.4); schein(60.9, 56.4, 1.6, 2.2, '#b98cff', 0.42); schein(60.6, 59.5, 1.8, 1.4, '#7fe0b0', 0.36); schein(KUGEL.x, KUGEL.z, 2.9, 2.9, '#ff9ad8', 0.4);
     // Ein Abfluss, zu dem hin es feucht ist.

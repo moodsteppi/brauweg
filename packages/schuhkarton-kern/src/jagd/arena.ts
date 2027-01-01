@@ -541,7 +541,7 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   // Vor der offenen Tür zum Heizraum: Es langt von dort hinein.
   heizung: { x: 30.9, z: 44.7 },
   // Mit der Waffe steht es vor dem Ausgang, den sie zumacht (WAFFE_FUER). Den gegrabenen Gang sieht es nur draußen: Dort liegt das Loch im Gras.
-  magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 11.8 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: ortIn({ x: 59.6, z: 50.9 }),
+  magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 11.8 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: ortIn({ x: 59.6, z: 52.9 }),
   schwerkraft: { x: 43.4, z: -5.6 }, harpune: { x: 27.6, z: 56.5 },
   // Vor dem Loch im Rolltor, nicht vor dem Käfig.
   kaugummi: ortIn({ x: 57.4, z: 51.4 }),
@@ -704,7 +704,7 @@ export const DINGE: readonly Ding[] = [
   // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
-  ding('karton', 38.0, 57.4), ding('korb', 48.4, 62.4), ding('tasche', 53.6, 58.8), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 46.4, 57.6), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
+  ding('karton', 38.0, 57.4), ding('korb', 48.4, 62.4), ding('tasche', 53.6, 58.8), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 58.8, 58.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.

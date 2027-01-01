@@ -7,6 +7,7 @@ import { AUTOTOR } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AUSSENWAENDE, GARTENTORE, GRUND, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { EIMER } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { QUALLENKUGEL } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
@@ -14,12 +15,12 @@ import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { t } from '../../../i18n';
 import { umAlle } from './kartenzoom';
 
-export type Zeichen = 'karton' | 'kasten' | 'streich' | 'dach' | 'ausgang' | 'tunnel' | 'rohr' | 'tor' | 'terrarium';
+export type Zeichen = 'karton' | 'kasten' | 'streich' | 'dach' | 'ausgang' | 'tunnel' | 'rohr' | 'tor' | 'terrarium' | 'terrarienraum';
 /**
  * Die Legende unter der Karte. Was für jemanden, der nur schnell nachsieht, dasselbe ist, steht in einem Eintrag. Mehr als fünf sollen es nicht werden: Eine neue Sorte
  * gehört in einen davon, und die Einzelheiten stehen da, wenn man ihr Zeichen auf der Karte antippt.
  */
-export const LEGENDE = { start: ['karton'], schluessel: ['kasten'], ausgaenge: ['ausgang', 'tor'], sabotage: ['streich', 'dach', 'terrarium'], wege: ['tunnel', 'rohr'] } as const satisfies Record<string, readonly Zeichen[]>;
+export const LEGENDE = { start: ['karton'], schluessel: ['kasten'], ausgaenge: ['ausgang', 'tor'], sabotage: ['streich', 'dach', 'terrarium'], wege: ['tunnel', 'rohr', 'terrarienraum'] } as const satisfies Record<string, readonly Zeichen[]>;
 export type Eintrag = keyof typeof LEGENDE;
 const gehoert = (e: Eintrag, sorte: Zeichen): boolean => (LEGENDE[e] as readonly Zeichen[]).includes(sorte);
 /** `art`: Gibt es von einer Sorte Verschiedenes, hat jedes seinen eigenen Namen. */
@@ -36,9 +37,11 @@ const DINGE: readonly Kartending[] = [
   { id: 'flieger', sorte: 'ausgang', art: 'flieger', x: FLIEGERWEG.a.x, z: FLIEGERWEG.a.z },
   ...KAESTEN.map((k): Kartending => ({ id: `kasten-${k.nr}`, sorte: 'kasten', x: k.x, z: k.z - 1 })),
   ...STREICHE.map((s): Kartending => ({ id: `streich-${s.nr}`, sorte: 'streich', art: SABOTAGEN[s.nr]!, x: s.x, z: s.z })),
-  { id: 'eimer', sorte: 'streich', art: 'eimer', x: EIMER.x, z: EIMER.z },
-  { id: 'dach', sorte: 'dach', x: DACHPULT.x, z: DACHPULT.z - 1 },
+  { id: 'eimer', sorte: 'streich', art: 'eimer', x: EIMER.x + 1, z: EIMER.z - 1 },
+  { id: 'dach', sorte: 'dach', x: DACHPULT.x - 1, z: DACHPULT.z - 2.4 },
   { id: 'terrarium', sorte: 'terrarium', x: TERRARIUM.x, z: TERRARIUM.z },
+  // Der Raum zwischen Küche und Spinnentunnel. Sein Zeichen steht auf der Kugel mit den Quallen: Die ist von überall darin zu sehen.
+  { id: 'terrarienraum', sorte: 'terrarienraum', x: QUALLENKUGEL.x, z: QUALLENKUGEL.z },
   ...GARTENTORE.map((tor): Kartending => ({ id: `tor-${tor.nr}`, sorte: 'tor', ...tormitte(tor) })),
   { id: `tor-${AUTOTOR.nr}`, sorte: 'tor', art: 'auto', ...tormitte(AUTOTOR) },
   ...LOECHER.map((l, i): Kartending => ({ id: `tunnel-${i}`, sorte: 'tunnel', art: NETZE[l.netz]!, x: l.x, z: l.z })),
@@ -46,7 +49,7 @@ const DINGE: readonly Kartending[] = [
   { id: 'steigrohr', sorte: 'rohr', art: 'steigrohr', x: STEIGWEG.a.x, z: STEIGWEG.a.z },
 ];
 /** Alles zugleich, dann aber ohne die Löcher und Öffnungen der Geheimwege: Mit denen läge alles übereinander. Oder nur, was zu einem Eintrag der Legende gehört. */
-export const kartendinge = (nur: Eintrag | null): readonly Kartending[] => DINGE.filter((d) => (nur === null ? !gehoert('wege', d.sorte) : gehoert(nur, d.sorte)));
+export const kartendinge = (nur: Eintrag | null): readonly Kartending[] => DINGE.filter((d) => (nur === null ? d.sorte !== 'tunnel' && d.sorte !== 'rohr' : gehoert(nur, d.sorte)));
 export const kartending = (id: string | null): Kartending | null => DINGE.find((d) => d.id === id) ?? null;
 
 export const dingtitel = ({ sorte, art }: Kartending): string => t(art ? `schuhkarton.karte.${sorte}.${art}` : `schuhkarton.karte.sorte.${sorte}`);

@@ -77,7 +77,7 @@ describe('Der Film zum Farbeimer', () => {
       }
       expect(spruenge).toBe(ruhig ? 1 : 0);
       const { ort, gier, neigung, oeffnung } = filmlage(FARBFILM, KNALLUM + 0.1, seiten, ruhig), halb = (oeffnung * Math.PI) / 360;
-      for (const [was, x, y, z] of [['unten', EIMERKNALL.x, 0, EIMERKNALL.z], ['oben', EIMERKNALL.x, EIMERBRETT.y + 0.9, EIMERBRETT.z]] as const) {
+      for (const [was, x, y, z] of [['unten', EIMERKNALL.x, 0, EIMERKNALL.z], ['oben', EIMERBRETT.x, EIMERBRETT.y + 0.9, EIMERKNALL.z]] as const) {
         const h = y - tiefe({ x, z }) - ort.y, weit = Math.hypot(x - ort.x, z - ort.z);
         expect(Math.abs(-Math.atan2(h, weit) - neigung), `${was}, ${seiten}`).toBeLessThan(halb);
         expect(Math.abs(Math.atan2(x - ort.x, z - ort.z) - gier), `${was}, ${seiten}`).toBeLessThan(Math.atan(Math.tan(halb) * seiten));
@@ -157,7 +157,7 @@ describe('Der Film zum Fehlstart', () => {
     // Bis der Motor anspringt, weiß noch niemand, welcher der beiden es wird.
     for (let t = 0; t < zeiten(MOTOR).los; t += 0.1) { const a = filmlage(STARTFILM, t, 1.8).ort, b = filmlage(MOTOR, t, 1.8).ort; expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), `bei ${t}`).toBeLessThan(0.25); }
     const hin = filmlage(STARTFILM, zeiten(MOTOR).trifft + FEHLSTART.kracht, 1.8), her = filmlage(STARTFILM, STARTENDE - 0.01, 1.8);
-    expect(hin.ziel.x).toBeGreaterThan(RAUMSCHIFF.x + 8);
+    expect(hin.ziel.z).toBeLessThan(RAUMSCHIFF.z - 8);
     expect(Math.hypot(her.ziel.x - LOCH.x, her.ziel.z - LOCH.z), 'am Ende sieht man durch das Loch').toBeLessThan(0.3);
   });
   it('wer den Film vom Motor weggedrückt hat, bekommt auch den vom Start nicht', () => {

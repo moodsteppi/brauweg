@@ -1247,7 +1247,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - **Eingang, Raum und Freunde-Fenster passen immer ganz auf den Schirm**, hochkant und quer, ab 320 × 568. Wird es eng, gibt zuerst das Bild nach, dann entfallen Beschriftungen, nie ein Knopf; seitlich wischen lässt sich nur die
   Reihe der Figuren, und die Freunde blättern, statt zu rollen. `node werkzeug/schuhkarton-passt.mjs` misst das im Browser an `proben/raum.html`, in allen Größen und Zuständen, deutsch und englisch, mit und ohne Kerbe. Wer dort etwas
   dazustellt, lässt es laufen. Safari vor 16 kann sich nicht an der eigenen Fläche messen, dort darf die Seite weiter rollen.
-- **Das Titelbild** im Eingang (`rahmen/Bilder.tsx`, Teile in `Titelszene.tsx`, das Bad in `Titelbad.tsx`) zeigt das Haus, wie es im Spiel liegt: hinten vier Zimmer, vorn links das Bad, rechts daneben die Garage. Die Kacheln von
+- **Das Titelbild** im Eingang (`rahmen/Bilder.tsx`, Teile in `Titelszene.tsx`, das Bad in `Titelbad.tsx`, die Terrarien in `Titelterrarien.tsx`) zeigt das Haus, wie es im Spiel liegt: hinten vier Zimmer, rechts an der Küche die Garage, vorn links das Bad, daneben der Terrarienraum mit Momo. Die Kacheln von
   Brauweg nehmen dieselbe Zeichnung als Datei (`public/schuhkarton/titel.svg`); wer am Bild etwas ändert, schreibt sie mit `renderToStaticMarkup(<Titelbild />)` neu, `rahmen.test.tsx` vergleicht beide. Alien, Haus, Bad und Garage passen
   ganz in die quadratische Kachel. In der breiten (16:9) fehlen oben die Fühler und unten der Saum.
 - **Plätze** stellt man mit einem Regler ein, der sich ziehen und wischen lässt und einrastet (`Platzregler.tsx`). Jeder Knopf im Eingang, Warteraum und Ergebnis hat ein Symbol (`Symbole.tsx`).
@@ -1405,6 +1405,8 @@ es wird keine Modelldatei geladen.
 - **Steckt die Kamera selbst in etwas**, verschwindet nur das, worin sie steckt. An der Wanne hielt sie sich dann für einen Gast der Tropfstadt, und das ganze Haus fiel weg: In der Stadt ist sie nur, wenn auch die Figur dort ist oder
   der Blick wirklich durch das Loch geht (`ausDerStadt`, `durchsLoch` in `stadtblick.ts`).
 - **Mauern hören am Haus auf.** `modelle/raumblick.ts` lässt weg, was sie verdecken; wer im Garten steht, schaut aber daran vorbei. Vorher rechnete es sie dort endlos weiter, und beim Umsehen fehlten ganze Stücke Wald (`modelle/gartenblick.test.ts`).
+- **Das Rolltor sieht man vom ganzen Vorgarten aus** (`vorDemTor()` in `raumblick.ts`), solange das Haus nicht im Weg steht, und durch das Loch darin die Garage. Davor läuft der Bach vorbei: Eine gepflasterte Einfahrt führt zu ihm,
+  der Gully darin ist das Ende vom Abfluss, und draußen hinter dem Zaun geht der Bach um die Garage in den Wald. Einfahrt, Rinne und Reifenspuren sind nur Bild, niemand stößt daran.
 - **Das Licht des Alien** rechnet der Freiblick mit derselben Regel wie der Server, auch den Schatten hinter hohen Möbeln (`freiDeckung`): Wo es dunkel ist, wird niemand gezeigt. Der Kleiderschrank ist
   für das Alien auf 0,9 m zusammengedrückt wie die Mauern (`NIEDRIG` in `modelle/formen.ts`) und wirft innen keinen Schatten.
 - **Unter dem Boden** (`jagd/modelle/tunnelbau.ts`) sieht man nur das eigene Netz, aufgeschnitten wie in einem Ameisenkasten; Haus und Garten werden so lange nicht
@@ -1416,7 +1418,7 @@ es wird keine Modelldatei geladen.
 - **Die Umgebung** (`jagd/modelle/umgebung.ts`) liegt hinter dem Zaun und ist nur zum Ansehen: im Norden die Straße mit Laternen, Auto, Bus, Briefkasten und Haltestelle, ringsum Wald mit drei Lichtungen, Stämmen, Steinen und
   einem Bach, dahinter Berge mit Schnee, darüber Wolken und Vögel. Der Kern kennt davon nichts. Drei Zeichenaufrufe; der Wald hängt je Feld an einem Gelenk, und nur Felder im Bild werden gezeichnet. Berge, Wolken und
   Vögel gibt es nur für den, der draußen ist: Drinnen ragten sie über die Mauern, dorthin, wo das Haus seine Decke hätte.
-- **Das Ziegeldach** (`jagd/modelle/ziegeldach.ts`) gibt es nur von außen: ein Walmdach über den vier Zimmern, ein kleineres über dem Bad, das darin einläuft, dazu Gauben, Schornstein und Regenrinne. Die Garage behält ihr eigenes. Reine Darstellung,
+- **Das Ziegeldach** (`jagd/modelle/ziegeldach.ts`) gibt es nur von außen: ein Walmdach über den vier Zimmern, zwei kleinere über Bad und Terrarienraum, die darin einlaufen, dazu Gauben, Schornstein und Regenrinne. Die Garage behält ihr eigenes. Reine Darstellung,
   der Kern kennt es nicht.
   - **Zu sehen ist es**, wenn die Kamera vor dem Haus steht und die Figur, der sie folgt, auch: im Garten, in den Fluchtfilmen, für Zuschauer auf der Straße. **Nie** sieht es das Alien, und niemand, der im Haus, in Rohr, Garage, Tunnel oder Tropfstadt ist
     oder von oben hineinschaut, auch nicht auf der Karte in 3D. Was „im Haus“ heißt, sagt `imHaus()` in `raumblick.ts`; ob die Figur drin ist, trägt die Szene in `auskunft(kamera).drin` ein.
