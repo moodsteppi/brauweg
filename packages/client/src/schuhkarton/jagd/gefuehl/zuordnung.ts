@@ -10,6 +10,8 @@ import type { EreignisInhalt, MenschId, Punkt3, Rolle } from '@brauweg/schuhkart
 
 import { ausDerFerne } from '../kamera';
 import type { Glasklang } from '../modelle/glaslage';
+import { TONLISTE } from '../modelle/planet/bodenblick-takt';
+import { TAKTE } from '../modelle/planet/inkursion';
 import type { Filmklang } from '../modelle/sabotage/ablauf';
 import type { Gefuehl, Puls, Rang } from './motor';
 
@@ -101,6 +103,11 @@ export const ZUORDNUNG: Tafel = {
   platsch: (e, u) => (e.mensch !== u.ich ? FREMD : e.laut ? g(2, dumpf(70, 0.75, 40), fein(30, 0.4)) : g(1, dumpf(30, 0.35))),
   // Das Blatt: Es gibt weich nach, wirft einen mit jedem Treffer kräftiger, und daneben klatscht es.
   blatt: (e, u) => (e.mensch !== u.ich ? FREMD : e.was === 'landet' ? g(1, dumpf(30, 0.35)) : e.was === 'schnellt' ? g(2, fein(20, 0.4, 30), dumpf(45, Math.min(0.9, 0.5 + 0.08 * e.folge))) : e.was === 'hopst' ? g(1, fein(20, 0.35)) : g(2, dumpf(60, 0.6, 30), fein(25, 0.4))),
+  // Im großen Aquarium: Die Haut drückt weich und ploppt dann, der Fisch zieht an, die Qualle kribbelt durch und durch, und die Faust auf der Scheibe schiebt alle vor sich her.
+  wasserhaut: (e, u) => (e.mensch !== u.ich ? FREMD : e.hinein ? g(2, dumpf(60, 0.4, 50), fein(20, 0.5)) : g(1, fein(20, 0.45, 30), fein(14, 0.3))),
+  fisch: (e, u) => (e.mensch !== u.ich ? FREMD : e.was === 'auf' ? g(2, fein(20, 0.5, 30), dumpf(60, 0.55)) : e.was === 'ab' ? g(1, fein(20, 0.4)) : { stumm: 'Was ihn wegriss, war schon zu spüren.' }),
+  stromschlag: (e, u) => (e.mensch === u.ich ? g(3, fein(30, 0.9, 18), fein(30, 0.9, 18), fein(30, 0.9, 18), fein(30, 0.8, 18), dumpf(70, 0.7)) : u.rolle === 'alien' ? { stumm: 'Der `laerm` dazu kommt im selben Augenblick.' } : FREMD),
+  druckwelle: (e, u) => (u.rolle === 'alien' ? { stumm: 'Den Schlag hat schon die Faust gemeldet.' } : nah(u.weit(e), 2, 16, (k) => g(k > 0.5 ? 3 : 2, dumpf(60 + 110 * k, 0.3 + 0.6 * k, 20), dumpf(90 * k + 20, 0.3 * k)))),
   // Am Faden kribbelt es durch den ganzen Körper.
   netz: (e, u) => (e.mensch !== u.ich ? FREMD : e.was === 'huscht' ? g(2, fein(18, 0.4, 30), dumpf(40, Math.min(0.85, 0.45 + 0.08 * e.folge))) : g(3, fein(30, 0.9, 18), fein(30, 0.9, 18), fein(30, 0.8, 18), dumpf(e.was === 'zurueck' ? 90 : 50, 0.8))),
   schlupf: (e, u) => (e.mensch === u.ich ? g(1, fein(18, 0.3)) : FREMD),
@@ -258,6 +265,16 @@ export const FILMSTOESSE: Readonly<Record<Filmklang | Glasklang, Antwort>> = {
   deckel_schraubt: g(3, fein(35, 0.5, 200), fein(35, 0.5, 200), dumpf(45, 0.7)),
   glas_klopft: { stumm: 'Das geht noch die ganze Runde so weiter.' },
 };
+/**
+ * Was man von der Inkursion spürt, nach derselben Zeittafel wie Bild und Ton: Einschläge, den Erstkontakt und den weißen Kern, unten in der Stadt die Druckwellen. Rückwärts nur ein Klick, wenn wieder alles heil ist.
+ * `von` bis `bis`: so weit ist sie in diesem Bild gekommen. Von mehreren zählt das Stärkste.
+ */
+export function inkursionsstoss(von: number, bis: number, unten: boolean): Antwort {
+  if (bis < von) return !unten && bis <= 0.004 && von > 0.004 ? g(3, fein(18, 0.6, 70), dumpf(45, 0.5)) : { stumm: 'Zurück läuft die Zeit weich.' };
+  const starke = (unten ? TONLISTE.filter((t) => t.art === 'druckwelle' && t.t > von && t.t <= bis) : TAKTE.filter((t) => t.u > von && t.u <= bis)).map((t): Gefuehl | null => (
+    t.art === 'beruehrung' ? g(3, dumpf(160, 1, 40), dumpf(110, 0.8, 50), dumpf(70, 0.5)) : t.art === 'kern' ? g(3, dumpf(260, 1, 60), dumpf(140, 0.6, 80), dumpf(80, 0.3)) : t.art === 'einschlag' || t.art === 'druckwelle' ? gedaempft(STOESSE.einschlag, 0.25 + 0.45 * t.staerke) : null)).filter((x) => x !== null);
+  return starke.sort((a, b) => b.rang * 10 + b.pulse[0]!.ms * b.pulse[0]!.kraft - a.rang * 10 - a.pulse[0]!.ms * a.pulse[0]!.kraft)[0] ?? { stumm: 'Hier schlägt nichts ein.' };
+}
 /** So weit (m) weg spürt man die Sabotage eines anderen. */
 const SABOTAGE = { nah: 3, weit: 18 } as const;
 /** `eigen`: Es ist der eigene Film, dann ist man mittendrin, egal, wo die Figur steht. */

@@ -32,6 +32,9 @@ const Kriecher = ({ x, y }: { x: number; y: number }): ReactNode => (
   <g transform={`translate(${x} ${y})`}><path d="M-9 6V0a5 5 0 0 1 5-5H4V6Z" fill={blaugrau} /><path d="M-9 6v3M4 6v3" /><circle cx="8" cy="-7" r="5" fill={creme} /></g>
 );
 
+/** Ein dicker Fisch, der nach rechts schwimmt. */
+const Fischbild = (): ReactNode => <><path d="M14 31 3 21v20Z" fill={senf} /><ellipse cx="28" cy="31" rx="17" ry="12" fill={senf} /><path d="M19 22q8-8 16-1" fill={terrakotta} /><circle cx="37" cy="28" r="2.6" fill={FARBE.tinte} stroke="none" /></>;
+
 /** Ein Loch im Boden, aus dem eine Leiter schaut. */
 const Leiter = (): ReactNode => <><path d="M4 22h40v21H4Z" fill={LOCH} /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={FARBE.tinte} strokeWidth="7.5" /><path d="M9 12v28m14-28v28M9 18h14M9 26h14M9 34h14" stroke={senf} strokeWidth="3" /></>;
 
@@ -49,6 +52,10 @@ const TAT: Partial<Record<Bildart, ReactNode>> = {
   aufstehen: <><path d="M3 43h42" strokeWidth="4" /><g transform="rotate(-52 14 38)"><path d="M8 40V28a6 6 0 0 1 12 0v12Z" fill={blaugrau} /><circle cx="14" cy="18" r="6" fill={creme} /></g><path d="m14 36 15 0 9 6" strokeWidth="5" /><path d="M36 31V8m-8 8 8-8 8 8" stroke={FARBE.tinte} strokeWidth="9" /><path d="M36 31V8m-8 8 8-8 8 8" stroke={creme} strokeWidth="3.5" /></>,
   knacken: <><path d="M12 22v-6a11 11 0 0 1 22 0" /><rect x="6" y="21" width="32" height="23" rx="5" fill={senf} /><path d="M22 30v7" strokeWidth="6" /><path d="M43 6 27 29" stroke={FARBE.tinte} strokeWidth="7" /><path d="M43 6 27 29" stroke={creme} strokeWidth="2.5" /></>,
   stemmen: <><path d="M2 21h11m22 0h11" strokeWidth="4.5" /><g transform="rotate(-14 24 13)"><rect x="8" y="6" width="32" height="10" rx="2" fill={terrakotta} /><path d="M12 13h27" stroke={creme} strokeWidth="3" /></g><circle cx="24" cy="29" r="5" fill={creme} /><path d="M18 45v-6a6 6 0 0 1 12 0v6Z" fill={blaugrau} /><path d="m18 38-4-14m16 14 4-16" strokeWidth="4" /></>,
+  // Im Aquarium: nach oben, an den Fisch, vom Fisch weg.
+  auftauchen: <><circle cx="24" cy="27" r="14" fill={GLAS} /><path d="M24 36V19m-7 7 7-7 7 7" strokeWidth="5" /><circle cx="10" cy="9" r="4" fill={GLAS} /><circle cx="38" cy="7" r="3" fill={GLAS} /></>,
+  festhalten: <><Fischbild /><path d="M22 15q-3-9 5-12" stroke={FARBE.tinte} strokeWidth="8" /><path d="M22 15q-3-9 5-12" stroke={creme} strokeWidth="4" /><circle cx="22" cy="15" r="4.5" fill={creme} /></>,
+  abstossen: <><Fischbild /><path d="M15 14 7 5m0 7V5h7" strokeWidth="4.5" /></>,
   hinauf: <><Leiter /><path d="M36 17V4m-6 5 6-6 6 6" strokeWidth="4.5" /></>,
   bodenloch: <><path d="M9 24v14c0 9 30 9 30 0V24" fill={PAPPE} /><ellipse cx="24" cy="24" rx="15" ry="7" fill={LOCH} /><path d="M24 2v22m-8-8 8 8 8-8" stroke={FARBE.tinte} strokeWidth="9" /><path d="M24 2v22m-8-8 8 8 8-8" stroke={creme} strokeWidth="3.5" /></>,
   wandloch: <><path d="M3 4h42v40H3Z" fill={PAPPE} /><path d="m12 37-3-11 5-10 8 1 7-6 9 7-1 9 3 9-9 3Z" fill={blattgruen} /><Kriecher x={22} y={31} /></>,
@@ -88,6 +95,7 @@ const WERKZEUG: Record<WerkzeugArt, ReactNode> = {
   klobuerste: <><Doppelt d="M22 26 41 7" farbe={STAHL} dick={5} /><path d="m20 17 3 4 5-1-1 5 4 3-5 2 1 5-5-1-2 5-4-3-4 4-1-5-5 1 1-5-5-2 4-4-3-4 5-1v-5l5 2Z" fill={creme} /><path d="M15 28h.1M20 24h.1M20 31h.1" strokeWidth="3.5" /></>,
   nuss: <><path d="M24 5q17 9 14 24-4 13-14 14-10-1-14-14-3-15 14-24Z" fill={NUSS} /><path d="M7 27q-3 17 17 18 20-1 17-18l-6 6-5-7-6 7-6-7-5 7Z" fill={blattgruen} /><path d="M17 15q-3 3-3 7" stroke={creme} strokeWidth="3" /></>,
   laserzelle: <><path d="M17 8q0-5 7-5t7 5" strokeWidth="4" /><path d="M12 9h24v7H12Zm0 24h24v8H12Z" fill={LOCH} /><path d="M14 16h20v17H14Z" fill={ZELLE} /><path d="m27 17-7 8h7l-5 8" stroke={FARBE.tinte} strokeWidth="3.4" /></>,
+  kiesel: <><path d="M5 31Q3 17 18 11T40 17 42 35 24 42 5 31Z" fill={blaugrau} /><path d="M13 15Q22 25 17 40M28 10Q38 23 32 41" stroke={creme} strokeWidth="4" /><path d="M21 11Q31 23 25 41" stroke={terrakotta} strokeWidth="4.5" /><path d="M5 31Q3 17 18 11T40 17 42 35 24 42 5 31Z" fill="none" /></>,
   kurbel: <><Doppelt d="M11 13 32 34" farbe={STAHL} dick={5} /><circle cx="11" cy="13" r="7.5" fill={terrakotta} /><path d="M11 13h.1" strokeWidth="5" /><Doppelt d="M34 32 42 24" farbe={blaugrau} dick={9} /></>,
 };
 

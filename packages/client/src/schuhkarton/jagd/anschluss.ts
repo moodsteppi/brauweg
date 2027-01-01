@@ -19,6 +19,7 @@ import { stickZuWelt } from './kamera';
 import { reitwand, Rittlenkung } from './rittkamera';
 import type { Klangmelder } from './klang';
 import { verbindeJagdKlang } from './klang/anschluss';
+import type { Inkursionsmelder } from './klang/inkursionsklang';
 import { Jagdvorrat } from './modelle/vorrat';
 import type { Spielablauf } from './spielablauf';
 import { Szene, type SzeneVorgabe } from './szene';
@@ -60,12 +61,13 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   let halter = baueHalter(), brichAb = nichts, gesperrt = false;
   const tritte = new Set<(ort: Punkt3, staerke: number) => void>(), tritt = (ort: Punkt3, staerke: number): void => { for (const h of tritte) h(ort, staerke); };
   const klinger = new Set<Klangmelder>(), klinge: Klangmelder = (...k) => { for (const h of klinger) h(...k); };
+  const welten = new Set<Inkursionsmelder>(), inkursion: Inkursionsmelder = (...i) => { for (const h of welten) h(...i); };
   const bilder = new Set<(zeit: number) => void>(), bild = (zeit: number): void => { for (const h of bilder) h(zeit); };
 
   // Eingabe, Klang und Vorfälle fragen immer nach `szene`; beim Wechsel der Güte bleiben sie deshalb, wie sie sind, und kein
   // gehaltener Finger und keine gedrückte Taste geht verloren.
   let szene = new Szene({
-    halter, guete: v.guete, rolle, ablauf, beiAlienschritt: tritt, beiKlang: klinge, beiBild: bild, beiAnkunft: (wo) => v.beiAnkunft?.(wo),
+    halter, guete: v.guete, rolle, ablauf, beiAlienschritt: tritt, beiKlang: klinge, beiInkursion: inkursion, beiBild: bild, beiAnkunft: (wo) => v.beiAnkunft?.(wo),
     zuLangsam: () => {
       if (v.guete === 'niedrig' || brichAb !== nichts) return;
       v.zuLangsam?.();
@@ -78,6 +80,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
           // Läuft die neue noch verdeckt neben der alten mit, setzte sonst jeder Fuß zweimal auf.
           beiAlienschritt: (ort, staerke) => { if (szene !== alt) tritt(ort, staerke); },
           beiKlang: (...k) => { if (szene !== alt) klinge(...k); },
+          beiInkursion: (...i) => { if (szene !== alt) inkursion(...i); },
           beiBild: (zeit) => { if (szene !== alt) bild(zeit); },
           beiAnkunft: (wo) => v.beiAnkunft?.(wo),
         }),
@@ -107,6 +110,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
     beiEreignis: (f: (e: EreignisSicht) => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; },
     beiAlienschritt: (f: (ort: Punkt3, staerke: number) => void) => { tritte.add(f); return () => { tritte.delete(f); }; },
     beiKlang: (f: Klangmelder) => { klinger.add(f); return () => { klinger.delete(f); }; },
+    beiInkursion: (f: Inkursionsmelder) => { welten.add(f); return () => { welten.delete(f); }; },
     beiBild: (f: (zeit: number) => void) => { bilder.add(f); return () => { bilder.delete(f); }; },
   };
   const still = v.klang === false ? nichts : verbindeJagdKlang(quelle, v.rolle, { ohr: () => szene.ohr() });
@@ -120,7 +124,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   const zusatz = verbindeZusatz(flaeche, rolle, { drehen: (dx, dy) => { if (!szene.filmt) (schaut ? szene.zuschauer : szene.kameraMensch).drehe(dx, dy); }, haelt: (an) => (schaut ? szene.zuschauer : szene.kameraMensch).halte(an) }), { umsehen } = zusatz;
   const ritt = new Rittlenkung();
   /** An der Hakenkanone und im Papierflugzeug lenkt man vom Bild aus, sonst läuft man, wohin die Kamera schaut. An der Wand heißt nach oben hinauf (rittkamera.ts). */
-  const alsWeg = (rechts: number, vor: number): Punkt => { const f = ablauf.vorhersage.stand; return f && lenktImBild(f) ? stickAmGeraet(f, rechts, vor) : ritt.richtung(f && reitwand(f), szene.kameraMensch.gier, rechts, vor); };
+  const alsWeg = (rechts: number, vor: number): Punkt => { const f = ablauf.vorhersage.stand; return f && lenktImBild(f) ? stickAmGeraet(f, rechts, vor) : ritt.richtung(f && reitwand(f), szene.kameraMensch.blickgier, rechts, vor); };
   const mitStick = (): Griff => {
     const e = menschEingabe(flaeche, umsehen);
     ablauf.richtung = () => { const r = e.richtung(), z = zusatz.richtung(); return alsWeg(r.rechts + z.rechts, r.vor + z.vor); };
@@ -149,7 +153,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
         lauf.halt();
         szene.laufziel = null;
         const z = finger ? szene.zeigtDaneben(finger, f) : { rechts: 0, vor: 0 };
-        return ritt.richtung(wand, szene.kameraMensch.gier, z.rechts, z.vor);
+        return ritt.richtung(wand, szene.kameraMensch.blickgier, z.rechts, z.vor);
       }
       const r = !f || wirdGefuehrt(f) ? { x: 0, z: 0 } : tasten ? alsWeg(rechts, vor) : lauf.richtung(f, finger && szene.zeigtAuf(finger, f), e.langsam());
       szene.laufziel = lauf.ziel;

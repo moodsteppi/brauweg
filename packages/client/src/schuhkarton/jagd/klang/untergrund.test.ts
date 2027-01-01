@@ -1,4 +1,5 @@
 import { DINGE, festmacher, HOCHPLATTEN, KARTON, LACHEN, MOEBEL, SCHNEE, STATIONEN, TIEFE, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BECKEN, RIFFSIMS } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { ANLAUF, FAHRLINIE, PFUETZE, SCHANZE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AMEISENHUEGEL, AUSGUCK, HOEHLE, TUEMPEL, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
@@ -31,12 +32,16 @@ describe('Untergrund', () => {
     expect(bei((KESSEL.x0 + KESSEL.x1) / 2, (KESSEL.z0 + KESSEL.z1) / 2, KESSEL.hoch)).toBe('blech');
   });
   it('bei den Becken ist gefliest, und obenauf klingt es hart wie Glas', () => {
-    expect(bei(TERRARIENRAUM.x0 + 12, TERRARIENRAUM.z1 - 6)).toBe('stein');
-    expect([auf(moebel('becken')), auf(moebel('aquarium'))]).toEqual(['stein', 'stein']);
+    expect(bei(TERRARIENRAUM.x0 + 12, BECKEN.z0 - 1.6)).toBe('stein');
+    expect([auf(moebel('becken')), auf(moebel('planetenglas')), auf(moebel('sandsack'))]).toEqual(['stein', 'stein', 'stoff']);
+  });
+  it('im großen Aquarium läuft man auf Sand, auf dem Sims vom Riff auf Stein', () => {
+    expect(bei(BECKEN.x1 - 2, BECKEN.z0 + 1.5)).toBe('erde');
+    expect(bei((RIFFSIMS.x0 + RIFFSIMS.x1) / 2, (RIFFSIMS.z0 + RIFFSIMS.z1) / 2, RIFFSIMS.hoehe)).toBe('stein');
   });
   it('im großen Terrarium geht man auf Erde, watet durch den Tümpel, und Stamm und Fels klingen nach dem, was sie sind', () => {
-    expect([bei(12 + VERSATZ.x, 17.5 + VERSATZ.z), bei(TUEMPEL.x, TUEMPEL.z), bei((HOEHLE.x0 + HOEHLE.x1) / 2, HOEHLE.z0 + 1)]).toEqual(['erde', 'wasser', 'stein']);
-    expect([bei(AUSGUCK.x, AUSGUCK.z, AUSGUCK.y), bei(AMEISENHUEGEL.x, AMEISENHUEGEL.z, AMEISENHUEGEL.h)]).toEqual(['holz', 'erde']);
+    expect([bei(12 + VERSATZ.x, 17.5 + VERSATZ.z, VERSATZ.y), bei(TUEMPEL.x, TUEMPEL.z, VERSATZ.y), bei((HOEHLE.x0 + HOEHLE.x1) / 2, HOEHLE.z0 + 1, VERSATZ.y)]).toEqual(['erde', 'wasser', 'stein']);
+    expect([bei(AUSGUCK.x, AUSGUCK.z, AUSGUCK.y), bei(AMEISENHUEGEL.x, AMEISENHUEGEL.z, VERSATZ.y + AMEISENHUEGEL.h)]).toEqual(['holz', 'erde']);
   });
   it('das geplatzte Rohr setzt die Küche rundherum unter Wasser, und nur dort', () => {
     const { x, z } = STATIONEN.rohr;

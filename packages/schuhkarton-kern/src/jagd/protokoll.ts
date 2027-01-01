@@ -50,8 +50,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 44 der Spinnentunnel zwischen Bad und Garage, der Heizraum mit eigener Tür und der Kessel, der überheizt: Ein altes Gerät liefe durch Wände und stieße sich, wo keine mehr sind,
  * 44 am Damm wird nur noch schnell gekurbelt: Ein altes Gerät wartete auf Wellen, die es nicht mehr gibt, und schickte Züge ohne Stand.
  * 45 das Lasernetz im Spinnentunnel: Ein altes Gerät liefe einfach hindurch, wo der Server ihn vor jeder Ebene anhält.
+ * 46 das große Aquarium zum Schwimmen mit Fischen, Quallen und dem Ausgang durch den Filter: Ein altes Gerät ginge darin zu Fuß und kennte weder Ausgang noch Waffe dazu.
+ * 47 die Terrarien stehen auf Tischen, und die Kreatur wartet erst darauf: Ein altes Gerät stieße sich am Glas, wo jetzt der Platz unter dem Tisch ist.
  */
-export const PROTOKOLL = 45;
+export const PROTOKOLL = 47;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

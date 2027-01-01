@@ -12,6 +12,7 @@ import { baueMensch } from '../../modelle/mensch';
 import { amBoden, Bastler, lage, wuerfel } from '../../modelle/stil-haus';
 import { baueBiosphaere } from '../modelle/biosphaere';
 import { alsUmriss, SCHNITT, type Abteil, type Haus } from '../modelle/formen';
+import { baueSpacarium, Spacariumleben } from '../modelle/spacarium/spacarium';
 import { baueTerrarienraum, Terrarienleben } from '../modelle/terrarien/raum';
 
 const wahl = new URLSearchParams(location.search), guete = wahl.get('guete') === 'niedrig' ? 'niedrig' : 'hoch', fein = guete === 'hoch', alien = wahl.get('sicht') === 'alien', T = TERRARIENRAUM;
@@ -25,11 +26,11 @@ k.an(a.boden, () => { k.bei(amBoden(0, 0, 0), () => k.blatt(alsUmriss({ ...T, z0
 for (const [x, z, w, b, loch] of [[T.x0, T.z1, Math.PI / 2, T.z1 - T.z0, null], [T.x1, T.z0, -Math.PI / 2, T.z1 - T.z0, null], [T.x1, T.z1, Math.PI, T.x1 - T.x0, null], [T.x0, T.z0, 0, T.x1 - T.x0, [18.4, 24.4]]] as const) k.an(a.boden, () => k.bei(lage(x, 0, z, w), () => {
   for (const [u, v] of loch ? [[0, loch[0]], [loch[1], b]] as const : [[0, b]] as const) { k.blatt([[u, 0], [v, 0], [v, Math.min(2, hoch)], [u, Math.min(2, hoch)]], { ...sockel, linie: 1.4 }); if (hoch > 2) k.blatt([[u, 2], [v, 2], [v, hoch], [u, hoch]], { ...lack, linie: 1.4 }); }
 }));
-baueTerrarienraum(h, wuerfel(131), fein);
+baueTerrarienraum(h, wuerfel(131), fein); baueSpacarium(h, fein);
 if (wahl.get('momo') !== '0') baueBiosphaere(a, wuerfel(83), fein);
-const leben = new Terrarienleben(h, fein, wahl.get('sanft') === '1'), fertig = k.fertig(gruppe, guete, fein ? 0.6 : 0.9);
+const leben = new Terrarienleben(h, fein, wahl.get('sanft') === '1'), all = new Spacariumleben(fein, wahl.get('sanft') === '1'), fertig = k.fertig(gruppe, guete, fein ? 0.6 : 0.9);
 fertig.verstecke(alien ? [a.wand, a.oben, a.loch, ...leben.verborgen(1)] : [a.krone]);
-gruppe.add(...leben.netze);
+gruppe.add(...leben.netze, ...all.netze);
 // Der Futtertisch ist für das Alien nur Glas; seine Beine baut moebelbau.ts.
 szene.add(gruppe);
 const sonne = new DirectionalLight('#fff3da', 2); sonne.position.set(40, 52, 70); sonne.target.position.set(50, 0, 55); sonne.castShadow = fein; sonne.shadow.mapSize.setScalar(2048); Object.assign(sonne.shadow, { bias: -0.0006, normalBias: 0.03 }); Object.assign(sonne.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 90 });
@@ -43,8 +44,8 @@ let zeit = 0;
 const passe = (): void => { renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); };
 addEventListener('resize', passe); passe();
 const schau = ([x, y, z, zx, zy, zz, f]: Blick): void => { kamera.position.set(x, y, z); kamera.lookAt(zx, zy, zz); kamera.fov = f; kamera.updateProjectionMatrix(); kamera.updateMatrixWorld(true); };
-const zeichne = (dt: number): void => { zeit += dt; fertig.uniformen.uTag.value = 1; leben.aktualisieren(dt, alien ? 1 : 0); for (const m of leute) m.aktualisieren?.(dt); renderer.info.reset(); renderer.render(szene, kamera); };
-Object.assign(window, { terrarien: { leben, renderer, szene, bild(b: Blick, um: number) { schau(b); leben.neu(); zeit = 0; zeichne(0); zeichne(um); zeichne(0); }, zahl: () => ({ dreiecke: gruppe.children.map((o) => `${o.name} ${((o as unknown as { geometry?: { index: { count: number } } }).geometry?.index.count ?? 0) / 3}`).filter((s) => !s.endsWith(' 0')), aufrufe: renderer.info.render.calls }) } });
+const zeichne = (dt: number): void => { zeit += dt; fertig.uniformen.uTag.value = 1; leben.aktualisieren(dt, alien ? 1 : 0); all.gaeste(leute.map((m) => m.gruppe.position)); for (let d = dt; d > 0; d -= 0.2) { all.netze[0]!.onBeforeRender(...([] as unknown as Parameters<(typeof all.netze)[0]['onBeforeRender']>)); all.aktualisieren(Math.min(0.2, d)); } for (const m of leute) m.aktualisieren?.(dt); renderer.info.reset(); renderer.render(szene, kamera); };
+Object.assign(window, { terrarien: { leben, all, leute, renderer, szene, bild(b: Blick, um: number) { schau(b); leben.neu(); all.neu(); zeit = 0; zeichne(0); zeichne(um); zeichne(0); }, zahl: () => ({ dreiecke: gruppe.children.map((o) => `${o.name} ${((o as unknown as { geometry?: { index: { count: number } } }).geometry?.index.count ?? 0) / 3}`).filter((s) => !s.endsWith(' 0')), aufrufe: renderer.info.render.calls }) } });
 if (wahl.get('laeuft') !== '0') {
   let gier = 0.3, neigung = -0.05, x = 52.5, z = 58, war = performance.now();
   addEventListener('pointermove', (e) => { if (e.buttons) { gier += e.movementX * 0.005; neigung = Math.max(-1.2, Math.min(1.2, neigung + e.movementY * 0.004)); } });

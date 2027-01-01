@@ -5,6 +5,7 @@
  *   und sie nicht am anderen Ende liegt. Läuft ihm unterwegs einer vor die Hand, legt er sie weg und greift zu; danach darf er sie wieder holen.
  */
 import { MITTE, entfernt, type Feldort } from '../spiele/waffen/gemeinsam.js';
+import { drift, sporenziel } from '../spiele/waffen/algen.js';
 import { lueckenort } from '../spiele/waffen/biber.js';
 import { DORNENTEILE, dornenstand, samenort } from '../spiele/waffen/dornen.js';
 import { eisfeld } from '../spiele/waffen/frost.js';
@@ -46,6 +47,7 @@ export function waffenstand(a: Waffenaufgabe): { getan: number; von: number } {
     case 'harz': return { getan: a.drin, von: a.reihe.length };
     case 'dornen': return { getan: Math.min(dornenstand(a), DORNENTEILE), von: DORNENTEILE };
     case 'biber': return { getan: a.fest, von: a.reihen.length };
+    case 'algen': return { getan: a.zu.filter(Boolean).length, von: a.zu.length };
   }
 }
 
@@ -90,6 +92,9 @@ export function zugMitWaffe(a: Waffenaufgabe, sp: { ab: number; dauer: number; z
     case 'harz': return dran && (patzt ? guckt(a, zeit) : !guckt(a, zeit) && eichtakt(a, zeit) < 0.9) ? auf(harzstelle(a.reihe[a.drin]!), patzt ? SPIEL.harz.trifft / 2 : SPIEL.harz.trifft) : null;
     case 'dornen': return zeit >= sp.ab && zeit - sp.zuletzt >= Math.max(0.35, sp.dauer / WAFFENBOT.samen) ? { spiel: 'dornen', ...(patzt ? a.glut[0]! && { x: a.glut[0]!.x, y: a.glut[0]!.y } : samenort(a)), um: zeit } : null;
     case 'biber': return dran ? auf(lueckenort(a, a.fest, zeit + (patzt ? -SPIEL.biber.flug : SPIEL.biber.flug)), SPIEL.biber.trifft) : null;
+    // Beim Patzen vergisst es den Sog.
+    // Beim Patzen hat es die Strömung vergessen und zielt tief.
+    case 'algen': { const p = dran ? sporenziel(a, zeit) : null; return p && auf(patzt ? { x: p.x + 2 * drift(a, zeit + SPIEL.algen.flug), y: p.y + 2 * SPIEL.algen.trifft } : p, patzt ? SPIEL.algen.trifft / 2 : SPIEL.algen.trifft); }
     // Beim Patzen schießt es, wenn der Deckel noch steigt.
     case 'harpune': return dran && kommtRecht(a, zeit) !== patzt ? auf(a.stellen[a.fest]!, patzt ? SPIEL.harpune.trifft / 2 : SPIEL.harpune.trifft) : null;
     case 'kaugummi': {

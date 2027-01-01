@@ -6,6 +6,7 @@
  * Nur Rechnen: kein three.js, kein Browser. Die Kamera steht beim Spielen still und genau in `endlage`; deshalb braucht das Treffen keine Szene
  * und lässt sich für jedes Bildmaß hin und zurück prüfen.
  */
+import { FILTERKLAPPE } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import type { Punkt3, SpielArt, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DAMM, SCHNEISE, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { TERRARIUMFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -72,8 +73,8 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Vor dem Schirm der Stehlampe.
   fliege: { quer: p(28.5, 8.9, 28.1, 0.0112), hoch: p(28.5, 8.9, 28.1, 0.0092), gier: 2.27, neigung: 0.04, platz: 8 },
   muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { hin: 2.001, heran: 2.009, dreht: 0.172, spaet: 4.991, steil: 1.4, buckel: 0.476 } },
-  // Bei den Terrarien am Boden neben der Station: nur hier verstellen weder der Futtertisch noch etwas Hängendes den Blick.
-  katze: { quer: p(43.3, 0.12, 57.4, 0.008), hoch: p(43.3, 0.12, 57.9, 0.0066), gier: NORD, neigung: 1.12, kipp: LIEGT, platz: 8, bogen: { hin: 2.042, heran: 1.61, dreht: 1.452, spaet: 3.266, steil: 1.43, buckel: 1.014 } },
+  // Bei den Terrarien am Boden neben der Station: nur hier verstellen weder der Futtertisch noch etwas Hängendes den Blick. Schräg und etwas steiler, sonst endet die Kamera im Glas des Spacariums dahinter.
+  katze: { quer: p(43.3, 0.12, 57.4, 0.008), hoch: p(43.3, 0.12, 57.9, 0.0066), gier: NORD - 0.5, neigung: 1.17, kipp: LIEGT, platz: 8, bogen: { hin: 2.042, heran: 1.61, dreht: 1.452, spaet: 3.266, steil: 1.43, buckel: 1.014 } },
   // Statt des kleinen Regals eines, auf dem sich vier Teller drehen.
   teller: { quer: p(19.6, 5.9, 24.7, 0.0085), hoch: p(19.75, 6.3, 24.7, 0.0076), gier: NORD, neigung: 0.16, platz: 8 },
   // Vor dem Bücherregal: Das obere Brett ist das oberste vom Regal (9 m).
@@ -121,6 +122,8 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Im Wildgarten: vor dem Törchen vom Kobel, vor der Schneise und vor dem Damm, auf der Seite, auf der das Wasser steht.
   harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 5.84, heran: 1.23, dreht: 0.992, spaet: 3.447, steil: 1.231, buckel: 0.468 } },
   dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD, bogen: { hin: 12.617, heran: 1.119, dreht: 0.949, spaet: 4.435, steil: 1.128, buckel: 1.58 } },
+  // Der Filter hängt hoch an der Südwand vom Terrarienraum. Die Kamera bleibt vor dem Aquarium und schaut durch die Scheibe: Quer ist das Feld deshalb größer, sonst endete sie mitten im Glas.
+  algen: { quer: p(FILTERKLAPPE.x, 7.6, FILTERKLAPPE.z - 1.1, 0.013), hoch: p(FILTERKLAPPE.x, 7.6, FILTERKLAPPE.z - 1.1, 0.0084), gier: SUED, neigung: 0.1, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 9.822, heran: 0.873, dreht: 1.517, spaet: 2.871, steil: 1.225, buckel: 0.865, mitte: 6 } },
   biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 9.171, heran: 1.257, dreht: 1.01, spaet: 3.243, steil: 1.295, buckel: 1.067, mitte: 5 } },
 };
 

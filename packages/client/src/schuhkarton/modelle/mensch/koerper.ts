@@ -109,6 +109,8 @@ export class Koerper {
   /** Wie sehr sie unter Strom steht, und die Uhr dazu. */
   private strom = 0;
   private zittert = 0;
+  /** Wie sehr sie unter Wasser ist. */
+  private treibt = 0;
   private readonly beinlaenge: number;
   private readonly knoechel: number;
 
@@ -576,6 +578,7 @@ export class Koerper {
     this.gesicht(p);
     // So quer steht nur, wer sich seitlich durch einen Spalt schiebt.
     this.strom = p.strom;
+    this.treibt = p.treibt;
     this.haar(dt, stufe(0.6, 1.2, Math.abs(Math.asin(klemme(Math.sin(p.gier), -1, 1)))));
     this.lauf(p, inGruppe, 'L');
     this.lauf(p, inGruppe, 'R');
@@ -774,7 +777,7 @@ export class Koerper {
   /** `eng`: 1 im Türspalt. */
   private haar(dt: number, eng: number): void {
     const { bau, schmuck, schwung } = this, [kx, ky, kz] = bau.kopf;
-    schwung.schritt(kopfwelt.multiplyMatrices(this.gruppe.matrixWorld, this.kopfmatrix), dt);
+    schwung.schritt(kopfwelt.multiplyMatrices(this.gruppe.matrixWorld, this.kopfmatrix), dt, this.treibt);
     // Unter Strom steht alles zu Berge, und die Spitzen zittern.
     const e = this.strom, weg = e > 0.001 ? straeubt.copy(schwung.weg).multiplyScalar(1 - e).add(v6.set(0.02 * Math.sin(this.zittert += dt * 90) * e, (bau.schmuck === 'kochmuetze' || bau.schmuck === 'knoten' ? 0.05 : 0.13) * e, 0.02 * e)) : schwung.weg;
     // Punkte im Kopfraum, dann in die Gruppe
