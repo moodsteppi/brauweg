@@ -10,9 +10,15 @@ const DT = 1 / Z.jeSekunde;
 const LUFT = Z.rinne / 2 - Z.stift;
 const ganz = (bahn: readonly Stelle[]): number => bahn.reduce((s, p, i) => (i === 0 ? 0 : s + Math.hypot(p[0] - bahn[i - 1]![0], p[1] - bahn[i - 1]![1])), 0);
 const geschafft = (a: HakenAufgabe): boolean => a.weit >= 1;
-function vorn(a: HakenAufgabe): void { a.ort = [...a.bahn[0]!]; a.ziel = [...a.bahn[0]!]; a.schwung = [0, 0]; a.weit = 0; }
+/** Nach einem Fehler hängt er wieder an der letzten Ecke, an der er schon vorbei war. */
+function zurueck(a: HakenAufgabe): void {
+  const lang = ganz(a.bahn) - Z.ziel, war = a.weit * lang;
+  let ecke = 0, bis = 0;
+  for (let i = 1, l = 0; i < a.bahn.length; i++) { l += Math.hypot(a.bahn[i]![0] - a.bahn[i - 1]![0], a.bahn[i]![1] - a.bahn[i - 1]![1]); if (l <= war) { ecke = i; bis = l; } }
+  a.ort = [...a.bahn[ecke]!]; a.ziel = [...a.bahn[ecke]!]; a.schwung = [0, 0]; a.weit = bis / lang;
+}
 
-/** Der Haken hängt am Finger wie an einem Gummi: Er kommt nach, schießt über das Ziel hinaus und pendelt aus. Dazu schwingt er immer ein wenig hin und her. */
+/** Der Haken hängt am Finger wie an einem Gummi: Er kommt nach, schwingt ein wenig über das Ziel hinaus und pendelt aus. Dazu schwingt er immer ein wenig hin und her. */
 function schritt(a: HakenAufgabe): boolean {
   const pendelt = Z.pendelt.weit * Math.sin(2 * Math.PI * Z.pendelt.jeSekunde * a.schritt * DT);
   for (const i of [0, 1] as const) {
@@ -24,7 +30,7 @@ function schritt(a: HakenAufgabe): boolean {
   a.weit = Math.max(a.weit, Math.min(1, entlang / (ganz(a.bahn) - Z.ziel)));
   return true;
 }
-const bis = (a: HakenAufgabe, zeit: number): ReturnType<typeof rechne> => rechne(a, zeit, DT, geschafft, schritt, vorn);
+const bis = (a: HakenAufgabe, zeit: number): ReturnType<typeof rechne> => rechne(a, zeit, DT, geschafft, schritt, zurueck);
 
 export const haken: Knackspiel<HakenAufgabe, Extract<KnackZug, { spiel: 'haken' }>> = {
   neu(zufall) {

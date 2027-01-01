@@ -14,7 +14,7 @@ import type { Aufgabenteil } from './teil';
 import { baueSchloss, SCHNUR } from './werkbank';
 
 const { haken: Z } = KNACK, LUFT = Z.rinne / 2 - Z.stift;
-const TEMPO = { tasten: 84, stick: 104 } as const;
+const TEMPO = { tasten: 100, stick: 120 } as const;
 /** So oft geht hinaus, wohin der Griff zieht. Dazwischen gilt der letzte: Gerät und Server rechnen so mit genau denselben Zügen. */
 const TAKT = 1 / 18;
 const RAND = 14;
@@ -24,7 +24,7 @@ const rund = (v: number): number => Math.round(v * 100) / 100;
 export function Haken({ aufgabe, tisch }: Aufgabenteil<HakenAufgabe>): ReactNode {
   const { bahn } = aufgabe, teile = useBau((m) => baueSchloss(m, bahn), []), [f] = useState(() => new Fuehrung(aufgabe.ziel, imFeld)), letztes = useRef(jetzt()), gesendet = useRef(-1), war = useRef<Stelle>([...aufgabe.ziel]);
   const fehler = useRef(tisch.fehler()), krach = useRef<{ um: number; ort: Stelle } | null>(null), vorher = useRef<Stelle>([...aufgabe.ort]);
-  const vorn = (um: number): void => { fehler.current = tisch.fehler(); krach.current = { um, ort: vorher.current }; f.setze(bahn[0]!); war.current = [...bahn[0]!]; };
+  const vorn = (um: number): void => { fehler.current = tisch.fehler(); const { ort } = tisch.bild().aufgabe; krach.current = { um, ort: vorher.current }; f.setze(ort); war.current = [...ort]; };
   useBilder((um) => {
     const dt = Math.min(0.05, um - letztes.current);
     letztes.current = um;

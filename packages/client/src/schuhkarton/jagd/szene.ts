@@ -46,6 +46,7 @@ import type { Zeiger } from './eingabe/alien';
 import type { Fingerzeig } from './eingabe/nachlauf';
 import { Figuren, type Autositz, type Tiersitz } from './figuren';
 import { Lianenkamera, LIANENBLICK } from './blattbild';
+import { baumziel } from './baumblick';
 import { eimerblick } from './eimerblick';
 import { brettziel, Luftkamera } from './flieger/kamera';
 import { Fliegerszene } from './flieger/szene';
@@ -72,8 +73,8 @@ import { auskunft, imHaus } from './modelle/raumblick';
 import { SCHILDER } from './modelle/schilder';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { VORWELLEN, wellenstart } from './modelle/welle';
-import { FLUCHTEN, fluchtmarken, type Fluchtbild } from './modelle/flucht/ablauf';
-import { istMomoweg, momoweg } from './modelle/flucht/momo';
+import { FLUCHTEN, fluchtmarken, fluchtweg, type Fluchtbild } from './modelle/flucht/ablauf';
+import { momoweg } from './modelle/flucht/momo';
 import { GEISTERT } from './klang/zuordnung';
 import { Ringe } from './modelle/wirkung';
 import { FENSTERGLAS } from './modelle/zimmer';
@@ -248,6 +249,8 @@ function netze(o: Object3D): Object3D[] {
   return l.length === 0 || l.some((n) => n.children.length > 0) ? [o] : l;
 }
 
+/** Springt die Kamera weiter als so (m), war es ein Schnitt. */
+const SCHNITTWEIT = 2;
 /** Als schwebte sie noch da. */
 const leereHand = (a: AlienSicht): AlienSicht => ({ ...a, geste: 'ruhig', greift: false, anlauf: null, schlag: null, traegt: null, haelt: null, flitzer: null, waffe: null, pflicht: null });
 
@@ -556,15 +559,16 @@ export class Szene {
     if (e.art === 'befreit') this.befreit = e.mensch;
     if (e.art === 'eimerKippt') this.gekippt = e.mensch;
     if (e.art === 'krach') { this.vorrat.haus.krach(e.stelle, e); this.krachklang.krach(e.stelle, this.sanft); }
-    if (e.art === 'ausbruch' && this.selbst(e.mensch)) this.hinausDurch = e.mitMomo ? momoweg(DURCHGAENGE[e.durchgang]?.art) : e.durchgang;
-    // Auf der Kreatur geht es ohne den Weg durch den Garten hinaus: Dann ist das hier die einzige Meldung.
+    if (e.art === 'ausbruch' && this.selbst(e.mensch)) { this.ausgang = e.durchgang; this.hinausDurch = e.mitMomo ? momoweg(DURCHGAENGE[e.durchgang]?.art) : fluchtweg(e.durchgang, null); }
+    // Der Film fängt an dem Tor an, durch das man lief. Auf der Kreatur geht es auch ohne den Weg durch den Garten hinaus: Dann ist das hier die einzige Meldung.
     if (e.art === 'entkommen' && this.selbst(e.mensch)) {
       const ritt = rittausgangVon(e.tor);
       if (ritt) this.hinausDurch = momoweg(ritt.art);
-      else if (e.mitMomo && !istMomoweg(this.hinausDurch)) this.hinausDurch = momoweg(DURCHGAENGE[this.hinausDurch ?? -1]?.art);
+      // Wer über die Autostrecke flieht, sitzt auch im Film im Auto, egal, durch welchen Ausgang er vorher einmal hinauskam.
+      else if (e.tor === AUTOTOR.nr) this.hinausDurch = HAUSTUERKLAPPE;
+      else if (e.mitMomo) this.hinausDurch = momoweg(`tor${e.tor}`);
+      else if (this.ausgang !== null) this.hinausDurch = fluchtweg(this.ausgang, e.tor);
     }
-    // Wer über die Autostrecke flieht, sitzt auch im Film im Auto, egal, durch welchen Ausgang er vorher einmal hinauskam.
-    if (e.art === 'entkommen' && e.tor === AUTOTOR.nr && this.selbst(e.mensch)) this.hinausDurch = HAUSTUERKLAPPE;
     if (e.art === 'ritt') this.vorrat.wirkung.staub(insBild(e), RITTSTAUB[e.was] ?? 0.1, 0.6);
     if (e.art === 'durchgang') {
       this.vorrat.haus.durch(e.durchgang);
@@ -692,7 +696,14 @@ export class Szene {
       alle.reduceRight<() => void>((zeichne, f) => () => f.fremd(k, b, h, zeichne), () => this.renderer.render(this.szene, k))();
     });
   }
-  private readonly zeichneHaus = (): void => this.werk.ohneErsetztes(this.vorrat.haus.gruppe, () => this.renderer.render(this.szene, this.kamera));
+  private readonly zeichneHaus = (): void => {
+    // three.js rechnet Figuren sonst erst beim Schattenwurf neu. Nach einem Schnitt ist, wer eben noch im Schatten der Sonne lag, dort nicht mehr dabei und fehlte ein Bild lang: Er stand noch am alten Ort.
+    if (this.kamera.position.distanceTo(this.zeichnete) > SCHNITTWEIT) this.renderer.info.render.frame++;
+    this.zeichnete.copy(this.kamera.position);
+    this.werk.ohneErsetztes(this.vorrat.haus.gruppe, () => this.renderer.render(this.szene, this.kamera));
+  };
+  /** Von hier aus entstand das letzte Bild. */
+  private readonly zeichnete = new Vector3();
   private angekommen = false;
   private schautZu(b: Ablaufbild): boolean { return this.v.rolle === 'mensch' && b.eigen === null; }
   /** Gehört die Kamera gerade einem Film oder gleich? */
@@ -704,7 +715,8 @@ export class Szene {
     const s = this.v.ablauf.sicht;
     return this.spielte && s !== null && s.ich.figur === null && s.stand.some((e) => e.id === s.ich.mensch && (e.lage === 'raus' || (e.lage === 'frei' && this.hinausDurch !== null)));
   }
-  /** Durch welchen Ausgang man zuletzt aus dem Haus kam, und seit wann (s) der Film der Flucht läuft. */
+  /** Durch welchen Ausgang man zuletzt aus dem Haus kam, welcher Film dazu läuft (`fluchtweg`, `momoweg`) und seit wann (s). */
+  private ausgang: number | null = null;
   private hinausDurch: number | null = null;
   private fluchtzeit: number | null = null;
   /** Einmal je Bild, vor allem anderen: Von hier an steht fest, welcher Augenblick des Films gerade gilt. Wer erst später dazukommt, sieht ihn nicht. */
@@ -1159,7 +1171,7 @@ export class Szene {
     if (f) {
       this.autolage = null;
       // Sie steht noch offen, solange er hinausfährt.
-      if (f.flitzer) haus.schranke(this.fluchtzeit! < FLUCHT_DURCH_SCHRANKE, true);
+      if (this.hinausDurch === HAUSTUERKLAPPE) haus.schranke(this.fluchtzeit! < FLUCHT_DURCH_SCHRANKE, true);
       flitzer.stelle(f.flitzer ? { ...f.flitzer, lage: 'faehrt', boden: f.flitzer.y, zappelt: null } : null, dt, !this.faehrtDavon);
       this.faehrtDavon = f.flitzer !== undefined;
       return;
@@ -1195,7 +1207,7 @@ export class Szene {
 
   private stelleMenschen(b: Ablaufbild, dt: number): void {
     this.bildklang.boden = bodenAus(b.bis, this.fest(b.bis));
-    this.figuren.stelle(b, dt, this.haelt, this.eigeneZeigen, this.bildklang.boden.fest, this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben', this.autositz, this.flucht && { mensch: b.neu.ich.mensch!, bild: this.flucht.figur, sitz: this.flucht.flitzer ? this.vorrat.flitzer.sitz : null }, this.tiersitz);
+    this.figuren.stelle(b, dt, this.haelt, this.eigeneZeigen, this.bildklang.boden.fest, this.unten > 0.5 ? (this.imBlech ? 'rohr' : 'tunnel') : 'oben', this.autositz, this.flucht && { mensch: b.neu.ich.mensch!, bild: this.flucht.figur, sitz: this.flucht.flitzer && !this.flucht.flitzer.leer ? this.vorrat.flitzer.sitz : null }, this.tiersitz);
     this.hoereGlaeser(b);
     this.figuren.sterngroesse(b.eigen ? 1 : STERNE_VON_OBEN);
     for (const { ort, tempo } of this.figuren.rutscher) this.vorrat.wirkung.fahne(ort, tempo);
@@ -1222,7 +1234,7 @@ export class Szene {
       if (b.frisch) { this.kameraMensch.neu(e.winkel); this.lianenkamera.neu(); }
       const imBlatt = !inHand && !e.gefuehrt && e.figur.blatt !== null, um = this.lianenkamera.bild(dt, ort, imBlatt ? e.figur : null);
       const wischt = this.anWand ? kurz(this.kameraMensch.gier - this.warGier) : 0;
-      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
+      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
       if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); }

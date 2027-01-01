@@ -385,19 +385,20 @@ export const KNACK = {
   /** Am Damm. Der Druck schwingt zwischen 0 und 1, jede Welle ist `welle` Sekunden lang, und bis `leicht` lässt sich drehen: gut ein Drittel davon. Geübt dauert es rund fünf Sekunden. */
   kurbeln: { zaehne: 4, welle: { von: 0.95, bis: 1.6 }, wellen: 9, leicht: 0.3 },
   /**
-   * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler sechs bis zehn Sekunden und verzeiht nichts: Ein Fehler macht Lärm und wirft an den Anfang zurück.
+   * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler vier bis sieben Sekunden und verzeiht viel: Die Kreatur zu befreien soll ein Spaß sein und keine Prüfung. Ein Fehler macht Lärm,
+   * kostet aber nur ein Stück: Der Schnitt bleibt stehen, der Haken geht an die letzte Ecke zurück, und vom Halten bleibt ein Teil (`bleibt`).
    *
    * Schnitt: `beulen` sind [so oft je Umlauf, so tief]. `daneben`: So weit neben der Linie quietscht es, `hast`: und wenn man so viele Einheiten mehr geschnitten hat, als `tempo`
    * je Sekunde erlaubt. `fenster`: So weit vor und hinter dem Schnitt wird die Linie gesucht. `sprung`: Weiter kommt kein Finger in einem Stück.
    */
-  schnitt: { radius: { x: 128, y: 92 }, beulen: [[2, 0.05], [3, 0.09], [5, 0.045]], punkte: 48, daneben: 9.5, tempo: 105, hast: 32, schritt: 3, ziel: 5, fenster: 34, sprung: 42 },
-  /** `zieht` und `bremst`: Feder und Dämpfung zwischen Finger und Haken; er schießt gut ein Viertel über das Ziel hinaus. `stift`: Halbmesser. In jeder Spalte geht es von einer Reihe zur nächsten, dann hinüber. */
+  schnitt: { radius: { x: 128, y: 92 }, beulen: [[2, 0.05], [3, 0.06]], punkte: 48, daneben: 20, tempo: 190, hast: 90, schritt: 3, ziel: 14, fenster: 40, sprung: 60 },
+  /** `zieht` und `bremst`: Feder und Dämpfung zwischen Finger und Haken; er schwingt nur noch wenig über das Ziel hinaus. `stift`: Halbmesser. In jeder Spalte geht es von einer Reihe zur nächsten, dann hinüber. */
   haken: {
-    jeSekunde: 40, zieht: 60, bremst: 6.2, pendelt: { weit: 3, jeSekunde: 0.7 }, rinne: 42, stift: 8, ziel: 10,
-    spalten: [50, 150, 250, 350], reihen: [206, 66, 216, 64, 206], streut: { x: 6, y: 10 },
+    jeSekunde: 40, zieht: 90, bremst: 13, pendelt: { weit: 1.5, jeSekunde: 0.7 }, rinne: 64, stift: 8, ziel: 14,
+    spalten: [70, 200, 330], reihen: [200, 76, 204, 76], streut: { x: 8, y: 10 },
   },
-  /** `rollt`: So stark zieht es die Kugel von der Mitte weg, `kraft`: so stark lenkt der ganz gekippte Deckel. `anfang`: So weit neben der Mitte liegt sie. */
-  gloeckchen: { jeSekunde: 40, halten: 7, rollt: 3, kraft: 5.5, bremst: 0.5, anfang: 0.12, stoesse: 6, stossAlle: 1.15, stoss: { von: 0.28, bis: 0.5 } },
+  /** `rollt`: So stark zieht es die Kugel von der Mitte weg, `kraft`: so stark lenkt der ganz gekippte Deckel. `anfang`: So weit neben der Mitte liegt sie. `bleibt`: So viel vom Halten zählt nach einem Fehler noch. */
+  gloeckchen: { jeSekunde: 40, halten: 4.5, bleibt: 0.6, rollt: 2, kraft: 4.5, bremst: 1.1, anfang: 0.12, stoesse: 6, stossAlle: 1.3, stoss: { von: 0.22, bis: 0.36 } },
 } as const;
 export const KNACKEN = {
   /** So lange nimmt das Spiel nach einem Fehler nichts an. */

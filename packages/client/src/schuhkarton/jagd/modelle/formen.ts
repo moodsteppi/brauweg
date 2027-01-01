@@ -3,12 +3,19 @@ import type { Bone } from 'three';
 
 import { HANDHOCH, INNEN, raumBei, TIEFE, type Fleck, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { AUSSENWAND, GARAGE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 /** So dick sind die Außenwände; innen sitzen sie genau auf INNEN. */
-export { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
+export { AUSSENWAND };
 
 import { amBoden, FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 
 export interface Kanten { x0: number; x1: number; z0: number; z1: number }
+/** Der Streifen zwischen Bad und Garage, in dem die Heizung steht (heizraum.ts), innen gemessen: vorn zwischen Wohnzimmer und Gang, hinten zwischen Gang und Südwand. */
+export const HEIZRAUM = {
+  vorn: { x0: BAD.x1 + AUSSENWAND, x1: GARAGE.x0 - AUSSENWAND, z0: INNEN.z1 + AUSSENWAND, z1: VERBINDUNG.z0 - AUSSENWAND },
+  hinten: { x0: BAD.x1 + AUSSENWAND, x1: GARAGE.x0 - AUSSENWAND, z0: VERBINDUNG.z1 + AUSSENWAND, z1: BAD.z1 },
+} as const satisfies Record<string, Kanten>;
 /** Je Tunnelnetz eine Farbe, an seinen Löchern, auf der Karte und unten an den Wänden: So sieht man, welche zusammenhängen. */
 export const NETZFARBEN = ['#4f8fb0', '#e0a93a', '#a2588c', '#d9785f'] as const;
 /** Und die Rohre in den Wänden: an ihren Öffnungen, innen am Rand und auf der Karte. */

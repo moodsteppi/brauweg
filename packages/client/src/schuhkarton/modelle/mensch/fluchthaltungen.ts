@@ -1,5 +1,6 @@
 /** Haltungen, die es nur in den Fluchtfilmen gibt (jagd/modelle/flucht/ablauf.ts): reiten, im Sitzen winken, auf etwas surfen, an etwas über dem Kopf hängen, aus einem Loch spähen, am Lagerfeuer sitzen, sich an den Ohren der Kreatur festhalten und sie drücken. Regeln hat keine davon. */
-import { atem, type Lauf, type Zustandsart } from './grundhaltung';
+import { GANGARTEN } from './gang';
+import { atem, laufen, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuesse, fuss, haende, hand, lege, type Pose } from './pose';
 import { stufe, welle } from './rechnen';
 
@@ -56,6 +57,13 @@ function haengtDran(p: Pose, l: Lauf): void {
   haende(p, { x: 0.1, y: 0.98, z: 0.06, ell: 0.25, auf: 0.1 });
   for (const [s, m] of [['L', 1], ['R', -1]] as const) fuss(p, s, { x: 0.8, y: 0.12 + lang * 0.8 + m * v * 0.1, z: -0.2 - v * 0.3 + m * w * 0.1, kipp: 0.7, dreh: 0.1, knie: 0.35 });
   lege(p, { auge: 1.3, blickY: -0.3, braue: 0.9, mundBreit: 1.1, mundBogen: 0.7, mundAuf: 0.45 });
+}
+/** Rennt und stemmt dabei etwas über den Kopf: das Papierboot, die Seife, den Kleiderbügel. */
+function traegtHoch(p: Pose, l: Lauf): void {
+  laufen(p, l);
+  p.brustGier *= 0.3;
+  p.kopfNick -= 0.12;
+  haende(p, { x: 0.34, y: 0.94, z: 0.1, ell: 0.6, auf: 0.7 });
 }
 /** Schaut über einen Rand, die Finger darauf. `tempo`: wohin der Kopf gedreht ist, −1 bis 1. */
 function spaeht(p: Pose, l: Lauf): void {
@@ -116,5 +124,6 @@ export const FLUCHTHALTUNGEN = {
   winkt: { haltung: winkt, haerte: 16, haengt: true },
   surft: { haltung: surft, haerte: 18, haengt: true },
   haengt_dran: { haltung: haengtDran, haerte: 20, haengt: true },
+  traegt_hoch: { haltung: traegtHoch, gangart: GANGARTEN.laufen },
   spaeht: { haltung: spaeht, haerte: 14, haengt: true },
 } as const satisfies Record<string, Zustandsart>;

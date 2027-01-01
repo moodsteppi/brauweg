@@ -121,6 +121,8 @@ export const AUSSENWAENDE: readonly Flaeche[] = [
   // Hinter dem Gang gehen beide Wände weiter, und er hat selbst zwei. Neues kommt ans Ende: An den Nummern hängt anderes (LOCH.wand in fliegerplatz.ts).
   von(GARAGE.x0 - AUSSENWAND, GARAGE.x0, VERBINDUNG.z1, GARAGE.z1), von(BAD.x1, BAD.x1 + AUSSENWAND, VERBINDUNG.z1, BAD.z1),
   ...[[VERBINDUNG.z0 - AUSSENWAND, VERBINDUNG.z0], [VERBINDUNG.z1, VERBINDUNG.z1 + AUSSENWAND]].map(([a, b]) => von(BAD.x1 + AUSSENWAND, GARAGE.x0 - AUSSENWAND, a!, b!)),
+  // Und die Wand, die den Streifen zwischen Bad und Garage nach Süden schließt: Dahinter steht die Heizung, dort ist nie jemand.
+  von(BAD.x1 + AUSSENWAND, GARAGE.x0 - AUSSENWAND, BAD.z1, BAD.z1 + AUSSENWAND),
 ].map((r, i) => klotz(`aussen-${i}`, HOCH, r));
 
 /** Was über dem Gang liegt: die beiden Wände und dazwischen seine Decke. */

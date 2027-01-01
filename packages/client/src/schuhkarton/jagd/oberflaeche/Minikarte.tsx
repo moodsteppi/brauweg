@@ -26,7 +26,7 @@ import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
 import { FARBE, SKINFARBE, TIERFARBE } from '../../farben';
 import { skinVon } from '../../skin';
-import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
+import { AUSGANGFARBEN, HEIZRAUM, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
 import { KreaturG, WerkzeugG } from './Bilder';
 import { angetippt, dingtitel, kartendinge, TIPPNAH, type Eintrag, type Zeichen } from './kartendinge';
 import { fliegerzeichen } from './flieger';
@@ -143,6 +143,20 @@ const Gang = (): ReactNode => {
   );
 };
 
+/** Vor und hinter dem Gang ist zu: Da steht die Heizung, und hinein kommt niemand (modelle/heizraum.ts). Kessel, Heizschlange und Speicher, so groß wie im Haus. */
+const Heizraum = (): ReactNode => {
+  const { vorn, hinten } = HEIZRAUM, mitte = (vorn.x0 + vorn.x1) / 2;
+  return (
+    <g data-heizraum>
+      {[vorn, hinten].map((r) => <rect key={r.z0} x={r.x0} y={r.z0} width={r.x1 - r.x0} height={r.z1 - r.z0} fill="#8f88a0" />)}
+      <rect x={mitte - 0.9} y={vorn.z0 + 0.8} width="1.8" height="3.6" rx="0.8" fill="#c77b4e" stroke={FARBE.tinte} strokeWidth="0.3" />
+      <circle cx={mitte} cy={vorn.z0 + 2.8} r="0.45" fill="#ffd27a" />
+      <path d={`M${hinten.x0 + 0.6} ${hinten.z0 + 0.7}h1.6v0.8h-1.6v0.8h1.6v0.8h-1.6`} fill="none" stroke="#f0a06a" strokeWidth="0.4" strokeLinejoin="round" />
+      <circle cx={mitte} cy={hinten.z1 - 1.1} r="0.8" fill="#4a9aa3" stroke={FARBE.tinte} strokeWidth="0.3" />
+    </g>
+  );
+};
+
 /** Ändert sich nie. */
 const Grundriss = memo(function Grundriss(): ReactNode {
   return (
@@ -150,6 +164,7 @@ const Grundriss = memo(function Grundriss(): ReactNode {
       {BODEN.map(([farbe, x, z]) => <rect key={farbe} x={x ? MAUER.x : INNEN.x0} y={z ? MAUER.z : INNEN.z0} width={INNEN.x1 / 2} height={INNEN.z1 / 2} fill={farbe} />)}
       <rect x={GARAGE.x0} y={GARAGE.z0} width={GARAGE.x1 - GARAGE.x0} height={GARAGE.z1 - GARAGE.z0} fill="#c9c2d6" stroke={FARBE.tinte} strokeWidth="1.4" data-garage />
       <rect x={BAD.x0} y={BAD.z0} width={BAD.x1 - BAD.x0} height={BAD.z1 - BAD.z0} fill="#bfe0dc" stroke={FARBE.tinte} strokeWidth="1.4" data-bad />
+      <Heizraum />
       <Gang />
       <rect x={WANNE.x0} y={WANNE.z0} width={WANNE.x1 - WANNE.x0} height={WANNE.z1 - WANNE.z0} rx="1.4" fill="#7cc3d6" stroke={FARBE.creme} strokeWidth="0.9" />
       <circle cx={RAUMSCHIFF.x} cy={RAUMSCHIFF.z} r={RAUMSCHIFF.radius} fill="#a9a1c0" stroke={FARBE.tinte} strokeWidth="0.7" />
@@ -196,7 +211,7 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
       <g fill="#4f8a45" stroke={FARBE.tinte} strokeWidth="0.6" data-baum>{HINDERNISSE.filter((h) => h.art === 'baum').map((h) => <circle key={h.id} cx={h.x} cy={h.z} r={1.9} />)}</g>
       <g fill="#c08a4c">{HINDERNISSE.filter((h) => h.art === 'kasten' || h.art === 'holzstoss').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.4), t: Math.max(h.t, 1.4) }} />)}</g>
       <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
-      {[GARAGE, BAD, VERBINDUNG].map((r) => <rect key={r.x0} x={r.x0 - 0.6} y={r.z0 - 0.6} width={r.x1 - r.x0 + 1.2} height={r.z1 - r.z0 + 1.2} fill={FARBE.tinte} />)}
+      {[GARAGE, BAD, { ...VERBINDUNG, z0: BAD.z0, z1: BAD.z1 }].map((r) => <rect key={r.x0} x={r.x0 - 0.6} y={r.z0 - 0.6} width={r.x1 - r.x0 + 1.2} height={r.z1 - r.z0 + 1.2} fill={FARBE.tinte} />)}
     </g>
   );
 });
