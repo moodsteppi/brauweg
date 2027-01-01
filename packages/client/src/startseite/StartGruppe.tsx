@@ -49,6 +49,7 @@ import './kistenregal.css';
 import { KistenRegal, useMeldeEbene } from './KistenRegal';
 import { type Kulisse, kulissenBild, kulissenMedaillon, useForm, useKulisse, zeichen } from './kulisse';
 import './kulisse.css';
+import { Kulissenleben } from './Kulissenleben';
 import { bereiteTruhen, kistenNeu } from '../kisten/kisten';
 import { MememoryBotStaerke } from './MememoryBotStaerke';
 
@@ -1259,6 +1260,7 @@ export function StartGruppe({
         <div ref={regalbuehne} className="sg-regalbuehne" data-saison={(!kulisse && aktuelleSaison()) || undefined}>
           {/* Die Welt des gewählten Spiels (kulisse.ts). Ein eigenes Element statt `::before`: Es reicht hinter Spielen bis an die Reiter. */}
           {kulisse && <div key={kulisse} className="sg-kulisse" aria-hidden="true" style={{ backgroundImage: `url(${kulissenBild(kulisse, form ?? 'hoch')})` }} />}
+          {kulisse && <Kulissenleben key={`${kulisse}-leben`} kulisse={kulisse} />}
           {buehne}
           <KistenRegal gems={me.gems} onGuthaben={() => onGuthaben?.()} onEbene={setKisteOffen} />
         </div>

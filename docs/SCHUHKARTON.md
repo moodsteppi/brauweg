@@ -1477,7 +1477,7 @@ für die Tonspur am 31.12.2026 bestätigt; anders als die übrigen Aufnahmen ist
 - **Tanzen mehrere,** ist nur einer zu hören, der eigene oder der nächste. Wer in Hörweite eines anderen anfängt, übernimmt im Kern dessen `tanzt` und tanzt damit im selben Takt.
 - **Die Musik des Spiels** tritt so weit zurück, wie das Lied hier zu hören ist, höchstens um 26 dB, und kommt danach zurück. Seit 01.01.2027 ist es 7 dB lauter (`ZIEL_TANZLIED`): Solange er tanzt, soll es die Hauptsache sein. Hört er auf oder verschwindet er aus dem Blick, verklingt es.
 - **Regler:** Es zählt zu den Geräuschen, denn es ist etwas im Haus wie der Fernseher. Repariert das Alien oder ist seine Kreatur los, hört es auch das nicht.
-- **Auf dem Treppchen** spielt es für den Churro, der entkommen ist, 2,7 s nach dem Ergebnis: Erst sagt der Schlussklang, wie es ausging.
+- **Auf dem Treppchen** tanzt der entkommene Churro ohne Lied. Bis 01.01.2027 spielte es dort; das war beim Lesen des Ergebnisses zu viel.
 
 ## Messwerkzeuge
 

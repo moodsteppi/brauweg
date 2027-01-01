@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { kulissenTeile } from './kulisse-teile';
 import { type Emote, type Figur, FIGUREN } from './lobby';
 
 /**
@@ -12,7 +13,7 @@ import { type Emote, type Figur, FIGUREN } from './lobby';
  * hängt alles an `.sg[data-kulisse]` (kulisse.css) und nichts an `.hb`.
  *
  * Ein neues Spiel braucht vier Dinge: einen Eintrag in `KULISSEN`, die Bilder
- * `hoch.webp` und `quer.webp` unter `public/start/gruppe/kulisse/<spiel>/`,
+ * `buehne-hoch.webp` und `buehne-quer.webp` unter `public/start/gruppe/kulisse/<spiel>/`,
  * seine Zeichen in `ZEICHEN` und einen Abschnitt in kulisse.css
  * (docs/ASSETS-START-KULISSEN.md).
  */
@@ -34,7 +35,7 @@ export type Form = 'hoch' | 'quer';
 const WURZEL = '/start/gruppe/kulisse';
 
 export function kulissenBild(kulisse: Kulisse, form: Form): string {
-  return `${WURZEL}/${kulisse}/${form}.webp`;
+  return `${WURZEL}/${kulisse}/buehne-${form}.webp`;
 }
 
 /** Die kleinen Bilder der Seite, die in einer Kulisse anders aussehen; `null` = bleibt, wie es ist. */
@@ -114,8 +115,29 @@ export function useBildstand(url: string | null): Ladestand {
   return gescheitert === url ? 'fehlt' : 'laedt';
 }
 
+/** Ob alle diese Bilder geladen sind. Eins, das fehlt, hält nichts auf. */
+function useAlleGeladen(urls: readonly string[]): boolean {
+  const [fertig, setFertig] = useState<readonly string[] | null>(null);
+  const da = urls.every((u) => stand.get(u) === 'da');
+  useEffect(() => {
+    if (da) return;
+    let aktiv = true, offen = 0;
+    const eins = (): void => { if (--offen === 0 && aktiv) setFertig(urls); };
+    for (const u of urls) if (stand.get(u) !== 'da') { offen++; lade(u, eins); }
+    return () => {
+      aktiv = false;
+    };
+  }, [urls, da]);
+  return da || fertig === urls;
+}
+
+const KEINE: readonly string[] = [];
+const bilder = (k: Kulisse): readonly string[] => kulissenTeile(k).map((x) => x.bild);
+const BEWEGT: Readonly<Record<Kulisse, readonly string[]>> = { golf: bilder('golf'), schuhkarton: bilder('schuhkarton') };
+
 /**
- * Die Kulisse, die JETZT zu sehen ist: erst wenn ihr großes Bild und die eigene
+ * Die Kulisse, die JETZT zu sehen ist: erst wenn ihr großes Bild, ihre
+ * beweglichen Teile (ohne sie stünde die Mühle ohne Flügel da) und die eigene
  * Figur geladen sind. Bis dahin steht, was vorher dastand — sonst sähe man beim
  * Wechseln Knöpfe aus Papier vor der Taverne. Gibt es für das gewählte Spiel
  * keine Kulisse, ist sie sofort weg.
@@ -125,9 +147,10 @@ export function useKulisse(spiel: string, form: Form | null, figur: Figur): Kuli
   const bild = useBildstand(ziel && form && kulissenBild(ziel, form));
   const eigene = kulissenFigur(form && ziel, figur, 'stand');
   const koerper = useBildstand(eigene);
+  const teile = useAlleGeladen(ziel && form ? BEWEGT[ziel] : KEINE);
   const zuletzt = useRef<Kulisse | null>(null);
   // Ein fehlendes Figurenblatt hält nichts auf (dann steht die gewohnte Figur da), ein fehlendes Bühnenbild schon.
-  const bereit = bild === 'da' && (!eigene || koerper !== 'laedt');
+  const bereit = bild === 'da' && teile && (!eigene || koerper !== 'laedt');
   if (!ziel) zuletzt.current = null;
   // Beim Drehen des Geräts fehlt kurz das andere Bild: Die Kulisse bleibt stehen, das Bild darunter kommt nach.
   else if (bereit) zuletzt.current = ziel;

@@ -1,14 +1,15 @@
 """Das runde Spielbild im „Spielen“-Knopf des Schuhkartons: ein Ausschnitt der
 Kulisse mit dem Grundpinguin darin (docs/ASSETS-START-KULISSEN.md).
 
-    python3 packages/client/werkzeug/kulisse/medaillon.py
+    python3 packages/client/werkzeug/kulisse/medaillon.py <hoch.png von szene.cjs>
 """
+import sys
 from pathlib import Path
 
 from PIL import Image
 
 ordner = Path(__file__).resolve().parents[2] / "public/start/gruppe/kulisse/schuhkarton"
-szene = Image.open(ordner / "hoch.webp").convert("RGB")
+szene = Image.open(sys.argv[1]).convert("RGB")
 blatt = Image.open(ordner / "figuren/basis/stand.webp").convert("RGBA")
 k = blatt.height
 figur = blatt.crop((0, 0, k, k))

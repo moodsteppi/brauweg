@@ -1,0 +1,222 @@
+/*
+ * Was sich in der Kulisse der Startseite bewegt (Kulissenleben.tsx, docs/ASSETS-START-KULISSEN.md).
+ *
+ * Nur `transform` und `opacity`: Das rechnet die Grafikkarte nebenher, auch das Umblättern der
+ * Bildstreifen (`b` in seinem Fenster `i`). In Ruhe (ohne Animation) steht jedes Teil genau in seiner Lücke, darum genügt für
+ * „weniger Bewegung“ ein `animation: none`.
+ */
+.kl {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  animation: sg-kulisse-auf 0.35s ease-out;
+}
+.kl :is(i, b) {
+  position: absolute;
+  background-size: 100% 100%;
+}
+.kl b {
+  inset: 0 auto 0 0;
+}
+.kl i:has(b) {
+  overflow: hidden;
+}
+
+/* ---------- Golf ----------
+   Eine Runde dauert 15 s: ausholen, schlagen, rollen, einlochen, die Pinguine freuen sich, ein neuer Ball fällt herein.
+   Alle Teile teilen sich diese Uhr, darum stehen überall Prozent von denselben 15 s. */
+.kl-fluegel {
+  will-change: transform;
+  animation: kl-dreht 20s linear infinite;
+}
+@keyframes kl-dreht {
+  to { transform: rotate(360deg); }
+}
+/* 16 Bilder nebeneinander; der Schritt nach dem letzten führt auf das erste zurück. */
+.kl-fahne b {
+  animation: kl-weht 1.5s steps(16) infinite;
+}
+@keyframes kl-weht {
+  to { transform: translateX(-100%); }
+}
+.kl-schlaeger {
+  transform-origin: 82% 4%;
+  animation: kl-schlaegt 15s infinite;
+}
+@keyframes kl-schlaegt {
+  0%, 18% { transform: none; animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1); }
+  24% { transform: rotate(17deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
+  26% { transform: rotate(-4deg); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  28% { transform: rotate(-13deg); animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1); }
+  34%, 100% { transform: none; }
+}
+.kl-ball,
+.kl-ballschatten {
+  transform-origin: 50% 92%;
+  animation: kl-rollt 15s infinite;
+}
+@keyframes kl-rollt {
+  0%, 25.8% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(0.12, 0.5, 0.5, 1); }
+  42% { transform: translate(var(--weit), var(--hinauf)) scale(0.92); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  43.6% { transform: translate(var(--weit), calc(var(--hinauf) + 6.4cqw)) scale(0.9); opacity: 1; animation-timing-function: step-end; }
+  43.7% { transform: translateY(-90cqw); opacity: 0; animation-timing-function: step-end; }
+  /* Der neue Ball fällt von oben herein und springt noch zweimal. */
+  70% { transform: translateY(-90cqw); opacity: 1; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  74% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1); }
+  76.4% { transform: translateY(-9cqw); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
+  78.8% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1); }
+  80% { transform: translateY(-2.4cqw); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
+  81.2%, 100% { transform: none; opacity: 1; }
+}
+/* Der Schatten bleibt am Boden, während der Ball springt, und wird dabei blasser. */
+.kl-ballschatten {
+  transform-origin: 30% 50%;
+  animation-name: kl-schatten;
+}
+@keyframes kl-schatten {
+  0%, 25.8% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(0.12, 0.5, 0.5, 1); }
+  41% { opacity: 1; }
+  42% { transform: translate(var(--weit), var(--hinauf)) scale(0.92); opacity: 0; animation-timing-function: step-end; }
+  70% { transform: scale(0.5); opacity: 0; animation-timing-function: ease-in; }
+  74% { transform: none; opacity: 1; animation-timing-function: ease-out; }
+  76.4% { transform: scale(0.8); opacity: 0.5; animation-timing-function: ease-in; }
+  78.8%, 100% { transform: none; opacity: 1; }
+}
+.kl-pinguin-l,
+.kl-pinguin-r {
+  transform-origin: 50% 100%;
+  animation: kl-freut 15s infinite;
+}
+.kl-pinguin-r {
+  animation-name: kl-freut-r;
+}
+@keyframes kl-freut {
+  0%, 44% { transform: none; animation-timing-function: ease-in-out; }
+  45% { transform: scale(1.06, 0.92); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  46.8% { transform: translateY(-2.6cqw) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  48.6% { transform: scale(1.05, 0.93); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  50.4% { transform: translateY(-2.6cqw) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  52.2% { transform: scale(1.05, 0.93); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  53.8% { transform: translateY(-1.5cqw); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  55.4% { transform: scale(1.03, 0.96); animation-timing-function: ease-out; }
+  57%, 100% { transform: none; }
+}
+/* Der rechte steht näher am Loch: Er sieht es zuerst und wiegt sich vorher schon gespannt mit. */
+@keyframes kl-freut-r {
+  0%, 30% { transform: none; animation-timing-function: ease-in-out; }
+  34% { transform: rotate(3deg); animation-timing-function: ease-in-out; }
+  38% { transform: rotate(-3deg); animation-timing-function: ease-in-out; }
+  42.4% { transform: scale(1.06, 0.92); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  44.4% { transform: translateY(-2.9cqw) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  46.4% { transform: scale(1.05, 0.93); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  48.2% { transform: translateY(-2.6cqw) scale(0.97, 1.04); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  50% { transform: scale(1.05, 0.93); animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1); }
+  51.6% { transform: translateY(-1.5cqw); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4); }
+  53.2% { transform: scale(1.03, 0.96); animation-timing-function: ease-out; }
+  55%, 100% { transform: none; }
+}
+
+/* ---------- Schuhkarton ----------
+   Der Kopf wiegt sich die ganze Zeit; alle 13 s schaut das Alien nach rechts, nach links und einmal heraus zu dem, der davorsitzt. */
+.kl-alien {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 70cqw;
+  overflow: hidden;
+}
+.kl-heben,
+.kl-wiegen {
+  position: absolute;
+  inset: 0;
+}
+.kl-wiegen {
+  transform-origin: 61% 118%;
+  will-change: transform;
+  animation: kl-wiegt 3.2s ease-in-out infinite alternate;
+}
+@keyframes kl-wiegt {
+  from { transform: translateY(0.5cqw) rotate(-1.5deg); }
+  to { transform: translateY(-0.5cqw) rotate(1.5deg); }
+}
+.kl-heben {
+  animation: kl-hebt 13s ease-in-out infinite;
+}
+@keyframes kl-hebt {
+  0%, 22% { transform: none; }
+  27%, 38% { transform: translate(0.9cqw, 0.9cqw); }
+  44%, 54% { transform: translate(-1.1cqw, 0.7cqw); }
+  64%, 82% { transform: translateY(-2.2cqw); }
+  90%, 100% { transform: none; }
+}
+/* Streifen: geradeaus in den Karton, links, rechts, heraus, halb zu, zu. Zwischen zwei Blicken liegt ein Lidschlag, wie in echt. */
+.kl-augen b {
+  animation: kl-schaut 13s step-end infinite;
+}
+@keyframes kl-schaut {
+  0% { transform: none; }
+  10% { transform: translateX(calc(-100% * 4 / 6)); }
+  10.5% { transform: translateX(calc(-100% * 5 / 6)); }
+  11.5% { transform: translateX(calc(-100% * 4 / 6)); }
+  12% { transform: none; }
+  23% { transform: translateX(calc(-100% * 4 / 6)); }
+  23.7% { transform: translateX(calc(-100% * 2 / 6)); }
+  40% { transform: translateX(calc(-100% * 4 / 6)); }
+  40.7% { transform: translateX(calc(-100% * 1 / 6)); }
+  58% { transform: translateX(calc(-100% * 4 / 6)); }
+  58.5% { transform: translateX(calc(-100% * 5 / 6)); }
+  59.5% { transform: translateX(calc(-100% * 3 / 6)); }
+  70% { transform: translateX(calc(-100% * 5 / 6)); }
+  71% { transform: translateX(calc(-100% * 3 / 6)); }
+  74% { transform: translateX(calc(-100% * 5 / 6)); }
+  75% { transform: translateX(calc(-100% * 3 / 6)); }
+  85% { transform: translateX(calc(-100% * 4 / 6)); }
+  85.5% { transform: translateX(calc(-100% * 5 / 6)); }
+  86.5% { transform: none; }
+}
+.kl-fuehler-l,
+.kl-fuehler-r {
+  transform-origin: 9% 94%;
+  animation: kl-wippt 2.3s ease-in-out infinite alternate;
+}
+.kl-fuehler-r {
+  transform-origin: 94% 90%;
+  animation-duration: 2.9s;
+  animation-direction: alternate-reverse;
+}
+@keyframes kl-wippt {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(6deg); }
+}
+/* Die Finger trommeln auf die Pappe, einer nach dem anderen. */
+.kl-finger-00,
+.kl-finger-01,
+.kl-finger-02 {
+  transform-origin: 50% 6%;
+  animation: kl-trommelt 6.5s infinite;
+}
+.kl-finger-01 {
+  animation-delay: 0.11s;
+}
+.kl-finger-02 {
+  animation-delay: 0.22s;
+}
+@keyframes kl-trommelt {
+  0%, 50% { transform: none; animation-timing-function: ease-out; }
+  52% { transform: scaleY(0.8); animation-timing-function: ease-in; }
+  54%, 59% { transform: none; animation-timing-function: ease-out; }
+  61% { transform: scaleY(0.8); animation-timing-function: ease-in; }
+  63%, 100% { transform: none; }
+}
+
+/* Auf einer anderen Seite des Hubs steht alles still, es sähe ja niemand. */
+.hb-reiterplatz[inert] :is(.kl, .kl *) {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kl,
+  .kl * {
+    animation: none !important;
+  }
+}
