@@ -11,7 +11,7 @@ import { AdditiveBlending, BufferAttribute, IcosahedronGeometry, InstancedBuffer
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { ACHSE, BERUEHRUNG, QUER } from './inkursion';
-import { FERNE } from './inkursion-shader';
+import { FERNE } from './rahmen';
 
 const P = PLANETARIUM;
 
