@@ -10,6 +10,7 @@ import { GEWITTER, inkursion, RAKETEN } from './inkursion';
 import { Truemmer } from './truemmer';
 import { INKURSION_PUNKTE } from './inkursion-shader';
 import { Hebel } from './hebel';
+import { Sparbild } from './sparbild';
 import { baueSchein } from './schein';
 import { ECKEN, PUNKTE, SONNE } from './shader';
 import { LEISTE, SOCKEL } from './tisch';
@@ -54,6 +55,8 @@ export class Planetenfenster {
   readonly teile: readonly Object3D[];
   private readonly heil: ShaderMaterial;
   private readonly bruch: ShaderMaterial;
+  /** Nur auf niedriger Güte: das kleine Bild während der Inkursion. */
+  private readonly spar: Sparbild | null;
   private texturen: Texture[] | null = null;
   private uhr = 0;
   private tief = 0;
@@ -67,16 +70,20 @@ export class Planetenfenster {
       uMitte: { value: new Vector3(MITTE.x, MITTE.y, MITTE.z) }, uSonne: { value: new Vector3(...SONNE).normalize() }, uZeit: { value: 0 }, uDa: { value: 0 },
       uHalb: { value: new Vector2(SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2) }, uSchiffe: { value: SCHIFFE.map((s) => new Vector3(...s).normalize()) },
       tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null },
-      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uZweite: { value: 0 }, uRiss: { value: 0 }, uNaht: { value: 0 }, uKern: { value: 0 },
+      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uZweite: { value: 0 }, uRiss: { value: 0 }, uNaht: { value: 0 }, uKern: { value: 0 }, uSpalt: { value: 0 }, uRing: { value: 0 },
       uErde: { value: drei(2) }, uBahnA: { value: drei(RAKETEN) }, uBahnM: { value: drei(RAKETEN) }, uBahnB: { value: drei(RAKETEN) }, uFlug: { value: drei(RAKETEN) },
       uTreffer: { value: vier(RAKETEN) }, uGewitter: { value: vier(GEWITTER) },
     };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE });
-    // Am alten Handy weniger Schritte durch die Feuerwolken.
-    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, STUFEN: fein ? 40 : 20 } });
+    // Am alten Handy keine Feuerwolken Schritt für Schritt (das Teuerste): Dort tragen Schollen, Glutfugen und Trümmer das Bild.
+    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, STUFEN: fein ? 44 : 0, RIESELN: fein ? '0.08' : '0.5', ...(fein ? {} : { SPARSAM: 1 }) } });
     this.netz = new Mesh(scheiben(), this.heil);
     this.netz.name = 'planetenfenster';
-    this.netz.onBeforeRender = () => this.hole();
+    this.spar = fein ? null : new Sparbild(this.netz.geometry, this.bruch);
+    this.netz.onBeforeRender = (maler, _szene, kamera) => {
+      this.hole();
+      if (this.u > 0) this.spar?.rechne(maler, kamera);
+    };
     this.hebel = new Hebel(fein);
     this.truemmer = new Truemmer(fein, uniforms);
     this.teile = [this.netz, this.hebel.netz, this.schein, ...this.truemmer.netze];
@@ -100,11 +107,11 @@ export class Planetenfenster {
     // Der Widerschein flackert, auch wenn u steht.
     const b = neu === this.u ? null : inkursion(neu);
     this.u = neu;
-    this.netz.material = neu > 0 ? this.bruch : this.heil;
+    this.netz.material = neu > 0 ? this.spar?.anzeige ?? this.bruch : this.heil;
     this.netz.visible = this.sichtbar();
     this.truemmer.stelle(neu);
     if (b) {
-      w.uU!.value = neu; w.uZweite!.value = b.zweite; w.uRiss!.value = b.riss; w.uNaht!.value = b.naht; w.uKern!.value = b.kern;
+      w.uU!.value = neu; w.uZweite!.value = b.zweite; w.uRiss!.value = b.riss; w.uNaht!.value = b.naht; w.uKern!.value = b.kern; w.uSpalt!.value = b.spalt; w.uRing!.value = b.ring;
       b.erde.forEach((o, i) => (w.uErde!.value as Vector3[])[i]!.set(...o));
       const v = (name: string): Vector3[] => w[name]!.value as Vector3[];
       b.raketen.forEach((r, i) => {
@@ -134,6 +141,7 @@ export class Planetenfenster {
     this.netz.geometry.dispose();
     this.heil.dispose();
     this.bruch.dispose();
+    this.spar?.entsorgen();
     this.schein.geometry.dispose();
     this.schein.material.dispose();
     this.hebel.entsorgen();

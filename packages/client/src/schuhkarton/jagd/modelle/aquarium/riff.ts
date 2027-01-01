@@ -29,7 +29,7 @@ function hoehle(k: Bastler, fein: boolean): void {
 /** Das Riff über der Höhle: vier Bänke aufeinander, jede aus anderem Stein und ein wenig versetzt, dazwischen schmale Absätze. Die oberste ist eben. */
 const BAENKE: readonly (readonly [y0: number, y1: number, weite: number, farbe: string])[] = [[2.35, 3.5, 1.0, '#8d6fae'], [3.42, 4.42, 0.9, '#c98aa0'], [4.34, 5.3, 0.98, '#a77fb8'], [5.22, S.hoehe, 1.0, '#dba98c']];
 function turm(k: Bastler, fein: boolean): void {
-  const n = fein ? 18 : 12, mx = (S.x0 + S.x1) / 2, mz = (S.z0 + S.z1) / 2, bx = (S.x1 - S.x0) / 2, bz = (S.z1 - S.z0) / 2;
+  const n = fein ? 15 : 11, mx = (S.x0 + S.x1) / 2, mz = (S.z0 + S.z1) / 2, bx = (S.x1 - S.x0) / 2, bz = (S.z1 - S.z0) / 2;
   for (const [nr, [y0, y1, weite, farbe]] of BAENKE.entries()) {
     const ring = (y: number, g: number, rau: number): P3[] => Array.from({ length: n }, (_, i): P3 => { const a = -(i / n) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.max(Math.abs(c), Math.abs(s)) ** 0.8, e = g * weite + rau * (0.05 * Math.sin(i * 2.6 + nr * 2) + 0.04 * Math.sin(i * 1.1 + y * 3)); return [mx + c * q * bx * e, y, mz + s * q * bz * e]; });
     k.haut([ring(y0, 0.02, 0), ring(y0, 0.9, 1), ring(y0 + 0.16, 1, 1), ring(mischt(y0, y1, 0.55), 0.95, 1.4), ring(y1 - 0.13, 1.0, 1), ring(y1, 0.95, 0.6), ring(y1, 0.02, 0)], { ...FELS, farbe }, 0.6);
@@ -41,13 +41,13 @@ const ABSAETZE: readonly (readonly [x: number, y: number, z: number, r: number, 
 
 export function baueGrund(k: Bastler, w: Zufall, fein: boolean): void {
   const B = WASSER;
-  k.stueck(() => gelaende(k, { x0: B.x0 + 0.01, x1: B.x1 - 0.04, z0: B.z0 + 0.01, z1: B.z1 - 0.04 }, -0.02, kieshoehe, fein ? 38 : 22, fein ? 14 : 8, { farbe: '#ffe6b4', muster: 'papier', linie: 1.2, gross: 1.5 }, -1));
+  k.stueck(() => gelaende(k, { x0: B.x0 + 0.01, x1: B.x1 - 0.04, z0: B.z0 + 0.01, z1: B.z1 - 0.04 }, -0.02, kieshoehe, fein ? 30 : 20, fein ? 11 : 7, { farbe: '#ffe6b4', muster: 'papier', linie: 1.2, gross: 1.5 }, -1));
   // Flecken aus dunklerem und hellem Kies, und verstreute Glasperlen: Sonst wäre er eine leere Fläche.
   for (let i = 0; i < (fein ? 26 : 12); i++) { const x = B.x0 + 0.8 + w() * (B.x1 - B.x0 - 1.6), z = B.z0 + 0.6 + w() * (B.z1 - B.z0 - 1.2); if (x > H.x0 - 0.8 && x < H.x1 + 0.6 && z > H.z0 - 0.7) continue; flicken(k, x, z, 0.5 + w() * 0.9, 0.35 + w() * 0.5, w() * 3, i % 3 ? '#f2cf96' : '#fff1cd', 0.008 + (i % 4) * 0.004, fein); }
-  for (let i = 0; i < (fein ? 52 : 24); i++) { const x = B.x0 + 0.3 + w() * (B.x1 - B.x0 - 0.6), z = B.z0 + 0.25 + w() * (B.z1 - B.z0 - 0.5), r = 0.03 + w() * w() * 0.07; k.bei(lage(x, kieshoehe(x, z) + r * 0.25, z, w() * 3), () => k.kugel(r, 5, { farbe: KIESEL[i % KIESEL.length]!, linie: 0, muster: 'papier' }, r * 0.62)); }
+  for (let i = 0; i < (fein ? 34 : 20); i++) { const x = B.x0 + 0.3 + w() * (B.x1 - B.x0 - 0.6), z = B.z0 + 0.25 + w() * (B.z1 - B.z0 - 0.5), r = 0.03 + w() * w() * 0.07; k.bei(lage(x, kieshoehe(x, z) + r * 0.25, z, w() * 3), () => k.kugel(r, 5, { farbe: KIESEL[i % KIESEL.length]!, linie: 0, muster: 'papier' }, r * 0.62)); }
   // Die Höhle ist kein Gegenstand für sich: Ein solcher löst sich ganz auf, sobald die Kamera darin steckt (freiblick.ts), und drinnen stünde man dann im Freien. Der Turm darüber darf weichen.
   k.zusammen(() => hoehle(k, fein));
-  k.stueck(() => { turm(k, fein); for (const [i, [x, y, z, r, f]] of ABSAETZE.entries()) k.bei(lage(x, y, z, i * 1.9), () => k.kugel(r, fein ? 8 : 6, i % 2 ? FELS : FELSHELL, r * f)); });
+  k.stueck(() => { turm(k, fein); for (const [i, [x, y, z, r, f]] of ABSAETZE.entries()) k.bei(lage(x, y, z, i * 1.9), () => k.kugel(r, fein ? 7 : 5, i % 2 ? FELS : FELSHELL, r * f)); });
   // Krusten in Farbe auf dem Fels: Algenrasen, Schwämme.
   const KRUSTE = ['#e86f9a', '#57c2a8', '#f2a65a', '#8f6fd0', '#d8e07a'] as const;
   for (let i = 0; i < (fein ? 30 : 14); i++) {
