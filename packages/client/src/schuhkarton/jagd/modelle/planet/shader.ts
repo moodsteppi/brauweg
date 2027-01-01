@@ -29,6 +29,10 @@ export const PUNKTE = /* glsl */ `
   varying vec3 vWelt; varying vec3 vMitte; varying vec3 vNormale;
 
   const float R = ${HALBMESSER.toFixed(1)};
+#ifdef INKURSION
+  /** Wie dunkel die Städte gerade an dieser Stelle sind (inkursion-shader.ts). */
+  float gDunkel = 0.0;
+#endif
   const float PI = 3.14159265;
 
   float wuerfel(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.23, 0.37)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -108,7 +112,15 @@ export const PUNKTE = /* glsl */ `
     // Nacht: die Städte, und unter den Wolken ab und zu ein Gewitter.
     float nacht = 1.0 - smoothstep(-0.2, 0.06, sonnig);
     float stadt = textureLod(tLichter, uv, max(0.0, lod - 1.0)).r;
+#ifdef INKURSION
+    stadt *= 1.0 - gDunkel;
+#endif
+    #ifdef INKURSION
+    // Im dunklen All der Inkursion leuchten die Städte wärmer und kräftiger.
+    c += vec3(1.0, 0.56, 0.18) * pow(stadt, 0.6) * nacht * (1.0 - 0.7 * wolke) * 2.6;
+#else
     c += vec3(1.0, 0.72, 0.36) * pow(stadt, 0.8) * nacht * (1.0 - 0.85 * wolke) * 1.9;
+#endif
 
     vec3 weiss = vec3(0.97, 0.98, 1.0) * mix(vec3(1.0), vec3(1.15, 0.68, 0.45), daemmert) * (0.03 + tag * (0.3 + 0.66 * max(sonnig, 0.0))) + vec3(0.03, 0.045, 0.08) * (1.0 - tag);
     weiss *= 1.0 - 0.18 * max(schatten - wolke, 0.0);
@@ -153,6 +165,7 @@ export const PUNKTE = /* glsl */ `
     return c;
   }
 
+#ifndef INKURSION
   void main() {
     vec3 d = normalize(vWelt - cameraPosition);
     // Am Rahmen bricht das Glas den Blick ein wenig: Dort zieht sich das Bild zur Mitte der Scheibe hin.
@@ -240,4 +253,5 @@ export const PUNKTE = /* glsl */ `
     float schraeg = feld.x * 0.8 + feld.y * 0.6;
     c += vec3(0.75, 0.85, 1.0) * (smoothstep(0.62, 0.66, schraeg) * (1.0 - smoothstep(0.7, 0.74, schraeg)) + 0.6 * smoothstep(0.8, 0.815, schraeg) * (1.0 - smoothstep(0.83, 0.845, schraeg))) * 0.05;
     gl_FragColor = vec4(c, 1.0);
-  }`;
+  }
+#endif`;

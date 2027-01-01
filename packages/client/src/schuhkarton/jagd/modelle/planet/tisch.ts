@@ -10,6 +10,7 @@ import { PLANETARIUM, PLANETENSTUFE } from '@brauweg/schuhkarton-kern/jagd/terra
 import { amBoden, FARBE, FLECK, lage } from '../../../modelle/stil-haus';
 import type { Haus } from '../formen';
 import { papp } from '../terrarien/bauteile';
+import { DREHPUNKT } from './hebel';
 
 /** So dick sind Pfosten und Leisten des Rahmens. */
 export const LEISTE = 0.07;
@@ -56,6 +57,12 @@ export function bauePlanetentisch(h: Haus, fein: boolean): void {
       for (const x of [-1, 1]) for (const z of [-1, 1]) k.bei(lage(x * (P.glas - LEISTE / 2), P.hoehe + 0.05, z * (P.glas - LEISTE / 2)), () => k.kugel(0.07, fein ? 9 : 6, papp(MESSING, 1)));
     });
   }));
+  // Der Bock für den Hebel; die Stange darauf bewegt sich und ist ein eigenes Netz (hebel.ts).
+  k.an(fest, () => k.bei(lage(P.hebel.x, P.boden, P.hebel.z), () => k.stueck(() => {
+    for (const s of [-1, 1]) k.bei(lage(0, 0.02, s * 0.085), () => k.quader(0.16, DREHPUNKT + 0.01, 0.035, papp(MESSING, 1)));
+    // Die Backen beginnen im Brett darunter, nicht in derselben Ebene wie seine Unterseite.
+    k.quader(0.24, 0.03, 0.22, papp(HOLZ, 1));
+  })));
   k.an(oben, () => k.bei(lage(P.x, 0, P.z), () => {
     // Ein Schildchen an der Seite zur Tür.
     k.bei(lage(0, unter + 0.05, -P.tisch - 0.006, Math.PI), () => {

@@ -67,6 +67,46 @@ describe('Der kleine Planet', () => {
     expect(ruhig.netz.material.uniforms.uZeit!.value).toBeLessThan(f.netz.material.uniforms.uZeit!.value / 3);
     f.entsorgen(); ruhig.entsorgen();
   });
+  it('die Inkursion läuft im zweiten Programm; bei 0 ist wieder alles wie vorher, und währenddessen sieht auch das Alien hinein', () => {
+    const f = new Planetenfenster(), heil = f.netz.material;
+    f.aktualisieren(1, 1);
+    expect([f.netz.visible, f.schein.visible]).toEqual([false, false]);
+    f.stelleInkursion(0.5, 3);
+    expect(f.netz.material).not.toBe(heil);
+    expect(f.netz.material.fragmentShader).toContain('uErde');
+    // Beide Programme teilen sich die Werte, die Bilder werden also nicht zweimal gesetzt.
+    expect(f.netz.material.uniforms).toBe(heil.uniforms);
+    expect(f.netz.material.uniforms.uU!.value).toBe(0.5);
+    expect([f.netz.visible, f.schein.visible]).toEqual([true, true]);
+    f.aktualisieren(1, 1);
+    expect(f.netz.visible).toBe(true);
+    f.stelleInkursion(0, 4);
+    expect(f.netz.material).toBe(heil);
+    expect([f.netz.visible, f.schein.visible]).toEqual([false, false]);
+    f.entsorgen();
+  });
+  it('mit weniger Bewegung steht das Flackern', () => {
+    const f = new Planetenfenster(true);
+    f.stelleInkursion(0.8, 2);
+    const hell = f.schein.material.uniforms.uHell!.value as number;
+    f.stelleInkursion(0.8, 2.37);
+    expect(f.schein.material.uniforms.uHell!.value).toBe(hell);
+    expect(f.netz.material.uniforms.uFunk!.value).toBe(0);
+    f.entsorgen();
+  });
+  it('der Hebel legt sich zwischen seinen beiden Anschlägen um den ganzen Winkel', () => {
+    const f = new Planetenfenster();
+    f.stelleHebel(0);
+    const ab = f.hebel.netz.rotation.z;
+    f.stelleHebel(1);
+    expect(f.hebel.netz.rotation.z - ab).toBeCloseTo(P.hebel.winkel);
+    f.stelleHebel(7);
+    expect(f.hebel.netz.rotation.z - ab).toBeCloseTo(P.hebel.winkel);
+    // Er sitzt auf dem Rand: außerhalb des Glases, innerhalb der Platte.
+    expect(Math.abs(P.hebel.z - P.z)).toBeGreaterThan(P.glas);
+    expect(Math.abs(P.hebel.z - P.z)).toBeLessThan(P.tisch);
+    f.entsorgen();
+  });
   it.each(['hoch', 'niedrig'] as const)('was bei Güte %s feststeht, steht über dem Fuß, auf dem Tisch oder in der Stufe, und für das Alien bleibt über der Platte nur der dünne Rahmen', (guete) => {
     const alle = ecken(tisch(guete));
     const daneben = alle.filter(({ p: { x, y, z } }) => y > 0.06
