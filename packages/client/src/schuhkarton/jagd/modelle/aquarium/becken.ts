@@ -16,16 +16,17 @@ const NORDPFOSTEN = [B.x0 + 0.14, 54.4, B.x1 - 0.14] as const, WESTPFOSTEN = [60
 
 /** `unten` steht immer, `oben` klappt mit den Wänden weg. */
 export function baueRahmen(k: Bastler, unten: Bone, oben: Bone, fein: boolean): void {
-  const je = (x: number, z: number): void => { k.an(unten, () => k.bei(lage(x, 0, z), () => k.quader(0.28, SCHNITT, 0.28, ALU))); k.an(oben, () => k.bei(lage(x, SCHNITT, z), () => k.quader(0.28, B.hoehe - SCHNITT - 0.02, 0.28, ALU))); };
+  // Jedes Teil steht für sich (`stueck`): Ist es vor der Figur im Weg, weicht es wie jeder andere Gegenstand (freiblick.ts).
+  const je = (x: number, z: number): void => { k.an(unten, () => k.stueck(() => k.bei(lage(x, 0, z), () => k.quader(0.28, SCHNITT, 0.28, ALU)))); k.an(oben, () => k.stueck(() => k.bei(lage(x, SCHNITT, z), () => k.quader(0.28, B.hoehe - SCHNITT - 0.02, 0.28, ALU)))); };
   for (const x of NORDPFOSTEN) je(x, B.z0 + 0.14);
   for (const z of WESTPFOSTEN) je(B.x0 + 0.14, z);
-  const nord = (x0: number, x1: number, y: number, h: number, a = ALUHELL): void => k.bei(lage((x0 + x1) / 2, y, B.z0 + G / 2), () => k.quader(x1 - x0, h, G - 0.02, a)), west = (y: number, h: number): void => k.bei(lage(B.x0 + G / 2, y, (B.z0 + B.z1) / 2), () => k.quader(G - 0.02, h, B.z1 - B.z0 - 0.3, ALUHELL));
+  const nord = (x0: number, x1: number, y: number, h: number, a = ALUHELL): void => k.stueck(() => k.bei(lage((x0 + x1) / 2, y, B.z0 + G / 2), () => k.quader(x1 - x0, h, G - 0.02, a))), west = (y: number, h: number): void => k.stueck(() => k.bei(lage(B.x0 + G / 2, y, (B.z0 + B.z1) / 2), () => k.quader(G - 0.02, h, B.z1 - B.z0 - 0.3, ALUHELL)));
   const u = WASSERHAUT.unten, o = WASSERHAUT.oben;
   // Der Sockel lässt die untere Wasserhaut frei: Dort tritt man ebenerdig hinein.
   k.an(unten, () => { nord(B.x0 + 0.28, 54.26, 0, 0.3); nord(54.54, u.x0 - 0.16, 0, 0.3); nord(u.x1 + 0.16, B.x1 - 0.28, 0, 0.3); west(0, 0.3); });
   k.an(oben, () => { for (const y of [6.3, B.hoehe - 0.42]) { nord(B.x0 + 0.28, 54.26, y, 0.2); nord(54.54, B.x1 - 0.28, y, 0.2); west(y, 0.2); } });
-  // Ein Wulst aus Messing um jede Wasserhaut, mit Lämpchen: Hier geht es hinein.
-  for (const [h, b] of [[u, unten], [o, oben]] as const) k.an(b, () => k.stueck(() => {
+  // Ein Wulst aus Messing um jede Wasserhaut, mit Lämpchen: Hier geht es hinein. Die obere bleibt auch für das Alien stehen, es muss wissen, wo jemand herauskommt.
+  for (const h of [u, o]) k.an(unten, () => k.stueck(() => {
     const mx = (h.x0 + h.x1) / 2, bx = (h.x1 - h.x0) / 2 + 0.07, n = fein ? 10 : 6, schulter = h.y1 - 0.55, ring: P3[] = [[mx - bx, h.y0 + 0.01, 0], [mx - bx, schulter, 0], ...Array.from({ length: n + 1 }, (_, i): P3 => { const a = Math.PI * (1 - i / n); return [mx + Math.cos(a) * bx, schulter + Math.sin(a) * 0.63, 0]; }), [mx + bx, h.y0 + 0.01, 0]].map(([x, y]): P3 => [x!, y!, B.z0 + G / 2]);
     k.schlauch(ring, 0.12, fein ? 8 : 6, MESSING);
     for (const s of [-1, 1]) for (const t of [0.35, 0.95]) k.bei(lage(mx + s * bx, h.y0 + t, B.z0 - 0.01), () => k.kugel(0.055, 6, papp('#9ffcf0', 0, LEUCHTET)));

@@ -113,6 +113,7 @@ test('fällt er beim Springen immer wieder hinunter, nimmt er nach einer Weile d
 
 test('beim Schlüsselsammeln ist der eine deutlich stärker, der andere deutlich schwächer', () => {
   const je = { stark: [] as number[], schwach: [] as number[] }, riegel = { gemischt: [] as number[], gleich: [] as number[] };
+  // Über 18 Startwerte sind es drei zu eins; sechs allein streuen zu sehr.
   for (let s = 1; s <= 12; s++) {
     // Reihum auf jedem Platz einmal der Geschickte, der Gewöhnliche und der Ungeschickte.
     const geschick = (nr: number): number => ((nr + s) % 3) - 1, gemischt = sammeln(allein(s, (nr) => ({ ...GEWOEHNLICH, geschick: geschick(nr) })));

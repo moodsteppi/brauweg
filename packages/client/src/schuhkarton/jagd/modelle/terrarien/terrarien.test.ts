@@ -2,8 +2,9 @@
 import { Group, type Bone, type BufferGeometry, type Mesh, type ShaderMaterial, SkinnedMesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { FUTTERTISCH, TERRARIENRAUM, WELTBECKEN } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { HOCHPLATTEN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, TERRARIENRAUM, WELTBECKEN } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { STEGBRETT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 
 import { Bastler, wuerfel, type Fertig, type Guete } from '../../../modelle/stil-haus';
 import { fertigeListe, flackerstellen, leereListe, sammle } from '../flackersuche';
@@ -28,7 +29,9 @@ function ecken({ gruppe, fertig, gelenke }: Probe): { gelenk: string; p: Vector3
   return Array.from({ length: ort.count }, (_, i) => ({ gelenk: gelenke[haut.getX(i)]!.name, p: n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i)) }));
 }
 const dreiecke = (g: BufferGeometry): number => g.index!.count / 3, EPS = 0.03;
-const HIER = MOEBEL.filter((m) => m.x > T.x0 && m.x < T.x1 + 0.1 && m.z > T.z0 && m.art === 'becken');
+/** Das Brett vor dem Schlupfloch. */
+const BRETT = (({ x, y, z, b, t }) => ({ x0: x - b / 2, x1: x + b / 2, z0: z - t / 2, z1: z + t / 2, hoehe: y }))(HOCHPLATTEN.find((p) => p.art === 'schlupfbrett')!);
+const HIER = MOEBEL.filter((m) => m.x > T.x0 && m.x < T.x1 + 0.1 && m.z > T.z0 && ['becken', 'saeule', 'sandsack', 'buecher', 'futtersack'].includes(m.art));
 
 describe('Der Terrarienraum', () => {
   it.each([['hoch', 31_000], ['niedrig', 13_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und neben dem Netz des Zimmers einen einzigen Aufruf', (guete, grenze) => {
@@ -37,11 +40,12 @@ describe('Der Terrarienraum', () => {
     r.fertig.entsorgen(); r.leben.entsorgen();
   });
   it('was man berühren kann, steht in seinem Hindernis; alles andere liegt flach, klebt an der Wand oder hängt über Kopfhöhe', () => {
-    expect(HIER).toHaveLength(WELTBECKEN.length);
-    const F = FUTTERTISCH, daneben = ecken(raum('hoch')).filter(({ p: { x, y, z } }) => {
+    expect(HIER.filter((m) => m.art === 'becken')).toHaveLength(WELTBECKEN.length);
+    const TISCHE = [[FUTTERTISCH, 0.4], [MOMOTISCH, MOMOTISCH.platte + 0.25], [BECKENTISCH, BECKENTISCH.platte + 0.25], [STEGBRETT, 0.25], [BRETT, 0.4]] as const, daneben = ecken(raum('hoch')).filter(({ p: { x, y, z } }) => {
       if (y < 0.06 || y > 4.5) return false;
       if (Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z) < 0.33) return false;
-      if (x > F.x0 - EPS && x < F.x1 + EPS && z > F.z0 - EPS && z < F.z1 + EPS && y > F.hoehe - 0.4 - EPS) return false;
+      // Unter den Kanten der beiden Tische läuft ein Lichtband, höher als jeder Kopf. Auf den Tischen steht allerlei, und das Glashaus hat seine eigene Prüfung (terrarium.test.ts).
+      if (TISCHE.some(([F, d]) => x > F.x0 - EPS && x < F.x1 + EPS && z > F.z0 - EPS && z < F.z1 + EPS && y > F.hoehe - d - EPS)) return false;
       return !HIER.some((m) => (m.rund ? Math.hypot(x - m.x, z - m.z) < m.b / 2 + EPS : Math.abs(x - m.x) < m.b / 2 + EPS && Math.abs(z - m.z) < m.t / 2 + EPS) && y < m.y + EPS);
     });
     expect(daneben.slice(0, 5).map(({ gelenk, p }) => `${gelenk} ${p.toArray().map((v) => v.toFixed(2)).join(' ')}`)).toEqual([]);

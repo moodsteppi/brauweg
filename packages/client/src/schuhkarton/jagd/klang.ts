@@ -34,6 +34,7 @@ import { stimmeRezept } from '../klang/stimme';
 import { ECHT_DB, KLANG_DB } from './klang/aussteuerung';
 import { echtesRezept, greifer, type Nimm } from './klang/echt';
 import { landestaerke } from './klang/bildklang';
+import { Inkursionsklang, type Inkursionsbaender, type Inkursionsmelder } from './klang/inkursionsklang';
 import { bettZu, JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './klang/musik';
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, reichFaktor, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
@@ -76,6 +77,8 @@ export interface JagdKlang {
   lage(l: JagdLage): void;
   /** Jemand tanzt, jeden Augenblick gerufen. `aus`: Er hat aufgehört, dann kommt der Schluss. `null`: Hier ist keiner zu hören. */
   tanz(l: Tanzlage | 'aus' | null): void;
+  /** Die Inkursion am kleinen Planeten, jedes Bild gerufen: wie weit sie ist (0 bis 1, `null`: vorbei) und ob die Zeit vorwärts (1) oder rückwärts (-1) läuft oder steht (0). */
+  readonly inkursion: Inkursionsmelder;
   entsorgen(): void;
 }
 
@@ -93,6 +96,8 @@ export interface JagdKlangWahl {
   spur?: () => Spur | null;
   /** Das Tanzlied, sobald es gerechnet ist (klang/tanzklang.ts). Ohne es tanzt man still. */
   lied?: () => Spur | null;
+  /** Die Töne der Inkursion, sobald sie gerechnet sind (klang/inkursionsklang.ts). */
+  baender?: () => Inkursionsbaender | null;
   /** Startwert der Klangstreuung, für Probe und Test. */
   zufall?: number;
 }
@@ -146,6 +151,9 @@ export class Jagdklang implements JagdKlang {
   readonly tanzplatz: GainNode;
   private readonly musik: JagdMusik;
   private readonly tanzlied: Tanzklang;
+  private readonly welten: Inkursionsklang;
+  /** Die Inkursion läuft an allem vorbei, was sich für sie zurückhält; nur für den Anlauf der Hand wird auch sie leiser. */
+  private readonly weltweg: GainNode;
   /** Wie laut das Tanzlied beim letzten Blick hier war. */
   private getanzt = 0;
   private readonly rolle: Rolle;
@@ -189,6 +197,9 @@ export class Jagdklang implements JagdKlang {
     this.tanzplatz.connect(this.wasser[1]);
     this.wasser[1].connect(pult.musik);
     this.tanzlied = new Tanzklang(pult, this.rest, wahl.lied ?? ((): null => null));
+    this.weltweg = k.createGain();
+    this.weltweg.connect(pult.toene);
+    this.welten = new Inkursionsklang(k, this.weltweg, wahl.baender ?? ((): null => null), (...p) => this.trittBeiseite(...p));
     this.musik = new JagdMusik(pult, this.musikweg);
     ladeOhrmuschel(k);
     if (!this.aufnahme) this.uhr = setInterval(() => this.takt(), TAKT_MS);
@@ -259,6 +270,12 @@ export class Jagdklang implements JagdKlang {
     this.getanzt = anteil;
   }
 
+  // Auch für das Alien, während es repariert: Genau daran dreht es dann ja.
+  readonly inkursion: Inkursionsmelder = (u, richtung, ort, unten) => {
+    if (this.zu || this.schlaeft()) return;
+    this.welten.stelle(holeEinstellungen().sounds > 0 ? u : null, richtung, ort, this.ohr, unten);
+  };
+
   entsorgen(): void {
     if (this.zu) return;
     this.zu = true;
@@ -273,7 +290,8 @@ export class Jagdklang implements JagdKlang {
       for (const w of this.wege) w.weg.trenne();
       this.wege = [];
       this.tanzlied.entsorgen();
-      for (const g of [this.rest, this.klar, this.vorn, this.musikweg, this.tanzplatz, ...this.wasser]) g.disconnect();
+      this.welten.entsorgen();
+      for (const g of [this.rest, this.klar, this.vorn, this.musikweg, this.tanzplatz, this.weltweg, ...this.wasser]) g.disconnect();
     };
     if (this.aufnahme) trenne(); else setTimeout(trenne, 200);
   }
@@ -284,6 +302,7 @@ export class Jagdklang implements JagdKlang {
     const t = this.pult.ktx.currentTime;
     this.raeume(t);
     if (this.schlaeft()) return;
+    this.welten.wache();
     this.musik.planeBis(t + VORAUS, holeEinstellungen().musik > 0);
   }
 
@@ -343,7 +362,7 @@ export class Jagdklang implements JagdKlang {
   /** Macht dem Anlauf Platz: Alles andere sinkt in 20 ms ab und kommt mit dem Zupacken zurück. */
   private trittZurueck(t: number, dauer: number): void {
     this.anlaufBis = t + dauer;
-    for (const [bus, tiefe] of [[this.rest, ZURUECK], [this.klar, ZURUECK], [this.musikweg, MUSIK_ZURUECK]] as const) {
+    for (const [bus, tiefe] of [[this.rest, ZURUECK], [this.klar, ZURUECK], [this.musikweg, MUSIK_ZURUECK], [this.weltweg, ZURUECK]] as const) {
       const g = bus.gain;
       g.cancelScheduledValues(t);
       g.setTargetAtTime(tiefe, t, 0.007);
@@ -351,6 +370,13 @@ export class Jagdklang implements JagdKlang {
       g.setTargetAtTime(1, t + dauer - 0.02, bus === this.musikweg ? 0.15 : 0.01);
     }
     this.pult.beende((l) => l.gruppe === 'stimme', t, 0.04);
+  }
+
+  /** Für die beiden größten Schläge der Inkursion. Der Anlauf der Hand hat Vorfahrt: Solange er steigt, bleibt es bei seiner Absenkung. */
+  private trittBeiseite(dauer: number, musik: number, rest: number): void {
+    const t = this.pult.ktx.currentTime;
+    if (t < this.anlaufBis) return;
+    for (const [bus, tiefe] of [[this.musikweg, musik], [this.rest, rest]] as const) { bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(tiefe, t, 0.03); bus.gain.setTargetAtTime(1, t + dauer, 0.5); }
   }
 
   /** Nur die Musik, und nicht so tief: Der Schlüssel ist geholt, das soll man im größten Trubel hören. */
