@@ -6,10 +6,9 @@
  * sie sich mit, die Sterne dahinter nicht.
  */
 import { ACHSE, GEWITTER, KERN, QUER, RAKETEN, WECHSEL } from './inkursion';
+import { FERNE } from './rahmen';
 import { HALBMESSER } from './shader';
 
-/** So weit weg steht das gedachte Auge während der Inkursion, aus dem echten Abstand `echt`. Die Trümmer (truemmer.ts) rechnen ebenso. */
-export const FERNE = 'max(20.7, 6.1 * echt)';
 
 export const INKURSION_PUNKTE = /* glsl */ `
 #ifdef INKURSION

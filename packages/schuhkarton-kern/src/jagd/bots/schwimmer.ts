@@ -44,6 +44,8 @@ function luecke(f: Punkt3, zeit: number): boolean {
 /** Der nächste Wegpunkt dorthin. Vor den Quallen ist das die Stelle, an der er auf die Lücke wartet. */
 function wegpunkt(f: Punkt3, ziel: Punkt3, zeit: number): Punkt3 {
   const nach = PLAETZE.indexOf(ziel), { z0, z1 } = QUALLENFELD, hoch = PLAETZE[FILTER]!.y;
+  // Eben erst durch die untere Wasserhaut: geradeaus weiter. Böge er gleich ab, schöbe ihn der Rand der Scheibe wieder hinaus.
+  if (ziel !== TOR && f.z < WASSER.z0 + 0.35 && f.y < WASSERHAUT.unten.y1 && Math.abs(f.x - TOR.x) < 1) return { x: f.x, y: f.y, z: TOR.z };
   // Aus der Höhle geht es nur durch ihren Mund, und hinein auch.
   if (inRiffhoehle(f)) return nach === 0 ? ziel : MUND;
   // Hinter den Quallen: erst wieder davor.
