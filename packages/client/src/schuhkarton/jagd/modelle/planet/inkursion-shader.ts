@@ -146,7 +146,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
     float dunkel = 0.0;
     mat3 m = lage(k);
     // Am Anfang liegt die erste noch so, wie man sie eben gesehen hat, und geht weich in ihre neue Lage über.
-    float neu = k == 0 ? smoothstep(0.004, 0.05, uU) : 1.0;
+    float neu = k == 0 ? smoothstep(0.004, 0.09, uU) : 1.0;
     float stoss = clamp((uU - STOSS - (k == 0 ? 0.015 : 0.028)) / 0.075, 0.0, 1.0);
     gDunkel = max(stoss, gezeit * smoothstep(0.3, 0.9, zu));
     vec3 c = erde(m * q, m * -d, m * sonne, fein);
@@ -224,8 +224,8 @@ export const INKURSION_PUNKTE = /* glsl */ `
     float r = length(p), ab = r - halb, w = atan(p.y, p.x);
     float flirr = uRuhe > 0.5 ? 1.0 : 0.85 + 0.3 * rausch(vec3(w * 24.0, uFunk * 9.0, uU * 300.0));
     float dick = max(0.028, pixel * 0.9);
-    vec3 c = vec3(3.2, 2.9, 2.6) * exp(-pow(ab / dick, 2.0)) * flirr;
-    c += vec3(1.5, 0.55, 0.2) * exp(-abs(ab) / 0.14) * 0.75 * flirr + vec3(0.5, 0.16, 0.22) * exp(-abs(ab) / 0.75) * 0.5;
+    vec3 c = vec3(3.6, 3.5, 3.4) * exp(-pow(ab / (dick * 1.4), 2.0)) * flirr;
+    c += vec3(1.5, 0.95, 0.6) * exp(-abs(ab) / 0.1) * 0.7 * flirr + vec3(0.35, 0.2, 0.4) * exp(-abs(ab) / 0.7) * 0.45;
     // Funken: jeder löst sich an einer Stelle des Rands und fliegt geradeaus weiter, in der Richtung, in der der Rand dort läuft.
     const int FUNKEN = 46;
     float zeit = uFunk * 1.6 + uU * 90.0;
@@ -268,10 +268,11 @@ export const INKURSION_PUNKTE = /* glsl */ `
     eins = smoothstep(STOSS, STOSS + 0.11, uU);
     float r = RR * uGross;
 
-    // Das Licht kommt von rechts und wandert zum Stoß hin nach hinten, dann bleibt nur eine Sichel.
-    vec3 sonne = normalize(mix(vec3(0.74, 0.3, 0.12), vec3(0.62, 0.22, -0.75), smoothstep(0.24, STOSS, uU)));
-    gStimmung = smoothstep(0.0, 0.05, uU);
-    gNacht = 0.22;
+    // Das Licht kommt schräg von links oben und etwas von vorn: Auf beiden Erden ist gut die Hälfte der sichtbaren Seite Tag, mit der Grenze schräg im Bild. So sieht man
+    // Luft, Wolken und Meere und daneben Städte und Feuer. Dieselbe Richtung wie bei den Raketen (raketen.ts).
+    vec3 sonne = normalize(vec3(-0.75, 0.45, 0.3));
+    gStimmung = smoothstep(0.0, 0.1, uU);
+    gNacht = 0.3;
     vec3 sonneJetzt = normalize(mix(transpose(gWelt) * uSonne, sonne, gStimmung));
 
     // Im Sog krümmt sich der Blick: Die Sterne hinter dem Punkt werden um ihn herumgezogen.
