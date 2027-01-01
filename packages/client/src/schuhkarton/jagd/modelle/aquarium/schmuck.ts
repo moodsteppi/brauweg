@@ -2,6 +2,8 @@
  * Was auf dem Grund liegt: die Untertasse, die hier untergegangen ist, versunkene Ruinen, eine Schatztruhe, die ab und zu aufgeht, und lauter Dinge, die jemand verloren hat.
  * Nur das Wrack steht in den Regeln im Weg. Alles andere drückt sich an Wände und Scheiben, damit niemand sichtbar hindurchschwimmt.
  */
+import { Matrix4 } from 'three';
+
 import { WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 
 import { amBoden, lage, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
@@ -49,12 +51,12 @@ function ruinen(k: Bastler, fein: boolean): void {
   // Ein Tor aus zwei Säulen dicht an der Ostwand, der Balken hängt schief; daneben ein Stumpf.
   auf(k, 63.45, 60.05, 0.04, () => saeule(3.3, false)); auf(k, 63.45, 62.15, -0.05, () => saeule(3.1, false)); auf(k, 62.3, 63.5, 0.3, () => saeule(1.5, true));
   k.bei(lage(63.45, 3.4, 61.1, R, 0, 0.07), () => { k.quader(2.7, 0.34, 0.56, alt); k.bei(lage(0, 0.17, 0.286), () => { for (const u of [-0.85, 0, 0.85]) { k.blatt(kreis(0.11, 9).map(([a, b]): P2 => [a + u, b]), { farbe: '#4c6a78', linie: 1 }); k.blatt(kreis(0.05, 7).map(([a, b]): P2 => [a + u, b]), { farbe: '#9bffe8', licht: LEUCHTET }, [], 0.006); } }); k.bei(lage(0, 0.17, -0.286, Math.PI), () => { for (const u of [-0.85, 0, 0.85]) { k.blatt(kreis(0.11, 9).map(([a, b]): P2 => [a + u, b]), { farbe: '#4c6a78', linie: 1 }); k.blatt(kreis(0.05, 7).map(([a, b]): P2 => [a + u, b]), { farbe: '#9bffe8', licht: LEUCHTET }, [], 0.006); } }); });
-  // Der Kopf eines Denkmals, zur Hälfte versunken, in der Ecke rechts vorn. Auf ihm sitzt jemand (kleintiere.ts).
-  auf(k, 62.55, 58.55, -0.75, () => {
+  // Der Kopf eines Denkmals, zur Hälfte versunken, in der Ecke rechts vorn.
+  auf(k, 63.05, 58.5, -0.75, () => k.bei(new Matrix4().makeScale(0.78, 0.78, 0.78), () => {
     k.haut([[0.5, -0.1], [0.72, 0.15], [0.78, 0.6], [0.72, 1.05], [0.5, 1.42], [0.2, 1.56], [0.02, 1.58]].map(([q, y]): P3[] => Array.from({ length: n + 3 }, (_, i): P3 => { const a = -(i / (n + 3)) * 2 * Math.PI; return [Math.cos(a) * q! * 0.95, y!, Math.sin(a) * q! * 0.8]; })), alt, 0.2);
     k.bei(lage(0, 0.72, 0.64, 0, 0.0), () => gesicht(k, 1, stoff));
     for (const s of [-1, 1]) k.bei(lage(s * 0.74, 0.75, 0, 0, 0, s * -0.2), () => k.kugel(0.17, 7, stoff, 0.26));
-  }, 0.12, -0.12, 0.1);
+  }), 0.1, -0.12, 0.1);
   // Zwei Trommeln einer umgestürzten Säule und Platten eines Wegs, der ins Nichts führt.
   for (const [x, z, d] of [[60.15, 63.55, 0.3], [61.0, 63.45, -0.2]] as const) auf(k, x, z, d, () => k.bei(lage(0, 0.2, 0, 0, 0, R), () => k.drehkoerper([[0, 0], [0.22, 0], [0.21, 0.62], [0, 0.62]], n, stoff, 0.9)), 0.02);
   for (const [i, [x, z]] of ([[60.6, 61.9], [61.5, 61.5], [62.3, 61.15]] as const).entries()) k.bei(amBoden(x, kieshoehe(x, z) + 0.045, z, i * 0.5), () => { k.blatt([[-0.36, -0.3], [0.34, -0.33], [0.38, 0.28], [0.05, 0.34], [-0.33, 0.3]], { farbe: '#d8cfb8', muster: 'papier', linie: 1.2 }); k.bogen(0, 0, 0.16, '#a79c84', 2, 0, 5, 9); });
