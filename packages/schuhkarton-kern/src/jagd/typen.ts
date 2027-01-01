@@ -22,8 +22,8 @@ export interface Punkt3 { x: number; y: number; z: number }
 /** Achsenparalleles Rechteck. x und z sind die MITTE, b die Breite (x), t die Tiefe (z). */
 export interface Rechteck { x: number; z: number; b: number; t: number }
 
-/** Die vier Zimmer des Alien, seine Garage, sein Bad, der Heizraum daneben und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
-export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'heizraum' | 'wildgarten';
+/** Die vier Zimmer des Alien, seine Garage, sein Bad, der Heizraum daneben, der Raum mit den Terrarien und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
+export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'heizraum' | 'terrarien' | 'wildgarten';
 
 /** Ein fester Körper mit einer Oberseite, auf der man stehen kann: Boden, Wand, Möbel. Von der Seite und von unten hält er auf. */
 export interface Flaeche extends Rechteck {
@@ -121,7 +121,7 @@ export interface Spur extends Punkt {
 // ---------------------------------------------------------------- Durchgänge
 
 /**
- * Womit man hinauskommt: die Katzenklappe, das Küchenfenster, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
+ * Womit man hinauskommt: die Katzenklappe, das Fenster im Flur, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
  * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange. Und das Klo im Bad: Wer den Deckel aufbekommt, springt hinein.
  */
 export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | WildfluchtArt;
@@ -196,8 +196,8 @@ export interface KastenStand extends Riegelstand { zustand: KastenZustand }
 export interface Schluessel { da: number; noetig: number }
 /** `zu`: Davor staut sich der Fluss. `kurbelt`: Jemand dreht gerade. `offen`: Das Wasser schießt hindurch, und davor sinkt der Pegel. */
 export type Dammlage = 'zu' | 'kurbelt' | 'offen';
-/** Der Damm im Wildgarten (damm.ts). `weit`: So weit ist der Schieber oben, 0 bis 1; er bleibt, wo er ist, wenn jemand aufhört. `seit`: Beginn der Lage. */
-export interface Dammstand { lage: Dammlage; seit: number; weit: number }
+/** Der Damm im Wildgarten (damm.ts). `weit`: So weit ist der Schieber oben, 0 bis 1; er bleibt, wo er ist, wenn jemand aufhört. `seit`: Beginn der Lage. `quietschUm`: wann die Kurbel zuletzt quietschte. */
+export interface Dammstand { lage: Dammlage; seit: number; weit: number; quietschUm: number | null }
 
 // ---------------------------------------------------------------- Knackspiele
 
@@ -270,10 +270,10 @@ export interface HakenAufgabe extends Laufend { art: 'haken'; bahn: Stelle[]; or
  */
 export interface GloeckchenAufgabe extends Laufend { art: 'gloeckchen'; ort: Stelle; schwung: Stelle; neigung: Stelle; gehalten: number; stoesse: { schritt: number; stoss: Stelle }[] }
 /**
- * Den Damm aufkurbeln. Der Druck des Wassers steigt und fällt, jede Welle ist anders lang (`wellen`, Sekunden, der Reihe nach und dann von vorn, seit `seit`). Nur wenn er tief
- * steht, lässt sich die Kurbel einen Zahn weiterdrehen, je Welle einmal; zu früh rutscht sie einen zurück. `zuletzt`: In dieser Welle ist schon gedreht.
+ * Den Damm aufkurbeln (knack/kurbeln.ts), in Umdrehungen. `stand`: was das Gerät zuletzt meldete, `geschafft`: was davon zählt. `um`, `tempo` und `vorrat` gelten für den letzten Zug.
+ * `ab`: Anfang vom Anlauf, `null`, solange sie stillsteht. `quietschUm`: wann es zuletzt quietschte, `gehoertUm`: und wann ein Alien es dabei hörte.
  */
-export interface KurbelAufgabe { art: 'kurbeln'; seit: number; wellen: number[]; zaehne: number; anzahl: number; zuletzt: number }
+export interface KurbelAufgabe { art: 'kurbeln'; stand: number; geschafft: number; um: number; vorrat: number; tempo: number; ab: number | null; quietschUm: number | null; gehoertUm: number | null }
 export type Knackaufgabe =
   | KurbelAufgabe
   | SchnittAufgabe | HakenAufgabe | GloeckchenAufgabe
@@ -298,8 +298,8 @@ export type KnackZug = { um: number } & (
   | ({ spiel: 'welle' } & Wellenform)
   /** Kippt er die Kanne gerade? */
   | { spiel: 'giessen'; giesst: boolean }
-  /** Ein Ruck an der Kurbel. */
-  | { spiel: 'kurbeln' }
+  /** So viele Umdrehungen sind es bisher, auch das immer der ganze Stand. */
+  | { spiel: 'kurbeln'; stand: number }
   | KnackZugMehr
   /** Das Stück Weg des Glasschneiders seit dem letzten Zug. */
   | { spiel: 'schnitt'; punkte: number[] }
@@ -368,6 +368,8 @@ export type MenschZustand =
   | 'schwimmt'
   // An der Liane neben der Wanne: auf einem federnden Blatt, und in der Luft zum nächsten (blattsprung.ts).
   | 'federt' | 'schnellt'
+  // Im Lasernetz: duckt sich vor der nächsten Ebene, huscht hindurch, zuckt am Faden (lasernetz.ts).
+  | 'duckt' | 'huscht' | 'zuckt'
   // Schreiben Regelteile. Wer dabei losläuft oder springt, bricht ab: Die Bewegung setzt den Zustand dann zurück.
   | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
@@ -477,6 +479,8 @@ export interface Lauffigur extends Punkt3 {
   luftweg: Luftweg | null;
   /** Auf den Blättern der Liane (blattsprung.ts). */
   blatt: Blattsprung | null;
+  /** Zwischen den Ebenen des Lasernetzes (lasernetz.ts). */
+  netz: Netzgang | null;
   /** Eben aus der Hand geschleudert und noch nirgends aufgekommen: Nur dann bleibt er an einer Wand kleben. */
   wurf: boolean;
   /** Hier hängt er an der Wand, kippt herunter und liegt danach davor, bis er wieder steht (wandkleben.ts). */
@@ -490,6 +494,28 @@ export interface Lauffigur extends Punkt3 {
    * bleibt sie stehen, statt vom Brett zu laufen. null: losgelassen oder umgelenkt.
    */
   haelt: { nr: number; winkel: number } | null;
+}
+
+/** `streift`: danebengedrückt, der Laser erwischt ihn. `zurueck`: zweimal hintereinander, es wirft ihn eine Ebene zurück. */
+export type Netzwas = 'huscht' | 'streift' | 'zurueck';
+/** Wo im Lasernetz jemand ist. Alle Zeiten in Sekunden. */
+export interface Netzgang {
+  /** Auf diesem Platz steht er oder von ihm kommt er; 0 ist der auf der Seite des Bads. */
+  platz: number;
+  /** Dorthin will er: 1 vom Bad weg, -1 zum Bad hin. */
+  hin: 1 | -1;
+  /** `steht`: wartet auf die Lücke. `huscht`: hindurch. `zuckt`: am Faden. `zurueck`: wird eine Ebene zurückgeworfen. */
+  lage: 'steht' | 'huscht' | 'zuckt' | 'zurueck';
+  /** Seit wann, und bei allem außer `steht`, wie lange es dauert. */
+  seit: number;
+  dauer: number;
+  /** Danach geht es ohne Halt gleich durch die nächste. */
+  weiter: boolean;
+  /** So viele Treffer hintereinander; so oft ging es im Ganzen und so oft hintereinander daneben, und ob zuletzt zu spät statt zu früh. */
+  folge: number;
+  patzer: number;
+  daneben: number;
+  spaet: boolean;
 }
 
 /** `hopst`: aus der Ruhe Schwung geholt. `landet`: mit den Füßen im Blatt. */
@@ -1055,6 +1081,8 @@ export type EreignisInhalt =
   | ({ art: 'platsch'; mensch: MenschId; laut: boolean; hinein: boolean } & Punkt3)
   /** Auf den Blättern der Liane. `schnellt`: getroffen, das `folge`-te Mal hintereinander, `genau`: so gut, dass es eines überspringt. `daneben` klatscht laut, `rutscht`: zweimal daneben. */
   | ({ art: 'blatt'; was: Blattwas; mensch: MenschId; nr: number; folge: number; genau: boolean } & Punkt3)
+  /** Im Lasernetz, `nr`: an welcher Ebene, `hin`: in welche Richtung. `huscht`: getroffen, das `folge`-te Mal hintereinander, `genau`: so gut, dass es gleich durch zwei geht. Die anderen beiden zischen laut. */
+  | ({ art: 'netz'; was: Netzwas; mensch: MenschId; nr: number; hin: 1 | -1; folge: number; genau: boolean } & Punkt3)
   /** Der Knopf für das Dach der Garage ist gedrückt; `auf`: Es geht jetzt auf. `mensch`: null, wenn es ein Alien war. */
   | ({ art: 'dach'; auf: boolean; mensch: MenschId | null } & Punkt3)
   /** In Tropfstadt (stadtleben.ts): Die Käfer tuscheln, dass dieser Gast gehen soll, sie läuten seinetwegen die Glocke, oder er hat dort etwas gefunden oder getauscht. */
@@ -1131,6 +1159,8 @@ export interface MenschSicht extends Punkt3 {
   tanzt?: number;
   /** Nur auf den Blättern der Liane: welches, und was es gerade mit ihm macht. Wie tief es hängt, sieht man an seinen Füßen. */
   blatt?: Pick<Blattsprung, 'nr' | 'lage' | 'dauer'>;
+  /** Nur im Lasernetz. */
+  netz?: Pick<Netzgang, 'platz' | 'hin' | 'lage' | 'dauer' | 'folge'>;
   /** Nur, solange er reitet: Daraus folgt auch, wie sie unter ihm liegt. */
   ritt?: Pick<Ritt, 'lage' | 'nx' | 'nz' | 'ausgang' | 'nach'> & { rest: number; dauer: number };
   /** Nur, solange er an einer Wand klebt, herunterkippt oder davor liegt. */

@@ -41,6 +41,8 @@ const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = 
   waschmaschine: 'blech', werkzeugkiste: 'blech', roboter: 'blech', schraubstock: 'blech', motor: 'blech', gewitterglas: 'stein', reifen: 'pappe', pilotensitz: 'stoff',
   blumentopf: 'stein', giesskanne: 'blech', fensterbank: 'stein',
   riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
+  // Auf den Becken der Terrarien steht man auf Glas; das klingt hart.
+  becken: 'stein', aquarium: 'stein', quallenkugel: 'stein',
   buecherwand: 'pappe', buecherstapel: 'pappe', brueckenbuch: 'pappe', kistenwand: 'pappe', geraetewand: 'blech', bettsaum: 'stoff',
 };
 const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein', dickhecke: 'gras', heckendach: 'gras', kiesel: 'stein', huetchen: 'pappe', ast: 'holz', schanze: 'holz' };
@@ -103,6 +105,8 @@ function amBoden(o: Punkt3, nass: boolean): Untergrund {
   switch (raumBei(o.x, o.z)) {
     case 'schlafzimmer': return 'teppich';
     case 'kueche': case 'garage': return 'stein';
+    // Bei den Becken ist gefliest, sonst stünde das Wasser im Holz.
+    case 'terrarien': return 'stein';
     // Mit dem Spinnentunnel und seiner Luke: Ziegel und Estrich.
     case 'heizraum': return 'stein';
     case 'wildgarten': return imWasser(o.x, o.z) ? 'wasser' : imBaum(o) ? 'stein' : 'gras';

@@ -9,9 +9,11 @@
 import { Matrix4, type Bone } from 'three';
 
 import { FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BRETTER, DECKENRING, FLUGBRETT, FLUGGRENZE, FLUGZEUGPLATZ, KAEFIG, KANONENPLATZ, SEILENDE, STEIGROHR, zielstelle } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import {
+  BRETTER_MASS as BRETTER, DECKENRING_MASS as DECKENRING, FLUGBRETT_MASS as FLUGBRETT, FLUGGRENZE, FLUGZEUGPLATZ_MASS as FLUGZEUGPLATZ, KAEFIG_MASS as KAEFIG, KANONENPLATZ_MASS as KANONENPLATZ, SEILENDE, STEIGROHR_MASS as STEIGROHR, zielstelle,
+} from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { flugzeugDa } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
-import { GARAGE, GRUND } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE_MASS as GARAGE, ortImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { DurchgangSicht, Fliegerstand, Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { BRETT } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
@@ -169,7 +171,7 @@ export class Fliegerecke {
     for (const [i, b] of this.fluegel.entries()) b.matrix.copy(hoehe).multiply(lage(VORN + 0.04, 0, KAEFIG.z + (i ? SEITE : -SEITE), i ? -w : w));
 
     // Offen folgt das Rohr dem Fadenkreuz; hinter Gittern ruht es.
-    const auf = zielstelle(this.kreuz ?? { x: 0, z: 0 }, this.kreuz?.gummi === true), zx = auf.x - ACHSE.x, zz = auf.z - ACHSE.z, zy = auf.y - ACHSE.y;
+    const auf = ortImPlan(zielstelle(this.kreuz ?? { x: 0, z: 0 }, this.kreuz?.gummi === true)), zx = auf.x - ACHSE.x, zz = auf.z - ACHSE.z, zy = auf.y - ACHSE.y;
     const steil = mische(RUHT, Math.atan2(zy, Math.hypot(zx, zz)), u), gier = Math.atan2(zx, zz), t = this.stoss, r = t < RUECKSTOSS ? Math.exp(-t * 9) * (1 - t / RUECKSTOSS) : 0, wackelt = r > 0 ? 0.05 * r * Math.sin(t * 60) * ruhig : 0;
     this.kanone.matrix.copy(lage(ACHSE.x, ACHSE.y * flach + (1 - flach) * 0.2, ACHSE.z, gier, -steil - wackelt)).multiply(lage(0, 0, -0.55 * r)).multiply(new Matrix4().makeScale(flach, flach, flach));
     this.geladen0.copy(this.kanone.matrix).multiply(lage(0, 0, HAKENSITZ));
@@ -193,12 +195,12 @@ export class Fliegerecke {
 
 /** Wie ein Brett gerade hängt: Es knarrt, zittert und kippt um die Kante an der Wand. */
 export function brettlage(nr: number, s: Pick<Fliegerstand, 'bretter'> | null, zeit: number, ruhig = false): Matrix4 {
-  const b = BRETTER[nr]!, { knarrt, kippt } = s?.bretter[nr] ?? { knarrt: null, kippt: null }, x = b.x - (b.weg * b.b) / 2, y = b.y - b.dicke / 2;
+  const b = BRETTER[nr]!, { knarrt, kippt } = s?.bretter[nr] ?? { knarrt: null, kippt: null }, x = b.x - (b.weg.x * b.b) / 2, y = b.y - b.dicke / 2;
   let w = 0;
   if (kippt !== null) { const t = zeit - kippt, hin = klemme(t / KIPP.hin), her = klemme((t - BRETT.schief) / KIPP.zurueck); w = KIPP.weit * (hin * hin + 0.12 * Math.sin(Math.min(1, t) * 9) * Math.exp(-t * 3) * (ruhig ? 0 : 1)) * (1 - her * her * (3 - 2 * her)); }
   else if (knarrt !== null) { const u = klemme((zeit - knarrt) / BRETT.knarrt); w = 0.05 * u + (ruhig ? 0 : (0.008 + 0.022 * u) * Math.sin(zeit * 21) * (0.5 + 0.5 * Math.sin(zeit * 3.3))); }
   // Nach unten kippt die freie Kante: bei +x um −z, bei −x um +z.
-  return lage(x, y, b.z, 0, 0, -b.weg * w).multiply(lage(-x, -y, -b.z));
+  return lage(x, y, b.z, 0, 0, -b.weg.x * w).multiply(lage(-x, -y, -b.z));
 }
 
 // ---------------------------------------------------------------- Käfig und Kanone
@@ -263,13 +265,13 @@ function baueSeil(k: Bastler): void {
   });
 }
 function baueBrett(k: Bastler, nr: number): void {
-  const b = BRETTER[nr]!, wand = b.x - (b.weg * b.b) / 2, n = nr ? 3 : 5, breit = b.t / n;
-  for (let i = 0; i < n; i++) k.bei(lage(b.x + (i % 2 ? 0.04 : -0.02) * -b.weg, b.y - b.dicke + 0.02, b.z - b.t / 2 + (i + 0.5) * breit), () => k.quader(b.b - 0.06, b.dicke - 0.02, breit - 0.05, { ...DIELE, farbe: ['#c08d57', '#b27f4b', '#c99a66'][i % 3]!, quer: true }));
+  const b = BRETTER[nr]!, wand = b.x - (b.weg.x * b.b) / 2, n = nr ? 3 : 5, breit = b.t / n;
+  for (let i = 0; i < n; i++) k.bei(lage(b.x + (i % 2 ? 0.04 : -0.02) * -b.weg.x, b.y - b.dicke + 0.02, b.z - b.t / 2 + (i + 0.5) * breit), () => k.quader(b.b - 0.06, b.dicke - 0.02, breit - 0.05, { ...DIELE, farbe: ['#c08d57', '#b27f4b', '#c99a66'][i % 3]!, quer: true }));
   for (const s of [-1, 1]) {
     const z = b.z + s * (b.t / 2 - 0.55);
     k.bei(lage(b.x, b.y - b.dicke - 0.14, z), () => k.quader(b.b - 0.1, 0.16, 0.2, { ...HOLZ, farbe: '#8d6a3f', linie: 1.3 }));
     // Eine Strebe zur Wand hinunter.
-    k.schlauch([[wand, b.y - 1.7, z], [wand + b.weg * b.b * 0.62, b.y - b.dicke - 0.06, z]], 0.09, 5, STAHL);
+    k.schlauch([[wand, b.y - 1.7, z], [wand + b.weg.x * b.b * 0.62, b.y - b.dicke - 0.06, z]], 0.09, 5, STAHL);
   }
   if (nr) { k.bei(lage(b.x - b.b / 2 + 0.03, b.y - 0.26, b.z, -R), () => warnstreifen(k, b.t, 0.24)); return; }
   k.bei(lage(b.x + b.b / 2 - 0.03, b.y - 0.26, b.z, R), () => warnstreifen(k, b.t, 0.24));
@@ -329,11 +331,11 @@ function baueSteigrohr(k: Bastler): void {
 
 // ---------------------------------------------------------------- Draußen
 
-/** Wo neben der Garage kein Zaun steht, zeigen kleine Pflöcke mit Wimpeln, wie weit das Grundstück reicht. */
+/** Wo neben und hinter der Garage kein Zaun steht, zeigen kleine Pflöcke mit Wimpeln, wie weit das Grundstück reicht. */
 function pfloecke({ garten: { k, fest } }: Haus): void {
-  const { x0, x1, z1 } = FLUGGRENZE, stellen: (readonly [number, number])[] = [];
-  for (let z = GRUND.z1 + 6; z < z1; z += 7.8) stellen.push([x0, z], [x1, z]);
-  for (let x = x0; x <= x1; x += 7) stellen.push([x, z1]);
+  const { x0, z1, hinten } = FLUGGRENZE, stellen: (readonly [number, number])[] = [];
+  for (let z = hinten.z0 + 1; z < z1; z += 7.8) stellen.push([hinten.x1, z]);
+  for (let x = x0; x <= hinten.x1; x += 7) stellen.push([x, z1]);
   // Der Wildgarten hat seine Hecke.
   const frei = ([x, z]: readonly [number, number]): boolean => x < WILDGARTEN.x0 - 2 || x > WILDGARTEN.x1 + 2 || z > WILDGARTEN.z1 + 2;
   k.an(fest, () => { for (const [i, [x, z]] of stellen.entries()) if (frei([x, z])) k.bei(lage(x, 0, z, i * 2.1, 0, (i % 3 - 1) * 0.06), () => k.stueck(() => {

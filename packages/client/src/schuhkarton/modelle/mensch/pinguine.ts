@@ -72,7 +72,8 @@ const TINTE = '#2d2a32', WEISS = '#fbf7ec', GOLD = '#f5bb35';
 const HOCH = new Vector3(0, 1, 0), VORN = new Vector3(0, 0, 1), QUER = new Vector3(1, 0, 0);
 /** Der Schnabel im Raum des Kopfes: so hoch setzt er an. */
 export const SCHNABELHOEHE = -0.2;
-const SEITEN = [1, -1] as const;
+// Ausgeführt ist, womit werkzeug/kulisse/lobbykleider.ts die drei Lobby-Figuren anzieht, die es nur auf der Startseite gibt.
+export const SEITEN = [1, -1] as const;
 
 /** So dick ist eine Flosse an der Stelle `t` ihrer Länge. */
 export const flossenradius = (bau: Koerperbau, t: number): number => bau.armDicke * (0.72 + 0.4 * Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.05)));
@@ -87,7 +88,7 @@ const q1 = new Quaternion(), q2 = new Quaternion();
 // ---------------------------------------------------------------- Flächen, auf die man etwas aufträgt
 
 /** Die Kopfkugel um eine Richtung herum, `ab` Kopfradien weit. Die Wege darauf sind Bogenmaß. */
-function amKopf(w: Werkbank, x: number, y: number, z: number, ab: number): Flaeche {
+export function amKopf(w: Werkbank, x: number, y: number, z: number, ab: number): Flaeche {
   const d = new Vector3(x, y, z).normalize(), t1 = new Vector3().crossVectors(HOCH, d).normalize(), t2 = new Vector3().crossVectors(d, t1), r = new Vector3(...w.bau.kopf);
   return {
     ort: (a, b) => { const weit = Math.hypot(a, b), s = weit < 1e-6 ? 1 : Math.sin(weit) / weit; return new Vector3().addScaledVector(d, Math.cos(weit)).addScaledVector(t1, a * s).addScaledVector(t2, b * s).multiply(r).multiplyScalar(ab); },
@@ -95,12 +96,12 @@ function amKopf(w: Werkbank, x: number, y: number, z: number, ab: number): Flaec
   };
 }
 /** Der Rumpf um eine Stelle herum. Die Wege darauf sind Meter. */
-const amRumpf = (w: Werkbank, t0: number, winkel: number, ab: number): Flaeche => ({
+export const amRumpf = (w: Werkbank, t0: number, winkel: number, ab: number): Flaeche => ({
   ort: (a, b) => { const t = t0 + b / w.bau.rumpf; return w.rumpfpunkt(t, winkel + a / w.rumpfradius(t), ab); },
   gewicht: (_a, b) => w.rumpfgewicht(t0 + b / w.bau.rumpf),
 });
 /** Eine Flosse: `a` läuft im Bogenmaß um sie herum, `b` ihre Länge entlang; über 1 hinaus um die runde Spitze. */
-const anFlosse = (w: Werkbank, s: Seite, ab = 0.003): Flaeche => ({
+export const anFlosse = (w: Werkbank, s: Seite, ab = 0.003): Flaeche => ({
   ort: (a, b) => {
     const t = Math.min(1, b), kappe = Math.max(0, b - 1) * 4, r = flossenradius(w.bau, t);
     return new Vector3(Math.cos(a) * (r * Math.cos(kappe) + ab), t * w.bau.arm + Math.sin(kappe) * r * 1.3, Math.sin(a) * (r * FLOSSENTIEFE * Math.cos(kappe) + ab));
@@ -109,10 +110,10 @@ const anFlosse = (w: Werkbank, s: Seite, ab = 0.003): Flaeche => ({
 });
 
 /** Runder Fleck; `rand` sagt je Richtung, wie weit er reicht. */
-const fleck = (w: Werkbank, f: Flaeche, farbe: string, rand: (winkel: number) => number, netz: readonly [number, number] = [1, 10]): void =>
+export const fleck = (w: Werkbank, f: Flaeche, farbe: string, rand: (winkel: number) => number, netz: readonly [number, number] = [1, 10]): void =>
   w.netz.auftrag(f, netz, (u, v) => { const a = v * Math.PI * 2, r = u * rand(a); return [Math.cos(a) * r, Math.sin(a) * r]; }, () => farbe);
 /** Rechteck um die Mitte der Fläche. */
-const tafel = (w: Werkbank, f: Flaeche, breit: number, hoch: number, farbe: string | ((zeile: number, spalte: number) => string | null), netz: readonly [number, number] = [1, 1]): void =>
+export const tafel = (w: Werkbank, f: Flaeche, breit: number, hoch: number, farbe: string | ((zeile: number, spalte: number) => string | null), netz: readonly [number, number] = [1, 1]): void =>
   w.netz.auftrag(f, netz, (u, v) => [(v - 0.5) * breit, (u - 0.5) * hoch], typeof farbe === 'string' ? () => farbe : farbe);
 /** Beidseitig gleiche Form: je Zeile Höhe und halbe Breite. */
 const wappen = (w: Werkbank, f: Flaeche, farbe: string, zeilen: readonly (readonly [hoch: number, halb: number])[], mal = 1, spalten = 2): void =>
@@ -121,20 +122,20 @@ const wappen = (w: Werkbank, f: Flaeche, farbe: string, zeilen: readonly (readon
 // ---------------------------------------------------------------- Teile, die mehrere tragen
 
 /** Dunkle Haube mit herzförmigem Gesicht. `keil`: wie tief und wie breit sie über der Stirn spitz zuläuft. */
-function haube(w: Werkbank, farbe: string, keil: readonly [tief: number, breit: number] = [0.36, 0.3], netz: readonly [number, number] = w.fein ? [6, 24] : [5, 18], dick = 0.05): void {
+export function haube(w: Werkbank, farbe: string, keil: readonly [tief: number, breit: number] = [0.36, 0.3], netz: readonly [number, number] = w.fein ? [6, 24] : [5, 18], dick = 0.05): void {
   // Vom Hinterkopf aus nach vorn gezogen. Über der Stirn (a = 0) läuft sie spitz zu, unter dem Kinn geht das Weiß in den Bauch über.
   w.netz.schale(w.kopf, farbe, w.bau.kopf, new Vector3(0, 0.25, -1), (a) => 2.1 - 0.12 * Math.cos(a) + 0.14 * Math.cos(2 * a) + keil[0] * Math.exp(-((Math.atan2(Math.sin(a), Math.cos(a)) / keil[1]) ** 2)), netz, dick);
 }
 
 /** Oben fest am Kopf, unten beweglich: Der Unterschnabel ist der Mund. */
-function schnabel(w: Werkbank, lang: number, unten = '#d9701a'): void {
+export function schnabel(w: Werkbank, lang: number, unten = '#d9701a'): void {
   const { netz: n, bau } = w, [, ky, kz] = bau.kopf, y = SCHNABELHOEHE * ky, z = Math.sqrt(1 - SCHNABELHOEHE ** 2) * kz, l = lang / 2, netz = w.fein ? ([6, 9] as const) : ([5, 8] as const);
   const spitz = (hoch: number) => (p: Vector3): void => { const t = (p.z + l) / (2 * l); p.x *= 1.1 - 0.75 * t * t; p.y = p.y * (1.05 - 0.6 * t) + hoch * t * t; };
   n.kugel(w.kopf, bau.farben.hautDunkel, [0, y + 0.008, z + l * 0.55], [0.056, 0.03, l], netz, { form: spitz(-0.014) });
   n.kugel(w.mundOffen, unten, [0, -0.01, l * 0.5], [0.046, 0.018, l * 0.86], netz, { form: spitz(0.004) });
 }
 
-const BAUCH = [[-0.21, 0, 0.05], [-0.14, 0, 0.11], [0, 0, 0.155], [0.2, 0, 0.17], [0.42, 0, 0.16], [0.62, 0, 0.13], [0.8, 0, 0.095], [0.95, 0, 0.075]] as const;
+export const BAUCH = [[-0.21, 0, 0.05], [-0.14, 0, 0.11], [0, 0, 0.155], [0.2, 0, 0.17], [0.42, 0, 0.16], [0.62, 0, 0.13], [0.8, 0, 0.095], [0.95, 0, 0.075]] as const;
 
 /** Federn auf dem Scheitel, die bei jedem Schritt wippen. */
 function schopf(w: Werkbank, farbe: string): (s: Schwung) => void {

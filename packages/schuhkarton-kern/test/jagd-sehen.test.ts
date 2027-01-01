@@ -10,7 +10,7 @@ import { IM_KARTON, handUeber as handNach, rundeMitAlien, takte } from './jagd-h
 
 test('das Alien sieht genau, was im Licht um seine Hand ist, aber nicht durch Mauern; die Menschen sehen alles', () => {
   const r = rundeMitAlien(1), f = r.welt.menschen[0]!;
-  const orte: Punkt3[] = [{ x: 18.8, y: 0, z: 31 }, { x: 25, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 43.4, y: 0, z: 27 }, { x: 58, y: 0, z: 21 }, { x: MAUER.x + 1.2, y: 0, z: 19 }];
+  const orte: Punkt3[] = [{ x: 18.8, y: 0, z: 31 }, { x: 25, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 43.4, y: 0, z: 27 }, { x: 57, y: 0, z: 21 }, { x: MAUER.x + 1.2, y: 0, z: 19 }];
   let gesehen = 0;
   for (const wo of orte) for (const hand of [...orte, { x: wo.x + ALIEN.licht - 0.1, z: wo.z }, { x: wo.x + ALIEN.licht + 0.1, z: wo.z }]) {
     versetze(f, wo);

@@ -430,8 +430,11 @@ PARTITUR = {
         t(Q + 'rumpeln', 0, 0), *[t(I + f'impactWood_heavy_{nr(k)}', l, ab, tempo=0.72, eq=tief(1700)) for k, l, ab in ((0, -2, 0), (2, -4, 0.17), (4, -3, 0.31), (1, -7, 0.55))], t(O + 'thunder-1', -4, 0.02, von=0.48, lang=1.5, aus=1.0, eq=(('hs', 250, 0.7, 5), ('lp', 1500, 0.7, 0))),
         t(O + 'ground_slam-2', -5, 0), t(W + 'booms-and-bass/bass-rumble-short', -6, 0.05, aus=0.6), t(O + 'dishes-4', -22, 0.34, aus=0.4)]]),
     # ---------------------------------------------- Menschen
-    'sprung': ('leise', 0.4, None, [[
-        t(W + 'whooshes/whoosh-medium-soft', 0, 0, tempo=(1.45, 1.6, 1.3)[i], lang=0.5, an=0.01, aus=0.1), t(Q + f'wusch_sprung{i}', 1, 0.0, an=0.006), t(R + f'footstep0{(2, 5, 7)[i]}', -13, 0, eq=tief(2500)), t(R + f'cloth{(2, 4, 3)[i]}', -15, 0.0, von=0.03, lang=0.14, tempo=1.2)] for i in range(3)]),
+    # Erst der Tritt: beide Füße stoßen sich kurz nacheinander vom Boden ab, mit Bauch. Dann erst das Zischen. Ohne ihn hing der Sprung in der Luft.
+    'sprung': ('leise', 0.3467, None, [[
+        t(R + f'footstep0{(2, 5, 7)[i]}', 0, 0, tempo=(1.06, 1.0, 1.12)[i], eq=hell(3)), t(R + f'footstep0{(7, 2, 5)[i]}', -4, 0.019, tempo=(1.16, 1.12, 1.2)[i], eq=hell(2)),
+        t(I + f'impactSoft_medium_{nr((1, 3, 4)[i])}', -3, 0, tempo=(1.2, 1.12, 1.28)[i]), t(Q + 'bums_kurz', -6, 0.002, tempo=(1.5, 1.4, 1.62)[i], lang=0.15, aus=0.08),
+        t(W + 'whooshes/whoosh-medium-soft', -5, 0.03, tempo=(1.45, 1.6, 1.3)[i], lang=0.5, an=0.02, aus=0.1), t(Q + f'wusch_sprung{i}', -4, 0.028, an=0.012), t(R + f'cloth{(2, 4, 3)[i]}', -14, 0.02, von=0.03, lang=0.14, tempo=1.2)] for i in range(3)]),
     'aufprall': ('mittel', 0.95, None, [[
         t(Q + 'bums_kurz', 0, tempo=(1, 0.92, 1.05)[i]), t(I + f'impactPunch_heavy_{nr((0, 2, 4)[i])}', -2, eq=hell(3)), t(I + f'impactSoft_heavy_{nr(i)}', -3), t(O + f'ground_slam-{(3, 4, 1)[i]}', -4, lang=0.6, aus=0.3), t(I + f'impactPlank_medium_{nr((0, 3, 4)[i])}', -9, 0.003, eq=hell(5)),
         t(R + f'cloth{(1, 3, 1)[i]}', -11, 0.06, lang=0.4, eq=hell(4)), t(Q + 'grollen', -13, 0.04, lang=0.8, aus=0.5), *reihe([I + f'footstep_concrete_{nr(k)}' for k in range(3)], (0.19, 0.3, 0.46), (-17, -19, -22), tempo=1.3)] for i in range(3)]),
@@ -445,7 +448,7 @@ PARTITUR = {
         t(W + 'foley/foley-fabric-slide', -1, 0, tempo=(0.95, 1.1, 0.85)[i], an=0.03, aus=0.18, eq=tief(2600)), t(R + f'cloth{(3, 2, 1)[i]}', -3, 0.02, von=0.03, lang=0.34, tempo=0.85, an=0.03, aus=0.15, eq=tief(2400)), t(I + f'footstep_carpet_{nr(i)}', -7, 0.2, tempo=0.8, an=0.008, eq=tief(1200))] for i in range(3)]),
     # Pappe: hohl und matt, mit flatternden Wänden. Erst ein Streifen am Rand, dann plumpst jemand auf den Boden (0,12 s) und rutscht nach.
     'karton_rein': ('laut', 0.95, None, [[
-        t(W + 'foley/foley-paper-slide', -6, 0, lang=0.3, tempo=1.2, an=0.005, eq=tief(3500)), t(Q + 'pappe_gross', 0, 0.12), t(O + 'plastic-4', -2, 0.12, von=0.1, lang=0.4, tempo=0.6, aus=0.1, eq=tief(2600)), t(I + 'impactSoft_heavy_001', -6, 0.12), t(O + 'paper-2', -5, 0.13, von=0.2, lang=0.3, tempo=0.7, eq=tief(4000)),
+        t(W + 'foley/foley-paper-slide', -6, 0, von=0.06, lang=0.3, tempo=1.2, an=0.005, eq=tief(3500)), t(Q + 'pappe_gross', 0, 0.12), t(O + 'plastic-4', -2, 0.12, von=0.1, lang=0.4, tempo=0.6, aus=0.1, eq=tief(2600)), t(I + 'impactSoft_heavy_001', -6, 0.12), t(O + 'paper-2', -5, 0.13, von=0.2, lang=0.3, tempo=0.7, eq=tief(4000)),
         t(Q + 'pappe_klein', -5, 0.36), t(O + 'plastic-3', -6, 0.36, von=0.1, lang=0.3, tempo=0.65, aus=0.12, eq=tief(2600)), t(Q + 'pappe_klein', -11, 0.53, tempo=1.15), t(W + 'foley/foley-paper-slide', -12, 0.5, tempo=0.9, aus=0.2, eq=tief(3000))]]),
     'schritt_erde': ('leise', 0.26, None, [[
         t(I + f'footstep_grass_{nr(i + 1)}', -3, tempo=0.72, eq=tief(1300)), t(Q + 'bums_erde', -3, tempo=(1, 0.9, 1.1, 0.95)[i]), t(I + f'impactSoft_medium_{nr(i)}', -4, tempo=0.85, eq=tief(1100)), t(I + f'footstep_snow_{nr(i)}', -12, 0.012, lang=0.2, tempo=0.8, eq=tief(1700))] for i in range(4)]),
@@ -494,7 +497,7 @@ PARTITUR = {
         t(W + 'everyday-props/props-box-open', -4, 0, lang=0.3), t(R + 'metalLatch', -9, 0), t(M + '173', 0, 0.3, lang=0.8, aus=0.3), t(R + 'handleCoins2', -7, 0.34, tempo=1.1),
         *noten('harfe', ((72, 0.62), (76, 0.69), (79, 0.76), (84, 0.83)), 1.0, -5), *noten('trompete', ((72, 0.62), (76, 0.76), (79, 0.9)), 0.13, -5, lang3=0.62), *noten('horn', ((60, 0.9), (64, 0.9)), 0.7, -9), *noten('glocken', ((96, 0.9),), 0.8, -12), t(V + 'Percussion/BellTree_Stroke1_v1_Sum', -20, 0.85, lang=0.9, aus=0.5)]]),
     'schluessel_alle': ('laut', 2.9, 'saal', [[
-        t(M + '173', -3, 0, lang=0.7, aus=0.2), t(R + 'handleCoins2', -9, 0.05), t(R + 'handleCoins', -10, 0.3),
+        t(M + '173', -3, 0, von=0.03, lang=0.7, aus=0.2), t(R + 'handleCoins2', -9, 0.05), t(R + 'handleCoins', -10, 0.3),
         *noten('harfe', ((60, 0.3), (64, 0.37), (67, 0.44), (72, 0.51), (76, 0.58), (79, 0.65)), 1.0, -7), *noten('trompete', ((67, 0.5), (72, 0.64), (76, 0.78)), 0.13, -3), *noten('trompete', ((79, 0.96), (76, 0.96), (72, 0.96)), 1.4, -4), *noten('posaune', ((48, 0.96), (55, 0.96)), 1.4, -6), *noten('horn', ((60, 0.96), (64, 0.96), (67, 0.96)), 1.4, -8),
         t(V + 'Percussion/Timpani/Timpani1_Hit_v3_rr1_Sum', -5, 0.96, lang=1.4, aus=0.8, tempo=1.09), t(V + BECKEN, -10, 0.96, lang=1.7, aus=1.3), *noten('glocken', ((91, 0.96), (96, 1.1)), 1.0, -13), t(V + 'Percussion/BellTree_Stroke2_v1_Sum', -18, 0.9, lang=1.4, aus=0.8)]]),
     # ---------------------------------------------- Pannen und ihr Ende
@@ -562,7 +565,7 @@ PARTITUR = {
         t(Q + 'mrrp', -2, 1.0), t(Q + 'schnurrt', -1, 1.36)]]),
     # Die Hand saust heran, Momo quiekt auf, flattert noch zweimal, und das Türchen fällt zu.
     'kreatur_gefangen': ('laut', 1.6, None, [[
-        t(W + 'whooshes/whoosh-medium-hard', -3, 0, von=0.08, tempo=1.1), t(R + 'cloth2', -4, 0.19, lang=0.3, eq=hell(4)), t(I + 'impactSoft_heavy_001', -3, 0.19), t(Q + 'quieken', -1, 0.22), t(Q + 'fluegel0', -8, 0.36, tempo=1.25), t(Q + 'quieken', -7, 0.66, tempo=0.82),
+        t(W + 'whooshes/whoosh-medium-hard', -3, 0, von=0.1, tempo=1.1), t(R + 'cloth2', -4, 0.19, lang=0.3, eq=hell(4)), t(I + 'impactSoft_heavy_001', -3, 0.19), t(Q + 'quieken', -1, 0.22), t(Q + 'fluegel0', -8, 0.36, tempo=1.25), t(Q + 'quieken', -7, 0.66, tempo=0.82),
         t(I + 'impactMetal_medium_002', -4, 1.02, tempo=0.85, lang=0.4, aus=0.2), t(R + 'metalLatch', -3, 1.04), t(Q + 'bums_kurz', -9, 1.02)]]),
     # ---------------------------------------------- Große Augenblicke, gespielt vom Orchester
     # Der Klang, auf den alle hinspielen: drei Auftakte, ein Aufstieg, Becken, Pauken.

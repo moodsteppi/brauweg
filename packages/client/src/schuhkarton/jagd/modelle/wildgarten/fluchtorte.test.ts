@@ -2,16 +2,15 @@ import { Group, Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { gibtNach, welleBei } from '@brauweg/schuhkarton-kern/jagd/knack/kurbeln';
 import type { DurchgangSicht, KurbelAufgabe, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KNACK } from '@brauweg/schuhkarton-kern/jagd/werte';
-import { DAMM, EICHHORNAST, RIESENBAUM, STEG, WILDFLUCHTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
+import { EICHHORNAST, RIESENBAUM, STEG, WILDFLUCHTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { Stoffsatz } from '../../../modelle/stil-haus';
 import { flackerstellen, fertigeListe, leereListe, sammle } from '../flackersuche';
 import { Wildfluchten, type Dammbild, type Fluchtort } from './fluchtorte';
 import { KOBEL, KOBELTOR } from './kobelmass';
-import { dammbild, Kurbelblick, kurbellage } from './kurbelblick';
+import { dammbild, EIGENE_HAND, Kurbelblick, kurbellage, kurbelmitte } from './kurbelblick';
 import { amUmriss, UMRISS } from './schneise';
 
 const ORTE: Fluchtort[] = ['eichhorn', 'maeher', 'papierboot'];
@@ -19,7 +18,7 @@ const sicht = (art: Fluchtort, mehr: Partial<DurchgangSicht>): DurchgangSicht =>
 const alle = (mehr: Partial<DurchgangSicht>): DurchgangSicht[] => ORTE.map((a) => sicht(a, mehr));
 const bau = (guete: 'hoch' | 'niedrig' = 'niedrig'): Wildfluchten => new Wildfluchten(guete, new Stoffsatz(guete));
 const laeuft = (w: Wildfluchten, sekunden: number): string[] => { const laute: string[] = []; for (let i = 0; i < sekunden * 30; i++) { w.aktualisieren(1 / 30); laute.push(...w.hole().map((l) => l.name)); } return laute; };
-const damm = (weit: number): Dammbild => ({ weit, druck: 0.5, gruen: { von: 0, bis: 0.3 }, leicht: false });
+const damm = (weit: number, quietschUm: number | null = null): Dammbild => ({ weit, kurbel: weit * KNACK.kurbeln.umdrehungen, gedreht: weit * KNACK.kurbeln.umdrehungen, quietschUm });
 
 describe('Die drei Wege aus dem Wildgarten', () => {
   it.each([['zu', { zustand: 'zu', farbe: null }], ['verriegelt', { drin: true, auf: 1 }], ['geflickt', { geflickt: true }], ['offen', { zustand: 'offen' }]] as const)('%s: nichts flackert, und jede Matrix ist eine Zahl', (_n, mehr) => {
@@ -48,10 +47,17 @@ describe('Die drei Wege aus dem Wildgarten', () => {
     w.setze(alle({ drin: true })); expect(new Set(laeuft(w, 9))).toEqual(new Set(['eichhorn_nagt']));
     w.netz.entsorgen();
   });
-  it('jeder Zahn ratscht, ein Rutscher kracht, und offen schießt das Wasser', () => {
+  it('es ratscht im Tempo der Drehung, quietscht einmal je Quietschen, und offen schießt das Wasser', () => {
     const w = bau(); w.setze(alle({ drin: true })); w.setzeDamm(damm(0));
-    const nach = (weit: number): string[] => { w.setzeDamm(damm(weit)); return laeuft(w, 1); };
-    expect([nach(0.25), nach(0.5), nach(0.25), nach(0.5), nach(0.75), nach(1)]).toEqual([['kurbel_ratscht'], ['kurbel_ratscht'], ['kurbel_springt'], ['kurbel_ratscht'], ['kurbel_ratscht'], ['damm_schwall']]);
+    // Eine Sekunde drehen, in jedem Bild ein Stück; zurück kommt, was davon zu hören war.
+    const dreht = (von: number, bis: number): string[] => Array.from({ length: 30 }, (_, i) => { w.setzeDamm(damm(von + ((bis - von) * (i + 1)) / 30)); w.aktualisieren(1 / 30); return w.hole().map((l) => l.name); }).flat();
+    const langsam = dreht(0, 0.1), schnell = dreht(0.1, 0.3);
+    expect(new Set([...langsam, ...schnell])).toEqual(new Set(['kurbel_ratscht'])); expect(schnell.length).toBeGreaterThan(langsam.length * 1.7);
+    expect(dreht(0.3, 0.3), 'steht sie, ist es still').toEqual([]);
+    const quietscht = (um: number): string[] => { w.setzeDamm(damm(0.3, um)); return laeuft(w, 0.5); };
+    // Erst weiß es das Gerät, kurz darauf sagt es auch der Server.
+    expect([quietscht(20), quietscht(20), quietscht(20.1), quietscht(23)]).toEqual([['hahn_quietscht'], [], [], ['hahn_quietscht']]);
+    w.setzeDamm(damm(1, 23)); expect(laeuft(w, 1)).toEqual(['damm_schwall']);
     expect(w.stroemt).toBe(1);
     w.setze(alle({ geflickt: true })); expect(w.stroemt, 'mit Stämmen davor fließt nichts').toBe(0);
     w.netz.entsorgen();
@@ -77,24 +83,18 @@ describe('Die drei Wege aus dem Wildgarten', () => {
 });
 
 describe('Kurbeln am Damm', () => {
-  const a: KurbelAufgabe = { art: 'kurbeln', seit: 10, wellen: [1, 1.4, 1.2], zaehne: 0, anzahl: 4, zuletzt: -1 };
-  const s = (knack: boolean): Sicht => ({ damm: { lage: 'kurbelt', seit: 10, weit: 0.25 }, ich: { knack: knack ? { ziel: { art: 'ausgang', nr: 0 }, aufgabe: a, nr: 0, gesperrtBis: 0 } : null } }) as unknown as Sicht;
-  it('der Zeiger steht genau dann im Grünen, wenn die Kurbel nachgibt', () => {
-    let gruen = 0;
-    for (let t = 10.1; t < 16; t += 0.05) { const b = dammbild(s(true), t); expect(b.druck <= b.gruen.bis).toBe(b.leicht); if (b.leicht) gruen++; }
-    expect(gruen).toBeGreaterThan(10); expect(dammbild(s(true), 11).gruen.bis).toBe(KNACK.kurbeln.leicht);
-    expect(gibtNach(a, 10.5)).toBe(true); expect(welleBei(a, 11.1).nr).toBe(1);
+  const a = { art: 'kurbeln', stand: 0 } as KurbelAufgabe;
+  const s = (knack: boolean): Sicht => ({ damm: { lage: 'kurbelt', seit: 10, weit: 0.25, quietschUm: 12 }, ich: { knack: knack ? { ziel: { art: 'ausgang', nr: 0 }, aufgabe: a, nr: 0, gesperrtBis: 0 } : null } }) as unknown as Sicht;
+  it('wer selbst kurbelt, dem folgt sie sofort; bei allen anderen dreht sie sich mit dem Schieber', () => {
+    Object.assign(EIGENE_HAND, { kurbel: -1.3, gedreht: 1.3, quietschUm: null });
+    expect(dammbild(s(true))).toEqual({ weit: 0.25, kurbel: -1.3, gedreht: 1.3, quietschUm: null });
+    expect(dammbild(s(false))).toEqual({ weit: 0.25, kurbel: 3, gedreht: 3, quietschUm: 12, fern: true });
   });
-  it('wer nur zuschaut, sieht den Schieber, aber nie, wann es leicht geht', () => { for (let t = 10; t < 14; t += 0.1) expect(dammbild(s(false), t)).toMatchObject({ weit: 0.25, leicht: false }); });
-  it.each([['hochkant', 390 / 844], ['quer', 844 / 390]])('%s liegen Welle und Manometer im Bild, über oder neben der Karte', (_n, seiten) => {
-    const l = kurbellage(seiten), halb = Math.tan((l.oeffnung * Math.PI) / 360);
-    for (const y of [1.02, 1.92]) {
-      const dx = DAMM.kurbel.x - l.ort.x, dy = y - l.ort.y, dz = DAMM.kurbel.z - l.ort.z, vor = dx * Math.sin(l.gier) + dz * Math.cos(l.gier), tief = vor * Math.cos(l.neigung) - dy * Math.sin(l.neigung), hoch = vor * Math.sin(l.neigung) + dy * Math.cos(l.neigung), quer = -dx * Math.cos(l.gier) + dz * Math.sin(l.gier);
-      expect(Math.abs(quer / (tief * halb * seiten))).toBeLessThan(0.75);
-      const oben = hoch / (tief * halb);
-      expect(oben).toBeLessThan(0.75); if (seiten < 1) expect(oben, 'über der Karte').toBeGreaterThan(-0.35);
-      if (seiten > 1) expect(quer / (tief * halb * seiten), 'links neben der Karte').toBeLessThan(0.1);
-    }
+  it.each([['hochkant', 390 / 844], ['schmal', 360 / 740], ['quer', 844 / 390]])('%s liegt der Kreis der Kurbel ganz im Bild, über oder links neben der Karte', (_n, seiten) => {
+    const { x, y, r } = kurbelmitte(seiten), quer = r / seiten;
+    expect(r * (seiten < 1 ? 844 : 390), 'groß genug für einen Daumen').toBeGreaterThan(60);
+    expect(x - quer).toBeGreaterThan(0.02); expect(x + quer).toBeLessThan(seiten < 1 ? 0.98 : 0.52);
+    expect(y - r).toBeGreaterThan(0.1); expect(y + r).toBeLessThan(seiten < 1 ? 0.68 : 0.95);
   });
   it('die Kamera fährt hin und wieder zurück, bei weniger Bewegung steht sie sofort dort', () => {
     const spiel = { ort: { x: 18, y: 4, z: 76 }, gier: 0, neigung: 0.3, oeffnung: 55 }, k = new Kurbelblick(), ruhig = new Kurbelblick(true);

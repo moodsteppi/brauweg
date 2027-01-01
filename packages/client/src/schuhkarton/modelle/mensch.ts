@@ -71,7 +71,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0, anfang = 0, wucht = 0;
   /** `seit`: Beim Tanzen sagt die Szene, wie lange schon, denn das Lied fragt dieselbe Uhr. Sonst zählt jede Figur selbst. */
   let t = 0, zeit = 0, seit: number | null = null;
-  let blinktAn = false, licht = 0, lichtIst = 0;
+  let blinktAn = false, licht = 0, lichtIst = 0, stromIst = 0;
 
   const ort = new Vector3(), gier = { ist: 0 };
   let kennt = false, bewegt = Infinity;
@@ -166,6 +166,9 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       quetschung.schritt(gruppe.scale, dt);
       // Beim Tanzen starrt er: Ein Blinzeln nähme der Sache den Witz.
       if (zustand !== 'tanzen') ablage.auge *= blinzeln();
+      // Mal heller, mal dunkler: Das ist Strom und kein Licht.
+      const strom = ablage.strom < 0.02 ? 0 : ablage.strom * (0.72 + 0.28 * Math.sin(t * 64));
+      if (strom !== stromIst) { werkstoffe.strome((stromIst = strom)); lichtIst = -1; }
       gruppe.updateWorldMatrix(true, false);
       koerper.anwenden(ablage, t, dt);
     },

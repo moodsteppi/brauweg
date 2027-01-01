@@ -398,8 +398,13 @@ export const KNACK = {
   /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
   welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
   ...KNACKZAHLEN,
-  /** Am Damm. Der Druck schwingt zwischen 0 und 1, jede Welle ist `welle` Sekunden lang, und bis `leicht` lässt sich drehen: gut ein Drittel davon. Geübt dauert es rund fünf Sekunden. */
-  kurbeln: { zaehne: 4, welle: { von: 0.95, bis: 1.6 }, wellen: 9, leicht: 0.3 },
+  /**
+   * Am Damm, in Umdrehungen und Umdrehungen je Sekunde. Ein Druck auf den Knopf dreht um `tipp`; fünf bis sechs in der Sekunde oder ein flott kreisender Finger brauchen sechs bis
+   * acht Sekunden. Mehr als `hoechstens` zählt nicht, `vorrat` davon darf auf einmal kommen: So viel bringt ein Zug mit, der unterwegs warten musste.
+   * Unter `langsam` quietscht es, frühestens `anlauf` Sekunden nach der ersten Drehung und höchstens alle `pause`; unter `warnt` zittert die Anzeige schon. `glatt`: So schnell (je
+   * Sekunde) vergisst das Tempo, was war.
+   */
+  kurbeln: { umdrehungen: 12, tipp: 0.34, hoechstens: 2.6, vorrat: 0.6, langsam: 0.85, warnt: 1.3, anlauf: 1.2, pause: 2.5, glatt: 1.6 },
   /**
    * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler vier bis sieben Sekunden und verzeiht viel: Die Kreatur zu befreien soll ein Spaß sein und keine Prüfung. Ein Fehler macht Lärm,
    * kostet aber nur ein Stück: Der Schnitt bleibt stehen, der Haken geht an die letzte Ecke zurück, und vom Halten bleibt ein Teil (`bleibt`).
@@ -1078,6 +1083,35 @@ export const BLATT = {
   blick: 1.5, dreht: 9, heran: 12,
   /** So lange ist nach einem Klatscher Ruhe, ehe das Alien denselben noch einmal hört. */
   krachPause: 0.8,
+} as const;
+
+/**
+ * Das Lasernetz im Spinnentunnel (lasernetz.ts). Alle Längen in Metern, alle Zeiten in Sekunden. Wer jedes Mal trifft, ist in rund fünf Sekunden hindurch, so lange wie die Liane hinauf:
+ * je Ebene vier Zehntel, bis die Lücke offen ist, und sechs hindurch.
+ */
+export const NETZ = {
+  /** So viele Ebenen, der erste Platz liegt bei diesem x, und so weit ist es von Platz zu Platz. Davor bleiben das Bad und die Luke zum Heizraum frei. */
+  ebenen: 5, erster: 31.35, abstand: 0.8,
+  /** So lange nach dem Hinstellen ist die Lücke zum ersten Mal am weitesten, danach immer wieder in diesem Takt. */
+  erst: 0.42, takt: 1,
+  /** So weit neben diesem Augenblick sitzt ein Druck noch, und so dicht daran geht es gleich durch zwei. */
+  fenster: { gut: 0.15, genau: 0.045 },
+  /** So bald nach dem Landen zählt noch kein Druck: Er war für die Ebene davor. */
+  pause: 0.12,
+  /** So lange dauert es hindurch; dieser Anteil davon ist am Anfang und am Ende Ausholen und Landen. */
+  hindurch: 0.64, holtAus: 0.14,
+  /** Mit jedem Treffer hintereinander geht alles um so viel schneller, höchstens `folge` Mal. */
+  flotter: 0.06, folge: 4,
+  /** So lange zuckt man am Faden, und so lange wirft es einen zurück, wenn es so oft hintereinander danebenging. */
+  zuckt: 0.5, zurueck: 0.62, daneben: 2,
+  /** So weit muss der Stick längs des Gangs liegen, damit er etwas heißt. */
+  lenkt: 0.3,
+  /** So schnell gleitet man auf seinen Platz und dreht sich dorthin, wohin es geht (je Sekunde). */
+  heran: 14, dreht: 12,
+  /** So lange ist nach einem Zischen Ruhe, ehe das Alien dasselbe noch einmal hört. */
+  krachPause: 0.8,
+  /** So schnell rechnet das Wegenetz damit (m/s). */
+  wegtempo: 0.72,
 } as const;
 
 /** Der große Farbeimer auf dem Brett in der Garage (eimer.ts). Alle Zeiten in Sekunden, `pause` und was davor steht ab dem Druck. */

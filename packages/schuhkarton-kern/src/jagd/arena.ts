@@ -29,7 +29,9 @@
  * danach, wo das Alien sie hingestellt hat, und nach einem Faustschlag gar nicht mehr.
  */
 import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
-import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Oeffnung } from './grund.js';
+import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Bereich, type Oeffnung } from './grund.js';
+import { GARAGE_MASS, kreiswinkelIn, ortImPlan, ortIn, rechteckIn, winkelIn } from './garagenplan.js';
+import { AQUARIUM, FUTTERTISCH, QUALLENKUGEL, TERRARIENRAUM, TERRARIENTUER, WELTBECKEN } from './terrarienraum.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, KESSEL, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
 import { imSchaum } from './wanne.js';
@@ -85,7 +87,7 @@ export function raumBei(x: number, z: number): Raum | null {
   const bereich = bereichBei({ x, z });
   if (bereich === 'garage') return 'garage';
   if (bereich === 'bad') return 'badezimmer';
-  if (bereich === 'heizraum') return 'heizraum';
+  if (bereich === 'heizraum' || bereich === 'terrarien') return bereich;
   if (bereich === 'wildgarten') return 'wildgarten';
   if (x < INNEN.x0 || x > INNEN.x1 || z < INNEN.z0 || z > INNEN.z1) return null;
   return z < MAUER.z ? (x < MAUER.x ? 'schlafzimmer' : 'flur') : x < MAUER.x ? 'wohnzimmer' : 'kueche';
@@ -112,7 +114,7 @@ const vorbeiAnMauern = (a: Punkt, b: Punkt, rand: number): boolean => ((a.x < MA
   const l = schnitt(a, b, achse);
   return l === null || l < 0 || l > (achse === 'x' ? INNEN.z1 : INNEN.x1) || durchTuer(l, achse, rand);
 });
-/** Führt die Strecke von drinnen nach draußen durch diese Gartentür, an beiden Seiten der Wand innerhalb des Rahmens? Genauso aus der Küche durch das Tor in die Garage. */
+/** Führt die Strecke von drinnen nach draußen durch diese Gartentür, an beiden Seiten der Wand innerhalb des Rahmens? Genauso aus der Küche durch das Tor in die Garage und durch die Tür zu den Terrarien. */
 const durchGartentuer = (t: Oeffnung & { seite: -1 | 1 }, drin: Punkt, aussen: Punkt, rand: number, dicke: number = AUSSENWAND): boolean => {
   const [qa, qb, la, lb] = t.achse === 'x' ? [drin.x, aussen.x, drin.z, aussen.z] : [drin.z, aussen.z, drin.x, aussen.x];
   return (qb - t.bei) * t.seite >= 0 && [t.bei, t.bei + t.seite * dicke].every((bei) => {
@@ -134,33 +136,37 @@ export function trifft(a: Punkt, b: Punkt, r: { x0: number; x1: number; z0: numb
 }
 /** Das Bad von außen, vom Wildgarten aus gesehen. Der Rest vom Haus gehört dazu: Dahinter ist niemand mehr, den er sähe. Ein Haar kleiner als die Wand, damit auch der sieht, der im Fenster hängt. */
 const BADKLOTZ = { x0: BADECKE.x + 0.01, x1: INNEN.x1, z0: INNEN.z0, z1: KIPPFENSTER.innen } as const;
-/** Von der Küche zur Garage: Dort ist die Wand so dick wie eine Mauer. Zum Bad genauso. */
-const TORDICKE = GARAGE.z0 - INNEN.z1;
-/** In der Garage steht nichts im Weg. Nur wer in der Mauer zur Küche steckt, ist allein im Tor zu sehen, nicht im Loch hinter dem Schrank. Im Bad genauso: in der Tür, nicht im Mauseloch. */
-function inGarageFrei(a: Punkt, b: Punkt, rand: number, tor: { von: number; bis: number } = GARAGENTOR): boolean {
-  const imTor = (p: Punkt): boolean => p.x > tor.von + rand && p.x < tor.bis - rand, [vorn, hinten] = a.z < b.z ? [a, b] : [b, a];
-  if (vorn.z >= GARAGE.z0) return true;
-  return imTor(vorn) && (hinten.z < GARAGE.z0 ? imTor(hinten) : imTor({ x: vorn.x + ((hinten.x - vorn.x) * (GARAGE.z0 - vorn.z)) / (hinten.z - vorn.z), z: GARAGE.z0 }));
+/** Von der Küche zur Garage: Dort ist die Wand so dick wie eine Mauer. Zum Bad und zu den Terrarien genauso. */
+const TORDICKE = GARAGE.x0 - INNEN.x1;
+/** In diesen Räumen steht nichts im Weg. Nur wer in der Mauer davor steckt, ist allein in der Tür zu sehen, nicht im Loch hinter dem Schrank und nicht im Mauseloch. */
+function imRaumFrei(a: Punkt, b: Punkt, rand: number, tor: Oeffnung): boolean {
+  // `tief`: so weit in den Raum hinein. `l` zählt längs der Wand.
+  const ort = (p: Punkt): { tief: number; l: number } => (tor.achse === 'x' ? { tief: p.x - tor.bei, l: p.z } : { tief: p.z - tor.bei, l: p.x });
+  const imTor = (l: number): boolean => l > tor.von + rand && l < tor.bis - rand, [vorn, hinten] = [ort(a), ort(b)].sort((p, q) => p.tief - q.tief) as [{ tief: number; l: number }, { tief: number; l: number }];
+  if (vorn.tief >= TORDICKE) return true;
+  return imTor(vorn.l) && imTor(hinten.tief < TORDICKE ? hinten.l : vorn.l + ((hinten.l - vorn.l) * (TORDICKE - vorn.tief)) / (hinten.tief - vorn.tief));
 }
 /** Die Ecke, die der Heizraum mit dem Tunnel dem Bad wegnimmt. Ein Haar kleiner, damit auch der sieht, der genau an der Wand steht. */
-const HEIZKLOTZ = { x0: VERBINDUNG.x0 + 0.01, x1: GARAGE.x0, z0: BAD.z0, z1: VERBINDUNG.z1 + AUSSENWAND - 0.01 } as const;
+const HEIZKLOTZ = { x0: VERBINDUNG.x0 + 0.01, x1: TERRARIENRAUM.x0, z0: BAD.z0, z1: VERBINDUNG.z1 + AUSSENWAND - 0.01 } as const;
 /** Die Tür, durch die das Alien aus dem Haus in diese Räume kommt. */
-const ZUTUER = { garage: GARAGENTOR, bad: BADTUER, heizraum: HEIZTUER } as const;
+const ZUTUER = { garage: GARAGENTOR, bad: BADTUER, heizraum: HEIZTUER, terrarien: TERRARIENTUER } as const;
+const hatZutuer = (b: Bereich): b is keyof typeof ZUTUER => b in ZUTUER;
 /**
  * Steht keine Mauer dazwischen? Durch eine Tür hindurch sieht das Alien, durch ein Mauseloch nicht, in den Garten nur durch die drei
- * Gartentüren, in Garage, Bad und Heizraum nur durch ihre Tür und von einem davon in den anderen gar nicht: Der Spinnentunnel ist zu klein. In den Wildgarten sieht niemand von außen, und darin verstellt nur das Bad die Sicht. `rand`: so weit muss es vom Türrahmen wegbleiben.
+ * Gartentüren, in Garage, Bad, Heizraum und zu den Terrarien nur durch deren Tür und von einem davon in den anderen gar nicht: Der Spinnentunnel ist zu klein. In den Wildgarten sieht niemand von außen, und darin verstellt nur das Bad die Sicht. `rand`: so weit muss es vom Türrahmen wegbleiben.
  */
 export function freieSicht(a: Punkt, b: Punkt, rand = 0): boolean {
   const ba = bereichBei(a), bb = bereichBei(b);
   if (ba === 'wildgarten' || bb === 'wildgarten') return ba === bb && !trifft(a, b, BADKLOTZ);
-  const raum = ba === 'garage' || ba === 'bad' || ba === 'heizraum' ? ba : bb === 'garage' || bb === 'bad' || bb === 'heizraum' ? bb : null;
+  const raum = hatZutuer(ba) ? ba : hatZutuer(bb) ? bb : null;
   if (raum !== null) {
-    const [vorn, hinten] = a.z < b.z ? [a, b] : [b, a], tor = ZUTUER[raum];
+    const tor = ZUTUER[raum];
     if (raum === 'bad' && trifft(a, b, HEIZKLOTZ)) return false;
     // Wer im Tunnel steckt, sieht nur den, der auch darin steckt.
     if (raum === 'heizraum' && imSpinnentunnel(a) !== imSpinnentunnel(b)) return false;
-    if (ba === bb) return inVerbindung(a) || inVerbindung(b) || inGarageFrei(vorn, hinten, rand, tor);
+    if (ba === bb) return inVerbindung(a) || inVerbindung(b) || imRaumFrei(a, b, rand, tor);
     // Aus dem Garten sieht niemand hinein, und aus einem dieser Räume niemand in den anderen.
+    const [vorn, hinten] = ba === 'haus' ? [a, b] : [b, a];
     return (ba === 'haus' || bb === 'haus') && durchGartentuer(tor, vorn, hinten, rand, TORDICKE) && vorbeiAnMauern(vorn, hinten, rand);
   }
   const da = ba === 'haus', db = bb === 'haus';
@@ -177,14 +183,16 @@ export const unterkante = (f: Flaeche): number => f.y - f.dicke;
 /** Dielen und Wiese liegen gleich hoch. */
 export const BODEN: Flaeche = { id: 'boden', y: 0, dicke: 0.1, ...von(GRUND.x0, GRUND.x1, GRUND.z0, GRUND.z1) };
 /** Estrich, genauso hoch. */
-export const GARAGENBODEN: Flaeche = { id: 'garagenboden', y: 0, dicke: 0.1, ...von(GARAGE.x0, GARAGE.x1, GRUND.z1, GARAGE.z1) };
+export const GARAGENBODEN: Flaeche = { id: 'garagenboden', y: 0, dicke: 0.1, ...von(GARAGE.x0, GARAGE.x1, GARAGE.z0, GARAGE.z1) };
+/** Und der bei den Terrarien, von der Türschwelle an. */
+export const TERRARIENBODEN: Flaeche = { id: 'terrarienboden', y: 0, dicke: 0.1, ...von(TERRARIENRAUM.x0, TERRARIENRAUM.x1, GRUND.z1, TERRARIENRAUM.z1) };
 
 /** Das Mosaik im Bad, auch genauso hoch. */
 export const BADBODEN: Flaeche = { id: 'badboden', y: 0, dicke: 0.1, ...von(BAD.x0, BAD.x1, GRUND.z1, BAD.z1) };
 /** Und der im Heizraum und im Spinnentunnel, soweit er über das Bad hinausreicht. Dass der Tunnel im Bild bergab führt, wissen die Regeln nicht. */
 export const GANGBODEN: Flaeche = { id: 'gangboden', y: 0, dicke: 0.1, ...von(BAD.x1, VERBINDUNG.x1, GRUND.z1, VERBINDUNG.z1) };
 /** Nichts davon ist im Weg: Darauf steht man. */
-export const BOEDEN: ReadonlySet<Flaeche> = new Set([BODEN, GARAGENBODEN, BADBODEN, ...WILDBOEDEN, GANGBODEN]);
+export const BOEDEN: ReadonlySet<Flaeche> = new Set([BODEN, GARAGENBODEN, BADBODEN, ...WILDBOEDEN, GANGBODEN, TERRARIENBODEN]);
 
 /** Die Stücke einer Wand zwischen ihren Öffnungen, längs gemessen. */
 function stuecke(a: number, b: number, offen: readonly (readonly [number, number])[], laenge = Infinity): [number, number][] {
@@ -234,7 +242,7 @@ export type MoebelArt = 'schrankwand' | 'waesche' | 'schuhkartons' | 'pappwand' 
   | 'korken' | 'knopfturm' | 'schachtelstapel' | 'papprolle'
   | 'vorratsschrank' | 'waschmaschine' | 'glasregal' | 'werkzeugkiste' | 'roboter' | 'gewitterglas' | 'reifen' | 'werkbankbein' | 'schraubstock' | 'pilotensitz' | 'motor'
   | 'blumentopf' | 'giesskanne' | Bettart
-  | 'terrarium';
+  | 'terrarium' | 'aquarium' | 'becken' | 'quallenkugel';
 export interface Moebel extends Flaeche { art: MoebelArt }
 /**
  * Eine Regel für jedes neue Möbel: entweder dicht an der Wand oder so weit davon weg, dass eine Figur dazwischenpasst, sonst fällt jemand in den Spalt.
@@ -242,7 +250,7 @@ export interface Moebel extends Flaeche { art: MoebelArt }
  * die Hand 1,5 m, sonst käme sie nicht in den Spalt und niemand mehr an den heran, der darin steht.
  */
 const GRIFFIG: ReadonlySet<MoebelArt> = new Set([
-  'riesensofa', 'armlehne', 'sofalehne', 'fernsehbank', 'riesenbett', 'kopfende', 'nachttisch', 'kommode', 'schuhregal', 'riesenzeile', 'saeule', 'stuhlbein', 'vorratsschrank',
+  'riesensofa', 'armlehne', 'sofalehne', 'fernsehbank', 'riesenbett', 'kopfende', 'nachttisch', 'kommode', 'schuhregal', 'riesenzeile', 'saeule', 'stuhlbein', 'vorratsschrank', 'becken', 'aquarium',
 ]);
 /** `unten`: So hoch steht es, etwa auf dem Tisch. */
 const moebel = (art: MoebelArt, x: number, z: number, b: number, t: number, h: number, rund = false, unten = 0): Moebel =>
@@ -287,30 +295,41 @@ const SCHRANKTEILE: readonly Moebel[] = (() => {
     laengs('schuhkartons', 3, 1, 2), laengs('pappwand', 4, 0, 0), quer('pappwand', 1, 4, 4), laengs('schuhkartons', 4, 1, 1), quer('schuhkartons', 2, 4, 4),
   ];
 })();
-export interface Hochplatte extends Flaeche { art: 'esstisch' | 'stuhl' | 'couchtisch' | 'tischtuch' | 'rueckenlehne' | 'werkbank' | 'regalbrett' | 'rutschbrett' | 'fensterbank' }
+export interface Hochplatte extends Flaeche { art: 'esstisch' | 'stuhl' | 'couchtisch' | 'tischtuch' | 'rueckenlehne' | 'werkbank' | 'regalbrett' | 'rutschbrett' | 'fensterbank' | 'fensterbrett' | 'futtertisch' }
 const platte = (art: Hochplatte['art'], y: number, dicke: number, r: Rechteck): Hochplatte => ({ id: art, art, y, dicke, ...r, ...(art === 'tischtuch' ? { griffig: KLETTERN.imHaus } : {}) });
 /**
  * Was hoch über dem Boden hängt und worunter man hindurchläuft: Platten von Esstisch, Stuhl und Couchtisch, die Lehne des Stuhls und das Tischtuch, das
  * über dem Stuhl herunterhängt. Vom Sitz kommt man daran auf den Tisch.
  */
-/** Der Schrank in der Küche, hinter dem das Loch zur Garage liegt und auf dem die Rutsche beginnt. Der Gang dahinter ist so breit, dass auch die Hand hineinkommt. */
-export const VORRATSSCHRANK = { x0: 36.4, x1: 41.4, z0: 42.0, z1: 44.4, hoehe: 5.4 } as const;
+/** Der Schrank in der Ecke der Küche, hinter dem das Loch zur Garage liegt und auf dem die Rutsche beginnt. Hinein in den Gang dahinter geht es nur neben der Küchenzeile, und er ist so breit, dass auch die Hand hineinkommt. */
+export const VORRATSSCHRANK = { x0: 64.0, x1: 66.4, z0: 42.0, z1: 45.8, hoehe: 5.4 } as const;
 /**
- * Die Rutsche in der Garage ist eine alte Antriebsspule des Alien, halb zerlegt: Von der Klappe führt ein Blech geradeaus (`x` ist seine Mitte) auf die Spirale,
+ * Die Rutsche in der Garage ist eine alte Antriebsspule des Alien, halb zerlegt: Von der Klappe führt ein Blech geradeaus (`x`, im Haus `z`, ist seine Mitte) auf die Spirale,
  * und auf der geht es um den Kern herum hinunter. `mitte` und `radius`: die Spirale von oben; `runden` viele Male herum, von `oben` bis `unten`. `fuss`: So weit
  * reicht das Gerät.
  */
-export const RUTSCHE = { x: 38.1, b: 1.6, mitte: { x: 40.1, z: 51.9 }, radius: 2, runden: 1.25, oben: 5.9, unten: 0.75, fuss: 2.75 } as const;
+export const RUTSCHE_MASS = { x: 39.4, b: 1.6, mitte: { x: 41.4, z: 51.9 }, radius: 2, runden: 1.25, oben: 5.9, unten: 0.75, fuss: 2.75 } as const;
+export const RUTSCHE = { z: ortIn({ x: RUTSCHE_MASS.x, z: 0 }).z, b: RUTSCHE_MASS.b, mitte: ortIn<Punkt>(RUTSCHE_MASS.mitte), radius: RUTSCHE_MASS.radius, runden: RUTSCHE_MASS.runden, oben: RUTSCHE_MASS.oben, unten: RUTSCHE_MASS.unten, fuss: RUTSCHE_MASS.fuss } as const;
+/** Das Fenster im Flur, hoch über der Kommode: Hier ist seine Mitte. */
+const FENSTER = { z: 12.6 } as const;
+/** Im Bauplan der Garage. Zwischen ihr und der Waschmaschine bleibt der Platz vor dem Abfluss frei. */
+const WERKBANK = { z0: 52.2, z1: 59.0 } as const;
 export const HOCHPLATTEN: readonly Hochplatte[] = [
   platte('esstisch', 6, 0.6, von(45.4, 59.4, 30.2, 41.9)), platte('tischtuch', 6, 3, von(49.4, 53, 41.9, 42.02)),
   platte('stuhl', 3.4, 0.5, von(49, 53.4, 42, 45)), platte('rueckenlehne', 8.8, 5.4, von(49, 53.4, 44.6, 45)),
   platte('couchtisch', 3, 0.5, von(8, 16, 30.8, 35.6)),
   // Vom Vorratsschrank hinüber zur Klappe in der Wand: Hier fängt die Rutsche an.
-  platte('rutschbrett', VORRATSSCHRANK.hoehe, 0.25, von(RUTSCHE.x - 0.9, RUTSCHE.x + 0.9, VORRATSSCHRANK.z1, INNEN.z1)),
-  // Garage: die Werkbank, und an der Wand hinten eine Treppe aus Regalbrettern. Von der Werkzeugkiste darunter zieht man sich von einem zum nächsten hinauf, oben steht manchmal ein Kästchen.
-  platte('werkbank', 3.2, 0.4, von(61.2, GARAGE.x1, 51.6, 59.0)),
-  ...[[39.9, 42.9, 2.9], [43.4, 46.4, 4.2], [46.9, 50.3, 5.4]].map(([a, b, y]) => platte('regalbrett', y!, 0.25, von(a!, b!, GARAGE.z1 - 1.3, GARAGE.z1))),
-  platte('regalbrett', 4.7, 0.25, von(GARAGE.x1 - 1.3, GARAGE.x1, 54.8, 58.4)),
+  platte('rutschbrett', VORRATSSCHRANK.hoehe, 0.25, von(VORRATSSCHRANK.x1, INNEN.x1, RUTSCHE.z - 0.9, RUTSCHE.z + 0.9)),
+  // Über dem Gang hinter der Kommode im Flur: Von ihr tritt man darauf und steht vor dem Fenster.
+  platte('fensterbrett', 5.5, 0.25, von(66.8, INNEN.x1, FENSTER.z - 1.2, FENSTER.z + 1.2)),
+  // Garage (alles im Bauplan gemessen): die Werkbank, und an der Wand hinten eine Treppe aus Regalbrettern. Von der Werkzeugkiste darunter zieht man sich von einem zum nächsten hinauf, oben steht manchmal ein Kästchen.
+  ...[
+    platte('werkbank', 3.2, 0.4, von(61.2, GARAGE_MASS.x1, WERKBANK.z0, WERKBANK.z1)),
+    ...[[39.9, 42.9, 2.9], [43.4, 46.4, 4.2], [46.9, 50.3, 5.4]].map(([a, b, y]) => platte('regalbrett', y!, 0.25, von(a!, b!, GARAGE_MASS.z1 - 1.3, GARAGE_MASS.z1))),
+    platte('regalbrett', 4.7, 0.25, von(GARAGE_MASS.x1 - 1.3, GARAGE_MASS.x1, 54.8, 58.4)),
+  ].map(rechteckIn),
+  // Bei den Terrarien: Hier schneidet das Alien ihr Futter klein.
+  platte('futtertisch', FUTTERTISCH.hoehe, 0.4, von(FUTTERTISCH.x0, FUTTERTISCH.x1, FUTTERTISCH.z0, FUTTERTISCH.z1)),
   // Unter dem Blumenfenster im Wohnzimmer (fensterplatz.ts).
   platte('fensterbank', FENSTERBANK.y, FENSTERBANK.dicke, von(FENSTERBANK.x0, FENSTERBANK.x1, FENSTERBANK.z0, FENSTERBANK.z1)),
 ];
@@ -324,9 +343,13 @@ const beine = (art: MoebelArt, was: Hochplatte['art'], dick: number): Moebel[] =
  * Rand, der Tellerrand hängt noch etwas weiter hinaus. `haube`: Von `von` an wölbt sich das Glas nach innen, bis `bis`; höher als ein Sprung vom obersten
  * Regalbrett. `luke`: Hier geht es von unten hinein, `daneben` steht man danach auf. Was es ist und wie es gebaut ist, steht bei RUMPF.
  */
-export const RAUMSCHIFF = {
+export const RAUMSCHIFF_MASS = {
   x: 49.15, z: 57.4, radius: 4.65, unten: 1.6, boden: 2, rand: { dick: 1, hoehe: 3.4 }, haube: { von: 4.8, bis: 7 }, luke: { x: 47.3, z: 58.1 }, daneben: { x: 48.35, z: 57.7 },
   beine: { weit: 3.85, dick: 0.7, winkel: [Math.PI / 2, (7 / 6) * Math.PI, (11 / 6) * Math.PI] },
+} as const;
+export const RAUMSCHIFF = {
+  ...RAUMSCHIFF_MASS, ...ortIn<Punkt>({ x: RAUMSCHIFF_MASS.x, z: RAUMSCHIFF_MASS.z }), luke: ortIn<Punkt>(RAUMSCHIFF_MASS.luke), daneben: ortIn<Punkt>(RAUMSCHIFF_MASS.daneben),
+  beine: { ...RAUMSCHIFF_MASS.beine, winkel: RAUMSCHIFF_MASS.beine.winkel.map(kreiswinkelIn) },
 } as const;
 /** Der Glaskasten der Kreatur (terrarium.ts). Er steht im großen Terrarium, im Schacht des Felsens hinter der Höhle (biosphaere.ts). */
 export const TERRARIUM = { x: VERSATZ.x + 7.6, y: 0, z: VERSATZ.z + 14.35, b: 4.4, t: 2.3, h: 2.5 } as const;
@@ -334,6 +357,21 @@ export const TERRARIUM = { x: VERSATZ.x + 7.6, y: 0, z: VERSATZ.z + 14.35, b: 4.
 export const TERRARIUMPLATZ = { x: TERRARIUM.x, y: TERRARIUM.y, z: VERSATZ.z + 15.95, winkel: Math.PI } as const;
 /** Und hier sitzt die Kreatur darin, auf ihrem Moos. */
 export const KREATURPLATZ: Punkt3 = { x: TERRARIUM.x + 0.7, y: TERRARIUM.y + 0.3, z: TERRARIUM.z + 0.15 };
+/** Was in der Garage steht, in ihrem Bauplan gemessen. */
+export const GARAGENMOEBEL: readonly Moebel[] = [
+  moebel('glasregal', 46.2, GARAGE_MASS.z0 + 0.8, 6.0, 1.6, 5.5),
+  moebel('waschmaschine', 62.35, GARAGE_MASS.z0 + 1.4, 3.3, 2.8, 3.2),
+  moebel('werkzeugkiste', 37.45, GARAGE_MASS.z1 - 0.7, 2.7, 1.4, 1.5),
+  moebel('roboter', 59.8, GARAGE_MASS.z1 - 1.3, 3.0, 2.6, 3.4),
+  moebel('gewitterglas', 57.4, 56.4, 2.2, 2.2, 3.4, true),
+  moebel('reifen', 54.6, GARAGE_MASS.z1 - 1.35, 2.4, 2.4, 1.3, true),
+  // Die Werkbank steht an der Wand: Nur vorn stehen ihre Beine an den Ecken, dort geht es hinauf. Hinten stützt sie eine Leiste, an der niemand Halt findet.
+  ...[WERKBANK.z0, WERKBANK.z1].map((z) => moebel('saeule', 61.2, z, 1, 1, 3.2)), ...[WERKBANK.z0, WERKBANK.z1].map((z) => moebel('werkbankbein', 63.6, z, 0.8, 1, 3.2)),
+  moebel('schraubstock', 62.4, 53.6, 0.9, 0.9, 0.9, false, 3.2),
+  // Im Raumschiff.
+  moebel('motor', 50.6, 55.3, 1.7, 1.7, 1.5, true, RAUMSCHIFF_MASS.boden),
+  moebel('pilotensitz', 49.2, 59.9, 1.1, 1.1, 0.7, true, RAUMSCHIFF_MASS.boden),
+];
 export const MOEBEL: readonly Moebel[] = [
   // Wohnzimmer
   // Das Sofa: Sitz, zwei Armlehnen, Rückenlehne. Jedes reicht bis zum Boden, sonst hinge beim Hinaufklettern eines im Weg.
@@ -354,14 +392,15 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('buecher', 0.9, 33.0, 1.8, 1.3, 1.0),
   // Küche. Der Kühlschrank steht offen, davor liegt der Schnee.
   moebel('kuehlschrank', 39.4, 27.1, 4.8, 4.0, 9),
-  moebel('riesenzeile', 65.8, 33.3, 4.4, 19.4, 5.5),
-  moebel('topf', 65.7, 39.4, 2.6, 2.6, 1.56, true, 5.5),
-  moebel('kessel', 65.8, 30.6, 2.3, 2.3, 1.7, true, 5.5),
+  // Links von der Zeile geht es zur Garage.
+  moebel('riesenzeile', 65.8, 35.6, 4.4, 10.2, 5.5),
+  moebel('topf', 65.7, 39.3, 2.6, 2.6, 1.56, true, 5.5),
+  moebel('kessel', 65.8, 31.8, 2.3, 2.3, 1.7, true, 5.5),
   ...beine('saeule', 'esstisch', 1.3),
   moebel('schale', 50.4, 36.05, 4.4, 4.4, 2, true, 6),
   ...beine('stuhlbein', 'stuhl', 0.8),
   moebel('streichholz', 56.6, 26.4, 1.6, 0.9, 0.8),
-  moebel('radiergummi', 62.8, 45.65, 1.5, 0.7, 0.6),
+  moebel('radiergummi', 62.2, 45.65, 1.5, 0.7, 0.6),
   moebel('vorratsschrank', (VORRATSSCHRANK.x0 + VORRATSSCHRANK.x1) / 2, (VORRATSSCHRANK.z0 + VORRATSSCHRANK.z1) / 2, VORRATSSCHRANK.x1 - VORRATSSCHRANK.x0, VORRATSSCHRANK.z1 - VORRATSSCHRANK.z0, VORRATSSCHRANK.hoehe),
   // Schlafzimmer
   // Das Bett ist nur oben fest: Darunter liegt ein Labyrinth (bett.ts), das hinten an dieser Liste hängt.
@@ -370,29 +409,25 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('schneekugel', 28.6, 5.0, 1.7, 1.7, 1.2, true),
   moebel('wuerfel', 14.6, 10.4, 1, 1, 1.4),
   moebel('garnrolle', 31.2, 19.6, 0.9, 0.9, 1.2, true),
+  // Die Spielecke, wo früher das Terrarium stand: zwei Bauklötze, der zweite nur über den ersten zu erreichen, und ein Stapel Bilderbücher.
+  moebel('wuerfel', 11.2, 17.0, 1.7, 1.7, 1.5), moebel('wuerfel', 12.9, 17.0, 1.7, 1.7, 2.9), moebel('buecher', 8.2, 20.2, 1.8, 1.3, 1.0),
   // Der Glaskasten der Kreatur. Was um ihn herum wächst und steht, ist die BIOSPHAERE.
   moebel('terrarium', TERRARIUM.x, TERRARIUM.z, TERRARIUM.b, TERRARIUM.t, TERRARIUM.h, false, TERRARIUM.y),
   // Flur: Bücherregal, Kommode, Schuhregal; zwei Dosen Schuhcreme sind umgekippt.
   moebel('riesenregal', 40.4, 2.7, 7.6, 3.0, 9),
-  moebel('kommode', 65.2, 9.7, 3.2, 16.6, 5.5),
-  moebel('vase', 65.2, 5.4, 1.5, 1.5, 2.4, true, 5.5), moebel('briefe', 65.3, 15.0, 1.9, 2.6, 0.3, false, 5.5),
+  // Oben bleibt die Tür zum Garten frei, unten ein Durchschlupf zur Mauer: Sonst wäre der Gang hinter ihr eine Sackgasse, in der das Alien jeden hätte.
+  moebel('kommode', 65.2, 13.2, 3.2, 15.2, 5.5),
+  moebel('vase', 65.2, 9.6, 1.5, 1.5, 2.4, true, 5.5), moebel('briefe', 65.3, 19.2, 1.9, 2.6, 0.3, false, 5.5),
   moebel('schuhregal', 57.6, 1.7, 5.6, 3.4, 3.4),
   moebel('cremedose', 54.0, 14.2, 1.3, 1.0, 0.8),
   moebel('cremedose', 43.6, 18.6, 1.3, 1.0, 0.8),
   moebel('streichholz', 57.0, 19.4, 1.6, 0.9, 0.8),
   // Garage: das Regal mit den Gläsern, aus denen etwas herausschaut, die Waschmaschine mit dem Strudel, der halbfertige Roboter, das Gewitter im Glas und die Schwebereifen.
-  moebel('glasregal', 46.2, GARAGE.z0 + 0.8, 6.0, 1.6, 5.5),
-  moebel('waschmaschine', 62.35, GARAGE.z0 + 1.4, 3.3, 2.8, 3.2),
-  moebel('werkzeugkiste', 37.6, GARAGE.z1 - 0.7, 3.0, 1.4, 1.5),
-  moebel('roboter', 59.8, GARAGE.z1 - 1.3, 3.0, 2.6, 3.4),
-  moebel('gewitterglas', 57.4, 56.4, 2.2, 2.2, 3.4, true),
-  moebel('reifen', 54.6, GARAGE.z1 - 1.35, 2.4, 2.4, 1.3, true),
-  // Die Werkbank steht an der Wand: Nur vorn stehen ihre Beine an den Ecken, dort geht es hinauf. Hinten stützt sie eine Leiste, an der niemand Halt findet.
-  ...[51.6, 59.0].map((z) => moebel('saeule', 61.2, z, 1, 1, 3.2)), ...[51.6, 59.0].map((z) => moebel('werkbankbein', 63.6, z, 0.8, 1, 3.2)),
-  moebel('schraubstock', 62.4, 53.0, 0.9, 0.9, 0.9, false, 3.2),
-  // Im Raumschiff.
-  moebel('motor', 50.6, 55.3, 1.7, 1.7, 1.5, true, RAUMSCHIFF.boden),
-  moebel('pilotensitz', 49.2, 59.9, 1.1, 1.1, 0.7, true, RAUMSCHIFF.boden),
+  ...GARAGENMOEBEL.map(rechteckIn),
+  // Terrarien: das Aquarium an der hinteren Wand und rechts drei Becken, jedes höher als das davor. Über sie kommt man bis auf den Deckel vom Aquarium. Mitten im Raum die Kugel mit den Quallen.
+  ...WELTBECKEN.map((w) => { const r = von(w.x0, w.x1, w.z0, w.z1); return moebel('becken', r.x, r.z, r.b, r.t, w.hoehe); }),
+  moebel('aquarium', (AQUARIUM.x0 + AQUARIUM.x1) / 2, (AQUARIUM.z0 + AQUARIUM.z1) / 2, AQUARIUM.x1 - AQUARIUM.x0, AQUARIUM.z1 - AQUARIUM.z0, AQUARIUM.hoehe),
+  moebel('quallenkugel', QUALLENKUGEL.x, QUALLENKUGEL.z, 2 * QUALLENKUGEL.r, 2 * QUALLENKUGEL.r, QUALLENKUGEL.hoehe, true), ...beine('saeule', 'futtertisch', 1),
   /*
    * Im Schuhkarton: der Parcours, über den man hinauskommt. Acht Sachen stehen ringsum an der Pappe, jede mit der nächsten in einer Flucht, wie eine
    * Wendeltreppe im Uhrzeigersinn. Dazwischen sind knapp zwei Meter Luft: So weit trägt ein Sprung aus vollem Lauf, ohne dass man drüben wieder
@@ -476,40 +511,40 @@ export const unterRaumschiff = (p: Punkt & { y?: number }): boolean => (p.y ?? 0
  * dorthin schaut man dabei; er zählt über die volle Drehung hinaus weiter, damit er zwischen zwei Punkten nie zurückspringt.
  */
 export const RUTSCHBAHN: readonly (Punkt3 & { winkel: number })[] = (() => {
-  const { x, mitte, radius, runden, oben, unten } = RUTSCHE, n = Math.round(runden * 24), sued = mitte.z + radius;
+  // Im Bauplan: Dort hat die Wand zur Küche ihre Vorderseite bei 46.
+  const { x, mitte, radius, runden, oben, unten } = RUTSCHE_MASS, n = Math.round(runden * 24), sued = mitte.z + radius, wand = ortImPlan({ x: INNEN.x1, z: 0 }).z;
   return [
     // Durch die Mauer. Der Boden der Garage liegt im Bild tiefer als der in der Küche; hier zählt jede Höhe ab dem Boden, über dem sie liegt, darum springt sie dazwischen.
-    { x, y: VORRATSSCHRANK.hoehe, z: INNEN.z1 - 0.2, winkel: 0 }, { x, y: 5.38, z: INNEN.z1, winkel: 0 }, { x, y: 6.7, z: GARAGE.z0, winkel: 0 }, { x, y: 6.28, z: 49.6, winkel: 0 },
+    { x, y: VORRATSSCHRANK.hoehe, z: wand - 0.2, winkel: 0 }, { x, y: 5.38, z: wand, winkel: 0 }, { x, y: 6.7, z: GARAGE_MASS.z0, winkel: 0 }, { x, y: 6.28, z: 49.6, winkel: 0 },
     // Sie fängt im Westen an und dreht sich über Süden nach Osten.
     ...Array.from({ length: n + 1 }, (_, i) => { const winkel = (i / n) * runden * 2 * Math.PI; return { x: mitte.x - Math.cos(winkel) * radius, y: oben + ((unten - oben) * i) / n, z: mitte.z + Math.sin(winkel) * radius, winkel }; }),
     { x: mitte.x + 1.4, y: 0.5, z: sued, winkel: runden * 2 * Math.PI }, { x: mitte.x + 2.5, y: 0.34, z: sued, winkel: runden * 2 * Math.PI },
-  ];
+  ].map((p) => ({ ...ortIn(p), winkel: winkelIn(p.winkel) }));
 })();
 /** Woran man an ihr stößt: Unter dem Blech von der Klappe läuft man hindurch, um die Spule herum. Zu glatt, um daran hinaufzukommen. */
 const RUTSCHENTEILE: readonly Flaeche[] = [
-  { id: 'rutsche-blech', ...von(RUTSCHE.x - RUTSCHE.b / 2, RUTSCHE.x + RUTSCHE.b / 2, GARAGE.z0, 50.2), y: 6.6, dicke: 0.9, spitz: true },
-  { id: 'rutsche-spule', ...RUTSCHE.mitte, b: 2 * RUTSCHE.fuss, t: 2 * RUTSCHE.fuss, y: 6.6, dicke: 6.6, rund: true, spitz: true },
-  { id: 'rutsche-ende', ...von(41.8, RUTSCHE.mitte.x + 2.6, RUTSCHE.mitte.z + RUTSCHE.radius - RUTSCHE.b / 2, RUTSCHE.mitte.z + RUTSCHE.radius + RUTSCHE.b / 2), y: 1, dicke: 1, spitz: true },
-];
+  { id: 'rutsche-blech', ...von(RUTSCHE_MASS.x - RUTSCHE.b / 2, RUTSCHE_MASS.x + RUTSCHE.b / 2, GARAGE_MASS.z0, 50.2), y: 6.6, dicke: 0.9, spitz: true },
+  { id: 'rutsche-spule', ...RUTSCHE_MASS.mitte, b: 2 * RUTSCHE.fuss, t: 2 * RUTSCHE.fuss, y: 6.6, dicke: 6.6, rund: true, spitz: true },
+  { id: 'rutsche-ende', ...von(RUTSCHE_MASS.mitte.x + 1.7, RUTSCHE_MASS.mitte.x + 2.6, RUTSCHE_MASS.mitte.z + RUTSCHE.radius - RUTSCHE.b / 2, RUTSCHE_MASS.mitte.z + RUTSCHE.radius + RUTSCHE.b / 2), y: 1, dicke: 1, spitz: true },
+].map((f: Flaeche) => rechteckIn(f));
 
 export const STARTPLAETZE: readonly Punkt3[] = [{ x: 25, y: 0, z: 34.6 }, { x: 23.9, y: 0, z: 34.1 }, { x: 26.1, y: 0, z: 34.1 }, { x: 24.3, y: 0, z: 35.6 }, { x: 25.7, y: 0, z: 35.6 }, { x: 25, y: 0, z: 33.6 }];
 /**
  * Wo das Alien repariert, was gerade kaputt ist: Dorthin muss es laufen (WEG.reichweite), dort steht es mit dem Rücken zum Zimmer, und dort ist seine Hand danach
  * wieder. In der Küche stehen Herd, Spüle und Mülltonnen, im Flur hängt der Sicherungskasten neben dem kippenden Bücherregal, und auf der
- * Kommode liegen die Ersatzsicherungen; im Schlafzimmer Lichtschalter, Wäschekorb und Futternapf, im Wohnzimmer die Lampe und die Teller.
+ * Kommode liegen die Ersatzsicherungen; im Schlafzimmer Lichtschalter und Wäschekorb, im Wohnzimmer die Lampe und die Teller, und gefüttert wird bei den Terrarien.
  */
 export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kabel: { x: 47.2, z: 5.0 }, kessel: { x: 61.0, z: 32.6 }, suppe: { x: 61.0, z: 39.4 }, socken: { x: 17.6, z: 8.6 }, fliege: { x: 28.4, z: 28.2 },
-  rohr: { x: 61.0, z: 36.0 }, muell: { x: 46.2, z: 27.4 }, katze: { x: 30.0, z: 16.4 }, teller: { x: 22.4, z: 27.0 }, buecher: { x: 40.4, z: 6.4 }, lampe: { x: 61.0, z: 11.4 },
-  schalter: { x: 31.0, z: 4.2 }, fernseher: { x: 12.4, z: 40.0 }, motor: { x: 52.7, z: 51.1 }, wanne: { x: 9.4, z: 55.8 },
+  rohr: { x: 61.0, z: 36.0 }, muell: { x: 46.2, z: 27.4 }, katze: { x: 41.9, z: 57.5 }, teller: { x: 22.4, z: 27.0 }, buecher: { x: 40.4, z: 6.4 }, lampe: { x: 61.0, z: 15.6 },
+  schalter: { x: 31.0, z: 4.2 }, fernseher: { x: 12.4, z: 40.0 }, motor: ortIn({ x: 52.7, z: 51.1 }), wanne: { x: 9.4, z: 55.8 },
   // Vor der offenen Tür zum Heizraum: Es langt von dort hinein.
   heizung: { x: 30.9, z: 44.7 },
   // Mit der Waffe steht es vor dem Ausgang, den sie zumacht (WAFFE_FUER). Den gegrabenen Gang sieht es nur draußen: Dort liegt das Loch im Gras.
-  // Vor der Luke ist wegen des Terrariums wenig Platz: Dort steht es schräg davor, zwischen Nachttisch und Glas.
-  magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 26.4 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: { x: 62.4, z: 44.2 },
-  schwerkraft: { x: 74.4, z: 35.8 }, harpune: { x: 27.6, z: 56.5 },
+  magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 11.8 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: ortIn({ x: 59.6, z: 52.9 }),
+  schwerkraft: { x: 43.4, z: -5.6 }, harpune: { x: 27.6, z: 56.5 },
   // Vor dem Loch im Rolltor, nicht vor dem Käfig.
-  kaugummi: { x: 58.4, z: 51.0 },
+  kaugummi: ortIn({ x: 57.4, z: 51.4 }),
   // Unter dem Ast mit dem Astloch, zwischen Mäher und Hecke, und vor dem Damm neben dem Fluss.
   harz: { x: 10.4, z: 77.2 }, dornen: { x: 28, z: 81 }, biber: { x: 18.8, z: 82.4 },
 };
@@ -521,6 +556,7 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
  *   motor   Der Motor vom Raumschiff in der Garage springt am Seilzug an, wie ein Rasenmäher. `seil`: Dort hängt der Griff.
  *   fernseher  Unten rechts am Gerät sitzt der Knopf. Wer ihn drücken will, muss erst auf die Bank klettern. `y` ist die Bank, `vorn` die Scheibe.
  */
+export const MOTOR_MASS = { x: 50.6, z: 55.3, radius: 0.85, unten: 2, oben: 3.5, seil: { x: 50.6, y: 2.75, z: 56.15 } } as const;
 export const MASCHINEN = {
   auto: { x: 31.9, z: 10.2, b: 1.05, t: 1.7, h: 1.0, rampe: { b: 0.9, von: 6.7, bis: 4.9, hoch: 0.72 }, schalter: { x: 31.4, y: 1.5, z: 0.32 }, wrack: { x: 31.55, z: 0.95 } },
   domino: {
@@ -529,7 +565,7 @@ export const MASCHINEN = {
     ], brett: { y: 3.9, z: 24.1 },
   },
   fernseher: { x: 11.8, y: 2.6, b: 8.4, h: 5.2, vorn: 43.3, knopf: { x: 15.35, y: 3.55 } },
-  motor: { x: 50.6, z: 55.3, radius: 0.85, unten: 2, oben: 3.5, seil: { x: 50.6, y: 2.75, z: 56.15 } },
+  motor: { ...MOTOR_MASS, ...ortIn<Punkt>({ x: MOTOR_MASS.x, z: MOTOR_MASS.z }), seil: ortIn<Punkt3>(MOTOR_MASS.seil) },
   laser: { z: 36, von: 39.9, bis: 44.7, unten: 1.9, oben: 2.95, dick: 0.9, griff: { x: 40.95, b: 0.9, t: 0.6 }, abzug: { x: 41.85, y: 0.8 }, stuetze: { x: 43.9, b: 0.35, t: 1.1 }, muendung: { x: 44.7, y: 2.45 }, ziel: { x: 63.44, y: 2.45 } },
 } as const;
 /**
@@ -544,7 +580,7 @@ export const STREICHE: readonly (Punkt3 & { nr: number; spiel: Pannenart | null;
   { nr: 0, spiel: 'schalter', x: MASCHINEN.auto.x, y: 0, z: 11.56, winkel: Math.PI }, { nr: DOMINO, spiel: null, x: MASCHINEN.domino.x, y: 0, z: 30.06, winkel: Math.PI },
   { nr: 2, spiel: 'rohr', x: 41.4, y: 0, z: 36.66, winkel: Math.PI / 2 },
   { nr: FERNSEHER, spiel: 'fernseher', x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y, z: 42.72, winkel: 0 },
-  { nr: MOTOR, spiel: 'motor', x: MASCHINEN.motor.x, y: RAUMSCHIFF.boden, z: 56.75, winkel: Math.PI },
+  { nr: MOTOR, spiel: 'motor', ...ortIn({ x: MOTOR_MASS.x, y: RAUMSCHIFF.boden, z: 56.75 }), winkel: winkelIn(-Math.PI) },
   // Auf dem Sims am Kopf der Wanne, vor den Griffen; und im Heizraum vor dem Ventil am Kessel.
   { nr: WASSERHAHN, spiel: 'wanne', x: 7.15, y: WANNE.rand, z: HAHN.z, winkel: Math.PI / 2 }, { nr: HEIZREGLER, spiel: 'heizung', x: KESSEL.rad.x - 0.5, y: 0, z: KESSEL.rad.z, winkel: Math.PI / 2 },
 ];
@@ -570,22 +606,24 @@ export function autoFlaeche(streiche: Hausstand['streiche']): Flaeche[] {
 }
 
 /** Das Pult an der hinteren Wand der Garage. Der dicke Knopf darauf klappt das Dach über dem Raumschiff auf und wieder zu (dach.ts); für einen Menschen ist er so groß wie ein Tisch. */
-export const DACHPULT = { x: 51.9, z: 63.3, b: 0.9, t: 0.9, h: 0.9 } as const;
+export const DACHPULT_MASS = { x: 51.9, z: 63.3, b: 0.9, t: 0.9, h: 0.9 } as const, DACHPULT = rechteckIn<Rechteck & { h: number }>(DACHPULT_MASS);
 export const KASTENMASS = { b: 0.9, t: 0.7, h: 0.5 } as const;
 /** Kästchen mit Schloss, übers ganze Haus verteilt. Welche diese Runde einen Schlüssel haben, würfelt kasten.ts; die anderen stehen offen da. */
 export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
   // Fünf stehen oben: auf der Fernsehbank, dem Esstisch, der Küchenzeile, dem Bett und der Kommode. Dort sucht das Alien selten, aber zu verstecken gibt es sich da auch nicht.
-  [6.4, 43.2, 2.6], [2.2, 31.2, 0], [32.2, 36.4, 0], [56.4, 33.4, 6], [66.4, 34.6, 5.5], [8.6, 4.2, 3.2], [30.6, 13.2, 0], [38.4, 13.6, 0], [65.6, 10.6, 5.5],
+  [6.4, 43.2, 2.6], [2.2, 31.2, 0], [32.2, 36.4, 0], [56.4, 33.4, 6], [66.4, 34.6, 5.5], [8.6, 4.2, 3.2], [30.6, 13.2, 0], [38.4, 13.6, 0], [65.6, 14.8, 5.5],
   // Und eines im Labyrinth im Kleiderschrank, so weit von der Wand dahinter, dass niemand hindurchgreift.
   [fachMitte(1, 1).x, 3.88, 0],
   // Zwei in der Garage: im Raumschiff und auf dem obersten Regalbrett.
-  [47.2, 55.0, RAUMSCHIFF.boden], [49.4, 63.4, 5.4],
+  ...[[47.2, 55.0, RAUMSCHIFF.boden], [49.4, 63.4, 5.4]].map(([x, z, y]) => { const p = ortIn({ x: x!, z: z! }); return [p.x, p.z, y!]; }),
   // Zwei im Bad: mitten in der Badewanne auf dem Schiff und in der Ecke hinter dem Klo.
   [SCHIFF.x, SCHIFF.z, SCHIFF.deck], [31, 62.4, 0],
   // Eines ganz hinten unter dem Bett.
   [BETTKASTEN.x, BETTKASTEN.z, 0],
   // Drei im Wildgarten: So steht dort fast jede Runde wenigstens eines, das zu ist.
   ...WILDKAESTEN.map(({ x, y, z }) => [x, z, y]),
+  // Zwei bei den Terrarien: auf dem Deckel vom Aquarium und unter dem Futtertisch.
+  [53.4, 62.3, AQUARIUM.hoehe], [41.9, 61.0, 0],
 ].map(([x, z, y], nr) => ({ nr, x: x!, y: y!, z: z! }));
 
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
@@ -597,7 +635,7 @@ export const FEST: readonly Flaeche[] = [
   SCHRANKSTURZ,
   ...WILDBOEDEN, ...WILDTEILE,
   BADBODEN, ...BADLOECHER.map((l, i): Flaeche => ({ id: `sturz-bad-${i}`, ...von(l.von, l.bis, BADTUER.bei, BAD.z0), y: MAUER.hoehe, dicke: MAUER.hoehe - BADLOCHHOEHE })), ...BADTEILE, AUSLASSROHR,
-  GANGBODEN, ...GANGSTURZ,
+  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN,
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: k.y + KASTENMASS.h, dicke: KASTENMASS.h })),
 ];
 // ---------------------------------------------------------------- Dinge: verstecken, heben, wegwehen
@@ -646,25 +684,31 @@ export const DINGE: readonly Ding[] = [
   ding('tasse', 32.0, 30.6), ding('zeitung', 28.4, 25.6), ding('pantoffel', 31.0, 40.4), ding('schuh', 14.0, 28.9), ding('muetze', 30.7, 43.4), ding('karton', 2.6, 44.5),
   // Küche
   ding('tasse', 37.6, 30.6), ding('zeitung', 40.2, 39.4), ding('schachtel', 43.6, 26.0), ding('topf', 37.6, 35.0), ding('karton', 49.3, 43.45), ding('busch', 46.6, 35.4),
-  ding('kissen', 49.6, 30.4), ding('bank', 55.6, 33.5), ding('papier', 55.2, 39.0), ding('schachtel', 51.0, 26.4), ding('hocker', 61.4, 32.9), ding('topf', 61.7, 43.4), ding('tasse', 61.0, 37.0),
+  ding('kissen', 49.6, 30.4), ding('bank', 55.6, 33.5), ding('papier', 55.2, 39.0), ding('schachtel', 51.0, 26.4), ding('hocker', 61.4, 32.9), ding('topf', 61.7, 43.4), ding('tasse', 60.9, 37.0),
   ding('klorolle', 56.6, 43.6), ding('tasche', 61.8, 27.3), ding('papier', 42.6, 32.6),
   // Schlafzimmer
   ding('schuh', 20.4, 9.6), ding('pantoffel', 13.9, 5.6), ding('pantoffel', 4.2, 15.6), ding('buch', 22.8, 12.55), ding('socke', 16.75, 11), ding('korb', 20.8, 17.1),
   ding('socke', 24.8, 15.7), ding('tasse', 25.6, 8.6), ding('hocker', 28.6, 9.6), ding('pantoffel', 28.7, 2.0), ding('kissen', 27.6, 20.2), ding('zeitung', 31.0, 16.4), ding('papier', 18.25, 20.6),
   // Flur: Hier ziehen sie die Schuhe aus.
   ding('stiefel', 37.2, 6.4), ding('schuh', 42.6, 6.8), ding('bank', 43.0, 12.8), ding('busch', 37.0, 17.6), ding('zeitung', 41.0, 20.8), ding('schuh', 48.6, 15.6),
-  ding('pantoffel', 53.6, 9.6), ding('stiefel', 54.4, 5.6), ding('karton', 53.2, 18.4), ding('schuh', 61.6, 4.4), ding('tasche', 60.0, 8.4), ding('muetze', 58.4, 11.4), ding('pantoffel', 59.4, 16.4),
-  ding('socke', 65.1, 20.6), ding('schuh', 46.6, 20.4),
+  ding('pantoffel', 53.6, 9.6), ding('stiefel', 54.4, 5.6), ding('karton', 53.2, 18.4), ding('schuh', 61.6, 4.4), ding('tasche', 60.0, 8.4), ding('muetze', 58.4, 11.4), ding('pantoffel', 59.6, 20.4),
+  ding('socke', 65.4, 2.7), ding('schuh', 46.6, 20.4),
   // Garten: neben den Wegen von den Ausgängen zu den Toren, so dass von jedem aus einer in der Nähe ist. Zwei stehen zwischen den Bahnen der Autostrecke.
   ding('strauch', -10.4, 18.2), ding('strauch', -7.4, 12.8), ding('strauch', -12.9, 12.4), ding('strauch', -13.4, 41), ding('strauch', -2.6, 45.0),
-  ding('strauch', 4.8, -11.2), ding('strauch', 11.2, -4.8), ding('strauch', 47.2, -2.3), ding('strauch', 11.1, -12.2), ding('strauch', -8.6, -6.4), ding('strauch', 54, -10.1), ding('strauch', 57.2, -10.1), ding('strauch', 73.2, -4.2),
-  ding('strauch', 80.8, 12.6), ding('strauch', 70.4, 20.6), ding('strauch', 75.2, 26.9), ding('strauch', 72.6, 39.2), ding('strauch', 79.6, 34.6),
-  // Garage: Die Schachtel steht dem Gang aus dem Bad gegenüber, damit neben der Rutsche etwas zum Verstecken in der Nähe bleibt.
-  ding('karton', 43.95, 49.85), ding('tasche', 42.2, 61.2), ding('stiefel', 57.2, 59.5), ding('korb', 50.4, 50.6), ding('schachtel', 42, 56), ding('papier', 58.0, 53.5),
+  ding('strauch', 4.8, -11.2), ding('strauch', 11.2, -4.8), ding('strauch', 47.2, -2.3), ding('strauch', 11.1, -12.2), ding('strauch', -8.6, -6.4), ding('strauch', 54, -10.1), ding('strauch', 57.2, -10.1), ding('strauch', 72.2, -6.8),
+  ding('strauch', 77.7, 2.2), ding('strauch', 73.9, 3.6), ding('strauch', 77.4, -12.2), ding('strauch', 81.3, -12.3), ding('strauch', 81.4, -2.7),
+  // Garage, in ihrem Bauplan gemessen.
+  ...([['karton', 37.4, 50.2], ['tasche', 42.2, 61.2], ['stiefel', 59.6, 59.2], ['korb', 49.2, 50.8], ['schachtel', 42, 56.4], ['papier', 58.0, 53.5]] as const).map(([art, x, z]) => { const p = ortIn({ x, z }); return ding(art, p.x, p.z); }),
   // Bad: der Wäschekorb, eine Rolle Papier neben dem Klo, und was einer liegen lässt, der gleich in die Wanne steigt.
   ding('korb', 11.2, 50.4), ding('klorolle', 30.6, 60.1), ding('tasche', 30.1, 56.1), ding('pantoffel', 24.4, 56.2), ding('socke', 22.8, 50.2), ding('tasse', 9.6, 54.3),
   // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
+  // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
+  ding('karton', 38.0, 57.4), ding('korb', 48.4, 62.4), ding('tasche', 53.6, 58.8), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 48.6, 58.6), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
+  // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
+  ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
+  // Und in der Garage neben dem Pult.
+  ding('socke', 81.9, 31.8),
 ].map((d, nr) => ({ ...d, nr }));
 export const VERSTECKWEITE = 7.5;
 
@@ -762,7 +806,7 @@ const beete = (f: Rechteck, luft: number): boolean => f.x - f.b / 2 > GRUND.x0 +
   && !zuNah(f, von(UMRISS.x0, UMRISS.x1, UMRISS.z0, UMRISS.z1), luft) && !BAECHE.some((b) => zuNah(f, b, 0)) && !GARTENTORE.some((t) => zuNah(f, { ...tormitte(t), b: 0, t: 0 }, 1.4))
   // Auf der Autostrecke auch nicht: An einem Strauch bleibt der Flitzer hängen.
   && zurFahrlinie(f) > f.b / 2 + FAHRBREIT;
-const imZimmer = (f: Rechteck, luft: number): boolean => [INNEN, GARAGE, BAD].some((r) => f.x - f.b / 2 >= r.x0 + luft && f.x + f.b / 2 <= r.x1 - luft && f.z - f.t / 2 >= r.z0 + luft && f.z + f.t / 2 <= r.z1 - luft);
+const imZimmer = (f: Rechteck, luft: number): boolean => [INNEN, GARAGE, BAD, TERRARIENRAUM].some((r) => f.x - f.b / 2 >= r.x0 + luft && f.x + f.b / 2 <= r.x1 - luft && f.z - f.t / 2 >= r.z0 + luft && f.z + f.t / 2 <= r.z1 - luft);
 /** Eine Figur passt gerade noch vorbei. */
 const GASSE = 2 * MENSCH.radius + 0.1;
 /** So weit bleibt jedes Ende eines Durchgangs frei. */
@@ -836,24 +880,28 @@ const ausKarton = (art: 'wandloch' | 'seil' | 'startloch', quer: 'x' | 'z', seit
 /** Hier kommt man aus der Kellerluke wieder ans Licht. Daneben steht man dann. */
 export const LUKENSCHACHT: Punkt = { x: INNEN.x0 - 2.6, z: 19.0 };
 /** Und hier aus dem gegrabenen Gang, gleich hinter der Außenwand. */
-export const GRABLOCH: Punkt = { x: INNEN.x1 + AUSSENWAND + 0.75, z: GRABSTELLE.z };
+export const GRABLOCH: Punkt = { x: GRABSTELLE.x, z: INNEN.z0 - AUSSENWAND - 0.75 };
+/** Und hier das Loch hinter dem Vorratsschrank. */
+const BRETTERLOCH = 43.9;
+/** So weit rechts sitzt das Rohr in der Wand unter dem Rolltor. */
+const ABFLUSS = ortIn({ x: 0, z: 50.85 }).x;
 export const DURCHGAENGE: readonly Durchgang[] = [
   // Die Löcher zu den Tunneln: hinunter, und an einer anderen Stelle wieder hinauf.
   ...LOECHER.map(({ x, z }) => durchgang('brett', { x, y: 0, z }, { x, y: -TIEFE, z })),
-  // Aus dem Haus: in jedem Zimmer einer oder zwei, so weit auseinander, dass das Alien nie zwei zugleich im Licht hat. In der Haustür ist eine Katzenklappe.
+  // Aus dem Haus: in jedem Zimmer mit einer Wand zum Garten einer oder zwei, so weit auseinander, dass das Alien nie zwei zugleich im Licht hat. Aus der Küche geht es nur durch die Garage hinaus. In der Haustür ist eine Katzenklappe.
   durchgang('klappe', { x: 50.0, y: 0, z: INNEN.z0 + 0.4 }, { x: 50.0, y: 0, z: INNEN.z0 - 2 }),
-  // Über der Küchenzeile: Dort muss man erst hinauf.
-  durchgang('fenster', { x: INNEN.x1 - 0.5, y: 5.5, z: 26 }, { x: INNEN.x1 + 2.2, y: 0, z: 26 }),
+  // Über der Kommode im Flur: Dort muss man erst hinauf.
+  durchgang('fenster', { x: INNEN.x1 - 0.5, y: 5.5, z: FENSTER.z }, { x: INNEN.x1 + 2.2, y: 0, z: FENSTER.z }),
   durchgang('luke', { x: 2.4, y: 0, z: 19.0 }, { x: LUKENSCHACHT.x - 1.3, y: 0, z: LUKENSCHACHT.z }),
   durchgang('gitter', { x: INNEN.x0 + 0.4, y: 0, z: 29.4 }, { x: INNEN.x0 - 2, y: 0, z: 29.4 }),
   // Zwischen Bett und Schrank ist die Wand schon einmal durchgebrochen; das Loch liegt voller Trümmer.
   durchgang('mauerloch', { x: 14, y: 0, z: INNEN.z0 + 0.4 }, { x: 14, y: 0, z: INNEN.z0 - 2 }),
   // Hoch über dem Flur. Hinauf geht es nur am Seil.
   durchgang('oberlicht', { x: 61.9, y: 0, z: INNEN.z0 + 0.4 }, { x: 61.9, y: 0, z: INNEN.z0 - 2 }),
-  // In der Ecke hinter der Küchenzeile.
-  durchgang('abfluss', { x: INNEN.x1 - 0.4, y: 0, z: 44.6 }, { x: INNEN.x1 + 2, y: 0, z: 44.6 }),
+  // In der Garage unter dem Rolltor, zwischen Waschmaschine und Werkbank: Das Rohr kommt am Bach heraus.
+  durchgang('abfluss', { x: ABFLUSS, y: 0, z: GARAGE.z0 + 0.4 }, { x: ABFLUSS, y: 0, z: GARAGE.z0 - 1.5 }),
   // Unten im Tunnel, wo er aufhört. Heraus kommt man in einem Erdloch direkt an der Außenwand.
-  durchgang('grabung', { ...GRABSTELLE, y: -TIEFE }, { x: GRABLOCH.x + 1.2, y: 0, z: GRABLOCH.z }),
+  durchgang('grabung', { ...GRABSTELLE, y: -TIEFE }, { x: GRABLOCH.x, y: 0, z: GRABLOCH.z - 1.2 }),
   // Aus dem Schuhkarton: Je Runde gilt einer davon, welcher, würfelt karton.ts.
   // Über jedem Loch im Boden steht eine Papprolle: Hinein geht es nur von oben.
   ...KARTONLOECHER.map(({ x, z }) => durchgang('bodenloch', obenAuf({ x, z }), { x, y: -TIEFE, z })),
@@ -863,8 +911,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   // In die Rohre in den Wänden. Hinein und heraus läuft man, darum steht davon nichts in tun.ts.
   ...ROHRLOECHER.map((l) => durchgang('rohrloch', { ...rohrDavor(l), y: 0 }, { ...rohrDrin(l), y: ROHREBENE })),
   // In die Garage: unten in der Wand hinter dem Vorratsschrank durch ein Loch, das mit Brettern vernagelt ist, und oben vom Schrank über die Rutsche. Sie führt nur hinunter.
-  durchgang('bretterloch', { x: 40.4, y: 0, z: INNEN.z1 - 0.4 }, { x: 40.4, y: 0, z: GARAGE.z0 + 0.6 }),
-  durchgang('rutsche', { x: RUTSCHE.x, y: VORRATSSCHRANK.hoehe, z: INNEN.z1 - 0.7 }, { x: 44.0, y: 0, z: 53.7 }),
+  durchgang('bretterloch', { x: INNEN.x1 - 0.4, y: 0, z: BRETTERLOCH }, { x: GARAGE.x0 + 0.6, y: 0, z: BRETTERLOCH }),
+  durchgang('rutsche', { x: INNEN.x1 - 0.7, y: VORRATSSCHRANK.hoehe, z: RUTSCHE.z }, ortIn({ x: 45.3, y: 0, z: 53.7 })),
   // Von unten ins Raumschiff. Dass sie da ist, sagt niemand: Ein Spalt voller Licht verrät sie dem, der darunter hindurchläuft.
   durchgang('schiffsluke', { ...RAUMSCHIFF.luke, y: 0 }, { ...RAUMSCHIFF.daneben, y: RAUMSCHIFF.boden }),
   // Im Bad ins Klo, mit dem Strudel hinunter und im Garten aus einem Rohr wieder heraus.
@@ -903,33 +951,35 @@ export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
  * hindurchmüssen und noch einmal zurück. Dass es stimmt, rechnet jagd-waffen.test.ts nach.
  */
 export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
-  magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: { x: 57.0, z: 62.5 }, schweiss: { x: 62.5, z: 15.5 },
-  schaum: { x: 61.0, z: 56.0 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 15.5, z: 8.5 }, schwerkraft: { x: 3.5, z: 28.5 },
-  harpune: { x: 56.5, z: 8.0 }, kaugummi: { x: 3.5, z: 34.0 },
+  magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: ortIn({ x: 57.0, z: 62.5 }), schweiss: { x: 83.5, z: 44.4 },
+  schaum: { x: 78.1, z: 46.9 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 3.5, z: 28.5 }, schwerkraft: { x: 57.2, z: 59.0 },
+  harpune: { x: 57.2, z: 7.4 }, kaugummi: { x: 3.5, z: 34.0 },
   // Die drei für den Wildgarten liegen oben im Flur.
   harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 },
 };
-/** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage und Bad an je zweien. Welches wo, würfelt erkunden.ts. */
+/** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage, Bad und bei den Terrarien an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
   // Wohnzimmer
   [32.9, 42.8], [1.2, 24.4], [16.2, 45.4], [9.4, 26.2, 3.2],
   // Küche
-  [35.6, 45.0], [54.6, 44.4], [65.4, 41.8, 5.5], [35.8, 25.0],
+  [35.6, 45.0], [54.6, 44.4], [64.3, 33.7, 5.5], [35.8, 25.0],
   // Schlafzimmer
   [1.2, 21.6], [32.4, 21.6], [21.4, 0.6], [2.6, 13.6, 3.4],
   // Flur
   [35.6, 1.4], [35.8, 21.4], [56.6, 1.9, 3.4], [62.4, 21.4],
   // Garage: auf der Werkbank und in der Ecke hinter der Rutsche
-  [63.0, 57.6, 3.2], [36.6, 49.2],
+  ...[[63.0, 57.6, 3.2], [36.8, 48.0, 0]].map(([x, z, y]) => { const p = ortIn({ x: x!, z: z! }); return [p.x, p.z, y!]; }),
   // Bad: vorn auf dem Waschtisch und zwischen der Wand vom Heizraum und dem Klo
   [7.05, 51.3, 4], [31.4, 58.2],
   ...WILDABLAGEN.map(({ x, y, z }) => [x, z, y]),
+  // Terrarien: auf dem Futtertisch und in der Ecke daneben
+  [43.9, 60.8, FUTTERTISCH.hoehe], [36.7, 63.3],
 ].map(([x, z, y]) => ({ x: x!, y: y ?? 0, z: z! }));
 const WAFFENLAGEN: readonly Rechteck[] = Object.values(WAFFENPLAETZE).map((p) => ({ ...p, b: 0, t: 0 }));
 /** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann, vor den Mauselöchern, vor beiden Enden und der Luke vom Spinnentunnel und vor beiden Zugängen vom Terrarium. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
 const FREIHALTEN: readonly Punkt[] = [
   ...ABLAGEN,
-  { x: DACHPULT.x, z: DACHPULT.z - DACHPULT.t },
+  ortIn<Punkt>({ x: DACHPULT_MASS.x, z: DACHPULT_MASS.z - DACHPULT_MASS.t }),
   // Hier kommt die Ranke herunter, und hier landet der Umschlag mit dem Werkzeug.
   { x: RANKE.x + 0.5, z: RANKE.z }, FUNDPLATZ,
   ...DURCHGAENGE.flatMap((d) => [d.a, d.b]), stadtDavor,
@@ -955,7 +1005,7 @@ export const umkehrbar = (nr: number): boolean => nr === STEIGWEG.nr || nr === F
 /** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
 export const GRABUNG: Durchgang = AUSGAENGE.find((d) => d.art === 'grabung')!;
 /** Hier sieht das Alien einen Ausgang: innen davor, beim gegrabenen Gang das Loch im Garten, beim Weg durch die Luft das Rolltor mit dem Loch. */
-export const ausgangOrt = (nr: number): Punkt3 => (nr === GRABUNG.nr ? { ...GRABLOCH, y: 0 } : nr === FLIEGERWEG.nr ? { x: LOCH.x - 0.8, y: 0, z: LOCH.z } : DURCHGAENGE[nr]!.a);
+export const ausgangOrt = (nr: number): Punkt3 => (nr === GRABUNG.nr ? { ...GRABLOCH, y: 0 } : nr === FLIEGERWEG.nr ? { x: LOCH.x, y: 0, z: LOCH.z + 0.8 } : DURCHGAENGE[nr]!.a);
 /** `rueck` macht nur in den beiden Rohren nach oben einen Unterschied: Hinunter rutscht man. */
 export const gangDauer = (d: Durchgang, rueck = false): number => (rueck && d.art === 'steigrohr' ? DURCHGANG.rutscht : rueck && d.art === 'farbrohr' ? FARBEIMER.rutscht : DURCHGANG.dauer[d.art]);
 /**
@@ -1046,26 +1096,27 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     }
     // Unten hinein, in der Mitte senkrecht hinauf und oben wieder heraus. In beide Richtungen dieselben Punkte: Wer umkehrt, macht dort weiter, wo er ist.
     case 'steigrohr': {
-      const um = Math.PI, innen = (y: number): Punkt3 => ({ x: STEIGROHR.x, y, z: STEIGROHR.z }), los = 0.08;
-      return [{ ...start, winkel: 0 }, { ...innen(ein.y), bei: los, tut: 'kriecht', winkel: 0 }, { ...innen(aus.y), bei: 1 - los, tut: rueck ? 'rutscht' : 'klettert', winkel: 0 }, { ...aus, bei: 1, tut: 'kriecht', winkel: um }];
+      const hin = winkelIn(0), um = winkelIn(Math.PI), innen = (y: number): Punkt3 => ({ x: STEIGROHR.x, y, z: STEIGROHR.z }), los = 0.08;
+      return [{ ...start, winkel: hin }, { ...innen(ein.y), bei: los, tut: 'kriecht', winkel: hin }, { ...innen(aus.y), bei: 1 - los, tut: rueck ? 'rutscht' : 'klettert', winkel: hin }, { ...aus, bei: 1, tut: 'kriecht', winkel: um }];
     }
     // Erst die Sprossen in der Leitung hinauf, dann über der Öffnung durch die Wand, im Glasrohr nach oben und unter der Haube auf das Brett. Auch hier in beide Richtungen dieselben Punkte.
-    // Wo es von der Ebene der Rohre in die Garage wechselt, steht derselbe Ort zweimal.
+    // Wo es von der Ebene der Rohre in die Garage wechselt, steht derselbe Ort zweimal. Die Blicke zählen im Bauplan der Garage und werden am Ende gedreht.
     case 'farbrohr': {
       const { x, z, innen, knick, oben, sprossen } = EIMERROHR, PI = Math.PI, tut = rueck ? 'rutscht' : 'klettert';
       const punkte: (Punkt3 & { winkel: number; bei: number; tut: MenschZustand })[] = [
         { ...innen, winkel: rueck ? 1.5 * PI : PI, bei: 0, tut: 'laeuft' }, { ...innen, winkel: PI, bei: 0.04, tut: 'laeuft' }, { ...innen, y: innen.y + sprossen, winkel: PI, bei: 0.17, tut }, { x: innen.x, y: knick, z: innen.z, winkel: rueck ? PI : 0, bei: 0.17, tut },
         { x, y: knick, z, winkel: rueck ? PI : 0, bei: 0.38, tut: 'kriecht' }, { x, y: oben.y, z, winkel: rueck ? 1.5 * PI : PI / 2, bei: 0.86, tut }, { ...oben, winkel: rueck ? 1.5 * PI : PI / 2, bei: 1, tut: 'kriecht' },
       ];
-      if (!rueck) return [{ ...start, winkel: PI }, ...punkte.slice(1)];
+      const gedreht = (g: Gangpunkt[]): Gangpunkt[] => g.map((p) => ({ ...p, winkel: winkelIn(p.winkel!) }));
+      if (!rueck) return gedreht([{ ...start, winkel: PI }, ...punkte.slice(1)]);
       // `tut` gehört zum Stück bis zu einem Punkt: Rückwärts ist es das vom Punkt danach.
-      return [{ ...start, winkel: 1.5 * PI }, ...punkte.slice(0, -1).map((p, i) => ({ ...p, bei: 1 - p.bei, tut: punkte[i + 1]!.tut })).reverse()];
+      return gedreht([{ ...start, winkel: 1.5 * PI }, ...punkte.slice(0, -1).map((p, i) => ({ ...p, bei: 1 - p.bei, tut: punkte[i + 1]!.tut })).reverse()]);
     }
     // Durch die Klappe, und dann immer schneller hinunter.
     case 'rutsche': {
       const bahn: readonly (Punkt3 & { winkel?: number })[] = [...RUTSCHBAHN, aus], strecken = bahn.map((p, i) => (i === 0 ? 0 : Math.hypot(p.x - bahn[i - 1]!.x, p.y - bahn[i - 1]!.y, p.z - bahn[i - 1]!.z))), ganz = strecken.reduce((s, l) => s + l, 0), los = 0.1;
       let weit = 0;
-      return [start, ...bahn.map((p, i): Gangpunkt => { weit += strecken[i]!; return { ...p, bei: i === bahn.length - 1 ? 1 : los + (1 - los) * (weit / ganz) ** 0.88, tut: p.z <= GARAGE.z0 ? 'kriecht' : 'rutscht' }; })];
+      return [start, ...bahn.map((p, i): Gangpunkt => { weit += strecken[i]!; return { ...p, bei: i === bahn.length - 1 ? 1 : los + (1 - los) * (weit / ganz) ** 0.88, tut: p.x <= GARAGE.x0 ? 'kriecht' : 'rutscht' }; })];
     }
     case 'toilette': return strudel(start, d.a, d.b);
     // Geduckt durch den Spalt; oben ist auf beiden Seiten nur ein Brett.
@@ -1121,15 +1172,17 @@ export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
  */
 export const KREATURNETZ: { readonly punkte: readonly Punkt[]; readonly kanten: readonly (readonly [number, number])[] } = {
   punkte: ([
-    [18.5, 17.2], [34, 12], [34, 35], [25, 23], [50, 23], [2.2, 21.7], [15.4, 32.4], [39.8, 37.4], [39, 32.4], [48.4, 36.6],
+    [52.1, 51.9], [34, 12], [34, 35], [25, 23], [50, 23], [2.2, 21.7], [15.4, 32.4], [39.8, 37.4], [39, 32.4], [48.4, 36.6],
     [12, 36.2], [1.1, 30.3], [55.6, 5.8], [38.3, 17.3], [57.8, 29.4], [61.1, 7.5], [46.6, 13.7], [55.5, 17], [58.6, 12.5], [3.2, 25.5],
     [51, 8.6], [18.9, 11.6], [8.8, 28.7], [26.5, 9.7], [56.3, 37.7], [1.9, 35.5], [32.2, 30.1], [2.1, 15.4], [62.7, 35.3], [24.3, 16.4],
     [41.5, 6.5], [44.3, 33.7], [51.6, 30.4], [44.7, 27.4], [19.7, 21.9], [30.2, 18.6], [46.3, 19.5], [39, 12.2], [21.2, 7.3], [36, 6.1],
     [55.4, 24.5], [62.8, 29.7], [7.5, 33.8], [30.9, 7], [9, 41.1], [36.1, 40.8], [29, 14.2], [27.1, 30], [8, 21.8], [51.6, 13.9],
     [60.5, 24.8],
+    // Von den Terrarien in die Küche, und die Spielecke im Schlafzimmer.
+    [57.4, 50.6], [57.4, 45.2], [15.6, 16.6],
   ] as const).map(([x, z]) => ({ x, z })),
   kanten: [
-    [0, 21], [0, 29], [0, 34], [1, 13], [1, 37], [1, 39], [1, 43], [2, 8], [2, 26], [2, 45], [3, 29], [3, 35], [3, 47], [4, 14], [4, 17], [4, 32],
+    [0, 51], [51, 52], [52, 24], [53, 21], [53, 29], [53, 34], [1, 13], [1, 37], [1, 39], [1, 43], [2, 8], [2, 26], [2, 45], [3, 29], [3, 35], [3, 47], [4, 14], [4, 17], [4, 32],
     [4, 33], [4, 36], [5, 27], [5, 48], [6, 10], [6, 22], [7, 8], [7, 45], [8, 31], [8, 33], [9, 31], [9, 32], [10, 42], [10, 44], [11, 19],
     [11, 22], [12, 15], [12, 20], [13, 16], [14, 24], [14, 50], [15, 18], [16, 17], [16, 36], [16, 37], [16, 49], [17, 18], [19, 27], [19, 42],
     [20, 30], [20, 49], [21, 34], [21, 38], [23, 38], [23, 43], [23, 46], [24, 28], [24, 32], [25, 42], [25, 44], [26, 47], [28, 41],
@@ -1181,10 +1234,10 @@ export function kreisGegen(x: number, z: number, r: number, f: Flaeche): Punkt |
 /** Steht dieser Körper einer Figur mit den Füßen auf y im Weg? Was höchstens `stufe` höher ist, tritt sie hinauf. */
 export const stehtImWeg = (f: Flaeche, y: number, stufe: number): boolean => f.y > y + stufe + EPS && unterkante(f) < y + MENSCH.hoehe - EPS;
 
-const aufGrund = (x: number, z: number, r: number): boolean => (z <= GRUND.z1 - r + EPS
-  ? x >= GRUND.x0 + r - EPS && x <= GRUND.x1 - r + EPS && z >= GRUND.z0 + r - EPS
+const aufGrund = (x: number, z: number, r: number): boolean => (z <= GRUND.z1 - r + EPS && x <= GRUND.x1 - r + EPS
+  ? x >= GRUND.x0 + r - EPS && z >= GRUND.z0 + r - EPS
   // Im Heizraum und im Tunnel halten einen die Wände selbst, und an seinen Enden ist keine Grenze.
-  : imWildgartenMit({ x, z }, r - EPS) || [GARAGE, BAD].some((f) => z <= f.z1 - r + EPS && x >= f.x0 + r - EPS && x <= f.x1 - r + EPS) || (z <= VERBINDUNG.z1 && x >= VERBINDUNG.x0 && x <= VERBINDUNG.x1 + r));
+  : imWildgartenMit({ x, z }, r - EPS) || [{ ...GARAGE }, { ...BAD, z0: GRUND.z1 - 2 * r }, { ...TERRARIENRAUM, z0: GRUND.z1 - 2 * r }].some((f) => z <= f.z1 - r + EPS && z >= f.z0 + r - EPS && x >= f.x0 + r - EPS && x <= f.x1 - r + EPS) || (z > GRUND.z1 - r && z <= VERBINDUNG.z1 && x >= VERBINDUNG.x0 && x <= VERBINDUNG.x1 + r));
 
 /** Passt eine Figur mit den Füßen auf y hierher, ohne in etwas zu stecken? */
 export const istFrei = (x: number, y: number, z: number, fest: readonly Flaeche[], r: number = MENSCH.radius): boolean =>

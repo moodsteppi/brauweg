@@ -24,7 +24,7 @@ test('das Bad gehört zum Haus, hineinsehen kann das Alien nur durch seine Tür,
   // Die Hand hält auch hier nie in einer Wand.
   for (let x = -14; x <= 35; x += 0.7) for (let z = 44; z <= 70; z += 0.7) {
     const p = amHohenVorbei({ x, z });
-    assert.ok(!inWand(p) && (imBad(p) || imWildgarten(p) || p.z <= 46.6 || ['garage', 'heizraum'].includes(bereichBei(p))), `${x} ${z}: ${p.x} ${p.z}`);
+    assert.ok(!inWand(p) && (imBad(p) || imWildgarten(p) || p.z <= 46.6 || ['terrarien', 'heizraum'].includes(bereichBei(p))), `${x} ${z}: ${p.x} ${p.z}`);
     if (x > BAD.x0 + 1 && x < BAD.x1 - 1 && z > BAD.z0 + 1 && z < BAD.z1 - 1) assert.ok(imBad(p) || (x > 26 && z < 56 && bereichBei(p) === 'heizraum'), `${x} ${z}: ${p.x} ${p.z}`);
   }
 });

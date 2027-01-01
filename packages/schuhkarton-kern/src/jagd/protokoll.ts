@@ -47,9 +47,11 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 41 Reiten auf der Kreatur: eine neue Lage der Figur, ihr Weg an der Wand und eigene Nummern für die Ausgänge zu zweit,
  * 42 die Aufgaben am Terrarium verzeihen mehr, und neben dem Gang zum Bad steht eine Wand: Ein altes Gerät finge nach einem Fehler von vorn an, wo der Server weitermacht.
  * 43 durch alles, was offen steht, läuft man einfach hindurch: Ein altes Gerät bliebe davor stehen und böte einen Knopf an, der nichts mehr bewirkt.
- * 44 der Spinnentunnel zwischen Bad und Garage, der Heizraum mit eigener Tür und der Kessel, der überheizt: Ein altes Gerät liefe durch Wände und stieße sich, wo keine mehr sind.
+ * 44 der Spinnentunnel zwischen Bad und Garage, der Heizraum mit eigener Tür und der Kessel, der überheizt: Ein altes Gerät liefe durch Wände und stieße sich, wo keine mehr sind,
+ * 44 am Damm wird nur noch schnell gekurbelt: Ein altes Gerät wartete auf Wellen, die es nicht mehr gibt, und schickte Züge ohne Stand.
+ * 45 das Lasernetz im Spinnentunnel: Ein altes Gerät liefe einfach hindurch, wo der Server ihn vor jeder Ebene anhält.
  */
-export const PROTOKOLL = 44;
+export const PROTOKOLL = 45;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -173,6 +175,8 @@ function punkte(v: unknown, feld: { b: number; h: number } = KNACKFELD): number[
   if (!Array.isArray(v) || v.length === 0 || v.length % 2 !== 0 || v.length > 2 * PUNKTE_HOECHSTENS || !v.every(zahl)) return null;
   return v.map((p, i) => klemme(p, 0, i % 2 === 0 ? feld.b : feld.h));
 }
+/** So oft dreht niemand an einer Aufgabe; darüber ist es kein Stand, sondern Unsinn. */
+const KURBELSTAND = 1000;
 function leseKnack(roh: unknown): KnackZug | null {
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
   const z = roh as Record<string, unknown>, { um } = z;
@@ -195,7 +199,7 @@ function leseKnack(roh: unknown): KnackZug | null {
       return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;
     }
     case 'giessen': return typeof z.giesst === 'boolean' ? { spiel: 'giessen', giesst: z.giesst, um } : null;
-    case 'kurbeln': return { spiel: 'kurbeln', um };
+    case 'kurbeln': return zwischen(z.stand, 0, KURBELSTAND) ? { spiel: 'kurbeln', stand: z.stand, um } : null;
     default: return leseKnackMehr(z, um, punkte);
   }
 }

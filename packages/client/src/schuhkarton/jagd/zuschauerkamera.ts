@@ -10,6 +10,7 @@
  */
 import { FEST, GRUND, INNEN, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { weich } from './anflug';
@@ -32,7 +33,7 @@ export const FLIEGT = { langsam: 8, schnell: 30, unten: 2, oben: 32 } as const;
 /** So schnell kommt sie auf Tempo und wieder zum Stehen. */
 const TRAEGE = 6;
 /** Dorthin darf sie: über Haus und Garten und ein Stück darum herum. Vorn mehr, denn von dort schaut man ins Haus hinein. `unten`: über dem Boden, auch über dem der Garage. */
-export const RAUM = { x0: GRUND.x0 - 8, x1: GRUND.x1 + 8, z0: GRUND.z0 - 8, z1: GARAGE.z1 + 26, unten: 0.5, oben: 46 } as const;
+export const RAUM = { x0: GRUND.x0 - 8, x1: GARAGE.x1 + 8, z0: GRUND.z0 - 8, z1: TERRARIENRAUM.z1 + 26, unten: 0.5, oben: 46 } as const;
 /** Fast senkrecht hinab und hinauf; ganz senkrecht wüsste niemand mehr, wo vorn ist. */
 const NEIGUNG = 1.45;
 /** Wie die Kamera des Menschen: So fühlt sich der Finger in beiden gleich an. */
@@ -98,12 +99,17 @@ function dazwischen(a: Blick, b: Blick, t: number): Kameralage {
   });
 }
 
+/** `unten`: im Tunnel oder im Rohr. `irrt`: im Kleiderschrank, unter dem Bett oder in der Höhle. Dort steht sie wie die Kamera dessen, der selbst spielt. */
+export interface Folgelage extends Figurenlage { unten?: boolean; irrt?: boolean }
+/** Ab hier ist der Flug zu jemandem so gut wie zu Ende: Ist er unter den Dielen, blendet das Haus jetzt aus. */
+const FAST_DA = 0.72;
+
 export interface Zuschauerbild {
   /** Wo die Kamera im letzten Bild stand; beim ersten Mal die der eigenen Figur. */
   zuletzt: Kameralage | null;
   seiten: number;
   /** Wo der ist, dem sie folgt; null, wenn er nicht mehr da ist. */
-  wo: (z: Folgeziel) => Figurenlage | null;
+  wo: (z: Folgeziel) => Folgelage | null;
 }
 
 export class Zuschauerkamera {
@@ -142,6 +148,11 @@ export class Zuschauerkamera {
 
   /** Springt das nächste Bild an eine andere Stelle? Dann braucht es vorher ein Bild von der alten. */
   get blendet(): boolean { return this.ruhig && (!this.dabei || this.wechselt); }
+
+  /** Hinter wem sie gerade hängt: Mit dem geht sie auch unter die Dielen. Solange sie erst hinfliegt, ist es noch niemand. */
+  get dahinter(): MenschId | null { return this.art === 'folgen' && this.ziel !== null && alienNr(this.ziel) === null && !this.wechselt && (!this.weg || this.weg.t > FAST_DA) ? this.ziel as MenschId : null; }
+  /** So sehr ist sie gerade in Tropfstadt, 0 bis 1. */
+  get stadtnaehe(): number { return this.dahinter === null ? 0 : this.hinten.stadtnaehe; }
 
   ganzesHaus(): void { if (this.art !== 'haus') { this.art = 'haus'; this.wechselt = true; } }
   /** Über den Knopf: gleich ein Stück hinein. */
@@ -192,7 +203,8 @@ export class Zuschauerkamera {
     const war = this.art, b = blickAus(this.stand), t = Math.min(b.weite / engeVon(menschOeffnung(this.seiten)), (RAUM.oben - 0.8) / Math.max(0.12, Math.sin(b.neigung)));
     Object.assign(this, { art: 'frei', gier: b.gier, neigung: b.neigung, v: { x: 0, y: 0, z: 0 }, schub: 0 });
     // Hinter jemandem steht sie schon, wie sie soll.
-    if (war === 'folgen' && !this.weg) { this.ort = { ...this.stand.ort }; this.grund = bodenhoehe(this.ort); return; }
+    // Unter den Dielen geht das nicht: Dort fliegt niemand, also steigt sie erst hinauf.
+    if (war === 'folgen' && !this.weg && this.stand.ort.y > bodenhoehe(this.stand.ort) + RAUM.unten - 0.3) { this.ort = { ...this.stand.ort }; this.grund = bodenhoehe(this.ort); return; }
     this.stelleVor(b.ziel, t);
     this.wechselt = true;
   }
@@ -234,8 +246,8 @@ export class Zuschauerkamera {
       if (!f) return null;
       if (this.frisch) { this.hinten.neu(f.winkel); this.frisch = false; }
       // Fürs Alien ist einfach alles kleiner gerechnet und danach wieder groß. Klein gerechnet stünde es aber in einem anderen Zimmer, also rechnet sie ab dem Boden unter ihm.
-      const ab = m === 1 ? 0 : f.y, hoch = m === 1 ? Math.max(bodenhoehe(f), f.y) : 0;
-      const { ort, gier, neigung, oeffnung } = this.hinten.bild(dt, { x: f.x / m, y: hoch, z: f.z / m, winkel: f.winkel, tempo: f.tempo / m }, this.seiten);
+      const ab = m === 1 ? 0 : f.y, hoch = m !== 1 ? 0 : f.unten || f.stadt ? f.y : Math.max(bodenhoehe(f), f.y);
+      const { ort, gier, neigung, oeffnung } = this.hinten.bild(dt, { x: f.x / m, y: hoch, z: f.z / m, winkel: f.winkel, tempo: f.tempo / m, faehrt: f.faehrt === true, stadt: f.stadt === true }, this.seiten, f.unten, null, null, f.irrt);
       return { ort: { x: ort.x * m, y: ort.y * m + ab, z: ort.z * m }, gier, neigung, oeffnung };
     }
     this.fliegt(dt, l);

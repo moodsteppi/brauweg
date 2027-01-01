@@ -8,19 +8,21 @@ import { Matrix4 } from 'three';
 import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, lage, type Bastler, type P2 } from '../../modelle/stil-haus';
-import { tiefe } from '../ebene';
 import { SCHILDER_HOECHSTENS, type Schild } from '../freihalten';
 import { werkzeugform } from './werkzeug';
 
 /**
  * Alle Schilder, wo sie hängen; das erste hat die Nummer 1. Eine Liste für alle Häuser: Beim Wechsel der Güte steht es zweimal, und die Schilder hängen
  * beide Male an derselben Stelle. Was dort in drei Farben und mit Fragezeichen hängt, ist auch nur eines.
- * In den Höhen des Bilds, wie die Kamera und die Figuren: Die Garage wird als Ganzes tiefer gerückt, erst nachdem gebaut ist (ebene.ts).
+ * In den Orten und Höhen des Bilds, wie die Kamera und die Figuren.
  */
 export const SCHILDER: Schild[] = [];
+/** Was erst nach dem Bauen an seinen Platz gestellt wird, und wohin: die Garage. In ihrem Plan stünden ihre Schilder mitten bei den Terrarien, und dort suchte sie das Freihalten vergebens. */
+const SPAETER = new WeakMap<Bastler, Matrix4>();
+export const gestelltNach = (k: Bastler, stand: Matrix4): void => { SPAETER.set(k, stand); };
 /** `unter`: So tief liegt die Unterkante unter dem Ursprung, in dem gebaut wird. */
 const schild = (k: Bastler, b: number, h: number, unter: number, bau: () => void): void => k.schild((wo) => {
-  const e = wo.elements, ort = { x: e[12]!, z: e[14]! }, neu: Schild = { ...ort, y: e[13]! - unter - tiefe(ort), dreh: Math.atan2(e[8]!, e[10]!), b, h };
+  const stand = SPAETER.get(k), e = (stand ? stand.clone().multiply(wo) : wo).elements, neu: Schild = { x: e[12]!, z: e[14]!, y: e[13]! - unter, dreh: Math.atan2(e[8]!, e[10]!), b, h };
   let nr = SCHILDER.findIndex((s) => Math.hypot(s.x - neu.x, s.y - neu.y, s.z - neu.z) < 0.3 && Math.abs(Math.sin((s.dreh - neu.dreh) / 2)) < 0.1);
   if (nr >= 0) { const s = SCHILDER[nr]!, oben = Math.max(s.y + s.h, neu.y + h); s.b = Math.max(s.b, b); s.y = Math.min(s.y, neu.y); s.h = oben - s.y; } else if (SCHILDER.length < SCHILDER_HOECHSTENS) nr = SCHILDER.push(neu) - 1;
   return nr + 1;

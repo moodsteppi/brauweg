@@ -1,5 +1,5 @@
 /**
- * Der Froststrahler vor dem Küchenfenster: Wo der Strahl entlangläuft, gefriert die Scheibe. Er läuft dem Finger nur mit einem festen Tempo nach, also führt man ihn
+ * Der Froststrahler vor dem Fenster im Flur: Wo der Strahl entlangläuft, gefriert die Scheibe. Er läuft dem Finger nur mit einem festen Tempo nach, also führt man ihn
  * ruhig in Bahnen; und was zuerst gefroren ist, taut auch zuerst wieder. Fehler gibt es keine, nur Umwege.
  */
 import type { FrostAufgabe } from '../../typen.js';

@@ -4,7 +4,7 @@ import { Group, Vector3, type Bone, type SkinnedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BRETTER, DECKENRING, KAEFIG, LOCH, ROLLTOR, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { BRETTER_MASS as BRETTER, DECKENRING_MASS as DECKENRING, KAEFIG_MASS as KAEFIG, LOCH_MASS as LOCH, ROLLTOR_MASS as ROLLTOR, STEIGROHR_MASS as STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import type { DurchgangSicht, Fliegerstand } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { FLIEGER } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -103,7 +103,7 @@ describe('Die Ecke mit dem Papierflugzeug', () => {
   });
   it('vor dem Kippen zittert ein Brett, dann hängt es an der freien Kante hinunter und kommt wieder hoch', () => {
     for (const [i, b] of BRETTER.entries()) {
-      const mit = (s: { knarrt: number | null; kippt: number | null }, zeit: number): number => new Vector3(b.x + (b.weg * b.b) / 2, b.y, b.z).applyMatrix4(brettlage(i, { bretter: BRETTER.map((_, j) => (j === i ? s : { knarrt: null, kippt: null })) }, zeit, true)).y - b.y;
+      const mit = (s: { knarrt: number | null; kippt: number | null }, zeit: number): number => new Vector3(b.x + (b.weg.x * b.b) / 2, b.y, b.z).applyMatrix4(brettlage(i, { bretter: BRETTER.map((_, j) => (j === i ? s : { knarrt: null, kippt: null })) }, zeit, true)).y - b.y;
       expect(mit({ knarrt: null, kippt: null }, 5)).toBeCloseTo(0, 5);
       expect(mit({ knarrt: 0, kippt: null }, 5)).toBeLessThan(-0.05);
       expect(mit({ knarrt: 0, kippt: null }, 5)).toBeGreaterThan(-0.3);

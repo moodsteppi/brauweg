@@ -1,20 +1,21 @@
 /**
- * Der Spinnentunnel zwischen Bad und Garage: ein enges, rundes Gewölbe aus krummen Ziegeln, das hinter der Heizung im Bad anfängt. Hier wohnt, wenn sie gerade niemand eingesperrt hat, die
- * Spledermaus. Auf der Leine hängen ihre Socken, acht Stück vom selben Paar, für jeden Fuß eine. Auf halbem Weg geht links eine Luke in den Heizraum (heizraum.ts) ab. Bis dahin ist er
- * eben, dahinter fällt er zur Garage hinab, die im Bild tiefer liegt (ebene.ts).
+ * Der Spinnentunnel zwischen Bad und Terrarienraum: ein enges, rundes Gewölbe aus krummen Ziegeln, das hinter der Heizung im Bad anfängt. Hier wohnt, wenn sie gerade niemand eingesperrt hat, die
+ * Spledermaus. Hinter der Luke hat sie ihr Lasernetz gesponnen (lasernetz.ts); hier kleben nur die losen Fäden an den Wänden davor und dahinter. Auf der Leine hängen ihre Socken, acht Stück vom selben Paar, für jeden Fuß eine. Auf halbem Weg geht links eine Luke in den Heizraum (heizraum.ts) ab.
  *
- * Die Öffnungen in den Wänden der drei Räume macht zimmer.ts. Alles hier gehört zum Heizraum, steht also in den Höhen der Welt. Für das Alien ist der Tunnel kein Zimmer, sondern eine
+ * Die Öffnungen in den Wänden der drei Räume macht zimmer.ts. Alles hier gehört zum Heizraum. Für das Alien ist der Tunnel kein Zimmer, sondern eine
  * Mauer, in die es nicht hineingreift: Es sieht oben einen Deckel und nur die Mundlöcher.
  */
 import { Matrix4, Vector3 } from 'three';
 
 import { HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { AUSSENWAND, GARAGE, GARAGENTIEFE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { ebeneX } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
+import { NETZ } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { AUSSENWAND, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
-import { TUNNELKNICK } from '../ebene';
 import { kasten, kreis, ROHRGASSE, SCHNITT, SCHNITTKANTE, type Haus, type Zufall } from './formen';
-import { bogenlinie, gangboden, KAEMPFER, zwickel } from './gangbogen';
+import { bogenlinie, KAEMPFER } from './gangbogen';
 
 const V = VERBINDUNG, D = AUSSENWAND, R = Math.PI / 2, MITTE = (V.z0 + V.z1) / 2, HALB = (V.z1 - V.z0) / 2;
 const LUKE = { ...TUNNELLUKE, x: (TUNNELLUKE.von + TUNNELLUKE.bis) / 2, halb: (TUNNELLUKE.bis - TUNNELLUKE.von) / 2, z0: HEIZRAUM.z1, z1: V.z0 } as const;
@@ -22,7 +23,7 @@ type P3 = readonly [number, number, number];
 
 const papp = (farbe: string, linie = 1.2): Anstrich => ({ farbe, muster: 'stift', linie });
 const PUTZ: Anstrich = { farbe: '#c9a98f', muster: 'papier', gross: 2.2 }, LEHM: Anstrich = { farbe: '#8d6a63', muster: 'papier', gross: 2.4 }, FUGE = '#6b4a4c', ZIEGEL = ['#cb7356', '#c2654a', '#d58462', '#b95a44', '#dc946c'] as const;
-const FELL = '#3b2f55', SEIDE = '#f6f1ff', GLUT = '#ffb25a', TAU = '#bfeaff', KLAMMER: Anstrich = { farbe: '#cfa878', linie: 0.8 };
+const FELL = '#3b2f55', SEIDE = '#f6f1ff', GLUT = '#ffb25a', LASER = { saum: '#8a2be8', kern: '#ff8df0', tropfen: '#ffe6ff' } as const, TAU = '#bfeaff', KLAMMER: Anstrich = { farbe: '#cfa878', linie: 0.8 };
 const einer = <T>(z: Zufall, aus: readonly T[]): T => aus[Math.floor(z() * aus.length)]!;
 
 /** Ein ebenes Vieleck im Raum. Von dort gesehen, wohin es zeigen soll, laufen die Ecken links herum. */
@@ -39,15 +40,16 @@ export function baueVerbindung(h: Haus, z: Zufall): void {
   deckel(h);
   waescheleine(h);
   netze(h, z);
+  laserreste(h);
   lichter(h);
   schild(h);
 }
 
 // ---------------------------------------------------------------- Boden
 
-/** Getretener Lehm, darauf ein Läufer aus gewebter Seide. Er ist zweimal gelegt, eben und schräg, mit dem Falz im Knick. */
+/** Getretener Lehm, darauf ein Läufer aus gewebter Seide. */
 function boden({ heizraum: { k, boden: b } }: Haus, z: Zufall): void {
-  const schraeg = Math.atan2(GARAGENTIEFE, V.x1 - TUNNELKNICK), weg = Math.hypot(GARAGENTIEFE, V.x1 - TUNNELKNICK), halb = 0.42;
+  const halb = 0.42;
   const laeufer = (a: number, e: number): void => {
     k.blatt([[a, -halb], [e, -halb], [e, halb], [a, halb]], { farbe: '#5d4f86', muster: 'stoff', gross: 1.4, linie: 1 }, [], 0.012);
     for (const s of [-1, 1]) k.zug([[a, s * (halb - 0.07)], [e, s * (halb - 0.07)]], '#f0c04c', 2.6, 0.016);
@@ -55,43 +57,36 @@ function boden({ heizraum: { k, boden: b } }: Haus, z: Zufall): void {
   };
   k.an(b, () => {
     k.bei(amBoden(0, 0, MITTE), () => {
-      k.blatt([[V.x0, -HALB], [TUNNELKNICK, -HALB], [TUNNELKNICK, HALB], [V.x0, HALB]], LEHM);
-      laeufer(V.x0 + 0.35, TUNNELKNICK);
+      k.blatt([[V.x0, -HALB], [V.x1, -HALB], [V.x1, HALB], [V.x0, HALB]], LEHM);
+      laeufer(V.x0 + 0.35, V.x1 - 0.4);
       // Ein paar Steine vom Bad sind mit hineingerutscht.
       for (const [x, y, g, farbe] of [[27.95, 0.62, 0.15, '#4a9aa3'], [28.3, -0.64, 0.13, '#f2ead0'], [28.62, 0.66, 0.11, '#8ccbc4'], [28.95, -0.68, 0.1, '#e8894b']] as const) k.bei(lage(x, y, 0.006, 0, 0, z() * 1.5), () => k.blatt(kasten(g * 2, g * 1.8), { farbe, muster: 'papier', linie: 0.8, linienfarbe: FUGE }));
-      for (const s of [-1, 1]) k.bei(lage((V.x0 + TUNNELKNICK) / 2, s * (HALB - 0.3), 0.018, 0, 0, s < 0 ? 0 : Math.PI), () => k.fleck(FLECK.kante, (TUNNELKNICK - V.x0) / 2, 0.3, FARBE.loch, 0.34, 0.34));
+      for (const s of [-1, 1]) k.bei(lage((V.x0 + V.x1) / 2, s * (HALB - 0.3), 0.018, 0, 0, s < 0 ? 0 : Math.PI), () => k.fleck(FLECK.kante, (V.x1 - V.x0) / 2, 0.3, FARBE.loch, 0.34, 0.34));
     });
     k.bei(amBoden(LUKE.x, 0, (LUKE.z0 + LUKE.z1) / 2), () => {
       k.blatt(kasten(2 * LUKE.halb, LUKE.z1 - LUKE.z0), LEHM);
       for (const [x, w] of [[-0.56, 0.05], [0.02, -0.04], [0.57, 0.06]] as const) k.bei(lage(x, 0, 0.006, 0, 0, w), () => k.blatt(kasten(0.5, 0.5), { farbe: '#a7a2b0', muster: 'papier', linie: 0.8 }));
-    });
-    // Hinter der Luke geht es hinab, mit Leisten, damit niemand rutscht.
-    k.bei(lage(TUNNELKNICK, 0, MITTE, 0, 0, -schraeg).multiply(lage(0, 0, 0, 0, -R)), () => {
-      k.blatt([[0, -HALB], [weg, -HALB], [weg, HALB], [0, HALB]], LEHM);
-      laeufer(0, weg - 0.75);
-      for (let x = 0.3; x < weg - 0.8; x += 0.52) for (const s of [-1, 1]) k.blatt([[x, s * 0.5 - 0.1], [x + 0.09, s * 0.5 - 0.1], [x + 0.09, s * 0.5 + 0.22 * s + 0.1], [x, s * 0.5 + 0.22 * s + 0.1]], { farbe: '#8d6a4b', muster: 'dielen', linie: 0.8 }, [], 0.01);
-      for (const s of [-1, 1]) k.bei(lage(weg / 2, s * (HALB - 0.3), 0.018, 0, 0, s < 0 ? 0 : Math.PI), () => k.fleck(FLECK.kante, weg / 2, 0.3, FARBE.loch, 0.34, 0.34));
     });
   });
 }
 
 // ---------------------------------------------------------------- Wände und Gewölbe
 
-/** Längs in Stücke geteilt, damit jedes eben ist und keines über den Knick reicht. */
-const STUECKE: readonly (readonly [number, number])[] = [[V.x0, LUKE.von], [LUKE.von, LUKE.bis], [LUKE.bis, TUNNELKNICK], [TUNNELKNICK, V.x1]];
+/** Längs in Stücke geteilt: Im mittleren geht es nach Norden durch die Luke. */
+const STUECKE: readonly (readonly [number, number])[] = [[V.x0, LUKE.von], [LUKE.von, LUKE.bis], [LUKE.bis, V.x1]];
 
 function waende({ heizraum: { k, fest } }: Haus, z: Zufall): void {
   k.an(fest, () => {
     for (const s of [-1, 1] as const) for (const [a, b] of STUECKE) {
       if (s < 0 && a === LUKE.von) continue;
-      const bei = s < 0 ? V.z0 : V.z1, unten: P3[] = [[a, gangboden(a), bei], [b, gangboden(b), bei]], oben: P3[] = [[b, KAEMPFER + gangboden(b), bei], [a, KAEMPFER + gangboden(a), bei]];
+      const bei = s < 0 ? V.z0 : V.z1, unten: P3[] = [[a, 0, bei], [b, 0, bei]], oben: P3[] = [[b, KAEMPFER, bei], [a, KAEMPFER, bei]];
       flaeche(k, s < 0 ? [...unten, ...oben] : [...unten, ...oben].reverse(), PUTZ);
     }
     // Die Wangen der Luke.
     for (const [x, s] of [[LUKE.von, 1], [LUKE.bis, -1]] as const) { const p: P3[] = [[x, 0, LUKE.z1], [x, 0, LUKE.z0], [x, KAEMPFER, LUKE.z0], [x, KAEMPFER, LUKE.z1]]; flaeche(k, s > 0 ? p : p.reverse(), PUTZ); }
     // Wo der Putz ab ist, schauen die Ziegel heraus.
     for (const [s, x, y, zahl] of [[-1, 28.15, 0.1, 3], [-1, 31.5, 0.42, 2], [-1, 33.4, 0.12, 3], [1, 29.1, 0.08, 2], [1, 30.9, 0.5, 2], [1, 32.7, 0.14, 3], [1, 34.4, 0.45, 2]] as const) for (let i = 0; i < zahl; i++) for (let j = 0; j < 2; j++) {
-      const a = x + i * 0.34 + j * 0.15, b = a + 0.3, u = y + j * 0.17, bei = (s < 0 ? V.z0 : V.z1) - s * 0.008, p: P3[] = [[a, u + gangboden(a), bei], [b, u + gangboden(b), bei], [b, u + 0.14 + gangboden(b), bei], [a, u + 0.14 + gangboden(a), bei]];
+      const a = x + i * 0.34 + j * 0.15, b = a + 0.3, u = y + j * 0.17, bei = (s < 0 ? V.z0 : V.z1) - s * 0.008, p: P3[] = [[a, u, bei], [b, u, bei], [b, u + 0.14, bei], [a, u + 0.14, bei]];
       flaeche(k, s < 0 ? p : p.reverse(), { farbe: einer(z, ZIEGEL), muster: 'papier', linie: 0.9, linienfarbe: FUGE });
     }
   });
@@ -108,14 +103,13 @@ function gewoelbe({ heizraum: { k, wand } }: Haus, z: Zufall): void {
   k.an(wand, () => {
     for (let i = 0; i + 1 < quer.length; i++) {
       // Von Süden (+) über den Scheitel nach Norden (−), je zwei Linien, zwischen denen ein Streifen liegt.
-      const [v0, y0] = quer[i]!, [v1, y1] = quer[i + 1]!, p = (x: number, v: number, y: number): P3 => [x, y + gangboden(x), MITTE + v];
+      const [v0, y0] = quer[i]!, [v1, y1] = quer[i + 1]!, p = (x: number, v: number, y: number): P3 => [x, y, MITTE + v];
       const streifen = (a0: number, a1: number, b0: number, b1: number): void => {
         const n = Math.max(1, Math.round((b0 - a0) / je)), versatz = i % 2 ? 0.5 : 0, teile = [0, ...Array.from({ length: n }, (_, j) => (j + versatz) / n).filter((t) => t > 0.05 && t < 0.95), 1];
         for (let j = 0; j + 1 < teile.length; j++) { const [s, t] = [teile[j]!, teile[j + 1]!]; stein([p(a0 + (b0 - a0) * s, v0, y0), p(a0 + (b0 - a0) * t, v0, y0), p(a1 + (b1 - a1) * t, v1, y1), p(a1 + (b1 - a1) * s, v1, y1)]); }
       };
       const nord = Math.max(v0, v1) < 1e-6;
-      if (nord) { streifen(V.x0, V.x0, LUKE.x + v0, LUKE.x + v1); streifen(LUKE.x - v0, LUKE.x - v1, TUNNELKNICK, TUNNELKNICK); } else streifen(V.x0, V.x0, TUNNELKNICK, TUNNELKNICK);
-      streifen(TUNNELKNICK, TUNNELKNICK, V.x1, V.x1);
+      if (nord) { streifen(V.x0, V.x0, LUKE.x + v0, LUKE.x + v1); streifen(LUKE.x - v0, LUKE.x - v1, V.x1, V.x1); } else streifen(V.x0, V.x0, V.x1, V.x1);
     }
     // Das Gewölbe der Luke, vom Heizraum bis an die schräge Kante.
     const luke = bogenlinie(-LUKE.halb, LUKE.halb, 10);
@@ -140,23 +134,28 @@ function mund(h: Haus): void {
   };
   // Im Bad noch aus dessen bunten Steinen, im Heizraum aus Ziegeln.
   h.badezimmer.k.bei(lage(V.x0, 0, MITTE, -R), () => kranz(h.badezimmer.k, h.badezimmer.fest, h.badezimmer.wand, HALB, ['#e8894b', '#f2ead0', '#4a9aa3', '#f2ead0']));
-  // In der Garage aus Feldsteinen wie ihre Wand. Deren Loch ist eckig, dahinter macht ein Stück Mörtel es rund. Ihr `fest` reicht auch für das Alien weiter hinauf, als der Bogen hoch ist.
-  const { k: g, fest } = h.garage, mitte = lage(V.x1, 0, MITTE, R);
-  g.bei(mitte, () => { kranz(g, fest, fest, HALB, ['#a59eb6', '#8d86a2', '#b8b1c8']); g.an(fest, () => g.bei(lage(0, 0, 0.004), () => zwickel(g, -HALB, HALB, { farbe: '#6d6780', muster: 'papier' }))); });
+  // Bei den Terrarien aus dunklen, moosigen Steinen.
+  h.terrarien.k.bei(lage(V.x1, 0, MITTE, R), () => kranz(h.terrarien.k, h.terrarien.fest, h.terrarien.wand, HALB, ['#6f8f6a', '#8d86a2', '#5f7f78', '#a59eb6']));
   h.heizraum.k.bei(lage(LUKE.x, 0, LUKE.z0, Math.PI), () => kranz(h.heizraum.k, h.heizraum.fest, h.heizraum.wand, LUKE.halb, ZIEGEL));
 }
 
-/** Was das Alien davon sieht: den Deckel auf dem Gewölbe, bis zur Garage hinab, mit dem Weg darunter in Strichen und obenauf eine kleine Spinne, damit es weiß, wem er gehört. */
+/** Was das Alien davon sieht: den Deckel auf dem Gewölbe, mit dem Weg darunter in Strichen und obenauf eine kleine Spinne, damit es weiß, wem er gehört. */
 function deckel({ heizraum: { k, fest, krone } }: Haus): void {
-  const z0 = LUKE.z0, z1 = V.z1 + D, x0 = V.x0, x1 = GARAGE.x0 - D, unten = SCHNITT - GARAGENTIEFE;
+  const z0 = LUKE.z0, z1 = V.z1 + D, x0 = V.x0, x1 = TERRARIENRAUM.x0;
   k.an(krone, () => {
     k.bei(amBoden(0, SCHNITT, 0), () => k.blatt([[x0, -z1], [x1, -z1], [x1, -z0], [x0, -z0]], { ...SCHNITTKANTE, linie: 1.3 }));
-    flaeche(k, [[x1, SCHNITT, z1], [GARAGE.x0, unten, z1], [GARAGE.x0, unten, z0], [x1, SCHNITT, z0]], SCHNITTKANTE);
     k.bei(amBoden(0, SCHNITT + 0.012, MITTE), () => {
       const striche = (von: P2, bis: P2): void => { const l = Math.hypot(bis[0] - von[0], bis[1] - von[1]), n = Math.round(l / 0.42); for (let i = 0; i < n; i++) k.zug([0.1, 0.62].map((t): P2 => [von[0] + ((bis[0] - von[0]) * (i + t)) / n, von[1] + ((bis[1] - von[1]) * (i + t)) / n]), '#7a5a8a', 3); };
       striche([x0 + 0.1, -HALB], [x1, -HALB]); striche([x0 + 0.1, HALB], [LUKE.von, HALB]); striche([LUKE.bis, HALB], [x1, HALB]); striche([LUKE.von, HALB], [LUKE.von, HALB + D]); striche([LUKE.bis, HALB], [LUKE.bis, HALB + D]);
       k.bei(lage(LUKE.x, 0, 0.004), () => spinnchen(k, 0.42));
-      for (const x of [32.1, 32.75, 33.4, 34.05]) k.bei(lage(x, 0.2, 0.004), () => socke(k, 0.8));
+      // Hier hängt ihr Netz: je Ebene ein Strich quer, dazwischen Fangfäden, von Wand zu Wand.
+      for (let nr = 0; nr < NETZ.ebenen; nr++) {
+        const x = ebeneX(nr), b = HALB - 0.06;
+        for (const [farbe, dick, hoch] of [[LASER.saum, 9, 0.004], [LASER.kern, 3.6, 0.008]] as const) {
+          k.zug([[x, -b], [x + 0.05, 0], [x, b]], farbe, dick, hoch);
+          if (nr + 1 < NETZ.ebenen) for (const s of [-0.62, -0.22, 0.22, 0.62]) k.zug([[x + (Math.abs(s) < 0.4 ? 0.04 : 0.02), s * b], [x + NETZ.abstand / 2, s * b * 0.82], [ebeneX(nr + 1) + (Math.abs(s) < 0.4 ? 0.04 : 0.02), s * b]], farbe, dick * 0.62, hoch);
+        }
+      }
     });
   });
   // Nach Süden, zur Rohrgasse hin, hört er auf: Dort sieht man die Mauer von außen. Weiter vorn gehört sie dem Bad.
@@ -185,13 +184,13 @@ function socke(k: Bastler, g: number): void {
 
 /** Die Leine hängt an der Südwand gegenüber der Luke, so dicht unter dem Gewölbe, dass niemand hineinläuft. */
 function waescheleine({ heizraum: { k, oben } }: Haus): void {
-  const z = V.z1 - 0.15, auf = (x: number): number => 1.33 + gangboden(x), [a, b] = [28.45, 32.95], nagel = papp('#8b95a1', 1);
-  const durch = (x: number): number => auf(x) - 0.035 * Math.sin(((x - a) / (b - a)) * 4 * Math.PI) ** 2;
+  const z = V.z1 - 0.15, auf = 1.33, [a, b] = [28.0, 31.1], nagel = papp('#8b95a1', 1);
+  const durch = (x: number): number => auf - 0.035 * Math.sin(((x - a) / (b - a)) * 4 * Math.PI) ** 2;
   k.an(oben, () => k.stueck(() => {
-    for (const x of [a, (a + b) / 2, b]) k.bei(lage(x, auf(x), z + 0.06), () => k.quader(0.05, 0.05, 0.14, nagel));
+    for (const x of [a, (a + b) / 2, b]) k.bei(lage(x, auf, z + 0.06), () => k.quader(0.05, 0.05, 0.14, nagel));
     k.schlauch(Array.from({ length: 13 }, (_, i) => a + ((b - a) * i) / 12).map((x) => [x, durch(x), z] as const), 0.013, 4, { farbe: SEIDE, linie: 0.8 });
     for (let i = 0; i < 8; i++) {
-      const x = a + 0.28 + i * 0.555;
+      const x = a + 0.2 + i * 0.385;
       // Zur Mitte des Tunnels hin: Von hinten sähe man nur die Wand.
       k.bei(lage(x, durch(x) + 0.01, z - 0.025, Math.PI, 0, 0.06 * Math.sin(i * 2.3)), () => { socke(k, 0.72); k.bei(lage(0, -0.015, 0.014), () => k.quader(0.035, 0.085, 0.035, KLAMMER)); });
     }
@@ -208,20 +207,41 @@ function netze({ heizraum: { k, oben } }: Haus, z: Zufall): void {
     for (const [i, r] of [[1, 1], [2, 0.7], [3, 1], [4, 0.38], [5, 1]] as const) { const [x, y] = p(i, r), g = 0.014 + 0.008 * z(); k.blatt(kreis(g, 6).map(([u, v]): P2 => [x + u, y + v]), { farbe: TAU, licht: [0.6, 1] }, [], 0.004); }
   };
   k.an(oben, () => {
-    for (const [x, von, bis, tief] of [[28.05, 0.5, 0.94, 0.34], [31.15, 0.08, 0.46, 0.3], [33.2, 0.52, 0.95, 0.32], [35.2, 0.06, 0.5, 0.34]] as const) k.bei(lage(x, gangboden(x), MITTE, -R), () => netz(von, bis, tief));
+    for (const [x, von, bis, tief] of [[28.05, 0.5, 0.94, 0.34], [30.4, 0.08, 0.46, 0.3], [35.75, 0.06, 0.5, 0.34]] as const) k.bei(lage(x, 0, MITTE, -R), () => netz(von, bis, tief));
     // Zwei Fäden laufen durchs Gewölbe der Luke.
     for (const [u, t] of [[-0.5, 0.35], [0.4, 0.2]] as const) k.schlauch([[LUKE.x + u, 1.5, LUKE.z0 + 0.1], [LUKE.x + u * 0.4, 1.56, LUKE.z0 + 0.5 + t], [LUKE.x - u * 0.3, 1.68, MITTE]], 0.007, 3, { farbe: SEIDE });
   });
 }
 
-/** Zwei Laternen aus Nussschalen, und durch die Luke fällt die Glut aus dem Heizraum. */
+/** Lose Enden vom Lasernetz, an den Wänden entlang und um die Ecke gespannt: Sie tun niemandem etwas und verraten schon im Bad, was hier wohnt. Je einer breit und dunkel, darauf der helle. */
+function laserreste({ heizraum: { k, oben } }: Haus): void {
+  const faden = (p: readonly P3[]): void => {
+    k.schlauch(p, 0.013, 4, { farbe: LASER.saum, licht: [0.6, 0.9] });
+    k.schlauch(p.map(([x, y, z]): P3 => [x, y + 0.004, z + (z < MITTE ? 0.01 : -0.01)]), 0.007, 3, { farbe: LASER.kern, licht: [1, 1] });
+    for (const [x, y, z] of [p[0]!, p[p.length - 1]!]) k.bei(lage(x, y, z), () => k.kugel(0.03, 6, { farbe: LASER.tropfen, licht: [1, 1] }));
+  };
+  const an = (x: number, y: number, s: -1 | 1): P3 => [x, y, MITTE + s * (y <= KAEMPFER ? HALB - 0.02 : Math.cos(Math.asin(Math.min(1, (y - KAEMPFER) / (V.hoch - KAEMPFER)))) * HALB - 0.02)];
+  k.an(oben, () => {
+    faden([an(27.95, 1.5, -1), an(28.5, 1.28, -1), an(29.05, 1.38, -1)]);
+    faden([an(28.1, 0.55, 1), an(28.9, 0.86, 1), an(29.8, 0.98, 1)]);
+    faden([an(28.9, 0.86, 1), an(29.15, 0.4, 1)]);
+    faden([an(31.0, 0.3, -1), an(31.35, 0.85, -1), an(31.6, 1.35, -1)]);
+    faden([an(30.3, 1.2, 1), an(31.1, 0.9, 1), an(31.7, 1.25, 1)]);
+    faden([an(35.3, 0.35, 1), an(35.6, 0.9, 1), an(35.85, 1.3, 1)]);
+    faden([an(35.25, 1.3, -1), an(35.8, 0.7, -1)]);
+  });
+}
+
+/** Vor dem Lasernetz: Darin stieße jeder mit dem Kopf daran, der oben hindurchspringt. */
+const LATERNEN = [28.6] as const;
+/** Eine Laterne aus einer Nussschale, und durch die Luke fällt die Glut aus dem Heizraum. */
 function lichter({ heizraum: { k, oben, boden: b } }: Haus): void {
   k.an(b, () => k.bei(amBoden(LUKE.x, 0.022, MITTE - 0.35), () => k.fleck(FLECK.schein, 1.1, 0.95, GLUT, 0.3, 0.5)));
-  k.an(oben, () => { for (const x of [31.9, 34.3]) k.stueck(() => k.bei(lage(x, V.hoch + gangboden(x), MITTE), () => {
+  k.an(oben, () => { for (const x of LATERNEN) k.stueck(() => k.bei(lage(x, V.hoch, MITTE), () => {
     k.schlauch([[0, 0.02, 0], [0.01, -0.14, 0]], 0.01, 3, { farbe: SEIDE });
     k.bei(lage(0, -0.2, 0), () => { k.kugel(0.075, 8, { farbe: '#ffe2a0', licht: [0.9, 1], linie: 0.8 }, 0.07); k.bei(lage(0, 0.03, 0), () => k.drehkoerper([[0.09, -0.02], [0.08, 0.05], [0, 0.08]], 8, papp('#8d6a4b', 0.9))); });
   })); });
-  k.an(oben, () => { for (const x of [31.9, 34.3]) for (const s of [-1, 1]) k.bei(lage(x, 1.0 + gangboden(x), MITTE + s * (HALB - 0.012), s < 0 ? 0 : Math.PI), () => k.fleck(FLECK.schein, 0.9, 0.6, '#ffd08a', 0.16, 0.4)); });
+  k.an(oben, () => { for (const x of LATERNEN) for (const s of [-1, 1]) k.bei(lage(x, 1.0, MITTE + s * (HALB - 0.012), s < 0 ? 0 : Math.PI), () => k.fleck(FLECK.schein, 0.9, 0.6, '#ffd08a', 0.16, 0.4)); });
 }
 
 /** Über dem Bogen im Bad, neben der Heizung, ein Brettchen mit ihrem Bild. */

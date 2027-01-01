@@ -11,9 +11,10 @@
  *
  * Nur Rechnen: kein three.js. Wo sie wann steht, sind Stützpunkte; dazwischen fährt sie weich und nie über einen hinaus, damit sie in keinem Möbel landet (sabotagefilm.test.ts).
  */
-import { MASCHINEN, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { EIMERBRETT, eimerlage, KNALLUM, LOSUM, SCHAUTUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
-import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { MASCHINEN, MOTOR_MASS as MO, RAUMSCHIFF_MASS as RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { EIMERBRETT_MASS as EIMERBRETT, eimerlageMass, KNALLUM, LOSUM, SCHAUTUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
+import { LOCH_MASS as LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { ortIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import { VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { hinaus } from '@brauweg/schuhkarton-kern/jagd/kreatur';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -36,7 +37,7 @@ export const FILM = {
   hochkant: 1.55,
 } as const;
 
-const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), ZH = zeiten(WASSERHAHN), ZR = zeiten(HEIZREGLER), DX = MASCHINEN.domino.x, { fernseher: TV, motor: MO } = MASCHINEN;
+const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), ZH = zeiten(WASSERHAHN), ZR = zeiten(HEIZREGLER), DX = MASCHINEN.domino.x, { fernseher: TV } = MASCHINEN;
 const dasAuto = (vor: number) => (t: number): Stelle => { const l = autoLage(t); return [l.x, l.y + 0.45, l.z - vor]; };
 
 /** Springt der Motor zum zweiten Mal an, geht sein Film anders weiter: Das Schiff hebt ab und kracht ins Rolltor. Bis dahin ist er derselbe. */
@@ -80,7 +81,7 @@ export const FARBFILM = 40;
 const HEIM = 0.55;
 export const FARBENDE = SCHAUTUM + HEIM;
 /** Sie folgt dem Eimer hinunter, aber nicht ganz so tief: Dann bleibt das Brett mit dem, der ihm nachschaut, am oberen Rand im Bild. */
-const derEimer = (t: number): Stelle => { const { x, y, z } = eimerlage({ lage: 'kippt', seit: 0, mal: 1 }, t).mitte; return [x - 0.2, EIMERBRETT.y + 0.4 + (y - EIMERBRETT.y - 0.4) * 0.6, z]; };
+const derEimer = (t: number): Stelle => { const { x, y, z } = eimerlageMass({ lage: 'kippt', seit: 0, mal: 1 }, t).mitte; return [x - 0.2, EIMERBRETT.y + 0.4 + (y - EIMERBRETT.y - 0.4) * 0.6, z]; };
 
 interface Film {
   stuetzen: readonly Stuetze[];
@@ -93,6 +94,8 @@ interface Film {
   schnitte?: readonly number[];
   /** Ohne das dauert er so lange wie die Sabotage dieser Nummer. */
   dauer?: number;
+  /** Er spielt in der Garage: Alle Orte zählen in ihrem Plan (garagenplan.ts im Kern). */
+  imPlan?: boolean;
 }
 /** Je Sabotage und je Glas. `ruhig`: Wer weniger Bewegung eingestellt hat, sieht nur diese stehenden Bilder, jedes ab seiner Zeit, mit einer Blende dazwischen. */
 const FILME: Readonly<Record<number, Film>> = {
@@ -164,6 +167,7 @@ const FILME: Readonly<Record<number, Film>> = {
   },
   // Erst von der Seite, wie er stemmt; dann weicht sie über die Treppe zurück, bis Brett, Eimer und Boden zugleich zu sehen sind.
   [FARBFILM]: {
+    imPlan: true,
     stuetzen: [
       { t: 0, ort: [55.5, 6.5, 50.4], ziel: derEimer, offen: 50 },
       { t: LOSUM - 0.2, ort: [56.0, 5.7, 52.4], ziel: derEimer, offen: 50 },
@@ -176,6 +180,7 @@ const FILME: Readonly<Record<number, Film>> = {
   },
   // Dicht am Griff, solange er zieht. Springt der Motor an, steigt sie zwischen den Rippen der Haube hinaus und schaut von draußen zu, wie die Motorplatte auffliegt.
   [MOTOR]: {
+    imPlan: true,
     stuetzen: [
       { t: 0, ort: [52.0, 3.75, 57.9], ziel: [MO.x, 2.75, 56.1], offen: 50 },
       { t: SEILZUG.ab[2], ort: [51.9, 3.5, 57.6], ziel: [MO.x, 2.8, 56.0], offen: 44 },
@@ -213,6 +218,7 @@ const FILME: Readonly<Record<number, Film>> = {
   },
   // Sie flieht zur Südseite, sieht zu, wie es stottert und abhebt, schwenkt ihm nach zum Tor und wieder zurück, bis es liegt. Zuletzt schaut sie durch das Loch in den Himmel.
   [STARTFILM]: {
+    imPlan: true,
     stuetzen: [
       { t: 0, ort: [52.0, 3.75, 57.9], ziel: [MO.x, 2.75, 56.1], offen: 50 },
       { t: SEILZUG.ab[2], ort: [51.9, 3.5, 57.6], ziel: [MO.x, 2.8, 56.0], offen: 44 },
@@ -232,7 +238,7 @@ const FILME: Readonly<Record<number, Film>> = {
 };
 
 /** Die Stützpunkte stehen in den Höhen der Regeln. In der Garage liegt das Bild tiefer. */
-const punkt = ([x, y, z]: Stelle): Punkt3 => insBild({ x, y, z }), GRAD = Math.PI / 180;
+const punktIn = (imPlan = false) => ([x, y, z]: Stelle): Punkt3 => insBild(imPlan ? ortIn({ x, y, z }) : { x, y, z }), GRAD = Math.PI / 180;
 
 function lageAus(ort: Punkt3, ziel: Punkt3, offen: number, seiten: number): Kameralage {
   const x = ziel.x - ort.x, y = ziel.y - ort.y, z = ziel.z - ort.z, k = 1 + (FILM.hochkant - 1) * hochkant(seiten);
@@ -240,7 +246,7 @@ function lageAus(ort: Punkt3, ziel: Punkt3, offen: number, seiten: number): Kame
 }
 /** Wo die Filmkamera `t` Sekunden nach dem Druck steht. `ziel`: worauf sie schaut. */
 export function filmlage(nr: number, t: number, seiten: number, ruhig = false): Kameralage & { ziel: Punkt3 } {
-  const { stuetzen: alle, ruhig: bilder, schnitte = [] } = FILME[nr]!, ab = schnitte.filter((s) => s <= t).at(-1) ?? 0, bis = schnitte.find((s) => s > t) ?? Infinity, stuetzen = ruhig ? alle : alle.filter((s) => s.t >= ab && s.t < bis), bei = (z: Stuetze['ziel']): Stelle => (typeof z === 'function' ? z(t) : z);
+  const { stuetzen: alle, ruhig: bilder, schnitte = [], imPlan } = FILME[nr]!, punkt = punktIn(imPlan), ab = schnitte.filter((s) => s <= t).at(-1) ?? 0, bis = schnitte.find((s) => s > t) ?? Infinity, stuetzen = ruhig ? alle : alle.filter((s) => s.t >= ab && s.t < bis), bei = (z: Stuetze['ziel']): Stelle => (typeof z === 'function' ? z(t) : z);
   if (ruhig) {
     const s = stuetzen[bilder.filter(([ab]) => ab <= t).at(-1)?.[1] ?? 0]!, ziel = punkt(typeof s.ziel === 'function' ? s.ziel(s.t) : s.ziel), ort = punkt(s.ort);
     return { ...lageAus(ort, ziel, s.offen, seiten), ziel };

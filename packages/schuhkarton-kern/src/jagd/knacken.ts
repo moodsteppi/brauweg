@@ -8,7 +8,8 @@
  *   und durchgang.ts. Jede Person hat ihre eigene Aufgabe, was jeder schafft, zählt zusammen. Was geschafft ist, bleibt auch, wenn alle weglaufen.
  * Welches Spiel: am selben Kästchen oder Ausgang für dieselbe Person keines zweimal, und lieber eines, das lange nicht dran war. Wer
  *   weggeht und wiederkommt, bekommt dasselbe noch einmal, sonst würfelte man sich so ein leichtes.
- * Das letzte Schloss am Damm im Wildgarten ist immer die Kurbel; rutscht sie zurück, geht auch der Riegel wieder ein Stück zu, und das Alien hört es (laerm).
+ * Das letzte Schloss am Damm im Wildgarten ist immer die Kurbel. Wird jemand dabei zu langsam, quietscht sie, und das Alien hört es (laerm); verloren geht nichts, und gesperrt ist auch nichts.
+ * Schreibt dafür auch welt.damm.quietschUm und Mensch.lautBis.
  * Schreibt auch Mensch.tutAn/zustand (beim Ablassen). Meldet: knackZug, riegel, scheppern; am Terrarium meldet terrarium.ts, was danebengeht. Zahlen: KNACK, KNACKEN, KNACKSPIELE.
  */
 import { DURCHGAENGE, klemme } from './arena.js';
@@ -17,7 +18,7 @@ import { istKurbel } from './tun.js';
 import { anteil, fehlerZeit, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from './knack/index.js';
 import { amWerk } from './horchen.js';
 import { siehtMensch } from './sicht.js';
-import type { Aktion, KnackArt, Kontext, Mensch, MenschId, Riegelstand, RegelteilFabrik, Teilsicht, TunZiel, Welt } from './typen.js';
+import type { Aktion, KnackArt, Kontext, KurbelAufgabe, Mensch, MenschId, Riegelstand, RegelteilFabrik, Teilsicht, TunZiel, Welt } from './typen.js';
 import { danebengegangen } from './terrarium.js';
 import { menschAnSitz, nurKreatur } from './welt.js';
 import { KNACKEN, KNACKSPIELE, KRACH, TERRARIUMSPIELE } from './werte.js';
@@ -77,11 +78,11 @@ export const knacken: RegelteilFabrik = () => {
     if (s.auf === knack.riegel) s.fortschritt = Math.max(0, s.fortschritt - Math.max(0, knack.gezaehlt - noch));
     knack.gezaehlt = Math.min(knack.gezaehlt, noch);
   }
-  /** Die Kurbel ist einen Zahn zurückgerutscht, und der Schieber mit ihr. Das kracht durch den ganzen Garten. */
-  function zurueck(k: Kontext, f: Mensch): void {
-    verliere(k, f);
+  /** Die Kurbel quietscht durch den ganzen Garten. Ob es ein Alien hörte, erfährt, wer dreht: am Ohr auf seinem Bildschirm. */
+  function quietsche(k: Kontext, f: Mensch, a: KurbelAufgabe): void {
+    k.welt.damm.quietschUm = a.quietschUm;
     f.lautBis = Math.max(f.lautBis, k.welt.zeit + KRACH.laut);
-    laermt(k, f);
+    if (laermt(k, f)) a.gehoertUm = a.quietschUm;
   }
 
   /** `um`: bis zu dieser Zeit ist gerechnet. */
@@ -94,9 +95,9 @@ export const knacken: RegelteilFabrik = () => {
       if (aufgabe.art === 'schnitt' || aufgabe.art === 'haken' || aufgabe.art === 'gloeckchen') {
         verliere(k, f);
         danebengegangen(k, f, aufgabe.art);
-      } else if (aufgabe.art === 'kurbeln') zurueck(k, f);
-      else if (!nurKreatur(k.welt) && !siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });
+      } else if (!nurKreatur(k.welt) && !siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });
     }
+    if (urteil === 'laut' && f.knack!.aufgabe.art === 'kurbeln') quietsche(k, f, f.knack!.aufgabe);
     verbuche(k, f);
   }
 

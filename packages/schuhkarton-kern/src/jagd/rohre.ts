@@ -11,11 +11,10 @@
  *    +------Schrank-----####---Regal-+     Für die Regeln liegen die Rohre auf einer Ebene für sich tief unter dem Haus, wie die Tunnel: So steht nie jemand
  *    |                               |     zugleich in der Wand und im Zimmer, und was unten gilt (untenDrin), gilt auch hier. Dass man in der Wand ist, zeigt
  *    +-----Wand--####-+---Wand-------+     das Bild; der Grundriss ist genau der von Mauern und Möbeln. Über den Türen führt die Leitung oben hinüber.
- *    |                |          Spüle
+ *    |                |               Garage
  *    |              Wand             |
- *   Wand                             |
- *                     Wand---+-------+
- *                          Garage
+ *   Wand                          Spüle
+ *                     Wand-----------+
  */
 import { aufLinie } from './tunnel.js';
 import type { Punkt } from './typen.js';
@@ -44,9 +43,9 @@ export const ROHRLOECHER: readonly Rohrloch[] = [
   // Flur: im untersten Fach vom Schuhregal und neben der Tür zur Küche.
   loch('schuhregal', 58, 3.4, 0, 1, 4), loch('wand', 43.4, 22.4, 0, -1),
   // Küche: im Schrank unter der Spüle und gegenüber in der Südwand.
-  loch('spuele', 63.6, 25, -1, 0, 5), loch('wand', 46, 46, 0, -1),
-  // Garage: gleich neben dem Raumschiff in derselben Wand, nur auf der anderen Seite.
-  loch('wand', 51.6, 47.2, 0, 1),
+  loch('spuele', 63.6, 37.6, -1, 0, 5), loch('wand', 46, 46, 0, -1),
+  // Garage: in der Wand zur Küche, gleich neben der Treppe des Alien.
+  loch('wand', 69.2, 32.7, 1, 0),
 ];
 /** So weit vor (oder hinter) der Mitte einer Öffnung. */
 const vor = (l: Rohrloch, weit: number): Punkt => ({ x: l.x + l.nx * weit, z: l.z + l.nz * weit });
@@ -66,7 +65,7 @@ export const STOPFEN: readonly Stopfen[] = [{ womit: 'technik', x: 52.8, z: N },
 /** Die Leitung bis zum Stopfen (−1: von Westen) und dahinter weiter (1). */
 const am = (nr: number, seite: -1 | 1): Punkt => ({ x: STOPFEN[nr]!.x + seite * ROHRWERTE.stopfen, z: STOPFEN[nr]!.z });
 export const ROHRE: readonly Rohr[] = [
-  ...linie(ab(2), { x: W, z: QUER }, { x: W, z: N }, ab(0), am(0, -1)), ...linie(am(0, 1), ab(4), { x: O, z: N }, { x: O, z: QUER }, ab(6), { x: O, z: S }, ab(8), ab(7)),
+  ...linie(ab(2), { x: W, z: QUER }, { x: W, z: N }, ab(0), am(0, -1)), ...linie(am(0, 1), ab(4), { x: O, z: N }, { x: O, z: QUER }, ab(8), ab(6), { x: O, z: S }, ab(7)),
   ...linie({ x: W, z: QUER }, ab(1), am(1, -1)), ...linie(am(1, 1), { x: LAENGS, z: QUER }, ab(5), { x: O, z: QUER }), ...linie({ x: LAENGS, z: QUER }, ab(3)),
   ...ROHRLOECHER.map((l, nr) => ({ a: ab(nr), b: vor(l, 0) })),
 ];

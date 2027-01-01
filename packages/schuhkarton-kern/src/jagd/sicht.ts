@@ -44,7 +44,7 @@ export const EREIGNIS_FUER: Record<EreignisInhalt['art'], Empfaenger> = {
   knackZug: 'werSieht', riegel: 'werSieht', schluessel: 'werSieht', bekleckst: 'werSieht', dingHoch: 'alle', dingHin: 'alle', dingWeg: 'alle', entkommen: 'alle', endspurt: 'alle', verlaengerung: 'alle', ende: 'alle',
   haken: 'werSieht', seilkrach: 'alle', abflug: 'alle', absturz: 'werSieht', gelandet: 'werSieht', fehlstart: 'alle', loch: 'alle', geplatzt: 'werSieht', knarrt: 'werSieht', kippt: 'werSieht',
   einsteigen: 'werSieht', aussteigen: 'werSieht', rumms: 'werSieht', flitzerHoch: 'alle', flitzerWurf: 'alle', flitzerKracht: 'alle', flitzerHeim: 'werSieht',
-  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', blatt: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
+  schlagAnlauf: 'alle', schlag: 'alle', geworfen: 'alle', geschleudert: 'alle', streich: 'werSieht', dach: 'werSieht', stadt: 'menschen', platsch: 'werSieht', blatt: 'werSieht', netz: 'werSieht', gegossen: 'werSieht', blaetter: 'alle', post: 'werSieht', postfund: 'menschen', panne: 'alle', behoben: 'alle', alienGeht: 'alle', alienKommt: 'alle', alienDa: 'alle', spielZug: 'alien', spielFertig: 'alien',
   // Dass jemand sie befreit hat, erfährt das Alien nie. Es hört sie nur, von da an.
   terrariumLaerm: 'werSieht', befreit: 'menschen', kreaturLos: 'alle', kreaturLaut: 'alle', kreaturGefangen: 'alle', kreaturDaheim: 'alle',
   klebt: 'alle', pelltAb: 'werSieht',
@@ -82,6 +82,7 @@ function menschSicht(welt: Welt, f: Mensch, alien: boolean): MenschSicht {
   if (f.zustand === 'geworfen') sicht.liegt = r3(f.liegt);
   if (f.tanzt !== null) sicht.tanzt = r3(f.tanzt);
   if (f.blatt) sicht.blatt = { nr: f.blatt.nr, lage: f.blatt.lage, dauer: r3(f.blatt.dauer) };
+  if (f.netz) { const { platz, hin, lage, dauer, folge } = f.netz; sicht.netz = { platz, hin, lage, dauer, folge }; }
   if (f.ritt) { const { lage, nx, nz, ausgang, nach, rest, dauer } = f.ritt; sicht.ritt = { lage, nx: r3(nx), nz: r3(nz), ausgang, nach: nach && p3(nach), rest: r3(rest), dauer: r3(dauer) }; }
   if (f.klebt) sicht.klebt = { ...f.klebt, ...p3(f.klebt) };
   if (welt.zeit < f.buntBis) sicht.bunt = f.farbe;
@@ -240,9 +241,9 @@ function fliegerSicht(welt: Welt, alien: boolean): Fliegerstand {
 }
 /** Wie hoch der Fluss steht, sieht jeder. Dass gerade jemand kurbelt, sieht das Alien nur, wenn es hinschaut; sonst steht dort für es alles still wie beim Anpfiff. */
 function dammSicht(welt: Welt, alien: boolean): Dammstand {
-  const { lage, seit, weit } = welt.damm;
-  if (alien && lage !== 'offen' && (istWeg(welt) || !siehtStelle(welt, DAMMWEG.a))) return { lage: 'zu', seit: 0, weit: 0 };
-  return { lage, seit: r3(seit), weit: r3(weit) };
+  const { lage, seit, weit, quietschUm } = welt.damm;
+  if (alien && lage !== 'offen' && (istWeg(welt) || !siehtStelle(welt, DAMMWEG.a))) return { lage: 'zu', seit: 0, weit: 0, quietschUm: null };
+  return { lage, seit: r3(seit), weit: r3(weit), quietschUm };
 }
 /** Es steht nicht fest an seinem Platz wie ein Ding: Wo es im Dunkeln steht und wer damit fährt, muss das Alien selbst sehen. In einer Hand sieht es jeder. */
 function flitzerSicht(welt: Welt, alien: boolean): FlitzerSicht | null {
@@ -312,7 +313,7 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     case 'gloeckchen': return { art: 'gloeckchen', ort: s6(a.ort), schwung: s6(a.schwung), neigung: s6(a.neigung), gehalten: r3(a.gehalten), stoesse: a.stoesse.map((s) => ({ schritt: s.schritt, stoss: s3(s.stoss) })), ...laeuft(a) };
     case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
     case 'kippkasten': case 'echo': case 'halbieren': case 'schatten': case 'kaefer': return gerundet(a, r3);
-    case 'kurbeln': return { art: 'kurbeln', seit: r3(a.seit), wellen: [...a.wellen], zaehne: a.zaehne, anzahl: a.anzahl, zuletzt: a.zuletzt };
+    case 'kurbeln': return { ...a };
     // Der Pegel genauer als der Rest: Das Gerät rechnet Schritt für Schritt weiter, und knapp am Rand entscheidet das letzte Stück.
     case 'giessen': return { art: 'giessen', seit: r3(a.seit), schritt: a.schritt, pegel: r5(a.pegel), strahl: r5(a.strahl), giesst: a.giesst, gehalten: r3(a.gehalten), durst: [...a.durst] };
   }

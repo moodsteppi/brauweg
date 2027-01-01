@@ -1,0 +1,99 @@
+--- alien.ts
++++ alien-tanz.ts
+@@ -106,7 +106,9 @@
+ const EINSCHWINGEN = 24;
+ 
+ /** `nr`: das wievielte Alien es ist; das zweite hat andere Farben. */
+-export function baueAlien({ guete, nr = 0 }: Bauart & { nr?: number }): Alien { return inFarben(nr, () => baue(guete)); }
++import { tanzbild } from './mensch/tanz';
++export interface Tanzalien { gruppe: Group; tanze(t: number, dt: number): void; steh(w: { beuge: number; blick: [number, number, number]; hand?: [number, number, number] }, dt: number): void; kopf: Kopf; lieb: Haltung }
++export function baueTanzalien(guete: Guete): Tanzalien { return inFarben(0, () => baue(guete)) as unknown as Tanzalien; }
+ 
+ function baue(guete: Guete): Alien {
+   const fein = guete === 'hoch';
+@@ -354,6 +356,77 @@
+     hals.legen(v.set(1, 0, 0));
+   }
+ 
++  const lieb: Haltung = { ...BILDER.ruhig.haltung, lidOben: 58, lidUnten: -50, lidNeigung: -9, pupille: 1.25, mundBreite: 0.95, mundBogen: 0.36, wangen: 1, fuehlerAussen: 0.6, fuehlerKringel: 0.55, fuehlerWippen: 0.16, fuehlerTakt: 7, atemTiefe: 0 };
++  function rumpfUndKopf(dt: number, hx: number, mx: number, ox: number, kx: number, hueft: number, vor: number, neig: number, blickt: Vector3): void {
++    const [a, b, c] = wirbel as [Vector3, Vector3, Vector3], halb = STAND.rumpf / 2;
++    a.set(-hx, hueft - 0.35, 0.1);
++    b.set(-mx, a.y + halb * Math.cos(vor * 0.45), a.z - halb * Math.sin(vor * 0.45));
++    c.set(-ox, b.y + halb * Math.cos(vor), b.z - halb * Math.sin(vor));
++    rumpf.punkte.forEach((p, i) => { const t = i / (RUMPF_GELENKE - 1), u = 1 - t; p.copy(a).multiplyScalar(u * (1 - 2 * t)).addScaledVector(b, 4 * u * t).addScaledVector(c, t * (2 * t - 1)); });
++    rumpf.legen(v.set(1, 0, 0), 1);
++    w.set(-kx, c.y + STAND.hals * Math.cos(vor * 1.1), c.z - STAND.hals * Math.sin(vor * 1.1) - 0.45);
++    kopf.aktualisieren(dt, blickt, w, { ...lieb, neigung: neig }, 0);
++    const p = hals.punkte, n = p.length - 1;
++    kopf.punkt(v, 0, -0.9, -0.6);
++    for (let i = 0; i <= n; i++) p[i]!.lerpVectors(c, v, i / n);
++    p[0]!.y -= 0.25;
++    hals.legen(v.set(1, 0, 0));
++  }
++  const fuesse = (gangart as unknown as { fuesse: { seite: 1 | -1; ort: Vector3; winkel: number; t: number }[] }).fuesse;
++  function arme(dt: number, ziel: (seite: 1 | -1, z: Handziel) => void): void {
++    for (const seite of [1, -1] as const) {
++      schulter.copy(wirbel[1]!).lerp(wirbel[2]!, (STAND.schulter.hoch - 0.5) * 2);
++      schulter.x += seite * STAND.schulter.x;
++      schulter.applyMatrix4(leib.matrix);
++      aussen.set(seite, 0, 0.35).transformDirection(leib.matrix);
++      const z = ziele[seite];
++      z.griff = 0; z.form = 'flach'; z.tempo = 16;
++      ziel(seite, z);
++      z.ort.applyMatrix4(leib.matrix);
++      z.richtung.transformDirection(leib.matrix);
++      (seite > 0 ? greifarm : nebenarm).aktualisieren(dt, schulter, z, 0, aussen);
++    }
++    for (const o of [leib, glieder, eigen]) o.matrixWorldNeedsUpdate = true;
++  }
++  /** Derselbe Tanz wie der Churro, aus denselben Kurven: Maße des kleinen Körpers mal so viel, wie dieser hier größer ist. Bildschirm-x: positiv ist rechts im Bild. */
++  function tanze(t: number, dt: number): void {
++    const b = tanzbild(t), G = 12, B = 0.205, X = b.wurzelX * B * G, hoch = b.wurzelY * B * G * 2.2, r = b.beckenRoll, n = b.neige, L = 0.58 * 8.6;
++    const hx = b.beckenX * B * G, hueft = STAND.huefte.y - 0.1 + (b.beckenY - 0.74) * B * G * 1.25;
++    leib.matrix.makeRotationY(Math.PI + b.gier).setPosition(X, hoch, 0);
++    const roll = 0.35 * (r + n) + b.kopfRoll, ox = hx - L * (0.8 * r + 0.32 * n), kx = hx - L * (r + 0.5 * n) - 1.5 * roll, vor = 0.04 + b.beckenKipp + b.beuge * 1.1, dreh = b.kopfGier + b.brustGier;
++    rumpfUndKopf(dt, hx, hx - L * (0.4 * r + 0.08 * n), ox, kx, hueft, vor, -roll * 1.15, v.set(-(kx + 26 * Math.sin(dreh)), 7.5 - 22 * (b.kopfNick + 0.04), -30).clone());
++    (gangart as unknown as { luft: boolean }).luft = b.luft > 0.3;
++    const c = Math.cos(b.gier), si = Math.sin(b.gier);
++    for (const f of fuesse) {
++      const quer = -f.seite * (f.seite > 0 ? b.fussRx : b.fussLx) * 0.082 * G * 1.08, y = (f.seite > 0 ? b.fussRy : b.fussLy) * B * G;
++      f.ort.set(X + quer * c, hoch + y + 0.12 * b.luft, -quer * si);
++      f.winkel = b.gier - f.seite * 0.3 * (1 - b.luft);
++      f.t = -1;
++    }
++    gangart.lege(leib, -hx, hueft + 0.35, 0);
++    arme(dt, (seite, z) => {
++      const h = seite > 0 ? { x: b.handRx, y: b.handRy, z: b.handRz, ell: b.handRell } : { x: b.handLx, y: b.handLy, z: b.handLz, ell: b.handLell }, basis = wirbel[2]!, A = 6.9;
++      z.ort.set(basis.x + seite * (1.75 + A * Math.max(0.12, h.x)), basis.y - 0.4 + A * h.y * 1.1, basis.z - 0.4 - A * 0.45 * Math.max(0, h.z));
++      // Draußen zeigt die Hand hinaus, eingezogen nach vorn oben.
++      const aus = stufe(0.3, 0.75, h.x);
++      z.richtung.set(seite * mische(0.35, 1, aus), mische(h.y < -0.25 ? -1 : 0.5, h.y * 1.4, aus), mische(-0.6, -0.12, aus)).normalize();
++    });
++  }
++  function steh(a: { beuge: number; blick: [number, number, number]; hand?: [number, number, number] }, dt: number): void {
++    leib.matrix.makeRotationY(Math.PI).setPosition(0, 0, 0);
++    zurueck.copy(leib.matrix).invert();
++    const hueft = STAND.huefte.y - 0.6 * a.beuge;
++    rumpfUndKopf(dt, 0, 0, 0.2, 0.5, hueft, a.beuge, 0.16, v.set(...a.blick).applyMatrix4(zurueck).clone());
++    for (const f of fuesse) { f.ort.set(-f.seite * STAND.fuss * 1.1, 0, 0); f.winkel = -f.seite * 0.15; f.t = -1; }
++    gangart.lege(leib, 0, hueft + 0.35, 0);
++    arme(dt, (seite, z) => {
++      if (seite < 0 && a.hand) { z.ort.set(...a.hand).applyMatrix4(zurueck); z.richtung.set(0, 1, -0.1); return; }
++      z.ort.set(seite * 3, wirbel[2]!.y - 5, -0.8 - a.beuge * 1.5); z.richtung.set(0, -1, -0.1);
++    });
++  }
++  kopf.beginnen(v.set(0, 8.6, -0.6), w.set(0, 7, -30));
++  return Object.assign({ gruppe, tanze, steh, kopf, lieb }) as unknown as Alien;
++
+   const alien: Alien = {
+     gruppe,
+     beiAufsetzen: null,
+@@ -432,7 +505,5 @@
+     },
+   };
+ 
+-  kopf.beginnen(v.set(0, 8.6, -0.6), w.set(0, 1, -8));
+-  rechne(0);
+   return alien;
+ }

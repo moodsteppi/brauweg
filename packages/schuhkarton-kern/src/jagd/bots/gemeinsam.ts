@@ -5,7 +5,7 @@
  *   Das dauert, und so lange stünde auf dem Server jedes Spiel still. Darum geht es in kurzen Stücken (netzWeiter), und der Server fängt
  *   damit an, bevor jemand spielt; wer es früher braucht, rechnet den Rest am Stück (netz). Was sich bewegt (Tischbeine, Verstecke), rechnet jeder Bot in seiner `Lage` dazu, wenn das Alien etwas umstellt.
  */
-import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FEST, GANGBODEN, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, STEIGWEG, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
+import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FEST, GANGBODEN, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, STEIGWEG, TERRARIENBODEN, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
 import { BADTEILE } from '../badmoebel.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
@@ -15,13 +15,14 @@ import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { gruenBei, gruenTempo } from '../gruen.js';
 import { BIOSPHAERE, hinterGlas, inHoehle, klappenFlaeche } from '../biosphaere.js';
 import { krachBei } from '../krach.js';
+import { imNetz } from '../lasernetz.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
 import { aliensIn } from '../tun.js';
 import type { Flaeche, Hausstand, Lauffigur, OffeneAufgabe, Punkt, Punkt3, Sicht, SpielArt } from '../typen.js';
 import { nahWanne } from '../wanne.js';
 import { WANNE } from '../badezimmer.js';
-import { DT, GARTENWERTE, MENSCH, ROHRWERTE, SCHWIMMEN, STURZ, TUNNELWERTE, lichtWeite } from '../werte.js';
+import { DT, GARTENWERTE, MENSCH, NETZ, ROHRWERTE, SCHWIMMEN, STURZ, TUNNELWERTE, lichtWeite } from '../werte.js';
 import { BAUMPILZE, EICHHORNAST, PILZMASS } from '../wildgarten.js';
 import { WILDBOEDEN, WILDTEILE } from '../wildflaechen.js';
 
@@ -96,8 +97,8 @@ function umgebung(alle: readonly Flaeche[], rand: number): (i: number, j: number
 /** Takte, die eine Sprungprobe höchstens dauert. */
 const PROBE = 28;
 
-/** Der Knoten, auf dem jemand hier steht, oder der nächste daneben auf derselben Höhe; -1, wenn keiner in der Nähe ist. */
-export function knotenBei({ knoten, zellen }: Raster, p: Punkt3, umkreis = 3): number {
+/** Der Knoten, auf dem jemand hier steht, oder der nächste daneben auf derselben Höhe; -1, wenn keiner in der Nähe ist. `gilt`: Nur solche zählen. */
+export function knotenBei({ knoten, zellen }: Raster, p: Punkt3, umkreis = 3, gilt: (k: Knoten) => boolean = () => true): number {
   const cx = spalte(p.x), cz = zeile(p.z);
   let beste = -1, wert = Infinity;
   for (let r = 0; r <= umkreis && (beste < 0 || r < 2); r++) {
@@ -107,11 +108,21 @@ export function knotenBei({ knoten, zellen }: Raster, p: Punkt3, umkreis = 3): n
         const k = knoten[nr]!, hoch = Math.abs(k.y - p.y);
         if (hoch > 0.6) continue;
         const w = weit(k, p) + hoch * 2;
-        if (w < wert) { wert = w; beste = nr; }
+        if (w < wert && gilt(k)) { wert = w; beste = nr; }
       }
     }
   }
   return beste;
+}
+
+/**
+ * Steht zwischen `p` und dem Knoten nichts? Der nächste Knoten kann hinter einer dünnen Wand liegen, etwa drinnen im Terrarium, während man außen an der Scheibe
+ * steht: Dorthin liefe ein Bot ewig gegen das Glas.
+ */
+export function offenZu(p: Punkt3, k: Punkt3, fest: readonly Flaeche[]): boolean {
+  const y = Math.max(p.y, k.y) + 0.02, n = Math.ceil(weit(p, k) / (R / 2));
+  for (let i = 1; i < n; i++) if (!passt(p.x + ((k.x - p.x) * i) / n, y, p.z + ((k.z - p.z) * i) / n, fest)) return false;
+  return true;
 }
 
 /** Springt von hier geradeaus und meldet, wo er oben ankommt. Mit denselben Regeln wie die echte Figur, darum stimmt es. */
@@ -131,7 +142,8 @@ function springeAb(netz: Raster, von: Knoten, richtung: Punkt, fest: readonly Fl
     // Da fiele er hinein.
     if (ueberLoch(f.x, f.y, f.z)) return null;
     if (f.y < von.y - MENSCH.stufe) return null;
-    const nach = knotenBei(netz, f, 1);
+    // Gelandet ist er erst an einem Knoten, zu dem er von dort auch hinkommt.
+    const nach = knotenBei(netz, f, 1, (k) => offenZu(f, k, fest));
     return nach < 0 || nach === von.nr ? null : { nach, dauer: i * DT };
   }
   return null;
@@ -143,7 +155,7 @@ const ueberLoch = (x: number, y: number, z: number): boolean => Math.abs(y) < 0.
 function* baueNetz(): Generator<void, Netz> {
   const knoten: Knoten[] = [], zellen: number[][] = [], netz = { knoten, zellen };
   // Gefragt wird bis zwei Zellen weiter, und ein Sprung kommt höchstens so weit, wie man in der Zeit rennt, dazu Körper und Arme.
-  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, GANGBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), ...EIMERTEILE.filter((f) => !f.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund'), ...WILDBOEDEN, ...WILDTEILE.filter((f) => !f.spitz)], 0.1);
+  const nah = umgebung(FEST, 2 * R + 1), imSprung = umgebung(FEST, PROBE * DT * MENSCH.tempo + 1.5), stufen = umgebung([BODEN, GARAGENBODEN, TERRARIENBODEN, GANGBODEN, ...MOEBEL, ...HOCHPLATTEN, ...RUMPF.filter((f) => !f.spitz), ...TREPPE, ...BIOSPHAERE.filter((f) => !f.spitz), ...HINDERNISSE.filter((h) => !h.spitz), ...EIMERTEILE.filter((f) => !f.spitz), BADBODEN, ...BADTEILE.filter((f) => !f.spitz && f.art !== 'wannengrund'), ...WILDBOEDEN, ...WILDTEILE.filter((f) => !f.spitz)], 0.1);
   for (let i = 0; i < BREIT; i++, yield) for (let j = 0; j < TIEF; j++) {
     /** Ohne alles, was das Alien bewegen kann. */
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
@@ -160,8 +172,8 @@ function* baueNetz(): Generator<void, Netz> {
   const an = (i: number, j: number, y: number): Knoten | undefined =>
     (i < 0 || j < 0 || i >= BREIT || j >= TIEF ? undefined : zellen[i * TIEF + j]!.map((n) => knoten[n]!).find((k) => Math.abs(k.y - y) <= MENSCH.stufe));
   const amBoden = (a: Knoten, b: Knoten): number => { const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }; return a.y >= 0.05 || b.y >= 0.05 ? 1 : imWasser(m.x, m.z) ? GARTENWERTE.waten : gruenTempo(m); };
-  /** Unten rennt er, im Rohr beeilt er sich, im Bach watet er, in der Badewanne paddelt er, und durch hohes Gras geht es langsamer. */
-  const tempo = (a: Knoten, b: Knoten): number => MENSCH.tempo * (nahWanne(a) && a.y < WANNE.rand - 1 ? SCHWIMMEN.tempo / MENSCH.tempo : imRohr(a.y) ? ROHRWERTE.schnell : untenDrin(a.y) ? TUNNELWERTE.schnell : amBoden(a, b));
+  /** Durch das Lasernetz geht es Ebene für Ebene. Unten rennt er, im Rohr beeilt er sich, im Bach watet er, in der Badewanne paddelt er, und durch hohes Gras geht es langsamer. */
+  const tempo = (a: Knoten, b: Knoten): number => imNetz({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }) && !untenDrin(a.y) ? NETZ.wegtempo : MENSCH.tempo * (nahWanne(a) && a.y < WANNE.rand - 1 ? SCHWIMMEN.tempo / MENSCH.tempo : imRohr(a.y) ? ROHRWERTE.schnell : untenDrin(a.y) ? TUNNELWERTE.schnell : amBoden(a, b));
   /** So hoch kommt man nur kletternd. */
   const oben = new Set([...MOEBEL, ...HOCHPLATTEN, ...HINDERNISSE, ...BADTEILE, ...WILDTEILE].filter((h) => h.griffig).map((h) => h.y));
   for (const k of knoten) {
@@ -172,7 +184,8 @@ function* baueNetz(): Generator<void, Netz> {
       // Eine niedrige Stufe hinauf läuft er wie die Figur einfach. Schräg nur, wenn beide Seiten frei sind, sonst bliebe er an der Ecke hängen; und nie über eine dünne Stelle im Weg hinweg.
       if (n && (!dx || !dz || (an(i + dx, j, k.y) && an(i, j + dz, k.y))) && (unten ? (imRohr(k.y) ? passtInsRohr : imTunnel)((k.x + n.x) / 2, (k.z + n.z) / 2) : istFrei((k.x + n.x) / 2, Math.max(k.y, n.y), (k.z + n.z) / 2))) k.kanten.push({ nach: n.nr, art: 'gehen', kosten: (Math.hypot(dx, dz) * R) / tempo(k, n) });
     }
-    if (unten) continue;
+    // Im Lasernetz führt kein Sprung irgendwohin: Dort steht er gleich wieder auf seinem Platz.
+    if (unten || imNetz(k, R)) continue;
     for (const r of RICHTUNGEN) {
       if (an(i + r.x, j + r.z, k.y)) continue;
       const lohnt = Array.from({ length: WEGE.sprungweite }, (_, n) => n + 1).some((n) => {

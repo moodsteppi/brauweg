@@ -16,6 +16,8 @@ import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, Pannenart } from '../src/jagd/typen.js';
 import { zappellaengen } from '../src/jagd/tun.js';
 import { pegelBei, schwimmhoehe } from '../src/jagd/wanne.js';
+import { STADTEBENE, STADTFEST, STADTRAND, aufStadtgrund, imStadt } from '../src/jagd/stadt.js';
+import { TERRARIENRAUM, TERRARIENTUER } from '../src/jagd/terrarienraum.js';
 import { imWildgartenMit } from '../src/jagd/wildgarten.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
 import { ALIEN, DT, KNACKFELD, MENSCH, TAKT, TRAGEN } from '../src/jagd/werte.js';
@@ -102,7 +104,7 @@ export function falschGestellt(dinge: readonly DingStand[]): string | null {
   const da = dinge.filter((d) => d.lage !== 'gehoben' && d.lage !== 'kaputt').map((d) => dingFlaeche(d.nr, d));
   for (const [i, f] of da.entries()) {
     // Was im Garten wächst, bleibt dort, alles andere im Haus.
-    const daheim = drinnen(DINGE[Number(f.id.slice(5))]!), ragt = [INNEN, GARAGE, BAD].every((r) => f.x - f.b / 2 < r.x0 || f.x + f.b / 2 > r.x1 || f.z - f.t / 2 < r.z0 || f.z + f.t / 2 > r.z1);
+    const daheim = drinnen(DINGE[Number(f.id.slice(5))]!), ragt = [INNEN, GARAGE, BAD, TERRARIENRAUM].every((r) => f.x - f.b / 2 < r.x0 || f.x + f.b / 2 > r.x1 || f.z - f.t / 2 < r.z0 || f.z + f.t / 2 > r.z1);
     if (daheim ? ragt : !ineinander(f, GARTEN) || ineinander(f, UMRISSKASTEN)) return `${f.id} ragt hinaus`;
     const fest = FEST.find((k) => !BOEDEN.has(k) && unterkante(k) < f.y && ineinander(f, k));
     if (fest) return `${f.id} steht in ${fest.id}`;
@@ -168,14 +170,19 @@ export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: 
   // Im Durchgang führt ihn der Weg durch Wand und Boden, und zum Farbeimer steigt er schon im Rohr an der Wand hinauf.
   if (f.gang) return f.y < -TIEFE - 1e-6 && !(f.gang.nr === FARBWEG.nr ? imRohr(f.y) : f.y === ROHREBENE) ? `tiefer als der Tunnel: ${f.y}` : null;
   if (imRohr(f.y)) return f.y !== ROHREBENE || !passtInsRohr(f.x, f.z) ? `im Blech: ${f.x} ${f.y} ${f.z}` : null;
+  // Nach Tropfstadt läuft man einfach hinein. Sie liegt tief unter allem auf ihrer eigenen Ebene, mit eigenem Rand und eigenen Häusern.
+  if (imStadt(f.y)) {
+    if (f.y < STADTEBENE - 1e-6 || f.y > STADTEBENE + STADTRAND.decke || !aufStadtgrund(f.x, f.z, MENSCH.radius - 1e-6)) return `neben der Stadt: ${f.x} ${f.y} ${f.z}`;
+    return !f.hochzug && STADTFEST.some((k) => !istFrei(f.x, f.y + (f.amBoden ? 0.3 : 0.12 + Math.max(0, -f.vy) * DT), f.z, [k]) && !istFrei(f.x, f.y, f.z, [k])) ? `steckt in der Stadt: ${f.x} ${f.y} ${f.z}` : null;
+  }
   if (untenDrin(f.y)) return Math.abs(f.y + TIEFE) > 1e-9 || !imTunnel(f.x, f.z) ? `in der Erde: ${f.x} ${f.y} ${f.z}` : null;
   if (f.y < -1e-6) return `unter dem Boden: ${f.y}`;
   const r = MENSCH.radius - 1e-6;
-  // In Bad und Heizraum geht es je durch ein Loch unten in der Tür, ganz ohne Durchgang. Wer um ihre Ecke biegt, ist ihr näher als eine Armlänge; dass er nicht darin steckt, prüft unten `fest`.
-  const imLoch = f.z > GRUND.z1 - 1 && f.z < BAD.z0 + 1 && BADLOECHER.some((l) => f.x > l.von && f.x < l.bis);
+  // In Bad und Heizraum geht es je durch ein Loch unten in der Tür, zu den Terrarien durch eine offene, ganz ohne Durchgang. Wer um ihre Ecke biegt, ist ihr näher als eine Armlänge; dass er nicht darin steckt, prüft unten `fest`.
+  const imLoch = f.z > GRUND.z1 - 1 && f.z < BAD.z0 + 1 && [...BADLOECHER, TERRARIENTUER].some((l) => f.x > l.von && f.x < l.bis);
   // Im Heizraum und im Spinnentunnel zwischen Bad und Garage halten ihn deren eigene Wände; dass er in keiner steckt, prüft unten `fest`.
-  const imGang = imHeizraum(f) || (Math.abs(f.x - (VERBINDUNG.x0 + VERBINDUNG.x1) / 2) < (VERBINDUNG.x1 - VERBINDUNG.x0) / 2 + 1 && inVerbindung({ x: GARAGE.x0 - 1, z: f.z }));
-  if (!imLoch && !imWildgartenMit(f, r) && !imGang && [GRUND, GARAGE, BAD].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
+  const imGang = imHeizraum(f) || (Math.abs(f.x - (VERBINDUNG.x0 + VERBINDUNG.x1) / 2) < (VERBINDUNG.x1 - VERBINDUNG.x0) / 2 + 1 && inVerbindung({ x: VERBINDUNG.x1 - 1, z: f.z }));
+  if (!imLoch && !imWildgartenMit(f, r) && !imGang && [GRUND, GARAGE, BAD, TERRARIENRAUM].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
   // In der Wanne trägt ihn das Wasser. Wer vom Rand hineinfällt, taucht erst unter und steigt dann auf, also gilt alles zwischen Grund und Wasserspiegel.
   if (f.schwimmt) { if (!imBecken(f.x, f.z) || f.y < BECKEN.grund - 1e-6 || f.y > schwimmhoehe(pegelBei(1)) + 1e-6) return `schwimmt neben dem Wasser: ${f.x} ${f.y} ${f.z}`; }
   else if (f.amBoden) {

@@ -1,11 +1,11 @@
 /** Was im Bad, im Heizraum und im Spinnentunnel der Kamera im Weg stehen kann: ihre Wände und das Große darin. Gerechnet wird damit in freiblick.ts, von dort kommen auch die beiden Helfer. */
 import { BAD, HEIZRAUM, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { AUSSENWAND, GARAGE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { BADTEILE, HEIZUNG, HEIZTUCH, KESSEL, KLO, TOEPFE, VORHANG, WASCHTISCH, type BadteilArt } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-import { tunneltiefe } from './ebene';
 import type { Koerper } from './freiblick';
 
 /** Die geflieste Wand unter dem Wannenrand. Wer durch das Loch darin nach Tropfstadt ist, zwischen dem und der Kamera steht höchstens sie, nie die ganze Wanne. */
@@ -17,10 +17,10 @@ type Teil = Koerper['teile'][number];
 type Um = (name: string, x0: number, x1: number, z0: number, z1: number, y1: number, teile: Koerper['teile'], y0?: number, geist?: boolean) => Koerper;
 type Voll = (r: Rechteck, oben: number, unten?: number) => Teil;
 
-/** Eine Wand quer zum Spinnentunnel, aus der es in ihn hineingeht: links und rechts davon ein Stück, und darüber der Sturz. `tiefer`: So viel liegt der Boden dort im Bild unter dem vom Haus. */
-export function mitGang(voll: Voll, x: number, b: number, hoch: number, tiefer = 0, von = BAD.z0 - b, bis = BAD.z1 + b): Teil[] {
+/** Eine Wand quer zum Spinnentunnel, aus der es in ihn hineingeht: links und rechts davon ein Stück, und darüber der Sturz. */
+export function mitGang(voll: Voll, x: number, b: number, hoch: number, von = BAD.z0 - b, bis = BAD.z1 + b): Teil[] {
   const { z0, z1, hoch: sturz } = VERBINDUNG;
-  return [voll({ x, z: (von + z0) / 2, b, t: z0 - von }, hoch, -tiefer), voll({ x, z: (z1 + bis) / 2, b, t: bis - z1 }, hoch, -tiefer), voll({ x, z: (z0 + z1) / 2, b, t: z1 - z0 }, hoch, sturz - tunneltiefe(x))];
+  return [voll({ x, z: (von + z0) / 2, b, t: z0 - von }, hoch), voll({ x, z: (z1 + bis) / 2, b, t: bis - z1 }, hoch), voll({ x, z: (z0 + z1) / 2, b, t: z1 - z0 }, hoch, sturz)];
 }
 /**
  * Der Heizraum und der Spinnentunnel (heizraum.ts und verbindung.ts). Was im Kern eine Wand ist, sind hier oft zwei Körper: einer für die Seite, die im Raum zu sehen ist, und einer für das
@@ -28,9 +28,9 @@ export function mitGang(voll: Voll, x: number, b: number, hoch: number, tiefer =
  */
 function heizkoerper(um: Um, voll: Voll, { hoch, behang, innenAb, doppelt }: { hoch: number; behang: number; innenAb: number; doppelt: Teil }): Koerper[] {
   const h = HEIZRAUM, v = VERBINDUNG, mitte = (v.z0 + v.z1) / 2, kante = 0.05, z = (h.z1 + v.z0) / 2, t = v.z0 - h.z1;
-  const nord = [[v.x0, TUNNELLUKE.von, 0], [TUNNELLUKE.von, TUNNELLUKE.bis, v.hoch], [TUNNELLUKE.bis, GARAGE.x0, 0]].map(([a, b, unten]) => voll({ x: (a! + b!) / 2, z, b: b! - a!, t }, hoch, unten));
-  const sued = [voll({ x: (v.x0 + GARAGE.x0) / 2, z: v.z1 + AUSSENWAND / 2, b: GARAGE.x0 - v.x0, t: AUSSENWAND }, hoch, -1)];
-  const west = mitGang(voll, v.x0 + AUSSENWAND / 2, AUSSENWAND, hoch, 0, BAD.z0 - AUSSENWAND, v.z1 + AUSSENWAND);
+  const nord = [[v.x0, TUNNELLUKE.von, 0], [TUNNELLUKE.von, TUNNELLUKE.bis, v.hoch], [TUNNELLUKE.bis, TERRARIENRAUM.x0, 0]].map(([a, b, unten]) => voll({ x: (a! + b!) / 2, z, b: b! - a!, t }, hoch, unten));
+  const sued = [voll({ x: (v.x0 + TERRARIENRAUM.x0) / 2, z: v.z1 + AUSSENWAND / 2, b: TERRARIENRAUM.x0 - v.x0, t: AUSSENWAND }, hoch, -1)];
+  const west = mitGang(voll, v.x0 + AUSSENWAND / 2, AUSSENWAND, hoch, BAD.z0 - AUSSENWAND, v.z1 + AUSSENWAND);
   return [
     um('heiz-nord', h.x0 - innenAb, h.x1 + innenAb, h.z0 - innenAb, h.z0 + behang, hoch, [doppelt]),
     // Die Wand zum Bad, mit dem Mundloch hinter der Heizung und allem, was im Heizraum an ihr hängt.
