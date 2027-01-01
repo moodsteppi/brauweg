@@ -133,6 +133,17 @@ export function pfosten({ k, fest, wand }: Abteil, x: number, b: number, hoch: n
   k.an(wand, () => k.bei(lage(x, SCHNITT, z + dick / 2), () => k.brett(b, hoch - SCHNITT, dick, a)));
 }
 
+/** Was von einem Stück Wand übrig bleibt, wenn man die Löcher herausnimmt, Spalte für Spalte. Zwei dürfen übereinanderliegen: Über dem Bretterloch in der Küche sitzt ein Stück weiter die Klappe zur Rutsche, und die Tapete über dem einen zöge sich sonst quer durch das andere. */
+export function wandstuecke(l: number, hoch: number, auf: readonly { a: number; b: number; unten: number; oben: number }[]): { x0: number; x1: number; y0: number; y1: number }[] {
+  const kanten = [...new Set([0, l, ...auf.flatMap((o) => [o.a, o.b])])].sort((p, q) => p - q), aus: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  for (let i = 1; i < kanten.length; i++) {
+    const x0 = kanten[i - 1]!, x1 = kanten[i]!, hier = auf.filter((o) => o.a < x1 - 1e-6 && o.b > x0 + 1e-6).sort((p, q) => p.unten - q.unten);
+    let y = 0;
+    for (const o of hier) { if (o.unten > y + 1e-6) aus.push({ x0, x1, y0: y, y1: o.unten }); y = Math.max(y, o.oben); }
+    if (y < hoch - 1e-6) aus.push({ x0, x1, y0: y, y1: hoch });
+  }
+  return aus.filter((f) => f.x1 - f.x0 > 1e-6);
+}
 /** Eine Zimmerseite, wie man vor ihr steht: x nach rechts, die Wand bei z = 0. In der Garage steht dort Mauerwerk (steinwand.ts); es lässt frei, was in `auf` steht, wie die Tapete der Zimmer. `vor`: Links stößt sie nicht in eine Ecke, sondern an eine Kante. */
 function seite(a: Abteil, l: number, auf: readonly Loch[], r: Zimmer, z: Zufall, himmel: Himmel, fein: boolean, vor = false): void {
   const { k, fest, wand, loch } = a, tapete: Anstrich = r === 'heizraum' ? PUTZ : r === 'terrarien' ? DAEMMER : { muster: TAPETE[r] }, leiste: Anstrich = { farbe: FUGENFARBE[r], muster: 'stift', linie: 1 };
@@ -143,9 +154,9 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Zimmer, z: Zufall,
   };
   // Oben hören alle Zimmer gleich hoch auf; die Garage fängt tiefer an.
   const stein = r === 'garage', hoch = MAUER.hoehe + (stein ? GARAGENTIEFE : 0);
-  let ab = 0, leisteAb = 0;
+  if (!stein) for (const { x0, x1, y0, y1 } of wandstuecke(l, hoch, auf)) wandfeld(x0, x1, y0, y1);
+  let leisteAb = 0;
   for (const o of [...auf, { a: l, b: l, unten: 0, oben: 0, art: 'ausgang' } as Loch]) {
-    if (!stein) wandfeld(ab, o.a, 0, hoch);
     // Die Leiste reicht bis an den Türrahmen, nicht dahinter; unter der Klappe zur Garage läuft sie durch.
     // Vor den anderen Öffnungen hört sie einen Fingerbreit früher auf: Dort steht ein Rahmen davor, und zwei Enden in einer Ebene flimmerten.
     const luft = (art?: Loch['art']): number => (art === 'tuer' ? RAHMEN.breit : art && art !== 'maus' ? 0.02 : 0), vorn = luft(auf.find((e) => e.b === leisteAb)?.art), hinten = o.b > o.a ? luft(o.art) : 0, x0 = leisteAb + vorn, x1 = o.a - hinten, durch = o.art === 'rolltor' || (o.art === 'garage' && o.unten > SCHNITT);
@@ -157,12 +168,10 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Zimmer, z: Zufall,
       k.bei(amBoden((x0 + x1) / 2, 0.036, 0.9, Math.PI), () => k.fleck(FLECK.kante, (x1 - x0) / 2, 0.9, FARBE.loch, 0.3, 0.3));
     });
     if (o.b > o.a) {
-      if (!stein) { wandfeld(o.a, o.b, 0, o.unten); wandfeld(o.a, o.b, o.oben, hoch); }
       if (o.art === 'gang') k.an(wand, () => zwickel(k, o.a, o.b, r === 'terrarien' ? ABWASCHBAR : tapete));
       if (o.art === 'tuer') rahmen(a, o.a, o.b);
       if (o.art === 'maus') k.an(loch, () => k.bei(lage((o.a + o.b) / 2, 0, 0), () => mauseloch(k, tapete, z, (o.a + o.b) / 2)));
     }
-    ab = o.b;
   }
   if (stein) { baueSteine(a, himmel, 'fuss', l, hoch, auf, fein); baueSteine(a, himmel, 'wand', l, hoch - 0.5, auf, fein, (plan) => { spruehe(k, himmel, plan, fein); begruene(k, himmel, plan, fein); }); }
   // In den Ecken der Garage greifen die Steine ineinander, da braucht es keinen Strich.
@@ -533,14 +542,15 @@ function rohrUndTonnen(h: Haus): void {
 }
 
 function katze(h: Haus): void {
-  const { k, fest, boden, oben } = h.schlafzimmer, { x, z } = STATIONEN.katze, fell = papp('#e39a4a', 1.5), hell: Anstrich = { farbe: FARBE.creme }, wand = lage(RAUM.schlafzimmer.x1 - 0.22, 0, 20.8, -R);
+  // Gefüttert wird bei den Terrarien. Sie lehnt dort an der hinteren Wand, zwischen Futtertisch und Aquarium: Genau dahin schaut das Alien von seiner Station aus.
+  const { k, fest, boden, oben } = h.terrarien, { x, z } = STATIONEN.katze, ort = { x: 47, z: TERRARIENRAUM.z1 - 0.22 }, fell = papp('#e39a4a', 1.5), hell: Anstrich = { farbe: FARBE.creme }, wand = lage(ort.x, 0, ort.z, Math.PI);
   // Aus Pappe an die Wand gelehnt, der Napf davor.
   k.an(fest, () => k.bei(wand, () => { k.platte([[-1, 0], [1, 0], [0.92, SCHNITT], [-0.92, SCHNITT]], 0.2, fell, fell, fell); k.blatt([[-0.42, 0.02], [0.42, 0.02], [0.4, SCHNITT - 0.02], [-0.4, SCHNITT - 0.02]], hell, [], 0.008); }));
   k.an(oben, () => k.bei(wand, () => {
     k.platte([[-0.92, SCHNITT], [0.92, SCHNITT], [0.6, 2], [-0.6, 2]], 0.2, fell, fell, fell);
     k.blatt([[-0.4, SCHNITT], [0.4, SCHNITT], [0.2, 1.5], [-0.2, 1.5]], hell, [], 0.008);
     // Der Kopf sitzt lose auf dem Hals.
-    lose(k, oben, { art: 'haengt', ort: { x: RAUM.schlafzimmer.x1 - 0.22, y: 1.9, z: 20.8 }, dreh: -R, weit: 1.2, hoch: -1.8 }, () => { k.platte([[-0.7, 1.75], [0.7, 1.75], [1.02, 2.2], [1.02, 2.8], [0.94, 3.6], [0.42, 3.2], [-0.42, 3.2], [-0.94, 3.6], [-1.02, 2.8], [-1.02, 2.2]], 0.22, fell, fell, fell);
+    lose(k, oben, { art: 'haengt', ort: { ...ort, y: 1.9 }, dreh: Math.PI, weit: 1.2, hoch: -1.8 }, () => { k.platte([[-0.7, 1.75], [0.7, 1.75], [1.02, 2.2], [1.02, 2.8], [0.94, 3.6], [0.42, 3.2], [-0.42, 3.2], [-0.94, 3.6], [-1.02, 2.8], [-1.02, 2.2]], 0.22, fell, fell, fell);
     for (const s of [-1, 1]) {
       k.bei(lage(s * 0.42, 2.62, 0.01), () => { k.blatt(kreis(0.22, 10), { farbe: '#ffffff', linie: 1.2 }); k.blatt(kreis(0.11, 8), { farbe: FARBE.tinte }, [], 0.008); });
       for (const y of [2.1, 2.3]) k.zug([[s * 0.55, y], [s * 1.15, y + (y - 2.2) * 0.8]], FARBE.tinte, 1.6, 0.012);
@@ -548,7 +558,7 @@ function katze(h: Haus): void {
     k.blatt([[0, 2.22], [0.12, 2.36], [-0.12, 2.36]], { farbe: FARBE.terrakotta }, [], 0.012);
     for (const a of [-0.2, 0, 0.2]) k.zug([[a, 3.16], [a, 2.94]], FARBE.tinte, 2, 0.012); });
   }));
-  k.an(boden, () => liegt(k, x + 1.7, z + 1.9, 0, kreis(0.85, 16), papp(FARBE.terrakotta, 1.5), () => { k.blatt(kreis(0.62, 14), { farbe: '#7d3529', linie: 1.2 }, [], 0.008); k.blatt(mal(FISCH, 0.72), { farbe: '#9fc3cf', linie: 1.1 }, [], 0.016); }, 0.16));
+  k.an(boden, () => liegt(k, x + 1.5, z + 0.9, 0, kreis(0.85, 16), papp(FARBE.terrakotta, 1.5), () => { k.blatt(kreis(0.62, 14), { farbe: '#7d3529', linie: 1.2 }, [], 0.008); k.blatt(mal(FISCH, 0.72), { farbe: '#9fc3cf', linie: 1.1 }, [], 0.016); }, 0.16));
 }
 
 function tellerUndBuecher(h: Haus): void {
@@ -584,8 +594,8 @@ function taschenlampe(h: Haus): void {
     liegt(k, x + 1.6, z + 0.4, 0.15, [[-0.24, -1.1], [0.24, -1.1], [0.24, 0.4], [0.46, 0.8], [0.46, 1.1], [-0.46, 1.1], [-0.46, 0.8], [-0.24, 0.4]], papp(FARBE.blaugrau), () => { k.blatt(kasten(0.92, 0.2).map(([a, b]): P2 => [a, b + 0.98]), { farbe: FARBE.senf, linie: 1 }, [], 0.008); k.blatt(kreis(0.11, 8).map(([a, b]): P2 => [a, b - 0.2]), { farbe: FARBE.terrakotta, linie: 1 }, [], 0.008); }, 0.16);
     for (const [a, b, w] of [[0.95, -2, 0.3], [1.9, -1.6, -0.2], [1.25, -1.15, 0.7]] as const) liegt(k, x + a, z + b, w, kasten(0.62, 0.7), papp(FARBE.creme, 1.2), () => { k.blatt(kreis(0.22, 10), { farbe: FARBE.terrakotta, linie: 1.1 }, [], 0.008); }, 0.1);
   });
-  // Und die Lampe auf der Kommode ist aus.
-  k.an(oben, () => k.bei(lage(65.7, 5.5, z - 2.4), () => {
+  // Und die Lampe auf der Kommode ist aus. Sie steht südlich vom Fluchtfenster: Davor liefen alle, die hinauswollen, mitten durch sie hindurch.
+  k.an(oben, () => k.bei(lage(65.7, 5.5, z + 1.4), () => {
     k.drehkoerper([[0.6, 0], [0.6, 0.16], [0, 0.22]], 10, papp(FARBE.pflaume, 1.2));
     k.schlauch([[0, 0.1, 0], [0.5, 1.6, 0], [-0.5, 2.9, 0]], 0.09, 5, { farbe: '#c3cfd2', linie: 1 });
     k.bei(lage(-0.6, 2.9, 0, 0, 0, -0.5), () => k.drehkoerper([[0.8, -0.7], [0.3, 0.2], [0, 0.26]], 10, papp(FARBE.pflaume, 1.3)));
