@@ -1,23 +1,18 @@
 /** Läuft dem Pfeil nach, wie es jemand auf dem Handy tut: Er muss überall ankommen, ohne je durch eine Mauer zu zeigen. */
-import { DURCHGAENGE, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD, BADLOECHER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { GARAGE, GARTENTORE, HINDERNISSE, INNEN, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { DURCHGAENGE, FENSTERSPALT, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSSENWAENDE, GARTENTORE, HINDERNISSE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GLASHAUS, SCHLUPFLOCH } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
-import { TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
 import { gartenweiser, wegweiser } from './wegweiser';
 
-const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + BAD.z0) / 2, b: INNEN.x1 - INNEN.x0, t: BAD.z0 - INNEN.z1 };
-/** Zwischen Küche und Garage führt kein offener Weg durch die Mauer, nur das Loch hinter dem Vorratsschrank. */
-const OSTWAND: Rechteck = { x: (INNEN.x1 + GARAGE.x0) / 2, z: INNEN.z1 / 2, b: GARAGE.x0 - INNEN.x1, t: INNEN.z1 }, LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
-/** Was im Haus steht und niemand durchlaufen kann. */
-const STEHT: readonly Rechteck[] = [...MAUERN, ...KARTONWAENDE, SUEDWAND, OSTWAND], IM_HAUS: Punkt = { x: 8, z: 34 };
+/** Zwei Wege sind kein Loch im Plan, dort schlüpft man hindurch: in die Garage nur hinter dem Vorratsschrank, in den Wildgarten nur durch das gekippte Fenster. */
+const SCHLUPFE = [DURCHGAENGE.find((d) => d.art === 'bretterloch')!, FENSTERSPALT].map(({ a, b }) => [a, b] as const);
+/** Was im Haus steht und niemand durchlaufen kann. Die Löcher ins Bad und die Tür zu den Terrarien fehlen darin von selbst. */
+const STEHT: readonly Rechteck[] = [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE], IM_HAUS: Punkt = { x: 8, z: 34 };
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-/** Durch die Löcher ins Bad und die offene Tür zu den Terrarien läuft man einfach hindurch. */
-const imLoch = (p: Punkt): boolean => [...BADLOECHER, TERRARIENTUER].some((l) => p.x > l.von && p.x < l.bis);
-const drin = (p: Punkt, r: Rechteck): boolean => !(r === SUEDWAND && imLoch(p)) && Math.abs(p.x - r.x) < r.b / 2 && Math.abs(p.z - r.z) < r.t / 2;
+const drin = (p: Punkt, r: Rechteck): boolean => Math.abs(p.x - r.x) < r.b / 2 && Math.abs(p.z - r.z) < r.t / 2;
 
 /** Folgt dem Pfeil in kurzen Schritten und gibt den Weg zurück. Zeigt er auf das Loch in der Wand, schlüpft man dort hindurch: im Spiel ein Druck auf den Knopf. */
 function lauf(von: Punkt, ziel: Punkt): Punkt[] {
@@ -25,8 +20,8 @@ function lauf(von: Punkt, ziel: Punkt): Punkt[] {
   for (let p = von; Math.hypot(ziel.x - p.x, ziel.z - p.z) > 0.6 && weg.length < 2000;) {
     const w = weiter(p, ziele);
     expect(w, `kein Weg von ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).not.toBeNull();
-    const hin = w!.weg[0]!, [hier, drueben] = weit(hin, LOCH.a) < 0.01 ? [LOCH.a, LOCH.b] : [LOCH.b, LOCH.a];
-    if (weit(hin, hier) < 0.01 && weit(p, hier) < 0.01) { p = { x: drueben.x, z: drueben.z }; weg.push(p); continue; }
+    const hin = w!.weg[0]!, paar = SCHLUPFE.find((l) => l.some((e) => weit(hin, e) < 0.01 && weit(p, e) < 0.01)), drueben = paar?.find((e) => weit(p, e) > 0.01);
+    if (drueben) { p = { x: drueben.x, z: drueben.z }; weg.push(p); continue; }
     const d = Math.hypot(hin.x - p.x, hin.z - p.z), s = Math.min(1, 0.25 / d);
     p = { x: p.x + (hin.x - p.x) * s, z: p.z + (hin.z - p.z) * s };
     weg.push(p);
@@ -71,7 +66,7 @@ describe('Wegweiser', () => {
       for (let i = 1; i < alles.length; i += 1) {
         const a = alles[i - 1]!, b = alles[i]!, d = Math.hypot(b.x - a.x, b.z - a.z);
         summe += d;
-        if (weit(a, LOCH.a) < 0.01 && weit(b, LOCH.b) < 0.01) continue; // Hier schlüpft man.
+        if (SCHLUPFE.some((l) => [l, [...l].reverse()].some(([e, f]) => weit(a, e!) < 0.01 && weit(b, f!) < 0.01))) continue; // Hier schlüpft man.
         for (let s = 0; s <= d; s += 0.2) { const p = { x: a.x + ((b.x - a.x) * s) / d, z: a.z + ((b.z - a.z) * s) / d }; expect(STEHT.some((r) => drin(p, r)), `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBe(false); }
       }
       expect(summe).toBeCloseTo(laenge, 3);
@@ -83,6 +78,19 @@ describe('Wegweiser', () => {
     expect(aussen.some(imGlas)).toBe(false); expect(weit(aussen.at(-1)!, kueche)).toBeLessThan(0.7);
     const innen = lauf({ x: 45, z: 53 }, kueche), loch = innen.find((p) => !imGlas(p))!;
     expect([loch.x > SCHLUPFLOCH.x0, loch.x < SCHLUPFLOCH.x1, loch.z >= GLASHAUS.z1]).toEqual([true, true, true]);
+  });
+  it('in den Wildgarten und zurück geht es nur durch das Kippfenster im Bad, von überall im Garten; oben auf dem Brett zeigt er schon auf die andere Seite', () => {
+    const { a: innen, b: aussen } = FENSTERSPALT, durchs = (weg: readonly Punkt[], erst: Punkt, dann: Punkt): boolean => { const i = weg.findIndex((p) => weit(p, erst) < 0.01); return i >= 0 && weit(weg[i + 1]!, dann) < 0.01; };
+    for (const p of [{ x: 22, z: 70 }, { x: 31, z: 84 }, { x: -12, z: 82 }, { x: -8, z: 50 }]) {
+      expect(durchs(lauf(p, IM_HAUS), aussen, innen), `von ${p.x}, ${p.z}`).toBe(true);
+      expect(durchs(lauf(IM_HAUS, p), innen, aussen), `nach ${p.x}, ${p.z}`).toBe(true);
+    }
+    const ziel = [IM_HAUS], weiter = wegweiser();
+    expect(weiter({ x: 20, y: 0, z: 72 }, ziel)!.weg[0]).toBe(aussen);
+    // Darunter am Boden steht das Zeichen noch am Fenster, erst oben auf dem Brett dahinter.
+    expect(weiter({ ...aussen, y: 0 }, ziel)!.weg[0]).toBe(aussen);
+    expect(weiter(aussen, ziel)!.weg[0]).toBe(innen);
+    expect(weiter(innen, [{ x: 22, z: 70 }])!.weg[0]).toBe(aussen);
   });
   it('ohne Ziel zeigt er nirgendwohin', () => expect(wegweiser()(IM_HAUS, [])).toBeNull());
 });
