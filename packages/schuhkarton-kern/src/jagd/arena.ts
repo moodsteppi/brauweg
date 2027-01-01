@@ -563,8 +563,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kaugummi: ortIn({ x: 57.4, z: 51.4 }),
   // Unter dem Ast mit dem Astloch, zwischen Mäher und Hecke, und vor dem Damm neben dem Fluss.
   harz: { x: 10.4, z: 77.2 }, dornen: { x: 28, z: 81 }, biber: { x: 18.8, z: 82.4 },
-  // Mit der Hand im Wasser, unter dem Filter.
-  algen: { x: FILTERKLAPPE.x, z: 60.9 },
+  // Vor der Scheibe neben der Wasserhaut, zwischen Planetentisch und Aquarium: Hinein passt es nicht, es zielt durchs Wasser auf den Filter.
+  algen: { x: 58.6, z: 55.8 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
@@ -723,7 +723,7 @@ export const DINGE: readonly Ding[] = [
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
   // Das meiste ist unter den großen Tisch geraten.
-  ding('karton', 61.8, 50.4), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('schachtel', 43, 62.6), ding('hocker', 41.5, 58), ding('klorolle', 52.2, 54.4), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
+  ding('karton', 61.8, 50.4), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('muetze', 43, 62.6), ding('tasse', 37.6, 57.6), ding('klorolle', 52.2, 54.4), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.

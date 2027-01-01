@@ -31,7 +31,8 @@ const schaut = (m: Aquariummodell, von: Punkt3, nach: Punkt3, tief = false): boo
 };
 
 describe('Das große Aquarium', () => {
-  it.each([['hoch', 60_000], ['niedrig', 24_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und acht Aufrufe, auch zugewachsen und mit dem Kiesel im Rad', (guete, grenze) => {
+  // Die Schilder am Filter gibt es je Hausfarbe einmal, zu sehen ist immer nur eines davon: dafür tausend mehr.
+  it.each([['hoch', 60_000], ['niedrig', 25_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und acht Aufrufe, auch zugewachsen und mit dem Kiesel im Rad', (guete, grenze) => {
     for (const d of [{ zustand: 'verriegelt' }, { zustand: 'offen' }, { zustand: 'verriegelt', geflickt: true }] as const) {
       const m = baue(guete); m.filter({ nr: 0, riegel: 4, auf: 0, fortschritt: 0, farbe: 1, drin: false, ...d }, true); for (let i = 0; i < 80; i++) m.aktualisieren(1 / 30, 0);
       const zahl = netze(m).map((n) => (gezeichneteEcken(n.geometry).length / 3) * ((n.geometry as InstancedBufferGeometry).isInstancedBufferGeometry ? (n.geometry as InstancedBufferGeometry).instanceCount : 1)).reduce((a, b) => a + b, 0);

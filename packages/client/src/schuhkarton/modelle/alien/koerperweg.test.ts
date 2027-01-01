@@ -62,6 +62,16 @@ describe('Der Weg des Körpers', () => {
     }
   });
 
+  it('steht bei den Terrarien in der Gasse zwischen den Tischen oder vor dem Glas, nie im Aquarium, und langt von dort in jede Ecke', () => {
+    expect([platzDa(42, 57.5), platzDa(58, 55.7), platzDa(50, 60), platzDa(60, 63), platzDa(46, 52)]).toEqual([true, true, false, false, false]);
+    for (const hand of [{ x: 41, z: 63 }, { x: 46.5, z: 62 }, { x: 49, z: 63 }, { x: 55, z: 62 }, { x: 62, z: 63 }, { x: 63, z: 50 }, { x: 40, z: 49 }]) {
+      const k = new Koerperweg();
+      am(k, { x: 57, z: 40 }, 1); am(k, hand, 5);
+      expect(platzDa(k.x, k.z, 1.55), `${hand.x}/${hand.z}`).toBe(true);
+      expect(Math.hypot(hand.x - k.x, hand.z - k.z), `${hand.x}/${hand.z} von ${k.x.toFixed(1)}/${k.z.toFixed(1)}`).toBeLessThan(11);
+    }
+  });
+
   it('geht durch seine Tür in die Garage, gleichmäßig die Treppe hinunter, und ebenso wieder hinauf', () => {
     // Aus der Küche selbst ist es um Tisch und Türrahmen herum weit, da schwebt es wie überall geradeaus. Hier steht es schon in der Tür.
     const mitte = (GARAGENTOR.von + GARAGENTOR.bis) / 2, k = new Koerperweg(), KUECHE = { x: INNEN.x1 - 8, z: mitte }, UNTEN = { x: GARAGE.x0 + 13, z: mitte };

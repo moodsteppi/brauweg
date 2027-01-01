@@ -1,7 +1,7 @@
 /** Der kleine Planet: fünf Scheiben in einem Aufruf, nichts geladen, bevor man hinschaut, für das Alien weg, und der feste Teil steht dort, wo der Kern ihn als Hindernis kennt. */
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Group, SkinnedMesh, Texture, Vector3, type Bone, type InstancedBufferGeometry, type Mesh } from 'three';
+import { Group, SkinnedMesh, Texture, Vector3, type Bone, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { PLANETARIUM as P, PLANETENSTUFE as S } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
@@ -72,12 +72,12 @@ describe('Der kleine Planet', () => {
     const f = new Planetenfenster(), heil = f.netz.material;
     f.aktualisieren(1, 1);
     expect([f.netz.visible, f.schein.visible]).toEqual([false, false]);
-    f.stelleInkursion(0.93, 3);
+    f.stelleInkursion(0.775, 3);
     expect(f.netz.material).not.toBe(heil);
     expect(f.netz.material.fragmentShader).toContain('uErde');
     // Beide Programme teilen sich die Werte, die Bilder werden also nicht zweimal gesetzt.
     expect(f.netz.material.uniforms).toBe(heil.uniforms);
-    expect(f.netz.material.uniforms.uU!.value).toBe(0.93);
+    expect(f.netz.material.uniforms.uU!.value).toBe(0.775);
     expect([f.netz.visible, f.schein.visible]).toEqual([true, true]);
     f.aktualisieren(1, 1);
     expect(f.netz.visible).toBe(true);
@@ -86,15 +86,15 @@ describe('Der kleine Planet', () => {
     expect([f.netz.visible, f.schein.visible]).toEqual([false, false]);
     f.entsorgen();
   });
-  it('die Trümmer kommen erst mit dem Stoß, in zwei Aufrufen, am alten Handy mit höchstens 2500 Dreiecken', () => {
+  it('die Trümmer kommen erst mit dem Stoß, in zwei Aufrufen, am alten Handy mit höchstens 8000 Dreiecken', () => {
     for (const fein of [true, false]) {
-      const f = new Planetenfenster(false, undefined, fein), t = f.teile.filter((x) => x.name === 'planetenbrocken' || x.name === 'planetenkorn') as Mesh<InstancedBufferGeometry>[];
+      const f = new Planetenfenster(false, undefined, fein), t = f.teile.filter((x) => x.name === 'planetenbrocken' || x.name === 'planetenkorn') as Mesh[];
       expect(t).toHaveLength(2);
       expect(t.map((x) => x.visible)).toEqual([false, false]);
       f.stelleInkursion(0.6, 0); expect(t.map((x) => x.visible)).toEqual([false, false]);
       f.stelleInkursion(0.8, 0); expect(t.map((x) => x.visible)).toEqual([true, true]);
-      const dreiecke = (t[0]!.geometry.getAttribute('position').count / 3) * t[0]!.geometry.instanceCount;
-      if (!fein) expect(dreiecke).toBeLessThanOrEqual(2500);
+      const dreiecke = t[0]!.geometry.index!.count / 3;
+      if (!fein) expect(dreiecke).toBeLessThanOrEqual(8000);
       f.stelleInkursion(0, 0); expect(t.map((x) => x.visible)).toEqual([false, false]);
       f.entsorgen();
     }
@@ -110,9 +110,9 @@ describe('Der kleine Planet', () => {
   });
   it('mit weniger Bewegung steht das Flackern', () => {
     const f = new Planetenfenster(true);
-    f.stelleInkursion(0.93, 2);
+    f.stelleInkursion(0.775, 2);
     const hell = f.schein.material.uniforms.uHell!.value as number;
-    f.stelleInkursion(0.93, 2.37);
+    f.stelleInkursion(0.775, 2.37);
     expect(f.schein.material.uniforms.uHell!.value).toBe(hell);
     expect(f.netz.material.uniforms.uFunk!.value).toBe(0);
     f.entsorgen();

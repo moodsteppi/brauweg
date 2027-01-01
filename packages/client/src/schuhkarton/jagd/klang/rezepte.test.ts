@@ -19,6 +19,7 @@ import { VORFAELLE } from './beispiele';
 import { BILDNAMEN } from './bildklaenge';
 import { WILDNAMEN } from './wildklaenge';
 import { FILTERNAMEN } from './filterklaenge';
+import { WURMNAMEN } from './wurmklaenge';
 import { GARTENNAMEN } from './gartenklaenge';
 import { KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, ZIEL } from './aussteuerung';
 import { noten } from './krachklang';
@@ -163,9 +164,9 @@ describe('Zuordnung', () => {
   });
 
   it('jeder Klang wird gebraucht: von einem Vorfall oder einem Zustand', () => {
-    // Schritte, Griffe und Türen meldet die Szene (bildklang.ts) und die drei Wege im Wildgarten (fluchtorte.ts) und den Filter samt Wasserbeutel (filterklaenge.ts), ebenso jeden Aufschlag im Film (`MARKEN`), am Einmachglas und auf den Krachmachern.
+    // Schritte, Griffe und Türen meldet die Szene (bildklang.ts) und die drei Wege im Wildgarten (fluchtorte.ts) und den Filter samt Wasserbeutel (filterklaenge.ts) und das Wurmloch (wurmklaenge.ts), ebenso jeden Aufschlag im Film (`MARKEN`), am Einmachglas und auf den Krachmachern.
     const film = Object.values(MARKEN).flat().flatMap((m) => m.klang ?? []), glas = Array.from({ length: 400 }, (_, i) => glasklaenge(0, i / 60, (i + 1) / 60)).flat(), krach = KRACHMACHER.flatMap((k) => (k.art === 'klavier' ? ['klavier_taste'] : noten(k.art).map((n) => n.name)));
-    const da = new Set<string>(['nesteln', 'zappeln', 'netz_summt', 'wasser_blubbert', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'flitzer_faehrt', 'flug_wind', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...UNTERGRUENDE.map((u) => `schritt_${u}`), ...BILDNAMEN, ...GARTENNAMEN, ...WILDNAMEN, ...FILTERNAMEN, 'schwimmzug', ...film, ...glas, ...krach, 'klirren', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
+    const da = new Set<string>(['nesteln', 'zappeln', 'netz_summt', 'wasser_blubbert', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'flitzer_faehrt', 'flug_wind', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst', ...UNTERGRUENDE.map((u) => `schritt_${u}`), ...BILDNAMEN, ...GARTENNAMEN, ...WILDNAMEN, ...FILTERNAMEN, ...WURMNAMEN, 'schwimmzug', ...film, ...glas, ...krach, 'klirren', ...FAELLE.flatMap(({ e, u }) => klaengeZu(e, u))]);
     expect(KLANGNAMEN.filter((n) => !da.has(n))).toEqual([]);
   });
 

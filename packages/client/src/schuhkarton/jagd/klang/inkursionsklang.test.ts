@@ -63,7 +63,7 @@ describe('Die Zeittafel', () => {
     expect(gezogen(0.8)).toBe(1); expect(gezogen(0.925)).toBeGreaterThan(1.8);
   });
   it('der Teppich folgt den schwachen Treffern: nichts davor, nichts mehr beim Stoß, dazwischen dicht', () => {
-    expect(teppichstaerke(0.2)).toBe(0); expect(teppichstaerke(PHASE.stoss)).toBe(0); const w = Array.from({ length: 300 }, (_, i) => teppichstaerke(0.3 + i * 0.001)); expect(Math.max(...w)).toBeGreaterThan(0.8); expect(w.filter((x) => x > 0.15).length).toBeGreaterThan(220);
+    expect(teppichstaerke(0.2)).toBe(0); expect(teppichstaerke(PHASE.stoss)).toBe(0); const w = Array.from({ length: 300 }, (_, i) => teppichstaerke(0.3 + i * 0.001)); expect(Math.max(...Array.from({ length: 640 }, (_, i) => teppichstaerke(i / 1000)))).toBeGreaterThan(0.9); expect(w.filter((x) => x > 0.15).length).toBeGreaterThan(220);
   });
 });
 

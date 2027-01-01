@@ -354,14 +354,15 @@ export class Figuren {
   entsorgen(): void { this.hauben.entsorgen(); this.farbhauben.entsorgen(); this.luftblasen.entsorgen(); }
 
   /** Stellt sie genau so hin, ohne dass die Regeln etwas davon wissen. Neigen und Rollen gehen um die Hüfte. */
-  private setze(f: Figur, { x, y, z, gier, neigt = 0, rollt = 0, haltung, tempo }: NonNullable<Fluchtbild['figur']>, sitz: Matrix4 | null, dt: number): void {
+  private setze(f: Figur, { x, y, z, gier, neigt = 0, rollt = 0, haltung, tempo, gross = 1, lang = 1 }: NonNullable<Fluchtbild['figur']>, sitz: Matrix4 | null, dt: number): void {
     const { gruppe } = f.modell;
     Object.assign(f, VERGESSEN);
-    gruppe.scale.setScalar(1);
+    // Wen das Wurmloch zieht, der wird länger und dabei dünner.
+    gruppe.scale.set(gross / Math.sqrt(lang), gross * lang, gross / Math.sqrt(lang));
     if (sitz) sitz.decompose(gruppe.position, gruppe.quaternion, this.p);
     else {
       gruppe.rotation.set(neigt, gier, rollt, 'YXZ');
-      gruppe.position.set(0, HUEFTE, 0).applyQuaternion(gruppe.quaternion).negate();
+      gruppe.position.set(0, HUEFTE * gross * lang, 0).applyQuaternion(gruppe.quaternion).negate();
       gruppe.position.add(this.p.set(x, y + HUEFTE, z));
       // `order` zu setzen ließe die Winkel stehen und kippte jede geneigte Figur zur falschen Seite; `reorder` behält die Lage.
       gruppe.rotation.reorder('XYZ');

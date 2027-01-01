@@ -31,6 +31,8 @@ export class Hebel {
       gefaerbt(new CylinderGeometry(0.045, 0.045, 0.13, n).rotateX(Math.PI / 2), '#b98d3c'),
     ];
     this.netz = new Mesh(mergeGeometries(teile)!, new MeshToonMaterial({ vertexColors: true }));
+    // Er gehört nicht zum Alien: Nur dessen Arm wird durchscheinend (freiblick.ts).
+    this.netz.material.userData.bleibtFest = true;
     for (const t of teile) t.dispose();
     // Er gehört nicht zum Alien: Ohne das schiene er mit dessen Arm durch.
     this.netz.material.userData.bleibtFest = true;
