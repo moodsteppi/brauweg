@@ -2,7 +2,7 @@
  * Was vom kleinen Planeten fest dasteht: der Tisch mit seinem dicken Fuß, der Bücherstapel davor als Stufe hinauf, und um die Scheiben ein schmaler Rahmen aus Messing.
  * Die Scheiben selbst und alles dahinter zeichnet fenster.ts. Maße aus dem Kern (PLANETARIUM), dort stehen auch die Hindernisse.
  *
- * Alles Hohe hängt am Gelenk `oben`: Das nimmt das Haus für das Alien ganz weg, sonst verstellte ihm der Kasten von oben die Sicht. Für die Tischplatte bekommt es das Glas
+ * Platte, Fassung und Schild hängen am Gelenk `oben`: Das nimmt das Haus für das Alien weg, sonst verstellten sie ihm von oben die Sicht. Für die Tischplatte bekommt es das Glas
  * wie bei jedem anderen Tisch (tischglas.ts).
  */
 import { PLANETARIUM, PLANETENSTUFE } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
@@ -42,6 +42,9 @@ export function bauePlanetentisch(h: Haus, fein: boolean): void {
         k.bei(lage(0, P.boden, s * (P.glas - LEISTE)), () => k.quader(2 * P.glas - 4 * LEISTE, SOCKEL - 0.004, 2 * LEISTE, papp(MESSING, 1.2)));
       }
     });
+  }));
+  // Pfosten und Deckelrahmen sieht auch das Alien: Sie sind so dünn, dass sie ihm nichts verstellen, und ohne sie wüsste es nicht, dass dort ein Kasten steht.
+  k.an(fest, () => k.bei(lage(P.x, 0, P.z), () => {
     k.stueck(() => {
       const ab = P.boden + SOCKEL, hoch = P.hoehe - ab;
       for (const x of [-1, 1]) for (const z of [-1, 1]) k.bei(lage(x * (P.glas - LEISTE / 2), ab - 0.02, z * (P.glas - LEISTE / 2)), () => k.quader(LEISTE, hoch + 0.016, LEISTE, papp(MESSING, 1)));
@@ -52,6 +55,8 @@ export function bauePlanetentisch(h: Haus, fein: boolean): void {
       // Kleine Kugeln auf den Ecken, wie bei einem alten Instrument.
       for (const x of [-1, 1]) for (const z of [-1, 1]) k.bei(lage(x * (P.glas - LEISTE / 2), P.hoehe + 0.05, z * (P.glas - LEISTE / 2)), () => k.kugel(0.07, fein ? 9 : 6, papp(MESSING, 1)));
     });
+  }));
+  k.an(oben, () => k.bei(lage(P.x, 0, P.z), () => {
     // Ein Schildchen an der Seite zur Tür.
     k.bei(lage(0, unter + 0.05, -P.tisch - 0.006, Math.PI), () => {
       k.blatt([[-0.55, 0], [0.55, 0], [0.55, 0.2], [-0.55, 0.2]], { farbe: MESSING, muster: 'stift', linie: 1.1 });
