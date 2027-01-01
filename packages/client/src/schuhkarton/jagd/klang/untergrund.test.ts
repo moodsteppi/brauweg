@@ -2,6 +2,7 @@ import { DINGE, festmacher, HOCHPLATTEN, KARTON, LACHEN, MOEBEL, SCHNEE, STATION
 import { ANLAUF, FAHRLINIE, PFUETZE, SCHANZE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AMEISENHUEGEL, AUSGUCK, HOEHLE, TUEMPEL, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { KESSEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { HINDERNISSE, imWasser, TUNNELLUKE, VERBINDUNG, type HindernisArt } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -28,6 +29,10 @@ describe('Untergrund', () => {
     const quer = (VERBINDUNG.z0 + VERBINDUNG.z1) / 2, luke = (TUNNELLUKE.von + TUNNELLUKE.bis) / 2;
     expect([bei(HEIZRAUM.x0 + 2, HEIZRAUM.z0 + 1.5), bei(luke, (HEIZRAUM.z1 + VERBINDUNG.z0) / 2), bei(VERBINDUNG.x0 + 0.5, quer), bei(VERBINDUNG.x1 - 0.5, quer)]).toEqual(['stein', 'stein', 'stein', 'stein']);
     expect(bei((KESSEL.x0 + KESSEL.x1) / 2, (KESSEL.z0 + KESSEL.z1) / 2, KESSEL.hoch)).toBe('blech');
+  });
+  it('bei den Becken ist gefliest, und obenauf klingt es hart wie Glas', () => {
+    expect(bei(TERRARIENRAUM.x0 + 12, TERRARIENRAUM.z1 - 6)).toBe('stein');
+    expect([auf(moebel('becken')), auf(moebel('aquarium'))]).toEqual(['stein', 'stein']);
   });
   it('im großen Terrarium geht man auf Erde, watet durch den Tümpel, und Stamm und Fels klingen nach dem, was sie sind', () => {
     expect([bei(12 + VERSATZ.x, 17.5 + VERSATZ.z), bei(TUEMPEL.x, TUEMPEL.z), bei((HOEHLE.x0 + HOEHLE.x1) / 2, HOEHLE.z0 + 1)]).toEqual(['erde', 'wasser', 'stein']);

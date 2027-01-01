@@ -17,6 +17,7 @@ import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { bodenhoehe } from '../../jagd/ebene';
 import { klemme, stufe, zieh } from './netz';
 import { BADTEILE } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
+import { TERRARIENRAUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 /** So viel Platz braucht es ringsum. Schmaler als der Bauch: Zwischen Esstisch und Küchenzeile sind nur gut vier Meter. */
 const LEIBRADIUS = 1.6;
@@ -39,7 +40,7 @@ const IM_WEG: readonly Rechteck[] = [
   // Das Terrarium ist innen begehbar, aber nicht für das Alien.
   { x: (GLASHAUS.x0 + GLASHAUS.x1) / 2, z: (GLASHAUS.z0 + GLASHAUS.z1) / 2, b: GLASHAUS.x1 - GLASHAUS.x0, t: GLASHAUS.z1 - GLASHAUS.z0 },
   // Von der Treppe in die Garage steigt es nicht zur Seite hinunter, solange die noch höher ist als eine Stufe.
-  ...[GARAGENTOR.von, GARAGENTOR.bis].map((x): Rechteck => ({ x, z: GARAGE.z0 + SEITLICH / 2, b: 0.1, t: SEITLICH })),
+  ...[GARAGENTOR.von, GARAGENTOR.bis].map((z): Rechteck => ({ x: GARAGE.x0 + SEITLICH / 2, z, b: SEITLICH, t: 0.1 })),
   ...BADTEILE.filter((f) => f.y - (f.dicke ?? f.y) < SCHRITTHOCH && f.y > SCHRITTHOCH && !f.griffig),
   // Am Riesenbaum geht es außen herum. Unter Ast und Pilzen hindurch, über Stamm und Mäher steigt es hinweg.
   ...WILDTEILE.filter((f) => f.art === 'baumwand'),
@@ -47,21 +48,24 @@ const IM_WEG: readonly Rechteck[] = [
   ...GARTENTUEREN.filter((t) => t.bis - t.von < KOPFBREIT).map((t) => { const quer = t.bei + (t.seite * AUSSENWAND) / 2, m = (t.von + t.bis) / 2, l = t.bis - t.von; return t.achse === 'x' ? { x: quer, z: m, b: AUSSENWAND, t: l } : { x: m, z: quer, b: l, t: AUSSENWAND }; }),
 ];
 
-const imAnbau = (r: typeof BAD | typeof HEIZRAUM | typeof GARAGE, t: { von: number; bis: number }, x: number, z: number, radius: number): boolean => (z < r.z0 + radius ? x > t.von + radius && x < t.bis - radius : x > r.x0 + radius && x < r.x1 - radius);
+const imAnbau = (r: typeof BAD | typeof HEIZRAUM | typeof TERRARIENRAUM, t: { von: number; bis: number }, x: number, z: number, radius: number): boolean => (z < r.z0 + radius ? x > t.von + radius && x < t.bis - radius : x > r.x0 + radius && x < r.x1 - radius);
 /** Steht es hier nirgends drin? */
 export function platzDa(x: number, z: number, radius = LEIBRADIUS): boolean {
-  if (x < GRUND.x0 + radius || x > GRUND.x1 - radius || z < GRUND.z0 + radius || z > WILDGARTEN.z1 - radius) return false;
-  // Hinter dem Haus geht es zu Fuß nur durch seine drei Türen weiter, und dort sind nur Bad, Heizraum und Garage. Den Spinnentunnel dazwischen halten die Wände frei von ihm.
+  // Die Garage reicht rechts weiter hinaus als der Garten.
+  const inGarage = x > GARAGE.x0 - radius && z > GARAGE.z0 + radius && z < GARAGE.z1 - radius;
+  if (x < GRUND.x0 + radius || x > (inGarage ? GARAGE.x1 : GRUND.x1) - radius || z < GRUND.z0 + radius || z > WILDGARTEN.z1 - radius) return false;
+  // Hinter dem Haus geht es zu Fuß nur durch seine drei Türen weiter, und dort sind nur Bad, Heizraum und Terrarien. Die Garage daneben ragt ein Stück weiter nach hinten; ihre Wände halten HANDWAENDE. Den Spinnentunnel dazwischen halten die Wände frei von ihm.
   // Hinein in den Wildgarten kommt es nur als Geist, denn zwischen ihm und dem Bad ist überall Wand.
   if (imWildgarten({ x, z })) { if (!imWildgartenMit({ x, z }, radius)) return false; }
-  else if (z > INNEN.z1 - radius && !imAnbau(BAD, BADTUER, x, z, radius) && !imAnbau(HEIZRAUM, HEIZTUER, x, z, radius) && !imAnbau(GARAGE, GARAGENTOR, x, z, radius)) return false;
+  else if (z > INNEN.z1 - radius && !inGarage && !imAnbau(BAD, BADTUER, x, z, radius) && !imAnbau(HEIZRAUM, HEIZTUER, x, z, radius) && !imAnbau(TERRARIENRAUM, TERRARIENTUER, x, z, radius)) return false;
   return IM_WEG.every((f) => {
     const dx = Math.max(0, Math.abs(x - f.x) - f.b / 2), dz = Math.max(0, Math.abs(z - f.z) - f.t / 2);
-    return dx * dx + dz * dz >= radius * radius;
+    // Ein Haar Luft: Wer genau eine Leibesbreite davor steht, soll nicht am letzten Rechenrest scheitern.
+    return dx * dx + dz * dz >= radius * radius - 1e-9;
   });
 }
 
-const BREIT = Math.round(GRUND.x1 - GRUND.x0), TIEF = Math.round(WILDGARTEN.z1 - GRUND.z0), ZAHL = BREIT * TIEF;
+const BREIT = Math.round(Math.max(GRUND.x1, GARAGE.x1) - GRUND.x0), TIEF = Math.round(WILDGARTEN.z1 - GRUND.z0), ZAHL = BREIT * TIEF;
 const mitteX = (n: number): number => GRUND.x0 + (n % BREIT) + 0.5, mitteZ = (n: number): number => GRUND.z0 + Math.floor(n / BREIT) + 0.5;
 const zelle = (x: number, z: number): number =>
   klemme(Math.floor(z - GRUND.z0), 0, TIEF - 1) * BREIT + klemme(Math.floor(x - GRUND.x0), 0, BREIT - 1);
