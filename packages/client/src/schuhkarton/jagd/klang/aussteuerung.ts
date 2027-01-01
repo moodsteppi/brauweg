@@ -220,6 +220,17 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   algen_reissen: -8.4,
   beutel_huepft: -18,
   beutel_platzt: -13.1,
+  wurm_sog: -20.5,
+  wurm_dehnt: -20.7,
+  wurm_plopp: -10.3,
+  wurm_tunnel: -21,
+  kapsel_luke: -11.8,
+  kapsel_knopf: -12,
+  kapsel_zuendet: -12.7,
+  kapsel_stuerzt: -14.3,
+  schirm_ruck: -11,
+  kapsel_landet: -8.4,
+  wiese_still: -21.7,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

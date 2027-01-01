@@ -31,10 +31,13 @@ const schaut = (m: Aquariummodell, von: Punkt3, nach: Punkt3, tief = false): boo
 };
 
 describe('Das große Aquarium', () => {
-  it.each([['hoch', 66_000], ['niedrig', 28_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und acht Aufrufe', (guete, grenze) => {
-    const m = baue(guete), zahl = netze(m).map((n) => (gezeichneteEcken(n.geometry).length / 3) * ((n.geometry as InstancedBufferGeometry).isInstancedBufferGeometry ? (n.geometry as InstancedBufferGeometry).instanceCount : 1)).reduce((a, b) => a + b, 0);
-    expect(zahl).toBeLessThan(grenze); expect(netze(m).length).toBeLessThanOrEqual(8);
-    m.entsorgen();
+  it.each([['hoch', 60_000], ['niedrig', 24_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und acht Aufrufe, auch zugewachsen und mit dem Kiesel im Rad', (guete, grenze) => {
+    for (const d of [{ zustand: 'verriegelt' }, { zustand: 'offen' }, { zustand: 'verriegelt', geflickt: true }] as const) {
+      const m = baue(guete); m.filter({ nr: 0, riegel: 4, auf: 0, fortschritt: 0, farbe: 1, drin: false, ...d }, true); for (let i = 0; i < 80; i++) m.aktualisieren(1 / 30, 0);
+      const zahl = netze(m).map((n) => (gezeichneteEcken(n.geometry).length / 3) * ((n.geometry as InstancedBufferGeometry).isInstancedBufferGeometry ? (n.geometry as InstancedBufferGeometry).instanceCount : 1)).reduce((a, b) => a + b, 0);
+      expect(zahl, JSON.stringify(d)).toBeLessThan(grenze); expect(netze(m).length).toBeLessThanOrEqual(8);
+      m.entsorgen();
+    }
   });
   it('zeigt die Höhle von innen und von außen: Ihre Haut schaut nach beiden Seiten und ist nicht umgestülpt', () => {
     const m = baue('niedrig'), n = netze(m).find((e) => e.name === 'flaechen') as SkinnedMesh, ort = n.geometry.getAttribute('position');
@@ -56,6 +59,14 @@ describe('Das große Aquarium', () => {
     const m = baue('niedrig');
     expect(schaut(m, { x: 56, y: 3, z: 51 }, { x: 56, y: 3, z: 60 })).toBe(true); expect(schaut(m, { x: 58, y: 3, z: 61 }, { x: 50, y: 3, z: 61 })).toBe(true);
     expect(schaut(m, { x: 10, y: 3, z: 10 }, { x: 10, y: 3, z: 0 })).toBe(false); expect(schaut(m, { x: 56, y: 3, z: 51 }, { x: 56, y: 3, z: 40 })).toBe(false);
+    m.entsorgen();
+  });
+  it('wer wegschaut, zahlt auch keine Rechenzeit: Dann steht alles still', () => {
+    const m = baue('niedrig'), fisch = (): string => { const n = netze(m).find((e) => e.name === 'flaechen') as SkinnedMesh; return n.skeleton.bones.filter((b) => /fisch|klein|rad/.test(b.name)).map((b) => b.matrix.elements.map((v) => v.toFixed(4))).join(); }, schwarm = (): string => Array.from(netze(m).find((e) => e.name === 'aquariumschwarm')!.geometry.getAttribute('aOrt').array.slice(0, 30)).join();
+    schaut(m, { x: 56, y: 3, z: 51 }, { x: 56, y: 3, z: 40 });
+    const still = [fisch(), schwarm()]; for (let i = 0; i < 20; i++) m.aktualisieren(1 / 30, 0); expect([fisch(), schwarm()]).toEqual(still);
+    schaut(m, { x: 56, y: 3, z: 51 }, { x: 56, y: 3, z: 60 });
+    m.aktualisieren(1 / 30, 0); expect(fisch()).not.toBe(still[0]); expect(schwarm()).not.toBe(still[1]);
     m.entsorgen();
   });
   it('worauf man steht, ist eben und so hoch wie in den Regeln; der Kies verschluckt niemandem die Füße', () => {

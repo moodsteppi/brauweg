@@ -7,11 +7,10 @@ import type { Sicht } from './typen.js';
 import { STREICH } from './werte.js';
 
 /**
- * Sekunde seit dem umgelegten Hebel und `u`, dazwischen gerade. Die eine Uhr für alle: Film, Ton (klang/inkursionstoene.ts) und die Panne richten sich danach.
- * Von `BODENBLICK.von` bis `bis` zeigt der Film die Stadt von unten, und `u` läuft dahinter weiter.
+ * Sekunde seit dem umgelegten Hebel und `u`, dazwischen gerade. Dieselbe Tafel wie `FILMVERLAUF` in modelle/planet/verlauf.ts beim Client (der Kern darf von dort nichts
+ * lesen; verlauf.test.ts hält beide gleich): So laufen Film, Bild, Ton und Panne nach einer Uhr.
  */
-export const FILMVERLAUF: readonly (readonly [number, number])[] = [[0, 0], [2.5, 0.26], [6.5, 0.6], [7.3, 0.72], [8.9, 0.9], [10.4, 1]];
-export const BODENBLICK = { von: 2.5, bis: 6.5 } as const;
+export const FILMVERLAUF: readonly (readonly [sekunde: number, u: number])[] = [[0, 0], [2.7, 0.235], [7, 0.595], [7.8, 0.64], [10.6, 0.84], [11.8, 0.93], [13.4, 1]];
 
 const anteil = (v: number, von: number, bis: number): number => Math.max(0, Math.min(1, (v - von) / (bis - von)));
 const uNach = (s: number): number => {

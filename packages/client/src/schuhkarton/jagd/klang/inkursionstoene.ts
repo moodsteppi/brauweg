@@ -1,14 +1,12 @@
 /**
- * Woraus die Inkursion klingt: zwei Erden beschießen sich und stoßen zusammen. Alles ist selbst gerechnet, keine Aufnahme, keine Datei; die Musik darunter ist eine eigene, ohne Melodie.
+ * Woraus die Inkursion klingt: Ein Portal geht auf, eine zweite Erde schiebt sich hindurch, beide beschießen sich, stoßen zusammen, und am Ende stürzt alles in einen Punkt. Alles ist selbst gerechnet,
+ * keine Aufnahme, keine Datei; die Musik darunter ist eine eigene, ohne Melodie.
  *
- * WANN etwas klingt, steht nicht hier: Das sagen dieselben Listen, nach denen auch das Bild läuft, `TAKTE` (modelle/planet/inkursion.ts) und `TONLISTE` (modelle/planet/bodenblick-takt.ts).
- * Hier steht nur, welcher Ton zu welchem Eintrag gehört. Gespielt wird in inkursionsklang.ts.
+ * WANN etwas klingt, steht nicht hier, sondern in modelle/planet/verlauf.ts (`TAKTE`, `FLUEGE`, `PHASE`), nach denen auch das Bild läuft. Hier steht nur, welcher Ton zu welchem Eintrag gehört.
+ * Gespielt wird in inkursionsklang.ts.
  */
-import { BODENBLICK, FILMVERLAUF as UHR } from '@brauweg/schuhkarton-kern/jagd/inkursion';
-
 import { beben, midiHz, perk, zisch, type Bahn, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
-import { TONLISTE, type Ton } from '../modelle/planet/bodenblick-takt';
-import { TAKTE, type Takt } from '../modelle/planet/inkursion';
+import { FLUEGE, klemme, PHASE, sog, TAKTE, weich, type Takt } from '../modelle/planet/verlauf';
 import { klack, kruemel, ruckeln, schlaege } from './bausteine';
 
 /** `lang`: samt Nachhall (s). `zurueck`: So viel vom Anfang läuft rückwärts. `hall`: Anteil des großen Raums, der fest hineingerechnet ist; alles andere bekommt ihn beim Spielen. `treibt`: wie stark übersteuert, für das Blech. `spitze`: so laut ist er im Ganzen (dBFS). */
@@ -28,8 +26,12 @@ const blechstoss = (toene: readonly number[], dauer: number, auf: number, laut: 
 /** Dunkle Stimmen ohne Worte: Sägezähne durch zwei enge Filter dort, wo ein „u“ klingt. */
 const chor = (toene: readonly number[], an: number, dauer: number, laut: number, ab = 0): Schicht[] => toene.flatMap((m, i) => ([[330, 1], [760, 0.5]] as const).map(([formant, wie]) => gleit('sawtooth', beben([[0, midiHz(m - 0.25)], [an, midiHz(m + 0.04 * (i % 3 - 1))], [dauer, midiHz(m)]], 4.9 + i * 0.37, 0.006), [[0, 0], [an, 1], [dauer, 0]], laut * wie, ab, { art: 'bandpass', q: 2.4, bahn: [[0, formant * 0.8], [an, formant * 1.15], [dauer, formant * 0.85]] })));
 
-/** Zündung: trockener Knall und der Druck dahinter. */
-const start = (r: Zufall, i: number): Rezept => { const h = [1, 0.84, 1.14, 0.92][i]!; return [zisch('bandpass', 3400 * h, 1500, 0.8, 0.05, 1.2), perk('triangle', 240 * h, 62 * h, 0.2, 1), perk('sine', 130 * h, 44 * h, 0.34, 0.9), zisch('lowpass', 1500 * h, 260, 0.7, 0.42, 0.9, 0.012, 0.02), knackser(r, 0.04, 0.3, 6 + i, 2300 * h, 0.5)]; };
+/** Eine Salve steigt auf: acht Zündungen kurz nacheinander, und darunter grollt der Boden. */
+const salve = (r: Zufall, i: number): Rezept => { const h = [1, 0.84, 1.12, 0.92][i]!; return [
+  ...[0, 1, 2].map((j) => perk('triangle', (230 - 22 * j) * h, 58 * h, 0.22, 1 - 0.15 * j, 0.07 * j + 0.02 * r())), perk('sine', 118 * h, 41 * h, 0.9, 1.1), zisch('bandpass', 3000 * h, 1300, 0.8, 0.05, 1),
+  { quelle: 'rauschen', ab: 0, dauer: 0.5, laut: 1, huelle: schlaege([...Array(8)].map((_, j) => [0.048 * j + 0.018 * r(), 0.6 + 0.4 * r()] as const), 0.05, 0.5), filter: { art: 'bandpass', q: 1, bahn: [[0, 1700 * h], [0.5, 800 * h]] } },
+  wehen('lowpass', [[0, 320], [0.35, 950 * h], [1.3, 240]], 1, [[0, 0], [0.1, 0.8], [0.4, 1], [1.3, 0]], 1.3), gleit('sawtooth', [[0, 52 * h], [1.2, 78 * h]], [[0, 0], [0.2, 1], [1.2, 0]], 0.5, 0, { art: 'lowpass', q: 1, bahn: [[0, 240], [0.5, 620], [1.2, 260]] }),
+]; };
 /** Der Flug, von einer Erde zur anderen. Er steigt in der Höhe, solange er näher kommt, und fällt, sobald er vorbei ist. */
 const flug = (r: Zufall, i: number): Rezept => {
   const h = [1, 1.22, 0.82, 1.08][i]!, mitte = [0.5, 0.42, 0.56, 0.47][i]!;
@@ -46,40 +48,46 @@ const einschlag = (r: Zufall, i: number): Rezept => {
     zisch('lowpass', 1300, 130, 0.8, rollt * 0.8, 1.1, 0.015, 0.006), wehen('lowpass', [[0, 480], [rollt, 150]], 1, leiser(ruckeln(r, rollt, 6 + 2 * i, 0.35)), 0.8 * wucht, 0.09), knackser(r, 0.16, rollt, 7 + 3 * i, 1500 - 110 * i, 0.6),
   ];
 };
-/** Donner knackt erst und rollt dann fort. */
-const donner = (r: Zufall, i: number): Rezept => { const d = 2.5 + 0.35 * i; return [
-  { quelle: 'rauschen', ab: 0, dauer: 0.36, laut: 1, huelle: schlaege([...Array(7)].map((_, j) => [0.045 * j + r() * 0.018, 1 - 0.1 * j] as const), 0.035, 0.36), filter: { art: 'bandpass', q: 0.8, bahn: [[0, 2900 - 500 * i], [0.36, 800]] } },
-  wehen('lowpass', [[0, 620], [0.6, 260], [d, 90]], 0.9, leiser(ruckeln(r, d, 9 + 2 * i, 0.3)), 1.5, 0.12), perk('sine', 88, 34, 1.4, 0.8, 0.14), perk('triangle', 176, 96, 0.8, 0.35, 0.14),
-]; };
-/** Die Druckwelle eines fernen Einschlags: tief, und zwischen den Häusern kommt sie noch ein paarmal zurück. */
-const druck = (r: Zufall, i: number): Rezept => { const t = [54, 47, 42, 36][i]!, d = 1.6 + 0.3 * i; return [
-  ...[0, 0.17, 0.31, 0.5].flatMap((ab, j) => [perk('sine', t * 2.2, t, d * (1 - 0.17 * j), 1.1 * 0.5 ** j, ab), zisch('lowpass', 900 - 170 * j, 130, 0.8, 0.6, 0.9 * 0.55 ** j, ab, 0.008)]),
-  perk('triangle', t * 4.6, t * 2.9, 0.6, 0.55), wehen('lowpass', [[0, 360], [d, 110]], 1, leiser(ruckeln(r, d, 8 + i, 0.3)), 0.9, 0.2), ...(i > 1 ? [knackser(r, 0.3, 1.1, 12, 1200, 0.35)] : []),
-]; };
-
 // ---------------------------------------------------------------- Die Töne
 
 const je = <K extends string>(name: K, n: number, bau: (i: number) => Tonbau): Record<string, Tonbau> => Object.fromEntries(Array.from({ length: n }, (_, i) => [`${name}${i}`, bau(i)]));
 const D1 = 26, A1 = 33, D2 = 38, F2 = 41, A2 = 45, D3 = 50;
 
 export const INKURSIONSBAU: Readonly<Record<string, Tonbau>> = {
-  // Die Kruste des Raums bricht: Knacken über dem Bass, es reißt der Länge nach auf, und dahinter schwillt etwas an, das wie Stimmen klingt.
-  riss: {
-    lang: 5.4, zurueck: 1.9, spitze: -11, hall: 0.9,
+  // Ein Funke springt, und aus ihm wird der Ring.
+  funke: { lang: 0.7, zurueck: 0.3, spitze: -14, baue: (r) => [knackser(r, 0, 0.3, 9, 3800, 1.4), perk('sine', 2960, 1180, 0.16, 0.8), perk('triangle', 1480, 590, 0.3, 0.5), zisch('highpass', 5200, 2800, 0.8, 0.05, 1), perk('sine', 140, 60, 0.4, 0.7)] },
+  // Der Ring singt, solange das Portal offen ist: wie ein nasser Finger auf einem sehr großen Glas. Er folgt dem Bild, und je weiter es aufgeht, desto voller wird er; dahinter Stimmen ohne Worte.
+  portal: {
+    lang: 2.6, zurueck: 2.6, spitze: -13, hall: 0.5,
     baue: (r) => [
-      knackser(r, 0, 1.5, 34, 2600, 1.3), wehen('bandpass', [[0, 420], [0.7, 3200], [1.7, 700]], 1.3, ruckeln(r, 1.7, 24, 0.3), 1, 0.1), perk('sine', 84, 36, 2.6, 1.2), perk('triangle', 250, 118, 1.1, 0.5),
-      gleit('sawtooth', [[0, 52], [2.4, 37]], [[0, 0], [1.1, 1], [4, 0]], 0.5, 0, { art: 'lowpass', q: 1, bahn: [[0, 160], [1.4, 520], [4, 140]] }), ...chor([D2, A2, D3, F2 + 12], 2.1, 4.6, 0.5, 0.2),
+      ...[62, 69, 74, 81].map((m, i) => gleit('sine', beben([[0, midiHz(m - 9)], [0.55, midiHz(m + 0.06 * (i % 2 ? 1 : -1))], [2.6, midiHz(m + 0.4)]], 5.2 + i * 0.7, 0.005), [[0, 0], [0.5, 1], [1.9, 0.75], [2.55, 0.9], [2.6, 0]], [0.5, 0.45, 0.3, 0.14][i]!)),
+      wehen('bandpass', [[0, 500], [0.6, 2300], [2.6, 1500]], 4, [[0, 0], [0.5, 1], [2.5, 0.5], [2.6, 0]], 0.7), wehen('highpass', [[0, 3600], [2.6, 4600]], 0.7, leiser(ruckeln(r, 2.6, 40, 0.2)), 0.16), gleit('triangle', [[0, 73], [0.6, 110], [2.6, 104]], [[0, 0], [0.6, 1], [2.55, 0.8], [2.6, 0]], 0.5),
+      ...chor([D2, A2, D3], 1.1, 2.6, 0.4).map((x) => ({ ...x, huelle: [[0, 0], [1.1, 1], [2.5, 0.9], [2.6, 0]] as const })),
     ],
   },
-  // Die zweite Erde schiebt sich heraus: ein einziger mächtiger Stoß aus tiefem Blech um 55 Hz.
-  zweiteErde: { lang: 5.6, zurueck: 1.9, spitze: -10, hall: 0.8, treibt: 2.6, baue: () => [...blechstoss([A1, A1 + 7, A2], 3.2, 1700, 0.5), perk('sine', 110, 54, 2.6, 1), ...trommel(50, 0.9, 0, 1.4)] },
-  ...je('start', 4, (i) => ({ lang: 0.55, zurueck: 0.3, spitze: -12, baue: (r) => start(r, i) })),
-  ...je('flug', 4, (i) => ({ lang: 1, zurueck: 1, spitze: -19, baue: (r) => flug(r, i) })),
+  // Die zweite Erde drückt sich hindurch: ein mächtiger Stoß aus tiefem Blech um 55 Hz, und ein Dröhnen, das sie begleitet.
+  durchbruch: {
+    lang: 5, zurueck: 1.4, spitze: -8.5, hall: 0.7, treibt: 2.6,
+    baue: () => [...blechstoss([A1, A1 + 7, A2], 2.8, 1700, 0.5), perk('sine', 104, 50, 2.4, 1), ...trommel(50, 0.8, 0, 1.2), gleit('sawtooth', [[0, 36.7], [1, 41], [2.2, 36.7]], [[0, 0], [0.5, 1], [1.2, 0.9], [2.3, 0]], 0.7, 0, { art: 'lowpass', q: 1.4, bahn: [[0, 160], [0.9, 640], [2.3, 140]] })],
+  },
+  // Das Portal fällt zu, hart wie eine Tresortür.
+  zuschlag: { lang: 1.9, zurueck: 0.45, spitze: -8, hall: 0.5, baue: (r) => [zisch('bandpass', 2400, 700, 0.8, 0.08, 1.6, 0, 0.001), perk('square', 420, 190, 0.09, 0.7, 0, { art: 'lowpass', q: 1, bahn: [[0, 2600], [0.09, 800]] }), ...trommel(46, 1.2, 0, 0.8), ...[587, 831, 1243].map((hz, i) => perk('sine', hz, hz * 0.994, 0.7 - 0.15 * i, 0.28 - 0.07 * i)), knackser(r, 0.05, 0.5, 8, 2400, 0.5)] },
+  ...je('salve', 4, (i) => ({ lang: 1.35, zurueck: 0.45, spitze: -11, baue: (r) => salve(r, i) })),
+  ...je('flug', 4, (i) => ({ lang: 1, zurueck: 1, spitze: -17, baue: (r) => flug(r, i) })),
   ...je('einschlag', 6, (i) => ({ lang: 1.1 + 0.24 * i, zurueck: 0.7, spitze: -12 + 0.6 * i, baue: (r) => einschlag(r, i) })),
-  // Gewitter in den Wolken, leise gegen alles andere.
-  ...je('blitz', 3, (i) => ({ lang: 1.2, zurueck: 0.4, spitze: -25, baue: (r) => [knackser(r, 0, 0.3, 7, 2400 - 300 * i, 1), wehen('lowpass', [[0, 520], [1.1, 160]], 1, leiser(ruckeln(r, 1.1, 6 + i, 0.3)), 1, 0.06)] })),
+  // Eine Abgefangene: trocken, kurz, ohne Boden darunter.
+  ...je('abgefangen', 4, (i) => ({ lang: 0.4, zurueck: 0.2, spitze: -12, baue: (r) => { const h = [1, 1.2, 0.86, 1.08][i]!; return [zisch('bandpass', 2700 * h, 1100, 0.9, 0.05, 1.3, 0, 0.001), perk('triangle', 520 * h, 170 * h, 0.1, 1), knackser(r, 0.03, 0.3, 6, 3000 * h, 0.7)]; } })),
   // Ein Becken von hinten: Alles wird in den Stoß hineingesogen.
-  sog: { lang: 0.4, zurueck: 0, spitze: -18, baue: () => [wehen('highpass', [[0, 1800], [0.39, 5200]], 0.8, [[0, 0], [0.2, 0.16], [0.33, 0.5], [0.388, 1], [0.4, 0]], 1), wehen('bandpass', [[0, 240], [0.39, 1300]], 1.2, [[0, 0], [0.3, 0.45], [0.388, 1], [0.4, 0]], 0.7)] },
+  anlauf: { lang: 0.4, zurueck: 0, spitze: -18, baue: () => [wehen('highpass', [[0, 1800], [0.39, 5200]], 0.8, [[0, 0], [0.2, 0.16], [0.33, 0.5], [0.388, 1], [0.4, 0]], 1), wehen('bandpass', [[0, 240], [0.39, 1300]], 1.2, [[0, 0], [0.3, 0.45], [0.388, 1], [0.4, 0]], 0.7)] },
+  // Sie ziehen einander lang: Die Kruste ächzt wie ein sehr großes Schiff, und der Druck steigt bis zum Stoß. Folgt dem Bild.
+  gezeiten: {
+    lang: 2.6, zurueck: 2.6, spitze: -11, hall: 0.3, treibt: 1.5,
+    baue: (r) => [
+      gleit('sawtooth', [[0, 31], [1.6, 43], [2.6, 73]], [[0, 0], [1, 0.45], [2.55, 1], [2.6, 0]], 0.9, 0, { art: 'lowpass', q: 1.5, bahn: [[0, 150], [1.5, 420], [2.6, 1150]] }), gleit('sine', [[0, 38], [2.6, 62]], [[0, 0], [1.2, 0.6], [2.55, 1], [2.6, 0]], 0.9),
+      ...([[0.25, 0.6, 210], [0.95, 0.55, 285], [1.5, 0.5, 240], [1.95, 0.6, 345]] as const).map(([ab, d, hz], i) => gleit('sawtooth', beben([[0, hz], [d * 0.55, hz * (i % 2 ? 1.24 : 0.84)], [d, hz * 1.06]], 21, 0.03), leiser(ruckeln(r, d, 9, 0.25)), 0.35 + 0.1 * i, ab, { art: 'bandpass', q: 3.2, bahn: [[0, hz * 2.4], [d, hz * 3.4]] })),
+      wehen('bandpass', [[0, 300], [2.6, 1400]], 1.4, [[0, 0], [1.4, 0.3], [2.55, 1], [2.6, 0]], 0.9), knackser(r, 0.5, 2, 22, 1300, 0.6),
+    ],
+  },
   // Der Erstkontakt: der größte Schlag im ganzen Spiel. Der Bass fällt von 90 auf 28 Hz, darüber Trommel, Blech und die Kruste, die wie Holz knirscht.
   beruehrung: {
     lang: 7, zurueck: 1.9, spitze: -2.4, hall: 1.2, treibt: 2.4,
@@ -93,21 +101,39 @@ export const INKURSIONSBAU: Readonly<Record<string, Tonbau>> = {
       wehen('bandpass', [[0, 780], [0.9, 560], [2.6, 360]], 2.2, leiser(ruckeln(r, 2.6, 27, 0.1)), 2, 0.05), knackser(r, 0.08, 2.4, 30, 900, 1.9), zisch('lowpass', 1500, 110, 0.8, 2.2, 0.9, 0, 0.005),
     ],
   },
+  // Eine Druckwelle läuft über die Kruste hinweg.
+  ...je('stosswelle', 2, (i) => ({ lang: 1.7, zurueck: 0.6, spitze: -10, baue: (r) => [wehen('lowpass', [[0, 260], [0.18, 2100 - 400 * i], [1.5, 150]], 1.3, [[0, 0], [0.09, 1], [1.5, 0]], 1.7), perk('sine', 96 - 12 * i, 33, 1.2, 1.1), gleit('sawtooth', [[0, 170], [1.1, 58]], [[0, 0], [0.05, 1], [1.1, 0]], 0.6, 0, { art: 'lowpass', q: 1, bahn: [[0, 1300], [1.1, 180]] }), knackser(r, 0.1, 1.1, 14, 1100, 0.6)] })),
   ...je('brocken', 4, (i) => ({ lang: 1.1, zurueck: 0.5, spitze: -13, baue: (r) => { const h = [1, 0.8, 1.2, 0.9][i]!; return [klack(420 * h, 0, 1, 0.1), zisch('bandpass', 1900 * h, 600, 1.4, 0.16, 1), perk('sine', 120 * h, 52 * h, 0.5, 1), wehen('bandpass', [[0, 620 * h], [0.8, 260 * h]], 1.1, [[0, 0], [0.22, 1], [0.95, 0]], 0.9, 0.08), knackser(r, 0.05, 0.8, 9, 1700 * h, 0.7)]; } })),
-  // Der weiße Kern: ein einziger Schlag, und dann wird es lange nicht still. Trümmer rieseln, und ganz oben bleibt ein einsamer Ton.
+  // Der weiße Kern bricht aus der Naht: ein heller Schlag, und danach brennt es.
   kern: {
-    lang: 8.5, zurueck: 1.5, spitze: -2.4, hall: 1, treibt: 1.5,
+    lang: 5.5, zurueck: 1.1, spitze: -3.4, hall: 0.9, treibt: 1.7,
     baue: (r) => [
-      gleit('sine', [[0, 78], [0.6, 40], [3.6, 24]], [[0, 0], [0.005, 1], [1.2, 0.7], [4.4, 0]], 2), perk('triangle', 188, 96, 1.8, 0.8), ...trommel(34, 1.4, 0, 2), zisch('lowpass', 5200, 90, 0.7, 3.6, 1.7, 0, 0.004), ...blechstoss([D1, D2], 3.6, 900, 0.35),
-      { quelle: 'rauschen', ab: 0.9, dauer: 6.4, laut: 0.3, huelle: schlaege(kruemel(r, 6.4, 120), 0.035, 6.4), filter: { art: 'bandpass', q: 2.6, bahn: [[0, 3100], [6.4, 4600]] } },
-      gleit('sine', beben([[0, midiHz(86)], [6.6, midiHz(86)]], 4.2, 0.003), [[0, 0], [2, 1], [4.2, 0.8], [6.6, 0]], 0.13, 1.1), gleit('sine', [[0, midiHz(93)], [6, midiHz(93)]], [[0, 0], [2.6, 1], [6, 0]], 0.035, 1.5),
+      zisch('bandpass', 2300, 600, 0.6, 0.22, 2.4, 0, 0.001), gleit('sine', [[0, 78], [0.6, 40], [2.6, 27]], [[0, 0], [0.005, 1], [1, 0.7], [3.2, 0]], 1.5), perk('triangle', 380, 120, 0.9, 1.2), ...trommel(36, 1.1, 0, 1.6), zisch('lowpass', 5200, 110, 0.7, 2.8, 1.8, 0, 0.004), ...blechstoss([D2, D3 - 5, D3], 2.8, 2100, 0.4),
+      { quelle: 'rauschen', ab: 0.5, dauer: 3.4, laut: 0.4, huelle: schlaege(kruemel(r, 3.4, 60), 0.035, 3.4), filter: { art: 'bandpass', q: 2.6, bahn: [[0, 2700], [3.4, 3900]] } },
+    ],
+  },
+  // Nichts fliegt mehr weg, alles fällt zurück: Höhe und Druck steigen, immer schneller, bis es mitten im Ton abreißt. Folgt dem Bild.
+  sog: {
+    lang: 1.5, zurueck: 1.5, spitze: -5.5, treibt: 1.8,
+    baue: (r) => [
+      ...[55, 82.4, 110.6].map((hz, i) => gleit('sawtooth', [[0, hz], [0.9, hz * 1.9], [1.5, hz * 6.5]], [[0, 0], [0.6, 0.25], [1.2, 0.6], [1.494, 1], [1.5, 0]], 0.5 - 0.1 * i, 0, { art: 'lowpass', q: 1.6, bahn: [[0, 220], [0.9, 900], [1.5, 4200]] })), gleit('sine', [[0, 32], [1, 52], [1.5, 128]], [[0, 0], [0.5, 0.5], [1.494, 1], [1.5, 0]], 1.2),
+      wehen('bandpass', [[0, 260], [0.9, 900], [1.5, 4800]], 1, [[0, 0], [0.7, 0.2], [1.25, 0.6], [1.494, 1], [1.5, 0]], 1.8), { quelle: 'rauschen', ab: 0, dauer: 1.5, laut: 1.1, huelle: schlaege([...Array(26)].map((_, i) => [1.44 * (1 - (1 - i / 26) ** 2) + 0.004 * r(), 0.15 + 0.85 * (i / 26)] as const), 0.03, 1.5), filter: { art: 'bandpass', q: 2.4, bahn: [[0, 900], [1.5, 3600]] } },
+    ],
+  },
+  // Nach der Stille ein einziger Nachschlag, tief und weit. Dann treibt nur noch Glut, es rieselt, und ganz oben bleibt ein einsamer Ton.
+  ring: {
+    lang: 7.5, zurueck: 0.85, spitze: -3, hall: 1.3, treibt: 1.4,
+    baue: (r) => [
+      gleit('sine', [[0, 72], [0.7, 37], [3.6, 23]], [[0, 0], [0.012, 1], [1.4, 0.7], [4.4, 0]], 1.9), perk('triangle', 294, 147, 2.4, 1.5), ...trommel(33, 1.1, 0, 2.2), ...blechstoss([D2, A2, D3], 3.6, 1900, 0.55), zisch('lowpass', 1700, 90, 0.7, 3.2, 1.3, 0, 0.01),
+      { quelle: 'rauschen', ab: 0.9, dauer: 5, laut: 0.28, huelle: schlaege(kruemel(r, 5, 80), 0.035, 5), filter: { art: 'bandpass', q: 2.6, bahn: [[0, 3100], [5, 4600]] } },
+      gleit('sine', beben([[0, midiHz(86)], [5.4, midiHz(86)]], 4.2, 0.003), [[0, 0], [1.6, 1], [3.2, 0.8], [5.4, 0]], 0.14, 0.8), gleit('sine', [[0, midiHz(93)], [4.8, midiHz(93)]], [[0, 0], [2, 1], [4.8, 0]], 0.04, 1.1),
     ],
   },
   // Die Welt ist wieder heil: Das Uhrwerk rastet ein, und was so lange in Moll lag, klingt rein und warm in Dur auf.
   heil: { lang: 5, zurueck: 0, spitze: -7.5, hall: 0.35, baue: () => [klack(1900, 0, 0.9, 0.04), klack(760, 0.035, 1, 0.07), zisch('bandpass', 3200, 2400, 1.2, 0.03, 0.7, 0.03), ...[D2, A2, D3, D3 + 4, D3 + 7, D3 + 12, D3 + 16].map((m, i) => gleit(i < 3 ? 'triangle' : 'sine', beben([[0, midiHz(m)], [3.8, midiHz(m)]], 3.8, 0.0016), [[0, 0], [0.09 + 0.05 * i, 1], [1.6, 0.6], [3.8, 0]], [0.55, 0.5, 0.45, 0.4, 0.32, 0.2, 0.1][i]!, 0.06 + 0.025 * i))] },
   tick0: { lang: 0.07, zurueck: 0, spitze: -11, baue: () => [klack(2500, 0, 1, 0.03), zisch('bandpass', 4200, 3600, 2, 0.014, 0.9), klack(820, 0, 0.5, 0.05)] },
   tick1: { lang: 0.07, zurueck: 0, spitze: -12, baue: () => [klack(1950, 0, 1, 0.034), zisch('bandpass', 3300, 2900, 2, 0.014, 0.9), klack(640, 0, 0.5, 0.05)] },
-  // Dauernd: das Band, das glüht und pulst, das Mahlen an der Naht, und unten der Regen auf die Stadt. Was über `lang` hinausgeht, blendet in den Anfang.
+  // Dauernd: das Band, das glüht und pulst, das Mahlen an der Naht, und die vielen fernen Treffer, die keiner einzeln hört. Was über `lang` hinausgeht, blendet in den Anfang.
   glut: {
     lang: 6, zurueck: 0, spitze: -22, schleife: true,
     baue: (r) => [
@@ -120,18 +146,13 @@ export const INKURSIONSBAU: Readonly<Record<string, Tonbau>> = {
     lang: 4, zurueck: 0, spitze: -18, schleife: true,
     baue: (r) => { const zacken = ruckeln(r, 5, 62, 0.15), lang = ruckeln(r, 5, 17, 0.35); return [wehen('bandpass', [[0, 520], [2.5, 330], [5, 520]], 2.4, zacken, 1.3), wehen('lowpass', [[0, 260], [2.5, 420], [5, 260]], 1, lang, 1.5), gleit('sawtooth', [[0, 41], [2.5, 35], [5, 41]], lang, 0.9, 0, { art: 'lowpass', q: 1.2, bahn: [[0, 420], [2.5, 650], [5, 420]] }), knackser(() => r(), 0, 5, 44, 1500, 0.7)]; },
   },
-  regen: {
-    lang: 5, zurueck: 0, spitze: -27, schleife: true,
+  teppich: {
+    lang: 3, zurueck: 0, spitze: -12, schleife: true,
     baue: (r) => [
-      wehen('highpass', [[0, 2600], [6, 2600]], 0.6, [[0, 0.8], [3, 1], [5.9, 0.8], [6, 0]], 0.5), wehen('bandpass', [[0, 300], [1.7, 520], [3.6, 280], [6, 380]], 1.6, [[0, 0.5], [1.8, 1], [3.7, 0.45], [5.9, 0.6], [6, 0]], 1.5),
-      { quelle: 'rauschen', ab: 0, dauer: 6, laut: 0.8, huelle: schlaege([...Array(70)].map((_, i) => [0.02 + i * 0.084 + r() * 0.04, 0.2 + 0.8 * r()] as const), 0.012, 6), filter: { art: 'bandpass', q: 2, bahn: [[0, 3600], [6, 4200]] } },
+      { quelle: 'rauschen', ab: 0, dauer: 4, laut: 1.6, huelle: schlaege([...Array(34)].map((_, i) => [0.02 + i * 0.116 + r() * 0.07, 0.3 + 0.7 * r()] as const), 0.14, 4), filter: { art: 'lowpass', q: 1, bahn: [[0, 420], [2, 640], [4, 420]] } },
+      { quelle: 'rauschen', ab: 0, dauer: 4, laut: 0.5, huelle: schlaege([...Array(40)].map((_, i) => [0.03 + i * 0.098 + r() * 0.06, 0.2 + 0.8 * r()] as const), 0.05, 4), filter: { art: 'bandpass', q: 1.2, bahn: [[0, 1300], [4, 1300]] } }, wehen('lowpass', [[0, 170], [4, 170]], 1, ruckeln(r, 4, 19, 0.4), 1.5), gleit('triangle', [[0, 49], [2, 45], [4, 49]], ruckeln(r, 4, 13, 0.4), 0.8),
     ],
   },
-  // Vom Boden aus gesehen: Raketen ziehen hoch und verhallen, fern schlägt es hell auf, und die Druckwelle kommt erst danach.
-  ...je('zisch', 3, (i) => ({ lang: 2, zurueck: 1.4, spitze: -18, baue: (r) => { const h = [1, 1.18, 0.86][i]!; return [zisch('lowpass', 1500, 300, 0.8, 0.3, 0.8), wehen('bandpass', [[0, 420 * h], [0.9, 2300 * h], [1.9, 3100 * h]], 1, [[0, 0], [0.12, 1], [0.8, 0.6], [1.9, 0]], 1.2), gleit('sine', [[0, 480 * h], [1.3, 1450 * h], [1.9, 1700 * h]], [[0, 0], [0.5, 1], [1.9, 0]], 0.13), gleit('sawtooth', [[0, 88], [1.4, 150]], [[0, 0], [0.1, 1], [1.4, 0]], 0.4, 0, { art: 'lowpass', q: 1, bahn: [[0, 600], [1.4, 240]] }), wehen('highpass', [[0, 3200], [1.3, 5200]], 0.7, leiser(ruckeln(r, 1.3, 20, 0.3)), 0.22)]; } })),
-  ...je('fern', 3, (i) => ({ lang: 0.6, zurueck: 0.4, spitze: -24, baue: (r) => [zisch('bandpass', 2300 - 350 * i, 900, 0.9, 0.16, 1, 0, 0.006), knackser(r, 0.02, 0.45, 7, 1900, 0.6), perk('triangle', 210, 130, 0.25, 0.4)] })),
-  ...je('donner', 3, (i) => ({ lang: 3.4, zurueck: 1.5, spitze: -9, baue: (r) => donner(r, i) })),
-  ...je('druck', 4, (i) => ({ lang: 2.2 + 0.3 * i, zurueck: 1, spitze: -8 + 0.6 * i, baue: (r) => druck(r, i) })),
 };
 export const INKURSIONSTOENE: readonly string[] = Object.keys(INKURSIONSBAU);
 /** So viel (s) der Schleifen steht am Ende noch einmal über und blendet in ihren Anfang: Sonst hörte man die Naht. */
@@ -143,50 +164,53 @@ export const ANSAUGEN = 0.3;
 
 /**
  * Ein Ton an seiner Stelle in der Liste. `spanne`: Rückwärts läuft er über so viel davon und hört genau dort auf, wo er sonst anfängt. `folgt`: Er läuft auch vorwärts genau so lange wie seine Spanne
- * (der Flug, der am Ziel sein muss, wenn es einschlägt). `nach`: dorthin wandert er dabei. `nur`: nur in dieser Richtung. `takt`: zu welchem Eintrag er gehört.
+ * (der Flug, der am Ziel sein muss, wenn es einschlägt; der Sog, der mit der Implosion abreißt). `nach`: dorthin wandert er dabei. `nur`: nur in dieser Richtung. `takt`: zu welchem Eintrag von `TAKTE` er gehört.
  */
-export interface Einsatz { ton: string; um: number; spanne: number; laut: number; seite: number; nach?: number; folgt?: true; nur?: 1 | -1; gross?: true; takt: number }
-/** Sechs Einschläge, vom leichten zum schweren: Je stärker, desto weiter hinten, und nie zweimal derselbe hintereinander. */
-export const einschlagFuer = (nr: number, staerke: number): number => Math.min(3, Math.max(0, Math.floor((staerke - 0.45) / 0.55 * 3.999))) + (nr % 3);
+export interface Einsatz { ton: string; um: number; spanne: number; laut: number; seite: number; nach?: number; folgt?: true; nur?: -1; gross?: true; takt: number }
+/** Nah und einzeln klingt, was auch im Bild voll aufblitzt. Alles andere ist der Teppich darunter. */
+export const EINZELN: ReadonlySet<number> = new Set(FLUEGE.filter((f) => f.hell === 1).map((f) => f.nr));
+const FOLGE = TAKTE.filter((t) => t.art === 'einschlag' && EINZELN.has(t.nr!)), ABWEHR = TAKTE.filter((t) => t.art === 'abgefangen');
+const seiteVon = (x: number): number => Math.max(-1, Math.min(1, x / 8));
+/** Sechs Einschläge, vom leichten zum schweren: Je näher der Zusammenstoß, desto weiter hinten, und nie zweimal derselbe hintereinander. */
+const schwere = (i: number): number => Math.min(3, Math.floor((4 * i) / FOLGE.length)) + (i % 3);
 
 function einsatz(t: Takt, takt: number): Einsatz[] {
-  const { u, seite, staerke } = t, nr = t.nr ?? takt, grund = { um: u, seite, takt };
+  const { u, seite, staerke } = t, nr = t.nr ?? 0, grund = { um: u, seite, takt };
   switch (t.art) {
-    case 'riss': return [{ ...grund, ton: 'riss', spanne: 0.14, laut: 1 }];
-    case 'zweiteErde': return [{ ...grund, ton: 'zweiteErde', spanne: 0.14, laut: 1 }];
-    case 'start': { const an = TAKTE.find((e) => e.art === 'einschlag' && e.nr === t.nr)!; return [{ ...grund, ton: `start${nr % 4}`, spanne: 0.025, laut: 0.6 + 0.4 * staerke }, { ...grund, ton: `flug${(nr * 3 + 1) % 4}`, spanne: an.u - u, laut: 0.6 + 0.4 * staerke, nach: an.seite, folgt: true }]; }
-    case 'einschlag': return [{ ...grund, ton: `einschlag${einschlagFuer(nr, staerke)}`, spanne: 0.05, laut: 0.35 + 0.65 * staerke }];
-    case 'blitz': return [{ ...grund, ton: `blitz${takt % 3}`, spanne: 0.03, laut: 0.5 + staerke }];
-    case 'beruehrung': return [{ ...grund, ton: 'beruehrung', spanne: 0.14, laut: 1, gross: true }];
+    case 'funke': return [{ ...grund, ton: 'funke', spanne: 0.009, laut: 1 }];
+    case 'portal': return [{ ...grund, ton: 'portal', spanne: PHASE.zu.bis - 0.006 - u, laut: 1, folgt: true }];
+    case 'durchbruch': return [{ ...grund, ton: 'durchbruch', spanne: 0.09, laut: 1 }];
+    case 'zuschlag': return [{ ...grund, ton: 'zuschlag', spanne: 0.028, laut: 1 }];
+    // Von jeder Salve ziehen zwei hörbar vorbei, von ihrer Erde zur anderen.
+    case 'salve': return [{ ...grund, ton: `salve${nr % 4}`, spanne: 0.03, laut: 0.55 + 0.45 * staerke }, ...FLUEGE.filter((f) => f.salve === nr && f.art === 'treffer').sort((a, b) => b.hell - a.hell || b.staerke - a.staerke).slice(0, 2).map((f, i): Einsatz => (
+      { ton: `flug${(nr * 2 + i) % 4}`, um: f.start, spanne: f.ende - f.start, laut: (0.55 + 0.45 * f.staerke) * (i ? 0.7 : 1), seite: seiteVon(f.a[0]), nach: seiteVon(f.b[0]), folgt: true, takt }))];
+    case 'einschlag': { const i = FOLGE.indexOf(t); return i < 0 ? [] : [{ ...grund, ton: `einschlag${schwere(i)}`, spanne: 0.045, laut: 0.45 + 0.55 * staerke }]; }
+    case 'abgefangen': return [{ ...grund, ton: `abgefangen${ABWEHR.indexOf(t) % 4}`, spanne: 0.014, laut: 0.4 + 0.6 * staerke }];
+    case 'gezeiten': return [{ ...grund, ton: 'gezeiten', spanne: PHASE.stoss - u, laut: 1, folgt: true }];
+    case 'beruehrung': return [{ ...grund, ton: 'beruehrung', spanne: 0.1, laut: 1, gross: true }];
+    case 'stosswelle': return [{ ...grund, ton: `stosswelle${t.erde}`, spanne: 0.04, laut: staerke }];
     case 'brocken': return [{ ...grund, ton: `brocken${takt % 4}`, spanne: 0.035, laut: 0.4 + 0.6 * staerke }];
-    case 'kern': return [{ ...grund, ton: 'kern', spanne: 0.1, laut: 1, gross: true }];
+    case 'kern': return [{ ...grund, ton: 'kern', spanne: 0.068, laut: 1, gross: true }];
+    case 'sog': return [{ ...grund, ton: 'sog', spanne: PHASE.implosion - u, laut: 1, folgt: true }];
+    // Die Implosion selbst ist das Einzige, was man daran hört, dass nichts mehr da ist (`imNichts`).
+    case 'implosion': return [];
+    case 'ring': return [{ ...grund, ton: 'ring', spanne: 0.054, laut: 1, gross: true }];
     case 'heil': return [{ ...grund, ton: 'heil', spanne: 0, laut: 1, gross: true, nur: -1 }];
   }
 }
 export const EINSAETZE: readonly Einsatz[] = TAKTE.flatMap(einsatz);
 
-const unten = ({ t, art, seite, abstand, staerke }: Ton, takt: number): Einsatz => {
-  const nah = 1 - abstand, n = TONLISTE.slice(0, takt).filter((e) => e.art === art).length, grund = { um: t, seite, takt };
-  switch (art) {
-    case 'start': return { ...grund, ton: `zisch${n % 3}`, spanne: 0.25, laut: 0.5 + 0.5 * nah };
-    case 'einschlag': return { ...grund, ton: `fern${n % 3}`, spanne: 0.06, laut: 0.5 + 0.5 * staerke };
-    case 'blitz': return { ...grund, ton: `donner${n % 3}`, spanne: 0.25, laut: 0.55 + 0.35 * staerke };
-    // Je näher, desto schwerer; der letzte ist der nächste und der schwerste.
-    case 'druckwelle': return { ...grund, ton: `druck${Math.min(3, Math.floor(nah * 3.4) + (n % 2))}`, spanne: 0.16, laut: Math.min(1, 0.6 + 0.6 * staerke) };
-  }
-};
-export const EINSAETZE_UNTEN: readonly Einsatz[] = TONLISTE.map(unten);
-
-const klemme = (x: number): number => Math.min(1, Math.max(0, x)), weich = (a: number, b: number, u: number): number => { const t = klemme((u - a) / (b - a)); return t * t * (3 - 2 * t); };
-/** Das Glühen: kommt mit dem Riss, wächst mit dem Band an der Naht und bleibt, solange nichts heil ist. Nach dem weißen Kern ist es nur noch Glut. */
-export const glutstaerke = (u: number): number => (u <= 0 ? 0 : 0.28 * weich(0, 0.06, u) + 0.22 * weich(0.15, 0.7, u) + 0.5 * weich(0.7, 0.8, u)) * (1 - 0.45 * weich(0.895, 0.91, u));
-/** Das Mahlen: wie breit die Naht brennt (`naht` in modelle/planet/inkursion.ts), und mit dem weißen Kern ist es vorbei. */
-export const mahlstaerke = (u: number): number => weich(0.715, 0.86, u) * (1 - weich(0.895, 0.905, u));
+/** Von der Implosion bis zum Ring ist wirklich nichts zu hören, in beiden Richtungen. */
+export const imNichts = (u: number): boolean => u >= PHASE.implosion && u < PHASE.ring;
+/** Was der Sog mit allem macht, was dauernd klingt: so viel schneller und höher läuft es. */
+export const gezogen = (u: number): number => 1 + 1.3 * sog(u);
+/** Das Glühen: kommt mit dem Portal, wächst mit dem Band an der Naht. In der Leere danach treibt nur noch ein Rest, und nur heil ist es ganz still. */
+export const glutstaerke = (u: number): number => (u <= 0 || imNichts(u) ? 0 : u >= PHASE.ring ? 0.16 * weich(PHASE.ring, 0.985, u) : 0.25 * weich(0, 0.06, u) + 0.15 * weich(0.2, PHASE.stoss, u) + 0.5 * weich(PHASE.stoss, PHASE.stoss + 0.08, u));
+/** Das Mahlen: wie breit die Naht brennt, bis alles im Punkt verschwunden ist. */
+export const mahlstaerke = (u: number): number => (u >= PHASE.implosion ? 0 : weich(PHASE.stoss + 0.01, PHASE.stoss + 0.1, u));
+/** Der Teppich der fernen Treffer: wie viele davon gerade erst eingeschlagen sind. Auf 400 Stufen vorgerechnet, denn gefragt wird in jedem Bild. */
+const FERNE = TAKTE.filter((t) => t.art === 'einschlag' && !EINZELN.has(t.nr!)), STUFEN = 400;
+const DICHTE = ((d) => { const m = Math.max(...d); return d.map((x) => x / m); })(Array.from({ length: STUFEN + 1 }, (_, i) => FERNE.reduce((s, t) => { const alter = i / STUFEN - t.u; return s + t.staerke * (alter < 0 ? Math.max(0, 1 + alter / 0.006) : Math.exp(-alter / 0.022)); }, 0)));
+export const teppichstaerke = (u: number): number => { const x = klemme(u) * STUFEN, i = Math.min(STUFEN - 1, Math.floor(x)), w = DICHTE[i]! + (DICHTE[i + 1]! - DICHTE[i]!) * (x - i); return u >= PHASE.stoss || w < 0.02 ? 0 : w; };
 /** Rückwärts tickt ein Uhrwerk, einmal alle so viel `u`. */
 export const TICKT = 0.024;
-
-// ---------------------------------------------------------------- Der Film
-
-/** Filmsekunde und `u`, dazwischen gerade. Von `BODENBLICK.von` bis `bis` sieht man die Stadt von unten, und `t` läuft über deren eigene Liste. */
-export const FILMVERLAUF: Bahn = UHR;
-export { BODENBLICK };

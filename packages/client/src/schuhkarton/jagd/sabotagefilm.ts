@@ -29,7 +29,6 @@ import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { TUERBLICK } from './modelle/sabotage/badablauf';
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
-import { BODENBLICK } from '@brauweg/schuhkarton-kern/jagd/inkursion';
 import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, PLANET, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 
 export const FILM = {
@@ -222,22 +221,22 @@ const FILME: Readonly<Record<number, Film>> = {
     ],
     ruhig: [[0, 1], [ZR.los + 0.3, 2], [ZR.trifft - 0.05, 3], [TUERBLICK + 0.3, 5]],
   },
-  // Über die Schulter auf den Hebel, Totale am Kasten, Eintauchen (dahinter der Bodenblick, den die Szene zeigt), zurück zur Berührung, ganz nah an die Naht und für den weißen Kern wieder weit.
+  // Im Raum schräg hinter der Figur, dann an die Scheibe: Ab dem offenen Portal füllen die beiden Welten das Bild. Ruhige Fahrt durch die Salven, im Sog langsam heran,
+  // bei der Implosion steht sie; zuletzt wieder hinaus, und der Kasten ist dunkel. Zeiten nach `FILMVERLAUF` (modelle/planet/verlauf.ts), gezählt ab dem Hebel.
   [PLANET]: {
     stuetzen: [
-      { t: 0, ort: umDenPlaneten(30, 3.4, 4.6), ziel: [PLANETARIUM.hebel.x, PLANETARIUM.hebel.y + 0.4, PLANETARIUM.hebel.z], offen: 50 },
-      { t: ZP.los, ort: umDenPlaneten(20, 4.4, 4.8), ziel: PLANETENBLICK, offen: 54 },
-      { t: ZP.los + 1.7, ort: umDenPlaneten(5, 4.0, 4.7), ziel: PLANETENBLICK, offen: 52 },
-      { t: ZP.los + BODENBLICK.von, ort: umDenPlaneten(0, 2.1, 3.9), ziel: PLANETENBLICK, offen: 40 },
-      { t: ZP.los + BODENBLICK.bis, ort: umDenPlaneten(-20, 4.4, 4.9), ziel: PLANETENBLICK, offen: 54 },
-      { t: ZP.los + 7.8, ort: umDenPlaneten(-24, 4.1, 4.8), ziel: PLANETENBLICK, offen: 52 },
-      { t: ZP.los + 7.8, ort: umDenPlaneten(-28, 2.5, 4.1), ziel: PLANETENBLICK, offen: 36 },
-      { t: ZP.los + 8.6, ort: umDenPlaneten(-34, 2.3, 4.0), ziel: PLANETENBLICK, offen: 34 },
-      { t: ZP.los + 8.6, ort: umDenPlaneten(-40, 4.6, 5.1), ziel: PLANETENBLICK, offen: 58 },
-      { t: ZP.ende, ort: umDenPlaneten(-55, 5.0, 5.2), ziel: PLANETENBLICK, offen: 60 },
+      { t: 0, ort: umDenPlaneten(25, 6.2, 5.8), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.los, ort: umDenPlaneten(22, 5.8, 5.5), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.los + 1.1, ort: umDenPlaneten(-4, 4.1, 4.3), ziel: PLANETENBLICK, offen: 46 },
+      { t: ZP.trifft, ort: umDenPlaneten(8, 4.1, 4.3), ziel: PLANETENBLICK, offen: 46 },
+      { t: ZP.los + 10.6, ort: umDenPlaneten(3, 3.9, 4.1), ziel: PLANETENBLICK, offen: 44 },
+      { t: ZP.los + 11.8, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
+      { t: ZP.los + 12.4, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
+      { t: ZP.los + 12.4, ort: umDenPlaneten(22, 6.2, 5.8), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.ende, ort: umDenPlaneten(25, 6.4, 5.9), ziel: PLANETENBLICK, offen: 52 },
     ],
-    schnitte: [ZP.los + BODENBLICK.bis, ZP.los + 7.8, ZP.los + 8.6],
-    ruhig: [[0, 0], [ZP.los + 0.1, 1], [ZP.trifft - 0.1, 4]],
+    schnitte: [ZP.los + 12.4],
+    ruhig: [[0, 0], [ZP.los + 1.1, 2], [ZP.trifft, 3], [ZP.los + 12.4, 7]],
   },
   // Sie flieht zur Südseite, sieht zu, wie es stottert und abhebt, schwenkt ihm nach zum Tor und wieder zurück, bis es liegt. Zuletzt schaut sie durch das Loch in den Himmel.
   [STARTFILM]: {

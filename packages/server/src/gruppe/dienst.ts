@@ -1040,6 +1040,19 @@ export class GruppenDienst {
     return gruppe?.arena ? undefined : gruppe?.modus.spiel;
   }
 
+  /**
+   * Das Spiel, das eine Zusage betrifft — keins bei Arena oder Ziel (Schuhkarton, Raid). `modus` behält
+   * dort das Spiel von vorher; danach geprüft, könnte ein Mitglied in der App nie zusagen, wenn vor dem
+   * Schuhkarton Poker gewählt war. Gefahrlos, weil der Countdown bei gesetztem Ziel den Ausflug startet
+   * und keinen Tisch baut und jeder Wechsel der Wahl die Zusagen verwirft.
+   *
+   * Nicht mit `modusVon` zusammenlegen: `starten` ohne mitgeschicktes Spiel baut auch bei gesetztem Ziel
+   * einen Tisch für das alte Spiel. Dort muss die Freigabe es weiter sehen, sonst käme man an ihr vorbei.
+   */
+  spielDerZusage(kontoId: string): string | undefined {
+    return this.gruppeVonKonto(kontoId)?.ziel ? undefined : this.modusVon(kontoId);
+  }
+
   private gruppeVonKonto(kontoId: string): Gruppe | undefined {
     const id = this.gruppeVon.get(kontoId);
     return id ? this.gruppen.get(id) : undefined;

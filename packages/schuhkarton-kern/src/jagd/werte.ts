@@ -871,7 +871,7 @@ export const STREICH = {
     // Am Ventil vom Kessel: Der Zeiger wandert ins Rote, es gluckert, dann fliegt das Überdruckventil auf, und es klopft in jedem Rohr.
     { los: 1.2, trifft: 2.6, ende: 4.4 },
     // Der Hebel am Planetentisch: Der Riss geht auf, Raketen fliegen hin und her, bei `trifft` stoßen die beiden zusammen.
-    { los: 1.4, trifft: 8.7, ende: 11.8 },
+    { los: 1.4, trifft: 9.2, ende: 14.8 },
   ] as readonly { los: number; trifft: number; ende: number }[],
 } as const;
 /** Schwimmen im großen Aquarium (tauchen.ts) und was darin lebt (beckenleben.ts). Alle Tempi in m/s. */

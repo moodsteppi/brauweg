@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { VORFAELLE } from '../klang/beispiele';
 import type { Gefuehl } from './motor';
-import { BERUEHRUNG, KERN, RAKETEN } from '../modelle/planet/inkursion';
-import { EINSCHLAEGE } from '../modelle/planet/bodenblick-takt';
+import { FLUEGE, PHASE } from '../modelle/planet/verlauf';
 import { MARKEN } from '../modelle/sabotage/ablauf';
 import { antwortAuf, EREIGNISARTEN, FILMSTOESSE, filmstoss, inkursionsstoss, schritt, STOESSE, welle, type Antwort, type Umstand } from './zuordnung';
 
@@ -97,10 +96,11 @@ describe('Die Filme', () => {
 });
 
 describe('Die Inkursion', () => {
-  const lauf = (von: number, bis: number, unten = false, n = 600): { bei: number; a: Gefuehl }[] => Array.from({ length: n }, (_, i) => ({ bei: von + ((bis - von) * (i + 1)) / n, a: inkursionsstoss(von + ((bis - von) * i) / n, von + ((bis - von) * (i + 1)) / n, unten) })).filter((x): x is { bei: number; a: Gefuehl } => !('stumm' in x.a));
-  it('jeder Einschlag, der Erstkontakt und der Kern, in ihrem Bild, und die beiden großen am stärksten', () => {
-    const da = lauf(0, 1), schwer = (a: Gefuehl): number => a.pulse.reduce((s, p) => s + p.ms * p.kraft, 0), gross = da.filter((x) => Math.abs(x.bei - BERUEHRUNG) < 0.002 || Math.abs(x.bei - KERN) < 0.002);
-    expect(da).toHaveLength(RAKETEN + 2); expect(gross).toHaveLength(2); for (const x of da) if (!gross.includes(x)) expect(schwer(x.a)).toBeLessThan(schwer(gross[0]!.a) * 0.7);
+  const lauf = (von: number, bis: number, n = 2000): { bei: number; a: Gefuehl }[] => Array.from({ length: n }, (_, i) => ({ bei: von + ((bis - von) * (i + 1)) / n, a: inkursionsstoss(von + ((bis - von) * i) / n, von + ((bis - von) * (i + 1)) / n) })).filter((x): x is { bei: number; a: Gefuehl } => !('stumm' in x.a));
+  const schwer = (a: Gefuehl): number => a.pulse.reduce((s, p) => s + p.ms * p.kraft, 0);
+  it('die vollen Treffer, das Zufallen, die Schläge beim Zusammenstoß und der Nachschlag, jeder in seinem Bild; die großen am stärksten', () => {
+    const da = lauf(0, 1), bei = (u: number): Gefuehl => da.find((x) => Math.abs(x.bei - u) < 0.001)!.a, voll = FLUEGE.filter((f) => f.hell === 1);
+    expect(da).toHaveLength(voll.length + 6); for (const f of voll) expect(schwer(bei(f.ende))).toBeLessThan(schwer(bei(PHASE.kern))); expect(schwer(bei(PHASE.stoss))).toBeGreaterThan(schwer(bei(PHASE.kern))); expect(schwer(bei(PHASE.ring))).toBeGreaterThan(schwer(bei(PHASE.stoss)));
   });
-  it('unten in der Stadt die Druckwellen, rückwärts nur das Einrasten am Ende', () => { expect(lauf(0, 1, true)).toHaveLength(EINSCHLAEGE.length); expect(lauf(1, 0, true)).toEqual([]); const heil = lauf(1, 0); expect(heil).toHaveLength(1); expect(heil[0]!.bei).toBeLessThan(0.005); });
+  it('von der Implosion bis zum Ring spürt man nichts, rückwärts nur das Einrasten am Ende', () => { expect(lauf(PHASE.sog, PHASE.ring - 0.001)).toEqual([]); const heil = lauf(1, 0); expect(heil).toHaveLength(1); expect(heil[0]!.bei).toBeLessThan(0.005); });
 });

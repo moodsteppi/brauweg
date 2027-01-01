@@ -185,7 +185,7 @@ Keine Sicherung des App-Speichers (`allowBackup=false`, `docs/APP-RELEASE.md` 4.
 (`packages/client/src/screens/GameSelect.tsx`, Route `DELETE /api/me`,
 `app.ts:1546`). Bestätigt wird mit Passwort, ohne Passwort per Code aus der
 Mail (nur Google/Apple, `/api/me/loeschcode`), als Gast mit dem Wort
-LÖSCHEN (`auth/loeschen.ts`).
+LÖSCHEN (in der englischen Oberfläche DELETE; `auth/loeschen.ts`).
 
 **Ohne App:** `https://www.brauweg-spielen.de/konto-loeschen` — neu mit
 diesem Zweig. Die Seite liegt als
@@ -233,7 +233,8 @@ fällt auf, was vor der Einreichung nachgezogen werden sollte:
    „Seit der Oeffnung optional"). Die Zeile kann bleiben, sollte aber
    „falls angegeben" sagen.
 3. **Löschung:** „Zur Bestätigung wird das Passwort erneut abgefragt" gilt
-   nur noch für Konten mit Passwort (Code per Mail, Wort LÖSCHEN für Gäste).
+   nur noch für Konten mit Passwort (Code per Mail, Wort LÖSCHEN für Gäste,
+   in der englischen Oberfläche DELETE).
    Die Liste des Gelöschten um **Profilbild und Figurbemalung** ergänzen, und
    den Link `/konto-loeschen` nennen.
 4. **Melden und Blockieren fehlen.** Vorschlag: „Meldest du einen Spieler,

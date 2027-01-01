@@ -38,7 +38,6 @@ import { SKINFARBE, TIERFARBE } from '../farben';
 import { skinVon } from '../skin';
 import { FARBE } from '../modelle/stil-haus';
 import type { Guete } from '../modelle/schnittstellen';
-import { baueBodenblick, type Bodenblick } from './modelle/planet/bodenblick';
 import type { Buehne } from './alienfuehrung';
 import { Anflug, FLUG, flugziel, type Flugauftrag } from './anflug';
 import { Ameisenfuehrung } from './ameisenfuehrung';
@@ -69,7 +68,7 @@ import { Stadtklang } from './klang/stadtklang';
 import { eimerton } from './modelle/eimerfarben';
 import { SCHNITT } from './modelle/formen';
 import { glasklaenge, GLASPLATZ } from './modelle/glaslage';
-import { BODENBLICK, hebelStand, inkursionU } from '@brauweg/schuhkarton-kern/jagd/inkursion';
+import { hebelStand, inkursionU } from '@brauweg/schuhkarton-kern/jagd/inkursion';
 import { AUTO, lichtAus, marken, MOTOR, zeiten } from './modelle/sabotage/ablauf';
 import { TUERBLICK } from './modelle/sabotage/badablauf';
 import type { Sabotagelage } from './modelle/sabotage/maschinen';
@@ -636,7 +635,6 @@ export class Szene {
   }
 
   entsorgen(): void {
-    this.bodenblick?.entsorgen();
     if (this.entsorgt) return;
     this.entsorgt = true;
     cancelAnimationFrame(this.laeuft);
@@ -855,33 +853,7 @@ export class Szene {
     const war = this.inkursionWar ?? u, film = this.film.an ? this.filmauftrag(b) : null, imFilm = film?.nr === PLANET;
     this.inkursionWar = u;
     const dreht = this.v.rolle === 'alien' && b.bis.alien.pflicht?.spiel === 'planet';
-    this.inkursion(u, u > war + 1e-5 ? 1 : u < war - 1e-5 ? -1 : 0, imFilm || dreht ? undefined : PLANETORT, imFilm ? this.bodenzeit(film.t) : null);
-  }
-  /** Die Stelle im Bodenblick (0 bis 1), solange der Film die Stadt von unten zeigt. Wer weniger Bewegung eingestellt hat, bleibt am Kasten. */
-  private bodenzeit(t: number): number | null {
-    const s = t - zeiten(PLANET).los;
-    return !this.sanft && s >= BODENBLICK.von && s < BODENBLICK.bis ? (s - BODENBLICK.von) / (BODENBLICK.bis - BODENBLICK.von) : null;
-  }
-  private bodenblick: Bodenblick | null = null;
-  /** Setzt die Kamera in die Stadt unter den beiden Erden, solange der Film sie zeigt. Gebaut wird sie schon zu Beginn des Films, damit ihre Bilder bis dahin geladen sind. */
-  private blickeVomBoden(film: Filmauftrag | null): void {
-    if (film?.nr !== PLANET || this.sanft) {
-      if (this.bodenblick) this.bodenblick.gruppe.visible = false;
-      return;
-    }
-    if (!this.bodenblick) this.szene.add((this.bodenblick = baueBodenblick(this.v.guete)).gruppe);
-    const t = this.bodenzeit(film.t), kamera = this.kamera;
-    this.bodenblick.gruppe.visible = t !== null;
-    if (t === null) return;
-    this.bodenblick.stelle(t);
-    const { lage, blick, oeffnung } = this.bodenblick.kamera(t);
-    kamera.position.set(lage.x, lage.y, lage.z);
-    kamera.lookAt(blick.x, blick.y, blick.z);
-    // Weicht die Öffnung ab, stellt das nächste Bild ohne Bodenblick sie von selbst zurück.
-    if (kamera.fov !== oeffnung) {
-      kamera.fov = oeffnung;
-      kamera.updateProjectionMatrix();
-    }
+    this.inkursion(u, u > war + 1e-5 ? 1 : u < war - 1e-5 ? -1 : 0, imFilm || dreht ? undefined : PLANETORT);
   }
   private stelleSabotagen(b: Ablaufbild, zeit: number, dt: number): void {
     const { haus, wirkung } = this.vorrat, lagen = streicheAus(b.bis).map(({ nr, bereit }): Sabotagelage => {
@@ -1401,7 +1373,6 @@ export class Szene {
       this.seitenAlt = kamera.aspect;
       kamera.updateProjectionMatrix();
     }
-    this.blickeVomBoden(film);
     const { width, height } = this.renderer.domElement, sofort = b.frisch ? 0 : dt;
     // Von oben sieht man beim Zuschauen wie das Alien ins Haus, aber ohne dessen Dunkelheit: Verraten kann man nichts mehr.
     this.vonOben = this.v.rolle === 'alien' || (zuschauer && !dicht);
@@ -1417,7 +1388,9 @@ export class Szene {
       this.liegt = b.frisch ? liegt : this.liegt + (liegt - this.liegt) * (1 - Math.exp(-9 * dt));
       // Im Film soll frei sein, worauf sie schaut, aber nur bis kurz davor: Sonst löste sich die Maschine selbst auf.
       if (imFilm && this.filmziel) { const w = l.ort, r = this.filmziel, d = Math.hypot(r.x - w.x, r.y - w.y, r.z - w.z), k = Math.max(0, 1 - VOR_FILMZIEL / d); Object.assign(fuss, { x: w.x + (r.x - w.x) * k, y: w.y + (r.y - w.y) * k - 0.6, z: w.z + (r.z - w.z) * k }); }
-      this.gibFrei({ x: fuss.x + Math.sin(l.gier) * this.liegt, y: fuss.y, z: fuss.z + Math.cos(l.gier) * this.liegt }, ich.mensch, sofort);
+      // Im Film der Inkursion steht die Kamera dicht vor der Scheibe: Löste sich dort etwas auf, wäre der Rahmen gerastert.
+      const vorDemPlaneten = imFilm && film?.nr === PLANET;
+      this.gibFrei(vorDemPlaneten ? null : { x: fuss.x + Math.sin(l.gier) * this.liegt, y: fuss.y, z: fuss.z + Math.cos(l.gier) * this.liegt }, vorDemPlaneten ? null : ich.mensch, vorDemPlaneten ? 0 : sofort);
       this.stelleHaende(fuss, fuss, width, height);
     } else if (dicht) {
       // Was zwischen ihr und dem steht, dem sie folgt, löst sich auf wie sonst vor der eigenen Figur. Im freien Flug bleibt alles stehen.

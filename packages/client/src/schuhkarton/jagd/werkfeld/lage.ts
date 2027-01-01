@@ -73,8 +73,8 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Vor dem Schirm der Stehlampe.
   fliege: { quer: p(28.5, 8.9, 28.1, 0.0112), hoch: p(28.5, 8.9, 28.1, 0.0092), gier: 2.27, neigung: 0.04, platz: 8 },
   muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { hin: 2.001, heran: 2.009, dreht: 0.172, spaet: 4.991, steil: 1.4, buckel: 0.476 } },
-  // Bei den Terrarien am Boden neben der Station: nur hier verstellen weder der Futtertisch noch etwas Hängendes den Blick.
-  katze: { quer: p(43.3, 0.12, 57.4, 0.008), hoch: p(43.3, 0.12, 57.9, 0.0066), gier: NORD, neigung: 1.12, kipp: LIEGT, platz: 8, bogen: { hin: 2.042, heran: 1.61, dreht: 1.452, spaet: 3.266, steil: 1.43, buckel: 1.014 } },
+  // Bei den Terrarien am Boden neben der Station, in der Gasse zwischen den Tischen. Dahinter steht das Spacarium: Die Kamera schaut deshalb fast senkrecht hinunter.
+  katze: { quer: p(43, 0.12, 57.5, 0.0072), hoch: p(43, 0.12, 57.9, 0.0051), gier: NORD, neigung: 1.4, kipp: LIEGT, platz: 8, bogen: { hin: 2.999, heran: 1.18, dreht: 1.452, spaet: 4.628, steil: 1.43, buckel: 1.014 } },
   // Statt des kleinen Regals eines, auf dem sich vier Teller drehen.
   teller: { quer: p(19.6, 5.9, 24.7, 0.0085), hoch: p(19.75, 6.3, 24.7, 0.0076), gier: NORD, neigung: 0.16, platz: 8 },
   // Vor dem Bücherregal: Das obere Brett ist das oberste vom Regal (9 m).
