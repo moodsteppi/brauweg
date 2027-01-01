@@ -9,7 +9,7 @@
  */
 import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE, FENSTERSPALT } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADLOECHER, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { GLASHAUS, SCHLUPFLOCH } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { GLASHAUS, SCHLUPFLOCH, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { AUSSENWAENDE, HINDERNISSE, INNEN, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
@@ -74,13 +74,13 @@ const GARTENECKE: Punkt = { x: BADECKE.x - DAVOR, z: BADECKE.z + DAVOR };
 /** Der Tunnel und die Luke darin. Am Kreuzungspunkt sieht man in alle drei Richtungen, also steht dort noch einer. */
 const KREUZUNG: Punkt = { x: mitte(TUNNELLUKE), z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 };
 const TUNNEL: readonly Paar[] = [paar('x', (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, KREUZUNG.z, VERBINDUNG.x1 - VERBINDUNG.x0), [KREUZUNG, { x: KREUZUNG.x, z: HEIZRAUM.z1 - DAVOR }]];
-/** Das Glashaus der Kreatur steht mitten im Weg vom Tunnel zur Küche, und anders als um ein Möbel findet niemand von selbst herum. Hinein und hinaus geht es durchs Schlupfloch. */
+/** Das Glashaus der Kreatur steht auf einem Tisch, darunter läuft man einfach hindurch. Nur wer darin ist, muss wissen, wo es hinausgeht: durchs Schlupfloch. */
 const streifen = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
 const GLAS: readonly Rechteck[] = (({ x0, x1, z0, z1, wand }) => [streifen(x0, x1, z0, z0 + wand), streifen(x0, x0 + wand, z0, z1), streifen(x1 - wand, x1, z0, z1), streifen(x0, SCHLUPFLOCH.x0, z1 - wand, z1), streifen(SCHLUPFLOCH.x1, x1, z1 - wand, z1)])(GLASHAUS);
 const GLASWEGE: readonly Paar[] = [paar('z', GLASHAUS.z1 - GLASHAUS.wand / 2, (SCHLUPFLOCH.x0 + SCHLUPFLOCH.x1) / 2, GLASHAUS.wand), ...ecken(GLASHAUS, DAVOR)];
 /** Breit wie eine Zimmertür, also auch hier je ein Punkt am Rand. */
 const TERRARIENWEGE: readonly Paar[] = [TERRARIENTUER.von + 1, mitte(TERRARIENTUER), TERRARIENTUER.bis - 1].map((l) => paar('z', SUEDWAND.z, l, SUEDWAND.t));
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE, ...GLAS], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], [FENSTERSPALT.a, FENSTERSPALT.b], [GARTENECKE, GARTENECKE], ...TUNNEL, ...TERRARIENWEGE, ...GLASWEGE, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], [FENSTERSPALT.a, FENSTERSPALT.b], [GARTENECKE, GARTENECKE], ...TUNNEL, ...TERRARIENWEGE, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke')],
@@ -127,12 +127,13 @@ export interface Wegstueck { /** Von hier an: Zum ersten Punkt geht es geradeaus
 
 interface Fund { laenge: number; ueber: number | null; ziel: Punkt }
 /** Jedes Gerät braucht nur einen je Netz. `ziele` müssen immer dieselben Objekte sein. */
-/** `y` braucht es nur am Kippfenster: Dort zählt, ob man oben auf dem Brett steht oder darunter. */
+/** `y` braucht es am Kippfenster, wo zählt, ob man oben auf dem Brett steht oder darunter, und beim Glashaus: darin oder unter dem Tisch. */
 export type Wegweiser = (von: Punkt & { y?: number }, ziele: readonly Punkt[]) => Wegstueck | null;
 export const gartenweiser = (): Wegweiser => wegweiser(GARTENPLAN);
 export function wegweiser(plan: Plan = HAUSPLAN): Wegweiser {
-  const netz = baueNetz(plan);
+  const draussen = baueNetz(plan), imGlas = plan === HAUSPLAN ? baueNetz({ steht: [...plan.steht, ...GLAS], paare: [...plan.paare, ...GLASWEGE] }) : draussen;
   return (von, ziele) => {
+    const netz = von.y !== undefined && hinterGlas({ x: von.x, y: von.y, z: von.z }) ? imGlas : draussen;
     let bestes: Fund | null = null;
     const nimm = (laenge: number, ueber: number | null, ziel: Punkt): void => { if (!bestes || laenge < bestes.laenge) bestes = { laenge, ueber, ziel }; };
     const zuSehen = netz.punkte.flatMap((p, nr) => (netz.sieht(von, p) ? [{ nr, laenge: weit(von, p) }] : []));

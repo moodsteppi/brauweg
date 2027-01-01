@@ -15,7 +15,7 @@
 import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { imWasser, vorFisch } from '../beckenleben.js';
 import { wirdGefuehrt } from '../bewegung.js';
-import { hinterGlas } from '../biosphaere.js';
+import { WARTEPLATZ, hinterGlas } from '../biosphaere.js';
 import { gedeckt } from '../deckung.js';
 import { richtungImPlan, richtungIn } from '../garagenplan.js';
 import { einstiegRichtung } from '../einstieg.js';
@@ -26,7 +26,6 @@ import { gruenBei, gruenRand } from '../gruen.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { kartonweg } from '../karton.js';
 import { KRACHMACHER } from '../krach.js';
-import { WARTEPLATZ } from '../kreatur.js';
 import { imNetz } from '../lasernetz.js';
 import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';

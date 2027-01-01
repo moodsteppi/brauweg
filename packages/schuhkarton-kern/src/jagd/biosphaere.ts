@@ -39,6 +39,8 @@ export const GLASHAUS = { x0: X(4.6), x1: X(15.6), z0: Z(12.2), z1: Z(20.6), wan
 export const SCHLUPFLOCH = { x0: X(13.2), x1: X(14.5), hoch: 1.6 } as const;
 /** Die große Klappe in der Ostwand, für die Kreatur. */
 export const KLAPPE = { z0: Z(15.4), z1: Z(17.8), hoch: 2.2 } as const;
+/** Vor der großen Klappe auf dem Tisch ist Platz für sie und für den, der aufsteigen will. */
+export const WARTEPLATZ: Punkt3 = { x: GLASHAUS.x1 + 1.5, y: VERSATZ.y, z: (KLAPPE.z0 + KLAPPE.z1) / 2 };
 /** Der Fels: innen der Schacht mit ihrem Glaskasten (nach oben offen) und davor die Höhle. `dach`: seine Oberseite. `schacht`: Bis hierher ist er oben offen. */
 export const FELS = { x0: X(4.8), x1: X(10.4), z0: Z(12.4), z1: Z(18.9), wand: 0.6, dach: 2.6, decke: 2.2, schacht: { z0: Z(13.2), z1: Z(15.9) }, mund: { x0: X(6.6), x1: X(8.6), hoch: 1.7 } } as const;
 /** Innen in der Höhle, ohne den Glaskasten. */

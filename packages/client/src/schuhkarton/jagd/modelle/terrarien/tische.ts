@@ -5,8 +5,7 @@
  */
 import type { MoebelArt, Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { HOCHPLATTEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
-import { WARTEPLATZ } from '@brauweg/schuhkarton-kern/jagd/kreatur';
+import { GLASHAUS, WARTEPLATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { BECKENTISCH, MOMOTISCH, WELTBECKEN } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { amBoden, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
@@ -67,10 +66,10 @@ function beckentisch(h: Haus, fein: boolean): void {
   k.an(oben, () => {
     k.stueck(() => {
       tisch(k, B, y, B.platte, { ...PLATTE, farbe: '#7d5a78' });
-      // Vor jeder Welt ihr Licht auf dem Holz und ein Messingschild an der Kante.
+      // Vor jeder Welt ihr Licht auf dem Holz, über den Köpfen der Tischbeine, die ein wenig herausschauen, und ein Messingschild an der Kante.
       for (const w of WELTBECKEN) {
         const z = (w.z0 + w.z1) / 2, farbe = { duenen: '#ffb45e', kristalle: '#b98cff', pilzwald: '#7fe0b0' }[w.welt];
-        k.bei(amBoden((B.x0 + w.x0) / 2, y + 0.014, z), () => k.fleck(FLECK.schein, 0.62, (w.z1 - w.z0) / 2, farbe, 0.5, 0.7));
+        k.bei(amBoden((B.x0 + w.x0) / 2, y + 0.034, z), () => k.fleck(FLECK.schein, 0.62, (w.z1 - w.z0) / 2, farbe, 0.5, 0.7));
         k.bei(lage(B.x0 - 0.008, y - B.platte / 2, z, -R), () => { k.blatt(rundeck(0.95, 0.2, 0.05, 2), { farbe: '#e6b84f', muster: 'stift', linie: 1.1, licht: GLIMMT }); k.blatt(kreis(0.06, 7), { farbe, linie: 0.9, licht: LEUCHTET }, [], 0.006); });
       }
     });

@@ -19,7 +19,7 @@
 import { pause } from './alien-hand.js';
 import { KARTON, KREATURNETZ, KREATURPLATZ, TERRARIUM, freieSicht, imKarton, klemme, trifft } from './arena.js';
 import { BADTUER, HEIZRAUM, HEIZTUER } from './badezimmer.js';
-import { GLASHAUS, KLAPPE, VERSATZ } from './biosphaere.js';
+import { GLASHAUS, KLAPPE, VERSATZ, WARTEPLATZ } from './biosphaere.js';
 import { GARAGENTOR, TUNNELLUKE, VERBINDUNG, bereichBei, imSpinnentunnel } from './grund.js';
 import { wellenweite } from './horchen.js';
 import { NACHBARN, weg } from './kreaturwege.js';
@@ -41,8 +41,6 @@ const zwischen = (a: Punkt3, b: Punkt3, t: number): Punkt3 => ({ x: a.x + (b.x -
 const TOR = (KLAPPE.z0 + KLAPPE.z1) / 2;
 /** Der Rand ihres Kastens, der Boden innen vor der Klappe und der davor. */
 const RAND: Punkt3 = { x: TERRARIUM.x + 1, y: TERRARIUM.y + TERRARIUM.h, z: TERRARIUM.z + 0.85 }, DRINNEN: Punkt3 = { x: GLASHAUS.x1 - 1.1, y: VERSATZ.y, z: TOR };
-/** Davor auf dem Tisch ist Platz für sie und für den, der aufsteigen will. */
-export const WARTEPLATZ: Punkt3 = { x: GLASHAUS.x1 + 1.5, y: VERSATZ.y, z: TOR };
 /** Bis zu diesen Anteilen: Sie wartet, bis der Deckel offen ist, zieht sich auf den Rand, schaut sich um, flattert über den Felsen hinunter und stupst die große Klappe auf. Den Rest läuft sie. */
 export const HINAUS = { wartet: 0.2, klettert: 0.32, schaut: 0.46, flattert: 0.72, stupst: 0.82 } as const;
 /** Wo sie ist, wenn vom Weg hinaus der Anteil `t` um ist. */

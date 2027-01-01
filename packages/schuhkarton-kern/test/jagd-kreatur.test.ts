@@ -2,12 +2,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, FEST, KREATURNETZ, KREATURPLATZ, STREICHE, TERRARIUM, TERRARIUMPLATZ, dingFlaeche, freieSicht, imKarton, istFrei, kreisGegen, raumBei } from '../src/jagd/arena.js';
-import { GLASHAUS, KLAPPE } from '../src/jagd/biosphaere.js';
+import { WARTEPLATZ, GLASHAUS, KLAPPE } from '../src/jagd/biosphaere.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { anteil, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from '../src/jagd/knack/index.js';
 import { aufBahn } from '../src/jagd/knack/draht.js';
 import { aufLinie } from '../src/jagd/knack/schnitt.js';
-import { WARTEPLATZ, heimflug, hinaus } from '../src/jagd/kreatur.js';
+import { heimflug, hinaus } from '../src/jagd/kreatur.js';
 import { weg } from '../src/jagd/kreaturwege.js';
 import { leseAktion } from '../src/jagd/protokoll.js';
 import { istVerborgen } from '../src/jagd/sicht.js';

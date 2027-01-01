@@ -43,7 +43,7 @@ export const PLANETARIUM = { x: 57.6, z: 52.4, tisch: 1.9, platte: 0.3, fuss: 0.
 export const TISCHBEIN = 0.9;
 /** Wo sie stehen, je Tisch die Mitte. Hinten lehnen beide an der Wand, dort sind keine: In die Ritze dahinter fiele jemand hinein. */
 export const TISCHBEINE: readonly { tisch: 'momotisch' | 'beckentisch'; x: number; z: number }[] = [
-  ...[MOMOTISCH.x0, 46.5, MOMOTISCH.x1].map((x) => ({ tisch: 'momotisch' as const, x, z: MOMOTISCH.z1 })), { tisch: 'momotisch', x: MOMOTISCH.x1, z: MOMOTISCH.z0 + TISCHBEIN / 2 },
+  ...[MOMOTISCH.x0, 46.5, MOMOTISCH.x1].map((x) => ({ tisch: 'momotisch' as const, x, z: MOMOTISCH.z1 })), { tisch: 'momotisch', x: MOMOTISCH.x1, z: MOMOTISCH.z0 + 0.06 + TISCHBEIN / 2 },
   ...[BECKENTISCH.z0 + TISCHBEIN / 2, 52.3, BECKENTISCH.z1].map((z) => ({ tisch: 'beckentisch' as const, x: BECKENTISCH.x0, z })),
 ];
 

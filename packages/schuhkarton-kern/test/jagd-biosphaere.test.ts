@@ -2,11 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, FEST, MOEBEL, TERRARIUM, TERRARIUMPLATZ, flaecheUnter, istFrei, unterkante } from '../src/jagd/arena.js';
-import { AMEISENSTRASSE, AUSGUCK, BIOSPHAERE, FELS, GLASHAUS, HOEHLE, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL, VERSATZ, GLASDECKE, hinterGlas, imGlashaus, inHoehle, klappenFlaeche } from '../src/jagd/biosphaere.js';
+import { WARTEPLATZ, AMEISENSTRASSE, AUSGUCK, BIOSPHAERE, FELS, GLASHAUS, HOEHLE, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL, VERSATZ, GLASDECKE, hinterGlas, imGlashaus, inHoehle, klappenFlaeche } from '../src/jagd/biosphaere.js';
 import { knotenBei, lagemacher, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
 import { gedeckt } from '../src/jagd/deckung.js';
 import { imTerrarienraum } from '../src/jagd/grund.js';
-import { WARTEPLATZ } from '../src/jagd/kreatur.js';
 import { BECKENTISCH, MOMOTISCH, TISCHBEINE } from '../src/jagd/terrarienraum.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { siehtMensch } from '../src/jagd/sicht.js';

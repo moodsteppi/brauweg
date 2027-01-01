@@ -2,15 +2,16 @@
 import { Group, type Bone, type BufferGeometry, type Mesh, type ShaderMaterial, SkinnedMesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AQUARIUM, FUTTERTISCH, QUALLENKUGEL, TERRARIENRAUM, WELTBECKEN } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { HOCHPLATTEN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AQUARIUM, BECKENTISCH, FUTTERTISCH, MOMOTISCH, TERRARIENRAUM, WELTBECKEN } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { STEGBRETT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 
 import { Bastler, wuerfel, type Fertig, type Guete } from '../../../modelle/stil-haus';
 import { fertigeListe, flackerstellen, leereListe, sammle } from '../flackersuche';
 import type { Haus } from '../formen';
 import { kieshoehe } from './aquarium';
 import { FISCHE, fischlage } from './leben';
-import { KUGEL, WASSER } from './mass';
+import { WASSER } from './mass';
 import { baueTerrarienraum, Terrarienleben } from './raum';
 
 const T = TERRARIENRAUM;
@@ -31,7 +32,9 @@ function ecken({ gruppe, fertig, gelenke }: Probe): { gelenk: string; p: Vector3
   return Array.from({ length: ort.count }, (_, i) => ({ gelenk: gelenke[haut.getX(i)]!.name, p: n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i)) }));
 }
 const dreiecke = (g: BufferGeometry): number => g.index!.count / 3, EPS = 0.03;
-const HIER = MOEBEL.filter((m) => m.x > T.x0 && m.x < T.x1 + 0.1 && m.z > T.z0 && ['becken', 'aquarium', 'quallenkugel'].includes(m.art));
+/** Das Brett vor dem Schlupfloch. */
+const BRETT = (({ x, y, z, b, t }) => ({ x0: x - b / 2, x1: x + b / 2, z0: z - t / 2, z1: z + t / 2, hoehe: y }))(HOCHPLATTEN.find((p) => p.art === 'schlupfbrett')!);
+const HIER = MOEBEL.filter((m) => m.x > T.x0 && m.x < T.x1 + 0.1 && m.z > T.z0 && ['becken', 'saeule', 'sandsack', 'buecher', 'futtersack'].includes(m.art));
 
 describe('Der Terrarienraum', () => {
   it.each([['hoch', 45_000], ['niedrig', 20_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und neben dem Netz des Zimmers einen einzigen Aufruf', (guete, grenze) => {
@@ -40,11 +43,13 @@ describe('Der Terrarienraum', () => {
     r.fertig.entsorgen(); r.leben.entsorgen();
   });
   it('was man berühren kann, steht in seinem Hindernis; alles andere liegt flach, klebt an der Wand oder hängt über Kopfhöhe', () => {
-    expect(HIER).toHaveLength(WELTBECKEN.length + 2);
-    const F = FUTTERTISCH, daneben = ecken(raum('hoch')).filter(({ p: { x, y, z } }) => {
+    expect(HIER.filter((m) => m.art === 'becken')).toHaveLength(WELTBECKEN.length);
+    const TISCHE = [[FUTTERTISCH, 0.4], [MOMOTISCH, MOMOTISCH.platte + 0.25], [BECKENTISCH, BECKENTISCH.platte + 0.25], [STEGBRETT, 0.25], [BRETT, 0.4]] as const, daneben = ecken(raum('hoch')).filter(({ p: { x, y, z } }) => {
       if (y < 0.06 || y > 4.5) return false;
       if (Math.min(x - T.x0, T.x1 - x, z - T.z0, T.z1 - z) < 0.33) return false;
-      if (x > F.x0 - EPS && x < F.x1 + EPS && z > F.z0 - EPS && z < F.z1 + EPS && y > F.hoehe - 0.4 - EPS) return false;
+      // Unter den Kanten der beiden Tische läuft ein Lichtband, höher als jeder Kopf. Auf den Tischen steht allerlei, und das Glashaus hat seine eigene Prüfung (terrarium.test.ts). Das alte Aquarium steht noch, bis das große gebaut ist.
+      if (TISCHE.some(([F, d]) => x > F.x0 - EPS && x < F.x1 + EPS && z > F.z0 - EPS && z < F.z1 + EPS && y > F.hoehe - d - EPS)) return false;
+      if (z > AQUARIUM.z0 - 0.4) return false;
       return !HIER.some((m) => (m.rund ? Math.hypot(x - m.x, z - m.z) < m.b / 2 + EPS : Math.abs(x - m.x) < m.b / 2 + EPS && Math.abs(z - m.z) < m.t / 2 + EPS) && y < m.y + EPS);
     });
     expect(daneben.slice(0, 5).map(({ gelenk, p }) => `${gelenk} ${p.toArray().map((v) => v.toFixed(2)).join(' ')}`)).toEqual([]);
@@ -55,12 +60,8 @@ describe('Der Terrarienraum', () => {
       const oben = Math.max(...e.filter(({ p }) => p.x > q.x0 + 0.05 && p.x < q.x1 - 0.05 && p.z > q.z0 + 0.05 && p.z < q.z1 - 0.05 && p.y < q.hoehe + 0.6).map(({ p }) => p.y));
       expect(oben, `${q.hoehe}`).toBeCloseTo(q.hoehe, 2);
     }
-    const K = QUALLENKUGEL, rund = e.filter(({ p }) => Math.hypot(p.x - K.x, p.z - K.z) < K.r + 0.1).map(({ p }) => p), hoch = Math.max(...rund.map((p) => p.y));
-    expect(hoch).toBeGreaterThan(K.hoehe - 0.01); expect(hoch).toBeLessThan(K.hoehe + 0.02);
-    // Auch am Rand des Hindernisses hat man noch etwas unter den Füßen.
-    expect(Math.max(...rund.filter((p) => p.y > K.hoehe - 0.06).map((p) => Math.hypot(p.x - K.x, p.z - K.z)))).toBeGreaterThan(K.r - 0.07);
   });
-  it('Fische bleiben im Wasser und über dem Kies, Quallen in ihrer Kugel', () => {
+  it('Fische bleiben im Wasser und über dem Kies', () => {
     const ort = new Vector3(), nase = { drilling: 0.5, streif: 0.25, laterne: 0.75 }, schwanz = { drilling: 0.75, streif: 0.35, laterne: 1.2 };
     for (const b of FISCHE) for (let t = 0; t < 1 / Math.abs(b.tempo); t += 0.25) for (const l of [nase[b.art], -schwanz[b.art]]) {
       ort.set(l, 0, 0).applyMatrix4(fischlage(b, t));
@@ -68,8 +69,6 @@ describe('Der Terrarienraum', () => {
       expect(ort.x > AQUARIUM.x0 + 0.1 && ort.x < AQUARIUM.x1 - 0.1 && ort.z > AQUARIUM.z0 + 0.1 && ort.z < AQUARIUM.z1 - 0.1, wo).toBe(true);
       expect(ort.y, wo).toBeLessThan(WASSER - 0.15); expect(ort.y, wo).toBeGreaterThan(kieshoehe(ort.x, ort.z) + 0.1);
     }
-    const r = raum('hoch');
-    for (let i = 0; i < 40; i++) { r.leben.neu(); r.leben.aktualisieren(i * 1.3, 0); for (const g of r.gelenke.filter((b) => /qualle|faeden/.test(b.name))) expect(ort.setFromMatrixPosition(g.matrix).distanceTo(new Vector3(KUGEL.x, KUGEL.y, KUGEL.z)), g.name).toBeLessThan(KUGEL.r - 0.3); }
   });
   it('rührt sich nur, wenn jemand hinschaut, und mit „weniger Bewegung“ kaum', () => {
     const r = raum('niedrig'), fisch = r.gelenke.find((b) => b.name === 'terrarien-fisch-0')!, wo = (): number[] => [...fisch.matrix.elements];

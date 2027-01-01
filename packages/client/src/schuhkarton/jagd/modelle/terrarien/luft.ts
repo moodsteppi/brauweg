@@ -8,7 +8,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMateria
 
 import { AQUARIUM, WELTBECKEN, type Welt } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
-import { BLASENQUELLEN, becken, DECKELTIEF, GLASTIEF, imStand, innen, LAMPEN, LUFT, MOOSKUGELN, WANNE, WASSER } from './mass';
+import { BLASENQUELLEN, becken, beckenstand, DECKELTIEF, GLASTIEF, imStand, innen, LAMPEN, LUFT, MOOSKUGELN, WANNE, WASSER } from './mass';
 
 const ART = { glas: 0, wasser: 1, spiegel: 2, blase: 3, nebel: 4, kegel: 5, kugel: 6, strahl: 7, funke: 8 } as const;
 
@@ -105,7 +105,8 @@ function netz(fein: boolean): BufferGeometry {
   const liegt = (a: number, x0: number, x1: number, y: number, z0: number, z1: number, farbe: string, u: readonly [Zwei, Zwei, Zwei, Zwei] = RUNDUM, m: Zwei = [1, 1]): void => viereck(a, [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], [0, 1, 0], u, m, farbe);
   /** Eine stehende Scheibe zwischen zwei Stellen im Grundriss. `vFeld` zählt in Metern, nach oben ab dem Boden. */
   const scheibe = (a: number, x0: number, z0: number, x1: number, z1: number, oben: number, farbe: string): void => { const l = Math.hypot(x1 - x0, z1 - z0); viereck(a, [[x0, WANNE, z0], [x1, WANNE, z1], [x1, oben, z1], [x0, oben, z0]], [(z0 - z1) / l, 0, (x1 - x0) / l], [[0, WANNE], [l, WANNE], [l, oben], [0, oben]], [l, oben], farbe); };
-  const deckel = (q: { x0: number; x1: number; z0: number; z1: number; hoehe: number }, farbe: string): void => { const b = q.x1 - q.x0, t = q.z1 - q.z0, r = LUFT + 0.1; liegt(ART.glas, q.x0 + r, q.x1 - r, q.hoehe - DECKELTIEF, q.z0 + r, q.z1 - r, farbe, [[0, 0], [b, 0], [b, t], [0, t]], [b, t]); };
+  /** Auf dem Tisch stehen die Welten verkleinert. Der Spalt unter der Oberkante bleibt, sonst flackerte der Deckel in den Leisten. */
+  const deckel = (q: { x0: number; x1: number; z0: number; z1: number; hoehe: number }, farbe: string): void => { const b = q.x1 - q.x0, t = q.z1 - q.z0, r = LUFT + 0.1, tief = DECKELTIEF / (steht ? beckenstand(steht).mal[1] : 1); liegt(ART.glas, q.x0 + r, q.x1 - r, q.hoehe - tief, q.z0 + r, q.z1 - r, farbe, [[0, 0], [b, 0], [b, t], [0, t]], [b, t]); };
 
   // Im Aquarium: Strahlen vom Spiegel hinunter, Blasen, treibende Lichtpunkte.
   const A = AQUARIUM, e = LUFT + GLASTIEF;

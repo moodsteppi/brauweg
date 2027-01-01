@@ -8,7 +8,7 @@
 import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, imKarton, LEITER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
-import { GLASHAUS, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { GLASHAUS, VERSATZ, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { kartonweg, startlochOffen } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -146,7 +146,11 @@ const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const nochImKarton = (f: MenschSicht): boolean => (f.gang === null ? imKarton(f) : DURCHGAENGE[f.gang]!.karton);
 /** Er steht außen an der Scheibe und schaut hinein. Wo es hineingeht, sieht man nicht von jeder Seite. */
 const AM_GLAS = 1.6;
-const amGlashaus = ({ x, y, z }: MenschSicht): boolean => y > -0.3 && y < 1.5 && !hinterGlas({ x, y, z }) && x > GLASHAUS.x0 - AM_GLAS && x < GLASHAUS.x1 + AM_GLAS && z > GLASHAUS.z0 - AM_GLAS && z < GLASHAUS.z1 + AM_GLAS;
+const amGlashaus = ({ x, z }: Punkt): boolean => x > GLASHAUS.x0 - AM_GLAS && x < GLASHAUS.x1 + AM_GLAS && z > GLASHAUS.z0 - AM_GLAS && z < GLASHAUS.z1 + AM_GLAS;
+/** Es steht auf einem Tisch: Auf dem Boden davor fehlt erst der Weg hinauf, oben dann der hinein. */
+const glashausHinweis = (f: MenschSicht): 'terrariumLoch' | 'terrariumTisch' | null => (!amGlashaus(f) || hinterGlas(f) ? null : Math.abs(f.y - VERSATZ.y) < 1.5 ? 'terrariumLoch' : f.y > -0.3 && f.y < 1 ? 'terrariumTisch' : null);
+/** So nah bei ihr sagt es einem jemand, solange sie auf dem Tisch auf einen wartet. */
+const WARTET_NAH = 12;
 /** Der Kreis der Hand ist so nah, dass man ihn am Boden sieht. */
 const KREIS_NAH = 4;
 /** Ist die Hand so nah und ein Loch auch, ist es der beste Fluchtweg. */
@@ -363,9 +367,12 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (tat.art === 'giessen') return ruhig('giessen');
   // Dass es hier auf Stille ankommt und wozu das gut ist, sieht man dem Glas auch nicht an.
   if (tat.art === 'terrarium') return ruhig('terrarium');
+  // Nur ein paar Sekunden lang, und dass man auf ihr reiten kann, sieht man ihr nicht an.
+  if (sicht.kreatur?.lage === 'wartet' && weit(ich, sicht.kreatur) < WARTET_NAH) return { text: 'kreaturSteigAuf', ton: 'wichtig' };
   // Zählt der Knopf herunter, sagt er alles selbst. Sonst fragt man sich, warum hier nichts geht.
   if (tat.pause?.art === 'terrarium' && tat.pause.lage === 'spaeter') return ruhig('terrariumLeer');
-  if (amGlashaus(ich) && sicht.terrarium.bereit && !sicht.terrarium.vorbei) return ruhig('terrariumLoch');
+  const glashaus = sicht.terrarium.bereit && !sicht.terrarium.vorbei ? glashausHinweis(ich) : null;
+  if (glashaus) return ruhig(glashaus);
   // Wer davor stehen bleibt, sucht einen Knopf.
   const vor = ich.zustand === 'steht' ? vorDurchgang(ich) : null;
   if (vor && DURCHGAENGE[vor.nr]!.art !== 'brett' && sicht.durchgaenge[vor.nr]?.zustand === 'offen' && vor.nr !== FLIEGERWEG.nr) return ruhig('hinein');
@@ -396,6 +403,8 @@ export function hinweisAlien(sicht: Sicht, seit: Seit, { echos, gescheppert, abf
   // Genau so lange, wie der Server auch den Ort dazu schickt.
   if (sicht.ausbrecher.length) return { text: 'ausbruch', ton: 'warnung' };
   if (luft) return luft;
+  // Es sieht sie auf dem Tisch sitzen, und jeder Griff geht an der Hülle vorbei: Ohne den Satz hält es das für einen Fehler.
+  if (sicht.kreatur?.lage === 'wartet') return { text: 'kreaturHuelle', ton: 'wichtig' };
   // Ab jetzt hört es nichts anderes mehr: Ohne den Satz sucht es den Fehler bei sich.
   if (frisch(zeit, seit.losSeit, KURZ.los)) return { text: 'kreaturLos', ton: 'warnung' };
   // Ab der Hälfte eilt es.

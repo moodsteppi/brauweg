@@ -1,7 +1,7 @@
 /** Läuft dem Pfeil nach, wie es jemand auf dem Handy tut: Er muss überall ankommen, ohne je durch eine Mauer zu zeigen. */
 import { DURCHGAENGE, FENSTERSPALT, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAENDE, GARTENTORE, HINDERNISSE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { GLASHAUS, SCHLUPFLOCH } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { GLASHAUS, SCHLUPFLOCH, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
@@ -72,11 +72,11 @@ describe('Wegweiser', () => {
       expect(summe).toBeCloseTo(laenge, 3);
     }
   });
-  it('vom Spinnentunnel in die Küche geht es um das Glashaus der Kreatur herum, und wer darin steckt, findet durchs Schlupfloch hinaus', () => {
+  it('vom Spinnentunnel in die Küche geht es unter dem Tisch der Kreatur hindurch, und wer oben im Glas steckt, findet durchs Schlupfloch hinaus', () => {
     const imGlas = (p: Punkt): boolean => p.x > GLASHAUS.x0 && p.x < GLASHAUS.x1 && p.z > GLASHAUS.z0 && p.z < GLASHAUS.z1, kueche = { x: 57, z: 42 };
     const aussen = lauf({ x: 37, z: 53.4 }, kueche);
-    expect(aussen.some(imGlas)).toBe(false); expect(weit(aussen.at(-1)!, kueche)).toBeLessThan(0.7);
-    const innen = lauf({ x: 45, z: 53 }, kueche), loch = innen.find((p) => !imGlas(p))!;
+    expect(aussen.some(imGlas)).toBe(true); expect(weit(aussen.at(-1)!, kueche)).toBeLessThan(0.7);
+    const loch = wegweiser()({ x: 45, y: VERSATZ.y, z: 53 }, [kueche])!.weg.find((p) => !imGlas(p))!;
     expect([loch.x > SCHLUPFLOCH.x0, loch.x < SCHLUPFLOCH.x1, loch.z >= GLASHAUS.z1]).toEqual([true, true, true]);
   });
   it('in den Wildgarten und zurück geht es nur durch das Kippfenster im Bad, von überall im Garten; oben auf dem Brett zeigt er schon auf die andere Seite', () => {

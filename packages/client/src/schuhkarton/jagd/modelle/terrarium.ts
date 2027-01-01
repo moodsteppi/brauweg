@@ -186,8 +186,8 @@ export function baueTerrarium({ guete }: Bauart): Terrariummodell {
         if (uGold > 0.5) {
           // Die Hülle, in der sie wartet: gold, mit Bändern, die langsam hinaufziehen. So ist sie auch von oben auf den ersten Blick etwas anderes als die Blase, in der sie heimfliegt.
           float band = smoothstep(0.55, 0.7, sin(vOrt.y * 9.0 - uZeit * 2.6 + sin(atan(vOrt.z, vOrt.x) * 3.0) * 0.5)), ring = smoothstep(0.62, 0.7, rand) * (1.0 - smoothstep(0.78, 0.84, rand));
-          farbe = mix(mix(vec3(1.0, 0.82, 0.3), vec3(1.0, 0.97, 0.78), max(glanz, max(band * 0.8, ring))), vec3(0.45, 0.24, 0.05), tinte);
-          deckt = max(deckt * 0.9, max(band * 0.3, ring * 0.55));
+          farbe = mix(mix(vec3(1.0, 0.68, 0.08), vec3(1.0, 0.93, 0.55), max(glanz, max(band * 0.7, ring * 0.6))), vec3(0.45, 0.22, 0.02), tinte);
+          deckt = max(max(deckt, 0.26 + 0.45 * rand * rand), max(band * 0.55, ring * 0.9));
         }
         gl_FragColor = vec4(farbe, uDa * deckt);
         #include <colorspace_fragment>
