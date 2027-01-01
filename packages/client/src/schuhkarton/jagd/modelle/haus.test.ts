@@ -23,6 +23,7 @@ import { ALLE_RAEUME, auskunft, Blickfeld } from './raumblick';
 import { baueSpuren } from './spuren';
 import { TRUEMMERHOEHE } from './truemmer';
 import { WIESENRAND } from './umgebung';
+import { gezeichneteEcken } from '../../modelle/stil-haus';
 
 /** Was gezeichnet wird; das Dach der Garage gibt es nur in der Sicht der Menschen. */
 const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildwelt', 'wildfluchten']);
@@ -37,9 +38,9 @@ function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector
   h.gruppe.updateMatrixWorld(true);
   const aus: [string | null, Vector3][] = [];
   for (const netz of netze(h).filter((n) => n.name === 'flaechen')) {
-    const { index, drawRange } = netz.geometry, ort = netz.geometry.getAttribute('position');
+    const ort = netz.geometry.getAttribute('position');
     if (netz instanceof SkinnedMesh) netz.skeleton.update();
-    for (const i of new Set((index!.array as Uint16Array).subarray(drawRange.start, drawRange.start + Math.min(index!.count, drawRange.count)))) {
+    for (const i of new Set(gezeichneteEcken(netz.geometry))) {
       const gelenk = netz instanceof SkinnedMesh ? netz.skeleton.bones[netz.geometry.getAttribute('skinIndex').getX(i)]!.name : null;
       if (gelenk !== null && !teil.test(gelenk)) continue;
       const v = new Vector3().fromBufferAttribute(ort, i);
@@ -51,7 +52,7 @@ function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector
   return aus;
 }
 const ecken = (h: Hausmodell | Dingmodell, teil?: RegExp): Vector3[] => eckenJe(h, teil).map(([, e]) => e);
-const dreiecke = (h: Hausmodell): number => gezeichnet(h).reduce((s, n) => s + Math.min(n.geometry.index!.count, n.geometry.drawRange.count) / 3, 0);
+const dreiecke = (h: Hausmodell): number => gezeichnet(h).reduce((s, n) => s + gezeichneteEcken(n.geometry).length / 3, 0);
 /** Die Ausgänge mit Schild, Balken und Schlössern. Käfig und Steigrohr haben ihr eigenes Aussehen (fliegerecke.test.ts), ohne Bretter und Zettel. */
 const IM_HAUS = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'grabung' && d.art !== 'flieger' && !(d.art in WILDFLUCHTEN));
 const alle = (zustand: DurchgangZustand, auf = 0, farbe: Ausgangfarbe = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? farbe : null, drin: false }));
