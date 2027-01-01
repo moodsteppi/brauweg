@@ -199,8 +199,8 @@ export class Inkursionsklang {
     this.weg?.trenne();
     for (const n of [this.bett, this.gross, this.halle, this.glas, this.regler, this.raumaus]) n.disconnect();
   }
-  /** Für Probe und Test. */
-  stimmen(): number { const t = this.ktx.currentTime; let n = this.dauer.size; for (const s of [...this.kasten.folgt.values(), ...this.kasten.frei]) if (s.bis > t) n += 1; return n; }
+  /** Wie viele gerade laufen. Wer schon Platz macht, ist in 30 ms weg und zählt nicht mehr. */
+  stimmen(): number { const t = this.ktx.currentTime; let n = this.dauer.size; for (const s of [...this.kasten.folgt.values(), ...this.kasten.frei]) if (s.bis > t + 0.031) n += 1; return n; }
 
   private vorbei(t: number): void {
     const { zuletzt: z } = this, b = z && this.baender();

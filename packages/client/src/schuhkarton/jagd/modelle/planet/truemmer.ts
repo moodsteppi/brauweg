@@ -102,7 +102,9 @@ export class Truemmer {
     steine.name = 'planetenbrocken'; korn.name = 'planetenkorn';
     steine.frustumCulled = korn.frustumCulled = false;
     // Sie fliegen auch dicht an der Kamera vorbei und müssen dort ganz bleiben (freiblick.ts).
-    steine.material.userData.immerGanz = korn.material.userData.immerGanz = true;
+    steine.material.userData.ohneFreiblick = korn.material.userData.ohneFreiblick = true;
+    // Über dem Rauch der Raketen (raketen.ts zeichnet bis 5): Sonst läge er grau auf der glühenden Naht.
+    korn.renderOrder = 6;
     steine.raycast = korn.raycast = () => {};
     this.netze = [steine, korn];
     this.stelle(0);

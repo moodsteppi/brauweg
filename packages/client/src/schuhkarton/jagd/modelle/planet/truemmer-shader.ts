@@ -4,7 +4,7 @@
  * Gerechnet wird im Rahmen des Betrachters (verlauf.ts), eine Länge ist ein Fünftel Erdhalbmesser, und die Zeit ist `u` selbst. Die Anziehung ist so gewählt, dass langsame Stücke noch vor dem Sog im Bogen
  * zurückfallen und schnelle entkommen: Die Fluchtgeschwindigkeit an der Oberfläche liegt bei rund 158 Längen je `u`.
  */
-import { RAHMEN } from './rahmen';
+import { RAHMEN, RAHMEN_PUNKTE } from './rahmen';
 import { HALBMESSER } from './shader';
 import { ACHSE, PHASE, QUER, type Ort } from './verlauf';
 
@@ -149,13 +149,13 @@ export const KOERPER_ECKEN = /* glsl */ `
   attribute vec4 aArt;
   /** Bei Platten 1 an der alten Oberfläche, 0 an der Unterseite; bei Splittern eine Zahl je Ecke. */
   attribute float aKruste;
-  varying vec3 vOrt; varying vec3 vInnen; varying vec3 vWerte; varying vec3 vRest;
+  varying vec3 vOrt; varying vec3 vWelt; varying vec3 vInnen; varying vec3 vWerte; varying vec3 vRest;
   ${RAHMEN}
   ${FLUG}
   void main() {
     vec3 p, v; float aufprall, faellt, mass, t0 = beginn(aLos, aMehr);
     bool platte = aArt.z > 0.0; if (platte) gEigen = zahl(aArt.w + 13.0) - 0.5;
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vOrt = vInnen = vWerte = vec3(0.0); vRest = vec3(0.0, 0.0, aKruste);
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vOrt = vWelt = vInnen = vWerte = vec3(0.0); vRest = vec3(0.0, 0.0, aKruste);
     if (!weg(aArt.x, aLos, aMehr, platte ? 1.05 : 1.0, t0, p, v, aufprall, faellt) || aufprall > 0.004) return;
     float alter = uU - t0, gross = aArt.y, waechst = smoothstep(0.0, 0.006, alter) * (1.0 - smoothstep(0.0, 0.004, aufprall));
     // Das Taumeln, für alle Stücke einer Platte dasselbe.
@@ -176,16 +176,18 @@ export const KOERPER_ECKEN = /* glsl */ `
     vOrt = p + q; vInnen = position * gross + aPlatz * gross + aArt.w * 3.0;
     float h = platte ? max(0.78 * hitze(p, alter * 1.5, 0.2, 0.0), 0.95 * smoothstep(0.3, 1.0, faellt)) : hitze(p, alter * 1.25, gross, faellt);
     vWerte = vec3(h, verdeckt(vOrt), aArt.w);
-    gl_Position = vorDasGlas(inDieWelt(vOrt, mass));
+    vWelt = inDieWelt(vOrt, mass); gl_Position = projectionMatrix * viewMatrix * vec4(vWelt, 1.0);
   }`;
 export const KOERPER_PUNKTE = /* glsl */ `
-  varying vec3 vOrt; varying vec3 vInnen; varying vec3 vWerte; varying vec3 vRest; uniform float uU; uniform float uNahtweite;
+  varying vec3 vOrt; varying vec3 vWelt; varying vec3 vInnen; varying vec3 vWerte; varying vec3 vRest; uniform float uU; uniform float uNahtweite;
   const vec3 ACHSE = ${v3(ACHSE)};
+  ${RAHMEN_PUNKTE}
   ${FARBE}
   float wuerfel(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.23, 0.37)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float rausch(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(wuerfel(i), wuerfel(i + vec3(1, 0, 0)), f.x), mix(wuerfel(i + vec3(0, 1, 0)), wuerfel(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(wuerfel(i + vec3(0, 0, 1)), wuerfel(i + vec3(1, 0, 1)), f.x), mix(wuerfel(i + vec3(0, 1, 1)), wuerfel(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
   void main() {
+    gl_FragDepth = tiefeVorDemGlas(vWelt);
     if (vWerte.y > 0.5) discard;
     vec3 n = normalize(cross(dFdx(vOrt), dFdy(vOrt)));
     float grob = rausch(vInnen * 7.0), fein = rausch(vInnen * 23.0), korn = grob * 0.6 + fein * 0.4;
@@ -220,12 +222,14 @@ export const STAUB_ECKEN = /* glsl */ `
   attribute vec4 aArt;
   uniform float uHoch;
   varying vec4 vFarbe; varying vec4 vForm; varying vec2 vDampf;
+  /** Wo der Punkt in der Welt ist, und wie breit sein Quadrat dort. */
+  varying vec4 vWelt;
   ${RAHMEN}
   ${FLUG}
   ${FARBE}
   void main() {
     vec3 p, v; float aufprall = -1.0, faellt = 0.0, mass, gross = aArt.y, t0 = beginn(aLos, aMehr); bool dampf = aArt.x > 2.5;
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vFarbe = vForm = vec4(0.0); vDampf = vec2(0.0);
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; vFarbe = vForm = vWelt = vec4(0.0); vDampf = vec2(0.0);
     vec3 licht = vec3(0.0); float deckt = 0.0;
     if (uU >= IMPLOSION) {
       if (uU < RING || aArt.w < 0.5) return;
@@ -266,25 +270,26 @@ export const STAUB_ECKEN = /* glsl */ `
     }
     float weg2 = 1.0 - verdeckt(p);
     if (weg2 < 0.02) return;
-    vec3 welt = inDieWelt(p, mass); gl_Position = vorDasGlas(welt);
-    // Ein Punkt steht quer zum Blick, die Scheibe oft schräg: Um seinen Halbmesser nach vorn gerückt, schneidet sie ihm keine Ecke ab.
-    float vorn = projectionMatrix[3][2] / (gl_Position.z / gl_Position.w + projectionMatrix[2][2]) - gross * mass * 0.8;
-    if (vorn > 0.2) gl_Position.z = (projectionMatrix[3][2] / vorn - projectionMatrix[2][2]) * gl_Position.w;
+    vec3 welt = inDieWelt(p, mass); gl_Position = projectionMatrix * viewMatrix * vec4(welt, 1.0);
     float px = projectionMatrix[1][1] * uHoch * 0.5 / max(0.1, gl_Position.w), dick = 2.0 * gross * mass * px;
     // So weit kommt es in einem Sechzigstel des Films: daraus wird ein Strich in Flugrichtung.
     vec2 zieht = v.xy * 0.0011 * mass * px; float lang = min(length(zieht), uHoch * 0.011 + 5.0 * dick);
     // Was dünner wäre als ein Bildpunkt, wird stattdessen schwächer, sonst flimmerte es.
     float soll = max(dick, 1.3), schwach = dampf && uU < IMPLOSION ? 1.0 : min(1.0, dick / soll); schwach *= mix(1.0, soll / (soll + lang), 0.45);
     gl_PointSize = min(soll + lang + 1.0, dampf ? 300.0 : 120.0);
+    vWelt = vec4(welt, gl_PointSize / px);
     vForm = vec4(lang > 0.5 ? normalize(zieht) : vec2(1.0, 0.0), soll * 0.5 / gl_PointSize, lang * 0.5 / gl_PointSize);
     vFarbe = vec4(auslaufen(licht), deckt) * weg2 * schwach;
   }`;
 export const STAUB_PUNKTE = /* glsl */ `
-  varying vec4 vFarbe; varying vec4 vForm; varying vec2 vDampf;
+  varying vec4 vFarbe; varying vec4 vForm; varying vec2 vDampf; varying vec4 vWelt;
+  ${RAHMEN_PUNKTE}
   float wuerfel(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
   float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wuerfel(i), wuerfel(i + vec2(1, 0)), f.x), mix(wuerfel(i + vec2(0, 1)), wuerfel(i + vec2(1, 1)), f.x), f.y); }
   void main() {
     vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y); float a;
+    // Das Quadrat steht quer zum Blick: Jeder Bildpunkt darin hat seine eigene Stelle vor der Scheibe.
+    gl_FragDepth = tiefeVorDemGlas(vWelt.xyz + (vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * q.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * q.y) * vWelt.w);
     if (vDampf.x > 0.5) {
       float d = length(q) * 2.0, w = rausch(q * 7.0 + vDampf.y) * 0.6 + rausch(q * 17.0 + vDampf.y) * 0.4;
       a = (1.0 - smoothstep(0.1, 0.95, d + (w - 0.5) * 0.8)) * (1.0 - smoothstep(0.55, 0.98, d));

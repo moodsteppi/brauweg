@@ -62,14 +62,14 @@ const FRAGMENT = /* glsl */ `
 function form(fein: boolean): BufferGeometry {
   const ort: number[] = [], norm: number[] = [], teil: number[] = [], quer: number[] = [], index: number[] = [];
   const e = (p: readonly number[], n: readonly number[], a: number, t: number, u: number, v: number): number => { ort.push(...p); norm.push(...n); teil.push(a, t); quer.push(u, v); return ort.length / 3 - 1; };
-  const N = fein ? 16 : 12, M = fein ? 6 : 5;
+  const N = fein ? 16 : 10, M = fein ? 6 : 4;
   for (const [a, profil] of [[TEIL.innen, (t: number) => [0.82 * Math.cos(t * 1.45), 0.05 + 0.5 * Math.sin(t * 1.57)]], [TEIL.glocke, (t: number) => [Math.cos(t * 1.57) ** 0.75 * (t < 0.06 ? 0.93 : 1), 0.86 * Math.sin(t * 1.57)]]] as const) {
     if (a === TEIL.innen && !fein) continue;
     const reihen = Array.from({ length: M + 1 }, (_, j) => { const t = j / M, [r, y] = profil(t) as [number, number]; return Array.from({ length: N + 1 }, (_, i) => { const w = (i / N) * 2 * Math.PI, c = Math.cos(w), s = Math.sin(w), q = Math.hypot(r, y) || 1; return e([c * r, y, s * r], [(c * r) / q, y / q, (s * r) / q], a, t, i / N, t); }); });
     for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) index.push(reihen[j]![i]!, reihen[j + 1]![i]!, reihen[j + 1]![i + 1]!, reihen[j]![i]!, reihen[j + 1]![i + 1]!, reihen[j]![i + 1]!);
   }
   const band = (a: number, teile: number, nr: number, p: (t: number) => readonly number[]): void => { let vor: number[] | null = null; for (let j = 0; j <= teile; j++) { const t = j / teile, q = [-1, 1].map((s) => e(p(t), [0, 1, 0], a, t, s, nr)); if (vor) index.push(vor[0]!, vor[1]!, q[1]!, vor[0]!, q[1]!, q[0]!); vor = q; } };
-  for (let i = 0, n = fein ? 11 : 8; i < n; i++) { const w = (i / n) * 2 * Math.PI, l = 1.9 + 1.3 * Math.abs(Math.sin(i * 2.7)); band(TEIL.faden, fein ? 8 : 5, i, (t) => [Math.cos(w) * 0.92, -t * l, Math.sin(w) * 0.92]); }
+  for (let i = 0, n = fein ? 11 : 6; i < n; i++) { const w = (i / n) * 2 * Math.PI, l = 1.9 + 1.3 * Math.abs(Math.sin(i * 2.7)); band(TEIL.faden, fein ? 8 : 5, i, (t) => [Math.cos(w) * 0.92, -t * l, Math.sin(w) * 0.92]); }
   for (let i = 0, n = fein ? 5 : 3; i < n; i++) { const w = (i / n) * 2 * Math.PI + 0.4; band(TEIL.arm, fein ? 9 : 6, i, (t) => [Math.cos(w) * 0.24, 0.25 - t * 2.1, Math.sin(w) * 0.24]); }
   for (let i = 0; i < 6; i++) band(TEIL.blitz, 5, i, () => [0, 0, 0]);
   const g = new BufferGeometry(); for (const [n, w, je] of [['position', ort, 3], ['normal', norm, 3], ['aTeil', teil, 2], ['aQuer', quer, 2]] as const) g.setAttribute(n, new Float32BufferAttribute(w, je)); g.setIndex(index);

@@ -88,7 +88,8 @@ const TUNNELWAENDE = ([
   ['z', (HEIZRAUM.z1 + VERBINDUNG.z0) / 2, VERBINDUNG.x0, TERRARIENRAUM.x0, TUNNELLUKE.von, TUNNELLUKE.bis, WANDBIT.luke],
 ] as const).map(([achse, bei, von, bis, auf, zu, bit]) => ({ achse, quer: achse === 'x' ? 'z' : 'x', bei, von, bis, auf, zu, bit }) as const);
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
-const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette' && d.art !== 'flieger' && !imWildgarten(d.a)).map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'fenster' ? 9 : art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2, art === 'abfluss' ? -GARAGENTIEFE : 0)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
+/** Ausgänge, durch die man ins Freie sieht. Beim Filter im Aquarium sitzt hinter dem Rad eine helle Scheibe: Zählte er, zeichnete man aus der halben Garage und dem Terrarienraum den Garten mit. */
+const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'filter' && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette' && d.art !== 'flieger' && !imWildgarten(d.a)).map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'fenster' ? 9 : art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2, art === 'abfluss' ? -GARAGENTIEFE : 0)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
   // Durch das Fenster über der Bank sieht man auch hinaus.
   .concat(kasten(INNEN.x0 - 1, INNEN.x0 + 1, BLUMENFENSTER.oben, BLUMENFENSTER.z - BLUMENFENSTER.breite / 2, BLUMENFENSTER.z + BLUMENFENSTER.breite / 2, BLUMENFENSTER.unten));
 /** Ein Kasten als Säule: Verdeckt ihn eine Wand, sieht man auch nicht durch ihn hinaus. */
