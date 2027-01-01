@@ -32,6 +32,8 @@ export class Hebel {
     ];
     this.netz = new Mesh(mergeGeometries(teile)!, new MeshToonMaterial({ vertexColors: true }));
     for (const t of teile) t.dispose();
+    // Er gehört nicht zum Alien: Ohne das schiene er mit dessen Arm durch.
+    this.netz.material.userData.bleibtFest = true;
     this.netz.name = 'planetenhebel';
     this.netz.position.set(H.x, H.y + DREHPUNKT, H.z);
     this.stelle(0);
