@@ -23,6 +23,8 @@ const FLUG = /* glsl */ `
   const float STOSS = ${z(PHASE.stoss)}; const float SOG = ${z(PHASE.sog)}; const float IMPLOSION = ${z(PHASE.implosion)}; const float RING = ${z(PHASE.ring)};
   const vec3 ACHSE = ${v3(ACHSE)}; const vec3 QUER = ${v3(QUER)}; const vec3 VORN = ${v3(VORN)};
 
+  /** Die Stücke einer Platte fliegen denselben Weg; im Sog stürzt trotzdem jedes für sich. */
+  float gEigen = 0.0;
   float zahl(float a) { return fract(sin(a * 91.345) * 47453.5453); }
   /** Derselbe Abstand wie \`halberAbstand\` in verlauf.ts, zwischen Stoß und Sog. */
   float halb(float u) { return 5.0 - 3.4 * (1.0 - pow(1.0 - clamp((u - STOSS) / (SOG - STOSS), 0.0, 1.0), 1.7)); }
@@ -107,10 +109,10 @@ const FLUG = /* glsl */ `
     if (aufprall >= 0.0 && uU > SOG) return false;
     float s = uU - SOG;
     if (s <= 0.0) return true;
-    float r = length(p), dauer = min(0.016 + 0.07 * pow(clamp((r - 1.0) / 15.0, 0.0, 1.0), 0.75) + 0.004 * mehr.y, IMPLOSION - SOG - 0.0015);
+    float r = length(p), dauer = min(0.016 + 0.07 * pow(clamp((r - 1.0) / 15.0, 0.0, 1.0), 0.75) + 0.004 * mehr.y + 0.022 * gEigen, IMPLOSION - SOG - 0.0015);
     faellt = s / dauer;
     if (faellt >= 1.0) return false;
-    vec3 a = normalize(ACHSE + (mehr.xyz - 0.5) * 0.2); float kreist = 0.45 + 0.4 * mehr.w, e = 0.0006;
+    vec3 a = normalize(ACHSE + (mehr.xyz - 0.5) * 0.2); float kreist = 0.45 + 0.4 * mehr.w + 0.5 * gEigen, e = 0.0006;
     vec3 jetzt = sturz(p, v, a, kreist, s, dauer), eben = sturz(p, v, a, kreist, s - e, dauer);
     v = (jetzt - eben) / e; p = jetzt;
     return true;
@@ -127,7 +129,7 @@ const FLUG = /* glsl */ `
 const FARBE = /* glsl */ `
   vec3 gluehfarbe(float h) {
     vec3 c = vec3(0.34, 0.016, 0.003) * smoothstep(0.1, 0.34, h);
-    c = mix(c, vec3(1.35, 0.2, 0.014), smoothstep(0.3, 0.54, h)); c = mix(c, vec3(2.3, 0.95, 0.13), smoothstep(0.52, 0.76, h));
+    c = mix(c, vec3(1.35, 0.2, 0.014), smoothstep(0.3, 0.54, h)); c = mix(c, vec3(2.4, 0.74, 0.1), smoothstep(0.52, 0.78, h));
     return mix(c, vec3(3.4, 2.9, 2.1), smoothstep(0.74, 1.0, h));
   }
   /** Helles läuft weich in Weiß aus, wie im Bild der Scheiben. */
@@ -151,7 +153,7 @@ export const KOERPER_ECKEN = /* glsl */ `
   ${FLUG}
   void main() {
     vec3 p, v; float aufprall, faellt, mass, t0 = beginn(aLos, aMehr);
-    bool platte = aArt.z > 0.0;
+    bool platte = aArt.z > 0.0; if (platte) gEigen = zahl(aArt.w + 13.0) - 0.5;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vOrt = vInnen = vWerte = vec3(0.0); vRest = vec3(0.0, 0.0, aKruste);
     if (!weg(aArt.x, aLos, aMehr, platte ? 1.05 : 1.0, t0, p, v, aufprall, faellt) || aufprall > 0.004) return;
     float alter = uU - t0, gross = aArt.y, waechst = smoothstep(0.0, 0.006, alter) * (1.0 - smoothstep(0.0, 0.004, aufprall));
