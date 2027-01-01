@@ -1,3 +1,4 @@
+import { FILTERKLAPPE } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
@@ -117,7 +118,8 @@ describe('Die Schilder im Haus', () => {
     // Die Garage wird in ihrem Plan gebaut und erst dann hingestellt: Am Abfluss hängen sie an ihrer hinteren Wand und schauen in die Garage, und im Plan bleibt keines zurück.
     const abfluss = SCHILDER.filter((s) => s.x > GARAGE.x0 && Math.abs(s.z - GARAGE.z0) < 0.3);
     expect(abfluss).toHaveLength(2); for (const s of abfluss) { expect(Math.cos(s.dreh)).toBeCloseTo(1); expect(s.y).toBeGreaterThan(-GARAGENTIEFE); }
-    expect(SCHILDER.filter((s) => s.x > TERRARIENRAUM.x0 && s.x < TERRARIENRAUM.x1 && s.z > TERRARIENRAUM.z0 && s.z < TERRARIENRAUM.z1)).toEqual([]);
+    // Dort liegt der Plan der Garage: Bliebe ein Schild stehen, wäre es hier. Die beiden am Filter hängen wirklich im Terrarienraum.
+    expect(SCHILDER.filter((s) => s.x > TERRARIENRAUM.x0 && s.x < TERRARIENRAUM.x1 && s.z > TERRARIENRAUM.z0 && s.z < TERRARIENRAUM.z1 && Math.hypot(s.x - FILTERKLAPPE.x, s.z - FILTERKLAPPE.z) > 3)).toEqual([]);
     expect(zahl).toBeLessThanOrEqual(SCHILDER_HOECHSTENS);
     // Jede Nummer kommt in den Modellen vor, und jede Ecke damit liegt an ihrem Schild.
     const nummern = new Set<number>(), v = new Vector3(); h.gruppe.updateMatrixWorld(true);
