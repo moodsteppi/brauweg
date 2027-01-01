@@ -1,22 +1,23 @@
-/** Der Spinnentunnel vom Bad in die Garage (VERBINDUNG in grund.ts) und der Heizraum, an dem er vorbeiführt: Menschen laufen hindurch, auch auf der Kreatur, die Hand passt nicht hinein, und die Bots kennen ihn. */
+/** Der Spinnentunnel vom Bad zu den Terrarien (VERBINDUNG in grund.ts) und der Heizraum, an dem er vorbeiführt: Menschen laufen hindurch, auch auf der Kreatur, die Hand passt nicht hinein, und die Bots kennen ihn. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ABLAGEN, BAD, BOEDEN, DINGE, DURCHGAENGE, FEST, GARAGE, KAESTEN, STATIONEN, STREICHE, amHohenVorbei, dingFlaeche, dingPasst, drinnen, flaecheUnter, freieSicht, inWand, istFrei, istVerdeckt, kreisGegen, raumBei, unterkante } from '../src/jagd/arena.js';
+import { ABLAGEN, BAD, BOEDEN, DINGE, DURCHGAENGE, FEST, KAESTEN, STATIONEN, STREICHE, amHohenVorbei, dingFlaeche, dingPasst, drinnen, flaecheUnter, freieSicht, inWand, istFrei, istVerdeckt, kreisGegen, raumBei, unterkante } from '../src/jagd/arena.js';
 import { BADVERSTECKE, HEIZUNG, KESSEL, imBadversteck } from '../src/jagd/badmoebel.js';
 import { HEIZRAUM, HEIZTUER } from '../src/jagd/badezimmer.js';
 import { knotenBei, lagemacher, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
-import { nebenDerGarage } from '../src/jagd/fliegerplatz.js';
-import { AUSSENWAENDE, GANGSTURZ, TUNNELLUKE, VERBINDUNG, aufsGelaende, bereichBei, imBad, imHeizraum, imSpinnentunnel, inGarage, insHaus, inVerbindung } from '../src/jagd/grund.js';
+import { LOCH, nebenDerGarage } from '../src/jagd/fliegerplatz.js';
+import { AUSSENWAENDE, GANGSTURZ, TUNNELLUKE, VERBINDUNG, aufsGelaende, bereichBei, imBad, imHeizraum, imSpinnentunnel, imTerrarienraum, insHaus, inVerbindung } from '../src/jagd/grund.js';
 import { KRACHMACHER } from '../src/jagd/krach.js';
+import { TERRARIENRAUM } from '../src/jagd/terrarienraum.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, FLITZER, MENSCH, RITT } from '../src/jagd/werte.js';
 import { E, HAUS, fehlerhaft, greife, handUeber, runde, rundeMitAlien, spiele, zeige } from './jagd-hilfe.js';
 
-const V = VERBINDUNG, Z = (V.z0 + V.z1) / 2, X = (V.x0 + V.x1) / 2, HINTEN = (HEIZUNG.x1 + V.x0) / 2, IM_BAD = { x: HINTEN, y: 0, z: Z }, IN_GARAGE = { x: 36.8, y: 0, z: Z };
+const V = VERBINDUNG, Z = (V.z0 + V.z1) / 2, X = (V.x0 + V.x1) / 2, HINTEN = (HEIZUNG.x1 + V.x0) / 2, IM_BAD = { x: HINTEN, y: 0, z: Z }, DRUEBEN = { x: 36.8, y: 0, z: Z };
 const LUKE = (TUNNELLUKE.von + TUNNELLUKE.bis) / 2, IM_RAUM = { x: 31.2, z: 49.6 };
 
 test('von einem Raum in den anderen läuft man einfach hindurch, in beide Richtungen, an jeder Seite und schräg, ohne hängen zu bleiben', () => {
-  for (const [ab, nach, r] of [[IM_BAD, inGarage, 1], [IN_GARAGE, imBad, -1]] as const) {
+  for (const [ab, nach, r] of [[IM_BAD, imTerrarienraum, 1], [DRUEBEN, imBad, -1]] as const) {
     assert.ok(!nach(ab));
     for (const [z, quer] of [[Z, 0], [V.z0 + 0.3, 0], [V.z1 - 0.3, 0], [Z, 0.3], [Z, -0.1]] as const) {
       const s = spiele({ ...ab, z }, 60, () => E(r * Math.cos(quer), Math.sin(quer))), durch = s.verlauf.findIndex((f) => (r > 0 ? f.x > V.x1 + 0.3 : f.x < V.x0 - 0.3));
@@ -58,7 +59,7 @@ test('auf halbem Weg geht es durch eine Luke in den Heizraum und wieder hinaus',
 });
 
 test('der Heizraum mit dem ganzen Tunnel ist ein eigener Raum, und daneben ist weiter nichts', () => {
-  assert.deepEqual([[HINTEN, Z], [V.x0 + 0.1, Z], [X, Z], [V.x1 - 0.1, Z], [V.x1 + 0.1, Z], [IM_RAUM.x, IM_RAUM.z], [LUKE, HEIZRAUM.z1 + 0.3]].map(([x, z]) => raumBei(x!, z!)), ['badezimmer', 'heizraum', 'heizraum', 'heizraum', 'garage', 'heizraum', 'heizraum']);
+  assert.deepEqual([[HINTEN, Z], [V.x0 + 0.1, Z], [X, Z], [V.x1 - 0.1, Z], [V.x1 + 0.1, Z], [IM_RAUM.x, IM_RAUM.z], [LUKE, HEIZRAUM.z1 + 0.3]].map(([x, z]) => raumBei(x!, z!)), ['badezimmer', 'heizraum', 'heizraum', 'heizraum', 'terrarien', 'heizraum', 'heizraum']);
   for (let x = V.x0 - 0.5; x <= V.x1 + 0.5; x += 0.1) {
     assert.ok(drinnen({ x, z: Z }) && !nebenDerGarage({ x, z: Z }) && flaecheUnter(x, Z, 0.01, FEST)?.y === 0, `${x}`);
     // Wer hier steht, bleibt hier stehen, auch mit so viel Abstand, wie ein Körper braucht.
@@ -71,7 +72,7 @@ test('der Heizraum mit dem ganzen Tunnel ist ein eigener Raum, und daneben ist w
   }
   // Hinter seiner Wand ist neben dem Bad nichts mehr.
   assert.ok(!drinnen({ x: 34, z: V.z1 + 1 }) && nebenDerGarage({ x: 34, z: V.z1 + 1 }));
-  for (let x = BAD.x0; x <= GARAGE.x1; x += 0.37) for (let z = BAD.z0; z <= BAD.z1; z += 0.37) assert.ok([imBad, imHeizraum, inGarage].filter((f) => f({ x, z })).length <= 1, `${x} ${z}`);
+  for (let x = BAD.x0; x <= TERRARIENRAUM.x1; x += 0.37) for (let z = BAD.z0; z <= BAD.z1; z += 0.37) assert.ok([imBad, imHeizraum, imTerrarienraum].filter((f) => f({ x, z })).length <= 1, `${x} ${z}`);
 });
 
 test('die Wände schließen lückenlos an, darüber ist alles zu, und die Nummern der alten Wände sind geblieben', () => {
@@ -86,8 +87,9 @@ test('die Wände schließen lückenlos an, darüber ist alles zu, und die Nummer
     for (let z = V.z1 + 0.65; z <= BAD.z1; z += 0.05) assert.ok(zu(BAD.x1 + 0.3, y, z), `${y} ${z} Badwand`);
   }
   assert.deepEqual(AUSSENWAENDE.map((w) => w.id), AUSSENWAENDE.map((_, i) => `aussen-${i}`));
-  // An der 6 hängt das Loch im Rolltor.
-  assert.ok(AUSSENWAENDE[6]!.x > GARAGE.x1);
+  // In einer davon sitzt das Loch im Rolltor.
+  const tor = AUSSENWAENDE.find((w) => w.id === LOCH.wand)!;
+  assert.ok(Math.abs(tor.z + tor.t / 2 - LOCH.z) < 0.01 && Math.abs(tor.x - LOCH.x) < tor.b / 2);
 });
 
 test('nichts steht davor oder darin: weder Möbel noch Dinge, Kästchen, Werkzeug, Stationen, Krachmacher oder ein Durchgang', () => {
@@ -110,7 +112,7 @@ test('im Tunnel sieht einen niemand; in den Heizraum sieht man nur durch seine T
     for (const von of [[20, 52], [HINTEN, Z], [44, Z], [LUKE, 50], [30.9, 44]] as const) assert.ok(!sieht(von, [x, Z]), `${von} ${x}`);
   }
   assert.ok(istVerdeckt(LUKE, 0, HEIZRAUM.z1 + 0.3, []) && sieht([V.x0 + 0.2, Z], [V.x1 - 0.2, Z]));
-  // Durch die Tür vom Wohnzimmer aus, aber weder durch die Wand daneben noch vom Bad oder von der Garage her.
+  // Durch die Tür vom Wohnzimmer aus, aber weder durch die Wand daneben noch vom Bad oder von den Terrarien her.
   assert.ok(sieht([30.9, 44], [31, 50]) && sieht([30.9, 44], [30, 51.5]) && !sieht([24, 45], [31, 50]) && !sieht([30.9, 44], [25, 50]) && !sieht([30.9, 44], [30, 56]));
   for (const a of [[24, 50], [26.9, 48], [30, 56], [20, 60], [37, 50], [44, 50]] as const) assert.ok(!sieht(a, [IM_RAUM.x, IM_RAUM.z]), `${a}`);
   // Das Bad selbst bleibt, wie es war, nur um die Ecke vom Heizraum sieht niemand.
@@ -137,20 +139,20 @@ test('die Hand kommt durch die große Tür in den Heizraum und greift dort, aber
   }
 });
 
-test('der Kessel steht im Heizraum an der Wand zur Garage, und vor sein Ventil passt genau einer', () => {
+test('der Kessel steht im Heizraum an der Wand zu den Terrarien, und vor sein Ventil passt genau einer', () => {
   const s = STREICHE.find((t) => t.spiel === 'heizung')!;
   assert.ok(bereichBei(s) === 'heizraum' && Math.hypot(s.x - KESSEL.rad.x, s.z - KESSEL.rad.z) < 0.8 && istFrei(s.x, 0, s.z, FEST));
   assert.ok(KESSEL.x0 > HEIZTUER.bis && KESSEL.x1 === HEIZRAUM.x1 && KESSEL.z0 > HEIZRAUM.z0 && KESSEL.z1 < HEIZRAUM.z1);
   assert.equal(bereichBei(STATIONEN.heizung), 'haus');
 });
 
-test('das Wegenetz verbindet Bad, Heizraum und Garage durch den Tunnel, und wer hinüberwill, nimmt ihn', () => {
+test('das Wegenetz verbindet Bad, Heizraum und Terrarien durch den Tunnel, und wer hinüberwill, nimmt ihn', () => {
   const n = netz(), lage = lagemacher()(runde().welt), such = { zu: new Set<number>(), gesperrt: new Set<string>(), haende: [], lage };
   const drin = n.knoten.filter((k) => k.y === 0 && inVerbindung(k) && Math.abs(k.z - Z) < 0.5);
   assert.ok(drin.length >= 8);
   for (const k of drin) assert.ok(k.kanten.some((e) => e.art === 'gehen' && n.knoten[e.nach]!.x > k.x) && k.kanten.some((e) => e.art === 'gehen' && n.knoten[e.nach]!.x < k.x), `${k.x} ${k.z}`);
-  const BADSEITE = { x: 23, y: 0, z: 53 }, GARAGENSEITE = { x: 38, y: 0, z: 56 }, RAUM = { ...IM_RAUM, y: 0 };
-  for (const [a, b] of [[BADSEITE, GARAGENSEITE], [GARAGENSEITE, BADSEITE], [BADSEITE, RAUM], [GARAGENSEITE, RAUM], [RAUM, GARAGENSEITE]] as const) {
+  const BADSEITE = { x: 23, y: 0, z: 53 }, ANDERSEITE = { x: 38, y: 0, z: 56 }, RAUM = { ...IM_RAUM, y: 0 };
+  for (const [a, b] of [[BADSEITE, ANDERSEITE], [ANDERSEITE, BADSEITE], [BADSEITE, RAUM], [ANDERSEITE, RAUM], [RAUM, ANDERSEITE]] as const) {
     const start = knotenBei(n, a), ziel = knotenBei(n, b), karte = sucheWege(n, { ...such, start }), weg = wegNach(karte, ziel);
     assert.ok(weg.length > 0 && weg.every((s) => s.kante.art === 'gehen'), `ohne Durchgang und ohne Sprung: ${a.x} ${b.x}`);
     assert.ok(weg.some((s) => inVerbindung(n.knoten[s.kante.nach]!)) && karte.dauer[ziel]! < 8, `${a.x} ${b.x}: ${karte.dauer[ziel]}`);

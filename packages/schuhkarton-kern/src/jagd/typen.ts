@@ -22,8 +22,8 @@ export interface Punkt3 { x: number; y: number; z: number }
 /** Achsenparalleles Rechteck. x und z sind die MITTE, b die Breite (x), t die Tiefe (z). */
 export interface Rechteck { x: number; z: number; b: number; t: number }
 
-/** Die vier Zimmer des Alien, seine Garage, sein Bad, der Heizraum daneben und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
-export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'heizraum' | 'wildgarten';
+/** Die vier Zimmer des Alien, seine Garage, sein Bad, der Heizraum daneben, der Raum mit den Terrarien und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
+export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'heizraum' | 'terrarien' | 'wildgarten';
 
 /** Ein fester Körper mit einer Oberseite, auf der man stehen kann: Boden, Wand, Möbel. Von der Seite und von unten hält er auf. */
 export interface Flaeche extends Rechteck {

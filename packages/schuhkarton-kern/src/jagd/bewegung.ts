@@ -11,6 +11,7 @@ import { DURCHGAENGE, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangH
 import { imBecken } from './badmoebel.js';
 import { anDerKante, aufBrettern, imHolpern, inPfuetze, vorSchranke } from './autostrecke.js';
 import { aufsGelaende, imWasser, vorDerWand } from './grund.js';
+import { richtungImPlan } from './garagenplan.js';
 import { beginneBlattsprung, faengtBlatt, federe, springtInsBlatt } from './blattsprung.js';
 import { fliege, hangle, ziele, type Luftvorfall } from './luftweg.js';
 import { gruenBei, gruenTempo } from './gruen.js';
@@ -175,8 +176,8 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
     f.amBoden = f.ritt.lage === 'boden';
   } else if (f.klebt && haengtAnWand(f)) klebe(f, f.klebt, dt, fest, vorfaelle);
   else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
-  else if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
-  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || insFarbrohr(f, lenkung, dt, vorfaelle) || (offenes && insOffene(f, lenkung, alt.drang, dt, offenes.durchgaenge, vorfaelle))) hindurch(f, false, dt, vorfaelle);
+  else if (f.gang) hindurch(f, eingabe.zieht === true, fest, dt, vorfaelle);
+  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || insFarbrohr(f, lenkung, dt, vorfaelle) || (offenes && insOffene(f, lenkung, alt.drang, dt, offenes.durchgaenge, vorfaelle))) hindurch(f, false, fest, dt, vorfaelle);
   else if (untenDrin(f.y) && !imStadt(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.schwimmt) schwimmen(f, lenkung, eingabe.zieht === true, fest, bad, dt, vorfaelle);
@@ -421,7 +422,7 @@ export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
 }
 
 /** Von allein geht es immer. Auf der Leiter bringt jeder Zug im Takt sie ein Stück weiter, bis sie oben ist; danebenliegen kostet nichts. */
-function hindurch(f: Lauffigur, zieht: boolean, dt: number, vorfaelle: Vorfall[]): void {
+function hindurch(f: Lauffigur, zieht: boolean, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
   const g = f.gang!, vorher = { x: f.x, y: f.y, z: f.z }, flog = springtAb(g);
   if (umkehrbar(g.nr) && f.sprungWunsch > 0) kehreUm(g);
   g.rest = zaehle(g.rest, dt + (g.zug ? schwinge(g.zug, zieht, dt, KARTONWERTE.zug) : 0));
@@ -436,6 +437,8 @@ function hindurch(f: Lauffigur, zieht: boolean, dt: number, vorfaelle: Vorfall[]
   f.gang = null;
   f.tempo = 0;
   if (fliegt) vorfaelle.push({ art: 'landung', hoehe: f.absprungY - f.y });
+  // Hat das Alien inzwischen etwas vor das Loch gestellt, kommt sie daneben heraus statt mitten in einem Tischbein.
+  if (f.y >= 0 && !istFrei(f.x, f.y, f.z, fest)) Object.assign(f, freiDaneben(f, fest));
   aufBoden(f);
   vorfaelle.push({ art: 'durch', nr: g.nr });
 }
@@ -469,27 +472,29 @@ function kehreUm(g: NonNullable<Lauffigur['gang']>): void {
   const d = DURCHGAENGE[g.nr]!, rueck = !g.rueck, dauer = gangDauer(d, rueck);
   Object.assign(g, { rueck, dauer, rest: dauer * (1 - g.rest / g.dauer), von: { ...(rueck ? d.b : d.a) } });
 }
-/** Ins Steigrohr läuft man hinein wie in die anderen, unten wie oben. Beide Öffnungen zeigen nach Norden, hinein geht es also immer nach +z. */
+/** Ins Steigrohr läuft man hinein wie in die anderen, unten wie oben. Beide Öffnungen zeigen im Bauplan der Garage nach oben, hinein geht es dort also immer nach +z. */
 function insSteigrohr(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
-  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || lenkung.z < ROHRWERTE.will || lenkung.z < Math.hypot(lenkung.x, lenkung.z) * ROHRWERTE.geradezu) return false;
-  const { a, b, nr } = STEIGWEG, rueck = Math.abs(f.y - b.y) < 0.3, ende = rueck ? b : a;
-  if (Math.abs(f.y - ende.y) > MENSCH.stufe || Math.abs(f.x - ende.x) > ROHRWERTE.daneben || Math.abs(f.z - ende.z) > ROHRWERTE.heran) return false;
+  const will = richtungImPlan(lenkung).z;
+  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || will < ROHRWERTE.will || will < Math.hypot(lenkung.x, lenkung.z) * ROHRWERTE.geradezu) return false;
+  const { a, b, nr } = STEIGWEG, rueck = Math.abs(f.y - b.y) < 0.3, ende = rueck ? b : a, weg = richtungImPlan({ x: f.x - ende.x, z: f.z - ende.z });
+  if (Math.abs(f.y - ende.y) > MENSCH.stufe || Math.abs(weg.x) > ROHRWERTE.daneben || Math.abs(weg.z) > ROHRWERTE.heran) return false;
   beginneGang(f, nr, rueck);
   vorfaelle.push({ art: 'gang', nr, rueck });
   return true;
 }
 
 /**
- * Hinauf zum Farbeimer: Im Rohr zweigt es an der Wand nach Norden ab, dort läuft man einfach weiter. Es zählt erst dicht an diesem Blech, sonst stiege aus Versehen hinauf, wer nur daran vorbeiwill.
- * Oben zeigt die Haube nach Osten, wieder hinein geht es also nach Westen.
+ * Hinauf zum Farbeimer: Im Rohr zweigt es an der Wand zur Küche ab, dort läuft man einfach weiter. Es zählt erst dicht an diesem Blech, sonst stiege aus Versehen hinauf, wer nur daran vorbeiwill.
+ * Gerechnet wird im Bauplan der Garage: Dort geht es unten nach -z hinein, und oben zeigt die Haube nach +x, wieder hinein geht es also nach -x.
  */
 function insFarbrohr(f: Lauffigur, lenkung: Punkt, dt: number, vorfaelle: Vorfall[]): boolean {
   const drang = f.drang;
   f.drang = 0;
   if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.drin !== null) return false;
-  const { a, b, nr } = FARBWEG, rueck = !imRohr(f.y), l = Math.hypot(lenkung.x, lenkung.z), hin = rueck ? -lenkung.x : -lenkung.z;
+  const { a, b, nr } = FARBWEG, rueck = !imRohr(f.y), l = Math.hypot(lenkung.x, lenkung.z), will = richtungImPlan(lenkung), hin = rueck ? -will.x : -will.z;
   if (hin < ROHRWERTE.will || hin < l * ROHRWERTE.geradezu) return false;
-  if (rueck ? Math.abs(f.y - b.y) > 0.3 || Math.abs(f.z - b.z) > ROHRWERTE.daneben || Math.abs(f.x - b.x) > ROHRWERTE.heran : Math.abs(f.x - a.x) > ROHRWERTE.daneben || a.z - f.z < ROHRWERTE.halb - 0.07 || a.z - f.z > ROHRWERTE.halb + 0.1) return false;
+  const ende = rueck ? b : a, weg = richtungImPlan({ x: f.x - ende.x, z: f.z - ende.z });
+  if (rueck ? Math.abs(f.y - b.y) > 0.3 || Math.abs(weg.z) > ROHRWERTE.daneben || Math.abs(weg.x) > ROHRWERTE.heran : Math.abs(weg.x) > ROHRWERTE.daneben || -weg.z < ROHRWERTE.halb - 0.07 || -weg.z > ROHRWERTE.halb + 0.1) return false;
   // Wer eben erst zur Öffnung hereinkam, hält den Stick noch in dieselbe Richtung. Er soll sich erst entscheiden können: links, rechts oder weiter und hinauf.
   if (!rueck && drang + dt < FARBEIMER.drang) { f.drang = drang + dt; return false; }
   beginneGang(f, nr, rueck);

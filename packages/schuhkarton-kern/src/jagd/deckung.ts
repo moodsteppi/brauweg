@@ -27,7 +27,7 @@ import { imWildgarten } from './wildgarten.js';
 import type { Punkt, Rechteck } from './typen.js';
 import { DECKUNG, MENSCH } from './werte.js';
 
-const DECKEND: ReadonlySet<MoebelArt> = new Set(['fernsehbank', 'fernseher', 'kuehlschrank', 'riesenregal', 'kommode', 'vorratsschrank', 'gewitterglas', 'roboter']);
+const DECKEND: ReadonlySet<MoebelArt> = new Set(['fernsehbank', 'fernseher', 'kuehlschrank', 'riesenregal', 'kommode', 'vorratsschrank', 'gewitterglas', 'roboter', 'becken', 'aquarium', 'quallenkugel']);
 interface Kasten { x0: number; x1: number; z0: number; z1: number; y: number }
 /** Alles, wohinter man sich stellen kann. Der Kleiderschrank zählt als ein Klotz, seine Wände einzeln hätten am Spalt eine Lücke. */
 export const DECKMOEBEL: readonly Kasten[] = [
@@ -39,8 +39,8 @@ export const DECKMOEBEL: readonly Kasten[] = [
 /** Die Stämme, auch der vom Riesenbaum im Wildgarten. Sie zählen als Viereck, das ist für den Schatten dahinter genau genug. */
 export const STAEMME: readonly Kasten[] = [...HINDERNISSE, ...WILDTEILE].filter((h) => h.art === 'baum' || h.art === 'stamm').map((h) => ({ x0: h.x - h.b / 2, x1: h.x + h.b / 2, z0: h.z - h.t / 2, z1: h.z + h.t / 2, y: h.y }));
 /** Wohin ein Möbel seine Rückseite kehrt. */
-const RUECKEN: readonly (readonly [MoebelArt, 'x' | 'z', -1 | 1])[] = [['fernsehbank', 'z', 1], ['kuehlschrank', 'z', -1], ['riesenregal', 'z', -1], ['kommode', 'x', 1], ['vorratsschrank', 'z', 1]];
-/** Die Gänge zwischen einem hohen Möbel und der Wand dahinter. An beiden Enden sind sie offen: Dort schaut und langt die Hand hinein. */
+const RUECKEN: readonly (readonly [MoebelArt, 'x' | 'z', -1 | 1])[] = [['fernsehbank', 'z', 1], ['kuehlschrank', 'z', -1], ['riesenregal', 'z', -1], ['kommode', 'x', 1], ['vorratsschrank', 'x', 1]];
+/** Die Gänge zwischen einem hohen Möbel und der Wand dahinter. An beiden Enden sind sie offen, nur hinter dem Vorratsschrank an einem: Dort schaut und langt die Hand hinein. */
 export const GAENGE: readonly Rechteck[] = [
   ...RUECKEN.map(([art, achse, seite]): Rechteck => {
     const m = MOEBEL.find((x) => x.art === art)!, wand = achse === 'z' ? (m.z > MAUER.z ? (seite > 0 ? INNEN.z1 : MAUER.z + MAUER.dicke / 2) : INNEN.z0) : INNEN.x1, kante = achse === 'z' ? m.z + (seite * m.t) / 2 : m.x + (seite * m.b) / 2;
