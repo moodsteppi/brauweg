@@ -131,7 +131,7 @@ function rund(p: readonly P3[]): P3[] {
 /** Kabel, die einmal zum Raumschiff führten. Eines liegt noch dort, die anderen hängen heraus. */
 function kabel(k: Bastler): void {
   const { x, z } = C, l = (p: readonly P3[], farbe: string): void => k.schlauch(rund(p), 0.075, 6, papp(farbe, 0.9));
-  l([[x - 0.6, 0.2, z + 2.5], [x - 0.4, 0.08, z + 3.1], [x + 0.6, 0.08, z + 4.1], [x + 2.6, 0.08, z + 4.6], [x + 4.4, 0.08, z + 4.7], [x + 5.1, 0.5, z + 4.9], [x + 5.3, 1.75, z + 5]], '#6fd6d0');
+  l([[x - 0.6, 0.2, z + 2.5], [x - 0.4, 0.08, z + 3.1], [x + 0.6, 0.08, z + 4.1], [x + 2.0, 0.08, z + 4.6], [x + 3.1, 0.08, z + 4.7], [x + 3.7, 0.5, z + 4.9], [x + 3.9, 1.75, z + 5]], '#6fd6d0');
   l([[x - 0.9, 0.2, z + 2.4], [x - 0.9, 0.08, z + 3.2], [x - 0.2, 0.08, z + 4.3], [x + 0.9, 0.08, z + 4.7], [x + 1.4, 0.08, z + 5.4], [x + 1.1, 0.3, z + 5.8]], '#e58fb4');
   l([[x + 2.5, 0.24, z - 0.7], [x + 3, 0.08, z - 0.9], [x + 3.3, 0.08, z - 0.4], [x + 3.1, 0.08, z + 0.2]], '#ffd23f');
 }
