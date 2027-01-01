@@ -18,7 +18,7 @@ import { Fuehrung } from './griff';
 import { NAHBLICK, Nahblick } from './nahblick';
 
 /** Ein Ort im eigenen Maß des großen Terrariums. */
-const hier = (x: number, y: number, z: number): Punkt3 => ({ x: x + VERSATZ.x, y, z: z + VERSATZ.z });
+const hier = (x: number, y: number, z: number): Punkt3 => ({ x: x + VERSATZ.x, y: y + VERSATZ.y, z: z + VERSATZ.z });
 const SPIEL: Kameralage = { ort: hier(7.6, 2, 20), gier: Math.PI, neigung: 0.3, oeffnung: 55 };
 
 describe('Die Führung', () => {

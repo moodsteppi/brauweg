@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, FEST, KREATURNETZ, KREATURPLATZ, STREICHE, TERRARIUM, TERRARIUMPLATZ, dingFlaeche, freieSicht, imKarton, istFrei, kreisGegen, raumBei } from '../src/jagd/arena.js';
-import { GLASHAUS, KLAPPE } from '../src/jagd/biosphaere.js';
+import { WARTEPLATZ, GLASHAUS, KLAPPE } from '../src/jagd/biosphaere.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { anteil, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from '../src/jagd/knack/index.js';
 import { aufBahn } from '../src/jagd/knack/draht.js';
@@ -11,9 +11,10 @@ import { heimflug, hinaus } from '../src/jagd/kreatur.js';
 import { weg } from '../src/jagd/kreaturwege.js';
 import { leseAktion } from '../src/jagd/protokoll.js';
 import { istVerborgen } from '../src/jagd/sicht.js';
+import { MOMOTISCH } from '../src/jagd/terrarienraum.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { GloeckchenAufgabe, HakenAufgabe, KnackZug, Knackaufgabe, Mensch, SchnittAufgabe, Stelle, TerrariumArt } from '../src/jagd/typen.js';
-import { DT, KNACK, KREATUR, TERRARIUMFELD, TERRARIUMSPIELE, TERRARIUMWERTE } from '../src/jagd/werte.js';
+import { DT, KNACK, KREATUR, TERRARIUMFELD, TERRARIUMSPIELE, TERRARIUMWERTE, TAKT } from '../src/jagd/werte.js';
 import { versetze } from '../src/jagd/welt.js';
 import { zufallAus } from '../src/zufall.js';
 import { GEUEBT, IM_KARTON, gemeldet, greife, handUeber, knackeBis, raeumeAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
@@ -196,7 +197,7 @@ test('Der Weg der Kreatur: Jede Stelle und jede Strecke ist frei, alles hängt z
     assert.ok(istFrei(x, 0, z, FEST, 0.45), `${a}–${b} bei ${x.toFixed(1)} ${z.toFixed(1)}`);
   }
   assert.deepEqual([...new Set(punkte.map((p) => raumBei(p.x, p.z)))].filter(Boolean).sort(), ['flur', 'kueche', 'schlafzimmer', 'terrarien', 'wohnzimmer']);
-  assert.ok(punkte[0]!.x > GLASHAUS.x1 && punkte[0]!.x < GLASHAUS.x1 + 2 && punkte[0]!.z > KLAPPE.z0 && punkte[0]!.z < KLAPPE.z1, 'Die erste liegt vor der großen Klappe.');
+  assert.ok(punkte[0]!.x > MOMOTISCH.x1 && punkte[0]!.x < MOMOTISCH.x1 + 2 && punkte[0]!.z > KLAPPE.z0 && punkte[0]!.z < KLAPPE.z1, 'Die erste liegt vor dem Tisch, gegenüber der großen Klappe.');
   assert.ok(DINGE.every((d) => punkte.slice(0, 1).every((p) => kreisGegen(p.x, p.z, 0.3, dingFlaeche(d.nr, d)) === null)));
 });
 
@@ -207,7 +208,8 @@ test('Hinaus und heim: ein Weg ohne Sprung, vom Moos bis vor die große Klappe, 
   };
   pruefe(hinaus, KREATUR.raus);
   assert.deepEqual(hinaus(0), KREATURPLATZ);
-  assert.deepEqual([hinaus(1).x, hinaus(1).z], [KREATURNETZ.punkte[0]!.x, KREATURNETZ.punkte[0]!.z]);
+  assert.deepEqual(hinaus(1), WARTEPLATZ);
+  assert.ok(WARTEPLATZ.x > GLASHAUS.x1 && WARTEPLATZ.x < MOMOTISCH.x1 && WARTEPLATZ.y === MOMOTISCH.hoehe);
   const fern = { x: 66, y: 1, z: 44 };
   pruefe((t) => heimflug(fern, t), KREATUR.flug.bis);
   assert.deepEqual(heimflug(fern, 0), fern);
@@ -285,6 +287,7 @@ test('Weggehen: Geschafftes bleibt, Angefangenes nicht; zu zweit geht es nicht, 
   knackeBis(r, [g.sitz], () => r.welt.kreatur.lage === 'raus');
 });
 
+const weit2 = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.hypot(a.x - b.x, a.z - b.z);
 /** Die Hand geht ihr nach, bis sie sie hat. */
 function fange(r: Runde, a: Runde['welt']['alien']): void {
   const c = r.welt.kreatur;
@@ -294,6 +297,44 @@ function fange(r: Runde, a: Runde['welt']['alien']): void {
     r.schritt();
   }
 }
+
+test('Erst wartet sie vor der Klappe auf dem Tisch: still, und weder Hand noch Faust noch ein Wurf tun ihr etwas; dann hüpft sie von allein herunter', () => {
+  const { r, f } = davor(), a = r.welt.alien, c = r.welt.kreatur;
+  befreie(r, f);
+  bisLage(r, 'wartet');
+  const seit = r.welt.zeit;
+  assert.deepEqual([c.x, c.y, c.z], [WARTEPLATZ.x, WARTEPLATZ.y, WARTEPLATZ.z]);
+  versetze(f, IM_KARTON);
+  while (c.lage === 'wartet') {
+    handUeber(r, c);
+    if (r.welt.zeit < seit + 4) { a.griffPause = 0; if (!a.griff && !a.anlauf) greife(r, c); } else if (a.schlagPause === 0) r.handeln(a.sitz, { art: 'schlag' });
+    r.schritt();
+    assert.ok(a.kreatur === null && weit2(c, WARTEPLATZ) < 1e-9);
+  }
+  assert.ok(Math.abs(r.welt.zeit - seit - KREATUR.wartet) < 0.1 && String(c.lage) === 'frei');
+  assert.equal(gemeldet(r, 'kreaturGefangen').length, 0);
+  assert.ok(gemeldet(r, 'fehlgriff').length > 0);
+  assert.ok(gemeldet(r, 'kreaturLaut').every((e) => e.um >= c.seit - 1e-6), 'Gehört wird sie erst danach.');
+  handUeber(r, { x: 60, z: 24 });
+  const hoch: number[] = [];
+  for (let i = 0; i < 3 * TAKT; i++) { r.schritt(); hoch.push(c.y); }
+  assert.ok(hoch.at(-1) === 0 && hoch.every((y, i) => i === 0 || Math.abs(y - hoch[i - 1]!) < 0.5), 'Sie kommt unten an, ohne zu springen wie ein Bildfehler.');
+});
+
+test('Wer aufsteigt, solange sie wartet, mit dem geht es sofort los, und danach ist sie zu packen wie immer', () => {
+  const { r, f, g } = davor(), c = r.welt.kreatur;
+  befreie(r, f);
+  bisLage(r, 'wartet');
+  versetze(g, { x: WARTEPLATZ.x + 1, y: WARTEPLATZ.y, z: WARTEPLATZ.z + 1 });
+  takte(r, 5);
+  assert.ok(Math.abs(c.winkel - Math.atan2(g.x - c.x, g.z - c.z)) < 1e-6, 'Sie schaut ihn an.');
+  assert.ok(r.handeln(g.sitz, { art: 'tun' }));
+  r.schritt();
+  assert.deepEqual([c.lage, c.reiter], ['frei', g.id]);
+  assert.equal(gemeldet(r, 'kreaturLos').length, 1);
+  for (let i = 0; i < 2 * TAKT; i++) { r.handeln(g.sitz, { art: 'laufen', x: 1, z: 0, springen: false }); r.schritt(); }
+  assert.ok(g.ritt && g.x > MOMOTISCH.x1 && Math.abs(c.x - g.x) < 1e-6, `${g.x}`);
+});
 
 test('Solange sie frei ist, hört das Alien nur sie: kein Krachen, kein Dröhnen, keine Schallwelle auf Menschen', () => {
   const { r, f, g } = davor(), alien = r.welt.alien.sitz;

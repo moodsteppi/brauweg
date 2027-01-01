@@ -13,7 +13,7 @@
  *   Entkommene und eine Grenze fürs Bewachen des Schuhkartons. Zahlen: bots/werte.ts.
  */
 import { AUSGAENGE, GRABUNG, INNEN, KARTON, RAUMSCHIFF, STATIONEN, bettfach, bisKarton, drinnen, fachMitte, freieSicht, imKarton, klemme } from '../arena.js';
-import { hinterGlas } from '../biosphaere.js';
+import { GLASHAUS, hinterGlas } from '../biosphaere.js';
 import { GAENGE } from '../deckung.js';
 import { BADVERSTECKE } from '../badmoebel.js';
 import { GROSSER_TOPF } from '../fensterplatz.js';
@@ -110,15 +110,15 @@ const RUNDE: readonly (Punkt & { nr: number | null; eng?: boolean })[] = [
   ...AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => ({ ...insInnere(d.a, imWildgarten(d.a) ? 1 : 3), nr: d.nr })),
   ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17], [12, 51], [22.4, 54], [14.6, 60.4],
     // Bei den Terrarien: vor den Becken und an der Futterstelle.
-    [56.6, 51.4], [43.6, 57.4],
+    [56, 48.6], [45.6, 57.7],
     // Und mit der Hand im großen Aquarium.
     [55.6, 60.4],
     // Im Wildgarten: oben links am Zulauf, um die Insel herum und vor dem Fenster.
     [-9, 53], [-11, 66], [-10.5, 81], [9.4, 71], [13.6, 68], [22, 71.6]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
   // In der Garage, in ihrem Bauplan gemessen.
   ...[[44.2, 52.4], [57.4, 51.6], [58, 60.6]].map(([x, z]) => ({ ...ortIn<Punkt>({ x: x!, z: z! }), nr: null })),
-  // Hinter den Rand vom Raumschiff sieht es auch erst von oben.
-  ...[...GAENGE, fachMitte(1, 1), fachMitte(4, 1), RAUMSCHIFF, bettfach(1, 1), bettfach(4, 1), bettfach(1, 4), bettfach(4, 3), ...[0, 3, BADVERSTECKE.length - 1].map((i) => BADVERSTECKE[i]!)].map(({ x, z }) => ({ x, z, nr: null, eng: true })),
+  // Hinter den Rand vom Raumschiff sieht es auch erst von oben, und unter das große Terrarium muss es greifen.
+  ...[...GAENGE, fachMitte(1, 1), fachMitte(4, 1), RAUMSCHIFF, { x: (GLASHAUS.x0 + GLASHAUS.x1) / 2, z: (GLASHAUS.z0 + GLASHAUS.z1) / 2 }, bettfach(1, 1), bettfach(4, 1), bettfach(1, 4), bettfach(4, 3), ...[0, 3, BADVERSTECKE.length - 1].map((i) => BADVERSTECKE[i]!)].map(({ x, z }) => ({ x, z, nr: null, eng: true })),
 ];
 
 // ---------------------------------------------------------------- Die Minispiele

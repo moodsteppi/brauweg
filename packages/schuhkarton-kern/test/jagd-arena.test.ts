@@ -154,7 +154,7 @@ test('verstecken geht überall: Von jeder freien Stelle ist es nicht weit, auch 
 test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Platz dahinter', () => {
   // Die Fächer im Kleiderschrank und unter dem Bett sind eng: Neben dem Kästchen darin ist so wenig Platz wie an einer Wand.
   // Was unter dem Bett steht, prüft jagd-bett.test.ts.
-  const unterm = new Set<string>(BETTSTUECKE.map((b) => b.art)), fach = MOEBEL.filter((m) => (m.y === SCHRANK.innen && imSchrank(m)) || unterm.has(m.art)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], bad: Flaeche[] = [...BADTEILE, AUSLASSROHR], steht = FEST.filter((f) => !BOEDEN.has(f) && !bad.includes(f) && !inDerGarage(f) && !MASCHINENTEILE.includes(f) && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz') && !f.id.startsWith('bio-') && !f.id.startsWith('aquarium-') && !ueberWasser(f) && !imWildgarten(f));
+  const unterm = new Set<string>(BETTSTUECKE.map((b) => b.art)), fach = MOEBEL.filter((m) => (m.y === SCHRANK.innen && imSchrank(m)) || unterm.has(m.art)), wand = [...KARTONWAENDE, ...MAUERN], garten: Flaeche[] = [...AUSSENWAENDE, ...HINDERNISSE], bad: Flaeche[] = [...BADTEILE, AUSLASSROHR], steht = FEST.filter((f) => !BOEDEN.has(f) && !bad.includes(f) && !inDerGarage(f) && !MASCHINENTEILE.includes(f) && !wand.includes(f) && !garten.includes(f) && !f.id.startsWith('sturz') && !f.id.startsWith('bio-') && !f.id.startsWith('aquarium-') && f.id !== 'spacarium' && !ueberWasser(f) && !imWildgarten(f));
   // Das eine mehr ist das Pult mit dem Knopf für das Garagendach.
   assert.equal(steht.length, MOEBEL.length + HOCHPLATTEN.length + KAESTEN.filter((k) => !imWildgarten(k) && !ueberWasser(k)).length + 1);
   // Für das Bad und das Aquarium gibt es eigene Prüfungen (jagd-badezimmer.test.ts, jagd-aquarium.test.ts).
@@ -164,7 +164,9 @@ test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Plat
   for (const a of oben) {
     const t = a.rund ? a.b : a.t;
     for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) assert.ok(Math.abs((flaecheUnter(a.x + (i * a.b) / 2, a.z + (j * t) / 2, unterkante(a) + 0.01, FEST)?.y ?? 0) - unterkante(a)) < 1e-6, `${a.id} ragt über den Rand`);
-    for (const b of oben) if (a !== b) assert.ok(luecke(a, b) >= breit, `${a.id} und ${b.id}`);
+    // Zwischen den drei kleinen Welten ist nur ein Spalt Luft, in den niemand hineinpasst.
+    const welt = (f: Flaeche): boolean => (f as { art?: string }).art === 'becken';
+    for (const b of oben) if (a !== b) assert.ok(luecke(a, b) >= breit || (welt(a) && welt(b) && luecke(a, b) > 0.2 && luecke(a, b) < 0.35), `${a.id} und ${b.id}`);
   }
   const engerKasten = (f: Flaeche): boolean => KAESTEN.some((k) => f.id === `kasten-${k.nr}` && imIrrgang(k));
   for (const a of steht.filter((f) => unterkante(f) === 0)) {
@@ -178,7 +180,8 @@ test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Plat
   }
   // Der Tisch mit dem Planeten steht auf einem Fuß in der Mitte; hinauf geht es über die Bücher davor (jagd-planet.test.ts).
   // Die Regalbretter, die Fensterbank und das Brett im Flur hängen an der Wand, das Rutschbrett liegt auf, und die Werkbank steht hinten an der Wand.
-  for (const p of HOCHPLATTEN) if (!['tischtuch', 'rueckenlehne', 'regalbrett', 'rutschbrett', 'fensterbank', 'fensterbrett', 'planettisch'].includes(p.art)) assert.equal(MOEBEL.filter((m) => m.griffig && m.y === p.y && Math.abs(Math.abs(m.x - p.x) - p.b / 2) < 1e-9 && Math.abs(Math.abs(m.z - p.z) - p.t / 2) < 1e-9).length, p.art === 'werkbank' ? 2 : 4, `${p.art}: an jeder Ecke ein Bein, an dem es außen hinaufgeht`);
+  // Die beiden Tische der Terrarien lehnen an der Wand und haben hinten keine (terrarienraum.ts); das Brett vor dem Schlupfloch hängt am Tisch.
+  for (const p of HOCHPLATTEN) if (!['momotisch', 'beckentisch', 'schlupfbrett', 'planettisch', 'tischtuch', 'rueckenlehne', 'regalbrett', 'rutschbrett', 'fensterbank', 'fensterbrett'].includes(p.art)) assert.equal(MOEBEL.filter((m) => m.griffig && m.y === p.y && Math.abs(Math.abs(m.x - p.x) - p.b / 2) < 1e-9 && Math.abs(Math.abs(m.z - p.z) - p.t / 2) < 1e-9).length, p.art === 'werkbank' ? 2 : 4, `${p.art}: an jeder Ecke ein Bein, an dem es außen hinaufgeht`);
 });
 
 test('die Maschinen der Sabotagen: Sie stehen frei, man kommt überall vorbei, und vor jeder ist Platz', () => {

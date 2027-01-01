@@ -385,9 +385,9 @@ Im Bad fängt er hinter der Heizung an, im Terrarienraum kommt er in der Westwan
 **Der Terrarienraum** (`TERRARIENRAUM` in `jagd/terrarienraum.ts`, x 36 bis 64, z 47,2 bis 64) liegt hinter der Küche, wo bis 31.12.2026 die Garage war. Sein Boden liegt auf 0, auf einer Höhe mit Küche und Bad.
 
 - **Hinein** geht es für alle durch die Tür zur Küche (`TERRARIENTUER`, x 54,4 bis 60,4). Sie steht **immer offen**, auch für die Spledermaus, wenn sie frei ist. Menschen kommen außerdem durch den Spinnentunnel aus dem Bad.
-- **Das Glashaus der Spledermaus** steht links an der Wand zur Küche, siehe „Das Terrarium und die Kreatur“. Zwischen ihm und der Westwand bleibt der Weg aus dem Spinnentunnel frei.
-- **Drei Becken** rechts an der Wand (`WELTBECKEN`: Dünen, Kristalle, Pilzwald). Was darin lebt, ist nur Bild.
-- Die Ecke vorn rechts füllt das **Aquarium** vom Boden bis zur Decke; darin schwimmt man, siehe „Aquarium und Spacarium“. Links daneben steht der **Futtertisch** (`FUTTERTISCH`, 3 m), unter dem man hindurchläuft und an dessen Beinen man hinaufklettert.
+- **Alle Terrarien stehen auf Tischen**, unten läuft man hindurch. Das Glashaus der Spledermaus steht links auf dem großen (`MOMOTISCH`, 2,4 m hoch), siehe „Aquarium und Spacarium“ und „Das Terrarium und die Kreatur“.
+- **Drei kleine Welten** (`WELTBECKEN`: Dünen, Kristalle, Pilzwald, jede höher als die davor) stehen rechts auf ihrem Tisch (`BECKENTISCH`, 2,4 m). Was darin lebt, ist nur Bild.
+- Die Ecke vorn rechts füllt das **Aquarium** vom Boden bis zur Decke; darin schwimmt man, siehe „Aquarium und Spacarium“. Links daneben steht der **Futtertisch** (`FUTTERTISCH`, 3 m) mit dem Spacarium darauf, unter dem man hindurchläuft und an dessen Beinen man hinaufklettert.
 - **Zu holen** gibt es etwas auf vier Plätzen für Kästchen (drei im Aquarium, einer unter dem Futtertisch) und zwei Ablagen für Werkzeug (auf dem Futtertisch und in der Südwestecke). Dazu liegen acht Dinge herum. Bei der Panne `katze`
   füttert das Alien sie hier. Hinaus geht es durch den Filter im Aquarium.
 - **Bereich:** `imTerrarienraum`, `bereichBei` meldet `terrarien`. Hineinsehen kann die Hand nur durch die offene Tür (`freieSicht`), nicht durch den Spinnentunnel.
@@ -771,12 +771,22 @@ Oben dreht die Kamera von selbst zum Flugzeug (`brettziel` in `jagd/flieger/kame
 - **Niemand sitzt die Runde aus:** Beide Bretter kippen, das kleine nach 20 s, das am Flugzeug nach 45 s. Sechs Sekunden vorher knarren und zittern sie.
 - **Aus großer Höhe schlägt man auf** wie geschleudert: Beben, Staub, Sterne, benommen, mit schnellem Drücken früher wieder auf den Beinen, und das Alien hört es. Das gilt ab 7 m (`STURZ`); Regal und Werkbank sind niedriger, da bleibt alles beim Alten.
 
+### Aquarium und Spacarium
+
+**Die Tische** (Maße in `jagd/terrarienraum.ts`, Bild in `jagd/modelle/terrarien/tische.ts`):
+
+- **Hinauf** klettert man an jedem Tischbein (`TISCHBEINE`), auf den großen Tisch bequemer über Sandsack und Bücher, auf den kleinen über den Futtersack. Computergegner nehmen dieselben Wege. Hinten an der Wand haben die Tische keine Beine, und der kleine schließt an die Ecke an: In einen Spalt dahinter fiele jemand hinein.
+- **Vor dem Schlupfloch** ragt ein Brett über die Tischkante, sonst stünde man dort im Leeren. Östlich vor der großen Klappe sind gut 3 m frei, dort wartet die Spledermaus auf einer Matte.
+- **Unter dem großen Tisch** sieht die Hand niemanden (`unterGlashaus` in `deckung.ts`): Darüber liegt das ganze Terrarium. Hineingreifen kann sie wie unter jeden Tisch. Über dem Glashaus schwebt sie auf dem Deckel in 8 m Höhe (`obersteFlaeche`), und die Spledermaus klettert und fliegt um alles herum, auch mit Reiter.
+- **Der Wegweiser** kennt das Glas nur für den, der darin ist. Alle anderen führt er unter dem Tisch hindurch.
+- Die drei kleinen Welten sind groß gezeichnet und kommen verkleinert auf ihren Tisch (`beckenstand` in `mass.ts`).
+
 ### Das Terrarium und die Kreatur
 
-Im Terrarienraum hinter der Küche steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`GLASHAUS` in `jagd/biosphaere.ts`; dort stehen alle Maße, `terrarium.ts` und `kreatur.ts` halten die Regeln, die Zahlen
+Im Terrarienraum hinter der Küche steht auf einem 2,4 m hohen Tisch ein Glashaus, 11 × 8,4 m groß und 5,6 m hoch (`GLASHAUS` in `jagd/biosphaere.ts`; dort stehen alle Maße, `terrarium.ts` und `kreatur.ts` halten die Regeln, die Zahlen
 `TERRARIUMWERTE`, `KREATUR` und `KNACK.schnitt` bis `KNACK.gloeckchen`). Darin lebt die **Spledermaus** (en „spiderbat“): halb Spinne, halb Fledermaus, dunkel, flauschig, mit riesigen Augen.
 
-- **Sein Platz:** dicht an der Wand zur Küche (x 39,6 bis 50,6, z 47,5 bis 55,9), links davon bleibt der Weg aus dem Spinnentunnel frei. Bis 31.12.2026 stand es im Schlafzimmer vor dem Bett; dort ist jetzt eine Spielecke mit Bauklötzen. Verschoben wird es im Ganzen mit `VERSATZ`; alles darin ist in seinem eigenen
+- **Sein Platz:** dicht an der Wand zur Küche (x 39,6 bis 50,6, z 47,5 bis 55,9), der Weg aus dem Spinnentunnel führt unter dem Tisch hindurch. Bis 31.12.2026 stand es im Schlafzimmer vor dem Bett; dort ist jetzt eine Spielecke mit Bauklötzen. Verschoben wird es im Ganzen mit `VERSATZ`, auch in der Höhe; alles darin ist in seinem eigenen
   Maß gezeichnet (`modelle/terrariummass.ts`). Was darum herum liegt, zieht man von Hand nach: `KREATURNETZ`, Krachmacher und Dinge.
 - **Hinein und hinaus** geht es für Menschen immer durch das **Schlupfloch** unten in der Südscheibe, ohne Knopf und ohne Aufgabe. Die Kreatur passt da nicht durch. Solange sie frei ist, steht dazu die große **Klappe** in der
   Ostscheibe offen. Kommt sie heim, geht die Klappe zu; wer noch drin ist, nimmt das Schlupfloch, und wer gerade in der Öffnung steht, wird nicht eingeklemmt.
@@ -793,7 +803,7 @@ Im Terrarienraum hinter der Küche steht ein Glashaus am Boden, 11 × 8,4 m gro�
   | `gloeckchen` | den Deckel so neigen, dass die rollende Glöckchenkugel dem Rand fernbleibt | sie rollt an den Rand | vom Halten zählen noch 60 % |
 
   Ein Balken zeigt vorher, wie laut es gleich wird. **Ein Fehler ist ein Krachmacher** (`terrariumLaerm`): Das Alien bekommt die Richtung. Von vorn beginnt die Aufgabe danach nicht mehr, und geschaffte bleiben. Aufhören geht jederzeit.
-- **Lautlos geschafft erfährt das Alien nichts.** Wer sie befreit hat, sieht einen kurzen Film (`KREATURFILM`), dann läuft sie durch alle Zimmer (`KREATURNETZ`, der Weg folgt allein dem Rundenzufall) und flitzt weg, wenn eine Hand nahe kommt.
+- **Lautlos geschafft erfährt das Alien nichts.** Wer sie befreit hat, sieht einen kurzen Film (`KREATURFILM`). Dann **wartet** sie bis zu 8 s (`KREATUR.wartet`) oben auf dem Tisch vor der Klappe (`WARTEPLATZ`), still und in einer goldenen Hülle: Sie schaut sich um und putzt sich, und weder Griff noch Faust noch ein Wurf tun ihr etwas. Aufsteigen kann man schon; tut es jemand, geht es sofort los. Das Alien erfährt davon nur, wenn es hinschaut, und liest dann, dass die Hülle sie noch schützt. Danach springt sie hinunter und läuft durch alle Zimmer (`KREATURNETZ`, der Weg folgt allein dem Rundenzufall) und flitzt weg, wenn eine Hand nahe kommt.
 - **Solange sie frei ist, hört das Alien nur sie** (`nurKreatur` in der Sicht): Krachmacher, Schritte, Fernseher, Motor, Dominosteine, Post, Platschen, ein Deckel, der von einem Loch auffliegt, und das Echo beim Horchen kommen nicht an, und sein Gerät spielt sie auch nicht ab (`dringtDurch` in `klang/anschluss.ts`).
   Dafür trippelt und fiept sie, und ein Pfeil mit ihrem Gesicht zeigt, wo. Sehen kann es wie immer, und bricht jemand in den Garten aus, wird es gewarnt. Dass sie fort ist, liest es, sobald es sie zum ersten Mal hört.
 - **Einfangen** geht mit demselben Griff wie bei einem Menschen. Damit endet die Taubheit sofort; in einer Blase schwebt sie heim, und so lange ist die Hand beschäftigt. Bei zwei Aliens darf jedes sie fangen. Von selbst geht sie nie: Ohne Fang bleibt
