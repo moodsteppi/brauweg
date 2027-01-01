@@ -10,7 +10,7 @@ import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../.
 import { kreis } from './formen';
 import { kurbelflach, nussform, zellenform } from './wildgarten/werkzeuge';
 
-export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel', 'klobuerste', 'nuss', 'laserzelle', 'kurbel'];
+export const WERKZEUGE: readonly WerkzeugArt[] = ['schraubenzieher', 'brechstange', 'bolzenschneider', 'saege', 'spitzhacke', 'greifhaken', 'poempel', 'schaufel', 'klobuerste', 'nuss', 'laserzelle', 'kurbel', 'kiesel'];
 
 const stahl: Anstrich = { farbe: '#b9c6ca', muster: 'stift', linie: 1.3 }, holz: Anstrich = { farbe: '#d9a86c', muster: 'dielen', linie: 1.3 }, rot: Anstrich = { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.3 }, blau: Anstrich = { farbe: '#3f7f9c', muster: 'stift', linie: 1.3 };
 const scheibe = (k: Bastler, um: readonly P2[], dick: number, a: Anstrich, loecher: readonly (readonly P2[])[] = []): void => k.bei(lage(0, 0, -dick / 2), () => k.platte(um, dick, a, a, a, loecher));
@@ -67,6 +67,8 @@ const FORM: Record<WerkzeugArt, (k: Bastler) => void> = {
     scheibe(k, kreis(0.13, 9).map(([x, y]): P2 => [x + 0.44, y]), 0.34, stiel);
   },
   nuss: nussform, laserzelle: zellenform, kurbel: kurbelflach,
+  // Platzhalter für den Kiesel.
+  kiesel: nussform,
 };
 export const werkzeugform = (k: Bastler, art: WerkzeugArt): void => FORM[art](k);
 
