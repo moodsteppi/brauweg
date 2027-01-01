@@ -43,6 +43,7 @@ import { baueTerrarienraum, Terrarienleben } from './terrarien/raum';
 import { baueTerrarienhuelle } from './terrarienhuelle';
 import { baueDellen, type Dellenmodell } from './dellen';
 import { rohrloecher } from './rohrloecher';
+import { gestelltNach } from './schilder';
 import { wannenloch } from './stadt/wannenloch';
 import { Schiffsflug } from './schiffsflug';
 import { Haustierglaeser } from './haustierglas';
@@ -150,6 +151,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   const fein = guete === 'hoch', ecken = fein ? 16 : 9, z = wuerfel(11), gruppe = new Group(), satz = new Stoffsatz(guete);
   gruppe.name = 'haus';
   const h = Object.fromEntries(ORTE.map((o) => { const k = new Bastler(), je = (was: string): Bone => k.gelenk(`${was}-${o}`); return [o, { k, boden: je('boden'), fest: je('fest'), krone: je('krone'), wand: je('wand'), oben: je('oben'), loch: je('loch') }]; })) as Record<Ort, Abteil> satisfies Haus;
+  gestelltNach(h.garage.k, GARAGENSTAND);
   baueZimmer(h, z, ecken);
   baueGarten(h.garten, z, fein);
   // Mit eigenem Würfel: Sonst läge im übrigen Haus jede Diele ein wenig anders.
