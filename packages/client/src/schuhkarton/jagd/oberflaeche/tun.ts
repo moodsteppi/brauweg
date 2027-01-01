@@ -90,7 +90,7 @@ export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art ==
 export const ziehtSofort = (art: TatArt): boolean => brauchtTakt(art) || art === 'schiessen';
 /** Hier lässt ein zweiter Knopf los: die Kanone stehen lassen, vom Seil springen. */
 export const kannLoslassen = (art: TatArt): boolean => art === 'schiessen' || art === 'seiltakt';
-const GEHALTEN: ReadonlySet<TatArt> = new Set(['auftauchen', 'festhalten', 'abstossen']);
+const GEHALTEN: ReadonlySet<TatArt> = new Set(['auftauchen', 'abstossen']);
 /** Hier zählt, wie lange der Knopf unten ist: Er geht wie ein Sprung mit der Eingabe hinaus. Was ein Tipp und was Halten ist, entscheidet der Kern (TAUCHEN.tippt). */
 export const wirktGehalten = (art: TatArt): boolean => GEHALTEN.has(art);
 const OHNE_KNOPF: ReadonlySet<TatArt> = new Set(['unterwegs', 'nichts']);
@@ -185,7 +185,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   if (ich.zustand === 'schwimmt') return tat('ziehen');
   const hier = ringsum(sicht, ich), wirkung = wirkungVonTun(hier);
   // Eine Kiste oder der Filter in Reichweite gehen vor, wie überall.
-  if (!wirkung && ich.taucht) return tat(vorFisch({ ...ich, taucht: { blase: 1, druck: 0, fisch: ich.taucht.fisch, zuckt: ich.taucht.zuckt ? 1 : 0 } }, sicht.fische, sicht.zeit) !== null ? 'festhalten' : 'auftauchen');
+  if (!wirkung && ich.taucht) return tat('auftauchen');
   if (!wirkung) { const pause = pauseHier(sicht, hier); return pause ? { ...tat('nichts'), pause } : tat('nichts'); }
   switch (wirkung.art) {
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
@@ -195,8 +195,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'streich': return tat(STREICHTAT[wirkung.nr]!);
     case 'einsteigen': case 'aussteigen': case 'dach': case 'kippen': case 'zielen': case 'hangeln': case 'abheben': return tat(wirkung.art);
     case 'reiten': case 'absitzen': return tat(wirkung.art);
-    // Platzhalter, bis der Knopf unter Wasser sein eigenes Zeichen hat.
-    case 'fisch': return tat('reiten');
+    case 'fisch': return tat('festhalten');
     case 'giessen': return tat('giessen', null, ich.zustand === 'knackt');
     case 'hindurch': return tat('hinauf');
   }

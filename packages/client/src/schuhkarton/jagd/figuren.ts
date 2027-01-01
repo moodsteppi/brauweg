@@ -9,7 +9,7 @@ import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { STADTEBENE, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { imSchaum } from '@brauweg/schuhkarton-kern/jagd/wanne';
 import type { Blattsprung, Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Ritt, Schlupf, Sicht, Sitz, SkinId, Wandhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { KANTE, RITT, SCHLAG, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { KANTE, RITT, SCHLAG, TAUCHEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { taktanteil } from './alienfuehrung';
 import { blatthaltung } from './blattbild';
@@ -21,6 +21,8 @@ import type { Menschfigur } from './modelle/auswahl';
 import { amLagerfeuer, type Fluchtbild } from './modelle/flucht/ablauf';
 import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { Farbhauben } from './modelle/farbhaube';
+import { FLOSSENGRIFF } from '../modelle/mensch/wasserhaltungen';
+import { FISCHBAU, FISCHGRIFF } from './modelle/aquarium/fische';
 import { Luftblasen } from './modelle/luftblase';
 import { haubenweite, Schaumhauben } from './modelle/schaumhaube';
 import type { Fuesse } from './laub';
@@ -141,6 +143,8 @@ interface Figur {
   schwebt: Schwebelage | null;
   /** Klebt an der Wand oder liegt danach davor: Von dort flog er im Bild herein, und so lange ist das her. */
   klebt: { von: Vector3; seit: number } | null;
+  /** An welchem Fisch sie hängt oder zuletzt hing, und wie weit ihre Hand im Bild schon an dessen Flosse ist, 0 bis 1. */
+  fisch: { nr: number; u: number } | null;
   /** So weit ist sie im Bild schon an der Kurbel, 0 bis 1. In den Regeln steht sie, wo sie gerade war, als sie ansetzte. */
   kurbelt: number;
 }
@@ -158,8 +162,10 @@ const STAUBT = { ab: 1.1, takt: 0.045 } as const;
 const AUFSPRUNG = 0.75;
 /** Näher (m) steht jeder, der am Damm kurbelt, und so lange (s) braucht er im Bild bis vor die Kurbel und wieder zurück. */
 const KURBELN = { nah: 1.8, tritt: 0.28 } as const;
+/** So lange (s) gleitet sie im Bild an die Flosse und wieder davon weg. */
+const GREIFT = 0.25;
 /** Was bei einem Neuanfang vergessen ist. */
-const VERGESSEN = { aufsprung: null, gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, trocken: Infinity, schwebt: null, klebt: null, kurbelt: 0 } as const;
+const VERGESSEN = { aufsprung: null, gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, trocken: Infinity, schwebt: null, klebt: null, fisch: null, kurbelt: 0 } as const;
 const HIER: Punkt = { x: 0, z: 0 }, OBEN = new Vector3(0, 1, 0);
 /** So hoch (m) ist die Hüfte: Darum dreht sich, wer im Film durch die Luft wirbelt. */
 const HUEFTE = 0.55;
@@ -183,6 +189,8 @@ export class Figuren {
 
   /** So steht die Kurbel am Damm in diesem Bild, in Umdrehungen; die Szene sagt es vor `stelle`. */
   kurbel: number | null = null;
+  /** Wie steil ein großer Fisch im Bild gerade liegt; die Szene sagt es. */
+  fischsteil: (nr: number) => number = () => 0;
 
   /** Wo der steht, der sich gerade bewegt; `null`: Von ihm hört man nichts. */
   private geht: Punkt3 | null = null;
@@ -308,6 +316,7 @@ export class Figuren {
         if (!klebt) this.drehe(f, l.zustand === 'geworfen', o.x - gruppe.position.x, o.z - gruppe.position.z, o.winkel, dt);
         const weg = this.federe(f, dt);
         gruppe.position.set(o.x + weg.x, bildhoehe(o) + hoch, o.z + weg.z);
+        this.haenge(f, l.zustand === 'haengt_am_fisch' ? l.taucht?.fisch ?? null : null, o.winkel + f.dreh, b.frisch ? Infinity : dt);
         if (klebt && klebt.seit < HINEIN) gruppe.position.lerp(klebt.von, 1 - klebt.seit / HINEIN);
         if (l.zustand === 'fliegt') schwebe((f.schwebt ??= neueSchwebelage(o.x, gruppe.position.y, o.z, o.winkel)), o.x, gruppe.position.y, o.z, o.winkel, dt);
         else if (f.schwebt) { f.schwebt = null; gruppe.rotation.set(0, 0, 0); }
@@ -378,6 +387,17 @@ export class Figuren {
     const { position: p, rotation: r } = f.modell.gruppe, u = f.kurbelt * f.kurbelt * (3 - 2 * f.kurbelt);
     p.x += (KURBELPLATZ.x - p.x) * u; p.z += (KURBELPLATZ.z - p.z) * u;
     r.y -= Math.atan2(Math.sin(r.y), Math.cos(r.y)) * u;
+  }
+  /** Rückt sie im Bild so an den Fisch, dass ihre Hand an seiner Flosse ist. In den Regeln sind beide an derselben Stelle, und jeder Fisch hat seine Flosse woanders. */
+  private haenge(f: Figur, nr: number | null, winkel: number, dt: number): void {
+    if (nr !== null) f.fisch = { nr, u: f.fisch?.nr === nr ? f.fisch.u : 0 };
+    if (!f.fisch) return;
+    f.fisch.u = Math.max(0, Math.min(1, f.fisch.u + (nr === null ? -dt : dt) / GREIFT));
+    if (f.fisch.u === 0 && nr === null) { f.fisch = null; return; }
+    const [x, y, z] = FISCHGRIFF[f.fisch.nr]!, u = f.fisch.u * f.fisch.u * (3 - 2 * f.fisch.u);
+    // Geht es steil hinauf, kippt die Flosse mit dem Fisch um dessen Mitte.
+    const steil = this.fischsteil(f.fisch.nr), c = Math.cos(steil), s = Math.sin(steil), gross = FISCHBAU[f.fisch.nr]!.gross ?? 1;
+    f.modell.gruppe.position.addScaledVector(this.p.set(x * gross - FLOSSENGRIFF.x, TAUCHEN.mitte + (y * c + z * s) * gross - FLOSSENGRIFF.y, (z * c - y * s) * gross - FLOSSENGRIFF.z).applyAxisAngle(OBEN, winkel), u);
   }
   /** Erst holt er aus, während sie sich duckt, dann geht es im Bogen auf ihren Rücken. In den Regeln läuft dasselbe geradeaus. */
   private springeAuf(f: Figur, { ort, rest }: Tiersitz, dt: number): void {

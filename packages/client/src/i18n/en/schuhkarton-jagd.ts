@@ -119,6 +119,7 @@ export default {
   'schuhkarton.jagd.hinweis.stadtFund.muenze': 'A coin! Use it to pay the card reader.',
   'schuhkarton.jagd.hinweis.stadtTausch': 'Traded! There is a new sign on your map.',
   'schuhkarton.jagd.hinweis.garten': 'Run to the gate! Grass and hedges hide you.',
+  'schuhkarton.jagd.hinweis.tauchen': 'Hold the button to rise, let go to sink.',
   'schuhkarton.jagd.hinweis.hinauf': 'That’s up high! Run into a table leg or the furniture to climb.',
   'schuhkarton.jagd.patzer.frueh': 'Too early!',
   'schuhkarton.jagd.patzer.spaet': 'Too late!',

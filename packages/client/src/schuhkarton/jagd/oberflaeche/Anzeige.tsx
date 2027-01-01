@@ -100,9 +100,13 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (!an) { if (springt.current) { springt.current = false; springen(false); } return; }
     if (!mensch || !dabei) return;
     const haelt = wirktGehalten(mensch.tat.art);
-    if (hatKnopf(mensch.tat.art) && !haelt) { tun(); return; }
-    if (!mensch.frei && !haelt) return;
-    fuehle(mensch.tat.art === 'festhalten' ? 'halten' : 'druck');
+    // Wer den Knopf beim Zugreifen gleich unten lässt, will mit dem Fisch hinauf: Der Druck gilt dort als lang und lässt ihn nicht wieder los.
+    if (mensch.tat.art === 'festhalten') tun();
+    else {
+      if (hatKnopf(mensch.tat.art) && !haelt) { tun(); return; }
+      if (!mensch.frei && !haelt) return;
+      fuehle('druck');
+    }
     springt.current = true;
     springen(true);
   };

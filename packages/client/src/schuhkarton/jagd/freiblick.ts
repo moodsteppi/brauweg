@@ -623,6 +623,8 @@ export class Freiblick {
       s.fragmentShader = mitFreiblick(s.fragmentShader, stueck);
       // Boden und Farbtropfen gehören nicht zum Alien: Sie werden nie durchscheinend und sparen sich die Rechnung.
       if (m.userData.bleibtFest) s.fragmentShader = s.fragmentShader.replace(DURCH_HAUT, '');
+      // Der Fisch, auf dem man reitet, ist immer im Weg und soll trotzdem ganz bleiben (modelle/aquarium/stoff.ts).
+      if (m.userData.reitfisch) s.fragmentShader = s.fragmentShader.replace('void freierBlick() {', 'void freierBlick() {\n  if (amReitfisch(vWasser)) return;');
       // Wasser ist selbst durchsichtig: Um einen Schwimmer herum fehlte es sonst.
       if (m.name === 'badwasser' || m.name === 'flusswasser' || m.name === 'aquariumwasser') s.fragmentShader = s.fragmentShader.replace('  if (uFreiFigur.w <= 0.0) return;\n', '  return;\n');
     };

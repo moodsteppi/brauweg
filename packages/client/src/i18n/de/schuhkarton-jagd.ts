@@ -122,6 +122,7 @@ export default {
   'schuhkarton.jagd.hinweis.stadtFund.muenze': 'Eine Münze! Damit bezahlst du beim Kartenleser.',
   'schuhkarton.jagd.hinweis.stadtTausch': 'Getauscht! Neues Zeichen auf deiner Karte.',
   'schuhkarton.jagd.hinweis.garten': 'Renn zum Tor! Gras und Hecken verbergen dich.',
+  'schuhkarton.jagd.hinweis.tauchen': 'Knopf halten: hinauf. Loslassen: sinken.',
   'schuhkarton.jagd.hinweis.hinauf': 'Das ist oben! Lauf gegen Tischbein oder Möbel, dann kletterst du.',
   'schuhkarton.jagd.patzer.frueh': 'Zu früh!',
   'schuhkarton.jagd.patzer.spaet': 'Zu spät!',
