@@ -169,12 +169,9 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueHeizraum(h, ecken);
   baueTerrarienhuelle(h);
   baueTerrarienraum(h, wuerfel(131), fein);
-<<<<<<< HEAD
   bauePlanetentisch(h, fein);
-  const planet = new Planetenfenster(sanft);
-=======
   baueSpacarium(h, fein);
->>>>>>> a1410368874c25133f7295ebac3383ea70069d5e
+  const planet = new Planetenfenster(sanft);
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
@@ -206,11 +203,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     // Das Wasser im Bad kommt und geht mit dem Zimmer.
     if (o === 'badezimmer') teil.inhalt.add(...bad.netze);
     if (o === 'heizraum') teil.inhalt.add(...bad.heiznetze);
-<<<<<<< HEAD
-    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, planet.netz);
-=======
-    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze);
->>>>>>> a1410368874c25133f7295ebac3383ea70069d5e
+    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze, planet.netz);
     return f;
   });
   // Was hinter dem Zaun liegt, sieht nur, wer auch den Garten sieht.
@@ -332,11 +325,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
-<<<<<<< HEAD
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); aquarium.neu(); sortiert = false; },
-=======
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); spacarium.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); sortiert = false; },
->>>>>>> a1410368874c25133f7295ebac3383ea70069d5e
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); spacarium.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); aquarium.neu(); sortiert = false; },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), terrarienNeu = (planet.aktualisieren(dt, tief), terrarien.aktualisieren(dt, tief)), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), eckeNeu = ecke.aktualisieren(dt, tief), eimerNeu = eimer.aktualisieren(tief), schiffNeu = schiff.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt), fensterNeu = fenster.aktualisieren(dt), postNeu = post.aktualisieren(dt, tief);
@@ -353,10 +342,6 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || terrarienNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || eckeNeu || eimerNeu || schiffNeu || glasNeu || fensterNeu || postNeu || !sortiert) sortiere();
     },
-<<<<<<< HEAD
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); wildgarten.entsorgen(); aquarium.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); terrarien.entsorgen(); planet.entsorgen(); dach.entsorgen(); ziegel.entsorgen(); eimer.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
-=======
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); wildgarten.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); terrarien.entsorgen(); spacarium.entsorgen(); dach.entsorgen(); ziegel.entsorgen(); eimer.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
->>>>>>> a1410368874c25133f7295ebac3383ea70069d5e
+    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); wildgarten.entsorgen(); aquarium.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); terrarien.entsorgen(); spacarium.entsorgen(); planet.entsorgen(); dach.entsorgen(); ziegel.entsorgen(); eimer.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }
