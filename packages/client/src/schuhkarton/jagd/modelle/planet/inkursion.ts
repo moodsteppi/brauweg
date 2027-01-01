@@ -70,7 +70,7 @@ export function inkursion(u: number): Inkursionsbild {
     const bauch = plus(mal(plus(a, b), 0.5), plus(mal(QUER, (los(i, 7) - 0.5) * 9), [0, 0, 3 + 4 * los(i, 8)]));
     const bei = (t: number): Ort => plus(plus(mal(a, (1 - t) * (1 - t)), mal(bauch, 2 * t * (1 - t))), mal(b, t * t));
     const f = (u - ab) / (an - ab);
-    raketen.push({ kopf: bei(klemme(f)), schweif: bei(klemme(f - 0.35)), hell: f <= 0 || f >= 1.35 ? 0 : 1 });
+    raketen.push({ kopf: bei(klemme(f)), schweif: bei(klemme(f - 0.55)), hell: f <= 0 || f >= 1.55 ? 0 : 1 });
     einschlaege.push({ erde: nach, ort: ziel, alter: u - an });
   }
   const flug = klemme((u - 0.72) / 0.28);
@@ -78,7 +78,7 @@ export function inkursion(u: number): Inkursionsbild {
     const w = los(i, 11) * 2 * Math.PI, rand = Math.sqrt(Math.max(0, R * R - h * h));
     const raus = norm(plus(plus(mal(QUER, Math.cos(w)), [0, 0, Math.sin(w)]), mal(ACHSE, (los(i, 12) - 0.5) * 1.1)));
     const t = klemme(flug * (1.3 + los(i, 13)) - 0.3 * los(i, 14));
-    return { ort: mal(raus, rand + t * (1.5 + 6 * los(i, 15))), gross: t > 0 ? (0.06 + 0.2 * los(i, 16) ** 2) * Math.min(1, t * 6) : 0 };
+    return { ort: mal(raus, rand + t * (1.5 + 6 * los(i, 15))), gross: t > 0 ? (0.1 + 0.34 * los(i, 16) ** 2) * Math.min(1, t * 6) : 0 };
   });
   return {
     erde, zweite, brocken, raketen, einschlaege,
