@@ -563,8 +563,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kaugummi: ortIn({ x: 57.4, z: 51.4 }),
   // Unter dem Ast mit dem Astloch, zwischen Mäher und Hecke, und vor dem Damm neben dem Fluss.
   harz: { x: 10.4, z: 77.2 }, dornen: { x: 28, z: 81 }, biber: { x: 18.8, z: 82.4 },
-  // Mit der Hand im Wasser, unter dem Filter.
-  algen: { x: FILTERKLAPPE.x, z: 60.9 },
+  // Vor der Scheibe neben der Wasserhaut, zwischen Planetentisch und Aquarium: Hinein passt es nicht, es zielt durchs Wasser auf den Filter.
+  algen: { x: 58.6, z: 55.8 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
