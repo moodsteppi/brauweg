@@ -475,9 +475,9 @@ void freieEcke() {
   float halb = abs(dot(a, oben)) + abs(dot(b, oben)) + abs(dot(c, oben));
   ort = vec2(dot(m, e1), dot(m, e2));
   vec2 weite = vec2(abs(dot(a, e1)) + abs(dot(b, e1)) + abs(dot(c, e1)), abs(dot(a, e2)) + abs(dot(b, e2)) + abs(dot(c, e2)));
-  // Worin die Kamera steckt, das ist ganz weg; Wände und Böden bleiben, dafür gibt es die Kästen oben.
+  // Worin die Kamera steckt, das ist ganz weg; Wände und Böden bleiben, dafür gibt es die Kästen oben. Ein einzelnes Blatt erst dicht davor: Im Gewölbe des Spinnentunnels ist sie jedem Ziegel nah.
   float daneben = max(max(abs(ort.x) - weite.x, abs(ort.y) - weite.y), abs(hoch) - halb);
-  if (aStueck.w > 0.5 || (max(weite.x, weite.y) < 1.2 && hoch + halb > uFreiOben.w)) vFreiStueck.w = max(vFreiStueck.w, 2.0 * (1.0 - smoothstep(0.02, 0.2, daneben)));
+  if (aStueck.w > 0.5 || (max(weite.x, weite.y) < 1.2 && hoch + halb > uFreiOben.w)) vFreiStueck.w = max(vFreiStueck.w, 2.0 * (1.0 - smoothstep(0.02, aStueck.w > 0.5 ? 0.2 : 0.08, daneben)));
   if (aStueck.w < 0.5) return;
   // Der Blick von der Kamera bis knapp vor die Figur, im Grundriss: Wie lange läuft er durch den Kasten um diesen Gegenstand?
   vec2 figur = vec2(dot(uFreiFigur.xyz, e1), dot(uFreiFigur.xyz, e2));
@@ -623,6 +623,8 @@ export class Freiblick {
       s.fragmentShader = mitFreiblick(s.fragmentShader, stueck);
       // Boden und Farbtropfen gehören nicht zum Alien: Sie werden nie durchscheinend und sparen sich die Rechnung.
       if (m.userData.bleibtFest) s.fragmentShader = s.fragmentShader.replace(DURCH_HAUT, '');
+      // Der Fisch, auf dem man reitet, ist immer im Weg und soll trotzdem ganz bleiben (modelle/aquarium/stoff.ts).
+      if (m.userData.reitfisch) s.fragmentShader = s.fragmentShader.replace('void freierBlick() {', 'void freierBlick() {\n  if (amReitfisch(vWasser)) return;');
       // Wasser ist selbst durchsichtig: Um einen Schwimmer herum fehlte es sonst.
       if (m.name === 'badwasser' || m.name === 'flusswasser' || m.name === 'aquariumwasser') s.fragmentShader = s.fragmentShader.replace('  if (uFreiFigur.w <= 0.0) return;\n', '  return;\n');
     };

@@ -15,7 +15,7 @@ const auf = (k: Bastler, x: number, z: number, dreh: number, bau: () => void, ti
 
 /** Sie steckt schräg im Kies, der Rand ist auf der Südseite so hoch, dass man darunter an die Kiste kommt. */
 function wrack(k: Bastler, fein: boolean): void {
-  const n = fein ? 26 : 14, g = WRACK.r, blech = papp('#a9c0d4', 1.5), rost = papp('#d98a4f', 1.1);
+  const n = fein ? 20 : 13, g = WRACK.r, blech = papp('#a9c0d4', 1.5), rost = papp('#d98a4f', 1.1);
   k.bei(lage(WRACK.x, 0.34, WRACK.z, 0.5, -0.1, 0.13), () => {
     k.drehkoerper([[0, -0.3], [g * 0.4, -0.28], [g * 0.82, 0.0], [g * 0.98, 0.14], [g, 0.2], [g * 0.96, 0.27], [g * 0.72, 0.43], [g * 0.5, 0.55], [g * 0.44, 0.57], [0, 0.57]], n, blech, 0.8);
     k.drehkoerper([[g * 1.0, 0.155], [g * 1.035, 0.2], [g * 1.0, 0.25]], n, rost, -1);
@@ -42,7 +42,7 @@ function gesicht(k: Bastler, g: number, stoff: Anstrich): void {
   k.zug([[-0.34 * g, -0.3 * g], [-0.16 * g, -0.38 * g], [0.16 * g, -0.38 * g], [0.34 * g, -0.3 * g]], '#3b4f5c', 4, 0.01);
 }
 function ruinen(k: Bastler, fein: boolean): void {
-  const stoff = papp('#e3d9c0', 1.3), alt = papp('#c9c6ae', 1.3), n = fein ? 11 : 7;
+  const stoff = papp('#e3d9c0', 1.3), alt = papp('#c9c6ae', 1.3), n = fein ? 9 : 7;
   const saeule = (hoch: number, bruch: boolean): void => {
     k.quader(0.62, 0.16, 0.62, stoff);
     k.bei(lage(0, 0.16, 0), () => k.drehkoerper([[0.27, 0], [0.22, 0.1], [0.2, hoch * 0.5], [0.185, hoch - 0.12], [0.23, hoch - 0.06], ...(bruch ? [[0.12, hoch + 0.12], [0, hoch - 0.05]] as P2[] : [[0.26, hoch], [0, hoch]] as P2[])], n, stoff, 0.9));
@@ -78,7 +78,7 @@ function truhe(k: Bastler, w: Zufall, fein: boolean): void {
     // Bis an den Rand voll; davor ist einiges herausgerollt.
     k.bei(lage(0, 0.42, 0), () => k.haut([[0.47, 0], [0.4, 0.09], [0.2, 0.14], [0.02, 0.15]].map(([q, y]): P3[] => Array.from({ length: 10 }, (_, i): P3 => { const a = -(i / 10) * 2 * Math.PI; return [Math.cos(a) * q!, y! + 0.02 * Math.sin(i * 3), Math.sin(a) * q! * 0.55]; })), papp('#ffcf4a', 1.1, GLIMMT), 0.9));
   }, 0.02);
-  for (let i = 0; i < (fein ? 16 : 7); i++) { const a = w() * 3.1 - 0.2, q = 0.5 + w() * 0.6, x = TRUHE.x + Math.cos(a) * q * 1.1, z = TRUHE.z + 0.25 + Math.sin(a) * q * 0.7; k.bei(lage(x, kieshoehe(x, z) + 0.03 + i * 0.001, z, w() * 6, (w() - 0.5) * 0.5, 0), () => k.drehkoerper([[0, 0], [0.065, 0], [0.065, 0.02], [0, 0.02]], 8, papp(i % 5 ? '#ffcf4a' : '#8ff2ea', 0.9, GLIMMT))); }
+  for (let i = 0; i < (fein ? 10 : 5); i++) { const a = w() * 3.1 - 0.2, q = 0.5 + w() * 0.6, x = TRUHE.x + Math.cos(a) * q * 1.1, z = TRUHE.z + 0.25 + Math.sin(a) * q * 0.7; k.bei(lage(x, kieshoehe(x, z) + 0.03 + i * 0.001, z, w() * 6, (w() - 0.5) * 0.5, 0), () => k.drehkoerper([[0, 0], [0.065, 0], [0.065, 0.02], [0, 0.02]], 8, papp(i % 5 ? '#ffcf4a' : '#8ff2ea', 0.9, GLIMMT))); }
 }
 
 /** Was in so einem Becken landet. */

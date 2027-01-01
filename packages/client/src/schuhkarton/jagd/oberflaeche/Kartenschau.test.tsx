@@ -51,7 +51,7 @@ describe('Die Karte zum Nachsehen', () => {
   });
   it('jede Sabotage, jeder Ausgang und jeder Tunnel hat einen eigenen Namen, jede Sabotage auch ihren eigenen Satz; einen Dachknopf gibt es nur einmal', () => {
     render(<Kartenschau onZu={() => undefined} />);
-    for (const [sorte, namen, saetze] of [['streich', 8, 8], ['ausgang', 13, 13], ['tunnel', 4, 1], ['dach', 1, 1]] as const) {
+    for (const [sorte, namen, saetze] of [['streich', 8, 8], ['ausgang', 14, 14], ['tunnel', 4, 1], ['dach', 1, 1]] as const) {
       const eintrag = (Object.keys(LEGENDE) as Eintrag[]).find((e) => (LEGENDE[e] as readonly string[]).includes(sorte))!, meine = (): SVGElement[] => zeichen().filter((z) => z.getAttribute('data-zeichen') === sorte);
       fireEvent.click(sorten().find((b) => b.textContent === t(`schuhkarton.karte.legende.${eintrag}`))!);
       const gelesen = meine().map((_, i) => { fireEvent.click(meine()[i]!); return [titel()!, satz()] as const; });

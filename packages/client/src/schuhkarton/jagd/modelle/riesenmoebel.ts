@@ -257,12 +257,12 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
 };
 
 /** Die Farbe der Platten; das Alien sieht sie durchscheinend (tischglas.ts). */
-export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl: '#7fa7b4', rueckenlehne: '#7fa7b4', tischtuch: '#c2604f', werkbank: '#b58a62', regalbrett: '#c39a6b', rutschbrett: '#dba63c', fensterbank: '#e2cfa4', fensterbrett: '#f0e6d2', futtertisch: '#6d5a48', bett: '#e3b558' } as const;
+export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl: '#7fa7b4', rueckenlehne: '#7fa7b4', tischtuch: '#c2604f', werkbank: '#b58a62', regalbrett: '#c39a6b', rutschbrett: '#dba63c', fensterbank: '#e2cfa4', fensterbrett: '#f0e6d2', futtertisch: '#6d5a48', planettisch: '#9c6544', bett: '#e3b558' } as const;
 
 /** Tischplatten, Stuhl und Tischtuch, wie die Menschen sie sehen. Dem Alien verdeckten sie, was darunter läuft: Es bekommt tischglas.ts. */
 export function hochplatten(h: Haus): void {
-  // Den Futtertisch samt allem darauf baut terrarien/einrichtung.ts.
-  for (const platte of HOCHPLATTEN.filter((p) => p.art !== 'futtertisch')) {
+  // Den Futtertisch samt allem darauf baut terrarien/einrichtung.ts, den Tisch vom Planeten planet/tisch.ts.
+  for (const platte of HOCHPLATTEN.filter((p) => p.art !== 'futtertisch' && p.art !== 'planettisch')) {
     const { k, oben, da: p } = platzFuer(h, platte), { b, t, dicke, y } = p, lack: Anstrich = { farbe: PLATTENFARBE.stuhl, muster: 'stift', linie: 1.4 };
     k.an(oben, () => k.bei(lage(p.x, y - dicke, p.z), () => k.stueck(() => {
       switch (p.art) {

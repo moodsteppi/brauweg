@@ -93,6 +93,7 @@ import { Wandkamera } from './wandkamera';
 import { istAmTerrarium } from './werkfeld/lage';
 import { ausDerStadt, ausStadtbild, imHohlraum } from './stadtblick';
 import { Steigblick } from './steigblick';
+import { Wasserkamera } from './wasserkamera';
 import { Werkbild } from './werkfeld/werkbild';
 import type { Werkfeld } from './werkfeld/werkfeld';
 import { alienNr, Zuschauerkamera, type Folgelage, type Folgeziel } from './zuschauerkamera';
@@ -340,6 +341,9 @@ export class Szene {
   private readonly luftkamera = new Luftkamera(this.sanft);
   private readonly wandkamera = new Wandkamera(this.sanft);
   private readonly rittkamera = new Rittkamera(this.sanft);
+  private readonly wasserkamera = new Wasserkamera(this.sanft);
+  /** Wie weit der Finger die Kamera bis zum letzten Bild gehoben hatte (`Menschkamera.hub`). */
+  private warHub = 0;
   /** So stand der Blick der gewohnten Kamera nach dem letzten Bild; was seither dazukam, hat ein Finger gewischt. `anWand`: Sie hing an einer Wand. */
   private warGier = 0;
   private anWand = false;
@@ -1000,6 +1004,7 @@ export class Szene {
     for (const w of this.dabei) this.stelleWelle(w, b, zeit);
     this.stelleFlitzer(b, zier);
     this.stelleTerrarium(b, zier);
+    this.figuren.fischsteil = vorrat.haus.aquarium.steil;
     this.figuren.kurbel = vorrat.haus.kurbel(dammbild(b.neu), dt);
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
@@ -1234,7 +1239,7 @@ export class Szene {
   private stelleAquarium(b: Ablaufbild, zeit: number): void {
     const { fuesse } = this.figuren;
     this.vorrat.haus.aquarium.stelle({
-      zeit, fische: b.bis.fische, leute: fuesse, hand: this.dabei.map((w) => w.ort).find((o) => o !== null) ?? null,
+      zeit, fische: b.bis.fische, meiner: b.eigen?.figur.taucht?.fisch ?? null, leute: fuesse, hand: this.dabei.map((w) => w.ort).find((o) => o !== null) ?? null,
       geritten: (f) => { const p = fuesse.find((e) => e.mensch === f.reiter); return p ? { x: p.x, y: p.y + TAUCHEN.mitte, z: p.z, winkel: p.winkel ?? 0, neigung: 0 } : null; },
     });
   }
@@ -1280,26 +1285,30 @@ export class Szene {
       const imBlatt = !inHand && !e.gefuehrt && e.figur.blatt !== null, um = this.lianenkamera.bild(dt, ort, imBlatt ? e.figur : null);
       const wischt = this.anWand ? kurz(this.kameraMensch.gier - this.warGier) : 0;
       // Wer fährt, reitet, schwimmt oder durch ein Rohr kommt, springt nicht von Brett zu Brett.
-      const unterwegs = inHand || e.gefuehrt || imBlatt || e.figur.fahrt !== null || e.figur.ritt !== null || e.figur.schwimmt !== null || e.figur.gang !== null;
+      const unterwegs = inHand || e.gefuehrt || imBlatt || e.figur.fahrt !== null || e.figur.ritt !== null || e.figur.schwimmt !== null || e.figur.taucht !== null || e.figur.gang !== null;
       if (b.frisch || unterwegs) this.steigblick.neu();
       const hinauf = unterwegs ? null : this.steigblick.ziel(dt, e, (nr) => b.neu.kaesten[nr]?.zustand === 'zu');
       const { x: sx, z: sz } = this.v.ablauf.richtung(), stick = Math.hypot(sx, sz);
       const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y), netz: !inHand && !e.gefuehrt && e.figur.netz ? { hin: e.figur.netz.hin, los: stick < 0.15 } : null }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e) ?? hinauf, !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
-      if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); }
+      if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); this.wasserkamera.neu(); }
       // Beim Fliegen schaut man dorthin, wohin es geht; so steht der Stick nach der Landung richtig.
       if (weg?.art === 'flug') this.kameraMensch.gier = e.winkel;
       // Von der Wand zurück bleibt sie auf seiner Seite: Aus der alten Richtung flöge sie mitten durch ihn hindurch.
       if (this.wandkamera.an && this.lage) this.kameraMensch.gier = this.lage.gier;
-      const wand = e.gefuehrt || inHand ? null : reitwand(e.figur), geritten = this.rittkamera.bild(dt, e, wand, this.naechsteHand(e), k, kamera.aspect, wischt);
+      // Im Aquarium hat sie ihren eigenen Platz. Der Stick richtet sich dort nach dem, was man sieht.
+      const taucht = e.gefuehrt || inHand ? null : e.figur.taucht, nass = this.wasserkamera.bild(dt, e, taucht !== null, taucht?.fisch != null, this.kameraMensch.gier, k, kamera.aspect, this.kameraMensch.hub - this.warHub);
+      this.kameraMensch.vorbei = nass.dreht;
+      this.warHub = this.kameraMensch.hub;
+      const wand = e.gefuehrt || inHand ? null : reitwand(e.figur), geritten = this.rittkamera.bild(dt, e, wand, this.naechsteHand(e), nass.lage, kamera.aspect, wischt);
       if (wand) this.kameraMensch.gier = Math.atan2(-wand.x, -wand.z);
       // Lässt sie los, geht es von der Wand fort in den Raum: Dorthin schaut man dann, und dorthin zeigt der Stick.
       else if (this.anWand && e.figur.ritt?.lage === 'segelt') this.kameraMensch.gier = e.figur.winkel;
       this.anWand = wand !== null;
       this.warGier = this.kameraMensch.gier;
       const sonst = this.wandkamera.bild(dt, e.gefuehrt || inHand ? null : wandlageVon(e.figur), this.luftkamera.bild(dt, weg, e, geritten, this.lage, kamera.aspect), this.lage, kamera.aspect, b.neu.dinge), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect) ?? this.kurbelblick.bild(b.frisch ? 1 : dt, kurbelaufgabe(b.neu) !== null, k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
-      this.eigeneZeigen = film !== null || this.luftkamera.an || this.wandkamera.an || this.rittkamera.an || (k.figurZeigen && !this.nahblick.nah);
+      this.eigeneZeigen = film !== null || this.luftkamera.an || this.wandkamera.an || this.rittkamera.an || this.wasserkamera.an || (k.figurZeigen && !this.nahblick.nah);
       this.filmziel = film?.ziel ?? null;
       l = film?.lage ?? nah ?? sonst;
     } else if (this.schautZu(b)) {

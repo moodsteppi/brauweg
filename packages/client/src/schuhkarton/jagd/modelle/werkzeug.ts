@@ -1,5 +1,5 @@
 /**
- * Die zwölf Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
+ * Die dreizehn Werkzeuge, mit denen ein Ausgang aufgeht. Jedes ist flach gebaut, etwa 1,3 m lang und nur an seinem Umriss zu erkennen: So
  * liest man es auf dem Boden, auf der Tafel am Ausgang und von oben gleich gut.
  *
  * Was herumliegt, dreht sich schräg über einem Ring in der Farbe seines Ausgangs (`dinge.ts` zeichnet es mit); wo es liegt, sagt die Sicht.
@@ -7,6 +7,7 @@
 import type { WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
+import { kieselform } from './aquarium/werkzeug';
 import { kreis } from './formen';
 import { kurbelflach, nussform, zellenform } from './wildgarten/werkzeuge';
 
@@ -67,8 +68,7 @@ const FORM: Record<WerkzeugArt, (k: Bastler) => void> = {
     scheibe(k, kreis(0.13, 9).map(([x, y]): P2 => [x + 0.44, y]), 0.34, stiel);
   },
   nuss: nussform, laserzelle: zellenform, kurbel: kurbelflach,
-  // Platzhalter für den Kiesel.
-  kiesel: nussform,
+  kiesel: kieselform,
 };
 export const werkzeugform = (k: Bastler, art: WerkzeugArt): void => FORM[art](k);
 

@@ -14,15 +14,15 @@
  */
 import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche, RAUMSCHIFF, RUTSCHBAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { aufsGelaende, AUSSENWAND, GARAGE, GARAGENTIEFE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { GRUEN, gruenBei, type Gruen } from '@brauweg/schuhkarton-kern/jagd/gruen';
+import { aufsGelaende, AUSSENWAND, GARAGE, GARAGENTIEFE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { gruenBei } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { DingStand, Durchgang, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { imBaum, WILDGARTEN, WILDHECKE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { ALIEN, FLITZER, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { bodenhoehe, insBild, tiefe } from './ebene';
-import { KAEMPFER } from './modelle/gangbogen';
+import { engeBei, gangplatz, unterDecke, type Enge } from './gangkamera';
 import { freierArm, GANGDECKE } from './kameraarm';
 import { augenhoehe, hierHaelt, nimmtStadt, sacht, STADTKAMERA, zurOeffnung } from './stadtblick';
 import { KARTONSCHNITT } from './modelle/karton';
@@ -147,38 +147,21 @@ const IRRGANG = { abstand: 5, hochkant: 6.2, neigung: 0.98, wischen: [-0.5, 0.35
  */
 const GEDUCKT = { neigung: 0.03, wischen: [-0.3, 0.05], rand: 0.5, rate: 6 } as const;
 /**
- * Im Heckengang (gruen.ts im Kern) steht sie flach und dicht hinter dem Kopf, sonst steckte sie im Laub: Es ist kaum höher als er. `nah`: so nah darf sie dort, wenn jemand zur
- * Seite schaut. `offener`: so viel Grad mehr sieht man, damit links, rechts und oben Laub im Bild ist. `rand`: So weit vor dem Eingang fängt sie an, und so weit dahinter
- * hört sie auf. `laengs`: So straff dreht sich der Blick in den Gang. `sanft`: Wer weniger Bewegung will, dem kommt sie früher und langsamer nach.
+ * Im Heckengang und im Spinnentunnel steht sie flach und dicht hinter dem Kopf, sonst steckte sie im Laub oder in den Ziegeln: Beide sind kaum höher als er. Wo genau, sagt
+ * gangkamera.ts. `nah`: so nah darf sie dort. `offener`: so viel Grad mehr sieht man, damit links, rechts und oben etwas vom Gang im Bild ist. `rand`: So weit vor dem Ende fängt
+ * sie damit an, und so weit dahinter hört sie auf. `rate`: so straff folgt sie dem. `laengs`: So straff dreht sich der Blick in den Gang. `auge`, `hoechstens`: so hoch über seinen
+ * Füßen und über dem Boden schaut sie hin, auch wenn er springt. `sanft`: Wer weniger Bewegung will, dem kommt sie früher und langsamer nach.
  */
-const HECKENGANG = { abstand: 1.2, neigung: 0.11, wischen: [-0.22, 0.06], auge: 1.22, nah: 0.5, offener: 12, rand: 0.9, rate: 5.5, laengs: 2.4, sanft: { rand: 2.6, rate: 2.2, laengs: 0.8 } } as const;
+const HECKENGANG = { abstand: 1.2, neigung: 0.11, wischen: [-0.22, 0.06], auge: 1.22, hoechstens: 1.36, nah: 0.5, offener: 12, rand: 2, rate: 14, laengs: 2.4, sanft: { rand: 4.8, rate: 4, laengs: 0.8 } } as const;
 /**
  * Im Lasernetz steht sie weiter weg, höher und schaut ein wenig hinab, damit man über die Hocke hinweg die nächste Lücke sieht. `dreht`: So straff schaut sie in die Richtung, in die es geht.
  * Kehrt er um, kommt sie erst herum, wenn der Stick losgelassen ist: Vorher hieße er mit dem neuen Bild das Gegenteil, und er liefe hin und her.
  */
 const LASERNETZ = { abstand: 2.3, auge: 1.1, neigung: 0.09, rate: 4, dreht: 4.2 } as const;
-type Gang = Pick<Gruen, 'x' | 'z' | 'b' | 't'>;
-/** Und der Spinnentunnel zwischen Bad und Terrarienraum, der so eng ist wie sie. */
-const SPINNENTUNNEL: Gang = { x: (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2, b: VERBINDUNG.x1 - VERBINDUNG.x0, t: VERBINDUNG.z1 - VERBINDUNG.z0 };
-/** So weit bleibt sie von seinem Gewölbe weg. Näher daran ragte eine Ecke des Bildes hindurch, und man sähe hinter die Ziegel. */
-const BOGENLUFT = 0.3;
-/** Ein halber Kreis über `KAEMPFER`, um `BOGENLUFT` kleiner als der aus Ziegeln: 1 am Rand, darunter drinnen. */
-const imBogen = (quer: number, hoch: number, halb: number): number => Math.hypot(quer / (halb - BOGENLUFT), Math.max(0, hoch - KAEMPFER) / (VERBINDUNG.hoch - KAEMPFER - BOGENLUFT));
-/** Dieselbe Stelle, im Spinnentunnel aber nicht in einer seiner runden Ecken: Der Kern kennt ihn nur eckig. `ort` ist in Bildhöhen. */
-export function unterBogen(ort: Punkt3): Punkt3 {
-  const { x, z } = SPINNENTUNNEL, halb = SPINNENTUNNEL.t / 2, quer = ort.z - z, hoch = ort.y;
-  if (hoch < 0 || hoch > VERBINDUNG.hoch || Math.abs(ort.x - x) > SPINNENTUNNEL.b / 2 + 0.5 || quer > halb || ort.z < HEIZRAUM.z1 - 0.5) return ort;
-  const luke = ort.x - (TUNNELLUKE.von + TUNNELLUKE.bis) / 2, weit = (TUNNELLUKE.bis - TUNNELLUKE.von) / 2, durch = quer < 0 && Math.abs(luke) < weit, drin = imBogen(quer, hoch, halb), quert = durch ? imBogen(luke, hoch, weit) : Infinity;
-  if (Math.min(drin, quert) <= 1 || (quer < -halb && !durch)) return ort;
-  // Wo sich beide kreuzen, reicht es, unter einem davon zu sein. Davor und dahinter fängt es sanft an, sonst ruckte sie in der Öffnung.
-  const inLuke = quert < drin, ganz = klemme((inLuke ? ort.z - HEIZRAUM.z1 + 0.5 : SPINNENTUNNEL.b / 2 + 0.5 - Math.abs(ort.x - x)) / 0.5, 0, 1), m = 1 + (1 / Math.min(drin, quert) - 1) * ganz;
-  return { x: inLuke ? ort.x + luke * (m - 1) : ort.x, y: hoch > KAEMPFER ? ort.y - (hoch - KAEMPFER) * (1 - m) : ort.y, z: inLuke ? ort.z : z + quer * m };
-}
-const HECKENGAENGE: readonly Gang[] = [...GRUEN.filter((g) => g.art === 'heckengang'), SPINNENTUNNEL];
+/** So straff folgt sie dort dem Finger, und so schnell kommt sie auf die andere Seite von ihm. */
+const GANGRATE = 13;
 /** In hohem Gras und im Busch: So viel vom Abstand bleibt. */
 const IM_GRUENEN = { abstand: 0.82, rate: 3 } as const;
-/** Der Heckengang oder Spinnentunnel, in dem er steckt oder vor dem er gerade steht. `p` ist in Bildhöhen. */
-export const heckengangBei = (p: Punkt3, rand: number): Gang | null => (p.y + tiefe(p) < 0 || p.y + tiefe(p) > 1 ? null : HECKENGAENGE.find((g) => { const laengs = g.b > g.t; return Math.abs(p.x - g.x) < g.b / 2 + (laengs ? rand : 0) && Math.abs(p.z - g.z) < g.t / 2 + (laengs ? 0 : rand); }) ?? null);
 const OEFFNUNG = 60;
 /** So breit (Grad) soll das Bild mindestens sein, und so weit darf es dafür senkrecht aufgehen. */
 const MINDESTBREITE = 46, OEFFNUNG_HOECHSTENS = 80;
@@ -194,7 +177,7 @@ export const hochkant = (seiten: number): number => klemme((1.25 - seiten) / 0.6
 export const menschOeffnung = (seiten: number): number => klemme((2 * Math.atan(Math.tan((MINDESTBREITE * GRAD) / 2) / seiten)) / GRAD, OEFFNUNG, OEFFNUNG_HOECHSTENS);
 
 export class Menschkamera {
-  /** Wohin der Spieler schaut; danach richtet sich auch der Stick. */
+  /** Wohin der Spieler schaut. Der Stick richtet sich nach `blickgier`. */
   gier = 0;
   /** So viel vom Bild ist links frei, 0 bis 1: Quer liegt beim Knacken rechts die Karte, und die Figur stünde genau dahinter. */
   platz = 1;
@@ -221,7 +204,8 @@ export class Menschkamera {
     this.ziel = null;
     this.davor = null;
     this.hockt = this.hinter = 0;
-    this.unterm = this.neben = null;
+    this.unterm = this.neben = this.enge = this.gangarm = null;
+    this.heckt = this.gangseite = this.gangdreh = this.vorbei = 0;
     if (gier !== undefined) this.gier = gier;
   }
 
@@ -231,6 +215,7 @@ export class Menschkamera {
     this.gier = kurz(this.gier + this.zug + this.lehnt - dx * JE_PX);
     this.zug = this.lehnt = 0;
     this.gewischt = klemme(this.gewischt + dy * JE_PX, WISCHEN_VON, WISCHEN_BIS);
+    this.hub += dy * JE_PX;
     this.ruhe = 0;
   }
 
@@ -250,6 +235,17 @@ export class Menschkamera {
   /** Wie weit sie schon im Heckengang steckt, und wie weit in Gras oder Busch, 0 bis 1. */
   private heckt = 0;
   private gruent = 0;
+  /** In welchem Gang, wo sie darin von seinen Augen aus steht und auf welcher Seite von ihm. */
+  private enge: Enge | null = null;
+  private gangarm: Punkt3 | null = null;
+  private gangseite: -1 | 0 | 1 = 0;
+  private gangdreh = 0;
+  /** Wohin das Bild schaut. Im Gang ist das nicht ganz, wohin der Spieler dreht: Quer ist dort kein Platz. Danach richtet sich der Stick, sonst liefe er schräg zum Bild. */
+  get blickgier(): number { return kurz(this.gier + this.gangdreh + this.vorbei); }
+  /** Um so viel schaut eine andere Kamera, die gerade gilt, daran vorbei (wasserkamera.ts). */
+  vorbei = 0;
+  /** So weit hat der Finger sie seit Beginn steiler gestellt, ohne Anschlag. Die Kamera unter Wasser hat ihre eigenen Grenzen und fragt nur, was dazukam. */
+  hub = 0;
   /** Und wie weit im Lasernetz. */
   private spinnt = 0;
   /** Wie weit sie schon steht, wie sie in Tropfstadt soll, 0 bis 1; wo sie dort zuletzt war, solange dessen Wände für sie gelten; und wo sie war, gemessen von der Figur. */
@@ -315,14 +311,16 @@ export class Menschkamera {
     // Unter der Kellerluke bleibt sie über den Dielen, der Boden davor löst sich auf. Im Tunnel gibt es darüber nichts mehr.
     this.tief = this.blick ? naehere(this.tief, unten ? 1 : 0, 9, dt) : unten ? 1 : 0;
     this.irrt = this.blick ? naehere(this.irrt, irrt ? 1 : 0, IRRGANG.rate, dt) : irrt ? 1 : 0;
-    const { rand, rate, laengs } = this.sanft ? HECKENGANG.sanft : HECKENGANG, hecke = heckengangBei(f, rand), gruen = hecke === null && gruenBei(f) !== null;
-    this.heckt = this.blick ? naehere(this.heckt, hecke ? 1 : 0, rate, dt) : hecke ? 1 : 0;
+    const { rand, rate, laengs } = this.sanft ? HECKENGANG.sanft : HECKENGANG, gang = engeBei({ x: f.x, y: f.y + tiefe(f), z: f.z }, rand, this.enge), hecke = gang?.enge ?? null, gruen = hecke === null && gruenBei(f) !== null;
+    this.heckt = this.blick ? naehere(this.heckt, gang?.drin ?? 0, rate, dt) : gang?.drin ?? 0;
+    if (this.heckt < 1e-3) { this.heckt = 0; this.gangarm = null; this.gangseite = 0; }
+    this.enge = hecke ?? (this.heckt > 0 ? this.enge : null);
     this.gruent = this.blick ? naehere(this.gruent, gruen ? 1 : 0, IM_GRUENEN.rate, dt) : gruen ? 1 : 0;
     this.spinnt = this.blick ? naehere(this.spinnt, f.netz ? 1 : 0, LASERNETZ.rate, dt) : f.netz ? 1 : 0;
     if (f.netz) { const q = kurz((f.netz.hin * Math.PI) / 2 - this.gier); if (f.netz.los || Math.abs(q) < 1.6) this.gier = kurz(this.gier + q * (1 - Math.exp(-LASERNETZ.dreht * dt)) * frei); }
     const imNetz = (sonst: number, darin: number): number => sonst + (darin - sonst) * this.spinnt;
     // Der Blick in den Gang hinein, zu dem Ende, das ohnehin vorn liegt. Wer selbst dreht, hat auch hier Vorrang.
-    if (hecke && f.tempo > 0.5) { const quer = kurz((hecke.b > hecke.t ? Math.PI / 2 : 0) - this.gier); this.gier = kurz(this.gier + (Math.sin(2 * quer) / 2) * laengs * this.heckt * frei * dt); }
+    if (hecke && f.tempo > 0.5) { const quer = kurz((hecke.achse === 'x' ? Math.PI / 2 : 0) - this.gier); this.gier = kurz(this.gier + (Math.sin(2 * quer) / 2) * laengs * this.heckt * frei * dt); }
     // Dasselbe vor der Öffnung nach Tropfstadt, hinein wie heraus: So geht der Blick hindurch und nicht auf die Fliesen daneben.
     const loch = f.tempo > 0.5 && !unten ? zurOeffnung(f) : 0;
     if (loch > 0) this.gier = kurz(this.gier + (Math.sin(2 * kurz(-this.gier)) / 2) * STADTKAMERA.laengs * loch * klemme(Math.abs(Math.cos(f.winkel)) * 2 - 1, 0, 1) * frei * dt);
@@ -331,6 +329,7 @@ export class Menschkamera {
     this.hockt = this.hinter * this.hinter * (3 - 2 * this.hinter);
     const soll = { x: f.x, y: unten ? f.y + TUNNEL.auge : (f.stadt ? f.y : Math.max(f.y, bodenhoehe(f))) + AUGE + (imNetz(HECKENGANG.auge, LASERNETZ.auge) - AUGE) * this.heckt, z: f.z }, b = this.blick;
     if (f.stadt) soll.y = augenhoehe(f, soll.y);
+    soll.y += (Math.min(soll.y, bodenhoehe(f) + HECKENGANG.hoechstens) - soll.y) * this.heckt;
     if (!b || Math.hypot(soll.x - b.x, soll.y - b.y, soll.z - b.z) > 4) this.blick = soll; else {
       b.x = naehere(b.x, soll.x, 18, dt);
       b.z = naehere(b.z, soll.z, 18, dt);
@@ -359,7 +358,20 @@ export class Menschkamera {
     let neigung = steil(this.arm), ort = bei(this.arm, neigung), wohin = gier;
     // In Tropfstadt hält sie, was dort steht. Rückt es sie zur Seite, schaut sie um so viel anders, dass die Figur an ihrer Stelle im Bild bleibt.
     const winkelZu = (p: Punkt3): readonly [number, number] => [Math.atan2(auge.x - p.x, auge.z - p.z), Math.atan2(p.y - auge.y, Math.hypot(p.x - auge.x, p.z - auge.z))];
-    if (this.heckt > 0) { const war = winkelZu(ort); ort = unterBogen(ort); const ist = winkelZu(ort); wohin = kurz(gier + kurz(ist[0] - war[0])); neigung += ist[1] - war[1]; }
+    this.gangdreh = 0;
+    if (this.heckt > 0 && this.enge) {
+      const war = winkelZu(ort), h = this.heckt, flach = imNetz(HECKENGANG.neigung, LASERNETZ.neigung) + klemme(this.gewischt, ...HECKENGANG.wischen);
+      const p = gangplatz(this.enge, auge, { x: -Math.sin(gier), z: -Math.cos(gier) }, flach, imNetz(HECKENGANG.abstand, LASERNETZ.abstand), this.gangseite), a = this.gangarm;
+      this.gangseite = p.seite;
+      this.gangarm = a && b ? { x: naehere(a.x, p.x, GANGRATE, dt), y: naehere(a.y, p.y, GANGRATE, dt), z: naehere(a.z, p.z, GANGRATE, dt) } : { x: p.x, y: p.y, z: p.z };
+      const g = this.gangarm, misch = (o: Punkt3, n: Punkt3, t: number): Punkt3 => ({ x: o.x + (n.x - o.x) * t, y: o.y + (n.y - o.y) * t, z: o.z + (n.z - o.z) * t });
+      ort = misch(ort, { x: auge.x + g.x, y: Math.max(bodenhoehe(auge) + LUFT, auge.y + g.y), z: auge.z + g.z }, h);
+      ort = misch(ort, unterDecke(this.enge, ort), h);
+      // Am Ende des Gangs steht neben der Öffnung die Wand vom Zimmer: Davor hält sie in jedem Fall. Ist er schon weiter, gilt es nicht mehr, sonst zuckte sie am nächsten Zaun.
+      ort = misch(ort, misch(auge, ort, freierArm(gehoben(auge), gehoben(ort))), Math.min(h, gang?.drin ?? 0));
+      const ist = winkelZu(ort);
+      this.gangdreh = kurz(ist[0] - war[0]); wohin = kurz(gier + this.gangdreh); neigung += ist[1] - war[1];
+    }
     if (imStadt || this.unterm || this.hockt > 0 || this.holtNach) {
       const war = ort;
       if (imStadt) ort = hierHaelt(ort, auge);

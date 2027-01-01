@@ -22,24 +22,24 @@ export function baumkoralle(k: Bastler, x: number, y: number, z: number, hoch: n
 }
 /** Ein Teller auf einem Stiel, mit welligem Rand. */
 function tisch(k: Bastler, x: number, y: number, z: number, r: number, hoch: number, farbe: string, hell: string, fein: boolean): void {
-  const n = fein ? 14 : 9;
+  const n = fein ? 11 : 8;
   k.bei(lage(x, y, z, x * 2, 0.08, 0.06), () => {
     k.drehkoerper([[r * 0.3, -0.04], [r * 0.14, hoch * 0.4], [r * 0.3, hoch * 0.8]], fein ? 8 : 6, papp(farbe, 1.1));
     const ring = (g: number, h: number): P3[] => kreis(1, n).map(([a, b], i): P3 => [a * r * g * (1 + 0.07 * Math.sin(i * 2.5)), h + 0.035 * Math.sin(i * 1.9) * g, -b * r * g]);
     k.haut([ring(0.25, hoch * 0.78), ring(0.95, hoch * 0.9), ring(1, hoch), ring(0.8, hoch * 0.985), ring(0.03, hoch * 0.93)], papp(farbe, 1.3, GLIMMT), 0.5);
-    for (let i = 0; i < (fein ? 7 : 0); i++) { const a = i * 2.4, q = r * 0.68 * Math.sqrt((i + 0.5) / 7); k.bei(lage(Math.cos(a) * q, hoch * 0.955, Math.sin(a) * q), () => k.kugel(0.045, 5, papp(hell, 0, LEUCHTET), 0.03)); }
+    for (let i = 0; i < (fein ? 4 : 0); i++) { const a = i * 2.4, q = r * 0.68 * Math.sqrt((i + 0.5) / 4); k.bei(lage(Math.cos(a) * q, hoch * 0.955, Math.sin(a) * q), () => k.kugel(0.045, 5, papp(hell, 0, LEUCHTET), 0.03)); }
   });
 }
 /** Eine runde Koralle mit Furchen wie ein Hirn. */
 function hirn(k: Bastler, x: number, y: number, z: number, r: number, farbe: string, tief: string, fein: boolean): void {
   k.bei(lage(x, y + r * 0.35, z, x), () => {
-    k.kugel(r, fein ? 11 : 7, papp(farbe, 1.3, GLIMMT), r * 0.8);
-    if (fein) for (let j = 0; j < 4; j++) for (let i = 0; i < 9; i++) { const p = (t: number): P3 => { const a = t * 2.1 + j, b = 0.2 + j * 0.3 + 0.1 * Math.sin(t * 5 + j), g = r * 1.02; return [Math.cos(a) * Math.cos(b) * g, Math.sin(b) * g * 0.8, Math.sin(a) * Math.cos(b) * g]; }; k.linie(p((i / 9) * 3), p(((i + 1) / 9) * 3), 1.3, tief); }
+    k.kugel(r, fein ? 9 : 7, papp(farbe, 1.3, GLIMMT), r * 0.8);
+    if (fein) for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) { const p = (t: number): P3 => { const a = t * 2.1 + j, b = 0.2 + j * 0.3 + 0.1 * Math.sin(t * 5 + j), g = r * 1.02; return [Math.cos(a) * Math.cos(b) * g, Math.sin(b) * g * 0.8, Math.sin(a) * Math.cos(b) * g]; }; k.linie(p((i / 6) * 3), p(((i + 1) / 6) * 3), 1.3, tief); }
   });
 }
 /** Ein Bündel offener Röhren. */
 function roehren(k: Bastler, x: number, y: number, z: number, g: number, farben: readonly string[], fein: boolean): void {
-  for (const [i, [u, v, h, r]] of ([[0, 0, 0.9, 0.13], [0.24, 0.06, 0.62, 0.11], [-0.21, 0.11, 0.7, 0.115], [0.07, -0.2, 0.45, 0.09], [-0.15, -0.15, 0.32, 0.08]] as const).entries()) if (fein || i < 3) k.bei(lage(x + u * g, y - 0.04, z + v * g, 0, v * 0.9, -u * 0.9), () => k.drehkoerper([[r * 0.7 * g, 0], [r * g, h * 0.7 * g], [r * 1.25 * g, h * g], [r * 0.95 * g, h * g], [r * 0.6 * g, h * 0.7 * g], [0, h * 0.66 * g]], fein ? 9 : 6, papp(farben[i % farben.length]!, 1.1, GLIMMT)));
+  for (const [i, [u, v, h, r]] of ([[0, 0, 0.9, 0.13], [0.24, 0.06, 0.62, 0.11], [-0.21, 0.11, 0.7, 0.115], [0.07, -0.2, 0.45, 0.09], [-0.15, -0.15, 0.32, 0.08]] as const).entries()) if (fein || i < 3) k.bei(lage(x + u * g, y - 0.04, z + v * g, 0, v * 0.9, -u * 0.9), () => k.drehkoerper([[r * 0.7 * g, 0], [r * g, h * 0.7 * g], [r * 1.25 * g, h * g], [r * 0.95 * g, h * g], [r * 0.6 * g, h * 0.7 * g], [0, h * 0.66 * g]], fein ? 7 : 5, papp(farben[i % farben.length]!, 1.1, GLIMMT)));
 }
 /** Ein Fächer: Adern aus Strichen auf einem dünnen Blatt, das quer zur Strömung steht. */
 function faecher(k: Bastler, x: number, y: number, z: number, r: number, dreh: number, farbe: string, ader: string, fein: boolean): void {
@@ -73,7 +73,7 @@ export function baueKorallen(k: Bastler, w: Zufall, fein: boolean): void {
   // In der Höhle: Kristalle und Pilzchen geben das einzige Licht, und an der Rückwand hat jemand gemalt.
   k.stueck(() => {
     kristalle(k, 47.85, 0, 60.75, 0.85, '#58d6e6', '#c8fbff', 0.4, fein ? 5 : 3); kristalle(k, 50.7, 0, 60.55, 0.5, '#f08fe0', '#ffd6fa', 1.9, 3); kristalle(k, 50.2, 0, 63.45, 0.6, '#8dffb0', '#e0ffe8', 2.6, 3);
-    for (let i = 0; i < (fein ? 12 : 5); i++) { const x = 47.8 + w() * 3, s = i % 2, z = s ? 60.55 + w() * 0.15 : 63.45 + w() * 0.12, h = 0.14 + w() * 0.2; k.bei(lage(x, -0.02, z, 0, (w() - 0.5) * 0.4), () => { k.drehkoerper([[0.022, 0], [0.018, h]], 5, papp('#f6ead2', 0, GLIMMT)); k.bei(lage(0, h, 0), () => k.drehkoerper([[0.09, -0.01], [0.075, 0.05], [0, 0.085]], 7, papp(['#ffd76a', '#9bffe0', '#ffa0e0'][i % 3]!, 0.9, LEUCHTET))); }); }
+    for (let i = 0; i < (fein ? 8 : 4); i++) { const x = 47.8 + w() * 3, s = i % 2, z = s ? 60.55 + w() * 0.15 : 63.45 + w() * 0.12, h = 0.14 + w() * 0.2; k.bei(lage(x, -0.02, z, 0, (w() - 0.5) * 0.4), () => { k.drehkoerper([[0.022, 0], [0.018, h]], 5, papp('#f6ead2', 0, GLIMMT)); k.bei(lage(0, h, 0), () => k.drehkoerper([[0.09, -0.01], [0.075, 0.05], [0, 0.085]], 7, papp(['#ffd76a', '#9bffe0', '#ffa0e0'][i % 3]!, 0.9, LEUCHTET))); }); }
     k.bei(lage(H.x0 + 0.27, 0.95, 62.05, R), () => hoehlenbild(k));
   });
 }

@@ -68,6 +68,9 @@ export default {
   'schuhkarton.jagd.tat.reiten': 'Ride',
   'schuhkarton.jagd.tat.absitzen': 'Get off',
   'schuhkarton.jagd.tat.segeln': 'Glide',
+  'schuhkarton.jagd.tat.auftauchen': 'Go up',
+  'schuhkarton.jagd.tat.festhalten': 'Grab on',
+  'schuhkarton.jagd.tat.abstossen': 'Let go',
 
   // What opens an exit, and which one (“That opens …”)
   'schuhkarton.jagd.werkzeug.schraubenzieher': 'Screwdriver',

@@ -128,8 +128,9 @@ function mund(h: Haus): void {
     const stein = (umriss: readonly P2[], i: number): void => { const f = papp(farben[i % farben.length]!, 1); k.bei(lage(0, 0, 0.13), () => k.platte(umriss, 0.125, f, f, f)); };
     for (const s of [-1, 1] as const) for (const [i, [u, o]] of ([[0.002, 0.3], [0.3, 0.6], [0.6, KAEMPFER]] as const).entries()) k.an(fest, () => stein(s < 0 ? [[-halb - dick, u + luft], [-halb, u + luft], [-halb, o - luft], [-halb - dick, o - luft]] : [[halb, u + luft], [halb + dick, u + luft], [halb + dick, o - luft], [halb, o - luft]], i + (s < 0 ? 0 : 2)));
     k.an(hohe, () => {
-      const n = 9, r = (w: number, g: number): P2 => [(halb + g) * Math.cos(w), KAEMPFER + (V.hoch - KAEMPFER + g) * Math.sin(w)];
-      for (let i = 0; i < n; i++) { const w0 = (i / n) * Math.PI + 0.01, w1 = ((i + 1) / n) * Math.PI - 0.01, m = (w0 + w1) / 2, aussen = i === 4 ? dick + 0.09 : dick; stein([r(w0, 0), r(w0, aussen), r(m, aussen), r(w1, aussen), r(w1, 0), r(m, 0)], i + 1); }
+      // Die Steine ragen ein wenig in die Öffnung: Sie sind anders geteilt als das Gewölbe dahinter, und bündig blieben zwischen beiden helle Spalte.
+      const innen = -0.03, n = 9, r = (w: number, g: number): P2 => [(halb + g) * Math.cos(w), KAEMPFER + (V.hoch - KAEMPFER + g) * Math.sin(w)];
+      for (let i = 0; i < n; i++) { const w0 = (i / n) * Math.PI + 0.01, w1 = ((i + 1) / n) * Math.PI - 0.01, m = (w0 + w1) / 2, aussen = i === 4 ? dick + 0.09 : dick; stein([r(w0, innen), r(w0, aussen), r(m, aussen), r(w1, aussen), r(w1, innen), r(m, innen)], i + 1); }
     });
   };
   // Im Bad noch aus dessen bunten Steinen, im Heizraum aus Ziegeln.

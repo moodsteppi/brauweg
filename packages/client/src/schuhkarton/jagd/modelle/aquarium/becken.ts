@@ -16,10 +16,11 @@ const NORDPFOSTEN = [B.x0 + 0.14, 54.4, B.x1 - 0.14] as const, WESTPFOSTEN = [60
 
 /** `unten` steht immer, `oben` klappt mit den Wänden weg. */
 export function baueRahmen(k: Bastler, unten: Bone, oben: Bone, fein: boolean): void {
-  const je = (x: number, z: number): void => { k.an(unten, () => k.bei(lage(x, 0, z), () => k.quader(0.28, SCHNITT, 0.28, ALU))); k.an(oben, () => k.bei(lage(x, SCHNITT, z), () => k.quader(0.28, B.hoehe - SCHNITT - 0.02, 0.28, ALU))); };
+  // Jedes Teil steht für sich (`stueck`): Ist es vor der Figur im Weg, weicht es wie jeder andere Gegenstand (freiblick.ts).
+  const je = (x: number, z: number): void => { k.an(unten, () => k.stueck(() => k.bei(lage(x, 0, z), () => k.quader(0.28, SCHNITT, 0.28, ALU)))); k.an(oben, () => k.stueck(() => k.bei(lage(x, SCHNITT, z), () => k.quader(0.28, B.hoehe - SCHNITT - 0.02, 0.28, ALU)))); };
   for (const x of NORDPFOSTEN) je(x, B.z0 + 0.14);
   for (const z of WESTPFOSTEN) je(B.x0 + 0.14, z);
-  const nord = (x0: number, x1: number, y: number, h: number, a = ALUHELL): void => k.bei(lage((x0 + x1) / 2, y, B.z0 + G / 2), () => k.quader(x1 - x0, h, G - 0.02, a)), west = (y: number, h: number): void => k.bei(lage(B.x0 + G / 2, y, (B.z0 + B.z1) / 2), () => k.quader(G - 0.02, h, B.z1 - B.z0 - 0.3, ALUHELL));
+  const nord = (x0: number, x1: number, y: number, h: number, a = ALUHELL): void => k.stueck(() => k.bei(lage((x0 + x1) / 2, y, B.z0 + G / 2), () => k.quader(x1 - x0, h, G - 0.02, a))), west = (y: number, h: number): void => k.stueck(() => k.bei(lage(B.x0 + G / 2, y, (B.z0 + B.z1) / 2), () => k.quader(G - 0.02, h, B.z1 - B.z0 - 0.3, ALUHELL)));
   const u = WASSERHAUT.unten, o = WASSERHAUT.oben;
   // Der Sockel lässt die untere Wasserhaut frei: Dort tritt man ebenerdig hinein.
   k.an(unten, () => { nord(B.x0 + 0.28, 54.26, 0, 0.3); nord(54.54, u.x0 - 0.16, 0, 0.3); nord(u.x1 + 0.16, B.x1 - 0.28, 0, 0.3); west(0, 0.3); });
