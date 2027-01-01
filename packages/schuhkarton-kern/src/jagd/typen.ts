@@ -22,8 +22,8 @@ export interface Punkt3 { x: number; y: number; z: number }
 /** Achsenparalleles Rechteck. x und z sind die MITTE, b die Breite (x), t die Tiefe (z). */
 export interface Rechteck { x: number; z: number; b: number; t: number }
 
-/** Die vier Zimmer des Alien, seine Garage, sein Bad und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
-export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'wildgarten';
+/** Die vier Zimmer des Alien, seine Garage, sein Bad, der Heizraum daneben und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
+export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'heizraum' | 'wildgarten';
 
 /** Ein fester Körper mit einer Oberseite, auf der man stehen kann: Boden, Wand, Möbel. Von der Seite und von unten hält er auf. */
 export interface Flaeche extends Rechteck {
@@ -666,7 +666,7 @@ export interface Alien {
 /** Womit das Alien einen offenen Ausgang wieder zumacht, je Ausgang eine (WAFFE_FUER in arena.ts). Auch das ist ein Minispiel, aber keine Panne. */
 export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune' | 'kaugummi' | 'harz' | 'dornen' | 'biber';
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
-export type Pannenart = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne';
+export type Pannenart = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne' | 'heizung';
 export type SpielArt = Pannenart | WaffenArt;
 /** Was Töne macht, wenn man darauftritt (krach.ts). */
 export type KrachArt = 'ente' | 'diele' | 'glocke' | 'folie' | 'kruemel' | 'dosen' | 'klavier' | 'murmeln';
@@ -757,6 +757,8 @@ export interface FernseherAufgabe { art: 'fernseher'; an: boolean }
 export interface MotorAufgabe { art: 'motor'; ab: number; stecker: { takt: number; start: number }[]; raus: boolean[] }
 /** Die Badewanne läuft über. `plan`: der Reihe nach, an welchem Griff man drehen muss, 0 links, 1 rechts; `dran`: So viele sind schon zu. `ab`: Serverzeit, zu der es anfing. */
 export interface WanneAufgabe { art: 'wanne'; ab: number; plan: number[]; dran: number }
+/** Der Kessel überheizt das Haus. `rohre`: So hoch steht das Wasser in jedem Steigrohr, von links nach rechts; zwischen je zweien sitzt ein Ventil. */
+export interface HeizungAufgabe { art: 'heizung'; rohre: number[] }
 /**
  * Die Waffen. Alle Stellen liegen in einem Feld von 0 bis 1, x nach rechts und y nach unten; gezielt wird immer auf eine Stelle darin. Was sich bewegt, ist aus `ab`
  * und der Serverzeit zu rechnen, `start` ist der Anteil seines Takts zu Beginn. Wie jede spielt, steht in spiele/waffen/.
@@ -793,7 +795,7 @@ export interface BiberAufgabe { art: 'biber'; ab: number; reihen: { takt: number
 export type Waffenaufgabe = HarzAufgabe | DornenAufgabe | BiberAufgabe | MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
-export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe | Waffenaufgabe;
+export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe | HeizungAufgabe | Waffenaufgabe;
 export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe | OffeneAufgabe;
 
 /** Alle Waffen bedient man gleich: dorthin gezielt und geschossen. Wer einen Strahl führt, schickt so einen Zug nach dem anderen, solange der Finger unten ist; wer etwas festhält oder aufbläst, einen beim Drücken und einen beim Loslassen. */
@@ -829,7 +831,9 @@ export type SpielZug =
   /** An diesem Stecker gezogen. */
   | { spiel: 'motor'; stecker: number; um: number }
   /** An diesem Griff gedreht, 0 links, 1 rechts. */
-  | { spiel: 'wanne'; griff: number };
+  | { spiel: 'wanne'; griff: number }
+  /** Dieses Ventil aufgedreht, das zwischen dem Rohr mit derselben Nummer und dem nächsten. */
+  | { spiel: 'heizung'; ventil: number };
 
 // ---------------------------------------------------------------- Ausgang
 

@@ -47,8 +47,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 41 Reiten auf der Kreatur: eine neue Lage der Figur, ihr Weg an der Wand und eigene Nummern für die Ausgänge zu zweit,
  * 42 die Aufgaben am Terrarium verzeihen mehr, und neben dem Gang zum Bad steht eine Wand: Ein altes Gerät finge nach einem Fehler von vorn an, wo der Server weitermacht.
  * 43 durch alles, was offen steht, läuft man einfach hindurch: Ein altes Gerät bliebe davor stehen und böte einen Knopf an, der nichts mehr bewirkt.
+ * 44 der Spinnentunnel zwischen Bad und Garage, der Heizraum mit eigener Tür und der Kessel, der überheizt: Ein altes Gerät liefe durch Wände und stieße sich, wo keine mehr sind.
  */
-export const PROTOKOLL = 43;
+export const PROTOKOLL = 44;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -162,6 +163,7 @@ function leseZug(roh: unknown): SpielZug | null {
     case 'fernseher': return { spiel: 'fernseher' };
     case 'motor': return stelle(z.stecker, SPIEL.motor.stecker) && zahl(z.um) ? { spiel: 'motor', stecker: z.stecker, um: z.um } : null;
     case 'wanne': return stelle(z.griff, 2) ? { spiel: 'wanne', griff: z.griff } : null;
+    case 'heizung': return stelle(z.ventil, SPIEL.heizung.rohre - 1) ? { spiel: 'heizung', ventil: z.ventil } : null;
     default: return null;
   }
 }

@@ -10,7 +10,7 @@ import { lagemacher, netz, type Knoten } from '../src/jagd/bots/gemeinsam.js';
 import { WEGE } from '../src/jagd/bots/werte.js';
 import { imGlashaus } from '../src/jagd/biosphaere.js';
 import { imGang } from '../src/jagd/deckung.js';
-import { AUSSENWAENDE, GARAGE, GARAGENTOR, GRUND, HINDERNISSE, bereichBei, imBad, inGarage, vorDerWand } from '../src/jagd/grund.js';
+import { AUSSENWAENDE, GARAGE, GARAGENTOR, GRUND, HINDERNISSE, bereichBei, imBad, imHeizraum, inGarage, vorDerWand } from '../src/jagd/grund.js';
 import { AUSLASSROHR, BADTEILE } from '../src/jagd/badmoebel.js';
 import { ROHREBENE, ROHRLOECHER, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { LOECHER, imTunnel, untenDrin } from '../src/jagd/tunnel.js';
@@ -401,7 +401,7 @@ test('Kästchen: übers ganze Haus verteilt und keines unter einem Ding', () => 
 
 test('Garage: Sie gehört zum Haus, hineinsehen kann das Alien nur durch ihr Tor, und aus dem Garten niemand', () => {
   const mitte = (GARAGENTOR.von + GARAGENTOR.bis) / 2, drin = { x: mitte, z: 52 };
-  assert.deepEqual([bereichBei(drin), bereichBei({ x: 40, z: 46.6 }), bereichBei({ x: 40, z: 45.9 }), bereichBei({ x: 34, z: 50 }), bereichBei({ x: 70, z: 45 })], ['garage', 'garage', 'haus', 'garten', 'garten']);
+  assert.deepEqual([bereichBei(drin), bereichBei({ x: 40, z: 46.6 }), bereichBei({ x: 40, z: 45.9 }), bereichBei({ x: 34, z: 50 }), bereichBei({ x: 70, z: 45 })], ['garage', 'garage', 'haus', 'heizraum', 'garten']);
   assert.ok(raumBei(drin.x, drin.z) === 'garage' && drinnen(drin));
   const davor = { x: mitte, z: 42 };
   for (const [a, b] of [[davor, drin], [drin, davor]] as const) assert.ok(freieSicht(a, b));
@@ -410,7 +410,7 @@ test('Garage: Sie gehört zum Haus, hineinsehen kann das Alien nur durch ihr Tor
   // Die Hand hält auch dort nie in einer Wand, und hinter der Garage ist nichts.
   for (let x = 20; x <= 83; x += 0.7) for (let z = 44; z <= 70; z += 0.7) {
     const p = amHohenVorbei({ x, z });
-    assert.ok(!inWand(p) && (inGarage(p) || imBad(p) || imWildgarten(p) || p.z <= GRUND.z1), `${x} ${z}: ${p.x} ${p.z}`);
+    assert.ok(!inWand(p) && (inGarage(p) || imBad(p) || imHeizraum(p) || imWildgarten(p) || p.z <= GRUND.z1), `${x} ${z}: ${p.x} ${p.z}`);
     if (x > GARAGE.x0 + 1 && x < GARAGE.x1 - 1 && z > GARAGE.z0 + 1 && z < GARAGE.z1 - 1) assert.ok(inGarage(p), `${x} ${z}`);
   }
 });

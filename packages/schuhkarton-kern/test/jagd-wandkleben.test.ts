@@ -132,7 +132,7 @@ test('tausende Würfe durch das ganze Haus: nie in der Wand, nie hinter einem M�
     assert.ok(!lochBei(f.x, f.z) && f.drin === null && !f.gang, `über einem Loch oder in einem Ding: ${hier}`);
   }
   assert.ok(klebte > 200, `${klebte} von ${wuerfe}`);
-  assert.deepEqual([...raeume.keys()].sort(), ['badezimmer', 'flur', 'garage', 'karton', 'kueche', 'schlafzimmer', 'wohnzimmer'], JSON.stringify([...raeume]));
+  assert.deepEqual([...raeume.keys()].sort(), ['badezimmer', 'flur', 'garage', 'heizraum', 'karton', 'kueche', 'schlafzimmer', 'wohnzimmer'], JSON.stringify([...raeume]));
 });
 
 test('stellt ihm die Hand inzwischen etwas in den Weg, fällt er davor herunter und steckt nie darin', () => {

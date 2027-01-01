@@ -163,14 +163,14 @@ test('kreuz und quer durchs Haus: 60.000 Eingaben, nie in einer Wand, nie auf ei
   assert.ok(hoehen.has(0) && hoehen.has(1.4) && hoehen.has(1.2), 'der Zufall kam nicht herum');
 });
 
-test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer zu Zimmer geht es nur durch Türen, Mauselöcher, Rohre und den Gang am Bad: Hinüber kommt niemand', () => {
+test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer zu Zimmer geht es nur durch Türen, Mauselöcher, Rohre und den Spinnentunnel: Hinüber kommt niemand', () => {
   // Zufällig gegen die Wände, von beiden Seiten. Wer die Seite wechselt, tut es in einer Öffnung.
   const in_ = (o: { achse: 'x' | 'z'; bei: number; von: number; bis: number }, f: Lauffigur): boolean => {
     const [quer, laengs] = o.achse === 'x' ? [f.x, f.z] : [f.z, f.x];
     return Math.abs(quer - o.bei) < 0.4 && laengs > o.von && laengs < o.bis;
   };
   const durchs: Parameters<typeof in_>[0][] = [...[...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] })), ...BADLOECHER.map((l) => ({ ...l, achse: 'z' as const, bei: BADTUER.bei })),
-    { achse: 'x', bei: GANGMITTE, von: VERBINDUNG.z0, bis: VERBINDUNG.z1 }];
+    ...[VERBINDUNG.x0, VERBINDUNG.x1].map((x) => ({ achse: 'x' as const, bei: x, von: VERBINDUNG.z0, bis: VERBINDUNG.z1 }))];
   let gewechselt = 0;
   for (const [nr, start] of [STARTPLAETZE[0]!, STARTPLAETZE[1]!, { x: 13, y: 0, z: 29 }, { x: 3.8, y: 0, z: 40 }, { x: 32, y: 0, z: 33 }, { x: 58, y: 0, z: 21 }].entries()) {
     let vorher: Lauffigur | null = null;

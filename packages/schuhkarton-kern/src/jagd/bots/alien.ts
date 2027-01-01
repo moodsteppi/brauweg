@@ -28,6 +28,7 @@ import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
 import type { Aktion, BotKontext, Menschenzahl, MenschId, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DECKUNG, DROEHNT, DT, SCHLAG, SPIEL, istWaffenspiel, lichtWeite } from '../werte.js';
+import { drehungenBis, hilft } from '../spiele/heizung.js';
 import { funkt } from '../spiele/motor.js';
 import { passt } from '../spiele/rohr.js';
 import { schalterLoesung } from '../spiele/schalter.js';
@@ -136,6 +137,8 @@ function stand(a: Spielblick): { getan: number; von: number } {
     case 'fernseher': return { getan: a.an ? 0 : 1, von: 1 };
     case 'motor': return { getan: a.raus.filter(Boolean).length, von: a.raus.length };
     case 'wanne': return { getan: a.dran, von: a.plan.length };
+    // Auch hier: wie viel noch fehlt.
+    case 'heizung': { const von = SPIEL.heizung.drehungen.bis; return { getan: Math.max(0, von - drehungenBis(a.rohre)), von }; }
   }
 }
 type Zug = Extract<Aktion, { art: 'spiel' }>['zug'];
@@ -216,6 +219,8 @@ function zugFuer(a: Spielblick, sp: Spielstand, zeit: number, patzt: boolean, zu
       return dran && stecker >= 0 ? { spiel: 'motor', stecker, um: zeit } : null;
     }
     case 'wanne': { const griff = a.plan[a.dran]; return dran && griff !== undefined ? { spiel: 'wanne', griff: patzt ? 1 - griff : griff } : null; }
+    // Beim Patzen dreht es an irgendeinem daneben; dort fließt dann nichts oder das Falsche.
+    case 'heizung': { const [ventil] = hilft(a.rohre); return dran && ventil !== undefined ? { spiel: 'heizung', ventil: patzt ? (ventil + 1) % (a.rohre.length - 1) : ventil } : null; }
   }
 }
 
