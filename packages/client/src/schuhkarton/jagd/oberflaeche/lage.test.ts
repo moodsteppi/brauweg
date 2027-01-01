@@ -69,17 +69,11 @@ describe('Der eine Hinweis', () => {
     expect(satz(0.1 + LEITERSATZ[1])).toBe('leiter');
     expect(satz(0.1 + LEITERSATZ[1] + KURZ.karton)).toBeUndefined();
   });
-  it('oben am Weg heißt es weiterlaufen, denn einen Knopf gibt es da nicht; beim dritten Mal weiß man es', () => {
-    for (const name of ['kartonrolle', 'kartonloch', 'kartonseil'] as const) for (const [kartons, soll] of [[1, 'hinein'], [2, 'hinein'], [3, undefined]] as const) {
+  it('oben am Weg und vor der Leiter heißt es weiterlaufen, denn einen Knopf gibt es da nicht; beim dritten Mal weiß man es', () => {
+    for (const name of ['kartonrolle', 'kartonloch', 'kartonseil', 'kartonleiter'] as const) for (const [kartons, soll] of [[1, 'hinein'], [2, 'hinein'], [3, undefined]] as const) {
       const s = bildsicht(name);
       expect(lage(s, { ...merke(null, s), kartons }).hinweis?.text, name).toBe(soll);
       ich(s).gang = KARTONWEGE[0]!.nr; expect(lage(s).hinweis, name).toBeNull();
-    }
-  });
-  it('vor der Leiter schweigt er: Dort steht der große Knopf', () => {
-    for (const name of ['kartonleiter'] as const) for (const um of [0.1, LEITERSATZ[0], LEITERSATZ[1]]) {
-      const s = bildsicht(name);
-      s.zeit = um; expect(lage(s, { ...merke(null, s), kartonSeit: 0 }).hinweis, name).toBeNull();
     }
   });
   it('draußen dann, was zu tun ist; danach ist Ruhe, bis alle Schlüssel da sind', () => {
