@@ -57,6 +57,24 @@ describe('durch das Lasernetz, ohne einen Faden zu berühren', () => {
     }
   }, 60_000);
 
+  it('wer davor wartet, steht weder in der nächsten Ebene noch in der, aus der er kam', () => {
+    for (const skin of SKINS) for (const hin of [1, -1] as const) {
+      const m = baueMensch({ farbe: skin, guete: 'niedrig' }), netz = m.gruppe.children.find((k): k is SkinnedMesh => k instanceof SkinnedMesh)!, ort = netz.geometry.getAttribute('position'), v = new Vector3(), x = platzX(2);
+      m.gruppe.position.set(x, gangboden(x), 0); m.gruppe.rotation.y = (hin * Math.PI) / 2;
+      for (let t = 0; t < 1.6; t += BILD) {
+        const { name, tempo } = netzhaltung({ platz: 2, hin, lage: 'steht', dauer: 0, folge: 0, seit: t });
+        m.zustand(name, tempo); m.aktualisieren(BILD);
+        if (t < 0.3) continue;
+        m.gruppe.updateMatrixWorld(true); netz.skeleton.update();
+        for (let i = 0; i < ort.count; i += 3) {
+          netz.applyBoneTransform(i, v.fromBufferAttribute(ort, i)).applyMatrix4(netz.matrixWorld);
+          expect(Math.abs(v.x - x), `Figur ${skin}, ${hin > 0 ? 'hin' : 'zurück'}, ${v.x > x === hin > 0 ? 'vorn' : 'hinten'}`).toBeLessThan(NETZ.abstand / 2 - 0.01);
+        }
+      }
+      m.entsorgen();
+    }
+  }, 60_000);
+
   it('auch nach vielen Treffern, wenn alles schneller geht', () => {
     for (const [nr, skin] of [[0, 2], [1, 13], [2, 6], [3, 0], [4, 7]] as const) { const { abstand, wo } = engste(skin, nr, 1, NETZ.folge); expect(abstand, `Ebene ${nr + 1}, Figur ${skin}, ${wo}`).toBeGreaterThan(0.005); }
   }, 30_000);

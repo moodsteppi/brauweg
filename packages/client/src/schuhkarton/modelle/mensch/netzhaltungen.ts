@@ -43,7 +43,7 @@ interface Hindurch { u: number; seite: number; b: number; hocke: number; schraeg
 function hindurch(l: Lauf): Hindurch {
   // Ohne Dauer (in einer Vorschau) gilt die gewöhnliche.
   const dauer = Math.abs(l.tempo) || NETZ.hindurch, u = klemme(l.t / dauer, 0, 1), seite = Math.sign(l.tempo) || 1;
-  return { u, seite, schraeg: -seite * GEFAELLE, b: l.bau.bein, hocke: 1 - stufe(0.08, 0.26, u) + stufe(0.78, 1, u) };
+  return { u, seite, schraeg: l.tempo === 0 ? 0 : -seite * GEFAELLE, b: l.bau.bein, hocke: 1 - stufe(0.08, 0.26, u) + stufe(0.78, 1, u) };
 }
 /** Dreht die ganze Figur um eine Stelle `h` Meter über der Hüfte statt um die Hüfte selbst. */
 function dreheUm(p: Pose, kipp: number, h: number, b: number): void {
@@ -110,14 +110,16 @@ function baeuchlings(p: Pose, l: Lauf): void {
   // Der Blick geht nach vorn, nicht in den Teppich.
   p.kopfNick -= 0.8 * flach;
   const paddelt = Math.sin(u * 26) * flach;
+  // Die Hüfte sinkt schneller, als die Beine nach hinten ausschwingen: So lange zieht sie sie an, sonst steckten die Füße im Boden.
+  const hoch = b * (1 + p.wurzelY), an = Math.max(0, 1 - hoch / (b * Math.max(0.2, Math.cos(p.kipp - h.schraeg * flach)))) * stufe(0, 0.1, flach) * (1 - stufe(1.2, 1.45, p.kipp));
   for (const [s, g] of SEITEN) {
     arm(p, s, mische(mische(-0.8, 1.5, stufe(0.02, 0.16, u)), -0.35, stufe(0.16, 0.36, u)) + 1.1 * stufe(0.66, 0.84, u), mische(0.32, 0.5, flach), 0.25, mische(0.9, 0.84, flach));
-    fuss(p, s, { x: 1.15 + 0.3 * knie, y: flach * (0.05 + 0.05 * g * paddelt) + 0.62 * knie, z: -0.06 * flach * (1 - knie) + 0.1 * knie + g * 0.05 * (1 - flach), kipp: 1.1 * flach * (1 - knie), dreh: 0.2, knie: 0.12 + 0.3 * knie });
+    fuss(p, s, { x: 1.15 + 0.3 * knie, y: flach * (0.05 + 0.05 * g * paddelt) + Math.max(0.62 * knie, Math.min(0.7, an)), z: -((0.08 * l.bau.schuh[2]) / 0.09 / b) * flach * (1 - 0.4 * knie) + 0.1 * knie + g * 0.05 * (1 - flach), kipp: 1.1 * flach * (1 - knie), dreh: 0.2, knie: 0.12 + 0.3 * knie });
   }
   gesicht(p, flach);
 }
 /** So dick ist sie am Bauch: So hoch liegt die Hüfte, wenn sie auf ihm rutscht. */
-const bauch = ({ bau }: Lauf): number => Math.max(...bau.profil.map(([, r]) => r)) * bau.tiefe * 0.9 + 0.01;
+const bauch = ({ bau }: Lauf): number => Math.max(...bau.profil.map(([, r]) => r)) * bau.tiefe * 0.9 + 0.025;
 
 /** 3, seitlich: ein Schritt schräg zur Wand, dort einmal um sich selbst und wieder in die Mitte. Nach außen legt sie sich in die Drehung. */
 function vorbei(p: Pose, l: Lauf): void {
@@ -141,18 +143,18 @@ function vorbei(p: Pose, l: Lauf): void {
 
 /** 4, oben und schmal: gestreckt ab, die Hände voran durch das Loch, dann macht sie sich klein und rollt sich in der Luft zu Ende. */
 function hecht(p: Pose, l: Lauf): void {
-  const h = hindurch(l), { u, b } = h, { bau } = l, mitte = bau.rumpf * 0.55, streckt = stufe(0.1, 0.3, u) * (1 - stufe(0.5, 0.64, u)), klein = stufe(0.52, 0.66, u) * (1 - stufe(0.82, 0.97, u));
+  const h = hindurch(l), { u, b } = h, { bau } = l, mitte = bau.rumpf * 0.55, streckt = stufe(0.08, 0.34, u) * (1 - stufe(0.5, 0.64, u)), klein = stufe(0.52, 0.66, u) * (1 - stufe(0.82, 0.97, u));
   hocke(p, h.hocke);
-  const kipp = 1.45 * stufe(0.06, 0.32, u) + (2 * Math.PI - 1.45) * stufe(0.5, 0.95, u);
+  const kipp = 1.45 * stufe(0.03, 0.35, u) + (2 * Math.PI - 1.45) * stufe(0.5, 0.95, u);
   dreheUm(p, kipp, mitte, b);
   // In der Ebene ist die Mitte des Rumpfs genau in der Mitte des Lochs.
-  p.wurzelY += (bogen(0.06, 0.96, u, 0.5) * (1.16 - hut(l) - b - mitte)) / b;
+  p.wurzelY += (stufe(0.04, 0.34, u) * (1 - stufe(0.64, 0.97, u)) * (1.16 - hut(l) - b - mitte)) / b;
   p.wurzelZ += (0.2 * satz(u)) / b;
   p.beuge += 0.55 * klein;
   p.kopfNick += -0.5 * streckt + 0.35 * klein;
   p.stauch += 0.06 * streckt - 0.08 * klein;
   for (const [s, g] of SEITEN) {
-    arm(p, s, mische(mische(-0.9, 2.95, stufe(0.04, 0.24, u)), 1.0, stufe(0.5, 0.68, u)), mische(0.26, 0.2, klein), 0.3, mische(0.96, 0.7, klein));
+    arm(p, s, mische(mische(-0.9, 2.95, stufe(0.02, 0.28, u)), 1.0, stufe(0.5, 0.68, u)), mische(0.26, 0.2, klein), 0.3, mische(0.96, 0.7, klein));
     fuss(p, s, { x: 1, y: 0.66 * klein + 0.02 * g * streckt, z: 0.3 * klein - 0.06 * streckt, kipp: 1.0 * streckt, dreh: 0.1, knie: 0.12 });
   }
   gesicht(p, streckt);
@@ -184,7 +186,7 @@ function limbo(p: Pose, l: Lauf): void {
 
 /** Am Faden hängengeblieben: Alles fährt auseinander und zittert, `strom` stellt ihr die Haare auf und lässt sie lila leuchten (werkstoffe.ts). Danach schüttelt sie sich. */
 function elektrisch(p: Pose, l: Lauf): void {
-  const dauer = Math.abs(l.tempo) || NETZ.zuckt, u = klemme(l.t / dauer, 0, 1), strom = stufe(0, 0.06, u) * (1 - stufe(0.42, 0.72, u)), z = Math.sin(l.t * 95) * strom, y = Math.sin(l.t * 71 + 1) * strom, nach = Math.sin(u * 40) * stufe(0.5, 0.65, u) * (1 - u);
+  const dauer = Math.abs(l.tempo) || NETZ.zuckt, u = klemme(l.t / dauer, 0, 1), strom = stufe(0, 0.15, u) * (1 - stufe(0.42, 0.72, u)), z = Math.sin(l.t * 95) * strom, y = Math.sin(l.t * 71 + 1) * strom, nach = Math.sin(u * 40) * stufe(0.5, 0.65, u) * (1 - u);
   hocke(p, 0.55 * (1 - strom) + 0.1);
   p.strom = strom;
   p.wurzelY += 0.24 * strom;
@@ -224,8 +226,8 @@ export const NETZHALTUNGEN = {
   netz_drueber: { haltung: drueber, haerte: 34, haengt: true },
   netz_baeuchlings: { haltung: baeuchlings, haerte: 34, haengt: true },
   netz_vorbei: { haltung: vorbei, haerte: 34, haengt: true },
-  netz_hecht: { haltung: hecht, haerte: 34, haengt: true },
+  netz_hecht: { haltung: hecht, haerte: 31, haengt: true },
   netz_limbo: { haltung: limbo, haerte: 34, haengt: true },
-  netz_zuckt: { haltung: elektrisch, haerte: 46, haengt: true },
+  netz_zuckt: { haltung: elektrisch, haerte: 28, haengt: true },
   netz_wirft: { haltung: wirft, haerte: 34, haengt: true },
 } as const satisfies Record<string, Zustandsart>;

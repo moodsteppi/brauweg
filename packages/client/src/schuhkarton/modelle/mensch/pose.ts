@@ -78,7 +78,7 @@ export class Uebergang {
       if (this.wechselt) {
         rest[f] = aus[f] - ziel[f];
         // Nach einer ganzen Rolle oder Drehung steht sie wieder wie vorher, sie muss sich nicht zurückdrehen.
-        if ((f === 'kipp' || f === 'gier') && Math.abs(rest[f]) > Math.PI) rest[f] -= 2 * Math.PI * Math.round(rest[f] / (2 * Math.PI));
+        if ((f === 'kipp' || f === 'gier') && Math.abs(rest[f]) > Math.PI) { const ganze = 2 * Math.PI * Math.round(rest[f] / (2 * Math.PI)); rest[f] -= ganze; aus[f] -= ganze; }
         // Gedeckelt: Ein schneller Schlenker darf nicht über das Ziel hinausschießen.
         const grenze = Math.abs(rest[f]) * h + 0.4;
         schwung[f] = Math.max(-grenze, Math.min(grenze, tempo[f]));
