@@ -46,7 +46,7 @@ import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, 
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH, TAUCHEN } from './werte.js';
 import { BECKEN as AQUARIUM, FILTERKLAPPE, UNTERWASSERKISTEN } from './aquarium.js';
-import { BECKENKOERPER, SPACARIUMGLAS, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
+import { BECKENKOERPER, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
 import { BADECKE, EICHHORNAST, FLUSSBOGEN, KIPPFENSTER, MAEHER, RIESENBAUM, SCHNEISE, SPALIER, STEG, WILDABLAGEN, WILDFLUCHTEN, WILDGARTEN, WILDKAESTEN, imWildgartenMit } from './wildgarten.js';
@@ -638,7 +638,7 @@ export const FEST: readonly Flaeche[] = [
   SCHRANKSTURZ,
   ...WILDBOEDEN, ...WILDTEILE,
   BADBODEN, ...BADLOECHER.map((l, i): Flaeche => ({ id: `sturz-bad-${i}`, ...von(l.von, l.bis, BADTUER.bei, BAD.z0), y: MAUER.hoehe, dicke: MAUER.hoehe - BADLOCHHOEHE })), ...BADTEILE, AUSLASSROHR,
-  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, ...BECKENKOERPER, AQUARIUMSTEG, SPACARIUMGLAS,
+  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, ...BECKENKOERPER, AQUARIUMSTEG,
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: k.y + KASTENMASS.h, dicke: KASTENMASS.h })),
 ];
 // ---------------------------------------------------------------- Dinge: verstecken, heben, wegwehen
@@ -707,7 +707,7 @@ export const DINGE: readonly Ding[] = [
   // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
-  ding('karton', 38.0, 57.4), ding('korb', 48.4, 62.4), ding('tasche', 53.6, 58.8), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 58.8, 58.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
+  ding('karton', 38.0, 57.4), ding('korb', 36.9, 61.2), ding('tasche', 55.6, 55.6), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 60.2, 55.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.
@@ -978,7 +978,7 @@ export const ABLAGEN: readonly Punkt3[] = [
   [7.05, 51.3, 4], [31.4, 58.2],
   ...WILDABLAGEN.map(({ x, y, z }) => [x, z, y]),
   // Terrarien: auf dem Futtertisch und in der Ecke daneben
-  [43.9, 60.8, FUTTERTISCH.hoehe], [36.7, 63.3],
+  [43.9, 59.85, FUTTERTISCH.hoehe], [36.7, 63.3],
 ].map(([x, z, y]) => ({ x: x!, y: y ?? 0, z: z! }));
 const WAFFENLAGEN: readonly Rechteck[] = Object.values(WAFFENPLAETZE).map((p) => ({ ...p, b: 0, t: 0 }));
 /** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann, vor den Mauselöchern, vor beiden Enden und der Luke vom Spinnentunnel und vor beiden Zugängen vom Terrarium. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
