@@ -271,7 +271,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     if (wild) setze(0, ...wild); else setze(0, a.x + dx * weit, 0, a.z + (dx ? 0 : weit), dx ? (dx < 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI);
     return () => { if (stand === 'frage') welt.durchgaenge[d.nr]!.entdeckt = false; };
   },
-  // Am Damm, die Kurbel steckt schon; `auf`: so viele Zähne ist der Schieber oben.
+  // Am Damm, die Kurbel steckt schon; gekurbelt wird mit dem Finger im Ring oder auf dem Knopf.
   kurbeln: () => { const d = gang('papierboot'), s = welt.durchgaenge[d.nr]!; istDa(34, 8); alleDa(); oeffne(d.nr, s.riegel - 1); s.drin = true; setze(0, d.a.x, 0, d.a.z, 0); return tutImmer(); },
   // Durch einen Ausgang hinaus, immer wieder.
   // Sofort der Film auf der Kreatur: art=fenster|torloch|mauerloch|oberlicht, alles andere ist der allgemeine Anfang.

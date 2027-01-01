@@ -200,7 +200,6 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   eichhorn_keckert: -9.3,
   eichhorn_nagt: -12.9,
   kurbel_ratscht: -10.5,
-  kurbel_springt: -8.1,
   damm_schwall: -13.5,
   laser_brennt: -15.3,
   hecke_faellt: -12.6,

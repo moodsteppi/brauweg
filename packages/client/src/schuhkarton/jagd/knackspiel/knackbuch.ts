@@ -53,7 +53,7 @@ export interface Knackbild<A extends Knackaufgabe = Knackaufgabe> {
 }
 export type Regung = 'gut' | 'fehler' | null;
 /** Spiele, bei denen der Finger liegen bleibt: Mehrere ihrer Züge gehen zusammen hinaus. */
-const SAMMELT = ['wischen', 'draht', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'schnitt', 'haken', 'gloeckchen'] as const;
+const SAMMELT = ['wischen', 'draht', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'schnitt', 'haken', 'gloeckchen', 'kurbeln'] as const;
 export type Sammelzug = Extract<KnackZug, { spiel: (typeof SAMMELT)[number] }>;
 export const sammelt = (zug: KnackZug): zug is Sammelzug => SAMMELT.some((s) => s === zug.spiel);
 /** Wo etwas eingestellt wird und jetzt gerade stimmt: der Zug, der sagt, dass es dabei bleibt. Ebenso, wo das Ergebnis noch kurz zu sehen ist, bevor es aufgeht: Der Zug fragt nur nach. Haken und Glöckchen laufen von allein weiter, aber nicht, bevor man sie anfasst. */
