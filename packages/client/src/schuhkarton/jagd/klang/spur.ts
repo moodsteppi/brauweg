@@ -10,7 +10,7 @@ import { holeEinstellungen } from '../../../klang';
 import type { Spur } from '../../klang/pult';
 import { TONSPUR } from './aufnahmen';
 
-export interface Leihe { da(): Spur | null; zurueck(): void }
+export interface Leihe<T = Spur> { da(): T | null; zurueck(): void }
 
 /** So liegt sie in der Datei. In dieser Rate entpackt, kostet sie am wenigsten Speicher; umrechnen muss der Browser beim Abspielen ohnehin. */
 const RATE = 32000;
@@ -21,10 +21,10 @@ const VERSATZ = 0.15;
 
 /**
  * Eine Datei für alle, die sie brauchen: Sie kommt einmal und geht mit dem Letzten. `sofort`: schon beim Leihen laden, sonst erst, wenn jemand fragt.
- * Auch das Tanzlied (tanzklang.ts) wird so verliehen.
+ * Auch das Tanzlied (tanzklang.ts) und die Töne der Inkursion (inkursionsklang.ts) werden so verliehen.
  */
-export function verleih(hole: () => Promise<Spur | null>, sofort: boolean): () => Leihe {
-  let spur: Spur | null = null, laedt = false, wieder = 0, halter = 0;
+export function verleih<T = Spur>(hole: () => Promise<T | null>, sofort: boolean): () => Leihe<T> {
+  let spur: T | null = null, laedt = false, wieder = 0, halter = 0;
   const lade = (): void => {
     if (spur || laedt || Date.now() < wieder || holeEinstellungen().sounds === 0) return;
     laedt = true;

@@ -138,9 +138,9 @@ export function vorDurchgang(f: Stehend): VorDurchgang | null {
 export const vorFlitzer = (f: Stehend, fl: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null): boolean =>
   fl?.lage === 'steht' && f.amBoden && !sitzt(f) && weit(f, fl) <= FLITZER.reichweite + EPS && Math.abs(f.y - fl.y) <= FLITZER.hoch && freieSicht(f, fl);
 
-/** Kann er hier auf die Kreatur springen? Sie muss frei herumlaufen, und es darf noch niemand auf ihr sitzen. */
+/** Kann er hier auf die Kreatur springen? Sie muss frei herumlaufen oder auf dem Tisch warten, und es darf noch niemand auf ihr sitzen. */
 export const vorKreatur = (f: Stehend, c: Reittier | null): boolean =>
-  c?.lage === 'frei' && c.reiter === null && f.amBoden && !sitzt(f) && !f.luftweg && !untenDrin(f.y) && !imStadt(f.y) && !imKarton(f) && !hinterGlas(f) && weit(f, c) <= RITT.reichweite + EPS && Math.abs(f.y - c.y) <= RITT.hoch && freieSicht(f, c);
+  (c?.lage === 'frei' || c?.lage === 'wartet') && c.reiter === null && f.amBoden && !sitzt(f) && !f.luftweg && !untenDrin(f.y) && !imStadt(f.y) && !imKarton(f) && !hinterGlas(f) && weit(f, c) <= RITT.reichweite + EPS && Math.abs(f.y - c.y) <= RITT.hoch && freieSicht(f, c);
 type Reittier = Pick<KreaturSicht, 'x' | 'y' | 'z' | 'lage' | 'reiter'>;
 export type Reitwirkung = { art: 'reiten' } | { art: 'absitzen' };
 /** Was der große Knopf mit der Kreatur zu tun hat; null: nichts. Wer schon reitet, für den gibt es dann auch sonst nichts. */

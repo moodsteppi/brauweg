@@ -15,7 +15,9 @@ import { farn, namensschild, pilz } from './terrarium';
 import { eigenmass, TROPFSTELLE as TROPFSTELLE_IM_HAUS } from './terrariummass';
 
 /** Gezeichnet wird im eigenen Maß; ins Zimmer rückt es erst baueBiosphaere. */
-const { AMEISENHUEGEL, AMEISENSTRASSE, AUSGUCK, FELS, GLASHAUS, HOEHLE, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL, WASSERFALL } = eigenmass({ ...KERN }), TROPFSTELLE = eigenmass(TROPFSTELLE_IM_HAUS);
+const { AMEISENHUEGEL, AMEISENSTRASSE, FELS, GLASHAUS, HOEHLE, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL, WASSERFALL } = eigenmass({ ...KERN }), TROPFSTELLE = eigenmass(TROPFSTELLE_IM_HAUS);
+/** Als einziger Ort zählt er auch in der Höhe im Haus. */
+const AUSGUCK = { ...eigenmass({ ...KERN.AUSGUCK }), y: KERN.AUSGUCK.y - KERN.VERSATZ.y };
 const G = GLASHAUS, R = Math.PI / 2;
 const RAHMEN: Anstrich = { farbe: '#3b4a5e', muster: 'stift', linie: 1.4 }, MESSING: Anstrich = { farbe: '#d6a545', muster: 'stift', linie: 1.4 }, KORK: Anstrich = { farbe: '#b98a55', muster: 'pappe', linie: 1.5 };
 const STEIN: readonly Anstrich[] = ['#746d82', '#665f74', '#827a90'].map((farbe) => ({ farbe, muster: 'papier', linie: 1.3 })), KIESEL: readonly string[] = ['#9aa0a8', '#b3a89a', '#7f8794', '#c0b7a6'];
@@ -258,7 +260,7 @@ function spinnweben(k: Bastler): void {
 }
 
 export function baueBiosphaere({ k, boden, fest }: Abteil, z: Zufall, fein: boolean): void {
-  const imZimmer = (bau: () => void): void => k.bei(lage(KERN.VERSATZ.x, 0, KERN.VERSATZ.z), bau);
+  const imZimmer = (bau: () => void): void => k.bei(lage(KERN.VERSATZ.x, KERN.VERSATZ.y, KERN.VERSATZ.z), bau);
   k.an(boden, () => imZimmer(() => grund(k, z, fein)));
   k.an(fest, () => imZimmer(() => { gehaeuse(k, z, fein); fels(k, z, fein); bonsai(k, z, fein); drumherum(k, z, fein); if (fein) spinnweben(k); }));
 }

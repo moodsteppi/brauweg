@@ -37,7 +37,7 @@ export const WRACK = { x: 56.4, z: 62.2, r: 1.6, hoehe: 1.5 } as const;
 export const FILTERKLAPPE: Punkt3 = { x: 61, y: 7.6, z: 64 };
 /** Quallen schweben wie ein Vorhang vor dem Filter. Zwischen ihnen ist immer wieder eine Lücke. */
 export const QUALLENFELD = { x0: 57.6, x1: 63.6, y0: 5, y1: 10.2, z0: 60.4, z1: 62.6, anzahl: 7 } as const;
-/** Hier stehen Kisten: in der Höhle, am Wrack und oben auf dem Riff. */
-export const UNTERWASSERKISTEN: readonly Punkt3[] = [{ x: 48.3, y: 0, z: 62 }, { x: 54.2, y: 0, z: 63 }, { x: 48.4, y: RIFFSIMS.hoehe, z: 62.8 }];
+/** Hier stehen Kisten: hinten in der Ecke der Höhle, damit die Kamera zwischen ihr und dem Mund Platz hat, am Wrack und oben auf dem Riff. */
+export const UNTERWASSERKISTEN: readonly Punkt3[] = [{ x: 47.9, y: 0, z: 63.1 }, { x: 54.2, y: 0, z: 63 }, { x: 48.4, y: RIFFSIMS.hoehe, z: 62.8 }];
 /** So viele große Fische lassen sich reiten. Jeder schwimmt seine eigene Runde. */
 export const REITFISCHE = 4;

@@ -113,6 +113,8 @@ export interface Hausmodell extends Modell {
   seilruck: () => void;
   /** Dasselbe zum Nachsehen: So viel Himmel schaut gerade in die Garage. */
   dachOffen: () => number;
+  /** Je Bild: wie weit die Inkursion am kleinen Planeten ist (`u`, 0 bis 1, planet/inkursion.ts) und wie sein Hebel steht (0 bis 1). `zeit` nur fürs Flackern. */
+  inkursion: (u: number, hebel: number, zeit: number) => void;
   /** Je Bild: die Pflanze auf der Fensterbank. */
   pflanze: (p: PflanzeSicht, zeit: number) => void;
   /** Je Bild: ob gerade Briefe fallen, ob ihr Stapel schon daliegt und ob auf dem Platz daneben ein Werkzeug aus der Post liegt. */
@@ -172,7 +174,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueTerrarienraum(h, wuerfel(131), fein);
   bauePlanetentisch(h, fein);
   baueSpacarium(h, fein);
-  const planet = new Planetenfenster(sanft);
+  const planet = new Planetenfenster(sanft, undefined, fein);
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
@@ -204,7 +206,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     // Das Wasser im Bad kommt und geht mit dem Zimmer.
     if (o === 'badezimmer') teil.inhalt.add(...bad.netze);
     if (o === 'heizraum') teil.inhalt.add(...bad.heiznetze);
-    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze, planet.netz);
+    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze, ...planet.teile);
     return f;
   });
   // Was hinter dem Zaun liegt, sieht nur, wer auch den Garten sieht.
@@ -292,7 +294,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       tief = Math.max(0, ziel - gehoben);
       stelleWaende();
     },
-    durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); const f = alle.find((d) => d.nr === FILTERNR); if (f) aquarium.filter(f.zustand === 'offen' ? 'offen' : f.geflickt ? 'algen' : 'zu'); },
+    durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); const f = alle.find((d) => d.nr === FILTERNR); if (f) aquarium.filter(f, frei?.(f) ?? true); },
     kurbel(damm, dt) { wild.setzeDamm(damm); return wild.drehe(dt); },
     wildfluchten(fuesse) { wild.schaue(fuesse); return [...wild.hole(), ...aquarium.hole()]; },
     kaesten(alle) { kaesten.setze(alle); },
@@ -324,6 +326,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     durch(nr) { wege.schwinge(nr); garage.schwinge(nr); bad.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
+    inkursion(u, hebel, zeit) { planet.stelleInkursion(u, zeit); planet.stelleHebel(hebel); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
     neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); spacarium.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); aquarium.neu(); sortiert = false; },

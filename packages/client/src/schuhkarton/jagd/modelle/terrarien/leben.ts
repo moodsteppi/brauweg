@@ -5,12 +5,12 @@
  */
 import { Matrix4, type Bone, type Mesh } from 'three';
 
-import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { TERRARIENRAUM, WELTBECKEN } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { klemme, lage, type Bastler, type Saeule } from '../../../modelle/stil-haus';
 import { kreis, type Haus } from '../formen';
 import { GLIMMT, LEUCHTET, papp, R, spare, type P3 } from './bauteile';
-import { sandhoehe, SCHWEBT, WURMLOCH } from './becken';
+import { sandhoehe, SCHWEBT, standVon, WURMLOCH } from './becken';
 import { baueTerrarienluft, type Terrarienluft } from './luft';
 
 /** Wo jede Schnecke hin- und herkriecht: an welcher Wand, und wie weit. Alle über Kopfhöhe. */
@@ -37,7 +37,7 @@ function schnecke(k: Bastler, farbe: string, fein: boolean): void {
 
 // ---------------------------------------------------------------- Bewegung
 
-const HILF = new Matrix4();
+const HILF = new Matrix4(), DUENEN = standVon('duenen'), KRISTALLE = standVon('kristalle');
 
 export class Terrarienleben {
   private readonly luft: Terrarienluft;
@@ -63,7 +63,8 @@ export class Terrarienleben {
   /** Glas, Wasser und Licht: ein eigenes Netz neben dem des Zimmers. */
   get netze(): readonly Mesh[] { return [this.luft.netz]; }
   *bereiche(): Generator<readonly [Bone, Saeule]> {
-    yield [this.wurm, { x: WURMLOCH.x, z: WURMLOCH.z, weit: 0.6, oben: 1.5 }]; yield [this.kristall, { x: SCHWEBT.x, z: SCHWEBT.z, weit: 0.5, oben: 2.4 }];
+    const beiWelt = (welt: 'duenen' | 'kristalle'): Saeule => { const b = WELTBECKEN.find((w) => w.welt === welt)!; return { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, weit: 1.5, oben: b.hoehe }; };
+    yield [this.wurm, beiWelt('duenen')]; yield [this.kristall, beiWelt('kristalle')];
     for (const [i, g] of this.schnecken.entries()) { const { wand, von, bis } = SCHNECKEN[i]!, l = (von[0] + bis[0]) / 2, T = TERRARIENRAUM; yield [g, { x: wand === 'sued' ? l : wand === 'ost' ? T.x1 : T.x0, z: wand === 'sued' ? T.z1 : l, weit: 1.8, oben: 9 }]; }
   }
   /** Die Wände sind für das Alien unten, und mit ihnen, was daran klebt. */
@@ -83,8 +84,8 @@ export class Terrarienleben {
     this.luft.stelle(t, this.oben);
     // Der Wurm schaut heraus, sieht sich um und duckt sich alle paar Sekunden.
     const p = (t * 0.085) % 1, hoch = p < 0.72 ? 1 : p < 0.78 ? 1 - (p - 0.72) / 0.06 : p < 0.92 ? 0 : (p - 0.92) / 0.08;
-    this.wurm.matrix.copy(lage(WURMLOCH.x, sandhoehe(WURMLOCH.x, WURMLOCH.z) - 0.56 * (1 - hoch * hoch * (3 - 2 * hoch)), WURMLOCH.z, 0.35 * Math.sin(t * 0.9), 0.08 * Math.sin(t * 1.4), 0.07 * Math.sin(t * 1.1 + 1)));
-    this.kristall.matrix.copy(lage(SCHWEBT.x, SCHWEBT.y + 0.07 * Math.sin(t * 1.1), SCHWEBT.z, t * 0.5));
+    this.wurm.matrix.copy(DUENEN).multiply(lage(WURMLOCH.x, sandhoehe(WURMLOCH.x, WURMLOCH.z) - 0.56 * (1 - hoch * hoch * (3 - 2 * hoch)), WURMLOCH.z, 0.35 * Math.sin(t * 0.9), 0.08 * Math.sin(t * 1.4), 0.07 * Math.sin(t * 1.1 + 1)));
+    this.kristall.matrix.copy(KRISTALLE).multiply(lage(SCHWEBT.x, SCHWEBT.y + 0.07 * Math.sin(t * 1.1), SCHWEBT.z, t * 0.5));
     for (const [i, g] of this.schnecken.entries()) {
       const { wand, von, bis, ab } = SCHNECKEN[i]!, w = (t * 0.006 + ab) * 2 * Math.PI, s = 0.5 - 0.5 * Math.cos(w), zurueck = Math.sin(w) < 0, u = von[0] + (bis[0] - von[0]) * s, y = von[1] + (bis[1] - von[1]) * s, T = TERRARIENRAUM;
       // In der Ebene der Wand: An der Süd- und an der Westwand läuft ihr Rechts gegen die Zählung.
