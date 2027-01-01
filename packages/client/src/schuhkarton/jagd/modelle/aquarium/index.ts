@@ -89,10 +89,11 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz);
   let stand: Beckenstand = { zeit: 0, fische: neueFische(), geritten: () => null, leute: [], hand: null }, letzteZeit = 0, schreck: (Punkt3 & { bis: number }) | null = null;
   const warHand = new Vector3(NaN);
+  const verstecke = (): void => netz.verstecke([...(tiefer >= 1 ? [wand, ferne] : []), ...filter.weg], [wand, ferne]);
   const stelle = (): void => {
     const auf = 1 - tiefer * tiefer * (3 - 2 * tiefer);
     for (const b of [wand, ferne]) b.matrix.makeScale(1, Math.max(0.001, auf), 1).setPosition(0, SCHNITT * (1 - auf), 0);
-    netz.verstecke(tiefer >= 1 ? [wand, ferne] : [], [wand, ferne]);
+    verstecke();
     u.uTief.value = 1 - auf;
   };
   /** Die Truhe geht alle paar Sekunden einen Spalt auf, lässt einen Schwall Blasen heraus und klappt wieder zu. */
@@ -132,7 +133,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
       satz.uniformen.uTag.value = haus.uniformen.uTag.value; satz.uniformen.uZeit.value = haus.uniformen.uZeit.value;
       // Steht die Spielzeit (Probeseite, Ende der Runde), schwimmen sie trotzdem weiter.
       if (stand.zeit === letzteZeit) stand = { ...stand, zeit: stand.zeit + dt }; letzteZeit = stand.zeit;
-      if (da) { lebe(dt); filter.aktualisieren(dt); oeffne(u.uUhr.value); }
+      if (da) { lebe(dt); filter.aktualisieren(dt); verstecke(); oeffne(u.uUhr.value); }
       if (tief !== tiefer) { tiefer = tief; stelle(); }
     },
     entsorgen() { netz.entsorgen(); luft.entsorgen(); wald.entsorgen(); schwarm.entsorgen(); quallen.entsorgen(); satz.entsorgen(); },

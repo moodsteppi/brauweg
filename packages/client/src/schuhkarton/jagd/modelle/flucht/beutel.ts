@@ -66,7 +66,7 @@ function beutelort(t: number): Punkt3 {
   if (t < Z.wiese) { const u = klemme((t - Z.reisst) / (FAELLT - Z.reisst)), nach = Math.max(0, t - FAELLT); return { x: MUENDUNG.x + 0.5 * u + nach * 3, y: mische(HAENGT, BEUTEL.r, u * u) + nach * 4, z: MUENDUNG.z + 0.5 * u }; }
   const p = aufWeg(rollt(t), t), nass = stufe(Z.platsch - 0.05, Z.platsch + 0.25, t), treibt = Math.sin((t - Z.platsch) * 5) * 0.1 * nass * Math.exp(-(t - Z.platsch) * 0.8);
   // Im Bach taucht er zur Hälfte ein. Was unter dem Wasser ist, liegt auch unter der Wiese und ist darum nicht zu sehen.
-  return amBoden({ ...p, y: BEUTEL.r * platt(t) * (1 - 0.27 * nass) + huepfer(t) + treibt });
+  return amBoden({ ...p, y: BEUTEL.r * platt(t) * (1 - 0.3 * nass) + huepfer(t) + treibt });
 }
 /** So weit hat er sich gedreht: Auf dem Boden rollt er, ohne zu rutschen, und in der Luft dreht er sich weiter. */
 const rollwinkel = (t: number): number => (4 - aufWeg(rollt(t), t).z) / BEUTEL.r;
@@ -86,7 +86,9 @@ const IM_SCHLAUCH = (u: number): Punkt3 => { const n = SCHLAUCH.length - 1, zeit
 const SOHLE = 0.24;
 const DANACH: Punkt3 = { x: X + 0.5, y: 0, z: QUERBACH.z };
 function figur(t: number): NonNullable<Fluchtbild['figur']> {
-  const b = beutelort(t), r = BEUTEL.r * (beutelbild(t)?.platt ?? 1), neben = 0.34 * stufe(Z.platsch, Z.holtLuft, t), drin: Punkt3 = { x: b.x + neben, y: b.y - r + SOHLE, z: b.z + 0.1 * neben };
+  const b = beutelort(t), r = BEUTEL.r * (beutelbild(t)?.platt ?? 1), neben = 0.34 * stufe(Z.platsch, Z.holtLuft, t), boden = amBoden({ ...b, y: 0 }).y,
+    // Im Bach sinkt der Beutel ein, er selbst steht dabei auf dem Grund.
+    drin: Punkt3 = { x: b.x + neben, y: Math.max(boden, b.y - r + SOHLE), z: b.z + 0.1 * neben };
   if (t < Z.drin) {
     // Auf dem Bauch durch den Schlauch, die Arme voran, und kopfüber hinein.
     const u = 0.12 + 0.88 * klemme((t - 0.1) / 0.82), im = IM_SCHLAUCH(u), fuss: Punkt3 = { x: im.x, y: im.y - 0.55, z: im.z };
