@@ -508,7 +508,8 @@ export class Umgebung {
     for (let i = 0, versuche = 0; i < viele && versuche < viele * 14; versuche++) {
       const w = z() * RUND, d = 9 + z() ** 1.25 * 100, r = radius(w, d), x = MITTE.x + Math.cos(w) * r, zz = MITTE.z + Math.sin(w) * r;
       const weit = d > 62, linie = d > 84 || (weit && !fein) ? 0 : weit ? 1 : 1.4, g = (weit ? 1.5 : 1.15) + z() * 0.75, art = z();
-      if (!frei(x, zz, d) || !this.schneise(x, zz, 3.6 * g, 11.6 * g)) continue;
+      // Die Linien gleicher Weite sind an den Ecken rund: Dort hinge ein Ast sonst über den Zaun.
+      if (!frei(x, zz, d) || amRasen(x, zz, 3.6 * g) || !this.schneise(x, zz, 3.6 * g, 11.6 * g)) continue;
       steht.push([x, zz]);
       i++;
       auf(x, zz, () => {
