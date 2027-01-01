@@ -3,7 +3,7 @@
 Rundenspiel für einen bis acht Leute, eigene Seite `/schuhkarton`, kein `GameModule` und kein Kartentisch.
 Ein riesiges, freundliches Alien hat im Wohnzimmer einen Schuhkarton stehen, und darin beginnen ein bis sechs kleine Menschen. Ab sechs Plätzen wohnt dort noch ein zweites.
 Sie springen darin von einer Sache zur nächsten hinauf, kommen durch ein Loch oder an einem Seil hinaus, klettern im Haus des Alien auf Tische, Sofa und Küchenzeile, sammeln Schlüssel,
-suchen einen Ausgang und das Werkzeug dafür, brechen aus und rennen durch den Garten zum Tor. Das Alien läuft durch seine vier Zimmer, das Bad und die Garage, geistert durch die Wände und ihnen in den Garten nach,
+suchen einen Ausgang und das Werkzeug dafür, brechen aus und rennen durch den Garten zum Tor. Das Alien läuft durch seine vier Zimmer, das Bad, den Terrarienraum und die Garage, geistert durch die Wände und ihnen in den Garten nach,
 greift nach ihnen, hebt Schuhe und Töpfe hoch, haut mit der Faust auf den Boden und steckt alle, die es erwischt, zurück in den Schuhkarton. Wen es dreimal fängt, den behält es in einem Einmachglas.
 Unterdessen geht in seinem Haus ab und zu etwas kaputt, manches davon mit Absicht. Leere Plätze spielen Bots.
 
@@ -58,26 +58,27 @@ hier sind zum Nachlesen; weichen sie ab, gilt der Code.
 ### Das Haus
 
 Ein gewöhnliches Wohnhaus, in dem alles zum Alien passt und für einen Menschen riesig ist: 68 × 46 m, vier Zimmer im Ring, dazwischen zwei dicke Mauern über Kreuz.
-Hinter der Küche hängt als fünfter Raum die Garage mit dem Raumschiff daran, siehe „Die Garage“.
+Rechts neben der Küche steht die Garage mit dem Raumschiff, siehe „Die Garage“, und hinter der Küche liegt der Terrarienraum, siehe „Der Terrarienraum“. Hinter dem Wohnzimmer hängen Bad und Heizraum.
 Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuhl, Küchenzeile und offenem Kühlschrank, Schlafzimmer mit Bett, Nachttisch und Kleiderschrank (innen ein Labyrinth), Flur mit Kommode, Schuhregal und Bücherregal.
 
 ```
- x 0                          34                          68
+ x 0                          34                          68 69,2           86
  z 0  +------------------------+--------------------------+
-      |  Mauerloch (x 14)      o  Flur         Klappe (x 50, z 0), Oberlicht (x 62)
-      |  Schlafzimmer (Schnee) Tür (Farbe)                |
-      |  Luke (x 2, z 19)      |                          |
- z 23 +-o----------- Tür ------+--------- Tür ----------o-+
-      |  Wohnzimmer            |  Küche       (Schnee)    > Fenster (x 67, z 26, oben über der Küchenzeile)
-      <  Gitter (z 29)         |                          |
-      |              +-----+   |                          |
-      |              |Schuh|   Tür           (Mehl)       |
-      |              |kart.|   |            Grabung unter dem Boden > Erdloch draußen (x 69, z 35)
-      |              +-----+   |                          > Abfluss (x 67, z 45)
- z 46 +------------------------o-+----------------- Tür ---+   vorn ist unten; o ist ein Mauseloch
-                                 |  Garage  (nur Alien)|       Zugänge für Menschen: Rohr (x 46), Bretterloch (x 40,4)
-                                 |    Raumschiff       |       und Rutsche (x 38,1), beide am Vorratsschrank
- z 64                            +---------------------+       x 36 bis 64, 1,5 m tiefer als das Haus
+      |  Mauerloch (x 14)      |  Grabung (x 42,6) unter dem Boden nach Norden, Klappe (x 50), Oberlicht (x 62)
+      |  Schlafzimmer (Schnee) Tür  Flur (Farbe)          > Fenster (z 12,6, 5,5 m hoch über der Kommode)
+      |  Luke (x 2, z 19)      |                          | Bach ^ Abfluss (x 73)
+ z 23 +-o----------- Tür ------+--------- Tür ----------o-++====Rolltor=====+ 20,3
+      |  Wohnzimmer            |  Küche       (Schnee)   Tür                |   Tür (z 24 bis 30): nur das Alien
+      <  Gitter (z 29)         |                          |  Garage         |   Zugänge für Menschen: Rohr (z 32,7),
+      |              +-----+   |                          |   Raumschiff    |   Rutsche (z 44,9) und Bretterloch
+      |              |Schuh|   Tür           (Mehl)       |                 |   (z 43,9), beide am Vorratsschrank
+      |              |kart.|   |                          |  1,5 m tiefer   |
+      |              +-----+   o         Vorratsschrank > =                 |
+ z 46 +---- Tür ------- Tür ---+------------ offen -------++----------------+ 48,3
+      |  Bad         | Heiz-  |  Terrarienraum         |       vorn ist unten; o ist ein Mauseloch
+      |              | raum   |   Spledermaus, Aquarium|
+      |              +=Tunnel=+                        |       Spinnentunnel vom Bad in den Terrarienraum
+ z 64 +--------------+--------+------------------------+       x 36 bis 64, auf einer Höhe mit dem Haus
 ```
 
 - **Der Schuhkarton** (9 × 7,3 m, 4,1 m hoch, `KARTON` und `PAPPE` in `arena.ts`) steht frei im Wohnzimmer und ist Startplatz und Gefängnis in einem. Die Pappe ist zu hoch zum Springen und zu glatt zum Klettern.
@@ -135,15 +136,16 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
   nur die kleine Tafel, welches Werkzeug hier fehlt. Vorher standen lauter Ziele da, an denen noch nichts auszurichten war. Das Alien sieht seine Ausgänge immer.
 - **Jeder der drei hat eine Farbe:** Blau, Orange oder Pink (`HAUSFARBEN` in `modelle/formen.ts`), jede Runde neu verteilt. Schild, Tafel und Bodenring am Ausgang tragen sie, die Zeichen im Bild, die Karte
   und die Zeile mit den Werkzeugen auch, und genauso der Ring unter seinem Werkzeug. Ausgänge sind dabei eckig, Werkzeuge rund.
-- **Jeder Ausgang braucht sein Werkzeug** (Tabelle). Es liegt in einem anderen Zimmer als der Ausgang, an einer von 18 Ablagen (`ABLAGEN`), und schwebt dort über einem Ring in seiner Farbe. War irgendein Mensch
+- **Jeder Ausgang braucht sein Werkzeug** (Tabelle). Es liegt in einem anderen Zimmer als der Ausgang, an einer von 24 Ablagen (`ABLAGEN`), und schwebt dort über einem Ring in seiner Farbe. War irgendein Mensch
   einmal auf 14 m heran, steht es bei allen auf der Karte, ob er hingesehen hat oder nicht; wer darüberläuft, hat es, und zwar für alle, wie die Schlüssel. Mit dem Werkzeug kennt man
   auch den Ausgang dazu. Neben dem Schild jedes Ausgangs hängt ein Bild des Werkzeugs. Regeln in `jagd/erkunden.ts`, Zahlen in `ERKUNDEN`.
 - **Werkzeug und Schlösser, in beliebiger Reihenfolge.** Das Werkzeug setzt man mit einem Druck an („Ansetzen“), auch wenn noch Schlüssel fehlen; die Schlösser knackt man mit allen Schlüsseln, auch wenn das Werkzeug
   noch fehlt. Auf geht der Ausgang erst, wenn beides getan ist (`drin` und `auf` in `DurchgangStand`). Das Alien sieht wie bei den Schlössern nur aus der Nähe, was schon geschafft ist.
 - Einmal geknackt, bleibt ein Ausgang für alle offen.
-- **Dazu gräbt man sich einen achten selbst** (`grabung`). Er geht in jeder Runde, zusätzlich zu den dreien, und ist immer grün. Der Holzstollen hat einen Arm, der unter der Küche vor der Außenwand aufhört
-  (`sackgasse` in `jagd/tunnel.ts`, `GRABSTELLE`). Dort setzt man die **Schaufel** an und braucht alle Schlüssel wie überall, nur sind es **doppelt so viele Riegel** (`DURCHGANG.grabung`). Dafür kommt die Hand nicht hinunter;
-  gehört wird man beim Horchen trotzdem. Hinaus führt ein Loch gleich hinter der Außenwand (`GRABLOCH`), und ab da kann das Alien einen im Garten fangen wie jeden anderen.
+- **Dazu gräbt man sich einen achten selbst** (`grabung`). Er geht in jeder Runde, zusätzlich zu den dreien, und ist immer grün. Der Erdgang hat einen Arm, der vom Loch im Flur (x 37,4, z 20,6) unter dem Flur nach Norden führt und neben der Haustür vor der Außenwand aufhört
+  (`sackgasse` in `jagd/tunnel.ts`, `GRABSTELLE` bei x 42,6, z 1,2). Dort setzt man die **Schaufel** an und braucht alle Schlüssel wie überall, nur sind es **doppelt so viele Riegel** (`DURCHGANG.grabung`). Dafür kommt die Hand nicht hinunter;
+  gehört wird man beim Horchen trotzdem. Hinaus führt ein Loch gleich hinter der Nordwand (`GRABLOCH`), und ab da kann das Alien einen im Garten fangen wie jeden anderen.
+  - Bis 31.12.2026 ging er unter der Küche nach Osten. Dort steht jetzt die Garage.
   - Entdeckt wird er nur von unten, auf 9 m im selben Tunnel, oder mit der Schaufel. Wegpunkt und Pfeil zeigen von oben auf ein Loch, das in diesen Tunnel führt, dem Alien auf das Erdloch draußen.
   - Das Alien sieht nicht, wie weit gegraben ist; es erfährt es erst, wenn das Loch da ist, dann aber sofort. Bild: `modelle/grabung.ts`.
 - **Vor dem Haus** liegt links, oben und rechts ein **Garten**, ringsum ein Zaun mit drei Toren und einer Schranke nur für den Flitzer (Die Autostrecke). Von keinem Ausgang ist ein Tor geradeaus zu
@@ -182,14 +184,14 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 | Ausgang | Wo | Werkzeug | Was man sieht |
 | --- | --- | --- | --- |
 | `klappe` | Flur | Schraubenzieher | Katzenklappe in der Haustür |
-| `fenster` | Küche, über der Arbeitsplatte | Brechstange | 5,5 m über dem Boden: Man klettert auf die Küchenzeile und steigt von dort hinaus |
+| `fenster` | Flur, Ostwand über der Kommode (z 12,6) | Brechstange | 5,5 m über dem Boden: Man klettert auf die Kommode, tritt auf das Fensterbrett und steigt von dort in den Garten |
 | `luke` | Schlafzimmer | Bolzenschneider | Kellerluke im Boden |
 | `gitter` | Wohnzimmer | Säge | Lüftungsgitter |
 | `mauerloch` | Schlafzimmer | Spitzhacke | ein Loch in der Wand voller Trümmer; aufgehackt liegen sie daneben |
 | `oberlicht` | Flur | Greifhaken | ein Fenster in 4,2 m Höhe; danach hängt ein Seil herunter, an dem man in 1,7 s hinaufklettert |
-| `abfluss` | Küche | Pömpel | ein dickes Rohr mit einem Pfropfen darin |
+| `abfluss` | Garage, am Boden unter dem Rolltor, zwischen Waschmaschine und Werkbank (72,9 \| 20,7) | Pömpel | ein dickes Rohr mit einem Pfropfen darin; heraus kommt man am Bach |
 | `toilette` | Bad, auf dem Tritthocker vor dem Klo | Klobürste | das Klo mit einem Deckel, der drei Augen hat; heraus kommt man aus einem Rohr links vom Haus |
-| `grabung` | unter der Küche, am Ende des Holzstollens | Schaufel | eine Erdwand; das Loch darin wächst mit jedem Riegel |
+| `grabung` | unter dem Flur, am Ende des Erdgangs nach Norden | Schaufel | eine Erdwand; das Loch darin wächst mit jedem Riegel |
 
 | Menschen | Kästchen mit Schlüssel | davon nötig | Riegel je Kästchen | Riegel je Ausgang (Grabung doppelt) |
 | --- | --- | --- | --- | --- |
@@ -202,7 +204,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 | 6 gegen zwei Aliens | 9 | 7 | 4 | 5 |
 
 Wer allein ist, muss alles selbst ablaufen und braucht deshalb weniger Schlüssel; an den Ausgängen sind es weniger Riegel als früher, weil das Suchen dazugekommen ist.
-Mehr als neun Kästchen gibt es nicht, bei zehn Plätzen (`KAESTEN` in `arena.ts`): Einer bleibt immer leer, und das kann auch der im Kleiderschrank sein. Wo mehr Arbeit nötig ist, hat deshalb jedes einen Riegel mehr, und mehrere knacken zusammen an einem.
+Mehr als neun Kästchen gibt es nicht, bei 20 Plätzen (`KAESTEN` in `arena.ts`): Elf oder mehr bleiben leer, und das kann auch der im Kleiderschrank sein. Wo mehr Arbeit nötig ist, hat deshalb jedes einen Riegel mehr, und mehrere knacken zusammen an einem.
 Gegen zwei Aliens ist es weniger: Wer dauernd wegrennen muss, kommt seltener zum Arbeiten. Mit den Zahlen für ein Alien gewannen vier Bots dort nur 2 von 12 Runden, mit diesen 6.
 Drei bis vier Spiele je Kästchen heißt: Meist horcht das Alien einmal dazwischen. Dann bricht man ab und macht danach weiter.
 
@@ -308,7 +310,8 @@ misst seine Fächer damit (`gitter`). Wo für beide dasselbe gilt (Kamera, Licht
 
 ### Deckung
 
-Hinter Fernsehbank, Kleiderschrank, Bücherregal, Kühlschrank und Kommode ist zwischen Möbel und Wand gut ein Meter Platz (`GAENGE` in `jagd/deckung.ts`). Wer dahintersteht, ist **nicht versteckt, aber verdeckt**: Der Server
+Hinter Fernsehbank, Kleiderschrank, Bücherregal, Kühlschrank und Kommode ist zwischen Möbel und Wand gut ein Meter Platz (`GAENGE` in `jagd/deckung.ts`). Hinter der Kommode führt der Gang an beiden Enden hinaus: unten ist zur Mauer hin ein Durchschlupf,
+oben die Gartentür. Hinter dem Vorratsschrank ist er eine Sackgasse, bis jemand die Bretter zur Garage abmacht. Wer dahintersteht, ist **nicht versteckt, aber verdeckt**: Der Server
 schickt dem Alien die Figur nicht (`gedeckt`), solange
 
 - ein hohes Möbel (`DECKMOEBEL`) zwischen Hand und Figur liegt und die Figur höchstens 1,6 m dahinter steht (`DECKUNG.dicht`); wer sich weiter entfernt, steht wieder im Licht,
@@ -320,21 +323,28 @@ in jeden Spalt und in den Schrank.
 
 ### Die Garage
 
-Südlich der Küche, 28 × 17 m (`GARAGE` in `jagd/grund.ts`). Darin steht das Raumschiff des Alien, dazu Werkbank, Waschmaschine mit einem Strudel darin, Regal mit bewohnten Einmachgläsern, Gewitter im Glas, ein ausgeschalteter
-Roboter und eine alte Antriebsspule. Einen Ausgang gibt es hier nicht. Es lohnt sich trotzdem: Zwei Plätze für Kästchen (im Raumschiff und auf dem obersten Regalbrett), zwei Ablagen für Werkzeug und sechs Dinge zum Verstecken.
+Rechts neben der Küche, 16,8 × 28 m (`GARAGE` in `jagd/grund.ts`, x 69,2 bis 86, z 20,3 bis 48,3). Ihr Rolltor schaut nach Norden in den Garten. Darin steht das Raumschiff des Alien, dazu Werkbank, Waschmaschine mit einem Strudel darin, Regal mit bewohnten Einmachgläsern, Gewitter im Glas, ein ausgeschalteter
+Roboter und eine alte Antriebsspule. Zwei Wege führen von hier hinaus: der Abfluss unter dem Rolltor, wenn er gelost ist, und das Papierflugzeug. Und es lohnt sich: Zwei Plätze für Kästchen (im Raumschiff und auf dem obersten Regalbrett), zwei Ablagen für Werkzeug und sechs Dinge zum Verstecken.
 
-**Aus der Küche haben Menschen drei Wege hinein, das Alien einen.** Einen Schlüssel oder Werkzeug braucht keiner davon. Dazu kommt für alle der offene Gang vom Bad, siehe unten.
+**Sie ist gedreht, nicht neu gebaut** (`jagd/garagenplan.ts`). Bis 31.12.2026 hing sie hinten an der Küche, und so steht sie noch in ihrem **Bauplan**: x 36 bis 64, z 47,2 bis 64, die Wand zur Küche oben, das Rolltor rechts.
+Ins Haus kommt sie um eine Vierteldrehung nach links, von oben gesehen.
+
+- **Was auf `_MASS` endet, zählt im Bauplan**, alles andere im Haus. Hinüber geht es mit `ortIn`, `rechteckIn`, `feldIn`, `richtungIn` und `winkelIn`, zurück mit `ortImPlan` und `richtungImPlan`.
+- **Regeln, Bots und Karte nehmen nur Orte im Haus.** Das Bild baut im Bauplan und dreht die fertige Gruppe (`GARAGENLAGE`), sonst müsste jede Schraube umgerechnet werden.
+- Aus der Nordwand im Plan wird dabei die Westwand, aus Ost Nord, aus Süd Ost und aus West Süd. Himmelsrichtungen in diesem Abschnitt gelten im Haus.
+
+**Aus der Küche haben Menschen drei Wege hinein, das Alien einen.** Einen Schlüssel oder Werkzeug braucht keiner davon. Der Spinnentunnel führt seit der Drehung nicht mehr hierher.
 
 | Weg | Wo | Was man tut |
 | --- | --- | --- |
-| Rohr | Küche, neben dem Vorratsschrank (46 \| 46) | hineinlaufen wie in jedes andere (Öffnung 7 in der Küche, 8 in der Garage) |
-| Bretterloch (`bretterloch`) | Küche, am Boden hinter dem Vorratsschrank (40,4 \| 46) | zwei Bretter mit je einem Knackspiel abmachen (`DURCHGANG.bretter`, das erste ist immer das mit den Latten), von beiden Seiten; danach ist es für alle offen |
+| Rohr | Küche, im Schrank unter der Spüle (63,6 \| 37,6) und in der Südwand (46 \| 46) | hineinlaufen wie in jedes andere (Öffnungen 6 und 7 in der Küche, 8 in der Garage) |
+| Bretterloch (`bretterloch`) | Küche, am Boden hinter dem Vorratsschrank (68 \| 43,9) | zwei Bretter mit je einem Knackspiel abmachen (`DURCHGANG.bretter`, das erste ist immer das mit den Latten), von beiden Seiten; danach ist es für alle offen |
 | Rutsche (`rutsche`) | Küche, oben auf dem Vorratsschrank (5,4 m) | hinaufklettern, durch die Klappe und in 3,1 s hinunter; zurück geht es nicht |
-| Tür (`GARAGENTOR`) | Küche, x 54,4 bis 60,4 | nur das Alien; die Flügel fahren von selbst auf, sobald es hindurchwill |
+| Tür (`GARAGENTOR`) | Küche, Ostwand, z 23,9 bis 29,9 | nur das Alien; die Flügel fahren von selbst auf, sobald es hindurchwill |
 
 - **Die Rutsche** ist eine kaputte Antriebsspule des Alien (`RUTSCHE`, `RUTSCHBAHN` in `arena.ts`): Von der Klappe führt ein Blech geradeaus auf eine Spirale, die sich gut einmal um einen gesprungenen Glaskern windet und kurz über dem
   Boden abgerissen ist. Unterwegs lenkt man nicht, und die Hand bekommt einen erst unten.
-- **Hinauf kommt man** an den Beinen der Werkbank, und an der Südwand springt man von der Werkzeugkiste aus ein Regalbrett nach dem anderen hinauf.
+- **Hinauf kommt man** an den Beinen der Werkbank, und an der Ostwand springt man von der Werkzeugkiste aus ein Regalbrett nach dem anderen hinauf.
 - **Das Raumschiff** (`RAUMSCHIFF`, `RUMPF`) steht auf drei Beinen, man läuft darunter hindurch. Hinein führt eine Luke in seiner Unterseite (`schiffsluke`). Sie ist geheim: kein Schild, kein Zeichen, nur ein Lichtspalt und
   Kratzer. Drinnen steht man hinter einem Rand, der einen verdeckt; das Alien schaut und langt von oben durch die Haube. Dort steht auch der **Motor**, den man sabotieren kann, siehe „Pannen“.
 - **Computergegner** nehmen Rohr, Rutsche und Luke, wenn dort etwas zu holen ist. Bretter machen sie nicht ab, durch das Loch gehen sie erst, wenn jemand es geöffnet hat.
@@ -346,13 +356,13 @@ Kerns und hängt als Ganzes tiefer (`modelle/haus.ts`). **Wer dort etwas Neues z
 - **Die Treppe des Alien** gibt es dagegen auch im Kern (`TREPPE`, `GARAGENTREPPE`): hinter der Tür ein Podest und vier Stufen. Das Podest ist dort 1,5 m hoch, im Bild also genau so hoch wie die Küche. Menschen klettern hinauf wie auf ein
   Möbel; durch die Tür kommen sie nicht. Wie hoch die Füße des Alien stehen, sagt `bodenhoehe()`.
 
-**Der Spinnentunnel** (`VERBINDUNG` in `jagd/grund.ts`, x 27,7 bis 36, z 52,55 bis 54,25) führt vom Bad in die Garage. Er ist klein, rund und niedrig (1,75 m): gerade so groß, dass die Kreatur mit einem Reiter hindurchpasst.
-Im Bad fängt er hinter der Heizung an, in der Garage kommt er hinter der Spule mit der Rutsche heraus. Auf der Leine darin hängen acht gleiche Mini-Socken: Hier wohnt die Spledermaus, und jeder ihrer acht Füße bekommt eine.
+**Der Spinnentunnel** (`VERBINDUNG` in `jagd/grund.ts`, x 27,7 bis 36, z 52,55 bis 54,25) führt vom Bad in den Terrarienraum. Er ist klein, rund und niedrig (1,75 m): gerade so groß, dass die Kreatur mit einem Reiter hindurchpasst.
+Im Bad fängt er hinter der Heizung an, im Terrarienraum kommt er in der Westwand neben dem Glashaus heraus. Auf der Leine darin hängen acht gleiche Mini-Socken: Hier wohnt die Spledermaus, und jeder ihrer acht Füße bekommt eine.
 
 - **Nur für Kleine.** Bis in den Heizraum laufen Menschen einfach hinein, ohne Knopf und ohne Bildwechsel; weiter hinten hängt das Lasernetz. Die Hand und der Flitzer passen nicht hinein, und wer darin steckt, den sieht und greift niemand (`imSpinnentunnel`).
 - **Die Luke** (`TUNNELLUKE`, x 29,2 bis 30,9) auf halbem Weg geht in den Heizraum. Auch in ihr ist man sicher.
-- **Im Bild fällt er zur Garage hin ab**, denn die liegt dort 1,5 m tiefer: bis zum Knick (`TUNNELKNICK` in `ebene.ts`) ist er eben, dahinter eine Rampe. In den Regeln ist alles eben. Für die Kamera steht seine Decke noch einmal in
-  Bildhöhen da (`GANGDECKE` in `kameraarm.ts`).
+- **Er ist ganz eben**, in den Regeln wie im Bild: Beide Räume an seinen Enden liegen auf 0. Die Rampe, die er bis 31.12.2026 im Bild hatte, gehörte zur tieferen Garage. Seine Decke steht für die Kamera in
+  `GANGDECKE` (`kameraarm.ts`).
 - **Es muss frei bleiben**, was vor den drei Öffnungen liegt (`FREIHALTEN` in `arena.ts`): Dort liegt weder Werkzeug noch ein Krachmacher. `jagd-verbindung.test.ts` läuft und drückt sich in beide Richtungen hindurch.
 - **Das Lasernetz** (`jagd/lasernetz.ts`, Zahlen: `NETZ` in `werte.ts`) hat die Spledermaus zwischen der Luke und dem anderen Ende gesponnen (x 31,35 bis 35,35): fünf Ebenen quer über den Gang, 0,8 m auseinander, davor,
   dazwischen und dahinter je ein Platz. Zu Fuß kommt man nur mit dem Knopf hindurch. Auf der Kreatur, für die Kreatur selbst und im Flitzer gilt es nicht; im Bild weichen die Fäden ihnen aus.
@@ -368,6 +378,16 @@ Im Bad fängt er hinter der Heizung an, in der Garage kommt er hinter der Spule 
   - Computergegner drücken nach `bots/netzhand.ts`; im Wegenetz sind die Meter dort so langsam, wie sie dauern (`NETZ.wegtempo`).
 - **Gebaut** ist er in `modelle/verbindung.ts`, die Bögen an seinen Enden in `modelle/gangbogen.ts`. Das Alien sieht oben einen Deckel und nur die Mundlöcher.
 
+**Der Terrarienraum** (`TERRARIENRAUM` in `jagd/terrarienraum.ts`, x 36 bis 64, z 47,2 bis 64) liegt hinter der Küche, wo bis 31.12.2026 die Garage war. Sein Boden liegt auf 0, auf einer Höhe mit Küche und Bad.
+
+- **Hinein** geht es für alle durch die Tür zur Küche (`TERRARIENTUER`, x 54,4 bis 60,4). Sie steht **immer offen**, auch für die Spledermaus, wenn sie frei ist. Menschen kommen außerdem durch den Spinnentunnel aus dem Bad.
+- **Das Glashaus der Spledermaus** steht links an der Wand zur Küche, siehe „Das Terrarium und die Kreatur“. Zwischen ihm und der Westwand bleibt der Weg aus dem Spinnentunnel frei.
+- **Drei Becken** rechts an der Wand (`WELTBECKEN`: Dünen 1,5 m, Kristalle 2,9 m, Pilzwald 4,2 m) sind eine Treppe: Über sie steigt man bis auf den Deckel vom **Aquarium** (5,2 m) an der Südwand. Was darin lebt, ist nur Bild.
+- In der Mitte schwebt eine **Kugel mit Quallen** (`QUALLENKUGEL`), vorn steht der **Futtertisch** (`FUTTERTISCH`, 3 m), unter dem man hindurchläuft und an dessen Beinen man hinaufklettert.
+- **Zu holen** gibt es etwas auf zwei Plätzen für Kästchen (auf dem Aquarium und unter dem Futtertisch) und zwei Ablagen für Werkzeug (auf dem Futtertisch und in der Südwestecke). Dazu liegen acht Dinge herum. Bei der Panne `katze`
+  füttert das Alien sie hier. Ein Ausgang ist keiner da.
+- **Bereich:** `imTerrarienraum`, `bereichBei` meldet `terrarien`. Hineinsehen kann die Hand nur durch die offene Tür (`freieSicht`), nicht durch den Spinnentunnel.
+
 **Der Heizraum** (`HEIZRAUM` in `jagd/badezimmer.ts`, x 28,3 bis 35,4, z 47,2 bis 51,95) nimmt dem Bad die Ecke vorn rechts. Darin steht der Kessel, der das ganze Haus heizt (`KESSEL` in `badmoebel.ts`).
 
 - **Hinein** kommt das Alien vom Wohnzimmer durch seine große Kupfertür (`HEIZTUER`, x 28,9 bis 32,9), sie schwingt von selbst auf. Menschen nehmen das Loch unten darin (`BADLOECHER`) oder die Luke im Spinnentunnel.
@@ -377,7 +397,7 @@ Im Bad fängt er hinter der Heizung an, in der Garage kommt er hinter der Spule 
   Nach Süden hat sie eine Hauswand, darüber ein Blechdach mit Kamin. Dass kein Spalt bleibt, prüft `heizraum.test.ts` mit Strahlen von oben und von draußen.
 - **Auf der Karte** sind beide eingezeichnet, der Tunnel lila wie die Kreatur (`Heizplan` und `Spinnentunnel` in `Minikarte.tsx`).
 
-**Das Dach** (`jagd/dach.ts`, `DACH`): zwei große Klappen über dem Raumschiff. Auf dem Pult an der Südwand (`DACHPULT`, x 51,9) sitzt ein dicker Knopf. Ein Mensch drückt ihn mit dem einen Knopf („Dach“), das Alien tippt ihn an. In 5 s
+**Das Dach** (`jagd/dach.ts`, `DACH`): zwei große Klappen über dem Raumschiff. Auf dem Pult an der Ostwand (`DACHPULT`, z 32,4) sitzt ein dicker Knopf. Ein Mensch drückt ihn mit dem einen Knopf („Dach“), das Alien tippt ihn an. In 5 s
 gehen die Klappen auf oder zu, dazu blinken Warnlichter; bis 1 s danach rührt sich der Knopf nicht.
 
 - **Es hat keine Folgen, und das soll so bleiben:** kein Ausgang (hinauf kommt niemand), keine Panne, kein Lärm. Drückt ein Mensch, bekommt das Alien das Ereignis nur, wenn es das Pult gerade im Licht hat, und zu hören ist es
@@ -393,11 +413,11 @@ gehen. In den Rissen wächst etwas (`steingruen.ts`); Farn, Efeu, Gras und Blüt
   Steine: Wer etwas Neues aufhängt, trägt es in `BEHANG` ein.
 - **Eine Tür oder Klappe** ist ein Eintrag mehr in `OEFFNUNGEN` (`modelle/zimmer.ts`). Daraus wird ein Rechteck in der Liste der Aussparungen; darum herum schneidet sich das Mauerwerk selbst zu, alle anderen Steine bleiben liegen.
 - **Die gesprühte Spinne** (`steinspinne.ts`) ist ein Zeichenbild, Zeile für Zeile nach der Vorlage, mit der Bildschirmschrift darin. Jeder Strich ist Geometrie und wird auf die Steine zugeschnitten: In Fugen und Rissen ist keine Farbe. Groß
-  hängt sie an der Südwand über dem Pult. Dem Alien sind die Wände abgeschnitten; damit es sie auch kennt, gibt es einen kleinen ersten Versuch unten an der Nordwand neben der Tür.
+  hängt sie an der Ostwand über dem Pult. Dem Alien sind die Wände abgeschnitten; damit es sie auch kennt, gibt es einen kleinen ersten Versuch unten an der Westwand neben der Tür.
 
 **Der Farbeimer** (`jagd/eimer.ts`, Maße in `eimerplatz.ts`, Zahlen in `FARBEIMER`): Neben der Treppe hängt in 4,6 m Höhe ein Brett an der Wand zur Küche, und darauf steht ein Eimer, größer als ein Mensch. Wer ihn kippt, macht Chaos.
 
-- **Hinauf durch das Rohr an der Treppe.** Gleich hinter der Öffnung in der Garage (Öffnung 8) zweigt in der Leitung ein Schacht mit Sprossen nach oben ab. Wer dort gegen das Blech an der Nordseite läuft (`umkehrbar` in `arena.ts`,
+- **Hinauf durch das Rohr an der Treppe.** Gleich hinter der Öffnung in der Garage (Öffnung 8) zweigt in der Leitung ein Schacht mit Sprossen nach oben ab. Wer dort gegen das Blech an der Westseite läuft (`umkehrbar` in `arena.ts`,
   Durchgang `farbrohr`), steigt hinauf, kommt über der Öffnung durch die Wand und klettert in einem Glasrohr auf das Brett. Ein Druck kehrt um. Zurück läuft man wieder hinein oder springt hinunter, das tut nicht weh. Die Leitung
   selbst führt weiter wie bisher. Greifen kann einen das Alien oben auf dem Brett, im Glasrohr nicht.
 - **„Kippen“** am großen Knopf: Er stemmt sich 0,9 s dagegen, dann fällt der Eimer 0,6 s und knallt in der Lücke zwischen Wäschekorb und Treppe auf. Bis er über die Kante geht, kann das Alien es verhindern, indem es ihn packt.
@@ -413,7 +433,7 @@ gehen. In den Rissen wächst etwas (`steingruen.ts`); Farn, Efeu, Gras und Blüt
 ### Das Badezimmer
 
 Südlich vom Wohnzimmer, x 4 bis 32 und z 47,2 bis 64 (`BAD` in `jagd/badezimmer.ts`), auf derselben Höhe wie das Haus. Das Alien kommt durch die Tür in der Südwand vom Wohnzimmer (`BADTUER`, x 17,4 bis 21,8), sie schwingt von
-selbst auf. Menschen nehmen das Loch unten darin (`BADLOECHER`). Vorn rechts fehlt dem Bad eine Ecke, dort steht der Heizraum; hinter der Heizung fängt der Spinnentunnel in die Garage an, siehe oben. Beide Kästchen (auf dem Schiff in der Wanne und hinter dem Klo), zwei Ablagen, Dinge zum Verstecken.
+selbst auf. Menschen nehmen das Loch unten darin (`BADLOECHER`). Vorn rechts fehlt dem Bad eine Ecke, dort steht der Heizraum; hinter der Heizung fängt der Spinnentunnel in den Terrarienraum an, siehe oben. Beide Kästchen (auf dem Schiff in der Wanne und hinter dem Klo), zwei Ablagen, Dinge zum Verstecken.
 
 - **Die Wanne** ist gekachelt eingemauert (`WANNE`, Rand 4,2 m). Unten in der Front fehlt eine Fliese (`KACHELLOCH`, x 10,5): Durch sie sieht man in die Tropfstadt, und man läuft einfach hinein.
 - **Auf den Rand** führen vor allem zwei Pflanzen aus den Blumentöpfen (`RANKEN`). Vorn klettert man an einer Ranke hinauf wie an einer Hecke, mit demselben Taktring; das ist der einfache Weg. An der Seite wächst die Liane mit den
@@ -484,7 +504,7 @@ Die Tunnel führen von der Mitte ins nächste Zimmer, die Rohre außen herum und
  +------Schrank------------Schuhregal-+     Öffnungen: hinten im Labyrinth im Kleiderschrank (23,6 | 1,5), Wand beim Nachttisch (8,4 | 22,4),
  |                                    |     Außenwand vor dem Fernseher (0 | 40,5), Wand neben der Tür zur Küche (33,4 | 28,2),
  +-----Wand--------+----Wand----------+     unterstes Fach vom Schuhregal (58 | 3,4), Wand neben der Tür zur Küche (43,4 | 22,4),
- |                 |             Spüle|     Schrank unter der Spüle (63,6 | 25), Südwand der Küche (46 | 46), Garage (51,6 | 47,2)
+ |                 |             Spüle|     Schrank unter der Spüle (63,6 | 37,6), Südwand der Küche (46 | 46), Garage (69,2 | 32,7)
 Wand             Wand     Wand--------+
 ```
 
@@ -560,7 +580,7 @@ danach 1,5 s laut, eine Schallwelle fände einen also auch im Stehen.
 ### Der Fensterplatz
 
 Westwand vom Wohnzimmer, z 31 bis 38 (`jagd/fensterplatz.ts`): ein großes Fenster mit Vorhängen, darunter eine breite Fensterbank (3,6 m hoch) mit drei Blumentöpfen, klein, mittel und groß, und einer Gießkanne. Durch die Scheibe
-sieht man hinaus, hinaus kommt man nicht: Das Fenster, das ein Ausgang ist, bleibt das in der Küche.
+sieht man hinaus, hinaus kommt man nicht: Das Fenster, das ein Ausgang ist, sitzt im Flur über der Kommode.
 
 - **Die Pflanze im großen Topf lässt die Blätter hängen, bis jemand sie gießt.** Vorher führt nur der mühsame Weg hinauf: Garnrolle, umgedrehter Topf, Fensterbank, drei Sprünge ohne Deckung.
 - **Gießen** (`jagd/pflanze.ts`) geht nur von oben, neben Kanne oder großem Topf, mit dem einen Knopf („Gießen“). Dann kommt ein Knackspiel, das es an keinem Schloss gibt (`knack/giessen.ts`, Zahlen `GIESSEN`): Halten kippt die
@@ -643,7 +663,7 @@ und durch ein Loch im Rolltor davon, ohne Gartentor. Regeln in `jagd/flieger.ts`
 - **Computergegner** nehmen ihn kaum: `VORHABEN.flieger`, im Mittel wollen 3 % der Bots überhaupt, je mutiger und geschickter, desto eher (`nimmtDenFlieger` in `bots/wesen.ts`). Dabei treffen sie so oft daneben wie beim Zappeln. Ohne Loch gehen sie oben eine halbe Minute auf und ab und fliegen dann trotzdem; danach nehmen sie einen gewöhnlichen Ausgang.
 - Wer so entkommt, bekommt die Auszeichnung „Flugkapitän“. Das Ereignis dazu ist `ausbruch` mit dem Durchgang 47 und danach `entkommen` mit `tor: -1` (`DARUEBER`).
 
-**Der Fehlstart.** Das Loch entsteht erst, wenn der Motor im Raumschiff in dieser Runde zum **zweiten** Mal läuft. Dann stottert es, zündet, hebt ab und kracht ins große Rolltor an der Ostseite. Es fällt auf seinen Platz zurück und liegt dort schief,
+**Der Fehlstart.** Das Loch entsteht erst, wenn der Motor im Raumschiff in dieser Runde zum **zweiten** Mal läuft. Dann stottert es, zündet, hebt ab und kracht ins große Rolltor an der Nordseite. Es fällt auf seinen Platz zurück und liegt dort schief,
 mit eingeknicktem Bein, und raucht weiter; begehbar bleibt es wie vorher. `Sicht.flieger.start` ist der Augenblick, aus dem Server und Gerät alles andere rechnen (`jagd/flieger/schiffslage.ts`). Wer später dazukommt, sieht darum dasselbe wie alle.
 
 - Wer im Schiff, darunter oder in seiner Bahn ist, fliegt hinaus wie geworfen: benommen, nie verloren. Wer den Motor angelassen hat, sieht einen Film bis zum Loch (`STARTFILM` in `sabotagefilm.ts`).
@@ -659,11 +679,11 @@ Oben dreht die Kamera von selbst zum Flugzeug (`brettziel` in `jagd/flieger/kame
 
 ### Das Terrarium und die Kreatur
 
-Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`GLASHAUS` in `jagd/biosphaere.ts`; dort stehen alle Maße, `terrarium.ts` und `kreatur.ts` halten die Regeln, die Zahlen
+Im Terrarienraum hinter der Küche steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`GLASHAUS` in `jagd/biosphaere.ts`; dort stehen alle Maße, `terrarium.ts` und `kreatur.ts` halten die Regeln, die Zahlen
 `TERRARIUMWERTE`, `KREATUR` und `KNACK.schnitt` bis `KNACK.gloeckchen`). Darin lebt die **Spledermaus** (en „spiderbat“): halb Spinne, halb Fledermaus, dunkel, flauschig, mit riesigen Augen.
 
-- **Sein Platz:** vor dem Riesenbett, ringsum mit Gang. Zum Bett und zur Südwand mit dem Rohrloch bleiben je 1,5 m, die drei Eingänge unters Bett sind frei. Verschoben wird es im Ganzen mit `VERSATZ`; alles darin ist in seinem eigenen
-  Maß gezeichnet (`modelle/terrariummass.ts`). Was darum herum liegt, zieht man von Hand nach: `KREATURNETZ`, das Tunnelloch in der Südwestecke, Krachmacher und Dinge.
+- **Sein Platz:** dicht an der Wand zur Küche (x 39,6 bis 50,6, z 47,5 bis 55,9), links davon bleibt der Weg aus dem Spinnentunnel frei. Bis 31.12.2026 stand es im Schlafzimmer vor dem Bett; dort ist jetzt eine Spielecke mit Bauklötzen. Verschoben wird es im Ganzen mit `VERSATZ`; alles darin ist in seinem eigenen
+  Maß gezeichnet (`modelle/terrariummass.ts`). Was darum herum liegt, zieht man von Hand nach: `KREATURNETZ`, Krachmacher und Dinge.
 - **Hinein und hinaus** geht es für Menschen immer durch das **Schlupfloch** unten in der Südscheibe, ohne Knopf und ohne Aufgabe. Die Kreatur passt da nicht durch. Solange sie frei ist, steht dazu die große **Klappe** in der
   Ostscheibe offen. Kommt sie heim, geht die Klappe zu; wer noch drin ist, nimmt das Schlupfloch, und wer gerade in der Öffnung steht, wird nicht eingeklemmt.
 - **Das Alien schaut durch das Glas, greift aber nicht hindurch**, auch nicht durch die offene Klappe: Hand und Faust hören an der Scheibe auf. Sicher ist man darin trotzdem nur vor der Hand. Horcht es, findet es einen wie überall.
@@ -867,7 +887,7 @@ Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steh
 | Waffe | Ausgang | Aufgabe | Fehler |
 | --- | --- | --- | --- |
 | `magnet` Magnetkanone | Katzenklappe | drei Metallplatten pendeln am Strahl, jede hängt anders schief: gegenhalten und loslassen, wenn sie vor der Klappe ist | daneben |
-| `frost` Froststrahler | Küchenfenster | die Scheibe in Bahnen zufrieren; der Strahl läuft dem Finger nur gemächlich nach | gibt es nicht, aber nach 7 s taut es |
+| `frost` Froststrahler | Fenster im Flur | die Scheibe in Bahnen zufrieren; der Strahl läuft dem Finger nur gemächlich nach | gibt es nicht, aber nach 7 s taut es |
 | `nagler` Plasma-Nagler | Bodenluke | vier Ecken des Deckels nageln, der auf dem Loch schwankt; mit jedem Nagel weniger | daneben |
 | `schweiss` Schweißstrahler | Lüftungsgitter | der krummen Naht folgen; der Brenner fährt von allein, man führt ihn auf und ab | viel zu weit neben der Naht |
 | `schaum` Schaumkanone | Mauseloch | fünf Ritzen, die nacheinander aufbrechen, die großen brauchen zwei Kleckse | auf Stein |
@@ -1057,6 +1077,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
   einstieg.ts                                 von wo und wie man in einen offenen Durchgang hineinläuft
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
+  garagenplan.ts  terrarienraum.ts            Bauplan der Garage und wie er ins Haus gedreht ist; Maße vom Terrarienraum
   grund.ts  tunnel.ts  rohre.ts               Garten mit Zaun, Toren und Hindernissen, Grundriss der Garage mit Tür und Treppe; Löcher, Netze und Laufen unter dem Boden; Öffnungen und Laufen in den Rohren
   knacken.ts  knack/                          wer woran arbeitet; die sechzehn Knackspiele, je eine Datei; Zahlen, Aufgaben und Leitung der fünf jüngsten in zahlen.ts, aufgaben.ts, leitung.ts
   alien-hand.ts  fangen.ts  schlag.ts          führen und Fangkreis; tragen und in den Karton; Faust, Welle und Zerstörung
@@ -1125,7 +1146,7 @@ packages/client/src/schuhkarton
   jagd/modelle/farbeimer.ts, rohraufstieg.ts, farbhaube.ts, eimerfarben.ts   Brett, Glasrohr, Eimer, Seilwinde und Klecks; der Abzweig im Rohr; wer getroffen wurde, ist bunt; die vier Farben
   jagd/modelle/krachzeug.ts       Krachmacher
   jagd/modelle/badezimmer.ts      Wände, Mosaik und Fenster vom Bad; badtuer.ts, wannenbau.ts, badmoebel.ts gehören dazu, badleben.ts bewegt, was sich rührt
-  jagd/modelle/verbindung.ts, gangbogen.ts   der Spinnentunnel zwischen Bad und Garage: Ziegel, Rampe, Luke, Wäscheleine; wie sein Bogen verläuft
+  jagd/modelle/verbindung.ts, gangbogen.ts   der Spinnentunnel zwischen Bad und Terrarienraum: Ziegel, Luke, Wäscheleine; wie sein Bogen verläuft
   jagd/modelle/heizraum.ts        der Heizraum mit dem Kessel, dahinter die Rohrgasse mit Wand und Blechdach
   jagd/modelle/wannenleben.ts, badwasser.ts, schaumhaube.ts   Boote, Strahl und Pfütze; das Wasser selbst; der Schaum auf dem Kopf
   jagd/modelle/lianenleben.ts, jagd/blattbild.ts   die Liane mit ihren federnden Blättern; Haltung, Taktring und Kamera dazu
@@ -1166,7 +1187,7 @@ Der Server nimmt den Kern aus `dist`, der Client aus der **Quelle** (Alias in `v
 `tsconfig.json`), weil der Bau im Wurzelverzeichnis alphabetisch läuft und `client` vor `schuhkarton-kern` kommt. Der
 Client importiert nur Unterpfade wie `@brauweg/schuhkarton-kern/jagd/arena`.
 
-Maße: 1 Einheit = 1 Meter, y nach oben, x nach rechts, z in der Übersicht nach unten. Das Haus reicht von 0 bis 68 und 0 bis 46, die Garage daran von 36 bis 64 und bis 64, der Garten von −15 bis 83 und ab −14, die Tunnel liegen 2,2 m tief, die Mauern sind
+Maße: 1 Einheit = 1 Meter, y nach oben, x nach rechts, z in der Übersicht nach unten. Das Haus reicht von 0 bis 68 und 0 bis 46, die Garage daneben von 69,2 bis 86 und 20,3 bis 48,3, der Terrarienraum dahinter von 36 bis 64 und bis 64, der Garten von −15 bis 83 und ab −14, die Tunnel liegen 2,2 m tief, die Mauern sind
 12 m hoch, der Schuhkarton 4,1 m. Orte und Maße stehen nur im Kern (`arena.ts`, `werte.ts`), die Modelle lesen sie von dort; `modelle/haus.test.ts` hält
 die gebaute Geometrie dagegen. Welche Dinge gerade im Weg stehen, rechnet `festmacher()` aus `dinge` der Sicht: Regeln, Vorhersage, Kamera und
 Zeiger des Alien nehmen alle diese Liste.
