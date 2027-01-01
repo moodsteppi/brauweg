@@ -21,9 +21,9 @@ function gezeichnet(h: Hausmodell, k: PerspectiveCamera): { dreiecke: number; au
   const s = new Vector3();
   let dreiecke = 0, aufrufe = 0;
   for (const n of netze(h)) {
-    const { index, drawRange, boundingSphere: b } = n.geometry;
+    const { boundingSphere: b } = n.geometry;
     if (n.frustumCulled && b && !insBild(k, s.copy(b.center), b.radius)) continue;
-    const zahl = Math.min(index!.count, drawRange.count) / 3;
+    const zahl = gezeichneteEcken(n.geometry).length / 3;
     if (zahl > 0) aufrufe++;
     dreiecke += zahl * (n.geometry instanceof InstancedBufferGeometry ? n.geometry.instanceCount : 1);
   }
@@ -44,6 +44,7 @@ function ecken(h: Hausmodell, name: RegExp): Map<string, Vector3[]> {
 }
 
 import { baueStreu, VOR_DEM_LOCH } from './streu';
+import { gezeichneteEcken } from '../../../modelle/stil-haus';
 
 describe('Der Wildgarten', () => {
   it.each([['hoch', 160_000, 140_000], ['niedrig', 91_000, 80_000]] as const)('kostet bei Güte %s im Ganzen weniger als %i Dreiecke, von keinem Platz aus mehr als %i, und höchstens 14 Zeichenaufrufe', (guete, ganz, blick) => {
@@ -145,7 +146,7 @@ describe('Der Wildgarten', () => {
     expect(Math.max(...e.get('wild-hecke')!.map((p) => p.y))).toBeLessThan(1.6);
     expect(Math.max(...e.get('wild-stamm')!.map((p) => p.y))).toBeLessThan(2.1);
     const da = new Set<string>();
-    garten(h).traverse((o) => { if (o.name !== 'flaechen' || !(o instanceof SkinnedMesh)) return; const s = o.geometry.getAttribute('skinIndex'), { index, drawRange } = o.geometry; for (let i = drawRange.start; i < drawRange.start + Math.min(index!.count, drawRange.count); i++) da.add(o.skeleton.bones[s.getX(index!.getX(i))]!.name); });
+    garten(h).traverse((o) => { if (o.name !== 'flaechen' || !(o instanceof SkinnedMesh)) return; const s = o.geometry.getAttribute('skinIndex'); for (const e of gezeichneteEcken(o.geometry)) da.add(o.skeleton.bones[s.getX(e)]!.name); });
     expect([da.has('wild-krone'), da.has('wild-stamm'), da.has('wild-schnitt'), da.has('wild-fest')]).toEqual([false, false, true, true]);
     expect(RIESENBAUM.hoch).toBeGreaterThan(10);
     h.entsorgen();
