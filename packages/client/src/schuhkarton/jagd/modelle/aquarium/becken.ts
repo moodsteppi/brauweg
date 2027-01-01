@@ -29,7 +29,7 @@ export function baueRahmen(k: Bastler, unten: Bone, oben: Bone, fein: boolean): 
   for (const h of [u, o]) k.an(unten, () => k.stueck(() => {
     const mx = (h.x0 + h.x1) / 2, bx = (h.x1 - h.x0) / 2 + 0.07, n = fein ? 10 : 6, schulter = h.y1 - 0.55, ring: P3[] = [[mx - bx, h.y0 + 0.01, 0], [mx - bx, schulter, 0], ...Array.from({ length: n + 1 }, (_, i): P3 => { const a = Math.PI * (1 - i / n); return [mx + Math.cos(a) * bx, schulter + Math.sin(a) * 0.63, 0]; }), [mx + bx, h.y0 + 0.01, 0]].map(([x, y]): P3 => [x!, y!, B.z0 + G / 2]);
     k.schlauch(ring, 0.12, fein ? 8 : 6, MESSING);
-    for (const s of [-1, 1]) for (const t of [0.35, 0.95]) k.bei(lage(mx + s * bx, h.y0 + t, B.z0 - 0.01), () => k.kugel(0.055, 6, papp('#9ffcf0', 0, LEUCHTET)));
+    for (const s of [-1, 1]) for (const t of [0.35, 0.95]) k.bei(lage(mx + s * bx, h.y0 + t, B.z0 - 0.01), () => k.kugel(0.055, fein ? 6 : 4, papp('#9ffcf0', 0, LEUCHTET)));
   }));
   // Das Brett von Momos Tisch herüber.
   const s = STEGBRETT;

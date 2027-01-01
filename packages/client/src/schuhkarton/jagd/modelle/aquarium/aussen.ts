@@ -11,13 +11,14 @@ import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WASSER_GLSL, type Wasseruniformen } from './stoff';
 
 /** So weit reicht das Licht vor den Scheiben (m), und so hoch liegt es über dem Boden: über den hellen Flecken der Terrarien (terrarien/einrichtung.ts). */
-const WEIT = 6.5, HOCH = 0.055, B = BECKEN, T = TERRARIENRAUM;
+export const LICHTWEIT = 6.5;
+const WEIT = LICHTWEIT, HOCH = 0.055, B = BECKEN, T = TERRARIENRAUM;
 /** Fische, deren Schatten man sieht. */
 const SCHATTEN = 4;
 
 const VERTEX = /* glsl */ `
   attribute vec3 aWie; varying vec3 vOrt, vWie;
-  void main() { vOrt = position; vWie = aWie; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }`;
+  void main() { vOrt = position; vWie = aWie; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz *= 1.0 - min(0.1, 0.006 / max(0.05, -p.z) + 0.0004); gl_Position = projectionMatrix * p; }`;
 const FRAGMENT = /* glsl */ `
   varying vec3 vOrt, vWie; uniform vec4 uFisch[${SCHATTEN}];
   ${WASSER_GLSL}
@@ -54,7 +55,8 @@ export function baueAussenlicht(u: Wasseruniformen): Aussenlicht {
   const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(ort, 3)); g.setAttribute('aWie', new Float32BufferAttribute(wie, 3)); g.setIndex(index);
   // Nur Licht dazu, nie etwas abgedeckt: So stört die Reihenfolge niemanden.
   const stoff = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...u, uFisch: { value: fisch } } });
-  const netz = new Mesh(g, stoff); netz.name = 'aquariumlicht'; netz.renderOrder = 1.2; netz.frustumCulled = false; netz.raycast = () => {};
+  // Ein Schein wie die im Haus: gleicher Name, und ebenso ein paar Millimeter zur Kamera gerückt (stil-haus.ts). Daran erkennt ihn auch die Flackersuche.
+  const netz = new Mesh(g, stoff); netz.name = 'flecken'; netz.renderOrder = 1.2; netz.frustumCulled = false; netz.raycast = () => {};
   return {
     netz,
     fische(orte) { fisch.forEach((v, i) => { const o = orte[i]; if (o) v.set(o.x, Math.max(0, o.z - B.z0), Math.sign(Math.sin(o.winkel)) || 1, 1); else v.w = 0; }); },

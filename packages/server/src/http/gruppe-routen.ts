@@ -160,7 +160,7 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
     const k = await konto(request);
     const { bereit } = z.object({ bereit: z.boolean() }).parse(request.body);
     // Die Zusage der Führung kann den Start auslösen — gesperrte Spiele wie beim Start abweisen.
-    const spiel = dienst.modusVon(k.id) as GameId | undefined;
+    const spiel = dienst.spielDerZusage(k.id) as GameId | undefined;
     if (bereit && spiel && deps.plattform) requireSpielbar(spiel, deps.plattform(request), deps.umfang);
     return reply.send(await dienst.bereit(k.id, bereit));
   });

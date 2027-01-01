@@ -9,22 +9,23 @@ import { ANEMONEN } from './wald';
 
 /** Verzweigt sich, jeder Ast dünner als der, aus dem er kommt. */
 export function baumkoralle(k: Bastler, x: number, y: number, z: number, hoch: number, farbe: string, spitze: string, dreh: number, fein: boolean): void {
-  const a = papp(farbe, 1.2, GLIMMT);
+  // Die Seitenäste ohne Umriss: So dünn sind sie im Wasser auch so zu erkennen.
+  const a = papp(farbe, 1.2, GLIMMT), duenn = papp(farbe, 0, GLIMMT);
   k.bei(lage(x, y - 0.05, z, dreh), () => {
-    for (const [u, v, h, g] of ([[0.05, 0, 1, 1], [0.42, 0.1, 0.78, 0.8], [-0.4, 0.06, 0.84, 0.85], [0.16, -0.3, 0.62, 0.7], [-0.2, 0.28, 0.58, 0.7]] as const).slice(0, fein ? 5 : 3)) {
+    for (const [u, v, h, g] of ([[0.05, 0, 1, 1], [0.42, 0.1, 0.78, 0.8], [-0.4, 0.06, 0.84, 0.85], [0.16, -0.3, 0.62, 0.7], [-0.2, 0.28, 0.58, 0.7]] as const).slice(0, fein ? 4 : 3)) {
       const p: P3[] = [[0, 0, 0], [u * hoch * 0.3, h * hoch * 0.34, v * hoch * 0.4], [u * hoch * 0.8, h * hoch * 0.7, v * hoch * 0.8], [u * hoch * 0.95, h * hoch, v * hoch]], s = u >= 0 ? 1 : -1;
-      k.schlauch(p, (t) => 0.085 * g * hoch * (1 - 0.45 * t) + 0.01, fein ? 6 : 5, a);
+      k.schlauch(fein ? p : [p[0]!, p[1]!, p[3]!], (t) => 0.085 * g * hoch * (1 - 0.45 * t) + 0.01, fein ? 5 : 4, a);
       const ast: P3[] = [p[1]!, [p[1]![0] + s * 0.17 * hoch, p[1]![1] + 0.15 * hoch, p[1]![2] + 0.06], [p[1]![0] + s * 0.22 * hoch, p[1]![1] + 0.36 * hoch, p[1]![2] + 0.08]];
-      k.schlauch(ast, (t) => 0.058 * g * hoch * (1 - 0.4 * t) + 0.008, 5, a);
-      for (const q of fein ? [p[3]!, ast[2]!] : [p[3]!]) k.bei(lage(...q), () => k.kugel(0.062 * hoch, 5, papp(spitze, 0, GLIMMT)));
+      k.schlauch(fein ? ast : [ast[0]!, ast[2]!], (t) => 0.058 * g * hoch * (1 - 0.4 * t) + 0.008, 4, duenn);
+      if (fein) for (const q of [p[3]!, ast[2]!]) k.bei(lage(...q), () => k.kugel(0.062 * hoch, 4, papp(spitze, 0, GLIMMT)));
     }
   });
 }
 /** Ein Teller auf einem Stiel, mit welligem Rand. */
 function tisch(k: Bastler, x: number, y: number, z: number, r: number, hoch: number, farbe: string, hell: string, fein: boolean): void {
-  const n = fein ? 11 : 8;
+  const n = fein ? 11 : 7;
   k.bei(lage(x, y, z, x * 2, 0.08, 0.06), () => {
-    k.drehkoerper([[r * 0.3, -0.04], [r * 0.14, hoch * 0.4], [r * 0.3, hoch * 0.8]], fein ? 8 : 6, papp(farbe, 1.1));
+    k.drehkoerper([[r * 0.3, -0.04], [r * 0.14, hoch * 0.4], [r * 0.3, hoch * 0.8]], 6, papp(farbe, 0));
     const ring = (g: number, h: number): P3[] => kreis(1, n).map(([a, b], i): P3 => [a * r * g * (1 + 0.07 * Math.sin(i * 2.5)), h + 0.035 * Math.sin(i * 1.9) * g, -b * r * g]);
     k.haut([ring(0.25, hoch * 0.78), ring(0.95, hoch * 0.9), ring(1, hoch), ring(0.8, hoch * 0.985), ring(0.03, hoch * 0.93)], papp(farbe, 1.3, GLIMMT), 0.5);
     for (let i = 0; i < (fein ? 4 : 0); i++) { const a = i * 2.4, q = r * 0.68 * Math.sqrt((i + 0.5) / 4); k.bei(lage(Math.cos(a) * q, hoch * 0.955, Math.sin(a) * q), () => k.kugel(0.045, 5, papp(hell, 0, LEUCHTET), 0.03)); }
@@ -44,14 +45,14 @@ function roehren(k: Bastler, x: number, y: number, z: number, g: number, farben:
 /** Ein Fächer: Adern aus Strichen auf einem dünnen Blatt, das quer zur Strömung steht. */
 function faecher(k: Bastler, x: number, y: number, z: number, r: number, dreh: number, farbe: string, ader: string, fein: boolean): void {
   k.bei(lage(x, y, z, dreh, -0.12), () => {
-    const n = fein ? 15 : 9, um: P2[] = [[-0.03 * r, 0], [0.03 * r, 0], ...Array.from({ length: n }, (_, i): P2 => { const a = -0.25 + (i / (n - 1)) * (Math.PI + 0.5), g = r * (1 + 0.08 * Math.sin(i * 2.2)); return [Math.cos(a) * g * 0.85, r * 0.75 + Math.sin(a) * g * 0.75]; })];
+    const n = fein ? 11 : 8, um: P2[] = [[-0.03 * r, 0], [0.03 * r, 0], ...Array.from({ length: n }, (_, i): P2 => { const a = -0.25 + (i / (n - 1)) * (Math.PI + 0.5), g = r * (1 + 0.08 * Math.sin(i * 2.2)); return [Math.cos(a) * g * 0.85, r * 0.75 + Math.sin(a) * g * 0.75]; })];
     k.blatt(um, { farbe, muster: 'papier', linie: 1.3, licht: GLIMMT });
     for (let i = 0; i < (fein ? 7 : 4); i++) { const a = 0.2 + (i / (fein ? 6 : 3)) * (Math.PI - 0.4), zu: P2 = [Math.cos(a) * r * 0.7, r * 0.75 + Math.sin(a) * r * 0.6], mitte: P2 = [zu[0] * 0.4, zu[1] * 0.5]; for (const s of [0.006, -0.006]) k.zug([[0, 0.05], mitte, zu], ader, 2.4 - 0.2 * i, s); }
   });
 }
 /** Ein Kelch wie eine Vase, in dem es leuchtet. */
 function kelch(k: Bastler, x: number, y: number, z: number, r: number, hoch: number, farbe: string, licht: string, fein: boolean): void {
-  k.bei(lage(x, y - 0.03, z, 0, 0.1, x % 0.2), () => { k.drehkoerper([[r * 0.35, 0], [r * 0.3, hoch * 0.3], [r, hoch * 0.85], [r * 1.05, hoch], [r * 0.85, hoch * 0.97], [r * 0.3, hoch * 0.45], [0, hoch * 0.4]], fein ? 11 : 7, papp(farbe, 1.3, GLIMMT)); k.bei(lage(0, hoch * 0.6, 0), () => k.kugel(r * 0.36, 6, papp(licht, 0, LEUCHTET))); });
+  k.bei(lage(x, y - 0.03, z, 0, 0.1, x % 0.2), () => { k.drehkoerper([[r * 0.35, 0], [r * 0.3, hoch * 0.3], [r, hoch * 0.85], [r * 1.05, hoch], [r * 0.85, hoch * 0.97], [r * 0.3, hoch * 0.45], [0, hoch * 0.4]], fein ? 9 : 6, papp(farbe, 1.3, GLIMMT)); k.bei(lage(0, hoch * 0.6, 0), () => k.kugel(r * 0.36, 6, papp(licht, 0, LEUCHTET))); });
 }
 
 export function baueKorallen(k: Bastler, w: Zufall, fein: boolean): void {
@@ -69,7 +70,7 @@ export function baueKorallen(k: Bastler, w: Zufall, fein: boolean): void {
     baumkoralle(k, 63.25, kies(63.25, 61.6), 61.6, 1.5, '#b86ff0', '#f6e4ff', 2.2, fein); tisch(k, 62.85, kies(62.85, 59.15) - 0.03, 59.15, 0.55, 0.55, '#ff9a6b', '#fff0d0', fein); roehren(k, 59.9, kies(59.9, 58.25), 58.25, 1.05, ['#e06fb0', '#f59acb'], fein); hirn(k, 61.2, kies(61.2, 58.35) - 0.02, 58.35, 0.34, '#7fc8e8', '#2f6f9a', fein);
     kelch(k, 54.2, kies(54.2, 58.25), 58.25, 0.34, 0.8, '#f0a04f', '#fff3b0', fein); baumkoralle(k, 52.1, kies(52.1, 58.25), 58.25, 0.95, '#57b8e8', '#eafaff', 0.2, fein); faecher(k, 47.55, kies(47.55, 59.35), 59.35, 0.75, 0.9, '#ff8a8f', '#b03a52', fein); roehren(k, 56.6, kies(56.6, 58.2), 58.2, 0.7, ['#a5e06a', '#d2f08a'], fein);
   });
-  for (const a of ANEMONEN) k.stueck(() => k.bei(lage(a.x, (a.y ?? kies(a.x, a.z)) - 0.04, a.z), () => k.drehkoerper([[a.r * 0.75, 0], [a.r * 0.62, 0.1], [a.r * 0.85, 0.2], [a.r * 0.5, 0.21], [0, 0.18]], fein ? 11 : 7, papp(a.unten, 1.3, GLIMMT))));
+  for (const a of ANEMONEN) k.stueck(() => k.bei(lage(a.x, (a.y ?? kies(a.x, a.z)) - 0.04, a.z), () => k.drehkoerper([[a.r * 0.75, 0], [a.r * 0.62, 0.1], [a.r * 0.85, 0.2], [a.r * 0.5, 0.21], [0, 0.18]], fein ? 9 : 6, papp(a.unten, 0, GLIMMT))));
   // In der Höhle: Kristalle und Pilzchen geben das einzige Licht, und an der Rückwand hat jemand gemalt.
   k.stueck(() => {
     kristalle(k, 47.85, 0, 60.75, 0.85, '#58d6e6', '#c8fbff', 0.4, fein ? 5 : 3); kristalle(k, 50.7, 0, 60.55, 0.5, '#f08fe0', '#ffd6fa', 1.9, 3); kristalle(k, 50.2, 0, 63.45, 0.6, '#8dffb0', '#e0ffe8', 2.6, 3);

@@ -581,9 +581,10 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 - **Vorhersage:** Schwimmen und Loslassen rechnet das Gerät mit `menschSchritt` voraus, also sofort; nur das Zugreifen wartet auf den Server. `becken.test.ts` misst beides mit 150 ms je Richtung: unter 2 cm daneben.
 - **Ansehen:** `proben/wasser.html` zeigt jede Haltung mit Blase (`?bild=fisch&skins=1` für alle Figuren).
 
-**Das Aquarium im Bild** (`jagd/modelle/aquarium/`):
+**Das große Aquarium im Bild:**
 
-- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens sieben Aufrufe. Gezeichnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte 66.000 Dreiecke, bei wenig 28.000 (`aquarium.test.ts`).
+- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens acht Aufrufe. Gezeichnet und gerechnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte höchstens 60.000 Dreiecke, bei wenig 24.000, auch mit Algen und Kiesel am Filter (`aquarium.test.ts`).
+- **Licht nach draußen** (`aussen.ts`): Vor den Scheiben liegt ein Netz aus Kringeln auf Boden, Ostwand und Decke, durch das die Schatten der großen Fische ziehen.
 - **Wasser** (`stoff.ts`): Jeder Bildpunkt rechnet, wie viele Meter Wasser zwischen ihm und dem Auge liegen, und geht danach in die Farbe des Wassers über. So stimmt dieselbe Rechnung für den, der darin schwimmt, für den vor der Scheibe und für das Alien über dem Haus. Auf allem, was nach oben schaut, tanzt ein Lichtnetz. Figuren haben ihren eigenen Stoff und werden nicht trüb.
 - **Durchsichtiges** (`luft.ts`) ist ein einziges Netz: Scheiben, Wasserhäute, Spiegel, Strahlen, Blasen. Die Haut wölbt sich, wenn jemand davorsteht (`beule`), und schlägt Ringe, wenn jemand hindurchgeht (`hindurch`).
 - **Pflanzen, Anemonen und Röhrenaale** (`wald.ts`) sind ein Streifen Papier, viele Male gesetzt; gebogen werden sie auf der Grafikkarte. Sie weichen Schwimmenden und großen Fischen aus, die Aale verschwinden im Kies.
@@ -1616,7 +1617,7 @@ geplatzt, platscht es 4 m um den Hahn. Schleichen ist 10 dB leiser als Rennen, t
 
 - **Eine Funktion:** `szene.inkursion(u, richtung, ort?)`, je Bild. `richtung` ist 1 (es läuft), 0 (es steht) oder -1 (die Zeit wird zurückgedreht); `inkursion(null, 0)` heißt vorbei. Ohne `ort` ist es der Film: direkt, breit, in einem großen Raum. Mit `ort` hören es die anderen im Haus: aus der Richtung des Kastens, dumpf durch das Glas und mit weniger Raketen. Mit `inkursion(0, 0)` werden die Töne schon vorher gerechnet.
 - **Die Zeiten stehen nicht im Klang.** Er liest dieselben Listen wie das Bild (`TAKTE`, `FLUEGE`, `PHASE` in `modelle/planet/verlauf.ts`). Wer dort etwas verschiebt, verschiebt den Ton mit. Zu jedem Eintrag gehört genau ein Ton.
-- **112 Raketen sind kein Summen:** Einzeln klingen nur die Treffer, die auch voll aufblitzen (`EINZELN`), und je Salve zwei Vorbeiflüge von Seite zu Seite. Alle anderen Treffer sind der `teppich` darunter, so laut, wie sie gerade dicht fallen; Abgefangene sind ein trockener Knall.
+- **So viele Raketen sind kein Summen:** Einzeln klingen nur die Treffer, die auch voll aufblitzen (`EINZELN`), und je Salve zwei Vorbeiflüge von Seite zu Seite. Alle anderen Treffer sind der `teppich` darunter, so laut, wie sie gerade dicht fallen; Abgefangene sind ein trockener Knall.
 - **Was dem Bild folgt** (`folgt`), ist immer dort, wo `u` ist, egal wie schnell der Film läuft: der singende Ring des Portals, die Vorbeiflüge, das Ächzen der Gezeiten und der Sog.
 - **Groß klingt, was aus der Stille kommt:** 0,35 s vor dem Erstkontakt und 0,15 s vor dem weißen Kern wird alles andere leise. Mit der Implosion reißt alles ab, auch der Hall, und bis zum Ring ist wirklich nichts zu hören (`imNichts`), in beiden Richtungen. Im Film treten dafür auch Musik und Geräusche zurück, im Haus fast nur die Musik. Der Anlauf der Hand bleibt immer vorn.
 - **Rückwärts** läuft derselbe Puffer umgedreht, so schnell, wie gedreht wird, und hört in dem Bild auf, in dem sein Eintrag steht. Dazu tickt ein Uhrwerk; bei 0 rastet es ein, und der Akkord steht in Dur.
