@@ -2,7 +2,7 @@
  * Der Weg im großen Aquarium: durch welche Wasserhaut es hinein- und hinausgeht, und drinnen in alle Richtungen um das Riff herum. Der Wegweiser (wegweiser.ts) kennt nur den Boden;
  * hier zählt auch die Höhe, denn die Kiste auf dem Riff liegt genau über der in der Höhle.
  */
-import { BECKEN, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { BECKEN, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { imWasser } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import { MOMOTISCH } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -26,11 +26,28 @@ const inHoehle = (p: Punkt3): boolean => p.x < H.x1 && p.z > H.z0 && p.y < H.dac
 const NAH = 0.8, AUF_DEN_TISCH = 7, OBEN = MOMOTISCH.hoehe - 0.5;
 /** Vom Tisch aufs Brett geht es gerade hinüber: Wer schräg läuft, fällt neben ihm hinunter. */
 const AM_STEG = { x: (STEGBRETT.x0 + STEGBRETT.x1) / 2, y: STEGBRETT.hoehe, z: STEGBRETT.z0 - 0.3 };
+/** So weit (m) hält man Abstand vom Wrack. */
+const AM_WRACK = 0.6;
 /** In der Scheibe steckt man schon in der Wasserhaut, aber noch nicht im Wasser: Für den Wegweiser draußen ist dort Wand, und das Zeichen verschwände genau dann, wenn man hindurchgeht. */
 export const inDerHaut = ({ x, y = 0, z }: Ort): boolean => z > BECKEN.z0 - 0.7 && z <= BECKEN.z0 + BECKEN.glas && Object.values(WASSERHAUT).some((h) => x > h.x0 - 0.4 && x < h.x1 + 0.4 && Math.abs(y - h.y0) < 1.4);
 /** Ein Meter im Wasser dauert so viel länger als einer zu Fuß. */
 const LANGSAMER = MENSCH.tempo / TAUCHEN.tempo;
 
+/** Wer tief schwimmt, stößt ans Wrack: Der Weg macht einen Bogen darum, auf der Seite, an der er ohnehin vorbeikommt, und nie zwischen ihm und der Wand. */
+function umsWrack(von: Punkt3, weg: readonly Punkt3[]): Punkt3[] {
+  const { x, z, r, hoehe } = WRACK, aus: Punkt3[] = [];
+  weg.forEach((b, i) => {
+    const a = i ? weg[i - 1]! : von, dx = b.x - a.x, dz = b.z - a.z, q = dx * dx + dz * dz, s = q > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / q)) : 0;
+    const ox = a.x + dx * s - x, oz = a.z + dz * s - z, d = Math.hypot(ox, oz), y = a.y + (b.y - a.y) * s;
+    // Liegt das Ziel selbst dicht daran, geht es geradewegs hin.
+    if (s > 0.02 && s < 0.98 && d < r + 0.4 && y < hoehe + 0.1) {
+      const nx = d > 0.01 ? ox / d : 0, nz = d > 0.01 ? oz / d : -1, wand = z + nz * (r + AM_WRACK) > BECKEN.z1 - 0.4, seite = wand ? -1 : 1;
+      aus.push({ x: x + nx * seite * (r + AM_WRACK), y, z: z + nz * seite * (r + AM_WRACK) });
+    }
+    aus.push(b);
+  });
+  return aus;
+}
 /** Im Wasser von hier nach dort. */
 export function schwimmweg(von: Punkt3, nach: Punkt3): Wasserweg {
   const zwischen: Punkt3[] = [];
@@ -40,7 +57,7 @@ export function schwimmweg(von: Punkt3, nach: Punkt3): Wasserweg {
   if (ueberRiff(nach) && von.y < RIFFSIMS.hoehe - 0.5 && !ueberRiff(von)) zwischen.push(UEBERM_SIMS);
   // Wer schon weiter ist als ein Zwischenpunkt, soll nicht zu ihm zurück.
   while (zwischen.length && (weit3(von, zwischen[0]!) < NAH || (zwischen[1] && weit3(von, zwischen[1]) < weit3(zwischen[0]!, zwischen[1])))) zwischen.shift();
-  const weg = [...zwischen, nach];
+  const weg = umsWrack(von, [...zwischen, nach]);
   return { weg, laenge: weg.reduce((n, p, i) => n + weit3(p, i ? weg[i - 1]! : von), 0) };
 }
 const kuerzer = (a: (Wasserweg & { dauert: number }) | null, b: (Wasserweg & { dauert: number }) | null): (Wasserweg & { dauert: number }) | null => (!a || (b && b.dauert < a.dauert) ? b : a);
