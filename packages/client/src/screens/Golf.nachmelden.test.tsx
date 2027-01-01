@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -43,8 +43,17 @@ vi.mock('../api', () => ({
 /** Was `useTable` je Tisch liefert; ohne Eintrag: noch keine Nachricht. */
 let tische: Record<string, unknown> = {};
 const OHNE = { view: null, party: null, table: null, status: 'connecting', send: () => {}, sendTakt: () => {}, reconnect: () => {} };
+/** Der Rückruf des Bildschirms für Absagen des Servers (fünfter Parameter von `useTable`). */
+let weiseAb: ((code: string) => void) | undefined;
 vi.mock('../useTable', () => ({
-  useTable: (id: string | null, _spiel: unknown, _takt: unknown, beiSicht: (m: unknown) => void) => {
+  useTable: (
+    id: string | null,
+    _spiel: unknown,
+    _takt: unknown,
+    beiSicht: (m: unknown) => void,
+    beiAbweisung?: (code: string) => void,
+  ) => {
+    weiseAb = beiAbweisung;
     const stand = (id === null ? OHNE : (tische[id] ?? OHNE)) as { view: unknown };
     if (stand.view) beiSicht(stand.view);
     return stand;
@@ -107,9 +116,10 @@ vi.mock('../minispiele/golf/neu/Partie', async () => {
   const { useEffect } = await import('react');
   return {
     Partie: ({ onFertig, onVerlassen }: { onFertig: (z: unknown) => void; onVerlassen: () => void }) => {
+      const { fertig } = stand.z as Partiezustand;
       useEffect(() => {
-        if ((stand.z as Partiezustand).fertig) onFertig(stand.z);
-      }, []);
+        if (fertig) onFertig(stand.z);
+      }, [fertig]);
       return <button type="button" aria-label="Zurück am Tisch" onClick={onVerlassen} />;
     },
   };
@@ -117,6 +127,7 @@ vi.mock('../minispiele/golf/neu/Partie', async () => {
 
 import type { Karte } from '../minispiele/golf/karte';
 import type { Partiezustand } from '../minispiele/golf/physik';
+import { t } from '../i18n';
 import { NACHMELDE_MS } from '../minispiele/golf/ergebnismeldung';
 import { KARTEN } from '../minispiele/golf/karten';
 import { Golf } from './Golf';
@@ -162,6 +173,7 @@ beforeEach(async () => {
   await stelle('fertig');
   vi.useFakeTimers();
   tische = {};
+  weiseAb = undefined;
   createTable.mockReset();
   leaveTable.mockReset().mockResolvedValue({ ok: true });
   localStorage.clear();
@@ -174,7 +186,7 @@ describe.each([
   { name: 'GolfNeu', Bildschirm: GolfNeu, bahn: 'neu-eisberg-1-eisscholle' },
   { name: 'Golf (alt)', Bildschirm: Golf, bahn: KARTEN[0]!.id },
 ])('$name: Ergebnis nachmelden', ({ Bildschirm, bahn }) => {
-  async function beginne(anfang: object = {}, mit = 'open'): Promise<{
+  async function beginne(anfang: object = {}, mit = 'open', sofort = 1): Promise<{
     send: ReturnType<typeof vi.fn>;
     zeige: (teil?: object, status?: string, rahmen?: Rahmen) => Promise<void>;
     /** Nur die Leitung wechselt; die Sicht bleibt dasselbe Objekt. */
@@ -187,8 +199,8 @@ describe.each([
     tische.t1 = tisch(send, bahn, anfang, mit);
     ansicht.rerender(<Bildschirm startTisch="t1" onBack={() => {}} />);
     await warte(500);
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]![0]).toMatchObject({ art: 'ergebnis', schlaege: [5, 4], jeLoch: [[5, 4]] });
+    expect(send).toHaveBeenCalledTimes(sofort);
+    if (sofort > 0) expect(send.mock.calls[0]![0]).toMatchObject({ art: 'ergebnis', schlaege: [5, 4], jeLoch: [[5, 4]] });
     const zeichne = async (): Promise<void> => {
       ansicht.rerender(<Bildschirm startTisch="t1" onBack={() => {}} />);
       await warte(0);
@@ -282,9 +294,49 @@ describe.each([
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it('eine Abweisung beendet das Nachmelden nicht', async () => {
+    const { send, zeige, leitung } = await beginne();
+    // Mit `!`: Reichte der Bildschirm keinen Rückruf herein, prüfte die Probe sonst nichts.
+    act(() => weiseAb!('error.actionRejected'));
+    await leitung('connecting');
+    await zeige();
+    await warte(NACHMELDE_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+  });
+
   describe('widerspricht keinem anderen Menschen', () => {
     const zug = (sitz: number, takt: number, nr = 0): object => ({ sitz, takt, nr, rx: 0, ry: -1, kraft: 0.5 });
     const ZU_ZWEIT = { botSitze: [], zuege: [zug(0, 10), zug(1, 12)] };
+
+    const EIN_SCHLAG_MEHR = { ...ZU_ZWEIT, zuege: [...ZU_ZWEIT.zuege, zug(1, 30, 1)] };
+
+    it('erste Meldung, Leitung offen und gleiche Züge: geht sofort und genau einmal hinaus', async () => {
+      const { send } = await beginne(ZU_ZWEIT);
+      await warte(NACHMELDE_MS - 1_000);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('erste Meldung ohne Leitung: geht nicht hinaus, wenn der Server einen fremden Schlag mehr kennt', async () => {
+      const { send, zeige } = await beginne(ZU_ZWEIT, 'reconnecting', 0);
+      await zeige(EIN_SCHLAG_MEHR);
+      await warte(NACHMELDE_MS * 5);
+      expect(document.querySelector('[data-golf-abschluss], .gf-rangliste')).not.toBeNull();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('erste Meldung, Leitung schon offen, aber die Antwort auf join fehlt noch: wartet die Sicht ab', async () => {
+      await stelle('spiel');
+      const { send, zeige, leitung } = await beginne(ZU_ZWEIT, 'reconnecting', 0);
+      await stelle('fertig');
+      await leitung('open');
+      await warte(500);
+      expect(document.querySelector('[data-golf-abschluss], .gf-rangliste')).not.toBeNull();
+      expect(send).not.toHaveBeenCalled();
+      await zeige(EIN_SCHLAG_MEHR);
+      await warte(NACHMELDE_MS * 5);
+      expect(send).not.toHaveBeenCalled();
+    });
 
     it('gleiche Zugliste: meldet nach, auch wenn die Sicht nur den Zuwachs trägt', async () => {
       const { send, zeige } = await beginne(ZU_ZWEIT);
@@ -294,7 +346,7 @@ describe.each([
     });
 
     it.each([
-      ['ein fremder Schlag mehr', { ...ZU_ZWEIT, zuege: [...ZU_ZWEIT.zuege, zug(1, 30, 1)] }],
+      ['ein fremder Schlag mehr', EIN_SCHLAG_MEHR],
       ['ein fremder Schlag mehr, als Zuwachs', { ...ZU_ZWEIT, abIndex: 2, zuege: [zug(1, 30, 1)] }],
       ['ein eigener Schlag fehlt beim Server', { ...ZU_ZWEIT, zuege: [zug(1, 12)] }],
       [
@@ -356,6 +408,14 @@ describe.each([
       expect(endtafel()).not.toBeNull();
       expect(leaveTable).not.toHaveBeenCalled();
       expect(onBack).not.toHaveBeenCalled();
+
+      // Der zweite Tipp, auf der Endtafel, geht hinaus — sonst käme man nie mehr von ihr weg.
+      // (Der alte Bildschirm hat ihn zweimal: als Pfeil im Kopf und als Knopf darunter.)
+      fireEvent.click(screen.getAllByRole('button', { name: t('golf.ergebnis.zurueck') }).at(-1)!);
+      await warte(0);
+      expect(leaveTable.mock.calls).toEqual([['t1']]);
+      expect(onBack).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledTimes(1);
     });
 
     it('mitten im Loch: aufgeben und gehen wie bisher', async () => {

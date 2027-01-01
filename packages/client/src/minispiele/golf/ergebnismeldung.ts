@@ -102,6 +102,14 @@ function widerspruchMoeglich(m: Meldung, sicht: GolfSicht, sitz: number | null, 
   return nochEiner && netz?.serverbasis(sicht.ausstiege) !== m.basis;
 }
 
+/** Sind alle anderen Sitze Bots? Ein ausgestiegener Mensch zählt als Mensch: Er kann gemeldet haben. */
+function nurBots(sicht: GolfSicht, sitz: number | null): boolean {
+  for (let s = 0; s < sicht.sitze; s += 1) {
+    if (s !== sitz && !sicht.botSitze.includes(s)) return false;
+  }
+  return true;
+}
+
 export function useErgebnismeldung({
   tischId,
   tisch,
@@ -118,6 +126,8 @@ export function useErgebnismeldung({
   sendRef.current = tisch.send;
   const netzRef = useRef(netz);
   netzRef.current = netz;
+  const sichtRef = useRef(tisch.view);
+  sichtRef.current = tisch.view;
 
   const sende = useCallback((aktion: unknown): void => {
     zuletztRef.current = Date.now();
@@ -189,7 +199,17 @@ export function useErgebnismeldung({
         // Tafel als Schlaglimit + 1 und darf nie Bestleistung werden.
         eingelocht: (zustand.eingelochtJeLoch ?? []).map((reihe) => [...(reihe ?? [])]),
       };
-      sende(aktion);
+      /*
+       * Gleich hinaus geht sie nur allein gegen Bots. Der Server nimmt je Sitz
+       * die ERSTE Meldung, und ohne Leitung reichte `useTable` sie noch vor der
+       * frischen Sicht nach — auch wenn sie ohne die letzten Schläge eines
+       * anderen gerechnet ist. Sitzt oder saß noch ein Mensch am Tisch, wird
+       * sie deshalb nur gemerkt; der Sendeeffekt oben schickt sie nach
+       * demselben Zeichnen, sobald Leitung, Sicht und Zugliste stimmen.
+       * `zuletztRef` bleibt dabei stehen, sonst wartete er erst den Abstand ab.
+       */
+      const nachricht = sichtRef.current;
+      if (nachricht !== null && nurBots(nachricht.view, nachricht.seat)) sende(aktion);
       if (tischId !== null) setGemerkt({ tisch: tischId, aktion, pruef, basis: bruecke?.rechenbasis() ?? '' });
       return daten;
     },
