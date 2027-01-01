@@ -443,6 +443,9 @@ Ein Zimmer unter freiem Himmel, x −15 bis 34 und z 47,4 bis 86, im Westen und 
     | `papierboot` am Damm | 51 | Kurbel | Schlösser knacken, zuletzt kurbeln (`knack/kurbeln.ts`) | `biber` |
 
   - **Der Damm** (`jagd/damm.ts`) steht für alle in `sicht.damm`: `zu`, `kurbelt` oder `offen`, seit wann und wie weit. Das Alien erfährt „kurbelt“ nur, wenn es hinsieht; offen hört und sieht es jeder.
+  - **Aufkurbeln** (`knack/kurbeln.ts`, Zahlen in `KNACK.kurbeln`) heißt: so schnell wie möglich drehen. Zwölf Umdrehungen öffnen den Damm, zügig gedreht sind das sechs bis acht Sekunden; nichts rutscht zurück, und wer neu ansetzt, macht am selben Schieber weiter.
+    Wird man nach gut einer Sekunde Anlauf zu langsam oder hört auf, **quietscht** es: Jedes Alien, das da ist und nicht gerade übertönt wird, hört die Richtung (`laermt`), höchstens alle 2,5 s. Gesperrt ist dabei nichts, und wer ganz stillsteht, macht keinen Lärm mehr.
+    Ein Zug nennt den ganzen Stand, höchstens zwölfmal je Sekunde. Mehr als 2,6 Umdrehungen je Sekunde zählen nicht, gleich was ein Gerät schickt: Unter viereinhalb Sekunden geht es nie. Computergegner kurbeln je nach Stärke schneller oder langsamer und kommen manchmal ins Stocken.
   - **Computergegner** kennen den Weg durchs Fenster, die Pilze und alle drei Ausgänge. Das Alien sucht hier, wenn es im Wildgarten etwas rascheln hört.
   - Welcher Weg es war, sagt `ausbruch.durchgang`; das Tor ist bei diesen dreien −1.
 - **Welt** (`jagd/modelle/wildgarten/`, zusammengesetzt in `index.ts`; die Gruppe heißt `wildwelt`)
@@ -504,9 +507,9 @@ Alle drei führen gleich ganz in die Freiheit, ohne Weg zum Gartentor. Schlüsse
 
 - **Eichhörnchen** (`eichhorn`, Werkzeug `nuss`): Es sitzt vor seinem Kobel am Ende des Asts, schaut dem nach, der ihm am nächsten ist, und schimpft, wenn man dicht herankommt. Mit der Nuss nagt es, ist der Weg offen, setzt es die Fliegerbrille auf und duckt sich. Die Harzspritze (`harz`) klebt das Törchen zu.
 - **Rasenmäher** (`maeher`, Werkzeug `laserzelle`): Geht der Weg auf, zeichnen seine Laser den eigenen Umriss samt Fahrer und Antenne in die Hecke (`DAUER` in `fluchtorte.ts`), dann kippt das Stück hinaus. Die Hecke des Gartens lässt dort genau diese Breite frei, das Stück dazwischen baut `schneise.ts`; für das Alien sinkt es mit ihr. Der Dornenwerfer (`dornen`) lässt es zuwachsen.
-- **Papierboot** (`papierboot`, Werkzeug `kurbel`): Es liegt vertäut am Steg. Das letzte Schloss ist der Damm: Die Aufgabe `kurbeln` wird an der Welle in der Welt gespielt, die Kamera tritt dafür heran (`kurbelblick.ts`), und das Manometer zeigt den Druck aus der eigenen Aufgabe. Wer nur zusieht, sieht den Schieber, aber nicht, wann es leicht geht. Die Karte hält nur den Knopf. Die Stammkanone (`biber`) schießt den Damm wieder zu, sehr zur Freude des Bibers, der ihn bewacht.
+- **Papierboot** (`papierboot`, Werkzeug `kurbel`): Es liegt vertäut am Steg. Das letzte Schloss ist der Damm: Die Aufgabe `kurbeln` wird an der Welle in der Welt gespielt, die Kamera tritt dafür heran (`kurbelblick.ts`). Um die Kurbel liegt ein Ring (`knackspiel/Kurbeln.tsx`): Darin kreist der Finger, in welcher Richtung er will, und die Kurbel folgt ihm im selben Bild (`EIGENE_HAND`). Der Ring ist auch die einzige Anzeige fürs Tempo: grün heißt schnell genug, rot und zitternd heißt, gleich quietscht es, und das Ohr daran heißt, ein Alien hat es gehört. Wer lieber tippt, tippt auf die Karte, die Leertaste oder A. Schieber und Wasser gehen mit hoch. Wer nur zusieht, dem dreht sich die Kurbel mit dem Schieber. Die Stammkanone (`biber`) schießt den Damm wieder zu, sehr zur Freude des Bibers, der ihn bewacht.
 
-`Wildfluchten` (`jagd/modelle/wildgarten/fluchtorte.ts`) ist ein eigenes Modell neben Haus und Garten, mit drei Zeichenaufrufen; jeder Ort fällt für sich weg, wenn er nicht im Bild ist. Seine Klänge (`klang/wildklaenge.ts`) hängen an der Bewegung und kommen nur bei den Menschen an: Wo gekurbelt wird, soll das Alien sehen und nicht hören. Die drei Fluchtfilme rechnet `modelle/flucht/wild.ts`, ihre neun Bühnen baut `wildkulisse.ts`.
+`Wildfluchten` (`jagd/modelle/wildgarten/fluchtorte.ts`) ist ein eigenes Modell neben Haus und Garten, mit drei Zeichenaufrufen; jeder Ort fällt für sich weg, wenn er nicht im Bild ist. Seine Klänge (`klang/wildklaenge.ts`) hängen an der Bewegung und kommen nur bei den Menschen an: Die Kurbel ratscht, je schneller, desto dichter, und quietscht mit dem Klang vom Wasserhahn (`hahn_quietscht`). Das Alien hört davon nur die Richtung, wie bei jedem Krach. Die drei Fluchtfilme rechnet `modelle/flucht/wild.ts`, ihre neun Bühnen baut `wildkulisse.ts`.
 
 ### Krachmacher
 
@@ -1218,7 +1221,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 43, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 44, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
