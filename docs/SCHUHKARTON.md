@@ -581,9 +581,10 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 - **Vorhersage:** Schwimmen und Loslassen rechnet das Gerät mit `menschSchritt` voraus, also sofort; nur das Zugreifen wartet auf den Server. `becken.test.ts` misst beides mit 150 ms je Richtung: unter 2 cm daneben.
 - **Ansehen:** `proben/wasser.html` zeigt jede Haltung mit Blase (`?bild=fisch&skins=1` für alle Figuren).
 
-**Das Aquarium im Bild** (`jagd/modelle/aquarium/`):
+**Das große Aquarium im Bild:**
 
-- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens sieben Aufrufe. Gezeichnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte 66.000 Dreiecke, bei wenig 28.000 (`aquarium.test.ts`).
+- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens acht Aufrufe. Gezeichnet und gerechnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte höchstens 60.000 Dreiecke, bei wenig 24.000, auch mit Algen und Kiesel am Filter (`aquarium.test.ts`).
+- **Licht nach draußen** (`aussen.ts`): Vor den Scheiben liegt ein Netz aus Kringeln auf Boden, Ostwand und Decke, durch das die Schatten der großen Fische ziehen.
 - **Wasser** (`stoff.ts`): Jeder Bildpunkt rechnet, wie viele Meter Wasser zwischen ihm und dem Auge liegen, und geht danach in die Farbe des Wassers über. So stimmt dieselbe Rechnung für den, der darin schwimmt, für den vor der Scheibe und für das Alien über dem Haus. Auf allem, was nach oben schaut, tanzt ein Lichtnetz. Figuren haben ihren eigenen Stoff und werden nicht trüb.
 - **Durchsichtiges** (`luft.ts`) ist ein einziges Netz: Scheiben, Wasserhäute, Spiegel, Strahlen, Blasen. Die Haut wölbt sich, wenn jemand davorsteht (`beule`), und schlägt Ringe, wenn jemand hindurchgeht (`hindurch`).
 - **Pflanzen, Anemonen und Röhrenaale** (`wald.ts`) sind ein Streifen Papier, viele Male gesetzt; gebogen werden sie auf der Grafikkarte. Sie weichen Schwimmenden und großen Fischen aus, die Aale verschwinden im Kies.

@@ -109,7 +109,7 @@ function halme(w: Zufall, fein: boolean): Halm[] {
 
 export interface Aquariumwald { netz: Mesh; gaeste(orte: readonly Punkt3[]): void; entsorgen(): void }
 export function baueWald(u: Wasseruniformen, haus: Pick<Uniformen, 'uTag'>, w: Zufall, fein: boolean): Aquariumwald {
-  const liste = halme(w, fein), g = new InstancedBufferGeometry(), blatt = new PlaneGeometry(1, 1, 1, fein ? 9 : 6), uv = blatt.getAttribute('uv'), gast = Array.from({ length: GAESTE }, () => new Vector4()), f = new Color();
+  const liste = halme(w, fein), g = new InstancedBufferGeometry(), blatt = new PlaneGeometry(1, 1, 1, fein ? 8 : 5), uv = blatt.getAttribute('uv'), gast = Array.from({ length: GAESTE }, () => new Vector4()), f = new Color();
   // Quer von −1 bis 1, längs von 0 bis 1.
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 2 - 1);
   g.setIndex(blatt.index); g.setAttribute('position', blatt.getAttribute('position')); g.setAttribute('uv', uv); g.instanceCount = liste.length;

@@ -15,7 +15,7 @@ const auf = (k: Bastler, x: number, z: number, dreh: number, bau: () => void, ti
 
 /** Sie steckt schräg im Kies, der Rand ist auf der Südseite so hoch, dass man darunter an die Kiste kommt. */
 function wrack(k: Bastler, fein: boolean): void {
-  const n = fein ? 20 : 13, g = WRACK.r, blech = papp('#a9c0d4', 1.5), rost = papp('#d98a4f', 1.1);
+  const n = fein ? 20 : 11, g = WRACK.r, blech = papp('#a9c0d4', 1.5), rost = papp('#d98a4f', 1.1);
   k.bei(lage(WRACK.x, 0.34, WRACK.z, 0.5, -0.1, 0.13), () => {
     k.drehkoerper([[0, -0.3], [g * 0.4, -0.28], [g * 0.82, 0.0], [g * 0.98, 0.14], [g, 0.2], [g * 0.96, 0.27], [g * 0.72, 0.43], [g * 0.5, 0.55], [g * 0.44, 0.57], [0, 0.57]], n, blech, 0.8);
     k.drehkoerper([[g * 1.0, 0.155], [g * 1.035, 0.2], [g * 1.0, 0.25]], n, rost, -1);
@@ -24,7 +24,7 @@ function wrack(k: Bastler, fein: boolean): void {
     k.haut([kranz(0, g * 0.44, 0), kranz(0.24, g * 0.42, 0), kranz(0.46, g * 0.33, 0.14), kranz(0.42, g * 0.3, 0.14), kranz(0.22, g * 0.38, 0), kranz(0.02, g * 0.4, 0)], papp('#7fe0cf', 1.3, GLIMMT), 0.3);
     k.bei(lage(-0.1, 0.57, 0), () => { k.quader(0.3, 0.16, 0.34, papp('#b0455f', 1.2)); k.bei(lage(-0.16, 0.1, 0, 0, 0, 0.2), () => k.quader(0.08, 0.34, 0.34, papp('#c9566f', 1.2))); });
     k.bei(lage(0.34, 0.56, 0, 0, 0, 0.5), () => { k.quader(0.1, 0.24, 0.4, papp('#3f4a66', 1.1)); for (const [i, f] of ['#8dffb0', '#ff8fc8', '#ffd27a'].entries()) k.bei(lage(-0.06, 0.15, -0.11 + i * 0.11, -R), () => k.blatt(kreis(0.03, 7), { farbe: f, licht: LEUCHTET })); });
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * 2 * Math.PI + 0.2; k.bei(lage(Math.cos(a) * g * 0.86, 0.335, -Math.sin(a) * g * 0.86, a, 0, -0.6), () => k.kugel(0.085, 6, papp(i % 4 === 1 ? '#9bffdf' : '#4f5d78', 1, i % 4 === 1 ? LEUCHTET : undefined), 0.05)); }
+    for (let i = 0, m = fein ? 10 : 5; i < m; i++) { const a = (i / m) * 2 * Math.PI + 0.2; k.bei(lage(Math.cos(a) * g * 0.86, 0.335, -Math.sin(a) * g * 0.86, a, 0, -0.6), () => k.kugel(0.085, 6, papp(i % 2 ? '#9bffdf' : '#4f5d78', 1, i % 2 ? LEUCHTET : undefined), 0.05)); }
     // Nähte, Nieten, ein Flicken und das Loch, an dem es gescheitert ist.
     if (fein) for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a); k.linie([c * g * 0.53, 0.55, s * g * 0.53], [c * g * 0.94, 0.3, s * g * 0.94], 1.5, '#5d7288'); }
     k.bei(lage(-0.35, 0.475, -0.98, Math.PI, -R + 0.42), () => k.blatt([[-0.34, -0.06], [-0.16, -0.2], [0.05, -0.12], [0.22, -0.22], [0.4, 0.0], [0.18, 0.12], [0.06, 0.24], [-0.1, 0.1], [-0.28, 0.16]], { farbe: '#26304a', linie: 1.6 }, [], 0.03));
@@ -42,7 +42,7 @@ function gesicht(k: Bastler, g: number, stoff: Anstrich): void {
   k.zug([[-0.34 * g, -0.3 * g], [-0.16 * g, -0.38 * g], [0.16 * g, -0.38 * g], [0.34 * g, -0.3 * g]], '#3b4f5c', 4, 0.01);
 }
 function ruinen(k: Bastler, fein: boolean): void {
-  const stoff = papp('#e3d9c0', 1.3), alt = papp('#c9c6ae', 1.3), n = fein ? 9 : 7;
+  const stoff = papp('#e3d9c0', 1.3), alt = papp('#c9c6ae', 1.3), n = fein ? 9 : 6;
   const saeule = (hoch: number, bruch: boolean): void => {
     k.quader(0.62, 0.16, 0.62, stoff);
     k.bei(lage(0, 0.16, 0), () => k.drehkoerper([[0.27, 0], [0.22, 0.1], [0.2, hoch * 0.5], [0.185, hoch - 0.12], [0.23, hoch - 0.06], ...(bruch ? [[0.12, hoch + 0.12], [0, hoch - 0.05]] as P2[] : [[0.26, hoch], [0, hoch]] as P2[])], n, stoff, 0.9));
@@ -50,7 +50,7 @@ function ruinen(k: Bastler, fein: boolean): void {
   };
   // Ein Tor aus zwei Säulen dicht an der Ostwand, der Balken hängt schief; daneben ein Stumpf.
   auf(k, 63.45, 60.05, 0.04, () => saeule(3.3, false)); auf(k, 63.45, 62.15, -0.05, () => saeule(3.1, false)); auf(k, 62.3, 63.5, 0.3, () => saeule(1.5, true));
-  k.bei(lage(63.45, 3.4, 61.1, R, 0, 0.07), () => { k.quader(2.7, 0.34, 0.56, alt); k.bei(lage(0, 0.17, 0.286), () => { for (const u of [-0.85, 0, 0.85]) { k.blatt(kreis(0.11, 9).map(([a, b]): P2 => [a + u, b]), { farbe: '#4c6a78', linie: 1 }); k.blatt(kreis(0.05, 7).map(([a, b]): P2 => [a + u, b]), { farbe: '#9bffe8', licht: LEUCHTET }, [], 0.006); } }); k.bei(lage(0, 0.17, -0.286, Math.PI), () => { for (const u of [-0.85, 0, 0.85]) { k.blatt(kreis(0.11, 9).map(([a, b]): P2 => [a + u, b]), { farbe: '#4c6a78', linie: 1 }); k.blatt(kreis(0.05, 7).map(([a, b]): P2 => [a + u, b]), { farbe: '#9bffe8', licht: LEUCHTET }, [], 0.006); } }); });
+  k.bei(lage(63.45, 3.4, 61.1, R, 0, 0.07), () => { k.quader(2.7, 0.34, 0.56, alt); k.bei(lage(0, 0.17, 0.286), () => { for (const u of fein ? [-0.85, 0, 0.85] : [0]) { k.blatt(kreis(0.11, 9).map(([a, b]): P2 => [a + u, b]), { farbe: '#4c6a78', linie: 1 }); k.blatt(kreis(0.05, 7).map(([a, b]): P2 => [a + u, b]), { farbe: '#9bffe8', licht: LEUCHTET }, [], 0.006); } }); k.bei(lage(0, 0.17, -0.286, Math.PI), () => { for (const u of fein ? [-0.85, 0, 0.85] : [0]) { k.blatt(kreis(0.11, 9).map(([a, b]): P2 => [a + u, b]), { farbe: '#4c6a78', linie: 1 }); k.blatt(kreis(0.05, 7).map(([a, b]): P2 => [a + u, b]), { farbe: '#9bffe8', licht: LEUCHTET }, [], 0.006); } }); });
   // Der Kopf eines Denkmals, zur Hälfte versunken, in der Ecke rechts vorn.
   auf(k, 63.05, 58.5, -0.75, () => k.bei(new Matrix4().makeScale(0.78, 0.78, 0.78), () => {
     k.haut([[0.5, -0.1], [0.72, 0.15], [0.78, 0.6], [0.72, 1.05], [0.5, 1.42], [0.2, 1.56], [0.02, 1.58]].map(([q, y]): P3[] => Array.from({ length: n + 3 }, (_, i): P3 => { const a = -(i / (n + 3)) * 2 * Math.PI; return [Math.cos(a) * q! * 0.95, y!, Math.sin(a) * q! * 0.8]; })), alt, 0.2);
@@ -78,7 +78,7 @@ function truhe(k: Bastler, w: Zufall, fein: boolean): void {
     // Bis an den Rand voll; davor ist einiges herausgerollt.
     k.bei(lage(0, 0.42, 0), () => k.haut([[0.47, 0], [0.4, 0.09], [0.2, 0.14], [0.02, 0.15]].map(([q, y]): P3[] => Array.from({ length: 10 }, (_, i): P3 => { const a = -(i / 10) * 2 * Math.PI; return [Math.cos(a) * q!, y! + 0.02 * Math.sin(i * 3), Math.sin(a) * q! * 0.55]; })), papp('#ffcf4a', 1.1, GLIMMT), 0.9));
   }, 0.02);
-  for (let i = 0; i < (fein ? 10 : 5); i++) { const a = w() * 3.1 - 0.2, q = 0.5 + w() * 0.6, x = TRUHE.x + Math.cos(a) * q * 1.1, z = TRUHE.z + 0.25 + Math.sin(a) * q * 0.7; k.bei(lage(x, kieshoehe(x, z) + 0.03 + i * 0.001, z, w() * 6, (w() - 0.5) * 0.5, 0), () => k.drehkoerper([[0, 0], [0.065, 0], [0.065, 0.02], [0, 0.02]], 8, papp(i % 5 ? '#ffcf4a' : '#8ff2ea', 0.9, GLIMMT))); }
+  for (let i = 0; i < (fein ? 10 : 3); i++) { const a = w() * 3.1 - 0.2, q = 0.5 + w() * 0.6, x = TRUHE.x + Math.cos(a) * q * 1.1, z = TRUHE.z + 0.25 + Math.sin(a) * q * 0.7; k.bei(lage(x, kieshoehe(x, z) + 0.03 + i * 0.001, z, w() * 6, (w() - 0.5) * 0.5, 0), () => k.drehkoerper([[0, 0], [0.065, 0], [0.065, 0.02], [0, 0.02]], 8, papp(i % 5 ? '#ffcf4a' : '#8ff2ea', 0.9, GLIMMT))); }
 }
 
 /** Was in so einem Becken landet. */
