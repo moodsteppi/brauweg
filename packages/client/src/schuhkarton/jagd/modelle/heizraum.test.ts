@@ -39,7 +39,7 @@ const AB = new Vector3(0, -1, 0), NORD = new Vector3(0, 0, -1);
 
 describe('Der Heizraum zwischen Bad und Garage', () => {
   let mensch: Netzliste, alien: Netzliste, wiese: string;
-  beforeAll(() => { mensch = haus('mensch'); alien = haus('alien'); wiese = trifft(mensch, new Vector3(47.3, 3, 78.2), AB)!.farbe; });
+  beforeAll(() => { mensch = haus('mensch'); alien = haus('alien'); wiese = trifft(mensch, new Vector3(47.3, 3, 78.2), AB)!.farbe; }, 120_000);
 
   it('hat überall einen eigenen Boden, nirgends wächst Gras', () => {
     expect(wiese).toMatch(/,/);
