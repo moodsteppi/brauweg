@@ -250,7 +250,7 @@ export const FILMSTOESSE: Readonly<Record<Filmklang | Glasklang, Antwort>> = {
   motor_an: STOESSE.beben,
   hahn_quietscht: STOESSE.klick,
   wasser_schiesst: gedaempft(STOESSE.beben, 0.7),
-  heizung_gluckert: { stumm: 'Es gluckert nur, gleich klopft es.' },
+  heizung_gluckert: { stumm: 'Es gluckert nur, gleich fliegt das Ventil auf.' },
   heizung_klopft: gedaempft(STOESSE.einschlag, 0.6),
   glas_rein: g(3, dumpf(110, 0.9)),
   deckel_schraubt: g(3, fein(35, 0.5, 200), fein(35, 0.5, 200), dumpf(45, 0.7)),

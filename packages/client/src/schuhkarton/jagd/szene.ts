@@ -11,7 +11,7 @@ import {
 } from 'three';
 
 import { PEGEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
-import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, HEIZREGLER, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { FUNDPLATZ } from '@brauweg/schuhkarton-kern/jagd/briefschlitz';
 import { postding } from '@brauweg/schuhkarton-kern/jagd/post';
@@ -1266,7 +1266,7 @@ export class Szene {
     this.v.ablauf.beiAufbruch = this.filmAus;
     // Wer die Dominosteine angestoßen hat, läuft sofort los, noch während die Kamera zu ihm zurückkommt.
     const film = imFilm ? this.filmauftrag(b) : null;
-    this.v.ablauf.filmt = film !== null && film.nr !== DOMINO && film.nr !== HEIZREGLER && film.t >= STREICH.ablauf[0]!.los;
+    this.v.ablauf.filmt = film !== null && film.nr !== DOMINO && film.t >= STREICH.ablauf[0]!.los;
     const flieht = this.flucht !== null, balken = imFilm || flieht;
     if (this.v.ablauf.flieht && !flieht) this.v.ablauf.gesehen = true;
     if (e) this.v.ablauf.gesehen = false;
