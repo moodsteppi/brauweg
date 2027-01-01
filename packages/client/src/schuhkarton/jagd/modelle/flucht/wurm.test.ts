@@ -66,12 +66,15 @@ describe('Der Film durch das Wurmloch', () => {
     expect(WURMFILM.bild(Z.dauer - 0.01).wurm!.alien!.kommt).toBe(1);
   });
   it('der Himmel rechnet mit den Funktionen des Planeten aus dem Glaskasten, und dessen Hauptprogramm heißt dort anders', () => {
-    const { fragmentShader: f, uniforms } = himmelstoff();
+    const { fragmentShader: f, uniforms, defines } = himmelstoff();
     for (const name of ['vec3 weltall(', 'float kugel(', 'vec3 erde(', 'float rausch(']) expect(f).toContain(name);
     // Zwei Hauptprogramme darf es nicht geben, und keine Bedingung bleibt offen: Beides merkt sonst erst die Grafikkarte, und dann ist der Himmel weg.
     expect(f.split('#undef main')[1]!.match(/void main\(\)/g)).toHaveLength(1);
     expect(f.indexOf('#define main')).toBeLessThan(f.indexOf('void main()'));
     expect(f.match(/^\s*#if/gm)?.length ?? 0).toBe(f.match(/^\s*#endif/gm)?.length ?? 0);
+    // Festwerte in Großbuchstaben, die der Planet sonst von seinen Scheiben bekommt, müssen auch hier gesetzt sein.
+    const fest = new Set([...f.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').matchAll(/<\s*([A-Z][A-Z_]{3,})\b/g)].map((m) => m[1]!));
+    for (const name of fest) expect(name in (defines ?? {}) || new RegExp(`const (int|float) ${name}\\b`).test(f), name).toBe(true);
     // Was das geliehene Stück an Werten erwartet, muss auch da sein.
     for (const [, name] of f.matchAll(/uniform \w+ (\w+)/g)) expect(Object.keys(uniforms), name).toContain(name);
   });
