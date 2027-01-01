@@ -503,9 +503,9 @@ Ein Zimmer unter freiem Himmel, x −15 bis 34 und z 47,4 bis 86, im Westen und 
 
 Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/terrarienraum.ts`, das große Terrarium der Kreatur hat einen eigenen Abschnitt.
 
-- **Bild** (`jagd/modelle/terrarien/`, zusammengesetzt in `raum.ts`): `baueTerrarienraum` baut alles Feste in das Netz des Zimmers, `Terrarienleben` bewegt Fische, Quallen, Wurm und Schnecken an Gelenken darin.
-- **Glas, Wasser, Blasen, Nebel und Lampenschein** sind ein einziges Netz (`luft.ts`), also ein Zeichenaufruf. Lichtquellen gibt es keine eigenen: Dunkel wirkt der Raum nur durch seine Farben und die hellen Flecken vor den Becken.
-- **Auf den Deckeln steht man.** Ihre Oberkante kommt aus dem Kern, und der Deckel der Quallenkugel ist so breit wie ihr Hindernis, sonst stünde am Rand jemand in der Luft. `terrarien.test.ts` prüft beides, dazu Kosten, Flackern und dass nichts aus seinem Hindernis ragt.
+- **Bild** (`jagd/modelle/terrarien/`, zusammengesetzt in `raum.ts`): `baueTerrarienraum` baut alles Feste in das Netz des Zimmers, `Terrarienleben` bewegt Wurm, Kristall und Schnecken an Gelenken darin.
+- **Glas, Nebel, Glitzern und Lampenschein** sind ein einziges Netz (`luft.ts`), also ein Zeichenaufruf. Lichtquellen gibt es keine eigenen: Dunkel wirkt der Raum nur durch seine Farben und die hellen Flecken vor den Becken.
+- **Auf den Deckeln steht man.** Ihre Oberkante kommt aus dem Kern. `terrarien.test.ts` prüft das, dazu Kosten, Flackern und dass nichts aus seinem Hindernis ragt.
 - **Auf „niedrig“** bekommt nur Großes einen Umriss aus Tusche (`spare` in `bauteile.ts`): Bei Rundem kostet er so viel wie das Ding selbst.
 - **Nachsehen:** `proben/terrarien.html`, mit `sicht=alien` und `regeln=1`.
 
@@ -540,6 +540,7 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
   untere, von Momos Tisch aus die obere. Drinnen führt er um das Riff herum, in die Höhle durch ihren Mund. Liegt das Ziel höher, sagt die Anzeige „hinaufschwimmen“ (`Ziel.schwimmt`) statt „hinaufklettern“.
 - **Die Sätze** (`beckenhinweis.ts`) kommen nur die ersten ein, zwei Male: Man ertrinkt nicht, Knopf halten heißt hinauf, am Fisch lässt kurzes Tippen los. Qualle und die Lücke vor dem offenen Filter stehen jedes Mal da.
 - **Auf der Karte** rückt das Kästchen auf dem Riff zur Seite (`kastenplatz`), es läge sonst genau auf dem in der Höhle. Aquarium, Spacarium und der kleine Planet sind Zeichen zum Antippen, in der Legende unter „Orte“.
+
 Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reicht in der Ecke des Terrarienraums vom Boden bis zur Decke. Man geht hinein, schwimmt in alle Richtungen und kommt durch den Filter nach draußen.
 
 - **Hinein und hinaus** läuft man ohne Knopf durch zwei Wasserhäute in der Nordscheibe: unten auf dem Boden (x 57 bis 58,6) und oben auf Höhe der Tische (x 50,2 bis 51,8), wohin ein Brett führt (`STEG`). Drinnen bildet sich in 0,35 s eine Luftblase um den Kopf, ertrinken kann
@@ -552,6 +553,14 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
   Geworfen wird wie sonst: Das Wasser fängt jeden auf, und er schwimmt weiter.
 - **Drei Kisten** stehen in der Höhle, am Wrack und auf dem Sims. Wer darin knackt, hält sich dort fest, auch schwebend vor dem Filter.
 - **Der Filter** (`filter`, Werkzeug `kiesel`, Waffe `algen`) gehört zu den Wegen, die gleich ganz frei machen (`WILDWEGE`), und wird mit ihnen ausgelost: ein bis zwei von vieren je Runde.
+  Im Bild (`modelle/aquarium/filter.ts`) steht das Rad, sobald der Kiesel zwischen seinen Zähnen steckt, und die Klappe schwingt auf. Macht das Alien zu, wachsen Algen darüber (`filteralgen.ts`, 1,5 s), und geht er
+  wieder auf, reißen sie ab und treiben davon. Gezeichnet wird davon nur, was gerade da ist. Was man am Filter hört, liefert `hole()` mit den Lauten aus dem Wildgarten (`klang/filterklaenge.ts`).
+- **Der Algenwerfer** (`spiele/waffen/algen.ts`, `werkfeld/waffen/algen.ts`): Wohin es gerade strömt, sieht man an den Wasserpflanzen und an dem, was im Wasser treibt. `sporenziel` sagt, wohin man jetzt schießen muss;
+  das nehmen Bot, Fingerzeig und Prüfung. Der Bot vergisst beim Patzen die Strömung, so wie ein Mensch.
+- **Der Fluchtfilm** (`modelle/flucht/beutel.ts`, gebaut in `beutelbau.ts`, 8,9 s): durch den Schlauch in einen prallen Wasserbeutel, in dem schon ein kleiner Kugelfisch wohnt, die Wiese hinunter, zwischen Nachbar und
+  Eiswagen über die Straße und in den Bach. Dort holt der Fisch tief Luft, der Beutel platzt, und der Rest davon sitzt als Haube auf dem Kopf. Mit der Spledermaus hat er eine eigene Nummer (`FILTER_MIT_MOMO`): Sie reitet obenauf.
+  Der Film beginnt am Haus und nicht an einem Gartentor. Der Bach quert dafür nur im Film die Wiese hinter der Straße (`QUERBACH`), der echte liegt an dieser Stelle tief im Hang.
+- **Die Klänge** dazu (`klang/filterklaenge.ts`: Kiesel klemmt, Algen wachsen, Algen reißen, Beutel hüpft, Beutel platzt) sind gerechnet wie die übrigen Rezepte, es steckt keine fremde Aufnahme darin.
 - **Computergegner** (`bots/schwimmer.ts`) kennen im Wegenetz nur die Stelle hinter der unteren Wasserhaut und vier Plätze: die drei Kisten und den Filter. Dazwischen schwimmen sie nach Gefühl, um Wrack und Quallen herum, und nehmen auch einmal einen Fisch.
 - **Für die Kamera** sagt `freierWeg(a, b, rand)` in `beckenkoerper.ts`, wie weit es von a nach b frei ist. Woran man sich stößt, steht dort in einer Liste (`BECKENKOERPER`); ein neuer Fels gehört da hinein, dann kennen ihn Figur, Bots und Kamera.
 
@@ -568,6 +577,17 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
   ein Sprung mit der Eingabe hinausgeht. Finger, Leertaste, Maus und Controller laufen alle durch denselben Griff.
 - **Vorhersage:** Schwimmen und Loslassen rechnet das Gerät mit `menschSchritt` voraus, also sofort; nur das Zugreifen wartet auf den Server. `becken.test.ts` misst beides mit 150 ms je Richtung: unter 2 cm daneben.
 - **Ansehen:** `proben/wasser.html` zeigt jede Haltung mit Blase (`?bild=fisch&skins=1` für alle Figuren).
+
+**Das große Aquarium im Bild:**
+
+- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens sieben Aufrufe. Gezeichnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte 67.000 Dreiecke, bei wenig 28.500 (`aquarium.test.ts`).
+- **Wasser** (`stoff.ts`): Jeder Bildpunkt rechnet, wie viele Meter Wasser zwischen ihm und dem Auge liegen, und geht danach in die Farbe des Wassers über. So stimmt dieselbe Rechnung für den, der darin schwimmt, für den vor der Scheibe und für das Alien über dem Haus. Auf allem, was nach oben schaut, tanzt ein Lichtnetz. Figuren haben ihren eigenen Stoff und werden nicht trüb.
+- **Durchsichtiges** (`luft.ts`) ist ein einziges Netz: Scheiben, Wasserhäute, Spiegel, Strahlen, Blasen. Die Haut wölbt sich, wenn jemand davorsteht (`beule`), und schlägt Ringe, wenn jemand hindurchgeht (`hindurch`).
+- **Pflanzen, Anemonen und Röhrenaale** (`wald.ts`) sind ein Streifen Papier, viele Male gesetzt; gebogen werden sie auf der Grafikkarte. Sie weichen Schwimmenden und großen Fischen aus, die Aale verschwinden im Kies.
+- **Reitfische** (`fische.ts`): Koffer, Segler, Wels und Tangdrache, in der Reihenfolge ihrer Nummern. Wo sie sind, sagt `fischort` im Kern; wie schnell sie schlagen und sich in die Kurve legen, lesen sie am eigenen Weg ab. `FISCHGRIFF` nennt die Stelle zum Festhalten.
+- **Schwarm** (`schwarm.ts`) und **Kleintiere** rechnet jedes Gerät für sich, sie sind Zierde. Der Schwarm stiebt vor Menschen, großen Fischen und der Hand davon.
+- **Filter** (`filter.ts`): `zu` dreht sich das Rad hinter der Klappe, `offen` steht es und die Klappe ist aufgeschwungen, `algen` steht es bei geschlossener Klappe. Kiesel und Algen gehören an `KIESELPLATZ` und `ALGENPLATZ`. Farbe und Schlösser erscheinen erst, wenn der Ausgang freigeschaltet ist.
+- **Ansehen:** `proben/aquarium.html`, mit `sicht=alien`, `leute=x,y,z,gier` und `fisch=0…3`.
 
 ### Die Rohre
 
@@ -973,7 +993,7 @@ Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steh
 | `harz` Harzspritze | Eichhörnchen | vier Kleckse um das Astloch, einer nach dem anderen; frisches Harz leckt das Eichhörnchen ab, also wartet man, bis es drinnen ist | daneben oder abgeleckt |
 | `dornen` Dornenwerfer | Schneise vom Mäher | eine Ranke Samen für Samen hinüberwachsen lassen, jeder in Reichweite ihrer Spitze und um die Glut herum | zu weit weg oder verbrannt |
 | `biber` Stammkanone | Damm | drei Reihen Äste mit einer Lücke, die im Wasser hin und her treibt; der Stamm braucht eine Weile, also zielt man vor | neben der Lücke |
-| `algen` Algenwerfer | Filter im Aquarium | fünf Schlitze auf einem Rad, das sich dreht; der Filter saugt den Samen zur Mitte, also zielt man weiter nach außen | daneben |
+| `algen` Algenwerfer | Filter im Aquarium | drei Schlitze, unter jedem steigen Blasen auf: Trifft die Spore eine Blase, fährt sie darin hinauf und wächst oben fest; die Strömung schiebt jeden Schuss zur Seite, einmal links, einmal rechts | an der Blase vorbeigetrieben, am Schlitz weggeblasen |
 
 Ein geübter Finger braucht 2,5 bis 3,7 s. **Eine neue Waffe** braucht: ihre Art in `typen.ts`, Einträge in `WAFFE_FUER`, `WAFFENPLAETZE` und `STATIONEN`, Zahlen in `WAFFENSPIEL`, ein Spiel in `spiele/waffen/`, eine Form in `modelle/waffenform.ts`, wenn sie etwas zurücklässt, eine Spur in `modelle/waffenspur.ts`, einen `Waffenbau` in
 `werkfeld/waffen/`, eine Station in `werkfeld/lage.ts` und ihre Texte in `i18n`. Die Tests gehen die Listen durch und sagen, was fehlt.
@@ -1574,6 +1594,14 @@ ins Schloss. Wer eine dieser Bewegungen ändert, ändert die Zeit in `PARTITUR` 
 
 **Worauf jemand tritt**, sagt allein `untergrundBei()` in `jagd/klang/untergrund.ts`, aus Räumen, Möbeln, Lachen, Schnee und Bach des Kerns. Ein neues Möbel ist aus Holz, solange es dort nicht anders steht. Ist das Rohr
 geplatzt, platscht es 4 m um den Hahn. Schleichen ist 10 dB leiser als Rennen, tiefe Landungen sind lauter.
+
+**Die Inkursion am kleinen Planeten** (`klang/inkursionsklang.ts`, Töne in `klang/inkursionstoene.ts`) klingt vorwärts und rückwärts. Alles ist selbst gerechnet, keine Aufnahme, keine Datei.
+
+- **Eine Funktion:** `szene.inkursion(u, richtung, ort?)`, je Bild. `u` geht von 0 bis 1, `richtung` ist 1 (es läuft), 0 (es steht) oder -1 (die Zeit wird zurückgedreht); `inkursion(null, 0)` heißt vorbei. Ohne `ort` klingt es ringsum, für den, der daran dreht. Mit `inkursion(0, 0)` werden die Töne schon vorher gerechnet (am Rechner unter einer Sekunde, nebenher).
+- **Der Plan** (`INKURSIONSPLAN`): Riss bei 0, Raketen nach `RAKETENSTARTS`, jeder Einschlag `RAKETENFLUG` später, Zusammenstoß bei 0,7. Das Bild setzt sich auf dieselben Zahlen, sonst schlägt es neben dem Ton ein.
+- **Vorwärts** klingt jeder Ton in seinem eigenen Tempo, gleich wie lange der Film dauert. **Rückwärts** läuft derselbe Puffer umgedreht, so schnell, wie gedreht wird, und verstummt, wenn niemand dreht. Bei 0 kommt „wieder heil“; fehlt das letzte Stück, holt `null` es nach.
+- **Kommt eine Sekunde lang kein Ruf,** hört alles auf: Sonst brodelte das Grollen nach der Runde weiter.
+- **Anhören und messen:** `inkursionsregler()` und `messeInkursion()` in `klang/probe.ts`. Die Lautstärken stehen als `INKURSION_DB` in `aussteuerung.ts`.
 
 **Eine Aufnahme ändern oder ergänzen:** Rezept in `PARTITUR` in `scripts/fangjagd-klang-bauen.py`, bauen (Aufruf im Kopf der Datei; es bricht ab, wenn ein Stück später als 15 ms einsetzt oder am Handy zu viel verliert), den Namen
 in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen. Das Skript braucht einen Ordner mit allen vier Quellen aus der Tafel in `klang-herkunft.md`.

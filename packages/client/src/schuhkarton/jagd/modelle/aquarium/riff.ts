@@ -53,7 +53,7 @@ export function baueGrund(k: Bastler, w: Zufall, fein: boolean): void {
   for (let i = 0; i < (fein ? 30 : 14); i++) {
     const f = KRUSTE[i % KRUSTE.length]!, g = 0.16 + w() * 0.26, t = i % 3;
     // Oben auf der Höhle, an ihrer Nordseite und auf dem Sims, jeder in einer eigenen Höhe.
-    const [m, y] = t === 0 ? [amBoden(51 + w() * 0.8, H.dach + 0.012 + i * 0.0012, 61.2 + w() * 2.1), 0] : t === 1 ? [amBoden(48 + w() * 2.2, S.hoehe + 0.01 + i * 0.0012, 61.9 + w() * 1.5), 0] : [amBoden(47.9 + w() * 3.2, H.dach + 0.012 + i * 0.0012, 60.45 + w() * 0.65), 0];
+    const [m, y] = t === 0 ? [amBoden(51 + w() * 0.8, H.dach + 0.012 + i * 0.0012, 61.2 + w() * 2.1), 0] : t === 1 ? [amBoden(49.35 + w() * 0.9, S.hoehe + 0.01 + i * 0.0012, 61.9 + w() * 1.5), 0] : [amBoden(47.9 + w() * 3.2, H.dach + 0.012 + i * 0.0012, 60.45 + w() * 0.65), 0];
     void y; k.bei(m, () => k.blatt(fladen(g * 2, g * 1.5, fein ? 9 : 7, 0.22, i), { farbe: f, muster: 'flausch', linie: fein ? 0.9 : 0 }));
   }
   // Große Steine am Rand: runde Brocken in Gruppen.

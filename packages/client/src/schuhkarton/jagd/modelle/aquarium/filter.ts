@@ -7,11 +7,12 @@
 import { Matrix4, type Bone } from 'three';
 
 import { FILTERKLAPPE, WASSERSPIEGEL } from '@brauweg/schuhkarton-kern/jagd/aquarium';
-import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { lage, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import type { Filterklangname } from '../../klang/filterklaenge';
-import { kreis } from '../formen';
+import { HAUSFARBEN, kreis } from '../formen';
+import { Schlossreihe } from '../schloesser';
 import { GLIMMT, LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
 import { Filteralgen } from './filteralgen';
 import { kieshoehe, R } from './mass';
@@ -19,7 +20,7 @@ import { kieselstein } from './werkzeug';
 
 /** So weit ist die Öffnung; ein Mensch passt gebückt hindurch. */
 export const FILTEROEFFNUNG = 0.78;
-const F = FILTERKLAPPE, VORN = F.z - 0.72, r = FILTEROEFFNUNG;
+const RIEGEL = 4, F = FILTERKLAPPE, VORN = F.z - 0.72, r = FILTEROEFFNUNG;
 /** Mitte vom Rad, und wo der Kiesel zwischen Rad und Rand steckt (Welt). */
 export const RADMITTE: Punkt3 = { x: F.x, y: F.y, z: VORN + 0.28 };
 export const KIESELPLATZ: Punkt3 = { x: F.x - r * 0.62, y: F.y - r * 0.55, z: VORN + 0.16 };
@@ -39,7 +40,13 @@ export class Filter {
   private readonly laute: Filterlaut[] = [];
   private readonly algen: Filteralgen;
   private readonly stein: Bone;
+  private farbe: number | null = null;
+  private readonly farben: readonly Bone[];
+  private readonly reihe: Schlossreihe;
   constructor(k: Bastler, private readonly fest: Bone, private readonly rad: Bone, private readonly klappe: Bone, fein: boolean) {
+    // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe.
+    this.farben = HAUSFARBEN.map((farbe, i) => { const g = k.gelenk(`filter-farbe-${i}`); k.an(g, () => k.bei(lage(F.x, F.y, VORN - 0.02, 0, -R), () => k.drehkoerper([[FILTEROEFFNUNG + 0.25, 0], [FILTEROEFFNUNG + 0.31, 0.05], [FILTEROEFFNUNG + 0.37, 0]], fein ? 24 : 15, papp(farbe, 1.1, LEUCHTET), -1))); return g; });
+    this.reihe = new Schlossreihe(k, 'filter', lage(F.x, F.y - 0.1, VORN - 0.2, Math.PI), RIEGEL, 0.4, 1);
     const gehaeuse = papp('#4a6a8f', 1.5), hell = papp('#7fa6c4', 1.4), messing = papp('#e0a94a', 1.3), n = fein ? 22 : 14;
     this.algen = new Filteralgen(k, (was) => k.gelenk(`aquarium-${was}`), { ...ALGENPLATZ, z: VORN - 0.13 }, fein);
     this.stein = k.gelenk('aquarium-kiesel'); k.an(this.stein, () => k.stueck(() => kieselstein(k, 0.24, fein ? 11 : 8)));
@@ -78,16 +85,21 @@ export class Filter {
       k.bei(lage(m - r + 0.1, 0, -0.08, 0, -R), () => k.drehkoerper([[0.08, 0], [0.08, 0.04], [0, 0.05]], 8, messing));
     }));
   }
-  neu(): void { this.sofort = true; this.laute.length = 0; }
-  setze(s: Filterstand): void {
+  neu(): void { this.sofort = true; this.laute.length = 0; this.reihe.neu(); }
+  /** `frei`: Die Menschen haben ihn freigeschaltet; vorher verrät nichts, dass es hier hinausgeht. */
+  setze(d: DurchgangSicht, frei: boolean): void {
+    const geheim = d.zustand === 'zu' || d.zustand === 'unbekannt', s: Filterstand = d.zustand === 'offen' ? 'offen' : d.geflickt ? 'algen' : 'zu';
     // Geht es nach den Algen wieder auf, reißen sie ab; der Stein klemmt dann erst, wenn sie weg sind, und der eine Klang genügt.
     if (s !== this.stand && !this.sofort && s !== 'zu') this.laute.push({ name: s === 'algen' ? 'algen_wachsen' : this.stand === 'algen' ? 'algen_reissen' : 'kiesel_klemmt', ort: RADMITTE });
     this.stand = s;
+    this.farbe = frei && !geheim ? d.farbe : null;
+    this.reihe.setze(geheim ? 0 : d.riegel, d.zustand === 'offen' ? d.riegel : d.auf, d.fortschritt);
   }
   /** Was seit dem letzten Mal zu hören war, für den Klang. */
   hole(): Filterlaut[] { return this.laute.splice(0); }
   /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel. */
   get weg(): readonly Bone[] { return this.auf > 0 ? this.algen.weg : [...this.algen.weg, this.stein]; }
+  get lage(): Filterstand { return this.stand; }
   /** Wie schnell das Rad dreht, 0 bis 1; für den Klang und den Sog. */
   get tempo(): number { return this.dreht; }
   aktualisieren(dt: number): void {
@@ -104,6 +116,8 @@ export class Filter {
     const fest = Math.min(1, this.auf * 4);
     this.stein.matrix.copy(lage(KIESELPLATZ.x, KIESELPLATZ.y, KIESELPLATZ.z, Math.PI, 0, 0.5)).multiply(DREH.makeScale(fest, fest, fest));
     this.klappe.matrix.copy(lage(ANGEL.x, F.y, ANGEL.z, -schwung * 1.95));
+    this.reihe.aktualisieren(dt);
+    this.farben.forEach((b, i) => { if (i === this.farbe) b.matrix.identity(); else b.matrix.makeScale(0, 0, 0); b.matrixWorldNeedsUpdate = true; });
     for (const b of [this.rad, this.klappe, this.stein]) b.matrixWorldNeedsUpdate = true;
     void this.fest;
   }
