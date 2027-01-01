@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { halberAbstand, inkursion, RAKETEN } from './inkursion';
+import { halberAbstand, inkursion, RAKETEN, TAKTE } from './inkursion';
 import { HALBMESSER } from './shader';
 
 describe('die Inkursion', () => {
+  it('führt alle Ereignisse der Reihe nach, zu jedem Start seinen Einschlag, und zum Stoß hin dichter', () => {
+    expect(TAKTE.map((t) => t.u)).toEqual([...TAKTE.map((t) => t.u)].sort((a, b) => a - b));
+    expect(TAKTE.every((t) => t.u >= 0 && t.u <= 1 && t.staerke >= 0 && t.staerke <= 1 && Math.abs(t.seite) <= 1)).toBe(true);
+    const starts = TAKTE.filter((t) => t.art === 'start'), treffer = TAKTE.filter((t) => t.art === 'einschlag');
+    expect([starts.length, treffer.length]).toEqual([RAKETEN, RAKETEN]);
+    for (const s of starts) { const e = treffer.find((t) => t.nr === s.nr)!; expect(e.u).toBeGreaterThan(s.u); expect(e.erde).not.toBe(s.erde); expect(e.u).toBeLessThan(0.72); }
+    expect(starts[1]!.u - starts[0]!.u).toBeGreaterThan(2 * (starts.at(-1)!.u - starts.at(-2)!.u));
+  });
   it('hängt nur an u: vorwärts und rückwärts kommt dasselbe heraus', () => {
     const hin = Array.from({ length: 101 }, (_, i) => inkursion(i / 100));
     for (let i = 100; i >= 0; i--) expect(inkursion(i / 100)).toEqual(hin[i]);
