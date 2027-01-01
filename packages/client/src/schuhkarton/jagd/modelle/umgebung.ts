@@ -325,8 +325,8 @@ function bach(p: Pinsel, boden: Bone, auf: (x: number, z: number, bau: () => voi
   }
   const strich = (halb: () => number): P2[] => { const l: P2[] = [], r: P2[] = []; for (const m of mitte) { const u = halb(), v = halb(); r.push([m.x + m.nx * u, -(m.z + m.nz * u)]); l.push([m.x - m.nx * v, -(m.z - m.nz * v)]); } return [...r, ...l.reverse()]; };
   k.an(boden, () => k.bei(amBoden(0, 0, 0), () => {
-    // Etwas höher als das Wasser der Bäche im Garten: Wo einer hier mündet, lägen Ufer und Wasser sonst in einer Ebene.
-    k.blatt(strich(() => BACHBREIT + 0.55 + z() * 0.35), { farbe: '#d9c998', muster: 'stift', gross: 2, linie: 1 }, [], 0.018);
+    // Unter dem Wasser vom Gartenbach (garten.ts, 0,014), der hier mündet: Auf gleicher Höhe flackerten beide, und darüber läge Sand auf dem Wasser.
+    k.blatt(strich(() => BACHBREIT + 0.55 + z() * 0.35), { farbe: '#d9c998', muster: 'stift', gross: 2, linie: 1 }, [], 0.009);
     k.blatt(strich(() => BACHBREIT - 0.1 + z() * 0.2), { farbe: '#86bfd0', muster: 'stift', gross: 3, linie: 1.4, licht: [0.12, 0.12] }, [], 0.03);
     mitte.forEach((m, i) => { const q = mitte[i + 1]; if (q) for (const s of fein ? [-0.9, 0.1, 0.85] : [-0.5, 0.6]) { const v = s + (z() - 0.5) * 0.4, a = z() * 0.4, e = 0.55 + z() * 0.4, o = (u: number): P2 => [m.x + (q.x - m.x) * u + m.nx * v, -(m.z + (q.z - m.z) * u + m.nz * v)]; k.zug([o(a), o((a + e) / 2), o(e)], i % 3 ? '#e9f5f4' : '#5f9fb4', 2.2, 0.045); } });
   }));
