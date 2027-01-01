@@ -7,9 +7,9 @@
  *   riff.ts, becken.ts, korallen.ts, schmuck.ts, filter.ts     Gebasteltes        wald.ts   was sich wiegt, und die Röhrenaale
  *   fische.ts  die vier zum Reiten        schwarm.ts   die kleinen        quallen.ts, kleintiere.ts
  */
-import { Group, Vector3, type Bone } from 'three';
+import { Box3, Group, Vector3, type Bone } from 'three';
 
-import { BECKEN, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { BECKEN, STEGBRETT, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { fischort, neueFische, type Fischlage } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import type { FischStand, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -60,6 +60,9 @@ export interface Aquariummodell {
   entsorgen(): void;
 }
 
+/** Alles, was dazugehört, auch das Brett davor: Wer im Raum in die andere Richtung schaut, zeichnet davon nichts. */
+const KASTEN = new Box3(new Vector3(BECKEN.x0 - 0.2, -0.2, STEGBRETT.z0), new Vector3(BECKEN.x1, BECKEN.hoehe, BECKEN.z1));
+
 export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aquariummodell {
   const fein = guete === 'hoch', gruppe = new Group(), k = new Bastler(), z = wuerfel(4711), u = wasseruniformen(), satz = wassersatz(guete, u);
   gruppe.name = 'aquarium';
@@ -75,7 +78,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   let da = true, tiefer = 0;
   const teil = new Sichtgruppe((kamera) => {
     if (!wechsel.neu(kamera)) return da;
-    da = wechsel.raum('terrarien');
+    da = wechsel.raum('terrarien') && wechsel.blick.intersectsBox(KASTEN);
     if (da) netz.siehe(wechsel);
     return da;
   });

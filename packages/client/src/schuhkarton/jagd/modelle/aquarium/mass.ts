@@ -2,12 +2,11 @@
  * Was sich die Teile des großen Aquariums an Maßen teilen. Wo Wände, Öffnungen, Riff, Wrack und Filter sind, sagt allein der Kern (aquarium.ts); hier steht nur, wie hoch der Kies liegt und was
  * sich daraus ergibt. Kein three.js.
  */
-import { BECKEN, RIFFHOEHLE, WASSERHAUT, WASSERSPIEGEL } from '@brauweg/schuhkarton-kern/jagd/aquarium';
-import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BECKEN, RIFFHOEHLE, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { imWasser, WASSER } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 
-/** Hier steht das Wasser: bis an die Innenseite der beiden Scheiben und bis an die Wände vom Zimmer. */
-export const WASSER = { x0: BECKEN.x0 + BECKEN.glas, x1: BECKEN.x1, z0: BECKEN.z0 + BECKEN.glas, z1: BECKEN.z1, y0: 0, y1: WASSERSPIEGEL } as const;
-export const imWasser = ({ x, y, z }: Punkt3): boolean => x > WASSER.x0 && x < WASSER.x1 && z > WASSER.z0 && z < WASSER.z1 && y < WASSER.y1;
+export { imWasser, WASSER };
+
 export const R = Math.PI / 2;
 export const klemme = (v: number, a = 0, b = 1): number => (v < a ? a : v > b ? b : v);
 export const weich = (a: number, b: number, v: number): number => { const t = klemme((v - a) / (b - a)); return t * t * (3 - 2 * t); };

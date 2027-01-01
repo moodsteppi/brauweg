@@ -10,8 +10,11 @@ import type { Fischlage } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 
 import { lage, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kreis } from '../formen';
-import { GLIMMT, LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
+import { GLIMMT, LEUCHTET, papp as pappe, type P3 } from '../terrarien/bauteile';
 import { klemme, R } from './mass';
+
+/** Glatter als alles aus Pappe, und mit ein wenig eigenem Licht: Sie sollen aus der Tiefe auftauchen und nicht darin verschwinden. */
+const papp = (farbe: string, linie = 1.2, licht: readonly [number, number] = [0.14, 0.3]): Anstrich => ({ ...pappe(farbe, linie, licht), muster: 'papier' });
 
 interface Glied { /** Hier hängt es am Glied davor (z, dort gemessen). */ an: number; bau: (k: Bastler, fein: boolean) => void }
 interface Bau {
@@ -22,6 +25,8 @@ interface Bau {
   takt: number; weite: number;
   /** Hier fasst man zu: über der Mitte des Fisches. */
   griff: P3;
+  /** Kleiner als gebaut, wenn seine Bahn dicht an die Scheibe führt. */
+  gross?: number;
 }
 
 /** Ein Rumpf aus Querschnitten: wo, wie breit, von wo bis wo hoch. `eck`: 2 ist rund, mehr wird kantig. */
@@ -82,25 +87,25 @@ const SEGLER: Bau = {
 };
 /** Der Wels: dick, dunkel, mit Barteln und Reihen von Lichtern wie ein Nachtbus. Auf dem Rücken hat er eine Reihe weicher Höcker. */
 const WELS: Bau = {
-  takt: 1.15, weite: 0.26, griff: [0, 0.52, 0.1],
+  takt: 1.15, weite: 0.26, griff: [0, 0.44, 0.08], gross: 0.78,
   glieder: [
     { an: 0, bau(k, fein) {
-      const n = fein ? 15 : 9, a = papp('#2f8a93', 1.6);
+      const n = fein ? 15 : 9, a = papp('#2f9aa0', 1.6);
       rumpf(k, n, a, [[-0.6, 0, 0, 0.05], [-0.58, 0.28, -0.24, 0.26], [-0.15, 0.42, -0.36, 0.38], [0.4, 0.5, -0.36, 0.34], [0.78, 0.45, -0.28, 0.22], [0.95, 0.27, -0.18, 0.1], [0.98, 0, -0.04, -0.02]], 2.5);
       rumpf(k, n, papp('#ffe0b0', 0), [[-0.4, 0, -0.3, -0.3], [-0.2, 0.28, -0.4, -0.14], [0.4, 0.38, -0.4, -0.12], [0.75, 0.3, -0.32, -0.12], [0.9, 0, -0.2, -0.2]]);
       // Ein Grinsen von einer Seite zur anderen.
       for (let i = 0; i < 8; i++) { const p = (t: number): P3 => { const w = (t - 0.5) * 2.3; return [Math.sin(w) * 0.475, -0.04 + 0.1 * Math.abs(t - 0.5) * 2, 0.52 + Math.cos(w) * 0.475]; }; k.linie(p(i / 8), p((i + 1) / 8), 2.6, '#173f4a'); }
       for (const s of [1, -1] as const) {
         auge(k, s * 0.335, 0.24, 0.72, 0.12, s * 0.75, '#9dff8a', 0.5, '#236d76');
-        for (const [i, [u, v, l]] of ([[0.34, -0.06, 0.62], [0.24, -0.2, 0.45]] as const).entries()) k.schlauch([[s * u, v, 0.86], [s * (u + l * 0.45), v + 0.06 - i * 0.1, 1.05], [s * (u + l * 0.85), v - 0.06 - i * 0.12, 0.95 - i * 0.1]], (t) => 0.032 * (1 - t) + 0.008, 5, papp('#ffb36b', 1.1, GLIMMT));
+        for (const [i, [u, v, l]] of ([[0.34, -0.06, 0.45], [0.24, -0.2, 0.36]] as const).entries()) k.schlauch([[s * u, v, 0.86], [s * (u + l * 0.45), v + 0.06 - i * 0.1, 1.05], [s * (u + l * 0.85), v - 0.06 - i * 0.12, 0.95 - i * 0.1]], (t) => 0.032 * (1 - t) + 0.008, 5, papp('#ffb36b', 1.1, GLIMMT));
       }
       flecken(k, [[0.49, 0.02, 0.28, R, 0, 0.055], [0.465, 0.03, 0.06, R + 0.15, 0, 0.055], [0.43, 0.035, -0.15, R + 0.25, 0, 0.05], [0.365, 0.035, -0.36, R + 0.4, 0, 0.045]], 9, { farbe: '#fff2a0', linie: 1.1, licht: [0.9, 1] });
       for (const [z, y, r] of [[0.42, 0.34, 0.13], [0.18, 0.39, 0.16], [-0.1, 0.37, 0.14], [-0.34, 0.31, 0.11]] as const) k.bei(lage(0, y, z), () => k.kugel(r, fein ? 9 : 6, papp('#ffb36b', 1.2, GLIMMT), r * 1.25));
     } },
-    { an: -0.52, bau(k, fein) { rumpf(k, fein ? 11 : 7, papp('#2f8a93', 1.5), [[0.08, 0, 0, 0], [0.06, 0.27, -0.23, 0.25], [-0.3, 0.17, -0.17, 0.18], [-0.6, 0.07, -0.08, 0.1], [-0.6, 0, 0, 0]]); flecken(k, [[0.235, 0.03, -0.08, R + 0.3, 0, 0.04], [0.175, 0.03, -0.28, R + 0.35, 0, 0.035]], 8, { farbe: '#fff2a0', linie: 1, licht: [0.9, 1] }); hochkant(k, [[0.0, -0.18], [-0.3, -0.34], [-0.58, -0.22], [-0.5, -0.06]], { farbe: '#1f6a78', linie: 1.2 }); } },
-    { an: -0.56, bau(k) { hochkant(k, [[0.05, 0.07], [-0.14, 0.24], [-0.4, 0.3], [-0.55, 0.14], [-0.58, -0.06], [-0.45, -0.24], [-0.16, -0.22], [0.05, -0.07]], { farbe: '#1f6a78', linie: 1.5 }); k.bei(lage(0.008, 0, 0, -R), () => { for (const y of [0.16, 0.02, -0.12]) k.zug([[-0.1, y * 0.5], [-0.46, y]], '#ffb36b', 2.2); }); k.bei(lage(-0.008, 0, 0, -R), () => { for (const y of [0.16, 0.02, -0.12]) k.zug([[-0.1, y * 0.5], [-0.46, y]], '#ffb36b', 2.2); }); } },
+    { an: -0.52, bau(k, fein) { rumpf(k, fein ? 11 : 7, papp('#2f9aa0', 1.5), [[0.08, 0, 0, 0], [0.06, 0.27, -0.23, 0.25], [-0.3, 0.17, -0.17, 0.18], [-0.6, 0.07, -0.08, 0.1], [-0.6, 0, 0, 0]]); flecken(k, [[0.235, 0.03, -0.08, R + 0.3, 0, 0.04], [0.175, 0.03, -0.28, R + 0.35, 0, 0.035]], 8, { farbe: '#fff2a0', linie: 1, licht: [0.9, 1] }); hochkant(k, [[0.0, -0.18], [-0.3, -0.34], [-0.58, -0.22], [-0.5, -0.06]], { farbe: '#3a9aa6', linie: 1.2 }); } },
+    { an: -0.56, bau(k) { hochkant(k, [[0.05, 0.07], [-0.14, 0.24], [-0.4, 0.3], [-0.55, 0.14], [-0.58, -0.06], [-0.45, -0.24], [-0.16, -0.22], [0.05, -0.07]], { farbe: '#3a9aa6', linie: 1.5 }); k.bei(lage(0.008, 0, 0, -R), () => { for (const y of [0.16, 0.02, -0.12]) k.zug([[-0.1, y * 0.5], [-0.46, y]], '#ffb36b', 2.2); }); k.bei(lage(-0.008, 0, 0, -R), () => { for (const y of [0.16, 0.02, -0.12]) k.zug([[-0.1, y * 0.5], [-0.46, y]], '#ffb36b', 2.2); }); } },
   ],
-  flosse: { ort: [0.45, -0.2, 0.3], bau(k, s) { k.bei(lage(0, 0, 0, s > 0 ? 0 : Math.PI, s > 0 ? -1.1 : 1.1), () => k.blatt([[0, -0.1], [0.24, -0.24], [0.46, -0.2], [0.5, 0], [0.3, 0.1], [0, 0.08]], { farbe: '#1f6a78', linie: 1.3 })); } },
+  flosse: { ort: [0.45, -0.2, 0.3], bau(k, s) { k.bei(lage(0, 0, 0, s > 0 ? 0 : Math.PI, s > 0 ? -1.1 : 1.1), () => k.blatt([[0, -0.1], [0.24, -0.24], [0.46, -0.2], [0.5, 0], [0.3, 0.1], [0, 0.08]], { farbe: '#3a9aa6', linie: 1.3 })); } },
 };
 /** Der Tangdrache: ein langes Band von einem Tier, überall wachsen ihm Blätter. Man hält sich an den Hörnern. */
 const blaetter = (k: Bastler, liste: readonly (readonly [z: number, y: number, hoch: number, schief: number, f: number])[]): void => { const F = ['#c84f8a', '#e88a4f', '#8f5fd0']; for (const [z, y, h, s, f] of liste) hochkant(k, ([[-0.05, 0], [0.05, 0], [0.13, 0.4], [0.08, 0.72], [0, 1], [-0.07, 0.76], [-0.14, 0.45]] as const).map(([u, v]): P2 => [z + u * h * 1.5 + v * s * h, y + v * h]), { farbe: F[f]!, muster: 'papier', linie: 1.2, licht: GLIMMT }); };
@@ -130,8 +135,9 @@ export class Reitfische {
   private readonly teile: readonly { glieder: Bone[]; flossen: readonly [Bone, Bone] }[];
   private readonly schlag = FISCHBAU.map((_, i) => i * 1.7);
   private readonly kurve = FISCHBAU.map(() => 0);
+  private readonly neigung = FISCHBAU.map(() => 0);
   private readonly war = FISCHBAU.map((): { x: number; y: number; z: number; winkel: number } | null => null);
-  constructor(k: Bastler, fein: boolean, private readonly gross = 1) {
+  constructor(k: Bastler, fein: boolean) {
     this.teile = FISCHBAU.map((b, nr) => {
       const neu = (name: string, bau: () => void): Bone => { const g = k.gelenk(`fisch-${nr}-${name}`); k.an(g, () => k.stueck(bau)); return g; };
       return { glieder: b.glieder.map((g, i) => neu(`glied-${i}`, () => g.bau(k, fein))), flossen: [neu('flosse-l', () => b.flosse.bau(k, 1)), neu('flosse-r', () => b.flosse.bau(k, -1))] };
@@ -142,9 +148,12 @@ export class Reitfische {
   /** Je Bild. Wie schnell er schlägt und wie er sich in die Kurve legt, liest er an seinem eigenen Weg ab: So stimmt es auch, wenn ihn jemand lenkt. */
   stelle(nr: number, l: Fischlage, dt: number): void {
     const b = FISCHBAU[nr]!, { glieder, flossen } = this.teile[nr]!, war = this.war[nr], dreht = war ? Math.atan2(Math.sin(l.winkel - war.winkel), Math.cos(l.winkel - war.winkel)) : 0, weg = war ? Math.hypot(l.x - war.x, l.y - war.y, l.z - war.z) : 0, tempo = dt > 0 ? Math.min(8, weg / dt) : 1.5;
+    // Trägt er jemanden, sagt niemand, wie steil es geht: Das liest er am eigenen Weg ab.
+    const steil = war && dt > 0 && weg > 1e-4 ? klemme(Math.atan2(l.y - war.y, Math.hypot(l.x - war.x, l.z - war.z)), -0.9, 0.9) : war ? 0 : l.neigung;
+    this.neigung[nr] = war ? this.neigung[nr]! + (steil - this.neigung[nr]!) * (1 - Math.exp(-dt * 6)) : steil;
     this.war[nr] = { x: l.x, y: l.y, z: l.z, winkel: l.winkel };
     if (dt > 0) { this.schlag[nr]! += dt * b.takt * 2 * Math.PI * (0.55 + 0.28 * Math.min(tempo, 6)); this.kurve[nr]! += (klemme(dreht / dt, -2.5, 2.5) - this.kurve[nr]!) * (1 - Math.exp(-dt * 6)); }
-    const s = this.schlag[nr]!, kurve = this.kurve[nr]!, hier = lage(l.x, l.y + 0.03 * Math.sin(s * 0.5), l.z, l.winkel + 0.05 * Math.sin(s), -l.neigung * 0.85, -kurve * 0.16).scale(GROSS.setScalar(this.gross));
+    const s = this.schlag[nr]!, kurve = this.kurve[nr]!, hier = lage(l.x, l.y + 0.03 * Math.sin(s * 0.5), l.z, l.winkel + 0.05 * Math.sin(s), -this.neigung[nr]! * 0.85, -kurve * 0.16).scale(GROSS.setScalar(b.gross ?? 1));
     glieder.forEach((g, i) => {
       // Jedes folgende hängt am vorigen; der Körper biegt sich dabei in die Kurve, der Schwanz zeigt nach außen.
       if (i > 0) hier.multiply(lage(0, 0, b.glieder[i]!.an, b.weite * (0.7 + 0.5 * i / glieder.length) * Math.sin(s - i * 0.85) - kurve * 0.11));

@@ -21,7 +21,7 @@ function bogen(x: number, z0: number, z1: number, hoch: number, n: number, rund:
   });
 }
 function hoehle(k: Bastler, fein: boolean): void {
-  const n = fein ? 14 : 10, m = H.mund, aussen = (x: number, um = 0): P3[] => bogen(x, H.z0 + um, H.z1 + 0.15 - um, H.dach - um, n, 5, 0.05), innen = (x: number, um = 0): P3[] => bogen(x, H.z0 + 0.34 + um, H.z1 - 0.12 - um * 0.3, H.hoch - um * 0.5, n, 3.4, 0.06), mund = (x: number, um: number): P3[] => bogen(x, m.z0 - um, m.z1 + um, m.hoch + um * 0.8, n, 2.5, 0.04);
+  const n = fein ? 14 : 10, m = H.mund, aussen = (x: number, um = 0): P3[] => bogen(x, H.z0 + um, H.z1 + 0.15 - um, H.dach - um, n, 5, 0.05), innen = (x: number, um = 0): P3[] => bogen(x, H.z0 + 0.34 + um, H.z1 - 0.12 - um * 0.3, H.hoch - um * 0.5, n, 3.4, 0.06), mund = (x: number, um: number): P3[] => bogen(x, m.z0 - um, m.z1 + um, m.hoch + um * 0.8, n, 4, 0.03);
   const schritte = fein ? 5 : 3, zu = (r: P3[]): P3[] => r.map((): P3 => [r[0]![0], 1, (H.z0 + H.z1) / 2]);
   const ringe = [...Array.from({ length: schritte + 1 }, (_, i) => aussen(H.x0 - 0.02 + ((H.x1 - H.x0 - 0.28) * i) / schritte)), aussen(H.x1 - 0.06, 0.24), mund(H.x1 + 0.04, 0.3), mund(H.x1 - 0.1, 0.0), mund(H.x1 - 0.42, 0.06), innen(H.x1 - 0.8, 0.1), ...Array.from({ length: schritte }, (_, i) => innen(H.x1 - 0.95 - ((H.x1 - H.x0 - 1.2) * (i + 1)) / schritte)), innen(H.x0 + 0.16, 0.25), zu(innen(H.x0 + 0.14, 0.25))];
   k.haut(ringe, FELS, 0.5);
@@ -44,7 +44,7 @@ export function baueGrund(k: Bastler, w: Zufall, fein: boolean): void {
   k.stueck(() => gelaende(k, { x0: B.x0 + 0.01, x1: B.x1 - 0.04, z0: B.z0 + 0.01, z1: B.z1 - 0.04 }, -0.02, kieshoehe, fein ? 38 : 22, fein ? 14 : 8, { farbe: '#ffe6b4', muster: 'papier', linie: 1.2, gross: 1.5 }, -1));
   // Flecken aus dunklerem und hellem Kies, und verstreute Glasperlen: Sonst wäre er eine leere Fläche.
   for (let i = 0; i < (fein ? 26 : 12); i++) { const x = B.x0 + 0.8 + w() * (B.x1 - B.x0 - 1.6), z = B.z0 + 0.6 + w() * (B.z1 - B.z0 - 1.2); if (x > H.x0 - 0.8 && x < H.x1 + 0.6 && z > H.z0 - 0.7) continue; flicken(k, x, z, 0.5 + w() * 0.9, 0.35 + w() * 0.5, w() * 3, i % 3 ? '#f2cf96' : '#fff1cd', 0.008 + (i % 4) * 0.004, fein); }
-  for (let i = 0; i < (fein ? 150 : 46); i++) { const x = B.x0 + 0.3 + w() * (B.x1 - B.x0 - 0.6), z = B.z0 + 0.25 + w() * (B.z1 - B.z0 - 0.5), r = 0.03 + w() * w() * 0.07; k.bei(lage(x, kieshoehe(x, z) + r * 0.25, z, w() * 3), () => k.kugel(r, 5, { farbe: KIESEL[i % KIESEL.length]!, linie: 0, muster: 'papier' }, r * 0.62)); }
+  for (let i = 0; i < (fein ? 52 : 24); i++) { const x = B.x0 + 0.3 + w() * (B.x1 - B.x0 - 0.6), z = B.z0 + 0.25 + w() * (B.z1 - B.z0 - 0.5), r = 0.03 + w() * w() * 0.07; k.bei(lage(x, kieshoehe(x, z) + r * 0.25, z, w() * 3), () => k.kugel(r, 5, { farbe: KIESEL[i % KIESEL.length]!, linie: 0, muster: 'papier' }, r * 0.62)); }
   k.stueck(() => { hoehle(k, fein); turm(k, fein); for (const [i, [x, y, z, r, f]] of ABSAETZE.entries()) k.bei(lage(x, y, z, i * 1.9), () => k.kugel(r, fein ? 8 : 6, i % 2 ? FELS : FELSHELL, r * f)); });
   // Krusten in Farbe auf dem Fels: Algenrasen, Schwämme.
   const KRUSTE = ['#e86f9a', '#57c2a8', '#f2a65a', '#8f6fd0', '#d8e07a'] as const;

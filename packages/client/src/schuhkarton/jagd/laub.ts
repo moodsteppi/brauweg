@@ -12,7 +12,7 @@ import { FARBE } from '../modelle/stil-haus';
 import type { Netzlage } from './netzbild';
 import type { Wirkungsmodell } from './modelle/wirkung';
 
-export interface Fuesse extends Punkt3 { mensch: MenschId; tempo: number; /** In welchem Blatt der Liane (modelle/lianenleben.ts). */ blatt?: Pick<Blattsprung, 'nr' | 'lage'> | null; /** Wo im Lasernetz (modelle/lasernetz.ts). */ netz?: Netzlage | null }
+export interface Fuesse extends Punkt3 { /** Wohin er schaut. */ winkel?: number; mensch: MenschId; tempo: number; /** In welchem Blatt der Liane (modelle/lianenleben.ts). */ blatt?: Pick<Blattsprung, 'nr' | 'lage'> | null; /** Wo im Lasernetz (modelle/lasernetz.ts). */ netz?: Netzlage | null }
 
 /** Alle so viele Sekunden lösen sich ein paar Blätter. */
 const TAKT = 0.26;

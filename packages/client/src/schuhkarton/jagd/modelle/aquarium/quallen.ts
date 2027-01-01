@@ -54,6 +54,8 @@ const FRAGMENT = /* glsl */ `
     c.rgb = mix(c.rgb * puls, vec3(1.0), an * 0.6); c.a = min(1.0, c.a + an * 0.25);
     // Sie leuchten: Das Wasser nimmt ihnen weniger weg als allem anderen.
     float t = wassertrueb(vOrt) * 0.55; c.rgb = mix(c.rgb, pow(wasserton(vOrt), vec3(1.0 / 2.2)), t); c.a *= 1.0 - t * 0.4;
+    // Dicht vor der Kamera löst sie sich auf, sonst hinge das halbe Bild voller Fäden.
+    c.a *= smoothstep(0.5, 1.5, distance(cameraPosition, vOrt));
     gl_FragColor = c;
   }`;
 
