@@ -8,9 +8,11 @@
  * Weg über die Sachen darin; den kennt lage.ts.
  */
 import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BADLOECHER, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BAD, BADLOECHER, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { GLASHAUS, SCHLUPFLOCH } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { AUSSENWAENDE, GARAGE, HINDERNISSE, INNEN, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
+import { TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 /** So weit bleibt der Weg von jeder Ecke weg. */
@@ -54,18 +56,26 @@ interface Wege { rest: number[]; danach: (number | null)[] }
 
 /** Durch welche Wände es nicht geht, und die Punkte vor und hinter jedem Durchlass. Die beiden eines Paars gehören zusammen. */
 interface Plan { steht: readonly Rechteck[]; paare: readonly Paar[] }
-/** Zwischen Küche und Garage: eine Mauer vom Haus und eine von ihr. Zu Fuß geht es nur durch das Loch, auch wenn noch Bretter davor sind; die Rutsche führt nur hinein. */
-const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE.z0) / 2, b: INNEN.x1 - INNEN.x0 + 2, t: GARAGE.z0 - INNEN.z1 };
-/** Durch die beiden Löcher, ins Bad und in den Heizraum, läuft man einfach hindurch: Dort ist die Wand offen, sonst verschwände der Pfeil mitten im Loch. */
-const SUEDSTUECKE: readonly Rechteck[] = [SUEDWAND.x - SUEDWAND.b / 2, ...BADLOECHER.flatMap((l) => [l.von, l.bis]), SUEDWAND.x + SUEDWAND.b / 2]
+/** Hinter Wohnzimmer und Küche: eine Mauer vom Haus und eine von Bad, Heizraum und Terrarienraum. */
+const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + BAD.z0) / 2, b: INNEN.x1 - INNEN.x0 + 2, t: BAD.z0 - INNEN.z1 };
+/** Zwischen Küche und Garage ebenso. Zu Fuß geht es nur durch das Loch, auch wenn noch Bretter davor sind; die Rutsche führt nur hinein. */
+const OSTWAND: Rechteck = { x: (INNEN.x1 + GARAGE.x0) / 2, z: (INNEN.z0 + INNEN.z1) / 2, b: GARAGE.x0 - INNEN.x1, t: INNEN.z1 - INNEN.z0 + 2 };
+/** Durch die beiden Löcher, ins Bad und in den Heizraum, und die Tür zu den Terrarien läuft man einfach hindurch: Dort ist die Wand offen, sonst verschwände der Pfeil mitten im Loch. */
+const SUEDSTUECKE: readonly Rechteck[] = [SUEDWAND.x - SUEDWAND.b / 2, ...[...BADLOECHER, TERRARIENTUER].flatMap((l) => [l.von, l.bis]), SUEDWAND.x + SUEDWAND.b / 2]
   .flatMap((von, i, alle) => (i % 2 ? [] : [{ ...SUEDWAND, x: (von + alle[i + 1]!) / 2, b: alle[i + 1]! - von }]));
 const LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
-/** Zwischen Bad und Garage: die Wände um den Heizraum und den Spinnentunnel, wie der Kern sie kennt. Was davon nach draußen zeigt, schadet hier nicht. */
+/** Zwischen Bad und Terrarienraum: die Wände um den Heizraum und den Spinnentunnel, wie der Kern sie kennt. Was davon nach draußen zeigt, schadet hier nicht. */
 const DAZWISCHEN: readonly Rechteck[] = AUSSENWAENDE.filter((w) => w.z > SUEDWAND.z + SUEDWAND.t / 2 && Math.abs(w.x - (VERBINDUNG.x0 + VERBINDUNG.x1) / 2) < (VERBINDUNG.x1 - VERBINDUNG.x0) / 2);
 /** Der Tunnel und die Luke darin. Am Kreuzungspunkt sieht man in alle drei Richtungen, also steht dort noch einer. */
 const KREUZUNG: Punkt = { x: mitte(TUNNELLUKE), z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 };
 const TUNNEL: readonly Paar[] = [paar('x', (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, KREUZUNG.z, VERBINDUNG.x1 - VERBINDUNG.x0), [KREUZUNG, { x: KREUZUNG.x, z: HEIZRAUM.z1 - DAVOR }]];
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...SUEDSTUECKE, ...DAZWISCHEN], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], ...TUNNEL, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+/** Das Glashaus der Kreatur steht mitten im Weg vom Tunnel zur Küche, und anders als um ein Möbel findet niemand von selbst herum. Hinein und hinaus geht es durchs Schlupfloch. */
+const streifen = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
+const GLAS: readonly Rechteck[] = (({ x0, x1, z0, z1, wand }) => [streifen(x0, x1, z0, z0 + wand), streifen(x0, x0 + wand, z0, z1), streifen(x1 - wand, x1, z0, z1), streifen(x0, SCHLUPFLOCH.x0, z1 - wand, z1), streifen(SCHLUPFLOCH.x1, x1, z1 - wand, z1)])(GLASHAUS);
+const GLASWEGE: readonly Paar[] = [paar('z', GLASHAUS.z1 - GLASHAUS.wand / 2, (SCHLUPFLOCH.x0 + SCHLUPFLOCH.x1) / 2, GLASHAUS.wand), ...ecken(GLASHAUS, DAVOR)];
+/** Breit wie eine Zimmertür, also auch hier je ein Punkt am Rand. */
+const TERRARIENWEGE: readonly Paar[] = [TERRARIENTUER.von + 1, mitte(TERRARIENTUER), TERRARIENTUER.bis - 1].map((l) => paar('z', SUEDWAND.z, l, SUEDWAND.t));
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...SUEDSTUECKE, OSTWAND, ...DAZWISCHEN, ...GLAS], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], ...TUNNEL, ...TERRARIENWEGE, ...GLASWEGE, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke')],

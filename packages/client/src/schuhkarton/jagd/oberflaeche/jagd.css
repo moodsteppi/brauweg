@@ -68,7 +68,7 @@
 .skj-kartenkreuz { position: absolute; top: -13px; right: -9px; display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte); }
 .sk .skj-karte .skj-kartenkreuz svg { width: 20px; height: 20px; border-radius: 0; opacity: 1; }
 /* Groß, solange man nachsieht. Quer bleiben die Knöpfe darunter frei. */
-.sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { width: min(100% - var(--links) - var(--rechts), 560px, (100vh - 150px) * 1.04); z-index: 1; }
+.sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { width: min(100% - var(--links) - var(--rechts), 560px, (100vh - 150px) * 1.1); z-index: 1; }
 @media (max-width: 340px) { .sk .skj-ebene .skj-karte:not([data-gross]) { top: calc(var(--oben) + 47px); } }
 /* Quer sitzt „Abbrechen“ über dem Knackspiel: Auf flachen Geräten endet die Karte darüber. */
 @media (orientation: landscape) and (max-height: 400px) { .sk .skj-ebene { --karte: 106px; } }
