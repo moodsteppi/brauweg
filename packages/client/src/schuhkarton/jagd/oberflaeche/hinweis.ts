@@ -5,7 +5,7 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, HEIZREGLER, imKarton, LEITER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, imKarton, LEITER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { GLASHAUS, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
@@ -196,7 +196,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     // Solange es fort ist, sieht es keine; danach sind es trotzdem dieselben.
     waffen: alien.pflicht && alt ? alt.waffen : sicht.waffen.map((w) => w.art),
     neueWaffe: neu ? { art: neu.art, um: zeit } : alt?.neueWaffe ?? null,
-    streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO && s.nr !== HEIZREGLER) ? zeit : null),
+    streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO) ? zeit : null),
     flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
     rittSeit: alt?.rittSeit ?? (f?.ritt ? zeit : null),
     losSeit: sicht.nurKreatur ? alt?.losSeit ?? zeit : null,
@@ -253,9 +253,9 @@ function kartonsatz({ zeit, durchgaenge }: Sicht, ich: MenschSicht, tat: Tat, { 
   if (kartons <= ERKLAERT && frisch(zeit, kartonSeit, 2 * KURZ.karton)) return ruhig('huepfen');
   return kartonSeit !== null && LEITERSATZ.some((ab) => zeit >= kartonSeit + ab && zeit < kartonSeit + ab + KURZ.karton) ? ruhig('leiter') : null;
 }
-/** Hat er eben selbst die Dominosteine angestoßen oder die Heizung aufgedreht? Erst soll er weg, und wenn es kracht, erfährt er, wozu das gut war. Ist niemand da, der es hört, sagt es auch keiner. */
+/** Hat er eben selbst die Dominosteine angestoßen? Erst soll er weg, und wenn es kracht, erfährt er, wozu das gut war. Ist niemand da, der es hört, sagt es auch keiner. */
 function koedersatz({ zeit, streiche, alien }: Sicht, ich: MenschSicht, stufe: PflichtStufe | null): Hinweis | null {
-  const s = streiche.find((e) => (e.nr === DOMINO || e.nr === HEIZREGLER) && e.mensch === ich.id && e.stufe !== 'setztAn');
+  const s = streiche.find((e) => e.nr === DOMINO && e.mensch === ich.id && e.stufe !== 'setztAn');
   if (!s) return null;
   const { los, trifft } = STREICH.ablauf[s.nr]!;
   if (zeit - s.seit < los + KURZ.koeder) return { text: 'koeder', ton: 'gross' };
@@ -350,7 +350,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (fehlt === 'schluessel') return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
   if (fehlt) return { text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: fehlt };
   // Als einzige Sabotage macht sie nichts kaputt. Wozu sie dann gut ist, sieht man ihr nicht an.
-  if (tat.art === 'domino' || tat.art === 'heizung') return ruhig(tat.art);
+  if (tat.art === 'domino') return ruhig(tat.art);
   // Das Dach ist nur schön. Ob man dafür etwas riskiert, will man vorher wissen.
   if (tat.art === 'dach') return ruhig('dach');
   // Wozu eine welke Pflanze gut sein soll, sieht man ihr nicht an.

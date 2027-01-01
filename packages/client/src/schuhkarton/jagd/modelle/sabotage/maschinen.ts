@@ -1,5 +1,5 @@
 /**
- * Die fünf Maschinen, mit denen die Menschen etwas kaputt machen oder das Alien weglocken, und was über ihnen schwebt: ein Pfeil, solange sie bereit sind. Das wissen nur die Menschen, also
+ * Die Maschinen, mit denen die Menschen etwas kaputt machen oder das Alien weglocken, und was über ihnen schwebt: ein Pfeil, solange sie bereit sind. Das wissen nur die Menschen, also
  * sieht ihn auch nur, wer einer ist. Wo gerade jedes Teil ist, rechnet ablauf.ts aus der Zeit seit dem Druck; hier wird es nur hingestellt.
  */
 import { Group, type Bone } from 'three';
@@ -13,7 +13,7 @@ import { schiffsgelenke } from '../raumschiff';
 import { RAUM } from '../zimmer';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './ablauf';
 import { baueAuto } from './auto';
-import { baueHeizregler, baueWannenhahn } from './badmaschinen';
+import { baueKesselventil, baueWannenhahn } from './badmaschinen';
 import { baueDomino } from './domino';
 import { baueFernseher } from './fernseher';
 import { baueLaser } from './laser';
@@ -41,7 +41,7 @@ export interface Sabotagelage { nr: number; bereit: boolean; t: number | null }
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie }), PINK = '#c65fa6';
 const PFEIL: readonly P2[] = [[0, -0.4], [0.36, 0.04], [0.14, 0.04], [0.14, 0.42], [-0.14, 0.42], [-0.14, 0.04], [-0.36, 0.04]];
 /** Darüber schwebt der Pfeil. */
-const PFEILORT = { [AUTO]: { x: MASCHINEN.auto.x, y: 1.95, z: MASCHINEN.auto.z + 0.5 }, [DOMINO]: { x: MASCHINEN.domino.x, y: 2.3, z: 29.65 }, [LASER]: { x: MASCHINEN.laser.abzug.x, y: 1.55, z: 36.62 }, [FERNSEHER]: { x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y + 2.3, z: 42.8 }, [MOTOR]: { x: MASCHINEN.motor.x, y: MASCHINEN.motor.oben + 0.9, z: MASCHINEN.motor.seil.z }, [WASSERHAHN]: { x: 7.35, y: 6.3, z: 60.8 }, [HEIZREGLER]: { x: 31.3, y: 2.3, z: 49.5 } } as Readonly<Record<number, { x: number; y: number; z: number }>>;
+const PFEILORT = { [AUTO]: { x: MASCHINEN.auto.x, y: 1.95, z: MASCHINEN.auto.z + 0.5 }, [DOMINO]: { x: MASCHINEN.domino.x, y: 2.3, z: 29.65 }, [LASER]: { x: MASCHINEN.laser.abzug.x, y: 1.55, z: 36.62 }, [FERNSEHER]: { x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y + 2.3, z: 42.8 }, [MOTOR]: { x: MASCHINEN.motor.x, y: MASCHINEN.motor.oben + 0.9, z: MASCHINEN.motor.seil.z }, [WASSERHAHN]: { x: 7.35, y: 6.3, z: 60.8 }, [HEIZREGLER]: { x: 32.75, y: 2.35, z: 49.9 } } as Readonly<Record<number, { x: number; y: number; z: number }>>;
 /** Lässt er vorher los oder wird er gepackt, geht alles so schnell wieder zurück. */
 const ZURUECK = 3;
 
@@ -75,7 +75,7 @@ export class Sabotagen {
   constructor(h: Haus) {
     this.gruppe.name = 'sabotagen';
     schaltkasten(h);
-    const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher, [MOTOR]: baueMotor, [WASSERHAHN]: baueWannenhahn, [HEIZREGLER]: baueHeizregler } as const;
+    const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher, [MOTOR]: baueMotor, [WASSERHAHN]: baueWannenhahn, [HEIZREGLER]: baueKesselventil } as const;
     this.liste = STREICHE.map(({ nr, spiel, x, y, z }) => {
       const a = abteilBei(h, x, z), { k, boden, fest } = a, pfeil = k.gelenk(`streich-pfeil-${nr}`), rosa: Anstrich = { ...papp(PINK, 1.6), licht: [0.4, 0.6] };
       // Oben auf der Bank und im Raumschiff liegt der Kreis dort, wo man steht; im Schiff fliegt er mit.

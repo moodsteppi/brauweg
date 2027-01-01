@@ -38,7 +38,7 @@ export const KLANGNAMEN = [
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'panne_heizung', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
   ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN, ...GARTENNAMEN, ...WILDNAMEN,
@@ -913,6 +913,14 @@ export const KLAENGE: Record<Klangname, Klang> = {
       { quelle: 'rauschen', ab: 0, dauer: 1.9, laut: 0.7, huelle: bogen(1.9, 0.25, 0.7), filter: { art: 'bandpass', q: 0.5, bahn: [[0, 800], [0.6, 1700], [1.9, 1100]] } },
       ...[0.45, 1.05].flatMap((ab, i) => [...plumps(streue(r, 105 - i * 12, 0.05), 0.24, 1, ab), zisch('bandpass', 2300, 700, 0.6, 0.36, 0.9, ab)]),
       ...[0.7, 0.86, 1.32, 1.45, 1.6].map((ab) => perk('sine', streue(r, 480, 0.3), 980, 0.06, 0.5, ab)),
+    ],
+  },
+  panne_heizung: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Der Dampf schießt heraus, und dann schlägt es dreimal ins Rohr, jedes Mal ein anderes.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 1.7, laut: 0.8, huelle: [[0, 0], [0.03, 1], [0.5, 0.6], [1.7, 0]], filter: { art: 'bandpass', q: 0.7, bahn: [[0, 2600], [0.4, 3400], [1.7, 1900]] } },
+      ...([[0.5, 190, 1], [0.95, 246, 0.8], [1.5, 168, 0.9]] as const).flatMap(([ab, hz, laut]) => { const h = streue(r, hz, 0.03); return [...plumps(h * 0.6, 0.18, laut, ab), { ...perk('sine', h * 2.72, h * 2.7, 0.4, laut * 0.6, ab) }]; }),
     ],
   },
   behoben: {

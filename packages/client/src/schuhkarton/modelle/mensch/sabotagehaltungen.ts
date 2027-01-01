@@ -4,6 +4,7 @@
  * bleiben die Hände daran, auch wenn jemand erst mittendrin dazukommt.
  */
 import { fernsehlage, KURBELN, laserlage, SEILZUG, seilzug, steinspitze, steinwinkel } from '../../jagd/modelle/sabotage/ablauf';
+import { HAHNDREH } from '../../jagd/modelle/sabotage/badablauf';
 import type { Koerperbau } from './figuren';
 import { anstrengung, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuss, haende, hand, lege, type Pose, type Seite } from './pose';
@@ -13,7 +14,7 @@ import { klemme, mische, spur, stufe, welle } from './rechnen';
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
   hand(p, s, { raum: 1, rx: x / bau.bein, ry: y / bau.bein, rz: z / bau.bein, ...mehr });
 /** So weit vor ihr ist, woran sie arbeitet (STREICHE und MASCHINEN im Kern). */
-const SCHLUESSEL = { hoch: 0.6, vorn: 0.3, weit: 0.2 }, STEIN = { vorn: 0.32, hoch: 0.86 }, HOLM = { vorn: 0.45, hoch: 0.8, weit: 0.16 }, KNOPF = { vorn: 0.44, hoch: 0.95, tief: 0.11 }, GRIFF = { vorn: 0.56, hoch: 0.75 };
+const SCHLUESSEL = { hoch: 0.6, vorn: 0.3, weit: 0.2 }, STEIN = { vorn: 0.32, hoch: 0.86 }, HOLM = { vorn: 0.45, hoch: 0.8, weit: 0.16 }, KNOPF = { vorn: 0.44, hoch: 0.95, tief: 0.11 }, GRIFF = { vorn: 0.56, hoch: 0.75 }, RAD = { hoch: 0.95, vorn: 0.4, weit: 0.27 };
 
 /** Beide Hände an den Ohren des Schlüssels: Der ganze Oberkörper dreht mit, dann fasst sie schnell nach. */
 function kurbelt(p: Pose, l: Lauf): void {
@@ -115,8 +116,27 @@ function staunt(p: Pose, l: Lauf): void {
   lege(p, { auge: mische(1.35, 0.25, duckt * 0.8), braue: 0.9, zorn: mische(-0.6, 0.4, duckt), blickY: 0.2, mundBreit: mische(0.7, 1.15, freut), mundBogen: mische(0.1, 1, freut), mundAuf: mische(0.55, 0.65, freut) });
 }
 
+/** An einem Rad in Brusthöhe: Beide Hände gehen mit dem Kranz, dann fassen sie nach. Nach dem dritten Mal lässt sie los und weicht zurück, denn jetzt zittert der Zeiger. */
+function drehtRad(p: Pose, l: Lauf): void {
+  const { ab, dreht, weit } = HAHNDREH, t = l.tempo, n = Math.max(0, ab.filter((a) => a <= t).length - 1), zieht = stufe(ab[n]!, ab[n]! + dreht, t), naechster = ab[n + 1];
+  const holt = naechster === undefined ? 0 : stufe(ab[n]! + dreht, naechster, t), w = weit * (zieht - holt - 0.5), fertig = ab.at(-1)! + dreht, los = stufe(fertig, fertig + 0.16, t), kraft = Math.sin(Math.PI * zieht);
+  lege(p, { beckenY: 0.86 - 0.06 * kraft, beckenZ: -0.16 - 0.1 * los, roll: -w * 0.07 * (1 - los) });
+  p.beuge += 0.14 - 0.2 * los;
+  p.brustGier += w * 0.16 * (1 - los);
+  p.neige -= w * 0.16 * (1 - los);
+  p.kopfNick -= 0.16 + 0.2 * los;
+  haende(p, { x: 0.7, y: 0.45, z: 0.35, ell: 0.5, auf: 0.5 });
+  // Von ihr aus dreht es rechts herum: Die linke Hand geht hinauf, die rechte hinunter.
+  for (const [seite, g] of [['L', 1], ['R', -1]] as const) fasseAn(p, seite, l.bau, RAD.weit * Math.cos(w), RAD.hoch + g * RAD.weit * Math.sin(w), RAD.vorn - 0.09 * Math.sin(Math.PI * holt), { ell: 0.6, auf: 0.2, raum: 1 - los });
+  fuss(p, 'L', { x: 1.5, z: 0.14, dreh: 0.35, knie: 0.4 });
+  fuss(p, 'R', { x: 1.5, z: -0.42, kipp: 0.25, dreh: 0.35, knie: 0.4 });
+  anstrengung(p, l, 0.45 + 0.4 * kraft);
+  if (los > 0.3) lege(p, { auge: 1.35, blickY: -0.4, mundAuf: 0.4, mundBogen: 0.3, zorn: -0.4, braue: 0.9 });
+}
+
 export const SABOTAGEHALTUNGEN = {
   kurbelt: { haltung: kurbelt, haerte: 30 },
+  dreht_rad: { haltung: drehtRad, haerte: 30 },
   schiebt: { haltung: schiebt, haerte: 26 },
   zieht_ab: { haltung: zieht, haerte: 26 },
   drueckt: { haltung: drueckt, haerte: 28 },

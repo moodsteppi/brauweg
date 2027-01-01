@@ -88,6 +88,10 @@ const GEMISCHT: Partial<Record<Klangname, Mischung>> = {
     ...PIEPER.map(([ab, d]): Schicht => ({ ...perk('triangle', midiHz(91), midiHz(91), d, 0.35, ab), huelle: [[0, 0], [0.008, 1], [d - 0.03, 1], [d, 0]] })),
     nimm('trommel', { streu: 0.02 }),
   ],
+  // Blech, so langsam abgespielt, dass es ein dickes Rohr wird, und vorn ein harter Anschlag dazu.
+  heizung_klopft: (_, nimm) => [nimm('glas_klopft', { tempo: 0.55, laut: 0.9 }), nimm('blech_beult', { tempo: 0.62, streu: 0.06 })],
+  // Der Dampf kommt aus dem geplatzten Rohr, dahinter klopft es dreimal, jedes Mal in einem anderen.
+  panne_heizung: (_, nimm) => [nimm('rohr_platzt', { laut: 0.6, tempo: 1.12, streu: IM_TAKT }), ...([[0.5, 0.62], [0.95, 0.8], [1.5, 0.54]] as const).map(([ab, tempo]) => nimm('blech_beult', { ab, tempo, streu: IM_TAKT }))],
   // Die Trommel ratscht wie ein Aufziehschlüssel, dann läuft das Seil zurück.
   seil_ratscht: (_, nimm) => [nimm('schluessel_ratscht', { tempo: 1.25 }), nimm('seil', { ab: 0.24, laut: 0.3, tempo: 2.6 })],
 };
