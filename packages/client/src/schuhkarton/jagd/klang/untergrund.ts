@@ -88,6 +88,8 @@ function aufFlaeche(id: string): Untergrund {
     case 'raumschiff': return 'blech';
     case 'bad': return BADGRUND[BADTEILE[i]!.art] ?? 'stein';
     case 'auslass': return 'stein';
+    // Vom großen Aquarium: Der Sims am Riff ist Stein, sonst bleibt es beim Holz des Stegs.
+    case 'aquarium': return nr === 'sims' ? 'stein' : 'holz';
     case 'wild': return WILDGRUND[WILDTEILE[i]!.art] ?? 'holz';
     // Im großen Aquarium: das Wrack und der Steg davor, sonst Fels und Glas.
     case 'aquarium': return nr === 'wrack' || nr === 'steg' ? 'holz' : 'stein';
