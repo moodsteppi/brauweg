@@ -58,7 +58,8 @@ export function tauche(f: Lauffigur, lenkung: Punkt, gedrueckt: boolean, dt: num
 
   const von = { x: f.x, z: f.z }, n = Math.max(1, Math.ceil((Math.max(Math.hypot(f.vx, f.vz), Math.abs(f.vy)) * dt) / STUECK)), h = dt / n;
   for (let i = 0; i < n; i++) {
-    const p = freigeschoben(f.x + f.vx * h, f.y, f.z + f.vz * h, MENSCH.stufe, KOERPER) ?? freigeschoben(f.x, f.y, f.z, MENSCH.stufe, KOERPER);
+    // Schwebend zählt wie in der Luft nur die kleine Stufe: Sonst sinkt er mit dem halben Körper in den Rand vom Wrack.
+    const stufe = f.amBoden ? MENSCH.stufe : MENSCH.stufeLuft, p = freigeschoben(f.x + f.vx * h, f.y, f.z + f.vz * h, stufe, KOERPER) ?? freigeschoben(f.x, f.y, f.z, stufe, KOERPER);
     if (p) { f.x = p.x; f.z = p.z; }
     senkrecht(f, h);
     if (!imWasser(f)) break;
@@ -75,7 +76,7 @@ export function tauche(f: Lauffigur, lenkung: Punkt, gedrueckt: boolean, dt: num
 
 /** Hinauf bis unter die Decke, hinab bis auf den Boden. Kleine Absätze unter den Füßen zählen wie beim Laufen. */
 function senkrecht(f: Lauffigur, h: number): void {
-  const will = f.y + f.vy * h, boden = flaecheUnter(f.x, f.z, f.y + MENSCH.stufe, KOERPER)?.y ?? 0;
+  const will = f.y + f.vy * h, boden = flaecheUnter(f.x, f.z, f.y + (f.amBoden ? MENSCH.stufe : MENSCH.stufeLuft), KOERPER)?.y ?? 0;
   if (f.vy > 0) {
     const decke = KOERPER.reduce((y, k) => { const u = unterkante(k) - MENSCH.hoehe; return u >= f.y - EPS && u < y && (liegtUeber(k, f.x, f.z) || kreisGegen(f.x, f.z, MENSCH.radius - 1e-3, k) !== null) ? u : y; }, OBEN);
     if (will >= decke) f.vy = 0;
