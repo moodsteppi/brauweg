@@ -19,6 +19,7 @@ import { amBoden, aufgesessen, film, MENGE, mitfahrt, pendel, R, RUND, satz, STA
 import { FILTER_MIT_MOMO, MOMOFILME } from './momo';
 import { abTor, type Torart, type Torzeug } from './tor';
 import { EICHHORNFILM, FLUTFILM, MAEHERFILM } from './wild';
+import { WURMFILM, WURMWEG } from './wurm';
 
 export { MENGE, type Flucht, type Fluchtbild, type Fluchtmarke, type Requisit, type Teil } from './drehbuch';
 
@@ -447,6 +448,7 @@ export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   ...Object.fromEntries(Object.entries(AM_TOR).flatMap(([art, [wie, weiter]]) => GARTENTORE.map((t) => [fluchtweg(nr(art), t.nr), abTor(t.nr, wie, ZEUG, weiter)]))),
   // Über die Autostrecke geht es durch ihr eigenes Tor, und wer fliegt, reitet oder Boot fährt, kommt nie an eines.
   [nr('klappe')]: AUTOFILM, [FLIEGERWEG.nr]: FLIEGERFILM, [nr('eichhorn')]: EICHHORNFILM, [nr('maeher')]: MAEHERFILM, [nr('papierboot')]: FLUTFILM, ...MOMOFILME, [FILTERWEG]: BEUTELFILM, [FILTER_MIT_MOMO]: BEUTELMOMOFILM,
+  [WURMWEG]: WURMFILM,
 };
 /** Was zwischen den beiden Bildern geschah. Wer mitten hinein kommt oder lange weg war, holt nichts nach. */
 export const fluchtmarken = (weg: number, vorher: number, jetzt: number): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : FLUCHTEN[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));

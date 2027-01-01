@@ -52,15 +52,15 @@ describe('Das Ergebnis', () => {
     warte(ABSPANN.takt);
     expect(result.current).toBe(true);
   });
-  it('wartet höchstens zehn Sekunden, auch wenn der Film hängt', () => {
+  it('wartet höchstens elf Sekunden, auch wenn der Film hängt', () => {
     ablauf = { ...nach(true), flieht: true };
     const { result, rerender } = starte();
     rerender({ ende: true });
-    warte(9900);
+    warte(10_900);
     expect(result.current).toBe(false);
     warte(100);
     expect(result.current).toBe(true);
-    expect(ABSPANN.hoechstens).toBe(10_000);
+    expect(ABSPANN.hoechstens).toBe(11_000);
   });
   it('fängt in der nächsten Runde von vorn an', () => {
     ablauf = nach(false);

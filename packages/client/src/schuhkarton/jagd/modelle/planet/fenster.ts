@@ -6,10 +6,10 @@ import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter
 
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
-import { GEWITTER, inkursion, RAKETEN } from './inkursion';
 import { Raketen } from './raketen';
 import { Truemmer } from './truemmer';
-import { erden, groesse, sog } from './verlauf';
+import { trefferbilder } from './treffer';
+import { erden, groesse, klemme, PHASE, portalweite, sog, weich } from './verlauf';
 import { INKURSION_PUNKTE } from './inkursion-shader';
 import { Hebel } from './hebel';
 import { Sparbild } from './sparbild';
@@ -47,6 +47,12 @@ function scheiben(): BufferGeometry {
   return g;
 }
 
+/** Was auf Tisch und Boden fällt: das Portal, die Berührung und der Kern. Sonst bleibt der Raum, wie er ist. */
+export function widerschein(u: number): number {
+  const um = (wann: number, breit: number): number => (u < wann - 0.008 ? 0 : weich(wann - 0.008, wann, u) * Math.exp(-klemme((u - wann) / 1) / breit));
+  return Math.max(0.35 * portalweite(u), 0.7 * um(PHASE.stoss, 0.03), um(PHASE.kern, 0.035), um(PHASE.ring, 0.015));
+}
+
 export class Planetenfenster {
   readonly netz: Mesh<BufferGeometry, ShaderMaterial>;
   /** Der Widerschein ringsum, nur während der Inkursion zu sehen. */
@@ -62,24 +68,26 @@ export class Planetenfenster {
   private readonly spar: Sparbild | null;
   private texturen: Texture[] | null = null;
   private uhr = 0;
+  /** Die gebackenen Treffer, erst ab der ersten Inkursion. */
+  private treffer: ReturnType<typeof trefferbilder> | null = null;
   private tief = 0;
   /** Wie weit die Inkursion ist (0: heile Erde). Gesetzt von `stelleInkursion`. */
   private u = 0;
 
   constructor(private readonly sanft = false, private readonly lade: (pfad: string, fertig: () => void) => Texture = (pfad, fertig) => new TextureLoader().load(pfad, fertig), fein = true) {
-    const drei = (n: number): Vector3[] => Array.from({ length: n }, () => new Vector3()), vier = (n: number): Vector4[] => Array.from({ length: n }, () => new Vector4());
+    const drei = (n: number): Vector3[] => Array.from({ length: n }, () => new Vector3());
     // Beide Programme teilen sich die Werte.
     const uniforms: ShaderMaterial['uniforms'] = {
       uMitte: { value: new Vector3(MITTE.x, MITTE.y, MITTE.z) }, uSonne: { value: new Vector3(...SONNE).normalize() }, uZeit: { value: 0 }, uDa: { value: 0 },
       uHalb: { value: new Vector2(SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2) }, uSchiffe: { value: SCHIFFE.map((s) => new Vector3(...s).normalize()) },
       tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null },
-      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uZweite: { value: 0 }, uRiss: { value: 0 }, uNaht: { value: 0 }, uKern: { value: 0 }, uSpalt: { value: 0 }, uRing: { value: 0 },
-      uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 }, uBahnA: { value: drei(RAKETEN) }, uBahnM: { value: drei(RAKETEN) }, uBahnB: { value: drei(RAKETEN) }, uFlug: { value: drei(RAKETEN) },
-      uTreffer: { value: vier(RAKETEN) }, uGewitter: { value: vier(GEWITTER) },
+      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uWeite: { value: 0 }, uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 },
+      tKarte0: { value: null }, tKarte1: { value: null }, tTreffer: { value: null },
     };
-    this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE });
-    // Am alten Handy keine Feuerwolken Schritt für Schritt (das Teuerste): Dort tragen Schollen, Glutfugen und Trümmer das Bild.
-    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, STUFEN: fein ? 44 : 0, RIESELN: fein ? '0.08' : '0.5', ...(fein ? {} : { SPARSAM: 1 }) } });
+    // Am alten Handy weniger Schritte durch die Luft, durch den verschmolzenen Körper und weniger Glut am Ende.
+    const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 4 } : { LUFTSCHRITTE: 4, SCHRITTE: 26, FUNKENGLUT: 16, TREFFER_JE: 3, SPARSAM: 1 };
+    this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE, defines: { LUFTSCHRITTE: schritte.LUFTSCHRITTE! } });
+    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
     this.netz = new Mesh(scheiben(), this.heil);
     this.netz.name = 'planetenfenster';
     this.spar = fein ? null : new Sparbild(this.netz.geometry, this.bruch);
@@ -107,27 +115,22 @@ export class Planetenfenster {
   stelleInkursion(u: number, zeit: number): void {
     const neu = Math.min(1, Math.max(0, u)), { uniforms: w } = this.heil;
     w.uFunk!.value = this.sanft ? 0 : zeit;
-    // Der Widerschein flackert, auch wenn u steht.
-    const b = neu === this.u ? null : inkursion(neu);
+    const anders = neu !== this.u;
     this.u = neu;
     this.netz.material = neu > 0 ? this.spar?.anzeige ?? this.bruch : this.heil;
     this.netz.visible = this.sichtbar();
+    if (neu > 0 && !this.treffer) {
+      this.treffer = trefferbilder();
+      w.tKarte0!.value = this.treffer.karte0; w.tKarte1!.value = this.treffer.karte1; w.tTreffer!.value = this.treffer.liste;
+    }
     for (const k of this.koerper) k.stelle(neu);
-    erden(neu).forEach((o, i) => (w.uErde!.value as Vector3[])[i]!.set(...o));
-    w.uGross!.value = groesse(neu); w.uSog!.value = sog(neu);
-    if (b) {
-      w.uU!.value = neu; w.uZweite!.value = b.zweite; w.uRiss!.value = b.riss; w.uNaht!.value = b.naht; w.uKern!.value = b.kern; w.uSpalt!.value = b.spalt; w.uRing!.value = b.ring;
-      const v = (name: string): Vector3[] => w[name]!.value as Vector3[];
-      b.raketen.forEach((r, i) => {
-        const e = b.einschlaege[i]!;
-        v('uBahnA')[i]!.set(...r.a); v('uBahnM')[i]!.set(...r.bauch); v('uBahnB')[i]!.set(...r.b); v('uFlug')[i]!.set(r.flug, e.alter, e.hell);
-        (w.uTreffer!.value as Vector4[])[i]!.set(...e.ort, e.alter);
-      });
-      (w.uGewitter!.value as Vector4[]).forEach((x, i) => { const g = b.gewitter[i]; if (g) x.set(...g.ort, g.erde === 0 ? g.staerke : -g.staerke); else x.set(0, 0, 0, 0); });
-      this.licht = b.licht;
+    if (anders) {
+      w.uU!.value = neu; w.uWeite!.value = portalweite(neu); w.uGross!.value = groesse(neu); w.uSog!.value = sog(neu);
+      erden(neu).forEach((o, i) => (w.uErde!.value as Vector3[])[i]!.set(...o));
+      this.licht = widerschein(neu);
     }
     const flackert = this.sanft ? 1 : 0.86 + 0.14 * Math.sin(zeit * 11) * Math.sin(zeit * 6.3 + 1);
-    this.schein.visible = this.licht > 0;
+    this.schein.visible = this.licht > 0.02;
     this.schein.material.uniforms.uHell!.value = this.licht * flackert;
   }
   private licht = 0;
@@ -149,6 +152,7 @@ export class Planetenfenster {
     this.schein.geometry.dispose();
     this.schein.material.dispose();
     this.hebel.entsorgen();
+    this.treffer?.karte0.dispose(); this.treffer?.karte1.dispose(); this.treffer?.liste.dispose();
     for (const k of this.koerper) k.entsorgen();
     for (const t of this.texturen ?? []) t.dispose();
   }

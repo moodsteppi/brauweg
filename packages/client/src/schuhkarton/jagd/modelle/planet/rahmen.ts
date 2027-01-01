@@ -49,3 +49,26 @@ export const RAHMEN = /* glsl */ `
     }
     return v;
   }`;
+
+/**
+ * Für Bildpunktprogramme: dieselbe Tiefe wie `vorDasGlas`, aber je Bildpunkt. Je Ecke gerechnet läuft sie dazwischen gerade, und was über die Ecke des Kastens reicht, schnitt die Glaskante senkrecht ab.
+ * Braucht `uMitte` und `uHalb`. Aufruf im Programm: `gl_FragDepth = tiefeVorDemGlas(vWelt);` mit der Weltlage dieses Bildpunkts, und zwar auf JEDEM Weg durch `main`.
+ * `gl_Position` im Eckenprogramm ist dann die gewöhnliche (`projectionMatrix * viewMatrix * vec4(welt, 1.0)`).
+ */
+export const RAHMEN_PUNKTE = /* glsl */ `
+  uniform vec3 uMitte; uniform vec2 uHalb;
+  // three setzt sie auch hier, sagt sie aber nur den Eckenprogrammen an.
+  uniform mat4 projectionMatrix;
+
+  float tiefeVorDemGlas(vec3 welt) {
+    vec3 ziel = welt, halb = vec3(uHalb.x, uHalb.y, uHalb.x), d = welt - cameraPosition;
+    float vor = 0.0;
+    // Im Kasten gilt die erste Scheibe auf dem Strahl vom Auge, außerhalb die eigene Lage.
+    if (!any(greaterThan(abs(welt - uMitte), halb))) {
+      vec3 k = min((uMitte - halb - cameraPosition) / d, (uMitte + halb - cameraPosition) / d);
+      float t = max(max(k.x, k.y), k.z);
+      if (t > 0.0 && t < 1.0) { ziel = cameraPosition + d * t * 0.997; vor = 0.00003 * (1.0 - t); }
+    }
+    vec4 ort = projectionMatrix * viewMatrix * vec4(ziel, 1.0);
+    return clamp(0.5 * (ort.z / ort.w - vor) + 0.5, 0.0, 1.0);
+  }`;
