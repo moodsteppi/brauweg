@@ -23,6 +23,8 @@ export function baueAquarium(h: Haus, w: Zufall, fein: boolean): void {
       k.blatt([[0, 0], [b, 0], [b, hoch], [0, hoch]], { farbe: '#62d0dc', muster: 'papier', gross: 2, licht: GLIMMT });
       for (const [anteil, farbe, a, f] of [[0.78, '#3fa6c2', 0.16, 1.1], [0.56, '#2f86ad', 0.22, 0.8], [0.34, '#2a6796', 0.3, 1.4]] as const) { const i = (0.78 - anteil) * 0.1; k.blatt([[0, 0], [b, 0], ...Array.from({ length: n + 1 }, (_, j): P2 => { const u = (1 - j / n) * b; return [u, hoch * anteil + a * Math.sin(u * f + anteil * 9) + a * 0.5 * Math.sin(u * f * 2.3)]; })], { farbe, muster: 'papier', gross: 2, licht: GLIMMT }, [], 0.01 + i); }
     });
+    // Dahinter eine dunkle Platte: Das Alien schaut von Süden über die gekappte Wand und sähe sonst die grelle Rückseite vom Bild.
+    k.bei(lage((A.x0 + A.x1) / 2, WANNE, hinten + 0.015), () => k.blatt([[-(A.x1 - A.x0) / 2 + LUFT, 0], [(A.x1 - A.x0) / 2 - LUFT, 0], [(A.x1 - A.x0) / 2 - LUFT, A.hoehe - WANNE - 0.1], [-(A.x1 - A.x0) / 2 + LUFT, A.hoehe - WANNE - 0.1]], papp('#3f4a6e', 0)));
     gelaende(k, { x0: A.x0 + LUFT + 0.1, x1: A.x1 - LUFT - 0.1, z0: vorn + 0.02, z1: hinten - 0.06 }, WANNE - 0.05, kieshoehe, fein ? 22 : 12, fein ? 5 : 3, { farbe: '#e6cfa4', muster: 'papier', linie: 1.3 }, -1);
     k.bei(nachNorden(A.x1 - LUFT - 0.1, 0, vorn), () => schichten(k, lang, WANNE, (u) => kieshoehe(A.x1 - LUFT - 0.1 - u, vorn) - 0.015, ['#8a6f8e', '#c39a86', '#e0c08f'], fein ? 22 : 12));
     wrack(k, fein);

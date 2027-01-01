@@ -34,7 +34,8 @@ export function baueTerrarienhuelle(h: Haus): void {
 function durchgang(h: Haus): void {
   const a = h.terrarien, { k, wand, boden } = a, { von, bis, bei } = TERRARIENTUER, tief = T.z0 - bei, mitte = (von + bis) / 2, z = (T.z0 + bei) / 2, lack = { ...LEISTE, linie: 1.2 };
   for (const [x, zz, dreh] of [[von, T.z0, R], [bis, bei, -R]] as const) k.bei(lage(x, 0, zz, dreh), () => feld(a, 0, tief, 0, TUERHOEHE, lack));
-  k.an(wand, () => k.bei(lage(mitte, TUERHOEHE, z, 0, R), () => k.blatt(kasten(bis - von, tief), lack)));
+  // Einen Zentimeter höher als die Unterkante der Rahmen auf beiden Seiten, sonst lägen sie mit ihr in einer Ebene.
+  k.an(wand, () => k.bei(lage(mitte, TUERHOEHE + 0.01, z, 0, R), () => k.blatt(kasten(bis - von, tief), lack)));
   k.an(boden, () => k.bei(amBoden(mitte, 0.013, z), () => {
     k.blatt(kasten(bis - von, tief + 0.1), { ...HOLZ, farbe: '#a86f43', gross: 3, linie: 1.3 });
     for (const s of [-1, 1]) k.zug([[(von - bis) / 2, s * (tief / 2 - 0.1)], [(bis - von) / 2, s * (tief / 2 - 0.1)]], FARBE.senf, 5, 0.006);
