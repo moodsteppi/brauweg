@@ -71,7 +71,7 @@ const FRAGMENT = /* glsl */ `
     } else if (vArt < 4.5) {
       vec2 o = vWelt.zx * 0.9 + vWelt.y * 5.0; float n = 0.62 * rausch(o + vec2(uZeit * 0.16, uZeit * 0.05)) + 0.38 * rausch(o * 2.4 - vec2(uZeit * 0.12, 0.0));
       vec2 e = 1.0 - smoothstep(0.55, 1.0, abs(vFeld));
-      c = vec4(vTon, (0.2 * smoothstep(0.4, 0.48, n) + 0.16 * smoothstep(0.54, 0.6, n)) * e.x * e.y);
+      c = vec4(vTon, (0.2 * smoothstep(0.4, 0.48, n) + 0.16 * smoothstep(0.54, 0.6, n)) * e.x * e.y * (vMass.x > 1.5 ? uOben : 1.0));
     } else if (vArt < 5.5) {
       // Der Lampenschein, oben hell. Ab und zu zuckt einer, wie es alte Birnen tun.
       float y = vFeld.y, x = vFeld.x, z = uZeit + vMass.y * 17.0, zuckt = 1.0 - (1.0 - uSanft) * 0.45 * step(0.93, rausch(vec2(z * 0.35, 2.0))) * step(0.5, fract(z * 9.0));
@@ -116,8 +116,8 @@ function netz(fein: boolean): BufferGeometry {
   for (let i = 0; i < (fein ? 9 : 4); i++) punkt(ART.funke, [K.x0 + 0.3 + ((i * 0.83) % 1.5), 1.2 + ((i * 0.47) % 1.2), K.z0 + 0.3 + ((i * 1.31) % 3.1)], [0.06, i * 2.3], [0.15, 0.2, 0.25], i % 2 ? '#8ff2ea' : '#f5b0ea');
   for (let i = 0; i < (fein ? 14 : 6); i++) punkt(ART.funke, [P.x0 + 0.25 + ((i * 0.91) % 1.6), 1.1 + ((i * 0.73) % 2.5), P.z0 + 0.3 + ((i * 1.67) % 4.6)], [0.085, i * 1.9], [0.25, 0.35, 0.4], i % 3 ? '#e4ff9a' : '#9bffe0');
   for (const y of fein ? [0.98, 1.25, 1.6] : [1.1]) liegt(ART.nebel, P.x0 - 0.05, P.x1, y, P.z0 - 0.05, P.z1 + 0.05, '#dff3ea');
-  // Was aus den Düsen kommt, fällt langsam auf den Deckel.
-  if (fein) for (const z of [58.9, 61.3]) viereck(ART.nebel, [[62.2, 5.6, z - 0.75], [63.6, 5.6, z + 0.75], [63.4, 4.3, z + 0.95], [62.0, 4.3, z - 0.95]], [0, 0, 1], RUNDUM, [1, 1], '#f0fbf6');
+  // Was aus den Düsen kommt, fällt langsam auf den Deckel. Das Maß 2 heißt: Für das Alien ist es mit den Düsen weg.
+  if (fein) for (const z of [58.9, 61.3]) viereck(ART.nebel, [[62.9, 5.65, z - 0.35], [63.6, 5.65, z + 0.35], [63.5, 4.3, z + 0.8], [62.2, 4.3, z - 0.8]], [0, 0, 1], RUNDUM, [2, 1], '#f0fbf6');
   for (const [i, l] of LAMPEN.entries()) for (let j = 0, n = fein ? 3 : 2; j < n; j++) { const a = (j / n) * Math.PI + 0.3, c = Math.cos(a), s = Math.sin(a), o = 0.5; viereck(ART.kegel, [[l.x - c * o, l.y + 0.02, l.z - s * o], [l.x + c * o, l.y + 0.02, l.z + s * o], [l.x + c * l.weit, l.bis + 0.03, l.z + s * l.weit], [l.x - c * l.weit, l.bis + 0.03, l.z - s * l.weit]], [-s, 0, c], [[-1, 0], [1, 0], [1, 1], [-1, 1]], [1, i], l.farbe); }
 
   for (const q of WELTBECKEN) {

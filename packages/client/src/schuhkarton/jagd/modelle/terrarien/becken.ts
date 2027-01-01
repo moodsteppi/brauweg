@@ -78,8 +78,7 @@ function kristallhoehle(k: Bastler, fein: boolean): void {
   leinwand(k, q, '#2b2650', [0.1, 0.3], (lang, hoch) => {
     zug(k, lang, (u) => hoch * 0.56 + 0.3 * Math.sin(u * 2.2) * Math.sin(u * 0.9 + 1), fein ? 12 : 7, 0.012, '#3a3268', [0.1, 0.3]);
     zug(k, lang, (u) => hoch * 0.34 + 0.16 * Math.sin(u * 3.4 + 2), fein ? 12 : 7, 0.024, '#4b3f7c', [0.1, 0.3]);
-    // Adern aus Licht und ein paar Funken wie Sterne.
-    k.zug([[0.3, hoch * 0.9], [0.7, hoch * 0.72], [0.62, hoch * 0.6], [1.1, hoch * 0.45]], '#3f8f9c', 1.3, 0.03); k.zug([[lang - 0.4, hoch * 0.95], [lang - 0.7, hoch * 0.7], [lang - 0.5, hoch * 0.52]], '#8f5590', 1.3, 0.03);
+    // Ein paar Funken wie Sterne.
     for (const [u, v, r] of [[1.5, 0.86, 0.035], [2.1, 0.72, 0.025], [2.6, 0.9, 0.04], [1.2, 0.68, 0.02], [3.0, 0.62, 0.03], [0.3, 0.55, 0.025]] as const) k.blatt(kreis(r, 4).map(([a, b]): P2 => [u + a, v * hoch + b * 1.5]), { farbe: '#d8f6ff', licht: LEUCHTET }, [], 0.034);
   });
   gelaende(k, { x0: x0 + 0.02, x1: hinten(q) - 0.05, z0: q.z0 + LUFT + 0.1, z1: q.z1 - LUFT - 0.1 }, WANNE - 0.05, felshoehe, fein ? 6 : 4, n, fels, 0.93);
