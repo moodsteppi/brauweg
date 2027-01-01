@@ -84,8 +84,8 @@ export const ZUORDNUNG: Zuordnung = {
   // Den Ton dazu, der mit jedem Treffer steigt, gibt anschluss.ts. Daneben klatscht das Blatt.
   blatt: (e) => BLATT[e.was],
   // Auch hier steigt der Ton dazu mit jedem Treffer.
-  // Platzhalter, bis es unter Wasser eigene Klänge gibt.
-  wasserhaut: 'platsch_laut', fisch: 'platsch_leise', stromschlag: 'netz_zischt', druckwelle: 'platsch_laut',
+  // Im großen Aquarium.
+  wasserhaut: (e) => (e.hinein ? 'wasser_hinein' : 'wasser_hinaus'), fisch: (e) => (e.was === 'auf' ? 'fisch_gepackt' : 'fisch_los'), stromschlag: 'qualle_schlaegt', druckwelle: 'druckwelle',
   netz: (e) => (e.was === 'huscht' ? 'netz_saust' : e.was === 'zurueck' ? ['netz_zischt', 'knack_fehler', 'landung'] : ['netz_zischt', 'knack_fehler']),
   schlupf: (e) => STOFF[DINGE[e.ding]?.art as DingArt]?.[1],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],

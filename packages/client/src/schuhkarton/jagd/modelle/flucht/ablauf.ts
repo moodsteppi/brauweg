@@ -14,8 +14,9 @@ import { GRIFFHOEHE } from '../../../modelle/mensch/fluchthaltungen';
 import { klemme, mische } from '../../../modelle/stil-haus';
 import { aufWeg, richtung, tempo, type Stelle, type Wegpunkt } from '../../filmweg';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from '../umgebung';
+import { BEUTELFILM, BEUTELMOMOFILM } from './beutel';
 import { amBoden, aufgesessen, film, MENGE, mitfahrt, pendel, R, RUND, satz, STANGE, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './drehbuch';
-import { MOMOFILME } from './momo';
+import { FILTER_MIT_MOMO, MOMOFILME } from './momo';
 import { abTor, type Torart, type Torzeug } from './tor';
 import { EICHHORNFILM, FLUTFILM, MAEHERFILM } from './wild';
 
@@ -439,11 +440,13 @@ export function fluchtweg(durchgang: number, tor: number | null): number {
   if (!Object.keys(AM_TOR).some((art) => nr(art) === durchgang) || tor === AUTOTOR.nr) return durchgang;
   return durchgang + JE_TOR * ((GARTENTORE.some((t) => t.nr === tor) ? tor! : GARTENTORE.find((t) => t.achse === 'z')!.nr) + 1);
 }
+/** Der Filter im Aquarium. Von dort geht es an keinem Gartentor vorbei. */
+export const FILTERWEG = nr('filter');
 /** Je Weg sein Film; der Schlüssel kommt aus `fluchtweg`, auf der Kreatur aus `momoweg` (momo.ts). */
 export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   ...Object.fromEntries(Object.entries(AM_TOR).flatMap(([art, [wie, weiter]]) => GARTENTORE.map((t) => [fluchtweg(nr(art), t.nr), abTor(t.nr, wie, ZEUG, weiter)]))),
   // Über die Autostrecke geht es durch ihr eigenes Tor, und wer fliegt, reitet oder Boot fährt, kommt nie an eines.
-  [nr('klappe')]: AUTOFILM, [FLIEGERWEG.nr]: FLIEGERFILM, [nr('eichhorn')]: EICHHORNFILM, [nr('maeher')]: MAEHERFILM, [nr('papierboot')]: FLUTFILM, ...MOMOFILME,
+  [nr('klappe')]: AUTOFILM, [FLIEGERWEG.nr]: FLIEGERFILM, [nr('eichhorn')]: EICHHORNFILM, [nr('maeher')]: MAEHERFILM, [nr('papierboot')]: FLUTFILM, ...MOMOFILME, [FILTERWEG]: BEUTELFILM, [FILTER_MIT_MOMO]: BEUTELMOMOFILM,
 };
 /** Was zwischen den beiden Bildern geschah. Wer mitten hinein kommt oder lange weg war, holt nichts nach. */
 export const fluchtmarken = (weg: number, vorher: number, jetzt: number): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : FLUCHTEN[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));

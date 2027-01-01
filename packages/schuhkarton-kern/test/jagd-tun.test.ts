@@ -26,7 +26,8 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const ab = r.letztesEreignis, ging = r.handeln(f.sitz, { art: 'tun' });
   const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
   const klappt = gemeldet(r, 'dach').some((e) => e.nr > ab), gekippt = gemeldet(r, 'eimerKippt').some((e) => e.nr > ab), auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
-  const wirkung: TunWirkung | null = f.luftweg ? { art: ({ zielt: 'zielen', seil: 'hangeln', flug: 'abheben' } as const)[f.luftweg.art] } : klappt ? { art: 'dach' } : gekippt ? { art: 'kippen' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
+  const fisch = gemeldet(r, 'fisch').find((e) => e.nr > ab && e.was === 'auf');
+  const wirkung: TunWirkung | null = fisch ? { art: 'fisch', nr: fisch.fisch } : f.luftweg ? { art: ({ zielt: 'zielen', seil: 'hangeln', flug: 'abheben' } as const)[f.luftweg.art] } : klappt ? { art: 'dach' } : gekippt ? { art: 'kippen' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
     : !f.tutAn ? null : f.tutAn.art === 'pflanze' ? { art: 'giessen' } : f.tutAn.art === 'terrarium' ? { art: 'terrarium' } : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;
