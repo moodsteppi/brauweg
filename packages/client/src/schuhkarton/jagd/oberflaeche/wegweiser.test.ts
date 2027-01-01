@@ -1,8 +1,9 @@
 /** Läuft dem Pfeil nach, wie es jemand auf dem Handy tut: Er muss überall ankommen, ohne je durch eine Mauer zu zeigen. */
-import { DURCHGAENGE, FENSTERSPALT, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, FENSTERSPALT, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN, WURMLOCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAENDE, GARTENTORE, HINDERNISSE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GLASHAUS, SCHLUPFLOCH, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { PLANETARIUM, PLANETENSTUFE } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
@@ -41,6 +42,21 @@ describe('Wegweiser', () => {
       expect(weg.length, `zu ${ziel.x}, ${ziel.z}`).toBeLessThan(700);
       for (const p of weg) expect(STEHT.some((r) => drin(p, r)), `${p.x.toFixed(2)}, ${p.z.toFixed(2)}`).toBe(false);
     }
+  });
+  it('führt zum Wurmloch über die Büchertreppe, von jeder Seite, und von dort oben wieder weg', () => {
+    const { x, z } = WURMLOCH.a, stufe = PLANETENSTUFE;
+    for (const von of [{ x: 52, z: 50 }, { x: 62, z: 50 }, { x: 57.6, z: 57 }, { x: 52, z: 56 }]) {
+      const weg = lauf(von, { x, z }), ende = weg.at(-1)!;
+      expect(weg.length, `von ${von.x}, ${von.z}`).toBeLessThan(200);
+      expect(Math.abs(ende.x - stufe.x), `Ende ${ende.x.toFixed(2)}, ${ende.z.toFixed(2)}`).toBeLessThan(stufe.b / 2 + 0.1);
+      // Das letzte Stück geht über die Bücher: Seitlich unter dem Tisch zeigte der Pfeil auf einen Ring, der über einem hängt.
+      const auf = weg.findIndex((p) => Math.abs(p.x - stufe.x) < stufe.b / 2 && p.z > stufe.z - stufe.t / 2);
+      for (const p of weg.slice(auf < 0 ? weg.length : auf - 1)) expect(p.x < stufe.x + stufe.b / 2 || p.z < stufe.z + stufe.t / 2, `${p.x.toFixed(2)}, ${p.z.toFixed(2)}`).toBe(true);
+      expect(lauf({ x, z }, von).length).toBeLessThan(200);
+    }
+    const ring = { x, z }, amRand = { x: 59.2, z: 50.8 };
+    expect(wegweiser()({ ...amRand, y: PLANETARIUM.boden }, [ring])!.weg, 'schon auf dem Tisch').toEqual([ring]);
+    expect(wegweiser()({ ...amRand, y: 0 }, [ring])!.weg.length, 'unter dem Tisch').toBeGreaterThan(1);
   });
   it('ist etwas geradeaus zu sehen, zeigt er direkt darauf', () => {
     const k = KAESTEN[2]!;
