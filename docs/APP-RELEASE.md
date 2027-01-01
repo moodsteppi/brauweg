@@ -376,7 +376,7 @@ Plattform starten darf (in der App ohne Poker), mit dem eigenen Tagesstand;
 
 Profil-Tab ganz unten. Mit Passwort wie bisher; **neu** für Konten ohne
 Passwort: nur-Google/Apple-Konten bekommen einen Code per Mail, Gäste tippen
-LÖSCHEN (`auth/loeschen.ts`).
+LÖSCHEN (in der englischen Oberfläche DELETE; `auth/loeschen.ts`).
 
 ---
 
