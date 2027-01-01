@@ -26,6 +26,7 @@ function ecken({ gruppe, fertig, gelenke }: ReturnType<typeof tisch>): { gelenk:
   return Array.from({ length: ort.count }, (_, i) => ({ gelenk: gelenke[haut.getX(i)]!.name, p: n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i)) }));
 }
 const zeichne = (f: Planetenfenster): void => (f.netz.onBeforeRender as () => void)();
+// Mit u = 0 braucht das Zeichnen weder Maler noch Kamera.
 
 describe('Der kleine Planet', () => {
   it('lädt nichts, bevor er zum ersten Mal gezeichnet wird, dann jedes Bild einmal', () => {
@@ -71,12 +72,12 @@ describe('Der kleine Planet', () => {
     const f = new Planetenfenster(), heil = f.netz.material;
     f.aktualisieren(1, 1);
     expect([f.netz.visible, f.schein.visible]).toEqual([false, false]);
-    f.stelleInkursion(0.5, 3);
+    f.stelleInkursion(0.93, 3);
     expect(f.netz.material).not.toBe(heil);
     expect(f.netz.material.fragmentShader).toContain('uErde');
     // Beide Programme teilen sich die Werte, die Bilder werden also nicht zweimal gesetzt.
     expect(f.netz.material.uniforms).toBe(heil.uniforms);
-    expect(f.netz.material.uniforms.uU!.value).toBe(0.5);
+    expect(f.netz.material.uniforms.uU!.value).toBe(0.93);
     expect([f.netz.visible, f.schein.visible]).toEqual([true, true]);
     f.aktualisieren(1, 1);
     expect(f.netz.visible).toBe(true);
@@ -98,11 +99,20 @@ describe('Der kleine Planet', () => {
       f.entsorgen();
     }
   });
+  it('am alten Handy rechnet er die Inkursion in ein kleineres Bild und zeigt nur das', () => {
+    const f = new Planetenfenster(false, undefined, false);
+    f.stelleInkursion(0.5, 0);
+    expect(f.netz.material.fragmentShader).toContain('tBild');
+    expect(f.netz.material.fragmentShader).not.toContain('uErde');
+    f.stelleInkursion(0, 0);
+    expect(f.netz.material.fragmentShader).toContain('tFarbe');
+    f.entsorgen();
+  });
   it('mit weniger Bewegung steht das Flackern', () => {
     const f = new Planetenfenster(true);
-    f.stelleInkursion(0.8, 2);
+    f.stelleInkursion(0.93, 2);
     const hell = f.schein.material.uniforms.uHell!.value as number;
-    f.stelleInkursion(0.8, 2.37);
+    f.stelleInkursion(0.93, 2.37);
     expect(f.schein.material.uniforms.uHell!.value).toBe(hell);
     expect(f.netz.material.uniforms.uFunk!.value).toBe(0);
     f.entsorgen();

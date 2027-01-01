@@ -12,6 +12,12 @@ describe('die Inkursion', () => {
     for (const s of starts) { const e = treffer.find((t) => t.nr === s.nr)!; expect(e.u).toBeGreaterThan(s.u); expect(e.erde).not.toBe(s.erde); expect(e.u).toBeLessThan(0.72); }
     expect(starts[1]!.u - starts[0]!.u).toBeGreaterThan(2 * (starts.at(-1)!.u - starts.at(-2)!.u));
   });
+  it('wirft nur bei großen Einschlägen und beim Kern Licht in den Raum', () => {
+    for (const u of [0, 0.1, 0.2, 0.3, 0.72, 0.8, 0.86]) expect(inkursion(u).licht, `${u}`).toBe(0);
+    expect(inkursion(0.92).licht).toBeGreaterThan(0.8);
+    const gross = TAKTE.filter((t) => t.art === 'einschlag' && t.nr! >= RAKETEN / 2);
+    expect(Math.max(...gross.map((t) => inkursion(t.u + 0.002).licht))).toBeGreaterThan(0.4);
+  });
   it('hängt nur an u: vorwärts und rückwärts kommt dasselbe heraus', () => {
     const hin = Array.from({ length: 101 }, (_, i) => inkursion(i / 100));
     for (let i = 100; i >= 0; i--) expect(inkursion(i / 100)).toEqual(hin[i]);
