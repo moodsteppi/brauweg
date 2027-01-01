@@ -6,15 +6,13 @@
  */
 import { RAHMEN } from './rahmen';
 import { HALBMESSER } from './shader';
-import { ACHSE, PHASE, QUER, type Ort } from './verlauf';
+import { ACHSE, PHASE, QUER, ringweite, type Ort } from './verlauf';
+export { ringweite };
 
 /** Die dritte Richtung der Naht: senkrecht zur Achse und auf das Auge zu. */
 export const VORN: Ort = ((): Ort => { const [a, b] = [ACHSE, QUER], k = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] as const, s = Math.sign(k[2]) / Math.hypot(...k); return [k[0] * s, k[1] * s, k[2] * s]; })();
 const z = (x: number): string => x.toFixed(5), v3 = (o: Ort): string => `vec3(${o.map(z).join(', ')})`;
 
-/** So schnell läuft der Ring nach der Implosion hinaus, im Maß des Bildes: dieselbe Zahl wie `front` in inkursion-shader.ts. Er ist ein Kreis quer zum Blick. */
-export const RINGTEMPO = 330;
-export const ringweite = (u: number): number => Math.max(0, u - PHASE.ring) * RINGTEMPO;
 /** Anziehung jeder der beiden Erden. */
 const SCHWERE = 31000;
 
@@ -229,15 +227,15 @@ export const STAUB_ECKEN = /* glsl */ `
     vec3 licht = vec3(0.0); float deckt = 0.0;
     if (uU >= IMPLOSION) {
       if (uU < RING || aArt.w < 0.5) return;
-      float x = clamp((uU - RING) / (1.0 - RING), 0.0, 1.0), w = aLos.x * 6.28319, laeuft = (uU - RING) * ${RINGTEMPO.toFixed(1)};
-      vec3 raus = vec3(cos(w), sin(w), 0.0);
+      float x = clamp((uU - RING) / (1.0 - RING), 0.0, 1.0), w = aLos.x * 6.28319, laeuft = 24.0 * (1.0 - pow(1.0 - x, 2.2));
+      vec3 raus = QUER * cos(w) + VORN * sin(w);
       if (aArt.w > 1.5) {
         // Ein paar Körner bleiben allein in der Leere und verglimmen sehr langsam.
         float weit = 1.5 + 9.0 * aLos.z; p = (normalize(vec3(aLos.x, aLos.y, aLos.w) - 0.5) * weit) * (0.25 + 0.75 * (1.0 - pow(1.0 - x, 3.0))); v = vec3(0.0);
         licht = gluehfarbe(0.3 + 0.32 * aMehr.y) * smoothstep(0.02, 0.25, x) * (0.75 + 0.25 * sin(uFunk * (1.0 + 2.0 * aMehr.z) + aMehr.w * 20.0)); gross = 0.035 + 0.03 * aMehr.x;
       } else {
         // Der Kranz: dicht am Ring, mancher Funke bleibt zurück.
-        float bleibt = pow(aMehr.x, 3.0); p = raus * laeuft * (1.0 - 0.3 * bleibt * bleibt) * (1.0 + 0.012 * (aMehr.y - 0.5)) + vec3(0.0, 0.0, (aLos.y - 0.5) * 0.05 * laeuft); v = raus * ${RINGTEMPO.toFixed(1)} * (1.0 - 0.3 * bleibt * bleibt);
+        float bleibt = pow(aMehr.x, 3.0); p = raus * laeuft * (1.0 - 0.3 * bleibt * bleibt) * (1.0 + 0.012 * (aMehr.y - 0.5)) + ACHSE * (aLos.y - 0.5) * 0.02 * laeuft; v = raus * 24.0 * 2.2 * pow(1.0 - x, 1.2) / (1.0 - RING) * (1.0 - 0.5 * bleibt);
         float h = (0.95 - 0.3 * aMehr.z) * (1.0 - 0.75 * smoothstep(0.0, 0.85, x)); licht = gluehfarbe(h) * (1.0 - smoothstep(9.0, 17.0, laeuft + 3.0 * aMehr.w)); gross = 0.012 + 0.022 * aMehr.w * aMehr.w;
       }
     } else {
