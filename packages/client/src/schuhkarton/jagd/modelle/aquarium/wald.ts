@@ -14,8 +14,8 @@ import { WASSER_GLSL, type Wasseruniformen } from './stoff';
 
 /** Vor so vielen Schwimmenden weicht das Grün aus. */
 export const GAESTE = 8;
-/** `band`: glatt und lang. `welle`: krauser Rand. `gras`: schmal. `finger`: rund wie ein Fühler, mit heller Spitze. */
-const ART = { band: 0, welle: 1, gras: 2, finger: 3, fieder: 4 } as const;
+/** `band`: glatt und lang. `welle`: krauser Rand. `gras`: schmal. `finger`: rund wie ein Fühler, mit heller Spitze. `aal`: ein Röhrenaal, der aus dem Kies schaut und darin verschwindet, sobald jemand kommt. */
+const ART = { band: 0, welle: 1, gras: 2, finger: 3, fieder: 4, aal: 5 } as const;
 type Art = keyof typeof ART;
 interface Halm { x: number; y: number; z: number; hoch: number; breit: number; dreh: number; neigt: number; ab: number; art: Art; unten: string; oben: string }
 
@@ -26,16 +26,17 @@ const VERTEX = /* glsl */ `
   ${WASSER_GLSL}
   void main() {
     float t = uv.y, hoch = aOrt.w * (1.0 - 0.72 * uTief * step(2.5, aOrt.w)), breit = aForm.x, c = cos(aForm.y), s = sin(aForm.y), ab = aWie.x;
+    if (aWie.y > 4.5) for (int i = 0; i < ${GAESTE}; i++) if (uGast[i].w > 0.0) hoch *= smoothstep(1.2, 2.3, distance(aOrt.xyz, uGast[i].xyz));
     vec3 quer = vec3(c, 0.0, -s), vor = vec3(s, 0.0, c);
     // Die Dünung läuft durch den ganzen Wald; jeder Halm schwingt dazu ein wenig für sich. Unten ist er fest.
-    float weite = min(1.0, hoch * 0.16) * t * t, kraus = sin(t * (3.0 + hoch * 0.55) - uUhr * 1.1 + ab) * 0.5;
+    float weite = min(1.0, hoch * 0.16) * t * t * (aWie.y > 4.5 ? 2.2 : 1.0), kraus = sin(t * (3.0 + hoch * 0.55) - uUhr * 1.1 + ab) * 0.5;
     vec3 o = aOrt.xyz + vec3(0.0, hoch * t * (1.0 - 0.12 * aForm.z * aForm.z * t), 0.0) + vor * aForm.z * hoch * t * t * 0.5;
     o.x += weite * (0.75 * sin(uUhr * 0.55 + aOrt.x * 0.45 + aOrt.z * 0.3) + 0.35 * kraus); o.z += weite * (0.4 * sin(uUhr * 0.42 + aOrt.x * 0.3 + 1.7) + 0.3 * sin(t * 4.0 - uUhr * 0.9 + ab * 1.7));
     for (int i = 0; i < ${GAESTE}; i++) { vec4 g = uGast[i]; if (g.w <= 0.0) continue; vec3 d = o - g.xyz; d.y *= 0.55; float l = length(d); o.xz += d.xz / max(l, 0.05) * 0.75 * smoothstep(1.25, 0.1, l) * smoothstep(0.0, 0.25, t); }
     float b = aWie.y < 0.5 ? sin(3.1416 * pow(0.1 + 0.9 * t, 0.75)) * 0.9 + 0.1 : aWie.y < 1.5 ? 0.35 + 0.65 * sin(3.1416 * pow(0.06 + 0.94 * t, 0.6)) : aWie.y < 2.5 ? 1.0 - t * 0.8 : aWie.y < 3.5 ? 0.8 + 0.5 * smoothstep(0.75, 0.95, t) : 1.0;
     // Ein Blatt dreht sich über seine Länge, sonst sähe man es von der Seite als Strich.
     float w = (aWie.y < 2.5 ? 0.9 : 0.0) * sin(t * 2.6 + ab); vec3 r = quer * cos(w) + vor * sin(w);
-    if (aWie.y > 2.5 && aWie.y < 3.5) { r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - o)); }
+    if (abs(aWie.y - 3.0) < 0.5 || aWie.y > 4.5) { r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - o)); }
     o += r * uv.x * breit * b;
     vFeld = vec2(uv.x, t); vOrt = o; vUnten = aUnten; vOben = aOben; vArt = aWie.y; vLang = hoch / breit;
     vLicht = 0.72 + 0.28 * sin(w + uv.x * 1.4 + ab) ;
@@ -48,13 +49,14 @@ const FRAGMENT = /* glsl */ `
   void main() {
     float x = abs(vFeld.x), t = vFeld.y, rand = 1.0;
     if (vArt > 0.5 && vArt < 1.5) rand = 0.86 + 0.14 * sin(t * vLang * 2.4 + vFeld.x * 2.0);
-    if (vArt > 3.5) { float f = fract(t * vLang * 0.9 - x * 0.35); rand = f < 0.62 ? sin(3.1416 * min(1.0, 0.12 + t * 0.95)) : 0.13; }
-    if (vArt > 2.5 && vArt < 3.5 && t > 0.93) rand = sqrt(max(0.0, 1.0 - pow((t - 0.93) / 0.07, 2.0)));
+    if (vArt > 3.5 && vArt < 4.5) { float f = fract(t * vLang * 0.9 - x * 0.35); rand = f < 0.62 ? sin(3.1416 * min(1.0, 0.12 + t * 0.95)) : 0.13; }
+    if ((abs(vArt - 3.0) < 0.5 || vArt > 4.5) && t > 0.93) rand = sqrt(max(0.0, 1.0 - pow((t - 0.93) / 0.07, 2.0)));
     if (x > rand) discard;
     vec3 c = mix(vUnten, vOben, smoothstep(0.05, 0.95, t)); float px = fwidth(vFeld.x);
     c *= step(0.0, vFeld.x) * 0.16 + 0.88; c *= 0.8 + 0.28 * smoothstep(0.66, 0.72, vLicht);
     if (vArt < 2.5) { c = mix(c, vOben * 1.25, smoothstep(0.09 + px, 0.05, x) * 0.55); if (vArt < 1.5) c = mix(c, vUnten * 0.8, smoothstep(0.1, 0.06, abs(fract(t * vLang * 0.7 - x * 0.6) - 0.5)) * 0.35 * step(0.12, x)); }
     if (vArt > 2.5 && vArt < 3.5) c = mix(c, vec3(1.0, 0.95, 0.86), smoothstep(0.84, 0.87, t) * 0.85);
+    if (vArt > 4.5) { c = mix(vOben, vUnten, step(0.5, fract(t * 7.0)) * step(t, 0.8)); vec2 a = vec2(x - 0.45, (t - 0.9) * vLang * 0.5); if (length(a) < 0.42) c = vec3(1.0); if (length(a) < 0.24) c = vec3(0.03, 0.02, 0.06); }
     // Tusche am Rand, von weitem nicht: Dort wäre alles nur noch schwarz.
     c = mix(c, vUnten * 0.25, smoothstep(rand - 0.1 - px * 1.5, rand - 0.05, x) * smoothstep(0.5, 0.16, px) * 0.8);
     float tief = vOrt.y / WBIS.y;
@@ -94,6 +96,8 @@ function halme(w: Zufall, fein: boolean): Halm[] {
     }
   }
   for (const e of ANEMONEN) for (let i = 0, n = fein ? e.n : Math.ceil(e.n * 0.6); i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n), x = e.x + Math.sin(a) * e.r * q * 0.7, z = e.z + Math.cos(a) * e.r * q * 0.7; aus.push({ x, y: (e.y ?? kieshoehe(e.x, e.z)) + 0.14 - 0.08 * q, z, hoch: e.hoch * (0.8 + 0.3 * w()) * (1.05 - 0.25 * q), breit: 0.034 * (fein ? 1 : 1.3), dreh: a, neigt: 1.5 * q, ab: w() * 6.28, art: 'finger', unten: e.unten, oben: e.oben }); }
+  // Die Röhrenaale: eine ganze Kolonie mitten im Kies, alle schauen in dieselbe Richtung, in die Strömung.
+  for (let i = 0, n = fein ? 15 : 9; i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n), x = 60.3 + Math.cos(a) * q * 1.3, z = 60.2 + Math.sin(a) * q * 0.7; aus.push({ x, y: kieshoehe(x, z) - 0.04, z, hoch: 0.4 + 0.4 * w(), breit: 0.045, dreh: 0, neigt: 0.35 + 0.2 * w(), ab: w() * 6.28, art: 'aal', unten: i % 2 ? '#b0563f' : '#4f5fb0', oben: i % 2 ? '#ffe6c2' : '#d9f0ff' }); }
   // Ein Rasen, wo der Kies ansteigt: kurze Halme ohne eigenen Platz in der Liste.
   for (let i = 0, n = fein ? 210 : 90; i < n; i++) {
     const x = WASSER.x0 + 0.15 + w() * 16.4, z = WASSER.z0 + 0.12 + w() * 5.8, h = kieshoehe(x, z);

@@ -1,10 +1,11 @@
 /**
  * Das große Aquarium allein, ohne Haus und Runde: zum Ansehen, Nachbessern und Messen. Wände und Boden vom Zimmer sind Platzhalter.
- * Schalter in der Adresse: guete=hoch|niedrig, sicht=mensch|alien, leute=x,y,z,gier;… stellt Figuren hin.
+ * Schalter in der Adresse: guete=hoch|niedrig, sicht=mensch|alien, leute=x,y,z,gier;… stellt Figuren hin, fisch=0…3 mit gier=… hält einen Reitfisch zum Ansehen an.
  * Auf `window.aquarium` liegt `bild([x, y, z, zx, zy, zz, Öffnung], zeit)` für Aufnahmen und `zahl()` für die Kosten.
  */
 import { Color, DirectionalLight, HemisphereLight, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 
+import { neueFische } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { baueMensch } from '../../modelle/mensch';
@@ -33,8 +34,12 @@ type Blick = readonly [x: number, y: number, z: number, zx: number, zy: number, 
 const passe = (): void => { renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); };
 addEventListener('resize', passe); passe();
 const schau = ([x, y, z, zx, zy, zz, f]: Blick): void => { kamera.position.set(x, y, z); kamera.lookAt(zx, zy, zz); kamera.fov = f; kamera.updateProjectionMatrix(); kamera.updateMatrixWorld(true); };
-const zeichne = (dt: number): void => { Object.assign(auskunft(kamera), { tief: alien }); becken.aktualisieren(dt, tief); for (const m of leute) m.aktualisieren?.(dt); renderer.info.reset(); renderer.render(szene, kamera); };
-Object.assign(window, { aquarium: { becken, renderer, szene, bild(b: Blick, um: number) { schau(b); zeichne(0); for (let t = 0; t < um; t += 1 / 30) becken.aktualisieren(1 / 30, tief); zeichne(0); return { dreiecke: renderer.info.render.triangles, aufrufe: renderer.info.render.calls }; } } });
+/** Alle Figuren der Seite, und wo sich ein Fisch an einer festen Stelle ansehen lässt. */
+const fuesse = leute.map((m) => m.gruppe.position), schaukasten = Number(wahl.get('fisch') ?? -1);
+let zeit = 0;
+const stelle = (dt: number): void => { zeit += dt; becken.stelle({ zeit, fische: neueFische().map((f) => (f.nr === schaukasten ? { ...f, reiter: 0 } : f)), geritten: () => ({ x: 57, y: 5, z: 60.4, winkel: Number(wahl.get('gier') ?? 1.2), neigung: 0 }), leute: fuesse, hand: null }); becken.aktualisieren(dt, tief); };
+const zeichne = (dt: number): void => { Object.assign(auskunft(kamera), { tief: alien }); stelle(dt); for (const m of leute) m.aktualisieren?.(dt); renderer.info.reset(); renderer.render(szene, kamera); };
+Object.assign(window, { aquarium: { becken, renderer, szene, bild(b: Blick, um: number) { schau(b); zeichne(0); for (let t = 0; t < um; t += 1 / 30) stelle(1 / 30); zeichne(0); return { dreiecke: renderer.info.render.triangles, aufrufe: renderer.info.render.calls }; } } });
 if (wahl.get('laeuft') !== '0') {
   let gier = 0, neigung = 0, x = 56, z = 52, y = 2.5, war = performance.now();
   addEventListener('pointermove', (e) => { if (e.buttons) { gier += e.movementX * 0.005; neigung = Math.max(-1.2, Math.min(1.2, neigung + e.movementY * 0.004)); } });
