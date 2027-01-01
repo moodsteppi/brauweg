@@ -6,14 +6,13 @@
  */
 import { RAHMEN } from './rahmen';
 import { HALBMESSER } from './shader';
-import { ACHSE, PHASE, QUER, type Ort } from './verlauf';
+import { ACHSE, PHASE, QUER, ringweite, type Ort } from './verlauf';
+export { ringweite };
 
 /** Die dritte Richtung der Naht: senkrecht zur Achse und auf das Auge zu. */
 export const VORN: Ort = ((): Ort => { const [a, b] = [ACHSE, QUER], k = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] as const, s = Math.sign(k[2]) / Math.hypot(...k); return [k[0] * s, k[1] * s, k[2] * s]; })();
 const z = (x: number): string => x.toFixed(5), v3 = (o: Ort): string => `vec3(${o.map(z).join(', ')})`;
 
-/** Wie weit der Ring nach der Implosion hinausgelaufen ist (im Maß des Bildes) und wie hell er noch ist. Er liegt in der Ebene der Naht, um die sich vorher alles gedreht hat. */
-export const ringweite = (u: number): number => (u <= PHASE.ring ? 0 : 24 * (1 - (1 - Math.min(1, (u - PHASE.ring) / (1 - PHASE.ring))) ** 2.2));
 /** Anziehung jeder der beiden Erden. */
 const SCHWERE = 31000;
 
