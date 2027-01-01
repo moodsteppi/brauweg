@@ -145,6 +145,8 @@ export class Reitfische {
   }
   *gelenke(): Generator<Bone> { for (const t of this.teile) { yield* t.glieder; yield* t.flossen; } }
   neu(): void { this.war.fill(null); }
+  /** So steil (Bogenmaß) liegt er gerade im Bild, positiv hinauf. */
+  steil(nr: number): number { return this.neigung[nr]! * 0.85; }
   /** Je Bild. Wie schnell er schlägt und wie er sich in die Kurve legt, liest er an seinem eigenen Weg ab: So stimmt es auch, wenn ihn jemand lenkt. */
   stelle(nr: number, l: Fischlage, dt: number): void {
     const b = FISCHBAU[nr]!, { glieder, flossen } = this.teile[nr]!, war = this.war[nr], dreht = war ? Math.atan2(Math.sin(l.winkel - war.winkel), Math.cos(l.winkel - war.winkel)) : 0, weg = war ? Math.hypot(l.x - war.x, l.y - war.y, l.z - war.z) : 0, tempo = dt > 0 ? Math.min(8, weg / dt) : 1.5;

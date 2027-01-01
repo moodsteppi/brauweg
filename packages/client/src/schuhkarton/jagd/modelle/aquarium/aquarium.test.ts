@@ -1,5 +1,5 @@
 /** Das große Aquarium gegen die Maße des Kerns: Worauf man steht, ist da und eben; wo man schwimmt, ist frei; Tiere bleiben im Wasser; und das Ganze kostet nicht mehr, als ein Handy trägt. */
-import { PerspectiveCamera, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
+import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { BECKEN, FILTERKLAPPE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
@@ -31,9 +31,25 @@ const schaut = (m: Aquariummodell, von: Punkt3, nach: Punkt3, tief = false): boo
 };
 
 describe('Das große Aquarium', () => {
-  it.each([['hoch', 67_000], ['niedrig', 28_500]] as const)('kostet bei Güte %s höchstens %i Dreiecke und sieben Aufrufe', (guete, grenze) => {
+  it.each([['hoch', 66_000], ['niedrig', 28_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und acht Aufrufe', (guete, grenze) => {
     const m = baue(guete), zahl = netze(m).map((n) => (gezeichneteEcken(n.geometry).length / 3) * ((n.geometry as InstancedBufferGeometry).isInstancedBufferGeometry ? (n.geometry as InstancedBufferGeometry).instanceCount : 1)).reduce((a, b) => a + b, 0);
-    expect(zahl).toBeLessThan(grenze); expect(netze(m).length).toBeLessThanOrEqual(7);
+    expect(zahl).toBeLessThan(grenze); expect(netze(m).length).toBeLessThanOrEqual(8);
+    m.entsorgen();
+  });
+  it('zeigt die Höhle von innen und von außen: Ihre Haut schaut nach beiden Seiten und ist nicht umgestülpt', () => {
+    const m = baue('niedrig'), n = netze(m).find((e) => e.name === 'flaechen') as SkinnedMesh, ort = n.geometry.getAttribute('position');
+    m.gruppe.updateMatrixWorld(true); n.skeleton.update();
+    const p = gezeichneteEcken(n.geometry).map((i) => n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i))), treffer = new Vector3();
+    /** Wie weit es in diese Richtung bis zur nächsten Fläche ist, die einen anschaut. */
+    const frei = (von: Punkt3, nach: readonly [number, number, number]): number => {
+      const s = new Ray(new Vector3(von.x, von.y, von.z), new Vector3(...nach).normalize()); let weit = Infinity;
+      for (let i = 0; i + 2 < p.length; i += 3) if (s.intersectTriangle(p[i]!, p[i + 1]!, p[i + 2]!, true, treffer)) weit = Math.min(weit, treffer.distanceTo(s.origin));
+      return weit;
+    };
+    const drin = { x: 49.2, y: 1.1, z: 62 }, h = RIFFHOEHLE;
+    for (const [weg, hoechstens] of [[[0, 0, -1], drin.z - h.z0], [[0, 0, 1], h.z1 - drin.z], [[0, 1, 0], h.hoch - drin.y + 0.2], [[-1, 0, 0], drin.x - h.x0 + 0.1]] as const) expect(frei(drin, weg), weg.join()).toBeLessThan(hoechstens);
+    // Zum Mund hinaus ist der Weg frei, und von Norden steht der Fels davor.
+    expect(frei(drin, [1, 0, 0])).toBeGreaterThan(h.x1 - drin.x + 0.5); expect(frei({ x: 49.2, y: 1.1, z: h.z0 - 1.6 }, [0, 0, 1])).toBeLessThan(1.9);
     m.entsorgen();
   });
   it('wird nur gezeichnet, wenn jemand in den Terrarienraum hineinsieht', () => {

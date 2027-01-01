@@ -50,6 +50,8 @@ export interface JagdLage {
   /** So viele hat das Alien gefangen und in den Schuhkarton gesteckt. */
   gefangen: number;
   endspurt: boolean;
+  /** Man selbst schwimmt im Aquarium: Haus und Musik klingen nur noch dumpf. */
+  unterWasser?: boolean;
   /** Wo man hinhört: die Kamera, die eigene Figur oder die Hand. Ohne Angabe bleibt das letzte, anfangs die Mitte des Hauses. */
   ohr?: Ohr;
 }
@@ -113,6 +115,11 @@ const VERLUST_ANLAUF = 0.15;
 /** So schnell (s) verstummt für das Alien das Haus, wenn es geht. */
 const TAUB_IN = 0.3;
 
+/** Unter Wasser kommt von den Geräuschen und von der Musik nur an, was tiefer ist als das (Hz). Der Anlauf der Hand bleibt, wie er ist: Wer ihn überhört, wird gefangen. */
+const DUMPF_HZ = [620, 480] as const, OFFEN_HZ = 20000;
+/** So schnell (s) geht das Wasser über den Ohren zu und wieder auf. */
+const TAUCHT_EIN = 0.07, TAUCHT_AUF = 0.16;
+
 /** Mehr Wucht als das gibt kein Aufrufer einem Klang: Darüber griffe der Begrenzer. */
 const HOECHSTENS = 1.5;
 
@@ -126,8 +133,13 @@ export function klangJagd(pult: Pult, wahl: JagdKlangWahl = {}): JagdKlang {
 export class Jagdklang implements JagdKlang {
   /** Alles außer dem Anlauf. */
   readonly rest: GainNode;
+  /** Dahinter: was das Wasser davon durchlässt. Einer für die Geräusche, einer für die Musik. */
+  private readonly wasser: readonly [BiquadFilterNode, BiquadFilterNode];
+  private nass = false;
   /** Nur der Anlauf. */
   readonly vorn: GainNode;
+  /** Was unter Wasser geschieht, geht an der Dämpfung vorbei. */
+  readonly klar: GainNode;
   /** Die Musik vor dem Zurücktreten. */
   readonly musikweg: GainNode;
   /** Dahinter: wie viel von der Musik neben dem Tanzlied übrig bleibt. */
@@ -163,13 +175,19 @@ export class Jagdklang implements JagdKlang {
     this.nimm = greifer(this.zufall);
     this.aufnahme = 'startRendering' in k;
     this.rest = k.createGain();
+    this.klar = k.createGain();
+    this.klar.connect(pult.toene);
     this.vorn = k.createGain();
     this.musikweg = k.createGain();
-    this.rest.connect(pult.toene);
+    this.wasser = [k.createBiquadFilter(), k.createBiquadFilter()];
+    for (const f of this.wasser) { f.type = 'lowpass'; f.Q.value = 0.7; f.frequency.value = OFFEN_HZ; }
+    this.rest.connect(this.wasser[0]);
+    this.wasser[0].connect(pult.toene);
     this.vorn.connect(pult.toene);
     this.tanzplatz = k.createGain();
     this.musikweg.connect(this.tanzplatz);
-    this.tanzplatz.connect(pult.musik);
+    this.tanzplatz.connect(this.wasser[1]);
+    this.wasser[1].connect(pult.musik);
     this.tanzlied = new Tanzklang(pult, this.rest, wahl.lied ?? ((): null => null));
     this.musik = new JagdMusik(pult, this.musikweg);
     ladeOhrmuschel(k);
@@ -216,9 +234,18 @@ export class Jagdklang implements JagdKlang {
   lage(l: JagdLage): void {
     if (this.zu) return;
     if (l.ohr && [l.ohr.x, l.ohr.y, l.ohr.z, l.ohr.blick.x, l.ohr.blick.z].every(Number.isFinite)) this.ohr = l.ohr;
+    this.tauche(l.unterWasser === true);
     if (this.vorbei) return;
     this.musik.wuensche(this.stufe(this.wahl.waehle(klemme(l.naehe), l.gefangen > 0, l.endspurt, this.pult.ktx.currentTime)));
     if (this.aufnahme) this.takt();
+  }
+
+  /** Nur beim Wechsel, sonst sammelte der Filter zwanzigmal je Sekunde neue Anweisungen. */
+  private tauche(an: boolean): void {
+    if (an === this.nass) return;
+    this.nass = an;
+    const t = this.pult.ktx.currentTime;
+    this.wasser.forEach((f, i) => f.frequency.setTargetAtTime(an ? DUMPF_HZ[i]! : OFFEN_HZ, t, an ? TAUCHT_EIN : TAUCHT_AUF));
   }
 
   tanz(l: Tanzlage | 'aus' | null): void {
@@ -246,7 +273,7 @@ export class Jagdklang implements JagdKlang {
       for (const w of this.wege) w.weg.trenne();
       this.wege = [];
       this.tanzlied.entsorgen();
-      for (const g of [this.rest, this.vorn, this.musikweg, this.tanzplatz]) g.disconnect();
+      for (const g of [this.rest, this.klar, this.vorn, this.musikweg, this.tanzplatz, ...this.wasser]) g.disconnect();
     };
     if (this.aufnahme) trenne(); else setTimeout(trenne, 200);
   }
@@ -293,7 +320,7 @@ export class Jagdklang implements JagdKlang {
 
     let laut = staerke * dbFaktor((echt ? ECHT_DB : KLANG_DB)[name] ?? 0);
     if (laut === 0) return;
-    const bus = anlauf ? this.vorn : this.rest;
+    const bus = anlauf ? this.vorn : klang.klar ? this.klar : this.rest;
     let weg: Richtungsweg | null = null;
     if (ort && !klang.mitte) {
       const l = lageZu(ort, this.ohr, klang.hoehe);
@@ -316,12 +343,12 @@ export class Jagdklang implements JagdKlang {
   /** Macht dem Anlauf Platz: Alles andere sinkt in 20 ms ab und kommt mit dem Zupacken zurück. */
   private trittZurueck(t: number, dauer: number): void {
     this.anlaufBis = t + dauer;
-    for (const [bus, tiefe] of [[this.rest, ZURUECK], [this.musikweg, MUSIK_ZURUECK]] as const) {
+    for (const [bus, tiefe] of [[this.rest, ZURUECK], [this.klar, ZURUECK], [this.musikweg, MUSIK_ZURUECK]] as const) {
       const g = bus.gain;
       g.cancelScheduledValues(t);
       g.setTargetAtTime(tiefe, t, 0.007);
       // Der Griff selbst soll wieder voll klingen, die Musik darf sich Zeit lassen.
-      g.setTargetAtTime(1, t + dauer - 0.02, bus === this.rest ? 0.01 : 0.15);
+      g.setTargetAtTime(1, t + dauer - 0.02, bus === this.musikweg ? 0.15 : 0.01);
     }
     this.pult.beende((l) => l.gruppe === 'stimme', t, 0.04);
   }

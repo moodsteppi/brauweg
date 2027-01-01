@@ -42,3 +42,10 @@ export const MOMOTISCH = { x0: 39.2, x1: 53.8, z0: 47.4, z1: 56.4, hoehe: 2.4, p
 export const BECKENTISCH = { x0: 61.4, x1: 64, z0: 47.6, z1: 57, hoehe: 2.4, platte: 0.3 } as const;
 /** Auf dem Futtertisch: ein Becken mit einem Stück Weltall. Davor bleibt ein Rand, auf dem man steht. */
 export const SPACARIUM = { x0: 38.6, x1: 45.2, z0: 60.3, z1: 62.4, boden: FUTTERTISCH.hoehe, hoehe: FUTTERTISCH.hoehe + 3.4 } as const;
+/**
+ * Mitten im Raum, auf einem eigenen Tisch mit einem dicken Fuß: ein Glaskasten, in dem ein kleiner Planet schwebt. `tisch` und `glas` sind halbe Breiten: Um das Glas herum bleibt ein
+ * Rand, auf dem man steht. Alles bleibt niedriger, als die Hand schwebt.
+ */
+export const PLANETARIUM = { x: 57.6, z: 52.4, tisch: 1.9, platte: 0.3, fuss: 0.6, glas: 1.35, boden: 2.4, hoehe: 5.4, planet: 1.05 } as const;
+/** Davor ein Stapel dicker Bücher: die Stufe hinauf auf den Tisch des Planeten, auf der Seite zur Tür. Er schließt an die Tischkante an. */
+export const PLANETENSTUFE = { x: PLANETARIUM.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 0.6, b: 1.8, t: 1.2, hoehe: 0.9 } as const;

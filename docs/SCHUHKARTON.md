@@ -364,6 +364,9 @@ Im Bad fängt er hinter der Heizung an, im Terrarienraum kommt er in der Westwan
 - **Die Luke** (`TUNNELLUKE`, x 29,2 bis 30,9) auf halbem Weg geht in den Heizraum. Auch in ihr ist man sicher.
 - **Er ist ganz eben**, in den Regeln wie im Bild: Beide Räume an seinen Enden liegen auf 0. Die Rampe, die er bis 31.12.2026 im Bild hatte, gehörte zur tieferen Garage. Seine Decke steht für die Kamera in
   `GANGDECKE` (`kameraarm.ts`).
+- **Die Kamera bleibt darin** (`jagd/gangkamera.ts`), genauso in der Luke und in jedem Heckengang. Nach hinten ist dort Platz, zur Seite nicht: Wer quer schaut, dem rückt sie näher (etwa 1,1 m), und was zur Seite
+  fehlt, holt sie sich längs des Gangs. So sieht man immer die Figur und nie hinter die Ziegel, auch im Sprung. Das Bild zeigt deshalb nicht ganz dorthin, wohin der Finger dreht; der Stick richtet sich nach dem Bild
+  (`blickgier`). `gangkamera.test.ts` dreht sich in jedem dieser Gänge einmal herum. Ein neuer enger Gang gehört in die Liste `ENGEN`.
 - **Es muss frei bleiben**, was vor den drei Öffnungen liegt (`FREIHALTEN` in `arena.ts`): Dort liegt weder Werkzeug noch ein Krachmacher. `jagd-verbindung.test.ts` läuft und drückt sich in beide Richtungen hindurch.
 - **Das Lasernetz** (`jagd/lasernetz.ts`, Zahlen: `NETZ` in `werte.ts`) hat die Spledermaus zwischen der Luke und dem anderen Ende gesponnen (x 31,35 bis 35,35): fünf Ebenen quer über den Gang, 0,8 m auseinander, davor,
   dazwischen und dahinter je ein Platz. Zu Fuß kommt man nur mit dem Knopf hindurch. Auf der Kreatur, für die Kreatur selbst und im Flitzer gilt es nicht; im Bild weichen die Fäden ihnen aus.
@@ -508,6 +511,33 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 
 ### Aquarium und Spacarium
 
+**Der kleine Planet** (`PLANETARIUM` und `PLANETENSTUFE` in `jagd/terrarienraum.ts`, Bild in `jagd/modelle/planet/`). Mitten im Terrarienraum steht auf einem dicken Fuß ein Glaskasten von 2,7 m, in dem mehr Raum ist, als hineinpasst.
+
+- **Hinauf** geht es für Menschen über den Bücherstapel auf der Seite zur Tür (0,9 m) und von dort auf die Platte (2,4 m). Um das Glas bleibt ein Rand von 55 cm. Das Glas ist `spitz`: kein Halt. Unter dem Tisch läuft man hindurch.
+- **Die Scheiben** (`fenster.ts`, `shader.ts`) sind ein Netz aus zehn Dreiecken. Für jeden Bildpunkt läuft ein Strahl zum Planeten; es wird nichts zweimal gezeichnet, und es kostet nur, was von den Scheiben im Bild ist. Alle Scheiben teilen sich ein gedachtes Auge, das in derselben Richtung viel weiter weg steht als das wirkliche (`9 + 1,9 × Abstand`): Der Planet wirkt fern und riesig, und wer nah herangeht, sieht wie durch ein Bullauge hinein.
+- **Zu sehen:** Kontinente, Meer mit Tiefe und Sonnenglanz, Gebirge, Wüsten, Wälder, Eiskappen, ziehende Wolken mit vier Wirbelstürmen samt Schatten, blauer und an der Dämmerung roter Saum, Städte bei Nacht, Gewitter, Polarlicht, Mond, Sterne und Nebel. Aus der Nähe: ein Satellit, alle 26 s ein Raketenstart und fünf Schiffe mit Kielwasser.
+- **Texturen** rechnet `python3 scripts/fangjagd-planet-bauen.py` selbst (nichts aus dem Netz): `public/spiele/schuhkarton/planet/` mit `farbe.webp` 172 kB, `hoehe.webp` 57 kB, `wolken.webp` 33 kB, `lichter.webp` 14 kB, zusammen rund 280 kB (Grenze 600 kB, `planet.test.ts`). Geladen werden sie erst, wenn die Scheiben zum ersten Mal gezeichnet werden.
+- **Für das Alien** sind Kasten und Rahmen weg, von der Platte bleibt wie bei jedem Tisch nur Glas.
+- **Ansehen:** `npx vite` in `packages/client`, dann `/src/schuhkarton/jagd/proben/planet.html`.
+
+**Das Spacarium** (`SPACARIUM` in `jagd/terrarienraum.ts`, `modelle/spacarium/`) steht auf dem Futtertisch: ein Becken, in dem ein Stück Weltall ist, größer als das Becken selbst.
+
+- **Das Dunkel** (`weltall.ts`) zeichnet nur die Rückseiten des Kastens, und jeder Bildpunkt rechnet aus, wohin der Blick dort hinausginge. Die Sterne liegen auf drei gedachten Kugeln, 5, 10 und 26 m weit,
+  und verschieben sich beim Vorbeigehen gegeneinander. So gibt es von keiner Seite und auch nicht von oben eine Rückwand. Der Nebel ist einmal beim Bauen gemalt (`nebelbild`, sechs Bilder zu 96 × 96).
+  Der Planet mit dem Ring hängt wirklich im Becken, aber auch ihn rechnet der Bildpunkt: Das Ganze sind 12 Dreiecke.
+- **Die Wanne ist innen hohl und ohne Strich.** Striche rücken ein Stück zur Kamera, damit sie nicht in ihrer Fläche verschwinden; hinten schienen sie durch das Weltall, und man sah wieder eine Wand.
+- **Die Wesen** (`nervennetz.ts`, nur Rechnen) treiben, suchen den Nächsten und strecken ihm einen Faden entgegen, der sich auf halbem Weg gabelt. Trifft er, hält er 8 bis 16 s. Feuert eines, läuft ein Impuls
+  durch Arme und Faden, teilt sich an der Gabel und lässt die anderen feuern; danach ist jedes eine halbe Sekunde erschöpft, deshalb läuft die Welle nicht zurück. Steht jemand am Glas (bis 3,4 m), wenden
+  sie sich hin, kommen näher, feuern rund doppelt so oft, und der Impuls läuft weiter.
+- **Gezeichnet** werden sie in einem Aufruf (`nervenbild.ts`), zusammen mit Glanz und Schein auf dem Tisch. Addiert wird ohne Umrechnung in den Farbraum: Mit ihr summierten sich die Höfe zu Weiß.
+- Solange niemand hinsieht, steht alles still. Ansehen: `proben/terrarien.html`. Gemessen: rund 2.000 Dreiecke, bei Güte niedrig 830.
+
+**Aquarium in der Anzeige** (`jagd/oberflaeche/`):
+
+- **Der Weg** (`beckenweg.ts`): Der Wegweiser rechnet sonst nur am Boden; im Aquarium zählt auch die Höhe. Hinein geht es durch die Wasserhaut, die schneller erreicht ist, vom Boden also fast immer die
+  untere, von Momos Tisch aus die obere. Drinnen führt er um das Riff herum, in die Höhle durch ihren Mund. Liegt das Ziel höher, sagt die Anzeige „hinaufschwimmen“ (`Ziel.schwimmt`) statt „hinaufklettern“.
+- **Die Sätze** (`beckenhinweis.ts`) kommen nur die ersten ein, zwei Male: Man ertrinkt nicht, Knopf halten heißt hinauf, am Fisch lässt kurzes Tippen los. Qualle und die Lücke vor dem offenen Filter stehen jedes Mal da.
+- **Auf der Karte** rückt das Kästchen auf dem Riff zur Seite (`kastenplatz`), es läge sonst genau auf dem in der Höhle. Aquarium, Spacarium und der kleine Planet sind Zeichen zum Antippen, in der Legende unter „Orte“.
 Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reicht in der Ecke des Terrarienraums vom Boden bis zur Decke. Man geht hinein, schwimmt in alle Richtungen und kommt durch den Filter nach draußen.
 
 - **Hinein und hinaus** läuft man ohne Knopf durch zwei Wasserhäute in der Nordscheibe: unten auf dem Boden (x 57 bis 58,6) und oben auf Höhe der Tische (x 50,2 bis 51,8), wohin ein Brett führt (`STEG`). Drinnen bildet sich in 0,35 s eine Luftblase um den Kopf, ertrinken kann
@@ -530,7 +560,10 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 - **Die Klänge** dazu (`klang/filterklaenge.ts`: Kiesel klemmt, Algen wachsen, Algen reißen, Beutel hüpft, Beutel platzt) sind gerechnet wie die übrigen Rezepte, es steckt keine fremde Aufnahme darin.
 - **Computergegner** (`bots/schwimmer.ts`) kennen im Wegenetz nur die Stelle hinter der unteren Wasserhaut und vier Plätze: die drei Kisten und den Filter. Dazwischen schwimmen sie nach Gefühl, um Wrack und Quallen herum, und nehmen auch einmal einen Fisch.
 - **Für die Kamera** sagt `freierWeg(a, b, rand)` in `beckenkoerper.ts`, wie weit es von a nach b frei ist. Woran man sich stößt, steht dort in einer Liste (`BECKENKOERPER`); ein neuer Fels gehört da hinein, dann kennen ihn Figur, Bots und Kamera.
-- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens sieben Aufrufe. Gezeichnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte 67.000 Dreiecke, bei wenig 28.500 (`aquarium.test.ts`).
+
+**Das Aquarium im Bild** (`jagd/modelle/aquarium/`):
+
+- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens sieben Aufrufe. Gezeichnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte 66.000 Dreiecke, bei wenig 28.000 (`aquarium.test.ts`).
 - **Wasser** (`stoff.ts`): Jeder Bildpunkt rechnet, wie viele Meter Wasser zwischen ihm und dem Auge liegen, und geht danach in die Farbe des Wassers über. So stimmt dieselbe Rechnung für den, der darin schwimmt, für den vor der Scheibe und für das Alien über dem Haus. Auf allem, was nach oben schaut, tanzt ein Lichtnetz. Figuren haben ihren eigenen Stoff und werden nicht trüb.
 - **Durchsichtiges** (`luft.ts`) ist ein einziges Netz: Scheiben, Wasserhäute, Spiegel, Strahlen, Blasen. Die Haut wölbt sich, wenn jemand davorsteht (`beule`), und schlägt Ringe, wenn jemand hindurchgeht (`hindurch`).
 - **Pflanzen, Anemonen und Röhrenaale** (`wald.ts`) sind ein Streifen Papier, viele Male gesetzt; gebogen werden sie auf der Grafikkarte. Sie weichen Schwimmenden und großen Fischen aus, die Aale verschwinden im Kies.

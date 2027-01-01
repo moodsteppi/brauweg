@@ -8,8 +8,8 @@
  * Weg über die Sachen darin; den kennt lage.ts.
  */
 import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE, FENSTERSPALT } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { BAD, BADLOECHER, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { GLASHAUS, SCHLUPFLOCH } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { AUSSENWAENDE, HINDERNISSE, INNEN, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
@@ -74,13 +74,11 @@ const GARTENECKE: Punkt = { x: BADECKE.x - DAVOR, z: BADECKE.z + DAVOR };
 /** Der Tunnel und die Luke darin. Am Kreuzungspunkt sieht man in alle drei Richtungen, also steht dort noch einer. */
 const KREUZUNG: Punkt = { x: mitte(TUNNELLUKE), z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 };
 const TUNNEL: readonly Paar[] = [paar('x', (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, KREUZUNG.z, VERBINDUNG.x1 - VERBINDUNG.x0), [KREUZUNG, { x: KREUZUNG.x, z: HEIZRAUM.z1 - DAVOR }]];
-/** Das Glashaus der Kreatur steht mitten im Weg vom Tunnel zur Küche, und anders als um ein Möbel findet niemand von selbst herum. Hinein und hinaus geht es durchs Schlupfloch. */
-const streifen = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
-const GLAS: readonly Rechteck[] = (({ x0, x1, z0, z1, wand }) => [streifen(x0, x1, z0, z0 + wand), streifen(x0, x0 + wand, z0, z1), streifen(x1 - wand, x1, z0, z1), streifen(x0, SCHLUPFLOCH.x0, z1 - wand, z1), streifen(SCHLUPFLOCH.x1, x1, z1 - wand, z1)])(GLASHAUS);
-const GLASWEGE: readonly Paar[] = [paar('z', GLASHAUS.z1 - GLASHAUS.wand / 2, (SCHLUPFLOCH.x0 + SCHLUPFLOCH.x1) / 2, GLASHAUS.wand), ...ecken(GLASHAUS, DAVOR)];
+/** Das große Aquarium reicht vom Boden bis zur Decke: Herum geht es nur außen, hinein durch eine Wasserhaut (beckenweg.ts). Die anderen Terrarien stehen auf Tischen, da läuft man darunter hindurch. */
+const TANK: Rechteck = { x: (BECKEN.x0 + BECKEN.x1) / 2, z: (BECKEN.z0 + BECKEN.z1) / 2, b: BECKEN.x1 - BECKEN.x0, t: BECKEN.z1 - BECKEN.z0 };
 /** Breit wie eine Zimmertür, also auch hier je ein Punkt am Rand. */
 const TERRARIENWEGE: readonly Paar[] = [TERRARIENTUER.von + 1, mitte(TERRARIENTUER), TERRARIENTUER.bis - 1].map((l) => paar('z', SUEDWAND.z, l, SUEDWAND.t));
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE, ...GLAS], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], [FENSTERSPALT.a, FENSTERSPALT.b], [GARTENECKE, GARTENECKE], ...TUNNEL, ...TERRARIENWEGE, ...GLASWEGE, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE, TANK], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], [FENSTERSPALT.a, FENSTERSPALT.b], [GARTENECKE, GARTENECKE], ...TUNNEL, ...TERRARIENWEGE, ...ecken(BECKEN, DAVOR), ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke')],

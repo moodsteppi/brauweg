@@ -12,7 +12,7 @@ import type { DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/type
 import { lage, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import type { Filterklangname } from '../../klang/filterklaenge';
 import { HAUSFARBEN, kreis } from '../formen';
-import { Schlossreihe } from '../schloesser';
+import { istWeg, Schlossreihe } from '../schloesser';
 import { GLIMMT, LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
 import { Filteralgen } from './filteralgen';
 import { kieshoehe, R } from './mass';
@@ -37,12 +37,12 @@ export class Filter {
   private winkel = 0;
   private stand: Filterstand = 'zu';
   private sofort = true;
-  private readonly laute: Filterlaut[] = [];
-  private readonly algen: Filteralgen;
-  private readonly stein: Bone;
   private farbe: number | null = null;
   private readonly farben: readonly Bone[];
   private readonly reihe: Schlossreihe;
+  private readonly laute: Filterlaut[] = [];
+  private readonly algen: Filteralgen;
+  private readonly stein: Bone;
   constructor(k: Bastler, private readonly fest: Bone, private readonly rad: Bone, private readonly klappe: Bone, fein: boolean) {
     // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe, so weit vorn, dass auch die Algen sie nicht verdecken.
     this.farben = HAUSFARBEN.map((farbe, i) => { const g = k.gelenk(`filter-farbe-${i}`); k.an(g, () => k.bei(lage(F.x, F.y, VORN - 0.02, 0, -R), () => k.drehkoerper([[FILTEROEFFNUNG + 0.25, 0], [FILTEROEFFNUNG + 0.31, 0.05], [FILTEROEFFNUNG + 0.37, 0]], fein ? 24 : 15, papp(farbe, 1.1, LEUCHTET), -1))); return g; });
@@ -85,7 +85,7 @@ export class Filter {
       k.bei(lage(m - r + 0.1, 0, -0.08, 0, -R), () => k.drehkoerper([[0.08, 0], [0.08, 0.04], [0, 0.05]], 8, messing));
     }));
   }
-  neu(): void { this.sofort = true; this.reihe.neu(); this.laute.length = 0; }
+  neu(): void { this.sofort = true; this.laute.length = 0; this.reihe.neu(); }
   /** `frei`: Die Menschen haben ihn freigeschaltet; vorher verrät nichts, dass es hier hinausgeht. */
   setze(d: DurchgangSicht, frei: boolean): void {
     const geheim = d.zustand === 'zu' || d.zustand === 'unbekannt', s: Filterstand = d.zustand === 'offen' ? 'offen' : d.geflickt ? 'algen' : 'zu';
@@ -97,10 +97,8 @@ export class Filter {
   }
   /** Was seit dem letzten Mal zu hören war, für den Klang. */
   hole(): Filterlaut[] { return this.laute.splice(0); }
-  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel. */
-  get weg(): readonly Bone[] { return this.auf > 0 ? this.algen.weg : [...this.algen.weg, this.stein]; }
-  /** So steht es gerade. */
-  get lage(): Filterstand { return this.stand; }
+  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel, und was von Schlössern und Farbe fehlt. */
+  get weg(): readonly Bone[] { return [...(this.auf > 0 ? this.algen.weg : [...this.algen.weg, this.stein]), ...[...this.farben, ...this.reihe.gelenke].filter(istWeg)]; }
   /** Wie schnell das Rad dreht, 0 bis 1; für den Klang und den Sog. */
   get tempo(): number { return this.dreht; }
   aktualisieren(dt: number): void {

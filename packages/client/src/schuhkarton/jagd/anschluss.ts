@@ -120,7 +120,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
   const zusatz = verbindeZusatz(flaeche, rolle, { drehen: (dx, dy) => { if (!szene.filmt) (schaut ? szene.zuschauer : szene.kameraMensch).drehe(dx, dy); }, haelt: (an) => (schaut ? szene.zuschauer : szene.kameraMensch).halte(an) }), { umsehen } = zusatz;
   const ritt = new Rittlenkung();
   /** An der Hakenkanone und im Papierflugzeug lenkt man vom Bild aus, sonst läuft man, wohin die Kamera schaut. An der Wand heißt nach oben hinauf (rittkamera.ts). */
-  const alsWeg = (rechts: number, vor: number): Punkt => { const f = ablauf.vorhersage.stand; return f && lenktImBild(f) ? stickAmGeraet(f, rechts, vor) : ritt.richtung(f && reitwand(f), szene.kameraMensch.gier, rechts, vor); };
+  const alsWeg = (rechts: number, vor: number): Punkt => { const f = ablauf.vorhersage.stand; return f && lenktImBild(f) ? stickAmGeraet(f, rechts, vor) : ritt.richtung(f && reitwand(f), szene.kameraMensch.blickgier, rechts, vor); };
   const mitStick = (): Griff => {
     const e = menschEingabe(flaeche, umsehen);
     ablauf.richtung = () => { const r = e.richtung(), z = zusatz.richtung(); return alsWeg(r.rechts + z.rechts, r.vor + z.vor); };
@@ -149,7 +149,7 @@ export function starteJagd(v: Jagdvorgabe): Jagd {
         lauf.halt();
         szene.laufziel = null;
         const z = finger ? szene.zeigtDaneben(finger, f) : { rechts: 0, vor: 0 };
-        return ritt.richtung(wand, szene.kameraMensch.gier, z.rechts, z.vor);
+        return ritt.richtung(wand, szene.kameraMensch.blickgier, z.rechts, z.vor);
       }
       const r = !f || wirdGefuehrt(f) ? { x: 0, z: 0 } : tasten ? alsWeg(rechts, vor) : lauf.richtung(f, finger && szene.zeigtAuf(finger, f), e.langsam());
       szene.laufziel = lauf.ziel;

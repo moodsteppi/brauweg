@@ -5,6 +5,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { TanksOnlineRaum } from '@brauweg/broremote-kern/tanks/online';
 import type { TanksEingabe } from '@brauweg/broremote-kern/tanks/partie';
 import { Absage } from './absage.js';
+import { abweisen } from './abweisen.js';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 type Raum = {
@@ -97,12 +98,12 @@ export class TanksOnlineGateway {
   ): void => {
     if (req.url?.split('?')[0] !== '/ws/tanks-online') return;
     if (!herkunftErlaubt(req.headers.origin, req, this.origins)) {
-      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
+      abweisen(socket, '403 Forbidden');
       return;
     }
     const ip = req.socket.remoteAddress ?? '';
     if (this.leitungen.size >= 240 || (this.jeIp.get(ip) ?? 0) >= 20) {
-      socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n');
+      abweisen(socket, '429 Too Many Requests');
       return;
     }
     this.wss.handleUpgrade(req, socket, head, (ws) => this.verbinden(ws, ip));

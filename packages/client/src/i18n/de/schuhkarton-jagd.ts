@@ -71,6 +71,9 @@ export default {
   'schuhkarton.jagd.tat.reiten': 'Reiten',
   'schuhkarton.jagd.tat.absitzen': 'Absitzen',
   'schuhkarton.jagd.tat.segeln': 'Segeln',
+  'schuhkarton.jagd.tat.auftauchen': 'Hinauf',
+  'schuhkarton.jagd.tat.festhalten': 'Greif zu',
+  'schuhkarton.jagd.tat.abstossen': 'Lass los',
 
   // Womit ein Ausgang aufgeht
   'schuhkarton.jagd.werkzeug.schraubenzieher': 'Schraubenzieher',

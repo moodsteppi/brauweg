@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { EisPartie } from "./ice-kern.js";
 import { Absage } from "./absage.js";
+import { abweisen } from "./abweisen.js";
 import { herkunftErlaubt } from "./ws-herkunft.js";
 type Raum = {
   code: string;
@@ -66,10 +67,11 @@ export class IceGateway {
   ) => {
     if (req.url?.split("?")[0] !== "/ws/ice") return;
     if (!herkunftErlaubt(req.headers.origin, req, this.origins)) {
-      socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+      abweisen(socket, "403 Forbidden");
       return;
     }
     if (this.anschluesse.size >= 400) {
+      // Ohne Antwort und sofort zerstört: Danach meldet der Socket keinen Fehler mehr, ein Zuhörer wäre hier ohne Wirkung.
       socket.destroy();
       return;
     }

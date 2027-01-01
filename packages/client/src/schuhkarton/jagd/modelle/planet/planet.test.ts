@@ -1,0 +1,89 @@
+/** Der kleine Planet: fünf Scheiben in einem Aufruf, nichts geladen, bevor man hinschaut, für das Alien weg, und der feste Teil steht dort, wo der Kern ihn als Hindernis kennt. */
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Group, SkinnedMesh, Texture, Vector3, type Bone, type Mesh } from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { PLANETARIUM as P, PLANETENSTUFE as S } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+
+import { Bastler } from '../../../modelle/stil-haus';
+import { fertigeListe, flackerstellen, leereListe, sammle } from '../flackersuche';
+import type { Haus } from '../formen';
+import { BILDER, MITTE, Planetenfenster, SCHEIBE } from './fenster';
+import { bauePlanetentisch } from './tisch';
+
+function tisch(guete: 'hoch' | 'niedrig') {
+  const k = new Bastler(), h = { terrarien: { k, ...Object.fromEntries(['boden', 'fest', 'krone', 'wand', 'oben', 'loch'].map((w) => [w, k.gelenk(w)])) } } as unknown as Haus, gruppe = new Group();
+  bauePlanetentisch(h, guete === 'hoch');
+  const fertig = k.fertig(gruppe, guete, 0.6);
+  gruppe.name = 'planet';
+  return { gruppe, fertig, gelenke: k.gelenke as readonly Bone[] };
+}
+function ecken({ gruppe, fertig, gelenke }: ReturnType<typeof tisch>): { gelenk: string; p: Vector3 }[] {
+  gruppe.updateMatrixWorld(true);
+  const n = fertig.netze[0] as SkinnedMesh, ort = n.geometry.getAttribute('position'), haut = n.geometry.getAttribute('skinIndex');
+  n.skeleton.update();
+  return Array.from({ length: ort.count }, (_, i) => ({ gelenk: gelenke[haut.getX(i)]!.name, p: n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i)) }));
+}
+const zeichne = (f: Planetenfenster): void => (f.netz.onBeforeRender as () => void)();
+
+describe('Der kleine Planet', () => {
+  it('lädt nichts, bevor er zum ersten Mal gezeichnet wird, dann jedes Bild einmal', () => {
+    const geholt: string[] = [], fertig: (() => void)[] = [], f = new Planetenfenster(false, (pfad, da) => { geholt.push(pfad); fertig.push(da); return new Texture(); });
+    f.aktualisieren(1, 0);
+    expect(geholt).toEqual([]);
+    zeichne(f); zeichne(f);
+    expect(geholt.map((g) => g.split('/').at(-1))).toEqual(BILDER.map((b) => `${b}.webp`));
+    // Erst wenn alle da sind, zeigt er die Karte.
+    for (const [i, da] of fertig.entries()) { expect(f.netz.material.uniforms.uDa!.value, `${i}`).toBe(0); da(); }
+    expect(f.netz.material.uniforms.uDa!.value).toBe(1);
+    f.entsorgen();
+  });
+  it('die Bilder liegen bereit und wiegen zusammen höchstens 600 kB', () => {
+    const groesse = BILDER.map((b) => statSync(resolve(__dirname, `../../../../../public/spiele/schuhkarton/planet/${b}.webp`)).size);
+    expect(Math.min(...groesse)).toBeGreaterThan(5_000);
+    expect(groesse.reduce((a, b) => a + b)).toBeLessThanOrEqual(600 * 1024);
+  });
+  it('die Scheiben sind zehn Dreiecke in einem Netz, zeigen nach außen und stehen im Glas', () => {
+    const f = new Planetenfenster(), g = f.netz.geometry, ort = g.getAttribute('position'), nach = g.getAttribute('normal'), index = g.index!;
+    expect(index.count).toBe(30);
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((e) => new Vector3().fromBufferAttribute(ort, index.getX(i + e))) as [Vector3, Vector3, Vector3];
+      const n = new Vector3().fromBufferAttribute(nach, index.getX(i)), vorn = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+      expect(vorn.dot(n), `${i}`).toBeCloseTo(1, 5);
+      expect(n.dot(a.clone().sub(new Vector3(MITTE.x, MITTE.y, MITTE.z))), `${i}`).toBeGreaterThan(0);
+    }
+    for (let i = 0; i < ort.count; i++) {
+      expect(Math.max(Math.abs(ort.getX(i) - P.x), Math.abs(ort.getZ(i) - P.z))).toBeLessThanOrEqual(P.glas);
+      expect(ort.getY(i)).toBeGreaterThanOrEqual(SCHEIBE.unten - 1e-5); expect(ort.getY(i)).toBeLessThanOrEqual(P.hoehe);
+    }
+    f.entsorgen();
+  });
+  it('für das Alien ist er weg; mit weniger Bewegung dreht er sich langsamer', () => {
+    const f = new Planetenfenster(), ruhig = new Planetenfenster(true);
+    f.aktualisieren(1, 1); expect(f.netz.visible).toBe(false);
+    f.aktualisieren(1, 0); expect(f.netz.visible).toBe(true);
+    ruhig.aktualisieren(2, 0);
+    expect(ruhig.netz.material.uniforms.uZeit!.value).toBeLessThan(f.netz.material.uniforms.uZeit!.value / 3);
+    f.entsorgen(); ruhig.entsorgen();
+  });
+  it.each(['hoch', 'niedrig'] as const)('was bei Güte %s feststeht, steht über dem Fuß, auf dem Tisch oder in der Stufe, und für das Alien bleibt über der Platte nur der dünne Rahmen', (guete) => {
+    const alle = ecken(tisch(guete));
+    const daneben = alle.filter(({ p: { x, y, z } }) => y > 0.06
+      && !(Math.max(Math.abs(x - P.x), Math.abs(z - P.z)) <= P.tisch + 0.03 && y > P.boden - P.platte - 0.03)
+      && !(Math.hypot(x - P.x, z - P.z) <= P.fuss + 0.03)
+      && !(Math.abs(x - S.x) <= S.b / 2 + 0.03 && Math.abs(z - S.z) <= S.t / 2 + 0.03 && y <= S.hoehe + 0.03));
+    expect(daneben.slice(0, 4).map(({ p }) => p.toArray().map((v) => v.toFixed(2)).join(' '))).toEqual([]);
+    // Alles Breite über den Büchern ist für das Alien weg; stehen bleiben nur Pfosten, Leisten und Eckkugeln am Rand des Glases.
+    expect(alle.filter(({ gelenk, p }) => p.y > P.boden - P.platte - 0.03 && gelenk !== 'oben' && Math.max(Math.abs(p.x - P.x), Math.abs(p.z - P.z)) < P.glas - 0.2 && p.y > P.boden)).toEqual([]);
+  });
+  it.each(['hoch', 'niedrig'] as const)('bei Güte %s liegt nichts in einer Ebene mit etwas anderem', (guete) => {
+    const t = tisch(guete), l = leereListe();
+    sammle(l, t.gruppe, 'planet');
+    expect(flackerstellen(fertigeListe(l))).toEqual([]);
+  });
+  it('kostet als festes Modell höchstens 3000 Dreiecke', () => {
+    const t = tisch('hoch');
+    expect(t.fertig.netze.reduce((s, n) => s + (n as Mesh).geometry.index!.count / 3, 0)).toBeLessThan(3000);
+  });
+});

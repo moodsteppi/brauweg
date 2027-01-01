@@ -31,7 +31,7 @@
 import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Bereich, type Oeffnung } from './grund.js';
 import { GARAGE_MASS, kreiswinkelIn, ortImPlan, ortIn, rechteckIn, winkelIn } from './garagenplan.js';
-import { FUTTERTISCH, TERRARIENRAUM, TERRARIENTUER, WELTBECKEN } from './terrarienraum.js';
+import { FUTTERTISCH, PLANETARIUM, PLANETENSTUFE, TERRARIENRAUM, TERRARIENTUER, WELTBECKEN } from './terrarienraum.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, KESSEL, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
 import { imSchaum } from './wanne.js';
@@ -244,7 +244,7 @@ export type MoebelArt = 'schrankwand' | 'waesche' | 'schuhkartons' | 'pappwand' 
   | 'korken' | 'knopfturm' | 'schachtelstapel' | 'papprolle'
   | 'vorratsschrank' | 'waschmaschine' | 'glasregal' | 'werkzeugkiste' | 'roboter' | 'gewitterglas' | 'reifen' | 'werkbankbein' | 'schraubstock' | 'pilotensitz' | 'motor'
   | 'blumentopf' | 'giesskanne' | Bettart
-  | 'terrarium' | 'aquarium' | 'becken' | 'quallenkugel';
+  | 'terrarium' | 'aquarium' | 'becken' | 'quallenkugel' | 'planetenfuss' | 'planetenglas' | 'planetenstufe';
 export interface Moebel extends Flaeche { art: MoebelArt }
 /**
  * Eine Regel für jedes neue Möbel: entweder dicht an der Wand oder so weit davon weg, dass eine Figur dazwischenpasst, sonst fällt jemand in den Spalt.
@@ -297,7 +297,7 @@ const SCHRANKTEILE: readonly Moebel[] = (() => {
     laengs('schuhkartons', 3, 1, 2), laengs('pappwand', 4, 0, 0), quer('pappwand', 1, 4, 4), laengs('schuhkartons', 4, 1, 1), quer('schuhkartons', 2, 4, 4),
   ];
 })();
-export interface Hochplatte extends Flaeche { art: 'esstisch' | 'stuhl' | 'couchtisch' | 'tischtuch' | 'rueckenlehne' | 'werkbank' | 'regalbrett' | 'rutschbrett' | 'fensterbank' | 'fensterbrett' | 'futtertisch' }
+export interface Hochplatte extends Flaeche { art: 'esstisch' | 'stuhl' | 'couchtisch' | 'tischtuch' | 'rueckenlehne' | 'werkbank' | 'regalbrett' | 'rutschbrett' | 'fensterbank' | 'fensterbrett' | 'futtertisch' | 'planettisch' }
 const platte = (art: Hochplatte['art'], y: number, dicke: number, r: Rechteck): Hochplatte => ({ id: art, art, y, dicke, ...r, ...(art === 'tischtuch' ? { griffig: KLETTERN.imHaus } : {}) });
 /**
  * Was hoch über dem Boden hängt und worunter man hindurchläuft: Platten von Esstisch, Stuhl und Couchtisch, die Lehne des Stuhls und das Tischtuch, das
@@ -332,6 +332,8 @@ export const HOCHPLATTEN: readonly Hochplatte[] = [
   ].map(rechteckIn),
   // Bei den Terrarien: Hier schneidet das Alien ihr Futter klein.
   platte('futtertisch', FUTTERTISCH.hoehe, 0.4, von(FUTTERTISCH.x0, FUTTERTISCH.x1, FUTTERTISCH.z0, FUTTERTISCH.z1)),
+  // Der Tisch mit dem kleinen Planeten (modelle/planet/).
+  platte('planettisch', PLANETARIUM.boden, PLANETARIUM.platte, von(PLANETARIUM.x - PLANETARIUM.tisch, PLANETARIUM.x + PLANETARIUM.tisch, PLANETARIUM.z - PLANETARIUM.tisch, PLANETARIUM.z + PLANETARIUM.tisch)),
   // Unter dem Blumenfenster im Wohnzimmer (fensterplatz.ts).
   platte('fensterbank', FENSTERBANK.y, FENSTERBANK.dicke, von(FENSTERBANK.x0, FENSTERBANK.x1, FENSTERBANK.z0, FENSTERBANK.z1)),
 ];
@@ -429,6 +431,10 @@ export const MOEBEL: readonly Moebel[] = [
   // Terrarien: das Aquarium an der hinteren Wand und rechts drei Becken, jedes höher als das davor. Über sie kommt man bis auf den Deckel vom Aquarium. Mitten im Raum die Kugel mit den Quallen.
   ...WELTBECKEN.map((w) => { const r = von(w.x0, w.x1, w.z0, w.z1); return moebel('becken', r.x, r.z, r.b, r.t, w.hoehe); }),
   ...beine('saeule', 'futtertisch', 1),
+  // Der dicke Fuß unter dem Tisch des Planeten, die Bücher als Stufe davor, und darauf das Glas: oben spitz, daran findet niemand Halt.
+  moebel('planetenfuss', PLANETARIUM.x, PLANETARIUM.z, 2 * PLANETARIUM.fuss, 2 * PLANETARIUM.fuss, PLANETARIUM.boden - PLANETARIUM.platte, true),
+  moebel('planetenstufe', PLANETENSTUFE.x, PLANETENSTUFE.z, PLANETENSTUFE.b, PLANETENSTUFE.t, PLANETENSTUFE.hoehe),
+  { ...moebel('planetenglas', PLANETARIUM.x, PLANETARIUM.z, 2 * PLANETARIUM.glas, 2 * PLANETARIUM.glas, PLANETARIUM.hoehe - PLANETARIUM.boden, false, PLANETARIUM.boden), spitz: true },
   /*
    * Im Schuhkarton: der Parcours, über den man hinauskommt. Acht Sachen stehen ringsum an der Pappe, jede mit der nächsten in einer Flucht, wie eine
    * Wendeltreppe im Uhrzeigersinn. Dazwischen sind knapp zwei Meter Luft: So weit trägt ein Sprung aus vollem Lauf, ohne dass man drüben wieder
@@ -707,7 +713,7 @@ export const DINGE: readonly Ding[] = [
   // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
-  ding('karton', 38.0, 57.4), ding('korb', 41.5, 57.5), ding('tasche', 45.2, 57.6), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 60.2, 55.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
+  ding('karton', 38.0, 57.4), ding('korb', 41.5, 57.5), ding('tasche', 45.2, 57.6), ding('schachtel', 59.8, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 60.2, 55.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.

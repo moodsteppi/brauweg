@@ -5,6 +5,7 @@
  * Ein eigenes Modell neben dem Haus wie der Wildgarten, gezeichnet nur, wenn man in den Terrarienraum hineinsieht.
  *   stoff.ts   wie Dinge unter Wasser aussehen        luft.ts   Glas, Wasserhäute, Spiegel, Strahlen, Blasen
  *   riff.ts, becken.ts, korallen.ts, schmuck.ts, filter.ts     Gebasteltes        wald.ts   was sich wiegt, und die Röhrenaale
+ *   aussen.ts  das Licht, das nach draußen fällt
  *   fische.ts  die vier zum Reiten        schwarm.ts   die kleinen        quallen.ts, kleintiere.ts
  */
 import { Box3, Group, Vector3, type Bone } from 'three';
@@ -18,6 +19,7 @@ import { SCHNITT } from '../formen';
 import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { spare } from '../terrarien/bauteile';
 import { baueFerne, baueRahmen } from './becken';
+import { baueAussenlicht } from './aussen';
 import { Reitfische } from './fische';
 import { Filter, type Filterlaut, type Filterstand } from './filter';
 import { Kleintiere } from './kleintiere';
@@ -39,6 +41,8 @@ export interface Beckenstand {
   /** Wo der Fisch gerade ist, den jemand reitet; `null`: unbekannt, dann zieht er seine Runde. */
   geritten: (f: FischStand) => Fischlage | null;
   /** Alle, die man sieht, mit den Füßen. */
+  /** Die Nummer des Fischs, auf dem man selbst reitet. */
+  meiner?: number | null;
   leute: readonly Punkt3[];
   /** Die Hand des Alien, wenn sie im Becken sein kann. */
   hand: Punkt3 | null;
@@ -46,6 +50,8 @@ export interface Beckenstand {
 export interface Aquariummodell {
   gruppe: Group;
   stelle(b: Beckenstand): void;
+  /** Wie steil dieser große Fisch gerade liegt (Bogenmaß, positiv hinauf). */
+  steil(nr: number): number;
   /** Ereignis `stromschlag`: Diese Qualle hat zugeschlagen. */
   stromschlag(nr: number): void;
   /** Ereignis `wasserhaut`: Hier ist jemand hindurch. */
@@ -55,8 +61,6 @@ export interface Aquariummodell {
   neu(): void;
   /** Wie es um die Klappe im Filter steht. */
   filter(d: DurchgangSicht, frei: boolean): void;
-  /** `offen`: Ein Kiesel klemmt im Rad. `algen`: zugewachsen. */
-  readonly filterstand: Filterstand;
   /** Was am Filter eben zu hören war. */
   hole(): Filterlaut[];
   /** `tief`: wie weit die Wände für das Alien unten sind. */
@@ -64,8 +68,8 @@ export interface Aquariummodell {
   entsorgen(): void;
 }
 
-/** Alles, was dazugehört, auch das Brett davor: Wer im Raum in die andere Richtung schaut, zeichnet davon nichts. */
-const KASTEN = new Box3(new Vector3(BECKEN.x0 - 0.2, -0.2, STEGBRETT.z0), new Vector3(BECKEN.x1, BECKEN.hoehe, BECKEN.z1));
+/** Alles, was dazugehört, auch das Brett und das Licht davor: Wer im Raum in die andere Richtung schaut, zeichnet davon nichts. */
+const KASTEN = new Box3(new Vector3(BECKEN.x0 - 6.5, -0.2, STEGBRETT.z0 - 5), new Vector3(BECKEN.x1, BECKEN.hoehe, BECKEN.z1));
 
 export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aquariummodell {
   const fein = guete === 'hoch', gruppe = new Group(), k = new Bastler(), z = wuerfel(4711), u = wasseruniformen(), satz = wassersatz(guete, u);
@@ -78,7 +82,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   const filter = new Filter(k, fest, je('rad'), je('klappe'), fein), deckel = je('truhe');
   const fische = new Reitfische(k, fein), klein = new Kleintiere(k, fein), quallen = baueQuallen(u, fein);
   k.an(deckel, () => k.stueck(() => truhendeckel(k, fein)));
-  const luft = baueAquariumluft(u, fein), wald = baueWald(u, satz.uniformen, z, fein), schwarm = baueSchwarm(u, satz.uniformen, z, fein), wechsel = new Blickwechsel();
+  const luft = baueAquariumluft(u, fein), wald = baueWald(u, satz.uniformen, z, fein), schwarm = baueSchwarm(u, satz.uniformen, z, fein), draussen = baueAussenlicht(u), wechsel = new Blickwechsel();
   let da = true, tiefer = 0;
   const teil = new Sichtgruppe((kamera) => {
     if (!wechsel.neu(kamera)) return da;
@@ -88,7 +92,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   });
   gruppe.add(teil);
   const netz: Fertig = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, [fest, wand, ferne]);
-  teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz);
+  teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz, draussen.netz);
   let stand: Beckenstand = { zeit: 0, fische: neueFische(), geritten: () => null, leute: [], hand: null }, letzteZeit = 0, schreck: (Punkt3 & { bis: number }) | null = null;
   const warHand = new Vector3(NaN);
   const verstecke = (): void => netz.verstecke([...(tiefer >= 1 ? [wand, ferne] : []), ...filter.weg], [wand, ferne]);
@@ -109,7 +113,10 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   /** Alles Lebendige, nur solange jemand hineinsieht. */
   const lebe = (dt: number): void => {
     const { zeit, leute, hand } = stand, nass = leute.filter(imWasser), grosse: Punkt3[] = nass.map((p) => ({ ...p, y: p.y + 0.6 }));
-    for (const f of stand.fische) { const l = (f.reiter !== null ? stand.geritten(f) : null) ?? fischort(f, zeit); fische.stelle(f.nr, l, dt); grosse.push(l); }
+    u.uRittAn.value = 0;
+    const lagen: Fischlage[] = [];
+    for (const f of stand.fische) { const l = (f.reiter !== null ? stand.geritten(f) : null) ?? fischort(f, zeit); fische.stelle(f.nr, l, dt); grosse.push(l); lagen.push(l); if (f.nr === stand.meiner) { u.uRittAn.value = 1; u.uRitt.value.set(l.x, l.y, l.z, l.winkel); } }
+    draussen.fische(lagen);
     // Auch die Hand schiebt Wasser vor sich her, und wo sie fährt, perlt es.
     if (hand && imWasser(hand)) { grosse.push(hand, { ...hand, y: hand.y + 0.8 }); if (!(warHand.distanceTo(hand as Vector3) < 0.9)) { luft.schub(hand); warHand.set(hand.x, hand.y, hand.z); } }
     if (schreck && schreck.bis > u.uUhr.value) grosse.push(schreck);
@@ -124,12 +131,12 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   return {
     gruppe,
     stelle(b) { stand = b; },
+    steil: (nr) => fische.steil(nr),
     stromschlag(nr) { quallen.blitze(nr); },
     hindurch(ort) { luft.ring(ort.x, ort.y + 0.6, 1); luft.schub({ x: ort.x, y: ort.y + 0.6, z: BECKEN.z0 + 0.5 }); },
     druckwelle(ort) { schreck = { ...ort, bis: u.uUhr.value + 0.6 }; luft.schub(ort); },
     neu() { luft.neu(); filter.neu(); fische.neu(); schreck = null; },
     filter(d, frei) { filter.setze(d, frei); },
-    get filterstand() { return filter.lage; },
     hole: () => filter.hole(),
     aktualisieren(dt, tief) {
       u.uUhr.value = (u.uUhr.value + dt * (sanft ? 0.4 : 1)) % 3600;
@@ -139,6 +146,6 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
       if (da) { lebe(dt); filter.aktualisieren(dt); verstecke(); oeffne(u.uUhr.value); }
       if (tief !== tiefer) { tiefer = tief; stelle(); }
     },
-    entsorgen() { netz.entsorgen(); luft.entsorgen(); wald.entsorgen(); schwarm.entsorgen(); quallen.entsorgen(); satz.entsorgen(); },
+    entsorgen() { netz.entsorgen(); luft.entsorgen(); wald.entsorgen(); schwarm.entsorgen(); quallen.entsorgen(); draussen.entsorgen(); satz.entsorgen(); },
   };
 }

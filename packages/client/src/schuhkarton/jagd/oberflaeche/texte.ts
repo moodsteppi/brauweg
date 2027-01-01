@@ -21,5 +21,5 @@ export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60
 export const lebenSatz = (n: number): string => tn('schuhkarton.jagd.leben', n);
 
 const richtungSatz = (grad: number): string => t(`schuhkarton.jagd.richtung.${(['vorn', 'rechts', 'hinten', 'links'] as const)[Math.round(grad / 90) % 4]!}`);
-export const zielSatz = ({ art, grad, weit, hinauf }: Ziel): string => `${t(`schuhkarton.jagd.ziel.${art}`)}: ${richtungSatz(grad)}, ${tf('schuhkarton.jagd.meter', { n: weit })}${hinauf ? `, ${t('schuhkarton.jagd.ziel.oben')}` : ''}`;
+export const zielSatz = ({ art, grad, weit, hinauf, schwimmt }: Ziel): string => `${t(`schuhkarton.jagd.ziel.${art}`)}: ${richtungSatz(grad)}, ${tf('schuhkarton.jagd.meter', { n: weit })}${hinauf ? `, ${t(schwimmt ? 'schuhkarton.jagd.ziel.schwimmen' : 'schuhkarton.jagd.ziel.oben')}` : ''}`;
 export const andererSatz = ({ lage }: Andere, name: string): string => tf(`schuhkarton.jagd.andere.${lage}`, { name });
