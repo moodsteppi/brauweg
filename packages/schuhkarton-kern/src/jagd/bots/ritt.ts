@@ -3,8 +3,8 @@
  * Stück geradeaus, denn hinauf und hinüber kommt sie überall. Ob er überhaupt will, sagt sein Wesen (`willReiten` in wesen.ts), Zahlen: VORHABEN.reiten.
  */
 import { KREATURNETZ, freieSicht } from '../arena.js';
-import { BADTUER } from '../badezimmer.js';
-import { GARAGE, GARAGENTOR, INNEN, bereichBei } from '../grund.js';
+import { BADTUER, HEIZTUER } from '../badezimmer.js';
+import { GARAGE, GARAGENTOR, INNEN, bereichBei, imSpinnentunnel } from '../grund.js';
 import { weg } from '../kreaturwege.js';
 import { RITTAUSGAENGE, rittOffen, vorRittausgang, type Rittausgang } from '../ritt.js';
 import type { Lauffigur, Punkt, Sicht } from '../typen.js';
@@ -12,7 +12,7 @@ import { VORHABEN } from './werte.js';
 
 const { punkte: PUNKTE } = KREATURNETZ;
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-const TOR = (GARAGENTOR.von + GARAGENTOR.bis) / 2, BAD = (BADTUER.von + BADTUER.bis) / 2;
+const TOR = (GARAGENTOR.von + GARAGENTOR.bis) / 2, BAD = (BADTUER.von + BADTUER.bis) / 2, HEIZUNG = (HEIZTUER.von + HEIZTUER.bis) / 2;
 /** Von diesen Stellen aus geht es geradeaus auf die Öffnung zu. In der Reihenfolge von RITTAUSGAENGE. */
 const ANLAUF: Readonly<Record<Rittausgang['art'], readonly Punkt[]>> = {
   fenster: [{ x: 61.8, z: 26 }], torloch: [{ x: TOR, z: INNEN.z1 - 1.5 }, { x: TOR, z: GARAGE.z0 + 3 }, { x: 60, z: 51.2 }], mauerloch: [{ x: 14, z: 12 }], oberlicht: [{ x: 61.9, z: 5 }],
@@ -24,7 +24,7 @@ export const rittLohnt = (s: Sicht): boolean => RITTAUSGAENGE.some((a) => rittOf
 
 export interface Rittplan { ziel: number; weg: Punkt[]; seit: number; /** So nah war er dem nächsten Punkt schon, und wann er das letzte Mal näher kam. */ nah: number; nahUm: number }
 function plane(f: Punkt, s: Sicht, zeit: number): Rittplan | null {
-  const wo = bereichBei(f), aus: Punkt[] = wo === 'garage' ? [{ x: TOR, z: GARAGE.z0 + 3 }, { x: TOR, z: INNEN.z1 - 1.5 }] : wo === 'bad' ? [{ x: BAD, z: GARAGE.z0 + 1.5 }, { x: BAD, z: INNEN.z1 - 1.5 }] : [], ab = aus.at(-1) ?? f;
+  const wo = bereichBei(f), aus: Punkt[] = wo === 'garage' ? [{ x: TOR, z: GARAGE.z0 + 3 }, { x: TOR, z: INNEN.z1 - 1.5 }] : wo === 'bad' ? [{ x: BAD, z: GARAGE.z0 + 1.5 }, { x: BAD, z: INNEN.z1 - 1.5 }] : wo === 'heizraum' && !imSpinnentunnel(f) ? [{ x: HEIZUNG, z: GARAGE.z0 + 1.5 }, { x: HEIZUNG, z: INNEN.z1 - 1.5 }] : [], ab = aus.at(-1) ?? f;
   let beste: Rittplan | null = null, kurz = Infinity;
   for (const a of RITTAUSGAENGE) {
     if (!rittOffen(a, s.durchgaenge, s.flieger)) continue;

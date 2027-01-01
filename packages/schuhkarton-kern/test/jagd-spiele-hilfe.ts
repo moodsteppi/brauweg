@@ -1,6 +1,7 @@
 import type { Runde } from '../src/jagd/runde.js';
 import type { Pannenart, PflichtSicht, Sicht, SpielSicht, SpielZug } from '../src/jagd/typen.js';
 import { funkt } from '../src/jagd/spiele/motor.js';
+import { hilft } from '../src/jagd/spiele/heizung.js';
 import { passt } from '../src/jagd/spiele/rohr.js';
 import { schalterLoesung } from '../src/jagd/spiele/schalter.js';
 import { wackelt } from '../src/jagd/spiele/teller.js';
@@ -56,7 +57,7 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
 }
 
 /** So lange braucht ein geübter Mensch von einem Zug zum nächsten. An den Schaltern muss er vor jedem überlegen. */
-const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4, schalter: 2.1, fernseher: 0.6, motor: 0.7, wanne: 0.6 } as const;
+const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4, schalter: 2.1, fernseher: 0.6, motor: 0.7, wanne: 0.6, heizung: 0.9 } as const;
 /** Der nächste richtige Zug in den Spielen, in denen einer nach dem anderen kommt. */
 export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
   switch (a.art) {
@@ -68,6 +69,7 @@ export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
     case 'fernseher': return a.an ? { spiel: 'fernseher' } : null;
     case 'motor': { const stecker = a.raus.findIndex((raus, i) => !raus && !funkt(a, i, um) && !funkt(a, i, um + 0.1)); return stecker < 0 ? null : { spiel: 'motor', stecker, um }; }
     case 'wanne': { const griff = a.plan[a.dran]; return griff === undefined ? null : { spiel: 'wanne', griff: griff === 0 ? 0 : 1 }; }
+    case 'heizung': { const [ventil] = hilft(a.rohre); return ventil === undefined ? null : { spiel: 'heizung', ventil }; }
     default:
   }
   if (a.art === 'kabel') {
@@ -92,9 +94,9 @@ export function bis(r: Runde, wann: (r: Runde) => boolean, jeTakt: () => void = 
 }
 export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ?? null;
 
-/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht, der Fernseher, der Motor und die Wanne nie, dorthin wird es geschickt. */
+/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht, der Fernseher, der Motor, die Wanne und die Heizung nie, dorthin wird es geschickt. */
 export function rundeMit(art: Pannenart, ab = 1): Runde {
-  if (STOERT[art] === 'dunkel' || art === 'fernseher' || art === 'motor' || art === 'wanne') {
+  if (STOERT[art] === 'dunkel' || art === 'fernseher' || art === 'motor' || art === 'wanne' || art === 'heizung') {
     const r = rundeMitAlien(2, ab);
     r.welt.pannen.push({ spiel: art, seit: r.welt.zeit });
     repariere(r, art);

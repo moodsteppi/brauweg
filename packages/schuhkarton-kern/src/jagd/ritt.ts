@@ -13,7 +13,7 @@
  *   Unten steht dort eine Schwelle, über die setzt sie hinweg.
  */
 import { BAD, BETT, FEST, KARTON, MAUER, MAUSELOECHER, PAPPE, SCHRANK, DINGE, DINGMASS, dingFlaeche, klemme, kreisGegen, liegtUeber, unterkante, INNEN, DURCHGAENGE } from './arena.js';
-import { BADLOECHER, BADTUER } from './badezimmer.js';
+import { BADTUER, HEIZTUER } from './badezimmer.js';
 import { BECKEN, PEGEL } from './badmoebel.js';
 import { GLASHAUS } from './biosphaere.js';
 import { LOCH } from './fliegerplatz.js';
@@ -30,15 +30,16 @@ const STUECK = 0.08;
 const zwischen = (id: string, x0: number, x1: number, z0: number, z1: number, unten: number, oben: number): Flaeche => ({ id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0, y: oben, dicke: oben - unten });
 /** Daran findet sie keinen Halt: so hoch ist sonst nichts. */
 const GLATT = 99;
-/** Die beiden Türen des Alien in der doppelten Mauer. Mit ihr geht sie auf, bis auf die Schwelle. */
-const FLUEGELTUEREN: readonly { von: number; bis: number }[] = [GARAGENTOR, BADTUER];
+/** Die drei Türen des Alien in der doppelten Mauer. Mit ihr geht sie auf, bis auf die Schwelle. */
+const FLUEGELTUEREN: readonly { von: number; bis: number }[] = [GARAGENTOR, BADTUER, HEIZTUER];
 /** Schneidet die Türen aus einer Wand heraus. */
 function mitTueren(f: Flaeche): Flaeche[] {
   const x0 = f.x - f.b / 2, x1 = f.x + f.b / 2, z0 = f.z - f.t / 2, z1 = f.z + f.t / 2;
   if (z0 < INNEN.z1 - 0.01 || z1 > GARAGE.z0 + 0.01) return [f];
   const t = FLUEGELTUEREN.find((d) => d.von < x1 - EPS && d.bis > x0 + EPS);
   if (!t) return [f];
-  return [[x0, Math.min(x1, t.von)], [Math.max(x0, t.bis), x1]].flatMap(([a, b], i) => (b! - a! > EPS ? [zwischen(`${f.id}-${i}`, a!, b!, z0, z1, unterkante(f), f.y)] : []));
+  // In einem Stück Wand können zwei Türen sitzen.
+  return [[x0, Math.min(x1, t.von)], [Math.max(x0, t.bis), x1]].flatMap(([a, b], i) => (b! - a! > EPS ? mitTueren(zwischen(`${f.id}-${i}`, a!, b!, z0, z1, unterkante(f), f.y)) : []));
 }
 const klotz = (id: string, r: { x0: number; x1: number; z0: number; z1: number }, oben: number, rand = 0): Flaeche => zwischen(id, r.x0 - rand, r.x1 + rand, r.z0 - rand, r.z1 + rand, 0, oben);
 const STATISCH: ReadonlySet<Flaeche> = new Set(FEST), WANDTEILE: ReadonlySet<Flaeche> = new Set(AUSSENWAENDE);
@@ -47,7 +48,6 @@ const HAUS: readonly Flaeche[] = [
   ...FLUEGELTUEREN.map((t, i) => zwischen(`ritt-schwelle-${i}`, t.von, t.bis, INNEN.z1, GARAGE.z0, 0, RITT.schwelle)),
   // Alles, wo nur ein Mensch hineinpasst.
   ...MAUSELOECHER.map((m, i) => { const a = MAUER[m.achse] - MAUER.dicke / 2, b = a + MAUER.dicke; return m.achse === 'x' ? zwischen(`ritt-maus-${i}`, a, b, m.von, m.bis, 0, MAUER.hoehe) : zwischen(`ritt-maus-${i}`, m.von, m.bis, a, b, 0, MAUER.hoehe); }),
-  ...BADLOECHER.filter((l) => l.gedeckt).map((l, i) => zwischen(`ritt-badloch-${i}`, l.von, l.bis, INNEN.z1, BAD.z0, 0, MAUER.hoehe)),
   klotz('ritt-schrank', SCHRANK, SCHRANK.hoehe), klotz('ritt-bett', { ...BETT, x0: INNEN.x0 }, BETT.oben), klotz('ritt-terrarium', GLASHAUS, GLASHAUS.hoehe), klotz('ritt-karton', KARTON, GLATT, PAPPE.dicke),
   // Über Wasser läuft sie, wie Spinnen das tun.
   zwischen('ritt-wasser', BECKEN.x0, BECKEN.x1, BECKEN.z0, BECKEN.z1, 0, PEGEL.ruhe),

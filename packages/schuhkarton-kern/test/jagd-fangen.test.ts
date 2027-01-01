@@ -440,7 +440,7 @@ nachVertrag('ein Faustschlag auf den, der schon daliegt, hilft ihm nicht auf', (
 });
 
 test('die Computergegner drücken so gut, wie sie spielen: keiner liegt die volle Zeit, und nur die starken sind fast so schnell, wie es geht', () => {
-  const lag = (staerke: Staerke): number[] => Array.from({ length: 12 }, (_, i) => {
+  const lag = (staerke: Staerke): number[] => Array.from({ length: 18 }, (_, i) => {
     const r = mit(new Runde({ startwert: 100 + i, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: true }] }), 'mittel', staerke);
     while (r.welt.alien.pflicht) r.schritt();
     raeumeAus(r);

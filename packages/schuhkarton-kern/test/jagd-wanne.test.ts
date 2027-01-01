@@ -1,8 +1,8 @@
-/** Die Badewanne: Boote, Schwimmen im Takt, Schaum, Überlaufen, nasse Füße, und die beiden Streiche im Bad. */
+/** Die Badewanne: Boote, Schwimmen im Takt, Schaum, Überlaufen, nasse Füße, und der Streich am Hahn. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { FEST, HEIZREGLER, STREICHE, WASSERHAHN, festmacher, istFrei, istVerdeckt } from '../src/jagd/arena.js';
+import { FEST, STREICHE, WASSERHAHN, festmacher, istFrei, istVerdeckt } from '../src/jagd/arena.js';
 import { BECKEN, HAHN, PEGEL, RANKEN, SCHIFF, STAEBCHEN } from '../src/jagd/badmoebel.js';
 import { WANNE } from '../src/jagd/badezimmer.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
@@ -143,7 +143,7 @@ test('Nasse Füße: Nach der Pfütze ein paar Tritte, die schnell trocknen, und 
   r.welt.wanne.ueber = 1; r.welt.pannen.push({ spiel: 'wanne', seit: 0 });
   laufeBis(r, { x: 24.6, z: 49.6 });
   assert.ok(f.nass <= SPUR.nass && nasse() > 0 && nasse() <= SPUR.nass, `${nasse()} nasse Tritte`);
-  laufeBis(r, { x: 26, z: 53 }); laufeBis(r, { x: 24.6, z: 49 });
+  laufeBis(r, { x: 24, z: 53 }); laufeBis(r, { x: 22.6, z: 49 });
   assert.ok(spurDauer({ satt: false, nass: true }) < spurDauer({ satt: false }));
   versetze(f, { x: 20.4, y: 0, z: 54 }); f.nass = SPUR.nass;
   const vorher = nasse();
@@ -177,20 +177,6 @@ test('Das Zudrehen: Der richtige Griff zählt, der falsche spritzt, und nach zw�
   const b = neueAufgabe('wanne', wuerfel, 10) as WanneAufgabe;
   assert.equal(spielSchritt(b, 10 + SPIEL.wanne.laengstens - 0.1), 'nichts');
   assert.equal(spielSchritt(b, 10 + SPIEL.wanne.laengstens), 'gut'); assert.ok(spielFertig(b));
-});
-
-test('Die Heizung: Am Regler gedreht klopft sie dreimal, das Alien hört es, und kaputt ist nichts', () => {
-  const r = leer(), f = r.welt.menschen[0]!, s = STREICHE[HEIZREGLER]!;
-  assert.ok(istFrei(s.x, s.y, s.z, festmacher()(r.welt)), 'dort ist Platz');
-  bereit(r, HEIZREGLER); versetze(f, s); r.welt.alien.hand = { x: 20, y: 3, z: 35 };
-  const vorher = gemeldet(r, 'laerm').length;
-  assert.equal(r.handeln(1, { art: 'tun' }), true);
-  warte(r, STREICH.ablauf[HEIZREGLER]!.trifft + 3);
-  assert.equal(gemeldet(r, 'laerm').length - vorher, 3);
-  assert.deepEqual(r.welt.pannen, []);
-  assert.equal(streicheAus(r.sichtFuer(1))[HEIZREGLER]!.bereit, false);
-  warte(r, STREICH.heizung.ruht + 1);
-  assert.equal(streicheAus(r.sichtFuer(1))[HEIZREGLER]!.bereit, true);
 });
 
 test('Bots: Wer in die Wanne fällt, ist nach wenigen Sekunden wieder draußen, von überall her', () => {
