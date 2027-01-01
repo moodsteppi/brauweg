@@ -98,7 +98,8 @@ function leiteAb(s: Sicht): Sicht {
   };
 }
 
-export type Sichtpost = { voll: true; s: Sicht } | { voll: false; s: { [feld: string]: Aenderung } };
+/** Dass eine nur die Änderungen trägt, steht nicht eigens dabei: 20-mal je Sekunde wären das 260 Byte für nichts. */
+export type Sichtpost = { voll: true; s: Sicht } | { voll?: false; s: { [feld: string]: Aenderung } };
 
 export class Sichtsender {
   /** Was das Gerät nach der letzten Nachricht hat. */
@@ -121,7 +122,7 @@ export class Sichtsender {
     const weiter = laufeWeiter(alt);
     sammle(weiter, true);
     sammle(leiteAb({ ...weiter, uhr: sicht.uhr, ich: sicht.ich, alien: sicht.alien }), false);
-    return JSON.stringify({ t: 'sicht', voll: false, s });
+    return JSON.stringify({ t: 'sicht', s });
   }
 }
 

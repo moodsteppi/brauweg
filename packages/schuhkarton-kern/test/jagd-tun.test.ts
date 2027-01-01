@@ -8,10 +8,10 @@ import { GIESSKANNE } from '../src/jagd/fensterplatz.js';
 import { lageVon } from '../src/jagd/fliegerlage.js';
 import { DECKENRING, FLUGZEUGPLATZ } from '../src/jagd/fliegerplatz.js';
 import type { Runde } from '../src/jagd/runde.js';
-import { dachFrei, OHNE_KNOPF, streicheAus, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
+import { dachFrei, streicheAus, wirkungVonTun, type TunWirkung } from '../src/jagd/tun.js';
 import type { DurchgangZustand, KastenZustand, Mensch, Punkt3, Welt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DACH, DURCHGANG, KASTEN, PANNE, TUNNELWERTE, WEG, zahlenFuer } from '../src/jagd/werte.js';
+import { DACH, KASTEN, PANNE, TUNNELWERTE, WEG, zahlenFuer } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
@@ -60,7 +60,7 @@ const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] =
   ['weit weg von allem', (s) => s.stelle(FREI), null],
   ['mitten im Schuhkarton', (s) => s.stelle(IM_KARTON), null],
   ...DURCHGAENGE.flatMap((d): typeof FAELLE => [
-    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, (d.karton && d.art !== 'leiter') || OHNE_KNOPF.has(d.art) ? null : d === FLIEGERWEG ? { art: 'zielen' } : { art: 'hindurch', nr: d.nr, rueck: false }],
+    [`vor ${d.art} ${d.nr}, offen`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'offen'); }, d === FLIEGERWEG ? { art: 'zielen' } : null],
     [`vor ${d.art} ${d.nr}, vernagelt`, (s) => { s.stelle(d.a); s.zustand(d.nr, 'zu'); s.schluessel(99); }, null],
     ...(d.hinaus
       ? [
@@ -79,7 +79,7 @@ const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] =
         [`mitten im Schuhkarton, während ${d.art} ${d.nr} offen ist`, (s: Szene) => { s.stelle(IM_KARTON); s.zustand(d.nr, 'offen'); }, null] as (typeof FAELLE)[number],
       ]
       // Wer oben aus dem Rohr steigt, steht schon hinter dem Farbeimer.
-      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, d.art === 'farbrohr' ? { art: 'kippen' } : OHNE_KNOPF.has(d.art) || d.art === 'rutsche' ? null : { art: 'hindurch', nr: d.nr, rueck: true }] as (typeof FAELLE)[number]]),
+      : [[`hinter ${d.art} ${d.nr}, offen`, (s: Szene) => { s.stelle(d.b); s.zustand(d.nr, 'offen'); }, d.art === 'farbrohr' ? { art: 'kippen' } : d.art === 'brett' ? { art: 'hindurch', nr: d.nr, rueck: true } : null] as (typeof FAELLE)[number]]),
   ]),
   ['am Seil, das ein anderer hinaufgeschossen hat', (s) => { s.stelle({ ...DECKENRING, y: 0 }); s.seil(); }, { art: 'hangeln' }],
   ['unter dem Ring, das Seil hängt noch nicht', (s) => s.stelle({ ...DECKENRING, y: 0 }), null],
@@ -89,8 +89,6 @@ const FAELLE: [string, (s: Szene & { r: Runde }) => void, TunWirkung | null][] =
   ['auf dem Kästchen', (s) => { s.stelle({ ...KAESTEN[0]!, y: KAESTEN[0]!.y + KASTENMASS.h }); s.kasten(0, 'zu'); }, { art: 'kasten', nr: 0 }],
   ...(['offen', 'leer'] as const).map((z): (typeof FAELLE)[number] => [`am Kästchen, ${z}`, (s) => { s.stelle(AM_KASTEN); s.kasten(0, z); }, null]),
   ['knapp außer Reichweite des Kästchens', (s) => { s.stelle({ ...AM_KASTEN, z: AM_KASTEN.z + 0.02 }); s.kasten(0, 'zu'); }, null],
-  ['knapp in Reichweite', (s) => { const { a } = DURCHGAENGE[1]!; s.stelle({ ...a, z: a.z + DURCHGANG.reichweite - 0.01 }); }, { art: 'hindurch', nr: 1, rueck: false }],
-  ['knapp außer Reichweite', (s) => { const { a } = DURCHGAENGE[1]!; s.stelle({ ...a, z: a.z + DURCHGANG.loch.reichweite + 0.01 }); }, null],
   ['im Tunnel fast schon am Loch vorbei', (s) => { const { b } = DURCHGAENGE[1]!; s.stelle({ ...b, z: b.z + TUNNELWERTE.reichweite - 0.01 }); }, { art: 'hindurch', nr: 1, rueck: true }],
   ['im Tunnel zwischen zwei Löchern', (s) => s.stelle({ ...DURCHGAENGE[1]!.b, z: DURCHGAENGE[1]!.b.z + TUNNELWERTE.reichweite + 0.01 }), null],
   ['im Tunnel unter einem Kästchen', (s) => { s.stelle({ x: KAESTEN[0]!.x, y: -TIEFE, z: KAESTEN[0]!.z }); s.kasten(0, 'zu'); }, null],

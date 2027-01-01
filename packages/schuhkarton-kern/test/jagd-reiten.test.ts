@@ -171,7 +171,7 @@ test('Kommt ihr ein Mensch nahe, setzt sie sich und schaut ihn an, aber nicht f�
 
 test('Aufspringen, reiten, absitzen: Sie ist immer dort, wo er ist, bleibt laut, und danach läuft sie allein weiter', () => {
   const { r, f } = mitTier(2), c = r.welt.kreatur, alien = r.welt.alien.sitz;
-  assert.deepEqual(wirkungBeimReiten({ figur: f, kreatur: c, durchgaenge: r.welt.durchgaenge, flieger: r.welt.flieger }), { art: 'reiten' });
+  assert.deepEqual(wirkungBeimReiten({ figur: f, kreatur: c }), { art: 'reiten' });
   sitztAuf(r, f);
   assert.equal(c.reiter, f.id);
   const ab = r.letztesEreignis;
@@ -333,12 +333,15 @@ function oeffne(r: Runde, art: keyof typeof DAVOR): void {
   if (art === 'torloch') r.welt.flieger.loch = r.welt.zeit;
   else Object.assign(r.welt.durchgaenge[RITTAUSGAENGE.find((a) => a.art === art)!.durchgang]!, { zustand: 'offen', entdeckt: true });
 }
-const knopf = (r: Runde, f: Mensch): ReturnType<typeof wirkungBeimReiten> => wirkungBeimReiten({ figur: f, kreatur: r.welt.kreatur, durchgaenge: r.sichtFuer(f.sitz).durchgaenge, flieger: r.welt.flieger });
+/** Hält mit dem Stick auf die Öffnung zu. */
+const haeltDrauf = (r: Runde, f: Mensch, nr: number): boolean => { const { n } = RITTAUSGAENGE[nr]!; return lenke(r, f, -n.x, -n.z); };
 
 test('Auf ihr kommt man durch keinen Ausgang, der noch zu ist: Aufmachen kann sie keinen', () => {
   for (const { art } of RITTAUSGAENGE) {
-    const { r, f } = vorOeffnung(art);
-    assert.notEqual(knopf(r, f)?.art, 'hinaus', art);
+    const { r, f, nr } = vorOeffnung(art);
+    for (let i = 0; i < 20; i++) { haeltDrauf(r, f, nr); r.schritt(); }
+    assert.notEqual(f.ritt?.lage, 'hinaus', art);
+    stelle(r, f, ...DAVOR[art]);
     tun(r, f);
     takte(r, 80);
     assert.equal(f.ort, 'haus', art);
@@ -350,8 +353,11 @@ test('Durch jeden offenen Ausgang springt sie sofort mit einem hinaus; danach fl
   for (const { art } of RITTAUSGAENGE) {
     const { r, f, nr } = vorOeffnung(art);
     oeffne(r, art);
-    assert.deepEqual(knopf(r, f), { art: 'hinaus', nr });
-    assert.ok(tun(r, f), art);
+    // Wer nur davor steht oder daran vorbeiläuft, bleibt im Haus.
+    takte(r, 3);
+    assert.equal(f.ort, 'haus', art);
+    stelle(r, f, ...DAVOR[art]);
+    haeltDrauf(r, f, nr);
     const seit = r.welt.zeit;
     for (let i = 0; f.ort === 'haus'; i++) { assert.ok(i < 80, art); r.schritt(); }
     assert.ok(r.welt.zeit - seit < 0.15, art);
@@ -370,13 +376,16 @@ test('Was das Alien mit einer Waffe zugemacht hat, ist auch für Reiter zu; geht
   for (const art of ['fenster', 'mauerloch', 'oberlicht'] as const) {
     const { r, f, nr } = vorOeffnung(art), s = r.welt.durchgaenge[RITTAUSGAENGE[nr]!.durchgang]!;
     Object.assign(s, { zustand: 'verriegelt', geflickt: true, entdeckt: true });
-    assert.notEqual(knopf(r, f)?.art, 'hinaus');
+    haeltDrauf(r, f, nr); r.schritt();
+    assert.equal(f.ort, 'haus');
     s.zustand = 'offen';
-    assert.deepEqual(knopf(r, f), { art: 'hinaus', nr });
+    stelle(r, f, ...DAVOR[art]);
+    haeltDrauf(r, f, nr); takte(r, 2);
+    assert.equal(f.ort, 'frei', art);
   }
-  const { r, f } = vorOeffnung('torloch');
+  const { r, f, nr } = vorOeffnung('torloch');
   Object.assign(r.welt.flieger, { loch: 1, gummi: 2 });
-  tun(r, f);
+  haeltDrauf(r, f, nr);
   takte(r, 3);
   assert.equal(f.ort, 'haus');
 });

@@ -5,7 +5,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
 import { DURCHGANG, TAKT, zahlenFuer } from '../src/jagd/werte.js';
-import { gemeldet, knackeBis, ruesteAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { gemeldet, knackeBis, laufHinein, ruesteAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!, LOCH = DURCHGAENGE[1]!;
 /** Alle Genannten stehen vor der verriegelten Klappe, Schlüssel und Werkzeug sind da, und sie haben gedrückt. */
@@ -168,7 +168,8 @@ test('vernagelt bleibt vernagelt, und durch ein Loch kommt man hinunter und wied
   assert.equal(r.handeln(1, { art: 'tun' }), false);
   versetze(f, LOCH.a);
   for (const rueck of [false, true]) {
-    assert.ok(r.handeln(1, { art: 'tun' }));
+    // Hinunter läuft man hinein, hinauf genügt auch ein Druck.
+    assert.ok(rueck ? r.handeln(1, { art: 'tun' }) : laufHinein(r, f, LOCH.nr));
     assert.equal(r.handeln(1, { art: 'tun' }), false, 'unterwegs geschieht nichts mehr');
     takte(r, Math.ceil(gangDauer(LOCH) * TAKT - 1e-6));
     assert.equal(f.gang, null);

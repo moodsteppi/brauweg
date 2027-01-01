@@ -16,6 +16,7 @@ import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAE
 import { wirdGefuehrt } from '../bewegung.js';
 import { hinterGlas } from '../biosphaere.js';
 import { gedeckt } from '../deckung.js';
+import { einstiegRichtung } from '../einstieg.js';
 import { EIMERKNALL, KIPPPLATZ, aufEimerbrett } from '../eimerplatz.js';
 import { DECKENRING } from '../fliegerplatz.js';
 import { GARTENTORE, drinnen, inGarage, tormitte } from '../grund.js';
@@ -465,6 +466,9 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (imRohr(f.y)) laufe(b, quer(a.x - f.x), -1); else laufe(b, -1, quer(oben.z - f.z));
   }
 
+  /** Und durch jeden anderen offenen Durchgang. */
+  function hinein(b: Bild, nr: number): void { const r = einstiegRichtung(b.f, nr); laufe(b, r?.x ?? 0, r?.z ?? 0); }
+
   /** Ein Schritt auf dem Weg. true, solange noch Weg vor ihm liegt. */
   function laufeWeg(b: Bild): boolean {
     const { m, f, k } = b, n = netz(), stueck = m.weg[0];
@@ -502,9 +506,11 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (f.schlupf) return true;
       if (DURCHGAENGE[kante.gang!]!.art === 'rohrloch') { if (!f.gang) insRohr(b, kante.gang!); return true; }
       if (kante.gang === FARBWEG.nr) { if (!f.gang) insFarbrohr(b); return true; }
-      // Aus dem Schuhkarton geht es oben von selbst; nur an der Leiter drückt man auch dort.
+      // Aus dem Schuhkarton geht es oben von selbst; nur zur Leiter läuft man auch dort hin.
       const { karton, art } = DURCHGAENGE[kante.gang!]!;
-      if (!f.gang && (!karton || art === 'leiter') && !k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
+      if (f.gang || (karton && art !== 'leiter')) return true;
+      if (b.s.durchgaenge[kante.gang!]!.zustand === 'offen' && !untenDrin(f.y)) { hinein(b, kante.gang!); return true; }
+      if (!k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
       return true;
     }
     const r = kante.richtung ?? { x: 0, z: 0 };
@@ -541,8 +547,9 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (hatGesehen(b, v)) return false;
     if (v.art === 'stemmen' && s.durchgaenge[v.nr]!.zustand === 'offen') return false;
     if (v.art === 'schluessel' && (s.kaesten[v.nr]!.zustand !== 'zu' || alleSchluessel(s.schluessel))) return false;
-    // Der Knoten ist nah, aber nicht genau die Stelle. Erst hinstellen, dann drücken.
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);
+    if (v.art === 'hinaus' && l < 1.2 && s.durchgaenge[v.nr]!.zustand === 'offen' && einstiegRichtung(ich, v.nr)) { hinein(b, v.nr); return k.zeit - v.seit < 20; }
+    // Der Knoten ist nah, aber nicht genau die Stelle. Erst hinstellen, dann drücken.
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
     // Gedrückt wird in kippt(), sobald eine Hand darunter ist.

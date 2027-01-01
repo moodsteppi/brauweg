@@ -50,7 +50,7 @@ test('jeder Tritt am Boden bleibt stehen, links und rechts im Wechsel, und träg
 test('auf jedem Boden, und zu dritt hat jeder seine eigenen', () => {
   const r = frei(3);
   // Wohnzimmer, Schlafzimmer, Flur
-  const orte = [{ x: 24, z: 41 }, { x: 24, z: 12 }, { x: 45.5, z: 8 }];
+  const orte = [{ x: 24, z: 38.5 }, { x: 24, z: 8 }, { x: 45.5, z: 8 }];
   r.welt.menschen.forEach((f, i) => versetze(f, { ...orte[i]!, y: 0 }));
   r.schritt();
   for (const sitz of [1, 2, 3]) laufe(r, 1, 0, false, sitz);

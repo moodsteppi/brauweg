@@ -46,8 +46,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 41 der offene Gang zwischen Bad und Garage: Ein altes Gerät stieße sich dort an zwei Wänden und ließe jeden vor der Tür zappeln,
  * 41 Reiten auf der Kreatur: eine neue Lage der Figur, ihr Weg an der Wand und eigene Nummern für die Ausgänge zu zweit,
  * 42 die Aufgaben am Terrarium verzeihen mehr, und neben dem Gang zum Bad steht eine Wand: Ein altes Gerät finge nach einem Fehler von vorn an, wo der Server weitermacht.
+ * 43 durch alles, was offen steht, läuft man einfach hindurch: Ein altes Gerät bliebe davor stehen und böte einen Knopf an, der nichts mehr bewirkt.
  */
-export const PROTOKOLL = 42;
+export const PROTOKOLL = 43;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -119,7 +120,7 @@ export type AnClient =
   | { t: 'lobby'; lobby: Lobby }
   /** Die ganze Sicht oder nur, worin sie von der erwarteten abweicht; siehe sichtpost.ts. */
   | { t: 'sicht'; voll: true; s: Sicht }
-  | { t: 'sicht'; voll: false; s: { [feld: string]: Aenderung } }
+  | { t: 'sicht'; voll?: false; s: { [feld: string]: Aenderung } }
   | { t: 'pong'; z: number }
   /** fatal: Der Platz ist weg, das Gerät geht zurück zum Eingang und verbindet nicht neu. */
   | { t: 'fehler'; grund: Fehlergrund; fatal: boolean };

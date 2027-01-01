@@ -19,7 +19,7 @@ import { GLASHAUS } from './biosphaere.js';
 import { LOCH } from './fliegerplatz.js';
 import { AUSSENWAENDE, GARAGE, GARAGENTIEFE, GARAGENTOR, insHaus } from './grund.js';
 import type { DingStand, DurchgangSicht, Fliegerstand, Flaeche, Lauffigur, Punkt, Punkt3, Ritt } from './typen.js';
-import { RITT } from './werte.js';
+import { RITT, ROHRWERTE } from './werte.js';
 
 const EPS = 1e-6, { radius: R, hoehe: H } = RITT;
 /** Weiter bewegt sie sich nie am Stück. */
@@ -144,6 +144,13 @@ export function vorRittausgang(f: Punkt3 & { ritt?: Pick<Ritt, 'lage'> | null })
     const vor = (f.x - ort.x) * n.x + (f.z - ort.z) * n.z, quer = Math.abs((f.x - ort.x) * n.z - (f.z - ort.z) * n.x);
     return vor > 0 && vor <= weit && quer <= breit / 2 + seite && f.y >= unten - tiefer && f.y < oben;
   }) ?? null;
+}
+/** Wer auf ihr auf eine offene Öffnung zuhält, ist draußen: Sie springt im nächsten Takt hindurch. Das gilt am Boden und an der Wand, die sie gerade hinaufläuft. Wer nur daran vorbeiläuft, bleibt im Haus. */
+export function rittHinaus(f: Punkt3, r: Ritt, lenkung: Punkt, { durchgaenge, flieger }: { durchgaenge: Parameters<typeof rittOffen>[1]; flieger: Parameters<typeof rittOffen>[2] }): void {
+  const gas = Math.hypot(lenkung.x, lenkung.z), a = gas < ROHRWERTE.will ? null : vorRittausgang({ x: f.x, y: f.y, z: f.z, ritt: r });
+  if (!a || -(lenkung.x * a.n.x + lenkung.z * a.n.z) < gas * ROHRWERTE.geradezu || !rittOffen(a, durchgaenge, flieger)) return;
+  Object.assign(r, { lage: 'hinaus', ausgang: a.nr, rest: 0, dauer: 0, tempo: 0 });
+  Object.assign(f, { vx: 0, vz: 0, vy: 0, tempo: 0 });
 }
 /** So steht in `entkommen.tor`, dass jemand auf ihr durch diese Öffnung kam. -1 ist schon das Papierflugzeug. */
 export const rittTor = (nr: number): number => -2 - nr;

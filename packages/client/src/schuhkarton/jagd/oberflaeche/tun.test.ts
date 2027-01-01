@@ -86,8 +86,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['nichts', 'mitten im Zimmer', () => undefined],
     ['knacken', 'Kästchen', (s) => s.vorKasten('zu')],
     ['nichts', 'leeres Kästchen', (s) => s.vorKasten('leer')],
-    ['brett', 'hinein in den Geheimgang', (s) => s.vor('brett', 'offen')],
-    ['hinauf', 'und von unten wieder heraus', (s) => s.vor('brett', 'offen', 'b')],
+    ['hinauf', 'von unten aus dem Geheimgang heraus: Das geht auch, ohne gegen die Erde zu laufen', (s) => s.vor('brett', 'offen', 'b')],
     ['nichts', 'zugenagelt', (s) => s.vor('brett', 'zu')],
     ...Object.keys(WERKZEUG_FUER).map((a): [TatArt, string, (s: Szene) => void] => ['ansetzen', `${a}, Schlüssel und Werkzeug da: erst das Werkzeug`, (s) => { s.alleSchluessel(); s.inDieTasche(a as AusgangArt); s.vor(a as AusgangArt, 'verriegelt'); }]),
     ['knacken', 'Haustür, das Werkzeug steckt schon', (s) => { s.alleSchluessel(); s.vor('klappe', 'verriegelt'); s.steckt('klappe'); }],
@@ -95,21 +94,13 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['knacken', 'Haustür, es fehlt noch der Schraubenzieher', (s) => { s.alleSchluessel(); s.inDieTasche('fenster'); s.vor('klappe', 'verriegelt'); }],
     ['nichts', 'Haustür, der Schraubenzieher steckt, es fehlen Schlüssel', (s) => { s.vor('klappe', 'verriegelt'); s.steckt('klappe'); }],
     ['nichts', 'Haustür, es fehlt beides', (s) => s.vor('klappe', 'verriegelt')],
-    ['klappe', '', (s) => s.vor('klappe', 'offen')],
-    ['fenster', '', (s) => s.vor('fenster', 'offen')],
-    ['luke', '', (s) => s.vor('luke', 'offen')],
-    ['gitter', '', (s) => s.vor('gitter', 'offen')],
-    ['mauerloch', '', (s) => s.vor('mauerloch', 'offen')],
-    ['oberlicht', '', (s) => s.vor('oberlicht', 'offen')],
-    ['abfluss', '', (s) => s.vor('abfluss', 'offen')],
-    ['grabung', '', (s) => s.vor('grabung', 'offen')],
-    ['toilette', '', (s) => s.vor('toilette', 'offen')],
+    ...(['brett', 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'toilette', 'bretterloch', 'rutsche', 'schiffsluke', 'kippfenster', 'eichhorn', 'maeher', 'papierboot'] as const).map((a): [TatArt, string, (s: Szene) => void] => ['nichts', `${a} steht offen: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.vor(a, 'offen')]),
     ...KARTONWEGE.flatMap(({ nr, art }): [TatArt, string, (s: Szene) => void][] => [
       ['nichts', `${art}, Weg ${nr}: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.amKartonweg(nr, nr)],
       ['nichts', `Weg ${nr} ist zugeklebt`, (s) => s.amKartonweg(nr, KARTONWEGE.find((d) => d.nr !== nr)!.nr)],
       ['nichts', `Weg ${nr} führt nicht wieder hinein`, (s) => s.amKartonweg(nr, nr, 'b')],
     ]),
-    ['leiter', 'steht immer offen, gleich welcher Weg gilt', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
+    ['nichts', 'auch zur Leiter läuft man einfach hin', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
     ['nichts', 'von außen führt sie nicht hinein', (s) => versetze(s.f, LEITER.b)],
     ...(['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
       const am = (s: Szene): void => { versetze(s.f, STREICHE[nr]!); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
@@ -185,7 +176,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
   });
   it('auf der Leiter zieht man wie an einer Hecke, bis man oben ist; danach gibt es nichts mehr zu drücken', () => {
     const s = szene(), arten: string[] = [];
-    versetze(s.f, LEITER.a); druecke(s.r, s.f); s.r.schritt();
+    versetze(s.f, LEITER.a); beginneGang(s.f, LEITER.nr, false); s.r.schritt();
     while (s.f.gang) {
       const { art } = tatVon(s.r, s.f);
       if (arten.at(-1) !== art) arten.push(art);

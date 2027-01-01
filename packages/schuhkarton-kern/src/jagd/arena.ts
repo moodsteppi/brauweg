@@ -1076,12 +1076,12 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     // Aufgesessen, hinauf in die Krone und mit weiten Sätzen davon.
     case 'eichhorn': {
       const { x, z, krone } = RIESENBAUM;
-      return [...hin(0.1), { x: EICHHORNAST.bis.x - 0.4, y: ein.y + 0.5, z: EICHHORNAST.bis.z, bei: 0.25, tut: 'springt', art: 'satz' }, { x: x + 4, y: ein.y + 2.6, z: z + 4.4, bei: 0.36, tut: 'springt' }, { x: x - krone * 0.7, y: ein.y + 2.2, z: z + 1, bei: 0.62, tut: 'springt' }, { ...aus, bei: 1, tut: 'springt' }];
+      return [start, { x: EICHHORNAST.bis.x - 0.4, y: ein.y + 0.5, z: EICHHORNAST.bis.z, bei: 0.25, tut: 'springt', art: 'satz' }, { x: x + 4, y: ein.y + 2.6, z: z + 4.4, bei: 0.36, tut: 'springt' }, { x: x - krone * 0.7, y: ein.y + 2.2, z: z + 1, bei: 0.62, tut: 'springt' }, { ...aus, bei: 1, tut: 'springt' }];
     }
     // Um den Mäher herum aufgestiegen, und dann mit Schwung durch die Schneise.
-    case 'maeher': return [...hin(0.1), { x: MAEHER.x, y: MAEHER.h, z: MAEHER.z, bei: 0.3, tut: 'springt', art: 'satz' }, { x: SCHNEISE.x, y: MAEHER.h, z: SCHNEISE.z - 1, bei: 0.68, tut: 'faehrt' }, { ...aus, bei: 1, tut: 'faehrt' }];
+    case 'maeher': return [start, { x: MAEHER.x, y: MAEHER.h, z: MAEHER.z, bei: 0.3, tut: 'springt', art: 'satz' }, { x: SCHNEISE.x, y: MAEHER.h, z: SCHNEISE.z - 1, bei: 0.68, tut: 'faehrt' }, { ...aus, bei: 1, tut: 'faehrt' }];
     // Ins Boot gesprungen, und die Welle reißt es mit.
-    case 'papierboot': return [...hin(0.1), { x: STEG.x - 1.9, y: 0.5, z: STEG.z, bei: 0.32, tut: 'springt', art: 'satz' }, { x: FLUSSBOGEN.x, y: 0.6, z: FLUSSBOGEN.z - 2.5, bei: 0.6, tut: 'rutscht' }, { ...aus, bei: 1, tut: 'rutscht' }];
+    case 'papierboot': return [start, { x: STEG.x - 1.9, y: 0.5, z: STEG.z, bei: 0.32, tut: 'springt', art: 'satz' }, { x: FLUSSBOGEN.x, y: 0.6, z: FLUSSBOGEN.z - 2.5, bei: 0.6, tut: 'rutscht' }, { ...aus, bei: 1, tut: 'rutscht' }];
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }

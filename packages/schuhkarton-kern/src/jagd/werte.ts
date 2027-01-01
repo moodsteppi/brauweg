@@ -214,6 +214,8 @@ export const FLIEGER = {
   neues: 40,
   /** So nah muss man an Seil und Flugzeug sein. */
   reichweite: 1.1,
+  /** Und so nah, damit er beim Hinlaufen von selbst zugreift (greiftZu in fliegerlage.ts). */
+  greift: 0.9,
   /** Höher als das greift und schlägt keine Hand mehr hin. */
   hoch: 8,
 } as const;
@@ -297,6 +299,20 @@ export const TUNNELWERTE = {
 } as const;
 
 /** In den Wänden (rohre.ts). */
+/** Offene Durchgänge, in die man einfach hineinläuft (einstieg.ts). Wie fest und wie gerade man dafür laufen muss, steht bei den Rohren (ROHRWERTE). Strecken in Metern, Zeiten in Sekunden. */
+export const EINSTIEG = {
+  /** So weit neben der Mitte einer Öffnung in der Wand kommt man noch hinein, so weit davor beginnt sie, und weiter als `weit` ist niemand mehr davor. */
+  breit: 0.75, davor: 0.3, weit: 1,
+  /** So weit darf man an der Mitte eines Lochs vorbeizielen. Wer weiter daneben läuft, kommt am Rand vorbei. */
+  loch: 0.45,
+  /** So lange läuft man gegen eine Öffnung, ehe es losgeht: Wer an der Wand entlang flieht und nur kurz aneckt, rennt weiter. Die Leiter hält einen lange fest, sie wartet etwas länger. */
+  drang: 0.1, leiter: 0.25,
+  /**
+   * Unter einem Loch: So nah muss es sein. Gegen die Erde läuft, wer auf `probe` Meter weniger als den Anteil `rest` vorankommt. `ende`: am Ende eines Gangs, `sonst`: wo der Gang
+   * unter dem Loch weiterführt, oft um eine Ecke.
+   */
+  unten: { nah: 1.2, probe: 0.3, rest: 0.25, ende: 0.15, sonst: 0.25 },
+} as const;
 export const ROHRWERTE = {
   /** So weit kommt man von der Mitte zur Seite: Enger als ein Tunnel, denn das Rohr muss in die Mauer passen. */
   halb: 0.35,

@@ -43,7 +43,7 @@ export function reitstick(f: Lauffigur, s: Sicht, plan: Rittplan | null, zeit: n
   // Nirgends geht es hinaus, oder er kommt seit einer Weile nicht voran: Dann steigt er lieber wieder ab.
   if (!plan || zeit - plan.nahUm > VORHABEN.reitetFest || zeit - plan.seit > VORHABEN.reitet) return r.lage === 'boden' ? { x: 0, z: 0, tun: f.tempo < 1, plan } : { x: r.nx, z: r.nz, tun: false, plan };
   const vor = vorRittausgang(f);
-  if (vor && vor.nr === plan.ziel && rittOffen(vor, s.durchgaenge, s.flieger)) return { x: 0, z: 0, tun: true, plan };
+  if (vor && vor.nr === plan.ziel && rittOffen(vor, s.durchgaenge, s.flieger)) return { x: -vor.n.x, z: -vor.n.z, tun: false, plan };
   while (plan.weg.length > 1 && weit(f, plan.weg[0]!) < 1.1) { plan.weg.shift(); plan.nah = Infinity; }
   const ziel = plan.weg[0]!, l = weit(f, ziel) || 1;
   if (l < plan.nah - 0.5 || r.lage === 'wand') { plan.nah = Math.min(l, plan.nah); plan.nahUm = zeit; }

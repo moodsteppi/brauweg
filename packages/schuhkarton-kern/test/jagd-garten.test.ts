@@ -9,7 +9,7 @@ import type { Punkt } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, GARTENWERTE, MENSCH, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { gruenBei } from '../src/jagd/gruen.js';
-import { GARTENAUSGAENGE as AUSGAENGE, E, HAUS, IM_KARTON, gemeldet, greife, gruenAb, handUeber, raeumeAus, runde, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
+import { GARTENAUSGAENGE as AUSGAENGE, E, HAUS, IM_KARTON, gemeldet, greife, gruenAb, handUeber, laufHinein, raeumeAus, runde, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const wegVon = (nr: number): { dauer: number; klettert: number; tor: number } => {
@@ -75,7 +75,7 @@ test('den Ausbruch erfährt jeder sofort, mit der Stelle, an der er durch die Ha
   handUeber(r, { x: 60, z: 40 });
   r.welt.durchgaenge[d.nr]!.zustand = 'offen';
   versetze(f, d.a);
-  assert.ok(r.handeln(1, { art: 'tun' }));
+  assert.ok(laufHinein(r, f, d.nr));
   takte(r, 2 * TAKT);
   for (const sitz of [0, 1]) {
     const [e, ...mehr] = r.sichtFuer(sitz, 0).ereignisse.filter((x) => x.art === 'ausbruch');
