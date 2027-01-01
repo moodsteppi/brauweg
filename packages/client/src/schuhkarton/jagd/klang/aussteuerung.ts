@@ -175,6 +175,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   deckel_knarrt: -6.7,
   spuelung: -11.3,
   panne_wanne: -11.4,
+  panne_heizung: -11.9,
   haken_trifft: -7.9,
   haken_daneben: -6.6,
   seil_kracht: -8.9,
@@ -280,6 +281,8 @@ export const ECHT_DB: Partial<Record<Klangname, number>> = {
   panne_schalter: -4.7,
   panne_motor: -9.1,
   panne_wanne: -9.3,
+  panne_heizung: -8.6,
+  heizung_klopft: -6.8,
   kessel_pfeift: -24.1,
   motor_laeuft: -19.1,
   behoben: -17,
@@ -372,5 +375,6 @@ export const MUSIK_DB: Partial<Record<Musikstufe, number>> = {
   bett_fernseher: -10.7,
   bett_motor: -12.9,
   bett_wanne: -9.6,
+  bett_heizung: -6.6,
   bett_waffe: -12,
 };

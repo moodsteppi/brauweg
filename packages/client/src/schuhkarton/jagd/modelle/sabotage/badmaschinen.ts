@@ -5,7 +5,7 @@ import { HAHN, KESSEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 
 import { FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kreis, type Abteil } from '../formen';
-import { dampfstrahl, hahnwinkel, kesselbeben, kesseldruck, KESSELTEILE, klopfort, letzterSchlag, ROT, steigrohrbeben, ventildeckel, ventilwinkel } from './badablauf';
+import { dampfstrahl, hahnwinkel, kesselbeben, kesseldruck, KESSELTEILE, klopfort, letzterSchlag, PLATZT, ROT, steigrohrbeben, ventildeckel, ventilwinkel } from './badablauf';
 import type { Maschine } from './maschinen';
 
 const R = Math.PI / 2, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
@@ -86,7 +86,8 @@ export function baueKesselventil({ k, fest }: Abteil): Maschine {
     saeulen: [...[rad, messer, zeiger, hals, deckel].map((b) => [b, saeule] as const), ...steig.map((b, i) => [b, { ...rohre[i]!, weit: 0.5, oben: 3.9 }] as const), ...[...strahl, ...puffs].map((b) => [b, wolkig] as const)],
     weg: () => (dampft ? [] : [...strahl, ...puffs]),
     stelle(t, uhr, kaputt) {
-      if (kaputt || t > 0) gut = uhr;
+      // Wer vorher loslässt, hat nichts verstellt: Dann fällt der Zeiger von dort zurück, wo er war, und nicht vom Anschlag.
+      if (kaputt || t >= PLATZT) gut = uhr;
       const d = kesseldruck(t, kaputt, uhr - gut), b = kesselbeben(t, uhr, kaputt), dampf = dampfstrahl(t, kaputt), schlag = kaputt || t > 0 ? letzterSchlag(t) : null;
       dampft = dampf > 0.01;
       // Der Kessel rollt um seine Mitte, und alles, was auf ihm sitzt, mit.
@@ -103,7 +104,7 @@ export function baueKesselventil({ k, fest }: Abteil): Maschine {
       for (const [i, s] of steig.entries()) { const r = kaputt || t > 0 ? steigrohrbeben(t, i as 0 | 1) : 0, { x, z } = rohre[i]!; s.matrix.copy(lage(x + 0.055 * r * Math.sin(uhr * 64), 0, z + 0.035 * r * Math.abs(Math.sin(uhr * 52)), 0, 0, 0.012 * r * Math.sin(uhr * 58))); }
       for (const [i, w] of strahl.entries()) {
         // Senkrecht hinauf, oben geht er auf wie ein Pilz.
-        const a = (uhr * 1.5 + i / STRAHL) % 1, gross = dampf * Math.min(1, a * 9) * (0.3 + 1.25 * a) * (1 - a ** 4);
+        const a = (uhr * 1.5 + i / STRAHL) % 1, gross = dampf * Math.min(1, a * 9) * (0.45 + 1.5 * a) * (1 - a ** 4);
         w.matrix.copy(hals.matrix).multiply(lage(Math.sin(i * 2.4) * a * a * 0.75, 0.5 + a * (1.1 + 1.5 * dampf), Math.cos(i * 2.4) * a * a * 0.75, a * 2 + i)).multiply(m.makeScale(gross, gross, gross));
       }
       for (const [i, w] of puffs.entries()) {

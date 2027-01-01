@@ -26,7 +26,7 @@ export function hahnwinkel(t: number, laeuft: boolean, uhr: number): number {
 
 /** Hier sitzt, was sich am Kessel rührt. `uhr`: der Druckmesser über dem Rad. `ventil`: das Überdruckventil oben auf dem Kessel. `flansche`: Dort pfeift es aus den Dichtungen, zum Raum hin. */
 export const KESSELTEILE = {
-  uhr: { x: KESSEL.rad.x - 0.04, y: 1.7, z: KESSEL.rad.z, r: 0.36 },
+  uhr: { x: KESSEL.rad.x - 0.04, y: 1.68, z: KESSEL.rad.z, r: 0.27 },
   ventil: { x: (KESSEL.x0 + KESSEL.x1) / 2, y: KESSEL.hoch, z: 49 },
   flansche: [{ x: KESSEL.x0 + 0.2, y: 1.5, z: KESSEL.z0 + 0.5 }, { x: KESSEL.x0 + 0.2, y: 1.5, z: KESSEL.z1 - 0.4 }],
   /** Die beiden Steigrohre links und rechts neben der großen Tür. Sie schlagen gegen ihre Schellen. */
@@ -35,6 +35,8 @@ export const KESSELTEILE = {
 /** Ab hier (s seit dem Druck) schaut der Film durch die große Tür ins Wohnzimmer: Dann muss sie offen stehen. */
 export const TUERBLICK = RZ.trifft + 0.5;
 
+/** Da fliegt das Ventil auf, und die Panne beginnt. */
+export const PLATZT = RZ.trifft;
 /** So lange klopft es im Voraus gerechnet; länger lässt kein Alien die Panne liegen. */
 const KLOPFT_BIS = 240;
 /** Die Abstände (s) dazwischen, immer wieder von vorn: unregelmäßig, mal zweimal kurz hintereinander, dann wieder lange nichts. Ein gleichmäßiger Takt nervte und klänge nach Musik. */
@@ -87,7 +89,8 @@ function unruhe(t: number, kaputt: boolean): number {
 }
 /** Um so viel (m und Bogenmaß) ist der ganze Kessel gerade aus seiner Lage. Was darauf sitzt, rechnet badmaschinen.ts damit, und der feste Kessel soll es genauso: Sonst lösten sich Rad und Uhr von ihm. */
 export function kesselbeben(t: number, uhr: number, kaputt: boolean): { x: number; y: number; z: number; rollt: number } {
-  const u = t <= 0 && !kaputt ? 0 : unruhe(t, kaputt);
+  if (t <= 0 && !kaputt) return { x: 0, y: 0, z: 0, rollt: 0 };
+  const u = unruhe(t, kaputt);
   return { x: 0.022 * u * Math.sin(uhr * 61), y: 0.026 * u * Math.abs(Math.sin(uhr * 47)), z: 0.016 * u * Math.sin(uhr * 73), rollt: 0.014 * u * Math.sin(uhr * 53) };
 }
 /** Der Deckel vom Überdruckventil: wie hoch er über seinem Sitz ist (m) und wie schief. Erst klappert er, dann reißt es ihn hoch, und er tanzt auf dem Dampf. */
