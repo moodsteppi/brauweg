@@ -97,7 +97,10 @@ function decke(k: Bastler, z: Zufall, { rahmen, hoch, links, rechts, verdeckt }:
     const bogen: readonly P2[] = fein ? [[-0.5, 0.34], [-0.35, 0.09], [0, 0], [0.35, 0.09], [0.5, 0.34]] : [[-0.5, 0.3], [-0.24, 0], [0.24, 0], [0.5, 0.3]], halb = b / 2 - 0.02;
     for (let j = 0; j * reihe < hoch; j++) {
       const unten = j * reihe - 0.14, oben = Math.min(lang, hoch - unten), kipp = -Math.asin((VORN - HINTEN) / lang);
-      const grenzen = [([x, y]: P2) => x - rand(links, unten + y * Math.cos(kipp)), ([x, y]: P2) => rand(rechts, unten + y * Math.cos(kipp)) - x], versatz = j % 2 ? 0.5 : 0;
+      const grenzen = [([x, y]: P2) => x - rand(links, unten + y * Math.cos(kipp)), ([x, y]: P2) => rand(rechts, unten + y * Math.cos(kipp)) - x];
+      // Die unterste Reihe ragt über die Kante. Dort liefen die Grate über die Ecke hinaus, und an der Rinne lägen die Ziegel beider kleinen Dächer in einer Ebene.
+      if (j === 0) { if (links[1] > 0) grenzen.push(([x]) => x - links[0]); if (rechts[1] < 0) grenzen.push(([x]) => rechts[0] - x); }
+      const versatz = j % 2 ? 0.5 : 0;
       k.bei(lage(0, unten, VORN, 0, kipp), () => {
         const von = Math.floor(Math.min(rand(links, unten), rand(links, unten + lang)) / b) - 1, bis = Math.ceil(Math.max(rand(rechts, unten), rand(rechts, unten + lang)) / b) + 1;
         for (let i = von; i <= bis; i++) {
