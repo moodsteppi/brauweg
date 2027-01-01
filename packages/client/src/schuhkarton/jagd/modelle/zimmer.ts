@@ -542,8 +542,8 @@ function rohrUndTonnen(h: Haus): void {
 }
 
 function katze(h: Haus): void {
-  // Gefüttert wird bei den Terrarien. Sie lehnt dort an der hinteren Wand, zwischen Futtertisch und Aquarium: Genau dahin schaut das Alien von seiner Station aus.
-  const { k, fest, boden, oben } = h.terrarien, { x, z } = STATIONEN.katze, ort = { x: 46, z: TERRARIENRAUM.z1 - 0.22 }, fell = papp('#e39a4a', 1.5), hell: Anstrich = { farbe: FARBE.creme }, wand = lage(ort.x, 0, ort.z, Math.PI);
+  // Gefüttert wird bei den Terrarien. Sie lehnt dort an der hinteren Wand, zwischen Futtertisch und Aquarium: Ungefähr dahin schaut das Alien von seiner Station aus.
+  const { k, fest, boden, oben } = h.terrarien, { x, z } = STATIONEN.katze, ort = { x: 45.8, z: TERRARIENRAUM.z1 - 0.22 }, fell = papp('#e39a4a', 1.5), hell: Anstrich = { farbe: FARBE.creme }, wand = lage(ort.x, 0, ort.z, Math.PI);
   // Aus Pappe an die Wand gelehnt, der Napf davor.
   k.an(fest, () => k.bei(wand, () => { k.platte([[-1, 0], [1, 0], [0.92, SCHNITT], [-0.92, SCHNITT]], 0.2, fell, fell, fell); k.blatt([[-0.42, 0.02], [0.42, 0.02], [0.4, SCHNITT - 0.02], [-0.4, SCHNITT - 0.02]], hell, [], 0.008); }));
   k.an(oben, () => k.bei(wand, () => {
