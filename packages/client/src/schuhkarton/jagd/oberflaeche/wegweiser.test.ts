@@ -1,19 +1,22 @@
 /** Läuft dem Pfeil nach, wie es jemand auf dem Handy tut: Er muss überall ankommen, ohne je durch eine Mauer zu zeigen. */
 import { DURCHGAENGE, KAESTEN, KARTON, KARTONWAENDE, KARTONWEGE, MAUER, MAUERN, MAUSELOECHER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BADLOECHER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BAD, BADLOECHER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { GARAGE, GARTENTORE, HINDERNISSE, INNEN, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GLASHAUS, SCHLUPFLOCH } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
 import { gartenweiser, wegweiser } from './wegweiser';
 
+const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + BAD.z0) / 2, b: INNEN.x1 - INNEN.x0, t: BAD.z0 - INNEN.z1 };
 /** Zwischen Küche und Garage führt kein offener Weg durch die Mauer, nur das Loch hinter dem Vorratsschrank. */
-const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE.z0) / 2, b: INNEN.x1 - INNEN.x0, t: GARAGE.z0 - INNEN.z1 }, LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
+const OSTWAND: Rechteck = { x: (INNEN.x1 + GARAGE.x0) / 2, z: INNEN.z1 / 2, b: GARAGE.x0 - INNEN.x1, t: INNEN.z1 }, LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
 /** Was im Haus steht und niemand durchlaufen kann. */
-const STEHT: readonly Rechteck[] = [...MAUERN, ...KARTONWAENDE, SUEDWAND], IM_HAUS: Punkt = { x: 8, z: 34 };
+const STEHT: readonly Rechteck[] = [...MAUERN, ...KARTONWAENDE, SUEDWAND, OSTWAND], IM_HAUS: Punkt = { x: 8, z: 34 };
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
-/** Durch die Löcher ins Bad läuft man einfach hindurch. */
-const imLoch = (p: Punkt): boolean => BADLOECHER.some((l) => p.x > l.von && p.x < l.bis);
+/** Durch die Löcher ins Bad und die offene Tür zu den Terrarien läuft man einfach hindurch. */
+const imLoch = (p: Punkt): boolean => [...BADLOECHER, TERRARIENTUER].some((l) => p.x > l.von && p.x < l.bis);
 const drin = (p: Punkt, r: Rechteck): boolean => !(r === SUEDWAND && imLoch(p)) && Math.abs(p.x - r.x) < r.b / 2 && Math.abs(p.z - r.z) < r.t / 2;
 
 /** Folgt dem Pfeil in kurzen Schritten und gibt den Weg zurück. Zeigt er auf das Loch in der Wand, schlüpft man dort hindurch: im Spiel ein Druck auf den Knopf. */
@@ -73,6 +76,13 @@ describe('Wegweiser', () => {
       }
       expect(summe).toBeCloseTo(laenge, 3);
     }
+  });
+  it('vom Spinnentunnel in die Küche geht es um das Glashaus der Kreatur herum, und wer darin steckt, findet durchs Schlupfloch hinaus', () => {
+    const imGlas = (p: Punkt): boolean => p.x > GLASHAUS.x0 && p.x < GLASHAUS.x1 && p.z > GLASHAUS.z0 && p.z < GLASHAUS.z1, kueche = { x: 57, z: 42 };
+    const aussen = lauf({ x: 37, z: 53.4 }, kueche);
+    expect(aussen.some(imGlas)).toBe(false); expect(weit(aussen.at(-1)!, kueche)).toBeLessThan(0.7);
+    const innen = lauf({ x: 45, z: 53 }, kueche), loch = innen.find((p) => !imGlas(p))!;
+    expect([loch.x > SCHLUPFLOCH.x0, loch.x < SCHLUPFLOCH.x1, loch.z >= GLASHAUS.z1]).toEqual([true, true, true]);
   });
   it('ohne Ziel zeigt er nirgendwohin', () => expect(wegweiser()(IM_HAUS, [])).toBeNull());
 });
