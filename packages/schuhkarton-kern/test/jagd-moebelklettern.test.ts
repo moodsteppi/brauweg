@@ -7,8 +7,8 @@ import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, KANTE, KLETTERN, MENSCH, TAKT } from '../src/jagd/werte.js';
 import { E, HAUS, fehlerhaft, greife, handUeber, raeumeAus, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
 
-// Ohne die Bretter in der Garage, die Fensterbank das Brett unter dem Fenster im Flur und das vor dem Schlupfloch: Die hängen an der Wand, dort springt man hinauf (jagd-arena.test.ts, jagd-fenster.test.ts).
-const TISCHE = HOCHPLATTEN.filter((p) => p.dicke < 1 && p.art !== 'regalbrett' && p.art !== 'rutschbrett' && p.art !== 'fensterbank' && p.art !== 'fensterbrett' && p.art !== 'schlupfbrett'), ESSTISCH = TISCHE.find((p) => p.art === 'esstisch')!;
+// Ohne die Bretter in der Garage, die Fensterbank das Brett unter dem Fenster im Flur und das vor dem Schlupfloch, und ohne den Tisch vom Planeten auf seinem einen Fuß: Die hängen an der Wand, dort springt man hinauf (jagd-arena.test.ts, jagd-fenster.test.ts).
+const TISCHE = HOCHPLATTEN.filter((p) => p.dicke < 1 && p.art !== 'regalbrett' && p.art !== 'rutschbrett' && p.art !== 'fensterbank' && p.art !== 'fensterbrett' && p.art !== 'schlupfbrett' && p.art !== 'planettisch'), ESSTISCH = TISCHE.find((p) => p.art === 'esstisch')!;
 const eins = (art: MoebelArt) => MOEBEL.find((m) => m.art === art)!;
 /** Unter dem Esstisch, zwischen seinen Beinen; oben ist dort neben der Schale Platz. */
 const DARUNTER = { x: ESSTISCH.x + 3, y: 0, z: ESSTISCH.z + 2 }, DARAUF = { ...DARUNTER, y: ESSTISCH.y };

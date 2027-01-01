@@ -91,6 +91,8 @@ function aufFlaeche(id: string): Untergrund {
     case 'wild': return WILDGRUND[WILDTEILE[i]!.art] ?? 'holz';
     // Im großen Terrarium: der Bonsai und das Totholz, der Ameisenhügel, sonst Fels.
     case 'bio': return nr === 'stamm' || nr === 'totholz' ? 'holz' : nr === 'huegel' ? 'erde' : 'stein';
+    // Glas und Riff vom großen Aquarium und das Spacarium; nur der Steg davor ist ein Brett.
+    case 'aquarium': case 'spacarium': return nr === 'steg' ? 'holz' : 'stein';
     default: return MOEBELGRUND[art as Hochplatte['art']] ?? 'holz';
   }
 }
