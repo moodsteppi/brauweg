@@ -13,7 +13,7 @@ export type Ort = readonly [number, number, number];
 const R = HALBMESSER;
 
 /** Von der ersten Erde zur zweiten: schräg nach rechts oben, das passt hochkant aufs Handy, und ein Stück auf das Auge zu, sonst sähe man die Naht nur von der Kante. */
-export const ACHSE: Ort = [0.4717, 0.8199, 0.3237];
+export const ACHSE: Ort = [0.359982, 0.879956, 0.3099845];
 
 /** Wann was geschieht. Jede Grenze steht genau einmal hier. */
 export const PHASE = {
