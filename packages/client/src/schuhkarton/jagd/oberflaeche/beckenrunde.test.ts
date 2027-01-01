@@ -64,6 +64,8 @@ describe('Nur dem Zeichen nach', () => {
   it('am Fisch steht erst, dass man sich festhalten kann, dann, wie man lenkt; wen eine Qualle erwischt, der liest es', () => {
     const s = spiel(KUECHE), { r, f } = s; let seit: Seit | null = null;
     const satz = (): string | undefined => { const sicht = r.sichtFuer(f.sitz); seit = merke(seit, sicht); return lageAus(sicht, seit, { gier: 0, uebersicht: false }).hinweis?.text; };
+    // Am Anfang ist das Alien noch weg, und das steht vor allem anderen da.
+    r.welt.alien.pflicht = null;
     versetze(f, { x: 62.5, y: 0.2, z: 58.6 }); r.schritt(); expect(satz()).toBe('becken.blase');
     for (let i = 0; i < 90; i++) { r.schritt(); satz(); }
     const fisch = fischlage(1, r.welt.zeit); Object.assign(f, { x: fisch.x, y: fisch.y - 0.55, z: fisch.z }); expect(satz()).toBe('becken.fisch');
