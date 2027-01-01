@@ -36,6 +36,8 @@ describe('die Inkursion', () => {
     // Nie mehr als drei grelle Blitze je Sekunde (rund 0,1 `u`).
     const grell = e.filter((x) => x.hell === 1).map((x) => 0.7 - x.alter).sort((a, b) => a - b);
     for (let i = 3; i < grell.length; i++) expect(grell[i]! - grell[i - 3]!).toBeGreaterThan(0.1);
+    // Die Naht klafft erst nach der Berührung.
+    expect([inkursion(0.7).spalt, inkursion(0.7).ring < 1, inkursion(1).spalt > 0.2, inkursion(1).ring > 3]).toEqual([0, true, true, true]);
     // Jeder Treffer liegt auf der Seite, die man sieht.
     expect(e.every((x) => x.ort[2] > 0)).toBe(true);
   });
