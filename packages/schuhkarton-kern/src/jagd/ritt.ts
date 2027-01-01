@@ -16,8 +16,9 @@ import { BECKEN as AQUARIUM } from './aquarium.js';
 import { BAD, BETT, FEST, KARTON, MAUER, MAUSELOECHER, PAPPE, SCHRANK, DINGE, DINGMASS, dingFlaeche, klemme, kreisGegen, liegtUeber, unterkante, INNEN, DURCHGAENGE } from './arena.js';
 import { BADTUER, HEIZTUER } from './badezimmer.js';
 import { BECKEN, PEGEL } from './badmoebel.js';
-import { GLASHAUS } from './biosphaere.js';
+import { GLASDECKE, GLASHAUS } from './biosphaere.js';
 import { LOCH } from './fliegerplatz.js';
+import { MOMOTISCH } from './terrarienraum.js';
 import { AUSSENWAENDE, GARAGE, GARAGENTIEFE, GARAGENTOR, insHaus, type Oeffnung } from './grund.js';
 import type { DingStand, DurchgangSicht, Fliegerstand, Flaeche, Lauffigur, Punkt, Punkt3, Ritt } from './typen.js';
 import { RITT, ROHRWERTE } from './werte.js';
@@ -53,7 +54,7 @@ const HAUS: readonly Flaeche[] = [
   ...FLUEGELTUEREN.map((t, i) => (t.achse === 'x' ? zwischen(`ritt-schwelle-${i}`, t.bei, t.bei + TUERTIEF, t.von, t.bis, 0, RITT.schwelle) : zwischen(`ritt-schwelle-${i}`, t.von, t.bis, t.bei, t.bei + TUERTIEF, 0, RITT.schwelle))),
   // Alles, wo nur ein Mensch hineinpasst.
   ...MAUSELOECHER.map((m, i) => { const a = MAUER[m.achse] - MAUER.dicke / 2, b = a + MAUER.dicke; return m.achse === 'x' ? zwischen(`ritt-maus-${i}`, a, b, m.von, m.bis, 0, MAUER.hoehe) : zwischen(`ritt-maus-${i}`, m.von, m.bis, a, b, 0, MAUER.hoehe); }),
-  klotz('ritt-schrank', SCHRANK, SCHRANK.hoehe), klotz('ritt-bett', { ...BETT, x0: INNEN.x0 }, BETT.oben), klotz('ritt-terrarium', GLASHAUS, GLASHAUS.hoehe), klotz('ritt-aquarium', AQUARIUM, AQUARIUM.hoehe), klotz('ritt-karton', KARTON, GLATT, PAPPE.dicke),
+  klotz('ritt-schrank', SCHRANK, SCHRANK.hoehe), klotz('ritt-bett', { ...BETT, x0: INNEN.x0 }, BETT.oben), zwischen('ritt-terrarium', GLASHAUS.x0, GLASHAUS.x1, GLASHAUS.z0, GLASHAUS.z1, MOMOTISCH.hoehe, GLASDECKE), klotz('ritt-aquarium', AQUARIUM, AQUARIUM.hoehe), klotz('ritt-karton', KARTON, GLATT, PAPPE.dicke),
   // Über Wasser läuft sie, wie Spinnen das tun.
   zwischen('ritt-wasser', BECKEN.x0, BECKEN.x1, BECKEN.z0, BECKEN.z1, 0, PEGEL.ruhe),
 ];

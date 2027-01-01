@@ -60,6 +60,7 @@ import { gezeigte, kastenUm, Rahmen, Schilderblick, type Bildkasten, type Leib }
 import { GEISTERRINGE } from './geisterwellen';
 import { Alienkamera, ausDerFerne, hoeheUnter, kurz, Menschkamera, rutschziel, sprungziel, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Figurenlage, type Kameralage, richtungAus } from './kamera';
 import type { Klangmelder, Ohr } from './klang';
+import type { Inkursionsmelder } from './klang/inkursionsklang';
 import { Bildklang, bodenAus } from './klang/bildklang';
 import { Biosphaerenklang } from './klang/biosphaerenklang';
 import { Krachklang } from './klang/krachklang';
@@ -109,6 +110,8 @@ export interface SzeneVorgabe {
   beiAlienschritt?: (ort: Punkt3, staerke: number) => void;
   /** Jeder andere Klang, der am Bild hängt; `klinge` ruft ihn. */
   beiKlang?: Klangmelder;
+  /** Wie weit die Inkursion am kleinen Planeten ist; `inkursion` ruft es. */
+  beiInkursion?: Inkursionsmelder;
   /** Einmal je Bild: Diese Uhrzeit des Servers ist gerade zu sehen. */
   beiBild?: (zeit: number) => void;
   /** Die Kamera des Alien steht vor dem Kaputten (anflug.ts), und dort im Bild ist es (siehe `imBild`); `null`, sobald sie wieder fortfliegt. */
@@ -556,6 +559,8 @@ export class Szene {
 
   /** Lässt im selben Bild etwas klingen. Lässt sich einzeln weiterreichen, etwa an einen Sabotagefilm. */
   readonly klinge: Klangmelder = (...k) => this.v.beiKlang?.(...k);
+  /** Je Bild, solange sie läuft oder zurückgedreht wird, und einmal mit `null`, wenn sie vorbei ist (klang/inkursionsklang.ts). */
+  readonly inkursion: Inkursionsmelder = (...i) => this.v.beiInkursion?.(...i);
 
   private readonly bildklang = new Bildklang(this.klinge);
   private readonly laub: Laubregung;
@@ -808,7 +813,7 @@ export class Szene {
     if (ich === null || !eigen || !m || neu.uhr.phase === 'ende' || m.zustand === 'zappelt' || (m.zustand === 'geworfen' && !(startet && zeit >= start))) return null;
     // Steht der Eimer wieder, war nichts: Jemand hat ihn vorher weggeholt.
     if (this.gekippt === ich && bis.eimer.lage !== 'steht' && zeit >= bis.eimer.seit! && zeit < bis.eimer.seit! + FARBENDE) return { nr: FARBFILM, t: zeit - bis.eimer.seit! };
-    const k = bis.kreatur, los = this.befreit === ich && k && (k.lage === 'raus' || k.lage === 'frei') ? k.seit - (k.lage === 'frei' ? KREATUR.raus : 0) : null;
+    const k = bis.kreatur, los = this.befreit === ich && k && (k.lage === 'raus' || k.lage === 'wartet' || k.lage === 'frei') ? k.seit - (k.lage === 'raus' ? 0 : KREATUR.raus) - (k.lage === 'frei' ? KREATUR.wartet : 0) : null;
     // Zwei zugleich gibt es nicht, aber nacheinander: Es zählt, was zuletzt begann.
     if (los !== null && zeit >= los && (!s || s.seit < los)) return { nr: KREATURFILM, t: zeit - los };
     return s && zeit >= s.seit ? { nr: startet ? STARTFILM : s.nr, t: zeit - s.seit } : null;

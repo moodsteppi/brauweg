@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** Die kleine Welt im Terrarium als Modell: Sie liegt, wo die Regeln sie haben, und sie kostet wenig. */
-import { FELS, GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { FELS, GLASDECKE, GLASHAUS, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import type { InstancedMesh, Mesh, ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
@@ -22,8 +22,8 @@ describe('Was sich im Terrarium bewegt', () => {
     // Gezeichnet ist es im eigenen Maß; wo es im Zimmer steht, weiß die Gruppe.
     luft!.updateWorldMatrix(true, false);
     const k = luft!.geometry.boundingBox!.clone().applyMatrix4(luft!.matrixWorld);
-    expect(k.min.x).toBeGreaterThan(GLASHAUS.x0 - 0.6); expect(k.max.x).toBeLessThan(GLASHAUS.x1 + 0.6); expect(k.min.z).toBeGreaterThan(GLASHAUS.z0 - 0.6); expect(k.max.z).toBeLessThan(GLASHAUS.z1 + 0.6); expect(k.max.y).toBeLessThan(GLASHAUS.hoehe + 0.6);
-    expect(FELS.dach).toBeLessThan(k.max.y);
+    expect(k.min.x).toBeGreaterThan(GLASHAUS.x0 - 0.6); expect(k.max.x).toBeLessThan(GLASHAUS.x1 + 0.6); expect(k.min.z).toBeGreaterThan(GLASHAUS.z0 - 0.6); expect(k.max.z).toBeLessThan(GLASHAUS.z1 + 0.6); expect(k.max.y).toBeLessThan(GLASDECKE + 0.6);
+    expect(VERSATZ.y + FELS.dach).toBeLessThan(k.max.y);
   });
   it('lässt sich aus der Ferne weg und kommt mit der Klappe zurecht', () => {
     const { leben, netze: alle } = netze('hoch');

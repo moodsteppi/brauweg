@@ -58,7 +58,8 @@ export interface Wurmbild {
 // ---------------------------------------------------------------- Wo die Kapsel ist
 
 /** Dorthin geht es hinunter, schräg von der Kamera weg. */
-const HIN = { y: -0.55, z: -0.835 } as const, KIPPT = Math.atan2(-HIN.z, -HIN.y);
+export const WURMHIN = { y: -0.55, z: -0.835 } as const;
+const HIN = WURMHIN, KIPPT = Math.atan2(-HIN.z, -HIN.y);
 /** Der Schild zeigt nach unten; um `kipp` schaut er in Flugrichtung, und um ihre eigene Achse dreht sie sich um `dreh`. Ausgegeben in den Winkeln, die auch die Figur versteht. */
 export function gekippt(kipp: number, dreh: number): { gier: number; neigt: number; rollt: number } {
   const s = Math.sin(kipp), c = Math.cos(kipp), S = Math.sin(dreh), C = Math.cos(dreh);

@@ -47,7 +47,7 @@ const flecken = (k: Bastler, liste: readonly (readonly [x: number, y: number, z:
 
 /** Der Koffer: kantig, gemütlich, mit Sechsecken wie Aufklebern und einem Henkel auf dem Rücken. */
 const KOFFER: Bau = {
-  takt: 1.5, weite: 0.22, griff: [0, 0.66, 0.1],
+  takt: 1.5, weite: 0.22, griff: [0, 0.56, 0.08], gross: 0.84,
   glieder: [
     { an: 0, bau(k, fein) {
       const a = papp('#6fd6b8', 1.5), n = fein ? 16 : 10, tuch = papp('#a05fb8', 1, GLIMMT);
@@ -87,7 +87,7 @@ const SEGLER: Bau = {
 };
 /** Der Wels: dick, dunkel, mit Barteln und Reihen von Lichtern wie ein Nachtbus. Auf dem Rücken hat er eine Reihe weicher Höcker. */
 const WELS: Bau = {
-  takt: 1.15, weite: 0.26, griff: [0, 0.44, 0.08], gross: 0.78,
+  takt: 1.15, weite: 0.26, griff: [0, 0.44, 0.08], gross: 0.74,
   glieder: [
     { an: 0, bau(k, fein) {
       const n = fein ? 15 : 9, a = papp('#2f9aa0', 1.6);
@@ -97,7 +97,7 @@ const WELS: Bau = {
       for (let i = 0; i < 8; i++) { const p = (t: number): P3 => { const w = (t - 0.5) * 2.3; return [Math.sin(w) * 0.475, -0.04 + 0.1 * Math.abs(t - 0.5) * 2, 0.52 + Math.cos(w) * 0.475]; }; k.linie(p(i / 8), p((i + 1) / 8), 2.6, '#173f4a'); }
       for (const s of [1, -1] as const) {
         auge(k, s * 0.335, 0.24, 0.72, 0.12, s * 0.75, '#9dff8a', 0.5, '#236d76');
-        for (const [i, [u, v, l]] of ([[0.34, -0.06, 0.45], [0.24, -0.2, 0.36]] as const).entries()) k.schlauch([[s * u, v, 0.86], [s * (u + l * 0.45), v + 0.06 - i * 0.1, 1.05], [s * (u + l * 0.85), v - 0.06 - i * 0.12, 0.95 - i * 0.1]], (t) => 0.032 * (1 - t) + 0.008, 5, papp('#ffb36b', 1.1, GLIMMT));
+        for (const [i, [u, v, l]] of ([[0.34, -0.06, 0.34], [0.24, -0.2, 0.3]] as const).entries()) k.schlauch([[s * u, v, 0.86], [s * (u + l * 0.45), v + 0.06 - i * 0.1, 1.05], [s * (u + l * 0.85), v - 0.06 - i * 0.12, 0.95 - i * 0.1]], (t) => 0.032 * (1 - t) + 0.008, 5, papp('#ffb36b', 1.1, GLIMMT));
       }
       flecken(k, [[0.49, 0.02, 0.28, R, 0, 0.055], [0.465, 0.03, 0.06, R + 0.15, 0, 0.055], [0.43, 0.035, -0.15, R + 0.25, 0, 0.05], [0.365, 0.035, -0.36, R + 0.4, 0, 0.045]], 9, { farbe: '#fff2a0', linie: 1.1, licht: [0.9, 1] });
       for (const [z, y, r] of [[0.42, 0.34, 0.13], [0.18, 0.39, 0.16], [-0.1, 0.37, 0.14], [-0.34, 0.31, 0.11]] as const) k.bei(lage(0, y, z), () => k.kugel(r, fein ? 9 : 6, papp('#ffb36b', 1.2, GLIMMT), r * 1.25));

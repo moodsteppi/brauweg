@@ -138,6 +138,7 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach zw
     // Mit dem Bad dazu sind es nach 75 Sekunden 0,68 bis 0,85, nach 90 dann 0,84 bis 0,89.
     // Mit dem Wildgarten, in dem es davon 5 bis 31 Sekunden ist: nach 90 Sekunden 0,65 bis 0,89, nach 105 dann 0,80 bis 0,90.
     // Seit die Garage auf der anderen Seite des Hauses liegt und an ihrer alten Stelle die Terrarien sind: nach 105 Sekunden 0,62 bis 0,91, nach 150 dann 0,80 bis 0,95.
+    // Mit den Tischen bei den Terrarien und der Hand im Aquarium: nach 150 Sekunden 0,73 bis 0,94 über zehn Startwerte, im Mittel 0,87 statt 0,90.
     for (let da = 0; da < 150;) {
       // Es geht nur ums Suchen: Kaputt ist hier nie etwas.
       r.welt.pannen = [];
@@ -151,7 +152,7 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach zw
       const { alien: { hand }, pannen } = r.welt;
       for (const p of punkte) if (weit(p, hand) < lichtWeite(pannen) && freieSicht(p, hand)) war.add(p);
     }
-    assert.ok(war.size > punkte.length * 0.75, `Startwert ${s}: nur ${war.size} von ${punkte.length}`);
+    assert.ok(war.size > punkte.length * 0.7, `Startwert ${s}: nur ${war.size} von ${punkte.length}`);
     assert.ok(nachgesehen >= 1, `Startwert ${s}: sieht nirgends nach`);
     geschaut += nachgesehen;
   }

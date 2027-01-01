@@ -96,9 +96,8 @@ export interface StreichStand { nr: number; stufe: StreichStufe; seit: number; m
 export interface TerrariumStand extends Riegelstand { male: number; wieder: number; offen: boolean }
 /**
  * `drin`: im Terrarium. `raus`: Der Deckel ist eben auf, sie klettert leise hinaus. `frei`: Sie läuft durchs Haus, und das Alien hört nur noch sie, bis es sie fängt.
- * `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
+ * `wartet`: Sie sitzt vor der Klappe auf dem Tisch, still und für keine Hand zu fassen; aufsteigen kann man schon. `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
  */
-/** `wartet`: Eben befreit, sitzt sie noch einen Augenblick oben auf dem Tisch vor der Klappe und lässt jemanden aufsteigen. Packen kann sie dort niemand. */
 export type KreaturLage = 'drin' | 'raus' | 'wartet' | 'frei' | 'hand' | 'heim';
 /** Halb Spinne, halb Fledermaus (kreatur.ts). `seit`: Beginn der Lage. `von`: Von hier flattert sie los (`raus`, `heim`). `dauer`: So lange ist sie dabei unterwegs. */
 export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean; /** Wer auf ihr sitzt (reiten.ts). Sie ist dabei immer `frei`. */ reiter: MenschId | null; /** `heim`: Sie hat jemanden hinausgebracht und fliegt aus eigener Kraft, nicht in der Blase. */ flattert: boolean }

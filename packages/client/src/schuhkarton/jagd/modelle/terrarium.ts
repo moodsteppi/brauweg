@@ -85,6 +85,8 @@ export interface Terrariumbild {
   kreatur: Pose | null;
   /** 0: keine Blase, 1: ganz um sie herum. */
   blase: number;
+  /** Sie wartet auf dem Tisch, und keine Hand bekommt sie: eine goldene Hülle. `da`: 0 bis 1. `rest`: so viele Sekunden noch. */
+  huelle: { da: number; rest: number } | null;
   /** Wie weit die große Klappe aufgeschwungen ist (Bogenmaß). */
   klappe: number;
 }
@@ -137,6 +139,8 @@ function scheiben(): BufferGeometry {
 
 /** Halbmesser der Blase, in der sie heimschwebt. */
 const BLASE = 0.86;
+/** So viel größer ist die Hülle auf dem Tisch. */
+const HUELLE = 1.25;
 
 export function baueTerrarium({ guete }: Bauart): Terrariummodell {
   const k = new Bastler(), gruppe = new Group(), ecken = guete === 'niedrig' ? 12 : 18;
@@ -170,15 +174,22 @@ export function baueTerrarium({ guete }: Bauart): Terrariummodell {
   glas.name = 'terrariumglas';
   glas.renderOrder = 2;
   const blase = new Mesh(new SphereGeometry(BLASE, 20, 14), new ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { uDa: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec3 vNormale; varying vec3 vBlick; void main() { vec4 ort = modelViewMatrix * vec4(position, 1.0); vNormale = normalMatrix * normal; vBlick = -ort.xyz; gl_Position = projectionMatrix * ort; }`,
+    transparent: true, depthWrite: false, uniforms: { uDa: { value: 0 }, uGold: { value: 0 }, uZeit: { value: 0 } },
+    vertexShader: /* glsl */ `varying vec3 vNormale; varying vec3 vBlick; varying vec3 vOrt; void main() { vOrt = position; vec4 ort = modelViewMatrix * vec4(position, 1.0); vNormale = normalMatrix * normal; vBlick = -ort.xyz; gl_Position = projectionMatrix * ort; }`,
     fragmentShader: /* glsl */ `
-      uniform float uDa; varying vec3 vNormale; varying vec3 vBlick;
+      uniform float uDa; uniform float uGold; uniform float uZeit; varying vec3 vNormale; varying vec3 vBlick; varying vec3 vOrt;
       void main() {
         vec3 n = normalize(vNormale); float rand = 1.0 - abs(dot(n, normalize(vBlick)));
         float tinte = smoothstep(0.86, 0.92, rand), glanz = step(0.93, dot(n, normalize(vec3(-0.45, 0.6, 0.66))));
         vec3 farbe = mix(mix(vec3(0.45, 0.98, 0.82), vec3(1.0), glanz), vec3(0.05, 0.3, 0.27), tinte);
-        gl_FragColor = vec4(farbe, uDa * max(max(0.1 + 0.55 * rand * rand, glanz * 0.85), tinte * 0.9));
+        float deckt = max(max(0.1 + 0.55 * rand * rand, glanz * 0.85), tinte * 0.9);
+        if (uGold > 0.5) {
+          // Die Hülle, in der sie wartet: gold, mit Bändern, die langsam hinaufziehen. So ist sie auch von oben auf den ersten Blick etwas anderes als die Blase, in der sie heimfliegt.
+          float band = smoothstep(0.55, 0.7, sin(vOrt.y * 9.0 - uZeit * 2.6 + sin(atan(vOrt.z, vOrt.x) * 3.0) * 0.5)), ring = smoothstep(0.62, 0.7, rand) * (1.0 - smoothstep(0.78, 0.84, rand));
+          farbe = mix(mix(vec3(1.0, 0.68, 0.08), vec3(1.0, 0.93, 0.55), max(glanz, max(band * 0.7, ring * 0.6))), vec3(0.45, 0.22, 0.02), tinte);
+          deckt = max(max(deckt, 0.26 + 0.45 * rand * rand), max(band * 0.55, ring * 0.9));
+        }
+        gl_FragColor = vec4(farbe, uDa * deckt);
         #include <colorspace_fragment>
       }`,
   }));
@@ -202,12 +213,16 @@ export function baueTerrarium({ guete }: Bauart): Terrariummodell {
       wesen.stelle(b.kreatur, dt, sofort);
       for (const g of [deckel, riegel, schale, klappe]) g.matrixWorldNeedsUpdate = true;
       (glas.material as ShaderMaterial).uniforms.uLoch!.value = b.loch ? 1 : 0;
-      blase.visible = b.blase > 0.01 && b.kreatur !== null;
+      const gold = b.huelle, stark = gold ? gold.da : b.blase;
+      blase.visible = stark > 0.01 && b.kreatur !== null;
       if (!blase.visible) return;
-      (blase.material as ShaderMaterial).uniforms.uDa!.value = Math.min(1, b.blase);
+      const u = (blase.material as ShaderMaterial).uniforms;
+      // In der letzten Sekunde flackert sie: Gleich ist es vorbei.
+      u.uDa!.value = Math.min(1, stark) * (gold && gold.rest < 1.2 ? 0.55 + 0.45 * Math.sign(Math.sin(gold.rest * 22)) : 1);
+      u.uGold!.value = gold ? 1 : 0; u.uZeit!.value = umwelt.zeit;
       mitte.set(b.kreatur!.x, b.kreatur!.y + 0.42, b.kreatur!.z);
       blase.position.copy(mitte);
-      blase.scale.setScalar(0.4 + 0.6 * b.blase);
+      blase.scale.setScalar((0.4 + 0.6 * stark) * (gold ? HUELLE : 1));
     },
     entsorgen() {
       fertig.entsorgen();

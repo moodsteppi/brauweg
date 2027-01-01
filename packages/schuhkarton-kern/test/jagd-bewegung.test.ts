@@ -9,6 +9,7 @@ import { TERRARIENTUER } from '../src/jagd/terrarienraum.js';
 import { ROHREBENE, imRohr } from '../src/jagd/rohre.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
+import { FUTTERTISCH } from '../src/jagd/terrarienraum.js';
 import { imStadt, stadtDavor } from '../src/jagd/stadt.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, fehlerhaft, klotz, runde, spiele } from './jagd-hilfe.js';
@@ -94,6 +95,8 @@ test('Hochziehen dauert 0,35 s und geht ohne Sprung nicht', () => {
 test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige ist zu erklimmen, Schrank, Kühlschrank, Regal und Lampe nicht', () => {
   const beine = DINGE.map((d) => ({ ...dingFlaeche(d.nr, d), art: d.art, teile: dingBeine(d.nr, d) })).filter((d) => d.teile.length > 0);
   for (const m of [...MOEBEL.map((f) => ({ ...f, teile: [] })), ...beine]) {
+    // Über den hinteren Beinen vom Futtertisch steht das Glas mit dem Weltall: Dort ist oben kein Platz.
+    if (m.art === 'saeule' && m.z === FUTTERTISCH.z1) continue;
     // Was auf dem Tisch steht, von dort aus. Um das Bett hängt die Decke bis auf den Boden, an ihr geht es hinauf.
     const unten = Math.max(0, unterkante(m) > 2 && m.art !== 'riesenbett' ? unterkante(m) : 0);
     let oben = false;
