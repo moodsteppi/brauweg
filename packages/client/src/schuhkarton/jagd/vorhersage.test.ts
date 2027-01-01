@@ -240,16 +240,16 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   it('läuft ohne Knopf ins Steigrohr und kommt oben auf dem Brett heraus', () => {
-    const f = pruefe('Steigrohr', { start: { x: STEIGROHR.unten.x, y: 0, z: STEIGROHR.unten.z - 1.5 }, sekunden: 9, eingabe: (_t, ort) => ({ z: ort.y > 1 ? 0 : 1 }) });
+    const f = pruefe('Steigrohr', { start: { x: STEIGROHR.unten.x - 1.5, y: 0, z: STEIGROHR.unten.z }, sekunden: 9, eingabe: (_t, ort) => ({ x: ort.y > 1 ? 0 : 1 }) });
     for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(STEIGROHR.oben.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(STEIGROHR.oben.y, 1); }
     expect(f.groesster).toBeLessThan(1);
   });
 
   it('steigt im Rohr am Abzweig hinauf zum Farbeimer, stößt sich oben an ihm und läuft um ihn herum', () => {
     const f = pruefe('Farbrohr', { start: { ...EIMERROHR.innen }, sekunden: 11, eingabe: (t, ort) => {
-      if (ort.y < EIMERBRETT.y - 0.05) return { z: t < 1 ? -1 : 0 };
+      if (ort.y < EIMERBRETT.y - 0.05) return { x: t < 1 ? -1 : 0 };
       // Erst geradewegs gegen den Eimer, dann an der Wand entlang dahinter.
-      const ziel = t < 6 ? EIMER : ort.x < EIMER.x - 1 && ort.z > 48.2 ? { x: ort.x, z: 48 } : { x: EIMER.x, z: 48 }, weit = Math.hypot(ziel.x - ort.x, ziel.z - ort.z);
+      const ziel = t < 6 ? EIMER : ort.z > EIMER.z + 1 && ort.x > 70.2 ? { x: 70, z: ort.z } : { x: 70, z: EIMER.z }, weit = Math.hypot(ziel.x - ort.x, ziel.z - ort.z);
       return weit < 0.3 ? {} : { x: (ziel.x - ort.x) / weit, z: (ziel.z - ort.z) / weit };
     } });
     for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(EIMERBRETT.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(EIMERBRETT.y, 1); expect(Math.min(...verlauf.filter((v) => v.y > EIMERBRETT.y - 0.05).map((v) => Math.hypot(v.x - EIMER.x, v.z - EIMER.z)))).toBeGreaterThan(EIMER.rand); }
