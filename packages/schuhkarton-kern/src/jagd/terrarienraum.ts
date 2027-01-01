@@ -26,7 +26,7 @@ export const TERRARIENTUER = { achse: 'z', bei: 46, seite: 1, von: 54.4, bis: 60
 /** Die Becken mit je einer eigenen kleinen Welt, das niedrigste zuerst. */
 export type Welt = 'duenen' | 'kristalle' | 'pilzwald';
 export const WELTBECKEN: readonly { welt: Welt; x0: number; x1: number; z0: number; z1: number; hoehe: number }[] = [
-  { welt: 'duenen', x0: 61.6, x1: 64, z0: 50.4, z1: 54.4, hoehe: 1.5 }, { welt: 'kristalle', x0: 61.6, x1: 64, z0: 54.4, z1: 58.4, hoehe: 2.9 }, { welt: 'pilzwald', x0: 61.6, x1: 64, z0: 58.4, z1: 64, hoehe: 4.2 },
+  { welt: 'duenen', x0: 61.6, x1: 64, z0: 50.4, z1: 54.4, hoehe: 1.5 }, { welt: 'kristalle', x0: 61.6, x1: 64, z0: 54.4, z1: 56, hoehe: 2.9 }, { welt: 'pilzwald', x0: 61.6, x1: 64, z0: 56, z1: 57.5, hoehe: 4.2 },
 ];
 export const AQUARIUM = { x0: 51.4, x1: 61.6, z0: 60.7, z1: 64, hoehe: 5.2 } as const;
 /** Eine Glaskugel auf einem Sockel, darin schweben Quallen. */

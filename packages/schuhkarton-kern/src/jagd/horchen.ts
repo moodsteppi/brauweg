@@ -18,7 +18,7 @@ import { istWeg } from './sicht.js';
 import { untenDrin } from './tunnel.js';
 import type { Aktion, Kontext, Mensch, MenschId, MenschZustand, RegelteilFabrik, Teilsicht, Welle } from './typen.js';
 import { nurKreatur } from './welt.js';
-import { HORCHEN, MENSCH, ROHRWERTE } from './werte.js';
+import { HORCHEN, MENSCH, ROHRWERTE, TAUCHEN } from './werte.js';
 
 /** So weit ist die Welle zu dieser Zeit. Das Gerät zeichnet sie mit derselben Rechnung. */
 export const wellenweite = (w: Welle, zeit: number): number => Math.max(0, zeit - w.seit) * HORCHEN.tempo;
@@ -28,7 +28,9 @@ export const wellenankunft = (w: Welle, p: { x: number; z: number }): number => 
 /** Sitzt er gerade an einer Aufgabe? Nur die Hände ruhen lassen genügt nicht, er muss abbrechen oder weggehen. */
 export const amWerk = (zustand: MenschZustand): boolean => zustand === 'knackt';
 /** Bewegt er sich, arbeitet er, oder klingt noch etwas nach? */
-export const istLaut = (f: Mensch, zeit: number): boolean => (f.tempo > MENSCH.leise && !f.schwimmt) || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || f.tanzt !== null || zeit < f.lautBis;
+/** Im Aquarium verrät einen nur, wer rasch schwimmt oder sich ziehen lässt. */
+const lautImWasser = (f: Mensch): boolean => f.taucht!.fisch !== null || Math.hypot(f.tempo, f.vy) > TAUCHEN.leise;
+export const istLaut = (f: Mensch, zeit: number): boolean => f.taucht ? lautImWasser(f) || amWerk(f.zustand) || zeit < f.lautBis : (f.tempo > MENSCH.leise && !f.schwimmt) || !f.amBoden || f.hochzug !== null || amWerk(f.zustand) || f.tanzt !== null || zeit < f.lautBis;
 /** Im Blech ist auch der leiseste Schritt zu hören. */
 export const droehnt = (f: Pick<Mensch, 'tempo' | 'lautBis' | 'tanzt'>, zeit: number): boolean => f.tempo > ROHRWERTE.steht || f.tanzt !== null || zeit < f.lautBis;
 /** Findet die Welle ihn? */
