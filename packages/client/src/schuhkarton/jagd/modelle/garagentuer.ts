@@ -45,7 +45,7 @@ export class Garagentuer {
       const { k: b } = a, seiten = (u: number, o: number): void => { for (const s of [-1, 1]) b.bei(lage(s * (HALB + pfosten / 2), u, 0.12), () => b.brett(pfosten, o - u, 0.24, STAHL)); };
       const steht = lage(X, 0, z, dreh);
       b.bei(a === h.kueche ? steht.premultiply(AUS_DEM_PLAN) : steht, () => {
-        b.an(a.fest, () => { seiten(0, SCHNITT); b.bei(lage(0, auf, 0.03), () => warnstreifen(b, 2 * HALB, SCHNITT)); });
+        b.an(a.fest, () => { seiten(0, SCHNITT - 0.01); b.bei(lage(0, auf, 0.03), () => warnstreifen(b, 2 * HALB, SCHNITT)); });
         if (auf) b.an(a.krone, () => seiten(SCHNITT, auf + SCHNITT));
         b.an(a.wand, () => {
           seiten(SCHNITT, auf + TUEROBEN - 0.2);

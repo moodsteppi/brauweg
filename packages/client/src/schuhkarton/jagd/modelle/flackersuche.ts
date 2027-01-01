@@ -7,7 +7,8 @@
 import { InstancedBufferGeometry, InstancedMesh, SkinnedMesh, Vector3, type Material, type Mesh, type Object3D } from 'three';
 
 import { INNEN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAND, GARAGE, inVerbindung } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTOR, inVerbindung } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { bodenhoehe } from '../ebene';
 import { gezeichneteEcken } from '../../modelle/stil-haus';
@@ -169,7 +170,10 @@ export function imFreien({ x, y, z }: Vector3): boolean {
   if (y < boden + 0.05 || y > 40) return false;
   if (y > MAUER.hoehe + 0.5) return true;
   if (inVerbindung({ x, z })) return true;
-  if (x > GARAGE.x0 - a && x < GARAGE.x1 + a && z > INNEN.z1 && z < GARAGE.z1 + a) return x > GARAGE.x0 && x < GARAGE.x1 && z > GARAGE.z0 && z < GARAGE.z1;
+  // Was ans Haus angebaut ist, mit seinen Mauern ringsum; nur in der Tür dazwischen kann auch jemand stehen.
+  if (x > INNEN.x1 && x < GARAGE.x1 + a && z > GARAGE.z0 - a && z < GARAGE.z1 + a) return (x > GARAGE.x0 && x < GARAGE.x1 && z > GARAGE.z0 && z < GARAGE.z1) || (x <= GARAGE.x0 && z > GARAGENTOR.von && z < GARAGENTOR.bis);
+  const T = TERRARIENRAUM;
+  if (z > INNEN.z1 && x > T.x0 - a && x < T.x1 + a && z < T.z1 + a) return (x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1) || (z <= T.z0 && x > TERRARIENTUER.von && x < TERRARIENTUER.bis);
   if (x < INNEN.x0 - a || x > INNEN.x1 + a || z < INNEN.z0 - a || z > INNEN.z1 + a) return true;
   const tuer = (achse: 'x' | 'z', l: number): boolean => TUEREN.some((t) => t.achse === achse && l > t.von && l < t.bis);
   return x > INNEN.x0 && x < INNEN.x1 && z > INNEN.z0 && z < INNEN.z1 && (Math.abs(x - MAUER.x) > d || tuer('x', z)) && (Math.abs(z - MAUER.z) > d || tuer('z', x));

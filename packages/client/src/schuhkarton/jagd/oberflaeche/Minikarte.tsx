@@ -13,12 +13,13 @@ import { KESSEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { BETT, BETTSTUECKE } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { FELS, GLASHAUS, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { ANLAUF, AUTOTOR, FAHRBREIT, FAHRLINIE, KIESELREIHEN, PFUETZE, SCHANZE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
-import { AUSSENWAND, BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GRUND, HINDERNISSE, tormitte, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, BAECHE, GARAGE, GARAGENTOR, GARAGENTREPPE, GARTENTORE, GRUND, HINDERNISSE, tormitte, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr, ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { ebeneX } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
+import { AQUARIUM, QUALLENKUGEL, TERRARIENRAUM, TERRARIENTUER, WELTBECKEN, type Welt } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { NETZ } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { imWildgarten } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
@@ -110,7 +111,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
 const BODEN = [['#ecd3ad', 0, 1], ['#f0ece0', 1, 1], ['#b9d3d6', 0, 0], ['#e2dccb', 1, 0]] as const;
 const Kasten = ({ r }: { r: Rechteck }): ReactNode => <rect x={r.x - r.b / 2} y={r.z - r.t / 2} width={r.b} height={r.t} />;
 /** Nur was groß genug ist, um sich daran zurechtzufinden. */
-const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11 && m.art !== 'terrarium'), ...HOCHPLATTEN.filter((p) => p.dicke < 1)];
+const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11 && m.art !== 'terrarium' && m.art !== 'becken' && m.art !== 'aquarium'), ...HOCHPLATTEN.filter((p) => p.dicke < 1)];
 
 /** Der Kleiderschrank ist innen ein Labyrinth: Seine Wände sind auf der Karte so dick, dass man die Gänge auch auf der kleinen erkennt. */
 const SCHRANKPLAN = MOEBEL.filter((m) => imSchrank(m)).map((m) => ({ ...m, b: Math.max(m.b, 0.45), t: Math.max(m.t, 0.45) }));
@@ -136,7 +137,7 @@ const Terrariumplan = (): ReactNode => {
 
 /** Dem Bad fehlt vorn rechts eine Ecke: Dort stehen der Heizraum und der Spinnentunnel. */
 const BADFORM = `M${BAD.x0} ${BAD.z0}H${VERBINDUNG.x0}V${VERBINDUNG.z1 + AUSSENWAND}H${BAD.x1}V${BAD.z1}H${BAD.x0}Z`;
-/** Zwischen Bad und Garage: der Heizraum mit dem Kessel, und hinter dem Tunnel die Gasse mit den Rohren, in die niemand kommt (modelle/heizraum.ts). */
+/** Zwischen Bad und Terrarienraum: der Heizraum mit dem Kessel, und hinter dem Tunnel die Gasse mit den Rohren, in die niemand kommt (modelle/heizraum.ts). */
 const Heizplan = (): ReactNode => {
   const h = HEIZRAUM, g = ROHRGASSE;
   return (
@@ -150,6 +151,24 @@ const Heizplan = (): ReactNode => {
     </g>
   );
 };
+/** Was in den drei Becken wächst, von oben nur als Farbe: Sand, Kristalle, Pilze. */
+const WELTFARBE: Record<Welt, string> = { duenen: '#ecc98a', kristalle: '#b8a4e6', pilzwald: '#e0a0a8' };
+/** Hinter der Küche, durch eine breite Tür, die immer offen steht: das Aquarium, die drei Becken daneben und die Kugel mit den Quallen. */
+const Terrarienplan = (): ReactNode => {
+  const r = TERRARIENRAUM, a = AQUARIUM, t = TERRARIENTUER;
+  return (
+    <g data-terrarienraum stroke={FARBE.tinte} strokeWidth="0.35">
+      <rect x={r.x0} y={r.z0} width={r.x1 - r.x0} height={r.z1 - r.z0} fill="#d6e4cf" strokeWidth="1.4" />
+      <rect x={a.x0} y={a.z0} width={a.x1 - a.x0} height={a.z1 - a.z0} fill="#5fb4d6" />
+      {WELTBECKEN.map((b) => <rect key={b.welt} x={b.x0} y={b.z0} width={b.x1 - b.x0} height={b.z1 - b.z0} fill={WELTFARBE[b.welt]} />)}
+      <circle cx={QUALLENKUGEL.x} cy={QUALLENKUGEL.z} r={QUALLENKUGEL.r} fill="#a9e2e6" />
+      <rect x={t.von} y={t.bei - 0.9} width={t.bis - t.von} height={r.z0 - t.bei + 1.8} fill="#d6e4cf" stroke="none" />
+      <path d={`M${t.von} ${t.bei - 0.7}V${r.z0 + 0.7}M${t.bis} ${t.bei - 0.7}V${r.z0 + 0.7}`} strokeWidth="0.9" />
+    </g>
+  );
+};
+/** Die Treppe des Alien hinter seiner Tür, damit man auch auf der Karte sieht, wo es herunterkommt. */
+const STUFEN = Array.from({ length: GARAGENTREPPE.stufen + 1 }, (_, i) => `M${GARAGE.x0 + GARAGENTREPPE.podest + i * GARAGENTREPPE.tritt} ${GARAGENTOR.von}V${GARAGENTOR.bis}`).join('');
 const LASERSTRICHE = Array.from({ length: NETZ.ebenen }, (_, nr) => `M${ebeneX(nr)} ${VERBINDUNG.z0 - 0.05}V${VERBINDUNG.z1 + 0.05}`).join('');
 /** Der Spinnentunnel: schmal, rund und lila wie die Kreatur, der er gehört. Er liegt über den Rändern ringsum, dort ist er offen, und mit ihm die Luke in den Heizraum. */
 const Spinnentunnel = (): ReactNode => {
@@ -172,13 +191,13 @@ const Grundriss = memo(function Grundriss(): ReactNode {
     <g>
       {BODEN.map(([farbe, x, z]) => <rect key={farbe} x={x ? MAUER.x : INNEN.x0} y={z ? MAUER.z : INNEN.z0} width={INNEN.x1 / 2} height={INNEN.z1 / 2} fill={farbe} />)}
       <rect x={GARAGE.x0} y={GARAGE.z0} width={GARAGE.x1 - GARAGE.x0} height={GARAGE.z1 - GARAGE.z0} fill="#c9c2d6" stroke={FARBE.tinte} strokeWidth="1.4" data-garage />
+      <path d={STUFEN} stroke={FARBE.tinte} strokeOpacity="0.35" strokeWidth="0.35" />
       <path d={BADFORM} fill="#bfe0dc" stroke={FARBE.tinte} strokeWidth="1.4" data-bad />
       <Heizplan />
       <Spinnentunnel />
       <rect x={WANNE.x0} y={WANNE.z0} width={WANNE.x1 - WANNE.x0} height={WANNE.z1 - WANNE.z0} rx="1.4" fill="#7cc3d6" stroke={FARBE.creme} strokeWidth="0.9" />
       <circle cx={RAUMSCHIFF.x} cy={RAUMSCHIFF.z} r={RAUMSCHIFF.radius} fill="#a9a1c0" stroke={FARBE.tinte} strokeWidth="0.7" />
       <g fill={FARBE.tinte} fillOpacity="0.16">{GROSSES.map((m, i) => <Kasten key={i} r={m} />)}</g>
-      <Terrariumplan />
       <rect x={SCHRANK.x0} y={SCHRANK.z0} width={SCHRANK.x1 - SCHRANK.x0} height={SCHRANK.z1 - SCHRANK.z0} fill="#f6dfb6" />
       <g fill="#8a4b33" data-schrank>{SCHRANKPLAN.map((m) => <Kasten key={m.id} r={m} />)}</g>
       <rect x={BETT.x0} y={BETT.z0} width={BETT.x1 - BETT.x0} height={BETT.z1 - BETT.z0} fill="#f6dfb6" />
@@ -188,8 +207,11 @@ const Grundriss = memo(function Grundriss(): ReactNode {
         {KARTONWAENDE.map((w) => <Kasten key={w.id} r={{ ...w, b: Math.max(w.b, 0.7), t: Math.max(w.t, 0.7) }} />)}
       </g>
       <rect x={INNEN.x0} y={INNEN.z0} width={INNEN.x1} height={INNEN.z1} fill="none" stroke={FARBE.tinte} strokeWidth="1.4" />
+      {/* Nach dem Rand vom Haus: Ihre offene Tür schneidet eine Lücke hinein. */}
+      <Terrarienplan />
+      <Terrariumplan />
       {/* Seine Türen in die Garage und ins Bad: Hier langt nur das Alien hindurch. */}
-      <path d={`M${GARAGENTOR.von} ${(INNEN.z1 + GARAGE.z0) / 2}H${GARAGENTOR.bis}M${BADTUER.von} ${(INNEN.z1 + BAD.z0) / 2}H${BADTUER.bis}M${HEIZTUER.von} ${(INNEN.z1 + BAD.z0) / 2}H${HEIZTUER.bis}`} stroke="#6f9c8c" strokeWidth="1.2" />
+      <path d={`M${(INNEN.x1 + GARAGE.x0) / 2} ${GARAGENTOR.von}V${GARAGENTOR.bis}M${BADTUER.von} ${(INNEN.z1 + BAD.z0) / 2}H${BADTUER.bis}M${HEIZTUER.von} ${(INNEN.z1 + BAD.z0) / 2}H${HEIZTUER.bis}`} stroke="#6f9c8c" strokeWidth="1.2" />
     </g>
   );
 });
@@ -220,7 +242,7 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
       <g fill="#4f8a45" stroke={FARBE.tinte} strokeWidth="0.6" data-baum>{HINDERNISSE.filter((h) => h.art === 'baum').map((h) => <circle key={h.id} cx={h.x} cy={h.z} r={1.9} />)}</g>
       <g fill="#c08a4c">{HINDERNISSE.filter((h) => h.art === 'kasten' || h.art === 'holzstoss').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.4), t: Math.max(h.t, 1.4) }} />)}</g>
       <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
-      {[GARAGE, BAD, { x0: BAD.x1, x1: GARAGE.x0, z0: BAD.z0, z1: BAD.z1 }].map((r) => <rect key={r.x0} x={r.x0 - 0.6} y={r.z0 - 0.6} width={r.x1 - r.x0 + 1.2} height={r.z1 - r.z0 + 1.2} fill={FARBE.tinte} />)}
+      {[GARAGE, BAD, { x0: BAD.x1, x1: TERRARIENRAUM.x0, z0: BAD.z0, z1: BAD.z1 }, TERRARIENRAUM].map((r) => <rect key={r.x0} x={r.x0 - 0.6} y={r.z0 - 0.6} width={r.x1 - r.x0 + 1.2} height={r.z1 - r.z0 + 1.2} fill={FARBE.tinte} />)}
     </g>
   );
 });
@@ -283,6 +305,13 @@ const Tier = ({ x, z, s, stand }: NonNullable<Kartenlage['kreatur']> & { s: numb
     <g transform={`translate(0 0.3) scale(${stand === 'frei' ? 0.23 : stand === 'traegt' ? 0.33 : 0.17})`} stroke={stand === 'frei' || stand === 'traegt' ? FARBE.creme : FARBE.tinte} strokeWidth="4" paintOrder="stroke"><KreaturG /></g>
   </g>
 );
+/** Der Terrarienraum: die Glaskugel mit einer Qualle darin. */
+const Qualle = ({ s }: { s: number }): ReactNode => (
+  <g transform={`scale(${s})`} data-qualle strokeLinecap="round" strokeLinejoin="round">
+    <circle r="3.5" fill={FARBE.creme} /><circle r="3" fill="#2f6f86" stroke={FARBE.tinte} strokeWidth="0.5" />
+    <path d="M-1.1 0.1Q-1.2 1 -0.9 1.9M0 0.2Q0.2 1.1 0 2.2M1.1 0.1Q1.3 1 1 1.8" fill="none" stroke="#ffb3d9" strokeWidth="0.55" /><path d="M-1.8 0.2A1.8 1.9 0 0 1 1.8 0.2Q0.9 -0.3 0 0.2Q-0.9 -0.3 -1.8 0.2Z" fill="#ffd1ea" />
+  </g>
+);
 const TUERFARBE = { offen: '#6fae4e', bereit: '#6fae4e', zu: '#b58449', frage: FARBE.senf } as const;
 /** In der Farbe des Ausgangs, die Gartentore grün. Wo nichts mehr fehlt, leuchtet es hell auf. `frage` steht nur auf der Karte im Eingang: Welche in einer Runde gehen, weiß dort niemand. */
 const Tuer = ({ x, z, s, stand, farbe = null }: Punkt & { s: number; farbe?: Ausgangfarbe | null; stand: Kartenlage['ausgaenge'][number]['stand'] | 'frage' }): ReactNode => (
@@ -314,7 +343,7 @@ export const ZEICHEN: Record<Eintrag, ReactNode> = {
   wege: <><path d="M-4.8 0H4.8" stroke={ROHRFARBE} strokeWidth="1.6" strokeDasharray="1.6 0.9" /><circle r="2.7" fill={FARBE.tinte} stroke={NETZFARBEN[0]} strokeWidth="1.5" /></>,
 };
 /** Wie die Zimmer heißen und wo dafür Platz ist, ohne dass ein Zeichen darauf liegt. */
-const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6], ['garage', 52.6, 49.8], ['bad', 12.6, 52.4], ['wildgarten', 23.4, 72]] as const;
+const ZIMMER = [['schlaf', 19, 19], ['flur', 53, 9], ['wohn', 13, 26.6], ['kueche', 53, 43.6], ['garage', 77.4, 41.6], ['bad', 12.6, 52.4], ['terrarien', 45.4, 57.8], ['wildgarten', 23.4, 72]] as const;
 /** Das Zeichen zu einem Ding auf dem Plan. Die Löcher und Öffnungen selbst zeichnet schon der Plan der Wege. */
 const Dingbild = memo(function Dingbild({ sorte, art, s, gross }: { sorte: Zeichen; art?: string | undefined; s: number; gross: boolean }): ReactNode {
   switch (sorte) {
@@ -324,6 +353,7 @@ const Dingbild = memo(function Dingbild({ sorte, art, s, gross }: { sorte: Zeich
     case 'streich': return art === 'eimer' ? <Eimermarke s={s * 0.9} x={0} z={0} /> : <Streich s={s} x={0} z={0} bereit />;
     case 'dach': return <Dach s={s * 0.9} x={0} z={0} />;
     case 'terrarium': return <Tier s={s * 1.15} x={0} z={0} stand="bereit" />;
+    case 'terrarienraum': return <Qualle s={s} />;
     case 'tor': return art === 'auto' ? <Autotor s={s} x={0} z={0} /> : <Tuer s={s} x={0} z={0} stand="offen" />;
     case 'tunnel': return <circle r="1.5" fill={FARBE.tinte} stroke={FARBE.creme} strokeWidth="0.5" />;
     case 'rohr': return <circle r="1.25" fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth="0.9" />;
@@ -366,7 +396,7 @@ export function Hausplan({ nur, gewaehlt, onWahl, ausschnitt, mass, echt }: { nu
 }
 
 /** Das Haus mit dem Wildgarten, alles bis zu den Toren, oder nur der Wildgarten mit dem Bad. Alle gleich geformt, sonst spränge die Karte in der Höhe. */
-const KARTE_HAUS = '-20.6 -3.4 95.4 91.6', KARTE_WEIT = '-24.4 -21.6 116.8 112.1', KARTE_WILD = '-18.6 36.4 55.6 53.4';
+const KARTE_HAUS = '-18.2 -5.6 107.8 98', KARTE_WEIT = '-25.4 -20 121 110', KARTE_WILD = '-20.2 36.4 58.8 53.45';
 
 export function Kartenbild({ lage, weg, gross }: { lage: Kartenlage; weg: readonly Punkt[]; gross: boolean }): ReactNode {
   // Auf der großen Karte müssen die Zeichen nicht mehr so viel größer sein als das, was sie zeigen.
