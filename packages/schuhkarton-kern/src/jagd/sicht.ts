@@ -339,9 +339,11 @@ const darfEreignis = ({ ereignis: { art, alien, um }, verborgen }: Gemerkt, roll
 };
 /** Vom anderen Alien, während es selbst repariert: nur, wo es ist. Was es dort tut, stünde sonst im Bild, obwohl es dem Haus den Rücken kehrt. */
 const nurOrt = (a: AlienSicht): AlienSicht => ({ ...a, geste: a.pflicht?.stufe ?? 'ruhig', anlauf: null, greift: false, traegt: null, haelt: null, flitzer: null, waffe: null, kreatur: null, schlag: null, horcht: null });
+/** Wo etwas war, sieht und hört auf den Millimeter niemand: Die vollen Nachkommastellen wären die halbe Nachricht. */
 function ereignisSicht(e: Ereignis): EreignisSicht {
-  const { nr: _nr, ...rest } = e;
-  return { ...rest, um: r3(e.um) } as EreignisSicht;
+  const { nr: _nr, ...rest } = e, aus = { ...rest, um: r3(e.um) } as Record<string, unknown>;
+  for (const a of ['x', 'y', 'z']) if (typeof aus[a] === 'number') aus[a] = r3(aus[a]);
+  return aus as unknown as EreignisSicht;
 }
 
 export interface Sichtangaben {

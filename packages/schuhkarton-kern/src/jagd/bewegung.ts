@@ -202,8 +202,13 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   f.glatt = zaehle(f.glatt, dt);
   if (f.liegt === 0) { f.aufrappeln = null; f.klebt = null; }
   f.zustand = zustandVon(f, lenkung);
+  // Richtung und Tempo gehen in jeder Kurve 20-mal je Sekunde ans Gerät. Gekürzt wird hier und nicht erst in der Sicht, sonst rechnete die Vorhersage mit anderen Zahlen weiter als der Server.
+  f.vx = gekuerzt(f.vx); f.vz = gekuerzt(f.vz); f.winkel = gekuerzt(f.winkel); f.tempo = gekuerzt(f.tempo);
   return { figur: f, vorfaelle };
 }
+
+/** Sechs Nachkommastellen: genauer als jedes Bild, halb so lang in der Nachricht. Das || 0 macht aus -0 eine 0. */
+const gekuerzt = (v: number): number => Math.round(v * 1e6) / 1e6 || 0;
 
 /** Totzone und höchstens Länge 1: Schräg darf nicht schneller sein als geradeaus, langsamer schon. */
 function gelesen(e: Punkt): Punkt {
