@@ -38,21 +38,21 @@ export class Filter {
   private winkel = 0;
   private stand: Filterstand = 'zu';
   private sofort = true;
-  private farbe: number | null = null;
-  private readonly farben: readonly Bone[];
-  private readonly reihe: Schlossreihe;
   private readonly laute: Filterlaut[] = [];
   private readonly algen: Filteralgen;
   private readonly stein: Bone;
+  private farbe: number | null = null;
+  private readonly farben: readonly Bone[];
+  private readonly reihe: Schlossreihe;
   constructor(k: Bastler, private readonly fest: Bone, private readonly rad: Bone, private readonly klappe: Bone, fein: boolean) {
     // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe, so weit vorn, dass auch die Algen sie nicht verdecken.
-    this.farben = HAUSFARBEN.map((farbe, i) => { const g = k.gelenk(`filter-farbe-${i}`); k.an(g, () => k.bei(lage(F.x, F.y, VORN - 0.02, 0, -R), () => k.drehkoerper([[FILTEROEFFNUNG + 0.25, 0], [FILTEROEFFNUNG + 0.31, 0.05], [FILTEROEFFNUNG + 0.37, 0]], fein ? 24 : 15, papp(farbe, 1.1, LEUCHTET), -1))); return g; });
+    this.farben = HAUSFARBEN.map((farbe, i) => { const g = k.gelenk(`filter-farbe-${i}`); k.an(g, () => k.bei(lage(F.x, F.y, VORN - 0.02, 0, -R), () => k.drehkoerper([[FILTEROEFFNUNG + 0.25, 0], [FILTEROEFFNUNG + 0.31, 0.05], [FILTEROEFFNUNG + 0.37, 0]], fein ? 16 : 11, papp(farbe, 1.1, LEUCHTET), -1))); return g; });
     // Die Schilder wie an jedem Ausgang, in der Farbe des Besitzers: rechts das Männchen, links die Tafel mit dem Kiesel. Seitlich und bündig an der Wand: Über dem Kasten verdeckte ein Schild dem Alien den, der darunter taucht.
     for (const [i, farbe] of HAUSFARBEN.entries()) k.an(this.farben[i]!, () => { fluchtmann(k, F.x - 2.35, F.y + 0.1, F.z - 0.08, Math.PI, 1.3, farbe); tafelrahmen(k, F.x + 2.35, F.y + 0.6, F.z - 0.08, Math.PI, farbe); werkzeugtafel(k, 'kiesel', F.x + 2.35, F.y + 0.6, F.z - 0.1, Math.PI); });
     this.reihe = new Schlossreihe(k, 'filter', lage(F.x, F.y - 0.3, VORN - 0.56, Math.PI), RIEGEL, 0.4, 1);
-    const gehaeuse = papp('#4a6a8f', 1.5), hell = papp('#7fa6c4', 1.4), messing = papp('#e0a94a', 1.3), n = fein ? 22 : 14;
+    const gehaeuse = papp('#4a6a8f', 1.5), hell = papp('#7fa6c4', 1.4), messing = papp('#e0a94a', 1.3), n = fein ? 16 : 11;
     this.algen = new Filteralgen(k, (was) => k.gelenk(`aquarium-${was}`), { ...ALGENPLATZ, z: VORN - 0.13 }, fein);
-    this.stein = k.gelenk('aquarium-kiesel'); k.an(this.stein, () => k.stueck(() => kieselstein(k, 0.24, fein ? 11 : 8)));
+    this.stein = k.gelenk('aquarium-kiesel'); k.an(this.stein, () => k.stueck(() => kieselstein(k, 0.24, fein ? 9 : 6)));
     k.an(fest, () => k.stueck(() => {
       // Ein Kasten mit einem runden Loch: vorn eine Platte mit Ausschnitt, ringsum Wände.
       const B = 1.25, H = 1.35, ab = Math.PI, loch = kreis(r + 0.02, n).reverse();
@@ -61,16 +61,16 @@ export class Filter {
       // Der Gang nach draußen: dunkel, mit Ringen, hinten schimmert es hell.
       k.bei(lage(F.x, F.y, VORN, 0, R), () => { k.drehkoerper([[r + 0.02, 0], [r + 0.02, 0.66]], n, papp('#22324a', 0)); k.drehkoerper([[r + 0.04, -0.05], [r + 0.16, -0.06], [r + 0.2, 0], [r + 0.16, 0.04]], n, messing, 0.5); });
       k.bei(lage(F.x, F.y, F.z - 0.07, ab), () => { k.blatt(kreis(r, n), { farbe: '#8fe6d8', muster: 'papier', licht: GLIMMT }); k.blatt(kreis(r * 0.62, n), { farbe: '#e9fff2', licht: LEUCHTET }, [], 0.012); });
-      for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.bei(lage(F.x + x * 1.08, F.y + y * 1.18, VORN - 0.01, 0, -R), () => k.drehkoerper([[0.07, 0], [0.06, 0.05], [0, 0.06]], 7, messing));
+      if (fein) for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) k.bei(lage(F.x + x * 1.08, F.y + y * 1.18, VORN - 0.01, 0, -R), () => k.drehkoerper([[0.07, 0], [0.06, 0.05], [0, 0.06]], 7, messing));
       // Skala, Lämpchen und ein Schlitz, aus dem es sprudelt.
       k.bei(lage(F.x - 0.98, F.y + 0.95, VORN - 0.012, ab), () => { k.blatt(kreis(0.17, 12), { farbe: '#fff3d6', linie: 1.2 }); k.zug([[0, 0], [0.09, 0.08]], '#e0503f', 3, 0.006); });
       for (const [i, f] of ['#8dffb0', '#ffd27a', '#ff8fc8'].entries()) k.bei(lage(F.x + 0.72 + i * 0.17, F.y + 1.12, VORN - 0.02, ab), () => k.kugel(0.05, 6, papp(f, 0.9, LEUCHTET)));
       for (let i = 0; i < 4; i++) k.bei(lage(F.x + 0.98, F.y - 0.7 - i * 0.14, VORN - 0.01, ab), () => k.blatt([[-0.16, -0.035], [0.16, -0.035], [0.16, 0.035], [-0.16, 0.035]], { farbe: '#1e2b40' }));
       // Steigrohr aus dem Kies, und oben ein Auslauf bis unter den Spiegel. Darauf steht der ganze Kasten.
-      const roh = (p: readonly P3[], g: number): void => k.schlauch(p, g, fein ? 9 : 6, hell);
+      const roh = (p: readonly P3[], g: number): void => k.schlauch(p, g, fein ? 7 : 5, hell);
       roh([[F.x - 0.75, kieshoehe(F.x, F.z - 0.4) - 0.05, F.z - 0.36], [F.x - 0.75, 3.2, F.z - 0.36], [F.x - 0.75, F.y - 1.3, F.z - 0.36]], 0.17);
       roh([[F.x + 0.6, F.y + 1.3, F.z - 0.38], [F.x + 0.6, WASSERSPIEGEL - 1.3, F.z - 0.38], [F.x + 0.45, WASSERSPIEGEL - 0.85, F.z - 0.5], [F.x + 0.1, WASSERSPIEGEL - 0.8, F.z - 0.75]], 0.14);
-      for (const y of [1.2, 3.3, 5.2]) k.bei(lage(F.x - 0.75, y, F.z - 0.36), () => k.drehkoerper([[0.17, 0], [0.24, 0.02], [0.24, 0.16], [0.17, 0.18]], fein ? 9 : 6, messing));
+      for (const y of fein ? [1.2, 3.3, 5.2] : [1.2, 5.2]) k.bei(lage(F.x - 0.75, y, F.z - 0.36), () => k.drehkoerper([[0.17, 0], [0.24, 0.02], [0.24, 0.16], [0.17, 0.18]], fein ? 9 : 6, messing));
       k.bei(lage(F.x - 0.75, 0.25, F.z - 0.36), () => k.drehkoerper([[0.34, -0.2], [0.34, 0.06], [0.2, 0.2], [0, 0.2]], fein ? 10 : 7, gehaeuse));
     }));
     // Das Rad: acht Schaufeln mit Zähnen, um seine Mitte gebaut, nach Norden gewandt.
@@ -84,7 +84,7 @@ export class Filter {
       k.bei(lage(m, 0, 0, 0, -R), () => k.drehkoerper([[r - 0.02, 0.0], [r + 0.07, -0.01], [r + 0.07, 0.06], [r - 0.02, 0.07], [r - 0.02, 0.0]], n, papp('#c9573f', 1.4), 0.5));
       for (let i = -2; i <= 2; i++) { const u = i * 0.27, h = Math.sqrt(r * r - u * u) - 0.02; k.bei(lage(m + u, 0, -0.035), () => k.schlauch([[0, -h, 0], [0, h, 0]], 0.035, 5, papp('#e88a5f', 1.1))); }
       k.bei(lage(m, 0, -0.03), () => k.schlauch([[-r + 0.02, 0, 0], [r - 0.02, 0, 0]], 0.04, 5, papp('#e88a5f', 1.1)));
-      for (const y of [-0.3, 0.3]) k.bei(lage(-0.03, y - 0.07, 0), () => k.drehkoerper([[0, 0], [0.06, 0], [0.06, 0.14], [0, 0.14]], 7, messing));
+      if (fein) for (const y of [-0.3, 0.3]) k.bei(lage(-0.03, y - 0.07, 0), () => k.drehkoerper([[0, 0], [0.06, 0], [0.06, 0.14], [0, 0.14]], 7, messing));
       k.bei(lage(m - r + 0.1, 0, -0.08, 0, -R), () => k.drehkoerper([[0.08, 0], [0.08, 0.04], [0, 0.05]], 8, messing));
     }));
   }
@@ -100,8 +100,9 @@ export class Filter {
   }
   /** Was seit dem letzten Mal zu hören war, für den Klang. */
   hole(): Filterlaut[] { return this.laute.splice(0); }
-  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel, und was von Schlössern und Farbe fehlt. */
+  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel. */
   get weg(): readonly Bone[] { return [...(this.auf > 0 ? this.algen.weg : [...this.algen.weg, this.stein]), ...[...this.farben, ...this.reihe.gelenke].filter(istWeg)]; }
+  get lage(): Filterstand { return this.stand; }
   /** Wie schnell das Rad dreht, 0 bis 1; für den Klang und den Sog. */
   get tempo(): number { return this.dreht; }
   aktualisieren(dt: number): void {

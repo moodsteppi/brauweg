@@ -7,13 +7,13 @@ import { Color, Mesh, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, 
 import { RAHMEN } from './rahmen';
 import { HALBMESSER } from './shader';
 import { Raketen } from './raketen';
-import { erden, filmU, groesse, PHASE } from './verlauf';
+import { erden, filmU, groesse, PHASE, sog } from './verlauf';
 
 const wahl = new URLSearchParams(location.search), fein = wahl.get('guete') !== 'niedrig';
 const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), szene = new Scene(), auge = new PerspectiveCamera(60, 1, 0.05, 300);
 document.body.append(renderer.domElement);
 szene.background = new Color('#05060d');
-const werte = { uMitte: { value: new Vector3() }, uHalb: { value: new Vector2(1.3, 1.3) }, uErde: { value: [new Vector3(), new Vector3()] }, uGross: { value: 1 }, uU: { value: 0 }, uFunk: { value: 0 } };
+const werte = { uMitte: { value: new Vector3() }, uHalb: { value: new Vector2(1.3, 1.3) }, uErde: { value: [new Vector3(), new Vector3()] }, uGross: { value: 1 }, uSog: { value: 0 }, uU: { value: 0 }, uFunk: { value: 0 } };
 const farbe = new TextureLoader().load(`${import.meta.env.BASE_URL}spiele/schuhkarton/planet/farbe.webp`, () => zeichne());
 farbe.wrapS = RepeatWrapping;
 for (const i of [0, 1]) {
@@ -32,7 +32,7 @@ const raketen = new Raketen(fein, werte);
 szene.add(...raketen.netze);
 let u = Number(wahl.get('u') ?? 0.44), zeit = 0;
 function zeichne(): void {
-  werte.uU.value = u; werte.uFunk.value = zeit; werte.uGross.value = groesse(u);
+  werte.uU.value = u; werte.uFunk.value = zeit; werte.uGross.value = groesse(u); werte.uSog.value = sog(u);
   erden(u).forEach((o, i) => werte.uErde.value[i]!.set(...o));
   raketen.stelle(u);
   const gier = Math.PI, neigung = 0.12, abstand = Number(wahl.get('abstand') ?? 6);
