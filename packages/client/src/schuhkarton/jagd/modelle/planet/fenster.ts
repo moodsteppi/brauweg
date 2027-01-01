@@ -7,7 +7,9 @@ import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { GEWITTER, inkursion, RAKETEN } from './inkursion';
+import { Raketen } from './raketen';
 import { Truemmer } from './truemmer';
+import { erden, groesse, sog } from './verlauf';
 import { INKURSION_PUNKTE } from './inkursion-shader';
 import { Hebel } from './hebel';
 import { Sparbild } from './sparbild';
@@ -50,7 +52,8 @@ export class Planetenfenster {
   /** Der Widerschein ringsum, nur während der Inkursion zu sehen. */
   readonly schein = baueSchein();
   readonly hebel: Hebel;
-  private readonly truemmer: Truemmer;
+  /** Echte Körper im Kasten (Trümmer, Raketen): je Datei eine Klasse, gebaut mit (fein, Werte), mit `netze`, `stelle(u)` und `entsorgen()`. Orte aus verlauf.ts, Lage aus rahmen.ts. */
+  private readonly koerper: readonly { netze: readonly Object3D[]; stelle: (u: number) => void; entsorgen: () => void }[];
   /** Alles, was ins Haus gehört. */
   readonly teile: readonly Object3D[];
   private readonly heil: ShaderMaterial;
@@ -71,7 +74,7 @@ export class Planetenfenster {
       uHalb: { value: new Vector2(SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2) }, uSchiffe: { value: SCHIFFE.map((s) => new Vector3(...s).normalize()) },
       tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null },
       uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uZweite: { value: 0 }, uRiss: { value: 0 }, uNaht: { value: 0 }, uKern: { value: 0 }, uSpalt: { value: 0 }, uRing: { value: 0 },
-      uErde: { value: drei(2) }, uBahnA: { value: drei(RAKETEN) }, uBahnM: { value: drei(RAKETEN) }, uBahnB: { value: drei(RAKETEN) }, uFlug: { value: drei(RAKETEN) },
+      uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 }, uBahnA: { value: drei(RAKETEN) }, uBahnM: { value: drei(RAKETEN) }, uBahnB: { value: drei(RAKETEN) }, uFlug: { value: drei(RAKETEN) },
       uTreffer: { value: vier(RAKETEN) }, uGewitter: { value: vier(GEWITTER) },
     };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE });
@@ -85,8 +88,8 @@ export class Planetenfenster {
       if (this.u > 0) this.spar?.rechne(maler, kamera);
     };
     this.hebel = new Hebel(fein);
-    this.truemmer = new Truemmer(fein, uniforms);
-    this.teile = [this.netz, this.hebel.netz, this.schein, ...this.truemmer.netze];
+    this.koerper = [new Raketen(fein, uniforms), new Truemmer(fein, uniforms)];
+    this.teile = [this.netz, this.hebel.netz, this.schein, ...this.koerper.flatMap((k) => k.netze)];
   }
   /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
   private hole(): void {
@@ -100,7 +103,7 @@ export class Planetenfenster {
       return t;
     });
   }
-  /** Die Inkursion an der Stelle `u` (inkursion.ts); `zeit` ist nur fürs Flackern, mit „weniger Bewegung“ steht es. */
+  /** Die Inkursion an der Stelle `u` (verlauf.ts); `zeit` ist nur fürs Flackern, mit „weniger Bewegung“ steht es. */
   stelleInkursion(u: number, zeit: number): void {
     const neu = Math.min(1, Math.max(0, u)), { uniforms: w } = this.heil;
     w.uFunk!.value = this.sanft ? 0 : zeit;
@@ -109,10 +112,11 @@ export class Planetenfenster {
     this.u = neu;
     this.netz.material = neu > 0 ? this.spar?.anzeige ?? this.bruch : this.heil;
     this.netz.visible = this.sichtbar();
-    this.truemmer.stelle(neu);
+    for (const k of this.koerper) k.stelle(neu);
+    erden(neu).forEach((o, i) => (w.uErde!.value as Vector3[])[i]!.set(...o));
+    w.uGross!.value = groesse(neu); w.uSog!.value = sog(neu);
     if (b) {
       w.uU!.value = neu; w.uZweite!.value = b.zweite; w.uRiss!.value = b.riss; w.uNaht!.value = b.naht; w.uKern!.value = b.kern; w.uSpalt!.value = b.spalt; w.uRing!.value = b.ring;
-      b.erde.forEach((o, i) => (w.uErde!.value as Vector3[])[i]!.set(...o));
       const v = (name: string): Vector3[] => w[name]!.value as Vector3[];
       b.raketen.forEach((r, i) => {
         const e = b.einschlaege[i]!;
@@ -145,7 +149,7 @@ export class Planetenfenster {
     this.schein.geometry.dispose();
     this.schein.material.dispose();
     this.hebel.entsorgen();
-    this.truemmer.entsorgen();
+    for (const k of this.koerper) k.entsorgen();
     for (const t of this.texturen ?? []) t.dispose();
   }
 }

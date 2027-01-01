@@ -158,7 +158,7 @@ davon unberührt.
 
 | Punkt | Stand |
 | --- | --- |
-| ~~**Konto löschen**~~ | ✅ Profil-Tab ganz unten, mit Passwortabfrage. Gelöscht wird als Anonymisierung. Seit dem 23.09.2026 auch für Konten ohne Passwort: Code per Mail (nur Google/Apple) bzw. das Wort LÖSCHEN (Gast) — vorher konnten die sich gar nicht löschen. |
+| ~~**Konto löschen**~~ | ✅ Profil-Tab ganz unten, mit Passwortabfrage. Gelöscht wird als Anonymisierung. Seit dem 23.09.2026 auch für Konten ohne Passwort: Code per Mail (nur Google/Apple) bzw. das Wort LÖSCHEN (Gast; in der englischen Oberfläche DELETE) — vorher konnten die sich gar nicht löschen. |
 | ~~**Shop**~~ | ✅ **Im App-Paket ausgeblendet.** Shop-Tab und die Plus-Knöpfe an Münzen und VIP erscheinen nur im Browser (`zeigeKaufbares` in `GameSelect.tsx`). Angebote mit Paketangabe, die nichts verkaufen, gelten als unfertige App — und sobald sie etwas verkaufen, müssen sie über Apples Bezahlweg laufen. |
 | **Rahmen** | Eigene Hülle in `apps/ios`, siehe oben — **geschrieben, noch nie übersetzt** (erster Build: `APP-RELEASE.md` 7.4). |
 | **Datenschutzerklärung** | Seite steht unter `/rechtliches/datenschutz.html`, in der App als Blatt mit „Fertig" erreichbar. **Offen: die rot markierten Lücken ausfüllen** — Name, Anschrift, Support-Adresse, Datenbankanbieter, Aufbewahrungsdauer der Protokolle. |

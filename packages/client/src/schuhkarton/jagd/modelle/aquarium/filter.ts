@@ -15,6 +15,7 @@ import { HAUSFARBEN, kreis } from '../formen';
 import { istWeg, Schlossreihe } from '../schloesser';
 import { GLIMMT, LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
 import { Filteralgen } from './filteralgen';
+import { fluchtmann, tafelrahmen, werkzeugtafel } from '../schilder';
 import { kieshoehe, R } from './mass';
 import { kieselstein } from './werkzeug';
 
@@ -44,9 +45,11 @@ export class Filter {
   private readonly farben: readonly Bone[];
   private readonly reihe: Schlossreihe;
   constructor(k: Bastler, private readonly fest: Bone, private readonly rad: Bone, private readonly klappe: Bone, fein: boolean) {
-    // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe.
+    // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe, so weit vorn, dass auch die Algen sie nicht verdecken.
     this.farben = HAUSFARBEN.map((farbe, i) => { const g = k.gelenk(`filter-farbe-${i}`); k.an(g, () => k.bei(lage(F.x, F.y, VORN - 0.02, 0, -R), () => k.drehkoerper([[FILTEROEFFNUNG + 0.25, 0], [FILTEROEFFNUNG + 0.31, 0.05], [FILTEROEFFNUNG + 0.37, 0]], fein ? 16 : 11, papp(farbe, 1.1, LEUCHTET), -1))); return g; });
-    this.reihe = new Schlossreihe(k, 'filter', lage(F.x, F.y - 0.1, VORN - 0.2, Math.PI), RIEGEL, 0.4, 1);
+    // Die Schilder wie an jedem Ausgang, in der Farbe des Besitzers: rechts das Männchen, links die Tafel mit dem Kiesel. Seitlich und bündig an der Wand: Über dem Kasten verdeckte ein Schild dem Alien den, der darunter taucht.
+    for (const [i, farbe] of HAUSFARBEN.entries()) k.an(this.farben[i]!, () => { fluchtmann(k, F.x - 2.35, F.y + 0.1, F.z - 0.08, Math.PI, 1.3, farbe); tafelrahmen(k, F.x + 2.35, F.y + 0.6, F.z - 0.08, Math.PI, farbe); werkzeugtafel(k, 'kiesel', F.x + 2.35, F.y + 0.6, F.z - 0.1, Math.PI); });
+    this.reihe = new Schlossreihe(k, 'filter', lage(F.x, F.y - 0.3, VORN - 0.56, Math.PI), RIEGEL, 0.4, 1);
     const gehaeuse = papp('#4a6a8f', 1.5), hell = papp('#7fa6c4', 1.4), messing = papp('#e0a94a', 1.3), n = fein ? 16 : 11;
     this.algen = new Filteralgen(k, (was) => k.gelenk(`aquarium-${was}`), { ...ALGENPLATZ, z: VORN - 0.13 }, fein);
     this.stein = k.gelenk('aquarium-kiesel'); k.an(this.stein, () => k.stueck(() => kieselstein(k, 0.24, fein ? 9 : 6)));
@@ -97,9 +100,8 @@ export class Filter {
   }
   /** Was seit dem letzten Mal zu hören war, für den Klang. */
   hole(): Filterlaut[] { return this.laute.splice(0); }
-  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel. */
+  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel, und was von Schlössern und Farbe fehlt. */
   get weg(): readonly Bone[] { return [...(this.auf > 0 ? this.algen.weg : [...this.algen.weg, this.stein]), ...[...this.farben, ...this.reihe.gelenke].filter(istWeg)]; }
-  get lage(): Filterstand { return this.stand; }
   /** Wie schnell das Rad dreht, 0 bis 1; für den Klang und den Sog. */
   get tempo(): number { return this.dreht; }
   aktualisieren(dt: number): void {
