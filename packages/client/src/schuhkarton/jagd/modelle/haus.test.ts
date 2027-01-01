@@ -436,7 +436,8 @@ describe('Ausgänge und Durchgänge', () => {
     h.entsorgen();
   });
 
-  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Was die Waffe des Alien daran geklebt hat, hängt erst nach dem Zumachen da und nur, bis er wieder aufgeht', (_, nr) => {
+  // Am Filter im Aquarium hängt keine Spur am Haus: Zugewachsen zeigt ihn das Aquarium selbst (haus.ts, aquarium.filter('algen')), und auch seine Klappe schwingt dort.
+  it.each(IM_HAUS.filter((d) => d.art !== 'filter').map((d) => [d.art, d.nr] as const))('%s: Was die Waffe des Alien daran geklebt hat, hängt erst nach dem Zumachen da und nur, bis er wieder aufgeht', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (): boolean => knochen(h, `spur-${nr}`)[0] !== 0, geflickt = (z: 'offen' | 'verriegelt') => alle(z).map((d) => ({ ...d, geflickt: true as const }));
     h.durchgaenge(alle('verriegelt')); expect(da()).toBe(false);
     h.durchgaenge(alle('offen')); expect(da()).toBe(false);
@@ -695,7 +696,7 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
   it('wer durch die Klappe geht, lässt sie schwingen; am Seil und an der Leiter ebenso', () => {
     const h = hausFuer('mensch');
     h.durchgaenge(alle('offen')); laufe(h, 1.5);
-    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'farbrohr', 'startloch', ...Object.keys(WILDFLUCHTEN)].includes(e.art))) {
+    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'farbrohr', 'startloch', 'filter', ...Object.keys(WILDFLUCHTEN)].includes(e.art))) {
       const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : d.art === 'rutsche' ? /^rutschklappe$/ : d.art === 'schiffsluke' ? /^schiffsluke-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
       h.durch(d.nr); laufe(h, 0.15);
       expect(da(), d.art).not.toBe(still);
