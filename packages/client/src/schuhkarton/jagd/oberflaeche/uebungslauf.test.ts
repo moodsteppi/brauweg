@@ -3,6 +3,7 @@
 import { DURCHGAENGE, LEITER, STATIONEN, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { knackzug, neueKnackhand } from '@brauweg/schuhkarton-kern/jagd/bots/knacker';
 import { MENSCHEN } from '@brauweg/schuhkarton-kern/jagd/bots/werte';
+import { einstiegRichtung } from '@brauweg/schuhkarton-kern/jagd/einstieg';
 import { zappellaengen } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Aktion, Punkt, Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { TAKT, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -47,7 +48,9 @@ function mensch(u: Uebungsrunde, zappelt = true): Verlauf {
     if (u.stand.aufgabe === 'stillhalten' || (u.stand.aufgabe === 'verstecken' && l.versteckt)) return [lauf(0, 0)];
     const aus: Aktion[] = [];
     if (hatKnopf(l.tat.art) && !l.tat.laeuft && zeit > druck) { druck = zeit + 0.8; aus.push({ art: 'tun' }); }
-    // Im Schuhkarton nimmt er EASY, wie es der Satz sagt.
+    // Im Schuhkarton nimmt er EASY, wie es der Satz sagt: Er läuft zur Leiter und einfach weiter dagegen.
+    const leiter = imKarton(ich) && weit(ich, LEITER.a) < 0.6 ? einstiegRichtung(ich, LEITER.nr) : null;
+    if (leiter) return [...aus, lauf(leiter.x, leiter.z)];
     const hin = imKarton(ich) ? LEITER.a : l.ziel?.weg[0];
     if (!hin) return [...aus, lauf(0, 0)];
     if (weit(ich, zuletzt) > 0.05) haengt = 0; else haengt++;
