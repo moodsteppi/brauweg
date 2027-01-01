@@ -12,8 +12,9 @@ import {
   naechsteFarbe,
   zieheFarben,
 } from '../minispiele/golf/farben';
-import { abschlussdaten, type Abschlussdaten } from '../minispiele/golf/abschluss';
+import type { Abschlussdaten } from '../minispiele/golf/abschluss';
 import { schlagAus, vorschau } from '../minispiele/golf/eingabe';
+import { useErgebnismeldung } from '../minispiele/golf/ergebnismeldung';
 import { Kamera } from '../minispiele/golf/kamera';
 import { type Karte, loeseBahnen } from '../minispiele/golf/karte';
 import { Bahnauswahl, BahnauswahlAnzeige, Bahnminiatur } from '../minispiele/golf/Bahnauswahl';
@@ -54,7 +55,6 @@ import {
   PAUSE_TAKTE,
   TAKT_MS,
   gesamtschlaege,
-  pruefsumme,
   schlagErlaubt,
   troedelRest,
   zeitlimitS,
@@ -476,33 +476,14 @@ export function Golf({
   }, [tischId, onBack, tisch, abschluss]);
 
   /**
-   * Das Ergebnis EINMAL melden — und nach einem Neuladen noch einmal.
-   *
-   * Das Modul nimmt je Sitz die erste Meldung; ein zweiter Versuch ist
-   * deshalb harmlos und ausdrücklich gewollt: Wer neu lädt, hat seine
-   * Meldung vielleicht nie abgesetzt.
+   * Das Ergebnis melden — und nachmelden, bis es in der Sicht steht
+   * (ergebnismeldung.ts, für beide Golf-Bildschirme).
    */
-  const meldeErgebnis = useCallback(
-    (zustand: Partiezustand): Abschlussdaten => {
-      // Par gegen die Bahnen DER PARTIE, nicht gegen den Katalog: Seit #206
-      // zeigt `reihenfolge` in `netz.karten` (siehe abschluss.ts).
-      const daten = abschlussdaten(zustand, netzRef.current?.karten ?? []);
-      sendRef.current({
-        art: 'ergebnis',
-        schlaege: daten.gesamt,
-        pruef: pruefsumme(zustand.ergebnis),
-        // Die Tafel selbst, fuer die Bestleistung je Bahn. Das Modul nimmt
-        // sie nur, wenn sie zu `pruef` und zum Ausgang passt
-        // (packages/game-golf/src/bestleistung.ts).
-        jeLoch: daten.ergebnis,
-        // Ob der Ball gefallen ist: Ein nicht eingelochtes Loch steht in der
-        // Tafel als Schlaglimit + 1 und darf nie Bestleistung werden.
-        eingelocht: (zustand.eingelochtJeLoch ?? []).map((reihe) => [...(reihe ?? [])]),
-      });
-      return daten;
-    },
-    [],
-  );
+  const meldeErgebnis = useErgebnismeldung({
+    tischId,
+    tisch,
+    partieKarten: () => netzRef.current?.karten ?? [],
+  });
 
   /**
    * Replay eines Lochs öffnen (22.09.2026). Die Ereignisse werden JETZT aus

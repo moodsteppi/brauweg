@@ -26,11 +26,11 @@ import { api, type Me, type Spielart } from '../api';
 import { t } from '../i18n';
 import { tn } from '../i18n/einsetzen';
 import { tischFehler, useInhaltsSperren } from '../inhaltspakete';
-import { abschlussdaten, type Abschlussdaten } from '../minispiele/golf/abschluss';
+import type { Abschlussdaten } from '../minispiele/golf/abschluss';
+import { useErgebnismeldung } from '../minispiele/golf/ergebnismeldung';
 import { farbeAus, farbtafel, naechsteFarbe } from '../minispiele/golf/farben';
 import { loeseBahnen } from '../minispiele/golf/karte';
 import { Golfnetz } from '../minispiele/golf/netz';
-import { type Partiezustand, pruefsumme } from '../minispiele/golf/physik';
 import { GolfReplay } from '../minispiele/golf/ReplayAnsicht';
 import { eingabeAusKern, type ReplayEingabe } from '../minispiele/golf/replay';
 import type { GolfSicht } from '../minispiele/golf/sicht';
@@ -402,25 +402,14 @@ export function GolfNeu({
   };
 
   /**
-   * Das Ergebnis EINMAL melden — und nach einem Neuladen noch einmal. Das
-   * Modul nimmt je Sitz die erste Meldung; ein zweiter Versuch ist harmlos
-   * und gewollt: Wer neu lädt, hat seine Meldung vielleicht nie abgesetzt.
+   * Das Ergebnis melden — und nachmelden, bis es in der Sicht steht
+   * (ergebnismeldung.ts, für beide Golf-Bildschirme).
    */
-  const meldeErgebnis = useCallback((zustand: Partiezustand): Abschlussdaten => {
-    // Par gegen die Bahnen DER PARTIE, nicht gegen den Katalog (abschluss.ts).
-    const daten = abschlussdaten(zustand, netzRef.current?.karten ?? []);
-    sendRef.current({
-      art: 'ergebnis',
-      schlaege: daten.gesamt,
-      pruef: pruefsumme(zustand.ergebnis),
-      // Die Tafel selbst, für die Bestleistung je Bahn; das Modul nimmt sie
-      // nur, wenn sie zu `pruef` und zum Ausgang passt.
-      jeLoch: daten.ergebnis,
-      // Ein nicht eingelochtes Loch darf nie Bestleistung werden.
-      eingelocht: (zustand.eingelochtJeLoch ?? []).map((reihe) => [...(reihe ?? [])]),
-    });
-    return daten;
-  }, []);
+  const meldeErgebnis = useErgebnismeldung({
+    tischId,
+    tisch,
+    partieKarten: () => netzRef.current?.karten ?? [],
+  });
 
   /** Replay eines Lochs öffnen — die Ereignisse werden JETZT aus dem Kern kopiert. */
   const oeffneReplay = (loch: number): void => {
