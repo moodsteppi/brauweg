@@ -723,7 +723,7 @@ export const DINGE: readonly Ding[] = [
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
   // Das meiste ist unter den großen Tisch geraten.
-  ding('karton', 61.8, 50.4), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('schachtel', 43, 62.6), ding('papier', 37.7, 57.9), ding('klorolle', 52.2, 54.4), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
+  ding('karton', 61.8, 50.4), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('muetze', 43, 62.6), ding('tasse', 37.7, 57.9), ding('klorolle', 52.2, 54.4), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.
