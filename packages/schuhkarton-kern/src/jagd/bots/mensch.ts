@@ -32,7 +32,7 @@ import { aliensIn, alleSchluessel, istVersorgt, streicheAus, vorEimer, zappeltak
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, RITT, TRAGEN, WURF } from '../werte.js';
 import { aufDemBrett, luftstick, neueFliegerhand, type Fliegerhand } from './flieger.js';
-import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
+import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, offenZu, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
 import { WANNE } from '../badezimmer.js';
@@ -275,6 +275,12 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
 
   // -------------------------------------------------------------- Sich etwas vornehmen
 
+  /** Von hier plant er los: am nächsten Knoten, zu dem nichts dazwischensteht, sonst am nächsten überhaupt. */
+  function startBei(ich: Punkt3, fest: readonly Flaeche[]): number {
+    const frei = knotenBei(netz(), ich, 3, (n) => offenZu(ich, n, fest));
+    return frei >= 0 ? frei : knotenBei(netz(), ich);
+  }
+
   function karteFuer({ s, ich, m, k, lage }: Bild): Karte {
     for (const [weg, bis] of m.gesperrt) if (bis < k.zeit) m.gesperrt.delete(weg);
     const zu = new Set(DURCHGAENGE.filter((d) => (d.karton ? s.durchgaenge[d.nr]!.zustand !== 'offen' : m.kennt.get(d.nr) === 'zu' || (d.art === 'bretterloch' && m.kennt.get(d.nr) !== 'offen') || (d.art === 'brett' && s.durchgaenge[d.nr]!.zustand !== 'offen'))).map((d) => d.nr));
@@ -283,7 +289,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     // Im Garten hängt die Hand ohnehin gleich über ihm und kommt mit. Machte sie dort jeden Weg teuer, liefe er vor ihr hin und her, statt zum Tor. Sonst zählt ihr Licht bis dorthin, wo er alles
     // fallen lässt: Der Weg führte ihn sonst immer wieder hinein.
     const haende = handlichter(s).filter((h) => !imGarten(ich) || weit(h, ich) >= FLUCHT.klebt).map((h) => ({ ...h, licht: h.licht + vorsicht(m) - FLUCHT.vorsicht }));
-    return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), haende, lage });
+    return sucheWege(netz(), { start: startBei(ich, lage.fest), zu, gesperrt: new Set(m.gesperrt.keys()), haende, lage });
   }
 
   /** Das Kästchen, das er am schnellsten offen hätte. Jeder nimmt sich ein eigenes, solange es genug gibt. */

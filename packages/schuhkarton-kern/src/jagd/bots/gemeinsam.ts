@@ -96,8 +96,8 @@ function umgebung(alle: readonly Flaeche[], rand: number): (i: number, j: number
 /** Takte, die eine Sprungprobe höchstens dauert. */
 const PROBE = 28;
 
-/** Der Knoten, auf dem jemand hier steht, oder der nächste daneben auf derselben Höhe; -1, wenn keiner in der Nähe ist. */
-export function knotenBei({ knoten, zellen }: Raster, p: Punkt3, umkreis = 3): number {
+/** Der Knoten, auf dem jemand hier steht, oder der nächste daneben auf derselben Höhe; -1, wenn keiner in der Nähe ist. `gilt`: Nur solche zählen. */
+export function knotenBei({ knoten, zellen }: Raster, p: Punkt3, umkreis = 3, gilt: (k: Knoten) => boolean = () => true): number {
   const cx = spalte(p.x), cz = zeile(p.z);
   let beste = -1, wert = Infinity;
   for (let r = 0; r <= umkreis && (beste < 0 || r < 2); r++) {
@@ -107,11 +107,21 @@ export function knotenBei({ knoten, zellen }: Raster, p: Punkt3, umkreis = 3): n
         const k = knoten[nr]!, hoch = Math.abs(k.y - p.y);
         if (hoch > 0.6) continue;
         const w = weit(k, p) + hoch * 2;
-        if (w < wert) { wert = w; beste = nr; }
+        if (w < wert && gilt(k)) { wert = w; beste = nr; }
       }
     }
   }
   return beste;
+}
+
+/**
+ * Steht zwischen `p` und dem Knoten nichts? Der nächste Knoten kann hinter einer dünnen Wand liegen, etwa drinnen im Terrarium, während man außen an der Scheibe
+ * steht: Dorthin liefe ein Bot ewig gegen das Glas.
+ */
+export function offenZu(p: Punkt3, k: Punkt3, fest: readonly Flaeche[]): boolean {
+  const y = Math.max(p.y, k.y) + 0.02, n = Math.ceil(weit(p, k) / (R / 2));
+  for (let i = 1; i < n; i++) if (!passt(p.x + ((k.x - p.x) * i) / n, y, p.z + ((k.z - p.z) * i) / n, fest)) return false;
+  return true;
 }
 
 /** Springt von hier geradeaus und meldet, wo er oben ankommt. Mit denselben Regeln wie die echte Figur, darum stimmt es. */
@@ -131,7 +141,8 @@ function springeAb(netz: Raster, von: Knoten, richtung: Punkt, fest: readonly Fl
     // Da fiele er hinein.
     if (ueberLoch(f.x, f.y, f.z)) return null;
     if (f.y < von.y - MENSCH.stufe) return null;
-    const nach = knotenBei(netz, f, 1);
+    // Gelandet ist er erst an einem Knoten, zu dem er von dort auch hinkommt.
+    const nach = knotenBei(netz, f, 1, (k) => offenZu(f, k, fest));
     return nach < 0 || nach === von.nr ? null : { nach, dauer: i * DT };
   }
   return null;
