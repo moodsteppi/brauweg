@@ -1,14 +1,11 @@
 /**
- * Eine abgewiesene Verbindung trifft nur sich selbst (src/realtime/abweisen.ts).
- *
- * Vor der Annahme gibt es kein ws, nur den rohen Socket, und dort haengt nach dem Upgrade kein
- * 'error'-Zuhoerer von Node mehr. Je Absage: Die Antwort stimmt Zeichen fuer Zeichen, und ein
- * Verbindungsfehler danach bleibt bei dieser Leitung. Den Raid prueft raid-kaputte-nachrichten.test.ts.
+ * Absagen der Gateways (src/realtime/abweisen.ts): Die Antwort stimmt je Stelle Zeichen fuer Zeichen,
+ * und ein Verbindungsfehler danach bleibt bei dieser Leitung. Den Raid prueft raid-kaputte-nachrichten.test.ts.
  */
 import assert from 'node:assert/strict';
 import { errorMonitor } from 'node:events';
 import { createServer, type Server } from 'node:http';
-import { connect, type AddressInfo } from 'node:net';
+import { connect, type AddressInfo, type Socket } from 'node:net';
 import { test, type TestContext } from 'node:test';
 
 import { WebSocket } from 'ws';
@@ -61,6 +58,10 @@ const FAELLE: readonly Fall[] = [
 
 async function aufbau(t: TestContext, fall: Fall) {
   const server = createServer();
+  // Nach dem Upgrade fuehrt der Server seine Sockets nicht mehr selbst: von Hand beenden, sonst wartet
+  // server.close() nach einer gescheiterten Probe fuer immer.
+  const sockets = new Set<Socket>();
+  server.on('connection', (s) => { sockets.add(s); });
   const gateway = fall.anmelden(server);
   await new Promise<void>((r) => { server.listen(0, '127.0.0.1', r); });
   const { port } = server.address() as AddressInfo;
@@ -68,7 +69,8 @@ async function aufbau(t: TestContext, fall: Fall) {
   t.after(async () => {
     for (const ws of leitungen) ws.terminate();
     await gateway.close();
-    await new Promise<void>((r) => { server.close(() => r()); server.closeAllConnections(); });
+    for (const s of sockets) s.destroy();
+    await new Promise<void>((r) => { server.close(() => r()); });
   });
   const verbinden = async (): Promise<WebSocket> => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}${fall.offen}`, { origin: EIGENE });
@@ -76,12 +78,19 @@ async function aufbau(t: TestContext, fall: Fall) {
     await geoeffnet(ws);
     return ws;
   };
-  return { server, port, verbinden };
+  /** Rohe Leitung fuer die Anfrage, die abgewiesen wird. */
+  const rohVerbinden = (): Socket => {
+    const leitung = connect({ port, host: '127.0.0.1', allowHalfOpen: true });
+    leitung.on('error', () => {});
+    sockets.add(leitung);
+    return leitung;
+  };
+  return { server, verbinden, rohVerbinden };
 }
 
 for (const fall of FAELLE) {
   test(`abgewiesen und abgebrochen (${fall.was}): die anderen bleiben verbunden`, { timeout: 30_000 }, async (t) => {
-    const { server, port, verbinden } = await aufbau(t, fall);
+    const { server, verbinden, rohVerbinden } = await aufbau(t, fall);
     const ehrliche: WebSocket[] = [];
     // In Stoessen: 400 auf einmal passen nicht in die Warteschlange des Betriebssystems (ECONNREFUSED).
     while (ehrliche.length < Math.max(1, fall.vorher)) {
@@ -98,8 +107,7 @@ for (const fall of FAELLE) {
       });
     });
 
-    const leitung = connect({ port, host: '127.0.0.1', allowHalfOpen: true });
-    leitung.on('error', () => {});
+    const leitung = rohVerbinden();
     const gelesen = new Promise<string>((r) => {
       leitung.once('data', (d) => { leitung.resetAndDestroy(); r(d.toString()); });
       leitung.once('close', () => r(''));
