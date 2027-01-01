@@ -1,7 +1,8 @@
 /**
  * Die drei Türen, durch die das Alien in den Garten langt: Balkontür, Haustür und Hintertür. Es sind halbe Türen wie am Stall: Unten
  * bleibt ein Stück zu, gerade so hoch wie die abgeschnittene Wand in der Sicht des Alien, und kein Mensch kommt darüber. Oben gehen zwei
- * Flügel auf, sobald jemand im Garten ist oder die Hand dort hinauswill.
+ * Flügel auf, sobald die Hand dort hinauswill, und nur an dieser einen Tür. Von draußen gehören Rahmen und untere Hälfte dazu: Ohne sie
+ * steht man vor einem Loch in der Wand.
  */
 import type { Bone } from 'three';
 
@@ -51,6 +52,7 @@ export class Gartentueren {
           k.zug([[0, 0], [0, SCHNITT]], FARBE.tinte, 1.4, 0.04);
         });
       });
+      this.aussen(h.garten, t, nr, lack);
       for (const s of [-1, 1] as const) {
         const bone = k.gelenk(`gartentuer-${nr}-${s}`), l = breit / 2 - 0.04, hh = TUEROBEN - SCHNITT - 0.06;
         this.fluegel.push({ bone, tuer: nr, seite: s });
@@ -70,6 +72,33 @@ export class Gartentueren {
       }
     });
     this.stelle();
+  }
+  /** Was man vom Garten aus davon sieht. Hier läuft x von außen gesehen nach rechts, und +z zeigt in den Garten. */
+  private aussen({ k, fest, wand }: Abteil, t: Tuer, nr: number, lack: Anstrich): void {
+    const breit = t.bis - t.von, rahmen: Anstrich = { ...LEISTE, linie: 1.3 }, frei = nr ? 0 : TUERLOCH.b / 2 + 0.16;
+    k.bei(wo(t), () => k.bei(lage(0, 0, -AUSSENWAND - 0.05, Math.PI), () => {
+      for (const s of [-1, 1]) {
+        k.an(fest, () => k.bei(lage(s * (breit / 2 + 0.3), 0, 0.12), () => k.brett(0.6, SCHNITT, 0.24, rahmen)));
+        k.an(wand, () => k.bei(lage(s * (breit / 2 + 0.3), SCHNITT, 0.12), () => k.brett(0.6, TUEROBEN - SCHNITT, 0.24, rahmen)));
+        // Die untere Hälfte: je Flügel ein Brett mit Füllung, und vorn dran eine Schwelle. In der Haustür sitzt die Katzenklappe dazwischen.
+        const l = breit / 2 - frei, x = s * (frei + l / 2);
+        k.an(fest, () => {
+          k.bei(lage(x, 0, 0.07), () => k.brett(l - 0.03, SCHNITT, 0.14, lack));
+          k.bei(lage(x, 0.2, 0.17), () => k.brett(l * 0.74, SCHNITT - 0.4, 0.06, { ...lack, linie: 1.1 }));
+          k.bei(lage(x, SCHNITT - 0.07, 0.12), () => k.brett(l, 0.09, 0.3, rahmen));
+        });
+      }
+      k.an(wand, () => {
+        k.bei(lage(0, TUEROBEN, 0.16), () => k.brett(breit + 1.5, 0.55, 0.32, rahmen));
+        // Eine Lampe auf der Seite, auf der die Leitung nicht hängt.
+        k.bei(lage(breit / 2 + 1.35, 7.6, 0), () => {
+          k.bei(lage(0, 0.95, 0.3), () => k.brett(0.16, 0.16, 0.6, { farbe: FARBE.tinte }));
+          k.bei(lage(0, 0.86, 0.5), () => k.brett(0.86, 0.14, 0.86, { farbe: FARBE.tinte }));
+          k.bei(lage(0, 0.1, 0.5), () => k.brett(0.6, 0.76, 0.6, { farbe: FARBE.senf, muster: 'stift', linie: 1.2 }));
+          k.bei(lage(0, 0, 0.5), () => k.brett(0.7, 0.1, 0.7, { farbe: FARBE.tinte }));
+        });
+      });
+    }));
   }
   *bereiche(): Generator<readonly [Bone, Saeule]> { for (const { bone, tuer } of this.fluegel) { const t = GARTENTUEREN[tuer]!, m = (t.von + t.bis) / 2; yield [bone, { x: t.achse === 'x' ? t.bei : m, z: t.achse === 'x' ? m : t.bei, weit: t.bis - t.von, oben: TUEROBEN }]; } }
   /** Für das Alien ist über dem Schnitt nichts, auch kein Flügel. */

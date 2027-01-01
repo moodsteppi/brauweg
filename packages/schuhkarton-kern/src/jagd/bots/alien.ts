@@ -19,6 +19,7 @@ import { BADVERSTECKE } from '../badmoebel.js';
 import { GROSSER_TOPF } from '../fensterplatz.js';
 import { aufsGelaende, insHaus, insInnere } from '../grund.js';
 import { RIESENBAUM, VOR_DEM_BAUM, imWildgarten } from '../wildgarten.js';
+import { ortIn } from '../garagenplan.js';
 import { GRUEN, gangenden, gruenRand } from '../gruen.js';
 import { amWerk } from '../horchen.js';
 import { richtungsWinkel } from '../krach.js';
@@ -28,6 +29,7 @@ import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { alleSchluessel, vorPanne } from '../tun.js';
 import type { Aktion, BotKontext, Menschenzahl, MenschId, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
 import { ALIEN, DECKUNG, DROEHNT, DT, SCHLAG, SPIEL, istWaffenspiel, lichtWeite } from '../werte.js';
+import { drehungenBis, hilft } from '../spiele/heizung.js';
 import { funkt } from '../spiele/motor.js';
 import { passt } from '../spiele/rohr.js';
 import { schalterLoesung } from '../spiele/schalter.js';
@@ -106,9 +108,13 @@ const greifbar = (f: MenschSicht): boolean => !imKarton(f) && !hinterGlas(f) && 
 const RUNDE: readonly (Punkt & { nr: number | null; eng?: boolean })[] = [
   // Vor der Grabung sieht es nichts, sie liegt unter der Erde.
   ...AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => ({ ...insInnere(d.a, imWildgarten(d.a) ? 1 : 3), nr: d.nr })),
-  ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17], [44.2, 52.4], [57.4, 51.6], [58, 60.6], [12, 51], [22.4, 54], [14.6, 60.4],
+  ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17], [12, 51], [22.4, 54], [14.6, 60.4],
+    // Bei den Terrarien: vor den Becken und an der Futterstelle.
+    [56.6, 51.4], [46.4, 58.4],
     // Im Wildgarten: oben links am Zulauf, um die Insel herum und vor dem Fenster.
     [-9, 53], [-11, 66], [-10.5, 81], [9.4, 71], [13.6, 68], [22, 71.6]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
+  // In der Garage, in ihrem Bauplan gemessen.
+  ...[[44.2, 52.4], [57.4, 51.6], [58, 60.6]].map(([x, z]) => ({ ...ortIn<Punkt>({ x: x!, z: z! }), nr: null })),
   // Hinter den Rand vom Raumschiff sieht es auch erst von oben.
   ...[...GAENGE, fachMitte(1, 1), fachMitte(4, 1), RAUMSCHIFF, bettfach(1, 1), bettfach(4, 1), bettfach(1, 4), bettfach(4, 3), ...[0, 3, BADVERSTECKE.length - 1].map((i) => BADVERSTECKE[i]!)].map(({ x, z }) => ({ x, z, nr: null, eng: true })),
 ];
@@ -136,6 +142,8 @@ function stand(a: Spielblick): { getan: number; von: number } {
     case 'fernseher': return { getan: a.an ? 0 : 1, von: 1 };
     case 'motor': return { getan: a.raus.filter(Boolean).length, von: a.raus.length };
     case 'wanne': return { getan: a.dran, von: a.plan.length };
+    // Auch hier: wie viel noch fehlt.
+    case 'heizung': { const von = SPIEL.heizung.drehungen.bis; return { getan: Math.max(0, von - drehungenBis(a.rohre)), von }; }
   }
 }
 type Zug = Extract<Aktion, { art: 'spiel' }>['zug'];
@@ -216,6 +224,8 @@ function zugFuer(a: Spielblick, sp: Spielstand, zeit: number, patzt: boolean, zu
       return dran && stecker >= 0 ? { spiel: 'motor', stecker, um: zeit } : null;
     }
     case 'wanne': { const griff = a.plan[a.dran]; return dran && griff !== undefined ? { spiel: 'wanne', griff: patzt ? 1 - griff : griff } : null; }
+    // Beim Patzen dreht es an irgendeinem daneben; dort fließt dann nichts oder das Falsche.
+    case 'heizung': { const [ventil] = hilft(a.rohre); return dran && ventil !== undefined ? { spiel: 'heizung', ventil: patzt ? (ventil + 1) % (a.rohre.length - 1) : ventil } : null; }
   }
 }
 

@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { FEST, STEIGWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { DECKENRING, FLUGBRETT, FLUGZEUGPLATZ, LOCH, ROLLTOR, imLoch } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { DECKENRING, FLUGBRETT, FLUGZEUGPLATZ, LOCH, LOCH_MASS, ROLLTOR, ROLLTOR_MASS, imLoch } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { ortImPlan, ortIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import { GARAGE, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { fliege, neuerFlug, neuesSeil, neuesZielen, ziele } from '@brauweg/schuhkarton-kern/jagd/luftweg';
 import type { Lauffigur, Luftweg, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -31,7 +32,7 @@ describe('Lenken', () => {
     };
     for (const [rechts, vor] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const weg: Von<'zielt'> = { ...neuesZielen(3), x: 0, z: 0 }, s = stickAmGeraet({ luftweg: weg }, rechts, vor), ring = insBild(DECKENRING);
-      const l = k.bild(1, weg, { x: 39.6, y: 0, z: 59.1, winkel: 0 }, sonst, null, 1.8), a = imBild(ring, l), b = imBild({ x: ring.x + s.x, y: ring.y, z: ring.z + s.z }, l);
+      const l = k.bild(1, weg, { ...ortIn({ x: 39.6, y: 0, z: 59.1 }), winkel: 0 }, sonst, null, 1.8), a = imBild(ring, l), b = imBild({ x: ring.x + s.x, y: ring.y, z: ring.z + s.z }, l);
       expect(Math.sign(Math.round((b.x - a.x) * 50)) + 0).toBe(rechts);
       expect(Math.sign(Math.round((b.y - a.y) * 50)) + 0).toBe(vor);
       expect(Math.abs(a.x) + Math.abs(a.y), 'der Ring steht in der Mitte').toBeLessThan(0.1);
@@ -63,8 +64,8 @@ describe('Lenken', () => {
 describe('Kamera im Flugzeug', () => {
   const fliegend = (x: number, y: number, z: number, winkel: number): Lauffigur => ({ x, y, z, winkel, vy: 0, tempo: 0 }) as unknown as Lauffigur;
   it('hängt dicht dahinter, legt sich in die Kurve und bleibt in der Garage, solange man selbst darin ist', () => {
-    const k = new Luftkamera(), f = fliegend(44, 10.5, 53, Math.PI / 2), g = flug({ loch: false });
-    let l: Kameralage = { ort: { x: 38, y: 9, z: 60 }, gier: 1, neigung: 0.1, oeffnung: 55 };
+    const k = new Luftkamera(), f = fliegend(75, 10.5, 40.3, Math.PI), g = flug({ loch: false });
+    let l: Kameralage = { ort: { x: 82, y: 9, z: 46 }, gier: 1 + Math.PI / 2, neigung: 0.1, oeffnung: 55 };
     const da = { ...l };
     for (let i = 0; i < 240; i++) {
       if (fliege(f, g, { x: 1, z: 0 }, DT, FEST, []) !== null) break;
@@ -77,17 +78,18 @@ describe('Kamera im Flugzeug', () => {
     }
   });
   it('geht mit durch das Loch: kein Sprung, und in der Mauer ist sie immer in der Öffnung', () => {
-    const k = new Luftkamera(true), f = fliegend(50, 9.6, LOCH.z, Math.PI / 2), g = flug();
-    let l: Kameralage = { ort: { x: 46, y: 9, z: LOCH.z }, gier: Math.PI / 2, neigung: 0.1, oeffnung: 55 }, war = l;
+    const k = new Luftkamera(true), f = fliegend(LOCH.x, 9.6, LOCH.z + 14, Math.PI), g = flug();
+    let l: Kameralage = { ort: { x: LOCH.x, y: 9, z: LOCH.z + 18 }, gier: Math.PI, neigung: 0.1, oeffnung: 55 }, war = l;
     const sonst = l;
     for (let i = 0; i < 90; i++) {
       if (fliege(f, g, { x: 0, z: 0 }, DT, [], []) !== null) break;
       l = k.bild(DT, g, f, sonst, l, 1.8);
-      if (i > 12) expect(Math.hypot(l.ort.x - war.ort.x, l.ort.y - war.ort.y, l.ort.z - war.ort.z), `bei x ${f.x.toFixed(1)}`).toBeLessThan(FLUG.schnell * DT * 1.6);
-      if (Math.abs(l.ort.x - LOCH.x) < 0.3) expect(l.ort.y + 1.5 > LOCHUNTEN && l.ort.y < LOCHOBEN && l.ort.z > lochrand(LOCH.y, -1) && l.ort.z < lochrand(LOCH.y, 1), JSON.stringify(l.ort)).toBe(true);
+      if (i > 12) expect(Math.hypot(l.ort.x - war.ort.x, l.ort.y - war.ort.y, l.ort.z - war.ort.z), `bei z ${f.z.toFixed(1)}`).toBeLessThan(FLUG.schnell * DT * 1.6);
+      const quer = ortImPlan(l.ort).z;
+      if (Math.abs(l.ort.z - LOCH.z) < 0.3) expect(l.ort.y + 1.5 > LOCHUNTEN && l.ort.y < LOCHOBEN && quer > lochrand(LOCH.y, -1) && quer < lochrand(LOCH.y, 1), JSON.stringify(l.ort)).toBe(true);
       war = l;
     }
-    expect(f.x).toBeGreaterThan(LOCH.x + 8);
+    expect(f.z).toBeLessThan(LOCH.z - 8);
   });
   it('auf dem kleinen Brett steht sie im Zimmer und hat das Papierflugzeug im Bild, quer wie hochkant; dreht man sich um, dreht sie mit', () => {
     const f = { x: STEIGWEG.b.x, y: STEIGWEG.b.y, z: STEIGWEG.b.z, winkel: 0 }, da = insBild({ ...FLUGZEUGPLATZ, y: FLUGZEUGPLATZ.y + 0.7 });
@@ -109,16 +111,16 @@ describe('Kamera im Flugzeug', () => {
   it('auf dem großen Brett bleibt sie unter dem Dach und im Zimmer, wohin er auch schaut; am Seil daneben gilt die gewohnte', () => {
     const f = { ...FLUGBRETT.steig, winkel: 0 };
     for (const seiten of [1.8, 0.46]) for (let gier = 0; gier < 6; gier += 0.7) {
-      const k = new Luftkamera(), sonst: Kameralage = { ort: { x: 40, y: 15, z: 64 }, gier, neigung: 0.45, oeffnung: 55 }; let l: Kameralage = sonst;
+      const k = new Luftkamera(), sonst: Kameralage = { ort: { x: 86, y: 15, z: 44 }, gier, neigung: 0.45, oeffnung: 55 }; let l: Kameralage = sonst;
       for (let i = 0; i < 60; i++) l = k.bild(1 / 30, null, f, sonst, l, seiten);
       expect(l.ort.y + GARAGENTIEFE).toBeLessThan(DECKENRING.y); expect(l.ort.x > GARAGE.x0 && l.ort.x < GARAGE.x1 && l.ort.z > GARAGE.z0 && l.ort.z < GARAGE.z1).toBe(true);
       expect(l.gier).toBeCloseTo(gier);
     }
-    const sonst: Kameralage = { ort: { x: 40, y: 15, z: 64 }, gier: 0, neigung: 0.45, oeffnung: 55 };
+    const sonst: Kameralage = { ort: { x: 86, y: 15, z: 44 }, gier: 0, neigung: 0.45, oeffnung: 55 };
     expect(new Luftkamera().bild(1 / 30, { art: 'seil' } as Luftweg, f, sonst, null, 1.8)).toBe(sonst);
   });
   it('gleitet hinein und wieder heraus und gibt danach die gewohnte Kamera unverändert weiter', () => {
-    const k = new Luftkamera(), sonst: Kameralage = { ort: { x: 40, y: 2, z: 60 }, gier: 0.3, neigung: 0.2, oeffnung: 55 }, f = { x: 40, y: 10, z: 60, winkel: 1 };
+    const k = new Luftkamera(), sonst: Kameralage = { ort: { x: 82, y: 2, z: 44 }, gier: 0.3, neigung: 0.2, oeffnung: 55 }, f = { x: 82, y: 10, z: 44, winkel: 1 };
     expect(k.bild(0.016, null, f, sonst, null, 1.8)).toBe(sonst);
     const a = k.bild(0.016, flug(), f, sonst, sonst, 1.8);
     expect(Math.hypot(a.ort.x - sonst.ort.x, a.ort.y - sonst.ort.y, a.ort.z - sonst.ort.z)).toBeLessThan(0.1);
@@ -169,9 +171,9 @@ describe('Der Fehlstart im Bild', () => {
 
 it('Das Loch im Bild schließt das Loch der Regeln ein und passt ins Rolltor', () => {
   for (let w = 0; w < 2 * Math.PI; w += 0.05) {
-    const y = LOCH.y + Math.sin(w) * LOCH.hoch * 0.995, z = LOCH.z + Math.cos(w) * LOCH.breit * 0.995;
-    expect(imLoch(y, z, 0)).toBe(true);
+    const y = LOCH.y + Math.sin(w) * LOCH.hoch * 0.995, z = LOCH_MASS.z + Math.cos(w) * LOCH.breit * 0.995;
+    expect(imLoch(y, ortIn({ x: LOCH_MASS.x, z }).x, 0)).toBe(true);
     expect(z > lochrand(y, -1) && z < lochrand(y, 1), `bei ${w.toFixed(2)}`).toBe(true);
   }
-  for (const [z, y] of lochumriss()) { expect(z > ROLLTOR.z0 && z < ROLLTOR.z1).toBe(true); expect(y > ROLLTOR.unten && y < ROLLTOR.oben).toBe(true); }
+  for (const [z, y] of lochumriss()) { expect(z > ROLLTOR_MASS.z0 && z < ROLLTOR_MASS.z1).toBe(true); expect(y > ROLLTOR.unten && y < ROLLTOR.oben).toBe(true); }
 });

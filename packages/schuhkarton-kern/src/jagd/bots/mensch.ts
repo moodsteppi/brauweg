@@ -16,6 +16,8 @@ import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAE
 import { wirdGefuehrt } from '../bewegung.js';
 import { hinterGlas } from '../biosphaere.js';
 import { gedeckt } from '../deckung.js';
+import { richtungImPlan, richtungIn } from '../garagenplan.js';
+import { einstiegRichtung } from '../einstieg.js';
 import { EIMERKNALL, KIPPPLATZ, aufEimerbrett } from '../eimerplatz.js';
 import { DECKENRING } from '../fliegerplatz.js';
 import { GARTENTORE, drinnen, inGarage, tormitte } from '../grund.js';
@@ -23,17 +25,19 @@ import { gruenBei, gruenRand } from '../gruen.js';
 import { amWerk, wellenankunft } from '../horchen.js';
 import { kartonweg } from '../karton.js';
 import { KRACHMACHER } from '../krach.js';
+import { imNetz } from '../lasernetz.js';
 import { ROHRLOECHER, imRohr } from '../rohre.js';
 import { LOECHER, tunnelBei, untenDrin } from '../tunnel.js';
 import { imStadt } from '../stadt.js';
 import { heimweg } from '../stadtnetz.js';
 import { aliensIn, alleSchluessel, istVersorgt, streicheAus, vorEimer, zappeltakt } from '../tun.js';
 import type { BotKontext, DurchgangZustand, Flaeche, Lauffigur, MenschSicht, Punkt, Punkt3, RegelteilFabrik, Sicht } from '../typen.js';
-import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, RITT, TRAGEN, WURF } from '../werte.js';
+import { ALIEN, DT, ERKUNDEN, HORCHEN, MENSCH, NETZ, RITT, TRAGEN, WURF } from '../werte.js';
 import { aufDemBrett, luftstick, neueFliegerhand, type Fliegerhand } from './flieger.js';
-import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
+import { geradeFrei, handlichter, inSpanne, kennung, knotenBei, offenZu, lagemacher, netz, pflichtVon, sucheWege, weit, wegNach, type Karte, type Knoten, type Lage, type Wegstueck } from './gemeinsam.js';
 import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
+import { netzplan } from './netzhand.js';
 import { WANNE } from '../badezimmer.js';
 import { reitstick, rittLohnt, type Rittplan } from './ritt.js';
 import { ausDerWanne } from './wasser.js';
@@ -167,6 +171,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       m.springt = false;
       return;
     }
+    if (f.netz) {
+      // Ebenso vor jeder Ebene des Lasernetzes, aber nur, wenn er auch weiterwill. Dreht er erst um, fängt der Takt neu an.
+      const wartet = f.netz.lage === 'steht' && Math.sign(x) === f.netz.hin;
+      if (!wartet) m.zugUm = null; else m.zugUm ??= k.zeit - f.netz.seit + netzplan(f.netz, m.st.zugtakt, k.zufall());
+      k.handeln(sitz, { art: 'laufen', x, z, springen: false, zieht: m.zugUm !== null && k.zeit + DT >= m.zugUm });
+      m.springt = false;
+      return;
+    }
     const haengt = Boolean(f.klettert ?? f.schwimmt ?? f.gang?.zug), zieht = haengt && !springen && m.zugUm !== null && k.zeit + DT >= m.zugUm;
     if (!haengt) m.zugUm = null; else if (zieht || m.zugUm === null) m.zugUm = k.zeit + inSpanne(m.st.zugtakt, k.zufall());
     k.handeln(sitz, { art: 'laufen', x, z, springen, zieht });
@@ -274,6 +286,12 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
 
   // -------------------------------------------------------------- Sich etwas vornehmen
 
+  /** Von hier plant er los: am nächsten Knoten, zu dem nichts dazwischensteht, sonst am nächsten überhaupt. */
+  function startBei(ich: Punkt3, fest: readonly Flaeche[]): number {
+    const frei = knotenBei(netz(), ich, 3, (n) => offenZu(ich, n, fest));
+    return frei >= 0 ? frei : knotenBei(netz(), ich);
+  }
+
   function karteFuer({ s, ich, m, k, lage }: Bild): Karte {
     for (const [weg, bis] of m.gesperrt) if (bis < k.zeit) m.gesperrt.delete(weg);
     const zu = new Set(DURCHGAENGE.filter((d) => (d.karton ? s.durchgaenge[d.nr]!.zustand !== 'offen' : m.kennt.get(d.nr) === 'zu' || (d.art === 'bretterloch' && m.kennt.get(d.nr) !== 'offen') || (d.art === 'brett' && s.durchgaenge[d.nr]!.zustand !== 'offen'))).map((d) => d.nr));
@@ -282,7 +300,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     // Im Garten hängt die Hand ohnehin gleich über ihm und kommt mit. Machte sie dort jeden Weg teuer, liefe er vor ihr hin und her, statt zum Tor. Sonst zählt ihr Licht bis dorthin, wo er alles
     // fallen lässt: Der Weg führte ihn sonst immer wieder hinein.
     const haende = handlichter(s).filter((h) => !imGarten(ich) || weit(h, ich) >= FLUCHT.klebt).map((h) => ({ ...h, licht: h.licht + vorsicht(m) - FLUCHT.vorsicht }));
-    return sucheWege(netz(), { start: knotenBei(netz(), ich), zu, gesperrt: new Set(m.gesperrt.keys()), haende, lage });
+    return sucheWege(netz(), { start: startBei(ich, lage.fest), zu, gesperrt: new Set(m.gesperrt.keys()), haende, lage });
   }
 
   /** Das Kästchen, das er am schnellsten offen hätte. Jeder nimmt sich ein eigenes, solange es genug gibt. */
@@ -459,24 +477,37 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     laufe(b, l.nx * seite - l.nz * quer, l.nz * seite + l.nx * quer);
   }
 
-  /** Genauso das zweite Rohr: unten weiter gegen die Wand nach Norden, oben nach Westen unter die Haube. */
+  /** Genauso das zweite Rohr: im Bauplan der Garage unten weiter gegen die Wand nach -z, oben nach -x unter die Haube. */
   function insFarbrohr(b: Bild): void {
     const { f } = b, { a, b: oben } = FARBWEG, quer = (d: number): number => Math.max(-0.5, Math.min(0.5, 1.5 * d));
-    if (imRohr(f.y)) laufe(b, quer(a.x - f.x), -1); else laufe(b, -1, quer(oben.z - f.z));
+    const ziel = imRohr(f.y) ? a : oben, weg = richtungImPlan({ x: ziel.x - f.x, z: ziel.z - f.z }), r = richtungIn(imRohr(f.y) ? { x: quer(weg.x), z: -1 } : { x: -1, z: quer(weg.z) });
+    laufe(b, r.x, r.z);
   }
+
+  /** Und durch jeden anderen offenen Durchgang. */
+  function hinein(b: Bild, nr: number): void { const r = einstiegRichtung(b.f, nr); laufe(b, r?.x ?? 0, r?.z ?? 0); }
 
   /** Ein Schritt auf dem Weg. true, solange noch Weg vor ihm liegt. */
   function laufeWeg(b: Bild): boolean {
     const { m, f, k } = b, n = netz(), stueck = m.weg[0];
     if (!stueck) return false;
     const { kante } = stueck, ziel = n.knoten[kante.nach]!, von = n.knoten[stueck.von]!;
+    if (f.netz) {
+      // Im Lasernetz zählt nur die Richtung: dorthin, wo sein Weg es wieder verlässt. Endet er darin, bleibt er auf dem Platz, der am nächsten liegt.
+      const raus = m.weg.findIndex((w) => !imNetz(n.knoten[w.kante.nach]!)), p = n.knoten[m.weg[raus < 0 ? m.weg.length - 1 : raus]!.kante.nach]!;
+      if (raus < 0 && Math.abs(p.x - f.x) <= NETZ.abstand / 2 + 0.01) { m.weg = []; return false; }
+      laufe(b, Math.sign(p.x - f.x), 0);
+      if (raus > 0) m.weg.splice(0, raus);
+      return true;
+    }
     if (kante.art === 'gehen') {
       // So weit vorausschauen, wie es geradeaus geht. Sonst liefe er im Zickzack über das Raster.
       let bis = 0;
       const hier = { x: f.x, y: f.y, z: f.z };
       while (bis + 1 < m.weg.length && bis < 12 && m.weg[bis + 1]!.kante.art === 'gehen' && geradeFrei(n, b.lage, hier, n.knoten[m.weg[bis + 1]!.kante.nach]!)) bis++;
       const p = n.knoten[m.weg[bis]!.kante.nach]!, danach = m.weg[bis + 1], genau = !danach || danach.kante.art !== 'gehen';
-      const dx = p.x + (genau ? 0 : m.versatz.x) - f.x, dz = p.z + (genau ? 0 : m.versatz.z) - f.z, l = Math.hypot(dx, dz);
+      // Reicht der Blick nur bis zur nächsten Stelle, ist es eng: Dort zielt er ohne Versatz. Sonst schöbe der ihn an einer Türöffnung genau gegen die Mauerecke, und er hüpfte dort auf der Stelle.
+      const v = genau || bis === 0 ? 0 : 1, dx = p.x + v * m.versatz.x - f.x, dz = p.z + v * m.versatz.z - f.z, l = Math.hypot(dx, dz);
       if (l < (genau ? 0.14 : 0.35)) { m.weg.splice(0, bis + 1); return m.weg.length > 0 ? laufeWeg(b) : false; }
       if (f.amBoden && Math.abs(f.y - p.y) > 0.5) { m.weg = []; m.neuUm = 0; return true; }
       // Kurz vor einer genauen Stelle langsamer, ein Takt ist 24 cm, unten doppelt so viel.
@@ -501,9 +532,11 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (f.schlupf) return true;
       if (DURCHGAENGE[kante.gang!]!.art === 'rohrloch') { if (!f.gang) insRohr(b, kante.gang!); return true; }
       if (kante.gang === FARBWEG.nr) { if (!f.gang) insFarbrohr(b); return true; }
-      // Aus dem Schuhkarton geht es oben von selbst; nur an der Leiter drückt man auch dort.
+      // Aus dem Schuhkarton geht es oben von selbst; nur zur Leiter läuft man auch dort hin.
       const { karton, art } = DURCHGAENGE[kante.gang!]!;
-      if (!f.gang && (!karton || art === 'leiter') && !k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
+      if (f.gang || (karton && art !== 'leiter')) return true;
+      if (b.s.durchgaenge[kante.gang!]!.zustand === 'offen' && !untenDrin(f.y)) { hinein(b, kante.gang!); return true; }
+      if (!k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
       return true;
     }
     const r = kante.richtung ?? { x: 0, z: 0 };
@@ -540,8 +573,9 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (hatGesehen(b, v)) return false;
     if (v.art === 'stemmen' && s.durchgaenge[v.nr]!.zustand === 'offen') return false;
     if (v.art === 'schluessel' && (s.kaesten[v.nr]!.zustand !== 'zu' || alleSchluessel(s.schluessel))) return false;
-    // Der Knoten ist nah, aber nicht genau die Stelle. Erst hinstellen, dann drücken.
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);
+    if (v.art === 'hinaus' && l < 1.2 && s.durchgaenge[v.nr]!.zustand === 'offen' && einstiegRichtung(ich, v.nr)) { hinein(b, v.nr); return k.zeit - v.seit < 20; }
+    // Der Knoten ist nah, aber nicht genau die Stelle. Erst hinstellen, dann drücken.
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
     // Gedrückt wird in kippt(), sobald eine Hand darunter ist.

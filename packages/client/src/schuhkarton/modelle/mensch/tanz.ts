@@ -1,20 +1,23 @@
 /**
- * Der Tanz des Churros, einmal durch in knapp zwölf Sekunden: wiegen, wippen, in die Knie, ein Hopser mit ganzer Drehung, zu jeder Seite
- * einmal schräg, und von vorn. Er tanzt ihn, wo andere jubeln (mensch.ts); tanzen kann ihn aber jede Figur.
+ * Der Tanz des Churros, einmal durch in knapp dreizehn Sekunden: wiegen, wippen, in die Knie, ein Hopser mit ganzer Drehung, zu jeder Seite
+ * einmal schräg, noch einmal wiegen, und von vorn. Er tanzt ihn, wo andere jubeln (mensch.ts); tanzen kann ihn aber jede Figur.
  *
  * Das Komische daran ist genau diese Bewegung. Sie ist deshalb nicht nachempfunden, sondern Bild für Bild abgenommen (tanzkurven.ts); hier
  * steht nur, was die Kurven nicht sagen: Füße, Gesicht und wie er vom letzten Bild wieder an den Anfang kommt.
+ *
+ * Dazu spielt der Ton desselben Videos (jagd/klang/tanzlied.ts). Beide springen an derselben Stelle zurück, also tanzt er zu jeder Stelle der Musik wie dort.
  */
+import { LIED_S, LIEDSPRUNG } from '../../jagd/klang/tanzlied';
 import type { Lauf } from './grundhaltung';
 import { fuss, lege, type Pose } from './pose';
 import { mische, stufe } from './rechnen';
 import { KURVEN, packAus, TAKT, type Spur } from './tanzkurven';
 
 const SPUREN = Object.keys(KURVEN) as Spur[];
-/** So lange dauert das Vorbild; danach macht er einen kleinen Schritt zurück an seinen Platz. */
-const ENDE = (KURVEN.gier[2].length / 2 - 1) / TAKT, ZURUECK = 0.3;
-/** Danach beginnt er von vorn. */
-export const TANZDAUER = ENDE + ZURUECK;
+/** So lange dauert das Vorbild; danach macht er einen kleinen Schritt dorthin, wo er im Vorbild zu derselben Musik schon einmal war, und am Schluss einen an den Anfang. */
+const ENDE = (KURVEN.gier[2].length / 2 - 1) / TAKT, SCHRITT = 0.3;
+/** Danach beginnt er von vorn, wie sein Lied. */
+export const TANZDAUER = LIED_S;
 /** Solange dreht er sich in der Luft. */
 const LUFT = { ab: 8.12, an: 8.8 } as const;
 
@@ -28,15 +31,17 @@ function lies(r: Float32Array, t: number): number {
   return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
 }
 
-export type Tanzbild = Record<Spur, number> & { /** 1 mitten im Hopser. */ luft: number; /** 1 mitten im Schritt zurück an den Anfang. */ schritt: number };
+export type Tanzbild = Record<Spur, number> & { /** 1 mitten im Hopser. */ luft: number; /** 1 mitten in einem der beiden Schritte zurück. */ schritt: number };
 /** Was der Tanz zu einem Zeitpunkt will: So lässt er sich auch auf jemand anderen übertragen. */
 export function tanzbild(zeit: number): Tanzbild {
-  const t = zeit % TANZDAUER, alle = kurven(), heim = stufe(ENDE, TANZDAUER, t), aus = {} as Tanzbild;
-  for (const s of SPUREN) aus[s] = heim > 0 ? mische(alle[s].at(-1)!, alle[s][0]!, heim) : lies(alle[s], t);
-  // Eine ganze Drehung ist keine: Sonst drehte er sich beim nächsten Wechsel der Haltung zurück.
-  if (t > LUFT.an + 0.2) aus.gier = 0;
+  const t = zeit % TANZDAUER, alle = kurven(), zurueck = stufe(ENDE, ENDE + SCHRITT, t), heim = stufe(TANZDAUER - SCHRITT, TANZDAUER, t), aus = {} as Tanzbild;
+  for (const s of SPUREN) {
+    // Eine ganze Drehung ist keine: Sonst drehte er sich beim nächsten Wechsel der Haltung zurück.
+    const vorn = s === 'gier' && t > LUFT.an + 0.2 ? 0 : lies(alle[s], t);
+    aus[s] = zurueck > 0 ? mische(mische(vorn, lies(alle[s], t - LIEDSPRUNG), zurueck), alle[s][0]!, heim) : vorn;
+  }
   aus.luft = stufe(LUFT.ab, LUFT.ab + 0.14, t) * (1 - stufe(LUFT.an - 0.14, LUFT.an, t));
-  aus.schritt = Math.sin(heim * Math.PI);
+  aus.schritt = Math.sin(zurueck * Math.PI) + Math.sin(heim * Math.PI);
   return aus;
 }
 

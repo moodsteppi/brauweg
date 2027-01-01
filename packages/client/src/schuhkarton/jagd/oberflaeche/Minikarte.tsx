@@ -8,16 +8,19 @@
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { AUSGAENGE, DURCHGAENGE, drinnen, HOCHPLATTEN, imKarton, imSchrank, INNEN, KAESTEN, KARTON, KARTONWAENDE, MAUER, MAUERN, MOEBEL, RAUMSCHIFF, SCHRANK, STREICHE, TERRARIUM } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD, BADTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BAD, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { KESSEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { BETT, BETTSTUECKE } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { FELS, GLASHAUS, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { ANLAUF, AUTOTOR, FAHRBREIT, FAHRLINIE, KIESELREIHEN, PFUETZE, SCHANZE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
-import { BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, BAECHE, GARAGE, GARAGENTOR, GARTENTORE, GRUND, HINDERNISSE, tormitte, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr, ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { ebeneX } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { NETZ } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { imWildgarten } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import type { Ausgangfarbe, MenschId, Punkt, Rechteck, Sicht, SkinId, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -26,7 +29,7 @@ import { t } from '../../../i18n';
 import { beimDruck } from '../../oberflaeche/druck';
 import { FARBE, SKINFARBE, TIERFARBE } from '../../farben';
 import { skinVon } from '../../skin';
-import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE } from '../modelle/formen';
+import { AUSGANGFARBEN, NETZFARBEN, ROHRFARBE, ROHRGASSE } from '../modelle/formen';
 import { KreaturG, WerkzeugG } from './Bilder';
 import { angetippt, dingtitel, kartendinge, TIPPNAH, type Eintrag, type Zeichen } from './kartendinge';
 import { fliegerzeichen } from './flieger';
@@ -131,14 +134,34 @@ const Terrariumplan = (): ReactNode => {
   );
 };
 
-/** Zwischen Bad und Garage: Er liegt über den Rändern der beiden, dort sind sie offen. Die Farbe wechselt auf halbem Weg, wie der Boden. */
-const Gang = (): ReactNode => {
-  const { x0, x1, z0, z1 } = VERBINDUNG, rand = 0.8, halb = (x1 - x0) / 2 + rand;
+/** Dem Bad fehlt vorn rechts eine Ecke: Dort stehen der Heizraum und der Spinnentunnel. */
+const BADFORM = `M${BAD.x0} ${BAD.z0}H${VERBINDUNG.x0}V${VERBINDUNG.z1 + AUSSENWAND}H${BAD.x1}V${BAD.z1}H${BAD.x0}Z`;
+/** Zwischen Bad und Garage: der Heizraum mit dem Kessel, und hinter dem Tunnel die Gasse mit den Rohren, in die niemand kommt (modelle/heizraum.ts). */
+const Heizplan = (): ReactNode => {
+  const h = HEIZRAUM, g = ROHRGASSE;
   return (
-    <g data-gang>
-      <rect x={x0 - rand} y={z0} width={halb} height={z1 - z0} fill="#bfe0dc" />
-      <rect x={x0 - rand + halb} y={z0} width={halb} height={z1 - z0} fill="#c9c2d6" />
-      <path d={`M${x0} ${z0}H${x1}M${x0} ${z1}H${x1}`} stroke={FARBE.tinte} strokeWidth="1.4" strokeLinecap="round" />
+    <g data-heizraum>
+      <rect x={g.x0} y={g.z0} width={g.x1 - g.x0} height={g.z1 - g.z0} fill="#8f88a0" />
+      <path d={`M${g.x0 + 0.6} ${g.z0 + 0.9}h1.6v0.9h-1.6v0.9h1.6v0.9h-1.6`} fill="none" stroke="#f0a06a" strokeWidth="0.4" strokeLinejoin="round" />
+      <circle cx={(g.x0 + g.x1) / 2} cy={g.z1 - 1.1} r="0.8" fill="#4a9aa3" stroke={FARBE.tinte} strokeWidth="0.3" />
+      <rect x={h.x0} y={h.z0} width={h.x1 - h.x0} height={h.z1 - h.z0} fill="#f3c795" stroke={FARBE.tinte} strokeWidth="1" />
+      <rect x={KESSEL.x0} y={KESSEL.z0} width={KESSEL.x1 - KESSEL.x0} height={KESSEL.z1 - KESSEL.z0} rx="0.8" fill="#c77b4e" stroke={FARBE.tinte} strokeWidth="0.3" />
+      <circle cx={(KESSEL.x0 + KESSEL.x1) / 2} cy={KESSEL.z1 - 0.9} r="0.45" fill="#ffd27a" />
+    </g>
+  );
+};
+const LASERSTRICHE = Array.from({ length: NETZ.ebenen }, (_, nr) => `M${ebeneX(nr)} ${VERBINDUNG.z0 - 0.05}V${VERBINDUNG.z1 + 0.05}`).join('');
+/** Der Spinnentunnel: schmal, rund und lila wie die Kreatur, der er gehört. Er liegt über den Rändern ringsum, dort ist er offen, und mit ihm die Luke in den Heizraum. */
+const Spinnentunnel = (): ReactNode => {
+  const { x0, x1, z0, z1 } = VERBINDUNG, weg = `M${x0 - 0.4} ${(z0 + z1) / 2}H${x1 + 0.4}M${(TUNNELLUKE.von + TUNNELLUKE.bis) / 2} ${(z0 + z1) / 2}V${HEIZRAUM.z1 - 0.4}`;
+  return (
+    <g data-tunnel="spinne" fill="none">
+      <path d={weg} stroke={FARBE.tinte} strokeWidth={z1 - z0 + 0.5} />
+      <path d={weg} stroke="#a78fce" strokeWidth={z1 - z0 - 0.5} />
+      <path d={weg} stroke={FARBE.creme} strokeWidth="0.35" strokeDasharray="0.7 0.6" />
+      {/* Quer darüber das Lasernetz, ein Strich je Ebene. */}
+      <path d={LASERSTRICHE} stroke="#8a2be8" strokeWidth="0.42" data-lasernetz />
+      <path d={LASERSTRICHE} stroke="#ff8df0" strokeWidth="0.18" />
     </g>
   );
 };
@@ -149,8 +172,9 @@ const Grundriss = memo(function Grundriss(): ReactNode {
     <g>
       {BODEN.map(([farbe, x, z]) => <rect key={farbe} x={x ? MAUER.x : INNEN.x0} y={z ? MAUER.z : INNEN.z0} width={INNEN.x1 / 2} height={INNEN.z1 / 2} fill={farbe} />)}
       <rect x={GARAGE.x0} y={GARAGE.z0} width={GARAGE.x1 - GARAGE.x0} height={GARAGE.z1 - GARAGE.z0} fill="#c9c2d6" stroke={FARBE.tinte} strokeWidth="1.4" data-garage />
-      <rect x={BAD.x0} y={BAD.z0} width={BAD.x1 - BAD.x0} height={BAD.z1 - BAD.z0} fill="#bfe0dc" stroke={FARBE.tinte} strokeWidth="1.4" data-bad />
-      <Gang />
+      <path d={BADFORM} fill="#bfe0dc" stroke={FARBE.tinte} strokeWidth="1.4" data-bad />
+      <Heizplan />
+      <Spinnentunnel />
       <rect x={WANNE.x0} y={WANNE.z0} width={WANNE.x1 - WANNE.x0} height={WANNE.z1 - WANNE.z0} rx="1.4" fill="#7cc3d6" stroke={FARBE.creme} strokeWidth="0.9" />
       <circle cx={RAUMSCHIFF.x} cy={RAUMSCHIFF.z} r={RAUMSCHIFF.radius} fill="#a9a1c0" stroke={FARBE.tinte} strokeWidth="0.7" />
       <g fill={FARBE.tinte} fillOpacity="0.16">{GROSSES.map((m, i) => <Kasten key={i} r={m} />)}</g>
@@ -165,7 +189,7 @@ const Grundriss = memo(function Grundriss(): ReactNode {
       </g>
       <rect x={INNEN.x0} y={INNEN.z0} width={INNEN.x1} height={INNEN.z1} fill="none" stroke={FARBE.tinte} strokeWidth="1.4" />
       {/* Seine Türen in die Garage und ins Bad: Hier langt nur das Alien hindurch. */}
-      <path d={`M${GARAGENTOR.von} ${(INNEN.z1 + GARAGE.z0) / 2}H${GARAGENTOR.bis}M${BADTUER.von} ${(INNEN.z1 + BAD.z0) / 2}H${BADTUER.bis}`} stroke="#6f9c8c" strokeWidth="1.2" />
+      <path d={`M${GARAGENTOR.von} ${(INNEN.z1 + GARAGE.z0) / 2}H${GARAGENTOR.bis}M${BADTUER.von} ${(INNEN.z1 + BAD.z0) / 2}H${BADTUER.bis}M${HEIZTUER.von} ${(INNEN.z1 + BAD.z0) / 2}H${HEIZTUER.bis}`} stroke="#6f9c8c" strokeWidth="1.2" />
     </g>
   );
 });
@@ -196,7 +220,7 @@ const Gartenplan = memo(function Gartenplan(): ReactNode {
       <g fill="#4f8a45" stroke={FARBE.tinte} strokeWidth="0.6" data-baum>{HINDERNISSE.filter((h) => h.art === 'baum').map((h) => <circle key={h.id} cx={h.x} cy={h.z} r={1.9} />)}</g>
       <g fill="#c08a4c">{HINDERNISSE.filter((h) => h.art === 'kasten' || h.art === 'holzstoss').map((h) => <Kasten key={h.id} r={{ ...h, b: Math.max(h.b, 1.4), t: Math.max(h.t, 1.4) }} />)}</g>
       <rect x={UMRISS.x0} y={UMRISS.z0} width={UMRISS.x1 - UMRISS.x0} height={UMRISS.z1 - UMRISS.z0} fill={FARBE.tinte} />
-      {[GARAGE, BAD, VERBINDUNG].map((r) => <rect key={r.x0} x={r.x0 - 0.6} y={r.z0 - 0.6} width={r.x1 - r.x0 + 1.2} height={r.z1 - r.z0 + 1.2} fill={FARBE.tinte} />)}
+      {[GARAGE, BAD, { x0: BAD.x1, x1: GARAGE.x0, z0: BAD.z0, z1: BAD.z1 }].map((r) => <rect key={r.x0} x={r.x0 - 0.6} y={r.z0 - 0.6} width={r.x1 - r.x0 + 1.2} height={r.z1 - r.z0 + 1.2} fill={FARBE.tinte} />)}
     </g>
   );
 });

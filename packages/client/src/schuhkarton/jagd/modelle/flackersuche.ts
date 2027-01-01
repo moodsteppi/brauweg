@@ -4,12 +4,13 @@
  *
  * Gesucht wird in den echten Netzen, so wie die Szene sie zeichnet, nicht in den Bauplänen. Nur für die Prüfung (flackern.test.ts), das Spiel lädt das nie.
  */
-import { InstancedBufferGeometry, InstancedMesh, SkinnedMesh, Vector3, type BufferAttribute, type Material, type Mesh, type Object3D } from 'three';
+import { InstancedBufferGeometry, InstancedMesh, SkinnedMesh, Vector3, type Material, type Mesh, type Object3D } from 'three';
 
 import { INNEN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUSSENWAND, GARAGE, inVerbindung } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { bodenhoehe } from '../ebene';
+import { gezeichneteEcken } from '../../modelle/stil-haus';
 
 /** Alle Dreiecke in einem Rutsch, je Zahl ein Feld: Es sind rund zweihunderttausend, als Gegenstände wären sie zu langsam. */
 export interface Netzliste {
@@ -44,8 +45,8 @@ export function sammle(ziel: ReturnType<typeof leereListe>, wurzel: Object3D, te
   const lies = (netz: Mesh, name: string): void => {
     const g = netz.geometry, ort = g.getAttribute('position'), farbe = g.getAttribute('color'), muster = g.getAttribute('aMuster'), licht = g.getAttribute('aLicht'), bild = g.getAttribute('uv'), art = g.getAttribute('aArt'), haut = netz instanceof SkinnedMesh ? netz : null, knochen = haut && g.getAttribute('skinIndex');
     haut?.skeleton.update();
-    const index = (g.index as BufferAttribute).array, von = g.drawRange.start, bis = Math.min(index.length, von + g.drawRange.count);
-    for (let i = von; i < bis; i += 3) {
+    const index = gezeichneteEcken(g);
+    for (let i = 0; i < index.length; i += 3) {
       for (let e = 0; e < 3; e++) { const nr = index[i + e]!; p[e]!.fromBufferAttribute(ort, nr); if (haut) haut.applyBoneTransform(nr, p[e]!); p[e]!.applyMatrix4(netz.matrixWorld); }
       u.subVectors(p[1]!, p[0]!).cross(v.subVectors(p[2]!, p[0]!));
       const l = u.length();

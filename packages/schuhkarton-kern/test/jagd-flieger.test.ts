@@ -6,6 +6,7 @@ import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung
 import { flugstick, luftstick, neueFliegerhand, type Koennen } from '../src/jagd/bots/flieger.js';
 import { DARUEBER, ausserReichweite, lageVon, wirkungAmFlieger } from '../src/jagd/fliegerlage.js';
 import { DECKENRING, FLUGBRETT, FLUGGRENZE, FLUGZEUGPLATZ, KANONENPLATZ, LOCH, STEIGROHR, imLoch, ueberDerGrenze } from '../src/jagd/fliegerplatz.js';
+import { ortIn, winkelIn } from '../src/jagd/garagenplan.js';
 import { GARAGE, GRUND, inGarage } from '../src/jagd/grund.js';
 import { neuerFlug, neuesSeil } from '../src/jagd/luftweg.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -265,12 +266,12 @@ test('Gut gelenkt geht es durch das Loch und über die Grenze, ohne Loch gegen d
   assert.ok(ueberDerGrenze(durch.f));
   const wand = flug(zumLoch, false);
   assert.equal(wand.vorfaelle[0]!.art, 'absturz');
-  nah(wand.bahn.at(-1)!.x, GARAGE.x1, 1, 'an der Ostwand');
+  nah(wand.bahn.at(-1)!.z, GARAGE.z0, 1, 'am Rolltor');
 });
 
 test('Ohne zu lenken kommt niemand hinaus, und das Loch ist rund: Am Rand bleibt man hängen', () => {
   assert.equal(flug(() => ({ x: 0, z: 0 }), true).vorfaelle[0]!.art, 'absturz');
-  for (const [y, z, geht] of [[LOCH.y, LOCH.z, true], [LOCH.y + LOCH.hoch, LOCH.z, false], [LOCH.y, LOCH.z - LOCH.breit, false], [LOCH.y - LOCH.hoch, LOCH.z, false]] as const) assert.equal(imLoch(y, z, FLUG.eng), geht);
+  for (const [y, x, geht] of [[LOCH.y, LOCH.x, true], [LOCH.y + LOCH.hoch, LOCH.x, false], [LOCH.y, LOCH.x - LOCH.breit, false], [LOCH.y - LOCH.hoch, LOCH.x, false]] as const) assert.equal(imLoch(y, x, FLUG.eng), geht);
 });
 
 test('In jeder Richtung über die Grenze ist man frei', () => {
@@ -310,7 +311,7 @@ test('Solange er hoch ist, greift und trifft ihn nichts, ganz tief schon', () =>
 test('Landet er im Garten, läuft er zu Fuß weiter wie sonst', () => {
   const { r, f } = aufDemBrett(true);
   druecke(r, f);
-  Object.assign(f, { x: 76, y: 1.2, z: 40, winkel: Math.PI });
+  Object.assign(f, { x: 69.4, y: 1.2, z: 12, winkel: Math.PI });
   for (let i = 0; i < 100 && f.luftweg; i++) { lenke(r, f, {}); r.schritt(); }
   assert.equal(gemeldet(r, 'gelandet').length, 1);
   assert.deepEqual([f.ort, f.amBoden, f.liegt], ['haus', true, 0]);
@@ -424,13 +425,13 @@ test('Wer beim Start im Schiff, darunter oder in seiner Bahn ist, wird fortgesch
 });
 
 test('Wer dem Schiff auf dem Weg zum Tor in die Quere fliegt, stürzt ab; wer woanders fliegt, dem geht das Loch auf', () => {
-  for (const [was, ort, trifft] of [['in der Bahn', { x: 57, y: 8, z: 54 }, true], ['daneben', { ...FLUGZEUGPLATZ, y: 11 }, false]] as const) {
+  for (const [was, ort, trifft] of [['in der Bahn', ortIn({ x: 57, y: 8, z: 54 }), true], ['daneben', { ...FLUGZEUGPLATZ, y: 11 }, false]] as const) {
     const r = rundeMitAlien(2), f = r.welt.menschen[0]!;
     handUeber(r, { x: 5, z: 5 });
     starte(r);
     takte(r, Math.round((FEHLSTART.schiesst + 0.15) * 20));
     versetze(f, ort);
-    f.luftweg = neuerFlug(false); f.zustand = 'fliegt'; f.amBoden = false; f.winkel = Math.PI / 2;
+    f.luftweg = neuerFlug(false); f.zustand = 'fliegt'; f.amBoden = false; f.winkel = winkelIn(Math.PI / 2);
     r.schritt();
     assert.equal(gemeldet(r, 'absturz').length, trifft ? 1 : 0, was);
     assert.equal(f.luftweg === null, trifft, was);
@@ -493,13 +494,13 @@ test('Mit der Hakenkanone schießt man den Kaugummi weg, daneben kracht es wie s
   lenke(r, f, { x: 1, zieht: true }); r.schritt(); r.schritt();
   const daneben = gemeldet(r, 'haken').at(-1)!;
   assert.deepEqual([daneben.trifft, daneben.gummi, stand.gummi !== null, gemeldet(r, 'laerm').length > 0], [false, true, true, true]);
-  nah(daneben.x, LOCH.x, 0.5, 'am Tor'); assert.ok(daneben.z > LOCH.z + LOCH.breit, 'rechts neben dem Loch');
-  versetze(g, { x: 50, y: 11, z: 55 });
+  nah(daneben.z, LOCH.z, 0.5, 'am Tor'); assert.ok(daneben.x > LOCH.x + LOCH.breit, 'rechts neben dem Loch');
+  versetze(g, ortIn({ x: 50, y: 11, z: 55 }));
   g.luftweg = neuerFlug(false); g.zustand = 'fliegt'; g.amBoden = false;
   fuehre(r, f, () => stand.gummi === null, 14);
   const e = gemeldet(r, 'haken').at(-1)!;
   assert.deepEqual([e.trifft, e.gummi, gemeldet(r, 'geplatzt').length, stand.seil, stand.loch !== null], [true, true, 1, seil, true]);
-  assert.ok(imLoch(e.y, e.z, 0));
+  assert.ok(imLoch(e.y, e.x, 0));
   if (g.luftweg?.art === 'flug') assert.equal(g.luftweg.loch, true);
   assert.equal(f.luftweg, null);
   // Danach ist die Kanone wieder zu nichts gut, und das Alien bekommt nach einer Pause eine neue.

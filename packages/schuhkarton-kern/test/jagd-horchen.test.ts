@@ -62,7 +62,8 @@ test('Sie kommt mit festem Tempo an, und wer erst dann stehen bleibt, wenn er si
 test('Unter dem Boden spürt es jeden, auch wer sich nicht rührt', () => {
   for (const [i, loch] of LOECHER.entries()) for (const rennt of [false, true]) {
     const { r, f } = lage({ x: loch.x, y: -TIEFE, z: loch.z }, 2);
-    welle(r, () => laufe(r, rennt ? Math.sin(i) : 0, rennt ? Math.cos(i) : 0));
+    // Erst kurz vorher: Wer länger gegen die Wand unter dem Loch läuft, steigt hinauf.
+    welle(r, (rest) => { const jetzt = rennt && rest > 0 && rest < 0.15; laufe(r, jetzt ? Math.sin(i) : 0, jetzt ? Math.cos(i) : 0); });
     assert.deepEqual(echos(r).map((e) => [e.mensch, e.unten, e.y]), [[0, true, -TIEFE]], `Loch ${i}`);
     assert.ok(f.verdeckt && r.sichtFuer(0).menschen.every((m) => m.id !== 0), 'zu sehen ist er trotzdem nicht');
   }

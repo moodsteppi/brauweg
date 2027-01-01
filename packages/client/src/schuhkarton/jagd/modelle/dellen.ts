@@ -159,7 +159,7 @@ function wandstueck(): BufferGeometry {
 }
 
 /** Grundfarbe der Tapeten (stil-haus.ts), ohne ihr Muster. */
-const WANDFARBE = { schlafzimmer: '#7fabb9', flur: '#dcb8a6', wohnzimmer: '#c9dcb4', kueche: '#f7e9c4', garage: '#a9a3b8', badezimmer: '#a9c9c4', wildgarten: '#c98f6a' } as const, PAPPFARBE = '#cda06c';
+const WANDFARBE = { schlafzimmer: '#7fabb9', flur: '#dcb8a6', wohnzimmer: '#c9dcb4', kueche: '#f7e9c4', garage: '#a9a3b8', badezimmer: '#a9c9c4', heizraum: '#d9dccb', terrarien: '#4d4a72', wildgarten: '#c98f6a' } as const, PAPPFARBE = '#cda06c';
 export const wandfarbe = (h: Wandhalt): string => (h.pappe ? PAPPFARBE : WANDFARBE[raumBei(h.x + h.nx * 0.2, h.z + h.nz * 0.2) ?? 'flur']);
 
 const vec = (farbe: string): string => { const c = new Color(farbe); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };

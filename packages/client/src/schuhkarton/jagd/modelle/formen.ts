@@ -2,13 +2,19 @@
 import type { Bone } from 'three';
 
 import { HANDHOCH, INNEN, raumBei, TIEFE, type Fleck, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Punkt, Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { AUSSENWAND, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 /** So dick sind die Außenwände; innen sitzen sie genau auf INNEN. */
-export { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
+export { AUSSENWAND };
 
+import { imPlan } from './garagenlage';
 import { amBoden, FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 
 export interface Kanten { x0: number; x1: number; z0: number; z1: number }
+/** Der Streifen zwischen Bad und Terrarienraum hinter dem Spinnentunnel, innen gemessen: Darin liegen nur Rohre der Heizung (heizraum.ts), hinein kommt niemand. */
+export const ROHRGASSE = { x0: BAD.x1 + AUSSENWAND, x1: TERRARIENRAUM.x0 - AUSSENWAND, z0: VERBINDUNG.z1 + AUSSENWAND, z1: BAD.z1 } as const satisfies Kanten;
 /** Je Tunnelnetz eine Farbe, an seinen Löchern, auf der Karte und unten an den Wänden: So sieht man, welche zusammenhängen. */
 export const NETZFARBEN = ['#4f8fb0', '#e0a93a', '#a2588c', '#d9785f'] as const;
 /** Und die Rohre in den Wänden: an ihren Öffnungen, innen am Rand und auf der Karte. */
@@ -38,7 +44,8 @@ export const fusshoehe = (m: Moebel): number => m.y - (m.dicke ?? m.y);
 export const sichthoehe = (m: Moebel): number => (NIEDRIG.has(m.art) ? SCHNITT : m.y > HANDHOCH && fusshoehe(m) === 0 ? MOEBELSCHNITT : m.y);
 
 /**
- * Ein Stück Haus mit eigenen Netzen: je Zimmer eines, die Garage und der Garten. Was nicht im Bild ist, lässt die Grafikkarte so ganz aus.
+ * Ein Stück Haus mit eigenen Netzen: je Zimmer eines, die Garage und der Garten. Was nicht im Bild ist, lässt die Grafikkarte so ganz aus. Alle zählen in den Maßen des
+ * Hauses, nur die Garage in ihrem Bauplan (garagenlage.ts).
  * An `wand` hängen die Wände über dem Schnitt und an `oben`, was sonst nur die Menschen sehen: Tischplatten, Lampen, Bilder. Das Alien
  * schaut von oben darauf und sähe darunter nichts. `loch`: die Mauselöcher, für das Alien so niedrig wie die Mauer. `krone`: die
  * Schnittflächen, die nur das Alien sieht. `boden`: was flach liegt und deshalb keinen Schatten wirft.
@@ -47,6 +54,8 @@ export interface Abteil { k: Bastler; boden: Bone; fest: Bone; krone: Bone; wand
 export type Ort = Raum | 'garten';
 export type Haus = Readonly<Record<Ort, Abteil>>;
 export const abteilBei = (h: Haus, x: number, z: number): Abteil => h[raumBei(x, z) ?? 'garten'];
+/** Dasselbe für ein Ding aus den Regeln, und das Ding in den Maßen, in denen dort gebaut wird. */
+export const platzFuer = <P extends Punkt & { b?: number; t?: number }>(h: Haus, p: P): Abteil & { da: P } => ({ ...abteilBei(h, p.x, p.z), da: imPlan(p) });
 
 export const LEISTE: Anstrich = { farbe: FARBE.creme, muster: 'stift' };
 export const HOLZ: Anstrich = { farbe: FARBE.holz, muster: 'dielen', linie: 1.1 };

@@ -203,18 +203,19 @@ test('Aktionscode: zwei Konten bekommen beide die Belohnung, dasselbe Konto nur 
   const vorherA = await s.muenzen(anna.id);
   const vorherB = await s.muenzen(ben.id);
 
-  // Der Testcode aus der Migration: 50 Muenzen, sofort gueltig.
-  const a = await einloesen(s, anna.kopf, 'bw advt vq4x');
+  // Ein eigener Code ohne Ende: Der Testcode aus der Migration (BW-ADVT-VQ4X) gilt seit Neujahr 2027 nicht mehr.
+  await s.ctx.db.insert(schema.aktionsCode).values({ code: 'BW-CCCC-HHHH', muenzen: 50 });
+  const a = await einloesen(s, anna.kopf, 'bw cccc hhhh');
   assert.equal(a.statusCode, 200, a.body);
   assert.equal(a.json().muenzen, 50);
   assert.deepEqual(a.json().items, []);
   assert.equal(await s.muenzen(anna.id), vorherA + 50);
 
-  const b = await einloesen(s, ben.kopf, 'BW-ADVT-VQ4X');
+  const b = await einloesen(s, ben.kopf, 'BW-CCCC-HHHH');
   assert.equal(b.statusCode, 200, b.body);
   assert.equal(await s.muenzen(ben.id), vorherB + 50);
 
-  const nochmal = await einloesen(s, anna.kopf, 'BW-ADVT-VQ4X');
+  const nochmal = await einloesen(s, anna.kopf, 'BW-CCCC-HHHH');
   assert.equal(nochmal.statusCode, 400);
   assert.equal(nochmal.json().code, 'codeUngueltig');
   assert.equal(await s.muenzen(anna.id), vorherA + 50, 'kein zweites Mal');

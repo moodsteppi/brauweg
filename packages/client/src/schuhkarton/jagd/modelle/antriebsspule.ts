@@ -5,8 +5,8 @@
  */
 import { Matrix4, type Bone } from 'three';
 
-import { RUTSCHBAHN, RUTSCHE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { RUTSCHBAHN, RUTSCHE_MASS as RUTSCHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGE_MASS as GARAGE, ortImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, lage, mische, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
@@ -27,7 +27,7 @@ const aussen = (w: number, r: number, y: number): Matrix4 => lage(-Math.cos(w) *
 interface Schnitt { p: Punkt3; vor: P3; quer: P3; hoch: P3 }
 function schnitte(): Schnitt[] {
   // Im geraden Stück genügt ein Punkt je Meter, in der Spule stehen sie dicht genug.
-  const weg = RUTSCHBAHN.filter((p) => p.z >= G.z0);
+  const weg = RUTSCHBAHN.map(ortImPlan).filter((p) => p.z >= G.z0);
   return weg.map((p, i): Schnitt => {
     const a = weg[Math.max(0, i - 1)]!, b = weg[Math.min(weg.length - 1, i + 1)]!, t = [b.x - a.x, b.y - a.y, b.z - a.z] as const, l = Math.hypot(...t), q = Math.hypot(t[0], t[2]);
     return { p, vor: [t[0] / l, t[1] / l, t[2] / l], quer: [t[2] / q, 0, -t[0] / q], hoch: [(t[1] / l) * -(t[0] / q), q / l, (t[1] / l) * -(t[2] / q)] };

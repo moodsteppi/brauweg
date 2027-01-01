@@ -1,13 +1,14 @@
 /**
  * Durchgänge: welche diese Runde vernagelt sind, aufbrechen und hindurch.
  *
- * Aktionen: { art: 'tun' } vor einem Durchgang. Ist er offen, geht es sofort los; den Weg führt ab da bewegung.ts (Lauffigur.gang).
+ * Durch einen offenen Durchgang läuft man einfach hindurch, auch durch das Kippfenster und in die Löcher im Boden: Das rechnet bewegung.ts (einstieg.ts), damit das Gerät es im selben Takt zeigt,
+ *   und führt einen dann den ganzen Weg (Lauffigur.gang).
+ * Aktionen: { art: 'tun' } vor einem Durchgang. Unter einem offenen Loch geht es damit hinauf; weiterzulaufen genügt dort auch, aber unten läuft man meistens nur vorbei.
  *   Ist er verriegelt, fehlt ihm zweierlei, und was zuerst kommt, ist gleich. Ist sein Werkzeug da (erkunden.ts), setzt der Druck es an, und das war es damit (`drin`).
  *   Sind alle Schlüssel da (kasten.ts), macht sich die Figur an den Schlössern zu schaffen: tutAn = { art: 'ausgang', nr }, zustand 'knackt', bis sie losläuft oder er
  *   offen ist. Das Spiel dazu führt knacken.ts. Wer beim Aufgehen dabei ist, geht gleich hindurch, sonst bräuchte es genau im
- *   gefährlichsten Augenblick noch einen Druck. Der Weg aus dem Schuhkarton steht offen (karton.ts), und dort oben braucht es gar keinen Druck: Wer hineinläuft, ist
- *   unterwegs. Nur an der Leiter wird gedrückt, denn sie hält einen lange fest, und daran vorbei will man auch.
- *   Wer im Sprung über einem Loch im Boden herunterkommt, fällt ebenso ohne Druck hinein; das rechnet bewegung.ts, damit das Gerät es im selben Takt zeigt.
+ *   gefährlichsten Augenblick noch einen Druck. Der Weg aus dem Schuhkarton steht offen (karton.ts), und wer dort oben hineinläuft, ist
+ *   ebenfalls unterwegs; darauf achtet schritt().
  *   Legt das Alien etwas Schweres auf ein Loch im Boden (dinge.ts), ist es zu. Von unten stemmt man es weg: ein Knackspiel, dann fliegt das Ding beiseite. Das kracht so, dass
  *   jedes Alien die Stelle erfährt, nicht nur die Richtung. Hinauf geht es danach nicht von selbst: Manchmal will man gerade nicht dort sein, wo es gekracht hat.
  * Am Damm im Wildgarten kommt die Kurbel vor dem letzten Schloss: Das ist hier keines, sondern das Aufkurbeln (wartetAufKurbel in tun.ts, knack/kurbeln.ts).
@@ -33,14 +34,16 @@ export function auslosen(nummern: readonly number[], offen: number, zufall: () =
   return zu;
 }
 
+/** Wer aus dem Schuhkarton kommt, ist unterwegs und noch kurz danach nicht zu greifen: Sonst brauchte die Hand nur davor zu warten. */
+export const unterwegsHinaus = (f: Mensch, nr: number, zeit: number): void => { f.unangreifbarBis = zeit + gangDauer(DURCHGAENGE[nr]!) + MENSCH.unangreifbar; };
+
 export const durchgang: RegelteilFabrik = () => {
   function gehe(k: Kontext, f: Mensch, nr: number, rueck: boolean): void {
     f.tutAn = null;
     f.knack = null;
     k.melde({ art: 'durchgang', mensch: f.id, durchgang: nr, rueck, x: f.x, y: f.y, z: f.z });
     beginneGang(f, nr, rueck);
-    // Wer aus dem Schuhkarton kommt, ist unterwegs und noch kurz danach nicht zu greifen: Sonst brauchte die Hand nur davor zu warten.
-    if (DURCHGAENGE[nr]!.karton) f.unangreifbarBis = k.welt.zeit + gangDauer(DURCHGAENGE[nr]!) + MENSCH.unangreifbar;
+    if (DURCHGAENGE[nr]!.karton) unterwegsHinaus(f, nr, k.welt.zeit);
   }
 
   /** Liegt etwas darauf, ist ein Loch zu, und zwar jedes Mal wieder ganz; nimmt es jemand weg, ist es offen. */

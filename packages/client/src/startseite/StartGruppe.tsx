@@ -47,6 +47,9 @@ import { fuehlen } from '../fuehlen';
 import { spiele as klang } from '../klang';
 import './kistenregal.css';
 import { KistenRegal, useMeldeEbene } from './KistenRegal';
+import { type Kulisse, kulissenBild, kulissenMedaillon, useForm, useKulisse, zeichen } from './kulisse';
+import './kulisse.css';
+import { Kulissenleben } from './Kulissenleben';
 import { bereiteTruhen, kistenNeu } from '../kisten/kisten';
 import { MememoryBotStaerke } from './MememoryBotStaerke';
 
@@ -603,6 +606,14 @@ export function StartGruppe({
   // oder jemand allein vom Web in die App wechselt.
   const fehltHier = ((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel);
   const spielZeile = fehltHier ? t('sg.wahl.fehltHier') : gewaehlt.name;
+  // Kistenregal (Robin, 07.12.2026 abgenommen): nur mit Umfang `kisten`, und
+  // `?kisten=alt` zeigt die Startseite von vorher (siehe kisten/kisten.ts).
+  const regalAn = kistenNeu();
+  // Die Startseite im Look des gewählten Spiels (kulisse.ts). Ohne Regal fehlt die Bühne dafür, und ein
+  // Ersatzspiel, das niemand gewählt hat, bestimmt auch keinen Look.
+  const regalbuehne = useRef<HTMLDivElement>(null);
+  const form = useForm(regalbuehne, regalAn);
+  const kulisse = useKulisse(fehltHier ? '' : gewaehlt.spiel, form, eigene);
   const sichtModusRoh = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
   // Raid ohne gültige Teamgröße heißt Squad, nicht die erste Art (Solo).
   const sichtModus = sichtModusRoh.spiel === 'raid' ? { ...sichtModusRoh, art: raidTeam(sichtModusRoh.art) } : sichtModusRoh;
@@ -1155,9 +1166,6 @@ export function StartGruppe({
     void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
   };
 
-  // Kistenregal (Robin, 07.12.2026 abgenommen): nur mit Umfang `kisten`, und
-  // `?kisten=alt` zeigt die Startseite von vorher (siehe kisten/kisten.ts).
-  const regalAn = kistenNeu();
   const vorschlagsbild = (spiel: string): Vorschlagsbild => {
     const eintrag = katalog.find((k) => k.spiel === spiel);
     return { name: eintrag?.name ?? spiel, bild: eintrag?.bild ?? modusBild(spiel) };
@@ -1184,6 +1192,7 @@ export function StartGruppe({
       onPlus={() => sekunden == null && setBlatt('einladen')}
       onIch={() => setBlatt('emote')}
       podest={regalAn}
+      kulisse={kulisse}
       countdown={!allein && laeuftCountdown && alleBereit}
       spielbild={vorschlagsbild}
       meldung={blase}
@@ -1194,7 +1203,7 @@ export function StartGruppe({
   const ueberall = meldungen.some((m) => m.ueberall);
   const meldungenDarueber = !!blatt || (ueberall && (weggeschoben || verdeckt || ebeneOffen));
   return (
-    <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
+    <div className="sg" data-startseite="neu" data-regal={regalAn || undefined} data-kulisse={kulisse ?? undefined} data-form={(kulisse && form) || undefined}>
       <div className="sg-oben">
         {/* Aufgaben und Belohnungen öffnen dasselbe Blatt (Tom, 30.11.2026: „ist das
             Gleiche") — darum EIN Knopf mit beiden Zahlen. Liegt nur eine Truhe bereit,
@@ -1206,14 +1215,14 @@ export function StartGruppe({
           onClick={aufgaben === 0 && truhen > 0 ? onBelohnungen : onHeute}
           aria-label={aufgaben + truhen > 0 ? tf('sg.aufgaben.ariaBereit', { n: aufgaben + truhen }) : t('sg.aufgaben.aria')}
         >
-          <img src="/hub/icon-aufgaben.webp" alt="" />
+          <img src={zeichen(kulisse, 'aufgaben', '/hub/icon-aufgaben.webp')} alt="" />
           <span>{t('sg.aufgaben')}</span>
           {aufgaben + truhen > 0 && <b className="sg-zahl">{aufgaben + truhen}</b>}
         </button>
         {kalender && <KalenderKnopf sicht={kalender} onOeffne={() => setKalenderOffen(true)} />}
         <span className="sg-luft" />
         <button type="button" className="sg-rund" onClick={() => setBlatt('freunde')} aria-label={t('sg.freunde')}>
-          <img src="/hub/icon-freunde.webp" alt="" />
+          <img src={zeichen(kulisse, 'freunde', '/hub/icon-freunde.webp')} alt="" />
           {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}
         </button>
         {!ohneBeispiele && (
@@ -1248,7 +1257,10 @@ export function StartGruppe({
           zwei Kästen lägen bei jeder Bildschirmbreite anders übereinander, und
           die Kisten schwebten neben dem Brett statt darauf zu stehen. */}
       {regalAn ? (
-        <div className="sg-regalbuehne" data-saison={aktuelleSaison() ?? undefined}>
+        <div ref={regalbuehne} className="sg-regalbuehne" data-saison={(!kulisse && aktuelleSaison()) || undefined}>
+          {/* Die Welt des gewählten Spiels (kulisse.ts). Ein eigenes Element statt `::before`: Es reicht hinter Spielen bis an die Reiter. */}
+          {kulisse && <div key={kulisse} className="sg-kulisse" aria-hidden="true" style={{ backgroundImage: `url(${kulissenBild(kulisse, form ?? 'hoch')})` }} />}
+          {kulisse && <Kulissenleben key={`${kulisse}-leben`} kulisse={kulisse} />}
           {buehne}
           <KistenRegal gems={me.gems} onGuthaben={() => onGuthaben?.()} onEbene={setKisteOffen} />
         </div>
@@ -1293,8 +1305,8 @@ export function StartGruppe({
             aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: spielZeile })}
           >
             <span className="sg-medaillon" aria-hidden="true">
-              <i style={fehltHier ? undefined : { backgroundImage: `url(${gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
-              <img src="/start/gruppe/ring.webp" alt="" />
+              <i style={fehltHier ? undefined : { backgroundImage: `url(${kulissenMedaillon(kulisse, sichtModus.art) ?? gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
+              <img src={zeichen(kulisse, 'ring', '/start/gruppe/ring.webp')} alt="" />
             </span>
             {sucht ? (
               <span className="sg-spielen-text">
@@ -1637,6 +1649,7 @@ function Buehne({
   onPlus,
   onIch,
   podest = false,
+  kulisse = null,
   countdown = false,
   meldung,
   spielbild,
@@ -1660,6 +1673,8 @@ function Buehne({
   onIch: () => void;
   /** Über dem Kistenregal: Plätze auf dem gemalten Podest (`podestPlaetze`). */
   podest?: boolean;
+  /** Die Welt des gewählten Spiels; ohne sie Taverne und Jahreszeit. */
+  kulisse?: Kulisse | null;
 }): React.JSX.Element {
   const allein = gruppe.length === 1;
   const [ref, h, w] = useMasse<HTMLElement>();
@@ -1692,6 +1707,7 @@ function Buehne({
   const belegung = reihenfolge.map((m, i) => ({ m, p: plaetze[i]! }));
   const sortiert = [...belegung].sort((a, b) => Number(b.p.hinten) - Number(a.p.hinten));
   const px = (anteil: number): string => `${Math.round(anteil * h)}px`;
+  const plusBild = zeichen(kulisse, 'plus', '/start/gruppe/plus.webp');
   // Wo eine Sprechblase aufsetzt: Das Figurenblatt ist oben gut ein Fünftel leer, der Kopf beginnt erst darunter.
   const kopfOben = (p: { fuss: number; hoehe: number }): string => `max(110px, calc(${p.fuss * 100}% - ${px(p.hoehe * 0.8)}))`;
   /*
@@ -1733,12 +1749,12 @@ function Buehne({
   };
 
   return (
-    <section ref={ref} className="sg-buehne" data-allebereit={countdown || undefined} data-saison={aktuelleSaison() ?? undefined} aria-label={tf('sg.gruppe.standAria', { n: gruppe.length, max: kapazitaet })}>
+    <section ref={ref} className="sg-buehne" data-allebereit={countdown || undefined} data-saison={(!kulisse && aktuelleSaison()) || undefined} aria-label={tf('sg.gruppe.standAria', { n: gruppe.length, max: kapazitaet })}>
       {suchBalken ?? (!allein && <div className="sg-buehne-schild">{gruppe.length > kapazitaet ? tf('sg.gruppe.spielWechseln', { n: gruppe.length }) : tf('sg.gruppe.stand', { n: gruppe.length, max: kapazitaet })}</div>)}
       {allein && (
         <>
           {plusAllein.map((p) => (
-            <PlusPlatz key={p.x} x={p.x} fuss={p.fuss} hoehe={px(p.hoehe)} onClick={onPlus} />
+            <PlusPlatz key={p.x} x={p.x} fuss={p.fuss} hoehe={px(p.hoehe)} bild={plusBild} onClick={onPlus} />
           ))}
         </>
       )}
@@ -1759,7 +1775,7 @@ function Buehne({
           onClick={m.ich ? onIch : undefined}
           aria-label={m.ich ? t('sg.figur.ich') : m.name}
         >
-          <LobbyFigur figur={m.figur} teile={m.teile} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} onFertig={() => onFertig(m.id)} />
+          <LobbyFigur figur={m.figur} teile={m.teile} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} kulisse={kulisse} onFertig={() => onFertig(m.id)} />
           {!allein && <BereitAbzeichen bereit={m.bereit} kennung={m.id} text={`${m.name}: ${m.bereit ? t('sg.figur.bereit') : t('sg.figur.nichtBereit')}`} />}
           <span className="sg-name" data-ich={m.ich || undefined}>
             {m.id === fuehrt && <img className="sg-krone" src="/hub/krone.png" alt={t('sg.figur.fuehrt')} />}
@@ -1785,13 +1801,13 @@ function Buehne({
       <div aria-live="polite">{sprech()}</div>
       {countdown && <div className="sg-allebereit" role="status">{t('sg.gruppe.alleBereitRuf')}</div>}
       {zeigePlus && plaetze[gruppe.length] && (
-        <PlusPlatz x={plaetze[gruppe.length]!.x} fuss={plaetze[gruppe.length]!.fuss} hoehe={px(plaetze[gruppe.length]!.hoehe)} onClick={onPlus} />
+        <PlusPlatz x={plaetze[gruppe.length]!.x} fuss={plaetze[gruppe.length]!.fuss} hoehe={px(plaetze[gruppe.length]!.hoehe)} bild={plusBild} onClick={onPlus} />
       )}
     </section>
   );
 }
 
-function PlusPlatz({ x, fuss, hoehe, onClick }: { x: number; fuss: number; hoehe: string; onClick: () => void }): React.JSX.Element {
+function PlusPlatz({ x, fuss, hoehe, bild, onClick }: { x: number; fuss: number; hoehe: string; bild: string; onClick: () => void }): React.JSX.Element {
   return (
     <button
       type="button"
@@ -1805,7 +1821,7 @@ function PlusPlatz({ x, fuss, hoehe, onClick }: { x: number; fuss: number; hoehe
       aria-label={t('sg.figur.plus')}
     >
       {/* Nur das gemalte Plus und ein kleines Schild — Robin: ein Rahmen drumherum zieht den Blick vom eigenen Pinguin weg. */}
-      <img className="sg-plus-bild" src="/start/gruppe/plus.webp" alt="" />
+      <img className="sg-plus-bild" src={bild} alt="" />
       <span className="sg-name">{t('sg.einladen')}</span>
     </button>
   );

@@ -3,8 +3,8 @@
  *
  * Aktionen: { art: 'tun' } vor der Scheibe, in der Höhle: tutAn = { art: 'terrarium' }, zustand 'knackt'. Drei Aufgaben der Reihe nach (TERRARIUMSPIELE), das Spiel dazu
  *   führt knacken.ts. Es arbeitet immer nur einer daran.
- * - Jeder Fehler macht Lärm: Jedes Alien hört sofort, aus welcher Richtung er kam, wie bei einem Krachmacher, und die Schallwelle findet einen noch einen Augenblick lang. Die Aufgabe
- *   fängt von vorn an, geschaffte bleiben geschafft (danebengegangen).
+ * - Jeder Fehler macht Lärm: Jedes Alien hört sofort, aus welcher Richtung er kam, wie bei einem Krachmacher, und die Schallwelle findet einen noch einen Augenblick lang. Er kostet
+ *   aber nur ein Stück der Aufgabe (knacken.ts), geschaffte bleiben geschafft.
  * - Geht er weg, muss er die angefangene beim nächsten Mal auch wieder von vorn beginnen: Sonst schnitte man in lauter kleinen Häppchen, jedes Mal nur bis zum ersten Schritt der Hand.
  * - Sind alle drei geschafft, geht der Deckel auf, und auf dem Weg hinaus stößt sie die große Klappe auf (kreatur.ts). Das Alien erfährt davon nichts, es hört erst die Kreatur.
  * - Danach ist lange Pause (TERRARIUMWERTE.pause, gerechnet ab ihrer Heimkehr, die trägt kreatur.ts ein), und nach dem zweiten Mal ist Schluss.
@@ -23,10 +23,9 @@ const SCHEIBE: Punkt3 = { x: TERRARIUM.x, y: TERRARIUM.y + TERRARIUM.h / 2, z: T
 /** Lässt es sich gerade öffnen? Ob schon jemand daran sitzt, ist eine andere Frage. */
 export const terrariumBereit = ({ terrarium: t, kreatur, zeit }: Pick<Welt, 'terrarium' | 'kreatur' | 'zeit'>): boolean => kreatur.lage === 'drin' && t.male < TERRARIUMWERTE.jeRunde && zeit >= t.wieder - EPS;
 
-/** Es quietscht, schabt oder klingelt. Den Rest, die Sperre und das neue Spiel, macht knacken.ts. */
+/** Es quietscht, schabt oder klingelt. Den Rest, die Sperre und wie weit es zurückgeht, macht knacken.ts. */
 export function danebengegangen(k: Kontext, f: Mensch, was: TerrariumArt): void {
   const { welt } = k;
-  welt.terrarium.fortschritt = 0;
   f.lautBis = Math.max(f.lautBis, welt.zeit + TERRARIUMWERTE.laut);
   k.melde({ art: 'terrariumLaerm', mensch: f.id, was, ...SCHEIBE });
   laermt(k, SCHEIBE);

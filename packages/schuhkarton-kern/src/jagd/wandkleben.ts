@@ -9,10 +9,11 @@
  * Wo daneben eine Tür, ein Loch oder ein Ausgang sitzt oder wo er davor nicht frei herunterfallen könnte, prallt er ab wie bisher (`haltBei` = null).
  */
 import { DURCHGAENGE, KARTONWAENDE, MAUERN, MAUSELOECHER, MAUER, TUEREN, dingFlaeche, imKarton, istFrei, klemme, unterkante } from './arena.js';
-import { BADTUER } from './badezimmer.js';
+import { BADTUER, HEIZRAUM, HEIZTUER } from './badezimmer.js';
 import { ROLLTOR } from './fliegerplatz.js';
-import { AUSSENWAENDE, GARAGENTOR, GARTENTUEREN, VERBINDUNG, bereichBei } from './grund.js';
+import { AUSSENWAENDE, GARAGENTOR, GARTENTUEREN, TUNNELLUKE, VERBINDUNG, bereichBei } from './grund.js';
 import { imStadt } from './stadt.js';
+import { TERRARIENTUER } from './terrarienraum.js';
 import { LOECHER, untenDrin } from './tunnel.js';
 import type { DingStand, Flaeche, Lauffigur, Punkt, Punkt3, Wandhalt, Welt } from './typen.js';
 import { MENSCH, WURF } from './werte.js';
@@ -34,8 +35,8 @@ const WAENDE: readonly Flaeche[] = [...MAUERN, ...AUSSENWAENDE, ...KARTONWAENDE]
 interface Luecke { achse: 'x' | 'z'; bei: number; von: number; bis: number; rahmen?: number }
 /** Wo etwas durch die Wand führt. Viele davon sind für den Körper im Kern geschlossen (die Glastüren, die Klappen), an ihnen hängt trotzdem niemand. */
 const LUECKEN: readonly Luecke[] = [
-  ...TUEREN.map((t) => ({ ...t, bei: MAUER[t.achse], rahmen: TUERRAHMEN })), ...MAUSELOECHER.map((t) => ({ ...t, bei: MAUER[t.achse] })), ...GARTENTUEREN, GARAGENTOR, BADTUER, { achse: 'x', bei: ROLLTOR.x, von: ROLLTOR.z0, bis: ROLLTOR.z1 },
-  ...[VERBINDUNG.x0, VERBINDUNG.x1].map((bei): Luecke => ({ achse: 'x', bei, von: VERBINDUNG.z0, bis: VERBINDUNG.z1 })),
+  ...TUEREN.map((t) => ({ ...t, bei: MAUER[t.achse], rahmen: TUERRAHMEN })), ...MAUSELOECHER.map((t) => ({ ...t, bei: MAUER[t.achse] })), ...GARTENTUEREN, GARAGENTOR, BADTUER, HEIZTUER, TERRARIENTUER, { achse: 'z', bei: ROLLTOR.z, von: ROLLTOR.x0, bis: ROLLTOR.x1 },
+  ...[VERBINDUNG.x0, VERBINDUNG.x1].map((bei): Luecke => ({ achse: 'x', bei, von: VERBINDUNG.z0, bis: VERBINDUNG.z1 })), { achse: 'z', bei: HEIZRAUM.z1, ...TUNNELLUKE },
 ];
 /** Was höher sitzt, etwa das Fenster über der Küchenzeile, stört hier unten nicht. */
 const DURCHLAESSE: readonly Punkt3[] = DURCHGAENGE.filter((d) => !d.unten || d.art === 'rohrloch').flatMap((d) => [d.a, d.b]).filter((p) => p.y > -0.5 && p.y < 3);

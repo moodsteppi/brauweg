@@ -12,10 +12,8 @@ vi.mock('../klang', () => ({
     return k;
   },
 }));
-import { dauerklaenge, dringtDurch, FEIER, hoertNurSie, lageAus, ohrAus, ortZu, verbindeJagdKlang, vortaenzer } from './anschluss';
+import { dauerklaenge, dringtDurch, hoertNurSie, lageAus, ohrAus, ortZu, verbindeJagdKlang, vortaenzer } from './anschluss';
 import type { Klangmelder } from '../klang';
-import { laenge, zufallAus } from '../../klang/schicht';
-import { KLAENGE } from './rezepte';
 
 const runde = (): Runde => new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] });
 const sicht = (rolle: Rolle = 'mensch', f: (s: Sicht) => void = () => {}): Sicht => {
@@ -213,20 +211,21 @@ describe('Anschluss', () => {
     vi.advanceTimersByTime(60); expect(tanz).toHaveBeenLastCalledWith(null);
     weg();
   });
-  it('auf dem Treppchen spielt es für den Churro, der entkommen ist, erst nach dem Schlussklang', () => {
-    const feier: { sicht: Sicht | null; gefeiert: number | null } = { sicht: null, gefeiert: null };
-    const ende = (skin: number, lage: 'frei' | 'karton'): Sicht => sicht('mensch', (s) => { s.uhr.phase = 'ende'; s.sitze.find((x) => x.mensch === s.stand[0]!.id)!.skin = skin as never; s.stand[0]!.lage = lage; });
-    feier.sicht = ende(13, 'frei');
-    const weg = verbindeJagdKlang({ ...netz, ablauf: feier }, 'mensch', { geraet });
+  it('auf dem Treppchen bleibt es still, auch wenn der Churro entkommen ist oder beim Ende noch tanzte', () => {
+    const ende = (phase: Sicht['uhr']['phase']): Sicht => sicht('mensch', (s) => {
+      s.uhr.phase = phase;
+      for (const e of s.stand) { e.lage = 'frei'; s.sitze.find((x) => x.mensch === e.id)!.skin = 13; }
+      for (const m of s.menschen) m.tanzt = 0;
+    });
+    ablauf.sicht = ende('spiel');
+    const weg = verbindeJagdKlang(netz, 'mensch', { geraet });
     anPult!({} as never);
-    for (const n of ['sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden'] as const) expect(laenge(KLAENGE[n].baue(zufallAus(1))), n).toBeLessThanOrEqual(FEIER.ab);
-    const { tanz } = klaenge.gebaut[0]!, nach = (s: number): unknown => { vi.advanceTimersByTime(s * 1000); return tanz.mock.lastCall![0]; };
-    // Solange noch der Fluchtfilm läuft, ist kein Treppchen da.
-    expect(nach(5)).toBeNull();
-    feier.gefeiert = performance.now() / 1000;
-    expect(nach(FEIER.ab - 0.2)).toBeNull();
-    expect(nach(0.4)).toMatchObject({ laut: FEIER.laut });
-    for (const s of [ende(3, 'frei'), ende(13, 'karton')]) { feier.sicht = s; expect(nach(0.1)).toBeNull(); }
+    const { tanz } = klaenge.gebaut[0]!;
+    vi.advanceTimersByTime(60); expect(tanz.mock.lastCall![0]).not.toBeNull();
+    ablauf.sicht = ende('ende');
+    const ruf = tanz.mock.calls.length;
+    vi.advanceTimersByTime(20_000);
+    expect(new Set(tanz.mock.calls.slice(ruf).map(([x]) => x as unknown))).toEqual(new Set([null]));
     weg();
   });
 

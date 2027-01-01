@@ -97,7 +97,7 @@ function eichreiter(t: number): Punkt3 & { gier: number; neigt?: number } {
 }
 const WAGEN: Wegpunkt[] = [[4.4, 2.3, -8.96, -44], [5.4, 2.3, -8.96, -21], [6, 2.3, -8.96, -12.5], [6.5, 2.3, -8.96, -10.4]];
 const marke = (um: number, ort: Punkt3, rest: Omit<Fluchtmarke, 'um' | 'ort'>): Fluchtmarke => ({ um, ort: im(ort), ...rest });
-const laubfetzen = (zahl: number, wucht: number): NonNullable<Fluchtmarke['teile']> => ({ zahl, farben: LAUB, wucht, gross: 0.6 });
+const laubfetzen = (zahl: number, wucht: number): NonNullable<Fluchtmarke['teile']> => ({ zahl, farben: LAUB, wucht, gross: 0.24 });
 
 export const EICHHORNFILM = film(8, [
   { steht: 0.7, stuetzen: [
@@ -127,7 +127,7 @@ export const EICHHORNFILM = film(8, [
 }, [
   marke(0.36, { x: 0, y: 1.6, z: -2 }, { klang: 'deckel_schraubt', staerke: 0.5, hoehe: 1.7 }), marke(0.7, { x: 0, y: 1, z: -2 }, { klang: 'ente_quietscht', hoehe: 2, staerke: 0.4 }), marke(1.1, { x: 0, y: 0, z: -1 }, { klang: 'klettern_holz', staerke: 0.8 }), marke(1.25, { x: 0, y: 0, z: 1 }, { klang: 'klettern_holz', staerke: 0.9 }),
   marke(1.43, { x: 0, y: 0.2, z: 2.5 }, { klang: 'versteck_laub', teile: laubfetzen(14, 0.8), beben: 0.12 }), marke(1.6, { x: 0, y: 2, z: 5 }, { klang: 'weggeweht', staerke: 0.8 }),
-  marke(LANDET[1]!.t, { x: LANDET[1]!.x, y: 0.1, z: 0 }, { klang: 'versteck_laub', teile: laubfetzen(16, 0.8), beben: 0.1 }), marke(LANDET[2]!.t, { x: LANDET[2]!.x, y: 1.3, z: 0 }, { klang: 'ente_quietscht', hoehe: 0.7, teile: { zahl: 14, farben: FEDERN, wucht: 0.7, gross: 0.5 }, beben: 0.14 }), marke(LANDET[3]!.t, { x: LANDET[3]!.x, y: 0.2, z: 0 }, { klang: 'versteck_laub', teile: laubfetzen(16, 0.8), beben: 0.1 }),
+  marke(LANDET[1]!.t, { x: LANDET[1]!.x, y: 0.1, z: 0 }, { klang: 'versteck_laub', teile: laubfetzen(16, 0.8), beben: 0.1 }), marke(LANDET[2]!.t, { x: LANDET[2]!.x, y: 1.3, z: 0 }, { klang: 'ente_quietscht', hoehe: 0.7, teile: { zahl: 14, farben: FEDERN, wucht: 0.7, gross: 0.2 }, beben: 0.14 }), marke(LANDET[3]!.t, { x: LANDET[3]!.x, y: 0.2, z: 0 }, { klang: 'versteck_laub', teile: laubfetzen(16, 0.8), beben: 0.1 }),
   marke(WIPFEL + 0.05, { x: -10, y: 3, z: 0 }, { klang: 'weggeweht', staerke: 1 }), marke(5.35, { x: 2, y: -8, z: -16 }, { klang: 'stein_schabt', hoehe: 1.5, staerke: 0.7 }), marke(WEIT.an, { ...WEIT.nach, y: 0.2 }, { klang: 'holz_bricht', staerke: 0.35, hoehe: 0.8, teile: laubfetzen(26, 1.1), beben: 0.3 }), marke(6.3, WEIT.nach, { klang: 'versteck_laub' }), marke(STEHT, DANEBEN, { klang: 'entkommen' }), marke(7.4, { ...WEIT.nach, y: 1.4 }, { klang: 'kruemel_knirschen', hoehe: 1.3 }), marke(7.75, { ...WEIT.nach, y: 1.4 }, { klang: 'kruemel_knirschen', hoehe: 1.4 }),
 ]);
 
@@ -152,7 +152,7 @@ const maeherBei = (t: number): Teil & { gier: number; neigt: number } => {
 /** Wo die Spur schon liegt: je Stück seine Mitte und Richtung, und wann der Mäher darüber war. */
 export const MAEHSPUR = Array.from({ length: SPURSTUECKE }, (_, i) => { const t = 2.66 + ((i + 0.5) / SPURSTUECKE) * 2.72, p = aufWeg(MAEHWEG.wiese, t), v = tempo(MAEHWEG.wiese, t); return { t, x: p.x, z: p.z, gier: richtung(MAEHWEG.wiese, t), lang: v * (2.72 / SPURSTUECKE) + 0.5 }; });
 const fahrer = (m: Teil): Punkt3 => aufgesessen(m, MAEHERSITZ.y - 0.02, -MAEHERSITZ.z);
-const grasfetzen = (um: number, zahl: number): Fluchtmarke => { const p = maeherBei(um); return marke(um, { x: p.x - Math.sin(p.gier) * 1.9, y: 0.35, z: p.z - Math.cos(p.gier) * 1.9 }, { teile: { zahl, farben: GRAS, wucht: 0.9, gross: 0.4 } }); };
+const grasfetzen = (um: number, zahl: number): Fluchtmarke => { const p = maeherBei(um); return marke(um, { x: p.x - Math.sin(p.gier) * 1.9, y: 0.35, z: p.z - Math.cos(p.gier) * 1.9 }, { teile: { zahl, farben: GRAS, wucht: 0.9, gross: 0.16 } }); };
 
 export const MAEHERFILM = film(7.9, [
   { steht: 2.1, stuetzen: [
@@ -184,8 +184,8 @@ export const MAEHERFILM = film(7.9, [
   if (szene === 'abend') wild.beweg = { schnecke: { x: 1.75, y: 0, z: -2.6 - 0.05 * t, gier: Math.PI + 0.75 } };
   return { figur: { ...im(p), y: im(p).y + 0.72 * um, gier: m.gier + Math.PI * um, neigt: m.neigt * Math.cos(Math.PI * um), haltung: szene === 'abend' && t > 5.85 ? 'jubelt' : 'faehrt', tempo: 0 }, teile: {}, wild };
 }, [
-  marke(HECKE.gluht, { x: 1.3, y: 0.4, z: 1.5 }, { klang: 'laser_laedt', staerke: 0.8 }), ...[0.35, 0.6, 0.85].map((um, i) => marke(um, { x: [1.3, 0.3, -1.2][i]!, y: [1, 2.3, 1][i]!, z: 1.6 }, { teile: { zahl: 7, farben: GLUT, wucht: 0.5, gross: 0.3 } })), marke(1.14, { x: 0, y: 1, z: 1.5 }, { klang: 'laser_schuss', staerke: 0.9 }), marke(HECKE.liegt, { x: 0, y: 0.1, z: 3.2 }, { klang: 'holz_bricht', staerke: 0.8, staub: 0.9, beben: 0.3, teile: { zahl: 18, farben: LAUB, wucht: 1, gross: 0.7 } }),
-  marke(1.72, { x: 0, y: 0.6, z: -1 }, { klang: 'motor_an', hoehe: 1.25 }), marke(2.05, { x: 0, y: 1, z: 1 }, { klang: 'weggeweht', teile: { zahl: 16, farben: [...GLUT, ...LAUB], wucht: 1.1, gross: 0.5 }, beben: 0.2 }),
+  marke(HECKE.gluht, { x: 1.3, y: 0.4, z: 1.5 }, { klang: 'laser_laedt', staerke: 0.8 }), ...[0.35, 0.6, 0.85].map((um, i) => marke(um, { x: [1.3, 0.3, -1.2][i]!, y: [1, 2.3, 1][i]!, z: 1.6 }, { teile: { zahl: 7, farben: GLUT, wucht: 0.5, gross: 0.13 } })), marke(1.14, { x: 0, y: 1, z: 1.5 }, { klang: 'laser_schuss', staerke: 0.9 }), marke(HECKE.liegt, { x: 0, y: 0.1, z: 3.2 }, { klang: 'holz_bricht', staerke: 0.8, staub: 0.9, beben: 0.3, teile: { zahl: 18, farben: LAUB, wucht: 1, gross: 0.26 } }),
+  marke(1.72, { x: 0, y: 0.6, z: -1 }, { klang: 'motor_an', hoehe: 1.25 }), marke(2.05, { x: 0, y: 1, z: 1 }, { klang: 'weggeweht', teile: { zahl: 16, farben: [...GLUT, ...LAUB], wucht: 1.1, gross: 0.22 }, beben: 0.2 }),
   grasfetzen(2.85, 10), grasfetzen(3.05, 10), marke(3.1, { x: 0, y: 0.5, z: 4 }, { klang: 'flitzer_faehrt', hoehe: 0.8 }), grasfetzen(3.3, 10), grasfetzen(3.6, 9), grasfetzen(4, 8), marke(4.75, { x: 0, y: 1, z: 2 }, { klang: 'kreatur_fiept', hoehe: 0.7 }),
   marke(5.5, { x: 0, y: 1, z: -2 }, { klang: 'flitzer_faehrt', hoehe: 0.7, staerke: 0.7 }), grasfetzen(5.45, 12), grasfetzen(5.7, 9), marke(6.15, { x: 0, y: 1, z: -6 }, { klang: 'entkommen' }),
 ]);
@@ -217,7 +217,7 @@ const bootBei = (t: number): Teil & { gier: number; neigt: number; rollt: number
   const gier = schnell ? richtung(BOOTWEG.schnellen, t) * 1.3 + 0.18 * Math.sin(t * 5) : t >= PLATSCHT ? 0.55 * stufe(PLATSCHT + 0.1, 7.3, t) : 0.05 * Math.sin(t * 6);
   return { ...p, gier, neigt: klemme(gefaelle(bootsort, t), -0.75, 0.8) * (luft ? 0.7 : t >= PLATSCHT ? 0.25 : 0.85) + 0.05 * Math.sin(t * 7) * ruhig, rollt: (schnell ? 0.16 : 0.07) * Math.sin(t * 6.3) * ruhig };
 };
-const spritzer = (um: number, zahl: number, wucht: number, mehr: Partial<Fluchtmarke> = {}): Fluchtmarke => marke(um, { ...bootsort(um), y: bootsort(um).y + 0.25 }, { klang: 'bekleckst', staerke: 0.7, hoehe: 1.05, teile: { zahl, farben: WASSER, wucht, gross: 0.55 }, ...mehr });
+const spritzer = (um: number, zahl: number, wucht: number, mehr: Partial<Fluchtmarke> = {}): Fluchtmarke => marke(um, { ...bootsort(um), y: bootsort(um).y + 0.25 }, { klang: 'bekleckst', staerke: 0.7, hoehe: 1.05, teile: { zahl, farben: WASSER, wucht, gross: 0.15 }, ...mehr });
 /** Wer neben dem Boot her paddelt: seitlich, wie weit hinter ihm am Anfang und am Ende. Die erste überholt. */
 const RENNER = [{ seit: 2.15, von: -2.6, bis: 1.5 }, { seit: -2.1, von: 0.6, bis: -1.4 }, { seit: 1.75, von: 1.6, bis: 2.9 }] as const;
 /** Wann welche Note hochgeht. Die dritte überlegt länger. */
@@ -241,7 +241,7 @@ export const FLUTFILM = film(8.1, [
   const b = bootBei(t), szene: Szene = t < FLUT.schnitt ? 'damm' : t < SCHNELLEN ? 'schnellen' : 'see', wild: Wildbild = { szene, boot: { ...b, faehrt: t > 1.72 && !(t >= FAELLT && t < PLATSCHT) && t < 7 } }, beweg: NonNullable<Wildbild['beweg']> = {};
   if (szene === 'damm') {
     const weit = stufe(0.1, 0.75, t), hoch = stufe(FLUT.kommt, FLUT.oben, t) * (1 - 0.72 * stufe(FLUT.bricht, 2.2, t));
-    wild.damm = { weit, kurbel: weit * 3.4, druck: 1, gruen: { von: 0.5, bis: 0.75 }, strom: stufe(0.3, 1.2, t), staemme: 0, kracht: stufe(0.1, 0.3, t) * (1 - stufe(1.4, 1.9, t)) };
+    wild.damm = { weit, kurbel: weit * 3.4, strom: stufe(0.3, 1.2, t), staemme: 0, kracht: stufe(0.1, 0.3, t) * (1 - stufe(1.4, 1.9, t)) };
     // Hinter dem Damm steigt sie auf, trägt das Boot hinüber und fällt davor in sich zusammen.
     beweg.welle = { x: 0, y: 0, z: mische(-3.4, 0.5, stufe(FLUT.kommt, 1.5, t)), gross: 0.05 + 0.95 * hoch };
     wild.biber = { ort: { x: 1.62, y: 1.64, z: 0.25, gier: -0.25 }, aufgeregt: stufe(0.05, 0.25, t) };
@@ -258,8 +258,8 @@ export const FLUTFILM = film(8.1, [
   const um = { ...b, y: b.y + (jubelt ? 0.1 : 0) }, p = aufgesessen(um, BOOTSITZ.y, BOOTSITZ.z);
   return { figur: { ...im(p), gier: b.gier, neigt: b.neigt, haltung: jubelt ? 'jubelt' : t >= FAELLT && t < PLATSCHT ? 'winkt' : 'reitet', tempo: 0 }, teile: {}, wild };
 }, [
-  marke(0.12, { x: 0, y: 1, z: 0 }, { klang: 'holz_bricht', staerke: 0.7, beben: 0.3, teile: { zahl: 14, farben: ['#8a6443', '#b48d62', '#ecd3a2'], wucht: 1, gross: 0.6 } }), marke(0.35, { x: 0, y: 0.6, z: 1.4 }, { klang: 'rohr_platzt', staerke: 0.9, teile: { zahl: 20, farben: WASSER, wucht: 1.2, gross: 0.7 } }), marke(0.55, { x: 1.6, y: 2.4, z: 0.2 }, { klang: 'ente_quietscht', hoehe: 0.8, staerke: 0.7 }),
-  marke(1.05, { x: 0, y: 3.4, z: 0 }, { klang: 'weggeweht', staerke: 0.9 }), marke(1.35, { x: 0, y: 2.6, z: 1.4 }, { teile: { zahl: 22, farben: WASSER, wucht: 1.1, gross: 0.6 } }), spritzer(1.82, 26, 1.2, { beben: 0.35 }),
+  marke(0.12, { x: 0, y: 1, z: 0 }, { klang: 'holz_bricht', staerke: 0.7, beben: 0.3, teile: { zahl: 14, farben: ['#8a6443', '#b48d62', '#ecd3a2'], wucht: 1, gross: 0.24 } }), marke(0.35, { x: 0, y: 0.6, z: 1.4 }, { klang: 'rohr_platzt', staerke: 0.9, teile: { zahl: 20, farben: WASSER, wucht: 1.2, gross: 0.18 } }), marke(0.55, { x: 1.6, y: 2.4, z: 0.2 }, { klang: 'ente_quietscht', hoehe: 0.8, staerke: 0.7 }),
+  marke(1.05, { x: 0, y: 3.4, z: 0 }, { klang: 'weggeweht', staerke: 0.9 }), marke(1.35, { x: 0, y: 2.6, z: 1.4 }, { teile: { zahl: 22, farben: WASSER, wucht: 1.1, gross: 0.16 } }), spritzer(1.82, 26, 1.2, { beben: 0.35 }),
   ...STUFEN.map((s, i) => { let t = FLUT.schnitt; while (t < SCHNELLEN && aufWeg(BOOTWEG.schnellen, t).z < s + 2.7) t += 1 / 60; return spritzer(Math.min(t, SCHNELLEN - 0.05), 16, 0.95, { hoehe: 1 + i * 0.08, beben: 0.14 }); }), marke(3.7, { x: 2, y: 0.6, z: 0 }, { klang: 'ente_quietscht', hoehe: 1.15, staerke: 0.6 }), marke(4.35, { x: -2, y: 0.4, z: 4 }, { klang: 'ente_quietscht', hoehe: 1.3, staerke: 0.5 }),
   marke(FAELLT + 0.02, { ...SEE.kante, x: 0 }, { klang: 'weggeweht', staerke: 1 }), spritzer(PLATSCHT, 34, 1.4, { beben: 0.4, staerke: 1, hoehe: 0.85 }), ...NOTEN.map((um, i) => marke(um + 0.1, { x: (i - 1) * 1.3, y: 3.4, z: -2.6 }, { klang: 'ente_quietscht', hoehe: [1.1, 1.25, 0.85][i]!, staerke: 0.7 })), marke(6.95, { x: 0, y: 1, z: 2 }, { klang: 'entkommen' }),
 ]);

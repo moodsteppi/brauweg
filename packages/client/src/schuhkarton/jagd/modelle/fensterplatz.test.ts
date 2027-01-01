@@ -8,6 +8,7 @@ import { BLATTWERK, FENSTERBANK, GROSSER_TOPF, neuePflanze, PFLANZE, RANKE } fro
 import type { PflanzeSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { baueHaus, type Hausmodell } from './haus';
+import { gezeichneteEcken } from '../../modelle/stil-haus';
 
 /** Alle gezeichneten Ecken an Gelenken, die so heißen, in der Welt. */
 function ecken(h: Hausmodell, teil: RegExp): Vector3[] {
@@ -15,9 +16,9 @@ function ecken(h: Hausmodell, teil: RegExp): Vector3[] {
   h.gruppe.updateMatrixWorld(true);
   h.gruppe.traverse((o) => {
     if (!(o instanceof SkinnedMesh) || o.name !== 'flaechen') return;
-    const { index, drawRange } = (o as Mesh).geometry, ort = o.geometry.getAttribute('position'), haut = o.geometry.getAttribute('skinIndex');
+    const ort = o.geometry.getAttribute('position'), haut = o.geometry.getAttribute('skinIndex');
     o.skeleton.update();
-    for (const i of new Set((index!.array as Uint16Array).subarray(drawRange.start, drawRange.start + Math.min(index!.count, drawRange.count)))) {
+    for (const i of new Set(gezeichneteEcken((o as Mesh).geometry))) {
       if (teil.test(o.skeleton.bones[haut.getX(i)]!.name)) aus.push(o.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i)).applyMatrix4(o.matrixWorld));
     }
   });

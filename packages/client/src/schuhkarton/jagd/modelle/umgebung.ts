@@ -9,12 +9,14 @@
 import type { Bone, Camera } from 'three';
 import { Matrix4, Vector3 } from 'three';
 
-import { GARAGE, GARTENTORE, GELAENDE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARTENTORE, GELAENDE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WILDGARTEN, WILDHECKE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { amBoden, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
+import type { Schneise } from './flucht/schneise';
 import { HOLZ, kasten, kreis, type Zufall } from './formen';
 
 type P3 = [number, number, number];
@@ -43,6 +45,8 @@ export const LICHTUNGEN = [{ x: -41, z: 45, r: 12 }, { x: 31, z: -60, r: 13 }, {
 export const KAMERAPLAETZE: readonly (readonly [x: number, z: number, umkreis: number])[] = [[30.6, -62.6, 1.4], [-18.6, 3, 2.4], [-29.4, 7.8, 2], [75.8, -50.6, 2], [90.5, 44.5, 3.2], [96, 47.6, 3.6], [102.5, 50.5, 4.4], [97, 50.8, 1.6], [101, 53, 1.6], [104.4, 54.6, 1.6], [91.6, 38.7, 2.4], [-33.4, 48.8, 2], [-35, 46, 1.7], [-26.8, 40.8, 1.6], [93.2, 48.6, 2.2], [90.6, 45.9, 3.6], [-33.5, 46.6, 2.5], [28.4, -50.5, 1.8], [31, -57.6, 1.6],
   // Hinter der Schranke der Autostrecke: Dort fährt das Spielzeugauto hinaus, und von links schaut die Kamera zu.
   [57.4, -17, 4], [54.2, -20.6, 3]];
+/** Wie breit (Halbmesser) und hoch das meiste in der Wiese wird: Halme und Pilze, und Farne, Büsche und Steine. */
+const HALM = [0.5, 1.3] as const, STAUDE = [2, 1.9] as const;
 function beiseite(x: number, z: number): P2 {
   for (const [mx, mz, r] of KAMERAPLAETZE) { const dx = x - mx, dz = z - mz, l = Math.hypot(dx, dz); if (l < r) [x, z] = l < 1e-6 ? [mx + r, mz] : [mx + (dx / l) * r, mz + (dz / l) * r]; }
   return [x, z];
@@ -410,7 +414,7 @@ export class Umgebung {
   private springt = true;
   private zeigte = false;
 
-  constructor(private readonly k: Bastler, private readonly fein: boolean, private readonly sanft: boolean) {
+  constructor(private readonly k: Bastler, private readonly fein: boolean, private readonly sanft: boolean, /** Was in den Fluchtfilmen im Weg stünde, bleibt weg (flucht/schneise.ts). */ private readonly schneise: Schneise) {
     const p: Pinsel = { k, z: wuerfel(907), fein }, { z } = p, boden = k.gelenk('umland');
     this.fern = k.gelenk('berge');
     this.wolken = k.gelenk('wolken');
@@ -489,27 +493,31 @@ export class Umgebung {
     auf(ost.x + 1, ost.z + 5, () => { stein(p, 2.6, true); for (const s of [-1, 1]) k.bei(lage(s * 0.75, 1.35, 1.92, s * 0.15, -0.3), () => k.bogen(0, 0, 0.3, FARBE.tinte, 2.6, Math.PI + 0.3, RUND - 0.3, 6)); }, -R - 0.4);
     for (const [dx, dz, g] of [[-4.6, 6.4, 1.1], [6.5, 4.6, 1.4], [8, 1, 0.9]] as const) auf(ost.x + dx, ost.z + dz, () => stein(p, g, g > 1.2));
     auf(ost.x - 3, ost.z - 7, () => stumpf(p, 1, 1));
-    for (const l of LICHTUNGEN) for (let i = 0; i < (fein ? 9 : 5); i++) { const w = z() * RUND, r = l.r * (0.5 + z() * 0.6), x = l.x + Math.sin(w) * r, zz = l.z + Math.cos(w) * r; if (i % 3) auf(x, zz, () => halme(p, 1.1, BLUETEN[i % 5]!)); else auf(x, zz, () => farn(p, 1.5)); }
+    for (const l of LICHTUNGEN) for (let i = 0; i < (fein ? 9 : 5); i++) { const w = z() * RUND, r = l.r * (0.5 + z() * 0.6), x = l.x + Math.sin(w) * r, zz = l.z + Math.cos(w) * r; if (!this.passt(x, zz, i % 3 ? HALM : STAUDE)) continue; if (i % 3) auf(x, zz, () => halme(p, 1.1, BLUETEN[i % 5]!)); else auf(x, zz, () => farn(p, 1.5)); }
   }
 
   private wald(p: Pinsel, auf: (x: number, z: number, bau: () => void) => void): void {
     const { z, fein } = p, steht: [number, number][] = [];
     // Vorn im Süden bleibt es offen: Von dort schaut man beim Zuschauen ins Haus.
-    const frei = (x: number, zz: number, d: number): boolean => d > 9 && Math.abs(zz - strassenmitte(x)) > STRASSE.halb + 7 && !(zz > STRASSE.z && zz < GELAENDE.z0 && x > 0 && x < 60) && !(zz > GELAENDE.z1 - 14 && zz < 118 && x > -24 && x < 92)
+    // Zum Haus hin liegt neben der Fahrbahn noch der Gehweg, und über den soll kein Ast hängen.
+    const frei = (x: number, zz: number, d: number): boolean => d > 9 && Math.abs(zz - strassenmitte(x)) > STRASSE.halb + (zz > STRASSE.z ? 10 : 7) && !(zz > STRASSE.z && zz < GELAENDE.z0 && x > 0 && x < 60) && !(zz > GELAENDE.z1 - 14 && zz < 118 && x > -24 && x < 92)
       && zumBach(x, zz) > 6.5 && LICHTUNGEN.every((l) => Math.hypot(x - l.x, zz - l.z) > l.r + 1.5) && !(x < GELAENDE.x0 && x > -34 && Math.abs(zz - LICHTUNGEN[0].z) < 5) && !(x > GELAENDE.x1 && x < 102 && Math.abs(zz - LICHTUNGEN[2].z) < 6) && steht.every(([a, b]) => Math.hypot(a - x, b - zz) > 4.6 + d * 0.022);
     const viele = fein ? 210 : 110;
     for (let i = 0, versuche = 0; i < viele && versuche < viele * 14; versuche++) {
       const w = z() * RUND, d = 9 + z() ** 1.25 * 100, r = radius(w, d), x = MITTE.x + Math.cos(w) * r, zz = MITTE.z + Math.sin(w) * r;
-      if (!frei(x, zz, d)) continue;
+      const weit = d > 62, linie = d > 84 || (weit && !fein) ? 0 : weit ? 1 : 1.4, g = (weit ? 1.5 : 1.15) + z() * 0.75, art = z();
+      if (!frei(x, zz, d) || !this.schneise(x, zz, 3.6 * g, 11.6 * g)) continue;
       steht.push([x, zz]);
       i++;
-      const weit = d > 62, linie = d > 84 || (weit && !fein) ? 0 : weit ? 1 : 1.4, g = (weit ? 1.5 : 1.15) + z() * 0.75, art = z();
       auf(x, zz, () => {
         if (d < 40) schatten(p, 3.6 * g);
         if (art < (weit ? 0.72 : 0.5)) tanne(p, g, linie); else if (art < 0.86) laubbaum(p, g * 1.05, linie); else birke(p, g * 1.1, linie);
       });
     }
   }
+
+  /** Steht das hier keinem Fluchtfilm im Weg, auch dort nicht, wohin `beiseite` es rückt? */
+  private passt(x: number, z: number, [breit, hoch]: readonly [number, number]): boolean { return this.schneise(...beiseite(x, z), breit, hoch); }
 
   private wiese(p: Pinsel, auf: (x: number, z: number, bau: () => void) => void): void {
     const { z, fein } = p;
@@ -518,9 +526,9 @@ export class Umgebung {
     const n = fein ? 170 : 80;
     for (let i = 0; i < n; i++) {
       const w = z() * RUND, d = 1.9 + z() ** 1.6 * 46, r = radius(w, d), x = MITTE.x + Math.cos(w) * r, zz = MITTE.z + Math.sin(w) * r, art = i % 10;
-      // In den Ecken neben der Garage reicht die Wiese bis ans Haus.
+      if (!this.passt(x, zz, art < 5 || art === 9 ? HALM : STAUDE)) continue;
       // Die Linien gleicher Weite sind rund: In einer Ecke läge eine sonst noch auf dem Rasen.
-      if (!frei(x, zz) || amRasen(x, zz) || (x > GARAGE.x0 - 4 && x < GARAGE.x1 + 4 && zz < GARAGE.z1 + 4 && zz > GARAGE.z0)) continue;
+      if (!frei(x, zz) || amRasen(x, zz)) continue;
       if (art < 5) auf(x, zz, () => halme(p, 1 + z() * 0.5, i % 2 ? BLUETEN[i % 5]! : null));
       else if (art === 5) { if (d > 3.6) auf(x, zz, () => busch(p, 0.9 + z() * 0.7, i % 4 ? BLUETEN[i % 5]! : null)); }
       else if (art === 6) auf(x, zz, () => stein(p, 0.5 + z() * 1.1, z() > 0.5));
@@ -528,9 +536,9 @@ export class Umgebung {
       else if (art === 8) { if (d > 7) auf(x, zz, () => (z() < 0.5 ? stumpf(p, 0.6 + z() * 0.5, 0.7 + z() * 0.5) : stamm(p, 3 + z() * 3, 0.42 + z() * 0.25))); }
       else auf(x, zz, () => pilz(p, 0.7 + z() * 0.6, i % 4 ? FARBE.terrakotta : FARBE.senf));
     }
-    // Neben dem Wildgarten, vor der Garage, liegt noch ein Stück Wiese: Das gehört zu keinem der beiden, und man sieht es nur von oben.
+    // Neben dem Wildgarten, hinter den Terrarien, liegt noch ein Stück Wiese: Das gehört zu keinem der beiden, und man sieht es nur von oben.
     for (let i = 0; i < (fein ? 22 : 12); i++) {
-      const x = WILDGARTEN.x1 + 4 + z() * (GELAENDE.x1 - WILDGARTEN.x1), zz = GARAGE.z1 + 3 + z() * (INNERHALB.z1 - GARAGE.z1 - 2);
+      const x = WILDGARTEN.x1 + 4 + z() * (GELAENDE.x1 - WILDGARTEN.x1), zz = TERRARIENRAUM.z1 + 3 + z() * (INNERHALB.z1 - TERRARIENRAUM.z1 - 2);
       if (i % 5 === 0) auf(x, zz, () => busch(p, 0.9 + z() * 0.8, i % 2 ? BLUETEN[i % 4]! : null)); else if (i % 5 === 1) auf(x, zz, () => farn(p, 1.2)); else auf(x, zz, () => halme(p, 1 + z() * 0.5, i % 3 ? BLUETEN[i % 5]! : null));
     }
   }

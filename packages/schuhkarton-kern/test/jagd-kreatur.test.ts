@@ -61,7 +61,7 @@ test('Schnitt: Die Linie schließt sich, liegt mit Rand im Feld und kreuzt sich 
   }
 });
 
-test('Schnitt: Neben der Linie, zu schnell oder mit einem Satz über die Scheibe geht es schief; langsam und genau nie, und abkürzen hilft nicht', () => {
+test('Schnitt: Neben der Linie, zu schnell oder mit einem Satz über die Scheibe geht es schief; langsam und genau nie. Was geschnitten ist, bleibt es, und abkürzen hilft nicht', () => {
   const a = neu('schnitt') as SchnittAufgabe, zieh = (von: number, bis: number, zeit: number, quer = 0): Knackurteil => {
     const punkte: number[] = [];
     for (let w = von + 6; w <= bis; w += 6) { const [x, y] = entlang(a.linie, w); punkte.push(x + quer, y); }
@@ -71,15 +71,19 @@ test('Schnitt: Neben der Linie, zu schnell oder mit einem Satz über die Scheibe
   assert.equal(zieh(30, 60, 2), 'weiter');
   // In einem Zug eine Handbreit weiter: Dafür hätte es länger gebraucht.
   assert.equal(zieh(60, 200, 2.1), 'falsch');
-  assert.deepEqual([a.weit, a.hast, a.spitze], [0, 0, a.linie[0]], 'Es fängt von vorn an.');
-  assert.equal(zieh(0, 30, 5), 'weiter');
-  const [x, y] = a.spitze;
-  assert.equal(knackZug(a, { spiel: 'schnitt', punkte: [x, y + 12], um: 6 }, 6), 'falsch', 'Daneben quietscht es.');
-  // Ein Zug, der noch von vor dem Fehler stammt, liegt weit weg vom Anfang.
-  assert.equal(knackZug(a, { spiel: 'schnitt', punkte: [200, 230], um: 6.1 }, 6.1), 'nichts');
+  const bis = a.weit, nah = ([x, y]: Stelle, [u, v]: Stelle): boolean => Math.hypot(x - u, y - v) < 1e-6;
+  assert.ok(bis >= 60 && a.hast === 0 && nah(a.spitze, entlang(a.linie, bis)), 'Der Schnitt bleibt stehen, und dort geht es weiter.');
+  assert.equal(zieh(bis, bis + 30, 5), 'weiter');
+  const weit = a.weit, [x, y] = entlang(a.linie, weit), [u, v] = entlang(a.linie, weit + 1), d = Math.hypot(u - x, v - y), quer = KNACK.schnitt.daneben + 4;
+  assert.equal(knackZug(a, { spiel: 'schnitt', punkte: [x - ((v - y) / d) * quer, y + ((u - x) / d) * quer], um: 6 }, 6), 'falsch', 'Daneben quietscht es.');
+  assert.ok(Math.abs(a.weit - weit) < 3, `${a.weit} statt ${weit}`);
+  // Ein Zug, der noch von vor dem Fehler stammt, liegt weit weg von der Spitze.
+  assert.equal(knackZug(a, { spiel: 'schnitt', punkte: [TERRARIUMFELD.b / 2, TERRARIUMFELD.h / 2], um: 6.1 }, 6.1), 'nichts');
   // Rückwärts wäre man gleich am Ende: Das zählt nicht als geschnitten.
   assert.ok(aufLinie(a.linie, entlang(a.linie, laenge(a.linie) - 20), 0).entlang < KNACK.schnitt.fenster + 20);
-  assert.equal(anteil(a), 0);
+  const b = neu('schnitt') as SchnittAufgabe;
+  assert.equal(knackZug(b, { spiel: 'schnitt', punkte: [...entlang(b.linie, laenge(b.linie) - 20)], um: 1 }, 1), 'nichts');
+  assert.equal(anteil(b), 0);
 });
 
 test('Haken: Die Rinne liegt im Feld, hat rechte Ecken, und zwei Stücke liegen weiter auseinander, als sie breit ist', () => {
@@ -92,7 +96,7 @@ test('Haken: Die Rinne liegt im Feld, hat rechte Ecken, und zwei Stücke liegen 
   }
 });
 
-test('Haken: Er hängt nach und schießt über das Ziel hinaus. Wer zu weit vorausgreift oder reißt, stößt an, und bis zum ersten Griff geschieht nichts', () => {
+test('Haken: Er hängt nach und pendelt sich ein. Wer zu weit vorausgreift oder reißt, stößt an und steht wieder an der letzten Ecke, und bis zum ersten Griff geschieht nichts', () => {
   const a = neu('haken') as HakenAufgabe, still = structuredClone(a);
   assert.equal(knackSchritt(a, 30), 'nichts');
   assert.deepEqual(a, still, 'Er hängt still, bis ihn jemand anfasst.');
@@ -107,7 +111,15 @@ test('Haken: Er hängt nach und schießt über das Ziel hinaus. Wer zu weit vora
   const b = neu('haken') as HakenAufgabe;
   let drueber = 0;
   for (let zeit = 0; zeit < 3; zeit += DT) { assert.notEqual(knackZug(b, { spiel: 'haken', ziel: entlang(b.bahn, Math.min(100, zeit * 110)), um: zeit }, zeit), 'falsch'); drueber = Math.max(drueber, aufBahn(b.bahn, b.ort).entlang); }
-  assert.ok(drueber > 101 && drueber < 113, `bis ${drueber}`);
+  assert.ok(drueber > 95 && drueber < 106, `bis ${drueber}`);
+  // Hinter der zweiten Ecke angestoßen: Dorthin geht er zurück, nicht an den Anfang.
+  const ecke = laenge(b.bahn.slice(0, 3));
+  let zeit = 3;
+  for (; aufBahn(b.bahn, b.ort).entlang < ecke + 30; zeit += DT) { assert.ok(zeit < 20); assert.notEqual(knackZug(b, { spiel: 'haken', ziel: entlang(b.bahn, 100 + (zeit - 3) * 60), um: zeit }, zeit), 'falsch'); }
+  knackZug(b, { spiel: 'haken', ziel: [TERRARIUMFELD.b, 0], um: zeit }, zeit);
+  assert.equal(knackSchritt(b, zeit + 4), 'falsch');
+  assert.deepEqual([b.ab, b.ort], [null, b.bahn[2]]);
+  assert.ok(Math.abs(b.weit - ecke / (laenge(b.bahn) - KNACK.haken.ziel)) < 1e-6);
 });
 
 test('Glöckchen: Wer nichts tut, den Deckel schief hält oder blind wippt, bekommt es nicht zu; Gegenhalten schafft es', () => {
@@ -167,7 +179,7 @@ test('Züge vom Gerät: Was nicht ins Feld passt, wird hineingeschoben, Unfug ab
 
 test('Der Glaskasten der Kreatur steht in der Höhle, davor ist Platz, und bis zum Schuhkarton und zu den Streichen ist es weit', () => {
   assert.ok(istFrei(TERRARIUMPLATZ.x, TERRARIUMPLATZ.y, TERRARIUMPLATZ.z, FEST));
-  assert.equal(raumBei(TERRARIUM.x, TERRARIUM.z), 'schlafzimmer');
+  assert.equal(raumBei(TERRARIUM.x, TERRARIUM.z), 'terrarien');
   assert.ok(Math.hypot(TERRARIUM.x - IM_KARTON.x, TERRARIUM.z - IM_KARTON.z) > 15, 'nicht zu nah am Schuhkarton');
   assert.ok(STREICHE.every((s) => Math.hypot(s.x - TERRARIUM.x, s.z - TERRARIUM.z) > 6));
   assert.ok(KREATURPLATZ.x > TERRARIUM.x - TERRARIUM.b / 2 && KREATURPLATZ.x < TERRARIUM.x + TERRARIUM.b / 2 && KREATURPLATZ.y > TERRARIUM.y);
@@ -183,7 +195,7 @@ test('Der Weg der Kreatur: Jede Stelle und jede Strecke ist frei, alles hängt z
     const x = punkte[a]!.x + (punkte[b]!.x - punkte[a]!.x) * t, z = punkte[a]!.z + (punkte[b]!.z - punkte[a]!.z) * t;
     assert.ok(istFrei(x, 0, z, FEST, 0.45), `${a}–${b} bei ${x.toFixed(1)} ${z.toFixed(1)}`);
   }
-  assert.deepEqual([...new Set(punkte.map((p) => raumBei(p.x, p.z)))].filter(Boolean).sort(), ['flur', 'kueche', 'schlafzimmer', 'wohnzimmer']);
+  assert.deepEqual([...new Set(punkte.map((p) => raumBei(p.x, p.z)))].filter(Boolean).sort(), ['flur', 'kueche', 'schlafzimmer', 'terrarien', 'wohnzimmer']);
   assert.ok(punkte[0]!.x > GLASHAUS.x1 && punkte[0]!.x < GLASHAUS.x1 + 2 && punkte[0]!.z > KLAPPE.z0 && punkte[0]!.z < KLAPPE.z1, 'Die erste liegt vor der großen Klappe.');
   assert.ok(DINGE.every((d) => punkte.slice(0, 1).every((p) => kreisGegen(p.x, p.z, 0.3, dingFlaeche(d.nr, d)) === null)));
 });
@@ -240,7 +252,7 @@ test('Drei Aufgaben der Reihe nach, lautlos: Das Alien erfährt nichts, bis die 
   assert.ok(r.sichtFuer(alien, ab).ereignisse.some((e) => e.art === 'kreaturLos'));
 });
 
-test('Ein Fehler macht Lärm mit Richtung, wirft nur die laufende Aufgabe zurück, und die Schallwelle findet einen noch', () => {
+test('Ein Fehler macht Lärm mit Richtung, kostet nur ein Stück der laufenden Aufgabe, und die Schallwelle findet einen noch', () => {
   const { r, f } = davor();
   assert.ok(r.handeln(f.sitz, { art: 'tun' }));
   knackeBis(r, [f.sitz], () => r.welt.terrarium.auf === 1 && f.knack?.aufgabe.art === 'haken' && f.knack.aufgabe.weit > 0.3);
@@ -252,7 +264,9 @@ test('Ein Fehler macht Lärm mit Richtung, wirft nur die laufende Aufgabe zurüc
   assert.deepEqual(gemeldet(r, 'terrariumLaerm').map((e) => [e.was, e.mensch]), [['haken', f.id]]);
   assert.equal(gemeldet(r, 'scheppern').length, 0);
   const a = f.knack!.aufgabe as HakenAufgabe;
-  assert.deepEqual([r.welt.terrarium.auf, r.welt.terrarium.fortschritt, a.weit, a.ab, a.bahn], [1, 0, 0, null, bahn], 'Der Schnitt bleibt geschafft, der Haken hängt wieder am Anfang.');
+  assert.deepEqual([r.welt.terrarium.auf, a.ab, a.bahn], [1, null, bahn], 'Der Schnitt bleibt geschafft.');
+  assert.ok(bahn.some(([x, y]) => x === a.ort[0] && y === a.ort[1]) && a.weit > 0, 'Der Haken hängt wieder an der letzten Ecke, nicht am Anfang.');
+  assert.ok(Math.abs(r.welt.terrarium.fortschritt - a.weit) < 1e-6);
   // Und sie lässt sich danach ganz normal schaffen.
   knackeBis(r, [f.sitz], () => r.welt.terrarium.auf === 2);
 });

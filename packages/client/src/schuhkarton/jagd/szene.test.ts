@@ -18,7 +18,8 @@ class Zeichner {
   static alle: Zeichner[] = [];
   readonly domElement = document.createElement('canvas');
   readonly shadowMap = {};
-  readonly info = { render: { calls: 0, triangles: 0 }, programs: [] };
+  /** `frame` zählt three.js im Bild selbst weiter; hier zählt nur, was die Szene dazutut. */
+  readonly info = { render: { calls: 0, triangles: 0, frame: 0 }, programs: [] };
   private readonly stoffe = new Map<Material, { version: number; programme: Set<string>; uniformen: Uniformen }>();
   /** Beim nächsten Übersetzen gibt die Grafikkarte auf. */
   kaputt = false;
@@ -85,6 +86,14 @@ const halter = (): HTMLElement => {
   h.getBoundingClientRect = () => ({ left: 0, top: 0, width: 844, height: 390 }) as DOMRect;
   return h;
 };
+/**
+ * Hört mit, wie `vi.spyOn`, aber ohne ein Objekt festzuhalten: `o.tu = belausche(o.tu.bind(o))`. Die Merkliste von `vi.spyOn` gibt ihr
+ * Objekt bis zum Ende der Datei nicht her, auch nach `restoreAllMocks` nicht, und an jedem hier hängt die ganze Szene: an den Ringen über
+ * das Netz, am Spielablauf über den gemeinsamen Rahmen von `buehne`. So blieb Haus um Haus im Speicher, bis der Testlauf abbrach
+ * (31.12.2026). Ein leeres `vi.fn` merkt sich nur, was es tun soll, und das nimmt ihm `restoreAllMocks` wieder ab.
+ */
+const belausche = <F extends (...a: any[]) => any>(echt: F) => vi.fn<F>().mockImplementation(echt as never);
+
 function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => undefined, beiAnkunft?: SzeneVorgabe['beiAnkunft']) {
   const sitz = rolle === 'alien' ? 0 : 1, r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
   // Am Anfang ist das Alien fort, und sein Bild steht. Hier geht es um das Bild, wenn es da ist.
@@ -123,9 +132,9 @@ describe('Umschalten der Güte', () => {
   it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild das Haus vor der eigenen Figur auf wie vorher: %s', (wie) => {
     const b = buehne('mensch');
     b.bild(b.alt, 3);
-    // Haus und Flitzer haben je ihren eigenen Freiblick, beide gehören dieser Szene.
+    // Haus, Flitzer und Kreatur haben je ihren eigenen Freiblick, alle drei gehören dieser Szene.
     const alt = Zeichner.alle[0]!, vorher = alt.werte(HAUS)[0]!.uFreiFigur, eigene = new Set(alt.werte(HAUS).map((u) => u.uFreiFigur));
-    expect(eigene.size).toBe(2);
+    expect(eigene.size).toBe(3);
     expect(vorher.value.w).toBeGreaterThan(0);
     const neu = b.neu();
     if (wie === 'gescheitert') {
@@ -154,7 +163,7 @@ describe('Umschalten der Güte', () => {
   });
 
   it('die Hand des Alien zielt auch im Bild des Tauschs dorthin, wohin der Finger zeigt', () => {
-    const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre');
+    const b = buehne('alien'), fuehre = b.ablauf.fuehre = belausche(b.ablauf.fuehre.bind(b.ablauf));
     b.bild(b.alt, 5);
     b.alt.zeige({ x: 500, y: 200 });
     b.bild(b.alt, 60);
@@ -250,7 +259,8 @@ describe('Der Flug zum Kaputten', () => {
     expect(lage().ort.y).toBeCloseTo(vorher.ort.y, 1);
   });
   it('unterwegs führt der Finger keine Hand und greift nichts', () => {
-    const { b, lauf, repariere } = davor('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre'), greife = vi.spyOn(b.ablauf, 'greife');
+    const { b, lauf, repariere } = davor('alien');
+    const fuehre = b.ablauf.fuehre = belausche(b.ablauf.fuehre.bind(b.ablauf)), greife = b.ablauf.greife = belausche(b.ablauf.greife.bind(b.ablauf));
     repariere(); lauf(0.5);
     fuehre.mockClear();
     b.alt.zeige({ x: 400, y: 200 } as never); b.alt.greifeBei({ x: 400, y: 200 } as never); lauf(0.2);
@@ -280,7 +290,7 @@ describe('Der Flug zum Kaputten', () => {
 describe('Die Hand und der Finger', () => {
   it('ein Finger auf der Bank führt die Hand auf die Bank', () => {
     const bank = DINGE.find((d) => d.art === 'bank')!;
-    const b = buehne('alien'), fuehre = vi.spyOn(b.ablauf, 'fuehre'), ziel = { x: bank.x + 0.5, y: 1.4, z: bank.z + 0.3 };
+    const b = buehne('alien'), fuehre = b.ablauf.fuehre = belausche(b.ablauf.fuehre.bind(b.ablauf)), ziel = { x: bank.x + 0.5, y: 1.4, z: bank.z + 0.3 };
     b.bild(b.alt, 5);
     // Vom Startplatz bis dorthin sind es über dreißig Meter.
     for (let i = 0; i < 90; i++) { b.alt.zeige(b.alt.aufSchirm(ziel)!); b.bild(b.alt); }
@@ -312,7 +322,7 @@ describe('Wen das Alien meint', () => {
       mehr(s);
     });
     b.bild(b.alt, 20);
-    const greife = vi.spyOn(b.ablauf, 'greife').mockImplementation(() => undefined);
+    const greife = b.ablauf.greife = vi.fn<typeof b.ablauf.greife>();
     return { b, greife, bei: (x: number, z: number, dx = 0, dy = 0) => { const p = b.alt.aufSchirm({ x, y: 0.6, z })!; return { x: p.x + dx, y: p.y + dy }; } };
   };
   const menschVorlage = { id: 0, x: 0, y: 0, z: 0, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false } as unknown as Sicht['menschen'][number];
@@ -353,7 +363,7 @@ describe('Die Kreatur und das Alien', () => {
     return { b, bei: (dx = 0, dy = 0) => { const p = b.alt.aufSchirm({ x, y: 0.4, z: 27 })!; return { x: p.x + dx, y: p.y + dy }; } };
   };
   it('ein Finger knapp neben ihr greift nach ihr wie nach einem Menschen, weit daneben nicht; der Mensch greift nie', () => {
-    const { b, bei } = los('alien'), greife = vi.spyOn(b.ablauf, 'greife').mockImplementation(() => undefined);
+    const { b, bei } = los('alien'), greife = b.ablauf.greife = vi.fn<typeof b.ablauf.greife>();
     for (const [dx, dy] of [[0, 0], [-30, 0], [0, 30]] as const) {
       expect(b.alt.aufMensch(bei(dx, dy)), `${dx}/${dy}`).toBe(true);
       b.alt.greifeBei(bei(dx, dy));
@@ -376,7 +386,7 @@ describe('Der Fangkreis', () => {
   /** `ringe` gibt die Ringe des letzten Bildes, die um diese Stelle liegen. */
   function mitRingen(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void) {
     const b = buehne(rolle, (s) => { Object.assign(s.alien, { hand: { x: 27, y: ALIEN.schweben, z: 27 }, greift: false, anlauf: null }); aendere(s); });
-    const netz = (b.alt as unknown as Record<string, Ringe>)[rolle === 'alien' ? 'ringe' : 'bodenringe']!, ring = vi.spyOn(netz, 'ring');
+    const netz = (b.alt as unknown as Record<string, Ringe>)[rolle === 'alien' ? 'ringe' : 'bodenringe']!, ring = netz.ring = belausche(netz.ring.bind(netz));
     return { b, ringe: (x: number, z: number) => { ring.mockClear(); b.bild(b.alt); return ring.mock.calls.map(([r]) => ({ ...r })).filter((r) => Math.hypot(r.x - x, r.z - z) < 0.3); } };
   }
   const rand = (l: Ringbild[]): Ringbild | undefined => l.find((r) => r.dick < 0.2);
@@ -433,7 +443,7 @@ describe('Der Faustschlag im Bild', () => {
     const stoesse = (weit: number): number[] => {
       const b = buehne('mensch');
       b.bild(b.alt, 5);
-      const stoss = vi.spyOn((b.alt as unknown as { wackeln: { stoss(s: number): void } }).wackeln, 'stoss'), ich = b.ablauf.sicht!.ich.figur!, zeit = b.ablauf.sicht!.zeit;
+      const { wackeln } = b.alt as unknown as { wackeln: { stoss(s: number): void } }, stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln)), ich = b.ablauf.sicht!.ich.figur!, zeit = b.ablauf.sicht!.zeit;
       b.alt.ereignis(schlag(zeit + 0.5, ich.x + weit, ich.z));
       b.bild(b.alt, 4);
       expect(stoss.mock.calls.filter(([s]) => s > 0.3)).toEqual([]);
@@ -454,7 +464,7 @@ describe('Klang im selben Bild', () => {
     const v = (b.alt as unknown as { v: SzeneVorgabe }).v, { haus } = (b.alt as unknown as { vorrat: Jagdvorrat }).vorrat, kracht: number[] = [], bebt: number[] = [], klirrt: number[] = [];
     v.beiKlang = (name) => { if (name === 'auto_kracht') kracht.push(bilder); if (name === 'klirren') klirrt.push(bilder); };
     const { beben } = haus;
-    vi.spyOn(haus, 'beben').mockImplementation((ort, weit, kraft) => { if (Math.hypot(ort.x - STATIONEN.schalter.x, ort.z - STATIONEN.schalter.z) < 0.01) bebt.push(bilder); return beben(ort, weit, kraft); });
+    haus.beben = (ort, weit, kraft) => { if (Math.hypot(ort.x - STATIONEN.schalter.x, ort.z - STATIONEN.schalter.z) < 0.01) bebt.push(bilder); return beben(ort, weit, kraft); };
     b.bild(b.alt, 2);
     b.r.welt.streiche.push({ nr: s.nr, stufe: 'laeuft', seit: b.r.welt.zeit, mensch: 0 });
     b.bild(b.alt, 90, 3, () => { bilder += 1; });
@@ -484,7 +494,8 @@ describe('Ein Geschleuderter schlägt auf', () => {
     b.bild(b.alt, 5);
     const innen = b.alt as unknown as Innen;
     stelle(innen);
-    const stoss = vi.spyOn(innen.wackeln, 'stoss'), aufprall = vi.spyOn(innen.vorrat.wirkung, 'aufprall'), { ich, zeit } = b.ablauf.sicht!;
+    const { wackeln, vorrat: { wirkung } } = innen, { ich, zeit } = b.ablauf.sicht!;
+    const stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln)), aufprall = wirkung.aufprall = belausche(wirkung.aufprall.bind(wirkung));
     b.alt.ereignis({ art: 'landung', mensch: wer, hoehe: 1, um: zeit + um, x: ich.figur!.x + weit, y: 0, z: ich.figur!.z, wucht } as never);
     let hell = 0;
     const schau = (): void => { hell = Math.max(hell, innen.blitz); };
@@ -516,7 +527,7 @@ describe('Ein Geschleuderter schlägt auf', () => {
   it('wer nach einem Sprung landet, macht davon nichts', () => {
     const b = buehne('mensch');
     b.bild(b.alt, 5);
-    const aufprall = vi.spyOn((b.alt as unknown as Innen).vorrat.wirkung, 'aufprall');
+    const { wirkung } = (b.alt as unknown as Innen).vorrat, aufprall = wirkung.aufprall = belausche(wirkung.aufprall.bind(wirkung));
     b.alt.ereignis({ art: 'landung', mensch: 0, hoehe: 3, um: 0, x: 0, y: 0, z: 0 } as never);
     b.bild(b.alt, 4);
     expect(aufprall).not.toHaveBeenCalled();
@@ -603,6 +614,24 @@ describe('Wer schon entkommen ist', () => {
     for (let i = 0; i < 60; i++) { b.bild(b.alt); const o = ort(); sprung = Math.max(sprung, weit(o, war)); war = o; }
     expect([b.alt.zuschauer.art, b.alt.zuschauer.nah, b.alt.filmt]).toEqual(['haus', false, false]);
     expect(war.y).toBeGreaterThan(40); expect(sprung).toBeLessThan(12);
+  });
+  it('nach jedem Schnitt rechnet three.js die Figuren für dieses Bild neu, sonst fehlte der Entkommene darin; dazwischen nicht', () => {
+    let raus = false;
+    const b = buehne('mensch', (s) => { if (raus) { s.ich.figur = null; s.menschen = []; s.stand.find((e) => e.id === s.ich.mensch)!.lage = 'frei'; } });
+    const innen = b.alt as unknown as { kamera: PerspectiveCamera }, neu = Zeichner.alle[0]!.info.render;
+    b.bild(b.alt, 6);
+    const { mensch } = b.ablauf.sicht!.ich, d = DURCHGAENGE.find((e) => e.art === 'fenster')!;
+    b.alt.ereignis({ art: 'ausbruch', mensch: mensch!, um: 0, durchgang: d.nr, x: d.b.x, y: 0, z: d.b.z });
+    b.alt.ereignis({ art: 'entkommen', mensch: mensch!, um: 0, tor: 1 });
+    raus = true;
+    let schnitte = 0, war = innen.kamera.position.clone(), stand = neu.frame;
+    for (let i = 0; i < 7 / DT; i++) {
+      b.bild(b.alt);
+      const sprang = innen.kamera.position.distanceTo(war) > 2;
+      expect(neu.frame - stand, `Bild ${i}`).toBe(sprang ? 1 : 0);
+      schnitte += Number(sprang); war = innen.kamera.position.clone(); stand = neu.frame;
+    }
+    expect(schnitte).toBeGreaterThanOrEqual(2);
   });
   it('auch die zweite eigene Sabotage einer Runde bekommt ihren Film', () => {
     let streiche: Sicht['streiche'] = [];

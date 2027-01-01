@@ -5,6 +5,7 @@
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { MenschZustandsname } from '../../../modelle/mensch';
+import { GRIFFHOEHE } from '../../../modelle/mensch/fluchthaltungen';
 import { klemme, mische } from '../../../modelle/stil-haus';
 import type { Stelle, Stuetze } from '../../filmweg';
 import type { Klangname } from '../../klang/rezepte';
@@ -20,7 +21,7 @@ export interface Fluchtbild {
   /** Der Entkommene; `null`: gerade nicht zu sehen. `neigt` und `rollt` um die Hüfte. */
   figur: (Punkt3 & { gier: number; neigt?: number; rollt?: number; haltung: MenschZustandsname; tempo: number }) | null;
   /** Das Spielzeugauto; dann sitzt er darin. */
-  flitzer?: (Punkt3 & { winkel: number; tempo: number }) | undefined;
+  flitzer?: (Punkt3 & { winkel: number; tempo: number; /** Er sitzt noch nicht darin. */ leer?: boolean }) | undefined;
   /** Das Auto der Nachbarn; ohne das fährt es, wie es immer fährt. */
   wagen?: Punkt | undefined;
   teile: Partial<Record<Requisit, Teil>>;
@@ -72,5 +73,9 @@ export function aufgesessen(auf: Teil, y: number, z: number): Punkt3 {
   const { gier = 0, neigt = 0, rollt = 0 } = auf, seit = -y * Math.sin(rollt), hoch = y * Math.cos(rollt) + HUEFTE, vor = hoch * Math.sin(neigt) - z * Math.cos(neigt);
   return { x: auf.x + Math.cos(gier) * seit + Math.sin(gier) * vor, y: auf.y + hoch * Math.cos(neigt) + z * Math.sin(neigt) - HUEFTE, z: auf.z - Math.sin(gier) * seit + Math.cos(gier) * vor };
 }
+/** Wer an etwas hängt, das bei `an` an der Leine sitzt, ist mit dem Bügel ein einziges Pendel, sonst rutschten die Hände von der Stange. Gedreht wird die Figur um die Hüfte (figuren.ts). */
+export const pendel = (an: Punkt3, neigt: number, gier: number): Punkt3 => { const lang = STANGE + GRIFFHOEHE - HUEFTE; return { x: an.x - Math.sin(gier) * Math.sin(neigt) * lang, y: an.y - Math.cos(neigt) * lang - HUEFTE, z: an.z - Math.cos(gier) * Math.sin(neigt) * lang }; };
+/** So weit hängt die Stange des Kleiderbügels unter der Leine. */
+export const STANGE = 0.6;
 /** Stellt es auf die Wiese: Hinten steigt sie an. */
 export const amBoden = (p: Punkt3): Punkt3 => ({ ...p, y: p.y + Math.max(0, bodenhoehe(p.x, p.z)) });

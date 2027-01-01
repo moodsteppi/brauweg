@@ -30,10 +30,11 @@ import { RITTAUSGAENGE, rittTor } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { ROHREBENE, ROHRLOECHER } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { istSkin } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { netzabstand, NETZMITTE, platzX } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
 import { LOECHER, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { ausgangZu } from '@brauweg/schuhkarton-kern/jagd/tun';
-import type { Aktion, EreignisInhalt, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Pannenart, Rolle, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { PANNE, STOERT, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import type { Aktion, EreignisInhalt, AusgangArt, Ausgangfarbe, Durchgang, DurchgangArt, Mensch, Netzgang, Pannenart, Rolle, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { DT, PANNE, STOERT, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { entkommen, schleudere, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
 import '@fontsource-variable/nunito';
@@ -271,7 +272,7 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     if (wild) setze(0, ...wild); else setze(0, a.x + dx * weit, 0, a.z + (dx ? 0 : weit), dx ? (dx < 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI);
     return () => { if (stand === 'frage') welt.durchgaenge[d.nr]!.entdeckt = false; };
   },
-  // Am Damm, die Kurbel steckt schon; `auf`: so viele Zähne ist der Schieber oben.
+  // Am Damm, die Kurbel steckt schon; gekurbelt wird mit dem Finger im Ring oder auf dem Knopf.
   kurbeln: () => { const d = gang('papierboot'), s = welt.durchgaenge[d.nr]!; istDa(34, 8); alleDa(); oeffne(d.nr, s.riegel - 1); s.drin = true; setze(0, d.a.x, 0, d.a.z, 0); return tutImmer(); },
   // Durch einen Ausgang hinaus, immer wieder.
   // Sofort der Film auf der Kreatur: art=fenster|torloch|mauerloch|oberlicht, alles andere ist der allgemeine Anfang.
@@ -411,6 +412,20 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     const laeufer = [laeuftUm(46, 15, 3.4), laeuftUm(48, 14, 2.6, 1), laeuftUm(50, 15, 3, 2)];
     for (let i = 0; i < 12 * TAKT; i++) { for (const l of laeufer) l(); runde.schritt(); }
     return () => { for (const l of laeufer) l(); };
+  },
+  // Im Lasernetz: vom Bad her (`hin=1`) oder zurück (`hin=-1`), ab Platz `platz`. `druck`: gut (immer nur eine Ebene), genau (immer zwei), daneben, nie. `fremd=1`: ein anderer, und man selbst schaut zu.
+  lasernetz: () => {
+    istDa(50, 4); alleDa();
+    const hin = wahl.get('hin') === '-1' ? -1 : 1, druck = wahl.get('druck') ?? 'gut', platz = zahl('platz', hin > 0 ? 0 : 5), vorn = platz === (hin > 0 ? 0 : 5), wer = wahl.get('fremd') === '1' ? 1 : 0;
+    setze(wer, platzX(platz) - (vorn ? hin * zahl('davor', 0.6) : 0.02), 0, NETZMITTE, (hin * Math.PI) / 2);
+    if (wer) setze(0, platzX(platz) - hin * 1.9, 0, NETZMITTE, (hin * Math.PI) / 2);
+    const reif = (n: Netzgang): boolean => { const d = netzabstand(n.seit + DT, n.folge); return n.lage === 'steht' && (druck === 'genau' ? d > -0.11 && d < -0.04 : druck === 'daneben' ? d < -0.19 && d > -0.26 && n.seit > 0.1 : druck === 'gut' && d > -0.06 && d < 0.001); };
+    return () => {
+      const f = wer ? welt.menschen[wer]!.netz : ablauf.vorhersage.stand?.netz;
+      if (wer) { runde.handeln(wer + 1, { art: 'laufen', x: hin, z: 0, springen: false, zieht: !!f && reif(f), folge: welt.takt + 1 }); return; }
+      ablauf.richtung = () => ({ x: hin, z: 0 });
+      if (f && reif(f)) ablauf.ziehe();
+    };
   },
   // Über die Rankhecke im Vorgarten, immer wieder; das Alien steht am Fenster dahinter.
   klettern: () => {

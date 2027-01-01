@@ -23,6 +23,7 @@ import { FLIEGERKLAENGE, FLIEGERNAMEN } from './fliegerklaenge';
 import { GARTENKLAENGE, GARTENNAMEN } from './gartenklaenge';
 import { KRACHKLAENGE, KRACHNAMEN } from './krachklaenge';
 import { KREATURKLAENGE, KREATURNAMEN } from './kreaturklaenge';
+import { NETZKLAENGE, NETZNAMEN } from './netzklaenge';
 import { SCHRITTE, SCHRITTNAMEN } from './schritte';
 import { WILDKLAENGE, WILDNAMEN } from './wildklaenge';
 
@@ -34,14 +35,14 @@ export const KLANGNAMEN = [
   'laerm',
   'moebel_hoch', 'moebel_hin', 'karton_hoch', 'karton_hin', 'weggeweht',
   'schlag_anlauf', 'einschlag', 'holz_bricht', 'pappe_reisst', 'tasse_zerspringt', 'stoff_platzt', 'blech_beult', 'geworfen',
-  'griff_anlauf', 'fehlgriff', 'ranken_halten', 'gegriffen', 'entwischt', 'zappeln', 'tanz_schluss', 'karton_rein', 'klebeband',
+  'griff_anlauf', 'fehlgriff', 'ranken_halten', 'gegriffen', 'entwischt', 'zappeln', 'karton_rein', 'klebeband',
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'panne_heizung', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
-  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN, ...GARTENNAMEN, ...WILDNAMEN,
+  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN, ...GARTENNAMEN, ...WILDNAMEN, ...NETZNAMEN,
 ] as const;
 export type Klangname = (typeof KLANGNAMEN)[number];
 
@@ -79,6 +80,8 @@ export interface Klang {
 
 /** So lange (s) wartet der Schlüsselbund auf das Schloss davor. */
 const HOLT = 0.45;
+/** So lange läuft eine Waffe warm (s). */
+const SUMMT = 2.3;
 
 /** So hoch pfeift der Kessel (Hz), beim ersten Mal und danach gleich, sonst klänge es nach zweien. */
 const PFIFF = 2050;
@@ -90,7 +93,7 @@ const FAELLT_ZU = 0.26;
 // ---------------------------------------------------------------- Klänge
 
 export const KLAENGE: Record<Klangname, Klang> = {
-  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...KREATURKLAENGE, ...FILMKLAENGE, ...BADKLAENGE, ...FLIEGERKLAENGE, ...GARTENKLAENGE, ...WILDKLAENGE,
+  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...KREATURKLAENGE, ...FILMKLAENGE, ...BADKLAENGE, ...FLIEGERKLAENGE, ...GARTENKLAENGE, ...WILDKLAENGE, ...NETZKLAENGE,
   // ------------------------------------------------------------ Durch das Haus
   dielen: {
     stufe: 'mittel', wichtig: 2, pause: 0.6,
@@ -253,11 +256,11 @@ export const KLAENGE: Record<Klangname, Klang> = {
     // Sie läuft warm: ein Brummen mit Schwebung, in dem es immer schneller tickt. Es steigt kaum, denn ansteigen darf nur die Hand.
     baue: (r) => {
       const h = streue(r, 165, 0.03), ticks: [number, number][] = [];
-      for (let t = 0.1, je = 0.17; t < 1.05; t += je, je = Math.max(0.045, je * 0.86)) ticks.push([t, 0.7 + 0.3 * r()]);
+      for (let t = 0.1, je = 0.2; t < SUMMT - 0.06; t += je, je = Math.max(0.045, je * 0.925)) ticks.push([t, 0.7 + 0.3 * r()]);
       return [
         klack(520, 0, 0.7, 0.08),
-        { quelle: 'sawtooth', ab: 0.04, dauer: 1.1, laut: 0.8, hoehe: beben([[0, h], [1.1, h * 1.25]], 17, 0.025), huelle: [[0, 0], [0.1, 0.7], [0.95, 1], [1.1, 0]], filter: { art: 'bandpass', q: 0.9, bahn: [[0, 650], [1.1, 1500]] } },
-        { quelle: 'triangle', ab: 0, dauer: 1.1, laut: 0.8, hoehe: [[0, 1240], [1.1, 1500]], huelle: schlaege(ticks, 0.03, 1.1) },
+        { quelle: 'sawtooth', ab: 0.04, dauer: SUMMT, laut: 0.8, hoehe: beben([[0, h], [SUMMT, h * 1.25]], 17, 0.025), huelle: [[0, 0], [0.1, 0.7], [SUMMT - 0.25, 1], [SUMMT, 0]], filter: { art: 'bandpass', q: 0.9, bahn: [[0, 650], [SUMMT, 1500]] } },
+        { quelle: 'triangle', ab: 0, dauer: SUMMT, laut: 0.8, hoehe: [[0, 1240], [SUMMT, 1500]], huelle: schlaege(ticks, 0.03, SUMMT) },
       ];
     },
   },
@@ -511,16 +514,9 @@ export const KLAENGE: Record<Klangname, Klang> = {
       kalimba(79, 0.12, 0.2, 0.9), kalimba(84, 0.22, 0.4),
     ],
   },
-  /** Der Churro hört auf zu tanzen: Sein Lied bricht nicht ab, es verbeugt sich. Ein Griff in die Saiten in der Grundtonart, dazu ein Pfiff nach unten. */
-  tanz_schluss: {
-    stufe: 'mittel', wichtig: 2, pause: 0.3, reicht: TANZWEITE,
-    baue: (r) => { const u = streue(r, 1, 0.004); return [
-      ...[65, 69, 72].map((midi, i) => { const hz = midiHz(midi) * u; return perk('sawtooth', hz * 1.004, hz, 0.75, 0.6, i * 0.016, { art: 'lowpass', q: 1, bahn: [[0, hz * 8], [0.05, hz * 4], [0.75, hz * 1.4]] }); }),
-      { quelle: 'sine', ab: 0.03, dauer: 0.34, laut: 0.8, hoehe: [[0, 1046 * u], [0.08, 1046 * u], [0.34, 698 * u]], huelle: bogen(0.34, 0.03, 0.16) },
-    ]; },
-  },
   zappeln: {
-    stufe: 'leise', wichtig: 2, pause: 0.12,
+    // Lang genug, dass eine Stimme ausreden kann.
+    stufe: 'leise', wichtig: 2, pause: 0.3,
     baue: (r) => [0, 0.08, 0.15].map((ab) => { const h = streue(r, 680, 0.2); return perk('triangle', h, h * (r() < 0.5 ? 1.4 : 0.7), 0.07, 1, ab); }),
   },
 
@@ -918,6 +914,14 @@ export const KLAENGE: Record<Klangname, Klang> = {
       { quelle: 'rauschen', ab: 0, dauer: 1.9, laut: 0.7, huelle: bogen(1.9, 0.25, 0.7), filter: { art: 'bandpass', q: 0.5, bahn: [[0, 800], [0.6, 1700], [1.9, 1100]] } },
       ...[0.45, 1.05].flatMap((ab, i) => [...plumps(streue(r, 105 - i * 12, 0.05), 0.24, 1, ab), zisch('bandpass', 2300, 700, 0.6, 0.36, 0.9, ab)]),
       ...[0.7, 0.86, 1.32, 1.45, 1.6].map((ab) => perk('sine', streue(r, 480, 0.3), 980, 0.06, 0.5, ab)),
+    ],
+  },
+  panne_heizung: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Der Dampf schießt heraus, und dann schlägt es dreimal ins Rohr, jedes Mal ein anderes.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 1.7, laut: 0.8, huelle: [[0, 0], [0.03, 1], [0.5, 0.6], [1.7, 0]], filter: { art: 'bandpass', q: 0.7, bahn: [[0, 2600], [0.4, 3400], [1.7, 1900]] } },
+      ...([[0.5, 190, 1], [0.95, 246, 0.8], [1.5, 168, 0.9]] as const).flatMap(([ab, hz, laut]) => { const h = streue(r, hz, 0.03); return [...plumps(h * 0.6, 0.18, laut, ab), { ...perk('sine', h * 2.72, h * 2.7, 0.4, laut * 0.6, ab) }]; }),
     ],
   },
   behoben: {

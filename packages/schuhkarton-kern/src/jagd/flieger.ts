@@ -12,17 +12,19 @@
  * Die beiden Bretter unter dem Dach (fliegerplatz.ts) erreicht das Alien nicht. Damit niemand dort die Runde aussitzt, knarren sie nach einer Weile und kippen ihn dann
  *   hinunter (BRETT). Wer aus dieser Höhe fällt, schlägt auf wie geschleudert (STURZ in bewegung.ts), und das hört das Alien.
  *
- * Aktionen: { art: 'tun' } am offenen Käfig (zielen, auf den Ring oder den Kaugummi), am Seil (hangeln) und am Flugzeug (abheben).
+ * Aktionen: { art: 'tun' } am offenen Käfig (zielen, auf den Ring oder den Kaugummi), am Seil (hangeln) und am Flugzeug (abheben). Wer auf das Seil zuläuft, greift auch ohne Druck zu,
+ *   und ins Flugzeug steigt er so, sobald das Loch im Tor ist.
  * Schreibt: welt.flieger, Mensch.luftweg/lautBis, und wen ein Brett abwirft. Meldet: abflug, knarrt, kippt, laerm, geplatzt. Was unterwegs geschieht (haken, seilkrach, absturz,
  *   gelandet, ausbruch, entkommen), meldet runde.ts aus der Bewegung.
  */
 import { FLIEGERWEG } from './arena.js';
 import { beginneLuftweg, wirdGefuehrt } from './bewegung.js';
 import { BRETTER, DECKENRING, FLUGZEUGPLATZ, LOCH, brettUnter } from './fliegerplatz.js';
-import { lageVon, lochFrei, wirkungAmFlieger } from './fliegerlage.js';
+import { greiftZu, lageVon, lochFrei, wirkungAmFlieger } from './fliegerlage.js';
+import { winkelIn } from './garagenplan.js';
 import { laermt } from './krach.js';
 import { neuerFlug, neuesSeil, neuesZielen } from './luftweg.js';
-import type { Aktion, Ereignis, Kontext, Mensch, MenschId, RegelteilFabrik, Teilsicht } from './typen.js';
+import type { Aktion, Ereignis, Kontext, Mensch, MenschId, Punkt, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschAnSitz, menschVon, schleudere } from './welt.js';
 import { BRETT, FLIEGER, FLUG, KRACH, STURZ } from './werte.js';
 
@@ -84,9 +86,19 @@ export const flieger: RegelteilFabrik = () => {
     }
   }
   /** Der Schwung reicht über den Rand; wie lange er unten liegt, zählt erst der Aufprall. */
-  function wirfAb(f: Mensch, weg: -1 | 1): void {
+  function wirfAb(f: Mensch, weg: Punkt): void {
     obenSeit.delete(f.id);
-    schleudere(f, { x: weg * BRETT.schubst, y: 2, z: 0 }, STURZ.liegen);
+    schleudere(f, { x: weg.x * BRETT.schubst, y: 2, z: weg.z * BRETT.schubst }, STURZ.liegen);
+  }
+
+  /** Ans Seil oder ins Papierflugzeug. */
+  function hinauf(k: Kontext, f: Mensch, art: 'hangeln' | 'abheben'): void {
+    const { welt } = k, keim = Math.floor(k.zufall() * 0x7fffffff);
+    f.tutAn = f.knack = null;
+    if (art === 'hangeln') { beginneLuftweg(f, neuesSeil(keim), { x: DECKENRING.x, y: f.y, z: DECKENRING.z }, winkelIn(-Math.PI / 2)); return; }
+    welt.flieger.flugzeug = welt.zeit + FLIEGER.neues;
+    beginneLuftweg(f, neuerFlug(lochFrei(welt.flieger)), { ...FLUGZEUGPLATZ, y: FLUGZEUGPLATZ.y + FLUG.hebt }, FLUGZEUGPLATZ.winkel);
+    k.melde({ art: 'abflug', mensch: f.id, x: f.x, y: f.y, z: f.z });
   }
 
   return {
@@ -98,6 +110,10 @@ export const flieger: RegelteilFabrik = () => {
       // Hat ein anderer getroffen, ist hier nichts mehr zu schießen.
       const { seil, gummi } = k.welt.flieger;
       for (const f of k.welt.menschen) if (f.luftweg?.art === 'zielt' && (f.luftweg.gummi ? gummi === null : seil !== null)) { f.luftweg = null; f.zustand = 'steht'; }
+      for (const f of k.welt.menschen) {
+        const art = f.ort === 'haus' && !f.fahrt && !f.ritt && !f.tutAn && !f.liegt && !wirdGefuehrt(f) ? greiftZu(f, lageVon(k.welt.flieger, k.welt.zeit)) : null;
+        if (art) hinauf(k, f, art);
+      }
       bretter(k);
     },
     handeln(k: Kontext, sitz: number, aktion: Aktion): boolean {
@@ -105,18 +121,12 @@ export const flieger: RegelteilFabrik = () => {
       if (aktion.art !== 'tun' || !f || f.fahrt || f.luftweg) return false;
       const wirkung = wirkungAmFlieger(f, lageVon(welt.flieger, welt.zeit), welt.durchgaenge[FLIEGERWEG.nr]!.zustand);
       if (!wirkung) return false;
+      if (wirkung.art !== 'zielen') { hinauf(k, f, wirkung.art); return true; }
       const keim = Math.floor(k.zufall() * 0x7fffffff);
       f.tutAn = f.knack = null;
-      if (wirkung.art === 'zielen') {
-        // Sie ist für einen allein schon zu groß, zwei zielen gegeneinander.
-        if (welt.menschen.some((m) => m.luftweg?.art === 'zielt')) return false;
-        beginneLuftweg(f, neuesZielen(keim, wirkung.gummi), { x: f.x, y: 0, z: f.z }, f.winkel);
-      } else if (wirkung.art === 'hangeln') beginneLuftweg(f, neuesSeil(keim), { x: DECKENRING.x, y: f.y, z: DECKENRING.z }, -Math.PI / 2);
-      else {
-        welt.flieger.flugzeug = welt.zeit + FLIEGER.neues;
-        beginneLuftweg(f, neuerFlug(lochFrei(welt.flieger)), { ...FLUGZEUGPLATZ, y: FLUGZEUGPLATZ.y + FLUG.hebt }, FLUGZEUGPLATZ.winkel);
-        k.melde({ art: 'abflug', mensch: f.id, x: f.x, y: f.y, z: f.z });
-      }
+      // Sie ist für einen allein schon zu groß, zwei zielen gegeneinander.
+      if (welt.menschen.some((m) => m.luftweg?.art === 'zielt')) return false;
+      beginneLuftweg(f, neuesZielen(keim, wirkung.gummi), { x: f.x, y: 0, z: f.z }, f.winkel);
       return true;
     },
     // Der Stand steht in Sicht.flieger, für alle gleich.

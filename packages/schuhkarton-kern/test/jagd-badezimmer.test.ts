@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ABLAGEN, BOEDEN, DINGE, FEST, KAESTEN, amHohenVorbei, drinnen, flaecheUnter, freieSicht, inMauer, inWand, istFrei, istVerdeckt, kreisGegen, liegtUeber, raumBei, unterkante } from '../src/jagd/arena.js';
-import { BAD, BADLOECHER, BADTUER, KACHELLOCH, WANNE } from '../src/jagd/badezimmer.js';
+import { BAD, BADLOECHER, BADTUER, HEIZRAUM, KACHELLOCH, WANNE } from '../src/jagd/badezimmer.js';
 import { BADTEILE, BADVERSTECKE, LADEN, TEPPICH, TRITTE, imBadversteck } from '../src/jagd/badmoebel.js';
 import { knotenBei, lagemacher, netz, sucheWege } from '../src/jagd/bots/gemeinsam.js';
 import { gedeckt } from '../src/jagd/deckung.js';
@@ -16,7 +16,7 @@ const mitte = (BADTUER.von + BADTUER.bis) / 2, drin = { x: mitte, z: 52 }, davor
 const luecke = (a: Flaeche, b: Flaeche): number => Math.max(Math.abs(a.x - b.x) - (a.b + b.b) / 2, Math.abs(a.z - b.z) - (a.t + b.t) / 2);
 
 test('das Bad gehört zum Haus, hineinsehen kann das Alien nur durch seine Tür, und aus Garten und Garage niemand', () => {
-  assert.deepEqual([bereichBei(drin), bereichBei({ x: 10, z: 46.6 }), bereichBei({ x: 10, z: 45.9 }), bereichBei({ x: 3, z: 50 }), bereichBei({ x: 34, z: 50 })], ['bad', 'bad', 'haus', 'wildgarten', 'garten']);
+  assert.deepEqual([bereichBei(drin), bereichBei({ x: 10, z: 46.6 }), bereichBei({ x: 10, z: 45.9 }), bereichBei({ x: 3, z: 50 }), bereichBei({ x: 34, z: 50 })], ['bad', 'bad', 'haus', 'wildgarten', 'heizraum']);
   assert.ok(raumBei(drin.x, drin.z) === 'badezimmer' && drinnen(drin));
   for (const [a, b] of [[davor, drin], [drin, davor], [{ x: 5, z: 48 }, { x: 31, z: 63 }]] as const) assert.ok(freieSicht(a, b));
   for (const [a, b] of [[{ x: 10, z: 40 }, { x: 10, z: 52 }], [{ x: 60, z: 40 }, drin], [{ x: 20, z: 10 }, drin], [{ x: -4, z: 44 }, { x: 6, z: 50 }], [{ x: 40, z: 52 }, { x: 30, z: 52 }]] as const) assert.ok(!freieSicht(a, b) && !freieSicht(b, a), `${a.x} ${a.z}`);
@@ -24,12 +24,12 @@ test('das Bad gehört zum Haus, hineinsehen kann das Alien nur durch seine Tür,
   // Die Hand hält auch hier nie in einer Wand.
   for (let x = -14; x <= 35; x += 0.7) for (let z = 44; z <= 70; z += 0.7) {
     const p = amHohenVorbei({ x, z });
-    assert.ok(!inWand(p) && (imBad(p) || imWildgarten(p) || p.z <= 46.6 || bereichBei(p) === 'garage'), `${x} ${z}: ${p.x} ${p.z}`);
-    if (x > BAD.x0 + 1 && x < BAD.x1 - 1 && z > BAD.z0 + 1 && z < BAD.z1 - 1) assert.ok(imBad(p), `${x} ${z}`);
+    assert.ok(!inWand(p) && (imBad(p) || imWildgarten(p) || p.z <= 46.6 || ['terrarien', 'heizraum'].includes(bereichBei(p))), `${x} ${z}: ${p.x} ${p.z}`);
+    if (x > BAD.x0 + 1 && x < BAD.x1 - 1 && z > BAD.z0 + 1 && z < BAD.z1 - 1) assert.ok(imBad(p) || (x > 26 && z < 56 && bereichBei(p) === 'heizraum'), `${x} ${z}: ${p.x} ${p.z}`);
   }
 });
 
-test('Menschen kommen durch zwei Löcher hinein und heraus: Im Mauseloch sieht einen niemand, unten in der Tür schon', () => {
+test('Menschen kommen unten durch beide Türen, ins Bad und in den Heizraum, und dort sieht man sie', () => {
   assert.equal(BADLOECHER.length, 2);
   for (const l of BADLOECHER) {
     const x = (l.von + l.bis) / 2;
@@ -38,9 +38,7 @@ test('Menschen kommen durch zwei Löcher hinein und heraus: Im Mauseloch sieht e
       assert.ok(r > 0 ? s.f.z > 47.8 : s.f.z < 45.5, `${x} ${r}: ${s.f.z}`);
       assert.ok(s.verlauf.every((f) => f.y < 0.01));
     }
-    assert.equal(inMauer(x, 46.6), l.gedeckt);
-    assert.equal(istVerdeckt(x, 0, 46.6, []), l.gedeckt);
-    assert.equal(freieSicht({ x: mitte, z: 45 }, { x, z: 46.6 }), !l.gedeckt);
+    assert.ok(!inMauer(x, 46.6) && !istVerdeckt(x, 0, 46.6, []) && freieSicht({ x, z: 45 }, { x, z: 46.6 }));
   }
   // Durch die Tür selbst nicht: Die bekommt nur das Alien auf.
   const zu = spiele({ x: 21, y: 0, z: 45.2 }, 40, () => E(0, 1));
@@ -50,7 +48,8 @@ test('Menschen kommen durch zwei Löcher hinein und heraus: Im Mauseloch sieht e
 test('was fest steht, steckt in nichts anderem, und daneben ist entweder kein Spalt oder Platz für einen Menschen', () => {
   const sonst = FEST.filter((f) => !BOEDEN.has(f) && !BADTEILE.some((b) => b.id === f.id) && !f.id.startsWith('kasten'));
   for (const a of BADTEILE) {
-    assert.ok(a.x - a.b / 2 >= BAD.x0 - 1e-9 && a.x + a.b / 2 <= BAD.x1 + 1e-9 && a.z - a.t / 2 >= BAD.z0 && a.z + a.t / 2 <= BAD.z1 + 1e-9, `${a.id} ${a.art}`);
+    const raum = a.art === 'kessel' ? HEIZRAUM : BAD;
+    assert.ok(a.x - a.b / 2 >= raum.x0 - 1e-9 && a.x + a.b / 2 <= raum.x1 + 1e-9 && a.z - a.t / 2 >= raum.z0 && a.z + a.t / 2 <= raum.z1 + 1e-9, `${a.id} ${a.art}`);
     for (const f of sonst) assert.ok(luecke(a, f) > -1e-9, `${a.art} und ${f.id}`);
     // Am Boden: Wer dort hineinläuft, bleibt nirgends stecken. Woran man klettert, liegt mit Absicht an.
     if (unterkante(a) > 0.5 || a.griffig) continue;
@@ -71,7 +70,7 @@ test('das Wegenetz kennt das ganze Bad: jede freie Stelle am Boden, den Waschtis
   const n = netz(), lage = lagemacher()(runde().welt), such = { zu: new Set<number>(), gesperrt: new Set<string>(), haende: [], lage };
   const da = sucheWege(n, { ...such, start: knotenBei(n, { x: 16, y: 0, z: 41 }) });
   for (const k of n.knoten) if (k.y === 0 && k.z > BAD.z0 && imBad(k)) assert.ok(Number.isFinite(da.dauer[k.nr]!), `${k.x} ${k.z}`);
-  for (const p of [{ x: 7, y: 4, z: 49.6 }, { x: 27.6, y: 3.4, z: 60.6 }, { x: 31.2, y: 5, z: 53 }, { x: 15, y: 4.2, z: 58 }, { x: 6, y: 4.2, z: 61 }]) {
+  for (const p of [{ x: 7, y: 4, z: 49.6 }, { x: 27.6, y: 3.4, z: 60.6 }, { x: 25.7, y: 5, z: 52 }, { x: 15, y: 4.2, z: 58 }, { x: 6, y: 4.2, z: 61 }]) {
     const k = knotenBei(n, p, 1);
     assert.ok(k >= 0 && Number.isFinite(da.dauer[k]!), `hinauf: ${p.x} ${p.y} ${p.z}`);
     assert.ok(Number.isFinite(sucheWege(n, { ...such, start: k }).dauer[knotenBei(n, { x: 16, y: 0, z: 41 })]!), `zurück: ${p.x} ${p.y} ${p.z}`);
@@ -88,7 +87,7 @@ test('Verstecke im Bad: Das Alien sieht dort nur, wer dicht vor der Hand ist, un
       assert.ok(!gedeckt({ x: p.x + dx * 0.5, z: p.z + dz * 0.5 }, p));
     }
   }
-  const frei: Punkt[] = [{ x: 16, z: 50 }, { x: 25, z: 52 }, { x: TEPPICH.x + 1, z: TEPPICH.z }];
+  const frei: Punkt[] = [{ x: 16, z: 50 }, { x: 24, z: 52 }, { x: TEPPICH.x + 1, z: TEPPICH.z }];
   for (const p of frei) assert.ok(!imBadversteck(p));
 });
 

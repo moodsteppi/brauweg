@@ -111,7 +111,7 @@ vec4 wasser() {
 }`;
 
 export function baueWasser(u: Gartenuniformen, _guete: Guete): { netz: Mesh; entsorgen(): void } {
-  const stoff = new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+  const stoff = new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   // Der freie Blick lässt es stehen, wenn es zwischen Kamera und Figur liegt (freiblick.ts): Um jemanden herum, der darin watet, fehlte es sonst.
   stoff.name = 'flusswasser';
   stoff.onBeforeCompile = (s) => {

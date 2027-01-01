@@ -38,7 +38,7 @@ import { bettZu, JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, reichFaktor, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
 import { Tanzklang, type Tanzlage } from './klang/tanzklang';
-import { ebenSabotiert, GEISTERT, klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle, type SpielArt } from './klang/zuordnung';
+import { ebenSabotiert, GEISTERT, klaengeZu, KLEIN, STIMME_ZU, VON_MENSCHEN, type JagdEreignis, type Rolle, type SpielArt } from './klang/zuordnung';
 
 export type { Klangname } from './klang/rezepte';
 export type { Ohr, Ort } from './klang/richtung';
@@ -134,7 +134,6 @@ export class Jagdklang implements JagdKlang {
   readonly tanzplatz: GainNode;
   private readonly musik: JagdMusik;
   private readonly tanzlied: Tanzklang;
-  private tanzort: Ort | undefined;
   /** Wie laut das Tanzlied beim letzten Blick hier war. */
   private getanzt = 0;
   private readonly rolle: Rolle;
@@ -224,10 +223,9 @@ export class Jagdklang implements JagdKlang {
 
   tanz(l: Tanzlage | 'aus' | null): void {
     if (this.zu || this.schlaeft()) return;
-    const hoert = !this.taub && holeEinstellungen().sounds > 0, lief = this.tanzlied.laeuft;
+    const hoert = !this.taub && holeEinstellungen().sounds > 0;
     let anteil = 0;
-    if (hoert && l !== null && l !== 'aus') { anteil = this.tanzlied.spiele(l, this.ohr); this.tanzort = l.ort; } else this.tanzlied.still(l === 'aus' ? 0.12 : TAUB_IN);
-    if (hoert && lief && l === 'aus') this.spiele('tanz_schluss', this.tanzort);
+    if (hoert && l !== null && l !== 'aus') anteil = this.tanzlied.spiele(l, this.ohr); else this.tanzlied.still(TAUB_IN);
     // Nur, wenn sich etwas ändert: Der Weg der Musik soll nicht zwanzigmal je Sekunde neue Anweisungen sammeln.
     if (Math.abs(anteil - this.getanzt) < 0.02 && (anteil > 0) === (this.getanzt > 0)) return;
     this.tanzplatz.gain.setTargetAtTime(1 - (1 - MUSIK_TANZ) * anteil, this.pult.ktx.currentTime, anteil > this.getanzt ? TANZ_IN : TANZ_AUS);
@@ -290,7 +288,8 @@ export class Jagdklang implements JagdKlang {
     const anlauf = name === 'griff_anlauf';
     // Beide Fassungen sind gleich laut und sitzen auf demselben Bild; welche klingt, hängt nur daran, ob die Tonspur schon da ist.
     const spur = this.spur(), echt = spur && echtesRezept(name);
-    const rezept = versetzt(echt ? echt(this.zufall, this.nimm) : klang.baue(this.zufall, Number.isFinite(dauer) ? dauer : undefined), hoehe);
+    const um = hoehe * (this.rolle === 'alien' && VON_MENSCHEN.has(name) ? KLEIN : 1);
+    const rezept = versetzt(echt ? echt(this.zufall, this.nimm) : klang.baue(this.zufall, Number.isFinite(dauer) ? dauer : undefined), um);
 
     let laut = staerke * dbFaktor((echt ? ECHT_DB : KLANG_DB)[name] ?? 0);
     if (laut === 0) return;

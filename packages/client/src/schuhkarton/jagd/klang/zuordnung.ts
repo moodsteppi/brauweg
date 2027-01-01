@@ -11,11 +11,16 @@ import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/are
 import type { Blattwas, DingArt, DurchgangArt, EreignisInhalt, Pannenart, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Stimmung } from '../../klang/stimme';
+import { BILDNAMEN } from './bildklaenge';
 import type { Klangname } from './rezepte';
+import { SCHRITTNAMEN } from './schritte';
 
 export type { Rolle, SpielArt };
 /** Als Stärke eines Schritts: Da setzt kein Fuß auf, da geht es durch eine Wand. Ein Schritt selbst hat höchstens 1. */
 export const GEISTERT = 2;
+/** Für das Alien sind Menschen klein wie Mäuse: Was ihr Körper macht, hört es so viel höher und kürzer. Sie selbst hören sich in Lebensgröße. */
+export const KLEIN = 1.35;
+export const VON_MENSCHEN: ReadonlySet<Klangname> = new Set<Klangname>([...SCHRITTNAMEN, ...BILDNAMEN.filter((n) => !n.startsWith('tuer_')), 'sprung', 'landung', 'zappeln', 'schwimmzug']);
 export type JagdEreignis = EreignisInhalt;
 export type Ereignisart = EreignisInhalt['art'];
 
@@ -45,7 +50,7 @@ const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
 const PANNE: Record<Pannenart, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
-  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter', fernseher: 'panne_fernseher', motor: 'panne_motor', wanne: 'panne_wanne',
+  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter', fernseher: 'panne_fernseher', motor: 'panne_motor', wanne: 'panne_wanne', heizung: 'panne_heizung',
 };
 /** Woraus die Dinge sind, und wie es klingt: Das erste, wenn die Faust es trifft, das zweite, wenn jemand hineinschlüpft oder heraus. */
 const STOFF: Record<DingArt, readonly [bruch: Klangname, versteck: Klangname]> = {
@@ -78,6 +83,8 @@ export const ZUORDNUNG: Zuordnung = {
   platsch: (e) => (e.laut ? 'platsch_laut' : 'platsch_leise'),
   // Den Ton dazu, der mit jedem Treffer steigt, gibt anschluss.ts. Daneben klatscht das Blatt.
   blatt: (e) => BLATT[e.was],
+  // Auch hier steigt der Ton dazu mit jedem Treffer.
+  netz: (e) => (e.was === 'huscht' ? 'netz_saust' : e.was === 'zurueck' ? ['netz_zischt', 'knack_fehler', 'landung'] : ['netz_zischt', 'knack_fehler']),
   schlupf: (e) => STOFF[DINGE[e.ding]?.art as DingArt]?.[1],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),

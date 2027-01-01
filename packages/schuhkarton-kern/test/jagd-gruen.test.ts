@@ -9,7 +9,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { GARTENWERTE, HORCHEN, MENSCH, TAKT } from '../src/jagd/werte.js';
-import { GARTENAUSGAENGE as AUSGAENGE, E, gemeldet, greife, handUeber, repariere, runde, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
+import { GARTENAUSGAENGE as AUSGAENGE, E, gemeldet, greife, handUeber, laufHinein, repariere, runde, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const siehtIhn = (r: Runde): boolean => r.sichtFuer(0).menschen.some((m) => m.id === 0);
@@ -91,7 +91,7 @@ test('wer darin ist, fehlt dem Alien sofort und ganz, auch dicht unter seiner Ha
     }
     for (const sitz of [1, 2]) assert.deepEqual(r.sichtFuer(sitz).menschen.find((m) => m.id === 0)?.geheim, { verdeckt: false, gedeckt: true }, `${g.art}, Sitz ${sitz}`);
     // Wer herausläuft, ist im selben Takt wieder da.
-    versetze(f, { x: 71.5, y: 0, z: -3 });
+    versetze(f, { x: 70, y: 0, z: -5 });
     r.schritt();
     assert.ok(siehtIhn(r));
   }
@@ -191,7 +191,7 @@ function brichtAus(r: Runde, nr: number, je: () => void = () => {}): void {
   const f = r.welt.menschen[0]!, d = AUSGAENGE[nr]!;
   r.welt.durchgaenge[d.nr]!.zustand = 'offen';
   versetze(f, d.a);
-  assert.ok(r.handeln(1, { art: 'tun' }), d.art);
+  assert.ok(laufHinein(r, f, d.nr), d.art);
   for (let n = 0; n < 6 * TAKT && f.draussenSeit === null; n++) { r.schritt(); je(); }
   assert.ok(f.draussenSeit !== null, d.art);
 }

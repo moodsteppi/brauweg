@@ -6,20 +6,22 @@
  */
 import { Matrix4, type Bone } from 'three';
 
-import { DURCHGAENGE, INNEN, RUTSCHE, VORRATSSCHRANK } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARAGE, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { DURCHGAENGE, RUTSCHE_MASS as RUTSCHE, VORRATSSCHRANK } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGE_MASS as GARAGE, ortImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
+import { GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { DurchgangSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, klemme, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
 import { HOLZ, kreis, type Haus } from './formen';
+import { AUS_DEM_PLAN, KUECHENWAND, MAUERMITTE as MITTE } from './garagenlage';
 import { Garagentuer } from './garagentuer';
 import { nachfedern, NACHFEDERN } from './klappern';
 import { baueLukenplatte, lukenlage } from './raumschiff';
 
 const einzig = (art: 'bretterloch' | 'rutsche' | 'schiffsluke'): (typeof DURCHGAENGE)[number] => DURCHGAENGE.find((d) => d.art === art)!;
-const LOCH = einzig('bretterloch'), RUTSCH = einzig('rutsche'), LUKE = einzig('schiffsluke'), R = Math.PI / 2, MITTE = (INNEN.z1 + GARAGE.z0) / 2;
-/** Die Öffnungen in der Mauer; ausgeschnitten werden sie in zimmer.ts. */
-export const BRETTERLOCH = { x: LOCH.a.x, breite: 1.7, hoch: 1.5 } as const;
+const LOCH = einzig('bretterloch'), RUTSCH = einzig('rutsche'), LUKE = ortImPlan(einzig('schiffsluke').a), LUKENWEG = einzig('schiffsluke').nr, R = Math.PI / 2;
+/** Die Öffnungen in der Mauer, im Plan der Garage (garagenlage.ts); ausgeschnitten werden sie in zimmer.ts. */
+export const BRETTERLOCH = { x: ortImPlan(LOCH.a).x, breite: 1.7, hoch: 1.5 } as const;
 /** Gemessen von der Küche aus. `rinne`: Zur Garage hin reicht die Öffnung tiefer, dort fällt die Rutsche schon ab. */
 export const RUTSCHKLAPPE = { x: RUTSCHE.x, breite: 2, unten: VORRATSSCHRANK.hoehe, oben: VORRATSSCHRANK.hoehe + 2, rinne: VORRATSSCHRANK.hoehe - 0.5 } as const;
 /** Sekunden, bis ein Brett herumgeschwungen ist. */
@@ -54,14 +56,15 @@ export class Garagenwege {
 
   constructor(h: Haus, private readonly sanft = false) {
     // Von beiden Seiten vernagelt: Man kommt auch von der Garage aus zurück.
-    for (const [a, z, dreh, muster] of [[h.kueche, INNEN.z1, Math.PI, 'kueche'], [h.garage, GARAGE.z0, 0, 'garage']] as const) {
-      const { k, fest, boden } = a, wo = lage(BRETTERLOCH.x, 0, z, dreh), b = BRETTERLOCH.breite / 2 + 0.02, hoch = BRETTERLOCH.hoch + 0.02;
+    for (const [a, z, dreh, muster] of [[h.kueche, KUECHENWAND, Math.PI, 'kueche'], [h.garage, GARAGE.z0, 0, 'garage']] as const) {
+      // Die Seite der Küche wird in den Maßen des Hauses gebaut.
+      const { k, fest, boden } = a, hin = (m: Matrix4): Matrix4 => (a === h.kueche ? m.premultiply(AUS_DEM_PLAN) : m), wo = hin(lage(BRETTERLOCH.x, 0, z, dreh)), b = BRETTERLOCH.breite / 2 + 0.02, hoch = BRETTERLOCH.hoch + 0.02;
       k.an(fest, () => k.bei(wo, () => {
         k.blatt([[-b, 0], ...RAND, [b, 0], [b, hoch], [-b, hoch]], { muster, ...(muster === 'garage' && { farbe: '#a59eb6' }) }, [], 0.004);
         k.zug(RAND, '#5d5468', 9, 0.012);
         k.zug(RAND, FARBE.tinte, 1.8, 0.02);
       }));
-      k.an(boden, () => k.bei(amBoden(BRETTERLOCH.x, 0.03, z, dreh), () => {
+      k.an(boden, () => k.bei(hin(amBoden(BRETTERLOCH.x, 0.03, z, dreh)), () => {
         k.bei(lage(0, -0.7, 0.006), () => k.fleck(FLECK.schein, 1.5, 1.4, dreh ? '#a98cff' : '#ffd98a', 0.3, 0.6));
         for (const [x, y, g] of [[-0.9, -0.5, 0.13], [0.7, -0.9, 0.09], [1.05, -0.35, 0.16], [-0.35, -1.1, 0.07], [0.2, -0.4, 0.1]] as const) k.bei(lage(x, y, 0.004), () => k.blatt(kreis(g, 5), { farbe: dreh ? '#d9c79c' : '#8f889f', linie: 0.8 }));
       }));
@@ -88,7 +91,7 @@ export class Garagenwege {
       }));
     });
     // Der Rahmen der Klappe, in der Küche gut zu sehen: Daran erkennt man von unten, dass es dort oben hindurchgeht.
-    for (const [a, z, dreh, auf] of [[h.kueche, INNEN.z1, Math.PI, 0], [h.garage, GARAGE.z0, 0, GARAGENTIEFE]] as const) a.k.an(a.oben, () => a.k.bei(lage(RUTSCHKLAPPE.x, RUTSCHKLAPPE.unten + auf, z, dreh), () => {
+    for (const [a, z, dreh, auf] of [[h.kueche, KUECHENWAND, Math.PI, 0], [h.garage, GARAGE.z0, 0, GARAGENTIEFE]] as const) a.k.an(a.oben, () => a.k.bei(a === h.kueche ? lage(RUTSCHKLAPPE.x, RUTSCHKLAPPE.unten, z, dreh).premultiply(AUS_DEM_PLAN) : lage(RUTSCHKLAPPE.x, RUTSCHKLAPPE.unten + auf, z, dreh), () => {
       const hh = RUTSCHKLAPPE.oben - RUTSCHKLAPPE.unten, lack: Anstrich = { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.4 };
       for (const s of [-1, 1]) a.k.bei(lage(s * (RUTSCHKLAPPE.breite / 2 + 0.12), 0, 0.085), () => a.k.brett(0.26, hh + 0.24, 0.17, lack));
       a.k.bei(lage(0, hh, 0.085), () => a.k.brett(RUTSCHKLAPPE.breite, 0.26, 0.17, lack));
@@ -101,7 +104,7 @@ export class Garagenwege {
 
   *bereiche(): Generator<readonly [Bone, Saeule]> {
     for (const { bone } of this.bretter) yield [bone, { x: BRETTERLOCH.x, z: MITTE, weit: 3, oben: 3 }];
-    for (const b of this.luke) yield [b, { x: LUKE.a.x, z: LUKE.a.z, weit: 1.8, oben: 4 }];
+    for (const b of this.luke) yield [b, { x: LUKE.x, z: LUKE.z, weit: 1.8, oben: 4 }];
     yield [this.klappe, { x: RUTSCHKLAPPE.x, z: MITTE, weit: 2, oben: RUTSCHKLAPPE.oben + GARAGENTIEFE + 1 }];
     yield* this.tuer.bereiche();
   }
@@ -119,7 +122,8 @@ export class Garagenwege {
   }
   /** `auf`: Das Alien will hindurch oder ist drüben. */
   setzeTor(auf: boolean): void { this.tuer.setze(auf); }
-  schwinge(nr: number): void { if (nr === RUTSCH.nr && !this.sanft) this.durch = 0; if (nr === LUKE.nr) this.geklettert = 0; }
+  get torZu(): boolean { return this.tuer.zu; }
+  schwinge(nr: number): void { if (nr === RUTSCH.nr && !this.sanft) this.durch = 0; if (nr === LUKENWEG) this.geklettert = 0; }
   /** Liefert, ob die Liste des Verborgenen neu gerechnet werden muss. */
   aktualisieren(dt: number, tief: number): boolean {
     let bewegt = this.zittert > 0 || this.durch < SCHWINGT || this.geklettert < LUKENZEIT.ruhe || this.schiff?.bewegt === true;

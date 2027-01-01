@@ -5,7 +5,7 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, HEIZREGLER, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, imKarton, LEITER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { GLASHAUS, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
@@ -79,6 +79,9 @@ export interface Seit {
   /** Seit wann er auf den Blättern der Liane springt, und zum wievielten Mal. */
   federtSeit: number | null;
   federungen: number;
+  /** Dasselbe für das Lasernetz im Spinnentunnel. */
+  netzSeit: number | null;
+  netze: number;
   /** Von so viel läuft die Pause der Faust und die des Horchens gerade herunter; 0, solange sie bereit sind. */
   faustPause: number;
   horchPause: number;
@@ -183,6 +186,8 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     baeder: (alt?.baeder ?? 0) + (badet(f) && (alt?.schwimmtSeit ?? null) === null ? 1 : 0),
     federtSeit: f?.blatt ? alt?.federtSeit ?? zeit : null,
     federungen: (alt?.federungen ?? 0) + (f?.blatt && (alt?.federtSeit ?? null) === null ? 1 : 0),
+    netzSeit: f?.netz ? alt?.netzSeit ?? zeit : null,
+    netze: (alt?.netze ?? 0) + (f?.netz && (alt?.netzSeit ?? null) === null ? 1 : 0),
     faustPause: alien.eigen?.schlagPause ? Math.max(alt?.faustPause ?? 0, alien.eigen.schlagPause) : 0,
     horchPause: alien.eigen?.horchPause ? Math.max(alt?.horchPause ?? 0, alien.eigen.horchPause) : 0,
     horchtVon: horcht?.seit ?? alt?.horchtVon ?? null,
@@ -196,7 +201,7 @@ export function merke(vorher: Seit | null, sicht: Sicht): Seit {
     // Solange es fort ist, sieht es keine; danach sind es trotzdem dieselben.
     waffen: alien.pflicht && alt ? alt.waffen : sicht.waffen.map((w) => w.art),
     neueWaffe: neu ? { art: neu.art, um: zeit } : alt?.neueWaffe ?? null,
-    streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO && s.nr !== HEIZREGLER) ? zeit : null),
+    streichSeit: alt?.streichSeit ?? (f && !imKasten && streicheAus(sicht).some((s) => s.bereit && s.nr !== DOMINO) ? zeit : null),
     flitzerSeit: alt?.flitzerSeit ?? (f?.zustand === 'faehrt' ? zeit : null),
     rittSeit: alt?.rittSeit ?? (f?.ritt ? zeit : null),
     losSeit: sicht.nurKreatur ? alt?.losSeit ?? zeit : null,
@@ -246,15 +251,16 @@ function kartonsatz({ zeit, durchgaenge }: Sicht, ich: MenschSicht, tat: Tat, { 
   if (startlochOffen(durchgaenge)) return ich.gang === null && !hatKnopf(tat.art) && frisch(zeit, kartonSeit, 2 * KURZ.karton) ? { text: 'karton.startloch', ton: 'gross' } : null;
   const offen = kartonweg(durchgaenge);
   if (!offen || hatKnopf(tat.art) || tat.art === 'unterwegs') return null;
-  // Oben angekommen: Einen Knopf sucht man dort vergeblich.
-  if (vorDurchgang(ich)?.nr === offen.nr) return kartons <= ERKLAERT ? ruhig('hinein') : null;
+  // Oben angekommen oder vor der Leiter: Einen Knopf sucht man dort vergeblich.
+  const vor = vorDurchgang(ich)?.nr;
+  if (vor === offen.nr || vor === LEITER.nr) return kartons <= ERKLAERT ? ruhig('hinein') : null;
   if (frisch(zeit, kartonSeit, KURZ.karton)) return { text: `karton.${DURCHGAENGE[offen.nr]!.art}`, ton: 'gross' };
   if (kartons <= ERKLAERT && frisch(zeit, kartonSeit, 2 * KURZ.karton)) return ruhig('huepfen');
   return kartonSeit !== null && LEITERSATZ.some((ab) => zeit >= kartonSeit + ab && zeit < kartonSeit + ab + KURZ.karton) ? ruhig('leiter') : null;
 }
-/** Hat er eben selbst die Dominosteine angestoßen oder die Heizung aufgedreht? Erst soll er weg, und wenn es kracht, erfährt er, wozu das gut war. Ist niemand da, der es hört, sagt es auch keiner. */
+/** Hat er eben selbst die Dominosteine angestoßen? Erst soll er weg, und wenn es kracht, erfährt er, wozu das gut war. Ist niemand da, der es hört, sagt es auch keiner. */
 function koedersatz({ zeit, streiche, alien }: Sicht, ich: MenschSicht, stufe: PflichtStufe | null): Hinweis | null {
-  const s = streiche.find((e) => (e.nr === DOMINO || e.nr === HEIZREGLER) && e.mensch === ich.id && e.stufe !== 'setztAn');
+  const s = streiche.find((e) => e.nr === DOMINO && e.mensch === ich.id && e.stufe !== 'setztAn');
   if (!s) return null;
   const { los, trifft } = STREICH.ablauf[s.nr]!;
   if (zeit - s.seit < los + KURZ.koeder) return { text: 'koeder', ton: 'gross' };
@@ -318,6 +324,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   // Was beim Horchen zu tun ist, sagt die Horchwarnung (horchwarnung.ts), viel größer als jede Zeile hier.
   if (ich.zustand === 'klettert') return seit.kletterungen <= ERKLAERT ? ruhig('klettern') : null;
   if (ich.blatt) return seit.federungen <= ERKLAERT ? ruhig('federn') : null;
+  if (ich.netz) return seit.netze <= ERKLAERT ? ruhig('winden') : null;
   if (badet(ich)) return seit.baeder <= ERKLAERT ? ruhig('schwimmen') : null;
   const faehrt = ich.zustand === 'faehrt';
   // Erst hier merkt man, dass die Schranke wartet, bis jemand davorsteht: Der Satz kommt jedes Mal.
@@ -349,7 +356,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   if (fehlt === 'schluessel') return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
   if (fehlt) return { text: 'fehltWerkzeug', ton: 'ruhig', werkzeug: fehlt };
   // Als einzige Sabotage macht sie nichts kaputt. Wozu sie dann gut ist, sieht man ihr nicht an.
-  if (tat.art === 'domino' || tat.art === 'heizung') return ruhig(tat.art);
+  if (tat.art === 'domino') return ruhig(tat.art);
   // Das Dach ist nur schön. Ob man dafür etwas riskiert, will man vorher wissen.
   if (tat.art === 'dach') return ruhig('dach');
   // Wozu eine welke Pflanze gut sein soll, sieht man ihr nicht an.
@@ -359,6 +366,9 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   // Zählt der Knopf herunter, sagt er alles selbst. Sonst fragt man sich, warum hier nichts geht.
   if (tat.pause?.art === 'terrarium' && tat.pause.lage === 'spaeter') return ruhig('terrariumLeer');
   if (amGlashaus(ich) && sicht.terrarium.bereit && !sicht.terrarium.vorbei) return ruhig('terrariumLoch');
+  // Wer davor stehen bleibt, sucht einen Knopf.
+  const vor = ich.zustand === 'steht' ? vorDurchgang(ich) : null;
+  if (vor && DURCHGAENGE[vor.nr]!.art !== 'brett' && sicht.durchgaenge[vor.nr]?.zustand === 'offen' && vor.nr !== FLIEGERWEG.nr) return ruhig('hinein');
   if (tat.pause && tat.pause.lage !== 'zaehlt') return ruhig(tat.pause.lage === 'vorbei' ? 'pauseVorbei' : 'pauseSpaeter');
   if (ziel?.hinauf && ziel.weit <= DAVOR && seit.kletterungen < ERKLAERT && ich.zustand !== 'faehrt') return ruhig('hinauf');
   // Zum ersten Mal draußen: erst, was zu suchen ist, dann, was noch.

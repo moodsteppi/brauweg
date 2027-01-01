@@ -6,7 +6,7 @@ const EPS = 1e-6;
 /** Lang vor jeder Runde: Da ging noch nichts daneben. */
 export const NIE = -9;
 
-/** Rechnet bis zu dieser Zeit. `tu` macht einen Schritt und sagt, ob es danebenging; dann setzt `vorn` alles an den Anfang, und bis zum nächsten Griff steht es still. */
+/** Rechnet bis zu dieser Zeit. `tu` macht einen Schritt und sagt, ob es danebenging; dann setzt `vorn` es ein Stück zurück, und bis zum nächsten Griff steht es still. */
 export function rechne<A extends { ab: number | null; schritt: number; patzerUm: number }>(a: A, zeit: number, dt: number, fertig: (a: A) => boolean, tu: (a: A) => boolean, vorn: (a: A) => void): Knackurteil {
   if (a.ab === null) return 'nichts';
   const bis = Math.floor((zeit - a.ab) / dt + EPS);

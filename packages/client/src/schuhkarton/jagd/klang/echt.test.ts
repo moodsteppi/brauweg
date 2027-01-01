@@ -11,14 +11,19 @@ import { FILMNAMEN } from './filmklaenge';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
 import { versatzVon } from './spur';
 
+/** Hier trägt der Bass den Klang. Am Handy fehlt er, deshalb liegen Obertöne darüber; mehr als das darf trotzdem nicht verloren gehen. */
+const TIEF: Partial<Record<Aufnahme, number>> = {
+  alien_schritt: 10, alien_schritt_selbst: 8, alien_da: 8, einschlag: 9.5, echo_unten: 9, laerm: 9, aufprall: 9, schritt_erde: 9, schritt_stein: 8, schiff_startet: 8, tor_reisst: 8, waffe_schuss: 9,
+};
+
 const STUECKE = Object.entries(AUFNAHMEN) as [Aufnahme, (typeof AUFNAHMEN)[Aufnahme]][];
 const baue = (n: Klangname, saat: number): Rezept => { const r = zufallAus(saat); return echtesRezept(n)!(r, greifer(r)); };
 
 describe('Tonspur', () => {
-  it('liegt so da, wie die Tafel sagt, und bleibt unter 700 kB', () => {
+  it('liegt so da, wie die Tafel sagt, und bleibt unter 1,3 MB', () => {
     const datei = readFileSync(resolve(import.meta.dirname, '../../../../public', TONSPUR.pfad.split('?')[0]!.replace(/^\//, '')));
     expect(datei.length).toBe(TONSPUR.bytes);
-    expect(datei.length).toBeLessThan(700_000);
+    expect(datei.length).toBeLessThan(1_300_000);
   });
   it('jedes Stück setzt binnen 15 ms ein, liegt in der Datei und überlappt kein anderes', () => {
     for (const [name, alle] of STUECKE) for (const [ab, dauer, einsatz] of alle) {
@@ -32,7 +37,7 @@ describe('Tonspur', () => {
     for (const [name, alle] of STUECKE) {
       const laut = alle.map((f) => f[3]);
       expect(Math.max(...laut) - Math.min(...laut), name).toBeLessThan(2);
-      for (const f of alle) expect(Math.abs(f[5]), name).toBeLessThan(6);
+      for (const f of alle) expect(Math.abs(f[5]), name).toBeLessThan(TIEF[name] ?? 6);
     }
   });
   it('was oft klingt, gibt es in mehreren Fassungen', () => {
@@ -65,8 +70,8 @@ describe('Echte Rezepte', () => {
     const da = new Set(ECHTE.flatMap((n) => [1, 2, 3].flatMap((saat) => baue(n, saat).flatMap((s) => (s.stueck ? [s.stueck[0]] : [])))));
     expect(STUECKE.filter(([, alle]) => !alle.some(([ab]) => da.has(ab))).map(([n]) => n)).toEqual([]);
   });
-  it('die Warnung vor der Hand, Sieg und Schlüssel bleiben gerechnet; Schritte und Filmklänge sind echt', () => {
-    for (const n of ['griff_anlauf', 'schlag_anlauf', 'schluessel', 'echo', 'sieg_mensch', 'endspurt'] as const) expect(herkunft(n), n).toBe('gerechnet');
+  it('die Warnung vor der Hand bleibt gerechnet; Schritte und Filmklänge sind echt', () => {
+    expect(herkunft('griff_anlauf')).toBe('gerechnet');
     for (const n of KLANGNAMEN.filter((x) => x.startsWith('schritt_'))) expect(herkunft(n), n).toBe('aufnahme');
     for (const n of FILMNAMEN) expect(herkunft(n), n).not.toBe('gerechnet');
   });

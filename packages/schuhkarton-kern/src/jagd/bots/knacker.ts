@@ -4,8 +4,8 @@
  */
 import { GIESSEN } from '../fensterplatz.js';
 import { knackSchritt } from '../knack/index.js';
-import { gibtNach, welleBei } from '../knack/kurbeln.js';
 import { gewirr } from '../knack/knoten.js';
+import { NIE } from '../knack/laufend.js';
 import { bedeckt } from '../knack/latten.js';
 import { gruen, zeigerOrt } from '../knack/schloss.js';
 import { zeigt } from '../knack/merken.js';
@@ -29,8 +29,10 @@ export interface Knackhand {
   greift: { nr: number; hin: number | Stelle } | null;
   /** Am Terrarium: Bei diesem Anteil passiert der Fehler, wenn einer passiert. */
   wo: number;
+  /** An der Kurbel: Mit diesem Tempo dreht er gerade, und bis dahin bleibt er dabei. */
+  kurbel: { tempo: number; bis: number };
 }
-export const neueKnackhand = (): Knackhand => ({ woran: '', um: 0, verzieht: false, weit: 0, greift: null, wo: 0 });
+export const neueKnackhand = (): Knackhand => ({ woran: '', um: 0, verzieht: false, weit: 0, greift: null, wo: 0, kurbel: { tempo: 0, bis: 0 } });
 
 /** Sein Weg mit dem Lappen: oben hin, unten zurück, immer im Kreis. */
 function lappen(weit: number): Stelle {
@@ -149,12 +151,14 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       if (!h.verzieht || a.weit <= h.wo * ganz) return { spiel: 'schnitt', punkte: [x, y], um };
       // Einmal rutscht er nach außen weg, quer zur Linie: Schräg dazu bliebe er dicht daneben, weder falsch noch weiter, und säße dort für immer.
       const [ax, ay] = entlang(a.linie, bis - 4), l = Math.hypot(x - ax, y - ay) || 1;
-      return { spiel: 'schnitt', punkte: [x + ((y - ay) / l) * 16, y - ((x - ax) / l) * 16], um };
+      const weg = KNACK.schnitt.daneben + 8;
+      h.verzieht = false;
+      return { spiel: 'schnitt', punkte: [x + ((y - ay) / l) * weg, y - ((x - ax) / l) * weg], um };
     }
     case 'haken': {
       h.um = zeit + KNACKEN_BOT.alle;
-      // Hängt er wieder am Anfang, zieht er auch wieder von dort los.
-      if (a.ab === null) h.weit = 0;
+      // Hängt er nach einem Fehler wieder an einer Ecke, zieht er von dort los, und diesmal ohne Ruck.
+      if (a.ab === null) { h.weit = a.weit * (a.bahn.reduce((l, p, i) => (i === 0 ? 0 : l + Math.hypot(p[0] - a.bahn[i - 1]![0], p[1] - a.bahn[i - 1]![1])), 0) - KNACK.haken.ziel); if (a.patzerUm > NIE) h.verzieht = false; }
       h.weit += KNACKEN_BOT.hakt * KNACKEN_BOT.alle;
       const [x, y] = entlang(a.bahn, h.weit);
       return { spiel: 'haken', ziel: h.verzieht && a.weit > h.wo ? [x > 200 ? x - 60 : x + 60, y] : [x, y], um };
@@ -172,14 +176,14 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       if (h.verzieht && Math.abs(ziel.wellen - hier.wellen) < W.genau) { h.verzieht = false; return { spiel: 'welle', wellen: ziel.wellen > 2.5 ? ziel.wellen - 0.5 : ziel.wellen + 0.5, hoehe: hier.hoehe, um }; }
       return { spiel: 'welle', wellen: naeher(hier.wellen, ziel.wellen, weit), hoehe: naeher(hier.hoehe, ziel.hoehe, (weit * (H.bis - H.von)) / (W.bis - W.von)), um };
     }
-    // Von sich aus gießt er nicht; er kommt nur hierher, wenn er mitten darin einen Sitz übernimmt.
-    // Er wartet auf das Tal und reißt nicht gleich am Anfang; einmal reißt er zu früh.
+    // Er kurbelt mal schneller, mal langsamer, und zwischendurch geht ihm die Puste aus: Dann quietscht es.
     case 'kurbeln': {
-      h.um = zeit + KNACKEN_BOT.takt;
-      const { nr, im } = welleBei(a, zeit);
-      if (nr <= a.zuletzt || !(h.verzieht ? im > 0.12 && im < 0.25 : gibtNach(a, zeit) && im > 0.42)) return null;
-      return tippe({ spiel: 'kurbeln', um });
+      const { alle, bleibt, stockt } = KNACKEN_BOT.kurbeln;
+      h.um = zeit + alle;
+      if (zeit >= h.kurbel.bis) h.kurbel = { tempo: zufall() < st.stockt ? stockt : inSpanne(st.kurbelt, zufall()), bis: zeit + inSpanne(bleibt, zufall()) };
+      return { spiel: 'kurbeln', stand: Math.round((a.stand + h.kurbel.tempo * alle) * 1000) / 1000, um };
     }
+    // Von sich aus gießt er nicht; er kommt nur hierher, wenn er mitten darin einen Sitz übernimmt.
     case 'giessen': {
       const jetzt = structuredClone(a), { von, bis } = GIESSEN.streifen;
       knackSchritt(jetzt, zeit);

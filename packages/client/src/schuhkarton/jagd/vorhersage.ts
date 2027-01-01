@@ -19,6 +19,7 @@ import { badlage, nahWanne, RUHIGES_BAD } from '@brauweg/schuhkarton-kern/jagd/w
 import { ALIEN, DT, FLITZER, SCHLAG, STOERT, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { blattzug } from './blattbild';
+import { netzzug } from './netzbild';
 import { seilzug } from './flieger/bedienung';
 import { hoeheHier, hoeheWie } from './ebene';
 import { kurz } from './kamera';
@@ -93,11 +94,12 @@ export class Vorhersage {
 
   /** Die eigene Figur im neuesten gerechneten Takt. */
   get stand(): Lauffigur | null { return this.jetzt; }
-  /** null, solange sie nirgends hängt, weder an einer Kante noch am Seil in der Garage, und in keinem Blatt der Liane steht. */
+  /** null, solange sie nirgends hängt, weder an einer Kante noch am Seil in der Garage, in keinem Blatt der Liane steht und nicht im Lasernetz. */
   get zug(): Zug | null {
     const g = this.jetzt?.klettert ?? this.jetzt?.schwimmt ?? this.jetzt?.gang?.zug, w = this.jetzt?.luftweg;
     if (w?.art === 'seil') return seilzug(w, this.rest);
     if (this.jetzt?.blatt) return blattzug(this.jetzt, this.rest);
+    if (this.jetzt?.netz) return netzzug(this.jetzt, this.rest);
     return g ? { seit: g.seit + this.rest, folge: g.folge, sitzt: imTakt(g.seit + DT), patzer: g.patzer, spaet: g.spaet } : null;
   }
 
@@ -155,7 +157,7 @@ export class Vorhersage {
       if (o.gesendet) { e = letzte = { ...e, springen: e.springen || sprung }; sprung = false; }
       if (zug) { e = { ...e, zieht: true }; zug = false; }
       this.vorher = stand;
-      stand = menschSchritt(stand, e, DT, this.fest(s), s.dinge, this.bad(s, stand, i + 1)).figur;
+      stand = menschSchritt(stand, e, DT, this.fest(s), s.dinge, this.bad(s, stand, i + 1), s).figur;
     }
     this.jetzt = stand;
     if (war) this.gleicheAus(war);
@@ -214,7 +216,7 @@ export class Vorhersage {
     this.offen.push({ folge: this.folge, eingabe: e, gesendet });
     if (this.offen.length > HOECHSTENS_OFFEN) this.offen.shift();
     this.vorher = this.jetzt;
-    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!), this.sicht!.dinge, this.bad(this.sicht!, this.jetzt!, this.offen.length));
+    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!), this.sicht!.dinge, this.bad(this.sicht!, this.jetzt!, this.offen.length), this.sicht);
     this.jetzt = figur;
     if (vorfall) for (const v of vorfaelle) vorfall(v, figur);
   }

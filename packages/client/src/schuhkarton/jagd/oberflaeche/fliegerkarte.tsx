@@ -21,7 +21,7 @@ export const Fliegermarke = ({ x, z, s, stand }: Fliegerstelle & { s: number }):
 /** Der Kaugummi im Loch, dort am Rolltor, wo es ist. */
 export const Gummimarke = ({ s }: { s: number }): ReactNode => (
   <g transform={`translate(${LOCH.x} ${LOCH.z}) scale(${s})`} data-gummi>
-    <ellipse rx="1.7" ry="2.7" fill="#ff8fbe" stroke={FARBE.tinte} strokeWidth="0.8" />
+    <ellipse rx="2.7" ry="1.7" fill="#ff8fbe" stroke={FARBE.tinte} strokeWidth="0.8" />
     <ellipse cx="-0.5" cy="-1" rx="0.4" ry="0.7" fill={FARBE.weiss} />
   </g>
 );
@@ -36,7 +36,7 @@ export const Eimermarke = ({ x, z, s }: Punkt & { s: number }): ReactNode => (
 /** Das ändert sich nie: das Rolltor in der Außenwand, das Rohr, das nur nach oben führt, und das Brett mit dem Farbeimer. */
 export const Garagenplan = ({ s }: { s: number }): ReactNode => (
   <g>
-    <path d={`M${ROLLTOR.x + 0.3} ${ROLLTOR.z0}V${ROLLTOR.z1}`} stroke="#8d95a8" strokeWidth="1.3" data-rolltor />
+    <path d={`M${ROLLTOR.x0} ${ROLLTOR.z - 0.3}H${ROLLTOR.x1}`} stroke="#8d95a8" strokeWidth="1.3" data-rolltor />
     <circle cx={STEIGWEG.b.x} cy={STEIGWEG.b.z + 0.6} r={1.25 * s} fill={FARBE.creme} stroke={ROHRFARBE} strokeWidth={0.9 * s} data-steigrohr />
     <Eimermarke x={EIMER.x} z={EIMER.z + 0.6} s={s * 0.8} />
   </g>

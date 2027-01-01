@@ -30,7 +30,7 @@ import { fehlstart } from './fehlstart.js';
 import { flieger } from './flieger.js';
 import { DARUEBER } from './fliegerlage.js';
 import { zielstelle } from './fliegerplatz.js';
-import { durchgang } from './durchgang.js';
+import { durchgang, unterwegsHinaus } from './durchgang.js';
 import { erkunden } from './erkunden.js';
 import { fangen } from './fangen.js';
 import { flitzer } from './flitzer.js';
@@ -252,7 +252,7 @@ export class Runde {
     // Den Puffer auch für Gefangene leeren, sonst liefen nach dem Befreien alte Schritte nach.
     const eingabe = this.puffer.get(f.sitz)!.naechste();
     if (f.ort !== 'haus') return;
-    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt), this.welt.dinge, nahWanne(f) ? badlage(this.welt.wanne, this.welt.zeit, this.welt.menschen) : undefined);
+    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt), this.welt.dinge, nahWanne(f) ? badlage(this.welt.wanne, this.welt.zeit, this.welt.menschen) : undefined, this.welt);
     Object.assign(f, figur);
     for (const v of vorfaelle) {
       const ort = { x: f.x, y: f.y, z: f.z };
@@ -261,9 +261,10 @@ export class Runde {
       else if (v.art === 'schlupf') this.melde({ art: 'schlupf', mensch: f.id, ding: v.ding, raus: v.raus, ...v.aussen, y: 0 });
       else if (v.art === 'platsch') this.melde({ art: 'platsch', mensch: f.id, laut: v.laut, hinein: v.hinein, ...ort });
       else if (v.art === 'blatt') this.melde({ art: 'blatt', was: v.was, mensch: f.id, nr: v.nr, folge: v.folge, genau: v.genau, ...ort });
+      else if (v.art === 'netz') this.melde({ art: 'netz', was: v.was, mensch: f.id, nr: v.nr, hin: v.hin, folge: v.folge, genau: v.genau, ...ort });
       else if (v.art === 'ritt') this.melde({ art: 'ritt', was: v.was, mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'rumms') this.melde({ art: 'rumms', mensch: f.id, wucht: v.wucht, ...ort });
-      else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
+      else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, gelaufen: true, ...ort }); if (DURCHGAENGE[v.nr]!.karton) unterwegsHinaus(f, v.nr, this.welt.zeit); }
       else if (v.art === 'schuss') this.melde({ art: 'haken', mensch: f.id, trifft: v.trifft, ...(v.gummi && { gummi: true as const }), ...zielstelle(v.daneben, v.gummi) });
       else if (v.art === 'seilkrach' || v.art === 'gelandet') this.melde({ art: v.art, mensch: f.id, ...ort });
       else if (v.art === 'absturz') this.melde({ art: 'absturz', mensch: f.id, wucht: v.wucht, wand: v.wand, ...ort });

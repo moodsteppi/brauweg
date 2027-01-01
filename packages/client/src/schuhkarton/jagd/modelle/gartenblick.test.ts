@@ -7,6 +7,7 @@ import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { Bastler } from '../../modelle/stil-haus';
+import { filmschneise } from './flucht/schneise';
 import { Blickfeld } from './raumblick';
 import { Umgebung } from './umgebung';
 
@@ -17,7 +18,7 @@ const vorbei = (x: number, z: number, u: number, v: number): boolean => Array.fr
 
 describe('Der Blick im Garten', () => {
   it('zeigt jedes Stück Wald, zu dem kein Haus im Weg steht', () => {
-    const teile = [...new Umgebung(new Bastler(), false, true).bereiche()].map(([, s]) => s), fehlt: string[] = [];
+    const teile = [...new Umgebung(new Bastler(), false, true, filmschneise()).bereiche()].map(([, s]) => s), fehlt: string[] = [];
     let gesehen = 0;
     for (let i = 0; i < 12; i++) {
       const w = (i / 12) * 2 * Math.PI, x = 34 + Math.cos(w) * 44, z = 24 + Math.sin(w) * 36;

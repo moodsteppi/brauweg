@@ -86,8 +86,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['nichts', 'mitten im Zimmer', () => undefined],
     ['knacken', 'Kästchen', (s) => s.vorKasten('zu')],
     ['nichts', 'leeres Kästchen', (s) => s.vorKasten('leer')],
-    ['brett', 'hinein in den Geheimgang', (s) => s.vor('brett', 'offen')],
-    ['hinauf', 'und von unten wieder heraus', (s) => s.vor('brett', 'offen', 'b')],
+    ['hinauf', 'von unten aus dem Geheimgang heraus: Das geht auch, ohne gegen die Erde zu laufen', (s) => s.vor('brett', 'offen', 'b')],
     ['nichts', 'zugenagelt', (s) => s.vor('brett', 'zu')],
     ...Object.keys(WERKZEUG_FUER).map((a): [TatArt, string, (s: Szene) => void] => ['ansetzen', `${a}, Schlüssel und Werkzeug da: erst das Werkzeug`, (s) => { s.alleSchluessel(); s.inDieTasche(a as AusgangArt); s.vor(a as AusgangArt, 'verriegelt'); }]),
     ['knacken', 'Haustür, das Werkzeug steckt schon', (s) => { s.alleSchluessel(); s.vor('klappe', 'verriegelt'); s.steckt('klappe'); }],
@@ -95,21 +94,13 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['knacken', 'Haustür, es fehlt noch der Schraubenzieher', (s) => { s.alleSchluessel(); s.inDieTasche('fenster'); s.vor('klappe', 'verriegelt'); }],
     ['nichts', 'Haustür, der Schraubenzieher steckt, es fehlen Schlüssel', (s) => { s.vor('klappe', 'verriegelt'); s.steckt('klappe'); }],
     ['nichts', 'Haustür, es fehlt beides', (s) => s.vor('klappe', 'verriegelt')],
-    ['klappe', '', (s) => s.vor('klappe', 'offen')],
-    ['fenster', '', (s) => s.vor('fenster', 'offen')],
-    ['luke', '', (s) => s.vor('luke', 'offen')],
-    ['gitter', '', (s) => s.vor('gitter', 'offen')],
-    ['mauerloch', '', (s) => s.vor('mauerloch', 'offen')],
-    ['oberlicht', '', (s) => s.vor('oberlicht', 'offen')],
-    ['abfluss', '', (s) => s.vor('abfluss', 'offen')],
-    ['grabung', '', (s) => s.vor('grabung', 'offen')],
-    ['toilette', '', (s) => s.vor('toilette', 'offen')],
+    ...(['brett', 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'toilette', 'bretterloch', 'rutsche', 'schiffsluke', 'kippfenster', 'eichhorn', 'maeher', 'papierboot'] as const).map((a): [TatArt, string, (s: Szene) => void] => ['nichts', `${a} steht offen: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.vor(a, 'offen')]),
     ...KARTONWEGE.flatMap(({ nr, art }): [TatArt, string, (s: Szene) => void][] => [
       ['nichts', `${art}, Weg ${nr}: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.amKartonweg(nr, nr)],
       ['nichts', `Weg ${nr} ist zugeklebt`, (s) => s.amKartonweg(nr, KARTONWEGE.find((d) => d.nr !== nr)!.nr)],
       ['nichts', `Weg ${nr} führt nicht wieder hinein`, (s) => s.amKartonweg(nr, nr, 'b')],
     ]),
-    ['leiter', 'steht immer offen, gleich welcher Weg gilt', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
+    ['nichts', 'auch zur Leiter läuft man einfach hin', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
     ['nichts', 'von außen führt sie nicht hinein', (s) => versetze(s.f, LEITER.b)],
     ...(['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
       const am = (s: Szene): void => { versetze(s.f, STREICHE[nr]!); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
@@ -185,7 +176,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
   });
   it('auf der Leiter zieht man wie an einer Hecke, bis man oben ist; danach gibt es nichts mehr zu drücken', () => {
     const s = szene(), arten: string[] = [];
-    versetze(s.f, LEITER.a); druecke(s.r, s.f); s.r.schritt();
+    versetze(s.f, LEITER.a); beginneGang(s.f, LEITER.nr, false); s.r.schritt();
     while (s.f.gang) {
       const { art } = tatVon(s.r, s.f);
       if (arten.at(-1) !== art) arten.push(art);
@@ -223,12 +214,21 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
 /** So weit kann die Sicht danebenliegen: Sie rundet die Figur auf Millimeter. */
 const RUNDUNG = [0, -0.002, 0.002];
 
-it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
+/**
+ * Eine Prüfung je Runde, und alle paar Takte kommt der Prozess zu Wort: Vitest wartet höchstens 60 Sekunden auf eine Meldung.
+ * Am Stück rechneten die vier Runden in der CI 139 Sekunden (31.12.2026), über diese Frist und über die der Prüfung.
+ */
+const RUNDEN = [[1, 301], [2, 302], [3, 303], [3, 304]] as const;
+const durchatmen = (): Promise<void> => new Promise((weiter) => { setTimeout(weiter, 0); });
+
+describe('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
   const gesehen = new Map<string, number>();
-  let gerundet = 0, versuche = 0;
-  for (const [menschen, startwert] of [[1, 301], [2, 302], [3, 303], [3, 304]] as const) {
+  let gerundet = 0, versuche = 0, gespielt = 0;
+
+  it.each(RUNDEN)('%i Menschen, Startwert %i', async (menschen, startwert) => {
     const r = neueRunde(menschen, startwert, true), zufall = zufallAus(startwert);
     for (r.schritt(); !r.vorbei; r.schritt()) {
+      if (r.welt.takt % 200 === 0) await durchatmen();
       const f = r.welt.menschen[Math.floor(zufall() * menschen)]!;
       if (zufall() > 0.06 || f.ort !== 'haus') continue;
       // Der Computergegner lässt für diesen einen Druck los und spielt danach weiter.
@@ -263,7 +263,12 @@ it('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => {
       }
       r.setzeBot(f.sitz, true);
     }
-  }
-  expect(gesehen.size, `nur ${[...gesehen.keys()].join(', ')} kamen vor`).toBeGreaterThanOrEqual(6);
-  expect(gerundet, `${gerundet} von ${versuche} hingen an der Rundung`).toBeLessThanOrEqual(versuche / 100);
-}, 120_000);
+    gespielt++;
+  }, 120_000);
+
+  it('über alle Runden kommen genug verschiedene Knöpfe vor, und kaum einer hängt an der Rundung', () => {
+    expect(gespielt, 'zählt nur, wenn alle Runden vorher durchgelaufen sind').toBe(RUNDEN.length);
+    expect(gesehen.size, `nur ${[...gesehen.keys()].join(', ')} kamen vor`).toBeGreaterThanOrEqual(6);
+    expect(gerundet, `${gerundet} von ${versuche} hingen an der Rundung`).toBeLessThanOrEqual(versuche / 100);
+  });
+});
