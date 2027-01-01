@@ -368,6 +368,8 @@ export type MenschZustand =
   | 'schwimmt'
   // An der Liane neben der Wanne: auf einem federnden Blatt, und in der Luft zum nächsten (blattsprung.ts).
   | 'federt' | 'schnellt'
+  // Im Lasernetz: duckt sich vor der nächsten Ebene, huscht hindurch, zuckt am Faden (lasernetz.ts).
+  | 'duckt' | 'huscht' | 'zuckt'
   // Schreiben Regelteile. Wer dabei losläuft oder springt, bricht ab: Die Bewegung setzt den Zustand dann zurück.
   | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
@@ -477,6 +479,8 @@ export interface Lauffigur extends Punkt3 {
   luftweg: Luftweg | null;
   /** Auf den Blättern der Liane (blattsprung.ts). */
   blatt: Blattsprung | null;
+  /** Zwischen den Ebenen des Lasernetzes (lasernetz.ts). */
+  netz: Netzgang | null;
   /** Eben aus der Hand geschleudert und noch nirgends aufgekommen: Nur dann bleibt er an einer Wand kleben. */
   wurf: boolean;
   /** Hier hängt er an der Wand, kippt herunter und liegt danach davor, bis er wieder steht (wandkleben.ts). */
@@ -490,6 +494,28 @@ export interface Lauffigur extends Punkt3 {
    * bleibt sie stehen, statt vom Brett zu laufen. null: losgelassen oder umgelenkt.
    */
   haelt: { nr: number; winkel: number } | null;
+}
+
+/** `streift`: danebengedrückt, der Laser erwischt ihn. `zurueck`: zweimal hintereinander, es wirft ihn eine Ebene zurück. */
+export type Netzwas = 'huscht' | 'streift' | 'zurueck';
+/** Wo im Lasernetz jemand ist. Alle Zeiten in Sekunden. */
+export interface Netzgang {
+  /** Auf diesem Platz steht er oder von ihm kommt er; 0 ist der auf der Seite des Bads. */
+  platz: number;
+  /** Dorthin will er: 1 vom Bad weg, -1 zum Bad hin. */
+  hin: 1 | -1;
+  /** `steht`: wartet auf die Lücke. `huscht`: hindurch. `zuckt`: am Faden. `zurueck`: wird eine Ebene zurückgeworfen. */
+  lage: 'steht' | 'huscht' | 'zuckt' | 'zurueck';
+  /** Seit wann, und bei allem außer `steht`, wie lange es dauert. */
+  seit: number;
+  dauer: number;
+  /** Danach geht es ohne Halt gleich durch die nächste. */
+  weiter: boolean;
+  /** So viele Treffer hintereinander; so oft ging es im Ganzen und so oft hintereinander daneben, und ob zuletzt zu spät statt zu früh. */
+  folge: number;
+  patzer: number;
+  daneben: number;
+  spaet: boolean;
 }
 
 /** `hopst`: aus der Ruhe Schwung geholt. `landet`: mit den Füßen im Blatt. */
@@ -1055,6 +1081,8 @@ export type EreignisInhalt =
   | ({ art: 'platsch'; mensch: MenschId; laut: boolean; hinein: boolean } & Punkt3)
   /** Auf den Blättern der Liane. `schnellt`: getroffen, das `folge`-te Mal hintereinander, `genau`: so gut, dass es eines überspringt. `daneben` klatscht laut, `rutscht`: zweimal daneben. */
   | ({ art: 'blatt'; was: Blattwas; mensch: MenschId; nr: number; folge: number; genau: boolean } & Punkt3)
+  /** Im Lasernetz, `nr`: an welcher Ebene, `hin`: in welche Richtung. `huscht`: getroffen, das `folge`-te Mal hintereinander, `genau`: so gut, dass es gleich durch zwei geht. Die anderen beiden zischen laut. */
+  | ({ art: 'netz'; was: Netzwas; mensch: MenschId; nr: number; hin: 1 | -1; folge: number; genau: boolean } & Punkt3)
   /** Der Knopf für das Dach der Garage ist gedrückt; `auf`: Es geht jetzt auf. `mensch`: null, wenn es ein Alien war. */
   | ({ art: 'dach'; auf: boolean; mensch: MenschId | null } & Punkt3)
   /** In Tropfstadt (stadtleben.ts): Die Käfer tuscheln, dass dieser Gast gehen soll, sie läuten seinetwegen die Glocke, oder er hat dort etwas gefunden oder getauscht. */
@@ -1131,6 +1159,8 @@ export interface MenschSicht extends Punkt3 {
   tanzt?: number;
   /** Nur auf den Blättern der Liane: welches, und was es gerade mit ihm macht. Wie tief es hängt, sieht man an seinen Füßen. */
   blatt?: Pick<Blattsprung, 'nr' | 'lage' | 'dauer'>;
+  /** Nur im Lasernetz. */
+  netz?: Pick<Netzgang, 'platz' | 'hin' | 'lage' | 'dauer' | 'folge'>;
   /** Nur, solange er reitet: Daraus folgt auch, wie sie unter ihm liegt. */
   ritt?: Pick<Ritt, 'lage' | 'nx' | 'nz' | 'ausgang' | 'nach'> & { rest: number; dauer: number };
   /** Nur, solange er an einer Wand klebt, herunterkippt oder davor liegt. */
