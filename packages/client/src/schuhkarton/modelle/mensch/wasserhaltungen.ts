@@ -133,10 +133,10 @@ function elektrisiert(p: Pose, l: Lauf): void {
 
 /** Die Druckwelle der Faust erwischt ihn: Er überschlägt sich einmal rückwärts, immer langsamer, und rudert sich wieder gerade. */
 function wirbelt(p: Pose, l: Lauf): void {
-  const u = klemme(l.t / 1, 0, 1), um = 1 - (1 - u) ** 2, klein = spur(u, [0, 0], [0.2, 1], [0.65, 0.6], [1, 0]), r = welle(l.t * 2.3) * (1 - u * 0.5);
+  const u = klemme(l.t / 1.15, 0, 1), um = (1 - (1 - u) ** 2 + stufe(0, 1, u)) / 2, klein = spur(u, [0, 0], [0.2, 1], [0.65, 0.6], [1, 0]), r = welle(l.t * 2.3) * (1 - u * 0.5);
   schwebt(p, l);
   p.kipp -= 2 * Math.PI * um - 0.14;
-  p.wurzelY += (0.24 * klein) / l.bau.bein;
+  p.wurzelY += (0.32 * klein) / l.bau.bein;
   p.roll += 0.3 * r * (1 - u);
   p.beuge += 0.45 * klein;
   p.kopfNick += 0.25 * klein;
