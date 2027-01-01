@@ -1,4 +1,4 @@
-/** Froststrahler am Küchenfenster: Hinter dem Rahmen liegt der Garten, und wo der Strahl war, wächst Eis darüber. Was bald wieder taut, tropft und wird kleiner. */
+/** Froststrahler am Fenster im Flur: Hinter dem Rahmen liegt der Garten, und wo der Strahl war, wächst Eis darüber. Was bald wieder taut, tropft und wird kleiner. */
 import { eisfeld, strahlort } from '@brauweg/schuhkarton-kern/jagd/spiele/waffen/frost';
 import type { FrostAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SPIEL } from '@brauweg/schuhkarton-kern/jagd/werte';

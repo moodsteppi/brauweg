@@ -121,7 +121,7 @@ export interface Spur extends Punkt {
 // ---------------------------------------------------------------- Durchgänge
 
 /**
- * Womit man hinauskommt: die Katzenklappe, das Küchenfenster, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
+ * Womit man hinauskommt: die Katzenklappe, das Fenster im Flur, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
  * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange. Und das Klo im Bad: Wer den Deckel aufbekommt, springt hinein.
  */
 export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | WildfluchtArt;
