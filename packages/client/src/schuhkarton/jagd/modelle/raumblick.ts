@@ -7,7 +7,7 @@ import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from
 import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, STARTLOCH, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
-import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { LOCH, ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { TERRARIENRAUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
@@ -96,6 +96,8 @@ const AUSBLICKE = AUSGAENGE.map((k) => ({ kasten: k, saeule: alsSaeule(k) }));
 /** Durch das gekippte Fenster im Bad sieht man in den Wildgarten, von dort und durch die offene Tür auch aus dem Wohnzimmer. */
 const BADFENSTER = kasten(FENSTERLOCH.x0, FENSTERLOCH.x1, FENSTERLOCH.oben, BAD.z1, BAD.z1 + 1, FENSTERLOCH.unten), BADFENSTERSAEULE = alsSaeule(BADFENSTER);
 
+/** Das ganze Rolltor, im Bild, und die Hausecke, an der vorbei man es vom Garten aus sieht. */
+const TORFLAECHE = kasten(ROLLTOR.x0, ROLLTOR.x1, ROLLTOR.oben, ROLLTOR.z - 1, ROLLTOR.z + 1, -GARAGENTIEFE), HAUSECKE = { x: INNEN.x1, z: INNEN.z0 } as const;
 /** Das Loch im Rolltor, im Bild. */
 const TORLOCH = kasten(LOCH.x - LOCH.breit - 0.6, LOCH.x + LOCH.breit + 0.6, LOCH.y + LOCH.hoch + 0.6 - GARAGENTIEFE, LOCH.z - 1, LOCH.z + 1, LOCH.y - LOCH.hoch - 0.6 - GARAGENTIEFE);
 
@@ -197,6 +199,13 @@ export class Blickfeld implements Blick {
     this.mundWeg.badezimmer = (this.tunnelWeg & WANDBIT.mundBad) > 0; this.mundWeg.terrarien = (this.tunnelWeg & WANDBIT.mundTerrarien) > 0;
     this.durchblicke = this.wandWeg ? DURCHBLICKE : DURCHBLICKE.filter((d) => !d.aussen);
   }
+  /** Vom Garten sieht man das Rolltor auch von weiter weg, als `hier` die Garage noch für nah hält, und durch das Loch darin bis hinein. Es gehört zu ihr: Fehlte sie, wäre dort nichts als Himmel. */
+  private vorDemTor(): boolean {
+    const { x, z } = this.ort;
+    if (z >= GARAGE.z0 || (x < HAUSECKE.x && z >= HAUSECKE.z)) return false;
+    // Wer weiter links steht, muss am Haus vorbeischauen können.
+    return (x >= HAUSECKE.x || x + ((ROLLTOR.x1 - x) * (HAUSECKE.z - z)) / (ROLLTOR.z - z) >= HAUSECKE.x) && this.blick.intersectsBox(TORFLAECHE);
+  }
   raum(r: Raum): boolean {
     if (this.stadt) return this.loch && r === 'badezimmer';
     if (r === 'wildgarten') return this.wildgarten();
@@ -204,6 +213,7 @@ export class Blickfeld implements Blick {
     if (this.hier === r) return true;
     if (!this.blick.intersectsBox(dort.kasten)) return false;
     if (this.hier === null) return true;
+    if (r === 'garage' && this.vorDemTor()) return true;
     const von = ANBAU[this.hier] ? this.hier : null, nach = ANBAU[r] ? r : null, garage = this.hier === 'garage' || r === 'garage';
     /** Sieht man durch diese Mauer zu einem Anbau? */
     const hinueber = (w: Wand): boolean => this.wandweg[w] || this.loecher[w].some((d) => this.blick.intersectsBox(d.kasten));

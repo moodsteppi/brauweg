@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
@@ -38,6 +39,23 @@ describe('Der Blick im Garten', () => {
       }
     }
     expect(gesehen).toBeGreaterThan(300);
+    expect(fehlt).toEqual([]);
+  });
+
+  it('zeigt das Rolltor der Garage von überall, wo kein Haus davorsteht, und durch sein Loch, was dahinter ist', () => {
+    const fehlt: string[] = []; let gesehen = 0;
+    for (let x = 59; x <= 92; x += 3) for (let z = -38; z <= 18; z += 4) {
+      if (imHaus(x, z)) continue;
+      for (let g = 0; g < 16; g++) {
+        const k = new PerspectiveCamera(60, 390 / 844, 0.12, 460), feld = new Blickfeld();
+        k.position.set(x, 2.6, z); k.rotation.set(-0.15, (g / 16) * 2 * Math.PI, 0, 'YXZ'); k.updateMatrixWorld();
+        const sieht = [ROLLTOR.x0, (ROLLTOR.x0 + ROLLTOR.x1) / 2, ROLLTOR.x1].some((u) => { const v = k.position.clone().set(u, 5, ROLLTOR.z).project(k); return v.z < 1 && Math.abs(v.x) < 1 && vorbei(x, z, u, GARAGE.z0 - 0.7); });
+        if (!sieht) continue;
+        gesehen++; feld.setze(k);
+        if (!feld.raum('garage')) fehlt.push(`von ${x} ${z}, Richtung ${g}`);
+      }
+    }
+    expect(gesehen).toBeGreaterThan(150);
     expect(fehlt).toEqual([]);
   });
 });
