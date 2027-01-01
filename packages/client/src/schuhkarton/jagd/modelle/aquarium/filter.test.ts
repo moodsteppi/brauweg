@@ -3,9 +3,11 @@ import { Vector3, type SkinnedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { FILTERKLAPPE } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import type { DurchgangSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { gezeichneteEcken, Stoffsatz } from '../../../modelle/stil-haus';
 import { fertigeListe, flackerstellen, leereListe, sammle } from '../flackersuche';
+import type { Filterstand } from './filter';
 import { ALGENZEIT } from './filteralgen';
 import { baueAquarium, type Aquariummodell } from './index';
 
@@ -24,17 +26,20 @@ function davor(m: Aquariummodell): Map<string, Vector3[]> {
 }
 const arten = (m: Aquariummodell): string[] => [...davor(m).keys()].map((g) => g.replace(/^aquarium-|\d$/g, '')).filter((g, i, l) => l.indexOf(g) === i).sort();
 
+/** Der Durchgang, wie ihn der Server schickt. */
+const tor = (wie: Filterstand): DurchgangSicht => ({ nr: 0, zustand: wie === 'offen' ? 'offen' : 'verriegelt', farbe: 0, riegel: 0, auf: 0, fortschritt: 0, geflickt: wie === 'algen' }) as unknown as DurchgangSicht;
+
 describe('Der Filter', () => {
   it('ist zu, offen mit dem Kiesel, zugewachsen und wieder offen; gezeichnet wird nur, was da ist', () => {
     const m = baue(), namen = (): string[] => m.hole().map((l) => l.name);
-    m.filter('zu'); warte(m, 1); expect(arten(m)).toEqual([]); expect(namen()).toEqual([]);
-    m.filter('offen'); warte(m, 1.2); expect(arten(m)).toEqual(['kiesel']); expect(namen()).toEqual(['kiesel_klemmt']);
-    m.filter('algen'); warte(m, ALGENZEIT.waechst + 0.3); expect(arten(m)).toEqual(['algen']); expect(namen()).toEqual(['algen_wachsen']);
-    m.filter('offen'); warte(m, 0.5); expect(arten(m)).toEqual(['algen', 'kiesel']); warte(m, ALGENZEIT.reisst); expect(arten(m)).toEqual(['kiesel']); expect(namen()).toEqual(['algen_reissen']);
+    m.filter(tor('zu'), true); warte(m, 1); expect(arten(m)).toEqual([]); expect(namen()).toEqual([]);
+    m.filter(tor('offen'), true); warte(m, 1.2); expect(arten(m)).toEqual(['kiesel']); expect(namen()).toEqual(['kiesel_klemmt']);
+    m.filter(tor('algen'), true); warte(m, ALGENZEIT.waechst + 0.3); expect(arten(m)).toEqual(['algen']); expect(namen()).toEqual(['algen_wachsen']);
+    m.filter(tor('offen'), true); warte(m, 0.5); expect(arten(m)).toEqual(['algen', 'kiesel']); warte(m, ALGENZEIT.reisst); expect(arten(m)).toEqual(['kiesel']); expect(namen()).toEqual(['algen_reissen']);
     m.entsorgen();
   });
   it('zugewachsen decken die Algen die Öffnung zu, hängen davor und nicht im Rad, und nichts flackert', () => {
-    const m = baue(); m.filter('algen'); warte(m, 2);
+    const m = baue(); m.filter(tor('algen'), true); warte(m, 2);
     const p = [...davor(m).values()].flat();
     for (let i = 0; i < 8; i++) { const w = (i / 8) * 2 * Math.PI, x = FILTERKLAPPE.x + 0.5 * Math.cos(w), y = FILTERKLAPPE.y + 0.5 * Math.sin(w); expect(Math.min(...p.map((e) => Math.hypot(e.x - x, e.y - y))), `bei ${i}`).toBeLessThan(0.3); }
     expect(Math.max(...p.map((e) => e.z))).toBeLessThan(FILTERKLAPPE.z - 0.7); expect(Math.min(...p.map((e) => e.z))).toBeGreaterThan(FILTERKLAPPE.z - 1.8);
@@ -43,7 +48,7 @@ describe('Der Filter', () => {
     m.entsorgen();
   });
   it('steht er zu Beginn einer Runde schon anders, wächst nichts und klingt nichts', () => {
-    const m = baue(); m.filter('algen'); warte(m, 2); m.neu(); m.filter('zu'); warte(m, 0.1);
+    const m = baue(); m.filter(tor('algen'), true); warte(m, 2); m.neu(); m.filter(tor('zu'), true); warte(m, 0.1);
     expect(arten(m)).toEqual([]); expect(m.hole()).toEqual([]);
     m.entsorgen();
   });
