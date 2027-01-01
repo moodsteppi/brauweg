@@ -11,6 +11,7 @@ import type { Stelle, Stuetze } from '../../filmweg';
 import type { Klangname } from '../../klang/rezepte';
 import type { Pose } from '../kreatur';
 import { bodenhoehe } from '../umgebung';
+import type { Beutelbild } from './beutel';
 import type { Wildbild } from './wild';
 
 /** Was nur in den Filmen vorkommt. Von manchem gibt es mehrere. */
@@ -27,6 +28,8 @@ export interface Fluchtbild {
   teile: Partial<Record<Requisit, Teil>>;
   /** Die Kulisse der drei Fluchten aus dem Wildgarten (wild.ts). */
   wild?: Wildbild;
+  /** Was nur im Film durch den Filter vorkommt (beutel.ts). */
+  beutel?: Beutelbild;
   /** Die Kreatur, wenn sie mitspielt; ohne das ist sie dort, wo sie nach den Regeln ist. */
   momo?: Pose | undefined;
   /** 0 = Tag wie sonst, 1 = der Himmel und das Licht am Abend. */
