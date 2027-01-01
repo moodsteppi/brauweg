@@ -315,6 +315,8 @@ describe.each([
   ['Golf-Reise', { spiel: 'golf', art: 'burghof', reise: true }],
 ])('allein, hier zuletzt %s gewählt, und im Web läuft eine Suche', (_, gemerkt) => {
   const zeigeAllein = (spielId: string): Promise<HTMLButtonElement> => {
+    // Golf muss hier spielbar sein, sonst stünde die Reise gar nicht erst im Katalog.
+    vi.mocked(api.games).mockResolvedValue([...LISTE.filter((s) => s.id !== 'golf'), spiel('golf')]);
     window.localStorage.setItem('brauweg.heimspiel.' + probeKonto().id, JSON.stringify(gemerkt));
     const gruppe = sicht({ fuehrt: 'k2', modus: { spiel: spielId, art: null, auffuellen: 'online' }, ...suche(spielId) });
     return zeige({ ...gruppe, mitglieder: gruppe.mitglieder.slice(1) });
