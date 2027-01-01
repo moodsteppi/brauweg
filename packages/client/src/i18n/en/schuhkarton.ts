@@ -65,7 +65,7 @@ export default {
   'schuhkarton.karte.ausgang.toilette': 'Toilet',
   'schuhkarton.karte.ausgang.eichhorn': 'Squirrel',
   'schuhkarton.karte.ausgang.maeher': 'Lawn mower',
-  'schuhkarton.karte.ausgang.filter': 'Filter',
+  'schuhkarton.karte.ausgang.filter': 'Aquarium filter',
   'schuhkarton.karte.ausgang.papierboot': 'Paper boat',
   'schuhkarton.karte.ausgang.grabung': 'Dug tunnel',
   'schuhkarton.karte.ausgang.text': 'Not open in every round. You need all the keys and: {werkzeug}.',

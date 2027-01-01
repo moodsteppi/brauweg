@@ -88,7 +88,7 @@ const WERKZEUG: Record<WerkzeugArt, ReactNode> = {
   klobuerste: <><Doppelt d="M22 26 41 7" farbe={STAHL} dick={5} /><path d="m20 17 3 4 5-1-1 5 4 3-5 2 1 5-5-1-2 5-4-3-4 4-1-5-5 1 1-5-5-2 4-4-3-4 5-1v-5l5 2Z" fill={creme} /><path d="M15 28h.1M20 24h.1M20 31h.1" strokeWidth="3.5" /></>,
   nuss: <><path d="M24 5q17 9 14 24-4 13-14 14-10-1-14-14-3-15 14-24Z" fill={NUSS} /><path d="M7 27q-3 17 17 18 20-1 17-18l-6 6-5-7-6 7-6-7-5 7Z" fill={blattgruen} /><path d="M17 15q-3 3-3 7" stroke={creme} strokeWidth="3" /></>,
   laserzelle: <><path d="M17 8q0-5 7-5t7 5" strokeWidth="4" /><path d="M12 9h24v7H12Zm0 24h24v8H12Z" fill={LOCH} /><path d="M14 16h20v17H14Z" fill={ZELLE} /><path d="m27 17-7 8h7l-5 8" stroke={FARBE.tinte} strokeWidth="3.4" /></>,
-  kiesel: <path d="M7 30q-2-13 12-17t20 7 2 15-15 7T7 30Z" fill={blaugrau} />,
+  kiesel: <><path d="M5 30Q3 17 17 12T40 18T42 36T22 42T5 30Z" fill={blaugrau} /><path d="M10 27q9 7 18 3t14-12" stroke={creme} strokeWidth="4.5" /><path d="M14 20q4-4 9-4" stroke={creme} strokeWidth="3" /><path d="M31 35h.1M26 37h.1" strokeWidth="3.5" /></>,
   kurbel: <><Doppelt d="M11 13 32 34" farbe={STAHL} dick={5} /><circle cx="11" cy="13" r="7.5" fill={terrakotta} /><path d="M11 13h.1" strokeWidth="5" /><Doppelt d="M34 32 42 24" farbe={blaugrau} dick={9} /></>,
 };
 

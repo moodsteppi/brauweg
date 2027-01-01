@@ -65,7 +65,7 @@ export default {
   'schuhkarton.karte.ausgang.toilette': 'Klo',
   'schuhkarton.karte.ausgang.eichhorn': 'Eichhörnchen',
   'schuhkarton.karte.ausgang.maeher': 'Rasenmäher',
-  'schuhkarton.karte.ausgang.filter': 'Filter',
+  'schuhkarton.karte.ausgang.filter': 'Filter im Aquarium',
   'schuhkarton.karte.ausgang.papierboot': 'Papierboot',
   'schuhkarton.karte.ausgang.grabung': 'Gegrabener Gang',
   'schuhkarton.karte.ausgang.text': 'Geht nicht in jeder Runde. Ihr braucht alle Schlüssel und: {werkzeug}.',
