@@ -1,6 +1,7 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, type InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type BufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Delle } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -73,9 +74,9 @@ describe('Dellen in der Wand', () => {
     d.entsorgen();
   });
   it('in der Farbe der Wand, am Schuhkarton in Pappe, und in der Garage tiefer', () => {
-    expect(new Set([delle(57), delle(57, 0, { z: 22.4, nz: -1 }), delle(28, 0, { z: 38.5, pappe: true }), delle(42, 0, { z: 64, nz: -1 })].map(wandfarbe)).size).toBe(4);
+    expect(new Set([delle(57), delle(57, 0, { z: 22.4, nz: -1 }), delle(28, 0, { z: 38.5, pappe: true }), delle(77, 0, { z: GARAGE.z1, nz: -1 })].map(wandfarbe)).size).toBe(4);
     const d = baueDellen(false), [n] = netze(d), m = new Matrix4();
-    d.stelle([delle(42, 0, { z: 64, nz: -1 })], [], 5, false); n!.getMatrixAt(0, m); expect(m.elements[13]).toBeLessThan(0.8);
+    d.stelle([delle(77, 0, { z: GARAGE.z1, nz: -1 })], [], 5, false); n!.getMatrixAt(0, m); expect(m.elements[13]).toBeLessThan(0.8);
     d.entsorgen();
   });
 });

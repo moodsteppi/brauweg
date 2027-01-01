@@ -120,7 +120,8 @@ function oeffnungen(h: Haus): void {
   k.an(oben, () => {
     const { x, breite: b } = RUTSCHKLAPPE, unten = RUTSCHKLAPPE.unten + GARAGENTIEFE, rinne = RUTSCHKLAPPE.rinne + GARAGENTIEFE, fall = 0.24, lang = Math.hypot(fall, dick);
     k.bei(lage(x, unten, INNENKANTE, 0, -R + Math.atan2(fall, dick)), () => k.blatt([[-b / 2, -lang], [b / 2, -lang], [b / 2, 0], [-b / 2, 0]], papp(FARBE.terrakotta, 1)));
-    k.bei(lage(x, rinne, INNENKANTE, Math.PI), () => k.blatt([[-b / 2, 0], [b / 2, 0], [b / 2, unten - rinne], [-b / 2, unten - rinne]], { ...HOLZ, linie: 1 }));
+    // Einen Hauch hinter der Tapete der Küche: In derselben Ebene flackerten die beiden.
+    k.bei(lage(x, rinne, INNENKANTE + 0.01, Math.PI), () => k.blatt([[-b / 2, 0], [b / 2, 0], [b / 2, unten - rinne], [-b / 2, unten - rinne]], { ...HOLZ, linie: 1 }));
   });
   // Um das ausgebrochene Loch verriete ein Strich, dass dahinter ein Kasten steckt.
   const { x, breite: b, hoch } = BRETTERLOCH, erde: Anstrich = { farbe: '#8d86a0', muster: 'pappe', linie: 0 }, T = GARAGENTIEFE, lang = Math.hypot(T, dick), deckel = T + SCHNITT, bis = ((deckel - hoch) / T) * dick;

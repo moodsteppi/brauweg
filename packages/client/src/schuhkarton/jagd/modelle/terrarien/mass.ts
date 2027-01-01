@@ -20,7 +20,7 @@ export const becken = (welt: Welt): Quader => WELTBECKEN.find((w) => w.welt === 
 export const innen = (q: Quader): Quader => ({ x0: q.x0 + LUFT + PFOSTEN, x1: q.x1 - LUFT - 0.06, z0: q.z0 + LUFT + PFOSTEN, z1: q.z1 - LUFT - PFOSTEN, hoehe: q.hoehe - LEISTE });
 /** Hier kommen im Aquarium Blasen herauf: aus dem Kies, aus dem Wrack und vom Filter. */
 export const BLASENQUELLEN = [[53.1, 1.0, 62.9], [57.3, 1.5, 62.6], [60.7, 1.1, 61.7]] as const;
-/** Die Wärmelampen: wo ihr Schirm unten aufhört, und bis wohin der Kegel fällt. */
-export const LAMPEN = [{ x: 62.75, y: 5.1, z: 52.5, bis: 1.5, weit: 1.15, farbe: '#ffb45e' }, { x: 62.75, y: 7.4, z: 60.1, bis: 4.2, weit: 1.0, farbe: '#ffc98a' }] as const;
+/** Die Wärmelampen: wo ihr Schirm unten aufhört, und bis wohin der Kegel fällt. Tiefer als gut 8 m hängt hier nichts: Wer auf einem Deckel steht, hat die Kamera vier Meter über den Füßen, und sie steckte sonst darin. */
+export const LAMPEN = [{ x: 62.75, y: 8.3, z: 52.5, bis: 1.5, weit: 1.2, farbe: '#ffb45e' }, { x: 62.75, y: 9.6, z: 60.1, bis: 4.2, weit: 1.1, farbe: '#ffc98a' }] as const;
 /** Kugeln mit Moos, die an Schnüren hängen, alle höher, als jemand springt. */
-export const MOOSKUGELN = [{ x: 52.7, y: 7.0, z: 50.2, r: 0.62 }, { x: 54.3, y: 8.0, z: 58.6, r: 0.5 }, { x: 48.2, y: 7.3, z: 58.2, r: 0.66 }, { x: 40.0, y: 7.9, z: 57.4, r: 0.52 }, { x: 59.9, y: 7.7, z: 49.3, r: 0.48 }] as const;
+export const MOOSKUGELN = [{ x: 52.7, y: 9.1, z: 50.2, r: 0.62 }, { x: 54.3, y: 9.4, z: 58.6, r: 0.5 }, { x: 48.2, y: 9.0, z: 58.2, r: 0.66 }, { x: 40.0, y: 9.3, z: 57.4, r: 0.52 }, { x: 59.9, y: 8.9, z: 49.3, r: 0.48 }] as const;

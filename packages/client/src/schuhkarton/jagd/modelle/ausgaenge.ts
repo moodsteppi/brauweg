@@ -346,7 +346,7 @@ export class Ausgaenge {
       k.bei(lage(-0.26, 0.12, -0.08, -R), () => k.blatt(kreis(0.09, 9), { farbe: FARBE.terrakotta, linie: 1 }));
     });
     this.verriegle(h.garage, ABFLUSS, lage(ax - 0.48, 0.72, az, -R), 1.9);
-    this.beschildere(h.garage, ABFLUSS, ax - 0.12, 1.4, az, -R, true);
+    this.beschildere(h.garage, ABFLUSS, ax - 0.2, 1.4, az, -R, true);
     k.an(w.frei[0]!, () => zettel(k, ax - 1.9, az, -R, z, 0, FARBE.creme));
     this.beklebe(k, ABFLUSS, lage(ax - 0.3, r, az, -R));
     k.an(w.sperre[0]!, () => k.bei(lage(ax - 0.42, r, az, -R), () => kreuz(k, 1.4, 0.8)));
