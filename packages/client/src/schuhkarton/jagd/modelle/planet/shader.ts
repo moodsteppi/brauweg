@@ -32,6 +32,8 @@ export const PUNKTE = /* glsl */ `
 #ifdef INKURSION
   /** Wie dunkel die Städte gerade an dieser Stelle sind (inkursion-shader.ts). */
   float gDunkel = 0.0;
+  /** 0: Licht wie bei der heilen Erde, 1: wie im dunklen All der Inkursion. Und wie viel Mondschein auf der Nachtseite noch liegt. */
+  float gStimmung = 1.0; float gNacht = 1.0;
 #endif
   const float PI = 3.14159265;
 
@@ -94,6 +96,9 @@ export const PUNKTE = /* glsl */ `
     float schatten = textureLod(tWolken, zug + zurSonne, max(0.0, lod - 1.0) + 0.5).r;
 
     vec3 lichtfarbe = mix(vec3(1.06, 1.02, 0.97), vec3(1.15, 0.62, 0.34), daemmert);
+#ifdef INKURSION
+    lichtfarbe = mix(lichtfarbe, mix(vec3(1.05, 1.0, 1.28), vec3(1.0, 0.62, 0.7), daemmert) * 1.25, gStimmung);
+#endif
     // Aus der Nähe ein feines Korn aus Feldern, Wäldern und Dünung, sonst wäre die Karte dort nur weich.
     grund *= 1.0 + (rausch(q * 190.0) + 0.5 * rausch(q * 430.0) - 0.75) * mix(0.13, 0.07, wasser) * (1.0 - smoothstep(0.001, 0.004, fein));
     grund = max(mix(vec3(dot(grund, vec3(0.3, 0.59, 0.11))), grund, 1.12), 0.0);
@@ -103,7 +108,11 @@ export const PUNKTE = /* glsl */ `
     grund *= 1.0 + relief * 0.26;
     vec3 c = grund * lichtfarbe * (max(dot(nl, sonne), 0.0) * tag * 1.12 * (1.0 - 0.55 * schatten) + 0.02);
     // Auf der Nachtseite liegt fahles Mondlicht: Küsten und Wolken bleiben zu ahnen.
+    #ifdef INKURSION
+    c += (grund * 0.6 + vec3(0.012, 0.02, 0.045)) * vec3(0.32, 0.4, 0.85) * (1.0 - tag) * mix(0.34, 0.27 * gNacht, gStimmung);
+#else
     c += (grund * 0.6 + vec3(0.012, 0.02, 0.045)) * vec3(0.32, 0.46, 0.85) * (1.0 - tag) * 0.34;
+#endif
     // Glanz der Sonne auf dem Meer: ein heller Fleck mit einem weiten Hof.
     float spiegel = max(dot(reflect(-sonne, q), sicht), 0.0);
     float kraeusel = 0.75 + 0.5 * rausch(q * 90.0 + vec3(uZeit * 0.4));

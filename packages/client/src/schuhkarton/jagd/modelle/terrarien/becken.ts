@@ -2,11 +2,17 @@
  * Die drei Becken rechts, jedes eine eigene kleine Welt: Dünen unter zwei Sonnen, eine Höhle voller Kristalle, ein Wald aus Pilzen. Jede füllt ihr Becken bis an die Scheibe, dort sieht man
  * den Boden im Anschnitt. Hinten steht ein gemalter Himmel. Alles zusammen ist je Becken ein Gegenstand: Steht es im Blick, wird es im Ganzen durchscheinend.
  */
+import { Matrix4 } from 'three';
+
+import type { Welt } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+
 import { amBoden, FLECK, lage, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kasten, kreis, type Haus, type Zufall } from '../formen';
 import { bueschel, fladen, gelaende, GLIMMT, kristalle, LEUCHTET, nachWesten, papp, R, rahmen, riesenpilz, schichten, stein, type P3 } from './bauteile';
-import { becken, GLASTIEF, innen, LUFT, WANNE, type Quader } from './mass';
+import { becken, beckenstand, GLASTIEF, innen, LUFT, WANNE, type Quader } from './mass';
 
+/** So kommt eine gezeichnete Welt auf ihren Platz auf dem Tisch. */
+export const standVon = (welt: Welt): Matrix4 => { const { mal, plus } = beckenstand(welt); return new Matrix4().makeTranslation(...plus).multiply(new Matrix4().makeScale(...mal)); };
 /** Die Ebene der Rückwand, vor der alles steht. */
 const hinten = (q: Quader): number => q.x1 - LUFT - 0.03;
 /** Die Rückwand eines Beckens: eine Leinwand, auf die in Schichten gemalt ist. `u` läuft von Norden nach Süden. */
@@ -132,5 +138,8 @@ function pilzwald(k: Bastler, w: Zufall, fein: boolean): void {
 
 export function baueBecken(h: Haus, w: Zufall, fein: boolean): void {
   const { k, fest } = h.terrarien;
-  k.an(fest, () => { k.stueck(() => duenen(k, w, fein)); k.stueck(() => kristallhoehle(k, fein)); k.stueck(() => pilzwald(k, w, fein)); });
+  k.an(fest, () => {
+    const welten: readonly (readonly [Welt, () => void])[] = [['duenen', () => duenen(k, w, fein)], ['kristalle', () => kristallhoehle(k, fein)], ['pilzwald', () => pilzwald(k, w, fein)]];
+    for (const [welt, bau] of welten) k.stueck(() => k.bei(standVon(welt), bau));
+  });
 }

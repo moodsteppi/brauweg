@@ -813,7 +813,7 @@ export class Szene {
     if (ich === null || !eigen || !m || neu.uhr.phase === 'ende' || m.zustand === 'zappelt' || (m.zustand === 'geworfen' && !(startet && zeit >= start))) return null;
     // Steht der Eimer wieder, war nichts: Jemand hat ihn vorher weggeholt.
     if (this.gekippt === ich && bis.eimer.lage !== 'steht' && zeit >= bis.eimer.seit! && zeit < bis.eimer.seit! + FARBENDE) return { nr: FARBFILM, t: zeit - bis.eimer.seit! };
-    const k = bis.kreatur, los = this.befreit === ich && k && (k.lage === 'raus' || k.lage === 'frei') ? k.seit - (k.lage === 'frei' ? KREATUR.raus : 0) : null;
+    const k = bis.kreatur, los = this.befreit === ich && k && (k.lage === 'raus' || k.lage === 'wartet' || k.lage === 'frei') ? k.seit - (k.lage === 'raus' ? 0 : KREATUR.raus) - (k.lage === 'frei' ? KREATUR.wartet : 0) : null;
     // Zwei zugleich gibt es nicht, aber nacheinander: Es zählt, was zuletzt begann.
     if (los !== null && zeit >= los && (!s || s.seit < los)) return { nr: KREATURFILM, t: zeit - los };
     return s && zeit >= s.seit ? { nr: startet ? STARTFILM : s.nr, t: zeit - s.seit } : null;

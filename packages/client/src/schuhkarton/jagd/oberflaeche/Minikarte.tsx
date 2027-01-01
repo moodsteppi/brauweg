@@ -112,7 +112,7 @@ export function kartenlage(sicht: Sicht, gier: number): Kartenlage | null {
 const BODEN = [['#ecd3ad', 0, 1], ['#f0ece0', 1, 1], ['#b9d3d6', 0, 0], ['#e2dccb', 1, 0]] as const;
 const Kasten = ({ r }: { r: Rechteck }): ReactNode => <rect x={r.x - r.b / 2} y={r.z - r.t / 2} width={r.b} height={r.t} />;
 /** Nur was groß genug ist, um sich daran zurechtzufinden. */
-const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11 && m.art !== 'terrarium' && m.art !== 'becken' && m.art !== 'aquarium'), ...HOCHPLATTEN.filter((p) => p.dicke < 1)].filter((m) => m.z < TERRARIENRAUM.z0 || m.x > TERRARIENRAUM.x1 + 1 || m.x < TERRARIENRAUM.x0);
+const GROSSES = [...MOEBEL.filter((m) => m.b * m.t > 11 && m.art !== 'terrarium' && m.art !== 'becken'), ...HOCHPLATTEN.filter((p) => p.dicke < 1)].filter((m) => m.z < TERRARIENRAUM.z0 || m.x > TERRARIENRAUM.x1 + 1 || m.x < TERRARIENRAUM.x0);
 
 /** Der Kleiderschrank ist innen ein Labyrinth: Seine Wände sind auf der Karte so dick, dass man die Gänge auch auf der kleinen erkennt. */
 const SCHRANKPLAN = MOEBEL.filter((m) => imSchrank(m)).map((m) => ({ ...m, b: Math.max(m.b, 0.45), t: Math.max(m.t, 0.45) }));

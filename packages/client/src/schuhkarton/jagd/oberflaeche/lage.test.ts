@@ -5,7 +5,7 @@ import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { stadtDrin, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import { GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { GLASHAUS, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import type { Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DACH, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
@@ -708,10 +708,11 @@ describe('Mit dem Flitzer hinaus', () => {
 });
 
 describe('Das Terrarium', () => {
-  const satz = (aendere: (s: Sicht) => void, ort: Punkt3 = { x: GLASHAUS.x0 + 9.4, y: 0, z: GLASHAUS.z1 + 1 }): string | undefined => { const s = draussen(); s.zeit = 80; stelle(s, ort); aendere(s); return lage(s).hinweis?.text; };
+  const satz = (aendere: (s: Sicht) => void, ort: Punkt3 = { x: GLASHAUS.x0 + 9.4, y: VERSATZ.y, z: GLASHAUS.z1 + 1 }): string | undefined => { const s = draussen(); s.zeit = 80; stelle(s, ort); aendere(s); return lage(s).hinweis?.text; };
   it('wer außen an der Scheibe steht, erfährt, wie man hineinkommt; drinnen, weit weg und danach steht es nicht da', () => {
     expect(satz(() => undefined)).toBe('terrariumLoch');
-    expect(satz(() => undefined, { x: GLASHAUS.x0 + 8.4, y: 0, z: GLASHAUS.z1 - 2.6 })).not.toBe('terrariumLoch');
+    expect(satz(() => undefined, { x: GLASHAUS.x0 + 9.4, y: 0, z: GLASHAUS.z1 + 1 })).toBe('terrariumTisch');
+    expect(satz(() => undefined, { x: GLASHAUS.x0 + 8.4, y: VERSATZ.y, z: GLASHAUS.z1 - 2.6 })).not.toBe('terrariumLoch');
     expect(satz(() => undefined, FREI)).not.toBe('terrariumLoch');
     expect(satz((s) => { s.terrarium.vorbei = true; s.terrarium.bereit = false; })).not.toBe('terrariumLoch');
   });

@@ -254,18 +254,20 @@ function flitzerSicht(welt: Welt, alien: boolean): FlitzerSicht | null {
   if (!fl || (alien && (istWeg(welt) || !(fl.lage === 'hand' || (f ? siehtMensch(welt, f) : siehtStelle(welt, fl)))))) return null;
   return { ...p3(fl), winkel: r3(fl.winkel), tempo: r3(fl.tempo), lage: fl.lage, fahrer: fl.fahrer };
 }
+/** Sie ist schon draußen, aber noch hört sie niemand: Davon weiß das Alien nur, wenn es sie auf dem Tisch sitzen sieht. */
+const nochLeise = (welt: Welt): boolean => welt.kreatur.lage === 'raus' || (welt.kreatur.lage === 'wartet' && (istWeg(welt) || !siehtStelle(welt, welt.kreatur)));
 /** Wie weit jemand am Terrarium ist, sieht das Alien nur, wenn es hinschaut. Wie oft es noch geht und wann wieder, wissen nur die Menschen. */
 function terrariumSicht(welt: Welt, alien: boolean): TerrariumSicht {
   const { riegel, auf, fortschritt, male, wieder, offen } = welt.terrarium, bereit = terrariumBereit(welt), besetzt = welt.menschen.some((f) => f.tutAn?.art === 'terrarium');
   // Von der Klappe erfährt es erst, wenn es auch die Kreatur hört.
-  if (alien) return { riegel, offen: offen && welt.kreatur.lage !== 'raus', ...(siehtStelle(welt, TERRARIUMPLATZ) ? { auf, fortschritt: r3(fortschritt), besetzt } : { auf: 0, fortschritt: 0, besetzt: false }), bereit: true, vorbei: false, wieder: null };
+  if (alien) return { riegel, offen: offen && !nochLeise(welt), ...(siehtStelle(welt, TERRARIUMPLATZ) ? { auf, fortschritt: r3(fortschritt), besetzt } : { auf: 0, fortschritt: 0, besetzt: false }), bereit: true, vorbei: false, wieder: null };
   return { riegel, auf, fortschritt: r3(fortschritt), offen, bereit, besetzt, vorbei: male >= TERRARIUMWERTE.jeRunde, wieder: welt.kreatur.lage === 'drin' && !bereit ? r3(wieder) : null };
 }
 /** Läuft sie draußen herum, muss das Alien sie selbst sehen. Klettert sie im Dunkeln erst hinaus, glaubt es sie noch in ihrem Terrarium. */
 function kreaturSicht(welt: Welt, alien: boolean): KreaturSicht | null {
   const c = welt.kreatur, da = { ...p3(c), lage: c.lage, seit: r3(c.seit), winkel: r3(c.winkel), tempo: r3(c.tempo), von: p3(c.von), dauer: r3(c.dauer), flitzt: c.flitzt, reiter: c.reiter, flattert: c.flattert };
   if (!alien || c.lage === 'drin' || (!istWeg(welt) && (c.lage === 'hand' || c.lage === 'heim' || siehtStelle(welt, c)))) return da;
-  return c.lage === 'raus' ? { ...da, ...KREATURPLATZ, lage: 'drin', winkel: 0, von: { ...KREATURPLATZ }, dauer: 0 } : null;
+  return nochLeise(welt) ? { ...da, ...KREATURPLATZ, lage: 'drin', winkel: 0, von: { ...KREATURPLATZ }, dauer: 0 } : null;
 }
 /** Wo ein Fisch auf seiner Runde ist, rechnet jeder selbst. Dass ihn jemand reitet, erfährt das Alien nur, wenn es den sieht; sonst fehlt der Fisch nirgends, er ist bei dem im Trüben. */
 const fischeSicht = (welt: Welt, alien: boolean): FischStand[] => welt.fische.map(({ nr, reiter, los }) => {

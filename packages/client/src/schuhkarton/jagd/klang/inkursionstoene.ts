@@ -80,10 +80,15 @@ export const INKURSIONSBAU: Readonly<Record<string, Tonbau>> = {
   sog: { lang: 0.4, zurueck: 0, spitze: -18, baue: () => [wehen('highpass', [[0, 1800], [0.39, 5200]], 0.8, [[0, 0], [0.2, 0.16], [0.33, 0.5], [0.388, 1], [0.4, 0]], 1), wehen('bandpass', [[0, 240], [0.39, 1300]], 1.2, [[0, 0], [0.3, 0.45], [0.388, 1], [0.4, 0]], 0.7)] },
   // Der Erstkontakt: der größte Schlag im ganzen Spiel. Der Bass fällt von 90 auf 28 Hz, darüber Trommel, Blech und die Kruste, die wie Holz knirscht.
   beruehrung: {
-    lang: 7, zurueck: 1.9, spitze: -2.6, hall: 0.75, treibt: 1.7,
+    lang: 7, zurueck: 1.9, spitze: -2.4, hall: 1.2, treibt: 2.4,
     baue: (r) => [
-      gleit('sine', [[0, 90], [0.5, 46], [2.8, 28]], [[0, 0], [0.006, 1], [0.9, 0.75], [3.4, 0]], 1.5), perk('triangle', 210, 124, 1.5, 1.2), ...trommel(38, 1.5, 0, 1.6), ...trommel(57, 0.7, 0.03, 0.8), zisch('bandpass', 2800, 700, 0.7, 0.12, 1),
-      ...blechstoss([D1, D2, A1], 2.8, 2400, 0.55, 0.01), wehen('bandpass', [[0, 900], [0.9, 520], [2.2, 300]], 3.2, leiser(ruckeln(r, 2.2, 31, 0.08)), 2.8, 0.06), knackser(r, 0.1, 2.2, 30, 1500, 1.6), zisch('lowpass', 1500, 110, 0.8, 2.2, 1.1, 0, 0.005),
+      // Der Schlag selbst: trocken und hart, ganz vorn. Ihn trägt auch ein Handy, das vom Bass darunter nichts wiedergibt.
+      zisch('bandpass', 1700, 480, 0.6, 0.3, 4.6, 0, 0.001), perk('triangle', 640, 185, 0.34, 3), perk('square', 330, 150, 0.45, 1.8, 0, { art: 'lowpass', q: 0.8, bahn: [[0, 2200], [0.45, 500]] }),
+      gleit('sine', [[0, 90], [0.5, 46], [2.8, 28]], [[0, 0], [0.006, 1], [0.9, 0.7], [3.4, 0]], 1), ...trommel(38, 0.9, 0, 1.6), ...trommel(74, 0.9, 0.02, 0.9),
+      // Blech eine und zwei Oktaven über dem Bass: Daraus denkt sich das Ohr den Grundton dazu.
+      ...blechstoss([D2, D3], 3, 2600, 0.6, 0.01), ...blechstoss([D3 + 12], 2.4, 3000, 0.3, 0.01),
+      // Gestein, das reißt: erst in großen Stücken, dann knirscht es nach.
+      wehen('bandpass', [[0, 780], [0.9, 560], [2.6, 360]], 2.2, leiser(ruckeln(r, 2.6, 27, 0.1)), 2, 0.05), knackser(r, 0.08, 2.4, 30, 900, 1.9), zisch('lowpass', 1500, 110, 0.8, 2.2, 0.9, 0, 0.005),
     ],
   },
   ...je('brocken', 4, (i) => ({ lang: 1.1, zurueck: 0.5, spitze: -13, baue: (r) => { const h = [1, 0.8, 1.2, 0.9][i]!; return [klack(420 * h, 0, 1, 0.1), zisch('bandpass', 1900 * h, 600, 1.4, 0.16, 1), perk('sine', 120 * h, 52 * h, 0.5, 1), wehen('bandpass', [[0, 620 * h], [0.8, 260 * h]], 1.1, [[0, 0], [0.22, 1], [0.95, 0]], 0.9, 0.08), knackser(r, 0.05, 0.8, 9, 1700 * h, 0.7)]; } })),
