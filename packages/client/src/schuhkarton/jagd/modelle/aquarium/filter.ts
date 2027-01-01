@@ -29,7 +29,7 @@ export const ALGENPLATZ = { ...RADMITTE, z: VORN - 0.04, r: r + 0.16 } as const;
 const ANGEL = { x: F.x + r + 0.06, z: VORN - 0.07 } as const;
 
 export type Filterstand = 'zu' | 'offen' | 'algen';
-export interface Filterlaut { name: Filterklangname; ort: Punkt3 }
+export interface Filterlaut { name: Filterklangname; ort: Punkt3; hoehe?: number }
 export class Filter {
   private auf = 0;
   private dreht = 1;
