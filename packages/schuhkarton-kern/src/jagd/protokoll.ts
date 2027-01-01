@@ -44,9 +44,10 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 41 der Farbeimer in der Garage: ein neuer Durchgang vom Rohr hinauf auf sein Brett, sein Stand in der Sicht, bunte Spuren, und in der Farbe rutscht man: Ein altes Gerät liefe dort anders als der Server,
  * 41 der Wildgarten hinter dem Bad mit Kippfenster, Fluss und Riesenbaum, drei Ausgängen, die gleich ganz hinausführen, dem Damm zum Aufkurbeln und drei neuen Waffen,
  * 41 der offene Gang zwischen Bad und Garage: Ein altes Gerät stieße sich dort an zwei Wänden und ließe jeden vor der Tür zappeln,
- * 41 Reiten auf der Kreatur: eine neue Lage der Figur, ihr Weg an der Wand und eigene Nummern für die Ausgänge zu zweit.
+ * 41 Reiten auf der Kreatur: eine neue Lage der Figur, ihr Weg an der Wand und eigene Nummern für die Ausgänge zu zweit,
+ * 42 die Aufgaben am Terrarium verzeihen mehr, und neben dem Gang zum Bad steht eine Wand: Ein altes Gerät finge nach einem Fehler von vorn an, wo der Server weitermacht.
  */
-export const PROTOKOLL = 41;
+export const PROTOKOLL = 42;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';

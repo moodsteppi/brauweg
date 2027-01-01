@@ -71,11 +71,15 @@ export const knacken: RegelteilFabrik = () => {
     k.melde({ art: 'riegel', mensch: f.id, rest: s.riegel - s.auf, x: f.x, y: f.y, z: f.z });
   }
 
-  /** Die Kurbel ist einen Zahn zurückgerutscht, und der Schieber mit ihr. Das kracht durch den ganzen Garten. */
-  function zurueck(k: Kontext, f: Mensch): void {
+  /** Ein Stück der Aufgabe ist wieder verloren, also zählt es auch am Riegel nicht mehr. */
+  function verliere(k: Kontext, f: Mensch): void {
     const knack = f.knack!, s = standVon(k.welt, f.tutAn!), noch = anteil(knack.aufgabe);
     if (s.auf === knack.riegel) s.fortschritt = Math.max(0, s.fortschritt - Math.max(0, knack.gezaehlt - noch));
     knack.gezaehlt = Math.min(knack.gezaehlt, noch);
+  }
+  /** Die Kurbel ist einen Zahn zurückgerutscht, und der Schieber mit ihr. Das kracht durch den ganzen Garten. */
+  function zurueck(k: Kontext, f: Mensch): void {
+    verliere(k, f);
     f.lautBis = Math.max(f.lautBis, k.welt.zeit + KRACH.laut);
     laermt(k, f);
   }
@@ -88,8 +92,7 @@ export const knacken: RegelteilFabrik = () => {
       const knack = f.knack!, { aufgabe } = knack;
       knack.gesperrtBis = fehlerZeit(aufgabe, um) + KNACKEN.sperre;
       if (aufgabe.art === 'schnitt' || aufgabe.art === 'haken' || aufgabe.art === 'gloeckchen') {
-        // Die Aufgabe steht schon wieder am Anfang, also zählt auch nichts mehr von dem, was bis hierher geschafft war.
-        Object.assign(knack, { gezaehlt: 0, seit: k.welt.zeit });
+        verliere(k, f);
         danebengegangen(k, f, aufgabe.art);
       } else if (aufgabe.art === 'kurbeln') zurueck(k, f);
       else if (!nurKreatur(k.welt) && !siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });

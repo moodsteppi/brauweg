@@ -338,7 +338,7 @@ Kerns und hängt als Ganzes tiefer (`modelle/haus.ts`). **Wer dort etwas Neues z
 - **Die Treppe des Alien** gibt es dagegen auch im Kern (`TREPPE`, `GARAGENTREPPE`): hinter der Tür ein Podest und vier Stufen. Das Podest ist dort 1,5 m hoch, im Bild also genau so hoch wie die Küche. Menschen klettern hinauf wie auf ein
   Möbel; durch die Tür kommen sie nicht. Wie hoch die Füße des Alien stehen, sagt `bodenhoehe()`.
 
-**Der Gang zum Bad** (`VERBINDUNG` in `jagd/grund.ts`, x 32 bis 36, z 54,7 bis 57,5): Zwischen Bad und Garage liegen 4 m Garten, und dort führt ein kurzer Gang mit rundem Bogen hinüber. Alle laufen einfach hindurch, Menschen, Hand und
+**Der Gang zum Bad** (`VERBINDUNG` in `jagd/grund.ts`, x 32 bis 36, z 54,7 bis 57,5): Zwischen Bad und Garage liegen 4 m, und dort führt ein kurzer Gang mit rundem Bogen hinüber. Alle laufen einfach hindurch, Menschen, Hand und
 Flitzer, ohne Knopf und ohne Bildwechsel. Er zählt als drinnen (`drinnen`, `insHaus`), und niemand ist darin sicher.
 
 - **In den Regeln ist er eben und 4,8 m hoch, im Bild eine Rampe:** `tiefe()` fällt darin gleichmäßig von 0 auf 1,5 m, und seine Decke fällt mit. Für die Kamera steht die Decke deshalb noch einmal in Bildhöhen da (`GANGDECKE` in
@@ -346,7 +346,10 @@ Flitzer, ohne Knopf und ohne Bildwechsel. Er zählt als drinnen (`drinnen`, `ins
 - **Wer in welchem Zimmer ist,** entscheidet die Mitte bei x 34: davor gehört man zum Bad, dahinter zur Garage (`imBad`, `inGarage`). Das gilt auch für das Licht und dafür, was man hört.
 - **Es muss frei bleiben**, was davor und darin liegt (`FREIHALTEN` in `arena.ts`): Dort liegt weder Werkzeug noch ein Krachmacher. `jagd-verbindung.test.ts` läuft in beide Richtungen hindurch, zu Fuß, mit dem Flitzer und als Computergegner.
 - **Gebaut** ist er in `modelle/verbindung.ts`, die Bögen in den Wänden links und rechts in `modelle/gangbogen.ts`. Er gehört zum Abteil Bad. Schaut die Kamera von der Seite hinein, geht nur diese eine Wand weg (`gang-nord`, `gang-sued` in
-  `freiblick-bad.ts`); für das Alien ist er oben offen, und Decke und Dach sind nicht da.
+  `freiblick-bad.ts`); für das Alien ist er oben offen, und seine Decke ist nicht da.
+- **Links und rechts vom Gang ist zu** (`modelle/heizraum.ts`, Maße `HEIZRAUM` in `formen.ts`): Der ganze Streifen zwischen beiden Räumen hat Boden, nach Süden eine Hauswand und darüber ein Blechdach mit Kamin. Darin steht die Heizung vom Haus: Kupferkessel,
+  Rohre, Pumpe, Heizschlange, Tank. Früher wuchs dort mitten im Haus Wiese. Hinein kommt niemand, die Wand steht auch im Kern (`AUSSENWAENDE` in `grund.ts`). Das Alien schaut hinein wie in jedes Zimmer, deshalb bleibt dort alles unter 2,2 m; die Karte zeichnet
+  ihn mit (`Heizraum` in `Minikarte.tsx`). Dass kein Spalt bleibt, prüft `heizraum.test.ts` mit Strahlen von oben und von draußen.
 
 **Das Dach** (`jagd/dach.ts`, `DACH`): zwei große Klappen über dem Raumschiff. Auf dem Pult an der Südwand (`DACHPULT`, x 51,9) sitzt ein dicker Knopf. Ein Mensch drückt ihn mit dem einen Knopf („Dach“), das Alien tippt ihn an. In 5 s
 gehen die Klappen auf oder zu, dazu blinken Warnlichter; bis 1 s danach rührt sich der Knopf nicht.
@@ -484,6 +487,8 @@ Drei Völker leben dort, jedes in fünf Farben: **Glimmer** hüten den Stein, **
 - **Bots** gehen nicht hinein. Geraten sie doch dorthin, kennt `jagd/stadtnetz.ts` von jeder Stelle den Weg hinaus.
 - **Die Karte** zeigt klein die Stadt, solange man darin ist, und groß weiter das Haus.
 - **Zu hören** sind leise und jedes an seinem Ort die Schaufeln des Rads im Glas, das Leck am Abfluss, Zahnräder und Türglöckchen (`jagd/klang/stadtklang.ts`), gemischt aus vorhandenen Klängen; unter dem Bauch tropft es lauter, am Rand klingelt es mehr. Das Klatschen folgt dem Rad: `radtempo(druck)` dreht es auch im Bild.
+
+**Den Stamm hinauf dreht die Kamera von selbst** (`baumziel` in `jagd/baumblick.ts`): Die Baumpilze stehen wie eine Wendeltreppe. Auf jedem zeigt sie den nächsten, vom obersten den Ast und auf ihm das Eichhörnchen, und im Flug bleibt sie auf dem Ziel. Es ist dieselbe Drehung wie im Schuhkarton (`zumSprung` in `kamera.ts`): Wer selbst wischt, hat Vorrang.
 
 ### Die drei Wege aus dem Wildgarten
 
@@ -629,15 +634,15 @@ Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`
 - **Die kleine Welt darin:** ein dunkler Bonsai, dessen Stamm sich fast waagrecht um einen Felsen legt und auf dem man bis zum Ausguck hinaufläuft (13 flache Stufen, kein Sprung nötig), eine Höhle im Felsen mit leuchtenden Pilzen,
   Tropfwasser und dem Nest, ein Tümpel mit Wasserfall, ein Ameisenhügel mit Gängen hinter der Scheibe und einer Straße, auf der sie Blattstücke tragen und jedem Fuß ausweichen. In der Höhle rückt die Kamera heran wie im Kleiderschrank, und das
   Dach verschwindet. Das Alien sieht dort niemanden.
-- **Befreien heißt drei Aufgaben lautlos schaffen.** Der Glaskasten mit der Kreatur steht in der Höhle. Alle drei gehen auf Genauigkeit, keine auf Tempo, und jede dauert einen geübten Menschen vier bis vierzehn Sekunden:
+- **Befreien heißt drei Aufgaben lautlos schaffen.** Der Glaskasten mit der Kreatur steht in der Höhle. Alle drei gehen auf Genauigkeit, keine auf Tempo, und jede dauert einen geübten Menschen vier bis sieben Sekunden. Sie sollen leicht sein (seit 01.01.2027), Momo zu befreien ist ein Spaß und keine Prüfung:
 
-  | Aufgabe | Was zu tun ist | Was Lärm macht |
-  | --- | --- | --- |
-  | `schnitt` | mit dem Glasschneider langsam einer geschwungenen Linie nachfahren | zu schnell oder neben der Linie: Es quietscht |
-  | `haken` | an einem pendelnden Haken den Riegelstift durch eine verwinkelte Rinne ziehen | der Stift berührt die Wand |
-  | `gloeckchen` | den Deckel so neigen, dass die rollende Glöckchenkugel dem Rand fernbleibt | sie rollt an den Rand |
+  | Aufgabe | Was zu tun ist | Was Lärm macht | Was ein Fehler kostet |
+  | --- | --- | --- | --- |
+  | `schnitt` | mit dem Glasschneider langsam einer geschwungenen Linie nachfahren | viel zu schnell oder weit neben der Linie: Es quietscht | nichts, es geht an derselben Stelle weiter |
+  | `haken` | an einem pendelnden Haken den Riegelstift durch eine verwinkelte Rinne ziehen | der Stift berührt die Wand | zurück an die letzte Ecke |
+  | `gloeckchen` | den Deckel so neigen, dass die rollende Glöckchenkugel dem Rand fernbleibt | sie rollt an den Rand | vom Halten zählen noch 60 % |
 
-  Ein Balken zeigt vorher, wie laut es gleich wird. **Ein Fehler ist ein Krachmacher** (`terrariumLaerm`): Das Alien bekommt die Richtung, und die laufende Aufgabe beginnt von vorn; geschaffte bleiben. Aufhören geht jederzeit.
+  Ein Balken zeigt vorher, wie laut es gleich wird. **Ein Fehler ist ein Krachmacher** (`terrariumLaerm`): Das Alien bekommt die Richtung. Von vorn beginnt die Aufgabe danach nicht mehr, und geschaffte bleiben. Aufhören geht jederzeit.
 - **Lautlos geschafft erfährt das Alien nichts.** Wer sie befreit hat, sieht einen kurzen Film (`KREATURFILM`), dann läuft sie durch alle Zimmer (`KREATURNETZ`, der Weg folgt allein dem Rundenzufall) und flitzt weg, wenn eine Hand nahe kommt.
 - **Solange sie frei ist, hört das Alien nur sie** (`nurKreatur` in der Sicht): Krachmacher, Schritte, Fernseher, Motor, Dominosteine, Post, Platschen, ein Deckel, der von einem Loch auffliegt, und das Echo beim Horchen kommen nicht an, und sein Gerät spielt sie auch nicht ab (`dringtDurch` in `klang/anschluss.ts`).
   Dafür trippelt und fiept sie, und ein Pfeil mit ihrem Gesicht zeigt, wo. Sehen kann es wie immer, und bricht jemand in den Garten aus, wird es gewarnt. Dass sie fort ist, liest es, sobald es sie zum ersten Mal hört.
@@ -1053,6 +1058,7 @@ packages/client/src/schuhkarton
   jagd/szene.ts, jagd/kamera.ts   three.js im Bildtakt, ohne React; auch Wackeln, Trefferstopp und Blitz
   jagd/anflug.ts                  der Flug zu dem, was das Alien repariert, und zurück; nur Rechnung
   jagd/werkfeld/                  das Kaputte als Modell an seiner Station: lage.ts sagt, wo es steht und wohin der Finger zeigt, modell.ts baut, werkbild.ts legt es über das Haus, je Spiel eine Datei
+  jagd/baumblick.ts               wohin die Kamera beim Hinaufspringen am Riesenbaum schaut; nur Rechnung
   jagd/zuschauerkamera.ts         Übersicht, freier Flug und Folgen für alle, die nicht mehr mitspielen; nur Rechnung
   jagd/freiblick.ts               was wegfällt oder dunkel ist: Wände vor der Figur, alles außerhalb des Lichts; dazu bettlicht.ts, das Licht unter dem Bett
   jagd/schlupf.ts                 wie es aussieht, wenn jemand ins Versteck schlüpft: Haltung, Höhe, was das Ding dabei tut
@@ -1070,7 +1076,7 @@ packages/client/src/schuhkarton
   jagd/modelle/autobahn.ts        die Autostrecke im Vorgarten: Bahn, Kiesel, Hütchen, Äste, Schanze, Schilder an der Gabelung und die Schranke
   jagd/modelle/wildgarten/        der Wildgarten; darin fluchtorte.ts: die drei Wege hinaus mit eichhorn.ts, maeher.ts, schneise.ts, damm.ts, boot.ts, tiere.ts (Enten, Biber), waffen.ts und werkzeuge.ts; kurbelblick.ts: Kamera und Druck am Damm
   jagd/modelle/umgebung.ts        Straße, Wald, Bach und Berge hinter dem Zaun, nur zum Ansehen
-  jagd/modelle/flucht/, jagd/filmweg.ts, jagd/abspann.ts   die Fluchtfilme: Ablauf und Requisiten, weiche Wege für Kamera und Figuren, wann danach das Ergebnis kommt
+  jagd/modelle/flucht/, jagd/filmweg.ts, jagd/abspann.ts   die Fluchtfilme: Ablauf (tor.ts: wie jeder am Gartentor anfängt), Requisiten, schneise.ts (wo dafür nichts wachsen darf), weiche Wege für Kamera und Figuren, wann danach das Ergebnis kommt
   jagd/ebene.ts                   oben, Tunnel oder Rohr, und auf welcher Höhe man jemanden dafür zeichnet; um wie viel die Garage tiefer liegt
   jagd/modelle/garage.ts          Wände, Boden und Schmuck der Garage; garagenmoebel.ts, raumschiff.ts, antriebsspule.ts (die Rutsche), garagentuer.ts (Tür, Podest, Treppe) und eckspinnen.ts gehören dazu
   jagd/modelle/gummimaennchen.ts zwei Kletterer aus Gummi an der Wand über dem Sofa: Sie kleben, purzeln ab und zu ein Stück hinunter und robben zurück. Reine Zier, nur Menschen sehen sie
@@ -1080,7 +1086,8 @@ packages/client/src/schuhkarton
   jagd/modelle/farbeimer.ts, rohraufstieg.ts, farbhaube.ts, eimerfarben.ts   Brett, Glasrohr, Eimer, Seilwinde und Klecks; der Abzweig im Rohr; wer getroffen wurde, ist bunt; die vier Farben
   jagd/modelle/krachzeug.ts       Krachmacher
   jagd/modelle/badezimmer.ts      Wände, Mosaik und Fenster vom Bad; badtuer.ts, wannenbau.ts, badmoebel.ts gehören dazu, badleben.ts bewegt, was sich rührt
-  jagd/modelle/verbindung.ts, gangbogen.ts   der Gang zwischen Bad und Garage: Rampe, Wände, Decke, Dach und Kram; wie sein Bogen verläuft
+  jagd/modelle/verbindung.ts, gangbogen.ts   der Gang zwischen Bad und Garage: Rampe, Wände, Decke und Kram; wie sein Bogen verläuft
+  jagd/modelle/heizraum.ts        was den Streifen neben dem Gang schließt: Wand, Blechdach und die Heizung darin
   jagd/modelle/wannenleben.ts, badwasser.ts, schaumhaube.ts   Boote, Strahl und Pfütze; das Wasser selbst; der Schaum auf dem Kopf
   jagd/modelle/lianenleben.ts, jagd/blattbild.ts   die Liane mit ihren federnden Blättern; Haltung, Taktring und Kamera dazu
   jagd/modelle/spiegel.ts, kloausgang.ts   das Spiegelbild über dem Waschbecken; der Ausgang durch das Klo samt Rohr im Garten
@@ -1202,7 +1209,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 41, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 42, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
@@ -1339,10 +1346,13 @@ es wird keine Modelldatei geladen.
   - Ein Ziegel liegt unten 20 cm über der Fläche und oben fast darauf, so streiten nie zwei um dieselbe Ebene. Drei Zeichenaufrufe; Seiten, die von der Kamera wegschauen, bleiben weg. Einen Schatten wirft es nicht, er läge über dem ganzen Haus.
 - **Fluchtfilme** (seit 31.12.2026): Wer durch ein Gartentor ist, sieht einen kurzen Film, wie er entkommt, je Ausgang ein anderer: Klappe: im Spielzeugauto unter der Schranke hindurch und über die Straße; denselben sieht jeder, der über die Autostrecke flieht, egal, durch welchen Ausgang er vorher hinauskam. Fenster: auf einer Gans davon. Luke: unter der Straße
   durch und aus dem Gully. Gitter: an einer Pusteblume durch die Luft. Mauerloch: auf der Maus durchs hohe Gras in den Wald. Oberlicht: am Bügel die Wäscheleine hinunter. Abfluss: im Papierboot den Bach hinab. Erdloch: durch die Erde. Toilette: auf einem Stück Seife aus dem Rohr, den Rinnstein entlang und quer über die Straße. Papierflugzeug: mit einem Looping über den Wald und in ein Vogelnest; hier fängt der Film an, sobald man über die Grenze ist. Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er sieht ihn.
+  - **Jeder fängt an dem Gartentor an, durch das man gerade gelaufen ist** (`flucht/tor.ts`, seit 01.01.2027): Man kommt herausgerannt, und dort wartet schon, womit es weitergeht, die Gans, die Maus, das Auto, der Gully. Früher sah man sich noch einmal aus dem
+    Haus klettern, obwohl man längst am Zaun war. Je Ausgang und Tor ist es deshalb ein eigener Film (`fluchtweg(durchgang, tor)`).
   - `jagd/modelle/flucht/ablauf.ts` rechnet ohne three.js aus den Sekunden seit dem Tor, wo alles ist und wo die Kamera steht (`jagd/filmweg.ts`), `requisiten.ts` baut, was nur dort vorkommt, `sabotagefilm.ts` spielt ihn ab
     wie die Sabotagen. Tippen überspringt ihn. Ist weniger Bewegung eingestellt, steht je Einstellung ein Bild.
-  - Wer auf etwas sitzt, wird über `aufgesessen` gesetzt, sonst löst sich die Figur bei jeder Neigung vom Sitz. Wo eine Filmkamera steht, darf nichts Zufälliges wachsen: Der Platz gehört in `KAMERAPLAETZE` (`umgebung.ts`). Uhr, Schlüssel und
+  - Wer auf etwas sitzt, wird über `aufgesessen` gesetzt, sonst löst sich die Figur bei jeder Neigung vom Sitz. Der Wald wird gewürfelt; damit dabei nichts vor eine Filmkamera oder in einen Flugweg gerät, geht `filmschneise` (`flucht/schneise.ts`) alle Filme einmal ab, und was dort zu hoch würde, bleibt weg (`umgebung.test.ts` schaut mit Strahlen nach). Für Büsche am Platz einer Kamera gibt es außerdem `KAMERAPLAETZE` (`umgebung.ts`). Uhr, Schlüssel und
     Taschen sind während des Films weg, „Überspringen“ bleibt. `ablauf.test.ts` prüft, dass Figur und Kamera über dem Boden bleiben, außer an Schnitten nichts springt und die Figur quer und hochkant im Bild ist.
+  - **Nach jedem Schnitt zählt `zeichneHaus` (`szene.ts`) `info.render.frame` weiter.** Die Freistellung zeichnet zweimal je Bild, und three.js rechnet die Gelenke einer Figur je Bild nur einmal: Nach einem Schnitt fehlte sie sonst oder stand noch am alten Ort.
   - Entkommt der Letzte, wartet das Ergebnis auf seinen Film (`jagd/abspann.ts`), höchstens 10 s.
   - **Auf der Spledermaus hinaus** gibt es statt des Films vom Ausgang einen eigenen (`flucht/momo.ts`, 8,2 s): Sprung aus der Öffnung, im Gleitflug über Vorgarten und Straße, ein Looping vor dem Mond, Landung am Waldrand, und er drückt sie.
     Fünf Anfänge (`ANFAENGE`: Fenster, Loch im Rolltor, Mauerloch, Oberlicht, sonst der allgemeine im Vorgarten; aufgestemmt wird nichts, hinaus geht es nur, wo offen ist), ab der Straße ist es derselbe. Gewählt wird er in `szene.ts` aus `entkommen`: `tor` ≤ −2 (`rittausgangVon`) oder
@@ -1422,7 +1432,7 @@ für die Tonspur am 31.12.2026 bestätigt; anders als die übrigen Aufnahmen ist
 - **Bild und Lied fragen dieselbe Uhr:** gezeigte Serverzeit minus `Mensch.tanzt`. Danach richtet sich auch die Figur (`zustand('tanzen', seit)`). Wer später dazukommt, sieht und hört dieselbe Stelle; laufen beide mehr als 70 ms auseinander, setzt das Lied neu ein.
 - **Für alle in der Nähe,** aus der Richtung des Tanzenden und bis `TANZWEITE` (30 m); das Alien hört es unter seiner Hand. Neu verraten wird damit nichts: Zu hören ist nur, wer in der Sicht dieses Geräts steht. Sich selbst hört man voll und ohne Richtung.
 - **Tanzen mehrere,** ist nur einer zu hören, der eigene oder der nächste. Wer in Hörweite eines anderen anfängt, übernimmt im Kern dessen `tanzt` und tanzt damit im selben Takt.
-- **Die Musik des Spiels** tritt so weit zurück, wie das Lied hier zu hören ist, höchstens um 26 dB, und kommt danach zurück. Hört er auf oder verschwindet er aus dem Blick, verklingt es.
+- **Die Musik des Spiels** tritt so weit zurück, wie das Lied hier zu hören ist, höchstens um 26 dB, und kommt danach zurück. Seit 01.01.2027 ist es 7 dB lauter (`ZIEL_TANZLIED`): Solange er tanzt, soll es die Hauptsache sein. Hört er auf oder verschwindet er aus dem Blick, verklingt es.
 - **Regler:** Es zählt zu den Geräuschen, denn es ist etwas im Haus wie der Fernseher. Repariert das Alien oder ist seine Kreatur los, hört es auch das nicht.
 - **Auf dem Treppchen** spielt es für den Churro, der entkommen ist, 2,7 s nach dem Ergebnis: Erst sagt der Schlussklang, wie es ausging.
 
@@ -1434,7 +1444,7 @@ für die Tonspur am 31.12.2026 bestätigt; anders als die übrigen Aufnahmen ist
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
 | Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 20 --ab 9101`, dasselbe mit `--ab 9001` | Menschen / unentschieden / Alien, je 40 Runden aus beiden Läufen (31.12.2026, mit Garage, Bad, Waffen, Terrarium und Startloch): allein 23 / 0 / 78 %, zu zweit 30 / 45 / 25 %, zu dritt 63 / 0 / 38 %, zu viert 65 / 15 / 20 %, gegen zwei Aliens zu viert 58 / 18 / 25 %, zu fünft 53 / 0 / 48 %, zu sechst 55 / 18 / 28 % (je etwa ± 15). Über alle Besetzungen zusammen 49 / 14 / 37 % (± 6). Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 190 bis 299 s, bis in die Verlängerung kommen Bots also selten; am Anfang sind sie nach rund 2 s aus dem Schuhkarton |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer). Vor der Garage gemessen. Das ganze Haus hat mit ihr, dem Terrarium und dem Labyrinth unter dem Bett 246.000 bis 383.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
-| Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel. Das Tanzlied misst `messeTanzlied()`: −24,0 LUFS, Spitze −11,4 dB, am Handy −27,9 |
+| Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel. Das Tanzlied misst `messeTanzlied()`: −17,0 LUFS, Spitze −4,4 dB, am Handy −20,9 |
 | Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 9 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 11 |
 
 Die ersten drei brauchen vorher `npm run build`. Zeiten hängen am Rechner; verglichen wird nur auf demselben.

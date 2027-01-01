@@ -51,11 +51,15 @@ describe.each(TERRARIUMSPIELE)('%s', (art) => {
   });
 });
 
-it('wer den Riegelstift gegen die Wand reißt, macht Lärm: Das Feld sperrt, und die Aufgabe fängt von vorn an', () => {
+it('wer den Riegelstift gegen die Wand reißt, macht Lärm: Das Feld sperrt kurz, und danach geht es weiter', () => {
   const f = zeige('haken');
   expect(f.dataset.gesperrt).toBeUndefined();
-  fireEvent.keyDown(document.body, { code: 'ArrowUp' }); warte(2.5); fireEvent.keyUp(document.body, { code: 'ArrowUp' });
+  fireEvent.keyDown(document.body, { code: 'ArrowUp' });
+  for (let t = 0; t < 2.5 && f.dataset.gesperrt === undefined; t += 0.1) warte(0.1);
+  fireEvent.keyUp(document.body, { code: 'ArrowUp' });
   expect(gesendet.some((z) => z.spiel === 'haken')).toBe(true);
   expect(f.dataset.gesperrt).toBeDefined();
-  expect(screen.getByRole('status').textContent).not.toContain('schuhkarton.');
+  expect(screen.getByRole('status').textContent).toBe('Das hat geklirrt! Mach weiter.');
+  warte(2);
+  expect(f.dataset.gesperrt).toBeUndefined();
 });

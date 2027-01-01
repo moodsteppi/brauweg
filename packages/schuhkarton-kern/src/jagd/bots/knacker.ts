@@ -6,6 +6,7 @@ import { GIESSEN } from '../fensterplatz.js';
 import { knackSchritt } from '../knack/index.js';
 import { gibtNach, welleBei } from '../knack/kurbeln.js';
 import { gewirr } from '../knack/knoten.js';
+import { NIE } from '../knack/laufend.js';
 import { bedeckt } from '../knack/latten.js';
 import { gruen, zeigerOrt } from '../knack/schloss.js';
 import { zeigt } from '../knack/merken.js';
@@ -149,12 +150,14 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       if (!h.verzieht || a.weit <= h.wo * ganz) return { spiel: 'schnitt', punkte: [x, y], um };
       // Einmal rutscht er nach außen weg, quer zur Linie: Schräg dazu bliebe er dicht daneben, weder falsch noch weiter, und säße dort für immer.
       const [ax, ay] = entlang(a.linie, bis - 4), l = Math.hypot(x - ax, y - ay) || 1;
-      return { spiel: 'schnitt', punkte: [x + ((y - ay) / l) * 16, y - ((x - ax) / l) * 16], um };
+      const weg = KNACK.schnitt.daneben + 8;
+      h.verzieht = false;
+      return { spiel: 'schnitt', punkte: [x + ((y - ay) / l) * weg, y - ((x - ax) / l) * weg], um };
     }
     case 'haken': {
       h.um = zeit + KNACKEN_BOT.alle;
-      // Hängt er wieder am Anfang, zieht er auch wieder von dort los.
-      if (a.ab === null) h.weit = 0;
+      // Hängt er nach einem Fehler wieder an einer Ecke, zieht er von dort los, und diesmal ohne Ruck.
+      if (a.ab === null) { h.weit = a.weit * (a.bahn.reduce((l, p, i) => (i === 0 ? 0 : l + Math.hypot(p[0] - a.bahn[i - 1]![0], p[1] - a.bahn[i - 1]![1])), 0) - KNACK.haken.ziel); if (a.patzerUm > NIE) h.verzieht = false; }
       h.weit += KNACKEN_BOT.hakt * KNACKEN_BOT.alle;
       const [x, y] = entlang(a.bahn, h.weit);
       return { spiel: 'haken', ziel: h.verzieht && a.weit > h.wo ? [x > 200 ? x - 60 : x + 60, y] : [x, y], um };

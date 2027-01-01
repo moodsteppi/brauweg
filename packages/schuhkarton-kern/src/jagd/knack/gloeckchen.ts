@@ -8,8 +8,8 @@ const DT = 1 / Z.jeSekunde, EPS = 1e-6;
 /** Nach so vielen Schritten kommen dieselben Stupser wieder. */
 const PERIODE = Math.round((Z.stoesse * Z.stossAlle) / DT);
 const geschafft = (a: GloeckchenAufgabe): boolean => a.gehalten >= Z.halten - EPS;
-/** Die Kugel liegt wieder fast in der Mitte, auf der anderen Seite als eben. */
-function vorn(a: GloeckchenAufgabe): void { a.ort = [a.ort[0] < 0 ? Z.anfang : -Z.anfang, a.ort[1] < 0 ? Z.anfang / 2 : -Z.anfang / 2]; a.schwung = [0, 0]; a.neigung = [0, 0]; a.gehalten = 0; }
+/** Die Kugel liegt wieder fast in der Mitte, auf der anderen Seite als eben. Ein Teil von dem, was sie schon gehalten war, zählt noch. */
+function vorn(a: GloeckchenAufgabe): void { a.ort = [a.ort[0] < 0 ? Z.anfang : -Z.anfang, a.ort[1] < 0 ? Z.anfang / 2 : -Z.anfang / 2]; a.schwung = [0, 0]; a.neigung = [0, 0]; a.gehalten *= Z.bleibt; }
 
 /** Der Deckel ist ein wenig gewölbt: Von allein bleibt die Kugel nirgends liegen, und je weiter außen, desto schneller rollt sie. */
 function schritt(a: GloeckchenAufgabe): boolean {

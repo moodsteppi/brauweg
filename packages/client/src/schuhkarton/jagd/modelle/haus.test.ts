@@ -82,7 +82,8 @@ describe('Das Haus', () => {
   // Die Wände der Garage sind aus Steinen gebaut statt gemalt: 20.000 für die Menschen, bei wenig Güte 10.000; das Alien sieht nur ihren Fuß. Dazu die gesprühte Spinne, Strich für Strich, 5000 und 2000. Gezeichnet wird davon, was man gerade sieht.
   // Die Autostrecke im Vorgarten kostet gut 6000, das meiste davon Kiesel, Äste und die Schranke; dafür sind die Kiesel nur fünfeckig.
   // Der Gang zwischen Bad und Garage mit Bögen, Decke, Dach und Wäscheleine kostet die Menschen rund 4000.
-  it.each([['hoch', 'mensch', 461_000], ['hoch', 'alien', 353_000], ['niedrig', 'mensch', 381_000], ['niedrig', 'alien', 286_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Der Heizraum daneben kostet das Alien rund 5000, den Menschen fast nichts: Kessel, Rohre und Tank sieht nur, wer von oben ins Haus schaut.
+  it.each([['hoch', 'mensch', 461_000], ['hoch', 'alien', 358_000], ['niedrig', 'mensch', 381_000], ['niedrig', 'alien', 290_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
     expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 27 : 29);

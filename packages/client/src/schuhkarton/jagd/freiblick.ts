@@ -322,10 +322,12 @@ void freiesLicht() {
   vec2 o = vec2(dot(p, uFreiX.xyz) + uFreiX.w, dot(p, uFreiZ.xyz) + uFreiZ.w), m = uFreiLicht.xy;
   float hell = 1.0 - smoothstep(uFreiLicht.z - 0.7, uFreiLicht.z + 0.25, length(o - m));
   // Draußen im Garten ist es immer hell: Dort sieht das Alien jeden, den nichts deckt. Hinein fällt das Licht nur durch die Gartentüren.
-  // Vorn stehen Bad und Garage; daneben und davor ist Wiese.
-  bool gang = o.x > BADX1 - 0.1 && o.x < GARAGEX0 + 0.1 && o.y > GANG.x - GANGWAND && o.y < GANG.y + GANGWAND;
-  bool vorn = o.y > HAUSZ1 && !gang && (o.x < GARAGEX0 || o.x > GARAGEX1 || o.y > GARAGEZ1) && (o.x < BADX0 || o.x > BADX1 || o.y > BADZ1);
+  // Vorn stehen Bad und Garage, dazwischen der Gang und zu seinen beiden Seiten der Heizraum; davor und daneben ist Wiese.
+  bool zwischen = o.x > BADX1 - 0.1 && o.x < GARAGEX0 + 0.1 && o.y > HAUSZ1 && o.y < BADZ1 + 0.1, gang = zwischen && o.y > GANG.x - GANGWAND && o.y < GANG.y + GANGWAND;
+  bool vorn = o.y > HAUSZ1 && !zwischen && (o.x < GARAGEX0 || o.x > GARAGEX1 || o.y > GARAGEZ1) && (o.x < BADX0 || o.x > BADX1 || o.y > BADZ1);
   if (vorn || o.x < HAUSX0 || o.x > HAUSX1 || o.y < HAUSZ0) hell = 1.0;
+  // In den Heizraum kommt kein Licht von draußen, aber darin brennt der Kessel.
+  else if (zwischen && !gang) hell = 0.45;
   else if (hell > 0.0) hell *= (freiVorn(m, o, MX) ? 1.0 : freiTuer(m, o, MX, TUERX)) * (freiVorn(m, o, BADX1) ? freiTuer(m, o, BADX1, GANG) : 1.0) * (freiVorn(m, o, GARAGEX0) ? freiTuer(m, o, GARAGEX0, GANG) : 1.0) * freiTuer(m.yx, o.yx, MZ, TUERZ) * freiTuer(m, o, HAUSX0, GARTENWEST) * freiTuer(m, o, HAUSX1, GARTENOST) * freiTuer(m.yx, o.yx, HAUSZ0, GARTENNORD) * freiTuer(m.yx, o.yx, GARAGENWAND, GARAGENTOR);
   if (hell > 0.0 && !vorn && o.x > HAUSX0 && o.x < HAUSX1 && o.y > HAUSZ0) hell *= freiDeckung(m, o, dot(p, uFreiOben.xyz) + uFreiBett.x);
   gl_FragColor.rgb *= mix(vec3(1.0), mix(vec3(0.3, 0.33, 0.46), vec3(1.0), hell), uFreiLicht.w);

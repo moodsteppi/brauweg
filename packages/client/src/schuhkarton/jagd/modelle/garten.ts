@@ -187,13 +187,11 @@ function apfelbaum(k: Bastler, r: number, hoch: number, z: Zufall, ecken: number
 
 export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean): void {
   const ecken = fein ? 14 : 8, h0: Kanten = { x0: INNEN.x0 - 0.3, x1: INNEN.x1 + 0.3, z0: INNEN.z0 - 0.3, z1: INNEN.z1 + 0.3 },
-    // Zwischen Bad, Garage und dem Gang, der sie verbindet, bleibt ein Stück Wiese ganz für sich. Unter dem Gang muss sie weg sein: Er führt unter ihre Höhe hinab.
-    hof: Kanten = { x0: BAD.x1 + 0.3, x1: GARAGE.x0 - 0.3, z0: h0.z1, z1: VERBINDUNG.z0 - 0.3 }, gang = VERBINDUNG.z1 - VERBINDUNG.z0 + 0.6,
-    // Bad und Garage stehen hinten am Haus: ein einziges Loch mit Ecken, denn zwei, die sich berühren, zerlegt der Dreieckschneider falsch.
+    // Bad und Garage stehen hinten am Haus, was dazwischen liegt, hat seinen eigenen Boden (heizraum.ts): ein einziges Loch mit Ecken, denn zwei, die sich berühren, zerlegt der Dreieckschneider falsch.
     // Der Wildgarten hat seinen eigenen Boden, mit einem Flussbett darin (wildgarten/boden.ts).
-    haus: P2[] = [[h0.x0, -h0.z1], [BAD.x0 - 0.3, -h0.z1], [WILD.hausX, -WILD.z0], [WILD.x0, -WILD.z0], [WILD.x0, -WILD.z1], [WILD.x1, -WILD.z1], [WILD.x1, -WILD.hausZ], [BAD.x1 + 0.3, -WILD.hausZ], [BAD.x1 + 0.3, -hof.z1 - gang], [GARAGE.x0 - 0.3, -hof.z1 - gang], [GARAGE.x0 - 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -h0.z1], [h0.x1, -h0.z1], [h0.x1, -h0.z0], [h0.x0, -h0.z0]];
+    haus: P2[] = [[h0.x0, -h0.z1], [BAD.x0 - 0.3, -h0.z1], [WILD.hausX, -WILD.z0], [WILD.x0, -WILD.z0], [WILD.x0, -WILD.z1], [WILD.x1, -WILD.z1], [WILD.x1, -WILD.hausZ], [GARAGE.x1 + 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -h0.z1], [h0.x1, -h0.z1], [h0.x1, -h0.z0], [h0.x0, -h0.z0]];
   k.an(boden, () => {
-    k.bei(amBoden(0, -0.04, 0), () => { k.blatt(WIESENRAND, { farbe: WIESE, muster: 'stift', gross: 6 }, [haus]); k.blatt(alsUmriss(hof), { farbe: WIESE, muster: 'stift', gross: 6 }); });
+    k.bei(amBoden(0, -0.04, 0), () => { k.blatt(WIESENRAND, { farbe: WIESE, muster: 'stift', gross: 6 }, [haus]); });
     for (const b of BAECHE) {
       const f = von(b), quer = b.b > b.t;
       k.bei(amBoden(0, 0, 0), () => {

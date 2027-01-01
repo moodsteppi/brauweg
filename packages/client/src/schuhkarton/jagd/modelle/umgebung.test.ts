@@ -1,9 +1,11 @@
 /** Die Welt hinter dem Zaun: Sie steht auf ihrem Boden, bleibt draußen, zeigt sich nur dem, der sie sehen kann, und kostet nicht mehr, als ein Handy trägt. */
-import { PerspectiveCamera, SkinnedMesh, Vector3, type LOD, type Mesh, type Object3D } from 'three';
+import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type LOD, type Mesh, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { GARAGE, GARTENTORE, GRUND, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 
+import { FLUCHTEN } from './flucht/ablauf';
+import { kameraort } from './flucht/schneise';
 import { baueHaus, type Hausmodell } from './haus';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from './umgebung';
 
@@ -76,6 +78,31 @@ describe('Die Umgebung', () => {
       const da = l.filter((e) => e.x > -45 && e.x < 113 && e.y > 0.35 && e.y < 4 && ((Math.abs(e.z - STRASSE.z) < STRASSE.halb - 0.4) || (e.z > g.von + 0.3 && e.z < g.bis - 0.3)));
       expect(da.length, name).toBe(0);
     }
+    h.entsorgen();
+  });
+
+  it.each(['hoch', 'niedrig'] as const)('in keinem Fluchtfilm steht etwas aus Wald und Wiese zwischen der Kamera und dem, der entkommt: Güte %s', (guete) => {
+    const h = haus(guete), n = flaechen(h), ort = n.geometry.getAttribute('position'), an = n.geometry.getAttribute('skinIndex'), index = n.geometry.index!, FELD = 2;
+    h.gruppe.updateMatrixWorld(true); n.skeleton.update();
+    // Jedes Dreieck liegt in jedem Feld, das es berührt; gesucht wird dann nur dort, wo der Blick entlanggeht.
+    const felder = new Map<string, [Vector3, Vector3, Vector3][]>();
+    for (let i = 0; i < index.count; i += 3) {
+      const nr = [0, 1, 2].map((e) => index.getX(i + e));
+      if (!n.skeleton.bones[an.getX(nr[0]!)]!.name.startsWith('feld-')) continue;
+      const d = nr.map((e) => n.applyBoneTransform(e, new Vector3().fromBufferAttribute(ort, e)).applyMatrix4(n.matrixWorld)) as [Vector3, Vector3, Vector3], grenze = (was: 'x' | 'z'): number[] => [Math.min, Math.max].map((f) => Math.floor(f(...d.map((e) => e[was])) / FELD));
+      const [a, b] = grenze('x'), [c, e] = grenze('z');
+      for (let x = a!; x <= b!; x++) for (let z = c!; z <= e!; z++) { const s = `${x},${z}`; if (!felder.has(s)) felder.set(s, []); felder.get(s)!.push(d); }
+    }
+    const davor: string[] = [], treffer = new Vector3();
+    for (const [nr, f] of Object.entries(FLUCHTEN)) for (let t = 0; t < f.dauer; t += 0.2) {
+      const b = f.bild(t), w = b.figur;
+      // Die drei aus dem Wildgarten haben ihre eigene Kulisse, und unter der Erde sieht ihn ohnehin niemand.
+      if (b.wild || !w || w.y < bodenhoehe(w.x, w.z) - 0.3) continue;
+      const von = new Vector3(...kameraort(f, t)), nach = new Vector3(w.x, w.y + 0.9, w.z), blick = new Ray(von, nach.clone().sub(von).normalize()), weit = von.distanceTo(nach) - 0.8, gesehen = new Set<string>();
+      for (let u = 0; u < weit; u += FELD / 4) { const p = blick.at(u, treffer); gesehen.add(`${Math.floor(p.x / FELD)},${Math.floor(p.z / FELD)}`); }
+      if ([...gesehen].some((s) => felder.get(s)?.some((d) => blick.intersectTriangle(...d, false, treffer) !== null && treffer.distanceTo(von) < weit))) davor.push(`Film ${nr} bei ${t.toFixed(1)} s`);
+    }
+    expect(davor).toEqual([]);
     h.entsorgen();
   });
 

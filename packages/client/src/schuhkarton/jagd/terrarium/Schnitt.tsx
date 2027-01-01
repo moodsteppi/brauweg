@@ -12,7 +12,7 @@ import { baueSchnitt } from './werkbank';
 
 const { schnitt: Z } = KNACK;
 /** Mit Tasten so schnell, dass es gerade noch leise ist; mit dem Stick kann man zu schnell werden (Einheiten je Sekunde). */
-const TEMPO = { tasten: 74, stick: 128 } as const;
+const TEMPO = { tasten: 120, stick: 170 } as const;
 /** Ein schneller Zug geht in so kurzen Stücken hinaus, dass der Kern jedes davon prüft statt es als Nachzügler zu verwerfen. */
 const STUECK = Z.sprung * 0.8;
 /** So weit ist es am Ende jedes Stücks der Linie. */
@@ -26,14 +26,14 @@ export function Schnitt({ aufgabe, tisch }: Aufgabenteil<SchnittAufgabe>): React
   useBilder((um) => {
     const dt = Math.min(0.05, um - letztes.current), b = tisch.bild();
     letztes.current = um;
-    if (tisch.fehler() !== fehler.current) { fehler.current = tisch.fehler(); f.setze(linie[0]!); }
+    if (tisch.fehler() !== fehler.current) { fehler.current = tisch.fehler(); f.setze(b.aufgabe.spitze); }
     if (tisch.frei()) {
       const r = tisch.richtung();
       f.fahre(r, r.stick ? TEMPO.stick : TEMPO.tasten, dt);
       const von = b.aufgabe.spitze, dx = f.ort[0] - von[0], dy = f.ort[1] - von[1], weg = Math.hypot(dx, dy);
       if (weg > 0.4) {
         const n = Math.ceil(weg / STUECK), punkte = Array.from({ length: n }, (_, i) => [von[0] + (dx * (i + 1)) / n, von[1] + (dy * (i + 1)) / n]).flat();
-        if (tisch.sammle({ spiel: 'schnitt', punkte, um: tisch.zeit() }) === 'fehler') { fehler.current = tisch.fehler(); f.setze(linie[0]!); }
+        if (tisch.sammle({ spiel: 'schnitt', punkte, um: tisch.zeit() }) === 'fehler') { fehler.current = tisch.fehler(); f.setze(tisch.bild().aufgabe.spitze); }
       }
     }
     const a = tisch.bild().aufgabe, hier = a.spitze, eilt = hastBei(a, tisch.zeit()) / Z.hast, weicht = aufLinie(linie, hier, a.weit).daneben / Z.daneben, laut = b.fertig ? 0 : Math.min(1, Math.max(eilt, weicht)), zittert = laut > 0.55 ? (laut - 0.55) * 4 : 0;

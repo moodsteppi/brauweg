@@ -18,7 +18,8 @@ class Zeichner {
   static alle: Zeichner[] = [];
   readonly domElement = document.createElement('canvas');
   readonly shadowMap = {};
-  readonly info = { render: { calls: 0, triangles: 0 }, programs: [] };
+  /** `frame` zählt three.js im Bild selbst weiter; hier zählt nur, was die Szene dazutut. */
+  readonly info = { render: { calls: 0, triangles: 0, frame: 0 }, programs: [] };
   private readonly stoffe = new Map<Material, { version: number; programme: Set<string>; uniformen: Uniformen }>();
   /** Beim nächsten Übersetzen gibt die Grafikkarte auf. */
   kaputt = false;
@@ -613,6 +614,24 @@ describe('Wer schon entkommen ist', () => {
     for (let i = 0; i < 60; i++) { b.bild(b.alt); const o = ort(); sprung = Math.max(sprung, weit(o, war)); war = o; }
     expect([b.alt.zuschauer.art, b.alt.zuschauer.nah, b.alt.filmt]).toEqual(['haus', false, false]);
     expect(war.y).toBeGreaterThan(40); expect(sprung).toBeLessThan(12);
+  });
+  it('nach jedem Schnitt rechnet three.js die Figuren für dieses Bild neu, sonst fehlte der Entkommene darin; dazwischen nicht', () => {
+    let raus = false;
+    const b = buehne('mensch', (s) => { if (raus) { s.ich.figur = null; s.menschen = []; s.stand.find((e) => e.id === s.ich.mensch)!.lage = 'frei'; } });
+    const innen = b.alt as unknown as { kamera: PerspectiveCamera }, neu = Zeichner.alle[0]!.info.render;
+    b.bild(b.alt, 6);
+    const { mensch } = b.ablauf.sicht!.ich, d = DURCHGAENGE.find((e) => e.art === 'fenster')!;
+    b.alt.ereignis({ art: 'ausbruch', mensch: mensch!, um: 0, durchgang: d.nr, x: d.b.x, y: 0, z: d.b.z });
+    b.alt.ereignis({ art: 'entkommen', mensch: mensch!, um: 0, tor: 1 });
+    raus = true;
+    let schnitte = 0, war = innen.kamera.position.clone(), stand = neu.frame;
+    for (let i = 0; i < 7 / DT; i++) {
+      b.bild(b.alt);
+      const sprang = innen.kamera.position.distanceTo(war) > 2;
+      expect(neu.frame - stand, `Bild ${i}`).toBe(sprang ? 1 : 0);
+      schnitte += Number(sprang); war = innen.kamera.position.clone(); stand = neu.frame;
+    }
+    expect(schnitte).toBeGreaterThanOrEqual(2);
   });
   it('auch die zweite eigene Sabotage einer Runde bekommt ihren Film', () => {
     let streiche: Sicht['streiche'] = [];

@@ -3,7 +3,7 @@
  * die Fliesen vom Bad an der Wand und auf dem Boden, dann werden es weniger, und am Ende ist es Beton mit Rillen und Warnfarbe am Bogen.
  *
  * Die Öffnungen in den beiden Zimmerwänden macht zimmer.ts, die in den Fassaden badezimmer.ts und garage.ts. Alles hier gehört zum Bad, steht also in den Höhen der Welt.
- * Für das Alien ist der Gang oben offen wie jedes Zimmer: Seine Wände fallen vom Schnitt im Bad hinab zur Böschung der Garage, Decke und Dach sind für es nicht da.
+ * Für das Alien ist der Gang oben offen wie jedes Zimmer: Seine Wände fallen vom Schnitt im Bad hinab zu dem der Garage, und seine Decke ist für es nicht da. Was links und rechts davon steht, baut heizraum.ts.
  */
 import { Matrix4, Vector3 } from 'three';
 
@@ -40,7 +40,6 @@ export function baueVerbindung(h: Haus, z: Zufall): void {
   decke(h);
   boegen(h);
   kram(h);
-  dach(h, z);
 }
 
 // ---------------------------------------------------------------- Boden
@@ -88,7 +87,7 @@ function wand(h: Haus, s: -1 | 1): void {
     // Ein Riss im Putz.
     k.zug(seitig(s, [[2.95, oben(2.95)], [3.05, 1.7], [2.85, 1.35], [3.1, 1.0]]), '#8d8478', 2.4, 0.006);
   }));
-  // Was dazwischen liegt: für das Alien die Schnittfläche, und wenn die Wand der Kamera im Weg ist, eine Böschung von der Rampe zur Wiese. Sie ist in keinem der Kästen aus freiblick.ts.
+  // Was dazwischen liegt: für das Alien die Schnittfläche, und wenn die Wand der Kamera im Weg ist, eine Böschung von der Rampe zum Boden daneben. Sie ist in keinem der Kästen aus freiblick.ts.
   const innen = s < 0 ? V.z0 : V.z1, aussen = innen + s * D, flaeche = (y0: (x: number) => number, y1: (x: number) => number): void => {
     const [a, b] = [D, LANG - D], quer = s < 0 ? [aussen, innen] : [innen, aussen], hoehe = s < 0 ? [y1, y0] : [y0, y1];
     // Zwei Dreiecke, denn innen fällt sie, und außen vielleicht nicht.
@@ -99,12 +98,13 @@ function wand(h: Haus, s: -1 | 1): void {
   k.an(fest, () => flaeche((x) => boden(x) + SOCKELFUELLUNG, () => -0.05));
 }
 
-/** Von außen dieselbe Pappe wie die Häuser links und rechts, bis unter das kleine Dach. */
+/** Die Rückseiten zum Heizraum (heizraum.ts), ein Stück über die Decke hinaus. Ein eigenes Dach braucht der Gang nicht: Über allem liegt das Blech vom Heizraum. */
+const RUECKWAND = 5.3;
 function aussenwand({ garten: { k, fest, wand: hohe } }: Haus, s: -1 | 1): void {
   const pappe: Anstrich = { farbe: '#e2c79a', muster: 'pappe', gross: 3 }, z = s < 0 ? V.z0 - D : V.z1 + D, hier = s < 0 ? lage(V.x0, 0, z, Math.PI) : lage(V.x0, 0, z);
   const p = (l: readonly P2[]): P2[] => (s < 0 ? l.map(([x, y]): P2 => [-x, y]).reverse() : [...l]);
   k.an(fest, () => k.bei(hier, () => k.blatt(p([[D, -0.05], [LANG - D, -0.05], [LANG - D, WIESE], [D, SCHNITT]]), pappe)));
-  k.an(hohe, () => k.bei(hier, () => { k.blatt(p([[D, SCHNITT], [LANG - D, WIESE], [LANG - D, DACH.wand], [D, DACH.wand]]), pappe); k.zug(p([[D, 2.6], [LANG - D, 2.6]]), FARBE.tinte, 1, 0.01); }));
+  k.an(hohe, () => k.bei(hier, () => { k.blatt(p([[D, SCHNITT], [LANG - D, WIESE], [LANG - D, RUECKWAND], [D, RUECKWAND]]), pappe); k.zug(p([[D, 2.6], [LANG - D, 2.6]]), FARBE.tinte, 1, 0.01); }));
 }
 
 /** Die Bretter der Decke, eines neben dem anderen über den Bogen. `teil`: ein Stück davon, längs gemessen, ein wenig davor. */
@@ -178,24 +178,5 @@ function kram({ badezimmer: { k, wand: hohe } }: Haus): void {
         k.blatt([[-0.08, -0.25], [0, -0.42], [0.08, -0.25]], { farbe: '#f0c04c', linie: 1 });
       });
     }));
-  });
-}
-
-// ---------------------------------------------------------------- Das kleine Dach
-
-/** Sein First läuft von Haus zu Haus, zu beiden Seiten fällt es ein Stück über die Wand hinaus. */
-const DACH = { wand: 5.3, traufe: 5.16, first: 6.5, ueber: 0.42 } as const;
-function dach({ garten: { k, wand: hohe } }: Haus, z: Zufall): void {
-  const [x0, x1] = [V.x0 + D + 0.03, V.x1 - D - 0.03], weit = BREIT / 2 + D + DACH.ueber, hang = Math.hypot(weit, DACH.first - DACH.traufe), reihen = 4, je = 5, b = (x1 - x0) / je, l = hang / reihen;
-  k.an(hohe, () => {
-    for (const s of [-1, 1] as const) {
-      const rand = MITTE + s * weit, { wo } = s > 0 ? ebene([x0, DACH.traufe, rand], [x1, DACH.traufe, rand], [x0, DACH.first, MITTE]) : ebene([x1, DACH.traufe, rand], [x0, DACH.traufe, rand], [x1, DACH.first, MITTE]);
-      k.bei(wo, () => {
-        k.blatt([[0, 0], [x1 - x0, 0], [x1 - x0, hang], [0, hang]], { farbe: '#cfa878', muster: 'dielen', linie: 1 }, [], 0, true);
-        // Unten steht jeder Ziegel auf dem darunter, oben liegt er auf den Latten.
-        for (let i = 0; i < reihen; i++) for (let j = 0; j < je; j++) k.bei(lage((j + 0.5) * b, i * l - 0.08, 0.1, 0, -0.07), () => { const g = b / 2; k.blatt([[-g, 0.1], [-g * 0.5, 0.02], [0, 0], [g * 0.5, 0.02], [g, 0.1], [g, l + 0.1], [-g, l + 0.1]], { farbe: ZIEGEL[Math.floor(z() * ZIEGEL.length)]!, muster: 'stift', linie: 1.1 }); });
-      });
-    }
-    k.schlauch([[x0, DACH.first + 0.08, MITTE], [x1, DACH.first + 0.08, MITTE]], 0.13, 6, { farbe: '#b3523f', muster: 'stift', linie: 1.2 });
   });
 }

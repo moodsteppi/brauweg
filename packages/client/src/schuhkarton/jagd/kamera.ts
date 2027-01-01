@@ -4,7 +4,7 @@
  * Mensch: schräg von hinten und frei drehbar, sie schwenkt beim Laufen sanft nach. Vor Möbeln und Wänden hält sie an und rückt dafür näher an die
  * Figur (kameraarm.ts), aber nicht bis in den Nacken: Was dann noch zwischen ihr und der Figur steht, nimmt `freiblick.ts` weg.
  * Kommt das Alien nahe, zieht es den Blick sacht zu sich hin; wer selbst dreht, hat Vorrang, und solange sein Finger liegt, ganz allein.
- * Wer im Schuhkarton auf einer der Sachen steht, dem zeigt sie von selbst die nächste, auf die er springen muss.
+ * Wer im Schuhkarton auf einer der Sachen steht, dem zeigt sie von selbst die nächste, auf die er springen muss. Ebenso den Riesenbaum hinauf (baumblick.ts).
  * Nach Tropfstadt läuft sie durch die fehlende Fliese mit hinein und bleibt dort unter dem Becken, dicht hinter der Figur (stadtblick.ts).
  * Im Gang durch eine dicke Hecke fährt sie bis dicht hinter den Kopf, unter das Laub: So eng ist es dort. In Gras und Busch rückt sie nur ein wenig heran.
  * Im Wildgarten steht sie je nach Ort weiter weg, flacher oder steiler (wildkamera.ts); im hohlen Baum schaut sie hinunter wie im Kleiderschrank.
@@ -241,7 +241,7 @@ export class Menschkamera {
   private fahrt = 0;
   /** Die Sache im Schuhkarton, zu der es als Nächstes geht, und in welcher Richtung sie liegt. */
   private ziel: { ort: Blickziel; gier: number } | null = null;
-  /** So stand der Blick vor der Rutsche. Unten geht er dorthin zurück, sonst schaute man danach dauernd steil hinab. */
+  /** So stand der Blick vor der Rutsche oder vor dem ersten Baumpilz. Danach geht er dorthin zurück, sonst schaute man dauernd steil hinab. */
   private davor: number | null = null;
 
   /** Dreht zum nächsten Sprung. Steht man auf einer neuen Sache, gilt, was man auf der letzten gewischt hat, nicht mehr. */
@@ -252,7 +252,7 @@ export class Menschkamera {
       if (this.davor !== null) { this.gewischt = naehere(this.gewischt, this.davor, SPRUNG.straff, dt); if (Math.abs(this.gewischt - this.davor) < 0.005) this.davor = null; }
     } else if (sprung !== 'flug') {
       const weit = Math.hypot(sprung.x - f.x, sprung.z - f.z);
-      if (sprung !== this.ziel?.ort && !this.gehalten) { this.ruhe = LANGE; if (sprung.steiler !== undefined) this.davor = this.gewischt; }
+      if (sprung !== this.ziel?.ort && !this.gehalten) { this.ruhe = LANGE; if (sprung.steiler !== undefined) this.davor ??= this.gewischt; }
       this.ziel = { ort: sprung, gier: sprung.bahn ? rutschgier(f) : weit > SPRUNG.nah ? Math.atan2(sprung.x - f.x, sprung.z - f.z) : this.ziel?.gier ?? this.gier };
     }
     if (!this.ziel) return false;
@@ -262,7 +262,7 @@ export class Menschkamera {
     return true;
   }
 
-  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel` und `rutschziel`. `irrt`: Sie ist im Kleiderschrank oder unter dem Bett oder in der Höhle. */
+  /** `seiten`: Breite durch Höhe des Bilds. `unten`: Die Figur ist im Tunnel. `fang`: das Alien in der Nähe. `sprung`: siehe `sprungziel`, `rutschziel` und `baumziel`. `irrt`: Sie ist im Kleiderschrank oder unter dem Bett oder in der Höhle. */
   bild(dt: number, f: Figurenlage, seiten = 2, unten = false, fang: Blickfang | null = null, sprung: Blickziel | 'flug' | null = null, irrt = false): Kameralage & { figurZeigen: boolean } {
     this.ruhe = this.gehalten ? 0 : this.ruhe + dt;
     // Im hohlen Baum schaut sie von oben hinein, wie im Schrank.

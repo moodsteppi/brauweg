@@ -22,6 +22,15 @@ export function aufLinie(linie: readonly Stelle[], [x, y]: Stelle, weit: number)
   }
   return { daneben, entlang };
 }
+/** Wo man auf der Linie ist, wenn so viel davon geschnitten ist. */
+export function stelleBei(linie: readonly Stelle[], weit: number): Stelle {
+  for (let i = 1; i < linie.length; i++) {
+    const [ax, ay] = linie[i - 1]!, [bx, by] = linie[i]!, lang = Math.hypot(bx - ax, by - ay);
+    if (weit <= lang) return [ax + ((bx - ax) * weit) / lang, ay + ((by - ay) * weit) / lang];
+    weit -= lang;
+  }
+  return [...linie.at(-1)!];
+}
 /** So voll ist die Hast zu dieser Zeit. */
 export const hastBei = (a: SchnittAufgabe, zeit: number): number => Math.max(0, a.hast - Math.max(0, zeit - a.hastUm) * Z.tempo);
 const geschafft = (a: SchnittAufgabe): boolean => a.weit >= laenge(a.linie) - Z.ziel;
@@ -42,13 +51,14 @@ export const schnitt: Knackspiel<SchnittAufgabe, Extract<KnackZug, { spiel: 'sch
     const vorher = a.weit;
     for (let i = 0; i + 1 < punkte.length; i += 2) {
       const nach: Stelle = [punkte[i]!, punkte[i + 1]!], von = a.spitze, weg = abstand(von, nach);
-      // Ein Nachzügler von vor dem letzten Fehler: Da steht der Schneider längst wieder am Anfang.
+      // Ein Nachzügler von vor dem letzten Fehler: Da steht der Schneider längst wieder auf der Linie.
       if (weg > Z.sprung) return 'nichts';
       a.hast += weg;
       const schritte = Math.max(1, Math.ceil(weg / Z.schritt));
       for (let j = 1; j <= schritte; j++) {
         const hier: Stelle = [von[0] + ((nach[0] - von[0]) * j) / schritte, von[1] + ((nach[1] - von[1]) * j) / schritte], { daneben, entlang } = aufLinie(a.linie, hier, a.weit);
-        if (daneben > Z.daneben || a.hast > Z.hast) { Object.assign(a, { spitze: [...a.linie[0]!], weit: 0, hast: 0 }); return 'falsch'; }
+        // Geschnitten bleibt geschnitten: Er setzt dort wieder an, wo er abgerutscht ist.
+        if (daneben > Z.daneben || a.hast > Z.hast) { Object.assign(a, { spitze: stelleBei(a.linie, a.weit), hast: 0 }); return 'falsch'; }
         a.spitze = hier;
         a.weit = Math.max(a.weit, entlang);
         if (geschafft(a)) return 'gut';

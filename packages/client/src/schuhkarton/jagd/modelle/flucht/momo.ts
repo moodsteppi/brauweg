@@ -1,5 +1,5 @@
 /**
- * Der Fluchtfilm auf der Kreatur: Sie springt mit ihm aus der Öffnung, spannt die Flügel auf und gleitet über Vorgarten und Straße in den Abend, dreht vor dem Mond ein Looping und landet am
+ * Der Fluchtfilm auf der Kreatur: Sie springt mit ihm aus der Öffnung oder durch das Gartentor, spannt die Flügel auf und gleitet über Vorgarten und Straße in den Abend, dreht vor dem Mond ein Looping und landet am
  * Waldrand, wo er sie drückt. Nur der Anfang richtet sich nach dem Ausgang, ab der Straße ist es für alle derselbe Film. Womit er gebaut ist, steht in drehbuch.ts.
  */
 import { AUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -12,6 +12,7 @@ import { aufWeg, richtung, type Stelle, type Wegpunkt } from '../../filmweg';
 import { bildhoehe } from '../../ebene';
 import type { Pose } from '../kreatur';
 import { LICHTUNGEN } from '../umgebung';
+import { vomTor } from './tor';
 import { amBoden, film, HUEFTE, mitfahrt, RUND, satz, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './drehbuch';
 
 // ---------------------------------------------------------------- Wo es losgeht
@@ -20,6 +21,7 @@ import { amBoden, film, HUEFTE, mitfahrt, RUND, satz, stelle, stufe, type Flucht
 interface Anfang { ort: Punkt3; hin: Punkt; hoch: boolean; kamera: { vor: number; seit: number; hoch: number }; /** So weit zieht sie zur Seite: am nächsten Baum vorbei. */ zieht: number; /** Durch ein Loch nimmt sie ein paar Krümel in diesen Farben mit. */ kruemel?: readonly string[]; /** Hier ist nichts, worauf sie stehen könnte: Sie kommt schon im Flug heraus. */ frei?: true }
 const vonNr = (art: string): Punkt3 => AUSGAENGE.find((d) => d.art === art)!.a;
 const NORD: Punkt = { x: 0, z: -1 }, OST: Punkt = { x: 1, z: 0 };
+const amTor = (nr: number): Anfang => { const { hin, ort } = vomTor(nr); return { ort: ort(0.9, 0), hin, hoch: false, kamera: { vor: 6.6, seit: -1.9, hoch: 1.4 }, zieht: -0.4 }; };
 /** Hinaus geht es nur, wo schon offen ist (RITTAUSGAENGE in ritt.ts): Sie kommt einfach heraus, aufgestemmt wird nichts. */
 const ANFAENGE = {
   // Vor dem Fenster läuft ein Rohr am Haus entlang; von dort springt sie, dahinter sähe man nur die halbe Kreatur.
@@ -28,15 +30,14 @@ const ANFAENGE = {
   // Ein Stück vor der Wand: Im Loch selbst steckte sie zwischen den Ziegeln.
   mauerloch: { kruemel: ['#a5563f', '#c98a6c', '#cfc6b4'], ort: { x: vonNr('mauerloch').x, y: 0, z: UMRISS.z0 - 0.9 }, hin: NORD, hoch: false, kamera: { vor: 7.4, seit: 2.2, hoch: 1.5 }, zieht: 0.8 },
   oberlicht: { ort: { x: vonNr('oberlicht').x, y: 4.3, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: true, kamera: { vor: 6.8, seit: -1, hoch: 0.6 }, zieht: -0.2 },
-  // Wer anderswo herauskommt, springt mit ihr im Vorgarten los; hier steht nichts im Bild.
-  irgendwo: { ort: { x: vonNr('klappe').x - 0.4, y: 0, z: UMRISS.z0 - 1.5 }, hin: NORD, hoch: false, kamera: { vor: 5.9, seit: -2.2, hoch: 1.5 }, zieht: -0.8 },
+  // Wer anderswo herauskommt, reitet durch den Garten und durch eines seiner Tore.
+  tor0: amTor(0), tor1: amTor(1), tor2: amTor(2),
 } satisfies Record<string, Anfang>;
 type Ausgangsart = keyof typeof ANFAENGE;
 const ARTEN = Object.keys(ANFAENGE) as Ausgangsart[];
 /** Bis hierher zählen die Durchgänge, danach die Filme auf der Kreatur. */
 const AB = 500;
-export const momoweg = (art: string | undefined): number => AB + Math.max(0, ARTEN.includes(art as Ausgangsart) ? ARTEN.indexOf(art as Ausgangsart) : ARTEN.indexOf('irgendwo'));
-export const istMomoweg = (weg: number | null): boolean => weg !== null && weg >= AB;
+export const momoweg = (art: string | undefined): number => AB + Math.max(0, ARTEN.includes(art as Ausgangsart) ? ARTEN.indexOf(art as Ausgangsart) : ARTEN.indexOf('tor1'));
 
 /** Von `ort` aus: `vor` nach draußen, `seit` nach links, wenn man hinausschaut. */
 const ab = ({ ort, hin }: Anfang, vor: number, seit: number, hoch: number): Stelle => [ort.x + hin.x * vor + hin.z * seit, ort.y + hoch, ort.z + hin.z * vor - hin.x * seit];

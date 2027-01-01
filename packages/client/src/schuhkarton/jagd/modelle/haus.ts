@@ -19,6 +19,7 @@ import { baueBad } from './badezimmer';
 import { Fensterplatz } from './fensterplatz';
 import { Farbeimermodell } from './farbeimer';
 import { Fliegerecke } from './fliegerecke';
+import { filmschneise } from './flucht/schneise';
 import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueBiosphaere } from './biosphaere';
 import { baueGarage, Garagenleben } from './garage';
@@ -46,6 +47,7 @@ import type { Spiegelglas } from './spiegel';
 import { baueTischglas } from './tischglas';
 import { zimmerspuren } from './wandspuren';
 import { Umgebung } from './umgebung';
+import { baueHeizraum } from './heizraum';
 import { baueVerbindung } from './verbindung';
 import { baueWildgarten, type Wildgartenmodell } from './wildgarten';
 import { baueZimmer, LOCHSTAUCHUNG } from './zimmer';
@@ -144,6 +146,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueGarage(h, wuerfel(61), ecken);
   baueBad(h, wuerfel(83), ecken);
   baueVerbindung(h, wuerfel(97));
+  baueHeizraum(h, ecken);
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
@@ -176,7 +179,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     return f;
   });
   // Was hinter dem Zaun liegt, sieht nur, wer auch den Garten sieht.
-  const welt = new Bastler(), umgebung = new Umgebung(welt, fein, sanft), weltblick = new Blickwechsel();
+  const welt = new Bastler(), umgebung = new Umgebung(welt, fein, sanft, filmschneise()), weltblick = new Blickwechsel();
   let weltda = true, warAuf = false;
   const weltteil = new Sichtgruppe((kamera) => {
     umgebung.schaue(kamera);

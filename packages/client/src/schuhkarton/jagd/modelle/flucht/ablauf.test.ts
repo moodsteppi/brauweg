@@ -1,7 +1,7 @@
 /** Die Fluchtfilme, nachgerechnet: Jeder Ausgang hat einen, man sieht den Entkommenen in jeder Einstellung, hochkant wie quer, und nichts steckt im Boden oder in der Wand. */
 import { AUSGAENGE, DINGE, DINGMASS, FEST, FLIEGERWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { HINDERNISSE, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARTENTORE, HINDERNISSE, KRONE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { RITTAUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { Euler, Quaternion, Vector3 } from 'three';
@@ -12,12 +12,15 @@ import { ABSPANN } from '../../abspann';
 import { richtungAus, type Kameralage } from '../../kamera';
 import { filmende, filmlage, FLUCHTFILM } from '../../sabotagefilm';
 import { bodenhoehe } from '../umgebung';
-import { amLagerfeuer, FLUCHTEN, fluchtmarken, type Fluchtbild } from './ablauf';
+import { amLagerfeuer, FLUCHTEN, fluchtmarken, fluchtweg, type Fluchtbild } from './ablauf';
 import { MOMOWEGE, momoweg } from './momo';
+import { TORZEIT } from './tor';
 import { STUDIO } from './wild';
 
+/** Wer entkommt, geht durch eines der Gartentore. Dort fängt sein Film an, deshalb hat jeder Ausgang je Tor einen; nur aus dem Wildgarten geht es an einer Stelle hinaus. */
+const WILD = ['eichhorn', 'maeher', 'papierboot'];
 /** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
-const WEGE = [...AUSGAENGE, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }, ...MOMOWEGE];
+const WEGE = [...AUSGAENGE.flatMap((d) => (WILD.includes(d.art) ? [d] : GARTENTORE.map((t) => ({ ...d, art: `${d.art}, Tor ${t.nr}`, nr: fluchtweg(d.nr, t.nr) })))), AUSGAENGE.find((d) => d.art === 'klappe')!, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }, ...MOMOWEGE];
 const QUER = 844 / 390, HOCHKANT = 390 / 844, TAKT = 1 / 30;
 /** Oben und unten liegt der schwarze Balken (schuhkarton.css, .sk-film): Dahinter sieht man nichts. */
 const FREI = 1 - 2 * 0.09;
@@ -33,12 +36,11 @@ function imBild(l: Kameralage, seiten: number, p: Punkt3): { x: number; y: numbe
 function held(nr: number, b: Fluchtbild): Punkt3 {
   const f = b.figur, imHaus = f && f.x > UMRISS.x0 && f.x < UMRISS.x1 && f.z > UMRISS.z0 && f.z < UMRISS.z1, { a, b: raus } = WEGE.find((d) => d.nr === nr)!;
   if (f && imHaus) return { x: (a.x + raus.x) / 2, y: f.y + 0.6, z: (a.z + raus.z) / 2 };
-  const da = f && f.y > -0.9 ? f : b.teile.huegel0 ?? b.teile.laub ?? b.teile.gully!;
+  const da = f && f.y > -0.9 ? f : b.teile.huegel0 ?? b.teile.laub ?? b.teile.gully ?? b.teile.schaufel!;
   return { x: da.x, y: da.y + (da === f ? 0.6 : 0.3), z: da.z };
 }
-const TOILETTE = AUSGAENGE.find((d) => d.art === 'toilette')!.nr;
-/** Nur in einem Loch darf er tiefer stehen als der Boden. */
-const imLoch = (b: Fluchtbild, p: Punkt3): boolean => (['gully', 'huegel0', 'laub'] as const).some((r) => { const l = b.teile[r]; return l !== undefined && Math.hypot(l.x - p.x, l.z - p.z) < 1; });
+/** Nur in einem Loch darf er tiefer stehen als der Boden; am Tor steckt dort schon die Schaufel. */
+const imLoch = (b: Fluchtbild, p: Punkt3): boolean => (['gully', 'huegel0', 'laub', 'schaufel'] as const).some((r) => { const l = b.teile[r]; return l !== undefined && Math.hypot(l.x - p.x, l.z - p.z) < 1; });
 /** Steckt dieser Punkt im Haus oder in etwas aus dem Garten? Auch die Sträucher zählen, in denen man sich versteckt: In einem davon stand einmal eine Kamera. */
 function steckt({ x, y, z }: Punkt3, rand = 0.2): string | null {
   for (const f of FEST) if (Math.abs(x - f.x) < f.b / 2 + rand && Math.abs(z - f.z) < f.t / 2 + rand && y < f.y + rand && y > f.y - (f.dicke ?? f.y) - rand) return f.id;
@@ -94,8 +96,6 @@ describe.each(WEGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_
       const p = f.bild(t).figur;
       if (!p || p.y < -0.05 || (p.x > UMRISS.x0 - 1 && p.x < UMRISS.x1 + 1 && p.z > UMRISS.z0 - 1 && p.z < UMRISS.z1 + 1)) continue;
       const { ort } = filmlage(FLUCHTFILM + nr, t, QUER), kopf = { x: p.x, y: p.y + 0.8, z: p.z };
-      // Aus dem Rohr vom Klo kommt er ja gerade heraus.
-      if (steckt(kopf, 0) === 'auslass' && f === FLUCHTEN[TOILETTE]) continue;
       expect(steckt(kopf, 0), `Figur bei ${t.toFixed(2)}`).toBeNull();
       for (let u = 0.05; u < 0.95; u += 0.05) expect(steckt({ x: ort.x + (kopf.x - ort.x) * u, y: ort.y + (kopf.y - ort.y) * u, z: ort.z + (kopf.z - ort.z) * u }, 0), `Blick bei ${t.toFixed(2)}`).toBeNull();
     }
@@ -136,8 +136,8 @@ describe.each(WEGE.map((d) => [d.art, d.nr] as const))('Die Flucht durch %s', (_
 });
 
 it.each([['mauerloch', 'maus'], ['fenster', 'gans0'], ['abfluss', 'boot'], ['flieger', 'flieger']] as const)('durch %s: wer auf oder in etwas sitzt, geht jede Bewegung mit (%s)', (art, was) => {
-  const nr = WEGE.find((d) => d.art === art)!.nr, f = FLUCHTEN[nr]!, abstand: number[] = [];
-  for (let t = 1.2; t < 4.5; t += TAKT) {
+  const d = [...AUSGAENGE, { ...FLIEGERWEG }].find((w) => w.art === art)!, nr = fluchtweg(d.nr, 1), f = FLUCHTEN[nr]!, abstand: number[] = [];
+  for (let t = TORZEIT + 0.1; t < 4.5; t += TAKT) {
     const { figur, teile } = f.bild(t), m = teile[was]!, p = figur!, k = 0.55;
     // Die Figur dreht sich um die Hüfte (figuren.ts), das Tier um seinen Ort: Gemessen wird von dem einen zum anderen.
     const fuss = new Vector3(0, -k, 0).applyEuler(new Euler(p.neigt ?? 0, p.gier, 0, 'YXZ')).add(new Vector3(p.x, p.y + k, p.z));
@@ -166,7 +166,7 @@ it('auf der Kreatur richtet sich der Anfang nach dem Ausgang, und das Ende ist f
   expect(new Set(arten.map(momoweg)).size).toBe(arten.length);
   // Wo man auf ihr hinauskommt, gibt es in jedem Fall einen Film.
   for (const { art } of RITTAUSGAENGE) expect(FLUCHTEN[momoweg(art)]).toBeDefined();
-  for (const art of ['toilette', 'luke', 'klappe', undefined]) expect(momoweg(art)).toBe(momoweg('abfluss'));
+  for (const art of ['toilette', 'luke', 'klappe', undefined]) expect(momoweg(art)).toBe(momoweg('tor1'));
   for (const art of arten) for (const t of [2.5, 4.3, 7.8]) expect(ort(art, t)).toEqual(ort(undefined, t));
 });
 
@@ -184,8 +184,8 @@ it.each(['eichhorn', 'maeher', 'papierboot'] as const)('durch %s: wer aufgesesse
 });
 
 it('am Kleiderbügel bleiben die Hände an der Stange, wie weit es auch schwingt', () => {
-  const nr = AUSGAENGE.find((d) => d.art === 'oberlicht')!.nr;
-  for (let t = 0.8; t < 4.4; t += TAKT) {
+  const nr = fluchtweg(AUSGAENGE.find((d) => d.art === 'oberlicht')!.nr, 1);
+  for (let t = TORZEIT + 0.1; t < 4.4; t += TAKT) {
     const { figur: p, teile } = FLUCHTEN[nr]!.bild(t), b = teile.buegel!, k = 0.55;
     const griff = new Vector3(0, GRIFFHOEHE - k, 0).applyEuler(new Euler(p!.neigt ?? 0, p!.gier, 0, 'YXZ')).add(new Vector3(p!.x, p!.y + k, p!.z));
     const stange = new Vector3(0, -0.6, 0).applyEuler(new Euler(b.neigt ?? 0, b.gier ?? 0, 0, 'YXZ')).add(new Vector3(b.x, b.y, b.z));
