@@ -387,7 +387,7 @@ describe('Bot: kaufen', () => {
    * voller Deckung, denn die hat ein Heer ganz ohne Fernkaempfer.)
    *
    * Wer die Hochzahl auf 1 zuruecknimmt, bekommt hier Platz 0 statt Platz 1
-   * (nachgestellt am 02.01.2027).
+   * (nachgestellt am 01.01.2027).
    *
    * BIS DAHIN STANDEN HIER SCHILDKNAPPE UND IRRLICHT, und die Probe pruefte
    * die Hochzahl nicht mehr: Der Schildknappe liegt am heutigen Stand auch als
