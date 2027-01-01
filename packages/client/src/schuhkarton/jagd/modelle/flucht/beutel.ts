@@ -66,7 +66,7 @@ function beutelort(t: number): Punkt3 {
   if (t < Z.wiese) { const u = klemme((t - Z.reisst) / (FAELLT - Z.reisst)), nach = Math.max(0, t - FAELLT); return { x: MUENDUNG.x + 0.5 * u + nach * 3, y: mische(HAENGT, BEUTEL.r, u * u) + nach * 4, z: MUENDUNG.z + 0.5 * u }; }
   const p = aufWeg(rollt(t), t), nass = stufe(Z.platsch - 0.05, Z.platsch + 0.25, t), treibt = Math.sin((t - Z.platsch) * 5) * 0.1 * nass * Math.exp(-(t - Z.platsch) * 0.8);
   // Im Bach taucht er zur Hälfte ein. Was unter dem Wasser ist, liegt auch unter der Wiese und ist darum nicht zu sehen.
-  return amBoden({ ...p, y: BEUTEL.r * platt(t) * (1 - 0.38 * nass) + huepfer(t) + treibt });
+  return amBoden({ ...p, y: BEUTEL.r * platt(t) * (1 - 0.35 * nass) + huepfer(t) + treibt });
 }
 /** So weit hat er sich gedreht: Auf dem Boden rollt er, ohne zu rutschen, und in der Luft dreht er sich weiter. */
 const rollwinkel = (t: number): number => (4 - aufWeg(rollt(t), t).z) / BEUTEL.r;
