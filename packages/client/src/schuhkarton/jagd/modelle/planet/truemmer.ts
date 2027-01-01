@@ -13,10 +13,10 @@ import { erden, groesse, halberAbstand, PHASE } from './verlauf';
 
 export { ringweite } from './truemmer-shader';
 
-/** So viele je Güte. `platten` zerbrechen in je `je`² Stücke, die zu den Körpern zählen; `schritte`: in so vielen wird eine Wurfbahn gerechnet. */
+/** So viele je Güte. `platten` zerbrechen in je höchstens `je` Schollen, die zu den Körpern zählen; `schritte`: in so vielen wird eine Wurfbahn gerechnet. */
 export const ANZAHL = {
-  hoch: { koerper: 6000, platten: 15, je: 6, staub: 40000, dampf: 240, kranz: 6000, schritte: 20 },
-  niedrig: { koerper: 900, platten: 7, je: 4, staub: 8000, dampf: 60, kranz: 1400, schritte: 12 },
+  hoch: { koerper: 6000, platten: 30, je: 26, staub: 40000, dampf: 240, kranz: 6000, schritte: 20 },
+  niedrig: { koerper: 900, platten: 12, je: 8, staub: 8000, dampf: 60, kranz: 1400, schritte: 12 },
 } as const;
 
 /** Fester Zufall: immer dieselben Trümmer. */
@@ -43,31 +43,51 @@ function splitter(r: () => number): { ecken: P[]; flaechen: number[] } {
   if (art < 0.68) return { ecken: fertig([0, 1, 2].map((i): P => { const w = (i / 3) * Math.PI * 2 + r() * 0.9; return [s(Math.cos(w)), (r() - 0.5) * 0.5, s(Math.sin(w))]; }).concat([[(r() - 0.5) * 0.5, s(0.8), (r() - 0.5) * 0.5], [(r() - 0.5) * 0.5, s(-0.7), (r() - 0.5) * 0.5]])), flaechen: DOPPEL };
   return { ecken: fertig(([[-0.6, -0.5, -0.6], [0.6, -0.5, -0.6], [0.6, -0.5, 0.6], [-0.6, -0.5, 0.6], [-0.6, 0.5, -0.6], [0.6, 0.5, -0.6], [0.6, 0.5, 0.6], [-0.6, 0.5, 0.6]] as const).map(([x, y, z]): P => [s(x), s(y), s(z)])), flaechen: KLOTZ };
 }
+type P2 = readonly [number, number];
+interface Scholle { ecken: P[]; flaechen: number[]; kruste: number[]; platz: P }
+/** Schneidet von einem Umriss alles ab, was näher an `b` als an `a` liegt. */
+function zuschnitt(umriss: readonly P2[], a: P2, b: P2): P2[] {
+  const nx = b[0] - a[0], ny = b[1] - a[1], c = (b[0] ** 2 + b[1] ** 2 - a[0] ** 2 - a[1] ** 2) / 2, seite = (p: P2): number => p[0] * nx + p[1] * ny - c;
+  return umriss.flatMap((p, i): P2[] => { const q = umriss[(i + 1) % umriss.length]!, s = seite(p), t = seite(q), k = s / (s - t), da: P2[] = s <= 0 ? [p] : []; return s <= 0 !== t <= 0 ? [...da, [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]] : da; });
+}
 /**
- * Eine Krustenplatte aus `n` × `n` Schollen, die lückenlos aneinanderpassen: Nachbarn teilen sich ihre Ecken, der Rand ist ausgebrochen. Sie ist leicht gewölbt wie die Kugel, von der sie kommt, und rund zwei
- * Längen breit. `platz` ist die Mitte jeder Scholle, ihre Ecken zählen von dort.
+ * Ein Brocken Kruste, gebrochen wie eine Scheibe: zufällige Keime, jeder bekommt, was ihm am nächsten liegt. Der Umriss ist unregelmäßig, und mit `zackig` bekommt jede Kante noch einen Knick. Nachbarn teilen sich
+ * ihre Kanten, also passen sie vor dem Bruch lückenlos. Nach unten laufen sie schief zu wie Fels, nicht wie Kacheln. `platz` ist die Mitte jeder Scholle, ihre Ecken zählen von dort.
+ *
+ * `kruste`: 2 in der Mitte der alten Erdoberfläche, 1 an ihrem Rand, 0,6 oben am Bruch, 0 unten.
  */
-function platte(r: () => number, n: number): { ecken: P[]; platz: P }[] {
-  const dick = 0.15 + 0.1 * r(), teilt = (): number[] => { const l = [0]; for (let i = 0; i < n; i++) l.push(l[i]! + 0.45 + r() * r() * 2); return l.map((x) => x / l[n]!); }, quer = teilt(), laengs = teilt(), punkt = Array.from({ length: (n + 1) ** 2 }, (_, i) => { const x = i % (n + 1), y = Math.floor(i / (n + 1)), rand = x === 0 || y === 0 || x === n || y === n, a = (quer[x]! + ((r() - 0.5) * 0.5) / n) * 2 - 1, b = (laengs[y]! + ((r() - 0.5) * 0.5) / n) * 2 - 1, k = rand ? 0.72 + 0.34 * r() : 1, e = Math.max(1, Math.hypot(a, b) / 1.12); return { x: (a * k) / e, z: (b * k) / e, oben: dick * (0.7 + 0.5 * r()), unten: -dick * (0.4 + 1.3 * r()) }; });
-  const stuecke: { ecken: P[]; platz: P }[] = [];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const i = y * (n + 1) + x, vier = [punkt[i]!, punkt[i + 1]!, punkt[i + n + 2]!, punkt[i + n + 1]!], woelbt = (p: { x: number; z: number }): number => -0.22 * (p.x * p.x + p.z * p.z);
-    const mitte: P = [vier.reduce((s, p) => s + p.x, 0) / 4, vier.reduce((s, p) => s + woelbt(p), 0) / 4, vier.reduce((s, p) => s + p.z, 0) / 4];
-    stuecke.push({ platz: mitte, ecken: [...vier.map((p): P => [p.x - mitte[0], woelbt(p) + p.unten - mitte[1], p.z - mitte[2]]), ...vier.map((p): P => [p.x - mitte[0], woelbt(p) + p.oben - mitte[1], p.z - mitte[2]])] });
-  }
-  return stuecke;
+function gebrochen(r: () => number, zahl: number, zackig: boolean): Scholle[] {
+  const lang = 0.62 + 0.38 * r(), versatz = r() * 9, rand = Array.from({ length: 11 }, (_, i): P2 => { const w = ((i + 0.6 * r()) / 11) * 2 * Math.PI, weit = 0.62 + 0.42 * r(); return [Math.cos(w) * weit, Math.sin(w) * weit * lang]; });
+  const keime: P2[] = [];
+  while (keime.length < zahl) { const w = r() * 2 * Math.PI, weit = Math.sqrt(r()) * 0.85; keime.push([Math.cos(w) * weit, Math.sin(w) * weit * lang]); }
+  // Was zwei Schollen gemeinsam haben, hängt nur am Ort: So rechnen beide dasselbe aus.
+  const fest = (x: number, y: number, was: number): number => { const s = Math.sin(Math.round(x * 4096) * 0.0127 + Math.round(y * 4096) * 0.0311 + was + versatz) * 43758.5453; return s - Math.floor(s); };
+  const oben = (x: number, y: number): number => -0.2 * (x * x + y * y) + 0.07 * fest(x, y, 1);
+  return keime.flatMap((k): Scholle[] => {
+    let u: P2[] = rand; for (const a of keime) if (a !== k) u = zuschnitt(u, k, a);
+    // Winzige Kanten wären nur Dreiecke, die keiner sieht.
+    u = u.filter((p, i) => Math.hypot(p[0] - u[(i + 1) % u.length]![0], p[1] - u[(i + 1) % u.length]![1]) > 0.02);
+    if (u.length < 3) return [];
+    if (zackig) u = u.flatMap((p, i): P2[] => { const q = u[(i + 1) % u.length]!, x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.12) return [p]; const vor = p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]) ? 1 : -1, knick = (fest(x, y, 3) - 0.5) * 0.5 * vor; return [p, [x - (q[1] - p[1]) * knick, y + (q[0] - p[0]) * knick]]; });
+    const n = u.length, mx = u.reduce((s, p) => s + p[0], 0) / n, my = u.reduce((s, p) => s + p[1], 0) / n, hoch = oben(mx, my), gross = Math.sqrt(Math.abs(u.reduce((s, p, i) => { const q = u[(i + 1) % n]!; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2), tief = gross * (0.55 + 0.6 * r());
+    const ring = u.map(([x, y]): P => [x - mx, oben(x, y) - hoch, y - my]), unten = u.map(([x, y]): P => { const eng = 0.5 + 0.4 * r(); return [(x - mx) * eng, oben(x, y) - hoch - tief * (0.45 + 0.5 * r()), (y - my) * eng]; });
+    const ecken: P[] = [[0, 0.05 * gross, 0], ...ring, ...ring, ...unten, [(r() - 0.5) * 0.3 * gross, -tief * (1 + 0.3 * r()), (r() - 0.5) * 0.3 * gross]], flaechen: number[] = [], o = 1, s = 1 + n, t = 1 + 2 * n, z = 1 + 3 * n;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; flaechen.push(0, o + j, o + i, s + i, s + j, t + j, s + i, t + j, t + i, z, t + i, t + j); }
+    return [{ ecken, flaechen, kruste: [2, ...ring.map(() => 1), ...ring.map(() => 0.6), ...unten.map(() => 0), 0], platz: [mx, hoch, my] }];
+  });
 }
 function koerper(fein: boolean): BufferGeometry {
   const n = ANZAHL[fein ? 'hoch' : 'niedrig'], r = wuerfel(8128), k = new Koerperbau(), vier = (): number[] => [r(), r(), r(), r()];
+  let schollen = 0;
   for (let i = 0; i < n.platten; i++) {
-    // Die großen kommen mit den ersten beiden Stößen, langsam und gleichmäßig rundum, damit nie zwei ineinanderstecken. `aLos.x` unter 0,3 in der Nachkommastelle hieße: außerhalb der Strahlen.
-    const gross = 1.15 * (1 - i / n.platten) ** 1.5 + 0.36, los = [(i + 0.2 + 0.5 * r()) / n.platten, r(), 0.3 + 0.42 * r(), r()], mehr = [0.28 + 0.3 * r(), r(), 0.7 * r(), r()], bricht = 0.05 + 0.07 * r();
-    for (const s of platte(r, n.je)) k.stueck(s.ecken, KLOTZ, s.platz, los, mehr, [0, gross, bricht, i + r()], (e) => (e < 4 ? 0 : 1));
+    // Die großen kommen mit den ersten Stößen, langsam und gleichmäßig rundum, damit nie zwei ineinanderstecken, und sie brechen bald.
+    const gross = 0.72 * (1 - i / n.platten) ** 1.5 + 0.2, los = [(i * 0.618 + 0.04 * r()) % 1, r(), 0.3 + 0.42 * r(), r()], mehr = [0.5 * r(), r(), 0.7 * r(), r()], bricht = 0.01 + 0.026 * r();
+    for (const s of gebrochen(r, n.je, fein)) { schollen++; k.stueck(s.ecken, s.flaechen, s.platz, los, mehr, [0, gross, bricht, i * 3 + schollen * 0.37], (e) => s.kruste[e]!); }
   }
-  const frei = n.koerper - n.platten * n.je ** 2;
+  const frei = n.koerper - schollen;
   for (let i = 0; i < frei; i++) {
     const { ecken, flaechen } = splitter(r), w = r(), art = w < 0.6 ? 0 : w < 0.86 ? 1 : 2;
-    k.stueck(ecken, flaechen, [0, 0, 0], vier(), vier(), [art, bruchgroesse((i + r()) / frei, fein ? 0.022 : 0.034, art === 0 ? 0.42 : 0.2), 0, r()], r);
+    k.stueck(ecken, flaechen, [0, 0, 0], vier(), vier(), [art, bruchgroesse((i + r()) / frei, fein ? 0.022 : 0.034, art === 0 ? 0.15 : 0.11), 0, r()], r);
   }
   const g = new BufferGeometry(), setze = (name: string, werte: number[], je: number): void => { g.setAttribute(name, new BufferAttribute(new Float32Array(werte), je)); };
   setze('position', k.ort, 3); setze('aPlatz', k.platz, 3); setze('aLos', k.los, 4); setze('aMehr', k.mehr, 4); setze('aArt', k.art, 4); setze('aKruste', k.kruste, 1);

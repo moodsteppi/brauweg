@@ -136,8 +136,8 @@ const FARBE = /* glsl */ `
   /** Helles läuft weich in Weiß aus, wie im Bild der Scheiben. */
   vec3 auslaufen(vec3 c) { return mix(c, 1.0 - exp(-c * 1.6), smoothstep(0.7, 1.3, max(c.r, max(c.g, c.b)))); }
 `;
-/** Die Sonne steht beim Stoß rechts hinten, wie in den Scheiben: Den Körpern bleibt eine helle Kante und eine Schattenseite. */
-const SONNE = 'normalize(vec3(0.62, 0.34, -0.45))';
+/** Die Sonne steht links oben und ein wenig vorn, wie in den Scheiben: Den Körpern bleibt eine helle und eine Schattenseite. */
+const SONNE = 'normalize(vec3(-0.75, 0.45, 0.3))';
 
 // ---------------------------------------------------------------- Die Körper
 
@@ -147,7 +147,7 @@ export const KOERPER_ECKEN = /* glsl */ `
   attribute vec3 aPlatz;
   /** x: Art des Flugs, y: Größe, z: wann die Platte bricht (0: kein Teil einer Platte), w: eine Zahl je Stück. */
   attribute vec4 aArt;
-  /** Bei Platten 1 an der alten Oberfläche, 0 an der Unterseite; bei Splittern eine Zahl je Ecke. */
+  /** Bei Platten 2 in der Mitte der alten Oberfläche, 1 an ihrem Rand, 0,6 oben am Bruch, 0 unten; bei Splittern eine Zahl je Ecke. */
   attribute float aKruste;
   varying vec3 vOrt; varying vec3 vWelt; varying vec3 vInnen; varying vec3 vWerte; varying vec3 vRest;
   ${RAHMEN}
@@ -163,7 +163,7 @@ export const KOERPER_ECKEN = /* glsl */ `
     vec3 q = position;
     if (platte) {
       // Erst reißt sie, dann treiben die Stücke auseinander, jedes mit eigenem Drall, die äußeren zuerst.
-      float los = max(alter - aArt.z * (1.15 - 0.3 * length(aPlatz)), 0.0), los2 = los / (los + 0.07);
+      float los = max(alter - aArt.z * (1.15 - 0.3 * length(aPlatz)), 0.0), los2 = los / (los + 0.05);
       vec3 b = normalize(vec3(zahl(aArt.w), zahl(aArt.w + 1.0), zahl(aArt.w + 2.0)) - 0.5);
       q = um(q * (1.0 - 0.1 * smoothstep(0.0, 0.01, los)), b, los * (12.0 + 30.0 * zahl(aArt.w + 5.0)));
       q += aPlatz * (1.0 + 0.05 * smoothstep(0.3, 1.0, alter / aArt.z) + 3.2 * los2 * (0.5 + zahl(aArt.w + 9.0))) + b * los2 * 1.5;
@@ -192,7 +192,8 @@ export const KOERPER_PUNKTE = /* glsl */ `
     vec3 n = normalize(cross(dFdx(vOrt), dFdy(vOrt)));
     float grob = rausch(vInnen * 7.0), fein = rausch(vInnen * 23.0), korn = grob * 0.6 + fein * 0.4;
     // Die Bruchfläche ist rau: Das Korn kippt das Licht.
-    n = normalize(n + (vec3(grob, fein, rausch(vInnen * 11.0 + 5.0)) - 0.5) * 0.55);
+    bool scholle = vRest.y > 0.5, erdboden = scholle && vRest.z > 0.9;
+    n = normalize(n + (vec3(grob, fein, rausch(vInnen * 11.0 + 5.0)) - 0.5) * (scholle && !erdboden ? 1.25 : 0.6));
     // Dunkler Basalt, hellerer Granit, manches rostig; quer hindurch laufen Schichten.
     vec3 stein = mix(vec3(0.055, 0.05, 0.052), vec3(0.17, 0.14, 0.12), fract(vWerte.z * 7.3)); stein = mix(stein, vec3(0.15, 0.075, 0.045), 0.6 * step(0.72, fract(vWerte.z * 3.7)));
     stein *= 0.45 + 1.1 * korn; stein *= 0.82 + 0.3 * sin(vInnen.y * 26.0 + grob * 7.0);
@@ -200,15 +201,24 @@ export const KOERPER_PUNKTE = /* glsl */ `
     vec3 quer = vOrt - ACHSE * dot(vOrt, ACHSE), zurNaht = normalize(quer + 1e-4) * uNahtweite - vOrt; float weit = dot(zurNaht, zurNaht);
     vec3 licht = vec3(1.0, 0.93, 0.82) * 4.2 * max(dot(n, ${SONNE}), 0.0) + vec3(5.2, 1.75, 0.4) * max(dot(n, normalize(zurNaht)), 0.0) / (1.0 + 0.16 * weit) + vec3(0.13, 0.14, 0.18);
     // Streiflicht an der Kante zur Sonne hin.
-    licht += vec3(1.0, 0.9, 0.78) * 1.6 * pow(1.0 - abs(n.z), 3.0) * smoothstep(-0.2, 0.6, dot(n.xy, vec2(0.88, 0.48)));
+    licht += vec3(1.0, 0.9, 0.78) * 1.6 * pow(1.0 - abs(n.z), 3.0) * smoothstep(-0.2, 0.6, dot(n.xy, vec2(-0.857, 0.514)));
     // Außen kühlt es zuerst: eine dunkle Haut, in deren Rissen es noch glüht.
     // Was Kruste war, ist schon kalt; heiß sind die frischen Bruchflächen und die Unterseite.
-    float kalt = vRest.y > 0.5 ? smoothstep(0.3, 0.95, vRest.z + (korn - 0.5) * 0.3) : 0.55 * smoothstep(0.35, 0.65, vRest.z * 0.6 + grob * 0.4);
+    float kalt = scholle ? smoothstep(0.0, 0.62, vRest.z + (korn - 0.5) * 0.5) * 0.8 + (erdboden ? 0.2 : 0.0) : 0.55 * smoothstep(0.35, 0.65, vRest.z * 0.6 + grob * 0.4);
     // Nur hier und da ein kurzer Riss: Zusammenhängend sähe es nach einem aufgemalten Netz aus.
     float riss = (1.0 - smoothstep(0.0, 0.03, abs(rausch(vInnen * 4.3 + 9.0) - 0.5 + (fein - 0.5) * 0.12))) * smoothstep(0.52, 0.72, rausch(vInnen * 2.1 + 31.0)), h = vWerte.x * (0.74 + 0.3 * fein) * (1.0 - 0.8 * kalt) + riss * 0.3 * smoothstep(0.08, 0.4, vWerte.x);
-    if (vRest.y > 0.5) stein *= mix(0.8, 1.5, kalt);
+    float kante = 0.0;
+    if (erdboden) {
+      // Oben liegt noch, was einmal Land und Meer war: Wald, Steppe, Meeresgrund, Eis, und vom Rand her ist es verkohlt.
+      float was = rausch(vInnen * 1.7 + 3.0) * 0.7 + grob * 0.3, innen = vRest.z - 1.0 + (korn - 0.5) * 0.5;
+      vec3 land = mix(vec3(0.05, 0.13, 0.25), vec3(0.11, 0.19, 0.06), smoothstep(0.4, 0.46, was)); land = mix(land, vec3(0.34, 0.25, 0.13), smoothstep(0.52, 0.6, was)); land = mix(land, vec3(0.62, 0.64, 0.66), smoothstep(0.68, 0.74, was));
+      stein = mix(stein * 0.55, land * (0.6 + 0.8 * fein), smoothstep(0.05, 0.32, innen));
+      kante = (1.0 - smoothstep(0.0, 0.13, innen)) * step(vRest.z, 1.35);
+    } else if (scholle) { stein *= 1.5; kante = smoothstep(0.42, 0.6, vRest.z) * 0.5; }
     vec3 c = stein * licht + gluehfarbe(h) * (0.75 + 0.5 * korn);
     // Kurz bevor eine Platte bricht, leuchtet es aus ihren Fugen.
+    // Die Bruchkante glüht am längsten, und kurz bevor ein Brocken bricht, leuchten seine Fugen.
+    c += gluehfarbe(0.3 + 0.55 * vWerte.x + 0.3 * vRest.x) * kante * smoothstep(0.04, 0.3, vWerte.x + 0.5 * vRest.x) * (0.35 + 0.9 * fein);
     c += vec3(1.1, 0.2, 0.025) * vRest.x * riss;
     gl_FragColor = vec4(auslaufen(c), 1.0);
   }`;
@@ -252,7 +262,7 @@ export const STAUB_ECKEN = /* glsl */ `
         float h = 0.92 * exp(-alter / 0.022); gross *= 0.35 + 1.5 * (1.0 - exp(-alter / 0.05)); gross *= 1.0 - 0.8 * smoothstep(0.0, 1.0, faellt);
         vec3 zurNaht = p - ACHSE * dot(p, ACHSE); float ab = length(p - normalize(zurNaht + 1e-4) * naht(min(uU, SOG)));
         deckt = 0.26 * smoothstep(0.0, 0.01, alter) * (0.3 + 0.7 * exp(-alter / 0.07)) * (1.0 - 0.6 * smoothstep(0.5, 1.0, faellt));
-        licht = (vec3(0.085, 0.062, 0.052) + vec3(5.5, 2.6, 0.8) * exp(-ab * ab * 3.0) + vec3(1.1, 0.3, 0.06) / (1.0 + 0.9 * ab * ab) + gluehfarbe(h) * 0.5 + gluehfarbe(0.85 * smoothstep(0.3, 1.0, faellt)) * 0.4) * deckt;
+        licht = (vec3(0.085, 0.062, 0.052) + vec3(2.0, 0.66, 0.24) * exp(-ab * ab * 3.0) + vec3(1.1, 0.3, 0.06) / (1.0 + 0.9 * ab * ab) + gluehfarbe(h) * 0.5 + gluehfarbe(0.85 * smoothstep(0.3, 1.0, faellt)) * 0.4) * deckt;
         vDampf = vec2(1.0, aMehr.w * 40.0); v = vec3(0.0);
       } else if (aufprall > 0.0) {
         // Zurückgefallen: ein kurzer Blitz am Boden, dann eine Weile ein Glutpunkt.
