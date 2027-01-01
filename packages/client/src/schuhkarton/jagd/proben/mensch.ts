@@ -37,8 +37,8 @@ const BILD = 1 / 60;
 const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, unangreifbar: 4.2, zieht_hoch: 2 };
 const tippt = frage.has('tippt') ? Number(frage.get('tippt')) : null;
 /** Beim Liegen ist das Tempo die Zeit, die noch bleibt. */
-const tempoBei = (z: Zustandsname, t: number): number => (z === 'federt' ? Math.sin(Math.min(1, t / 0.4) * (Math.PI / 2)) : z === 'stoesst' ? Math.min(1, t / 0.1) : z === 'schnellt' ? 0.51 : z === 'klebt' ? Math.max(0, WURF.klebt + WURF.loest + WURF.danach - t) : z === 'liegt_bauch' ? Math.max(0, WURF.danach - t) : z === 'liegt' ? Math.max(0, tippt === null ? SCHLAG.liegen - t : Math.max(WURF.aufrappeln.schnellstens - t, WURF.liegen - t - WURF.aufrappeln.je * Math.floor(t * tippt))) : z === 'staunt' ? 2 - t : istSabotage(z) ? t : TEMPO[z] ?? 0);
-/** Bei den Sabotagen ist es die Zeit seit dem Druck, beim Staunen die, bis es kracht. */
+const tempoBei = (z: Zustandsname, t: number): number => (z === 'federt' ? Math.sin(Math.min(1, t / 0.4) * (Math.PI / 2)) : z === 'stoesst' ? Math.min(1, t / 0.1) : z === 'schnellt' ? 0.51 : z === 'klebt' ? Math.max(0, WURF.klebt + WURF.loest + WURF.danach - t) : z === 'liegt_bauch' ? Math.max(0, WURF.danach - t) : z === 'liegt' ? Math.max(0, tippt === null ? SCHLAG.liegen - t : Math.max(WURF.aufrappeln.schnellstens - t, WURF.liegen - t - WURF.aufrappeln.je * Math.floor(t * tippt))) : z === 'staunt' ? 2 - t : z === 'dreht_kurbel' || istSabotage(z) ? t : TEMPO[z] ?? 0);
+/** Bei den Sabotagen ist es die Zeit seit dem Druck, an der Kurbel die Umdrehungen, beim Staunen die, bis es kracht. */
 function istSabotage(z: string): boolean { return z in SABOTAGEHALTUNGEN; }
 /** Wann die vier Bilder entstehen: Beginn und Abstand in Sekunden. */
 const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
@@ -53,7 +53,7 @@ const weiseIn = (z: Schlupfname): Schlupfweise => z.split('_')[0] as Schlupfweis
 /** Wann im Ablauf die vier Bilder entstehen, in Sekunden, und welches davon in die Übersicht kommt. */
 const PHASEN: Record<Exclude<Jagdname, Schlupfname>, { zeiten: readonly [number, number, number, number]; zeigt: number }> = {
   springt: { zeiten: [0.05, 0.12, 0.22, 0.34], zeigt: 2 }, faellt: { zeiten: [0.1, 0.32, 0.45, 0.62], zeigt: 1 }, zieht_hoch: { zeiten: [0.05, 0.14, 0.23, 0.34], zeigt: 1 },
-  quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
+  quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 }, dreht_kurbel: { zeiten: [1, 1.25, 1.5, 1.75], zeigt: 1 },
   klettert: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, faehrt: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, haengt_im_auto: { zeiten: [0.2, 0.4, 0.6, 0.8], zeigt: 1 },
   haelt_ohren: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, drueckt_sie: { zeiten: [0.2, 0.5, 0.8, 1.1], zeigt: 2 },
   schwimmt: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 },

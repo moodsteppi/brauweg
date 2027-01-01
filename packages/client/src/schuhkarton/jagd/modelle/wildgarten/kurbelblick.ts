@@ -1,5 +1,5 @@
 /**
- * Das Aufkurbeln am Damm wird in der Welt gespielt: Die Kamera tritt schräg hinter den, der kurbelt, sodass die Kurbel groß im Bild steht und daneben der Schieber, der mit hochgeht.
+ * Das Aufkurbeln am Damm wird in der Welt gespielt: Die Kamera tritt halb neben, halb hinter den, der kurbelt. So stehen seine Hände am Griff groß im Bild und dahinter der Schieber, der mit hochgeht.
  * Hier steht, wohin sie schaut, wo auf dem Bildschirm die Kurbel dann ist (dort dreht der Finger) und was der Damm zeigt. Nur Rechnen.
  */
 import type { KurbelAufgabe, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -8,8 +8,8 @@ import { DAMM } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import type { Kameralage } from '../../kamera';
 import { zwischen } from '../../sabotagefilm';
-import { BOCK, KURBELKREIS } from './damm';
 import type { Dammbild } from './fluchtorte';
+import { BOCK, KURBELKREIS } from './kurbelmass';
 
 export const kurbelaufgabe = (s: Sicht): KurbelAufgabe | null => (s.ich.knack?.aufgabe.art === 'kurbeln' ? s.ich.knack.aufgabe : null);
 /**
@@ -20,23 +20,23 @@ export const EIGENE_HAND: Omit<Dammbild, 'weit'> = { kurbel: 0, gedreht: 0, quie
 /** Wer nur zusieht, dem dreht sich die Kurbel so weit, wie der Schieber oben ist. */
 export function dammbild(s: Sicht): Dammbild {
   const { weit, quietschUm } = s.damm, gedreht = weit * KNACK.kurbeln.umdrehungen;
-  return kurbelaufgabe(s) ? { weit, ...EIGENE_HAND } : { weit, kurbel: gedreht, gedreht, quietschUm };
+  return kurbelaufgabe(s) ? { weit, ...EIGENE_HAND } : { weit, kurbel: gedreht, gedreht, quietschUm, fern: true };
 }
 
 /** Sekunden hin und zurück. */
 const DAUER = { hin: 0.5, zurueck: 0.35 } as const;
 /** Quer liegt die Karte rechts, hochkant unten: Danach richtet sich, wohin sie schaut. */
 const BLICK = {
-  hoch: { von: { x: DAMM.kurbel.x + 2.3, y: 2.3, z: DAMM.kurbel.z - 5.2 }, auf: { x: DAMM.kurbel.x - 0.42, y: 0.55, z: DAMM.kurbel.z }, oeffnung: 52 },
-  quer: { von: { x: DAMM.kurbel.x + 0.9, y: 2, z: DAMM.kurbel.z - 3.6 }, auf: { x: DAMM.kurbel.x - 1.5, y: 0.95, z: DAMM.kurbel.z }, oeffnung: 46 },
+  hoch: { von: { x: DAMM.kurbel.x + 2.37, y: 1.6, z: DAMM.kurbel.z - 2.4 }, auf: { x: DAMM.kurbel.x - 0.04, y: 0.36, z: DAMM.kurbel.z - 0.62 }, oeffnung: 52 },
+  quer: { von: { x: DAMM.kurbel.x + 2.15, y: 1.45, z: DAMM.kurbel.z - 2.21 }, auf: { x: DAMM.kurbel.x - 0.3, y: 0.53, z: DAMM.kurbel.z - 0.85 }, oeffnung: 30 },
 } as const;
 export function kurbellage(seiten: number): Kameralage {
   const { von, auf, oeffnung } = BLICK[seiten <= 1 ? 'hoch' : 'quer'], x = auf.x - von.x, y = auf.y - von.y, z = auf.z - von.z;
   return { ort: { ...von }, gier: Math.atan2(x, z), neigung: -Math.atan2(y, Math.hypot(x, z)), oeffnung };
 }
-/** Wo die Mitte der Kurbel auf dem Bildschirm liegt, als Anteil von links und oben, und wie weit außen ihr Griff läuft, als Anteil der Höhe. */
+/** Wo die Mitte vom Kreis des Griffs auf dem Bildschirm liegt, als Anteil von links und oben, und wie weit außen ihr Griff läuft, als Anteil der Höhe. */
 export function kurbelmitte(seiten: number): { x: number; y: number; r: number } {
-  const l = kurbellage(seiten), halb = Math.tan((l.oeffnung * Math.PI) / 360), dx = DAMM.x + BOCK.x - l.ort.x, dy = BOCK.welle - l.ort.y, dz = DAMM.z + BOCK.z - KURBELKREIS.vor - l.ort.z;
+  const l = kurbellage(seiten), halb = Math.tan((l.oeffnung * Math.PI) / 360), dx = DAMM.x + BOCK.x - l.ort.x, dy = BOCK.welle - l.ort.y, dz = DAMM.z + BOCK.z - KURBELKREIS.vor - KURBELKREIS.griff - l.ort.z;
   const vor = dx * Math.sin(l.gier) + dz * Math.cos(l.gier), tief = vor * Math.cos(l.neigung) - dy * Math.sin(l.neigung), hoch = vor * Math.sin(l.neigung) + dy * Math.cos(l.neigung), quer = -dx * Math.cos(l.gier) + dz * Math.sin(l.gier);
   return { x: (1 + quer / (tief * halb * seiten)) / 2, y: (1 - hoch / (tief * halb)) / 2, r: KURBELKREIS.r / (tief * halb) / 2 };
 }

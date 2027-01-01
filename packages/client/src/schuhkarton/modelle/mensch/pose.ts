@@ -19,6 +19,8 @@ export const RUHE = {
   handLraum: HAND.raum, handLrx: HAND.rx, handLry: HAND.ry, handLrz: HAND.rz, handLfinger: HAND.finger, handLdaumen: HAND.daumen, handLauf: HAND.auf,
   handRx: HAND.x, handRy: HAND.y, handRz: HAND.z, handRell: HAND.ell, handRkopf: HAND.kopf, handRkx: HAND.kx, handRky: HAND.ky, handRkz: HAND.kz,
   handRraum: HAND.raum, handRrx: HAND.rx, handRry: HAND.ry, handRrz: HAND.rz, handRfinger: HAND.finger, handRdaumen: HAND.daumen, handRauf: HAND.auf,
+  /** So viel länger als sonst darf ein Arm werden, als Anteil: Wer etwas festhält, das sich bewegt, ließe sonst mit den kürzesten Armen los. */
+  reich: 0,
   fussLx: FUSS.x, fussLy: FUSS.y, fussLz: FUSS.z, fussLkipp: FUSS.kipp, fussLdreh: FUSS.dreh, fussLknie: FUSS.knie,
   fussRx: FUSS.x, fussRy: FUSS.y, fussRz: FUSS.z, fussRkipp: FUSS.kipp, fussRdreh: FUSS.dreh, fussRknie: FUSS.knie,
   /** Gesicht. auge 0 = zu; lid formt das geschlossene Auge: 1 = fröhlicher Bogen, −1 = schlafend. */

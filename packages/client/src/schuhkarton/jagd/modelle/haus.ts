@@ -123,8 +123,10 @@ export interface Hausmodell extends Modell {
   himmel: () => number;
   /** Wo das Auto der Nachbarn im Film einer Flucht fährt; `null`: wie immer. Gilt mit dem nächsten `aktualisieren`. */
   nachbar: (ort: Punkt | null) => void;
-  /** Je Bild: wie weit der Damm im Wildgarten ist (`null`: so weit wie sein Ausgang) und wer dort herumläuft; das Eichhörnchen schaut ihm nach. Liefert, was sich dort seit dem letzten Mal hören ließ. */
-  wildfluchten: (damm: Dammbild | null, fuesse: readonly Punkt3[]) => Laut[];
+  /** Je Bild, vor den Figuren: wie weit der Damm im Wildgarten ist (`null`: so weit wie sein Ausgang). Liefert, wie seine Kurbel in diesem Bild steht, in Umdrehungen; `null`: Es steckt keine. */
+  kurbel: (damm: Dammbild | null, dt: number) => number | null;
+  /** Je Bild: wer im Wildgarten herumläuft; das Eichhörnchen schaut ihm nach. Liefert, was sich dort seit dem letzten Mal hören ließ. */
+  wildfluchten: (fuesse: readonly Punkt3[]) => Laut[];
   /** Neue Runde: Der nächste Stand steht sofort da, nichts fällt oder klappt erst noch auf. */
   neu: () => void;
 }
@@ -265,7 +267,8 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       stelleWaende();
     },
     durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); },
-    wildfluchten(damm, fuesse) { wild.setzeDamm(damm); wild.schaue(fuesse); return wild.hole(); },
+    kurbel(damm, dt) { wild.setzeDamm(damm); return wild.drehe(dt); },
+    wildfluchten(fuesse) { wild.schaue(fuesse); return wild.hole(); },
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     dellen: dellen.stelle,

@@ -22,6 +22,7 @@ import {
   type Figur,
   type Teil,
 } from './lobby';
+import { type Kulisse, kulissenFigur, useBildstand } from './kulisse';
 import { pinguinNeu } from './pinguin-schalter';
 
 /** Bühnenblätter, die schon geladen sind — ein zweites Mal blitzt nichts. */
@@ -97,6 +98,7 @@ export function LobbyFigur({
   hoehe,
   standbild: standbildWunsch,
   teile = [],
+  kulisse = null,
 }: {
   figur: Figur;
   emote: Emote;
@@ -107,10 +109,12 @@ export function LobbyFigur({
   standbild?: number;
   /** Angezogene Teile (Kappe, Brille, Münze) — wirken nur beim neuen Grundpinguin. */
   teile?: readonly Teil[];
+  /** Die Welt, in der die Figur steht (kulisse.ts): Hat sie eigene Blätter, gelten die. */
+  kulisse?: Kulisse | null;
 }): React.JSX.Element {
   const flach = pose2D(figur, emote);
   if (flach) return <Figur2D figur={figur} emote={emote} pose={flach} hoehe={hoehe} onFertig={onFertig} standbild={standbildWunsch !== undefined} teile={teile} />;
-  return <Figur3D figur={figur} emote={emote} onFertig={onFertig} hoehe={hoehe} standbild={standbildWunsch} teile={teile} />;
+  return <Figur3D figur={figur} emote={emote} onFertig={onFertig} hoehe={hoehe} standbild={standbildWunsch} teile={teile} kulisse={kulisse} />;
 }
 
 /**
@@ -179,6 +183,7 @@ function Figur3D({
   hoehe,
   standbild: standbildWunsch,
   teile = [],
+  kulisse,
 }: {
   figur: Figur;
   emote: Emote;
@@ -186,8 +191,16 @@ function Figur3D({
   hoehe: string;
   standbild?: number;
   teile?: readonly Teil[];
+  kulisse: Kulisse | null;
 }): React.JSX.Element {
   const raster = rasterVon(emote);
+  // In einer Kulisse mit eigenen Figuren gibt es nur das scharfe Blatt je Bewegung. Lädt das einer Bewegung
+  // noch, steht die Figur so lange in derselben Welt still, und die Bewegung beginnt erst mit ihrem Blatt.
+  const eigenes = kulissenFigur(kulisse, figur, emote);
+  const eigenesStand = useBildstand(eigenes);
+  const ruhig = kulissenFigur(kulisse, figur, 'stand');
+  const ruhigStand = useBildstand(ruhig);
+  const wartet = eigenesStand === 'laedt' && !!eigenes;
   // Im Stand steht der Pinguin still (Robin, 29.11.2026: das leichte Dauerwippen wirkte „längender“) —
   // bewegt wird er nur, wenn er ein Emote spielt.
   const standbild = standbildWunsch ?? (emote === 'stand' ? 0 : undefined);
@@ -197,11 +210,12 @@ function Figur3D({
   // Oben liegt, was zuerst steht: die Münze über der Brille über der Kappe
   // spielt keine Rolle (sie berühren sich nicht), aber alle über dem Körper.
   const getragen = hatTeile(figur) ? teile : [];
-  const koerperScharf = buehnenBlattVon(figur, emote);
+  const koerperScharf = eigenes && eigenesStand !== 'fehlt' ? null : buehnenBlattVon(figur, emote);
   const scharf = useBuehnenBlatt(element, koerperScharf ? [koerperScharf, ...getragen.map((t) => teilBuehnenBlattVon(t, emote))] : null);
   fertig.current = onFertig;
 
   useEffect(() => {
+    if (wartet) return;
     if (standbild !== undefined) {
       setBild(Math.min(raster.bilder - 1, Math.round(standbild * (raster.bilder - 1))));
       return;
@@ -222,7 +236,27 @@ function Figur3D({
       setBild(nr);
     }, takt);
     return () => window.clearInterval(uhr);
-  }, [emote, figur, raster, standbild]);
+  }, [emote, figur, raster, standbild, wartet]);
+
+  const gemalt = eigenes && eigenesStand === 'da' ? { url: eigenes, raster, bild: Math.min(bild, raster.bilder - 1) } : ruhig && ruhigStand === 'da' && wartet ? { url: ruhig, raster: rasterVon('stand'), bild: 0 } : null;
+  if (gemalt) {
+    return (
+      <span
+        ref={element}
+        className="sg-figur"
+        data-kulisse={kulisse}
+        aria-hidden="true"
+        style={{
+          height: hoehe,
+          aspectRatio: String(gemalt.raster.weite),
+          backgroundImage: `url(${gemalt.url})`,
+          backgroundSize: `${gemalt.raster.bilder * 100}% 100%`,
+          backgroundPosition: `${gemalt.raster.bilder <= 1 ? 0 : (gemalt.bild / (gemalt.raster.bilder - 1)) * 100}% 0%`,
+          marginBottom: `calc(${hoehe} * ${(fussVon(figur) - 1).toFixed(3)})`,
+        }}
+      />
+    );
+  }
 
   // Zelle in Blatteinheiten (Zellhöhe = 1).
   const zellBreite = raster.weite;
