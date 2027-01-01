@@ -10,6 +10,7 @@ import { GEWITTER, inkursion, RAKETEN } from './inkursion';
 import { Truemmer } from './truemmer';
 import { INKURSION_PUNKTE } from './inkursion-shader';
 import { Hebel } from './hebel';
+import { Sparbild } from './sparbild';
 import { baueSchein } from './schein';
 import { ECKEN, PUNKTE, SONNE } from './shader';
 import { LEISTE, SOCKEL } from './tisch';
@@ -54,6 +55,8 @@ export class Planetenfenster {
   readonly teile: readonly Object3D[];
   private readonly heil: ShaderMaterial;
   private readonly bruch: ShaderMaterial;
+  /** Nur auf niedriger Güte: das kleine Bild während der Inkursion. */
+  private readonly spar: Sparbild | null;
   private texturen: Texture[] | null = null;
   private uhr = 0;
   private tief = 0;
@@ -72,11 +75,15 @@ export class Planetenfenster {
       uTreffer: { value: vier(RAKETEN) }, uGewitter: { value: vier(GEWITTER) },
     };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE });
-    // Am alten Handy weniger Schritte durch die Feuerwolken.
-    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, STUFEN: fein ? 44 : 20, RIESELN: fein ? '0.08' : '0.5' } });
+    // Am alten Handy keine Feuerwolken Schritt für Schritt (das Teuerste): Dort tragen Schollen, Glutfugen und Trümmer das Bild.
+    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, STUFEN: fein ? 44 : 0, RIESELN: fein ? '0.08' : '0.5', ...(fein ? {} : { SPARSAM: 1 }) } });
     this.netz = new Mesh(scheiben(), this.heil);
     this.netz.name = 'planetenfenster';
-    this.netz.onBeforeRender = () => this.hole();
+    this.spar = fein ? null : new Sparbild(this.netz.geometry, this.bruch);
+    this.netz.onBeforeRender = (maler, _szene, kamera) => {
+      this.hole();
+      if (this.u > 0) this.spar?.rechne(maler, kamera);
+    };
     this.hebel = new Hebel(fein);
     this.truemmer = new Truemmer(fein, uniforms);
     this.teile = [this.netz, this.hebel.netz, this.schein, ...this.truemmer.netze];
@@ -100,7 +107,7 @@ export class Planetenfenster {
     // Der Widerschein flackert, auch wenn u steht.
     const b = neu === this.u ? null : inkursion(neu);
     this.u = neu;
-    this.netz.material = neu > 0 ? this.bruch : this.heil;
+    this.netz.material = neu > 0 ? this.spar?.anzeige ?? this.bruch : this.heil;
     this.netz.visible = this.sichtbar();
     this.truemmer.stelle(neu);
     if (b) {
@@ -134,6 +141,7 @@ export class Planetenfenster {
     this.netz.geometry.dispose();
     this.heil.dispose();
     this.bruch.dispose();
+    this.spar?.entsorgen();
     this.schein.geometry.dispose();
     this.schein.material.dispose();
     this.hebel.entsorgen();
