@@ -461,6 +461,22 @@ selbst auf. Menschen nehmen das Loch unten darin (`BADLOECHER`). Vorn rechts feh
 - **Computergegner** kommen hinein und heraus und klettern über die Ranken zum Kästchen auf dem Schiff. Den Hahn drehen sie auf wie die anderen Stellen auch, wenn sie in der Nähe sind, und im Heizraum das Ventil.
   Im Wasser gilt ihr Wegenetz nicht: Wer hineinfällt, schwimmt zum nächsten Halt am Rand und klettert dort hoch (`bots/wasser.ts`).
 
+### Aquarium und Spacarium
+
+**Die Figur unter Wasser** (`modelle/mensch/wasserhaltungen.ts`). Geschwommen wird im Kern (`jagd/tauchen.ts`), hier steht, wie es aussieht.
+
+- **Eine Haltung für alles:** `taucht` schaut nicht nach einem Zustand, sondern nach der gemessenen Bewegung (`steigt`, `dreht` in `Lauf`). Der Leib zeigt dorthin, wohin es geht: waagerecht gestreckt, hinauf aufrecht, beim Sinken mit den Füßen
+  voran. Deshalb gibt es dazwischen keinen Wechsel, an dem etwas rucken könnte. Pinguine schlagen mit den Flossen, der Churro schlängelt sich. Haare, Zipfel und Schwänze treiben (`treibt` in `pose.ts`, `Nachschwung`).
+- **Dazu** `laeuft_am_grund`, `haengt_am_fisch`, `elektrisiert` (Qualle), `wirbelt` (Druckwelle), `zappelt_nass` (in der Hand), `knackt_nass` (an einer Kiste) und `schuettelt`, sobald man wieder draußen steht. Welche gilt, sagt `haltungAus`.
+- **Die Hand an der Flosse:** Die Figur greift immer nach `FLOSSENGRIFF`; `haenge()` in `figuren.ts` rückt sie so, dass dort der Griff dieses Fischs ist (`FISCHGRIFF`). Der Fisch, auf dem man selbst reitet, löst sich vor der Kamera nicht auf
+  (`amReitfisch` in `modelle/aquarium/stoff.ts`).
+- **Die Luftblase** (`modelle/luftblase.ts`) ploppt beim Hineingehen auf, wackelt und lässt Bläschen steigen; draußen platzt sie, und man tropft noch knapp drei Sekunden. Wie groß sie sein muss, steht je Figur in `BLASENMASS`: Eine neue Figur
+  braucht dort eine Zeile. Alle zusammen kosten zwei Zeichenaufrufe.
+- **Der Knopf:** gehalten geht es hinauf („Hinauf“), neben einem Fisch greift er zu („Greif zu“), auf ihm lässt ein kurzer Tipp los („Lass los“), und gehalten trägt der Fisch einen hinauf. `wirktGehalten` in `oberflaeche/tun.ts` sagt, wo der Druck wie
+  ein Sprung mit der Eingabe hinausgeht. Finger, Leertaste, Maus und Controller laufen alle durch denselben Griff.
+- **Vorhersage:** Schwimmen und Loslassen rechnet das Gerät mit `menschSchritt` voraus, also sofort; nur das Zugreifen wartet auf den Server. `becken.test.ts` misst beides mit 150 ms je Richtung: unter 2 cm daneben.
+- **Ansehen:** `proben/wasser.html` zeigt jede Haltung mit Blase (`?bild=fisch&skins=1` für alle Figuren).
+
 ### Der Wildgarten
 
 Ein Zimmer unter freiem Himmel, x −15 bis 34 und z 47,4 bis 86, im Westen und Süden um das Bad herum. Alle Maße und Orte stehen in `jagd/wildgarten.ts`, wer dort etwas verschiebt, verschiebt es für Regeln und Bild.
@@ -1480,6 +1496,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | Pannen `panne_*` außer `panne_socken`, und `kessel_pfeift` | Aufnahme |
 | Filme (`filmklaenge.ts`): Laser, Rohr, Domino, Teller, Aufziehauto, Strom, Einmachglas (`glas_rein`, `deckel_schraubt`, `glas_klopft`) | Aufnahme |
 | Heizkessel: `panne_heizung` (dumpfer Schlag, dann beult Blech), `heizung_klopft` | Aufnahmen, tiefer gespielt; `heizung_gluckert` und die Musik zum Reparieren (`bett_heizung`) sind gerechnet |
+| Im Aquarium (`wasserklaenge.ts`): `wasser_hinein`, `wasser_hinaus`, `wasser_blubbert`, `fisch_gepackt`, `fisch_los`, `qualle_schlaegt`, `druckwelle` | gerechnet. Wer selbst schwimmt, hört Haus und Musik nur dumpf (`unterWasser` in `klang.ts`); diese Klänge und der Anlauf der Hand gehen daran vorbei |
 | Motoren: `motor_hustet`, `motor_an`, `motor_laeuft`, `flitzer_faehrt`, `maeher_tuckert`, `schiff_startet`; dazu `tor_reisst`, `waffe_schuss`, `spuelung`, `deckel_knarrt`, `fernseher_an` | Aufnahmen und Selbstgebautes |
 | Zeichen des Spiels mit Orchester (Bläser, Streicher, Harfe, Glocken, Becken): `schluessel`, `schluessel_alle`, `behoben`, `entkommen`, `sieg_mensch`, `sieg_alien`, `unentschieden`, `endspurt`, `verlaengerung` | gespielt mit einzeln aufgenommenen Tönen |
 | `ausbruch` (Sirene), `ausgang_zu` (Hupe), `kreatur_los` (sie schnurrt), `kreatur_gefangen`, `kreatur_fluegel` | selbst gebaut und mit Aufnahmen unterlegt |
