@@ -236,7 +236,8 @@ html.hub-breit:not(.tablet) .sg { overflow-x: clip; }
   overflow: hidden;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  /* Vier Zeilen: Bei längeren Hinweisen (Raid in der App) steht der Ausweg am Satzende. */
+  -webkit-line-clamp: 4;
   overflow-wrap: anywhere;
 }
 .sg .sg-meldung[data-link] > span { -webkit-line-clamp: unset; }

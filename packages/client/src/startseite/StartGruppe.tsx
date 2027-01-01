@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from 'react-dom';
 
 import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type GruppenSicht, type GruppenVorschlag, type Gruppenziel, type Me, type RaidTeamgroesse } from '../api';
-import { heimspiele } from './heimspiele';
+import { heimspiele, spielName } from './heimspiele';
 import { einzelVon, einzelKennung, einzelName, EINZELSPIELE } from '../minispiele/partykiste/einzelspiele';
 import { bekannteSpielarten, spielartName, spielartText } from '../spielarten/SpielartKarten';
 import type { GameDefaults, GameSummary, Spielart } from '../api';
@@ -597,7 +597,8 @@ export function StartGruppe({
   const allein = mitglieder.length === 1;
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
   const reise = allein && ichFuehre && modus.spiel === 'golf' && modus.reise === true;
-  const eigenerEinstieg = reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena');
+  // Läuft schon eine Suche (etwa im Web begonnen), zählt deren Spiel, nicht das hier zuletzt gewählte.
+  const eigenerEinstieg = !g?.suche && (reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena'));
   // Ein Spiel mit eigener Seite als Gruppenwahl (g.ziel) gilt für alle in der Gruppe (12.12.2026), beim Raid samt Teamgröße (20.12.2026).
   const gewuenscht = istEcht && g && g.ziel ? { spiel: g.ziel, art: g.ziel === 'raid' ? g.teamgroesse ?? (modus.spiel === 'raid' ? modus.art : undefined) : undefined } : istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
   // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
@@ -621,13 +622,14 @@ export function StartGruppe({
   // Hat der Server die Zusage von diesem Gerät angenommen, war nur die Liste veraltet. Eine Zusage aus dem Web zählt
   // nicht: Wer danach in die App wechselt, scheitert hier erst am Start und soll es vorher lesen.
   const zusage = zusageFuer(g);
-  useEffect(() => setAngenommenFuer((alt) => (alt === zusage ? alt : null)), [zusage]);
+  const wahl = g ? wahlVon(g) : null;
+  useEffect(() => setAngenommenFuer((alt) => (alt === zusage ? alt : null)), [wahl, zusage]);
   const angenommen = !gesperrtHier && zusage !== null && angenommenFuer === zusage;
-  // Der Tisch einer laufenden Suche kommt auch für ein Spiel außerhalb des Katalogs. Dann steht sein eigener Name da
-  // (den kennt die Liste auch bei „bald“), nie der des Ersatzspiels.
-  const nameKey = spieleliste?.find((s) => s.id === (g?.suche?.gameId ?? gewuenscht.spiel))?.nameKey;
-  const spielZeile = gesperrtHier || (fehltHier && !angenommen && !g?.suche) ? t('sg.wahl.fehltHier')
-    : fehltHier || (g?.suche && !imKatalog) ? (nameKey && t(nameKey) !== nameKey ? t(nameKey) : t('sg.wahl.ohneName')) : gewaehlt.name;
+  // `gewaehlt` steht nur für ein Spiel, das hier nicht im Katalog ist: Name, Bild und Look kommen dann nicht von ihm.
+  // Das gilt auch, wo man ohne Hinweis zusagt (Schuhkarton, Arena, Liste noch nicht da), und für jede laufende Suche.
+  const ersatz = fehltHier || (!imKatalog && !!g && (!!g.suche || (!allein && !ichFuehre && !alterServer && !serverVorgabe)));
+  const wahlName = ersatz ? spielName(g?.suche?.gameId ?? gewuenscht.spiel) ?? t('sg.wahl.ohneName') : gewaehlt.name;
+  const spielZeile = gesperrtHier || (fehltHier && !angenommen && !g?.suche) ? t('sg.wahl.fehltHier') : wahlName;
   // Kistenregal (Robin, 07.12.2026 abgenommen): nur mit Umfang `kisten`, und
   // `?kisten=alt` zeigt die Startseite von vorher (siehe kisten/kisten.ts).
   const regalAn = kistenNeu();
@@ -635,7 +637,7 @@ export function StartGruppe({
   // Ersatzspiel, das niemand gewählt hat, bestimmt auch keinen Look.
   const regalbuehne = useRef<HTMLDivElement>(null);
   const form = useForm(regalbuehne, regalAn);
-  const kulisse = useKulisse(fehltHier ? '' : gewaehlt.spiel, form, eigene);
+  const kulisse = useKulisse(ersatz ? '' : gewaehlt.spiel, form, eigene);
   const sichtModusRoh = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
   // Raid ohne gültige Teamgröße heißt Squad, nicht die erste Art (Solo).
   const sichtModus = sichtModusRoh.spiel === 'raid' ? { ...sichtModusRoh, art: raidTeam(sichtModusRoh.art) } : sichtModusRoh;
@@ -679,7 +681,7 @@ export function StartGruppe({
       : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
     senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
   }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
-  const kapazitaet = fehltHier ? GRUPPE_MAX : Math.min(GRUPPE_MAX, gewaehlt.max);
+  const kapazitaet = ersatz ? (g?.arena ? 4 : GRUPPE_MAX) : Math.min(GRUPPE_MAX, gewaehlt.max);
   /*
    * Spiel mit eigener Seite für die Gruppe (Göttingen Raid 12.12.2026, Schuhkarton
    * 26.12.2026): Startet, wer führt, kommt mit der Sicht ein neuer `ausflug` — jedes
@@ -868,6 +870,8 @@ export function StartGruppe({
       return;
     }
     setBereitWartet(true);
+    // Schon beim Abschicken: Geht nur die Antwort verloren, zeigt die nächste Abfrage die Zusage trotzdem als unsere.
+    if (an) setAngenommenFuer(wahl);
     void gruppeApi
       .bereit(an)
       .then((stand) => {
@@ -875,6 +879,7 @@ export function StartGruppe({
         uebernimm(stand);
       })
       .catch((e) => {
+        if (an && e instanceof ApiError) setAngenommenFuer(null);
         // Ging nur die Antwort verloren, hat die Abfrage den neuen Stand vielleicht schon gebracht. „Bitte versuch es
         // noch einmal“ wäre dann falsch: Der nächste Tipp nähme die Zusage wieder zurück.
         if (an && serverEntscheidet && e instanceof ApiError && e.messageKey === 'error.gameNotPlayable') melde(t('sg.meldung.fehltHier'));
@@ -889,7 +894,7 @@ export function StartGruppe({
     if (!allein && (ichBereit || !ichFuehre)) {
       // Für ein Spiel, das es hier nicht gibt, sagt niemand zu: Der Start setzte einen an einen Tisch, den man nicht sieht.
       // Zurücknehmen geht, hilft am alten Server aber nicht: Der startet auch ohne Zusagen. Darum steht der Ausweg immer da.
-      if (gesperrtHier) melde(t(raidFehlt ? 'sg.meldung.raidFehltGruppe' : 'sg.meldung.fehltHier'));
+      if (gesperrtHier) melde(t(raidFehlt ? 'sg.meldung.raidFehltGruppe' : 'sg.meldung.fehltHier'), undefined, { dauer: 6000 });
       if (ichBereit || !gesperrtHier) setzeBereit(!ichBereit);
       return;
     }
@@ -1017,7 +1022,7 @@ export function StartGruppe({
     wahlVorher.current = gruppenWahl;
     if (!vorher || !gruppenWahl || ichFuehre) return;
     const [gruppeVorher] = vorher.split(' ');
-    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(fehltHier ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: gewaehlt.name }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(fehltHier ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: wahlName }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
   }, [gruppenWahl]);
   useEffect(() => {
     if (g?.vorschlagAbgelehnt) melde(t('sg.blase.abgelehnt'), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
@@ -1310,7 +1315,7 @@ export function StartGruppe({
           daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
       <div className="sg-unten">
         <div className="sg-knoepfe">
-          {cupBoost > 1 && !fehltHier && (
+          {cupBoost > 1 && !ersatz && (
             <p className="sg-cupboost">
               {t('cup.lobby.boost')} <CupStern faktor={cupBoost} />
             </p>
@@ -1330,7 +1335,7 @@ export function StartGruppe({
             aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: spielZeile })}
           >
             <span className="sg-medaillon" aria-hidden="true">
-              <i style={fehltHier ? undefined : { backgroundImage: `url(${kulissenMedaillon(kulisse, sichtModus.art) ?? gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
+              <i style={ersatz ? undefined : { backgroundImage: `url(${kulissenMedaillon(kulisse, sichtModus.art) ?? gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
               <img src={zeichen(kulisse, 'ring', '/start/gruppe/ring.webp')} alt="" />
             </span>
             {sucht ? (
@@ -1348,7 +1353,7 @@ export function StartGruppe({
                 {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : spielZeile) : !allein && ichBereit && (!fehltHier || angenommen) ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : spielZeile}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
-              {sekunden == null && !fehltHier && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
+              {sekunden == null && !ersatz && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
             </span>
             )}
           </button>
@@ -2379,9 +2384,10 @@ function FreundZeile({
   );
 }
 
+const wahlVon = (g: GruppenSicht): string => `${g.id} ${g.ziel ?? g.arena ?? g.modus.spiel}`;
 /** Gruppe und Spiel, für die man in dieser Sicht zugesagt hat; sonst null. */
 const zusageFuer = (g: GruppenSicht | null | undefined): string | null =>
-  g?.mitglieder.find((m) => m.id === g.ich)?.bereit ? `${g.id} ${g.ziel ?? g.arena ?? g.modus.spiel}` : null;
+  g?.mitglieder.find((m) => m.id === g.ich)?.bereit ? wahlVon(g) : null;
 
 /** Nur der Raid kennt Teams. */
 const zielTeam = (ziel: Gruppenziel, art: string | undefined): RaidTeamgroesse | undefined => (ziel === 'raid' ? raidTeam(art) : undefined);

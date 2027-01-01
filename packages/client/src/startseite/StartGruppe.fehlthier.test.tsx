@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs';
+
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError, gruppeApi, type GameSummary, type GruppenAbruf, type GruppenSicht } from '../api';
 import { t } from '../i18n';
 import { probeKonto } from '../screens/probe-konto';
-import { setzeKalenderFrei } from '../umfang';
+import { setzeKalenderFrei, setzeNichtHier } from '../umfang';
 import { StartGruppe } from './StartGruppe';
 
 /*
@@ -13,11 +15,20 @@ import { StartGruppe } from './StartGruppe';
  * StartGruppe.alterserver.test.tsx; hier geht es um alles andere, am neuen Server.
  */
 
-const stand = vi.hoisted(() => ({ abruf: null as GruppenAbruf | null, app: true }));
+const stand = vi.hoisted(() => ({ abruf: null as GruppenAbruf | null, app: true, look: '' }));
 vi.mock('../laufzeit', async (original) => ({
   ...(await original<typeof import('../laufzeit')>()),
   get inApp() {
     return stand.app;
+  },
+}));
+// Cup-Schild für jedes Spiel, und gemerkt, für welches Spiel die Startseite einen Look will.
+vi.mock('../cup/useCupBoost', () => ({ useCupBoost: () => 2 }));
+vi.mock('./kulisse', async (original) => ({
+  ...(await original<typeof import('./kulisse')>()),
+  useKulisse: (spiel: string) => {
+    stand.look = spiel;
+    return null;
   },
 }));
 vi.mock('./echteGruppe', async (original) => ({
@@ -61,6 +72,14 @@ async function danach(gruppe: GruppenSicht): Promise<void> {
   stand.abruf = { ...stand.abruf!, gruppe };
   await act(async () => neuZeichnen!());
 }
+/** Nichts am Knopf oder dahinter stammt vom Ersatzspiel. */
+function erwarteKeinErsatz(knopf: HTMLElement): void {
+  expect(knopf).not.toHaveTextContent('Doppelkopf');
+  expect(knopf.getAttribute('aria-label')).not.toContain('Doppelkopf');
+  expect(knopf.querySelector<HTMLElement>('.sg-medaillon i')!.style.backgroundImage).toBe('');
+  expect(stand.look).toBe('');
+  expect(screen.queryByText(t('cup.lobby.boost'))).toBeNull();
+}
 const suche = (gameId: string): Partial<GruppenSicht> => ({ suche: { gameId, restMs: 15_000, suchende: 2 } });
 const klick = (knopf: HTMLElement): Promise<void> => act(async () => { fireEvent.click(knopf); });
 
@@ -73,6 +92,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   window.localStorage.clear();
   setzeKalenderFrei(null);
+  setzeNichtHier(null);
   stand.abruf = null;
 });
 
@@ -150,23 +170,28 @@ it('ein gewählter Golfkurs fehlt dagegen, wenn Golf hier noch nicht da ist', as
 it.each([
   ['lädt noch', () => new Promise<GameSummary[]>(() => {})],
   ['kam nicht an', () => Promise.reject(new Error('offline'))],
-])('die Spielliste %s: kein „fehlt hier“', async (_, antwort) => {
+])('die Spielliste %s: kein „fehlt hier“, sondern der eigene Name', async (_, antwort) => {
   vi.mocked(api.games).mockImplementation(antwort);
-  expect(await zeige(sicht(eiland))).not.toHaveTextContent(FEHLT);
+  const knopf = await zeige(sicht(eiland));
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveTextContent('Eiland');
+  erwarteKeinErsatz(knopf);
 });
 
 // Beide Wege nehmen auch ein Gerät mit, dessen Türchen dafür noch zu ist.
 it.each([
-  ['Arena', { arena: 'ice-clash' }, null],
-  ['Arena, Türchen zu', { arena: 'ice-clash' }, ['doppelkopf']],
-  ['Schuhkarton', { ziel: 'schuhkarton' }, null],
-  ['Schuhkarton, Türchen zu', { ziel: 'schuhkarton' }, ['doppelkopf']],
-] as const)('%s: kein „fehlt hier“, auch wenn darunter noch ein fehlendes Spiel steht', async (_, wahl, tueren) => {
+  ['Arena', { arena: 'ice-clash' }, null, 'Bro Ice Clash'],
+  ['Arena, Türchen zu', { arena: 'ice-clash' }, ['doppelkopf'], 'Bro Ice Clash'],
+  ['Schuhkarton', { ziel: 'schuhkarton' }, null, 'Schuhkarton'],
+  ['Schuhkarton, Türchen zu', { ziel: 'schuhkarton' }, ['doppelkopf'], 'Schuhkarton'],
+] as const)('%s: kein „fehlt hier“, auch wenn darunter noch ein fehlendes Spiel steht', async (_, wahl, tueren, name) => {
   setzeKalenderFrei(tueren);
   const gruppe = sicht({ ...eiland, ...wahl });
   const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(gruppe);
   const knopf = await zeige(gruppe);
   expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveTextContent(name);
+  if (tueren) erwarteKeinErsatz(knopf);
   await klick(knopf);
   expect(bereit.mock.calls).toEqual([[true]]);
 });
@@ -239,7 +264,7 @@ it('die Suche nach einem „bald“-Spiel nennt dieses Spiel', async () => {
 it('auch wer führt, liest in der Suche nicht das Ersatzspiel', async () => {
   const knopf = await zeige(sicht({ ...eiland, ...suche('eiland'), ich: 'k1' }));
   expect(knopf.querySelector('small')).toHaveTextContent(t('game.eiland'));
-  expect(knopf).not.toHaveTextContent('Doppelkopf');
+  erwarteKeinErsatz(knopf);
 });
 
 it.each([
@@ -253,4 +278,83 @@ it.each([
 
 it('Raid in der App: Der Hinweis bleibt auch während einer Suche', async () => {
   expect((await zeige(sicht({ ziel: 'raid', ...suche('eiland') }))).querySelector('small')!.textContent).toBe(FEHLT);
+});
+
+it('der Raid-Hinweis ist ganz zu lesen: vier Zeilen und sechs Sekunden', async () => {
+  const knopf = await zeige(sicht({ ziel: 'raid' }));
+  vi.useFakeTimers();
+  try {
+    await klick(knopf);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_900); });
+    expect(screen.getByText(t('sg.meldung.raidFehltGruppe'))).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(screen.queryByText(t('sg.meldung.raidFehltGruppe'))).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+  const css = readFileSync('src/startseite/bereit.css', 'utf8');
+  expect(/\.sg \.sg-meldung > span \{[^}]*line-clamp: (\d)/.exec(css)?.[1]).toBe('4');
+});
+
+it('die Suche nach einem Spiel, das in der Liste fehlt, nennt es trotzdem', async () => {
+  const kart = { modus: { spiel: 'kart', art: null, auffuellen: 'online' } } as const;
+  const knopf = await zeige(sicht({ ...kart, ...suche('kart') }, true));
+  expect(knopf.querySelector('small')!.textContent).toBe('Geschätzt ~30 s · Kartrennen');
+});
+
+it('wechselt die Wahl auf den Schuhkarton hinter geschlossenem Türchen, nennt die Blase ihn', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  await zeige(sicht());
+  await danach(sicht({ ziel: 'schuhkarton' }));
+  expect(screen.getByText('hat Schuhkarton gewählt')).toBeInTheDocument();
+});
+
+describe.each([
+  ['Schuhkarton', { spiel: 'schuhkarton' }],
+  ['Browort', { spiel: 'browort' }],
+  ['Golf-Reise', { spiel: 'golf', art: 'burghof', reise: true }],
+])('allein, hier zuletzt %s gewählt, und im Web läuft eine Suche', (_, gemerkt) => {
+  const zeigeAllein = (spielId: string): Promise<HTMLButtonElement> => {
+    window.localStorage.setItem('brauweg.heimspiel.' + probeKonto().id, JSON.stringify(gemerkt));
+    const gruppe = sicht({ fuehrt: 'k2', modus: { spiel: spielId, art: null, auffuellen: 'online' }, ...suche(spielId) });
+    return zeige({ ...gruppe, mitglieder: gruppe.mitglieder.slice(1) });
+  };
+
+  it('nach Skat: Skat steht da', async () => {
+    expect((await zeigeAllein('skat')).querySelector('small')!.textContent).toBe('Geschätzt ~30 s · Skat');
+  });
+
+  it('nach Poker: Hinweis, und „Gegen Bots“ ist gesperrt', async () => {
+    setzeNichtHier(['easypoker']);
+    const knopf = await zeigeAllein('easypoker');
+    expect(knopf.querySelector('small')!.textContent).toBe(FEHLT);
+    expect(screen.getByRole('button', { name: t('sg.gegenBots') })).toBeDisabled();
+  });
+});
+
+it('geht nur die Antwort auf die Zusage verloren, steht trotzdem da, auf wen man wartet', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new TypeError('Failed to fetch'));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  expect(knopf).toHaveTextContent(FEHLT);
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent('Warte auf Eisvogel');
+});
+
+it('lehnt der Server die Zusage ab, zählt eine spätere aus dem Web nicht als eigene', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new ApiError('gameNotPlayable', 'error.gameNotPlayable', 404));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent(FEHLT);
+});
+
+it('kam die Zusage nie an und wechselt die Wahl, zählt eine spätere aus dem Web nicht als eigene', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new TypeError('Failed to fetch'));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  await danach(sicht());
+  await danach(sicht(eiland));
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent(FEHLT);
 });
