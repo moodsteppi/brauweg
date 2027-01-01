@@ -415,7 +415,8 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('terrarium', TERRARIUM.x, TERRARIUM.z, TERRARIUM.b, TERRARIUM.t, TERRARIUM.h, false, TERRARIUM.y),
   // Flur: Bücherregal, Kommode, Schuhregal; zwei Dosen Schuhcreme sind umgekippt.
   moebel('riesenregal', 40.4, 2.7, 7.6, 3.0, 9),
-  moebel('kommode', 65.2, 13.9, 3.2, 16.6, 5.5),
+  // Oben bleibt die Tür zum Garten frei, unten ein Durchschlupf zur Mauer: Sonst wäre der Gang hinter ihr eine Sackgasse, in der das Alien jeden hätte.
+  moebel('kommode', 65.2, 13.2, 3.2, 15.2, 5.5),
   moebel('vase', 65.2, 9.6, 1.5, 1.5, 2.4, true, 5.5), moebel('briefe', 65.3, 19.2, 1.9, 2.6, 0.3, false, 5.5),
   moebel('schuhregal', 57.6, 1.7, 5.6, 3.4, 3.4),
   moebel('cremedose', 54.0, 14.2, 1.3, 1.0, 0.8),
@@ -695,7 +696,7 @@ export const DINGE: readonly Ding[] = [
   // Garten: neben den Wegen von den Ausgängen zu den Toren, so dass von jedem aus einer in der Nähe ist. Zwei stehen zwischen den Bahnen der Autostrecke.
   ding('strauch', -10.4, 18.2), ding('strauch', -7.4, 12.8), ding('strauch', -12.9, 12.4), ding('strauch', -13.4, 41), ding('strauch', -2.6, 45.0),
   ding('strauch', 4.8, -11.2), ding('strauch', 11.2, -4.8), ding('strauch', 47.2, -2.3), ding('strauch', 11.1, -12.2), ding('strauch', -8.6, -6.4), ding('strauch', 54, -10.1), ding('strauch', 57.2, -10.1), ding('strauch', 72.2, -6.8),
-  ding('strauch', 77.4, 2.2), ding('strauch', 73.9, 3.6), ding('strauch', 77.4, -12.2), ding('strauch', 81.3, -12.3), ding('strauch', 81.4, -2.7),
+  ding('strauch', 77.7, 2.2), ding('strauch', 73.9, 3.6), ding('strauch', 77.4, -12.2), ding('strauch', 81.3, -12.3), ding('strauch', 81.4, -2.7),
   // Garage, in ihrem Bauplan gemessen.
   ...([['karton', 37.4, 50.2], ['tasche', 42.2, 61.2], ['stiefel', 59.6, 59.2], ['korb', 49.2, 50.8], ['schachtel', 42, 56.4], ['papier', 58.0, 53.5]] as const).map(([art, x, z]) => { const p = ortIn({ x, z }); return ding(art, p.x, p.z); }),
   // Bad: der Wäschekorb, eine Rolle Papier neben dem Klo, und was einer liegen lässt, der gleich in die Wanne steigt.
