@@ -650,6 +650,18 @@ export interface GameModule<TParty, TAction, TView, TConfig> {
   nichtGespielt?(party: TParty): boolean;
 
   /**
+   * Steht der Platz dieses Sitzes schon fest, obwohl die Partie noch laeuft?
+   *
+   * Fuer Spiele, in denen man ausscheidet (Tafelrunde, Schwimmen, Bro Bluff)
+   * oder vor den anderen fertig ist (DreckBro).
+   * Wer danach einen Tisch gegen Bots verlaesst, gibt nichts mehr auf: Die
+   * Plattform laesst die Bots zu Ende spielen und bucht das Ergebnis, statt
+   * die Partie wegzuwerfen. Fehlt die Methode, bleibt jedes Verlassen einer
+   * laufenden Partie ein Aufgeben.
+   */
+  platzFest?(party: TParty, seat: number): boolean;
+
+  /**
    * Schaupause: Die Partie zeigt gerade etwas (z.B. die Rundenabrechnung),
    * niemand ist am Zug, und es soll trotzdem von selbst weitergehen.
    *

@@ -341,6 +341,74 @@ test('Cup-Buchung: ein Gast als Gegner zählt wie ein Bot, bucht selbst aber vol
   ]);
 });
 
+/** Anna gewinnt Schach gegen Ben, der seine Adresse nie bestätigt hat. */
+const gegenUnbestaetigt = (a: { anna: string; ben: string }, partyId: string) => ({
+  partyId,
+  gameId: 'brochess' as const,
+  sitze: [
+    { seat: 0, accountId: a.anna, bot: false },
+    { seat: 1, accountId: a.ben, bot: false },
+  ],
+  standings: [
+    { seat: 0, place: 1, left: false },
+    { seat: 1, place: 2, left: false },
+  ],
+  jetzt: AM_ERSTEN,
+});
+
+test('Cup-Buchung: ein Gegner ohne bestätigte Adresse zählt wie ein Gast, aber nur mit dem Schalter', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  await a.ctx.db.update(s.account).set({ emailVerifiedAt: null }).where(eq(s.account.id, a.ben));
+
+  const mit = await cupBuchen(a.ctx.db, {
+    ...gegenUnbestaetigt(a, '00000000-0000-4000-8000-000000000098'),
+    unbestaetigteWieGaeste: true,
+  });
+  // Wie gegen den Gast oben: 3,75 → 4 für Anna; Ben hatte Anna als echte Gegnerin.
+  assert.deepEqual(mit.map((g) => g.pokale), [4, 2]);
+
+  const ohne = await cupBuchen(a.ctx.db, gegenUnbestaetigt(a, '00000000-0000-4000-8000-000000000097'));
+  assert.deepEqual(ohne.map((g) => g.pokale), [10, 2]);
+});
+
+test('Cup-Buchung: die Laufzeit gibt die Bestätigungspflicht weiter, Vorgabe an', async (t) => {
+  const a = await aufbau();
+  t.after(() => a.close());
+  const vorher = process.env.CUP_HEUTE;
+  process.env.CUP_HEUTE = '2027-01-01';
+  t.after(() => {
+    if (vorher === undefined) delete process.env.CUP_HEUTE;
+    else process.env.CUP_HEUTE = vorher;
+  });
+  await a.ctx.db.update(s.account).set({ emailVerifiedAt: null }).where(eq(s.account.id, a.ben));
+
+  for (const [pflicht, partyId, erwartet] of [
+    [undefined, '00000000-0000-4000-8000-000000000096', 4],
+    [false, '00000000-0000-4000-8000-000000000095', 10],
+  ] as const) {
+    const laufzeit = new PartyRuntime(a.ctx.db);
+    if (pflicht !== undefined) laufzeit.bestaetigungPflicht = pflicht;
+    const { gameId, sitze, standings } = gegenUnbestaetigt(a, partyId);
+    const party = {
+      partyId,
+      gameId,
+      module: requireModule(gameId),
+      tableId: partyId,
+      seats: sitze.map((x) => ({ index: x.seat, accountId: x.accountId, permanentBot: x.bot })),
+      leftSeats: new Set<number>(),
+      uebung: false,
+      training: false,
+      cupPokale: [] as { seat: number; pokale: number }[],
+    };
+    await (
+      laufzeit as unknown as { cupBuchen(p: unknown, st: unknown, ausgang: string): Promise<void> }
+    ).cupBuchen(party, standings.map((st) => ({ ...st, points: 0 })), 'abgeschlossen');
+    laufzeit.shutdown();
+    assert.equal(party.cupPokale.find((c) => c.seat === 0)?.pokale, erwartet);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Drei beste Runden je Spiel und Tag
 // ---------------------------------------------------------------------------

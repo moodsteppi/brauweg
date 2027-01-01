@@ -674,6 +674,16 @@ export async function verlasseKiTisch(
   tableId: string,
   accountId: string,
 ): Promise<boolean> {
+  if (!(await istKiTisch(db, tableId, accountId))) return false;
+  await db
+    .update(s.gameTable)
+    .set({ status: 'abandoned' })
+    .where(and(eq(s.gameTable.id, tableId), eq(s.gameTable.status, 'running')));
+  return true;
+}
+
+/** Laeuft der Tisch, und ist dieses Konto daran der einzige Mensch unter Bots? */
+export async function istKiTisch(db: Db, tableId: string, accountId: string): Promise<boolean> {
   const { table, seats } = await tableWithSeats(db, tableId);
   if (table.status !== 'running') return false;
 
@@ -683,13 +693,7 @@ export async function verlasseKiTisch(
   // Ohne einen einzigen Bot ist das kein KI-Match, sondern ein Tisch, dessen
   // Mitspieler noch kommen sollen — den raeumt die Wartelogik.
   const soloWuerfel = table.gameId === 'wuerfelglanz' && seats.length === 1;
-  if (!soloWuerfel && !seats.some((seat) => seat.isBot)) return false;
-
-  await db
-    .update(s.gameTable)
-    .set({ status: 'abandoned' })
-    .where(and(eq(s.gameTable.id, tableId), eq(s.gameTable.status, 'running')));
-  return true;
+  return soloWuerfel || seats.some((seat) => seat.isBot);
 }
 
 export async function touch(db: Db, tableId: string): Promise<void> {

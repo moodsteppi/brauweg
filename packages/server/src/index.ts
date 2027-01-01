@@ -132,6 +132,8 @@ async function main(): Promise<void> {
    */
   const bestaetigungPflicht = mailer.art === 'resend' || config.env !== 'production';
   const runtime = new PartyRuntime(db);
+  // Ohne Mailversand bestaetigt niemand etwas — dann zaehlt im Cup jedes Konto voll.
+  runtime.bestaetigungPflicht = bestaetigungPflicht;
   /* Was diese Ausgabe anbietet (src/umfang.ts) — ohne UMFANG alles. Immer
      eine Zeile: Fehlt auf der Produktion ein Spiel, ist das die erste Stelle,
      an der man nachsieht, und ein vertippter Name steht gleich mit da. */

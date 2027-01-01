@@ -231,6 +231,9 @@ export const BOT_GEWICHT = 0.5;
  * einen Klick: Mit einem zweiten Gerät ließen sich sonst „menschliche"
  * Gegner herstellen, die absichtlich verlieren — Faktor 2 statt 1,25 für
  * jede geschobene Runde. Gebucht wird dem Gast selbst trotzdem voll.
+ *
+ * Dasselbe gilt für ein Konto mit unbestätigter Adresse
+ * (`unbestaetigteWieGaeste` in cup-dienst.ts).
  */
 export const GAST_GEWICHT = BOT_GEWICHT;
 

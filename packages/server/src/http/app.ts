@@ -223,6 +223,7 @@ import {
   tableRules,
   tableWithSeats,
   tischPerCode,
+  istKiTisch,
   verlasseKiTisch,
 } from '../tables/service.js';
 import {
@@ -3203,6 +3204,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
    * wuerden, wird geschlossen statt weitergespielt (verlasseKiTisch). Die
    * Partie wird dabei weggeworfen und nicht abgerechnet — Aufgeben soll keine
    * Abkuerzung zu Trophaeen und Erfahrung sein.
+   *
+   * Davon wieder ausgenommen: Wer schon ausgeschieden ist, gibt nichts mehr
+   * auf (`platzFest`). Die Bots spielen zu Ende, und gebucht wird wie fuer
+   * jemanden, der bis zum Schluss zusieht — auch das Minus fuer einen
+   * hinteren Platz.
    */
   app.post('/api/tables/:tableId/leave', { config: { rateLimit: LIMIT_SCHREIBEN } }, async (request, reply) => {
     const accountId = await requireAccount(request);
@@ -3212,7 +3218,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     // die Spielbildschirme rufen `leave` auch beim blossen Zurueck, und das darf keine laufende
     // Partie aufgeben.
     const { endgueltig } = z.object({ endgueltig: z.boolean().optional() }).parse(request.body ?? {});
-    if (await verlasseKiTisch(deps.db, tableId, accountId)) {
+    // Vermerkt wird es am Sitz, sonst boete die Startseite den Tisch gleich
+    // wieder als „Weiterspielen“ an (Test Robin und Tom, 05.12.2026).
+    const vermerkeAmSitz = () =>
+      deps.db
+        .update(s.tableSeat)
+        .set({ verlassenAm: new Date() })
+        .where(and(eq(s.tableSeat.tableId, tableId), eq(s.tableSeat.accountId, accountId)));
+    if (deps.runtime.platzFest(tableId, accountId) && (await istKiTisch(deps.db, tableId, accountId))) {
+      await vermerkeAmSitz();
+    } else if (await verlasseKiTisch(deps.db, tableId, accountId)) {
       await deps.runtime.verwirf(tableId);
     } else {
       const { table } = await tableWithSeats(deps.db, tableId);
@@ -3224,13 +3239,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         // nicht verlassen“ (Filler-Ueberarbeitung Punkt 7, 06.12.2026, auf Staging nachgestellt).
       } else if (table.status === 'running' && (table.gameId === 'wuerfelglanz' || endgueltig)) {
         // Ein Bot uebernimmt den Sitz fuer den Rest der Partie (`markLeft`), die Strafe bucht
-        // das Ende der Partie. Vermerkt wird es am Sitz, sonst boete die Startseite den Tisch
-        // gleich wieder als „Weiterspielen“ an (Test Robin und Tom, 05.12.2026).
+        // das Ende der Partie.
         await deps.runtime.verlasseLaufendenTisch(tableId, accountId);
-        await deps.db
-          .update(s.tableSeat)
-          .set({ verlassenAm: new Date() })
-          .where(and(eq(s.tableSeat.tableId, tableId), eq(s.tableSeat.accountId, accountId)));
+        await vermerkeAmSitz();
       } else if (table.gameId !== 'wuerfelglanz' || table.status === 'waiting') {
         await leaveLobby(deps.db, tableId, accountId);
       }
