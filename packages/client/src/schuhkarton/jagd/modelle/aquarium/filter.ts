@@ -10,6 +10,7 @@ import { FILTERKLAPPE, WASSERSPIEGEL } from '@brauweg/schuhkarton-kern/jagd/aqua
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { lage, type Bastler, type P2 } from '../../../modelle/stil-haus';
+import type { Filterklangname } from '../../klang/filterklaenge';
 import { kreis } from '../formen';
 import { GLIMMT, LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
 import { Filteralgen } from './filteralgen';
@@ -28,12 +29,14 @@ export const ALGENPLATZ = { ...RADMITTE, z: VORN - 0.04, r: r + 0.16 } as const;
 const ANGEL = { x: F.x + r + 0.06, z: VORN - 0.07 } as const;
 
 export type Filterstand = 'zu' | 'offen' | 'algen';
+export interface Filterlaut { name: Filterklangname; ort: Punkt3; hoehe?: number }
 export class Filter {
   private auf = 0;
   private dreht = 1;
   private winkel = 0;
   private stand: Filterstand = 'zu';
   private sofort = true;
+  private readonly laute: Filterlaut[] = [];
   private readonly algen: Filteralgen;
   private readonly stein: Bone;
   constructor(k: Bastler, private readonly fest: Bone, private readonly rad: Bone, private readonly klappe: Bone, fein: boolean) {
@@ -75,8 +78,16 @@ export class Filter {
       k.bei(lage(m - r + 0.1, 0, -0.08, 0, -R), () => k.drehkoerper([[0.08, 0], [0.08, 0.04], [0, 0.05]], 8, messing));
     }));
   }
-  neu(): void { this.sofort = true; }
-  setze(s: Filterstand): void { this.stand = s; }
+  neu(): void { this.sofort = true; this.laute.length = 0; }
+  setze(s: Filterstand): void {
+    // Geht es nach den Algen wieder auf, reißen sie ab; der Stein klemmt dann erst, wenn sie weg sind, und der eine Klang genügt.
+    if (s !== this.stand && !this.sofort && s !== 'zu') this.laute.push({ name: s === 'algen' ? 'algen_wachsen' : this.stand === 'algen' ? 'algen_reissen' : 'kiesel_klemmt', ort: RADMITTE });
+    this.stand = s;
+  }
+  /** Was seit dem letzten Mal zu hören war, für den Klang. */
+  hole(): Filterlaut[] { return this.laute.splice(0); }
+  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel. */
+  get weg(): readonly Bone[] { return this.auf > 0 ? this.algen.weg : [...this.algen.weg, this.stein]; }
   /** Wie schnell das Rad dreht, 0 bis 1; für den Klang und den Sog. */
   get tempo(): number { return this.dreht; }
   aktualisieren(dt: number): void {

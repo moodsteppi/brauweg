@@ -214,6 +214,11 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   fisch_los: -14.7,
   qualle_schlaegt: -7.8,
   druckwelle: -10.4,
+  kiesel_klemmt: -10.4,
+  algen_wachsen: -10.1,
+  algen_reissen: -8.4,
+  beutel_huepft: -18,
+  beutel_platzt: -13.1,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {
