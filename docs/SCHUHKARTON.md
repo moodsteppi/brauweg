@@ -1247,7 +1247,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 - **Eingang, Raum und Freunde-Fenster passen immer ganz auf den Schirm**, hochkant und quer, ab 320 × 568. Wird es eng, gibt zuerst das Bild nach, dann entfallen Beschriftungen, nie ein Knopf; seitlich wischen lässt sich nur die
   Reihe der Figuren, und die Freunde blättern, statt zu rollen. `node werkzeug/schuhkarton-passt.mjs` misst das im Browser an `proben/raum.html`, in allen Größen und Zuständen, deutsch und englisch, mit und ohne Kerbe. Wer dort etwas
   dazustellt, lässt es laufen. Safari vor 16 kann sich nicht an der eigenen Fläche messen, dort darf die Seite weiter rollen.
-- **Das Titelbild** im Eingang (`rahmen/Bilder.tsx`, Teile in `Titelszene.tsx`, das Bad in `Titelbad.tsx`) zeigt das Haus, wie es im Spiel liegt: hinten vier Zimmer, vorn links das Bad, rechts daneben die Garage. Die Kacheln von
+- **Das Titelbild** im Eingang (`rahmen/Bilder.tsx`, Teile in `Titelszene.tsx`, das Bad in `Titelbad.tsx`, die Terrarien in `Titelterrarien.tsx`) zeigt das Haus, wie es im Spiel liegt: hinten vier Zimmer, rechts an der Küche die Garage, vorn links das Bad, daneben der Terrarienraum mit Momo. Die Kacheln von
   Brauweg nehmen dieselbe Zeichnung als Datei (`public/schuhkarton/titel.svg`); wer am Bild etwas ändert, schreibt sie mit `renderToStaticMarkup(<Titelbild />)` neu, `rahmen.test.tsx` vergleicht beide. Alien, Haus, Bad und Garage passen
   ganz in die quadratische Kachel. In der breiten (16:9) fehlen oben die Fühler und unten der Saum.
 - **Plätze** stellt man mit einem Regler ein, der sich ziehen und wischen lässt und einrastet (`Platzregler.tsx`). Jeder Knopf im Eingang, Warteraum und Ergebnis hat ein Symbol (`Symbole.tsx`).
