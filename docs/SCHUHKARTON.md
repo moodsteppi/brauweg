@@ -1575,13 +1575,15 @@ ins Schloss. Wer eine dieser Bewegungen ändert, ändert die Zeit in `PARTITUR` 
 **Worauf jemand tritt**, sagt allein `untergrundBei()` in `jagd/klang/untergrund.ts`, aus Räumen, Möbeln, Lachen, Schnee und Bach des Kerns. Ein neues Möbel ist aus Holz, solange es dort nicht anders steht. Ist das Rohr
 geplatzt, platscht es 4 m um den Hahn. Schleichen ist 10 dB leiser als Rennen, tiefe Landungen sind lauter.
 
-**Die Inkursion am kleinen Planeten** (`klang/inkursionsklang.ts`, Töne in `klang/inkursionstoene.ts`) klingt vorwärts und rückwärts. Alles ist selbst gerechnet, keine Aufnahme, keine Datei.
+**Die Inkursion am kleinen Planeten** (`klang/inkursionsklang.ts`, Töne in `klang/inkursionstoene.ts`) klingt vorwärts und rückwärts. Alles ist selbst gerechnet: keine Aufnahme, keine Datei, auch das musikalische Gerüst darunter (Stimmen, tiefes Blech, Trommeln, der Akkord am Ende) ist eine eigene Arbeit ohne Melodie.
 
-- **Eine Funktion:** `szene.inkursion(u, richtung, ort?)`, je Bild. `u` geht von 0 bis 1, `richtung` ist 1 (es läuft), 0 (es steht) oder -1 (die Zeit wird zurückgedreht); `inkursion(null, 0)` heißt vorbei. Ohne `ort` klingt es ringsum, für den, der daran dreht. Mit `inkursion(0, 0)` werden die Töne schon vorher gerechnet (am Rechner unter einer Sekunde, nebenher).
-- **Der Plan** (`INKURSIONSPLAN`): Riss bei 0, Raketen nach `RAKETENSTARTS`, jeder Einschlag `RAKETENFLUG` später, Zusammenstoß bei 0,7. Das Bild setzt sich auf dieselben Zahlen, sonst schlägt es neben dem Ton ein.
-- **Vorwärts** klingt jeder Ton in seinem eigenen Tempo, gleich wie lange der Film dauert. **Rückwärts** läuft derselbe Puffer umgedreht, so schnell, wie gedreht wird, und verstummt, wenn niemand dreht. Bei 0 kommt „wieder heil“; fehlt das letzte Stück, holt `null` es nach.
-- **Kommt eine Sekunde lang kein Ruf,** hört alles auf: Sonst brodelte das Grollen nach der Runde weiter.
-- **Anhören und messen:** `inkursionsregler()` und `messeInkursion()` in `klang/probe.ts`. Die Lautstärken stehen als `INKURSION_DB` in `aussteuerung.ts`.
+- **Eine Funktion:** `szene.inkursion(u, richtung, ort?, unten?)`, je Bild. `richtung` ist 1 (es läuft), 0 (es steht) oder -1 (die Zeit wird zurückgedreht); `inkursion(null, 0)` heißt vorbei. Ohne `ort` ist es der Film: direkt, breit, in einem großen Raum. Mit `ort` hören es die anderen im Haus: aus der Richtung des Kastens, dumpf durch das Glas und mit weniger Raketen. `unten` (0 bis 1) ist die Stelle im Bodenblick, solange der Film die Stadt zeigt. Mit `inkursion(0, 0)` werden die Töne schon vorher gerechnet.
+- **Die Zeiten stehen nicht im Klang.** Er liest dieselben Listen wie das Bild: `TAKTE` (`modelle/planet/inkursion.ts`) und `TONLISTE` (`modelle/planet/bodenblick-takt.ts`). Wer dort etwas verschiebt, verschiebt den Ton mit. Zu jedem Eintrag gehört genau ein Ton, zu jeder Rakete dazu ihr Flug, der von einer Seite zur anderen wandert und beim Einschlag ankommt.
+- **Groß klingt, was aus der Stille kommt:** 0,35 s vor dem Erstkontakt und 0,15 s vor dem weißen Kern wird alles andere leise. Die beiden Schläge drängen im Film auch Musik und Geräusche zurück, im Haus fast nur die Musik. Der Anlauf der Hand bleibt immer vorn.
+- **Rückwärts** läuft derselbe Puffer umgedreht, so schnell, wie gedreht wird, und hört in dem Bild auf, in dem sein Eintrag steht. Dazu tickt ein Uhrwerk; bei 0 rastet es ein, und der Akkord steht in Dur.
+- **Eigene Stimmen:** Die Töne zählen nicht zu den 16 am Pult, sonst nähmen sie der Hand und den Schritten den Platz weg. Höchstens `STIMMEN` laufen zugleich, es sind fertige Puffer.
+- **Vibration:** `inkursionsstoss` in `gefuehl/zuordnung.ts`, nach denselben Listen.
+- **Anhören:** `proben/inkursion-mischung.mp3` ist der ganze Film (10,4 s nach `FILMVERLAUF`), 4 s Zurückdrehen und der Ausklang, aufgenommen mit `nimmInkursion()` in `klang/probe.ts`. Dort dreht `inkursionsregler()` von Hand an der Zeit.
 
 **Eine Aufnahme ändern oder ergänzen:** Rezept in `PARTITUR` in `scripts/fangjagd-klang-bauen.py`, bauen (Aufruf im Kopf der Datei; es bricht ab, wenn ein Stück später als 15 ms einsetzt oder am Handy zu viel verliert), den Namen
 in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen. Das Skript braucht einen Ordner mit allen vier Quellen aus der Tafel in `klang-herkunft.md`.
