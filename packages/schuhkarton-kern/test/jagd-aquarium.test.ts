@@ -13,7 +13,7 @@ import type { Lauffigur, Mensch, MenschZustand, Punkt, Punkt3 } from '../src/jag
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, MENSCH, TAUCHEN } from '../src/jagd/werte.js';
 import { PLAETZE, TOR, amPlatz, schwimmstick } from '../src/jagd/bots/schwimmer.js';
-import { E, HAUS, gemeldet, greife as tippe, raeumeAus, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
+import { E, HAUS, fehlerhaft, gemeldet, greife as tippe, raeumeAus, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 
 const FILTER = DURCHGAENGE.find((d) => d.art === 'filter')!;
 /** Stellt die Hand dorthin, ohne Weg. */
@@ -81,6 +81,11 @@ test('Man schwimmt überallhin, steckt nirgends, und niemand fällt aus dem Beck
       assert.equal(in_?.id, undefined, `steckt in ${in_?.id} bei ${f.x} ${f.y} ${f.z}`);
     }
   }
+});
+
+test('Wer am Rand von Wrack, Sims oder Höhle hinabsinkt, rutscht daneben und steckt nie darin', () => {
+  for (const [x, y, z] of [[54.72, 2.2, 61.2], [56.4, 2.2, 60.4], [50.75, 7, 62.5], [49, 7, 61.25], [49, 3.5, 59.85]] as const) for (const [lx, lz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+    schwimme(schwimmer({ x, y, z }), lx, lz, false, 4, (f) => assert.equal(fehlerhaft(f, [], HAUS), null));
 });
 
 test('Zu jeder Kiste ist Platz, und die Höhle hat einen Mund, durch den man schwimmt', () => {
