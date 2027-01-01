@@ -31,7 +31,7 @@
 import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Bereich, type Oeffnung } from './grund.js';
 import { GARAGE_MASS, kreiswinkelIn, ortImPlan, ortIn, rechteckIn, winkelIn } from './garagenplan.js';
-import { FUTTERTISCH, PLANETARIUM, PLANETENSTUFE, TERRARIENRAUM, TERRARIENTUER, WELTBECKEN } from './terrarienraum.js';
+import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, PLANETARIUM, PLANETENSTUFE, SPACARIUM, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, KESSEL, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
 import { imSchaum } from './wanne.js';
@@ -45,7 +45,7 @@ import { aufStadtgrund, imStadt, stadtDavor } from './stadt.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, WaffenArt, WerkzeugArt } from './typen.js';
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH, TAUCHEN } from './werte.js';
-import { BECKEN as AQUARIUM, FILTERKLAPPE, UNTERWASSERKISTEN } from './aquarium.js';
+import { BECKEN as AQUARIUM, FILTERKLAPPE, STEGBRETT, UNTERWASSERKISTEN } from './aquarium.js';
 import { BECKENKOERPER, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
@@ -194,6 +194,8 @@ export const BADBODEN: Flaeche = { id: 'badboden', y: 0, dicke: 0.1, ...von(BAD.
 /** Und der im Heizraum und im Spinnentunnel, soweit er über das Bad hinausreicht. Dass der Tunnel im Bild bergab führt, wissen die Regeln nicht. */
 export const GANGBODEN: Flaeche = { id: 'gangboden', y: 0, dicke: 0.1, ...von(BAD.x1, VERBINDUNG.x1, GRUND.z1, VERBINDUNG.z1) };
 /** Nichts davon ist im Weg: Darauf steht man. */
+/** Das Stück Weltall auf dem Futtertisch: ein Glasklotz, in den niemand hineinkommt. Der Rand davor bleibt frei. */
+const SPACARIUMGLAS: Flaeche = { id: 'spacarium', y: SPACARIUM.hoehe, dicke: SPACARIUM.hoehe - SPACARIUM.boden, ...von(SPACARIUM.x0, SPACARIUM.x1, SPACARIUM.z0, SPACARIUM.z1) };
 export const BOEDEN: ReadonlySet<Flaeche> = new Set([BODEN, GARAGENBODEN, BADBODEN, ...WILDBOEDEN, GANGBODEN, TERRARIENBODEN]);
 
 /** Die Stücke einer Wand zwischen ihren Öffnungen, längs gemessen. */
@@ -244,7 +246,7 @@ export type MoebelArt = 'schrankwand' | 'waesche' | 'schuhkartons' | 'pappwand' 
   | 'korken' | 'knopfturm' | 'schachtelstapel' | 'papprolle'
   | 'vorratsschrank' | 'waschmaschine' | 'glasregal' | 'werkzeugkiste' | 'roboter' | 'gewitterglas' | 'reifen' | 'werkbankbein' | 'schraubstock' | 'pilotensitz' | 'motor'
   | 'blumentopf' | 'giesskanne' | Bettart
-  | 'terrarium' | 'aquarium' | 'becken' | 'quallenkugel' | 'planetenfuss' | 'planetenglas' | 'planetenstufe';
+  | 'terrarium' | 'becken' | 'sandsack' | 'futtersack' | 'planetenfuss' | 'planetenglas' | 'planetenstufe';
 export interface Moebel extends Flaeche { art: MoebelArt }
 /**
  * Eine Regel für jedes neue Möbel: entweder dicht an der Wand oder so weit davon weg, dass eine Figur dazwischenpasst, sonst fällt jemand in den Spalt.
@@ -252,7 +254,7 @@ export interface Moebel extends Flaeche { art: MoebelArt }
  * die Hand 1,5 m, sonst käme sie nicht in den Spalt und niemand mehr an den heran, der darin steht.
  */
 const GRIFFIG: ReadonlySet<MoebelArt> = new Set([
-  'riesensofa', 'armlehne', 'sofalehne', 'fernsehbank', 'riesenbett', 'kopfende', 'nachttisch', 'kommode', 'schuhregal', 'riesenzeile', 'saeule', 'stuhlbein', 'vorratsschrank', 'becken', 'aquarium',
+  'riesensofa', 'armlehne', 'sofalehne', 'fernsehbank', 'riesenbett', 'kopfende', 'nachttisch', 'kommode', 'schuhregal', 'riesenzeile', 'saeule', 'stuhlbein', 'vorratsschrank', 'becken',
 ]);
 /** `unten`: So hoch steht es, etwa auf dem Tisch. */
 const moebel = (art: MoebelArt, x: number, z: number, b: number, t: number, h: number, rund = false, unten = 0): Moebel =>
@@ -297,7 +299,7 @@ const SCHRANKTEILE: readonly Moebel[] = (() => {
     laengs('schuhkartons', 3, 1, 2), laengs('pappwand', 4, 0, 0), quer('pappwand', 1, 4, 4), laengs('schuhkartons', 4, 1, 1), quer('schuhkartons', 2, 4, 4),
   ];
 })();
-export interface Hochplatte extends Flaeche { art: 'esstisch' | 'stuhl' | 'couchtisch' | 'tischtuch' | 'rueckenlehne' | 'werkbank' | 'regalbrett' | 'rutschbrett' | 'fensterbank' | 'fensterbrett' | 'futtertisch' | 'planettisch' }
+export interface Hochplatte extends Flaeche { art: 'esstisch' | 'stuhl' | 'couchtisch' | 'tischtuch' | 'rueckenlehne' | 'werkbank' | 'regalbrett' | 'rutschbrett' | 'fensterbank' | 'fensterbrett' | 'futtertisch' | 'momotisch' | 'beckentisch' | 'schlupfbrett' | 'planettisch' }
 const platte = (art: Hochplatte['art'], y: number, dicke: number, r: Rechteck): Hochplatte => ({ id: art, art, y, dicke, ...r, ...(art === 'tischtuch' ? { griffig: KLETTERN.imHaus } : {}) });
 /**
  * Was hoch über dem Boden hängt und worunter man hindurchläuft: Platten von Esstisch, Stuhl und Couchtisch, die Lehne des Stuhls und das Tischtuch, das
@@ -332,6 +334,10 @@ export const HOCHPLATTEN: readonly Hochplatte[] = [
   ].map(rechteckIn),
   // Bei den Terrarien: Hier schneidet das Alien ihr Futter klein.
   platte('futtertisch', FUTTERTISCH.hoehe, 0.4, von(FUTTERTISCH.x0, FUTTERTISCH.x1, FUTTERTISCH.z0, FUTTERTISCH.z1)),
+  // Auf dem einen steht das große Terrarium, auf dem anderen die drei kleinen Welten. Vor dem Schlupfloch ragt ein Brett über die Kante: Sonst stünde man dort mit den Fersen im Leeren.
+  platte('momotisch', MOMOTISCH.hoehe, MOMOTISCH.platte, von(MOMOTISCH.x0, MOMOTISCH.x1, MOMOTISCH.z0, MOMOTISCH.z1)),
+  platte('beckentisch', BECKENTISCH.hoehe, BECKENTISCH.platte, von(BECKENTISCH.x0, BECKENTISCH.x1, BECKENTISCH.z0, BECKENTISCH.z1)),
+  platte('schlupfbrett', MOMOTISCH.hoehe, 0.25, von(SCHLUPFLOCH.x0 - 0.5, STEGBRETT.x0, MOMOTISCH.z1, STEGBRETT.z1)),
   // Der Tisch mit dem kleinen Planeten (modelle/planet/).
   platte('planettisch', PLANETARIUM.boden, PLANETARIUM.platte, von(PLANETARIUM.x - PLANETARIUM.tisch, PLANETARIUM.x + PLANETARIUM.tisch, PLANETARIUM.z - PLANETARIUM.tisch, PLANETARIUM.z + PLANETARIUM.tisch)),
   // Unter dem Blumenfenster im Wohnzimmer (fensterplatz.ts).
@@ -356,7 +362,7 @@ export const RAUMSCHIFF = {
   beine: { ...RAUMSCHIFF_MASS.beine, winkel: RAUMSCHIFF_MASS.beine.winkel.map(kreiswinkelIn) },
 } as const;
 /** Der Glaskasten der Kreatur (terrarium.ts). Er steht im großen Terrarium, im Schacht des Felsens hinter der Höhle (biosphaere.ts). */
-export const TERRARIUM = { x: VERSATZ.x + 7.6, y: 0, z: VERSATZ.z + 14.35, b: 4.4, t: 2.3, h: 2.5 } as const;
+export const TERRARIUM = { x: VERSATZ.x + 7.6, y: VERSATZ.y, z: VERSATZ.z + 14.35, b: 4.4, t: 2.3, h: 2.5 } as const;
 /** Hier steht, wer daran arbeitet: in der Höhle, mit dem Gesicht zur Scheibe. */
 export const TERRARIUMPLATZ = { x: TERRARIUM.x, y: TERRARIUM.y, z: VERSATZ.z + 15.95, winkel: Math.PI } as const;
 /** Und hier sitzt die Kreatur darin, auf ihrem Moos. */
@@ -428,8 +434,11 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('streichholz', 57.0, 19.4, 1.6, 0.9, 0.8),
   // Garage: das Regal mit den Gläsern, aus denen etwas herausschaut, die Waschmaschine mit dem Strudel, der halbfertige Roboter, das Gewitter im Glas und die Schwebereifen.
   ...GARAGENMOEBEL.map(rechteckIn),
-  // Terrarien: das Aquarium an der hinteren Wand und rechts drei Becken, jedes höher als das davor. Über sie kommt man bis auf den Deckel vom Aquarium. Mitten im Raum die Kugel mit den Quallen.
-  ...WELTBECKEN.map((w) => { const r = von(w.x0, w.x1, w.z0, w.z1); return moebel('becken', r.x, r.z, r.b, r.t, w.hoehe); }),
+  // Terrarien: rechts drei Becken auf ihrem Tisch, und die Tischbeine.
+  ...WELTBECKEN.map((w) => { const r = von(w.x0, w.x1, w.z0, w.z1); return moebel('becken', r.x, r.z, r.b, r.t, w.hoehe - w.boden, false, w.boden); }),
+  ...TISCHBEINE.map(({ tisch, x, z }) => moebel('saeule', x, z, TISCHBEIN, TISCHBEIN, tisch === 'momotisch' ? MOMOTISCH.hoehe : BECKENTISCH.hoehe)),
+  // Der bequeme Weg hinauf: über den Sandsack auf die Bücher und von dort auf den großen Tisch, und über das Futter auf den kleinen.
+  moebel('sandsack', 56.45, 55.4, 1.5, 1.5, 0.8), moebel('buecher', 54.8, 55.15, 1.8, 1.6, 1.6), moebel('futtersack', 60.6, 54.9, 1.4, 1.5, 1.25),
   ...beine('saeule', 'futtertisch', 1),
   // Der dicke Fuß unter dem Tisch des Planeten, die Bücher als Stufe davor, und darauf das Glas: oben spitz, daran findet niemand Halt.
   moebel('planetenfuss', PLANETARIUM.x, PLANETARIUM.z, 2 * PLANETARIUM.fuss, 2 * PLANETARIUM.fuss, PLANETARIUM.boden - PLANETARIUM.platte, true),
@@ -644,7 +653,7 @@ export const FEST: readonly Flaeche[] = [
   SCHRANKSTURZ,
   ...WILDBOEDEN, ...WILDTEILE,
   BADBODEN, ...BADLOECHER.map((l, i): Flaeche => ({ id: `sturz-bad-${i}`, ...von(l.von, l.bis, BADTUER.bei, BAD.z0), y: MAUER.hoehe, dicke: MAUER.hoehe - BADLOCHHOEHE })), ...BADTEILE, AUSLASSROHR,
-  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, ...BECKENKOERPER, AQUARIUMSTEG,
+  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, SPACARIUMGLAS, ...BECKENKOERPER, AQUARIUMSTEG,
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: k.y + KASTENMASS.h, dicke: KASTENMASS.h })),
 ];
 // ---------------------------------------------------------------- Dinge: verstecken, heben, wegwehen
@@ -713,7 +722,8 @@ export const DINGE: readonly Ding[] = [
   // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
-  ding('karton', 38.0, 57.4), ding('korb', 41.5, 57.5), ding('tasche', 45.2, 57.6), ding('schachtel', 59.8, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 60.2, 55.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
+  // Das meiste ist unter den großen Tisch geraten.
+  ding('karton', 61.7, 50.3), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('schachtel', 43, 62.6), ding('hocker', 41.5, 58), ding('klorolle', 52.2, 54.4), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.
@@ -740,11 +750,11 @@ export function dingBeine(nr: number, ort: Punkt): Flaeche[] {
 export const flitzerFlaeche = ({ x, y, z }: Punkt3): Flaeche => ({ id: 'flitzer', x, z, b: 2 * FLITZER.radius, t: 2 * FLITZER.radius, y: y + FLITZER.hoehe, dicke: FLITZER.hoehe, rund: true });
 /** Das Terrarium von oben. */
 const GLASGRUND: Rechteck = von(GLASHAUS.x0, GLASHAUS.x1, GLASHAUS.z0, GLASHAUS.z1), BECKENGRUND: Rechteck = von(AQUARIUM.x0, AQUARIUM.x1, AQUARIUM.z0, AQUARIUM.z1);
-/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Terrarium, Aquarium, Schuhkarton. So hoch, dass er nirgends darauf liegen bleibt; nur auf dem Bett, unter das er auch nicht passt, darf er landen. */
+/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Schuhkarton, Aquarium, oben ins Terrarium. So hoch, dass er nirgends darauf liegen bleibt; nur auf dem Bett, unter das er auch nicht passt, darf er landen. */
 const FLITZERSPERREN: readonly Flaeche[] = [
   ...MAUSELOECHER.map((m) => laengs(m.achse, MAUER[m.achse], MAUER.dicke, [m.von, m.bis])),
-  von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), GLASGRUND, BECKENGRUND, von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
-].map((r, i): Flaeche => ({ id: `flitzersperre-${i}`, y: 99, dicke: 99, ...r })).concat({ id: 'flitzersperre-bett', y: BETT.oben, dicke: BETT.oben, ...von(BETT.x0, BETT.x1, BETT.z0, BETT.z1) });
+  von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), BECKENGRUND, von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
+].map((r, i): Flaeche => ({ id: `flitzersperre-${i}`, y: 99, dicke: 99, ...r })).concat({ id: 'flitzersperre-glas', ...GLASGRUND, y: 99, dicke: 99 - MOMOTISCH.hoehe }, { id: 'flitzersperre-bett', y: BETT.oben, dicke: BETT.oben, ...von(BETT.x0, BETT.x1, BETT.z0, BETT.z1) });
 /** Die Wand mit der Haustür, und dieselbe mit dem Loch unten darin, durch das er fährt, solange die Katzenklappe offen ist. */
 const VORDERWAND = AUSSENWAENDE[0]!, VORDERWAND_OFFEN = mitTuerloch(VORDERWAND);
 /**
@@ -831,7 +841,7 @@ const WAFFENRAND = 0.5;
 export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], leute: readonly Punkt[] = [], aufLoch = false): boolean {
   const m = DINGMASS[DINGE[nr]!.art], f = dingFlaeche(nr, ort), luft = m.beine ? GASSE : 0.05;
   if (!(drinnen(DINGE[nr]!) ? imZimmer : beete)(f, luft)) return false;
-  if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft) || zuNah(f, GLASGRUND, luft) || zuNah(f, BECKENGRUND, luft)) return false;
+  if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft) || zuNah(f, BECKENGRUND, luft)) return false;
   if (FEST.some((k) => !BOEDEN.has(k) && unterkante(k) < m.h && zuNah(f, k, luft)) || zuNah(f, AUTOSTRECKE, 0)) return false;
   if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt' || d.lage === 'fehlt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
   if (WAFFENLAGEN.some((e) => zuNah(f, e, WAFFENRAND))) return false;
@@ -987,7 +997,7 @@ export const ABLAGEN: readonly Punkt3[] = [
   [43.9, 59.85, FUTTERTISCH.hoehe], [36.7, 63.3],
 ].map(([x, z, y]) => ({ x: x!, y: y ?? 0, z: z! }));
 const WAFFENLAGEN: readonly Rechteck[] = Object.values(WAFFENPLAETZE).map((p) => ({ ...p, b: 0, t: 0 }));
-/** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann, vor den Mauselöchern, vor beiden Enden und der Luke vom Spinnentunnel und vor beiden Zugängen vom Terrarium. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
+/** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann, vor den Mauselöchern, vor beiden Enden und der Luke vom Spinnentunnel und dort, wo es auf die Tische der Terrarien hinaufgeht. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
 const FREIHALTEN: readonly Punkt[] = [
   ...ABLAGEN,
   ortIn<Punkt>({ x: DACHPULT_MASS.x, z: DACHPULT_MASS.z - DACHPULT_MASS.t }),
@@ -997,7 +1007,8 @@ const FREIHALTEN: readonly Punkt[] = [
   ...MAUSELOECHER.flatMap((l) => [-0.8, 0.8].map((quer) => (l.achse === 'x' ? { x: MAUER.x + quer, z: (l.von + l.bis) / 2 } : { x: (l.von + l.bis) / 2, z: MAUER.z + quer }))),
   ...BADLOECHER.flatMap((l) => [BADTUER.bei - 0.3, BAD.z0 + 0.3].map((z) => ({ x: (l.von + l.bis) / 2, z }))),
   ...[VERBINDUNG.x0 - 0.6, VERBINDUNG.x1 + 1].map((x) => ({ x, z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 })), { x: (TUNNELLUKE.von + TUNNELLUKE.bis) / 2, z: HEIZRAUM.z1 - 0.8 },
-  { x: (SCHLUPFLOCH.x0 + SCHLUPFLOCH.x1) / 2, z: GLASHAUS.z1 + 0.8 }, { x: GLASHAUS.x1 + 0.9, z: KLAPPE.z0 + 0.7 }, { x: GLASHAUS.x1 + 0.9, z: KLAPPE.z1 - 0.7 },
+  // Der Fuß von beiden Wegen auf die Tische.
+  { x: 57.8, z: 55.4 }, { x: 60.6, z: 56.2 },
 ];
 /** Durch diese geht man hinaus. Der Weg durch die Luft (FLIEGERWEG) gehört nicht dazu: Er braucht kein Werkzeug, und durch seinen Käfig kommt niemand in den Garten. */
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
@@ -1181,18 +1192,18 @@ export function gangOrt(gang: Gang): Punkt3 & { winkel: number | null } {
 
 /**
  * Wo die Kreatur entlangläuft (kreatur.ts): Stellen am Boden, überall mit gut einem halben Meter Luft zu allem, was fest steht, durch alle vier Zimmer und alle vier Türen. Die erste liegt vor
- * der großen Klappe vom Terrarium. `kanten`: Zwischen welchen beiden sie geradeaus läuft. Ob die Wege frei sind und alles zusammenhängt, prüft jagd-kreatur.test.ts.
+ * dem Tisch, auf dem das Terrarium steht: Dort hüpft sie herunter. `kanten`: Zwischen welchen beiden sie geradeaus läuft. Ob die Wege frei sind und alles zusammenhängt, prüft jagd-kreatur.test.ts.
  */
 export const KREATURNETZ: { readonly punkte: readonly Punkt[]; readonly kanten: readonly (readonly [number, number])[] } = {
   punkte: ([
-    [52.1, 51.9], [34, 12], [34, 35], [25, 23], [50, 23], [2.2, 21.7], [15.4, 32.4], [39.8, 37.4], [39, 32.4], [48.4, 36.6],
+    [54.9, 51.9], [34, 12], [34, 35], [25, 23], [50, 23], [2.2, 21.7], [15.4, 32.4], [39.8, 37.4], [39, 32.4], [48.4, 36.6],
     [12, 36.2], [1.1, 30.3], [55.6, 5.8], [38.3, 17.3], [57.8, 29.4], [61.1, 7.5], [46.6, 13.7], [55.5, 17], [58.6, 12.5], [3.2, 25.5],
     [51, 8.6], [18.9, 11.6], [8.8, 28.7], [26.5, 9.7], [56.3, 37.7], [1.9, 35.5], [32.2, 30.1], [2.1, 15.4], [62.7, 35.3], [24.3, 16.4],
     [41.5, 6.5], [44.3, 33.7], [51.6, 30.4], [44.7, 27.4], [19.7, 21.9], [30.2, 18.6], [46.3, 19.5], [39, 12.2], [21.2, 7.3], [36, 6.1],
     [55.4, 24.5], [62.8, 29.7], [7.5, 33.8], [30.9, 7], [9, 41.1], [36.1, 40.8], [29, 14.2], [27.1, 30], [8, 21.8], [51.6, 13.9],
     [60.5, 24.8],
     // Von den Terrarien in die Küche, und die Spielecke im Schlafzimmer.
-    [57.4, 50.6], [57.4, 45.2], [15.6, 16.6],
+    [55.6, 48.7], [57.4, 45.2], [15.6, 16.6],
   ] as const).map(([x, z]) => ({ x, z })),
   kanten: [
     [0, 51], [51, 52], [52, 24], [53, 21], [53, 29], [53, 34], [1, 13], [1, 37], [1, 39], [1, 43], [2, 8], [2, 26], [2, 45], [3, 29], [3, 35], [3, 47], [4, 14], [4, 17], [4, 32],
@@ -1205,7 +1216,7 @@ export const KREATURNETZ: { readonly punkte: readonly Punkt[]; readonly kanten: 
 
 // ---------------------------------------------------------------- Höhen
 
-const GLASDECKEL: Flaeche = BIOSPHAERE.find((f) => f.id === 'bio-deckel')!;
+const GLASDECKEL: Flaeche = BIOSPHAERE.find((f) => f.id === 'bio-deckel')!, UNTERM_TISCH = MOMOTISCH.hoehe - MOMOTISCH.platte;
 /** Die höchste Fläche an dieser Stelle, die nicht über y liegt. null nur jenseits des Zauns oder unter dem Boden. */
 export function flaecheUnter(x: number, z: number, y: number, fest: readonly Flaeche[]): Flaeche | null {
   let beste: Flaeche | null = null;
@@ -1214,12 +1225,13 @@ export function flaecheUnter(x: number, z: number, y: number, fest: readonly Fla
 }
 /**
  * Worüber die Hand schwebt; um alles Höhere greift sie herum. Unter Tischplatten greift sie hindurch, außer sie sucht oben: `hand` ist die Höhe, bis zu der
- * für sie alles zählt. Über das Terrarium gleitet sie auf dem Deckel: Wer darunter sitzt, zieht sie nicht hinein.
+ * für sie alles zählt. Über das Terrarium gleitet sie auf dem Deckel, sobald sie jemanden auf dem Tisch sucht: Wer darin sitzt, zieht sie nicht hinein. Sonst sucht sie unter seinem Tisch wie unter jedem anderen.
  */
 export function obersteFlaeche(x: number, z: number, fest: readonly Flaeche[], hand = 0): Flaeche | null {
-  if (imGlashaus({ x, z })) return GLASDECKEL;
+  const glas = imGlashaus({ x, z });
+  if (glas && hand > UNTERM_TISCH && fest.includes(GLASDECKEL)) return GLASDECKEL;
   let beste: Flaeche | null = null;
-  for (const f of fest) if (f.y <= (unterkante(f) > DURCHGANGSHOCH ? hand : Math.max(HANDHOCH, hand)) + EPS && (!beste || f.y > beste.y) && liegtUeber(f, x, z)) beste = f;
+  for (const f of fest) if (!(glas && f.y > UNTERM_TISCH) && f.y <= (unterkante(f) > DURCHGANGSHOCH ? hand : Math.max(HANDHOCH, hand)) + EPS && (!beste || f.y > beste.y) && liegtUeber(f, x, z)) beste = f;
   return beste;
 }
 

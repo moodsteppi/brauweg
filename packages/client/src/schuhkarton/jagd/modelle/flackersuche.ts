@@ -7,6 +7,7 @@
 import { InstancedBufferGeometry, InstancedMesh, SkinnedMesh, Vector3, type Material, type Mesh, type Object3D } from 'three';
 
 import { INNEN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { VERSATZ, imGlashaus } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { AUSSENWAND, GARAGE, GARAGENTOR, inVerbindung } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { TERRARIENRAUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
@@ -216,6 +217,8 @@ export function sichtbarkeit(n: Netzliste, da: (p: Vector3) => boolean = imFreie
     const schatten = n.dicht[f.a] === 2 || n.dicht[f.b] === 2, hin = new Vector3().fromArray(nach, (n.dicht[f.a] === 2 ? f.b : f.a) * 3), u = new Vector3(), v = new Vector3(), o = new Vector3(), r = new Vector3();
     // Die Unterseite von etwas, das auf oder dicht über dem Boden liegt, sieht niemand, auch wenn es nach oben offen ist: So tief kommt keine Kamera.
     if ((f.gleich || schatten) && hin.y < -0.7 && f.ort[1] < bodenhoehe({ x: f.ort[0], z: f.ort[2] }) + 0.25) return false;
+    // Ebenso im großen Terrarium: Es steht auf seinem Tisch, und dessen Platte ist dazwischen.
+    if (hin.y < -0.7 && Math.abs(f.ort[1] - VERSATZ.y) < 0.25 && imGlashaus({ x: f.ort[0], z: f.ort[2] })) return false;
     u.set(Math.abs(hin.x) < 0.7 ? 1 : 0, Math.abs(hin.x) < 0.7 ? 0 : 1, 0).cross(hin).normalize(); v.copy(hin).cross(u);
     for (const s of [1, -1]) {
       o.set(...f.ort).addScaledVector(hin, s * 0.006);
