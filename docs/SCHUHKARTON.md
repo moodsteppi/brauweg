@@ -193,6 +193,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 | `toilette` | Bad, auf dem Tritthocker vor dem Klo | Klobürste | das Klo mit einem Deckel, der drei Augen hat; heraus kommt man aus einem Rohr links vom Haus |
 | `grabung` | unter dem Flur, am Ende des Erdgangs nach Norden | Schaufel | eine Erdwand; das Loch darin wächst mit jedem Riegel |
 | `filter` | im Aquarium, 7,6 m hoch in der Südwand hinter den Quallen | Kiesel | eine Filterklappe mit Rad; der Kiesel klemmt zwischen den Zähnen. Wie ein Weg aus dem Wildgarten: gleich frei, ohne Gartentor |
+| `wurmloch` | an der Scheibe des kleinen Planeten, auf dem Tischrand über der Büchertreppe | Sternring | ein Ring aus dunklem Metall mit drei Marken; offen dreht sich darin ein Strudel. Geht jede Runde, gleich frei, ohne Gartentor; während der Inkursion gesperrt |
 
 | Menschen | Kästchen mit Schlüssel | davon nötig | Riegel je Kästchen | Riegel je Ausgang (Grabung doppelt) |
 | --- | --- | --- | --- | --- |
@@ -521,6 +522,16 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 - **Inkursion** (Sabotage): Alles hängt an einer Zahl `u` von 0 bis 1 (`inkursion.ts`, reine Rechnung), vorwärts beim Auslösen, rückwärts beim Reparieren. 0–0,15 reißt der Raum glutrot auf und eine zweite Erde schiebt sich heraus, bis 0,7 beschießen sie sich (16 Raketen, Krater, Risse, Städte gehen aus), ab 0,72 schieben sie sich ineinander (an der Naht abgeflacht, darum ein Kranz aus Krustenschollen und ein breites Band mit Glut, bei 0,9 ein kurzes Weiß mit Druckwelle). Alle Ereignisse stehen in `TAKTE` (Zeit, Art, welche Erde, Seite, Stärke), Bild und Ton lesen dieselbe Liste. Die Trümmer (`truemmer.ts`) sind zwei eigene Aufrufe, am alten Handy 1800 Dreiecke, und fliegen auch aus dem Kasten heraus. Die beiden Welten drehen sich dabei mit dem Betrachter, damit sie von überall, auch von oben, ganz im Kasten zu sehen sind. Gezeichnet in einem zweiten Programm (`inkursion-shader.ts`), das nur bei `u > 0` läuft; dazu ein roter Widerschein auf Tisch und Boden (`schein.ts`). „Weniger Bewegung“: kein Flackern, schwächere Blitze.
 - **Anschluss:** `Hausmodell.inkursion(u, hebel, zeit)` je Bild. Der Messinghebel steht bei `PLANETARIUM.hebel` auf dem Rand neben den Büchern (`hebel.ts`, Stellung 0–1); er ist kein Hindernis. Bots finden den Weg auf den Tisch.
 - **Ansehen:** `npx vite` in `packages/client`, dann `/src/schuhkarton/jagd/proben/planet.html`, mit `?u=0.5` an einer Stelle, mit `?film=1` als Schleife (19,5 s: vier Einstellungen und zurück).
+
+**Das Wurmloch** (`WURMLOCH` in `arena.ts`, Maße in `WURMLOCHRING`, Regeln in `jagd/wurmloch.ts`). Ein Ausgang an der Scheibe des kleinen Planeten, auf der Seite zur Büchertreppe. Wer hindurch ist, ist frei, ohne Gartentor.
+
+- **Gelost wird er nicht:** Er geht jede Runde und hat eine eigene Farbe (Türkis, `Ausgangfarbe` 5). Dafür liegt sein Werkzeug, der **Sternring**, immer mindestens 42 m weit weg (`ERKUNDEN.ringWeit`).
+- **Öffnen:** Ring ansetzen und Schlösser knacken wie überall; das letzte Schloss ist der Ring selbst (`knack/marken.ts`, `knackspiel/Marken.tsx`). Drei Sterne kreisen um ihn, man dreht ihn mit dem Finger mit und lässt los,
+  wenn jede Marke auf ihrem Stern steht, dreimal, jedes Mal schneller und andersherum. Daneben summt er, und das Alien hört es; verloren geht nichts. Die Kamera tritt dafür heran (`planet/ringblick.ts`).
+- **Hinein** läuft man einfach. Das Alien näht ihn mit der **Nähkanone** wieder zu (`faden`): fünf kreisende Ösen, immer in die übernächste, am Ende steht ein Stern.
+- **Während der Inkursion** ist er gesperrt, offen wie zu: kein Ansetzen, kein Knacken, kein Hindurch. Gefragt wird danach nur in `sperre` (`wurmloch.ts`), alle anderen lesen `gesperrt` am Durchgang, auch das Gerät für seinen Hinweis. Was geschafft war, bleibt.
+- **Bild** (`planet/wurmloch.ts`, Programm in `wurmloch-shader.ts`): Ring, Strudel, Wiese dahinter, Sterne, Staub und Faden sind ein einziger Aufruf. Zu sehen ist davon nichts, bis er freigeschaltet ist. Klänge: `klang/wurmlochklaenge.ts`, alle gerechnet.
+- **Ansehen:** `runde.html?rolle=mensch&lage=ausgang&art=wurmloch&stand=bereit|offen&oben=1`, der Ring mit `lage=marken`, die Waffe mit `rolle=alien&lage=waffe&art=wurmloch&stand=spielt`.
 
 **Das Spacarium** (`SPACARIUM` in `jagd/terrarienraum.ts`, `modelle/spacarium/`) steht auf dem Futtertisch: ein Becken, in dem ein Stück Weltall ist, größer als das Becken selbst.
 
@@ -1003,6 +1014,7 @@ Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steh
 | `dornen` Dornenwerfer | Schneise vom Mäher | eine Ranke Samen für Samen hinüberwachsen lassen, jeder in Reichweite ihrer Spitze und um die Glut herum | zu weit weg oder verbrannt |
 | `biber` Stammkanone | Damm | drei Reihen Äste mit einer Lücke, die im Wasser hin und her treibt; der Stamm braucht eine Weile, also zielt man vor | neben der Lücke |
 | `algen` Algenwerfer | Filter im Aquarium | drei Schlitze, unter jedem steigen Blasen auf: Trifft die Spore eine Blase, fährt sie darin hinauf und wächst oben fest; die Strömung schiebt jeden Schuss zur Seite, einmal links, einmal rechts | an der Blase vorbeigetrieben, am Schlitz weggeblasen |
+| `faden` Nähkanone | Wurmloch | fünf Ösen kreisen am Rand, geschossen wird immer in die übernächste, die leuchtet; die Nadel braucht 0,35 s, also zielt man vor | in den Strudel |
 
 Ein geübter Finger braucht 2,5 bis 3,7 s. **Eine neue Waffe** braucht: ihre Art in `typen.ts`, Einträge in `WAFFE_FUER`, `WAFFENPLAETZE` und `STATIONEN`, Zahlen in `WAFFENSPIEL`, ein Spiel in `spiele/waffen/`, eine Form in `modelle/waffenform.ts`, wenn sie etwas zurücklässt, eine Spur in `modelle/waffenspur.ts`, einen `Waffenbau` in
 `werkfeld/waffen/`, eine Station in `werkfeld/lage.ts` und ihre Texte in `i18n`. Die Tests gehen die Listen durch und sagen, was fehlt.

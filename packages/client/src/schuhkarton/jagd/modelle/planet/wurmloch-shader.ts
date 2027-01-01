@@ -55,12 +55,12 @@ void main() {
     if (uDa <= 0.01) discard;
     // Dunkles Metall mit Sternenstaub darin, der wandert.
     float hell = 0.5 + 0.5 * vN.y, kante = abs(dot(vN, vAuge));
-    vec3 metall = mix(vec3(0.13, 0.12, 0.2), vec3(0.36, 0.35, 0.5), smoothstep(0.35, 0.95, hell));
+    vec3 metall = mix(vec3(0.05, 0.045, 0.1), vec3(0.15, 0.14, 0.25), smoothstep(0.35, 0.95, hell));
     float staub = step(0.965, h2(floor(vec2(w * 42.0 + uZeit * 0.35, l * 60.0))));
     metall += staub * mix(eis, vec3(1.0), 0.5);
-    if (vTeil > 1.5) metall = mix(vec3(1.0, 0.82, 0.36), vec3(1.0, 0.98, 0.8), smoothstep(0.4, 0.9, hell)) * (0.85 + 0.15 * uStern);
+    if (vTeil > 1.5) metall = mix(vec3(0.9, 0.5, 0.08), vec3(1.0, 0.72, 0.2), smoothstep(0.3, 0.8, hell));
     metall = mix(metall, vec3(0.96, 0.25, 0.2), uSumm * 0.55);
-    farbe = mix(vec3(0.1, 0.09, 0.14), metall, smoothstep(0.22, 0.34, kante)); deckt = 1.0;
+    farbe = mix(vec3(0.02, 0.018, 0.03), metall, smoothstep(0.22, 0.34, kante)); deckt = 1.0;
     gl_FragColor = vec4(farbe, 1.0);
     #include <colorspace_fragment>
     return;

@@ -299,8 +299,8 @@ describe('Gerät und Server sind sich einig', () => {
       geschafft += e.geschafft; fehler += e.gezeigt.length;
     }
     expect(geschafft).toBeGreaterThan(2);
-    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen, an der Kurbel quietscht es nur, und beim Gießen lässt der Bot nichts überlaufen: Das tut unten einer, der nie loslässt.
-    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'giessen', 'kurbeln'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
+    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen, an der Kurbel quietscht es nur, und der Sternring summt, und beim Gießen lässt der Bot nichts überlaufen: Das tut unten einer, der nie loslässt.
+    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'giessen', 'kurbeln', 'marken'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
   });
   it.each([0, 60, 150])('giessen bei %i ms je Richtung, ohne je loszulassen: Jedes Überlaufen zählt auf beiden Seiten einmal', (ms) => {
     const e = gegenDenServer('giessen', ms / 1000, 5, 20, (a, um) => (a.art === 'giessen' && !a.giesst ? { spiel: 'giessen', giesst: true, um } : null));

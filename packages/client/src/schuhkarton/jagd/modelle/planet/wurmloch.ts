@@ -60,7 +60,7 @@ export class Wurmloch {
     }));
     this.netz.name = 'wurmloch';
     // Nach Norden gewandt, zu dem hin, der auf dem Tischrand steht, und eine Handbreit vor der Scheibe.
-    this.netz.position.set(O.x, O.y, O.z - 0.03);
+    this.netz.position.set(O.x, O.y, O.z - 0.05);
     this.netz.rotation.y = Math.PI;
     this.netz.scale.setScalar(O.r);
     // Über der Scheibe und allem, was sie selbst dazuzählt.

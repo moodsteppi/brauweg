@@ -236,9 +236,9 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   algen_reissen: -8.4,
   beutel_huepft: -18,
   beutel_platzt: -13.1,
-  ring_summt: -19.3,
-  wurmloch_auf: -15.3,
-  faden_naeht: -10.9,
+  ring_summt: -24.6,
+  wurmloch_auf: -18.7,
+  faden_naeht: -12.1,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

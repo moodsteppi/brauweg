@@ -16,7 +16,7 @@ import { aufFeld, FAELLT, QUADRAT, unterwegs, type Waffenbau } from './gemeinsam
 const Z = SPIEL.faden, OESEN = Array.from({ length: Z.oesen }, (_, i) => i), STAUB = Array.from({ length: 14 }, (_, i) => i), GARN = { farbe: FADENROSA, licht: [0.5, 0.6] as [number, number] };
 interface Teile { arme: Teil; innen: Teil; oesen: Teil[]; gilt: Teil; stiche: Teil[]; zug: Teil; nadel: Teil; staub: Teil[]; stern: Teil }
 /** Ein Arm des Strudels: von der Mitte nach außen, zum Ende hin dünner. */
-const arm = (r: number, w: number): string => { const p = (t: number, breit: number): string => { const a = w + t * 3.1 + breit, q = r * (0.16 + 0.8 * t); return `${(Math.cos(a) * q).toFixed(1)} ${(Math.sin(a) * q).toFixed(1)}`; }, n = 8; return `M${Array.from({ length: n + 1 }, (_, i) => p(i / n, 0)).join('L')}L${Array.from({ length: n + 1 }, (_, i) => p(1 - i / n, 0.42 * (i / n) + 0.1)).join('L')}Z`; };
+const arm = (r: number, w: number): string => { const p = (t: number, breit: number): string => { const a = w + t * 3.1 + breit, q = r * (0.16 + 0.8 * t); return `${(Math.cos(a) * q).toFixed(1)} ${(Math.sin(a) * q).toFixed(1)}`; }, n = 8; return `M${Array.from({ length: n + 1 }, (_, i) => p(i / n, 0)).join('L')}L${Array.from({ length: n + 1 }, (_, i) => p(1 - i / n, 0.8 * (i / n) + 0.16)).join('L')}Z`; };
 
 export const fadenbau: Waffenbau<FadenAufgabe, Teile> = {
   weise: 'schuss', flug: Z.flug, fenster: QUADRAT,

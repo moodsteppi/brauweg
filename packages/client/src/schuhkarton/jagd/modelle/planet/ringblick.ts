@@ -17,8 +17,8 @@ export const EIGENER_RING: { winkel: number; sterne: number | null; sitzt: boole
 
 /** Quer liegt die Karte rechts, hochkant unten: Danach richtet sich, wohin sie schaut. */
 const BLICK = {
-  hoch: { von: { x: O.x + 0.5, y: 4.85, z: 47.5 }, auf: { x: O.x + 0.04, y: 3.1, z: O.z }, oeffnung: 64 },
-  quer: { von: { x: O.x + 0.55, y: 4.7, z: 47.9 }, auf: { x: O.x - 0.75, y: 3.62, z: O.z }, oeffnung: 40 },
+  hoch: { von: { x: O.x + 0.5, y: 4.85, z: 47.5 }, auf: { x: O.x + 0.06, y: 3.34, z: O.z }, oeffnung: 65 },
+  quer: { von: { x: O.x + 0.5, y: 4.75, z: 47.8 }, auf: { x: O.x - 1.0, y: 3.93, z: O.z }, oeffnung: 46 },
 } as const;
 export function ringlage(seiten: number): Kameralage {
   const { von, auf, oeffnung } = BLICK[seiten <= 1 ? 'hoch' : 'quer'], x = auf.x - von.x, y = auf.y - von.y, z = auf.z - von.z;
