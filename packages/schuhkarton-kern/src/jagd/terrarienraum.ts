@@ -47,3 +47,5 @@ export const SPACARIUM = { x0: 38.6, x1: 45.2, z0: 60.3, z1: 62.4, boden: FUTTER
  * Rand, auf dem man steht. Alles bleibt niedriger, als die Hand schwebt.
  */
 export const PLANETARIUM = { x: 57.6, z: 52.4, tisch: 1.9, platte: 0.3, fuss: 0.6, glas: 1.35, boden: 2.4, hoehe: 5.4, planet: 1.05 } as const;
+/** Davor ein Stapel dicker Bücher: die Stufe hinauf auf den Tisch des Planeten, auf der Seite zur Tür. Er schließt an die Tischkante an. */
+export const PLANETENSTUFE = { x: PLANETARIUM.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 0.6, b: 1.8, t: 1.2, hoehe: 0.9 } as const;

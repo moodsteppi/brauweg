@@ -43,6 +43,7 @@ const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = 
   riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
   // Auf den Becken der Terrarien steht man auf Glas; das klingt hart.
   becken: 'stein', aquarium: 'stein', quallenkugel: 'stein',
+  planetenfuss: 'holz', planetenstufe: 'pappe', planetenglas: 'stein', planettisch: 'holz',
   buecherwand: 'pappe', buecherstapel: 'pappe', brueckenbuch: 'pappe', kistenwand: 'pappe', geraetewand: 'blech', bettsaum: 'stoff',
 };
 const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein', dickhecke: 'gras', heckendach: 'gras', kiesel: 'stein', huetchen: 'pappe', ast: 'holz', schanze: 'holz' };
