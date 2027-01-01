@@ -5,6 +5,7 @@
  * Reine Rechnung, ohne Welt: Wohin sie will und ob sie es eilig hat, sagt der Aufrufer.
  */
 import { BETT, PAPPE, amHohenVorbei, bremst, obersteFlaeche, unterBett } from './arena.js';
+import { DECKEL } from './aquarium.js';
 import { ueberWasser } from './beckenleben.js';
 import { insHaus } from './grund.js';
 import type { Flaeche, Punkt, Punkt3 } from './typen.js';
@@ -59,8 +60,9 @@ export const imHaus = (p: Punkt): Punkt => insHaus(p);
 
 export function handTakt({ ort, v, hoch }: Handlauf, w: Handziel, fest: readonly Flaeche[], dt: number): Handlauf {
   const ziel = amHohenVorbei(w.last === null ? w.ziel : imHaus(w.ziel));
+  // Sucht sie jemanden oben auf dem Deckel vom Aquarium, bleibt sie darüber und trocken.
   // Zwischen den Stapeln unter dem Bett stochert sie nur, wenn sie dort etwas will. Wer in den Garten zeigt, dessen Hand zieht darüber hinweg.
-  const gebremst = bremst(ort, unterBett(ziel) ? w.sucht : BETT.oben), nass = ueberWasser(ort), zaeh = nass ? TAUCHEN.hand : 1;
+  const gebremst = bremst(ort, unterBett(ziel) ? w.sucht : BETT.oben), nass = ueberWasser(ort) && w.sucht < DECKEL.hoehe - 0.05, zaeh = nass ? TAUCHEN.hand : 1;
   const tempo = ALIEN.handTempo * (w.eilt ? ALIEN.sprint : 1) * (w.langsam ? PANNE.langsam : 1) * (w.bewaffnet ? WAFFE.tempo : 1) * (gebremst ? ALIEN.geistern : 1) * zaeh;
   // In der Wand bremst sie sofort: Mit ihrer gewöhnlichen Kraft wäre sie halb hindurch, bevor man etwas davon merkt.
   const s = handSchritt(ort, v, ziel, dt, tempo, ALIEN.handKraft * (w.eilt || gebremst ? 2 * ALIEN.sprint : 1));
