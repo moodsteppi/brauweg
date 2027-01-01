@@ -1884,7 +1884,9 @@ durch, ohne Oberfläche, alles aus dem Seed. Drei Aufrufer benutzen ihn:
   der Kampfmessung widerspricht. Für den Bot ist die Vorgabe richtig (bei ihm
   kommt die Reichweite über `umfeldGewinn` herein); für einen Menschen ist
   sie eine Falle, und genau daran ist Befund 6 oben zwei Wochen hängen
-  geblieben. Eine **schlechte Korrelation heißt nicht, dass der Bot schlecht
+  geblieben. **Nachgemessen am 01.01.2027** (drei Saatbasen) steht dort
+  +0,53 mit und +0,67 ohne Deckung: Den Widerspruch ohne Deckung gibt es am
+  heutigen Stand nicht mehr. Eine **schlechte Korrelation heißt nicht, dass der Bot schlecht
   spielt** — das beantwortet allein `werkzeug/gangarten.mjs`.
 
 - **Die Probe** `test/ausgewogenheit.test.ts` — 400 Partien zu viert, rund
