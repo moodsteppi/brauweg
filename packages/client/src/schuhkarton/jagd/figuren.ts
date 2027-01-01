@@ -80,6 +80,10 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'fliegt') return { name: 'faehrt', tempo: l.tempo };
   if (l.blatt && (l.zustand === 'federt' || l.zustand === 'schnellt')) return blatthaltung(l.blatt, l.blatt.fuesse);
   if (l.zustand === 'duckt' || l.zustand === 'huscht' || l.zustand === 'zuckt') return l.netz ? netzhaltung(l.netz) : { name: 'steht', tempo: 0 };
+  // Platzhalter, bis die Figur unter Wasser eigene Haltungen hat (taucht, haengt_am_fisch, elektrisiert).
+  if (l.zustand === 'taucht') return { name: 'schwimmt', tempo: l.tempo };
+  if (l.zustand === 'haengt_am_fisch') return { name: 'klettert', tempo: l.tempo };
+  if (l.zustand === 'elektrisiert') return { name: 'faellt', tempo: 0 };
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   if (l.zustand === 'knackt' && typeof l.kurbel === 'number') return { name: 'dreht_kurbel', tempo: l.kurbel };
   return { name: l.zustand, tempo: l.tempo };
