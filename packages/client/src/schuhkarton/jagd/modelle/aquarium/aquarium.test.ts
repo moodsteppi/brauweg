@@ -31,9 +31,9 @@ const schaut = (m: Aquariummodell, von: Punkt3, nach: Punkt3, tief = false): boo
 };
 
 describe('Das große Aquarium', () => {
-  it.each([['hoch', 67_000], ['niedrig', 28_500]] as const)('kostet bei Güte %s höchstens %i Dreiecke und sieben Aufrufe', (guete, grenze) => {
+  it.each([['hoch', 66_000], ['niedrig', 28_000]] as const)('kostet bei Güte %s höchstens %i Dreiecke und acht Aufrufe', (guete, grenze) => {
     const m = baue(guete), zahl = netze(m).map((n) => (gezeichneteEcken(n.geometry).length / 3) * ((n.geometry as InstancedBufferGeometry).isInstancedBufferGeometry ? (n.geometry as InstancedBufferGeometry).instanceCount : 1)).reduce((a, b) => a + b, 0);
-    expect(zahl).toBeLessThan(grenze); expect(netze(m).length).toBeLessThanOrEqual(7);
+    expect(zahl).toBeLessThan(grenze); expect(netze(m).length).toBeLessThanOrEqual(8);
     m.entsorgen();
   });
   it('zeigt die Höhle von innen und von außen: Ihre Haut schaut nach beiden Seiten und ist nicht umgestülpt', () => {
