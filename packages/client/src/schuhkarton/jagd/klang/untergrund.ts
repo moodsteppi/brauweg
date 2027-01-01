@@ -89,6 +89,8 @@ function aufFlaeche(id: string): Untergrund {
     case 'bad': return BADGRUND[BADTEILE[i]!.art] ?? 'stein';
     case 'auslass': return 'stein';
     case 'wild': return WILDGRUND[WILDTEILE[i]!.art] ?? 'holz';
+    // Im großen Aquarium: das Wrack und der Steg davor, sonst Fels und Glas.
+    case 'aquarium': return nr === 'wrack' || nr === 'steg' ? 'holz' : 'stein';
     // Im großen Terrarium: der Bonsai und das Totholz, der Ameisenhügel, sonst Fels.
     case 'bio': return nr === 'stamm' || nr === 'totholz' ? 'holz' : nr === 'huegel' ? 'erde' : 'stein';
     // Glas und Riff vom großen Aquarium und das Spacarium; nur der Steg davor ist ein Brett.
