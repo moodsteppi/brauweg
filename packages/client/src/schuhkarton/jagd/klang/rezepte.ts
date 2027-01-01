@@ -932,7 +932,7 @@ export const KLAENGE: Record<Klangname, Klang> = {
   panne_planet: {
     stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
     // Der Alarm zur Inkursion: zweimal reißt es, und darunter fällt ein Ton ins Tiefe. Die Inkursion selbst klingt aus inkursionsklang.ts.
-    baue: (r) => ([[0, 620, 1], [0.8, 470, 0.9]] as const).flatMap(([ab, hz, laut]) => { const h = streue(r, hz, 0.03); return [
+    baue: (r) => ([[0.08, 620, 1], [0.88, 470, 0.9]] as const).flatMap(([ab, hz, laut]) => { const h = streue(r, hz, 0.03); return [
       zisch('bandpass', 3200, 700, 0.6, 0.5, laut * 0.7, ab), perk('triangle', h, h * 0.4, 0.6, laut, ab), perk('sine', h * 0.5, h * 0.2, 0.7, laut * 0.8, ab),
     ]; }),
   },
