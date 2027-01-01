@@ -21,9 +21,10 @@ import { FLIEGERWEG } from './arena.js';
 import { beginneLuftweg, wirdGefuehrt } from './bewegung.js';
 import { BRETTER, DECKENRING, FLUGZEUGPLATZ, LOCH, brettUnter } from './fliegerplatz.js';
 import { greiftZu, lageVon, lochFrei, wirkungAmFlieger } from './fliegerlage.js';
+import { winkelIn } from './garagenplan.js';
 import { laermt } from './krach.js';
 import { neuerFlug, neuesSeil, neuesZielen } from './luftweg.js';
-import type { Aktion, Ereignis, Kontext, Mensch, MenschId, RegelteilFabrik, Teilsicht } from './typen.js';
+import type { Aktion, Ereignis, Kontext, Mensch, MenschId, Punkt, RegelteilFabrik, Teilsicht } from './typen.js';
 import { menschAnSitz, menschVon, schleudere } from './welt.js';
 import { BRETT, FLIEGER, FLUG, KRACH, STURZ } from './werte.js';
 
@@ -85,16 +86,16 @@ export const flieger: RegelteilFabrik = () => {
     }
   }
   /** Der Schwung reicht über den Rand; wie lange er unten liegt, zählt erst der Aufprall. */
-  function wirfAb(f: Mensch, weg: -1 | 1): void {
+  function wirfAb(f: Mensch, weg: Punkt): void {
     obenSeit.delete(f.id);
-    schleudere(f, { x: weg * BRETT.schubst, y: 2, z: 0 }, STURZ.liegen);
+    schleudere(f, { x: weg.x * BRETT.schubst, y: 2, z: weg.z * BRETT.schubst }, STURZ.liegen);
   }
 
   /** Ans Seil oder ins Papierflugzeug. */
   function hinauf(k: Kontext, f: Mensch, art: 'hangeln' | 'abheben'): void {
     const { welt } = k, keim = Math.floor(k.zufall() * 0x7fffffff);
     f.tutAn = f.knack = null;
-    if (art === 'hangeln') { beginneLuftweg(f, neuesSeil(keim), { x: DECKENRING.x, y: f.y, z: DECKENRING.z }, -Math.PI / 2); return; }
+    if (art === 'hangeln') { beginneLuftweg(f, neuesSeil(keim), { x: DECKENRING.x, y: f.y, z: DECKENRING.z }, winkelIn(-Math.PI / 2)); return; }
     welt.flieger.flugzeug = welt.zeit + FLIEGER.neues;
     beginneLuftweg(f, neuerFlug(lochFrei(welt.flieger)), { ...FLUGZEUGPLATZ, y: FLUGZEUGPLATZ.y + FLUG.hebt }, FLUGZEUGPLATZ.winkel);
     k.melde({ art: 'abflug', mensch: f.id, x: f.x, y: f.y, z: f.z });

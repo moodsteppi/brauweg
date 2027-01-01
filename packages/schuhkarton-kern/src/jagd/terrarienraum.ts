@@ -1,0 +1,35 @@
+/**
+ * Der Terrarienraum: Maße und Orte, sonst nichts. Er hängt südlich an der Küche, wo früher die Garage war, und sein Boden liegt wie im Bad überall auf 0.
+ *
+ *        x 36    39,6                 50,6    54,4      60,4   64
+ * z 46   ─┴───────────────────────────────────[   offen   ]─────┴─     Küche
+ *   47,5  |       +--------------------+                        |
+ *         |       |                    |                        |
+ *         |       |   Biosphäre der    ==  große Klappe   +-----|  50,4
+ *   52    =       |   Kreatur          ==                 |Dünen|
+ *         = Spinnen|  (biosphaere.ts)  |       ___        +-----|  54,4
+ *         | tunnel|                    |      /   \  Quallen    |
+ *   55,9  |       +--------------( )---+      \___/       |Krist|
+ *         |          Futterstelle                         +-----|  58,4
+ *         |     +-------------+                           |Pilz-|
+ *         |     | Futtertisch |           +---------------+ wald|  60,7
+ *   64    +-----+-------------+-----------+---Aquarium----+-----+
+ *
+ * Durch die offene Tür laufen alle, auch die Kreatur, wenn sie los ist. Links kommt der Spinnentunnel aus dem Bad an. Die drei Becken rechts sind jedes höher als das davor: Über sie
+ * steigt man bis auf den Deckel vom Aquarium. Was darin lebt, ist nur Bild.
+ */
+/** Innen gemessen. Die Mauer zur Küche ist so dick wie die zum Bad. */
+export const TERRARIENRAUM = { x0: 36, x1: 64, z0: 47.2, z1: 64 } as const;
+/** Steht immer offen. `seite`: In diese Richtung geht es aus der Küche. */
+export const TERRARIENTUER = { achse: 'z', bei: 46, seite: 1, von: 54.4, bis: 60.4 } as const;
+
+/** Die Becken mit je einer eigenen kleinen Welt, das niedrigste zuerst. */
+export type Welt = 'duenen' | 'kristalle' | 'pilzwald';
+export const WELTBECKEN: readonly { welt: Welt; x0: number; x1: number; z0: number; z1: number; hoehe: number }[] = [
+  { welt: 'duenen', x0: 61.6, x1: 64, z0: 50.4, z1: 54.4, hoehe: 1.5 }, { welt: 'kristalle', x0: 61.6, x1: 64, z0: 54.4, z1: 58.4, hoehe: 2.9 }, { welt: 'pilzwald', x0: 61.6, x1: 64, z0: 58.4, z1: 64, hoehe: 4.2 },
+];
+export const AQUARIUM = { x0: 51.4, x1: 61.6, z0: 60.7, z1: 64, hoehe: 5.2 } as const;
+/** Eine Glaskugel auf einem Sockel, darin schweben Quallen. */
+export const QUALLENKUGEL = { x: 56.8, z: 56.2, r: 1.4, hoehe: 3.6 } as const;
+/** Auf vier Beinen, man läuft darunter hindurch. */
+export const FUTTERTISCH = { x0: 38.4, x1: 45.4, z0: 59.4, z1: 62.5, hoehe: 3 } as const;

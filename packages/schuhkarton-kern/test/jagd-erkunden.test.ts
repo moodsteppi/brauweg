@@ -15,7 +15,7 @@ const stelle = (r: Runde, p: Punkt, wer = 0): void => { versetze(r.welt.menschen
 const abseits = (r: Runde): void => { for (const f of r.welt.menschen) versetze(f, { x: 45.5, y: 0, z: 16 }); };
 const gehen = (r: Runde): number[] => AUSGAENGE.filter((d) => r.welt.durchgaenge[d.nr]!.zustand !== 'zu').map((d) => d.nr);
 
-test('Ablagen: frei, zu Fuß erreichbar, vier in jedem Zimmer und je zwei in Garage, Bad und Wildgarten, und keine liegt vor einem Ausgang oder am Start', () => {
+test('Ablagen: frei, zu Fuß erreichbar, vier in jedem Zimmer und je zwei in Garage, Bad, Wildgarten und bei den Terrarien, und keine liegt vor einem Ausgang oder am Start', () => {
   for (const p of ABLAGEN) {
     assert.ok(istFrei(p.x, p.y, p.z, HAUS), `${p.x} ${p.z} ist belegt`);
     assert.ok(knotenBei(netz(), p, 1) >= 0, `${p.x} ${p.z} ist nicht zu erreichen`);
@@ -26,8 +26,8 @@ test('Ablagen: frei, zu Fuß erreichbar, vier in jedem Zimmer und je zwei in Gar
   }
   const je = new Map<string, number>();
   for (const p of ABLAGEN) je.set(raumBei(p.x, p.z)!, (je.get(raumBei(p.x, p.z)!) ?? 0) + 1);
-  assert.deepEqual([...je.values()], [4, 4, 4, 4, 2, 2, 2]);
-  assert.deepEqual(ABLAGEN.filter((p) => p.y > 0).map((p) => raumBei(p.x, p.z)), ['wohnzimmer', 'kueche', 'schlafzimmer', 'flur', 'garage', 'badezimmer'], 'in jedem Raum eine oben');
+  assert.deepEqual([...je.values()], [4, 4, 4, 4, 2, 2, 2, 2]);
+  assert.deepEqual(ABLAGEN.filter((p) => p.y > 0).map((p) => raumBei(p.x, p.z)), ['wohnzimmer', 'kueche', 'schlafzimmer', 'flur', 'garage', 'badezimmer', 'terrarien'], 'in jedem Raum eine oben');
 });
 
 test('jeder Ausgang, der geht, hat genau ein Werkzeug, in einem anderen Zimmer, und jede Ablage kommt vor', () => {
@@ -90,6 +90,8 @@ test('kennen sie alle drei, die gehen, oder alle vier, die nicht gehen, ist der 
   for (const moeglich of [true, false]) {
     const r = runde(2, 5);
     abseits(r);
+    // Ein Werkzeug in der Nähe verriete seinen Ausgang; darum geht es hier nicht.
+    r.welt.werkzeuge = [];
     r.welt.durchgaenge[GRABUNG.nr]!.entdeckt = true;
     const ab = AUSGAENGE.filter((d) => d !== GRABUNG && (r.welt.durchgaenge[d.nr]!.zustand !== 'zu') === moeglich);
     for (const [i, d] of ab.entries()) {

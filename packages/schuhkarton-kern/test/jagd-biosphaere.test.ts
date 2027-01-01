@@ -1,10 +1,11 @@
 /** Das große Terrarium, in dem man herumläuft: der Weg auf den Bonsai, die Höhle, der kleine Zugang der Menschen, die große Klappe der Kreatur und dass keine Hand hineinkommt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, FEST, INNEN, MOEBEL, TERRARIUM, TERRARIUMPLATZ, dingPasst, flaecheUnter, istFrei, unterkante } from '../src/jagd/arena.js';
+import { DINGE, FEST, MOEBEL, TERRARIUM, TERRARIUMPLATZ, dingPasst, flaecheUnter, istFrei, unterkante } from '../src/jagd/arena.js';
 import { AMEISENSTRASSE, AUSGUCK, BIOSPHAERE, FELS, GLASHAUS, HOEHLE, KLAPPE, SCHLUPFLOCH, STAMM, TUEMPEL, VERSATZ, hinterGlas, imGlashaus, inHoehle, klappenFlaeche } from '../src/jagd/biosphaere.js';
 import { knotenBei, lagemacher, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
 import { gedeckt } from '../src/jagd/deckung.js';
+import { imTerrarienraum } from '../src/jagd/grund.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { siehtMensch } from '../src/jagd/sicht.js';
 import type { Lauffigur, Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
@@ -37,8 +38,8 @@ const HINAUF: readonly Punkt[] = [{ x: tuer.x, z: tuer.innen }, hier(13.1, 17.5)
 
 // ---------------------------------------------------------------- Bau
 
-test('Das Terrarium steht im Zimmer frei: nichts ragt hinein, und nur im Glas ist es dicht', () => {
-  assert.ok(GLASHAUS.x0 > INNEN.x0 && GLASHAUS.x1 < INNEN.x1 && GLASHAUS.hoehe < 5.7);
+test('Das Terrarium steht frei bei den anderen Terrarien: nichts ragt hinein, und nur im Glas ist es dicht', () => {
+  assert.ok(imTerrarienraum({ x: GLASHAUS.x0, z: GLASHAUS.z0 }) && imTerrarienraum({ x: GLASHAUS.x1, z: GLASHAUS.z1 }) && GLASHAUS.hoehe < 5.7);
   for (const m of MOEBEL) if (m.art !== 'terrarium') assert.ok(m.x + m.b / 2 <= GLASHAUS.x0 || m.x - m.b / 2 >= GLASHAUS.x1 || m.z + m.t / 2 <= GLASHAUS.z0 || m.z - m.t / 2 >= GLASHAUS.z1, m.id);
   for (const d of DINGE) assert.ok(!imGlashaus(d), d.art);
   assert.ok(!dingPasst(0, hier(13.4, 17), runde().welt.dinge), 'Und das Alien stellt auch nichts hinein.');
@@ -54,7 +55,7 @@ test('Der Stamm liegt fast waagrecht: lange Stufen, jede so niedrig, dass man ei
   assert.ok(davor / lang < 0.3, `steigt auf ${lang.toFixed(1)} m um ${davor} m`);
   assert.ok(Math.abs(AUSGUCK.y - davor) < 1e-9 && AUSGUCK.y > FELS.dach + 1, 'Oben schaut man über den Felsen hinweg.');
   // Unter dem hohen Teil geht es in die Höhle.
-  for (let x = FELS.mund.x0 + 0.3; x < FELS.mund.x1 - 0.25; x += 0.1) for (let z = 18; z < 19.7; z += 0.1) assert.ok(istFrei(x, 0, z, FEST), `${x} ${z}`);
+  for (let x = FELS.mund.x0 + 0.3; x < FELS.mund.x1 - 0.25; x += 0.1) for (let z = hier(0, 18).z; z < hier(0, 19.7).z; z += 0.1) assert.ok(istFrei(x, 0, z, FEST), `${x} ${z}`);
 });
 
 // ---------------------------------------------------------------- Laufen

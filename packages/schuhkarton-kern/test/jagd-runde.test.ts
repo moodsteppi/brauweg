@@ -191,7 +191,7 @@ test('Handgriffe der Welt: versetzen, entkommen', () => {
 test('nichts Verborgenes rutscht durch: eine ganze wilde Runde, jede Sicht und jedes Ereignis des Aliens geprüft', () => {
   const r = runde(3, 21), { welt } = r, wo = { kasten: 0, ausgang: 0, spur: 0, ereignis: 0 };
   let nr = 0, verborgen = 0, gesehen = 0;
-  wild(r, 9, RUNDE.dauer * TAKT, () => {
+  wild(r, 10, RUNDE.dauer * TAKT, () => {
     const s: Sicht = r.sichtFuer(0, nr), { hand } = welt.alien, weg = welt.alien.pflicht !== null, licht = lichtWeite(welt.pannen);
     const imLicht = (p: Punkt): boolean => !weg && Math.hypot(p.x - hand.x, p.z - hand.z) <= licht + 1e-3 && freieSicht(hand, p);
     nr = r.letztesEreignis;

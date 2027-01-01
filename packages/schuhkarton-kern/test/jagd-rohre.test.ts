@@ -8,6 +8,7 @@ import { AUSSENWAENDE } from '../src/jagd/grund.js';
 import { netz, knotenBei, lagemacher, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
 import { passtInsRohr, imRohr, ROHRE, ROHREBENE, ROHRLOECHER, rohrBei, rohrDavor, rohrDrin, rohrVoraus, rohrweg, STOPFEN } from '../src/jagd/rohre.js';
 import type { Runde } from '../src/jagd/runde.js';
+import { TERRARIENTUER } from '../src/jagd/terrarienraum.js';
 import { LOECHER, untenDrin } from '../src/jagd/tunnel.js';
 import type { Eingabe, Lauffigur, Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
@@ -61,7 +62,8 @@ test('zwei Hälften: In jeder geht es von Öffnung zu Öffnung, in die andere ni
   const hinterDemSchrank = (p: Punkt): boolean => p.z > INNEN.z0 && p.z < 1.3 && Math.abs(p.x - ROHRLOECHER[0]!.x) < 1;
   for (const { a, b } of ROHRE) for (let t = 0; t <= 1; t += 1 / 60) {
     const p = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
-    if (!drinnen(p) || hinterDemSchrank(p) || (Math.abs(p.z - MAUER.z) < 0.7 && [...TUEREN, ...MAUSELOECHER].some((o) => o.achse === 'z' && p.x > o.von - 0.1 && p.x < o.bis + 0.1))) continue;
+    if (!drinnen(p) || hinterDemSchrank(p) || (Math.abs(p.z - MAUER.z) < 0.7 && [...TUEREN, ...MAUSELOECHER].some((o) => o.achse === 'z' && p.x > o.von - 0.1 && p.x < o.bis + 0.1))
+      || (p.z > INNEN.z1 && p.x > TERRARIENTUER.von - 0.1 && p.x < TERRARIENTUER.bis + 0.1)) continue;
     assert.ok([...MOEBEL, ...MAUERN, ...AUSSENWAENDE].some((m) => Math.abs(p.x - m.x) <= m.b / 2 + 1e-6 && Math.abs(p.z - m.z) <= m.t / 2 + 1e-6) || (Math.abs(p.x - MAUER.x) < 0.7 && Math.abs(p.z - MAUER.z) < 0.7), `${p.x} ${p.z}`);
   }
 });

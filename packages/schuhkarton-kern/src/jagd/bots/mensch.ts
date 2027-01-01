@@ -16,6 +16,7 @@ import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAE
 import { wirdGefuehrt } from '../bewegung.js';
 import { hinterGlas } from '../biosphaere.js';
 import { gedeckt } from '../deckung.js';
+import { richtungImPlan, richtungIn } from '../garagenplan.js';
 import { einstiegRichtung } from '../einstieg.js';
 import { EIMERKNALL, KIPPPLATZ, aufEimerbrett } from '../eimerplatz.js';
 import { DECKENRING } from '../fliegerplatz.js';
@@ -466,10 +467,11 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     laufe(b, l.nx * seite - l.nz * quer, l.nz * seite + l.nx * quer);
   }
 
-  /** Genauso das zweite Rohr: unten weiter gegen die Wand nach Norden, oben nach Westen unter die Haube. */
+  /** Genauso das zweite Rohr: im Bauplan der Garage unten weiter gegen die Wand nach -z, oben nach -x unter die Haube. */
   function insFarbrohr(b: Bild): void {
     const { f } = b, { a, b: oben } = FARBWEG, quer = (d: number): number => Math.max(-0.5, Math.min(0.5, 1.5 * d));
-    if (imRohr(f.y)) laufe(b, quer(a.x - f.x), -1); else laufe(b, -1, quer(oben.z - f.z));
+    const ziel = imRohr(f.y) ? a : oben, weg = richtungImPlan({ x: ziel.x - f.x, z: ziel.z - f.z }), r = richtungIn(imRohr(f.y) ? { x: quer(weg.x), z: -1 } : { x: -1, z: quer(weg.z) });
+    laufe(b, r.x, r.z);
   }
 
   /** Und durch jeden anderen offenen Durchgang. */

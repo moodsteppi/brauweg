@@ -1,9 +1,11 @@
 /** Auf der Kreatur reiten: aufsitzen, rennen, Wände, Kanten, segeln, die Ausgänge für Reiter, und was Hand und Faust daraus machen. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BAD, DINGE, DURCHGAENGE, GARAGE, INNEN, KREATURNETZ, imKarton, raumBei } from '../src/jagd/arena.js';
+import { AUSGAENGE, DINGE, DURCHGAENGE, GARAGE, INNEN, KREATURNETZ, imKarton, raumBei } from '../src/jagd/arena.js';
 import { hinterGlas } from '../src/jagd/biosphaere.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
+import { LOCH } from '../src/jagd/fliegerplatz.js';
+import { ortIn } from '../src/jagd/garagenplan.js';
 import { GARAGENTIEFE, GARAGENTOR } from '../src/jagd/grund.js';
 import { RITTAUSGAENGE, neuerRitt, rittFrei, rittTor, rittausgangVon, rittkoerper } from '../src/jagd/ritt.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -93,15 +95,15 @@ test('Vom Schrank: gemächlich über die Kante zurück an die Wand, im Lauf dar�
 });
 
 test('Durch die Tür des Alien in die Garage und zurück: über die Schwelle, und der tiefere Boden zählt richtig', () => {
-  const x = (GARAGENTOR.von + GARAGENTOR.bis) / 2, hin = reiteLos(reiter(x, 43), 60, () => ({ z: 1 }));
+  const z = (GARAGENTOR.von + GARAGENTOR.bis) / 2, hin = reiteLos(reiter(66, z), 60, () => ({ x: 1 }));
   assert.equal(raumBei(hin.f.x, hin.f.z), 'garage');
   for (const [i, v] of hin.verlauf.entries()) {
     const davor = hin.verlauf[i - 1];
     if (!davor) continue;
-    const bild = (p: Punkt3): number => p.y - (p.z >= GARAGE.z0 ? GARAGENTIEFE : 0);
+    const bild = (p: Punkt3): number => p.y - (p.x >= GARAGE.x0 ? GARAGENTIEFE : 0);
     assert.ok(Math.abs(bild(v) - bild(davor)) < 0.75, 'Im Bild springt nichts.');
   }
-  const zurueck = reiteLos(reiter(x, 51.6), 60, () => ({ z: -1 }));
+  const zurueck = reiteLos(reiter(GARAGE.x0 + 4.4, z), 60, () => ({ x: -1 }));
   assert.equal(raumBei(zurueck.f.x, zurueck.f.z), 'kueche');
   const bad = reiteLos(reiter(20.5, 45), 40, () => ({ z: 1 }));
   assert.equal(raumBei(bad.f.x, bad.f.z), 'badezimmer');
@@ -316,7 +318,7 @@ test('Zwei Aliens: Hat das eine den Reiter, darf das andere sie fangen, und jede
 
 /** Hier steht oder hängt sie vor der Öffnung. */
 const DAVOR: Readonly<Record<(typeof RITTAUSGAENGE)[number]['art'], readonly [Punkt3, { nx: number; nz: number } | undefined]>> = {
-  fenster: [{ x: INNEN.x1 - RITT.radius, y: 6, z: 26 }, { nx: -1, nz: 0 }], torloch: [{ x: GARAGE.x1 - RITT.radius, y: 7, z: 51.2 }, { nx: -1, nz: 0 }],
+  fenster: [{ x: INNEN.x1 - RITT.radius, y: 6.5, z: AUSGAENGE.find((a) => a.art === 'fenster')!.a.z }, { nx: -1, nz: 0 }], torloch: [{ x: LOCH.x, y: 7, z: GARAGE.z0 + RITT.radius }, { nx: 0, nz: 1 }],
   mauerloch: [{ x: 14, y: 0, z: 1 }, undefined], oberlicht: [{ x: 61.9, y: 4.5, z: INNEN.z0 + RITT.radius }, { nx: 0, nz: 1 }],
 };
 function vorOeffnung(art: keyof typeof DAVOR): { r: Runde; f: Mensch; nr: number } {
@@ -400,11 +402,11 @@ test('Die Runde endet mitten beim Reiten: Er war noch im Haus, und nichts bleibt
   assert.equal(r.sichtFuer(f.sitz).menschen[0]?.zustand, 'reitet');
 });
 
-test('Allein findet sie aus Garage, Bad und von jedem Schrank zu ihren Wegen zurück', () => {
-  for (const ort of [{ x: 63, y: 3.2, z: 57 }, { x: 40, y: 0, z: 62 }, { x: 26, y: 0, z: 56 }, { x: 65, y: 5.5, z: 12 }, { x: 21, y: 9, z: 4 }, { x: 11, y: 3, z: 32 }, { x: 25, y: 0, z: 41 }]) {
+test('Allein findet sie aus Garage, Bad, Terrarienraum und von jedem Schrank zu ihren Wegen zurück', () => {
+  for (const ort of [ortIn({ x: 63, y: 3.2, z: 57 }), ortIn({ x: 40, y: 0, z: 62 }), { x: 47, y: 0, z: 58 }, { x: 62, y: 0, z: 48.4 }, { x: 26, y: 0, z: 56 }, { x: 65, y: 5.5, z: 12 }, { x: 21, y: 9, z: 4 }, { x: 11, y: 3, z: 32 }, { x: 25, y: 0, z: 41 }]) {
     const { r, f } = mitTier(1), c = r.welt.kreatur;
     sitztAuf(r, f);
-    assert.ok(raumBei(ort.x, ort.z) && (ort.z < BAD.z0 || ort.x < BAD.x1 || ort.x > GARAGE.x0));
+    assert.ok(raumBei(ort.x, ort.z));
     stelle(r, f, ort);
     r.schritt();
     assert.ok(tun(r, f), JSON.stringify(ort));
