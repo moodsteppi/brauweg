@@ -13,7 +13,7 @@ export type Ort = readonly [number, number, number];
 const R = HALBMESSER;
 
 /** Von der ersten Erde zur zweiten: schräg nach rechts oben, das passt hochkant aufs Handy, und ein Stück auf das Auge zu, sonst sähe man die Naht nur von der Kante. */
-export const ACHSE: Ort = [0.4717, 0.8199, 0.3237];
+export const ACHSE: Ort = [0.359982, 0.879956, 0.3099845];
 
 /** Wann was geschieht. Jede Grenze steht genau einmal hier. */
 export const PHASE = {
@@ -73,8 +73,8 @@ export const groesse = (u: number): number => 1 - klemme((u - PHASE.sog) / (PHAS
 /** So stark zieht es alles in den Punkt: 0 bis zum Sog, 1 bei der Implosion, danach wieder 0. */
 export const sog = (u: number): number => (u >= PHASE.ring ? 0 : klemme((u - PHASE.sog) / (PHASE.implosion - PHASE.sog)) ** 1.5);
 
-/** Das Portal: eine flache Scheibe schräg hinter dem Platz der zweiten Erde, fast ganz zum Betrachter gedreht, damit man den Kreis sieht. `ort` ist ihre Mitte, `hin` zeigt heraus. */
-const HIN = norm([-0.38, -0.24, 0.9]), ZIEL = mal(ACHSE, 6.4);
+/** Das Portal: eine flache Scheibe schräg hinter dem Platz der zweiten Erde, fast ganz zum Betrachter gedreht, damit man den Kreis sieht, und so weit links, dass er hochkant ganz ins Bild passt. `ort` ist ihre Mitte, `hin` zeigt heraus. */
+const HIN = norm([0.3, -0.26, 0.9]), ZIEL = mal(ACHSE, 6.4);
 export const PORTAL = { hin: HIN, ort: plus(ZIEL, mal(HIN, -6.3)), halb: 1.16 * R } as const;
 /** Wie weit es offen ist. Über 1 federt es beim Aufgehen kurz hinaus. */
 export function portalweite(u: number): number {
@@ -105,8 +105,8 @@ export interface Flug {
   /** Richtung vom Mittelpunkt der getroffenen Erde zum Treffer; bei einer abgefangenen die, auf die sie zielte. */
   ziel: Ort;
 }
-export const RAKETEN = 112;
-const SALVEN = 14;
+export const RAKETEN = 192;
+const SALVEN = 16;
 /** Auf der Seite zur anderen und zum Auge hin, sonst sähe man davon nichts. */
 const stelle = (erde: 0 | 1, l: readonly [number, number, number], streu: readonly [number, number, number], weite: number): Ort =>
   norm([0, 1, 2].map((k) => mal(ACHSE, (erde === 0 ? 1 : -1) * (0.1 + 0.6 * l[0]))[k]! + QUER[k]! * (l[1] - 0.5) * 1.7 + (k === 2 ? 0.45 + 0.5 * l[2] : 0) + (streu[k]! - 0.5) * weite) as unknown as Ort);
@@ -146,8 +146,8 @@ const rund = (v: number): number => Math.round(v * 1e4) / 1e4, zurSeite = (o: Or
 /** Alles, was geschieht, der Reihe nach. Von den Treffern stehen alle darin, die Lautstärke sagt `staerke`; wer nicht jeden einzeln spielen will, nimmt die mit `hell` 1 aus FLUEGE und fasst den Rest zusammen. */
 export const TAKTE: readonly Takt[] = [
   { u: 0, art: 'heil', erde: 0, seite: 0, staerke: 0 } as Takt,
-  { u: PHASE.portal.auf, art: 'funke', erde: 1, seite: 0.6, staerke: 0.5 } as Takt, { u: 0.02, art: 'portal', erde: 1, seite: 0.6, staerke: 0.9 } as Takt,
-  { u: PHASE.durch.von, art: 'durchbruch', erde: 1, seite: 0.5, staerke: 1 } as Takt, { u: rund(PHASE.zu.bis - 0.006), art: 'zuschlag', erde: 1, seite: 0.6, staerke: 0.8 } as Takt,
+  { u: PHASE.portal.auf, art: 'funke', erde: 1, seite: zurSeite(PORTAL.ort), staerke: 0.5 } as Takt, { u: 0.02, art: 'portal', erde: 1, seite: zurSeite(PORTAL.ort), staerke: 0.9 } as Takt,
+  { u: PHASE.durch.von, art: 'durchbruch', erde: 1, seite: zurSeite(ZIEL), staerke: 1 } as Takt, { u: rund(PHASE.zu.bis - 0.006), art: 'zuschlag', erde: 1, seite: zurSeite(PORTAL.ort), staerke: 0.8 } as Takt,
   ...Array.from({ length: SALVEN }, (_, s): Takt => { const f = FLUEGE.find((g) => g.salve === s)!; return { u: rund(f.start), art: 'salve', erde: f.von, seite: zurSeite(f.a), staerke: rund(0.5 + (0.5 * s) / (SALVEN - 1)), nr: s }; }),
   ...FLUEGE.map((f): Takt => ({ u: rund(f.ende), art: f.art === 'treffer' ? 'einschlag' : 'abgefangen', erde: (1 - f.von) as 0 | 1, seite: zurSeite(f.art === 'treffer' ? f.b : aufBahn(f, ABGEFANGEN)), staerke: rund(f.staerke), nr: f.nr })),
   { u: PHASE.gezeiten.von, art: 'gezeiten', erde: 0, seite: 0, staerke: 0.6 } as Takt,

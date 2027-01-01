@@ -6,6 +6,7 @@ import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter
 
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
+import { Raketen } from './raketen';
 import { Truemmer } from './truemmer';
 import { trefferbilder } from './treffer';
 import { erden, groesse, klemme, PHASE, portalweite, sog, weich } from './verlauf';
@@ -95,7 +96,7 @@ export class Planetenfenster {
       if (this.u > 0) this.spar?.rechne(maler, kamera);
     };
     this.hebel = new Hebel(fein);
-    this.koerper = [new Truemmer(fein, uniforms)];
+    this.koerper = [new Raketen(fein, uniforms), new Truemmer(fein, uniforms)];
     this.teile = [this.netz, this.hebel.netz, this.schein, ...this.koerper.flatMap((k) => k.netze)];
   }
   /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
