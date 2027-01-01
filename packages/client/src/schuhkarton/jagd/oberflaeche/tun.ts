@@ -37,7 +37,7 @@ export type TatArt =
   /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine als Köder, den Laser aufs Wasserrohr, den Fernseher an, den Motor vom Raumschiff an. */
   | 'auto' | 'domino' | 'laser' | 'fernseher' | 'motor'
   /** Im Bad den Wasserhahn auf, bis die Wanne überläuft; im Heizraum das Ventil am Kessel zu weit, bis es in allen Rohren klopft. */
-  | 'hahn' | 'heizung'
+  | 'hahn' | 'heizung' | 'planet'
   /** Der dicke Knopf in der Garage: Er klappt das Dach auf und wieder zu. */
   | 'dach'
   /** Der große Farbeimer oben auf seinem Brett. */
@@ -114,7 +114,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   flieger: lageVon(sicht.flieger, sicht.zeit),
 });
 /** Nummern wie in STREICHE. */
-const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
+const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung', 'planet'];
 /** Eine Null stünde da, als ginge es schon. */
 const zaehlt = (art: TatArt, bis: number, dauer: number): Pause => { const rest = Math.max(1, Math.ceil(bis)); return { art, lage: 'zaehlt', rest, stand: Math.max(0, 1 - rest / dauer) }; };
 /** Vor welcher Sabotage steht er, die gerade Pause hat, und wie lange noch? Oder steht er vor dem Terrarium? */

@@ -26,6 +26,9 @@ import type { Ohr, Ort } from './richtung';
 import { leiheSpur } from './spur';
 import { leiheLied, type Tanzlage } from './tanzklang';
 import { untergrundBei } from './untergrund';
+import { BRODELT, inkursionsklaenge } from './inkursionklang';
+import { inkursionU } from '@brauweg/schuhkarton-kern/jagd/inkursion';
+import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 /** So oft wird nachgesehen (ms). Der Server schickt höchstens 20 Sichten je Sekunde. */
 const TAKT_MS = 50;
@@ -102,6 +105,8 @@ export function vortaenzer(s: Sicht, ohr: Ohr | undefined, bisher: MenschId | nu
 const TRIPPELT = 0.8;
 /** Mitten im Lasernetz, und so weit (m) davon summt es noch. */
 const NETZORT = { x: ebeneX(2), y: 0.9, z: NETZMITTE }, SUMMT_BIS = 7;
+/** Der kleine Planet in seinem Kasten. */
+const PLANETORT = { x: PLANETARIUM.x, y: (PLANETARIUM.boden + PLANETARIUM.hoehe) / 2, z: PLANETARIUM.z };
 /** Was gerade andauert. Jedes Bild gerufen, reihen sich die Klänge von selbst aneinander. */
 export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname; ort: Ort }[] {
   const rufe: { name: Klangname; ort: Ort }[] = [];
@@ -110,6 +115,10 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   if (reiter && lage === 'segelt') rufe.push({ name: 'kreatur_fluegel', ort: reiter });
   else if (reiter && reiter.tempo > TRIPPELT) rufe.push({ name: lage === 'wand' || lage === 'kante' ? 'kreatur_klettert' : 'kreatur_trippelt', ort: reiter });
   if (hoertNurSie(s)) return rufe;
+  // Die Inkursion: was die Zahl eben überschritten hat, vorwärts oder rückwärts, und danach das Grollen beim Planeten.
+  const u = inkursionU(s);
+  for (const name of inkursionsklaenge(vorher && inkursionU(vorher), u)) rufe.push({ name, ort: PLANETORT });
+  if (u >= BRODELT && s.alien.pannen.some((p) => p.spiel === 'planet') && !s.alien.pflicht) rufe.push({ name: 'ink_grollen', ort: PLANETORT });
   // Den Anfang macht das Ereignis, und der pfeift eine Weile allein.
   const kessel = s.alien.pannen.find((p) => p.spiel === 'kessel');
   if (kessel && s.zeit - kessel.seit > KESSELBEGINN) rufe.push({ name: 'kessel_pfeift', ort: STATIONEN.kessel });
