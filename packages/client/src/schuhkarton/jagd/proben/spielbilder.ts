@@ -52,7 +52,7 @@ export function vorKasten(s: Sicht, nr = 1): void {
 /** Immer dieselbe Zahlenfolge. */
 function wuerfel(n: number): () => number { return () => (n = (n * 16807) % 2147483647) / 2147483647; }
 /** Mitten im Knacken: je Spiel eine Aufgabe, wie der Kern sie stellt, begonnen bei 0. */
-export const AUFGABEN = Object.fromEntries([...KNACKSPIELE, 'giessen' as const, 'kurbeln' as const].map((art) => [art, neueKnackaufgabe(art, wuerfel(48271), 0)])) as { readonly [A in KnackArt]: Extract<Knackaufgabe, { art: A }> };
+export const AUFGABEN = Object.fromEntries([...KNACKSPIELE, 'giessen' as const, 'kurbeln' as const, 'marken' as const].map((art) => [art, neueKnackaufgabe(art, wuerfel(48271), 0)])) as { readonly [A in KnackArt]: Extract<Knackaufgabe, { art: A }> };
 export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: KnackArt): void {
   ich(s).zustand = 'knackt';
   s.ich.knack = { ziel, aufgabe: structuredClone(AUFGABEN[art]), nr: 0, gesperrtBis: 0 };
@@ -60,7 +60,7 @@ export function knackt(s: Sicht, ziel: KnackSicht['ziel'], art: KnackArt): void 
 const KLAPPE = DURCHGAENGE.find((d) => d.art === 'klappe')!.nr;
 export const alleSchluessel = (s: Sicht): void => { s.schluessel.da = s.schluessel.noetig; };
 /** Die Farbe, die ein Ausgang auf diesen Bildern hat. */
-const farbeVon = (art: DurchgangArt): Ausgangfarbe | null => { const i = AUSGAENGE.findIndex((d) => d.art === art); return art === 'grabung' ? 3 : i < 0 ? null : (i % 3) as Ausgangfarbe; };
+const farbeVon = (art: DurchgangArt): Ausgangfarbe | null => { const i = AUSGAENGE.findIndex((d) => d.art === art); return art === 'grabung' ? 3 : art === 'wurmloch' ? 5 : i < 0 ? null : (i % 3) as Ausgangfarbe; };
 /** Vor diesen Durchgang, auf der Seite, von der es hinausgeht. */
 export function vor(s: Sicht, art: DurchgangArt, zustand: DurchgangZustand, fortschritt = 0): void {
   const d = DURCHGAENGE.find((x) => x.art === art)!;

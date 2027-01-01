@@ -87,6 +87,7 @@ import { FARBENDE, FARBFILM, FLUCHTFILM, GLASFILM, KREATURFILM, Sabotagefilm, ST
 import type { Ablaufbild, Spielablauf } from './spielablauf';
 import { nochOffen, waffenlagen, zielOrt } from './waffenlage';
 import { Nahblick } from './terrarium/nahblick';
+import { markenaufgabe, ringlage } from './modelle/planet/ringblick';
 import { dammbild, kurbelaufgabe, Kurbelblick } from './modelle/wildgarten/kurbelblick';
 import { klebende, wandlageVon, zerbroeselt } from './wandkleben';
 import { reitwand, Rittkamera } from './rittkamera';
@@ -338,6 +339,7 @@ export class Szene {
   /** Am Gerät ist weniger Bewegung eingestellt. */
   private readonly sanft = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   private readonly kurbelblick = new Kurbelblick(this.sanft);
+  private readonly ringblick = new Kurbelblick(this.sanft, ringlage);
   private readonly wackeln = new Wackeln(this.sanft);
   /** Hakenkanone, Papierflugzeug und Fehlstart: was davon nicht am Haus hängt, und die Kamera dazu (flieger/). */
   private readonly luft: Fliegerszene;
@@ -762,6 +764,8 @@ export class Szene {
   private fuehreFlucht({ neu, bis, eigen, frisch }: Ablaufbild, dt: number): void {
     const ich = neu.ich.mensch, frei = ich !== null && !eigen && bis.stand.some((e) => e.id === ich && e.lage === 'frei');
     if (frei && frisch) this.hinausDurch = null;
+    // Zum Wurmloch kommt der Film aus einem eigenen Zweig; bis er da ist, schaut man danach gleich den anderen zu.
+    if (this.hinausDurch !== null && !FLUCHTEN[this.hinausDurch]) this.hinausDurch = null;
     const vorher = this.fluchtzeit;
     this.fluchtzeit = !frei || this.hinausDurch === null ? null : vorher === null ? 0 : vorher + dt;
     if (this.fluchtzeit === null || !this.film.soll({ nr: FLUCHTFILM + this.hinausDurch!, t: this.fluchtzeit })) return;
@@ -1312,7 +1316,7 @@ export class Szene {
       else if (this.anWand && e.figur.ritt?.lage === 'segelt') this.kameraMensch.gier = e.figur.winkel;
       this.anWand = wand !== null;
       this.warGier = this.kameraMensch.gier;
-      const sonst = this.wandkamera.bild(dt, e.gefuehrt || inHand ? null : wandlageVon(e.figur), this.luftkamera.bild(dt, weg, e, geritten, this.lage, kamera.aspect), this.lage, kamera.aspect, b.neu.dinge), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect) ?? this.kurbelblick.bild(b.frisch ? 1 : dt, kurbelaufgabe(b.neu) !== null, k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
+      const sonst = this.wandkamera.bild(dt, e.gefuehrt || inHand ? null : wandlageVon(e.figur), this.luftkamera.bild(dt, weg, e, geritten, this.lage, kamera.aspect), this.lage, kamera.aspect, b.neu.dinge), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect) ?? this.kurbelblick.bild(b.frisch ? 1 : dt, kurbelaufgabe(b.neu) !== null, k, kamera.aspect) ?? this.ringblick.bild(b.frisch ? 1 : dt, markenaufgabe(b.neu) !== null, k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
       this.eigeneZeigen = film !== null || this.luftkamera.an || this.wandkamera.an || this.rittkamera.an || this.wasserkamera.an || (k.figurZeigen && !this.nahblick.nah);
       this.filmziel = film?.ziel ?? null;
       l = film?.lage ?? nah ?? sonst;

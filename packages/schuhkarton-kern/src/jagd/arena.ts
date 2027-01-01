@@ -31,7 +31,7 @@
 import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Bereich, type Oeffnung } from './grund.js';
 import { GARAGE_MASS, kreiswinkelIn, ortImPlan, ortIn, rechteckIn, winkelIn } from './garagenplan.js';
-import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, PLANETARIUM, PLANETENSTUFE, SPACARIUM, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
+import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, PLANETARIUM, PLANETENSTUFE, SPACARIUM, WURMLOCHRING, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, KESSEL, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
 import { imSchaum } from './wanne.js';
@@ -565,6 +565,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   harz: { x: 10.4, z: 77.2 }, dornen: { x: 28, z: 81 }, biber: { x: 18.8, z: 82.4 },
   // Mit der Hand im Wasser, unter dem Filter.
   algen: { x: FILTERKLAPPE.x, z: 60.9 },
+  // Zwischen der Tür und dem Tisch mit dem kleinen Planeten.
+  faden: { x: WURMLOCHRING.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 2 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
@@ -949,6 +951,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('papierboot', WILDFLUCHTEN.papierboot.davor, { x: FLUSSBOGEN.x, y: 0.4, z: WILDGARTEN.z1 + 9 }),
   // Hoch oben im großen Aquarium durch den Filter, auch gleich ganz hinaus. Die Füße sind tiefer als die Klappe: Man schwimmt mit der Brust voran hinein.
   durchgang('filter', { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z - 0.4 }, { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z + 3 }),
+  // Auf dem Tisch des kleinen Planeten durch die Scheibe, mitten in ihn hinein.
+  durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: PLANETARIUM.z }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
@@ -961,11 +965,11 @@ export const ROHRGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.art 
 /** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
   klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel', grabung: 'schaufel', toilette: 'klobuerste',
-  eichhorn: WILDFLUCHTEN.eichhorn.werkzeug, maeher: WILDFLUCHTEN.maeher.werkzeug, papierboot: WILDFLUCHTEN.papierboot.werkzeug, filter: 'kiesel',
+  eichhorn: WILDFLUCHTEN.eichhorn.werkzeug, maeher: WILDFLUCHTEN.maeher.werkzeug, papierboot: WILDFLUCHTEN.papierboot.werkzeug, filter: 'kiesel', wurmloch: 'sternring',
 };
 /** Womit das Alien ihn wieder zumacht. Für einen Ausgang, der hier fehlt, gibt es nichts: Der bleibt offen. */
 export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
-  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune', flieger: 'kaugummi', eichhorn: 'harz', maeher: 'dornen', papierboot: 'biber', filter: 'algen',
+  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune', flieger: 'kaugummi', eichhorn: 'harz', maeher: 'dornen', papierboot: 'biber', filter: 'algen', wurmloch: 'faden',
 };
 /**
  * Hier liegt sie, wenn ihr Ausgang aufgeht: am anderen Ende des Hauses, so weit weg, wie es darin geht, und nie zwei an derselben Stelle. Das Alien soll einmal quer
@@ -976,7 +980,7 @@ export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   schaum: { x: 78.1, z: 46.9 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 3.5, z: 28.5 }, schwerkraft: { x: 19.5, z: 55.5 },
   harpune: { x: 57.2, z: 7.4 }, kaugummi: { x: 3.5, z: 34.0 },
   // Die drei für den Wildgarten liegen oben im Flur.
-  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 7.5, z: 13 },
+  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 7.5, z: 13 }, faden: { x: 13.5, z: 3 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage, Bad und bei den Terrarien an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
@@ -1014,9 +1018,11 @@ const FREIHALTEN: readonly Punkt[] = [
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
 /** Die Katzenklappe in der Haustür: Durch sie passt auch der Flitzer (autostrecke.ts). */
 export const HAUSTUERKLAPPE: number = AUSGAENGE.find((d) => d.art === 'klappe')!.nr;
-/** Die drei aus dem Wildgarten: Wer am anderen Ende ankommt, ist frei, ein Gartentor braucht er nicht. */
+/** Die drei aus dem Wildgarten und der Filter: Wer am anderen Ende ankommt, ist frei, ein Gartentor braucht er nicht. */
 export const WILDWEGE: readonly Durchgang[] = AUSGAENGE.filter((d) => d.art in WILDFLUCHTEN || d.art === 'filter');
-export const istWildweg = (nr: number): boolean => WILDWEGE.some((d) => d.nr === nr);
+/** Auch hier ist man gleich frei. Gelost wird es nicht: Es geht immer und hat seine eigene Farbe (wurmloch.ts). */
+export const WURMLOCH: Durchgang = AUSGAENGE.find((d) => d.art === 'wurmloch')!;
+export const istWildweg = (nr: number): boolean => nr === WURMLOCH.nr || WILDWEGE.some((d) => d.nr === nr);
 /** Vom Bad in den Wildgarten. */
 export const FENSTERSPALT: Durchgang = DURCHGAENGE.find((d) => d.art === 'kippfenster')!;
 export const FLIEGERWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'flieger')!;
@@ -1026,6 +1032,8 @@ export const FARBWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'farbrohr')!
 export const umkehrbar = (nr: number): boolean => nr === STEIGWEG.nr || nr === FARBWEG.nr;
 /** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
 export const GRABUNG: Durchgang = AUSGAENGE.find((d) => d.art === 'grabung')!;
+/** Um diese wird gelost. */
+export const GELOSTE: readonly Durchgang[] = AUSGAENGE.filter((d) => d !== GRABUNG && d !== WURMLOCH);
 /** Hier sieht das Alien einen Ausgang: innen davor, beim gegrabenen Gang das Loch im Garten, beim Weg durch die Luft das Rolltor mit dem Loch. */
 export const ausgangOrt = (nr: number): Punkt3 => (nr === GRABUNG.nr ? { ...GRABLOCH, y: 0 } : nr === FLIEGERWEG.nr ? { x: LOCH.x, y: 0, z: LOCH.z + 0.8 } : DURCHGAENGE[nr]!.a);
 /** `rueck` macht nur in den beiden Rohren nach oben einen Unterschied: Hinunter rutscht man. */
@@ -1154,6 +1162,8 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'papierboot': return [start, { x: STEG.x - 1.9, y: 0.5, z: STEG.z, bei: 0.32, tut: 'springt', art: 'satz' }, { x: FLUSSBOGEN.x, y: 0.6, z: FLUSSBOGEN.z - 2.5, bei: 0.6, tut: 'rutscht' }, { ...aus, bei: 1, tut: 'rutscht' }];
     // Am stehenden Rad vorbei, und dann saugt ihn das Rohr durch die Wand.
     case 'filter': return [...hin(0.2), { ...mitte(0.3), y: ein.y, bei: 0.55, tut: 'taucht' }, { ...aus, bei: 1, tut: 'taucht' }];
+    // Zwei Schritte, dann hebt es ihn von den Füßen, und der Strudel zieht ihn hinein.
+    case 'wurmloch': return [start, { ...d.a, z: d.a.z + 0.12, bei: 0.18, tut: 'laeuft' }, { x: d.a.x, y: aus.y, z: WURMLOCHRING.z - 0.1, bei: 0.5, tut: 'faellt' }, { ...aus, bei: 1, tut: 'faellt' }];
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }

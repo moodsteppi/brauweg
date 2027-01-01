@@ -52,8 +52,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 45 das Lasernetz im Spinnentunnel: Ein altes Gerät liefe einfach hindurch, wo der Server ihn vor jeder Ebene anhält.
  * 46 das große Aquarium zum Schwimmen mit Fischen, Quallen und dem Ausgang durch den Filter: Ein altes Gerät ginge darin zu Fuß und kennte weder Ausgang noch Waffe dazu.
  * 47 die Terrarien stehen auf Tischen, und die Kreatur wartet erst darauf: Ein altes Gerät stieße sich am Glas, wo jetzt der Platz unter dem Tisch ist.
+ * 48 das Wurmloch am kleinen Planeten, mit Sternring, eigener Farbe und der Waffe dagegen: Ein altes Gerät kennte weder Ausgang noch Farbe und hielte jeden an der Scheibe an, der schon hindurch ist.
  */
-export const PROTOKOLL = 47;
+export const PROTOKOLL = 48;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -201,6 +202,7 @@ function leseKnack(roh: unknown): KnackZug | null {
       return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;
     }
     case 'giessen': return typeof z.giesst === 'boolean' ? { spiel: 'giessen', giesst: z.giesst, um } : null;
+    case 'marken': return zwischen(z.winkel, -Math.PI, Math.PI) ? { spiel: 'marken', winkel: z.winkel, um } : null;
     case 'kurbeln': return zwischen(z.stand, 0, KURBELSTAND) ? { spiel: 'kurbeln', stand: z.stand, um } : null;
     default: return leseKnackMehr(z, um, punkte);
   }

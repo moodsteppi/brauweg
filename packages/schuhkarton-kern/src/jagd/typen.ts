@@ -124,7 +124,7 @@ export interface Spur extends Punkt {
  * Womit man hinauskommt: die Katzenklappe, das Fenster im Flur, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
  * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange. Und das Klo im Bad: Wer den Deckel aufbekommt, springt hinein. Und der Filter oben im großen Aquarium, durch den man gleich ganz hinauskommt.
  */
-export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | 'filter' | WildfluchtArt;
+export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | 'filter' | 'wurmloch' | WildfluchtArt;
 /** Die drei aus dem Wildgarten: auf dem Eichhörnchen, mit dem Rasenmäher und im Papierboot. Sie führen nicht in den Garten, sondern gleich ganz in die Freiheit. */
 export type WildfluchtArt = 'eichhorn' | 'maeher' | 'papierboot';
 /**
@@ -147,7 +147,7 @@ export type EimerwegArt = 'farbrohr';
 /** `kippfenster`: vom Bad in den Wildgarten und zurück, immer offen. */
 export type DurchgangArt = 'brett' | 'rohrloch' | 'kippfenster' | LuftwegArt | EimerwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
-export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste' | 'nuss' | 'laserzelle' | 'kurbel' | 'kiesel';
+export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste' | 'nuss' | 'laserzelle' | 'kurbel' | 'kiesel' | 'sternring';
 export interface Durchgang {
   /** Stelle in DURCHGAENGE. */
   nr: number;
@@ -178,13 +178,13 @@ export interface Riegelstand {
  * offen. Von den Wegen aus dem Karton steht immer einer offen (karton.ts).
  */
 export type DurchgangZustand = 'zu' | 'verriegelt' | 'offen';
-/** Welche Farbe ein Ausgang diese Runde hat; die 3 gehört immer der Grabung, die 4 dem Papierflugzeug. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
-export type Ausgangfarbe = 0 | 1 | 2 | 3 | 4;
+/** Welche Farbe ein Ausgang diese Runde hat; die 3 gehört immer der Grabung, die 4 dem Papierflugzeug und die 5 dem Wurmloch. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
+export type Ausgangfarbe = 0 | 1 | 2 | 3 | 4 | 5;
 /**
  * `entdeckt`: Die Menschen wissen, ob es hier hinausgeht (erkunden.ts). Bretter kennen sie von Anfang an. `farbe`: nur an den Ausgängen, die diese
  * Runde gehen. `drin`: Sein Werkzeug steckt schon; die Schlösser (`auf`) gehen davon nicht auf.
  */
-export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean; farbe: Ausgangfarbe | null; drin: boolean; /** Das Alien hat ihn schon einmal mit seiner Waffe zugemacht. Solange er zu ist, klebt sie noch daran. */ geflickt?: true }
+export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean; farbe: Ausgangfarbe | null; drin: boolean; /** Das Alien hat ihn schon einmal mit seiner Waffe zugemacht. Solange er zu ist, klebt sie noch daran. */ geflickt?: true; /** Gerade rührt sich hier gar nichts, ob offen oder zu (wurmloch.ts). */ gesperrt?: true }
 /** Ein Werkzeug irgendwo im Haus. `gesehen`: Einer der Menschen hat es entdeckt. `da`: Sie haben es, und zwar alle, wie die Schlüssel. `farbe`: die seines Ausgangs. */
 export interface WerkzeugStand extends Punkt3 { art: WerkzeugArt; farbe: Ausgangfarbe; gesehen: boolean; da: boolean }
 /** Eine Waffe des Alien: Solange ihr Ausgang offen ist, liegt sie am anderen Ende des Hauses oder ist in einer Hand. `seit`: seitdem ist sie dort. */
@@ -206,7 +206,7 @@ export interface Dammstand { lage: Dammlage; seit: number; weit: number; quietsc
  * Person hat ihre eigene Aufgabe, alle zählen zusammen. Die Aufgabe steht von Anfang an fest und geht ganz ans Gerät: Es rechnet mit
  * denselben Regeln (knack/) und zeigt jeden Zug und jeden Fehler sofort.
  */
-export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | 'kurbeln' | KnackaufgabeMehr['art'] | TerrariumArt;
+export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | 'kurbeln' | 'marken' | KnackaufgabeMehr['art'] | TerrariumArt;
 /** Die drei am Terrarium, in dieser Reihenfolge. Sie kommen nur dort vor, und ein Fehler darin macht Lärm und wirft an den Anfang zurück (terrarium.ts). */
 export type TerrariumArt = 'schnitt' | 'haken' | 'gloeckchen';
 export type Seite = 'links' | 'rechts';
@@ -274,7 +274,13 @@ export interface GloeckchenAufgabe extends Laufend { art: 'gloeckchen'; ort: Ste
  * `ab`: Anfang vom Anlauf, `null`, solange sie stillsteht. `quietschUm`: wann es zuletzt quietschte, `gehoertUm`: und wann ein Alien es dabei hörte.
  */
 export interface KurbelAufgabe { art: 'kurbeln'; stand: number; geschafft: number; um: number; vorrat: number; tempo: number; ab: number | null; quietschUm: number | null; gehoertUm: number | null }
+/**
+ * Den Sternring in der Scheibe stellen (knack/marken.ts). Drei Sterne kreisen miteinander um ihn, in festem Abstand. `winkel`: wie weit sie um `ab` waren, `tempo`: Bogenmaß je Sekunde. Mit jedem Treffer
+ * kehren sie um und werden schneller. `summtUm`: wann der Ring zuletzt summte, `gehoertUm`: und wann ein Alien es dabei hörte.
+ */
+export interface MarkenAufgabe { art: 'marken'; ab: number; winkel: number; tempo: number; treffer: number; summtUm: number | null; gehoertUm: number | null }
 export type Knackaufgabe =
+  | MarkenAufgabe
   | KurbelAufgabe
   | SchnittAufgabe | HakenAufgabe | GloeckchenAufgabe
   | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe | GiessAufgabe | KnackaufgabeMehr;
@@ -300,6 +306,8 @@ export type KnackZug = { um: number } & (
   | { spiel: 'giessen'; giesst: boolean }
   /** So viele Umdrehungen sind es bisher, auch das immer der ganze Stand. */
   | { spiel: 'kurbeln'; stand: number }
+  /** So steht der Ring, wenn der Finger ihn loslässt. */
+  | { spiel: 'marken'; winkel: number }
   | KnackZugMehr
   /** Das Stück Weg des Glasschneiders seit dem letzten Zug. */
   | { spiel: 'schnitt'; punkte: number[] }
@@ -709,7 +717,7 @@ export interface Alien {
 // ---------------------------------------------------------------- Pannen
 
 /** Womit das Alien einen offenen Ausgang wieder zumacht, je Ausgang eine (WAFFE_FUER in arena.ts). Auch das ist ein Minispiel, aber keine Panne. */
-export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune' | 'kaugummi' | 'harz' | 'dornen' | 'biber' | 'algen';
+export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune' | 'kaugummi' | 'harz' | 'dornen' | 'biber' | 'algen' | 'faden';
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
 export type Pannenart = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne' | 'heizung';
 export type SpielArt = Pannenart | WaffenArt;
@@ -839,7 +847,9 @@ export interface DornenAufgabe { art: 'dornen'; glut: { x: number; y: number; r:
 export interface BiberAufgabe { art: 'biber'; ab: number; reihen: { takt: number; start: number }[]; fest: number; landet: number | null }
 /** Der Algenwerfer am Filter. `saeulen`: So steigen die Blasen unter jedem Schlitz. `strom`: wo die Strömung in ihrem Hin und Her anfing. `zu`: welche Schlitze zuwachsen. `landet`: Dann ist die letzte Spore oben. */
 export interface AlgenAufgabe { art: 'algen'; ab: number; saeulen: { takt: number; start: number }[]; strom: number; zu: boolean[]; landet: number | null }
-export type Waffenaufgabe = AlgenAufgabe | HarzAufgabe | DornenAufgabe | BiberAufgabe | MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
+/** Fünf Ösen kreisen am Rand vom Wurmloch, genäht wird immer in die übernächste: Am Ende ist der Faden ein Stern. `naht`: so viele Stiche sitzen. */
+export interface FadenAufgabe { art: 'faden'; ab: number; takt: number; start: number; naht: number; landet: number | null }
+export type Waffenaufgabe = FadenAufgabe | AlgenAufgabe | HarzAufgabe | DornenAufgabe | BiberAufgabe | MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
 export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe | HeizungAufgabe | Waffenaufgabe;
