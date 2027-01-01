@@ -178,10 +178,10 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
     }
     // Er kurbelt mal schneller, mal langsamer, und zwischendurch geht ihm die Puste aus: Dann quietscht es.
     case 'kurbeln': {
-      const { bleibt, stockt } = KNACKEN_BOT.kurbeln;
-      h.um = zeit + KNACKEN_BOT.alle;
+      const { alle, bleibt, stockt } = KNACKEN_BOT.kurbeln;
+      h.um = zeit + alle;
       if (zeit >= h.kurbel.bis) h.kurbel = { tempo: zufall() < st.stockt ? stockt : inSpanne(st.kurbelt, zufall()), bis: zeit + inSpanne(bleibt, zufall()) };
-      return { spiel: 'kurbeln', stand: Math.round((a.stand + h.kurbel.tempo * KNACKEN_BOT.alle) * 1000) / 1000, um };
+      return { spiel: 'kurbeln', stand: Math.round((a.stand + h.kurbel.tempo * alle) * 1000) / 1000, um };
     }
     // Von sich aus gießt er nicht; er kommt nur hierher, wenn er mitten darin einen Sitz übernimmt.
     case 'giessen': {

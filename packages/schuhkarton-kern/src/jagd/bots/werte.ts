@@ -85,8 +85,8 @@ export const KNACKEN_BOT = {
   alle: 0.1,
   /** Nach einem Fehler braucht er einen Augenblick länger als die Sperre. */
   schreck: 0.2,
-  /** Kurbel: So lange (s) bleibt er bei einem Tempo, und so langsam ist er, wenn er stockt. */
-  kurbeln: { bleibt: [0.9, 1.6], stockt: 0.45 },
+  /** Kurbel: So oft (s) meldet er seinen Stand, wie ein Gerät, so lange bleibt er bei einem Tempo, und so langsam ist er, wenn er stockt. */
+  kurbeln: { alle: 0.15, bleibt: [0.9, 1.6], stockt: 0.45 },
   /** Wippe: So weit denkt er voraus, und so nah an der Mitte lässt er los. */
   voraus: 0.3, ruhig: 0.1,
   /** Echo: Ein Schritt braucht nur einen Teil der Pause zwischen zwei Tippern. Halbieren: So weit neben dem Schwerpunkt schneidet er, wenn es danebengeht (Einheiten der Karte). */

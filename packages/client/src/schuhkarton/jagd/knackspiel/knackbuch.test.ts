@@ -289,7 +289,7 @@ describe('Gerät und Server sind sich einig', () => {
   it.each(ARTEN.flatMap((art) => [0, 60, 150].map((ms) => [art, ms] as const)))('%s bei %i ms je Richtung: jeder Fehler auf beiden Seiten, keiner doppelt', (art, ms) => {
     let geschafft = 0, fehler = 0;
     for (const saat of [3, 11]) {
-      const e = gegenDenServer(art, ms / 1000, saat);
+      const e = gegenDenServer(art, ms / 1000, saat, art === 'kurbeln' ? 45 : undefined);
       expect(e.mehr).toEqual([]);
       expect(e.gewertet).toHaveLength(e.gezeigt.length);
       // Das Gerät zeigt ihn sofort, der Server gibt ihn einen Weg und höchstens einen Takt später.
@@ -297,8 +297,8 @@ describe('Gerät und Server sind sich einig', () => {
       geschafft += e.geschafft; fehler += e.gezeigt.length;
     }
     expect(geschafft).toBeGreaterThan(2);
-    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen, und beim Gießen lässt der Bot nichts überlaufen: Das tut unten einer, der nie loslässt.
-    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'giessen'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
+    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen, an der Kurbel quietscht es nur, und beim Gießen lässt der Bot nichts überlaufen: Das tut unten einer, der nie loslässt.
+    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'giessen', 'kurbeln'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
   });
   it.each([0, 60, 150])('giessen bei %i ms je Richtung, ohne je loszulassen: Jedes Überlaufen zählt auf beiden Seiten einmal', (ms) => {
     const e = gegenDenServer('giessen', ms / 1000, 5, 20, (a, um) => (a.art === 'giessen' && !a.giesst ? { spiel: 'giessen', giesst: true, um } : null));

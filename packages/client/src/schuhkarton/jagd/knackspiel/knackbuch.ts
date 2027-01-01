@@ -17,6 +17,9 @@ export const ANLAUF = 0.25;
 const VERLOREN = 1.5;
 /** Ein Finger, der zieht, schickt höchstens so oft. Auf dem eigenen Bildschirm gilt jeder Punkt trotzdem sofort. */
 export const SENDETAKT = 1 / 12;
+/** An der Kurbel seltener: Jeder ihrer Züge bewegt auch Riegel und Schieber, und das geht an alle hinaus. Der Stand ist ohnehin immer der ganze. */
+export const KURBELTAKT = 1 / 6;
+const sendetakt = (zug: Sammelzug | null): number => (zug?.spiel === 'kurbeln' ? KURBELTAKT : SENDETAKT);
 /** So oft geht derselbe Stand noch einmal hinaus, wenn der Finger nur liegt: So erfährt der Server ohne Umweg, dass es dabei blieb. */
 export const LEBENSZEICHEN = 0.25;
 /** Ist etwas ohne Zug geschehen (es klickt, der Schlüssel fällt), fragt das Gerät so oft nach, bis der Server es auch so sieht. */
@@ -160,7 +163,7 @@ export class Knackbuch {
       this.puffer = zug;
     }
     this.merk = null;
-    if (regung || zeit - this.gesendet >= SENDETAKT) this.leere(zeit);
+    if (regung || zeit - this.gesendet >= sendetakt(zug)) this.leere(zeit);
     return regung ?? vorher;
   }
   /** Der Finger ist weg oder etwas anderes kommt: Was noch wartet, geht jetzt. */
@@ -172,7 +175,7 @@ export class Knackbuch {
   /** In jedem Bild: schickt, was fällig ist, und meldet, was ohne eigenen Zug geschah, jedes genau einmal. */
   schritt(zeit: number): Regung {
     if (!this.stelle) return null;
-    if (zeit - this.gesendet >= SENDETAKT) this.leere(zeit);
+    if (zeit - this.gesendet >= sendetakt(this.puffer)) this.leere(zeit);
     const { aufgabe, fehler } = this.voraus(zeit), fertig = anteil(aufgabe) >= 1;
     let regung = this.nachricht;
     this.nachricht = null;
