@@ -353,8 +353,9 @@ const STAERKE_TEILER = 100;
  * Denkt man das zu Ende ("beide Haelften des Vorteils zaehlen, also
  * quadrieren"), landet man bei 2,00 — dem schlechtesten Wert im ganzen Feld,
  * das im September 2026 gemessen wurde, siehe unten. Das Argument
- * ueberschaetzt sich, weil es nur den Anfang des Kampfes beschreibt. Zaehigkeit, die ueber das Ende des Kampfes hinausreicht,
- * ist verschenkt — und wer zu wenig austeilt, kommt an die Hoechstdauer
+ * ueberschaetzt sich, weil es nur den Anfang des Kampfes beschreibt.
+ * Zaehigkeit, die ueber das Ende des Kampfes hinausreicht, ist verschenkt —
+ * und wer zu wenig austeilt, kommt an die Hoechstdauer
  * (`HOECHSTDAUER_MS` in kampf.ts). Dort gewinnt nicht der, dem mehr Leben
  * geblieben ist, sondern der, der den ANDEREN naeher an den Tod gedrueckt hat
  * (`entscheideNachZeit`); ein Heer aus Saecken verliert das Zeitpatt, das es
@@ -381,8 +382,9 @@ const STAERKE_TEILER = 100;
  * glatte Produkt noch 5,5 Siege je 400 (t 3,9); dieser Vorsprung ist nicht
  * mehr nachzuweisen. Woran es liegt, ist nicht getrennt gemessen: Seitdem kam
  * neben der Wirtschaft auch `ANMARSCH_SEKUNDEN` dazu. Und es heisst nicht,
- * dass der Vorsprung null ist: Der Standardfehler des Unterschieds liegt bei rund zwei Siegen, ein
- * Vorsprung von drei oder vier faellt in dieser Messung nicht auf.
+ * dass der Vorsprung null ist: Der Standardfehler des Unterschieds liegt bei
+ * rund zwei Siegen, ein Vorsprung von drei oder vier faellt in dieser Messung
+ * nicht auf.
  *
  * 1,20 BLEIBT, WEIL NICHTS BESSERES DA IST, und nicht, weil es gewonnen
  * haette: Der beste Messpunkt (1,10) liegt 0,15 Siege davor (t 0,1). Nach oben
@@ -709,29 +711,28 @@ function deckungIm(einheiten: readonly Kaempfer[]): number {
  * Bot entscheidet mehrmals je Runde, und `simuliereKampf` ist die teuerste
  * Rechnung des Moduls.
  *
- * WER DIESE ZAHL ZUM BALANCIEREN LIEST, MUSS DIE DECKUNG MITGEBEN — sonst
- * bekommt er eine Rangfolge, die der Kampfmessung WIDERSPRICHT. Gemessen mit
- * `werkzeug/bewertungsprobe.mjs` gegen das Monokultur-Turnier, Rangkorrelation
- * nach Spearman ueber die drei Kostenstufen, drei Saatbasen:
+ * WER DIESE ZAHL ZUM BALANCIEREN LIEST, LIEST SIE ALS GROBE RICHTUNG und
+ * nicht als Rangfolge. Gemessen mit `werkzeug/bewertungsprobe.mjs` gegen das
+ * Monokultur-Turnier, Rangkorrelation nach Spearman ueber die drei
+ * Kostenstufen, drei Saatbasen, Stand 01.01.2027:
  *
- *     staerke(k, KEIN_BONUS, VOLLE_DECKUNG)    +0,84  +0,82  +0,82
- *     staerke(k)  — also KEINE_DECKUNG         -0,29  -0,27  -0,27
+ *     staerke(k, KEIN_BONUS, VOLLE_DECKUNG)    rund +0,53
+ *     staerke(k)  — also KEINE_DECKUNG         rund +0,67
  *
- * Die ganze Vorhersagekraft steckt also im Reichweitenfaktor, und der ist in
- * der Vorgabe ABGESCHALTET. Fuer den Bot ist das richtig so und mit Absicht
- * (siehe `kandidaten`: der Reichweitenwert kommt ueber `umfeldGewinn` herein,
- * damit ihn `VERSCHMELZ_FAKTOR` nicht mitmultipliziert). Fuer einen Menschen,
- * der zwei Einheiten vergleicht, ist es eine Falle: `staerke({ id, stufe: 1 })`
- * sieht nach "wie stark ist die" aus und ist es nicht.
+ * IM SEPTEMBER 2026 WAR DAS ANDERS (22.09.2026: +0,84 mit und -0,29 ohne
+ * Deckung): Damals widersprach die blanke Zahl der Kampfmessung, und wer zwei
+ * Einheiten mit `staerke({ id, stufe: 1 })` verglich, lief in eine Falle.
+ * Diesen Widerspruch gibt es nicht mehr. Der Bot ruft die Funktion weiter mit
+ * Absicht ohne Deckung (siehe `kandidaten`: der Reichweitenwert kommt ueber
+ * `umfeldGewinn` herein, damit ihn `VERSCHMELZ_FAKTOR` nicht mitmultipliziert).
  *
- * DASS DIE ZWEITE ZAHL MIT `ZAEHIGKEIT_HOCHZAHL` GESUNKEN IST (von -0,13 auf
- * -0,29), waehrend der Bot MEHR Partien gewinnt, ist kein Widerspruch und der
- * Grund, warum hier zwei Werkzeuge stehen statt einem: Die Korrelation misst
- * die blanke Zahl, `werkzeug/gangarten.mjs` misst die Entscheidung. Der Bot
- * trifft sie nie mit `staerke` allein — Verschmelzung, Marken und
- * `umfeldGewinn` stehen daneben, und die Deckung kommt ueber den letzten
- * wieder herein. Wer die eine Zahl mit der anderen begruendet, begruendet
- * nichts.
+ * EINE KORRELATION SAGT NICHT, WIE GUT DER BOT SPIELT, und deshalb stehen hier
+ * zwei Werkzeuge statt einem: Sie misst die blanke Zahl,
+ * `werkzeug/gangarten.mjs` misst die Entscheidung. Der Bot trifft sie nie mit
+ * `staerke` allein — Verschmelzung, Marken und `umfeldGewinn` stehen daneben,
+ * und die Deckung kommt ueber den letzten wieder herein. Im September sank die
+ * eine Zahl, waehrend der Bot mehr Partien gewann. Wer die eine mit der
+ * anderen begruendet, begruendet nichts.
  *
  * DIE ROLLE SAGT HEUTE NICHTS MEHR VORAUS. Am 05.09.2026 war die Turnier-
  * Rangfolge fast monoton in ihr — wache/meuchler vor schuetze vor magier vor
