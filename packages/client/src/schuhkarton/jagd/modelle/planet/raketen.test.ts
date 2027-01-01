@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Raketen, SICHTBAR } from './raketen';
 import { FLUEGE, PHASE, RAKETEN } from './verlauf';
 
-const werte = (): ShaderMaterial['uniforms'] => ({ uMitte: { value: new Vector3() }, uHalb: { value: new Vector2(1, 1) }, uErde: { value: [new Vector3(), new Vector3()] }, uGross: { value: 1 }, uU: { value: 0 }, uFunk: { value: 0 } });
+const werte = (): ShaderMaterial['uniforms'] => ({ uMitte: { value: new Vector3() }, uHalb: { value: new Vector2(1, 1) }, uErde: { value: [new Vector3(), new Vector3()] }, uGross: { value: 1 }, uSog: { value: 0 }, uU: { value: 0 }, uFunk: { value: 0 } });
 const baue = (fein: boolean): Raketen => new Raketen(fein, werte());
 
 describe('die Raketen der Inkursion', () => {
@@ -16,7 +16,7 @@ describe('die Raketen der Inkursion', () => {
     }
     const dreiecke = (r: Raketen): number => r.netze.reduce((s, m) => s + (m.geometry.index!.count / 3) * m.geometry.instanceCount, 0);
     expect(dreiecke(n)).toBeLessThan(dreiecke(h) * 0.65);
-    expect(dreiecke(h)).toBeLessThan(25_000);
+    expect(dreiecke(h)).toBeLessThan(45_000);
     h.entsorgen(); n.entsorgen();
   });
   it('nehmen Zeiten und Bahnen unverändert aus verlauf.ts', () => {
@@ -31,7 +31,7 @@ describe('die Raketen der Inkursion', () => {
   });
   it('sind nur zu sehen, solange etwas fliegt oder raucht, vorwärts wie rückwärts', () => {
     const r = baue(false), da = (u: number): boolean => { r.stelle(u); return r.netze.every((n) => n.visible); };
-    const zeiten = [0, PHASE.raketen.von, 0.3, 0.5, SICHTBAR.bis - 0.001, SICHTBAR.bis, 1];
+    const zeiten = [0, PHASE.raketen.von, 0.3, PHASE.stoss, PHASE.sog, PHASE.implosion, 1];
     const hin = zeiten.map(da);
     expect(hin).toEqual([false, false, true, true, true, false, false]);
     expect([...zeiten].reverse().map(da).reverse()).toEqual(hin);

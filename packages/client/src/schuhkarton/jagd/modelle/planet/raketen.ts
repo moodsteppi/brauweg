@@ -13,10 +13,12 @@ import { ABGEFANGEN, ACHSE, FLUEGE, halberAbstand, PHASE, RAKETEN, type Flug } f
 
 const R = HALBMESSER;
 /** Feiner oder gröber, die Zahl der Raketen bleibt. `glieder`: Stücke je Spur; der Rest sind Rechtecke je Rakete. */
-export const FEINHEIT = { hoch: { glieder: 48, ring: 12, ball: 7, wolke: 12, auswurf: 12, splitter: 10 }, niedrig: { glieder: 22, ring: 6, ball: 4, wolke: 6, auswurf: 5, splitter: 5 } } as const;
-/** So lange danach ist noch etwas von ihnen zu sehen; dann ist Schluss. */
+export const FEINHEIT = { hoch: { glieder: 40, ring: 9, ball: 7, wolke: 11, auswurf: 9, splitter: 8 }, niedrig: { glieder: 18, ring: 5, ball: 4, wolke: 6, auswurf: 4, splitter: 4 } } as const;
+/** So lange nach dem Treffer stehen Wolke und Spur; von den letzten bleibt ein Hauch der Spur, bis der Sog ihn holt. */
 const NACHLAUF = 0.095;
-export const SICHTBAR = { von: PHASE.raketen.von, bis: PHASE.raketen.bis + NACHLAUF } as const;
+/** Wer danach ankommt, dessen Spur hängt noch zwischen den Welten, wenn sie zusammenstoßen. */
+const BLEIBT_AB = PHASE.raketen.bis - 0.09;
+export const SICHTBAR = { von: PHASE.raketen.von, bis: PHASE.implosion } as const;
 
 const zufall = (i: number, was: number): number => { const s = Math.sin(i * 78.233 + was * 37.719) * 43758.5453; return s - Math.floor(s); };
 const zahl = (x: number): string => x.toFixed(4);
@@ -93,9 +95,9 @@ function teile(fein: boolean): InstancedBufferGeometry {
 export class Raketen {
   readonly netze: readonly [Mesh<InstancedBufferGeometry, ShaderMaterial>, Mesh<InstancedBufferGeometry, ShaderMaterial>, Mesh<InstancedBufferGeometry, ShaderMaterial>];
 
-  /** `werte`: die Werte der Scheiben, daraus `uMitte`, `uHalb`, `uErde`, `uGross`, `uU` und `uFunk`. */
+  /** `werte`: die Werte der Scheiben, daraus `uMitte`, `uHalb`, `uErde`, `uGross`, `uSog`, `uU` und `uFunk`. */
   constructor(fein: boolean, werte: ShaderMaterial['uniforms']) {
-    const uniforms = { uMitte: werte.uMitte!, uHalb: werte.uHalb!, uErde: werte.uErde!, uGross: werte.uGross ?? { value: 1 }, uU: werte.uU!, uFunk: werte.uFunk! };
+    const uniforms = { uMitte: werte.uMitte!, uHalb: werte.uHalb!, uErde: werte.uErde!, uGross: werte.uGross!, uSog: werte.uSog!, uU: werte.uU!, uFunk: werte.uFunk! };
     const glieder = FEINHEIT[fein ? 'hoch' : 'niedrig'].glieder;
     // Vormultipliziert: Deckung null ist reines Leuchten, Deckung eins Rauch, der verdeckt.
     const durchsichtig = { uniforms, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, side: 2 } as const;
@@ -109,7 +111,9 @@ export class Raketen {
           float t = kopf(uU), mass;
           bool fliegt = uU > aZeit.x && uU < aZeit.y;
           vec3 vor = richtung(t), quer = normalize(cross(vor, vec3(0.31, 0.12, 0.94))), hoch = cross(vor, quer);
-          vec3 p = bahn(t) + vor * position.x * 0.24 + (quer * position.y + hoch * position.z) * 0.052;
+          // Von weitem nur ein Strich in der Flamme, sonst sähe der Schwarm nach Pfeilen aus.
+          float nah = 1.0 - smoothstep(2.4, 4.8, length(cameraPosition - uMitte));
+          vec3 p = bahn(t) + (vor * position.x * 0.22 + (quer * position.y + hoch * position.z) * 0.05) * mix(0.3, 1.0, nah);
           vWelt = inDieWelt(p, mass);
           vHinten = 0.5 - 0.5 * position.x;
           gl_Position = fliegt && verdeckt(bahn(t)) < 0.5 ? vorDasGlas(vWelt) : vec4(0.0, 0.0, 2.0, 1.0);
@@ -127,12 +131,13 @@ export class Raketen {
 
     const spur = new Mesh(mit(band(glieder)), new ShaderMaterial({
       ...durchsichtig,
-      vertexShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig;
+      vertexShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying float vBleibt;
+        uniform float uSog;
         ${GEMEINSAM}
         /** Wo die Spur beim Anteil \`s\` liegt: Je älter der Rauch, desto weiter hat ihn der Wirbel verweht. */
         vec3 rauchort(float s, float alter) {
-          float weit = min(alter * 7.0, 0.55), w = s * 23.0 + aA.x * 3.1;
-          vec3 wirbel = vec3(sin(w) + 0.5 * sin(w * 2.7 + aB.y), cos(w * 1.3 + aA.y) + 0.5 * sin(w * 3.9), sin(w * 0.8 + aB.x)) * weit * 0.42;
+          float weit = min(alter * 7.0, 0.5), w = s * 13.0 + aA.x * 3.1;
+          vec3 wirbel = vec3(sin(w) + 0.35 * sin(w * 2.1 + aB.y), cos(w * 1.3 + aA.y) + 0.3 * sin(w * 2.4), sin(w * 0.8 + aB.x)) * weit * 0.4;
           return bahn(s) + wirbel + QUER_WEG * alter * 2.2;
         }
         void main() {
@@ -141,24 +146,29 @@ export class Raketen {
           float s = spitze * (1.0 - pow(hinten, 1.5));
           float dauer = aZeit.y - aZeit.x, alter = uU - (aZeit.x + s / aZeit.z * dauer);
           float ds = max(spitze, 0.05) * 0.012, mass;
-          vec3 hier = inDieWelt(rauchort(s, alter), mass), weiter = inDieWelt(rauchort(min(s + ds, 1.0), alter), mass), davor = inDieWelt(rauchort(max(s - ds, 0.0), alter), mass);
+          // Im Sog wandert alles mit in den Punkt.
+          float zieht = 1.0 - uSog;
+          vec3 hier = inDieWelt(rauchort(s, alter) * zieht, mass), weiter = inDieWelt(rauchort(min(s + ds, 1.0), alter) * zieht, mass), davor = inDieWelt(rauchort(max(s - ds, 0.0), alter) * zieht, mass);
           vec3 seite = normalize(cross(weiter - davor, cameraPosition - hier) + vec3(1e-7));
-          float dick = 0.022 + min(alter * 5.5, 0.36);
+          float bleibt = step(${BLEIBT_AB.toFixed(3)}, aZeit.y);
+          vBleibt = bleibt;
+          float dick = (0.02 + min(alter * 5.0, 0.3) + bleibt * min(max(alter - 0.07, 0.0) * 1.6, 0.3)) * mix(1.0, 0.25, uSog);
           vec3 welt = hier + seite * position.y * dick * mass;
           vQuer = position.y; vAlter = alter; vWeg = s * 60.0 + aA.z * 7.0;
           vec3 rechts = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), oben = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
           vSonnig = dot(seite, normalize(oben * 0.6 - rechts * 0.8));
-          vDa = (uU > aZeit.x && spitze > 0.005 ? 1.0 : 0.0) * (1.0 - verdeckt(rauchort(s, alter)));
+          vDa = (uU > aZeit.x && spitze > 0.005 ? 1.0 : 0.0) * (1.0 - verdeckt(rauchort(s, alter) * zieht)) * (1.0 - smoothstep(0.75, 1.0, uSog));
           gl_Position = vorDasGlas(welt);
         }`.replace(/QUER_WEG/g, 'normalize(vec3(-0.8199, 0.4717, 0.12))'),
-      fragmentShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig;
+      fragmentShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying float vBleibt;
         float wuerfel(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wuerfel(i), wuerfel(i + vec2(1, 0)), f.x), mix(wuerfel(i + vec2(0, 1)), wuerfel(i + vec2(1, 1)), f.x), f.y); }
         void main() {
           float r = abs(vQuer), alt = max(vAlter, 0.0);
           float flocken = rausch(vec2(vWeg * 0.9, vQuer * 1.8 + 5.0)) * 0.65 + rausch(vec2(vWeg * 2.7, vQuer * 4.0)) * 0.35;
           float zerfasert = smoothstep(0.02, 0.07, alt);
-          float deckt = (1.0 - smoothstep(0.35, 1.0, r + (flocken - 0.5) * (0.35 + zerfasert))) * exp(-alt / 0.045) * (1.0 - smoothstep(0.06, 0.09, alt)) * 0.82 * vDa;
+          float frisch = exp(-alt / 0.045) * (1.0 - smoothstep(0.06, ${NACHLAUF.toFixed(3)}, alt)) * 0.82;
+          float deckt = (1.0 - smoothstep(0.35, 1.0, r + (flocken - 0.5) * (0.35 + zerfasert))) * max(frisch, vBleibt * 0.2 * smoothstep(0.01, 0.05, alt) * (0.5 + flocken)) * vDa;
           // Hinten dunkler Rauch, zur Sonne hin hell gesäumt; gleich hinter der Flamme glüht er und leuchtet selbst.
           float saum = smoothstep(-0.2, 1.0, vQuer * vSonnig);
           vec3 rauch = mix(vec3(0.42, 0.4, 0.42), vec3(0.15, 0.13, 0.16), smoothstep(0.0, 0.035, alt)) + vec3(0.62, 0.55, 0.47) * saum * (0.6 + 0.4 * flocken);
@@ -183,58 +193,71 @@ export class Raketen {
           vec3 p = vec3(0.0); float gross = 0.0, da = 0.0, alter = 0.0, t = kopf(uU);
           bool fliegt = uU > aZeit.x && uU < aZeit.y;
           float zuckt = 1.0 + 0.22 * sin(uFunk * 37.0 + los * 40.0);
+          // Flach auf dem Boden liegende Rechtecke bekommen zwei Richtungen; alle anderen schauen zur Kamera.
+          vec3 flachA = vec3(0.0), flachB = vec3(0.0);
           if (art <= ${ART.schein}) {
-            p = bahn(t) - richtung(t) * (art == ${ART.kern} ? 0.26 : 0.3);
-            gross = (art == ${ART.kern} ? 0.17 : 0.52) * zuckt; da = fliegt ? 1.0 : 0.0;
+            p = bahn(t) - richtung(t) * (art == ${ART.kern} ? 0.16 : 0.2);
+            gross = (art == ${ART.kern} ? 0.12 : 0.3) * zuckt; da = fliegt ? 1.0 : 0.0;
           } else if (art == ${ART.startfeuer}) {
             alter = uU - aZeit.x; p = von + normalize(aA - ACHSE * aMehr.z) * 0.12;
-            gross = 0.62; da = step(0.0, alter) * exp(-alter / 0.011);
+            gross = 0.5; da = step(0.0, alter) * exp(-alter / 0.011);
           } else if (art == ${ART.ring}) {
+            // Der Startrauch läuft flach auseinander: jeder Ballen anders groß, anders schnell, weich.
             alter = uU - aZeit.x;
             vec3 n = normalize(aA - ACHSE * aMehr.z), e1 = normalize(cross(n, vec3(0.3, 0.2, 0.93))), e2 = cross(n, e1);
-            float w = (aTeil.y + los * 0.6) / aTeil.z * 6.2832, weit = 0.08 + 0.55 * (1.0 - exp(-max(alter, 0.0) / 0.014));
-            p = von + n * 0.07 + (e1 * cos(w) + e2 * sin(w)) * weit;
-            gross = 0.09 + 0.13 * clamp(alter / 0.04, 0.0, 1.0); da = step(0.0, alter) * (1.0 - smoothstep(0.015, 0.06, alter));
+            float w = (aTeil.y + los) / aTeil.z * 6.2832, lauf = 1.0 - exp(-max(alter, 0.0) / 0.022);
+            p = von + n * (0.05 + 0.1 * los3 * lauf) + (e1 * cos(w) + e2 * sin(w)) * (0.04 + (0.25 + 0.7 * los2) * lauf);
+            gross = (0.1 + 0.45 * los3) * (0.35 + lauf);
+            da = step(0.0, alter) * (1.0 - smoothstep(0.02, 0.075, alter));
+            flachA = e1; flachB = e2;
           } else if (art >= ${ART.ball} && art <= ${ART.blitz}) {
             alter = uU - aZeit.y;
             vec3 n = normalize(aB + ACHSE * aMehr.z), e1 = normalize(cross(n, vec3(0.3, 0.2, 0.93))), e2 = cross(n, e1);
-            float stark = aZeit.w, w = los * 6.2832, auf = 1.0 - exp(-max(alter, 0.0) / 0.022), da0 = step(0.0, alter);
+            // Kleine kleiner, große gut doppelt so groß: Man soll den Unterschied sehen.
+            float g = clamp((aZeit.w - 0.35) / 0.65, 0.0, 1.0), stark = 0.32 + 1.75 * g * g, w = los * 6.2832, auf = 1.0 - exp(-max(alter, 0.0) / 0.018), da0 = step(0.0, alter);
             // Beim Stoß gehen die Erden ineinander; was darauf stand, vergeht.
             float vorbei = 1.0 - smoothstep(${PHASE.stoss.toFixed(3)}, ${(PHASE.stoss + 0.04).toFixed(3)}, uU);
             if (art == ${ART.ball}) {
-              vec3 raus = (e1 * cos(w) + e2 * sin(w)) * los2 + n * (los3 - 0.25);
-              p = nach + n * (0.1 + auf * 0.4 * stark) + raus * auf * 0.5 * stark;
-              gross = (0.12 + 0.42 * auf) * stark; da = da0 * (1.0 - smoothstep(0.018, 0.05, alter)) * vorbei;
+              // Nach dem Kern rollt der Feuerball: Die Ballen wälzen sich nach außen und unten um.
+              float roll = clamp(alter / 0.04, 0.0, 1.0);
+              vec3 raus = (e1 * cos(w) + e2 * sin(w)) * (0.4 + 0.6 * los2) + n * (0.5 * cos(roll * 3.0 + los3 * 3.0));
+              p = nach + n * (0.06 + auf * 0.3 * stark) + raus * auf * 0.3 * stark;
+              gross = (0.08 + 0.24 * auf + 0.08 * los3 * roll) * stark;
+              da = smoothstep(0.002, 0.006, alter) * (1.0 - smoothstep(0.022, 0.05, alter)) * vorbei;
             } else if (art == ${ART.wolke}) {
-              // Unten der Stiel, oben der Hut, der sich ausbreitet: die Wolke steht über der Rundung.
-              float hoehe = (aTeil.y + 0.5) / aTeil.z, hut = smoothstep(0.5, 0.75, hoehe), hoch = auf * stark * (0.35 + 1.15 * min(hoehe * 1.5, 1.0)) + max(alter, 0.0) * 2.0;
-              p = nach + n * hoch + (e1 * cos(w) + e2 * sin(w)) * (0.04 + hut * 0.5 * stark * auf + los2 * 0.08);
-              gross = (0.12 + 0.2 * hut + 0.1 * los3) * stark * (0.5 + auf) * (1.0 + alter * 6.0);
-              da = smoothstep(0.004, 0.018, alter) * (1.0 - smoothstep(0.05, ${NACHLAUF.toFixed(3)}, alter)) * vorbei;
+              // Unten der Stiel, oben der Hut: Er steigt senkrecht zur Oberfläche, also mit der Rundung der Kugel.
+              float hoehe = (aTeil.y + 0.5) / aTeil.z, hut = smoothstep(0.45, 0.7, hoehe), spaet = max(alter - 0.012, 0.0);
+              float hoch = (1.0 - exp(-spaet / 0.03)) * stark * (0.12 + 0.95 * min(hoehe * 1.6, 1.0));
+              p = nach + n * hoch + (e1 * cos(w) + e2 * sin(w)) * (0.03 + hut * 0.42 * stark * (0.5 + 0.5 * auf) + los2 * 0.06 * stark);
+              gross = (0.07 + 0.16 * hut + 0.08 * los3) * stark * (0.7 + min(spaet * 9.0, 0.7));
+              da = smoothstep(0.012, 0.03, alter) * (1.0 - smoothstep(0.055, ${NACHLAUF.toFixed(3)}, alter)) * vorbei;
+              alter = spaet;
             } else if (art == ${ART.auswurf}) {
-              float zeit = clamp(alter / 0.04, 0.0, 1.0), weit = (0.4 + 1.3 * los2) * stark, hoch = (1.0 + 1.6 * los3) * stark;
+              float zeit = clamp(alter / 0.045, 0.0, 1.0), weit = (0.25 + 0.8 * los2) * stark, hoch = (0.6 + 1.0 * los3) * stark;
               p = nach + (e1 * cos(w) + e2 * sin(w)) * weit * zeit + n * hoch * zeit * (1.7 - 1.5 * zeit);
-              gross = 0.04 + 0.04 * los3; da = da0 * (1.0 - smoothstep(0.6, 1.0, zeit)) * step(alter, 0.04);
+              gross = (0.025 + 0.03 * los3) * (0.6 + 0.4 * stark); da = da0 * (1.0 - smoothstep(0.6, 1.0, zeit)) * step(alter, 0.045);
             } else {
-              // Voll blitzen nur die hellen (verlauf.ts hält sie auseinander), die anderen glimmen nur auf.
-              p = nach + n * 0.2;
-              gross = aMehr.x > 0.5 ? 2.1 * stark : 0.7 * stark; da = da0 * exp(-alter / 0.009) * (aMehr.x > 0.5 ? 1.0 : 0.4);
+              // Der weißgelbe Kern. Voll blitzen nur die hellen (verlauf.ts hält sie auseinander), die anderen glimmen nur auf.
+              p = nach + n * 0.14 * stark;
+              gross = (aMehr.x > 0.5 ? 1.5 : 0.6) * stark; da = da0 * exp(-alter / 0.007) * (aMehr.x > 0.5 ? 1.0 : 0.55);
             }
           } else {
             alter = uU - aZeit.y;
             vec3 ort = bahn(aZeit.z), vor = richtung(aZeit.z);
-            if (art == ${ART.abfang}) { p = ort; gross = 0.95; da = step(0.0, alter) * exp(-alter / 0.008); }
+            if (art == ${ART.abfang}) { p = ort; gross = 0.8; da = step(0.0, alter) * exp(-alter / 0.008); }
             else {
               vec3 streu = vec3(los, los2, los3) - 0.5;
               p = ort + (vor * (1.4 + 2.2 * los2) + streu * 2.6) * (max(alter, 0.0) / 0.05);
-              gross = 0.035 + 0.045 * los3; da = step(0.0, alter) * (1.0 - smoothstep(0.02, 0.055, alter));
+              gross = 0.03 + 0.04 * los3; da = step(0.0, alter) * (1.0 - smoothstep(0.02, 0.055, alter));
             }
           }
+          // Nach der Implosion ist nichts mehr da.
+          da *= 1.0 - step(${PHASE.implosion.toFixed(3)}, uU);
           da *= 1.0 - verdeckt(p);
           float mass;
-          vec4 ort = vorDasGlas(inDieWelt(p, mass));
-          vec2 eck = position.xy * gross * mass;
-          ort.xy += eck * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+          bool flach = dot(flachA, flachA) > 0.0;
+          vec4 ort = vorDasGlas(inDieWelt(p + (flachA * position.x + flachB * position.y) * gross, mass));
+          if (!flach) ort.xy += position.xy * gross * mass * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
           vEck = position.xy; vArt = aTeil.x; vDa = da; vAlter = alter; vZufall = los; vHell = aMehr.x;
           gl_Position = da > 0.002 ? ort : vec4(0.0, 0.0, 2.0, 1.0);
         }`,
@@ -249,20 +272,27 @@ export class Raketen {
           else if (art == ${ART.schein}) c = vec3(1.0, 0.45, 0.1) * exp(-r * r * 4.5) * 0.55 * vDa;
           else if (art == ${ART.startfeuer}) c = (vec3(1.0, 0.55, 0.16) * exp(-r * r * 4.0) * 0.8 + vec3(1.0, 0.92, 0.7) * exp(-r * r * 22.0)) * vDa;
           else if (art == ${ART.ring}) {
-            deckt = (1.0 - smoothstep(0.3, 1.0, r + (rausch(vEck * 2.5 + vZufall * 20.0) - 0.5) * 0.8)) * vDa * 0.7;
-            c = (vec3(0.5, 0.46, 0.44) + vec3(0.9, 0.4, 0.1) * exp(-max(vAlter, 0.0) / 0.012)) * deckt;
+            float w = rausch(vEck * 1.8 + vZufall * 20.0) * 0.65 + rausch(vEck * 4.5 - vZufall * 11.0) * 0.35;
+            deckt = exp(-r * r * 2.6) * rand * smoothstep(0.15, 0.75, w + (1.0 - r) * 0.35) * vDa * 0.62;
+            // Von unten, also aus der Mitte des Starts, orange angestrahlt.
+            c = (mix(vec3(0.2, 0.18, 0.18), vec3(0.52, 0.48, 0.45), w) + vec3(1.0, 0.42, 0.08) * exp(-max(vAlter, 0.0) / 0.018) * (1.0 - 0.6 * r)) * deckt;
           } else if (art == ${ART.ball}) {
-            float w = rausch(vEck * 3.0 + vZufall * 9.0 + vAlter * 60.0);
-            float kern = (1.0 - smoothstep(0.4, 0.95, r + (w - 0.5) * 0.7)) * vDa;
-            // Weißgelb, dann orange, dann dunkelrot.
-            vec3 glut = mix(mix(vec3(0.55, 0.08, 0.02), vec3(1.25, 0.46, 0.05), exp(-vAlter / 0.022)), vec3(1.7, 1.5, 0.95), exp(-vAlter / 0.007) * (0.35 + 0.65 * step(0.5, vHell)));
-            c = glut * kern * (0.75 + 0.5 * w); deckt = kern * 0.55;
+            // Zerfranster Rand und dunkle Schlieren, die durch die Glut rollen; unten am hellsten.
+            float w = rausch(vEck * 2.4 + vZufall * 9.0 + vec2(0.0, -vAlter * 90.0)), fein_ = rausch(vEck * 6.0 - vZufall * 4.0 + vec2(vAlter * 70.0, -vAlter * 110.0));
+            float kern = (1.0 - smoothstep(0.5, 0.92, r + (w - 0.5) * 0.9 + (fein_ - 0.5) * 0.45)) * rand * vDa;
+            float unten = smoothstep(0.7, -0.7, vEck.y);
+            float schliere = smoothstep(0.48, 0.72, fein_ * 0.6 + w * 0.4) * smoothstep(0.004, 0.022, vAlter);
+            vec3 glut = mix(vec3(0.5, 0.07, 0.015), vec3(1.35, 0.52, 0.06), exp(-vAlter / 0.022));
+            glut = mix(glut, vec3(1.7, 1.35, 0.7), unten * exp(-vAlter / 0.014) * 0.8);
+            glut = mix(glut, vec3(0.09, 0.04, 0.035), schliere * (1.0 - unten * 0.6));
+            c = glut * kern; deckt = kern * 0.86;
           } else if (art == ${ART.wolke}) {
-            float w = rausch(vEck * 2.2 + vZufall * 20.0) * 0.65 + rausch(vEck * 5.0 - vZufall * 7.0) * 0.35;
-            deckt = (1.0 - smoothstep(0.4, 1.0, r + (w - 0.5) * 0.9)) * vDa * 0.88 * rand;
-            float unten = smoothstep(0.6, -0.8, vEck.y);
-            c = (vec3(0.11, 0.08, 0.085) * (0.6 + w) + vec3(0.5, 0.44, 0.4) * smoothstep(-0.1, 0.9, dot(vEck, vec2(-0.7, 0.6))) * w
-              + vec3(1.2, 0.42, 0.06) * unten * exp(-max(vAlter, 0.0) / 0.022) * (0.5 + w)) * deckt;
+            float w = rausch(vEck * 2.0 + vZufall * 20.0) * 0.65 + rausch(vEck * 4.8 - vZufall * 7.0 + vec2(0.0, -vAlter * 40.0)) * 0.35;
+            deckt = (1.0 - smoothstep(0.45, 0.95, r + (w - 0.5) * 1.3)) * vDa * 0.9 * rand;
+            float unten = smoothstep(0.5, -0.8, vEck.y), innen = smoothstep(0.52, 0.8, rausch(vEck * 3.5 + vZufall * 31.0));
+            c = (vec3(0.075, 0.055, 0.06) * (0.6 + w) + vec3(0.46, 0.4, 0.37) * smoothstep(0.0, 0.9, dot(vEck, vec2(-0.7, 0.6))) * w
+              // Von innen glimmt er noch, von unten leuchtet das Feuer hinein.
+              + vec3(1.25, 0.4, 0.05) * (innen * 0.8 + unten * 0.5) * exp(-max(vAlter, 0.0) / 0.026)) * deckt;
           } else if (art == ${ART.auswurf}) c = vec3(1.4, 0.7, 0.2) * exp(-r * r * 4.0) * vDa;
           else if (art == ${ART.blitz}) c = (vec3(1.0, 0.72, 0.4) * exp(-r * r * 5.0) * 0.75 + vec3(1.3, 1.25, 1.1) * exp(-r * r * 40.0)) * rand * vDa;
           else if (art == ${ART.abfang}) {
