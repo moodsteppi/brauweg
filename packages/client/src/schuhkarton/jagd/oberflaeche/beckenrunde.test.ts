@@ -15,9 +15,12 @@ import { lageAus, type Ziel } from './lage';
 const FILTER = DURCHGAENGE.find((d) => d.art === 'filter')!, NASSE = UNTERWASSERKISTEN.map((u) => KAESTEN.find((k) => k.x === u.x && k.y === u.y && k.z === u.z)!);
 const KUECHE: Punkt3 = { x: 57, y: 0, z: 42 }, TISCH: Punkt3 = { x: 52.8, y: MOMOTISCH.hoehe, z: 52 };
 
+// Die Kiste am Wrack hat rechts das Wrack selbst, also steht man links davon.
 function spiel(start: Punkt3): { r: Runde; f: Mensch } {
   const r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }, { rolle: 'mensch', name: 'N', bot: false }] }), f = r.welt.menschen[0]!;
   r.welt.flitzer = null; r.schritt();
+  // Am Anfang ist das Alien noch weg, und das steht vor allem anderen da.
+  r.welt.alien.pflicht = null;
   for (const d of r.welt.dinge) Object.assign(d, { lage: 'fliegt', seit: Infinity });
   versetze(f, start); versetze(r.welt.menschen[1]!, { x: 5, y: 0, z: 27 }); Object.assign(r.welt.alien.hand, { x: 20, z: 5 });
   return { r, f };
@@ -48,7 +51,7 @@ describe('Nur dem Zeichen nach', () => {
   });
   it('von einer Kiste zur anderen und mit allen Schlüsseln an den Filter', () => {
     for (const von of NASSE) {
-      const s = spiel(KUECHE); versetze(s.f, { x: von.x + 1, y: von.y + 0.2, z: von.z - (von.y ? 0.9 : 0) }); s.r.schritt(); expect(s.f.taucht).toBeTruthy();
+      const s = spiel(KUECHE); versetze(s.f, { x: von.x + (von === NASSE[1] ? -1 : 1), y: von.y + 0.2, z: von.z - (von.y ? 0.9 : 0) }); s.r.schritt(); expect(s.f.taucht).toBeTruthy();
       s.r.welt.schluessel.da = s.r.welt.schluessel.noetig; Object.assign(s.r.welt.durchgaenge[FILTER.nr]!, { zustand: 'verriegelt', drin: true, entdeckt: true });
       for (const d of s.r.welt.durchgaenge) if (d.nr !== FILTER.nr && DURCHGAENGE[d.nr]!.hinaus && d.zustand === 'offen') d.zustand = 'zu';
       const w = folge(s, () => vorDurchgang(s.f)?.nr === FILTER.nr, 40); expect(w.an, `von Kiste ${von.nr}: ${w.spur}`).toBe(true);
@@ -56,7 +59,7 @@ describe('Nur dem Zeichen nach', () => {
   });
   it('aus dem Becken wieder hinaus an eine Kiste im Haus', () => {
     for (const von of NASSE) {
-      const s = spiel(KUECHE); versetze(s.f, { x: von.x + 1, y: von.y + 0.2, z: von.z - (von.y ? 0.9 : 0) }); s.r.schritt();
+      const s = spiel(KUECHE); versetze(s.f, { x: von.x + (von === NASSE[1] ? -1 : 1), y: von.y + 0.2, z: von.z - (von.y ? 0.9 : 0) }); s.r.schritt();
       const k = KAESTEN.find((e) => e.y === 0 && !NASSE.includes(e) && e.x > 36 && e.z < 56) ?? KAESTEN.find((e) => e.y === 0 && !NASSE.includes(e))!; for (const e of s.r.welt.kaesten) e.zustand = e.nr === k.nr ? 'zu' : 'leer';
       const w = folge(s, () => !s.f.taucht && s.f.z < 56.5, 40); expect(w.an, `von Kiste ${von.nr}: ${w.spur}`).toBe(true);
     }
@@ -64,8 +67,6 @@ describe('Nur dem Zeichen nach', () => {
   it('am Fisch steht erst, dass man sich festhalten kann, dann, wie man lenkt; wen eine Qualle erwischt, der liest es', () => {
     const s = spiel(KUECHE), { r, f } = s; let seit: Seit | null = null;
     const satz = (): string | undefined => { const sicht = r.sichtFuer(f.sitz); seit = merke(seit, sicht); return lageAus(sicht, seit, { gier: 0, uebersicht: false }).hinweis?.text; };
-    // Am Anfang ist das Alien noch weg, und das steht vor allem anderen da.
-    r.welt.alien.pflicht = null;
     versetze(f, { x: 62.5, y: 0.2, z: 58.6 }); r.schritt(); expect(satz()).toBe('becken.blase');
     for (let i = 0; i < 90; i++) { r.schritt(); satz(); }
     const fisch = fischlage(1, r.welt.zeit); Object.assign(f, { x: fisch.x, y: fisch.y - 0.55, z: fisch.z }); expect(satz()).toBe('becken.fisch');

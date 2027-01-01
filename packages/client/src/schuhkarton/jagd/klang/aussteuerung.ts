@@ -2,7 +2,6 @@
  * Wie laut jeder Klang der Fangjagd ist. ERZEUGT durch Messung am echten WebAudio, nicht von Hand ändern:
  * `aussteuern()` in probe.ts. Wer ein Rezept ändert, misst neu; rezepte.test.ts merkt, wenn das vergessen wurde.
  */
-import type { Inkursionston } from './inkursionstoene';
 import type { Klangname, Stufe } from './rezepte';
 import type { Musikstufe } from './musik';
 
@@ -16,22 +15,6 @@ export const ZIEL_MUSIK: Record<Musikstufe, number> = {
 /** Das Tanzlied zählt ebenso im Mittel. Es ist gut doppelt so laut wie die Musik im Endspurt, denn wer tanzt, will es hören, und die Musik des Spiels tritt dafür zurück. Knapp leiser bleibt es als alles, was warnt. */
 export const ZIEL_TANZLIED = -17;
 export const TANZLIED_DB = -0.8;
-/** Die Inkursion, gemessen an ihren fertigen Puffern (`messeInkursion`). Von klein zu schwer wird es lauter, der Zusammenstoß ist das Lauteste, das Grollen bleibt darunter. */
-export const ZIEL_INKURSION: Record<Inkursionston, number> = {
-  riss: -21, rakete1: -27, rakete2: -26, rakete3: -25, einschlag1: -25, einschlag2: -22, einschlag3: -19, zusammenstoss: -16, heil: -23, grollen: -33,
-};
-export const INKURSION_DB: Record<Inkursionston, number> = {
-  riss: -16.6,
-  rakete1: -19.8,
-  rakete2: -17.7,
-  rakete3: -15.5,
-  einschlag1: -13.2,
-  einschlag2: -14,
-  einschlag3: -14.2,
-  zusammenstoss: -16.7,
-  heil: -17.6,
-  grollen: -25.9,
-};
 /** Kein einzelner Klang geht mit seiner Spitze darüber (dBFS), damit der Begrenzer bei ihm ruht. */
 export const SPITZE_HOECHSTENS = -3.5;
 
@@ -239,6 +222,17 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   ring_summt: -24.6,
   wurmloch_auf: -18.7,
   faden_naeht: -12.1,
+  wurm_sog: -20.5,
+  wurm_dehnt: -20.7,
+  wurm_plopp: -10.3,
+  wurm_tunnel: -21,
+  kapsel_luke: -11.8,
+  kapsel_knopf: -12,
+  kapsel_zuendet: -12.7,
+  kapsel_stuerzt: -14.3,
+  schirm_ruck: -11,
+  kapsel_landet: -8.4,
+  wiese_still: -21.7,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {

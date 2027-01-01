@@ -16,12 +16,13 @@
  */
 import { endwert, handy, klanglaenge, lautheit, RATE, wahreSpitze, zaehleQuellen } from '../../klang/messen';
 import { Pult, type Spur } from '../../klang/pult';
-import { dbFaktor, gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
+import { gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
 import { Jagdklang, klangJagd, type JagdKlangSicht, type JagdLage, type Ort } from '../klang';
-import { ECHT_DB, INKURSION_DB, KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, TANZLIED_DB, ZIEL, ZIEL_INKURSION, ZIEL_MUSIK, ZIEL_TANZLIED } from './aussteuerung';
+import { ECHT_DB, KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, TANZLIED_DB, ZIEL, ZIEL_MUSIK, ZIEL_TANZLIED } from './aussteuerung';
 import { ECHTE, echtesRezept, greifer } from './echt';
-import { baueBaender, type Inkursionsbaender, type Zeitrichtung } from './inkursionsklang';
+import { baueBaender, type Inkursionsbaender } from './inkursionsklang';
 import { INKURSIONSTOENE } from './inkursionstoene';
+import { FILMDAUER, filmU, RUECKDAUER } from '../modelle/planet/verlauf';
 import { MUSIKSTUFEN, TAKTE, TEMPO, type Musikstufe } from './musik';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
 import { OHR_MITTE } from './richtung';
@@ -145,28 +146,25 @@ export async function messeTanzlied(): Promise<Zeile> {
   return { name: 'tanzlied', stufe: 'tanz', ziel: ZIEL_TANZLIED, lautheit: lautheit(k, Infinity), spitze: wahreSpitze(k), handy: lautheit(k.map(handy), Infinity), laenge: k[0]!.length / RATE, stimmen: a.stimmen, ende: a.verworfen };
 }
 
-/** Jeder fertige Ton der Inkursion, vorwärts und, wo es ihn gibt, rückwärts. */
-export async function messeInkursion(): Promise<(Zeile & { zurueck: number })[]> {
+/** Jeder fertige Ton der Inkursion, für sich. */
+export async function messeInkursion(): Promise<{ name: string; lautheit: number; handy: number; spitze: number; lang: number }[]> {
   const baender = (await baueBaender())!;
   return Promise.all(INKURSIONSTOENE.map(async (name) => {
-    const nimm = async (spur: Spur): Promise<Float32Array[]> => {
-      const k = new OfflineAudioContext(2, Math.ceil((spur.puffer.duration + 0.1) * RATE), RATE), q = k.createBufferSource(), g = k.createGain();
-      q.buffer = spur.puffer; g.gain.value = dbFaktor(INKURSION_DB[name]); q.connect(g).connect(k.destination); q.start();
-      const p = await k.startRendering(); return [p.getChannelData(0), p.getChannelData(1)];
-    };
-    const { vor, zurueck } = baender[name], k = await nimm(vor), z = zurueck && await nimm(zurueck);
-    return { name, stufe: 'inkursion', ziel: ZIEL_INKURSION[name], lautheit: lautheit(k), spitze: wahreSpitze(k), handy: lautheit(k.map(handy)), laenge: klanglaenge(k), stimmen: 1, ende: endwert(k), zurueck: z ? lautheit(z) : NaN };
+    const { vor } = baender[name]!, k = new OfflineAudioContext(2, Math.ceil((vor.duration + 0.5) * RATE), RATE), q = k.createBufferSource();
+    q.buffer = vor; q.connect(k.destination); q.start();
+    const p = await k.startRendering(), x = [p.getChannelData(0), p.getChannelData(1)];
+    return { name, lautheit: lautheit(x), handy: lautheit(x.map(handy)), spitze: wahreSpitze(x), lang: vor.duration };
   }));
 }
-/** Der ganze Film in `hin` Sekunden und danach in `her` Sekunden zurück, mit `jeSekunde` Rufen: So kommt er im Spiel an. */
-export async function nimmInkursion(hin = 14, her = 6, jeSekunde = 60, baender?: Inkursionsbaender): Promise<Aufnahme> {
-  const b = baender ?? (await baueBaender())!, ende = VORLAUF + hin + 1 + her, taten: Tat[] = [];
-  for (let t = VORLAUF; t < ende; t += 1 / jeSekunde) {
-    const s = t - VORLAUF, r: Zeitrichtung = s < hin ? 1 : s < hin + 1 ? 0 : -1, u = r === 1 ? s / hin : r === 0 ? 1 : Math.max(0, 1 - (s - hin - 1) / her);
-    taten.push({ um: t, tu: (k) => k.inkursion(u, r) });
-  }
-  taten.push({ um: ende, tu: (k) => k.inkursion(0, -1) }, { um: ende + 0.05, tu: (k) => k.inkursion(null, 0) });
-  return nimmAuf(ende + 2, taten, 1, false, 'mensch', null, null, b);
+/** Die Mischung: der Film, ein Augenblick Leere, das Zurückdrehen, der Ausklang. */
+export const MISCHUNG = { film: FILMDAUER, leere: 0.8, zurueck: RUECKDAUER, aus: 1.3 } as const;
+/** Der ganze Film und danach das Zurückdrehen, mit 60 Rufen je Sekunde, so wie das Spiel ihn hört. `ort`: für jemanden im Haus statt im Film. */
+export async function nimmInkursion(ort?: Ort): Promise<Aufnahme> {
+  const baender = await baueBaender(), { film, leere, zurueck, aus } = MISCHUNG, taten: Tat[] = [], her = film + leere, heil = her + zurueck;
+  for (let s = 0; s < heil; s += 1 / 60) taten.push({ um: VORLAUF + s, tu: (k) => (s < film ? k.inkursion(filmU(s), 1, ort) : s < her ? k.inkursion(1, 0, ort) : k.inkursion(Math.max(0, 1 - (s - her) / zurueck), -1, ort)) });
+  taten.push({ um: VORLAUF + heil + 0.005, tu: (k) => k.inkursion(0, -1, ort) }, { um: VORLAUF + heil + 0.05, tu: (k) => k.inkursion(null, 0, ort) });
+  const a = await nimmAuf(VORLAUF + heil + aus + 2, taten, 1, false, 'mensch', null, null, baender);
+  return { ...a, kanaele: a.kanaele.map((x) => x.slice(Math.round(VORLAUF * RATE))) };
 }
 
 /** Rechnet aus der Messung die neue Tafel. Zweimal anwenden, wenn der Begrenzer beim ersten Mal noch griff. */
@@ -176,7 +174,6 @@ export async function aussteuern(): Promise<string> {
   return `export const KLANG_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(), KLANG_DB)};\n`
     + `export const ECHT_DB: Partial<Record<Klangname, number>> = ${satz(await messeKlaenge(ECHTE, undefined, await tonspur()), ECHT_DB)};\n`
     + `export const MUSIK_DB: Partial<Record<Musikstufe, number>> = ${satz(await messeMusik(), MUSIK_DB)};\n`
-    + `export const INKURSION_DB: Record<Inkursionston, number> = ${satz(await messeInkursion(), INKURSION_DB)};\n`
     + `export const TANZLIED_DB = ${neu(TANZLIED_DB, await messeTanzlied())};\n`;
 }
 
@@ -305,7 +302,7 @@ export async function messeWeggehen(rolle: Rolle): Promise<{ wechsel: Aufnahme['
 // ---------------------------------------------------------------- Anhören
 
 /** Ein Schieber für `u`: Schieben dreht die Zeit, loslassen hält sie an, der Knopf lässt den Film laufen. */
-export async function inkursionsregler(dauer = 14): Promise<void> {
+export async function inkursionsregler(dauer = FILMDAUER): Promise<void> {
   const ktx = new AudioContext(), pult = new Pult(ktx, 'mensch', Math.random), b = await baueBaender(), klang = klangJagd(pult, { baender: () => b });
   pult.regelnSofort(0.5, 0);
   const s = document.createElement('input'), los = document.createElement('button'); let u = 0, ziel = 0, laeuft = false, vorher = performance.now();

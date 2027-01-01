@@ -19,7 +19,7 @@ import { SCHNITT } from '../formen';
 import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { spare } from '../terrarien/bauteile';
 import { baueFerne, baueRahmen } from './becken';
-import { baueAussenlicht } from './aussen';
+import { baueAussenlicht, LICHTWEIT } from './aussen';
 import { Reitfische } from './fische';
 import { Filter, type Filterlaut, type Filterstand } from './filter';
 import { Kleintiere } from './kleintiere';
@@ -68,8 +68,8 @@ export interface Aquariummodell {
   entsorgen(): void;
 }
 
-/** Alles, was dazugehört, auch das Brett und das Licht davor: Wer im Raum in die andere Richtung schaut, zeichnet davon nichts. */
-const KASTEN = new Box3(new Vector3(BECKEN.x0 - 6.5, -0.2, STEGBRETT.z0 - 5), new Vector3(BECKEN.x1, BECKEN.hoehe, BECKEN.z1));
+/** Alles, was dazugehört, auch das Brett davor: Wer im Raum in die andere Richtung schaut, zeichnet davon nichts. */
+const KASTEN = new Box3(new Vector3(BECKEN.x0 - 0.2, -0.2, STEGBRETT.z0), new Vector3(BECKEN.x1, BECKEN.hoehe, BECKEN.z1)), LICHTKASTEN = KASTEN.clone().expandByPoint(new Vector3(BECKEN.x0 - LICHTWEIT, 0, BECKEN.z0 - LICHTWEIT));
 
 export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aquariummodell {
   const fein = guete === 'hoch', gruppe = new Group(), k = new Bastler(), z = wuerfel(4711), u = wasseruniformen(), satz = wassersatz(guete, u);
@@ -83,16 +83,19 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   const fische = new Reitfische(k, fein), klein = new Kleintiere(k, fein), quallen = baueQuallen(u, fein);
   k.an(deckel, () => k.stueck(() => truhendeckel(k, fein)));
   const luft = baueAquariumluft(u, fein), wald = baueWald(u, satz.uniformen, z, fein), schwarm = baueSchwarm(u, satz.uniformen, z, fein), draussen = baueAussenlicht(u), wechsel = new Blickwechsel();
-  let da = true, tiefer = 0;
+  let da = true, hell = true, tiefer = 0;
+  // Zweierlei: das Becken selbst, und davor sein Licht auf dem Boden, das weiter reicht. Wer nur das Licht sieht, zahlt nicht für das Becken.
   const teil = new Sichtgruppe((kamera) => {
     if (!wechsel.neu(kamera)) return da;
-    da = wechsel.raum('terrarien') && wechsel.blick.intersectsBox(KASTEN);
+    const raum = wechsel.raum('terrarien');
+    da = raum && wechsel.blick.intersectsBox(KASTEN); hell = raum && wechsel.blick.intersectsBox(LICHTKASTEN);
     if (da) netz.siehe(wechsel);
     return da;
-  });
-  gruppe.add(teil);
+  }), schein = new Sichtgruppe(() => hell);
+  teil.name = 'becken'; schein.name = 'beckenlicht'; schein.inhalt.add(draussen.netz);
+  gruppe.add(teil, schein);
   const netz: Fertig = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, [fest, wand, ferne]);
-  teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz, draussen.netz);
+  teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz);
   let stand: Beckenstand = { zeit: 0, fische: neueFische(), geritten: () => null, leute: [], hand: null }, letzteZeit = 0, schreck: (Punkt3 & { bis: number }) | null = null;
   const warHand = new Vector3(NaN);
   const verstecke = (): void => netz.verstecke([...(tiefer >= 1 ? [wand, ferne] : []), ...filter.weg], [wand, ferne]);
@@ -114,9 +117,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   const lebe = (dt: number): void => {
     const { zeit, leute, hand } = stand, nass = leute.filter(imWasser), grosse: Punkt3[] = nass.map((p) => ({ ...p, y: p.y + 0.6 }));
     u.uRittAn.value = 0;
-    const lagen: Fischlage[] = [];
-    for (const f of stand.fische) { const l = (f.reiter !== null ? stand.geritten(f) : null) ?? fischort(f, zeit); fische.stelle(f.nr, l, dt); grosse.push(l); lagen.push(l); if (f.nr === stand.meiner) { u.uRittAn.value = 1; u.uRitt.value.set(l.x, l.y, l.z, l.winkel); } }
-    draussen.fische(lagen);
+    for (const f of stand.fische) { const l = (f.reiter !== null ? stand.geritten(f) : null) ?? fischort(f, zeit); fische.stelle(f.nr, l, dt); grosse.push(l); if (f.nr === stand.meiner) { u.uRittAn.value = 1; u.uRitt.value.set(l.x, l.y, l.z, l.winkel); } }
     // Auch die Hand schiebt Wasser vor sich her, und wo sie fährt, perlt es.
     if (hand && imWasser(hand)) { grosse.push(hand, { ...hand, y: hand.y + 0.8 }); if (!(warHand.distanceTo(hand as Vector3) < 0.9)) { luft.schub(hand); warHand.set(hand.x, hand.y, hand.z); } }
     if (schreck && schreck.bis > u.uUhr.value) grosse.push(schreck);
@@ -143,6 +144,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
       satz.uniformen.uTag.value = haus.uniformen.uTag.value; satz.uniformen.uZeit.value = haus.uniformen.uZeit.value;
       // Steht die Spielzeit (Probeseite, Ende der Runde), schwimmen sie trotzdem weiter.
       if (stand.zeit === letzteZeit) stand = { ...stand, zeit: stand.zeit + dt }; letzteZeit = stand.zeit;
+      if (hell) draussen.fische(stand.fische.map((f) => fischort(f, stand.zeit)));
       if (da) { lebe(dt); filter.aktualisieren(dt); verstecke(); oeffne(u.uUhr.value); }
       if (tief !== tiefer) { tiefer = tief; stelle(); }
     },

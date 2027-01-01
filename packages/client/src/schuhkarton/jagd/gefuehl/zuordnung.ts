@@ -10,6 +10,7 @@ import type { EreignisInhalt, MenschId, Punkt3, Rolle } from '@brauweg/schuhkart
 
 import { ausDerFerne } from '../kamera';
 import type { Glasklang } from '../modelle/glaslage';
+import { FLUEGE, TAKTE, type Taktart } from '../modelle/planet/verlauf';
 import type { Filmklang } from '../modelle/sabotage/ablauf';
 import type { Gefuehl, Puls, Rang } from './motor';
 
@@ -263,6 +264,21 @@ export const FILMSTOESSE: Readonly<Record<Filmklang | Glasklang, Antwort>> = {
   deckel_schraubt: g(3, fein(35, 0.5, 200), fein(35, 0.5, 200), dumpf(45, 0.7)),
   glas_klopft: { stumm: 'Das geht noch die ganze Runde so weiter.' },
 };
+/** Voll spürt man nur die Treffer, die auch voll aufblitzen: Über hundert Raketen wären sonst ein einziges Summen. */
+const NAHE_TREFFER: ReadonlySet<number> = new Set(FLUEGE.filter((f) => f.hell === 1).map((f) => f.nr));
+const WELTENSTOESSE: Partial<Record<Taktart, Gefuehl>> = {
+  zuschlag: g(2, dumpf(70, 0.7, 30), fein(25, 0.5)), beruehrung: g(3, dumpf(160, 1, 40), dumpf(110, 0.8, 50), dumpf(70, 0.5)), stosswelle: g(2, dumpf(90, 0.55)), kern: g(3, dumpf(150, 0.95, 50), dumpf(90, 0.5)),
+  ring: g(3, dumpf(260, 1, 60), dumpf(140, 0.6, 80), dumpf(80, 0.3)),
+};
+/**
+ * Was man von der Inkursion spürt, nach derselben Zeittafel wie Bild und Ton. Mit der Implosion ist auch hier nichts, erst der Nachschlag mit dem Ring kommt an. Rückwärts nur das Einrasten, wenn wieder alles
+ * heil ist. `von` bis `bis`: so weit ist sie in diesem Bild gekommen. Von mehreren zählt das Stärkste.
+ */
+export function inkursionsstoss(von: number, bis: number): Antwort {
+  if (bis < von) return bis <= 0.004 && von > 0.004 ? g(3, fein(18, 0.6, 70), dumpf(45, 0.5)) : { stumm: 'Zurück läuft die Zeit weich.' };
+  const starke = TAKTE.filter((t) => t.u > von && t.u <= bis).map((t) => (t.art === 'einschlag' && NAHE_TREFFER.has(t.nr!) ? gedaempft(STOESSE.einschlag, 0.25 + 0.45 * t.staerke) : WELTENSTOESSE[t.art])).filter((x) => x !== undefined);
+  return starke.sort((a, b) => b.rang * 10 + b.pulse[0]!.ms * b.pulse[0]!.kraft - a.rang * 10 - a.pulse[0]!.ms * a.pulse[0]!.kraft)[0] ?? { stumm: 'Hier schlägt nichts ein.' };
+}
 /** So weit (m) weg spürt man die Sabotage eines anderen. */
 const SABOTAGE = { nah: 3, weit: 18 } as const;
 /** `eigen`: Es ist der eigene Film, dann ist man mittendrin, egal, wo die Figur steht. */

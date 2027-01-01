@@ -17,13 +17,16 @@ import { BEUTEL, BEUTELZEITEN, SCHLAUCH } from './beutel';
 import { FILTER_MIT_MOMO, MOMOWEGE, momoweg } from './momo';
 import { TORZEIT } from './tor';
 import { STUDIO } from './wild';
+import { STRUDEL, WURMWEG } from './wurm';
 
 /** Wer entkommt, geht durch eines der Gartentore. Dort fängt sein Film an, deshalb hat jeder Ausgang je Tor einen; nur aus dem Wildgarten geht es an einer Stelle hinaus. */
-const WILD = ['eichhorn', 'maeher', 'papierboot', 'filter'];
+const WILD = ['eichhorn', 'maeher', 'papierboot', 'filter', 'wurmloch'];
 /** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
-const WEGE = [...AUSGAENGE.filter((d) => d.art !== 'filter' && d.art !== 'wurmloch').flatMap((d) => (WILD.includes(d.art) ? [d] : GARTENTORE.map((t) => ({ ...d, art: `${d.art}, Tor ${t.nr}`, nr: fluchtweg(d.nr, t.nr) })))), AUSGAENGE.find((d) => d.art === 'klappe')!, { ...FLIEGERWEG, a: { x: LOCH.x, y: LOCH.y, z: LOCH.z + 1 }, b: { x: LOCH.x, y: LOCH.y, z: LOCH.z - 1 } }, ...MOMOWEGE,
+const WEGE = [...AUSGAENGE.filter((d) => d.art !== 'filter' && d.nr !== WURMWEG).flatMap((d) => (WILD.includes(d.art) ? [d] : GARTENTORE.map((t) => ({ ...d, art: `${d.art}, Tor ${t.nr}`, nr: fluchtweg(d.nr, t.nr) })))), AUSGAENGE.find((d) => d.art === 'klappe')!, { ...FLIEGERWEG, a: { x: LOCH.x, y: LOCH.y, z: LOCH.z + 1 }, b: { x: LOCH.x, y: LOCH.y, z: LOCH.z - 1 } }, ...MOMOWEGE,
   // Durch den Filter: Der Film fängt draußen am Schlauch an, mit und ohne die Kreatur.
-  ...[{ art: 'filter', nr: FILTERWEG }, { art: 'momo filter', nr: FILTER_MIT_MOMO }].map((d) => { const [x, y, z] = SCHLAUCH[0]!; return { ...d, a: { x, y, z: z - 1 }, b: { x, y, z: z + 1 } }; })];
+  ...[{ art: 'filter', nr: FILTERWEG }, { art: 'momo filter', nr: FILTER_MIT_MOMO }].map((d) => { const [x, y, z] = SCHLAUCH[0]!; return { ...d, a: { x, y, z: z - 1 }, b: { x, y, z: z + 1 } }; }),
+  // Durch das Wurmloch: Er verschwindet im Glas, und weiter geht es in der eigenen Kulisse.
+  { ...FLIEGERWEG, art: 'wurmloch', nr: WURMWEG, a: STRUDEL, b: STRUDEL }];
 const QUER = 844 / 390, HOCHKANT = 390 / 844, TAKT = 1 / 30;
 /** Oben und unten liegt der schwarze Balken (schuhkarton.css, .sk-film): Dahinter sieht man nichts. */
 const FREI = 1 - 2 * 0.09;

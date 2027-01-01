@@ -764,8 +764,6 @@ export class Szene {
   private fuehreFlucht({ neu, bis, eigen, frisch }: Ablaufbild, dt: number): void {
     const ich = neu.ich.mensch, frei = ich !== null && !eigen && bis.stand.some((e) => e.id === ich && e.lage === 'frei');
     if (frei && frisch) this.hinausDurch = null;
-    // Zum Wurmloch kommt der Film aus einem eigenen Zweig; bis er da ist, schaut man danach gleich den anderen zu.
-    if (this.hinausDurch !== null && !FLUCHTEN[this.hinausDurch]) this.hinausDurch = null;
     const vorher = this.fluchtzeit;
     this.fluchtzeit = !frei || this.hinausDurch === null ? null : vorher === null ? 0 : vorher + dt;
     if (this.fluchtzeit === null || !this.film.soll({ nr: FLUCHTFILM + this.hinausDurch!, t: this.fluchtzeit })) return;
