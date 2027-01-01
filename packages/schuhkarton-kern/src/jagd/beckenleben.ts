@@ -4,13 +4,16 @@
  * zu seiner Runde zurückschwimmt. Das Schwimmen selbst rechnet tauchen.ts.
  */
 import { BECKEN, FILTERKLAPPE, QUALLENFELD, REITFISCHE, WASSERSPIEGEL } from './aquarium.js';
-import type { FischStand, Lauffigur, Punkt3 } from './typen.js';
+import type { FischStand, Punkt, Punkt3 } from './typen.js';
 import { TAUCHEN } from './werte.js';
 
 /** Hier steht das Wasser: innen am Glas und an den Wänden. */
 export const WASSER = { x0: BECKEN.x0 + BECKEN.glas, x1: BECKEN.x1, z0: BECKEN.z0 + BECKEN.glas, z1: BECKEN.z1, y0: 0, y1: WASSERSPIEGEL } as const;
 /** Ist diese Stelle im Wasser des großen Aquariums? Die Wasserhaut in der Scheibe zählt noch nicht dazu. */
 export const imWasser = (p: Punkt3): boolean => p.x > WASSER.x0 && p.x < WASSER.x1 && p.z > WASSER.z0 && p.z < WASSER.z1 && p.y > -0.01 && p.y < BECKEN.hoehe;
+
+/** Genauso von oben gesehen, für die Hand: Sie ist im Becken, sobald sie über dem Wasser ist. */
+export const ueberWasser = ({ x, z }: Punkt): boolean => x > WASSER.x0 && x < WASSER.x1 && z > WASSER.z0 && z < WASSER.z1;
 
 /** `winkel` wie bei einer Figur: 0 schaut nach +z. `neigung`: Bogenmaß, positiv geht es hinauf. */
 export interface Fischlage extends Punkt3 { winkel: number; neigung: number }
@@ -19,7 +22,7 @@ interface Runde { x: number; z: number; rx: number; rz: number; y: number; hub: 
 /** Jeder hat sein eigenes Stockwerk, damit sich nie zwei begegnen; Riff, Wrack und Quallen lassen sie alle links liegen. */
 const RUNDEN: readonly Runde[] = [
   // Der Gemütliche dicht über dem Kies, an der unteren Wasserhaut vorbei.
-  { x: 58.4, z: 59.4, rx: 4.4, rz: 0.9, y: 1.4, hub: 0.25, wellen: 2, dauer: 17, start: 0 },
+  { x: 59.2, z: 59.25, rx: 3.6, rz: 0.75, y: 1.4, hub: 0.25, wellen: 2, dauer: 17, start: 0 },
   // Einmal ums ganze Becken, zwischen Wrack und Quallen.
   { x: 57.4, z: 60.9, rx: 5.3, rz: 2.2, y: 3.5, hub: 0.35, wellen: 1, dauer: -21, start: 0.35 },
   // Vor der oberen Wasserhaut, westlich der Quallen.
@@ -52,9 +55,11 @@ export function quallenlage(nr: number, zeit: number): Punkt3 {
 }
 
 const weit = (a: Punkt3, b: Punkt3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+/** Was davon Welt und Sicht beide wissen. */
+export interface Tauchend { fisch: number | null; zuckt: number | boolean }
 /** An welchem großen Fisch kann sich die Figur gerade festhalten? Der nächste in Reichweite, auf dem noch niemand sitzt; null: an keinem. */
-export function vorFisch(f: Pick<Lauffigur, 'x' | 'y' | 'z' | 'taucht'>, fische: readonly FischStand[], zeit: number): number | null {
-  if (!f.taucht || f.taucht.fisch !== null || f.taucht.zuckt > 0) return null;
+export function vorFisch(f: Punkt3 & { taucht?: Tauchend | null }, fische: readonly FischStand[], zeit: number): number | null {
+  if (!f.taucht || f.taucht.fisch !== null || Number(f.taucht.zuckt) > 0) return null;
   let bester: number | null = null, wert: number = TAUCHEN.fisch.reichweite;
   // Vom Bauch aus gemessen: Dort ist auch der Fisch am nächsten.
   for (const s of fische) { const w = s.reiter === null ? weit({ x: f.x, y: f.y + TAUCHEN.mitte, z: f.z }, fischort(s, zeit)) : Infinity; if (w <= wert) { wert = w; bester = s.nr; } }

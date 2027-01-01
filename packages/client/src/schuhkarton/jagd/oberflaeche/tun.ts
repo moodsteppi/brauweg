@@ -106,6 +106,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   // Wer fährt, steigt nur aus: Das Auto steht zwischen ihm und allem anderen.
   figur: { ...ich, fahrt: ich.zustand === 'faehrt' ? { tempo: 0 } : null },
   kreatur: sicht.kreatur,
+  fisch: vorFisch(ich, sicht.fische, sicht.zeit),
   kaesten: sicht.kaesten,
   durchgaenge: sicht.durchgaenge,
   schluessel: sicht.schluessel,
@@ -194,6 +195,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'streich': return tat(STREICHTAT[wirkung.nr]!);
     case 'einsteigen': case 'aussteigen': case 'dach': case 'kippen': case 'zielen': case 'hangeln': case 'abheben': return tat(wirkung.art);
     case 'reiten': case 'absitzen': return tat(wirkung.art);
+    // Platzhalter, bis der Knopf unter Wasser sein eigenes Zeichen hat.
+    case 'fisch': return tat('reiten');
     case 'giessen': return tat('giessen', null, ich.zustand === 'knackt');
     case 'hindurch': return tat('hinauf');
   }

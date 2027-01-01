@@ -1,4 +1,5 @@
 /** Sagt wirkungVonTun() vorher, was ein Druck auf den großen Knopf bewirkt? Gedrückt wird über handeln(), abgelesen an der Welt. */
+import { vorFisch } from '../src/jagd/beckenleben.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DACHPULT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KASTENMASS, STEIGWEG, STREICHE, TERRARIUMPLATZ, TIEFE } from '../src/jagd/arena.js';
@@ -16,6 +17,7 @@ import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
+  fisch: vorFisch(f, welt.fische, welt.zeit),
   figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), eimer: welt.eimer.lage === 'steht', durstig: welt.pflanze.stufe === 'trocken', terrarium: { bereit: r.sichtFuer(f.sitz).terrarium.bereit, besetzt: r.welt.menschen.some((m) => m !== f && m.tutAn?.art === 'terrarium') }, flitzer: welt.flitzer, kreatur: welt.kreatur, flieger: lageVon(welt.flieger, welt.zeit),
 });
 
