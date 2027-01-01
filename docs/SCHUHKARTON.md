@@ -192,6 +192,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 | `abfluss` | Garage, am Boden unter dem Rolltor, zwischen Waschmaschine und Werkbank (72,9 \| 20,7) | Pömpel | ein dickes Rohr mit einem Pfropfen darin; heraus kommt man am Bach |
 | `toilette` | Bad, auf dem Tritthocker vor dem Klo | Klobürste | das Klo mit einem Deckel, der drei Augen hat; heraus kommt man aus einem Rohr links vom Haus |
 | `grabung` | unter dem Flur, am Ende des Erdgangs nach Norden | Schaufel | eine Erdwand; das Loch darin wächst mit jedem Riegel |
+| `filter` | im Aquarium, 7,6 m hoch in der Südwand hinter den Quallen | Kiesel | eine Filterklappe mit Rad; der Kiesel klemmt zwischen den Zähnen. Wie ein Weg aus dem Wildgarten: gleich frei, ohne Gartentor |
 
 | Menschen | Kästchen mit Schlüssel | davon nötig | Riegel je Kästchen | Riegel je Ausgang (Grabung doppelt) |
 | --- | --- | --- | --- | --- |
@@ -204,7 +205,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 | 6 gegen zwei Aliens | 9 | 7 | 4 | 5 |
 
 Wer allein ist, muss alles selbst ablaufen und braucht deshalb weniger Schlüssel; an den Ausgängen sind es weniger Riegel als früher, weil das Suchen dazugekommen ist.
-Mehr als neun Kästchen gibt es nicht, bei 20 Plätzen (`KAESTEN` in `arena.ts`): Elf oder mehr bleiben leer, und das kann auch der im Kleiderschrank sein. Wo mehr Arbeit nötig ist, hat deshalb jedes einen Riegel mehr, und mehrere knacken zusammen an einem.
+Mehr als neun Kästchen gibt es nicht, bei 22 Plätzen (`KAESTEN` in `arena.ts`): Dreizehn oder mehr bleiben leer, und das kann auch der im Kleiderschrank sein. Wo mehr Arbeit nötig ist, hat deshalb jedes einen Riegel mehr, und mehrere knacken zusammen an einem.
 Gegen zwei Aliens ist es weniger: Wer dauernd wegrennen muss, kommt seltener zum Arbeiten. Mit den Zahlen für ein Alien gewannen vier Bots dort nur 2 von 12 Runden, mit diesen 6.
 Drei bis vier Spiele je Kästchen heißt: Meist horcht das Alien einmal dazwischen. Dann bricht man ab und macht danach weiter.
 
@@ -382,10 +383,10 @@ Im Bad fängt er hinter der Heizung an, im Terrarienraum kommt er in der Westwan
 
 - **Hinein** geht es für alle durch die Tür zur Küche (`TERRARIENTUER`, x 54,4 bis 60,4). Sie steht **immer offen**, auch für die Spledermaus, wenn sie frei ist. Menschen kommen außerdem durch den Spinnentunnel aus dem Bad.
 - **Das Glashaus der Spledermaus** steht links an der Wand zur Küche, siehe „Das Terrarium und die Kreatur“. Zwischen ihm und der Westwand bleibt der Weg aus dem Spinnentunnel frei.
-- **Drei Becken** rechts an der Wand (`WELTBECKEN`: Dünen 1,5 m, Kristalle 2,9 m, Pilzwald 4,2 m) sind eine Treppe: Über sie steigt man bis auf den Deckel vom **Aquarium** (5,2 m) an der Südwand. Was darin lebt, ist nur Bild.
-- In der Mitte schwebt eine **Kugel mit Quallen** (`QUALLENKUGEL`), vorn steht der **Futtertisch** (`FUTTERTISCH`, 3 m), unter dem man hindurchläuft und an dessen Beinen man hinaufklettert.
-- **Zu holen** gibt es etwas auf zwei Plätzen für Kästchen (auf dem Aquarium und unter dem Futtertisch) und zwei Ablagen für Werkzeug (auf dem Futtertisch und in der Südwestecke). Dazu liegen acht Dinge herum. Bei der Panne `katze`
-  füttert das Alien sie hier. Ein Ausgang ist keiner da.
+- **Drei Becken** rechts an der Wand (`WELTBECKEN`: Dünen, Kristalle, Pilzwald). Was darin lebt, ist nur Bild.
+- Die Ecke vorn rechts füllt das **Aquarium** vom Boden bis zur Decke; darin schwimmt man, siehe „Aquarium und Spacarium“. Links daneben steht der **Futtertisch** (`FUTTERTISCH`, 3 m), unter dem man hindurchläuft und an dessen Beinen man hinaufklettert.
+- **Zu holen** gibt es etwas auf vier Plätzen für Kästchen (drei im Aquarium, einer unter dem Futtertisch) und zwei Ablagen für Werkzeug (auf dem Futtertisch und in der Südwestecke). Dazu liegen acht Dinge herum. Bei der Panne `katze`
+  füttert das Alien sie hier. Hinaus geht es durch den Filter im Aquarium.
 - **Bereich:** `imTerrarienraum`, `bereichBei` meldet `terrarien`. Hineinsehen kann die Hand nur durch die offene Tür (`freieSicht`), nicht durch den Spinnentunnel.
 
 **Der Heizraum** (`HEIZRAUM` in `jagd/badezimmer.ts`, x 28,3 bis 35,4, z 47,2 bis 51,95) nimmt dem Bad die Ecke vorn rechts. Darin steht der Kessel, der das ganze Haus heizt (`KESSEL` in `badmoebel.ts`).
@@ -504,6 +505,37 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 - **Auf den Deckeln steht man.** Ihre Oberkante kommt aus dem Kern, und der Deckel der Quallenkugel ist so breit wie ihr Hindernis, sonst stünde am Rand jemand in der Luft. `terrarien.test.ts` prüft beides, dazu Kosten, Flackern und dass nichts aus seinem Hindernis ragt.
 - **Auf „niedrig“** bekommt nur Großes einen Umriss aus Tusche (`spare` in `bauteile.ts`): Bei Rundem kostet er so viel wie das Ding selbst.
 - **Nachsehen:** `proben/terrarien.html`, mit `sicht=alien` und `regeln=1`.
+
+### Aquarium und Spacarium
+
+Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reicht in der Ecke des Terrarienraums vom Boden bis zur Decke. Man geht hinein, schwimmt in alle Richtungen und kommt durch den Filter nach draußen.
+
+- **Hinein und hinaus** läuft man ohne Knopf durch zwei Wasserhäute in der Nordscheibe: unten auf dem Boden (x 57 bis 58,6) und oben auf Höhe der Tische (x 50,2 bis 51,8), wohin ein Brett führt (`STEG`). Drinnen bildet sich in 0,35 s eine Luftblase um den Kopf, ertrinken kann
+  niemand. Draußen hinterlässt man nasse Spuren. Will jemand hinaus, zieht ihn die Haut auf die richtige Höhe: Sonst stieße er sich an einem Rand, den er von innen kaum sieht.
+- **Schwimmen** (`jagd/tauchen.ts`, Zahlen in `TAUCHEN`): Der Stick lenkt waagerecht, der große Knopf gehalten heißt hinauf, losgelassen sinkt man langsam, und auf dem Boden geht man zu Fuß. Es ist Teil von `menschSchritt`, also rechnet das Gerät damit voraus. In der Figur heißt es
+  `taucht` (Blase, Fisch, wie lange der Knopf schon unten ist, Rest vom Stromschlag).
+- **Vier Fische zum Reiten** und **sieben Quallen** sind reine Rechnung aus der Rundenzeit (`fischlage`, `quallenlage` in `beckenleben.ts`) und gehen deshalb nie über die Leitung. In der Welt steht nur, wer auf welchem Fisch sitzt und welcher gerade zu seiner Runde zurückschwimmt
+  (`Welt.fische`, `fischort`). Festhalten ist die Aktion `tun`, loslassen ein Druck unter 0,22 s. Die Quallen hängen vor dem Filter: Wer eine berührt, zuckt eine Sekunde, verliert Fisch und Schloss, und das Alien hört es.
+- **Die Hand** ist darin halb so schnell, packt aber in jeder Höhe; nur durch die Scheibe greift sie nicht. In der Höhle im Riff sieht sie jemanden erst dicht davor. Haut die Faust ins Wasser oder dicht vor die Scheibe, treibt eine **Druckwelle** alle darin davon (`druckwelle` in `becken.ts`).
+  Geworfen wird wie sonst: Das Wasser fängt jeden auf, und er schwimmt weiter.
+- **Drei Kisten** stehen in der Höhle, am Wrack und auf dem Sims. Wer darin knackt, hält sich dort fest, auch schwebend vor dem Filter.
+- **Der Filter** (`filter`, Werkzeug `kiesel`, Waffe `algen`) gehört zu den Wegen, die gleich ganz frei machen (`WILDWEGE`), und wird mit ihnen ausgelost: ein bis zwei von vieren je Runde.
+- **Computergegner** (`bots/schwimmer.ts`) kennen im Wegenetz nur die Stelle hinter der unteren Wasserhaut und vier Plätze: die drei Kisten und den Filter. Dazwischen schwimmen sie nach Gefühl, um Wrack und Quallen herum, und nehmen auch einmal einen Fisch.
+- **Für die Kamera** sagt `freierWeg(a, b, rand)` in `beckenkoerper.ts`, wie weit es von a nach b frei ist. Woran man sich stößt, steht dort in einer Liste (`BECKENKOERPER`); ein neuer Fels gehört da hinein, dann kennen ihn Figur, Bots und Kamera.
+
+**Die Figur unter Wasser** (`modelle/mensch/wasserhaltungen.ts`). Geschwommen wird im Kern (`jagd/tauchen.ts`), hier steht, wie es aussieht.
+
+- **Eine Haltung für alles:** `taucht` schaut nicht nach einem Zustand, sondern nach der gemessenen Bewegung (`steigt`, `dreht` in `Lauf`). Der Leib zeigt dorthin, wohin es geht: waagerecht gestreckt, hinauf aufrecht, beim Sinken mit den Füßen
+  voran. Deshalb gibt es dazwischen keinen Wechsel, an dem etwas rucken könnte. Pinguine schlagen mit den Flossen, der Churro schlängelt sich. Haare, Zipfel und Schwänze treiben (`treibt` in `pose.ts`, `Nachschwung`).
+- **Dazu** `laeuft_am_grund`, `haengt_am_fisch`, `elektrisiert` (Qualle), `wirbelt` (Druckwelle), `zappelt_nass` (in der Hand), `knackt_nass` (an einer Kiste) und `schuettelt`, sobald man wieder draußen steht. Welche gilt, sagt `haltungAus`.
+- **Die Hand an der Flosse:** Die Figur greift immer nach `FLOSSENGRIFF`; `haenge()` in `figuren.ts` rückt sie so, dass dort der Griff dieses Fischs ist (`FISCHGRIFF`). Der Fisch, auf dem man selbst reitet, löst sich vor der Kamera nicht auf
+  (`amReitfisch` in `modelle/aquarium/stoff.ts`).
+- **Die Luftblase** (`modelle/luftblase.ts`) ploppt beim Hineingehen auf, wackelt und lässt Bläschen steigen; draußen platzt sie, und man tropft noch knapp drei Sekunden. Wie groß sie sein muss, steht je Figur in `BLASENMASS`: Eine neue Figur
+  braucht dort eine Zeile. Alle zusammen kosten zwei Zeichenaufrufe.
+- **Der Knopf:** gehalten geht es hinauf („Hinauf“), neben einem Fisch greift er zu („Greif zu“), auf ihm lässt ein kurzer Tipp los („Lass los“), und gehalten trägt der Fisch einen hinauf. `wirktGehalten` in `oberflaeche/tun.ts` sagt, wo der Druck wie
+  ein Sprung mit der Eingabe hinausgeht. Finger, Leertaste, Maus und Controller laufen alle durch denselben Griff.
+- **Vorhersage:** Schwimmen und Loslassen rechnet das Gerät mit `menschSchritt` voraus, also sofort; nur das Zugreifen wartet auf den Server. `becken.test.ts` misst beides mit 150 ms je Richtung: unter 2 cm daneben.
+- **Ansehen:** `proben/wasser.html` zeigt jede Haltung mit Blase (`?bild=fisch&skins=1` für alle Figuren).
 
 ### Die Rohre
 
@@ -890,7 +922,7 @@ Ist ein Ausgang aufgebrochen, ist er nicht für immer offen: Das Alien kann ihn 
 - **Ausgleich** (31.12.2026, Bots gegen Bots, jede Runde zweimal: einmal holt kein Bot je eine Waffe, einmal schon): Menschen 48 → 51 %, unentschieden 26 → 24 %, Alien 26 → 25 %, also 2,5 ± 3 Punkte zugunsten der Menschen aus 80 Paaren. Es liegt am Weg: Wer eine Waffe holt, jagt so
   lange nicht. Gedreht wird an `WAFFENBOT.nutzt` und `laesst` für die Bots, an `WAFFE.tempo` und `morsch` für alle.
 
-**Dreizehn Waffen, eine Bedienung** (`spiele/waffen/` im Kern, `minispiele/Waffe.tsx` und `werkfeld/waffen/` im Client). Das Fadenkreuz folgt dem Finger, der Maus oder dem Stick, Loslassen (A, Leertaste) schießt; ein Strahl brennt, solange man hält. Gespielt wird wie bei den
+**Vierzehn Waffen, eine Bedienung** (`spiele/waffen/` im Kern, `minispiele/Waffe.tsx` und `werkfeld/waffen/` im Client). Das Fadenkreuz folgt dem Finger, der Maus oder dem Stick, Loslassen (A, Leertaste) schießt; ein Strahl brennt, solange man hält. Gespielt wird wie bei den
 Pannen in der Welt am echten Ausgang, mit demselben Flug dorthin, derselben Leiste und denselben Regeln für Züge und Leitung. Grün wird das Fadenkreuz, wenn ein Schuss jetzt träfe, und solange noch niemand etwas tat, macht eine Hand es vor.
 Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steht immer auf seinem letzten Takt und kürzt, was danach liegt; sonst wäre bei kurzer Leitung auf dem Gerät schon zu, was dort noch ein Haar offen ist.
 
@@ -909,6 +941,7 @@ Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steh
 | `harz` Harzspritze | Eichhörnchen | vier Kleckse um das Astloch, einer nach dem anderen; frisches Harz leckt das Eichhörnchen ab, also wartet man, bis es drinnen ist | daneben oder abgeleckt |
 | `dornen` Dornenwerfer | Schneise vom Mäher | eine Ranke Samen für Samen hinüberwachsen lassen, jeder in Reichweite ihrer Spitze und um die Glut herum | zu weit weg oder verbrannt |
 | `biber` Stammkanone | Damm | drei Reihen Äste mit einer Lücke, die im Wasser hin und her treibt; der Stamm braucht eine Weile, also zielt man vor | neben der Lücke |
+| `algen` Algenwerfer | Filter im Aquarium | fünf Schlitze auf einem Rad, das sich dreht; der Filter saugt den Samen zur Mitte, also zielt man weiter nach außen | daneben |
 
 Ein geübter Finger braucht 2,5 bis 3,7 s. **Eine neue Waffe** braucht: ihre Art in `typen.ts`, Einträge in `WAFFE_FUER`, `WAFFENPLAETZE` und `STATIONEN`, Zahlen in `WAFFENSPIEL`, ein Spiel in `spiele/waffen/`, eine Form in `modelle/waffenform.ts`, wenn sie etwas zurücklässt, eine Spur in `modelle/waffenspur.ts`, einen `Waffenbau` in
 `werkfeld/waffen/`, eine Station in `werkfeld/lage.ts` und ihre Texte in `i18n`. Die Tests gehen die Listen durch und sagen, was fehlt.
@@ -991,7 +1024,7 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 
 **Der Flug zum Kaputten** (`jagd/anflug.ts`). Zwischen Jagd und Minispiel gibt es keinen Schnitt: Die Kamera fliegt in 1,05 s von genau dort, wo sie im letzten Bild stand, im Bogen über
 Mauern und Möbel vor den Gegenstand und steht am Ende so nah davor, dass das Kaputte gerade ganz im Bild ist. Dort wird es repariert, mitten im Haus. Danach ist die Kamera in 0,83 s wieder über der
-Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle sechzehn Spiele, auch für das erste beim Anpfiff, und für die dreizehn Waffen.
+Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle sechzehn Spiele, auch für das erste beim Anpfiff, und für die vierzehn Waffen.
 
 - **Wann**, sagt allein der Server mit der Stufe; `FLUG` füllt nur `WEG.dauer`. Wer das eine ändert, prüft das andere (`anflug.test.ts`). Kommt die Meldung spät, fliegt sie schneller, und bis sie
   da ist, bleibt die Leiste zu, auch wenn das Spiel schon läuft.
@@ -1103,6 +1136,8 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   badezimmer.ts  badmoebel.ts                 Grundriss vom Bad und was darin fest steht
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
   blattsprung.ts  bots/blatthand.ts           die Blätter der Liane: Feder, Zeitfenster und Flug; wie Computergegner darauf drücken
+  aquarium.ts  beckenkoerper.ts  beckenleben.ts   das große Aquarium: Maße; Glas, Höhle, Riff und Wrack; wo Wasser ist, Runden der Fische und Quallen
+  tauchen.ts  becken.ts  bots/schwimmer.ts    Schwimmen darin; Reiten, Stromschlag und Druckwelle; wie Computergegner schwimmen
   lasernetz.ts  bots/netzhand.ts              das Lasernetz im Spinnentunnel: Plätze, Takt, Treffer; wie Computergegner sich hindurchdrücken
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
   wildgarten.ts  wildflaechen.ts  damm.ts     Grundriss vom Wildgarten; Stamm, Pilze, Steine und Wände darin; der Zustand vom Damm
@@ -1112,7 +1147,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
   flieger.ts  luftweg.ts  takt.ts             der Weg durch die Luft: was daraus für die Runde folgt; zielen, hangeln, fliegen; der Takt am großen Knopf
   fehlstart.ts  fliegerplatz.ts  fliegerlage.ts   das Raumschiff kracht ins Rolltor; Maße; wer gerade außer Reichweite ist und was der Knopf dort tut
-  spiele/  bots/                              sechzehn Minispiele des Alien und dreizehn mit den Waffen (spiele/waffen/), zwei Bots
+  spiele/  bots/                              sechzehn Minispiele des Alien und vierzehn mit den Waffen (spiele/waffen/), zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
   Schuhkarton.tsx                 Eingang, Warteraum, Runde, Ergebnis
@@ -1136,7 +1171,7 @@ packages/client/src/schuhkarton
   jagd/modelle/gruenzeug.ts, gras.ts, jagd/laub.ts   dicke Hecken mit ihrem Gang und Büsche; das hohe Gras, das sich biegt; was sich regt, wenn jemand hindurchläuft
   jagd/modelle/raumblick.ts       was von welcher Kamera aus zu sehen ist
   jagd/modelle/dinge.ts, truemmer.ts, risse.ts, spuren.ts   was sich bewegt, was davon übrig bleibt, Risse im Boden, Abdrücke
-  jagd/modelle/waffen.ts, waffenform.ts, waffenspur.ts, jagd/waffenlage.ts   die dreizehn Waffen des Alien samt Strahl; wie sie aussehen; was sie am Ausgang zurücklassen; wo sie im Bild gerade sind
+  jagd/modelle/waffen.ts, waffenform.ts, waffenspur.ts, jagd/waffenlage.ts   die vierzehn Waffen des Alien samt Strahl; wie sie aussehen; was sie am Ausgang zurücklassen; wo sie im Bild gerade sind
   jagd/modelle/wirkung.ts, welle.ts   Einschlag und Aufprall: Staub (dicht vor der Kamera nie groß), Splitter, Schockwelle, Brandfleck; die Schallwellen beim Horchen
   jagd/modelle/werkzeug.ts, schilder.ts   die zwölf Werkzeuge; Fluchtschild und Werkzeugtafel an den Ausgängen
   jagd/modelle/tunnelbau.ts, gartentueren.ts   was man unter dem Boden sieht; die drei Türen, durch die das Alien hinausläuft
@@ -1480,6 +1515,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | Pannen `panne_*` außer `panne_socken`, und `kessel_pfeift` | Aufnahme |
 | Filme (`filmklaenge.ts`): Laser, Rohr, Domino, Teller, Aufziehauto, Strom, Einmachglas (`glas_rein`, `deckel_schraubt`, `glas_klopft`) | Aufnahme |
 | Heizkessel: `panne_heizung` (dumpfer Schlag, dann beult Blech), `heizung_klopft` | Aufnahmen, tiefer gespielt; `heizung_gluckert` und die Musik zum Reparieren (`bett_heizung`) sind gerechnet |
+| Im Aquarium (`wasserklaenge.ts`): `wasser_hinein`, `wasser_hinaus`, `wasser_blubbert`, `fisch_gepackt`, `fisch_los`, `qualle_schlaegt`, `druckwelle` | gerechnet. Wer selbst schwimmt, hört Haus und Musik nur dumpf (`unterWasser` in `klang.ts`); diese Klänge und der Anlauf der Hand gehen daran vorbei |
 | Motoren: `motor_hustet`, `motor_an`, `motor_laeuft`, `flitzer_faehrt`, `maeher_tuckert`, `schiff_startet`; dazu `tor_reisst`, `waffe_schuss`, `spuelung`, `deckel_knarrt`, `fernseher_an` | Aufnahmen und Selbstgebautes |
 | Zeichen des Spiels mit Orchester (Bläser, Streicher, Harfe, Glocken, Becken): `schluessel`, `schluessel_alle`, `behoben`, `entkommen`, `sieg_mensch`, `sieg_alien`, `unentschieden`, `endspurt`, `verlaengerung` | gespielt mit einzeln aufgenommenen Tönen |
 | `ausbruch` (Sirene), `ausgang_zu` (Hupe), `kreatur_los` (sie schnurrt), `kreatur_gefangen`, `kreatur_fluegel` | selbst gebaut und mit Aufnahmen unterlegt |
@@ -1547,7 +1583,7 @@ der gleichnamigen `.ts` oder `.tsx`.
 | Seite | Zeigt |
 | --- | --- |
 | `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`; `autostrecke` mit `x=`, `z=`, `winkel=`, `faehrt=1` fährt sie bis zum Ende ab), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
-| `minispiele.html?spiel=socken` | die sechzehn Minispiele des Alien und die dreizehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
+| `minispiele.html?spiel=socken` | die sechzehn Minispiele des Alien und die vierzehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
 | `ameisen.html` | die Ameisenstadt allein, zum Ansehen und Messen; Ziehen dreht, Doppelklick erschreckt sie, `guete=`, `startwert=`, `zeit=` |
@@ -1632,7 +1668,7 @@ er bekommt dieselben Befehle `laufen` und `hand`.
 - **Wandern** (`navigation.ts`): In Menüs und außerhalb der Runde springen Pfeile, Steuerkreuz und Stick zum nächsten Knopf in dieser Richtung. Ein Fenster markiert mit `data-pad-haupt`, wo der Rahmen anfängt, und mit
   `data-pad-zurueck`, was B oder Esc drückt.
 - **Zeiger in den Minispielen** (`Buehne.tsx`): Ein Spiel, das auf das Bild tippen lässt, gibt der Bühne `zeiger={{ ab, halte }}`. Damit führen Stick oder Pfeile einen Zeiger von Halt zu Halt (ohne `halte` fliegt er frei),
-  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle sechzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die dreizehn Waffen.
+  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle sechzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die vierzehn Waffen.
 - **Kamera drehen**: ein Regler im Menü, neun Stufen von 0,4- bis 2,4-mal so schnell, für Finger, Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da: Das Alien dreht seine Kamera nicht.
 
 **Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`) gibt es nur am Touchscreen: Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
