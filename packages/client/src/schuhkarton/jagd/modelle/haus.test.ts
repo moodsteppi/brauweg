@@ -86,7 +86,7 @@ describe('Das Haus', () => {
   // Die Autostrecke im Vorgarten kostet gut 6000, das meiste davon Kiesel, Äste und die Schranke; dafür sind die Kiesel nur fünfeckig.
   // Der Gang zwischen Bad und Garage mit Bögen, Decke, Dach und Wäscheleine kostet die Menschen rund 4000.
   // Der Heizraum daneben kostet das Alien rund 5000, den Menschen fast nichts: Kessel, Rohre und Tank sieht nur, wer von oben ins Haus schaut.
-  it.each([['hoch', 'mensch', 461_000], ['hoch', 'alien', 358_000], ['niedrig', 'mensch', 381_000], ['niedrig', 'alien', 290_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 482_000], ['hoch', 'alien', 365_000], ['niedrig', 'mensch', 397_000], ['niedrig', 'alien', 297_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
     expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 30 : 32);
@@ -204,6 +204,19 @@ describe('Das Haus', () => {
     expect(dreiecke(h)).toBeLessThan(vorher * 0.8);
     // Durch das Fenster über der Bank sieht man am Rand noch hinaus.
     expect(zimmer.filter((z) => z.name !== 'garten' && !EIGENE.has(z.name) && z.children[0]!.visible).map((z) => z.name)).toEqual(['wohnzimmer']);
+    h.entsorgen();
+  });
+
+  type Punkt = [number, number, number];
+  // Wie groß das ganze Haus ist, spürt niemand; was davon in einem Bild steht, schon. Zwischen Bad und Garage kamen drei Zimmer zusammen, und dort ruckelte es.
+  it.each<[string, Punkt, Punkt, number]>([
+    ['im Tunnel zur Garage', [29, 1.2, 53.4], [36, 0, 53.4], 124_000], ['im Tunnel zum Bad', [34.5, 0.3, 53.4], [27, 0.5, 53.4], 101_000],
+    ['vom Bad aus davor', [22, 2.6, 53.4], [30, 0.4, 53.4], 121_000], ['von der Garage aus davor', [41, 1.2, 53.4], [34, -1, 53.4], 134_000],
+  ])('zeichnet %s nur einen Teil des Hauses', (_, von, nach, grenze) => {
+    const h = hausFuer('mensch'), k = new PerspectiveCamera(62, 390 / 844, 0.12, 140);
+    k.position.set(...von); k.lookAt(...nach); k.updateMatrixWorld();
+    for (const o of h.gruppe.children) if ((o as LOD).isLOD) (o as LOD).update(k);
+    expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });
 

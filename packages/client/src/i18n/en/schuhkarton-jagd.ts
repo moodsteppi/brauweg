@@ -58,7 +58,7 @@ export default {
   'schuhkarton.jagd.tat.fernseher': 'TV on!',
   'schuhkarton.jagd.tat.motor': 'Engine!',
   'schuhkarton.jagd.tat.hahn': 'Tap on!',
-  'schuhkarton.jagd.tat.heizung': 'Turn it up!',
+  'schuhkarton.jagd.tat.heizung': 'Heat up!',
   'schuhkarton.jagd.tat.dach': 'Roof',
   'schuhkarton.jagd.tat.giessen': 'Water',
   'schuhkarton.jagd.tat.terrarium': 'Free it',

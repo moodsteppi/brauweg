@@ -16,9 +16,10 @@ function spinnen(sanft: boolean): { s: Eckspinnen; ort: (nr: number) => Vector3;
 
 describe('Spinnen in den Ecken', () => {
   it('in jedem Zimmer sitzt mindestens eine, in der Garage zwei, und alle in ihrer Ecke', () => {
-    const { ort, anzahl } = spinnen(false), orte = Array.from({ length: anzahl }, (_, i) => ort(i));
+    // Der Heizraum ist ein Stück vom Rechteck des Bades. Was in ihm sitzt, sitzt nicht im Bad.
+    const { ort, anzahl } = spinnen(false), orte = Array.from({ length: anzahl }, (_, i) => ort(i)), drin = (o: Vector3, r: { x0: number; x1: number; z0: number; z1: number }): boolean => o.x > r.x0 && o.x < r.x1 && o.z > r.z0 && o.z < r.z1;
     for (const [name, r] of RAEUME) {
-      const hier = orte.filter((o) => o.x > r.x0 && o.x < r.x1 && o.z > r.z0 && o.z < r.z1);
+      const hier = orte.filter((o) => drin(o, r) && (name !== 'badezimmer' || !drin(o, RAUM.heizraum)));
       expect(hier.length, name).toBeGreaterThanOrEqual(name === 'garage' ? 2 : 1);
       for (const o of hier) { expect(Math.min(o.x - r.x0, r.x1 - o.x), name).toBeLessThan(1.6); expect(Math.min(o.z - r.z0, r.z1 - o.z), name).toBeLessThan(1.6); }
     }

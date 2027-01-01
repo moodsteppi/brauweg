@@ -54,7 +54,7 @@ export default {
   'schuhkarton.karte.streich.hahn': 'Wasserhahn',
   'schuhkarton.karte.streich.hahn.text': 'Dreh ihn auf, bis die Wanne überläuft! In der Pfütze wird das Alien langsam.',
   'schuhkarton.karte.streich.heizung': 'Heizkessel',
-  'schuhkarton.karte.streich.heizung.text': 'Dreh das Ventil zu weit auf! Dann hämmert es im ganzen Haus. Das Alien hört euch nicht und muss den Kessel reparieren.',
+  'schuhkarton.karte.streich.heizung.text': 'Dreh das Ventil zu weit auf! Dann hämmert es überall. Das Alien hört euch nicht und muss ihn reparieren.',
   'schuhkarton.karte.dach': 'Der dicke Knopf klappt das Dach auf und zu. Hinaus kommt ihr da nicht, aber das Alien hört es auch nicht.',
   'schuhkarton.karte.ausgang.klappe': 'Katzenklappe',
   'schuhkarton.karte.ausgang.fenster': 'Küchenfenster',
