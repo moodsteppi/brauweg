@@ -1527,6 +1527,7 @@ es wird keine Modelldatei geladen.
     Schild, Taschentuch als Fallschirm, Wiese, und am Himmel drückt das Alien das Gesicht an die Scheibe. Beim Sturz rechnet der Himmel mit den Funktionen aus `planet/shader.ts` und denselben Bildern; die Kontinente sind also dieselben.
     Deren `main` heißt hier `scheibe` und wird nicht gerufen. Ab dem Tunnel spielt er in `WURMSTUDIO`, weit weg vom Haus. `WURMWEG` ist die Nummer des Ausgangs `wurmloch`; kennt der Kern keinen, heißt er 90. Wo der Strudel auf dem Glas ist, steht in
     `STRUDEL`. Wegen seiner Länge wartet das Ergebnis jetzt bis zu 11 s (`ABSPANN`). Klänge: `klang/wurmklaenge.ts`, jeder eine eigene Marke auf seinem Bild.
+    `proben/kapsel.html` zeigt alle Figuren in der Kapsel nebeneinander: ob jede Faust den Knopf trifft und jedes Gesicht im Bullauge ist. Kurze Arme gleicht `haut_drauf` aus.
   - **Jeder fängt an dem Gartentor an, durch das man gerade gelaufen ist** (`flucht/tor.ts`, seit 01.01.2027): Man kommt herausgerannt, und dort wartet schon, womit es weitergeht, die Gans, die Maus, das Auto, der Gully. Früher sah man sich noch einmal aus dem
     Haus klettern, obwohl man längst am Zaun war. Je Ausgang und Tor ist es deshalb ein eigener Film (`fluchtweg(durchgang, tor)`).
   - `jagd/modelle/flucht/ablauf.ts` rechnet ohne three.js aus den Sekunden seit dem Tor, wo alles ist und wo die Kamera steht (`jagd/filmweg.ts`), `requisiten.ts` baut, was nur dort vorkommt, `sabotagefilm.ts` spielt ihn ab

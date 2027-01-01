@@ -1,7 +1,9 @@
 /** Der Film durch das Wurmloch: Er sitzt in der Kapsel fest, die Faust trifft den Knopf, niemand steckt im Boden, und der große Planet ist wirklich der aus dem Glaskasten. */
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { Euler, Matrix4, Mesh, Quaternion, Vector3, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { baueMensch } from '../../../modelle/mensch';
 import { KNOPFGRIFF } from '../../../modelle/mensch/fluchthaltungen';
 import { HALBMESSER } from '../planet/shader';
 import { HUEFTE } from './drehbuch';
@@ -38,6 +40,15 @@ describe('Der Film durch das Wurmloch', () => {
     expect(faust.y - KNOPF.y).toBeGreaterThan(0.05); expect(faust.y - KNOPF.y).toBeLessThan(0.2);
     expect(WURMFILM.bild(Z.knopf).figur!.haltung).toBe('haut_drauf');
     expect([WURMFILM.bild(Z.knopf - 0.1).wurm!.kapsel!.knopf, WURMFILM.bild(Z.knopf).wurm!.kapsel!.knopf]).toEqual([0, 1]);
+  });
+  it.each([...SKINS])('Figur %i: Die Hand kommt beim Knopf an, auch mit kurzen Armen', (farbe) => {
+    const m = baueMensch({ farbe, guete: 'niedrig' }), g = m.gruppe;
+    for (let t = Z.zu; t <= Z.knopf + 0.1; t += TAKT) { const f = WURMFILM.bild(t).figur!; m.zustand(f.haltung, f.tempo); m.aktualisieren(TAKT); }
+    g.updateMatrixWorld(true);
+    let nah = Infinity; const p = new Vector3();
+    g.traverse((o) => { if (/^hand[LR]$/.test(o.name)) nah = Math.min(nah, o.getWorldPosition(p).distanceTo(new Vector3(KNOPFGRIFF.x, KNOPFGRIFF.y, KNOPFGRIFF.z))); });
+    expect(nah).toBeLessThan(0.05);
+    m.entsorgen();
   });
   it('die Kapsel steht auf dem Planeten und nicht darin, und er danach auch', () => {
     for (const t of bilder(Z.landung, Z.dauer)) expect(WURMFILM.bild(t).wurm!.kapsel!.y, `bei ${t.toFixed(2)}`).toBeGreaterThan(KAPSEL.unten - 1e-6);

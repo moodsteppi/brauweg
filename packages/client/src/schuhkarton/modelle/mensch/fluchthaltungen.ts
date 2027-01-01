@@ -118,11 +118,13 @@ function druecktSie(p: Pose, l: Lauf): void {
 
 /** Wo in der Rettungskapsel der rote Knopf ist, von seinen Füßen aus in Metern (KNOPF und SITZ in jagd/modelle/flucht/wurm.ts). */
 export const KNOPFGRIFF = { x: 0, y: 0.36, z: 0.35 } as const;
+const VORRUTSCHEN = 1, VORBEUGEN = 2;
 /** Sitzt am Pult. `tempo`: 0 = die Faust ist oben, 1 = sie ist auf dem Knopf. */
 function hautDrauf(p: Pose, l: Lauf): void {
-  const u = klemme(l.tempo, 0, 1);
-  lege(p, { beckenY: 0.32, beckenZ: -0.12, kipp: -0.05 + 0.1 * u });
-  p.beuge += 0.05 + 0.24 * u;
+  // Kurze Arme reichen nicht hin: Um so viel, wie ihnen fehlt, rutscht er auf dem Sitz nach vorn und beugt sich tiefer. Der Churro kommt mit seinem langen Rumpf auch so heran.
+  const u = klemme(l.tempo, 0, 1), fehlt = l.bau.rumpf > 0.45 ? 0 : Math.max(0, 0.36 - l.bau.arm);
+  lege(p, { beckenY: 0.32, beckenZ: -0.12 + (VORRUTSCHEN * fehlt * u) / l.bau.bein, kipp: -0.05 + 0.1 * u });
+  p.beuge += 0.05 + (0.24 + VORBEUGEN * fehlt) * u;
   p.kopfNick += 0.05 - 0.2 * u;
   p.brustGier += 0.2 * (1 - u);
   fuesse(p, { x: 1.05, y: 0.1, z: 0.9, kipp: -0.45, dreh: 0.12, knie: 0.25 });
