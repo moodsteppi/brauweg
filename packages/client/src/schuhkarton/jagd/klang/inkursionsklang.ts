@@ -3,35 +3,35 @@
  *
  *     szene.inkursion(u, richtung);                     // je Bild, im Film und für den, der daran dreht: direkt und breit
  *     szene.inkursion(u, richtung, ort);                // für alle anderen: gedämpft durch das Glas, aus der Richtung des Kastens, und weniger davon
- *     szene.inkursion(u, richtung, undefined, t);       // während der Film die Stadt von unten zeigt; `t` ist die Stelle im Bodenblick
  *     szene.inkursion(null, 0);                         // vorbei
  *
  * `richtung` 1: es läuft, -1: die Zeit wird zurückgedreht, 0: sie steht. Läuft `u` vorwärts über einen Eintrag der Zeittafel, klingt er in diesem Bild. Rückwärts läuft derselbe Ton aus demselben
  * Puffer umgedreht, so schnell, wie gedreht wird, und hört genau auf seinem Eintrag auf; wer anhält, hört nichts mehr. Bei 0 ist die Welt wieder heil.
  *
- * Alles im Film steht in EINEM großen Raum, und vor den beiden größten Schlägen wird es leer: Groß klingt nur, was aus der Stille kommt.
+ * Alles im Film steht in EINEM großen Raum. Vor dem Erstkontakt und dem weißen Kern wird es leer, und mit der Implosion ist einen Augenblick lang gar nichts mehr da: Groß klingt nur, was aus der
+ * Stille kommt.
  *
  * Die Töne zählen nicht zu den Stimmen am Pult: Sie nehmen damit weder der Hand noch den Schritten einen Platz weg. Es sind fertige Puffer ohne Filter; höchstens `STIMMEN` laufen zugleich.
  * Gerechnet werden sie beim ersten Ruf, nebenher und einmal für alle; mit `inkursion(0, 0)` geht das schon vorher. Kann ein Browser das nicht, bleibt es still.
  */
 import { baueSchicht, weissesRauschen } from '../../klang/pult';
 import { dbFaktor, zufallAus, type Zufall } from '../../klang/schicht';
-import { BERUEHRUNG, KERN } from '../modelle/planet/inkursion';
-import { ANSAUGEN, EINSAETZE, EINSAETZE_UNTEN, glutstaerke, INKURSIONSBAU, INKURSIONSTOENE, mahlstaerke, NAHT, TICKT, type Einsatz } from './inkursionstoene';
+import { PHASE } from '../modelle/planet/verlauf';
+import { ANSAUGEN, EINSAETZE, gezogen, glutstaerke, imNichts, INKURSIONSBAU, INKURSIONSTOENE, mahlstaerke, NAHT, teppichstaerke, TICKT, type Einsatz } from './inkursionstoene';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, lageZu, naeheFaktor, type Ohr, type Ort, type Richtungsweg } from './richtung';
 import { verleih } from './spur';
 
 /** 1: Sie läuft. -1: Die Zeit wird zurückgedreht. 0: Sie steht. */
 export type Zeitrichtung = -1 | 0 | 1;
-/** `u` von 0 bis 1, `null`: vorbei. `unten`: Stelle im Bodenblick, 0 bis 1, solange der Film ihn zeigt. */
-export type Inkursionsmelder = (u: number | null, richtung: Zeitrichtung, ort?: Ort, unten?: number | null) => void;
+/** `u` von 0 bis 1, `null`: vorbei. */
+export type Inkursionsmelder = (u: number | null, richtung: Zeitrichtung, ort?: Ort) => void;
 /** Musik und Geräusche treten für `dauer` Sekunden auf diesen Teil zurück. */
 export type Platzmacher = (dauer: number, musik: number, rest: number) => void;
 export interface Inkursionsband { vor: AudioBuffer; zurueck: AudioBuffer | null }
 export type Inkursionsbaender = Readonly<Record<string, Inkursionsband>>;
 
 const RATE = 32000;
-export const STIMMEN = 18;
+export const STIMMEN = 22;
 /** So weit darf es zwischen zwei Rufen gehen. Springt es weiter, kam jemand erst dazu, und dann soll nicht alles Vergangene auf einmal losgehen. */
 const SPRUNG = 0.06;
 /** Wer mitten in einen Ton kommt, hört ihn noch, wenn er höchstens so weit ist. */
@@ -122,10 +122,10 @@ export const leiheInkursion = verleih(baueBaender, false);
 // ---------------------------------------------------------------- Spielen
 
 interface Stimme { quelle: AudioBufferSourceNode; regler: GainNode; seite: StereoPannerNode | null; von: number; bis: number; laut: number; gross: boolean; /** Nur bei denen, die folgen: So weit (s) ist sie in ihrem Puffer, so schnell läuft sie. */ stelle: number; tempo: number; offen: number }
-/** Eine Zeittafel und was davon gerade klingt: eine für den Kasten, eine für den Bodenblick. */
-interface Reihe { liste: readonly Einsatz[]; folgt: Map<number, Stimme>; frei: Set<Stimme>; zuletzt: { x: number; t: number; rueckwaerts: boolean } | null; /** So schnell läuft sie gerade, je Sekunde und ohne Vorzeichen. */ tempo: number }
-const reihe = (liste: readonly Einsatz[]): Reihe => ({ liste, folgt: new Map(), frei: new Set(), zuletzt: null, tempo: 0 });
-interface Dauerton { quelle: AudioBufferSourceNode; regler: GainNode; wert: number }
+/** Die Zeittafel und was davon gerade klingt. */
+interface Reihe { folgt: Map<number, Stimme>; frei: Set<Stimme>; zuletzt: { x: number; t: number; rueckwaerts: boolean } | null; /** So schnell läuft sie gerade, je Sekunde und ohne Vorzeichen. */ tempo: number }
+const reihe = (): Reihe => ({ folgt: new Map(), frei: new Set(), zuletzt: null, tempo: 0 });
+interface Dauerton { quelle: AudioBufferSourceNode; regler: GainNode; wert: number; zug: number }
 
 export class Inkursionsklang {
   /** Alles außer dem Schlag, der gerade zählt. Davor wird es hier leer. */
@@ -139,14 +139,15 @@ export class Inkursionsklang {
   private readonly glas: BiquadFilterNode;
   private weg: Richtungsweg | null = null;
   private stark = -1;
-  private readonly kasten = reihe(EINSAETZE);
-  private readonly boden = reihe(EINSAETZE_UNTEN);
+  private readonly kasten = reihe();
   /** So weit war es schon, seit die Welt zuletzt heil war. */
   private hoechst = 0;
   private zuletzt: { u: number; t: number; rueckwaerts: boolean } | null = null;
   private dauer = new Map<string, Dauerton>();
   /** Ist es gerade leer, und wofür schon einmal? */
   private leer: number | null = null;
+  /** Gerade ist gar nichts mehr da. */
+  private nichts = false;
   /** Er darf ausklingen, auch wenn schon alles vorbei ist. */
   private akkord: Stimme | null = null;
   private getickt = 0;
@@ -162,7 +163,7 @@ export class Inkursionsklang {
   }
 
   /** Darf jedes Bild gerufen werden. */
-  stelle(u: number | null, richtung: Zeitrichtung, ort: Ort | undefined, ohr: Ohr, unten: number | null = null): void {
+  stelle(u: number | null, richtung: Zeitrichtung, ort: Ort | undefined, ohr: Ohr): void {
     const t = this.ktx.currentTime, vorher = this.zuletzt;
     if (u === null || !Number.isFinite(u)) { this.vorbei(t); return; }
     const b = this.baender();
@@ -172,20 +173,16 @@ export class Inkursionsklang {
     const hier = Math.min(1, Math.max(0, u)), film = ort === undefined, rueckwaerts = richtung < 0 || (richtung === 0 && (vorher?.rueckwaerts ?? false));
     this.ordne(ort, ohr, t);
     this.hoechst = Math.max(this.hoechst, hier);
-    const unter = film && unten !== null && Number.isFinite(unten) ? Math.min(1, Math.max(0, unten)) : null;
-    if (unter !== null) { this.schweige(this.kasten, 0.3); this.laufe(this.boden, b, unter, richtung, rueckwaerts, film, t); }
-    else {
-      // Was unten zuletzt einschlug, darf in die nächste Einstellung hinein ausrollen.
-      if (this.boden.zuletzt) { this.schweige(this.boden, 1.2); this.boden.zuletzt = null; }
-      const war = this.kasten.zuletzt?.x ?? hier;
-      this.laufe(this.kasten, b, hier, richtung, rueckwaerts, film, t);
-      if (rueckwaerts) { this.leer = null; this.ticke(b, war, hier, t); } else if (richtung > 0) this.spanne(b, war, hier, film, t);
-    }
+    const war = this.kasten.zuletzt?.x ?? hier, leer = imNichts(hier);
+    if (leer && !this.nichts) this.verschwinde(film, t);
+    if (!leer && this.nichts) { this.nichts = false; this.leer = null; this.fuelle(t, rueckwaerts ? 0.02 : 0.5); }
+    this.laufe(this.kasten, b, hier, richtung, rueckwaerts, film, t);
+    if (rueckwaerts) { if (this.leer !== null) { this.leer = null; if (!leer) this.fuelle(t, 0.05); } this.ticke(b, war, hier, t); } else if (richtung > 0 && !leer) this.spanne(b, war, hier, film, t);
     if (rueckwaerts && hier <= HEIL) this.heile(b, t);
-    const an = this.hoechst > 0 && !(hier <= HEIL && rueckwaerts);
-    this.dauere(b, 'glut', an ? glutstaerke(hier) * (unter === null ? 1 : 0.25) : 0, t);
-    this.dauere(b, 'mahlen', an && unter === null ? mahlstaerke(hier) * (rueckwaerts ? Math.min(1, this.kasten.tempo * 8) : 1) : 0, t);
-    this.dauere(b, 'regen', an && unter !== null ? 1 : 0, t);
+    const an = this.hoechst > 0 && !(hier <= HEIL && rueckwaerts), zug = gezogen(hier), dreht = rueckwaerts ? Math.min(1, this.kasten.tempo * 8) : 1;
+    this.dauere(b, 'glut', an ? glutstaerke(hier) : 0, zug, t);
+    this.dauere(b, 'mahlen', an ? mahlstaerke(hier) * dreht : 0, zug, t);
+    this.dauere(b, 'teppich', an ? teppichstaerke(hier) * dreht : 0, 1, t);
     this.zuletzt = { u: hier, t, rueckwaerts };
   }
 
@@ -193,9 +190,9 @@ export class Inkursionsklang {
   wache(): void { if (this.zuletzt && this.ktx.currentTime - this.zuletzt.t > VERLASSEN) this.still(0.5); }
   still(dauer: number): void {
     const t = this.ktx.currentTime;
-    for (const r of [this.kasten, this.boden]) { this.schweige(r, dauer); r.zuletzt = null; r.tempo = 0; }
+    this.schweige(this.kasten, dauer); this.kasten.zuletzt = null; this.kasten.tempo = 0;
     for (const d of this.dauer.values()) ende(d, t, dauer);
-    this.dauer.clear(); this.zuletzt = null; this.leer = null; this.hoechst = 0; this.fuelle(t, 0.1);
+    this.dauer.clear(); this.zuletzt = null; this.leer = null; this.nichts = false; this.hoechst = 0; this.fuelle(t, 0.1);
   }
   entsorgen(): void {
     this.still(0.1);
@@ -203,7 +200,7 @@ export class Inkursionsklang {
     for (const n of [this.bett, this.gross, this.halle, this.glas, this.regler, this.raumaus]) n.disconnect();
   }
   /** Für Probe und Test. */
-  stimmen(): number { const t = this.ktx.currentTime; let n = this.dauer.size; for (const r of [this.kasten, this.boden]) for (const s of [...r.folgt.values(), ...r.frei]) if (s.bis > t) n += 1; return n; }
+  stimmen(): number { const t = this.ktx.currentTime; let n = this.dauer.size; for (const s of [...this.kasten.folgt.values(), ...this.kasten.frei]) if (s.bis > t) n += 1; return n; }
 
   private vorbei(t: number): void {
     const { zuletzt: z } = this, b = z && this.baender();
@@ -220,11 +217,11 @@ export class Inkursionsklang {
     const neu = !vorher || vorher.rueckwaerts !== rueckwaerts || Math.abs(x - vorher.x) > SPRUNG;
     if (dt > 0 && Math.abs(x - vorher!.x) <= SPRUNG) { const roh = Math.abs(x - vorher!.x) / dt; r.tempo = r.tempo === 0 ? roh : r.tempo + (roh - r.tempo) * (1 - Math.exp(-dt / TRAEGE)); }
     if (neu && vorher) this.schweige(r, 0.1);
-    r.liste.forEach((e, i) => {
+    EINSAETZE.forEach((e, i) => {
       if (e.nur === -1 || !gilt(e, film)) return;
       const p = e.spanne > 0 ? (x - e.um) / e.spanne : -1;
       if (rueckwaerts) { this.folge(r, i, e, b[e.ton]!.zurueck!, 1 - p, p > 0 && p < 1, e.nach === undefined ? e.seite : e.seite + (e.nach - e.seite) * p, dt, t); return; }
-      if (e.folgt) { this.folge(r, i, e, b[e.ton]!.vor, p, p > 0 && p < 1, e.seite + ((e.nach ?? e.seite) - e.seite) * p, dt, t); return; }
+      if (e.folgt) { this.folge(r, i, e, b[e.ton]!.vor, p, p >= 0 && p < 1, e.seite + ((e.nach ?? e.seite) - e.seite) * p, dt, t); return; }
       if (richtung === 0 && vorher) return;
       const { vor } = b[e.ton]!;
       if (neu ? p < 0 || p > MITTENDRIN : !(e.um > vorher!.x && e.um <= x)) return;
@@ -233,20 +230,29 @@ export class Inkursionsklang {
     });
     r.zuletzt = { x, t, rueckwaerts };
   }
-  /** Vor den beiden größten Schlägen. Wann sie fallen, sagt das Tempo; der Schlag selbst wartet trotzdem auf seinen Eintrag. */
+  /** Die Implosion: Mitten im Ton ist alles weg, auch der Hall. */
+  private verschwinde(film: boolean, t: number): void {
+    this.nichts = true;
+    this.schweige(this.kasten, 0.016);
+    for (const g of [this.bett, this.raumaus, this.gross]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.004); }
+    for (const d of this.dauer.values()) ende(d, t, 0.016);
+    this.dauer.clear();
+    this.platz(1.4, film ? 0.05 : 0.45, film ? 0.3 : 0.85);
+  }
+  /** Vor dem Erstkontakt und dem weißen Kern. Wann sie fallen, sagt das Tempo; der Schlag selbst wartet trotzdem auf seinen Eintrag. */
   private spanne(b: Inkursionsbaender, war: number, hier: number, film: boolean, t: number): void {
-    for (const [um, vor] of [[BERUEHRUNG, SOG], [KERN, STILLE]] as const) {
+    for (const [um, vor] of [[PHASE.stoss, SOG], [PHASE.kern, STILLE]] as const) {
       if (war < um && hier >= um) {
         this.leer = null;
         // Der Kern übertönt alles, was vorher war; danach kommt nur wieder, was neu anfängt.
-        if (um === KERN) for (const s of [...this.kasten.frei, ...this.kasten.folgt.values()]) if (s.von < t) klinge(s, t, 0.05);
-        this.fuelle(t, um === KERN ? 0.9 : 0.3);
-        this.platz(film ? (um === KERN ? 3.2 : 2) : 1.6, film ? 0.1 : 0.45, film ? 0.35 : 0.85);
+        if (um === PHASE.kern) for (const s of [...this.kasten.frei, ...this.kasten.folgt.values()]) if (s.von < t) klinge(s, t, 0.05);
+        this.fuelle(t, um === PHASE.kern ? 0.9 : 0.3);
+        this.platz(film ? (um === PHASE.kern ? 2 : 1.7) : 1.6, film ? 0.1 : 0.45, film ? 0.35 : 0.85);
       } else if (hier < um && this.leer !== um && this.kasten.tempo > 0 && (um - hier) / this.kasten.tempo <= vor && um - hier < SPRUNG) {
         this.leer = um;
-        for (const g of [this.bett, this.raumaus]) g.gain.setTargetAtTime(LEER, t, um === KERN ? 0.02 : 0.09);
-        if (um === KERN) this.gross.gain.setTargetAtTime(LEER, t, 0.02);
-        else this.spiele(this.kasten, { ton: 'sog', um, spanne: 0, laut: 1, seite: 0, gross: true, takt: -1 }, b.sog!.vor, 0, 0, t);
+        for (const g of [this.bett, this.raumaus]) g.gain.setTargetAtTime(LEER, t, um === PHASE.kern ? 0.02 : 0.09);
+        if (um === PHASE.kern) this.gross.gain.setTargetAtTime(LEER, t, 0.02);
+        else this.spiele(this.kasten, { ton: 'anlauf', um, spanne: 0, laut: 1, seite: 0, gross: true, takt: -1 }, b.anlauf!.vor, 0, 0, t);
       }
     }
   }
@@ -291,7 +297,7 @@ export class Inkursionsklang {
   private spiele(r: Reihe, e: Einsatz, puffer: AudioBuffer, ab: number, seite: number, t: number, tempo = 0): Stimme | null {
     if (this.stimmen() >= STIMMEN) {
       // Das Leiseste weicht, nie einer der großen Schläge.
-      const alle = [this.kasten, this.boden].flatMap((x) => [...x.frei]).filter((s) => !s.gross && s.bis > t + 0.02).sort((a, b) => a.laut * (a.bis - t) - b.laut * (b.bis - t));
+      const alle = [...this.kasten.frei].filter((s) => !s.gross && s.bis > t + 0.02).sort((a, b) => a.laut * (a.bis - t) - b.laut * (b.bis - t));
       if (!alle[0]) return null;
       klinge(alle[0], t, 0.03);
     }
@@ -312,14 +318,15 @@ export class Inkursionsklang {
     for (const s of [...r.folgt.values(), ...r.frei]) klinge(s, t, dauer);
     r.folgt.clear(); r.frei.clear();
   }
-  private dauere(b: Inkursionsbaender, name: string, wert: number, t: number): void {
+  private dauere(b: Inkursionsbaender, name: string, wert: number, zug: number, t: number): void {
     let d = this.dauer.get(name);
     if (wert <= 0) { if (d) { ende(d, t, 0.35); this.dauer.delete(name); } return; }
     if (!d) {
       const quelle = this.ktx.createBufferSource(), regler = this.ktx.createGain();
       quelle.buffer = b[name]!.vor; quelle.loop = true; regler.gain.value = 0; quelle.connect(regler); regler.connect(this.bett); quelle.start(t);
-      d = { quelle, regler, wert: 0 }; this.dauer.set(name, d);
+      d = { quelle, regler, wert: 0, zug: 1 }; this.dauer.set(name, d);
     }
+    if (Math.abs(zug - d.zug) > 0.01) { d.quelle.playbackRate.setTargetAtTime(zug, t, 0.03); d.zug = zug; }
     if (Math.abs(wert - d.wert) < 0.01) return;
     d.regler.gain.setTargetAtTime(wert, t, 0.08); d.wert = wert;
   }
@@ -337,8 +344,8 @@ export class Inkursionsklang {
     this.stark = stark;
   }
 }
-/** Im Haus hören die anderen weniger davon: kein Gewitter, und nur jede zweite Rakete. */
-function gilt(e: Einsatz, film: boolean): boolean { return film || !(e.ton.startsWith('blitz') || ((e.ton.startsWith('start') || e.ton.startsWith('flug')) && e.seite > 0)); }
+/** Im Haus hören die anderen weniger davon: nichts, was abgefangen wird, und nur die Raketen der einen Erde. */
+function gilt(e: Einsatz, film: boolean): boolean { return film || !(e.ton.startsWith('abgefangen') || ((e.ton.startsWith('salve') || e.ton.startsWith('flug')) && e.seite > 0)); }
 const klemme = (tempo: number): number => Math.min(TEMPO.bis, Math.max(TEMPO.von, tempo));
 function klinge(s: Stimme, t: number, dauer: number): void {
   if (s.bis <= t) return;
