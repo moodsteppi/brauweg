@@ -5,7 +5,7 @@ import {
   SCHRANK, VERSTECKWEITE, amHohenVorbei, ankunft, bisKarton, imIrrgang, imSchrank, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, istWildweg, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
 } from '../src/jagd/arena.js';
-import { ueberWasser } from '../src/jagd/beckenleben.js';
+import { imWasser as imBecken, ueberWasser } from '../src/jagd/beckenleben.js';
 import { BETTSTUECKE } from '../src/jagd/bett.js';
 import { lagemacher, netz, type Knoten } from '../src/jagd/bots/gemeinsam.js';
 import { WEGE } from '../src/jagd/bots/werte.js';
@@ -262,6 +262,8 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
   assert.deepEqual([AUSGAENGE, KARTONWEGE], [hinaus, DURCHGAENGE.filter((d) => d.karton && d !== LEITER && d !== STARTLOCH)]);
   for (const d of DURCHGAENGE.filter((e) => !OHNE_KNOPF.has(e.art) || e.art === 'rohrloch')) {
     if (d === GRABUNG) assert.ok(d.a.y === -TIEFE && imTunnel(d.a.x, d.a.z), 'Die Grabung beginnt unten im Tunnel.');
+    // Der Filter liegt mitten im Wasser: Davor schwimmt man.
+    else if (imBecken(d.a)) assert.ok(istFrei(d.a.x, d.a.y, d.a.z, HAUS), `${d.art} ${d.nr}: Anfang`);
     else assert.ok(istFrei(d.a.x, d.a.y, d.a.z, HAUS) && flaecheUnter(d.a.x, d.a.z, d.a.y, HAUS)?.y === d.a.y, `${d.art} ${d.nr}: Anfang`);
     assert.equal(gangDauer(d), DURCHGANG.dauer[d.art]);
     if (d.karton) assert.ok(imKarton(d.a) && !imKarton(d.b) && drinnen(d.b), `${d.art} führt aus dem Karton ins Haus`);
@@ -276,7 +278,7 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
     if (istWildweg(d.nr)) { assert.ok(!drinnen(d.b) && vorDerWand(d.b), `${d.art} endet hinter der Hecke`); continue; }
     assert.ok(istFrei(d.b.x, d.b.y, d.b.z, HAUS) && !drinnen(d.b), `${d.art}: Ende`);
   }
-  assert.deepEqual([...new Set(hinaus.map((d) => raumBei(d.a.x, d.a.z)))].sort(), [...ZIMMER.filter((z) => z !== 'kueche'), 'garage', 'badezimmer', 'wildgarten'].sort(), 'Aus der Küche kommt man durch die Garage hinaus.');
+  assert.deepEqual([...new Set(hinaus.map((d) => raumBei(d.a.x, d.a.z)))].sort(), [...ZIMMER.filter((z) => z !== 'kueche'), 'garage', 'badezimmer', 'wildgarten', 'terrarien'].sort(), 'Aus der Küche kommt man durch die Garage hinaus.');
   // Weit genug auseinander, dass das Alien nie zwei zugleich im Licht hat: Entweder steht eine Mauer dazwischen, oder es ist zu weit.
   // Unter die Erde leuchtet es ohnehin nicht.
   // Im Wildgarten sitzt das Eichhörnchen elf Meter über dem Fluss: Dort zählt der Abstand im Raum.
@@ -382,7 +384,7 @@ test('das Wegenetz verbindet alles: jede Bodenstelle, jedes Kästchen und jeden 
   assert.ok([...drin].every((nr) => imKarton(knoten[nr]!)), 'Anders kommt niemand hinaus.');
   assert.ok(imKarton(a) && knoten.every((k) => imKarton(k) || k.kanten.every((e) => !imKarton(knoten[e.nach]!))));
   assert.ok([...gesehen].every((nr) => drinnen(knoten[nr]!)), 'In den Garten geht es nur durch einen Ausgang.');
-  const da = knoten.filter((k) => gesehen.has(k.nr)).map((k) => ({ ...k, amBoden: true }));
+  const da = knoten.filter((k) => gesehen.has(k.nr)).map((k) => ({ ...k, amBoden: true, taucht: imBecken(k) ? { fisch: null, zuckt: 0 } : null }));
   // Zur Grabung geht es nur durch den Tunnel: durch ein Loch hinunter und unten weiter.
   const unten = new Set<number>(da.flatMap((k) => k.kanten.filter((e) => e.gang !== undefined && DURCHGAENGE[e.gang]!.art === 'brett').map((e) => e.nach))), tiefer = [...unten];
   while (tiefer.length) for (const k of knoten[tiefer.pop()!]!.kanten) if (k.art !== 'gang' && !unten.has(k.nach)) { unten.add(k.nach); tiefer.push(k.nach); }
@@ -393,7 +395,8 @@ test('das Wegenetz verbindet alles: jede Bodenstelle, jedes Kästchen und jeden 
   for (const k of knoten) {
     if (imRohr(k.y)) { assert.ok(k.y === ROHREBENE && passtInsRohr(k.x, k.z)); continue; }
     if (untenDrin(k.y)) { assert.ok(k.y === -TIEFE && imTunnel(k.x, k.z)); continue; }
-    assert.ok(istFrei(k.x, k.y, k.z, FEST) && FEST.some((f) => f.y === k.y && liegtUeber(f, k.x, k.z)));
+    // Vor dem Filter steht niemand, dort schwebt man.
+    assert.ok(istFrei(k.x, k.y, k.z, FEST) && (imBecken(k) || FEST.some((f) => f.y === k.y && liegtUeber(f, k.x, k.z))));
     assert.ok([...KARTONWAENDE, ...MAUERN, ...AUSSENWAENDE].every((w) => kreisGegen(k.x, k.z, MENSCH.radius - 1e-9, w) === null));
   }
 });
@@ -401,7 +404,7 @@ test('das Wegenetz verbindet alles: jede Bodenstelle, jedes Kästchen und jeden 
 test('Kästchen: übers ganze Haus verteilt und keines unter einem Ding', () => {
   for (const k of KAESTEN) {
     for (const d of DINGE) if (k.y === 0) assert.ok(luecke(dingFlaeche(d.nr, d), { x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t }) > 0);
-    for (const e of KAESTEN) if (e !== k) assert.ok(Math.hypot(e.x - k.x, e.z - k.z) > 6 || raumBei(e.x, e.z) !== raumBei(k.x, k.z), `${k.nr} und ${e.nr}`);
+    for (const e of KAESTEN) if (e !== k) assert.ok(Math.hypot(e.x - k.x, e.z - k.z) > (imBecken(k) ? 5 : 6) || (imBecken(k) && Math.abs(e.y - k.y) > 4) || raumBei(e.x, e.z) !== raumBei(k.x, k.z), `${k.nr} und ${e.nr}`);
   }
   for (const raum of [...ZIMMER, 'garage', 'badezimmer', 'terrarien'] as const) assert.ok(KAESTEN.filter((k) => raumBei(k.x, k.z) === raum && !imKarton(k)).length >= 2, raum);
 });

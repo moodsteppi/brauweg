@@ -707,7 +707,7 @@ export const DINGE: readonly Ding[] = [
   // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
-  ding('karton', 38.0, 57.4), ding('korb', 36.9, 61.2), ding('tasche', 55.6, 55.6), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 60.2, 55.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
+  ding('karton', 38.0, 57.4), ding('korb', 41.5, 57.5), ding('tasche', 45.2, 57.6), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 60.2, 55.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.
@@ -957,10 +957,10 @@ export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
  */
 export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: ortIn({ x: 57.0, z: 62.5 }), schweiss: { x: 83.5, z: 44.4 },
-  schaum: { x: 78.1, z: 46.9 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 3.5, z: 28.5 }, schwerkraft: { x: 57.2, z: 59.0 },
+  schaum: { x: 78.1, z: 46.9 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 3.5, z: 28.5 }, schwerkraft: { x: 19.5, z: 55.5 },
   harpune: { x: 57.2, z: 7.4 }, kaugummi: { x: 3.5, z: 34.0 },
   // Die drei für den Wildgarten liegen oben im Flur.
-  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 36.6, z: 44.2 },
+  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 7.5, z: 13 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage, Bad und bei den Terrarien an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
