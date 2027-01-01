@@ -222,10 +222,12 @@ test('Vorhersage gleich Server: gleiche Eingaben, bitgleich dieselbe Figur, auch
   let sicht = JSON.parse(JSON.stringify(r.sichtFuer(1))), e = E(), gaenge = 0, umgestellt = 0;
   for (let folge = 1; folge <= 2500; folge++) {
     if (folge % 9 === 1) { const w = zufall() * 7; e = E(Math.sin(w), Math.cos(w)); }
-    // Hin und wieder vor einen offenen Durchgang gestellt und hinein.
+    // Hin und wieder vor einen offenen Durchgang gestellt, und er läuft hinein: in ein Loch im Boden oder durch die Ritze hinter dem Schrank.
     if (folge % 200 === 0) {
-      Object.assign(r.welt.menschen[0]!, neueLauffigur(DURCHGAENGE[1]!.a));
-      gaenge += r.handeln(1, { art: 'tun' }) ? 1 : 0;
+      const nr = folge % 400 === 0 ? 1 : DURCHGAENGE.find((d) => d.art === 'bretterloch')!.nr, { a, b } = DURCHGAENGE[nr]!, hinein = nr === 1 ? { x: 1, z: 0 } : { x: 0, z: Math.sign(b.z - a.z) };
+      r.welt.durchgaenge[nr]!.zustand = 'offen';
+      Object.assign(r.welt.menschen[0]!, neueLauffigur({ x: a.x - 0.9 * hinein.x, y: 0, z: a.z - 0.3 * hinein.z }));
+      e = E(hinein.x, hinein.z);
       sicht = JSON.parse(JSON.stringify(r.sichtFuer(1)));
     }
     // Und das Alien stellt derweil einen Tisch um: Das Gerät erfährt es aus der Sicht.
@@ -236,12 +238,14 @@ test('Vorhersage gleich Server: gleiche Eingaben, bitgleich dieselbe Figur, auch
     }
     const eingabe = { ...e, springen: zufall() < 0.4 };
     // Das Gerät rechnet aus der letzten Sicht den nächsten Takt voraus, bevor der Server davon weiß.
-    const voraus = menschSchritt(sicht.ich.figur, eingabe, DT, festFuer(sicht), sicht.dinge).figur;
+    const voraus = menschSchritt(sicht.ich.figur, eingabe, DT, festFuer(sicht), sicht.dinge, undefined, sicht).figur;
+    if (voraus.gang && !sicht.ich.figur.gang) gaenge++;
     r.handeln(1, { art: 'laufen', ...eingabe, folge });
     r.schritt();
     sicht = JSON.parse(JSON.stringify(r.sichtFuer(1)));
     assert.equal(sicht.ich.ack, folge);
-    assert.deepEqual(sicht.ich.figur, voraus, `Takt ${folge}`);
+    // Über JSON wird aus -0 eine 0; für die Rechnung ist das dasselbe.
+    assert.deepEqual(sicht.ich.figur, JSON.parse(JSON.stringify(voraus)), `Takt ${folge}`);
   }
   assert.ok(gaenge >= 10);
   assert.ok(umgestellt >= 3, 'Auch das Haus, an dem beide stoßen, war nicht immer dasselbe.');

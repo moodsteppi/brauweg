@@ -483,8 +483,13 @@ export interface Lauffigur extends Punkt3 {
   klebt: Wandhalt | null;
   /** So lange klebt noch frische Farbe an den Sohlen: Damit rutscht man (eimer.ts). */
   glatt: number;
-  /** So lange läuft sie im Rohr schon dort gegen das Blech, wo es zum Farbeimer hinaufgeht. */
+  /** So lange läuft sie schon gegen eine Öffnung, die nicht sofort zählt: eine in der Wand, die Erde unter einem Loch (einstieg.ts) oder im Rohr das Blech, wo es zum Farbeimer hinaufgeht. */
   drang: number;
+  /**
+   * Durch diesen Durchgang kam sie eben, und in diese Richtung (wie `winkel`) hält sie den Stick seitdem. Solange das so bleibt, geht sie dort nicht gleich wieder hinein, und am Kippfenster
+   * bleibt sie stehen, statt vom Brett zu laufen. null: losgelassen oder umgelenkt.
+   */
+  haelt: { nr: number; winkel: number } | null;
 }
 
 /** `hopst`: aus der Ruhe Schwung geholt. `landet`: mit den Füßen im Blatt. */
@@ -951,8 +956,8 @@ export type EreignisInhalt =
   | ({ art: 'landung'; mensch: MenschId; hoehe: number; wucht?: number; wand?: Punkt } & Punkt3)
   /** Jemand schlüpft in ein Versteck oder heraus. Der Ort liegt immer davor, dort sieht ihn das Alien. */
   | ({ art: 'schlupf'; mensch: MenschId; ding: number; raus: boolean } & Punkt3)
-  /** Jemand geht hindurch. */
-  | ({ art: 'durchgang'; mensch: MenschId; durchgang: number; rueck: boolean } & Punkt3)
+  /** Jemand geht hindurch. `gelaufen`: Er lief einfach hinein, das weiß sein Gerät schon vorher. Fehlt es, hat ein Regelteil ihn losgeschickt, etwa weil der Ausgang eben aufging. */
+  | ({ art: 'durchgang'; mensch: MenschId; durchgang: number; rueck: boolean; gelaufen?: true } & Punkt3)
   /** Ein guter oder falscher Zug im Knackspiel. */
   | ({ art: 'knackZug'; mensch: MenschId; gut: boolean } & Punkt3)
   /** Ein Riegel ist auf; `rest` sind an diesem Kästchen oder Ausgang noch zu. */

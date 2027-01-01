@@ -83,7 +83,7 @@ test('durch die offene Katzenklappe fährt man einfach hindurch, hinaus und wied
   assert.ok(drinnen(f) && f.fahrt && f.draussenSeit === null, 'und wieder herein');
 });
 
-test('ist sie zu, ist sie es auch für das Auto; zu Fuß läuft durch die offene niemand ohne Knopf', () => {
+test('ist sie zu, ist sie es auch für das Auto; zu Fuß läuft durch die offene genauso jeder hindurch', () => {
   for (const zustand of ['zu', 'verriegelt'] as const) {
     const { r, f } = probe(false);
     r.welt.durchgaenge[HAUSTUERKLAPPE]!.zustand = zustand;
@@ -94,10 +94,7 @@ test('ist sie zu, ist sie es auch für das Auto; zu Fuß läuft durch die offene
   const { r, f } = probe(true);
   assert.ok(r.handeln(f.sitz, { art: 'tun' }));
   versetze(f, { ...VOR_DER_KLAPPE, z: 1 });
-  for (let i = 0; i < TAKT; i++) { lenke(r, f, 0, -1); r.schritt(); }
-  assert.ok(drinnen(f) && !f.gang);
-  // Mit dem Knopf klettert er hindurch wie immer.
-  assert.ok(r.handeln(f.sitz, { art: 'tun' }));
+  for (let i = 0; i < TAKT && !f.gang; i++) { lenke(r, f, 0, -1); r.schritt(); }
   assert.equal((f as Mensch).gang?.nr, HAUSTUERKLAPPE);
 });
 

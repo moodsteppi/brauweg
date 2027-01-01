@@ -17,11 +17,12 @@ import { STROEMUNG, flussBei } from './wildgarten.js';
 import { insWasser, schwimmen, treibeMit } from './schwimmen.js';
 import { nahWanne, RUHIGES_BAD } from './wanne.js';
 import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
-import { kopieRitt, reite, type Rittwas } from './ritt.js';
+import { aufDemSims, einstiegVoraus, haeltNoch, type Offen } from './einstieg.js';
+import { kopieRitt, reite, rittHinaus, type Rittwas } from './ritt.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtwechsel } from './stadt.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
-import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Fahrt, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3, Wandhalt } from './typen.js';
+import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Fahrt, Flaeche, Fliegerstand, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3, Wandhalt } from './typen.js';
 import { BLATT, DURCHGANG, FARBEIMER, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
 import { bleibKleben, haengtAnWand, haltBei, klebeSchritt } from './wandkleben.js';
 
@@ -30,7 +31,7 @@ export type Vorfall =
   | { art: 'sprung' }
   /** So tief ging es, gemessen von der Absprungfläche; negativ, wenn es hinaufging. */
   | ({ art: 'landung'; hoehe: number } & Aufprall)
-  /** Eben in ein Rohr hineingelaufen oder daraus heraus, oder aus der Luft in ein Loch im Boden gefallen: Das braucht keinen Druck und geschieht darum hier. */
+  /** Eben in einen offenen Durchgang oder ein Rohr hineingelaufen oder aus der Luft in ein Loch im Boden gefallen: Das braucht keinen Druck und geschieht darum hier. */
   | { art: 'gang'; nr: number; rueck: boolean }
   /** Am anderen Ende eines Durchgangs angekommen. */
   | { art: 'durch'; nr: number }
@@ -80,7 +81,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, wurf: false, klebt: null, glatt: 0, drang: 0,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, wurf: false, klebt: null, glatt: 0, drang: 0, haelt: null,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -95,7 +96,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   fahrt: f.fahrt && { ...f.fahrt },
   ritt: f.ritt && kopieRitt(f.ritt),
   sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } },
-  wurf: f.wurf, klebt: f.klebt && { ...f.klebt }, glatt: f.glatt, drang: f.drang,
+  wurf: f.wurf, klebt: f.klebt && { ...f.klebt }, glatt: f.glatt, drang: f.drang, haelt: f.haelt && { ...f.haelt },
 });
 
 /** Lässt eine Figur dort fallen, wo sie ist, etwa aus der Hand entwischt. Ändert sie unmittelbar. */
@@ -141,8 +142,13 @@ export const gerappelt = ({ aufrappeln: a }: Pick<Lauffigur, 'aufrappeln'>): num
 
 // ---------------------------------------------------------------- Ein Schritt
 
-/** `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. `dinge`: worin man sich verstecken kann; ohne sie läuft sie überall hindurch. `bad`: Wasserstand und Boote (badlage in wanne.ts). */
-export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[], dinge: readonly DingStand[] = [], bad: Badlage = RUHIGES_BAD): Schritt {
+/** Was offen steht: Welt und Sicht haben beides. */
+export interface Offenes { durchgaenge: Offen; flieger: Pick<Fliegerstand, 'loch' | 'gummi'> }
+/**
+ * `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. `dinge`: worin man sich verstecken kann; ohne sie läuft sie überall hindurch. `bad`: Wasserstand und
+ * Boote (badlage in wanne.ts). `offenes`: wo sie hineinlaufen kann; ohne das kommt sie nur durch die Rohre, und ein Loch im Boden ist dann nur im Sprung offen.
+ */
+export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[], dinge: readonly DingStand[] = [], bad: Badlage = RUHIGES_BAD, offenes: Offenes | null = null): Schritt {
   const f = lauffigurVon(alt), vorfaelle: Vorfall[] = [];
   ueberDieSchwelle(f, eingabe, dt);
   // In Tropfstadt gelten eigene Körper, und verstecken muss man sich dort nicht.
@@ -153,19 +159,23 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   // Wer umgeworfen ist, kann nichts tun, bis er wieder steht.
   if (gedrueckt && f.liegt === 0) f.sprungWunsch = MENSCH.vorlauf;
 
-  const lenkung = f.liegt > 0 ? { x: 0, z: 0 } : gelesen(eingabe), nass = !f.ritt && nahWanne(f);
+  const will = f.liegt > 0 ? { x: 0, z: 0 } : gelesen(eingabe), nass = !f.ritt && nahWanne(f);
+  if (f.haelt && !f.gang && !haeltNoch(f.haelt, will)) f.haelt = null;
+  // Eben durchs Kippfenster geklettert und den Stick noch gedrückt: Dahinter geht es tief hinunter, da soll er sich erst neu entscheiden.
+  const lenkung = f.haelt && aufDemSims(f) ? { x: 0, z: 0 } : will;
   if (nass) { fest = bad.boote.length > 0 ? [...fest, ...bad.boote] : fest; treibeMit(f, bad, dt); }
   if (f.fahrt) {
     fahren(f, f.fahrt, lenkung, flitzerKoerper(fest, dinge, f), dt, vorfaelle);
     f.sprungWunsch = 0;
   } else if (f.ritt) {
+    if (offenes) rittHinaus(f, f.ritt, lenkung, offenes);
     reite(f, f.ritt, lenkung, f.sprungWunsch > 0, fest, dinge, dt, vorfaelle);
     f.sprungWunsch = 0;
     f.amBoden = f.ritt.lage === 'boden';
   } else if (f.klebt && haengtAnWand(f)) klebe(f, f.klebt, dt, fest, vorfaelle);
   else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
-  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || insFarbrohr(f, lenkung, dt, vorfaelle)) hindurch(f, false, dt, vorfaelle);
+  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || insFarbrohr(f, lenkung, dt, vorfaelle) || (offenes && insOffene(f, lenkung, alt.drang, dt, offenes.durchgaenge, vorfaelle))) hindurch(f, false, dt, vorfaelle);
   else if (untenDrin(f.y) && !imStadt(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.schwimmt) schwimmen(f, lenkung, eingabe.zieht === true, fest, bad, dt, vorfaelle);
@@ -184,6 +194,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   if (!f.blatt && !f.fahrt && !f.ritt && !f.gang && !f.hochzug && !f.klettert && !f.schlupf && !f.luftweg) { f.blatt = faengtBlatt(f, alt.y); if (f.blatt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'blatt', was: 'landet', nr: f.blatt.nr, folge: 0, genau: false }); } }
   if (nass && !f.fahrt && !f.blatt) insWasser(f, bad, vorfaelle);
   if (!f.schlupf && !f.fahrt && !f.ritt) drinPruefen(f, dinge);
+  if (alt.gang && !f.gang) { const h = { nr: alt.gang.nr, winkel: Math.atan2(lenkung.x, lenkung.z) }; f.haelt = haeltNoch(h, lenkung) ? h : null; }
 
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
@@ -477,6 +488,17 @@ function insFarbrohr(f: Lauffigur, lenkung: Punkt, dt: number, vorfaelle: Vorfal
   if (!rueck && drang + dt < FARBEIMER.drang) { f.drang = drang + dt; return false; }
   beginneGang(f, nr, rueck);
   vorfaelle.push({ art: 'gang', nr, rueck });
+  return true;
+}
+
+/** Alles andere, was offen steht (einstieg.ts). `drang`: So lange lief er schon bis zum letzten Takt dagegen. */
+function insOffene(f: Lauffigur, lenkung: Punkt, drang: number, dt: number, offen: Offen, vorfaelle: Vorfall[]): boolean {
+  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.schwimmt || f.blatt) return false;
+  const vor = einstiegVoraus(f, lenkung, offen);
+  if (!vor || f.haelt?.nr === vor.nr) return false;
+  if (drang + dt < vor.drang - EPS) { f.drang = drang + dt; return false; }
+  beginneGang(f, vor.nr, vor.rueck);
+  vorfaelle.push({ art: 'gang', nr: vor.nr, rueck: vor.rueck });
   return true;
 }
 

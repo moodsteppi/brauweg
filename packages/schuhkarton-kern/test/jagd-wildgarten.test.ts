@@ -21,7 +21,7 @@ import {
 } from '../src/jagd/wildgarten.js';
 import { zufallAus } from '../src/zufall.js';
 import { mit } from './jagd-bots-hilfe.js';
-import { E, HAUS, ausgang, fehlerhaft, gemeldet, greife, handUeber, knackeBis, raeumeAus, ruesteAus, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
+import { E, HAUS, ausgang, fehlerhaft, gemeldet, greife, handUeber, knackeBis, laufHinein, raeumeAus, ruesteAus, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
 import { bis, spieler } from './jagd-spiele-hilfe.js';
 import { bewaffne } from './jagd-waffen-hilfe.js';
 
@@ -129,10 +129,10 @@ describe('Das Kippfenster', () => {
   it('hindurch geht es in beide Richtungen, ohne Alarm, und außen in zwei Sätzen hinunter, ohne liegen zu bleiben', () => {
     const r = runde(1), f = r.welt.menschen[0]!;
     versetze(f, FENSTERSPALT.a);
-    r.handeln(f.sitz, { art: 'tun' });
+    assert.ok(laufHinein(r, f, FENSTERSPALT.nr));
     takte(r, Math.ceil(gangDauer(FENSTERSPALT) * TAKT) + 1);
     assert.ok(raumBei(f.x, f.z) === 'wildgarten' && f.y === SPALIER.oben && f.amBoden && f.draussenSeit === null);
-    r.handeln(f.sitz, { art: 'tun' });
+    assert.ok(laufHinein(r, f, FENSTERSPALT.nr));
     takte(r, Math.ceil(gangDauer(FENSTERSPALT) * TAKT) + 1);
     assert.equal(raumBei(f.x, f.z), 'badezimmer');
     let hoch = 0;

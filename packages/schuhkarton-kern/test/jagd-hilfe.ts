@@ -3,6 +3,7 @@ import { BADLOECHER } from '../src/jagd/badezimmer.js';
 import { BECKEN, imBecken } from '../src/jagd/badmoebel.js';
 import { UMRISS, VERBINDUNG } from '../src/jagd/grund.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
+import { einstiegRichtung } from '../src/jagd/einstieg.js';
 import { Runde } from '../src/jagd/runde.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { MENSCHEN, type MenschStaerke } from '../src/jagd/bots/werte.js';
@@ -17,7 +18,7 @@ import { zappellaengen } from '../src/jagd/tun.js';
 import { pegelBei, schwimmhoehe } from '../src/jagd/wanne.js';
 import { imWildgartenMit } from '../src/jagd/wildgarten.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
-import { ALIEN, DT, KNACKFELD, MENSCH, TRAGEN } from '../src/jagd/werte.js';
+import { ALIEN, DT, KNACKFELD, MENSCH, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { falscherZugMehr } from './jagd-knack-hilfe.js';
 
@@ -57,6 +58,17 @@ export function rundeMitAlien(menschen: Menschenzahl = 2, startwert = 7): Runde 
 /** Räumt alle Dinge aus dem Weg: für Tests, die freien Boden brauchen. */
 export const raeumeAus = (r: Runde): void => { for (const d of r.welt.dinge) d.lage = 'fliegt', d.seit = Infinity; };
 export const takte = (r: Runde, n: number): void => { for (let i = 0; i < n; i++) r.schritt(); };
+/** Hält mit dem Stick auf diesen Durchgang zu. false: Dort geht es nirgends hinein. */
+export function steuereHinein(r: Runde, f: Mensch, nr: number): boolean {
+  const hin = einstiegRichtung(f, nr);
+  return hin !== null && r.handeln(f.sitz, { art: 'laufen', ...hin, springen: false });
+}
+/** Läuft in diesen offenen Durchgang hinein und lässt den Stick dann los. false: Dort kommt er nicht hindurch. */
+export function laufHinein(r: Runde, f: Mensch, nr: number): boolean {
+  for (let i = 0; i < 2 * TAKT && f.gang?.nr !== nr && steuereHinein(r, f, nr); i++) r.schritt();
+  r.handeln(f.sitz, { art: 'laufen', x: 0, z: 0, springen: false });
+  return f.gang?.nr === nr;
+}
 /** Alles, was die Runde bisher gemeldet hat, soweit sie es sich noch merkt. */
 export const gemeldet = <A extends Ereignis['art']>(r: Runde, art: A): Extract<Ereignis, { art: A }>[] =>
   (r as unknown as { gemerkt: { ereignis: Ereignis }[] }).gemerkt.map((g) => g.ereignis).filter((e): e is Extract<Ereignis, { art: A }> => e.art === art);

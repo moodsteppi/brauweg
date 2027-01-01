@@ -8,7 +8,7 @@ import type { Mensch, Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, MENSCH, TAKT, TUNNELWERTE } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { E, fehlerhaft, gemeldet, greife, handUeber, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
+import { E, fehlerhaft, gemeldet, greife, handUeber, laufHinein, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const unten = (r: Runde, nr: number): Mensch => { const f = r.welt.menschen[0]!; versetze(f, DURCHGAENGE[nr]!.b); return f; };
@@ -65,7 +65,7 @@ test('hinunter, laufen und an einem anderen Loch wieder hinauf', () => {
   const r = runde(1), f = r.welt.menschen[0]!, n = TUNNELNETZE[0]!, [erstes, zweites] = [0, 1];
   versetze(f, DURCHGAENGE[erstes]!.a);
   const hinab = Math.ceil(gangDauer(DURCHGAENGE[erstes]!) * TAKT - 1e-6);
-  assert.ok(r.handeln(1, { art: 'tun' }));
+  assert.ok(laufHinein(r, f, erstes));
   takte(r, hinab);
   assert.ok(f.gang === null && untenDrin(f.y) && f.verdeckt);
   for (const ziel of [n.dazwischen[0]!, n.loecher[1]!]) for (let i = 0; i < 80 && weit(f, ziel) > 0.4; i++) { const l = weit(f, ziel); r.handeln(1, { art: 'laufen', x: (ziel.x - f.x) / l, z: (ziel.z - f.z) / l, springen: false }); r.schritt(); }
@@ -79,6 +79,8 @@ test('hinunter, laufen und an einem anderen Loch wieder hinauf', () => {
 test('kein Griff reicht hinunter, und die Faust nur neben einem Loch (jagd-schlag.test.ts); auch unter dem Schuhkarton ist man sicher, und unten bleibt keine Spur', () => {
   for (const nr of [1, 6, 13]) {
     const r = rundeMitAlien(1), f = unten(r, nr);
+    // Zu, denn sonst liefe er unter einem Loch gegen die Erde und stünde oben.
+    for (const d of r.welt.durchgaenge) d.zustand = 'zu';
     r.welt.spuren.fill(null);
     handUeber(r, f);
     greife(r, f);

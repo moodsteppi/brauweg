@@ -10,7 +10,7 @@ import { dachweite, streicheAus, vorStreich } from '../src/jagd/tun.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DACH, DT, DURCHGANG, HORCHEN, KRACH, MENSCH, PANNE, SPIEL, STREICH, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { E, gemeldet, greife, handUeber, knackeBis, raeumeAus, repariere, runde, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
+import { E, gemeldet, greife, handUeber, knackeBis, laufHinein, raeumeAus, repariere, runde, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
 import { bis, eigen, rundeMit, spieler, stufe } from './jagd-spiele-hilfe.js';
 
 const LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!, RUTSCHE = DURCHGAENGE.find((d) => d.art === 'rutsche')!, SEIL = STREICHE[MOTOR]!;
@@ -33,8 +33,7 @@ test('das Loch hinter dem Schrank geht von beiden Seiten auf: zwei kurze Spiele,
     assert.deepEqual([f.zustand, inGarage(f)], ['steht', inGarage(dort)]);
     // Offen bleibt offen: Der Nächste geht einfach hindurch.
     versetze(g, hier);
-    assert.ok(r.handeln(g.sitz, { art: 'tun' }));
-    assert.equal(g.gang?.nr, LOCH.nr);
+    assert.ok(laufHinein(r, g, LOCH.nr));
   }
 });
 
@@ -43,7 +42,7 @@ test('die Rutsche geht nur hinunter: Vom Schrank ist man in einem Zug in der Gar
   raeumeAus(r);
   versetze(f, RUTSCHE.a);
   assert.equal(raumBei(f.x, f.z), 'kueche');
-  assert.ok(r.handeln(f.sitz, { art: 'tun' }));
+  assert.ok(laufHinein(r, f, RUTSCHE.nr));
   // Erst durch die Klappe, dann geht es abwärts.
   let gerutscht = 0;
   for (let i = 0; i <= Math.ceil(gangDauer(RUTSCHE) / DT); i++) { r.schritt(); if (f.gang) { assert.equal(f.gang.nr, RUTSCHE.nr); if (f.zustand === 'rutscht') gerutscht += DT; } }

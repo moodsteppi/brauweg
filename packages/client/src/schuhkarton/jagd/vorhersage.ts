@@ -155,7 +155,7 @@ export class Vorhersage {
       if (o.gesendet) { e = letzte = { ...e, springen: e.springen || sprung }; sprung = false; }
       if (zug) { e = { ...e, zieht: true }; zug = false; }
       this.vorher = stand;
-      stand = menschSchritt(stand, e, DT, this.fest(s), s.dinge, this.bad(s, stand, i + 1)).figur;
+      stand = menschSchritt(stand, e, DT, this.fest(s), s.dinge, this.bad(s, stand, i + 1), s).figur;
     }
     this.jetzt = stand;
     if (war) this.gleicheAus(war);
@@ -214,7 +214,7 @@ export class Vorhersage {
     this.offen.push({ folge: this.folge, eingabe: e, gesendet });
     if (this.offen.length > HOECHSTENS_OFFEN) this.offen.shift();
     this.vorher = this.jetzt;
-    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!), this.sicht!.dinge, this.bad(this.sicht!, this.jetzt!, this.offen.length));
+    const { figur, vorfaelle } = menschSchritt(this.jetzt!, e, DT, this.fest(this.sicht!), this.sicht!.dinge, this.bad(this.sicht!, this.jetzt!, this.offen.length), this.sicht);
     this.jetzt = figur;
     if (vorfall) for (const v of vorfaelle) vorfall(v, figur);
   }

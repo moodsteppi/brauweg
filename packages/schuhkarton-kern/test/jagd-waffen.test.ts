@@ -11,7 +11,7 @@ import { vorOffenem, waffePasst } from '../src/jagd/tun.js';
 import type { Alien, AusgangArt, Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, TAKT, WAFFE, WAFFENSPIELE, WEG } from '../src/jagd/werte.js';
-import { HAUS, IM_KARTON, ausgang, gemeldet, greife, handUeber, knackeBis, raeumeAus, ruesteAus, runde, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
+import { HAUS, IM_KARTON, ausgang, gemeldet, greife, handUeber, knackeBis, laufHinein, raeumeAus, ruesteAus, runde, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 import { mit } from './jagd-bots-hilfe.js';
 import { bis, spieler, stufe } from './jagd-spiele-hilfe.js';
 import { ZU, bewaffne, istZu, oeffne, type Zumachbar } from './jagd-waffen-hilfe.js';
@@ -216,8 +216,7 @@ describe('Zumachen', () => {
     takte(r, 3 * TAKT);
     assert.ok(!f!.gang && !drinnen(f!), 'ist draußen');
     assert.ok(!drinnen(g!) && g!.ort === 'haus', 'läuft weiter durch den Garten');
-    r.handeln(h!.sitz, { art: 'tun' });
-    takte(r, 5);
+    assert.ok(!laufHinein(r, h!, nr));
     assert.ok(!h!.gang && drinnen(h!), 'steht vor einem verschlossenen');
   });
 
