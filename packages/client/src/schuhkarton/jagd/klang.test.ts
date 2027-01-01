@@ -18,7 +18,7 @@ import { KLAENGE, KLANGNAMEN } from './klang/rezepte';
 import { LIED_S } from './klang/tanzlied';
 import { faerbung, lageZu, OHR_MITTE, reichFaktor } from './klang/richtung';
 import { VORFAELLE } from './klang/beispiele';
-import { GEISTERT, klaengeZu, type Rolle, type SpielArt } from './klang/zuordnung';
+import { GEISTERT, klaengeZu, KLEIN, type Rolle, type SpielArt } from './klang/zuordnung';
 import { AUFNAHMEN } from './klang/aufnahmen';
 import { ECHTE } from './klang/echt';
 
@@ -280,6 +280,16 @@ describe('Schritte des Alien', () => {
     klang.lage({ ...RUHIG, ohr });
     const n = ktx.quellen.length;
     klang.schritt({ x: 11, y: 0, z: 15 }, GEISTERT); expect(ktx.quellen.length - n).toBe(heult.length);
+  });
+
+  it('für das Alien klingen Menschen kleiner, also höher; sie selbst hören sich in Lebensgröße, und Dinge bleiben für alle gleich', () => {
+    const tempo = (rolle: Rolle, name: Parameters<Jagdklang['klinge']>[0]): number => {
+      const k = new Jagdklang(pult, { zufall: 1, rolle, spur: () => ({ puffer: {} as AudioBuffer, versatz: 0 }) });
+      k.lage({ ...RUHIG, ohr }); k.klinge(name, { x: 11, y: 0, z: 15 });
+      const t = ktx.quellen.at(-1)!.playbackRate.value; k.entsorgen(); ktx.currentTime += 5; return t;
+    };
+    for (const n of ['schritt_holz', 'sprung', 'zappeln', 'klettern'] as const) expect(tempo('alien', n) / tempo('mensch', n), n).toBeCloseTo(KLEIN, 5);
+    expect(tempo('alien', 'dielen')).toBeCloseTo(tempo('mensch', 'dielen'), 5);
   });
 
   it('kaputte oder stumme Schritte werfen nicht und machen keinen Ton', () => {

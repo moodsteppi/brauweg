@@ -38,7 +38,7 @@ import { bettZu, JagdMusik, Stufenwahl, type Musikstufe, type Wechsel } from './
 import { KLAENGE, type Klangname } from './klang/rezepte';
 import { AUSGLEICH_DB, baueWeg, hatRichtung, ladeOhrmuschel, lageZu, naeheFaktor, OHR_MITTE, reichFaktor, type Ohr, type Ort, type Richtungsweg } from './klang/richtung';
 import { Tanzklang, type Tanzlage } from './klang/tanzklang';
-import { ebenSabotiert, GEISTERT, klaengeZu, STIMME_ZU, type JagdEreignis, type Rolle, type SpielArt } from './klang/zuordnung';
+import { ebenSabotiert, GEISTERT, klaengeZu, KLEIN, STIMME_ZU, VON_MENSCHEN, type JagdEreignis, type Rolle, type SpielArt } from './klang/zuordnung';
 
 export type { Klangname } from './klang/rezepte';
 export type { Ohr, Ort } from './klang/richtung';
@@ -288,7 +288,8 @@ export class Jagdklang implements JagdKlang {
     const anlauf = name === 'griff_anlauf';
     // Beide Fassungen sind gleich laut und sitzen auf demselben Bild; welche klingt, hängt nur daran, ob die Tonspur schon da ist.
     const spur = this.spur(), echt = spur && echtesRezept(name);
-    const rezept = versetzt(echt ? echt(this.zufall, this.nimm) : klang.baue(this.zufall, Number.isFinite(dauer) ? dauer : undefined), hoehe);
+    const um = hoehe * (this.rolle === 'alien' && VON_MENSCHEN.has(name) ? KLEIN : 1);
+    const rezept = versetzt(echt ? echt(this.zufall, this.nimm) : klang.baue(this.zufall, Number.isFinite(dauer) ? dauer : undefined), um);
 
     let laut = staerke * dbFaktor((echt ? ECHT_DB : KLANG_DB)[name] ?? 0);
     if (laut === 0) return;
