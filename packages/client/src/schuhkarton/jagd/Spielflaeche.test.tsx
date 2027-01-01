@@ -19,7 +19,7 @@ import { Werkfeld } from './werkfeld/werkfeld';
 import { Zuschauerkamera } from './zuschauerkamera';
 
 let runde: Runde, ablauf: Spielablauf, getan: Aktion[], rolle: Rolle, kamera: { uebersicht: boolean }, zuschauer: Zuschauerkamera;
-const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, zuschauer, imBild: () => null, leute: () => [], werkfeld: jagd.werkfeld });
+const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0, blickgier: 0 }, kameraAlien, zuschauer, imBild: () => null, leute: () => [], werkfeld: jagd.werkfeld });
 const post = (): void => ablauf.empfange(JSON.parse(JSON.stringify(runde.sichtFuer(rolle === 'alien' ? 0 : 1))) as Sicht, runde.welt.zeit);
 /** Ein Takt der Runde, danach ein Blick der Oberfläche. */
 const weiter = (): void => act(() => { runde.schritt(); post(); vi.advanceTimersByTime(60); });

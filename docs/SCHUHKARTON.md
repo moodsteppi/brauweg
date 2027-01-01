@@ -363,6 +363,9 @@ Im Bad fängt er hinter der Heizung an, im Terrarienraum kommt er in der Westwan
 - **Die Luke** (`TUNNELLUKE`, x 29,2 bis 30,9) auf halbem Weg geht in den Heizraum. Auch in ihr ist man sicher.
 - **Er ist ganz eben**, in den Regeln wie im Bild: Beide Räume an seinen Enden liegen auf 0. Die Rampe, die er bis 31.12.2026 im Bild hatte, gehörte zur tieferen Garage. Seine Decke steht für die Kamera in
   `GANGDECKE` (`kameraarm.ts`).
+- **Die Kamera bleibt darin** (`jagd/gangkamera.ts`), genauso in der Luke und in jedem Heckengang. Nach hinten ist dort Platz, zur Seite nicht: Wer quer schaut, dem rückt sie näher (etwa 1,1 m), und was zur Seite
+  fehlt, holt sie sich längs des Gangs. So sieht man immer die Figur und nie hinter die Ziegel, auch im Sprung. Das Bild zeigt deshalb nicht ganz dorthin, wohin der Finger dreht; der Stick richtet sich nach dem Bild
+  (`blickgier`). `gangkamera.test.ts` dreht sich in jedem dieser Gänge einmal herum. Ein neuer enger Gang gehört in die Liste `ENGEN`.
 - **Es muss frei bleiben**, was vor den drei Öffnungen liegt (`FREIHALTEN` in `arena.ts`): Dort liegt weder Werkzeug noch ein Krachmacher. `jagd-verbindung.test.ts` läuft und drückt sich in beide Richtungen hindurch.
 - **Das Lasernetz** (`jagd/lasernetz.ts`, Zahlen: `NETZ` in `werte.ts`) hat die Spledermaus zwischen der Luke und dem anderen Ende gesponnen (x 31,35 bis 35,35): fünf Ebenen quer über den Gang, 0,8 m auseinander, davor,
   dazwischen und dahinter je ein Platz. Zu Fuß kommt man nur mit dem Knopf hindurch. Auf der Kreatur, für die Kreatur selbst und im Flitzer gilt es nicht; im Bild weichen die Fäden ihnen aus.
