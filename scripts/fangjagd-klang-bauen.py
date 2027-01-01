@@ -430,8 +430,11 @@ PARTITUR = {
         t(Q + 'rumpeln', 0, 0), *[t(I + f'impactWood_heavy_{nr(k)}', l, ab, tempo=0.72, eq=tief(1700)) for k, l, ab in ((0, -2, 0), (2, -4, 0.17), (4, -3, 0.31), (1, -7, 0.55))], t(O + 'thunder-1', -4, 0.02, von=0.48, lang=1.5, aus=1.0, eq=(('hs', 250, 0.7, 5), ('lp', 1500, 0.7, 0))),
         t(O + 'ground_slam-2', -5, 0), t(W + 'booms-and-bass/bass-rumble-short', -6, 0.05, aus=0.6), t(O + 'dishes-4', -22, 0.34, aus=0.4)]]),
     # ---------------------------------------------- Menschen
-    'sprung': ('leise', 0.4, None, [[
-        t(W + 'whooshes/whoosh-medium-soft', 0, 0, tempo=(1.45, 1.6, 1.3)[i], lang=0.5, an=0.01, aus=0.1), t(Q + f'wusch_sprung{i}', 1, 0.0, an=0.006), t(R + f'footstep0{(2, 5, 7)[i]}', -13, 0, eq=tief(2500)), t(R + f'cloth{(2, 4, 3)[i]}', -15, 0.0, von=0.03, lang=0.14, tempo=1.2)] for i in range(3)]),
+    # Erst der Tritt: beide Füße stoßen sich kurz nacheinander vom Boden ab, mit Bauch. Dann erst das Zischen. Ohne ihn hing der Sprung in der Luft.
+    'sprung': ('leise', 0.42, None, [[
+        t(R + f'footstep0{(2, 5, 7)[i]}', 0, 0, tempo=(1.06, 1.0, 1.12)[i], eq=hell(3)), t(R + f'footstep0{(7, 2, 5)[i]}', -4, 0.019, tempo=(1.16, 1.12, 1.2)[i], eq=hell(2)),
+        t(I + f'impactSoft_medium_{nr((1, 3, 4)[i])}', -3, 0, tempo=(1.2, 1.12, 1.28)[i]), t(Q + 'bums_kurz', -6, 0.002, tempo=(1.5, 1.4, 1.62)[i], lang=0.15, aus=0.08),
+        t(W + 'whooshes/whoosh-medium-soft', -5, 0.03, tempo=(1.45, 1.6, 1.3)[i], lang=0.5, an=0.02, aus=0.1), t(Q + f'wusch_sprung{i}', -4, 0.028, an=0.012), t(R + f'cloth{(2, 4, 3)[i]}', -14, 0.02, von=0.03, lang=0.14, tempo=1.2)] for i in range(3)]),
     'aufprall': ('mittel', 0.95, None, [[
         t(Q + 'bums_kurz', 0, tempo=(1, 0.92, 1.05)[i]), t(I + f'impactPunch_heavy_{nr((0, 2, 4)[i])}', -2, eq=hell(3)), t(I + f'impactSoft_heavy_{nr(i)}', -3), t(O + f'ground_slam-{(3, 4, 1)[i]}', -4, lang=0.6, aus=0.3), t(I + f'impactPlank_medium_{nr((0, 3, 4)[i])}', -9, 0.003, eq=hell(5)),
         t(R + f'cloth{(1, 3, 1)[i]}', -11, 0.06, lang=0.4, eq=hell(4)), t(Q + 'grollen', -13, 0.04, lang=0.8, aus=0.5), *reihe([I + f'footstep_concrete_{nr(k)}' for k in range(3)], (0.19, 0.3, 0.46), (-17, -19, -22), tempo=1.3)] for i in range(3)]),

@@ -252,8 +252,8 @@ export class Blickfeld implements Blick {
   /** Vom Garten sieht man drinnen nur etwas durch einen Ausgang oder eine offene Gartentür, oder wenn die Außenwand weg ist. */
   garten(): boolean { return !this.stadt && (this.hier === null || this.wandWeg || (this.torloch && this.blick.intersectsBox(TORLOCH)) || this.badfenster() || (this.hier !== 'garage' && this.hier !== 'wohnzimmer' && this.tunnelWeg !== 0) || AUSBLICKE.some(({ kasten: k, saeule }) => this.blick.intersectsBox(k) && this.ohneMauer(saeule))); }
   private badfenster(): boolean { return (this.hier === 'badezimmer' || this.hier === 'wohnzimmer') && this.blick.intersectsBox(BADFENSTER) && this.ohneMauer(BADFENSTERSAEULE); }
-  /** Den Wildgarten sieht, wer darin ist, darüber schwebt oder durch das Fenster im Bad schaut; durch die Ausgänge auf den anderen Seiten des Hauses nicht. */
-  wildgarten(): boolean { return !this.stadt && this.blick.intersectsBox(RAEUME.wildgarten.kasten) && (this.hier === null || this.wandWeg || this.badfenster()); }
+  /** Den Wildgarten sieht, wer darin ist, darüber schwebt oder durch das Fenster im Bad schaut; durch die Ausgänge auf den anderen Seiten des Hauses nicht. Im Spinnentunnel löst sich die Wand zu ihm hin auf. */
+  wildgarten(): boolean { return !this.stadt && this.blick.intersectsBox(RAEUME.wildgarten.kasten) && (this.hier === null || this.wandWeg || this.badfenster() || (this.hier === 'heizraum' && (this.tunnelWeg & WANDBIT.kerbe) !== 0)); }
 }
 
 /** Merkt sich, wohin zuletzt geschaut wurde: Neu sortiert wird erst, wenn sich das Bild spürbar bewegt hat. */

@@ -121,15 +121,15 @@ class Schiebetuer {
     const loch = { von: plan.loch.von - x - 0.03, bis: plan.loch.bis - x + 0.03, oben: BADLOCHHOEHE + 0.1 };
     const m = x + (loch.von + loch.bis) / 2, b = loch.bis - loch.von, fuss = loch.oben - 0.4 - UNTEN;
     const bogen: readonly P2[] = [[loch.von, 0], ...Array.from({ length: 9 }, (_, i): P2 => { const w = Math.PI - (i / 8) * Math.PI; return [(loch.von + loch.bis) / 2 + (Math.cos(w) * b) / 2, fuss + Math.sin(w) * 0.4]; }), [loch.bis, 0]];
+    const dick = BAD.z0 - INNEN.z1;
     for (const s of [-1, 1] as const) {
       const bone = k.gelenk(`${plan.name}-${s}`);
       this.fluegel.push({ bone, seite: s });
       k.an(bone, () => fluegel(k, plan, s, halb, bogen));
-      // Der Schlitz in der Laibung, in den er fährt.
-      k.an(wand, () => k.bei(lage(x + s * (halb - 0.004), UNTEN, MITTE, -s * R), () => k.blatt([[-0.3, 0], [0.3, 0], [0.3, HOCH], [-0.3, HOCH]], plan.tief)));
+      // Die Laibung, in die er fährt. So tief wie die Mauer: Davor und dahinter sähe man sonst neben dem Flügel durch sie hindurch ins Nachbarzimmer.
+      k.an(wand, () => k.bei(lage(x + s * (halb - 0.004), UNTEN, MITTE, -s * R), () => k.blatt([[-dick / 2, 0], [dick / 2, 0], [dick / 2, HOCH], [-dick / 2, HOCH]], plan.tief)));
     }
     // Der Gang durch die Schwelle: zwei Wangen, darunter Kacheln, und ein heller Schein, damit man ihn von beiden Seiten findet.
-    const dick = BAD.z0 - INNEN.z1;
     k.an(fest, () => { for (const [wo, z, dreh] of [[x + loch.von, BAD.z0, R], [x + loch.bis, INNEN.z1, -R]] as const) k.bei(lage(wo, 0, z, dreh), () => k.blatt([[0, 0], [dick, 0], [dick, SCHNITT], [0, SCHNITT]], rahmen)); });
     // Oben ist sie zu: Löst sich die Wand darüber vor der Kamera auf, schaute man sonst zwischen ihre beiden Bretter ins Hohle.
     k.an(fest, () => { for (const [x0, x1] of [[-halb, loch.von], [loch.bis, halb]] as const) if (x1 - x0 > 0.04) k.bei(amBoden(x + (x0 + x1) / 2, SCHNITT - 0.016, MITTE), () => k.blatt(kasten(x1 - x0, dick), plan.schwelle)); });
