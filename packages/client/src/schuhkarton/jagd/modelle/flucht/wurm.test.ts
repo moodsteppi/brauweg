@@ -54,10 +54,13 @@ describe('Der Film durch das Wurmloch', () => {
     for (const t of bilder(0, Z.auf)) expect(WURMFILM.bild(t).wurm!.alien).toBeNull();
     expect(WURMFILM.bild(Z.dauer - 0.01).wurm!.alien!.kommt).toBe(1);
   });
-  it('der Himmel rechnet mit den Funktionen des Planeten aus dem Glaskasten, aber ohne dessen Hauptprogramm', () => {
+  it('der Himmel rechnet mit den Funktionen des Planeten aus dem Glaskasten, und dessen Hauptprogramm heißt dort anders', () => {
     const { fragmentShader: f, uniforms } = himmelstoff();
     for (const name of ['vec3 weltall(', 'float kugel(', 'vec3 erde(', 'float rausch(']) expect(f).toContain(name);
-    expect(f.match(/void main\(\)/g)).toHaveLength(1);
+    // Zwei Hauptprogramme darf es nicht geben, und keine Bedingung bleibt offen: Beides merkt sonst erst die Grafikkarte, und dann ist der Himmel weg.
+    expect(f.split('#undef main')[1]!.match(/void main\(\)/g)).toHaveLength(1);
+    expect(f.indexOf('#define main')).toBeLessThan(f.indexOf('void main()'));
+    expect(f.match(/^\s*#if/gm)?.length ?? 0).toBe(f.match(/^\s*#endif/gm)?.length ?? 0);
     // Was das geliehene Stück an Werten erwartet, muss auch da sein.
     for (const [, name] of f.matchAll(/uniform \w+ (\w+)/g)) expect(Object.keys(uniforms), name).toContain(name);
   });

@@ -2,7 +2,7 @@
  * Die Schatter für den Film durch das Wurmloch (wurm.ts): der Strudel, der Tunnel aus Licht, der Himmel um die Kapsel herum und die Glut am Hitzeschild.
  *
  * Der Planet, auf den die Kapsel zuschießt, ist derselbe wie im Glaskasten: Himmel und Erde rechnen mit den Funktionen aus planet/shader.ts und mit denselben Bildern, also erkennt man die Kontinente wieder.
- * Von dort wird alles vor `void main()` genommen; was davon abhängt, prüft wurm.test.ts.
+ * Was davon abhängt, prüft wurm.test.ts.
  */
 import { BackSide, DoubleSide, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ShaderMaterial, TextureLoader, Vector3, type Texture } from 'three';
 
@@ -85,7 +85,10 @@ export const himmelstoff = (): ShaderMaterial => new ShaderMaterial({
     tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null }, uAuge: { value: new Vector3(0, 0, 12) }, uWolken: { value: 0 }, uVoran: { value: new Vector3(0, 0, -1) }, uTag: { value: 0 }, uDreht: { value: 0 },
   },
   fragmentShader: /* glsl */ `
-    ${PUNKTE.split('void main()')[0]}
+    // Das Hauptprogramm der Scheiben heißt hier anders und wird nicht gerufen. Abschneiden ginge nicht: Davor steht dort eine Bedingung, die dann offen bliebe.
+    #define main scheibe
+    ${PUNKTE}
+    #undef main
     uniform vec3 uAuge; uniform float uWolken; uniform vec3 uVoran; uniform float uTag; uniform float uDreht;
     void main() {
       vec3 d = normalize(vWelt - cameraPosition), c; float pixel = length(fwidth(d));
