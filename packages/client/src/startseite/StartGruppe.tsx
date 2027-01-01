@@ -604,7 +604,17 @@ export function StartGruppe({
   // Führt jemand im Web und wählt Poker, ist `gewaehlt` in der App nur ein Ersatz, den niemand gewählt hat.
   // Während einer Suche gilt das für alle: Eine im Web begonnene Pokersuche läuft weiter, wenn die Führung geht
   // oder jemand allein vom Web in die App wechselt.
-  const fehltHier = ((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel);
+  // Ebenso der Raid in der App: Seine Seite fehlt dort im Bündel, der Server nähme die Zusage aber an.
+  const raidFehlt = inApp && g?.ziel === 'raid' && !allein && !ichFuehre;
+  const gesperrtHier = raidFehlt || (((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel));
+  // Die Vorgabe des Servers für neue Gruppen (siehe „Eine neue Gruppe“ unten) hat niemand gewählt: Steht Golf hier
+  // nicht im Katalog, startet die Führung ihr Ersatzspiel, und das sehen auch die anderen.
+  const serverVorgabe = !!g && !g.arena && !g.ziel && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
+  // Was sonst nicht im Katalog steht („bald“, Türchen noch zu), fehlt nur nach Stand dieses Geräts. Die Liste kann
+  // veraltet sein (App über Mitternacht offen), darum sagt man trotzdem zu, und der Server entscheidet. Arenen und
+  // Spiele mit eigener Seite nehmen alle mit, auch wenn sie hier nicht im Katalog stehen.
+  const serverEntscheidet = !alterServer && !!g && !allein && !ichFuehre && !g.arena && !g.ziel && !serverVorgabe;
+  const fehltHier = gesperrtHier || (serverEntscheidet && spieleliste !== null && !katalog.some((m) => m.spiel === gewuenscht.spiel));
   const spielZeile = fehltHier ? t('sg.wahl.fehltHier') : gewaehlt.name;
   // Kistenregal (Robin, 07.12.2026 abgenommen): nur mit Umfang `kisten`, und
   // `?kisten=alt` zeigt die Startseite von vorher (siehe kisten/kisten.ts).
@@ -644,7 +654,6 @@ export function StartGruppe({
    */
   const uebertragenFuer = useRef<string | null>(null);
   const gruppenId = g?.id ?? null;
-  const serverVorgabe = !!g && !g.arena && !g.ziel && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
   useEffect(() => {
     if (!istEcht || !gruppenId || !ichFuehre || !serverVorgabe || uebertragenFuer.current === gruppenId) return;
     uebertragenFuer.current = gruppenId;
@@ -853,7 +862,8 @@ export function StartGruppe({
       .catch((e) => {
         // Ging nur die Antwort verloren, hat die Abfrage den neuen Stand vielleicht schon gebracht. „Bitte versuch es
         // noch einmal“ wäre dann falsch: Der nächste Tipp nähme die Zusage wieder zurück.
-        if (e instanceof ApiError || bereitJetzt.current !== an) melde(fehlerText(e, t('sg.meldung.verbindung')));
+        if (an && serverEntscheidet && e instanceof ApiError && e.messageKey === 'error.gameNotPlayable') melde(t('sg.meldung.fehltHier'));
+        else if (e instanceof ApiError || bereitJetzt.current !== an) melde(fehlerText(e, t('sg.meldung.verbindung')));
         echt.neu();
       })
       .finally(() => setBereitWartet(false));
@@ -864,8 +874,8 @@ export function StartGruppe({
     if (!allein && (ichBereit || !ichFuehre)) {
       // Für ein Spiel, das es hier nicht gibt, sagt niemand zu: Der Start setzte einen an einen Tisch, den man nicht sieht.
       // Zurücknehmen geht, hilft am alten Server aber nicht: Der startet auch ohne Zusagen. Darum steht der Ausweg immer da.
-      if (fehltHier) melde(t('sg.meldung.fehltHier'));
-      if (ichBereit || !fehltHier) setzeBereit(!ichBereit);
+      if (gesperrtHier) melde(t(raidFehlt ? 'sg.meldung.raidNichtInApp' : 'sg.meldung.fehltHier'));
+      if (ichBereit || !gesperrtHier) setzeBereit(!ichBereit);
       return;
     }
     if (passt.art === 'zuviel') {
