@@ -59,6 +59,8 @@ function rundeMit(art: SpielArt, ab: Ab): Runde {
     Object.assign(alien.hand, STATIONEN[art]);
     if (istWaffenspiel(art)) {
       const { nr } = DURCHGAENGE.find((d) => WAFFE_FUER[d.art] === art)!;
+      // Die Kaugummikanone liegt erst da, wenn im Rolltor das Loch ist und das Seil hängt.
+      if (art === 'kaugummi') Object.assign(r.welt.flieger, { seil: r.welt.zeit, loch: r.welt.zeit });
       r.welt.durchgaenge[nr]!.zustand = 'offen'; r.schritt();
       Object.assign(r.welt.waffen.find((w) => w.art === art)!, { lage: 'hand' }); alien.waffe = { art, seit: r.welt.zeit }; Object.assign(alien.hand, STATIONEN[art]);
       if (!r.handeln(0, { art: 'zumachen' })) continue;
