@@ -16,12 +16,13 @@
  */
 import { endwert, handy, klanglaenge, lautheit, RATE, wahreSpitze, zaehleQuellen } from '../../klang/messen';
 import { Pult, type Spur } from '../../klang/pult';
-import { gleichzeitig, laenge, wertBei, zufallAus } from '../../klang/schicht';
+import { gleichzeitig, laenge, zufallAus } from '../../klang/schicht';
 import { Jagdklang, klangJagd, type JagdKlangSicht, type JagdLage, type Ort } from '../klang';
 import { ECHT_DB, KLANG_DB, MUSIK_DB, SPITZE_HOECHSTENS, TANZLIED_DB, ZIEL, ZIEL_MUSIK, ZIEL_TANZLIED } from './aussteuerung';
 import { ECHTE, echtesRezept, greifer } from './echt';
 import { baueBaender, type Inkursionsbaender } from './inkursionsklang';
-import { BODENBLICK, FILMVERLAUF, INKURSIONSTOENE } from './inkursionstoene';
+import { INKURSIONSTOENE } from './inkursionstoene';
+import { FILMDAUER, filmU, RUECKDAUER } from '../modelle/planet/verlauf';
 import { MUSIKSTUFEN, TAKTE, TEMPO, type Musikstufe } from './musik';
 import { ANLAUF_S, KLAENGE, KLANGNAMEN, type Klangname } from './rezepte';
 import { OHR_MITTE } from './richtung';
@@ -155,19 +156,15 @@ export async function messeInkursion(): Promise<{ name: string; lautheit: number
     return { name, lautheit: lautheit(x), handy: lautheit(x.map(handy)), spitze: wahreSpitze(x), lang: vor.duration };
   }));
 }
-const verlauf = (s: number): number => wertBei(FILMVERLAUF, s);
-/** So lang ist die Mischung: der Film, das Zurückdrehen, der Ausklang. */
-export const MISCHUNG = { film: FILMVERLAUF.at(-1)![0], zurueck: 4, aus: 4.5 } as const;
+/** Die Mischung: der Film, ein Augenblick Leere, das Zurückdrehen, der Ausklang. */
+export const MISCHUNG = { film: FILMDAUER, leere: 0.8, zurueck: RUECKDAUER, aus: 1.3 } as const;
 /** Der ganze Film und danach das Zurückdrehen, mit 60 Rufen je Sekunde, so wie das Spiel ihn hört. `ort`: für jemanden im Haus statt im Film. */
 export async function nimmInkursion(ort?: Ort): Promise<Aufnahme> {
-  const baender = await baueBaender(), { film, zurueck, aus } = MISCHUNG, taten: Tat[] = [], vor = VORLAUF;
-  for (let s = 0; s < film + zurueck; s += 1 / 60) {
-    const her = s > film, u = her ? Math.max(0, 1 - (s - film) / zurueck) : verlauf(s), unten = s >= BODENBLICK.von && s < BODENBLICK.bis && !ort ? (s - BODENBLICK.von) / (BODENBLICK.bis - BODENBLICK.von) : null;
-    taten.push({ um: vor + s, tu: (k) => k.inkursion(u, her ? -1 : 1, ort, unten) });
-  }
-  taten.push({ um: vor + film + zurueck + 0.02, tu: (k) => k.inkursion(0, -1, ort) }, { um: vor + film + zurueck + 0.05, tu: (k) => k.inkursion(null, 0, ort) });
-  const a = await nimmAuf(vor + film + zurueck + aus, taten, 1, false, 'mensch', null, null, baender);
-  return { ...a, kanaele: a.kanaele.map((x) => x.slice(Math.round(vor * RATE))) };
+  const baender = await baueBaender(), { film, leere, zurueck, aus } = MISCHUNG, taten: Tat[] = [], her = film + leere, heil = her + zurueck;
+  for (let s = 0; s < heil; s += 1 / 60) taten.push({ um: VORLAUF + s, tu: (k) => (s < film ? k.inkursion(filmU(s), 1, ort) : s < her ? k.inkursion(1, 0, ort) : k.inkursion(Math.max(0, 1 - (s - her) / zurueck), -1, ort)) });
+  taten.push({ um: VORLAUF + heil + 0.005, tu: (k) => k.inkursion(0, -1, ort) }, { um: VORLAUF + heil + 0.05, tu: (k) => k.inkursion(null, 0, ort) });
+  const a = await nimmAuf(VORLAUF + heil + aus + 2, taten, 1, false, 'mensch', null, null, baender);
+  return { ...a, kanaele: a.kanaele.map((x) => x.slice(Math.round(VORLAUF * RATE))) };
 }
 
 /** Rechnet aus der Messung die neue Tafel. Zweimal anwenden, wenn der Begrenzer beim ersten Mal noch griff. */
@@ -305,7 +302,7 @@ export async function messeWeggehen(rolle: Rolle): Promise<{ wechsel: Aufnahme['
 // ---------------------------------------------------------------- Anhören
 
 /** Ein Schieber für `u`: Schieben dreht die Zeit, loslassen hält sie an, der Knopf lässt den Film laufen. */
-export async function inkursionsregler(dauer = 10): Promise<void> {
+export async function inkursionsregler(dauer = FILMDAUER): Promise<void> {
   const ktx = new AudioContext(), pult = new Pult(ktx, 'mensch', Math.random), b = await baueBaender(), klang = klangJagd(pult, { baender: () => b });
   pult.regelnSofort(0.5, 0);
   const s = document.createElement('input'), los = document.createElement('button'); let u = 0, ziel = 0, laeuft = false, vorher = performance.now();
