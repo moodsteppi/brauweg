@@ -268,7 +268,7 @@ describe('Schattenfleck unter der Figur', () => {
     const [[, tief, , gross]] = flecken({}) as [[number, number, number, number]], [[, , , klein]] = flecken({ ...luft, y: 0.8 }) as [[number, number, number, number]];
     expect(tief).toBe(0);
     expect(klein).toBeLessThan(gross);
-  });
+  }, 120_000); // Baut dreimal alle Modelle: in der CI sonst 17 bis 19 Sekunden, auf einem langsamen Rechner 32 (31.12.2026).
   it('fehlt in einem Durchgang: Unter den Dielen und im Loch liegt kein Licht', () => {
     expect(flecken({ zustand: 'kriecht', gang: { nr: 2 } })).toEqual([]);
   });
