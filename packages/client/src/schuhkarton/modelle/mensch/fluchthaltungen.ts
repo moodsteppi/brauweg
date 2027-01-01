@@ -2,7 +2,7 @@
 import { GANGARTEN } from './gang';
 import { atem, laufen, type Lauf, type Zustandsart } from './grundhaltung';
 import { fuesse, fuss, haende, hand, lege, type Pose } from './pose';
-import { stufe, welle } from './rechnen';
+import { klemme, stufe, welle } from './rechnen';
 
 /** Rittlings, die Hände vorn im Fell oder Gefieder, und es wirft sie auf und ab. */
 function reitet(p: Pose, l: Lauf): void {
@@ -116,7 +116,35 @@ function druecktSie(p: Pose, l: Lauf): void {
   lege(p, { auge: 1 - da, lid: 1, braue: 0.5, mundBreit: 1.2, mundBogen: 1, mundAuf: 0.12 });
 }
 
+/** Wo in der Rettungskapsel der rote Knopf ist, von seinen Füßen aus in Metern (KNOPF und SITZ in jagd/modelle/flucht/wurm.ts). */
+export const KNOPFGRIFF = { x: 0, y: 0.36, z: 0.35 } as const;
+/** Sitzt am Pult. `tempo`: 0 = die Faust ist oben, 1 = sie ist auf dem Knopf. */
+function hautDrauf(p: Pose, l: Lauf): void {
+  const u = klemme(l.tempo, 0, 1);
+  lege(p, { beckenY: 0.32, beckenZ: -0.12, kipp: -0.05 + 0.1 * u });
+  p.beuge += 0.05 + 0.24 * u;
+  p.kopfNick += 0.05 - 0.2 * u;
+  p.brustGier += 0.2 * (1 - u);
+  fuesse(p, { x: 1.05, y: 0.1, z: 0.9, kipp: -0.45, dreh: 0.12, knie: 0.25 });
+  hand(p, 'L', { x: 0.5, y: -0.5, z: 0.45, ell: 0.5, auf: 0.3 });
+  fasst(p, l, 'R', -0.3 * (1 - u), KNOPFGRIFF.y + 0.52 * (1 - u), KNOPFGRIFF.z - 0.2 * (1 - u), 0);
+  lege(p, { auge: 1.2, braue: 0.2 + 0.4 * u, zorn: 0.9, mundBreit: 1.2, mundBogen: 0.6, mundAuf: 0.1 + 0.5 * u });
+}
+/** In die Lehne gedrückt, die Hände an den Seiten, und der Mund steht offen. */
+function haeltSich(p: Pose, l: Lauf): void {
+  const r = Math.sin(l.zeit * 51), w = welle(l.t * 1.7);
+  lege(p, { beckenY: 0.32, beckenZ: -0.16, kipp: -0.14 });
+  p.beuge -= 0.08;
+  p.stauch -= 0.03 + r * 0.01;
+  p.kopfRoll += w * 0.08 + r * 0.02;
+  fuesse(p, { x: 1.3, y: 0.16, z: 0.95, kipp: -0.5, dreh: 0.2, knie: 0.35 });
+  haende(p, { x: 0.8, y: 0.12 + r * 0.015, z: 0.3, ell: 0.5, auf: 0.1 });
+  lege(p, { auge: 1.45, lid: -1, braue: 1, mundBreit: 1.15, mundBogen: 0.35 + 0.3 * w, mundAuf: 0.75 + r * 0.05 });
+}
+
 export const FLUCHTHALTUNGEN = {
+  haut_drauf: { haltung: hautDrauf, haerte: 18, haengt: true },
+  haelt_sich: { haltung: haeltSich, haerte: 18, haengt: true },
   haelt_ohren: { haltung: haeltOhren, haerte: 20, haengt: true },
   drueckt_sie: { haltung: druecktSie, haerte: 12, haengt: true },
   am_feuer: { haltung: amFeuer, haerte: 10, haengt: true },
