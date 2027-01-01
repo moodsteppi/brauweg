@@ -1,104 +1,44 @@
-/** Die Inkursion: der Hebel am kleinen Planeten, was er im Haus anrichtet, und das Spiel, mit dem das Alien die Zeit zurückdreht. */
+/** Der Tisch mit dem kleinen Planeten: Menschen kommen über die Bücher hinauf und stehen dort auf dem Rand ums Glas. */
 import assert from 'node:assert/strict';
-import test from 'node:test';
-import { PLANET, STATIONEN, STREICHE, festmacher, istFrei } from '../src/jagd/arena.js';
-import { inkursionU } from '../src/jagd/inkursion.js';
-import { leseAktion } from '../src/jagd/protokoll.js';
-import type { Runde } from '../src/jagd/runde.js';
-import { neueAufgabe, spielFertig, spielSchritt, spielZug } from '../src/jagd/spiele/index.js';
-import { streicheAus } from '../src/jagd/tun.js';
-import type { PlanetAufgabe } from '../src/jagd/typen.js';
-import { versetze } from '../src/jagd/welt.js';
-import { DT, SPIEL, STOERT, STREICH, VON_ALLEIN } from '../src/jagd/werte.js';
-import { raeumeAus, repariere, rundeMitAlien, takte } from './jagd-hilfe.js';
-import { bis, spieler, stufe } from './jagd-spiele-hilfe.js';
+import { test } from 'node:test';
 
-const Z = SPIEL.planet, warte = (r: Runde, sekunden: number): void => takte(r, Math.round(sekunden / DT));
-const neu = (): PlanetAufgabe => neueAufgabe('planet', () => 0.5, 0) as PlanetAufgabe;
-const um = (winkel: number): number => Math.atan2(Math.sin(winkel), Math.cos(winkel));
+import { FEST, flaecheUnter, HOCHPLATTEN, MOEBEL } from '../src/jagd/arena.js';
+import { netz } from '../src/jagd/bots/gemeinsam.js';
+import { PLANETARIUM, PLANETENSTUFE } from '../src/jagd/terrarienraum.js';
+import { KANTE, MENSCH } from '../src/jagd/werte.js';
 
-/** Dreht `sekunden` lang mit `tempo` Umdrehungen je Sekunde, 20 Züge je Sekunde; negativ ist gegen den Uhrzeigersinn. */
-function drehe(a: PlanetAufgabe, ab: number, sekunden: number, tempo: number): number {
-  let t = ab;
-  for (let i = 0; i <= Math.round(sekunden * 20); i++) {
-    t = ab + i / 20;
-    spielSchritt(a, t);
-    spielZug(a, { spiel: 'planet', winkel: um(2 * Math.PI * tempo * (t - ab)) }, t);
-  }
-  return t;
-}
+const P = PLANETARIUM, S = PLANETENSTUFE;
 
-test('Nur gegen den Uhrzeigersinn läuft die Zeit zurück; losgelassen oder falsch herum läuft sie wieder vor', () => {
-  const a = neu();
-  let t = drehe(a, 0.1, 2, -0.6);
-  assert.ok(Math.abs(a.weit - 1.2) < 0.1, `${a.weit}`);
-  const vorher = a.weit;
-  spielSchritt(a, t + 2);
-  assert.ok(a.weit < vorher - 0.3 && a.weit > 0, `losgelassen: ${vorher} → ${a.weit}`);
-  const b = neu();
-  t = drehe(b, 0.1, 2, -0.6);
-  const davor = b.weit;
-  drehe(b, t + 0.05, 2, 0.6);
-  assert.ok(b.weit < davor, `falsch herum: ${davor} → ${b.weit}`);
-  spielSchritt(b, t + 60);
-  assert.equal(b.weit, 0);
+test('vom Boden auf die Bücher und von dort auf den Tisch, jeder Schritt in Reichweite der Hände', () => {
+  assert.ok(S.hoehe <= KANTE.hoehe && P.boden - S.hoehe <= KANTE.hoehe, 'jede Kante für sich ist zu schaffen');
+  assert.ok(P.boden > KANTE.hoehe, 'ohne die Bücher ginge es nicht');
+  // Die Stufe schließt an die Tischkante an: Dazwischen fällt niemand durch.
+  assert.ok(Math.abs(S.z + S.t / 2 - (P.z - P.tisch)) < 1e-9);
 });
 
-test('Bei ruhigem Tempo in 4 bis 7 Sekunden geschafft, und wer rast, ist trotzdem nicht unter 2 Sekunden fertig', () => {
-  for (const [tempo, von, bisZu] of [[0.75, 3.5, 4.5], [0.5, 5.5, 6.5]] as const) {
-    const a = neu();
-    let t = 0;
-    for (let i = 0; i < 400 && !spielFertig(a); i++) {
-      t = 0.05 * (i + 1);
-      spielZug(a, { spiel: 'planet', winkel: um(-2 * Math.PI * tempo * t) }, t);
-    }
-    assert.ok(spielFertig(a) && t >= von && t <= bisZu, `${tempo}: ${t} s, ${a.weit}`);
-  }
-  const c = neu();
-  let t = 0;
-  while (!spielFertig(c) && t < 12) { t += 0.05; spielZug(c, { spiel: 'planet', winkel: um(-2 * Math.PI * 4 * t) }, t); }
-  assert.ok(spielFertig(c) && t >= 2, `${t}`);
+test('auch Bots finden hinauf zum Planeten und wieder herunter', () => {
+  const { knoten } = netz();
+  const erreicht = (ab: number): Set<number> => {
+    const da = new Set([ab]), reihe = [ab];
+    for (let n = 0; n < reihe.length; n++) for (const e of knoten[reihe[n]!]!.kanten) if (!da.has(e.nach)) { da.add(e.nach); reihe.push(e.nach); }
+    return da;
+  };
+  const unten = knoten.findIndex((k) => k.y === 0 && Math.abs(k.x - P.x) < 1 && Math.abs(k.z - (P.z - 6)) < 1);
+  // Am Hebel selbst: ein Wegpunkt auf dem Rand, keinen Meter davon entfernt.
+  const amHebel = knoten.findIndex((k) => Math.abs(k.y - P.boden) < 0.05 && Math.hypot(k.x - P.hebel.x, k.z - P.hebel.z) < 0.9);
+  assert.ok(unten >= 0 && amHebel >= 0);
+  assert.ok(erreicht(unten).has(amHebel) && erreicht(amHebel).has(unten));
 });
 
-test('Der Hebel steht auf dem Planetentisch, und vor dem Tisch hat die Hand Platz', () => {
-  const ort = STREICHE[PLANET]!, fest = festmacher()(rundeMitAlien(1).welt);
-  assert.equal(ort.spiel, 'planet');
-  assert.ok(istFrei(ort.x, ort.y, ort.z, fest), 'am Hebel steckt man in etwas');
-  assert.ok(STATIONEN.planet.z < ort.z);
-  assert.ok(!VON_ALLEIN.includes('planet'), 'von allein geht der Planet nie kaputt');
-  assert.equal(STOERT.planet, 'langsam');
-  assert.deepEqual(leseAktion({ art: 'spiel', nr: 1, zug: { spiel: 'planet', winkel: 1 } }), { art: 'spiel', nr: 1, zug: { spiel: 'planet', winkel: 1 } });
-  assert.equal(leseAktion({ art: 'spiel', nr: 1, zug: { spiel: 'planet', winkel: 9 } }), null);
+test('um das Glas bleibt ein Rand, auf dem eine Figur steht', () => {
+  assert.ok(P.tisch - P.glas >= 2 * MENSCH.radius, 'breit genug');
+  const rand = (P.tisch + P.glas) / 2;
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) assert.equal(flaecheUnter(P.x + dx! * rand, P.z + dz! * rand, P.boden + 0.1, FEST)?.y, P.boden, `${dx} ${dz}`);
 });
 
-test('Hebel ziehen: u läuft vorwärts bis 1, beim Zurückdrehen rückwärts, danach 0; zweimal je Runde', () => {
-  const r = rundeMitAlien(2);
-  raeumeAus(r);
-  r.welt.alien.hand = { x: 12, y: 3, z: 12 };
-  r.welt.alien.handZiel = { x: 12, z: 12 };
-  const f = r.welt.menschen[0]!, sicht = () => r.sichtFuer(1);
-  const ziehe = (): boolean => { versetze(f, STREICHE[PLANET]!); warte(r, 0.2); return r.handeln(f.sitz, { art: 'tun' }); };
-  assert.equal(inkursionU(sicht()), 0);
-  bis(r, () => streicheAus(sicht())[PLANET]!.bereit);
-  assert.ok(ziehe(), 'der Hebel geht nicht');
-  let vorher = 0;
-  for (let i = 0; i < (STREICH.ablauf[PLANET]!.ende + 0.5) / DT; i++) {
-    r.schritt();
-    const u = inkursionU(sicht()), ua = inkursionU(r.sichtFuer(0));
-    assert.ok(u >= vorher - 1e-9 && u <= 1, `${vorher} → ${u}`);
-    assert.ok(Math.abs(u - ua) < 1e-9, 'Mensch und Alien sehen Verschiedenes');
-    vorher = u;
-  }
-  assert.equal(vorher, 1);
-  assert.ok(r.welt.pannen.some((p) => p.spiel === 'planet'));
-  repariere(r, 'planet');
-  bis(r, () => stufe(r) === 'weg');
-  const spiele = spieler(r);
-  let kleinste = 1;
-  bis(r, () => !r.welt.pannen.some((p) => p.spiel === 'planet'), () => { spiele(); kleinste = Math.min(kleinste, inkursionU(sicht())); });
-  assert.ok(kleinste < 0.15, `ging nur bis ${kleinste} zurück`);
-  warte(r, 0.1);
-  assert.equal(inkursionU(sicht()), 0);
-  assert.equal(sicht().streiche.filter((s) => s.nr === PLANET).length, 0);
-  assert.ok(r.welt.alien.pflicht === null || r.welt.alien.pflicht.fertigUm !== null);
+test('am Glas findet niemand Halt, und der Kasten bleibt niedriger als die Decke des Raums', () => {
+  const glas = MOEBEL.find((m) => m.art === 'planetenglas')!;
+  assert.ok(glas.spitz && !glas.griffig);
+  assert.equal(glas.y, P.hoehe);
+  assert.equal(HOCHPLATTEN.filter((p) => p.art === 'planettisch').length, 1);
 });

@@ -67,6 +67,7 @@ import { Stadtklang } from './klang/stadtklang';
 import { eimerton } from './modelle/eimerfarben';
 import { SCHNITT } from './modelle/formen';
 import { glasklaenge, GLASPLATZ } from './modelle/glaslage';
+import { hebelStand, inkursionU } from '@brauweg/schuhkarton-kern/jagd/inkursion';
 import { AUTO, lichtAus, marken, MOTOR, zeiten } from './modelle/sabotage/ablauf';
 import { TUERBLICK } from './modelle/sabotage/badablauf';
 import type { Sabotagelage } from './modelle/sabotage/maschinen';
@@ -829,6 +830,9 @@ export class Szene {
       return { nr, bereit, t: s && zeit >= s.seit ? zeit - s.seit : null };
     });
     haus.sabotagen(lagen, new Set(b.bis.alien.pannen.map((p) => p.spiel)), dt);
+    // Der kleine Planet: eine Zahl, fertig gerechnet im Kern. Zwischen zwei Nachrichten läuft sie weich weiter.
+    const planet = { ...b.bis, zeit, planet: { zurueck: mische(b.von.planet.zurueck, b.bis.planet.zurueck, b.t) } };
+    haus.inkursion(inkursionU(planet), hebelStand(planet), zeit);
     if (b.frisch) this.sabotageWar.clear();
     for (const { nr, t } of lagen) {
       const vorher = this.sabotageWar.get(nr);

@@ -21,3 +21,10 @@ export function inkursionU({ zeit, streiche, alien, planet }: Pick<Sicht, 'zeit'
   const voll = s ? STOSS + (1 - STOSS) * anteil(zeit - s.seit, trifft, ende) : 1;
   return voll * (1 - planet.zurueck);
 }
+
+/** So weit ist der Hebel am Sockel umgelegt, 0 bis 1: Er geht mit der Hand hinunter und kommt mit der Zeit zurück. */
+export function hebelStand({ zeit, streiche, alien, planet }: Pick<Sicht, 'zeit' | 'streiche' | 'alien' | 'planet'>): number {
+  const s = streiche.find((e) => e.nr === PLANET), kaputt = alien.pannen.some((p) => p.spiel === 'planet');
+  if (s && s.stufe === 'setztAn') return anteil(zeit - s.seit, STREICH.hin + 0.35, STREICH.ablauf[PLANET]!.los);
+  return kaputt ? 1 - planet.zurueck : s ? 1 : 0;
+}

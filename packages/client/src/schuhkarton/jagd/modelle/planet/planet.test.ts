@@ -67,14 +67,15 @@ describe('Der kleine Planet', () => {
     expect(ruhig.netz.material.uniforms.uZeit!.value).toBeLessThan(f.netz.material.uniforms.uZeit!.value / 3);
     f.entsorgen(); ruhig.entsorgen();
   });
-  it.each(['hoch', 'niedrig'] as const)('was bei Güte %s feststeht, steht über dem Fuß, auf dem Tisch oder in der Stufe, und was höher als die Bücher ist, verschwindet für das Alien', (guete) => {
+  it.each(['hoch', 'niedrig'] as const)('was bei Güte %s feststeht, steht über dem Fuß, auf dem Tisch oder in der Stufe, und für das Alien bleibt über der Platte nur der dünne Rahmen', (guete) => {
     const alle = ecken(tisch(guete));
     const daneben = alle.filter(({ p: { x, y, z } }) => y > 0.06
       && !(Math.max(Math.abs(x - P.x), Math.abs(z - P.z)) <= P.tisch + 0.03 && y > P.boden - P.platte - 0.03)
       && !(Math.hypot(x - P.x, z - P.z) <= P.fuss + 0.03)
       && !(Math.abs(x - S.x) <= S.b / 2 + 0.03 && Math.abs(z - S.z) <= S.t / 2 + 0.03 && y <= S.hoehe + 0.03));
     expect(daneben.slice(0, 4).map(({ p }) => p.toArray().map((v) => v.toFixed(2)).join(' '))).toEqual([]);
-    expect(alle.filter(({ gelenk, p }) => p.y > P.boden && gelenk !== 'oben')).toEqual([]);
+    // Alles Breite über den Büchern ist für das Alien weg; stehen bleiben nur Pfosten, Leisten und Eckkugeln am Rand des Glases.
+    expect(alle.filter(({ gelenk, p }) => p.y > P.boden - P.platte - 0.03 && gelenk !== 'oben' && Math.max(Math.abs(p.x - P.x), Math.abs(p.z - P.z)) < P.glas - 0.2 && p.y > P.boden)).toEqual([]);
   });
   it.each(['hoch', 'niedrig'] as const)('bei Güte %s liegt nichts in einer Ebene mit etwas anderem', (guete) => {
     const t = tisch(guete), l = leereListe();

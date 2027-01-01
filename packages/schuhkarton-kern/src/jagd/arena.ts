@@ -591,8 +591,8 @@ export const STREICHE: readonly (Punkt3 & { nr: number; spiel: Pannenart | null;
   { nr: MOTOR, spiel: 'motor', ...ortIn({ x: MOTOR_MASS.x, y: RAUMSCHIFF.boden, z: 56.75 }), winkel: winkelIn(-Math.PI) },
   // Auf dem Sims am Kopf der Wanne, vor den Griffen; und im Heizraum vor dem Ventil am Kessel.
   { nr: WASSERHAHN, spiel: 'wanne', x: 7.15, y: WANNE.rand, z: HAHN.z, winkel: Math.PI / 2 }, { nr: HEIZREGLER, spiel: 'heizung', x: KESSEL.rad.x - 0.5, y: 0, z: KESSEL.rad.z, winkel: Math.PI / 2 },
-  // Auf dem Rand vom Planetentisch, neben der Bücherstufe: der Hebel, an dem man die zweite Erde herbeiholt.
-  { nr: PLANET, spiel: 'planet', x: PLANETARIUM.x + 1.2, y: PLANETARIUM.boden, z: PLANETARIUM.z - 1.62, winkel: 0 },
+  // Auf dem Rand vom Planetentisch, vor dem Messinghebel am Sockel, an dem man die zweite Erde herbeiholt.
+  { nr: PLANET, spiel: 'planet', x: PLANETARIUM.hebel.x, y: PLANETARIUM.hebel.y, z: PLANETARIUM.hebel.z - 0.3, winkel: 0 },
 ];
 /** Diese machen nichts kaputt, sie sind nur laut: Dort hört es das Alien. */
 export const LAERMORT: Readonly<Record<number, Punkt>> = { [DOMINO]: DOMINOKNALL };
