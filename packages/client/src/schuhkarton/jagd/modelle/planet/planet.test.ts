@@ -72,12 +72,12 @@ describe('Der kleine Planet', () => {
     const f = new Planetenfenster(), heil = f.netz.material;
     f.aktualisieren(1, 1);
     expect([f.netz.visible, f.schein.visible]).toEqual([false, false]);
-    f.stelleInkursion(0.93, 3);
+    f.stelleInkursion(0.775, 3);
     expect(f.netz.material).not.toBe(heil);
     expect(f.netz.material.fragmentShader).toContain('uErde');
     // Beide Programme teilen sich die Werte, die Bilder werden also nicht zweimal gesetzt.
     expect(f.netz.material.uniforms).toBe(heil.uniforms);
-    expect(f.netz.material.uniforms.uU!.value).toBe(0.93);
+    expect(f.netz.material.uniforms.uU!.value).toBe(0.775);
     expect([f.netz.visible, f.schein.visible]).toEqual([true, true]);
     f.aktualisieren(1, 1);
     expect(f.netz.visible).toBe(true);
@@ -110,9 +110,9 @@ describe('Der kleine Planet', () => {
   });
   it('mit weniger Bewegung steht das Flackern', () => {
     const f = new Planetenfenster(true);
-    f.stelleInkursion(0.93, 2);
+    f.stelleInkursion(0.775, 2);
     const hell = f.schein.material.uniforms.uHell!.value as number;
-    f.stelleInkursion(0.93, 2.37);
+    f.stelleInkursion(0.775, 2.37);
     expect(f.schein.material.uniforms.uHell!.value).toBe(hell);
     expect(f.netz.material.uniforms.uFunk!.value).toBe(0);
     f.entsorgen();
