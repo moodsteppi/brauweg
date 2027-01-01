@@ -20,6 +20,11 @@ import type { Punkt3 } from './typen.js';
 export const BECKEN = { x0: 47, x1: 64, z0: 57.6, z1: 64, hoehe: 12, glas: 0.25 } as const;
 /** Bis hierher steht das Wasser. Höher kommt der Kopf nicht. */
 export const WASSERSPIEGEL = 11.4;
+/**
+ * Oben liegt ein begehbares Gitter in einem silbernen Rahmen; hinauf geht es am dicken Kabel (technik.ts). `hoehe` ist seine Oberseite, und durch die Luke springt man hinter den Quallen ins
+ * Wasser, gleich neben dem Filter. Das ist der Lohn fürs Klettern.
+ */
+export const DECKEL = { hoehe: 10.8, dicke: 0.2, luke: { x0: 60.2, x1: 61.8, z0: 62.4, z1: 63.8 } } as const;
 /** Durch diese Öffnungen in der Nordscheibe läuft man einfach hindurch, ohne Knopf: Eine Wasserhaut hält das Wasser. Innen bildet sich die Luftblase um den Kopf. */
 export const WASSERHAUT = {
   unten: { x0: 57, x1: 58.6, y0: 0, y1: 1.7 },
