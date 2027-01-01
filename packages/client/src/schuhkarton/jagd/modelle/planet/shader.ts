@@ -29,11 +29,18 @@ export const PUNKTE = /* glsl */ `
   varying vec3 vWelt; varying vec3 vMitte; varying vec3 vNormale;
 
   const float R = ${HALBMESSER.toFixed(1)};
+  /** Was erde() an dieser Stelle gefunden hat: Wolken und das Licht der Städte. */
+  float gWolke = 0.0; vec3 gStadt = vec3(0.0);
 #ifdef INKURSION
+  mat3 lage(int k);
   /** Wie dunkel die Städte gerade an dieser Stelle sind (inkursion-shader.ts). */
   float gDunkel = 0.0;
+  /** Richtung zur anderen Erde und wie stark die Gezeiten dorthin ziehen. */
+  vec3 gZug = vec3(0.0); float gGezeit = 0.0;
+  /** Vom Rahmen des Betrachters in die Welt. */
+  mat3 gWelt = mat3(1.0);
   /** 0: Licht wie bei der heilen Erde, 1: wie im dunklen All der Inkursion. Und wie viel Mondschein auf der Nachtseite noch liegt. */
-  float gStimmung = 1.0; float gNacht = 1.0;
+  float gStimmung = 0.0; float gNacht = 1.0;
 #endif
   const float PI = 3.14159265;
 
@@ -78,7 +85,55 @@ export const PUNKTE = /* glsl */ `
   }
   vec2 karte(vec3 q) { return vec2(atan(q.z, q.x) / (2.0 * PI) + 0.5, 0.5 + asin(clamp(q.y, -1.0, 1.0)) / PI); }
 
-  /** Die Oberfläche samt Wolken und Luft. q: der Ort auf der Kugel, sicht: zum Auge hin, sonne: alles in den Maßen des sich drehenden Planeten. */
+  /**
+   * Die Lufthülle als dünne Schicht, deren Dichte mit der Höhe fällt: streu kommt zum Auge dazu, durch bleibt vom Dahinter. Ein paar Schritte durch die Schale um die
+   * Kugel im Ursprung. bis: Dort trifft der Strahl den Boden. hin und zieht: Die Gezeiten ziehen die Hülle dorthin.
+   */
+  void lufthuelle(vec3 o, vec3 d, float r, vec3 sonne, float bis, vec3 hin, float zieht, out vec3 streu, out vec3 durch) {
+    streu = vec3(0.0); durch = vec3(1.0);
+    float hoch = r * 0.022, aussen = r + hoch * 7.0 * (1.0 + 1.6 * zieht);
+    float b = dot(o, d), h = b * b - dot(o, o) + aussen * aussen;
+    if (h <= 0.0) return;
+    float von = -b - sqrt(h), ende = min(-b + sqrt(h), bis);
+    // Streifend zählt nur die Mitte: Dort sind die Schritte am dichtesten.
+    float mitte = clamp(-b, von, ende);
+    const vec3 RAY = vec3(0.16, 0.38, 0.95);
+    vec3 beta = RAY * 0.2 / hoch; float mie = 0.035 / hoch;
+    float mu = dot(d, sonne);
+    float phaseR = 0.75 * (1.0 + mu * mu), phaseM = 0.12 / pow(1.33 - 1.14 * mu, 1.5);
+    float tiefe = 0.0;
+    for (int i = 0; i < LUFTSCHRITTE; i++) {
+      float a = float(i) / float(LUFTSCHRITTE), z = (float(i) + 1.0) / float(LUFTSCHRITTE);
+      float ta = a < 0.5 ? mix(von, mitte, 1.0 - pow(1.0 - a * 2.0, 2.0)) : mix(mitte, ende, pow(a * 2.0 - 1.0, 2.0));
+      float tz = z < 0.5 ? mix(von, mitte, 1.0 - pow(1.0 - z * 2.0, 2.0)) : mix(mitte, ende, pow(z * 2.0 - 1.0, 2.0));
+      float ds = tz - ta;
+      vec3 p = o + d * (ta + ds * 0.5);
+      float l = length(p);
+      vec3 n = p / l;
+      float weit = hoch * (1.0 + 2.2 * zieht * smoothstep(0.3, 1.0, dot(n, hin)));
+      float dicht = exp(-max(l - r, 0.0) / weit);
+      float zur = dot(n, sonne);
+      // Wie viel Sonne hier noch ankommt: Flach durch die Luft bleibt nur das Rote.
+      vec3 licht = exp(-RAY * 0.55 / max(zur + 0.16, 0.03)) * smoothstep(-0.17, 0.08, zur);
+      vec3 hier = dicht * ds * (beta * phaseR * licht + vec3(mie * phaseM) * licht * vec3(1.15, 0.85, 0.65));
+      // Nachts ein feines Leuchten hoch oben.
+      hier += vec3(0.008, 0.022, 0.03) * exp(-pow((l - r - hoch * 3.2) / (hoch * 0.7), 2.0)) * ds / r * 2.2 * (1.0 - smoothstep(-0.25, 0.1, zur));
+      streu += hier * exp(-tiefe * (beta + mie));
+      tiefe += dicht * ds;
+    }
+    durch = exp(-min(tiefe, 40.0 * hoch) * (beta * 0.45 + mie * 0.6));
+    streu *= 1.6;
+  }
+
+  /** Helles läuft weich in Weiß aus, statt hart abzuschneiden; bis 0,8 bleibt alles, wie es ist. */
+  vec3 tonwert(vec3 c) {
+    float m = max(c.r, max(c.g, c.b));
+    if (m <= 0.8) return c;
+    vec3 weich = c * (0.8 + 0.2 * (1.0 - exp(-(m - 0.8) / 0.2))) / m;
+    return mix(weich, vec3(1.0), smoothstep(1.3, 3.6, m));
+  }
+
+  /** Die Oberfläche samt Wolken. q: der Ort auf der Kugel, sicht: zum Auge hin, sonne: alles in den Maßen des sich drehenden Planeten. */
   vec3 erde(vec3 q, vec3 sicht, vec3 sonne, float fein) {
     vec2 uv = karte(q);
     float lod = max(0.0, log2(fein * 2048.0 / (2.0 * PI)));
@@ -96,13 +151,17 @@ export const PUNKTE = /* glsl */ `
     float tag = smoothstep(-0.14, 0.22, sonnig), daemmert = exp(-pow((sonnig - 0.03) / 0.17, 2.0));
 
     vec2 zug = uv + vec2(uZeit * 0.0011, 0.0);
+#ifdef INKURSION
+    // Die Gezeiten ziehen die Wolken zur anderen Erde hinüber.
+    if (gGezeit > 0.0) { vec3 zieh = lage(0) * gZug; zug = karte(normalize(q - zieh * gGezeit * 0.16 * smoothstep(0.0, 1.0, dot(q, zieh)))) + vec2(uZeit * 0.0011, 0.0); }
+#endif
     float wolke = textureLod(tWolken, zug, max(0.0, lod - 1.0)).r;
     vec2 zurSonne = vec2(dot(sonne, ost) / (2.0 * PI * breite), dot(sonne, nord) / PI) * 0.016;
     float schatten = textureLod(tWolken, zug + zurSonne, max(0.0, lod - 1.0) + 0.5).r;
 
     vec3 lichtfarbe = mix(vec3(1.06, 1.02, 0.97), vec3(1.15, 0.62, 0.34), daemmert);
 #ifdef INKURSION
-    lichtfarbe = mix(lichtfarbe, mix(vec3(1.05, 1.0, 1.28), vec3(1.0, 0.62, 0.7), daemmert) * 1.25, gStimmung);
+    lichtfarbe *= mix(1.0, 1.12, gStimmung);
 #endif
     // Aus der Nähe ein feines Korn aus Feldern, Wäldern und Dünung, sonst wäre die Karte dort nur weich.
 #ifndef SPARSAM
@@ -120,7 +179,7 @@ export const PUNKTE = /* glsl */ `
     vec3 c = grund * lichtfarbe * (max(dot(nl, sonne), 0.0) * tag * 1.12 * (1.0 - 0.55 * schatten) + 0.02);
     // Auf der Nachtseite liegt fahles Mondlicht: Küsten und Wolken bleiben zu ahnen.
     #ifdef INKURSION
-    c += (grund * 0.6 + vec3(0.012, 0.02, 0.045)) * vec3(0.32, 0.4, 0.85) * (1.0 - tag) * mix(0.34, 0.27 * gNacht, gStimmung);
+    c += (grund * 0.6 + vec3(0.012, 0.02, 0.045)) * vec3(0.32, 0.4, 0.85) * (1.0 - tag) * mix(0.34, gNacht, gStimmung);
 #else
     c += (grund * 0.6 + vec3(0.012, 0.02, 0.045)) * vec3(0.32, 0.46, 0.85) * (1.0 - tag) * 0.34;
 #endif
@@ -135,16 +194,12 @@ export const PUNKTE = /* glsl */ `
 #ifdef INKURSION
     stadt *= 1.0 - gDunkel;
 #endif
-    #ifdef INKURSION
-    // Im dunklen All der Inkursion leuchten die Städte wärmer und kräftiger.
-    c += vec3(1.0, 0.56, 0.18) * pow(stadt, 0.6) * nacht * (1.0 - 0.7 * wolke) * 2.6;
-#else
-    c += vec3(1.0, 0.72, 0.36) * pow(stadt, 0.8) * nacht * (1.0 - 0.85 * wolke) * 1.9;
-#endif
+        gStadt = vec3(1.0, 0.64, 0.26) * pow(stadt, 0.75) * nacht * (1.0 - 0.8 * wolke) * 2.1 * (1.0 - wolke * 0.94);
+    gWolke = wolke;
 
     vec3 weiss = vec3(0.97, 0.98, 1.0) * mix(vec3(1.0), vec3(1.15, 0.68, 0.45), daemmert) * (0.03 + tag * (0.3 + 0.66 * max(sonnig, 0.0))) + vec3(0.03, 0.045, 0.08) * (1.0 - tag);
     weiss *= 1.0 - 0.18 * max(schatten - wolke, 0.0);
-    c = mix(c, weiss, wolke * 0.94);
+    c = mix(c, weiss, wolke * 0.94) + gStadt;
 
     vec2 zelle = floor(zug * vec2(46.0, 23.0));
     float wann = floor(uZeit * 2.5 + wuerfel(vec3(zelle, 1.0)) * 7.0);
@@ -162,6 +217,10 @@ export const PUNKTE = /* glsl */ `
     if (kranz > 0.01) {
       float falten = 0.35 + 0.65 * rausch(vec3(lon * 14.0, uZeit * 0.5, lat * 6.0));
       c += mix(vec3(0.12, 0.95, 0.52), vec3(0.5, 0.3, 0.9), smoothstep(0.0, 0.1, abs(lat) - 1.18)) * kranz * falten * nacht * 0.75;
+#ifdef INKURSION
+      // Im dunklen All wären die grünen Bögen das Hellste an der Nachtseite.
+      c -= mix(vec3(0.12, 0.95, 0.52), vec3(0.5, 0.3, 0.9), smoothstep(0.0, 0.1, abs(lat) - 1.18)) * kranz * falten * nacht * 0.62 * gStimmung;
+#endif
     }
 
     // Fünf Schiffe mit Kielwasser, so klein, dass man sie erst aus der Nähe findet.
@@ -180,11 +239,6 @@ export const PUNKTE = /* glsl */ `
       c += vec3(1.0, 0.85, 0.5) * rumpf * nacht * 0.8;
     }
 
-    // Die Luft: am Rand blau, an der Dämmerungsgrenze rot.
-    float schraeg = 1.0 - max(dot(q, sicht), 0.0);
-    vec3 luft = mix(vec3(0.24, 0.52, 1.0), vec3(1.0, 0.42, 0.18), daemmert * 0.75);
-    c = mix(c, luft * (0.05 + 0.95 * tag + 0.25 * daemmert), pow(schraeg, 2.6) * 0.88);
-    c += vec3(0.02, 0.05, 0.12) * tag;
     return c;
   }
 
@@ -215,22 +269,19 @@ export const PUNKTE = /* glsl */ `
       float stein = 0.34 + 0.24 * rausch(n * 3.5) + 0.12 * rausch(n * 11.0) - 0.14 * smoothstep(0.62, 0.7, rausch(n * 6.0 + 4.0));
       c = vec3(1.0, 0.98, 0.95) * stein * (0.03 + 1.1 * max(dot(n, uSonne), 0.0));
     }
-    // Der Saum der Luft neben dem Planeten. Er liegt auch unter seinem Rand: Sonst bliebe zwischen beiden eine dunkle Linie.
-    if (b < 0.0) {
-      vec3 naechst = o - d * b;
-      float hoch = max(length(naechst) - R, 0.0), s = dot(normalize(naechst), uSonne);
-      vec3 saum = mix(vec3(1.0, 0.4, 0.15), vec3(0.28, 0.56, 1.0), smoothstep(-0.05, 0.38, s));
-      c += saum * smoothstep(-0.28, 0.12, s) * (exp(-hoch / 0.13) * 0.85 + exp(-hoch / 0.55) * 0.22);
-    }
     mat3 m = dreh();
     if (tp > 0.0) {
       vec3 n = (o + d * tp) / R;
       float flach = max(dot(n, -d), 0.12);
       if (uDa > 0.5) {
         vec3 hier = erde(m * n, m * -d, m * uSonne, pixel * tp / (R * flach));
-        c = mix(c, hier, smoothstep(0.0, pixel * tp * 1.5, R - length(o - d * b)));
+        c = mix(c, hier, smoothstep(-0.5, 0.5, (R - length(o - d * b)) / (pixel * tp)));
       } else c = vec3(0.02, 0.06, 0.16);
     }
+    // Die Lufthülle: blauer Saum auf der Tagseite, ein warmer Streifen an der Grenze, Dunst zum Rand.
+    vec3 streu, durch;
+    lufthuelle(o, d, R, uSonne, tp > 0.0 ? tp : 1e5, vec3(0.0), 0.0, streu, durch);
+    c = c * durch + streu;
 
     // Ein Satellit auf niedriger Bahn: zwei blaue Flügel, ein goldener Leib, ein rotes Blinklicht.
     float su = uZeit * 0.21;
@@ -275,6 +326,7 @@ export const PUNKTE = /* glsl */ `
     c += vec3(0.35, 0.55, 0.75) * (pow(flachGlas, 3.0) * 0.16 + smoothstep(0.9, 1.0, rand) * 0.09);
     float schraeg = feld.x * 0.8 + feld.y * 0.6;
     c += vec3(0.75, 0.85, 1.0) * (smoothstep(0.62, 0.66, schraeg) * (1.0 - smoothstep(0.7, 0.74, schraeg)) + 0.6 * smoothstep(0.8, 0.815, schraeg) * (1.0 - smoothstep(0.83, 0.845, schraeg))) * 0.05;
-    gl_FragColor = vec4(c, 1.0);
+    c = tonwert(c);
+    gl_FragColor = vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, 1.0);
   }
 #endif`;
