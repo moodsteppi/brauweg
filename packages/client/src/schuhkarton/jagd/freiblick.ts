@@ -25,7 +25,7 @@ import { Vector2, Vector3, Vector4, type Material, type Object3D, type Perspecti
 import { BETT, FEST, HANDHOCH, HOCHPLATTEN, imSchrank, INNEN, KARTON, klemme, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, RAUMSCHIFF, RUTSCHBAHN, RUTSCHE as SPULE, RUTSCHE_MASS as SPULE_MASS, SCHRANK, TUEREN, unterkante, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BETTARTEN, unterBett } from '@brauweg/schuhkarton-kern/jagd/bett';
-import { FELS, inHoehle } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { FELS, inHoehle, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { DECKMOEBEL } from '@brauweg/schuhkarton-kern/jagd/deckung';
 import { GARAGE_MASS, rechteckIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, inGarage, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -86,7 +86,7 @@ const irrwand = (m: Moebel): boolean => imSchrank(m) || BETTARTEN.has(m.art);
 const SPULENOBERTEIL = 2.7;
 /** Über der Höhle im Terrarium geht alles weg, was höher liegt als hier, aber nur für den, der darin ist, und nur, wenn die Kamera darüber oder vor dem Felsen steht (hochkant tut sie das bei den Aufgaben am Glas). Draußen wird jeder Brocken für sich durchscheinend. */
 // Der Schnitt liegt knapp unter dem Sturz über dem Eingang: Hochkant steht die Kamera so dicht davor, dass schon ein Streifen davon das halbe Bild füllte.
-const HOEHLENDACH = 'hoehlendach', HOEHLENSCHNITT = FELS.mund.hoch - 0.04, UNTERM_DACH = 1.95;
+const HOEHLENDACH = 'hoehlendach', HOEHLENSCHNITT = VERSATZ.y + FELS.mund.hoch - 0.04, UNTERM_DACH = VERSATZ.y + 1.95;
 const BROCKEN = FEST.filter((f) => f.id.startsWith('laser-') || f.id === 'kaefig');
 const RUTSCHE = 'rutsche', RUTSCHE_OBEN = 'rutsche-oben', SCHIFFSBODEN = 'raumschiff-boden', BAHN: readonly Punkt3[] = RUTSCHBAHN.map(insBild);
 /** Wer auf ihr sitzt, unter dem bleibt sie stehen, auch wenn er schon tiefer ist als ihr oberes Ende. */
@@ -182,7 +182,7 @@ function sammle(): Koerper[] {
     ...HOCHPLATTEN.map((p) => hier(p, um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y, unterkante(p))], unterkante(p) - 0.1, true))),
     // Brocken, die keine Möbel sind: Dicht davor steht die Kamera mitten darin und sähe nur, dass sie hohl sind.
     ...BROCKEN.map((f) => hier(f, um(f.id, ...imZimmer(f, 0.3), f.y + 0.6, [voll(f, f.y, unterkante(f))], unterkante(f) - 0.05, true))),
-    um(HOEHLENDACH, FELS.x0 - 0.3, FELS.x1 + 0.3, FELS.schacht.z1 - 0.4, FELS.z1 + 1.6, HOCH, [voll({ x: (FELS.x0 + FELS.x1) / 2, z: (FELS.schacht.z1 + FELS.z1) / 2, b: FELS.x1 - FELS.x0, t: FELS.z1 - FELS.schacht.z1 }, FELS.dach, FELS.decke)], HOEHLENSCHNITT),
+    um(HOEHLENDACH, FELS.x0 - 0.3, FELS.x1 + 0.3, FELS.schacht.z1 - 0.4, FELS.z1 + 1.6, HOCH, [voll({ x: (FELS.x0 + FELS.x1) / 2, z: (FELS.schacht.z1 + FELS.z1) / 2, b: FELS.x1 - FELS.x0, t: FELS.z1 - FELS.schacht.z1 }, VERSATZ.y + FELS.dach, VERSATZ.y + FELS.decke)], HOEHLENSCHNITT),
     // Unter dem Blech läuft man hindurch, und die Spule ist rund: Ein einziger Kasten um alles träfe auch, wer weit daneben steht.
     drunten(um(RUTSCHE, ...rutsche, 8.5, rutschteile.map((f) => voll(f.rund ? { ...f, b: f.b * 0.86, t: f.t * 0.86 } : f, f.y, unterkante(f))), 0.02, true)),
     drunten(um(RUTSCHE_OBEN, ...rutsche, 8.5, [voll({ ...mitte, b: 2 * fuss * 0.86, t: 2 * fuss * 0.86 }, 7.4, SPULENOBERTEIL)], SPULENOBERTEIL, true)),
@@ -475,9 +475,9 @@ void freieEcke() {
   float halb = abs(dot(a, oben)) + abs(dot(b, oben)) + abs(dot(c, oben));
   ort = vec2(dot(m, e1), dot(m, e2));
   vec2 weite = vec2(abs(dot(a, e1)) + abs(dot(b, e1)) + abs(dot(c, e1)), abs(dot(a, e2)) + abs(dot(b, e2)) + abs(dot(c, e2)));
-  // Worin die Kamera steckt, das ist ganz weg; Wände und Böden bleiben, dafür gibt es die Kästen oben.
+  // Worin die Kamera steckt, das ist ganz weg; Wände und Böden bleiben, dafür gibt es die Kästen oben. Ein einzelnes Blatt erst dicht davor: Im Gewölbe des Spinnentunnels ist sie jedem Ziegel nah.
   float daneben = max(max(abs(ort.x) - weite.x, abs(ort.y) - weite.y), abs(hoch) - halb);
-  if (aStueck.w > 0.5 || (max(weite.x, weite.y) < 1.2 && hoch + halb > uFreiOben.w)) vFreiStueck.w = max(vFreiStueck.w, 2.0 * (1.0 - smoothstep(0.02, 0.2, daneben)));
+  if (aStueck.w > 0.5 || (max(weite.x, weite.y) < 1.2 && hoch + halb > uFreiOben.w)) vFreiStueck.w = max(vFreiStueck.w, 2.0 * (1.0 - smoothstep(0.02, aStueck.w > 0.5 ? 0.2 : 0.08, daneben)));
   if (aStueck.w < 0.5) return;
   // Der Blick von der Kamera bis knapp vor die Figur, im Grundriss: Wie lange läuft er durch den Kasten um diesen Gegenstand?
   vec2 figur = vec2(dot(uFreiFigur.xyz, e1), dot(uFreiFigur.xyz, e2));
@@ -623,8 +623,10 @@ export class Freiblick {
       s.fragmentShader = mitFreiblick(s.fragmentShader, stueck);
       // Boden und Farbtropfen gehören nicht zum Alien: Sie werden nie durchscheinend und sparen sich die Rechnung.
       if (m.userData.bleibtFest) s.fragmentShader = s.fragmentShader.replace(DURCH_HAUT, '');
+      // Der Fisch, auf dem man reitet, ist immer im Weg und soll trotzdem ganz bleiben (modelle/aquarium/stoff.ts).
+      if (m.userData.reitfisch) s.fragmentShader = s.fragmentShader.replace('void freierBlick() {', 'void freierBlick() {\n  if (amReitfisch(vWasser)) return;');
       // Wasser ist selbst durchsichtig: Um einen Schwimmer herum fehlte es sonst.
-      if (m.name === 'badwasser' || m.name === 'flusswasser') s.fragmentShader = s.fragmentShader.replace('  if (uFreiFigur.w <= 0.0) return;\n', '  return;\n');
+      if (m.name === 'badwasser' || m.name === 'flusswasser' || m.name === 'aquariumwasser') s.fragmentShader = s.fragmentShader.replace('  if (uFreiFigur.w <= 0.0) return;\n', '  return;\n');
     };
     // Ohne eigenen Schlüssel nähme three das Programm desselben Stoffs aus einer Szene ohne Freiblick.
     m.customProgramCacheKey = () => `${schluessel.call(m)}|frei${m.userData.bleibtFest ? '|fest' : ''}`;

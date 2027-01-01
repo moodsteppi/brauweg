@@ -32,6 +32,8 @@ export const RUHE = {
   sterne: 0, schwindel: 0, flau: 0,
   /** Unter Strom (netzhaltungen.ts): Haare und Fell stehen ab, und sie leuchtet lila. */
   strom: 0,
+  /** Unter Wasser: Haare, Zipfel und Schwänze treiben nach oben und schwingen langsam nach, statt zu hängen. */
+  treibt: 0,
 };
 export type Pose = typeof RUHE;
 export type Feld = keyof Pose;

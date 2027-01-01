@@ -58,13 +58,13 @@ type Eigen = NonNullable<PflichtSicht['eigen']>;
 const SPIEL_TEIL = {
   kessel: Kessel, fliege: Fliege, suppe: Suppe, kabel: Kabel, socken: Socken, rohr: Rohr, muell: Muell, katze: Katze, teller: Teller, buecher: Buecher, lampe: Lampe, schalter: Schalter, fernseher: Fernseher, motor: Motor, wanne: Wanne, heizung: Heizung, planet: Planet,
   // Die dreizehn Ausgänge macht es mit einer Waffe zu; welche es ist, weiß das Werkfeld.
-  magnet: Waffe, frost: Waffe, nagler: Waffe, schweiss: Waffe, schaum: Waffe, netz: Waffe, pfropfen: Waffe, schwerkraft: Waffe, harpune: Waffe, kaugummi: Waffe, harz: Waffe, dornen: Waffe, biber: Waffe,
+  magnet: Waffe, frost: Waffe, nagler: Waffe, schweiss: Waffe, schaum: Waffe, netz: Waffe, pfropfen: Waffe, schwerkraft: Waffe, harpune: Waffe, kaugummi: Waffe, harz: Waffe, dornen: Waffe, biber: Waffe, algen: Waffe,
 } as unknown as Record<SpielArt, ComponentType<Spielteil<SpielSicht> & Offenteil<OffeneAufgabe>>>;
 
 /** Was groß dasteht, wenn ein Zug danebenging. Wo nichts schiefgehen kann, wird es nie gebraucht. */
 const RUF: Readonly<Record<SpielArt, Ruf>> = {
   kessel: 'daneben', fliege: 'verfehlt', suppe: 'schnell', kabel: 'passtNicht', socken: 'passtNicht', rohr: 'daneben', muell: 'falscheTonne', katze: 'daneben', teller: 'frueh', buecher: 'verfehlt', lampe: 'daneben', schalter: 'daneben', fernseher: 'daneben', motor: 'frueh', wanne: 'daneben', heizung: 'daneben', planet: 'daneben',
-  magnet: 'daneben', frost: 'daneben', nagler: 'daneben', schweiss: 'daneben', schaum: 'daneben', netz: 'daneben', pfropfen: 'daneben', schwerkraft: 'daneben', harpune: 'daneben', kaugummi: 'passtNicht', harz: 'daneben', dornen: 'daneben', biber: 'daneben',
+  magnet: 'daneben', frost: 'daneben', nagler: 'daneben', schweiss: 'daneben', schaum: 'daneben', netz: 'daneben', pfropfen: 'daneben', schwerkraft: 'daneben', harpune: 'daneben', kaugummi: 'passtNicht', harz: 'daneben', dornen: 'daneben', biber: 'daneben', algen: 'daneben',
 };
 /** Und wenn es ohne Zug geschah: Der Becher lief über, ein Teller fiel. */
 const VERPASST: Partial<Record<SpielArt, Ruf>> = { kessel: 'spaet', teller: 'spaet', kaugummi: 'spaet' };

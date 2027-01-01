@@ -22,6 +22,7 @@ import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { istSkin, verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import type { SitzVorgabe, SkinId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { TAKT, aliensFuer } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { abweisen } from './abweisen.js';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 const GRENZEN = {
@@ -168,14 +169,14 @@ export class SchuhkartonGateway {
   private readonly upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
     if (req.url?.split('?')[0] !== PFAD) return;
     if (!herkunftErlaubt(req.headers.origin, req, this.origins)) {
-      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      abweisen(socket, '403 Forbidden', 'Connection: close');
       return;
     }
     // Hinter dem Proxy zählten sonst alle Spieler als eine Adresse (wie raid.ts und http/app.ts).
     const kette = [req.headers['x-forwarded-for']].flat()[0];
     const ip = kette?.split(',')[0]?.trim() || req.socket.remoteAddress || '';
     if (this.wss.clients.size >= GRENZEN.leitungen || (this.jeIp.get(ip) ?? 0) >= GRENZEN.leitungenJeIp) {
-      socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
+      abweisen(socket, '429 Too Many Requests', 'Connection: close');
       return;
     }
     this.wss.handleUpgrade(req, socket, head, (ws) => this.verbinden(ws, ip));

@@ -18,13 +18,14 @@ import { beben, bogen, midiHz, perk, streue, zisch, type Bahn, type Rezept, type
 import { blaeser, blech, glas, kalimba, klack, kruemel, plumps, ruckeln, schlaege, schluesselbund, stapf, VORSPANN } from './bausteine';
 import { BILDKLAENGE, BILDNAMEN } from './bildklaenge';
 import { BADKLAENGE, BADNAMEN } from './badklaenge';
-import { INKURSIONSKLAENGE, INKURSIONSNAMEN } from './inkursionklaenge';
 import { FILMKLAENGE, FILMNAMEN } from './filmklaenge';
+import { FILTERKLAENGE, FILTERNAMEN } from './filterklaenge';
 import { FLIEGERKLAENGE, FLIEGERNAMEN } from './fliegerklaenge';
 import { GARTENKLAENGE, GARTENNAMEN } from './gartenklaenge';
 import { KRACHKLAENGE, KRACHNAMEN } from './krachklaenge';
 import { KREATURKLAENGE, KREATURNAMEN } from './kreaturklaenge';
 import { NETZKLAENGE, NETZNAMEN } from './netzklaenge';
+import { WASSERKLAENGE, WASSERNAMEN } from './wasserklaenge';
 import { SCHRITTE, SCHRITTNAMEN } from './schritte';
 import { WILDKLAENGE, WILDNAMEN } from './wildklaenge';
 
@@ -40,10 +41,10 @@ export const KLANGNAMEN = [
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'panne_heizung', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'panne_heizung', 'panne_planet', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
-  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN, ...GARTENNAMEN, ...WILDNAMEN, ...NETZNAMEN, ...INKURSIONSNAMEN,
+  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN, ...GARTENNAMEN, ...WILDNAMEN, ...NETZNAMEN, ...WASSERNAMEN, ...FILTERNAMEN,
 ] as const;
 export type Klangname = (typeof KLANGNAMEN)[number];
 
@@ -73,6 +74,8 @@ export interface Klang {
    * Grenze klickte das Schloss am anderen Ende so laut wie das eigene, und man hielte dessen Fehler für seinen.
    */
   reicht?: number;
+  /** Klingt auch für den, der unter Wasser ist, ungedämpft: weil es dort geschieht. */
+  klar?: true;
   /** Höhe über dem Ohr (m), falls der Ort keine nennt: Was von oben kommt, soll auch so klingen. */
   hoehe?: number;
   /** `dauer` liest nur der Anlauf. */
@@ -94,7 +97,7 @@ const FAELLT_ZU = 0.26;
 // ---------------------------------------------------------------- Klänge
 
 export const KLAENGE: Record<Klangname, Klang> = {
-  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...KREATURKLAENGE, ...FILMKLAENGE, ...BADKLAENGE, ...FLIEGERKLAENGE, ...GARTENKLAENGE, ...WILDKLAENGE, ...NETZKLAENGE, ...INKURSIONSKLAENGE,
+  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...KREATURKLAENGE, ...FILMKLAENGE, ...BADKLAENGE, ...FLIEGERKLAENGE, ...GARTENKLAENGE, ...WILDKLAENGE, ...NETZKLAENGE, ...WASSERKLAENGE, ...FILTERKLAENGE,
   // ------------------------------------------------------------ Durch das Haus
   dielen: {
     stufe: 'mittel', wichtig: 2, pause: 0.6,
@@ -924,6 +927,13 @@ export const KLAENGE: Record<Klangname, Klang> = {
       { quelle: 'rauschen', ab: 0, dauer: 1.7, laut: 0.8, huelle: [[0, 0], [0.03, 1], [0.5, 0.6], [1.7, 0]], filter: { art: 'bandpass', q: 0.7, bahn: [[0, 2600], [0.4, 3400], [1.7, 1900]] } },
       ...([[0.5, 190, 1], [0.95, 246, 0.8], [1.5, 168, 0.9]] as const).flatMap(([ab, hz, laut]) => { const h = streue(r, hz, 0.03); return [...plumps(h * 0.6, 0.18, laut, ab), { ...perk('sine', h * 2.72, h * 2.7, 0.4, laut * 0.6, ab) }]; }),
     ],
+  },
+  panne_planet: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Der Alarm zur Inkursion: zweimal reißt es, und darunter fällt ein Ton ins Tiefe. Die Inkursion selbst klingt aus inkursionsklang.ts.
+    baue: (r) => ([[0, 620, 1], [0.8, 470, 0.9]] as const).flatMap(([ab, hz, laut]) => { const h = streue(r, hz, 0.03); return [
+      zisch('bandpass', 3200, 700, 0.6, 0.5, laut * 0.7, ab), perk('triangle', h, h * 0.4, 0.6, laut, ab), perk('sine', h * 0.5, h * 0.2, 0.7, laut * 0.8, ab),
+    ]; }),
   },
   behoben: {
     stufe: 'mittel', wichtig: 4, pause: 0.5, mitte: true, imHaus: true,

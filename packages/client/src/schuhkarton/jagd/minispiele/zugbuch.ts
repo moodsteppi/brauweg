@@ -51,6 +51,7 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'harpune': return { stand: a.fest, anzahl: a.stellen.length };
     case 'harz': return { stand: a.drin, anzahl: a.reihe.length };
     case 'dornen': return { stand: dornenstand(a), anzahl: DORNENTEILE };
+    case 'algen': return { stand: a.zu.filter(Boolean).length, anzahl: a.zu.length };
     case 'biber': return { stand: a.fest, anzahl: a.reihen.length };
     case 'kaugummi': return { stand: a.voll.filter(Boolean).length, anzahl: a.voll.length };
   }

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { tiefe } from './ebene';
 import type { Kameralage } from './kamera';
-import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, PLANET, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { FARBENDE, FARBFILM, FILM, filmlage, GLASFILM, KREATURENDE, KREATURFILM, Sabotagefilm, STARTENDE, STARTFILM } from './sabotagefilm';
 
@@ -150,7 +150,7 @@ describe('Wann er läuft', () => {
   });
 });
 
-it('jede Sabotage im Kern hat ihren Film', () => { expect(STREICHE.map((s) => s.nr).sort()).toEqual([AUTO, DOMINO, LASER, FERNSEHER, MOTOR, WASSERHAHN, HEIZREGLER].sort()); });
+it('jede Sabotage im Kern hat ihren Film', () => { expect(STREICHE.map((s) => s.nr).sort()).toEqual([AUTO, DOMINO, LASER, FERNSEHER, MOTOR, WASSERHAHN, HEIZREGLER, PLANET].sort()); });
 
 describe('Der Film zum Fehlstart', () => {
   it('fängt genauso an wie der vom Motor und schaut danach dem Schiff nach, bis zum Tor und zurück', () => {

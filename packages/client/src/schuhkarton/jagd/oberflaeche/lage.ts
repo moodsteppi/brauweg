@@ -11,7 +11,7 @@ import { AUTOTOR, FAHRLINIE, STRECKE } from '@brauweg/schuhkarton-kern/jagd/auto
 import { GARTENTORE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { kartonweg, startlochOffen } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { imRohr, ROHRLOECHER, rohrDavor, rohrweg } from '@brauweg/schuhkarton-kern/jagd/rohre';
-import { alleSchluessel, freigeschaltet, istVersorgt, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { alleSchluessel, freigeschaltet, istVersorgt, vorDurchgang, vorKasten, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imStadt, stadtDavor, stadtDrin } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { kannTanzen } from '@brauweg/schuhkarton-kern/jagd/tanz';
 import { LOECHER, tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -22,6 +22,7 @@ import { skinVon } from '../../skin';
 import type { Zug } from '../vorhersage';
 import type { Bildkasten } from '../freihalten';
 import { SPRUNGHOEHE } from '../kamera';
+import { inDerHaut, unterWasser, wegAusDemWasser, wegInsWasser } from './beckenweg';
 import { fliegerzeichen } from './flieger';
 import { hinweisAlien, hinweisMensch, merke, STILLE, type Gehoert, type Hinweis, type Seit } from './hinweis';
 import { horchlage, type Horchlage } from './horchwarnung';
@@ -83,6 +84,8 @@ export interface Ziel {
   hoehe: number;
   /** Das Ziel liegt höher, als man von hier aus springt. */
   hinauf: boolean;
+  /** Und zwar im Aquarium: Dann schwimmt man dorthin und klettert nicht. */
+  schwimmt?: boolean;
 }
 /** Wo es hinausgeht, für den Pfeil dorthin (Auswege.tsx), und wo ein Werkzeug liegt; `nr` ist dann seine Ablage. */
 /** `easy` und `hard` gibt es nur im Schuhkarton: die Leiter, die dauert, aber immer klappt, und der Weg, zu dem man hinaufspringen muss. */
@@ -230,16 +233,22 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   if (f.gang !== null || f.zustand === 'zappelt' || inDerLuft(f) || reitetGerade(f)) return null;
   if (imKarton(f)) return kartonziel(sicht, f, gier);
   const unten = untenDrin(f.y), stadt = imStadt(f.y), alle = alleSchluessel(sicht.schluessel);
-  const ziel = (art: Ziel['art'], weg: Wegstueck | null, ab: number): Ziel | null => {
+  const ziel = (art: Ziel['art'], weg: (Wegstueck & { nass?: boolean }) | null, ab: number): Ziel | null => {
     if (!weg) return null;
     const ende: Punkt & Partial<Punkt3> = weg.weg.at(-1)!, zwischendurch: Partial<Punkt3> = weg.weg[0]!, hoehe = ende.y ?? 0, fehlt = hoehe - Math.max(0, f.y), hinauf = fehlt > KANTE.hoehe;
     // Wer genau unter dem Tisch steht, auf dem es liegt, ist noch nicht da.
-    if (weg.laenge < ab && !hinauf) return null;
-    return { art, unten: unten && !stadt, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: stadt ? stadtDrin.y : weg.weg.length === 1 ? hoehe : zwischendurch.y ?? 0, hinauf };
+    // Im Wasser schwebt man leicht knapp darunter: Dort zählt, ob der Knopf angeht.
+    if (weg.nass && weg.weg.length === 1 ? KAESTEN[vorKasten(f) ?? -1] === ende || DURCHGAENGE[vorDurchgang(f)?.nr ?? -1]?.a === ende : weg.laenge < ab && !hinauf) return null;
+    return { art, unten: unten && !stadt, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: stadt ? stadtDrin.y : weg.weg.length === 1 ? hoehe : zwischendurch.y ?? 0, hinauf, ...(weg.nass && { schwimmt: true }) };
   };
   const faehrt = f.zustand === 'faehrt';
   if (!unten && !drinnen(f)) return ziel('tor', faehrt ? fahrweg(f) : imGarten(f, TORE.map((t) => t.ort)), 0);
-  const zuOben = (orte: readonly Punkt[]): Wegstueck | null => (imRohr(f.y) ? ausDemRohr(f, orte) : stadt ? ausDerStadt(f, orte) : unten ? vonUnten(f, orte) : weiter(f, orte)), amGraben = unten && !stadt && !imRohr(f.y) && tunnelBei(f.x, f.z).tunnel.netz === GRABNETZ;
+  const nass = !unten && unterWasser(f), trocken = (orte: readonly Punkt[]): Wegstueck | null => (imRohr(f.y) ? ausDemRohr(f, orte) : stadt ? ausDerStadt(f, orte) : unten ? vonUnten(f, orte) : weiter(f, orte));
+  /** Was im großen Aquarium liegt und wer darin schwimmt, für den geht es durch eine Wasserhaut. */
+  const zuOben = (orte: readonly Punkt[]): (Wegstueck & { nass?: boolean }) | null => {
+    const dort = orte.filter(unterWasser), hier = orte.filter((o) => !unterWasser(o)), rein = dort.length ? wegInsWasser(f, dort, (_, z) => trocken(z)) : null, raus = !hier.length ? null : nass ? wegAusDemWasser(f, hier, weiter) : trocken(hier) ?? (inDerHaut(f) ? wegAusDemWasser(f, hier, weiter) : null);
+    return rein && (!raus || rein.laenge < raus.laenge) ? { ...rein, nass: true } : raus;
+  },  amGraben = unten && !stadt && !imRohr(f.y) && tunnelBei(f.x, f.z).tunnel.netz === GRABNETZ;
   /** Der gegrabene Ausgang liegt unten: Wer schon in seinem Netz ist, läuft hin, alle anderen erst zu einem Loch, das hineinführt. */
   const zurGrabung = (): Wegstueck | null => {
     if (amGraben) return { weg: [GRABUNG.a], laenge: untenZu(f) };

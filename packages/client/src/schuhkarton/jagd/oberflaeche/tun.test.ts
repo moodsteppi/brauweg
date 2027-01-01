@@ -31,8 +31,9 @@ const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
-  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach, eimer: r.welt.eimer.mal };
+  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach, eimer: r.welt.eimer.mal, fisch: f.taucht?.fisch ?? null };
   r.handeln(f.sitz, { art: 'tun' });
+  if ((f.taucht?.fisch ?? null) !== vorher.fisch) return 'reiten';
   if (drin() > vorher.drin) return 'ansetzen';
   if (f.gang && f.gang !== vorher.gang) return vorher.unten && !DURCHGAENGE[f.gang.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
   if (r.welt.eimer.mal !== vorher.eimer) return 'kippen';

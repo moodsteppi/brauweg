@@ -164,7 +164,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3, filter: 2.6,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
     flieger: 0, steigrohr: 4.6,
     // Vom Rohr in der Wand auf das Brett mit dem Farbeimer (eimerplatz.ts); hinunter rutscht man auch hier (`rutscht` in FARBEIMER).
@@ -444,6 +444,8 @@ export const TERRARIUMWERTE = {
 export const KREATUR = {
   /** Vom offenen Deckel über den Felsen bis vor die große Klappe. So lange hört sie niemand. */
   raus: 4.8,
+  /** Dann sitzt sie so lange davor auf dem Tisch. Das reicht, um aus der Höhle zu ihr zu laufen und aufzusteigen. */
+  wartet: 8,
   /** Schneller als ein Mensch, langsamer als die Hand. Kommt die ihr so nah (`erschrickt`), rennt sie `sprintet` lang; danach ist sie so lange außer Atem (`schnauft`). */
   trippelt: 5.2, rennt: 8.8, keucht: 3.6,
   erschrickt: 4.6, sprintet: 1.1, schnauft: 1.5,
@@ -869,8 +871,31 @@ export const STREICH = {
     // Am Ventil vom Kessel: Der Zeiger wandert ins Rote, es gluckert, dann fliegt das Überdruckventil auf, und es klopft in jedem Rohr.
     { los: 1.2, trifft: 2.6, ende: 4.4 },
     // Der Hebel am Planetentisch: Der Riss geht auf, Raketen fliegen hin und her, bei `trifft` stoßen die beiden zusammen.
-    { los: 1.4, trifft: 7.5, ende: 9 },
+    { los: 1.4, trifft: 8.7, ende: 11.8 },
   ] as readonly { los: number; trifft: number; ende: number }[],
+} as const;
+/** Schwimmen im großen Aquarium (tauchen.ts) und was darin lebt (beckenleben.ts). Alle Tempi in m/s. */
+export const TAUCHEN = {
+  /** Mitte der Figur über ihren Füßen: Von hier misst, was sie greift und was sie berührt. */
+  mitte: 0.55,
+  /** Waagerecht, hinauf mit gehaltenem Knopf, von selbst hinab, und zu Fuß auf Kies, Sims und Höhlenboden. */
+  tempo: 3, steigt: 2.7, sinkt: 0.8, geht: 2,
+  /** So träge ist das Wasser: So viel vom Unterschied zum gewollten Tempo bleibt nach einer Sekunde. */
+  traege: 0.02,
+  /** So lange (s) bildet sich die Luftblase um den Kopf. */
+  blase: 0.35,
+  /** Wer den Knopf kürzer als so lange (s) drückt, hat getippt: Am Fisch lässt er los. */
+  tippt: 0.22,
+  /** `reichweite`: von Mitte zu Mitte. `gleitet`: dieser Teil vom Tempo ohne Stick. `zurueck`: so schnell schwimmt er danach zu seiner Runde, in den Grenzen von `dauer`. */
+  fisch: { reichweite: 1.7, tempo: 6.6, steigt: 4.2, sinkt: 1.6, gleitet: 0.35, traege: 0.05, zurueck: 2.6, dauer: { von: 1.2, bis: 6 } },
+  /** Berührt, wer mit der Mitte näher ist. Danach zuckt er `zuckt` Sekunden und ist `ruhe` Sekunden sicher vor der nächsten. */
+  qualle: { radius: 0.75, zuckt: 1, ruhe: 0.8, /** So schnell stößt sie ihn weg. */ stoss: 2.5 },
+  /** Die Faust an der Scheibe (bis `scheibe` davor) oder im Wasser: Wer näher als `umkreis` ist, treibt mit `nah` bis `fern` m/s davon und kann so lange nichts tun. */
+  welle: { umkreis: 9, nah: 7, fern: 2.5, hilflos: 0.9, scheibe: 1.6 },
+  /** So viel von ihrem Tempo bleibt der Hand des Alien im Wasser, waagerecht wie senkrecht. */
+  hand: 0.5,
+  /** Langsamer als so (m/s) hört die Schallwelle einen Schwimmer nicht. Treiben und Sinken ist lautlos. */
+  leise: 2.2,
 } as const;
 /** Schwimmen in der Badewanne (schwimmen.ts). Der Takt ist der vom Klettern. */
 export const SCHWIMMEN = {
@@ -950,7 +975,7 @@ export const WAFFE = {
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
   morsch: 2,
 } as const;
-export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber'];
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber', 'algen'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
 /** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
 const WAFFENSPIEL = {
@@ -989,6 +1014,11 @@ const WAFFENSPIEL = {
   dornen: { abstand: 0.3, anfang: 0.06, drueben: 0.92, weit: 0.27, nah: 0.08, glut: { orte: [0.3, 0.55, 0.79], r: 0.16, tief: { von: 0.18, bis: 0.24 } } },
   /** Reihe für Reihe von unten (`hoch`) treibt die Lücke `ausschlag` weit um die Mitte. Der Stamm fliegt `flug` Sekunden: Man zielt dorthin, wo sie dann ist. */
   biber: { abstand: 0.4, hoch: [0.78, 0.56, 0.34], ausschlag: 0.3, takt: { von: 2.6, bis: 3.4 }, flug: 0.45, trifft: 0.11 },
+  /**
+   * `schlitze`: dort sitzen sie nebeneinander. Darunter steigt je eine Blase von `unten` nach `oben` und `eiert` dabei; nur solange sie dazwischen ist (`gilt`, Anteil des Wegs), nimmt sie eine Spore mit. Die
+   * ist `flug` Sekunden unterwegs und wird dabei bis zu `drift` zur Seite getrieben, in `stromtakt` Sekunden einmal hin und her. `steigt`: So lange braucht sie mit der Blase höchstens hinauf.
+   */
+  algen: { abstand: 0.45, schlitze: [0.22, 0.5, 0.78], unten: 0.95, oben: 0.17, eiert: 0.035, takt: { von: 2.3, bis: 2.9 }, gilt: { von: 0.1, bis: 0.86 }, flug: 0.4, drift: 0.13, stromtakt: 4.6, steigt: 0.7, trifft: 0.105 },
 } as const;
 
 export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung', 'planet'];

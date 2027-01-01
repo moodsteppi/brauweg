@@ -293,11 +293,12 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     ...[0.55, 1.05, 1.6].map((ab): Marke => ({ um: MZ.trifft + ab, ort: motorluke, beben: 0.4 - ab * 0.12, staub: 0.3, teile: { zahl: 5, farben: RUSS, wucht: 0.3, gross: 0.12 } })),
   ]),
   ...BADMARKEN,
-  // Was man hört, hängt an der Zahl u (klang/inkursionklang.ts); hier nur der Hebel, das Licht vom Riss und das Beben beim Stoß.
+  // Was man hört, hängt an der Zahl u (klang/inkursionsklang.ts); hier nur der Hebel, das Licht vom Riss und das Beben: sachte bei der Berührung, richtig erst beim weißen Kern.
   [PLANET]: jeZeit([
     { um: STREICH.ablauf[PLANET]!.los - 0.35, ort: PLANETARIUM.hebel, klang: 'knopf_klackt', staerke: 0.9 },
     { um: STREICH.ablauf[PLANET]!.los + 0.1, ort: PLANETARIUM.hebel, blitz: 0.5, beben: 0.2 },
-    { um: STREICH.ablauf[PLANET]!.trifft - 0.25, ort: { x: PLANETARIUM.x, y: PLANETARIUM.boden + 1.5, z: PLANETARIUM.z }, beben: 0.9, blitz: 0.85, staub: 0.5 },
+    { um: STREICH.ablauf[PLANET]!.trifft, ort: { x: PLANETARIUM.x, y: PLANETARIUM.boden + 1.5, z: PLANETARIUM.z }, beben: 0.3 },
+    { um: STREICH.ablauf[PLANET]!.los + 8.9, ort: { x: PLANETARIUM.x, y: PLANETARIUM.boden + 1.5, z: PLANETARIUM.z }, beben: 0.9, blitz: 0.85, staub: 0.5 },
   ]),
 };
 /** Was zwischen zwei Bildern dran war. Springt die Zeit weiter als eine halbe Sekunde, kam jemand gerade erst dazu. */

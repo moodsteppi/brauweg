@@ -38,7 +38,7 @@ import { JE, type Teil } from '../werkfeld/modell';
 import type { Werkfeld } from '../werkfeld/werkfeld';
 import { QUERFELD, aufBuehne, feldFuer, type Feld, type Ort } from './Buehne';
 import { Minispiel } from './Minispiel';
-import { amRing, HOCH } from '../werkfeld/planet';
+import { amRing, HOCH, QUER } from '../werkfeld/planet';
 
 const STUFEN: readonly PflichtStufe[] = ['geht', 'weg', 'kommt'];
 type Eigen = NonNullable<PflichtSicht['eigen']>;
@@ -179,6 +179,15 @@ function guterZug(t: Tisch): void {
       runter(imTopf(w));
       for (let i = 0; i < 60 && t.punkte === vorher; i++) { t.takt(); w += 2 * Math.PI * 1.1 * DT; zieh(imTopf(w)); }
       hoch(imTopf(w));
+      return;
+    }
+    case 'planet': {
+      // Im Kreis gegen den Uhrzeigersinn, eine Umdrehung je Zug.
+      const vorher = t.punkte, auf = (g: number): Ort => amRing(hochkant ? HOCH : QUER, g);
+      let g = 0;
+      runter(auf(g));
+      for (let i = 0; i < 80 && t.punkte === vorher && !geschafft(); i++) { t.takt(); g -= 360 * 0.7 * DT; zieh(auf(g)); }
+      hoch(auf(g));
       return;
     }
     case 'rohr': tippe(rohr(t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!)); return;

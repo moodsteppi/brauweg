@@ -11,6 +11,7 @@ import { DACHPULT, DOMINO, LAERMORT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, K
 import { KIPPPLATZ } from './eimerplatz.js';
 import { anDerKanne } from './fensterplatz.js';
 import { lochFrei, wirkungAmFlieger, type Fliegerlage, type Fliegerwirkung } from './fliegerlage.js';
+import { imWasser, type Tauchend } from './beckenleben.js';
 import { hinterGlas } from './biosphaere.js';
 import { rittSteht } from './ritt.js';
 import { imRohr } from './rohre.js';
@@ -18,7 +19,7 @@ import { imStadt } from './stadt.js';
 import { taktlaengen } from './takt.js';
 import { untenDrin } from './tunnel.js';
 import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, Fliegerstand, FlitzerSicht, KastenZustand, KreaturSicht, Lauffigur, Panne, Pannenart, Punkt, Punkt3, Ritt, Schluessel, Sicht, StreichStufe, WaffenArt, WerkzeugArt } from './typen.js';
-import { DACH, DURCHGANG, FARBEIMER, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, RITT, STREICH, TERRARIUMWERTE, TRAGEN, TUNNELWERTE, WAFFE, WEG, WURF } from './werte.js';
+import { DACH, DURCHGANG, FARBEIMER, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, RITT, STREICH, TAUCHEN, TERRARIUMWERTE, TRAGEN, TUNNELWERTE, WAFFE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -27,7 +28,7 @@ const EPS = 1e-9;
 export const aliensIn = ({ alien, weitere }: Pick<Sicht, 'alien' | 'weitere'>): AlienSicht[] => [alien, ...weitere];
 
 /** `fahrt`, `ritt`: Wer im Flitzer oder auf der Kreatur sitzt, kommt an nichts heran, er steigt erst ab. `luftweg`: Wer zielt, hangelt oder fliegt, erst recht nicht. */
-export interface Stehend extends Punkt3 { amBoden: boolean; fahrt?: Lauffigur['fahrt']; luftweg?: Lauffigur['luftweg']; ritt?: Pick<Ritt, 'lage'> | null }
+export interface Stehend extends Punkt3 { amBoden: boolean; /** Im Aquarium kommt man auch im Schwimmen an alles heran. */ taucht?: Tauchend | null; fahrt?: Lauffigur['fahrt']; luftweg?: Lauffigur['luftweg']; ritt?: Pick<Ritt, 'lage'> | null }
 
 type Griff = NonNullable<AlienSicht['traegt']>;
 /**
@@ -45,15 +46,17 @@ export function zappeltakt(griff: Griff, um: number): { nr: number; im: number; 
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 /** Hat er die Hände nicht frei? */
-const sitzt = (f: Stehend): boolean => !!f.fahrt || !!f.ritt;
+const sitzt = (f: Stehend): boolean => !!f.fahrt || !!f.ritt || (f.taucht ? f.taucht.fisch !== null || Number(f.taucht.zuckt) > 0 : false);
+/** Hat er Halt, um sich an etwas zu schaffen zu machen? Im Wasser hält er sich daran fest. */
+const steht = (f: Stehend): boolean => f.amBoden || !!f.taucht;
 
 /** Vor welchem Kästchen steht die Figur? Egal, ob etwas darin ist. */
 export function vorKasten(f: Stehend): number | null {
-  if (!f.amBoden || sitzt(f) || untenDrin(f.y)) return null;
+  if (!steht(f) || sitzt(f) || untenDrin(f.y)) return null;
   let bester: number | null = null, wert: number = KASTEN.reichweite + EPS;
   for (const k of KAESTEN) {
     // Steht es oben auf dem Tisch, reicht niemand vom Boden aus hin.
-    if (f.y < k.y - MENSCH.stufe || f.y > k.y + KASTENMASS.h + EPS) continue;
+    if (f.y < k.y - MENSCH.stufe || f.y > k.y + KASTENMASS.h + (f.taucht ? TAUCHEN.mitte : 0) + EPS || !!f.taucht !== imWasser(k)) continue;
     const w = Math.hypot(Math.max(0, Math.abs(f.x - k.x) - KASTENMASS.b / 2), Math.max(0, Math.abs(f.z - k.z) - KASTENMASS.t / 2));
     if (w <= wert) { wert = w; bester = k.nr; }
   }
@@ -119,7 +122,7 @@ export function vorOffenem({ hand, durchgaenge, flieger }: { hand: Punkt; durchg
 export interface VorDurchgang { nr: number; /** Steht am Ende `b`: unten im Tunnel unter einem Loch oder außen am Schuhkarton. */ rueck: boolean }
 /** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. Wo man einfach hineinläuft, zählt hier nicht. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {
-  if (!f.amBoden || sitzt(f) || imRohr(f.y) || imStadt(f.y)) return null;
+  if (!steht(f) || sitzt(f) || imRohr(f.y) || imStadt(f.y)) return null;
   const unten = untenDrin(f.y);
   let bester: VorDurchgang | null = null, wert = Infinity;
   for (const d of DURCHGAENGE) for (const rueck of OHNE_KNOPF.has(d.art) ? [] : d.hinaus || d.art === 'rutsche' ? [false] : [false, true]) {
@@ -135,9 +138,9 @@ export function vorDurchgang(f: Stehend): VorDurchgang | null {
 export const vorFlitzer = (f: Stehend, fl: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null): boolean =>
   fl?.lage === 'steht' && f.amBoden && !sitzt(f) && weit(f, fl) <= FLITZER.reichweite + EPS && Math.abs(f.y - fl.y) <= FLITZER.hoch && freieSicht(f, fl);
 
-/** Kann er hier auf die Kreatur springen? Sie muss frei herumlaufen, und es darf noch niemand auf ihr sitzen. */
+/** Kann er hier auf die Kreatur springen? Sie muss frei herumlaufen oder auf dem Tisch warten, und es darf noch niemand auf ihr sitzen. */
 export const vorKreatur = (f: Stehend, c: Reittier | null): boolean =>
-  c?.lage === 'frei' && c.reiter === null && f.amBoden && !sitzt(f) && !f.luftweg && !untenDrin(f.y) && !imStadt(f.y) && !imKarton(f) && !hinterGlas(f) && weit(f, c) <= RITT.reichweite + EPS && Math.abs(f.y - c.y) <= RITT.hoch && freieSicht(f, c);
+  (c?.lage === 'frei' || c?.lage === 'wartet') && c.reiter === null && f.amBoden && !sitzt(f) && !f.luftweg && !untenDrin(f.y) && !imStadt(f.y) && !imKarton(f) && !hinterGlas(f) && weit(f, c) <= RITT.reichweite + EPS && Math.abs(f.y - c.y) <= RITT.hoch && freieSicht(f, c);
 type Reittier = Pick<KreaturSicht, 'x' | 'y' | 'z' | 'lage' | 'reiter'>;
 export type Reitwirkung = { art: 'reiten' } | { art: 'absitzen' };
 /** Was der große Knopf mit der Kreatur zu tun hat; null: nichts. Wer schon reitet, für den gibt es dann auch sonst nichts. */
@@ -168,6 +171,8 @@ export interface TunLage {
   flitzer: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null;
   /** Wo die Kreatur ist und ob schon jemand auf ihr sitzt. */
   kreatur: Reittier | null;
+  /** An welchem großen Fisch er sich gerade festhalten kann (vorFisch in beckenleben.ts). */
+  fisch: number | null;
   /** Seil und Papierflugzeug (lageVon in fliegerlage.ts). */
   flieger: Fliegerlage;
 }
@@ -218,6 +223,8 @@ export type TunWirkung =
   | { art: 'kippen' }
   | { art: 'giessen' }
   | { art: 'terrarium' }
+  /** An einem großen Fisch festhalten. */
+  | { art: 'fisch'; nr: number }
   | { art: 'einsteigen' }
   | { art: 'aussteigen' }
   | Reitwirkung
@@ -231,6 +238,8 @@ export function wirkungVonTun(lage: TunLage): TunWirkung | null {
   // Sie vor allem anderen: Alles andere läuft nicht weg.
   const ritt = wirkungBeimReiten(lage);
   if (ritt || figur.ritt) return ritt;
+  if (lage.fisch !== null) return { art: 'fisch', nr: lage.fisch };
+  if (figur.taucht && figur.taucht.fisch !== null) return null;
   return wirkungAmFlieger(figur, lage.flieger, lage.durchgaenge[FLIEGERWEG.nr]?.zustand) ?? wirkungAmOrt(lage) ?? (vorFlitzer(figur, flitzer) ? { art: 'einsteigen' } : null);
 }
 /** Alles, was seinen festen Platz hat, geht dem Flitzer vor: Der lässt sich wegfahren. */

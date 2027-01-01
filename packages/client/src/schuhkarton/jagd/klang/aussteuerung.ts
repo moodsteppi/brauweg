@@ -176,6 +176,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   spuelung: -11.3,
   panne_wanne: -11.4,
   panne_heizung: -11.9,
+  panne_planet: -11.9,
   haken_trifft: -7.9,
   haken_daneben: -6.6,
   seil_kracht: -8.9,
@@ -207,6 +208,18 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   netz_summt: -23.6,
   netz_saust: -9.6,
   netz_zischt: -9.3,
+  wasser_hinein: -14.6,
+  wasser_hinaus: -12.1,
+  wasser_blubbert: -14.4,
+  fisch_gepackt: -18.3,
+  fisch_los: -14.7,
+  qualle_schlaegt: -7.8,
+  druckwelle: -10.4,
+  kiesel_klemmt: -10.4,
+  algen_wachsen: -10.1,
+  algen_reissen: -8.4,
+  beutel_huepft: -18,
+  beutel_platzt: -13.1,
 };
 /** Dasselbe für die Fassungen aus echten Aufnahmen (echt.ts), gemessen mit geladener Tonspur. */
 export const ECHT_DB: Partial<Record<Klangname, number>> = {
@@ -284,6 +297,7 @@ export const ECHT_DB: Partial<Record<Klangname, number>> = {
   panne_motor: -9,
   panne_wanne: -9.2,
   panne_heizung: -8.9,
+  panne_planet: -8.9,
   kessel_pfeift: -24.1,
   motor_laeuft: -19.1,
   behoben: -17,
@@ -378,5 +392,6 @@ export const MUSIK_DB: Partial<Record<Musikstufe, number>> = {
   bett_motor: -12.9,
   bett_wanne: -9.6,
   bett_heizung: -6.6,
+  bett_planet: -12,
   bett_waffe: -12,
 };
