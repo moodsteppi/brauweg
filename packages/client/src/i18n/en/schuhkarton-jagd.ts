@@ -158,6 +158,7 @@ export default {
   'schuhkarton.jagd.hinweis.panne.fernseher': 'The TV is blaring. The alien can’t hear you.',
   'schuhkarton.jagd.hinweis.panne.motor': 'The engine is roaring. The alien can’t hear you.',
   'schuhkarton.jagd.hinweis.panne.wanne': 'The tub is overflowing. The alien is slow in the puddle.',
+  'schuhkarton.jagd.hinweis.panne.heizung': 'The heating is knocking. The alien can’t hear you.',
   'schuhkarton.jagd.hinweis.inHand': 'Press when the button turns green! That gets you free.',
   'schuhkarton.jagd.zuschauen.haus': 'Whole house',
   'schuhkarton.jagd.zuschauen.fliegen': 'Fly',

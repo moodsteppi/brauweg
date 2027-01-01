@@ -36,6 +36,8 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'fernseher': return { stand: a.an ? 0 : 1, anzahl: 1 };
     case 'motor': return { stand: a.raus.filter(Boolean).length, anzahl: a.raus.length };
     case 'wanne': return { stand: a.dran, anzahl: a.plan.length };
+    // Wie viele Rohre gerade stimmen; es können auch wieder weniger werden.
+    case 'heizung': return { stand: a.rohre.filter((h) => h === SPIEL.heizung.soll).length, anzahl: a.rohre.length };
     case 'magnet': return { stand: a.treffer, anzahl: a.platten.length };
     // Scheibe und Naht zählen in Vierteln, wie ihre Regeln auch.
     case 'frost': return { stand: Math.floor((gefroren(a) * 4) / a.eis.length), anzahl: 4 };

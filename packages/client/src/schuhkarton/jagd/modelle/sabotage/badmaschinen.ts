@@ -1,11 +1,13 @@
 /** Die beiden Räder, an denen Menschen etwas anstellen: das am Wasserhahn und das am Heizkessel, samt allem, was sich an ihm rührt. Wo es gerade steht, rechnet badablauf.ts. */
 import { Matrix4 } from 'three';
 
-import { HAHN, KESSEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
+import { HAHN, HEIZUNG, KESSEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 
 import { FARBE, lage, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
-import { kreis, type Abteil } from '../formen';
-import { dampfstrahl, hahnwinkel, kesselbeben, kesseldruck, KESSELTEILE, klopfort, letzterSchlag, PLATZT, ROT, steigrohrbeben, ventildeckel, ventilwinkel } from './badablauf';
+import { heizkoerpergelenk } from '../badmoebel';
+import { kreis, type Abteil, type Haus } from '../formen';
+import { kesselgelenk } from '../heizraum';
+import { dampfstrahl, hahnwinkel, heizkoerperbeben, kesselbeben, kesseldruck, KESSELTEILE, klopfort, letzterSchlag, PLATZT, ROT, steigrohrbeben, ventildeckel, ventilwinkel } from './badablauf';
 import type { Maschine } from './maschinen';
 
 const R = Math.PI / 2, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
@@ -51,8 +53,9 @@ function zifferblatt(k: Bastler, r: number): void {
 /** Eine Wolke aus drei Ballen. */
 const wolke = (k: Bastler, i: number): void => { for (const [x, y, z, r] of [[0, 0, 0, 0.3], [0.24, -0.06, 0.08, 0.2], [-0.2, 0.1, 0.06, 0.22]] as const) k.bei(lage(x, y, z), () => k.kugel(r, 7, { farbe: i % 2 ? '#ffffff' : '#edf3f4', muster: 'papier', linie: 1 })); };
 
-/** Alles, was sich am Heizkessel rührt: Rad, Druckmesser, Überdruckventil, Dampf und die beiden Steigrohre neben der Tür. Der Kessel selbst steht fest im Raum (heizraum.ts). */
-export function baueKesselventil({ k, fest }: Abteil): Maschine {
+/** Alles, was sich am Heizkessel rührt: Rad, Druckmesser, Überdruckventil, Dampf und die beiden Steigrohre neben der Tür. Der Kessel selbst (heizraum.ts) bebt mit, und im Bad ruckt der Heizkörper. */
+export function baueKesselventil({ k, fest }: Abteil, h: Haus): Maschine {
+  const leib = kesselgelenk(k), rippen = heizkoerpergelenk(h.badezimmer.k);
   const { rad: g } = KESSEL, { uhr: u, ventil: v, flansche, rohre } = KESSELTEILE, g0 = (n: string) => k.gelenk(`sabotage-heizung-${n}`);
   const rad = g0('rad'), messer = g0('uhr'), zeiger = g0('zeiger'), hals = g0('ventil'), deckel = g0('deckel'), steig = rohre.map((_, i) => g0(`rohr-${i}`));
   const strahl = Array.from({ length: STRAHL }, (_, i) => g0(`dampf-${i}`)), puffs = flansche.flatMap((_, f) => Array.from({ length: PUFF }, (__, i) => g0(`flansch-${f}-${i}`)));
@@ -82,8 +85,8 @@ export function baueKesselventil({ k, fest }: Abteil): Maschine {
   /** Seit wann der Druck wieder stimmt: So lange fällt der Zeiger zurück. */
   let gut = -9, dampft = false;
   return {
-    bones: [rad, messer, zeiger, hals, deckel, ...steig, ...strahl, ...puffs],
-    saeulen: [...[rad, messer, zeiger, hals, deckel].map((b) => [b, saeule] as const), ...steig.map((b, i) => [b, { ...rohre[i]!, weit: 0.5, oben: 3.9 }] as const), ...[...strahl, ...puffs].map((b) => [b, wolkig] as const)],
+    bones: [leib, rippen, rad, messer, zeiger, hals, deckel, ...steig, ...strahl, ...puffs],
+    saeulen: [[rippen, { x: (HEIZUNG.x0 + HEIZUNG.x1) / 2, z: 53, weit: 4, oben: HEIZUNG.hoch + 0.4 }], ...[leib, rad, messer, zeiger, hals, deckel].map((b) => [b, saeule] as const), ...steig.map((b, i) => [b, { ...rohre[i]!, weit: 0.5, oben: 3.9 }] as const), ...[...strahl, ...puffs].map((b) => [b, wolkig] as const)],
     weg: () => (dampft ? [] : [...strahl, ...puffs]),
     stelle(t, uhr, kaputt) {
       // Wer vorher loslässt, hat nichts verstellt: Dann fällt der Zeiger von dort zurück, wo er war, und nicht vom Anschlag.
@@ -93,6 +96,8 @@ export function baueKesselventil({ k, fest }: Abteil): Maschine {
       // Der Kessel rollt um seine Mitte, und alles, was auf ihm sitzt, mit.
       const mx = (KESSEL.x0 + KESSEL.x1) / 2, my = KESSEL.hoch / 2;
       bebt.copy(lage(mx + b.x, my + b.y, b.z, 0, 0, b.rollt)).multiply(lage(-mx, -my, 0));
+      leib.matrix.copy(bebt);
+      rippen.matrix.copy(lage(kaputt || t > 0 ? heizkoerperbeben(t, uhr) : 0, 0, 0));
       rad.matrix.copy(bebt).multiply(halter).multiply(m.makeRotationZ(-(kaputt && t <= 0 ? 5 : ventilwinkel(t))));
       messer.matrix.copy(bebt).multiply(blatt);
       // Im Roten zittert er, sonst atmet er nur.

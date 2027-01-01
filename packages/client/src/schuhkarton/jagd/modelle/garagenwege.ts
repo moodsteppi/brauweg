@@ -119,6 +119,7 @@ export class Garagenwege {
   }
   /** `auf`: Das Alien will hindurch oder ist drüben. */
   setzeTor(auf: boolean): void { this.tuer.setze(auf); }
+  get torZu(): boolean { return this.tuer.zu; }
   schwinge(nr: number): void { if (nr === RUTSCH.nr && !this.sanft) this.durch = 0; if (nr === LUKE.nr) this.geklettert = 0; }
   /** Liefert, ob die Liste des Verborgenen neu gerechnet werden muss. */
   aktualisieren(dt: number, tief: number): boolean {

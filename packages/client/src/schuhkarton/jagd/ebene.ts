@@ -23,12 +23,17 @@ export type Ebene = 'oben' | 'tunnel' | 'rohr' | 'stadt';
 export const ebeneVon = (y: number): Ebene => (imStadt(y) ? 'stadt' : imRohr(y) ? 'rohr' : untenDrin(y) ? 'tunnel' : 'oben');
 
 const zwischen = (w: number): number => Math.max(0, Math.min(1, w));
+/** Hier, gleich hinter der Luke zum Heizraum (`TUNNELLUKE`), knickt der Spinnentunnel nach unten ab. Bis zur Garage ist er eine Rampe. */
+export const TUNNELKNICK = 31.2;
+/** So tief liegt dort sein Boden. */
+export const tunneltiefe = (x: number): number => GARAGENTIEFE * zwischen((x - TUNNELKNICK) / (VERBINDUNG.x1 - TUNNELKNICK));
 /**
  * Um so viel liegt das Bild hier unter den Regeln. In der Mauer zur Küche geht es schräg hinab, da fallen Bretterloch und Rutsche ab; in der Tür des Alien nicht: Dort
- * beginnt gleich dahinter das Podest, und das ist im Kern gerade so hoch, dass es im Bild auf Höhe der Küche liegt. Der Gang vom Bad herüber ist auf ganzer Länge eine Rampe.
+ * beginnt gleich dahinter das Podest, und das ist im Kern gerade so hoch, dass es im Bild auf Höhe der Küche liegt. Der Spinnentunnel ist erst eben, denn aus ihm geht es durch
+ * eine Luke in den Heizraum, und hinter ihr fällt er ab.
  */
 export function tiefe({ x, z }: Punkt): number {
-  if (inVerbindung({ x, z })) return GARAGENTIEFE * (x - VERBINDUNG.x0) / (VERBINDUNG.x1 - VERBINDUNG.x0);
+  if (inVerbindung({ x, z })) return tunneltiefe(x);
   if (z <= INNEN.z1) return 0;
   if (x < GARAGE.x0 - AUSSENWAND || x > GARAGE.x1 + AUSSENWAND) return flusstiefe({ x, z });
   if (x > GARAGENTOR.von && x < GARAGENTOR.bis) return z < GARAGE.z0 ? 0 : GARAGENTIEFE;
@@ -71,7 +76,7 @@ const zahl = (w: number): string => w.toFixed(4);
 /** Dasselbe für ein Programm auf der Grafikkarte, dessen Netz sich über mehrere Räume legt: `boden(xz)`. Die Stufen sind dort eine Schräge. */
 export const BODEN_GLSL = /* glsl */ `
       float boden(vec2 p) {
-        if (p.x > ${zahl(VERBINDUNG.x0)} && p.x < ${zahl(VERBINDUNG.x1)} && p.y >= ${zahl(VERBINDUNG.z0)} && p.y <= ${zahl(VERBINDUNG.z1)}) return -${zahl(GARAGENTIEFE)} * (p.x - ${zahl(VERBINDUNG.x0)}) / ${zahl(VERBINDUNG.x1 - VERBINDUNG.x0)};
+        if (p.x > ${zahl(VERBINDUNG.x0)} && p.x < ${zahl(VERBINDUNG.x1)} && p.y >= ${zahl(VERBINDUNG.z0)} && p.y <= ${zahl(VERBINDUNG.z1)}) return -${zahl(GARAGENTIEFE)} * clamp((p.x - ${zahl(TUNNELKNICK)}) / ${zahl(VERBINDUNG.x1 - TUNNELKNICK)}, 0.0, 1.0);
         if (p.y <= ${zahl(INNEN.z1)} || p.x < ${zahl(GARAGE.x0 - AUSSENWAND)} || p.x > ${zahl(GARAGE.x1 + AUSSENWAND)}) return 0.0;
         bool treppe = p.x > ${zahl(GARAGENTOR.von)} && p.x < ${zahl(GARAGENTOR.bis)};
         return -${zahl(GARAGENTIEFE)} * (treppe ? clamp((p.y - ${zahl(GARAGE.z0 + GARAGENTREPPE.podest)}) / ${zahl(GARAGENTREPPE.stufen * GARAGENTREPPE.tritt)}, 0.0, 1.0) : clamp((p.y - ${zahl(INNEN.z1)}) / ${zahl(GARAGE.z0 - INNEN.z1)}, 0.0, 1.0));
