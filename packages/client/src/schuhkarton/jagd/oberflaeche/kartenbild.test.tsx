@@ -1,5 +1,5 @@
 /** Die Karte gezeichnet: Was man immer darauf sehen soll, darf in keiner Lage fehlen. */
-import { DOMINO, HEIZREGLER, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { ROHREBENE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { LOECHER, TUNNEL } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -16,7 +16,7 @@ it.each([
   const s = frischeSicht('mensch');
   stelle(s, ort); kenntAusgaenge(s, 'klappe', 'luke'); werkzeug(s, 'luke');
   for (const gross of [false, true]) {
-    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={gross} />), plan = container.querySelector('[data-tunnel]')!;
+    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={gross} />), plan = container.querySelector('[data-tunnel]:not([data-tunnel="spinne"])')!;
     // Jeder Gang zweimal: ein dunkler Rand und darauf die Farbe seines Netzes.
     expect(plan.querySelectorAll('path')).toHaveLength(TUNNEL.length * 2);
     expect(plan.querySelectorAll('circle')).toHaveLength(LOECHER.length);
@@ -93,7 +93,7 @@ describe('wo man sabotieren kann', () => {
     unmount();
     return alle;
   };
-  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; die Dominosteine und die Heizung gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO || nr === HEIZREGLER ? 'bereit' : 'wartet'))); });
+  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; nur die Dominosteine gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO ? 'bereit' : 'wartet'))); });
   it('leuchtet, wo es jetzt geht, und verschwindet, wo in dieser Runde nichts mehr geht', () => {
     expect(blitze({ bereit: [false, true, true, false, true, false, false], vorbei: [true, false, false, true, false, true, true] })).toEqual(['bereit', 'bereit', 'bereit']);
     expect(blitze({ bereit: STREICHE.map(() => false), vorbei: STREICHE.map(() => true) })).toEqual([]);
