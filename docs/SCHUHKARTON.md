@@ -552,6 +552,14 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
   Geworfen wird wie sonst: Das Wasser fängt jeden auf, und er schwimmt weiter.
 - **Drei Kisten** stehen in der Höhle, am Wrack und auf dem Sims. Wer darin knackt, hält sich dort fest, auch schwebend vor dem Filter.
 - **Der Filter** (`filter`, Werkzeug `kiesel`, Waffe `algen`) gehört zu den Wegen, die gleich ganz frei machen (`WILDWEGE`), und wird mit ihnen ausgelost: ein bis zwei von vieren je Runde.
+  Im Bild (`modelle/aquarium/filter.ts`) steht das Rad, sobald der Kiesel zwischen seinen Zähnen steckt, und die Klappe schwingt auf. Macht das Alien zu, wachsen Algen darüber (`filteralgen.ts`, 1,5 s), und geht er
+  wieder auf, reißen sie ab und treiben davon. Gezeichnet wird davon nur, was gerade da ist. Was man am Filter hört, liefert `hole()` mit den Lauten aus dem Wildgarten (`klang/filterklaenge.ts`).
+- **Der Algenwerfer** (`spiele/waffen/algen.ts`, `werkfeld/waffen/algen.ts`): Wohin es gerade strömt, sieht man an den Wasserpflanzen und an dem, was im Wasser treibt. `sporenziel` sagt, wohin man jetzt schießen muss;
+  das nehmen Bot, Fingerzeig und Prüfung. Der Bot vergisst beim Patzen die Strömung, so wie ein Mensch.
+- **Der Fluchtfilm** (`modelle/flucht/beutel.ts`, gebaut in `beutelbau.ts`, 8,9 s): durch den Schlauch in einen prallen Wasserbeutel, in dem schon ein kleiner Kugelfisch wohnt, die Wiese hinunter, zwischen Nachbar und
+  Eiswagen über die Straße und in den Bach. Dort holt der Fisch tief Luft, der Beutel platzt, und der Rest davon sitzt als Haube auf dem Kopf. Mit der Spledermaus hat er eine eigene Nummer (`FILTER_MIT_MOMO`): Sie reitet obenauf.
+  Der Film beginnt am Haus und nicht an einem Gartentor. Der Bach quert dafür nur im Film die Wiese hinter der Straße (`QUERBACH`), der echte liegt an dieser Stelle tief im Hang.
+- **Die Klänge** dazu (`klang/filterklaenge.ts`: Kiesel klemmt, Algen wachsen, Algen reißen, Beutel hüpft, Beutel platzt) sind gerechnet wie die übrigen Rezepte, es steckt keine fremde Aufnahme darin.
 - **Computergegner** (`bots/schwimmer.ts`) kennen im Wegenetz nur die Stelle hinter der unteren Wasserhaut und vier Plätze: die drei Kisten und den Filter. Dazwischen schwimmen sie nach Gefühl, um Wrack und Quallen herum, und nehmen auch einmal einen Fisch.
 - **Für die Kamera** sagt `freierWeg(a, b, rand)` in `beckenkoerper.ts`, wie weit es von a nach b frei ist. Woran man sich stößt, steht dort in einer Liste (`BECKENKOERPER`); ein neuer Fels gehört da hinein, dann kennen ihn Figur, Bots und Kamera.
 
@@ -973,7 +981,7 @@ Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steh
 | `harz` Harzspritze | Eichhörnchen | vier Kleckse um das Astloch, einer nach dem anderen; frisches Harz leckt das Eichhörnchen ab, also wartet man, bis es drinnen ist | daneben oder abgeleckt |
 | `dornen` Dornenwerfer | Schneise vom Mäher | eine Ranke Samen für Samen hinüberwachsen lassen, jeder in Reichweite ihrer Spitze und um die Glut herum | zu weit weg oder verbrannt |
 | `biber` Stammkanone | Damm | drei Reihen Äste mit einer Lücke, die im Wasser hin und her treibt; der Stamm braucht eine Weile, also zielt man vor | neben der Lücke |
-| `algen` Algenwerfer | Filter im Aquarium | fünf Schlitze auf einem Rad, das sich dreht; der Filter saugt den Samen zur Mitte, also zielt man weiter nach außen | daneben |
+| `algen` Algenwerfer | Filter im Aquarium | drei Schlitze, unter jedem steigen Blasen auf: Trifft die Spore eine Blase, fährt sie darin hinauf und wächst oben fest; die Strömung schiebt jeden Schuss zur Seite, einmal links, einmal rechts | an der Blase vorbeigetrieben, am Schlitz weggeblasen |
 
 Ein geübter Finger braucht 2,5 bis 3,7 s. **Eine neue Waffe** braucht: ihre Art in `typen.ts`, Einträge in `WAFFE_FUER`, `WAFFENPLAETZE` und `STATIONEN`, Zahlen in `WAFFENSPIEL`, ein Spiel in `spiele/waffen/`, eine Form in `modelle/waffenform.ts`, wenn sie etwas zurücklässt, eine Spur in `modelle/waffenspur.ts`, einen `Waffenbau` in
 `werkfeld/waffen/`, eine Station in `werkfeld/lage.ts` und ihre Texte in `i18n`. Die Tests gehen die Listen durch und sagen, was fehlt.

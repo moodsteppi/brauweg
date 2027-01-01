@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Runde } from '../src/jagd/runde.js';
 import { leseAktion } from '../src/jagd/protokoll.js';
+import { drift, getroffen, sporenziel } from '../src/jagd/spiele/waffen/algen.js';
 import { klafft } from '../src/jagd/spiele/waffen/harpune.js';
 import { fadenort, hakenort, vorhalt } from '../src/jagd/spiele/waffen/netz.js';
 import { entfernt } from '../src/jagd/spiele/waffen/gemeinsam.js';
@@ -164,6 +165,27 @@ describe('Einzelheiten', () => {
       assert.equal(spielSchritt(a, 1 + blasdauer(platzt) - 0.05), 'nichts');
       assert.equal(spielSchritt(a, 1 + blasdauer(platzt)), 'falsch');
       assert.deepEqual([a.seit, a.geplatzt, a.voll], [null, 1, [false, false, false]]);
+    }
+  });
+  it('Algenwerfer: Nur eine Blase nimmt die Spore mit, am Schlitz und ohne Vorhalten gegen die Strömung geht sie daneben', () => {
+    const { schlitze, oben, drift: weit, trifft, flug, steigt, stromtakt } = SPIEL.algen;
+    for (let s = 1; s <= 20; s++) {
+      const a = neu('algen', s) as Extract<Waffenaufgabe, { art: 'algen' }>;
+      let laengste = 0, war = a.ab, stark = 0;
+      for (let t = a.ab; t < a.ab + 2 * stromtakt; t += DT) {
+        for (const [nr, x] of schlitze.entries()) assert.equal(getroffen(a, { x: x - drift(a, t + flug), y: oben }, t), null, `Schlitz ${nr}`);
+        const p = sporenziel(a, t);
+        if (!p) { laengste = Math.max(laengste, t - war); continue; }
+        war = t; assert.notEqual(getroffen(a, p, t), null, `Startwert ${s} bei ${t}`);
+        assert.ok(p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1, 'das Ziel liegt im Feld');
+        const d = Math.abs(drift(a, t + flug)); stark = Math.max(stark, d);
+        if (d > trifft) assert.notEqual(getroffen(a, { x: p.x + drift(a, t + flug), y: p.y }, t), getroffen(a, p, t), 'genau auf die Blase gezielt treibt es sie daran vorbei, höchstens in die daneben');
+      }
+      assert.ok(laengste < 1, `höchstens eine Sekunde ohne Blase: ${laengste}`); assert.ok(stark > 0.9 * weit);
+      // Zu ist er erst, wenn die letzte Spore oben ist.
+      let t = a.ab;
+      while (a.zu.includes(false)) { const p = sporenziel(a, t); if (p) assert.equal(spielZug(a, { spiel: 'algen', ...p, um: t }, t), 'gut'); t += SPIEL.algen.abstand; }
+      const um = a.landet!; assert.ok(um > t - SPIEL.algen.abstand + flug + steigt - 1e-6); assert.equal(spielFertig(a), false); spielSchritt(a, um); assert.equal(spielFertig(a), true);
     }
   });
   it('das Protokoll nimmt ihre Züge an und keinen Unsinn', () => {
