@@ -498,6 +498,13 @@ Drei Völker leben dort, jedes in fünf Farben: **Glimmer** hüten den Stein, **
 
 **Den Stamm hinauf dreht die Kamera von selbst** (`baumziel` in `jagd/baumblick.ts`): Die Baumpilze stehen wie eine Wendeltreppe. Auf jedem zeigt sie den nächsten, vom obersten den Ast und auf ihm das Eichhörnchen, und im Flug bleibt sie auf dem Ziel. Es ist dieselbe Drehung wie im Schuhkarton (`zumSprung` in `kamera.ts`): Wer selbst wischt, hat Vorrang.
 
+**Zu den Kästchen hinauf ebenso** (`Steigblick` in `jagd/steigblick.ts`): in der Garage von der Werkzeugkiste über die Regalbretter, in der Küche vom Stuhl das Tischtuch hinauf, im Bad vom Wannenrand aufs Schiff. Dazu zwei Wege, an deren Ende ein Werkzeug liegen kann: die Schubladen zum Waschtisch und vom Couchtisch aufs Sofa.
+
+- **Kein Weg steht von Hand da.** `absaetze()` geht von `KAESTEN` und `ABLAGEN` rückwärts durch `FEST`: Was gleich hoch ist und sich berührt, ist ein Absatz, und von einem führt es zum nächsten, wenn ein Sprung so weit und so hoch trägt (`MENSCH`, `KANTE`), nichts dazwischensteht oder etwas Griffiges hinaufführt. Ein neues Brett oder Kästchen ist damit von selbst dabei. Karton, Baum, Raumschiff, Glashaus und alles unter dem Bett bleiben außen vor.
+- **Wann sie nicht dreht:** wenn ein Finger wischt, wenn er vom Ziel wegläuft oder hinabsteigt (bis er wieder hinschaut), auf breiten Absätzen wie dem Wannenrand, solange er nicht hinschaut, und weiter als 3,6 m vor dem nächsten Absatz. Am Boden fängt sie erst 1,5 m vor der untersten Stufe an, und nur, wenn er darauf zuläuft.
+- **Oben** schaut sie gut eine Sekunde zum Kästchen, wenn darin noch ein Schlüssel steckt. Dann ist Ruhe. Der Weg hinauf bleibt derselbe, auch wenn es leer ist.
+- `steigblick.test.ts` lässt eine Figur mit den echten Regeln immer nur dorthin laufen, wohin die Kamera zeigt: In Garage und Küche kommt sie so oben an.
+
 ### Die drei Wege aus dem Wildgarten
 
 Alle drei führen gleich ganz in die Freiheit, ohne Weg zum Gartentor. Schlüssel und Werkzeug gelten wie überall.
