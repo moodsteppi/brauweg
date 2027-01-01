@@ -748,14 +748,18 @@ const imGarten = (p: Punkt3): boolean => !untenDrin(p.y) && !drinnen(p);
 
 /** Die nächste Stelle des Wegenetzes, auf die er fällt, wenn er geradeaus losläuft, ohne unterwegs anzustoßen. */
 function hinunter(ich: Punkt3, fest: readonly Flaeche[]): Knoten | null {
-  let beste: Knoten | null = null, wert = Infinity;
-  for (const n of netz().knoten) {
-    const w = weit(n, ich);
-    if (w >= wert || n.y > ich.y + 0.1 || Math.abs((flaecheUnter(n.x, n.z, ich.y + 0.1, fest)?.y ?? Infinity) - n.y) > 0.1) continue;
-    const schritte = Math.ceil(w / 0.25);
-    let frei = true;
-    for (let i = 1; i <= schritte && frei; i++) frei = istFrei(ich.x + ((n.x - ich.x) * i) / schritte, ich.y + 0.02, ich.z + ((n.z - ich.z) * i) / schritte, fest);
-    if (frei) { wert = w; beste = n; }
+  // Erst in der Nähe, dann weiter: Meist ist sie gleich nebenan, und für das ganze Netz fragte er sonst am Anfang nach Stellen quer durchs Haus. Der kleinste Abstand gewinnt so oder so.
+  for (const grenze of [4, 12, Infinity]) {
+    let beste: Knoten | null = null, wert = grenze;
+    for (const n of netz().knoten) {
+      const w = weit(n, ich);
+      if (w >= wert || n.y > ich.y + 0.1 || Math.abs((flaecheUnter(n.x, n.z, ich.y + 0.1, fest)?.y ?? Infinity) - n.y) > 0.1) continue;
+      const schritte = Math.ceil(w / 0.25);
+      let frei = true;
+      for (let i = 1; i <= schritte && frei; i++) frei = istFrei(ich.x + ((n.x - ich.x) * i) / schritte, ich.y + 0.02, ich.z + ((n.z - ich.z) * i) / schritte, fest);
+      if (frei) { wert = w; beste = n; }
+    }
+    if (beste) return beste;
   }
-  return beste;
+  return null;
 }
