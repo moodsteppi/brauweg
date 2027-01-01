@@ -12,7 +12,7 @@ import { amBoden, FLECK, klemme, lage, type Anstrich, type Bastler, type P2, typ
 import { kasten, kreis, SCHNITT, type Haus } from './formen';
 import { TUEROBEN } from './gartentueren';
 
-const T = GARAGENTIEFE, X = (GARAGENTOR.von + GARAGENTOR.bis) / 2, HALB = (GARAGENTOR.bis - GARAGENTOR.von) / 2, MITTE = (INNEN.z1 + GARAGE.z0) / 2, R = Math.PI / 2;
+const T = GARAGENTIEFE, X = (GARAGENTOR.von + GARAGENTOR.bis) / 2, HALB = (GARAGENTOR.bis - GARAGENTOR.von) / 2, MITTE = (INNEN.z1 + GARAGE.z0) / 2, TIEFE = GARAGE.z0 - INNEN.z1, R = Math.PI / 2;
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
 const LACK = papp('#756a9c', 1.5), FELD = papp('#8c81b3', 1.1), STAHL = papp('#a9b3bd', 1.2), TIEF = papp('#4b4458', 1), NEON = '#7df0d2', GELB = '#e9bb3c';
 /** Sekunden, bis die Flügel ganz auf oder zu sind; so weit schauen sie dann noch heraus; und so lange zittert die Tür, wenn sie zugeschlagen ist. */
@@ -37,8 +37,8 @@ export class Garagentuer {
       const bone = k.gelenk(`garagentuer-${s}`);
       this.fluegel.push({ bone, seite: s });
       k.an(bone, () => fluegel(k, s));
-      // Der Schlitz in der Laibung, in den er fährt.
-      k.an(wand, () => k.bei(lage(X + s * (HALB - 0.004), T + UNTEN, MITTE, -s * R), () => k.blatt([[-0.3, 0], [0.3, 0], [0.3, HOCH], [-0.3, HOCH]], TIEF)));
+      // Die Laibung, in die er fährt. So tief wie die Mauer, sonst sieht man neben dem Flügel durch sie hindurch.
+      k.an(wand, () => k.bei(lage(X + s * (HALB - 0.004), T + UNTEN, MITTE, -s * R), () => k.blatt([[-TIEFE / 2, 0], [TIEFE / 2, 0], [TIEFE / 2, HOCH], [-TIEFE / 2, HOCH]], TIEF)));
     }
     for (const [a, z, dreh, auf, pfosten] of [[h.kueche, INNEN.z1, Math.PI, 0, 0.56], [h.garage, GARAGE.z0, 0, T, 0.28]] as const) {
       const { k: b } = a, seiten = (u: number, o: number): void => { for (const s of [-1, 1]) b.bei(lage(s * (HALB + pfosten / 2), u, 0.12), () => b.brett(pfosten, o - u, 0.24, STAHL)); };
