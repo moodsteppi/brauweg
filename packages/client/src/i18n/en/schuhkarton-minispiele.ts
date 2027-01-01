@@ -17,6 +17,7 @@ export default {
   'schuhkarton.minispiel.satz.fernseher': 'Press the red button!',
   'schuhkarton.minispiel.satz.motor': 'Pull plugs that aren’t sparking!',
   'schuhkarton.minispiel.satz.wanne': 'Turn the wheel that rattles!',
+  'schuhkarton.minispiel.satz.heizung': 'Make all four level!',
   // Was kaputt ist; vor dem Anpfiff ist es noch nichts
   'schuhkarton.minispiel.vorher': 'Quickly, before the hunt:',
   'schuhkarton.minispiel.panne.kessel': 'The kettle is whistling!',
@@ -34,6 +35,7 @@ export default {
   'schuhkarton.minispiel.panne.fernseher': 'The TV is blaring!',
   'schuhkarton.minispiel.panne.motor': 'The engine is roaring!',
   'schuhkarton.minispiel.panne.wanne': 'The tub is overflowing!',
+  'schuhkarton.minispiel.panne.heizung': 'The heating is knocking!',
   // Wie es ausging
   'schuhkarton.minispiel.geschafft': 'Done! The hunt starts soon.',
   'schuhkarton.minispiel.heil.kessel': 'Done! Peace at last.',
@@ -51,6 +53,7 @@ export default {
   'schuhkarton.minispiel.heil.fernseher': 'Off! Peace at last.',
   'schuhkarton.minispiel.heil.motor': 'Off! Peace at last.',
   'schuhkarton.minispiel.heil.wanne': 'Shut! Just a drip now.',
+  'schuhkarton.minispiel.heil.heizung': 'The pipes are quiet!',
   'schuhkarton.minispiel.liegenlassen': 'Never mind, leave it.',
   'schuhkarton.minispiel.bleibtKaputt': 'Never mind, stays broken.',
   // Mit einer Waffe einen Ausgang wieder zumachen: was zu tun ist, wie sie heißt, wie es ausging
