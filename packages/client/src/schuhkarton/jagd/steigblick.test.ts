@@ -1,6 +1,7 @@
 /** Über Absätze zu den Kästchen hinauf: Die Wege folgen aus dem Haus, die Kamera zeigt immer den nächsten Absatz, und wer hinabwill, den lässt sie. */
 import { BADETUCH, SCHIFF } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import { FEST, KAESTEN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { imWasser } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { winkelIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -39,7 +40,8 @@ describe('Die Wege folgen aus dem Haus', () => {
 
   it('jedes Kästchen, das auf einem Möbel steht, hat seinen Absatz; das im Raumschiff nicht, denn dorthin springt niemand', () => {
     const da = absaetze().flatMap((a) => a.kasten ?? []).sort((a, b) => a - b), oben = KAESTEN.filter((k) => k.y > 0.3).map((k) => k.nr);
-    expect(oben.filter((nr) => !da.includes(nr))).toEqual([10]);
+    // Das auf dem Riff steht unter Wasser: Dorthin schwimmt man.
+    expect(oben.filter((nr) => !da.includes(nr) && !imWasser(KAESTEN[nr]!))).toEqual([10]);
   });
 
   it('jeder Schritt führt höher, und keiner durch eine Wand oder in den Schuhkarton', () => {

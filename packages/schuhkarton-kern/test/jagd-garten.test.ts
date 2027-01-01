@@ -178,7 +178,7 @@ test('auch wenn die Hand beim Ausbruch in der hintersten Ecke des Hauses ist, ho
     let fern: Punkt = d.b, nah = 0;
     for (let x = 2; x < 67; x += 3) for (let z = 2; z < 45; z += 3) if (weit({ x, z }, d.b) > weit(fern, d.b)) fern = { x, z };
     // Jeder läuft ein bisschen anders: Es zählt, wie es im Schnitt ausgeht.
-    const laeufe = [4, 5, 6];
+    const laeufe = [1, 2, 3, 4, 5, 6, 7, 8];
     for (const saat of laeufe) {
       const r = rundeMitAlien(1, saat), f = r.welt.menschen[0]!;
       handUeber(r, fern);
