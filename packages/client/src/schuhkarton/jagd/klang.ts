@@ -271,9 +271,9 @@ export class Jagdklang implements JagdKlang {
   }
 
   // Auch für das Alien, während es repariert: Genau daran dreht es dann ja.
-  readonly inkursion: Inkursionsmelder = (u, richtung, ort, unten) => {
+  readonly inkursion: Inkursionsmelder = (u, richtung, ort) => {
     if (this.zu || this.schlaeft()) return;
-    this.welten.stelle(holeEinstellungen().sounds > 0 ? u : null, richtung, ort, this.ohr, unten);
+    this.welten.stelle(holeEinstellungen().sounds > 0 ? u : null, richtung, ort, this.ohr);
   };
 
   entsorgen(): void {
