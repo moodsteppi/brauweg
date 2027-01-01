@@ -128,7 +128,7 @@ vi.mock('../minispiele/golf/neu/Partie', async () => {
 import type { Karte } from '../minispiele/golf/karte';
 import type { Partiezustand } from '../minispiele/golf/physik';
 import { t } from '../i18n';
-import { NACHMELDE_MS } from '../minispiele/golf/ergebnismeldung';
+import { ABGANG_MS, NACHMELDE_MS } from '../minispiele/golf/ergebnismeldung';
 import { KARTEN } from '../minispiele/golf/karten';
 import { Golf } from './Golf';
 import { GolfNeu } from './GolfNeu';
@@ -161,6 +161,11 @@ function tisch(send: (a: unknown) => void, bahn: string, teil: object = {}, stat
     setSeatColor: () => {},
     setRules: () => {},
   };
+}
+
+/** Ein Knopf der Endtafel. Der alte Bildschirm hat „Zurück" zweimal: als Pfeil im Kopf und als Knopf darunter. */
+function tippeEndtafel(text: 'golf.ergebnis.zurueck' | 'golf.neu.abschluss.nochmal'): void {
+  fireEvent.click(screen.getAllByRole('button', { name: t(text) }).at(-1)!);
 }
 
 async function warte(ms: number): Promise<void> {
@@ -409,9 +414,12 @@ describe.each([
       expect(leaveTable).not.toHaveBeenCalled();
       expect(onBack).not.toHaveBeenCalled();
 
-      // Der zweite Tipp, auf der Endtafel, geht hinaus — sonst käme man nie mehr von ihr weg.
-      // (Der alte Bildschirm hat ihn zweimal: als Pfeil im Kopf und als Knopf darunter.)
-      fireEvent.click(screen.getAllByRole('button', { name: t('golf.ergebnis.zurueck') }).at(-1)!);
+      // Der nächste Tipp, auf der Endtafel, wartet auf die Bestätigung; noch einer geht
+      // in jedem Fall hinaus — sonst käme man nie mehr von ihr weg.
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(0);
+      expect(leaveTable).not.toHaveBeenCalled();
+      tippeEndtafel('golf.ergebnis.zurueck');
       await warte(0);
       expect(leaveTable.mock.calls).toEqual([['t1']]);
       expect(onBack).toHaveBeenCalledTimes(1);
@@ -424,6 +432,125 @@ describe.each([
       expect(leaveTable).toHaveBeenCalledWith('t1');
       expect(onBack).toHaveBeenCalledTimes(1);
       expect(endtafel()).toBeNull();
+    });
+  });
+
+  describe('Endtafel verlassen', () => {
+    /** Steht auf der Endtafel, die Meldung ist draußen und unbestätigt. */
+    async function endtafel(status = 'open'): Promise<{
+      send: ReturnType<typeof vi.fn>;
+      onBack: ReturnType<typeof vi.fn>;
+      reconnect: ReturnType<typeof vi.fn>;
+      zeige: (teil?: object, status?: string, rahmen?: Rahmen) => Promise<void>;
+      unmount: () => void;
+    }> {
+      const send = vi.fn();
+      const onBack = vi.fn();
+      const reconnect = vi.fn();
+      const ansicht = render(<Bildschirm startTisch="t1" onBack={onBack} />);
+      const zeige = async (teil: object = {}, mit = 'open', rahmen: Rahmen = {}): Promise<void> => {
+        tische.t1 = { ...(tisch(send, bahn, teil, mit, rahmen) as object), reconnect };
+        ansicht.rerender(<Bildschirm startTisch="t1" onBack={onBack} />);
+        await warte(0);
+      };
+      await zeige({}, status);
+      await warte(100);
+      expect(send).toHaveBeenCalledTimes(1);
+      return { send, onBack, reconnect, zeige, unmount: ansicht.unmount };
+    }
+
+    it.each([
+      ['die Sicht die Meldung bestätigt', { meldungen: { 0: MELDUNG } }, {}],
+      ['der Ausgang steht', { ausgang: { schlaege: [5, 4], strittig: false } }, {}],
+      ['der Tisch geschlossen ist', {}, { tischStatus: 'abandoned' }],
+    ])('geht erst, wenn %s', async (_was, teil, rahmen) => {
+      const { onBack, zeige } = await endtafel();
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(200);
+      await zeige();
+      expect(leaveTable).not.toHaveBeenCalled();
+      expect(onBack).not.toHaveBeenCalled();
+      await zeige(teil, 'open', rahmen);
+      expect(leaveTable.mock.calls).toEqual([['t1']]);
+      expect(onBack).toHaveBeenCalledTimes(1);
+      // Die Frist von vorhin feuert nicht nach.
+      await warte(ABGANG_MS * 2);
+      expect(leaveTable).toHaveBeenCalledTimes(1);
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['open', 'reconnecting'])('ohne Bestätigung nach der Frist trotzdem (Leitung „%s")', async (status) => {
+      const { onBack } = await endtafel(status);
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(ABGANG_MS - 1);
+      expect(leaveTable).not.toHaveBeenCalled();
+      await warte(1);
+      expect(leaveTable.mock.calls).toEqual([['t1']]);
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('der zweite Tipp geht sofort, ein dritter tut nichts mehr', async () => {
+      const { onBack } = await endtafel();
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(200);
+      expect(leaveTable).not.toHaveBeenCalled();
+      tippeEndtafel('golf.ergebnis.zurueck');
+      expect(leaveTable).toHaveBeenCalledTimes(1);
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(ABGANG_MS * 2);
+      expect(leaveTable).toHaveBeenCalledTimes(1);
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('Meldung schon bestätigt: geht sofort und verbindet nicht neu', async () => {
+      // Die Gegenprobe zuerst: Unbestätigt hält derselbe Tipp.
+      const vorher = await endtafel();
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(200);
+      expect(leaveTable).not.toHaveBeenCalled();
+      vorher.unmount();
+      tische = {};
+      leaveTable.mockClear();
+
+      const { onBack, reconnect, zeige } = await endtafel();
+      await zeige({ meldungen: { 0: MELDUNG } });
+      tippeEndtafel('golf.ergebnis.zurueck');
+      expect(leaveTable.mock.calls).toEqual([['t1']]);
+      expect(onBack).toHaveBeenCalledTimes(1);
+      await warte(ABGANG_MS * 2);
+      expect(reconnect).not.toHaveBeenCalled();
+    });
+
+    it('tote Leitung, die als offen gilt: verbindet einmal neu und meldet mit der frischen Sicht sofort nach', async () => {
+      const { send, onBack, reconnect, zeige } = await endtafel();
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(500);
+      // Eine gesunde Leitung bekommt erst Zeit zu antworten.
+      expect(reconnect).not.toHaveBeenCalled();
+      await warte(500);
+      expect(reconnect).toHaveBeenCalledTimes(1);
+      await zeige({}, 'connecting');
+      await zeige();
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+      expect(leaveTable).not.toHaveBeenCalled();
+      await zeige({ meldungen: { 0: MELDUNG } });
+      expect(leaveTable).toHaveBeenCalledTimes(1);
+      expect(onBack).toHaveBeenCalledTimes(1);
+      expect(reconnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('Bildschirm mitten im Warten abgebaut: räumt den Platz, schaltet aber nichts mehr um', async () => {
+      const { send, onBack, unmount } = await endtafel();
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(200);
+      expect(leaveTable).not.toHaveBeenCalled();
+      unmount();
+      expect(leaveTable.mock.calls).toEqual([['t1']]);
+      await warte(ABGANG_MS * 2);
+      expect(leaveTable).toHaveBeenCalledTimes(1);
+      expect(onBack).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -440,10 +567,10 @@ describe.each([
 });
 
 describe('GolfNeu: Tischwechsel über „Noch einmal"', () => {
-  it('an den neuen Tisch geht nichts vom alten', async () => {
-    const bahn = 'neu-eisberg-1-eisscholle';
-    const alt = vi.fn();
-    const neu = vi.fn();
+  const bahn = 'neu-eisberg-1-eisscholle';
+
+  /** Gegen Bots bis auf die Endtafel von t1; die Meldung ist unbestätigt. */
+  async function bisZurEndtafel(alt: (a: unknown) => void, neu: (a: unknown) => void): Promise<{ zeige: (teil: object) => Promise<void> }> {
     createTable.mockResolvedValueOnce({ id: 't1' }).mockResolvedValueOnce({ id: 't2' });
     const ansicht = render(<GolfNeu onBack={() => {}} />);
     await warte(0);
@@ -455,12 +582,65 @@ describe('GolfNeu: Tischwechsel über „Noch einmal"', () => {
     tische.t1 = tisch(alt, bahn);
     ansicht.rerender(<GolfNeu onBack={() => {}} />);
     await warte(0);
+    // Der neue Tisch läuft, seine Partie ist nicht zu Ende (unbekannte Bahn: kein Kern).
+    tische.t2 = tisch(neu, 'gibt-es-nicht');
+    return {
+      zeige: async (teil) => {
+        tische.t1 = tisch(alt, bahn, teil);
+        ansicht.rerender(<GolfNeu onBack={() => {}} />);
+        await warte(0);
+      },
+    };
+  }
+
+  it.each(['Bestätigung', 'Frist', 'zweiter Tipp'])('wartet, dann genau ein neuer Tisch (%s)', async (womit) => {
+    const { zeige } = await bisZurEndtafel(vi.fn(), vi.fn());
+    tippeEndtafel('golf.neu.abschluss.nochmal');
+    await warte(200);
+    expect(leaveTable).not.toHaveBeenCalled();
+    expect(createTable).toHaveBeenCalledTimes(1);
+    if (womit === 'Bestätigung') await zeige({ meldungen: { 0: MELDUNG } });
+    else if (womit === 'Frist') await warte(ABGANG_MS);
+    else tippeEndtafel('golf.neu.abschluss.nochmal');
+    await warte(ABGANG_MS * 2);
+    expect(leaveTable.mock.calls).toEqual([['t1']]);
+    expect(createTable).toHaveBeenCalledTimes(2);
+  });
+
+  it('zwei Tipps vor dem nächsten Zeichnen: trotzdem nur ein neuer Tisch', async () => {
+    const { zeige } = await bisZurEndtafel(vi.fn(), vi.fn());
+    await zeige({ meldungen: { 0: MELDUNG } });
+    const knopf = screen.getByRole('button', { name: 'Noch einmal' });
+    act(() => {
+      knopf.click();
+      knopf.click();
+    });
+    await warte(ABGANG_MS * 2);
+    expect(leaveTable).toHaveBeenCalledTimes(1);
+    expect(createTable).toHaveBeenCalledTimes(2);
+  });
+
+  it('umentschieden: erst „Noch einmal", dann Zurück — kein neuer Tisch', async () => {
+    const { zeige } = await bisZurEndtafel(vi.fn(), vi.fn());
+    tippeEndtafel('golf.neu.abschluss.nochmal');
+    tippeEndtafel('golf.ergebnis.zurueck');
+    await warte(200);
+    expect(leaveTable).not.toHaveBeenCalled();
+    await zeige({ meldungen: { 0: MELDUNG } });
+    await warte(ABGANG_MS * 2);
+    expect(leaveTable).toHaveBeenCalledTimes(1);
+    expect(createTable).toHaveBeenCalledTimes(1);
+  });
+
+  it('an den neuen Tisch geht nichts vom alten', async () => {
+    const alt = vi.fn();
+    const neu = vi.fn();
+    await bisZurEndtafel(alt, neu);
     await warte(NACHMELDE_MS);
     expect(alt).toHaveBeenCalledTimes(2);
 
-    // Der neue Tisch läuft, seine Partie ist nicht zu Ende (unbekannte Bahn: kein Kern).
-    tische.t2 = tisch(neu, 'gibt-es-nicht');
-    fireEvent.click(ansicht.getByRole('button', { name: 'Noch einmal' }));
+    tippeEndtafel('golf.neu.abschluss.nochmal');
+    tippeEndtafel('golf.neu.abschluss.nochmal');
     await warte(0);
     await warte(NACHMELDE_MS * 5);
     expect(createTable).toHaveBeenCalledTimes(2);
