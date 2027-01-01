@@ -11,11 +11,8 @@ export { AUSSENWAND };
 import { amBoden, FARBE, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 
 export interface Kanten { x0: number; x1: number; z0: number; z1: number }
-/** Der Streifen zwischen Bad und Garage, in dem die Heizung steht (heizraum.ts), innen gemessen: vorn zwischen Wohnzimmer und Gang, hinten zwischen Gang und Südwand. */
-export const HEIZRAUM = {
-  vorn: { x0: BAD.x1 + AUSSENWAND, x1: GARAGE.x0 - AUSSENWAND, z0: INNEN.z1 + AUSSENWAND, z1: VERBINDUNG.z0 - AUSSENWAND },
-  hinten: { x0: BAD.x1 + AUSSENWAND, x1: GARAGE.x0 - AUSSENWAND, z0: VERBINDUNG.z1 + AUSSENWAND, z1: BAD.z1 },
-} as const satisfies Record<string, Kanten>;
+/** Der Streifen zwischen Bad und Garage hinter dem Spinnentunnel, innen gemessen: Darin liegen nur Rohre der Heizung (heizraum.ts), hinein kommt niemand. */
+export const ROHRGASSE = { x0: BAD.x1 + AUSSENWAND, x1: GARAGE.x0 - AUSSENWAND, z0: VERBINDUNG.z1 + AUSSENWAND, z1: BAD.z1 } as const satisfies Kanten;
 /** Je Tunnelnetz eine Farbe, an seinen Löchern, auf der Karte und unten an den Wänden: So sieht man, welche zusammenhängen. */
 export const NETZFARBEN = ['#4f8fb0', '#e0a93a', '#a2588c', '#d9785f'] as const;
 /** Und die Rohre in den Wänden: an ihren Öffnungen, innen am Rand und auf der Karte. */

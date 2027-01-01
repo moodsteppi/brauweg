@@ -1,24 +1,24 @@
-/** Der runde Bogen an beiden Enden vom Gang zwischen Bad und Garage, und wie hoch dieser im Bild ist. Für alle, die daran bauen: die Wände (zimmer.ts), die Fassaden, der Gang selbst (verbindung.ts) und die Kamera. */
+/** Der runde Bogen an beiden Enden vom Spinnentunnel zwischen Bad und Garage, und wie hoch dieser im Bild ist. Für alle, die daran bauen: die Wände (zimmer.ts), die Fassaden, der Tunnel selbst (verbindung.ts) und die Kamera. */
 import { Matrix4, Vector3 } from 'three';
 
 import { GARAGENTIEFE, inVerbindung, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Anstrich, Bastler, P2 } from '../../modelle/stil-haus';
+import { TUNNELKNICK, tunneltiefe } from '../ebene';
 
 const V = VERBINDUNG;
-/** So hoch über dem Boden fängt er an, rund zu werden. Tiefer als der Kern es weiß ist er damit nur dicht an den Wänden, wo niemand mit dem Kopf hinkommt. */
-export const KAEMPFER = 3.7;
-const LAENGE = V.x1 - V.x0;
-/** Höhe des Bodens im Bild, und die der Decke in der Mitte. */
-export const gangboden = (x: number): number => (-GARAGENTIEFE * (x - V.x0)) / LAENGE;
+/** So hoch über dem Boden fängt er an, rund zu werden: dort, wo für das Alien alles abgeschnitten ist (`SCHNITT`). Darüber ist er ein halber Kreis. Tiefer als der Kern es weiß ist er damit nur dicht an den Wänden, wo niemand mit dem Kopf hinkommt. */
+export const KAEMPFER = 0.9;
+/** Höhe des Bodens im Bild, und die der Decke in der Mitte: erst eben, hinter dem Knick fällt beides zugleich. */
+export const gangboden = (x: number): number => -tunneltiefe(x);
 export const gangdecke = (x: number): number => V.hoch + gangboden(x);
 const kippung = new Matrix4(), stelle = new Vector3();
-/** Was im Gang am Boden liegt, liegt schräg wie er; sonst steckte die eine Hälfte darin, und die andere schwebte. `ganz`: Null, wo es hoch darüber hängt. Ändert `m`, überall sonst lässt es sie in Ruhe. */
+/** Was hinter dem Knick am Boden liegt, liegt schräg wie er; sonst steckte die eine Hälfte darin, und die andere schwebte. `ganz`: Null, wo es hoch darüber hängt. Ändert `m`, überall sonst lässt es sie in Ruhe. */
 export function anRampe(m: Matrix4, p: Punkt, ganz = 1): Matrix4 {
-  if (ganz <= 0 || !inVerbindung(p)) return m;
+  if (ganz <= 0 || p.x < TUNNELKNICK || !inVerbindung(p)) return m;
   stelle.setFromMatrixPosition(m);
-  return m.premultiply(kippung.makeRotationZ(-Math.atan2(GARAGENTIEFE, LAENGE) * ganz)).setPosition(stelle);
+  return m.premultiply(kippung.makeRotationZ(-Math.atan2(GARAGENTIEFE, V.x1 - TUNNELKNICK) * ganz)).setPosition(stelle);
 }
 /** Der Bogen über einer Öffnung von `a` bis `b`, von rechts nach links, Höhen ab ihrem Boden. */
 export const bogenlinie = (a: number, b: number, teile = 12, ab = 0, bis = 1): P2[] =>

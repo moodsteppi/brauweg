@@ -47,7 +47,7 @@ export function baueGarage(h: Haus, z: Zufall, ecken: number): void {
 function huelle(h: Haus, fein: boolean): void {
   // Für das Alien ist die Garage eine Grube: Außen hören ihre Mauern auf Höhe der Wiese auf, sonst verdeckten sie ihm den tiefen Boden dahinter.
   const a = { ...h.garten, fest: h.garten.oben };
-  // Hier kommt der Gang vom Bad an (verbindung.ts).
+  // Hier kommt der Spinnentunnel vom Bad an (verbindung.ts).
   fassade(a, lage(G.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE, [{ a: V.z0 - HAUSKANTE, b: V.z1 - HAUSKANTE, unten: -0.05, oben: gangdecke(G.x0 - D) + 0.02, art: 'gang' }]);
   fassade(a, lage(G.x0 - D, 0, SUED), G.x1 - G.x0 + 2 * D);
   // Im Osten ist das große Rolltor (rolltor.ts). Draußen zählt die Höhe von der Wiese an.
@@ -79,7 +79,7 @@ function raender(h: Haus, fein: boolean): void {
     const hoch = Math.hypot(o - u, D);
     k.bei(lage(0, u, 0, 0, -Math.atan2(D, o - u)), () => k.blatt([[x0, 0], [x1, 0], [x1 + r, hoch], [x0 - l, hoch]], SCHNITTKANTE));
   };
-  // Im Westen ist sie dort unterbrochen, wo der Gang vom Bad ankommt.
+  // Im Westen ist sie dort unterbrochen, wo der Spinnentunnel ankommt.
   for (const [m, von, bis, l, r] of [[lage(G.x0, 0, G.z1, R), 0, G.z1 - V.z1, D, 0], [lage(G.x0, 0, G.z1, R), G.z1 - V.z0, t, 0, 0], [lage(G.x1, 0, G.z1, Math.PI), 0, b, D, D], [lage(G.x1, 0, G.z0, -R), 0, t, 0, D]] as const) k.bei(m, () => {
     k.an(krone, () => schraege(von, bis, SCHNITT, GARAGENTIEFE + 0.02, l, r));
     k.an(fest, () => schraege(von, bis, SOCKELFUELLUNG, GARAGENTIEFE - 0.02, l, r));

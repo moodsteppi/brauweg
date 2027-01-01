@@ -18,9 +18,9 @@ import { postding } from '@brauweg/schuhkarton-kern/jagd/post';
 import { hinterGlas, inHoehle } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { kartonweg } from '@brauweg/schuhkarton-kern/jagd/karton';
 import { aliensIn, dachFrei, dachweite, freigeschaltet, streicheAus, vorOffenem, vorPanne, waffePasst } from '@brauweg/schuhkarton-kern/jagd/tun';
-import { BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BADTUER, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUTOTOR, imHolpern, inPfuetze, vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
-import { AUSSENWAND, drinnen, GARAGE, GARAGENTOR, GARTENTUEREN, imBad, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, drinnen, GARAGE, GARAGENTOR, GARTENTUEREN, imBad, imHeizraum, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { wellenankunft, wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
 import { rittausgangVon } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
@@ -956,6 +956,7 @@ export class Szene {
     vorrat.haus.gartentueren(tueren);
     vorrat.haus.garagentor(this.torOffen(b));
     vorrat.haus.badtuer(this.torOffen(b, BADTUER, imBad));
+    vorrat.haus.heiztuer(this.torOffen(b, HEIZTUER, imHeizraum) || aliensIn(b.bis).some((a) => a.pflicht?.spiel === 'heizung'));
     vorrat.haus.wanne(b.bis.wanne, zeit, b.bis.menschen);
     vorrat.haus.dach(dachweite(b.bis.dach, zeit), dachFrei(b.bis.dach, zeit));
     vorrat.haus.eimer(b.bis.eimer, zeit);
@@ -1438,7 +1439,7 @@ export class Szene {
   private besucher(b: Ablaufbild): Besucher[] {
     return b.bis.menschen.flatMap((m): Besucher[] => { const g = imStadt(m.y) || (m.id === b.neu.ich.mensch && b.eigen && imStadt(b.eigen.y)) ? this.figuren.gruppeVon(m.id) : null, { x, y, z } = g?.position ?? HIER; return g ? [{ id: m.id, ort: { x, y, z }, tempo: m.gang ? 0 : m.tempo }] : []; });
   }
-  /** Die Tür zur Garage geht auf, sobald eine Hand dorthin will, und bleibt offen, solange sie drüben ist. Die zum Bad ebenso. */
+  /** Die Tür zur Garage geht auf, sobald eine Hand dorthin will, und bleibt offen, solange sie drüben ist. Die zum Bad und zum Heizraum ebenso; die zweite steht auch offen, während es am Kessel etwas richtet. */
   private torOffen({ bis, eigen }: Ablaufbild, { von, bis: ende, bei }: { von: number; bis: number; bei: number } = GARAGENTOR, drueben: (p: Punkt) => boolean = inGarage): boolean {
     const nah = (o: Punkt, weit: number): boolean => Math.hypot(Math.abs(bei - o.z), Math.max(0, von - o.x, o.x - ende)) < weit, r = this.kreatur.reiter;
     // Auf der Kreatur kommt auch ein Mensch hindurch: Sie stupst die Tür auf.

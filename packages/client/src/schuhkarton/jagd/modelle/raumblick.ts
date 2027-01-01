@@ -5,7 +5,7 @@
 import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from 'three';
 
 import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, STARTLOCH, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD, BADLOECHER, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BAD, BADTUER, HEIZRAUM, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -39,17 +39,20 @@ const RAEUME: Record<Raum, ReturnType<typeof raumkasten>> = { schlafzimmer: raum
   garage: { west: false, nord: false, kasten: kasten(GARAGE.x0 - UEBERSTAND, GARAGE.x1 + UEBERSTAND, DECKE, GARAGE.z0 - UEBERSTAND, GARAGE.z1 + UEBERSTAND, -GARAGENTIEFE) },
   // Dasselbe am Wohnzimmer.
   badezimmer: { west: true, nord: false, kasten: kasten(BAD.x0 - UEBERSTAND, BAD.x1 + UEBERSTAND, DECKE, BAD.z0 - UEBERSTAND, BAD.z1 + UEBERSTAND) },
+  // Und daneben, samt dem Spinnentunnel, der daran vorbeiführt und zur Garage hin abfällt.
+  heizraum: { west: true, nord: false, kasten: kasten(VERBINDUNG.x0 - 0.5, GARAGE.x0 + 0.5, DECKE, HEIZRAUM.z0 - UEBERSTAND, VERBINDUNG.z1 + AUSSENWAND, -GARAGENTIEFE) },
   // Unter freiem Himmel. Wann man ihn aus dem Haus sieht, steht in `raum`.
   wildgarten: { west: true, nord: false, kasten: kasten(WILDGARTEN.x0 - 2, WILDGARTEN.x1 + 2, 30, WILDGARTEN.z0 - 2, WILDGARTEN.z1 + 2, -5) } };
 /** Woran ein Anbau hängt. */
-const ANBAU: Partial<Record<Raum, Raum>> = { garage: 'kueche', badezimmer: 'wohnzimmer' };
+const ANBAU: Partial<Record<Raum, Raum>> = { garage: 'kueche', badezimmer: 'wohnzimmer', heizraum: 'wohnzimmer' };
 /** Die Mauer zwischen Küche und Garage, und was durch sie hindurchführt: das Tor, das Loch unten und die Klappe oben. */
 const SUEDWAND = (INNEN.z1 + GARAGE.z0) / 2;
 const SUEDLOECHER = [{ von: GARAGENTOR.von, bis: GARAGENTOR.bis, unten: 0, oben: MAUER.hoehe }, ...DURCHGAENGE.filter((d) => d.art === 'bretterloch' || d.art === 'rutsche').map(({ a }) => ({ von: a.x - 1.1, bis: a.x + 1.1, unten: a.y - 0.6 - GARAGENTIEFE, oben: a.y + 2.2 })),
-  { von: BADTUER.von, bis: BADTUER.bis, unten: 0, oben: MAUER.hoehe }, { von: BADLOECHER[1].von, bis: BADLOECHER[1].bis, unten: 0, oben: LOCHHOEHE }]
+  { von: BADTUER.von, bis: BADTUER.bis, unten: 0, oben: MAUER.hoehe }, { von: HEIZTUER.von, bis: HEIZTUER.bis, unten: 0, oben: MAUER.hoehe }]
   .map(({ von, bis, unten, oben }) => ({ von, bis, kasten: new Box3(new Vector3(von, unten, SUEDWAND - 0.8), new Vector3(bis, oben, SUEDWAND + 0.8)) }));
-/** Der Gang zwischen Bad und Garage. Er gehört zum Bad und fällt zur Garage hin ab. */
-const GANG = kasten(VERBINDUNG.x0 - 0.2, VERBINDUNG.x1 + 0.2, VERBINDUNG.hoch + 0.2, VERBINDUNG.z0 - 0.4, VERBINDUNG.z1 + 0.4, -GARAGENTIEFE - 0.1), GANGMITTE = (VERBINDUNG.x0 + VERBINDUNG.x1) / 2;
+/** Wo der Spinnentunnel ins Bad und in die Garage mündet: in welcher Wand, und die Öffnung darin. Er selbst gehört zum Heizraum. */
+const mund = (x: number, tief: number): { wand: number; kasten: Box3 } => ({ wand: x, kasten: kasten(x - 0.6, x + 0.6, VERBINDUNG.hoch + 0.2 - tief, VERBINDUNG.z0 - 0.3, VERBINDUNG.z1 + 0.3, -tief - 0.1) });
+const MUND = { badezimmer: mund(VERBINDUNG.x0 + AUSSENWAND / 2, 0), garage: mund(VERBINDUNG.x1 - AUSSENWAND / 2, GARAGENTIEFE) } as const;
 export const ALLE_RAEUME = Object.keys(RAEUME) as Raum[];
 const AUSGAENGE = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'luke' && d.art !== 'grabung' && d.art !== 'toilette' && d.art !== 'flieger' && !imWildgarten(d.a)).map(({ a, art }) => kasten(a.x - 2, a.x + 2, art === 'oberlicht' ? 7 : 5, a.z - 2, a.z + 2)).concat(GARTENTUEREN.map((t) => (t.achse === 'x' ? kasten(t.bei - 1, t.bei + 1, 10, t.von, t.bis) : kasten(t.von, t.bis, 10, t.bei - 1, t.bei + 1))))
   // Durch das Fenster über der Bank sieht man auch hinaus.
@@ -61,12 +64,11 @@ const BADFENSTER = kasten(FENSTERLOCH.x0, FENSTERLOCH.x1, FENSTERLOCH.oben, BAD.
 const TORLOCH = kasten(LOCH.x - 1, LOCH.x + 1, LOCH.y + LOCH.hoch + 0.6 - GARAGENTIEFE, LOCH.z - LOCH.breit - 0.6, LOCH.z + LOCH.breit + 0.6, LOCH.y - LOCH.hoch - 0.6 - GARAGENTIEFE);
 
 /**
- * Ist dort Haus oder Erde? Das Haus reicht bis an die Außenseite seiner Wände, Bad, Garage und der Gang dazwischen gehören dazu, und wie hoch es ist, zählt nicht: Von oben schaut man hinein.
+ * Ist dort Haus oder Erde? Das Haus reicht bis an die Außenseite seiner Wände, Bad, Garage und was dazwischen liegt gehören dazu, und wie hoch es ist, zählt nicht: Von oben schaut man hinein.
  * Für alle, bei denen es so ist, gibt es kein Dach (ziegeldach.ts).
  */
 export const imHaus = ({ x, y, z }: { x: number; y: number; z: number }): boolean => y < UNTER_DEN_DIELEN || (x > UMRISS.x0 && x < UMRISS.x1 && z > UMRISS.z0 && z < UMRISS.z1)
-  || [BAD, GARAGE].some((r) => x > r.x0 - AUSSENWAND && x < r.x1 + AUSSENWAND && z >= UMRISS.z1 && z < r.z1 + AUSSENWAND)
-  || (x > VERBINDUNG.x0 && x < VERBINDUNG.x1 && z > VERBINDUNG.z0 - AUSSENWAND && z < VERBINDUNG.z1 + AUSSENWAND);
+  || (x > BAD.x0 - AUSSENWAND && x < GARAGE.x1 + AUSSENWAND && z >= UMRISS.z1 && z < GARAGE.z1 + AUSSENWAND);
 const UNTER_DEN_DIELEN = -0.3;
 
 /**
@@ -101,6 +103,8 @@ export class Blickfeld implements Blick {
   private readonly mauerWeg = { x: false, z: false };
   /** Sieht man durch die Mauer zwischen Küche und Garage, weil sie sich auflöst? */
   private suedWeg = false;
+  /** Und durch die Wand vom Heizraum zum Bad oder zur Garage? */
+  private readonly mundWeg = { badezimmer: false, garage: false };
   /** Die Außenwand löst sich womöglich auf: weil die Kamera an ihr steht oder schon davor, oder weil die Figur dahinter ist. */
   private wandWeg = false;
   private pappe: readonly Pappwand[] = [];
@@ -120,16 +124,18 @@ export class Blickfeld implements Blick {
     // Wer mit dem Rücken zur Außenwand steht, dessen Kamera schwebt vor dem Haus.
     const ix = klemme(x, INNEN.x0 + 0.1, INNEN.x1 - 0.1), iz = klemme(z, INNEN.z0 + 0.1, INNEN.z1 - 0.1);
     const l = Math.hypot(this.nach.x, this.nach.z) || 1, hinten = z > SUEDWAND;
-    // Vorn neben der Garage lässt sich nicht sagen, ob die Figur im Haus steht oder in ihr. Dann zählt keine Mauer. Der Gang gehört je zur Hälfte zu Garage und Bad.
-    this.hier = tief || y > MAUER.hoehe ? null : !hinten ? raumBei(ix, iz) : z > VERBINDUNG.z0 && z < VERBINDUNG.z1 && x > VERBINDUNG.x0 && x < VERBINDUNG.x1 ? (x > GANGMITTE ? 'garage' : 'badezimmer') : x > GARAGE.x0 - 0.6 && x < GARAGE.x1 + 0.6 ? 'garage' : x > BAD.x0 - 0.6 && x < BAD.x1 + 0.6 ? 'badezimmer' : null;
+    // Vorn neben der Garage lässt sich nicht sagen, ob die Figur im Haus steht oder in ihr. Dann zählt keine Mauer.
+    this.hier = tief || y > MAUER.hoehe ? null : !hinten ? raumBei(ix, iz) : x > MUND.badezimmer.wand && x < MUND.garage.wand && z < VERBINDUNG.z1 + AUSSENWAND / 2 ? 'heizraum' : x > GARAGE.x0 - 0.6 && x < GARAGE.x1 + 0.6 ? 'garage' : x > BAD.x0 - 0.6 && x < BAD.x1 + 0.6 ? 'badezimmer' : null;
     const hin = z + (this.nach.z / l) * FIGURWEIT;
     this.suedWeg = Math.abs(z - SUEDWAND) < AUFGELOEST || (hinten ? hin < SUEDWAND + 1 : hin > SUEDWAND - 1);
     for (const a of ['x', 'z'] as const) {
       const hin = this.ort[a] + (this.nach[a] / l) * FIGURWEIT, rand = this.ort[a] < MAUER[a] ? -1.6 : 1.6;
       this.mauerWeg[a] = Math.abs(this.ort[a] - MAUER[a]) < AUFGELOEST || (hin - MAUER[a] - rand) * rand < 0;
     }
-    const amRand = (x: number, z: number): number => (this.hier === 'garage' || this.hier === 'badezimmer' ? (z < SUEDWAND ? Infinity : ((r) => Math.min(x - r.x0, r.x1 - x, r.z1 - z))(this.hier === 'garage' ? GARAGE : BAD)) : Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z));
+    // Der Heizraum hat ringsum Nachbarn, keine seiner Wände führt ins Freie.
+    const amRand = (x: number, z: number): number => (this.hier === 'heizraum' ? Infinity : this.hier === 'garage' || this.hier === 'badezimmer' ? (z < SUEDWAND ? Infinity : ((r) => Math.min(x - r.x0, r.x1 - x, r.z1 - z))(this.hier === 'garage' ? GARAGE : BAD)) : Math.min(x - INNEN.x0, INNEN.x1 - x, z - INNEN.z0, INNEN.z1 - z));
     this.wandWeg = amRand(x, z) < AUFGELOEST || amRand(x + (this.nach.x / l) * FIGURWEIT, z + (this.nach.z / l) * FIGURWEIT) < 0;
+    for (const r of ['badezimmer', 'garage'] as const) { const { wand } = MUND[r], hin = x + (this.nach.x / l) * FIGURWEIT; this.mundWeg[r] = Math.abs(x - wand) < AUFGELOEST || (x - wand) * (hin - wand) < 0; }
     this.durchblicke = this.wandWeg ? DURCHBLICKE : DURCHBLICKE.filter((d) => !d.aussen);
   }
   raum(r: Raum): boolean {
@@ -137,12 +143,13 @@ export class Blickfeld implements Blick {
     if (r === 'wildgarten') return this.wildgarten();
     const dort = RAEUME[r];
     if (this.hier === r) return true;
-    const gang = this.blick.intersectsBox(GANG);
-    if (!this.blick.intersectsBox(dort.kasten) && !(gang && r === 'badezimmer')) return false;
+    if (!this.blick.intersectsBox(dort.kasten)) return false;
     if (this.hier === null) return true;
-    // Durch den Gang sieht man vom Bad in die Garage und von beiden, wenn auch die Tür zum Haus im Bild ist, bis dort hinein.
-    if (gang && ANBAU[this.hier] && ANBAU[r]) return true;
-    if (gang && (ANBAU[this.hier] || ANBAU[r])) { const durchGarage = (ANBAU[this.hier] ? this.hier : r) === 'badezimmer'; if (SUEDLOECHER.some((d) => d.von > GARAGE.x0 === durchGarage && this.blick.intersectsBox(d.kasten))) return true; }
+    // Zwischen Bad, Heizraum und Garage sieht man durch den Spinnentunnel, und wenn auch eine Tür zum Haus im Bild ist, bis dort hinein.
+    const mund = (e: keyof typeof MUND): boolean => this.blick.intersectsBox(MUND[e].kasten), von = ANBAU[this.hier] ? this.hier : null, nach = ANBAU[r] ? r : null;
+    if (von && nach) return (['badezimmer', 'garage'] as const).every((e) => (von !== e && nach !== e) || this.mundWeg[e] || mund(e));
+    const anbau = von ?? nach;
+    if (anbau && anbau !== 'heizraum' && mund(anbau === 'garage' ? 'garage' : 'badezimmer') && SUEDLOECHER.some((d) => d.von > GARAGE.x0 === (anbau === 'badezimmer') && this.blick.intersectsBox(d.kasten))) return true;
     if ((ANBAU[this.hier] || ANBAU[r]) && !this.suedWeg && !SUEDLOECHER.some((d) => this.blick.intersectsBox(d.kasten))) return false;
     const hier = ANBAU[this.hier] ?? this.hier;
     const { west, nord } = RAEUME[hier], quer = west !== dort.west, laengs = nord !== dort.nord;

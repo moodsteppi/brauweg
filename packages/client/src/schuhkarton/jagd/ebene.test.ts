@@ -4,7 +4,7 @@ import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { RUTSCHBAHN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, INNEN, TREPPE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, INNEN, TREPPE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { STADTEINGANG, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 
@@ -29,19 +29,20 @@ describe('Höhen im Bild', () => {
     const bahn = RUTSCHBAHN.map(insBild);
     for (const [i, p] of bahn.entries()) if (i) expect(p.y, `${p.x} ${p.z}`).toBeLessThanOrEqual(bahn[i - 1]!.y + 1e-9);
   });
-  it('im Gang vom Bad in die Garage geht es gleichmäßig hinab, auch dicht an der Wand', () => {
-    for (const z of [VERBINDUNG.z0 + 0.3, 56.1, VERBINDUNG.z1 - 0.3]) {
-      const hoehen = Array.from({ length: 121 }, (_, i) => bodenhoehe({ x: VERBINDUNG.x0 - 1 + i * 0.05, z }));
+  it('im Spinnentunnel vom Bad in die Garage geht es erst eben und hinter der Luke gleichmäßig hinab, auch dicht an der Wand', () => {
+    for (const z of [VERBINDUNG.z0 + 0.3, 53.4, VERBINDUNG.z1 - 0.3]) {
+      const hoehen = Array.from({ length: 200 }, (_, i) => bodenhoehe({ x: VERBINDUNG.x0 - 1 + i * 0.05, z }));
       for (const [i, y] of hoehen.entries()) if (i) { expect(y).toBeLessThanOrEqual(hoehen[i - 1]! + 1e-9); expect(hoehen[i - 1]! - y).toBeLessThan(0.02); }
       expect(hoehen[0]).toBe(0); expect(hoehen.at(-1)).toBe(-GARAGENTIEFE);
     }
+    expect(bodenhoehe({ x: TUNNELLUKE.bis, z: 53.4 })).toBe(0);
     expect(BODEN_GLSL).toContain(VERBINDUNG.z0.toFixed(4));
   });
-  it('was im Gang am Boden liegt, liegt auf der Rampe und nicht halb darin', () => {
-    const mitte = { x: 34, z: 56 }, hier = (): Matrix4 => new Matrix4().makeRotationY(0.7).setPosition(mitte.x, bodenhoehe(mitte), mitte.z), gekippt = anRampe(hier(), mitte);
+  it('was im Spinnentunnel am Boden liegt, liegt auf der Rampe und nicht halb darin', () => {
+    const mitte = { x: 34, z: 53.4 }, hier = (): Matrix4 => new Matrix4().makeRotationY(0.7).setPosition(mitte.x, bodenhoehe(mitte), mitte.z), gekippt = anRampe(hier(), mitte);
     for (const [x, z] of [[0.6, 0], [-0.6, 0], [0, 0.6], [0.4, -0.4]] as const) { const p = new Vector3(x, 0, z).applyMatrix4(gekippt); expect(p.y).toBeCloseTo(bodenhoehe(p)); }
     // Was hoch darüber hängt, und alles in den Zimmern, bleibt gerade.
-    expect(anRampe(hier(), mitte, 0).elements).toEqual(hier().elements); expect(anRampe(hier(), { x: 30, z: 56 }).elements).toEqual(hier().elements);
+    expect(anRampe(hier(), mitte, 0).elements).toEqual(hier().elements); expect(anRampe(hier(), { x: 30, z: 53.4 }).elements).toEqual(hier().elements);
   });
   it('durch die Tür des Alien geht es eben auf das Podest und dann Stufe um Stufe hinab', () => {
     const hoehen = Array.from({ length: 80 }, (_, i) => bodenhoehe({ x: TOR, z: INNEN.z1 - 0.3 + i * 0.1 }));
@@ -53,8 +54,8 @@ describe('Höhen im Bild', () => {
     expect(bildhoehe({ x: 51.6, y: ROHREBENE, z: INNEN.z1 + 0.3 })).toBe(0);
     expect(bildhoehe({ x: 51.6, y: ROHREBENE, z: GARAGE.z0 })).toBeCloseTo(-GARAGENTIEFE);
   });
-  it('im Gang zwischen Bad und Garage springt man so hoch wie überall, auch wo die Rampe schon tief liegt', () => {
-    for (const x of [32.5, 34, 35.3]) for (const y of [0.4, 1.2, 2.5]) expect(bildhoehe({ x, y, z: 56 }) - bildhoehe({ x, y: 0, z: 56 })).toBeCloseTo(y);
+  it('im Spinnentunnel springt man so hoch wie überall, auch wo die Rampe schon tief liegt', () => {
+    for (const x of [32.5, 34, 35.3]) for (const y of [0.4, 1.2, 2.5]) expect(bildhoehe({ x, y, z: 53.4 }) - bildhoehe({ x, y: 0, z: 53.4 })).toBeCloseTo(y);
   });
   it('nach Tropfstadt geht es eben hinein, und das Pflaster liegt eine Stufe darunter', () => {
     const tor = stadtOrt(0, TORHOEHE, 0.5), markt = stadtOrt(10.9, 0.3, 3);

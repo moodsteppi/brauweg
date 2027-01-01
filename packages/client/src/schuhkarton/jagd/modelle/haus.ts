@@ -77,6 +77,8 @@ export interface Hausmodell extends Modell {
   garagentor: (auf: boolean) => void;
   /** Dasselbe für die Tür zum Bad. */
   badtuer: (auf: boolean) => void;
+  /** Und für die zum Heizraum. */
+  heiztuer: (auf: boolean) => void;
   /** Wie voll die Badewanne ist und wer darin auf den Booten steht. */
   wanne: (stand: Wannenstand, zeit: number, leute: readonly MenschSicht[]) => void;
   /** Wird Tropfstadt unter der Wanne gezeichnet? Sonst liegt dort ein Deckel (stadt/wannenloch.ts). */
@@ -133,7 +135,7 @@ const SCHRITTBEBEN = 0.35;
 const SENKZEIT = 0.6;
 /** Das Loch im Dach der Garage: Steht es offen, sieht man auch dadurch hinaus. */
 const DACHLOCH = new Box3(new Vector3(DACHOEFFNUNG.x0, MAUER.hoehe - 0.5, DACHOEFFNUNG.z0), new Vector3(DACHOEFFNUNG.x1, MAUER.hoehe + 0.5, DACHOEFFNUNG.z1));
-const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer', 'wildgarten'];
+const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer', 'heizraum', 'wildgarten'];
 
 export function baueHaus({ guete }: Bauart): Hausmodell {
   const sanft = wenigerBewegung();
@@ -270,6 +272,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     wildwelt: wildgarten,
     garagentor(auf) { garage.setzeTor(auf); },
     badtuer(auf) { bad.setzeTuer(auf); },
+    heiztuer(auf) { bad.setzeHeiztuer(auf); },
     wanne(stand, zeit, leute) { bad.setzeWanne(stand, zeit, leute); },
     stadt(da) { if (da !== stadtda) { stadtda = da; sortiert = false; } },
     liane(gaeste) { bad.setzeLiane(gaeste); },
