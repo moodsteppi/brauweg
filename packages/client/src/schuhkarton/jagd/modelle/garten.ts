@@ -205,7 +205,7 @@ function einfahrt(k: Bastler, z: Zufall): void {
       const a = Math.max(x0, x0 + (i - j / 2) * b), e = Math.min(x1, x0 + (i + 1 - j / 2) * b), s = (): number => 0.04 + z() * 0.05;
       k.blatt(alsUmriss({ x0: a + s(), x1: e - s(), z0: z0 + j * t + s(), z1: z0 + (j + 1) * t - s() }), { farbe: STEIN[Math.floor(z() * 3)]!, muster: 'stift', linie: 1 }, [], 0.012);
     }
-    // Zwei Reifenspuren: im Bach nur ein heller Streifen unter dem Wasser, danach plattgefahrenes Gras bis zur dicken Hecke. Es beginnt erst hinter dem Ufersand (0,35 m breit): Der liegt nur einen Millimeter tiefer, und auf ihm flackerte es.
+    // Zwei Reifenspuren: im Bach nur ein heller Streifen unter dem Wasser, danach plattgefahrenes Gras bis zur dicken Hecke. Es fängt erst hinter dem Ufersand an, der liegt in derselben Ebene.
     for (const s of [-1, 1]) {
       const x = mitte + s * 1.5;
       k.blatt(alsUmriss({ x0: x - 0.42, x1: x + 0.42, z0: TORBACH.z0 - 0.1, z1: TORBACH.z1 + 0.1 }), { farbe: '#a9d2dc', muster: 'papier' }, [], 0.018);

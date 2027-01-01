@@ -704,7 +704,7 @@ export const DINGE: readonly Ding[] = [
   // Auf der Fußmatte vor der Haustür: Beide fehlen noch, bis der Briefschlitz klappert.
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
-  ding('karton', 38.0, 57.4), ding('korb', 48.4, 62.4), ding('tasche', 53.6, 58.8), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 48.6, 58.6), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
+  ding('karton', 38.0, 57.4), ding('korb', 48.4, 62.4), ding('tasche', 53.6, 58.8), ding('schachtel', 59.4, 52.8), ding('hocker', 53.6, 54.6), ding('klorolle', 58.8, 58.8), ding('tasse', 37.8, 49.2), ding('busch', 62.4, 48.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.
