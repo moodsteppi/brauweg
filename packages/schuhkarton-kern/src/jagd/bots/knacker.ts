@@ -4,7 +4,6 @@
  */
 import { GIESSEN } from '../fensterplatz.js';
 import { knackSchritt } from '../knack/index.js';
-import { gibtNach, welleBei } from '../knack/kurbeln.js';
 import { gewirr } from '../knack/knoten.js';
 import { NIE } from '../knack/laufend.js';
 import { bedeckt } from '../knack/latten.js';
@@ -30,8 +29,10 @@ export interface Knackhand {
   greift: { nr: number; hin: number | Stelle } | null;
   /** Am Terrarium: Bei diesem Anteil passiert der Fehler, wenn einer passiert. */
   wo: number;
+  /** An der Kurbel: Mit diesem Tempo dreht er gerade, und bis dahin bleibt er dabei. */
+  kurbel: { tempo: number; bis: number };
 }
-export const neueKnackhand = (): Knackhand => ({ woran: '', um: 0, verzieht: false, weit: 0, greift: null, wo: 0 });
+export const neueKnackhand = (): Knackhand => ({ woran: '', um: 0, verzieht: false, weit: 0, greift: null, wo: 0, kurbel: { tempo: 0, bis: 0 } });
 
 /** Sein Weg mit dem Lappen: oben hin, unten zurück, immer im Kreis. */
 function lappen(weit: number): Stelle {
@@ -175,14 +176,14 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       if (h.verzieht && Math.abs(ziel.wellen - hier.wellen) < W.genau) { h.verzieht = false; return { spiel: 'welle', wellen: ziel.wellen > 2.5 ? ziel.wellen - 0.5 : ziel.wellen + 0.5, hoehe: hier.hoehe, um }; }
       return { spiel: 'welle', wellen: naeher(hier.wellen, ziel.wellen, weit), hoehe: naeher(hier.hoehe, ziel.hoehe, (weit * (H.bis - H.von)) / (W.bis - W.von)), um };
     }
-    // Von sich aus gießt er nicht; er kommt nur hierher, wenn er mitten darin einen Sitz übernimmt.
-    // Er wartet auf das Tal und reißt nicht gleich am Anfang; einmal reißt er zu früh.
+    // Er kurbelt mal schneller, mal langsamer, und zwischendurch geht ihm die Puste aus: Dann quietscht es.
     case 'kurbeln': {
-      h.um = zeit + KNACKEN_BOT.takt;
-      const { nr, im } = welleBei(a, zeit);
-      if (nr <= a.zuletzt || !(h.verzieht ? im > 0.12 && im < 0.25 : gibtNach(a, zeit) && im > 0.42)) return null;
-      return tippe({ spiel: 'kurbeln', um });
+      const { bleibt, stockt } = KNACKEN_BOT.kurbeln;
+      h.um = zeit + KNACKEN_BOT.alle;
+      if (zeit >= h.kurbel.bis) h.kurbel = { tempo: zufall() < st.stockt ? stockt : inSpanne(st.kurbelt, zufall()), bis: zeit + inSpanne(bleibt, zufall()) };
+      return { spiel: 'kurbeln', stand: Math.round((a.stand + h.kurbel.tempo * KNACKEN_BOT.alle) * 1000) / 1000, um };
     }
+    // Von sich aus gießt er nicht; er kommt nur hierher, wenn er mitten darin einen Sitz übernimmt.
     case 'giessen': {
       const jetzt = structuredClone(a), { von, bis } = GIESSEN.streifen;
       knackSchritt(jetzt, zeit);
