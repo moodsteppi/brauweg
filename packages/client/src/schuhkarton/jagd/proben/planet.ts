@@ -61,7 +61,7 @@ const zeichne = (): void => {
   fertig.uniformen.uTag.value = 1;
   renderer.render(szene, kamera);
 };
-Object.assign(window, { planet: { film(t: number) { imFilm(t); fenster.aktualisieren(t - zeit, 0); zeit = t; stelle(); zeichne(); }, bild(g: number, n: number, d: number, um: number, wie = u) { gier = g; neigung = n; abstand = d; u = wie; fenster.aktualisieren(um - zeit, 0); zeit = um; stelle(); zeichne(); } } });
+Object.assign(window, { planet: { film(t: number) { imFilm(t); fenster.aktualisieren(t - zeit, 0); zeit = t; stelle(); zeichne(); }, bild(g: number, n: number, d: number, um: number, wie = u, weit = kamera.fov) { gier = g; neigung = n; abstand = d; u = wie; kamera.fov = weit; kamera.updateProjectionMatrix(); fenster.aktualisieren(um - zeit, 0); zeit = um; stelle(); zeichne(); } } });
 addEventListener('pointermove', (e) => { if (e.buttons) { gier -= e.movementX * 0.008; neigung = Math.max(-0.4, Math.min(1.45, neigung + e.movementY * 0.006)); } });
 addEventListener('wheel', (e) => { abstand = Math.max(1.6, Math.min(16, abstand + e.deltaY * 0.004)); });
 let war = performance.now();

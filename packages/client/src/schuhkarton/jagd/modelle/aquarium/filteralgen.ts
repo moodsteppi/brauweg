@@ -13,6 +13,8 @@ import { ALGENTOENE } from './werkzeug';
 const BUESCHEL = [[-0.58, -0.52, 1.02, 0.1], [0.62, -0.44, 1.08, 0], [0.56, 0.52, 0.98, 0.25], [-0.54, 0.56, 1.04, 0.16], [-0.02, -0.02, 1.36, 0.42]] as const;
 /** So lange dauert es, bis alles zu ist, und bis der letzte Fetzen weg ist (s). */
 export const ALGENZEIT = { waechst: 1.5, reisst: 1.7 } as const;
+/** So flach liegen sie an: Davor müssen noch die Schlösser hängen. */
+const FLACH = 0.4;
 const klemme = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v), LEER = new Matrix4().makeScale(0, 0, 0);
 
 /** Ein Büschel von rund einer Öffnungsweite, um seine Wurzel gebaut, mit dem Gesicht nach −z. */
@@ -60,7 +62,7 @@ export class Filteralgen {
       // Der Reihe nach: Erst reißen die am Rand, zuletzt das große, und jedes trudelt in seine Richtung.
       const f = klemme(this.los * 1.35 - i * 0.07), weg = f * f, wiegt = 0.07 * Math.sin(this.t * 1.5 + i * 1.3) * p, s = gross * plopp * (1 - klemme((f - 0.45) / 0.55) ** 2);
       if (s < 0.01) b.matrix.copy(LEER);
-      else b.matrix.copy(lage(x + u * r + weg * (u * 0.9 + 0.25 * Math.sin(i * 2)), y + v * r + weg * (i % 2 ? 0.7 : -0.9), z - (i === 4 ? 0.14 : i * 0.03) - weg * 1.5, 0, weg * (i % 2 ? 1.1 : -1.3), wiegt + weg * (i % 2 ? 2 : -2.4))).multiply(GROESSE.makeScale(s, s, s * 0.8));
+      else b.matrix.copy(lage(x + u * r + weg * (u * 0.9 + 0.25 * Math.sin(i * 2)), y + v * r + weg * (i % 2 ? 0.7 : -0.9), z - (i === 4 ? 0.08 : i * 0.02) - weg * 1.5, 0, weg * (i % 2 ? 1.1 : -1.3), wiegt + weg * (i % 2 ? 2 : -2.4))).multiply(GROESSE.makeScale(s, s, s * FLACH));
       b.matrixWorldNeedsUpdate = true;
     });
   }

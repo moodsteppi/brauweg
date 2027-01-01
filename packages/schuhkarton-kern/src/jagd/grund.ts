@@ -274,7 +274,8 @@ export const HINDERNISSE: readonly Hindernis[] = ([
   ['kasten', von(8.6, 9.6, GRUND.z0, UMRISS.z0)],
   ['zaun', von(24, 24.3, GRUND.z0, -4.2)], ['efeumauer', von(23.6, 24.7, -4.2, UMRISS.z0)], ['zaun', von(28.2, 28.5, GRUND.z0, -4.2)], ['holzstoss', von(27.8, 28.9, -4.2, UMRISS.z0)],
   // Rechts ein ebensolcher Hof um das Tor: Hinein geht es nur oben um den Zaun herum, außen über die Mauer und innen um den zweiten Zaun. Bis hierher hat es die Hand am weitesten, deshalb der Zickzack.
-  ['zaun', von(75.6, 75.9, -11.2, 6.3)], ['zaun', von(75.9, 80.4, -5.2, -4.9)], ['efeumauer', von(80.4, GRUND.x1, -5.6, -4.5)], ['zaun', von(78, GRUND.x1, -0.9, -0.6)], ['zaun', von(75.9, GRUND.x1, 6, 6.3)],
+  // Die Mauer steht deshalb ganz außen am Zaun und der Durchlass danach ganz innen: Zwischen beiden liegt fast die ganze Breite vom Hof.
+  ['zaun', von(75.6, 75.9, -11.2, 6.3)], ['zaun', von(75.9, 81.5, -5.2, -4.9)], ['efeumauer', von(81.5, GRUND.x1, -5.6, -4.5)], ['zaun', von(77.3, GRUND.x1, -0.9, -0.6)], ['zaun', von(75.9, GRUND.x1, 6, 6.3)],
   ...[[-11.6, 20.6], [-8, 6], [3, -8], [51.6, -9.6], [72, -9]].map(([x, z]): [HindernisArt, Rechteck] => ['topf', { x: x!, z: z!, b: 1.4, t: 1.4 }]),
   // Neben den Wegen, nie darauf: Ein Bogen zum Baum kostet Zeit, dafür schüttelt man dort die Hand ab.
   ...[[-11.8, 15.4], [-3.2, 23.2], [-12.4, 28.6], [-5, 42.4], [2.6, -4.2], [14.6, -10.4], [26.8, -8.4], [49.4, -11], [60.8, -10.8], [72.8, -11.4], [78.8, 4.4], [71.6, 6.3], [81.4, 18.7]].map(([x, z]): [HindernisArt, Rechteck] => ['baum', { x: x!, z: z!, b: STAMM, t: STAMM }]),

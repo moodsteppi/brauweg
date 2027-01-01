@@ -7,7 +7,7 @@
  * die Ecken des Hauses, durch die Lücken in den Zäunen und die Gänge in den dicken Hecken. Über alle anderen Hecken springt oder klettert man, die zählen nicht. Im Schuhkarton führt der
  * Weg über die Sachen darin; den kennt lage.ts.
  */
-import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE, FENSTERSPALT } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, TUEREN, DURCHGAENGE, FENSTERSPALT } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { BAD, BADLOECHER, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { GLASHAUS, SCHLUPFLOCH, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
@@ -81,9 +81,12 @@ const GLAS: readonly Rechteck[] = (({ x0, x1, z0, z1, wand }) => [streifen(x0, x
 const GLASWEGE: readonly Paar[] = [paar('z', GLASHAUS.z1 - GLASHAUS.wand / 2, (SCHLUPFLOCH.x0 + SCHLUPFLOCH.x1) / 2, GLASHAUS.wand), ...ecken(GLASHAUS, DAVOR)];
 /** Das große Aquarium reicht vom Boden bis zur Decke: Herum geht es nur außen, hinein durch eine Wasserhaut (beckenweg.ts). Die anderen Terrarien stehen auf Tischen, da läuft man darunter hindurch. */
 const TANK: Rechteck = { x: (BECKEN.x0 + BECKEN.x1) / 2, z: (BECKEN.z0 + BECKEN.z1) / 2, b: BECKEN.x1 - BECKEN.x0, t: BECKEN.z1 - BECKEN.z0 };
+/** Der Tisch mit dem kleinen Planeten: Unter der Platte läuft man hindurch, um Fuß und Stufe herum. Er steht genau zwischen der Tür und der unteren Wasserhaut. */
+const PLANETENTISCH = ((m): { x0: number; x1: number; z0: number; z1: number } => ({ x0: Math.min(...m.map((f) => f.x - f.b / 2)), x1: Math.max(...m.map((f) => f.x + f.b / 2)), z0: Math.min(...m.map((f) => f.z - f.t / 2)), z1: Math.max(...m.map((f) => f.z + f.t / 2)) }))(MOEBEL.filter((m) => m.art === 'planetenfuss' || m.art === 'planetenstufe'));
+const UNTERM_PLANETEN: Rechteck = { x: (PLANETENTISCH.x0 + PLANETENTISCH.x1) / 2, z: (PLANETENTISCH.z0 + PLANETENTISCH.z1) / 2, b: PLANETENTISCH.x1 - PLANETENTISCH.x0, t: PLANETENTISCH.z1 - PLANETENTISCH.z0 };
 /** Breit wie eine Zimmertür, also auch hier je ein Punkt am Rand. */
 const TERRARIENWEGE: readonly Paar[] = [TERRARIENTUER.von + 1, mitte(TERRARIENTUER), TERRARIENTUER.bis - 1].map((l) => paar('z', SUEDWAND.z, l, SUEDWAND.t));
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE, TANK], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], [FENSTERSPALT.a, FENSTERSPALT.b], [GARTENECKE, GARTENECKE], ...TUNNEL, ...TERRARIENWEGE, ...ecken(BECKEN, DAVOR), ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE, TANK, UNTERM_PLANETEN], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], [FENSTERSPALT.a, FENSTERSPALT.b], [GARTENECKE, GARTENECKE], ...TUNNEL, ...TERRARIENWEGE, ...ecken(BECKEN, DAVOR), ...ecken(PLANETENTISCH, DAVOR), ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke')],
