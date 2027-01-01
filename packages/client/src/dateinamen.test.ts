@@ -3,7 +3,8 @@
  *
  * `Horchwarnung.tsx` (Anzeige) lag neben `horchwarnung.ts` (Rechnung). Windows und macOS unterscheiden die Schreibung
  * in der Regel nicht: `./Horchwarnung` fand unter Windows die Rechnung, und die Typprüfung brach ab, mit der
- * auch der App-Bau beginnt. Die CI läuft unter Linux und blieb grün. Deshalb vergleicht diese Probe die Namen selbst, statt das Dateisystem zu fragen.
+ * auch der App-Bau beginnt. Die CI läuft unter Linux und blieb grün. Deshalb vergleicht diese Probe die Namen
+ * selbst, statt das Dateisystem zu fragen.
  */
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
