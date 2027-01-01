@@ -5,14 +5,17 @@
  * Gezeichnet wird im Rahmen des Betrachters (x rechts, y oben, z zum Auge): Die beiden Erden stehen so von überall, auch von oben, ganz im Bild. Beim Herumgehen drehen
  * sie sich mit, die Sterne dahinter nicht.
  */
-import { ACHSE, GEWITTER, RAKETEN, WECHSEL } from './inkursion';
+import { ACHSE, GEWITTER, KERN, QUER, RAKETEN, WECHSEL } from './inkursion';
 import { HALBMESSER } from './shader';
+
+/** So weit weg steht das gedachte Auge während der Inkursion, aus dem echten Abstand `echt`. Die Trümmer (truemmer.ts) rechnen ebenso. */
+export const FERNE = 'max(20.7, 6.1 * echt)';
 
 export const INKURSION_PUNKTE = /* glsl */ `
 #ifdef INKURSION
   uniform float uU; uniform float uFunk; uniform float uRuhe; uniform float uZweite; uniform float uRiss; uniform float uNaht;
   uniform vec3 uErde[2];
-  uniform float uKern;
+  uniform float uKern; uniform float uSpalt;
   uniform vec3 uBahnA[${RAKETEN}]; uniform vec3 uBahnM[${RAKETEN}]; uniform vec3 uBahnB[${RAKETEN}];
   /** x: Flug (über 1: gelandet), y: Alter des Treffers, z: wie grell er blitzt. */
   uniform vec3 uFlug[${RAKETEN}]; uniform vec4 uTreffer[${RAKETEN}];
@@ -20,7 +23,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
   uniform vec4 uGewitter[${GEWITTER}];
 
   const vec3 ACHSE = vec3(${ACHSE.map((x) => x.toFixed(4)).join(', ')});
-  const vec3 QUER = vec3(${(-ACHSE[1]).toFixed(4)}, ${ACHSE[0].toFixed(4)}, 0.0);
+  const vec3 QUER = vec3(${QUER.map((x) => x.toFixed(4)).join(', ')});
 
   float wolkig(vec3 p) { return rausch(p) * 0.55 + rausch(p * 2.3 + 4.0) * 0.3 + rausch(p * 5.1 + 9.0) * 0.15; }
 
@@ -57,6 +60,24 @@ export const INKURSION_PUNKTE = /* glsl */ `
   vec3 glutfarbe(float d) {
     vec3 c = mix(vec3(3.0, 2.5, 1.4), vec3(2.0, 0.62, 0.06), smoothstep(0.05, 0.42, d));
     return mix(c, vec3(0.62, 0.05, 0.012), smoothstep(0.45, 1.0, d));
+  }
+
+  /**
+   * Wo ein Strahl eine Erde trifft, die an der Naht abgeschnitten ist (vor: -1 die untere, 1 die obere). flach: Er trifft die glühende Schnittfläche. Negativ: gar nicht.
+   */
+  float beschnitten(vec3 o, vec3 d, vec3 m, float r, float vor, out bool flach) {
+    flach = false;
+    vec3 q = o - m;
+    float b = dot(q, d), h = b * b - dot(q, q) + r * r;
+    if (h < 0.0) return -1.0;
+    float von = -b - sqrt(h), bis = -b + sqrt(h);
+    if (uSpalt <= 0.0) return von;
+    // Behalten wird, was vor · (p · ACHSE) ≥ uSpalt erfüllt.
+    float a = vor * dot(d, ACHSE), c = vor * dot(o, ACHSE) - uSpalt;
+    if (abs(a) < 1e-5) return c >= 0.0 ? von : -1.0;
+    float t = -c / a;
+    if (a > 0.0) { if (t > von) { von = t; flach = true; } } else bis = min(bis, t);
+    return von <= bis ? von : -1.0;
   }
 
   /** Was die Treffer und die Naht an der Oberfläche der Erde k anrichten, an der Stelle n (Richtung von ihrer Mitte) und p (im Raum). */
@@ -159,7 +180,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
     vec3 hinten = weg / echt, oben = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     vec3 rechts = normalize(cross(oben, hinten)), hoch = cross(hinten, rechts);
     // Der Raum weitet sich: Das gedachte Auge rückt so weit weg, dass beide Welten ins Fenster passen.
-    float ferne = mix(${'9.0'} + 1.9 * echt, max(29.0, 8.5 * echt), smoothstep(0.0, 0.11, uU));
+    float ferne = mix(9.0 + 1.9 * echt, ${FERNE}, smoothstep(0.0, 0.09, uU));
     vec3 o = vec3(0.0, 0.0, ferne), s = vec3(dot(d, rechts), dot(d, hoch), dot(d, hinten));
     float pixel = length(fwidth(d));
 
@@ -171,13 +192,17 @@ export const INKURSION_PUNKTE = /* glsl */ `
     // Die nähere der beiden Kugeln.
     int k = -1; float tp = 1e5;
     float r1 = ${HALBMESSER.toFixed(1)} * uZweite;
-    float t0 = kugel(o, s, uErde[0], ${HALBMESSER.toFixed(1)}), t1 = uZweite > 0.01 ? kugel(o, s, uErde[1], r1) : -1.0;
-    if (t0 > 0.0) { tp = t0; k = 0; }
-    if (t1 > 0.0 && t1 < tp) { tp = t1; k = 1; }
+    bool f0, f1, schnitt = false;
+    float t0 = beschnitten(o, s, uErde[0], ${HALBMESSER.toFixed(1)}, -1.0, f0), t1 = uZweite > 0.01 ? beschnitten(o, s, uErde[1], r1, 1.0, f1) : -1.0;
+    if (t0 > 0.0) { tp = t0; k = 0; schnitt = f0; }
+    if (t1 > 0.0 && t1 < tp) { tp = t1; k = 1; schnitt = f1; }
 
     // Der Saum der Luft um beide, an der Naht glutrot.
-    // Das Licht kommt von rechts hinten: eine schmale kühle Sichel, der Rest fast dunkel, damit die Glut wirkt.
-    vec3 sonne = normalize(vec3(0.82, 0.22, -0.52));
+    // Das Licht kommt von rechts hinten und wandert beim Beschuss immer weiter nach hinten: Beim Stoß ist nur noch eine schmale Sichel hell, und die Glut trägt.
+    float spaet = smoothstep(0.17, 0.72, uU);
+    vec3 sonne = normalize(mix(vec3(0.82, 0.22, -0.52), vec3(0.47, 0.2, -0.86), spaet));
+    gStimmung = smoothstep(0.0, 0.03, uU);
+    gNacht = mix(1.0, 0.3, spaet);
     for (int j = 0; j < 2; j++) {
       float r = j == 0 ? ${HALBMESSER.toFixed(1)} : r1;
       if (r < 0.05) continue;
@@ -204,8 +229,28 @@ export const INKURSION_PUNKTE = /* glsl */ `
         gDunkel = ausgefallen(k, n, p);
         hier = erde(m * n, m * -s, welt, pixel * tp / (r * flach));
       }
-      hier = verwundet(hier, k, n, p);
-      c = mix(c, hier, smoothstep(0.0, pixel * tp * 1.5, r - length(cross(o - uErde[k], s))));
+      if (schnitt) {
+        // Die abgeflachte Seite: das Innere, weißgelb in der Mitte, mit dunklen treibenden Brocken.
+        float weit = length(p - ACHSE * dot(p, ACHSE)) / max(0.5, sqrt(max(0.0, ${(HALBMESSER * HALBMESSER).toFixed(1)} - dot(uErde[0], uErde[0]))));
+        vec2 z = schollen(p * 2.4 + vec3(uFunk * 0.05));
+        c = mix(glutfarbe(clamp(weit * 0.85, 0.0, 1.0)), vec3(0.08, 0.025, 0.015), smoothstep(0.16, 0.3, z.x) * step(0.55, z.y) * smoothstep(0.25, 0.8, weit));
+      } else {
+        hier = verwundet(hier, k, n, p);
+        // Das Feuer der Naht liegt orange auf beiden Kugeln, mit dem Abstand weicher.
+        if (uNaht > 0.0) {
+          vec3 grund = textureLod(tFarbe, karte(lage(k) * n), 3.0).rgb;
+          float zugewandt = 0.3 + 0.7 * max(dot(n, -normalize(p)), 0.0);
+          hier += (grund * 1.1 + 0.05) * vec3(1.5, 0.46, 0.09) * uNaht * exp(-abs(dot(p, ACHSE)) / 3.0) * zugewandt;
+        }
+        c = mix(c, hier, smoothstep(0.0, pixel * tp * 1.5, r - length(cross(o - uErde[k], s))));
+      }
+    }
+    // Im Spalt dazwischen glüht es: die Scheibe, in der sich beide treffen.
+    if (uSpalt > 0.0 && abs(dot(s, ACHSE)) > 1e-4) {
+      float ts = -dot(o, ACHSE) / dot(s, ACHSE);
+      float weit = length(o + s * ts);
+      float ring = sqrt(max(0.0, ${(HALBMESSER * HALBMESSER).toFixed(1)} - dot(uErde[0], uErde[0])));
+      if (ts > 0.0 && ts < tp + uSpalt * 2.0) c += glutfarbe(clamp(weit / (ring * 1.25), 0.0, 1.0)) * exp(-pow((weit - ring) / 0.7, 2.0)) * 0.55 * uNaht;
     }
 
     // Nahe der Naht heben sich Schollen ab und treiben weg: eine zweite, etwas größere Haut, durch deren Lücken man die Glut sieht.
@@ -218,6 +263,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
           if (t < 0.0 || t > tp) continue;
           vec3 p = o + s * t;
           float d = imBand(p);
+          if (abs(dot(p, ACHSE)) < uSpalt) continue;
           if (d > (e == 0 ? 0.9 : 0.6)) continue;
           // Die Schollen treiben vom Mittelpunkt weg, jede Schicht anders.
           vec2 st = schollen((p - uErde[j]) * (e == 0 ? 2.9 : 3.6) / (1.0 + hebt) + float(e) * 17.0 + vec3(uFunk * 0.02));
@@ -309,8 +355,8 @@ export const INKURSION_PUNKTE = /* glsl */ `
       if (h > 0.0) {
         float von = -b - sqrt(h), bis = min(-b + sqrt(h), tp);
         float schritt = 2.0 * aussen / float(STUFEN);
-        // Jeder Bildpunkt beginnt ein wenig anders, sonst sähe man die Schritte als Ringe; dieses Muster rieselt am wenigsten.
-        float t = von + schritt * 0.7 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        // Auf niedriger Güte beginnt jeder Bildpunkt ein wenig anders, sonst sähe man die wenigen Schritte als Ringe. Auf hoher sind sie dicht genug, und das Raster fiele auf.
+        float t = von + schritt * RIESELN * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
         vec3 feuer = vec3(0.0); float durch = 1.0;
         for (int i = 0; i < STUFEN; i++) {
           if (t > bis || durch < 0.04) break;
@@ -322,13 +368,13 @@ export const INKURSION_PUNKTE = /* glsl */ `
           // Das Rauschen wandert mit der Zeit und mit u durch die Wolken, und mit dem Stoß werden seine Ballen größer: So quellen sie.
           vec3 zieh = p / (0.75 + 0.45 * uNaht) + vec3(0.21, -0.13, 0.34) * (uFunk + uU * 11.0);
           float ball = weichwolke(zieh * 0.9);
-          float breit = 0.25 + 1.15 * uNaht + 0.4 * wachs;
+          float breit = 0.2 + 0.75 * uNaht + 0.25 * wachs;
           // Nach außen reichen sie weiter als zur Seite: ein Kranz aus Auswürfen.
           float fern = rho - ring - 0.2;
           float nah = length(vec2(fern * (fern > 0.0 ? 0.58 : 1.1), laengs * (1.15 - 0.3 * uNaht)));
           // Vorn bleibt sie dünn: Dort soll man das Schollenband sehen.
           float dicht = clamp((1.0 - nah / breit + (ball - 0.53) * 3.2) * 1.25, 0.0, 1.0) * uNaht
-            * smoothstep(-0.3, 0.5, fern) * (1.0 - 0.85 * smoothstep(0.15, 0.75, raus.z));
+            * smoothstep(-0.1, 0.55, fern) * (1.0 - 0.92 * smoothstep(0.0, 0.6, raus.z));
           if (dicht > 0.01) {
             // Innen heiß, außen Ruß; die Ballen haben helle Bäuche zur Naht hin und dunkle Rücken.
             float bauch = weichwolke((zieh - raus * 0.35 + ACHSE * sign(laengs) * 0.35) * 0.9) - ball;
@@ -336,7 +382,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
             vec3 farbe = mix(vec3(0.15, 0.03, 0.022), vec3(0.85, 0.11, 0.012), smoothstep(0.05, 0.4, heiss));
             farbe = mix(farbe, vec3(1.5, 0.4, 0.035), smoothstep(0.4, 0.72, heiss));
             farbe = mix(farbe, vec3(2.5, 2.1, 1.35), smoothstep(0.82, 1.0, heiss));
-            float deckt = 1.0 - exp(-dicht * schritt * (1.4 + 2.4 * heiss));
+            float deckt = 1.0 - exp(-dicht * schritt * (0.9 + 1.6 * heiss));
             feuer += farbe * deckt * durch;
             durch *= 1.0 - deckt;
           }
@@ -352,15 +398,25 @@ export const INKURSION_PUNKTE = /* glsl */ `
       c += vec3(0.5, 0.1, 0.02) * uNaht * exp(-pow(dot(x, ACHSE) / 2.2, 2.0) - pow(dot(x, QUER) / 7.0, 2.0)) * 0.55;
     }
 
-    // Am Ende bricht aus der Naht der weiße Kern: die Glut reißt in Strahlen nach außen.
-    if (uKern > 0.0) {
-      vec3 x = o + s * (-o.z / min(s.z, -0.1)) - ACHSE * 0.5;
+    // Am Ende bricht aus der Mitte kurz ein Weiß und läuft nach außen, dahinter eine Druckwelle als dünner Ring über beide Kugeln. Danach pulst die Mitte nur noch.
+    float seit = uU - ${KERN.toFixed(3)};
+    if (seit > -0.012) {
+      float tz = -o.z / min(s.z, -0.1);
+      vec3 x = o + s * tz;
       float weit = length(x.xy), bebt = uRuhe > 0.5 ? 1.0 : 0.88 + 0.12 * sin(uFunk * 5.0);
+      float blitz2 = smoothstep(-0.012, 0.004, seit) * exp(-max(seit, 0.0) / 0.009) * (1.0 - 0.45 * uRuhe);
+      float reicht = 1.0 + max(seit, 0.0) * 300.0;
+      // Ein weicher Ball mit hellerem Saum, der nach außen läuft.
+      c += vec3(2.8, 2.6, 2.3) * blitz2 * (exp(-pow(weit / (reicht * 0.65), 2.0)) + 0.5 * exp(-pow((weit - reicht) / (0.25 + reicht * 0.12), 2.0)));
       vec2 dreht = x.xy / max(weit, 0.01);
-      float strahl = pow(rausch(vec3(dreht * 6.0, uFunk * 0.35)), 3.0) + 0.6 * pow(rausch(vec3(dreht * 17.0, weit * 0.4 - uFunk * 0.8)), 4.0);
-      float reicht = 1.5 + 6.0 * clamp((uU - 0.9) / 0.1, 0.0, 1.0);
-      c += (vec3(3.0, 2.7, 2.2) * exp(-weit * weit / (0.5 + 0.22 * reicht)) + vec3(2.6, 0.85, 0.08) * strahl * exp(-weit / (0.45 * reicht)) * 2.2
-        + vec3(1.2, 0.18, 0.02) * exp(-weit / (0.4 * reicht)) * 0.6) * uKern * bebt;
+      float strahl = pow(rausch(vec3(dreht * 7.0, uFunk * 0.35)), 4.0);
+      c += (vec3(2.4, 1.9, 1.2) * exp(-weit * weit / 0.9) + vec3(2.2, 0.7, 0.08) * strahl * exp(-weit / 2.2)) * uKern * 0.55 * bebt;
+      float welle = max(seit - 0.008, 0.0) * 130.0;
+      if (welle > 0.0 && welle < 12.5) {
+        float wo = k >= 0 ? length(o + s * tp) : weit;
+        float dick = 0.09 + welle * 0.012;
+        c += vec3(1.5, 1.15, 0.9) * exp(-pow((wo - welle) / dick, 2.0)) * (1.0 - welle / 12.5) * (k >= 0 ? 1.0 : 0.3);
+      }
     }
 
     // Der Riss im Raum, aus dem die zweite kommt: eine gezackte glutrote Spalte.
