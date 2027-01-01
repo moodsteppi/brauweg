@@ -29,9 +29,11 @@ import { gezeichneteEcken } from '../../modelle/stil-haus';
 
 /** Was gezeichnet wird; das Dach der Garage gibt es nur in der Sicht der Menschen. */
 const EIGENE: ReadonlySet<string> = new Set(['umgebung', 'wildwelt', 'wildfluchten']);
+/** Steht im Terrarienraum und kostet mit, hat für seine Formen aber eine eigene Probe (aquarium/aquarium.test.ts). */
+const BECKEN = 'aquarium';
 const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && h.gruppe.visible) kind.traverseVisible((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /** Auch, was gerade nicht gezeichnet wird. Ohne das, was hinter dem Zaun steht, ohne den Wildgarten und ohne das Ziegeldach darüber: Sie haben eigene Proben (umgebung.test.ts, wildgarten/wildgarten.test.ts, wildgarten/fluchtorte.test.ts, ziegeldach.test.ts). */
-const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && kind.name !== 'ziegeldach') kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
+const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && kind.name !== BECKEN && kind.name !== 'ziegeldach') kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /**
  * Alle gezeichneten Ecken der Flächen in der Welt, so wie die Grafikkarte sie setzt, je mit dem Namen ihres Gelenks (ohne Gelenk: null);
  * mit `teil` nur die an Gelenken, die so heißen. Die Höhe zählt wie im Kern: In der Garage liegt das Bild tiefer als die Regeln (ebene.ts), und das ist hier wieder herausgerechnet. Jeder Aufruf geht das ganze Haus durch: Wer viele Gelenke ansieht, ruft einmal auf und teilt selbst auf.
@@ -89,12 +91,11 @@ describe('Das Haus', () => {
   // Die Autostrecke im Vorgarten kostet gut 6000, das meiste davon Kiesel, Äste und die Schranke; dafür sind die Kiesel nur fünfeckig.
   // Der Gang zwischen Bad und Garage mit Bögen, Decke, Dach und Wäscheleine kostet die Menschen rund 4000.
   // Der Heizraum daneben kostet das Alien rund 5000, den Menschen fast nichts: Kessel, Rohre und Tank sieht nur, wer von oben ins Haus schaut.
-  // Der Terrarienraum mit seinen drei Becken kostet bei voller Güte 31.000, bei wenig 13.000 (terrarien/terrarien.test.ts), das große Aquarium 67.000 und 28.500 (aquarium/aquarium.test.ts). Im Bild ist beides nur, wenn man darin steht oder durch die Tür der Küche schaut; vom übrigen Haus kommt dann höchstens die Küche dazu.
-  // Die Tische, auf denen die Terrarien stehen, mit Sand- und Futtersack und der Matte davor: rund 5500, bei wenig Güte 3500.
-  it.each([['hoch', 'mensch', 570_000], ['hoch', 'alien', 435_500], ['niedrig', 'mensch', 436_500], ['niedrig', 'alien', 326_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Der Terrarienraum mit seinen drei Becken kostet bei voller Güte 31.000, bei wenig 13.000 (terrarien/terrarien.test.ts), das große Aquarium 66.000 und 28.000 (aquarium/aquarium.test.ts). Im Bild ist beides nur, wenn man darin steht oder durch die Tür der Küche schaut; vom übrigen Haus kommt dann höchstens die Küche dazu.
+  it.each([['hoch', 'mensch', 564_000], ['hoch', 'alien', 430_000], ['niedrig', 'mensch', 436_000], ['niedrig', 'alien', 325_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
-    // Die Menschen haben dazu das Dach der Garage, den Spiegel im Bad und das Lasernetz im Spinnentunnel. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr, und Glas und Nebel bei den Terrarien noch eines. Das große Aquarium hat sieben: drei für alles Gebastelte, dazu Pflanzen, Schwarm, Quallen und Wasser. Die Scheiben vom kleinen Planeten (nur bei den Menschen) und sein Hebel sind zwei, das Spacarium braucht zwei: sein Weltall und die Wesen darin, beide mit eigenem Programm.
-    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 44 : 48);
+    // Die Menschen haben dazu das Dach der Garage, den Spiegel im Bad und das Lasernetz im Spinnentunnel. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr, und Glas und Nebel bei den Terrarien noch eines. Das große Aquarium hat acht: drei für alles Gebastelte, dazu Pflanzen, Schwarm, Quallen, Wasser und das Licht, das nach draußen fällt. Die Scheiben vom kleinen Planeten (nur bei den Menschen) und sein Hebel sind zwei, das Spacarium braucht zwei: sein Weltall und die Wesen darin, beide mit eigenem Programm.
+    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 45 : 49);
     expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });
