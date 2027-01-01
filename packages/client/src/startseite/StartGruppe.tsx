@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type GruppenVorschlag, type Gruppenziel, type Me, type RaidTeamgroesse } from '../api';
+import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type GruppenSicht, type GruppenVorschlag, type Gruppenziel, type Me, type RaidTeamgroesse } from '../api';
 import { heimspiele } from './heimspiele';
 import { einzelVon, einzelKennung, einzelName, EINZELSPIELE } from '../minispiele/partykiste/einzelspiele';
 import { bekannteSpielarten, spielartName, spielartText } from '../spielarten/SpielartKarten';
@@ -352,6 +352,8 @@ export function StartGruppe({
   const [beschaeftigt, setBeschaeftigt] = useState(false);
   /** „Bereit“ ist geschickt, die Antwort steht noch aus. */
   const [bereitWartet, setBereitWartet] = useState(false);
+  /** Wofür der Server die Zusage von diesem Gerät angenommen hat (`zusageFuer`). */
+  const [angenommenFuer, setAngenommenFuer] = useState<string | null>(null);
   const wahlSchluessel = 'brauweg.heimspiel.' + me.id;
   // Je Spiel und Spielart die Regeln, wie zuletzt gespielt (regelgedaechtnis.ts).
   const [gedaechtnis, setGedaechtnis] = useState(() => liesGedaechtnis(me.id));
@@ -611,11 +613,21 @@ export function StartGruppe({
   // nicht im Katalog, startet die Führung ihr Ersatzspiel, und das sehen auch die anderen.
   const serverVorgabe = !!g && !g.arena && !g.ziel && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
   // Was sonst nicht im Katalog steht („bald“, Türchen noch zu), fehlt nur nach Stand dieses Geräts. Die Liste kann
-  // veraltet sein (App über Mitternacht offen), darum sagt man trotzdem zu, und der Server entscheidet. Arenen und
-  // Spiele mit eigener Seite nehmen alle mit, auch wenn sie hier nicht im Katalog stehen.
+  // veraltet sein (App über Mitternacht offen), darum sagt man trotzdem zu, und der Server entscheidet. Bei Arenen
+  // und Spielen mit eigener Seite sperrt der Client hier nichts.
   const serverEntscheidet = !alterServer && !!g && !allein && !ichFuehre && !g.arena && !g.ziel && !serverVorgabe;
-  const fehltHier = gesperrtHier || (serverEntscheidet && spieleliste !== null && !katalog.some((m) => m.spiel === gewuenscht.spiel));
-  const spielZeile = fehltHier ? t('sg.wahl.fehltHier') : gewaehlt.name;
+  const imKatalog = katalog.some((m) => m.spiel === gewuenscht.spiel);
+  const fehltHier = gesperrtHier || (serverEntscheidet && spieleliste !== null && !imKatalog);
+  // Hat der Server die Zusage von diesem Gerät angenommen, war nur die Liste veraltet. Eine Zusage aus dem Web zählt
+  // nicht: Wer danach in die App wechselt, scheitert hier erst am Start und soll es vorher lesen.
+  const zusage = zusageFuer(g);
+  useEffect(() => setAngenommenFuer((alt) => (alt === zusage ? alt : null)), [zusage]);
+  const angenommen = !gesperrtHier && zusage !== null && angenommenFuer === zusage;
+  // Der Tisch einer laufenden Suche kommt auch für ein Spiel außerhalb des Katalogs. Dann steht sein eigener Name da
+  // (den kennt die Liste auch bei „bald“), nie der des Ersatzspiels.
+  const nameKey = spieleliste?.find((s) => s.id === (g?.suche?.gameId ?? gewuenscht.spiel))?.nameKey;
+  const spielZeile = gesperrtHier || (fehltHier && !angenommen && !g?.suche) ? t('sg.wahl.fehltHier')
+    : fehltHier || (g?.suche && !imKatalog) ? (nameKey && t(nameKey) !== nameKey ? t(nameKey) : t('sg.wahl.ohneName')) : gewaehlt.name;
   // Kistenregal (Robin, 07.12.2026 abgenommen): nur mit Umfang `kisten`, und
   // `?kisten=alt` zeigt die Startseite von vorher (siehe kisten/kisten.ts).
   const regalAn = kistenNeu();
@@ -858,7 +870,10 @@ export function StartGruppe({
     setBereitWartet(true);
     void gruppeApi
       .bereit(an)
-      .then(uebernimm)
+      .then((stand) => {
+        setAngenommenFuer(an ? zusageFuer(stand) : null);
+        uebernimm(stand);
+      })
       .catch((e) => {
         // Ging nur die Antwort verloren, hat die Abfrage den neuen Stand vielleicht schon gebracht. „Bitte versuch es
         // noch einmal“ wäre dann falsch: Der nächste Tipp nähme die Zusage wieder zurück.
@@ -874,7 +889,7 @@ export function StartGruppe({
     if (!allein && (ichBereit || !ichFuehre)) {
       // Für ein Spiel, das es hier nicht gibt, sagt niemand zu: Der Start setzte einen an einen Tisch, den man nicht sieht.
       // Zurücknehmen geht, hilft am alten Server aber nicht: Der startet auch ohne Zusagen. Darum steht der Ausweg immer da.
-      if (gesperrtHier) melde(t(raidFehlt ? 'sg.meldung.raidNichtInApp' : 'sg.meldung.fehltHier'));
+      if (gesperrtHier) melde(t(raidFehlt ? 'sg.meldung.raidFehltGruppe' : 'sg.meldung.fehltHier'));
       if (ichBereit || !gesperrtHier) setzeBereit(!ichBereit);
       return;
     }
@@ -1323,14 +1338,14 @@ export function StartGruppe({
                 <strong>
                   {t('sg.suche.wort')} <span className="sg-suchuhr" role="timer">{uhrzeit(suchDauer)}</span>
                 </strong>
-                <small>{fehltHier ? spielZeile : tf('sg.suche.schaetzung', { spiel: spielZeile })}</small>
+                <small>{gesperrtHier ? spielZeile : tf('sg.suche.schaetzung', { spiel: spielZeile })}</small>
                 {ichFuehre && <em>{t('sg.suche.tippen')}</em>}
               </span>
             ) : (
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || t('sg.countdown.los')) : allein ? t('sg.spielen') : ichBereit ? <>{t('sg.bereit')}<Haken kennung="knopf" /></> : t('sg.bereit.frage')}</strong>
               <small>
-                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : spielZeile) : !allein && ichBereit && !fehltHier ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : spielZeile}
+                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : spielZeile) : !allein && ichBereit && (!fehltHier || angenommen) ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : spielZeile}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
               {sekunden == null && !fehltHier && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
@@ -2365,6 +2380,10 @@ function FreundZeile({
 }
 
 /** Nur der Raid kennt Teams. */
+/** Gruppe und Spiel, für die man in dieser Sicht zugesagt hat; sonst null. */
+const zusageFuer = (g: GruppenSicht | null | undefined): string | null =>
+  g?.mitglieder.find((m) => m.id === g.ich)?.bereit ? `${g.id} ${g.ziel ?? g.arena ?? g.modus.spiel}` : null;
+
 const zielTeam = (ziel: Gruppenziel, art: string | undefined): RaidTeamgroesse | undefined => (ziel === 'raid' ? raidTeam(art) : undefined);
 
 /** Schuhkarton für eine Gruppe: gleiche Kennung = gleicher Raum; `chef` wird dort Gastgeber. Den Namen kennt die Seite selbst. */

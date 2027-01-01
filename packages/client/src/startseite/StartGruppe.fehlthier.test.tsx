@@ -22,7 +22,8 @@ vi.mock('../laufzeit', async (original) => ({
 }));
 vi.mock('./echteGruppe', async (original) => ({
   ...(await original<typeof import('./echteGruppe')>()),
-  useEchteGruppe: () => ({ art: 'echt', abruf: stand.abruf, neu: vi.fn(), setze: vi.fn() }),
+  // `setze` übernimmt die Antwort wie in echt; neu gezeichnet wird mit dem nächsten Stand des Knopfs.
+  useEchteGruppe: () => ({ art: 'echt', abruf: stand.abruf, neu: vi.fn(), setze: (abruf: GruppenAbruf) => { stand.abruf = abruf; } }),
 }));
 
 const FEHLT = 'Dieses Spiel fehlt hier';
@@ -44,14 +45,23 @@ function sicht(mehr: Partial<GruppenSicht> = {}, bereit = false): GruppenSicht {
 }
 const eiland: Partial<GruppenSicht> = { modus: { spiel: 'eiland', art: 'klar', auffuellen: 'online' } };
 
+let neuZeichnen: (() => void) | null = null;
 async function zeige(gruppe: GruppenSicht, konto: { cup?: undefined } = {}): Promise<HTMLButtonElement> {
   stand.abruf = { gruppe, einladungen: [], freunde: [], clan: null };
+  const seite = (): React.JSX.Element => <StartGruppe me={probeKonto({ displayName: 'Tom', ...konto })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />;
   // `act` wartet die Spielliste ab, sofern sie kommt.
   await act(async () => {
-    render(<StartGruppe me={probeKonto({ displayName: 'Tom', ...konto })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />);
+    const { rerender } = render(seite());
+    neuZeichnen = () => rerender(seite());
   });
   return document.querySelector<HTMLButtonElement>('.sg-spielen')!;
 }
+/** Die nächste Abfrage bringt diesen Stand. */
+async function danach(gruppe: GruppenSicht): Promise<void> {
+  stand.abruf = { ...stand.abruf!, gruppe };
+  await act(async () => neuZeichnen!());
+}
+const suche = (gameId: string): Partial<GruppenSicht> => ({ suche: { gameId, restMs: 15_000, suchende: 2 } });
 const klick = (knopf: HTMLElement): Promise<void> => act(async () => { fireEvent.click(knopf); });
 
 beforeEach(() => {
@@ -73,7 +83,7 @@ it('Raid in der App: Der Knopf sagt, dass er fehlt, und niemand sagt zu', async 
   expect(knopf).not.toHaveTextContent('Doppelkopf');
   await klick(knopf);
   expect(bereit).not.toHaveBeenCalled();
-  expect(screen.getByText(t('sg.meldung.raidNichtInApp'))).toBeInTheDocument();
+  expect(screen.getByText('Den Göttingen Raid gibt es nur im Browser und am PC. Bitte um ein anderes Spiel oder verlass die Gruppe.')).toBeInTheDocument();
 });
 
 it('Raid in der App: auch solange die Spielliste lädt', async () => {
@@ -178,4 +188,69 @@ it('lehnt der Server bei der Golf-Vorgabe ab, steht trotzdem nicht da, dass das 
   vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new ApiError('gameNotPlayable', 'error.gameNotPlayable', 404));
   await klick(await zeige(sicht({ modus: { spiel: 'golf', art: null, auffuellen: 'online' } })));
   expect(screen.queryByText(t('sg.meldung.fehltHier'))).toBeNull();
+});
+
+it('nimmt der Server die Zusage für ein „bald“-Spiel an, steht da, auf wen man wartet', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(sicht(eiland, true));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  expect(knopf).toHaveTextContent('Warte auf Eisvogel · tippen: zurück');
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveAccessibleName(`Bereit · ${t('game.eiland')}`);
+  expect(knopf.querySelector<HTMLElement>('.sg-medaillon i')!.style.backgroundImage).toBe('');
+  // Auch die nächste Abfrage und der Countdown ändern daran nichts.
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent('Warte auf Eisvogel');
+  await danach(sicht({ ...eiland, countdownRest: 0 }, true));
+  expect(knopf).toHaveTextContent(t('game.eiland'));
+  expect(knopf).not.toHaveTextContent(FEHLT);
+});
+
+it('wer im Web zugesagt hat und dann die App öffnet, liest weiter, dass das Spiel fehlt', async () => {
+  const knopf = await zeige(sicht(eiland, true));
+  expect(knopf).toHaveTextContent(FEHLT);
+  expect(knopf).toHaveAccessibleName(`Bereit · ${FEHLT}`);
+  expect(knopf).not.toHaveTextContent('Warte auf');
+});
+
+// Danach steht dieselbe Zusage wieder da, kommt aber nicht mehr von diesem Gerät (etwa aus dem Web).
+it.each([
+  ['einer Rücknahme', sicht(eiland)],
+  ['einem anderen Spiel', sicht({ modus: { spiel: 'golf', art: 'burghof', auffuellen: 'online' } }, true)],
+  ['einer anderen Gruppe', sicht({ ...eiland, id: 'g2' }, true)],
+])('nach %s gilt die angenommene Zusage nicht mehr', async (_, dazwischen) => {
+  vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(sicht(eiland, true));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  await danach(dazwischen);
+  expect(knopf).toHaveTextContent(FEHLT);
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent(FEHLT);
+});
+
+it('die Suche nach einem „bald“-Spiel nennt dieses Spiel', async () => {
+  const knopf = await zeige(sicht({ ...eiland, ...suche('eiland') }, true));
+  expect(knopf.querySelector('small')).toHaveTextContent(`Geschätzt ~30 s · ${t('game.eiland')}`);
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).not.toHaveTextContent('Doppelkopf');
+});
+
+it('auch wer führt, liest in der Suche nicht das Ersatzspiel', async () => {
+  const knopf = await zeige(sicht({ ...eiland, ...suche('eiland'), ich: 'k1' }));
+  expect(knopf.querySelector('small')).toHaveTextContent(t('game.eiland'));
+  expect(knopf).not.toHaveTextContent('Doppelkopf');
+});
+
+it.each([
+  ['nicht in der Liste steht', LISTE],
+  ['einen Namen hat, den diese App nicht kennt', [...LISTE, spiel('neuland', 'preview')]],
+])('die Suche nach einem Spiel, das %s, bleibt neutral', async (_, liste) => {
+  vi.mocked(api.games).mockResolvedValue(liste);
+  const knopf = await zeige(sicht({ modus: { spiel: 'neuland', art: null, auffuellen: 'online' }, ...suche('neuland') }, true));
+  expect(knopf.querySelector('small')!.textContent).toBe('Geschätzt ~30 s · Gewähltes Spiel');
+});
+
+it('Raid in der App: Der Hinweis bleibt auch während einer Suche', async () => {
+  expect((await zeige(sicht({ ziel: 'raid', ...suche('eiland') }))).querySelector('small')!.textContent).toBe(FEHLT);
 });
