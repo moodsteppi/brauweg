@@ -79,6 +79,15 @@ test('Boote: Von einem zum nächsten und auf das Schiff kommt man mit einem Spru
   assert.ok(auf({ x: k.x + 0.6, y: k.y, z: k.z }, { x: 1, z: 0 }, SCHIFF.deck), 'vom Segelboot auf das Schiff');
 });
 
+test('Schwimmen: Wen ein Boot gegen die Wanne klemmt, der taucht darunter weg und steckt nicht darin', () => {
+  // Gefunden in einer wilden Runde: vom Boot gefallen, und der Schwamm treibt ihn zwischen Wand, Badetuch und Stäbchen. Im Umkreis von einem Meter ist dort nichts frei.
+  const zeit = 2373 * DT, boote = bootflaechen(PEGEL.ruhe, zeit, []), fest = [...FEST, ...boote], klemme = { x: 17.696, y: HOCH, z: 58.967 };
+  assert.ok(!istFrei(klemme.x, klemme.y, klemme.z, fest), 'die Stelle ist gar nicht mehr zugestellt, der Test prüft nichts');
+  const schwimmt = { ...schwimmer(15, 60.8), ...klemme };
+  const { figur } = menschSchritt(schwimmt, STILL, DT, FEST, [], { pegel: PEGEL.ruhe, boote });
+  assert.ok(istFrei(figur.x, figur.y, figur.z, fest), `steckt bei ${figur.x} ${figur.y} ${figur.z}`);
+});
+
 test('Wasser: Wer hineinfällt, schwimmt, und es klatscht nur, wenn er von weit oben kommt', () => {
   const { f, v } = geh(neueLauffigur({ x: 17, y: WANNE.rand, z: 58.25 }), 1.6, (t) => ({ x: 0, z: t < 0.35 ? 1 : 0, springen: false }), 0, false);
   assert.equal(f.zustand, 'schwimmt');

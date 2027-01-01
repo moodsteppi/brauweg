@@ -90,10 +90,11 @@ import { klebende, wandlageVon, zerbroeselt } from './wandkleben';
 import { reitwand, Rittkamera } from './rittkamera';
 import { Wandkamera } from './wandkamera';
 import { istAmTerrarium } from './werkfeld/lage';
-import { ausStadtbild, imHohlraum } from './stadtblick';
+import { ausDerStadt, ausStadtbild, imHohlraum } from './stadtblick';
+import { Steigblick } from './steigblick';
 import { Werkbild } from './werkfeld/werkbild';
 import type { Werkfeld } from './werkfeld/werkfeld';
-import { alienNr, Zuschauerkamera, type Folgeziel } from './zuschauerkamera';
+import { alienNr, Zuschauerkamera, type Folgelage, type Folgeziel } from './zuschauerkamera';
 
 export interface Messung { aufrufe: number; dreiecke: number; bilderJeSekunde: number }
 
@@ -1003,7 +1004,7 @@ export class Szene {
     this.stelleZeichen(b, dt);
     this.blitz *= Math.exp(-BLITZ.fall * dt);
     // Wer dem Auto zusieht, sieht auch, wie das Licht ausgeht.
-    const film = this.film.an ? this.filmauftrag(b) : null, hell = (1 - UNTEN_DUNKEL * this.unten) * (1 - FILM_DUNKEL * (film?.nr === AUTO ? lichtAus(film.t) : 0)) * (1 + (vorrat.stadt.helligkeit() - 1) * (b.eigen ? this.kameraMensch.stadtnaehe : 0));
+    const film = this.film.an ? this.filmauftrag(b) : null, hell = (1 - UNTEN_DUNKEL * this.unten) * (1 - FILM_DUNKEL * (film?.nr === AUTO ? lichtAus(film.t) : 0)) * (1 + (vorrat.stadt.helligkeit() - 1) * (b.eigen ? this.kameraMensch.stadtnaehe : this.zuschauer.stadtnaehe));
     this.himmel.intensity = HIMMEL * hell + BLITZ.hell * this.blitz;
     this.sonne.intensity = 2 * hell;
     vorrat.haus.aktualisieren(dt);
@@ -1241,6 +1242,7 @@ export class Szene {
   }
   private eigeneZeigen = true;
   private readonly lianenkamera = new Lianenkamera();
+  private readonly steigblick = new Steigblick();
 
   private stelleKamera(b: Ablaufbild, dt: number): void {
     const { kamera } = this, { eigen: e } = b, { ich, alien, menschen } = b.neu;
@@ -1253,7 +1255,11 @@ export class Szene {
       if (b.frisch) { this.kameraMensch.neu(e.winkel); this.lianenkamera.neu(); }
       const imBlatt = !inHand && !e.gefuehrt && e.figur.blatt !== null, um = this.lianenkamera.bild(dt, ort, imBlatt ? e.figur : null);
       const wischt = this.anWand ? kurz(this.kameraMensch.gier - this.warGier) : 0;
-      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e), !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
+      // Wer fährt, reitet, schwimmt oder durch ein Rohr kommt, springt nicht von Brett zu Brett.
+      const unterwegs = inHand || e.gefuehrt || imBlatt || e.figur.fahrt !== null || e.figur.ritt !== null || e.figur.schwimmt !== null || e.figur.gang !== null;
+      if (b.frisch || unterwegs) this.steigblick.neu();
+      const hinauf = unterwegs ? null : this.steigblick.ziel(dt, e, (nr) => b.neu.kaesten[nr]?.zustand === 'zu');
+      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e) ?? hinauf, !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
       if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); }
@@ -1389,7 +1395,7 @@ export class Szene {
   private seitenAlt = 0;
   private filmziel: Punkt3 | null = null;
   /** Wo der ist, dem man zuschaut, und wohin er schaut. */
-  private woIst(z: Folgeziel, b: Ablaufbild): Figurenlage | null {
+  private woIst(z: Folgeziel, b: Ablaufbild): Folgelage | null {
     const nr = alienNr(z);
     if (nr !== null) {
       const w = this.dabei.find((e) => e.nr === nr);
@@ -1400,7 +1406,8 @@ export class Szene {
     const m = b.bis.menschen.find((f) => f.id === z), g = m && this.figuren.gruppeVon(m.id);
     if (!m || !g) return null;
     const o = g.getWorldPosition(this.p);
-    return { x: o.x, y: o.y, z: o.z, winkel: m.winkel, tempo: m.gang === null && m.zustand !== 'zappelt' ? m.tempo : 0 };
+    const frei = !this.gegriffen(m.id), ort = { x: o.x, y: o.y, z: o.z }, stadt = frei && imStadt(m.y);
+    return { ...ort, winkel: m.winkel, tempo: m.gang === null && m.zustand !== 'zappelt' ? m.tempo : 0, faehrt: this.autolage?.fahrer === m.id || this.kreatur.reiter?.mensch === m.id, stadt, unten: frei && !stadt && this.netzBei(m) !== null, irrt: frei && !untenDrin(m.y) && (imIrrgang(ort) || inHoehle(ort)) };
   }
   /** Wo die nächste Hand gerade ist: Nach ihr richtet sich die Kamera an der Wand. */
   private naechsteHand(f: Punkt): Punkt | null { return this.dabei.map((w) => w.ort ?? w.modell.ort).sort((p, q) => Math.hypot(p.x - f.x, p.z - f.z) - Math.hypot(q.x - f.x, q.z - f.z))[0] ?? null; }
@@ -1417,16 +1424,26 @@ export class Szene {
   /** Wie weit man schon unten ist: 0 oben, 1 im Tunnel oder im Rohr, dann ist vom Haus nichts mehr zu sehen. `imBlech`: ob man zuletzt in einem Rohr war. */
   private unten = 0;
   private imBlech = false;
-  /** In welchem Tunnelnetz die eigene Figur steckt, oder in den Rohren. Der kurze Gang unter der Kellerluke ist keins, und Tropfstadt gehört zum Bad. */
+  /** Um wen es im Bild geht: die eigene Figur, oder beim Zuschauen die, hinter der die Kamera hängt. Nur mit ihr geht es unter die Dielen. */
+  private hauptfigur(b: Ablaufbild): (Punkt3 & { id: number }) | null {
+    if (b.eigen) return { x: b.eigen.x, y: b.eigen.y, z: b.eigen.z, id: b.neu.ich.mensch! };
+    const id = this.schautZu(b) && !this.filmt ? this.zuschauer.dahinter : null, m = id === null ? undefined : b.bis.menschen.find((f) => f.id === id), g = m && this.figuren.gruppeVon(m.id)?.position;
+    // Zwischen zwei Takten gleitet sie im Bild; welche Ebene es ist, sagt der Takt.
+    return m && g ? { x: g.x, y: m.y, z: g.z, id: m.id } : null;
+  }
+  /** In welchem Tunnelnetz die Figur steckt, um die es geht, oder in den Rohren. Der kurze Gang unter der Kellerluke ist keins, und Tropfstadt gehört zum Bad. */
   private netzUnten(b: Ablaufbild): number | 'rohr' | null {
-    const e = b.eigen;
-    if (!e || !unterDielen(e.y) || this.gegriffen(b.neu.ich.mensch!)) return null;
+    const e = this.hauptfigur(b);
+    return !e || this.gegriffen(e.id) ? null : this.netzBei(e);
+  }
+  private netzBei(e: Punkt3): number | 'rohr' | null {
+    if (!unterDielen(e.y)) return null;
     if (imRohr(e.y)) return 'rohr';
     const { tunnel, daneben } = tunnelBei(e.x, e.z);
     return daneben < 1.2 ? tunnel.netz : null;
   }
   private stelleTunnel(b: Ablaufbild, netz: number | 'rohr' | null, zeit: number): void {
-    const { haus, dinge, flitzer, terrarium, wirkung, spuren, tunnel, rohre } = this.vorrat, e = b.eigen;
+    const { haus, dinge, flitzer, terrarium, wirkung, spuren, tunnel, rohre } = this.vorrat, e = this.hauptfigur(b);
     for (const g of [haus.gruppe, dinge.gruppe, terrarium.gruppe, wirkung.gruppe]) g.visible = this.unten < 1;
     flitzer.gruppe.visible &&= this.unten < 1;
     this.vorrat.waffen.gruppe.visible &&= this.unten < 1;
@@ -1447,10 +1464,10 @@ export class Szene {
    * sie von der ersten Sekunde der Runde an, in kleinen Stücken. Das Alien sieht von oben nie hinein, für seine Runde entsteht nichts.
    */
   private stelleStadt(b: Ablaufbild, zeit: number, dt: number): void {
-    const { stadt, haus } = this.vorrat, lage = stadtAus(b.bis), o = this.kamera.position, drin = imHohlraum(o), e = b.eigen, weit = STADTEINGANG.z - o.z;
+    const { stadt, haus } = this.vorrat, lage = stadtAus(b.bis), o = this.kamera.position, e = this.hauptfigur(b), weit = STADTEINGANG.z - o.z;
     if (!lage) { stadt.stelle(null, dt); haus.stadt(false); return; }
+    const figur = e ? this.figuren.gruppeVon(e.id)?.position ?? insBild(e) : o, drin = ausDerStadt(o, figur);
     stadt.bereite(lage.wurf, drin);
-    const figur = e ? this.figuren.gruppeVon(b.neu.ich.mensch!)?.position ?? insBild(e) : o;
     const zuSehen = this.unten < 1 && !this.vonOben && (drin || imHohlraum(figur) || (weit > 0 && weit < STADTSICHT && this.frei.anteil('wanne') < WANNE_WEG));
     stadt.stelle(zuSehen ? { zeit, lage, figur, kamera: this.kamera, menschen: this.besucher(b), frontWeg: this.frei.anteil(WANNENFRONT) } : null, dt);
     haus.stadt(zuSehen);
@@ -1466,13 +1483,13 @@ export class Szene {
     if (r && nah(eigen && r.mensch === this.v.ablauf.sicht?.ich.mensch ? eigen : r.ort, REITERTUER)) return true;
     return aliensIn(bis).some((a) => !a.pflicht && (drueben(a.hand) || Math.hypot(Math.max(0, bei - a.hand.z), Math.max(0, von - a.hand.x, a.hand.x - ende)) < TUERNAH));
   }
-  /** Seine Gartentüren stehen offen, solange jemand draußen ist oder eine Hand dort hinauswill. */
+  /** Von seinen Gartentüren steht nur die offen, durch die gerade eine Hand hinauswill oder hinausgreift. Stünden sie schon auf, sobald jemand draußen ist, sähe man lauter Löcher im Haus. */
   private offeneTueren({ bis }: Ablaufbild): boolean[] {
-    const aussen = bis.menschen.some((m) => !untenDrin(m.y) && !drinnen(m)), haende = aliensIn(bis).filter((a) => !a.pflicht).map((a) => a.hand);
-    return GARTENTUEREN.map((t) => haende.some((hand) => {
-      const [quer, laengs] = t.achse === 'x' ? [hand.x, hand.z] : [hand.z, hand.x], weg = Math.max(0, t.von - laengs, laengs - t.bis);
-      return aussen || !drinnen(hand) || Math.hypot(Math.max(0, Math.abs(quer - t.bei) - AUSSENWAND), weg) < TUERNAH;
-    }));
+    const haende = aliensIn(bis).filter((a) => !a.pflicht).map(({ hand }) => {
+      const weg = GARTENTUEREN.map((t) => { const [quer, laengs] = t.achse === 'x' ? [hand.x, hand.z] : [hand.z, hand.x]; return Math.hypot(Math.max(0, Math.abs(quer - t.bei) - AUSSENWAND), Math.max(0, t.von - laengs, laengs - t.bis)); });
+      return { weg, draussen: !drinnen(hand) && !imWildgarten(hand), naechste: Math.min(...weg) };
+    });
+    return GARTENTUEREN.map((_, i) => haende.some(({ weg, draussen, naechste }) => weg[i]! < TUERNAH || (draussen && weg[i] === naechste)));
   }
 
 
@@ -1543,15 +1560,16 @@ export class Szene {
       ringe.ring({ ...ort, radius, dick: 0.3, striche, anteil: this.sanft ? 0 : this.uhr * dreht * striche, farbe, deckung: 1 });
     }
   }
-  /** Von weit oben ist jeder nur ein Punkt: Je weiter weg, desto größer ist sein Ring. Wer unter dem Boden ist, hat ihn über sich. */
+  /** Von weit oben ist jeder nur ein Punkt: Je weiter weg, desto größer ist sein Ring, und dicht davor wird er kleiner als die Figur. Wer unter dem Boden ist, hat ihn über sich, außer die Kamera ist selbst dort unten. */
   private stelleFarbringe(b: Ablaufbild): void {
     const { farbringe: ringe, lage } = this;
     if (!ringe) return;
     ringe.beginne();
     if (this.schautZu(b) && lage && !this.filmt) for (const { id } of b.neu.menschen) {
       const o = this.woIst(id, b);
-      if (!o) continue;
-      const weit = Math.hypot(o.x - lage.ort.x, o.y - lage.ort.y, o.z - lage.ort.z) * Math.tan((lage.oeffnung * Math.PI) / 360), radius = klemme(weit * RINGWEITE, 0.6, 2.6), ort = { x: o.x, y: Math.max(bodenhoehe(o), o.y) + 0.05, z: o.z };
+      // Ist die Kamera selbst unter den Dielen, zählt nur, wer auch dort ist.
+      if (!o || (this.unten > 0.5 && !o.unten)) continue;
+      const weit = Math.hypot(o.x - lage.ort.x, o.y - lage.ort.y, o.z - lage.ort.z) * Math.tan((lage.oeffnung * Math.PI) / 360), radius = klemme(weit * RINGWEITE, Math.min(0.6, weit * 0.2), 2.6), ort = { x: o.x, y: (this.unten > 0.5 || o.stadt ? o.y : Math.max(bodenhoehe(o), o.y)) + 0.05, z: o.z };
       const farbe = SKINFARBE[skinVon(b.neu.sitze, id)], fern = klemme((radius - 0.6) / 1.2, 0, 1);
       // Von weit weg ist er dicker und innen getönt, sonst bliebe zwischen seinen Rändern keine Farbe übrig. Von nahem soll man die Füße sehen.
       ringe.ring({ ...ort, radius, dick: 0.24 + 0.2 * fern, farbe, deckung: 1 });

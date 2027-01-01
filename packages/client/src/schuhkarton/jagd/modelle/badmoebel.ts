@@ -130,7 +130,7 @@ function wandzeug({ k, oben }: Abteil): void {
       k.bei(lage(0, 6.2, 0.1), () => k.brett(3.4, 0.34, 0.2, HOLZ));
       for (const [i, farbe] of ['#e58f9f', '#8fcdc8', '#f3cf5c'].entries()) { const x = (i - 1) * 1.1; k.schlauch([[x, 6.4, 0.2], [x, 6.36, 0.42], [x, 6.5, 0.5]], 0.05, 5, CHROM); k.bei(lage(x, 6.42, 0.4), () => k.platte([[0, 0], [0.42, -0.5], [0.4, -1.5], [-0.38, -1.6], [-0.42, -0.5]], 0.12, { farbe, muster: 'stoff', gross: 2, linie: 1.3 }, { farbe }, { farbe })); }
     }));
-    k.bei(lage(26, 7.6, BAD.z0), () => k.stueck(() => {
+    k.bei(lage(25, 7.6, BAD.z0), () => k.stueck(() => {
       const rahmen: Anstrich = { farbe: '#c2604f', muster: 'tischholz', linie: 1.3 };
       k.bei(lage(0, 0, 0.24), () => k.platte(rundeck(4.2, 3.2, 0.2), 0.24, rahmen, rahmen, rahmen, [kasten(3.4, 2.4)]));
       k.bei(lage(0, 0, 0.06), () => {
@@ -165,7 +165,8 @@ function heizung({ k, boden }: Abteil): void {
       for (let j = 0; j < 12; j++) k.linie([-b + 0.08 + j * 0.13, 0.14, 0.15], [-b + 0.06 + j * 0.13, 0.02, 0.17], 4, '#f0c04c');
     }));
   });
-  k.an(boden, () => { k.bei(amBoden(x0 - 0.6, 0.02, (z0 + ende) / 2, R), () => k.fleck(FLECK.kante, (ende - z0) / 2 + 0.2, 0.6, FARBE.loch, 0.26, 0.26)); k.bei(amBoden(x0 - 0.7, 0.026, (z0 + ende) / 2), () => k.fleck(FLECK.schein, 1.4, 3, '#ff9b5a', 0.03, 0.2)); });
+  // Beides so tief, dass die Pfütze der übergelaufenen Wanne deutlich darüber liegt (badwasser.ts).
+  k.an(boden, () => { k.bei(amBoden(x0 - 0.6, 0.02, (z0 + ende) / 2, R), () => k.fleck(FLECK.kante, (ende - z0) / 2 + 0.2, 0.6, FARBE.loch, 0.26, 0.26)); k.bei(amBoden(x0 - 0.7, 0.02, (z0 + ende) / 2), () => k.fleck(FLECK.schein, 1.4, 3, '#ff9b5a', 0.03, 0.2)); });
 }
 
 // ---------------------------------------------------------------- Klo

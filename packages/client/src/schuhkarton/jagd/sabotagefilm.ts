@@ -197,6 +197,7 @@ const FILME: Readonly<Record<number, Film>> = {
     ],
     ruhig: [[0, 1], [ZH.trifft - 0.05, 3]],
   },
+  // Das letzte Ziel liegt vor der Tür und nicht dahinter: Was zwischen Kamera und Ziel steht, löst sich auf, und das wären die Tür und die Rohre daneben.
   // Über die Schulter aufs Rad, dann ganz nah an den Zeiger. Fliegt das Ventil auf, weicht sie zurück, und zuletzt schaut sie zwischen den klopfenden Rohren durch die große Tür: Jetzt hat das ganze Haus etwas davon.
   [HEIZREGLER]: {
     stuetzen: [
@@ -205,8 +206,8 @@ const FILME: Readonly<Record<number, Film>> = {
       { t: ZR.trifft - 0.3, ort: [31.7, 1.8, 50.95], ziel: [33.25, 1.55, 49.85], offen: 34 },
       { t: ZR.trifft + 0.2, ort: [31.1, 2.1, 50.95], ziel: [34.2, 2.35, 49.1], offen: 58 },
       { t: TUERBLICK, ort: [30.8, 2.1, 50.9], ziel: [33.9, 2.5, 48.7], offen: 60 },
-      { t: TUERBLICK + 0.65, ort: [30.75, 2, 50.9], ziel: [29.75, 1.9, 46.6], offen: 62 },
-      { t: ZR.ende, ort: [30.8, 1.95, 50.3], ziel: [29.6, 1.75, 45], offen: 60 },
+      { t: TUERBLICK + 0.65, ort: [30.9, 2, 51.15], ziel: [30.1, 1.9, 47.4], offen: 62 },
+      { t: ZR.ende, ort: [31, 1.95, 51.35], ziel: [30.16, 1.85, 47.4], offen: 60 },
     ],
     ruhig: [[0, 1], [ZR.los + 0.3, 2], [ZR.trifft - 0.05, 3], [TUERBLICK + 0.3, 5]],
   },

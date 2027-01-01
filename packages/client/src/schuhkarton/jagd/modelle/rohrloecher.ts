@@ -4,7 +4,7 @@
  * Wie es innen aussieht, steht in rohrbau.ts.
  */
 import { MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARTENTUEREN, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHRLOECHER, rohrDavor, type Rohrloch } from '@brauweg/schuhkarton-kern/jagd/rohre';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
@@ -72,11 +72,15 @@ export function rohrloecher(h: Haus): void {
   ROHRLOECHER.forEach((l, nr) => loch(h, l, nr));
   // Über den Türen zwischen Nord und Süd hängt die Leitung frei.
   for (const t of TUEREN) if (t.achse === 'z') { const a = h[t.von < MAUER.x ? 'schlafzimmer' : 'flur']; a.k.an(a.oben, () => lang(a.k, [t.von - 0.1, HOCH, MAUER.z], [t.bis + 0.1, HOCH, MAUER.z], 0.5, 2.8)); }
-  // Und außen läuft sie im Westen, Norden und Osten unter dem Dach ums Haus.
+  // Und außen läuft sie im Westen, Norden und Osten ums Haus. An einer Tür des Alien geht sie in die Wand hinein und dahinter wieder heraus: Sonst hinge sie quer davor.
   const g = h.garten, { x0, x1, z0, z1 } = UMRISS, d = 0.42;
   g.k.an(g.oben, () => {
-    lang(g.k, [x0 - d, HOCH, 40.5], [x0 - d, HOCH, z0 - d], 0.42, 12);
-    lang(g.k, [x0 - d, HOCH, z0 - d], [x1 + d, HOCH, z0 - d], 0.42, 12);
-    lang(g.k, [x1 + d, HOCH, z0 - d], [x1 + d, HOCH, z1], 0.42, 12);
+    const seite = (ort: (w: number, tief: number) => [number, number, number], von: number, bis: number, tuer: { von: number; bis: number }): void => {
+      for (const [a, b, rand] of [[von, tuer.von - 1, tuer.von - 1], [tuer.bis + 1, bis, tuer.bis + 1]] as const) { lang(g.k, ort(a, d), ort(b, d), 0.42, 12); lang(g.k, ort(rand, d), ort(rand, -0.1), 0.42, 12); }
+    };
+    const [nord, west, ost] = GARTENTUEREN;
+    seite((w, t) => [x0 - t, HOCH, w], z0 - d, 40.5, west!);
+    seite((w, t) => [w, HOCH, z0 - t], x0 - d, x1 + d, nord!);
+    seite((w, t) => [x1 + t, HOCH, w], z0 - d, z1, ost!);
   });
 }

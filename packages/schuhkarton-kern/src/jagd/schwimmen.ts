@@ -7,7 +7,7 @@
  */
 import { kanteBei } from './arena.js';
 import { imBecken } from './badmoebel.js';
-import { beginneHochzug, freigeschoben, greife, griffBei, neuerZug, schwinge, type Vorfall } from './bewegung.js';
+import { beginneHochzug, freiDaneben, freigeschoben, greife, griffBei, neuerZug, schwinge, type Vorfall } from './bewegung.js';
 import type { Badlage, Flaeche, Lauffigur, Punkt } from './typen.js';
 import { MENSCH, SCHWIMMEN } from './werte.js';
 import { schwimmhoehe } from './wanne.js';
@@ -40,7 +40,11 @@ export function schwimmen(f: Lauffigur, lenkung: Punkt, zieht: boolean, fest: re
   const vx = lenkung.x * SCHWIMMEN.tempo * dt + Math.sin(f.winkel) * mehr, vz = lenkung.z * SCHWIMMEN.tempo * dt + Math.cos(f.winkel) * mehr;
   // Auch wer stillhält: Ein Boot, das gegen ihn treibt, schiebt ihn beiseite.
   const n = Math.max(1, Math.ceil(Math.hypot(vx, vz) / 0.1));
-  for (let i = 0; i < n; i++) { const p = freigeschoben(f.x + vx / n, f.y, f.z + vz / n, MENSCH.stufeLuft, fest); if (p) { f.x = p.x; f.z = p.z; } }
+  for (let i = 0; i < n; i++) {
+    // Geht der Schritt nicht, bleibt er; klemmt ihn ein Boot gegen die Wand, taucht er darunter weg (wie in trage()).
+    const p = freigeschoben(f.x + vx / n, f.y, f.z + vz / n, MENSCH.stufeLuft, fest) ?? freigeschoben(f.x, f.y, f.z, MENSCH.stufeLuft, fest) ?? freiDaneben(f, fest);
+    if (p) { f.x = p.x; f.z = p.z; }
+  }
   f.tempo = Math.hypot(f.x - von.x, f.z - von.z) / dt;
   f.vx = f.vz = f.vy = 0;
   f.sprungWunsch = f.nachsicht = 0;
