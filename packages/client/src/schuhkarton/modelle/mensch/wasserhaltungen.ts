@@ -15,7 +15,7 @@ const SEITEN: readonly (readonly [Seite, 1 | -1])[] = [['L', 1], ['R', -1]];
 /** So oft je Sekunde zieht man durch, und so oft schlagen die Beine. */
 const ZUG = 0.85, BEINSCHLAG = 2.1;
 /** So hoch (m) hängt die Hüfte über dem Ort der Figur, mindestens. */
-const HUEFTE = 0.42;
+const HUEFTE = 0.55;
 
 /** Alles treibt ein wenig, auch wer nichts tut, und jeder in seinem eigenen Takt. */
 const schaukelt = (l: Lauf, tempo: number, ab = 0): number => welle(l.zeit * tempo + l.nummer * 0.37 + ab);
@@ -136,7 +136,7 @@ function wirbelt(p: Pose, l: Lauf): void {
   const u = klemme(l.t / 1, 0, 1), um = 1 - (1 - u) ** 2, klein = spur(u, [0, 0], [0.2, 1], [0.65, 0.6], [1, 0]), r = welle(l.t * 2.3) * (1 - u * 0.5);
   schwebt(p, l);
   p.kipp -= 2 * Math.PI * um - 0.14;
-  p.wurzelY += (0.16 * klein) / l.bau.bein;
+  p.wurzelY += (0.24 * klein) / l.bau.bein;
   p.roll += 0.3 * r * (1 - u);
   p.beuge += 0.45 * klein;
   p.kopfNick += 0.25 * klein;
