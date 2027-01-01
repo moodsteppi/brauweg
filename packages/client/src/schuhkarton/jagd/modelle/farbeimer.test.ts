@@ -4,7 +4,10 @@ import { Group, Vector3, type Bone, type InstancedMesh, type Mesh, type SkinnedM
 import { describe, expect, it } from 'vitest';
 
 import { FARBWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { EIMER, EIMERBRETT, EIMERFARBEN, EIMERKNALL, eimerlage, EIMERROHR, HAKENUM, HEBTUM, KIPPPLATZ, KLECKS, KNALLUM, LOSUM, WINDE } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
+import {
+  EIMER_MASS as EIMER, EIMERBRETT_MASS as EIMERBRETT, EIMERFARBEN, EIMERKNALL_MASS as EIMERKNALL, eimerlageMass as eimerlage, EIMERROHR_MASS as EIMERROHR, HAKENUM, HEBTUM, KIPPPLATZ_MASS as KIPPPLATZ,
+  KLECKS_MASS as KLECKS, KNALLUM, LOSUM, WINDE_MASS as WINDE,
+} from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import type { EimerStand, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';

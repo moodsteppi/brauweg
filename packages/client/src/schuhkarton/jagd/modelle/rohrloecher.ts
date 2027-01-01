@@ -4,7 +4,8 @@
  * Wie es innen aussieht, steht in rohrbau.ts.
  */
 import { MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARTENTUEREN, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { ortImPlan, richtungImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
+import { AUSSENWAND, GARAGE, GARTENTUEREN, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHRLOECHER, rohrDavor, type Rohrloch } from '@brauweg/schuhkarton-kern/jagd/rohre';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
@@ -56,14 +57,15 @@ function lang(k: Bastler, von: readonly [number, number, number], bis: readonly 
 const LEITUNGEN: Readonly<Record<number, readonly [seite: number, hoch: number, quer: number]>> = { 1: [1, 2.9, 1.7], 2: [-1, 2.8, 1.8], 3: [-1, 2.9, 1.7], 5: [1, 3, 1.8], 7: [1, 2.8, 1.9] };
 
 function loch(h: Haus, l: Rohrloch, nr: number): void {
-  const p = rohrDavor(l), a = abteilBei(h, p.x, p.z), { k } = a, da = lage(l.x, 0, l.z, Math.atan2(l.nx, l.nz));
+  // In der Garage in den Maßen ihres Plans. Die Öffnung selbst sitzt in der Mauer, also zählt, wo man davor steht.
+  const p = rohrDavor(l), a = abteilBei(h, p.x, p.z), { k } = a, drueben = a === h.garage, { x, z } = drueben ? ortImPlan(l) : l, n = drueben ? richtungImPlan({ x: l.nx, z: l.nz }) : { x: l.nx, z: l.nz }, dreh = Math.atan2(n.x, n.z), da = lage(x, 0, z, dreh);
   // Mauern und Kleiderschrank sind für das Alien abgeschnitten: Dort wird die Öffnung so niedrig wie die Mauselöcher.
   k.an(l.in === 'wand' || l.in === 'schrank' ? a.loch : a.fest, () => k.bei(da, () => {
     // Im Schuhregal liegt das Rohr offen im Fach.
     if (l.in === 'schuhregal') k.bei(lage(0, MITTE + 0.04, 0, 0, -R), () => k.drehkoerper([[LOCH + 0.04, 0], [LOCH + 0.04, 2.6]], 9, BLECH));
     k.bei(lage(0, 0, l.in === 'wand' ? VORN : 0), () => oeffnung(k));
   }));
-  k.an(a.boden, () => k.bei(amBoden(l.x, 0.045, l.z, Math.atan2(l.nx, l.nz)), () => schwelle(k)));
+  k.an(a.boden, () => k.bei(amBoden(x, 0.045, z, dreh), () => schwelle(k)));
   const oben = LEITUNGEN[nr];
   if (oben) k.an(a.oben, () => k.bei(da, () => leitung(k, ...oben)));
 }
@@ -81,6 +83,7 @@ export function rohrloecher(h: Haus): void {
     const [nord, west, ost] = GARTENTUEREN;
     seite((w, t) => [x0 - t, HOCH, w], z0 - d, 40.5, west!);
     seite((w, t) => [w, HOCH, z0 - t], x0 - d, x1 + d, nord!);
-    seite((w, t) => [x1 + t, HOCH, w], z0 - d, z1, ost!);
+    // Rechts verschwindet sie in der Garage.
+    seite((w, t) => [x1 + t, HOCH, w], z0 - d, GARAGE.z0 - AUSSENWAND + 0.1, ost!);
   });
 }

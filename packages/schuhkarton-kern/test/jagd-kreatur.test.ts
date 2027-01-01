@@ -179,7 +179,7 @@ test('Züge vom Gerät: Was nicht ins Feld passt, wird hineingeschoben, Unfug ab
 
 test('Der Glaskasten der Kreatur steht in der Höhle, davor ist Platz, und bis zum Schuhkarton und zu den Streichen ist es weit', () => {
   assert.ok(istFrei(TERRARIUMPLATZ.x, TERRARIUMPLATZ.y, TERRARIUMPLATZ.z, FEST));
-  assert.equal(raumBei(TERRARIUM.x, TERRARIUM.z), 'schlafzimmer');
+  assert.equal(raumBei(TERRARIUM.x, TERRARIUM.z), 'terrarien');
   assert.ok(Math.hypot(TERRARIUM.x - IM_KARTON.x, TERRARIUM.z - IM_KARTON.z) > 15, 'nicht zu nah am Schuhkarton');
   assert.ok(STREICHE.every((s) => Math.hypot(s.x - TERRARIUM.x, s.z - TERRARIUM.z) > 6));
   assert.ok(KREATURPLATZ.x > TERRARIUM.x - TERRARIUM.b / 2 && KREATURPLATZ.x < TERRARIUM.x + TERRARIUM.b / 2 && KREATURPLATZ.y > TERRARIUM.y);
@@ -195,7 +195,7 @@ test('Der Weg der Kreatur: Jede Stelle und jede Strecke ist frei, alles hängt z
     const x = punkte[a]!.x + (punkte[b]!.x - punkte[a]!.x) * t, z = punkte[a]!.z + (punkte[b]!.z - punkte[a]!.z) * t;
     assert.ok(istFrei(x, 0, z, FEST, 0.45), `${a}–${b} bei ${x.toFixed(1)} ${z.toFixed(1)}`);
   }
-  assert.deepEqual([...new Set(punkte.map((p) => raumBei(p.x, p.z)))].filter(Boolean).sort(), ['flur', 'kueche', 'schlafzimmer', 'wohnzimmer']);
+  assert.deepEqual([...new Set(punkte.map((p) => raumBei(p.x, p.z)))].filter(Boolean).sort(), ['flur', 'kueche', 'schlafzimmer', 'terrarien', 'wohnzimmer']);
   assert.ok(punkte[0]!.x > GLASHAUS.x1 && punkte[0]!.x < GLASHAUS.x1 + 2 && punkte[0]!.z > KLAPPE.z0 && punkte[0]!.z < KLAPPE.z1, 'Die erste liegt vor der großen Klappe.');
   assert.ok(DINGE.every((d) => punkte.slice(0, 1).every((p) => kreisGegen(p.x, p.z, 0.3, dingFlaeche(d.nr, d)) === null)));
 });

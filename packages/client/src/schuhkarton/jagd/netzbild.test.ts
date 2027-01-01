@@ -5,7 +5,6 @@ import type { Netzgang } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, NETZ } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
-import { gangboden } from './modelle/gangbogen';
 import { Lasernetz } from './modelle/lasernetz';
 import { netzhaltung, Netzuhr, netzzug, type Netzlage } from './netzbild';
 import { TAKTE } from './oberflaeche/Knoepfe';
@@ -51,9 +50,9 @@ it('zu jeder Ebene gehört ihre eigene Bewegung, von beiden Seiten', () => {
 describe('die Fäden', () => {
   /** Wie nah die Fäden dieser Ebene der Mitte des Gangs kommen, so hoch wie ein Körper. */
   const nah = (l: Lasernetz, nr: number): number => {
-    const a = l.netz.geometry.getAttribute('aA').array, boden = gangboden(ebeneX(nr));
+    const a = l.netz.geometry.getAttribute('aA').array;
     let weg = Infinity;
-    for (let i = 0; i < a.length; i += 3) { const y = a[i + 1]! - boden; if (Math.abs(a[i]! - ebeneX(nr)) < 0.15 && y > 0.2 && y < 1.2) weg = Math.min(weg, Math.abs(a[i + 2]! - NETZMITTE)); }
+    for (let i = 0; i < a.length; i += 3) { const y = a[i + 1]!; if (Math.abs(a[i]! - ebeneX(nr)) < 0.15 && y > 0.2 && y < 1.2) weg = Math.min(weg, Math.abs(a[i + 2]! - NETZMITTE)); }
     return weg;
   };
   const laufe = (l: Lasernetz, sekunden: number): void => { for (let t = 0; t < sekunden; t += 1 / 60) l.aktualisieren(1 / 60); };

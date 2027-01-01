@@ -5,7 +5,7 @@
  */
 import { Matrix4 } from 'three';
 
-import { MASCHINEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { MOTOR_MASS as M } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type P2 } from '../../../modelle/stil-haus';
 import { kasten, kreis, type Abteil } from '../formen';
@@ -13,7 +13,7 @@ import { MOTORPLATTE, vorDerPlatte } from '../raumschiff';
 import { MOTOR, motorlage, seilgriff, zeiten } from './ablauf';
 import type { Maschine } from './maschinen';
 
-const { motor: M } = MASCHINEN, R = Math.PI / 2, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
+const R = Math.PI / 2, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
 const ROT = papp('#d9583f', 1.5), STAHL = papp('#a9b3bd'), DUNKEL = papp('#4b4458', 1.3);
 /** Vorn sitzt das Gehäuse, aus dem das Seil kommt; der Auspuff schaut hinten links heraus. */
 const TROMMEL = { y: 0.75, z: 0.7, r: 0.32 } as const, AUSPUFF = { x: -0.72, y: 1.62, z: -0.42 } as const, WOLKEN = 3;

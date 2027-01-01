@@ -2,7 +2,8 @@
  * Lenken und Drücken an der Hakenkanone, am Seil und im Papierflugzeug: Was der Daumen meint, für den Kern übersetzt. Zielen und fliegen steuert man vom Bild aus (rechts ist
  * rechts), nicht vom Haus aus wie beim Laufen; am Seil zeigt der Knopf denselben Ring wie beim Zappeln.
  */
-import { DECKENRING } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { DECKENRING, DECKENRING_MASS } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { ortIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import { taktdruck } from '@brauweg/schuhkarton-kern/jagd/takt';
 import type { Lauffigur, Luftweg, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DT, SEIL } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -11,15 +12,15 @@ import { stickZuWelt } from '../kamera';
 import type { Zug } from '../vorhersage';
 
 /**
- * Von hier zielt man: fast senkrecht hinauf zum Ring. Unter dem Brett stünde es im Weg. Man schaut genau nach Westen, dann liegen die Balken im Bild gerade, und rechts und oben
+ * Von hier zielt man: fast senkrecht hinauf zum Ring. Unter dem Brett stünde es im Weg. Man schaut genau zur Mauer der Küche hin, dann liegen die Balken im Bild gerade, und rechts und oben
  * sind leichter zu treffen. Höhe wie im Kern.
  */
-export const ZIELORT: Punkt3 = { x: 42.9, y: 1.0, z: DECKENRING.z };
+export const ZIELORT: Punkt3 = { ...ortIn({ x: 42.9, z: DECKENRING_MASS.z }), y: 1.0 };
 /** Dorthin schaut man dabei, von oben gesehen. */
 export const ZIELGIER = Math.atan2(DECKENRING.x - ZIELORT.x, DECKENRING.z - ZIELORT.z);
 
 /** Und von hier auf den Kaugummi im Rolltor: hoch genug, dass das Raumschiff nicht im Weg steht, und vor dem Seil. */
-export const TORBLICK: Punkt3 = { x: 42.6, y: 9.4, z: 58.4 };
+export const TORBLICK: Punkt3 = { ...ortIn({ x: 42.6, z: 58.4 }), y: 9.4 };
 
 type Hangelnd = Extract<Luftweg, { art: 'seil' }>;
 /** Der Takt am Seil, wie ihn der Ring um den Knopf braucht. `rest`: So lange ist der letzte gerechnete Takt schon her. */

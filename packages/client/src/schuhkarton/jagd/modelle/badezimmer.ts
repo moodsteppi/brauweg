@@ -4,9 +4,10 @@
  */
 import { Vector3 } from 'three';
 
-import { AUSSENWAND, GARAGE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { alsUmriss, FENSTERLOCH, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
@@ -34,7 +35,7 @@ function huelle(h: Haus): void {
   // Davor liegt der Heizraum: Nur hinter ihm hat das Bad nach Osten eine eigene Außenseite, zur Rohrgasse hin.
   fassade(a, lage(B.x1 + D, 0, SUED, R), SUED - BADKERBE.z);
   // Was zwischen Wand und Fassade liegt: oben die Schnittkante für das Alien, tief unten die Füllung für den Sockel einer weggeblendeten Wand.
-  const ringe = [{ x0: B.x0 - D, x1: B.x0, z0: HAUSKANTE, z1: SUED }, { x0: V.x0, x1: HEIZRAUM.x0, z0: B.z0, z1: HEIZRAUM.z1 }, { x0: B.x1, x1: B.x1 + D, z0: BADKERBE.z, z1: SUED }, { x0: B.x0, x1: B.x1, z0: B.z1, z1: SUED }], nord = { x0: B.x0, x1: GARAGE.x0 - D, z0: HAUSKANTE, z1: B.z0 };
+  const ringe = [{ x0: B.x0 - D, x1: B.x0, z0: HAUSKANTE, z1: SUED }, { x0: V.x0, x1: HEIZRAUM.x0, z0: B.z0, z1: HEIZRAUM.z1 }, { x0: B.x1, x1: B.x1 + D, z0: BADKERBE.z, z1: SUED }, { x0: B.x0, x1: B.x1, z0: B.z1, z1: SUED }], nord = { x0: B.x0, x1: TERRARIENRAUM.x0 - D, z0: HAUSKANTE, z1: B.z0 };
   k.an(krone, () => {
     for (const r of [...ringe, nord]) k.bei(amBoden(0, SCHNITT, 0), () => k.blatt(alsUmriss(r), SCHNITTKANTE));
     // Hier langt das Alien hinüber: auf der Schnittkante ein farbiger Streifen, Pfeile in beide Richtungen.

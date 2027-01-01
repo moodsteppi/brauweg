@@ -2,7 +2,7 @@
  * Die Form des Lochs im Rolltor: die Untertasse, die hindurch wollte, ein wenig schief. Nur Rechnen. Sie schließt das Ei ein, durch das die Regeln fliegen lassen (LOCH im Kern):
  * Wo Blech zu sehen ist, darf man hängen bleiben, wo Himmel ist, nie.
  */
-import { LOCH, ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { LOCH_MASS as LOCH, ROLLTOR_MASS as ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 
 /** Von unten nach oben, gemessen von der Mitte: wie breit es dort zu jeder Seite ist. Unten der Bauch, dann der Rand, darüber die Kuppel. */
 const PROFIL: readonly (readonly [y: number, halb: number])[] = [[-2.5, 0.3], [-2.3, 1.35], [-1.8, 1.95], [-1.1, 2.5], [-0.5, 2.8], [0, 2.9], [0.35, 2.72], [0.8, 2.6], [1.4, 2.25], [1.9, 1.72], [2.3, 1.1], [2.5, 0.3]];
