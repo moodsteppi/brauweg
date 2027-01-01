@@ -31,6 +31,13 @@ describe('kulisse.css', () => {
     expect(css).not.toMatch(/(^|[\s,}]):root|(^|[\s,}])body\b/);
   });
 
+  it('schließt oben und unten mit einer Leiste aus dem Material der Szene ab', () => {
+    for (const k of KULISSEN) {
+      const farben = css.match(new RegExp(`\\.sg\\[data-kulisse='${k}'\\] \\{([^}]*)\\}`))![1]!;
+      for (const v of ['--k-kante-hoch', '--k-kante', '--k-kante-schatten']) expect(farben, `${k} ${v}`).toContain(`${v}: `);
+    }
+  });
+
   it('gilt nur, solange eine Kulisse steht', () => {
     expect(selektoren.filter((s) => !/\.sg-kulisse|\[data-kulisse|\.sg\[data-form='quer'\]/.test(s))).toEqual([]);
   });

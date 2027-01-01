@@ -98,7 +98,10 @@
 .sg[data-startseite][data-kulisse] .sg-oben .sg-online {
   box-shadow: 0 0 0 2px var(--k-zahlrand);
 }
-/* Kopfleiste und Reiter werfen einen Hauch Schatten auf die Szene, sonst liest sich die Kante wie ein abgeschnittenes Bild. */
+/* ---------- Die Kanten zu den Leisten ----------
+   Wo die Szene an Kopfleiste und Reiter stößt, sitzt oben und unten dieselbe Leiste aus ihrem eigenen Material
+   (`--k-kante…`): Wellpappe beim Schuhkarton, Holzbande mit Gras beim Golf. Ein Schatten allein machte aus hellem
+   Holz nur schmutziges. Die Knöpfe oben hängen davor. */
 .sg[data-kulisse]::before,
 .sg[data-kulisse]::after {
   content: '';
@@ -106,16 +109,26 @@
   z-index: 1;
   left: 0;
   right: 0;
-  height: 14px;
   pointer-events: none;
 }
 .sg[data-kulisse]::before {
   top: 0;
-  background: linear-gradient(rgba(10, 16, 12, 0.5), transparent);
+  height: var(--k-kante-hoch);
+  background: var(--k-kante);
+  box-shadow: var(--k-kante-schatten);
 }
 .sg[data-kulisse]::after {
   bottom: 0;
-  background: linear-gradient(transparent, rgba(10, 16, 12, 0.45));
+  height: var(--k-kante-hoch);
+  background: var(--k-kante);
+}
+.sg[data-kulisse] > .sg-oben {
+  top: 7px;
+}
+/* Hinter der Kopfleiste liegt sonst die Spielstube der App: Ihre Laternen und Balken schnitt die Szene mittendurch.
+   Oben ist es genau die Farbe von `.hb` (app-hintergrund.css), die auch der Browser neben die Uhr setzt. */
+.hb .hb-reiterplatz.is-start:has(.sg[data-kulisse]) {
+  background: linear-gradient(#142522, #0e1b18 100px);
 }
 /* Der leere Platz ist gemalt: ein Ausschnitt im Karton, ein Loch im Grün. */
 .sg[data-kulisse] .kr-leer {
@@ -205,6 +218,9 @@
   --k-senf: #f6bf3f;
   --k-band: #ecd9a2;
   --k-schatten: 2px 3px 0 rgba(45, 42, 50, 0.32);
+  --k-kante-hoch: 14px;
+  --k-kante: url('/start/gruppe/kulisse/schuhkarton/rand.svg') left top repeat-x;
+  --k-kante-schatten: 0 4px 0 rgba(45, 42, 50, 0.28);
   /* Von Hand gerissene Enden eines Klebestreifens. */
   --k-riss: polygon(0 4%, 2.5% 26%, 0 48%, 2.5% 72%, 0 96%, 100% 100%, 97.5% 76%, 100% 52%, 97.5% 28%, 100% 0);
 }
@@ -420,6 +436,20 @@
   --k-brett: linear-gradient(rgba(255, 214, 150, 0.35), rgba(255, 214, 150, 0.35)), url('/start/gruppe/kulisse/golf/holz.webp') center / 180px;
   --k-brettkante: inset 0 1.5px 0 rgba(255, 244, 214, 0.9), inset 0 -2px 0 rgba(90, 40, 10, 0.45), 0 2px 4px rgba(20, 40, 10, 0.45);
   --k-kartenkante: 0 0 0 1.5px rgba(28, 61, 26, 0.55), 0 4px 0 1px rgba(20, 50, 16, 0.5), 0 7px 10px rgba(10, 40, 10, 0.3);
+  --k-kante-hoch: 13px;
+  /* Ein Stück aus der Mitte eines Bretts, ohne Fuge: Oberkante im Licht, Unterkante im Schatten. */
+  --k-kante-licht: linear-gradient(rgba(255, 232, 186, 0.85) 0 1px, rgba(255, 176, 92, 0.28) 1px calc(100% - 3px), rgba(88, 38, 10, 0.72) calc(100% - 3px));
+  --k-kante: var(--k-kante-licht), url('/start/gruppe/kulisse/golf/holz.webp') 0 -20px / 200px;
+  --k-kante-schatten: 0 3px 5px rgba(20, 40, 10, 0.5);
+}
+/* Unten wächst vor der Bande Gras. */
+.sg[data-kulisse='golf']::after {
+  height: calc(var(--k-kante-hoch) + 14px);
+  padding-top: 14px;
+  background:
+    url('/start/gruppe/kulisse/golf/rand.svg') left top repeat-x,
+    var(--k-kante-licht) content-box,
+    url('/start/gruppe/kulisse/golf/holz.webp') 0 -20px / 200px content-box;
 }
 /* Karten mit grünem Kopfstreifen wie eine Scorekarte. */
 .sg[data-startseite][data-kulisse='golf'] .sg-oben :is(.sg-pille, .sg-rund) {

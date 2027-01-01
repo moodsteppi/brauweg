@@ -11,6 +11,14 @@ die Bedingung bei der Abnahme. Darum hängt alles an `.sg[data-kulisse]`, und
 `.hb-tabs` durch. Überlagerungen (Spielwahl, Freunde, Emote-Rad, Sprechblasen)
 bleiben ebenfalls, wie sie sind.
 
+**Der Übergang dazwischen gehört zur Kulisse.** Oben und unten schließt die Szene
+mit einer Leiste aus ihrem eigenen Material ab (`--k-kante…` je Spiel): Wellpappe
+mit Tuschelinie beim Schuhkarton, eine Holzbande mit Gras davor beim Golf. Vorher lag
+dort ein dunkler Verlauf, der auf hellem Holz und heller Tapete wie Schmutz
+aussah. Hinter der Kopfleiste steht, solange eine Kulisse zu sehen ist, das ruhige
+Dunkelgrün der App statt der Spielstube: Deren Laternen schnitt die Szene
+mittendurch.
+
 ## Wie es gebaut ist
 
 | Datei | wofür |
