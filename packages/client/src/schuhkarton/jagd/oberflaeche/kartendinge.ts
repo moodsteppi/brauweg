@@ -65,7 +65,7 @@ export function dingtext({ sorte, art }: Kartending): string {
   if (sorte === 'ort') return t(`schuhkarton.karte.ort.${art}.text`);
   if (sorte === 'streich') return t(`schuhkarton.karte.streich.${art}.text`);
   if (sorte === 'ausgang') {
-    const auf = t(art === 'grabung' ? 'schuhkarton.karte.ausgang.grabung.text' : 'schuhkarton.karte.ausgang.text').replace('{werkzeug}', t(`schuhkarton.jagd.werkzeug.${WERKZEUG_FUER[art as AusgangArt]}`)), waffe = WAFFE_FUER[art as AusgangArt];
+    const auf = t(art === 'grabung' ? 'schuhkarton.karte.ausgang.grabung.text' : art === 'wurmloch' ? 'schuhkarton.karte.ausgang.wurmloch.text' : 'schuhkarton.karte.ausgang.text').replace('{werkzeug}', t(`schuhkarton.jagd.werkzeug.${WERKZEUG_FUER[art as AusgangArt]}`)), waffe = WAFFE_FUER[art as AusgangArt];
     return waffe ? `${auf} ${t('schuhkarton.karte.ausgang.waffe').replace('{waffe}', t(`schuhkarton.minispiel.panne.${waffe}`))}` : auf;
   }
   return t(`schuhkarton.karte.${sorte}`);

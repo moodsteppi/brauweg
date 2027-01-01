@@ -20,10 +20,10 @@ export const NETZFARBEN = ['#4f8fb0', '#e0a93a', '#a2588c', '#d9785f'] as const;
 /** Und die Rohre in den Wänden: an ihren Öffnungen, innen am Rand und auf der Karte. */
 export const ROHRFARBE = '#2fb3a0';
 /**
- * Die Ausgänge einer Runde, nach Ausgangfarbe: blau, orange, pink für die drei im Haus, grün immer für den gegrabenen unter der Erde, violett für den durch die Luft. Schild und Boden am Ausgang, der Ring unter seinem Werkzeug, die Zeichen
+ * Die Ausgänge einer Runde, nach Ausgangfarbe: blau, orange, pink für die drei im Haus, grün immer für den gegrabenen unter der Erde, violett für den durch die Luft, türkis für das Wurmloch. Schild und Boden am Ausgang, der Ring unter seinem Werkzeug, die Zeichen
  * im Bild und die Karte haben dieselbe. Kräftiger als alles andere im Haus, damit man sie nicht mit einem Tunnel oder einer Figur verwechselt.
  */
-export const AUSGANGFARBEN = ['#2474e5', '#f27a0a', '#e6308a', '#17a34a', '#7a3ff2'] as const;
+export const AUSGANGFARBEN = ['#2474e5', '#f27a0a', '#e6308a', '#17a34a', '#7a3ff2', '#08b4d8'] as const;
 /** Nur diese werden an die Ausgänge im Haus verteilt. */
 export const HAUSFARBEN = AUSGANGFARBEN.slice(0, 3);
 /** So tief liegt der Boden unter der Kellerluke. */

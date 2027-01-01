@@ -164,7 +164,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3, filter: 2.6,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3, filter: 2.6, wurmloch: 1.6,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
     flieger: 0, steigrohr: 4.6,
     // Vom Rohr in der Wand auf das Brett mit dem Farbeimer (eimerplatz.ts); hinunter rutscht man auch hier (`rutscht` in FARBEIMER).
@@ -200,6 +200,8 @@ export const ERKUNDEN = {
   werkzeug: 14,
   /** So nah geht man daran vorbei und hat es. */
   greifen: 1.1,
+  /** Mindestens so weit vom Wurmloch liegt der Sternring. */
+  ringWeit: 42,
 } as const;
 
 // ---------------------------------------------------------------- Der Weg durch die Luft (flieger.ts, luftweg.ts)
@@ -405,6 +407,11 @@ export const KNACK = {
    * Sekunde) vergisst das Tempo, was war.
    */
   kurbeln: { umdrehungen: 12, tipp: 0.34, hoechstens: 2.6, vorrat: 0.6, langsam: 0.85, warnt: 1.3, anlauf: 1.2, pause: 2.5, glatt: 1.6 },
+  /**
+   * Am Wurmloch, im Bogenmaß. `bild`: So weit liegen die drei Sterne auseinander, ungleich, damit es nur eine Stellung gibt. `tempo`: So schnell kreisen sie vor jedem Treffer. Liegt der Ring höchstens
+   * `genau` daneben, sitzt er. `pause`: So lange danach zählt noch nichts, damit ein zitternder Finger nicht zweimal loslässt.
+   */
+  marken: { bild: [0, 1.85, 3.9], tempo: [0.7, 0.95, 1.25], genau: 0.2, pause: 0.45 },
   /**
    * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler vier bis sieben Sekunden und verzeiht viel: Die Kreatur zu befreien soll ein Spaß sein und keine Prüfung. Ein Fehler macht Lärm,
    * kostet aber nur ein Stück: Der Schnitt bleibt stehen, der Haken geht an die letzte Ecke zurück, und vom Halten bleibt ein Teil (`bleibt`).
@@ -975,7 +982,7 @@ export const WAFFE = {
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
   morsch: 2,
 } as const;
-export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber', 'algen'];
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber', 'algen', 'faden'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
 /** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
 const WAFFENSPIEL = {
@@ -1019,6 +1026,8 @@ const WAFFENSPIEL = {
    * ist `flug` Sekunden unterwegs und wird dabei bis zu `drift` zur Seite getrieben, in `stromtakt` Sekunden einmal hin und her. `steigt`: So lange braucht sie mit der Blase höchstens hinauf.
    */
   algen: { abstand: 0.45, schlitze: [0.22, 0.5, 0.78], unten: 0.95, oben: 0.17, eiert: 0.035, takt: { von: 2.3, bis: 2.9 }, gilt: { von: 0.1, bis: 0.86 }, flug: 0.4, drift: 0.13, stromtakt: 4.6, steigt: 0.7, trifft: 0.105 },
+  /** `oesen`: so viele sitzen gleichmäßig am Rand, `radius` von der Mitte, und laufen in `takt` Sekunden einmal herum. Die Nadel fliegt `flug` Sekunden: Man zielt dorthin, wo die Öse dann ist. */
+  faden: { abstand: 0.4, oesen: 5, radius: 0.33, takt: { von: 7, bis: 9 }, flug: 0.35, trifft: 0.11 },
 } as const;
 
 export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung', 'planet'];

@@ -155,6 +155,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'harz': return { art: 'harz', ab: r3(a.ab), start: r3(a.start), reihe: [...a.reihe], drin: a.drin };
     case 'dornen': return { art: 'dornen', glut: a.glut.map((g) => ({ x: r3(g.x), y: r3(g.y), r: r3(g.r) })), ranken: a.ranken.map((p) => ({ x: r3(p.x), y: r3(p.y) })) };
     case 'algen': return { art: 'algen', ab: r3(a.ab), saeulen: a.saeulen.map((s) => ({ takt: r3(s.takt), start: r3(s.start) })), strom: r3(a.strom), zu: [...a.zu], landet: a.landet && r3(a.landet) };
+    case 'faden': return { art: 'faden', ab: r3(a.ab), takt: r3(a.takt), start: r3(a.start), naht: a.naht, landet: a.landet && r3(a.landet) };
     case 'biber': return { art: 'biber', ab: r3(a.ab), reihen: a.reihen.map((r) => ({ takt: r3(r.takt), start: r3(r.start) })), fest: a.fest, landet: a.landet && r3(a.landet) };
     case 'kaugummi': return {
       art: 'kaugummi', loecher: a.loecher.map((l) => ({ x: r3(l.x), y: r3(l.y), r: r3(l.r) })), voll: [...a.voll], seit: a.seit && r3(a.seit), geplatzt: a.geplatzt,
@@ -206,7 +207,7 @@ const durchgaengeSicht = (welt: Welt, alien: boolean): DurchgangSicht[] => welt.
   // Ob durch das Loch vom Anfang schon alle hinaus sind, erfährt es erst, wenn es zurück ist.
   if (alien && s.nr === STARTLOCH.nr && istWeg(welt)) return { nr: s.nr, zustand: welt.alien.pflicht!.startloch ? 'offen' : 'zu', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
   // Was es selbst geflickt hat, weiß es auch von weitem, und das bleibt so, wenn er heimlich wieder aufgeht: Fehlte es dann, wäre er verraten.
-  const geflickt = s.geflickt && { geflickt: s.geflickt };
+  const geflickt = { ...(s.geflickt && { geflickt: s.geflickt }), ...(s.gesperrt && { gesperrt: s.gesperrt }) };
   return verborgen
     ? { nr: s.nr, zustand: 'verriegelt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: s.farbe, drin: false, ...geflickt }
     : { nr: s.nr, zustand: s.zustand, riegel: s.riegel, auf: ungesehen ? 0 : s.auf, fortschritt: ungesehen ? 0 : r3(s.fortschritt), farbe: s.farbe, drin: s.drin, ...geflickt };
@@ -325,6 +326,7 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
     case 'kippkasten': case 'echo': case 'halbieren': case 'schatten': case 'kaefer': return gerundet(a, r3);
     case 'kurbeln': return { ...a };
+    case 'marken': return { ...a, ab: r3(a.ab), winkel: r3(a.winkel) };
     // Der Pegel genauer als der Rest: Das Gerät rechnet Schritt für Schritt weiter, und knapp am Rand entscheidet das letzte Stück.
     case 'giessen': return { art: 'giessen', seit: r3(a.seit), schritt: a.schritt, pegel: r5(a.pegel), strahl: r5(a.strahl), giesst: a.giesst, gehalten: r3(a.gehalten), durst: [...a.durst] };
   }

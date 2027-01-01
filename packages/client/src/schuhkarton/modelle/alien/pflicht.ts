@@ -27,7 +27,7 @@ const SCHAUT: Record<SpielArt, number> = {
   // Vor den Ausgängen: die Mauer hinten, das Fenster rechts, das Gitter links, die Luke schräg vorn, das Klo vorn, Abfluss und Rolltor hinten in der Garage; am gegrabenen Gang steht es draußen und schaut zum Haus.
   magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: winkelIn(Math.PI / 2), nagler: -0.62, schweiss: -Math.PI / 2, schwerkraft: 0, harpune: 0, kaugummi: winkelIn(Math.PI / 2),
   // Im Wildgarten: schräg hinüber zum Kobel, geradeaus zur Hecke und am Steg vorbei zum Damm. Der Filter hängt an der Südwand vom Terrarienraum.
-  harz: 0.87, dornen: 0, biber: -1.2, algen: 0,
+  harz: 0.87, dornen: 0, biber: -1.2, algen: 0, faden: 0,
 };
 /**
  * So hält es eine Waffe: der Griff in der Rechten, der Lauf in der Linken. `ruck`: Stöße je Sekunde, 0 bei einem Strahl. `zielt`: So weit wandern beide Hände zusammen
@@ -49,6 +49,8 @@ const HAELT: Record<WaffenArt, { ruck: number; zielt: (t: number) => readonly [n
   harz: { ruck: 1.3, zielt: (t) => [[-0.4, 0, 0.45, 0][Math.floor(t * 1.3) % 4]!, [2.1, 2.5, 2.1, 1.75][Math.floor(t * 1.3) % 4]!] },
   dornen: { ruck: 0.7, zielt: (t) => [-0.8 + 1.6 * Math.min(1, ((t * 0.7) % 1) * 1.3), [-0.4, 0, 0.35][Math.floor(t * 0.7) % 3]!] },
   // Der Filter hängt hoch. Es geht mit der Blase hinauf und ruckt, wenn sie oben ist.
+  // Stich für Stich von einer Seite auf die andere.
+  faden: { ruck: 1.4, zielt: (t) => [[-0.5, 0.45, -0.3, 0.55, 0][Math.floor(t * 1.4) % 5]!, [0.3, 0.1, -0.35, 0.35, 0.55][Math.floor(t * 1.4) % 5]!] },
   algen: { ruck: 0.7, zielt: (t) => [[-0.35, 0.3, 0][Math.floor(t * 0.7) % 3]!, 0.6 + 0.8 * ((t * 0.7) % 1)] },
   biber: { ruck: 0.8, zielt: (t) => [0.15 * Math.sin(t * 2.4), -0.8 + 0.18 * (Math.floor(t * 0.8) % 4)] },
 };
@@ -193,7 +195,7 @@ export function werkle(spiel: SpielArt, t: number, seite: 1 | -1, ort: Vector3, 
 const WIEGT: Record<SpielArt, { weit: number; tempo: number }> = {
   kabel: { weit: 0.16, tempo: 7 }, kessel: { weit: 0.3, tempo: 1.9 }, suppe: { weit: 0.24, tempo: 5 }, socken: { weit: 0.4, tempo: 2.4 }, fliege: { weit: 0.55, tempo: 1.7 },
   rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 }, schalter: { weit: 0.3, tempo: 4.5 }, fernseher: { weit: 0.2, tempo: 2.8 }, motor: { weit: 0.26, tempo: 2.2 }, wanne: { weit: 0.3, tempo: 2.6 }, heizung: { weit: 0.38, tempo: 2.9 }, planet: { weit: 0.3, tempo: 2.6 },
-  algen: { weit: 0.24, tempo: 2 }, magnet: { weit: 0.26, tempo: 2.4 }, frost: { weit: 0.4, tempo: 1.6 }, nagler: { weit: 0.22, tempo: 3.2 }, schweiss: { weit: 0.3, tempo: 1.3 }, schaum: { weit: 0.3, tempo: 3.8 }, netz: { weit: 0.24, tempo: 1.8 }, pfropfen: { weit: 0.28, tempo: 2.4 }, schwerkraft: { weit: 0.4, tempo: 1.1 }, harpune: { weit: 0.24, tempo: 2.1 }, kaugummi: { weit: 0.26, tempo: 1.9 }, harz: { weit: 0.24, tempo: 2.6 }, dornen: { weit: 0.4, tempo: 1.5 }, biber: { weit: 0.3, tempo: 2 },
+  algen: { weit: 0.24, tempo: 2 }, faden: { weit: 0.22, tempo: 2.8 }, magnet: { weit: 0.26, tempo: 2.4 }, frost: { weit: 0.4, tempo: 1.6 }, nagler: { weit: 0.22, tempo: 3.2 }, schweiss: { weit: 0.3, tempo: 1.3 }, schaum: { weit: 0.3, tempo: 3.8 }, netz: { weit: 0.24, tempo: 1.8 }, pfropfen: { weit: 0.28, tempo: 2.4 }, schwerkraft: { weit: 0.4, tempo: 1.1 }, harpune: { weit: 0.24, tempo: 2.1 }, kaugummi: { weit: 0.26, tempo: 1.9 }, harz: { weit: 0.24, tempo: 2.6 }, dornen: { weit: 0.4, tempo: 1.5 }, biber: { weit: 0.3, tempo: 2 },
 };
 export const wiegt = (spiel: SpielArt, t: number): number => WIEGT[spiel].weit * Math.sin(t * WIEGT[spiel].tempo);
 
@@ -227,6 +229,7 @@ export function arbeitsblick(spiel: SpielArt, t: number, aus: Vector3): Vector3 
     case 'harpune': return aus.set(0.4 * Math.sin(t * 1.7), 2.6 + 0.5 * Math.abs(Math.sin(t * 3.2)), -4.6);
     case 'harz': return aus.set(0.3 * Math.sin(t * 2.1), 9.4, -4.4);
     case 'dornen': return aus.set(1.1 * Math.sin(t * 1.5), 2.6, -4.6);
+    case 'faden': return aus.set(0.6 * Math.sin(t * 1.9), 3.8 + 0.5 * Math.cos(t * 1.9), -4.4);
     case 'algen': return aus.set(0.5 * Math.sin(t * 1.5), 7.4 + 0.5 * Math.sin(t * 2.2), -4.4);
     case 'biber': return aus.set(0.2 * Math.sin(t * 1.7), 1.6, -4.4);
     case 'magnet': case 'schweiss': case 'schaum': case 'pfropfen': return aus.set(0.4 * Math.sin(t * 1.7), 3, -4.6);

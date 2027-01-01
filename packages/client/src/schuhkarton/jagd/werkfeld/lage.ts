@@ -7,6 +7,7 @@
  * und lässt sich für jedes Bildmaß hin und zurück prüfen.
  */
 import { FILTERKLAPPE } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { WURMLOCHRING } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt3, SpielArt, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DAMM, SCHNEISE, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { TERRARIUMFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -124,6 +125,8 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Im Wildgarten: vor dem Törchen vom Kobel, vor der Schneise und vor dem Damm, auf der Seite, auf der das Wasser steht.
   harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 5.84, heran: 1.23, dreht: 0.992, spaet: 3.447, steil: 1.231, buckel: 0.468 } },
   dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD, bogen: { hin: 12.617, heran: 1.119, dreht: 0.949, spaet: 4.435, steil: 1.128, buckel: 1.58 } },
+  // Vor dem Sternring an der Scheibe des kleinen Planeten; die Kamera kommt aus der offenen Tür zur Küche.
+  faden: { quer: p(WURMLOCHRING.x, WURMLOCHRING.y, WURMLOCHRING.z - 0.5, 0.0078), hoch: p(WURMLOCHRING.x, WURMLOCHRING.y - 0.15, WURMLOCHRING.z - 0.5, 0.0072), gier: SUED, neigung: 0.12, platz: 5.4, sicht: SCHUSSFELD, bogen: { hin: 10.848, heran: 1.037, dreht: 2.07, spaet: 3.585, steil: 1.23, buckel: 0.917, mitte: 3.762 } },
   // Der Filter hängt hoch an der Südwand vom Terrarienraum. Die Kamera bleibt vor dem Aquarium und schaut durch die Scheibe: Quer ist das Feld deshalb größer, sonst endete sie mitten im Glas.
   algen: { quer: p(FILTERKLAPPE.x, 7.6, FILTERKLAPPE.z - 1.1, 0.013), hoch: p(FILTERKLAPPE.x, 7.6, FILTERKLAPPE.z - 1.1, 0.0084), gier: SUED, neigung: 0.1, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 9.822, heran: 0.873, dreht: 1.517, spaet: 2.871, steil: 1.225, buckel: 0.865, mitte: 6 } },
   biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 9.171, heran: 1.257, dreht: 1.01, spaet: 3.243, steil: 1.295, buckel: 1.067, mitte: 5 } },
