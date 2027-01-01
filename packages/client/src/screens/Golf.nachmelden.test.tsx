@@ -11,12 +11,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * ohne das Nachmelden grün.
  */
 
-const { createTable } = vi.hoisted(() => ({ createTable: vi.fn() }));
+const { createTable, leaveTable, stand } = vi.hoisted(() => ({
+  createTable: vi.fn(),
+  leaveTable: vi.fn(),
+  /** Der Zustand, den der Kern gerade zeigt. */
+  stand: { z: null as unknown },
+}));
 
 vi.mock('../api', () => ({
   api: {
     createTable,
-    leaveTable: () => Promise.resolve({ ok: true }),
+    leaveTable,
     me: () => Promise.resolve({ id: 'konto-0', displayName: 'Ich' }),
     sucheStarten: () => new Promise(() => {}),
     sucheStand: () => new Promise(() => {}),
@@ -47,6 +52,15 @@ vi.mock('../useTable', () => ({
 }));
 
 /* Ein Kern, der schon am Ende steht: Beide Partien melden sich sofort fertig. */
+type Abschnitt = 'spiel' | 'pause' | 'fertig';
+/** Mitten im Loch, Schaupause nach dem letzten Loch oder fertig. */
+async function stelle(abschnitt: Abschnitt): Promise<void> {
+  const { ende } = await endzustand();
+  if (abschnitt !== 'fertig') ende.fertig = false;
+  if (abschnitt === 'spiel') ende.ergebnis = [];
+  else ende.aktuell.endeTakt = 0;
+  stand.z = ende;
+}
 async function endzustand(): Promise<{ ende: Partiezustand; karten: Karte[] }> {
   const { neuePartie, starteLoch } = await import('../minispiele/golf/physik');
   const karten = [(await import('../minispiele/golf/karten')).KARTEN[0]!];
@@ -57,16 +71,25 @@ async function endzustand(): Promise<{ ende: Partiezustand; karten: Karte[] }> {
   ende.eingelochtJeLoch = [[true, true]];
   return { ende, karten };
 }
-vi.mock('../minispiele/golf/netz', async () => {
-  const { ende, karten } = await endzustand();
+/*
+ * Die Zuglisten führt das ECHTE Netz — an ihnen hängt, ob nachgemeldet werden
+ * darf. Gestellt ist nur, was der Kern zeigt, und die Uhr.
+ */
+vi.mock('../minispiele/golf/netz', async (original) => {
+  const echt = await original<typeof import('../minispiele/golf/netz')>();
+  const { karten } = await endzustand();
   return {
-    Golfnetz: class {
-      kern = { takt: 0, zustand: () => ende, rechneBis: () => {} };
-      karten = karten;
-      taktJetzt = () => 0;
-      nimmSicht = () => {};
-      herzschlag = () => {};
-      abgewiesen = () => {};
+    ...echt,
+    Golfnetz: class extends echt.Golfnetz {
+      override get kern(): never {
+        return { takt: 0, zustand: () => stand.z, vorher: () => null, rechneBis: () => {} } as never;
+      }
+      override get karten(): readonly Karte[] {
+        return karten;
+      }
+      override taktJetzt(): number {
+        return 0;
+      }
     },
   };
 });
@@ -75,15 +98,19 @@ vi.mock('../minispiele/golf/zeichnen', () => ({
     setzeFarben(): void {}
     nimmEffekte(): void {}
     zeichne(): void {}
+    zuBild(): { px: number; py: number } {
+      return { px: 0, py: 0 };
+    }
   },
 }));
 vi.mock('../minispiele/golf/neu/Partie', async () => {
   const { useEffect } = await import('react');
-  const { ende } = await endzustand();
   return {
-    Partie: ({ onFertig }: { onFertig: (z: unknown) => void }) => {
-      useEffect(() => onFertig(ende), []);
-      return null;
+    Partie: ({ onFertig, onVerlassen }: { onFertig: (z: unknown) => void; onVerlassen: () => void }) => {
+      useEffect(() => {
+        if ((stand.z as Partiezustand).fertig) onFertig(stand.z);
+      }, []);
+      return <button type="button" aria-label="Zurück am Tisch" onClick={onVerlassen} />;
     },
   };
 });
@@ -98,17 +125,25 @@ import { GolfNeu } from './GolfNeu';
 const SITZE = [0, 1].map((seat) => ({ seat, displayName: `S${seat}`, accountId: `konto-${seat}`, isBot: seat === 1, avatarUrl: null, farbe: null }));
 const MELDUNG = { schlaege: [5, 4], pruef: 'x' };
 
-function tisch(send: (a: unknown) => void, bahn: string, teil: object = {}, status = 'open'): unknown {
+/** Was neben der Sicht des Moduls noch abweicht: Nachricht und Tisch. */
+interface Rahmen {
+  finished?: boolean;
+  tischStatus?: string;
+}
+
+function tisch(send: (a: unknown) => void, bahn: string, teil: object = {}, status = 'open', rahmen: Rahmen = {}): unknown {
   return {
     ...OHNE,
     view: {
       seat: 0,
+      revision: 7,
+      finished: rahmen.finished ?? false,
       view: {
         saat: 1, sitze: 2, loecher: 1, bahnen: [bahn], botSitze: [1], zuege: [], abIndex: 0,
         ausstiege: [], meldungen: {}, ausgang: null, taktMs: 50, vorlauf: 4, botStufe: 'standard', ...teil,
       },
     },
-    table: { seats: SITZE, status: 'running', rounds: 1, regelstand: 'r1' },
+    table: { seats: SITZE, status: rahmen.tischStatus ?? 'running', rounds: 1, regelstand: 'r1' },
     status,
     send,
     startNow: () => {},
@@ -123,10 +158,12 @@ async function warte(ms: number): Promise<void> {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await stelle('fertig');
   vi.useFakeTimers();
   tische = {};
   createTable.mockReset();
+  leaveTable.mockReset().mockResolvedValue({ ok: true });
   localStorage.clear();
 });
 afterEach(() => {
@@ -137,19 +174,35 @@ describe.each([
   { name: 'GolfNeu', Bildschirm: GolfNeu, bahn: 'neu-eisberg-1-eisscholle' },
   { name: 'Golf (alt)', Bildschirm: Golf, bahn: KARTEN[0]!.id },
 ])('$name: Ergebnis nachmelden', ({ Bildschirm, bahn }) => {
-  async function beginne(): Promise<{ send: ReturnType<typeof vi.fn>; zeige: (teil?: object, status?: string) => Promise<void> }> {
+  async function beginne(anfang: object = {}, mit = 'open'): Promise<{
+    send: ReturnType<typeof vi.fn>;
+    zeige: (teil?: object, status?: string, rahmen?: Rahmen) => Promise<void>;
+    /** Nur die Leitung wechselt; die Sicht bleibt dasselbe Objekt. */
+    leitung: (status: string, rahmen?: Rahmen) => Promise<void>;
+  }> {
     const send = vi.fn();
-    tische.t1 = tisch(send, bahn);
+    // Erst der Bildschirm, dann die Sicht — wie in echt: Der Aufbau räumt das
+    // Netz ab, und eine Sicht aus dem ersten Zeichnen wäre daraus verschwunden.
     const ansicht = render(<Bildschirm startTisch="t1" onBack={() => {}} />);
+    tische.t1 = tisch(send, bahn, anfang, mit);
+    ansicht.rerender(<Bildschirm startTisch="t1" onBack={() => {}} />);
     await warte(500);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]![0]).toMatchObject({ art: 'ergebnis', schlaege: [5, 4], jeLoch: [[5, 4]] });
-    const zeige = async (teil: object = {}, status = 'open'): Promise<void> => {
-      tische.t1 = tisch(send, bahn, teil, status);
+    const zeichne = async (): Promise<void> => {
       ansicht.rerender(<Bildschirm startTisch="t1" onBack={() => {}} />);
       await warte(0);
     };
-    return { send, zeige };
+    const zeige = async (teil: object = {}, status = 'open', rahmen: Rahmen = {}): Promise<void> => {
+      tische.t1 = tisch(send, bahn, teil, status, rahmen);
+      await zeichne();
+    };
+    const leitung = async (status: string, rahmen: Rahmen = {}): Promise<void> => {
+      const { view } = tische.t1 as { view: unknown };
+      tische.t1 = { ...(tisch(send, bahn, {}, status, rahmen) as object), view };
+      await zeichne();
+    };
+    return { send, zeige, leitung };
   }
 
   it('Meldung verloren: nach dem Wiederverbinden geht mit der neuen Sicht dieselbe noch einmal hinaus', async () => {
@@ -186,6 +239,132 @@ describe.each([
     await zeige(teil);
     await warte(NACHMELDE_MS * 5);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('hört auf, wenn die Partie ohne Ausgang geschlossen ist', async () => {
+    const { send, zeige } = await beginne();
+    await warte(NACHMELDE_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    await zeige({}, 'open', { finished: true });
+    await warte(NACHMELDE_MS * 5);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['finished', 'abandoned'])('hört auf, wenn nur noch der Tisch „%s" sagt und die Sicht alt ist', async (tischStatus) => {
+    const { send, leitung } = await beginne();
+    await warte(NACHMELDE_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    await leitung('open', { tischStatus });
+    await warte(NACHMELDE_MS * 5);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('wartet nach dem Wiederverbinden auf eine frische Sicht', async () => {
+    const { send, zeige, leitung } = await beginne({}, 'reconnecting');
+    await warte(20_000);
+    await leitung('open');
+    await warte(NACHMELDE_MS * 2);
+    expect(send).toHaveBeenCalledTimes(1);
+    await zeige();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+  });
+
+  it('nach vier Sekunden wieder da: Die Warteschlange hat gerade erst gesendet', async () => {
+    const { send, zeige, leitung } = await beginne({}, 'reconnecting');
+    await warte(4_000);
+    await leitung('open');
+    await zeige();
+    expect(send).toHaveBeenCalledTimes(1);
+    await warte(NACHMELDE_MS - 1);
+    expect(send).toHaveBeenCalledTimes(1);
+    await warte(1);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  describe('widerspricht keinem anderen Menschen', () => {
+    const zug = (sitz: number, takt: number, nr = 0): object => ({ sitz, takt, nr, rx: 0, ry: -1, kraft: 0.5 });
+    const ZU_ZWEIT = { botSitze: [], zuege: [zug(0, 10), zug(1, 12)] };
+
+    it('gleiche Zugliste: meldet nach, auch wenn die Sicht nur den Zuwachs trägt', async () => {
+      const { send, zeige } = await beginne(ZU_ZWEIT);
+      await zeige({ ...ZU_ZWEIT, abIndex: 2, zuege: [] });
+      await warte(NACHMELDE_MS);
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['ein fremder Schlag mehr', { ...ZU_ZWEIT, zuege: [...ZU_ZWEIT.zuege, zug(1, 30, 1)] }],
+      ['ein fremder Schlag mehr, als Zuwachs', { ...ZU_ZWEIT, abIndex: 2, zuege: [zug(1, 30, 1)] }],
+      ['ein eigener Schlag fehlt beim Server', { ...ZU_ZWEIT, zuege: [zug(1, 12)] }],
+      [
+        'gegangen, aber vorher etwas anderes gemeldet',
+        { ...ZU_ZWEIT, meldungen: { 1: MELDUNG }, ausstiege: [{ sitz: 1, abZug: 2 }] },
+      ],
+    ])('%s: meldet nicht nach', async (_was, teil) => {
+      const { send, zeige } = await beginne(ZU_ZWEIT);
+      await warte(NACHMELDE_MS);
+      expect(send).toHaveBeenCalledTimes(2);
+      await zeige(teil);
+      await warte(NACHMELDE_MS * 5);
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it('zu dritt zählt auch ein Ausstieg, den das Ergebnis nicht kennt', async () => {
+      const zuDritt = { ...ZU_ZWEIT, sitze: 3 };
+      const { send, zeige } = await beginne(zuDritt);
+      await warte(NACHMELDE_MS);
+      expect(send).toHaveBeenCalledTimes(2);
+      await zeige({ ...zuDritt, ausstiege: [{ sitz: 2, abZug: 2 }] });
+      await warte(NACHMELDE_MS * 5);
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['allein gegen Bots', { zuege: [zug(0, 10)] }, { zuege: [] }],
+      ['der andere ist ohne Meldung gegangen', ZU_ZWEIT, { ...ZU_ZWEIT, ausstiege: [{ sitz: 1, abZug: 2 }] }],
+    ])('%s: meldet trotz anderer Liste nach', async (_was, anfang, teil) => {
+      const { send, zeige } = await beginne(anfang);
+      await zeige(teil);
+      await warte(NACHMELDE_MS);
+      expect(send).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Zurück, bevor die Partie fertig ist', () => {
+    const endtafel = (): Element | null => document.querySelector('[data-golf-abschluss], .gf-rangliste');
+
+    async function tippeZurueck(abschnitt: Abschnitt): Promise<{ send: ReturnType<typeof vi.fn>; onBack: ReturnType<typeof vi.fn> }> {
+      await stelle(abschnitt);
+      const send = vi.fn();
+      const onBack = vi.fn();
+      const ansicht = render(<Bildschirm startTisch="t1" onBack={onBack} />);
+      tische.t1 = tisch(send, bahn);
+      ansicht.rerender(<Bildschirm startTisch="t1" onBack={onBack} />);
+      await warte(500);
+      expect(send).not.toHaveBeenCalled();
+      expect(endtafel()).toBeNull();
+      fireEvent.click(document.querySelector('.gf-zurueck-tisch, [aria-label="Zurück am Tisch"]')!);
+      await warte(0);
+      return { send, onBack };
+    }
+
+    it('in der Pause nach dem letzten Loch: melden und Endtafel zeigen statt aufgeben', async () => {
+      const { send, onBack } = await tippeZurueck('pause');
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0]![0]).toMatchObject({ art: 'ergebnis', schlaege: [5, 4], jeLoch: [[5, 4]] });
+      expect(endtafel()).not.toBeNull();
+      expect(leaveTable).not.toHaveBeenCalled();
+      expect(onBack).not.toHaveBeenCalled();
+    });
+
+    it('mitten im Loch: aufgeben und gehen wie bisher', async () => {
+      const { send, onBack } = await tippeZurueck('spiel');
+      expect(send.mock.calls).toEqual([[{ art: 'aufgabe' }]]);
+      expect(leaveTable).toHaveBeenCalledWith('t1');
+      expect(onBack).toHaveBeenCalledTimes(1);
+      expect(endtafel()).toBeNull();
+    });
   });
 
   it('verlassen: danach geht nichts mehr hinaus', async () => {

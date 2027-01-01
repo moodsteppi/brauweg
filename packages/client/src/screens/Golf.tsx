@@ -14,7 +14,7 @@ import {
 } from '../minispiele/golf/farben';
 import type { Abschlussdaten } from '../minispiele/golf/abschluss';
 import { schlagAus, vorschau } from '../minispiele/golf/eingabe';
-import { useErgebnismeldung } from '../minispiele/golf/ergebnismeldung';
+import { letztesLochZuEnde, useErgebnismeldung } from '../minispiele/golf/ergebnismeldung';
 import { Kamera } from '../minispiele/golf/kamera';
 import { type Karte, loeseBahnen } from '../minispiele/golf/karte';
 import { Bahnauswahl, BahnauswahlAnzeige, Bahnminiatur } from '../minispiele/golf/Bahnauswahl';
@@ -460,8 +460,30 @@ export function Golf({
     if (startTisch) onBack();
   }, [tischId, startTisch, onBack]);
 
+  /**
+   * Das Ergebnis melden — und nachmelden, bis es in der Sicht steht
+   * (ergebnismeldung.ts, für beide Golf-Bildschirme).
+   */
+  const meldeErgebnis = useErgebnismeldung({
+    tischId,
+    tisch,
+    netz: () => netzRef.current,
+  });
+
   const verlasseUndZurueck = useCallback((): void => {
     const id = tischId;
+    /*
+     * Wer das letzte Loch hinter sich hat, hat zu Ende gespielt, auch wenn
+     * die Schaupause noch läuft: melden und die Endtafel zeigen, aber NICHT
+     * gehen. `leaveTable` liefe über HTTP, könnte die Meldung überholen und
+     * verwürfe am Tisch mit einem Menschen und Bots die ganze Partie. Der
+     * nächste Tipp auf Zurück geht hinaus.
+     */
+    const zustand = netzRef.current?.kern?.zustand();
+    if (abschluss === null && zustand !== undefined && letztesLochZuEnde(zustand)) {
+      setAbschluss(meldeErgebnis(zustand));
+      return;
+    }
     /*
      * Erst aufgeben, dann gehen: Die Plattform meldet einen Abwesenden erst
      * nach fuenf Minuten ab, und bis dahin warteten die anderen an jedem Loch
@@ -473,17 +495,7 @@ export function Golf({
     if (id && tisch.view !== null && abschluss === null) tisch.send({ art: 'aufgabe' });
     if (id) void api.leaveTable(id).catch(() => {});
     onBack();
-  }, [tischId, onBack, tisch, abschluss]);
-
-  /**
-   * Das Ergebnis melden — und nachmelden, bis es in der Sicht steht
-   * (ergebnismeldung.ts, für beide Golf-Bildschirme).
-   */
-  const meldeErgebnis = useErgebnismeldung({
-    tischId,
-    tisch,
-    partieKarten: () => netzRef.current?.karten ?? [],
-  });
+  }, [tischId, onBack, tisch, abschluss, meldeErgebnis]);
 
   /**
    * Replay eines Lochs öffnen (22.09.2026). Die Ereignisse werden JETZT aus

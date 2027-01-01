@@ -304,6 +304,31 @@ describe('Golfnetz: eigener Schlag', () => {
   });
 });
 
+describe('Golfnetz: Vergleichsbasis für das Nachmelden', () => {
+  const zug = (sitz: number, takt: number, nr = 0) => ({ sitz, takt, nr, rx: 0, ry: -1, kraft: 0.5 });
+
+  it('sind Kern und Server auf demselben Stand, sind beide gleich — samt Ausstieg und Zuwachs', () => {
+    const { netz } = aufbau();
+    const ausstiege = [{ sitz: 1, abZug: 2 }];
+    // Später eingetroffen, aber früher im Takt: Die Reihenfolge darf nichts ausmachen.
+    netz.nimmSicht(sicht({ zuege: [zug(0, 20)] }));
+    netz.nimmSicht(sicht({ abIndex: 1, zuege: [zug(1, 12)], ausstiege }));
+    expect(netz.rechenbasis()).not.toBe('');
+    expect(netz.serverbasis(ausstiege)).toBe(netz.rechenbasis());
+    expect(netz.serverbasis([])).not.toBe(netz.rechenbasis());
+  });
+
+  it('ein eigener Schlag, den der Server nicht hat, macht den Unterschied, bis er ankommt', () => {
+    const { netz, gesendet } = aufbau();
+    netz.nimmSicht(sicht());
+    netz.schlage(0, 0, -1, 0.5);
+    expect(netz.serverbasis([])).not.toBe(netz.rechenbasis());
+    const { zug: eigener } = gesendet[0] as { zug: Omit<GolfSicht['zuege'][number], 'sitz'> };
+    netz.nimmSicht(sicht({ zuege: [{ ...eigener, sitz: 0 }] }));
+    expect(netz.serverbasis([])).toBe(netz.rechenbasis());
+  });
+});
+
 describe('Golfnetz: ohne Bahnen', () => {
   it('baut keinen Kern und stuerzt nicht ab', () => {
     const { netz } = aufbau([]);
