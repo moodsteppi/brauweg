@@ -5,14 +5,19 @@
  * Gezeichnet wird im Rahmen des Betrachters (x rechts, y oben, z zum Auge): Die beiden Erden stehen so von überall, auch von oben, ganz im Bild. Beim Herumgehen drehen
  * sie sich mit, die Sterne dahinter nicht.
  */
-import { ACHSE, BROCKEN, RAKETEN, WECHSEL } from './inkursion';
+import { ACHSE, GEWITTER, RAKETEN, WECHSEL } from './inkursion';
 import { HALBMESSER } from './shader';
 
 export const INKURSION_PUNKTE = /* glsl */ `
 #ifdef INKURSION
   uniform float uU; uniform float uFunk; uniform float uRuhe; uniform float uZweite; uniform float uRiss; uniform float uNaht;
   uniform vec3 uErde[2];
-  uniform vec3 uKopf[${RAKETEN}]; uniform vec4 uSchweif[${RAKETEN}]; uniform vec4 uTreffer[${RAKETEN}]; uniform vec4 uBrocken[${BROCKEN}];
+  uniform float uKern;
+  uniform vec3 uBahnA[${RAKETEN}]; uniform vec3 uBahnM[${RAKETEN}]; uniform vec3 uBahnB[${RAKETEN}];
+  /** x: Flug (über 1: gelandet), y: Alter des Treffers, z: wie grell er blitzt. */
+  uniform vec3 uFlug[${RAKETEN}]; uniform vec4 uTreffer[${RAKETEN}];
+  /** Richtung und Stärke; positiv: erste Erde, negativ: zweite. */
+  uniform vec4 uGewitter[${GEWITTER}];
 
   const vec3 ACHSE = vec3(${ACHSE.map((x) => x.toFixed(4)).join(', ')});
   const vec3 QUER = vec3(${(-ACHSE[1]).toFixed(4)}, ${ACHSE[0].toFixed(4)}, 0.0);
@@ -28,9 +33,37 @@ export const INKURSION_PUNKTE = /* glsl */ `
     return mat3(ca, 0.0, -sa, 0.0, 1.0, 0.0, sa, 0.0, ca) * mat3(cn, -sn, 0.0, sn, cn, 0.0, 0.0, 0.0, 1.0);
   }
 
+  /** Wie weit ein Punkt von der gezackten Naht weg ist, in Breiten des Bands: unter 1 liegt er darin. */
+  float imBand(vec3 p) {
+    float wachs = clamp((uU - 0.7) / 0.3, 0.0, 1.0);
+    float ab = dot(p, ACHSE) + (wolkig(p * 0.9) - 0.5) * 2.2 + (rausch(p * 3.7) - 0.5) * 0.7;
+    return abs(ab) / (uNaht * (0.55 + 1.55 * wachs) + 1e-3);
+  }
+
+  /** Die Kruste in Schollen: x = Abstand zur nächsten Fuge, y = eine Zahl je Scholle. */
+  vec2 schollen(vec3 x) {
+    vec3 i = floor(x - 0.5);
+    float erst = 9.0, zweit = 9.0, wer = 0.0;
+    for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) for (int e = 0; e < 2; e++) {
+      vec3 z = i + vec3(float(a), float(b), float(e));
+      vec3 q = z + vec3(wuerfel(z), wuerfel(z + 3.1), wuerfel(z + 7.7)) - x;
+      float w = dot(q, q);
+      if (w < erst) { zweit = erst; erst = w; wer = wuerfel(z + 11.3); } else if (w < zweit) zweit = w;
+    }
+    return vec2(sqrt(zweit) - sqrt(erst), wer);
+  }
+
+  /** Die Farbe der Glut, von der Mitte (0) weißgelb bis zum Rand (1) tiefrot. */
+  vec3 glutfarbe(float d) {
+    vec3 c = mix(vec3(3.0, 2.5, 1.4), vec3(2.0, 0.62, 0.06), smoothstep(0.05, 0.42, d));
+    return mix(c, vec3(0.62, 0.05, 0.012), smoothstep(0.45, 1.0, d));
+  }
+
   /** Was die Treffer und die Naht an der Oberfläche der Erde k anrichten, an der Stelle n (Richtung von ihrer Mitte) und p (im Raum). */
   vec3 verwundet(vec3 c, int k, vec3 n, vec3 p) {
     float glimmt = 0.85 + 0.15 * sin(uFunk * 9.0 + rausch(n * 9.0) * 20.0);
+    // Die Sprünge um die Krater: kantig, und nur einmal gerechnet.
+    float sprung = -1.0;
     for (int i = 0; i < ${RAKETEN}; i++) {
       if (i % 2 == k) continue;
       float alter = uTreffer[i].w;
@@ -48,26 +81,48 @@ export const INKURSION_PUNKTE = /* glsl */ `
       // Risse laufen nach außen, je länger der Treffer her ist.
       float reicht = 0.12 + min(alter * 0.9, 0.3);
       if (weit < reicht) {
-        float ader = 1.0 - abs(2.0 * rausch(n * 13.0 + float(i) * 3.0) - 1.0);
-        c += vec3(1.3, 0.36, 0.06) * smoothstep(0.9, 0.99, ader) * (1.0 - weit / reicht) * glimmt;
+        if (sprung < 0.0) sprung = schollen(n * 17.0 + (rausch(n * 31.0) - 0.5) * 0.6).x;
+        c += vec3(1.3, 0.36, 0.06) * (1.0 - smoothstep(0.015, 0.07, sprung)) * (1.0 - weit / reicht) * glimmt;
       }
       // Blitz und Stoßwelle.
-      c += vec3(3.0, 2.3, 1.4) * exp(-alter / 0.012) * exp(-weit * weit / 0.018) * (1.0 - 0.7 * uRuhe);
+      float grell = uFlug[i].z * (1.0 - 0.7 * uRuhe);
+      c += vec3(3.0, 2.3, 1.4) * exp(-alter / 0.012) * exp(-weit * weit / 0.018) * grell;
+      // Der Feuerball leuchtet die Wolkendecke von unten aus, weit über ihn hinaus.
+      c += vec3(1.35, 0.5, 0.42) * exp(-weit * weit / 0.075) * exp(-alter / 0.035) * (0.4 + 0.6 * textureLod(tWolken, karte(lage(k) * n), 2.0).r) * (0.4 + 0.6 * grell);
       float ring = alter * 4.5;
       if (ring < 0.7) {
         float welle = (weit - ring) / (0.025 + ring * 0.09);
         c += vec3(1.0, 0.62, 0.34) * exp(-welle * welle) * pow(1.0 - ring / 0.7, 2.0) * (0.35 + 0.5 * rausch(n * 30.0));
       }
     }
-    // Die Naht, wo beide ineinanderstecken: weißer Kern, rote Ränder, Risse weit hinaus.
+    // Blitze in den Wolken.
+    for (int j = 0; j < ${GEWITTER}; j++) {
+      if (uGewitter[j].w == 0.0 || (uGewitter[j].w > 0.0) != (k == 0)) continue;
+      vec3 ab = n - uGewitter[j].xyz;
+      float zuckt = uRuhe > 0.5 ? 0.6 : step(0.35, rausch(vec3(uFunk * 23.0, float(j), 1.0)));
+      c += vec3(0.5, 0.42, 1.25) * abs(uGewitter[j].w) * zuckt * exp(-dot(ab, ab) / 0.02) * (0.35 + rausch(n * 17.0));
+    }
+    // Die Naht, wo beide ineinanderstecken: ein breites, gezacktes Band zerbrochener Kruste, dazwischen Glut, und Risse weit hinaus.
     if (uNaht > 0.0) {
-      float ab = abs(dot(p, ACHSE) + (wolkig(p * 1.1) - 0.5) * 1.5);
-      float breit = 0.16 + 0.42 * uNaht;
-      c = mix(c, vec3(0.07, 0.02, 0.015), (1.0 - smoothstep(breit, breit * 3.5, ab)) * uNaht * 0.8);
-      c += (vec3(3.0, 2.4, 1.6) * exp(-pow(ab / (breit * 0.55), 2.0)) + vec3(1.6, 0.32, 0.04) * exp(-pow(ab / (breit * 1.6), 2.0))) * uNaht * glimmt;
-      float ader = 1.0 - abs(2.0 * wolkig(p * 2.1) - 1.0);
-      c += vec3(1.4, 0.34, 0.04) * smoothstep(0.86, 0.98, ader) * (1.0 - smoothstep(0.4, 0.5 + 3.4 * uNaht, ab)) * uNaht * 1.2;
-      c += vec3(0.5, 0.13, 0.03) * exp(-ab / 1.6) * uNaht;
+      float d = imBand(p);
+      float ab = abs(dot(p, ACHSE));
+      // Weiter außen reißt die Kruste erst: kantige Sprünge, je weiter von der Naht, desto seltener.
+      if (d >= 1.0 && d < 3.4) {
+        vec2 r = schollen(p * 1.9 + (rausch(p * 5.0) - 0.5) * 0.5);
+        float reisst = (1.0 - smoothstep(1.0, 3.4, d)) * uNaht;
+        c += vec3(1.25, 0.28, 0.03) * (1.0 - smoothstep(0.012, 0.05, r.x)) * step(1.0 - reisst, rausch(p * 1.7 + 3.0)) * (0.4 + reisst);
+      }
+      if (d < 1.3) {
+        vec2 s = schollen(p * 3.3 + (rausch(p * 6.0) - 0.5) * 0.35);
+        float nah = max(0.0, 1.0 - d);
+        float breit = 0.035 + 0.34 * nah * nah;
+        float fuge = 1.0 - smoothstep(breit * 0.55, breit, s.x);
+        vec3 platte = vec3(0.055, 0.032, 0.028) * (0.4 + 1.4 * s.y) + vec3(0.5, 0.07, 0.01) * (1.0 - smoothstep(breit, breit + 0.22, s.x)) * nah;
+        vec3 glut = glutfarbe(d + 0.16) * (glimmt + 0.2 * sin(uFunk * 3.0 + s.y * 40.0));
+        vec3 band = mix(platte, glut, fuge);
+        c = mix(c, band, (1.0 - smoothstep(0.85, 1.3, d)) * smoothstep(0.0, 0.4, uNaht));
+      }
+      c += vec3(0.45, 0.1, 0.025) * exp(-ab / 1.7) * uNaht;
     }
     return c;
   }
@@ -75,6 +130,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
   /** Wie dunkel die Städte an dieser Stelle schon sind. */
   float ausgefallen(int k, vec3 n, vec3 p) {
     float dunkel = uNaht * (1.0 - smoothstep(1.0, 3.5, abs(dot(p, ACHSE))));
+    // Wo Rauch und Ruß stehen, sieht man ohnehin nichts mehr.
     for (int i = 0; i < ${RAKETEN}; i++) {
       if (i % 2 == k || uTreffer[i].w < 0.0) continue;
       dunkel = max(dunkel, smoothstep(0.83, 0.93, dot(n, uTreffer[i].xyz)) * min(1.0, uTreffer[i].w * 25.0));
@@ -108,6 +164,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
     float pixel = length(fwidth(d));
 
     float licht = smoothstep(0.15, 0.22, uU) * 0.5 + 0.5 * uNaht;
+    float wachs = clamp((uU - 0.7) / 0.3, 0.0, 1.0);
     vec3 c = weltall(d, pixel);
     c += vec3(0.07, 0.008, 0.004) * max(licht, uRiss) * (0.4 + wolkig(d * 3.0));
 
@@ -119,7 +176,8 @@ export const INKURSION_PUNKTE = /* glsl */ `
     if (t1 > 0.0 && t1 < tp) { tp = t1; k = 1; }
 
     // Der Saum der Luft um beide, an der Naht glutrot.
-    vec3 sonne = normalize(vec3(-0.9, 0.3, 0.06));
+    // Das Licht kommt von rechts hinten: eine schmale kühle Sichel, der Rest fast dunkel, damit die Glut wirkt.
+    vec3 sonne = normalize(vec3(0.82, 0.22, -0.52));
     for (int j = 0; j < 2; j++) {
       float r = j == 0 ? ${HALBMESSER.toFixed(1)} : r1;
       if (r < 0.05) continue;
@@ -150,31 +208,96 @@ export const INKURSION_PUNKTE = /* glsl */ `
       c = mix(c, hier, smoothstep(0.0, pixel * tp * 1.5, r - length(cross(o - uErde[k], s))));
     }
 
-    // Feuerbälle über den Einschlägen.
+    // Nahe der Naht heben sich Schollen ab und treiben weg: eine zweite, etwas größere Haut, durch deren Lücken man die Glut sieht.
+    if (uNaht > 0.3) {
+      for (int j = 0; j < 2; j++) {
+        for (int e = 0; e < 2; e++) {
+          float hebt = (e == 0 ? 0.035 : 0.1) * wachs + 0.012;
+          float r = (j == 0 ? ${HALBMESSER.toFixed(1)} : r1) * (1.0 + hebt);
+          float t = kugel(o, s, uErde[j], r);
+          if (t < 0.0 || t > tp) continue;
+          vec3 p = o + s * t;
+          float d = imBand(p);
+          if (d > (e == 0 ? 0.9 : 0.6)) continue;
+          // Die Schollen treiben vom Mittelpunkt weg, jede Schicht anders.
+          vec2 st = schollen((p - uErde[j]) * (e == 0 ? 2.9 : 3.6) / (1.0 + hebt) + float(e) * 17.0 + vec3(uFunk * 0.02));
+          if (st.y < (e == 0 ? 0.62 : 0.82) || st.x < (e == 0 ? 0.24 : 0.42)) continue;
+          vec3 platte = vec3(0.045, 0.027, 0.025) + vec3(1.5, 0.36, 0.03) * (1.0 - smoothstep(0.24, 0.42, st.x)) * (1.0 - d)
+            + vec3(0.22, 0.24, 0.42) * max(dot((p - uErde[j]) / r, sonne), 0.0);
+          c = platte; tp = t;
+        }
+      }
+    }
+
+    // Die Raketen: kleine orangerote Glutpunkte, dahinter eine dicke, verwehte Rauchspur im Zickzack, die eine Weile stehen bleibt.
+    for (int i = 0; i < ${RAKETEN}; i++) {
+      float flug = uFlug[i].x, alter = uFlug[i].y;
+      if (flug <= 0.0 || alter > 0.16) continue;
+      vec3 a = uBahnA[i], m = uBahnM[i], b = uBahnB[i];
+      vec3 huelle = (a + 2.0 * m + b) * 0.25;
+      if (length(cross(huelle - o, s)) > max(distance(huelle, a), distance(huelle, b)) + 1.6) continue;
+      float bis = min(flug, 1.0), min1 = 9.0, wann = 0.0, wo = 0.0, tiefe = 0.0;
+      vec3 zuvor = a;
+      for (int j = 1; j <= 7; j++) {
+        float f = bis * float(j) / 7.0;
+        vec3 p = mix(mix(a, m, f), mix(m, b, f), f);
+        // Das Zickzack sitzt fest an der Strecke und weitet sich, je älter der Rauch ist.
+        float alt = flug - f;
+        vec3 zack = vec3(wuerfel(vec3(float(i), float(j), 1.0)), wuerfel(vec3(float(i), float(j), 2.0)), wuerfel(vec3(float(i), float(j), 3.0))) - 0.5;
+        if (j < 7 || flug >= 1.0) p += zack * (0.25 + min(alt, 1.6) * 0.75);
+        float t, wo2;
+        float ab = strecke(o, s, zuvor, p, t, wo2);
+        if (ab < min1) { min1 = ab; wann = bis * (float(j) - 1.0 + wo2) / 7.0; tiefe = t; }
+        zuvor = p;
+      }
+      if (tiefe > 0.0 && tiefe < tp + 0.15) {
+        float alt = flug - wann;
+        float dick = 0.12 + min(alt, 1.8) * 0.3;
+        vec3 q = o + s * tiefe;
+        float wolle = 0.45 + 1.1 * rausch(q * 3.1 + float(i) - vec3(uFunk * 0.25));
+        float deckt = exp(-pow(min1 / (dick * wolle), 2.0)) * (1.0 - 0.3 * min(alt, 1.5)) * (1.0 - smoothstep(0.03, 0.16, alter));
+        vec3 rauch = vec3(0.4, 0.31, 0.33) * (0.55 + 0.9 * rausch(q * 7.0)) + vec3(1.3, 0.4, 0.06) * exp(-alt * 8.0);
+        c = mix(c, rauch, clamp(deckt, 0.0, 1.0));
+      }
+      if (flug < 1.0) {
+        vec3 kopf = mix(mix(a, m, flug), mix(m, b, flug), flug);
+        float th = dot(kopf - o, s);
+        vec3 q = o + s * th - kopf;
+        if (th > 0.0 && th < tp + 0.15) c += vec3(2.4, 1.1, 0.35) * exp(-dot(q, q) / 0.016) + vec3(1.0, 0.22, 0.04) * exp(-dot(q, q) / 0.16) * 0.7;
+      }
+    }
+
+    // Feuerbälle über den Einschlägen, und darüber dunkle Rauchpilze, die langsam verwehen.
     for (int i = 0; i < ${RAKETEN}; i++) {
       float alter = uTreffer[i].w;
-      if (alter < 0.0 || alter > 0.09) continue;
-      float wie = alter / 0.09;
-      vec3 mitte = uErde[1 - i % 2] + uTreffer[i].xyz * (${HALBMESSER.toFixed(1)} + 0.15 + 0.9 * wie);
+      if (alter < 0.0 || alter > 0.18) continue;
+      float wie = alter / 0.09, rauch = alter / 0.18;
+      vec3 raus = uTreffer[i].xyz;
+      vec3 boden = uErde[1 - i % 2] + raus * ${HALBMESSER.toFixed(1)};
+      // Erst der Hut, er steigt; darunter der dünnere Stiel.
+      vec3 hut = boden + raus * (0.25 + 1.5 * sqrt(rauch));
+      float th = dot(hut - o, s);
+      float gross = 0.25 + 0.85 * sqrt(rauch);
+      if (th < tp + 0.8 && alter > 0.012) {
+        vec3 q = o + s * th - hut;
+        float ts, ws;
+        float stiel = strecke(o, s, boden, hut, ts, ws);
+        float wolle = wolkig(q * 2.6 + float(i) * 3.0 - raus * uFunk * 0.25);
+        float dicht = clamp((1.0 - length(q) / gross + (wolle - 0.52) * 2.4) * 1.6, 0.0, 1.0);
+        if (ts < tp + 0.3) dicht = max(dicht, exp(-pow(stiel / (0.16 * gross + 0.05), 2.0)) * 0.7);
+        vec3 farbe = vec3(0.115, 0.08, 0.085) * (0.6 + wolle) + vec3(0.9, 0.22, 0.03) * exp(-alter / 0.04) * clamp(-dot(q, raus) / gross + 0.4, 0.0, 1.0);
+        c = mix(c, farbe, dicht * 0.88 * (1.0 - smoothstep(0.45, 1.0, rauch)));
+      }
+      if (alter > 0.09) continue;
+      vec3 mitte = boden + raus * (0.15 + 0.9 * wie);
       float t = dot(mitte - o, s);
       if (t > tp + 0.6) continue;
       vec3 q = o + s * t - mitte;
-      float gross = 0.35 + 1.25 * sqrt(wie);
-      float dicht = clamp(1.0 - length(q) / gross + (wolkig(q * 3.2 + float(i) - uTreffer[i].xyz * uFunk * 0.8) - 0.55) * 1.5, 0.0, 1.0);
+      float ball = 0.35 + 1.15 * sqrt(wie);
+      float dicht = clamp(1.0 - length(q) / ball + (wolkig(q * 3.2 + float(i) - raus * uFunk * 0.8) - 0.55) * 1.5, 0.0, 1.0);
       vec3 farbe = mix(vec3(0.55, 0.07, 0.02), mix(vec3(1.4, 0.45, 0.05), vec3(2.2, 1.9, 1.2), smoothstep(0.55, 0.9, dicht)), smoothstep(0.1, 0.5, dicht));
       c = mix(c, farbe, smoothstep(0.02, 0.4, dicht) * (1.0 - wie * wie));
-      c += vec3(1.0, 0.5, 0.2) * exp(-dot(q, q) / (gross * gross)) * (1.0 - wie) * 0.35;
-    }
-
-    // Die Raketen: ein heller Kopf und dahinter die Leuchtspur.
-    for (int i = 0; i < ${RAKETEN}; i++) {
-      if (uSchweif[i].w < 0.5) continue;
-      float t, wo;
-      float ab = strecke(o, s, uSchweif[i].xyz, uKopf[i], t, wo);
-      if (t > 0.0 && t < tp + 0.1) c += mix(vec3(1.0, 0.25, 0.05), vec3(1.0, 0.85, 0.5), wo) * exp(-pow(ab / (0.05 + 0.09 * (1.0 - wo)), 2.0)) * wo * 2.0;
-      float th = dot(uKopf[i] - o, s);
-      vec3 q = o + s * th - uKopf[i];
-      if (th > 0.0 && th < tp + 0.1) c += vec3(2.0, 1.8, 1.4) * exp(-dot(q, q) / 0.028) + vec3(1.0, 0.4, 0.1) * exp(-dot(q, q) / 0.3) * 0.55;
+      c += vec3(1.25, 0.45, 0.3) * exp(-dot(q, q) / (ball * ball * 1.8)) * (1.0 - wie) * 0.4;
     }
 
     // Die Feuerwolken rund um die Naht, Schritt für Schritt durch den Raum.
@@ -199,11 +322,13 @@ export const INKURSION_PUNKTE = /* glsl */ `
           // Das Rauschen wandert mit der Zeit und mit u durch die Wolken, und mit dem Stoß werden seine Ballen größer: So quellen sie.
           vec3 zieh = p / (0.75 + 0.45 * uNaht) + vec3(0.21, -0.13, 0.34) * (uFunk + uU * 11.0);
           float ball = weichwolke(zieh * 0.9);
-          float breit = 0.4 + 1.65 * uNaht;
+          float breit = 0.25 + 1.15 * uNaht + 0.4 * wachs;
           // Nach außen reichen sie weiter als zur Seite: ein Kranz aus Auswürfen.
           float fern = rho - ring - 0.2;
           float nah = length(vec2(fern * (fern > 0.0 ? 0.58 : 1.1), laengs * (1.15 - 0.3 * uNaht)));
-          float dicht = clamp((1.0 - nah / breit + (ball - 0.53) * 3.2) * 1.25, 0.0, 1.0) * uNaht;
+          // Vorn bleibt sie dünn: Dort soll man das Schollenband sehen.
+          float dicht = clamp((1.0 - nah / breit + (ball - 0.53) * 3.2) * 1.25, 0.0, 1.0) * uNaht
+            * smoothstep(-0.3, 0.5, fern) * (1.0 - 0.85 * smoothstep(0.15, 0.75, raus.z));
           if (dicht > 0.01) {
             // Innen heiß, außen Ruß; die Ballen haben helle Bäuche zur Naht hin und dunkle Rücken.
             float bauch = weichwolke((zieh - raus * 0.35 + ACHSE * sign(laengs) * 0.35) * 0.9) - ball;
@@ -216,7 +341,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
             durch *= 1.0 - deckt;
           }
           // Der weiße Kern zwischen beiden.
-          feuer += vec3(2.4, 1.7, 0.9) * exp(-laengs * laengs / 0.07) * (1.0 - smoothstep(ring - 0.3, ring + 0.5, rho)) * schritt * 0.5 * uNaht * durch;
+          feuer += vec3(2.4, 1.7, 0.9) * exp(-laengs * laengs / 0.07) * (1.0 - smoothstep(ring - 0.3, ring + 0.5, rho)) * schritt * 0.18 * uNaht * durch;
           t += schritt;
         }
         c = c * durch + feuer;
@@ -227,24 +352,15 @@ export const INKURSION_PUNKTE = /* glsl */ `
       c += vec3(0.5, 0.1, 0.02) * uNaht * exp(-pow(dot(x, ACHSE) / 2.2, 2.0) - pow(dot(x, QUER) / 7.0, 2.0)) * 0.55;
     }
 
-    // Brocken der Kruste, außen dunkel, auf der Seite zur Naht noch glühend, mit Funkenschweif.
-    for (int i = 0; i < ${BROCKEN}; i++) {
-      float gross = uBrocken[i].w;
-      if (gross <= 0.0) continue;
-      vec3 ort = uBrocken[i].xyz;
-      float t = dot(ort - o, s);
-      if (t > 0.0 && t < tp) {
-        vec3 q = o + s * t - ort;
-        float kante = gross * (0.6 + 0.8 * rausch(q * 11.0 + float(i) * 7.0));
-        float da = 1.0 - smoothstep(kante - pixel * t, kante + pixel * t, length(q));
-        // Glut nur auf der Seite, mit der er aus der Naht kam.
-        float innen = smoothstep(0.1, 0.9, dot(q / max(length(q), 0.01), -normalize(ort)) + (rausch(q * 17.0 + float(i)) - 0.5) * 1.4);
-        vec3 stein = mix(vec3(0.075, 0.05, 0.045) * (0.6 + rausch(q * 23.0)), vec3(1.7, 0.5, 0.06), innen);
-        c = mix(c, stein, da);
-      }
-      float tt, wo;
-      float ab = strecke(o, s, ort * 0.86, ort, tt, wo);
-      if (tt > 0.0 && tt < tp) c += vec3(1.0, 0.42, 0.08) * exp(-pow(ab / (gross * 0.45 + 0.015), 2.0)) * wo * wo * 0.7;
+    // Am Ende bricht aus der Naht der weiße Kern: die Glut reißt in Strahlen nach außen.
+    if (uKern > 0.0) {
+      vec3 x = o + s * (-o.z / min(s.z, -0.1)) - ACHSE * 0.5;
+      float weit = length(x.xy), bebt = uRuhe > 0.5 ? 1.0 : 0.88 + 0.12 * sin(uFunk * 5.0);
+      vec2 dreht = x.xy / max(weit, 0.01);
+      float strahl = pow(rausch(vec3(dreht * 6.0, uFunk * 0.35)), 3.0) + 0.6 * pow(rausch(vec3(dreht * 17.0, weit * 0.4 - uFunk * 0.8)), 4.0);
+      float reicht = 1.5 + 6.0 * clamp((uU - 0.9) / 0.1, 0.0, 1.0);
+      c += (vec3(3.0, 2.7, 2.2) * exp(-weit * weit / (0.5 + 0.22 * reicht)) + vec3(2.6, 0.85, 0.08) * strahl * exp(-weit / (0.45 * reicht)) * 2.2
+        + vec3(1.2, 0.18, 0.02) * exp(-weit / (0.4 * reicht)) * 0.6) * uKern * bebt;
     }
 
     // Der Riss im Raum, aus dem die zweite kommt: eine gezackte glutrote Spalte.
