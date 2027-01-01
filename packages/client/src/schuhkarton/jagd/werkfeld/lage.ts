@@ -71,9 +71,10 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   socken: { quer: p(17.4, 0.14, 9.3, 0.009), hoch: p(17.2, 0.14, 9.5, 0.0082), gier: NORD, neigung: 1.2, kipp: LIEGT, platz: 8 },
   // Vor dem Schirm der Stehlampe.
   fliege: { quer: p(28.5, 8.9, 28.1, 0.0112), hoch: p(28.5, 8.9, 28.1, 0.0092), gier: 2.27, neigung: 0.04, platz: 8 },
-  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { hin: 2.4, heran: 1.9, dreht: 0.92, spaet: 3.41, steil: 1.23, buckel: 1.06 } },
+  // Aus der Übersicht kommt sie knapp an der Säule neben dem Kühlschrank vorbei. Steht die Übersicht einmal woanders, muss dieser Bogen neu gerechnet werden.
+  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { hin: 2.039, heran: 2.216, dreht: 0.809, spaet: 5.073, steil: 1.173, buckel: 0.938 } },
   // Bei den Terrarien am Boden neben der Station: nur hier verstellen weder der Futtertisch noch etwas Hängendes den Blick.
-  katze: { quer: p(43.3, 0.12, 57.4, 0.008), hoch: p(43.3, 0.12, 57.9, 0.0066), gier: NORD, neigung: 1.12, kipp: LIEGT, platz: 8, bogen: { hin: 2.11, heran: 1.9, dreht: 1.52, spaet: 3.13, steil: 1.43, buckel: 0.89 } },
+  katze: { quer: p(43.3, 0.12, 57.4, 0.008), hoch: p(43.3, 0.12, 57.9, 0.0066), gier: NORD, neigung: 1.12, kipp: LIEGT, platz: 8, bogen: { hin: 2.231, heran: 1.605, dreht: 1.52, spaet: 3.327, steil: 1.43, buckel: 0.89 } },
   // Statt des kleinen Regals eines, auf dem sich vier Teller drehen.
   teller: { quer: p(19.6, 5.9, 24.7, 0.0085), hoch: p(19.75, 6.3, 24.7, 0.0076), gier: NORD, neigung: 0.16, platz: 8 },
   // Vor dem Bücherregal: Das obere Brett ist das oberste vom Regal (9 m).
@@ -119,7 +120,7 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   kaugummi: { quer: inDerGarage(63.2, 8.2, 51.2, 0.0086), hoch: inDerGarage(63.2, 8.7, 51.2, 0.0076), gier: winkelIn(OST), neigung: 0.06, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 3.2, heran: 1.36, dreht: 3.51, spaet: 2.24, steil: 1.32, buckel: 0.93 } },
   // Zu Damm und Schneise muss sie sich ganz umdrehen, und aus der Übersicht kommt sie von weit her: Die Bögen sind für alle Bildmaße durchgerechnet (anflug.test.ts).
   // Im Wildgarten: vor dem Törchen vom Kobel, vor der Schneise und vor dem Damm, auf der Seite, auf der das Wasser steht.
-  harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 6, heran: 1.04, dreht: 1.43, spaet: 3.62, steil: 1.16, buckel: 0.17 } },
+  harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 8.792, heran: 1.367, dreht: 1.082, spaet: 3.789, steil: 1.264, buckel: 0.195 } },
   dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD, bogen: { hin: 4.86, heran: 1.01, dreht: 1.08, spaet: 4.22, steil: 1.1, buckel: 1.8 } },
   biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 5.79, heran: 1.1, dreht: 1.39, spaet: 0.83, steil: 1.52, buckel: 1.22 } },
 };

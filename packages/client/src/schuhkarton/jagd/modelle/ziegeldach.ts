@@ -44,7 +44,7 @@ export function dachhoehe(x: number, z: number): number | null {
 // ---------------------------------------------------------------- Ziegel
 
 /** Eine Dachfläche in ihrer eigenen Ebene: x an der Kante entlang, y den Hang hinauf. Links und rechts hört sie an einer geraden Linie auf: Anfang und wie weit sie je Meter Hang rückt. */
-interface Hang { rahmen: Matrix4; hoch: number; links: P2; rechts: P2; /** Hier liegt ein anderes Dach darüber. */ verdeckt?: (x: number, y: number) => boolean }
+interface Hang { rahmen: Matrix4; hoch: number; links: P2; rechts: P2; /** Hier liegt ein anderes Dach darüber. */ verdeckt?: (x: number, y: number) => boolean; /** Hier geht das Nachbardach in derselben Ebene weiter: Darüber hinaus darf kein Ziegel, auch nicht unter der Traufe, wo die Reihe sonst breiter wird. */ stoss?: { x: number; seite: 1 | -1 } }
 interface Mass { b: number; reihe: number; lang: number }
 const TON = ['#cb7356', '#c2654a', '#d58462', '#b95a44', '#dc946c', '#c66d55', '#cf6e4e', '#b3523f'] as const, MOOS = '#a39a63', UNTEN = '#7d5740';
 const HOLZ: Anstrich = { farbe: '#cfa878', muster: 'dielen', linie: 1.1 }, LEISTE: Anstrich = { farbe: '#f0e3c6', muster: 'papier', linie: 1.3 }, BLECH: Anstrich = { farbe: '#8ea6ad', muster: 'stift', linie: 1.2 };
@@ -61,7 +61,7 @@ const HAENGE: readonly Hang[] = [
 ];
 /** Und die drei Flächen von jedem kleinen: hinten, rechts, links. */
 const KLEINE_HAENGE = ANBAUTEN.map((a) => [
-  hang(a.x0, a.z1, 0, a.halb / COS, [0, COS], [a.b, -COS]),
+  { ...hang(a.x0, a.z1, 0, a.halb / COS, [0, COS], [a.b, -COS]), stoss: a === HINTEN_LINKS ? { x: a.b, seite: 1 as const } : { x: 0, seite: -1 as const } },
   hang(a.x1, a.z1, R, a.halb / COS, [0, COS], [a.lang, COS]),
   hang(a.x0, a.z0, -R, a.halb / COS, [0, -COS], [a.lang, -COS]),
 ] as const);
@@ -88,7 +88,7 @@ function kuerze(a: P2, b: P2, grenzen: readonly ((q: P2) => number)[]): readonly
 }
 
 /** Deckt eine Fläche: Reihe um Reihe, jede um einen halben Ziegel versetzt. Ein paar sitzen schief, sind verrutscht oder geflickt. */
-function decke(k: Bastler, z: Zufall, { rahmen, hoch, links, rechts, verdeckt }: Hang, { b, reihe, lang }: Mass, fein: boolean, schaeden: number): void {
+function decke(k: Bastler, z: Zufall, { rahmen, hoch, links, rechts, verdeckt, stoss }: Hang, { b, reihe, lang }: Mass, fein: boolean, schaeden: number): void {
   const rand = (e: P2, y: number): number => e[0] + e[1] * y;
   k.bei(rahmen, () => {
     // Die Schalung: Durch offene Türen und aufgelöste Wände sieht man sie vom Garten aus von unten, zwischen den Ziegeln schaut sie dunkel hervor.
@@ -97,7 +97,7 @@ function decke(k: Bastler, z: Zufall, { rahmen, hoch, links, rechts, verdeckt }:
     const bogen: readonly P2[] = fein ? [[-0.5, 0.34], [-0.35, 0.09], [0, 0], [0.35, 0.09], [0.5, 0.34]] : [[-0.5, 0.3], [-0.24, 0], [0.24, 0], [0.5, 0.3]], halb = b / 2 - 0.02;
     for (let j = 0; j * reihe < hoch; j++) {
       const unten = j * reihe - 0.14, oben = Math.min(lang, hoch - unten), kipp = -Math.asin((VORN - HINTEN) / lang);
-      const grenzen = [([x, y]: P2) => x - rand(links, unten + y * Math.cos(kipp)), ([x, y]: P2) => rand(rechts, unten + y * Math.cos(kipp)) - x], versatz = j % 2 ? 0.5 : 0;
+      const grenzen = [([x, y]: P2) => x - rand(links, unten + y * Math.cos(kipp)), ([x, y]: P2) => rand(rechts, unten + y * Math.cos(kipp)) - x, ...(stoss ? [([x]: P2) => stoss.seite * (stoss.x - x)] : [])], versatz = j % 2 ? 0.5 : 0;
       k.bei(lage(0, unten, VORN, 0, kipp), () => {
         const von = Math.floor(Math.min(rand(links, unten), rand(links, unten + lang)) / b) - 1, bis = Math.ceil(Math.max(rand(rechts, unten), rand(rechts, unten + lang)) / b) + 1;
         for (let i = von; i <= bis; i++) {
