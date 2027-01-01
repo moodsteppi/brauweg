@@ -70,7 +70,7 @@ export interface Inkursionsbild {
   ring: number;
   /** So weit klafft die Naht: Beide Erden sind dort abgeflacht, dazwischen liegt die Glut. */
   spalt: number;
-  /** So rot und hell leuchtet es in den Raum hinaus. */
+  /** So hell fällt es auf Tisch und Boden: nur bei großen Einschlägen und beim Kern, sonst bleibt der Raum, wie er ist. */
   licht: number;
   raketen: readonly Rakete[];
   einschlaege: readonly Einschlag[];
@@ -106,6 +106,14 @@ const STARTS = zeiten('start'), TREFFER = zeiten('einschlag');
 const GRELL: readonly number[] = (() => { let zuletzt = -1; return TREFFER.map((u) => { if (u - zuletzt < 0.034) return 0.25; zuletzt = u; return 1; }); })();
 const BLITZE = TAKTE.filter((t) => t.art === 'blitz');
 
+function schein(u: number, treffer: readonly Einschlag[]): number {
+  // Groß ist ein Treffer aus der zweiten Hälfte, der auch im Kasten voll blitzt.
+  const blitz = treffer.reduce((m, e, i) => (e.hell === 1 && i >= RAKETEN / 2 && e.alter >= 0 ? Math.max(m, Math.exp(-e.alter / 0.014)) : m), 0);
+  const kern = weich(KERN - 0.012, KERN + 0.01, u) * (1 - 0.75 * weich(KERN + 0.02, 1, u));
+  const licht = Math.max(0.6 * blitz, kern);
+  return licht < 0.02 ? 0 : licht;
+}
+
 export function inkursion(u: number): Inkursionsbild {
   u = klemme(u);
   const h = halberAbstand(u), auf = weich(0, 0.12, u), zweite = weich(0.03, 0.15, u);
@@ -134,6 +142,6 @@ export function inkursion(u: number): Inkursionsbild {
     naht: weich(BERUEHRUNG - 0.025, 0.8, u),
     // Er bricht aus und sinkt dann auf ein Pulsen zurück: Am Ende soll man die Naht und beide Welten noch sehen.
     kern: weich(KERN - 0.015, KERN + 0.035, u) * (1 - 0.72 * weich(KERN + 0.045, 1, u)),
-    licht: u <= 0.15 ? 0 : weich(0.15, 0.22, u) * (0.45 + 0.55 * weich(0.7, 0.8, u)),
+    licht: schein(u, einschlaege),
   };
 }

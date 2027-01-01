@@ -25,7 +25,16 @@ export const INKURSION_PUNKTE = /* glsl */ `
   const vec3 ACHSE = vec3(${ACHSE.map((x) => x.toFixed(4)).join(', ')});
   const vec3 QUER = vec3(${QUER.map((x) => x.toFixed(4)).join(', ')});
 
+  // Sparsam (niedrige Güte): eine Stufe Rauschen weniger, und was man am kleinen Handy kaum sieht, bleibt weg.
+#ifdef SPARSAM
+  float wolkig(vec3 p) { return rausch(p) * 0.65 + rausch(p * 2.3 + 4.0) * 0.35; }
+  const int RAUCHSTUECKE = 4; const int SCHICHTEN = 1;
+  const float RISSBREIT = 2.0; // Im kleinen Bild zerfielen hauchdünne Sprünge in Punkte.
+#else
   float wolkig(vec3 p) { return rausch(p) * 0.55 + rausch(p * 2.3 + 4.0) * 0.3 + rausch(p * 5.1 + 9.0) * 0.15; }
+  const int RAUCHSTUECKE = 7; const int SCHICHTEN = 2;
+  const float RISSBREIT = 1.0;
+#endif
 
   /** Runde Ballen ohne feines Korn, für die Feuerwolken: Sonst rieseln sie. */
   float weichwolke(vec3 p) { return rausch(p) * 0.68 + rausch(p * 2.2 + 4.0) * 0.32; }
@@ -103,7 +112,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
       float reicht = 0.12 + min(alter * 0.9, 0.3);
       if (weit < reicht) {
         if (sprung < 0.0) sprung = schollen(n * 17.0 + (rausch(n * 31.0) - 0.5) * 0.6).x;
-        c += vec3(1.3, 0.36, 0.06) * (1.0 - smoothstep(0.015, 0.07, sprung)) * (1.0 - weit / reicht) * glimmt;
+        c += vec3(1.3, 0.36, 0.06) * (1.0 - smoothstep(0.015 * RISSBREIT, 0.07 * RISSBREIT, sprung)) * (1.0 - weit / reicht) * glimmt;
       }
       // Blitz und Stoßwelle.
       float grell = uFlug[i].z * (1.0 - 0.7 * uRuhe);
@@ -131,7 +140,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
       if (d >= 1.0 && d < 3.4) {
         vec2 r = schollen(p * 1.9 + (rausch(p * 5.0) - 0.5) * 0.5);
         float reisst = (1.0 - smoothstep(1.0, 3.4, d)) * uNaht;
-        c += vec3(1.25, 0.28, 0.03) * (1.0 - smoothstep(0.012, 0.05, r.x)) * step(1.0 - reisst, rausch(p * 1.7 + 3.0)) * (0.4 + reisst);
+        c += vec3(1.25, 0.28, 0.03) * (1.0 - smoothstep(0.012 * RISSBREIT, 0.05 * RISSBREIT, r.x)) * step(1.0 - reisst, rausch(p * 1.7 + 3.0)) * (0.4 + reisst);
       }
       if (d < 1.3) {
         vec2 s = schollen(p * 3.3 + (rausch(p * 6.0) - 0.5) * 0.35);
@@ -256,7 +265,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
     // Nahe der Naht heben sich Schollen ab und treiben weg: eine zweite, etwas größere Haut, durch deren Lücken man die Glut sieht.
     if (uNaht > 0.3) {
       for (int j = 0; j < 2; j++) {
-        for (int e = 0; e < 2; e++) {
+        for (int e = 0; e < SCHICHTEN; e++) {
           float hebt = (e == 0 ? 0.035 : 0.1) * wachs + 0.012;
           float r = (j == 0 ? ${HALBMESSER.toFixed(1)} : r1) * (1.0 + hebt);
           float t = kugel(o, s, uErde[j], r);
@@ -284,19 +293,20 @@ export const INKURSION_PUNKTE = /* glsl */ `
       if (length(cross(huelle - o, s)) > max(distance(huelle, a), distance(huelle, b)) + 1.6) continue;
       float bis = min(flug, 1.0), min1 = 9.0, wann = 0.0, wo = 0.0, tiefe = 0.0;
       vec3 zuvor = a;
-      for (int j = 1; j <= 7; j++) {
-        float f = bis * float(j) / 7.0;
+      for (int j = 1; j <= RAUCHSTUECKE; j++) {
+        float f = bis * float(j) / float(RAUCHSTUECKE);
         vec3 p = mix(mix(a, m, f), mix(m, b, f), f);
         // Das Zickzack sitzt fest an der Strecke und weitet sich, je älter der Rauch ist.
         float alt = flug - f;
         vec3 zack = vec3(wuerfel(vec3(float(i), float(j), 1.0)), wuerfel(vec3(float(i), float(j), 2.0)), wuerfel(vec3(float(i), float(j), 3.0))) - 0.5;
-        if (j < 7 || flug >= 1.0) p += zack * (0.25 + min(alt, 1.6) * 0.75);
+        if (j < RAUCHSTUECKE || flug >= 1.0) p += zack * (0.25 + min(alt, 1.6) * 0.75);
         float t, wo2;
         float ab = strecke(o, s, zuvor, p, t, wo2);
-        if (ab < min1) { min1 = ab; wann = bis * (float(j) - 1.0 + wo2) / 7.0; tiefe = t; }
+        // Was hinter der Kugel liegt, zählt nicht mit: Sonst bekäme der Rauch davor eine harte Kante.
+        if (ab < min1 && t < tp + 0.15) { min1 = ab; wann = bis * (float(j) - 1.0 + wo2) / float(RAUCHSTUECKE); tiefe = t; }
         zuvor = p;
       }
-      if (tiefe > 0.0 && tiefe < tp + 0.15) {
+      if (tiefe > 0.0) {
         float alt = flug - wann;
         float dick = 0.12 + min(alt, 1.8) * 0.3;
         vec3 q = o + s * tiefe;
@@ -347,6 +357,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
     }
 
     // Die Feuerwolken rund um die Naht, Schritt für Schritt durch den Raum.
+#if STUFEN > 0
     if (uNaht > 0.0) {
       float hh = length(uErde[0]);
       float ring = sqrt(max(0.0, ${(HALBMESSER * HALBMESSER).toFixed(1)} - hh * hh));
@@ -392,7 +403,10 @@ export const INKURSION_PUNKTE = /* glsl */ `
         }
         c = c * durch + feuer;
       }
-      // Der weite Schein um die Naht.
+    }
+#endif
+    // Der weite Schein um die Naht.
+    if (uNaht > 0.0) {
       float tz = -o.z / min(s.z, -0.1);
       vec3 x = o + s * tz;
       c += vec3(0.5, 0.1, 0.02) * uNaht * exp(-pow(dot(x, ACHSE) / 2.2, 2.0) - pow(dot(x, QUER) / 7.0, 2.0)) * 0.55;
