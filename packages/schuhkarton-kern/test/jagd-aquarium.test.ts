@@ -160,6 +160,15 @@ test('Reiten: festhalten, gut doppelt so schnell, kurz getippt loslassen, und de
   assert.equal(r.welt.fische[1]!.los, null);
 });
 
+test('Am Fisch hat er keine Hand frei, auch nicht neben einer Kiste', () => {
+  const k = UNTERWASSERKISTEN[1]!, nr = KAESTEN.find((e) => e.x === k.x && e.z === k.z)!.nr, { r, f } = imBecken({ x: k.x, y: 0, z: k.z - 0.85 });
+  Object.assign(r.welt.kaesten[nr]!, { zustand: 'zu', riegel: 2, auf: 0 });
+  f.taucht!.fisch = 0;
+  Object.assign(r.welt.fische[0]!, { reiter: f.id });
+  assert.equal(r.handeln(f.sitz, { art: 'tun' }), false);
+  assert.equal(f.tutAn, null);
+});
+
 test('Eine Qualle zu berühren tut weh: Er zuckt, verliert Fisch und Schloss, und das Alien hört es', () => {
   const { r, f } = imBecken({ x: 58, y: 7, z: 61 });
   f.taucht!.fisch = 2; r.welt.fische[2]!.reiter = f.id;
