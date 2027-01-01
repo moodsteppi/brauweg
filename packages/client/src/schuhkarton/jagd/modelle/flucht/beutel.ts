@@ -66,7 +66,7 @@ function beutelort(t: number): Punkt3 {
   if (t < Z.wiese) { const u = klemme((t - Z.reisst) / (FAELLT - Z.reisst)), nach = Math.max(0, t - FAELLT); return { x: MUENDUNG.x + 0.5 * u + nach * 3, y: mische(HAENGT, BEUTEL.r, u * u) + nach * 4, z: MUENDUNG.z + 0.5 * u }; }
   const p = aufWeg(rollt(t), t), nass = stufe(Z.platsch - 0.05, Z.platsch + 0.25, t), treibt = Math.sin((t - Z.platsch) * 5) * 0.1 * nass * Math.exp(-(t - Z.platsch) * 0.8);
   // Im Bach taucht er zur Hälfte ein. Was unter dem Wasser ist, liegt auch unter der Wiese und ist darum nicht zu sehen.
-  return amBoden({ ...p, y: BEUTEL.r * platt(t) * (1 - 0.35 * nass) + huepfer(t) + treibt });
+  return amBoden({ ...p, y: BEUTEL.r * platt(t) * (1 - 0.27 * nass) + huepfer(t) + treibt });
 }
 /** So weit hat er sich gedreht: Auf dem Boden rollt er, ohne zu rutschen, und in der Luft dreht er sich weiter. */
 const rollwinkel = (t: number): number => (4 - aufWeg(rollt(t), t).z) / BEUTEL.r;
@@ -141,7 +141,7 @@ const NACHBAR: readonly Wegpunkt[] = [[3, X - 36, 0, HIN], [4.9, X - 1.2, 0, HIN
 
 const WASSER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const;
 const nass = (um: number, zahl: number, wucht: number): Fluchtmarke => ({ um, ort: { ...beutelort(um), y: 0.3 }, klang: 'bekleckst', staerke: 0.7, teile: { zahl, farben: WASSER, wucht, gross: 0.13 } });
-const plumps = (um: number, hoehe: number): Fluchtmarke => ({ um, ort: beutelort(um), klang: 'versteck_stoff', hoehe, staub: 0.25, beben: 0.06 });
+const plumps = (um: number, hoehe: number): Fluchtmarke => ({ um, ort: beutelort(um), klang: 'beutel_huepft', hoehe, staub: 0.25, beben: 0.06 });
 const kopf = (t: number, hoch = 0.7): Stelle => { const f = figur(t); return stelle(f, hoch); };
 /** Der Blick geht die Hüpfer nur halb mit, sonst hüpfte die Wiese. */
 const ruhigerBlick = (t: number): Stelle => { const b = beutelort(t); return [b.x, 1.3 + 0.45 * (b.y - BEUTEL.r), b.z]; };
@@ -186,7 +186,7 @@ function beutelfilm(mitMomo: boolean): Flucht {
     { um: 0.08, ort: MUENDUNG, klang: 'rohr_rutscht', staerke: 0.8, hoehe: 1.1 }, nass(Z.fisch + 0.12, 5, 0.3), { ...nass(Z.drin, 12, 0.5), beben: 0.1 }, { um: 1.55, ort: MUENDUNG, klang: 'seil', hoehe: 1.3 }, { um: Z.reisst, ort: MUENDUNG, klang: 'seil_ratscht', hoehe: 1.4, teile: { zahl: 10, farben: WASSER, wucht: 0.5, gross: 0.12 } },
     { ...plumps(FAELLT, 0.8), beben: 0.25 }, ...[3.02, 3.44, 3.98, 4.5].map((um, i) => plumps(um, 1 + i * 0.07)), { um: 4.6, ort: { x: X - 7, y: 1, z: HIN }, klang: 'stein_schabt', hoehe: 1.6 }, { um: 4.92, ort: { x: X, y: 1, z: HIN }, klang: 'weggeweht', staerke: 1 }, plumps(5.5, 1.2),
     { um: 5.62, ort: { x: X, y: 1, z: HER }, klang: 'weggeweht', staerke: 1, hoehe: 0.8, beben: 0.2 }, { um: 5.7, ort: { x: X, y: 0, z: HER }, staub: 0.5 }, plumps(6.28, 1.1), { ...nass(Z.platsch, 30, 1.3), staerke: 1, beben: 0.2 },
-    { um: Z.holtLuft + 0.05, ort: { ...DANACH, y: 1 }, klang: 'weggeweht', staerke: 0.4, hoehe: 1.9 }, { ...nass(Z.platzt, 34, 1.4), klang: 'dose_scheppert', hoehe: 1.9, staerke: 0.4, beben: 0.18 }, nass(8.12, 10, 0.6), { um: 8.06, ort: { ...DANACH, y: 1 }, klang: 'entkommen' }, nass(8.8, 10, 0.6),
+    { um: Z.holtLuft + 0.05, ort: { ...DANACH, y: 1 }, klang: 'weggeweht', staerke: 0.4, hoehe: 1.9 }, { ...nass(Z.platzt, 34, 1.4), klang: 'beutel_platzt', staerke: 1, beben: 0.18 }, nass(8.12, 10, 0.6), { um: 8.06, ort: { ...DANACH, y: 1 }, klang: 'entkommen' }, nass(8.8, 10, 0.6),
   ]);
 }
 export const BEUTELFILM = beutelfilm(false), BEUTELMOMOFILM = beutelfilm(true);

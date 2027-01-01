@@ -15,7 +15,7 @@ import { SCHNITT } from '../formen';
 import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { spare } from '../terrarien/bauteile';
 import { baueFerne, baueRahmen } from './becken';
-import { Filter, type Filterstand } from './filter';
+import { Filter, type Filterlaut, type Filterstand } from './filter';
 import { baueKorallen } from './korallen';
 import { baueAquariumluft } from './luft';
 import { baueGrund } from './riff';
@@ -29,6 +29,8 @@ export interface Aquariummodell {
   neu(): void;
   /** Wie es um die Klappe im Filter steht. */
   filter(stand: Filterstand): void;
+  /** Was am Filter eben zu hören war. */
+  hole(): Filterlaut[];
   /** `tief`: wie weit die Wände für das Alien unten sind. */
   aktualisieren(dt: number, tief: number): void;
   entsorgen(): void;
@@ -74,6 +76,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
     gruppe,
     neu() { luft.neu(); filter.neu(); },
     filter(stand) { filter.setze(stand); },
+    hole: () => filter.hole(),
     aktualisieren(dt, tief) {
       u.uUhr.value = (u.uUhr.value + dt * (sanft ? 0.4 : 1)) % 3600;
       satz.uniformen.uTag.value = haus.uniformen.uTag.value; satz.uniformen.uZeit.value = haus.uniformen.uZeit.value;
