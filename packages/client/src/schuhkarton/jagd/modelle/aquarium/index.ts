@@ -39,6 +39,8 @@ export interface Beckenstand {
   /** Wo der Fisch gerade ist, den jemand reitet; `null`: unbekannt, dann zieht er seine Runde. */
   geritten: (f: FischStand) => Fischlage | null;
   /** Alle, die man sieht, mit den Füßen. */
+  /** Die Nummer des Fischs, auf dem man selbst reitet. */
+  meiner?: number | null;
   leute: readonly Punkt3[];
   /** Die Hand des Alien, wenn sie im Becken sein kann. */
   hand: Punkt3 | null;
@@ -46,6 +48,8 @@ export interface Beckenstand {
 export interface Aquariummodell {
   gruppe: Group;
   stelle(b: Beckenstand): void;
+  /** Wie steil dieser große Fisch gerade liegt (Bogenmaß, positiv hinauf). */
+  steil(nr: number): number;
   /** Ereignis `stromschlag`: Diese Qualle hat zugeschlagen. */
   stromschlag(nr: number): void;
   /** Ereignis `wasserhaut`: Hier ist jemand hindurch. */
@@ -104,7 +108,8 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   /** Alles Lebendige, nur solange jemand hineinsieht. */
   const lebe = (dt: number): void => {
     const { zeit, leute, hand } = stand, nass = leute.filter(imWasser), grosse: Punkt3[] = nass.map((p) => ({ ...p, y: p.y + 0.6 }));
-    for (const f of stand.fische) { const l = (f.reiter !== null ? stand.geritten(f) : null) ?? fischort(f, zeit); fische.stelle(f.nr, l, dt); grosse.push(l); }
+    u.uRittAn.value = 0;
+    for (const f of stand.fische) { const l = (f.reiter !== null ? stand.geritten(f) : null) ?? fischort(f, zeit); fische.stelle(f.nr, l, dt); grosse.push(l); if (f.nr === stand.meiner) { u.uRittAn.value = 1; u.uRitt.value.set(l.x, l.y, l.z, l.winkel); } }
     // Auch die Hand schiebt Wasser vor sich her, und wo sie fährt, perlt es.
     if (hand && imWasser(hand)) { grosse.push(hand, { ...hand, y: hand.y + 0.8 }); if (!(warHand.distanceTo(hand as Vector3) < 0.9)) { luft.schub(hand); warHand.set(hand.x, hand.y, hand.z); } }
     if (schreck && schreck.bis > u.uUhr.value) grosse.push(schreck);
@@ -119,6 +124,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   return {
     gruppe,
     stelle(b) { stand = b; },
+    steil: (nr) => fische.steil(nr),
     stromschlag(nr) { quallen.blitze(nr); },
     hindurch(ort) { luft.ring(ort.x, ort.y + 0.6, 1); luft.schub({ x: ort.x, y: ort.y + 0.6, z: BECKEN.z0 + 0.5 }); },
     druckwelle(ort) { schreck = { ...ort, bis: u.uUhr.value + 0.6 }; luft.schub(ort); },

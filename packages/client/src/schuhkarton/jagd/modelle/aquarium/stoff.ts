@@ -4,7 +4,7 @@
  * Gerechnet wird der Weg vom Auge bis zum Bildpunkt, aber nur das Stück davon im Becken. So gilt dieselbe Rechnung für den, der darin schwimmt, für den vor der Scheibe und für das Alien über
  * dem Haus, und niemand muss wissen, wo die Kamera gerade ist.
  */
-import type { IUniform, Material } from 'three';
+import { Vector4, type IUniform, type Material } from 'three';
 
 import { Stoffsatz, type Guete } from '../../../modelle/stil-haus';
 import { WASSER } from './mass';
@@ -13,8 +13,11 @@ export interface Wasseruniformen extends Record<string, IUniform> {
   uUhr: { value: number };
   /** Wie weit die Wände für das Alien unten sind: Von oben ist das Wasser fast klar, sonst sähe es niemanden darin. */
   uTief: { value: number };
+  /** Wo der Fisch ist, auf dem man selbst reitet, und wohin er schaut (w, Bogenmaß). Er bleibt ganz, auch wo er einen selbst verdeckt. */
+  uRitt: { value: Vector4 };
+  uRittAn: { value: number };
 }
-export const wasseruniformen = (): Wasseruniformen => ({ uUhr: { value: 0 }, uTief: { value: 0 } });
+export const wasseruniformen = (): Wasseruniformen => ({ uUhr: { value: 0 }, uTief: { value: 0 }, uRitt: { value: new Vector4() }, uRittAn: { value: 0 } });
 
 const zahl = (v: number): string => v.toFixed(3), W = WASSER;
 /** `wasserweg(p)`: So viele Meter Wasser liegen zwischen Auge und `p`. `wasserton(p)`: die Farbe, in die dort alles übergeht. */
@@ -31,6 +34,9 @@ float w2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float wrausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(w2(i), w2(i + vec2(1.0, 0.0)), f.x), mix(w2(i + vec2(0.0, 1.0)), w2(i + vec2(1.0, 1.0)), f.x), f.y); }
 // Das Lichtnetz: dort hell, wo zwei wandernde Hügel gleich hoch sind.
 float lichtnetz(vec2 p, float breit) { float a = wrausch(p + vec2(uUhr * 0.21, uUhr * 0.13)), b = wrausch(p * 1.07 + vec2(7.3 - uUhr * 0.17, 3.1 + uUhr * 0.19)); return smoothstep(breit, breit * 0.25, abs(a - b)); }
+// Der Kasten um den eigenen Reitfisch: lang, schmal und so gedreht wie er (jagd/freiblick.ts fragt danach).
+uniform vec4 uRitt; uniform float uRittAn;
+bool amReitfisch(vec3 p) { vec3 d = p - uRitt.xyz; float c = cos(uRitt.w), s = sin(uRitt.w); return uRittAn > 0.5 && abs(d.x * s + d.z * c) < 2.3 && abs(d.x * c - d.z * s) < 0.85 && abs(d.y) < 1.5; }
 bool nass(vec3 p) { return p.x > WVON.x - 0.02 && p.x < WBIS.x + 0.02 && p.z > WVON.z - 0.02 && p.z < WBIS.z + 0.02 && p.y < WBIS.y; }`;
 /** Aus der Lage im Blick zurück in die Welt: Das geht für jeden Stoff gleich, auch für die mit Gelenken. */
 const ORT = (p: string): string => `vWasser = cameraPosition + (vec4(${p}.xyz, 0.0) * viewMatrix).xyz;`;
@@ -54,6 +60,7 @@ function unterWasser(m: Material, u: Wasseruniformen, art: 'flaeche' | 'linie' |
     else s.fragmentShader = `${kopf}${s.fragmentShader.replace(/\}\s*$/, '  gl_FragColor *= 1.0 - wassertrueb(vWasser);\n}')}`;
   };
   m.customProgramCacheKey = () => schluessel;
+  m.userData.reitfisch = true;
 }
 /** Dieselben drei Werkstoffe wie im Haus, unter Wasser. */
 export function wassersatz(guete: Guete, u: Wasseruniformen): Stoffsatz {

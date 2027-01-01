@@ -75,7 +75,7 @@ export interface Hausmodell extends Modell {
   durchgaenge: (d: readonly DurchgangSicht[], frei?: (d: DurchgangSicht) => boolean) => void;
   kaesten: (k: readonly KastenSicht[]) => void;
   /** Das große Aquarium (aquarium/index.ts). Wer darin schwimmt, sagt die Szene ihm selbst; die Filterklappe stellt `durchgaenge`. */
-  aquarium: Pick<Aquariummodell, 'stelle' | 'stromschlag' | 'hindurch' | 'druckwelle'>;
+  aquarium: Pick<Aquariummodell, 'stelle' | 'steil' | 'stromschlag' | 'hindurch' | 'druckwelle'>;
   /** Je Bild: welche der drei Gartentüren das Alien gerade offen hat. */
   gartentueren: (auf: readonly boolean[]) => void;
   /** Je Bild: Steht der Flitzer mit jemandem darin vor der Schranke an der Straße? Dann geht sie langsam hoch. */
