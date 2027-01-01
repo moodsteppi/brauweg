@@ -505,6 +505,20 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 - **Auf „niedrig“** bekommt nur Großes einen Umriss aus Tusche (`spare` in `bauteile.ts`): Bei Rundem kostet er so viel wie das Ding selbst.
 - **Nachsehen:** `proben/terrarien.html`, mit `sicht=alien` und `regeln=1`.
 
+### Aquarium und Spacarium
+
+**Das Spacarium** (`SPACARIUM` in `jagd/terrarienraum.ts`, `modelle/spacarium/`) steht auf dem Futtertisch: ein Becken, in dem ein Stück Weltall ist, größer als das Becken selbst.
+
+- **Das Dunkel** (`weltall.ts`) zeichnet nur die Rückseiten des Kastens, und jeder Bildpunkt rechnet aus, wohin der Blick dort hinausginge. Die Sterne liegen auf drei gedachten Kugeln, 5, 10 und 26 m weit,
+  und verschieben sich beim Vorbeigehen gegeneinander. So gibt es von keiner Seite und auch nicht von oben eine Rückwand. Der Nebel ist einmal beim Bauen gemalt (`nebelbild`, sechs Bilder zu 96 × 96).
+  Der Planet mit dem Ring hängt wirklich im Becken, aber auch ihn rechnet der Bildpunkt: Das Ganze sind 12 Dreiecke.
+- **Die Wanne ist innen hohl und ohne Strich.** Striche rücken ein Stück zur Kamera, damit sie nicht in ihrer Fläche verschwinden; hinten schienen sie durch das Weltall, und man sah wieder eine Wand.
+- **Die Wesen** (`nervennetz.ts`, nur Rechnen) treiben, suchen den Nächsten und strecken ihm einen Faden entgegen, der sich auf halbem Weg gabelt. Trifft er, hält er 8 bis 16 s. Feuert eines, läuft ein Impuls
+  durch Arme und Faden, teilt sich an der Gabel und lässt die anderen feuern; danach ist jedes eine halbe Sekunde erschöpft, deshalb läuft die Welle nicht zurück. Steht jemand am Glas (bis 3,4 m), wenden
+  sie sich hin, kommen näher, feuern rund doppelt so oft, und der Impuls läuft weiter.
+- **Gezeichnet** werden sie in einem Aufruf (`nervenbild.ts`), zusammen mit Glanz und Schein auf dem Tisch. Addiert wird ohne Umrechnung in den Farbraum: Mit ihr summierten sich die Höfe zu Weiß.
+- Solange niemand hinsieht, steht alles still. Ansehen: `proben/terrarien.html`. Gemessen: rund 2.000 Dreiecke, bei Güte niedrig 830.
+
 ### Die Rohre
 
 In den Mauern und hinter den Schränken liegt **ein** Netz aus Lüftungsrohren für alle vier Zimmer und die Garage (`ROHRE` und `ROHRLOECHER` in `jagd/rohre.ts`): durch die Außenwände um das Haus herum und quer durch die lange Mauer in der Mitte.

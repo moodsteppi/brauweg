@@ -17,13 +17,13 @@ import { baueWeltall, type Weltall } from './weltall';
 
 const S = SPACARIUM, BREIT = S.x1 - S.x0, TIEF = S.z1 - S.z0, LILA = papp('#4a3a78', 1.4), DUNKEL = papp('#2b2447', 1.3), 
   /** Ohne Strich: Der wird ein Stück zur Kamera gerückt und schiene hinten durch das Weltall. */
-  MESSING = papp('#d9a548', 0);
+  MESSING = papp('#d9a548', 0), SCHALE = papp('#4a3a78', 0);
 /** Wanne, Pfosten, Leisten und das Schild. Alles zusammen ein Gegenstand: Steht er im Blick, wird er im Ganzen durchscheinend. */
 export function baueSpacarium(h: Haus, fein: boolean): void {
   const { k, fest } = h.terrarien, n = fein ? 12 : 8;
   k.an(fest, () => k.bei(lage(MITTE.x, S.boden, MITTE.z), () => k.stueck(() => {
     k.quader(BREIT, 0.07, TIEF, DUNKEL); 
-    for (const s of [-1, 1]) { k.bei(lage(0, 0.07, s * (TIEF / 2 - 0.055)), () => k.quader(BREIT - 0.08, WANNE - 0.1, 0.03, LILA)); k.bei(lage(s * (BREIT / 2 - 0.055), 0.07, 0), () => k.quader(0.03, WANNE - 0.101, TIEF - 0.14, LILA)); } 
+    for (const s of [-1, 1]) { k.bei(lage(0, 0.07, s * (TIEF / 2 - 0.055)), () => k.quader(BREIT - 0.08, WANNE - 0.1, 0.03, SCHALE)); k.bei(lage(s * (BREIT / 2 - 0.055), 0.07, 0), () => k.quader(0.03, WANNE - 0.101, TIEF - 0.14, SCHALE)); } 
     // Die Wanne ist hohl, und auch das Messing läuft nur ringsum: Innen ist kein Boden zu sehen, sonst wäre das Weltall dort zu Ende.
     for (const s of [-1, 1]) { k.bei(lage(0, WANNE - 0.03, s * (TIEF / 2 - 0.025)), () => k.quader(BREIT, 0.027, 0.05, MESSING)); k.bei(lage(s * (BREIT / 2 - 0.025), WANNE - 0.029, 0), () => k.quader(0.05, 0.025, TIEF - 0.1, MESSING)); }
     const hoch = S.hoehe - S.boden, oben = hoch - LEISTE;

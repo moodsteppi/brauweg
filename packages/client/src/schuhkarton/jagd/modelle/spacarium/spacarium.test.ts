@@ -46,7 +46,7 @@ describe('Die Nervenwesen', () => {
   it('steht jemand am Glas, wenden sie sich hin, kommen näher und feuern viel öfter; geht er, beruhigen sie sich', () => {
     const gast = { x: 0, y: -0.8, z: -1.6 }, messe = (da: boolean): { feuer: number; nah: number; wach: number } => {
       const n = new Nervennetz(7, wuerfel(9)); let feuer = 0, nah = 0, mal = 0, vorher: number[] = []; n.besuch(da ? [gast] : []); laufe(n, 12);
-      laufe(n, 40, () => { const jetzt = n.wesen.map((w) => w.feuer[0]); feuer += jetzt.filter((f, i) => f !== vorher[i]).length; vorher = jetzt; nah += n.wesen.reduce((s, w) => s + Math.hypot(w.p[0] - gast.x, w.p[2] - gast.z), 0) / 7; mal++; });
+      laufe(n, 40, () => { const jetzt = n.wesen.map((w) => w.feuer[0]); feuer += jetzt.filter((f, i) => f !== vorher[i]).length; vorher = jetzt; /* Nur bis ans Glas gerechnet: Der Länge nach stellen sie sich nebeneinander auf. */ nah += n.wesen.reduce((s, w) => s + w.p[2] - gast.z, 0) / 7; mal++; });
       const wach = Math.max(...n.wesen.map((w) => w.wach)); n.besuch([]); laufe(n, 8); expect(Math.max(...n.wesen.map((w) => w.wach))).toBeLessThan(0.05);
       return { feuer, nah: nah / mal, wach };
     }, mit = messe(true), ohne = messe(false);

@@ -83,7 +83,7 @@ export class Nervennetz {
       const ziel = gast && w.wach > 0.15 ? Math.atan2(gast.x - w.p[0], gast.z - w.p[2]) : w.gier + 0.14, dreh = Math.atan2(Math.sin(ziel - w.gier), Math.cos(ziel - w.gier));
       w.gier += dreh * Math.min(1, dt * (gast ? 1.6 : 1)); w.neigung += (klemme(w.v[0] * 0.8, -0.35, 0.35) + 0.5 * w.wach - w.neigung) * Math.min(1, dt);
       this.streckt(i, w, gast, dt);
-      if (t >= w.naechstes) { if (t - w.feuer[0] > ERSCHOEPFT) this.feuert(i, traegt(w)); w.naechstes = t + (0.5 + z()) * (8.5 - 7.6 * w.wach); }
+      if (t >= w.naechstes) { if (t - w.feuer[0] > ERSCHOEPFT) this.feuert(i, traegt(w)); w.naechstes = t + (0.5 + z()) * (14 - 13.1 * w.wach); }
     }
     const jetzt = this.post.filter((b) => b.um <= t);
     if (jetzt.length) {
