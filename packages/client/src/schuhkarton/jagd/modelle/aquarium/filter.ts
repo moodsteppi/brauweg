@@ -44,9 +44,9 @@ export class Filter {
   private readonly algen: Filteralgen;
   private readonly stein: Bone;
   constructor(k: Bastler, private readonly fest: Bone, private readonly rad: Bone, private readonly klappe: Bone, fein: boolean) {
-    // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe.
+    // Leuchtet rings um die Öffnung in der Farbe des Ausgangs, sobald er freigeschaltet ist. Die Schlösser hängen quer vor der Klappe, so weit vorn, dass auch die Algen sie nicht verdecken.
     this.farben = HAUSFARBEN.map((farbe, i) => { const g = k.gelenk(`filter-farbe-${i}`); k.an(g, () => k.bei(lage(F.x, F.y, VORN - 0.02, 0, -R), () => k.drehkoerper([[FILTEROEFFNUNG + 0.25, 0], [FILTEROEFFNUNG + 0.31, 0.05], [FILTEROEFFNUNG + 0.37, 0]], fein ? 24 : 15, papp(farbe, 1.1, LEUCHTET), -1))); return g; });
-    this.reihe = new Schlossreihe(k, 'filter', lage(F.x, F.y - 0.1, VORN - 0.2, Math.PI), RIEGEL, 0.4, 1);
+    this.reihe = new Schlossreihe(k, 'filter', lage(F.x, F.y - 0.3, VORN - 0.56, Math.PI), RIEGEL, 0.4, 1);
     const gehaeuse = papp('#4a6a8f', 1.5), hell = papp('#7fa6c4', 1.4), messing = papp('#e0a94a', 1.3), n = fein ? 22 : 14;
     this.algen = new Filteralgen(k, (was) => k.gelenk(`aquarium-${was}`), { ...ALGENPLATZ, z: VORN - 0.13 }, fein);
     this.stein = k.gelenk('aquarium-kiesel'); k.an(this.stein, () => k.stueck(() => kieselstein(k, 0.24, fein ? 11 : 8)));

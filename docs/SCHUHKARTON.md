@@ -554,7 +554,7 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 - **Drei Kisten** stehen in der Höhle, am Wrack und auf dem Sims. Wer darin knackt, hält sich dort fest, auch schwebend vor dem Filter.
 - **Der Filter** (`filter`, Werkzeug `kiesel`, Waffe `algen`) gehört zu den Wegen, die gleich ganz frei machen (`WILDWEGE`), und wird mit ihnen ausgelost: ein bis zwei von vieren je Runde.
   Im Bild (`modelle/aquarium/filter.ts`) steht das Rad, sobald der Kiesel zwischen seinen Zähnen steckt, und die Klappe schwingt auf. Macht das Alien zu, wachsen Algen darüber (`filteralgen.ts`, 1,5 s), und geht er
-  wieder auf, reißen sie ab und treiben davon. Gezeichnet wird davon nur, was gerade da ist. Was man am Filter hört, liefert `hole()` mit den Lauten aus dem Wildgarten (`klang/filterklaenge.ts`).
+  wieder auf, reißen sie ab und treiben davon. Farbe und Schlösser erscheinen erst, wenn der Ausgang freigeschaltet ist. Gezeichnet wird davon nur, was gerade da ist. Was man am Filter hört, liefert `hole()` mit den Lauten aus dem Wildgarten (`klang/filterklaenge.ts`).
 - **Der Algenwerfer** (`spiele/waffen/algen.ts`, `werkfeld/waffen/algen.ts`): Wohin es gerade strömt, sieht man an den Wasserpflanzen und an dem, was im Wasser treibt. `sporenziel` sagt, wohin man jetzt schießen muss;
   das nehmen Bot, Fingerzeig und Prüfung. Der Bot vergisst beim Patzen die Strömung, so wie ein Mensch.
 - **Der Fluchtfilm** (`modelle/flucht/beutel.ts`, gebaut in `beutelbau.ts`, 8,9 s): durch den Schlauch in einen prallen Wasserbeutel, in dem schon ein kleiner Kugelfisch wohnt, die Wiese hinunter, zwischen Nachbar und
@@ -578,8 +578,6 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 - **Vorhersage:** Schwimmen und Loslassen rechnet das Gerät mit `menschSchritt` voraus, also sofort; nur das Zugreifen wartet auf den Server. `becken.test.ts` misst beides mit 150 ms je Richtung: unter 2 cm daneben.
 - **Ansehen:** `proben/wasser.html` zeigt jede Haltung mit Blase (`?bild=fisch&skins=1` für alle Figuren).
 
-**Das große Aquarium im Bild:**
-
 **Das Aquarium im Bild** (`jagd/modelle/aquarium/`):
 
 - **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens sieben Aufrufe. Gezeichnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte 66.000 Dreiecke, bei wenig 28.000 (`aquarium.test.ts`).
@@ -588,7 +586,6 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 - **Pflanzen, Anemonen und Röhrenaale** (`wald.ts`) sind ein Streifen Papier, viele Male gesetzt; gebogen werden sie auf der Grafikkarte. Sie weichen Schwimmenden und großen Fischen aus, die Aale verschwinden im Kies.
 - **Reitfische** (`fische.ts`): Koffer, Segler, Wels und Tangdrache, in der Reihenfolge ihrer Nummern. Wo sie sind, sagt `fischort` im Kern; wie schnell sie schlagen und sich in die Kurve legen, lesen sie am eigenen Weg ab. `FISCHGRIFF` nennt die Stelle zum Festhalten.
 - **Schwarm** (`schwarm.ts`) und **Kleintiere** rechnet jedes Gerät für sich, sie sind Zierde. Der Schwarm stiebt vor Menschen, großen Fischen und der Hand davon.
-- **Filter** (`filter.ts`): `zu` dreht sich das Rad hinter der Klappe, `offen` steht es und die Klappe ist aufgeschwungen, `algen` steht es bei geschlossener Klappe. Kiesel und Algen gehören an `KIESELPLATZ` und `ALGENPLATZ`. Farbe und Schlösser erscheinen erst, wenn der Ausgang freigeschaltet ist.
 - **Ansehen:** `proben/aquarium.html`, mit `sicht=alien`, `leute=x,y,z,gier` und `fisch=0…3`.
 
 ### Die Rohre
