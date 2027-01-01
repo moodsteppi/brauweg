@@ -1,47 +1,28 @@
 /**
- * Solange das Alien etwas repariert, darf es vom Haus nichts sehen. Diese Fläche liegt dann über dem Bild: dunkel beim
- * Hingehen, hell wie Papier, wenn es fertig ist. Auf ihr läuft das Minispiel; bis es da ist, bleibt sie leer.
+ * Wann das Haus noch gezeichnet wird, solange das Alien etwas repariert. Auf dem Flug zu dem, was kaputt ist, und zurück (anflug.ts) ist es
+ * hell zu sehen, dazwischen steht es etwas dunkler hinter dem, woran man arbeitet (werkfeld/): Man ist ja noch da und hockt davor. Wo die Menschen sind, schickt der
+ * Server vom ersten Augenblick bis nach dem Umdrehen nicht mit, auch keine Spuren, keine offenen Kästchen und keinen bereiten Streich; weder der
+ * Flug noch das stehende Bild kann also etwas verraten.
  *
- * Sie geht erst auf, wenn dahinter ein frisches Bild gezeichnet ist. Sonst blitzte für einen Augenblick auf, wo die
- * Menschen vor zehn Sekunden standen.
+ * Ist die Kamera da, bewegt sich dort nichts mehr. Dann hält werkfeld/werkbild.ts sein letztes Bild fest, und das Gerät hat alle
+ * Kraft für das Minispiel. Erst beim Umdrehen geht es weiter.
  */
 import type { PflichtStufe } from '@brauweg/schuhkarton-kern/jagd/typen';
 
-const ZU = 0.3, AUF = 0.4;
+/** So lange wird nach der Ankunft noch gezeichnet (Sekunden): bis auch das Licht dort ist. */
+const NOCH = 0.4;
 
 export class Pflichtblende {
-  /** Hierhin gehört das Minispiel. Füllt die ganze Fläche. */
-  readonly platz: HTMLDivElement;
-  /** 0 = offen, 1 = ganz zu. */
-  dichte = 0;
-  private bilder = 0;
-  private erstes = true;
-  private gezeigt = '';
+  private rest = NOCH;
 
-  constructor(halter: HTMLElement) {
-    this.platz = document.createElement('div');
-    this.platz.className = 'sk-pflicht';
-    // touch-action, damit Wischen im Minispiel nicht die Seite zieht.
-    Object.assign(this.platz.style, { position: 'absolute', inset: '0', zIndex: '4', touchAction: 'none', visibility: 'hidden', transition: 'background-color 1.2s' });
-    halter.append(this.platz);
+  /** Die Fläche hat eine neue Größe und ist deshalb leer. Ein Bild muss noch sein. */
+  nochmal(): void { this.rest = Math.max(this.rest, 1e-3); }
+
+  /** Je Bild. Gibt zurück, ob das Haus gezeichnet werden muss. `fliegt`: Die Kamera ist noch nicht dort oder noch nicht zurück. */
+  bild(dt: number, fort: boolean, stufe: PflichtStufe | null, fliegt = false): boolean {
+    if (!fort || fliegt || stufe === 'kommt') { this.rest = NOCH; return true; }
+    const da = this.rest > 0;
+    this.rest -= dt;
+    return da;
   }
-
-  /** Je Bild. Gibt zurück, ob das Haus gerade gezeichnet werden muss. */
-  bild(dt: number, fort: boolean, stufe: PflichtStufe | null): boolean {
-    // Wer mitten im Minispiel verbindet, hat noch gar kein Bild, das weich verschwinden könnte.
-    if (fort) { this.dichte = this.erstes ? 1 : Math.min(1, this.dichte + dt / ZU); this.bilder = 0; }
-    else if (this.dichte > 0 && this.bilder++ > 0) this.dichte = Math.max(0, this.dichte - dt / AUF);
-    this.erstes = false;
-    const farbe = fort && stufe !== 'kommt' ? '#14121f' : '#efe6d2', offen = this.dichte === 0;
-    // `offen` gehört dazu: 0.004 und 0 sind gerundet gleich, und die Blende bliebe durchsichtig über dem Spiel liegen
-    // und schluckte jeden Finger.
-    const neu = `${this.dichte.toFixed(2)}${farbe}${offen}`;
-    if (neu !== this.gezeigt) {
-      this.gezeigt = neu;
-      Object.assign(this.platz.style, { opacity: this.dichte.toFixed(2), visibility: offen ? 'hidden' : 'visible', backgroundColor: farbe });
-    }
-    return !fort;
-  }
-
-  entsorgen(): void { this.platz.remove(); }
 }

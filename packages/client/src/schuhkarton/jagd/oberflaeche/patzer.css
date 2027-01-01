@@ -1,0 +1,11 @@
+/* Nicht geschafft (Patzer.tsx): groß und rot, bis man es gelesen hat. Von selbst steht der Ruf über dem Knopf, in dem er steckt; die Karten setzen ihn anders. */
+.skj-patzer { position: absolute; left: 50%; bottom: calc(100% + 34px); translate: -50% 0; padding: 4px 14px; border: 3px solid var(--tinte); border-radius: 14px; background: #a83a1c; color: #fff; font-size: 24px; font-style: normal; font-weight: 900; white-space: nowrap; pointer-events: none; opacity: 0; }
+.skj-patzer[data-ruft='0'] { animation: skj-patzer0 0.9s ease-out var(--nach, 0s); } .skj-patzer[data-ruft='1'] { animation: skj-patzer1 0.9s ease-out var(--nach, 0s); }
+@keyframes skj-patzer0 { 0% { opacity: 1; scale: 0.6; } 14% { scale: 1.12; } 24%, 78% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
+@keyframes skj-patzer1 { 0% { opacity: 1; scale: 0.6; } 14% { scale: 1.12; } 24%, 78% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
+/* Weniger Bewegung: Er steht einfach da. Ganz ohne Animation bliebe er unsichtbar. */
+@media (prefers-reduced-motion: reduce) {
+  .skj-patzer[data-ruft='0'] { animation: skj-patzer-steht0 0.9s linear var(--nach, 0s) !important; } .skj-patzer[data-ruft='1'] { animation: skj-patzer-steht1 0.9s linear var(--nach, 0s) !important; }
+}
+@keyframes skj-patzer-steht0 { 0%, 85% { opacity: 1; } }
+@keyframes skj-patzer-steht1 { 0%, 85% { opacity: 1; } }

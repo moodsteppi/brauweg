@@ -1,14 +1,14 @@
 /** Heben, abstellen, wegwehen: Was das Alien mit den Verstecken macht, und dass niemand dabei im selben Griff gefangen wird. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DINGMASS, dingPasst, festmacher, istFrei, istVerdeckt } from '../src/jagd/arena.js';
+import { DINGE, DINGMASS, STATIONEN, dingPasst, festmacher, istFrei, istVerdeckt } from '../src/jagd/arena.js';
 import { hebe, stelleAb, wehe } from '../src/jagd/dinge.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { DingArt, DingStand, Hausstand, Kontext, Mensch, Punkt } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DINGWERTE, DT, MENSCH, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { falschGestellt, fehlerhaft, gemeldet, greife, handUeber as stelleHand, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
+import { falschGestellt, fehlerhaft, gemeldet, greife, handUeber as stelleHand, repariere, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 
 const EPS = 1e-6;
 const ARTEN = Object.keys(DINGMASS) as DingArt[];
@@ -26,9 +26,9 @@ function nimm(r: Runde, nr: number): DingStand {
   assert.notEqual(d.lage, 'steht');
   return d;
 }
-const ganz = (r: Runde): Hausstand => ({ dinge: r.welt.dinge, waende: r.welt.waende });
-/** Hockt dort schon lange genug, dass ihn niemand sieht. */
-function versteckt(r: Runde, f: Mensch, p: Punkt): void { versetze(f, { x: p.x, y: 0, z: p.z }); takte(r, MENSCH.untertauchen * TAKT + 1); assert.ok(f.verdeckt); }
+const ganz = (r: Runde): Hausstand => ({ dinge: r.welt.dinge });
+/** Hockt dort schon lange genug, dass ihn niemand sieht. Die Post ist dafür schon gekommen. */
+function versteckt(r: Runde, f: Mensch, p: Punkt): void { for (const d of r.welt.dinge) if (d.lage === 'fehlt') d.lage = 'steht'; versetze(f, { x: p.x, y: 0, z: p.z }); takte(r, MENSCH.untertauchen * TAKT + 1); assert.ok(f.verdeckt); }
 
 // ---------------------------------------------------------------- Heben
 
@@ -70,7 +70,7 @@ test('mit einem Ding in der Hand fängt sie niemanden: Ein Tipp auf den Entdeckt
 });
 
 test('ein Tipp stellt es dort ab, so nah wie möglich, und erst nach der Pause greift sie wieder', () => {
-  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tisch')), frei = { x: d.x - 5, z: d.z + 2.5 };
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tablett')), frei = { x: d.x - 5, z: d.z + 2.5 };
   greife(r, frei);
   for (let i = 0; i < 40 && d.lage === 'gehoben'; i++) r.schritt();
   const ab = r.welt.zeit, [hin] = gemeldet(r, 'dingHin');
@@ -85,7 +85,7 @@ test('ein Tipp stellt es dort ab, so nah wie möglich, und erst nach der Pause g
 });
 
 test('wer es sich im Anlauf anders überlegt, hebt es trotzdem; wer schon jemanden sieht, greift nach dem', () => {
-  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = r.welt.dinge[eins('tisch')]!;
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = r.welt.dinge[eins('tablett')]!;
   // Er läuft gerade erst unter den Tisch: Noch sieht sie ihn, also gilt der Griff ihm.
   handUeber(r, d);
   versetze(f, { x: d.x, y: 0, z: d.z });
@@ -105,7 +105,7 @@ test('wer es sich im Anlauf anders überlegt, hebt es trotzdem; wer schon jemand
 });
 
 test('wer auf dem Tisch steht, fällt, wenn er hochgeht, und läuft weiter', () => {
-  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = r.welt.dinge[eins('tisch')]!;
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = r.welt.dinge[eins('tablett')]!;
   // An der Ecke, weiter vom Finger, als sie noch nach ihm griffe.
   versetze(f, { x: d.x + 1.5, y: 1.5, z: d.z });
   r.schritt();
@@ -120,8 +120,8 @@ test('muss das Alien gehen, stellt es ab, was es in der Hand hat', () => {
   const r = rundeMitAlien(1), d = nimm(r, eins('bank'));
   zeige(r, { x: 43, z: 10 });
   takte(r, 10);
-  r.welt.alien.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });
-  assert.ok(r.handeln(0, { art: 'reparieren', spiel: 'kabel' }));
+  r.welt.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });
+  assert.ok(repariere(r, 'kabel'));
   assert.deepEqual([d.lage, r.welt.alien.haelt], ['steht', null]);
   assert.ok(dingPasst(d.nr, d, r.welt.dinge));
 });
@@ -188,7 +188,8 @@ test('zweitausend Mal umgeräumt, auch an den dümmsten Stellen: nie ineinander,
     assert.equal(falschGestellt(welt.dinge), null, `beim ${n}. Mal`);
   }
   daneben.sort((a, b) => a - b);
-  assert.ok(daneben[Math.floor(daneben.length / 2)]! < 3, `Die Hälfte landet mehr als ${daneben[Math.floor(daneben.length / 2)]} m daneben.`);
+  // Rund jede dreißigste Stelle liegt über dem Terrarium, dort hinein stellt die Hand nichts.
+  assert.ok(daneben[Math.floor(daneben.length / 2)]! < 3.8, `Die Hälfte landet mehr als ${daneben[Math.floor(daneben.length / 2)]} m daneben.`);
 });
 
 test('Tische stellen neben, auf und unter Leute, die springen und rennen: Niemand steckt fest, und alle kommen weg', () => {
@@ -222,11 +223,11 @@ test('Tische stellen neben, auf und unter Leute, die springen und rennen: Nieman
 });
 
 test('sieht das Alien nicht hin, darf ein Tisch genau über jemanden kommen: Der steht dann darunter und ist nach dem Untertauchen versteckt', () => {
-  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tisch')), ort = { x: DINGE[d.nr]!.x, z: DINGE[d.nr]!.z };
+  const r = rundeMitAlien(1), f = r.welt.menschen[0]!, d = nimm(r, eins('tablett')), ort = STATIONEN.kabel;
   versetze(f, { ...ort, y: 0 });
-  // Es muss weg und lässt den Tisch fallen, wo es gerade steht.
-  r.welt.alien.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });
-  r.handeln(0, { art: 'reparieren', spiel: 'kabel' });
+  // Es bückt sich zum Reparieren und lässt den Tisch fallen, wo es gerade steht.
+  r.welt.pannen.push({ spiel: 'kabel', seit: r.welt.zeit });
+  repariere(r, 'kabel');
   assert.deepEqual([d.lage, d.x, d.z], ['steht', ort.x, ort.z]);
   assert.ok(istFrei(f.x, f.y, f.z, festmacher()(ganz(r))));
   takte(r, MENSCH.untertauchen * TAKT + 1);

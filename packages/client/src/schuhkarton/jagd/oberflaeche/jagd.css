@@ -6,10 +6,13 @@
 .sk .skj-ebene button { pointer-events: auto; position: relative; touch-action: none; }
 .sk .skj-ebene p { margin: 0; }
 .sk .skj-bild { display: block; flex: none; width: 34px; height: 34px; overflow: visible; fill: none; stroke: var(--tinte); stroke-width: 3; }
-.skj-ebene kbd { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .skj-ebene kbd { position: absolute; top: -5px; left: -5px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 7px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; }
-}
+/* Die Taste oder der Knopf dazu (Zeichen.tsx). Mit dem Finger steht davon nichts im Bild. */
+.skj-ebene kbd { position: absolute; top: -6px; left: -6px; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 7px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 13px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.skj-ebene kbd[data-pad] { padding: 0; height: auto; background: none; }
+.sk .skj-padzeichen, .sk kbd > svg.skj-padzeichen { display: block; flex: none; width: 30px; height: 30px; border-radius: 0; overflow: visible; stroke: none; opacity: 1; }
+/* An den runden Knöpfen wächst ein langes Wort nach außen, sonst läge es auf dem Bild. */
+.skj-knoepfe kbd { left: auto; right: 70%; }
+.skj-padzeichen text, .skm-taste text { font-family: 'Nunito Variable', system-ui, sans-serif; }
 
 /* ------------------------------------------------ Oben */
 .sk .skj-ebene .skj-stand { position: absolute; top: var(--oben); left: var(--links); display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 40px; padding: 0 12px; border-radius: 999px; }
@@ -18,79 +21,202 @@
 .skj-stand b { font-size: 21px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 /* Endspurt: andere Farbe und dicker Rand, damit es auch ohne Farbe auffällt. */
 .sk .skj-ebene .skj-stand[data-endspurt], .sk .skj-ebene .skj-stand[data-endspurt]:hover { border-width: 4px; padding: 0 10px; background: var(--senf); }
+.sk .skj-ebene .skj-stand[data-verlaengerung], .sk .skj-ebene .skj-stand[data-verlaengerung]:hover { border-width: 4px; padding: 0 10px; background: var(--alarmrot); color: #fff; }
+.skj-stand[data-verlaengerung] > .skj-bild:first-child { stroke: #fff; }
+/* Der rote Rand in der Verlängerung. Wie hell und wie weit er ins Bild reicht, setzt Verlaengerungsrand.tsx. */
+.skj-rotrand { position: absolute; inset: 0; overflow: hidden; }
+.skj-rotrand > div { position: absolute; inset: 0; opacity: 0; will-change: opacity, transform; background: linear-gradient(to right, var(--alarmrot), transparent min(18%, 110px), transparent calc(100% - min(18%, 110px)), var(--alarmrot)), linear-gradient(to bottom, var(--alarmrot), transparent min(18%, 110px), transparent calc(100% - min(18%, 110px)), var(--alarmrot)); }
 .skj-leben { display: flex; gap: 2px; }
 .sk .skj-leben .skj-bild { width: 18px; height: 18px; stroke-width: 4; }
+/* Rot auf Rot sähe man nicht: In der Verlängerung ist das letzte Herz hell, und die anderen treten zurück. */
+.skj-stand[data-verlaengerung] .skj-leben > :first-child :is(path, circle) { fill: #fff; }
+.skj-stand[data-verlaengerung] .skj-leben > :not(:first-child) { opacity: 0.4; }
 .skj-andere { position: absolute; top: var(--oben); right: var(--rechts); display: grid; justify-items: end; gap: 4px; }
 .skj-andere p { display: flex; align-items: center; gap: 3px; box-sizing: border-box; min-height: 40px; padding: 0 8px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); }
 .skj-schluessel { display: flex; align-items: center; gap: 2px; font-size: 18px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .sk .skj-schluessel .skj-bild { width: 22px; height: 22px; }
+.skj-taschen { display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 40px; padding: 0 7px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); }
+/* Fehlt es noch, ist es nur ein Schatten; liegt es irgendwo, wippt es; in der Tasche ist es grün hinterlegt. */
+.skj-taschen i { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 26px; border: 2.5px solid var(--ausgang, var(--tinte)); border-radius: 50%; }
+.sk .skj-taschen .skj-bild { width: 18px; height: 18px; stroke-width: 4; }
+.skj-haken { position: absolute; right: -5px; bottom: -5px; width: 15px; height: 15px; stroke-linecap: round; stroke-linejoin: round; }
+/* Das Werkzeug im Hinweis, auf der Farbe seines Ausgangs. */
+.skj-farbfeld { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--creme); box-shadow: inset 0 0 0 4px var(--ausgang, var(--tinte)); }
+.sk .skj-farbfeld .skj-bild { width: 21px; height: 21px; margin: 0; }
+.skj-taschen [data-stand='fehlt'] .skj-bild { opacity: 0.4; filter: grayscale(1); }
+.skj-taschen [data-stand='liegt'] { animation: skj-lockt 0.6s ease-in-out infinite alternate; }
+.skj-taschen :is([data-stand='da'], [data-stand='drin']) { background: var(--ausgang, var(--blattgruen)); }
 .skj-schluessel[data-alle] { padding: 3px 6px; margin-right: -4px; border-radius: 99px; background: var(--blattgruen); }
 /* Rechts oben liegt bei Menschen die Karte, die Schildchen stehen dann nebeneinander unter der Zeit. */
-[data-rolle='mensch'] .skj-andere { top: calc(var(--oben) + 47px); left: var(--links); right: auto; grid-auto-flow: column; justify-items: start; }
-.skj-andere p[data-lage='glas'] { background: #cfe5ea; }
+[data-rolle='mensch'] .skj-zeile { position: absolute; top: calc(var(--oben) + 47px); left: var(--links); display: flex; gap: 4px; }
+[data-rolle='mensch'] .skj-andere { position: static; grid-auto-flow: column; justify-items: start; }
+.skj-andere p[data-lage='karton'] { background: #ead0a4; }
 .skj-andere p[data-lage='frei'] { background: #d5ebc2; }
+.skj-andere p[data-lage='raus'] { background: #f0cdbf; }
 .sk .skj-andere .skj-bild { width: 26px; height: 26px; }
-.skj-pfeil path { transform-origin: 24px 24px; }
+/* Zu fünft oder sechst können es viele werden: kleiner und in zwei Reihen. */
+.skj-andere:is([data-reihen='4'], [data-reihen='5']) { grid-template-columns: repeat(3, auto); }
+[data-rolle='mensch'] .skj-andere:is([data-reihen='3'], [data-reihen='4']) { grid-auto-flow: row; grid-template-columns: repeat(2, auto); gap: 2px 4px; }
+[data-rolle='mensch'] .skj-andere:is([data-reihen='3'], [data-reihen='4']) p { min-height: 27px; padding: 0 5px; border-width: 1.5px; }
+.sk [data-rolle='mensch'] .skj-andere:is([data-reihen='3'], [data-reihen='4']) .skj-bild { width: 21px; height: 21px; }
 
 /* ------------------------------------------------ Die Karte der Menschen */
-.sk .skj-ebene .skj-karte, .sk .skj-ebene .skj-karte:hover { position: absolute; top: var(--oben); right: var(--rechts); box-sizing: border-box; width: clamp(92px, calc(100% - var(--links) - var(--rechts) - var(--schild) - 8px), 132px); min-width: 0; min-height: 0; padding: 0; overflow: visible; border: 2px solid var(--tinte); border-radius: 12px; background: #fbf7ece0; }
+.sk .skj-ebene .skj-karte, .sk .skj-ebene .skj-karte:hover { position: absolute; top: var(--oben); right: var(--rechts); box-sizing: border-box; width: clamp(92px, calc(100% - var(--links) - var(--rechts) - var(--schild) - 8px), var(--karte, 132px)); min-width: 0; min-height: 0; padding: 0; overflow: visible; border: 2px solid var(--tinte); border-radius: 12px; background: #fbf7ece0; }
 .sk .skj-karte svg { display: block; width: 100%; height: auto; border-radius: 10px; opacity: 0.94; }
 .skj-karte::after { content: ''; position: absolute; inset: -6px; }
+/* Das Kreuz in der Ecke der großen Karte ragt ein Stück hinaus: So liegt es auf keinem Zeichen. */
+.skj-kartenkreuz { position: absolute; top: -13px; right: -9px; display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); color: var(--tinte); }
+.sk .skj-karte .skj-kartenkreuz svg { width: 20px; height: 20px; border-radius: 0; opacity: 1; }
 /* Groß, solange man nachsieht. Quer bleiben die Knöpfe darunter frei. */
-.sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { width: min(100% - var(--links) - var(--rechts), 560px, (100vh - 190px) * 1.42); z-index: 1; }
+.sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { width: min(100% - var(--links) - var(--rechts), 560px, (100vh - 150px) * 1.04); z-index: 1; }
 @media (max-width: 340px) { .sk .skj-ebene .skj-karte:not([data-gross]) { top: calc(var(--oben) + 47px); } }
+/* Quer sitzt „Abbrechen“ über dem Knackspiel: Auf flachen Geräten endet die Karte darüber. */
+@media (orientation: landscape) and (max-height: 400px) { .sk .skj-ebene { --karte: 106px; } }
 /* Quer liegt die große Karte über der Mitte: Der Hinweis rückt unter das Schild. */
-@media (min-width: 761px) and (max-width: 1100px) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:has(.skj-karte[data-gross]) .skj-hinweis { left: var(--links); top: calc(var(--oben) + 50px); translate: none; max-width: 260px; } }
+@media (min-width: 761px) and (max-width: 1100px) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:has(.skj-karte[data-gross]) .skj-hinweis { left: var(--links); top: calc(var(--oben) + 50px); translate: var(--weg-x, 0px) var(--weg-y, 0px); max-width: 260px; } }
 
 /* ------------------------------------------------ Der Wegpunkt: schwebt über der nächsten Stelle oder klebt am Rand */
 .sk .skj-wegpunkt { position: absolute; left: 0; top: 0; width: 0; height: 0; margin: 0; will-change: transform; }
 .skj-wegpunkt > span { position: absolute; translate: -50% -50%; display: grid; justify-items: center; align-content: center; width: 50px; height: 50px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--senf); box-shadow: 0 0 0 2px #fbf7ecb0; }
-.skj-wegpunkt[data-art='ausgang'] > span { background: var(--blattgruen); }
+.skj-wegpunkt:is([data-art='tor'], [data-art='bodenloch'], [data-art='wandloch'], [data-art='startloch'], [data-art='seil']) > span { background: var(--blattgruen); }
+/* Ein Ausgang und sein Werkzeug: ein dicker Rand in ihrer Farbe. Innen bleibt es hell, damit Bild und Meter zu lesen sind. */
+.skj-wegpunkt:is([data-art='ausgang'], [data-art='werkzeug']) > span { width: 54px; height: 54px; box-sizing: border-box; background: var(--creme); box-shadow: inset 0 0 0 5px var(--ausgang, var(--senf)), 0 0 0 2px #fbf7ecb0; }
+.skj-wegpunkt[data-art='ausgang'] > span { border-radius: 14px; }
+.sk .skj-wegpunkt:is([data-art='ausgang'], [data-art='werkzeug']) .skj-bild { width: 19px; height: 19px; }
+.skj-wegpunkt:is([data-art='ausgang'], [data-art='werkzeug']) b { font-size: 11.5px; }
 .sk .skj-wegpunkt .skj-bild { width: 22px; height: 22px; }
 .skj-wegpunkt b { font-size: 13px; font-weight: 900; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.skj-wegpunkt b[data-hinauf] { font-size: 11.5px; }
+/* Im Schuhkarton nur die nächste Sache, auf die man springt, klein; den Weg selbst zeigt das Schild HARD, da wäre es ein zweites. */
+.skj-wegpunkt[data-schritt='weiter'] { scale: 0.72; }
+.skj-wegpunkt[data-schritt='weiter'] b { display: none; }
+.skj-wegpunkt[data-schritt='letzter'] { opacity: 0; }
 /* Die Spitze läuft um das runde Zeichen herum. */
 .skj-wegpunkt > i { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; transform: rotate(var(--dreh, 180deg)) translateY(-27px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 
+/* ------------------------------------------------ Zu jedem Ausgang ein kleiner Pfeil: klein, weil es vier sind, und blass, solange Schlüssel fehlen */
+.skj-auswege { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.skj-auswege > span { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.skj-auswege b { position: absolute; translate: -50% -50%; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; border: 2px solid var(--tinte); border-radius: 9px; background: var(--ausgang, #4f8f45); box-shadow: 0 0 0 1.5px #fbf7ecc0; }
+.sk .skj-auswege .skj-bild { width: 20px; height: 20px; }
+.skj-auswege [data-auto] { --ausgang: #fbf7ec; }
+/* Dort ist etwas kaputt: größer und rot, und es wippt. Steht die Hand davor, ist es grün wie der Knopf. */
+.skj-auswege [data-art='panne'] { z-index: 1; }
+.skj-auswege [data-art='panne'] b { width: 48px; height: 48px; border-width: 3px; border-radius: 50%; background: #f0b9a6; box-shadow: 0 0 0 3px #e2572f; animation: skj-lockt 0.5s ease-in-out infinite alternate; }
+.sk .skj-auswege [data-art='panne'] .skj-bild { width: 30px; height: 30px; }
+.skj-auswege [data-art='panne'] i { left: -9px; top: -9px; width: 18px; height: 18px; transform: rotate(var(--dreh, 180deg)) translateY(-35px); background: #b5371b; }
+/* Wohin mit dem Gefangenen: zum Schuhkarton, groß und lockend. */
+.skj-auswege [data-art='karton'] { z-index: 2; }
+.skj-auswege [data-art='karton'] b { width: 50px; height: 50px; border-width: 3px; border-radius: 12px; background: var(--senf); box-shadow: 0 0 0 3px #fbf7ec; animation: skj-lockt 0.5s ease-in-out infinite alternate; }
+.sk .skj-auswege [data-art='karton'] .skj-bild { width: 34px; height: 34px; }
+.skj-auswege [data-art='karton'] i { left: -8px; top: -8px; width: 16px; height: 16px; transform: rotate(var(--dreh, 180deg)) translateY(-37px); }
+.skj-auswege [data-davor] b { background: #d5ebc2; box-shadow: 0 0 0 4px #57ad3f; }
+/* Die Waffe zu einem offenen Ausgang, und der Ausgang, zu dem sie gehört, solange das Alien sie trägt: so groß wie eine Panne, aber in seiner Farbe. */
+.skj-auswege :is([data-art='waffe'], [data-ruft]) { z-index: 1; }
+.skj-auswege :is([data-art='waffe'], [data-ruft]) b { width: 48px; height: 48px; border-width: 3px; border-radius: 50%; background: radial-gradient(circle, var(--creme) 50%, var(--ausgang, var(--senf)) 53%); box-shadow: 0 0 0 3px #fbf7ec; animation: skj-lockt 0.5s ease-in-out infinite alternate; }
+.sk .skj-auswege :is([data-art='waffe'], [data-ruft]) .skj-bild { width: 30px; height: 30px; }
+.skj-auswege [data-ruft] b { border-radius: 12px; }
+.skj-auswege i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; transform: rotate(var(--dreh, 180deg)) translateY(-19px); background: var(--tinte); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.skj-auswege :is([data-art='waffe'], [data-ruft]) i { left: -9px; top: -9px; width: 18px; height: 18px; transform: rotate(var(--dreh, 180deg)) translateY(-35px); }
+.skj-auswege [data-zu] { opacity: 0.86; }
+.skj-auswege [data-art='werkzeug'] b { width: 32px; height: 32px; border-radius: 50%; background: radial-gradient(circle, var(--creme) 54%, var(--ausgang, var(--senf)) 58%); }
+/* Offen, oder ein Tor: Dort geht es jetzt wirklich hinaus. */
+.skj-auswege [data-offen] b { background: var(--ausgang, #57ad3f); animation: skj-lockt 0.6s ease-in-out infinite alternate; }
+
+/* Im Schuhkarton: die Leiter und der Sprungweg, so groß, dass man sie beim ersten Hinsehen liest. */
+.skj-auswege:has([data-art='easy']) { z-index: 1; }
+.skj-auswege :is([data-art='easy'], [data-art='hard']) b { width: auto; height: auto; padding: 5px 13px 6px; border-width: 3px; border-radius: 13px; background: #2f7d2b; box-shadow: 0 0 0 3px #fbf7ec; color: #fff; font-size: 30px; font-weight: 900; line-height: 1; letter-spacing: 0.03em; white-space: nowrap; paint-order: stroke fill; -webkit-text-stroke: 4px var(--tinte); }
+.skj-auswege :is([data-art='easy'], [data-art='hard']) i { left: -23px; top: -17px; width: 46px; height: 34px; transform: translate(calc(var(--quer, 0) * 80px), calc(var(--hoch, 1) * 45px)) rotate(var(--dreh, 180deg)); }
+.skj-auswege :is([data-art='easy'], [data-art='hard']) i::after { content: ''; position: absolute; inset: 6px 7px 4px; background: #2f7d2b; clip-path: inherit; }
+.skj-auswege [data-art='hard'] b, .skj-auswege [data-art='hard'] i::after { background: #c23a1e; }
+
+/* ------------------------------------------------ „Stehen bleiben!“: im oberen Drittel, und der Rand leuchtet mit */
+.skj-horcht { position: absolute; inset: 0; pointer-events: none; --ton: var(--senf); }
+.skj-horcht:is([data-art='jetzt'], [data-art='finger'], [data-art='unten']) { --ton: #e2572f; }
+.skj-horcht:is([data-art='jetzt']:not([data-laut]), [data-art='gut'], [data-art='sicher']) { --ton: #57ad3f; }
+.skj-horcht::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 5px var(--ton), inset 0 0 70px 6px var(--ton); opacity: 0.75; animation: skj-bebt 0.4s ease-in-out infinite alternate; }
+.skj-horcht:is([data-art='jetzt'], [data-art='finger'])::before { opacity: 1; box-shadow: inset 0 0 0 9px var(--ton), inset 0 0 90px 14px var(--ton); animation-duration: 0.2s; }
+.skj-horcht:is([data-art='gut'], [data-art='sicher'])::before { opacity: 0.4; animation: none; }
+.sk .skj-horcht p { position: absolute; top: calc(var(--oben) + 46px); left: 50%; translate: calc(-50% + var(--weg-x, 0px)) var(--weg-y, 0px); box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: max-content; max-width: min(420px, calc(100% - var(--links) - var(--rechts))); margin: 0; padding: 7px 18px 7px 8px; border: 3px solid var(--tinte); border-radius: 22px; background: var(--creme); color: var(--tinte); animation: skj-herein 0.2s ease-out; }
+.skj-horcht b { display: block; font-size: 19px; font-weight: 900; line-height: 1.1; }
+.skj-horcht small { display: block; margin-top: 1px; font-size: 15px; font-weight: 800; line-height: 1.15; }
+.sk .skj-horcht:is([data-art='jetzt'], [data-art='finger']) p { border-width: 4px; background: #b5371b; color: #ffffff; }
+.sk .skj-horcht[data-art='jetzt']:not([data-laut]) p { background: #2f7a24; color: #ffffff; }
+.skj-horcht:is([data-art='jetzt'], [data-art='finger']) b { font-size: 27px; }
+.sk .skj-horcht[data-laut][data-art='jetzt'] p { animation: skj-wackelt 0.09s linear infinite alternate; }
+.skj-horcht-bild { position: relative; display: grid; place-items: center; flex: none; width: 54px; height: 54px; }
+.sk .skj-horcht-bild .skj-bild { width: 31px; height: 31px; stroke: var(--tinte); }
+.skj-horcht:is([data-art='jetzt'], [data-art='finger']) circle + circle { stroke: var(--creme); }
+.skj-horcht-bild circle { stroke: #2d2a3240; }
+.skj-horcht-bild circle + circle { stroke: var(--tinte); stroke-dasharray: 1 2; }
+.sk .skj-horcht-bild > svg:not(.skj-bild) { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; fill: none; stroke-width: 10; }
+
+.sk .skj-horcht:is([data-art='gut'], [data-art='sicher'], [data-art='unten']) p { padding-block: 3px; }
+.skj-horcht:is([data-art='gut'], [data-art='sicher'], [data-art='unten']) b { font-size: 17px; }
+.skj-horcht:is([data-art='gut'], [data-art='sicher'], [data-art='unten']) .skj-horcht-bild { width: 42px; height: 42px; }
+/* Hochkant liegt die Karte rechts oben: Der Satz rückt darunter. */
+@media (max-width: 760px) and (orientation: portrait) { .sk .skj-horcht p { top: calc(var(--oben) + 104px); } }
+@media (max-width: 340px) { .sk .skj-horcht p { top: calc(var(--oben) + 126px); } }
+/* Kleines Handy quer: Sonst schöbe sich die Tafel unter die Karte. */
+@media (max-width: 760px) and (orientation: landscape) { .sk .skj-horcht p { max-width: calc(100% - 300px); } .skj-horcht[data-art='finger'] b { font-size: 21px; } }
+@keyframes skj-bebt { to { opacity: 0.45; } }
+@keyframes skj-pocht { from { scale: 1.09; box-shadow: 0 0 0 0 #ffcf2ed0; } to { scale: 1; box-shadow: 0 0 0 20px #ffcf2e00; } }
+@keyframes skj-lockt { to { scale: 1.12; } }
+@keyframes skj-wackelt { from { transform: translateX(-3px) rotate(-0.6deg); } to { transform: translateX(3px) rotate(0.6deg); } }
+
 /* ------------------------------------------------ Der eine Hinweis: quer in der Zeile der Uhr, hochkant darunter */
-.sk .skj-hinweis { position: absolute; top: var(--oben); left: 50%; translate: -50% 0; box-sizing: border-box; width: max-content; max-width: min(400px, calc(100% - 2 * (var(--links) + var(--schild, 162px) + 8px))); min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 20px; background: #2d2a32e0; color: var(--creme); font-size: 16px; font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
+.sk .skj-hinweis { position: absolute; top: var(--oben); left: 50%; translate: calc(-50% + var(--weg-x, 0px)) var(--weg-y, 0px); box-sizing: border-box; width: max-content; max-width: min(400px, calc(100% - 2 * (var(--links) + var(--schild, 162px) + 8px))); min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 20px; background: #2d2a32e0; color: var(--creme); font-size: 16px; font-weight: 800; line-height: 1.2; text-align: center; text-wrap: balance; }
 .sk .skj-hinweis[data-ton='wichtig'] { border: 3px solid var(--tinte); background: var(--senf); color: var(--tinte); font-size: 18px; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis[data-ton='warnung'] { border: 3px solid var(--creme); background: #a83a1c; color: #fff; font-size: 18px; animation: skj-warnen 0.35s ease-in-out infinite alternate; }
 .sk .skj-hinweis[data-ton='gross'] { border: 3px solid var(--tinte); background: var(--creme); color: var(--tinte); font-size: 22px; font-weight: 900; line-height: 1.1; animation: skj-herein 0.25s ease-out; }
 .sk .skj-hinweis .skj-bild { width: 40px; height: 40px; }
+.skj-hinweis .skj-farbfeld { width: 40px; height: 40px; }
+.sk .skj-hinweis .skj-farbfeld .skj-bild { width: 25px; height: 25px; }
 /* So breit ist das Schild oben links; bei Menschen kommen die Leben dazu. Der Satz steht in der Mitte und darf es nicht verdecken. */
 .skj-ebene:has(.skj-leben) { --schild: 232px; }
 @media (max-width: 760px) {
+  /* Mit der Garage ist der Plan fast so hoch wie breit: Etwas schmaler bleibt darunter noch Platz für den Satz. */
+  .skj-ebene { --karte: 118px; }
   .sk .skj-hinweis { top: calc(var(--oben) + 50px); max-width: calc(100% - var(--links) - var(--rechts)); }
   /* Unter der Karte und, solange sie groß ist, darüber: Eine Warnung darf sie nie verdecken. */
-  .sk .skj-anzeige[data-rolle='mensch'] .skj-hinweis { top: calc(var(--oben) + 102px); }
+  .sk .skj-anzeige[data-rolle='mensch'] .skj-hinweis { top: calc(var(--oben) + 124px); }
   .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:has(.skj-karte[data-gross]) .skj-hinweis { top: calc(var(--oben) + 50px); z-index: 2; }
   .sk .skj-ebene .skj-karte[data-gross], .sk .skj-ebene .skj-karte[data-gross]:hover { top: calc(var(--oben) + 112px); }
-  /* Stehen rechts mehrere Schildchen untereinander oder links Pannen, rückt der Satz darunter. */
-  .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere[data-reihen='2'], .skj-pannen) .skj-hinweis { top: calc(var(--oben) + 94px); }
-  .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere[data-reihen='3'], .skj-pannen p + p) .skj-hinweis { top: calc(var(--oben) + 138px); }
+  /* Neben drei Werkzeugen ist bis zur Karte nur noch Platz für das Gesicht; im Schuhkarton, draußen oder weg sagt dann die Farbe. */
+  .skj-zeile:has(.skj-taschen) .skj-andere[data-reihen='2'] p { padding: 0 5px; }
+  .skj-zeile:has(.skj-taschen) .skj-andere[data-reihen='2'] p .skj-bild { width: 20px; height: 20px; }
+  .skj-zeile:has(.skj-taschen) .skj-andere[data-reihen='2'] p .skj-bild:nth-child(2) { display: none; }
+  /* Stehen rechts mehrere Schildchen untereinander, rückt der Satz darunter. */
+  .skj-andere:is([data-reihen='4'], [data-reihen='5']) p .skj-bild:nth-child(2) { display: none; }
+  .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere:is([data-reihen='2'], [data-reihen='4'], [data-reihen='5'])) .skj-hinweis { top: calc(var(--oben) + 94px); }
+  .sk .skj-anzeige[data-rolle='alien'] .skj-ebene:has(.skj-andere[data-reihen='3']) .skj-hinweis { top: calc(var(--oben) + 138px); }
 }
 /* Dort sitzt die Karte unter dem Schild statt daneben. */
-@media (max-width: 340px) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:not(:has(.skj-karte[data-gross])) .skj-hinweis { top: calc(var(--oben) + 124px); } }
+@media (max-width: 340px) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:not(:has(.skj-karte[data-gross])) .skj-hinweis { top: calc(var(--oben) + 146px); } }
 /* Quer ist zwischen Schild und Karte Platz: Tiefer säße der Satz genau vor der Figur. */
 @media (min-width: 560px) and (max-width: 760px) and (orientation: landscape) { .sk .skj-anzeige[data-rolle='mensch'] .skj-ebene:not(:has(.skj-karte[data-gross])) .skj-hinweis { top: calc(var(--oben) + 50px); max-width: calc(100% - 2 * (var(--rechts) + 140px)); } }
 @keyframes skj-herein { from { scale: 0.7; opacity: 0; } }
 @keyframes skj-warnen { to { scale: 1.04; } }
 
-/* ------------------------------------------------ Was beim Alien kaputt ist: unter dem Schild, eine Zeile je Panne */
-.skj-pannen { position: absolute; top: calc(var(--oben) + 47px); left: var(--links); display: grid; justify-items: start; gap: 5px; }
-.skj-pannen p { display: flex; align-items: center; gap: 5px; box-sizing: border-box; min-height: 38px; padding: 0 3px 0 8px; border: 2px solid var(--tinte); border-radius: 999px; background: var(--creme); font-size: 14px; font-weight: 800; line-height: 1; white-space: nowrap; animation: skj-herein 0.25s ease-out; }
-.sk .skj-pannen .skj-bild { width: 24px; height: 24px; }
-.sk .skj-pannen button, .sk .skj-pannen button:hover { min-height: 30px; margin-left: 3px; padding: 0 10px; border-radius: 999px; background: var(--senf); font-size: 14px; font-weight: 900; line-height: 1; }
-/* Getroffen wird die ganze Zeile, und rechts daneben. */
-.skj-pannen button::after { content: ''; position: absolute; inset: -7px -14px -7px -9em; }
-
 /* ------------------------------------------------ Die Knöpfe unter dem Daumen */
 .skj-knoepfe { position: absolute; right: calc(var(--rechts) + 4px); bottom: calc(var(--unten) + 4px); display: flex; align-items: end; gap: 12px; pointer-events: none; }
 .sk .skj-knoepfe button { box-sizing: border-box; display: grid; justify-items: center; align-content: center; padding: 0; border-radius: 50%; line-height: 1.05; }
 .sk .skj-knoepfe button:active { transform: scale(0.94); }
-.sk .skj-knoepfe .skj-klein, .sk .skj-knoepfe .skj-klein:hover { width: 60px; height: 60px; background: #fbf7ecc8; }
+.sk .skj-knoepfe .skj-klein, .sk .skj-knoepfe .skj-klein:hover { background: #fbf7ecc8; }
 .sk .skj-knoepfe .skj-gross { width: 92px; height: 92px; border-width: 3px; gap: 1px; }
 .sk .skj-gross .skj-bild { width: 38px; height: 38px; }
+/* Der eine Knopf des Menschen: Er wechselt Farbe, Bild und Wort, aber nie Platz und Größe. Gesprungen wird andauernd, und dabei schaut niemand auf den Daumen. */
+.sk .skj-knoepfe :is(.skj-tun, .skj-springen) { width: 104px; height: 104px; }
+.sk .skj-knoepfe .skj-springen, .sk .skj-knoepfe .skj-springen:hover { background: #fbf7ece6; }
+.sk .skj-springen .skj-bild { width: 56px; height: 56px; }
+.sk .skj-tun .skj-bild { width: 44px; height: 44px; }
+/* Vor einer Sabotage, die gerade Pause hat. Drücken lässt er sich weiter, dann springt man: deshalb nicht grau, nur ihr Bild ist blass. */
+.sk .skj-springen[data-pause] > .skj-bild { width: 44px; height: 44px; opacity: 0.45; }
+.sk .skj-springen[data-pause] b { font-size: 17px; white-space: nowrap; }
+.sk .skj-springen[data-pause] .skj-ring-stand { transition: stroke-dashoffset 1s linear; }
+.sk .skj-springen .skj-schuld { background: #fbf7ec; }
+.sk .skj-springen .skj-schuld .skj-bild { width: 24px; height: 24px; }
+.skj-tun b { font-size: 15px; }
 .skj-gross b { max-width: 6em; font-size: 14px; font-weight: 900; text-align: center; }
 /* Beim Alien ein Viererblock, der große Knopf in der Ecke: Nebeneinander ragten sie hochkant bis zur Mitte. */
 .skj-hand { display: grid; grid-template-columns: auto auto; place-items: center; }
@@ -100,6 +226,8 @@
 .skj-hand .skj-horchen { grid-column: 2; }
 .sk .skj-pause .skj-bild { width: 32px; height: 32px; }
 .skj-pause b { font-size: 13px; font-weight: 900; }
+/* Jetzt geworfen landet er im Schuhkarton. */
+.sk .skj-hand .skj-pause.skj-hinein, .sk .skj-hand .skj-pause.skj-hinein:hover { background: var(--senf); }
 .skj-pause[aria-disabled='true'] > :is(.skj-bild, b) { opacity: 0.4; }
 .sk .skj-pause .skj-ring { inset: -7px; }
 .skj-pause .skj-ring-stand { transition-duration: 0.5s; }
@@ -107,37 +235,131 @@
 .skj-schuld { position: absolute; right: -8px; top: -8px; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--tinte); border-radius: 50%; background: #f0b9a6; }
 .sk .skj-pause .skj-schuld .skj-bild { width: 22px; height: 22px; }
 .sk .skj-hand .skj-greifen, .sk .skj-hand .skj-greifen:hover { background: var(--senf); }
+.sk .skj-hand .skj-greifen[data-davor], .sk .skj-hand .skj-greifen[data-davor]:hover { background: #8fd06f; animation: skj-lockt 0.45s ease-in-out infinite alternate; }
 .sk .skj-hand .skj-greifen[data-voll], .sk .skj-hand .skj-greifen[data-voll]:hover { background: var(--blattgruen); }
-/* Er springt ins Auge, wenn es etwas zu tun gibt; sonst ist er nicht da. */
+/* Mit der Waffe vor einem offenen Ausgang: in seiner Farbe, wenn sie passt, sonst grau mit einem Strich hindurch. */
+.sk .skj-hand .skj-greifen[data-vor='passt'], .sk .skj-hand .skj-greifen[data-vor='passt']:hover { background: radial-gradient(circle, var(--creme) 58%, var(--ausgang, #8fd06f) 62%); animation: skj-lockt 0.45s ease-in-out infinite alternate; }
+.sk .skj-hand .skj-greifen[data-vor='falsch'], .sk .skj-hand .skj-greifen[data-vor='falsch']:hover { background: #cfc8bb; }
+/* Er springt ins Auge, wenn es etwas zu tun gibt. */
 .skj-tun { animation: skj-herein 0.18s ease-out; }
 .sk .skj-knoepfe .skj-tun, .sk .skj-knoepfe .skj-tun:hover:not(:disabled) { background: var(--senf); }
-.sk .skj-knoepfe .skj-tun:is([data-tat='befreien'], [data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter']), .sk .skj-knoepfe .skj-tun:is([data-tat='befreien'], [data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter']):hover:not(:disabled) { background: var(--blattgruen); }
-.sk .skj-knoepfe .skj-tun[data-tippen] { width: 128px; height: 128px; }
-.sk .skj-tun[data-tippen] .skj-bild { width: 54px; height: 54px; }
-.skj-tun[data-tippen] b { font-size: 19px; }
+.sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='leiter']), .sk .skj-knoepfe .skj-tun:is([data-tat='klappe'], [data-tat='fenster'], [data-tat='luke'], [data-tat='gitter'], [data-tat='mauerloch'], [data-tat='oberlicht'], [data-tat='abfluss'], [data-tat='leiter']):hover:not(:disabled) { background: var(--blattgruen); }
+.sk .skj-knoepfe .skj-tun[data-tat='zappeln'] { --zug: -16px; width: 132px; height: 132px; margin: 0 28px 28px 0; }
+.sk .skj-tun[data-tat='zappeln'] .skj-bild { width: 54px; height: 54px; }
+.skj-tun[data-tat='zappeln'] b { font-size: 19px; }
+/* Am Seil in der Garage dasselbe Spiel, nur ohne Stücke; daneben ein kleiner Knopf zum Loslassen. Er steht hoch genug, dass ihn im Eifer niemand trifft. */
+.sk .skj-knoepfe .skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) { width: 124px; height: 124px; margin: 0 26px 26px 0; }
+.sk .skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) .skj-bild { width: 52px; height: 52px; }
+.skj-tun:is([data-tat='seiltakt'], [data-tat='federn']) b { font-size: 17px; }
+.sk .skj-knoepfe .skj-los { width: 66px; height: 66px; margin: 0 14px 0 0; }
+.sk .skj-los .skj-bild { width: 28px; height: 28px; }
+.skj-los b { font-size: 13px; }
+/* Tanzen: hell, solange er steht, und farbig, solange er tanzt. Im Laufen bleibt der Knopf stehen, nur blass: Verschwände er bei jedem Schritt, zappelte die Ecke. */
+.sk .skj-knoepfe .skj-tanz[aria-disabled='true'] { opacity: 0.45; }
+.sk .skj-knoepfe .skj-tanz[aria-pressed='true'], .sk .skj-knoepfe .skj-tanz[aria-pressed='true']:hover { background: var(--senf); }
+/* Aufstehen: so groß wie Zappeln, denn auch hier liegt man da und tut nichts anderes. Er pocht viermal je Sekunde: So schnell drückt, wer am schnellsten wieder steht. */
+.sk .skj-knoepfe .skj-tun[data-tat='aufstehen'] { width: 132px; height: 132px; margin: 0 24px 24px 0; animation: skj-herein 0.18s ease-out, skj-pocht 0.25s ease-out 0.18s infinite; }
+.sk .skj-tun[data-tat='aufstehen'] .skj-bild { width: 58px; height: 58px; }
+.skj-tun[data-tat='aufstehen'] b { max-width: none; font-size: 17px; }
+.sk .skj-drueckring { inset: -14px; }
+.sk .skj-drueckring circle { stroke-width: 9; }
+.skj-drueckring .skj-ring-stand { stroke-dashoffset: 1; transition-duration: 70ms; }
+.sk .skj-knoepfe .skj-tun[data-tat='aufstehen'][data-voll], .sk .skj-knoepfe .skj-tun[data-tat='aufstehen'][data-voll]:hover:not(:disabled) { background: #8fe06a; animation: none; }
+/* Klettern, Leiter und Zappeln: Der Ring zieht sich zusammen, und im grünen Streifen sitzt der Zug. Der Streifen reicht bis an den Rand des Knopfs, beim Zappeln bis an die Stücke darum herum. */
+.sk .skj-knoepfe .skj-tun[data-tat='ziehen'] { width: 112px; height: 112px; margin-right: 18px; }
+.sk .skj-tun[data-tat='ziehen'] .skj-bild { width: 48px; height: 48px; }
+.skj-tun[data-tat='ziehen'] b { font-size: 16px; }
+.skj-zugstreifen, .skj-zugring { position: absolute; inset: var(--zug, -3px); border-radius: 50%; pointer-events: none; }
+.skj-zugstreifen { background: radial-gradient(closest-side, transparent var(--loch), #57ad3fd0 calc(var(--loch) + 1%)); box-shadow: 0 0 0 2px #2d2a3280; }
+.skj-zugring { border: 5px solid var(--creme); outline: 2px solid var(--tinte); opacity: 0; }
+.sk .skj-knoepfe .skj-tun[data-daneben], .sk .skj-knoepfe .skj-tun[data-daneben]:hover:not(:disabled) { background: #e2a08c; }
+.sk .skj-knoepfe .skj-tun[data-sitzt], .sk .skj-knoepfe .skj-tun[data-sitzt]:hover:not(:disabled) { background: #8fe06a; }
 .sk .skj-ring { position: absolute; inset: -8px; width: auto; height: auto; pointer-events: none; rotate: -90deg; }
 .skj-ring circle { fill: none; stroke-width: 8; stroke-linecap: butt; }
 .skj-ring-bahn { stroke: #2d2a3255; }
 .skj-ring-stand { stroke: var(--pflaume); stroke-dasharray: 1 2; transition: stroke-dashoffset 120ms linear; }
+/* Losgezappelt: Je Mal, das saß, ein Stück um den Knopf herum; auf ihm läge es über der Schrift. */
+.sk .skj-stuecke { position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px); pointer-events: none; rotate: -90deg; }
+.skj-stuecke circle { fill: none; stroke: #fbf7ecb0; stroke-width: 9; transition: stroke 0.15s; }
+.skj-stuecke circle[data-voll] { stroke: var(--pflaume); }
 /* Du bist versteckt: unten in der Mitte, nah an der eigenen Figur, wo man ohnehin hinsieht. */
-.sk .skj-versteckt { position: absolute; left: 50%; bottom: calc(var(--unten) + 16px); translate: -50% 0; display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 8px; border: 2px solid var(--tinte); border-radius: 999px; background: #d5ebc2; font-size: 16px; font-weight: 900; animation: skj-herein 0.18s ease-out; }
+.sk .skj-versteckt { position: absolute; left: 50%; bottom: calc(var(--unten) + 16px); translate: calc(-50% + var(--weg-x, 0px)) var(--weg-y, 0px); display: flex; align-items: center; gap: 6px; padding: 4px 14px 4px 8px; border: 2px solid var(--tinte); border-radius: 999px; background: #d5ebc2; font-size: 16px; font-weight: 900; animation: skj-herein 0.18s ease-out; }
 .sk .skj-versteckt .skj-bild { width: 28px; height: 28px; }
+
+.sk .skj-klickrat { position: absolute; left: 50%; bottom: calc(var(--unten) + 64px); translate: calc(-50% + var(--weg-x, 0px)) var(--weg-y, 0px); display: flex; align-items: center; gap: 6px; padding: 5px 14px 5px 9px; border-radius: 999px; background: #2d2a32d0; color: var(--creme); font-size: 15px; font-weight: 800; }
+.sk .skj-klickrat svg { width: 20px; height: 20px; }
 
 /* ------------------------------------------------ Wen das Alien gehört hat, am Rand */
 .skj-echos { position: absolute; inset: 0; pointer-events: none; }
-.skj-echo { position: absolute; translate: -50% -50%; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); box-shadow: 0 0 0 3px #fff6cf90; }
+.skj-echo { position: absolute; translate: calc(-50% + var(--weg-x, 0px)) calc(-50% + var(--weg-y, 0px)); display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--tinte); border-radius: 50%; background: var(--creme); box-shadow: 0 0 0 3px #fff6cf90; }
 .sk .skj-echo .skj-bild { width: 30px; height: 30px; }
+.skj-echo > b { position: absolute; bottom: -13px; padding: 1px 5px; border-radius: 99px; background: var(--tinte); color: var(--creme); font-size: 12px; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+/* Er läuft gerade durch den Garten. */
+.skj-echo[data-draussen] { background: #f0b9a6; border-width: 3px; box-shadow: 0 0 0 4px #e2572fb0; animation: skj-lockt 0.3s ease-in-out infinite alternate; }
+/* Seine Kreatur ist ausgebüxt. */
+.skj-echo[data-tier] { background: #b8f7e4; box-shadow: 0 0 0 4px #7ff0cfb0; animation: skj-lockt 0.3s ease-in-out infinite alternate; }
 .skj-echo i { position: absolute; left: 1px; top: 1px; width: 34px; height: 34px; display: grid; place-items: center; }
+
+/* ------------------------------------------------ Dort hat etwas gekracht: ein breiter Bogen am Rand, so grob, wie das Alien es weiß */
+.skj-laerm { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.skj-laerm > div { position: absolute; inset: 0; animation: skj-verhallt 2.4s ease-out both; }
+.skj-laerm i { position: absolute; inset: 0; background: conic-gradient(from calc(var(--grad) - 32deg) at var(--x) var(--y), transparent, #ffb52e 14deg, #ff8a1f 32deg, #ffb52e 50deg, transparent 64deg, transparent); -webkit-mask: radial-gradient(farthest-side at 50% 50%, transparent 58%, #000 104%); mask: radial-gradient(farthest-side at 50% 50%, transparent 58%, #000 104%); }
+.skj-laerm b { position: absolute; left: var(--zx); top: var(--zy); translate: -50% -50%; animation: skj-lockt 0.16s ease-in-out 5 alternate; }
+.sk .skj-laerm .skj-bild { width: 52px; height: 52px; }
+@keyframes skj-verhallt { from { opacity: 0; } 6%, 55% { opacity: 1; } to { opacity: 0; } }
 
 /* ------------------------------------------------ Menü */
 .skj-menue { position: absolute; top: calc(var(--oben) + 50px); left: var(--links); box-sizing: border-box; display: grid; gap: 6px; width: min(460px, calc(100% - var(--links) - var(--rechts))); padding: 10px 14px 12px; border: 2px solid var(--tinte); border-radius: 20px; background: var(--creme); pointer-events: auto; z-index: 1; }
 .sk .skj-menue p { font-size: 15px; line-height: 1.25; }
 .skj-menue label { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; color: var(--tinte); font-weight: 800; }
 .sk .skj-menue input { width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--pflaume); touch-action: none; }
-.skj-menue > div { display: flex; flex-wrap: wrap; gap: 8px; }
-.sk .skj-menue > div button { flex: 1 1 auto; min-height: 56px; padding: 8px 14px; }
+.skj-menue-fuss { display: flex; flex-wrap: wrap; gap: 8px; }
+.sk .skj-menue-fuss button { flex: 1 1 auto; min-height: 56px; padding: 8px 14px; }
+/* Ein Schalter mit zwei Seiten: Rolle in der Anleitung, Steuerung im Menü. */
+.skj-wahl { display: flex; flex: none; padding: 3px; border: 2px solid var(--tinte); border-radius: 18px; background: var(--creme); }
+.sk .skj-wahl button { min-height: 56px; border-color: transparent; background: none; }
+.sk .skj-wahl button[aria-checked='true'], .sk .skj-wahl button[aria-checked='true']:hover { background: var(--tinte); color: var(--creme); }
+/* Steuerung: klein, mit Überschrift. Zu sehen sind 38 Punkte, treffen kann man 56. */
+.skj-steuer { display: grid; justify-items: center; gap: 3px; }
+.skj-steuer > b { font-size: 15px; font-weight: 900; line-height: 1.1; }
+.skj-steuer .skj-wahl { padding: 2px; border-radius: 15px; }
+.sk .skj-steuer .skj-wahl button { position: relative; flex: 1; min-height: 38px; padding: 0 14px; border: 0; border-radius: 11px; font-size: 16px; }
+.skj-steuer .skj-wahl button::after { content: ''; position: absolute; inset: -9px 0; }
+.sk .skj-steuer small { display: none; }
+/* Im Menü ist Platz für den Satz dazu. */
+.skj-menue .skj-steuer { grid-template-columns: 6.5em auto minmax(0, 1fr); justify-items: start; align-items: center; gap: 2px 12px; }
+.skj-menue .skj-steuer > b { font-weight: 800; }
+.sk .skj-menue .skj-steuer small { display: block; font-size: 14px; line-height: 1.2; opacity: 0.85; }
+/* Hochkant passt er nicht mehr daneben. */
+@media (max-width: 560px) {
+  .skj-menue .skj-steuer { grid-template-columns: 6.5em minmax(0, 1fr); }
+  .skj-menue .skj-steuer small { grid-column: 1 / -1; }
+}
+/* Mit Tastatur und Controller steht dort die Belegung: je Taste ein Wort. */
+.skj-steuer.skj-belegung ul { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0; padding: 0; list-style: none; }
+.skj-steuer.skj-belegung li { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.sk .skj-belegung :is(.skj-padzeichen, svg) { width: 24px; height: 24px; }
+.sk .skj-belegung kbd { position: static; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 6px; background: var(--tinte); color: var(--creme); font: inherit; font-size: 12.5px; font-weight: 800; line-height: 1; }
+.skj-menue .skj-belegung { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 4px 0 8px; }
+/* Quer auf dem Handy ist es flach: Beide Regler teilen sich eine Zeile. */
+@media (max-height: 480px) {
+  .skj-menue { grid-template-columns: 1fr 1fr; gap: 6px 18px; width: min(620px, calc(100% - var(--links) - var(--rechts))); }
+  .skj-menue > :not(label) { grid-column: 1 / -1; }
+}
+/* ------------------------------------------------ Platz machen */
+/* Darunter steht jemand, und zur Seite ist kein Platz (platzmachen.ts): Dann ist es nur noch angedeutet. Was man drückt oder ständig braucht, bleibt lesbar.
+   Mit Nachdruck, denn manche dieser Felder blinken, und ein laufendes Blinken schlüge sonst jede Deckung. */
+.skj-anzeige :is(.skj-hinweis, .skj-horcht p, .skj-versteckt, .skj-klickrat, .skj-echo, .skj-laerm b, .skj-taschen, .skj-andere, .skj-stand, .skj-karte, .skj-knoepfe button, .skj-wegpunkt > *), .skj-auswege > span { transition: opacity 0.16s ease-out; }
+.skj-auswege b, .skj-auswege i { transition: scale 0.16s ease-out; }
+.sk .skj-anzeige .skj-wegpunkt { transition: opacity 0.2s, scale 0.16s ease-out; }
+.skj-anzeige :is(.skj-hinweis, .skj-horcht p, .skj-versteckt, .skj-klickrat, .skj-echo, .skj-laerm b, .skj-taschen, .skj-andere)[data-blass], .skj-wegpunkt[data-blass] > *, .skj-auswege > [data-blass] { opacity: 0.22 !important; }
+.skj-anzeige :is(.skj-stand, .skj-karte, .skj-knoepfe button)[data-blass] { opacity: 0.45 !important; }
+.skj-auswege [data-blass] b { scale: 0.62; }
+.skj-auswege [data-blass] i { opacity: 0; }
+.skj-wegpunkt[data-blass] { scale: 0.62; }
+
 /* Hinter dem offenen Menü stört alles andere nur. */
-[data-menue] :is(.skj-hinweis, .skj-knoepfe, .skj-versteckt, .skj-pannen, .skj-wegpunkt, .skj-karte) { visibility: hidden; }
+[data-menue] :is(.skj-hinweis, .skj-knoepfe, .skj-versteckt, .skj-wegpunkt, .skj-karte, .skj-auswege, .skj-horcht p) { visibility: hidden; }
 
 /* ------------------------------------------------ Anpassen */
 /* Großer Bildschirm: weiter weg, also größer. */

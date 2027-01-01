@@ -263,7 +263,7 @@ describe('Greifen im Haus', () => {
       ziel.set(x, (x + z) % 4, z);
       a.blick(ziel);
       a.hand(ziel, 1);
-      laufe({ aktualisieren: (dt) => { a.aktualisieren(dt); if (!platzDa(a.ort.x, a.ort.z, 1.55)) eng++; } }, 5, 1 / 30);
+      laufe({ aktualisieren: (dt) => { a.aktualisieren(dt); if (a.geist === 0 && !platzDa(a.ort.x, a.ort.z, 1.55)) eng++; } }, 5, 1 / 30);
       const m = miss(ziel);
       if (m.kopf || m.nah > 0.35) fehler.push(`${x.toFixed(1)}/${ziel.y.toFixed(1)}/${z.toFixed(1)} ${JSON.stringify(m)}`);
     }
@@ -277,7 +277,7 @@ describe('Greifen im Haus', () => {
       const a = amHaus();
       a.stimmung(stimmung);
       a.blick({ x: 2, y: 0, z: 3 });
-      a.hand({ x: 12, y: 3, z: 6 }, 0);
+      a.hand({ x: 12, y: 3, z: 9 }, 0);
       laufe(a, 3);
       const e = knochen(a, 'kopf').matrix.elements;
       return e[8]! / Math.abs(e[10]!);
@@ -313,8 +313,8 @@ describe('Jagdgesten', () => {
     for (let i = 1; i < weiten.length; i++) expect(weiten[i]!).toBeLessThanOrEqual(weiten[i - 1]! + 1e-6);
     // Nach 0,2 von 0,45 s ist er sichtbar geschrumpft: So viel Zeit bleibt zum Ausweichen.
     expect(weiten[11]!).toBeLessThan(vorher * 0.8);
-    // Am Ende zeigt er den Umkreis, in dem sie zupackt.
-    expect(weiten.at(-1)!).toBeCloseTo(ALIEN.griffWeite, 2);
+    // Am Ende liegt er mitten im Fangkreis und deckt ihn nicht zu: Wie weit sie greift, sagt der.
+    expect(weiten.at(-1)!).toBeLessThan(ALIEN.griffWeite * 0.6);
   });
 
   it('macht ihn dabei dunkler', () => {
@@ -350,7 +350,7 @@ describe('Jagdgesten', () => {
     expect(zugriff).toBeCloseTo(0.3, 1);
   });
 
-  it('trägt einen Menschen zum Glas und wirft ihn hinein', () => {
+  it('trägt einen Menschen zum Schuhkarton und lässt ihn hineinfallen', () => {
     const { g, beide, mensch, szene } = spiel();
     const m = mensch({ x: 8, y: 0, z: 5 });
     g.greifen({ x: 8, y: 0, z: 5 }, { beiZugriff: () => g.tragen(m) });
@@ -362,6 +362,13 @@ describe('Jagdgesten', () => {
     const ort = m.getWorldPosition(new Vector3());
     expect(ort.y).toBeGreaterThan(1);
     expect(Math.hypot(ort.x - 5, ort.z - 9)).toBeLessThan(0.8);
+    // Reißt es an der Hand, schwankt sie und kommt wieder zur Ruhe.
+    const ruhig = ort.clone();
+    const haelt = (bilder: number): void => { for (let i = 0; i < bilder; i++) (g.fuehren({ x: 5, y: 0, z: 9 }), beide.aktualisieren(1 / 60)); };
+    g.reissen(); haelt(4);
+    m.updateWorldMatrix(true, false); expect(m.getWorldPosition(ort).distanceTo(ruhig)).toBeGreaterThan(0.1);
+    haelt(72);
+    m.updateWorldMatrix(true, false); expect(m.getWorldPosition(ort).distanceTo(ruhig)).toBeLessThan(0.35);
     let drin = 0;
     g.einwerfen({ x: 4, y: 0, z: 10.8 }, { beiEinwurf: () => drin++ });
     laufe(beide, 1.3);
@@ -391,10 +398,10 @@ describe('Jagdgesten', () => {
     g.fuehren({ x: 24, y: 0, z: 15 });
     laufe(beide, 1);
     g.wehen({ x: 24, y: 0.4, z: 15 }, { x: 3, z: 0 });
-    laufe(beide, 0.1);
     const anfang = x();
-    laufe({ aktualisieren: (dt) => (beide.aktualisieren(dt), (groesste = Math.max(groesste, weite(a, 'druckwelle')))) }, 0.3);
-    expect(x()).toBeGreaterThan(anfang + 1);
+    let weitester = anfang;
+    laufe({ aktualisieren: (dt) => (beide.aktualisieren(dt), (groesste = Math.max(groesste, weite(a, 'druckwelle'))), (weitester = Math.max(weitester, x()))) }, 0.4);
+    expect(weitester).toBeGreaterThan(anfang + 1);
     expect(groesste).toBeGreaterThan(1.5);
     expect(groesste).toBeLessThanOrEqual(2.4);
     laufe(beide, 1);

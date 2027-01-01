@@ -13,10 +13,11 @@ import { SPIELE, bis, eigen, gleich, richtigerZug, rundeMit, spieler, stufe, tak
 
 const sende = (r: Runde, zug: SpielZug, nr = r.welt.alien.pflicht!.nr + 1): boolean => r.handeln(0, { art: 'spiel', nr, zug });
 const sekunden = (r: Runde, s: number): void => takte(r, Math.round(s / DT));
-/** Was es dem Alien zu seinen Zügen sagte. `ab`: nur, was danach kam. */
-const zuege = (r: Runde, ab = 0): (boolean | string)[] => r.sichtFuer(0).ereignisse.flatMap((e): (boolean | string)[] => (e.um < ab ? [] : e.art === 'spielZug' ? [e.gut] : e.art === 'spielFertig' ? ['fertig'] : []));
+/** Was es dem Alien zu seinen Zügen sagte. `ab`: nur, was danach kam. Sonst seit dieser Aufgabe: Die erste der Runde ist nach WEG.hoechstens von selbst geschafft und sagt das auch. */
+const zuege = (r: Runde, ab = eigen(r)?.seit ?? 0): (boolean | string)[] => r.sichtFuer(0).ereignisse.flatMap((e): (boolean | string)[] => (e.um < ab ? [] : e.art === 'spielZug' ? [e.gut] : e.art === 'spielFertig' ? ['fertig'] : []));
 
-for (const art of SPIELE) {
+// Am Fernseher gibt es nichts zu knobeln (jagd-fernseher.test.ts).
+for (const art of SPIELE.filter((s) => s !== 'fernseher')) {
   test(`${art}: nur mit der Sicht lösbar, geübt in 4 bis 9 s, auch mit 200 ms Leitung`, () => {
     for (const leitung of [0, 4]) for (let ab = 1; ab < 60; ab += 12) {
       const r = rundeMit(art, ab), seit = r.welt.zeit, spiele = spieler(r, { leitung });

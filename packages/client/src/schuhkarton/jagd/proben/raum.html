@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Schuhkarton — Probe Eingang und Raum</title>
+    <!--
+      Entwicklungsseite ohne Server: Eingang und Warteraum in jedem Zustand, auch in denen, die man selten sieht (Fehlerzeile, Leitung weg, lange Namen).
+      `npx vite` in packages/client, dann http://localhost:5173/src/schuhkarton/jagd/proben/raum.html?bild=raum&plaetze=8
+      Schalter siehe raum.tsx. Wird beim `vite build` nicht mitgebaut (Eingabe ist index.html).
+    -->
+    <style>html, body { min-height: 100dvh; margin: 0; }</style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./raum.tsx"></script>
+  </body>
+</html>

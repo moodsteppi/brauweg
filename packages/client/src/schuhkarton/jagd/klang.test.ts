@@ -8,15 +8,19 @@ const regler = { sounds: 70, musik: 50 };
 vi.mock('../../klang', () => ({ holeEinstellungen: () => regler }));
 
 import { DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { TANZWEITE } from '@brauweg/schuhkarton-kern/jagd/tanz';
 import type { DurchgangArt } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { Pult } from '../klang/pult';
-import { gleichzeitig, zufallAus } from '../klang/schicht';
+import { Pult, type Spur } from '../klang/pult';
+import { gleichzeitig, versetzt, zufallAus } from '../klang/schicht';
 import { Jagdklang, type JagdLage, type Ohr } from './klang';
 import { TEMPO } from './klang/musik';
 import { KLAENGE, KLANGNAMEN } from './klang/rezepte';
+import { LIED_S } from './klang/tanzlied';
 import { faerbung, lageZu, OHR_MITTE, reichFaktor } from './klang/richtung';
 import { VORFAELLE } from './klang/beispiele';
-import { klaengeZu, type Rolle, type SpielArt } from './klang/zuordnung';
+import { GEISTERT, klaengeZu, type Rolle, type SpielArt } from './klang/zuordnung';
+import { AUFNAHMEN } from './klang/aufnahmen';
+import { ECHTE } from './klang/echt';
 
 class Param {
   value = 1;
@@ -32,10 +36,10 @@ class Knoten {
   threshold = new Param(); knee = new Param(); ratio = new Param(); attack = new Param(); release = new Param();
   positionX = new Param(); positionY = new Param(); positionZ = new Param();
   type = ''; buffer: unknown = null; loop = false; curve: unknown = null; onended: unknown = null;
-  von = Infinity; bis = Infinity; getrennt = false;
+  von = Infinity; bis = Infinity; getrennt = false; ab: number | undefined; playbackRate = new Param();
   connect<T>(n: T): T { return n; }
   disconnect(): void { this.getrennt = true; }
-  start(t: number): void { this.von = t; }
+  start(t: number, ab?: number): void { this.von = t; this.ab = ab; }
   stop(t: number): void { this.bis = t; }
 }
 class Nachbau {
@@ -54,9 +58,9 @@ class Nachbau {
   createBuffer(_k: number, n: number): unknown { const d = new Float32Array(n); return { getChannelData: () => d }; }
 }
 
-const RUHIG: JagdLage = { naehe: 0, imGlas: false, endspurt: false };
-const JAGD: JagdLage = { naehe: 1, imGlas: false, endspurt: false };
-const ENDSPURT: JagdLage = { naehe: 0, imGlas: 0, endspurt: true };
+const RUHIG: JagdLage = { naehe: 0, gefangen: 0, endspurt: false };
+const JAGD: JagdLage = { naehe: 1, gefangen: 0, endspurt: false };
+const ENDSPURT: JagdLage = { naehe: 0, gefangen: 0, endspurt: true };
 
 let ktx: Nachbau;
 let pult: Pult;
@@ -74,6 +78,38 @@ beforeEach(() => {
   klang = new Jagdklang(pult, { zufall: 1 });
 });
 afterEach(() => { klang.entsorgen(); vi.useRealTimers(); });
+
+describe('Tonspur', () => {
+  it('ist sie da, klingt die Aufnahme, um die Stille des Decoders verschoben; fehlt sie noch, klingt dasselbe gerechnet', () => {
+    let spur: Spur | null = null;
+    const puffer = {} as AudioBuffer, k = new Jagdklang(pult, { zufall: 1, spur: () => spur });
+    k.klinge('schritt_holz', OHR_MITTE);
+    expect(ktx.quellen.length).toBeGreaterThan(0);
+    expect(ktx.quellen.every((q) => q.buffer !== puffer)).toBe(true);
+    ktx.currentTime += 1; ktx.quellen.length = 0; spur = { puffer, versatz: 0.026 };
+    k.klinge('schritt_holz', OHR_MITTE);
+    expect(ktx.quellen).toHaveLength(1);
+    const [q] = ktx.quellen;
+    expect(q!.buffer).toBe(puffer);
+    expect(AUFNAHMEN.schritt_holz.map(([ab]) => ab + 0.026)).toContainEqual(expect.closeTo(q!.ab!, 6));
+    k.entsorgen();
+  });
+  it('höher heißt schneller abgespielt und entsprechend kürzer; gerechnet steigt der Ton, und nichts dauert länger', () => {
+    const wie = (hoehe: number, spur: Spur | null): { dauer: number; tempo: number }[] => { const k = new Jagdklang(pult, { zufall: 1, spur: () => spur }); ktx.quellen.length = 0; ktx.currentTime += 5; k.klinge('gloeckchen', OHR_MITTE, 1, hoehe); const da = ktx.quellen.map((q) => ({ dauer: q.bis - q.von, tempo: q.playbackRate.value })); k.entsorgen(); return da; };
+    const da: Spur = { puffer: {} as AudioBuffer, versatz: 0 }, [a] = wie(1, da), [b] = wie(1.5, da);
+    expect(b!.tempo / a!.tempo).toBeCloseTo(1.5, 6);
+    expect(b!.dauer / a!.dauer).toBeCloseTo(1 / 1.5, 6);
+    expect(wie(1.5, null).map((q) => q.dauer)).toEqual(wie(1, null).map((q) => expect.closeTo(q.dauer, 6)));
+    const r = KLAENGE.gloeckchen.baue(zufallAus(1));
+    expect(versetzt(r, 1.5).map((s) => s.hoehe![0]![1])).toEqual(r.map((s) => expect.closeTo(s.hoehe![0]![1] * 1.5, 6)));
+    for (const kaputt of [0, -1, NaN, Infinity]) expect(wie(kaputt, da)).toEqual([]);
+  });
+  it('kein Klang mit Aufnahme bleibt stumm', () => {
+    const k = new Jagdklang(pult, { zufall: 1, spur: () => ({ puffer: {} as AudioBuffer, versatz: 0 }) });
+    for (const name of ECHTE) { const n = ktx.quellen.length; k.klinge(name, OHR_MITTE); expect(ktx.quellen.length, name).toBeGreaterThan(n); ktx.currentTime += 5; }
+    k.entsorgen();
+  });
+});
 
 describe('Ereignisse', () => {
   it('jeder Vorfall und jeder Klangname macht Ton', () => {
@@ -104,7 +140,7 @@ describe('Ereignisse', () => {
     klang.ereignis('gibtsnicht' as never); klang.ereignis('toString' as never); klang.ereignis({ art: 'panne' } as never);
     expect(ktx.quellen).toHaveLength(0);
     klang.ereignis('landung', { x: NaN }); klang.ereignis({ art: 'griffAnlauf', dauer: NaN, x: NaN, y: 0, z: 0 });
-    klang.lage({ naehe: NaN, imGlas: NaN, endspurt: false, ohr: { x: NaN, y: 0, z: 0, blick: { x: 0, z: 0 } } }); klang.takt();
+    klang.lage({ naehe: NaN, gefangen: NaN, endspurt: false, ohr: { x: NaN, y: 0, z: 0, blick: { x: 0, z: 0 } } }); klang.takt();
     for (const p of ktx.panner) for (const w of [p.positionX, p.positionY, p.positionZ]) expect(w.value).not.toBeNaN();
   });
 
@@ -115,7 +151,7 @@ describe('Ereignisse', () => {
   });
 
   it('das Alien hört jedes Echo, auch wenn alle im selben Augenblick kommen', () => {
-    for (const mensch of [0, 1, 2] as const) klang.ereignis({ art: 'echo', mensch, x: 4 + mensch * 20, y: 0, z: 5 });
+    for (const mensch of [0, 1, 2] as const) klang.ereignis({ art: 'echo', mensch, unten: false, x: 4 + mensch * 20, y: 0, z: 5 });
     expect(ktx.quellen).toHaveLength(3 * KLAENGE.echo.baue(zufallAus(1)).length);
     expect(pult.verworfen).toBe(0);
   });
@@ -131,7 +167,7 @@ describe('Ereignisse', () => {
 
 describe('Anlauf der Hand', () => {
   it('klingt auch bei vollem Pult, und bis zum Griff verdrängt ihn nichts', () => {
-    for (const n of ['riegel', 'glas_zu', 'gegriffen', 'ausgang_offen', 'befreit'] as const) klang.ereignis(n);
+    for (const n of ['riegel', 'karton_rein', 'gegriffen', 'ausgang_offen', 'klebeband'] as const) klang.ereignis(n);
     const vorher = ktx.quellen.length;
     klang.ereignis({ art: 'griffAnlauf', dauer: 0.45, x: 12, y: 3, z: 6 });
     const eigene = ktx.quellen.slice(vorher);
@@ -234,6 +270,18 @@ describe('Schritte des Alien', () => {
     expect(ktx.quellen.length - m).toBe(KLAENGE.alien_schritt_selbst.baue(zufallAus(1)).length);
   });
 
+  it('geht es durch eine Wand, heult es, auch für das Alien selbst; ein einzelner Schritt verklingt vorher', () => {
+    klang.lage({ ...RUHIG, ohr });
+    const heult = KLAENGE.alien_geist.baue(zufallAus(1)), weit = { x: 10 + KLAENGE.alien_schritt.reicht! + 4, y: 0, z: 15 };
+    klang.schritt(weit, 1); expect(ktx.quellen).toHaveLength(0);
+    klang.schritt(weit, GEISTERT); expect(ktx.quellen).toHaveLength(heult.length);
+    klang.entsorgen();
+    klang = new Jagdklang(pult, { zufall: 1, rolle: 'alien' });
+    klang.lage({ ...RUHIG, ohr });
+    const n = ktx.quellen.length;
+    klang.schritt({ x: 11, y: 0, z: 15 }, GEISTERT); expect(ktx.quellen.length - n).toBe(heult.length);
+  });
+
   it('kaputte oder stumme Schritte werfen nicht und machen keinen Ton', () => {
     klang.schritt({ x: 18, y: 0, z: 15 }, 0); klang.schritt({ x: 18, y: 0, z: 15 }, NaN);
     expect(ktx.quellen).toHaveLength(0);
@@ -310,9 +358,11 @@ describe('Das Alien repariert', () => {
 
   it('das Alien hört je Spiel ein eigenes Bett, und auf dem Rückweg verrät die Musik keine Jagd', () => {
     als('alien'); laufe(3, JAGD);
-    for (const spiel of ['kessel', 'fliege', 'suppe', 'kabel', 'socken'] as const) {
-      stelle('geht', spiel); laufe(2, JAGD); expect(klang.stand().stufe).toBe(`bett_${spiel}`);
-      stelle('weg', spiel); laufe(5.3, JAGD); expect(klang.stand().stufe).toBe(`bett_${spiel}`);
+    // Die Waffen teilen sich eines.
+    for (const spiel of ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'netz'] as const) {
+      const bett = `bett_${spiel === 'netz' ? 'waffe' : spiel}`;
+      stelle('geht', spiel); laufe(2, JAGD); expect(klang.stand().stufe).toBe(bett);
+      stelle('weg', spiel); laufe(5.3, JAGD); expect(klang.stand().stufe).toBe(bett);
       stelle('kommt', spiel); laufe(2.5, JAGD); expect(klang.stand().stufe).toBe('ruhig');
       stelle(null); laufe(4, JAGD); expect(klang.stand().stufe).toBe('jagd');
     }
@@ -340,7 +390,7 @@ describe('Das Alien repariert', () => {
       stelle(stufe);
       const gehoert = KLANGNAMEN.filter((n) => klingt(() => klang.ereignis(n)));
       expect(gehoert).toEqual(KLANGNAMEN.filter((n) => KLAENGE[n].imHaus));
-      for (const n of ['nesteln', 'gitter', 'landung', 'sprung', 'befreit', 'echo', 'riegel', 'schluessel_alle', 'moebel_hin', 'ausgang_offen'] as const) expect(gehoert).not.toContain(n);
+      for (const n of ['nesteln', 'gitter', 'landung', 'sprung', 'karton_rein', 'echo', 'riegel', 'schluessel_alle', 'moebel_hin', 'ausgang_offen'] as const) expect(gehoert).not.toContain(n);
       expect(gehoert).toContain('entkommen');
       // Auch die eigene Stimme sagte sonst, dass jemand entwischt ist.
       expect(klingt(() => klang.ereignis({ art: 'entwischt', mensch: 0, grund: 'losgelassen', x: 1, y: 0, z: 1 }))).toBe(false);
@@ -366,6 +416,78 @@ describe('Das Alien repariert', () => {
     regler.musik = 0;
     stelle('weg'); klang.ereignis('nesteln');
     expect(ktx.quellen.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Tanzlied', () => {
+  const lied: Spur = { puffer: {} as AudioBuffer, versatz: 0 };
+  let k: Jagdklang;
+  beforeEach(() => { klang.entsorgen(); k = klang = new Jagdklang(pult, { zufall: 1, lied: () => lied }); k.lage({ ...RUHIG, ohr: { x: 0, y: 0, z: 0, blick: { x: 0, z: -1 } } }); ktx.currentTime = 100; });
+  const schleifen = (): Knoten[] => ktx.quellen.filter((q) => q.buffer === lied.puffer), platz = (): number => ziele(k.tanzplatz).at(-1)?.[0] ?? 1;
+  /** Es tanzt jemand, seit `seit` Sekunden, und das eine Weile. */
+  const tanze = (seit: number, dauer: number, ort?: { x: number; y: number; z: number }): void => { for (let i = 0; i <= Math.round(dauer * 20); i += 1) { k.tanz({ seit: seit + i / 20, ort }); ktx.currentTime += 0.05; } };
+
+  it('eine einzige Quelle im Kreis, genau so lang wie die Aufnahme, und wer dazukommt, hört die richtige Stelle', () => {
+    tanze(2 * LIED_S + 3, 30);
+    expect(schleifen()).toHaveLength(1);
+    const [q] = schleifen() as [Knoten & { loopStart: number; loopEnd: number }];
+    expect([q.loop, q.loopStart, q.loopEnd]).toEqual([true, 0, LIED_S]);
+    // Was um 100 + x zu hören ist, ist die Stelle 3 + x.
+    expect(q.ab! - (q.von - 100)).toBeCloseTo(3, 6);
+    expect(q.bis).toBe(Infinity);
+    expect(pult.belegt('ereignis')).toBe(1);
+  });
+  it('läuft das Bild davon, setzt es an der richtigen Stelle neu ein; kleine Ruckler überhört es', () => {
+    tanze(1, 1); k.tanz({ seit: 2.05 + 0.04 });
+    expect(schleifen()).toHaveLength(1);
+    k.tanz({ seit: 6 });
+    const [alt, neu] = schleifen();
+    expect(alt!.bis).toBeLessThan(ktx.currentTime + 0.2);
+    expect(neu!.ab! - (neu!.von - ktx.currentTime)).toBeCloseTo(6, 6);
+  });
+  it('die Musik des Spiels tritt zurück, so weit das Lied hier zu hören ist, und kommt danach wieder', () => {
+    tanze(0, 0.5); expect(platz()).toBeLessThan(0.1);
+    k.tanz('aus'); expect(platz()).toBe(1);
+    tanze(0, 0.5, { x: 12, y: 0, z: 0 });
+    expect(platz()).toBeGreaterThan(0.1); expect(platz()).toBeLessThan(0.9);
+    // Am anderen Ende des Hauses ist nichts mehr davon da, und nichts tritt zurück.
+    const n = schleifen().length; k.tanz(null); tanze(0, 0.5, { x: TANZWEITE + 40, y: 0, z: 0 });
+    expect(schleifen()).toHaveLength(n); expect(platz()).toBe(1);
+  });
+  it('von anderen kommt es aus ihrer Richtung und zieht mit, wenn man sich bewegt', () => {
+    tanze(0, 0.2, { x: 6, y: 0, z: 0 });
+    const p = ktx.panner.at(-1)!;
+    expect(p.positionX.value).toBeCloseTo(1, 5);
+    k.tanz({ seit: 0.3, ort: { x: -6, y: 0, z: 0 } });
+    expect(p.positionX.value).toBeCloseTo(-1, 5);
+    expect(schleifen()).toHaveLength(1);
+  });
+  it('hört er auf, verklingt es kurz, und es kommt nichts Eigenes hinterher', () => {
+    tanze(0, 1);
+    const n = ktx.quellen.length;
+    k.tanz('aus');
+    expect(schleifen()[0]!.bis - ktx.currentTime).toBeLessThan(0.4);
+    ktx.currentTime += 1; k.tanz('aus'); k.tanz(null);
+    expect(ktx.quellen).toHaveLength(n);
+  });
+  it('Töne auf 0: kein Lied, und die Musik bleibt; repariert das Alien, hört es keines', () => {
+    regler.sounds = 0; tanze(0, 1); expect(schleifen()).toHaveLength(0); expect(platz()).toBe(1);
+    regler.sounds = 70;
+    const alien = new Jagdklang(pult, { zufall: 1, rolle: 'alien', lied: () => lied });
+    alien.tanz({ seit: 1 }); expect(schleifen()).toHaveLength(1);
+    alien.sicht({ alien: { pflicht: { spiel: 'kessel', stufe: 'weg' } } as never });
+    expect(schleifen()[0]!.bis).toBeLessThan(ktx.currentTime + 0.4);
+    ktx.currentTime += 1; alien.tanz({ seit: 2 }); expect(schleifen()).toHaveLength(1);
+    alien.entsorgen();
+  });
+  it('verdrängt die Hand es doch einmal, geht es danach weiter; beim Verlassen ist es sofort aus', () => {
+    tanze(0, 1);
+    pult.beende((l) => l.stuecke.some((s) => s.quelle === (schleifen()[0] as unknown)), ktx.currentTime, 0.02);
+    ktx.currentTime += 0.05; tanze(1.1, 0.2);
+    expect(schleifen()).toHaveLength(2);
+    k.entsorgen();
+    expect(schleifen()[1]!.bis).toBeLessThan(ktx.currentTime + 0.2);
+    k.tanz({ seit: 3 }); expect(schleifen()).toHaveLength(2);
   });
 });
 

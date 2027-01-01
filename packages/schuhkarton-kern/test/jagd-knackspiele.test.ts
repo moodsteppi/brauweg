@@ -4,11 +4,14 @@ import { test } from 'node:test';
 import { anteil, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from '../src/jagd/knack/index.js';
 import { aufBahn } from '../src/jagd/knack/draht.js';
 import { STAPELUNGEN, bedeckt, latteBei, ueberdeckt } from '../src/jagd/knack/latten.js';
+import { gewirr, knopfOrt } from '../src/jagd/knack/knoten.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
+import { abstand, besteLinie, einerGenuegt, liegtRichtig } from '../src/jagd/knack/trennen.js';
 import { striche } from '../src/jagd/knack/tresor.js';
+import { passtZu, welleBei } from '../src/jagd/knack/welle.js';
 import { staubfeld } from '../src/jagd/knack/wischen.js';
-import type { KnackArt, Knackaufgabe, KnackZug, SchlossAufgabe, Seite, Stelle } from '../src/jagd/typen.js';
-import { DT, GLASWERTE, KNACK, KNACKEN, KNACKFELD, KNACKSPIELE } from '../src/jagd/werte.js';
+import type { Gewichte, KnackArt, Knackaufgabe, KnackZug, SchlossAufgabe, Seite, Stelle } from '../src/jagd/typen.js';
+import { DT, KARTONWERTE, KNACK, KNACKEN, KNACKFELD, KNACKSPIELE } from '../src/jagd/werte.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { zufallAus } from '../src/zufall.js';
 import { GEUEBT } from './jagd-hilfe.js';
@@ -18,7 +21,7 @@ const neu = <A extends KnackArt>(art: A, startwert = 1, zeit = 0): Von<A> => neu
 const FELD = ([x, y]: Stelle): boolean => x >= 0 && x <= KNACKFELD.b && y >= 0 && y <= KNACKFELD.h;
 
 test('Jedes Spiel ist mit dem zu schaffen, was in der Sicht steht, und dauert einen geübten Menschen zwischen einer und fünf Sekunden', () => {
-  for (const art of [...KNACKSPIELE, 'hebel'] as const) for (let s = 1; s <= 60; s++) {
+  for (const art of KNACKSPIELE) for (let s = 1; s <= 60; s++) {
     const a = neu(art, s), hand = neueKnackhand(), zufall = zufallAus(s);
     let zeit = 0, davor = 0;
     for (; anteil(a) < 1; zeit += DT) {
@@ -30,7 +33,7 @@ test('Jedes Spiel ist mit dem zu schaffen, was in der Sicht steht, und dauert ei
     }
     assert.ok(zeit >= KNACKEN.mindestens && zeit <= 5, `${art} ${s}: ${zeit} s`);
     // Ist es geschafft, nimmt es nichts mehr an.
-    assert.equal(knackZug(a, { spiel: art, um: zeit, nr: 0, feld: 0, seite: 'links', punkte: [0, 0], neu: true, stand: 0, druck: null } as unknown as KnackZug, zeit), 'nichts');
+    assert.equal(knackZug(a, { spiel: art, um: zeit, nr: 0, feld: 0, punkte: [0, 0], neu: true, stand: 0, druck: null, gewichte: [0, 0, 0], ort: [0, 0], wellen: 2, hoehe: 20 } as unknown as KnackZug, zeit), 'nichts');
     assert.equal(knackSchritt(a, zeit + 9), 'nichts');
   }
 });
@@ -38,14 +41,14 @@ test('Jedes Spiel ist mit dem zu schaffen, was in der Sicht steht, und dauert ei
 test('Ein Zug für ein anderes Spiel ist ein Nachzügler und kein Fehler; gewürfelt wird nur am Anfang', () => {
   for (const art of KNACKSPIELE) {
     const a = neu(art), vorher = structuredClone(a);
-    assert.equal(knackZug(a, { spiel: 'hebel', seite: 'links', um: 1 }, 1), 'nichts');
+    assert.equal(knackZug(a, art === 'schloss' ? { spiel: 'merken', feld: 0, um: 1 } : { spiel: 'schloss', um: 1 }, 1), 'nichts');
     assert.deepEqual(a, vorher);
     // Was in der Aufgabe steht, geht unverändert als JSON über die Leitung.
     assert.deepEqual(JSON.parse(JSON.stringify(a)), a);
   }
 });
 
-// ---------------------------------------------------------------- Schloss, Hebel
+// ---------------------------------------------------------------- Schloss
 
 test('Schloss: Der Zeiger pendelt gleichmäßig, jedes grüne Feld bleibt lange genug grün, und das nächste liegt woanders', () => {
   const b: SchlossAufgabe = { art: 'schloss', seit: 10, tempo: 0.5, felder: [0, 0.5, 0], treffer: 0 };
@@ -57,12 +60,6 @@ test('Schloss: Der Zeiger pendelt gleichmäßig, jedes grüne Feld bleibt lange 
     assert.ok(a.felder.length === KNACK.schloss.treffer && KNACK.schloss.breite / a.tempo >= 0.15);
     a.felder.forEach((f, i) => assert.ok(f >= 0 && f + KNACK.schloss.breite <= 1 + 1e-9 && (i === 0 || Math.abs(f - a.felder[i - 1]!) >= KNACK.schloss.breite), `${a.felder}`));
   }
-});
-
-test('Hebel: zwölfmal im Wechsel; zweimal dieselbe Seite rutscht ab, danach darf man mit beiden anfangen', () => {
-  const a = neu('hebel'), zieh = (seite: Seite): Knackurteil => knackZug(a, { spiel: 'hebel', seite, um: 0 }, 0);
-  assert.deepEqual([zieh('rechts'), zieh('links'), zieh('links'), a.zuege], ['gut', 'gut', 'falsch', 2]);
-  assert.deepEqual([zieh('links'), a.zuege, anteil(a)], ['gut', 3, 3 / GLASWERTE.zuege]);
 });
 
 // ---------------------------------------------------------------- Wischen
@@ -217,4 +214,101 @@ test('Wippe: Gerät und Server rechnen in denselben Schritten, egal wie oft sie 
   assert.equal(a.lage, lage);
   knackSchritt(a, zeit + KNACKEN.sperre + 0.2);
   assert.notEqual(a.lage, lage);
+});
+
+// ---------------------------------------------------------------- Trennen
+
+test('Trennen: Jede Aufgabe hat eine Linie mit Platz zu beiden Seiten, fängt mit mindestens zwei falschen an, und die Punkte liegen auseinander', () => {
+  let einer = 0;
+  for (let s = 0; s < 500; s++) {
+    const a = neu('trennen', s), beste = besteLinie(a.punkte), g = a.gewichte;
+    assert.deepEqual([a.punkte.length, a.punkte.filter((p) => p.stern).length], [2 * KNACK.trennen.jeSorte, KNACK.trennen.jeSorte]);
+    for (const [i, p] of a.punkte.entries()) {
+      assert.ok(Math.abs(p.x) <= 0.85 && Math.abs(p.y) <= 0.85, `${p.x} ${p.y}`);
+      for (const q of a.punkte.slice(i + 1)) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= 0.3, `${s}: zwei Punkte aufeinander`);
+      assert.ok(Math.abs(abstand(beste, p)) >= 0.17 && liegtRichtig(beste, p), `${s}: zu eng für einen Daumen`);
+    }
+    assert.ok(a.punkte.filter((p) => !liegtRichtig(g, p)).length >= 2);
+    assert.ok([...g, ...beste].every((v) => Math.abs(v) <= 1));
+    if (einerGenuegt(g, a.punkte)) einer++;
+    // Neben der besten Stellung bleibt an jedem Regler ein gutes Stück, in dem es auch stimmt: vom ganzen Weg mindestens ein Fünfzehntel.
+    beste.forEach((v, nr) => {
+      let breit = 0;
+      for (let w = -1; w <= 1; w += 0.01) if (a.punkte.every((p) => liegtRichtig(beste.map((b, i) => (i === nr ? w : b)) as Gewichte, p))) breit += 0.01;
+      assert.ok(breit >= 0.13, `${s}: Regler ${nr} bei ${v}, nur ${breit}`);
+    });
+  }
+  assert.ok(einer <= 2, `${einer} von 500 gehen mit einem einzigen Regler auf`);
+});
+
+test('Trennen: Die Seite zählt, Schieben allein trennt nichts, und wer nur vorbeidreht, hat noch nichts', () => {
+  const a = neu('trennen'), gut = besteLinie(a.punkte), falschHerum = gut.map((v) => -v) as Gewichte, { halten } = KNACK.trennen;
+  const dreh = (gewichte: Gewichte, um: number): Knackurteil => knackZug(a, { spiel: 'trennen', gewichte, um }, um);
+  assert.equal(dreh(falschHerum, 1), 'weiter');
+  assert.ok(a.drinSeit === null && a.punkte.every((p) => !liegtRichtig(falschHerum, p)));
+  assert.equal(dreh([0, 0, 1], 1.1), 'weiter');
+  assert.ok(a.drinSeit === null && a.punkte.every((p) => liegtRichtig([0, 0, 1], p) === p.stern), 'ohne Richtung gehört alles einer Sorte');
+  assert.deepEqual([dreh(gut, 2), dreh(falschHerum, 2 + halten - 0.1), dreh(gut, 3), knackSchritt(a, 3 + halten - 0.05), anteil(a)], ['weiter', 'weiter', 'weiter', 'nichts', 0]);
+  assert.deepEqual([knackSchritt(a, 3 + halten), anteil(a)], ['gut', 1]);
+});
+
+// ---------------------------------------------------------------- Knoten
+
+/** Der beste Zug mit einem Knopf, auf einem Gitter gesucht. */
+function einZug(knoepfe: readonly Stelle[]): Stelle[] {
+  let beste = [...knoepfe], wert = Infinity;
+  for (let nr = 0; nr < knoepfe.length; nr++) for (let x = 20; x <= 340; x += 20) for (let y = 20; y <= 120; y += 10) {
+    const k = knoepfe.map((o, i): Stelle => (i === nr ? [x, y] : o)), g = gewirr(k), w = g.kreuze.length + g.faeden.size;
+    if (w < wert) { wert = w; beste = k; }
+  }
+  return beste;
+}
+test('Knoten: Jede Schnur kreuzt sich am Anfang mindestens dreimal, liegt ganz auf der Karte und ist mit wenigen Knöpfen entwirrt', () => {
+  const zuege = [0, 0, 0, 0];
+  for (let s = 0; s < 120; s++) {
+    let { knoepfe } = neu('knoten', s), n = 0;
+    assert.ok(gewirr(knoepfe).kreuze.length >= 3, `${s}`);
+    for (const k of knoepfe) assert.deepEqual(knopfOrt(k), k);
+    for (const [i, k] of knoepfe.entries()) for (const l of knoepfe.slice(i + 1)) assert.ok(Math.hypot(k[0] - l[0], k[1] - l[1]) >= 32, `${s}: zwei Knöpfe aufeinander`);
+    for (; gewirr(knoepfe).faeden.size > 0; n++) { assert.ok(n < 3, `${s} hängt fest`); knoepfe = einZug(knoepfe); }
+    zuege[n]!++;
+  }
+  assert.ok(zuege[0] === 0 && zuege[1]! < 60, `Meist braucht es mehr als einen Knopf: ${zuege}`);
+});
+
+test('Knoten: Ein Knopf bleibt auf der Karte, ein Faden darf unter keinem fremden durch, und erst wenn es so bleibt, ist es geschafft', () => {
+  const quadrat: Stelle[] = [[40, 30], [180, 30], [320, 30], [320, 110], [180, 110], [40, 110]], a: Von<'knoten'> = { ...neu('knoten'), knoepfe: structuredClone(quadrat) }, { halten } = KNACK.knoten;
+  assert.deepEqual(gewirr(quadrat), { kreuze: [], drauf: new Set(), faeden: new Set() });
+  const zieh = (nr: number, ort: Stelle, um: number): Knackurteil => knackZug(a, { spiel: 'knoten', nr, ort, um }, um);
+  assert.equal(zieh(1, [-500, 900], 1), 'weiter');
+  assert.deepEqual(a.knoepfe[1], [KNACK.knoten.rand, KNACKFELD.h - KNACK.knoten.rand]);
+  assert.ok(gewirr(a.knoepfe).faeden.size > 0 && a.drinSeit === null);
+  // Genau auf dem Faden gegenüber: Er kreuzt nichts, aber man sähe nicht, ob der Faden hindurchläuft.
+  zieh(1, [250, 100], 2);
+  assert.deepEqual([[...gewirr(a.knoepfe).drauf], a.drinSeit], [[1], null]);
+  assert.deepEqual([zieh(1, [180, 30], 3), zieh(1, [180, 30], 3.1), knackSchritt(a, 3 + halten - 0.05), knackSchritt(a, 3 + halten), anteil(a)], ['weiter', 'nichts', 'nichts', 'gut', 1]);
+});
+
+// ---------------------------------------------------------------- Welle
+
+test('Welle: Am Anfang stimmt weder Länge noch Höhe, das Ziel ist mit einem Zug zu erreichen, und beide Wellen bleiben auf der Karte', () => {
+  const { wellen: W, hoehe: H } = KNACK.welle;
+  for (let s = 0; s < 500; s++) {
+    const a = neu('welle', s);
+    assert.deepEqual(passtZu(a), { wellen: false, hoehe: false });
+    for (const f of [a.hier, a.ziel]) {
+      assert.ok(f.wellen >= W.von && f.wellen <= W.bis && f.hoehe >= H.von && f.hoehe <= H.bis, JSON.stringify(f));
+      for (let x = 0; x <= KNACKFELD.b; x += 5) assert.ok(FELD([x, welleBei(f, x)]));
+    }
+    assert.ok(Math.abs(a.hier.wellen - a.ziel.wellen) <= W.weg.bis + 0.01 && Math.abs(a.hier.hoehe - a.ziel.hoehe) <= H.weg.bis + 0.01);
+  }
+});
+
+test('Welle: Nur Länge oder nur Höhe genügt nicht, und beides muss kurz so bleiben', () => {
+  const a = neu('welle'), { ziel, hier } = structuredClone(a), { halten, wellen: { genau } } = KNACK.welle;
+  const zieh = (wellen: number, hoehe: number, um: number): Knackurteil => knackZug(a, { spiel: 'welle', wellen, hoehe, um }, um);
+  zieh(ziel.wellen, hier.hoehe, 1); assert.deepEqual([passtZu(a), a.drinSeit], [{ wellen: true, hoehe: false }, null]);
+  zieh(hier.wellen, ziel.hoehe, 2); assert.deepEqual([passtZu(a), a.drinSeit], [{ wellen: false, hoehe: true }, null]);
+  assert.deepEqual([zieh(ziel.wellen + genau * 0.9, ziel.hoehe, 3), knackSchritt(a, 3 + halten - 0.05), zieh(ziel.wellen + genau * 1.2, ziel.hoehe, 3.32), a.drinSeit], ['weiter', 'nichts', 'weiter', null]);
+  assert.deepEqual([zieh(ziel.wellen, ziel.hoehe, 4), knackSchritt(a, 4 + halten), anteil(a)], ['weiter', 'gut', 1]);
 });

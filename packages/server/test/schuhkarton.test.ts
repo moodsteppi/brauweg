@@ -3,8 +3,10 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { WebSocket } from 'ws';
-import { PFAD, PROTOKOLL, sichtErgaenzen, type AnClient, type AnServer } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { PFAD, PROTOKOLL, sichtErgaenzen, type AnClient, type AnServer, type Plaetze } from '@brauweg/schuhkarton-kern/jagd/protokoll';
+import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
 import type { Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { SchuhkartonGateway } from '../src/realtime/schuhkarton.js';
 import { umfangAusUmgebung, imUmfang } from '../src/umfang.js';
@@ -32,7 +34,8 @@ async function aufbau(t: TestContext, wiederkommen = 45_000) {
     });
     ws.on('close', (code) => { stand.zu = code; });
     await new Promise<void>((r, f) => { ws.once('open', () => r()); ws.once('error', f); });
-    const bis = async <T>(was: string, pruefe: () => T | null | undefined | false, frist = 5000): Promise<T> => {
+    // Großzügig, denn der erste Bot eines Laufs rechnet das ganze Wegenetz am Stück: Auf einem vollen Rechner dauert das länger als alles andere hier.
+    const bis = async <T>(was: string, pruefe: () => T | null | undefined | false, frist = 30_000): Promise<T> => {
       const ende = Date.now() + frist;
       while (Date.now() < ende) {
         const e = pruefe();
@@ -54,8 +57,8 @@ async function aufbau(t: TestContext, wiederkommen = 45_000) {
 }
 type Leitung = Awaited<ReturnType<Awaited<ReturnType<typeof aufbau>>['verbinden']>>;
 
-/** Mitten in der Werkstatt, fünf Meter ringsum steht nichts. */
-const FREI = { x: 45.5, y: 0, z: 11 };
+/** Mitten im Schlafzimmer, fast drei Meter ringsum steht nichts. So viel Platz ist nirgends sonst im Haus. */
+const FREI = { x: 18, y: 0, z: 10 };
 /** Als wäre das Alien schon zurück: Die Hand hängt über freiem Boden, und der Mensch steht offen darunter. */
 function alienIstDa({ welt }: Runde): void {
   Object.assign(welt.alien, { pflicht: null, hand: { ...FREI, y: 2 }, handZiel: { x: FREI.x, z: FREI.z } });
@@ -63,7 +66,7 @@ function alienIstDa({ welt }: Runde): void {
 }
 
 /** Anna (Alien, Gastgeberin) und Ben (Mensch) in einer laufenden Runde. */
-async function zuZweit(verbinden: () => Promise<Leitung>, plaetze: 2 | 3 | 4 = 2) {
+async function zuZweit(verbinden: () => Promise<Leitung>, plaetze: Plaetze = 2) {
   const anna = await verbinden();
   anna.senden({ t: 'neu', v, name: 'Anna', plaetze });
   const za = await anna.warte('zugang');
@@ -71,7 +74,7 @@ async function zuZweit(verbinden: () => Promise<Leitung>, plaetze: 2 | 3 | 4 = 2
   ben.senden({ t: 'beitreten', v, name: 'Ben', code: za.code.toLowerCase() });
   const zb = await ben.warte('zugang');
   await anna.warte('lobby', (n) => n.lobby.leute.length === 2);
-  anna.senden({ t: 'alien', wer: za.ich });
+  anna.senden({ t: 'aliens', wer: [za.ich] });
   anna.senden({ t: 'start' });
   const sa = await anna.bis('Sicht Anna', () => anna.stand.sicht);
   const sb = await ben.bis('Sicht Ben', () => ben.stand.sicht);
@@ -88,7 +91,7 @@ test('Zwei Geräte spielen im selben Raum Alien und Mensch, jedes mit seiner Sic
   await ben.bis('Schritt bestätigt', () => ben.stand.sicht!.ich.ack === 10);
   assert.ok(weit() > 0.3, `${weit()}`);
   // Beim Anpfiff ist das Alien weg und sieht niemanden. Die Rückkehr wird hier vorgezogen.
-  assert.deepEqual([sa.alien.pflicht?.stufe, sa.menschen.length], ['weg', 0]);
+  assert.deepEqual([sa.alien.pflicht?.stufe, sa.menschen.length], ['geht', 0]);
   alienIstDa(innen.raeume.get(za.code)!.runde!);
   let folge = 10;
   const laeuft = setInterval(() => ben.senden({ t: 'tun', a: { art: 'laufen', x: 0, z: 1, springen: false, folge: ++folge } }), 50);
@@ -183,20 +186,110 @@ test('Lobby: nur der Gastgeber stellt ein, Bots füllen auf, voll ist voll', asy
   const ben = await verbinden();
   ben.senden({ t: 'beitreten', v, name: 'Ben', code: z.code });
   await ben.warte('zugang');
-  for (const n of [{ t: 'start' }, { t: 'plaetze', plaetze: 4 }, { t: 'alien', wer: 'bot' }]) {
+  for (const n of [{ t: 'start' }, { t: 'plaetze', plaetze: 4 }, { t: 'aliens', wer: ['bot'] }]) {
     ben.senden(n);
     assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'nurGastgeber', fatal: false });
+  }
+  for (const plaetze of [1, 9, 4.5, '4', null]) {
+    anna.senden({ t: 'plaetze', plaetze: plaetze as Plaetze });
+    assert.equal((await anna.warte('fehler')).grund, 'ungueltig');
   }
   const cem = await verbinden();
   cem.senden({ t: 'beitreten', v, name: 'Cem', code: z.code });
   assert.equal((await cem.warte('fehler')).grund, 'voll');
-  anna.senden({ t: 'alien', wer: 'bot' });
+  anna.senden({ t: 'aliens', wer: ['bot'] });
   assert.equal((await anna.warte('fehler')).grund, 'voll', 'ein Bot braucht einen freien Platz');
   anna.senden({ t: 'plaetze', plaetze: 4 });
-  anna.senden({ t: 'alien', wer: 'bot' });
+  anna.senden({ t: 'aliens', wer: ['bot'] });
   anna.senden({ t: 'start' });
   const s = await ben.bis('Sicht', () => ben.stand.sicht);
   assert.deepEqual(s.sitze.map((x) => [x.rolle, x.bot]), [['mensch', false], ['mensch', false], ['alien', true], ['mensch', true]]);
+});
+
+test('Zu sechst: zwei Aliens gegen vier, jeder mit seiner eigenen Farbe; wer keine Zahl nennt, bekommt vier Plätze', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const anna = await verbinden();
+  anna.senden({ t: 'neu', v, name: 'Anna' });
+  const z = await anna.warte('zugang');
+  assert.equal((await anna.warte('lobby')).lobby.plaetze, 4);
+  anna.senden({ t: 'plaetze', plaetze: 6 });
+  const alle = [anna];
+  for (const name of ['Ben', 'Cem', 'Dora', 'Emil', 'Fred']) {
+    const l = await verbinden();
+    l.senden({ t: 'beitreten', v, name, code: z.code });
+    await l.warte('zugang');
+    alle.push(l);
+  }
+  const gina = await verbinden();
+  gina.senden({ t: 'beitreten', v, name: 'Gina', code: z.code });
+  assert.equal((await gina.warte('fehler')).grund, 'voll');
+  anna.senden({ t: 'plaetze', plaetze: 5 });
+  assert.equal((await anna.warte('fehler')).grund, 'zuVieleLeute');
+  // Eines ist ausgesucht, das andere lost der Raum aus.
+  anna.senden({ t: 'aliens', wer: [z.ich] });
+  anna.senden({ t: 'start' });
+  const sichten = await Promise.all(alle.map((l) => l.bis('Sicht', () => l.stand.sicht))), rollen = sichten.map((s) => s.ich.rolle);
+  assert.equal(rollen[0], 'alien');
+  assert.deepEqual([rollen.filter((x) => x === 'alien').length, rollen.filter((x) => x === 'mensch').length], [2, 4]);
+  // Jedes Alien führt seine eigene Hand, und das andere steht daneben in der Sicht.
+  for (const s of sichten) assert.deepEqual([s.weitere.length, s.alien.eigen !== undefined, s.weitere.some((a) => a.eigen !== undefined)], [1, s.ich.rolle === 'alien', false]);
+  assert.deepEqual(sichten.filter((s) => s.ich.rolle === 'alien').map((s) => s.alien.nr).sort(), [0, 1]);
+  assert.ok(sichten.every((s) => s.sitze.length === 6 && s.sitze.every((x) => !x.bot)));
+});
+
+test('Figuren: Jeder sucht sich eine aus, keine gibt es zweimal, und Bots nehmen den Rest', async (t) => {
+  const { verbinden } = await aufbau(t);
+  const anna = await verbinden();
+  const figuren = async (l: Leitung, passt: (skins: number[]) => boolean) => {
+    const { lobby } = await l.warte('lobby', (n) => passt(n.lobby.leute.map((p) => p.skin)));
+    return [...lobby.leute.map((p) => p.skin), ...lobby.bots];
+  };
+  // Der gemerkte Wunsch kommt schon mit dem Eintritt; was für Bots übrig bleibt, steht dabei.
+  anna.senden({ t: 'neu', v, name: 'Anna', plaetze: 4, skin: 5 });
+  const za = await anna.warte('zugang');
+  assert.deepEqual(await figuren(anna, (s) => s.length === 1), [5, 0, 1, 2]);
+  // Vergeben oder Unsinn: Dann ist es die nächste freie, und niemand steht vor der Tür.
+  const ben = await verbinden();
+  ben.senden({ t: 'beitreten', v, name: 'Ben', code: za.code, skin: 5 });
+  await ben.warte('zugang');
+  assert.deepEqual(await figuren(ben, (s) => s.length === 2), [5, 0, 1, 2]);
+  const cem = await verbinden();
+  cem.senden({ t: 'beitreten', v, name: 'Cem', code: za.code, skin: 'pinguin' } as Record<string, unknown>);
+  const zc = await cem.warte('zugang');
+  assert.deepEqual(await figuren(cem, (s) => s.length === 3), [5, 0, 1, 2]);
+
+  // Aussuchen darf jeder, nicht nur wer den Raum aufgemacht hat.
+  ben.senden({ t: 'skin', skin: 5 });
+  assert.deepEqual(await ben.warte('fehler'), { t: 'fehler', grund: 'skinVergeben', fatal: false });
+  for (const skin of [-1, SKINS.length, 1.5, '2', null, undefined]) {
+    ben.senden({ t: 'skin', skin } as Record<string, unknown>);
+    assert.equal((await ben.warte('fehler')).grund, 'ungueltig');
+  }
+  // Auch die letzte der Reihe geht. Die Bots nehmen deshalb keine andere: Sie zählen von unten.
+  ben.senden({ t: 'skin', skin: SKINS.at(-1)! });
+  assert.deepEqual(await figuren(anna, (s) => s[1] === SKINS.length - 1), [5, SKINS.length - 1, 1, 0]);
+  ben.senden({ t: 'skin', skin: 2 });
+  assert.deepEqual(await figuren(anna, (s) => s[1] === 2), [5, 2, 1, 0]);
+  // Was Ben nicht mehr trägt, ist wieder frei; auch das Alien darf wählen.
+  anna.senden({ t: 'aliens', wer: [za.ich] });
+  anna.senden({ t: 'skin', skin: 0 });
+  assert.deepEqual(await figuren(cem, (s) => s[0] === 0), [0, 2, 1, 3]);
+
+  // Wer wiederkommt, sieht aus wie vorher, was er sich auch wünscht.
+  cem.ws.terminate();
+  await anna.warte('lobby', (n) => n.lobby.leute.some((p) => !p.da));
+  const zurueck = await verbinden();
+  zurueck.senden({ t: 'weiter', v, code: za.code, schluessel: zc.schluessel, skin: 4 } as Record<string, unknown>);
+  assert.deepEqual(await figuren(zurueck, (s) => s.length === 3), [0, 2, 1, 3]);
+
+  anna.senden({ t: 'start' });
+  const sichten = await Promise.all([anna, ben, zurueck].map((l) => l.bis('Sicht', () => l.stand.sicht)));
+  for (const s of sichten) assert.deepEqual(s.sitze.map((x) => [x.mensch, x.skin]), [[null, null], [0, 2], [1, 1], [2, 3]]);
+  // In der Runde steht fest, wer wie aussieht: Es geschieht nichts, und niemand bekommt eine Absage.
+  ben.senden({ t: 'skin', skin: 4 });
+  ben.senden({ t: 'skin', skin: SKINS.length } as Record<string, unknown>);
+  assert.equal((await ben.warte('fehler')).grund, 'ungueltig', 'die erste Absage gilt erst der zweiten Nachricht');
+  assert.equal(ben.stand.sicht!.sitze[1]!.skin, 2);
 });
 
 /** Ob sich eine Figur mindestens so weit bewegt. Gefragt wird der Server: Das Alien sieht sie nur, wenn sie offen im Licht seiner Hand steht. */
@@ -212,13 +305,13 @@ for (const rolle of ['alien', 'mensch'] as const) {
     const { verbinden, innen } = await aufbau(t);
     const anna = await verbinden();
     // Dieselben Nachrichten, die der Knopf im Client schickt.
-    anna.senden({ t: 'neu', v, name: 'Anna', plaetze: 3 });
+    anna.senden({ t: 'neu', v, name: 'Anna', plaetze: 4 });
     const { ich, code } = await anna.warte('zugang');
-    anna.senden({ t: 'alien', wer: rolle === 'alien' ? ich : 'bot' });
+    anna.senden({ t: 'aliens', wer: [rolle === 'alien' ? ich : 'bot'] });
     anna.senden({ t: 'start' });
     const s = await anna.bis('Sicht', () => anna.stand.sicht);
     assert.equal(s.ich.rolle, rolle);
-    assert.deepEqual(s.sitze.map((x) => x.rolle).sort(), ['alien', 'mensch', 'mensch']);
+    assert.deepEqual(s.sitze.map((x) => x.rolle).sort(), ['alien', 'mensch', 'mensch', 'mensch']);
     assert.deepEqual(s.sitze.filter((x) => !x.bot).map((x) => x.nr), [s.ich.sitz], 'alle anderen Sitze sind Bots');
     const { hand } = s.alien, runde = innen.raeume.get(code)!.runde!;
     if (rolle === 'alien') handWeitWeg(anna);
@@ -274,14 +367,17 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensc
   const runde = innen.raeume.get(za.code)!.runde!, { welt } = runde;
   const post: string[] = [];
   anna.ws.on('message', (roh) => { if (anna.stand.sicht!.alien.pflicht) post.push(String(roh)); });
-  // Etwas zu verraten muss da sein: Ben läuft kleine Kreise, offen unter der Hand. Verdeckt gäbe es beim Weggehen nichts zu leeren.
+  // Etwas zu verraten muss da sein: Ben läuft kleine Kreise, offen im Licht der Hand. Verdeckt gäbe es beim Weggehen nichts zu leeren.
+  // Beide stehen gleich beim Kessel, denn repariert wird nur dort.
   alienIstDa(runde);
+  Object.assign(welt.alien, { hand: { ...STATIONEN.kessel, y: 2 }, handZiel: { ...STATIONEN.kessel } });
+  Object.assign(welt.menschen[0]!, { x: 59, z: 34 });
   let folge = 0;
   const laeuft = setInterval(() => { ben.senden({ t: 'tun', a: { art: 'laufen', x: Math.sin(folge / 3), z: Math.cos(folge / 3), springen: false, folge: ++folge } }); }, 50);
   t.after(() => clearInterval(laeuft));
   const weg = () => anna.stand.sicht!.alien.pflicht?.stufe;
   // Beim Anpfiff war es auch schon weg; gezählt wird erst ab hier. Vorgezogen wird nur die Panne, der Ablauf danach läuft in Echtzeit.
-  welt.alien.pannen = [{ spiel: 'kessel', seit: welt.zeit }];
+  welt.pannen = [{ spiel: 'kessel', seit: welt.zeit }];
   await anna.bis('wieder da, etwas ist kaputt', () => !weg() && anna.stand.sicht!.alien.pannen.length === 1 && anna.stand.sicht!.menschen.length === 1);
   post.length = 0;
   anna.senden({ t: 'tun', a: { art: 'reparieren', spiel: 'kessel' } });
@@ -294,7 +390,7 @@ test('Ist das Alien weg, geht über seine Leitung nichts aus dem Haus; der Mensc
   assert.match(post[0]!, /"menschen":\{"#":0\}/);
   assert.doesNotMatch(post[0]!.replace(/"hand":\{[^}]*\}/, ''), /"(?:x|z|zustand)":/);
   // Die letzte ist schon die Rückkehr. Dazwischen wird kein Feld des Hauses auch nur genannt.
-  assert.deepEqual(post.slice(1, -1).filter((n) => /"(?:menschen|durchgaenge|kaesten|spuren|zusatz|hand|glaeser)":/.test(n)), []);
+  assert.deepEqual(post.slice(1, -1).filter((n) => /"(?:menschen|durchgaenge|kaesten|spuren|zusatz|hand)":/.test(n)), []);
   assert.equal(ben.stand.sicht!.menschen.length, 1);
 });
 
@@ -311,13 +407,19 @@ test('Eine Gruppe landet ohne Code im selben Raum; wer sie führt, ist Gastgeber
   const anna = await komm('Anna', true);
   assert.equal(anna.zugang.code, ben.zugang.code);
   const { lobby } = await ben.l.warte('lobby', (n) => n.lobby.leute.length === 2);
-  assert.deepEqual([lobby.gastgeber, lobby.plaetze], [anna.zugang.ich, 3]);
+  assert.deepEqual([lobby.gastgeber, lobby.plaetze], [anna.zugang.ich, 4]);
   await komm('Cara');
   await komm('Dora');
   assert.equal((await ben.l.warte('lobby', (n) => n.lobby.leute.length === 4)).lobby.plaetze, 4);
-  const emil = await verbinden();
-  emil.senden({ t: 'gruppe', v, name: 'Emil', gruppe, chef: false });
-  assert.equal((await emil.warte('fehler')).grund, 'voll');
+  await komm('Emil');
+  await komm('Fred');
+  assert.equal((await ben.l.warte('lobby', (n) => n.lobby.leute.length === 6)).lobby.plaetze, 6);
+  await komm('Gina');
+  await komm('Hugo');
+  assert.equal((await ben.l.warte('lobby', (n) => n.lobby.leute.length === 8)).lobby.plaetze, 8);
+  const ina = await verbinden();
+  ina.senden({ t: 'gruppe', v, name: 'Ina', gruppe, chef: false });
+  assert.equal((await ina.warte('fehler')).grund, 'voll');
   // Der nächste Start der Gruppe ist ein neuer Raum: Im alten sitzt vielleicht noch jemand im Ergebnis.
   assert.notEqual((await komm('Anna', true, gruppe.replace('.7', '.8'))).zugang.code, anna.zugang.code);
   assert.equal(innen.raeume.size, 2);

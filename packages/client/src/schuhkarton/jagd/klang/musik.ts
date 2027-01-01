@@ -1,5 +1,5 @@
 /**
- * Die Musik der Fangjagd: EIN Stück in drei Stufen, dazu eine vierte und elf Betten für die Zeit, in der das Alien weg ist.
+ * Die Musik der Fangjagd: EIN Stück in drei Stufen, dazu eine vierte und dreizehn Betten für die Zeit, in der das Alien weg ist.
  *
  * Alle laufen über dieselben acht Takte Harmonie (a-Moll), und der Takt zählt beim Wechsel weiter.
  * So springt nie die Harmonie, es kommt nur mehr oder weniger dazu: Ruhig zupft und tickt es, in der Jagd läuft
@@ -13,9 +13,12 @@ import { instrumentRezept, lies, midiAus, type Instrument, type Note } from '../
 import type { Lauf, Pult } from '../../klang/pult';
 import { dbFaktor } from '../../klang/schicht';
 import { MUSIK_DB } from './aussteuerung';
-import type { SpielArt } from './zuordnung';
+import type { Pannenart, SpielArt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { istWaffenspiel } from '@brauweg/schuhkarton-kern/jagd/werte';
 
-type Bett = `bett_${SpielArt}`;
+/** Jede Reparatur hat ihr eigenes, die dreizehn Waffen teilen sich eines: Sie werden auch alle gleich bedient. */
+type Bett = `bett_${Pannenart | 'waffe'}`;
+export const bettZu = (spiel: SpielArt): Bett => `bett_${istWaffenspiel(spiel) ? 'waffe' : spiel}`;
 export type Musikstufe = 'ruhig' | 'jagd' | 'endspurt' | 'frei' | Bett;
 
 /** Länge des Stücks in Takten. */
@@ -23,7 +26,7 @@ export const TAKTE = 8;
 /** Schläge je Minute. Ruhig und Jagd gleich schnell, damit der häufigste Wechsel nur eine Schicht dazulegt. */
 export const TEMPO: Record<Musikstufe, number> = {
   ruhig: 112, jagd: 112, endspurt: 144, frei: 132, bett_kessel: 92, bett_fliege: 150, bett_suppe: 100, bett_kabel: 116, bett_socken: 126,
-  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84,
+  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84, bett_schalter: 118, bett_fernseher: 124, bett_motor: 138, bett_wanne: 116, bett_waffe: 128,
 };
 export const MUSIKSTUFEN = Object.keys(TEMPO) as readonly Musikstufe[];
 
@@ -103,6 +106,28 @@ const BETT: Record<Bett, (n: number) => Note[]> = {
     { schlag: 0, dauer: 3.7, midi: midiAus(GRUND[n]!) + 24, laut: 0.18, instrument: 'teppich' },
     ...figur(n, n % 2 ? [3, _, 2, 4, _, _, 3, _] : [5, _, 4, _, 3, _, _, _], 'glas', 0.45, 12), ...schlagwerk('uhr', [2], 0.3, 88),
   ],
+  // Klick, klack: Frage auf der Eins, Antwort auf der Drei, und jedes Mal springt etwas anderes um.
+  bett_schalter: (n) => [
+    ...schlagwerk('holz', n % 2 ? [0, 0.5, 2, 2.5] : [0, 0.5, 2.5, 3], 0.4, 88), ...zupfbass(n, [0, 1.5, 2], 0.6),
+    ...figur(n, n % 2 ? [_, 3, _, 1, _, 2, _, 4] : [0, _, 3, _, 1, _, 4, _], 'zupf', 0.55),
+  ],
+  // Ein Marsch wie aus dem Vorabendprogramm: Bis es den Knopf gedrückt hat, hört man kaum mehr als den Auftakt.
+  bett_fernseher: (n) => [
+    ...schlagwerk('pauke', [0, 2], 0.35, 50), ...schlagwerk('besen', NACHSCHLAG, 0.25), ...zupfbass(n, [0, 1, 2, 3], 0.55), ...figur(n, n % 2 ? [3, _, 3, 2, 3, _, 4, _] : [0, _, 0, 1, 2, _, 3, _], 'zupf', 0.55),
+  ],
+  // Ein Agentenfilm aus Pappe: Der Bass schleicht, eine Uhr tickt durch, und die Figur springt eine Oktave, wenn es ernst wird.
+  bett_waffe: (n) => [
+    ...zupfbass(n, [0, 0.75, 1.5, 2, 2.75, 3.5], 0.6), ...schlagwerk('uhr', NACHSCHLAG, 0.35, 86), ...schlagwerk('pauke', n % 4 === 3 ? [0, 3, 3.5] : [0], 0.3, 46),
+    ...figur(n, n % 2 ? [_, 3, _, 2, 5, _, 4, _] : [0, _, _, 1, _, 2, _, _], 'stich', 0.35),
+  ],
+  // Der Kolben stampft durch, darüber stottert es: Erst wenn alle Stecker draußen sind, ist Ruhe.
+  bett_motor: (n) => [
+    ...motor(n, 0.45), ...schlagwerk('pauke', [0, 1, 2, 3], 0.3, 48), ...schlagwerk('rassel', n % 2 ? [0.5, 1.5, 1.75, 2.5, 3.5] : NACHSCHLAG, 0.25), ...figur(n, n % 2 ? [3, 3, _, 2, _, 3, _, 4] : [_, 0, 0, _, 2, _, 3, _], 'zupf', 0.5),
+  ],
+  // Es schwappt hin und her: links auf der Eins, rechts auf der Drei, und dazwischen tropft es.
+  bett_wanne: (n) => [
+    ...schlagwerk('besen', n % 2 ? [0, 0.75, 2, 2.75] : [0, 1.5, 2, 3.5], 0.3), ...zupfbass(n, [0, 2, 3], 0.6), ...figur(n, n % 2 ? [0, _, 2, 3, _, 4, _, 2] : [_, 4, _, 3, 2, _, 0, _], 'zupf', 0.55),
+  ],
 };
 
 /** Alle Noten eines Takts. `seitWechsel` zählt die Takte in dieser Stufe: Die Melodie setzt erst im zweiten ein. */
@@ -152,12 +177,12 @@ export class Stufenwahl {
   private stufe: 'ruhig' | 'jagd' | 'endspurt' = 'ruhig';
   private gefahrUm = -Infinity;
 
-  waehle(naehe: number, imGlas: boolean, endspurt: boolean, um: number): 'ruhig' | 'jagd' | 'endspurt' {
+  waehle(naehe: number, gefangen: boolean, endspurt: boolean, um: number): 'ruhig' | 'jagd' | 'endspurt' {
     if (endspurt) this.stufe = 'endspurt';
     // Nach dem Endspurt kommt nur eine neue Runde, und die beginnt ruhig.
     else if (this.stufe === 'endspurt') { this.stufe = 'ruhig'; this.gefahrUm = -Infinity; }
     if (this.stufe === 'endspurt') return this.stufe;
-    if (naehe >= JAGD_AB || imGlas) { this.stufe = 'jagd'; this.gefahrUm = um; }
+    if (naehe >= JAGD_AB || gefangen) { this.stufe = 'jagd'; this.gefahrUm = um; }
     else if (naehe >= RUHE_UNTER) this.gefahrUm = um;
     else if (um - this.gefahrUm >= RUHE_NACH) this.stufe = 'ruhig';
     return this.stufe;

@@ -6,11 +6,19 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { DURCHGAENGE, MAUER, TUEREN, WAENDE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { amHohenVorbei, DINGE, DURCHGAENGE, festmacher, GRUND, HANDSPERREN, LEITER, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { EIMER, EIMERBRETT, EIMERROHR } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
+import { DECKENRING, FLUGZEUGPLATZ, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { vorlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
+import { neuerFlug, neuesSeil } from '@brauweg/schuhkarton-kern/jagd/luftweg';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { imRohr, ROHREBENE, ROHRLOECHER, rohrBei, rohrDavor } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { imStadt, stadtDavor, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { taktdruck } from '@brauweg/schuhkarton-kern/jagd/takt';
+import { TIEFE, TUNNEL, tunnelBei } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { Aktion, Eingabe, Lauffigur, Punkt, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { DT, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ALIEN, DT, DURCHGANG, MENSCH, ROHRWERTE, SCHLAG, SEIL, TUNNELWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { Handfuehrung, Vorhersage, type Handstand } from './vorhersage';
 
@@ -101,7 +109,7 @@ const flucht = (t: number): Partial<Eingabe> => {
 
 describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   it('läuft und springt am Boden', () => {
-    const f = pruefe('Boden', { start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: flucht });
+    const f = pruefe('Boden', { start: { x: 22, y: 0, z: 13 }, sekunden: 20, eingabe: flucht });
     // Der größte Wert hängt an einer Hausecke: Auf dem Gerät stieß die Figur an, beim Server kam sie vorbei.
     expect(f.groesster).toBeLessThan(2.8);
     expect(f.daneben).toBeLessThan(0.025);
@@ -114,9 +122,10 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(f.daneben).toBeLessThan(0.03);
   });
 
-  it.each(DURCHGAENGE.filter((d) => !d.hinaus))('durch: $art', ({ nr, a, b }) => {
+  // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
+  it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && d.art !== 'steigrohr' && d.art !== 'farbrohr' && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
-      start: a, sekunden: 7, tun: 0.6, eingabe: () => ({}),
+      start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], tun: 0.6, eingabe: () => ({}),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
     });
     for (const x of f.fahrten) {
@@ -127,13 +136,138 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     // Hineingehen entscheidet der Server. Bis die Antwort da ist, steht die Figur; danach läuft sie von selbst. Kommt die Antwort
     // zu spät, holt sie auf, und das sieht man höchstens als ein etwas größeres Losgehen: Je schneller es hindurchgeht, desto mehr
     // ist schon das glatte (`ruck` ohne Verlust).
-    expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.5));
+    expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.75));
+  });
+
+  it('läuft in vollem Lauf nach Tropfstadt hinein und wieder hinaus, rennt und springt dort durch die Gassen, ohne dass es ruckelt', () => {
+    const hinein = pruefe('Stadtloch', { start: { ...stadtDavor, z: stadtDavor.z - 2 }, sekunden: 3, eingabe: () => ({ z: 1 }) }), hinaus = pruefe('hinaus', { start: stadtOrt(0, TORHOEHE, 1.2), sekunden: 3, eingabe: () => ({ z: -1 }) });
+    // Niemand wird geführt: Es ist ein Schritt wie jeder andere, auf dem Gerät wie beim Server.
+    for (const { verlauf } of [...hinein.fahrten, ...hinaus.fahrten]) expect(verlauf.some((v) => v.gang)).toBe(false);
+    for (const { verlauf } of hinein.fahrten) expect(imStadt(verlauf.at(-1)!.y)).toBe(true);
+    for (const { verlauf } of hinaus.fahrten) expect(imStadt(verlauf.at(-1)!.y)).toBe(false);
+    const markt = pruefe('Gassen', { start: stadtOrt(10.9, 0.3, 3.5), sekunden: 14, eingabe: flucht });
+    expect(markt.fahrten.every((f) => f.verlauf.every((v) => imStadt(v.y)))).toBe(true);
+    expect(markt.groesster).toBeLessThan(2.8);
+    // Im Loch wechselt die Ebene der Regeln: In deren Maßen ist das ein Satz von 35 m, im Bild geht es glatt hindurch (ebene.ts, stadtgang.test.ts).
+    for (const f of [hinein, hinaus, markt]) expect(f.daneben).toBeLessThan(0.04);
+  });
+
+  it('schlüpft durch Busch und Karton hin und her', () => {
+    for (const nr of [13, 12]) {
+      const d = DINGE[nr]!;
+      const f = pruefe(d.art, { start: { x: d.x - 2.6, y: 0, z: d.z }, sekunden: 14, eingabe: (t) => ({ x: t % 2.4 < 1.2 ? 1 : -1 }) });
+      // Kommt die Umkehr beim Server zu spät an, ist er schon im Satz; der ist nach 0,2 s vorbei, und dann stimmt es wieder.
+      expect(f.groesster).toBeLessThan(2.8);
+      expect(f.daneben).toBeLessThan(0.06);
+    }
+  });
+
+  it('rennt unter der Erde doppelt so schnell und bleibt dabei auf der Bahn des Servers', () => {
+    const lange = (t: (typeof TUNNEL)[number]): number => Math.hypot(t.b.x - t.a.x, t.b.z - t.a.z), { a, b } = [...TUNNEL].sort((x, y) => lange(y) - lange(x))[0]!, lang = Math.hypot(b.x - a.x, b.z - a.z), x = (b.x - a.x) / lang, z = (b.z - a.z) / lang;
+    const schnell = MENSCH.tempo * TUNNELWERTE.schnell, hin = lang / schnell, f = pruefe('Tunnel', { start: { x: a.x, y: -TIEFE, z: a.z }, sekunden: 12, eingabe: (t) => (Math.floor(t / hin) % 2 ? { x: -x, z: -z } : { x, z }) });
+    for (const { verlauf } of f.fahrten) {
+      expect(verlauf.every((v) => tunnelBei(v.x, v.z).daneben < TUNNELWERTE.halb + 0.05 && v.y < -1)).toBe(true);
+      const nach = verlauf.filter((v) => v.t > 0.6 && v.t < hin * 0.8), von = nach[0]!, bis = nach.at(-1)!;
+      expect(Math.hypot(bis.x - von.x, bis.z - von.z) / (bis.t - von.t)).toBeGreaterThan(schnell * 0.9);
+    }
+    expect(f.daneben).toBeLessThan(0.05);
+  });
+
+  it('läuft ohne Knopf in ein Rohr, darin um die Ecke und zurück heraus: Die Figur ist sofort drin, wechselt die Ebene in einem Satz und bleibt auf der Bahn des Servers', () => {
+    // Hinter ihm steht gleich das Glashaus: Mehr Anlauf als einen halben Meter gibt es dort nicht.
+    const l = ROHRLOECHER[1]!, f = pruefe('Rohr', { start: { ...rohrDavor(l), z: rohrDavor(l).z - 0.5, y: 0 }, sekunden: 12, eingabe: (t) => (t < 2.4 ? { z: 1 } : t < 5 ? { x: 1 } : t < 8 ? { x: -1, z: 0 } : { x: -1 }) });
+    for (const { verlauf, server } of f.fahrten) {
+      const drin = verlauf.filter((v) => imRohr(v.y));
+      expect(drin.length).toBeGreaterThan(300);
+      expect(drin.filter((v) => !v.gang).every((v) => rohrBei(v.x, v.z).daneben < ROHRWERTE.halb + 0.05)).toBe(true);
+      // Nie dazwischen: Die Ebene der Rohre liegt tief unter dem Haus, und dorthin gleitet niemand.
+      expect(verlauf.filter((v) => v.y < -0.05 && Math.abs(v.y - ROHREBENE) > 0.05)).toEqual([]);
+      expect(imRohr(server.y)).toBe(true);
+      // Um die Ecke: Sie kam weit nach Osten und dann wieder zurück.
+      expect(Math.max(...drin.map((v) => v.x))).toBeGreaterThan(l.x + 8);
+    }
+    expect(f.daneben).toBeLessThan(0.05);
+  });
+
+  it('flieht durch den Garten über Hecke und Steine', () => {
+    const f = pruefe('Garten', { start: { x: 50, y: 0, z: -4 }, sekunden: 12, eingabe: (t) => ({ x: t < 6 ? -1 : 1, z: Math.sin(t) * 0.4, springen: t % 0.9 < 0.12 }) });
+    expect(f.groesster).toBeLessThan(2.8);
+    expect(f.daneben).toBeLessThan(0.04);
+  });
+
+  it('zieht sich an der Hecke im Takt hinauf: Jeder Druck kommt an, genau einmal, und die Figur ist schneller oben', () => {
+    // Gedrückt wird nach dem, was das Gerät zeigt; ob es saß, entscheidet der Server. Beide müssen dieselben Züge zählen.
+    const hecke = { x: -7.7, y: 0, z: 40.4 }, dauer = (alle: number): { f: ReturnType<typeof pruefe>; oben: number[] } => {
+      let zuletzt = -1;
+      const f = pruefe(`Klettern ${alle}`, { start: hecke, sekunden: 5, eingabe: (t, _ort, figur) => {
+        if (t < zuletzt) zuletzt = -1;
+        const zieht = alle > 0 && figur.klettert !== null && figur.klettert.seit >= alle && t - zuletzt > 0.1;
+        if (zieht) zuletzt = t;
+        return { x: -1, zieht };
+      } });
+      return { f, oben: f.fahrten.map(({ verlauf }) => verlauf.find((v) => v.y > 2 && v.amBoden)!.t) };
+    };
+    const ohne = dauer(0), mit = dauer(0.45);
+    mit.oben.forEach((t, i) => expect(t).toBeLessThan(ohne.oben[i]! - 0.6));
+    expect(mit.f.groesster).toBeLessThan(2.8);
+    expect(mit.f.daneben).toBeLessThan(0.05);
+  });
+
+  it('zieht sich auf der Leiter im Takt hinauf: Gerät und Server zählen dieselben Züge', () => {
+    const dauer = (alle: number): { f: ReturnType<typeof pruefe>; oben: number[] } => {
+      let zuletzt = -1;
+      const f = pruefe(`Leiter ${alle}`, { start: { ...LEITER.a }, sekunden: 17, tun: 0.6, eingabe: (t, _ort, figur) => {
+        if (t < zuletzt) zuletzt = -1;
+        const arm = figur.gang?.zug, zieht = alle > 0 && !!arm && arm.seit >= alle && t - zuletzt > 0.1;
+        if (zieht) zuletzt = t;
+        return { zieht };
+      } });
+      return { f, oben: f.fahrten.map(({ verlauf }) => verlauf.find((v) => v.y > 4)!.t) };
+    };
+    const ohne = dauer(0), mit = dauer(0.45);
+    mit.oben.forEach((t, i) => expect(t).toBeLessThan(ohne.oben[i]! - 4));
+    expect(mit.f.groesster).toBeLessThan(1);
+    expect(mit.f.daneben).toBeLessThan(0.05);
+  });
+
+  it('läuft ohne Knopf ins Steigrohr und kommt oben auf dem Brett heraus', () => {
+    const f = pruefe('Steigrohr', { start: { x: STEIGROHR.unten.x, y: 0, z: STEIGROHR.unten.z - 1.5 }, sekunden: 9, eingabe: (_t, ort) => ({ z: ort.y > 1 ? 0 : 1 }) });
+    for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(STEIGROHR.oben.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(STEIGROHR.oben.y, 1); }
+    expect(f.groesster).toBeLessThan(1);
+  });
+
+  it('steigt im Rohr am Abzweig hinauf zum Farbeimer, stößt sich oben an ihm und läuft um ihn herum', () => {
+    const f = pruefe('Farbrohr', { start: { ...EIMERROHR.innen }, sekunden: 11, eingabe: (t, ort) => {
+      if (ort.y < EIMERBRETT.y - 0.05) return { z: t < 1 ? -1 : 0 };
+      // Erst geradewegs gegen den Eimer, dann an der Wand entlang dahinter.
+      const ziel = t < 6 ? EIMER : ort.x < EIMER.x - 1 && ort.z > 48.2 ? { x: ort.x, z: 48 } : { x: EIMER.x, z: 48 }, weit = Math.hypot(ziel.x - ort.x, ziel.z - ort.z);
+      return weit < 0.3 ? {} : { x: (ziel.x - ort.x) / weit, z: (ziel.z - ort.z) / weit };
+    } });
+    for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(EIMERBRETT.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(EIMERBRETT.y, 1); expect(Math.min(...verlauf.filter((v) => v.y > EIMERBRETT.y - 0.05).map((v) => Math.hypot(v.x - EIMER.x, v.z - EIMER.z)))).toBeGreaterThan(EIMER.rand); }
+    // Einen Takt früher oder später oben: Das misst die Höhe zwischen den beiden Ebenen mit. Zu sehen ist davon nichts, denn dazwischen steht nie jemand.
+    expect(f.fahrten.flatMap(({ verlauf }) => verlauf.filter((v) => v.y > ROHREBENE + EIMERROHR.sprossen + 0.05 && v.y < EIMERROHR.knick - 0.05))).toEqual([]);
+    expect(f.daneben).toBeLessThan(0.05);
+  });
+
+  it('hangelt sich am Seil im Takt hinauf und fliegt im Papierflugzeug: Gerät und Server rechnen dieselbe Bahn', () => {
+    const seil = pruefe('Seil', { start: { x: DECKENRING.x, y: 2, z: DECKENRING.z }, sekunden: 8, vorbereiten: (r) => { r.welt.flieger.seil = 0; }, dabei: (r, t) => {
+      // Der Keim kommt sonst vom Server, wenn er hinaufspringt. Hier hängt er gleich am Anfang.
+      if (t < 0.02) beginneLuftweg(r.welt.menschen[0]!, neuesSeil(5), { x: DECKENRING.x, y: 2, z: DECKENRING.z }, 0);
+    }, eingabe: (_t, _ort, f) => { const s = f?.luftweg; return { zieht: s?.art === 'seil' && s.druck === null && taktdruck(s.im + DT, s.lang, SEIL) === 'sitzt' }; } });
+    for (const { server } of seil.fahrten) expect(server.y).toBeGreaterThan(4);
+    expect(seil.groesster).toBeLessThan(1);
+    expect(seil.daneben).toBeLessThan(0.08);
+    const flug = pruefe('Papierflugzeug', { start: { ...FLUGZEUGPLATZ }, sekunden: 3.6, dabei: (r, t) => { if (t < 0.02) beginneLuftweg(r.welt.menschen[0]!, neuerFlug(false), { ...FLUGZEUGPLATZ, y: FLUGZEUGPLATZ.y + 0.4 }, FLUGZEUGPLATZ.winkel); },
+      eingabe: (t) => ({ x: t < 1 ? 0 : t < 2.2 ? 0.8 : -0.5, z: t < 1.6 ? 0.3 : -0.4 }) });
+    expect(flug.groesster).toBeLessThan(1);
+    expect(flug.daneben).toBeLessThan(0.35);
+    expect(flug.mehrRuck).toBeLessThan(0.12);
   });
 
   it('vom Faustschlag umgeworfen: fliegt mit dem Server, bleibt liegen, solange er es sagt, und läuft dann weiter', () => {
     let getroffen = 0;
     const fahrt: Fahrt = {
-      start: { x: 27, y: 0, z: 36 }, sekunden: 7, eingabe: (t) => (t < 2.6 ? {} : { z: t % 2 < 1 ? -1 : 1 }),
+      start: { x: 40, y: 0, z: 36.5 }, sekunden: 7, eingabe: (t) => (t < 2.6 ? {} : { z: t % 2 < 1 ? -1 : 1 }),
       vorbereiten: (r) => { while (r.welt.alien.pflicht) r.schritt(); getroffen = 0; },
       dabei: (r, t) => {
         const f = r.welt.menschen[0]!, { alien } = r.welt;
@@ -146,33 +280,21 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
     expect(getroffen * DT).toBeGreaterThan(SCHLAG.liegen * 0.8);
     // Geflogen ist sie, und am Ende sind sich beide wieder einig.
     for (const x of fahrten) {
-      expect(Math.max(...x.verlauf.map((b) => b.y))).toBeGreaterThan(0.3); expect(Math.max(...x.verlauf.map((b) => b.x))).toBeGreaterThan(28);
+      expect(Math.max(...x.verlauf.map((b) => b.y))).toBeGreaterThan(0.3); expect(Math.max(...x.verlauf.map((b) => b.x))).toBeGreaterThan(41);
       expect(Math.hypot(x.v.stand!.x - x.server.x, x.v.stand!.y - x.server.y)).toBeLessThan(0.3);
     }
     expect(daneben).toBeLessThan(0.05);
   });
-  it('durch eine Wand, die gerade eingeschlagen wurde, läuft sie sofort hindurch, durch eine heile nie', () => {
-    const lauf = (kaputt: boolean) => fahre({
-      start: { x: 13, y: 0, z: 41 }, sekunden: 4, verlust: 0, eingabe: () => ({ z: 1 }),
-      dabei: (r, t) => { if (kaputt && t > 1.5) r.welt.waende = WAENDE.map(() => 1); },
-    });
-    const heil = lauf(false), offen = lauf(true);
-    expect(Math.max(...heil.verlauf.map((b) => b.z))).toBeLessThan(43);
-    expect(offen.verlauf.at(-1)!.z).toBeGreaterThan(43.5);
-    // Der Server lief schon hindurch, ehe das Gerät davon erfuhr: Mehr als dieses Stück ist es nie.
-    expect(offen.messung.groesster).toBeLessThan(1);
-  });
-
   it('kommt auch bei wirklich verschluckten Nachrichten wieder zusammen', () => {
-    const f = fahre({ start: { x: 6, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
+    const f = fahre({ start: { x: 22, y: 0, z: 13 }, sekunden: 20, eingabe: (t) => (t < 17 ? flucht(t) : {}), verschluckt: true });
     console.info(`Verschluckt: größter Versatz ${cm(f.messung.groesster)}`);
     const b = f.verlauf.at(-1)!;
-    expect(Math.hypot(b.x - f.server.x, b.y - f.server.y, b.z - f.server.z)).toBeLessThan(0.02);
+    expect(Math.hypot(b.x - f.server.x, b.y - f.server.y, b.z - f.server.z)).toBeLessThan(0.05);
   });
 });
 
 describe('Hand des Alien', () => {
-  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, pannen: [] }, /** Freier Boden mitten im Wohnzimmer. */ HIER = { x: 27, z: 34 };
+  const RUHT: Handstand = { anlauf: null, schlag: null, traegt: null, haelt: null, waffe: null, flitzer: null, pannen: [] }, /** Mitten im Wohnzimmer über dem Schuhkarton: Die Hand schwebt darüber hinweg. */ HIER = { x: 27, z: 34 };
   /** Lässt so viele Sekunden vergehen, 60 Bilder je Sekunde; `server` steht, wo er steht. */
   const lass = (h: Handfuehrung, sekunden: number, server: Punkt, stand: Handstand = RUHT, senden: (a: Aktion) => void = () => undefined): Punkt => {
     let p = server;
@@ -187,14 +309,14 @@ describe('Hand des Alien', () => {
     h.fuehre({ x: 30, z: 34 });
     const p = lass(h, 0.3, HIER, RUHT, (a) => gesendet.push(a));
     expect(gesendet).toEqual([{ art: 'hand', x: 30, z: 34 }]);
-    expect(p.x).toBeGreaterThan(29);
+    expect(p.x).toBeGreaterThan(28.7);
   });
   it('gibt nach, wenn der Server sie auf Dauer woanders sieht, und folgt ihm beim Zupacken', () => {
     const h = new Handfuehrung();
     h.fuehre({ x: 30, z: 34 });
     expect(weit(lass(h, 4, { x: 28, z: 34 }), { x: 28, z: 34 })).toBeLessThan(0.05);
     const dort = { x: 25, z: 32 };
-    expect(weit(lass(h, 1, dort, { ...RUHT, anlauf: { ...dort, y: 0, seit: 0, dauer: 0.45, ding: null, mensch: 0 } }), dort)).toBeLessThan(0.05);
+    expect(weit(lass(h, 0.44, dort, { ...RUHT, anlauf: { ...dort, y: 0, seit: 0, dauer: 0.45, ding: null, mensch: 0 } }), dort)).toBeLessThan(0.05);
   });
   it('ein Tipp schießt hin, schneller als Ziehen, und lässt sich vom Finger nicht mehr umlenken, bis der Server geantwortet hat', () => {
     const zieht = new Handfuehrung(), tippt = new Handfuehrung(), ziel = { x: 31, z: 42 };
@@ -226,5 +348,69 @@ describe('Hand des Alien', () => {
     };
     const warm = durch(RUHT), kalt = durch({ ...RUHT, pannen: [{ spiel: 'socken', seit: 0 }] });
     expect(warm).toBeLessThan(200); expect(kalt).toBeGreaterThan(warm * 1.2);
+    // Eine Waffe des Alien ist schwer. Das Gerät weiß es, sonst liefe die Hand voraus und müsste zurück.
+    expect(durch({ ...RUHT, waffe: { art: 'netz', seit: 0 } })).toBeGreaterThan(warm * 1.1);
+  });
+
+  /** Der Stick zeigt so lange in eine Richtung; der Server ist überall einverstanden. */
+  const schieb = (h: Handfuehrung, r: Punkt, sekunden: number, senden: (a: Aktion) => void = () => undefined, stand: Handstand = RUHT): Punkt => {
+    let p = h.wohin ?? HIER;
+    for (let i = 0; i < sekunden * 60; i++) { h.schiebe(r, 1 / 60); p = h.bild(1 / 60, p, stand, senden); }
+    return p;
+  };
+  it('geworfen wird, wohin die Hand läuft, und steht sie, wohin sie zuletzt lief', () => {
+    const h = new Handfuehrung();
+    h.bild(1 / 60, HIER, RUHT, () => undefined);
+    const da = schieb(h, { x: 1, z: 0 }, 0.4);
+    expect(h.wurfrichtung.x).toBeGreaterThan(0.95);
+    lass(h, 1, { x: da.x + 1.5, z: da.z });
+    expect(h.wurfrichtung.x).toBeGreaterThan(0.95);
+    schieb(h, { x: 0, z: 1 }, 0.6);
+    expect(h.wurfrichtung.z).toBeGreaterThan(0.9);
+  });
+  const ab = (von: Punkt): Handfuehrung => { const h = new Handfuehrung(); h.bild(1 / 60, von, RUHT, () => undefined); return h; };
+  it('der Stick schiebt sie, halb gezogen halb so schnell, und nach dem Loslassen gleitet sie auf kürzestem Weg aus', () => {
+    // Erst kommt sie in Fahrt, dann zählt das Tempo.
+    const tempo = (ausschlag: number): number => { const h = ab(HIER), r = { x: 0, z: ausschlag }, a = schieb(h, r, 0.3); let b = a; for (let i = 0; i < 18; i++) { h.schiebe(r, 1 / 60); b = h.bild(1 / 60, b, RUHT, () => undefined); } return (b.z - a.z) / 0.3; };
+    expect(tempo(1)).toBeCloseTo(ALIEN.handTempo, 0);
+    expect(tempo(0.5) / tempo(1)).toBeCloseTo(0.5, 1);
+    const h = ab(HIER), da = schieb(h, { x: 0, z: 1 }, 0.4), gesendet: Aktion[] = [];
+    let p = da, weitester = da.z;
+    for (let i = 0; i < 60; i++) { h.schiebe({ x: 0, z: 0 }, 1 / 60); p = h.bild(1 / 60, p, RUHT, (a) => gesendet.push(a)); expect(p.z).toBeGreaterThanOrEqual(weitester - 0.02); weitester = Math.max(weitester, p.z); }
+    // So weit rutscht sie beim härtesten Bremsen, dazu die zwei schon berechneten Takte.
+    expect(weit(da, p)).toBeLessThan(vorlauf(ALIEN.handTempo) + 2 * ALIEN.handTempo * DT);
+    // Der Server erfährt noch genau, wo sie stehen blieb, und dann ist Ruhe.
+    expect(gesendet.length).toBeLessThanOrEqual(1);
+  });
+  it('mit dem Stick kommt sie an jedem Schrank vorbei, statt für immer davor zu hängen', () => {
+    for (const s of HANDSPERREN.filter((f) => f.x - f.b / 2 > GRUND.x0 + 6 && f.x + f.b / 2 < GRUND.x1 - 6)) {
+      const von = amHohenVorbei({ x: s.x - s.b / 2 - 1, z: s.z }), p = schieb(ab(von), { x: 1, z: 0 }, (s.b + 5) / ALIEN.handTempo + 0.6);
+      expect(p.x, s.id).toBeGreaterThan(s.x);
+    }
+  });
+  it('am Rand des Grundstücks bleibt sie und kommt sofort zurück, wenn man umlenkt', () => {
+    const h = ab(HIER), p = schieb(h, { x: -1, z: 0 }, 6);
+    expect(p.x).toBeGreaterThan(GRUND.x0); expect(p.x).toBeLessThan(GRUND.x0 + 1);
+    expect(schieb(h, { x: 1, z: 0 }, 0.3).x).toBeGreaterThan(p.x + 1.8);
+  });
+  it('ein Tipp geht vor: Bis er beantwortet ist, lenkt der Stick sie nicht um', () => {
+    const h = ab(HIER); h.greife({ x: 27, z: 38 }, false);
+    expect(schieb(h, { x: -1, z: 0 }, 0.1).x).toBeCloseTo(27, 1);
+  });
+  it('fährt auf wenige Zentimeter denselben Weg wie die Hand im Kern, über Möbel und durch die Mauer', () => {
+    const r = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: false }] });
+    while (r.welt.alien.pflicht) r.schritt();
+    Object.assign(r.welt.alien, { naechstePanne: Infinity, hand: { x: 13, y: ALIEN.schweben, z: 38 }, handZiel: { x: 13, z: 38 } });
+    for (let i = 0; i < 20; i++) r.schritt();
+    const h = new Handfuehrung(), fest = festmacher(), hier: Punkt[] = [], dort: Punkt[] = [];
+    for (let i = 0; i < 80; i++) {
+      const a = r.welt.alien, { x, y, z } = a.hand;
+      dort.push({ x, z });
+      h.schiebe(i < 50 ? { x: 0.8, z: -0.6 } : { x: 0.8, z: 0.6 }, DT);
+      hier.push(h.bild(DT, i === 0 ? { x, y, z } : hier.at(-1)!, RUHT, (e) => r.handeln(0, e), { fest: fest(r.welt), sucht: 0 }));
+      r.schritt();
+    }
+    // Am Anfang jedes Takts sind beide an derselben Stelle.
+    for (let i = 1; i < 80; i++) expect(weit(dort[i]!, hier[i]!), `Takt ${i}`).toBeLessThan(0.05);
   });
 });

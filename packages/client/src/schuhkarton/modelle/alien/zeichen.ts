@@ -4,9 +4,10 @@
  *
  * Der Handschatten ist Spielinhalt: Ein Mensch im Haus sieht die Hand selbst oft
  * nicht, weil sie über dem Bildrand schwebt. Den Fleck vor seinen Füßen sieht
- * er. Beim Anlauf wird er kleiner und dunkler, bis er genau den Umkreis zeigt,
- * in dem sie zupackt. Der echte Schatten der Sonne taugt dafür nicht: Er
- * liegt schräg daneben und wird beim Näherkommen nicht dunkler.
+ * er. Beim Anlauf wird er kleiner und dunkler, bis er mitten im Fangkreis
+ * liegt; wie weit die Hand greift, sagt allein der (`szene.ts`). Der echte
+ * Schatten der Sonne taugt dafür nicht: Er liegt schräg daneben und wird beim
+ * Näherkommen nicht dunkler.
  *
  * Beide stecken in der Umriss-Geometrie und kosten keinen Zeichenaufruf.
  */

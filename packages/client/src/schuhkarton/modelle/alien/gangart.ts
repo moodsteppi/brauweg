@@ -7,12 +7,16 @@
  */
 import { Quaternion, Vector3, type Bone, type Object3D } from 'three';
 
+import { bodenhoehe } from '../../jagd/ebene';
 import { FARBE, farbe } from './farben';
 import { bezier, klemme, mische, Schlauch, setzeKnochen, stufe, type Netzbauer } from './netz';
 import { STAND } from './stand';
 
 /** Aufsetzen eines Fußes: Ort am Boden und wie schwer, 0 bis 1. */
 export type Aufsetzen = (ort: { x: number; y: number; z: number }, staerke: number) => void;
+
+/** Als Geist zieht es die Beine so weit hinter sich her, und so leise setzt es danach wieder auf. */
+const NACHGEZOGEN = 1.3, SACHT = 0.35;
 
 /** So hoch sitzt der Knöchel über der Sohle. */
 const KNOECHEL = 0.8;
@@ -46,6 +50,7 @@ export class Gangart {
   private readonly q = new Quaternion();
   private readonly q2 = new Quaternion();
   private gestellt = false;
+  private luft = false;
   private letzter = 0;
   /** Nachfedern der Hüfte: Auslenkung und Geschwindigkeit. */
   private feder = 0;
@@ -69,7 +74,7 @@ export class Gangart {
     });
   }
 
-  neu(): void { this.gestellt = false; }
+  neu(): void { this.gestellt = false; this.luft = false; }
   /** So weit ist die Hüfte gerade eingefedert (negativ) oder angehoben. */
   get federung(): number { return this.feder; }
   /** −1 bis 1: Gewicht auf dem Fuß der Seite −1 oder +1. */
@@ -83,17 +88,20 @@ export class Gangart {
     return (f.ort.x - x) * Math.sin(winkel) + (f.ort.z - z) * Math.cos(winkel);
   }
 
-  /** Ruheplatz eines Fußes neben der Körpermitte. */
+  /** Ruheplatz eines Fußes neben der Körpermitte, auf dem Boden, wie er dort im Bild liegt. */
   private platz(aus: Vector3, seite: number, x: number, z: number, winkel: number): Vector3 {
-    return aus.set(x - Math.cos(winkel) * seite * STAND.fuss, 0, z + Math.sin(winkel) * seite * STAND.fuss);
+    aus.set(x - Math.cos(winkel) * seite * STAND.fuss, 0, z + Math.sin(winkel) * seite * STAND.fuss);
+    aus.y = bodenhoehe(aus);
+    return aus;
   }
 
-  schritt(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number }): void {
+  schritt(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number; hoehe: number; boden: number }): void {
     if (!this.gestellt) {
       this.gestellt = true;
       this.feder = this.schwung = 0;
       for (const f of this.fuesse) { this.platz(f.ort, f.seite, k.x, k.z, k.winkel); f.winkel = k.winkel; f.t = -1; }
     }
+    if (k.hoehe > 0 || this.luft) { this.schwebe(dt, k); return; }
     const tempo = Math.hypot(k.vx, k.vz), schwingt = this.fuesse.find((f) => f.t >= 0);
     if (!schwingt) this.hebe(k, tempo);
     for (const f of this.fuesse) {
@@ -107,15 +115,34 @@ export class Gangart {
       f.ort.lerpVectors(f.von, this.nach, s);
       f.winkel = f.vonWinkel + kurz(k.winkel - f.vonWinkel) * s;
       // Langsam hoch, schnell hinunter: Er stampft.
-      f.ort.y = f.hoch * Math.sin(Math.PI * t ** 1.7);
+      f.ort.y += f.hoch * Math.sin(Math.PI * t ** 1.7);
       if (t < 1) continue;
       f.t = -1;
-      f.ort.y = 0;
+      f.ort.y = this.nach.y;
       this.letzter = f.seite;
       const staerke = klemme(0.35 + tempo * 0.045, 0.35, 1);
       this.schwung -= 1.6 + 2.4 * staerke;
-      this.beiAufsetzen?.({ x: f.ort.x, y: 0, z: f.ort.z }, staerke);
+      this.beiAufsetzen?.({ x: f.ort.x, y: f.ort.y, z: f.ort.z }, staerke);
     }
+    this.federe(dt);
+  }
+
+  /** Beide Füße hängen unter dem Körper ein Stück nach hinten, einer etwas weiter. Unten setzt es sacht wieder auf. */
+  private schwebe(dt: number, k: { x: number; z: number; winkel: number; vx: number; vz: number; hoehe: number; boden: number }): void {
+    this.luft = k.hoehe > 0;
+    const tempo = Math.hypot(k.vx, k.vz) || 1, zug = this.luft ? NACHGEZOGEN * Math.min(1, k.hoehe * 2) : 0;
+    for (const f of this.fuesse) {
+      this.platz(f.ort, f.seite, k.x, k.z, k.winkel);
+      f.ort.addScaledVector(this.v.set(-k.vx / tempo, 0, -k.vz / tempo), zug * (f.seite > 0 ? 1 : 0.6));
+      f.ort.y = k.boden + k.hoehe;
+      f.winkel = k.winkel;
+      f.t = -1;
+    }
+    if (!this.luft) { this.schwung -= 3; this.beiAufsetzen?.({ x: k.x, y: k.boden, z: k.z }, SACHT); }
+    this.federe(dt);
+  }
+
+  private federe(dt: number): void {
     // In Teilschritten, sonst schaukelt sie sich bei einem langen Bild auf.
     const n = Math.max(1, Math.ceil(dt / 0.012)), d = dt / n;
     for (let i = 0; i < n; i++) {
@@ -145,8 +172,8 @@ export class Gangart {
   lege(leib: Object3D, hueftX: number, hueftY: number, hueftZ: number): void {
     for (const f of this.fuesse) {
       const s = Math.sin(f.winkel), c = Math.cos(f.winkel);
-      // Abheben mit der Ferse, Aufsetzen mit der Ferse zuerst.
-      const kipp = f.t < 0 ? 0 : -0.55 * Math.sin(Math.PI * klemme(f.t * 2.2, 0, 1)) + 0.4 * Math.sin(Math.PI * klemme((f.t - 0.45) / 0.55, 0, 1));
+      // Abheben mit der Ferse, Aufsetzen mit der Ferse zuerst; schwebt es, hängen die Spitzen.
+      const kipp = this.luft ? -0.6 : f.t < 0 ? 0 : -0.55 * Math.sin(Math.PI * klemme(f.t * 2.2, 0, 1)) + 0.4 * Math.sin(Math.PI * klemme((f.t - 0.45) / 0.55, 0, 1));
       this.q.setFromAxisAngle(this.v.set(0, 1, 0), f.winkel + Math.PI).multiply(this.q2.setFromAxisAngle(this.v.set(1, 0, 0), kipp));
       setzeKnochen(f.knochen, f.ort, this.q);
       this.knoechel.set(0, KNOECHEL, 0.05).applyQuaternion(this.q).add(f.ort);

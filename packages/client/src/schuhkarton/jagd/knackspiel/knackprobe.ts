@@ -30,7 +30,7 @@ export class Knackprobe {
     this.zahl = Math.max(1, Math.floor(saat));
     const r = this.runde = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: false }] }), k = KAESTEN[KASTEN]!;
     Object.assign(this.kasten, { zustand: 'zu', riegel: RIEGEL, auf: 0, fortschritt: 0 });
-    versetze(this.mensch, { x: k.x, y: 0, z: k.z + KASTENMASS.t / 2 + 0.5 });
+    versetze(this.mensch, { x: k.x, y: k.y, z: k.z + KASTENMASS.t / 2 + 0.5 });
     r.handeln(SITZ, { art: 'tun' });
   }
   private get mensch() { return this.runde.welt.menschen[0]!; }

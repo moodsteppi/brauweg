@@ -11,8 +11,10 @@
  */
 import { Color, Group, Object3D, Skeleton, SkinnedMesh, Matrix4, Vector3 } from 'three';
 
+import { freieSicht } from '@brauweg/schuhkarton-kern/jagd/arena';
+
 import { Arm, type Handform, type Handziel } from './alien/arm';
-import { FARBE, farbe } from './alien/farben';
+import { FARBE, farbe, inFarben } from './alien/farben';
 import { Gangart, type Aufsetzen } from './alien/gangart';
 import { Koerperweg } from './alien/koerperweg';
 import { Kopf } from './alien/kopf';
@@ -85,8 +87,10 @@ export interface Alien {
   neu(): void;
   /** Bei jedem Schritt, sobald der Fuß aufstampft. */
   beiAufsetzen: Aufsetzen | null;
-  /** Wo es steht und wohin es schaut. */
-  readonly ort: { readonly x: number; readonly z: number; readonly winkel: number };
+  /** Wo es steht, wie hoch im Bild der Boden unter ihm liegt und wohin es schaut. */
+  readonly ort: { readonly x: number; readonly z: number; readonly boden: number; readonly winkel: number };
+  /** Wie sehr es gerade ein Geist ist, 0 bis 1: solange es selbst durch eine Wand schwebt oder sein Arm in einer steckt. */
+  readonly geist: number;
   aktualisieren(dt: number): void;
   entsorgen(): void;
 }
@@ -101,7 +105,10 @@ const WACH = { lidOben: 62, lidUnten: -62, fuehlerAussen: 0.12, fuehlerKringel: 
 /** So viele Bilder spielt es nach `neu` im Stillen ab, damit Kopf und Arme schon da sind, wo sie hingehören. */
 const EINSCHWINGEN = 24;
 
-export function baueAlien({ guete }: Bauart): Alien {
+/** `nr`: das wievielte Alien es ist; das zweite hat andere Farben. */
+export function baueAlien({ guete, nr = 0 }: Bauart & { nr?: number }): Alien { return inFarben(nr, () => baue(guete)); }
+
+function baue(guete: Guete): Alien {
   const fein = guete === 'hoch';
   const { groesse } = STAND;
   const gruppe = new Group();
@@ -151,7 +158,7 @@ export function baueAlien({ guete }: Bauart): Alien {
   koerper.receiveShadow = false;
   const umriss = new SkinnedMesh(umrissgeometrie, umrissstoff);
   umriss.name = 'alien-umriss';
-  // Die Bodenzeichen machen ihn durchscheinend: vor Gläsern und Glut malen, damit die nicht verschwinden.
+  // Die Bodenzeichen machen ihn durchscheinend: vor Tischglas und Glut malen, damit die nicht verschwinden.
   umriss.renderOrder = -1;
   for (const m of [koerper, umriss]) {
     m.bind(skelett, new Matrix4());
@@ -173,6 +180,8 @@ export function baueAlien({ guete }: Bauart): Alien {
   let atemPhase = 0;
   /** Wie weit es sich hinabbeugt (Bogenmaß), in die Knie geht und zur Seite wiegt (Meter). */
   let beuge = 0.1, hocke = 0, wiege = 0;
+  /** 0 bis 1: Zwischen Schulter und Hand steht eine Mauer, der Arm langt darüber. */
+  let armDrin = 0;
   let nur = false;
   let frisch = true;
 
@@ -271,24 +280,27 @@ export function baueAlien({ guete }: Bauart): Alien {
     const wucht = klemme(handAngaben.wucht ?? 0, -1, 1) * (handAn ? 1 : 0), lauf = klemme(tempo / 12, 0, 1);
     let beugeSoll = 0.08 + 0.16 * lauf, hockeSoll = 0;
     if (handAn && !pflicht) {
-      const nah = stufe(11, 5, Math.hypot(handort.x - weg.x, handort.z - weg.z)) * (1 - 0.7 * lauf), tief = stufe(4.5, 0.8, handort.y);
+      const nah = stufe(11, 5, Math.hypot(handort.x - weg.x, handort.z - weg.z)) * (1 - 0.7 * lauf), tief = stufe(4.5, 0.8, handort.y - weg.boden);
       beugeSoll += nah * (0.26 + 0.3 * tief + 0.12 * klemme(handAngaben.anlauf ?? 0, 0, 1));
       hockeSoll = nah * (0.15 + 0.4 * tief);
     }
     if (werkelt) { beugeSoll = 0.2 + 0.05 * Math.sin(zeit * 2.1); hockeSoll = 0.15 + (pflicht!.spiel === 'socken' ? 0.5 + 0.3 * Math.sin(arbeitszeit * 4.8) : 0); }
     if (wucht < 0) { beugeSoll = mische(beugeSoll, -0.16, -wucht); hockeSoll *= 1 + wucht; }
     if (wucht > 0) { beugeSoll = mische(beugeSoll, 0.85, wucht); hockeSoll = mische(hockeSoll, 1.1, wucht); }
-    const straff = wucht === 0 ? 4.5 : wucht > 0 ? 26 : 10;
+    // Als Geist streckt es sich und legt sich nach vorn.
+    if (weg.geist > 0) { beugeSoll = 0.34; hockeSoll = 0; }
+    const straff = weg.geist > 0 ? 12 : wucht === 0 ? 4.5 : wucht > 0 ? 26 : 10;
     beuge = zieh(beuge, beugeSoll, straff, dt);
     hocke = zieh(hocke, hockeSoll, straff, dt);
     wiege = zieh(wiege, gangart.gewicht * 0.42 + (werkelt ? wiegt(pflicht!.spiel, arbeitszeit) : 0), 9, dt);
 
-    leib.matrix.makeRotationY(weg.winkel + Math.PI).setPosition(weg.x, 0, weg.z);
+    leib.matrix.makeRotationY(weg.winkel + Math.PI).setPosition(weg.x, weg.boden + weg.hoehe, weg.z);
     zurueck.copy(leib.matrix).invert();
     const hueft = STAND.huefte.y - hocke + gangart.federung;
     stelleRumpf(hueft, hub, atem);
     stelleKopf(dt, hub);
     gangart.lege(leib, wiege, hueft + 0.35, 0);
+    armDrin = zieh(armDrin, handAn && !freieSicht(weg, handort) ? 1 : 0, 12, dt);
 
     for (const seite of [1, -1] as const) {
       schulter.copy(wirbel[1]!).lerp(wirbel[2]!, (STAND.schulter.hoch - 0.5) * 2);
@@ -346,6 +358,7 @@ export function baueAlien({ guete }: Bauart): Alien {
     gruppe,
     beiAufsetzen: null,
     get ort() { return weg; },
+    get geist() { return Math.max(weg.geist, armDrin); },
     blick(ziel) {
       if (!gueltig(ziel)) return;
       kopf.blickSprung(blickziel.distanceTo(v.set(ziel.x, ziel.y, ziel.z)));

@@ -1,9 +1,9 @@
 /**
  * Die kurzen Spiele der Menschen zum Selbstspielen: Dahinter läuft eine echte Runde, ein Mensch sitzt vor einem Kästchen mit vielen
  * Riegeln, und jeder Zug geht durch `leseAktion` wie über die Leitung. Ohne Schalter wählt man unten ein Spiel. Schalter in der Adresse:
- *   spiel=schloss|hebel|wischen|latten|draht|tresor|merken|wippe   immer wieder dieses
+ *   spiel=schloss|wischen|latten|draht|tresor|merken|wippe|trennen|knoten|welle|kippkasten|echo|halbieren|schatten|kaefer|giessen   immer wieder dieses
  *   spiel=alle                     der Reihe nach, wie der Server sie auslost
- *   saat=<Zahl>   verzug=<ms je Richtung>   en=1
+ *   saat=<Zahl>   verzug=<ms je Richtung>   en=1   horcht=1 (der Knopf zum Abbrechen drängt)
  * Oben links stehen Zeit und Fehler je Spiel. Auf `window.probe` liegen die Runde, jeder gesendete Zug und die Zeiten; `gezeigt` zählt
  * die Fehler auf der Karte, `gewertet` die des Servers.
  */
@@ -18,6 +18,7 @@ import '../../../styles.css';
 import '../../schuhkarton.css';
 import { setzeSprachwahl } from '../../../i18n';
 import { Zeitabgleich } from '../../abgleich';
+import { verbindeGeraete } from '../eingabe/geraete';
 import type { Knackstelle } from '../knackspiel/knackbuch';
 import { Knackprobe } from '../knackspiel/knackprobe';
 import { Knackspiel } from '../knackspiel/Knackspiel';
@@ -25,7 +26,7 @@ import { Knackspiel } from '../knackspiel/Knackspiel';
 const wahl = new URLSearchParams(location.search), verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
-const ARTEN: readonly KnackArt[] = [...KNACKSPIELE, 'hebel'], NAMEN: Record<KnackArt, string> = { schloss: 'Schloss', hebel: 'Hebel', wischen: 'Wischen', latten: 'Latten', draht: 'Draht', tresor: 'Tresor', merken: 'Merken', wippe: 'Wippe' };
+const NAMEN: Record<KnackArt, string> = { schloss: 'Schloss', wischen: 'Wischen', latten: 'Latten', draht: 'Draht', tresor: 'Tresor', merken: 'Merken', wippe: 'Wippe', trennen: 'Trennen', knoten: 'Knoten', welle: 'Welle', kippkasten: 'Kippkasten', echo: 'Echo', halbieren: 'Halbieren', schatten: 'Schatten', kaefer: 'Käfer', giessen: 'Gießen', kurbeln: 'Kurbeln', schnitt: 'Glasschneider', haken: 'Haken', gloeckchen: 'Glöckchen' };
 
 let server: Knackprobe | null = null, stelle: Knackstelle | null = null, nr = 0, faellig = 0;
 const probe = { get runde() { return server?.runde; }, get zeiten() { return server?.zeiten ?? []; }, get gewertet() { return server?.gewertet ?? 0; }, getan: [] as { zug: KnackZug; um: number }[], gezeigt: 0, starte };
@@ -59,11 +60,13 @@ function Probe(): ReactNode {
     <div className="sk">
       <div className="sk-spiel" style={{ background: '#b9c9b0' }}>
         {probe.zeiten.length > 0 && <ul className="liste">{probe.zeiten.slice(-5).map((z, i) => <li key={i}>{NAMEN[z.spiel]}: {z.sekunden.toFixed(1)} s, Fehler: {z.fehler}</li>)}</ul>}
-        {s ? <Knackspiel stelle={s} zeit={zeit} schicke={schicke} onWeg={() => { console.info('weg'); }} /> : <div className="wahl">{ARTEN.map((a) => <button key={a} type="button" onClick={() => starte(a)}>{NAMEN[a]}</button>)}</div>}
+        {s ? <Knackspiel stelle={s} zeit={zeit} schicke={schicke} onWeg={() => { console.info('weg'); }} onAbbrechen={() => { console.info('abgebrochen'); }} horcht={wahl.has('horcht')} /> : <div className="wahl">{KNACKSPIELE.map((a) => <button key={a} type="button" onClick={() => starte(a)}>{NAMEN[a]}</button>)}</div>}
       </div>
     </div>
   );
 }
 const erstes = wahl.get('spiel');
-if (erstes === 'alle' || ARTEN.includes(erstes as KnackArt)) starte(erstes as KnackArt | 'alle');
+// Gegossen wird nur auf der Fensterbank, nie an einem Kästchen: Hier geht es trotzdem, damit man es üben kann.
+if (erstes === 'alle' || erstes === 'giessen' || KNACKSPIELE.includes(erstes as KnackArt)) starte(erstes as KnackArt | 'alle');
+verbindeGeraete();
 createRoot(document.getElementById('root')!).render(<Probe />);

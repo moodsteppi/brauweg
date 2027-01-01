@@ -8,7 +8,7 @@ import { performance } from 'node:perf_hooks';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { SpielArt } from '../src/jagd/typen.js';
 import { DT } from '../src/jagd/werte.js';
-import { runde } from './jagd-hilfe.js';
+import { repariere, runde } from './jagd-hilfe.js';
 import { SPIELE, spieler, stufe } from './jagd-spiele-hilfe.js';
 
 const anzahl = Number(process.argv[2] ?? 200);
@@ -28,8 +28,9 @@ for (const [teil, name, tempoFuer] of [['gespielt', 'gespielt, Tempo 0,7 bis 1,3
     let n = 0, blindSeit = 0, wegSeit = 0, blindSumme = 0, vorher = stufe(r), spiel: SpielArt = r.welt.alien.pflicht!.spiel;
     while (!r.vorbei) {
       r.schritt();
-      const p = r.welt.alien.pflicht, [panne] = r.welt.alien.pannen;
-      if (!p && panne) r.handeln(r.welt.alien.sitz, { art: 'reparieren', spiel: panne.spiel });
+      const p = r.welt.alien.pflicht, [panne] = r.welt.pannen;
+      // Es ist immer schon dort: Gemessen wird das Spiel, nicht der Weg.
+      if (!p && panne) repariere(r, panne.spiel);
       if (p && spiele) spiele();
       const jetzt = stufe(r);
       if (jetzt !== vorher) {

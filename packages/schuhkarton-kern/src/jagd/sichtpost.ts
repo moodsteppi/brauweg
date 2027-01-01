@@ -19,7 +19,8 @@
  * Verborgenes bleibt verborgen: Gerechnet wird nur mit dem, was das Gerät in seiner gefilterten Sicht (sicht.ts) schon hat.
  */
 import type { Sicht } from './typen.js';
-import { DT, RUNDE } from './werte.js';
+import { uhrstand } from './uhr.js';
+import { DT } from './werte.js';
 
 /**
  * Eine Änderung als JSON: Zahl, Text, Wahrheitswert und null ersetzen. `[x]` ersetzt durch x (Liste oder Objekt). `{…}` ändert
@@ -74,10 +75,10 @@ function wende(alt: unknown, u: Aenderung): unknown {
 const ablaufend = (pause: number): number => Math.max(0, r3(pause - DT));
 
 function laufeWeiter(alt: Sicht): Sicht {
-  const zeit = r3(alt.zeit + DT), rest = Math.max(0, r3(alt.uhr.dauer - zeit)), phase = rest <= RUNDE.endspurt ? 'endspurt' : 'spiel';
+  const zeit = r3(alt.zeit + DT);
   const { eigen } = alt.alien;
   return {
-    ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, rest, phase }, ereignisse: [],
+    ...alt, takt: alt.takt + 1, zeit, uhr: { ...alt.uhr, ...uhrstand(alt.uhr, zeit) }, ereignisse: [],
     alien: eigen ? { ...alt.alien, eigen: { griffPause: ablaufend(eigen.griffPause), schlagPause: ablaufend(eigen.schlagPause), horchPause: ablaufend(eigen.horchPause) } } : alt.alien,
   };
 }
@@ -85,8 +86,11 @@ function laufeWeiter(alt: Sicht): Sicht {
 function leiteAb(s: Sicht): Sicht {
   const { figur, mensch } = s.ich;
   if (!figur) return s;
+  const { flitzer: fl } = s;
   return {
     ...s,
+    // Er macht seinem Fahrer alles nach.
+    flitzer: fl && figur.fahrt && fl.fahrer === mensch ? { ...fl, x: r3(figur.x), y: r3(figur.y), z: r3(figur.z), winkel: r3(figur.winkel), tempo: r3(figur.tempo) } : fl,
     menschen: s.menschen.map((m) => (m.id !== mensch ? m : {
       ...m, x: r3(figur.x), y: r3(figur.y), z: r3(figur.z), winkel: r3(figur.winkel), tempo: r3(figur.tempo), vy: r3(figur.vy),
       amBoden: figur.amBoden, zustand: figur.zustand, gang: figur.gang?.nr ?? null,

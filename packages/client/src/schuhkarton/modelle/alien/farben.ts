@@ -5,26 +5,22 @@
  */
 import { Color } from 'three';
 
-export const FARBE = {
-  papier: '#efe6d2',
-  tinte: '#2d2a32',
-  blaugrau: '#5f97a8',
-  blattgruen: '#a9cf8f',
-  terrakotta: '#c2604f',
-  senf: '#dba63c',
-  pflaume: '#7a3358',
-  creme: '#fbf7ec',
-  pflaumeHell: '#a65c80',
-  pflaumeTief: '#5d2545',
-  tupfen: '#bb7d99',
-  wange: '#d0707a',
-  rachen: '#3b1830',
-} as const;
+import { ZWEITES } from './palette';
+
+export { ALIENFARBEN, FARBE } from './palette';
 
 const merker = new Map<string, Color>();
+let tausch: Readonly<Record<string, string>> | null = null;
+
+/** Was `tu` baut, bekommt die Farben des soundsovielten Aliens. Farben stehen im Netz und nicht im Werkstoff, also zählt nur, was beim Bauen gilt. */
+export function inFarben<T>(nr: number, tu: () => T): T {
+  tausch = nr === 0 ? null : ZWEITES;
+  try { return tu(); } finally { tausch = null; }
+}
 
 /** Farbe einmal umrechnen und danach teilen — die Teile lesen nur. */
-export function farbe(hex: string): Color {
+export function farbe(vorlage: string): Color {
+  const hex = tausch?.[vorlage] ?? vorlage;
   let c = merker.get(hex);
   if (!c) {
     c = new Color(hex);

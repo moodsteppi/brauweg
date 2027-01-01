@@ -1,407 +1,298 @@
 /**
- * Die Übung, gerechnet ohne Bildschirm: eine kleine Bühne, eine Aufgabe nach der anderen, höchstens 90 Sekunden.
+ * Die Übung: eine echte Runde im echten Haus, nur ohne Server, ohne Uhr und ohne Gegner, der gewinnen will. Übungsplatz ist das Wohnzimmer mit dem
+ * Schuhkarton: ein Kästchen, ein Werkzeug, ein Ausgang, alles mit einem einzigen Schloss. Eine Aufgabe folgt auf die andere, jede mit einem Satz.
  *
- * Der Mensch läuft mit menschSchritt() und knackt mit den Spielen aus schuhkarton-kern/jagd/knack, also genau wie in der Runde: Wer hier ein Schloss
- * aufbekommt, bekommt es dort auch auf. Nur was drum herum geschieht (das Kästchen, die Klappe, die Hand, die wegmuss), spielt nach
- * einem festen Ablauf, damit niemand warten oder verlieren kann.
+ * Gerechnet wird mit der Runde aus dem Kern: Was hier klappt, klappt auch im Spiel. Den anderen (die Hand oder den Menschen) führt ein festes Drehbuch. Es darf
+ * die Welt dafür zurechtrücken (Pausen kürzen, jemanden hinsetzen), aber nie an den Regeln drehen. Hängen bleiben kann man nirgends: Was misslingt, beginnt von vorn.
  */
-import { DINGMASS, GLASMASS, KASTENMASS, PLATTE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
-import { anteil, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from '@brauweg/schuhkarton-kern/jagd/knack/index';
-import type { Flaeche, KnackArt, Knackaufgabe, KnackZug, Lauffigur } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { ALIEN, DINGWERTE, DURCHGANG, KNACKEN, MENSCH, SCHLAG } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ABLAGEN, AUSGAENGE, DINGE, DOMINO, DOMINOKNALL, KAESTEN, KARTON, STREICHE, WERKZEUG_FUER, bisKarton, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { wellenweite } from '@brauweg/schuhkarton-kern/jagd/horchen';
+import { neuerWeg } from '@brauweg/schuhkarton-kern/jagd/karton';
+import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { zappellaengen } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import type { Aktion, AusgangArt, Ausgangfarbe, Mensch, MenschId, Pannenart, Punkt, Rolle, Sicht, SkinId, Welt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { ALIEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { imGarten, wirfUm } from '@brauweg/schuhkarton-kern/jagd/welt';
 
-import type { Knackstelle } from '../knackspiel/knackbuch';
-import type { Tat } from './tun';
+import type { Ton } from './hinweis';
 
-/** Länger übt niemand. Danach ist Schluss, auch mitten in einer Aufgabe. */
-export const UEBUNGSZEIT = 90;
-/** So lange stehen die kurzen Zurufe zwischendurch (Sekunden). */
-const ZURUFDAUER = 2;
-
-export const MENSCH_AUFGABEN = ['laufen', 'verstecken', 'kasten', 'geheimweg', 'stillhalten', 'klappe'] as const;
-export const ALIEN_AUFGABEN = ['horchen', 'greifen', 'glas', 'heben', 'abstellen', 'schlagen', 'benommen', 'panne'] as const;
+export const MENSCH_AUFGABEN = ['hinaus', 'zappeln', 'verstecken', 'stillhalten', 'streich', 'kasten', 'werkzeug', 'ausgang'] as const;
+export const ALIEN_AUFGABEN = ['horchen', 'greifen', 'karton', 'schlagen', 'benommen', 'werfen', 'panne'] as const;
 export type Aufgabe = (typeof MENSCH_AUFGABEN)[number] | (typeof ALIEN_AUFGABEN)[number];
-export type Ausgang = 'geschafft' | 'zeitUm' | null;
+/** Sätze, die eine Aufgabe zwischendurch verdrängen. */
+export type Uebungssatz = Aufgabe | 'ziehen' | 'handKommt' | 'gehoert' | 'weglaufen';
 
-const klemme = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
-const naeher = (von: number, nach: number, um: number): number => (Math.abs(nach - von) <= um ? nach : von + Math.sign(nach - von) * um);
+/** Wohin der Wegpunkt zeigt, wenn ihn das Spiel nicht schon von selbst dorthin führt. */
+export interface Uebungsziel { art: 'versteck' | 'streich' | 'mensch'; ort: Punkt }
+export interface Uebungsstand { n: number; von: number; aufgabe: Aufgabe; satz: Uebungssatz; ton: Ton; ziel: Uebungsziel | null; fertig: boolean }
 
-// ---------------------------------------------------------------- Mensch
+const AUSGANG = AUSGAENGE.find((d) => d.art === 'gitter')!, WERKZEUG = WERKZEUG_FUER[AUSGANG.art as AusgangArt], FARBE: Ausgangfarbe = 0;
+const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
+/** Von mehreren das nächste am Ausgang: So bleibt der Übungsplatz ein Zimmer, auch wenn im Haus etwas umzieht. */
+const amAusgang = <T extends Punkt>(orte: readonly T[]): T => orte.reduce((a, b) => (weit(b, AUSGANG.a) < weit(a, AUSGANG.a) ? b : a));
+const KASTEN = amAusgang(KAESTEN.filter((k) => k.y === 0)), ABLAGE = amAusgang(ABLAGEN.filter((a) => a.y === 0));
+const STREICH = STREICHE[DOMINO]!, SCHUH = DINGE.find((d) => d.art === 'schuh')!;
+/** Hier wartet die Hand, hier beginnt, wer eine spätere Aufgabe probt, und von hier horcht sie: weit genug weg, dass man die Welle kommen sieht. */
+const RUHE: Punkt = { x: 31, z: 26 }, FREI: Punkt = { x: 17.8, z: 35.4 }, HORCHPLATZ: Punkt = { x: 32, z: 44 };
+/** So weit neben dem Schuhkarton hält die Hand den, den sie hat. */
+const NEBEN_KARTON = 2.6;
+/**
+ * Wohin sie ihn hebt: gerade weg vom Schuhkarton, nach der Seite, auf der sie ihn gepackt hat. Quer darüber ließe sie ihn hineinfallen, wie im Spiel, und die
+ * Aufgabe danach schickte ihn in den Schuh, während er drinnen säße.
+ */
+function nebenKarton({ x, z }: Punkt, um = NEBEN_KARTON): Punkt {
+  const west = KARTON.x0 - x, ost = x - KARTON.x1, nord = KARTON.z0 - z, sued = z - KARTON.z1, am = Math.max(west, ost, nord, sued);
+  if (am >= um) return { x, z };
+  return am === west ? { x: KARTON.x0 - um, z } : am === nord ? { x, z: KARTON.z0 - um } : am === sued ? { x, z: KARTON.z1 + um } : { x: KARTON.x1 + um, z };
+}
+/**
+ * Hier beginnt die Hand des Alien, und hier dreht der Mensch seine Runden, im Dunkeln, bis es ihn hört. Dort muss rundherum freier Boden sein: Bis 30.12.2026 lief
+ * er halb im Sofa und neben einem Loch, und fiel er hinein, bekam ihn die Hand nie zu fassen.
+ */
+const HANDSTART: Punkt = { x: 11, z: 33 }, RUNDEN: Punkt = { x: 25, z: 24.5 }, LIEGT: Punkt = { x: 17.8, z: 41 };
+/** Unter eines davon kriecht er, unter das erste, das noch steht. */
+const UNTERSCHLUPF = [DINGE.find((d) => d.art === 'hocker')!, ...DINGE.filter((d) => d.art === 'tablett' || d.art === 'klorolle' || d.art === 'busch')];
+/** Beim ersten Mal in der Hand sind so viele Takte mindestens so lang (s): genug, um den Ring zu verstehen, bevor einer schnell kommt. */
+const RUHIG = { takte: 3, lang: 0.75 } as const;
+/** Wie lang die Takte werden, hängt allein am Zeitpunkt des Zupackens: Sie packt also ein paar Tausendstel früher zu, wenn die ersten dann ruhig sind. */
+function ruhigerGriff(griff: { id: MenschId; seit: number }): number {
+  for (let i = 0; i < 1000; i++) {
+    const seit = griff.seit - i / 1000, naechster = zappellaengen({ ...griff, seit });
+    if (Array.from({ length: RUHIG.takte }, naechster).every((lang) => lang >= RUHIG.lang)) return seit;
+  }
+  return griff.seit;
+}
+/** Was das Alien am Ende repariert. */
+const PANNE: Pannenart = 'teller';
 
-/** Die Bühne von der Seite: x nach rechts, z in die Tiefe, in Metern. Links das Haus, rechts der Garten. */
-export const STERN = { x: 5.4, z: 2 } as const;
-export const TISCHPLATZ = { x: 8.3, z: 2, b: DINGMASS.tisch.b * 0.75, t: 1.8, h: DINGMASS.tisch.h } as const;
-export const KASTENPLATZ = { x: 11.6, z: 1.6 } as const;
-/** Auf dieser Linie steht die Wand zum nächsten Zimmer mit dem Mauseloch. */
-export const MAUSWAND = 13.5;
-/** Auf dieser Linie steht die Hauswand; hindurch geht es nur unten. */
-export const HAUSWAND = 17;
-const FEST: readonly Flaeche[] = [
-  { id: 'uebung-boden', x: 10, z: 2, b: 44, t: 8, y: 0, dicke: 0.2 },
-  { id: 'uebung-tisch', x: TISCHPLATZ.x, z: TISCHPLATZ.z, b: TISCHPLATZ.b, t: TISCHPLATZ.t, y: TISCHPLATZ.h, dicke: PLATTE },
-  { id: 'uebung-kasten', x: KASTENPLATZ.x, z: KASTENPLATZ.z, b: KASTENMASS.b, t: KASTENMASS.t, y: KASTENMASS.h, dicke: KASTENMASS.h },
-];
-/** So nah bleibt die Figur an der Wand stehen. */
-const WANDABSTAND = 0.55;
-/** Welche Spiele an den Schlössern hängen: vier von acht, die sich am wenigsten von allein erklären. */
-export const RIEGEL: Record<'kasten' | 'klappe', readonly KnackArt[]> = { kasten: ['schloss', 'tresor'], klappe: ['draht', 'wippe'] };
-/** So lange muss man unter dem Tisch bleiben. */
-const VERSTECKDAUER = 1.4;
-/** Die Schallwelle: Sie beginnt so weit links von der Figur und ist langsamer als in der Runde, damit man sie kommen sieht (Meter, Meter je Sekunde, Sekunden). */
-const WELLE = { ab: 9, vorbei: 2.5, tempo: 5.5, pause: 0.6, stillSeit: 0.15 } as const;
+/** Sekunden: so lange liegt man im Versteck, so lange sucht die Hand einen höchstens, so weit zielt sie voraus, so lange steht ein Zuruf, so lange nach dem Aufruf horcht es, so selten muss man auf eine Pause warten. */
+const VERSTECKT = 1.2, JAGT_HOECHSTENS = 20, VORHALT = 0.25, ZURUF = 2, VOR_DEM_HORCHEN = 1.8, PAUSE = 1.5;
 
-export interface Eingabe { x: number; z: number; springen: boolean }
-export interface Schloesser { auf: number; fortschritt: number }
-
-export class MenschUebung {
-  readonly aufgaben = MENSCH_AUFGABEN;
-  n = 0;
-  zeit = 0;
-  ausgang: Ausgang = null;
-  figur: Lauffigur = neueLauffigur({ x: 3.4, y: 0, z: 2.4 }, Math.PI / 2);
-  /** Unterwegs durch die Klappe; `teil` läuft von 0 bis 1. */
-  gang: { von: number; nach: number; teil: number; dauer: number } | null = null;
-  readonly schloesser: Record<'kasten' | 'klappe', Schloesser> = { kasten: { auf: 0, fortschritt: 0 }, klappe: { auf: 0, fortschritt: 0 } };
-  versteckt = 0;
-  /** 0: Die Hand hängt über dem Haus, 1: Sie ist weg. */
-  handWeg = 1;
-  /** Ein kurzer Zuruf, der die Aufgabe für einen Augenblick verdrängt; es steht immer nur ein Satz da. */
-  zuruf: { text: 'istWeg' | 'schluessel' | 'gehoert'; rest: number } | null = null;
-  /** Wo die Schallwelle gerade ist; null: Es läuft keine. */
-  welle: number | null = null;
-  private bisWelle: number = WELLE.pause;
-  private stillSeit = 0;
-  private hielt = false;
-  /** `gezaehlt`: So viel davon steckt schon im Schloss. */
-  private knackt: { woran: 'kasten' | 'klappe'; aufgabe: Knackaufgabe; gesperrtBis: number; gezaehlt: number } | null = null;
-  private nr = 0;
-
-  constructor(private readonly zufall: () => number = Math.random) {}
-
-  get aufgabe(): (typeof MENSCH_AUFGABEN)[number] { return this.aufgaben[Math.min(this.n, this.aufgaben.length - 1)]!; }
-  get unterDemTisch(): boolean { return Math.abs(this.figur.x - TISCHPLATZ.x) < TISCHPLATZ.b / 2 && this.figur.y < TISCHPLATZ.h / 2; }
-  get knacktGerade(): boolean { return this.knackt !== null; }
-  /** Für die Karte zum Knacken, in derselben Form wie im Spiel. Bei jedem Aufruf ein neues Objekt, wie eine neue Sicht. */
-  get stelle(): Knackstelle | null {
-    const k = this.knackt;
-    return k && { knack: { ziel: { art: k.woran === 'kasten' ? 'kasten' : 'ausgang', nr: 0 }, aufgabe: { ...k.aufgabe }, nr: this.nr, gesperrtBis: k.gesperrtBis }, riegel: RIEGEL[k.woran].length, ...this.schloesser[k.woran] };
-  }
-
-  private vor(): 'kasten' | 'klappe' | null {
-    const f = this.figur, { aufgabe } = this;
-    if (!f.amBoden || f.y > KASTENMASS.h) return null;
-    if (aufgabe === 'kasten' && Math.hypot(Math.max(0, Math.abs(f.x - KASTENPLATZ.x) - KASTENMASS.b / 2), Math.max(0, Math.abs(f.z - KASTENPLATZ.z) - KASTENMASS.t / 2)) < 0.9) return 'kasten';
-    return aufgabe === 'klappe' && Math.abs(f.x - (HAUSWAND - WANDABSTAND)) <= DURCHGANG.reichweite ? 'klappe' : null;
-  }
-  tat(): Tat {
-    if (this.gang) return { art: 'unterwegs', stand: null, laeuft: false };
-    const vor = this.vor();
-    if (!vor) return { art: 'nichts', stand: null, laeuft: false };
-    const { auf, fortschritt } = this.schloesser[vor];
-    return { art: 'knacken', stand: (auf + fortschritt) / RIEGEL[vor].length, laeuft: this.knackt !== null };
-  }
-  tun(): void {
-    const vor = this.gang || this.knackt ? null : this.vor();
-    if (vor) this.stelleAufgabe(vor);
-  }
-  private stelleAufgabe(woran: 'kasten' | 'klappe'): void {
-    this.knackt = { woran, aufgabe: neueKnackaufgabe(RIEGEL[woran][this.schloesser[woran].auf]!, this.zufall, this.zeit), gesperrtBis: this.knackt?.gesperrtBis ?? 0, gezaehlt: 0 };
-  }
-  /** Ein Zug auf der Karte; gibt seine Nummer zurück. Gewertet wird sofort, hier liegt ja keine Leitung dazwischen. */
-  knacke(zug: KnackZug): number {
-    this.nr++;
-    const k = this.knackt;
-    if (k && this.zeit >= k.gesperrtBis) this.werte(knackZug(k.aufgabe, zug, zug.um));
-    return this.nr;
-  }
-  private werte(urteil: Knackurteil): void {
-    const k = this.knackt!, s = this.schloesser[k.woran], soll = anteil(k.aufgabe);
-    if (urteil === 'falsch') k.gesperrtBis = this.zeit + KNACKEN.sperre;
-    // Wie in der Runde: Ein Sturz nimmt nichts weg, was schon im Schloss steckt.
-    s.fortschritt += Math.max(0, soll - k.gezaehlt);
-    k.gezaehlt = Math.max(k.gezaehlt, soll);
-    if (s.fortschritt < 1 - 1e-9) return;
-    s.auf++;
-    s.fortschritt = 0;
-    if (s.auf < RIEGEL[k.woran].length) { this.stelleAufgabe(k.woran); return; }
-    this.knackt = null;
-    if (k.woran === 'klappe') this.gang = { von: this.figur.x, nach: HAUSWAND + WANDABSTAND, teil: 0, dauer: DURCHGANG.dauer.klappe };
-  }
-
-  private weiter(): void {
-    this.n++;
-    if (this.n >= this.aufgaben.length) this.ausgang = 'geschafft';
-    else if (this.aufgabe === 'kasten') this.zuruf = { text: 'istWeg', rest: ZURUFDAUER };
-    else if (this.aufgabe === 'geheimweg') this.zuruf = { text: 'schluessel', rest: ZURUFDAUER * 0.6 };
-  }
-
-  schritt(dt: number, e: Eingabe): void {
-    if (this.ausgang) return;
-    this.zeit += dt;
-    if (this.zuruf && (this.zuruf.rest -= dt) <= 0) this.zuruf = null;
-    this.handWeg = naeher(this.handWeg, ['verstecken', 'geheimweg', 'stillhalten'].includes(this.aufgabe) ? 0 : 1, dt * 1.5);
-    if (this.gang) this.hindurch(dt); else this.laufe(dt, e);
-    if (this.knackt) this.werte(knackSchritt(this.knackt.aufgabe, this.zeit));
-    if (this.aufgabe === 'stillhalten') this.horche(dt, e);
-    if (this.aufgabe === 'verstecken') this.versteckt = this.unterDemTisch ? this.versteckt + dt : 0;
-    if (this.geschafft()) this.weiter();
-    // Geschafft zählt vor der Uhr: Wer in der letzten Sekunde draußen ist, hat es geschafft.
-    if (!this.ausgang && this.zeit >= UEBUNGSZEIT) this.ausgang = 'zeitUm';
-  }
-
-  /** Es horcht. Wer sich rührt, wenn die Welle ankommt, ist gehört, und sie kommt noch einmal. */
-  private horche(dt: number, e: Eingabe): void {
-    const { x } = this.figur;
-    this.stillSeit = Math.hypot(e.x, e.z) >= MENSCH.eingabeTot || !this.figur.amBoden ? 0 : this.stillSeit + dt;
-    if (this.welle === null) { if ((this.bisWelle -= dt) <= 0) this.welle = x - WELLE.ab; return; }
-    const vorher = this.welle;
-    this.welle += dt * WELLE.tempo;
-    if (vorher <= x && this.welle > x) {
-      this.hielt = this.stillSeit >= WELLE.stillSeit;
-      if (!this.hielt) this.zuruf = { text: 'gehoert', rest: ZURUFDAUER * 0.7 };
-    }
-    // Wer ihr hinterherrennt, holt sie nicht ein.
-    if (this.welle > x + WELLE.vorbei) { this.welle = null; this.bisWelle = this.hielt ? Infinity : ZURUFDAUER; }
-  }
-
-  private laufe(dt: number, e: Eingabe): void {
-    const f = this.figur = menschSchritt(this.figur, e, dt, FEST).figur;
-    // Die Wände der Bühne, und vorn und hinten ist auch Schluss: In der Übung soll niemand aus dem Bild laufen.
-    f.x = klemme(f.x, 3, HAUSWAND - WANDABSTAND);
-    f.z = klemme(f.z, 0.8, 3.2);
-    // Wie in der Runde: Wer losläuft, hört auf, und was geschafft ist, bleibt.
-    if (this.knackt && (Math.hypot(e.x, e.z) >= MENSCH.eingabeTot || this.vor() !== this.knackt.woran)) this.knackt = null;
-  }
-  private hindurch(dt: number): void {
-    const g = this.gang!;
-    g.teil = Math.min(1, g.teil + dt / g.dauer);
-    this.figur = neueLauffigur({ x: g.von + (g.nach - g.von) * g.teil, y: 0, z: this.figur.z }, Math.PI / 2);
-    if (g.teil >= 1) this.gang = null;
-  }
-  private geschafft(): boolean {
-    const f = this.figur;
-    switch (this.aufgabe) {
-      case 'laufen': return Math.abs(f.x - STERN.x) < 0.5;
-      case 'verstecken': return this.versteckt >= VERSTECKDAUER;
-      case 'kasten': return this.schloesser.kasten.auf >= RIEGEL.kasten.length;
-      case 'geheimweg': return f.x > MAUSWAND + WANDABSTAND;
-      case 'stillhalten': return this.hielt && this.welle === null;
-      case 'klappe': return !this.gang && f.x > HAUSWAND;
-    }
-  }
+interface Schritt {
+  beginn?: () => void;
+  /** Vor jedem Takt. */
+  fuehre?: () => void;
+  geschafft: () => boolean;
+  /** Es geht nicht weiter, etwa weil er wieder frei ist: die Aufgabe davor noch einmal. */
+  zurueck?: () => boolean;
+  satz?: () => Uebungssatz;
+  ziel?: Uebungsziel | (() => Uebungsziel | null);
+  ton?: Ton;
 }
 
-// ---------------------------------------------------------------- Alien
+export class Uebungsrunde {
+  readonly runde: Runde;
+  readonly sitz: number;
+  private readonly aufgaben: readonly Aufgabe[];
+  private readonly schritte: readonly Schritt[];
+  private n = 0;
+  private fertig = false;
+  /** Zeit, seit der die Aufgabe läuft. */
+  private seit = 0;
+  private zuruf: { satz: Uebungssatz; bis: number } | null = null;
+  private gemeldet: Uebungsstand | null = null;
+  /** Bis wohin die Ereignisse schon beim Bild sind, und bis wohin das Drehbuch sie gelesen hat. */
+  private gezeigt: number;
+  private gelesen: number;
+  private folge = 0;
 
-/** Die Bühne des Alien ist flach: x nach rechts, y nach oben, in Metern. */
-export interface Punkt { x: number; y: number }
-export const ALIENBREITE = 7.8;
-export const TISCHGLAS = { x: 1.7, hoehe: GLASMASS.hoehe } as const;
-/** Darunter versteckt sich jemand. Abstellen darf man ihn nur rechts: Links steht das Glas, und dazwischen landet, wer herausfliegt. */
-export const ALIENTISCH = { x: 6.1, b: 1.9, h: 1.05, von: 5.2, bis: 6.7 } as const;
-/** Absicht: weiter als im Spiel. Auf der flachen Bühne zielt ein Finger auf eine einzige Figur, und die Übung darf großzügiger sein. */
-const GREIFWEITE = 0.8;
-/** So schnell ist die Hand beim Finger (Meter je Sekunde). */
-const HANDTEMPO = 26;
-/** So lange fliegt, wen der Schlag trifft, und so lange rennt jemand unter den Tisch oder aus dem Bild. */
-const FLUG = 0.7, RENNEN = 1.5;
-/** In der Übung wartet niemand die ganze Pause der Faust ab. */
-export const UEBUNGSPAUSE = 1.2;
-/** Zwischen Glas und Tisch: Hier läuft der Erste, und hier bleibt liegen, wer herausfliegt. */
-const MITTE = { von: 3, bis: 4.4 } as const, LANDEPLATZ = 3.9;
-
-/** kommt: rennt unter den Tisch · versteckt: darunter · flieht: rennt aus dem Bild · fliegt: vom Schlag · liegt: benommen */
-export type Figurlage = 'weg' | 'laeuft' | 'kommt' | 'versteckt' | 'flieht' | 'fliegt' | 'liegt' | 'gehoben' | 'faellt' | 'glas';
-export interface Figur extends Punkt {
-  id: 0 | 1 | 2; lage: Figurlage; sinn: 1 | -1;
-  /** Wo diese Lage begann, und wie weit sie ist, 0 bis 1. */
-  ab: number; teil: number;
-}
-/** So schnell läuft die Schallwelle über die Bühne, so weit, und so lange steht danach das Echo da. */
-const SCHALL = { tempo: 9, weit: 9, echo: 1.6 } as const;
-export type Tischlage = 'steht' | 'gehoben' | 'kaputt';
-
-const greifbar = (f: Figur): boolean => f.lage === 'laeuft' || f.lage === 'fliegt' || f.lage === 'liegt';
-
-export class AlienUebung {
-  readonly aufgaben = ALIEN_AUFGABEN;
-  n = 0;
-  zeit = 0;
-  ausgang: Ausgang = null;
-  hand: Punkt = { x: 5, y: 3.2 };
-  /** Halbmesser der Schallwelle; null: Es läuft keine. Sie beginnt bei `schallAb`. */
-  schall: number | null = null;
-  schallAb = 0;
-  /** Wen sie verraten hat, und wie lange das noch dasteht. */
-  echo: { id: 0 | 1 | 2; x: number; rest: number } | null = null;
-  /** Der Erste läuft umher, der Zweite steckt schon unter dem Tisch, der Dritte kommt, sobald der Tisch wieder steht. */
-  readonly figuren: readonly [Figur, Figur, Figur] = [
-    { id: 0, x: 3.4, y: 0, lage: 'laeuft', sinn: 1, ab: 3.4, teil: 0 },
-    { id: 2, x: ALIENTISCH.x, y: 0, lage: 'versteckt', sinn: 1, ab: ALIENTISCH.x, teil: 0 },
-    { id: 1, x: ALIENBREITE + 1, y: 0, lage: 'weg', sinn: -1, ab: ALIENBREITE + 1, teil: 0 },
-  ];
-  tisch: Punkt & { lage: Tischlage } = { x: ALIENTISCH.x, y: 0, lage: 'steht' };
-  /** Wie weit die Hand ausgeholt hat, 0 bis 1. */
-  anlauf = 0;
-  schlaegt = 0;
-  /** Rest der Pause nach dem Schlag (Sekunden). */
-  pause = 0;
-  /** So lange wackelt der Boden noch. */
-  bebt = 0;
-  private wohin: Punkt = { ...this.hand };
-  /** Getippt: Dort greift sie zu, sobald sie da ist. */
-  private auftrag: Punkt | null = null;
-  private ziel: Figur | 'tisch' | null = null;
-
-  get aufgabe(): (typeof ALIEN_AUFGABEN)[number] { return this.aufgaben[Math.min(this.n, this.aufgaben.length - 1)]!; }
-  /** Den Ersten hat es noch nicht gehört, also sieht es ihn auch nicht. */
-  get verborgen(): boolean { return this.aufgabe === 'horchen'; }
-  get dunkel(): boolean { return this.aufgabe === 'panne' && !this.ausgang; }
-  get getragen(): Figur | null { return this.figuren.find((f) => f.lage === 'gehoben') ?? null; }
-  /** Holt aus oder liegt nach dem Schlag noch am Boden. */
-  get faust(): boolean { return this.schlaegt > 0 || this.pause > UEBUNGSPAUSE - SCHLAG.geste; }
-  get ueberDemTisch(): boolean { return this.amTisch(this.hand); }
-  get voll(): boolean { return this.tisch.lage === 'gehoben' || this.getragen !== null; }
-
-  // ------------------------------------------------ Was der Finger sagt
-  fuehre(p: Punkt): void { if (!this.auftrag && !this.ziel && !this.schlaegt) this.wohin = this.klemme(p); }
-  /** Dorthin greifen oder, mit voller Hand, dort abstellen. */
-  greife(p: Punkt): void {
-    if (this.ausgang || this.ziel || this.schlaegt) return;
-    this.wohin = this.auftrag = this.klemme(p);
-  }
-  /** Der große Knopf: der Nächste, der sich greifen lässt, sonst das Ding, das gerade dran ist. Mit voller Hand: hier abstellen. */
-  greifeNaechsten(): void {
-    const { x } = this.hand, nah = this.figuren.filter((f) => greifbar(f) && !this.verborgen).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
-    this.greife(this.voll ? this.hand : nah ?? (this.aufgabe === 'heben' ? { x: this.tisch.x, y: ALIENTISCH.h } : this.hand));
-  }
-  schlage(): void {
-    if (this.ausgang || this.voll || this.ziel || this.schlaegt || this.pause > 0) return;
-    this.auftrag = null;
-    this.wohin = { ...this.hand };
-    this.schlaegt = 1e-9;
-  }
-  horche(): void {
-    if (this.ausgang || this.schall !== null) return;
-    Object.assign(this, { schall: 0, schallAb: this.hand.x });
-  }
-  repariere(): void { if (this.dunkel) this.weiter(); }
-  /** Unter dem Finger, den die Hand jetzt greifen könnte. */
-  aufMensch(p: Punkt): boolean { return !this.voll && this.greifbarBei(p) !== null; }
-
-  private klemme(p: Punkt): Punkt { return { x: klemme(p.x, 0.3, ALIENBREITE - 0.3), y: klemme(p.y, 0.2, 5) }; }
-  private greifbarBei(p: Punkt): Figur | null { return this.verborgen ? null : this.figuren.find((f) => greifbar(f) && Math.abs(p.x - f.x) < GREIFWEITE && p.y < 1.9) ?? null; }
-  private amTisch(p: Punkt): boolean { return Math.abs(p.x - this.tisch.x) < ALIENTISCH.b / 2 + 0.3 && p.y < 2.6; }
-  private weiter(): void {
-    this.n++;
-    if (this.n >= this.aufgaben.length) this.ausgang = 'geschafft';
-  }
-  private setze(f: Figur, lage: Figurlage): void { Object.assign(f, { lage, ab: f.x, teil: 0 }); }
-
-  schritt(dt: number): void {
-    if (this.ausgang) return;
-    this.zeit += dt;
-    this.bebt = Math.max(0, this.bebt - dt);
-    this.pause = Math.max(0, this.pause - dt);
-    if (this.echo && (this.echo.rest -= dt) <= 0) this.echo = null;
-    this.schalle(dt);
-    this.fuehreHand(dt);
-    for (const f of this.figuren) this.bewege(f, dt);
-    if (!this.ausgang && this.zeit >= UEBUNGSZEIT) this.ausgang = 'zeitUm';
+  /** `ab`: Für Proben beginnt es gleich mit dieser Aufgabe, gezählt ab 0. */
+  constructor(readonly rolle: Rolle, skin?: SkinId, ab = 0) {
+    this.runde = new Runde({ startwert: 7, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: false, ...(skin === undefined ? {} : { skin }) }] });
+    // Der Flitzer steht jede Runde woanders: Hier läge er nur im Weg.
+    this.runde.welt.flitzer = null;
+    // Post käme mitten in eine Aufgabe und lockte die Hand weg.
+    this.runde.welt.post.wann = [];
+    // Durchs Startloch zu laufen muss niemand üben: Hier ist es wie nach einem Fang, mit EASY und HARD.
+    neuerWeg({ welt: this.runde.welt, zufall: () => 0.5 });
+    this.sitz = rolle === 'alien' ? 0 : 1;
+    this.stelleAuf();
+    this.gezeigt = this.gelesen = this.runde.letztesEreignis;
+    this.aufgaben = rolle === 'alien' ? ALIEN_AUFGABEN : MENSCH_AUFGABEN;
+    const drehbuch = rolle === 'alien' ? this.fuerAlien() : this.fuerMensch();
+    this.schritte = this.aufgaben.map((a) => drehbuch[a as keyof typeof drehbuch]);
+    if (ab > 0) this.setze(FREI);
+    this.beginne(ab);
   }
 
-  private schalle(dt: number): void {
-    if (this.schall === null) return;
-    const vorher = this.schall, weit = (this.schall += dt * SCHALL.tempo), da = this.figuren.find((f) => f.lage === 'laeuft'), d = da ? Math.abs(da.x - this.schallAb) : 0;
-    if (da && vorher <= d && weit > d) {
-      this.echo = { id: da.id, x: da.x, rest: SCHALL.echo };
-      if (this.aufgabe === 'horchen') this.weiter();
-    }
-    if (weit > SCHALL.weit) this.schall = null;
-  }
-  private fuehreHand(dt: number): void {
-    const { hand, ziel } = this;
-    if (this.schlaegt) { this.schlaegt = Math.min(1, this.schlaegt + dt / SCHLAG.anlauf); if (this.schlaegt >= 1) this.schlagEin(); return; }
-    if (this.faust) return;
-    if (ziel) {
-      // Beim Ausholen bleibt sie an ihm dran, sonst liefe er dem Finger davon.
-      if (ziel !== 'tisch') hand.x = naeher(hand.x, ziel.x, dt * HANDTEMPO);
-      this.anlauf = Math.min(1, this.anlauf + dt / (ziel === 'tisch' ? DINGWERTE.anlauf : ALIEN.anlauf));
-      if (this.anlauf >= 1) this.packeZu(ziel);
-      return;
-    }
-    const haelt = this.tisch.lage === 'gehoben', { y } = this.wohin, x = haelt ? klemme(this.wohin.x, ALIENTISCH.von, ALIENTISCH.bis) : this.wohin.x;
-    Object.assign(hand, { x: naeher(hand.x, x, dt * HANDTEMPO), y: naeher(hand.y, y, dt * HANDTEMPO) });
-    if (haelt) Object.assign(this.tisch, { x: hand.x, y: Math.max(0.5, hand.y - ALIENTISCH.h) });
-    if (this.auftrag && hand.x === x && hand.y === y) this.dort(this.auftrag);
-  }
-  private dort(p: Punkt): void {
-    this.auftrag = null;
-    const { getragen, tisch } = this;
-    if (tisch.lage === 'gehoben') {
-      Object.assign(tisch, { y: 0, lage: 'steht' });
-      this.bebt = 0.35;
-      // Kaum steht er, rennt der Nächste darunter.
-      this.setze(this.figuren[2], 'kommt');
-      this.weiter();
-    } else if (getragen) this.setze(getragen, 'faellt');
-    else this.ziel = this.greifbarBei(p) ?? (this.aufgabe === 'heben' && this.amTisch(p) ? 'tisch' : null);
-  }
-  private packeZu(ziel: Figur | 'tisch'): void {
-    this.ziel = null;
-    this.anlauf = 0;
-    if (ziel === 'tisch') {
-      this.tisch.lage = 'gehoben';
-      this.setze(this.figuren[1], 'flieht');
-      this.wohin = { x: this.hand.x, y: 2.6 };
-      this.weiter();
-      return;
-    }
-    this.setze(ziel, 'gehoben');
-    this.wohin = { x: this.hand.x, y: 2.6 };
-    if (this.aufgabe === 'greifen' || this.aufgabe === 'benommen') this.weiter();
-  }
-  private schlagEin(): void {
-    const { tisch, figuren: [, , gast] } = this;
-    this.schlaegt = 0;
-    this.pause = UEBUNGSPAUSE;
-    this.bebt = 0.5;
-    const trifft = this.aufgabe === 'schlagen' && gast.lage === 'versteckt' && this.ueberDemTisch;
-    // Sie saust bis auf den Boden, ein ganzer Tisch hält sie auf.
-    this.hand.y = !trifft && tisch.lage === 'steht' && this.ueberDemTisch ? ALIENTISCH.h + 0.1 : 0.15;
-    if (!trifft) return;
-    tisch.lage = 'kaputt';
-    this.setze(gast, 'fliegt');
-    this.weiter();
+  private get welt(): Welt { return this.runde.welt; }
+  private get mensch(): Mensch { return this.welt.menschen[0]!; }
+  private get laeuftSeit(): number { return this.welt.zeit - this.seit; }
+
+  /** Immer dasselbe Objekt, solange sich nichts ändert. */
+  get stand(): Uebungsstand {
+    const schritt = this.schritte[this.n]!, aufgabe = this.aufgaben[this.n]!, { zuruf } = this;
+    const neu: Uebungsstand = { n: this.n, von: this.aufgaben.length, aufgabe, satz: zuruf?.satz ?? schritt.satz?.() ?? aufgabe, ton: zuruf ? 'warnung' : schritt.ton ?? 'ruhig', ziel: (typeof schritt.ziel === 'function' ? schritt.ziel() : schritt.ziel) ?? null, fertig: this.fertig };
+    const alt = this.gemeldet;
+    if (alt && (Object.keys(neu) as (keyof Uebungsstand)[]).every((k) => alt[k] === neu[k])) return alt;
+    return (this.gemeldet = neu);
   }
 
-  private bewege(f: Figur, dt: number): void {
-    const { hand, tisch } = this, voran = (dauer: number): number => (f.teil = Math.min(1, f.teil + dt / dauer));
-    switch (f.lage) {
-      case 'laeuft':
-        // Unter der ausholenden Hand bleibt er vor Schreck fast stehen.
-        f.x += f.sinn * dt * (this.ziel === f ? 0.2 : 0.8);
-        if (f.x > MITTE.bis) f.sinn = -1; else if (f.x < MITTE.von) f.sinn = 1;
-        return;
-      case 'kommt': f.x = f.ab + (tisch.x - f.ab) * voran(RENNEN); if (f.teil >= 1) this.setze(f, 'versteckt'); return;
-      case 'flieht': voran(RENNEN); f.x = f.ab + Math.max(0, f.teil - 0.2) ** 2 / 0.64 * (ALIENBREITE + 1 - f.ab); if (f.teil >= 1) this.setze(f, 'weg'); return;
-      case 'fliegt': f.x = f.ab + (LANDEPLATZ - f.ab) * voran(FLUG); f.y = 5.2 * f.teil * (1 - f.teil); if (f.teil >= 1) this.setze(f, 'liegt'); return;
-      case 'gehoben':
-        Object.assign(f, { x: hand.x, y: Math.max(0, hand.y - 1) });
-        // Über dem Glas lässt die Hand von allein los, wie in der Runde.
-        if (Math.abs(f.x - TISCHGLAS.x) < 0.45) { this.auftrag = null; this.setze(f, 'faellt'); }
-        return;
-      case 'faellt': {
-        const imGlas = Math.abs(f.ab - TISCHGLAS.x) < 1;
-        if (imGlas) f.x = naeher(f.x, TISCHGLAS.x, dt * 6);
-        f.y = Math.max(0, f.y - dt * 9);
-        if (f.y > 0) return;
-        this.setze(f, imGlas ? 'glas' : 'laeuft');
-        if (this.aufgabe !== 'glas') return;
-        // Daneben: Er läuft wieder los, und es geht mit dem Greifen weiter.
-        if (imGlas) this.weiter(); else { f.x = klemme(f.x, MITTE.von, MITTE.bis); this.n--; }
-      }
-    }
+  /** Was dieses Gerät jetzt vom Server bekäme. Über Text wie auf der Leitung, sonst hielte das Bild Verweise auf die lebende Welt. */
+  sicht(): Sicht {
+    const s = this.runde.sichtFuer(this.sitz, this.gezeigt);
+    this.gezeigt = this.runde.letztesEreignis;
+    return JSON.parse(JSON.stringify(s)) as Sicht;
+  }
+  tu(a: Aktion): void { this.runde.handeln(this.sitz, a); }
+
+  schritt(): void {
+    if (this.fertig) return;
+    const { welt } = this;
+    // Hier behält das Alien niemanden.
+    this.mensch.faenge = 0;
+    if (this.zuruf && welt.zeit >= this.zuruf.bis) this.zuruf = null;
+    this.schritte[this.n]!.fuehre?.();
+    this.runde.schritt();
+    const jetzt = this.schritte[this.n]!;
+    if (jetzt.geschafft()) this.beginne(this.n + 1);
+    else if (jetzt.zurueck?.()) this.beginne(this.n - 1);
+  }
+
+  private beginne(n: number): void {
+    if (n >= this.schritte.length) { this.fertig = true; return; }
+    this.n = n;
+    this.seit = this.welt.zeit;
+    this.schritte[n]!.beginn?.();
+  }
+
+  // ------------------------------------------------------------ Handgriffe
+
+  /** Alles, was von selbst geschähe, ist aus: das Alien ist da, nichts geht kaputt, die Uhr läuft nicht ab, und nur ein Ausgang geht. */
+  private stelleAuf(): void {
+    const { runde, welt } = this, a = welt.alien;
+    // Den Vorsprung überspringen. Danach plant der Kern eine Panne; dicht vor dem Schluss der Runde lässt er sie für immer weg.
+    a.pflicht!.seit = -1000;
+    while (a.pflicht) runde.schritt();
+    a.horchPause = 0;
+    welt.zeit += 100;
+    Object.assign(welt.uhr, { dauer: welt.zeit + 10, verlaengerung: 0 });
+    runde.schritt();
+    welt.uhr.dauer = welt.zeit + 1e5;
+    for (const d of AUSGAENGE) Object.assign(welt.durchgaenge[d.nr]!, d === AUSGANG ? { zustand: 'verriegelt', farbe: FARBE, riegel: 1, entdeckt: true } : { zustand: 'zu', farbe: null, entdeckt: true });
+    for (const k of welt.kaesten) Object.assign(k, { zustand: k.nr === KASTEN.nr ? 'zu' : 'leer', riegel: 1 });
+    welt.schluessel.noetig = 1;
+    welt.werkzeuge = [{ art: WERKZEUG, farbe: FARBE, x: ABLAGE.x, y: ABLAGE.y, z: ABLAGE.z, gesehen: true, da: false }];
+    this.hand(this.rolle === 'alien' ? HANDSTART : RUHE, true);
+  }
+
+  /** Dorthin soll die Hand; `sofort`: Sie ist schon dort. */
+  private hand({ x, z }: Punkt, sofort = false): void {
+    const a = this.welt.alien;
+    a.handZiel = { x, z };
+    if (sofort) a.hand = { x, y: ALIEN.schweben, z };
+  }
+  /** Hat das Alien seit dem letzten Mal ein Echo gehört? */
+  private echo(): boolean {
+    const neu = this.runde.sichtFuer(0, this.gelesen).ereignisse;
+    this.gelesen = this.runde.letztesEreignis;
+    return neu.some((e) => e.art === 'echo');
+  }
+  /** Nach zwölf Sekunden ließe die Hand von allein los. Hier hält sie, bis jemand etwas tut. */
+  private haeltFest(): void {
+    const { alien: { traegt }, zeit } = this.welt;
+    if (traegt && zeit - traegt.seit > 8) traegt.seit = zeit;
+  }
+  private setze({ x, z }: Punkt): void { Object.assign(this.mensch, neueLauffigur({ x, y: 0, z }), { tutAn: null, knack: null }); }
+  /** Er läuft kleine Kreise und kommt dorthin zurück, wenn ihn etwas weggetragen hat. */
+  private laufeRunden(): void {
+    const m = this.mensch, w = this.welt.zeit * 2.4, dx = RUNDEN.x + 1.4 * Math.cos(w) - m.x, dz = RUNDEN.z + 1.4 * Math.sin(w) - m.z, l = Math.hypot(dx, dz) || 1;
+    this.runde.handeln(1, { art: 'laufen', x: dx / l, z: dz / l, springen: false, folge: ++this.folge });
+    // Steckt er irgendwo fest, wo ihn gerade niemand sieht, ist er eben wieder dort.
+    if (this.laeuftSeit > 5 && weit(m, RUNDEN) > 4 && weit(m, this.welt.alien.hand) > ALIEN.licht && !this.welt.alien.traegt && m.liegt <= 0) this.setze(RUNDEN);
+  }
+  private kuerzePausen(): void {
+    const a = this.welt.alien;
+    a.schlagPause = Math.min(a.schlagPause, PAUSE);
+    a.horchPause = Math.min(a.horchPause, 2 * PAUSE);
+  }
+
+  // ------------------------------------------------------------ Die Drehbücher
+
+  private fuerMensch(): Record<(typeof MENSCH_AUFGABEN)[number], Schritt> {
+    const { welt, runde } = this, a = welt.alien, m = this.mensch;
+    let gehalten: Punkt | null = null, welle: 'wartet' | 'laeuft' = 'wartet', ab = 0, gehoert = false;
+    const amKoeder: Uebungsziel = { art: 'streich', ort: STREICH }, angestossen = (): boolean => welt.streiche.some((s) => s.nr === DOMINO && s.stufe !== 'setztAn');
+    /** Dort hat es gekracht: Bis die Übung vorbei ist, sucht es nur noch dort, hin und her. */
+    const suchtDort = (): void => this.hand({ x: DOMINOKNALL.x + 1.2 * Math.sin(welt.zeit), z: DOMINOKNALL.z + 1.5 + Math.sin(welt.zeit * 0.7) });
+    return {
+      // Wie im Spiel hängen dort EASY und HARD; welchen Weg man nimmt, ist gleich.
+      hinaus: { satz: () => (m.gang?.zug ? 'ziehen' : 'hinaus'), fuehre: () => this.hand(RUHE), geschafft: () => !imKarton(m) && !m.gang && m.amBoden && m.y < 1 },
+      zappeln: {
+        ton: 'gross',
+        beginn: () => { gehalten = null; },
+        fuehre: () => {
+          if (a.traegt) { if (!gehalten) { gehalten = nebenKarton(a.hand); a.traegt.seit = ruhigerGriff(a.traegt); } this.hand(gehalten); return; }
+          if (gehalten) return;
+          // Dorthin, wo er gleich ist: Wer wegläuft, liefe sonst immer gerade noch aus dem Kreis. Und nie über den Schuhkarton, dort fiele er gleich wieder hinein; an seiner Wand reicht der Kreis auch von etwas weiter außen.
+          const hin = nebenKarton({ x: m.x + m.vx * VORHALT, z: m.z + m.vz * VORHALT }, ALIEN.griffWeite * 0.7);
+          this.hand(hin);
+          if (weit(a.hand, hin) < ALIEN.griffWeite / 2 && bisKarton(a.hand) > 0 && welt.zeit > m.unangreifbarBis && !a.anlauf) runde.handeln(0, { art: 'greifen', ...hin });
+        },
+        // Wer sich so gut versteckt, hat hier nichts mehr zu lernen. Jeden anderen packt sie, vorher geht es nicht weiter.
+        geschafft: () => (gehalten ? !a.traegt && m.amBoden && !imKarton(m) : this.laeuftSeit > JAGT_HOECHSTENS && (m.verdeckt || untenDrin(m.y))),
+        // Saß er am Ende doch wieder drin, klettert er noch einmal hinaus.
+        zurueck: () => !a.traegt && m.amBoden && imKarton(m),
+        satz: () => (a.traegt ? 'zappeln' : 'handKommt'),
+      },
+      verstecken: {
+        ton: 'gross', ziel: { art: 'versteck', ort: SCHUH },
+        fuehre: () => { if (!m.verdeckt) this.hand(m); },
+        geschafft: () => m.verdeckt && !untenDrin(m.y) && m.deckungSeit !== null && welt.zeit - m.deckungSeit >= VERSTECKT,
+      },
+      stillhalten: {
+        ton: 'wichtig',
+        beginn: () => { welle = 'wartet'; ab = welt.zeit + VOR_DEM_HORCHEN; },
+        fuehre: () => {
+          this.hand(HORCHPLATZ);
+          if (welle === 'laeuft') { gehoert ||= this.echo(); return; }
+          if (welt.zeit < ab || weit(a.hand, HORCHPLATZ) > 1) return;
+          a.horchPause = 0;
+          this.echo();
+          gehoert = false;
+          if (runde.handeln(0, { art: 'horchen' })) welle = 'laeuft';
+        },
+        geschafft: () => {
+          if (welle !== 'laeuft' || (a.horcht && wellenweite(a.horcht, welt.zeit) < weit(m, a.horcht) + 12)) return false;
+          gehoert ||= this.echo();
+          if (!gehoert) return true;
+          this.zuruf = { satz: 'gehoert', bis: welt.zeit + ZURUF };
+          welle = 'wartet';
+          ab = welt.zeit + ZURUF + VOR_DEM_HORCHEN;
+          return false;
+        },
+      },
+      streich: { ziel: () => (angestossen() ? null : amKoeder), fuehre: () => this.hand(RUHE), satz: () => (angestossen() ? 'weglaufen' : 'streich'), geschafft: () => welt.streiche.some((s) => s.nr === DOMINO && s.stufe === 'vorbei') },
+      kasten: { fuehre: suchtDort, geschafft: () => welt.schluessel.da >= welt.schluessel.noetig },
+      werkzeug: { fuehre: suchtDort, geschafft: () => welt.werkzeuge[0]!.da },
+      ausgang: { fuehre: suchtDort, geschafft: () => m.ort !== 'haus' || imGarten(m) },
+    };
+  }
+
+  private fuerAlien(): Record<(typeof ALIEN_AUFGABEN)[number], Schritt> {
+    const { welt } = this, a = welt.alien, m = this.mensch, laeuft = (): void => { this.kuerzePausen(); if (m.liegt <= 0) this.laufeRunden(); };
+    const entwischt = (): boolean => !a.traegt && m.zustand !== 'zappelt' && !imKarton(m);
+    return {
+      horchen: { ton: 'wichtig', beginn: () => { this.setze(RUNDEN); }, fuehre: laeuft, geschafft: () => this.echo() || a.traegt !== null },
+      greifen: { ziel: { art: 'mensch', ort: RUNDEN }, fuehre: laeuft, geschafft: () => a.traegt !== null || imKarton(m) },
+      karton: { fuehre: () => this.haeltFest(), geschafft: () => !a.traegt && imKarton(m), zurueck: entwischt },
+      schlagen: {
+        ton: 'wichtig', ziel: { art: 'versteck', ort: UNTERSCHLUPF[0]! },
+        beginn: () => { this.setze(UNTERSCHLUPF.find((d) => welt.dinge[d.nr]!.lage === 'steht') ?? LIEGT); },
+        fuehre: () => this.kuerzePausen(),
+        geschafft: () => m.liegt > 0 || a.traegt !== null,
+      },
+      benommen: {
+        ton: 'gross',
+        beginn: () => { if (imKarton(m)) this.setze(LIEGT); if (m.liegt <= 0 && !a.traegt) wirfUm(m, { x: m.x - 1, z: m.z }, 0.3); },
+        // Fiel er ihr gleich wieder in den Schuhkarton, liegt er eben noch einmal hier.
+        fuehre: () => { if (a.traegt) return; if (imKarton(m)) this.setze(LIEGT); m.liegt = Math.max(m.liegt, 1); },
+        geschafft: () => a.traegt !== null,
+      },
+      werfen: { ton: 'wichtig', fuehre: () => this.haeltFest(), geschafft: () => !a.traegt && m.zustand === 'geworfen', zurueck: () => !a.traegt && m.zustand !== 'zappelt' },
+      panne: { ton: 'wichtig', beginn: () => { welt.pannen = [{ spiel: PANNE, seit: welt.zeit }]; }, geschafft: () => welt.pannen.length === 0 && !a.pflicht },
+    };
   }
 }

@@ -7,11 +7,11 @@ import { alleSchluessel } from '../src/jagd/tun.js';
 import type { Menschenzahl, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, zahlenFuer } from '../src/jagd/werte.js';
-import { HAUS, gemeldet, handUeber, knackeBis, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { HAUS, gemeldet, handUeber, knackeBis, ruesteAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 const davor = (nr: number): Punkt3 => {
   const k = KAESTEN[nr]!, tief = KASTENMASS.t / 2 + 0.5;
-  return [{ x: k.x, y: 0, z: k.z + tief }, { x: k.x, y: 0, z: k.z - tief }].find((o) => istFrei(o.x, 0, o.z, HAUS))!;
+  return [{ x: k.x, y: k.y, z: k.z + tief }, { x: k.x, y: k.y, z: k.z - tief }].find((o) => istFrei(o.x, o.y, o.z, HAUS))!;
 };
 /** Knackt dieses Kästchen mit allen Genannten bis zum Ende. */
 function oeffne(r: Runde, nr: number, wer: readonly number[]): void {
@@ -20,7 +20,7 @@ function oeffne(r: Runde, nr: number, wer: readonly number[]): void {
 }
 
 test('ausgelost: So viele Kästchen, wie die Leute brauchen, sind zu, und jedes kommt gleich oft dran', () => {
-  for (const menschen of [1, 2, 3] as const) {
+  for (const menschen of [1, 2, 3, 4, 5] as const) {
     const zahlen = zahlenFuer(menschen), zu = new Map<number, number>(), n = 300;
     assert.ok(zahlen.schluessel < zahlen.kaesten && zahlen.kaesten <= KAESTEN.length, 'Mindestens eines darf man auslassen.');
     for (let s = 1; s <= n; s++) {
@@ -38,6 +38,8 @@ test('ausgelost: So viele Kästchen, wie die Leute brauchen, sind zu, und jedes 
 test('die Schlüssel zählen für alle, und erst mit dem letzten lässt sich ein Ausgang knacken', () => {
   const r = runde(2), { kaesten, schluessel, durchgaenge } = r.welt, klappe = DURCHGAENGE.find((d) => d.art === 'klappe')!;
   durchgaenge[klappe.nr]!.zustand = 'verriegelt';
+  ruesteAus(r);
+  schluessel.da = 0;
   const amAusgang = (): boolean => { versetze(r.welt.menschen[0]!, klappe.a); return r.handeln(1, { art: 'tun' }); };
   const zu = kaesten.filter((k) => k.zustand === 'zu').map((k) => k.nr);
   for (let i = 0; i < schluessel.noetig; i++) {
@@ -70,8 +72,8 @@ test('ein leeres und ein geplündertes Kästchen rührt niemand mehr an', () => 
 });
 
 test('das Alien weiß, wie viele Schlüssel da sind, aber nicht, wo gearbeitet wurde, bis es hinsieht', () => {
-  for (const menschen of [1, 2, 3] as Menschenzahl[]) {
-    const r = rundeMitAlien(menschen), { kaesten, schluessel } = r.welt, [a, b, c] = kaesten.filter((k) => k.zustand === 'zu'), riegel = a!.riegel;
+  for (const menschen of [1, 2, 3, 4, 5] as Menschenzahl[]) {
+    const r = rundeMitAlien(menschen), { kaesten, schluessel } = r.welt, [a, b, c] = kaesten.filter((k) => k.zustand === 'zu'), riegel = a!.riegel, mensch = r.welt.menschen[0]!.sitz;
     Object.assign(a!, { zustand: 'offen', auf: riegel, fortschritt: 1 });
     Object.assign(b!, { auf: 1, fortschritt: 0.5 });
     schluessel.da = 1;
@@ -81,11 +83,11 @@ test('das Alien weiß, wie viele Schlüssel da sind, aber nicht, wo gearbeitet w
       r.welt.alien.hand = { ...seite, y: ALIEN.schweben };
       const offen = { nr: k.nr, zustand: k.zustand, riegel, auf: k.auf, fortschritt: k.fortschritt };
       assert.deepEqual(sicht(0).get(k.nr), weit < ALIEN.licht ? offen : { nr: k.nr, zustand: 'zu', riegel, auf: 0, fortschritt: 0 }, `Kästchen ${k.nr} aus ${weit} m`);
-      assert.deepEqual(sicht(1).get(k.nr), offen);
+      assert.deepEqual(sicht(mensch).get(k.nr), offen);
     }
     assert.deepEqual(r.sichtFuer(0).schluessel, { da: 1, noetig: schluessel.noetig });
     // Welche von Anfang an leer dastehen, sieht jeder.
-    for (const k of kaesten.filter((x) => x.zustand === 'leer')) assert.deepEqual(sicht(0).get(k.nr), sicht(1).get(k.nr));
+    for (const k of kaesten.filter((x) => x.zustand === 'leer')) assert.deepEqual(sicht(0).get(k.nr), sicht(mensch).get(k.nr));
   }
 });
 

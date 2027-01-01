@@ -1,13 +1,14 @@
 /** Der Faustschlag: wer fliegt, was kaputtgeht, und dass es so bleibt. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DINGMASS, DURCHGAENGE, GLAESER, MAUER, WAENDE, dingFlaeche, istVerdeckt } from '../src/jagd/arena.js';
+import { DINGE, DINGMASS, DURCHGAENGE, KARTON, MAUER, dingFlaeche, imKarton, istVerdeckt } from '../src/jagd/arena.js';
 import { beginneGang } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch, Punkt, Punkt3 } from '../src/jagd/typen.js';
+import { LOECHER, TIEFE, TUNNEL, imTunnel } from '../src/jagd/tunnel.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, MENSCH, PANNE, SCHLAG, TAKT } from '../src/jagd/werte.js';
-import { fehlerhaft, gemeldet, greife, handUeber, raeumeAus, runde, rundeMitAlien, schlage, takte, zeige } from './jagd-hilfe.js';
+import { fehlerhaft, gemeldet, greife, handUeber, raeumeAus, repariere, ruesteAus, runde, rundeMitAlien, schlage, takte, zeige } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 const EPS = 1e-6;
@@ -56,7 +57,8 @@ test('im Umkreis fliegt jeder weg vom Einschlag, je näher, desto weiter, und li
     assert.notEqual(f.zustand, 'geworfen');
     return weit;
   };
-  for (const w of [0, 1.3, 2.9, 4.4]) {
+  // Bei 1.3 läge das Loch zum Tunnel in der Bahn, und daran rutscht man vorbei.
+  for (const w of [0, 0.6, 2.9, 4.4]) {
     const [nah, fern] = [weite(1, w), weite(5, w)];
     assert.ok(nah > 2.5 && nah > fern && fern > 1, `${w}: ${nah} ${fern}`);
     assert.equal(weite(SCHLAG.umkreis + 0.2, w), 0);
@@ -94,6 +96,8 @@ test('wer rechtzeitig rennt, ist beim Einschlag schon draußen', () => {
 
 for (const art of Object.keys(DINGMASS) as (keyof typeof DINGMASS)[]) test(`${art}: ein Schlag darauf macht ihn für immer kaputt, und wer darin war, fliegt heraus`, () => {
   const r = rundeMitAlien(1), d = r.welt.dinge.find((e) => DINGE[e.nr]!.art === art)!, f = stelle(r, 0, { x: d.x + 0.2, y: 0, z: d.z });
+  // Der Stapel vor der Haustür liegt erst da, wenn Post kam.
+  d.lage = 'steht';
   takte(r, in_(MENSCH.untertauchen) + 1);
   assert.ok(f.verdeckt);
   haue(r, d);
@@ -114,7 +118,7 @@ for (const art of Object.keys(DINGMASS) as (keyof typeof DINGMASS)[]) test(`${ar
 });
 
 test('knapp daneben gehauen geht es auch kaputt, weiter weg bleibt es ganz', () => {
-  const tisch = DINGE.find((d) => d.art === 'tisch' && d.x > MAUER.x)!, p = dingFlaeche(tisch.nr, tisch);
+  const tisch = DINGE.find((d) => d.art === 'bank' && d.x > MAUER.x)!, p = dingFlaeche(tisch.nr, tisch);
   for (const [weg, kaputt] of [[SCHLAG.bruch - 0.1, true], [SCHLAG.bruch + 0.2, false]] as const) {
     const r = rundeMitAlien(1);
     haue(r, { x: tisch.x, z: tisch.z + p.t / 2 + weg });
@@ -122,39 +126,33 @@ test('knapp daneben gehauen geht es auch kaputt, weiter weg bleibt es ganz', () 
   }
 });
 
-test('auch die Wände des kleinen Hauses gehen Stück für Stück kaputt: Dort kommt man dann hindurch', () => {
-  // Ein Stück, hinter und vor dem beim Ausräumen nichts mehr steht.
-  const w = WAENDE.findIndex((f, i) => f.t < 1 && f.b > 1 && Math.abs(f.z - 31) < 0.5 && i >= 0), stueck = WAENDE[w]!;
-  const quer = (kaputt: boolean): number => {
-    const r = leer(1), f = stelle(r, 0, { x: stueck.x, y: 0, z: stueck.z - 1 });
-    if (kaputt) {
-      versetze(f, { x: 40, y: 0, z: 10 });
-      haue(r, stueck);
-      assert.ok(r.welt.waende[w]! > 0 && gemeldet(r, 'schlag')[0]!.waende.includes(w));
-      versetze(f, { x: stueck.x, y: 0, z: stueck.z - 1 });
-    }
-    for (let i = 0; i < 12; i++) { r.handeln(1, { art: 'laufen', x: 0, z: 1, springen: false }); r.schritt(); }
-    if (kaputt) assert.deepEqual(r.sichtFuer(1).waende[w], r.sichtFuer(0).waende[w]);
-    return f.z - stueck.z;
-  };
-  assert.ok(quer(false) < 0, 'die heile Wand hält');
-  assert.ok(quer(true) > 0.5, 'durch die Lücke geht es hinein');
+test('die Pappe des Schuhkartons hält auch die Faust aus: Hinein und hinaus führt nur sein Weg', () => {
+  const r = leer(1), f = stelle(r, 0, { x: 25, y: 0, z: KARTON.z0 - 1 });
+  versetze(f, { x: 43, y: 0, z: 10 });
+  for (let n = 0; n < 3; n++) { while (r.welt.alien.schlagPause > 0) r.schritt(); haue(r, { x: 25, z: KARTON.z0 - 0.2 }); }
+  for (const [z, hin] of [[KARTON.z0 - 1, 1], [KARTON.z0 + 0.8, -1]] as const) {
+    versetze(f, { x: 25, y: 0, z });
+    const drin = imKarton(f);
+    for (let i = 0; i < 20; i++) { r.handeln(1, { art: 'laufen', x: 0, z: hin, springen: i % 6 === 0 }); r.schritt(); }
+    assert.equal(imKarton(f), drin);
+  }
 });
 
-test('nicht getroffen wird, wer unter dem Boden kriecht, hinter der Mauer ist, im Glas sitzt oder gerade befreit wurde', () => {
+test('nicht getroffen wird, wer abseits der Löcher unter dem Boden kriecht, hinter der Mauer ist, im Schuhkarton sitzt oder eben erst herauskam', () => {
   const geworfen = (vorbereiten: (r: Runde, f: Mensch) => void, ort: Punkt = FREI): number => { const r = leer(1); vorbereiten(r, r.welt.menschen[0]!); haue(r, ort); return gemeldet(r, 'geworfen').length; };
   assert.equal(geworfen((_, f) => versetze(f, { x: FREI.x + 1, y: 0, z: FREI.z })), 1, 'Gegenprobe');
   assert.equal(geworfen((_, f) => versetze(f, { x: MAUER.x - 1, y: 0, z: 27 }), { x: MAUER.x + 1.8, z: 21 }), 0, 'hinter der Mauer');
-  assert.equal(geworfen((r, f) => { versetze(f, { x: FREI.x + 1, y: 0, z: FREI.z }); f.unangreifbarBis = r.welt.zeit + 5; }), 0, 'gerade befreit');
-  assert.equal(geworfen((r, f) => { const g = r.welt.glaeser[3]!; versetze(f, { x: g.x, y: 0, z: g.z }); Object.assign(f, { zustand: 'im_glas', imGlas: 3, imGlasSeit: r.welt.zeit }); g.insassen.push(0); }, { x: GLAESER[3]!.x + 1.5, z: GLAESER[3]!.z }), 0, 'im Glas');
+  assert.equal(geworfen((r, f) => { versetze(f, { x: FREI.x + 1, y: 0, z: FREI.z }); f.unangreifbarBis = r.welt.zeit + 5; }), 0, 'eben erst heraus');
+  assert.equal(geworfen((_, f) => versetze(f, { x: 25, y: 0, z: KARTON.z0 + 0.6 }), { x: 25, z: KARTON.z0 - 0.8 }), 0, 'im Schuhkarton');
   const brett = DURCHGAENGE[2]!;
-  assert.equal(geworfen((_, f) => { versetze(f, brett.a); beginneGang(f, brett.nr, false); }, { x: brett.a.x + 0.5, z: brett.a.z + 0.5 }), 0, 'unter dem Boden');
+  // Auf das Loch selbst zu hauen ist etwas anderes: Dazu gibt es unten einen eigenen Test.
+  assert.equal(geworfen((_, f) => { versetze(f, brett.a); beginneGang(f, brett.nr, false); }, { x: brett.a.x + SCHLAG.loch.trifft + 0.2, z: brett.a.z }), 0, 'unter dem Boden');
 });
 
-test('wer an einem Riegel sitzt oder ein Glas aufhebelt, wird weggerissen und fängt dort neu an, wo er war', () => {
+test('wer an einem Riegel sitzt, wird weggerissen und fängt dort neu an, wo er war', () => {
   const r = leer(2), f = r.welt.menschen[0]!, klappe = DURCHGAENGE.find((d) => d.art === 'klappe')!, d = r.welt.durchgaenge[klappe.nr]!;
   Object.assign(d, { zustand: 'verriegelt', fortschritt: 0.3 });
-  r.welt.schluessel.da = r.welt.schluessel.noetig;
+  ruesteAus(r);
   versetze(f, klappe.a);
   assert.ok(r.handeln(1, { art: 'tun' }));
   haue(r, { x: klappe.a.x, z: klappe.a.z + 2 });
@@ -163,7 +161,7 @@ test('wer an einem Riegel sitzt oder ein Glas aufhebelt, wird weggerissen und f�
 });
 
 test('Dellen und Trümmer sehen alle, auch wer später dazukommt, und das Alien nach dem Reparieren', () => {
-  const r = rundeMitAlien(2), d = r.welt.dinge.find((e) => DINGE[e.nr]!.art === 'tisch')!;
+  const r = rundeMitAlien(2), d = r.welt.dinge.find((e) => DINGE[e.nr]!.art === 'bank')!;
   haue(r, d);
   haueNach(r, FREI);
   for (const sitz of [0, 1, 2]) {
@@ -178,18 +176,18 @@ test('eine neue Runde ist wieder heil', () => {
   const r = rundeMitAlien(1);
   haue(r, r.welt.dinge[0]!);
   const neu = runde(1);
-  assert.ok(neu.welt.dinge.every((d) => d.lage === 'steht') && neu.welt.waende.every((w) => !w) && neu.welt.krater.length === 0);
+  assert.ok(neu.welt.dinge.every((d) => d.lage === (DINGE[d.nr]!.art === 'poststapel' ? 'fehlt' : 'steht')) && neu.welt.krater.length === 0);
 });
 
 test('die Fliege verlängert auch diese Pause, und beim Reparieren läuft sie nicht weiter', () => {
   const r = leer(1), a = r.welt.alien;
-  a.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
+  r.welt.pannen.push({ spiel: 'fliege', seit: r.welt.zeit });
   handUeber(r, FREI);
   schlage(r);
   assert.ok(Math.abs(a.schlagPause - SCHLAG.pause * PANNE.zaeh) < EPS);
   takte(r, 20);
   const vorher = a.schlagPause;
-  r.handeln(0, { art: 'reparieren', spiel: 'fliege' });
+  repariere(r, 'fliege');
   bis(r, () => stufe(r) === 'kommt');
   assert.ok(Math.abs(a.schlagPause - vorher) < EPS, `${a.schlagPause} statt ${vorher}`);
 });
@@ -210,4 +208,68 @@ test('während sie ausholt, zählt kein Griff, und mit voller Hand schlägt sie 
   takte(q, in_(ALIEN.anlauf));
   assert.ok(q.welt.alien.traegt);
   assert.equal(schlage(q), false);
+});
+
+/** Unter dem Boden, so weit neben diesem Loch, längs seines Tunnels; und die Hand schlägt genau auf das Loch. */
+function unterLoch(nr: number, weg: number, quer = 0): { r: Runde; f: Mensch; loch: Punkt } {
+  const r = leer(1), loch = LOECHER[nr]!, t = TUNNEL.find((x) => abstand(x.a, loch) < EPS || abstand(x.b, loch) < EPS)!, ende = abstand(t.a, loch) < EPS ? t.b : t.a, l = abstand(loch, ende);
+  const ex = (ende.x - loch.x) / l, ez = (ende.z - loch.z) / l;
+  return { r, f: stelle(r, 0, { x: loch.x + ex * weg - ez * quer, y: -TIEFE, z: loch.z + ez * weg + ex * quer }), loch };
+}
+
+/** Über manchem Loch steht ein Möbel, das die Faust abfängt. */
+const erreichbar = (r: Runde, loch: Punkt): boolean => { const e = gemeldet(r, 'schlag').at(-1)!; return e.y < 0.5 && abstand(e, loch) < SCHLAG.loch.trifft; };
+
+test('auf ein Loch im Boden: Wer direkt darunter steht, fliegt heraus, liegt oben und lässt sich greifen; wer gerade hindurchklettert, auch', () => {
+  let geht = 0;
+  for (const [nr] of LOECHER.entries()) for (const weg of [0, 1.2]) {
+    const { r, f, loch } = unterLoch(nr, weg);
+    haue(r, loch);
+    if (!erreichbar(r, loch)) { assert.equal(f.zustand === 'geworfen', false, `Loch ${nr}`); continue; }
+    geht++;
+    assert.equal(gemeldet(r, 'geworfen').length, 1, `Loch ${nr}, ${weg} m`);
+    assert.equal(f.zustand, 'geworfen');
+    let hoch = 0;
+    for (let i = 0; i < in_(SCHLAG.loch.liegen) - 2; i++) { r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: true }); r.schritt(); hoch = Math.max(hoch, f.y); assert.equal(f.zustand, 'geworfen'); }
+    // Unter einem Tisch stößt er sich vorher den Kopf.
+    assert.ok(hoch > 0.8, `Loch ${nr}: ${hoch} m`);
+    assert.ok(f.y >= 0 && f.amBoden, `Loch ${nr}: ${f.x} ${f.y} ${f.z}`);
+    assert.equal(fehlerhaft(f, [], (r as unknown as { nach: { k: { fest: never } }[] }).nach[0]!.k.fest), null, `Loch ${nr}`);
+    takte(r, 4);
+    assert.notEqual(f.zustand, 'geworfen');
+  }
+  assert.ok(geht >= LOECHER.length, `nur ${geht} von ${2 * LOECHER.length}`);
+  const { r, f, loch } = unterLoch(1, 0);
+  beginneGang(f, 1, true);
+  haue(r, loch);
+  assert.ok(f.gang === null && f.zustand === 'geworfen' && f.y >= 0);
+  const g = unterLoch(1, 0);
+  haue(g.r, g.loch);
+  takte(g.r, in_(1));
+  handUeber(g.r, g.f);
+  assert.ok(greife(g.r, g.f));
+  takte(g.r, in_(0.8));
+  assert.equal(g.r.welt.alien.traegt?.id, g.f.id);
+});
+
+test('wer nah am Loch ist, prallt gegen die Erdwand, bleibt kurz benommen liegen und läuft dann weiter; weiter weg, daneben gehauen oder in einem anderen Netz geschieht nichts', () => {
+  for (const [nr] of LOECHER.entries()) for (const quer of [-0.3, 0.3]) {
+    const { r, f, loch } = unterLoch(nr, 2.4, quer), vorher = abstand(f, loch);
+    haue(r, loch);
+    if (!erreichbar(r, loch)) continue;
+    assert.equal(f.zustand, 'geworfen', `Loch ${nr}`);
+    for (let i = 0; i < in_(SCHLAG.loch.sterne) - 2; i++) { r.handeln(1, { art: 'laufen', x: 1, z: 0, springen: false }); r.schritt(); assert.ok(f.zustand === 'geworfen' && f.y === -TIEFE && imTunnel(f.x, f.z)); }
+    const geprallt = gemeldet(r, 'landung').filter((e) => e.wucht !== undefined).length;
+    assert.ok(geprallt >= 1, `Loch ${nr}: kein Aufprall`);
+    assert.ok(abstand(f, loch) > vorher - 0.5, 'nicht zum Loch hin');
+    // Das Alien erfährt davon nichts: Unten sieht es niemanden.
+    assert.ok(!r.sichtFuer(0).ereignisse.some((e) => e.art === 'geworfen' || (e.art === 'landung' && e.wucht !== undefined)));
+    takte(r, 4);
+    assert.notEqual(f.zustand, 'geworfen');
+  }
+  for (const [weg, neben] of [[SCHLAG.loch.nah + 0.3, 0], [0, SCHLAG.loch.trifft + 0.3]] as const) {
+    const { r, f, loch } = unterLoch(1, weg);
+    haue(r, { x: loch.x + neben, z: loch.z });
+    assert.notEqual(f.zustand, 'geworfen', `${weg} ${neben}`);
+  }
 });

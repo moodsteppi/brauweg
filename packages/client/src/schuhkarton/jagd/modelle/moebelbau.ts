@@ -1,48 +1,116 @@
 /** Was im Haus fest steht und den Menschen passt, dazu die Kästchen mit den Schlüsseln. Jedes ist oben genau so hoch, wie man darauf steht. Die Möbel des Alien: riesenmoebel.ts. */
 import { Matrix4, type Bone } from 'three';
 
-import { KAESTEN, KASTENMASS, MOEBEL, type Moebel, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KAESTEN, KASTENMASS, LACHEN, MOEBEL, type Moebel, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { KastenSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
-import { abteilBei, HOLZ, kasten, kreis, sichthoehe, SPURFARBEN, type Haus } from './formen';
+import { blumentopf } from './fensterplatz';
+import { abteilBei, fusshoehe, HOLZ, kasten, kreis, ROHRTIEFE, rundeck, SCHNITTKANTE, sichthoehe, SOCKELFUELLUNG, SPURFARBEN, type Haus } from './formen';
+import { BETTBAU, bettinneres, istBettwand, schwebt } from './bett';
+import { lose, nachfedern, NACHFEDERN } from './klappern';
+import { GARAGENBAU } from './garagenmoebel';
 import { RIESENBAU } from './riesenmoebel';
 import { istWeg, Schlossreihe } from './schloesser';
+import { SCHRANKBAU, schrankinneres } from './schrank';
+import { TERRARIUMBAU } from './terrarium';
 
+const STAHL: Anstrich = { farbe: '#aebcbf', muster: 'stift', linie: 1.1 };
 const SCHNEEWEISS: Anstrich = { farbe: '#f7fbfd', muster: 'papier', linie: 0.8, linienfarbe: '#a9c3cf' };
 
 const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number, nr: number) => void>> = {
-  /** Die Gefriertruhe steht offen; der Schnee darin quillt über. */
-  truhe(k, { b, t, y: h }, ecken) {
-    const blech: Anstrich = { farbe: '#dfeaee', muster: 'stift', linie: 1.3 };
-    k.quader(b, h - 0.1, t, blech);
-    k.bei(lage(0, h - 0.1, 0), () => k.quader(b, 0.1, t, { ...blech, farbe: '#b9ced6' }));
-    k.bei(amBoden(0, h + 0.006, 0), () => k.blatt(kasten(b - 0.3, t - 0.3), SCHNEEWEISS));
-    for (const [x, z, r] of [[-0.8, 0.1, 0.5], [0.1, -0.15, 0.62], [0.9, 0.15, 0.46]] as const) k.bei(lage(x, h - 0.12, z), () => k.kugel(r, Math.min(9, ecken), SCHNEEWEISS, r * 0.5));
-    // Der Deckel lehnt hochgeklappt an der Wand, und vorn klebt eine Schneeflocke.
-    k.bei(lage(0, h, -t / 2 + 0.06, 0, -0.1), () => k.quader(b, 1.3, 0.1, blech));
-    k.bei(lage(b * 0.3, h * 0.5, t / 2 + 0.01), () => { for (let i = 0; i < 3; i++) { const w = (i * Math.PI) / 3; k.zug([[-Math.cos(w) * 0.26, -Math.sin(w) * 0.26], [Math.cos(w) * 0.26, Math.sin(w) * 0.26]], FARBE.blaugrau, 4); } });
-    k.bei(lage(0, 0, t / 2 + 0.25), () => k.kugel(0.7, Math.min(10, ecken), SCHNEEWEISS, 0.24));
+  topf(k, { b, y: h }, ecken) {
+    const r = b / 2, email: Anstrich = { farbe: FARBE.terrakotta, muster: 'stift', linie: 1.4 };
+    k.drehkoerper([[0, 0], [r * 0.92, 0], [r * 0.96, h - 0.14], [r, h - 0.08], [r, h], [0, h]], ecken, email);
+    k.bei(amBoden(0, h + 0.006, 0), () => k.bogen(0, 0, r * 0.8, '#8c3f36', 3, 0, 7, 16));
+    for (const s of [-1, 1]) k.bei(lage(0, h * 0.62, s * (r + 0.02)), () => k.quader(0.5, 0.18, 0.24, { farbe: '#8c3f36', linie: 1 }));
   },
-  sofa(k, { b, t, y: h }) {
-    const stoff: Anstrich = { farbe: FARBE.pflaume, muster: 'stoff', linie: 1.2 };
-    k.quader(b, h - 0.2, t, stoff);
-    for (const s of [-1, 1]) k.bei(lage((s * b) / 4, h - 0.2, 0), () => k.quader(b / 2 - 0.05, 0.2, t, { ...stoff, farbe: '#93506f' }));
+  kessel(k, { b, y: h }, ecken) {
+    const r = b / 2, blech: Anstrich = { farbe: FARBE.blaugrau, muster: 'stift', linie: 1.4 };
+    k.drehkoerper([[0, 0], [r * 0.94, 0], [r, h * 0.35], [r * 0.94, h * 0.72], [r * 0.8, h - 0.06], [r * 0.7, h], [0, h]], ecken, blech);
+    k.bei(amBoden(0, h + 0.006, 0), () => k.blatt(kreis(r * 0.3, 10), { farbe: FARBE.tinte }));
+    k.schlauch([[-r * 0.85, h * 0.4, 0], [-r * 1.12, h * 0.6, 0], [-r * 1.3, h * 0.95, 0]], (q) => 0.2 - q * 0.07, 6, { farbe: FARBE.blaugrau, linie: 1.2 });
   },
-  lehne(k, { b, t, y: h }) {
-    k.quader(b, h, t, { farbe: FARBE.pflaume, muster: 'stoff', linie: 1.2 });
-    k.bei(lage(0, 0, -t / 2 - 0.008, Math.PI), () => { for (const x of [-b / 3, 0, b / 3]) k.bei(lage(x, h * 0.78, 0), () => k.blatt(kreis(0.09, 7), { farbe: FARBE.senf, linie: 0.8 })); });
+  /** Die Obstschale. Oben liegen die Früchte dicht an dicht: Man steht darauf, nicht darin. */
+  schale(k, { b, y: h }, ecken) {
+    const r = b / 2;
+    k.drehkoerper([[0, 0], [r * 0.55, 0], [r * 0.6, 0.18], [r * 0.97, h * 0.66], [r, h * 0.72], [r * 0.9, h * 0.72], [0, h * 0.62]], ecken, { farbe: FARBE.blaugrau, muster: 'stift', linie: 1.4 });
+    for (let i = 0; i < 6; i++) {
+      const w = (i / 5) * 2 * Math.PI, weit = i < 5 ? r * 0.56 : 0, g = r * 0.34;
+      k.bei(lage(Math.cos(w) * weit, h - g - 0.02, Math.sin(w) * weit, w), () => {
+        k.kugel(g, Math.min(9, ecken - 1), { farbe: [FARBE.terrakotta, FARBE.senf, '#8fbf6a'][i % 3]!, muster: 'papier', linie: 1 });
+        // Stiel und Blatt: Ohne sie sähe es von oben aus wie Wollknäuel.
+        k.linie([0, g * 0.96, 0], [0.05, g * 1.2, 0.04], 3, FARBE.holzTief);
+        k.bei(lage(0.03, g * 1.04, 0, 0.4, -Math.PI / 2 + 0.3), () => k.blatt([[0, 0], [0.24, -0.1], [0.5, 0], [0.24, 0.14]], { farbe: FARBE.laubTief, linie: 1 }));
+      });
+    }
   },
-  kommode(k, { b, t, y: h }) {
-    k.quader(b, h - 0.08, t - 0.06, { ...HOLZ, farbe: '#c98f5f', muster: 'tischholz' });
-    k.bei(lage(0, h - 0.08, 0), () => k.quader(b, 0.08, t, HOLZ));
-    k.bei(lage(-b / 2 - 0.008, 0, 0, -Math.PI / 2), () => {
-      for (const y of [0.1, 0.46, 0.8]) for (const s of [-1, 1]) {
-        const x = (s * t) / 4;
-        k.blatt([[x - t * 0.22, y], [x + t * 0.22, y], [x + t * 0.22, y + 0.28], [x - t * 0.22, y + 0.28]], { farbe: '#e0b27e', muster: 'dielen', linie: 1 });
-        k.bei(lage(x, y + 0.14, 0.01), () => k.blatt(kreis(0.05, 6), { farbe: FARBE.creme, linie: 0.8 }));
-      }
-    });
+  leuchte(k, { b, y: h }, ecken) {
+    const r = b / 2;
+    k.drehkoerper([[0, 0], [r, 0], [r, 0.2], [r * 0.7, 0.4], [r, h * 0.45], [r * 0.9, h * 0.75], [r * 0.4, h], [0, h]], ecken, { farbe: FARBE.blaugrau, muster: 'stift', linie: 1.2 });
+  },
+  /** Eine Dose Schuhcreme ist umgekippt, der Deckel sitzt schief. Was herausläuft, führt zu ihrer Lache; die Farbe sieht man unter dem Deckel. */
+  cremedose(k, { x, z, b, t, y: h }, ecken) {
+    const lache = LACHEN.reduce((a, l) => (Math.hypot(l.x - x, l.z - z) < Math.hypot(a.x - x, a.z - z) ? l : a)), farbe = SPURFARBEN[lache.farbe as 1 | 2 | 3], um = rundeck(b, t, 0.46, Math.max(2, Math.floor(ecken / 4)));
+    k.polster(um, [[0.94, 0], [0.96, 0.4], [0, 0.4]], { ...STAHL, muster: 'papier' });
+    k.polster(um, [[0.9, 0.38], [0.92, 0.5], [0, 0.5]], { farbe, linie: 0 });
+    k.bei(lage(0, 0.46, 0, 0.08), () => k.polster(um, [[1, 0], [1, h - 0.5], [0.94, h - 0.46], [0, h - 0.46]], { farbe: '#4a3a3c', muster: 'papier', linie: 1.2 }));
+    k.bei(amBoden(0, h + 0.006, 0), () => { k.blatt(kreis(0.34, 10), { farbe: FARBE.senf, linie: 0.8 }); k.zug([[-0.2, -0.06], [-0.04, 0.12], [0.2, 0.1], [0.2, -0.06]], '#4a3a3c', 3, 0.006, true); });
+    const hin = Math.atan2(z - lache.z, lache.x - x);
+    k.bei(lage(0, 0, 0, hin), () => { k.bei(amBoden(0.95, 0.03, 0), () => k.blatt([[-0.5, -0.24], [0.1, -0.3], [0.6, -0.16], [0.9, 0.04], [0.5, 0.24], [0, 0.18], [-0.5, 0.26]], { farbe, linie: 1 })); k.bei(lage(b * 0.42, 0, 0, Math.PI / 2), () => k.blatt([[-0.2, 0.48], [0.2, 0.48], [0.24, 0.02], [-0.18, 0.02]], { farbe, linie: 1 }, [], 0.06)); });
+  },
+  /** Die Vase auf der Kommode, mit Blumen bis ganz hinauf. */
+  vase(k, { b, y: h }, ecken) {
+    const r = b / 2, rand = h * 0.6;
+    k.drehkoerper([[0, 0], [r * 0.6, 0], [r, rand * 0.36], [r * 0.9, rand * 0.6], [r * 0.46, rand * 0.86], [r * 0.6, rand], [0, rand - 0.06]], ecken, { farbe: '#5f97a8', muster: 'stift', linie: 1.4 });
+    k.drehkoerper([[r * 1.005, rand * 0.36], [r * 0.98, rand * 0.5]], ecken, { farbe: FARBE.creme, linie: 0 });
+    for (let i = 0; i < 5; i++) {
+      const w = i * 1.257, weit = i ? r * 0.62 : 0, y = h - 0.3 - (i % 3) * 0.12, farbe = [FARBE.terrakotta, FARBE.senf, '#a9557a'][i % 3]!;
+      k.schlauch([[0, rand - 0.1, 0], [Math.cos(w) * weit, y, Math.sin(w) * weit]], 0.035, 4, { farbe: FARBE.laubTief, linie: 0 });
+      k.bei(lage(Math.cos(w) * weit, y + 0.04, Math.sin(w) * weit), () => { k.drehkoerper([[0, -0.1], [0.3, 0.06], [0.26, 0.16], [0, 0.1]], 7, { farbe, muster: 'stift', linie: 1 }); k.bei(lage(0, 0.14, 0), () => k.kugel(0.1, 6, { farbe: FARBE.creme, linie: 0.7 }, 0.1)); });
+    }
+  },
+  /** Die Post von gestern: drei Umschläge und eine Postkarte. */
+  briefe(k, { b, t, y: h }) {
+    for (const [i, farbe] of ['#f3ead6', '#cddde2', '#fbf7ec'].entries()) k.bei(lage(0, (i * h) / 3, 0, (i - 1) * 0.05), () => k.quader(b - 0.16 - (i % 2) * 0.1, h / 3, t - 0.16, { farbe, muster: 'papier', linie: 1 }));
+    k.bei(amBoden(0, h + 0.006, 0, 0.05), () => { k.zug([[-b * 0.42, t * 0.44], [0, 0.1], [b * 0.42, t * 0.44]], '#a99a7f', 2); k.blatt(kasten(0.36, 0.44).map(([x, y]): P2 => [x + b * 0.26, y - t * 0.32]), { farbe: FARBE.terrakotta, linie: 0.9 }); for (const y of [-0.3, -0.5, -0.7]) k.zug([[-b * 0.3, y], [b * 0.02, y]], FARBE.tinte, 2); });
+  },
+  /** Fünf große Knöpfe übereinander. */
+  knopfturm(k, { b, y: h }, ecken) {
+    const r = b / 2, n = 5, dick = h / n;
+    for (const [i, farbe] of ['#c2604f', '#f3ead6', '#5f97a8', '#dba63c', '#a9557a'].entries()) k.bei(lage(0, i * dick, 0), () => k.drehkoerper([[0, 0], [r * 0.86, 0], [r, dick * 0.3], [r, dick * 0.8], [r * 0.95, dick], ...(i === n - 1 ? [[r * 0.74, dick], [r * 0.7, dick - 0.05], [0, dick - 0.05]] as const : [[0, dick] as const])], ecken, { farbe, muster: 'papier', linie: 1.2 }));
+    k.bei(amBoden(0, h - 0.044, 0), () => { for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) k.blatt(kreis(0.075, 7).map(([p, q]): P2 => [p + x * 0.14, q + y * 0.14]), { farbe: '#3a2c2a' }); k.zug([[-0.14, -0.14], [0.14, 0.14]], FARBE.creme, 3.4, 0.01); k.zug([[-0.14, 0.14], [0.14, -0.14]], FARBE.creme, 3.4, 0.01); });
+  },
+  /** Ein Weinkorken, unten noch rot. */
+  korken(k, { b, y: h }, ecken) {
+    const r = b / 2, kork: Anstrich = { farbe: '#d8a873', muster: 'pappe', linie: 1.2 };
+    k.drehkoerper([[0, 0], [r * 0.95, 0], [r, 0.08], [r, h * 0.24]], ecken, { ...kork, farbe: '#9c4a4e' });
+    k.drehkoerper([[r, h * 0.24], [r, h - 0.08], [r * 0.94, h], [0, h]], ecken, kork);
+    for (let i = 0; i < 9; i++) k.bei(lage(0, h * (0.34 + ((i * 0.37) % 0.58)), 0, i * 2.2), () => k.bei(lage(0, 0, r * 0.985), () => k.blatt(kreis(0.055, 6).map(([x, y]): P2 => [x * (1 + (i % 3) * 0.5), y]), { farbe: '#8a5a34' })));
+    k.bei(amBoden(0, h + 0.006, 0), () => { for (const [x, y] of [[-0.2, 0.12], [0.16, 0.2], [0.05, -0.22], [-0.26, -0.14], [0.3, -0.06]] as const) k.blatt(kreis(0.05, 6).map(([p, q]): P2 => [p * 1.4 + x, q + y]), { farbe: '#a87b4e' }); k.zug(kreis(r * 0.84, ecken), '#a87b4e', 1.4, 0, true); });
+  },
+  /** Drei Schächtelchen übereinander, jedes anders bedruckt. Oben ist es eben. */
+  schachtelstapel(k, { b, t, y: h }) {
+    let y = 0;
+    for (const [i, [anteil, farbe, rand]] of ([[0.38, '#5f97a8', '#f3ead6'], [0.33, '#dba63c', '#c2604f'], [0.29, '#c2604f', '#f0dca8']] as const).entries()) {
+      const hh = h * anteil, bb = b - i * 0.06, tt = t - i * 0.03;
+      k.bei(lage((i - 1) * 0.02, y, 0), () => {
+        k.quader(bb, hh, tt, { farbe, muster: 'pappe', linie: 1.3 });
+        for (const s of [0, Math.PI]) k.bei(lage(0, 0, 0, s), () => k.bei(lage(0, hh / 2, tt / 2 + 0.008), () => { k.blatt(kasten(bb * 0.62, hh * 0.56), { farbe: rand, linie: 1 }); if (i === 0) for (const x of [-0.5, 0, 0.5]) k.bogen(x, 0, 0.14, farbe, 4, 0, 7, 8); else if (i === 1) k.zug([[-0.6, -0.12], [-0.3, 0.14], [0, -0.12], [0.3, 0.14], [0.6, -0.12]], farbe, 4.5, 0.008); else for (const x of [-0.45, 0, 0.45]) k.zug([[x - 0.12, -0.12], [x + 0.12, 0.12]], farbe, 4.5, 0.008); }));
+        for (const x of [-1, 1]) k.bei(lage(x * bb / 2 + x * 0.008, hh / 2, 0, (x * Math.PI) / 2), () => k.blatt(kreis(Math.min(0.26, hh * 0.3), 9), { farbe: rand, linie: 1 }));
+      });
+      y += hh;
+    }
+    k.bei(amBoden(0, h + 0.006, 0), () => k.zug(kasten(b - 0.36, t - 0.24), '#f0dca8', 2.4, 0, true));
+  },
+  /** Eine Pappröhre, senkrecht über einem Loch im Boden. Was darin steckt, malt karton.ts. */
+  papprolle(k, { b, y: h }, ecken) {
+    const r = b / 2, n = Math.max(12, ecken), pappe: Anstrich = { farbe: '#c99a63', muster: 'pappe', linie: 1.4 };
+    k.drehkoerper([[r, 0], [r, h], [r * 0.84, h]], n, pappe);
+    k.drehkoerper([[r * 0.84, h], [r * 0.84, h - ROHRTIEFE], [0, h - ROHRTIEFE]], n, { farbe: '#5a4030', linie: 1 });
+    // Die Naht läuft schräg herum, daran erkennt man die Rolle.
+    const naht = (ab: number): (readonly [number, number, number])[] => Array.from({ length: 13 }, (_, i) => { const w = ab + i * 0.42; return [Math.cos(w) * r * 1.012, (h * i) / 12, Math.sin(w) * r * 1.012] as const; });
+    for (const ab of [0, 3.14]) { const p = naht(ab); for (let i = 0; i < 12; i++) k.linie(p[i]!, p[i + 1]!, 2.2, '#8a5a34'); }
   },
   buecher(k, { b, t, y: h }, _ecken, nr) {
     const toene = nr % 2 ? [FARBE.laub, FARBE.creme, FARBE.pflaume] : [FARBE.pflaume, FARBE.senf, FARBE.blaugrau];
@@ -93,7 +161,7 @@ const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number
     k.bei(lage(0, sockel, 0), () => {
       k.quader(b, h, t, { farbe: FARBE.creme, muster: 'papier', linie: 1.3 });
       const augen = (m: Matrix4, halb: number, ...p: P2[]): void => k.bei(m, () => {
-        for (const [x, y] of p) k.bei(lage(x * halb * 0.55, y * halb * 0.55, 0.008), () => k.blatt(kreis(b * 0.1, Math.min(10, ecken)), { farbe: FARBE.terrakotta, linie: 0.7 }));
+        for (const [x, y] of p) k.bei(lage(x * halb * 0.55, y * halb * 0.55, 0.008), () => k.blatt(kreis(b * 0.1, Math.min(8, ecken)), { farbe: FARBE.terrakotta, linie: 0.7 }));
       });
       const m = h / 2;
       augen(amBoden(0, h, 0), b / 2, [-1, 1], [1, 1], [0, 0], [-1, -1], [1, -1]);
@@ -103,6 +171,9 @@ const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number
       augen(lage(-b / 2, m, 0, -Math.PI / 2), t / 2, [-1, -1], [1, 1]);
     });
   },
+  blumentopf: (k, m, ecken) => blumentopf(k, m, ecken),
+  /** Sie kippt beim Gießen, also baut und bewegt sie fensterplatz.ts. */
+  giesskanne() {},
   /** Zerbrochen: Der Schnee ist hinaus, das Häuschen steht noch darin. */
   schneekugel(k, { b, y: h }, ecken) {
     const r = b / 2, glas: Anstrich = { farbe: '#cfe6ee', muster: 'papier', linie: 1.2 };
@@ -116,31 +187,27 @@ const MOEBELBAU: Partial<Record<MoebelArt, (k: Bastler, m: Moebel, ecken: number
     }
     k.bei(lage(0, 0.5, 0, 0.5), () => { k.quader(0.42, 0.3, 0.36, { farbe: FARBE.terrakotta, muster: 'stift' }); k.bei(lage(0, 0.3, 0), () => k.drehkoerper([[0.36, 0], [0, 0.32]], 4, { farbe: FARBE.pflaume, muster: 'stift' })); });
   },
-  /** Umgekippt; was herausgelaufen ist, liegt daneben (LACHEN). Welche Farbe drin war, sieht man innen. */
-  eimer(k, { b, t, y: h }, ecken, nr) {
-    const r = h / 2, farbe = SPURFARBEN[nr % 2 ? 2 : 1], blech: Anstrich = { farbe: '#c3cfd2', muster: 'stift', linie: 1.2 };
-    // Er zeigt mit der Öffnung zu seiner Lache: der eine nach rechts, der andere nach links.
-    k.bei(lage(0, r, 0, nr % 2 ? Math.PI : 0, 0, -Math.PI / 2), () => {
-      k.drehkoerper([[0, -b / 2], [r * 0.74, -b / 2], [r, b / 2], [r * 0.9, b / 2], [r * 0.7, -b * 0.3], [0, -b * 0.3]], ecken, blech);
-      k.drehkoerper([[0, b * 0.18], [r * 0.86, b * 0.2]], ecken, { farbe, linie: 0 });
-      for (const y of [-0.2, 0.24]) k.bei(amBoden(0, y * b, 0), () => k.bogen(0, 0, r * (0.88 + y * 0.28), farbe, 3, 0, Math.PI * 2, ecken));
-    });
-    k.bei(amBoden(0, 0.02, 0), () => k.schlauch([[-b * 0.3, -t * 0.4, 0], [0, -t * 0.5, 0.02], [b * 0.3, -t * 0.4, 0]], 0.025, 5, { farbe: FARBE.tinte, linie: 0 }));
-  },
 };
 
-/** Ein Gelenk, das ein zu hohes Möbel für das Alien auf diesen Anteil zusammendrückt. */
-export interface Presse { bone: Bone; anteil: number }
+/** Ein Gelenk, das ein zu hohes Möbel für das Alien auf diesen Anteil zusammendrückt. `schattenlos`: Es wirft keinen Schatten, sonst wäre es im Kleiderschrank dunkel. */
+export interface Presse { bone: Bone; anteil: number; schattenlos: boolean }
+/** Was nicht schwer genug ist, um stehen zu bleiben, wenn die Faust daneben einschlägt. */
+const KIPPELT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel', 'buecher', 'knopfturm', 'garnrolle', 'korken', 'wuerfel', 'schachtelstapel']), KLIRRT: ReadonlySet<MoebelArt> = new Set<MoebelArt>(['topf', 'kessel', 'schale', 'leuchte', 'vase', 'schneekugel']);
 export function baueMoebel(h: Haus, ecken: number): Presse[] {
   const pressen: Presse[] = [], je = new Map<string, Bone>();
   MOEBEL.forEach((m, nr) => {
-    const { k, fest, oben } = abteilBei(h, m.x, m.z), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art];
-    k.an(fest, () => k.bei(amBoden(m.x, 0.024, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + 0.5, m.t / 2 + 0.5, FARBE.tinte, 0.5, 0.5)));
+    const { k, fest, oben } = abteilBei(h, m.x, m.z), anteil = sichthoehe(m) / m.y, riese = RIESENBAU[m.art] ?? SCHRANKBAU[m.art] ?? BETTBAU[m.art] ?? GARAGENBAU[m.art] ?? TERRARIUMBAU[m.art], schrank = m.art in SCHRANKBAU, wand = schrank || istBettwand(m) || (m.art === 'bettsaum'), schattenlos = schrank || (wand && m.art !== 'bettsaum'), fuss = fusshoehe(m), hier = { ...m, y: m.y - fuss };
+    if (!schwebt(m)) k.an(fest, () => k.bei(amBoden(m.x, fuss + 0.036, m.z), () => k.fleck(m.rund ? FLECK.rund : FLECK.kasten, m.b / 2 + (schattenlos ? 0.22 : 0.5), m.t / 2 + (schattenlos ? 0.22 : 0.5), FARBE.tinte, 0.5, 0.5)));
     // Alles gleich Hohe in einem Zimmer teilt sich ein Gelenk: Gedrückt wird es ab dem Boden, wo es steht, ist gleich.
-    const art = `${fest.name}-${m.y}`;
-    if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil }); }
-    k.an(anteil < 1 ? je.get(art)! : fest, () => k.bei(lage(m.x, 0, m.z), () => (riese ? riese(k, m, ecken, oben) : MOEBELBAU[m.art]!(k, m, ecken, nr))));
+    const art = `${fest.name}-${m.y}${schattenlos ? '-schrank' : ''}`;
+    if (anteil < 1 && !je.has(art)) { const bone = k.gelenk(`presse-${art}`); je.set(art, bone); pressen.push({ bone, anteil, schattenlos }); }
+    const traeger = anteil < 1 ? je.get(art)! : fest, alles = (): void => k.bei(lage(m.x, fuss, m.z), () => (riese ? riese(k, hier, ecken, oben) : MOEBELBAU[m.art]!(k, hier, ecken, nr)));
+    // Die Bretter vom Kleiderschrank und alles unter dem Bett sind Wände: Sie stehen nicht für sich, und gefüllt sind sie auch.
+    const bau = wand ? (): void => { alles(); if (!schwebt(m)) k.bei(amBoden(m.x, SOCKELFUELLUNG, m.z), () => k.blatt(kasten(m.b - 0.06, m.t - 0.06), SCHNITTKANTE)); } : (): void => k.stueck(alles);
+    if (KIPPELT.has(m.art)) lose(k, traeger, { art: 'steht', ort: { x: m.x, y: fuss, z: m.z }, ...(m.rund ? { weit: m.b * 0.46 } : { weit: m.b / 2, tief: m.t / 2 }), hoch: hier.y, ragt: Math.hypot(m.b, m.t) / 2, klirrt: KLIRRT.has(m.art) }, bau); else k.an(traeger, bau);
   });
+  schrankinneres(h);
+  bettinneres(h);
   return pressen;
 }
 
@@ -158,7 +225,7 @@ export function schluesselform(k: Bastler, g: number): void {
 /** Sekunden, bis der Deckel offen ist, und so lange steigt der Schlüssel danach noch heraus. */
 const AUFKLAPPEN = 0.35, HERAUS = 0.9;
 const { b: KB, t: KT, h: KH } = KASTENMASS;
-interface Kasten { deckel: Bone; schluessel: Bone; reihe: Schlossreihe; offen: number; ziel: number; heraus: number; da: boolean | null; zustand: KastenSicht['zustand'] | null }
+interface Kasten { deckel: Bone; schluessel: Bone; reihe: Schlossreihe; offen: number; ziel: number; /** Sekunden, seit der Deckel angeschlagen ist. */ steht: number; heraus: number; da: boolean | null; zustand: KastenSicht['zustand'] | null }
 
 /** Über jedem verschlossenen Kästchen dreht sich ein großer Schlüssel: In einem Haus voller Kram fände man es sonst nicht. */
 export class Kaesten {
@@ -166,26 +233,26 @@ export class Kaesten {
   private uhr = 0;
   private readonly m = new Matrix4();
 
-  constructor(h: Haus) {
+  constructor(h: Haus, private readonly sanft = false) {
     const holz: Anstrich = { farbe: '#b5714a', muster: 'tischholz', linie: 1.3 }, band: Anstrich = { farbe: FARBE.senf, muster: 'stift', linie: 0.9 };
-    this.liste = KAESTEN.map(({ nr, x, z }) => {
+    this.liste = KAESTEN.map(({ nr, x, y, z }) => {
       const { k, fest } = abteilBei(h, x, z), deckel = k.gelenk(`kasten-deckel-${nr}`), schluessel = k.gelenk(`kasten-schluessel-${nr}`), tief = KH - 0.12;
       k.an(fest, () => {
-        k.bei(amBoden(x, 0.03, z), () => k.fleck(FLECK.kasten, KB / 2 + 0.3, KT / 2 + 0.3, FARBE.tinte, 0.5, 0.5));
-        k.bei(lage(x, 0, z), () => {
+        k.bei(amBoden(x, y + 0.03, z), () => k.fleck(FLECK.kasten, KB / 2 + 0.3, KT / 2 + 0.3, FARBE.tinte, 0.5, 0.5));
+        k.bei(lage(x, y, z), () => k.stueck(() => {
           k.quader(KB, tief, KT, holz);
-          for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0, 0), () => k.quader(0.1, tief + 0.01, KT + 0.02, band));
+          for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0.01, 0), () => k.quader(0.1, tief, KT + 0.02, band));
           k.bei(amBoden(0, tief + 0.008, 0), () => k.blatt(kasten(KB - 0.14, KT - 0.14), { farbe: '#3a2622', linie: 1 }));
-        });
+        }));
       });
       // Der Deckel klappt nach hinten auf, die Schlösser hängen vorn.
-      k.an(deckel, () => k.bei(lage(0, 0, KT / 2), () => {
+      k.an(deckel, () => k.bei(lage(0, 0, KT / 2), () => k.stueck(() => {
         k.quader(KB + 0.04, 0.12, KT + 0.04, holz);
-        for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0, 0), () => k.quader(0.1, 0.13, KT + 0.06, band));
-      }));
-      const reihe = new Schlossreihe(k, `kasten-${nr}`, lage(x, KH - 0.14, z + KT / 2 + 0.05), 2, 0.34, 0.8);
+        for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0.01, 0), () => k.quader(0.1, 0.12, KT + 0.06, band));
+      })));
+      const reihe = new Schlossreihe(k, `kasten-${nr}`, lage(x, y + KH - 0.14, z + KT / 2 + 0.05), 2, 0.34, 0.8);
       k.an(schluessel, () => schluesselform(k, 0.75));
-      return { deckel, schluessel, reihe, offen: 0, ziel: 0, heraus: 0, da: null, zustand: null };
+      return { deckel, schluessel, reihe, offen: 0, ziel: 0, steht: Infinity, heraus: 0, da: null, zustand: null };
     });
     this.liste.forEach((_, nr) => this.stelle(nr));
   }
@@ -204,10 +271,10 @@ export class Kaesten {
       this.stelle(s.nr);
     }
   }
-  neu(): void { for (const l of this.liste) { l.zustand = null; l.heraus = 0; l.reihe.neu(); } }
+  neu(): void { for (const l of this.liste) { l.zustand = null; l.heraus = 0; l.steht = Infinity; l.reihe.neu(); } }
 
   /** Was sich bewegt, bleibt über seinem Kästchen; am höchsten steigt der Schlüssel. */
-  *bereiche(): Generator<readonly [Bone, Saeule]> { for (const [nr, l] of this.liste.entries()) for (const b of [l.deckel, l.schluessel, ...l.reihe.gelenke]) yield [b, { x: KAESTEN[nr]!.x, z: KAESTEN[nr]!.z, weit: 1.7, oben: KH + 2.8 }]; }
+  *bereiche(): Generator<readonly [Bone, Saeule]> { for (const [nr, l] of this.liste.entries()) for (const b of [l.deckel, l.schluessel, ...l.reihe.gelenke]) yield [b, { x: KAESTEN[nr]!.x, z: KAESTEN[nr]!.z, weit: 1.7, oben: KAESTEN[nr]!.y + KH + 2.8 }]; }
   /** Schlüssel und Schlösser, die es gerade nicht gibt. */
   *verborgen(): Generator<Bone> { for (const l of this.liste) for (const b of [l.schluessel, ...l.reihe.gelenke]) if (istWeg(b)) yield b; }
   /** Liefert, ob etwas dazukam oder wegfiel. */
@@ -217,7 +284,9 @@ export class Kaesten {
     this.liste.forEach((l, nr) => {
       if (l.reihe.aktualisieren(dt)) neu = true;
       l.heraus = Math.max(0, l.heraus - dt);
-      if (l.zustand !== 'leer' || l.offen !== l.ziel) {
+      const federt = l.steht < NACHFEDERN;
+      l.steht = l.offen === l.ziel ? l.steht + dt : 0;
+      if (l.zustand !== 'leer' || l.offen !== l.ziel || federt) {
         l.offen += klemme(l.ziel - l.offen, -dt / AUFKLAPPEN, dt / AUFKLAPPEN);
         this.stelle(nr);
       }
@@ -227,11 +296,13 @@ export class Kaesten {
     return neu;
   }
   private stelle(nr: number): void {
-    const l = this.liste[nr]!, { x, z } = KAESTEN[nr]!, o = l.offen * l.offen * (3 - 2 * l.offen);
-    l.deckel.matrix.copy(lage(x, KH - 0.12, z - KT / 2, 0, -o * 1.9));
+    const l = this.liste[nr]!, { x, y, z } = KAESTEN[nr]!, o = l.offen * l.offen * (3 - 2 * l.offen);
+    // Er schlägt hinten an und federt; beim Zufallen hüpft er noch einmal.
+    const nach = this.sanft ? 0 : nachfedern(l.steht) * 0.3;
+    l.deckel.matrix.copy(lage(x, y + KH - 0.12, z - KT / 2, 0, -o * 1.9 - (l.offen < 1 ? Math.abs(nach) : nach)));
     const steigt = l.heraus > 0 ? 1 - l.heraus / HERAUS : 0, da = l.zustand === 'zu' || l.heraus > 0;
     if (!da) { l.schluessel.matrix.makeScale(0, 0, 0); return; }
     const g = 1 - steigt * steigt;
-    l.schluessel.matrix.copy(lage(x, KH + 0.75 + Math.sin(this.uhr * 2 + nr) * 0.08 + steigt * 1.4, z, this.uhr * (1.4 + steigt * 8) + nr)).multiply(this.m.makeScale(g, g, g));
+    l.schluessel.matrix.copy(lage(x, y + KH + 0.75 + Math.sin(this.uhr * 2 + nr) * 0.08 + steigt * 1.4, z, this.uhr * (1.4 + steigt * 8) + nr)).multiply(this.m.makeScale(g, g, g));
   }
 }

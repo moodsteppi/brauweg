@@ -16,6 +16,7 @@ export function grundText(g: Grund): string {
     case 'geschlossen': return wort('Der Raum wurde geschlossen.', 'The room was closed.');
     case 'nurGastgeber': return wort('Das kann nur, wer den Raum aufgemacht hat.', 'Only the host can do that.');
     case 'zuVieleLeute': return wort('Dafür sind schon zu viele im Raum.', 'There are already too many people in the room.');
+    case 'skinVergeben': return wort('Diese Figur hat gerade jemand genommen.', 'Someone just took this character.');
     case 'unerreichbar': return wort('Schuhkarton ist hier gerade nicht erreichbar.', 'Shoebox cannot be reached here right now.');
     case 'ersetzt': return wort('Du spielst in einem anderen Fenster weiter.', 'You are playing on in another window.');
   }

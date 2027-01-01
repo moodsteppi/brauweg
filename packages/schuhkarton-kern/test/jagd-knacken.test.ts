@@ -1,16 +1,17 @@
 /** Knacken am Riegel: welches Spiel wann kommt, was es dem Riegel bringt, Fehler, Leitung, allein und zusammen. Gespielt wird über handeln(), wie ein Gerät es täte. Die Spiele selbst: jagd-knackspiele.test.ts. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DURCHGAENGE, GLAESER, GLASMASS, KAESTEN, KASTENMASS, istFrei } from '../src/jagd/arena.js';
+import { DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, istFrei } from '../src/jagd/arena.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
+import { istLaut } from '../src/jagd/horchen.js';
 import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigerOrt } from '../src/jagd/knack/schloss.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { KnackArt, KnackZug, LattenAufgabe, Mensch, Punkt3, SchlossAufgabe } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DT, HORCHEN, KNACK, KNACKEN, KNACKSPIELE, TAKT } from '../src/jagd/werte.js';
+import { DT, KNACK, KNACKEN, KNACKSPIELE, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { GEUEBT, HAUS, falscherZug, gemeldet, gib, knackeBis, knackSicht, runde, takte } from './jagd-hilfe.js';
+import { GEUEBT, HAUS, falscherZug, gemeldet, gib, knackSicht, knackeBis, ruesteAus, runde, takte } from './jagd-hilfe.js';
 
 /** Eine freie Stelle vor diesem Kästchen. */
 const davor = (nr: number): Punkt3 => {
@@ -42,7 +43,7 @@ for (const art of KNACKSPIELE) test(`${art}: fehlerlos gespielt springt genau ei
   assert.ok(f!.knack!.riegel === 1 && f!.knack!.gezaehlt === 0);
 });
 
-for (const art of ['schloss', 'latten', 'draht', 'merken'] as const) test(`${art}: Ein Fehler zählt nichts, scheppert und sperrt genau ${KNACKEN.sperre} s`, () => {
+for (const art of ['schloss', 'latten', 'draht', 'merken', 'halbieren'] as const) test(`${art}: Ein Fehler zählt nichts, scheppert und sperrt genau ${KNACKEN.sperre} s`, () => {
   const { r, f: [f], stand, zug } = am(art), vorher = (): number => stand.fortschritt;
   if (art === 'merken') takte(r, 1.2 * TAKT);
   let falsch: KnackZug | null = null;
@@ -50,7 +51,6 @@ for (const art of ['schloss', 'latten', 'draht', 'merken'] as const) test(`${art
   const bisher = vorher();
   assert.ok(zug(falsch), 'gewertet, wenn auch als Fehler');
   assert.deepEqual([vorher(), urteile(r)], [bisher, [false]]);
-  assert.ok(f!.lautBis >= r.welt.zeit + HORCHEN.fehler - 1e-9);
   const ab = r.welt.zeit;
   while (r.welt.zeit - ab < KNACKEN.sperre - 1e-6) { assert.equal(zug({ ...falsch, um: r.welt.zeit }), false, `nach ${r.welt.zeit - ab} s`); r.schritt(); }
   assert.deepEqual([vorher(), urteile(r)], [bisher, [false]], 'Gesperrt gedrückt ist kein zweiter Fehler.');
@@ -58,10 +58,9 @@ for (const art of ['schloss', 'latten', 'draht', 'merken'] as const) test(`${art
 });
 
 test('Fällt der Schlüssel von der Wippe, ist das ein Fehler, obwohl niemand gedrückt hat', () => {
-  const { r, f: [f], stand } = am('wippe');
+  const { r, stand } = am('wippe');
   takte(r, 2 * TAKT);
   assert.ok(urteile(r).length >= 1 && urteile(r).every((g) => !g) && stand.fortschritt === 0);
-  assert.ok(f!.lautBis > r.welt.zeit);
 });
 test('Nach dem Sturz endet die Sperre in dem Augenblick, in dem der Schlüssel wieder rutscht, auch wenn der Server spät davon erfährt', () => {
   const { r, f: [f] } = am('wippe');
@@ -74,7 +73,7 @@ test('Nach dem Sturz endet die Sperre in dem Augenblick, in dem der Schlüssel w
 
 // ---------------------------------------------------------------- Welches Spiel kommt
 
-test('Am selben Kästchen bekommt niemand ein Spiel zweimal, und es kommen alle sieben vor, bevor sich eines wiederholt', () => {
+test('Am selben Kästchen bekommt niemand ein Spiel zweimal, und es kommen alle vor, bevor sich eines wiederholt', () => {
   for (let s = 1; s <= 12; s++) {
     const { r, f: [f], stand } = am(null, 1, s), hier: KnackArt[] = [];
     stand.riegel = KNACKSPIELE.length;
@@ -101,6 +100,24 @@ test('Auch am nächsten Kästchen kommt erst alles, was noch nie dran war; die R
   assert.ok(anfang.size >= 10, `nur ${anfang.size} verschiedene Anfänge`);
 });
 
+test('Abbrechen: Man steht im selben Augenblick still davor, der Riegel bleibt, wie weit er war, und mit dem großen Knopf geht es weiter', () => {
+  const { r, f: [f], stand } = am('latten');
+  Object.assign(stand, { auf: 1, fortschritt: 0 });
+  r.schritt();
+  stand.fortschritt = 0.4;
+  const { x, z } = f!, { art } = f!.knack!.aufgabe;
+  assert.ok(r.handeln(1, { art: 'lassen' }));
+  assert.deepEqual([f!.knack, f!.tutAn, f!.zustand], [null, null, 'steht']);
+  assert.ok(!istLaut(f!, r.welt.zeit), 'nichts mehr zu hören');
+  assert.equal(r.handeln(1, { art: 'lassen' }), false, 'zweimal geht nicht');
+  takte(r, 5);
+  assert.deepEqual([f!.x, f!.z, stand.auf, stand.fortschritt, stand.knackt], [x, z, 1, 0.4, []]);
+  assert.ok(r.handeln(1, { art: 'tun' }));
+  r.schritt();
+  assert.equal(f!.knack!.aufgabe.art, art, 'dasselbe Spiel');
+  assert.deepEqual([stand.auf, stand.fortschritt], [1, 0.4]);
+});
+
 test('Wer weggeht und wiederkommt, bekommt dasselbe Spiel neu, der Riegel bleibt, wie weit er war', () => {
   const { r, f: [f], stand } = am();
   Object.assign(stand, { fortschritt: 0.4 });
@@ -116,36 +133,21 @@ test('Wer weggeht und wiederkommt, bekommt dasselbe Spiel neu, der Riegel bleibt
   knackeBis(r, [1], () => stand.auf === 1);
 });
 
-test('Am Glas gibt es immer den Hebel, am Ausgang keinen', () => {
-  const r = runde(2), [f, g] = r.welt.menschen, glas = GLAESER[0]!;
-  Object.assign(f!, { imGlas: 0, zustand: 'im_glas' });
-  r.welt.glaeser[0]!.insassen.push(f!.id);
-  versetze(g!, { x: glas.x, y: 0, z: glas.z + GLASMASS.radius + 0.5 });
-  assert.ok(r.handeln(2, { art: 'tun' }));
-  r.schritt();
-  assert.equal(g!.knack!.aufgabe.art, 'hebel');
-  const s = runde(1), aus = s.welt.durchgaenge.find((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand === 'verriegelt')!, h = s.welt.menschen[0]!;
-  s.welt.schluessel.da = s.welt.schluessel.noetig;
-  versetze(h, DURCHGAENGE[aus.nr]!.a);
-  assert.ok(s.handeln(1, { art: 'tun' }));
-  s.schritt();
-  assert.ok(KNACKSPIELE.includes(h.knack!.aufgabe.art));
-});
-
 // ---------------------------------------------------------------- Die Leitung
 
 test('Verbrauchte Nummern, Züge für ein anderes Spiel und Züge ohne Schloss bewirken nichts', () => {
-  const { r, f: [f], stand, zug } = am('hebel'), hebel = (seite: 'links' | 'rechts'): KnackZug => ({ spiel: 'hebel', seite, um: r.welt.zeit });
-  assert.ok(zug(hebel('links')));
+  const { r, f: [f], stand, zug } = am('latten'), brett = (): KnackZug => { const a = f!.knack!.aufgabe as LattenAufgabe; return { spiel: 'latten', nr: a.bretter.findIndex((_, i) => !a.weg[i] && !bedeckt(a, i)), um: r.welt.zeit }; };
+  const erstes = brett();
+  assert.ok(zug(erstes));
   r.schritt();
-  assert.equal(r.handeln(1, { art: 'knack', nr: 1, zug: hebel('rechts') }), false, 'Nummer 1 ist verbraucht');
+  assert.equal(r.handeln(1, { art: 'knack', nr: 1, zug: erstes }), false, 'Nummer 1 ist verbraucht');
   assert.equal(zug({ spiel: 'merken', feld: 0, um: r.welt.zeit }), false, 'Nachzügler vom letzten Spiel');
   assert.deepEqual(urteile(r), [true]);
-  assert.ok(stand.fortschritt > 0 && stand.fortschritt < 0.1);
-  assert.equal(r.handeln(0, { art: 'knack', nr: 9, zug: hebel('rechts') }), false, 'Das Alien knackt nicht.');
+  assert.ok(stand.fortschritt > 0 && stand.fortschritt < 0.5);
+  assert.equal(r.handeln(0, { art: 'knack', nr: 9, zug: erstes }), false, 'Das Alien knackt nicht.');
   loslaufen(r);
   assert.equal(f!.knack, null);
-  assert.equal(r.handeln(1, { art: 'knack', nr: 99, zug: hebel('rechts') }), false);
+  assert.equal(r.handeln(1, { art: 'knack', nr: 99, zug: erstes }), false);
 });
 
 test('Gewertet wird, was auf dem Bildschirm stand, aber höchstens eine Leitung zurück und nie im Voraus', () => {

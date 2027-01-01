@@ -1,13 +1,14 @@
-/** Horchen: Die Welle läuft durchs ganze Haus und verrät, wer sich gerade bewegt. Stillhalten, Verstecke und der Weg unter dem Boden helfen dagegen. */
+/** Horchen: Die Welle läuft durchs ganze Haus und verrät, wer sich gerade bewegt. Stillhalten und Verstecke helfen dagegen; unter dem Boden spürt es jeden. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, KAESTEN, TIEFE, gangDauer } from '../src/jagd/arena.js';
+import { DINGE, KAESTEN, KARTONWEGE, TIEFE } from '../src/jagd/arena.js';
 import { wellenankunft, wellenweite } from '../src/jagd/horchen.js';
 import type { Runde } from '../src/jagd/runde.js';
-import type { EreignisSicht, Mensch, Punkt3, SpielArt } from '../src/jagd/typen.js';
+import { LOECHER } from '../src/jagd/tunnel.js';
+import type { EreignisSicht, Mensch, Punkt3, Pannenart } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, HORCHEN, KNACKEN, MENSCH, PANNE, TAKT } from '../src/jagd/werte.js';
-import { falscherZug, gib, handUeber, knackeBis, raeumeAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
+import { IM_KARTON, falscherZug, gib, handUeber, raeumeAus, repariere, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 import { bis, stufe } from './jagd-spiele-hilfe.js';
 
 const horche = (r: Runde): boolean => r.handeln(0, { art: 'horchen' });
@@ -51,33 +52,40 @@ test('Sie kommt mit festem Tempo an, und wer erst dann stehen bleibt, wenn er si
   /** Rennt bis so kurz vor (positiv) oder nach der Ankunft und bleibt dann stehen. */
   const bleibtStehen = (vorher: number): boolean => {
     const { r, f } = lage(BAHN);
-    let n = 0;
-    welle(r, (rest) => { if (++n % 20 === 0 && rest > 0.6) versetze(f, BAHN); laufe(r, 0, rest > vorher ? 1 : 0); });
+    // Zurück an den Anfang, solange er danach wieder ins Rennen kommt: Weiter hinten steht ein Krachmacher, und den hört es immer.
+    welle(r, (rest) => { if (f.z > BAHN.z + 1.4 && rest > 0.25) versetze(f, BAHN); laufe(r, 0, rest > vorher ? 1 : 0); });
     return echos(r).length === 0;
   };
   assert.deepEqual([bleibtStehen(0.3), bleibtStehen(0.05), bleibtStehen(-HORCHEN.nachsicht - 0.3)], [true, true, false]);
 });
 
-test('Im Versteck, unter dem Boden, in der Hand und im Glas meldet sie niemanden', () => {
-  const tisch = DINGE.find((d) => d.art === 'tisch') ?? DINGE[0]!, brett = DURCHGAENGE[1]!, dauer = gangDauer(brett);
+test('Unter dem Boden spürt es jeden, auch wer sich nicht rührt', () => {
+  for (const [i, loch] of LOECHER.entries()) for (const rennt of [false, true]) {
+    const { r, f } = lage({ x: loch.x, y: -TIEFE, z: loch.z }, 2);
+    welle(r, () => laufe(r, rennt ? Math.sin(i) : 0, rennt ? Math.cos(i) : 0));
+    assert.deepEqual(echos(r).map((e) => [e.mensch, e.unten, e.y]), [[0, true, -TIEFE]], `Loch ${i}`);
+    assert.ok(f.verdeckt && r.sichtFuer(0).menschen.every((m) => m.id !== 0), 'zu sehen ist er trotzdem nicht');
+  }
+});
+
+test('Im Versteck, in der Hand und im Schuhkarton meldet sie niemanden', () => {
+  const tisch = DINGE.find((d) => d.art === 'bank')!;
   const faelle: [string, (f: Mensch, r: Runde) => void][] = [
     ['unter einem Ding', (f, r) => { r.welt.dinge.forEach((d, i) => { d.lage = 'steht'; d.x = DINGE[i]!.x; d.z = DINGE[i]!.z; }); versetze(f, { x: tisch.x, y: 0, z: tisch.z }); }],
-    ['unter dem Boden', (f) => { versetze(f, { x: 30, y: -TIEFE, z: 43 }); f.gang = { nr: 1, rueck: false, von: brett.a, rest: dauer, dauer: dauer * 9 }; }],
-    ['im Glas', (f, r) => { Object.assign(f, { imGlas: 0, zustand: 'im_glas' }); r.welt.glaeser[0]!.insassen.push(f.id); }],
+    ['im Schuhkarton: Dort sieht es ihn ohnehin', (f) => versetze(f, IM_KARTON)],
   ];
   for (const [was, setze] of faelle) {
     const { r, f } = lage(BAHN, 2);
     setze(f, r);
     takte(r, Math.ceil(MENSCH.untertauchen * TAKT) + 1);
     f.lautBis = Infinity;
-    if (f.gang) f.gang.rest = f.gang.dauer;
     r.welt.alien.horchPause = 0;
     welle(r);
     assert.equal(echos(r).filter((e) => e.mensch === 0).length, 0, was);
   }
 });
 
-test('Am Riegel ist jeder Zug zu hören und ein Fehler lange; wer die Finger davon lässt, ist gleich wieder still', () => {
+test('Wer an einem Riegel sitzt, den hört es, auch wenn er den Daumen ruhen lässt; abbrechen oder ein leiser Schritt davon weg genügt, auch gleich nach einem Fehler', () => {
   const k = KAESTEN[1]!;
   /** Einer knackt; `tu` läuft in jedem Takt mit der Zeit, bis die Welle da ist. */
   const horcheAmKasten = (tu: (r: Runde, rest: number) => void): number => {
@@ -91,11 +99,15 @@ test('Am Riegel ist jeder Zug zu hören und ein Fehler lange; wer die Finger dav
     return echos(r).length;
   };
   const fehler = (r: Runde): void => { const { knack } = r.welt.menschen[0]!; r.handeln(1, { art: 'knack', nr: knack!.nr + 1, zug: falscherZug(knack!.aufgabe, r.welt.zeit)! }); };
-  assert.equal(horcheAmKasten(() => {}), 0, 'nur davorstehen');
-  let einmal = false;
-  assert.equal(horcheAmKasten((r, rest) => { if (!einmal && rest < HORCHEN.fehler - 0.5) { einmal = true; fehler(r); } }), 1, 'ein Fehler eine ganze Weile vorher');
-  const nachZug = (vorher: number): number => { let schon = false; return horcheAmKasten((r, rest) => { if (!schon && rest < vorher) { schon = true; knackeBis(r, [1], () => r.welt.kaesten[k.nr]!.fortschritt > 0, 20); } }); };
-  assert.equal(nachZug(1.6), 0, 'der letzte Zug ist lange her');
+  /** Ein Takt mit halbem Stick, dann nichts mehr. */
+  const einmal = (vorher: number, tu: (r: Runde) => void): ((r: Runde, rest: number) => void) => { let schon = false; return (r, rest) => { if (!schon && rest < vorher) { schon = true; tu(r); } }; };
+  const weg = (r: Runde): void => { r.handeln(1, { art: 'laufen', x: 0, z: -0.4, springen: false }); r.schritt(); r.handeln(1, { art: 'laufen', x: 0, z: 0, springen: false }); };
+  assert.equal(horcheAmKasten(() => {}), 1, 'sitzt nur davor und wartet ab');
+  const lassen = (r: Runde): void => { assert.ok(r.handeln(1, { art: 'lassen' })); };
+  assert.equal(horcheAmKasten(einmal(0.4, weg)), 0, 'rechtzeitig weggegangen');
+  assert.equal(horcheAmKasten(einmal(0.1, lassen)), 0, 'im letzten Augenblick abgebrochen');
+  assert.equal(horcheAmKasten(einmal(0.4, (r) => { fehler(r); lassen(r); })), 0, 'Fehler, dann abgebrochen');
+  assert.equal(horcheAmKasten(einmal(0.4, (r) => { lassen(r); assert.ok(r.handeln(1, { art: 'tun' })); })), 1, 'abgebrochen und zu früh weitergemacht');
 });
 
 test('Scheppert es am Riegel, erfährt es das Alien ohne Ort, und nur, wenn es ihn nicht ohnehin sieht', () => {
@@ -111,7 +123,6 @@ test('Scheppert es am Riegel, erfährt es das Alien ohne Ort, und nur, wenn es i
     const e = r.sichtFuer(0).ereignisse.filter((x) => x.art === 'scheppern');
     assert.equal(e.length, soll);
     if (e[0]) assert.deepEqual(Object.keys(e[0]).sort(), ['art', 'um'], 'kein Ort dabei');
-    assert.ok(f.lautBis >= r.welt.zeit + KNACKEN.sperre);
   }
 });
 
@@ -132,7 +143,7 @@ test('Alle sehen die Welle und die Echos: Wen es gehört hat, der weiß es und k
 
 test('Danach braucht es ' + HORCHEN.pause + ' s; mit voller Hand geht es, bei pfeifendem Kessel nicht', () => {
   const { r } = lage(BAHN);
-  const stoere = (...arten: SpielArt[]): void => { r.welt.alien.pannen = arten.map((spiel) => ({ spiel, seit: r.welt.zeit })); };
+  const stoere = (...arten: Pannenart[]): void => { r.welt.pannen = arten.map((spiel) => ({ spiel, seit: r.welt.zeit })); };
   assert.ok(horche(r) && !horche(r));
   let n = 0;
   while (r.welt.alien.horchPause > 0) { r.schritt(); n++; assert.ok(n <= HORCHEN.pause * TAKT + 1); }
@@ -152,8 +163,8 @@ test('Danach braucht es ' + HORCHEN.pause + ' s; mit voller Hand geht es, bei pf
 test('Geht es weg, ist die Welle vorbei und die Pause steht; war es schnell, darf es danach sofort wieder', () => {
   const { r, f } = lage(BAHN);
   assert.ok(horche(r));
-  r.welt.alien.pannen = [{ spiel: 'kabel', seit: r.welt.zeit }];
-  assert.ok(r.handeln(0, { art: 'reparieren', spiel: 'kabel' }));
+  r.welt.pannen = [{ spiel: 'kabel', seit: r.welt.zeit }];
+  assert.ok(repariere(r, 'kabel'));
   bis(r, () => stufe(r) !== null, () => laufe(r, 0, 1));
   takte(r, 2);
   const { horchPause } = r.welt.alien;

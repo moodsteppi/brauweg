@@ -1,7 +1,7 @@
 import { PROTOKOLL, type AnClient, type AnServer, type Lobby } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { WEG } from '@brauweg/schuhkarton-kern/jagd/werte';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api';
@@ -26,11 +26,13 @@ class Leitung {
 }
 const sag = (n: AnClient): void => act(() => Leitung.letzte!.onmessage!({ data: JSON.stringify(n) }));
 const lobby = (mehr: Partial<Lobby> = {}): AnClient => ({ t: 'lobby', lobby: {
-  code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 3, alien: 'zufall', laeuft: false,
-  leute: [{ id: 'p1', name: 'Bo', da: true }, { id: 'p2', name: 'Kim', da: false }], ...mehr } });
+  code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 3, aliens: [], laeuft: false, bots: [2, 3, 4],
+  leute: [{ id: 'p1', name: 'Bo', da: true, skin: 0 }, { id: 'p2', name: 'Kim', da: false, skin: 1 }], ...mehr } });
+/** Der Name aus dem Konto ist da, die Knöpfe gehen. */
+const bereit = (name: RegExp | string = /^Sofort spielen|^Raum ABC234/): Promise<void> => waitFor(() => { expect(screen.getByRole('button', { name })).toBeEnabled(); });
 const hinein = async (mehr: Partial<Lobby> = {}): Promise<void> => {
   render(<Schuhkarton />);
-  await screen.findByDisplayValue('Bo');
+  await bereit();
   fireEvent.click(screen.getByRole('button', { name: 'Raum anlegen' }));
   act(() => Leitung.letzte!.onopen!());
   sag({ t: 'zugang', code: 'ABC234', schluessel: 'a'.repeat(48), ich: 'p1' });
@@ -42,7 +44,7 @@ beforeEach(() => {
   me.mockReset().mockResolvedValue({ displayName: 'Bo' });
   sessionStorage.clear();
   localStorage.clear();
-  localStorage.setItem('schuhkarton-anleitung', '1');
+  localStorage.setItem('schuhkarton-anleitung', 'aus');
   history.replaceState(null, '', '/schuhkarton');
   vi.stubGlobal('WebSocket', Leitung);
 });
@@ -52,17 +54,11 @@ describe('Eingang', () => {
   it('übernimmt den Code aus dem Link und tritt damit bei', async () => {
     history.replaceState(null, '', '/schuhkarton?raum=abc234');
     render(<Schuhkarton />);
-    await screen.findByDisplayValue('Bo');
+    await bereit();
     fireEvent.click(screen.getByRole('button', { name: 'Raum ABC234 beitreten' }));
     act(() => Leitung.letzte!.onopen!());
     expect(Leitung.letzte!.url).toMatch(/\/ws\/schuhkarton$/);
     expect(Leitung.letzte!.gesendet[0]).toMatchObject({ t: 'beitreten', name: 'Bo', code: 'ABC234' });
-  });
-
-  it('lässt auch ohne Konto spielen', async () => {
-    me.mockRejectedValue(new ApiError('unauthorized', 'fehler.anmelden', 401));
-    render(<Schuhkarton />);
-    expect(await screen.findByDisplayValue('Gast')).toBeInTheDocument();
   });
 
   it('bietet nichts an, wo Schuhkarton nicht freigeschaltet ist', async () => {
@@ -110,23 +106,55 @@ describe('Mit der Gruppe', () => {
   });
 });
 
+describe('Name und Karte', () => {
+  it('Einen Namen wählt man hier nicht: Er kommt aus dem Konto, ohne Konto ist man Gast', async () => {
+    render(<Schuhkarton />);
+    expect(screen.getByRole('button', { name: 'Raum anlegen' })).toBeDisabled();
+    await bereit();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    cleanup();
+    me.mockRejectedValue(new ApiError('unauthorized', 'fehler.anmelden', 401));
+    render(<Schuhkarton />);
+    await bereit();
+    fireEvent.click(screen.getByRole('button', { name: 'Raum anlegen' }));
+    act(() => Leitung.letzte!.onopen!());
+    expect(Leitung.letzte!.gesendet[0]).toMatchObject({ t: 'neu', name: 'Gast' });
+  });
+  it('„Karte ansehen“ zeigt Haus und Garten mit Legende', async () => {
+    render(<Schuhkarton />);
+    fireEvent.click(screen.getByRole('button', { name: 'Karte ansehen' }));
+    const karte = screen.getByRole('dialog', { name: 'Karte ansehen' });
+    expect(within(karte).getAllByRole('button', { pressed: false }).length).toBeGreaterThanOrEqual(6); expect(karte).toHaveTextContent('Wohnzimmer'); expect(karte).toHaveTextContent('Geheimwege'); expect(karte.innerHTML).not.toContain('schuhkarton.');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
 describe('Sofort spielen', () => {
   const verbinde = (): void => {
     act(() => Leitung.letzte!.onopen!());
     sag({ t: 'zugang', code: 'ABC234', schluessel: 'a'.repeat(48), ich: 'p1' });
-    sag(lobby({ leute: [{ id: 'p1', name: 'Bo', da: true }] }));
+    sag(lobby({ leute: [{ id: 'p1', name: 'Bo', da: true, skin: 0 }] }));
   };
-  const eingang = async (): Promise<void> => { render(<Schuhkarton />); await screen.findByDisplayValue('Bo'); };
+  const eingang = async (): Promise<void> => { render(<Schuhkarton />); await bereit(); };
+
+  it('nimmt die zuletzt ausgesuchte Figur mit', async () => {
+    localStorage.setItem('schuhkarton-skin', '5');
+    await eingang();
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    verbinde();
+    expect(Leitung.letzte!.gesendet[0]).toMatchObject({ t: 'neu', plaetze: 4, skin: 5 });
+  });
 
   it('füllt mit Bots und startet mit einem Tipp, ohne den Warteraum zu zeigen', async () => {
     await eingang();
     fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
     verbinde();
-    expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu', name: 'Bo', plaetze: 3 }, { t: 'alien', wer: 'bot' }, { t: 'start' }]);
+    expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu', name: 'Bo', plaetze: 4 }, { t: 'aliens', wer: ['bot'] }, { t: 'start' }]);
     expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
   });
 
-  it.each([['Alien', [{ t: 'alien', wer: 'p1' }, { t: 'start' }]], ['Zufall', [{ t: 'start' }]]])('nimmt die gewählte Rolle: %s', async (rolle, folge) => {
+  it.each([['Alien', [{ t: 'aliens', wer: ['p1'] }, { t: 'start' }]], ['Zufall', [{ t: 'start' }]]])('nimmt die gewählte Rolle: %s', async (rolle, folge) => {
     await eingang();
     fireEvent.click(screen.getByRole('radio', { name: rolle }));
     fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
@@ -134,17 +162,48 @@ describe('Sofort spielen', () => {
     expect(Leitung.letzte!.gesendet.slice(1)).toEqual(folge);
   });
 
-  it('zeigt beim ersten Mal die Anleitung; überspringen führt direkt ins Spiel', async () => {
+  it('lädt hinter der Anleitung: Der Raum entsteht schon, los geht es erst mit dem Tipp, und beim nächsten Mal kommt sie wieder', async () => {
+    localStorage.clear();
+    // Eine 1 von früher hieß nur: schon einmal gesehen.
+    localStorage.setItem('schuhkarton-anleitung', '1');
+    await eingang();
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    expect(screen.getByRole('dialog', { name: 'Anleitung' })).toHaveTextContent('Bringt die Mehrheit raus!');
+    expect(screen.getByRole('button', { name: 'Lädt …' })).toBeDisabled();
+    expect(screen.queryByRole('radio', { name: 'Alien' })).toBeNull(); expect(screen.queryByRole('button', { name: 'Kurz üben' })).toBeNull();
+    verbinde();
+    expect(Leitung.letzte!.gesendet).toMatchObject([{ t: 'neu' }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Spielen' }));
+    expect(Leitung.letzte!.gesendet.slice(1)).toEqual([{ t: 'aliens', wer: ['bot'] }, { t: 'start' }]);
+    expect(localStorage.getItem('schuhkarton-anleitung')).toBe('1');
+  });
+  it('„Nicht mehr anzeigen“ geht sofort weiter und gilt ab dann; nachlesen kann man sie am Eingang', async () => {
     localStorage.clear();
     await eingang();
-    const vorher = Leitung.letzte;
     fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
-    expect(screen.getByRole('dialog', { name: 'Anleitung' })).toHaveTextContent('Raus aus dem Haus!');
-    expect(Leitung.letzte).toBe(vorher);
-    fireEvent.click(screen.getByRole('button', { name: 'Spielen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nicht mehr anzeigen' }));
     verbinde();
     expect(Leitung.letzte!.gesendet.at(-1)).toEqual({ t: 'start' });
-    expect(localStorage.getItem('schuhkarton-anleitung')).toBe('1');
+    // Sonst ginge es gleich zurück in die Runde von eben.
+    const vonVorn = (): void => { cleanup(); sessionStorage.clear(); history.replaceState(null, '', '/schuhkarton'); };
+    vonVorn();
+    await eingang();
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    vonVorn();
+    await eingang();
+    fireEvent.click(screen.getByRole('button', { name: 'Anleitung' }));
+    expect(screen.getByRole('button', { name: 'Kurz üben' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('geht der Raum nicht auf, macht der Ladeschirm der Meldung Platz', async () => {
+    localStorage.clear();
+    await eingang();
+    fireEvent.click(screen.getByRole('button', { name: 'Sofort spielen' }));
+    act(() => Leitung.letzte!.onopen!());
+    sag({ t: 'fehler', grund: 'voll', fatal: true });
+    expect(screen.queryByRole('dialog')).toBeNull(); expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
   it('bleibt nach einer Absage nicht im Aufbau hängen', async () => {
@@ -176,13 +235,16 @@ describe('Lobby', () => {
     expect(screen.getByRole('radio', { name: '2' })).toBeEnabled();
     fireEvent.click(screen.getByRole('radio', { name: 'Kim' }));
     fireEvent.click(screen.getByRole('button', { name: 'Los gehts' }));
-    expect(Leitung.letzte!.gesendet.slice(1)).toEqual([{ t: 'alien', wer: 'p2' }, { t: 'start' }]);
+    expect(Leitung.letzte!.gesendet.slice(1)).toEqual([{ t: 'aliens', wer: ['p2'] }, { t: 'start' }]);
   });
 
   it('lässt Gäste zusehen, aber nichts verstellen', async () => {
     await hinein({ gastgeber: 'p2' });
     expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
-    for (const r of screen.getAllByRole('radio')) expect(r).toBeDisabled();
+    // Nur die eigene Figur sucht sich jeder selbst aus.
+    const eigene = within(screen.getByRole('radiogroup', { name: 'Deine Figur' })).getAllByRole('radio');
+    for (const r of screen.getAllByRole('radio').filter((e) => !eigene.includes(e))) expect(r).toBeDisabled();
+    expect(eigene.some((e) => !(e as HTMLButtonElement).disabled)).toBe(true);
   });
 
   it('sagt, warum etwas nicht ging', async () => {
@@ -208,7 +270,7 @@ describe('Runde', () => {
   it('Mensch: Uhr, Leben und Knöpfe, auch ohne WebGL', async () => {
     await hinein();
     zeige('mensch');
-    expect(screen.getByRole('timer')).toHaveTextContent('4:30');
+    expect(screen.getByRole('timer')).toHaveTextContent('5:00');
     expect(screen.getByText(/WebGL fehlt/)).toBeInTheDocument();
     for (const name of [/Noch 3 Leben/, /Springen/]) expect(screen.getByRole('button', { name })).toBeInTheDocument();
   });
@@ -219,7 +281,7 @@ describe('Runde', () => {
     expect(screen.queryByRole('button', { name: /Springen/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ganzes Haus' })).toBeNull();
     // Nach der ersten Abwesenheit. Länger als höchstens dauert sie nicht.
-    zeige('alien', false, {}, false, WEG.hoechstens + WEG.dauer.kommt + 1);
+    zeige('alien', false, {}, false, WEG.dauer.geht + WEG.hoechstens + WEG.dauer.kommt + 0.5);
     const knopf = await screen.findByRole('button', { name: 'Ganzes Haus' }), vorher = Leitung.letzte!.gesendet.length;
     expect(knopf).toHaveAttribute('aria-pressed', 'false');
     fireEvent.pointerDown(knopf);
@@ -241,11 +303,11 @@ describe('Runde', () => {
   });
 
   it('Ende: „Noch mal“ tauscht die Rollen und geht mit einem Tipp in die nächste Runde', async () => {
-    await hinein({ plaetze: 2, leute: [{ id: 'p1', name: 'M', da: true }, { id: 'p2', name: 'A', da: true }] });
-    zeige('mensch', true, { plaetze: 2, leute: [{ id: 'p2', name: 'A', da: true }, { id: 'p1', name: 'M', da: true }] });
+    await hinein({ plaetze: 2, leute: [{ id: 'p1', name: 'M', da: true, skin: 0 }, { id: 'p2', name: 'A', da: true, skin: 1 }] });
+    zeige('mensch', true, { plaetze: 2, leute: [{ id: 'p2', name: 'A', da: true, skin: 1 }, { id: 'p1', name: 'M', da: true, skin: 0 }] });
     const vorher = Leitung.letzte!.gesendet.length;
     fireEvent.click(screen.getByRole('button', { name: 'Noch mal' }));
-    expect(Leitung.letzte!.gesendet.slice(vorher)).toEqual([{ t: 'nochmal' }, { t: 'alien', wer: 'p1' }, { t: 'start' }]);
+    expect(Leitung.letzte!.gesendet.slice(vorher)).toEqual([{ t: 'nochmal' }, { t: 'aliens', wer: ['p1'] }, { t: 'start' }]);
     sag(lobby({ laeuft: false }));
     expect(screen.queryByRole('button', { name: 'Los gehts' })).toBeNull();
   });
@@ -257,7 +319,7 @@ describe('Runde', () => {
     expect(screen.getByText('Kim startet die nächste Runde.')).toBeInTheDocument();
   });
 
-  it('eine laufende Runde geht vor: Die Anleitung macht Platz und gilt nicht als gesehen', async () => {
+  it('eine laufende Runde geht vor: Der Ladeschirm macht Platz, bleibt an, und nach der Runde kommt er in diesem Raum nicht noch einmal', async () => {
     localStorage.clear();
     await hinein();
     expect(screen.getByRole('dialog', { name: 'Anleitung' })).toBeInTheDocument();

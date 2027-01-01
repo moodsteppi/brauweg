@@ -1,38 +1,49 @@
 /**
  * Die Minispiele des Alien zum Selbstspielen: Dahinter läuft eine echte Runde, jeder Zug geht durch `leseAktion` wie über die
- * Leitung. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
- *   spiel=kessel|fliege|suppe|kabel|socken|rohr|muell|katze|teller|buecher|lampe   sofort dieses
+ * Leitung. Zu sehen ist nur das Werkfeld, aus der Kamera, vor der es im Haus steht; das Haus selbst fehlt, damit die Seite schnell da ist.
+ * Mit Haus und Kameraflug: runde.html?rolle=alien&lage=pflicht&spiel=kabel. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
+ *   spiel=kessel|fliege|suppe|kabel|socken|rohr|muell|katze|teller|buecher|lampe|schalter   sofort dieses
+ *         |magnet|frost|nagler|schweiss|schaum|netz|pfropfen|schwerkraft|harpune|kaugummi|harz|dornen|biber                    ebenso, mit einer Waffe an ihrem Ausgang
  *   ab=geht|weg                              Stufe, in der es losgeht (Voreinstellung geht)
  *   anpfiff=1                                das erste der Runde: Da ist noch nichts kaputt, und es ist schon dort (nicht mit kabel und lampe: Im Dunkeln beginnt keine)
  *   punkte=<n>                               so viele gute Züge sind schon getan; bei den Tellern so viele Sekunden durchgehalten
  *   fehler=1                                 immer wieder ein falscher Zug, für Bilder
- *   verzug=<ms je Richtung>   saat=<Zahl>   en=1   ohnehaus=1
+ *   guete=hoch                               mit Schatten und feinen Linien, wie auf einem guten Gerät
+ *   verzug=<ms je Richtung>   saat=<Zahl>   en=1
  * Auf `window.probe` liegen die Runde, jeder gesendete Zug und die Zeiten.
  */
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Color, PerspectiveCamera, WebGLRenderer } from 'three';
 
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { passt } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
 import { spielzeit, wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
+import { DURCHGAENGE, STATIONEN, WAFFE_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Aktion, Sicht, SpielArt, SpielSicht, SpielZug } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { SPIELE, STOERT, TAKT } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { SPIELE, STOERT, TAKT, WAFFENSPIELE, istWaffenspiel } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import '@fontsource-variable/nunito';
 import '../../../styles.css';
 import '../../schuhkarton.css';
 import { setzeSprachwahl } from '../../../i18n';
+import { verbindeGeraete } from '../eingabe/geraete';
 import { Minispiel } from '../minispiele/Minispiel';
 import { fortschritt } from '../minispiele/zugbuch';
+import { richtungAus } from '../kamera';
+import { endlage } from '../werkfeld/lage';
+import type { Werkfeld } from '../werkfeld/werkfeld';
 
 const wahl = new URLSearchParams(location.search);
-const verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
+const verzug = Math.max(0, Number(wahl.get('verzug')) || 0), guete = wahl.get('guete') === 'hoch' ? 'hoch' : 'niedrig';
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = {
-  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe',
+  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe', schalter: 'Schalter', fernseher: 'Fernseher', motor: 'Motor', wanne: 'Wanne',
+  magnet: 'Magnetkanone', frost: 'Froststrahler', nagler: 'Nagler', schweiss: 'Schweißstrahler', schaum: 'Schaumkanone', netz: 'Netzwerfer', pfropfen: 'Pfropfenschießer', schwerkraft: 'Schwerkraftkanone', harpune: 'Pömpelharpune', kaugummi: 'Kaugummikanone', harz: 'Harzspritze', dornen: 'Dornenwerfer', biber: 'Stammkanone',
 };
+const ALLE: readonly SpielArt[] = [...SPIELE, ...WAFFENSPIELE];
 type Ab = 'geht' | 'weg';
 
 let saat = Number(wahl.get('saat')) || 1;
@@ -42,10 +53,18 @@ function rundeMit(art: SpielArt, ab: Ab): Runde {
     const r = new Runde({ startwert: saat++, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Mensch', bot: true }, { rolle: 'mensch', name: 'Mensch', bot: true }] });
     const { alien } = r.welt;
     r.schritt();
-    if (wahl.has('anpfiff') && STOERT[art] !== 'dunkel') { if (alien.pflicht?.spiel !== art) continue; return r; }
+    if (wahl.has('anpfiff') && !istWaffenspiel(art) && STOERT[art] !== 'dunkel') { if (alien.pflicht?.spiel !== art) continue; return r; }
     while (alien.pflicht && !r.vorbei) r.schritt();
-    alien.pannen = [{ spiel: art, seit: r.welt.zeit }];
-    if (!r.handeln(0, { art: 'reparieren', spiel: art })) continue;
+    Object.assign(alien.hand, STATIONEN[art]);
+    if (istWaffenspiel(art)) {
+      const { nr } = DURCHGAENGE.find((d) => WAFFE_FUER[d.art] === art)!;
+      r.welt.durchgaenge[nr]!.zustand = 'offen'; r.schritt();
+      Object.assign(r.welt.waffen.find((w) => w.art === art)!, { lage: 'hand' }); alien.waffe = { art, seit: r.welt.zeit }; Object.assign(alien.hand, STATIONEN[art]);
+      if (!r.handeln(0, { art: 'zumachen' })) continue;
+    } else {
+      r.welt.pannen = [{ spiel: art, seit: r.welt.zeit }];
+      if (!r.handeln(0, { art: 'reparieren', spiel: art })) continue;
+    }
     while (ab === 'weg' && alien.pflicht?.stufe === 'geht') r.schritt();
     return r;
   }
@@ -141,24 +160,51 @@ setInterval(() => {
   while (faellig <= um) { faellig += 1000 / TAKT; schritt(); }
 }, 10);
 
+let werk: Werkfeld | null = null;
+const haenge = (w: Werkfeld | null): void => { werk = w; };
+/** Zeichnet das Werkfeld so, wie es szene.ts nach der Ankunft tut, nur vor einer leeren Wand. */
+function Welt(): ReactNode {
+  const flaeche = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = flaeche.current!, r = new WebGLRenderer({ canvas, antialias: true }), kamera = new PerspectiveCamera();
+    r.shadowMap.enabled = guete === 'hoch';
+    r.setClearColor(new Color('#5d5566'));
+    let nr = 0;
+    const bild = (): void => {
+      nr = requestAnimationFrame(bild);
+      const { clientWidth: b, clientHeight: h } = canvas;
+      r.setPixelRatio(Math.min(2, devicePixelRatio)); r.setSize(b, h, false);
+      if (!werk) { r.clear(); return; }
+      const { ort, gier, neigung, oeffnung } = endlage(werk.spiel, b / h), hin = richtungAus(gier, neigung);
+      Object.assign(kamera, { fov: oeffnung, aspect: b / h, near: 0.1, far: 80 });
+      kamera.position.set(ort.x, ort.y, ort.z); kamera.lookAt(ort.x + hin.x, ort.y + hin.y, ort.z + hin.z); kamera.updateProjectionMatrix();
+      r.render(werk.szene, kamera);
+    };
+    bild();
+    return () => { cancelAnimationFrame(nr); r.dispose(); };
+  }, []);
+  return <canvas ref={flaeche} className="welt" />;
+}
+
 function Probe(): ReactNode {
   const s = useSyncExternalStore((f) => { hoerer.add(f); return () => { hoerer.delete(f); }; }, () => sicht);
   const z = probe.zeiten.at(-1);
   return (
     <div className="sk">
-      {!wahl.has('ohnehaus') && <iframe id="haus" title="Haus" src="./runde.html?rolle=alien&nurbild=1" />}
+      <Welt />
       <div className="sk-spiel" style={{ background: 'none' }}>
         {!s && (
           <div className="wahl">
             {z && <p><span>{NAMEN[z.spiel]}: {z.sekunden === null ? 'liegen geblieben' : `${z.sekunden.toFixed(1)} s`}, Fehler: {z.fehler}</span></p>}
-            {SPIELE.map((art) => <button key={art} type="button" data-spiel={art} onClick={() => starte(art)}>{NAMEN[art]}</button>)}
+            {ALLE.map((art) => <button key={art} type="button" data-spiel={art} onClick={() => starte(art)}>{NAMEN[art]}</button>)}
           </div>
         )}
-        {s && <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} tu={tu} />}
+        {s && <Minispiel pflicht={s.alien.pflicht} pannen={s.alien.pannen} zeit={s.zeit} guete={guete} haenge={haenge} tu={tu} />}
       </div>
     </div>
   );
 }
-const erstes = SPIELE.find((a) => a === wahl.get('spiel')), ab = wahl.get('ab') === 'weg' ? 'weg' : 'geht';
+const erstes = ALLE.find((a) => a === wahl.get('spiel')), ab = wahl.get('ab') === 'weg' ? 'weg' : 'geht';
 if (erstes) starte(erstes, ab);
+verbindeGeraete();
 createRoot(document.getElementById('root')!).render(<Probe />);

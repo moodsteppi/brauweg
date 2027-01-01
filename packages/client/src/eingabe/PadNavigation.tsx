@@ -10,6 +10,7 @@ import './pad-navigation.css';
  * können, ohne zur Maus zu greifen.
  *
  * - Stick links oder Steuerkreuz: zum nächsten Knopf in diese Richtung.
+ *   Auf einem Schieberegler verstellen links und rechts den Wert.
  * - A (PlayStation ✕, Switch A): den gewählten Knopf drücken. Ist noch keiner
  *   gewählt, drückt A den Hauptknopf der Seite (`data-pad-haupt`, auf der
  *   Startseite „Spielen“ bzw. „Bereit melden“).
@@ -30,7 +31,7 @@ const FENSTER = '[role="dialog"], [aria-modal="true"], dialog[open]';
 const WIEDERHOLEN_AB_MS = 380;
 const WIEDERHOLEN_MS = 150;
 
-type Richtung = 'hoch' | 'runter' | 'links' | 'rechts';
+export type Richtung = 'hoch' | 'runter' | 'links' | 'rechts';
 
 function sichtbar(el: HTMLElement): boolean {
   const r = el.getBoundingClientRect();
@@ -104,10 +105,19 @@ function waehle(el: HTMLElement): void {
  * Wartet der gewählte Knopf nur auf eine Antwort (`aria-disabled`, z. B. „Bereit?“), bleibt er gewählt. Sonst spränge
  * der nächste Druck auf den ersten Knopf der Seite, und der danach öffnete dort etwas.
  */
-function gewaehlt(): HTMLElement | null {
+export function gewaehlt(): HTMLElement | null {
   const el = document.activeElement as HTMLElement | null;
   if (!el || el === document.body || !bereich().contains(el) || !waehlbar(el)) return null;
   return el;
+}
+
+/** Ein Regler nimmt links und rechts selbst: sonst käme man mit dem Controller an ihm vorbei, aber nie an ihn heran. */
+function schiebt(el: HTMLElement, richtung: Richtung): boolean {
+  if (!(el instanceof HTMLInputElement) || el.type !== 'range' || (richtung !== 'links' && richtung !== 'rechts')) return false;
+  if (richtung === 'links') el.stepDown(); else el.stepUp();
+  // Der Browser meldet das nur, wenn ein Mensch schiebt.
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
 }
 
 /** Ein Schritt mit dem Stick. Ohne gewählten Knopf beginnt es beim Hauptknopf, sonst oben links. */
@@ -119,6 +129,7 @@ export function bewege(richtung: Richtung): void {
     waehle(hauptknopf() ?? liste[0]!);
     return;
   }
+  if (schiebt(jetzt, richtung)) return;
   const ziel = naechster(jetzt, richtung, liste);
   if (ziel) waehle(ziel);
 }

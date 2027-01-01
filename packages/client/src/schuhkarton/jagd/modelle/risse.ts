@@ -6,11 +6,14 @@
  */
 import { BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, ShaderMaterial } from 'three';
 
-import { aufFleck, imKleinhaus, klemme, LACHEN, MOEBEL, raumBei, SCHNEE, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { aufFleck, imKarton, klemme, LACHEN, MOEBEL, raumBei, SCHNEE, type Moebel } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { aufTeppich } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 import type { Krater } from '@brauweg/schuhkarton-kern/jagd/typen';
 
+import { bildhoehe } from '../ebene';
 import { FARBE, lage, wuerfel } from '../../modelle/stil-haus';
-import { SPURFARBEN } from './formen';
+import { SPURFARBEN, TEPPICH } from './formen';
+import { anRampe } from './gangbogen';
 
 export interface Rissmodell { netz: InstancedMesh; stelle: (liste: readonly Krater[], zeit: number) => void; entsorgen: () => void }
 
@@ -79,17 +82,20 @@ function form(fein: boolean): BufferGeometry {
 
 /** Farbe des Bodens an dieser Stelle. */
 function boden({ x, y, z }: Krater, m: Moebel | null): string {
-  if (m) return m.art === 'riesensofa' ? '#a9557a' : m.art === 'riesenbett' ? '#e3b558' : m.art === 'werkzeugkiste' ? '#c2503f' : m.art === 'truhe' ? '#dfeaee' : FARBE.holz;
+  if (m) return m.art === 'riesensofa' || m.art === 'armlehne' || m.art === 'sofalehne' ? '#a9557a' : m.art === 'riesenbett' ? '#e3b558' : FARBE.holz;
   if (y > 0.05) return FARBE.holz;
   if (SCHNEE.some((f) => aufFleck(f, x, z))) return '#eef6fa';
   const lache = LACHEN.find((f) => aufFleck(f, x, z));
   if (lache) return SPURFARBEN[lache.farbe as 1 | 2 | 3];
-  if (imKleinhaus(x, z)) return '#e6cfa6';
+  if (imKarton({ x, y, z })) return '#cda06c';
   switch (raumBei(x, z)) {
     case 'kueche': return '#dce7de';
     case 'schlafzimmer': return '#bba9cb';
-    case 'werkstatt': return '#e2dac8';
-    default: return x > 22.2 && x < 32.9 && z > 29.4 && z < 45.4 ? '#6f9caa' : '#d6a97e';
+    case 'flur': return '#e2dac8';
+    case 'garage': return '#a7a2b0';
+    case 'wildgarten': return '#7da05a';
+    case 'badezimmer': return aufTeppich({ x, y: 0, z }) ? '#f3c9d2' : '#8ccbc4';
+    default: return x > TEPPICH.x0 && x < TEPPICH.x1 && z > TEPPICH.z0 && z < TEPPICH.z1 ? '#6f9caa' : '#d6a97e';
   }
 }
 /** Auf einem Möbel darf sie nicht über dessen Rand hinausreichen. */
@@ -149,7 +155,7 @@ export function baueRisse(fein: boolean): Rissmodell {
       da.forEach((k, i) => {
         // Alles aus dem Ort, damit sie auf jedem Gerät und in jedem Bild gleich aussieht.
         const z = wuerfel(Math.round(k.x * 97 + k.z * 1013 + k.um * 10)), moebel = k.y > 0.05 ? MOEBEL.find((f) => Math.abs(f.y - k.y) < 0.05 && Math.abs(f.x - k.x) <= f.b / 2 && Math.abs(f.z - k.z) <= f.t / 2) ?? null : null;
-        netz.setMatrixAt(i, m.copy(lage(k.x, k.y + 0.052, k.z, z() * 2 * Math.PI)));
+        netz.setMatrixAt(i, anRampe(m.copy(lage(k.x, bildhoehe(k) + 0.052, k.z, z() * 2 * Math.PI)), k));
         art.setXYZ(i, k.um, z() * 6.28, groesse(k, moebel) * (0.9 + z() * 0.2));
         netz.setColorAt(i, c.set(boden(k, moebel)));
       });

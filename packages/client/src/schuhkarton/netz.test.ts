@@ -4,6 +4,7 @@ import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ladeZugang, Netz } from './netz';
+import { merkeSkin } from './skin';
 
 class Leitung {
   static alle: Leitung[] = [];
@@ -24,12 +25,12 @@ class Leitung {
 const SCHLUESSEL = 'a'.repeat(48);
 const zugang: AnClient = { t: 'zugang', code: 'ABC234', schluessel: SCHLUESSEL, ich: 'p1' };
 const lobby = (laeuft = false): AnClient => ({
-  t: 'lobby', lobby: { code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 2, alien: 'zufall', leute: [{ id: 'p1', name: 'Bo', da: true }], laeuft } satisfies Lobby,
+  t: 'lobby', lobby: { code: 'ABC234', ich: 'p1', gastgeber: 'p1', plaetze: 2, aliens: [], leute: [{ id: 'p1', name: 'Bo', da: true, skin: 0 }], bots: [1], laeuft } satisfies Lobby,
 });
 
 let netz: Netz;
 const imRaum = (): void => { netz.raumAufmachen('Bo', 2); Leitung.letzte.auf(); Leitung.letzte.sag(zugang); Leitung.letzte.sag(lobby()); };
-beforeEach(() => { vi.useFakeTimers(); sessionStorage.clear(); Leitung.alle = []; netz = new Netz(() => new Leitung() as unknown as WebSocket); });
+beforeEach(() => { vi.useFakeTimers(); sessionStorage.clear(); localStorage.clear(); Leitung.alle = []; netz = new Netz(() => new Leitung() as unknown as WebSocket); });
 afterEach(() => { netz.schliessen(); vi.useRealTimers(); });
 
 describe('Netz', () => {
@@ -38,6 +39,18 @@ describe('Netz', () => {
     expect(Leitung.letzte.gesendet[0]).toEqual({ t: 'neu', v: PROTOKOLL, name: 'Bo', plaetze: 2 });
     expect(netz.stand).toMatchObject({ lage: 'offen', lobby: { code: 'ABC234' }, grund: null });
     expect(ladeZugang()).toMatchObject({ code: 'ABC234', schluessel: SCHLUESSEL });
+  });
+
+  it('wünscht sich in jedem neuen Raum die gemerkte Figur, aber nicht beim Wiederkommen: Da hat man sie noch', () => {
+    merkeSkin(5);
+    imRaum();
+    expect(Leitung.letzte.gesendet[0]).toEqual({ t: 'neu', v: PROTOKOLL, name: 'Bo', plaetze: 2, skin: 5 });
+    Leitung.letzte.ab(); vi.advanceTimersByTime(300); Leitung.letzte.auf();
+    expect(Leitung.letzte.gesendet[0]).toEqual({ t: 'weiter', v: PROTOKOLL, code: 'ABC234', schluessel: SCHLUESSEL });
+    netz.beitreten('Bo', 'ABC234'); Leitung.letzte.auf();
+    expect(Leitung.letzte.gesendet[0]).toMatchObject({ t: 'beitreten', skin: 5 });
+    netz.mitGruppe('Bo', 'g', false); Leitung.letzte.auf();
+    expect(Leitung.letzte.gesendet[0]).toMatchObject({ t: 'gruppe', skin: 5 });
   });
 
   it('kommt nach einem Abriss von selbst mit dem Schlüssel zurück und zeigt solange die Lobby weiter', () => {

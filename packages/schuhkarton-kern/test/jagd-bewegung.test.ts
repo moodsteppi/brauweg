@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DINGE, DURCHGAENGE, FEST, INNEN, LOCHHOEHE, MAUER, MAUSELOECHER, MOEBEL, OEFFNUNG, STARTPLAETZE, TIEFE, TUEREN, WAND, dingBeine, dingFlaeche, festmacher, gangDauer, imKleinhaus, liegtUeber, platzFuerDing, raumBei } from '../src/jagd/arena.js';
+import { ankunft, DINGE, DURCHGAENGE, FEST, FLIEGERWEG, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, FARBWEG, STEIGWEG, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
+import { BADLOECHER, BADTUER } from '../src/jagd/badezimmer.js';
+import { GARAGE, inGarage, VERBINDUNG } from '../src/jagd/grund.js';
 import { Eingabepuffer, beginneGang, lauffigurVon, menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
+import { ROHREBENE, imRohr } from '../src/jagd/rohre.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
+import { imStadt, stadtDavor } from '../src/jagd/stadt.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, fehlerhaft, klotz, runde, spiele } from './jagd-hilfe.js';
 
 /** Ohne die Dinge ist hier ringsum fünf Meter Platz. */
 const FREI = { x: 45.5, y: 0, z: 9 };
-const tischNr = DINGE.find((d) => d.art === 'tisch' && d.x > MAUER.x)!.nr;
+const tischNr = DINGE.find((d) => d.art === 'bank' && d.x > MAUER.x)!.nr;
 /** Die Platte und die Beine, an denen man stößt. */
 const TISCH = dingFlaeche(tischNr, DINGE[tischNr]!), TISCHTEILE = [TISCH, ...dingBeine(tischNr, DINGE[tischNr]!)];
 const gipfel = (v: Lauffigur[]): number => Math.max(...v.map((f) => f.y));
@@ -85,37 +89,48 @@ test('Hochziehen dauert 0,35 s und geht ohne Sprung nicht', () => {
   assert.ok(spiele(start, 40, () => E(0, 1), block).verlauf.every((f) => f.y === 0));
 });
 
-test('jedes Möbel in Menschengröße und jedes Ding auf Beinen ist vom Boden aus zu erklimmen, die Riesenmöbel keins', () => {
+test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige ist zu erklimmen, Schrank, Kühlschrank, Regal und Lampe nicht', () => {
   const beine = DINGE.map((d) => ({ ...dingFlaeche(d.nr, d), art: d.art, teile: dingBeine(d.nr, d) })).filter((d) => d.teile.length > 0);
   for (const m of [...MOEBEL.map((f) => ({ ...f, teile: [] })), ...beine]) {
+    // Was auf dem Tisch steht, von dort aus. Um das Bett hängt die Decke bis auf den Boden, an ihr geht es hinauf.
+    const unten = Math.max(0, unterkante(m) > 2 && m.art !== 'riesenbett' ? unterkante(m) : 0);
     let oben = false;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const ab of [0, 4, 8]) {
-      const start = { x: m.x - dx * (m.b / 2 + 0.9), y: 0, z: m.z - dz * (m.t / 2 + 0.9) };
+    // Vor den Töpfen auf der Fensterbank ist weniger Platz für den Anlauf.
+    const anlauf = m.art === 'blumentopf' ? 0.7 : 0.9;
+    // Die Rückenlehne eines Sofas und das Kopfende erreicht man von der Sitzfläche oder vom Bett aus.
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const ab of [0, 4, 8]) for (const vomSitz of [false, true]) {
+      const start = { x: m.x - dx * (m.b / 2 + anlauf), y: unten, z: m.z - dz * (m.t / 2 + anlauf) };
+      if (vomSitz) { const sitz = MOEBEL.find((s) => ((s.art === 'riesensofa' && m.art === 'sofalehne') || (s.art === 'riesenbett' && m.art === 'kopfende')) && liegtUeber(s, start.x, start.z)); if (!sitz) continue; start.y = sitz.y; }
       if (fehlerhaft(neueLauffigur(start))) continue;
-      oben ||= spiele(start, 50, (i, f) => (f.y >= m.y - 1e-9 && liegtUeber(m, f.x, f.z) ? E() : E(dx, dz, i === ab)), m.teile.length ? [m, ...m.teile] : []).f.y === m.y;
+      oben ||= spiele(start, m.griffig ? 90 : 50, (i, f) => (f.y >= m.y - 1e-9 && liegtUeber(m, f.x, f.z) ? E() : E(dx, dz, i === ab)), m.teile.length ? [m, ...m.teile] : []).f.y === m.y;
     }
     // So weit reichen Sprung und Arme; was höher ist, gehört dem Alien.
-    assert.equal(oben, m.y <= KANTE.hoehe, `${m.art} ${m.id}`);
+    assert.equal(oben, m.griffig !== undefined || m.y - unten <= KANTE.hoehe, `${m.art} ${m.id}`);
   }
 });
 
 // ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
 
 test('jeder Durchgang führt in seiner Zeit ans andere Ende, und unterwegs ändert keine Eingabe etwas', () => {
-  for (const d of DURCHGAENGE) for (const rueck of d.hinaus ? [false] : [false, true]) {
-    const [ein, aus] = rueck ? [d.b, d.a] : [d.a, d.b], f = neueLauffigur(ein);
+  // Durch den Käfig mit der Hakenkanone geht niemand hindurch, und in den beiden Rohren nach oben dreht um, wer springt (jagd-steigrohr.test.ts, jagd-eimer.test.ts).
+  for (const d of DURCHGAENGE.filter((e) => e !== FLIEGERWEG)) for (const rueck of d.hinaus || d.karton || d.art === 'rutsche' ? [false] : [false, true]) {
+    const aus = ankunft(d, rueck), f = neueLauffigur(rueck ? d.b : ankunft(d, true)), vonKante = ['leiter', 'seil', 'wandloch', 'fenster', 'oberlicht'].includes(d.art);
     beginneGang(f, d.nr, rueck);
-    assert.equal(f.zustand, d.art === 'gitter' ? 'quetscht' : 'kriecht');
-    const n = Math.ceil(gangDauer(d) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), i % 3 === 0)), davor = s.verlauf.at(-2)!;
+    const n = Math.ceil(gangDauer(d, rueck) / DT - 1e-6), s = spiele(f, n, (i) => E(Math.sin(i), Math.cos(i), d !== STEIGWEG && d !== FARBWEG && i % 3 === 0)), davor = s.verlauf.at(-2)!;
     assert.ok(davor.gang && s.f.gang === null, d.art);
-    assert.deepEqual(s.vorfaelle, [{ art: 'durch', nr: d.nr }]);
+    assert.deepEqual(s.vorfaelle.map((v) => v.art), vonKante ? ['sprung', 'landung', 'durch'] : ['durch']);
+    assert.deepEqual(s.vorfaelle.at(-1), { art: 'durch', nr: d.nr });
+    const taten = new Set(s.verlauf.slice(1).map((g) => g.zustand));
+    assert.ok(d.art !== 'gitter' || taten.has('quetscht'));
+    assert.equal(taten.has('klettert'), ['oberlicht', 'leiter', 'seil'].includes(d.art) || ((d === STEIGWEG || d === FARBWEG) && !rueck), d.art);
     assert.ok(Math.hypot(s.f.x - aus.x, s.f.y - aus.y, s.f.z - aus.z) < 1e-9 && s.f.amBoden);
-    assert.ok(gipfel(s.verlauf) < WAND.hoehe && Math.min(...s.verlauf.map((v) => v.y)) >= -TIEFE);
+    assert.ok(gipfel(s.verlauf) < (d === STEIGWEG || d === FARBWEG ? d.b.y + 0.01 : d.art === 'oberlicht' ? OBERLICHT + 0.5 : d.a.y + (d.art === 'seil' || d.art === 'leiter' ? PAPPE.hoehe + 0.8 : 3)) && Math.min(...s.verlauf.map((v) => v.y)) >= (d.art === 'rohrloch' || d === FARBWEG ? ROHREBENE : -TIEFE));
   }
 });
 
 // ---------------------------------------------------------------- Wohin man NICHT kommt
 
+const GANGMITTE = (VERBINDUNG.x0 + VERBINDUNG.x1) / 2;
 /** Zufällige, aber zielstrebige Eingaben: eine Richtung länger halten, oft springen, auch gegen Wände. */
 function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: Lauffigur) => void): void {
   const zufall = zufallAus(startwert);
@@ -127,34 +142,41 @@ function zufallsweg(startwert: number, start: Lauffigur, n: number, jedes: (f: L
       rest = 2 + Math.floor(zufall() * 25);
     }
     f = menschSchritt(f, { ...e, springen: zufall() < 0.5 }, DT, HAUS).figur;
+    // In ein Loch gefallen: Unten im Tunnel wäre er im Nu in einem anderen Zimmer. Hier geht es darum, wie weit er oben kommt.
+    if (f.gang) f = neueLauffigur(ankunft(DURCHGAENGE[f.gang.nr]!, true));
+    // Nach Tropfstadt läuft man einfach hinein; dort gilt anderes (jagd-stadt.test.ts).
+    if (imStadt(f.y)) f = neueLauffigur(stadtDavor);
+    // Durch das Bad kommt er bis in die Garage; auch für die gibt es eine eigene Prüfung (jagd-garage.test.ts). Hier kehrt er im Gang wieder um.
+    if (inGarage(f) && f.x > GARAGE.x0 + 2) f = neueLauffigur({ x: GANGMITTE - 0.1, y: 0, z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 });
     assert.equal(fehlerhaft(f, [], HAUS), null, `Startwert ${startwert}, Takt ${i}`);
     jedes(f);
   }
 }
 
-test('kreuz und quer durchs Haus: 60.000 Eingaben, nie in einer Wand, nie auf einer Wand', () => {
+test('kreuz und quer durchs Haus: 60.000 Eingaben, nie in einer Wand, nie auf einer Mauer', () => {
   const hoehen = new Set<number>();
   const starts = [STARTPLAETZE[0]!, { x: 26, y: 0, z: 40 }, { x: 24, y: 0, z: 12 }, { x: 45.5, y: 0, z: 12 }, { x: 41, y: 0, z: 27 }, { x: 58, y: 0, z: 21 }];
   for (const [nr, start] of starts.entries()) zufallsweg(100 + nr, neueLauffigur(start), 10_000, (f) => {
-    assert.ok(f.y < WAND.hoehe - 0.3, `auf ${f.y} m`);
+    if (f.amBoden) assert.ok(MAUERN.every((m) => f.y < m.y), `auf ${f.y} m`);
     if (f.amBoden) hoehen.add(f.y);
   });
   assert.ok(hoehen.has(0) && hoehen.has(1.4) && hoehen.has(1.2), 'der Zufall kam nicht herum');
 });
 
-test('aus dem kleinen Haus geht es nur durch seine drei Öffnungen, von Zimmer zu Zimmer nur durch Türen und Mauselöcher: Hinüber kommt niemand', () => {
+test('über die Pappe des Schuhkartons springt und klettert niemand, von Zimmer zu Zimmer geht es nur durch Türen, Mauselöcher, Rohre und den Gang am Bad: Hinüber kommt niemand', () => {
   // Zufällig gegen die Wände, von beiden Seiten. Wer die Seite wechselt, tut es in einer Öffnung.
   const in_ = (o: { achse: 'x' | 'z'; bei: number; von: number; bis: number }, f: Lauffigur): boolean => {
     const [quer, laengs] = o.achse === 'x' ? [f.x, f.z] : [f.z, f.x];
     return Math.abs(quer - o.bei) < 0.4 && laengs > o.von && laengs < o.bis;
   };
-  const hinaus = [OEFFNUNG.haustuer, OEFFNUNG.hintertuer, OEFFNUNG.loch], durchs = [...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] }));
+  const durchs: Parameters<typeof in_>[0][] = [...[...TUEREN, ...MAUSELOECHER].map((t) => ({ ...t, bei: MAUER[t.achse] })), ...BADLOECHER.map((l) => ({ ...l, achse: 'z' as const, bei: BADTUER.bei })),
+    { achse: 'x', bei: GANGMITTE, von: VERBINDUNG.z0, bis: VERBINDUNG.z1 }];
   let gewechselt = 0;
   for (const [nr, start] of [STARTPLAETZE[0]!, STARTPLAETZE[1]!, { x: 13, y: 0, z: 29 }, { x: 3.8, y: 0, z: 40 }, { x: 32, y: 0, z: 33 }, { x: 58, y: 0, z: 21 }].entries()) {
     let vorher: Lauffigur | null = null;
     zufallsweg(200 + nr, neueLauffigur(start), 10_000, (f) => {
-      if (vorher && imKleinhaus(vorher.x, vorher.z) !== imKleinhaus(f.x, f.z)) { gewechselt++; assert.ok(hinaus.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
-      if (vorher && raumBei(vorher.x, vorher.z) !== raumBei(f.x, f.z)) { gewechselt++; assert.ok(durchs.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
+      if (vorher) assert.equal(imKarton(vorher), imKarton(f), `${f.x} ${f.y} ${f.z}`);
+      if (vorher && !imRohr(vorher.y) && !imRohr(f.y) && raumBei(vorher.x, vorher.z) !== raumBei(f.x, f.z)) { gewechselt++; assert.ok(durchs.some((o) => in_(o, f)), `${f.x} ${f.y} ${f.z}`); }
       vorher = f;
     });
   }
@@ -171,10 +193,10 @@ test('ein Mauseloch ist hoch genug für die Kleinen, auch im Sprung stößt man 
 });
 
 test('nicht durch Boden und Wand, bei jedem Tempo', () => {
-  for (const tempo of [1, 4, 8, 12, 16, 25]) for (let w = 0; w < 12; w++) for (const [x, y, z] of [[TISCH.x, 2, TISCH.z], [24, 2, 12], [39, 1.8, 22], [1, 2.6, 15], [67.2, 1.6, 26], [8.4, 0, 30.4]] as const) {
+  for (const tempo of [1, 4, 8, 12, 16, 25]) for (let w = 0; w < 12; w++) for (const [x, y, z] of [[TISCH.x, 2, TISCH.z], [24, 2, 12], [39, 1.8, 22], [1, 2.6, 15.5], [67.2, 5.9, 26], [8.4, 0, 30.4]] as const) {
     for (const hoch of [-tempo, 0, Math.min(6, tempo)]) {
       const r = (w * Math.PI) / 6;
-      const start: Lauffigur = { ...neueLauffigur({ x, y, z }), amBoden: false, zustand: 'faellt', vx: Math.sin(r) * tempo, vz: Math.cos(r) * tempo, vy: hoch };
+      const start: Lauffigur = { ...neueLauffigur({ x, y, z }), amBoden: false, zustand: 'geworfen', liegt: 3, vx: Math.sin(r) * tempo, vz: Math.cos(r) * tempo, vy: hoch };
       const { verlauf, f } = spiele(start, 60, () => E(), TISCHTEILE);
       const rand = MENSCH.radius - 1e-6;
       for (const v of verlauf) assert.ok(v.y >= 0 && v.x >= INNEN.x0 + rand && v.x <= INNEN.x1 - rand && v.z >= INNEN.z0 + rand && v.z <= INNEN.z1 - rand, `${tempo} m/s: ${v.x} ${v.y} ${v.z}`);
@@ -183,7 +205,7 @@ test('nicht durch Boden und Wand, bei jedem Tempo', () => {
     }
   }
   // Senkrecht auf die dünne Tischplatte, schneller, als irgendetwas im Spiel wirft; und von unten dagegen.
-  for (const vy of [-5, -15, -30, -60]) assert.equal(spiele({ ...neueLauffigur({ x: TISCH.x, y: 6, z: TISCH.z }), amBoden: false, vy }, 40, () => E(), TISCHTEILE).f.y, TISCH.y);
+  for (const vy of [-5, -15, -30, -60]) assert.equal(spiele({ ...neueLauffigur({ x: TISCH.x, y: 4.2, z: TISCH.z }), amBoden: false, vy }, 40, () => E(), TISCHTEILE).f.y, TISCH.y);
   for (const vy of [5, 15, 30, 60]) assert.ok(gipfel(spiele({ ...neueLauffigur(TISCH), y: 0, amBoden: false, vy }, 40, () => E(), TISCHTEILE).verlauf) <= TISCH.y - TISCH.dicke - MENSCH.hoehe + 1e-9);
 });
 
@@ -214,7 +236,7 @@ test('Vorhersage gleich Server: gleiche Eingaben, bitgleich dieselbe Figur, auch
     }
     const eingabe = { ...e, springen: zufall() < 0.4 };
     // Das Gerät rechnet aus der letzten Sicht den nächsten Takt voraus, bevor der Server davon weiß.
-    const voraus = menschSchritt(sicht.ich.figur, eingabe, DT, festFuer(sicht)).figur;
+    const voraus = menschSchritt(sicht.ich.figur, eingabe, DT, festFuer(sicht), sicht.dinge).figur;
     r.handeln(1, { art: 'laufen', ...eingabe, folge });
     r.schritt();
     sicht = JSON.parse(JSON.stringify(r.sichtFuer(1)));
@@ -248,6 +270,20 @@ test('Eingabepuffer: Aussetzer laufen kurz weiter und werden verrechnet, schnell
   assert.equal(q.ack, 0);
   q.lege(E(1), 1);
   assert.equal(q.naechste().x, 1);
+
+  // Ein Druck auf den großen Knopf gilt genau einmal, auch wenn seine Nachricht spät kommt, verworfen wird oder der Takt sich etwas ausdenken muss.
+  const zug = (p: Eingabepuffer, n: number): number => Array.from({ length: n }, () => p.naechste()).filter((e) => e.zieht).length;
+  const s = new Eingabepuffer(), zieht = (folge?: number): void => s.lege({ ...E(1), zieht: true }, folge);
+  zieht(1);
+  assert.equal(zug(s, 4), 1);
+  zieht(2);
+  assert.ok(s.ack === 2 && zug(s, 3) === 1, 'der Nachzügler');
+  s.leeren();
+  for (let f = 1; f <= 20; f++) if (f === 2) zieht(f); else s.lege(E(1), f);
+  assert.equal(zug(s, 10), 1, 'aus dem Stau');
+  s.leeren();
+  zieht();
+  assert.equal(zug(s, 5), 1, 'ohne Nummer');
 
   const bot = new Eingabepuffer();
   bot.lege(E(0, 1));

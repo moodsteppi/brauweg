@@ -9,7 +9,8 @@
 /** Stützpunkte [Zeit ab Beginn der Schicht in s, Wert], zeitlich aufsteigend. */
 export type Bahn = readonly (readonly [number, number])[];
 
-export type Quelle = 'sine' | 'triangle' | 'square' | 'sawtooth' | 'rauschen';
+/** `aufnahme`: ein Stück aus der Tonspur, die das Spiel mitbringt; alles andere rechnet der Browser. */
+export type Quelle = 'sine' | 'triangle' | 'square' | 'sawtooth' | 'rauschen' | 'aufnahme';
 
 export interface Filter {
   art: BiquadFilterType;
@@ -29,6 +30,11 @@ export interface Schicht {
   /** Verlauf der Lautstärke, 0 bis 1. Endet immer bei 0, sonst knackt es. */
   huelle: Bahn;
   filter?: Filter;
+  /** Nur bei `aufnahme`: Beginn und Länge in der Tonspur (s), und wie schnell sie läuft. Schneller heißt auch höher, wie bei einem Tonband. */
+  stueck?: readonly [ab: number, dauer: number];
+  /** Nur bei `aufnahme`: Sie läuft ab `stueck` im Kreis über so viele Sekunden, bis sie jemand beendet. `dauer` ist dann `Infinity`. */
+  schleife?: number;
+  tempo?: number;
 }
 
 export type Rezept = readonly Schicht[];
@@ -61,6 +67,12 @@ export const bogen = (dauer: number, an: number, aus: number): Bahn => [[0, 0], 
 
 // ---------------------------------------------------------------- Bausteine
 
+/** Eine Aufnahme aus der Tonspur. Sie ist schon geschnitten und ausgeblendet, deshalb lässt die Hülle sie, wie sie ist. */
+export function aufnahme([von, lang]: readonly [ab: number, dauer: number], tempo = 1, laut = 1, ab = 0, filter?: Filter): Schicht {
+  const dauer = lang / tempo;
+  return { quelle: 'aufnahme', ab, dauer, laut, huelle: [[0, 1], [dauer, 1]], stueck: [von, lang], tempo, filter };
+}
+
 /** Ein angeschlagener Ton, der von `von` nach `bis` gleitet. */
 export function perk(quelle: Quelle, von: number, bis: number, dauer: number, laut: number, ab = 0, filter?: Filter): Schicht {
   return { quelle, ab, dauer, laut, hoehe: [[0, von], [dauer, bis]], huelle: schlag(dauer), filter };
@@ -91,6 +103,11 @@ export function wertBei(bahn: Bahn, t: number): number {
   }
   return vor[1];
 }
+
+/** Dasselbe `um`-mal so hoch. Eine Aufnahme läuft dafür schneller und ist entsprechend kürzer. */
+export const versetzt = (r: Rezept, um: number): Rezept => (um === 1 ? r : r.map((s) => (s.quelle === 'aufnahme'
+  ? { ...s, dauer: s.dauer / um, tempo: (s.tempo ?? 1) * um, huelle: s.huelle.map(([t, w]) => [t / um, w] as const) }
+  : { ...s, hoehe: s.hoehe?.map(([t, h]) => [t, h * um] as const), filter: s.filter && { ...s.filter, bahn: s.filter.bahn.map(([t, h]) => [t, h * um] as const) } })));
 
 export const laenge = (r: Rezept): number => r.reduce((m, s) => Math.max(m, s.ab + s.dauer), 0);
 
