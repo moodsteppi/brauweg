@@ -2,7 +2,7 @@
  * Der Damm im Wildgarten: zu, wird gerade aufgekurbelt oder offen, für alle zu sehen (Sicht.damm). Davor staut sich der Fluss, und ist er offen, schießt das Wasser hindurch und reißt
  * das Papierboot mit. Alles folgt aus seinem Ausgang: Wie man ihn aufbekommt, steht in durchgang.ts und knack/kurbeln.ts, wie das Alien ihn wieder zuschießt, in waffen.ts.
  *
- * Aktionen: keine. Schreibt: welt.damm. An der Bewegung ändert er nichts: Die Strömung bleibt für Gerät und Server immer dieselbe.
+ * Aktionen: keine. Schreibt: welt.damm, nur das Quietschen der Kurbel schreibt knacken.ts hinein. An der Bewegung ändert er nichts: Die Strömung bleibt für Gerät und Server immer dieselbe.
  */
 import { WILDWEGE } from './arena.js';
 import { istKurbel } from './tun.js';

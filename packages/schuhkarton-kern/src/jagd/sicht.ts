@@ -240,9 +240,9 @@ function fliegerSicht(welt: Welt, alien: boolean): Fliegerstand {
 }
 /** Wie hoch der Fluss steht, sieht jeder. Dass gerade jemand kurbelt, sieht das Alien nur, wenn es hinschaut; sonst steht dort für es alles still wie beim Anpfiff. */
 function dammSicht(welt: Welt, alien: boolean): Dammstand {
-  const { lage, seit, weit } = welt.damm;
-  if (alien && lage !== 'offen' && (istWeg(welt) || !siehtStelle(welt, DAMMWEG.a))) return { lage: 'zu', seit: 0, weit: 0 };
-  return { lage, seit: r3(seit), weit: r3(weit) };
+  const { lage, seit, weit, quietschUm } = welt.damm;
+  if (alien && lage !== 'offen' && (istWeg(welt) || !siehtStelle(welt, DAMMWEG.a))) return { lage: 'zu', seit: 0, weit: 0, quietschUm: null };
+  return { lage, seit: r3(seit), weit: r3(weit), quietschUm };
 }
 /** Es steht nicht fest an seinem Platz wie ein Ding: Wo es im Dunkeln steht und wer damit fährt, muss das Alien selbst sehen. In einer Hand sieht es jeder. */
 function flitzerSicht(welt: Welt, alien: boolean): FlitzerSicht | null {
@@ -312,7 +312,7 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     case 'gloeckchen': return { art: 'gloeckchen', ort: s6(a.ort), schwung: s6(a.schwung), neigung: s6(a.neigung), gehalten: r3(a.gehalten), stoesse: a.stoesse.map((s) => ({ schritt: s.schritt, stoss: s3(s.stoss) })), ...laeuft(a) };
     case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
     case 'kippkasten': case 'echo': case 'halbieren': case 'schatten': case 'kaefer': return gerundet(a, r3);
-    case 'kurbeln': return { art: 'kurbeln', seit: r3(a.seit), wellen: [...a.wellen], zaehne: a.zaehne, anzahl: a.anzahl, zuletzt: a.zuletzt };
+    case 'kurbeln': return { ...a };
     // Der Pegel genauer als der Rest: Das Gerät rechnet Schritt für Schritt weiter, und knapp am Rand entscheidet das letzte Stück.
     case 'giessen': return { art: 'giessen', seit: r3(a.seit), schritt: a.schritt, pegel: r5(a.pegel), strahl: r5(a.strahl), giesst: a.giesst, gehalten: r3(a.gehalten), durst: [...a.durst] };
   }

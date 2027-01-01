@@ -61,14 +61,18 @@ export function grobeRichtung(von: Punkt, nach: Punkt, wackelt: number): number 
   return ((Math.round((w * RICHTUNGEN) / (2 * Math.PI)) % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN;
 }
 
-/** Kein Alien überhört das, außer es ist weg, etwas dröhnt, oder es hat nur noch Ohren für seine Kreatur. Es erfährt nur, aus welcher Richtung es kam. */
-export function laermt(k: Kontext, ort: Punkt): void {
+/** Kein Alien überhört das, außer es ist weg, etwas dröhnt, oder es hat nur noch Ohren für seine Kreatur. Es erfährt nur, aus welcher Richtung es kam. true: Eines hat es gehört. */
+export function laermt(k: Kontext, ort: Punkt): boolean {
+  let gehoert = false;
   const { welt } = k, uebertoent = nurKreatur(welt) || welt.pannen.some((p) => DROEHNT.has(p.spiel));
   for (const alien of welt.aliens) {
     // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
     const richtung = grobeRichtung(alien.hand, ort, (k.zufall() * 2 - 1) * KRACH.wackelt);
-    if (!istWeg({ alien }) && !uebertoent) k.melde({ art: 'laerm', richtung }, alien.nr);
+    if (istWeg({ alien }) || uebertoent) continue;
+    gehoert = true;
+    k.melde({ art: 'laerm', richtung }, alien.nr);
   }
+  return gehoert;
 }
 
 const machtKrach = (f: Mensch): boolean => f.ort === 'haus' && !imKarton(f) && f.gang === null && !wirdGefuehrt(f) && f.liegt <= 0;
