@@ -20,7 +20,7 @@ import { STUDIO } from './wild';
 /** Wer entkommt, geht durch eines der Gartentore. Dort fängt sein Film an, deshalb hat jeder Ausgang je Tor einen; nur aus dem Wildgarten geht es an einer Stelle hinaus. */
 const WILD = ['eichhorn', 'maeher', 'papierboot'];
 /** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
-const WEGE = [...AUSGAENGE.flatMap((d) => (WILD.includes(d.art) ? [d] : GARTENTORE.map((t) => ({ ...d, art: `${d.art}, Tor ${t.nr}`, nr: fluchtweg(d.nr, t.nr) })))), AUSGAENGE.find((d) => d.art === 'klappe')!, { ...FLIEGERWEG, a: { x: LOCH.x - 1, y: LOCH.y, z: LOCH.z }, b: { x: LOCH.x + 1, y: LOCH.y, z: LOCH.z } }, ...MOMOWEGE];
+const WEGE = [...AUSGAENGE.flatMap((d) => (WILD.includes(d.art) ? [d] : GARTENTORE.map((t) => ({ ...d, art: `${d.art}, Tor ${t.nr}`, nr: fluchtweg(d.nr, t.nr) })))), AUSGAENGE.find((d) => d.art === 'klappe')!, { ...FLIEGERWEG, a: { x: LOCH.x, y: LOCH.y, z: LOCH.z + 1 }, b: { x: LOCH.x, y: LOCH.y, z: LOCH.z - 1 } }, ...MOMOWEGE];
 const QUER = 844 / 390, HOCHKANT = 390 / 844, TAKT = 1 / 30;
 /** Oben und unten liegt der schwarze Balken (schuhkarton.css, .sk-film): Dahinter sieht man nichts. */
 const FREI = 1 - 2 * 0.09;
