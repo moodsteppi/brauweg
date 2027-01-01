@@ -340,7 +340,8 @@ export class Menschkamera {
       b.x = naehere(b.x, soll.x, 18, dt);
       b.z = naehere(b.z, soll.z, 18, dt);
       // Die Höhe folgt träger: Beim Hüpfen soll die Figur springen und nicht das Zimmer.
-      b.y = naehere(b.y, soll.y, 9, dt);
+      // Auf der Rampe im Spinnentunnel nicht, wenn es dort auf der Kreatur hinabgeht: Käme sie zu spät nach, stieße sie an die Decke und rückte ihm bis an den Hinterkopf.
+      b.y = naehere(b.y, soll.y, f.faehrt && schraeg !== 0 ? 45 : 9, dt);
     }
     const im = f.y + tiefe(f), unterm = !f.stadt && im > -1e-6 && im < RAUMSCHIFF.unten && Math.hypot(f.x - RAUMSCHIFF.x, f.z - RAUMSCHIFF.z) < RAUMSCHIFF.radius + GEDUCKT.rand ? 1 : 0;
     this.duckt = b ? naehere(this.duckt, unterm, GEDUCKT.rate, dt) : unterm;

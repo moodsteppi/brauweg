@@ -160,22 +160,22 @@ function hecht(p: Pose, l: Lauf): void {
 
 /** 5, unten und sehr tief: Die Füße gehen voraus, der Rücken biegt sich nach hinten, bis er fast den Boden streift. Zuletzt kommt der Kopf. */
 function limbo(p: Pose, l: Lauf): void {
-  const h = hindurch(l), { u, b } = h, biegt = stufe(0.06, 0.3, u) * (1 - stufe(0.8, 1, u)), w = Math.sin(u * 30) * biegt, tief = bauch(l) + 0.01;
+  const h = hindurch(l), { u, b } = h, biegt = stufe(0.06, 0.3, u) * (1 - stufe(0.8, 1, u)), w = Math.sin(u * 30) * biegt, tief = Math.max(0.3, bauch(l) + 0.07);
   hocke(p, h.hocke * (1 - biegt) * 0.9);
   p.kipp += h.schraeg * biegt;
   // Erst schieben sich die Füße vor, der Kopf bleibt noch. Am Ende ist sie ihrem Platz ein Stück voraus: Aufrichten kann sie sich erst, wenn auch der Kopf hindurch ist.
   p.wurzelZ += (0.2 * biegt + 0.2 * stufe(0.5, 0.8, u) * (1 - stufe(0.9, 1, u)) + 0.08 * satz(u)) / b;
-  p.wurzelY += (0.03 * biegt) / b;
   aufDerSchraege(p, h, biegt);
   p.beckenY = mische(p.beckenY, tief / b, biegt);
-  p.beckenKipp -= 1.3 * biegt;
-  p.beuge -= 0.2 * biegt;
+  // Die Knie tragen, die Hüfte schiebt sich vor, und von dort an liegt alles waagerecht in der Luft.
+  p.beckenKipp -= 1.05 * biegt;
+  p.beuge -= 0.5 * biegt;
   p.neige += 0.06 * w;
-  p.kopfNick -= 0.1 * biegt;
+  p.kopfNick -= (l.bau.schmuck === 'churro' ? 0.3 : 0.95) * biegt;
   for (const [s, g] of SEITEN) {
-    arm(p, s, mische(0.5, -0.1, biegt), mische(0.45, 0.86, biegt) + 0.05 * g * w, 0.1, 0.86);
+    arm(p, s, mische(0.5, 0.15, biegt), mische(0.45, 0.9, biegt) + 0.04 * g * w, 0.1, 0.9);
     // Kleine Schritte, auf den Fersen.
-    fuss(p, s, { x: mische(1.3, 1.7, biegt), y: 0.06 * Math.max(0, g * w), z: biegt * (0.5 + 0.12 * g * w) * Math.min(1, 0.28 / b), kipp: -0.12 * biegt, dreh: 0.3, knie: 0.9 * biegt });
+    fuss(p, s, { x: mische(1.3, 1.7, biegt), y: 0.06 * Math.max(0, g * w), z: biegt * (0.1 + 0.05 * g * w) / b, kipp: 0.1 * biegt, dreh: 0.3, knie: 0.9 * biegt });
   }
   lege(p, { auge: 1.25, blickY: 0.5 * biegt, braue: 0.5, zorn: -0.3 * biegt, mundBreit: 0.7, mundBogen: -0.05, mundAuf: 0.12 });
 }

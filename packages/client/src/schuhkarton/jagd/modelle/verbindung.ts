@@ -243,9 +243,9 @@ function laserreste({ heizraum: { k, oben } }: Haus): void {
   });
 }
 
-/** Vor dem Lasernetz und dahinter: Darin stieße jeder mit dem Kopf daran, der oben hindurchspringt. */
-const LATERNEN = [28.6, 35.8] as const;
-/** Laternen aus Nussschalen, und durch die Luke fällt die Glut aus dem Heizraum. */
+/** Vor dem Lasernetz: Darin stieße jeder mit dem Kopf daran, der oben hindurchspringt. */
+const LATERNEN = [28.6] as const;
+/** Eine Laterne aus einer Nussschale, und durch die Luke fällt die Glut aus dem Heizraum. */
 function lichter({ heizraum: { k, oben, boden: b } }: Haus): void {
   k.an(b, () => k.bei(amBoden(LUKE.x, 0.022, MITTE - 0.35), () => k.fleck(FLECK.schein, 1.1, 0.95, GLUT, 0.3, 0.5)));
   k.an(oben, () => { for (const x of LATERNEN) k.stueck(() => k.bei(lage(x, V.hoch + gangboden(x), MITTE), () => {
