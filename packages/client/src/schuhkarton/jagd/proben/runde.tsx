@@ -3,7 +3,7 @@
  *   rolle=mensch|alien   menschen=1..6   aliens=2 (das zweite steht bei ax2=/az2=)   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|gruen (x=, z=, winkel=, strecke=, meldung=1)|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|bett (spalte=0..5, reihe=0..5, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
- *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
+ *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren|inkursion (nach=<Sekunden>; als Mensch auslösen, als Alien reparieren)   stellt eine
  *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), momofilm (art=…, nach=<Sekunden>: der Fluchtfilm auf der Kreatur), kurbeln (am Damm), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *        waffe (art=klappe|… stand=liegt|hand|davor|falsch|spielt): der Ausgang ist offen, und die Waffe dazu liegt da, ist in der Hand oder macht ihn gerade zu; als Mensch steht man davor
@@ -493,6 +493,20 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     // Gleich zu Beginn geht noch keine.
     if (wahl.get('pause') !== '1') welt.zeit += PANNE.ruhe;
     return () => { if (wahl.get('los') === '1' && welt.streiche.length === 0) runde.handeln(wer + 1, { art: 'tun' }); };
+  },
+  // Die Inkursion, zum Aufnehmen: Als Mensch steht man am Hebel und zieht ihn nach `nach` Sekunden; als Alien ist schon alles kaputt, und man dreht die Zeit zurück.
+  inkursion: () => {
+    const s = STREICHE.find((e) => e.spiel === 'planet')!, ab = welt.zeit + zahl('nach', 2);
+    if (rolle === 'alien') {
+      istDa(STATIONEN.planet.x, STATIONEN.planet.z); panne('planet'); setze(0, 26.6, 0, 28);
+      let geht = false;
+      // Erst zusehen, wie es brodelt, dann beginnt das Reparieren von selbst.
+      return () => { if (!geht && welt.zeit >= ab) geht = runde.handeln(0, { art: 'reparieren', spiel: 'planet' }); };
+    }
+    istDa(10, 8); setze(0, s.x, s.y, s.z, s.winkel); setze(1, s.x + 4, 0, s.z + 3, -2.2);
+    welt.zeit += PANNE.ruhe;
+    let gezogen = false;
+    return () => { if (!gezogen && welt.zeit >= ab + PANNE.ruhe) gezogen = runde.handeln(1, { art: 'tun' }); };
   },
   // Das Licht ist aus: Der Pfeil zeigt den Weg zum Schalter. Bei `davor` ist die Hand schon dort.
   station: () => { istDa(33, 40); panne('schalter'); setze(0, 26.6, 0, 28); },

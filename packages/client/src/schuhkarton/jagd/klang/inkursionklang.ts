@@ -2,14 +2,14 @@
  * Welche Klänge der Inkursion zwischen zwei Bildern fällig sind. Alles hängt an derselben Zahl wie das Bild (inkursionU): Läuft sie vorwärts, reißt, fliegt und kracht es;
  * läuft sie zurück, kommt dasselbe rückwärts, so schnell, wie das Alien dreht.
  */
+import { TAKTE, type Taktart } from '../modelle/planet/inkursion';
 import type { Inkursionsname } from './inkursionklaenge';
 
 type Art = 'riss' | 'rakete' | 'einschlag' | 'stoss';
-/** Bei welchem u was geschieht: erst der Riss, dann Schlag auf Schlag Raketen und ihre Einschläge, zuletzt der Zusammenstoß. */
-export const MARKEN: readonly (readonly [number, Art])[] = [
-  [0.02, 'riss'], [0.17, 'rakete'], [0.24, 'rakete'], [0.28, 'einschlag'], [0.33, 'rakete'], [0.38, 'einschlag'], [0.43, 'rakete'], [0.47, 'einschlag'], [0.52, 'rakete'],
-  [0.55, 'einschlag'], [0.59, 'rakete'], [0.62, 'einschlag'], [0.65, 'rakete'], [0.69, 'einschlag'], [0.76, 'stoss'],
-];
+/** Was man davon hört. Das Wetterleuchten in den Wolken und die fliegenden Brocken bleiben stumm, sonst wäre es nur noch Lärm. */
+const KLINGT: Partial<Record<Taktart, Art>> = { riss: 'riss', start: 'rakete', einschlag: 'einschlag', beruehrung: 'stoss', kern: 'einschlag' };
+/** Bei welchem u was zu hören ist: dieselbe Liste, aus der auch das Bild gezeichnet wird, damit kein Knall neben seinem Blitz liegt. */
+export const MARKEN: readonly (readonly [number, Art])[] = TAKTE.flatMap((t) => { const art = KLINGT[t.art]; return art ? [[t.u, art] as const] : []; });
 /** Ab hier brodelt es. */
 export const BRODELT = 0.85;
 

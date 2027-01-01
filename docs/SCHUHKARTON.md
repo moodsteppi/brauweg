@@ -952,16 +952,16 @@ seinen festen Ort im Haus, das Rohr in der Küche, den Lichtschalter im Schlafzi
 | `spurlos` | `suppe` (alles voller Rauch), `rohr` (Rohrbruch, alles nass) | keine Spuren am Boden, bei Rauch dazu drei Viertel des Lichtkreises |
 | `taub` | `kessel` (er pfeift ohne Ende), `teller` (es klirrt), `fernseher` (er plärrt), `motor` (er dröhnt), `heizung` (sie hämmert in allen Rohren) | es kann nicht horchen; bei Fernseher und Motor überhört es dazu jeden Krachmacher |
 | `zaeh` | `fliege` (sie kitzelt), `muell` (klebt an den Fingern) | jede Pause der Hand dauert 1,6-mal so lange |
-| `langsam` | `socken` (nasse, kalte Füße), `katze` (hängt am Bein), `wanne` (sie läuft über, alles ist glitschig) | nur noch 68 % so schnell |
+| `langsam` | `socken` (nasse, kalte Füße), `katze` (hängt am Bein), `wanne` (sie läuft über, alles ist glitschig), `planet` (Inkursion: die Zeit hakt) | nur noch 68 % so schnell |
 | `faustlos` | `buecher` (das Regal wackelt) | es kann nicht schlagen |
 
-- Sechzehn Spiele, aber nur sechs Störungen: Sonst müsste man für jedes eine neue Regel lernen. Es ist nie zweierlei auf einmal kaputt, und
+- Siebzehn Spiele, aber nur sechs Störungen: Sonst müsste man für jedes eine neue Regel lernen. Es ist nie zweierlei auf einmal kaputt, und
   ein Spiel kommt erst wieder, wenn fünf andere dran waren. Das Licht geht in jeder Runde als Erstes oder Zweites aus.
 - Beim Anpfiff repariert es schon etwas (nie das Licht): erst der Flug dorthin, dann 8 bis 12 s das Spiel. Das ist der Vorsprung, um aus dem Schuhkarton und ins erste Versteck zu kommen.
 - **Ab und zu.** Von allein kommt die erste Panne 30 bis 40 s nach seiner ersten Rückkehr, jede weitere 65 bis 85 s nach der letzten Reparatur, auch nach der einer Sabotage. In den
   letzten 30 s geht nichts mehr kaputt. Wer das Alien spielt, will jagen: Alle 20 bis 30 s kam es aus den Minispielen kaum heraus, alle zwei Minuten merkte man kaum etwas davon.
 
-**Sabotagen** (`jagd/streich.ts`, im Code heißen sie Streiche): Sechs Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen, und mit den Dominosteinen locken sie das Alien weg. Über der Stelle schwebt ein
+**Sabotagen** (`jagd/streich.ts`, im Code heißen sie Streiche): Sieben Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen, und mit den Dominosteinen locken sie das Alien weg. Über der Stelle schwebt ein
 lila Pfeil, solange es geht. Auf der Karte steht dort von Anfang an ein Blitz: grau, solange es noch nicht geht, gelb und größer, sobald es geht, und weg, wenn in dieser Runde nichts mehr
 geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er heißt. Das Alien sieht nichts davon.
 
@@ -974,14 +974,18 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 | Motor, im Raumschiff in der Garage | Man klettert durch die Luke hinein und reißt dreimal am Seil; er springt an, außen fliegt die Motorplatte auf, und es raucht | `motor`, wie beim Fernseher: Das Alien hört gar nichts mehr; das gibt es nur als Sabotage |
 | Wasserhahn, auf dem Rand der Badewanne | Man dreht ihn auf; die Wanne läuft über, und das Bad wird nass | `wanne`, das Alien ist langsam; das gibt es nur als Sabotage |
 | Ventil am Heizkessel, Heizraum | Man dreht das große Rad zu weit auf; der Zeiger steigt ins Rote, das Überdruckventil springt auf, es dampft, und im ganzen Haus hämmern die Rohre | `heizung`, das Alien kann nicht horchen; das gibt es nur als Sabotage |
+| Hebel am Sockel des kleinen Planeten, Terrarienraum | Man zieht den Hebel: Im Glaskasten reißt der Raum auf, eine zweite Erde erscheint, beide beschießen sich mit Raketen und stoßen zusammen; danach brodelt es | `planet`, das Alien ist langsam; das gibt es nur als Sabotage |
 
+- **Die Inkursion** hängt mit allem Sichtbaren und Hörbaren an einer Zahl `u`, 0 heil bis 1 zusammengestoßen (`inkursionU` in `jagd/inkursion.ts` des Kerns): ab dem Zug am Hebel läuft sie vorwärts, solange es kaputt ist, bleibt sie 1,
+  und beim Zurückdrehen läuft sie rückwärts. Deshalb sehen alle, wie weit das Alien schon ist (`sicht.planet.zurueck`), anders als bei den anderen Spielen: Der Planet steht mitten im Raum. Was bei welchem `u` geschieht, steht einmal in
+  `TAKTE` (`modelle/planet/inkursion.ts`); Bild und Ton lesen dieselbe Liste.
 - **Die Dominosteine sind ein Köder.** Wer sie anstößt, läuft in die andere Richtung; nach 8 s (`STREICH.ablauf`) fällt der große, und jedes Alien hört dort denselben Lärm wie von einem Krachmacher, mit der groben
   Richtung am Bildrand (`laermt` in `krach.ts`). Es sieht nicht, ob dort jemand ist. Kaputt ist nichts, deshalb geht es vom Anpfiff an, auch neben einer Panne, und sooft man will: 22 s liegen die Steine, dann
   stehen sie in gut 2 s wieder auf (`STREICH.domino`). Dröhnen Fernseher oder Motor oder repariert das Alien, hört es nichts. Bis 30.12.2026 krachte der letzte Stein ins Tellerregal, und das Alien konnte nicht horchen.
 - **Hat eine Stelle Pause, sagt es der Knopf.** Wer davorsteht, sieht ihr Bild blass auf dem Sprungknopf und darunter „in 12 s“ mit einem Ring, der sich füllt. Repariert das Alien noch oder ist etwas kaputt, weiß niemand,
   wann es weitergeht: Dann steht dort „Später“. Was in dieser Runde nicht mehr geht, heißt „Benutzt“. Der Knopf springt dabei weiter, das sagt das kleine Zeichen in seiner Ecke. Die Zeit kommt vom Kern (`wieder` in `streicheAus`),
   und nur die Menschen erfahren sie.
-- Auto und Laser gehen je Runde nur einmal. Der Fernseher geht dreimal an (`STREICH.fernseher`): Ist er aus, sieht ihm niemand an, dass er schon lief. Der Motor geht zweimal (`STREICH.motor`), denn er ist der weiteste Weg. Der Wasserhahn und die Heizung gehen auch zweimal (`STREICH.wanne`, `STREICH.heizung`). Bereit ist eine dieser sechs Stellen erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
+- Auto und Laser gehen je Runde nur einmal. Der Fernseher geht dreimal an (`STREICH.fernseher`): Ist er aus, sieht ihm niemand an, dass er schon lief. Der Motor geht zweimal (`STREICH.motor`), denn er ist der weiteste Weg. Der Wasserhahn, die Heizung und der Planet gehen auch zweimal (`STREICH.wanne`, `STREICH.heizung`, `STREICH.planet`). Bereit ist eine dieser sieben Stellen erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
 - Umsonst ist es nicht: Man ist 3 s laut, und das Alien weiß, wo eben jemand war. Horcht es in dieser Zeit, hat es ihn.
 - **Läuft der Fernseher oder der Motor,** warnt er das Alien alle 2,5 s aus seiner Richtung, mit demselben Zeichen wie ein Krachmacher (`KRACH.droehnt`), und zwar jedes, das weiter als 6 m weg ist. Der Motor wird mit
   fünf Steckern wieder still, außen an der offenen Motorplatte. Der Fernseher wird mit einem einzigen Druck auf den roten Knopf. Das ist kein Rätsel, deshalb gelten hier weder die 2,5 s Mindestzeit noch das Horchen zur Belohnung: Nach dem Druck fällt noch das Bild zusammen (`WEG.knopf`, 0,5 s), dann geht es zurück.
@@ -1004,7 +1008,7 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 
 **Der Flug zum Kaputten** (`jagd/anflug.ts`). Zwischen Jagd und Minispiel gibt es keinen Schnitt: Die Kamera fliegt in 1,05 s von genau dort, wo sie im letzten Bild stand, im Bogen über
 Mauern und Möbel vor den Gegenstand und steht am Ende so nah davor, dass das Kaputte gerade ganz im Bild ist. Dort wird es repariert, mitten im Haus. Danach ist die Kamera in 0,83 s wieder über der
-Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle sechzehn Spiele, auch für das erste beim Anpfiff, und für die dreizehn Waffen.
+Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle siebzehn Spiele, auch für das erste beim Anpfiff, und für die dreizehn Waffen.
 
 - **Wann**, sagt allein der Server mit der Stufe; `FLUG` füllt nur `WEG.dauer`. Wer das eine ändert, prüft das andere (`anflug.test.ts`). Kommt die Meldung spät, fliegt sie schneller, und bis sie
   da ist, bleibt die Leiste zu, auch wenn das Spiel schon läuft.
@@ -1045,6 +1049,7 @@ Darüber liegt nur eine schmale Leiste mit Satz, Fortschritt, Zeit und „Weggeh
 | `motor` | fünf Stecker aus dem Motor ziehen, immer nur einen, der gerade nicht funkt | an einem gezogen, der Funken sprüht: Er bleibt stecken | Takt je Stecker 1,5 bis 2,3 s, gut die Hälfte davon funkt er |
 | `wanne` | sechsmal an dem Griff drehen, an dem das Wasser gerade rüttelt | am anderen gedreht, es spritzt | höchstens 12 s, dann ist es von allein zu |
 | `heizung` | vier Steigrohre gleich hoch stellen: Jedes der drei Ventile dazwischen schiebt etwas vom volleren ins leerere | gibt es nicht; wer falsch herum dreht, braucht nur länger | 5 bis 7 Drehungen |
+| `planet` | Zeit zurückdrehen: den Zeitring um beide Erden mit dem Finger gegen den Uhrzeigersinn ziehen (oder Pfeil links, Stick) | gibt es nicht; loslassen oder falsch herum lässt die Zeit langsam wieder vorlaufen | drei Umdrehungen, höchstens 1,1 je Sekunde |
 
 Auch hier gilt: Keine zwei Spiele mit derselben Bewegung, weder untereinander noch mit einem Knackspiel.
 
@@ -1125,7 +1130,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
   flieger.ts  luftweg.ts  takt.ts             der Weg durch die Luft: was daraus für die Runde folgt; zielen, hangeln, fliegen; der Takt am großen Knopf
   fehlstart.ts  fliegerplatz.ts  fliegerlage.ts   das Raumschiff kracht ins Rolltor; Maße; wer gerade außer Reichweite ist und was der Knopf dort tut
-  spiele/  bots/                              sechzehn Minispiele des Alien und dreizehn mit den Waffen (spiele/waffen/), zwei Bots
+  spiele/  bots/                              siebzehn Minispiele des Alien und dreizehn mit den Waffen (spiele/waffen/), zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
   Schuhkarton.tsx                 Eingang, Warteraum, Runde, Ergebnis
@@ -1493,6 +1498,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | Pannen `panne_*` außer `panne_socken`, und `kessel_pfeift` | Aufnahme |
 | Filme (`filmklaenge.ts`): Laser, Rohr, Domino, Teller, Aufziehauto, Strom, Einmachglas (`glas_rein`, `deckel_schraubt`, `glas_klopft`) | Aufnahme |
 | Heizkessel: `panne_heizung` (dumpfer Schlag, dann beult Blech), `heizung_klopft` | Aufnahmen, tiefer gespielt; `heizung_gluckert` und die Musik zum Reparieren (`bett_heizung`) sind gerechnet |
+| Inkursion (`inkursionklaenge.ts`): `panne_planet`, `ink_riss`, `ink_rakete`, `ink_einschlag`, `ink_stoss` (mit tiefem Nachhall), `ink_grollen`, dazu alles bis auf das Grollen noch einmal rückwärts (`*_rueck`) fürs Zurückdrehen; Musik `bett_planet` | gerechnet, keine Aufnahmen und nichts aus einem Film |
 | Motoren: `motor_hustet`, `motor_an`, `motor_laeuft`, `flitzer_faehrt`, `maeher_tuckert`, `schiff_startet`; dazu `tor_reisst`, `waffe_schuss`, `spuelung`, `deckel_knarrt`, `fernseher_an` | Aufnahmen und Selbstgebautes |
 | Zeichen des Spiels mit Orchester (Bläser, Streicher, Harfe, Glocken, Becken): `schluessel`, `schluessel_alle`, `behoben`, `entkommen`, `sieg_mensch`, `sieg_alien`, `unentschieden`, `endspurt`, `verlaengerung` | gespielt mit einzeln aufgenommenen Tönen |
 | `ausbruch` (Sirene), `ausgang_zu` (Hupe), `kreatur_los` (sie schnurrt), `kreatur_gefangen`, `kreatur_fluegel` | selbst gebaut und mit Aufnahmen unterlegt |
@@ -1559,8 +1565,8 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`; `autostrecke` mit `x=`, `z=`, `winkel=`, `faehrt=1` fährt sie bis zum Ende ab), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
-| `minispiele.html?spiel=socken` | die sechzehn Minispiele des Alien und die dreizehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`; `autostrecke` mit `x=`, `z=`, `winkel=`, `faehrt=1` fährt sie bis zum Ende ab), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes; `inkursion` mit `nach=<Sekunden>`: als Mensch zieht man den Hebel am Planeten, als Alien dreht man die Zeit zurück), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `minispiele.html?spiel=socken` | die siebzehn Minispiele des Alien und die dreizehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
 | `ameisen.html` | die Ameisenstadt allein, zum Ansehen und Messen; Ziehen dreht, Doppelklick erschreckt sie, `guete=`, `startwert=`, `zeit=` |
@@ -1645,7 +1651,7 @@ er bekommt dieselben Befehle `laufen` und `hand`.
 - **Wandern** (`navigation.ts`): In Menüs und außerhalb der Runde springen Pfeile, Steuerkreuz und Stick zum nächsten Knopf in dieser Richtung. Ein Fenster markiert mit `data-pad-haupt`, wo der Rahmen anfängt, und mit
   `data-pad-zurueck`, was B oder Esc drückt.
 - **Zeiger in den Minispielen** (`Buehne.tsx`): Ein Spiel, das auf das Bild tippen lässt, gibt der Bühne `zeiger={{ ab, halte }}`. Damit führen Stick oder Pfeile einen Zeiger von Halt zu Halt (ohne `halte` fliegt er frei),
-  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle sechzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die dreizehn Waffen.
+  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle siebzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die dreizehn Waffen.
 - **Kamera drehen**: ein Regler im Menü, neun Stufen von 0,4- bis 2,4-mal so schnell, für Finger, Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da: Das Alien dreht seine Kamera nicht.
 
 **Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`) gibt es nur am Touchscreen: Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;
