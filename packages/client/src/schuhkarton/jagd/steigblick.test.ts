@@ -39,7 +39,8 @@ describe('Die Wege folgen aus dem Haus', () => {
 
   it('jedes Kästchen, das auf einem Möbel steht, hat seinen Absatz; das im Raumschiff nicht, denn dorthin springt niemand', () => {
     const da = absaetze().flatMap((a) => a.kasten ?? []).sort((a, b) => a - b), oben = KAESTEN.filter((k) => k.y > 0.3).map((k) => k.nr);
-    expect(oben.filter((nr) => !da.includes(nr))).toEqual([10]);
+    // 21 liegt auf dem Riffsims im großen Aquarium: Dorthin taucht man, da gibt es nichts zu springen.
+    expect(oben.filter((nr) => !da.includes(nr))).toEqual([10, 21]);
   });
 
   it('jeder Schritt führt höher, und keiner durch eine Wand oder in den Schuhkarton', () => {

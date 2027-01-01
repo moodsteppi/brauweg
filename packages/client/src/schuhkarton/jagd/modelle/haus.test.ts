@@ -438,8 +438,7 @@ describe('Ausgänge und Durchgänge', () => {
     h.entsorgen();
   });
 
-  // Am Filter im Aquarium hängt keine Spur am Haus: Zugewachsen zeigt ihn das Aquarium selbst (haus.ts, aquarium.filter('algen')), und auch seine Klappe schwingt dort.
-  it.each(IM_HAUS.filter((d) => d.art !== 'filter').map((d) => [d.art, d.nr] as const))('%s: Was die Waffe des Alien daran geklebt hat, hängt erst nach dem Zumachen da und nur, bis er wieder aufgeht', (_, nr) => {
+  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Was die Waffe des Alien daran geklebt hat, hängt erst nach dem Zumachen da und nur, bis er wieder aufgeht', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (): boolean => knochen(h, `spur-${nr}`)[0] !== 0, geflickt = (z: 'offen' | 'verriegelt') => alle(z).map((d) => ({ ...d, geflickt: true as const }));
     h.durchgaenge(alle('verriegelt')); expect(da()).toBe(false);
     h.durchgaenge(alle('offen')); expect(da()).toBe(false);
