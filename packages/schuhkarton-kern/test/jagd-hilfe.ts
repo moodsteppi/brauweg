@@ -16,6 +16,7 @@ import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, Pannenart } from '../src/jagd/typen.js';
 import { zappellaengen } from '../src/jagd/tun.js';
 import { pegelBei, schwimmhoehe } from '../src/jagd/wanne.js';
+import { STADTEBENE, aufStadtgrund, imStadt } from '../src/jagd/stadt.js';
 import { TERRARIENRAUM, TERRARIENTUER } from '../src/jagd/terrarienraum.js';
 import { imWildgartenMit } from '../src/jagd/wildgarten.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
@@ -169,6 +170,8 @@ export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: 
   // Im Durchgang führt ihn der Weg durch Wand und Boden, und zum Farbeimer steigt er schon im Rohr an der Wand hinauf.
   if (f.gang) return f.y < -TIEFE - 1e-6 && !(f.gang.nr === FARBWEG.nr ? imRohr(f.y) : f.y === ROHREBENE) ? `tiefer als der Tunnel: ${f.y}` : null;
   if (imRohr(f.y)) return f.y !== ROHREBENE || !passtInsRohr(f.x, f.z) ? `im Blech: ${f.x} ${f.y} ${f.z}` : null;
+  // Nach Tropfstadt läuft man einfach hinein. Sie liegt tief unter allem auf ihrer eigenen Ebene, mit eigenem Rand und eigenen Häusern.
+  if (imStadt(f.y)) return !aufStadtgrund(f.x, f.z, MENSCH.radius - 1e-6) || f.y < STADTEBENE - 1e-6 ? `neben der Stadt: ${f.x} ${f.y} ${f.z}` : null;
   if (untenDrin(f.y)) return Math.abs(f.y + TIEFE) > 1e-9 || !imTunnel(f.x, f.z) ? `in der Erde: ${f.x} ${f.y} ${f.z}` : null;
   if (f.y < -1e-6) return `unter dem Boden: ${f.y}`;
   const r = MENSCH.radius - 1e-6;
