@@ -6,7 +6,8 @@
 import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { FEST } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { FEST, istFrei } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { BAUCH, imStadt, PFLASTER, STADTEINGANG, STADTRAND, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import type { Lauffigur, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -16,7 +17,7 @@ import { bildhoehe, hoeheWie } from './ebene';
 import { Freiblick } from './freiblick';
 import { WANNENFRONT } from './freiblick-bad';
 import { kurz, Menschkamera, type Kameralage } from './kamera';
-import { ausStadtbild, durchsLoch, imHohlraum, insStadtbild } from './stadtblick';
+import { ausDerStadt, ausStadtbild, durchsLoch, imHohlraum, insStadtbild } from './stadtblick';
 
 const JE_TAKT = 3, BILD = DT / JE_TAKT;
 interface Bild { figur: Punkt3; drin: boolean; kamera: Kameralage; f: Lauffigur }
@@ -50,6 +51,7 @@ function ruck(bilder: readonly Bild[]): Ruck {
   return r;
 }
 const E = STADTEINGANG, VOR: Punkt3 = { x: E.x, y: 0, z: E.z - 4 }, DRIN = stadtOrt(0, PFLASTER, 4), hinein = (): Punkt => ({ x: 0, z: 1 }), hinaus = (): Punkt => ({ x: 0, z: -1 });
+const BADBODEN = { x0: BAD.x0 + 1, x1: BAD.x1 - 1, z0: BAD.z0 + 1, z1: BAD.z1 - 1 } as const;
 const FORMATE = [['quer', 844 / 390], ['hochkant', 390 / 844]] as const;
 /** So weit kommt eine Figur in einem Bild höchstens, auch im Fallen. */
 const SCHRITT = MENSCH.tempo * BILD * 1.02;
@@ -99,5 +101,30 @@ describe('die Kamera in Tropfstadt', () => {
       if (o.x > BAUCH.x0 && o.x < BAUCH.x1 && o.z > BAUCH.z0 && o.z < BAUCH.z1) expect(o.y, wo).toBeLessThan(BAUCH.y - 0.15);
       expect(Math.hypot(e.kamera.ort.x - e.figur.x, e.kamera.ort.z - e.figur.z), wo).toBeLessThan(3);
     }
+  });
+});
+
+describe('wer im Bad steht', () => {
+  // Rutscht die Kamera durch die Wannenwand in den Hohlraum, glaubt das Bild, man sei in Tropfstadt: Dann ist das ganze Haus weg und der Himmel steht im Bad.
+  it.each(FORMATE)('sieht nie aus der Stadt heraus, wo er auch steht und wohin er auch schaut, %s', (_, seiten) => {
+    const k = new Menschkamera(), falsch: string[] = [];
+    let gefragt = 0;
+    for (let x = BADBODEN.x0; x < BADBODEN.x1; x += 0.9) for (let z = BADBODEN.z0; z < BADBODEN.z1; z += 0.9) for (let gier = -3; gier < 3.1; gier += 0.4) {
+      if (!istFrei(x, 0, z, FEST)) continue;
+      const f = { x, y: 0, z };
+      k.neu(gier);
+      const { ort } = k.bild(0, { ...f, winkel: gier, tempo: 0 }, seiten);
+      gefragt++;
+      // Durch die fehlende Fliese darf sie zurückstehen: Dann sieht sie ihn auch durch das Loch.
+      if (ausDerStadt(ort, f) && !durchsLoch(ort, { ...f, y: 0.6 }, 0.6)) falsch.push(`${x.toFixed(1)}/${z.toFixed(1)} ${gier.toFixed(1)}`);
+    }
+    expect(gefragt).toBeGreaterThan(2000);
+    expect(falsch).toEqual([]);
+  });
+  it('und hinter der Wanne heißt nicht darin: Nur wer vor der Front steht, wird durch das Loch gesehen', () => {
+    const drin = insStadtbild({ x: 0, y: PFLASTER + 1.2, z: 1 });
+    expect(ausDerStadt(drin, { x: E.x, y: 0, z: E.z - 1.5 })).toBe(true);
+    expect(ausDerStadt(drin, { x: 23, y: 0, z: 58.6 })).toBe(false);
+    expect(ausDerStadt({ x: E.x, y: 1, z: E.z - 3 }, { x: E.x, y: 0, z: E.z - 1 })).toBe(false);
   });
 });

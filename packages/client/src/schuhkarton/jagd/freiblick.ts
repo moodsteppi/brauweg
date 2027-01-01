@@ -39,7 +39,7 @@ import { ARMLUFT } from './kameraarm';
 import { badkoerper, mitGang, WANNENFRONT } from './freiblick-bad';
 import { auskunft, WANDBIT } from './modelle/raumblick';
 import { RAHMEN } from './modelle/tuerrahmen';
-import { imHohlraum } from './stadtblick';
+import { ausDerStadt, imHohlraum } from './stadtblick';
 
 /** Bis hier bleibt stehen, was wegfällt: Man sieht noch, wo es ist. */
 const FUSSLEISTE = 0.2;
@@ -85,6 +85,7 @@ const SPULENOBERTEIL = 2.7;
 /** Über der Höhle im Terrarium geht alles weg, was höher liegt als hier, aber nur für den, der darin ist, und nur, wenn die Kamera darüber oder vor dem Felsen steht (hochkant tut sie das bei den Aufgaben am Glas). Draußen wird jeder Brocken für sich durchscheinend. */
 // Der Schnitt liegt knapp unter dem Sturz über dem Eingang: Hochkant steht die Kamera so dicht davor, dass schon ein Streifen davon das halbe Bild füllte.
 const HOEHLENDACH = 'hoehlendach', HOEHLENSCHNITT = FELS.mund.hoch - 0.04, UNTERM_DACH = 1.95;
+const BROCKEN = FEST.filter((f) => f.id.startsWith('laser-') || f.id === 'kaefig');
 const RUTSCHE = 'rutsche', RUTSCHE_OBEN = 'rutsche-oben', SCHIFFSBODEN = 'raumschiff-boden', BAHN: readonly Punkt3[] = RUTSCHBAHN.map(insBild);
 /** Wer auf ihr sitzt, unter dem bleibt sie stehen, auch wenn er schon tiefer ist als ihr oberes Ende. */
 const rutscht = (p: Punkt3): boolean => BAHN.some((b, i) => {
@@ -164,6 +165,8 @@ function sammle(): Koerper[] {
     ...MOEBEL.filter((m) => m.art === BETTDECKE).map((m) => um(BETTDECKE, ...imZimmer(m, 0.3), m.y + 6, [voll(m, m.y, unterkante(m))], unterkante(m) - 0.1, true)),
     um(sturz.id, ...schrankwand(sturz), sturz.y + 6, [voll(sturz, sturz.y, unterkante(sturz))], unterkante(sturz) - 0.2),
     ...HOCHPLATTEN.map((p) => hier(p, um(p.art, ...imZimmer(p, 0.3), p.y + 6, [voll(p, p.y, unterkante(p))], unterkante(p) - 0.1, true))),
+    // Brocken, die keine Möbel sind: Dicht davor steht die Kamera mitten darin und sähe nur, dass sie hohl sind.
+    ...BROCKEN.map((f) => hier(f, um(f.id, ...imZimmer(f, 0.3), f.y + 0.6, [voll(f, f.y, unterkante(f))], unterkante(f) - 0.05, true))),
     um(HOEHLENDACH, FELS.x0 - 0.3, FELS.x1 + 0.3, FELS.schacht.z1 - 0.4, FELS.z1 + 1.6, HOCH, [voll({ x: (FELS.x0 + FELS.x1) / 2, z: (FELS.schacht.z1 + FELS.z1) / 2, b: FELS.x1 - FELS.x0, t: FELS.z1 - FELS.schacht.z1 }, FELS.dach, FELS.decke)], HOEHLENSCHNITT),
     // Unter dem Blech läuft man hindurch, und die Spule ist rund: Ein einziger Kasten um alles träfe auch, wer weit daneben steht.
     drunten(um(RUTSCHE, SPULE.x - SPULE.b / 2 - 0.3, mitte.x + fuss + 0.6, g.z0 + 0.1, mitte.z + fuss + 0.4, 8.5, rutschteile.map((f) => voll(f.rund ? { ...f, b: f.b * 0.86, t: f.t * 0.86 } : f, f.y, unterkante(f))), 0.02, true)),
@@ -223,7 +226,7 @@ export function stellenAn(kamera: Punkt3, figur: Punkt3): Punkt3[] {
 export function davor(kamera: Punkt3, figur: Punkt3, schon: readonly Koerper[] = []): Koerper[] {
   const ziele = stellenAn(kamera, figur);
   // Auf den letzten Metern fährt die Kamera zwischen den Windungen und mitten durch den Glaskern. Dann geht weg, was darüber noch kommt, und das Blech unter ihm bleibt.
-  const faehrt = rutscht(figur), stadt = imHohlraum(kamera) || imHohlraum(figur), da = (k: Koerper): boolean => (k.name === WANNENFRONT ? stadt : k.name === 'wanne' ? !stadt : k.name === RUTSCHE ? !faehrt : k.name !== RUTSCHE_OBEN || (faehrt && figur.y < k.y0 - 0.8));
+  const faehrt = rutscht(figur), stadt = ausDerStadt(kamera, figur) || imHohlraum(figur), da = (k: Koerper): boolean => (k.name === WANNENFRONT ? stadt : k.name === 'wanne' ? !stadt : k.name === RUTSCHE ? !faehrt : k.name !== RUTSCHE_OBEN || (faehrt && figur.y < k.y0 - 0.8));
   return KOERPER.filter((k) => da(k) && (k.name === HOEHLENDACH ? inHoehle(figur) && (kamera.y > UNTERM_DACH || kamera.z > FELS.z1) : !(k.name === SCHIFFSBODEN && imSchiff(figur)) && (stecktIn(k, figur) || (k.name === BETTDECKE && unterBett(figur)) || k.teile.some((r) => !traegt(r, figur) && ziele.some((z) => trifft(kamera, z, r, schon.includes(k)))))));
 }
 /** Sieht man von dieser Figur überhaupt etwas, wenn `fest` stehen bleibt? Schon eine Schulter genügt. */
@@ -386,7 +389,10 @@ const BETTDUNKEL = `void freiesBett() {
 const FLAECHE_WEG = 0.9, STRICH_WEG = 0.35;
 const GEGENSTAND = (art: 'flaeche' | 'strich' | 'fleck'): string => `if (vFreiStueck.w > 0.0) {
     float geist = min(vFreiStueck.w, 1.0), fort = max(vFreiStueck.w - 1.0, 0.0);
-    ${art === 'fleck' ? 'float fehlt = 1.0;' : art === 'strich' ? `float fehlt = mix(${zahl(FLAECHE_WEG)}, ${zahl(STRICH_WEG)}, smoothstep(0.55, 0.85, vFreiArt.x));` : `// Die Innenseite zeigte, dass es hohl ist.
+    ${art === 'fleck' ? 'float fehlt = 1.0;' : art === 'strich' ? `// Der Umriss ist die Rückseite eines etwas größeren Körpers. Bleiben soll sein Rand, nicht das Schwarze dahinter: Gemessen an den Ecken allein bliebe bei allem Dünnen und Großen (die Falte im Teppich) eine dunkle Fläche stehen. Gezeichnete Striche haben genau 1.
+    float rand = vFreiArt.x;
+    if (rand < 0.999) { vec3 n = cross(dFdx(p), dFdy(p)); rand = min(rand, 1.0 - abs(dot(normalize(n), normalize(p)))); }
+    float fehlt = mix(1.0, ${zahl(STRICH_WEG)}, smoothstep(0.6, 0.9, rand));` : `// Die Innenseite zeigte, dass es hohl ist.
     if (!gl_FrontFacing && korn < geist * 1.6) discard;
     float fehlt = ${zahl(FLAECHE_WEG)};`}
     if (korn < max(geist * fehlt, fort)) discard;
@@ -692,7 +698,7 @@ export class Freiblick {
     if (!schwebt) { const weit = o.distanceTo(fuss as Vector3); this.u.uFreiNah.value.set(weit * 0.32, weit * 0.36); }
     // Der Fußboden samt Teppich löst sich nie auf, sonst sähe man vorn im Bild in das Dunkle darunter. Nur wer selbst dort unten kriecht, muss hindurchsehen.
     this.u.uFreiBoden.value = schwebt || kriecht(fuss) ? -1e4 : BODEN + Math.min(bodenhoehe(fuss), bodenhoehe(o)) - o.y;
-    if (!schwebt) { const a = auskunft(kamera); a.kriecht = kriecht(fuss); a.stadt = imHohlraum(o); }
+    if (!schwebt) { const a = auskunft(kamera); a.kriecht = kriecht(fuss); a.stadt = ausDerStadt(o, fuss); }
     // Worauf die Figur steht, bleibt. Schaut die Kamera von unten herauf, zählt ihre eigene Höhe.
     this.u.uFreiOben.value.set(this.v.x, this.v.y, this.v.z, schwebt ? -1e4 : Math.min(Math.max(fuss.y, imHohlraum(fuss) ? 0 : fuss.y) + 0.06 - o.y, -0.3));
     this.im = schwebt ? [] : davor(o, fuss, dt > 0 ? this.im : []);
