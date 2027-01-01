@@ -10,6 +10,7 @@ import type { Vector3 } from 'three';
 import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { PflichtStufe, SpielArt, WaffenArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { istWaffenspiel } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { winkelIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 
 import type { Handform } from './arm';
 import { klemme, stufe } from './netz';
@@ -22,9 +23,9 @@ export interface PflichtAngaben {
 
 /** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Kommode rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür, der Fernseher vorn, und in der Garage steht es vor dem Raumschiff. */
 const SCHAUT: Record<SpielArt, number> = {
-  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: -0.464, wanne: 0, heizung: 0,
-  // Vor den Ausgängen: die Mauer hinten, das Fenster und der Abfluss rechts, das Gitter links, die Luke schräg vorn, das Klo vorn, das Rolltor rechts; am gegrabenen Gang steht es draußen und schaut zum Haus.
-  magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: Math.PI / 2, nagler: -0.62, schweiss: -Math.PI / 2, schwerkraft: -Math.PI / 2, harpune: 0, kaugummi: Math.PI / 2,
+  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: winkelIn(-0.464), wanne: 0, heizung: 0,
+  // Vor den Ausgängen: die Mauer hinten, das Fenster rechts, das Gitter links, die Luke schräg vorn, das Klo vorn, Abfluss und Rolltor hinten in der Garage; am gegrabenen Gang steht es draußen und schaut zum Haus.
+  magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: winkelIn(Math.PI / 2), nagler: -0.62, schweiss: -Math.PI / 2, schwerkraft: 0, harpune: 0, kaugummi: winkelIn(Math.PI / 2),
   // Im Wildgarten: schräg hinüber zum Kobel, geradeaus zur Hecke und am Steg vorbei zum Damm.
   harz: 0.87, dornen: 0, biber: -1.2,
 };

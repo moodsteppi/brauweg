@@ -6,8 +6,9 @@ import { Box3, Frustum, Group, LOD, Matrix4, Sphere, Vector3, type Camera } from
 
 import { DURCHGAENGE, INNEN, KARTONWAENDE, KARTONWEGE, klemme, LOCHHOEHE, MAUER, MAUSELOECHER, PAPPE, raumBei, STARTLOCH, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { FELS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { BLUMENFENSTER } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
-import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { LOCH, ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { AUSSENWAND, GARAGE, GARAGENTIEFE, GARAGENTOR, GARTENTUEREN, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { TERRARIENRAUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
@@ -96,6 +97,8 @@ const AUSBLICKE = AUSGAENGE.map((k) => ({ kasten: k, saeule: alsSaeule(k) }));
 /** Durch das gekippte Fenster im Bad sieht man in den Wildgarten, von dort und durch die offene Tür auch aus dem Wohnzimmer. */
 const BADFENSTER = kasten(FENSTERLOCH.x0, FENSTERLOCH.x1, FENSTERLOCH.oben, BAD.z1, BAD.z1 + 1, FENSTERLOCH.unten), BADFENSTERSAEULE = alsSaeule(BADFENSTER);
 
+/** Das ganze Rolltor, im Bild, und die Hausecke, an der vorbei man es vom Garten aus sieht. */
+const TORFLAECHE = kasten(ROLLTOR.x0, ROLLTOR.x1, ROLLTOR.oben, ROLLTOR.z - 1, ROLLTOR.z + 1, -GARAGENTIEFE), HAUSECKE = { x: INNEN.x1, z: INNEN.z0 } as const;
 /** Das Loch im Rolltor, im Bild. */
 const TORLOCH = kasten(LOCH.x - LOCH.breit - 0.6, LOCH.x + LOCH.breit + 0.6, LOCH.y + LOCH.hoch + 0.6 - GARAGENTIEFE, LOCH.z - 1, LOCH.z + 1, LOCH.y - LOCH.hoch - 0.6 - GARAGENTIEFE);
 
@@ -197,6 +200,13 @@ export class Blickfeld implements Blick {
     this.mundWeg.badezimmer = (this.tunnelWeg & WANDBIT.mundBad) > 0; this.mundWeg.terrarien = (this.tunnelWeg & WANDBIT.mundTerrarien) > 0;
     this.durchblicke = this.wandWeg ? DURCHBLICKE : DURCHBLICKE.filter((d) => !d.aussen);
   }
+  /** Vom Garten sieht man das Rolltor auch von weiter weg, als `hier` die Garage noch für nah hält, und durch das Loch darin bis hinein. Es gehört zu ihr: Fehlte sie, wäre dort nichts als Himmel. */
+  private vorDemTor(): boolean {
+    const { x, z } = this.ort;
+    if (z >= GARAGE.z0 || (x < HAUSECKE.x && z >= HAUSECKE.z)) return false;
+    // Wer weiter links steht, muss am Haus vorbeischauen können.
+    return (x >= HAUSECKE.x || x + ((ROLLTOR.x1 - x) * (HAUSECKE.z - z)) / (ROLLTOR.z - z) >= HAUSECKE.x) && this.blick.intersectsBox(TORFLAECHE);
+  }
   raum(r: Raum): boolean {
     if (this.stadt) return this.loch && r === 'badezimmer';
     if (r === 'wildgarten') return this.wildgarten();
@@ -204,28 +214,40 @@ export class Blickfeld implements Blick {
     if (this.hier === r) return true;
     if (!this.blick.intersectsBox(dort.kasten)) return false;
     if (this.hier === null) return true;
+    if (r === 'garage' && this.vorDemTor()) return true;
     const von = ANBAU[this.hier] ? this.hier : null, nach = ANBAU[r] ? r : null, garage = this.hier === 'garage' || r === 'garage';
-    /** Sieht man durch diese Mauer zu einem Anbau? */
-    const hinueber = (w: Wand): boolean => this.wandweg[w] || this.loecher[w].some((d) => this.blick.intersectsBox(d.kasten));
-    // Von der Garage in einen der anderen geht es nur durch beide Mauern und die Küche dazwischen.
-    if (von && nach && garage) return hinueber('ost') && hinueber('sued');
+    /** Sieht man durch diese Mauer zu einem Anbau? Nach Süden zählen nur die Türen, die auch zu ihm führen: links die zu Bad und Heizraum, rechts die zu den Terrarien. */
+    const hinueber = (w: Wand, rechts = false): boolean => this.wandweg[w] || this.loecher[w].some((d) => (w === 'ost' || d.von > TERRARIENRAUM.x0 === rechts) && this.blick.intersectsBox(d.kasten));
+    /** Sieht man durch die Mauer dieser Achse, und zwar durch deren Stück auf dieser Seite der anderen? */
+    const durch = (achse: 'x' | 'z', davor: boolean): boolean => this.mauerWeg[achse]
+      || this.durchblicke.some((d) => d.achse === achse && (d.von < (achse === 'x' ? MAUER.z : MAUER.x)) === davor && this.blick.intersectsBox(d.kasten));
+    // Von der Garage in einen der anderen geht es nur durch beide Mauern und die Küche dazwischen, und zu Bad und Heizraum auch noch durch das Wohnzimmer.
+    if (von && nach && garage) return hinueber('ost') && (von === 'terrarien' || nach === 'terrarien' ? hinueber('sued', true) : (hinueber('sued') && durch('x', false)) || this.ueberDenFels());
     // Zwischen Bad, Heizraum und Terrarien sieht man durch den Spinnentunnel, und wenn auch eine Tür zum Haus im Bild ist, bis dort hinein.
     const mund = (e: keyof typeof MUND): boolean => this.blick.intersectsBox(MUND[e].kasten);
     // Hinter der Rückwand des Tunnels liegt gleich das Bad. Ist sie weg, sieht man von einem ins andere.
     if (von && nach && von !== 'terrarien' && nach !== 'terrarien' && this.tunnelWeg & WANDBIT.kerbe) return true;
     if (von && nach) return (['badezimmer', 'terrarien'] as const).every((e) => (von !== e && nach !== e) || this.mundWeg[e] || mund(e));
     const anbau = von ?? nach;
-    if ((anbau === 'terrarien' || anbau === 'badezimmer') && mund(anbau) && this.loecher.sued.some((d) => d.von > TERRARIENRAUM.x0 === (anbau === 'badezimmer') && this.blick.intersectsBox(d.kasten))) return true;
-    if (anbau && !hinueber(garage ? 'ost' : 'sued')) return false;
+    // In der anderen Richtung nicht: Vom Bad durch den Tunnel schaut man gegen den Felsen im großen Terrarium. Er ist höher als jeder Blick, der unter der Decke vom Tunnel hindurchpasst.
+    if (anbau === 'terrarien' && mund(anbau) && this.loecher.sued.some((d) => d.von < TERRARIENRAUM.x0 && this.blick.intersectsBox(d.kasten))) return true;
+    if (von === 'heizraum' && hinueber('sued', true) && this.ueberDenFels()) return true;
+    if (anbau && !hinueber(garage ? 'ost' : 'sued', anbau === 'terrarien')) return false;
     const hier = ANBAU[this.hier] ?? this.hier;
     const { west, nord } = RAEUME[hier], quer = west !== dort.west, laengs = nord !== dort.nord;
     // Zwischen der Küche und ihren beiden Anbauten steht nur die Mauer von eben.
     if (!quer && !laengs) return true;
-    /** Sieht man durch die Mauer dieser Achse, und zwar durch deren Stück auf dieser Seite der anderen? */
-    const durch = (achse: 'x' | 'z', davor: boolean): boolean => this.mauerWeg[achse]
-      || this.durchblicke.some((d) => d.achse === achse && (d.von < (achse === 'x' ? MAUER.z : MAUER.x)) === davor && this.blick.intersectsBox(d.kasten));
     if (quer && laengs) return (durch('x', nord) && durch('z', !west)) || (durch('z', west) && durch('x', !nord));
     return quer ? durch('x', nord) : durch('z', west);
+  }
+  /**
+   * Aus dem Spinnentunnel zur offenen Küchentür steht der Fels im großen Terrarium im Weg. Darüber hinweg sieht nur, wer dicht am Ende des Tunnels ist: Weiter hinten lässt dessen Decke
+   * keinen so steilen Blick mehr hinaus.
+   */
+  private ueberDenFels(): boolean {
+    if (this.hier !== 'heizraum') return false;
+    const { x, y } = this.ort, ende = VERBINDUNG.x1 - x, fels = FELS.x0 - x;
+    return this.mundWeg.terrarien || ende < 0.3 || (VERBINDUNG.hoch + 0.2 - y) / ende > (FELS.dach - y) / fels;
   }
   /**
    * Die Flügel der Türen in den beiden Mauern gehören zu den Zimmern dahinter. Sieht man von denen nichts, weil ihre Tür zu ist, sieht man doch die Tür: Dann liefert das einen

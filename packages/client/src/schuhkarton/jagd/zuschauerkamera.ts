@@ -10,6 +10,7 @@
  */
 import { FEST, GRUND, INNEN, klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { weich } from './anflug';
@@ -32,7 +33,7 @@ export const FLIEGT = { langsam: 8, schnell: 30, unten: 2, oben: 32 } as const;
 /** So schnell kommt sie auf Tempo und wieder zum Stehen. */
 const TRAEGE = 6;
 /** Dorthin darf sie: über Haus und Garten und ein Stück darum herum. Vorn mehr, denn von dort schaut man ins Haus hinein. `unten`: über dem Boden, auch über dem der Garage. */
-export const RAUM = { x0: GRUND.x0 - 8, x1: GRUND.x1 + 8, z0: GRUND.z0 - 8, z1: GARAGE.z1 + 26, unten: 0.5, oben: 46 } as const;
+export const RAUM = { x0: GRUND.x0 - 8, x1: GARAGE.x1 + 8, z0: GRUND.z0 - 8, z1: TERRARIENRAUM.z1 + 26, unten: 0.5, oben: 46 } as const;
 /** Fast senkrecht hinab und hinauf; ganz senkrecht wüsste niemand mehr, wo vorn ist. */
 const NEIGUNG = 1.45;
 /** Wie die Kamera des Menschen: So fühlt sich der Finger in beiden gleich an. */

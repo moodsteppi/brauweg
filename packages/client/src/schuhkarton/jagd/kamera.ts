@@ -14,7 +14,7 @@
  */
 import { dingFlaeche, FEST, GRUND, HOCHPLATTEN, imKarton, INNEN, KARTONSACHEN, KARTONWAENDE, klemme, liegtUeber, obersteFlaeche, RAUMSCHIFF, RUTSCHBAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { aufsGelaende, AUSSENWAND, GARAGENTIEFE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { aufsGelaende, AUSSENWAND, GARAGE, GARAGENTIEFE, TUNNELLUKE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN, gruenBei, type Gruen } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { DingStand, Durchgang, Flaeche, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -453,7 +453,9 @@ const HALB = Math.tan((ALIEN_OEFFNUNG * Math.PI) / 360);
 const WEITWEG = 130;
 /** Hochkant schaut die Übersicht steiler hinab: So wird das Haus im hohen Bild größer, und über dem Garten steht kein leerer Himmel. Noch steiler stünde sie vor der Hecke des Wildgartens, und der Flug dorthin begänne hinter ihrem Rücken. */
 const STEIL = 1.24;
-const MITTE = { x: (WILDGARTEN.x0 + INNEN.x1) / 2, z: (INNEN.z0 + WILDGARTEN.z1) / 2 } as const;
+/** So weit nach rechts reicht es: Die Garage steht neben der Küche und gehört mit ins Bild. */
+const OSTRAND = GARAGE.x1 + AUSSENWAND;
+const MITTE = { x: (WILDGARTEN.x0 + OSTRAND) / 2, z: (INNEN.z0 + WILDGARTEN.z1) / 2 } as const;
 /** Darauf schaut die Übersicht, und so viel Luft bleibt ringsum. */
 const UEBERSICHT_Z = MITTE.z + 1.1, RAND = 1.03;
 
@@ -492,7 +494,7 @@ export class Alienkamera {
     this.weite = naehere(this.weite, this.uebersicht ? 1 : 0, 6, dt);
 
     const w = this.weite, steil = ALIEN_NEIGUNG + (STEIL - ALIEN_NEIGUNG) * hochkant(seiten), neigung = ALIEN_NEIGUNG + (steil - ALIEN_NEIGUNG) * w;
-    const breitAlles = INNEN.x1 - WILDGARTEN.x0 + 2, hochAlles = (WILDGARTEN.z1 - INNEN.z0 + 2.6) * Math.sin(steil) + OBERKANTE * Math.cos(steil);
+    const breitAlles = OSTRAND - WILDGARTEN.x0 + 2, hochAlles = (WILDGARTEN.z1 - INNEN.z0 + 2.6) * Math.sin(steil) + OBERKANTE * Math.cos(steil);
     const nah = breit / (2 * HALB * seiten), alles = Math.max(breitAlles / seiten, hochAlles), fern = klemme(alles / (2 * HALB) + 2, nah, WEITWEG);
     const d = nah + (fern - nah) * w, halb = HALB + (Math.max(HALB, oeffnungFuer(fern, seiten, steil)) - HALB) * w;
     const zx = this.x + (MITTE.x - this.x) * w, zz = this.z + (UEBERSICHT_Z - this.z) * w;
@@ -507,15 +509,17 @@ function randUm(hand: Punkt): { x0: number; x1: number; z0: number; z1: number }
   return { x0: je(haus.x0, Math.min(haus.x0, W.x0), wild), x1: haus.x1, z0: haus.z0, z1: je(haus.z1, W.z1 + d, wild) };
 }
 function randUmHaus(hand: Punkt, je: (innen: number, aussen: number, weg: number) => number): { x0: number; x1: number; z0: number; z1: number } {
-  return { x0: je(INNEN.x0, GRUND.x0, hand.x - INNEN.x0), x1: je(INNEN.x1, GRUND.x1, INNEN.x1 - hand.x), z0: je(INNEN.z0, GRUND.z0, hand.z - INNEN.z0),
-    z1: je(INNEN.z1, TERRARIENRAUM.z1 + AUSSENWAND, Math.min(...[TERRARIENRAUM, BAD, HEIZRAUM].map((r) => Math.hypot(Math.max(0, INNEN.z1 - hand.z), Math.max(0, r.x0 - hand.x, hand.x - r.x1))))) };
+  // Die Garage reicht weiter nach rechts als der Zaun: Ist die Hand bei ihr, muss ihre hintere Wand noch ins Bild. Nach vorn ragt sie ebenso ein Stück über die Küche hinaus.
+  const garage = Math.hypot(Math.max(0, INNEN.x1 - hand.x), Math.max(0, GARAGE.z0 - hand.z, hand.z - GARAGE.z1));
+  return { x0: je(INNEN.x0, GRUND.x0, hand.x - INNEN.x0), x1: je(je(INNEN.x1, GRUND.x1, INNEN.x1 - hand.x), OSTRAND, garage), z0: je(INNEN.z0, GRUND.z0, hand.z - INNEN.z0),
+    z1: Math.max(je(INNEN.z1, TERRARIENRAUM.z1 + AUSSENWAND, Math.min(...[TERRARIENRAUM, BAD, HEIZRAUM].map((r) => Math.hypot(Math.max(0, INNEN.z1 - hand.z), Math.max(0, r.x0 - hand.x, hand.x - r.x1))))), je(INNEN.z1, GARAGE.z1 + AUSSENWAND, garage)) };
 }
 /** Die vier Ecken von Haus und Wildgarten, wie sie aus der Übersicht gerade noch hineinmüssen. Vorn ist es der Kamera näher und deshalb breiter. */
 function oeffnungFuer(d: number, seiten: number, neigung: number): number {
   const s = Math.sin(neigung), c = Math.cos(neigung);
   return Math.max(...[[0, WILDGARTEN.z1 + 0.5], [OBERKANTE, INNEN.z0]].map(([y, z]) => {
     const auf = y! - ZIELHOEHE, vor = z! - UEBERSICHT_Z, tief = d - auf * s - vor * c;
-    return (Math.max(Math.abs(auf * c - vor * s), (INNEN.x1 - WILDGARTEN.x0) / 2 / seiten) * RAND) / tief;
+    return (Math.max(Math.abs(auf * c - vor * s), (OSTRAND - WILDGARTEN.x0) / 2 / seiten) * RAND) / tief;
   }));
 }
 /** Wie weit vor (+) oder hinter (−) der Bildmitte etwas auf Höhe `y` liegt, das gerade den oberen (1) oder unteren (−1) Bildrand berührt. */
@@ -577,6 +581,8 @@ export function strahlAufArena(ort: Punkt3, r: Punkt3, flaechen: readonly Flaech
     best = { t: unter, x: ort.x + r.x * unter, z: ort.z + r.z * unter };
   }
   for (const f of flaechen) {
+    // Der Boden steht schon fest. Der vom Grundstück reicht im Kern unter der Garage hindurch: Zählte er, zeigte der Finger dort anderthalb Meter zu hoch.
+    if (f.y <= 0) continue;
     const p = auf(f.y - tiefe(f));
     if (p.t > 0 && p.t < best.t && liegtUeber(f, p.x, p.z)) best = p;
   }
