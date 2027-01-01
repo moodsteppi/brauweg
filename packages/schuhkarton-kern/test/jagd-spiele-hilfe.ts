@@ -43,6 +43,11 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
         if (winkel > Math.PI) winkel -= 2 * Math.PI;
         sende({ spiel: 'suppe', winkel });
         return;
+      case 'planet':
+        winkel -= 2 * Math.PI * 0.6 * DT;
+        if (winkel < -Math.PI) winkel += 2 * Math.PI;
+        sende({ spiel: 'planet', winkel });
+        return;
       case 'teller': { const wer = a.faellt.findIndex((_, i) => wackelt(a, i, s.zeit) > 0.1); if (ruht >= 0.3 && wer >= 0) sende({ spiel: 'teller', teller: wer, um: s.zeit }); return; }
       case 'buecher': {
         // Der Server wertet jedes Buch etwas später, als es auf dem Bildschirm unten ankommt.
@@ -51,7 +56,7 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
         sende({ spiel: 'buecher', x: korb, um: s.zeit });
         return;
       }
-      default: { const zug = ruht >= RUHE[a.art] ? richtigerZug(a, s.zeit) : null; if (zug) sende(zug); }
+      default: { const zug = ruht >= RUHE[a.art as keyof typeof RUHE] ? richtigerZug(a, s.zeit) : null; if (zug) sende(zug); }
     }
   };
 }
@@ -94,9 +99,9 @@ export function bis(r: Runde, wann: (r: Runde) => boolean, jeTakt: () => void = 
 }
 export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ?? null;
 
-/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht, der Fernseher, der Motor, die Wanne und die Heizung nie, dorthin wird es geschickt. */
+/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht, der Fernseher, der Motor, die Wanne, die Heizung und die Inkursion nie, dorthin wird es geschickt. */
 export function rundeMit(art: Pannenart, ab = 1): Runde {
-  if (STOERT[art] === 'dunkel' || art === 'fernseher' || art === 'motor' || art === 'wanne' || art === 'heizung') {
+  if (STOERT[art] === 'dunkel' || art === 'fernseher' || art === 'motor' || art === 'wanne' || art === 'heizung' || art === 'planet') {
     const r = rundeMitAlien(2, ab);
     r.welt.pannen.push({ spiel: art, seit: r.welt.zeit });
     repariere(r, art);

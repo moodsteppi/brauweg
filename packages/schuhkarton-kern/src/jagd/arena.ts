@@ -546,6 +546,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   schalter: { x: 31.0, z: 4.2 }, fernseher: { x: 12.4, z: 40.0 }, motor: ortIn({ x: 52.7, z: 51.1 }), wanne: { x: 9.4, z: 55.8 },
   // Vor der offenen Tür zum Heizraum: Es langt von dort hinein.
   heizung: { x: 30.9, z: 44.7 },
+  // Vor dem Tisch des Planeten.
+  planet: { x: PLANETARIUM.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 2 },
   // Mit der Waffe steht es vor dem Ausgang, den sie zumacht (WAFFE_FUER). Den gegrabenen Gang sieht es nur draußen: Dort liegt das Loch im Gras.
   magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 11.8 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: ortIn({ x: 59.6, z: 52.9 }),
   schwerkraft: { x: 43.4, z: -5.6 }, harpune: { x: 27.6, z: 56.5 },
@@ -578,7 +580,7 @@ export const MASCHINEN = {
  * Drei gehen mehrmals je Runde. Die Dominosteine machen nichts kaputt (`spiel` ist null), sie krachen nur und locken das Alien dorthin; danach stehen sie von selbst
  * wieder auf. Und Fernseher und Motor: Sind sie wieder aus, sieht alles aus wie vorher.
  */
-export const DOMINO = 1, FERNSEHER = 3, MOTOR = 4, WASSERHAHN = 5, HEIZREGLER = 6;
+export const DOMINO = 1, FERNSEHER = 3, MOTOR = 4, WASSERHAHN = 5, HEIZREGLER = 6, PLANET = 7;
 /** Hier schlägt der große Dominostein auf: Von dort hört ihn das Alien. */
 export const DOMINOKNALL: Punkt = { x: MASCHINEN.domino.x, z: 24.6 };
 /** Wo man für jede steht und wohin man dabei schaut (Bogenmaß wie Lauffigur.winkel): hinter dem Schlüssel des Autos, hinter dem ersten Stein, neben dem Abzug, vor dem Knopf auf der Fernsehbank. */
@@ -589,6 +591,8 @@ export const STREICHE: readonly (Punkt3 & { nr: number; spiel: Pannenart | null;
   { nr: MOTOR, spiel: 'motor', ...ortIn({ x: MOTOR_MASS.x, y: RAUMSCHIFF.boden, z: 56.75 }), winkel: winkelIn(-Math.PI) },
   // Auf dem Sims am Kopf der Wanne, vor den Griffen; und im Heizraum vor dem Ventil am Kessel.
   { nr: WASSERHAHN, spiel: 'wanne', x: 7.15, y: WANNE.rand, z: HAHN.z, winkel: Math.PI / 2 }, { nr: HEIZREGLER, spiel: 'heizung', x: KESSEL.rad.x - 0.5, y: 0, z: KESSEL.rad.z, winkel: Math.PI / 2 },
+  // Auf dem Rand vom Planetentisch, neben der Bücherstufe: der Hebel, an dem man die zweite Erde herbeiholt.
+  { nr: PLANET, spiel: 'planet', x: PLANETARIUM.x + 1.2, y: PLANETARIUM.boden, z: PLANETARIUM.z - 1.62, winkel: 0 },
 ];
 /** Diese machen nichts kaputt, sie sind nur laut: Dort hört es das Alien. */
 export const LAERMORT: Readonly<Record<number, Punkt>> = { [DOMINO]: DOMINOKNALL };

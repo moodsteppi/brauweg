@@ -841,6 +841,8 @@ export const STREICH = {
   /** So oft lässt sich der Hahn der Badewanne aufdrehen, und so oft das Ventil am Kessel. */
   wanne: 2,
   heizung: 2,
+  /** Und so oft eine Inkursion über dem kleinen Planeten. */
+  planet: 2,
   /** Die Dominosteine gehen, sooft sie stehen: So lange liegen sie nach dem Krach, und so lange brauchen sie, bis alle wieder aufrecht sind. */
   domino: { liegt: 22, stehtAuf: 2.2 },
   /**
@@ -866,6 +868,8 @@ export const STREICH = {
     { los: 1.2, trifft: 1.6, ende: 4.2 },
     // Am Ventil vom Kessel: Der Zeiger wandert ins Rote, es gluckert, dann fliegt das Überdruckventil auf, und es klopft in jedem Rohr.
     { los: 1.2, trifft: 2.6, ende: 4.4 },
+    // Der Hebel am Planetentisch: Der Riss geht auf, Raketen fliegen hin und her, bei `trifft` stoßen die beiden zusammen.
+    { los: 1.4, trifft: 7.5, ende: 9 },
   ] as readonly { los: number; trifft: number; ende: number }[],
 } as const;
 /** Schwimmen in der Badewanne (schwimmen.ts). Der Takt ist der vom Klettern. */
@@ -915,6 +919,8 @@ export const STOERT: Record<Pannenart, Stoerung> = {
   socken: 'langsam', katze: 'langsam',
   // Mit nassen Fingern rutscht man überall ab.
   wanne: 'langsam',
+  // Die Zeit hakt. Eine eigene siebte Störung gibt es bewusst nicht.
+  planet: 'langsam',
   // Noch ein Schlag, und das ganze Regal kommt herunter.
   buecher: 'faustlos',
 };
@@ -985,9 +991,9 @@ const WAFFENSPIEL = {
   biber: { abstand: 0.4, hoch: [0.78, 0.56, 0.34], ausschlag: 0.3, takt: { von: 2.6, bis: 3.4 }, flug: 0.45, trifft: 0.11 },
 } as const;
 
-export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung'];
-/** Schalter, Fernseher, Motor, Wanne und Heizung macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
-export const VON_ALLEIN: readonly Pannenart[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne' && s !== 'heizung');
+export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung', 'planet'];
+/** Schalter, Fernseher, Motor, Wanne, Heizung und die Inkursion am Planeten macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
+export const VON_ALLEIN: readonly Pannenart[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne' && s !== 'heizung' && s !== 'planet');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
@@ -1044,6 +1050,11 @@ export const SPIEL = {
   wanne: { abstand: 0.18, drehungen: 6, laengstens: 12 },
   /** Vier Steigrohre, in jedem ist Platz für `voll` Stücke, und am Ende steht in allen `soll`. Dahin braucht es mindestens so viele Drehungen. */
   heizung: { abstand: 0.12, rohre: 4, voll: 6, soll: 3, drehungen: { von: 5, bis: 7 } },
+  /**
+   * `umdrehungen` gegen den Uhrzeigersinn. Schneller als `tempo` je Sekunde zählt nicht, `vorrat` fängt gebündelte Züge einer stockenden Leitung auf. Ging es `pause`
+   * Sekunden lang nicht rückwärts, läuft die Zeit mit `vor` je Sekunde wieder vor. Ein Sprung des Fingers um mehr als `neuAngesetzt` ist neu angesetzt.
+   */
+  planet: { abstand: 0, umdrehungen: 3, tempo: 1.1, vorrat: 0.35, pause: 0.3, vor: 0.3, neuAngesetzt: 0.35 },
   motor: { abstand: 0.2, stecker: 5, takt: { von: 1.5, bis: 2.3 }, funkt: 0.55 },
   /** Anteile der langen und der kurzen Bildseite. Je eine Sicherung in jedem Drittel der langen, die mittlere nicht im Licht, das am Anfang in der Mitte steht. `licht`: Halbmesser, Anteil der kurzen Seite. */
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },

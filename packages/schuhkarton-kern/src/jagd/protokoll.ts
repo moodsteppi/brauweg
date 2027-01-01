@@ -50,8 +50,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 44 der Spinnentunnel zwischen Bad und Garage, der Heizraum mit eigener Tür und der Kessel, der überheizt: Ein altes Gerät liefe durch Wände und stieße sich, wo keine mehr sind,
  * 44 am Damm wird nur noch schnell gekurbelt: Ein altes Gerät wartete auf Wellen, die es nicht mehr gibt, und schickte Züge ohne Stand.
  * 45 das Lasernetz im Spinnentunnel: Ein altes Gerät liefe einfach hindurch, wo der Server ihn vor jeder Ebene anhält.
+ * 46 die Inkursion am kleinen Planeten, eine Sabotage mit eigenem Minispiel am Zeitring: Ein altes Gerät kennte weder den Hebel noch das Spiel.
  */
-export const PROTOKOLL = 45;
+export const PROTOKOLL = 46;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -166,6 +167,7 @@ function leseZug(roh: unknown): SpielZug | null {
     case 'motor': return stelle(z.stecker, SPIEL.motor.stecker) && zahl(z.um) ? { spiel: 'motor', stecker: z.stecker, um: z.um } : null;
     case 'wanne': return stelle(z.griff, 2) ? { spiel: 'wanne', griff: z.griff } : null;
     case 'heizung': return stelle(z.ventil, SPIEL.heizung.rohre - 1) ? { spiel: 'heizung', ventil: z.ventil } : null;
+    case 'planet': return zahl(z.winkel) && Math.abs(z.winkel) <= Math.PI ? { spiel: 'planet', winkel: z.winkel } : null;
     default: return null;
   }
 }
