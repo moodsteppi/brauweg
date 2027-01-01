@@ -51,11 +51,17 @@ const ANBAU: Partial<Record<Raum, Raum>> = { garage: 'kueche', badezimmer: 'wohn
 const SUEDWAND = (INNEN.z1 + GARAGE.z0) / 2;
 /** Die drei Türen des Alien in der Südwand, als Bits in `Auskunft.tueren`. */
 export const TUERBIT = { garage: 1, bad: 2, heiz: 4 } as const;
-/** `zu`: was von einer Tür offen bleibt, wenn sie zu ist. Unten ist in zweien ein Loch für alle, die klein sind. */
-const suedloch = (von: number, bis: number, unten: number, oben: number, bit = 0, zu: { von: number; bis: number } | null = null): { von: number; bis: number; kasten: Box3; bit: number; zu: { von: number; bis: number; kasten: Box3 } | null } =>
-  ({ von, bis, bit, kasten: new Box3(new Vector3(von, unten, SUEDWAND - 0.8), new Vector3(bis, oben, SUEDWAND + 0.8)), zu: zu && { ...zu, kasten: new Box3(new Vector3(zu.von, 0, SUEDWAND - 0.8), new Vector3(zu.bis, BADLOCHHOEHE + 0.3, SUEDWAND + 0.8)) } });
-const SUEDLOECHER = [suedloch(GARAGENTOR.von, GARAGENTOR.bis, 0, MAUER.hoehe, TUERBIT.garage), ...DURCHGAENGE.filter((d) => d.art === 'bretterloch' || d.art === 'rutsche').map(({ a }) => suedloch(a.x - 1.1, a.x + 1.1, a.y - 0.6 - GARAGENTIEFE, a.y + 2.2)),
+/** `zu`: was von einer Tür offen bleibt, wenn sie zu ist. Unten ist in zweien ein Loch für alle, die klein sind, und im Garagentor sitzen zwei Bullaugen. */
+interface Rest { von: number; bis: number; unten?: number; oben?: number }
+const suedloch = (von: number, bis: number, unten: number, oben: number, bit = 0, zu: Rest | null = null): { von: number; bis: number; kasten: Box3; bit: number; zu: { von: number; bis: number; kasten: Box3 } | null } =>
+  ({ von, bis, bit, kasten: new Box3(new Vector3(von, unten, SUEDWAND - 0.8), new Vector3(bis, oben, SUEDWAND + 0.8)), zu: zu && { von: zu.von, bis: zu.bis, kasten: new Box3(new Vector3(zu.von, zu.unten ?? 0, SUEDWAND - 0.8), new Vector3(zu.bis, zu.oben ?? BADLOCHHOEHE + 0.3, SUEDWAND + 0.8)) } });
+/** Die beiden Bullaugen im Tor, als ein Streifen quer über die Tür (garagentuer.ts). */
+export const BULLAUGEN = { von: GARAGENTOR.von + 0.5, bis: GARAGENTOR.bis - 0.5, unten: 5, oben: 7.4 } as const;
+const SUEDLOECHER = [suedloch(GARAGENTOR.von, GARAGENTOR.bis, 0, MAUER.hoehe, TUERBIT.garage, BULLAUGEN), ...DURCHGAENGE.filter((d) => d.art === 'bretterloch' || d.art === 'rutsche').map(({ a }) => suedloch(a.x - 1.1, a.x + 1.1, a.y - 0.6 - GARAGENTIEFE, a.y + 2.2)),
   suedloch(BADTUER.von, BADTUER.bis, 0, MAUER.hoehe, TUERBIT.bad, BADLOECHER[0]), suedloch(HEIZTUER.von, HEIZTUER.bis, 0, MAUER.hoehe, TUERBIT.heiz, BADLOECHER[1])];
+/** Dieselben drei Türen mit ihrem Rahmen, so hoch wie sie sind. */
+const SUEDTUEREN: Partial<Record<Raum, { von: number; bis: number; kasten: Box3 }>> = Object.fromEntries(([['garage', GARAGENTOR], ['badezimmer', BADTUER], ['heizraum', HEIZTUER]] as const)
+  .map(([r, { von, bis }]) => [r, { von: von - 0.4, bis: bis + 0.4, kasten: new Box3(new Vector3(von - 0.4, 0, SUEDWAND - 0.8), new Vector3(bis + 0.4, MAUER.hoehe, SUEDWAND + 0.8)) }]));
 /** Wo der Spinnentunnel ins Bad und in die Garage mündet: in welcher Wand, und die Öffnung darin. Er selbst gehört zum Heizraum. */
 const mund = (x: number, tief: number): { wand: number; kasten: Box3 } => ({ wand: x, kasten: kasten(x - 0.6, x + 0.6, VERBINDUNG.hoch + 0.2 - tief, VERBINDUNG.z0 - 0.3, VERBINDUNG.z1 + 0.3, -tief - 0.1) });
 const MUND = { badezimmer: mund(VERBINDUNG.x0 + AUSSENWAND / 2, 0), garage: mund(VERBINDUNG.x1 - AUSSENWAND / 2, GARAGENTIEFE) } as const;
@@ -190,6 +196,16 @@ export class Blickfeld implements Blick {
     if (quer && laengs) return (durch('x', nord) && durch('z', !west)) || (durch('z', west) && durch('x', !nord));
     return quer ? durch('x', nord) : durch('z', west);
   }
+  /**
+   * Die Flügel der Türen in der Südwand gehören zu den Zimmern dahinter. Sieht man von denen nichts, weil ihre Tür zu ist, sieht man doch die Tür: Dann liefert das einen
+   * Blick, der aus dem Zimmer nur sie und ihre Laibung übrig lässt. Ohne ihn stand das geschlossene Tor zur Garage offen, und dahinter lag Wiese.
+   */
+  nurTuer(r: Raum, tiefer = 0): Blick | null {
+    const t = SUEDTUEREN[r], davor = ANBAU[r];
+    if (!t || !davor || this.stadt || this.hier === r || !this.blick.intersectsBox(t.kasten) || !this.raum(davor)) return null;
+    const { blick, nah } = this.tiefer(tiefer);
+    return { blick, nah, frei: (s) => Math.abs(s.z - SUEDWAND) < 3 && s.x - s.weit < t.bis && s.x + s.weit > t.von };
+  }
   /** Verdeckt es keine Wand? Ob es im Bild ist, sagt `blick`. */
   readonly frei = (s: Saeule): boolean => this.hier === null || (this.ohneMauer(s) && !this.pappe.some((w) => this.hinter(w, s)));
   /**
@@ -220,7 +236,8 @@ export class Blickfeld implements Blick {
       const c = this.ort[achse] - MAUER[achse], p = s[achse] - MAUER[achse];
       if (this.mauerWeg[achse] || c * p >= 0 || Math.abs(p) < s.weit || ueber(c, p)) return true;
       const q = achse === 'x' ? 'z' : 'x', a = c / (c - p), l = this.ort[q] + (s[q] - this.ort[q]) * a, rand = s.weit * a + 0.8;
-      if (achse === 'x' && l > VERBINDUNG.z0 - rand && l < VERBINDUNG.z1 + rand) return true;
+      // Südlich vom Haus gibt es diese Mauer nicht mehr: Dort stehen die Wände um den Spinnentunnel, und die sind oben schon gefragt.
+      if (achse === 'x' && l > SUEDWAND - rand) return true;
       return this.durchblicke.some((d) => d.achse === achse && l > d.von - rand && l < d.bis + rand);
     });
   }
@@ -252,8 +269,8 @@ export class Blickfeld implements Blick {
   /** Vom Garten sieht man drinnen nur etwas durch einen Ausgang oder eine offene Gartentür, oder wenn die Außenwand weg ist. */
   garten(): boolean { return !this.stadt && (this.hier === null || this.wandWeg || (this.torloch && this.blick.intersectsBox(TORLOCH)) || this.badfenster() || (this.hier !== 'garage' && this.hier !== 'wohnzimmer' && this.tunnelWeg !== 0) || AUSBLICKE.some(({ kasten: k, saeule }) => this.blick.intersectsBox(k) && this.ohneMauer(saeule))); }
   private badfenster(): boolean { return (this.hier === 'badezimmer' || this.hier === 'wohnzimmer') && this.blick.intersectsBox(BADFENSTER) && this.ohneMauer(BADFENSTERSAEULE); }
-  /** Den Wildgarten sieht, wer darin ist, darüber schwebt oder durch das Fenster im Bad schaut; durch die Ausgänge auf den anderen Seiten des Hauses nicht. */
-  wildgarten(): boolean { return !this.stadt && this.blick.intersectsBox(RAEUME.wildgarten.kasten) && (this.hier === null || this.wandWeg || this.badfenster()); }
+  /** Den Wildgarten sieht, wer darin ist, darüber schwebt oder durch das Fenster im Bad schaut; durch die Ausgänge auf den anderen Seiten des Hauses nicht. Im Spinnentunnel löst sich die Wand zu ihm hin auf. */
+  wildgarten(): boolean { return !this.stadt && this.blick.intersectsBox(RAEUME.wildgarten.kasten) && (this.hier === null || this.wandWeg || this.badfenster() || (this.hier === 'heizraum' && (this.tunnelWeg & WANDBIT.kerbe) !== 0)); }
 }
 
 /** Merkt sich, wohin zuletzt geschaut wurde: Neu sortiert wird erst, wenn sich das Bild spürbar bewegt hat. */

@@ -398,8 +398,13 @@ export const KNACK = {
   /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
   welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
   ...KNACKZAHLEN,
-  /** Am Damm. Der Druck schwingt zwischen 0 und 1, jede Welle ist `welle` Sekunden lang, und bis `leicht` lässt sich drehen: gut ein Drittel davon. Geübt dauert es rund fünf Sekunden. */
-  kurbeln: { zaehne: 4, welle: { von: 0.95, bis: 1.6 }, wellen: 9, leicht: 0.3 },
+  /**
+   * Am Damm, in Umdrehungen und Umdrehungen je Sekunde. Ein Druck auf den Knopf dreht um `tipp`; fünf bis sechs in der Sekunde oder ein flott kreisender Finger brauchen sechs bis
+   * acht Sekunden. Mehr als `hoechstens` zählt nicht, `vorrat` davon darf auf einmal kommen: So viel bringt ein Zug mit, der unterwegs warten musste.
+   * Unter `langsam` quietscht es, frühestens `anlauf` Sekunden nach der ersten Drehung und höchstens alle `pause`; unter `warnt` zittert die Anzeige schon. `glatt`: So schnell (je
+   * Sekunde) vergisst das Tempo, was war.
+   */
+  kurbeln: { umdrehungen: 12, tipp: 0.34, hoechstens: 2.6, vorrat: 0.6, langsam: 0.85, warnt: 1.3, anlauf: 1.2, pause: 2.5, glatt: 1.6 },
   /**
    * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler vier bis sieben Sekunden und verzeiht viel: Die Kreatur zu befreien soll ein Spaß sein und keine Prüfung. Ein Fehler macht Lärm,
    * kostet aber nur ein Stück: Der Schnitt bleibt stehen, der Haken geht an die letzte Ecke zurück, und vom Halten bleibt ein Teil (`bleibt`).

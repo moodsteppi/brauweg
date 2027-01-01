@@ -28,7 +28,7 @@ export type TatArt =
   | 'stemmen'
   /** Das Werkzeug an seinem Ausgang anbringen: ein Druck, und es sitzt. */
   | 'ansetzen'
-  /** Am Damm im Wildgarten: ein Zug an der Kurbel, sobald der Druck es zulässt. */
+  /** Am Damm im Wildgarten: so schnell kurbeln, wie es geht. */
   | 'kurbeln'
   /** Unter einem Loch: wieder hinauf. Durch alles andere, was offen steht, läuft man einfach hindurch (einstieg.ts im Kern), dafür gibt es keinen Knopf. */
   | 'hinauf'

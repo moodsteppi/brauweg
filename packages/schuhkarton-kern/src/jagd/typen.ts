@@ -196,8 +196,8 @@ export interface KastenStand extends Riegelstand { zustand: KastenZustand }
 export interface Schluessel { da: number; noetig: number }
 /** `zu`: Davor staut sich der Fluss. `kurbelt`: Jemand dreht gerade. `offen`: Das Wasser schießt hindurch, und davor sinkt der Pegel. */
 export type Dammlage = 'zu' | 'kurbelt' | 'offen';
-/** Der Damm im Wildgarten (damm.ts). `weit`: So weit ist der Schieber oben, 0 bis 1; er bleibt, wo er ist, wenn jemand aufhört. `seit`: Beginn der Lage. */
-export interface Dammstand { lage: Dammlage; seit: number; weit: number }
+/** Der Damm im Wildgarten (damm.ts). `weit`: So weit ist der Schieber oben, 0 bis 1; er bleibt, wo er ist, wenn jemand aufhört. `seit`: Beginn der Lage. `quietschUm`: wann die Kurbel zuletzt quietschte. */
+export interface Dammstand { lage: Dammlage; seit: number; weit: number; quietschUm: number | null }
 
 // ---------------------------------------------------------------- Knackspiele
 
@@ -270,10 +270,10 @@ export interface HakenAufgabe extends Laufend { art: 'haken'; bahn: Stelle[]; or
  */
 export interface GloeckchenAufgabe extends Laufend { art: 'gloeckchen'; ort: Stelle; schwung: Stelle; neigung: Stelle; gehalten: number; stoesse: { schritt: number; stoss: Stelle }[] }
 /**
- * Den Damm aufkurbeln. Der Druck des Wassers steigt und fällt, jede Welle ist anders lang (`wellen`, Sekunden, der Reihe nach und dann von vorn, seit `seit`). Nur wenn er tief
- * steht, lässt sich die Kurbel einen Zahn weiterdrehen, je Welle einmal; zu früh rutscht sie einen zurück. `zuletzt`: In dieser Welle ist schon gedreht.
+ * Den Damm aufkurbeln (knack/kurbeln.ts), in Umdrehungen. `stand`: was das Gerät zuletzt meldete, `geschafft`: was davon zählt. `um`, `tempo` und `vorrat` gelten für den letzten Zug.
+ * `ab`: Anfang vom Anlauf, `null`, solange sie stillsteht. `quietschUm`: wann es zuletzt quietschte, `gehoertUm`: und wann ein Alien es dabei hörte.
  */
-export interface KurbelAufgabe { art: 'kurbeln'; seit: number; wellen: number[]; zaehne: number; anzahl: number; zuletzt: number }
+export interface KurbelAufgabe { art: 'kurbeln'; stand: number; geschafft: number; um: number; vorrat: number; tempo: number; ab: number | null; quietschUm: number | null; gehoertUm: number | null }
 export type Knackaufgabe =
   | KurbelAufgabe
   | SchnittAufgabe | HakenAufgabe | GloeckchenAufgabe
@@ -298,8 +298,8 @@ export type KnackZug = { um: number } & (
   | ({ spiel: 'welle' } & Wellenform)
   /** Kippt er die Kanne gerade? */
   | { spiel: 'giessen'; giesst: boolean }
-  /** Ein Ruck an der Kurbel. */
-  | { spiel: 'kurbeln' }
+  /** So viele Umdrehungen sind es bisher, auch das immer der ganze Stand. */
+  | { spiel: 'kurbeln'; stand: number }
   | KnackZugMehr
   /** Das Stück Weg des Glasschneiders seit dem letzten Zug. */
   | { spiel: 'schnitt'; punkte: number[] }

@@ -8,8 +8,8 @@ export default {
   'schuhkarton.jagd.hinweis.wild.eichhorn': 'Das Eichhörnchen will eine Nuss. Dann trägt es dich fort!',
   'schuhkarton.jagd.hinweis.wild.maeher': 'Dem Mäher fehlt eine Energiezelle. Dann schießt er mit Lasern!',
   'schuhkarton.jagd.hinweis.wild.papierboot': 'Am Damm fehlt eine Kurbel. Dahinter wartet die Freiheit!',
-  'schuhkarton.jagd.hinweis.wild.kurbeln': 'Zieh, wenn der Zeiger im Grünen steht!',
-  'schuhkarton.jagd.hinweis.wild.zufrueh': 'Zu viel Druck! Die Kurbel springt zurück, und es kracht.',
+  'schuhkarton.jagd.hinweis.wild.kurbeln': 'Kurbel, so schnell du kannst!',
+  'schuhkarton.jagd.hinweis.wild.zulangsam': 'Zu langsam! Die Kurbel quietscht, und das Alien hört es.',
   'schuhkarton.jagd.hinweis.wild.offen': 'Der Damm ist offen! Ab ins Boot!',
 
 } satisfies Woerterbuch;

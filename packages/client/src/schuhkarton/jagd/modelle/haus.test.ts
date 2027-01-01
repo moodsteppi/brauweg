@@ -3,6 +3,7 @@ import { Color, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, SkinnedMesh, Ve
 import { describe, expect, it } from 'vitest';
 
 import { ABLAGEN, DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, imKarton, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MASCHINENTEILE, MOEBEL, PAPPE, STATIONEN, TUEREN, type Durchbruch, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BADTUER, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { KRACHMACHER } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { SKINS } from '@brauweg/schuhkarton-kern/jagd/skins';
@@ -53,6 +54,7 @@ function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector
 }
 const ecken = (h: Hausmodell | Dingmodell, teil?: RegExp): Vector3[] => eckenJe(h, teil).map(([, e]) => e);
 const dreiecke = (h: Hausmodell): number => gezeichnet(h).reduce((s, n) => s + gezeichneteEcken(n.geometry).length / 3, 0);
+const dreieckeIn = (o: Object3D): number => { let n = 0; o.traverseVisible((e) => { if ((e as Mesh).isMesh && !(e instanceof InstancedMesh) && (e as Mesh).geometry.index) n += gezeichneteEcken((e as Mesh).geometry).length / 3; }); return n; };
 /** Die Ausgänge mit Schild, Balken und Schlössern. Käfig und Steigrohr haben ihr eigenes Aussehen (fliegerecke.test.ts), ohne Bretter und Zettel. */
 const IM_HAUS = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'grabung' && d.art !== 'flieger' && !(d.art in WILDFLUCHTEN));
 const alle = (zustand: DurchgangZustand, auf = 0, farbe: Ausgangfarbe = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? farbe : null, drin: false }));
@@ -84,10 +86,10 @@ describe('Das Haus', () => {
   // Die Autostrecke im Vorgarten kostet gut 6000, das meiste davon Kiesel, Äste und die Schranke; dafür sind die Kiesel nur fünfeckig.
   // Der Gang zwischen Bad und Garage mit Bögen, Decke, Dach und Wäscheleine kostet die Menschen rund 4000.
   // Der Heizraum daneben kostet das Alien rund 5000, den Menschen fast nichts: Kessel, Rohre und Tank sieht nur, wer von oben ins Haus schaut.
-  it.each([['hoch', 'mensch', 461_000], ['hoch', 'alien', 358_000], ['niedrig', 'mensch', 381_000], ['niedrig', 'alien', 290_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  it.each([['hoch', 'mensch', 482_000], ['hoch', 'alien', 365_000], ['niedrig', 'mensch', 397_000], ['niedrig', 'alien', 297_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
     // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
-    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 27 : 29);
+    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 30 : 32);
     expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });
@@ -203,6 +205,45 @@ describe('Das Haus', () => {
     // Durch das Fenster über der Bank sieht man am Rand noch hinaus.
     expect(zimmer.filter((z) => z.name !== 'garten' && !EIGENE.has(z.name) && z.children[0]!.visible).map((z) => z.name)).toEqual(['wohnzimmer']);
     h.entsorgen();
+  });
+
+  type Punkt = [number, number, number];
+  // Wie groß das ganze Haus ist, spürt niemand; was davon in einem Bild steht, schon. Zwischen Bad und Garage kamen drei Zimmer zusammen, und dort ruckelte es.
+  it.each<[string, Punkt, Punkt, number]>([
+    ['im Tunnel zur Garage', [29, 1.2, 53.4], [36, 0, 53.4], 124_000], ['im Tunnel zum Bad', [34.5, 0.3, 53.4], [27, 0.5, 53.4], 101_000],
+    ['vom Bad aus davor', [22, 2.6, 53.4], [30, 0.4, 53.4], 121_000], ['von der Garage aus davor', [41, 1.2, 53.4], [34, -1, 53.4], 134_000],
+  ])('zeichnet %s nur einen Teil des Hauses', (_, von, nach, grenze) => {
+    const h = hausFuer('mensch'), k = new PerspectiveCamera(62, 390 / 844, 0.12, 140);
+    k.position.set(...von); k.lookAt(...nach); k.updateMatrixWorld();
+    for (const o of h.gruppe.children) if ((o as LOD).isLOD) (o as LOD).update(k);
+    expect(dreiecke(h)).toBeLessThan(grenze);
+    h.entsorgen();
+  });
+
+  it('eine geschlossene Tür des Alien bleibt zu sehen, auch wenn das Zimmer dahinter fehlt', () => {
+    // Die Flügel gehören zu den Zimmern dahinter. Fehlte das ganze Zimmer, stand das Tor scheinbar offen, und dahinter lag Wiese.
+    const h = hausFuer('mensch'), k = new PerspectiveCamera(20, 1, 0.12, 140), feld = new Blickfeld();
+    h.garagentor(false); h.badtuer(false); h.heiztuer(false); laufe(h, 1);
+    for (const [name, raum, { von, bis }] of [['garagentuer', 'garage', GARAGENTOR], ['badtuer', 'badezimmer', BADTUER], ['heiztuer', 'heizraum', HEIZTUER]] as const) {
+      const x = (von + bis) / 2, teil = h.gruppe.getObjectByName(raum) as LOD;
+      // Nur der obere Teil der Tür ist im Bild, weder Bullauge noch Loch.
+      k.position.set(x, 9, 38); k.lookAt(x, 10, 46); k.updateMatrixWorld(); auskunft(k).weg = 0;
+      teil.update(k); feld.setze(k);
+      expect(feld.raum(raum), raum).toBe(false);
+      expect(teil.children[0]!.visible, raum).toBe(true);
+      const da = eckenJe(h, new RegExp(`^${name}-`)).filter(([g]) => g?.startsWith(name));
+      expect(new Set(da.map(([g]) => g)).size, raum).toBe(2);
+      // Und vom Zimmer selbst so gut wie nichts.
+      const netz = dreieckeIn(teil); k.position.set(x, 3, 52); k.lookAt(x, 2, 60); k.updateMatrixWorld(); teil.update(k);
+      expect(netz, raum).toBeLessThan(dreieckeIn(teil) / 2);
+    }
+    h.entsorgen();
+  });
+
+  it('steht die Kamera im Heizraum, verdeckt ihr die Mauer des Hauses nichts: Die endet an der Südwand', () => {
+    const k = new PerspectiveCamera(62, 390 / 844, 0.12, 140), feld = new Blickfeld();
+    k.position.set(34.66, 2.76, 50.51); k.lookAt(30, 1, 53.4); k.updateMatrixWorld(); auskunft(k).weg = 0; feld.setze(k);
+    expect(feld.frei({ x: 30, z: 53.4, weit: 1, oben: 1.8 })).toBe(true);
   });
 
   it('was die Pappe des Schuhkartons ganz verdeckt, fehlt; was darüber hinausragt oder daneben steht, nicht', () => {

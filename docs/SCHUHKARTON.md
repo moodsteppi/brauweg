@@ -449,6 +449,9 @@ Ein Zimmer unter freiem Himmel, x −15 bis 34 und z 47,4 bis 86, im Westen und 
     | `papierboot` am Damm | 51 | Kurbel | Schlösser knacken, zuletzt kurbeln (`knack/kurbeln.ts`) | `biber` |
 
   - **Der Damm** (`jagd/damm.ts`) steht für alle in `sicht.damm`: `zu`, `kurbelt` oder `offen`, seit wann und wie weit. Das Alien erfährt „kurbelt“ nur, wenn es hinsieht; offen hört und sieht es jeder.
+  - **Aufkurbeln** (`knack/kurbeln.ts`, Zahlen in `KNACK.kurbeln`) heißt: so schnell wie möglich drehen. Zwölf Umdrehungen öffnen den Damm, zügig gedreht sind das sechs bis acht Sekunden; nichts rutscht zurück, und wer neu ansetzt, macht am selben Schieber weiter.
+    Wird man nach gut einer Sekunde Anlauf zu langsam oder hört auf, **quietscht** es: Jedes Alien, das da ist und nicht gerade übertönt wird, hört die Richtung (`laermt`), höchstens alle 2,5 s. Gesperrt ist dabei nichts, und wer ganz stillsteht, macht keinen Lärm mehr.
+    Ein Zug nennt den ganzen Stand, höchstens sechsmal je Sekunde (`KURBELTAKT` in `knackbuch.ts`): Jeder bewegt auch Riegel und Schieber, und die gehen an alle hinaus. Mehr als 2,6 Umdrehungen je Sekunde zählen nicht, gleich was ein Gerät schickt: Unter viereinhalb Sekunden geht es nie. Computergegner kurbeln je nach Stärke schneller oder langsamer und kommen manchmal ins Stocken.
   - **Computergegner** kennen den Weg durchs Fenster, die Pilze und alle drei Ausgänge. Das Alien sucht hier, wenn es im Wildgarten etwas rascheln hört.
   - Welcher Weg es war, sagt `ausbruch.durchgang`; das Tor ist bei diesen dreien −1.
 - **Welt** (`jagd/modelle/wildgarten/`, zusammengesetzt in `index.ts`; die Gruppe heißt `wildwelt`)
@@ -517,9 +520,9 @@ Alle drei führen gleich ganz in die Freiheit, ohne Weg zum Gartentor. Schlüsse
 
 - **Eichhörnchen** (`eichhorn`, Werkzeug `nuss`): Es sitzt vor seinem Kobel am Ende des Asts, schaut dem nach, der ihm am nächsten ist, und schimpft, wenn man dicht herankommt. Mit der Nuss nagt es, ist der Weg offen, setzt es die Fliegerbrille auf und duckt sich. Die Harzspritze (`harz`) klebt das Törchen zu.
 - **Rasenmäher** (`maeher`, Werkzeug `laserzelle`): Geht der Weg auf, zeichnen seine Laser den eigenen Umriss samt Fahrer und Antenne in die Hecke (`DAUER` in `fluchtorte.ts`), dann kippt das Stück hinaus. Die Hecke des Gartens lässt dort genau diese Breite frei, das Stück dazwischen baut `schneise.ts`; für das Alien sinkt es mit ihr. Der Dornenwerfer (`dornen`) lässt es zuwachsen.
-- **Papierboot** (`papierboot`, Werkzeug `kurbel`): Es liegt vertäut am Steg. Das letzte Schloss ist der Damm: Die Aufgabe `kurbeln` wird an der Welle in der Welt gespielt, die Kamera tritt dafür heran (`kurbelblick.ts`), und das Manometer zeigt den Druck aus der eigenen Aufgabe. Wer nur zusieht, sieht den Schieber, aber nicht, wann es leicht geht. Die Karte hält nur den Knopf. Die Stammkanone (`biber`) schießt den Damm wieder zu, sehr zur Freude des Bibers, der ihn bewacht.
+- **Papierboot** (`papierboot`, Werkzeug `kurbel`): Es liegt vertäut am Steg. Das letzte Schloss ist der Damm: Die Aufgabe `kurbeln` wird an der Welle in der Welt gespielt, die Kamera tritt dafür heran (`kurbelblick.ts`). Um die Kurbel liegt ein Ring (`knackspiel/Kurbeln.tsx`): Darin kreist der Finger, in welcher Richtung er will, und die Kurbel folgt ihm im selben Bild (`EIGENE_HAND`). Der Ring ist auch die einzige Anzeige fürs Tempo: grün heißt schnell genug, rot und zitternd heißt, gleich quietscht es, und das Ohr daran heißt, ein Alien hat es gehört. Wer lieber tippt, tippt auf die Karte, die Leertaste oder A. Schieber und Wasser gehen mit hoch. Wer nur zusieht, dem dreht sich die Kurbel mit dem Schieber. Die Stammkanone (`biber`) schießt den Damm wieder zu, sehr zur Freude des Bibers, der ihn bewacht.
 
-`Wildfluchten` (`jagd/modelle/wildgarten/fluchtorte.ts`) ist ein eigenes Modell neben Haus und Garten, mit drei Zeichenaufrufen; jeder Ort fällt für sich weg, wenn er nicht im Bild ist. Seine Klänge (`klang/wildklaenge.ts`) hängen an der Bewegung und kommen nur bei den Menschen an: Wo gekurbelt wird, soll das Alien sehen und nicht hören. Die drei Fluchtfilme rechnet `modelle/flucht/wild.ts`, ihre neun Bühnen baut `wildkulisse.ts`.
+`Wildfluchten` (`jagd/modelle/wildgarten/fluchtorte.ts`) ist ein eigenes Modell neben Haus und Garten, mit drei Zeichenaufrufen; jeder Ort fällt für sich weg, wenn er nicht im Bild ist. Seine Klänge (`klang/wildklaenge.ts`) hängen an der Bewegung und kommen nur bei den Menschen an: Die Kurbel ratscht, je schneller, desto dichter, und quietscht mit dem Klang vom Wasserhahn (`hahn_quietscht`). Das Alien hört davon nur die Richtung, wie bei jedem Krach. Die drei Fluchtfilme rechnet `modelle/flucht/wild.ts`, ihre neun Bühnen baut `wildkulisse.ts`.
 
 ### Krachmacher
 
@@ -1232,7 +1235,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 43, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 44, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
@@ -1306,6 +1309,10 @@ es wird keine Modelldatei geladen.
   liegt, desto weniger Sterne sind es. Steht er wieder, schwankt er noch 1,3 s, darf dabei aber schon laufen. Wer von oben zuschaut, sieht die Sterne größer (`STERNE_VON_OBEN`).
 - **Gezeichnet wird nur, was zu sehen ist** (`jagd/modelle/raumblick.ts`): Mauern und der Schuhkarton verdecken, und was dahinter liegt, fällt weg. Wer ein bewegliches Teil baut,
   gibt in `fertig(…)` aus `modelle/stil-haus.ts` seinen `bereich` an, sonst wird es immer gezeichnet. Kurze Striche und Schatten fallen in der Ferne weg.
+- **Was wegfällt, kostet auch keine Leitung zur Grafikkarte.** Die Dreiecksliste eines Netzes liegt ein für alle Mal dort; das Sieb nennt nur noch die Abschnitte, die zu zeichnen sind (`Dreiecksliste` in `modelle/stil-haus.ts`). Vorher ging
+  sie in jedem Bild, in dem sich die Kamera drehte, neu hinüber, 3 bis 6 MB statt jetzt rund 0,1 MB: Daran ruckelte es. Wer zählen will, was wirklich gezeichnet wird, fragt `gezeichneteEcken(netz)` und nie die Länge der Liste (Wächter: `modelle/zeichenliste.test.ts`).
+- **Türen gehören zum Zimmer dahinter.** Wird das nicht gezeichnet, bleiben geschlossene Flügel und Laibung trotzdem stehen (`nurTuer` in `raumblick.ts`), sonst schaut man durch das Türloch auf die Wiese. Jede Laibung ist so
+  tief wie ihre Mauer, und auch ein Guckloch in einem Tor (`BULLAUGEN`) ist eine Öffnung, durch die man das Zimmer dahinter sieht. Im Garten gehen die Türen des Alien nur auf, wenn seine Hand wirklich davor ist.
 - **Blick in die Laufrichtung** (`LEHNEN` in `kamera.ts`): Läuft man quer zum Bild, schaut die Kamera in gut einer halben Sekunde bis zu 14 Grad dorthin hinüber. Das ist nur das Bild: Der Stick dreht sich nicht mit, sonst liefe man im Bogen.
   Bleibt man stehen, bleibt auch das Bild, wo es ist. Wer selbst dreht, hat Vorrang, und wer auf sie zuläuft, dreht nichts.
 - **Blick beim Knacken** (`Menschkamera.platz`): Quer liegt die Karte rechts und verdeckte die eigene Figur. Die Kamera schwenkt so weit, dass sie links daneben steht; Stick und Karte des Hauses merken davon nichts.
@@ -1350,6 +1357,8 @@ es wird keine Modelldatei geladen.
   mehr als 7 mm darunter (`KNAPP`), sonst schieben sie sich beim Umsehen darüber und wieder darunter.
 - **Zwischen „weg“ und „wieder da“ liegt ein Abstand** (`HALT` in `jagd/freiblick.ts`): Was der freie Blick weggenommen hat, kommt erst wieder, wenn man 12 cm daran vorbeischaut. Sonst zuckte eine Wand bei jedem Zittern des Fingers.
   Einzelne Gegenstände werden über 20 cm hinweg durchscheinend (`SACHT`), je nachdem, wie weit der Blick seitlich in sie hineinreicht.
+- **Steckt die Kamera selbst in etwas**, verschwindet nur das, worin sie steckt. An der Wanne hielt sie sich dann für einen Gast der Tropfstadt, und das ganze Haus fiel weg: In der Stadt ist sie nur, wenn auch die Figur dort ist oder
+  der Blick wirklich durch das Loch geht (`ausDerStadt`, `durchsLoch` in `stadtblick.ts`).
 - **Mauern hören am Haus auf.** `modelle/raumblick.ts` lässt weg, was sie verdecken; wer im Garten steht, schaut aber daran vorbei. Vorher rechnete es sie dort endlos weiter, und beim Umsehen fehlten ganze Stücke Wald (`modelle/gartenblick.test.ts`).
 - **Das Licht des Alien** rechnet der Freiblick mit derselben Regel wie der Server, auch den Schatten hinter hohen Möbeln (`freiDeckung`): Wo es dunkel ist, wird niemand gezeigt. Der Kleiderschrank ist
   für das Alien auf 0,9 m zusammengedrückt wie die Mauern (`NIEDRIG` in `modelle/formen.ts`) und wirft innen keinen Schatten.
@@ -1477,7 +1486,7 @@ für die Tonspur am 31.12.2026 bestätigt; anders als die übrigen Aufnahmen ist
 | Serverlast und Leitung, durch das echte Gateway mit Bots | `node packages/server/dist/test/schuhkarton-rechenzeit.js [Runden] [Plätze]` | zu sechst 3,1 ms Prozessorzeit je Takt (6,3 % eines Kerns), zu viert 2,2 ms (4,4 %); 3 bis 4 kB/s je Leitung |
 | Wie oft und wie lange das Alien weg ist | `node packages/schuhkarton-kern/dist/test/jagd-weg-simulation.js [Runden] [gespielt\|niemand\|kosten]` | siehe „Pannen“ |
 | Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 20 --ab 9101`, dasselbe mit `--ab 9001` | Menschen / unentschieden / Alien, je 40 Runden aus beiden Läufen (31.12.2026, mit Garage, Bad, Waffen, Terrarium und Startloch): allein 23 / 0 / 78 %, zu zweit 30 / 45 / 25 %, zu dritt 63 / 0 / 38 %, zu viert 65 / 15 / 20 %, gegen zwei Aliens zu viert 58 / 18 / 25 %, zu fünft 53 / 0 / 48 %, zu sechst 55 / 18 / 28 % (je etwa ± 15). Über alle Besetzungen zusammen 49 / 14 / 37 % (± 6). Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 190 bis 299 s, bis in die Verlängerung kommen Bots also selten; am Anfang sind sie nach rund 2 s aus dem Schuhkarton |
-| Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer). Vor der Garage gemessen. Das ganze Haus hat mit ihr, dem Terrarium und dem Labyrinth unter dem Bett 246.000 bis 383.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
+| Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | Güte niedrig, hochkant, einmal im Kreis gedreht, im Mittel / höchstens (01.01.2027): Bad 117.000 / 169.000 Dreiecke, im Spinnentunnel 66.000 / 142.000, Garage 109.000 / 195.000, Wohnzimmer 69.000 / 157.000, überall 43 bis 54 Aufrufe und rund 0,12 MB, die je Bild zur Grafikkarte gehen. Bevor die Dreiecksliste dort liegen blieb, waren es an denselben Stellen 156.000 bis 235.000 Dreiecke und 3,2 bis 4,7 MB. Das ganze Haus hat 294.000 bis 479.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel. Das Tanzlied misst `messeTanzlied()`: −17,0 LUFS, Spitze −4,4 dB, am Handy −20,9 |
 | Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 8,5 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 14 (01.01.2027, mit den neuen Klängen) |
 
@@ -1595,6 +1604,7 @@ jede Rolle merkt sich ihre Wahl für sich, auf diesem Gerät. Überall ist es di
 - **Fliegen**: Sobald man den Stick bewegt oder am Bild zieht, fliegt man, dorthin, wohin man schaut, dicht am Boden mit 8 m/s, ganz oben mit 30. Es geht durch alles hindurch, aber nicht unter den Boden und nicht weit
   über den Garten hinaus; wer in einem Möbel stehen bleibt, gleitet hinaus.
 - **Folgen**: die Kamera hängt hinter dem Alien oder einem Mitspieler wie sonst hinter der eigenen Figur. Der Stick löst sie wieder. Ist er weg, geht es zurück über das Haus.
+  Sie geht auch mit unter die Dielen, in die Rohre und zu einem Ausgang hinaus: Gezeichnet wird immer die Ebene dessen, dem man zuschaut, und sein Ring liegt dort, wo er steht.
 
 | Zuschauen | Handy | Tastatur und Maus | Controller |
 | --- | --- | --- | --- |

@@ -170,6 +170,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       da = o === 'garten' || (wechsel.raum(o) && !(o === 'garage' && auskunft(kamera).kriecht));
       if (o === 'garten' && wechsel.garten() !== draussen) { draussen = !draussen; sortiere(); }
       if (da) f.siehe(tiefer ? wechsel.tiefer(tiefer) : wechsel);
+      else if (o !== 'garten' && !auskunft(kamera).kriecht) { const tuer = wechsel.nurTuer(o, tiefer); if (tuer) { da = true; f.siehe(tuer); } }
       return da;
     });
     teil.name = o;
