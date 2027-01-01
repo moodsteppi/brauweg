@@ -2,7 +2,7 @@
  * Den Damm aufkurbeln: so schnell wie möglich drehen, mehr ist es nicht. Jede Drehung hebt den Schieber, nichts rutscht zurück. Wer nach einem kurzen Anlauf zu langsam wird oder
  * aufhört, bei dem quietscht die Kurbel, und das Alien hört, aus welcher Richtung (knacken.ts). Kein gewöhnlicher Riegel: Es kommt nur am Damm vor.
  *
- * Ein Zug nennt immer den ganzen Stand und nicht das Stück seit eben: Geht einer verloren, holt der nächste ihn nach, und ein Dutzend je Sekunde genügt.
+ * Ein Zug nennt immer den ganzen Stand und nicht das Stück seit eben: Geht einer verloren, holt der nächste ihn nach, und ein halbes Dutzend je Sekunde genügt.
  * Zwischen zwei Zügen steht alles fest, auch wann es quietschen wird: Gerät und Server rechnen es aus, statt Schritt für Schritt mitzuzählen.
  */
 import type { KnackZug, KurbelAufgabe } from '../typen.js';

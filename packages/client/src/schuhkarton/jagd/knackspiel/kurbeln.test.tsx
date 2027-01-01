@@ -47,7 +47,7 @@ describe('Kurbeln am Damm', () => {
     // Der Griff liegt unter dem Finger, in dessen Richtung.
     expect((EIGENE_HAND.kurbel - stand) / (jetzt - ab)).toBeCloseTo(sinn * 1.8, 0);
     expect(laut).toBe(0);
-    expect(gesendet.length / (jetzt - ab), 'gebündelt').toBeLessThan(13);
+    expect(gesendet.length / (jetzt - ab), 'gebündelt').toBeLessThan(7);
     expect(JSON.stringify(gesendet.at(-1)!.zug).length).toBeLessThan(70);
   }, 20_000);
   it.each([['auf die Karte', () => { const k = document.querySelector('.skk')!; fireEvent.pointerDown(k, { pointerId: 1, button: 0 }); fireEvent.pointerUp(k, { pointerId: 1, button: 0 }); }], ['auf die Leertaste', taste]])('sechsmal je Sekunde %s getippt geht es genauso', (_n, tippe) => {
