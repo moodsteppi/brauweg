@@ -2,8 +2,8 @@
  * Hält der Knopf, was er verspricht? Die Beschriftung kommt aus der Sicht, gedrückt wird in einer echten Runde, und was dabei
  * geschah, steht danach in ihrer Welt.
  */
-import { DACHPULT, DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, umkehrbar, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { DACHPULT, DURCHGAENGE, FEST, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, umkehrbar, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { beginneGang, menschSchritt } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KIPPPLATZ } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { DECKENRING, FLUGZEUGPLATZ } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
@@ -12,11 +12,11 @@ import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
-import { DACH, PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DACH, DT, PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { zufallAus } from '../../klang/schicht';
-import { hatKnopf, wasFehlt, wasTutTun, type TatArt } from './tun';
+import { hatKnopf, wasFehlt, wasTutTun, wirktGehalten, type TatArt } from './tun';
 
 const neueRunde = (menschen: number, startwert: number, bot: boolean): Runde => new Runde({
   startwert, sitze: [{ rolle: 'alien', name: 'A', bot }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `M${i}`, bot }))],
@@ -33,7 +33,7 @@ const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', '
 function druecke(r: Runde, f: Mensch): TatArt {
   const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach, eimer: r.welt.eimer.mal, fisch: f.taucht?.fisch ?? null };
   r.handeln(f.sitz, { art: 'tun' });
-  if ((f.taucht?.fisch ?? null) !== vorher.fisch) return 'reiten';
+  if ((f.taucht?.fisch ?? null) !== vorher.fisch) return 'festhalten';
   if (drin() > vorher.drin) return 'ansetzen';
   if (f.gang && f.gang !== vorher.gang) return vorher.unten && !DURCHGAENGE[f.gang.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
   if (r.welt.eimer.mal !== vorher.eimer) return 'kippen';
@@ -256,6 +256,13 @@ describe('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => 
         // An der Hecke, im Wasser, auf der Leiter, im Lasernetz, an der Kanone, am Seil und in den beiden Rohren hinauf reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');
         expect(f.klettert ?? f.schwimmt ?? f.netz ?? f.luftweg ?? f.gang?.zug ?? ((f.gang && umkehrbar(f.gang.nr)) || null), wo).toBeTruthy();
+      } else if (wirktGehalten(tat.art)) {
+        // Im Aquarium wirkt der Knopf, solange er unten ist, und auch das reist mit der Eingabe. Gehalten geht es nie tiefer als losgelassen, am Fisch wie ohne.
+        expect(getan, wo).toBe('nichts');
+        expect(f.taucht?.fisch != null, wo).toBe(tat.art === 'abstossen');
+        const nach = (springen: boolean): number => menschSchritt(f, { x: 0, z: 0, springen }, DT, FEST).figur.y;
+        expect(f.taucht, wo).toBeTruthy();
+        expect(nach(true), wo).toBeGreaterThanOrEqual(nach(false));
       } else if (tat.laeuft) expect(['nichts', tat.art], wo).toContain(getan);
       else if (tat.art !== getan) {
         const daneben = RUNDUNG.some((x) => RUNDUNG.some((z) => wasTutTun(sicht, { ...ich, x: ich.x + x, z: ich.z + z }).art === getan));
