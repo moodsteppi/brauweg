@@ -231,7 +231,7 @@ function ranken(h: Haus, w: Zufall, fein: boolean): void {
 
 /** Vor jedem Becken liegt sein Licht auf dem Boden. Das macht den Raum dunkel, ohne dass er es ist. */
 function boden(h: Haus, _w: Zufall, fein: boolean): void {
-  const { k, boden } = h.terrarien, schein = (x: number, z: number, b: number, t: number, farbe: string, hell: number): void => k.bei(amBoden(x, 0.045, z), () => k.fleck(FLECK.schein, b, t, farbe, hell, hell + 0.2));
+  const { k, boden } = h.terrarien, schein = (x: number, z: number, b: number, t: number, farbe: string, hell: number): void => k.bei(amBoden(x, 0.036, z), () => k.fleck(FLECK.schein, b, t, farbe, hell, hell + 0.2));
   k.an(boden, () => {
     schein(56.5, 60.1, 5.4, 1.9, '#58d6e6', 0.42); schein(60.9, 52.4, 1.7, 2.3, '#ffb45e', 0.4); schein(60.9, 56.4, 1.6, 2.2, '#b98cff', 0.42); schein(60.6, 59.5, 1.8, 1.4, '#7fe0b0', 0.36); schein(KUGEL.x, KUGEL.z, 2.9, 2.9, '#ff9ad8', 0.4);
     // Ein Abfluss, zu dem hin es feucht ist.
