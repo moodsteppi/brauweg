@@ -121,8 +121,8 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Zu Damm und Schneise muss sie sich ganz umdrehen, und aus der Übersicht kommt sie von weit her: Die Bögen sind für alle Bildmaße durchgerechnet (anflug.test.ts).
   // Im Wildgarten: vor dem Törchen vom Kobel, vor der Schneise und vor dem Damm, auf der Seite, auf der das Wasser steht.
   harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 8.792, heran: 1.367, dreht: 1.082, spaet: 3.789, steil: 1.264, buckel: 0.195 } },
-  dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD, bogen: { hin: 4.86, heran: 1.01, dreht: 1.08, spaet: 4.22, steil: 1.1, buckel: 1.8 } },
-  biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 5.79, heran: 1.1, dreht: 1.39, spaet: 0.83, steil: 1.52, buckel: 1.22 } },
+  dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD, bogen: { hin: 12.617, heran: 1.119, dreht: 0.949, spaet: 4.435, steil: 1.128, buckel: 1.58 } },
+  biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 6.803, heran: 1.034, dreht: 1.316, spaet: 0.723, steil: 1.53, buckel: 1.328 } },
 };
 
 /** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */
