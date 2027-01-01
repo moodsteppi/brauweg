@@ -144,6 +144,8 @@ const KLIRRT = {
 } as const;
 /** Das alles rüttelt am Auto. */
 const KRACHT: ReadonlySet<EreignisSicht['art']> = new Set<EreignisSicht['art']>(['rumms', 'flitzerKracht', 'einsteigen', 'aufgestemmt']);
+/** Was vom gestreiften Laserfaden abspringt. */
+const LASERFUNKEN = ['#ff7ff0', '#c04bf0', '#fff1ff'] as const;
 const WASSERSPRITZER = ['#6fb1d0', '#a9d6ea', '#ffffff'] as const;
 const LOECHRIG: ReadonlySet<DurchgangArt | undefined> = new Set<DurchgangArt>(['bodenloch', 'wandloch', 'rohrloch']);
 /** Im Augenblick des Einschlags steht alles, was nur Zierde ist, so lange fast still; Orte und Regeln laufen weiter. */
@@ -594,6 +596,7 @@ export class Szene {
     if (e.art === 'panne' && !imFilm) this.klappere(STATIONEN[e.spiel], KLIRRT.panne);
     if (e.art === 'fehlgriff' && e.ranken) this.vorrat.wirkung.geraschel(insBild(e), 'busch');
     if (e.art === 'blatt') this.stiebe(e);
+    if (e.art === 'netz') this.funke(e);
     if (e.art === 'raschelt') this.vorrat.wirkung.geraschel(insBild(e), 'busch');
     // Eine Waffe erscheint oder wird abgelegt, und ein Ausgang schlägt wieder zu.
     if (e.art === 'waffeDa' || e.art === 'waffeHin') this.vorrat.wirkung.staub(insBild(e), 0.35);
@@ -607,6 +610,12 @@ export class Szene {
       wirkung.spritzt(ort, { zahl: 2 + mehr + (e.genau ? 4 : 0), farben: WASSERSPRITZER, wucht: 0.26 + 0.03 * mehr, gross: 0.07 });
       if (mehr > 1 || e.genau) wirkung.spritzt(ort, { ...LAUB, zahl: 1 + mehr, gross: 0.09 });
     } else if (e.was === 'daneben' || e.was === 'rutscht') wirkung.spritzt(ort, { ...LAUB, zahl: 4, gross: 0.11 });
+  }
+
+  /** Am Faden sprühen Funken, wo er einen erwischt. Ein Treffer bleibt sauber: Da schwingt nur das Netz nach. */
+  private funke(e: Extract<EreignisSicht, { art: 'netz' }>): void {
+    const { wirkung } = this.vorrat, ort = insBild(e);
+    if (e.was !== 'huscht') wirkung.spritzt({ x: ort.x + 0.3 * e.hin, y: ort.y + 0.62, z: ort.z }, { zahl: e.was === 'zurueck' ? 14 : 9, farben: LASERFUNKEN, wucht: 0.42, gross: 0.06 });
   }
 
   entsorgen(): void {
@@ -991,6 +1000,7 @@ export class Szene {
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
     vorrat.haus.liane(this.figuren.fuesse);
+    vorrat.haus.lasernetz(this.figuren.fuesse, [this.kreatur.pose, this.autolage].filter((p) => p !== null), b.neu.ich.mensch);
     // Das Alien hört davon nichts: Wo gerade gekurbelt wird oder das Eichhörnchen schimpft, soll es selbst sehen.
     for (const l of vorrat.haus.wildfluchten(this.figuren.fuesse)) if (this.v.rolle === 'mensch') this.klinge(l.name, l.ort, 1, l.hoehe);
     this.luft.stelle(b, zeit, zier);
@@ -1260,7 +1270,8 @@ export class Szene {
       const unterwegs = inHand || e.gefuehrt || imBlatt || e.figur.fahrt !== null || e.figur.ritt !== null || e.figur.schwimmt !== null || e.figur.gang !== null;
       if (b.frisch || unterwegs) this.steigblick.neu();
       const hinauf = unterwegs ? null : this.steigblick.ziel(dt, e, (nr) => b.neu.kaesten[nr]?.zustand === 'zu');
-      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y) }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e) ?? hinauf, !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
+      const { x: sx, z: sz } = this.v.ablauf.richtung(), stick = Math.hypot(sx, sz);
+      const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y), netz: !inHand && !e.gefuehrt && e.figur.netz ? { hin: e.figur.netz.hin, los: stick < 0.15 } : null }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e) ?? hinauf, !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
       if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); }

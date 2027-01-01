@@ -83,6 +83,8 @@ export const ZUORDNUNG: Zuordnung = {
   platsch: (e) => (e.laut ? 'platsch_laut' : 'platsch_leise'),
   // Den Ton dazu, der mit jedem Treffer steigt, gibt anschluss.ts. Daneben klatscht das Blatt.
   blatt: (e) => BLATT[e.was],
+  // Auch hier steigt der Ton dazu mit jedem Treffer.
+  netz: (e) => (e.was === 'huscht' ? 'netz_saust' : e.was === 'zurueck' ? ['netz_zischt', 'knack_fehler', 'landung'] : ['netz_zischt', 'knack_fehler']),
   schlupf: (e) => STOFF[DINGE[e.ding]?.art as DingArt]?.[1],
   durchgang: (e) => DURCHGANG[DURCHGAENGE[e.durchgang]?.art as DurchgangArt],
   knackZug: (e) => (e.gut ? 'knack_gut' : 'knack_fehler'),

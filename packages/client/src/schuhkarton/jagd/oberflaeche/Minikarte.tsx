@@ -18,7 +18,9 @@ import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { alleSchluessel, freigeschaltet, streicheAus } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr, ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
+import { ebeneX } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
 import { LOECHER, TUNNEL, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { NETZ } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { imWildgarten } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import type { Ausgangfarbe, MenschId, Punkt, Rechteck, Sicht, SkinId, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -148,6 +150,7 @@ const Heizplan = (): ReactNode => {
     </g>
   );
 };
+const LASERSTRICHE = Array.from({ length: NETZ.ebenen }, (_, nr) => `M${ebeneX(nr)} ${VERBINDUNG.z0 - 0.05}V${VERBINDUNG.z1 + 0.05}`).join('');
 /** Der Spinnentunnel: schmal, rund und lila wie die Kreatur, der er gehört. Er liegt über den Rändern ringsum, dort ist er offen, und mit ihm die Luke in den Heizraum. */
 const Spinnentunnel = (): ReactNode => {
   const { x0, x1, z0, z1 } = VERBINDUNG, weg = `M${x0 - 0.4} ${(z0 + z1) / 2}H${x1 + 0.4}M${(TUNNELLUKE.von + TUNNELLUKE.bis) / 2} ${(z0 + z1) / 2}V${HEIZRAUM.z1 - 0.4}`;
@@ -156,6 +159,9 @@ const Spinnentunnel = (): ReactNode => {
       <path d={weg} stroke={FARBE.tinte} strokeWidth={z1 - z0 + 0.5} />
       <path d={weg} stroke="#a78fce" strokeWidth={z1 - z0 - 0.5} />
       <path d={weg} stroke={FARBE.creme} strokeWidth="0.35" strokeDasharray="0.7 0.6" />
+      {/* Quer darüber das Lasernetz, ein Strich je Ebene. */}
+      <path d={LASERSTRICHE} stroke="#8a2be8" strokeWidth="0.42" data-lasernetz />
+      <path d={LASERSTRICHE} stroke="#ff8df0" strokeWidth="0.18" />
     </g>
   );
 };

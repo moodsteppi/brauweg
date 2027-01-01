@@ -48,6 +48,8 @@ export type TatArt =
   | 'zielen' | 'schiessen' | 'hangeln' | 'seiltakt' | 'abheben' | 'umkehren'
   /** Auf den Blättern der Liane: drücken, wenn das Blatt umkehrt. */
   | 'federn'
+  /** Im Lasernetz: drücken, wenn die Lücke am weitesten offen ist. */
+  | 'winden'
   /** Vor dem Terrarium: die Kreatur befreien. */
   | 'terrarium'
   /** Der Flitzer: hinein und wieder heraus. */
@@ -80,7 +82,7 @@ export interface Tat {
 
 const tat = (art: TatArt, stand: number | null = null, laeuft = false): Tat => ({ art, stand, laeuft });
 /** Hier zählt ein Druck nur im Takt; der Ring um den Knopf zeigt, wann. */
-export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art === 'ziehen' || art === 'seiltakt' || art === 'federn';
+export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art === 'ziehen' || art === 'seiltakt' || art === 'federn' || art === 'winden';
 /** Ein kurzer Druck, der im selben Takt wirkt: Er geht als `zieht` mit der Eingabe hinaus und nicht als Aktion. */
 export const ziehtSofort = (art: TatArt): boolean => brauchtTakt(art) || art === 'schiessen';
 /** Hier lässt ein zweiter Knopf los: die Kanone stehen lassen, vom Seil springen. */
@@ -168,6 +170,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
 
   // In der Luft bleibt der Knopf stehen: Der Ring läuft schon auf die Landung zu.
   if (ich.blatt && ich.zustand !== 'steht' && ich.zustand !== 'laeuft') return tat('federn');
+  if (ich.netz && (ich.zustand === 'duckt' || ich.zustand === 'huscht' || ich.zustand === 'zuckt')) return tat('winden');
   if (ich.zustand === 'klettert') return tat(handDroht(sicht, ich) ? 'nichts' : 'ziehen');
   // Im Wasser derselbe Takt wie an der Wand: Ein Druck ist ein Schwimmzug.
   if (ich.zustand === 'schwimmt') return tat('ziehen');

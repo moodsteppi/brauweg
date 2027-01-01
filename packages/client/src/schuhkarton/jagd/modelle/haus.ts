@@ -14,6 +14,7 @@ import type { Bauart, Modell } from '../../modelle/schnittstellen';
 import { Bastler, klemme, Stoffsatz, wuerfel, type Fertig } from '../../modelle/stil-haus';
 import { Ausgaenge } from './ausgaenge';
 import { Badleben } from './badleben';
+import type { Netzgast } from './lasernetz';
 import type { Blattgast } from './lianenleben';
 import { baueBad } from './badezimmer';
 import { Fensterplatz } from './fensterplatz';
@@ -85,6 +86,8 @@ export interface Hausmodell extends Modell {
   stadt: (da: boolean) => void;
   /** Wer in den Blättern der Liane steht. Nach den Figuren zu rufen: Die Blätter hängen an ihren Füßen. */
   liane: (gaeste: readonly Blattgast[]) => void;
+  /** Wer wo im Lasernetz steckt, und wo die Kreatur und der Flitzer sind: Ihnen weicht es aus. `ich`: man selbst. */
+  lasernetz: (gaeste: readonly Netzgast[], grosse: readonly Punkt[], ich: MenschId | null) => void;
   /** Das Glas über dem Waschbecken. Das Bild darin zeichnet die Szene (spiegel.ts); darin ist vom Haus nur das Bad zu sehen. */
   spiegel: { glas: Spiegelglas; zimmer: Object3D };
   /** Je Bild: wie weit das Dach der Garage offen ist, 0 bis 1, und ob sich der Knopf dafür rührt. */
@@ -181,6 +184,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     const { k } = h[o], f = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, ortsfest.filter((b) => k.gelenke.includes(b)), bereiche.filter(([b]) => k.gelenke.includes(b)));
     // Das Wasser im Bad kommt und geht mit dem Zimmer.
     if (o === 'badezimmer') teil.inhalt.add(...bad.netze);
+    if (o === 'heizraum') teil.inhalt.add(...bad.heiznetze);
     return f;
   });
   // Was hinter dem Zaun liegt, sieht nur, wer auch den Garten sieht.
@@ -282,6 +286,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     wanne(stand, zeit, leute) { bad.setzeWanne(stand, zeit, leute); },
     stadt(da) { if (da !== stadtda) { stadtda = da; sortiert = false; } },
     liane(gaeste) { bad.setzeLiane(gaeste); },
+    lasernetz(gaeste, grosse, ich) { bad.setzeLasernetz(gaeste, grosse, ich); },
     dach(offen, frei) { dach.setze(offen, frei); umgebung.dach = offen; },
     flieger(stand, zeit, kreuz) { ecke.setzeStand(stand, zeit, kreuz); schiff.setze(stand.start, zeit); },
     eimer(stand, zeit) { eimer.setze(stand, zeit); },

@@ -13,6 +13,7 @@ import { KANTE, RITT, SCHLAG, WURF } from '@brauweg/schuhkarton-kern/jagd/werte'
 import { taktanteil } from './alienfuehrung';
 import { blatthaltung } from './blattbild';
 import { bildhoehe, ebeneVon, type Ebene } from './ebene';
+import { netzhaltung, Netzuhr, type Netzlage } from './netzbild';
 import type { MenschZustandsname } from '../modelle/mensch';
 import type { Tritt } from '../modelle/mensch/tritte';
 import type { Menschfigur } from './modelle/auswahl';
@@ -42,6 +43,8 @@ export interface Haltungslage {
   imAuto?: boolean;
   /** In den Blättern der Liane: in welchem, und wie hoch seine Füße gerade im Bild sind. */
   blatt?: (Pick<Blattsprung, 'nr' | 'lage' | 'dauer'> & { fuesse: number }) | null;
+  /** Im Lasernetz: wo, und wie lange schon. */
+  netz?: Netzlage | null;
   /** Er klebt an einer Wand, kippt gerade herunter oder liegt danach davor (wandkleben.ts im Kern). */
   klebt?: boolean;
   /** Er reitet, und das tut sie mit ihm gerade. `anWand`: Sie hängt dabei an einer Wand. */
@@ -76,6 +79,7 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'hangelt') return { name: 'klettert', tempo: l.tempo };
   if (l.zustand === 'fliegt') return { name: 'faehrt', tempo: l.tempo };
   if (l.blatt && (l.zustand === 'federt' || l.zustand === 'schnellt')) return blatthaltung(l.blatt, l.blatt.fuesse);
+  if (l.zustand === 'duckt' || l.zustand === 'huscht' || l.zustand === 'zuckt') return l.netz ? netzhaltung(l.netz) : { name: 'steht', tempo: 0 };
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   if (l.zustand === 'knackt' && typeof l.kurbel === 'number') return { name: 'dreht_kurbel', tempo: l.kurbel };
   return { name: l.zustand, tempo: l.tempo };
@@ -94,6 +98,8 @@ interface Figur {
   skin: number;
   /** Prallt gerade von einer Wand ab: wohin, wie hart, seit wann. */
   prall: { hin: Punkt; wucht: number; seit: number } | null;
+  /** Zählt mit, solange er im Lasernetz steckt. */
+  netzuhr: Netzuhr;
   /** So lange (s) ist er schon aus dem Schaum heraus; Infinity: kein Schaum auf dem Kopf. */
   schaum: number;
   /** Sekunden seit dem letzten Wölkchen hinter ihr, solange sie rutscht. */
@@ -162,7 +168,7 @@ export class Figuren {
       horche((t) => { if (this.geht) beiTritt?.(t, this.geht, gruppe.position.y); });
     }
     this.gruppe.add(this.hauben.gruppe, this.farbhauben.gruppe);
-    for (const id of GLAESER) this.liste.set(id, { modell: modelle.get(id)!, da: false, ...VERGESSEN, imGlas: null, skin: id });
+    for (const id of GLAESER) this.liste.set(id, { modell: modelle.get(id)!, da: false, ...VERGESSEN, netzuhr: new Netzuhr(), imGlas: null, skin: id });
   }
 
   /**
@@ -281,7 +287,8 @@ export class Figuren {
       }
       const springt = reitet && steigt ? (f.aufsprung!.seit < RITT.steigt * RITT.duckt ? 'holt_aus' : 'springt') : this.springe(f, dt);
 
-      const { name, tempo } = haltungAus({ zustand, kurbel: kurbelt ? this.kurbel : null, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: m.zustand === 'sabotiert' && b.bis.eimer.lage !== 'steht' && !b.bis.streiche.some((s) => s.mensch === id && s.stufe !== 'vorbei') ? { nr: EIMERGRIFF, t: zeit - b.bis.eimer.seit! } : sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto: imAuto && !reitet, ritt: reitet && { lage: reitet.lage, anWand: l.ritt ? l.ritt.nx !== 0 || l.ritt.nz !== 0 : false } });
+      const netz = f.netzuhr.bild(!inHand && !imAuto && !reitet ? l.netz ?? null : null, dt);
+      const { name, tempo } = haltungAus({ zustand, netz, kurbel: kurbelt ? this.kurbel : null, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: m.zustand === 'sabotiert' && b.bis.eimer.lage !== 'steht' && !b.bis.streiche.some((s) => s.mensch === id && s.stufe !== 'vorbei') ? { nr: EIMERGRIFF, t: zeit - b.bis.eimer.seit! } : sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto: imAuto && !reitet, ritt: reitet && { lage: reitet.lage, anWand: l.ritt ? l.ritt.nx !== 0 || l.ritt.nz !== 0 : false } });
       if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.
@@ -297,7 +304,7 @@ export class Figuren {
         // Je höher der Sprung, desto kleiner der Fleck: Daran sieht man, wie weit es hinabgeht.
         this.flecken.push([p.x, y, p.z, 0.8 * Math.max(0.45, 1 - (p.y - y) * 0.16)]);
       }
-      if ((gruppe.visible || id === ich) && !inHand && !imAuto && !reitet && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null });
+      if ((gruppe.visible || id === ich) && !inHand && !imAuto && !reitet && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null, netz });
     }
     this.hauben.fertig(); this.farbhauben.fertig();
   }

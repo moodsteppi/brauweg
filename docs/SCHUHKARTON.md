@@ -349,11 +349,23 @@ Kerns und hängt als Ganzes tiefer (`modelle/haus.ts`). **Wer dort etwas Neues z
 **Der Spinnentunnel** (`VERBINDUNG` in `jagd/grund.ts`, x 27,7 bis 36, z 52,55 bis 54,25) führt vom Bad in die Garage. Er ist klein, rund und niedrig (1,75 m): gerade so groß, dass die Kreatur mit einem Reiter hindurchpasst.
 Im Bad fängt er hinter der Heizung an, in der Garage kommt er hinter der Spule mit der Rutsche heraus. Auf der Leine darin hängen acht gleiche Mini-Socken: Hier wohnt die Spledermaus, und jeder ihrer acht Füße bekommt eine.
 
-- **Nur für Kleine.** Menschen laufen einfach hindurch, auch auf der Kreatur, ohne Knopf und ohne Bildwechsel. Die Hand und der Flitzer passen nicht hinein, und wer darin steckt, den sieht und greift niemand (`imSpinnentunnel`).
+- **Nur für Kleine.** Bis in den Heizraum laufen Menschen einfach hinein, ohne Knopf und ohne Bildwechsel; weiter hinten hängt das Lasernetz. Die Hand und der Flitzer passen nicht hinein, und wer darin steckt, den sieht und greift niemand (`imSpinnentunnel`).
 - **Die Luke** (`TUNNELLUKE`, x 29,2 bis 30,9) auf halbem Weg geht in den Heizraum. Auch in ihr ist man sicher.
 - **Im Bild fällt er zur Garage hin ab**, denn die liegt dort 1,5 m tiefer: bis zum Knick (`TUNNELKNICK` in `ebene.ts`) ist er eben, dahinter eine Rampe. In den Regeln ist alles eben. Für die Kamera steht seine Decke noch einmal in
   Bildhöhen da (`GANGDECKE` in `kameraarm.ts`).
-- **Es muss frei bleiben**, was vor den drei Öffnungen liegt (`FREIHALTEN` in `arena.ts`): Dort liegt weder Werkzeug noch ein Krachmacher. `jagd-verbindung.test.ts` läuft in beide Richtungen hindurch.
+- **Es muss frei bleiben**, was vor den drei Öffnungen liegt (`FREIHALTEN` in `arena.ts`): Dort liegt weder Werkzeug noch ein Krachmacher. `jagd-verbindung.test.ts` läuft und drückt sich in beide Richtungen hindurch.
+- **Das Lasernetz** (`jagd/lasernetz.ts`, Zahlen: `NETZ` in `werte.ts`) hat die Spledermaus zwischen der Luke und dem anderen Ende gesponnen (x 31,35 bis 35,35): fünf Ebenen quer über den Gang, 0,8 m auseinander, davor,
+  dazwischen und dahinter je ein Platz. Zu Fuß kommt man nur mit dem Knopf hindurch. Auf der Kreatur, für die Kreatur selbst und im Flitzer gilt es nicht; im Bild weichen die Fäden ihnen aus.
+  - Die Lücke geht im Takt auf und zu, zum ersten Mal 0,42 s, nachdem man sich hingestellt hat, und dann jede Sekunde wieder. Anders als auf den Blättern der Liane verpasst also nichts, wer wartet. Der Takt zählt für jeden von seinem
+    eigenen Halt an; so braucht der Kern dafür keine Uhr, und mehrere stören sich nicht.
+  - Gedrückt, solange sie weit offen ist (±0,15 s): eine Ebene weiter. Ganz genau (±0,045 s): zwei in einem Fluss. Jeder Treffer hintereinander macht alles etwas schneller. Fehlerlos dauert es rund fünf Sekunden.
+  - Daneben zuckt man am Faden, und das Alien hört es wie einen Krachmacher (`bad.ts`, mit Pause). Zweimal hintereinander wirft es einen eine Ebene zurück.
+  - Der Stick sagt nur, in welche Richtung; an beiden Enden läuft man damit hinaus. Wer mittendrin landet oder absteigt, steht auf dem nächsten Platz.
+  - Im Kern bleiben die Füße dabei am Boden, und es geht nur vorwärts. Wie man an einer Lücke vorbeikommt, ist allein Sache des Bildes: fünf Bewegungen in `modelle/mensch/netzhaltungen.ts`, drüber, bäuchlings drunter durch, mit einer
+    Drehung seitlich vorbei, ein Hecht mit Rolle und ein Limbo. Wie die Lücken geformt sind und wo die Fäden hängen, steht in `jagd/netzform.ts`.
+  - **Wer an Lücken oder Bewegungen etwas ändert**, fährt danach `netzprobe.test.ts`: Es misst alle Figuren gegen alle Fäden, in beide Richtungen, über die ganze Dauer. Ein neuer Hut genügt, und jemand streift das Netz.
+  - Gezeichnet wird alles mit einem Aufruf (`modelle/lasernetz.ts`), ohne Licht und ohne Nachleuchten. Steht man selbst darin, treten die Ebenen dahinter zurück, sonst sähe man die nächste Lücke nicht.
+  - Computergegner drücken nach `bots/netzhand.ts`; im Wegenetz sind die Meter dort so langsam, wie sie dauern (`NETZ.wegtempo`).
 - **Gebaut** ist er in `modelle/verbindung.ts`, die Bögen an seinen Enden in `modelle/gangbogen.ts`. Das Alien sieht oben einen Deckel und nur die Mundlöcher.
 
 **Der Heizraum** (`HEIZRAUM` in `jagd/badezimmer.ts`, x 28,3 bis 35,4, z 47,2 bis 51,95) nimmt dem Bad die Ecke vorn rechts. Darin steht der Kessel, der das ganze Haus heizt (`KESSEL` in `badmoebel.ts`).
@@ -1060,6 +1072,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   badezimmer.ts  badmoebel.ts                 Grundriss vom Bad und was darin fest steht
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
   blattsprung.ts  bots/blatthand.ts           die Blätter der Liane: Feder, Zeitfenster und Flug; wie Computergegner darauf drücken
+  lasernetz.ts  bots/netzhand.ts              das Lasernetz im Spinnentunnel: Plätze, Takt, Treffer; wie Computergegner sich hindurchdrücken
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
   wildgarten.ts  wildflaechen.ts  damm.ts     Grundriss vom Wildgarten; Stamm, Pilze, Steine und Wände darin; der Zustand vom Damm
   terrarium.ts  kreatur.ts  biosphaere.ts     die lautlosen Aufgaben; die Kreatur auf der Flucht und in der Hand; das Glashaus mit allem, worauf man darin steht
@@ -1116,6 +1129,7 @@ packages/client/src/schuhkarton
   jagd/modelle/heizraum.ts        der Heizraum mit dem Kessel, dahinter die Rohrgasse mit Wand und Blechdach
   jagd/modelle/wannenleben.ts, badwasser.ts, schaumhaube.ts   Boote, Strahl und Pfütze; das Wasser selbst; der Schaum auf dem Kopf
   jagd/modelle/lianenleben.ts, jagd/blattbild.ts   die Liane mit ihren federnden Blättern; Haltung, Taktring und Kamera dazu
+  jagd/modelle/lasernetz.ts, jagd/netzform.ts, jagd/netzbild.ts   das Lasernetz im Spinnentunnel; wie Lücken und Fäden liegen; Haltung und Taktring dazu
   jagd/modelle/spiegel.ts, kloausgang.ts   das Spiegelbild über dem Waschbecken; der Ausgang durch das Klo samt Rohr im Garten
   jagd/modelle/fensterplatz.ts, post.ts   Fenster, Fensterbank, Töpfe und die Pflanze, die wächst; Schlitz, Briefe im Fall, Stapel und Umschlag
   jagd/modelle/flitzer.ts, jagd/flitzerfuehrung.ts   das Auto samt Rädern, Federn und Überschlag; woran es im Bild gerade hängt: am Fahrer, an der Hand oder an nichts
@@ -1235,7 +1249,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 44, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 45, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |

@@ -88,8 +88,8 @@ describe('Das Haus', () => {
   // Der Heizraum daneben kostet das Alien rund 5000, den Menschen fast nichts: Kessel, Rohre und Tank sieht nur, wer von oben ins Haus schaut.
   it.each([['hoch', 'mensch', 482_000], ['hoch', 'alien', 365_000], ['niedrig', 'mensch', 397_000], ['niedrig', 'alien', 297_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
-    // Die Menschen haben dazu das Dach der Garage und den Spiegel im Bad. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
-    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 30 : 32);
+    // Die Menschen haben dazu das Dach der Garage, den Spiegel im Bad und das Lasernetz im Spinnentunnel. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr.
+    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 30 : 33);
     expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });
