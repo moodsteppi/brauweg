@@ -6,7 +6,7 @@
  /** `nr`: das wievielte Alien es ist; das zweite hat andere Farben. */
 -export function baueAlien({ guete, nr = 0 }: Bauart & { nr?: number }): Alien { return inFarben(nr, () => baue(guete)); }
 +import { tanzbild } from './mensch/tanz';
-+export interface Tanzalien { gruppe: Group; tanze(t: number, dt: number): void; steh(w: { beuge: number; blick: [number, number, number]; hand?: [number, number, number] }, dt: number): void }
++export interface Tanzalien { gruppe: Group; tanze(t: number, dt: number): void; steh(w: { beuge: number; blick: [number, number, number]; hand?: [number, number, number] }, dt: number): void; kopf: Kopf; lieb: Haltung }
 +export function baueTanzalien(guete: Guete): Tanzalien { return inFarben(0, () => baue(guete)) as unknown as Tanzalien; }
  
  function baue(guete: Guete): Alien {
@@ -84,7 +84,7 @@
 +    });
 +  }
 +  kopf.beginnen(v.set(0, 8.6, -0.6), w.set(0, 7, -30));
-+  return Object.assign({ gruppe, tanze, steh }) as unknown as Alien;
++  return Object.assign({ gruppe, tanze, steh, kopf, lieb }) as unknown as Alien;
 +
    const alien: Alien = {
      gruppe,

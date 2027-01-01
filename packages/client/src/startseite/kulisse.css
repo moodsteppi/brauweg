@@ -76,10 +76,10 @@
     filter: blur(26px) brightness(0.92);
   }
   html.hub-breit:not(.tablet) .hb .hb-reiterplatz.is-start:has(.sg[data-kulisse='golf'])::before {
-    background-image: url('/start/gruppe/kulisse/golf/quer.webp');
+    background-image: url('/start/gruppe/kulisse/golf/buehne-quer.webp');
   }
   html.hub-breit:not(.tablet) .hb .hb-reiterplatz.is-start:has(.sg[data-kulisse='schuhkarton'])::before {
-    background-image: url('/start/gruppe/kulisse/schuhkarton/quer.webp');
+    background-image: url('/start/gruppe/kulisse/schuhkarton/buehne-quer.webp');
   }
 }
 

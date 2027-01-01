@@ -8,6 +8,7 @@ import type { GruppenAbruf, GruppenSicht } from '../api';
 import { probeKonto } from '../screens/probe-konto';
 import { StartGruppe } from './StartGruppe';
 import { KULISSEN, kulisseFuer, kulissenBild, kulissenFigur, kulissenMedaillon, type Zeichen, zeichen } from './kulisse';
+import { KARTONRAND, kulissenTeile, LOCH } from './kulisse-teile';
 import { FIGUREN, RASTER } from './lobby';
 
 /*
@@ -16,9 +17,12 @@ import { FIGUREN, RASTER } from './lobby';
  */
 
 const wurzel = resolve(__dirname, '../..');
-const css = readFileSync(resolve(__dirname, 'kulisse.css'), 'utf8').replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-/** Alle Selektoren der Datei, einzeln; `@`-Regeln und die Schritte der Keyframes sind keine. */
-const selektoren = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1]!.trim()).filter((s) => !s.startsWith('@') && !/^(from|to|[\d.]+%)$/.test(s));
+const lies = (datei: string): string => readFileSync(resolve(__dirname, datei), 'utf8').replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = lies('kulisse.css');
+const leben = lies('kulissenleben.css');
+/** Alle Selektoren einer Datei, einzeln; `@`-Regeln und die Schritte der Keyframes sind keine. */
+const selektorenVon = (text: string): string[] => [...text.matchAll(/([^{}]+)\{/g)].map((m) => m[1]!.trim()).filter((s) => !s.startsWith('@') && !/^(from|to|[\d.]+%)(, ?[\d.]+%)*$/.test(s));
+const selektoren = selektorenVon(css);
 
 describe('kulisse.css', () => {
   it('rührt die Leiste oben und die Reiter unten nicht an', () => {
@@ -32,12 +36,36 @@ describe('kulisse.css', () => {
   });
 });
 
+describe('kulissenleben.css', () => {
+  it('betrifft nur die Teile der Kulisse', () => {
+    expect(selektorenVon(leben).length).toBeGreaterThan(20);
+    expect(selektorenVon(leben).flatMap((s) => s.split(/,\s*(?![^(]*\))/)).filter((s) => !/^(\.kl|\.hb-reiterplatz\[inert\] :is\(\.kl, \.kl \*\)$)/.test(s.trim()))).toEqual([]);
+  });
+
+  it('bewegt nur, was die Grafikkarte allein verschiebt, und steht bei „weniger Bewegung“ still', () => {
+    const schritte = [...leben.matchAll(/@keyframes [\w-]+ \{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].map((m) => m[1]!).join('\n');
+    const eigenschaften = new Set([...schritte.matchAll(/[{;]\s*([a-z-]+):/g)].map((m) => m[1]!));
+    expect([...eigenschaften].sort()).toEqual(['animation-timing-function', 'opacity', 'transform']);
+    expect(leben).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.kl,\s*\.kl \* \{\s*animation: none !important;/);
+  });
+
+  it('jede genannte Bewegung gibt es, und jedes Teil hat seine Regel oder steht still', () => {
+    const da = new Set([...leben.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]!));
+    const genannt = [...leben.matchAll(/animation(?:-name)?:\s*([\w-]+)/g)].map((m) => m[1]!).filter((n) => n !== 'none' && n !== 'sg-kulisse-auf');
+    expect(genannt.filter((n) => !da.has(n))).toEqual([]);
+    expect(css).toContain('@keyframes sg-kulisse-auf');
+    const still = KULISSEN.flatMap((k) => kulissenTeile(k).map((x) => x.name)).filter((n) => !new RegExp(`\\.kl-${n}[\\s,{]`).test(leben));
+    expect(still).toEqual(['vorn', 'lochrand', 'kopf']);
+  });
+});
+
 describe('Bilder', () => {
   const da = (url: string): boolean => existsSync(resolve(wurzel, 'public', '.' + url));
 
   it('jedes Bild, auf das die Kulissen zeigen, gibt es', () => {
     const urls = [
       ...KULISSEN.flatMap((k) => [kulissenBild(k, 'hoch'), kulissenBild(k, 'quer'), kulissenMedaillon(k)!]),
+      ...KULISSEN.flatMap((k) => kulissenTeile(k).map((x) => x.bild)),
       ...KULISSEN.flatMap((k) => (['aufgaben', 'freunde', 'plus', 'ring'] as Zeichen[]).map((z) => zeichen(k, z, '/hub/icon-aufgaben.webp'))),
       ...['burghof', 'eisberg', 'piratenbucht', 'vulkangipfel', 'wolkeninseln', 'gibtesnicht', undefined].map((art) => kulissenMedaillon('golf', art)!),
       ...FIGUREN.flatMap((f) => RASTER.map((r) => kulissenFigur('schuhkarton', f, r.name)!)),
@@ -45,6 +73,16 @@ describe('Bilder', () => {
     ];
     expect(urls.length).toBeGreaterThan(60);
     expect(urls.filter((u) => !u || !da(u))).toEqual([]);
+  });
+
+  it('jedes bewegliche Teil liegt auf der Bühne, das Alien über dem Kartonrand und der Ball links vom Loch', () => {
+    for (const k of KULISSEN) for (const { name, mass: m } of kulissenTeile(k)) {
+      expect([m.x, m.y, m.b, m.h].every(Number.isFinite), name).toBe(true);
+      expect(m.b > 0 && m.h > 0 && m.y < 0 && m.x < 60 && m.x + m.b > -60, name).toBe(true);
+    }
+    for (const { name, mass: m } of kulissenTeile('schuhkarton')) if (!name.startsWith('finger')) expect(m.y, name).toBeLessThan(KARTONRAND);
+    const ball = kulissenTeile('golf').find((x) => x.name === 'ball')!.mass;
+    expect(ball.x + ball.b).toBeLessThan(LOCH.x);
   });
 
   it('nur Golf und Schuhkarton haben eine, und nur die Figuren der Lobby eigene Blätter', () => {
@@ -119,22 +157,31 @@ describe('Umschalten', () => {
     const neu = (): void => rerender(<div className="hb-inhalt">{seite()}</div>);
     expect(sg().dataset.kulisse).toBeUndefined();
     expect(document.querySelector('.sg-kulisse')).toBeNull();
-    laden('kulisse/golf/hoch.webp');
+    laden('kulisse/golf/buehne-hoch.webp');
+    // Ohne die Teile stünde die Mühle ohne Flügel da.
+    expect(sg().dataset.kulisse).toBeUndefined();
+    laden('kulisse/golf/');
     expect(sg().dataset.kulisse).toBe('golf');
-    expect(document.querySelector<HTMLElement>('.sg-kulisse')!.style.backgroundImage).toContain('kulisse/golf/hoch.webp');
+    expect(document.querySelectorAll('.kl[data-kulisse="golf"][aria-hidden="true"] i')).toHaveLength(kulissenTeile('golf').length);
+    expect(document.querySelector<HTMLElement>('.sg-kulisse')!.style.backgroundImage).toContain('kulisse/golf/buehne-hoch.webp');
 
     // Schuhkarton: Golf bleibt stehen, bis Bühne UND eigene Figur geladen sind.
     gruppe('schuhkarton');
     neu();
-    laden('kulisse/schuhkarton/hoch.webp');
+    laden('kulisse/schuhkarton/buehne-hoch.webp');
+    for (const x of kulissenTeile('schuhkarton')) laden(x.bild);
     expect(sg().dataset.kulisse).toBe('golf');
     laden('figuren/basis/stand.webp');
     expect(sg().dataset.kulisse).toBe('schuhkarton');
     expect(document.querySelectorAll('.sg-figur[data-kulisse="schuhkarton"]').length).toBeGreaterThan(0);
+    // Die Finger liegen VOR dem Karton, der Rest des Aliens wird an dessen Rand abgeschnitten.
+    expect(document.querySelectorAll('.kl[data-kulisse="schuhkarton"] .kl-alien i')).toHaveLength(4);
+    expect(document.querySelectorAll('.kl[data-kulisse="schuhkarton"] > i')).toHaveLength(3);
 
     gruppe(null, 'doppelkopf');
     neu();
     expect(sg().dataset.kulisse).toBeUndefined();
+    expect(document.querySelector('.kl')).toBeNull();
     expect(document.querySelector('.sg-kulisse')).toBeNull();
     expect(document.querySelector('.sg-plus-bild')?.getAttribute('src') ?? '/start/gruppe/plus.webp').toBe('/start/gruppe/plus.webp');
 
@@ -148,7 +195,7 @@ describe('Umschalten', () => {
     seitenbreite = 1280;
     gruppe('schuhkarton');
     render(<div className="hb-inhalt">{seite()}</div>);
-    laden('kulisse/schuhkarton/quer.webp', false);
+    laden('kulisse/schuhkarton/buehne-quer.webp', false);
     expect(sg().dataset.kulisse).toBeUndefined();
   });
 
@@ -156,8 +203,10 @@ describe('Umschalten', () => {
     seitenbreite = 1280;
     gruppe(null);
     render(<div className="hb-inhalt">{seite()}</div>);
-    expect(laufend.some((b) => b.src.includes('golf/hoch.webp'))).toBe(false);
-    laden('kulisse/golf/quer.webp');
+    expect(laufend.some((b) => b.src.includes('golf/buehne-hoch.webp'))).toBe(false);
+    // Fehlt ein Teil, kommt die Kulisse trotzdem.
+    laden('kulisse/golf/ball.webp', false);
+    laden('kulisse/golf/');
     expect(sg().dataset.kulisse).toBe('golf');
     expect(sg().dataset.form).toBe('quer');
   });

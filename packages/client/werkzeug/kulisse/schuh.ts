@@ -1,9 +1,10 @@
-import { ACESFilmicToneMapping, AmbientLight, BoxGeometry, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, PCFSoftShadowMap, PointLight, Scene, SpotLight, WebGLRenderer, type Object3D } from 'three';
+import { ACESFilmicToneMapping, AmbientLight, BoxGeometry, DirectionalLight, HemisphereLight, Mesh, MeshBasicMaterial, PCFSoftShadowMap, PointLight, Scene, SpotLight, Vector3, WebGLRenderer, type Bone, type Object3D } from 'three';
 import { amBoden, Bastler, FARBE, FLECK, lage, type Anstrich, type P2 } from '../../src/schuhkarton/modelle/stil-haus';
 // Entsteht aus alien-tanz.patch (docs/ASSETS-START-KULISSEN.md) und gehört nicht ins Spiel.
 import { baueTanzalien } from '../../src/schuhkarton/modelle/alien-tanz';
 import { BILD, kamera, X } from './kamera';
-const BREIT = BILD.b > 400;
+import { zeigeNur } from './teile';
+const BREIT = BILD.b > 1000;
 
 const o = { ad: 12.9, ag: 0.64, ay: 2.95, ax: 0.5, blick: [-1.2, 5, 9], beuge: 0, mg: 1.98, ...(window as unknown as { schalter: object }).schalter };
 const r = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -63,9 +64,8 @@ const { netze } = k.fertig(s, 'hoch'); for (const n of netze) { n.frustumCulled 
 const a = baueTanzalien('hoch'); a.gruppe.scale.setScalar(o.ag); a.gruppe.position.set(o.ax, o.ay - 9.35 * o.ag, -o.ad); s.add(a.gruppe as Object3D);
 for (let i = 0; i < 200; i++) a.steh({ beuge: o.beuge, blick: [o.blick[0]!, 9.35 - o.blick[1]!, o.blick[2]!] }, 1 / 30);
 // Seine Finger auf der Pappe.
-const f = new Bastler();
-for (const q of [-1, 1]) for (let i = 0; i < 3; i++) { const x = X(q < 0 ? 96 : 300, HINTEN) + i * 0.2, y = HOCH + 0.02; f.schlauch([[x + q * 0.05, y - 0.1, -HINTEN - 0.5], [x + q * 0.03, y + 0.09, -HINTEN - 0.26], [x, y + 0.1, -HINTEN + 0.03], [x - q * 0.01, y - 0.1, -HINTEN + 0.13], [x - q * 0.02, y - 0.34 + (i === 1 ? -0.05 : 0), -HINTEN + 0.1]], (t) => 0.082 + 0.026 * t, 12, { farbe: '#8a2c55', linie: 0.92 }); }
-for (const n of f.fertig(s, 'hoch').netze) n.castShadow = true;
+const finger: Object3D[] = [];
+for (const q of [-1, 1]) for (let i = 0; i < 3; i++) { const f = new Bastler(), vorher = new Set(s.children), x = X(q < 0 ? 96 : 300, HINTEN) + i * 0.2, y = HOCH + 0.02; f.schlauch([[x + q * 0.05, y - 0.1, -HINTEN - 0.5], [x + q * 0.03, y + 0.09, -HINTEN - 0.26], [x, y + 0.1, -HINTEN + 0.03], [x - q * 0.01, y - 0.1, -HINTEN + 0.13], [x - q * 0.02, y - 0.34 + (i === 1 ? -0.05 : 0), -HINTEN + 0.1]], (t) => 0.082 + 0.026 * t, 12, { farbe: '#8a2c55', linie: 0.92 }); for (const n of f.fertig(s, 'hoch').netze) n.castShadow = true; finger.push(...s.children.filter((n) => !vorher.has(n)).map((n) => Object.assign(n, { name: `finger-${q < 0 ? 0 : 3}${i}` }))); }
 
 for (const x of mitten) { const n = new Mesh(new BoxGeometry(0.5, 0.5, 0.02), new MeshBasicMaterial({ color: '#2b1a2c' })); n.position.set(x, 0.6, -VORN - FD + 0.02); s.add(n); }
 
@@ -74,4 +74,27 @@ const l = new DirectionalLight('#ffe7bd', 2.1); l.position.set(-3.4, 9, 0.5); l.
 const warm = new PointLight('#ffb45c', 9, 14); warm.position.set(2.6, 4.2, -11); s.add(warm); void SpotLight; void FLECK;
 const kam = kamera(); r.render(s, kam); r.render(s, kam);
 if ((o as { knopf?: number }).knopf) { s.clear(); }
+
+// Für die Startseite einzeln: Kopf, Fühler, Augen und Finger.
+interface Innen { lage: { clone(): unknown }; lidschlag: number; blickAuge: Vector3; blickVor: Vector3; fuehler: { seite: number; schlauch: { knochen: Bone[] } }[]; bewegeAugen(dt: number, h: unknown): void }
+const kopf = a.kopf as unknown as Innen, fuehler = (seite: number): Bone[] => kopf.fuehler.find((x) => x.seite === seite)!.schlauch.knochen, alle = [fuehler(1), fuehler(-1)].flat();
+const knochen: Bone[] = []; a.gruppe.traverse((x) => { if ((x as Bone).isBone) knochen.push(x as Bone); });
+const ruhe = new Map(knochen.map((b) => [b, b.matrix.clone()])), augeRuhe = kopf.blickAuge.clone();
+const enthaelt = (t: Object3D, x: Object3D): boolean => { for (let p: Object3D | null = x; p; p = p.parent) if (p === t) return true; return false; };
+/** Augen: wohin er schaut (in Maßen des Aliens, neben dem Blick in den Karton) und wie weit das Lid zu ist. Der Kopf steht dabei still, den bewegt die Seite. */
+const BLICKE: Readonly<Record<string, readonly [number, number, number]>> = { ruhig: [0, 0, 0], links: [5, 0, 0], rechts: [-7, 0.5, 0], vorn: [-1.5, 6.5, 0] };
+Object.assign(window, {
+  teil(name: string, phase: string | number = 0): null {
+    for (const [b, m] of ruhe) { b.matrix.copy(m); b.matrixWorldNeedsUpdate = true; }
+    const weg = (liste: Bone[]): void => { for (const b of liste) { b.matrix.makeScale(0, 0, 0); b.matrixWorldNeedsUpdate = true; } };
+    if (name === 'augen') {
+      const [blick, zu] = String(phase).split('+'), d = BLICKE[blick!]!;
+      kopf.blickAuge.copy(augeRuhe).add(new Vector3(...d)); kopf.lidschlag = zu === 'zu' ? 0.1 : zu === 'halb' ? 0.045 : -1; kopf.bewegeAugen(0, a.lieb); kopf.blickAuge.copy(augeRuhe); kopf.lidschlag = -1;
+    }
+    if (name === 'kopf' || name === 'augen') weg(alle);
+    if (name === 'fuehler-l' || name === 'fuehler-r') { const da = new Set(fuehler(name === 'fuehler-l' ? 1 : -1)); weg(knochen.filter((b) => !da.has(b))); }
+    zeigeNur(s, name === 'leer' ? (x) => !enthaelt(a.gruppe, x) && !finger.some((t) => /finger-0/.test(t.name) && enthaelt(t, x)) : name.startsWith('finger') ? (x) => finger.some((t) => t.name === name && enthaelt(t, x)) : (x) => enthaelt(a.gruppe, x));
+    r.render(s, kam); r.render(s, kam); return null;
+  },
+});
 document.body.dataset.fertig = 'ja';
