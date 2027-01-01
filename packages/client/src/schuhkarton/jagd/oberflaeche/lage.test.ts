@@ -1,4 +1,4 @@
-import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, FENSTERSPALT, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUTOTOR, FAHRLINIE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -493,6 +493,11 @@ describe('Der Pfeil zum nächsten Ziel', () => {
     expect(hin(0, 8)).toMatchObject({ weit: 10, hoehe: 6, hinauf: true }); expect(zielSatz(hin(0, 8)!)).toContain('hinaufklettern');
     expect(hin(0, 0.6)).toMatchObject({ weit: 6, hinauf: true });
     expect(hin(6, 4)).toMatchObject({ weit: 4, hinauf: false }); expect(hin(6, 0.8)).toBeNull();
+  });
+  it('aus dem Wildgarten steht es hoch oben am Kippfenster, nicht an seinem Fuß', () => {
+    const s = draussen(); s.kaesten.forEach((k, i) => { k.zustand = i === 1 ? 'zu' : 'leer'; }); stelle(s, { x: 22, y: 0, z: 70 });
+    const { weg, hoehe } = lage(s).mensch!.ziel!;
+    expect([weg[0], hoehe]).toEqual([{ x: FENSTERSPALT.b.x, z: FENSTERSPALT.b.z }, FENSTERSPALT.b.y]);
   });
   it('sind alle Schlüssel da: zu einem Ausgang, an dem nichts fehlt, sonst zu einem Werkzeug, das daliegt, sonst dorthin, wo noch niemand war', () => {
     const s = frischeSicht('mensch'), ziel = () => lage(s).mensch!.ziel, wo = (art: string) => { const { x, z } = DURCHGAENGE.find((d) => d.art === art)!.a; return { x, z }; };

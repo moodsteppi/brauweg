@@ -232,10 +232,10 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   const unten = untenDrin(f.y), stadt = imStadt(f.y), alle = alleSchluessel(sicht.schluessel);
   const ziel = (art: Ziel['art'], weg: Wegstueck | null, ab: number): Ziel | null => {
     if (!weg) return null;
-    const ende: Punkt & Partial<Punkt3> = weg.weg.at(-1)!, hoehe = ende.y ?? 0, fehlt = hoehe - Math.max(0, f.y), hinauf = fehlt > KANTE.hoehe;
+    const ende: Punkt & Partial<Punkt3> = weg.weg.at(-1)!, zwischendurch: Partial<Punkt3> = weg.weg[0]!, hoehe = ende.y ?? 0, fehlt = hoehe - Math.max(0, f.y), hinauf = fehlt > KANTE.hoehe;
     // Wer genau unter dem Tisch steht, auf dem es liegt, ist noch nicht da.
     if (weg.laenge < ab && !hinauf) return null;
-    return { art, unten: unten && !stadt, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: stadt ? stadtDrin.y : weg.weg.length === 1 ? hoehe : 0, hinauf };
+    return { art, unten: unten && !stadt, grad: richtung(f, weg.weg[0]!, gier), weit: Math.round(Math.hypot(weg.laenge, hinauf ? fehlt : 0)), weg: weg.weg.map(({ x, z }) => ({ x, z })), hoehe: stadt ? stadtDrin.y : weg.weg.length === 1 ? hoehe : zwischendurch.y ?? 0, hinauf };
   };
   const faehrt = f.zustand === 'faehrt';
   if (!unten && !drinnen(f)) return ziel('tor', faehrt ? fahrweg(f) : imGarten(f, TORE.map((t) => t.ort)), 0);
