@@ -8,8 +8,8 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial, Vector2, Vector4 } from 'three';
 
 import { imSchrank, INNEN, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { AUSSENWAENDE, GARAGE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { BAD, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { AUSSENWAENDE, GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN, MENSCH, ROHRWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -116,7 +116,7 @@ void main() {
     if (rand < 0.0 || davor(p) < 0.0) discard;
     if (vArt < 0.5) {
       // Dunkle Zimmer, die Dielen ahnt man nur; draußen Rasen.
-      bool drin = ${[INNEN, GARAGE, BAD, VERBINDUNG].map((r) => `(p.x > ${r.x0.toFixed(1)} && p.x < ${r.x1.toFixed(1)} && p.y > ${r.z0.toFixed(1)} && p.y < ${r.z1.toFixed(1)})`).join(' || ')};
+      bool drin = ${[INNEN, GARAGE, BAD, HEIZRAUM].map((r) => `(p.x > ${r.x0.toFixed(1)} && p.x < ${r.x1.toFixed(1)} && p.y > ${r.z0.toFixed(1)} && p.y < ${r.z1.toFixed(1)})`).join(' || ')};
       farbe = drin ? vec3(0.07, 0.055, 0.075) * (fract(p.y / 0.8) < 0.05 ? 0.6 : 1.0) : mix(vec3(0.028, 0.05, 0.036), vec3(0.036, 0.064, 0.045), step(0.5, korn(p * 1.7)));
     } else if (vArt < 3.5) {
       // Ziegel im Schnitt, jede zweite Reihe versetzt.

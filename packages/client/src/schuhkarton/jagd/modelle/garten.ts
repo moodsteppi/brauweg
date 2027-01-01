@@ -6,7 +6,7 @@
 import { INNEN, LUKENSCHACHT } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUTOTOR, zurFahrlinie } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { BAECHE, GARAGE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, VERBINDUNG, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { BAECHE, GARAGE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { gruenBei, GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';

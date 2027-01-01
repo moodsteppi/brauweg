@@ -8,8 +8,8 @@
  * Weg über die Sachen darin; den kennt lage.ts.
  */
 import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD, BADLOECHER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { AUSSENWAENDE, GARAGE, HINDERNISSE, INNEN, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { BADLOECHER, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { AUSSENWAENDE, GARAGE, HINDERNISSE, INNEN, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -56,14 +56,16 @@ interface Wege { rest: number[]; danach: (number | null)[] }
 interface Plan { steht: readonly Rechteck[]; paare: readonly Paar[] }
 /** Zwischen Küche und Garage: eine Mauer vom Haus und eine von ihr. Zu Fuß geht es nur durch das Loch, auch wenn noch Bretter davor sind; die Rutsche führt nur hinein. */
 const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE.z0) / 2, b: INNEN.x1 - INNEN.x0 + 2, t: GARAGE.z0 - INNEN.z1 };
-/** Durch die beiden Löcher ins Bad läuft man einfach hindurch: Dort ist die Wand offen, sonst verschwände der Pfeil mitten im Loch. */
+/** Durch die beiden Löcher, ins Bad und in den Heizraum, läuft man einfach hindurch: Dort ist die Wand offen, sonst verschwände der Pfeil mitten im Loch. */
 const SUEDSTUECKE: readonly Rechteck[] = [SUEDWAND.x - SUEDWAND.b / 2, ...BADLOECHER.flatMap((l) => [l.von, l.bis]), SUEDWAND.x + SUEDWAND.b / 2]
   .flatMap((von, i, alle) => (i % 2 ? [] : [{ ...SUEDWAND, x: (von + alle[i + 1]!) / 2, b: alle[i + 1]! - von }]));
 const LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
-/** Zwischen Bad und Garage liegt Garten, und quer hindurch führt der kurze Gang. */
-const DAZWISCHEN: readonly Rechteck[] = [[BAD.z0 - 1, VERBINDUNG.z0], [VERBINDUNG.z1, BAD.z1 + 1]].map(([von, bis]) => ({ x: (BAD.x1 + GARAGE.x0) / 2, z: (von! + bis!) / 2, b: GARAGE.x0 - BAD.x1, t: bis! - von! }));
-const GANG: Paar = paar('x', (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, (VERBINDUNG.z0 + VERBINDUNG.z1) / 2, VERBINDUNG.x1 - VERBINDUNG.x0);
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...SUEDSTUECKE, ...DAZWISCHEN], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], GANG, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+/** Zwischen Bad und Garage: die Wände um den Heizraum und den Spinnentunnel, wie der Kern sie kennt. Was davon nach draußen zeigt, schadet hier nicht. */
+const DAZWISCHEN: readonly Rechteck[] = AUSSENWAENDE.filter((w) => w.z > SUEDWAND.z + SUEDWAND.t / 2 && Math.abs(w.x - (VERBINDUNG.x0 + VERBINDUNG.x1) / 2) < (VERBINDUNG.x1 - VERBINDUNG.x0) / 2);
+/** Der Tunnel und die Luke darin. Am Kreuzungspunkt sieht man in alle drei Richtungen, also steht dort noch einer. */
+const KREUZUNG: Punkt = { x: mitte(TUNNELLUKE), z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 };
+const TUNNEL: readonly Paar[] = [paar('x', (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, KREUZUNG.z, VERBINDUNG.x1 - VERBINDUNG.x0), [KREUZUNG, { x: KREUZUNG.x, z: HEIZRAUM.z1 - DAVOR }]];
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...SUEDSTUECKE, ...DAZWISCHEN], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], ...TUNNEL, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke')],

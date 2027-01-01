@@ -211,7 +211,7 @@ export function baueTunnel({ guete }: Bauart): Tunnelmodell {
   };
   const erde = new ShaderMaterial({ side: DoubleSide, uniforms: u, vertexShader: 'attribute float aArt; varying vec3 vOrt; varying float vArt;\nvoid main() { vOrt = position; vArt = aArt; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: ERDE });
   const schein = new ShaderMaterial({
-    transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { uRot: { value: 0 }, uZeit: u.uZeit },
+    transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, blending: AdditiveBlending, uniforms: { uRot: { value: 0 }, uZeit: u.uZeit },
     vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vB;\nvoid main() { vUv = uv; vN = normalMatrix * normal; vec4 o = modelViewMatrix * vec4(position, 1.0); vB = -o.xyz; gl_Position = projectionMatrix * o; }',
     fragmentShader: /* glsl */ `
       uniform float uRot; uniform float uZeit; varying vec2 vUv; varying vec3 vN; varying vec3 vB;

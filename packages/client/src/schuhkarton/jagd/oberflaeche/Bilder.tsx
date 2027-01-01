@@ -111,7 +111,7 @@ const PANNE: Record<Pannenart, ReactNode> = {
   buecher: <><path d="M4 43h40" strokeWidth="5" /><path d="M6 12h9v31H6Z" fill={terrakotta} /><path d="M15 7h9v36h-9Z" fill={blaugrau} /><path d="M26 14l9-4 11 29-9 4Z" fill={senf} /><path d="M9 19h3m6-5h3" stroke={creme} /></>,
   schalter: <><rect x="9" y="3" width="30" height="42" rx="5" fill={creme} /><rect x="17" y="11" width="14" height="26" rx="7" fill={LOCH} /><circle cx="24" cy="30" r="7" fill={terrakotta} /></>,
   lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
-  fernseher: FLIMMERT, motor: BOLLERT, wanne: LAEUFT,
+  fernseher: FLIMMERT, motor: BOLLERT, wanne: LAEUFT, heizung: KLOPFT,
 };
 /** Der Flitzer von der Seite, die Nase rechts. */
 const Cabrio = (): ReactNode => <><path d="M3 38V25l5-3h7l3 8h10l3-7 11 4q4 2 4 6v5Z" fill={senf} /><path d="m29 24-5-8" strokeWidth="4" /><circle cx="13" cy="38" r="6.5" fill={LOCH} /><circle cx="36" cy="38" r="6.5" fill={LOCH} /><path d="M13 38v.1M36 38v.1" stroke={creme} strokeWidth="5" /></>;

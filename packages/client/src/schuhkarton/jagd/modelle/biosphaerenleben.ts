@@ -227,7 +227,7 @@ export function baueBiosphaerenleben(guete: Guete): Biosphaerenleben {
   // Der Name fängt mit „terrarium“ an, damit die Szene es nicht für einen Fleck am Boden hält und als Erstes malt.
   gruppe.name = 'terrariumleben';
   gruppe.position.set(VERSATZ.x, 0, VERSATZ.z);
-  const luft = new Mesh(luftnetz(fein), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uZeit: zeit, uKlappe: klappe, uNah: nah, uFein: { value: Number(fein) }, uFuss: { value: fuss } } }));
+  const luft = new Mesh(luftnetz(fein), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uZeit: zeit, uKlappe: klappe, uNah: nah, uFein: { value: Number(fein) }, uFuss: { value: fuss } } }));
   luft.name = 'terrariumluft';
   luft.renderOrder = 1.5;
   const zahl = fein ? 38 : 14, koerper = ameisenkoerper(), schar = new InstancedBufferGeometry();

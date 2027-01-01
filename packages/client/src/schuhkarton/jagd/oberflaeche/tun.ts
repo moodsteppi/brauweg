@@ -36,7 +36,7 @@ export type TatArt =
   | 'ziehen'
   /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine als Köder, den Laser aufs Wasserrohr, den Fernseher an, den Motor vom Raumschiff an. */
   | 'auto' | 'domino' | 'laser' | 'fernseher' | 'motor'
-  /** Im Bad: den Wasserhahn auf, bis die Wanne überläuft, und den Regler der Heizung, damit es in den Rohren klopft. */
+  /** Im Bad den Wasserhahn auf, bis die Wanne überläuft; im Heizraum das Ventil am Kessel zu weit, bis es in allen Rohren klopft. */
   | 'hahn' | 'heizung'
   /** Der dicke Knopf in der Garage: Er klappt das Dach auf und wieder zu. */
   | 'dach'

@@ -26,6 +26,7 @@ import { schiffslage, SCHLAEGT_AUF } from './flieger/schiffslage';
 import { hochkant, kurz, type Kameralage } from './kamera';
 import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
+import { TUERBLICK } from './modelle/sabotage/badablauf';
 import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 
 export const FILM = {
@@ -196,15 +197,18 @@ const FILME: Readonly<Record<number, Film>> = {
     ],
     ruhig: [[0, 1], [ZH.trifft - 0.05, 3]],
   },
-  // Wie bei den Dominosteinen nur der Dreh, und gleich zurück: Bis es klopft, will man weg sein.
+  // Über die Schulter aufs Rad, dann ganz nah an den Zeiger. Fliegt das Ventil auf, weicht sie zurück, und zuletzt schaut sie zwischen den klopfenden Rohren durch die große Tür: Jetzt hat das ganze Haus etwas davon.
   [HEIZREGLER]: {
     stuetzen: [
-      { t: 0, ort: [29.9, 1.7, 48.2], ziel: [31.3, 0.95, 49.6], offen: 50 },
-      { t: 0.7, ort: [30.0, 1.5, 48.3], ziel: [31.3, 1.0, 49.7], offen: 46 },
-      { t: ZR.ende, ort: [29.2, 2.3, 48.3], ziel: [31.4, 1.8, 50.6], offen: 56 },
+      { t: 0, ort: [31.1, 1.7, 51.45], ziel: [33.1, 1.1, 49.9], offen: 46 },
+      { t: ZR.los - 0.15, ort: [31.3, 1.65, 51.35], ziel: [33.15, 1.3, 49.9], offen: 38 },
+      { t: ZR.trifft - 0.3, ort: [31.7, 1.8, 50.95], ziel: [33.25, 1.55, 49.85], offen: 34 },
+      { t: ZR.trifft + 0.2, ort: [31.1, 2.1, 50.95], ziel: [34.2, 2.35, 49.1], offen: 58 },
+      { t: TUERBLICK, ort: [30.8, 2.1, 50.9], ziel: [33.9, 2.5, 48.7], offen: 60 },
+      { t: TUERBLICK + 0.65, ort: [30.75, 2, 50.9], ziel: [29.75, 1.9, 46.6], offen: 62 },
+      { t: ZR.ende, ort: [30.8, 1.95, 50.3], ziel: [29.6, 1.75, 45], offen: 60 },
     ],
-    ruhig: [[0, 1]],
-    heim: 0.55,
+    ruhig: [[0, 1], [ZR.los + 0.3, 2], [ZR.trifft - 0.05, 3], [TUERBLICK + 0.3, 5]],
   },
   // Sie flieht zur Südseite, sieht zu, wie es stottert und abhebt, schwenkt ihm nach zum Tor und wieder zurück, bis es liegt. Zuletzt schaut sie durch das Loch in den Himmel.
   [STARTFILM]: {

@@ -187,10 +187,12 @@ describe('Das Haus', () => {
     expect(schau([12, 3, 40], [2, 0, 45])).toEqual(['wohnzimmer']);
     expect(schau([24, 3, 35], [34, 1, 35])).toContain('kueche');
     expect(schau([34, 60, 60], [34, 0, 23])).toHaveLength(ALLE_RAEUME.length);
-    // Durch den Gang vom Bad in die Garage und zurück, aber nicht, wenn man wegschaut oder neben ihm vor der Wand steht.
-    expect(schau([27, 2.6, 56], [36, 0, 56])).toEqual(expect.arrayContaining(['badezimmer', 'garage'])); expect(schau([42, 1, 56], [32, 0, 56])).toEqual(expect.arrayContaining(['badezimmer', 'garage']));
-    expect(schau([27, 2.6, 56], [18, 0, 56])).not.toContain('garage'); expect(schau([28, 2.6, 60], [31, 2.6, 63.9])).not.toContain('garage');
-    for (let x = VERBINDUNG.x0 - 1; x < VERBINDUNG.x1 + 1; x += 0.25) for (const r of [-1, 1]) expect(schau([x, 1.6, 56], [x + r, 1.5, 56]), `${x} ${r}`).toContain(r < 0 ? 'badezimmer' : 'garage');
+    // Durch den Spinnentunnel vom Bad in die Garage und zurück, und durch seine Luke in den Heizraum; aber nicht, wenn man wegschaut oder neben ihm vor der Wand steht.
+    expect(schau([26.9, 1.3, 53.4], [36, 0.3, 53.4])).toEqual(expect.arrayContaining(['badezimmer', 'heizraum', 'garage'])); expect(schau([38, 0, 53.4], [32, 0.3, 53.4])).toEqual(expect.arrayContaining(['heizraum', 'garage']));
+    expect(schau([26.9, 1.3, 53.4], [18, 0, 53.4])).not.toContain('garage'); expect(schau([28, 2.6, 60], [31, 2.6, 63.9])).not.toContain('garage');
+    for (let x = VERBINDUNG.x0 + 0.3; x < VERBINDUNG.x1; x += 0.25) for (const r of [-1, 1]) expect(schau([x, 1 - 1.5 * Math.max(0, x - 31.2) / 4.8, 53.4], [x + r, 1 - 1.5 * Math.max(0, x - 31.2) / 4.8, 53.4]), `${x} ${r}`).toEqual(expect.arrayContaining(['heizraum', r < 0 ? 'badezimmer' : 'garage']));
+    // Vom Wohnzimmer aus steht die Tür zum Heizraum auch für sie offen, dort ist ein Loch.
+    expect(schau([30.9, 3, 41], [30.9, 0.5, 46])).toEqual(expect.arrayContaining(['wohnzimmer', 'heizraum'])); expect(schau([31, 2.5, 51.5], [31, 0.5, 48])).toContain('wohnzimmer');
     const h = hausFuer('mensch'), zimmer = h.gruppe.children.filter((o) => (o as LOD).isLOD) as LOD[];
     k.position.set(12, 3, 40); k.lookAt(2, 0, 45); k.updateMatrixWorld();
     const vorher = dreiecke(h);

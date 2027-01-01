@@ -26,6 +26,8 @@ const AUGE = { x: 1.72, y: 5.3, r: 0.72, rand: 0.98 } as const;
 export class Garagentuer {
   private readonly fluegel: { bone: Bone; seite: -1 | 1 }[] = [];
   private offen = 0;
+  /** Ganz zu: Dann sieht man nicht mehr hindurch. */
+  get zu(): boolean { return this.offen < 0.002 && this.ziel === 0; }
   private ziel = 0;
   private seit = Infinity;
 

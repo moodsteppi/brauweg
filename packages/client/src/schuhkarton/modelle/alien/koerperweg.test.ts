@@ -79,7 +79,7 @@ describe('Der Weg des Körpers', () => {
     }
   });
 
-  it('für den Gang vom Bad in die Garage ist es zu breit: Seine Hand langt hinein, und will sie weiter, schwebt es ihr durch die Wand nach', () => {
+  it('für den Spinnentunnel vom Bad in die Garage ist es viel zu groß: Seine Hand langt hinein, und will sie weiter, schwebt es ihr durch die Wand nach', () => {
     const k = new Koerperweg(), z = (VERBINDUNG.z0 + VERBINDUNG.z1) / 2;
     for (const x of [25, 30, 34, 38, 43]) {
       am(k, { x, z }, 5, () => { if (k.geist === 0) expect(platzDa(k.x, k.z, 1.55), `${k.x}/${k.z}`).toBe(true); });

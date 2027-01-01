@@ -8,8 +8,10 @@
 import { BETT, HANDMAUERN, HOCHPLATTEN, KARTONWAENDE, MASCHINENTEILE, MOEBEL, SCHRANK, unterkante } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BETTARTEN } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { FELS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
-import { AUSSENWAENDE, GARAGENTIEFE, HINDERNISSE, KRONE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAENDE, HINDERNISSE, KRONE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+
+import { TUNNELKNICK, tunneltiefe } from './ebene';
 
 /** So viel Luft bleibt zwischen ihr und dem Möbel. Das ist mehr als die nahe Schnittebene des Bilds, auch in dessen Ecken. */
 export const ARMLUFT = 0.25;
@@ -32,10 +34,10 @@ export const HAELT_AUF: readonly Flaeche[] = [
   ...[...MOEBEL.filter((m) => m.art !== 'schrankwand' && m.art !== 'waesche' && m.art !== 'schuhkartons' && m.art !== 'pappwand' && m.art !== 'riesenbett' && !BETTARTEN.has(m.art) && m.art !== 'terrarium'), ...HINDERNISSE, ...MASCHINENTEILE].filter((f) => Math.max(f.b, f.t) >= BREIT && f.dicke >= HOCH),
 ];
 
-/** Über dem Gang zwischen Bad und Garage, in Bildhöhen: Seine Decke fällt mit dem Boden, hier in Stufen. Jede ist so tief wie an ihrem tieferen Ende. */
-export const GANGDECKE: readonly Flaeche[] = Array.from({ length: 8 }, (_, i): Flaeche => {
-  const { x0, x1, z0, z1, hoch } = VERBINDUNG, b = (x1 - x0) / 8, unten = hoch - (GARAGENTIEFE * (i + 1)) / 8, y = 12;
-  return { id: `gangdecke-${i}`, x: x0 + (i + 0.5) * b, z: (z0 + z1) / 2, b, t: z1 - z0, y, dicke: y - unten };
+/** Über dem Spinnentunnel, in Bildhöhen: erst eben, dann fällt seine Decke mit dem Boden, hier in Stufen. Jede ist so tief wie an ihrem tieferen Ende, und es sind viele, sonst bliebe der Kamera auf der Rampe kein Platz hinter dem Kopf. */
+export const GANGDECKE: readonly Flaeche[] = [[VERBINDUNG.x0, TUNNELKNICK] as const, ...Array.from({ length: 16 }, (_, i) => [0, 1].map((e) => TUNNELKNICK + ((VERBINDUNG.x1 - TUNNELKNICK) * (i + e)) / 16) as [number, number])].map(([a, b], i): Flaeche => {
+  const { z0, z1, hoch } = VERBINDUNG, y = 12;
+  return { id: `gangdecke-${i}`, x: (a + b) / 2, z: (z0 + z1) / 2, b: b - a, t: z1 - z0, y, dicke: y - hoch + tunneltiefe(b) };
 });
 
 /** Der Anteil der Strecke von `auge` nach `nach`, den die Kamera nach hinten kommt, bevor etwas sie aufhält; 1 ist alles. */

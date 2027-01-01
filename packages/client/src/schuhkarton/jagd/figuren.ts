@@ -50,7 +50,7 @@ export interface Haltungslage {
 export interface Autositz { mensch: MenschId; ort: Matrix4 }
 /** Wer auf der Kreatur sitzt oder gerade aufspringt, und wo ihr Rücken im Bild ist. */
 export interface Tiersitz extends Autositz { lage: Ritt['lage']; rest: number }
-const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt', [MOTOR]: 'reisst', [WASSERHAHN]: 'kurbelt', [HEIZREGLER]: 'kurbelt' };
+const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt', [MOTOR]: 'reisst', [WASSERHAHN]: 'kurbelt', [HEIZREGLER]: 'dreht_rad' };
 
 /** Der Farbeimer ist keine Sabotage und hat keine Nummer im Kern; er lässt sich anfassen wie der kleinste Dominostein. */
 export const EIMERGRIFF = -1;

@@ -109,7 +109,7 @@ const KOPF = /* glsl */ `
   }`;
 
 export function baueBadwasser(): Badwasser {
-  const geometrie = form(), stoff = new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide });
+  const geometrie = form(), stoff = new MeshBasicMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   const u = {
     uUhr: { value: 0 }, uPegel: { value: PEGEL.ruhe as number }, uUeber: { value: 0 }, uStrahl: { value: 0 },
     uKringel: { value: Array.from({ length: KRINGEL }, (_, i) => new Vector4(0, 0, 0, i * 0.37)) }, uLache: { value: LACHE.map((l) => new Vector4(l.x, l.z, 0, 0)) },

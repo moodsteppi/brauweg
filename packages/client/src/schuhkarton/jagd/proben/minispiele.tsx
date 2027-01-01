@@ -18,6 +18,7 @@ import { Color, PerspectiveCamera, WebGLRenderer } from 'three';
 
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { hilft } from '@brauweg/schuhkarton-kern/jagd/spiele/heizung';
 import { passt } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
 import { spielzeit, wackelt } from '@brauweg/schuhkarton-kern/jagd/spiele/teller';
 import { DURCHGAENGE, STATIONEN, WAFFE_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
@@ -40,7 +41,7 @@ const verzug = Math.max(0, Number(wahl.get('verzug')) || 0), guete = wahl.get('g
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = {
-  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe', schalter: 'Schalter', fernseher: 'Fernseher', motor: 'Motor', wanne: 'Wanne',
+  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe', schalter: 'Schalter', fernseher: 'Fernseher', motor: 'Motor', wanne: 'Wanne', heizung: 'Heizung',
   magnet: 'Magnetkanone', frost: 'Froststrahler', nagler: 'Nagler', schweiss: 'Schweißstrahler', schaum: 'Schaumkanone', netz: 'Netzwerfer', pfropfen: 'Pfropfenschießer', schwerkraft: 'Schwerkraftkanone', harpune: 'Pömpelharpune', kaugummi: 'Kaugummikanone', harz: 'Harzspritze', dornen: 'Dornenwerfer', biber: 'Stammkanone',
 };
 const ALLE: readonly SpielArt[] = [...SPIELE, ...WAFFENSPIELE];
@@ -79,6 +80,7 @@ function zugFuer(a: SpielSicht, gut: boolean, um: number): SpielZug | null {
   if (a.art === 'teller') { const nr = a.faellt.findIndex((_, i) => wackelt(a, i, um) > (gut ? 0.3 : 0) === gut); return nr < 0 ? null : { spiel: 'teller', teller: nr, um }; }
   if (a.art === 'buecher') { const x = a.plan.find((b) => b.landet > um)?.x ?? 0.5; return { spiel: 'buecher', x: gut ? x : x > 0.5 ? 0.1 : 0.9, um }; }
   if (a.art === 'lampe') { const nr = a.drin.indexOf(false), o = a.sicherungen[nr]; return gut && o ? { spiel: 'lampe', nr, ...o } : null; }
+  if (a.art === 'heizung') { const ventil = hilft(a.rohre)[0]; return gut && ventil !== undefined ? { spiel: 'heizung', ventil } : null; }
   if (a.art === 'fliege') return { spiel: 'fliege', x: gut ? a.x : a.x > 0.5 ? 0 : 1, y: a.y };
   if (a.art === 'kabel') {
     const kabel = a.verbunden.indexOf(null), k = a.kabel[kabel];

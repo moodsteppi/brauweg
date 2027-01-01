@@ -92,6 +92,9 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Über dem linken Ende der Badewanne, wo der Hahn sitzt, von vorn gesehen. Auch sie schaut nach Norden hinaus und muss sich drehen, solange sie noch hoch ist.
   wanne: { quer: p(10.6, 6.75, 60.1, 0.0084), hoch: p(10.6, 7.45, 60.1, 0.0077), gier: SUED, neigung: 0.1, platz: 7.4, bogen: { hin: 5.19, heran: 1.28, dreht: 2.14, spaet: 1.28, steil: 1.44, buckel: 1.1 } },
 
+  // Mitten in der offenen Tür zum Heizraum, so breit wie sie: Dahinter steht der Kessel. Auch hier schaut sie nach Süden und muss sich drehen, solange sie noch hoch ist.
+  heizung: { quer: p(30.9, 4.5, 45.55, 0.0062), hoch: p(30.9, 4.9, 45.55, 0.0068), gier: SUED, neigung: 0.08, platz: 6, bogen: { hin: 3.216, heran: 0.899, dreht: 1.846, spaet: 2.11, steil: 1.286, buckel: 1.023 } },
+
   // Die Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
   magnet: { quer: p(50, 1.9, 0.62, 0.0088), hoch: p(50, 2.5, 0.62, 0.0076), gier: NORD, neigung: 0.12, platz: 8, sicht: SCHUSSFELD },
   frost: { quer: p(67.0, 7.2, 26, 0.0086), hoch: p(67.0, 7.85, 26, 0.0076), gier: OST, neigung: 0.1, platz: 8, sicht: SCHUSSFELD },
