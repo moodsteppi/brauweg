@@ -871,7 +871,7 @@ export const STREICH = {
 /** Schwimmen im großen Aquarium (tauchen.ts) und was darin lebt (beckenleben.ts). Alle Tempi in m/s. */
 export const TAUCHEN = {
   /** Mitte der Figur über ihren Füßen: Von hier misst, was sie greift und was sie berührt. */
-  mitte: 0.75,
+  mitte: 0.55,
   /** Waagerecht, hinauf mit gehaltenem Knopf, von selbst hinab, und zu Fuß auf Kies, Sims und Höhlenboden. */
   tempo: 3, steigt: 2.7, sinkt: 0.8, geht: 2,
   /** So träge ist das Wasser: So viel vom Unterschied zum gewollten Tempo bleibt nach einer Sekunde. */
@@ -880,10 +880,16 @@ export const TAUCHEN = {
   blase: 0.35,
   /** Wer den Knopf kürzer als so lange (s) drückt, hat getippt: Am Fisch lässt er los. */
   tippt: 0.22,
-  /** `reichweite`: von Mitte zu Mitte. `daneben`: So weit vor den Füßen schwimmt der Fisch, an dem man hängt. `zurueck`: so schnell schwimmt er danach zu seiner Runde, in den Grenzen von `dauer`. */
-  fisch: { reichweite: 1.7, tempo: 6.6, steigt: 4.2, sinkt: 1.6, traege: 0.05, zurueck: 2.6, dauer: { von: 1.2, bis: 6 } },
+  /** `reichweite`: von Mitte zu Mitte. `gleitet`: dieser Teil vom Tempo ohne Stick. `zurueck`: so schnell schwimmt er danach zu seiner Runde, in den Grenzen von `dauer`. */
+  fisch: { reichweite: 1.7, tempo: 6.6, steigt: 4.2, sinkt: 1.6, gleitet: 0.35, traege: 0.05, zurueck: 2.6, dauer: { von: 1.2, bis: 6 } },
   /** Berührt, wer mit der Mitte näher ist. Danach zuckt er `zuckt` Sekunden und ist `ruhe` Sekunden sicher vor der nächsten. */
-  qualle: { radius: 0.75, zuckt: 1, ruhe: 0.8 },
+  qualle: { radius: 0.75, zuckt: 1, ruhe: 0.8, /** So schnell stößt sie ihn weg. */ stoss: 2.5 },
+  /** Die Faust an der Scheibe (bis `scheibe` davor) oder im Wasser: Wer näher als `umkreis` ist, treibt mit `nah` bis `fern` m/s davon und kann so lange nichts tun. */
+  welle: { umkreis: 9, nah: 7, fern: 2.5, hilflos: 0.9, scheibe: 1.6 },
+  /** So viel von ihrem Tempo bleibt der Hand des Alien im Wasser, waagerecht wie senkrecht. */
+  hand: 0.5,
+  /** Langsamer als so (m/s) hört die Schallwelle einen Schwimmer nicht. Treiben und Sinken ist lautlos. */
+  leise: 2.2,
 } as const;
 /** Schwimmen in der Badewanne (schwimmen.ts). Der Takt ist der vom Klettern. */
 export const SCHWIMMEN = {

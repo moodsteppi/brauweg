@@ -130,7 +130,7 @@ test('das Alien kennt sein Haus: Es weiß, was vernagelt ist, sieht ein liegende
   const r = rundeMitAlien(2, 3), [w] = r.welt.werkzeuge, sicht = (): object[] => r.sichtFuer(0).werkzeuge;
   r.welt.werkzeuge = [w!];
   Object.assign(w!, { gesehen: true });
-  assert.deepEqual(ausgaenge(r, 0).sort(), [...Array<string>(4).fill('verriegelt'), ...Array<string>(8).fill('zu')]);
+  assert.deepEqual(ausgaenge(r, 0).sort(), [...Array<string>(4).fill('verriegelt'), ...Array<string>(9).fill('zu')]);
   Object.assign(r.welt.alien.hand, { x: w!.x, z: w!.z });
   assert.equal(sicht().length, 1);
   Object.assign(r.welt.alien.hand, { x: w!.x > 34 ? 5 : 60, z: 24 });

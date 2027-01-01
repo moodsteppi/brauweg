@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ankunft, DURCHGAENGE, FLIEGERWEG, GRABUNG, WERKZEUG_FUER, drinnen, gangDauer, istWildweg } from '../src/jagd/arena.js';
+import { ankunft, DURCHGAENGE, FLIEGERWEG, GRABUNG, WERKZEUG_FUER, drinnen, gangDauer, istWildweg, WILDWEGE } from '../src/jagd/arena.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { Mensch } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
@@ -17,7 +17,7 @@ function anKlappe(menschen: 1 | 2 | 3, wer = 1): { r: Runde; f: Mensch[]; stand:
   return { r, f, stand };
 }
 
-test('jede Runde lassen sich drei Ausgänge öffnen, davon einer oder zwei im Wildgarten, welche, wechselt; die Grabung, die Bretter und der Käfig in der Garage gehen immer', () => {
+test('jede Runde lassen sich drei Ausgänge öffnen, davon einer oder zwei im Wildgarten oder durch den Filter, welche, wechselt; die Grabung, die Bretter und der Käfig in der Garage gehen immer', () => {
   const offen = new Map<number, number>(), n = 700;
   let zwei = 0;
   for (let s = 1; s <= n; s++) {
@@ -32,9 +32,9 @@ test('jede Runde lassen sich drei Ausgänge öffnen, davon einer oder zwei im Wi
     if (wilde === 2) zwei++;
     for (const d of hinaus) if (d.zustand !== 'zu') offen.set(d.nr, (offen.get(d.nr) ?? 0) + 1);
   }
-  assert.equal(offen.size, 11);
+  assert.equal(offen.size, 12);
   assert.ok(Math.abs(zwei / n - DURCHGANG.zweiWilde) < 0.06, `${zwei} von ${n}`);
-  const wild = (n * (1 + DURCHGANG.zweiWilde)) / 3, haus = (n * (2 - DURCHGANG.zweiWilde)) / 8;
+  const wild = (n * (1 + DURCHGANG.zweiWilde)) / WILDWEGE.length, haus = (n * (2 - DURCHGANG.zweiWilde)) / 8;
   for (const [nr, zahl] of offen) { const soll = istWildweg(nr) ? wild : haus; assert.ok(Math.abs(zahl - soll) < 60, `${DURCHGAENGE[nr]!.art}: ${zahl} von ${n}`); }
 });
 
