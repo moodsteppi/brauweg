@@ -544,10 +544,13 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 - **Die Sätze** (`beckenhinweis.ts`) kommen nur die ersten ein, zwei Male: Man ertrinkt nicht, Knopf halten heißt hinauf, am Fisch lässt kurzes Tippen los. Qualle und die Lücke vor dem offenen Filter stehen jedes Mal da.
 - **Auf der Karte** rückt das Kästchen auf dem Riff zur Seite (`kastenplatz`), es läge sonst genau auf dem in der Höhle. Aquarium, Spacarium und der kleine Planet sind Zeichen zum Antippen, in der Legende unter „Orte“.
 
-Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reicht in der Ecke des Terrarienraums vom Boden bis zur Decke. Man geht hinein, schwimmt in alle Richtungen und kommt durch den Filter nach draußen.
+Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) steht in der Ecke des Terrarienraums und reicht bis dicht unter die Decke: Sein Deckel liegt auf 10,8 m (`DECKEL`), das Wasser steht bis 10,2. Man geht hinein, schwimmt in alle Richtungen und kommt durch den Filter nach draußen.
 
 - **Hinein und hinaus** läuft man ohne Knopf durch zwei Wasserhäute in der Nordscheibe: unten auf dem Boden (x 57 bis 58,6) und oben auf Höhe der Tische (x 50,2 bis 51,8), wohin ein Brett führt (`STEG`). Drinnen bildet sich in 0,35 s eine Luftblase um den Kopf, ertrinken kann
   niemand. Draußen hinterlässt man nasse Spuren. Will jemand hinaus, zieht ihn die Haut auf die richtige Höhe: Sonst stieße er sich an einem Rand, den er von innen kaum sieht.
+- **Obenauf** kommt man am dicken Kabel (`KLETTERKABEL` in `jagd/technik.ts`), das an der Nordscheibe zwischen den Wasserhäuten hinaufläuft. Es ist griffig wie das Spalier: gut acht Sekunden hinauf, mit Zügen im Takt deutlich weniger. Oben geht man auf einem Gitter (`DECKELWEG` in
+  `beckenkoerper.ts`) und springt durch die Luke hinter den Quallen ins Wasser, gleich neben dem Filter. Das ist der Lohn fürs Klettern; zurück hinauf geht es dort nicht. Das Alien packt einen am Kabel wie auf dem Deckel (`amDeckelweg`), seine Hand muss aber erst hinauf.
+  Computergegner klettern dort nicht; springt einer für jemanden ein, der oben steht, geht er durch die Luke.
 - **Schwimmen** (`jagd/tauchen.ts`, Zahlen in `TAUCHEN`): Der Stick lenkt waagerecht, der große Knopf gehalten heißt hinauf, losgelassen sinkt man langsam, und auf dem Boden geht man zu Fuß. Es ist Teil von `menschSchritt`, also rechnet das Gerät damit voraus. In der Figur heißt es
   `taucht` (Blase, Fisch, wie lange der Knopf schon unten ist, Rest vom Stromschlag).
 - **Vier Fische zum Reiten** und **sieben Quallen** sind reine Rechnung aus der Rundenzeit (`fischlage`, `quallenlage` in `beckenleben.ts`) und gehen deshalb nie über die Leitung. In der Welt steht nur, wer auf welchem Fisch sitzt und welcher gerade zu seiner Runde zurückschwimmt
@@ -591,6 +594,9 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 - **Reitfische** (`fische.ts`): Koffer, Segler, Wels und Tangdrache, in der Reihenfolge ihrer Nummern. Wo sie sind, sagt `fischort` im Kern; wie schnell sie schlagen und sich in die Kurve legen, lesen sie am eigenen Weg ab. `FISCHGRIFF` nennt die Stelle zum Festhalten.
 - **Schwarm** (`schwarm.ts`) und **Kleintiere** rechnet jedes Gerät für sich, sie sind Zierde. Der Schwarm stiebt vor Menschen, großen Fischen und der Hand davon.
 - **Ansehen:** `proben/aquarium.html`, mit `sicht=alien`, `leute=x,y,z,gier` und `fisch=0…3`.
+
+**Die Technik unter dem Planeten** (`jagd/technik.ts`): Statt auf einem Fuß steht der Tisch des Planeten auf einem silbernen Block (`KONSOLE`). Von ihm laufen Kabel (`KABEL`) über den Boden zu den Terrarien, zum Aquarium, an die Decke und zur Tür. Sie sind nur Bild, man läuft darüber.
+Ein Hindernis ist allein das dicke Kabel am Aquarium. Wer ein Möbel umstellt, lässt `jagd-technik.test.ts` laufen: Es meldet jedes Kabel, das danach in etwas steckt.
 
 ### Die Rohre
 
@@ -1202,6 +1208,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
   blattsprung.ts  bots/blatthand.ts           die Blätter der Liane: Feder, Zeitfenster und Flug; wie Computergegner darauf drücken
   aquarium.ts  beckenkoerper.ts  beckenleben.ts   das große Aquarium: Maße; Glas, Höhle, Riff und Wrack; wo Wasser ist, Runden der Fische und Quallen
+  technik.ts                                  der Technikblock unter dem Planeten, seine Kabel und das zum Klettern
   tauchen.ts  becken.ts  bots/schwimmer.ts    Schwimmen darin; Reiten, Stromschlag und Druckwelle; wie Computergegner schwimmen
   lasernetz.ts  bots/netzhand.ts              das Lasernetz im Spinnentunnel: Plätze, Takt, Treffer; wie Computergegner sich hindurchdrücken
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen

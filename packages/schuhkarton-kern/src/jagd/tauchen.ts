@@ -21,7 +21,8 @@ export const OBEN = WASSERSPIEGEL - MENSCH.hoehe;
 
 /** Ist sie eben durch die Wasserhaut, hineingeworfen oder dort losgelassen worden? Dann schwimmt sie ab jetzt. Das Wasser fängt jeden auf, auch einen Geschleuderten: Er behält nur seinen Schwung. */
 export function tauchtEin(f: Lauffigur, vorfaelle: Vorfall[]): void {
-  if (f.taucht || f.gang || f.hochzug || f.klettert || f.schlupf || f.fahrt || f.ritt || !imWasser(f)) return;
+  // Wer durch die Luke springt, fällt erst bis zum Wasserspiegel.
+  if (f.taucht || f.gang || f.hochzug || f.klettert || f.schlupf || f.fahrt || f.ritt || !imWasser(f) || f.y > OBEN + EPS) return;
   for (let i = vorfaelle.length - 1; i >= 0; i--) if (vorfaelle[i]!.art === 'landung') vorfaelle.splice(i, 1);
   f.taucht = { blase: 0, fisch: null, druck: f.sprungUnten ? TAUCHEN.tippt : 0, zuckt: 0 };
   Object.assign(f, { liegt: 0, aufrappeln: null, wurf: false, klebt: null, sprungWunsch: 0, nachsicht: 0, glatt: 0, y: Math.max(0, Math.min(OBEN, f.y)) });

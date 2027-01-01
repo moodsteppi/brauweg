@@ -34,6 +34,8 @@ import { unerreicht } from './gruen.js';
 import { WILDTEILE } from './wildflaechen.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { flitzerBei, lassFlitzer, nimmFlitzer } from './flitzer.js';
+import { DECKEL } from './aquarium.js';
+import { amDeckelweg } from './beckenkoerper.js';
 import { ueberWasser } from './beckenleben.js';
 import { flaechenHoehe, handTakt, imHaus } from './handlauf.js';
 import { PFLANZE } from './fensterplatz.js';
@@ -82,8 +84,8 @@ function naechster(welt: Welt, p: Punkt, weite: number, passt: (f: Mensch) => bo
   let bester: Mensch | null = null;
   for (const f of welt.menschen) {
     const d = abstand(f, p);
-    // Durch die Scheibe vom Aquarium greift sie nicht: Entweder sind beide im Wasser oder keiner.
-    if (d > weite || !greifbar(welt, f) || !!f.taucht !== ueberWasser(p) || !freieSicht(p, f) || !passt(f)) continue;
+    // Durch die Scheibe vom Aquarium greift sie nicht: Entweder sind beide im Wasser oder keiner. Wer oben auf dem Deckel steht, ist von überall zu packen.
+    if (d > weite || !greifbar(welt, f) || (!!f.taucht !== ueberWasser(p) && !amDeckelweg(f)) || !freieSicht(p, f) || !passt(f)) continue;
     bester = f;
     weite = d;
   }
@@ -108,7 +110,8 @@ export const alienHand: RegelteilFabrik = () => {
   /** So hoch ist der, den sie meint, sonst der Nächste, den sie um sich sieht: Steht er auf dem Tisch, geht sie darüber. Ohne beides sucht sie darunter. Was sie trägt, trägt sie über den Tisch, wenn es von dort kommt. */
   function suchhoehe(welt: Welt): number {
     const a = welt.alien, meint = a.anlauf ?? a.griff;
-    if (a.traegt) return a.hand.y - ALIEN.luft;
+    // Im Wasser hält sie mit ihm die Höhe: Stiege sie, stieße sein Kopf an den Deckel vom Aquarium.
+    if (a.traegt) return a.hand.y - (ueberWasser(a.hand) && a.hand.y < DECKEL.hoehe ? ALIEN.schweben : ALIEN.luft);
     const f = (meint && zuFassen(welt, meint)) ?? (a.haelt || a.flitzer || a.waffe ? null : naechster(welt, a.hand, ALIEN.umschau, (m) => siehtMensch(welt, m)));
     const tier = !f && a.griff?.kreatur && kreaturGreifbar(welt) ? welt.kreatur : null;
     return Math.max(0, f?.y ?? tier?.y ?? 0);
@@ -218,9 +221,9 @@ export const alienHand: RegelteilFabrik = () => {
       if (!a.griff) return;
       if (istUm(welt, a.griff.seit, ALIEN.griffFrist)) { a.griff = null; return; }
       if (a.griffPause > 0 || !handFrei(welt) || abstand(a.griff, a.hand) > ALIEN.angekommen) return;
-      // Im Wasser muss sie erst auf seine Höhe: Sonst griffe sie vom Grund bis zum Spiegel in einem Augenblick.
+      // Im Wasser und oben am Aquarium muss sie erst auf seine Höhe: Sonst griffe sie vom Grund bis zum Spiegel in einem Augenblick.
       const f = zuFassen(welt, a.griff);
-      if (f?.taucht && Math.abs(a.hand.y - ALIEN.schweben - f.y) > ALIEN.griffHoehe) return;
+      if (f && (f.taucht || amDeckelweg(f)) && Math.abs(a.hand.y - ALIEN.schweben - f.y) > ALIEN.griffHoehe) return;
       beginneAnlauf(k, a.griff);
     },
     handeln({ welt }: Kontext, _sitz: number, aktion: Aktion): boolean {
