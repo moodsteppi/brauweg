@@ -1490,11 +1490,13 @@ export class Szene {
     return b.bis.menschen.flatMap((m): Besucher[] => { const g = imStadt(m.y) || (m.id === b.neu.ich.mensch && b.eigen && imStadt(b.eigen.y)) ? this.figuren.gruppeVon(m.id) : null, { x, y, z } = g?.position ?? HIER; return g ? [{ id: m.id, ort: { x, y, z }, tempo: m.gang ? 0 : m.tempo }] : []; });
   }
   /** Die Tür zur Garage geht auf, sobald eine Hand dorthin will, und bleibt offen, solange sie drüben ist. Die zum Bad und zum Heizraum ebenso; die zweite steht auch offen, während es am Kessel etwas richtet. */
-  private torOffen({ bis, eigen }: Ablaufbild, { von, bis: ende, bei }: { von: number; bis: number; bei: number } = GARAGENTOR, drueben: (p: Punkt) => boolean = inGarage): boolean {
-    const nah = (o: Punkt, weit: number): boolean => Math.hypot(Math.abs(bei - o.z), Math.max(0, von - o.x, o.x - ende)) < weit, r = this.kreatur.reiter;
+  private torOffen({ bis, eigen }: Ablaufbild, { achse, von, bis: ende, bei }: { achse: 'x' | 'z'; von: number; bis: number; bei: number } = GARAGENTOR, drueben: (p: Punkt) => boolean = inGarage): boolean {
+    // `vor`: noch so weit bis zur Tür, drüben negativ. Die zur Garage steht in der rechten Wand, die anderen in der vorderen.
+    const vor = (o: Punkt): number => bei - (achse === 'x' ? o.x : o.z), neben = (o: Punkt): number => { const l = achse === 'x' ? o.z : o.x; return Math.max(0, von - l, l - ende); };
+    const nah = (o: Punkt, weit: number): boolean => Math.hypot(Math.abs(vor(o)), neben(o)) < weit, r = this.kreatur.reiter;
     // Auf der Kreatur kommt auch ein Mensch hindurch: Sie stupst die Tür auf.
     if (r && nah(eigen && r.mensch === this.v.ablauf.sicht?.ich.mensch ? eigen : r.ort, REITERTUER)) return true;
-    return aliensIn(bis).some((a) => !a.pflicht && (drueben(a.hand) || Math.hypot(Math.max(0, bei - a.hand.z), Math.max(0, von - a.hand.x, a.hand.x - ende)) < TUERNAH));
+    return aliensIn(bis).some((a) => !a.pflicht && (drueben(a.hand) || Math.hypot(Math.max(0, vor(a.hand)), neben(a.hand)) < TUERNAH));
   }
   /** Von seinen Gartentüren steht nur die offen, durch die gerade eine Hand hinauswill oder hinausgreift. Stünden sie schon auf, sobald jemand draußen ist, sähe man lauter Löcher im Haus. */
   private offeneTueren({ bis }: Ablaufbild): boolean[] {

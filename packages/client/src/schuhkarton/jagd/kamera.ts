@@ -509,10 +509,10 @@ function randUm(hand: Punkt): { x0: number; x1: number; z0: number; z1: number }
   return { x0: je(haus.x0, Math.min(haus.x0, W.x0), wild), x1: haus.x1, z0: haus.z0, z1: je(haus.z1, W.z1 + d, wild) };
 }
 function randUmHaus(hand: Punkt, je: (innen: number, aussen: number, weg: number) => number): { x0: number; x1: number; z0: number; z1: number } {
-  // Die Garage reicht weiter nach rechts als der Zaun: Ist die Hand bei ihr, muss ihre hintere Wand noch ins Bild.
+  // Die Garage reicht weiter nach rechts als der Zaun: Ist die Hand bei ihr, muss ihre hintere Wand noch ins Bild. Nach vorn ragt sie ebenso ein Stück über die Küche hinaus.
   const garage = Math.hypot(Math.max(0, INNEN.x1 - hand.x), Math.max(0, GARAGE.z0 - hand.z, hand.z - GARAGE.z1));
   return { x0: je(INNEN.x0, GRUND.x0, hand.x - INNEN.x0), x1: je(je(INNEN.x1, GRUND.x1, INNEN.x1 - hand.x), OSTRAND, garage), z0: je(INNEN.z0, GRUND.z0, hand.z - INNEN.z0),
-    z1: je(INNEN.z1, TERRARIENRAUM.z1 + AUSSENWAND, Math.min(...[TERRARIENRAUM, BAD, HEIZRAUM].map((r) => Math.hypot(Math.max(0, INNEN.z1 - hand.z), Math.max(0, r.x0 - hand.x, hand.x - r.x1))))) };
+    z1: Math.max(je(INNEN.z1, TERRARIENRAUM.z1 + AUSSENWAND, Math.min(...[TERRARIENRAUM, BAD, HEIZRAUM].map((r) => Math.hypot(Math.max(0, INNEN.z1 - hand.z), Math.max(0, r.x0 - hand.x, hand.x - r.x1))))), je(INNEN.z1, GARAGE.z1 + AUSSENWAND, garage)) };
 }
 /** Die vier Ecken von Haus und Wildgarten, wie sie aus der Übersicht gerade noch hineinmüssen. Vorn ist es der Kamera näher und deshalb breiter. */
 function oeffnungFuer(d: number, seiten: number, neigung: number): number {
