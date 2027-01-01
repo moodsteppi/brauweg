@@ -208,6 +208,26 @@ test('Haut die Faust an die Scheibe, treibt eine Druckwelle alle darin davon; dr
   assert.equal(f.liegt, 0);
 });
 
+test('Geworfen im Wasser und durch eine Wasserhaut hinein: Er schwimmt danach weiter und steckt nirgends', () => {
+  const werfen = (von: Punkt3, ziel: Punkt): Mensch => {
+    const { r, f } = imBecken(von);
+    hand(r, { x: von.x, z: von.z + (imWasser(von) ? 0.2 : -0.2) });
+    for (let i = 0; i < 200 && f.zustand !== 'zappelt'; i++) { Object.assign(f, von, { vx: 0, vy: 0, vz: 0 }); if (i % 30 === 0) tippe(r, f); r.schritt(); }
+    assert.equal(f.zustand, 'zappelt');
+    takte(r, 20);
+    zeige(r, ziel);
+    assert.ok(r.handeln(r.welt.alien.sitz, { art: 'werfen' }));
+    zeige(r, { x: 20, z: 5 });
+    takte(r, 90);
+    assert.ok(istFrei(f.x, f.y + 0.01, f.z, HAUS), `${f.x} ${f.y} ${f.z}`);
+    return f;
+  };
+  const drin = werfen({ x: 55, y: 4, z: 59 }, { x: 62, z: 59 });
+  assert.ok(drin.taucht && drin.zustand === 'taucht' && drin.x > 55.5, `${drin.zustand} ${drin.x}`);
+  const hinein = werfen({ x: 57.8, y: 0, z: 56.4 }, { x: 57.8, z: 60 });
+  assert.ok(hinein.taucht && imWasser(hinein), `${hinein.x} ${hinein.y} ${hinein.z}`);
+});
+
 test('Wer hinauskommt, hinterlässt nasse Spuren', () => {
   const { r, f } = imBecken({ x: 57.8, y: 0, z: 58.6 });
   r.handeln(f.sitz, { art: 'laufen', x: 0, z: -1, springen: false });
