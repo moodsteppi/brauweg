@@ -580,7 +580,9 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 
 **Das große Aquarium im Bild:**
 
-- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens sieben Aufrufe. Gezeichnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte 67.000 Dreiecke, bei wenig 28.500 (`aquarium.test.ts`).
+**Das Aquarium im Bild** (`jagd/modelle/aquarium/`):
+
+- **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens sieben Aufrufe. Gezeichnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte 66.000 Dreiecke, bei wenig 28.000 (`aquarium.test.ts`).
 - **Wasser** (`stoff.ts`): Jeder Bildpunkt rechnet, wie viele Meter Wasser zwischen ihm und dem Auge liegen, und geht danach in die Farbe des Wassers über. So stimmt dieselbe Rechnung für den, der darin schwimmt, für den vor der Scheibe und für das Alien über dem Haus. Auf allem, was nach oben schaut, tanzt ein Lichtnetz. Figuren haben ihren eigenen Stoff und werden nicht trüb.
 - **Durchsichtiges** (`luft.ts`) ist ein einziges Netz: Scheiben, Wasserhäute, Spiegel, Strahlen, Blasen. Die Haut wölbt sich, wenn jemand davorsteht (`beule`), und schlägt Ringe, wenn jemand hindurchgeht (`hindurch`).
 - **Pflanzen, Anemonen und Röhrenaale** (`wald.ts`) sind ein Streifen Papier, viele Male gesetzt; gebogen werden sie auf der Grafikkarte. Sie weichen Schwimmenden und großen Fischen aus, die Aale verschwinden im Kies.
