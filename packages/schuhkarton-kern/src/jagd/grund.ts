@@ -93,8 +93,10 @@ export const imWilden = (p: Punkt): boolean => imWildgarten(p) || imFensterspalt
 export const drinnen = (p: Punkt): boolean => (p.x >= INNEN.x0 && p.x <= INNEN.x1 && p.z >= INNEN.z0 && p.z <= INNEN.z1) || inGarage(p) || imHeizraum(p) || imBad(p) || imTerrarienraum(p) || imWilden(p);
 /** Im Viereck der Garage samt ihren Wänden. */
 const anDerGarage = (p: Punkt): boolean => p.x > UMRISS.x1 && p.x < GARAGE.x1 + AUSSENWAND && p.z > GARAGE.z0 - AUSSENWAND && p.z < GARAGE.z1 + AUSSENWAND;
+/** Hinter der Südwand vom Terrarienraum: Dort kommt an, wer durch den Filter schwimmt. Zu Fuß ist da nie jemand. */
+const hinterDemAquarium = (p: Punkt): boolean => p.z > TERRARIENRAUM.z1 + AUSSENWAND && p.x > TERRARIENRAUM.x0 && p.x < TERRARIENRAUM.x1 + AUSSENWAND;
 /** Hinter der Hauswand oder der Hecke vom Wildgarten, nicht mehr darin: Über diese Grenze geht, wer ausbricht. */
-export const vorDerWand = (p: Punkt): boolean => !drinnen(p) && !anDerGarage(p) && (p.x < UMRISS.x0 || p.x > UMRISS.x1 || p.z < UMRISS.z0 || p.z > WILDGARTEN.z1);
+export const vorDerWand = (p: Punkt): boolean => !drinnen(p) && !anDerGarage(p) && (p.x < UMRISS.x0 || p.x > UMRISS.x1 || p.z < UMRISS.z0 || p.z > WILDGARTEN.z1 || hinterDemAquarium(p));
 export type Bereich = 'haus' | 'garage' | 'heizraum' | 'bad' | 'terrarien' | 'wildgarten' | 'garten';
 export const bereichBei = (p: Punkt): Bereich => (inGarage(p) ? 'garage' : imHeizraum(p) ? 'heizraum' : imBad(p) ? 'bad' : imTerrarienraum(p) ? 'terrarien' : imWilden(p) ? 'wildgarten' : drinnen(p) ? 'haus' : 'garten');
 

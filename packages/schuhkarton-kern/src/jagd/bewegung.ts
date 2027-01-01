@@ -86,7 +86,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, netz: null, wurf: false, klebt: null, glatt: 0, drang: 0, haelt: null,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, taucht: null, luftweg: null, blatt: null, netz: null, wurf: false, klebt: null, glatt: 0, drang: 0, haelt: null,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -100,7 +100,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   drin: f.drin,
   fahrt: f.fahrt && { ...f.fahrt },
   ritt: f.ritt && kopieRitt(f.ritt),
-  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } }, netz: f.netz && { ...f.netz },
+  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, taucht: f.taucht && { ...f.taucht }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } }, netz: f.netz && { ...f.netz },
   wurf: f.wurf, klebt: f.klebt && { ...f.klebt }, glatt: f.glatt, drang: f.drang, haelt: f.haelt && { ...f.haelt },
 });
 
@@ -115,6 +115,7 @@ export function fallenLassen(f: Lauffigur): void {
   f.fahrt = null;
   f.ritt = null;
   f.schwimmt = null;
+  f.taucht = null;
   f.luftweg = null;
   f.blatt = null;
   f.netz = null;
@@ -236,6 +237,7 @@ function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.klettert) return 'klettert';
   if (f.schlupf) return 'schluepft';
   if (f.schwimmt) return 'schwimmt';
+  if (f.taucht && (f.taucht.zuckt > 0 || f.taucht.fisch !== null || !f.amBoden)) return f.taucht.zuckt > 0 ? 'elektrisiert' : f.taucht.fisch !== null ? 'haengt_am_fisch' : 'taucht';
   if (f.netz) return f.netz.lage === 'steht' ? 'duckt' : f.netz.lage === 'huscht' ? 'huscht' : 'zuckt';
   if (f.blatt) return f.blatt.lage === 'fliegt' ? 'schnellt' : f.blatt.lage === 'rutscht' ? 'faellt' : 'federt';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
