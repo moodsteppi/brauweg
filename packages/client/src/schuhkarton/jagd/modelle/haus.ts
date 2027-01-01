@@ -23,6 +23,7 @@ import { Fliegerecke } from './fliegerecke';
 import { filmschneise } from './flucht/schneise';
 import { SCHNITT, type Abteil, type Haus, type Ort } from './formen';
 import { baueAquarium, type Aquariummodell } from './aquarium';
+import type { Filterlaut } from './aquarium/filter';
 import { baueBiosphaere } from './biosphaere';
 import { baueGarage, Garagenleben } from './garage';
 import { DACHOEFFNUNG, Garagendach } from './garagendach';
@@ -75,7 +76,7 @@ export interface Hausmodell extends Modell {
   durchgaenge: (d: readonly DurchgangSicht[], frei?: (d: DurchgangSicht) => boolean) => void;
   kaesten: (k: readonly KastenSicht[]) => void;
   /** Das große Aquarium (aquarium/index.ts). Wer darin schwimmt, sagt die Szene ihm selbst; die Filterklappe stellt `durchgaenge`. */
-  aquarium: Pick<Aquariummodell, 'stelle' | 'stromschlag' | 'hindurch' | 'druckwelle'>;
+  aquarium: Pick<Aquariummodell, 'stelle' | 'steil' | 'stromschlag' | 'hindurch' | 'druckwelle'>;
   /** Je Bild: welche der drei Gartentüren das Alien gerade offen hat. */
   gartentueren: (auf: readonly boolean[]) => void;
   /** Je Bild: Steht der Flitzer mit jemandem darin vor der Schranke an der Straße? Dann geht sie langsam hoch. */
@@ -138,8 +139,8 @@ export interface Hausmodell extends Modell {
   nachbar: (ort: Punkt | null) => void;
   /** Je Bild, vor den Figuren: wie weit der Damm im Wildgarten ist (`null`: so weit wie sein Ausgang). Liefert, wie seine Kurbel in diesem Bild steht, in Umdrehungen; `null`: Es steckt keine. */
   kurbel: (damm: Dammbild | null, dt: number) => number | null;
-  /** Je Bild: wer im Wildgarten herumläuft; das Eichhörnchen schaut ihm nach. Liefert, was sich dort seit dem letzten Mal hören ließ. */
-  wildfluchten: (fuesse: readonly Punkt3[]) => Laut[];
+  /** Je Bild: wer im Wildgarten herumläuft; das Eichhörnchen schaut ihm nach. Liefert, was sich dort und am Filter im Aquarium seit dem letzten Mal hören ließ. */
+  wildfluchten: (fuesse: readonly Punkt3[]) => (Laut | Filterlaut)[];
   /** Neue Runde: Der nächste Stand steht sofort da, nichts fällt oder klappt erst noch auf. */
   neu: () => void;
 }
@@ -293,7 +294,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     },
     durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); const f = alle.find((d) => d.nr === FILTERNR); if (f) aquarium.filter(f.zustand === 'offen' ? 'offen' : f.geflickt ? 'algen' : 'zu'); },
     kurbel(damm, dt) { wild.setzeDamm(damm); return wild.drehe(dt); },
-    wildfluchten(fuesse) { wild.schaue(fuesse); return wild.hole(); },
+    wildfluchten(fuesse) { wild.schaue(fuesse); return [...wild.hole(), ...aquarium.hole()]; },
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     dellen: dellen.stelle,

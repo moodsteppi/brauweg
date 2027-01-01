@@ -441,7 +441,7 @@ export function fluchtweg(durchgang: number, tor: number | null): number {
   return durchgang + JE_TOR * ((GARTENTORE.some((t) => t.nr === tor) ? tor! : GARTENTORE.find((t) => t.achse === 'z')!.nr) + 1);
 }
 /** Der Filter im Aquarium. Von dort geht es an keinem Gartentor vorbei. */
-export const FILTERWEG = AUSGAENGE.find((d) => (d.art as string) === 'filter')?.nr ?? 559;
+export const FILTERWEG = nr('filter');
 /** Je Weg sein Film; der Schlüssel kommt aus `fluchtweg`, auf der Kreatur aus `momoweg` (momo.ts). */
 export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   ...Object.fromEntries(Object.entries(AM_TOR).flatMap(([art, [wie, weiter]]) => GARTENTORE.map((t) => [fluchtweg(nr(art), t.nr), abTor(t.nr, wie, ZEUG, weiter)]))),

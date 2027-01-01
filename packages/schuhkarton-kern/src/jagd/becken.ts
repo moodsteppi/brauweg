@@ -93,8 +93,8 @@ export const becken: RegelteilFabrik = () => {
       const f = menschAnSitz(k.welt, sitz);
       if (aktion.art !== 'tun' || !f?.taucht || !imWasser(f)) return false;
       const nr = vorFisch(f, k.welt.fische, k.welt.zeit);
-      // Wer schon an einem hängt, hat keine Hand frei.
-      if (nr === null) return f.taucht.fisch !== null;
+      // Wer schon an einem hängt, hat keine Hand frei; dass er dann auch keine Kiste anfasst, steht in tun.ts (sitzt).
+      if (nr === null) return false;
       const s = k.welt.fische[nr]!;
       f.tutAn = null;
       f.knack = null;

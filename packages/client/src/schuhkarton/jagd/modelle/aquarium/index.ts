@@ -19,7 +19,7 @@ import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { spare } from '../terrarien/bauteile';
 import { baueFerne, baueRahmen } from './becken';
 import { Reitfische } from './fische';
-import { Filter, type Filterstand } from './filter';
+import { Filter, type Filterlaut, type Filterstand } from './filter';
 import { Kleintiere } from './kleintiere';
 import { baueKorallen } from './korallen';
 import { baueAquariumluft } from './luft';
@@ -39,6 +39,8 @@ export interface Beckenstand {
   /** Wo der Fisch gerade ist, den jemand reitet; `null`: unbekannt, dann zieht er seine Runde. */
   geritten: (f: FischStand) => Fischlage | null;
   /** Alle, die man sieht, mit den Füßen. */
+  /** Die Nummer des Fischs, auf dem man selbst reitet. */
+  meiner?: number | null;
   leute: readonly Punkt3[];
   /** Die Hand des Alien, wenn sie im Becken sein kann. */
   hand: Punkt3 | null;
@@ -46,6 +48,8 @@ export interface Beckenstand {
 export interface Aquariummodell {
   gruppe: Group;
   stelle(b: Beckenstand): void;
+  /** Wie steil dieser große Fisch gerade liegt (Bogenmaß, positiv hinauf). */
+  steil(nr: number): number;
   /** Ereignis `stromschlag`: Diese Qualle hat zugeschlagen. */
   stromschlag(nr: number): void;
   /** Ereignis `wasserhaut`: Hier ist jemand hindurch. */
@@ -55,6 +59,8 @@ export interface Aquariummodell {
   neu(): void;
   /** Wie es um die Klappe im Filter steht. */
   filter(stand: Filterstand): void;
+  /** Was am Filter eben zu hören war. */
+  hole(): Filterlaut[];
   /** `tief`: wie weit die Wände für das Alien unten sind. */
   aktualisieren(dt: number, tief: number): void;
   entsorgen(): void;
@@ -87,10 +93,11 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz);
   let stand: Beckenstand = { zeit: 0, fische: neueFische(), geritten: () => null, leute: [], hand: null }, letzteZeit = 0, schreck: (Punkt3 & { bis: number }) | null = null;
   const warHand = new Vector3(NaN);
+  const verstecke = (): void => netz.verstecke([...(tiefer >= 1 ? [wand, ferne] : []), ...filter.weg], [wand, ferne]);
   const stelle = (): void => {
     const auf = 1 - tiefer * tiefer * (3 - 2 * tiefer);
     for (const b of [wand, ferne]) b.matrix.makeScale(1, Math.max(0.001, auf), 1).setPosition(0, SCHNITT * (1 - auf), 0);
-    netz.verstecke(tiefer >= 1 ? [wand, ferne] : [], [wand, ferne]);
+    verstecke();
     u.uTief.value = 1 - auf;
   };
   /** Die Truhe geht alle paar Sekunden einen Spalt auf, lässt einen Schwall Blasen heraus und klappt wieder zu. */
@@ -104,7 +111,8 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   /** Alles Lebendige, nur solange jemand hineinsieht. */
   const lebe = (dt: number): void => {
     const { zeit, leute, hand } = stand, nass = leute.filter(imWasser), grosse: Punkt3[] = nass.map((p) => ({ ...p, y: p.y + 0.6 }));
-    for (const f of stand.fische) { const l = (f.reiter !== null ? stand.geritten(f) : null) ?? fischort(f, zeit); fische.stelle(f.nr, l, dt); grosse.push(l); }
+    u.uRittAn.value = 0;
+    for (const f of stand.fische) { const l = (f.reiter !== null ? stand.geritten(f) : null) ?? fischort(f, zeit); fische.stelle(f.nr, l, dt); grosse.push(l); if (f.nr === stand.meiner) { u.uRittAn.value = 1; u.uRitt.value.set(l.x, l.y, l.z, l.winkel); } }
     // Auch die Hand schiebt Wasser vor sich her, und wo sie fährt, perlt es.
     if (hand && imWasser(hand)) { grosse.push(hand, { ...hand, y: hand.y + 0.8 }); if (!(warHand.distanceTo(hand as Vector3) < 0.9)) { luft.schub(hand); warHand.set(hand.x, hand.y, hand.z); } }
     if (schreck && schreck.bis > u.uUhr.value) grosse.push(schreck);
@@ -119,17 +127,19 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   return {
     gruppe,
     stelle(b) { stand = b; },
+    steil: (nr) => fische.steil(nr),
     stromschlag(nr) { quallen.blitze(nr); },
     hindurch(ort) { luft.ring(ort.x, ort.y + 0.6, 1); luft.schub({ x: ort.x, y: ort.y + 0.6, z: BECKEN.z0 + 0.5 }); },
     druckwelle(ort) { schreck = { ...ort, bis: u.uUhr.value + 0.6 }; luft.schub(ort); },
     neu() { luft.neu(); filter.neu(); fische.neu(); schreck = null; },
     filter(stand) { filter.setze(stand); },
+    hole: () => filter.hole(),
     aktualisieren(dt, tief) {
       u.uUhr.value = (u.uUhr.value + dt * (sanft ? 0.4 : 1)) % 3600;
       satz.uniformen.uTag.value = haus.uniformen.uTag.value; satz.uniformen.uZeit.value = haus.uniformen.uZeit.value;
       // Steht die Spielzeit (Probeseite, Ende der Runde), schwimmen sie trotzdem weiter.
       if (stand.zeit === letzteZeit) stand = { ...stand, zeit: stand.zeit + dt }; letzteZeit = stand.zeit;
-      if (da) { lebe(dt); filter.aktualisieren(dt); oeffne(u.uUhr.value); }
+      if (da) { lebe(dt); filter.aktualisieren(dt); verstecke(); oeffne(u.uUhr.value); }
       if (tief !== tiefer) { tiefer = tief; stelle(); }
     },
     entsorgen() { netz.entsorgen(); luft.entsorgen(); wald.entsorgen(); schwarm.entsorgen(); quallen.entsorgen(); satz.entsorgen(); },

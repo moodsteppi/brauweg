@@ -2,7 +2,7 @@
  * Der Weg im großen Aquarium: durch welche Wasserhaut es hinein- und hinausgeht, und drinnen in alle Richtungen um das Riff herum. Der Wegweiser (wegweiser.ts) kennt nur den Boden;
  * hier zählt auch die Höhe, denn die Kiste auf dem Riff liegt genau über der in der Höhle.
  */
-import { BECKEN, RIFFHOEHLE, RIFFSIMS, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { BECKEN, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { imWasser } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import { MOMOTISCH } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -24,6 +24,10 @@ const UEBERM_SIMS: Punkt3 = { x: H.x1 + 0.6, y: RIFFSIMS.hoehe + 0.8, z: (RIFFSI
 const inHoehle = (p: Punkt3): boolean => p.x < H.x1 && p.z > H.z0 && p.y < H.dach, ueberRiff = (p: Punkt3): boolean => p.x < H.x1 && p.z > H.z0 && !inHoehle(p);
 /** So nah an einem Zwischenpunkt geht es schon weiter, und so viel zusätzlich kostet es, erst auf den Tisch zu steigen. */
 const NAH = 0.8, AUF_DEN_TISCH = 7, OBEN = MOMOTISCH.hoehe - 0.5;
+/** Vom Tisch aufs Brett geht es gerade hinüber: Wer schräg läuft, fällt neben ihm hinunter. */
+const AM_STEG = { x: (STEGBRETT.x0 + STEGBRETT.x1) / 2, y: STEGBRETT.hoehe, z: STEGBRETT.z0 - 0.3 };
+/** In der Scheibe steckt man schon in der Wasserhaut, aber noch nicht im Wasser: Für den Wegweiser draußen ist dort Wand, und das Zeichen verschwände genau dann, wenn man hindurchgeht. */
+export const inDerHaut = ({ x, y = 0, z }: Ort): boolean => z > BECKEN.z0 - 0.7 && z <= BECKEN.z0 + BECKEN.glas && Object.values(WASSERHAUT).some((h) => x > h.x0 - 0.4 && x < h.x1 + 0.4 && Math.abs(y - h.y0) < 1.4);
 /** Ein Meter im Wasser dauert so viel länger als einer zu Fuß. */
 const LANGSAMER = MENSCH.tempo / TAUCHEN.tempo;
 
@@ -50,11 +54,12 @@ export function wegInsWasser(von: Ort, ziele: readonly Ort[], zufuss: Zufuss): W
     const mitZiel = (w: Wasserweg): Ort[] => [...w.weg.slice(0, -1), o];
     if (unterWasser(hier)) { const w = schwimmweg(hier, ziel); bester = kuerzer(bester, { weg: mitZiel(w), laenge: w.laenge, dauert: w.laenge * LANGSAMER }); continue; }
     for (const h of HAEUTE) {
-      const hin = zufuss(von, [h.davor]); if (!hin) continue;
-      const w = schwimmweg(h.drin, ziel), hinauf = h.hoch > 0 && hier.y < OBEN ? AUF_DEN_TISCH : 0;
       // Steht man schon davor, zeigt es hindurch: Sonst bliebe das Zeichen auf dem eigenen Kopf stehen.
-      const davor = weit3(hier, h.davor) < NAH;
-      bester = kuerzer(bester, { weg: [...(davor ? [] : hin.weg), h.drin, ...mitZiel(w)], laenge: hin.laenge + weit3(h.davor, h.drin) + w.laenge, dauert: hin.laenge + hinauf + w.laenge * LANGSAMER });
+      // Vom Boden aus nie durch die obere: Dafür müsste man erst auf den Tisch, und durch die untere läuft man einfach hinein.
+      if (h.hoch > 0 && hier.y < OBEN) continue;
+      const davor = weit3(hier, h.davor) < NAH || (inDerHaut(hier) && weit3(hier, h.davor) < 1.6), hin = davor ? { weg: [], laenge: 0 } : zufuss(von, [h.davor]); if (!hin) continue;
+      const w = schwimmweg(h.drin, ziel), steg = h.hoch > 0 && hier.z < STEGBRETT.z0 - NAH ? [AM_STEG] : [];
+      bester = kuerzer(bester, { weg: [...steg, ...hin.weg, h.drin, ...mitZiel(w)], laenge: hin.laenge + weit3(h.davor, h.drin) + w.laenge, dauert: hin.laenge + w.laenge * LANGSAMER });
     }
   }
   return bester && { weg: bester.weg, laenge: bester.laenge };
@@ -64,7 +69,7 @@ export function wegAusDemWasser(von: Punkt3, ziele: readonly Ort[], zufuss: Zufu
   let bester: (Wasserweg & { dauert: number }) | null = null;
   for (const h of HAEUTE) for (const o of ziele) {
     const danach = zufuss(h.davor, [o]); if (!danach) continue;
-    const w = schwimmweg(von, h.drin), auf = h.hoch === 0 && (o.y ?? 0) > OBEN ? AUF_DEN_TISCH : 0, hindurch = weit3(von, h.drin) < NAH;
+    const w = schwimmweg(von, h.drin), auf = h.hoch === 0 && (o.y ?? 0) > OBEN ? AUF_DEN_TISCH : 0, hindurch = weit3(von, h.drin) < NAH || (inDerHaut(von) && weit3(von, h.davor) < 1.6);
     bester = kuerzer(bester, { weg: [...(hindurch ? [] : w.weg), h.davor, ...danach.weg], laenge: w.laenge + weit3(h.drin, h.davor) + danach.laenge, dauert: w.laenge * LANGSAMER + danach.laenge + auf });
   }
   return bester && { weg: bester.weg, laenge: bester.laenge };

@@ -285,6 +285,8 @@ export class Spielablauf {
     if (v.art === 'pelltAb') this.beiEreignis({ art: 'pelltAb', pappe: v.halt.pappe === true, ...ort });
     if (v.art === 'rumms') this.beiEreignis({ art: 'rumms', wucht: v.wucht, ...ort });
     if (v.art === 'platsch') this.beiEreignis({ art: 'platsch', laut: v.laut, hinein: v.hinein, ...ort });
+    if (v.art === 'wasserhaut') this.beiEreignis({ art: 'wasserhaut', hinein: v.hinein, ...ort });
+    if (v.art === 'fisch') this.beiEreignis({ art: 'fisch', was: 'ab', fisch: v.fisch, ...ort });
     if (v.art === 'blatt') this.beiEreignis({ ...v, ...ort });
     if (v.art === 'netz') this.beiEreignis({ ...v, ...ort });
     if (v.art === 'ritt') this.beiEreignis({ art: 'ritt', was: v.was, wucht: v.wucht, ...ort });
@@ -294,7 +296,7 @@ export class Spielablauf {
   /** In diesen Durchgang lief die Vorhersage zuletzt hinein. Ging er beim Server erst einen Takt später auf, wusste sie nichts davon, und dann zeigt erst dessen Nachricht, was geschah. */
   private hineingelaufen: number | null = null;
   private schonGemeldet(e: EreignisSicht): boolean {
-    return (e.art === 'sprung' || (e.art === 'ritt' && RITTWAS.has(e.was)) || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'blatt' || e.art === 'netz' || e.art === 'klebt' || e.art === 'pelltAb' || (e.art === 'durchgang' && e.gelaufen === true && e.durchgang === this.hineingelaufen)) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+    return (e.art === 'sprung' || (e.art === 'ritt' && RITTWAS.has(e.was)) || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'wasserhaut' || (e.art === 'fisch' && e.was === 'ab') || e.art === 'blatt' || e.art === 'netz' || e.art === 'klebt' || e.art === 'pelltAb' || (e.art === 'durchgang' && e.gelaufen === true && e.durchgang === this.hineingelaufen)) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
 }
 

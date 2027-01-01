@@ -1004,6 +1004,7 @@ export class Szene {
     for (const w of this.dabei) this.stelleWelle(w, b, zeit);
     this.stelleFlitzer(b, zier);
     this.stelleTerrarium(b, zier);
+    this.figuren.fischsteil = vorrat.haus.aquarium.steil;
     this.figuren.kurbel = vorrat.haus.kurbel(dammbild(b.neu), dt);
     this.stelleMenschen(b, zier);
     this.laub.bild(this.figuren.fuesse, zier);
@@ -1238,7 +1239,7 @@ export class Szene {
   private stelleAquarium(b: Ablaufbild, zeit: number): void {
     const { fuesse } = this.figuren;
     this.vorrat.haus.aquarium.stelle({
-      zeit, fische: b.bis.fische, leute: fuesse, hand: this.dabei.map((w) => w.ort).find((o) => o !== null) ?? null,
+      zeit, fische: b.bis.fische, meiner: b.eigen?.figur.taucht?.fisch ?? null, leute: fuesse, hand: this.dabei.map((w) => w.ort).find((o) => o !== null) ?? null,
       geritten: (f) => { const p = fuesse.find((e) => e.mensch === f.reiter); return p ? { x: p.x, y: p.y + TAUCHEN.mitte, z: p.z, winkel: p.winkel ?? 0, neigung: 0 } : null; },
     });
   }

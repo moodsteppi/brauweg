@@ -23,6 +23,9 @@ export interface Lauf {
   wucht: number;
   /** Wie sehr sie sich gerade hochstemmt, 0 bis 1. */
   muehe: number;
+  /** Gemessen und geglättet: wie schnell sie gerade steigt (m/s, negativ sinkt sie) und sich dreht (rad/s, positiv nach links). */
+  steigt: number;
+  dreht: number;
   /** Weg der Figur seit Beginn des Zustands, in Metern: nach oben und nach vorn. */
   hoch: number;
   vor: number;
