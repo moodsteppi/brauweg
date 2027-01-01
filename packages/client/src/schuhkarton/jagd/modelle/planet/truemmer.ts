@@ -10,8 +10,10 @@ import { AdditiveBlending, BufferAttribute, IcosahedronGeometry, InstancedBuffer
 
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
-import { ACHSE, BERUEHRUNG, QUER } from './inkursion';
 import { FERNE } from './rahmen';
+import { ACHSE, halberAbstand, PHASE, QUER } from './verlauf';
+
+const BERUEHRUNG = PHASE.stoss;
 
 const P = PLANETARIUM;
 
@@ -72,9 +74,12 @@ const vierer = (n: number, ab: number): Float32Array => Float32Array.from({ leng
 export class Truemmer {
   readonly netze: readonly [Mesh<InstancedBufferGeometry, ShaderMaterial>, Points<BufferGeometry, ShaderMaterial>];
 
+  private readonly ring: { value: number };
+
   /** `werte`: die Werte der Scheiben, daraus `uMitte`, `uU`, `uFunk` und `uHalb`. */
   constructor(fein: boolean, werte: ShaderMaterial['uniforms']) {
-    const n = ANZAHL[fein ? 'hoch' : 'niedrig'], uniforms = { uMitte: werte.uMitte!, uU: werte.uU!, uFunk: werte.uFunk!, uHalb: werte.uHalb!, uRing: werte.uRing! };
+    const n = ANZAHL[fein ? 'hoch' : 'niedrig'], uniforms = { uMitte: werte.uMitte!, uU: werte.uU!, uFunk: werte.uFunk!, uHalb: werte.uHalb!, uRing: { value: 0 } };
+    this.ring = uniforms.uRing;
 
     const stein = new IcosahedronGeometry(1, 0), g = new InstancedBufferGeometry();
     // Zerbeult, damit keiner rund aussieht.
@@ -178,6 +183,6 @@ export class Truemmer {
     this.stelle(0);
   }
   /** Zu sehen erst ab dem Stoß. */
-  stelle(u: number): void { for (const n of this.netze) n.visible = u > BERUEHRUNG; }
+  stelle(u: number): void { this.ring.value = Math.sqrt(Math.max(0, 25 - halberAbstand(u) ** 2)); for (const n of this.netze) n.visible = u > BERUEHRUNG && u < PHASE.sog; }
   entsorgen(): void { for (const n of this.netze) { n.geometry.dispose(); n.material.dispose(); } }
 }
