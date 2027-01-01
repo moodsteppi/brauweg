@@ -162,7 +162,9 @@ test('Möbel und Kästchen: nicht ineinander, an die Wand gerückt oder mit Plat
   for (const a of oben) {
     const t = a.rund ? a.b : a.t;
     for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) assert.ok(Math.abs((flaecheUnter(a.x + (i * a.b) / 2, a.z + (j * t) / 2, unterkante(a) + 0.01, FEST)?.y ?? 0) - unterkante(a)) < 1e-6, `${a.id} ragt über den Rand`);
-    for (const b of oben) if (a !== b) assert.ok(luecke(a, b) >= breit, `${a.id} und ${b.id}`);
+    // Zwischen den drei kleinen Welten ist nur ein Spalt Luft, in den niemand hineinpasst.
+    const welt = (f: Flaeche): boolean => (f as { art?: string }).art === 'becken';
+    for (const b of oben) if (a !== b) assert.ok(luecke(a, b) >= breit || (welt(a) && welt(b) && luecke(a, b) > 0.2 && luecke(a, b) < 0.35), `${a.id} und ${b.id}`);
   }
   const engerKasten = (f: Flaeche): boolean => KAESTEN.some((k) => f.id === `kasten-${k.nr}` && imIrrgang(k));
   for (const a of steht.filter((f) => unterkante(f) === 0)) {

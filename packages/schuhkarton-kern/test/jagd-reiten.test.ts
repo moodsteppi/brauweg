@@ -141,7 +141,7 @@ const HIER = KREATURNETZ.punkte[0]!;
 function mitTier(menschen: 1 | 2 | 3 = 2, r = rundeMitAlien(menschen)): { r: Runde; f: Mensch } {
   raeumeAus(r);
   r.welt.pannen.length = 0;
-  Object.assign(r.welt.kreatur, { ...HIER, y: 0, lage: 'raus', seit: r.welt.zeit - 5, dauer: 0.01 });
+  Object.assign(r.welt.kreatur, { ...HIER, y: 0, lage: 'wartet', seit: r.welt.zeit - 5, dauer: 0.01 });
   handUeber(r, { x: 60, z: 40 });
   r.schritt();
   assert.equal(r.welt.kreatur.lage, 'frei');
@@ -294,7 +294,7 @@ test('Zwei Aliens: Hat das eine den Reiter, darf das andere sie fangen, und jede
   while (r.welt.aliens.some((a) => a.pflicht)) r.schritt();
   raeumeAus(r);
   r.welt.pannen.length = 0;
-  Object.assign(r.welt.kreatur, { ...HIER, y: 0, lage: 'raus', seit: r.welt.zeit - 5, dauer: 0.01 });
+  Object.assign(r.welt.kreatur, { ...HIER, y: 0, lage: 'wartet', seit: r.welt.zeit - 5, dauer: 0.01 });
   const [a, b] = r.welt.aliens as [typeof r.welt.alien, typeof r.welt.alien], weg = (x: typeof a): void => { Object.assign(x.hand, { x: 60, z: 40 }); x.handZiel = { x: 60, z: 40 }; };
   weg(a); weg(b);
   r.schritt();

@@ -132,7 +132,9 @@ const FORM: Record<WaffenArt, (k: Bastler) => void> = {
   harz(k) { harzform(k); griff(k, '#e8b44a'); },
   dornen(k) { dornenform(k); griff(k, '#c94be6'); },
   biber(k) { biberform(k); griff(k, '#4a9ac0'); },
+  // Platzhalter für den Algenwerfer.
+  algen(k) { dornenform(k); griff(k, '#3f8f7a'); },
 };
 export const waffenform = (k: Bastler, art: WaffenArt): void => FORM[art](k);
 /** Welche Farbe der Strahl hat, im Haus wie im Minispiel. */
-export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe', harz: HARZGOLD, dornen: DORNGRUEN, biber: BIBERBLAU };
+export const STRAHLFARBE: Readonly<Record<WaffenArt, string>> = { magnet: '#ff8f7a', frost: '#c9f2ff', nagler: '#ffb03a', schweiss: '#9fd8ff', schaum: '#ffffff', netz: '#9dffb8', pfropfen: '#ffe08a', schwerkraft: '#c79bff', harpune: '#ff9ab0', kaugummi: '#ff8fbe', harz: HARZGOLD, dornen: DORNGRUEN, biber: BIBERBLAU, algen: '#6fd0a0' };

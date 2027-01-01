@@ -20,6 +20,7 @@
  */
 import { HANDHOCH, INNEN, MAUER, MOEBEL, RAUMSCHIFF, SCHRANK, imIrrgang, trifft, unterRaumschiff, type MoebelArt } from './arena.js';
 import { imBadversteck } from './badmoebel.js';
+import { inRiffhoehle } from './beckenkoerper.js';
 import { inHoehle, unterGlashaus } from './biosphaere.js';
 import { HINDERNISSE, drinnen } from './grund.js';
 import { gruenBei } from './gruen.js';
@@ -59,6 +60,8 @@ export function gedeckt(hand: Punkt, p: Punkt & { y?: number }): boolean {
   const y = p.y ?? 0;
   if (gruenBei(p)) return true;
   if (inHoehle(p)) return true;
+  // In der Höhle im Aquarium ist es dunkel, aber hinein langt sie: Dicht davor sieht sie ihn.
+  if (inRiffhoehle({ ...p, y })) return Math.hypot(p.x - hand.x, p.z - hand.z) > DECKUNG.nah;
   if (y < 0 || Math.hypot(p.x - hand.x, p.z - hand.z) <= DECKUNG.nah) return false;
   // Durch die Hauswand deckt nichts: Wer draußen an ihr entlangläuft, stünde sonst hinter dem Regal im Zimmer.
   return imIrrgang(p) || unterRaumschiff(p) || unterGlashaus(p) || imBadversteck(p) || (drinnen(p) && !imWildgarten(p) ? DECKMOEBEL : STAEMME).some((k) => k.y >= y + MENSCH.hoehe && bisRand(k, p) <= DECKUNG.dicht && !(k.y <= HANDHOCH && darin(k, hand)) && trifft(hand, p, k));

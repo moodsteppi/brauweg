@@ -84,6 +84,7 @@ export default {
   'schuhkarton.jagd.werkzeug.klobuerste': 'Klobürste',
   'schuhkarton.jagd.werkzeug.nuss': 'Nuss',
   'schuhkarton.jagd.werkzeug.laserzelle': 'Laserzelle',
+  'schuhkarton.jagd.werkzeug.kiesel': 'Kiesel',
   'schuhkarton.jagd.werkzeug.kurbel': 'Kurbel',
   'schuhkarton.jagd.farbe.blau': 'blauen',
   'schuhkarton.jagd.farbe.orange': 'orangen',

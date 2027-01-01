@@ -43,9 +43,10 @@ import { FAHRBREIT, SCHWELLE, imTuerloch, mitTuerloch, zurFahrlinie } from './au
 import { FUNDPLATZ, POSTPLAETZE } from './briefschlitz.js';
 import { aufStadtgrund, imStadt, stadtDavor } from './stadt.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, WaffenArt, WerkzeugArt } from './typen.js';
-import { STEGBRETT, UNTERWASSERKISTEN } from './aquarium.js';
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
-import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH } from './werte.js';
+import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH, TAUCHEN } from './werte.js';
+import { BECKEN as AQUARIUM, FILTERKLAPPE, STEGBRETT, UNTERWASSERKISTEN } from './aquarium.js';
+import { BECKENKOERPER, SPACARIUMGLAS, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
 import { BADECKE, EICHHORNAST, FLUSSBOGEN, KIPPFENSTER, MAEHER, RIESENBAUM, SCHNEISE, SPALIER, STEG, WILDABLAGEN, WILDFLUCHTEN, WILDGARTEN, WILDKAESTEN, imWildgartenMit } from './wildgarten.js';
@@ -554,6 +555,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kaugummi: ortIn({ x: 57.4, z: 51.4 }),
   // Unter dem Ast mit dem Astloch, zwischen Mäher und Hecke, und vor dem Damm neben dem Fluss.
   harz: { x: 10.4, z: 77.2 }, dornen: { x: 28, z: 81 }, biber: { x: 18.8, z: 82.4 },
+  // Mit der Hand im Wasser, unter dem Filter.
+  algen: { x: FILTERKLAPPE.x, z: 60.9 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
@@ -629,8 +632,8 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
   [BETTKASTEN.x, BETTKASTEN.z, 0],
   // Drei im Wildgarten: So steht dort fast jede Runde wenigstens eines, das zu ist.
   ...WILDKAESTEN.map(({ x, y, z }) => [x, z, y]),
-  // Zwei bei den Terrarien: in der Höhle im Aquarium und unter dem Futtertisch.
-  ...UNTERWASSERKISTEN.slice(0, 1).map(({ x, y, z }) => [x, z, y]), [41.9, 61.0, 0],
+  // Bei den Terrarien: im Aquarium in der Höhle und unter dem Futtertisch, und noch zwei unter Wasser, am Wrack und oben auf dem Riff.
+  ...UNTERWASSERKISTEN.slice(0, 1).map(({ x, y, z }) => [x, z, y]), [41.9, 61.0, 0], ...UNTERWASSERKISTEN.slice(1).map(({ x, y, z }) => [x, z, y]),
 ].map(([x, z, y], nr) => ({ nr, x: x!, y: y!, z: z! }));
 
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
@@ -642,7 +645,7 @@ export const FEST: readonly Flaeche[] = [
   SCHRANKSTURZ,
   ...WILDBOEDEN, ...WILDTEILE,
   BADBODEN, ...BADLOECHER.map((l, i): Flaeche => ({ id: `sturz-bad-${i}`, ...von(l.von, l.bis, BADTUER.bei, BAD.z0), y: MAUER.hoehe, dicke: MAUER.hoehe - BADLOCHHOEHE })), ...BADTEILE, AUSLASSROHR,
-  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN,
+  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, ...BECKENKOERPER, AQUARIUMSTEG, SPACARIUMGLAS,
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: k.y + KASTENMASS.h, dicke: KASTENMASS.h })),
 ];
 // ---------------------------------------------------------------- Dinge: verstecken, heben, wegwehen
@@ -712,7 +715,7 @@ export const DINGE: readonly Ding[] = [
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
   // Das meiste ist unter den großen Tisch geraten.
-  ding('karton', 37.7, 57.9), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('schachtel', 59.3, 48.3), ding('hocker', 50.3, 53.9), ding('klorolle', 37.3, 60.96), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
+  ding('karton', 37.7, 57.9), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('schachtel', 50.3, 53.9), ding('hocker', 59.3, 48.3), ding('klorolle', 44.0, 61.2), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.
@@ -738,11 +741,11 @@ export function dingBeine(nr: number, ort: Punkt): Flaeche[] {
 /** Der geparkte Flitzer: niedrig genug, um hinaufzuspringen. */
 export const flitzerFlaeche = ({ x, y, z }: Punkt3): Flaeche => ({ id: 'flitzer', x, z, b: 2 * FLITZER.radius, t: 2 * FLITZER.radius, y: y + FLITZER.hoehe, dicke: FLITZER.hoehe, rund: true });
 /** Das Terrarium von oben. */
-const GLASGRUND: Rechteck = von(GLASHAUS.x0, GLASHAUS.x1, GLASHAUS.z0, GLASHAUS.z1);
-/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Schuhkarton, oben ins Terrarium. So hoch, dass er nirgends darauf liegen bleibt; nur auf dem Bett, unter das er auch nicht passt, darf er landen. */
+const GLASGRUND: Rechteck = von(GLASHAUS.x0, GLASHAUS.x1, GLASHAUS.z0, GLASHAUS.z1), BECKENGRUND: Rechteck = von(AQUARIUM.x0, AQUARIUM.x1, AQUARIUM.z0, AQUARIUM.z1);
+/** Da passt er nicht hinein, und da soll ihn auch niemand hineinwerfen: Mauselöcher, Kleiderschrank, Schuhkarton, Aquarium, oben ins Terrarium. So hoch, dass er nirgends darauf liegen bleibt; nur auf dem Bett, unter das er auch nicht passt, darf er landen. */
 const FLITZERSPERREN: readonly Flaeche[] = [
   ...MAUSELOECHER.map((m) => laengs(m.achse, MAUER[m.achse], MAUER.dicke, [m.von, m.bis])),
-  von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
+  von(SCHRANK.x0, SCHRANK.x1, SCHRANK.z0, SCHRANK.z1), BECKENGRUND, von(KARTON.x0 - P, KARTON.x1 + P, KARTON.z0 - P, KARTON.z1 + P),
 ].map((r, i): Flaeche => ({ id: `flitzersperre-${i}`, y: 99, dicke: 99, ...r })).concat({ id: 'flitzersperre-glas', ...GLASGRUND, y: 99, dicke: 99 - MOMOTISCH.hoehe }, { id: 'flitzersperre-bett', y: BETT.oben, dicke: BETT.oben, ...von(BETT.x0, BETT.x1, BETT.z0, BETT.z1) });
 /** Die Wand mit der Haustür, und dieselbe mit dem Loch unten darin, durch das er fährt, solange die Katzenklappe offen ist. */
 const VORDERWAND = AUSSENWAENDE[0]!, VORDERWAND_OFFEN = mitTuerloch(VORDERWAND);
@@ -830,7 +833,7 @@ const WAFFENRAND = 0.5;
 export function dingPasst(nr: number, ort: Punkt, dinge: readonly DingStand[], leute: readonly Punkt[] = [], aufLoch = false): boolean {
   const m = DINGMASS[DINGE[nr]!.art], f = dingFlaeche(nr, ort), luft = m.beine ? GASSE : 0.05;
   if (!(drinnen(DINGE[nr]!) ? imZimmer : beete)(f, luft)) return false;
-  if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft)) return false;
+  if (zuNah(f, von(KARTON.x0, KARTON.x1, KARTON.z0, KARTON.z1), luft) || zuNah(f, BECKENGRUND, luft)) return false;
   if (FEST.some((k) => !BOEDEN.has(k) && unterkante(k) < m.h && zuNah(f, k, luft)) || zuNah(f, AUTOSTRECKE, 0)) return false;
   if (dinge.some((d) => d.nr !== nr && (d.lage === 'steht' || d.lage === 'fliegt' || d.lage === 'fehlt') && zuNah(f, dingFlaeche(d.nr, d), m.beine && DINGMASS[DINGE[d.nr]!.art].beine ? GASSE : 0.1))) return false;
   if (WAFFENLAGEN.some((e) => zuNah(f, e, WAFFENRAND))) return false;
@@ -936,6 +939,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   // Aus dem Wildgarten gleich ganz hinaus: durch die Wipfel nach Westen, mit dem Mäher durch die Hecke und im Boot durch den Damm.
   durchgang('eichhorn', WILDFLUCHTEN.eichhorn.davor, { x: WILDGARTEN.x0 - 4, y: 9, z: 72 }), durchgang('maeher', WILDFLUCHTEN.maeher.davor, { x: SCHNEISE.x, y: MAEHER.h, z: WILDGARTEN.z1 + 9 }),
   durchgang('papierboot', WILDFLUCHTEN.papierboot.davor, { x: FLUSSBOGEN.x, y: 0.4, z: WILDGARTEN.z1 + 9 }),
+  // Hoch oben im großen Aquarium durch den Filter, auch gleich ganz hinaus. Die Füße sind tiefer als die Klappe: Man schwimmt mit der Brust voran hinein.
+  durchgang('filter', { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z - 0.4 }, { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z + 3 }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
@@ -948,11 +953,11 @@ export const ROHRGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.art 
 /** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
   klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel', grabung: 'schaufel', toilette: 'klobuerste',
-  eichhorn: WILDFLUCHTEN.eichhorn.werkzeug, maeher: WILDFLUCHTEN.maeher.werkzeug, papierboot: WILDFLUCHTEN.papierboot.werkzeug,
+  eichhorn: WILDFLUCHTEN.eichhorn.werkzeug, maeher: WILDFLUCHTEN.maeher.werkzeug, papierboot: WILDFLUCHTEN.papierboot.werkzeug, filter: 'kiesel',
 };
 /** Womit das Alien ihn wieder zumacht. Für einen Ausgang, der hier fehlt, gibt es nichts: Der bleibt offen. */
 export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
-  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune', flieger: 'kaugummi', eichhorn: 'harz', maeher: 'dornen', papierboot: 'biber',
+  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune', flieger: 'kaugummi', eichhorn: 'harz', maeher: 'dornen', papierboot: 'biber', filter: 'algen',
 };
 /**
  * Hier liegt sie, wenn ihr Ausgang aufgeht: am anderen Ende des Hauses, so weit weg, wie es darin geht, und nie zwei an derselben Stelle. Das Alien soll einmal quer
@@ -963,7 +968,7 @@ export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   schaum: { x: 78.1, z: 46.9 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 3.5, z: 28.5 }, schwerkraft: { x: 59.6, z: 56.8 },
   harpune: { x: 57.2, z: 7.4 }, kaugummi: { x: 3.5, z: 34.0 },
   // Die drei für den Wildgarten liegen oben im Flur.
-  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 },
+  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 36.6, z: 44.2 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage, Bad und bei den Terrarien an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
@@ -981,7 +986,7 @@ export const ABLAGEN: readonly Punkt3[] = [
   [7.05, 51.3, 4], [31.4, 58.2],
   ...WILDABLAGEN.map(({ x, y, z }) => [x, z, y]),
   // Terrarien: auf dem Futtertisch und in der Ecke daneben
-  [43.9, 60.8, FUTTERTISCH.hoehe], [36.7, 63.3],
+  [43.9, 59.85, FUTTERTISCH.hoehe], [36.7, 63.3],
 ].map(([x, z, y]) => ({ x: x!, y: y ?? 0, z: z! }));
 const WAFFENLAGEN: readonly Rechteck[] = Object.values(WAFFENPLAETZE).map((p) => ({ ...p, b: 0, t: 0 }));
 /** Hier stellt das Alien nichts hin: vor jedem Durchgang, wo ein Werkzeug liegen kann, vor den Mauselöchern, vor beiden Enden und der Luke vom Spinnentunnel und dort, wo es auf die Tische der Terrarien hinaufgeht. Wo eine Waffe liegen kann, hält dingPasst selbst frei. */
@@ -1002,7 +1007,7 @@ export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinau
 /** Die Katzenklappe in der Haustür: Durch sie passt auch der Flitzer (autostrecke.ts). */
 export const HAUSTUERKLAPPE: number = AUSGAENGE.find((d) => d.art === 'klappe')!.nr;
 /** Die drei aus dem Wildgarten: Wer am anderen Ende ankommt, ist frei, ein Gartentor braucht er nicht. */
-export const WILDWEGE: readonly Durchgang[] = AUSGAENGE.filter((d) => d.art in WILDFLUCHTEN);
+export const WILDWEGE: readonly Durchgang[] = AUSGAENGE.filter((d) => d.art in WILDFLUCHTEN || d.art === 'filter');
 export const istWildweg = (nr: number): boolean => WILDWEGE.some((d) => d.nr === nr);
 /** Vom Bad in den Wildgarten. */
 export const FENSTERSPALT: Durchgang = DURCHGAENGE.find((d) => d.art === 'kippfenster')!;
@@ -1139,6 +1144,8 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'maeher': return [start, { x: MAEHER.x, y: MAEHER.h, z: MAEHER.z, bei: 0.3, tut: 'springt', art: 'satz' }, { x: SCHNEISE.x, y: MAEHER.h, z: SCHNEISE.z - 1, bei: 0.68, tut: 'faehrt' }, { ...aus, bei: 1, tut: 'faehrt' }];
     // Ins Boot gesprungen, und die Welle reißt es mit.
     case 'papierboot': return [start, { x: STEG.x - 1.9, y: 0.5, z: STEG.z, bei: 0.32, tut: 'springt', art: 'satz' }, { x: FLUSSBOGEN.x, y: 0.6, z: FLUSSBOGEN.z - 2.5, bei: 0.6, tut: 'rutscht' }, { ...aus, bei: 1, tut: 'rutscht' }];
+    // Am stehenden Rad vorbei, und dann saugt ihn das Rohr durch die Wand.
+    case 'filter': return [...hin(0.2), { ...mitte(0.3), y: ein.y, bei: 0.55, tut: 'taucht' }, { ...aus, bei: 1, tut: 'taucht' }];
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }

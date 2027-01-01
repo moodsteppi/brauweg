@@ -31,6 +31,7 @@ export const fein = (ms: number, kraft: number, pause = 0): Puls => ({ ms, kraft
 const g = (rang: Rang, ...pulse: Puls[]): Gefuehl => ({ rang, pulse });
 
 const FREMD: Stumm = { stumm: 'Das ist einem anderen passiert.' };
+const UNTER_WASSER: Stumm = { stumm: 'Noch kein Gefühl: Die baut die Sitzung für die Figur unter Wasser.' };
 const WEIT: Stumm = { stumm: 'Zu weit weg, um es zu spüren.' };
 const KNOPF: Stumm = { stumm: 'Das hat schon der eigene Knopf gemeldet, sofort und nicht erst nach dem Server.' };
 /** Ab hier ist es zu schwach, um noch eines zu sein. */
@@ -102,6 +103,8 @@ export const ZUORDNUNG: Tafel = {
   // Das Blatt: Es gibt weich nach, wirft einen mit jedem Treffer kräftiger, und daneben klatscht es.
   blatt: (e, u) => (e.mensch !== u.ich ? FREMD : e.was === 'landet' ? g(1, dumpf(30, 0.35)) : e.was === 'schnellt' ? g(2, fein(20, 0.4, 30), dumpf(45, Math.min(0.9, 0.5 + 0.08 * e.folge))) : e.was === 'hopst' ? g(1, fein(20, 0.35)) : g(2, dumpf(60, 0.6, 30), fein(25, 0.4))),
   // Am Faden kribbelt es durch den ganzen Körper.
+  // Platzhalter, bis die Gefühle unter Wasser gebaut sind.
+  wasserhaut: () => UNTER_WASSER, fisch: () => UNTER_WASSER, stromschlag: () => UNTER_WASSER, druckwelle: () => UNTER_WASSER,
   netz: (e, u) => (e.mensch !== u.ich ? FREMD : e.was === 'huscht' ? g(2, fein(18, 0.4, 30), dumpf(40, Math.min(0.85, 0.45 + 0.08 * e.folge))) : g(3, fein(30, 0.9, 18), fein(30, 0.9, 18), fein(30, 0.8, 18), dumpf(e.was === 'zurueck' ? 90 : 50, 0.8))),
   schlupf: (e, u) => (e.mensch === u.ich ? g(1, fein(18, 0.3)) : FREMD),
   durchgang: (e, u) => (e.mensch === u.ich ? g(1, fein(25, 0.4)) : FREMD),
