@@ -3,6 +3,7 @@ import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, WebSocket } from 'ws';
 import { absage, BroRaum, lesen, MAX_NACHRICHT, raumkennung, type ServerNachricht } from '@brauweg/broremote-kern';
+import { abweisen } from './abweisen.js';
 import { herkunftErlaubt } from './ws-herkunft.js';
 
 /** Kein Spielzustand im Relay. Nur Raumrechte, Sitzvergabe und adressierte Nachrichten. */
@@ -20,11 +21,11 @@ export class BroRemoteGateway {
       if (anfrage.url?.split('?')[0] !== '/ws/broremote') return;
       const herkunft = anfrage.headers.origin;
       if (!herkunftErlaubt(herkunft, anfrage, erlaubteHerkunft)) {
-        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
+        abweisen(socket, '403 Forbidden', 'Connection: close'); return;
       }
       const ip = anfrage.socket.remoteAddress ?? 'unbekannt';
       if (this.leitungen.size >= 1000 || (this.jeAdresse.get(ip) ?? 0) >= 80) {
-        socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n'); return;
+        abweisen(socket, '429 Too Many Requests', 'Connection: close'); return;
       }
       this.wss.handleUpgrade(anfrage, socket, kopf, ws => this.annehmen(ws, ip));
     };
