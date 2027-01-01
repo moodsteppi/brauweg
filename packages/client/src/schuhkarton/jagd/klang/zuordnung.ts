@@ -11,11 +11,16 @@ import { DINGE, DURCHGAENGE, STREICHE } from '@brauweg/schuhkarton-kern/jagd/are
 import type { Blattwas, DingArt, DurchgangArt, EreignisInhalt, Pannenart, Rolle, SpielArt, StreichSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import type { Stimmung } from '../../klang/stimme';
+import { BILDNAMEN } from './bildklaenge';
 import type { Klangname } from './rezepte';
+import { SCHRITTNAMEN } from './schritte';
 
 export type { Rolle, SpielArt };
 /** Als Stärke eines Schritts: Da setzt kein Fuß auf, da geht es durch eine Wand. Ein Schritt selbst hat höchstens 1. */
 export const GEISTERT = 2;
+/** Für das Alien sind Menschen klein wie Mäuse: Was ihr Körper macht, hört es so viel höher und kürzer. Sie selbst hören sich in Lebensgröße. */
+export const KLEIN = 1.35;
+export const VON_MENSCHEN: ReadonlySet<Klangname> = new Set<Klangname>([...SCHRITTNAMEN, ...BILDNAMEN.filter((n) => !n.startsWith('tuer_')), 'sprung', 'landung', 'zappeln', 'schwimmzug']);
 export type JagdEreignis = EreignisInhalt;
 export type Ereignisart = EreignisInhalt['art'];
 

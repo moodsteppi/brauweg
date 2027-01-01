@@ -11,7 +11,7 @@ import type { Klangmelder } from '../klang';
 /** So weit (m) vom Rand des Harzes ist nichts mehr zu hören, und so hoch darüber auch nicht. */
 const REICHT = 3.4, HOCH = 3.2;
 /** Alle so viele Sekunden, in Ruhe und bei vollem Alarm. */
-const KRABBELN = [0.3, 0.11] as const, SURREN = [1.9, 0.8] as const, GLOCKE = 0.42;
+const KRABBELN = [0.3, 0.11] as const, SURREN = [3.6, 1.7] as const, GLOCKE = 0.42;
 /** Ab hier ist es ein Alarm, und erst darunter gilt er als vorbei: Sonst bimmelte es bei jeder Schwankung neu. */
 const LOS = 0.12, VORBEI = 0.03;
 

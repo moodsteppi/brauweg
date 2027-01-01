@@ -1382,33 +1382,41 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 
 ## Klang
 
-**Was es in echt gibt, klingt aus echten Aufnahmen; was nur das Spiel kennt, bleibt gerechnet.** Alle Aufnahmen liegen in EINER Datei, der Tonspur
-(`public/klang/fangjagd/aufnahmen.mp3`, rund 694 kB, 48 kbit/s mono: kleiner als sonst üblich, weil es kurze Geräusche sind). Woraus jedes Stück gemischt ist, steht in
+**Was es in echt gibt, klingt aus echten Aufnahmen; was nur das Spiel kennt, ist aus Aufnahmen, Orchester und selbst gebauten Klängen übereinandergelegt.** Alles liegt in EINER Datei, der Tonspur
+(`public/klang/fangjagd/aufnahmen.mp3`, rund 1,2 MB, 48 kbit/s mono: kleiner als sonst üblich, weil es kurze Geräusche sind). Woraus jedes Stück gemischt ist, steht in
 [schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); laut den Sammlungen ist alles CC0, was davon noch einzeln nachzusehen ist, steht dort.
 
 - **Nie Stille, nie ein Fehler.** Die Spur lädt mit der Szene, das Spiel wartet nicht darauf. Solange sie fehlt (offline, langsames Netz, kaputte Datei), spielt dasselbe Ereignis seine
   gerechnete Fassung aus `rezepte.ts`. Beide sind gleich laut ausgesteuert. Deshalb braucht **jeder** Klang ein gerechnetes Rezept, auch wenn er in `echt.ts` steht.
 - **Nie zweimal dasselbe hintereinander.** Was oft klingt, hat mehrere Fassungen; `greifer()` nimmt nie die vorige und dreht Tempo und Höhe ein wenig.
+- **Abgenommen wird nach Gehör.** Der Auftraggeber hat am 01.01.2027 alle Klänge einzeln durchgehört und 61 abgelehnt. 60 davon sind neu gemischt (je zwei bis zehn Schichten), `waffe_summt` ist nur länger. Was er nicht
+  beanstandet hat, bleibt, wie es ist.
+- **Selbst gebaut** sind die Schichten, die es nirgends frei gibt: tiefe Schläge, Sirene, Hupe, das Schnurren und die Töne des Aliens (`SELBST` in `scripts/fangjagd_klang_werkstatt.py`). Das Skript ruft sie mit `Q + name` wie jede Aufnahme.
+- **Bass kostet am Handy.** Wo er den Klang trägt (`BASS` im Skript, `TIEF` in `echt.test.ts`), liegen Obertöne darüber, damit ein kleiner Lautsprecher ihn wenigstens andeutet, und es darf mehr verloren gehen als sonst.
+- **Für das Alien sind Menschen klein.** Schritte, Griffe, Sprung, Aufkommen, Zappeln und Schwimmen hört es um `KLEIN` (1,35) höher und kürzer (`VON_MENSCHEN` in `zuordnung.ts`); Menschen hören sich in Lebensgröße, Dinge klingen für alle gleich.
 - **Die Warnung gehört der Hand.** Langes Ansteigen hat nur `griff_anlauf`. `laser_laedt` darf es auch, ist aber leiser und klar elektrisch.
 
 | Klänge | Woher |
 | --- | --- |
 | Schritte auf Holz, Teppich, Fliesen, Schnee, Wasser, Gras, Erde (hallt), Blech (dröhnt), Pappe, Polster (`schritt_*`) | Aufnahme |
-| `sprung`, `landung`, `aufprall`, `klettern`, `klettern_holz`, `klettern_stoff`, `versteck_*`, `zappeln`, `bekleckst` | Aufnahme |
-| Wege: `dielen`, `klappe`, `gitter`, `broeckeln`, `seil`, `rohr_rutscht`, `rolle_rutscht`, `pappe_schlupf`, `tuer_auf`, `tuer_zu`, `zugenagelt` | Aufnahme |
-| Schloss: `nesteln`, `knack_gut`, `knack_fehler` | Aufnahme |
+| `sprung`, `landung`, `aufprall`, `klettern`, `klettern_holz`, `klettern_stoff`, `versteck_*`, `bekleckst` | Aufnahme; beim Sprung und beim Aufprall liegt Selbstgebautes darunter |
+| `zappeln` | Aufnahmen und eine selbst gebaute Stimme („meh, mäh“), vier Fassungen |
+| Wege: `dielen`, `klappe`, `gitter`, `broeckeln`, `seil`, `seil_kracht`, `brett_knarrt`, `rohr_rutscht`, `rolle_rutscht`, `pappe_schlupf`, `tuer_auf`, `tuer_zu`, `zugenagelt`, der Enterhaken (`haken_*`) | Aufnahme; das Knarren selbst gebaut |
+| Schloss: `nesteln`, `knack_gut`, `knack_fehler`, `riegel`, `knopf_klackt` | Aufnahme, zum Treffer ein Ping, zum Patzer ein Knurren |
 | Krachmacher (`krachklaenge.ts`): `ente_quietscht`, `diele_knarrt`, `diele_klappt`, `gloeckchen`, `folie_knallt`, `kruemel_knirschen`, `dose_scheppert`, `dosen_rollen`, `murmel_klickt`, `murmeln_rollen`; dazu `scheppern` | Aufnahme, jede nur ein Aufschlag |
 | `klirren`: Geschirr und Bilderrahmen, wo der Boden bebt | Aufnahme |
 | Hand und Faust: `einschlag`, `fehlgriff`, `ranken_halten`, `geworfen`, `weggeweht`, `moebel_*`, `karton_*`, `klebeband`, `holz_bricht`, `pappe_reisst`, `tasse_zerspringt`, `stoff_platzt`, `blech_beult` | Aufnahme |
-| Das Alien: `alien_schritt`, `alien_schritt_selbst`, `alien_da` | Aufnahme |
+| Das Alien: `alien_schritt`, `alien_schritt_selbst`, `alien_da`, `alien_geht`, `alien_kommt`, `alien_geist`, `schlag_anlauf`, `horchen`, `echo`, `echo_unten`, `laerm` | Aufnahmen mit selbst gebautem Bass, Luftzug und Tönen |
 | Pannen `panne_*` außer `panne_socken`, und `kessel_pfeift` | Aufnahme |
 | Filme (`filmklaenge.ts`): Laser, Rohr, Domino, Teller, Aufziehauto, Strom, Einmachglas (`glas_rein`, `deckel_schraubt`, `glas_klopft`) | Aufnahme |
-| Motor und Dach: `motor_hustet`, `motor_an`, `knopf_klackt` | Mischung aus Aufnahmen und gerechnetem Brummen |
-| `motor_laeuft`, `dach_faehrt` | gerechnet: Sie laufen so lange wie das Bild |
-| `horchen` (Handfläche und Beben echt, der fallende Ton der Welle gerechnet), `riegel`, `ausgang_offen`, `gegriffen`, `entwischt` (dazu je ein paar Töne), `panne_socken` (Pieper des Trockners) | Mischung |
-| `griff_anlauf`, `schlag_anlauf`, `echo`, `echo_unten`, `laerm`, `schluessel`, `schluessel_alle`, `ausgang_entdeckt`, `werkzeug_blinkt`, `werkzeug_geholt`, `behoben`, `ausbruch`, `entkommen`, `endspurt`, `sieg_*`, `niederlage_*`, `unentschieden`, `spiel_*`, `alien_geht`, `alien_kommt`, `alien_geist`, Musik | gerechnet: Das sind Zeichen des Spiels |
+| Motoren: `motor_hustet`, `motor_an`, `motor_laeuft`, `flitzer_faehrt`, `maeher_tuckert`, `schiff_startet`; dazu `tor_reisst`, `waffe_schuss`, `spuelung`, `deckel_knarrt`, `fernseher_an` | Aufnahmen und Selbstgebautes |
+| Zeichen des Spiels mit Orchester (Bläser, Streicher, Harfe, Glocken, Becken): `schluessel`, `schluessel_alle`, `behoben`, `entkommen`, `sieg_mensch`, `sieg_alien`, `unentschieden`, `endspurt`, `verlaengerung` | gespielt mit einzeln aufgenommenen Tönen |
+| `ausbruch` (Sirene), `ausgang_zu` (Hupe), `kreatur_los` (sie schnurrt), `kreatur_gefangen`, `kreatur_fluegel` | selbst gebaut und mit Aufnahmen unterlegt |
+| `dach_faehrt` | gerechnet: Es läuft so lange wie das Bild |
+| `ausgang_offen`, `gegriffen`, `entwischt` (dazu je ein paar Töne), `panne_socken` (Pieper des Trockners) | Mischung |
+| `griff_anlauf`, `waffe_da`, `waffe_summt`, `ausgang_entdeckt`, `werkzeug_blinkt`, `werkzeug_geholt`, `niederlage_*`, `spiel_*`, Musik | gerechnet: Das sind Zeichen des Spiels |
 | `klavier_taste` | gerechnet: In den verwendeten Sammlungen ist kein Klavier |
-| Kreatur und Terrarium (`kreaturklaenge.ts`): `kreatur_*`, `glas_quietscht`, `gloeckchen_rasselt` | gerechnet: So ein Tier gibt es nicht |
+| Kreatur und Terrarium (`kreaturklaenge.ts`): die übrigen `kreatur_*`, `glas_quietscht`, `gloeckchen_rasselt` | gerechnet: So ein Tier gibt es nicht |
 
 **Auf das Bild gesetzt.** Drei Wege, und jeder Klang hat genau einen:
 
@@ -1429,7 +1437,7 @@ ins Schloss. Wer eine dieser Bewegungen ändert, ändert die Zeit in `PARTITUR` 
 geplatzt, platscht es 4 m um den Hahn. Schleichen ist 10 dB leiser als Rennen, tiefe Landungen sind lauter.
 
 **Eine Aufnahme ändern oder ergänzen:** Rezept in `PARTITUR` in `scripts/fangjagd-klang-bauen.py`, bauen (Aufruf im Kopf der Datei; es bricht ab, wenn ein Stück später als 15 ms einsetzt oder am Handy zu viel verliert), den Namen
-in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen.
+in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen. Das Skript braucht einen Ordner mit allen vier Quellen aus der Tafel in `klang-herkunft.md`.
 
 ### Das Tanzlied
 
@@ -1456,7 +1464,7 @@ für die Tonspur am 31.12.2026 bestätigt; anders als die übrigen Aufnahmen ist
 | Siegquote, Bots gegen Bots, je Besetzung, mittlere Stärke | `node packages/schuhkarton-kern/dist/test/jagd-ausgleich-simulation.js 20 --ab 9101`, dasselbe mit `--ab 9001` | Menschen / unentschieden / Alien, je 40 Runden aus beiden Läufen (31.12.2026, mit Garage, Bad, Waffen, Terrarium und Startloch): allein 23 / 0 / 78 %, zu zweit 30 / 45 / 25 %, zu dritt 63 / 0 / 38 %, zu viert 65 / 15 / 20 %, gegen zwei Aliens zu viert 58 / 18 / 25 %, zu fünft 53 / 0 / 48 %, zu sechst 55 / 18 / 28 % (je etwa ± 15). Über alle Besetzungen zusammen 49 / 14 / 37 % (± 6). Zu einer ungeraden Zahl gibt es kein Unentschieden. Eingestellt wird das mit `JAGD.atem` in `jagd/bots/werte.ts`. Eine Runde dauert im Schnitt 190 bis 299 s, bis in die Verlängerung kommen Bots also selten; am Anfang sind sie nach rund 2 s aus dem Schuhkarton |
 | Zeichenaufrufe, Dreiecke, Bilder je Sekunde | `probe.szene.messung` in der Konsole von `runde.html` | 19 bis 39 Aufrufe; 42.000 bis 106.000 Dreiecke bei `niedrig`, bis 163.000 bei `hoch` (am teuersten: als Mensch quer durchs Wohnzimmer). Vor der Garage gemessen. Das ganze Haus hat mit ihr, dem Terrarium und dem Labyrinth unter dem Bett 246.000 bis 383.000 Dreiecke (Grenzen in `modelle/haus.test.ts`), gezeichnet wird davon nur, was im Bild ist |
 | Lautheit der Klänge | `aussteuern()` aus `jagd/klang/probe.ts`, Aufruf steht im Kopf der Datei | Tafeln in `jagd/klang/aussteuerung.ts`: `KLANG_DB` gerechnet, `ECHT_DB` mit Aufnahmen; alle binnen 0,6 dB am Ziel. Das Tanzlied misst `messeTanzlied()`: −17,0 LUFS, Spitze −4,4 dB, am Handy −20,9 |
-| Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 9 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 11 |
+| Wie weit die Hand alles andere übertönt | `messeAnlauf(20, await tonspur())` ebenda; ohne Tonspur die gerechneten Klänge | 8,5 bis 11 dB (gerechnet 11 bis 14), im besten Terzband der ersten 100 ms nie unter 14 (01.01.2027, mit den neuen Klängen) |
 
 Die ersten drei brauchen vorher `npm run build`. Zeiten hängen am Rechner; verglichen wird nur auf demselben.
 

@@ -79,6 +79,8 @@ export interface Klang {
 
 /** So lange (s) wartet der Schlüsselbund auf das Schloss davor. */
 const HOLT = 0.45;
+/** So lange läuft eine Waffe warm (s). */
+const SUMMT = 2.3;
 
 /** So hoch pfeift der Kessel (Hz), beim ersten Mal und danach gleich, sonst klänge es nach zweien. */
 const PFIFF = 2050;
@@ -253,11 +255,11 @@ export const KLAENGE: Record<Klangname, Klang> = {
     // Sie läuft warm: ein Brummen mit Schwebung, in dem es immer schneller tickt. Es steigt kaum, denn ansteigen darf nur die Hand.
     baue: (r) => {
       const h = streue(r, 165, 0.03), ticks: [number, number][] = [];
-      for (let t = 0.1, je = 0.17; t < 1.05; t += je, je = Math.max(0.045, je * 0.86)) ticks.push([t, 0.7 + 0.3 * r()]);
+      for (let t = 0.1, je = 0.2; t < SUMMT - 0.06; t += je, je = Math.max(0.045, je * 0.925)) ticks.push([t, 0.7 + 0.3 * r()]);
       return [
         klack(520, 0, 0.7, 0.08),
-        { quelle: 'sawtooth', ab: 0.04, dauer: 1.1, laut: 0.8, hoehe: beben([[0, h], [1.1, h * 1.25]], 17, 0.025), huelle: [[0, 0], [0.1, 0.7], [0.95, 1], [1.1, 0]], filter: { art: 'bandpass', q: 0.9, bahn: [[0, 650], [1.1, 1500]] } },
-        { quelle: 'triangle', ab: 0, dauer: 1.1, laut: 0.8, hoehe: [[0, 1240], [1.1, 1500]], huelle: schlaege(ticks, 0.03, 1.1) },
+        { quelle: 'sawtooth', ab: 0.04, dauer: SUMMT, laut: 0.8, hoehe: beben([[0, h], [SUMMT, h * 1.25]], 17, 0.025), huelle: [[0, 0], [0.1, 0.7], [SUMMT - 0.25, 1], [SUMMT, 0]], filter: { art: 'bandpass', q: 0.9, bahn: [[0, 650], [SUMMT, 1500]] } },
+        { quelle: 'triangle', ab: 0, dauer: SUMMT, laut: 0.8, hoehe: [[0, 1240], [SUMMT, 1500]], huelle: schlaege(ticks, 0.03, SUMMT) },
       ];
     },
   },
@@ -512,7 +514,8 @@ export const KLAENGE: Record<Klangname, Klang> = {
     ],
   },
   zappeln: {
-    stufe: 'leise', wichtig: 2, pause: 0.12,
+    // Lang genug, dass eine Stimme ausreden kann.
+    stufe: 'leise', wichtig: 2, pause: 0.3,
     baue: (r) => [0, 0.08, 0.15].map((ab) => { const h = streue(r, 680, 0.2); return perk('triangle', h, h * (r() < 0.5 ? 1.4 : 0.7), 0.07, 1, ab); }),
   },
 
