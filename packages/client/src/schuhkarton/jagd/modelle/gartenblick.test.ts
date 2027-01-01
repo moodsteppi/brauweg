@@ -5,13 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { Bastler } from '../../modelle/stil-haus';
 import { filmschneise } from './flucht/schneise';
 import { Blickfeld } from './raumblick';
 import { Umgebung } from './umgebung';
 
-const HAUS = [{ x0: INNEN.x0, x1: INNEN.x1, z0: INNEN.z0, z1: INNEN.z1 }, ...[GARAGE, BAD].map((r) => ({ x0: r.x0, x1: r.x1, z0: INNEN.z1, z1: r.z1 }))].map((h) => ({ x0: h.x0 - 0.6, x1: h.x1 + 0.6, z0: h.z0 - 0.6, z1: h.z1 + 0.6 }));
+const HAUS = [INNEN, GARAGE, ...[BAD, TERRARIENRAUM].map((r) => ({ x0: r.x0, x1: r.x1, z0: INNEN.z1, z1: r.z1 }))].map((h) => ({ x0: h.x0 - 0.6, x1: h.x1 + 0.6, z0: h.z0 - 0.6, z1: h.z1 + 0.6 }));
 const imHaus = (x: number, z: number): boolean => HAUS.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1);
 /** Läuft die gerade Strecke am ganzen Haus vorbei? */
 const vorbei = (x: number, z: number, u: number, v: number): boolean => Array.from({ length: 400 }, (_, i) => i / 399).every((a) => !imHaus(x + (u - x) * a, z + (v - z) * a));
