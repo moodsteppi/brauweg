@@ -19,9 +19,9 @@ interface Teile { raeder: Teil[]; blasen: Teil[]; gilt: Teil[]; kleine: Teil[]; 
 
 /** Eine Spore: ein Filzball mit zwei Augen, der sich auf die Reise freut. */
 function spore(m: Modell, r: number): void {
-  for (let i = 0; i < 9; i++) { const w = (i / 9) * 2 * Math.PI; m.schlauch(`M${Math.cos(w) * r * 0.7} ${Math.sin(w) * r * 0.7}Q${Math.cos(w + 0.2) * r * 1.2} ${Math.sin(w + 0.2) * r * 1.2} ${Math.cos(w + 0.5) * r * 1.5} ${Math.sin(w + 0.5) * r * 1.5}`, (t) => r * (0.17 - 0.12 * t), { farbe: GRUEN[i % 3]!, linie: 0.9 }, { ecken: 5 }); }
-  m.kugel(0, 0, 0, r, { farbe: GRUEN[0], muster: 'stift', linie: 1.5 }, { ecken: 12 });
-  for (const s of [-1, 1]) { m.kugel(s * r * 0.36, -r * 0.16, r * 0.84, r * 0.27, { farbe: '#ffffff', linie: 1 }, { ecken: 9 }); m.kugel(s * r * 0.33, -r * 0.12, r * 1.06, r * 0.12, { farbe: FARBE.tinte, linie: 0 }, { ecken: 7 }); }
+  for (let i = 0; i < 7; i++) { const w = (i / 7) * 2 * Math.PI; m.schlauch(`M${Math.cos(w) * r * 0.7} ${Math.sin(w) * r * 0.7}Q${Math.cos(w + 0.2) * r * 1.2} ${Math.sin(w + 0.2) * r * 1.2} ${Math.cos(w + 0.5) * r * 1.5} ${Math.sin(w + 0.5) * r * 1.5}`, (t) => r * (0.17 - 0.12 * t), { farbe: GRUEN[i % 3]!, linie: 0.9 }, { ecken: 4 }); }
+  m.kugel(0, 0, 0, r, { farbe: GRUEN[0], muster: 'stift', linie: 1.5 }, { ecken: 10 });
+  for (const s of [-1, 1]) { m.kugel(s * r * 0.36, -r * 0.16, r * 0.84, r * 0.27, { farbe: '#ffffff', linie: 1 }, { ecken: 8 }); m.kugel(s * r * 0.33, -r * 0.12, r * 1.06, r * 0.12, { farbe: FARBE.tinte, linie: 0 }, { ecken: 6 }); }
   m.strich(`M${-r * 0.3} ${r * 0.34}Q0 ${r * 0.62} ${r * 0.3} ${r * 0.34}`, FARBE.tinte, 2.6, r * 0.98);
 }
 
@@ -45,7 +45,7 @@ export const algenbau: Waffenbau<AlgenAufgabe, Teile> = {
     });
     m.stueck(() => {
       // Kies, und unter jeder Säule ein Sprudelstein.
-      for (let i = 0; i < 17; i++) m.kugel(x + 8 + (i / 16) * (b - 16), y + h + 9 + (i % 3) * 5, 14 + (i % 2) * 8, 11 + z() * 7, { farbe: ['#d9c7a4', '#c4ad8a', '#e6d9bd', '#a99a86'][i % 4]!, muster: 'stift', linie: 1.3 }, { ecken: 8 });
+      for (let i = 0; i < 17; i++) m.kugel(x + 8 + (i / 16) * (b - 16), y + h + 9 + (i % 3) * 5, 14 + (i % 2) * 8, 11 + z() * 7, { farbe: ['#d9c7a4', '#c4ad8a', '#e6d9bd', '#a99a86'][i % 4]!, muster: 'stift', linie: 1.3 }, { ecken: 7 });
       for (const nr of SCHLITZE) m.rund(schlitz(nr), y + h + 6, 24, [[0, 0], [20, 0], [19, 10], [12, 18], [0, 19]], { farbe: '#7f9db0', muster: 'stift' }, { ecken: 11 });
     });
     return {
@@ -54,10 +54,10 @@ export const algenbau: Waffenbau<AlgenAufgabe, Teile> = {
       gilt: m.teile('gilt', SCHLITZE, () => { m.strich(oval(0, 0, r * 1.2), FARBE.tinte, 7.5, 0); m.strich(oval(0, 0, r * 1.2), { farbe: '#fff6cf', licht: [0.4, 0.4] }, 4, 1); }),
       kleine: m.teile('kleine', KLEINE, (i) => { const g = 3.5 + (i % 4) * 1.5; m.blatt(oval(0, 0, g), { farbe: '#d6f2f5', licht: [0.25, 0.3], linie: 1.1 }, 0); }),
       // Nach oben gebaut und am Fuß gedreht: So liegen sie im Strom.
-      halme: m.teile('halm', HALME, (i) => { const l = h * (0.34 + 0.09 * (i % 3)); m.schlauch(`M0 0Q${7 - (i % 2) * 14} ${-l * 0.4} 0 ${-l * 0.68}T0 ${-l}`, (t) => 6.4 * (1 - t * 0.72), { farbe: GRUEN[(i + 1) % 3]!, muster: 'stift', linie: 1.2 }, { ecken: 6 }); for (const t of [0.3, 0.5, 0.7]) m.bei(0, -l * t, { dreh: i % 2 ? 62 : -62, z: 3 }, () => m.blatt('M-4 0Q-7 -13 0 -24Q7 -13 4 0Z', GRUEN[i % 3]!, 0, 1.1)); }),
+      halme: m.teile('halm', HALME, (i) => { const l = h * (0.34 + 0.09 * (i % 3)); m.schlauch(`M0 0Q${7 - (i % 2) * 14} ${-l * 0.4} 0 ${-l * 0.68}T0 ${-l}`, (t) => 6.4 * (1 - t * 0.72), { farbe: GRUEN[(i + 1) % 3]!, muster: 'stift', linie: 1.2 }, { ecken: 5 }); for (const t of [0.3, 0.5, 0.7]) m.bei(0, -l * t, { dreh: i % 2 ? 62 : -62, z: 3 }, () => m.blatt('M-4 0Q-7 -13 0 -24Q7 -13 4 0Z', GRUEN[i % 3]!, 0, 1.1)); }),
       staub: m.teile('staub', STAUB, () => m.strich('M-9 0H9', { farbe: '#cfeef2', licht: [0.3, 0.3] }, 2.4, 0)),
       bueschel: m.teile('bueschel', SCHLITZE, (nr) => {
-        for (let i = 0; i < 15; i++) { const w = -2.5 + (i / 14) * 5, l = r * (1.05 + 0.5 * ((i * 7 + nr) % 5) / 4), ex = Math.sin(w) * l, ey = -Math.cos(w) * l * 0.8 + r * 0.7; m.schlauch(`M${ex * 0.12} ${r * 0.12}Q${ex * 0.9} ${ey * 0.2} ${ex} ${ey}`, (t) => r * (0.2 - 0.14 * t), { farbe: GRUEN[(i + nr) % 3]!, muster: 'stift', linie: 1.1 }, { z: 6 + (i % 3) * 4, ecken: 6 }); }
+        for (let i = 0; i < 10; i++) { const w = -2.5 + (i / 9) * 5, l = r * (1.05 + 0.5 * ((i * 7 + nr) % 5) / 4), ex = Math.sin(w) * l, ey = -Math.cos(w) * l * 0.8 + r * 0.7; m.schlauch(`M${ex * 0.12} ${r * 0.12}Q${ex * 0.9} ${ey * 0.2} ${ex} ${ey}`, (t) => r * (0.2 - 0.14 * t), { farbe: GRUEN[(i + nr) % 3]!, muster: 'stift', linie: 1.1 }, { z: 6 + (i % 3) * 4, ecken: 4 }); }
         m.bei(0, 2, { z: 16 }, () => spore(m, r * 0.46));
       }),
       faehrt: m.teil('faehrt', () => spore(m, r * 0.46)), fliegt: m.teil('fliegt', () => spore(m, r * 0.46)), faellt: m.teil('faellt', () => spore(m, r * 0.4)),
