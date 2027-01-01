@@ -6,9 +6,11 @@
  *
  * Nur Rechnen, wie kamera.ts. Draußen zeigt sie, was die gewohnte zeigt, und an der Wasserhaut gleitet sie hinüber.
  */
-import { BECKEN, RIFFHOEHLE, RIFFSIMS, WASSERSPIEGEL, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
-import { klemme, type Flaeche } from '@brauweg/schuhkarton-kern/jagd/arena';
-import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BECKEN, RIFFHOEHLE, WASSERSPIEGEL } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { klemme } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BECKENKOERPER, inRiffhoehle } from '@brauweg/schuhkarton-kern/jagd/beckenkoerper';
+import { WASSER } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
+import type { Flaeche, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { hochkant, kurz, richtungAus, type Kameralage } from './kamera';
 import { freierArm } from './kameraarm';
@@ -29,17 +31,12 @@ const WECHSELT = 0.2;
 
 interface Kasten { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 const innen = (k: Kasten): Kasten => ({ x0: k.x0 + LUFT, x1: k.x1 - LUFT, y0: k.y0 + LUFT, y1: k.y1 - LUFT, z0: k.z0 + LUFT, z1: k.z1 - LUFT });
-const BECKENRAUM = innen({ x0: BECKEN.x0 + BECKEN.glas, x1: BECKEN.x1, y0: 0, y1: WASSERSPIEGEL, z0: BECKEN.z0 + BECKEN.glas, z1: BECKEN.z1 });
-const HOEHLE = innen({ ...RIFFHOEHLE, y0: 0, y1: RIFFHOEHLE.hoch });
-const inHoehle = (p: Punkt3): boolean => p.x < RIFFHOEHLE.x1 && p.x > RIFFHOEHLE.x0 && p.z > RIFFHOEHLE.z0 && p.z < RIFFHOEHLE.z1 && p.y < RIFFHOEHLE.hoch;
-
-const klotz = (id: string, x0: number, x1: number, z0: number, z1: number, y0: number, y1: number): Flaeche => ({ id, x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0, y: y1, dicke: y1 - y0 });
-/** Was sie im Becken aufhält: die Schale der Höhle mit ihrem Mund, das Riff darüber und das Wrack. */
-export const IM_BECKEN: readonly Flaeche[] = (({ x0, x1, z0, z1, hoch, dach, mund }) => [
-  klotz('hoehlendach', x0, x1 + 0.3, z0 - 0.3, z1, hoch, dach), klotz('hoehle-nord', x0, x1 + 0.3, z0 - 0.3, z0, 0, dach),
-  klotz('hoehle-ost-1', x1, x1 + 0.3, z0, mund.z0, 0, dach), klotz('hoehle-ost-2', x1, x1 + 0.3, mund.z1, z1, 0, dach), klotz('hoehle-sturz', x1, x1 + 0.3, mund.z0, mund.z1, mund.hoch, dach),
-  klotz('riff', RIFFSIMS.x0, RIFFSIMS.x1, RIFFSIMS.z0, RIFFSIMS.z1, dach, RIFFSIMS.hoehe), klotz('wrack', WRACK.x - WRACK.r * 0.8, WRACK.x + WRACK.r * 0.8, WRACK.z - WRACK.r * 0.8, WRACK.z + WRACK.r * 0.8, 0, WRACK.hoehe),
-])(RIFFHOEHLE);
+const BECKENRAUM = innen({ ...WASSER, y1: Math.min(WASSERSPIEGEL, BECKEN.hoehe) });
+/** Was sie im Becken aufhält: Höhle, Riff und Wrack. Die Scheiben stecken schon im Raum. */
+export const IM_BECKEN: readonly Flaeche[] = BECKENKOERPER.filter((k) => !k.id.startsWith('aquarium-glas'));
+/** Innen in der Höhle, von Fels zu Fels: Ihre Wände sind so dick wie die nach Norden. */
+const FELSWAND = IM_BECKEN.find((k) => k.id === 'aquarium-hoehle-nord')!.t;
+const HOEHLE = innen({ x0: WASSER.x0, x1: RIFFHOEHLE.x1 - FELSWAND, y0: 0, y1: RIFFHOEHLE.hoch, z0: RIFFHOEHLE.z0 + FELSWAND, z1: RIFFHOEHLE.z1 });
 
 /** Steht er dicht vor Fels, endet der Platz für sie schon davor: auf der Seite, auf der er davorsteht. */
 function vorFels(auge: Punkt3, k: Kasten): Kasten {
@@ -113,7 +110,7 @@ export class Wasserkamera {
     this.war = { ...f };
     this.mit = naehere(this.mit, klemme(-steigt * MIT.je, -MIT.hoechstens, MIT.hoechstens) * rate, MIT.straff, dt);
     this.gewischt = klemme(this.gewischt + gehoben, BLICK.wischen[0] - BLICK.neigung, BLICK.wischen[1] - BLICK.neigung);
-    const hoehle = inHoehle(a), weit = hoehle ? BLICK.hoehle : (BLICK.weit[0] + (BLICK.weit[1] - BLICK.weit[0]) * hoch) * (fisch ? BLICK.ritt : 1);
+    const hoehle = inRiffhoehle(a), weit = hoehle ? BLICK.hoehle : (BLICK.weit[0] + (BLICK.weit[1] - BLICK.weit[0]) * hoch) * (fisch ? BLICK.ritt : 1);
     const neigung = klemme(BLICK.neigung + this.gewischt + this.mit, BLICK.wischen[0], BLICK.wischen[1]), raum = hoehle ? HOEHLE : BECKENRAUM, gerade = beckenplatz(a, gier, neigung, weit, raum, this.seiten);
     const ziel = freierArm(a, { x: a.x + gerade.x, y: a.y + gerade.y, z: a.z + gerade.z }, IM_BECKEN) * Math.hypot(gerade.x, gerade.y, gerade.z) < BLICK.nah ? beckenplatz(a, gier, neigung, weit, vorFels(a, raum), this.seiten) : gerade, p = this.platz ??= { ...ziel };
     p.x = naehere(p.x, ziel.x, FOLGT.platz * rate, dt); p.y = naehere(p.y, ziel.y, FOLGT.platz * rate, dt); p.z = naehere(p.z, ziel.z, FOLGT.platz * rate, dt);

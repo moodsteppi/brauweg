@@ -24,7 +24,7 @@ const ruhig = (f: Punkt3, gier: number, gehoben: number, seiten: number, fisch =
 /** Überall im offenen Wasser, dicht an jeder Scheibe, auf dem Riff und in der Höhle. */
 const STELLEN: readonly (readonly [string, Punkt3])[] = [
   ...[47.8, 52.5, 57.8, 63.4].flatMap((x) => [58.3, 59.4, 63.4].flatMap((z) => [0.1, 3.4, 6.2, 9.9].map((y) => [`offen ${x}/${y}/${z}`, { x, y, z }] as const))).filter(([, p]) => frei(mitte(p)) && frei(p)),
-  ['Höhle', { x: (RIFFHOEHLE.x0 + RIFFHOEHLE.x1) / 2, y: 0.02, z: 62 }], ['Höhle hinten', { x: RIFFHOEHLE.x0 + 0.6, y: 0.02, z: 60.7 }], ['Höhlenmund', { x: RIFFHOEHLE.x1 + 0.1, y: 0.02, z: 62 }], ['Riffsims', { x: 49, y: RIFFSIMS.hoehe, z: 62.6 }],
+  ['Höhle', { x: (RIFFHOEHLE.x0 + RIFFHOEHLE.x1) / 2, y: 0.02, z: 62 }], ['Höhle hinten', { x: RIFFHOEHLE.x0 + 0.6, y: 0.02, z: 61 }], ['Höhlenmund', { x: RIFFHOEHLE.x1 + 0.1, y: 0.02, z: 62 }], ['Riffsims', { x: 49, y: RIFFSIMS.hoehe, z: 62.6 }],
 ];
 
 describe('Kamera im Aquarium', () => {
