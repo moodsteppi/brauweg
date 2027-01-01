@@ -25,7 +25,7 @@ float wasserweg(vec3 p) {
   vec3 d = p - cameraPosition, e = mix(vec3(1e-4), d, step(vec3(1e-4), abs(d))), a = (WVON - cameraPosition) / e, b = (WBIS - cameraPosition) / e, lo = min(a, b), hi = max(a, b);
   return max(0.0, min(1.0, min(hi.x, min(hi.y, hi.z))) - max(0.0, max(lo.x, max(lo.y, lo.z)))) * length(d);
 }
-float wassertrueb(vec3 p) { float w = wasserweg(p); return (1.0 - exp(-w * 0.062 - w * w * 0.0016)) * mix(1.0, 0.3, uTief); }
+float wassertrueb(vec3 p) { float w = wasserweg(p); return (1.0 - exp(-w * 0.04 - w * w * 0.0026)) * mix(1.0, 0.3, uTief); }
 vec3 wasserton(vec3 p) { float h = clamp(p.y / ${zahl(W.y1)}, 0.0, 1.0); return mix(mix(vec3(0.012, 0.105, 0.21), vec3(0.03, 0.27, 0.39), smoothstep(0.0, 0.5, h)), vec3(0.16, 0.6, 0.64), smoothstep(0.45, 1.0, h)); }
 float w2(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float wrausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(w2(i), w2(i + vec2(1.0, 0.0)), f.x), mix(w2(i + vec2(0.0, 1.0)), w2(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -46,8 +46,8 @@ function unterWasser(m: Material, u: Wasseruniformen, art: 'flaeche' | 'linie' |
     if (art === 'flaeche') s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${kopf}`).replace('#include <tonemapping_fragment>', `
       if (nass(vWasser)) {
         vec3 wn = normalize(cross(dFdx(vWasser), dFdy(vWasser))); wn *= sign(dot(wn, cameraPosition - vWasser)); float oben = smoothstep(0.25, 0.8, wn.y), tief = vWasser.y / ${zahl(W.y1)};
-        gl_FragColor.rgb *= mix(vec3(0.62, 0.86, 0.98), vec3(0.95, 1.06, 1.04), smoothstep(0.0, 0.9, tief));
-        gl_FragColor.rgb += gl_FragColor.rgb * vec3(1.0, 1.15, 1.0) * (lichtnetz(vWasser.xz * 1.15 + vWasser.y * 0.35, 0.085) * 0.85 + 0.12) * oben * (0.55 + 0.45 * tief);
+        gl_FragColor.rgb *= mix(vec3(0.82, 0.96, 1.0), vec3(1.0, 1.08, 1.04), smoothstep(0.0, 0.9, tief));
+        gl_FragColor.rgb += gl_FragColor.rgb * vec3(1.0, 1.15, 1.0) * (lichtnetz(vWasser.xz * 1.5 + vWasser.y * 0.35, 0.062) * 0.8 + 0.12) * oben * (0.55 + 0.45 * tief);
       }
       ${misch}\n#include <tonemapping_fragment>`);
     else if (art === 'linie') s.fragmentShader = `${kopf}${s.fragmentShader.replace('#include <tonemapping_fragment>', `${misch}\n#include <tonemapping_fragment>`)}`;
