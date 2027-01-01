@@ -45,11 +45,11 @@ export const RAUM: Readonly<Record<Zimmer, Kanten>> = {
 export const BADKERBE = { x: VERBINDUNG.x0, z: VERBINDUNG.z1 + AUSSENWAND } as const;
 const RAEUME = Object.keys(RAUM) as Zimmer[];
 const TAPETE: Readonly<Record<Zimmer, Muster>> = { schlafzimmer: 'schlafen', flur: 'flur', wohnzimmer: 'wohnen', kueche: 'kueche', garage: 'garage', badezimmer: 'bad', heizraum: 'garage', terrarien: 'garage' };
-const FUGENFARBE: Readonly<Record<Zimmer, string>> = { schlafzimmer: '#f1ead9', flur: '#f1ead9', wohnzimmer: FARBE.creme, kueche: FARBE.creme, garage: '#6d6780', badezimmer: '#4f9ea3', heizraum: '#3f6f77', terrarien: '#2f5f58' };
+const FUGENFARBE: Readonly<Record<Zimmer, string>> = { schlafzimmer: '#f1ead9', flur: '#f1ead9', wohnzimmer: FARBE.creme, kueche: FARBE.creme, garage: '#6d6780', badezimmer: '#4f9ea3', heizraum: '#3f6f77', terrarien: '#2f3b4c' };
 /** Der Heizraum ist verputzt und gestrichen, unten dunkel (heizraum.ts), oben hell. */
 export const PUTZ: Anstrich = { muster: 'garage', farbe: '#d9dccb' };
-/** Bei den Terrarien sind die Wände dunkelgrün, damit die Becken davor leuchten. */
-const DSCHUNGEL: Anstrich = { muster: 'garage', farbe: '#7fa69a' };
+/** Bei den Terrarien ist es dämmrig, damit die Becken leuchten: oben ruhiges Violettgrau, unten ein abwaschbarer Sockel. */
+const DAEMMER: Anstrich = { muster: 'papier', farbe: '#4d4a72', gross: 2 }, ABWASCHBAR: Anstrich = { muster: 'dielen', farbe: '#37475a', gross: 2, linie: 1.4 }, SOCKELHOCH = 2;
 /** Oberkante der Türen des Alien. */
 export const TUERHOEHE = 10.2;
 const LEISTENHOEHE = 0.55;
@@ -135,12 +135,17 @@ export function pfosten({ k, fest, wand }: Abteil, x: number, b: number, hoch: n
 
 /** Eine Zimmerseite, wie man vor ihr steht: x nach rechts, die Wand bei z = 0. In der Garage steht dort Mauerwerk (steinwand.ts); es lässt frei, was in `auf` steht, wie die Tapete der Zimmer. `vor`: Links stößt sie nicht in eine Ecke, sondern an eine Kante. */
 function seite(a: Abteil, l: number, auf: readonly Loch[], r: Zimmer, z: Zufall, himmel: Himmel, fein: boolean, vor = false): void {
-  const { k, fest, wand, loch } = a, tapete: Anstrich = r === 'heizraum' ? PUTZ : r === 'terrarien' ? DSCHUNGEL : { muster: TAPETE[r] }, leiste: Anstrich = { farbe: FUGENFARBE[r], muster: 'stift', linie: 1 };
+  const { k, fest, wand, loch } = a, tapete: Anstrich = r === 'heizraum' ? PUTZ : r === 'terrarien' ? DAEMMER : { muster: TAPETE[r] }, leiste: Anstrich = { farbe: FUGENFARBE[r], muster: 'stift', linie: 1 };
+  const wandfeld = (x0: number, x1: number, y0: number, y1: number): void => {
+    if (r !== 'terrarien' || y0 >= SOCKELHOCH) { feld(a, x0, x1, y0, y1, tapete); return; }
+    feld(a, x0, x1, y0, Math.min(y1, SOCKELHOCH), ABWASCHBAR);
+    if (y1 > SOCKELHOCH) feld(a, x0, x1, SOCKELHOCH, y1, tapete);
+  };
   // Oben hören alle Zimmer gleich hoch auf; die Garage fängt tiefer an.
   const stein = r === 'garage', hoch = MAUER.hoehe + (stein ? GARAGENTIEFE : 0);
   let ab = 0, leisteAb = 0;
   for (const o of [...auf, { a: l, b: l, unten: 0, oben: 0, art: 'ausgang' } as Loch]) {
-    if (!stein) feld(a, ab, o.a, 0, hoch, tapete);
+    if (!stein) wandfeld(ab, o.a, 0, hoch);
     // Die Leiste reicht bis an den Türrahmen, nicht dahinter; unter der Klappe zur Garage läuft sie durch.
     // Vor den anderen Öffnungen hört sie einen Fingerbreit früher auf: Dort steht ein Rahmen davor, und zwei Enden in einer Ebene flimmerten.
     const luft = (art?: Loch['art']): number => (art === 'tuer' ? RAHMEN.breit : art && art !== 'maus' ? 0.02 : 0), vorn = luft(auf.find((e) => e.b === leisteAb)?.art), hinten = o.b > o.a ? luft(o.art) : 0, x0 = leisteAb + vorn, x1 = o.a - hinten, durch = o.art === 'rolltor' || (o.art === 'garage' && o.unten > SCHNITT);
@@ -152,8 +157,8 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Zimmer, z: Zufall,
       k.bei(amBoden((x0 + x1) / 2, 0.036, 0.9, Math.PI), () => k.fleck(FLECK.kante, (x1 - x0) / 2, 0.9, FARBE.loch, 0.3, 0.3));
     });
     if (o.b > o.a) {
-      if (!stein) { feld(a, o.a, o.b, 0, o.unten, tapete); feld(a, o.a, o.b, o.oben, hoch, tapete); }
-      if (o.art === 'gang') k.an(wand, () => zwickel(k, o.a, o.b, tapete));
+      if (!stein) { wandfeld(o.a, o.b, 0, o.unten); wandfeld(o.a, o.b, o.oben, hoch); }
+      if (o.art === 'gang') k.an(wand, () => zwickel(k, o.a, o.b, r === 'terrarien' ? ABWASCHBAR : tapete));
       if (o.art === 'tuer') rahmen(a, o.a, o.b);
       if (o.art === 'maus') k.an(loch, () => k.bei(lage((o.a + o.b) / 2, 0, 0), () => mauseloch(k, tapete, z, (o.a + o.b) / 2)));
     }
@@ -318,12 +323,12 @@ function dielen(k: Bastler, z: Zufall, f: Kanten, toene: readonly string[], brei
     }
   });
 }
-function kacheln(k: Bastler, f: Kanten, seite: number, toene: readonly [string, string]): void {
+function kacheln(k: Bastler, f: Kanten, seite: number, toene: readonly [string, string], fugen = '#8f9d97', strich = '#7f8d88'): void {
   const n = Math.round((f.x1 - f.x0) / seite), m = Math.round((f.z1 - f.z0) / seite), b = (f.x1 - f.x0) / n, t = (f.z1 - f.z0) / m, fuge = 0.035;
   k.bei(amBoden(0, 0, 0), () => {
-    k.blatt(alsUmriss(f), { farbe: '#8f9d97' }, [], -0.03);
+    k.blatt(alsUmriss(f), { farbe: fugen }, [], -0.03);
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
-      k.blatt(alsUmriss({ x0: f.x0 + i * b + fuge, x1: f.x0 + (i + 1) * b - fuge, z0: f.z0 + j * t + fuge, z1: f.z0 + (j + 1) * t - fuge }), { farbe: toene[(i + j) % 2]!, muster: 'papier', gross: 2, linie: 0.8, linienfarbe: '#7f8d88' });
+      k.blatt(alsUmriss({ x0: f.x0 + i * b + fuge, x1: f.x0 + (i + 1) * b - fuge, z0: f.z0 + j * t + fuge, z1: f.z0 + (j + 1) * t - fuge }), { farbe: toene[(i + j) % 2]!, muster: 'papier', gross: 2, linie: 0.8, linienfarbe: strich });
     }
   });
 }
@@ -384,7 +389,7 @@ function boeden(h: Haus, z: Zufall): void {
   }));
   // Im Flur helle Dielen, damit man die Farbe darauf sieht.
   auf('flur', (k, f) => dielen(k, z, f, ['#ded6c4', '#d5ccb8', '#e6dfce'], 1.5, 11.4));
-  auf('terrarien', (k, f) => kacheln(k, f, 2.8, ['#5d7771', '#54706a']));
+  auf('terrarien', (k, f) => kacheln(k, f, 2.8, ['#57506f', '#625a7d'], '#3f3a55', '#453f5c'));
   // Schwellen in den Türen. An ihnen sieht das Alien auch von oben, wo es hindurchgeht.
   for (const t of TUEREN) {
     const quer = t.achse === 'x', mitte = (t.von + t.bis) / 2, x = quer ? MAUER.x : mitte, zz = quer ? mitte : MAUER.z, { k, boden } = h[quer ? (zz < MAUER.z ? 'schlafzimmer' : 'wohnzimmer') : x < MAUER.x ? 'wohnzimmer' : 'kueche'];

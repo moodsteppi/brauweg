@@ -261,7 +261,8 @@ export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl:
 
 /** Tischplatten, Stuhl und Tischtuch, wie die Menschen sie sehen. Dem Alien verdeckten sie, was darunter läuft: Es bekommt tischglas.ts. */
 export function hochplatten(h: Haus): void {
-  for (const platte of HOCHPLATTEN) {
+  // Den Futtertisch samt allem darauf baut terrarien/einrichtung.ts.
+  for (const platte of HOCHPLATTEN.filter((p) => p.art !== 'futtertisch')) {
     const { k, oben, da: p } = platzFuer(h, platte), { b, t, dicke, y } = p, lack: Anstrich = { farbe: PLATTENFARBE.stuhl, muster: 'stift', linie: 1.4 };
     k.an(oben, () => k.bei(lage(p.x, y - dicke, p.z), () => k.stueck(() => {
       switch (p.art) {
@@ -305,9 +306,6 @@ export function hochplatten(h: Haus): void {
           // Ein schmales Sims unter dem Fenster über der Kommode, auf zwei Winkeln in der Wand.
           k.quader(b, dicke, t, { farbe: PLATTENFARBE.fensterbrett, muster: 'stift', linie: 1.4 });
           for (const s of [-1, 1]) k.bei(lage(b / 2 - 0.02, 0, s * (t / 2 - 0.35), -R), () => k.platte([[-0.07, -0.9], [0.07, -0.9], [0.07, 0], [-0.07, 0]], 0.1, { ...HOLZ, farbe: PLATTENFARBE.regalbrett }, { ...HOLZ, farbe: PLATTENFARBE.regalbrett }, { ...HOLZ, farbe: PLATTENFARBE.regalbrett }));
-          break;
-        case 'futtertisch':
-          k.quader(b, dicke, t, { farbe: PLATTENFARBE.futtertisch, muster: 'tischholz', gross: 2, linie: 1.5 });
           break;
         case 'couchtisch': k.quader(b, dicke, t, { farbe: PLATTENFARBE.couchtisch, muster: 'tischholz', linie: 1.5 }); break;
         case 'esstisch':
