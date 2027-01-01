@@ -1583,6 +1583,14 @@ ins Schloss. Wer eine dieser Bewegungen ändert, ändert die Zeit in `PARTITUR` 
 **Worauf jemand tritt**, sagt allein `untergrundBei()` in `jagd/klang/untergrund.ts`, aus Räumen, Möbeln, Lachen, Schnee und Bach des Kerns. Ein neues Möbel ist aus Holz, solange es dort nicht anders steht. Ist das Rohr
 geplatzt, platscht es 4 m um den Hahn. Schleichen ist 10 dB leiser als Rennen, tiefe Landungen sind lauter.
 
+**Die Inkursion am kleinen Planeten** (`klang/inkursionsklang.ts`, Töne in `klang/inkursionstoene.ts`) klingt vorwärts und rückwärts. Alles ist selbst gerechnet, keine Aufnahme, keine Datei.
+
+- **Eine Funktion:** `szene.inkursion(u, richtung, ort?)`, je Bild. `u` geht von 0 bis 1, `richtung` ist 1 (es läuft), 0 (es steht) oder -1 (die Zeit wird zurückgedreht); `inkursion(null, 0)` heißt vorbei. Ohne `ort` klingt es ringsum, für den, der daran dreht. Mit `inkursion(0, 0)` werden die Töne schon vorher gerechnet (am Rechner unter einer Sekunde, nebenher).
+- **Der Plan** (`INKURSIONSPLAN`): Riss bei 0, Raketen nach `RAKETENSTARTS`, jeder Einschlag `RAKETENFLUG` später, Zusammenstoß bei 0,7. Das Bild setzt sich auf dieselben Zahlen, sonst schlägt es neben dem Ton ein.
+- **Vorwärts** klingt jeder Ton in seinem eigenen Tempo, gleich wie lange der Film dauert. **Rückwärts** läuft derselbe Puffer umgedreht, so schnell, wie gedreht wird, und verstummt, wenn niemand dreht. Bei 0 kommt „wieder heil“; fehlt das letzte Stück, holt `null` es nach.
+- **Kommt eine Sekunde lang kein Ruf,** hört alles auf: Sonst brodelte das Grollen nach der Runde weiter.
+- **Anhören und messen:** `inkursionsregler()` und `messeInkursion()` in `klang/probe.ts`. Die Lautstärken stehen als `INKURSION_DB` in `aussteuerung.ts`.
+
 **Eine Aufnahme ändern oder ergänzen:** Rezept in `PARTITUR` in `scripts/fangjagd-klang-bauen.py`, bauen (Aufruf im Kopf der Datei; es bricht ab, wenn ein Stück später als 15 ms einsetzt oder am Handy zu viel verliert), den Namen
 in `echt.ts` eintragen, dann `aussteuern()` und beide Tafeln übernehmen. Das Skript braucht einen Ordner mit allen vier Quellen aus der Tafel in `klang-herkunft.md`.
 

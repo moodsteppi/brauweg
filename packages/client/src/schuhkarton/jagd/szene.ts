@@ -60,6 +60,7 @@ import { gezeigte, kastenUm, Rahmen, Schilderblick, type Bildkasten, type Leib }
 import { GEISTERRINGE } from './geisterwellen';
 import { Alienkamera, ausDerFerne, hoeheUnter, kurz, Menschkamera, rutschziel, sprungziel, strahlAufArena, Wackeln, zeigeflaechen, type Blickfang, type Figurenlage, type Kameralage, richtungAus } from './kamera';
 import type { Klangmelder, Ohr } from './klang';
+import type { Inkursionsmelder } from './klang/inkursionsklang';
 import { Bildklang, bodenAus } from './klang/bildklang';
 import { Biosphaerenklang } from './klang/biosphaerenklang';
 import { Krachklang } from './klang/krachklang';
@@ -109,6 +110,8 @@ export interface SzeneVorgabe {
   beiAlienschritt?: (ort: Punkt3, staerke: number) => void;
   /** Jeder andere Klang, der am Bild hängt; `klinge` ruft ihn. */
   beiKlang?: Klangmelder;
+  /** Wie weit die Inkursion am kleinen Planeten ist; `inkursion` ruft es. */
+  beiInkursion?: Inkursionsmelder;
   /** Einmal je Bild: Diese Uhrzeit des Servers ist gerade zu sehen. */
   beiBild?: (zeit: number) => void;
   /** Die Kamera des Alien steht vor dem Kaputten (anflug.ts), und dort im Bild ist es (siehe `imBild`); `null`, sobald sie wieder fortfliegt. */
@@ -556,6 +559,8 @@ export class Szene {
 
   /** Lässt im selben Bild etwas klingen. Lässt sich einzeln weiterreichen, etwa an einen Sabotagefilm. */
   readonly klinge: Klangmelder = (...k) => this.v.beiKlang?.(...k);
+  /** Je Bild, solange sie läuft oder zurückgedreht wird, und einmal mit `null`, wenn sie vorbei ist (klang/inkursionsklang.ts). */
+  readonly inkursion: Inkursionsmelder = (...i) => this.v.beiInkursion?.(...i);
 
   private readonly bildklang = new Bildklang(this.klinge);
   private readonly laub: Laubregung;
