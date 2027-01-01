@@ -161,7 +161,7 @@ function suedwand(h: Haus, _w: Zufall, fein: boolean): void {
   });
   k.an(wand, () => {
     // Die Tafel mit der Qualle: Schirm, Fäden, Pfeile und Zahlen in einer Schrift, die keiner lesen kann.
-    k.bei(nachNorden(48.5, 4.3, z), () => plakat(k, 2.6, 3.3, '#2f3560', () => {
+    k.bei(nachNorden(49.5, 5.7, z), () => plakat(k, 2.6, 3.3, '#2f3560', () => {
       k.blatt([[-0.8, 0.25], [0.8, 0.25], [0.74, 0.7], [0.42, 1.12], [0, 1.28], [-0.42, 1.12], [-0.74, 0.7]], { farbe: '#f09ad0', linie: 1.4, licht: GLIMMT });
       for (let i = 0; i < 6; i++) k.zug(Array.from({ length: 5 }, (_, j): P2 => [-0.62 + i * 0.25 + 0.07 * Math.sin(j * 1.9 + i), 0.2 - j * (0.22 + 0.05 * (i % 3))]), i % 2 ? '#ffd0ee' : '#8ff2ea', 2.6, 0.006);
       for (const [u, v, l] of [[0.85, 0.9, 0.3], [0.8, -0.2, 0.34], [-1.1, -0.5, 0.3]] as const) { k.zug([[u, v], [u + l, v + 0.12]], '#e9e4ff', 2, 0.006); }
