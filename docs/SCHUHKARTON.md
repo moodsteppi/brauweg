@@ -101,12 +101,20 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
     hinaus. Im Flug bleibt sie auf dem Ziel, das Alien zieht sie dabei nicht zu sich. Wer selbst wischt, behält den Blick, solange der Finger liegt, und knapp eine Sekunde danach.
   - **Loch, Rolle und Seil brauchen keinen Knopf**: Wer hineinläuft oder hineinspringt, ist hindurch (`laeuftHinein` in `tun.ts`).
   - Wer hinauskommt, ist unterwegs und 2 s danach nicht zu greifen, und **auf jeder Seite des Kartons liegt ein Loch** in ein anderes Zimmer, höchstens 2,1 m vom Weg entfernt. Davor zu warten lohnt sich für das Alien also nicht.
+- **Was offen steht, da läuft man einfach hindurch** (seit 01.01.2027, `einstieg.ts`, Zahlen in `EINSTIEG`): Kippfenster, aufgebrochene Ausgänge, Löcher im Boden, Kellerluke, Mauerloch hinter dem Schrank, Rutsche, Luke am Raumschiff, Leiter, Toilette, Eichhörnchen,
+  Rasenmäher, Papierboot. Einen Knopf gibt es dafür nicht mehr. Den großen Knopf braucht nur noch, wer etwas **tut**: Werkzeug ansetzen, Schlösser knacken, sabotieren, gießen, fahren, auf die Kreatur steigen, die Hakenkanone abfeuern.
+  - **In einer Wand** zählt, dass man 0,1 s einigermaßen gerade gegen die Öffnung läuft; wer an der Wand entlangrennt, kommt vorbei. Die Leiter will 0,25 s, sie hält einen lange fest. **Ein Loch, ein Tier oder ein Gefährt** läuft man an, gleich von welcher Seite; was man nur
+    streift (mehr als 45 cm neben der Mitte), nimmt einen nicht mit.
+  - **Unten im Tunnel** geht es hinauf, wo man unter einem Loch gegen die Erde weiterläuft: am Ende eines Gangs nach 0,15 s, wo er weiterführt, nach 0,25 s. Dort steht zusätzlich der Knopf „Hoch“, denn das Loch ist über einem und nicht vor einem.
+  - **Wer den Stick weiter festhält,** landet nicht gleich wieder auf der anderen Seite. Auf den schmalen Brettern am Kippfenster bleibt er stehen, bis er loslässt oder umlenkt (`Lauffigur.haelt`), sonst liefe er hinten wieder hinunter.
+  - Gerechnet wird in `menschSchritt`, also auch im Gerät voraus (`gelaufen` am Ereignis `durchgang`: Geräusch und Bild hatte es dann schon). Steht jemand ratlos vor einer offenen Stelle, sagt ein leiser Hinweis „Einfach weiterlaufen!“. Computergegner laufen genauso. Wer eine neue Art
+    von Durchgang baut, trägt in `ANSATZ` ein, von wo man sie anläuft; `jagd-einstieg.test.ts` geht durch alle, in beide Richtungen, und prüft, dass keiner aus Versehen darin landet.
 - **Tunnel.** 18 Löcher führen unter den Boden, vier davon rund um den Schuhkarton. Dort unten **läuft** man frei herum, doppelt so schnell wie oben, und
   sucht sich aus, wo man wieder hinaufklettert. Die Löcher gehören zu vier Netzen, jedes mit seiner Farbe am Rand; zwischen den Netzen gibt es
   keinen Weg. Die drei Netze mit je fünf Löchern reichen bis an den Schuhkarton und führen zusammen in alle vier Zimmer. Die Hand kommt nicht hinunter, aber beim Horchen spürt das Alien
   jeden, der dort ist. Durch jedes Loch fällt Licht; lauert die Hand darüber, wird es rot.
-  - **Über einem Loch ist kein Boden** (`DURCHGANG.loch`). Wer darauf zuläuft, läuft am Rand entlang daran vorbei (`amLochVorbei` in `bewegung.ts`), und wer im Sprung darüber herunterkommt,
-    fällt hinein (`fallen`, ebenda). Hinein geht es vom Rand aus mit einem Satz, heraus landet man links daneben (`ankunft` in `arena.ts`), bei der Kellerluke genauso. Bis 30.12.2026 lief man
+  - **Über einem Loch ist kein Boden** (`DURCHGANG.loch`). Wer es nur streift, läuft am Rand entlang daran vorbei (`amLochVorbei` in `bewegung.ts`), und wer im Sprung darüber herunterkommt,
+    fällt hinein (`fallen`, ebenda). Wer auf die Mitte zuläuft, springt vom Rand aus mit einem Satz hinein, heraus landet man links daneben (`ankunft` in `arena.ts`), bei der Kellerluke genauso. Bis 30.12.2026 lief man
     über Löcher hinweg und stand nach dem Hochkommen mitten darüber in der Luft. Wer ein Loch dazustellt, lässt `jagd-loch.test.ts` laufen: Es prüft, dass daneben Platz ist und kein Krachmacher liegt.
   - **Das Alien kann ein Loch zudecken** (seit 31.12.2026): Es nimmt ein Buch, einen Karton oder etwas anderes Großes und lässt es höchstens 1,8 m neben der Mitte los, dann rutscht es genau darauf. Solange die Hand
     dort schwebt, zieht sich ein Ring um das Loch zusammen, und der Hinweis sagt es. Was geht, sagt `machtDicht` in `arena.ts`: alles, was man heben muss und was keine Beine hat. Unter Hocker und Bank liefe man
@@ -563,7 +571,7 @@ einer Sabotage-Stelle, einem Ausgang oder dicht am Schuhkarton.
 ### Die Autostrecke
 
 Ist die **Katzenklappe** offen, passt auch der Flitzer hindurch: einfach hineinfahren, niemand muss dafür aussteigen (`jagd/autostrecke.ts`, dort steht auch der Plan). Das Loch (`TUERLOCH`) ist dafür 2,2 m breit und 1,5 m
-hoch. Für das Auto ist die Hauswand dort offen, solange es der Ausgang ist (`flitzerKoerper` in `arena.ts`); zu ist zu, auch für das Auto. Zu Fuß geht es wie durch jeden Ausgang mit dem Knopf.
+hoch. Für das Auto ist die Hauswand dort offen, solange es der Ausgang ist (`flitzerKoerper` in `arena.ts`); zu ist zu, auch für das Auto. Zu Fuß läuft man wie durch jeden offenen Ausgang einfach hinein.
 
 - **Die Gabelung:** Links geht es weiter zu Fuß, am Weg dorthin hat sich nichts geändert. Rechts liegt eine Strecke nur für das Auto, eingefasst von rot-weißen Kieselreihen, über die kein Rad kommt; zu Fuß hüpft man darüber.
 - **Die Strecke** (`FAHRLINIE`): Slalom um zwei Töpfe und zwei Hütchen, Kehre, durch einen Busch, über vier Äste (`HOLPERN`, 42 % Tempo), eng um den Baum, auf Brettern Anlauf nehmen und über die Schanze. Wer dafür zu langsam ist, landet in
@@ -587,8 +595,8 @@ und durch ein Loch im Rolltor davon, ohne Gartentor. Regeln in `jagd/flieger.ts`
 | --- | --- | --- |
 | **Käfig** | alle Schlüssel da, dann knacken wie jeden Ausgang; ein Schloss mehr als dort, dafür kein Werkzeug | |
 | **Hakenkanone** | Fadenkreuz auf den Ring an der Decke, großer Knopf | es schwankt; daneben: Krach, 1,4 s nachladen |
-| **Seil** | im Takt ziehen, derselbe Ring wie beim Zappeln, 15 s fehlerfrei, bis rund 25 s mit Fehlern | beim **dritten** Verfehlen (daneben oder ausgelassen) `seilkrach`: Alle hören es, das Alien sieht wo |
-| **Papierflugzeug** | einsteigen und lenken: links, rechts, Nase hoch oder runter | gegen Wand oder Möbel: Absturz, benommen, Krach, das Flugzeug ist weg |
+| **Seil** | hineinlaufen, dann hängt man daran (`greiftZu` in `fliegerlage.ts`); im Takt ziehen, derselbe Ring wie beim Zappeln, 15 s fehlerfrei, bis rund 25 s mit Fehlern | beim **dritten** Verfehlen (daneben oder ausgelassen) `seilkrach`: Alle hören es, das Alien sieht wo |
+| **Papierflugzeug** | hineinlaufen und lenken: links, rechts, Nase hoch oder runter. Ist im Tor noch kein Loch oder steckt Kaugummi darin, startet es nur auf Knopfdruck | gegen Wand oder Möbel: Absturz, benommen, Krach, das Flugzeug ist weg |
 | **Loch** | hindurch, über die Grundstücksgrenze, egal wohin | wer im Garten landet, läuft zu Fuß weiter zum Tor |
 
 - **Seil und Loch bleiben bis zum Ende** der Runde, für alle. Nur verstopfen kann das Alien das Loch, mit der Kaugummikanone (`Fliegerstand.gummi`, siehe „Ausgänge wieder zumachen“). Dann fliegt niemand mehr hindurch: Wer trotzdem einsteigt, gleitet nur hinunter. Käfig, Seil und Schlüssel bleiben, wie sie sind.
@@ -653,7 +661,7 @@ Im Schlafzimmer steht ein Glashaus am Boden, 11 × 8,4 m groß und 5,6 m hoch (`
   - **Tempo:** am Boden 7,2 m/s, schneller als zu Fuß und langsamer als die Hand; Niedriges überspringt sie. Wer gegen etwas Höheres läuft, klettert es ohne Knopf hinauf (5 m/s), um Ecken und auf Schränke. An der Wand heißt der Knopf „Segeln“:
     Sie lässt los und gleitet mit offenen Flügeln hinunter. In Verstecke, Tunnel und Mauselöcher passt sie mit Reiter nicht.
   - **Hinaus** geht es auf ihr **nur durch Ausgänge, die schon offen sind** (`rittOffen`, Orte in `RITTAUSGAENGE`): Sie öffnet nichts. Das kaputte Rolltor zählt, sobald das Loch da ist und kein Kaugummi darin steckt; was das Alien mit einer Waffe
-    zugemacht hat, ist auch für sie zu. Wer hinausreitet, ist sofort entkommen, ohne den Weg durch den Garten, und sie fliegt allein heim. Pfeile und Karte zeigen beim Reiten nur diese offenen Ausgänge, ist keiner offen, dann nichts.
+    zugemacht hat, ist auch für sie zu. Man lenkt sie einfach hinein (`rittHinaus` in `ritt.ts`), einen Knopf gibt es dafür nicht. Wer hinausreitet, ist sofort entkommen, ohne den Weg durch den Garten, und sie fliegt allein heim. Pfeile und Karte zeigen beim Reiten nur diese offenen Ausgänge, ist keiner offen, dann nichts.
   - **Abgeworfen** wird man, wenn die Hand nur sie erwischt oder die Faust daneben einschlägt; man liegt kurz benommen da. Trifft die Hand genau den Reiter (0,8 m), ist er gefangen, und sie läuft allein weiter. Laut ist sie die ganze Zeit.
   - **Im Bild** kommt der eigene Ritt aus der Vorhersage. Für die Regeln ist sie auch an der Wand ein stehender Zylinder; dass ihr Körper kippt, weiß nur `modelle/kreatur.ts`. An der Wand steht die Kamera schräg daneben (`rittkamera.ts`), und der Stick zählt nach
     der Wand statt nach dem Blick. Die Kreatur hat ihren eigenen Freiblick (`tierfrei` in `szene.ts`), sonst löste sich ihr Kopf auf, wenn die Kamera dicht davorsteht.
@@ -1018,6 +1026,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   irrgang.ts  bett.ts                         aus einer Zeichnung werden Wände (Kleiderschrank und Bett); das Labyrinth unter dem Riesenbett
   sicht.ts  protokoll.ts  sichtpost.ts        was hinausgeht, was hereindarf, wie es verschickt wird
   tun.ts                                      was der große Knopf gerade tut; Regeln und Anzeige fragen beide hier
+  einstieg.ts                                 von wo und wie man in einen offenen Durchgang hineinläuft
   durchgang.ts  kasten.ts  erkunden.ts        Wege und Ausgänge; Kästchen und Schlüssel; welche Ausgänge gehen und wo das Werkzeug liegt
   grund.ts  tunnel.ts  rohre.ts               Garten mit Zaun, Toren und Hindernissen, Grundriss der Garage mit Tür und Treppe; Löcher, Netze und Laufen unter dem Boden; Öffnungen und Laufen in den Rohren
   knacken.ts  knack/                          wer woran arbeitet; die sechzehn Knackspiele, je eine Datei; Zahlen, Aufgaben und Leitung der fünf jüngsten in zahlen.ts, aufgaben.ts, leitung.ts
@@ -1209,7 +1218,7 @@ nicht Gestaltung: Auch wer die Leitung mitliest, erfährt nichts.
 
 ## Protokoll `/ws/schuhkarton`
 
-JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 42, was jede Nummer brachte, steht dort im Kommentar.
+JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sobald ein altes Gerät die Änderung nicht versteht; zurzeit steht es auf 43, was jede Nummer brachte, steht dort im Kommentar.
 
 | Gerät → Server | Bedeutung |
 | --- | --- |
@@ -1223,7 +1232,7 @@ JSON über WebSocket; Typen in `jagd/protokoll.ts`. `PROTOKOLL` hochzählen, sob
 | --- | --- |
 | `zugang {code, schluessel, ich}` | Platz zugeteilt; mit dem Schlüssel kommt man wieder |
 | `lobby {lobby}` | bei jeder Änderung |
-| `sicht {voll, s}` | 20-mal je Sekunde; `voll` nur zu Beginn einer Leitung |
+| `sicht {voll, s}` | 20-mal je Sekunde; `voll` steht nur an der ersten Sicht einer Leitung |
 | `fehler {grund, fatal}`, `pong {z}` | |
 
 - **Sichten sind Änderungen** (`jagd/sichtpost.ts`). Beide Seiten rechnen dieselbe letzte Sicht einen Takt weiter (Uhr,

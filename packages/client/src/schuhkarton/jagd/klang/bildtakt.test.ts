@@ -14,9 +14,10 @@ describe('Wer aufs Bild wartet', () => {
     }
   });
   it('was die eigene Figur tut, steht schon im Bild; was der Server führt und was andere tun, noch nicht', () => {
-    const sprung = (wer: MenschId) => mit({ art: 'sprung', mensch: wer, ...ort }), gang = (art: string) => mit({ art: 'durchgang', mensch: 1, durchgang: durch(art), rueck: false, ...ort });
+    const sprung = (wer: MenschId) => mit({ art: 'sprung', mensch: wer, ...ort }), gang = (art: string, gelaufen: boolean) => mit({ art: 'durchgang', mensch: 1, durchgang: durch(art), rueck: false, ...(gelaufen ? { gelaufen } : {}), ...ort });
     expect([wartetAufsBild(sprung(1), mensch), wartetAufsBild(sprung(2), mensch), wartetAufsBild(sprung(1), alien)]).toEqual([false, true, true]);
-    expect([wartetAufsBild(gang('rohrloch'), mensch), wartetAufsBild(gang('klappe'), mensch)]).toEqual([false, true]);
+    // Wo er selbst hineinlief, lief das Gerät schon voraus; wer im Tunnel „Hoch“ drückt, den bringt erst der Server hinauf.
+    expect([wartetAufsBild(gang('rohrloch', true), mensch), wartetAufsBild(gang('klappe', true), mensch), wartetAufsBild(gang('brett', false), mensch), wartetAufsBild(gang('klappe', true), alien)]).toEqual([false, false, true, true]);
   });
   it('keine Warnung und kein Signal wartet', () => {
     for (const e of [{ art: 'griffAnlauf', dauer: 0.5, ...ort }, { art: 'schlagAnlauf', dauer: 0.5, ...ort }, { art: 'endspurt' }, { art: 'schluessel', mensch: 2, kasten: 0, fehlen: 1, ...ort }] as const) {

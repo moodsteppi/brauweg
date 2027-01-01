@@ -188,12 +188,12 @@ describe('Mensch', () => {
   });
   it('was in Reichweite kommt, übernimmt denselben Knopf: Der Finger liegt weiter darauf, und erst der nächste Druck tut es', () => {
     zeige('mensch');
-    const vorher = knopf('Springen'), da = bildsicht('brett');
+    const vorher = knopf('Springen'), da = bildsicht('ansetzen');
     druecke('Springen'); expect(gehuepft).toEqual([true]);
     spaeter((s) => { Object.assign(s, structuredClone(da), { zeit: s.zeit }); });
-    expect(knoepfe()).toEqual(['Runter']); expect(knopf(/Runter/)).toBe(vorher);
-    lass(/Runter/); expect([gehuepft, getan]).toEqual([[true, false], []]);
-    druecke(/Runter/); lass(/Runter/); taste('Space'); hoch('Space');
+    expect(knoepfe()).toEqual(['Ansetzen']); expect(knopf(/Ansetzen/)).toBe(vorher);
+    lass(/Ansetzen/); expect([gehuepft, getan]).toEqual([[true, false], []]);
+    druecke(/Ansetzen/); lass(/Ansetzen/); taste('Space'); hoch('Space');
     expect([gehuepft, getan]).toEqual([[true, false], [{ art: 'tun' }, { art: 'tun' }]]);
   });
   it('am Knopf steht, wie weit die Schlösser schon sind', () => {
