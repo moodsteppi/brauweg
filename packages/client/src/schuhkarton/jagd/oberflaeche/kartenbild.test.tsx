@@ -16,7 +16,7 @@ it.each([
   const s = frischeSicht('mensch');
   stelle(s, ort); kenntAusgaenge(s, 'klappe', 'luke'); werkzeug(s, 'luke');
   for (const gross of [false, true]) {
-    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={gross} />), plan = container.querySelector('[data-tunnel="true"]')!;
+    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={gross} />), plan = container.querySelector('[data-tunnel]:not([data-tunnel="spinne"])')!;
     // Jeder Gang zweimal: ein dunkler Rand und darauf die Farbe seines Netzes.
     expect(plan.querySelectorAll('path')).toHaveLength(TUNNEL.length * 2);
     expect(plan.querySelectorAll('circle')).toHaveLength(LOECHER.length);
