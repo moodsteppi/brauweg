@@ -286,7 +286,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       tief = Math.max(0, ziel - gehoben);
       stelleWaende();
     },
-    durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); const f = alle.find((d) => d.nr === FILTERNR); if (f) aquarium.filter(f.zustand === 'offen' ? 'offen' : f.geflickt ? 'algen' : 'zu'); },
+    durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); const f = alle.find((d) => d.nr === FILTERNR); if (f) aquarium.filter(f, frei?.(f) ?? true); },
     kurbel(damm, dt) { wild.setzeDamm(damm); return wild.drehe(dt); },
     wildfluchten(fuesse) { wild.schaue(fuesse); return [...wild.hole(), ...aquarium.hole()]; },
     kaesten(alle) { kaesten.setze(alle); },

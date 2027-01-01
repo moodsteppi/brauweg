@@ -11,7 +11,7 @@ import { Box3, Group, Vector3, type Bone } from 'three';
 
 import { BECKEN, STEGBRETT, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { fischort, neueFische, type Fischlage } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
-import type { FischStand, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { DurchgangSicht, FischStand, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Bastler, lage, wuerfel, type Fertig, type Guete, type Stoffsatz } from '../../../modelle/stil-haus';
 import { SCHNITT } from '../formen';
@@ -54,7 +54,9 @@ export interface Aquariummodell {
   druckwelle(ort: Punkt3): void;
   neu(): void;
   /** Wie es um die Klappe im Filter steht. */
-  filter(stand: Filterstand): void;
+  filter(d: DurchgangSicht, frei: boolean): void;
+  /** `offen`: Ein Kiesel klemmt im Rad. `algen`: zugewachsen. */
+  readonly filterstand: Filterstand;
   /** Was am Filter eben zu hören war. */
   hole(): Filterlaut[];
   /** `tief`: wie weit die Wände für das Alien unten sind. */
@@ -126,7 +128,8 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
     hindurch(ort) { luft.ring(ort.x, ort.y + 0.6, 1); luft.schub({ x: ort.x, y: ort.y + 0.6, z: BECKEN.z0 + 0.5 }); },
     druckwelle(ort) { schreck = { ...ort, bis: u.uUhr.value + 0.6 }; luft.schub(ort); },
     neu() { luft.neu(); filter.neu(); fische.neu(); schreck = null; },
-    filter(stand) { filter.setze(stand); },
+    filter(d, frei) { filter.setze(d, frei); },
+    get filterstand() { return filter.lage; },
     hole: () => filter.hole(),
     aktualisieren(dt, tief) {
       u.uUhr.value = (u.uUhr.value + dt * (sanft ? 0.4 : 1)) % 3600;

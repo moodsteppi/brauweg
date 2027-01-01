@@ -69,6 +69,8 @@ const FRAGMENT = /* glsl */ `
         if (uFein > 0.5) c = mix(c, vec4(0.88, 1.0, 0.98, 0.26), 0.4 * lichtnetz(vFeld * 0.75, 0.05) * smoothstep(2.0, 10.0, vOrt.y));
       }
       float auf = WBIS.y - vOrt.y; if (auf < 0.0) c = vec4(0.8, 0.95, 1.0, 0.05); else if (auf < 0.07) c = vec4(0.93, 1.0, 1.0, 0.85); else if (auf < 0.1) c = vec4(0.1, 0.3, 0.45, 0.5);
+      // Für das Alien sind die Wände unten: Glanz ohne Scheibe hinge in der Luft.
+      c.a *= 1.0 - 0.9 * uTief;
     } else if (vArt < 1.5) {
       // Schimmert wie eine Seifenblase, am Rand hell, mit Glanz auf jeder Welle.
       vec2 rand = min(vFeld, vMass - vFeld); float ecke = vFeld.y - (vMass.y - 0.55), x = (vFeld.x / vMass.x - 0.5) * 2.0;
