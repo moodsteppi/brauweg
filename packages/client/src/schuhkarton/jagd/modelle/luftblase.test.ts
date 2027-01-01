@@ -50,7 +50,7 @@ describe('Am Fisch', () => {
   it.each(SKINS)('Figur %i: Eine Hand bleibt an der Flosse, geradeaus und in der Kurve', (skin) => {
     const m = baueMensch({ farbe: skin, guete: 'niedrig' }), griff = new Vector3(FLOSSENGRIFF.x, FLOSSENGRIFF.y, FLOSSENGRIFF.z);
     for (const dreht of [0, 1.8, -1.8]) {
-      for (let i = 0; i < 90; i++) { m.gruppe.rotation.y += dreht * BILD; m.zustand('am_fisch', 4.5); m.aktualisieren(BILD); }
+      for (let i = 0; i < 90; i++) { m.gruppe.rotation.y += dreht * BILD; m.zustand('haengt_am_fisch', 4.5); m.aktualisieren(BILD); }
       const nah = Math.min(...punkte(m).map((p) => p.distanceTo(griff)));
       expect(nah, `dreht ${dreht}`).toBeLessThan(0.05);
     }

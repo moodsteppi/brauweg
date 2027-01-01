@@ -196,7 +196,7 @@ function schuettelt(p: Pose, l: Lauf): void {
 export const WASSERHALTUNGEN = {
   taucht: { haltung: taucht, haerte: 7, haengt: true },
   laeuft_am_grund: { haltung: laeuftAmGrund, haerte: 7, haengt: true },
-  am_fisch: { haltung: amFisch, haerte: 11, haengt: true },
+  haengt_am_fisch: { haltung: amFisch, haerte: 11, haengt: true },
   elektrisiert: { haltung: elektrisiert, haerte: 17, haengt: true },
   wirbelt: { haltung: wirbelt, haerte: 16, haengt: true },
   zappelt_nass: { haltung: zappeltNass, haerte: 10, haengt: true },

@@ -36,7 +36,7 @@ import { useLage, type Lage, type Spielquelle } from './lage';
 import { verbindePadtasten } from './padtasten';
 import { verbindeTasten, type Tasten } from './tasten';
 import { hinweisSatz } from './texte';
-import { brauchtTakt, brauchtTempo, hatKnopf, kannLoslassen, ziehtSofort } from './tun';
+import { brauchtTakt, brauchtTempo, hatKnopf, kannLoslassen, wirktGehalten, ziehtSofort } from './tun';
 import type { Uebungsziel } from './uebungslauf';
 import { Verlaengerungsrand } from './Verlaengerungsrand';
 import { Zeichen } from './Zeichen';
@@ -88,7 +88,7 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
     if (brauchtTakt(mensch.tat.art)) { fuehle(quelle.zug()?.sitzt ? 'sitzt' : 'druck'); onZiehen(); return; }
     if (ziehtSofort(mensch.tat.art)) { fuehle('halten'); onZiehen(); return; }
     if (brauchtTempo(mensch.tat.art)) { fuehle((quelle.gerappelt() ?? 1) < 1 ? 'halten' : 'druck'); onZiehen(); return; }
-    if (mensch.tat.art === 'umkehren' || mensch.tat.art === 'segeln') { kurzSpringen(); return; }
+    if (mensch.tat.art === 'umkehren' || mensch.tat.art === 'segeln' || wirktGehalten(mensch.tat.art)) { kurzSpringen(); return; }
     if (mensch.tat.art === 'unterwegs' || mensch.tat.art === 'klebt') return;
     // Auch „nichts“ geht mit der Taste an den Server: Vielleicht steht man dort schon vor etwas, das dieses Gerät noch nicht sieht.
     if (hatKnopf(mensch.tat.art)) fuehle('halten');
@@ -99,9 +99,10 @@ export function Anzeige({ quelle, verbunden, knackt = false, tu, springen, onZie
   const druck = (an: boolean): void => {
     if (!an) { if (springt.current) { springt.current = false; springen(false); } return; }
     if (!mensch || !dabei) return;
-    if (hatKnopf(mensch.tat.art)) { tun(); return; }
-    if (!mensch.frei) return;
-    fuehle('druck');
+    const haelt = wirktGehalten(mensch.tat.art);
+    if (hatKnopf(mensch.tat.art) && !haelt) { tun(); return; }
+    if (!mensch.frei && !haelt) return;
+    fuehle(mensch.tat.art === 'festhalten' ? 'halten' : 'druck');
     springt.current = true;
     springen(true);
   };

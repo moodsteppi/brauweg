@@ -3,11 +3,12 @@ import { Group, Quaternion, Vector3, type Matrix4 } from 'three';
 
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KNALLUM, LOSUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
+import { imWasser } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import { ROHREBENE } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { verteileSkins } from '@brauweg/schuhkarton-kern/jagd/skins';
 import { STADTEBENE, STADTFEST } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { imSchaum } from '@brauweg/schuhkarton-kern/jagd/wanne';
-import type { Blattsprung, Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Ritt, Schlupf, Sicht, Sitz, Wandhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { Blattsprung, Flaeche, MenschId, MenschSicht, MenschZustand, Punkt, Punkt3, Ritt, Schlupf, Sicht, Sitz, SkinId, Wandhalt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KANTE, RITT, SCHLAG, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { taktanteil } from './alienfuehrung';
@@ -20,6 +21,7 @@ import type { Menschfigur } from './modelle/auswahl';
 import { amLagerfeuer, type Fluchtbild } from './modelle/flucht/ablauf';
 import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { Farbhauben } from './modelle/farbhaube';
+import { Luftblasen } from './modelle/luftblase';
 import { haubenweite, Schaumhauben } from './modelle/schaumhaube';
 import type { Fuesse } from './laub';
 import { traegerVon } from './oberflaeche/aliens';
@@ -49,6 +51,10 @@ export interface Haltungslage {
   klebt?: boolean;
   /** Er reitet, und das tut sie mit ihm gerade. `anWand`: Sie hängt dabei an einer Wand. */
   ritt?: { lage: Ritt['lage']; anWand: boolean } | null;
+  /** Er ist im großen Aquarium. */
+  imWasser?: boolean;
+  /** So lange (s) ist er schon wieder heraus. */
+  trocken?: number;
   /** Er hat die Kurbel am Damm in den Händen: So steht sie gerade, in Umdrehungen. */
   kurbel?: number | null;
 }
@@ -61,9 +67,29 @@ const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbe
 /** Der Farbeimer ist keine Sabotage und hat keine Nummer im Kern; er lässt sich anfassen wie der kleinste Dominostein. */
 export const EIMERGRIFF = -1;
 
+/** So lange (s) schüttelt sich, wer herauskommt. */
+const SCHUETTELT = 0.7;
+/** Im großen Aquarium: Dort läuft, zappelt und knackt man anders. `null`: wie an der Luft. */
+function unterWasser({ zustand, tempo, takt }: Haltungslage): { name: MenschZustandsname; tempo: number } | null {
+  switch (zustand) {
+    case 'taucht': return { name: 'taucht', tempo };
+    case 'haengt_am_fisch': return { name: 'haengt_am_fisch', tempo };
+    case 'elektrisiert': return { name: 'elektrisiert', tempo: 0 };
+    case 'steht': case 'laeuft': return { name: 'laeuft_am_grund', tempo };
+    case 'springt': case 'faellt': return { name: 'taucht', tempo };
+    case 'zappelt': return { name: 'zappelt_nass', tempo: takt ?? 0 };
+    case 'knackt': return { name: 'knackt_nass', tempo };
+    case 'geworfen': return { name: 'wirbelt', tempo };
+    default: return null;
+  }
+}
+
 /** Welche Haltung das Modell zeigt und wie schnell. */
 export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: number } {
   if (l.imAuto) return l.zustand === 'faehrt' ? { name: 'faehrt', tempo: l.tempo } : { name: 'haengt_im_auto', tempo: l.takt ?? 0 };
+  if (l.imWasser) { const nass = unterWasser(l); if (nass) return nass; }
+  // Wer eben herauskam und stehen bleibt, schüttelt sich.
+  if (l.zustand === 'steht' && (l.trocken ?? Infinity) < SCHUETTELT) return { name: 'schuettelt', tempo: 0 };
   if (l.ritt) return { name: l.ritt.anWand ? 'an_der_wand' : l.ritt.lage === 'segelt' ? 'segelt' : 'auf_dem_tier', tempo: l.tempo };
   if (l.zustand === 'zappelt') return { name: 'zappelt', tempo: l.takt ?? 0 };
   if (l.zustand === 'zieht_hoch') return { name: 'zieht_hoch', tempo: (l.hoch ?? 0) / KANTE.dauer };
@@ -80,10 +106,6 @@ export function haltungAus(l: Haltungslage): { name: MenschZustandsname; tempo: 
   if (l.zustand === 'fliegt') return { name: 'faehrt', tempo: l.tempo };
   if (l.blatt && (l.zustand === 'federt' || l.zustand === 'schnellt')) return blatthaltung(l.blatt, l.blatt.fuesse);
   if (l.zustand === 'duckt' || l.zustand === 'huscht' || l.zustand === 'zuckt') return l.netz ? netzhaltung(l.netz) : { name: 'steht', tempo: 0 };
-  // Platzhalter, bis die Figur unter Wasser eigene Haltungen hat (taucht, haengt_am_fisch, elektrisiert).
-  if (l.zustand === 'taucht') return { name: 'schwimmt', tempo: l.tempo };
-  if (l.zustand === 'haengt_am_fisch') return { name: 'klettert', tempo: l.tempo };
-  if (l.zustand === 'elektrisiert') return { name: 'faellt', tempo: 0 };
   if (l.zustand === 'schluepft') return { name: l.schlupf ? schlupfhaltung(l.schlupf.ding, l.schlupf.raus) : 'laeuft', tempo: l.tempo };
   if (l.zustand === 'knackt' && typeof l.kurbel === 'number') return { name: 'dreht_kurbel', tempo: l.kurbel };
   return { name: l.zustand, tempo: l.tempo };
@@ -106,6 +128,8 @@ interface Figur {
   netzuhr: Netzuhr;
   /** So lange (s) ist er schon aus dem Schaum heraus; Infinity: kein Schaum auf dem Kopf. */
   schaum: number;
+  /** So lange (s) ist er schon aus dem Aquarium heraus; Infinity: Er war nicht darin. */
+  trocken: number;
   /** Sekunden seit dem letzten Wölkchen hinter ihr, solange sie rutscht. */
   staubt: number;
   imAuto: boolean;
@@ -135,7 +159,7 @@ const AUFSPRUNG = 0.75;
 /** Näher (m) steht jeder, der am Damm kurbelt, und so lange (s) braucht er im Bild bis vor die Kurbel und wieder zurück. */
 const KURBELN = { nah: 1.8, tritt: 0.28 } as const;
 /** Was bei einem Neuanfang vergessen ist. */
-const VERGESSEN = { aufsprung: null, gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, schwebt: null, klebt: null, kurbelt: 0 } as const;
+const VERGESSEN = { aufsprung: null, gehalten: false, geworfen: null, dreh: 0, schlupf: null, prall: null, staubt: 0, imAuto: false, satz: null, schaum: Infinity, trocken: Infinity, schwebt: null, klebt: null, kurbelt: 0 } as const;
 const HIER: Punkt = { x: 0, z: 0 }, OBEN = new Vector3(0, 1, 0);
 /** So hoch (m) ist die Hüfte: Darum dreht sich, wer im Film durch die Luft wirbelt. */
 const HUEFTE = 0.55;
@@ -154,6 +178,8 @@ export class Figuren {
   private readonly hauben = new Schaumhauben();
   /** Wen der Farbeimer traf. */
   private readonly farbhauben = new Farbhauben();
+  /** Um den Kopf von jedem, der im Aquarium ist. */
+  private readonly luftblasen = new Luftblasen();
 
   /** So steht die Kurbel am Damm in diesem Bild, in Umdrehungen; die Szene sagt es vor `stelle`. */
   kurbel: number | null = null;
@@ -171,7 +197,7 @@ export class Figuren {
       this.gruppe.add(gruppe);
       horche((t) => { if (this.geht) beiTritt?.(t, this.geht, gruppe.position.y); });
     }
-    this.gruppe.add(this.hauben.gruppe, this.farbhauben.gruppe);
+    this.gruppe.add(this.hauben.gruppe, this.farbhauben.gruppe, this.luftblasen.gruppe);
     for (const id of GLAESER) this.liste.set(id, { modell: modelle.get(id)!, da: false, ...VERGESSEN, netzuhr: new Netzuhr(), imGlas: null, skin: id });
   }
 
@@ -212,7 +238,7 @@ export class Figuren {
    */
   stelle(b: Ablaufbild, dt: number, haelt: (id: number) => boolean, eigeneZeigen: boolean, fest: readonly Flaeche[], ebene: Ebene = 'oben', sitz: Autositz | null = null, film: Fluchtfigur | null = null, tier: Tiersitz | null = null): void {
     this.flecken.length = this.rutscher.length = this.fuesse.length = 0;
-    this.hauben.beginne(); this.farbhauben.beginne();
+    this.hauben.beginne(); this.farbhauben.beginne(); this.luftblasen.beginne(dt);
     this.besetze(b.neu.sitze);
     const zeit = b.von.zeit + (b.bis.zeit - b.von.zeit) * b.t, sabotage = new Map(b.bis.streiche.flatMap((s) => (s.mensch === null || zeit < s.seit ? [] : [[s.mensch, { nr: s.nr, t: zeit - s.seit }] as const])));
     const ich = b.neu.ich.mensch, taktVon = (s: Sicht, id: MenschId): number | undefined => { const t = traegerVon(s, id)?.traegt; return t ? taktanteil(t, b.um) : undefined; };
@@ -292,7 +318,10 @@ export class Figuren {
       const springt = reitet && steigt ? (f.aufsprung!.seit < RITT.steigt * RITT.duckt ? 'holt_aus' : 'springt') : this.springe(f, dt);
 
       const netz = f.netzuhr.bild(!inHand && !imAuto && !reitet ? l.netz ?? null : null, dt);
-      const { name, tempo } = haltungAus({ zustand, netz, kurbel: kurbelt ? this.kurbel : null, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: m.zustand === 'sabotiert' && b.bis.eimer.lage !== 'steht' && !b.bis.streiche.some((s) => s.mensch === id && s.stufe !== 'vorbei') ? { nr: EIMERGRIFF, t: zeit - b.bis.eimer.seit! } : sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto: imAuto && !reitet, ritt: reitet && { lage: reitet.lage, anWand: l.ritt ? l.ritt.nx !== 0 || l.ritt.nz !== 0 : false } });
+      // In der Hand sagt das Bild, wo sie ist: Die Hand zieht sie auch aus dem Wasser heraus.
+      const nass = imWasser(inHand ? gruppe.position : o);
+      f.trocken = nass ? 0 : f.trocken + dt;
+      const { name, tempo } = haltungAus({ imWasser: nass, trocken: f.trocken, zustand, netz, kurbel: kurbelt ? this.kurbel : null, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: m.zustand === 'sabotiert' && b.bis.eimer.lage !== 'steht' && !b.bis.streiche.some((s) => s.mensch === id && s.stufe !== 'vorbei') ? { nr: EIMERGRIFF, t: zeit - b.bis.eimer.seit! } : sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto: imAuto && !reitet, ritt: reitet && { lage: reitet.lage, anWand: l.ritt ? l.ritt.nx !== 0 || l.ritt.nz !== 0 : false } });
       if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);
       f.modell.unangreifbar(m.blinkt);
       // Sich selbst hört man auch, wenn die Kamera die eigene Figur gerade nicht zeigt.
@@ -302,6 +331,7 @@ export class Figuren {
       f.schaum = l.zustand === 'schwimmt' && imSchaum(o) ? 0 : f.schaum + dt;
       if (gruppe.visible) this.hauben.setze(gruppe.matrixWorld, f.modell.kopf.ort, f.modell.kopf.breit, f.modell.kopf.hoch, haubenweite(f.schaum));
       if (gruppe.visible) this.farbhauben.setze(gruppe.matrixWorld, f.modell.kopf.ort, f.modell.kopf.breit, f.modell.kopf.hoch, m.bunt ?? null);
+      if (gruppe.visible) this.luftblasen.setze({ id, skin: f.skin as SkinId, figur: gruppe.matrixWorld, kopf: f.modell.kopf.ort, drin: nass });
 
       if (gruppe.visible && !inHand && !imAuto && !reitet && l.gang === null && l.zustand !== 'schwimmt') {
         const p = gruppe.position, wo = ebeneVon(o.y), y = l.amBoden || wo === 'tunnel' ? p.y - hoch : bildhoehe({ x: p.x, y: wo === 'rohr' ? ROHREBENE : wo === 'stadt' ? flaecheUnter(p.x, p.z, o.y + 0.1, STADTFEST)?.y ?? STADTEBENE : flaecheUnter(p.x, p.z, o.y + 0.1, fest)?.y ?? 0, z: p.z });
@@ -310,9 +340,9 @@ export class Figuren {
       }
       if ((gruppe.visible || id === ich) && !inHand && !imAuto && !reitet && l.gang === null && !f.schwebt) this.fuesse.push({ mensch: id, x: o.x, y: o.y, z: o.z, tempo: l.tempo, blatt: l.blatt ?? null, netz });
     }
-    this.hauben.fertig(); this.farbhauben.fertig();
+    this.hauben.fertig(); this.farbhauben.fertig(); this.luftblasen.fertig();
   }
-  entsorgen(): void { this.hauben.entsorgen(); this.farbhauben.entsorgen(); }
+  entsorgen(): void { this.hauben.entsorgen(); this.farbhauben.entsorgen(); this.luftblasen.entsorgen(); }
 
   /** Stellt sie genau so hin, ohne dass die Regeln etwas davon wissen. Neigen und Rollen gehen um die Hüfte. */
   private setze(f: Figur, { x, y, z, gier, neigt = 0, rollt = 0, haltung, tempo }: NonNullable<Fluchtbild['figur']>, sitz: Matrix4 | null, dt: number): void {
