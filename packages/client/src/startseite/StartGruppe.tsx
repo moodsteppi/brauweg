@@ -2379,11 +2379,11 @@ function FreundZeile({
   );
 }
 
-/** Nur der Raid kennt Teams. */
 /** Gruppe und Spiel, für die man in dieser Sicht zugesagt hat; sonst null. */
 const zusageFuer = (g: GruppenSicht | null | undefined): string | null =>
   g?.mitglieder.find((m) => m.id === g.ich)?.bereit ? `${g.id} ${g.ziel ?? g.arena ?? g.modus.spiel}` : null;
 
+/** Nur der Raid kennt Teams. */
 const zielTeam = (ziel: Gruppenziel, art: string | undefined): RaidTeamgroesse | undefined => (ziel === 'raid' ? raidTeam(art) : undefined);
 
 /** Schuhkarton für eine Gruppe: gleiche Kennung = gleicher Raum; `chef` wird dort Gastgeber. Den Namen kennt die Seite selbst. */
