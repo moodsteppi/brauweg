@@ -31,7 +31,7 @@
 import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Bereich, type Oeffnung } from './grund.js';
 import { GARAGE_MASS, kreiswinkelIn, ortImPlan, ortIn, rechteckIn, winkelIn } from './garagenplan.js';
-import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
+import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, SPACARIUM, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, KESSEL, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
 import { imSchaum } from './wanne.js';
@@ -46,7 +46,7 @@ import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, 
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH, TAUCHEN } from './werte.js';
 import { BECKEN as AQUARIUM, FILTERKLAPPE, STEGBRETT, UNTERWASSERKISTEN } from './aquarium.js';
-import { BECKENKOERPER, SPACARIUMGLAS, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
+import { BECKENKOERPER, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
 import { BADECKE, EICHHORNAST, FLUSSBOGEN, KIPPFENSTER, MAEHER, RIESENBAUM, SCHNEISE, SPALIER, STEG, WILDABLAGEN, WILDFLUCHTEN, WILDGARTEN, WILDKAESTEN, imWildgartenMit } from './wildgarten.js';
@@ -194,6 +194,8 @@ export const BADBODEN: Flaeche = { id: 'badboden', y: 0, dicke: 0.1, ...von(BAD.
 /** Und der im Heizraum und im Spinnentunnel, soweit er über das Bad hinausreicht. Dass der Tunnel im Bild bergab führt, wissen die Regeln nicht. */
 export const GANGBODEN: Flaeche = { id: 'gangboden', y: 0, dicke: 0.1, ...von(BAD.x1, VERBINDUNG.x1, GRUND.z1, VERBINDUNG.z1) };
 /** Nichts davon ist im Weg: Darauf steht man. */
+/** Das Stück Weltall auf dem Futtertisch: ein Glasklotz, in den niemand hineinkommt. Der Rand davor bleibt frei. */
+const SPACARIUMGLAS: Flaeche = { id: 'spacarium', y: SPACARIUM.hoehe, dicke: SPACARIUM.hoehe - SPACARIUM.boden, ...von(SPACARIUM.x0, SPACARIUM.x1, SPACARIUM.z0, SPACARIUM.z1) };
 export const BOEDEN: ReadonlySet<Flaeche> = new Set([BODEN, GARAGENBODEN, BADBODEN, ...WILDBOEDEN, GANGBODEN, TERRARIENBODEN]);
 
 /** Die Stücke einer Wand zwischen ihren Öffnungen, längs gemessen. */
@@ -434,7 +436,7 @@ export const MOEBEL: readonly Moebel[] = [
   ...WELTBECKEN.map((w) => { const r = von(w.x0, w.x1, w.z0, w.z1); return moebel('becken', r.x, r.z, r.b, r.t, w.hoehe - w.boden, false, w.boden); }),
   ...TISCHBEINE.map(({ tisch, x, z }) => moebel('saeule', x, z, TISCHBEIN, TISCHBEIN, tisch === 'momotisch' ? MOMOTISCH.hoehe : BECKENTISCH.hoehe)),
   // Der bequeme Weg hinauf: über den Sandsack auf die Bücher und von dort auf den großen Tisch, und über das Futter auf den kleinen.
-  moebel('sandsack', 56.45, 55.4, 1.5, 1.5, 0.8), moebel('buecher', 54.8, 55.35, 1.8, 1.6, 1.6), moebel('futtersack', 60.6, 54.9, 1.4, 1.5, 1.25),
+  moebel('sandsack', 56.45, 55.4, 1.5, 1.5, 0.8), moebel('buecher', 54.8, 55.15, 1.8, 1.6, 1.6), moebel('futtersack', 60.6, 54.9, 1.4, 1.5, 1.25),
   ...beine('saeule', 'futtertisch', 1),
   /*
    * Im Schuhkarton: der Parcours, über den man hinauskommt. Acht Sachen stehen ringsum an der Pappe, jede mit der nächsten in einer Flucht, wie eine
@@ -645,7 +647,7 @@ export const FEST: readonly Flaeche[] = [
   SCHRANKSTURZ,
   ...WILDBOEDEN, ...WILDTEILE,
   BADBODEN, ...BADLOECHER.map((l, i): Flaeche => ({ id: `sturz-bad-${i}`, ...von(l.von, l.bis, BADTUER.bei, BAD.z0), y: MAUER.hoehe, dicke: MAUER.hoehe - BADLOCHHOEHE })), ...BADTEILE, AUSLASSROHR,
-  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, ...BECKENKOERPER, AQUARIUMSTEG, SPACARIUMGLAS,
+  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, SPACARIUMGLAS, ...BECKENKOERPER, AQUARIUMSTEG,
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: k.y + KASTENMASS.h, dicke: KASTENMASS.h })),
 ];
 // ---------------------------------------------------------------- Dinge: verstecken, heben, wegwehen
@@ -715,7 +717,7 @@ export const DINGE: readonly Ding[] = [
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
   // Das meiste ist unter den großen Tisch geraten.
-  ding('karton', 37.7, 57.9), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('schachtel', 50.3, 53.9), ding('hocker', 59.3, 48.3), ding('klorolle', 44.0, 61.2), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
+  ding('karton', 37.7, 57.9), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('schachtel', 43, 62.6), ding('hocker', 41.5, 58), ding('klorolle', 52.2, 55), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.
@@ -965,10 +967,10 @@ export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
  */
 export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   magnet: { x: 17.0, z: 51.5 }, frost: { x: 6.0, z: 38.8 }, nagler: ortIn({ x: 57.0, z: 62.5 }), schweiss: { x: 83.5, z: 44.4 },
-  schaum: { x: 78.1, z: 46.9 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 3.5, z: 28.5 }, schwerkraft: { x: 59.6, z: 56.8 },
+  schaum: { x: 78.1, z: 46.9 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 3.5, z: 28.5 }, schwerkraft: { x: 19.5, z: 55.5 },
   harpune: { x: 57.2, z: 7.4 }, kaugummi: { x: 3.5, z: 34.0 },
   // Die drei für den Wildgarten liegen oben im Flur.
-  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 36.6, z: 44.2 },
+  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 7.5, z: 13 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage, Bad und bei den Terrarien an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [

@@ -111,6 +111,8 @@ const RUNDE: readonly (Punkt & { nr: number | null; eng?: boolean })[] = [
   ...[[18.4, 36.6], [28, 27], [12, 28], [45, 36], [53, 29], [58, 43], [38, 33], [25, 12], [18, 15], [27, 19], [44, 10], [57, 16], [40, 17], [12, 51], [22.4, 54], [14.6, 60.4],
     // Bei den Terrarien: vor den Becken und an der Futterstelle.
     [56, 48.6], [45.6, 57.7],
+    // Und mit der Hand im großen Aquarium.
+    [55.6, 60.4],
     // Im Wildgarten: oben links am Zulauf, um die Insel herum und vor dem Fenster.
     [-9, 53], [-11, 66], [-10.5, 81], [9.4, 71], [13.6, 68], [22, 71.6]].map(([x, z]) => ({ x: x!, z: z!, nr: null })),
   // In der Garage, in ihrem Bauplan gemessen.

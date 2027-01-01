@@ -4,8 +4,7 @@
  *
  * Alles ist `spitz`: Im Wasser zieht sich niemand an einer Kante hinauf, man schwimmt darüber.
  */
-import { BECKEN, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT, WRACK } from './aquarium.js';
-import { SPACARIUM } from './terrarienraum.js';
+import { BECKEN, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT, WASSERSPIEGEL, WRACK } from './aquarium.js';
 import type { Flaeche, Punkt3 } from './typen.js';
 
 const block = (id: string, x0: number, x1: number, z0: number, z1: number, unten: number, oben: number, mehr: Partial<Flaeche> = {}): Flaeche =>
@@ -28,8 +27,39 @@ export const BECKENKOERPER: readonly Flaeche[] = [
 ];
 /** Außen davor: das Brett vom Tisch zur oberen Wasserhaut. Es stößt an beide, dazwischen ist kein Spalt. */
 export const STEG: Flaeche = { ...block('steg', STEGBRETT.x0, STEGBRETT.x1, STEGBRETT.z0, STEGBRETT.z1, STEGBRETT.hoehe - 0.2, STEGBRETT.hoehe), spitz: false };
-/** Das Stück Weltall auf dem Futtertisch: ein Glasklotz, in den niemand hineinkommt. */
-export const SPACARIUMGLAS: Flaeche = { ...block('spacarium', SPACARIUM.x0, SPACARIUM.x1, SPACARIUM.z0, SPACARIUM.z1, SPACARIUM.boden, SPACARIUM.hoehe), id: 'spacarium' };
 
 /** In der Höhle. Dort sieht das Alien niemanden, solange die Hand nicht dicht davor ist; hineingreifen kann sie. */
 export const inRiffhoehle = (p: Punkt3): boolean => p.x > RIFFHOEHLE.x0 && p.x < RIFFHOEHLE.x1 && p.z > RIFFHOEHLE.z0 && p.z < RIFFHOEHLE.z1 && p.y > -0.5 && p.y < hoch;
+
+/** Von innen: Scheiben, Zimmerwände, Kies und Wasserspiegel. Die Wasserhäute zählen dabei als zu. */
+const INNENRAUM = { x0: x0 + glas, x1, y0: 0, y1: WASSERSPIEGEL, z0: INNEN, z1 } as const;
+/** In welchem Abschnitt der Strecke (0 bis 1) die Achse zwischen `u` und `o` liegt. */
+function abschnitt(a: number, d: number, u: number, o: number): [number, number] {
+  if (Math.abs(d) < 1e-9) return a > u && a < o ? [-Infinity, Infinity] : [Infinity, -Infinity];
+  const s = (u - a) / d, t = (o - a) / d;
+  return s < t ? [s, t] : [t, s];
+}
+/**
+ * Wie weit (m) es im Becken von `a` in Richtung `b` frei ist, höchstens bis `b`: bis Glas, Wand, Kies, Wasserspiegel, Höhlenfels, Riff oder Wrack kommt. `rand`: So weit soll man davon
+ * wegbleiben, etwa mit der Kamera. Liegt `a` selbst schon näher an etwas, zählt das nicht: Sonst käme man von dort nie weg. Reine Rechnung, für die Kamera wie für die Bots.
+ */
+export function freierWeg(a: Punkt3, b: Punkt3, rand = 0): number {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, lang = Math.hypot(dx, dy, dz), R = INNENRAUM;
+  let bis = Math.max(0, Math.min(1, abschnitt(a.x, dx, R.x0 + rand, R.x1 - rand)[1], abschnitt(a.y, dy, R.y0 + rand, R.y1 - rand)[1], abschnitt(a.z, dz, R.z0 + rand, R.z1 - rand)[1]));
+  for (const k of BECKENKOERPER) {
+    // Die Scheiben stecken schon im Innenraum.
+    if (k.id.startsWith('aquarium-glas')) continue;
+    const [y0, y1] = abschnitt(a.y, dy, k.y - k.dicke - rand, k.y + rand);
+    let ab: number, ende: number;
+    if (k.rund) {
+      const r = k.b / 2 + rand, ax = a.x - k.x, az = a.z - k.z, q = dx * dx + dz * dz, p = ax * dx + az * dz, c = ax * ax + az * az - r * r, w = p * p - q * c;
+      if (q < 1e-12) { if (c >= 0) continue; ab = -Infinity; ende = Infinity; } else { if (w <= 0) continue; ab = (-p - Math.sqrt(w)) / q; ende = (-p + Math.sqrt(w)) / q; }
+    } else {
+      const [s0, s1] = abschnitt(a.x, dx, k.x - k.b / 2 - rand, k.x + k.b / 2 + rand), [t0, t1] = abschnitt(a.z, dz, k.z - k.t / 2 - rand, k.z + k.t / 2 + rand);
+      ab = Math.max(s0, t0); ende = Math.min(s1, t1);
+    }
+    ab = Math.max(ab, y0); ende = Math.min(ende, y1);
+    if (ab < ende && ab >= 0 && ab < bis) bis = ab;
+  }
+  return bis * lang;
+}

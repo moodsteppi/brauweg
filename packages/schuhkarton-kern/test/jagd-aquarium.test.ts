@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BECKEN, FILTERKLAPPE, QUALLENFELD, REITFISCHE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WASSERSPIEGEL } from '../src/jagd/aquarium.js';
 import { DURCHGAENGE, FEST, KAESTEN, istFrei, kreisGegen, stehtImWeg } from '../src/jagd/arena.js';
+import { freierWeg } from '../src/jagd/beckenkoerper.js';
 import { WASSER, fischlage, imWasser, quallenlage } from '../src/jagd/beckenleben.js';
 import { lauffigurVon, menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { gedeckt } from '../src/jagd/deckung.js';
@@ -11,6 +12,7 @@ import { OBEN } from '../src/jagd/tauchen.js';
 import type { Lauffigur, Mensch, MenschZustand, Punkt, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, MENSCH, TAUCHEN } from '../src/jagd/werte.js';
+import { PLAETZE, TOR, amPlatz, schwimmstick } from '../src/jagd/bots/schwimmer.js';
 import { E, HAUS, gemeldet, greife as tippe, raeumeAus, rundeMitAlien, takte, zeige } from './jagd-hilfe.js';
 
 const FILTER = DURCHGAENGE.find((d) => d.art === 'filter')!;
@@ -221,4 +223,73 @@ test('Was die Figur unter Wasser trägt, geht ganz ans Gerät, und gleiche Einga
 test('Das Brett führt vom Tisch ohne Lücke bis an die obere Wasserhaut', () => {
   const x = (STEGBRETT.x0 + STEGBRETT.x1) / 2, { f } = schwimme(neueLauffigur({ x, y: STEGBRETT.hoehe, z: STEGBRETT.z0 + 0.3 }), 0, 1, false, 0.9);
   assert.ok(f.taucht && f.y > STEGBRETT.hoehe - 0.5);
+});
+
+test('Der freie Weg im Becken endet an Glas, Kies, Spiegel, Riff und Wrack, und durch den Mund geht er in die Höhle', () => {
+  const nah = (ist: number, soll: number): void => assert.ok(Math.abs(ist - soll) < 1e-6, `${ist} statt ${soll}`), m = { x: 55, y: 4, z: 59.5 };
+  nah(freierWeg(m, { x: 55, y: 4, z: 50 }), 59.5 - WASSER.z0);
+  nah(freierWeg(m, { x: 55, y: -4, z: 59.5 }, 0.3), 3.7);
+  nah(freierWeg(m, { x: 55, y: 20, z: 59.5 }), WASSERSPIEGEL - 4);
+  nah(freierWeg(m, { x: 57, y: 4, z: 59.5 }), 2);
+  nah(freierWeg({ x: 55, y: 4, z: 62.5 }, { x: 40, y: 4, z: 62.5 }), 55 - RIFFSIMS.x1);
+  nah(freierWeg({ x: 60, y: 1, z: 62.2 }, { x: 50, y: 1, z: 62.2 }), 60 - 58);
+  nah(freierWeg({ x: 54, y: 1, z: 62 }, { x: 49, y: 1, z: 62 }), 5);
+  nah(freierWeg({ x: 54, y: 1, z: 60.6 }, { x: 49, y: 1, z: 60.6 }), 54 - RIFFHOEHLE.x1);
+  nah(freierWeg({ x: 49, y: 1, z: 62 }, { x: 49, y: 6, z: 62 }, 0.2), RIFFHOEHLE.hoch - 1.2);
+});
+
+// ---------------------------------------------------------------- Computergegner
+
+test('Computergegner: Von überall im Becken findet er zu jedem Platz und zurück zur Wasserhaut, auch durch die Quallen', () => {
+  for (const von of [...PLAETZE, TOR, { x: 48.5, y: 9, z: 58.5 }, { x: 63, y: 1, z: 63 }, { x: 51, y: 4, z: 59 }, { x: 62, y: 9.5, z: 62 }]) for (const ziel of [...PLAETZE, TOR]) {
+    let f = schwimmer(von), t = 0;
+    for (; t < 40 && !amPlatz(f, ziel); t += DT) { const s = schwimmstick(f, ziel, t); f = menschSchritt(f, E(s.x, s.z, s.springen), DT, HAUS).figur; }
+    assert.ok(amPlatz(f, ziel), `von ${von.x} ${von.y} ${von.z} nach ${ziel.x} ${ziel.y} ${ziel.z}: hängt bei ${f.x.toFixed(2)} ${f.y.toFixed(2)} ${f.z.toFixed(2)}`);
+  }
+});
+
+/** Ein Bot allein im Haus; die Hand liegt still im Schlafzimmer. */
+function botrunde(saat: number): { r: Runde; f: Mensch } {
+  const r = rundeMitAlien(1, saat), f = r.welt.menschen[0]!;
+  versetze(f, { x: 56, y: 0, z: 50 });
+  r.setzeBot(f.sitz, true);
+  return { r, f };
+}
+function bisZu(r: Runde, sekunden: number, fertig: () => boolean): boolean {
+  for (let t = 0; t < sekunden && !r.vorbei; t += DT) { if (r.welt.takt % 20 === 0) zeige(r, { x: 20, z: 5 }); r.welt.pannen.length = 0; r.schritt(); if (fertig()) return true; }
+  return false;
+}
+test('Computergegner holen die Schlüssel aus den Kisten unter Wasser und kommen wieder heraus', () => {
+  for (const [i, k] of UNTERWASSERKISTEN.entries()) {
+    const { r, f } = botrunde(11 + i), nr = KAESTEN.find((e) => e.x === k.x && e.z === k.z)!.nr;
+    for (const s of r.welt.kaesten) Object.assign(s, s.nr === nr ? { zustand: 'zu', auf: 0, riegel: 2 } : { zustand: 'leer' });
+    r.welt.schluessel.noetig = 5;
+    assert.ok(bisZu(r, 120, () => r.welt.kaesten[nr]!.zustand === 'offen'), `Kiste ${nr}: ${f.zustand} bei ${f.x.toFixed(1)} ${f.y.toFixed(1)} ${f.z.toFixed(1)}`);
+    // Jetzt steht das nächste in der Küche.
+    Object.assign(r.welt.kaesten[3]!, { zustand: 'zu', auf: 0, riegel: 2 });
+    assert.ok(bisZu(r, 60, () => !f.taucht), `kommt nicht heraus, hängt bei ${f.x.toFixed(1)} ${f.y.toFixed(1)} ${f.z.toFixed(1)}`);
+  }
+});
+
+test('Computergegner fliehen durch den Filter', () => {
+  const { r, f } = botrunde(21);
+  for (const s of r.welt.durchgaenge) if (DURCHGAENGE[s.nr]!.hinaus) s.zustand = s.nr === FILTER.nr ? 'verriegelt' : 'zu';
+  for (const s of r.welt.durchgaenge) s.entdeckt = true;
+  r.welt.werkzeuge = [{ art: 'kiesel', farbe: 0, x: 0, y: 0, z: 0, gesehen: true, da: true }];
+  r.welt.schluessel.da = r.welt.schluessel.noetig;
+  assert.ok(bisZu(r, 150, () => f.ort === 'frei'), `${f.zustand} bei ${f.x.toFixed(1)} ${f.y.toFixed(1)} ${f.z.toFixed(1)}`);
+});
+
+test('Das Alien als Computergegner greift ins Wasser und holt einen heraus', () => {
+  let gefangen = 0;
+  for (let saat = 1; saat <= 5; saat++) {
+    const r = rundeMitAlien(1, saat), f = r.welt.menschen[0]!;
+    versetze(f, { x: 55, y: 3, z: 60 });
+    Object.assign(r.welt.alien.hand, { x: 56, z: 53 });
+    zeige(r, { x: 56, z: 53 });
+    r.setzeBot(0, true);
+    for (let i = 0; i < 30 / DT && f.zustand !== 'zappelt'; i++) { r.welt.pannen.length = 0; r.schritt(); }
+    if (f.zustand === 'zappelt') gefangen++;
+  }
+  assert.ok(gefangen >= 4, `${gefangen} von 5`);
 });
