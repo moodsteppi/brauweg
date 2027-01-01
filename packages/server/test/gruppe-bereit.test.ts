@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildApp } from '../src/http/app.js';
+import { APP_ORIGIN, buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
 import { GruppenDienst, type Abruf, type GruppenSicht } from '../src/gruppe/dienst.js';
@@ -198,4 +198,55 @@ test('Freundescode: fest, ohne Kontokennung; Anfrage per Code, beidseitig sind s
   const blockiert = await an(a.cara, anna);
   assert.equal(blockiert.statusCode, unbekannt.statusCode);
   assert.deepEqual(blockiert.json(), unbekannt.json());
+});
+
+/** Dasselbe Konto, aber aus der App gerufen: Die Plattform hängt allein an der Herkunft. */
+const inDerApp = (k: Konto): Konto => ({ ...k, kopf: { ...k.kopf, origin: APP_ORIGIN } });
+
+test('Zusage aus der App: Ein Ziel zählt, nicht das gesperrte Spiel von davor', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await a.zusammen(a.bert);
+  const bert = inDerApp(a.bert);
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'easypoker', auffuellen: 'bots' })).statusCode, 200);
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' })).statusCode, 200);
+  const zusage = await a.rufe(bert, 'POST', '/api/gruppe/bereit', { bereit: true });
+  assert.equal(zusage.statusCode, 200, zusage.body);
+  assert.deepEqual(zusagen(await a.stand(a.anna)), [false, true]);
+  // Und die Runde geht wirklich los: zum Schuhkarton, nicht an einen Pokertisch.
+  assert.equal((await a.bereit(a.anna)).countdownRest, 5000);
+  a.spule(5000);
+  const los = await a.stand(bert);
+  assert.equal(los.ausflug?.ziel, 'schuhkarton');
+  assert.equal(los.tisch, null);
+});
+
+test('Zusage aus der App: Ohne Ziel bleibt ein gesperrtes Spiel gesperrt, auch nach abgewähltem Ziel', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await a.zusammen(a.bert);
+  const abgelehnt = async () => {
+    const r = await a.rufe(inDerApp(a.bert), 'POST', '/api/gruppe/bereit', { bereit: true });
+    assert.equal(r.statusCode, 404, r.body);
+    assert.match(r.body, /gameNotPlayable/);
+    assert.deepEqual(zusagen(await a.stand(a.anna)), [false, false]);
+  };
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'easypoker', auffuellen: 'bots' });
+  await abgelehnt();
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' });
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: null });
+  await abgelehnt();
+});
+
+test('Start aus der App ohne Rumpf: Das gesperrte Spiel hinter dem Ziel bleibt gesperrt', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  // Allein in der Gruppe: Ohne die Freigabe stünde hier sofort ein Pokertisch.
+  await a.zusammen();
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'easypoker', auffuellen: 'bots' });
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' })).statusCode, 200);
+  const r = await a.rufe(inDerApp(a.anna), 'POST', '/api/gruppe/start');
+  assert.equal(r.statusCode, 404, r.body);
+  assert.match(r.body, /gameNotPlayable/);
+  assert.equal((await a.stand(a.anna)).tisch, null);
 });
