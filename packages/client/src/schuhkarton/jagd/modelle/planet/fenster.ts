@@ -118,8 +118,8 @@ export class Planetenfenster {
     const ort = new Vector3(MITTE.x, MITTE.y, MITTE.z), da = (kamera: Camera): boolean => { if (this.blick.neu(kamera)) this.gesehen = this.blick.sieht(ort, REICHT); return this.gesehen; };
     const kasten = new Sichtgruppe(da), flug = new Sichtgruppe((kamera) => da(kamera) && this.u > 0);
     kasten.inhalt.add(this.netz); flug.inhalt.add(...this.koerper.flatMap((k) => k.netze));
-    // Rahmen, Konsole und Hebel sind Möbel wie alle anderen und immer da; der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
-    this.teile = [this.technik.netz, this.hebel.netz, kasten, flug, this.schein];
+    // Rahmen, Konsole, Kabel und Hebel sind Möbel wie alle anderen und immer da; der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
+    this.teile = [this.technik.netz, this.technik.kabel, this.hebel.netz, kasten, flug, this.schein];
   }
   /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
   private hole(): void {

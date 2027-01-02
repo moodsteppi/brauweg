@@ -73,9 +73,10 @@ export class Filter {
       for (const y of fein ? [1.2, 3.3, 5.2] : [1.2, 5.2]) k.bei(lage(F.x - 0.75, y, F.z - 0.36), () => k.drehkoerper([[0.17, 0], [0.24, 0.02], [0.24, 0.16], [0.17, 0.18]], fein ? 9 : 6, messing));
       k.bei(lage(F.x - 0.75, 0.25, F.z - 0.36), () => k.drehkoerper([[0.34, -0.2], [0.34, 0.06], [0.2, 0.2], [0, 0.2]], fein ? 10 : 7, gehaeuse));
     }));
-    // Das Rad: acht Schaufeln mit Zähnen, um seine Mitte gebaut, nach Norden gewandt.
+    // Das Rad: acht Schaufeln mit Zähnen, um seine Mitte gebaut, nach Norden gewandt. Die Achse reicht vor bis zur Vorderwand: So löst die freie Sicht es zusammen mit dem Gehäuse auf. Kürzer
+    // bliebe es allein davor stehen und verdeckte, wer durch die Luke dahinter landet.
     k.an(rad, () => k.stueck(() => {
-      k.bei(lage(0, 0, 0, 0, -R), () => { k.drehkoerper([[0, 0.14], [0.13, 0.12], [0.17, 0.02], [0.17, -0.1]], fein ? 10 : 7, messing); });
+      k.bei(lage(0, 0, 0, 0, -R), () => { k.drehkoerper([[0, 0.28], [0.07, 0.25], [0.1, 0.12], [0.17, 0.02], [0.17, -0.1]], fein ? 10 : 7, messing); });
       for (let i = 0; i < 8; i++) k.bei(lage(0, 0, 0, 0, 0, (i / 8) * 2 * Math.PI), () => k.bei(lage(0.42, 0, 0, 0, 0.45), () => k.blatt([[-0.28, -0.05], [0.2, -0.15], [0.3, -0.05], [0.25, 0.03], [0.3, 0.12], [-0.28, 0.05]], { farbe: i % 2 ? '#ff8a6b' : '#ffb58f', muster: 'stift', linie: 1.2 })));
     }));
     // Die Klappe: ein Gitter in einem Ring, um ihre Angel gebaut, offen nach −x.
