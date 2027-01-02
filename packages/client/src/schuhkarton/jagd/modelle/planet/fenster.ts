@@ -58,6 +58,12 @@ export function widerschein(u: number): number {
   return Math.max(0.35 * portalweite(u), 0.7 * um(PHASE.stoss, 0.03), um(PHASE.kern, 0.035), um(PHASE.ring, 0.015));
 }
 
+/**
+ * Das Programm der kaputten Erde. Das `main` der heilen steht darin hinter `#ifndef INKURSION` und fällt beim Übersetzen weg; der freie Blick (freiblick.ts) hängt sich aber an das
+ * erste, das im Text steht. Mit dem alten Namen blieben am Ende zwei `main` übrig, das Programm übersetzte nicht, und der Kasten fehlte.
+ */
+const BRUCH_PUNKTE = PUNKTE.replace('void main()', 'void heilesBild()') + INKURSION_PUNKTE;
+
 /** Steht als `userData.spaeter` an einem Netz, das im Lauf der Runde etwas anderes trägt: Es ruft `zeige` einmal für jede Gestalt. */
 export type Spaeteres = (zeige: () => void, mensch: boolean) => void;
 
@@ -105,8 +111,8 @@ export class Planetenfenster {
     // Am alten Handy weniger Schritte durch die Luft, durch den verschmolzenen Körper und weniger Glut am Ende.
     const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 8 } : { LUFTSCHRITTE: 4, SCHRITTE: 20, FUNKENGLUT: 16, TREFFER_JE: 4, SPARSAM: 1 };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE, defines: fein ? { LUFTSCHRITTE: 8 } : { LUFTSCHRITTE: 4, SPARSAM: 1 } });
-    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
-    this.bruchFrei = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
+    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: BRUCH_PUNKTE, defines: { INKURSION: 1, ...schritte } });
+    this.bruchFrei = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: BRUCH_PUNKTE, defines: { INKURSION: 1, ...schritte } });
     this.netz = new Mesh(scheiben(), this.heil);
     this.netz.name = 'planetenfenster';
     // Nach allem anderen Undurchsichtigen: Was davor steht, erspart dem teuren Programm seine Bildpunkte.
