@@ -18,4 +18,11 @@ describe('Schalter im Regelblatt', () => {
     expect(namen).toContain('armutAnnounceReturnedTrumps');
     expect(namen.filter((key) => t(`regel.${key}`) === `regel.${key}`)).toEqual([]);
   });
+
+  it('nennt auch die Geberwahl beim Schwimmen beim Namen', () => {
+    expect(t('regel.geberwahl')).not.toBe('regel.geberwahl');
+    expect(regelListe('schwimmen', { asse: 'feuer', geberwahl: true })).toEqual([
+      { key: 'geberwahl', name: t('regel.geberwahl'), an: true },
+    ]);
+  });
 });
