@@ -74,9 +74,10 @@ export interface EilandRegeln {
    * WARUM ES SIE GIBT: Bis zum 07.09.2026 endete eine Runde ausschliesslich,
    * wenn der LETZTE Sitz abgegeben hatte. Einen Deckel gab es nur mittelbar
    * ueber die Zugzeit der Plattform, und die taugt hier so wenig wie bei
-   * Tafelrunde: Beide Sitze waehlen gleichzeitig, `currentActor` nennt nur den
-   * kleinsten offenen — die Zugzeit wird also bei jeder Aktion irgendeines
-   * Sitzes neu gestellt und faellt am Botsitz ganz weg.
+   * Tafelrunde: Beide Sitze waehlen gleichzeitig, `currentActor` nennt nur
+   * einen offenen — die Zugzeit wird also bei jeder Aktion irgendeines Sitzes
+   * neu gestellt und faellt am Botsitz ganz weg. Damit sie nicht vor der
+   * Rundenfrist ablaeuft, ist sie laenger (`zugzeitMs` in adapter.ts).
    */
   readonly rundenMs: number;
 }

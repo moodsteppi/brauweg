@@ -328,6 +328,14 @@ export interface EilandPartie {
    */
   readonly autoEndeNeutral?: readonly number[];
   readonly leftSeats: readonly number[];
+  /**
+   * Plaetze, die von Anfang an ein Bot spielt (`botSeats` der Plattform).
+   *
+   * Nur `amZug` liest das Feld. Ohne Bot am Tisch fehlt es, ebenso in
+   * Snapshots aus der Zeit vor dem 02.01.2027; dann gilt die reine
+   * Sitzreihenfolge. In die Sicht geht es nicht.
+   */
+  readonly botSitze?: readonly number[];
   readonly fertig: boolean;
 }
 
@@ -360,6 +368,7 @@ export function erstellePartie(
   regeln: EilandRegeln,
   sitze: readonly number[],
   saat: Saat,
+  botSitze?: readonly number[],
 ): EilandPartie {
   const zufall = baueZufall(saat);
   const { spalten, zeilen } = regeln;
@@ -441,6 +450,7 @@ export function erstellePartie(
     leerrunden: 0,
     letzte: null,
     leftSeats: [],
+    ...(botSitze && botSitze.length > 0 ? { botSitze: [...botSitze] } : {}),
     fertig: false,
   };
 }
@@ -721,19 +731,26 @@ export function istBereit(partie: EilandPartie, sitz: number): boolean {
 /**
  * Wer noch handeln muss.
  *
- * Trotz Gleichzeitigkeit ein einzelner Sitz, und zwar der kleinste, der noch
- * nicht abgegeben hat: Daran haengen bei der Plattform die Zugzeit, die
- * Bot-Uebernahme nach einem Zeitablauf und die Verlassen-Regel (siehe
- * runtime/party.ts). Dass der andere in derselben Zeit ebenfalls handeln darf,
- * stoert sie nicht — sie prueft beim Handeln nur, dass jemand fuer den eigenen
- * Sitz zieht, und den Rest ueberlaesst sie diesem Modul.
+ * Trotz Gleichzeitigkeit ein einzelner Sitz, der noch nicht abgegeben hat:
+ * Daran haengen bei der Plattform die Zugzeit, die Bot-Uebernahme nach einem
+ * Zeitablauf und die Verlassen-Regel (siehe runtime/party.ts). Dass der andere
+ * in derselben Zeit ebenfalls handeln darf, stoert sie nicht — sie prueft beim
+ * Handeln nur, dass jemand fuer den eigenen Sitz zieht, und den Rest
+ * ueberlaesst sie diesem Modul.
+ *
+ * ZUERST, WEN EIN BOT SPIELT — Auffuell-Bots und Plaetze, deren Mensch
+ * gegangen ist —, dann die Menschen, jeweils der kleinste offene Sitz. Die
+ * Plattform plant Botzuege nur fuer den genannten Sitz. Bis zum 02.01.2027 galt
+ * die reine Sitzreihenfolge: Ein Bot auf Sitz 1 kam erst dran, wenn der Mensch
+ * auf Sitz 0 abgegeben hatte, und ging leer aus, wenn vorher die Rundenfrist
+ * ablief. Den Menschen kostet der Vortritt nichts, er darf die ganze Zeit
+ * abgeben, und was im Zettel des Bots steht, sieht er nicht.
  */
 export function amZug(partie: EilandPartie): number | null {
   if (partie.fertig) return null;
-  for (const sitz of sitzeVon(partie)) {
-    if (!istBereit(partie, sitz)) return sitz;
-  }
-  return null;
+  const offen = sitzeVon(partie).filter((s) => !istBereit(partie, s));
+  const vomBot = offen.find((s) => partie.botSitze?.includes(s) || partie.leftSeats.includes(s));
+  return vomBot ?? offen[0] ?? null;
 }
 
 /**
