@@ -309,6 +309,8 @@ export interface RoundView {
   /** Dieser Sitz schuldet seine Vorbehaltsantwort noch (gleichzeitige Abfrage). */
   vorbehaltOffen?: boolean;
   armut: { role: string | null; awaiting: string | null; handoverSize: number };
+  /** Wer die Armut spielt. Fehlt bei einem aelteren Server. */
+  armutSitz?: number | null;
 }
 
 /** Was jede Partiesicht hat, egal welches Spiel. */

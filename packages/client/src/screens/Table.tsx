@@ -774,6 +774,8 @@ export function Table({
   // Welche Armut-Kartenauswahl faellig ist — die Asymmetrie steht in
   // `tisch-armut.ts`, sie ist der Grund fuer die eigene Datei.
   const kartenwahl = armutKartenwahl(round?.armut, view.legalActions);
+  // Ein aelterer Server nennt den Sitz nicht; dann wie bisher die erste Armut.
+  const armutSitz = round?.armutSitz ?? round?.vorbehalte?.find((v) => v.kind === 'armut')?.seat;
   const roundResult = round?.phase === 'finished' && round.result ? round.result : null;
   const abrechnungOffen = abschlussStep === 'abrechnung' && roundResult !== null;
   const zwischenstandOffen = abschlussStep === 'zwischenstand' && roundResult !== null;
@@ -1018,11 +1020,7 @@ export function Table({
       {/* Armut-Entscheidung als eigenes Blatt mit Erklaerung. */}
       {armutEntscheidung && !round?.pendingPflichtansage && (
         <ArmutEntscheidung
-          ansager={
-            round?.vorbehalte?.find((v) => v.kind === 'armut')?.seat !== undefined
-              ? nameOf(round!.vorbehalte.find((v) => v.kind === 'armut')!.seat)
-              : null
-          }
+          ansager={armutSitz === undefined ? null : nameOf(armutSitz)}
           onAnnehmen={() => send(armutEntscheidung.annehmen)}
           onAblehnen={() => send(armutEntscheidung.ablehnen)}
         />

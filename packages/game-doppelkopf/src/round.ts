@@ -1358,6 +1358,11 @@ export interface PlayerView {
     readonly awaiting: 'decide' | 'handover' | 'return' | null;
     readonly handoverSize: number;
   };
+  /**
+   * Wer die Armut spielt, null ohne Armut. Aus `vorbehalte` laesst es sich
+   * nicht ablesen: Dort steht fuer den Betrachter auch seine eigene, unterlegene.
+   */
+  readonly armutSitz: number | null;
 }
 
 /**
@@ -1552,6 +1557,7 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
       imSolo: state.rs.spInSolo,
     },
     armut: { role, awaiting, handoverSize },
+    armutSitz: a ? a.seat : null,
   };
 }
 

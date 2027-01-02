@@ -223,3 +223,25 @@ describe('Neue Gabe nach dem Schmeißen', () => {
     expect(nachher).toEqual(hand());
   });
 });
+
+describe('Armut am Doppelkopftisch', () => {
+  it('fragt im Namen dessen, der die Armut spielt, auch wenn man selbst eine hatte', () => {
+    const start = gabe({ armut: true }, (p) => wer(p, 'armut').length > 1);
+    const arme = wer(start, 'armut').slice(0, 2);
+    // Der Unterlegene antwortet zuerst, sein Vorbehalt steht also vorn in der Liste.
+    const spiele = (zuerst: number): Partie =>
+      antworten(start, [zuerst, ...start.seats.filter((s) => s !== zuerst)], { [arme[0]!]: 'armut', [arme[1]!]: 'armut' });
+    const ich = arme.find((s) => spiele(s).current!.armut!.seat !== s)!;
+    let partie = spiele(ich);
+    const ansager = partie.current!.armut!.seat;
+    while (doppelkopf.currentActor(partie) !== ich) {
+      const gefragt = doppelkopf.currentActor(partie)!;
+      partie = doppelkopf.act(partie, gefragt, { type: 'armutDecline', seat: gefragt });
+    }
+
+    zeige(partie, ich);
+    expect(document.querySelector('.doko-sheet--armut p')?.textContent).toBe(
+      tf('doko.armut.text', { wer: NAMEN[ansager]! }),
+    );
+  });
+});
