@@ -31,11 +31,11 @@ async function setup(t: TestContext) {
     runtime.shutdown?.();
   });
   const konten: Konto[] = [];
-  for (const name of ['Anna', 'Bert', 'Cara']) {
+  for (const name of ['Anna', 'Bert', 'Cara', 'Dora']) {
     const { accountId } = await createVerifiedAccount(ctx, name);
     konten.push({ authorization: `Bearer ${await createSession(ctx.auth, accountId)}` });
   }
-  const [anna, bert, cara] = konten as [Konto, Konto, Konto];
+  const [anna, bert, cara, dora] = konten as [Konto, Konto, Konto, Konto];
   const rufe = (wer: Konto, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
     app.inject({ method, url, headers: wer, ...(payload ? { payload } : {}) });
   const waehle = (startKarten: number, auffuellen?: 'bots' | 'online' | 'keine', sitze?: number) =>
@@ -45,7 +45,7 @@ async function setup(t: TestContext) {
     for (const k of wer) assert.equal((await rufe(k, 'POST', `/api/gruppe/beitreten/${code}`)).statusCode, 200);
   };
   const stand = async () => ((await rufe(anna, 'GET', '/api/gruppe')).json() as Abruf).gruppe;
-  return { rufe, waehle, beitreten, stand, anna, bert, cara };
+  return { rufe, waehle, beitreten, stand, anna, bert, cara, dora };
 }
 
 function abgelehnt(antwort: { statusCode: number; body: string }): void {
@@ -93,4 +93,22 @@ test('der Start lehnt vor dem Countdown ab, wenn das Auffüllen seit der Wahl ge
   const start = await a.rufe(a.anna, 'POST', '/api/gruppe/start', { auffuellen: 'keine' });
   assert.equal(start.statusCode, 200, start.body);
   assert.ok((start.json() as GruppenSicht).tisch, 'zu zweit mit sieben Karten geht');
+});
+
+test('sind alle bereit, läuft kein Countdown an, wenn die Gruppe seit der Wahl zu groß geworden ist', async (t) => {
+  const a = await setup(t);
+  const bereit = async (wer: Konto) => (await a.rufe(wer, 'POST', '/api/gruppe/bereit', { bereit: true })).json() as GruppenSicht;
+  await a.beitreten(a.bert, a.cara);
+  assert.equal((await a.waehle(7, 'keine')).statusCode, 200);
+  await a.beitreten(a.dora);
+  for (const wer of [a.anna, a.bert, a.cara]) await bereit(wer);
+  const danach = await bereit(a.dora);
+  assert.equal(danach.countdownRest, null, '4 × 7 Karten gibt es nicht');
+  assert.ok(danach.startFehler, 'die Gruppe erfährt den Grund gleich');
+  assert.ok(danach.mitglieder.every((m) => !m.bereit), 'die Zusagen sind verfallen');
+
+  // Mit sechs Karten geht derselbe Tisch.
+  assert.equal((await a.waehle(6, 'keine')).statusCode, 200);
+  for (const wer of [a.anna, a.bert, a.cara]) await bereit(wer);
+  assert.equal((await bereit(a.dora)).countdownRest! > 0, true);
 });

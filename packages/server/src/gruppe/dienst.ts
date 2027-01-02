@@ -504,7 +504,19 @@ export class GruppenDienst {
     if (gruppe.mitglieder.length < 2 || !this.alleBereit(gruppe)) return;
     if (gruppe.countdown || gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined) return;
     const fuehrung = gruppe.mitglieder.find((m) => m.kontoId === gruppe.fuehrt)!;
-    this.countdownStarten(gruppe, gruppe.startWunsch ?? { auffuellen: gruppe.modus.auffuellen ?? 'online', name: fuehrung.name });
+    const wunsch = gruppe.startWunsch ?? { auffuellen: gruppe.modus.auffuellen ?? 'online', name: fuehrung.name };
+    // Seit der Wahl kann die Gruppe gewachsen sein: Trägt der Regelsatz den größeren Tisch nicht,
+    // kommt die Meldung jetzt und nicht erst nach dem Countdown.
+    const { spiel, config, sitze } = gruppe.modus;
+    if (!gruppe.arena && !gruppe.ziel && config != null) {
+      try {
+        this.pruefeRegelsatz(spiel, config, gruppe.mitglieder.length, wunsch.auffuellen, sitze);
+      } catch {
+        this.startGescheitert(gruppe);
+        return;
+      }
+    }
+    this.countdownStarten(gruppe, wunsch);
   }
 
   private countdownStarten(gruppe: Gruppe, wunsch: { auffuellen: Auffuellen; name: string }): void {
@@ -514,6 +526,11 @@ export class GruppenDienst {
     setTimeout(() => {
       if (gruppe.countdown === countdown) void this.countdownWeiter(gruppe);
     }, 5000).unref();
+  }
+
+  private startGescheitert(gruppe: Gruppe): void {
+    this.verwerfeBereitschaft(gruppe);
+    gruppe.startFehler = 'Der Tisch konnte mit diesen Einstellungen nicht starten.';
   }
 
   /** Alle Zusagen verfallen — nach einem Wechsel, wenn jemand geht und nach dem Start. */
@@ -894,8 +911,7 @@ export class GruppenDienst {
       if (gruppe.ziel) this.ausflugStarten(gruppe, gruppe.ziel);
       else await this.ausfuehren(gruppe, gruppe.fuehrt, start.auffuellen);
     } catch {
-      this.verwerfeBereitschaft(gruppe);
-      gruppe.startFehler = 'Der Tisch konnte mit diesen Einstellungen nicht starten.';
+      this.startGescheitert(gruppe);
     }
   }
 
