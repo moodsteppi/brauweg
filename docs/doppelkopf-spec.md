@@ -304,6 +304,10 @@ mit x4 (Doppelbock), Runde 5 mit x2.
 Reihenfolge bei mehreren gleichzeitig Vorgeführten: **nach Sitzreihenfolge ab
 Vorhand.**
 
+**Am 5er-Tisch setzt der Geber aus.** Wer die letzte Runde gibt, kann in ihr kein
+Solo mehr spielen. Hat er sein Pflichtsolo noch offen, wird er deshalb schon in
+der **vorletzten** Runde vorgeführt, auch wenn sonst niemand mehr eines schuldet.
+
 ### 3.10 Zählweise
 
 **Nur klassische Spielpunkte.** Keine DDV-Turnierpunkte.
