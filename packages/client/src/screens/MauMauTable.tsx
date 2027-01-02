@@ -5,7 +5,7 @@ import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
-import { HandCard, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
+import { HandCard, partieEnde, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
@@ -136,8 +136,14 @@ export function MauMauTable({
     );
   }
 
-  if (v.fertig) {
-    const ende: ViewMessage<BaseGameView> = {
+  // Wie `letzteRunde` im Modul: Mit erreichter Punktegrenze ist die Partie zu Ende gespielt.
+  const grenze = v.regeln.bisPunkte > 0 && Math.max(...v.punkte) >= v.regeln.bisPunkte;
+  const gespielt = v.verlauf.length;
+  const ende = partieEnde(view, v.fertig, table, { gespielt, geplant: grenze ? gespielt : v.runden });
+  // Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie wegtippt.
+  const schlussblatt = ende.abgebrochen && v.pause && !!v.ergebnis && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
+    const endsicht: ViewMessage<BaseGameView> = {
       ...view,
       view: {
         roundIndex: v.runde - 1,
@@ -149,12 +155,13 @@ export function MauMauTable({
     };
     return (
       <PartyEnd
-        view={ende}
+        view={endsicht}
         party={party}
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
         kt={{ spiel: 'skat', figuren }}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: v.verlauf.length } : undefined}
       />
     );
   }
@@ -403,10 +410,11 @@ export function MauMauTable({
           ich={ich}
           deck={deck}
           nameOf={nameOf}
-          deadline={view.interludeDeadline ?? null}
-          kannWeiter={!v.zuschauer && v.weiterOffen.includes(ich)}
+          deadline={schlussblatt ? null : (view.interludeDeadline ?? null)}
+          kannWeiter={schlussblatt || (!v.zuschauer && v.weiterOffen.includes(ich))}
           onWeiter={() => {
-            sende({ type: 'weiter' });
+            // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+            if (!schlussblatt) sende({ type: 'weiter' });
             setAbrechnungWeg(true);
           }}
         />

@@ -11,6 +11,7 @@ import {
   Avatar,
   HandCard,
   LetzterStich,
+  partieEnde,
   PartyEnd,
   RegelBlatt,
   Ruecken,
@@ -184,7 +185,16 @@ export function SkatTable({
    * aus. Ist die vorgemerkte Karte dann nicht bedienbar, verfaellt sie.
    */
   const [vorgemerkt, setVorgemerkt] = useState<number | null>(null);
-  const stichPhase = view?.view.round?.phase === 'stich';
+  const ende = partieEnde(
+    view,
+    view?.view.finished,
+    table,
+    // `roundIndex` steigt mit jeder abgerechneten Gabe, ist hier also ihre Zahl.
+    view && { gespielt: view.view.roundIndex, geplant: view.view.totalRounds },
+  );
+  // Nach dem Ende fliegt auch keine vorgemerkte Karte mehr los: Die Gabe steht
+  // beim Abbruch weiter auf „Stich“.
+  const stichPhase = !ende.vorbei && view?.view.round?.phase === 'stich';
   const legalKey =
     stichPhase && view?.view.round?.isMyTurn
       ? (view?.view.round?.legal ?? []).map((c) => c.id).join('.')
@@ -270,7 +280,13 @@ export function SkatTable({
     );
   }
 
-  if (view.view.finished) {
+  /*
+   * Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie
+   * wegtippt. Am Uebungstisch ist es die einzige: Dort endet die Partie immer
+   * mit ihrer ersten Gabe.
+   */
+  const schlussblatt = ende.abgebrochen && round?.phase === 'vorbei' && !!round.result && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
     return (
       <PartyEnd
         view={view}
@@ -279,6 +295,7 @@ export function SkatTable({
         spielerName={spielerName}
         onLeave={onLeave}
         kt={ktNeu ? { spiel: 'skat', figuren: ktFiguren } : undefined}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: view.view.roundIndex } : undefined}
       />
     );
   }
@@ -297,7 +314,8 @@ export function SkatTable({
   // keine Knoepfe, kein „Du bist am Zug", kein „Weiter" an den Server.
   const zuschauer = view.seat === null;
   const weiter = (): void => {
-    if (!zuschauer) send({ type: 'weiter' });
+    // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+    if (!zuschauer && !schlussblatt) send({ type: 'weiter' });
     setAbrechnungWeg(true);
   };
   // Fuer Zuschauer ist `isMyTurn` immer falsch. Der Platz unten soll trotzdem

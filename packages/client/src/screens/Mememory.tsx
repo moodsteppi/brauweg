@@ -28,6 +28,7 @@ import {
 import type { ReaktionMessage } from '../protocol';
 import { PfeilLinks } from '../zeichen';
 import { useSpielVorgabe } from '../spiel-vorgabe';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { useZeitgeber } from '../zeitgeber';
 import { fuehlen } from '../fuehlen';
@@ -528,8 +529,10 @@ export function Mememory({
    */
   const dranJetzt = sicht?.dran ?? null;
   const fertig = sicht?.fertig ?? false;
+  /* Bricht die Plattform ab, meldet das Modul kein Ende. Das Brett ist weg, also ruft auch niemand mehr. */
+  const vorbei = fertig || tisch.view?.finished === true;
   useEffect(() => {
-    if (!sicht || fertig) return;
+    if (!sicht || vorbei) return;
     const takt = window.setInterval(() => {
       // Grundlos nur selten: einer in rund hundert Sekunden (botmemes.ts).
       if (Math.random() >= ZWISCHENRUF_CHANCE) return;
@@ -540,7 +543,7 @@ export function Mememory({
       if (wer !== undefined) wirfBotMeme(wer, 'zwischenruf');
     }, ZWISCHENRUF_TAKT_MS);
     return () => window.clearInterval(takt);
-  }, [sicht !== null, fertig, dranJetzt, wirfBotMeme]);
+  }, [sicht !== null, vorbei, dranJetzt, wirfBotMeme]);
 
   /**
    * Das Meme zum Ausgang: Wer gewonnen hat, jubelt; alle anderen nicht.
@@ -1580,6 +1583,25 @@ export function Mememory({
           <GastHinweis sitze={tisch.table?.seats ?? []} className="spe-text" />
         </div>
       </SpielRahmen>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Abgebrochen
+  // -------------------------------------------------------------------------
+
+  /* Nur das Modul meldet `fertig`. Bricht die Plattform ab, blieb das Brett
+     sonst stehen und nahm Tipps an, die der Server ablehnt. */
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        onLeave={verlasseUndZurueck}
+      />
     );
   }
 

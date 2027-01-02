@@ -34,6 +34,7 @@ import { Einladung } from '../minispiele/partykiste/Einladung';
 import { einzelKennung, einzelName, tischPasst } from '../minispiele/partykiste/einzelspiele';
 import { MitspielerMelden } from '../melden/MeldenBlatt';
 import type { BotLevel, SeatInfo } from '../protocol';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { useTable } from '../useTable';
 import { SpielAbschnitt, SpielRahmen, SpielWahl } from './SpielEinstieg';
@@ -148,6 +149,9 @@ export function Partykiste({
   const tisch = useTable<PartykisteSicht>(tischId, 'partykiste');
   const sicht = tisch.view?.view ?? null;
   const sitze: SeatInfo[] = tisch.table?.seats ?? tisch.party?.seats ?? [];
+  /* `rundeNr` zaehlt ab 0. Steht die Abrechnung, ist auch die laufende Runde gespielt. */
+  const gespielt = !sicht || sicht.aufstellung ? 0 : sicht.rundeNr + (sicht.phase === 'ergebnis' ? 1 : 0);
+  const ende = partieEnde(tisch.view, sicht?.fertig, tisch.table, sicht && { gespielt, geplant: sicht.runden });
 
   /*
    * Schirm an, solange das Turnier laeuft; summen, wenn man in einem
@@ -156,8 +160,8 @@ export function Partykiste({
    * Tipps am Stueck — gesummt wird zum ersten, nicht zu jedem.
    */
   useTischwache({
-    aktiv: sicht !== null && !sicht.fertig,
-    dranSchluessel: binReihumDran(sicht) && sicht ? `${sicht.rundeNr}` : null,
+    aktiv: sicht !== null && !ende.vorbei,
+    dranSchluessel: !ende.vorbei && binReihumDran(sicht) && sicht ? `${sicht.rundeNr}` : null,
   });
 
   /*
@@ -369,7 +373,7 @@ export function Partykiste({
   const { angesagt, schliessen } = useNeuerWurf(tischId, sicht !== null, sicht?.letzterWurf ?? null);
   /* Rundenintro „Runde 5 · Imposter" — am Schlüssel Rundennummer, nicht an der Sicht (CLAUDE.md).
      Nicht während der Lager-Aufstellung und nicht im Endstand. */
-  const intro = useRundenIntro(sicht && !sicht.fertig && !sicht.aufstellung ? sicht.rundeNr : null);
+  const intro = useRundenIntro(sicht && !ende.vorbei && !sicht.aufstellung ? sicht.rundeNr : null);
 
   /* ------------------------------------------------------------------ */
   /* Menü                                                                */
@@ -549,6 +553,25 @@ export function Partykiste({
   /* ------------------------------------------------------------------ */
   /* Turnier                                                             */
   /* ------------------------------------------------------------------ */
+
+  /* Abgebrochen: nicht der eigene Endstand. Der kroent einen Sieger, und hier
+     hat niemand gewonnen. */
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <>
+        <AbbruchEnde
+          view={tisch.view}
+          party={tisch.party}
+          table={tisch.table}
+          grund={ende.grund}
+          runden={gespielt}
+          onLeave={verlasseUndZurueck}
+        />
+        {/* Der letzte Wurf faellt genau beim Umschalten auf das Ende, auch hier. */}
+        <LetzterSchicht wurf={angesagt} sitze={sitze} ich={sicht.sitz} trinkmodus={sicht.trinkmodus} onZu={schliessen} />
+      </>
+    );
+  }
 
   if (sicht.fertig) {
     return (

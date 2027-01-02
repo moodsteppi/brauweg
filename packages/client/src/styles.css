@@ -1164,8 +1164,20 @@ td {
 }
 @keyframes doko-spin { to { transform: rotate(360deg); } }
 
-/* Partie-Ende */
-.doko--end { align-items: center; justify-content: center; }
+/*
+ * Partie-Ende. Bei vielen Spielern ist die Tafel hoeher als ein kleiner
+ * Bildschirm, und „Zurueck zur Lobby“ steht ganz unten: Sie muss rollen.
+ * Mittig sitzt sie ueber automatische Raender. Mit `justify-content: center`
+ * waere ihr oberer Teil nicht zu erreichen, und `safe center` kennt Safari
+ * erst ab 17.6 (wir tragen iOS 16).
+ */
+.doko--end {
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.doko--end > .doko-end-card { margin-block: auto; }
 .doko-end-card {
   width: 100%;
   max-width: 26rem;
