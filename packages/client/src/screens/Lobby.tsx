@@ -7,6 +7,7 @@ import { imUmfang } from '../umfang';
 import { tf, tn } from '../i18n/einsetzen';
 import type { BotLevel } from '../protocol';
 import { regelBild } from '../regelbilder';
+import { regelSchalter } from '../regelschalter';
 import { HbBlatt } from './HbBlatt';
 import { SpielAbschnitt, SpielRahmen, SpielWahl } from './SpielEinstieg';
 import { CodeBeitritt } from '../minispiele/partykiste/Beitrittscode';
@@ -170,7 +171,7 @@ const TabroGeraet = lazy(() => import('../minispiele/tabro/Geraet').then((m) => 
 
 /** Boolesche Regeln und die Blattwahl — das, was das Regelblatt umschaltet. */
 function schalter(config: Record<string, unknown>): [string, unknown][] {
-  return Object.entries(config).filter(([key, value]) => typeof value === 'boolean' || (key === 'deck' && typeof value === 'string'));
+  return [...regelSchalter(config), ...Object.entries(config).filter(([key, value]) => key === 'deck' && typeof value === 'string')];
 }
 
 export function Lobby({
@@ -648,7 +649,7 @@ function RegelSheet({
   onChange: (next: Record<string, unknown>) => void;
   onClose: () => void;
 }): React.JSX.Element {
-  const flags = Object.entries(config).filter(([, value]) => typeof value === 'boolean');
+  const flags = regelSchalter(config);
 
   // Scharfer Doppelkopf ist keine Ja/Nein-Regel im Regelsatz, sondern die
   // Blattwahl (deck: without9 = ohne Neunen, 40 Karten). Als Kachel fuehlt

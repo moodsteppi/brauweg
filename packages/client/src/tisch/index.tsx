@@ -38,6 +38,7 @@ import type {
   ViewMessage,
 } from '../protocol';
 import { regelBild } from '../regelbilder';
+import { regelSchalter } from '../regelschalter';
 import { useCountdown } from '../useTable';
 import { serverAdresse } from '../laufzeit';
 import { KtRaum, KtTreppchen, type KtSpiel } from '../kartentisch/Kartentisch';
@@ -386,9 +387,7 @@ export function RegelBlatt({
       .catch(() => setFehler(true));
   }, [tableId]);
 
-  const flags = config
-    ? Object.entries(config).filter(([, value]) => typeof value === 'boolean')
-    : [];
+  const flags = regelSchalter(config ?? {});
   // Die Blattwahl (Scharfer Doppelkopf = ohne Neunen) ist keine Ja/Nein-Regel,
   // gehoert aber sichtbar dazu - wie in der Tischerstellung.
   const hatBlattwahl = typeof config?.deck === 'string';

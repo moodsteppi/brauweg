@@ -142,9 +142,6 @@ export function validateRuleSet(rs: RuleSet): ValidationIssue[] {
   if (rs.hochzeit && (rs.hochzeitClarifyTricks < 1 || rs.hochzeitClarifyTricks > 3)) {
     err('HOCHZEIT_CLARIFY', 'Die Klaerungsfrist der Hochzeit muss zwischen 1 und 3 Stichen liegen.');
   }
-  if (rs.stilleHochzeit && !rs.hochzeit) {
-    err('STILLE_HOCHZEIT', 'Stille Hochzeit setzt aktivierte Hochzeit voraus.');
-  }
 
   // --- Armut ---
   if (rs.armutAnnounceReturnedTrumps && !rs.armut) {
