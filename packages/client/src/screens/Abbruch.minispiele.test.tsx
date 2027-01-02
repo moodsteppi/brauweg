@@ -33,6 +33,7 @@ vi.mock('../api', async (original) => ({
   },
 }));
 
+import { ZWISCHENRUF_TAKT_MS } from '../minispiele/mememory/botmemes';
 import { type Abbruchfall, leitung, ohneBewegung, pruefeAbbruch, stelle } from './abbruch-probe';
 import { BroBluffTable } from './BroBluffTable';
 import { DreckBroTable } from './DreckBroTable';
@@ -51,6 +52,15 @@ const kiste: Abbruchfall = {
 };
 pruefeAbbruch('Partykiste', kiste);
 
+const paare: Abbruchfall = {
+  modul: mememory,
+  sitze: 2,
+  bis: { zuege: 4 },
+  rundenSatz: null,
+  normal: /Gewonnen|Verloren|Unentschieden|gewinnt/,
+  zeichne: () => <Mememory startTisch="probe" onBack={nichts} />,
+};
+
 describe('Was beim Abbruch weiterläuft und was nicht', () => {
   beforeEach(ohneBewegung);
   afterEach(cleanup);
@@ -67,16 +77,21 @@ describe('Was beim Abbruch weiterläuft und was nicht', () => {
     expect(document.querySelector('.doko-end-card')).not.toBeNull();
     expect(document.querySelector('[data-pk-letzter]')).not.toBeNull();
   });
+
+  it.each([false, true])('Mememory: Zwischenrufe nur, solange gespielt wird (abgebrochen: %s)', async (finished) => {
+    const uhr = vi.spyOn(window, 'setInterval');
+    try {
+      stelle(paare, { finished });
+      render(paare.zeichne());
+      await act(async () => undefined);
+      expect(uhr.mock.calls.some(([, ms]) => ms === ZWISCHENRUF_TAKT_MS)).toBe(!finished);
+    } finally {
+      uhr.mockRestore();
+    }
+  });
 });
 
-pruefeAbbruch('Mememory', {
-  modul: mememory,
-  sitze: 2,
-  bis: { zuege: 4 },
-  rundenSatz: null,
-  normal: /Gewonnen|Verloren|Unentschieden|gewinnt/,
-  zeichne: () => <Mememory startTisch="probe" onBack={nichts} />,
-});
+pruefeAbbruch('Mememory', paare);
 
 pruefeAbbruch('DreckBro', {
   modul: dreckbro,

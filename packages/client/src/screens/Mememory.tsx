@@ -509,8 +509,10 @@ export function Mememory({
    */
   const dranJetzt = sicht?.dran ?? null;
   const fertig = sicht?.fertig ?? false;
+  /* Bricht die Plattform ab, meldet das Modul kein Ende. Das Brett ist weg, also ruft auch niemand mehr. */
+  const vorbei = fertig || tisch.view?.finished === true;
   useEffect(() => {
-    if (!sicht || fertig) return;
+    if (!sicht || vorbei) return;
     const takt = window.setInterval(() => {
       // Grundlos nur selten: einer in rund hundert Sekunden (botmemes.ts).
       if (Math.random() >= ZWISCHENRUF_CHANCE) return;
@@ -521,7 +523,7 @@ export function Mememory({
       if (wer !== undefined) wirfBotMeme(wer, 'zwischenruf');
     }, ZWISCHENRUF_TAKT_MS);
     return () => window.clearInterval(takt);
-  }, [sicht !== null, fertig, dranJetzt, wirfBotMeme]);
+  }, [sicht !== null, vorbei, dranJetzt, wirfBotMeme]);
 
   /**
    * Das Meme zum Ausgang: Wer gewonnen hat, jubelt; alle anderen nicht.
