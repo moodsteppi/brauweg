@@ -503,7 +503,12 @@ export function Table({
     return `${view.view.roundIndex}:${r.result.value}:${Object.values(r.result.scores).join('.')}`;
   })();
   const [showTrickPeek, setShowTrickPeek] = useState(false);
-  const [abschlussStep, setAbschlussStep] = useState<'none' | 'abrechnung' | 'zwischenstand'>('none');
+  // Der Schritt gilt nur fuer seine Runde: Wer eine ganze Runde verpasst hat,
+  // bekommt zwei fertige Runden hintereinander, ohne laufende dazwischen.
+  const [schritt, setSchritt] = useState<{ runde: string; step: 'abrechnung' | 'zwischenstand' } | null>(null);
+  const abschlussStep = schritt !== null && schritt.runde === finishedKey ? schritt.step : 'none';
+  const zeigeSchritt = (step: 'abrechnung' | 'zwischenstand'): void =>
+    setSchritt(finishedKey === null ? null : { runde: finishedKey, step });
   // Eigenes "Weiter" ist beim Server angekommen; jetzt heisst es warten,
   // bis die anderen durch sind oder die Rundenpause ablaeuft.
   const [weiterGesendet, setWeiterGesendet] = useState(false);
@@ -511,7 +516,7 @@ export function Table({
   useEffect(() => {
     if (!finishedKey) {
       setShowTrickPeek(false);
-      setAbschlussStep('none');
+      setSchritt(null);
       setWeiterGesendet(false);
       return;
     }
@@ -520,14 +525,14 @@ export function Table({
     setWeiterGesendet(false);
 
     if (prefersReducedMotion()) {
-      setAbschlussStep('abrechnung');
+      zeigeSchritt('abrechnung');
       return;
     }
 
     setShowTrickPeek(true);
     const peek = window.setTimeout(() => {
       setShowTrickPeek(false);
-      setAbschlussStep('abrechnung');
+      zeigeSchritt('abrechnung');
     }, 1500);
     return () => window.clearTimeout(peek);
     // NUR finishedKey: Waehrend der Rundenpause funkt der Server weiter
@@ -542,9 +547,20 @@ export function Table({
   // Nach einem Abbruch drängt nichts mehr: Dahinter kommt nur der Endstand.
   useEffect(() => {
     if (abschlussStep !== 'abrechnung' || ende.abgebrochen) return;
-    const t = window.setTimeout(() => setAbschlussStep('zwischenstand'), 7_000);
+    const t = window.setTimeout(() => zeigeSchritt('zwischenstand'), 7_000);
     return () => window.clearTimeout(t);
   }, [abschlussStep, ende.abgebrochen]);
+
+  // Steigt jemand aus, endet die Partie mit der laufenden Runde. Deren
+  // Auswertung will man noch sehen, bevor der Endstand kommt. Wer den Tisch
+  // erst danach oeffnet (neu geladen, zurueck vom Profil), sieht gleich ihn.
+  const laeuft = !!view && !ende.vorbei;
+  const [warDabei, setWarDabei] = useState(false);
+  useEffect(() => {
+    if (laeuft) setWarDabei(true);
+  }, [laeuft]);
+  const schlussblatt =
+    warDabei && ende.abgebrochen && finishedKey !== null && abschlussStep !== 'zwischenstand';
 
   /**
    * Name als Weg zum Profil, wo ein Konto dahintersteht. Bots und freie
@@ -583,8 +599,9 @@ export function Table({
     binDran: view?.view.round?.isMyTurn ?? false,
     gibtGerade: dealing,
     abschluss: finishedKey,
-    // Ein Abbruch hat keinen Sieger, also auch keinen Sieg- oder Niederlagenklang.
-    partieFertig: ende.vorbei && !ende.abgebrochen,
+    // Ein vorzeitiges Ende (mit `grund`) hat keinen Sieger, also auch keinen
+    // Sieg- oder Niederlagenklang. Sonst klingt es mit dem Endstand.
+    partieFertig: ende.vorbei && !schlussblatt && ende.grund === null,
     gewonnen: meinPlatz === null ? null : meinPlatz === 1,
     fehler: error,
   });
@@ -685,10 +702,6 @@ export function Table({
     Array.from({ length: seatCount }, (_, s) => ({ seat: s, isBot: !seatInfo(s)?.accountId, skin: seatInfo(s)?.skin })),
   );
 
-  // Steigt jemand aus, endet die Partie mit der laufenden Runde. Deren
-  // Auswertung will man noch sehen, bevor der Endstand kommt.
-  const schlussblatt =
-    ende.abgebrochen && round?.phase === 'finished' && !!round.result && abschlussStep !== 'zwischenstand';
   if (ende.vorbei && !schlussblatt) {
     return (
       <PartyEnd
@@ -1076,7 +1089,7 @@ export function Table({
             figur: ktNeu ? ktFiguren.get(s.seat) : undefined,
           }))}
           knownParties={round?.knownParties ?? {}}
-          onWeiter={() => setAbschlussStep('zwischenstand')}
+          onWeiter={() => zeigeSchritt('zwischenstand')}
         />
       )}
 

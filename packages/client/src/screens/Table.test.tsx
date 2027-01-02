@@ -13,10 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Der Doppelkopftisch mit echten Partien aus dem Spielmodul. Nur die Leitung
  * zum Server ist nachgestellt.
  */
-const leitung = vi.hoisted(() => ({ jetzt: null as unknown, send: vi.fn() }));
+const leitung = vi.hoisted(() => ({ jetzt: null as unknown, send: vi.fn(), spiele: vi.fn() }));
 vi.mock('../useTable', async (original) => ({
   ...(await original<typeof import('../useTable')>()),
   useTable: () => leitung.jetzt,
+}));
+vi.mock('../klang', async (original) => ({
+  ...(await original<typeof import('../klang')>()),
+  spiele: leitung.spiele,
 }));
 vi.mock('../api', async (original) => ({
   ApiError: (await original<typeof import('../api')>()).ApiError,
@@ -140,15 +144,21 @@ function zeige(partie: Partie, sitz: number | null, lage: Lage = {}): (neue: Par
   };
 }
 
+/** jsdom kennt matchMedia nicht. */
+function bewegung(reduziert: boolean): void {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (q: string) => ({ matches: reduziert, media: q, addEventListener: nichts, removeEventListener: nichts }),
+  });
+}
+
 beforeEach(() => {
   setzeSprachwahl('de');
   leitung.send.mockReset();
-  // jsdom kennt matchMedia nicht. Reduzierte Bewegung: kein Austeilen, und die
-  // Auswertung kommt ohne den Blick auf die Stichstapel davor.
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    value: (q: string) => ({ matches: true, media: q, addEventListener: nichts, removeEventListener: nichts }),
-  });
+  leitung.spiele.mockReset();
+  // Reduzierte Bewegung: kein Austeilen, und die Auswertung kommt ohne den
+  // Blick auf die Stichstapel davor.
+  bewegung(true);
 });
 afterEach(() => {
   cleanup();
@@ -265,9 +275,12 @@ describe('Partieende nach einem Ausstieg', () => {
   const auswertung = (): Element | null => document.querySelector('.doko-abrechnung');
   const endstand = (): Element | null => document.querySelector('.doko-standings');
   const weiter = (): boolean => fireEvent.click(screen.getByRole('button', { name: t('doko.weiter') }));
+  const schlussklang = (): unknown[] => leitung.spiele.mock.calls.flat().filter((k) => k === 'sieg' || k === 'niederlage');
+  /** Man sitzt am Tisch, dann beendet der Server die Partie. */
+  const beende = (partie: Partie, lage: Lage): void => zeige(partie, 0)(partie, { ...lage, vorbei: true });
 
   it('zeigt erst die Auswertung der letzten Runde, dann den Endstand mit Grund', () => {
-    zeige(ersteRunde(4), 0, { vorbei: true, gegangen: [2] });
+    beende(ersteRunde(4), { gegangen: [2] });
     expect(auswertung()).not.toBeNull();
     expect(endstand()).toBeNull();
 
@@ -278,26 +291,58 @@ describe('Partieende nach einem Ausstieg', () => {
     // Eine Runde von acht: Die geplante Zahl wäre gelogen.
     expect(screen.getByText(t('tisch.ende.eineRunde'))).toBeTruthy();
     expect(leitung.send).not.toHaveBeenCalled();
+    expect(schlussklang()).toEqual([]);
+  });
+
+  it.each(['abrechnung', 'zwischenstand'])('zeigt nach einer verpassten Runde deren Auswertung, auch wenn noch die alte offen war (%s)', (offen) => {
+    bewegung(false);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const erste = ersteRunde(4);
+    const zweite = weiterBis(doppelkopf.advanceInterlude!(erste), (p) => p.current?.phase === 'finished');
+    const weiterAm = zeige(erste, 0);
+    act(() => void vi.advanceTimersByTime(1_500));
+    expect(auswertung()).not.toBeNull();
+    if (offen === 'zwischenstand') weiter();
+
+    // Die Leitung war weg: Die nächste Sicht ist schon das Ende der zweiten Runde.
+    weiterAm(zweite, { vorbei: true, gegangen: [0] });
+    expect(endstand()).toBeNull();
+    expect(auswertung()).toBeNull();
+    act(() => void vi.advanceTimersByTime(1_500));
+    expect(auswertung()).not.toBeNull();
+    weiter();
+    expect(endstand()).not.toBeNull();
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(endstand()).not.toBeNull();
+  });
+
+  it('zeigt gleich den Endstand, wenn man den Tisch erst nach dem Ende öffnet', () => {
+    zeige(ersteRunde(4), 0, { vorbei: true, gegangen: [2] });
+    expect(auswertung()).toBeNull();
+    expect(endstand()).not.toBeNull();
   });
 
   it('blättert die letzte Auswertung nicht von selbst weiter', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    zeige(ersteRunde(4), 0, { vorbei: true, gegangen: [2] });
+    beende(ersteRunde(4), { gegangen: [2] });
     act(() => void vi.advanceTimersByTime(60_000));
     expect(auswertung()).not.toBeNull();
   });
 
   it('endet mitten in der Runde ohne Auswertung', () => {
-    zeige(neu(4, 1), 0, { vorbei: true, gegangen: [1, 2, 3] });
+    beende(neu(4, 1), { gegangen: [1, 2, 3] });
     expect(auswertung()).toBeNull();
     expect(endstand()).not.toBeNull();
   });
 
   it('zeigt am Übungstisch die Auswertung und nennt das Ende nicht vorzeitig', () => {
-    zeige(ersteRunde(4), 0, { vorbei: true, uebung: true });
+    beende(ersteRunde(4), { uebung: true });
     expect(auswertung()).not.toBeNull();
+    expect(schlussklang()).toEqual([]);
     weiter();
     expect(endstand()).not.toBeNull();
+    // Die eine Runde ist planmäßig gespielt, also klingt es mit dem Endstand.
+    expect(schlussklang()).toEqual(['sieg']);
     expect(screen.queryByText(t('tisch.ende.vorzeitig'))).toBeNull();
   });
 
