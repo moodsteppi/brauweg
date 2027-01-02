@@ -58,6 +58,9 @@ export function widerschein(u: number): number {
   return Math.max(0.35 * portalweite(u), 0.7 * um(PHASE.stoss, 0.03), um(PHASE.kern, 0.035), um(PHASE.ring, 0.015));
 }
 
+/** Steht als `userData.spaeter` an einem Netz, das im Lauf der Runde etwas anderes trägt: Es ruft `zeige` einmal für jede Gestalt. */
+export type Spaeteres = (zeige: () => void, mensch: boolean) => void;
+
 export class Planetenfenster {
   readonly netz: Mesh<BufferGeometry, ShaderMaterial>;
   /** Der Widerschein ringsum, nur während der Inkursion zu sehen. */
@@ -77,11 +80,13 @@ export class Planetenfenster {
   private gesehen = true;
   private readonly heil: ShaderMaterial;
   private readonly bruch: ShaderMaterial;
+  /** Dasselbe Programm mit freiem Blick (freiblick.ts). Nötig nur ohne Sparbild: Mit ihm trägt das Netz dessen Anzeige. */
+  private readonly bruchFrei: ShaderMaterial;
   /** Nur auf niedriger Güte: das kleine Bild, aus dem die Scheiben vergrößert werden. */
   private readonly spar: Sparbild | null;
   private texturen: Texture[] | null = null;
   private uhr = 0;
-  /** Die gebackenen Treffer, erst ab der ersten Inkursion. */
+  /** Die gebackenen Treffer. */
   private treffer: ReturnType<typeof trefferbilder> | null = null;
   private tief = 0;
   /** Wie weit die Inkursion ist (0: heile Erde). Gesetzt von `stelleInkursion`. */
@@ -101,12 +106,15 @@ export class Planetenfenster {
     const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 8 } : { LUFTSCHRITTE: 4, SCHRITTE: 20, FUNKENGLUT: 16, TREFFER_JE: 4, SPARSAM: 1 };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE, defines: fein ? { LUFTSCHRITTE: 8 } : { LUFTSCHRITTE: 4, SPARSAM: 1 } });
     this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
+    this.bruchFrei = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
     this.netz = new Mesh(scheiben(), this.heil);
     this.netz.name = 'planetenfenster';
     // Nach allem anderen Undurchsichtigen: Was davor steht, erspart dem teuren Programm seine Bildpunkte.
     this.netz.renderOrder = 1.1;
     this.spar = fein ? null : new Sparbild(this.netz.geometry, this.heil, new Vector3(MITTE.x, MITTE.y, MITTE.z), 3.4);
     if (this.spar) this.netz.material = this.spar.anzeige.heil;
+    // Beim Aufbau trägt das Netz nur den heilen Stoff. Den zweiten für die Menschen sähe der freie Blick sonst nie.
+    this.netz.userData.weitereStoffe = [this.spar?.anzeige.bruchFrei ?? this.bruchFrei];
     this.netz.onBeforeRender = (maler, _szene, kamera) => {
       this.hole();
       if (this.u > 0) this.spar?.rechne(maler, kamera, this.bruch, 'bruch'); else this.spar?.rechne(maler, kamera, this.heil, 'heil');
@@ -118,6 +126,7 @@ export class Planetenfenster {
     const ort = new Vector3(MITTE.x, MITTE.y, MITTE.z), da = (kamera: Camera): boolean => { if (this.blick.neu(kamera)) this.gesehen = this.blick.sieht(ort, REICHT); return this.gesehen; };
     const kasten = new Sichtgruppe(da), flug = new Sichtgruppe((kamera) => da(kamera) && this.u > 0);
     kasten.inhalt.add(this.netz); flug.inhalt.add(...this.koerper.flatMap((k) => k.netze));
+    this.netz.userData.spaeter = ((zeige, mensch) => this.trageSpaeteres(zeige, mensch)) satisfies Spaeteres;
     // Die Kabel liegen durch den ganzen Terrarienraum: dieselbe Frage mit ihrer Reichweite. `da` zuerst, sonst verbrauchte diese Gruppe das „neu" der Scheiben.
     const { center, radius } = this.technik.kabel.geometry.boundingSphere!, raum = new Sichtgruppe((kamera) => { da(kamera); return this.blick.sieht(center, radius); });
     raum.inhalt.add(this.technik.kabel);
@@ -136,18 +145,34 @@ export class Planetenfenster {
       return t;
     });
   }
+  private holeTreffer(): void {
+    if (this.treffer) return;
+    const { uniforms: w } = this.heil;
+    this.treffer = trefferbilder();
+    w.tKarte0!.value = this.treffer.karte0; w.tKarte1!.value = this.treffer.karte1; w.tTreffer!.value = this.treffer.liste;
+  }
+  /**
+   * Fürs Vorwärmen (szene.ts): Der Kasten trägt nacheinander, was er erst in der Inkursion braucht, und jedes Mal wird gezeigt. Sonst übersetzte die
+   * Grafikkarte das teuerste Programm des Spiels erst, wenn der Film anfängt, und das Bild stünde.
+   */
+  private trageSpaeteres(zeige: () => void, mensch: boolean): void {
+    const { u } = this, stoff = this.netz.material, bruch = this.spar?.anzeige.bruch ?? this.bruch, frei = this.spar?.anzeige.bruchFrei ?? this.bruchFrei;
+    this.holeTreffer();
+    // Auf niedriger Güte hängt an `u`, welches Programm das kleine Bild rechnet.
+    this.u = 0.5;
+    try { for (const s of mensch ? [bruch, frei] : [bruch]) { this.netz.material = s; zeige(); } } finally { this.u = u; this.netz.material = stoff; }
+  }
   /** Die Inkursion an der Stelle `u` (verlauf.ts); `zeit` ist nur fürs Flackern, mit „weniger Bewegung“ steht es. */
-  stelleInkursion(u: number, zeit: number): void {
+  stelleInkursion(u: number, zeit: number, frei = false): void {
     const neu = Math.min(1, Math.max(0, u)), { uniforms: w } = this.heil;
     w.uFunk!.value = this.sanft ? 0 : zeit;
     const anders = neu !== this.u;
     this.u = neu;
-    this.netz.material = neu > 0 ? this.spar?.anzeige.bruch ?? this.bruch : this.spar?.anzeige.heil ?? this.heil;
+    // `frei`: Im Bild der Menschen außerhalb des Films. Im Film bliebe sonst ein Loch zur Figur, und für das Alien würde es im Kasten dunkel.
+    const kaputt = frei ? this.spar?.anzeige.bruchFrei ?? this.bruchFrei : this.spar?.anzeige.bruch ?? this.bruch;
+    this.netz.material = neu > 0 ? kaputt : this.spar?.anzeige.heil ?? this.heil;
     this.netz.visible = this.sichtbar();
-    if (neu > 0 && !this.treffer) {
-      this.treffer = trefferbilder();
-      w.tKarte0!.value = this.treffer.karte0; w.tKarte1!.value = this.treffer.karte1; w.tTreffer!.value = this.treffer.liste;
-    }
+    if (neu > 0) this.holeTreffer();
     for (const k of this.koerper) k.stelle(neu);
     if (anders) {
       w.uU!.value = neu; w.uWeite!.value = portalweite(neu); w.uGross!.value = groesse(neu); w.uSog!.value = sog(neu); w.uRingweite!.value = ringweite(neu);
@@ -174,6 +199,7 @@ export class Planetenfenster {
     this.netz.geometry.dispose();
     this.heil.dispose();
     this.bruch.dispose();
+    this.bruchFrei.dispose();
     this.spar?.entsorgen();
     this.schein.geometry.dispose();
     this.schein.material.dispose();

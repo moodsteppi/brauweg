@@ -115,7 +115,7 @@ export interface Hausmodell extends Modell {
   /** Dasselbe zum Nachsehen: So viel Himmel schaut gerade in die Garage. */
   dachOffen: () => number;
   /** Je Bild: wie weit die Inkursion am kleinen Planeten ist (`u`, 0 bis 1, planet/verlauf.ts) und wie sein Hebel steht (0 bis 1). `zeit` nur fürs Flackern. */
-  inkursion: (u: number, hebel: number, zeit: number) => void;
+  inkursion: (u: number, hebel: number, zeit: number, frei?: boolean) => void;
   /** Je Bild: die Pflanze auf der Fensterbank. */
   pflanze: (p: PflanzeSicht, zeit: number) => void;
   /** Je Bild: ob gerade Briefe fallen, ob ihr Stapel schon daliegt und ob auf dem Platz daneben ein Werkzeug aus der Post liegt. */
@@ -327,7 +327,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     durch(nr) { wege.schwinge(nr); garage.schwinge(nr); bad.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
-    inkursion(u, hebel, zeit) { planet.stelleInkursion(u, zeit); planet.stelleHebel(hebel); wurmloch.weiche(u); },
+    inkursion(u, hebel, zeit, frei) { planet.stelleInkursion(u, zeit, frei); planet.stelleHebel(hebel); wurmloch.weiche(u); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
     neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); spacarium.neu(); wurmloch.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); aquarium.neu(); sortiert = false; },
