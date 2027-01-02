@@ -97,8 +97,13 @@ export default defineConfig({
      * bei einem synchronen Test erst NACH dessen Ende, die Grenze bricht also
      * nichts ab, sie wertet nur die Uhr. Wo Tempo wirklich zugesagt ist, steht
      * es als eigene Pruefung im Test (z. B. brosiedler/stadtbild).
+     *
+     * Seit dem 02.01.2027 60 Sekunden: Auf einem langsamen CI-Rechner brauchten
+     * zwei Fangjagd-Proben 31 statt 10 bis 16 Sekunden und wurden rot. Mehr
+     * hilft nicht, denn nach 60 Sekunden ohne Lebenszeichen bricht vitest den
+     * ganzen Lauf ab (`onTaskUpdate`).
      */
-    testTimeout: 30_000,
+    testTimeout: 60_000,
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     globals: true,
