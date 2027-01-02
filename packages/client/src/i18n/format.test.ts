@@ -18,6 +18,13 @@ describe('gebietsschema', () => {
     expect(gebietsschema('en', ['en_au'])).toBe('en-AU');
   });
 
+  it('kein deutsches Komma im Englischen, auch nicht auf einem Gerät in Deutschland', () => {
+    expect(gebietsschema('en', ['en-DE', 'de-DE'])).toBe('en-GB');
+    expect(gebietsschema('en', ['en-NL'])).toBe('en-GB');
+    expect(gebietsschema('en', ['en-CH'])).toBe('en-CH');
+    expect(gebietsschema('de', ['de-DE'])).toBe('de-DE');
+  });
+
   it('nie die Region einer anderen Sprache — sonst die Vorgabe', () => {
     expect(gebietsschema('en', ['de-DE'])).toBe('en-US');
     expect(gebietsschema('de', ['en-US'])).toBe('de-DE');
