@@ -9,9 +9,7 @@ import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSid
 
 import { HALBMESSER } from './shader';
 import { KOERPER_ECKEN, KOERPER_PUNKTE, STAUB_ECKEN, STAUB_PUNKTE } from './truemmer-shader';
-import { erden, groesse, halberAbstand, PHASE } from './verlauf';
-
-export { ringweite } from './truemmer-shader';
+import { erden, groesse, halberAbstand, PHASE, ringweite } from './verlauf';
 
 /** So viele je Güte. `platten` zerbrechen in je höchstens `je` Schollen, die zu den Körpern zählen; `schritte`: in so vielen wird eine Wurfbahn gerechnet. */
 export const ANZAHL = {
@@ -99,7 +97,7 @@ function staub(fein: boolean): BufferGeometry {
   for (let i = 0; i < alle; i++) {
     // Der Dampf zuerst: Alles andere liegt darüber.
     const dampf = i < n.dampf, w = r(), tropfen = !dampf && r() < 0.05;
-    art.set([dampf ? 3 : w < 0.56 ? 0 : w < 0.84 ? 1 : 2, dampf ? 0.55 + 1.1 * r() : tropfen ? 0.02 + 0.03 * r() : bruchgroesse(r(), fein ? 0.0095 : 0.016, 0.055), tropfen ? 1 : 0, i >= alle - EINSAM ? 2 : i >= alle - EINSAM - n.kranz ? 1 : 0], 4 * i);
+    art.set([dampf ? 3 : w < 0.56 ? 0 : w < 0.84 ? 1 : 2, dampf ? 0.55 + 1.1 * r() : tropfen ? 0.02 + 0.03 * r() : bruchgroesse(r(), fein ? 0.0095 : 0.021, fein ? 0.055 : 0.07), tropfen ? 1 : 0, i >= alle - EINSAM ? 2 : i >= alle - EINSAM - n.kranz ? 1 : 0], 4 * i);
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(3 * alle), 3));
@@ -113,7 +111,7 @@ export class Truemmer {
 
   /** `werte`: die der Scheiben, daraus `uMitte`, `uHalb` und `uFunk`. Alles Übrige rechnet sie selbst aus `u`. */
   constructor(fein: boolean, werte: ShaderMaterial['uniforms']) {
-    const uniforms = (this.werte = { uMitte: werte.uMitte!, uHalb: werte.uHalb!, uFunk: werte.uFunk!, uU: { value: 0 }, uErde: { value: [new Vector3(), new Vector3()] }, uGross: { value: 1 }, uNahtweite: { value: 0 }, uHoch: { value: 1000 } }), defines = { SCHRITTE: ANZAHL[fein ? 'hoch' : 'niedrig'].schritte };
+    const uniforms = (this.werte = { uMitte: werte.uMitte!, uHalb: werte.uHalb!, uFunk: werte.uFunk!, uU: { value: 0 }, uErde: { value: [new Vector3(), new Vector3()] }, uGross: { value: 1 }, uNahtweite: { value: 0 }, uHoch: { value: 1000 }, uRing: { value: new Vector2() } }), defines = { SCHRITTE: ANZAHL[fein ? 'hoch' : 'niedrig'].schritte };
     const steine = new Mesh(koerper(fein), new ShaderMaterial({ uniforms, defines, side: DoubleSide, vertexShader: KOERPER_ECKEN, fragmentShader: KOERPER_PUNKTE }));
     const korn = new Points(staub(fein), new ShaderMaterial({ uniforms, defines, transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, vertexShader: STAUB_ECKEN, fragmentShader: STAUB_PUNKTE }));
     const flaeche = new Vector2();
@@ -135,6 +133,7 @@ export class Truemmer {
     steine.visible = u > PHASE.stoss && u < PHASE.implosion;
     korn.visible = steine.visible || u > PHASE.ring;
     if (!korn.visible) return;
+    (w.uRing!.value as Vector2).set(ringweite(u), (ringweite(u) - ringweite(u - 0.0005)) / 0.0005);
     w.uU!.value = u; w.uGross!.value = groesse(u); w.uNahtweite!.value = Math.sqrt(Math.max(0, (HALBMESSER * groesse(u)) ** 2 - halberAbstand(u) ** 2));
     erden(u).forEach((o, i) => (w.uErde!.value as Vector3[])[i]!.set(...o));
   }

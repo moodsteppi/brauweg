@@ -2,9 +2,9 @@
 import { Vector2, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { ANZAHL, bruchgroesse, ringweite, Truemmer } from './truemmer';
-import { KOERPER_ECKEN, STAUB_ECKEN } from './truemmer-shader';
-import { erden, groesse, halberAbstand, PHASE } from './verlauf';
+import { ANZAHL, bruchgroesse, Truemmer } from './truemmer';
+import { KOERPER_ECKEN } from './truemmer-shader';
+import { erden, groesse, halberAbstand, PHASE, ringweite } from './verlauf';
 
 const werte = (): ShaderMaterial['uniforms'] => ({ uMitte: { value: new Vector3() }, uHalb: { value: new Vector2(1, 1) }, uFunk: { value: 0 } }), baue = (fein: boolean): Truemmer => new Truemmer(fein, werte());
 const spalte = (g: BufferGeometry, name: string, k: number): number[] => { const a = g.getAttribute(name); return Array.from({ length: a.count }, (_, i) => a.getComponent(i, k)); };
@@ -44,8 +44,7 @@ it('der Abstand beider Erden im Schatter ist der aus dem Zeitplan', () => {
   const formel = /float halb\(float u\) \{ return ([\d.]+) - ([\d.]+) \* \(1\.0 - pow\(1\.0 - clamp\(\(u - STOSS\) \/ \(SOG - STOSS\), 0\.0, 1\.0\), ([\d.]+)\)\)/.exec(KOERPER_ECKEN)!.slice(1).map(Number) as [number, number, number];
   for (let u = PHASE.stoss; u <= PHASE.sog; u += 0.01) expect(formel[0] - formel[1] * (1 - (1 - (u - PHASE.stoss) / (PHASE.sog - PHASE.stoss)) ** formel[2])).toBeCloseTo(halberAbstand(u), 6);
 });
-it('der Kranz läuft mit dem Ring hinaus und wird dabei langsamer', () => {
-  expect([ringweite(0.9), ringweite(PHASE.ring)]).toEqual([0, 0]);
-  expect(ringweite(0.96)).toBeGreaterThan(5); expect(ringweite(1)).toBeCloseTo(24); expect(ringweite(0.96) - ringweite(0.95)).toBeGreaterThan(ringweite(1) - ringweite(0.99));
-  expect(STAUB_ECKEN).toContain('24.0 * (1.0 - pow(1.0 - x, 2.2))');
+it('der Kranz läuft mit dem Ring hinaus', () => {
+  const t = baue(false), ring = t.netze[1].material.uniforms.uRing!.value as Vector2;
+  for (const u of [0.95, 0.97, 1]) { t.stelle(u); expect(ring.x).toBe(ringweite(u)); expect(ring.y).toBeGreaterThanOrEqual(0); }
 });

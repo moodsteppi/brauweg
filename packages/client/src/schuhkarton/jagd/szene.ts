@@ -426,8 +426,9 @@ export class Szene {
     // Schatten der Möbel, und er sähe heller aus als seine Umgebung.
     for (const g of [vorrat.haus, vorrat.dinge, vorrat.flitzer, vorrat.waffen, vorrat.terrarium]) g.gruppe.traverse((o) => {
       const m = (o as Mesh).material as Material | undefined;
-      // Glas und Blase gehören dagegen vor alles, was dahinter liegt.
-      if (m?.transparent && !m.depthWrite && !o.name.startsWith('terrarium')) o.renderOrder = -2;
+      // Glas und Blase gehören dagegen vor alles, was dahinter liegt. Raketen und Trümmer der Inkursion ordnen sich untereinander selbst:
+      // Alle auf -2, und der Rauch der Raketen läge grau auf der glühenden Naht.
+      if (m?.transparent && !m.depthWrite && !m.userData.ohneFreiblick && !o.name.startsWith('terrarium')) o.renderOrder = -2;
     });
     // `frei` gehört dem Haus und den Dingen, Arm und Hand eines Aliens haben ihr eigenes (auftritt.ts). Die Spuren brauchen nur beim Alien etwas davon: das Licht.
     for (const g of [vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.waffen.gruppe, vorrat.terrarium.gruppe]) this.frei.anwenden(g);

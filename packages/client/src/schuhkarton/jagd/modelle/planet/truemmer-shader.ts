@@ -6,8 +6,7 @@
  */
 import { RAHMEN, RAHMEN_PUNKTE } from './rahmen';
 import { HALBMESSER } from './shader';
-import { ACHSE, PHASE, QUER, ringweite, type Ort } from './verlauf';
-export { ringweite };
+import { ACHSE, PHASE, QUER, type Ort } from './verlauf';
 
 /** Die dritte Richtung der Naht: senkrecht zur Achse und auf das Auge zu. */
 export const VORN: Ort = ((): Ort => { const [a, b] = [ACHSE, QUER], k = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]] as const, s = Math.sign(k[2]) / Math.hypot(...k); return [k[0] * s, k[1] * s, k[2] * s]; })();
@@ -229,6 +228,8 @@ export const STAUB_ECKEN = /* glsl */ `
   /** x: Art: 0 geworfen, 1 Scheibe, 2 Walze, 3 Dampf; y: Größe; z: 1 Schmelztropfen; w: 1, wer nach der Implosion im Kranz fliegt, 2, wer allein zurückbleibt. */
   attribute vec4 aArt;
   uniform float uHoch;
+  /** Wie weit der Ring nach der Implosion ist (\`ringweite\` in verlauf.ts) und wie schnell. */
+  uniform vec2 uRing;
   varying vec4 vFarbe; varying vec4 vForm; varying vec2 vDampf;
   /** Wo der Punkt in der Welt ist, und wie breit sein Quadrat dort. */
   varying vec4 vWelt;
@@ -241,7 +242,7 @@ export const STAUB_ECKEN = /* glsl */ `
     vec3 licht = vec3(0.0); float deckt = 0.0;
     if (uU >= IMPLOSION) {
       if (uU < RING || aArt.w < 0.5) return;
-      float x = clamp((uU - RING) / (1.0 - RING), 0.0, 1.0), w = aLos.x * 6.28319, laeuft = 24.0 * (1.0 - pow(1.0 - x, 2.2));
+      float x = clamp((uU - RING) / (1.0 - RING), 0.0, 1.0), w = aLos.x * 6.28319, laeuft = uRing.x;
       vec3 raus = QUER * cos(w) + VORN * sin(w);
       if (aArt.w > 1.5) {
         // Ein paar Körner bleiben allein in der Leere und verglimmen sehr langsam.
@@ -249,8 +250,8 @@ export const STAUB_ECKEN = /* glsl */ `
         licht = gluehfarbe(0.3 + 0.32 * aMehr.y) * smoothstep(0.02, 0.25, x) * (0.75 + 0.25 * sin(uFunk * (1.0 + 2.0 * aMehr.z) + aMehr.w * 20.0)); gross = 0.035 + 0.03 * aMehr.x;
       } else {
         // Der Kranz: dicht am Ring, mancher Funke bleibt zurück.
-        float bleibt = pow(aMehr.x, 3.0); p = raus * laeuft * (1.0 - 0.3 * bleibt * bleibt) * (1.0 + 0.012 * (aMehr.y - 0.5)) + ACHSE * (aLos.y - 0.5) * 0.02 * laeuft; v = raus * 24.0 * 2.2 * pow(1.0 - x, 1.2) / (1.0 - RING) * (1.0 - 0.5 * bleibt);
-        float h = (0.95 - 0.3 * aMehr.z) * (1.0 - 0.75 * smoothstep(0.0, 0.85, x)); licht = gluehfarbe(h) * (1.0 - smoothstep(9.0, 17.0, laeuft + 3.0 * aMehr.w)); gross = 0.012 + 0.022 * aMehr.w * aMehr.w;
+        float bleibt = pow(aMehr.x, 3.0); p = raus * laeuft * (1.0 - 0.3 * bleibt * bleibt) * (1.0 + 0.012 * (aMehr.y - 0.5)) + ACHSE * (aLos.y - 0.5) * 0.015 * laeuft; v = raus * uRing.y * 0.22 * (1.0 - 0.3 * bleibt * bleibt);
+        float h = (0.84 - 0.34 * aMehr.z) * (1.0 - 0.75 * smoothstep(0.0, 0.85, x)); licht = gluehfarbe(h) * (1.0 - smoothstep(15.0, 23.5, laeuft + 3.0 * aMehr.w)); gross = (0.012 + 0.022 * aMehr.w * aMehr.w) * min(1.0, 0.35 + laeuft * 0.07);
       }
     } else {
       if (!weg(dampf ? 3.0 : aArt.x, aLos, aMehr, 1.0, t0, p, v, aufprall, faellt)) return;
