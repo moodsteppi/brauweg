@@ -537,6 +537,8 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 - **Öffnen:** Ring ansetzen und Schlösser knacken wie überall; das letzte Schloss ist der Ring selbst (`knack/marken.ts`, `knackspiel/Marken.tsx`). Drei Sterne kreisen um ihn, man dreht ihn mit dem Finger mit und lässt los,
   wenn jede Marke auf ihrem Stern steht, dreimal, jedes Mal schneller und andersherum. Daneben summt er, und das Alien hört es; verloren geht nichts. Die Kamera tritt dafür heran (`planet/ringblick.ts`).
 - **Hinein** läuft man einfach. Das Alien näht ihn mit der **Nähkanone** wieder zu (`faden`): fünf kreisende Ösen, immer in die übernächste, am Ende steht ein Stern.
+- **Computergegner** rechnen den Weg zum Sternring zehn Sekunden kürzer, als er ist (`VORHABEN.ring`). Sonst holte ihn kaum einer, denn mit irgendeinem fertigen Ausgang suchen sie nicht weiter: In 240 Runden flohen sie ohne das in 6 von hundert hindurch,
+  damit in 10; durch Eichhörnchen, Mäher und Papierboot sind es zusammen rund 13 von hundert, in denen sie gehen.
 - **Der Weg hinein endet dicht vor der Scheibe**, nicht dahinter: Wer auch nur mit einer Schulter im Glas ist, für den macht `freiblick.ts` den ganzen Kasten durchsichtig, und mit ihm das Wurmloch. Danach übernimmt der Film (`flucht/wurm.ts`); sein
   Strudel sitzt genau im Ring. Weil der Weg an keiner Hauswand endet, meldet `runde.ts` den `ausbruch` hier eigens, sonst wüsste das Gerät nicht, welcher Film läuft.
 - **Auf der Kreatur** geht es nicht hinein, sie passt nicht in die Kapsel. Der Hinweis sagt es (`wurmloch.ritt`), der Knopf heißt dort „Absitzen“.

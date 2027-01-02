@@ -157,6 +157,8 @@ export const VORHABEN = {
   fischt: 0.35, fischWeit: 6, fischLos: 2.2,
   /** So viele Sekunden mehr zählt ein Kästchen, ein Ausgang, an dem er erst nachsehen muss, und eine Stelle, an der vielleicht Werkzeug liegt. */
   schluessel: 4, hinsehen: 2, suchen: 5,
+  /** So viele Sekunden weniger zählt der Weg zum Sternring. Er liegt immer weit weg, und mit irgendeinem fertigen Ausgang sucht niemand weiter: Ohne das floh kaum je einer durch das Wurmloch. */
+  ring: 10,
   /** So lange rechnet er für einen Riegel. */
   riegel: 4,
   /** So viel mehr kostet ein Kästchen, an dem schon jemand sitzt. */
