@@ -546,13 +546,17 @@ export const INKURSION_PUNKTE = /* glsl */ `
       float weit = length(x);
       c = weltall(d, pixel) * smoothstep(0.0, 0.035, seit);
       if (seit > 0.0) {
-        // Er liegt in der Ebene der Naht, dort, wo auch der Funkenkranz der Trümmer hinausläuft.
-        float quer = dot(s, ACHSE), front = uRingweite;
+        // Er liegt in der Ebene der Naht, dort, wo auch der Funkenkranz der Trümmer hinausläuft: lange breit und weißglühend, dann orange auslaufend, innen leuchtet es nach.
+        float quer = dot(s, ACHSE), front = uRingweite, lauf = clamp(seit / (1.0 - RING), 0.0, 1.0);
         if (abs(quer) > 0.02) {
           float t = -dot(o, ACHSE) / quer, r0 = length(o + s * t);
           // Schräg gesehen wird die Ebene schmal; die Breite des Rings zählt am Bildschirm.
-          float dick = max(0.08, px * 1.3 / max(abs(quer), 0.15));
-          if (t > 0.0) c += mix(vec3(2.6, 2.5, 2.6), vec3(1.2, 0.6, 0.35), clamp(front / 20.0, 0.0, 1.0)) * (exp(-pow((r0 - front) / dick, 2.0)) + 0.18 * exp(-abs(r0 - front) / 0.9) * step(r0, front)) * (1.0 - smoothstep(16.0, 24.0, front));
+          float dick = max(mix(0.68, 0.38, lauf * lauf), px * 1.6 / max(abs(quer), 0.15));
+          float ab = (r0 - front) / dick, hell = 1.0 - smoothstep(0.75, 1.15, lauf);
+          vec3 heiss = mix(vec3(3.4, 3.2, 3.0), vec3(2.2, 0.85, 0.16), smoothstep(0.35, 0.85, lauf));
+          vec3 hof = mix(vec3(1.5, 0.9, 0.55), vec3(1.0, 0.28, 0.04), smoothstep(0.2, 0.7, lauf));
+          if (t > 0.0) c += (heiss * exp(-ab * ab) + hof * exp(-abs(r0 - front) / (dick * 3.2)) * 0.65
+            + hof * step(r0, front) * exp(-(front - r0) / 5.5) * 0.5 * (1.0 - smoothstep(0.25, 0.85, lauf))) * hell;
         }
         for (int i = 0; i < FUNKENGLUT; i++) {
           float fi = float(i);
