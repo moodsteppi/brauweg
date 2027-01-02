@@ -1,0 +1,7 @@
+import { ACESFilmicToneMapping, AmbientLight, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGLRenderer, type Object3D } from 'three';
+import { baueMensch } from '../../src/schuhkarton/modelle/mensch';
+const o = { farben: [7, 13], ab: 0.42, mitte: 1.0, hoch: 0.8, winkel: 0.25, ...(window as unknown as { schalter: object }).schalter };
+const r = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(innerWidth, innerHeight); r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 1.18; document.body.append(r.domElement);
+const s = new Scene(); s.add(new HemisphereLight('#fff4e0', '#b58d86', 1.7), new AmbientLight('#fff', 0.2)); const l = new DirectionalLight('#ffe7bd', 2); l.position.set(-3, 5, 6); s.add(l);
+o.farben.forEach((f, i) => { const m = baueMensch({ farbe: f as 7, guete: 'hoch' }); m.gruppe.position.x = (i - (o.farben.length - 1) / 2) * o.ab; m.gruppe.rotation.y = (i ? -1 : 1) * (o.farben.length > 1 ? o.winkel : 0); m.zustand('stehen'); for (let t = 0; t < 1.3; t += 1 / 60) m.aktualisieren(1 / 60); s.add(m.gruppe as Object3D); });
+const q = innerWidth / innerHeight, k = new OrthographicCamera(-o.hoch * q / 2, o.hoch * q / 2, o.hoch / 2, -o.hoch / 2, 0.1, 50); k.position.set(0, o.mitte + 0.3, 10); k.lookAt(0, o.mitte, 0); r.render(s, k); r.render(s, k); document.body.dataset.fertig = 'ja';

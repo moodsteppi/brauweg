@@ -26,7 +26,6 @@ import {
 } from '@brauweg/game-api';
 
 import {
-  type AbsageLevel,
   type BockWindow,
   type PartyAction,
   type PartyState,
@@ -38,7 +37,6 @@ import {
   finalizeRedeal,
   inRundenpause,
   isTrump,
-  mayAnnounce,
   act as partyAct,
   createParty as engineCreateParty,
   botAction as engineBotAction,
@@ -47,6 +45,7 @@ import {
   vorbehalteAblaufen,
   finishParty,
   markLeft as engineMarkLeft,
+  offenePflichtsolos,
   pauseSeats,
   rotationSize,
   startRound,
@@ -136,6 +135,8 @@ function stripHand(view: PlayerView): PlayerView {
     hand: [],
     legal: [],
     myParty: null,
+    // Gehoert wie myParty zu einem Sitz, nicht zum Zuschauer.
+    announceOptions: [],
     isMyTurn: false,
     allowedVorbehalte: [],
     forcedSolo: false,
@@ -146,7 +147,9 @@ function stripHand(view: PlayerView): PlayerView {
 
 function wrap(party: PartyState, round: PlayerView | null, spectator: boolean): DokoView {
   return {
-    round,
+    // Die Runde kennt nur ihre vier Sitze. Wer am 5er-Tisch aussetzt, schuldet
+    // sein Pflichtsolo trotzdem, und die Vorfuehrung zaehlt ihn mit.
+    round: round && { ...round, pflichtsoloOffen: offenePflichtsolos(party) },
     roundIndex: party.roundIndex,
     attempt: party.attempt,
     totalRounds: party.rs.rounds,
@@ -265,23 +268,14 @@ export const doppelkopf: GameModule<PartyState, PartyAction, DokoView, RuleSet> 
     // Ansagen laufen parallel zum Stichverlauf und haengen NICHT am Zugrecht.
     // Die Frist bemisst sich an den eigenen bereits gespielten Karten, nicht
     // daran, wer gerade dran ist. Deshalb steht dieser Block vor isMyTurn.
-    if (v.phase === 'playing' && v.myParty && st.rs.announcements) {
-      const own = st.cardsPlayed[seat] ?? 0;
-      const made = v.myParty === 're' ? v.announcements.re : v.announcements.kontra;
-      const absage =
-        v.myParty === 're' ? v.announcements.reAbsage : v.announcements.kontraAbsage;
-
-      if (!made && mayAnnounce(0, own)) {
-        actions.push({ type: 'announce', seat, level: 0 });
-      }
-      // Jede Absage setzt die vorherige Stufe voraus, also gibt es immer
-      // hoechstens eine naechste Stufe - und ueberhaupt erst, wenn Re
-      // beziehungsweise Kontra gesagt ist. Vorher stand "Keine 90" neben
-      // "Re / Kontra", obwohl es ohne die Ansage gar nicht geht.
-      const next = (absage + 1) as AbsageLevel;
-      if (made && st.rs.absagen && next <= 4 && mayAnnounce(next, own)) {
-        actions.push({ type: 'announce', seat, level: next });
-      }
+    //
+    // Jede Absage setzt die vorherige Stufe voraus, also gibt es immer
+    // hoechstens eine naechste Stufe - und ueberhaupt erst, wenn Re
+    // beziehungsweise Kontra gesagt ist. Gerechnet wird das allein in der
+    // Engine (`announceOptions`): Hier stand dieselbe Frist ein zweites Mal,
+    // und die Hochzeit haette sie an beiden Stellen verschieben muessen.
+    for (const level of v.announceOptions) {
+      actions.push({ type: 'announce', seat, level });
     }
 
     // Die Vorbehaltsabfrage laeuft gleichzeitig und haengt deshalb NICHT am
@@ -400,8 +394,9 @@ export const doppelkopf: GameModule<PartyState, PartyAction, DokoView, RuleSet> 
   },
 
   spectatorView(party) {
-    // Sitz 0 dient nur als Ausgangspunkt; die Hand wird anschliessend entfernt.
-    const round = party.current ? stripHand(roundViewFor(party.current, 0)) : null;
+    // Sitz -1 gibt es nicht: Die Runde wird gebaut wie fuer jemanden, der
+    // aussetzt. Von Sitz 0 aus kam mit, was nur ihm selbst gezeigt wird.
+    const round = party.current ? stripHand(roundViewFor(party.current, -1)) : null;
     return wrap(party, round, true);
   },
 

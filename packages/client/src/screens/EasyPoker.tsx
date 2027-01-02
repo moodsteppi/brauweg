@@ -11,6 +11,7 @@ import type {
   Karte,
   LetzteAktion,
 } from '../minispiele/easypoker/sicht';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { HbBlatt } from './HbBlatt';
@@ -1110,6 +1111,22 @@ export function EasyPoker({
         <p className="hb-klein pk-mitte">{tf('poker.warten.aktiv', { n: aktiv ?? '…' })}</p>
         {regelnOffen && <Regelblatt onClose={() => setRegelnOffen(false)} />}
       </SpielRahmen>
+    );
+  }
+
+  // Die Plattform hat abgebrochen, das Modul weiss davon nichts: kein Sieger,
+  // und jeder weitere Zug wuerde abgelehnt. Gezaehlt werden hier Haende, keine
+  // Runden, deshalb steht keine Zahl da.
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        onLeave={onBack}
+      />
     );
   }
 

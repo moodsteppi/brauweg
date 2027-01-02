@@ -7,6 +7,7 @@
 import { klemme } from '../arena.js';
 import { flugzeugDa, lochFrei } from '../fliegerlage.js';
 import { FLUGZEUGPLATZ, LOCH, brettUnter } from '../fliegerplatz.js';
+import { richtungIn } from '../garagenplan.js';
 import type { Fliegerstand, Lauffigur, Luftweg, Punkt } from '../typen.js';
 import { DT, FLUG, KANONE, SEIL } from '../werte.js';
 import { inSpanne } from './gemeinsam.js';
@@ -39,14 +40,15 @@ function hangeln(s: Von<'seil'>, hand: Fliegerhand, { trifft }: Koennen, zufall:
   return { ...ruhig, zieht: s.druck === null && s.im + DT >= hand.druckBei };
 }
 
-/** Er peilt erst eine Stelle vor dem Loch an, dann das Loch, dann geradeaus davon. Ohne Loch kreist er. */
+/** Er peilt erst eine Stelle vor dem Loch an, dann das Loch, dann den Zaun rechts davon. Ohne Loch kreist er. */
 export function flugstick(f: Pick<Lauffigur, 'x' | 'y' | 'z' | 'winkel'>, g: Von<'flug'>, schief: Punkt = ruhig): Stick {
   if (!g.loch) return { x: g.seit < 1 ? 0 : 1, z: 0 };
-  const vor = f.x < LOCH.x - 9, ziel = f.x > LOCH.x - 1 ? { x: LOCH.x + 40, z: LOCH.z + 4 } : { x: vor ? LOCH.x - 7 : LOCH.x + 1, z: LOCH.z + schief.x };
+  // `bis`: so weit ist es noch bis zum Loch. Es geht nach oben auf der Karte hinaus, und der nächste Zaun ist der rechte.
+  const bis = f.z - LOCH.z, ziel = bis < 1 ? { x: LOCH.x + 30, z: LOCH.z - 20 } : { x: LOCH.x + schief.x, z: bis > 9 ? LOCH.z + 7 : LOCH.z - 1 };
   const soll = Math.atan2(ziel.x - f.x, ziel.z - f.z), weg = Math.atan2(Math.sin(soll - f.winkel), Math.cos(soll - f.winkel));
   // Wie hoch es dort noch wäre, wenn es so weitergleitet.
-  const weit = Math.max(0, LOCH.x - f.x), dort = f.y + FLUG.mitte - weit * Math.tan(FLUG.gleitet) * 1.05, daneben = dort - (LOCH.y + schief.z);
-  return laenge(klemme(-weg * 2.4, -1, 1), f.x > LOCH.x - 1 ? 0 : klemme(daneben * 0.5, -0.12, 0.7));
+  const weit = Math.max(0, bis), dort = f.y + FLUG.mitte - weit * Math.tan(FLUG.gleitet) * 1.05, daneben = dort - (LOCH.y + schief.z);
+  return laenge(klemme(-weg * 2.4, -1, 1), bis < 1 ? 0 : klemme(daneben * 0.5, -0.12, 0.7));
 }
 
 /** Was er in diesem Takt mit Stick und Knopf tut. */
@@ -67,6 +69,6 @@ export function aufDemBrett(f: Lauffigur, stand: Fliegerstand, hand: Fliegerhand
   hand.obenSeit ??= zeit;
   // Neben dem Flugzeug, nicht darin, und weg von der Kante.
   const lang = zeit - hand.obenSeit, los = flugzeugDa(stand, zeit) && (lochFrei(stand) || lang > (stand.gummi === null ? geduld : GUMMIGEDULD)), ab = !los && Math.floor(lang / AUF_UND_AB.dauer) % 2 === 1 ? AUF_UND_AB.weit : 0;
-  const dx = FLUGZEUGPLATZ.x - 0.6 - f.x, dz = FLUGZEUGPLATZ.z - 0.95 - ab - f.z, l = Math.hypot(dx, dz);
+  const neben = richtungIn({ x: -0.6, z: -0.95 - ab }), dx = FLUGZEUGPLATZ.x + neben.x - f.x, dz = FLUGZEUGPLATZ.z + neben.z - f.z, l = Math.hypot(dx, dz);
   return l > 0.2 ? { ...laenge(dx * 2, dz * 2), ein: false } : { ...ruhig, ein: los };
 }

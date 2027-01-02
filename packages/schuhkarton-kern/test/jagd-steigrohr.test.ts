@@ -5,6 +5,7 @@ import { FEST, STEIGWEG } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
 import { ausserReichweite } from '../src/jagd/fliegerlage.js';
 import { BRETTER, DECKENRING, FLUGBRETT, KANONENPLATZ, STEIGBRETT, STEIGROHR } from '../src/jagd/fliegerplatz.js';
+import { ortIn, winkelIn } from '../src/jagd/garagenplan.js';
 import { inGarage } from '../src/jagd/grund.js';
 import type { Eingabe } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
@@ -17,23 +18,23 @@ const nah = (a: number, b: number, um: number, was: string): void => assert.ok(M
 test('Ins Steigrohr läuft man unten hinein und kommt nach ein paar Sekunden oben auf dem Brett heraus; oben geht es wieder hinunter', () => {
   const r = rundeMitAlien(2), f = r.welt.menschen[0]!;
   handUeber(r, { x: 5, z: 5 });
-  versetze(f, { ...STEIGROHR.unten, z: STEIGROHR.unten.z - 1.2 });
+  versetze(f, { ...STEIGROHR.unten, x: STEIGROHR.unten.x - 1.2 });
   const ab = r.welt.zeit;
-  for (let i = 0; i < 200 && !(f.amBoden && f.y > 10); i++) { lenke(r, f, f.gang ? {} : { z: 1 }); r.schritt(); if (f.gang) assert.equal(ausserReichweite(f), true); }
+  for (let i = 0; i < 200 && !(f.amBoden && f.y > 10); i++) { lenke(r, f, f.gang ? {} : { x: 1 }); r.schritt(); if (f.gang) assert.equal(ausserReichweite(f), true); }
   assert.ok(f.amBoden && f.y === STEIGBRETT.y, `${f.y}`);
   const dauer = r.welt.zeit - ab;
   assert.ok(dauer > 3.5 && dauer < 6.5, `${dauer} s`);
   assert.equal(gemeldet(r, 'durchgang').at(-1)!.durchgang, STEIGWEG.nr);
   lenke(r, f, {}); takte(r, 5);
   assert.equal(f.gang, null, 'wer nur dasteht, bleibt oben');
-  for (let i = 0; i < 100 && !(f.amBoden && f.y < 1); i++) { lenke(r, f, f.gang ? {} : { z: 1 }); r.schritt(); }
+  for (let i = 0; i < 100 && !(f.amBoden && f.y < 1); i++) { lenke(r, f, f.gang ? {} : { x: 1 }); r.schritt(); }
   assert.deepEqual([f.y, f.liegt], [0, 0], 'gerutscht, nicht gefallen');
 });
 
 test('Im Steigrohr kann man umkehren, so oft man will, und steht nie plötzlich woanders', () => {
   let f = neueLauffigur({ ...STEIGROHR.unten });
   const geh = (e: Partial<Eingabe>, n: number): void => { for (let i = 0; i < n; i++) { const vor = f.y; f = menschSchritt(f, { x: 0, z: 0, springen: false, ...e }, DT, FEST).figur; assert.ok(Math.abs(f.y - vor) < 0.7, `Sprung von ${vor} auf ${f.y}`); } };
-  geh({ z: 1 }, 2);
+  geh({ x: 1 }, 2);
   assert.equal(f.gang?.nr, STEIGWEG.nr);
   geh({}, 40);
   const hoch = f.y;
@@ -68,33 +69,33 @@ test('Horchen findet einen auch dort oben: am Seil immer, auf dem Brett, sobald 
   };
   const oben = (_r: unknown, f: ReturnType<typeof kaefigAuf>['f']): void => versetze(f, { x: STEIGBRETT.x, y: STEIGBRETT.y, z: STEIGBRETT.z });
   assert.equal(horche(oben, () => undefined), 0, 'wer stillsitzt, den hört es nirgends');
-  assert.equal(horche(oben, (r, f, i) => lenke(r, f, { x: i % 12 < 6 ? 1 : -1 })), 1, 'auf dem Brett');
+  assert.equal(horche(oben, (r, f, i) => lenke(r, f, { z: i % 12 < 6 ? -1 : 1 })), 1, 'auf dem Brett');
   assert.equal(horche((r, f) => { r.welt.flieger.seil = 0; versetze(f, { x: DECKENRING.x, y: 0, z: DECKENRING.z }); druecke(r, f); }, () => undefined), 1, 'am Seil');
 });
 
 test('Vom kleinen Brett reicht kein Sprung zum Flugzeug und keiner ans Seil: auch nicht mit Anlauf, in keinem Winkel', () => {
   let weitester = 0;
   for (let i = -20; i <= 20; i++) for (const ab of [0, 0.05, 0.1, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45]) {
-    const w = -Math.PI / 2 + (i * Math.PI) / 80;
-    let f = neueLauffigur({ x: STEIGBRETT.x + STEIGBRETT.b / 2 - MENSCH.radius, y: STEIGBRETT.y, z: STEIGBRETT.z });
+    const w = winkelIn(-Math.PI / 2) + (i * Math.PI) / 80;
+    let f = neueLauffigur({ x: STEIGBRETT.x, y: STEIGBRETT.y, z: STEIGBRETT.z - STEIGBRETT.t / 2 + MENSCH.radius });
     for (let s = 0; s < 4; s += DT) {
       f = menschSchritt(f, { x: Math.sin(w), z: Math.cos(w), springen: s >= ab - 1e-6 && s < ab + 0.2 }, DT, FEST).figur;
-      if (f.y > 0.5) weitester = Math.max(weitester, STEIGBRETT.x - STEIGBRETT.b / 2 - f.x);
+      if (f.y > 0.5) weitester = Math.max(weitester, f.z - STEIGBRETT.z - STEIGBRETT.t / 2);
       if (f.amBoden && s > 1) break;
     }
     assert.ok(f.y < 6, `landet unten, nicht drüben: ${f.y}`);
   }
   assert.ok(weitester > 3, `er springt wirklich: ${weitester}`);
-  for (const [was, x] of [['Brett', FLUGBRETT.x + FLUGBRETT.b / 2], ['Seil', DECKENRING.x + 1.1]] as const) {
-    const luecke = STEIGBRETT.x - STEIGBRETT.b / 2 - x;
+  for (const [was, z] of [['Brett', FLUGBRETT.z - FLUGBRETT.t / 2], ['Seil', DECKENRING.z - 1.1]] as const) {
+    const luecke = z - STEIGBRETT.z - STEIGBRETT.t / 2;
     assert.ok(luecke > 1.8 * weitester, `${was}: ${luecke.toFixed(1)} m Luft, weitester Sprung ${weitester.toFixed(1)} m`);
   }
 });
 
 test('Durch das Loch in der Wand kommt zu Fuß niemand, auch nicht mit einem Sprung vom Brett', () => {
   for (let i = 0; i < 24; i++) {
-    let f = neueLauffigur({ x: STEIGBRETT.x, y: STEIGBRETT.y, z: STEIGBRETT.z - 1 });
-    const w = Math.PI / 2 + (i / 23) * (Math.PI / 2);
+    let f = neueLauffigur({ x: STEIGBRETT.x - 1, y: STEIGBRETT.y, z: STEIGBRETT.z });
+    const w = winkelIn(Math.PI / 2) + (i / 23) * (Math.PI / 2);
     for (let s = 0; s < 3; s += DT) f = menschSchritt(f, { x: Math.sin(w), z: Math.cos(w), springen: s > 0.1 }, DT, FEST).figur;
     assert.ok(inGarage(f), `Richtung ${i}`);
   }
@@ -103,7 +104,7 @@ test('Durch das Loch in der Wand kommt zu Fuß niemand, auch nicht mit einem Spr
 test('Wer aus großer Höhe springt, schlägt auf wie geschleudert, es kracht, und er tippt sich auf die Beine', () => {
   const { r, f } = kaefigAuf();
   versetze(f, { x: STEIGBRETT.x, y: STEIGBRETT.y, z: STEIGBRETT.z });
-  for (let i = 0; i < 100 && !(f.amBoden && f.y < 6); i++) { lenke(r, f, { x: -1 }); r.schritt(); }
+  for (let i = 0; i < 100 && !(f.amBoden && f.y < 6); i++) { lenke(r, f, { z: 1 }); r.schritt(); }
   const e = gemeldet(r, 'landung').at(-1)!;
   assert.ok(e.hoehe > STURZ.ab && e.wucht! > 10, JSON.stringify(e));
   r.schritt();
@@ -132,7 +133,7 @@ test('Ohne zu tippen liegt er länger, und wer das Seil hoch oben loslässt, fä
 test('Vom Regal und von der Werkbank steht man unten einfach da', () => {
   for (const y of [3.2, 4.7, 6.5]) {
     const { r, f } = kaefigAuf();
-    versetze(f, { x: 56, y, z: 50 });
+    versetze(f, ortIn({ x: 56, y, z: 50 }));
     f.amBoden = false; f.absprungY = f.kanteBis = y;
     for (let i = 0; i < 100 && !f.amBoden; i++) { lenke(r, f, {}); r.schritt(); }
     assert.equal(f.liegt, 0);

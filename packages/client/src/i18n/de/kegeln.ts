@@ -70,6 +70,8 @@ export default {
   'kegeln.banner.du': 'Du bist dran',
   'kegeln.banner.andere': '{name} ist dran',
   'kegeln.vorspulen': 'Tippen zum Vorspulen',
+  'kegeln.gleichDran.eins': 'Gleich bist du dran: noch {n} Sekunde',
+  'kegeln.gleichDran.mehr': 'Gleich bist du dran: noch {n} Sekunden',
   'kegeln.ansage.rinne': 'Rinne …',
   'kegeln.ansage.daneben': 'Daneben',
   'kegeln.ansage.kegel.eins': '{n} Kegel',

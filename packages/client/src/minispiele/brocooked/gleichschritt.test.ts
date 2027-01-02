@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Proben für den Gleichschritt-Motor.
  *
@@ -257,6 +258,29 @@ describe('Gleichschritt: Rückspulen', () => {
     expect(g.alleEreignisse()).toHaveLength(1);
     expect(g.rueckspulungen).toBe(0);
     expect(g.takt).toBe(120);
+  });
+});
+
+describe('Gleichschritt: eine Eingabe zurücknehmen', () => {
+  it('rechnet danach, als hätte es sie nie gegeben', () => {
+    const zuviel: Ereignis = { takt: 30, sitz: 1, nr: 77, art: 'richtung', dx: -1, dy: 0 };
+    const g = motor();
+    for (const e of sortiere([...EREIGNISSE, zuviel])) g.fuegeHinzu(e);
+    laufe(g, ZIEL);
+    g.entferne(1, 77);
+    expect(g.rueckspulungen).toBe(1);
+    laufe(g, ZIEL);
+    vergleicheMotoren(g, puenktlich());
+    // Kommt sie doch noch an, zählt sie wieder.
+    g.fuegeHinzu(zuviel);
+    expect(g.alleEreignisse()).toContain(zuviel);
+  });
+
+  it('lässt sich von einer unbekannten Nummer nicht stören', () => {
+    const g = puenktlich();
+    g.entferne(1, 77);
+    expect(g.rueckspulungen).toBe(0);
+    expect(g.alleEreignisse()).toHaveLength(EREIGNISSE.length);
   });
 });
 

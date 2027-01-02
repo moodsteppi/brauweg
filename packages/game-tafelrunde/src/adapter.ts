@@ -9,7 +9,9 @@
  *   1. Es gibt keine Zugfolge. `currentActor` nennt trotzdem einen Sitz —
  *      sonst bekaeme der Tisch von der Plattform keinen einzigen Timer und
  *      keine Bot-Uebernahme (siehe `amZug` in partie.ts, dieselbe Lage wie
- *      bei Eiland).
+ *      bei Eiland). Genannt werden zuerst die Bots (`botSeats`), dann die
+ *      Menschen: Botzuege plant die Plattform nur fuer den genannten Sitz, und
+ *      ein untaetiger Mensch davor hielte die Bots vom Kaufen ab.
  *   2. `legalActions` zaehlt das Verschieben von Einheiten NICHT auf. Es ist
  *      ein Paar aus 19 Plaetzen; die Liste waere laenger als die uebrige
  *      Sicht. Die einzige Einschraenkung steht stattdessen als Zahl in der
@@ -135,7 +137,7 @@ export const KAMPF_NACHLAUF_MS = 1500;
  * 06.09.2026 gar nicht in diesem Paket. Die Plattform wartet zwischen zwei
  * Botzuegen 0,8 s, damit man beim Kartenspiel jede gelegte Karte einzeln
  * wahrnimmt. Bei Tafelrunde ruesten alle gleichzeitig, `currentActor` nennt
- * aber immer nur EINEN Sitz (den kleinsten, der noch nicht bereit ist) — die
+ * aber immer nur EINEN Sitz (erst die offenen Bots, dann die Menschen) — die
  * Bots arbeiten ihre Kaeufe also nacheinander ab, und wer schon "Bereit"
  * getippt hat, sieht ihnen dabei zu.
  *
@@ -252,7 +254,7 @@ export const tafelrunde: GameModule<
     return probleme;
   },
 
-  createParty({ config, seats, seed, seedHex }: CreatePartyOptions<TafelrundeRegeln>) {
+  createParty({ config, seats, seed, seedHex, botSeats }: CreatePartyOptions<TafelrundeRegeln>) {
     const sitze = Array.from({ length: seats }, (_, i) => i);
     /*
      * Die Hexkette, wenn es sie gibt — und hier ist das keine Vorsicht,
@@ -267,7 +269,8 @@ export const tafelrunde: GameModule<
      * faellt niemandem auf, weil die Phase ja weiterhin endet, sobald alle
      * bereit sind. Genau solche Luecken sieht man erst, wenn einer wegbleibt.
      */
-    return erstellePartie(mitFrist(config), sitze, seedHex ?? seed);
+    // Kein Kampfregler: Den setzt nur der Messstand (`regler` in partie.ts).
+    return erstellePartie(mitFrist(config), sitze, seedHex ?? seed, undefined, botSeats);
   },
 
   act: (partie, sitz, aktion) => fuehreAus(partie, sitz, aktion),

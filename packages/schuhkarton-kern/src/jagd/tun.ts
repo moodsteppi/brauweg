@@ -7,18 +7,19 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DACHPULT, DOMINO, LAERMORT, HEIZREGLER, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STARTLOCH, STATIONEN, STREICHE, WAFFE_FUER, TERRARIUM, TERRARIUMPLATZ, WERKZEUG_FUER, ausgangOrt, bisKarton, freieSicht, imKarton, klemme } from './arena.js';
+import { DACHPULT, DOMINO, LAERMORT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STARTLOCH, STATIONEN, STREICHE, WAFFE_FUER, TERRARIUM, TERRARIUMPLATZ, WERKZEUG_FUER, WURMLOCH, ausgangOrt, bisKarton, freieSicht, imKarton, klemme } from './arena.js';
 import { KIPPPLATZ } from './eimerplatz.js';
 import { anDerKanne } from './fensterplatz.js';
 import { lochFrei, wirkungAmFlieger, type Fliegerlage, type Fliegerwirkung } from './fliegerlage.js';
+import { imWasser, type Tauchend } from './beckenleben.js';
 import { hinterGlas } from './biosphaere.js';
-import { rittOffen, rittSteht, vorRittausgang } from './ritt.js';
+import { rittSteht } from './ritt.js';
 import { imRohr } from './rohre.js';
 import { imStadt } from './stadt.js';
 import { taktlaengen } from './takt.js';
 import { untenDrin } from './tunnel.js';
 import type { AlienSicht, AusgangArt, Dachstand, DurchgangArt, DurchgangSicht, Fliegerstand, FlitzerSicht, KastenZustand, KreaturSicht, Lauffigur, Panne, Pannenart, Punkt, Punkt3, Ritt, Schluessel, Sicht, StreichStufe, WaffenArt, WerkzeugArt } from './typen.js';
-import { DACH, DURCHGANG, FARBEIMER, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, RITT, STREICH, TERRARIUMWERTE, TRAGEN, TUNNELWERTE, WAFFE, WEG, WURF } from './werte.js';
+import { DACH, DURCHGANG, FARBEIMER, FLITZER, KARTONWERTE, KASTEN, MENSCH, PANNE, RITT, STREICH, TAUCHEN, TERRARIUMWERTE, TRAGEN, TUNNELWERTE, WAFFE, WEG, WURF } from './werte.js';
 
 /** Gegen die Rundung aufgelaufener Schritte. */
 const EPS = 1e-9;
@@ -27,7 +28,7 @@ const EPS = 1e-9;
 export const aliensIn = ({ alien, weitere }: Pick<Sicht, 'alien' | 'weitere'>): AlienSicht[] => [alien, ...weitere];
 
 /** `fahrt`, `ritt`: Wer im Flitzer oder auf der Kreatur sitzt, kommt an nichts heran, er steigt erst ab. `luftweg`: Wer zielt, hangelt oder fliegt, erst recht nicht. */
-export interface Stehend extends Punkt3 { amBoden: boolean; fahrt?: Lauffigur['fahrt']; luftweg?: Lauffigur['luftweg']; ritt?: Pick<Ritt, 'lage'> | null }
+export interface Stehend extends Punkt3 { amBoden: boolean; /** Im Aquarium kommt man auch im Schwimmen an alles heran. */ taucht?: Tauchend | null; fahrt?: Lauffigur['fahrt']; luftweg?: Lauffigur['luftweg']; ritt?: Pick<Ritt, 'lage'> | null }
 
 type Griff = NonNullable<AlienSicht['traegt']>;
 /**
@@ -45,15 +46,17 @@ export function zappeltakt(griff: Griff, um: number): { nr: number; im: number; 
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 /** Hat er die Hände nicht frei? */
-const sitzt = (f: Stehend): boolean => !!f.fahrt || !!f.ritt;
+const sitzt = (f: Stehend): boolean => !!f.fahrt || !!f.ritt || (f.taucht ? f.taucht.fisch !== null || Number(f.taucht.zuckt) > 0 : false);
+/** Hat er Halt, um sich an etwas zu schaffen zu machen? Im Wasser hält er sich daran fest. */
+const steht = (f: Stehend): boolean => f.amBoden || !!f.taucht;
 
 /** Vor welchem Kästchen steht die Figur? Egal, ob etwas darin ist. */
 export function vorKasten(f: Stehend): number | null {
-  if (!f.amBoden || sitzt(f) || untenDrin(f.y)) return null;
+  if (!steht(f) || sitzt(f) || untenDrin(f.y)) return null;
   let bester: number | null = null, wert: number = KASTEN.reichweite + EPS;
   for (const k of KAESTEN) {
     // Steht es oben auf dem Tisch, reicht niemand vom Boden aus hin.
-    if (f.y < k.y - MENSCH.stufe || f.y > k.y + KASTENMASS.h + EPS) continue;
+    if (f.y < k.y - MENSCH.stufe || f.y > k.y + KASTENMASS.h + (f.taucht ? TAUCHEN.mitte : 0) + EPS || !!f.taucht !== imWasser(k)) continue;
     const w = Math.hypot(Math.max(0, Math.abs(f.x - k.x) - KASTENMASS.b / 2), Math.max(0, Math.abs(f.z - k.z) - KASTENMASS.t / 2));
     if (w <= wert) { wert = w; bester = k.nr; }
   }
@@ -65,7 +68,7 @@ export const vorStreich = (f: Stehend): number | null => (f.amBoden && !sitzt(f)
 /** Steht die Figur in der Höhle vor der Scheibe der Kreatur? Egal, ob es sich gerade öffnen lässt. */
 export const vorTerrarium = (f: Stehend): boolean => f.amBoden && !sitzt(f) && Math.abs(f.y - TERRARIUMPLATZ.y) < 0.5 && f.z > TERRARIUM.z && weit(f, TERRARIUMPLATZ) <= TERRARIUMWERTE.reichweite + EPS;
 /** So viele Sekunden Pause sind es: bei den Dominosteinen vom Anstoßen, bis alle wieder stehen, sonst ab dem Augenblick, in dem das Alien wieder jagt. */
-export const streichpause = (nr: number): number => nr === DOMINO ? STREICH.ablauf[DOMINO]!.trifft + STREICH.domino.liegt + STREICH.domino.stehtAuf : nr === HEIZREGLER ? STREICH.ablauf[HEIZREGLER]!.trifft + STREICH.heizung.ruht : PANNE.ruhe;
+export const streichpause = (nr: number): number => nr === DOMINO ? STREICH.ablauf[DOMINO]!.trifft + STREICH.domino.liegt + STREICH.domino.stehtAuf : PANNE.ruhe;
 /** Unter diesen Namen steht in `zusatz.streich`, wo gerade einer geht, wo in dieser Runde keiner mehr, und um welche Zeit er wieder geht. */
 export const bereiteStreiche = 'bereit', vorbeieStreiche = 'vorbei', wiederStreiche = 'wieder';
 /** `wieder`: null, solange es noch niemand weiß, weil das Alien beschäftigt ist. */
@@ -119,7 +122,7 @@ export function vorOffenem({ hand, durchgaenge, flieger }: { hand: Punkt; durchg
 export interface VorDurchgang { nr: number; /** Steht am Ende `b`: unten im Tunnel unter einem Loch oder außen am Schuhkarton. */ rueck: boolean }
 /** Vor welchem Durchgang steht die Figur, oder unter welchem Loch? Egal, ob er offen ist. Wo man einfach hineinläuft, zählt hier nicht. */
 export function vorDurchgang(f: Stehend): VorDurchgang | null {
-  if (!f.amBoden || sitzt(f) || imRohr(f.y) || imStadt(f.y)) return null;
+  if (!steht(f) || sitzt(f) || imRohr(f.y) || imStadt(f.y)) return null;
   const unten = untenDrin(f.y);
   let bester: VorDurchgang | null = null, wert = Infinity;
   for (const d of DURCHGAENGE) for (const rueck of OHNE_KNOPF.has(d.art) ? [] : d.hinaus || d.art === 'rutsche' ? [false] : [false, true]) {
@@ -135,22 +138,19 @@ export function vorDurchgang(f: Stehend): VorDurchgang | null {
 export const vorFlitzer = (f: Stehend, fl: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null): boolean =>
   fl?.lage === 'steht' && f.amBoden && !sitzt(f) && weit(f, fl) <= FLITZER.reichweite + EPS && Math.abs(f.y - fl.y) <= FLITZER.hoch && freieSicht(f, fl);
 
-/** Kann er hier auf die Kreatur springen? Sie muss frei herumlaufen, und es darf noch niemand auf ihr sitzen. */
+/** Kann er hier auf die Kreatur springen? Sie muss frei herumlaufen oder auf dem Tisch warten, und es darf noch niemand auf ihr sitzen. */
 export const vorKreatur = (f: Stehend, c: Reittier | null): boolean =>
-  c?.lage === 'frei' && c.reiter === null && f.amBoden && !sitzt(f) && !f.luftweg && !untenDrin(f.y) && !imStadt(f.y) && !imKarton(f) && !hinterGlas(f) && weit(f, c) <= RITT.reichweite + EPS && Math.abs(f.y - c.y) <= RITT.hoch && freieSicht(f, c);
+  (c?.lage === 'frei' || c?.lage === 'wartet') && c.reiter === null && f.amBoden && !sitzt(f) && !f.luftweg && !untenDrin(f.y) && !imStadt(f.y) && !imKarton(f) && !hinterGlas(f) && weit(f, c) <= RITT.reichweite + EPS && Math.abs(f.y - c.y) <= RITT.hoch && freieSicht(f, c);
 type Reittier = Pick<KreaturSicht, 'x' | 'y' | 'z' | 'lage' | 'reiter'>;
-/** `hinaus`: durch diesen offenen Ausgang (RITTAUSGAENGE). */
-export type Reitwirkung = { art: 'reiten' } | { art: 'absitzen' } | { art: 'hinaus'; nr: number };
+export type Reitwirkung = { art: 'reiten' } | { art: 'absitzen' };
 /** Was der große Knopf mit der Kreatur zu tun hat; null: nichts. Wer schon reitet, für den gibt es dann auch sonst nichts. */
-export function wirkungBeimReiten({ figur, kreatur, durchgaenge, flieger }: Pick<TunLage, 'figur' | 'kreatur'> & { durchgaenge: Parameters<typeof rittOffen>[1]; flieger: Pick<Fliegerstand, 'loch' | 'gummi'> }): Reitwirkung | null {
+export function wirkungBeimReiten({ figur, kreatur }: Pick<TunLage, 'figur' | 'kreatur'>): Reitwirkung | null {
   if (!figur.ritt) return vorKreatur(figur, kreatur) ? { art: 'reiten' } : null;
-  const a = vorRittausgang({ x: figur.x, y: figur.y, z: figur.z, ritt: figur.ritt });
-  if (a && rittOffen(a, durchgaenge, flieger)) return { art: 'hinaus', nr: a.nr };
   return rittSteht(figur.ritt) ? { art: 'absitzen' } : null;
 }
 
 /** Was man von einem Durchgang wissen muss, um dort etwas zu tun. */
-type Vorne = Pick<DurchgangSicht, 'nr' | 'zustand' | 'riegel' | 'auf' | 'drin' | 'geflickt'>;
+type Vorne = Pick<DurchgangSicht, 'nr' | 'zustand' | 'riegel' | 'auf' | 'drin' | 'geflickt' | 'gesperrt'>;
 /** Was ringsum ist, aus Welt oder Sicht. */
 export interface TunLage {
   figur: Stehend;
@@ -171,6 +171,8 @@ export interface TunLage {
   flitzer: Pick<FlitzerSicht, 'x' | 'y' | 'z' | 'lage'> | null;
   /** Wo die Kreatur ist und ob schon jemand auf ihr sitzt. */
   kreatur: Reittier | null;
+  /** An welchem großen Fisch er sich gerade festhalten kann (vorFisch in beckenleben.ts). */
+  fisch: number | null;
   /** Seil und Papierflugzeug (lageVon in fliegerlage.ts). */
   flieger: Fliegerlage;
 }
@@ -180,8 +182,8 @@ export const werkzeugFuer = (nr: number): WerkzeugArt | null => { const { art } 
 /** Zu welchem Ausgang ein Werkzeug gehört. */
 export const ausgangZu = (art: WerkzeugArt): number => DURCHGAENGE.find((d) => werkzeugFuer(d.nr) === art)!.nr;
 export const hatWerkzeug = (werkzeuge: TunLage['werkzeuge'], nr: number): boolean => { const art = werkzeugFuer(nr); return art === null || werkzeuge.some((w) => w.art === art && w.da); };
-/** Aus dem Schuhkarton führt ein Weg nur hinaus, und gedrückt wird dort allein an der Leiter: In Loch, Rolle und Seil läuft man hinein (laeuftHinein). */
-export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSicht['zustand']): boolean => zustand === 'offen' && nr !== FLIEGERWEG.nr && (!DURCHGAENGE[nr]!.karton || (!rueck && DURCHGAENGE[nr]!.art === 'leiter'));
+/** Geht es hier mit einem Druck hindurch? Nur unter einem offenen Loch, hinauf: Dort läuft man meistens weiter. Überall sonst läuft man einfach hinein (einstieg.ts, im Schuhkarton laeuftHinein). */
+export const gehtHindurch = ({ nr, rueck }: VorDurchgang, zustand: DurchgangSicht['zustand']): boolean => zustand === 'offen' && rueck && DURCHGAENGE[nr]!.art === 'brett';
 /**
  * In welchen offenen Weg aus dem Schuhkarton läuft die Figur gerade hinein? In die Rolle fällt sie, in der Pappe zählt, ob sie bis an die Wand heran ist. Auch mitten
  * im Sprung: Wer dort weiter auf „Springen“ tippt, steht nie.
@@ -207,10 +209,12 @@ export const freigeschaltet = (d: Pick<DurchgangSicht, 'nr' | 'drin' | 'zustand'
  */
 /** Das letzte Schloss am Damm ist das Aufkurbeln. */
 export const istKurbel = ({ nr, auf, riegel }: Pick<Vorne, 'nr' | 'auf' | 'riegel'>): boolean => DURCHGAENGE[nr]!.art === 'papierboot' && auf === riegel - 1;
-/** Und dafür muss die Kurbel erst einmal daran sein. */
-export const wartetAufKurbel = (d: Pick<Vorne, 'nr' | 'auf' | 'riegel' | 'drin'>): boolean => istKurbel(d) && !d.drin;
-export const kannKnacken = ({ nr, zustand, auf, riegel, drin }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && auf < riegel && !wartetAufKurbel({ nr, auf, riegel, drin }) && (MIT_HAENDEN.has(DURCHGAENGE[nr]!.art) || alleSchluessel(schluessel));
-export const kannAnsetzen = ({ nr, zustand, drin }: Vorne, { werkzeuge }: Pick<TunLage, 'werkzeuge'>): boolean => zustand === 'verriegelt' && !drin && hatWerkzeug(werkzeuge, nr);
+/** Und am Wurmloch das Stellen des Rings. */
+export const istRing = ({ nr, auf, riegel }: Pick<Vorne, 'nr' | 'auf' | 'riegel'>): boolean => nr === WURMLOCH.nr && auf === riegel - 1;
+/** Für beides muss das Werkzeug erst einmal daran sein. */
+export const wartetAufWerkzeug = (d: Pick<Vorne, 'nr' | 'auf' | 'riegel' | 'drin'>): boolean => (istKurbel(d) || istRing(d)) && !d.drin;
+export const kannKnacken = ({ nr, zustand, auf, riegel, drin, gesperrt }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && !gesperrt && auf < riegel && !wartetAufWerkzeug({ nr, auf, riegel, drin }) && (MIT_HAENDEN.has(DURCHGAENGE[nr]!.art) || alleSchluessel(schluessel));
+export const kannAnsetzen = ({ nr, zustand, drin, gesperrt }: Vorne, { werkzeuge }: Pick<TunLage, 'werkzeuge'>): boolean => zustand === 'verriegelt' && !gesperrt && !drin && hatWerkzeug(werkzeuge, nr);
 export type TunWirkung =
   | { art: 'kasten'; nr: number }
   | { art: 'ansetzen'; nr: number }
@@ -221,6 +225,8 @@ export type TunWirkung =
   | { art: 'kippen' }
   | { art: 'giessen' }
   | { art: 'terrarium' }
+  /** An einem großen Fisch festhalten. */
+  | { art: 'fisch'; nr: number }
   | { art: 'einsteigen' }
   | { art: 'aussteigen' }
   | Reitwirkung
@@ -234,6 +240,8 @@ export function wirkungVonTun(lage: TunLage): TunWirkung | null {
   // Sie vor allem anderen: Alles andere läuft nicht weg.
   const ritt = wirkungBeimReiten(lage);
   if (ritt || figur.ritt) return ritt;
+  if (lage.fisch !== null) return { art: 'fisch', nr: lage.fisch };
+  if (figur.taucht && figur.taucht.fisch !== null) return null;
   return wirkungAmFlieger(figur, lage.flieger, lage.durchgaenge[FLIEGERWEG.nr]?.zustand) ?? wirkungAmOrt(lage) ?? (vorFlitzer(figur, flitzer) ? { art: 'einsteigen' } : null);
 }
 /** Alles, was seinen festen Platz hat, geht dem Flitzer vor: Der lässt sich wegfahren. */
@@ -242,14 +250,16 @@ function wirkungAmOrt({ figur, kaesten, durchgaenge, schluessel, werkzeuge, stre
   if (kasten !== null && kaesten[kasten]?.zustand === 'zu') return { art: 'kasten', nr: kasten };
   if (vorTerrarium(figur)) return terrarium.bereit && !terrarium.besetzt ? { art: 'terrarium' } : null;
   const vor = vorDurchgang(figur), zustand = vor && durchgaenge[vor.nr]?.zustand;
-  if (!vor || !zustand || zustand === 'zu' || zustand === 'unbekannt') {
-    const streich = vorStreich(figur);
-    return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : dach && vorDach(figur) ? { art: 'dach' } : eimer && vorEimer(figur) ? { art: 'kippen' } : durstig && vorPflanze(figur) ? { art: 'giessen' } : null;
+  const sonst = (): TunWirkung | null => { const streich = vorStreich(figur); return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : null; };
+  // Auch ein offener Durchgang steht nichts anderem im Weg.
+  if (!vor || !zustand || zustand === 'zu' || zustand === 'unbekannt' || (zustand === 'offen' && !gehtHindurch(vor, zustand))) {
+    return sonst() ?? (dach && vorDach(figur) ? { art: 'dach' } : eimer && vorEimer(figur) ? { art: 'kippen' } : durstig && vorPflanze(figur) ? { art: 'giessen' } : null);
   }
   if (gehtHindurch(vor, zustand)) return { art: 'hindurch', ...vor };
   // Das Werkzeug zuerst: Es ist mit einem Druck getan.
+  // Lässt sich hier noch nichts tun, steht es auch nichts anderem im Weg: Gleich neben dem Wurmloch sitzt der Hebel der Inkursion.
   const d = durchgaenge[vor.nr]!;
-  return kannAnsetzen(d, { werkzeuge }) ? { art: 'ansetzen', nr: vor.nr } : kannKnacken(d, { schluessel }) ? { art: 'knacken', nr: vor.nr } : null;
+  return kannAnsetzen(d, { werkzeuge }) ? { art: 'ansetzen', nr: vor.nr } : kannKnacken(d, { schluessel }) ? { art: 'knacken', nr: vor.nr } : sonst();
 }
 
 // ---------------------------------------------------------------- In den Schuhkarton werfen

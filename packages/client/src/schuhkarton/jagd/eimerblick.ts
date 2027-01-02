@@ -4,7 +4,7 @@ import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Blickziel } from './kamera';
 
-/** Weit genug vor dem Brett, dass sich die Richtung kaum ändert, während man darauf herumläuft. */
-const HINAB: Blickziel = { x: EIMERKNALL.x, z: EIMERKNALL.z + 9, steiler: 0.34 };
+/** Zur Rutsche hin, dorthin kippt auch der Eimer. Weit genug vor dem Brett, dass sich die Richtung kaum ändert, während man darauf herumläuft. */
+const HINAB: Blickziel = { x: EIMERKNALL.x + 9, z: EIMERKNALL.z, steiler: 0.34 };
 /** Schon wer das letzte Stück im Rohr klettert, schaut hinaus: Sonst schwenkte das Bild erst, wenn er oben steht. Wer selbst dreht, hat Vorrang (kamera.ts). */
 export const eimerblick = (f: Punkt3): Blickziel | null => (aufEimerbrett(f) || (f.y > EIMERROHR.knick + 0.8 && Math.abs(f.x - EIMERROHR.x) < 0.2 && Math.abs(f.z - EIMERROHR.z) < 0.2) ? HINAB : null);

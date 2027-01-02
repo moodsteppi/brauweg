@@ -13,6 +13,7 @@ import { Aufrappeln } from './aufprall';
 import { STERNE } from './benommen';
 import { FIGUREN, type FigurNummer } from './figuren';
 import { JAGDZUSTAENDE, KANTENABSTAND, ZIEHDAUER } from './jagdzustaende';
+import { NETZSPRUENGE } from './netzhaltungen';
 import { KLUFTEN } from './pinguine';
 import { KERNZUSTAENDE, ZUSTAENDE, type Zustandsname } from './zustaende';
 
@@ -193,9 +194,14 @@ describe('Mensch: Haltungen', () => {
     // Ein Satz ins Versteck dauert zwei Zehntel und beginnt am Boden. Für ihn gilt das enge Maß von dort aus und dorthin zurück; aus der Luft oder aus
     // einem anderen Satz heraus kommt er höchstens einmal vor und darf dann schneller umschlagen, solange er nicht springt.
     const satz = (z: string): boolean => /_(hinein|heraus)$/.test(z), boden = (z: string): boolean => ['stehen', 'laufen', 'knackt'].includes(z);
+    const ebene = (z: string): number => (NETZSPRUENGE as readonly string[]).indexOf(z), imSprung = (z: string): boolean => z.startsWith('netz_') && z !== 'netz_lauert';
     let schlimmster = 0, schlimmsterJagd = 0, schlimmsterSatz = 0, wo = '', woJagd = '', woSatz = '';
     for (const von of zustandsnamen) for (const nach of zustandsnamen) {
       if (von === nach) continue;
+      // Die Blätter zum Hochschnellen wachsen nur an der Wanne, der Damm ist draußen: Von der Kurbel stößt sich nie jemand in einem Bild von einem Blatt ab.
+      if (von === 'dreht_kurbel' && nach === 'stoesst') continue;
+      // Und durch das Lasernetz kommt nur, wer davor in der Hocke wartet oder eben schon durch die Ebene davor ist.
+      if (imSprung(nach) && von !== 'netz_lauert' && !(ebene(von) >= 0 && ebene(nach) >= 0 && Math.abs(ebene(von) - ebene(nach)) === 1)) continue;
       m.zustand(von, TEMPO[von] ?? 0);
       rechne(m, 0.8, 1 / 30);
       const jagd = von in JAGDZUSTAENDE || nach in JAGDZUSTAENDE, hart = (satz(von) || satz(nach)) && !boden(von) && !boden(nach);

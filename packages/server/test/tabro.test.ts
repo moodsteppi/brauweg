@@ -72,8 +72,12 @@ test('Durchstich: zu viert am Achtertisch starten, erklären, summen — das rat
   begriffe.push(sicht(erklaerer).karte!.begriff);
   assert.equal(sicht(rater).zugPunkte, 0);
 
+  // Mit Anführungszeichen gesucht, also als ganzer Text: Jede Partie-Nachricht
+  // trägt das Feld `cupPokale`, und „Pokal" ist auch eine Karte.
   const beimRater = JSON.stringify(rater.verlauf);
-  for (const b of begriffe) assert.ok(!beimRater.includes(b), `das ratende Team hat „${b}" bekommen`);
+  for (const b of begriffe) {
+    assert.ok(!beimRater.includes(JSON.stringify(b)), `das ratende Team hat „${b}" bekommen`);
+  }
 
   schicke(rater, { type: 'action', action: { art: 'verboten', karte: 2 } });
   await rater.waitFor(() => rater.errors.length > 0, 'Summer des ratenden Teams abgewiesen');

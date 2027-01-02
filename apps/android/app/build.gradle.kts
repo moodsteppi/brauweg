@@ -72,6 +72,13 @@ android {
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = versionsName
 
+        // Nur die Sprachen des Clients ins Paket. Play-Dienste und androidx
+        // bringen Dutzende mit, und Android zaehlt sie als Sprachen der App:
+        // Bei „Franzoesisch, dann Deutsch" waehlte es Franzoesisch und fiel
+        // fuer unsere Texte auf values/ (Englisch), waehrend der Client die
+        // erste Sprache nimmt, die er kennt — Deutsch.
+        resourceConfigurations += listOf("de", "en")
+
         buildConfigField("boolean", "PUSH", pushAn.toString())
         if (pushAn) {
             for (name in listOf("firebaseAppId", "firebaseApiKey", "firebaseProjektId", "firebaseSenderId")) {
@@ -111,6 +118,15 @@ android {
     }
 
     buildFeatures { buildConfig = true }
+
+    lint {
+        // `app_name` kommt je Bauart aus resValue und heisst in jeder Sprache
+        // gleich; die Pruefung vermisste ihn sonst in values-de, und
+        // lintVitalRelease kann daran den Release-Bau abbrechen. Dass beide
+        // texte.xml dieselben Namen tragen, prueft
+        // packages/server/test/app-sprachen.test.ts.
+        disable += "MissingTranslation"
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

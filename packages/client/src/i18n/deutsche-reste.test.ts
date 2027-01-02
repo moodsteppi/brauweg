@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Probe auf deutsche Reste im Englischen.
  *
@@ -30,6 +31,7 @@ const AUSNAHMEN: Readonly<Record<string, string>> = {
   // Namen
   'Flying Bro': 'Name des Spiels',
   'Bro Bluff': 'Name des Spiels',
+  'Bro umschreibt': 'Name des Spiels (Kennung tabro), heißt in beiden Sprachen so',
   Würfelglanz: 'Name des Spiels',
   Göttingen: 'Ortsname (Kart-Strecke)',
   // Fachwörter, die der Spieler am Tisch so hört (Köpfe von en/doppelkopf.ts und en/regeln-doppelkopf.ts)

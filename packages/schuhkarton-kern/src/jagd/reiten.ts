@@ -1,8 +1,8 @@
 /**
  * Reiten: wer auf die Kreatur steigt, wer wieder herunterkommt und wer mit ihr entkommt. Wie sie sich dabei bewegt, rechnet ritt.ts, und wo sie ohne Reiter hinläuft, kreatur.ts.
  *
- * Aktionen (gefragt über kreatur.ts): { art: 'tun' } neben der freien Kreatur: aufspringen. Darauf: absitzen, wenn sie steht oder läuft; vor einem Ausgang, der schon
- *   offen ist und durch den sie passt, springt sie stattdessen sofort hinaus. Aufmachen kann sie keinen.
+ * Aktionen (gefragt über kreatur.ts): { art: 'tun' } neben der freien Kreatur: aufspringen. Darauf: absitzen, wenn sie steht oder läuft. Hinaus braucht es keinen Druck: Wer mit ihr auf einen Ausgang
+ *   zuhält, der schon offen ist und durch den sie passt, springt sofort hindurch (rittHinaus in ritt.ts). Aufmachen kann sie keinen.
  * - Wer reitet, gehört ihr: Solange `Mensch.ritt` da ist, ist sie genau dort. Wer ihn herunterholt, nimmt ihm nur das, den Rest macht sie hier selbst (`fuehre`), wie beim Flitzer.
  * - Es reitet immer nur einer. Wollen zwei im selben Takt hinauf, ist der erste schneller.
  * - Greift die Hand daneben und nur nach ihr, fliegt er herunter (`wirfAb`, gerufen aus alien-hand.ts), hat sie genau ihn, läuft sie ohne ihn weiter.
@@ -31,7 +31,7 @@ function daneben({ fest }: Kontext, f: Mensch): Punkt3 {
 
 /** Der große Knopf. `true`: Er galt ihr. */
 export function reitknopf(k: Kontext, f: Mensch): boolean {
-  const { welt, welt: { kreatur: c } } = k, w = wirkungBeimReiten({ figur: f, kreatur: c, durchgaenge: welt.durchgaenge, flieger: welt.flieger });
+  const { welt, welt: { kreatur: c } } = k, w = wirkungBeimReiten({ figur: f, kreatur: c });
   // Wer reitet, kommt an nichts anderes heran, auch wenn hier gerade gar nichts geht.
   if (!w) return f.ritt !== null;
   const ort = { x: c.x, y: c.y, z: c.z };
@@ -43,15 +43,9 @@ export function reitknopf(k: Kontext, f: Mensch): boolean {
     k.melde({ art: 'ritt', was: 'auf', mensch: f.id, wucht: 0, ...ort });
     return true;
   }
-  if (w.art === 'absitzen') {
-    versetze(f, daneben(k, f));
-    c.reiter = null;
-    k.melde({ art: 'ritt', was: 'ab', mensch: f.id, wucht: 0, ...ort });
-    return true;
-  }
-  const r = f.ritt!, a = RITTAUSGAENGE[w.nr]!;
-  Object.assign(r, { lage: 'hinaus', ausgang: a.nr, rest: 0, dauer: 0, tempo: 0 });
-  Object.assign(f, { vx: 0, vz: 0, vy: 0, tempo: 0 });
+  versetze(f, daneben(k, f));
+  c.reiter = null;
+  k.melde({ art: 'ritt', was: 'ab', mensch: f.id, wucht: 0, ...ort });
   return true;
 }
 
@@ -73,7 +67,7 @@ export function fuehre(k: Kontext): 'reitet' | 'verloren' | 'draussen' {
   if (r.lage !== 'hinaus') return 'reitet';
   const a = RITTAUSGAENGE[r.ausgang!]!;
   c.reiter = null;
-  // Wer eben noch zuging, geht auch jetzt auf: Entschieden hat es der Druck auf den Knopf.
+  // Wer eben noch zuging, geht auch jetzt auf: Entschieden hat es der Augenblick, in dem er lossprang.
   entkommen(k, f, rittTor(a.nr));
   Object.assign(c, { x: a.ort.x, y: Math.max(0, a.ort.y - 0.5), z: a.ort.z });
   return 'draussen';

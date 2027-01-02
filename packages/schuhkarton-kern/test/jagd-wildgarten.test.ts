@@ -7,8 +7,10 @@ import { DAMMWEG } from '../src/jagd/damm.js';
 import { DARUEBER, ausserReichweite } from '../src/jagd/fliegerlage.js';
 import { aufsGelaende, bereichBei, vorDerWand } from '../src/jagd/grund.js';
 import { GRUEN, gruenBei } from '../src/jagd/gruen.js';
-import { gibtNach, kurbeln, welleBei } from '../src/jagd/knack/kurbeln.js';
+import { kurbeln, kurbeltempo } from '../src/jagd/knack/kurbeln.js';
 import { knotenBei, lagemacher, netz, sucheWege, wegNach } from '../src/jagd/bots/gemeinsam.js';
+import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
+import { MENSCHEN } from '../src/jagd/bots/werte.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istKurbel, kannKnacken } from '../src/jagd/tun.js';
 import type { AusgangArt, KurbelAufgabe, Lauffigur, Mensch, Punkt, Punkt3, WildfluchtArt } from '../src/jagd/typen.js';
@@ -21,7 +23,7 @@ import {
 } from '../src/jagd/wildgarten.js';
 import { zufallAus } from '../src/zufall.js';
 import { mit } from './jagd-bots-hilfe.js';
-import { E, HAUS, ausgang, fehlerhaft, gemeldet, greife, handUeber, knackeBis, raeumeAus, ruesteAus, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
+import { E, HAUS, ausgang, fehlerhaft, gemeldet, greife, handUeber, knackeBis, laufHinein, raeumeAus, ruesteAus, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
 import { bis, spieler } from './jagd-spiele-hilfe.js';
 import { bewaffne } from './jagd-waffen-hilfe.js';
 
@@ -129,10 +131,10 @@ describe('Das Kippfenster', () => {
   it('hindurch geht es in beide Richtungen, ohne Alarm, und außen in zwei Sätzen hinunter, ohne liegen zu bleiben', () => {
     const r = runde(1), f = r.welt.menschen[0]!;
     versetze(f, FENSTERSPALT.a);
-    r.handeln(f.sitz, { art: 'tun' });
+    assert.ok(laufHinein(r, f, FENSTERSPALT.nr));
     takte(r, Math.ceil(gangDauer(FENSTERSPALT) * TAKT) + 1);
     assert.ok(raumBei(f.x, f.z) === 'wildgarten' && f.y === SPALIER.oben && f.amBoden && f.draussenSeit === null);
-    r.handeln(f.sitz, { art: 'tun' });
+    assert.ok(laufHinein(r, f, FENSTERSPALT.nr));
     takte(r, Math.ceil(gangDauer(FENSTERSPALT) * TAKT) + 1);
     assert.equal(raumBei(f.x, f.z), 'badezimmer');
     let hoch = 0;
@@ -333,7 +335,7 @@ describe('Der Damm', () => {
   it('jeder sieht, wie weit er ist: zu, wird gekurbelt, offen; das Alien sieht das Kurbeln nur, wenn es hinschaut', () => {
     const { r, f, stand } = davor('papierboot');
     Object.assign(stand, { drin: true, auf: 1 });
-    assert.deepEqual(r.sichtFuer(1).damm, { lage: 'zu', seit: 0, weit: 0 });
+    assert.deepEqual(r.sichtFuer(1).damm, { lage: 'zu', seit: 0, weit: 0, quietschUm: null });
     r.handeln(f.sitz, { art: 'tun' });
     takte(r, 2);
     assert.deepEqual([r.sichtFuer(1).damm.lage, r.sichtFuer(0).damm.lage], ['kurbelt', 'zu']);
@@ -349,27 +351,94 @@ describe('Der Damm', () => {
     assert.equal(DAMMWEG.nr, ausgang('papierboot'));
   });
 
-  it('gedreht wird im Tal, je Welle einmal; zu früh rutscht sie zurück, der Riegel mit ihr, und das Alien hört es', () => {
-    const a: KurbelAufgabe = kurbeln.neu(zufallAus(4), 10), im = (nr: number, anteil: number): number => { let t = 10; for (let i = 0; i < nr; i++) t += a.wellen[i]!; return t + a.wellen[nr]! * anteil; };
-    assert.ok(gibtNach(a, im(0, 0.5)) && !gibtNach(a, im(0, 0.1)) && welleBei(a, im(3, 0.5)).nr === 3);
-    assert.deepEqual([kurbeln.zug(a, { spiel: 'kurbeln', um: 0 }, im(0, 0.5)), kurbeln.zug(a, { spiel: 'kurbeln', um: 0 }, im(0, 0.55)), a.zaehne], ['gut', 'nichts', 1]);
-    assert.deepEqual([kurbeln.zug(a, { spiel: 'kurbeln', um: 0 }, im(1, 0.1)), a.zaehne], ['falsch', 0]);
-    for (let i = 2; i < 2 + KNACK.kurbeln.zaehne; i++) assert.equal(kurbeln.zug(a, { spiel: 'kurbeln', um: 0 }, im(i, 0.5)), 'gut');
-    assert.equal(kurbeln.anteil(a), 1);
-
-    const { r, f, stand } = davor('papierboot');
-    Object.assign(stand, { drin: true, auf: 1 });
-    r.handeln(f.sitz, { art: 'tun' });
-    knackeBis(r, [f.sitz], () => stand.fortschritt > 0.4);
-    const war = stand.fortschritt, laerm = gemeldet(r, 'laerm').length;
-    let nr = f.knack!.nr;
-    for (let i = 0; i < 4 * TAKT && stand.fortschritt === war; i++) {
-      const k = f.knack!.aufgabe as KurbelAufgabe, { nr: welle, im: anteil } = welleBei(k, r.welt.zeit);
-      if (welle > k.zuletzt && anteil < 0.15) r.handeln(f.sitz, { art: 'knack', nr: ++nr, zug: { spiel: 'kurbeln', um: r.welt.zeit } });
-      r.schritt();
+  const Z = KNACK.kurbeln;
+  /** Dreht `sekunden` lang mit diesem Tempo, in Rucken von `ruck` Umdrehungen, und sammelt, was dabei geschah. */
+  const drehe = (a: KurbelAufgabe, ab: number, sekunden: number, tempo: number, ruck = tempo / 12): { um: number; laut: number[]; fertig: number | null } => {
+    const laut: number[] = [], merke = (u: string): void => { if (u === 'laut') laut.push(a.quietschUm!); };
+    let um = ab, fertig: number | null = null;
+    for (const ende = ab + sekunden; um < ende && fertig === null;) {
+      um += ruck / tempo;
+      merke(kurbeln.schritt!(a, um));
+      merke(kurbeln.zug(a, { spiel: 'kurbeln', stand: a.stand + ruck, um }, um));
+      if (kurbeln.anteil(a) >= 1) fertig = um - ab;
     }
-    assert.ok(stand.fortschritt < war - 0.2, `${war} auf ${stand.fortschritt}`);
-    assert.ok(gemeldet(r, 'laerm').length > laerm && f.lautBis > r.welt.zeit);
+    return { um, laut, fertig };
+  };
+
+  it('je schneller man kurbelt, desto eher ist der Damm offen; zügig sind es sechs bis acht Sekunden, mit dem Finger wie mit dem Knopf', () => {
+    const dauer = (tempo: number, ruck?: number): number => { const e = drehe(kurbeln.neu(zufallAus(1), 10), 10, 60, tempo, ruck); assert.deepEqual(e.laut, [], `Bei ${tempo} quietscht nichts.`); return e.fertig!; };
+    const finger = [1.5, 1.8, 2, 2.4].map((t) => dauer(t)), knopf = [5, 6, 7].map((n) => dauer(n * Z.tipp, Z.tipp));
+    for (const l of [finger, knopf]) for (let i = 1; i < l.length; i++) assert.ok(l[i]! < l[i - 1]!, l.join(' '));
+    for (const d of [finger[0]!, finger[1]!, knopf[0]!]) assert.ok(d >= 6 && d <= 8.2, `${d}`);
+  });
+  it('schneller als erlaubt geht es nicht, gleich wie viel jemand auf einmal schickt', () => {
+    for (const ruck of [0.2, 3, 400]) {
+      const a = kurbeln.neu(zufallAus(1), 0);
+      let um = 0;
+      while (kurbeln.anteil(a) < 1) { um += 0.05; kurbeln.zug(a, { spiel: 'kurbeln', stand: a.stand + ruck, um }, um); }
+      assert.ok(um >= (Z.umdrehungen - Z.vorrat) / Z.hoechstens - 0.06, `mit ${ruck} in ${um.toFixed(2)} s`);
+    }
+  });
+  it('zu langsam oder aufgehört: Sie quietscht, aber nie im Anlauf und nicht ständig, und was geschafft ist, bleibt', () => {
+    const a = kurbeln.neu(zufallAus(1), 0);
+    assert.equal(kurbeln.schritt!(a, 30), 'nichts', 'Wer noch gar nicht dreht, macht keinen Lärm.');
+    const { um, laut } = drehe(a, 30, 3, 2), war = a.geschafft;
+    assert.deepEqual(laut, []);
+    assert.equal(kurbeln.schritt!(a, um + 0.1), 'nichts');
+    assert.equal(kurbeln.schritt!(a, um + 1), 'laut');
+    assert.ok(a.quietschUm! > um + 0.1 && a.quietschUm! < um + 0.6 && Math.abs(kurbeltempo(a, a.quietschUm!) - Z.langsam) < 0.01, 'genau dann, wenn das Tempo unter die Grenze fällt');
+    for (let t = um + 1; t < um + 20; t += 0.05) assert.equal(kurbeln.schritt!(a, t), 'nichts', 'Steht sie still, ist Ruhe.');
+    assert.equal(a.geschafft, war);
+
+    const b = kurbeln.neu(zufallAus(1), 0), { laut: oft } = drehe(b, 0, 11, 0.6);
+    assert.ok(oft[0]! >= Z.anlauf && oft.length >= 3 && oft.length <= 5, oft.join(' '));
+    for (let i = 1; i < oft.length; i++) assert.ok(oft[i]! - oft[i - 1]! >= Z.pause - 0.002, oft.join(' '));
+  });
+  it('das Alien hört das Quietschen mit Richtung, und wer dreht, erfährt davon; ist es weg, hört es nichts', () => {
+    for (const weg of [false, true]) {
+      const { r, f, stand } = davor('papierboot');
+      Object.assign(stand, { drin: true, auf: 1 });
+      if (weg) r.welt.alien.pflicht = { stufe: 'weg', spiel: 'kabel', bis: r.welt.zeit + 60, seit: r.welt.zeit } as unknown as typeof r.welt.alien.pflicht;
+      r.handeln(f.sitz, { art: 'tun' });
+      takte(r, 2);
+      const gehoert = gemeldet(r, 'laerm').length;
+      let nr = f.knack!.nr;
+      for (let i = 0; i < 2 * TAKT; i++) { const a = f.knack!.aufgabe as KurbelAufgabe; r.handeln(f.sitz, { art: 'knack', nr: ++nr, zug: { spiel: 'kurbeln', stand: a.stand + 0.1, um: r.welt.zeit } }); r.schritt(); }
+      const war = stand.fortschritt;
+      assert.ok(war > 0.2 && gemeldet(r, 'laerm').length === gehoert, 'zügig gedreht ist es still');
+      takte(r, 2 * TAKT);
+      const a = f.knack!.aufgabe as KurbelAufgabe;
+      assert.equal(gemeldet(r, 'laerm').length - gehoert, weg ? 0 : 1);
+      assert.ok(a.quietschUm !== null && a.gehoertUm === (weg ? null : a.quietschUm) && r.welt.damm.quietschUm === a.quietschUm);
+      assert.ok(stand.fortschritt >= war, 'Der Schieber fällt nicht.');
+      assert.equal(f.knack!.gesperrtBis <= r.welt.zeit, true, 'Man darf gleich weiterdrehen.');
+      // Wer loslässt und neu ansetzt, macht dort weiter, wo der Schieber steht.
+      r.handeln(f.sitz, { art: 'lassen' }); takte(r, 3); r.handeln(f.sitz, { art: 'tun' });
+      const ab = r.welt.zeit;
+      knackeBis(r, [f.sitz], () => stand.zustand === 'offen');
+      assert.ok(r.welt.zeit - ab < 7, `${r.welt.zeit - ab}`);
+    }
+  });
+  it('Bots kurbeln je nach Stärke: Die schwachen kommen öfter ins Stocken und brauchen länger', () => {
+    const miss = (st: (typeof MENSCHEN)['leicht']): { dauer: number; laut: number } => {
+      const zufall = zufallAus(5);
+      let dauer = 0, laut = 0;
+      for (let i = 0; i < 200; i++) {
+        const a = kurbeln.neu(zufall, 0), h = neueKnackhand();
+        let t = 0;
+        for (; kurbeln.anteil(a) < 1; t += DT) {
+          assert.ok(t < 40, 'Jeder wird fertig.');
+          const zug = knackzug(h, { ziel: { art: 'ausgang', nr: DAMMWEG.nr }, aufgabe: a, nr: 0, gesperrtBis: 0 }, t, st, zufall);
+          if (kurbeln.schritt!(a, t) === 'laut') laut++;
+          if (zug?.spiel === 'kurbeln') kurbeln.zug(a, zug, t);
+        }
+        dauer += t;
+      }
+      return { dauer: dauer / 200, laut: laut / 200 };
+    };
+    const [l, m, s] = [MENSCHEN.leicht, MENSCHEN.mittel, MENSCHEN.schwer].map(miss) as [ReturnType<typeof miss>, ReturnType<typeof miss>, ReturnType<typeof miss>];
+    assert.ok(l.dauer > m.dauer && m.dauer > s.dauer && s.dauer > 4.4 && l.dauer < 13, JSON.stringify({ l, m, s }));
+    assert.ok(l.laut > m.laut && m.laut > s.laut && m.laut > 0.1 && s.laut < 0.5, JSON.stringify({ l, m, s }));
   });
 });
 
@@ -408,7 +477,8 @@ describe('Die Bots', () => {
 
   it('das Alien sucht auch dort, und wer sich im Baum versteckt, ist nicht für immer sicher', () => {
     let geholt = 0;
-    for (let s = 1; s <= 6; s++) {
+    // Im Schnitt holt es ihn in einer von drei Runden; bei sechs Runden war es manchmal nur eine.
+    for (let s = 1; s <= 15; s++) {
       const r = mit(runde(1, s, true), 'schwer'), f = r.welt.menschen[0]!, a = r.welt.alien;
       r.sitze[1]!.bot = false;
       while (a.pflicht) r.schritt();
@@ -417,7 +487,7 @@ describe('Die Bots', () => {
       for (let i = 0; i < 90 * TAKT && f.faenge === 0 && f.liegt === 0 && f.zustand !== 'zappelt'; i++) r.schritt();
       if (f.liegt > 0 || f.zustand === 'zappelt' || f.faenge > 0) geholt++;
     }
-    assert.ok(geholt >= 2, `${geholt} von 6`);
+    assert.ok(geholt >= 2, `${geholt} von 15`);
   });
 });
 

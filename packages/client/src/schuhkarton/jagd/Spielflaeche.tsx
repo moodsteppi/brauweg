@@ -73,7 +73,7 @@ export function Spielflaeche({ rolle, verbunden, ablauf, tu, onVerlassen, uebung
   uebt.current = uebung;
   const [quelle] = useState<Spielquelle>(() => ({
     sicht: () => ablauf.sicht,
-    blick: () => ({ gier: szene.current?.kameraMensch.gier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false, hinein: ablauf.wirftHinein, ...(szene.current && { zuschauer: { art: szene.current.zuschauer.art, ziel: szene.current.zuschauer.ziel, filmt: szene.current.filmt } }) }),
+    blick: () => ({ gier: szene.current?.kameraMensch.blickgier ?? 0, uebersicht: szene.current?.kameraAlien.uebersicht ?? false, hinein: ablauf.wirftHinein, ...(szene.current && { zuschauer: { art: szene.current.zuschauer.art, ziel: szene.current.zuschauer.ziel, filmt: szene.current.filmt } }) }),
     gehoert: () => gehoert.current,
     // Schilder und Pfeile kennen nur die Orte aus dem Kern.
     imBild: (ort) => szene.current?.imBild(insBild(ort)) ?? null,

@@ -82,6 +82,7 @@ export default {
   'sg.meldung.vorgeschlagen': 'Vorgeschlagen — wer führt, entscheidet',
   'sg.wahl.vorschlagen': 'Vorschlagen',
   'sg.wahl.fehltHier': 'Dieses Spiel fehlt hier',
+  'sg.wahl.ohneName': 'Gewähltes Spiel',
   'sg.vorschlag.blase': '{name} schlägt {spiel} vor',
   'sg.vorschlag.titel': '{name} schlägt vor: {spiel}',
   'sg.vorschlag.uebernehmen': 'Übernehmen',
@@ -119,6 +120,7 @@ export default {
   'sg.meldung.gruppeWeg': 'Die Gruppe gibt es nicht mehr',
   'sg.meldung.verbindung': 'Keine Verbindung. Bitte versuch es noch einmal.',
   'sg.meldung.raidNichtInApp': 'Den Göttingen Raid gibt es nur im Browser und am PC.',
+  'sg.meldung.raidFehltGruppe': 'Den Göttingen Raid gibt es nur im Browser und am PC. Bitte um ein anderes Spiel oder verlass die Gruppe.',
 
   // Einladung, die man selbst bekommt
   'sg.einladung': 'Einladung',
@@ -146,6 +148,7 @@ export default {
   'sg.wahl.tutorial': 'Tutorial',
   'sg.wahl.auswaehlen': 'Auswählen',
   'sg.wahl.spielSuchen': 'Spiel suchen',
+  'sg.wahl.alleSpiele': 'Alle Spiele',
   'sg.wahl.kategorie.alle': 'Alle',
   'sg.wahl.kategorie.solo': 'Solo',
   'sg.wahl.kategorie.arena': 'Online-Arena',
@@ -179,7 +182,6 @@ export default {
   // Das Regel-Blatt in „Modus wählen“
   'sg.regeln.aria': 'Einstellungen für {spiel}',
   'sg.regeln.ohneNeunen': 'Ohne Neunen',
-  'sg.regeln.geberwahl': 'Geber wählt zwischen zwei Händen',
   'sg.regeln.spielweise': 'Spielweise',
   'sg.regeln.golfSpielweise': 'Golf-Spielweise',
   'sg.regeln.golfFrei': 'Freies Spiel',

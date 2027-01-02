@@ -61,7 +61,7 @@ export default {
   'schwimmen.lokal.geberwahl': 'Geber wählt die Starthand',
   'schwimmen.lokal.geberwahl.text': 'Eine von zwei Händen behalten',
   'schwimmen.lokal.anleitung.1': 'Tausche eine Karte oder die ganze Hand. Nach dem Klopfen haben die anderen je einen letzten Zug. Der niedrigste Wert verliert ein Leben, der allein letzte Klopfer zwei. Auf null Leben schwimmst du. Beim nächsten Verlust scheidest du aus.',
-  'schwimmen.lokal.anleitung.2': 'Ein Drilling zählt 30½. Mit 31 endet die Runde sofort. Schieben alle, wird die Mitte erneuert.',
+  'schwimmen.lokal.anleitung.2': 'Ein Drilling zählt 30½. Mit 31 endet die Runde sofort, und alle anderen verlieren ein Leben. Schieben alle, wird die Mitte erneuert.',
   'schwimmen.lokal.starten': 'Partie starten',
 
   // An einem Gerät: am Tisch
@@ -111,11 +111,13 @@ export default {
   'schwimmen.regel.ablauf.1': 'Jeder bekommt drei Karten, drei liegen offen in der Mitte. Jeder hat drei Leben.',
   'schwimmen.regel.ablauf.2': 'Wenn du dran bist: eine Karte mit der Mitte tauschen, alle drei tauschen, schieben oder klopfen.',
   'schwimmen.regel.ablauf.3': 'Schieben alle hintereinander, kommen drei frische Karten in die Mitte.',
+  // Name des Schalters in Lobby, Regelblatt und Vorschlag.
+  'regel.geberwahl': 'Geber wählt zwischen zwei Händen',
   'schwimmen.regel.geberwahl': 'Geberwahl: Der Geber sieht seine erste Hand und behält sie oder nimmt blind die zweite; dann liegt die erste offen in der Mitte.',
   'schwimmen.regel.zaehlen': 'Zählen',
   'schwimmen.regel.zaehlen.1': 'Es zählt nur die beste Farbe: Ass 11, Bube, Dame und König 10, sonst der Zahlenwert.',
   'schwimmen.regel.zaehlen.2': 'Drei gleiche Werte (Drilling) zählen 30½.',
-  'schwimmen.regel.zaehlen.3': 'Wer 31 hat, beendet die Runde sofort.',
+  'schwimmen.regel.zaehlen.3': 'Wer 31 hat, beendet die Runde sofort. Dann verlieren alle anderen ein Leben, nicht nur der Schwächste.',
   'schwimmen.regel.asse.feuer': 'Drei Asse sind Feuer: Sie zählen wie 31, alle anderen verlieren ein Leben.',
   'schwimmen.regel.asse.verlust': 'Drei Asse sind Pech: Die Runde endet sofort, und wer sie hat, verliert ein Leben.',
   'schwimmen.regel.asse.drilling': 'Drei Asse sind ein normaler Drilling und zählen 30½.',

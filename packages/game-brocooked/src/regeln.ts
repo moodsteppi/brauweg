@@ -30,6 +30,13 @@ export const RUNDE_TAKTE = 2400;
  */
 export const STILLSTAND_MS = 4 * 60_000;
 
+/**
+ * So lange wartet der Tisch auf Berichtigungen, wenn sonst alle fertig sind.
+ * Ein Geraet, das noch da ist, rechnet in zwei, drei Sekunden nach; eines, das
+ * schon im Menue ist, nie.
+ */
+export const BERICHTIGUNG_MS = 10_000;
+
 export const SITZE: readonly number[] = [1, 2, 3, 4];
 
 export const RUNDEN_MIN = 1;
@@ -80,6 +87,8 @@ export interface ErgebnisMeldung {
   readonly sterne: readonly number[];
   /** Pruefsumme der Partie; unterschiedliche Summen heissen: Geraete liefen auseinander. */
   readonly pruef: string;
+  /** So viele Eingaben der Liste kannte das Geraet beim Rechnen. Ohne Angabe gilt: alle. */
+  readonly stand?: number;
 }
 
 export type BroCookedAktion =

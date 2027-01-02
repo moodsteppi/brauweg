@@ -12,6 +12,7 @@ import { baueStadt, type Stadtmodell } from './index';
 import { baueHaus } from './haeuser';
 import { FARBEN, RASSEN } from './kaefer';
 import { haltung, Kaeferleben, ROLLEN, WEGE } from './kaeferleben';
+import { gezeichneteEcken } from '../../../modelle/stil-haus';
 
 /** Woran einer mit diesem Halbmesser hier stieße: höher als eine Stufe und tiefer als sein Kopf. */
 const eng = (x: number, y: number, z: number, r: number, ohne: readonly string[] = []): string[] => STADTKOERPER.filter((f) => !ohne.includes(f.id) && f.y > y + 0.37 && f.y - f.dicke < y + 0.95 && (f.rund ? Math.hypot(x - f.x, z - f.z) < f.b / 2 + r : Math.hypot(Math.max(0, Math.abs(x - f.x) - f.b / 2), Math.max(0, Math.abs(z - f.z) - f.t / 2)) < r)).map((f) => f.id);
@@ -29,7 +30,7 @@ function stelle(s: Stadtmodell, kamera: PerspectiveCamera, figur: [number, numbe
 }
 const last = (s: Stadtmodell): { aufrufe: number; dreiecke: number } => {
   let aufrufe = 0, dreiecke = 0;
-  s.gruppe.traverseVisible((o) => { if (!(o instanceof Mesh)) return; const g = o.geometry, n = Math.min(g.index?.count ?? g.getAttribute('position').count, g.drawRange.count) / 3, mal = (g as { instanceCount?: number }).instanceCount ?? 1; if (n * mal === 0) return; aufrufe++; dreiecke += n * mal; });
+  s.gruppe.traverseVisible((o) => { if (!(o instanceof Mesh)) return; const g = o.geometry, n = (g.index ? gezeichneteEcken(g).length : Math.min(g.getAttribute('position').count, g.drawRange.count)) / 3, mal = (g as { instanceCount?: number }).instanceCount ?? 1; if (n * mal === 0) return; aufrufe++; dreiecke += n * mal; });
   return { aufrufe, dreiecke };
 };
 

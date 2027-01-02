@@ -357,8 +357,27 @@ export interface AutoEndeFeld {
   readonly punkte: number;
 }
 
+/**
+ * Der Stand, auf dem ein Zug getippt wurde: Zugnummer und die Mauern, die in
+ * diesem Zug schon stehen.
+ *
+ * Faellt das Netz nach einem Tipp aus, kann ein Zug ankommen, wenn derselbe
+ * Sitz laengst wieder dran ist. Ohne diese Angabe zaehlte er dann auf einem
+ * Brett, das der Spieler nie gesehen hat. Wer sie weglaesst (Bots, aeltere
+ * Apps), wird wie bisher nur auf `dran` geprueft.
+ *
+ * `mauern` zaehlt nur beim Mauern: Eine eigene Mauer aendert die erlaubten
+ * Farben nicht, und die Farbe soll auch gelten, wenn die Antwort auf die
+ * Mauer davor verloren ging. Dafuer zaehlt sie auch ueber eine Mauer hinweg,
+ * die der Spieler nicht gesehen hat, etwa die der Vertretung nach der Frist.
+ */
+export interface GesehenerStand {
+  readonly zug: number;
+  readonly mauern: number;
+}
+
 export type FillerAktion =
-  | { readonly typ: 'faerben'; readonly farbe: number }
+  | { readonly typ: 'faerben'; readonly farbe: number; readonly stand?: GesehenerStand }
   /**
    * Eine Barriere setzen — ein ganzer Zug, keine Zugabe.
    *
@@ -366,7 +385,12 @@ export type FillerAktion =
    * in dieser Runde nicht und verschenkt die Felder, die er haette holen
    * koennen. Waere die Wand gratis, setzte man alle fuenf sofort.
    */
-  | { readonly typ: 'barriere'; readonly von: number; readonly nach: number }
+  | {
+      readonly typ: 'barriere';
+      readonly von: number;
+      readonly nach: number;
+      readonly stand?: GesehenerStand;
+    }
   /**
    * Aufgeben (seit dem 06.11.2026, wie bei BroChess). Jederzeit durch den
    * Sitz selbst, auch wenn der Gegner am Zug ist — wer aussteigen will, soll
@@ -1604,6 +1628,11 @@ export function fuehreAusOhneAutoEnde(
     return { ...partie, fertig: true, aufgegeben: sitz, mauernDiesenZug: 0 };
   }
   if (partie.dran !== sitz) throw new Error('Nicht am Zug');
+  const { stand } = aktion;
+  if (stand) {
+    const alteMauern = aktion.typ === 'barriere' && stand.mauern !== partie.mauernDiesenZug;
+    if (stand.zug !== partie.zug || alteMauern) throw new Error('Zug gilt einem anderen Stand');
+  }
 
   const naechster = naechsterNach(partie, sitz);
 

@@ -141,6 +141,55 @@ describe('Ergebnis und Abschluss', () => {
     assert.equal(p.ausgang?.strittig, true);
   });
 
+  it('ersetzt die eigene Meldung, solange noch jemand fehlt', () => {
+    let p = partie(2, 2);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: MELDUNG });
+    // Dieselbe noch einmal aendert nichts.
+    assert.equal(verarbeite(p, 0, { art: 'ergebnis', meldung: { ...MELDUNG, sterne: [2, 3] } }), p);
+    const berichtigt = { punkte: 140, sterne: [3, 3], pruef: 'neu' };
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: berichtigt });
+    assert.equal(p.ausgang, null);
+    p = verarbeite(p, 1, { art: 'ergebnis', meldung: berichtigt });
+    assert.deepEqual(p.ausgang, { punkte: 140, sterne: [3, 3], strittig: false });
+  });
+
+  it('wartet auf die Berichtigung, wenn einer Meldung Eingaben fehlen', () => {
+    let p = partie(2, 2);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { ...MELDUNG, stand: 0 } });
+    p = verarbeite(p, 1, eingabe({ takt: 99, nr: 1, art: 'greifen' }));
+    const neu = { punkte: 140, sterne: [3, 3], pruef: 'neu', stand: 1 };
+    p = verarbeite(p, 1, { art: 'ergebnis', meldung: neu });
+    assert.equal(p.ausgang, null);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: neu });
+    assert.deepEqual(p.ausgang, { punkte: 140, sterne: [3, 3], strittig: false });
+  });
+
+  it('haelt eine Meldung ohne Angabe fuer aktuell (aeltere Geraete)', () => {
+    let p = partie(2, 2);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: MELDUNG });
+    p = verarbeite(p, 1, eingabe({ takt: 99, nr: 1, art: 'greifen' }));
+    p = verarbeite(p, 1, { art: 'ergebnis', meldung: { ...MELDUNG, stand: 1 } });
+    assert.equal(p.ausgang?.strittig, false);
+  });
+
+  it('ersetzt keine Meldung durch eine, die weniger weiss', () => {
+    let p = partie(2, 2);
+    p = verarbeite(p, 1, eingabe({ takt: 99, nr: 1, art: 'greifen' }));
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { ...MELDUNG, stand: 1 } });
+    assert.equal(verarbeite(p, 0, { art: 'ergebnis', meldung: { ...MELDUNG, pruef: 'alt', stand: 0 } }), p);
+  });
+
+  it('nimmt beim Stillstand, was am meisten Eingaben kennt', () => {
+    let p = partie(4, 2);
+    const veraltet = { punkte: 80, sterne: [1, 1], pruef: 'alt', stand: 0 };
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: veraltet });
+    p = verarbeite(p, 1, { art: 'ergebnis', meldung: veraltet });
+    p = verarbeite(p, 2, eingabe({ takt: 99, nr: 1, art: 'greifen' }));
+    p = verarbeite(p, 2, { art: 'ergebnis', meldung: { ...MELDUNG, stand: 1 } });
+    assert.equal(p.ausgang, null);
+    assert.deepEqual(schliesseAb(p).ausgang, { punkte: 120, sterne: [2, 3], strittig: false });
+  });
+
   it('weist kaputte Meldungen ab — auch eine mit falscher Rundenzahl', () => {
     const p = partie(1, 2);
     const schlecht: unknown[] = [
@@ -148,6 +197,8 @@ describe('Ergebnis und Abschluss', () => {
       { punkte: 10, sterne: [1], pruef: 'a' },
       { punkte: 10, sterne: [1, 9], pruef: 'a' },
       { punkte: 10, sterne: [1, 1], pruef: '' },
+      { punkte: 10, sterne: [1, 1], pruef: 'a', stand: -1 },
+      { punkte: 10, sterne: [1, 1], pruef: 'a', stand: 0.5 },
       null,
     ];
     for (const s of schlecht) {
@@ -179,6 +230,38 @@ describe('Ausstieg', () => {
     p = ausstieg(p, 1);
     p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
     assert.equal(p.ausgang?.punkte, 40);
+  });
+
+  it('nimmt von einem Ausgestiegenen keine Meldung mehr an', () => {
+    const p = ausstieg(partie(3, 1), 1);
+    assert.equal(verarbeite(p, 1, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } }), p);
+  });
+
+  it('schliesst sofort ab, wenn der Letzte geht, auf den noch gewartet wird', () => {
+    let p = partie(3, 1, [2]);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
+    assert.equal(p.ausgang, null);
+    p = ausstieg(p, 1);
+    assert.deepEqual(p.ausgang, { punkte: 40, sterne: [1], strittig: false });
+    // Nach dem Abschluss aendert ein Ausstieg nichts mehr.
+    assert.equal(ausstieg(p, 0), p);
+  });
+
+  it('wartet weiter, solange jemand ohne Meldung am Tisch sitzt', () => {
+    let p = partie(3, 1);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
+    p = ausstieg(p, 1);
+    assert.equal(p.ausgang, null);
+  });
+
+  it('nimmt von Fertigen und Gegangenen keine Eingaben mehr an', () => {
+    let p = partie(3, 1);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
+    p = ausstieg(p, 1);
+    const greift = eingabe({ takt: 99, nr: 9, art: 'greifen' });
+    assert.equal(verarbeite(p, 0, greift), p);
+    assert.equal(verarbeite(p, 1, greift), p);
+    assert.equal(verarbeite(p, 2, greift).eingaben.length, 1);
   });
 });
 

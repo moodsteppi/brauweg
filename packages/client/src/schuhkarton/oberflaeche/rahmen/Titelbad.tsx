@@ -1,4 +1,4 @@
-/** Das Badezimmer im Titelbild, vorn links neben der Garage wie im Spiel: volle Wanne mit Schaum, Boot und Ente, daneben das Klo. Gleicher Strich und gleicher Fluchtpunkt (367, -180) wie die Zimmer in Titelszene.tsx. */
+/** Das Badezimmer im Titelbild, vorn links neben den Terrarien wie im Spiel: volle Wanne mit Schaum, Boot und Ente, daneben das Klo. Gleicher Strich und gleicher Fluchtpunkt (367, -180) wie die Zimmer in Titelszene.tsx. */
 import type { ReactNode } from 'react';
 
 import { FARBE } from '../../farben';

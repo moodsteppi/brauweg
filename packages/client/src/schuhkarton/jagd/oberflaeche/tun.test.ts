@@ -2,8 +2,8 @@
  * Hält der Knopf, was er verspricht? Die Beschriftung kommt aus der Sicht, gedrückt wird in einer echten Runde, und was dabei
  * geschah, steht danach in ihrer Welt.
  */
-import { DACHPULT, DURCHGAENGE, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, umkehrbar, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { beginneGang } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { DACHPULT, DURCHGAENGE, FEST, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, PAPPE, STREICHE, umkehrbar, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { beginneGang, menschSchritt } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { KIPPPLATZ } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { DECKENRING, FLUGZEUGPLATZ } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
@@ -12,11 +12,11 @@ import { untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, DurchgangArt, DurchgangZustand, Mensch, MenschSicht, Punkt3, Sicht, Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { versetze } from '@brauweg/schuhkarton-kern/jagd/welt';
-import { DACH, PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { DACH, DT, PANNE, STREICH as STREICHABLAUF, TAKT, TRAGEN, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
 import { zufallAus } from '../../klang/schicht';
-import { hatKnopf, wasFehlt, wasTutTun, type TatArt } from './tun';
+import { hatKnopf, wasFehlt, wasTutTun, wirktGehalten, type TatArt } from './tun';
 
 const neueRunde = (menschen: number, startwert: number, bot: boolean): Runde => new Runde({
   startwert, sitze: [{ rolle: 'alien', name: 'A', bot }, ...Array.from({ length: menschen }, (_, i) => ({ rolle: 'mensch' as const, name: `M${i}`, bot }))],
@@ -31,8 +31,9 @@ const sagt = (r: Runde, f: Mensch): TatArt => tatVon(r, f).art;
 const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
 /** Drückt einmal und liest ab, was dabei geschehen ist, in denselben Worten wie der Knopf. */
 function druecke(r: Runde, f: Mensch): TatArt {
-  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach, eimer: r.welt.eimer.mal };
+  const drin = (): number => r.welt.durchgaenge.filter((d) => d.drin).length, vorher = { gang: f.gang, zustand: f.zustand, unten: untenDrin(f.y), drin: drin(), dach: r.welt.dach, eimer: r.welt.eimer.mal, fisch: f.taucht?.fisch ?? null };
   r.handeln(f.sitz, { art: 'tun' });
+  if ((f.taucht?.fisch ?? null) !== vorher.fisch) return 'festhalten';
   if (drin() > vorher.drin) return 'ansetzen';
   if (f.gang && f.gang !== vorher.gang) return vorher.unten && !DURCHGAENGE[f.gang.nr]!.hinaus ? 'hinauf' : DURCHGAENGE[f.gang.nr]!.art as TatArt;
   if (r.welt.eimer.mal !== vorher.eimer) return 'kippen';
@@ -86,8 +87,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['nichts', 'mitten im Zimmer', () => undefined],
     ['knacken', 'Kästchen', (s) => s.vorKasten('zu')],
     ['nichts', 'leeres Kästchen', (s) => s.vorKasten('leer')],
-    ['brett', 'hinein in den Geheimgang', (s) => s.vor('brett', 'offen')],
-    ['hinauf', 'und von unten wieder heraus', (s) => s.vor('brett', 'offen', 'b')],
+    ['hinauf', 'von unten aus dem Geheimgang heraus: Das geht auch, ohne gegen die Erde zu laufen', (s) => s.vor('brett', 'offen', 'b')],
     ['nichts', 'zugenagelt', (s) => s.vor('brett', 'zu')],
     ...Object.keys(WERKZEUG_FUER).map((a): [TatArt, string, (s: Szene) => void] => ['ansetzen', `${a}, Schlüssel und Werkzeug da: erst das Werkzeug`, (s) => { s.alleSchluessel(); s.inDieTasche(a as AusgangArt); s.vor(a as AusgangArt, 'verriegelt'); }]),
     ['knacken', 'Haustür, das Werkzeug steckt schon', (s) => { s.alleSchluessel(); s.vor('klappe', 'verriegelt'); s.steckt('klappe'); }],
@@ -95,21 +95,13 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
     ['knacken', 'Haustür, es fehlt noch der Schraubenzieher', (s) => { s.alleSchluessel(); s.inDieTasche('fenster'); s.vor('klappe', 'verriegelt'); }],
     ['nichts', 'Haustür, der Schraubenzieher steckt, es fehlen Schlüssel', (s) => { s.vor('klappe', 'verriegelt'); s.steckt('klappe'); }],
     ['nichts', 'Haustür, es fehlt beides', (s) => s.vor('klappe', 'verriegelt')],
-    ['klappe', '', (s) => s.vor('klappe', 'offen')],
-    ['fenster', '', (s) => s.vor('fenster', 'offen')],
-    ['luke', '', (s) => s.vor('luke', 'offen')],
-    ['gitter', '', (s) => s.vor('gitter', 'offen')],
-    ['mauerloch', '', (s) => s.vor('mauerloch', 'offen')],
-    ['oberlicht', '', (s) => s.vor('oberlicht', 'offen')],
-    ['abfluss', '', (s) => s.vor('abfluss', 'offen')],
-    ['grabung', '', (s) => s.vor('grabung', 'offen')],
-    ['toilette', '', (s) => s.vor('toilette', 'offen')],
+    ...(['brett', 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'toilette', 'bretterloch', 'rutsche', 'schiffsluke', 'kippfenster', 'eichhorn', 'maeher', 'papierboot'] as const).map((a): [TatArt, string, (s: Szene) => void] => ['nichts', `${a} steht offen: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.vor(a, 'offen')]),
     ...KARTONWEGE.flatMap(({ nr, art }): [TatArt, string, (s: Szene) => void][] => [
       ['nichts', `${art}, Weg ${nr}: Da läuft man hinein, ein Knopf hielte nur auf`, (s) => s.amKartonweg(nr, nr)],
       ['nichts', `Weg ${nr} ist zugeklebt`, (s) => s.amKartonweg(nr, KARTONWEGE.find((d) => d.nr !== nr)!.nr)],
       ['nichts', `Weg ${nr} führt nicht wieder hinein`, (s) => s.amKartonweg(nr, nr, 'b')],
     ]),
-    ['leiter', 'steht immer offen, gleich welcher Weg gilt', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
+    ['nichts', 'auch zur Leiter läuft man einfach hin', (s) => { s.amKartonweg(KARTONWEGE[0]!.nr, KARTONWEGE[0]!.nr); versetze(s.f, LEITER.a); }],
     ['nichts', 'von außen führt sie nicht hinein', (s) => versetze(s.f, LEITER.b)],
     ...(['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'] as const).flatMap((tat, nr): [TatArt, string, (s: Szene) => void][] => {
       const am = (s: Szene): void => { versetze(s.f, STREICHE[nr]!); s.welt.alien.pflicht = null; s.welt.zeit = 2 * PANNE.ruhe; };
@@ -185,7 +177,7 @@ describe('Ein Druck tut, was auf dem Knopf steht', () => {
   });
   it('auf der Leiter zieht man wie an einer Hecke, bis man oben ist; danach gibt es nichts mehr zu drücken', () => {
     const s = szene(), arten: string[] = [];
-    versetze(s.f, LEITER.a); druecke(s.r, s.f); s.r.schritt();
+    versetze(s.f, LEITER.a); beginneGang(s.f, LEITER.nr, false); s.r.schritt();
     while (s.f.gang) {
       const { art } = tatVon(s.r, s.f);
       if (arten.at(-1) !== art) arten.push(art);
@@ -260,10 +252,17 @@ describe('ganze Runden: Beschriftung und Wirkung stimmen immer überein', () => 
         const { rest, um } = f.aufrappeln!, { liegt } = f, zeit = r.welt.zeit, zaehlt = rest > 1e-6 && zeit - um > WURF.aufrappeln.abstand;
         expect(r.handeln(f.sitz, { art: 'zappeln', um: zeit }), wo).toBe(zaehlt);
         expect(f.liegt < liegt, wo).toBe(zaehlt);
-      } else if (tat.art === 'ziehen' || tat.art === 'schiessen' || tat.art === 'seiltakt' || tat.art === 'umkehren') {
-        // An der Hecke, im Wasser, auf der Leiter, an der Kanone, am Seil und in den beiden Rohren hinauf reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
+      } else if (tat.art === 'ziehen' || tat.art === 'schiessen' || tat.art === 'seiltakt' || tat.art === 'umkehren' || tat.art === 'winden') {
+        // An der Hecke, im Wasser, auf der Leiter, im Lasernetz, an der Kanone, am Seil und in den beiden Rohren hinauf reist der Druck mit der Eingabe zum Laufen; „tun“ schickt der Knopf dort nie.
         expect(getan, wo).toBe('nichts');
-        expect(f.klettert ?? f.schwimmt ?? f.luftweg ?? f.gang?.zug ?? ((f.gang && umkehrbar(f.gang.nr)) || null), wo).toBeTruthy();
+        expect(f.klettert ?? f.schwimmt ?? f.netz ?? f.luftweg ?? f.gang?.zug ?? ((f.gang && umkehrbar(f.gang.nr)) || null), wo).toBeTruthy();
+      } else if (wirktGehalten(tat.art)) {
+        // Im Aquarium wirkt der Knopf, solange er unten ist, und auch das reist mit der Eingabe. Gehalten geht es nie tiefer als losgelassen, am Fisch wie ohne.
+        expect(getan, wo).toBe('nichts');
+        expect(f.taucht?.fisch != null, wo).toBe(tat.art === 'abstossen');
+        const nach = (springen: boolean): number => menschSchritt(f, { x: 0, z: 0, springen }, DT, FEST).figur.y;
+        expect(f.taucht, wo).toBeTruthy();
+        expect(nach(true), wo).toBeGreaterThanOrEqual(nach(false));
       } else if (tat.laeuft) expect(['nichts', tat.art], wo).toContain(getan);
       else if (tat.art !== getan) {
         const daneben = RUNDUNG.some((x) => RUNDUNG.some((z) => wasTutTun(sicht, { ...ich, x: ich.x + x, z: ich.z + z }).art === getan));

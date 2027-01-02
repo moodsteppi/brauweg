@@ -50,7 +50,7 @@ export function baueTischglas(): Tischglas {
   form.setAttribute('position', new Float32BufferAttribute(ort, 3));
   form.setAttribute('color', new Float32BufferAttribute(farbe, 4));
   form.setIndex(index);
-  const stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide }), netz = new Mesh(form, stoff);
+  const stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true }), netz = new Mesh(form, stoff);
   netz.name = 'tischglas';
   netz.visible = false;
   return {

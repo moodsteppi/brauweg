@@ -1,17 +1,14 @@
 /**
- * Was es in echt gibt, klingt aus echten Aufnahmen. Hier steht je Klang, welche das sind; geschnitten und gemischt sind sie schon in der
- * Tonspur (aufnahmen.ts, gebaut von scripts/fangjagd-klang-bauen.py). Ist sie nicht geladen, gilt das gerechnete Rezept aus
- * rezepte.ts: Beide sind gleich laut ausgesteuert und auf dasselbe Bild gesetzt, nur die Farbe ist eine andere.
+ * Was es in echt gibt, klingt aus echten Aufnahmen, und was es nur im Spiel gibt, aus selbst gebauten Klängen und einem Orchester. Hier steht
+ * je Klang, welche das sind; geschnitten und übereinandergelegt sind sie schon in der Tonspur (aufnahmen.ts, gebaut von
+ * scripts/fangjagd-klang-bauen.py). Ist sie nicht geladen, gilt das gerechnete Rezept aus rezepte.ts: Beide sind gleich laut ausgesteuert und auf dasselbe Bild gesetzt, nur die Farbe ist eine andere.
  *
- * Gerechnet bleibt mit Absicht, was nur das Spiel kennt: Schlüssel geholt, Sieg, Echo, der Anlauf der Hand. Wie sich ein Klang benimmt
+ * Gerechnet bleibt mit Absicht der Anlauf der Hand: Er steigt genau so lange, wie sie zum Greifen braucht. Wie sich ein Klang benimmt
  * (Stufe, Pause, Reichweite), sagt immer rezepte.ts.
  */
-import { HORCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
-
-import { aufnahme, midiHz, perk, streue, type Bahn, type Filter, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
+import { aufnahme, midiHz, perk, streue, type Filter, type Rezept, type Schicht, type Zufall } from '../../klang/schicht';
 import { AUFNAHMEN, type Aufnahme } from './aufnahmen';
-import { blaeser, kalimba, VORSPANN } from './bausteine';
-import { FILMKLAENGE } from './filmklaenge';
+import { blaeser, kalimba } from './bausteine';
 import { AUFSCHLAG, KLANGNAMEN, KLAENGE, type Klangname } from './rezepte';
 
 export interface Wie {
@@ -44,14 +41,16 @@ export function greifer(r: Zufall): Nimm {
 const STREU = 0.05;
 /** Was über längere Zeit zum Bild passen muss, darf kaum schneller oder langsamer laufen. */
 const IM_TAKT = 0.015;
+/** Gespielte Töne bleiben, wo sie sind: Ein Prozent hört man nicht als falsch, nur als anders. */
+const GESPIELT = 0.006;
 
 /** Klänge aus genau einer Aufnahme ihres Namens, und wie sehr sie streuen. */
 const GERADE = {
   schritt_holz: 0.07, schritt_teppich: 0.07, schritt_stein: 0.07, schritt_schnee: 0.08, schritt_wasser: 0.08, schritt_gras: 0.08, schritt_erde: 0.07, schritt_blech: 0.05, schritt_pappe: 0.08, schritt_stoff: 0.08,
-  sprung: 0.08, landung: 0.07, aufprall: 0.06, klettern: 0.08, klettern_holz: 0.08, klettern_stoff: 0.08, bekleckst: 0.08, zappeln: 0.1,
+  sprung: 0.08, landung: 0.07, aufprall: 0.06, klettern: 0.08, klettern_holz: 0.08, klettern_stoff: 0.08, bekleckst: 0.08, zappeln: 0.05,
   versteck_laub: 0.06, versteck_papier: 0.06, versteck_pappe: IM_TAKT, versteck_stoff: 0.06, versteck_tasse: IM_TAKT, versteck_moebel: 0.06,
-  dielen: 0.04, klappe: 0.04, gitter: 0.05, broeckeln: 0.05, seil: 0.03, rohr_rutscht: 0.04, rolle_rutscht: IM_TAKT, pappe_schlupf: 0.05, zugenagelt: 0.04,
-  nesteln: 0.03, knack_gut: 0.06, knack_fehler: 0.05, scheppern: 0.05,
+  dielen: 0.04, klappe: 0.04, gitter: 0.05, broeckeln: 0.05, seil: 0.03, seil_kracht: 0.03, brett_knarrt: 0.05, haken_trifft: IM_TAKT, haken_daneben: IM_TAKT, rohr_rutscht: 0.04, rolle_rutscht: IM_TAKT, pappe_schlupf: 0.05, zugenagelt: 0.04,
+  nesteln: 0.03, knack_gut: 0.03, knack_fehler: 0.05, knopf_klackt: 0.03, riegel: IM_TAKT, behoben: GESPIELT, ausgang_zu: 0.01, scheppern: 0.05,
   ente_quietscht: 0.04, diele_knarrt: 0.07, diele_klappt: 0.06, gloeckchen: 0.015, folie_knallt: 0.12, kruemel_knirschen: 0.1, dose_scheppert: 0.07, dosen_rollen: 0.05, murmel_klickt: 0.12, murmeln_rollen: IM_TAKT, klirren: 0.06,
   moebel_hoch: 0.05, karton_hoch: 0.06, weggeweht: IM_TAKT,
   einschlag: 0.04, holz_bricht: 0.06, pappe_reisst: 0.06, tasse_zerspringt: 0.05, stoff_platzt: 0.06, blech_beult: 0.05, geworfen: 0.06,
@@ -59,7 +58,12 @@ const GERADE = {
   // Pfeift nach dem Anfang mit derselben Höhe weiter.
   panne_kessel: 0, kessel_pfeift: 0,
   panne_fliege: 0.03, panne_suppe: 0.02, panne_kabel: 0.02, panne_rohr: 0.02, panne_teller: 0.02, panne_katze: 0.04, panne_muell: 0.03, panne_buecher: 0.02, panne_lampe: 0.02, panne_schalter: 0.02,
-  alien_schritt: 0.06, tuer_auf: 0.04, tuer_zu: IM_TAKT,
+  panne_motor: 0.02, panne_wanne: 0.02, fernseher_an: 0.02, motor_hustet: 0.03, motor_an: 0.02, motor_laeuft: 0.01, flitzer_faehrt: IM_TAKT, maeher_tuckert: IM_TAKT, schiff_startet: 0.01, tor_reisst: 0.02, spuelung: 0.02, deckel_knarrt: 0.04,
+  alien_schritt: 0.06, alien_schritt_selbst: 0.06, alien_da: 0.03, alien_geht: 0.03, alien_kommt: GESPIELT, alien_geist: 0.03, schlag_anlauf: IM_TAKT, horchen: IM_TAKT, echo: GESPIELT, echo_unten: 0.02, laerm: 0.04,
+  waffe_schuss: 0.03, ausbruch: 0.01, kreatur_fluegel: 0.06, kreatur_los: GESPIELT, kreatur_gefangen: 0.03,
+  // Hier spielt ein Orchester: Es verstimmt sich nicht von Mal zu Mal.
+  schluessel: GESPIELT, schluessel_alle: GESPIELT, entkommen: GESPIELT, sieg_mensch: GESPIELT, sieg_alien: GESPIELT, unentschieden: GESPIELT, endspurt: GESPIELT, verlaengerung: GESPIELT,
+  tuer_auf: 0.04, tuer_zu: IM_TAKT,
   abzug_knarzt: IM_TAKT, laser_laedt: IM_TAKT, laser_schuss: 0.03, laser_treffer: 0.03, rohr_platzt: IM_TAKT,
   stein_schabt: 0.05, domino_kippt: 0.03, regal_rumst: 0.04, teller_scherben: 0.03,
   schluessel_ratscht: 0.03, auto_faehrt: IM_TAKT, auto_springt: 0.03, auto_kracht: 0.03, strom_knistert: IM_TAKT,
@@ -76,41 +80,20 @@ const GEMISCHT: Partial<Record<Klangname, Mischung>> = {
   karton_hin: (_, nimm) => [nimm('versteck_papier', { laut: 0.12, streu: IM_TAKT }), nimm('karton_hin', { ab: AUFSCHLAG })],
   // Erst plumpst jemand hinein, dann wird zugeklebt.
   klebeband: (_, nimm) => [nimm('klebeband', { ab: KLEBER, streu: IM_TAKT })],
-  // Der Riegel ist aus Metall, die Freude darüber zwei Töne.
-  riegel: (_, nimm) => [nimm('riegel', { streu: IM_TAKT }), kalimba(76, 0.03, 0.22, 0.45), kalimba(81, 0.12, 0.3, 0.5)],
   // Der Balken fällt, auf dem Bild wie im Ohr nach einer halben Sekunde; dazu läuft es hinauf: Der Weg ist frei.
   ausgang_offen: (_, nimm) => [nimm('ausgang_auf', { streu: IM_TAKT, laut: 0.9 }), kalimba(72, 0.08, 0.26, 0.4), kalimba(76, 0.17, 0.35, 0.45), kalimba(79, 0.26, 0.4, 0.45), kalimba(84, 0.36, 0.7, 0.5)],
   gegriffen: (_, nimm) => [nimm('packen'), blaeser(70, 0.12, 0.2, 0.35), blaeser(63, 0.32, 0.45, 0.4, 1)],
   entwischt: (_, nimm) => [nimm('entwischt'), kalimba(79, 0.12, 0.2, 0.55), kalimba(84, 0.22, 0.4, 0.6)],
-  // Die flache Hand auf den Dielen und das Beben sind echt. Der Ton, der tiefer werdend davonläuft, gehört der Welle.
-  horchen: (r, nimm) => {
-    const h = streue(r, 620, 0.02), ab = HORCHEN.anlauf, lauf: Bahn = [[0, h], [0.25, h * 0.86], [1.9, h * 0.52]];
-    return [
-      nimm('zugenagelt', { laut: 0.35 }), nimm('fehlgriff', { ab, laut: 0.8, tempo: 0.85 }), nimm('beben', { ab: ab + 0.02, laut: 0.8 }),
-      { quelle: 'sine', ab, dauer: 1.9, laut: 0.35, hoehe: lauf, huelle: [[0, 0], [0.012, 1], [0.35, 0.6], [1.9, 0]] },
-    ];
-  },
   panne_socken: (_, nimm) => [
     ...PIEPER.map(([ab, d]): Schicht => ({ ...perk('triangle', midiHz(91), midiHz(91), d, 0.35, ab), huelle: [[0, 0], [0.008, 1], [d - 0.03, 1], [d, 0]] })),
     nimm('trommel', { streu: 0.02 }),
   ],
-  // Ein Druckknopf klackt wie ein Schloss, nur größer und langsamer.
-  knopf_klackt: (_, nimm) => [nimm('riegel', { tempo: 0.8, streu: IM_TAKT })],
-  // Die Röhre knistert echt, der Film darin ist gespielt.
-  fernseher_an: (_, nimm) => [
-    nimm('strom_knistert', { laut: 0.5, tempo: 1.9, filter: { art: 'highpass', q: 0.7, bahn: [[0, 900], [0.6, 900]] } }), ...VORSPANN.slice(0, 2).map(([midi, ab, dauer]) => blaeser(midi, 0.42 + ab, dauer, 0.7)),
-  ],
+  // Blech, so langsam abgespielt, dass es ein dickes Rohr wird, und vorn ein harter Anschlag dazu.
+  heizung_klopft: (_, nimm) => [nimm('glas_klopft', { tempo: 0.55, laut: 0.9 }), nimm('blech_beult', { tempo: 0.62, streu: 0.06 })],
+  // Der Dampf kommt aus dem geplatzten Rohr, dahinter klopft es dreimal, jedes Mal in einem anderen.
+  panne_heizung: (_, nimm) => [nimm('rohr_platzt', { laut: 0.6, tempo: 1.12, streu: IM_TAKT }), ...([[0.5, 0.62], [0.95, 0.8], [1.5, 0.54]] as const).map(([ab, tempo]) => nimm('blech_beult', { ab, tempo, streu: IM_TAKT }))],
   // Die Trommel ratscht wie ein Aufziehschlüssel, dann läuft das Seil zurück.
   seil_ratscht: (_, nimm) => [nimm('schluessel_ratscht', { tempo: 1.25 }), nimm('seil', { ab: 0.24, laut: 0.3, tempo: 2.6 })],
-  // Einen Motor haben wir nicht aufgenommen: Den Schlag gegen das Blech gibt es in echt, das Bollern ist gerechnet.
-  motor_hustet: (r, nimm) => [nimm('dose_scheppert', { laut: 0.35, tempo: 0.6, filter: { art: 'lowpass', q: 0.7, bahn: [[0, 1200], [0.4, 700]] } }), ...FILMKLAENGE.motor_hustet.baue(r)],
-  motor_an: (r, nimm) => [nimm('beben', { laut: 0.6, streu: IM_TAKT }), nimm('blech_beult', { laut: 0.4, tempo: 0.8 }), ...FILMKLAENGE.motor_an.baue(r).slice(0, 2)],
-  // Dasselbe Blechspielzeug wie im Film, nur größer: also langsamer und tiefer.
-  flitzer_faehrt: (_, nimm) => [nimm('auto_faehrt', { streu: IM_TAKT })],
-  // Es stampft auf und reibt sich die Hände.
-  alien_da: (_, nimm) => [nimm('alien_schritt'), nimm('versteck_stoff', { ab: 0.24, laut: 0.5, tempo: 0.9 })],
-  // Die eigenen Füße: dieselben Tritte, dumpf wie durch den eigenen Körper.
-  alien_schritt_selbst: (_, nimm) => [nimm('alien_schritt', { filter: { art: 'lowpass', q: 0.7, bahn: [[0, 900], [0.5, 900]] } })],
 };
 
 /** Woraus dieser Klang besteht, wenn die Tonspur da ist; `null`: Er bleibt gerechnet. */

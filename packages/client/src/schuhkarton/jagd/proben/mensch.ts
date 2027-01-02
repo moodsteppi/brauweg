@@ -37,8 +37,8 @@ const BILD = 1 / 60;
 const TEMPO: Partial<Record<Zustandsname, number>> = { laufen: 2.4, unangreifbar: 4.2, zieht_hoch: 2 };
 const tippt = frage.has('tippt') ? Number(frage.get('tippt')) : null;
 /** Beim Liegen ist das Tempo die Zeit, die noch bleibt. */
-const tempoBei = (z: Zustandsname, t: number): number => (z === 'federt' ? Math.sin(Math.min(1, t / 0.4) * (Math.PI / 2)) : z === 'stoesst' ? Math.min(1, t / 0.1) : z === 'schnellt' ? 0.51 : z === 'klebt' ? Math.max(0, WURF.klebt + WURF.loest + WURF.danach - t) : z === 'liegt_bauch' ? Math.max(0, WURF.danach - t) : z === 'liegt' ? Math.max(0, tippt === null ? SCHLAG.liegen - t : Math.max(WURF.aufrappeln.schnellstens - t, WURF.liegen - t - WURF.aufrappeln.je * Math.floor(t * tippt))) : z === 'staunt' ? 2 - t : istSabotage(z) ? t : TEMPO[z] ?? 0);
-/** Bei den Sabotagen ist es die Zeit seit dem Druck, beim Staunen die, bis es kracht. */
+const tempoBei = (z: Zustandsname, t: number): number => (z === 'federt' ? Math.sin(Math.min(1, t / 0.4) * (Math.PI / 2)) : z === 'stoesst' ? Math.min(1, t / 0.1) : z === 'schnellt' ? 0.51 : z === 'klebt' ? Math.max(0, WURF.klebt + WURF.loest + WURF.danach - t) : z === 'liegt_bauch' ? Math.max(0, WURF.danach - t) : z === 'liegt' ? Math.max(0, tippt === null ? SCHLAG.liegen - t : Math.max(WURF.aufrappeln.schnellstens - t, WURF.liegen - t - WURF.aufrappeln.je * Math.floor(t * tippt))) : z === 'staunt' ? 2 - t : z === 'dreht_kurbel' || istSabotage(z) ? t : TEMPO[z] ?? 0);
+/** Bei den Sabotagen ist es die Zeit seit dem Druck, an der Kurbel die Umdrehungen, beim Staunen die, bis es kracht. */
 function istSabotage(z: string): boolean { return z in SABOTAGEHALTUNGEN; }
 /** Wann die vier Bilder entstehen: Beginn und Abstand in Sekunden. */
 const TAKT: Partial<Record<Zustandsname, readonly [number, number]>> = {
@@ -53,17 +53,21 @@ const weiseIn = (z: Schlupfname): Schlupfweise => z.split('_')[0] as Schlupfweis
 /** Wann im Ablauf die vier Bilder entstehen, in Sekunden, und welches davon in die Übersicht kommt. */
 const PHASEN: Record<Exclude<Jagdname, Schlupfname>, { zeiten: readonly [number, number, number, number]; zeigt: number }> = {
   springt: { zeiten: [0.05, 0.12, 0.22, 0.34], zeigt: 2 }, faellt: { zeiten: [0.1, 0.32, 0.45, 0.62], zeigt: 1 }, zieht_hoch: { zeiten: [0.05, 0.14, 0.23, 0.34], zeigt: 1 },
-  quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 },
+  quetscht: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, kriecht: { zeiten: [0.8, 0.95, 1.1, 1.25], zeigt: 1 }, knackt: { zeiten: [0.8, 1, 1.2, 1.4], zeigt: 1 }, dreht_kurbel: { zeiten: [1, 1.25, 1.5, 1.75], zeigt: 1 },
   klettert: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, faehrt: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, haengt_im_auto: { zeiten: [0.2, 0.4, 0.6, 0.8], zeigt: 1 },
   haelt_ohren: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 }, drueckt_sie: { zeiten: [0.2, 0.5, 0.8, 1.1], zeigt: 2 },
   schwimmt: { zeiten: [0.3, 0.5, 0.7, 0.9], zeigt: 1 },
   federt: { zeiten: [0.04, 0.14, 0.26, 0.4], zeigt: 3 }, stoesst: { zeiten: [0.03, 0.06, 0.08, 0.1], zeigt: 2 }, schnellt: { zeiten: [0.06, 0.2, 0.34, 0.48], zeigt: 1 },
+  netz_lauert: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, netz_drueber: { zeiten: [0.1, 0.24, 0.36, 0.54], zeigt: 2 }, netz_baeuchlings: { zeiten: [0.1, 0.22, 0.34, 0.5], zeigt: 2 }, netz_vorbei: { zeiten: [0.14, 0.26, 0.36, 0.5], zeigt: 1 },
+  netz_hecht: { zeiten: [0.14, 0.26, 0.38, 0.52], zeigt: 1 }, netz_limbo: { zeiten: [0.1, 0.24, 0.38, 0.54], zeigt: 2 }, netz_zuckt: { zeiten: [0.06, 0.14, 0.22, 0.4], zeigt: 1 }, netz_wirft: { zeiten: [0.1, 0.24, 0.38, 0.52], zeigt: 1 },
   rutscht: { zeiten: [0.1, 0.4, 0.6, 0.8], zeigt: 1 }, reisst: { zeiten: [0.15, 0.4, 0.7, 1.3], zeigt: 1 },
   unangreifbar: { zeiten: [0.8, 0.9, 1, 1.1], zeigt: 2 }, im_glas: { zeiten: [0.4, 2, 3.4, 7], zeigt: 2 },
-  kurbelt: { zeiten: [0.3, 0.42, 0.56, 1.24], zeigt: 1 }, schiebt: { zeiten: [0.15, 0.36, 0.6, 0.86], zeigt: 2 }, zieht_ab: { zeiten: [0.15, 0.4, 0.7, 0.98], zeigt: 2 }, drueckt: { zeiten: [0.05, 0.18, 0.5, 0.7], zeigt: 2 }, staunt: { zeiten: [0.3, 1.4, 1.95, 2.9], zeigt: 1 },
+  dreht_rad: { zeiten: [0.24, 0.46, 0.66, 1.2], zeigt: 1 }, kurbelt: { zeiten: [0.3, 0.42, 0.56, 1.24], zeigt: 1 }, schiebt: { zeiten: [0.15, 0.36, 0.6, 0.86], zeigt: 2 }, zieht_ab: { zeiten: [0.15, 0.4, 0.7, 0.98], zeigt: 2 }, drueckt: { zeiten: [0.05, 0.18, 0.5, 0.7], zeigt: 2 }, staunt: { zeiten: [0.3, 1.4, 1.95, 2.9], zeigt: 1 },
   auf_dem_tier: { zeiten: [0.3, 0.4, 0.5, 0.6], zeigt: 1 }, an_der_wand: { zeiten: [0.3, 0.45, 0.6, 3.4], zeigt: 1 }, segelt: { zeiten: [0.1, 0.3, 0.5, 0.8], zeigt: 2 }, holt_aus: { zeiten: [0.04, 0.1, 0.16, 0.24], zeigt: 2 },
+  // Alle im Aquarium, mit Wasser und Luftblase darum: wasser.html.
+  taucht: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, laeuft_am_grund: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, haengt_am_fisch: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, zappelt_nass: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, knackt_nass: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, elektrisiert: { zeiten: [0.1, 0.4, 0.7, 1], zeigt: 1 }, wirbelt: { zeiten: [0.1, 0.3, 0.5, 0.8], zeigt: 1 }, schuettelt: { zeiten: [0.1, 0.25, 0.4, 0.6], zeigt: 1 },
   traegt_hoch: { zeiten: [0.3, 0.45, 0.6, 0.75], zeigt: 1 },
-  am_feuer: { zeiten: [0.4, 1.2, 2, 2.8], zeigt: 1 }, reitet: { zeiten: [0.3, 0.4, 0.5, 0.6], zeigt: 1 }, winkt: { zeiten: [0.3, 0.43, 0.56, 0.7], zeigt: 1 }, surft: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, haengt_dran: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, spaeht: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 },
+  am_feuer: { zeiten: [0.4, 1.2, 2, 2.8], zeigt: 1 }, reitet: { zeiten: [0.3, 0.4, 0.5, 0.6], zeigt: 1 }, winkt: { zeiten: [0.3, 0.43, 0.56, 0.7], zeigt: 1 }, surft: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, haengt_dran: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, spaeht: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, haut_drauf: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 }, haelt_sich: { zeiten: [0.3, 0.6, 0.9, 1.2], zeigt: 1 },
   fliegt: { zeiten: [0.05, 0.15, 0.27, 0.4], zeigt: 1 }, klebt: { zeiten: [0.1, 1.5, 3.4, 3.9], zeigt: 1 }, liegt_bauch: { zeiten: [0.1, 0.8, 1.25, 1.5], zeigt: 1 }, liegt: { zeiten: tippt === null ? [0.06, 0.4, 0.98, 1.12] : [0.4, 1.3, 2.55, 3.75], zeigt: 1 },
 };
 const phasenVon = (z: Jagdname): { zeiten: readonly [number, number, number, number]; zeigt: number } => (istSchlupf(z) ? { zeiten: [0.05, 0.1, 0.15, 0.2], zeigt: 1 } : PHASEN[z]);

@@ -4,10 +4,12 @@
  * Wie es innen aussieht, steht in rohrbau.ts.
  */
 import { MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { ortImPlan, richtungImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
+import { AUSSENWAND, GARAGE, GARTENTUEREN, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHRLOECHER, rohrDavor, type Rohrloch } from '@brauweg/schuhkarton-kern/jagd/rohre';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
+import { FENSTER, SCHEIBE } from './ausgaenge';
 import { abteilBei, kreis, ROHRFARBE, type Haus } from './formen';
 
 const R = Math.PI / 2;
@@ -56,14 +58,15 @@ function lang(k: Bastler, von: readonly [number, number, number], bis: readonly 
 const LEITUNGEN: Readonly<Record<number, readonly [seite: number, hoch: number, quer: number]>> = { 1: [1, 2.9, 1.7], 2: [-1, 2.8, 1.8], 3: [-1, 2.9, 1.7], 5: [1, 3, 1.8], 7: [1, 2.8, 1.9] };
 
 function loch(h: Haus, l: Rohrloch, nr: number): void {
-  const p = rohrDavor(l), a = abteilBei(h, p.x, p.z), { k } = a, da = lage(l.x, 0, l.z, Math.atan2(l.nx, l.nz));
+  // In der Garage in den Maßen ihres Plans. Die Öffnung selbst sitzt in der Mauer, also zählt, wo man davor steht.
+  const p = rohrDavor(l), a = abteilBei(h, p.x, p.z), { k } = a, drueben = a === h.garage, { x, z } = drueben ? ortImPlan(l) : l, n = drueben ? richtungImPlan({ x: l.nx, z: l.nz }) : { x: l.nx, z: l.nz }, dreh = Math.atan2(n.x, n.z), da = lage(x, 0, z, dreh);
   // Mauern und Kleiderschrank sind für das Alien abgeschnitten: Dort wird die Öffnung so niedrig wie die Mauselöcher.
   k.an(l.in === 'wand' || l.in === 'schrank' ? a.loch : a.fest, () => k.bei(da, () => {
     // Im Schuhregal liegt das Rohr offen im Fach.
     if (l.in === 'schuhregal') k.bei(lage(0, MITTE + 0.04, 0, 0, -R), () => k.drehkoerper([[LOCH + 0.04, 0], [LOCH + 0.04, 2.6]], 9, BLECH));
     k.bei(lage(0, 0, l.in === 'wand' ? VORN : 0), () => oeffnung(k));
   }));
-  k.an(a.boden, () => k.bei(amBoden(l.x, 0.045, l.z, Math.atan2(l.nx, l.nz)), () => schwelle(k)));
+  k.an(a.boden, () => k.bei(amBoden(x, 0.045, z, dreh), () => schwelle(k)));
   const oben = LEITUNGEN[nr];
   if (oben) k.an(a.oben, () => k.bei(da, () => leitung(k, ...oben)));
 }
@@ -72,11 +75,16 @@ export function rohrloecher(h: Haus): void {
   ROHRLOECHER.forEach((l, nr) => loch(h, l, nr));
   // Über den Türen zwischen Nord und Süd hängt die Leitung frei.
   for (const t of TUEREN) if (t.achse === 'z') { const a = h[t.von < MAUER.x ? 'schlafzimmer' : 'flur']; a.k.an(a.oben, () => lang(a.k, [t.von - 0.1, HOCH, MAUER.z], [t.bis + 0.1, HOCH, MAUER.z], 0.5, 2.8)); }
-  // Und außen läuft sie im Westen, Norden und Osten unter dem Dach ums Haus.
+  // Und außen läuft sie im Westen, Norden und Osten ums Haus. An einer Tür des Alien geht sie mit einem Knie in die Wand hinein und dahinter wieder heraus: Sonst hinge sie quer davor.
   const g = h.garten, { x0, x1, z0, z1 } = UMRISS, d = 0.42;
   g.k.an(g.oben, () => {
-    lang(g.k, [x0 - d, HOCH, 40.5], [x0 - d, HOCH, z0 - d], 0.42, 12);
-    lang(g.k, [x0 - d, HOCH, z0 - d], [x1 + d, HOCH, z0 - d], 0.42, 12);
-    lang(g.k, [x1 + d, HOCH, z0 - d], [x1 + d, HOCH, z1], 0.42, 12);
+    const seite = (ort: (w: number, tief: number) => [number, number, number], von: number, bis: number, tuer: { von: number; bis: number }): void => {
+      for (const [a, b, rand] of [[von, tuer.von - 1, tuer.von - 1], [tuer.bis + 1, bis, tuer.bis + 1]] as const) { lang(g.k, ort(a, d), ort(b, d), 0.42, 12); lang(g.k, ort(rand, d), ort(rand, -0.1), 0.42, 12); g.k.bei(lage(...ort(rand, d)), () => g.k.kugel(0.5, 8, KRAGEN)); }
+    };
+    const [nord, west, ost] = GARTENTUEREN;
+    seite((w, t) => [x0 - t, HOCH, w], z0 - d, 40.5, west!);
+    seite((w, t) => [w, HOCH, z0 - t], x0 - d, x1 + d, nord!);
+    // Rechts kommt gleich nach der Tür das Fluchtfenster: Davor bliebe sie hängen, wer hinausspringt. Sie kommt erst dahinter wieder heraus und verschwindet dann in der Garage.
+    seite((w, t) => [x1 + t, HOCH, w], z0 - d, GARAGE.z0 - AUSSENWAND + 0.1, { von: ost!.von, bis: FENSTER.a.z + SCHEIBE.breite / 2 });
   });
 }

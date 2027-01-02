@@ -7,20 +7,22 @@ import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, KANTE, KLETTERN, MENSCH, TAKT } from '../src/jagd/werte.js';
 import { E, HAUS, fehlerhaft, greife, handUeber, raeumeAus, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
 
-// Ohne die Bretter in der Garage und die Fensterbank: Die hängen an der Wand, dort springt man hinauf (jagd-arena.test.ts, jagd-fenster.test.ts).
-const TISCHE = HOCHPLATTEN.filter((p) => p.dicke < 1 && p.art !== 'regalbrett' && p.art !== 'rutschbrett' && p.art !== 'fensterbank'), ESSTISCH = TISCHE.find((p) => p.art === 'esstisch')!;
+// Ohne die Bretter in der Garage, die Fensterbank das Brett unter dem Fenster im Flur und das vor dem Schlupfloch, und ohne den Tisch vom Planeten auf seinem einen Fuß: Die hängen an der Wand, dort springt man hinauf (jagd-arena.test.ts, jagd-fenster.test.ts).
+const TISCHE = HOCHPLATTEN.filter((p) => p.dicke < 1 && p.art !== 'regalbrett' && p.art !== 'rutschbrett' && p.art !== 'fensterbank' && p.art !== 'fensterbrett' && p.art !== 'schlupfbrett' && p.art !== 'planettisch'), ESSTISCH = TISCHE.find((p) => p.art === 'esstisch')!;
 const eins = (art: MoebelArt) => MOEBEL.find((m) => m.art === art)!;
 /** Unter dem Esstisch, zwischen seinen Beinen; oben ist dort neben der Schale Platz. */
 const DARUNTER = { x: ESSTISCH.x + 3, y: 0, z: ESSTISCH.z + 2 }, DARAUF = { ...DARUNTER, y: ESSTISCH.y };
 
 test('an jedem Tisch- und Stuhlbein geht es von außen hinauf bis auf die Platte, und es dauert keine vier Sekunden', () => {
-  let gezaehlt = 0;
+  let gezaehlt = 0, ohne = 0;
   for (const p of TISCHE) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
     const ecke = { x: p.x + (i * p.b) / 2, z: p.z + (j * p.t) / 2 }, da = { x: ecke.x + i * 1.2, z: ecke.z };
     // Vor einem Bein der Werkbank liegt die unterste Stufe der Garagentreppe.
     const start = { ...da, y: flaecheUnter(da.x, da.z, MENSCH.stufe, FEST)?.y ?? 0 };
     // Die Werkbank steht hinten an der Wand.
-    if (p.art === 'werkbank' && i > 0) continue;
+    if (p.art === 'werkbank' && j < 0) continue;
+    // Die Tische der Terrarien haben hinten an der Wand keine Beine (terrarienraum.ts).
+    if (!MOEBEL.some((m) => m.griffig && Math.hypot(m.x - ecke.x, m.z - ecke.z) < 0.1)) { ohne++; continue; }
     if (fehlerhaft(neueLauffigur(start))) continue;
     const { f, verlauf } = spiele(start, 4 * TAKT, (_, g) => (g.y >= p.y && g.amBoden ? E() : E(-i, 0)));
     assert.equal(f.y, p.y, `${p.art} ${i} ${j}: ${f.x} ${f.y} ${f.z}`);
@@ -28,7 +30,8 @@ test('an jedem Tisch- und Stuhlbein geht es von außen hinauf bis auf die Platte
     for (const g of verlauf) assert.equal(fehlerhaft(g), null);
     gezaehlt++;
   }
-  assert.equal(gezaehlt, 4 * TISCHE.length - 2);
+  assert.equal(gezaehlt, 4 * TISCHE.length - 2 - ohne);
+  assert.ok(ohne <= 5, `${ohne}`);
 });
 
 test('im Haus klettert man schneller als an der Hecke, und wer im Takt zieht, noch schneller', () => {
@@ -41,7 +44,7 @@ test('im Haus klettert man schneller als an der Hecke, und wer im Takt zieht, no
 
 test('von unten durch die Platte kommt niemand: Man stößt sich den Kopf und bleibt darunter', () => {
   for (const p of TISCHE) for (let w = 0; w < 8; w++) {
-    const { verlauf } = spiele({ x: p.x, y: 0, z: p.z }, 2 * TAKT, (t, f) => (Math.hypot(f.x - p.x, f.z - p.z) < 1.2 ? E(Math.sin(w), Math.cos(w), t % 12 < 3) : E(0, 0, t % 12 < 3)));
+    const { verlauf } = spiele({ x: p.x, y: 0, z: p.z }, 2 * TAKT, (t, f) => (Math.hypot(f.x - p.x, f.z - p.z) < Math.min(1.2, p.b / 2 - 0.6) ? E(Math.sin(w), Math.cos(w), t % 12 < 3) : E(0, 0, t % 12 < 3)));
     for (const f of verlauf) assert.ok(f.y + MENSCH.hoehe <= unterkante(p) + 1e-6, `${p.art}: ${f.y}`);
   }
 });

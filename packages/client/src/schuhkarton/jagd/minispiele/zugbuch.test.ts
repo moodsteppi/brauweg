@@ -215,6 +215,6 @@ describe('Vorausbuch', () => {
   });
 
   it('gilt genau für die Spiele, deren ganze Aufgabe schon da ist', () => {
-    expect(SPIELE.filter(istOffen)).toEqual(['rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne']);
+    expect(SPIELE.filter(istOffen)).toEqual(['rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung', 'planet']);
   });
 });

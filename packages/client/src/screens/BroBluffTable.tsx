@@ -3,7 +3,7 @@ import type { Sicht, Aktion } from '@brauweg/game-brobluff';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
-import { TurnClock, Wartebereich } from '../tisch';
+import { AbbruchEnde, TurnClock, Wartebereich, partieEnde } from '../tisch';
 import { Ladekreis } from '../Ladekreis';
 import { spiele } from '../klang';
 import { Brett } from '../minispiele/brobluff/Brett';
@@ -13,7 +13,7 @@ import './hub-neu.css';
 import './spiel-einstieg.css';
 
 export function BroBluffTable({ tableId, onLeave, onNeu }: { tableId: string; onLeave: () => void; onNeu?: () => void }) {
-  const { view, table, error, connected, send, addBot, removeBot, setBotLevel } = useTable<Sicht>(tableId, 'brobluff');
+  const { view, party, table, error, connected, send, addBot, removeBot, setBotLevel } = useTable<Sicht>(tableId, 'brobluff');
   // Neuer Kartentisch: die Pfahlbau-Taverne (minispiele/brobluff/Taverne.tsx).
   const [ktNeu] = useState(kartentischNeu);
   const ktFiguren = figurenAmTisch(
@@ -27,6 +27,11 @@ export function BroBluffTable({ tableId, onLeave, onNeu }: { tableId: string; on
   useEffect(() => { if (nummer) spiele('karte-legen'); }, [nummer]);
   useEffect(() => { if (sieger !== null && sieger !== undefined) spiele(sieger === view?.view.meinSitz ? 'sieg' : 'niederlage'); }, [sieger]);
   if (!view && table?.status === 'waiting') return <Wartebereich tableId={tableId} table={table} error={error} spielerName={text=><span>{text}</span>} addBot={addBot} removeBot={removeBot} setBotLevel={setBotLevel} onLeave={onLeave}/>;
+  // Die Plattform hat abgebrochen, das Modul kennt keinen Sieger.
+  const ende = partieEnde(view, view?.view.sieger !== null, table);
+  if (ende.abgebrochen && view) {
+    return <AbbruchEnde view={view} party={party} table={table} grund={ende.grund} runden={view.view.runde - (view.view.phase === 'aufdecken' ? 0 : 1)} onLeave={onLeave} kt={ktNeu ? { spiel: 'brobluff', figuren: ktFiguren } : undefined} />;
+  }
   const name = (sitz: number) => sitz === view?.view.meinSitz ? t('tisch.online.du') : table?.seats.find(s=>s.seat===sitz)?.displayName ?? tf('brobluff.pinguin', { n: sitz + 1 });
   if (ktNeu) {
     return (

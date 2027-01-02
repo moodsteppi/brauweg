@@ -4,13 +4,15 @@
  * und der Boden unter dem hohen Gras stehen in gruenzeug.ts, das Gras selbst in gras.ts. Die Apfelbäume im Garten sind zum Verstecken da: ein dicker Stamm, darüber die Krone.
  */
 import { INNEN, LUKENSCHACHT } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { AUTOTOR, zurFahrlinie } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { BAECHE, GARAGE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, VERBINDUNG, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { AUSSENWAND, BAECHE, GARAGE, GARTENTORE, GRUND, HINDERNISSE, tormitte, UMRISS, type Hindernis } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { gruenBei, GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 
-import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
-import { LUKE } from './ausgaenge';
+import { amBoden, FARBE, FLECK, lage, wuerfel, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
+import { ABFLUSS, LUKE } from './ausgaenge';
 import { bahnboden, gabelung, streckenstueck } from './autobahn';
 import { alsUmriss, GRUBE, HOLZ, kasten, kreis, type Abteil, type Kanten, type Zufall } from './formen';
 import { busch, gangboden, grasboden, heckenteil } from './gruenzeug';
@@ -185,11 +187,43 @@ function apfelbaum(k: Bastler, r: number, hoch: number, z: Zufall, ecken: number
   });
 }
 
+/** Dort wächst nichts: Die Garage steht mitten in der rechten Gartenseite. */
+const anDerGarage = (x: number, z: number): boolean => x > UMRISS.x1 && x < GARAGE.x1 + 1.2 && z > GARAGE.z0 - 1.2 && z < GARAGE.z1 + 1.2;
+
+/** Der Bach vor dem Rolltor, und was davon bis zur Garage übrig ist: So weit reicht das Pflaster. */
+const TORBACH = von(BAECHE.find((b) => b.x > UMRISS.x1)!), VORM_TOR: Kanten = { x0: ROLLTOR.x0 - 0.5, x1: ROLLTOR.x1 + 0.5, z0: TORBACH.z1 + 0.35, z1: GARAGE.z0 - AUSSENWAND };
+/**
+ * Die Einfahrt: Pflaster bis an das Rolltor und dahinter zwei Fahrspuren durch den Bach, eine Furt zwischen den Trittsteinen. Alles liegt flach, denn die Regeln kennen hier nur Wiese und Wasser.
+ * Aus dem Gully rinnt es in den Bach: Dorthin gehört das Papierboot (flucht/ablauf.ts).
+ */
+function einfahrt(k: Bastler, z: Zufall): void {
+  const { x0, x1, z0, z1 } = VORM_TOR, mitte = (x0 + x1) / 2, n = 7, b = (x1 - x0) / n, t = (z1 - z0) / 2, STEIN = ['#c9c1b1', '#bdb5a6', '#d2cabb'] as const;
+  k.bei(amBoden(0, 0, 0), () => {
+    k.blatt(alsUmriss({ x0: x0 - 0.12, x1: x1 + 0.12, z0: z0 - 0.05, z1 }), { farbe: '#8f8778', muster: 'stift', linie: 1.2 }, [], 0.006);
+    // Die Platten liegen versetzt und sind nie ganz gerade.
+    for (const j of [0, 1]) for (let i = 0; i < n + j; i++) {
+      const a = Math.max(x0, x0 + (i - j / 2) * b), e = Math.min(x1, x0 + (i + 1 - j / 2) * b), s = (): number => 0.04 + z() * 0.05;
+      k.blatt(alsUmriss({ x0: a + s(), x1: e - s(), z0: z0 + j * t + s(), z1: z0 + (j + 1) * t - s() }), { farbe: STEIN[Math.floor(z() * 3)]!, muster: 'stift', linie: 1 }, [], 0.012);
+    }
+    // Zwei Reifenspuren: im Bach nur ein heller Streifen unter dem Wasser, danach plattgefahrenes Gras bis zur dicken Hecke. Es fängt erst hinter dem Ufersand an, der liegt in derselben Ebene.
+    for (const s of [-1, 1]) {
+      const x = mitte + s * 1.5;
+      k.blatt(alsUmriss({ x0: x - 0.42, x1: x + 0.42, z0: TORBACH.z0 - 0.1, z1: TORBACH.z1 + 0.1 }), { farbe: '#a9d2dc', muster: 'papier' }, [], 0.018);
+      k.blatt([[x - 0.4, -(TORBACH.z0 - 0.37)], [x + 0.4, -(TORBACH.z0 - 0.37)], [x + 0.34, -(TORBACH.z0 - 1.7)], [x, -(TORBACH.z0 - 2.1)], [x - 0.34, -(TORBACH.z0 - 1.7)]], { farbe: '#c3bb86', muster: 'stift' }, [], 0.005);
+    }
+    // Was aus dem Gully kommt, sucht sich seinen Weg zwischen den Platten hindurch.
+    const { x: gx, z: gz } = ABFLUSS.b, rinnt: P2[] = [[gx - 0.34, -gz + 0.2], [gx + 0.34, -gz + 0.2], [gx + 0.28, -z0], [gx + 0.5, -TORBACH.z1 + 0.15], [gx - 0.46, -TORBACH.z1 + 0.15], [gx - 0.2, -z0]];
+    k.blatt(rinnt, { farbe: '#8cc4d8', muster: 'papier', linie: 1.2, linienfarbe: '#4f8fb0' }, [], 0.022);
+    for (const s of [-0.12, 0.12]) k.zug([[gx + s, -gz + 0.5], [gx + s * 1.4, -z0 + 0.1], [gx + s, -TORBACH.z1 + 0.1]], '#ffffff', 2, 0.03);
+  });
+}
+
 export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean): void {
-  const ecken = fein ? 14 : 8, h0: Kanten = { x0: INNEN.x0 - 0.3, x1: INNEN.x1 + 0.3, z0: INNEN.z0 - 0.3, z1: INNEN.z1 + 0.3 },
-    // Bad und Garage stehen hinten am Haus, was dazwischen liegt, hat seinen eigenen Boden (heizraum.ts): ein einziges Loch mit Ecken, denn zwei, die sich berühren, zerlegt der Dreieckschneider falsch.
+  const ecken = fein ? 14 : 8, h0: Kanten = { x0: INNEN.x0 - 0.3, x1: INNEN.x1 + 0.3, z0: INNEN.z0 - 0.3, z1: INNEN.z1 + 0.3 }, g: Kanten = { x0: GARAGE.x0 - 0.3, x1: GARAGE.x1 + 0.3, z0: GARAGE.z0 - 0.3, z1: GARAGE.z1 + 0.3 },
+    // Bad und Terrarien stehen hinten am Haus, rechts daneben liegt die Garage tiefer als die Wiese; was dazwischen liegt, hat seinen eigenen Boden (heizraum.ts): ein einziges Loch mit Ecken, denn zwei, die sich berühren, zerlegt der Dreieckschneider falsch.
     // Der Wildgarten hat seinen eigenen Boden, mit einem Flussbett darin (wildgarten/boden.ts).
-    haus: P2[] = [[h0.x0, -h0.z1], [BAD.x0 - 0.3, -h0.z1], [WILD.hausX, -WILD.z0], [WILD.x0, -WILD.z0], [WILD.x0, -WILD.z1], [WILD.x1, -WILD.z1], [WILD.x1, -WILD.hausZ], [GARAGE.x1 + 0.3, -GARAGE.z1 - 0.3], [GARAGE.x1 + 0.3, -h0.z1], [h0.x1, -h0.z1], [h0.x1, -h0.z0], [h0.x0, -h0.z0]];
+    haus: P2[] = [[h0.x0, -h0.z1], [BAD.x0 - 0.3, -h0.z1], [WILD.hausX, -WILD.z0], [WILD.x0, -WILD.z0], [WILD.x0, -WILD.z1], [WILD.x1, -WILD.z1], [WILD.x1, -WILD.hausZ], [TERRARIENRAUM.x1 + 0.3, -TERRARIENRAUM.z1 - 0.3], [TERRARIENRAUM.x1 + 0.3, -h0.z1],
+      [g.x0, -h0.z1], [g.x0, -g.z1], [g.x1, -g.z1], [g.x1, -g.z0], [h0.x1, -g.z0], [h0.x1, -h0.z0], [h0.x0, -h0.z0]];
   k.an(boden, () => {
     k.bei(amBoden(0, -0.04, 0), () => { k.blatt(WIESENRAND, { farbe: WIESE, muster: 'stift', gross: 6 }, [haus]); });
     for (const b of BAECHE) {
@@ -201,13 +235,14 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
         for (let i = 0; i < (fein ? 16 : 10); i++) { const x = f.x0 + 0.6 + z() * (b.b - 1.2), y = -(f.z0 + 0.4 + z() * (b.t - 0.8)); k.zug([[x - 0.4, y], [x - 0.2, y + 0.12], [x, y], [x + 0.2, y + 0.12], [x + 0.4, y]], i % 3 ? '#ffffff' : '#4f8fb0', 2, 0.024); }
       });
     }
+    einfahrt(k, wuerfel(311));
     grasboden(k, z);
     gangboden(k, z);
     bahnboden(k, fein);
     // Kurzes Gras: nur Striche am Boden, darüber stolpert kein Blick.
     for (let i = 0; i < (fein ? 110 : 70); i++) {
       const x = GRUND.x0 + 0.5 + z() * (GRUND.x1 - GRUND.x0 - 1), zz = GRUND.z0 + 0.5 + z() * (GRUND.z1 - GRUND.z0 - 1);
-      if ((x > UMRISS.x0 - 0.6 && x < UMRISS.x1 + 0.6 && zz > UMRISS.z0 - 0.6) || HINDERNISSE.some((h) => Math.abs(x - h.x) < h.b / 2 + 0.3 && Math.abs(zz - h.z) < h.t / 2 + 0.3) || gruenBei({ x, y: 0, z: zz }) !== null || zurFahrlinie({ x, z: zz }) < 1.2 || BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 + 0.7 && Math.abs(zz - b.z) < b.t / 2 + 0.7)) continue;
+      if ((x > UMRISS.x0 - 0.6 && x < UMRISS.x1 + 0.6 && zz > UMRISS.z0 - 0.6) || anDerGarage(x, zz) || (x > VORM_TOR.x0 && x < VORM_TOR.x1 && zz > VORM_TOR.z0 - 0.4) || HINDERNISSE.some((h) => Math.abs(x - h.x) < h.b / 2 + 0.3 && Math.abs(zz - h.z) < h.t / 2 + 0.3) || gruenBei({ x, y: 0, z: zz }) !== null || zurFahrlinie({ x, z: zz }) < 1.2 || BAECHE.some((b) => Math.abs(x - b.x) < b.b / 2 + 0.7 && Math.abs(zz - b.z) < b.t / 2 + 0.7)) continue;
       k.bei(amBoden(x, -0.02, zz, z() * 0.8 - 0.4), () => { for (const s of [-1, 0, 1]) k.zug([[s * 0.1, 0], [s * 0.22, 0.3 + (s ? 0 : 0.14)]], GRAS[1], 2.2, 0.004); });
     }
   });
@@ -219,19 +254,19 @@ export function baueGarten({ k, boden, fest }: Abteil, z: Zufall, fein: boolean)
     // Von außen sieht man den Zaun nur im Süden: Von dort schaut das Alien herein.
     zaunreihe(k, fein, 'x', GRUND.x0, GRUND.z0, GRUND.z1, [luecke(0)], [1]);
     zaunreihe(k, fein, 'z', GRUND.z0, GRUND.x0, GRUND.x1, [luecke(1), [AUTOTOR.von - 0.42, AUTOTOR.bis + 0.42]], [1]);
-    zaunreihe(k, fein, 'x', GRUND.x1, GRUND.z0, GRUND.z1, [luecke(2)], [-1]);
+    // Rechts hört er an der Garage auf.
+    zaunreihe(k, fein, 'x', GRUND.x1, GRUND.z0, GARAGE.z0 - AUSSENWAND, [luecke(2)], [-1]);
     zaunreihe(k, fein, 'z', GRUND.z1, GRUND.x0, UMRISS.x0, []);
-    zaunreihe(k, fein, 'z', GRUND.z1, UMRISS.x1, GRUND.x1, []);
     gabelung(k);
     for (const t of GARTENTORE) tor(k, fein, () => k.an(boden, () => k.bei(amBoden(0, 0.012, 1.7), () => {
       k.blatt(kasten(2.3, 2.2), { farbe: '#cfe6bd', muster: 'papier', linie: 1.3 });
       for (const y of [-0.65, 0.05]) k.zug([[-0.6, y], [0, y + 0.6], [0.6, y]], FARBE.laubTief, 7, 0.01);
     })), t);
-    // Hinter dem Zaun: hohes Gras. Was dahinter kommt, Straße, Wald und Berge, steht in `umgebung.ts`. Im Bach wächst keins; gewürfelt wird trotzdem, sonst rückte alles danach woandershin.
+    // Hinter dem Zaun: hohes Gras. Was dahinter kommt, Straße, Wald und Berge, steht in `umgebung.ts`. Im Bach und an der Garage wächst keins; gewürfelt wird trotzdem, sonst rückte alles danach woandershin.
     for (let i = 0; i < (fein ? 64 : 40); i++) {
       const w = z() * 236, d = 0.9 + z() ** 2 * 9, [x, zz] = w < 98 ? [GRUND.x0 + w, GRUND.z0 - d] : w < 159 ? [GRUND.x0 - d, GRUND.z0 + w - 98] : [GRUND.x1 + d, GRUND.z0 + Math.min(60, w - 159)];
       if (GARTENTORE.some((t) => { const m = tormitte(t); return Math.hypot(x - m.x, zz - m.z) < 4.5; }) || (zz < GRUND.z0 && Math.abs(x - (AUTOTOR.von + AUTOTOR.bis) / 2) < 2.6)) continue;
-      const trocken = zumBach(x, zz) > BACHBREIT + 0.6;
+      const trocken = zumBach(x, zz) > BACHBREIT + 0.6 && !anDerGarage(x, zz);
       k.bei(lage(x, -0.04, zz, z() * 6.28), () => { for (let j = 0; j < 3; j++) k.bei(lage((j - 1) * 0.22, 0, (z() - 0.5) * 0.3, z() * 1.2 - 0.6, 0.12 + z() * 0.2, (j - 1) * -0.2), () => { const h = 1 + z() * 1.3; if (trocken) k.blatt([[-0.09, 0], [0.09, 0], [0.07, h * 0.6], [0, h], [-0.07, h * 0.6]], { farbe: GRAS[(i + j) % 3]!, muster: 'stift', linie: 0.9 }); }); });
     }
     // Unter der Kellerluke führt ein kurzer Gang unter der Wand hindurch. Man sieht ihn nur, solange man darin steckt.

@@ -78,7 +78,7 @@ REPORT AND BLOCK
 Tap a player's name at a Doppelkopf, Skat or BroChess table (or find them via "Profil" > "Freunde" > "Spieler suchen…") to open their profile. At the very bottom: "Melden oder blockieren". The sheet offers "Blockieren" and reporting with a reason. Reports reach our moderation by e-mail and are reviewed within 24 hours. Blocking takes effect immediately: the two players are no longer seated together at public tables and any friendship ends. There is no free-text chat in the app; at card tables players can only send fixed reactions ("Zuruf").
 
 ACCOUNT DELETION
-Tab "Profil", scroll to the very bottom, section "Konto": "Konto löschen". Confirmation by password; accounts without a password (e.g. Sign in with Apple) get a code by e-mail; guests type the word LÖSCHEN. Then "Endgültig löschen". Deletion is immediate. Without the app: https://www.brauweg-spielen.de/konto-loeschen
+Tab "Profil", scroll to the very bottom, section "Konto": "Konto löschen". Confirmation by password; accounts without a password (e.g. Sign in with Apple) get a code by e-mail; guests type the word LÖSCHEN (DELETE if the app is displayed in English). Then "Endgültig löschen". Deletion is immediate. Without the app: https://www.brauweg-spielen.de/konto-loeschen
 
 VIRTUAL CURRENCY
 Coins ("Münzen") are earned by playing (daily quests, chests, Browort) and can only be spent on cosmetics such as card designs, table designs and clothes for the penguin avatar. They have no real-money value and cannot be bought.

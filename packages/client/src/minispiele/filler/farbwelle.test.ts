@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { abstandJeRing, FARBWELLE_HOECHSTENS_MS, farbwelle, zurueckgefaerbt } from './farbwelle';

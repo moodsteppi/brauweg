@@ -38,6 +38,7 @@ export default {
   'sg.meldung.vorgeschlagen': 'Suggested — the leader decides',
   'sg.wahl.vorschlagen': 'Suggest',
   'sg.wahl.fehltHier': 'Game not available here',
+  'sg.wahl.ohneName': 'Selected game',
   'sg.vorschlag.blase': '{name} suggests {spiel}',
   'sg.vorschlag.titel': '{name} suggests: {spiel}',
   'sg.vorschlag.uebernehmen': 'Accept',
@@ -114,6 +115,7 @@ export default {
   'sg.meldung.gruppeWeg': 'That party no longer exists',
   'sg.meldung.verbindung': 'No connection. Please try again.',
   'sg.meldung.raidNichtInApp': 'Göttingen Raid is only available in the browser and on PC.',
+  'sg.meldung.raidFehltGruppe': 'Göttingen Raid is only available in the browser and on PC. Ask for another game or leave the party.',
 
   // Einladung, die man selbst bekommt
   'sg.einladung': 'Invitation',
@@ -141,6 +143,7 @@ export default {
   'sg.wahl.tutorial': 'Tutorial',
   'sg.wahl.auswaehlen': 'Select',
   'sg.wahl.spielSuchen': 'Search games',
+  'sg.wahl.alleSpiele': 'All games',
   'sg.wahl.kategorie.alle': 'All',
   'sg.wahl.kategorie.solo': 'Solo',
   'sg.wahl.kategorie.arena': 'Online arena',
@@ -174,7 +177,6 @@ export default {
   // Das Regel-Blatt in „Modus wählen“
   'sg.regeln.aria': 'Settings for {spiel}',
   'sg.regeln.ohneNeunen': 'No nines',
-  'sg.regeln.geberwahl': 'Dealer picks between two hands',
   'sg.regeln.spielweise': 'Play style',
   'sg.regeln.golfSpielweise': 'Golf play style',
   'sg.regeln.golfFrei': 'Free play',

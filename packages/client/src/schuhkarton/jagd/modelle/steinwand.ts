@@ -10,7 +10,7 @@
  */
 import type { Matrix4 } from 'three';
 
-import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE_MASS as GARAGE } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 
 import { lage, wuerfel, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { SCHNITT, type Abteil } from './formen';
@@ -45,7 +45,7 @@ const BEHANG: Readonly<Record<Himmel, readonly (readonly [w: number, y: number, 
   nord: [[53.05, 1.7, 0.6, 0.7], [49.9, 6.1, 2.3, 1.75], [45.4, 8.4, 1.6, 0.9], [62.3, 6.4, 0.95, 1.1], [62.3, 9.6, 0.5, 2]],
   sued: [[55.6, 7.2, 2.6, 0.8], [45.4, 8.8, 2.5, 0.8], [44.9, 3.4, 0.7, 0.8], [47.6, 4.7, 0.4, 0.6], [41.4, 2.9, 1.5, 0.2], [44.9, 4.2, 1.5, 0.2], [48.6, 5.4, 1.7, 0.2], [62.85, 10.4, 1.1, 0.2], [50.15, 9.2, 2.15, 2.7]],
   west: [[59.4, 7.4, 2.4, 0.6], [60.4, 4.7, 0.95, 0.95], [55.6, 5.2, 1.1, 1.6], [61.2, 11.55, 0.9, 0.6], [52.6, 11.7, 4.4, 0.2], [60.1, 10.6, 2.6, 0.2]],
-  ost: [[58.5, 7.2, 3.4, 1.6], [60.9, 3.9, 1, 1.4], [60.9, 11.55, 1.1, 0.6], [57, 3.95, 0.8, 0.8], [56.6, 4.7, 1.7, 0.2]],
+  ost: [[50.85, 0.45, 0.75, 0.5], [58.5, 7.2, 3.4, 1.6], [60.9, 3.9, 1, 1.4], [60.9, 11.55, 1.1, 0.6], [57, 3.95, 0.8, 0.8], [56.6, 4.7, 1.7, 0.2]],
 };
 /** Hier hat jemand das Loch mit Ziegeln geflickt: Mitte und halbe Maße. */
 const ZIEGEL: Readonly<Record<Himmel, readonly (readonly [w: number, y: number, hb: number, hh: number])[]>> = {

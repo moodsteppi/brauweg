@@ -1,21 +1,22 @@
 import { TischVerbindet } from '../tisch/TischVerbindet';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '../api';
 import { BELEGUNG_LINKS, BELEGUNG_RECHTS, belegteTasten, stickRichtung, tastenRichtung, taste, type Richtung, type Stick } from '../minispiele/brocooked/eingabe';
-import { Gleichschritt, type Lauf } from '../minispiele/brocooked/gleichschritt';
+import { Gleichschritt, gesamtPunkte, type Lauf } from '../minispiele/brocooked/gleichschritt';
 import { sitzfarbe } from '../minispiele/brocooked/farben';
 import { KUECHEN } from '../minispiele/brocooked/kuechen';
 import { BroCookedNetz } from '../minispiele/brocooked/netz';
 import { rezept } from '../minispiele/brocooked/rezepte';
 import { Rezeptkarte, Rezeptzeile } from '../minispiele/brocooked/Rezeptzeile';
 import type { BroCookedSicht } from '../minispiele/brocooked/sicht';
-import { RUHE, aenderungen, losgelassen, type Knopfstand, type Sendung } from '../minispiele/brocooked/steuerung';
+import { RUHE, aenderungen, fehlendes, gebremst, losgelassen, raste, type Knopfstand, type Sendung } from '../minispiele/brocooked/steuerung';
 import { anzahl, kuechenName, rezeptName, tz, zahl } from '../minispiele/brocooked/text';
 import { kameraFuer, zeichne } from '../minispiele/brocooked/zeichnen';
 import { t } from '../i18n';
 import stil from '../minispiele/brocooked/BroCooked.module.css';
 import type { SeatInfo, ViewMessage } from '../protocol';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { HbBlatt } from './HbBlatt';
 import { SpielAbschnitt, SpielRahmen, SpielWahl } from './SpielEinstieg';
@@ -94,15 +95,43 @@ function gemerkteSterne(): Record<string, number> {
   }
 }
 
-function merkeSterne(kueche: string, sterne: number): void {
+/** Je Küche: was vor dieser Partie gemerkt war und was sie selbst eingetragen hat. */
+interface Sternbuch {
+  readonly vorher: Record<string, number>;
+  readonly gesetzt: Record<string, number>;
+}
+
+/** Merkt die Sterne einer Partie, wo sie besser sind. Ein zweiter Aufruf berichtigt den ersten. */
+function merkeSterne(buch: Sternbuch, sterne: readonly number[]): void {
+  const partie: Record<string, number> = {};
+  sterne.forEach((s, runde) => {
+    const { id } = KUECHEN[runde % KUECHEN.length];
+    partie[id] = Math.max(partie[id] ?? 0, s);
+  });
   const alle = gemerkteSterne();
-  if ((alle[kueche] ?? 0) >= sterne) return;
-  merke(SCHLUESSEL_STERNE, JSON.stringify({ ...alle, [kueche]: sterne }));
+  for (const [id, s] of Object.entries(partie)) {
+    const jetzt = alle[id] ?? 0;
+    // Steht dort etwas anderes als von hier, kam es aus einem zweiten Tab und bleibt.
+    if (jetzt !== buch.gesetzt[id]) buch.vorher[id] = jetzt;
+    buch.gesetzt[id] = Math.max(buch.vorher[id], s);
+    alle[id] = buch.gesetzt[id];
+  }
+  merke(SCHLUESSEL_STERNE, JSON.stringify(alle));
+}
+
+/** Was im Feierabend steht: der eigene Stand oder der Ausgang des Servers. */
+interface Ergebnis {
+  readonly punkte: number;
+  readonly sterne: readonly number[];
 }
 
 const TAKT_MS = 50;
 const VORLAUF_TAKTE = 60;
 const RUNDE_TAKTE = 2400;
+/** So lange nach der letzten Eingabe wird geprüft, ob der Koch sie auch kennt. */
+const NACHFASSEN_MS = 300;
+/** Höchstens so lange wartet das Verlassen darauf, dass der Server das Ergebnis hat. */
+const ABGANG_MS = 5_000;
 
 type Modus =
   | { art: 'menue' }
@@ -125,11 +154,17 @@ interface KuecheEigenschaften {
   /** Für die Hervorhebung des eigenen Kochs; -1 = keiner. */
   eigenerSitz: number;
   onEnde: (stand: Lauf) => void;
+  /** Am Tisch zählt das Ende erst, wenn die letzten Eingaben der anderen da sind. */
+  endeReif?: () => boolean;
+  /** Jede Eingabe geht über die Leitung: Der Daumen lenkt dann in Stufen. */
+  amTisch?: boolean;
+  /** Hat dieses Gerät den Koch zuletzt gelenkt? Sonst hält es ihn nicht an. */
+  vonHier?: (sitz: number) => boolean;
   /** Rezepttafel schon offen — nur für den Schaukasten, die Partie beginnt ohne. */
   rezepteAnfangs?: boolean;
 }
 
-function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rezepteAnfangs = false }: KuecheEigenschaften): React.JSX.Element {
+function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, endeReif, amTisch = false, vonHier, rezepteAnfangs = false }: KuecheEigenschaften): React.JSX.Element {
   const leinwandRef = useRef<HTMLCanvasElement>(null);
   const flaecheRef = useRef<HTMLDivElement>(null);
   const tastenRef = useRef<Set<string>>(new Set());
@@ -164,6 +199,21 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
    */
   const gezeigtRef = useRef('');
 
+  /** Wann je Sitz zuletzt etwas hinausging, und wann zuletzt eine Richtung (`performance.now`). */
+  const gesendetRef = useRef<Map<number, number>>(new Map());
+  const gelenktRef = useRef<Map<number, number>>(new Map());
+  const schicke = useCallback(
+    (sitz: number, sendungen: readonly Sendung[]) => {
+      const jetzt = performance.now();
+      for (const sendung of sendungen) {
+        gesendetRef.current.set(sitz, jetzt);
+        if (sendung.art === 'richtung') gelenktRef.current.set(sitz, jetzt);
+        sende(sitz, sendung);
+      }
+    },
+    [sende],
+  );
+
   /*
    * Die Knopfstände liegen in einem Ref und nicht im State: Sie ändern sich
    * bis zu 60-mal je Sekunde, und ein Neuzeichnen der Seite je Tastendruck
@@ -173,21 +223,39 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
     const tasten = tastenRef.current;
     eigeneSitze.forEach((sitz, i) => {
       const belegung = i === 0 ? BELEGUNG_LINKS : BELEGUNG_RECHTS;
+      const vorher = standRef.current[i] ?? RUHE;
       const stick = sticksRef.current.get(sitz) ?? null;
       const ausStick = stickRichtung(stick);
       const ausTasten = tastenRichtung(tasten, belegung);
       // Der Daumen schlägt die Tastatur: Wer am Handy spielt, hat keine.
-      const richtung: Richtung = ausStick.dx !== 0 || ausStick.dy !== 0 ? ausStick : ausTasten;
+      const gewollt: Richtung = ausStick.dx !== 0 || ausStick.dy !== 0 ? ausStick : ausTasten;
+      // Gebremst wird nur der aufliegende Daumen: Loslassen hält den Koch sofort an.
+      const seit = performance.now() - (gelenktRef.current.get(sitz) ?? -Infinity);
+      const richtung = amTisch && stick !== null ? gebremst(vorher.richtung, raste(gewollt), seit) : gewollt;
       const jetzt: Knopfstand = {
         richtung,
         greifen: taste(tasten, belegung, 'greifen') || knopfGedrueckt(sitz, 'greifen'),
         werken: taste(tasten, belegung, 'werken') || knopfGedrueckt(sitz, 'werken'),
         spurt: taste(tasten, belegung, 'spurt'),
       };
-      for (const sendung of aenderungen(standRef.current[i], jetzt)) sende(sitz, sendung);
+      schicke(sitz, aenderungen(vorher, jetzt));
       standRef.current[i] = jetzt;
     });
-  }, [eigeneSitze, sende]);
+  }, [amTisch, eigeneSitze, schicke]);
+
+  /** Kennt der Koch das Gehaltene nicht, geht es noch einmal hinaus (`fehlendes`). */
+  const fasseNach = useCallback(
+    (kueche: Lauf['kueche']) => {
+      eigeneSitze.forEach((sitz, i) => {
+        const koch = kueche.koeche[sitz];
+        if (koch === undefined || !koch.aktiv) return;
+        // Was eben hinausging, rechnet der Kern erst im nächsten Takt.
+        if (performance.now() - (gesendetRef.current.get(sitz) ?? -Infinity) < NACHFASSEN_MS) return;
+        schicke(sitz, fehlendes(standRef.current[i] ?? RUHE, koch, vonHier?.(sitz)));
+      });
+    },
+    [eigeneSitze, schicke, vonHier],
+  );
 
   /** Bildschirmknöpfe: Ihr Zustand liegt im selben Ref wie die Sticks. */
   const knoepfeRef = useRef<Map<string, boolean>>(new Map());
@@ -230,7 +298,7 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
       sticksRef.current.clear();
       knoepfeRef.current.clear();
       eigeneSitze.forEach((sitz, i) => {
-        for (const sendung of losgelassen(standRef.current[i])) sende(sitz, sendung);
+        schicke(sitz, losgelassen(standRef.current[i] ?? RUHE));
         standRef.current[i] = RUHE;
       });
     };
@@ -243,7 +311,7 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
       window.removeEventListener('blur', weg);
       weg();
     };
-  }, [eigeneSitze, pruefeSteuerung, sende]);
+  }, [eigeneSitze, pruefeSteuerung, schicke]);
 
   // Der Bildtakt: rechnen, steuern, zeichnen.
   useEffect(() => {
@@ -254,6 +322,7 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
       pruefeSteuerung();
       const stand = lies();
       if (stand === null) return;
+      if (!stand.pause && !stand.fertig && stand.kueche.takt > 0) fasseNach(stand.kueche);
       const leinwand = leinwandRef.current;
       if (leinwand !== null) {
         const dichte = Math.min(window.devicePixelRatio || 1, 2);
@@ -284,14 +353,14 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
        * Bauteil beim Neustart dasselbe bleibt.
        */
       if (!stand.fertig) endeGemeldetRef.current = false;
-      else if (!endeGemeldetRef.current) {
+      else if (!endeGemeldetRef.current && (endeReif?.() ?? true)) {
         endeGemeldetRef.current = true;
         onEnde(stand);
       }
     };
     bild = requestAnimationFrame(takt);
     return () => cancelAnimationFrame(bild);
-  }, [eigenerSitz, lies, onEnde, pruefeSteuerung, takte]);
+  }, [eigenerSitz, endeReif, fasseNach, lies, onEnde, pruefeSteuerung, takte]);
 
   const stand = anzeige;
   const restTakte = stand === null ? 0 : Math.max(0, stand.kueche.endTakt - stand.kueche.takt);
@@ -323,12 +392,12 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
           <div className={stil.zeit}>
             <strong>{tz('brocooked.ui.sekunden', { n: restSekunden })}</strong>
             <span>
-              {tz('brocooked.ui.runde', { nr: stand.runde + 1 })}
-              {stand.pause ? ` · ${t('brocooked.ui.pause')}` : ''}
+              {stand.fertig ? t('brocooked.ui.ergebnisKommt') : tz('brocooked.ui.runde', { nr: stand.runde + 1 })}
+              {stand.pause && !stand.fertig ? ` · ${t('brocooked.ui.pause')}` : ''}
             </span>
           </div>
           <div className={stil.punkte}>
-            <strong>{stand.punkte + stand.kueche.punkte}</strong>
+            <strong>{gesamtPunkte(stand)}</strong>
             <span>
               {stand.kueche.kombo >= 3
                 ? tz('brocooked.ui.kombo', { faktor: zahl(stand.kueche.kombo >= 5 ? 1.5 : 1.25) })
@@ -442,7 +511,9 @@ export function BroCooked({
   const [runden, setRunden] = useState(() => gemerkt(SCHLUESSEL_RUNDEN, 2, 1, 6));
   const [laedt, setLaedt] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [abschluss, setAbschluss] = useState<Lauf | null>(null);
+  const [abschluss, setAbschluss] = useState<Ergebnis | null>(null);
+  /** Was diese Partie an den gemerkten Sternen geändert hat; null = sie ist noch nicht zu Ende. */
+  const sternbuch = useRef<Sternbuch | null>(null);
   /** Die Rezeptkarte liegt als Blatt hinter einer Zeile statt im Aufklapper. */
   const [rezepteOffen, setRezepteOffen] = useState(false);
 
@@ -466,6 +537,7 @@ export function BroCooked({
       });
       setLokalSitze(koeche === 1 ? [0] : [0, 1]);
       setAbschluss(null);
+      sternbuch.current = null;
       setModus({ art: 'lokal', koeche });
       /*
        * Die Uhr muss mit zurück auf null.
@@ -519,21 +591,28 @@ export function BroCooked({
    * (dieselbe Falle wie bei Golf und Feldherr).
    */
   const beiSicht = useCallback(
-    (m: ViewMessage<BroCookedSicht>) => holeNetz().nimmSicht(m.view),
+    (m: ViewMessage<BroCookedSicht>) => holeNetz().nimmSicht(m.view, m.seat ?? -1, m.finished),
     [holeNetz],
   );
 
   const tisch = useTable<BroCookedSicht>(tischId, 'brocooked', undefined, beiSicht);
   sendRef.current = tisch.send;
+  const offenRef = useRef(false);
+  offenRef.current = tisch.status === 'open';
   const eigenerSitz = tisch.view?.seat ?? -1;
+  // Dieselbe Liste, solange der Sitz derselbe ist: An ihr hängt die Tastatur, und
+  // eine neue Liste je Nachricht ließe jedes Mal alle Tasten los.
+  const tischSitze = useMemo(() => (eigenerSitz >= 0 ? [eigenerSitz] : []), [eigenerSitz]);
 
   const tischTakte = useCallback(() => {
     const netz = netzRef.current;
     if (netz === null) return;
     netz.takte();
-    netz.meldeErgebnis();
+    netz.meldeErgebnis(offenRef.current);
   }, []);
+  const tischReif = useCallback(() => netzRef.current?.reif() ?? true, []);
   const tischLies = useCallback(() => netzRef.current?.stand() ?? null, []);
+  const tischVonHier = useCallback((sitz: number) => netzRef.current?.zuletztVonHier(sitz) ?? true, []);
   const tischSende = useCallback((sitz: number, sendung: Sendung) => {
     const netz = netzRef.current;
     if (netz === null || sitz < 0) return;
@@ -574,25 +653,92 @@ export function BroCooked({
     }
   }, [runden]);
 
-  const verlassen = useCallback(() => {
+  /** Bis wann das Verlassen auf den Server wartet; null = niemand ist am Gehen. */
+  const abgangRef = useRef<number | null>(null);
+  const [geht, setGeht] = useState(false);
+
+  const raeumen = useCallback(() => {
+    // Erst loslassen: Bis sich das Küchenbild abräumt, ist die Leitung weg, und
+    // bei den anderen liefe der Koch weiter.
+    const netz = netzRef.current;
+    const koch = netz?.stand()?.kueche.koeche[eigenerSitz];
+    if (netz && koch?.aktiv) {
+      for (const s of fehlendes(RUHE, koch, netz.zuletztVonHier(eigenerSitz))) tischSende(eigenerSitz, s);
+    }
     const id = tischId;
+    abgangRef.current = null;
+    setGeht(false);
     setTischId(null);
     setModus({ art: 'menue' });
     setAbschluss(null);
+    sternbuch.current = null;
     motorRef.current = null;
     netzRef.current = null;
     lokalUhr.current = 0;
     if (id) void api.leaveTable(id).catch(() => {});
     if (startTisch) onBack();
-  }, [tischId, startTisch, onBack]);
+  }, [eigenerSitz, tischId, tischSende, startTisch, onBack]);
 
-  const beiEnde = useCallback((stand: Lauf) => {
-    setAbschluss(stand);
-    stand.sterne.forEach((sterne, runde) => {
-      const plan = KUECHEN[runde % KUECHEN.length];
-      merkeSterne(plan.id, sterne);
-    });
-  }, []);
+  /*
+   * Wer nach dem letzten Takt geht, nimmt sonst sein Ergebnis mit: Die Partie
+   * zählte für ihn als abgebrochen. Ein zweiter Tipp geht sofort.
+   */
+  const verlassen = useCallback(() => {
+    if (abgangRef.current === null && offenRef.current && netzRef.current?.meldungFehlt()) {
+      abgangRef.current = performance.now() + ABGANG_MS;
+      setGeht(true);
+      return;
+    }
+    raeumen();
+  }, [raeumen]);
+
+  const tischLaeuft = modus.art === 'tisch';
+  const schautZu = tischLaeuft && eigenerSitz < 0;
+  /** Darf sich wiederholen: Eine Berichtigung nimmt zurück, was diese Partie eingetragen hat. */
+  const beiEnde = useCallback(
+    (ergebnis: Ergebnis) => {
+      setAbschluss(ergebnis);
+      if (schautZu) return;
+      sternbuch.current ??= { vorher: {}, gesetzt: {} };
+      merkeSterne(sternbuch.current, ergebnis.sterne);
+    },
+    [schautZu],
+  );
+
+  /*
+   * Gemeldet und nachgemeldet wird auch ohne Bildtakt: Hinter dem Feierabend
+   * läuft keiner mehr, und ein verdeckter Tab bekommt keinen.
+   */
+  const feierabend = abschluss !== null;
+  useEffect(() => {
+    if (!tischLaeuft) return undefined;
+    const wecker = window.setInterval(() => {
+      const netz = netzRef.current;
+      if (netz === null || !netz.laeuft) return;
+      const stand = netz.takte();
+      const gemeldet = netz.meldeErgebnis(offenRef.current);
+      // Kam nach dem Feierabend noch eine Eingabe an, gilt das neue Ergebnis.
+      if (gemeldet && feierabend && stand !== null) beiEnde(stand);
+      const bis = abgangRef.current;
+      if (bis !== null && (!offenRef.current || !netz.meldungFehlt() || performance.now() >= bis)) raeumen();
+    }, 250);
+    return () => window.clearInterval(wecker);
+  }, [beiEnde, feierabend, raeumen, tischLaeuft]);
+
+  // Steht der Ausgang, gilt er: Ab da meldet und berichtigt sich kein Gerät mehr.
+  // Ein Ausgang ohne jede Meldung ist keiner, den hat die Uhr des Servers gesetzt.
+  const ausgang = tisch.view?.view.ausgang ?? null;
+  const gewertet = ausgang !== null && Object.keys(tisch.view?.view.meldungen ?? {}).length > 0;
+  useEffect(() => {
+    if (tischLaeuft && feierabend && gewertet && ausgang !== null) beiEnde(ausgang);
+  }, [ausgang, beiEnde, feierabend, gewertet, tischLaeuft]);
+
+  // Eine Weile nach dem Ende kennt der Server die Partie nicht mehr, und wer
+  // erst dann zurückkommt, sieht ihren Ausgang nie.
+  const tischStatus = tisch.table?.status;
+  useEffect(() => {
+    if (tischStatus === 'finished' || tischStatus === 'abandoned') netzRef.current?.beende();
+  }, [tischStatus]);
 
   useEffect(() => {
     merke(SCHLUESSEL_RUNDEN, runden);
@@ -633,6 +779,7 @@ export function BroCooked({
         abschluss={abschluss}
         nochmal={modus.art === 'lokal' ? () => starteLokal(modus.koeche) : null}
         onVerlassen={verlassen}
+        geht={geht}
       />
     );
   }
@@ -652,6 +799,21 @@ export function BroCooked({
     );
   }
 
+  // Die Plattform hat abgebrochen, bevor ein Geraet sein Ergebnis melden
+  // konnte: Ohne diesen Blick kochte hier jeder allein weiter.
+  const ende = partieEnde(tisch.view, gewertet, tisch.table);
+  if (modus.art === 'tisch' && ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        onLeave={verlassen}
+      />
+    );
+  }
+
   const lokal = modus.art === 'lokal';
   return (
     <BroCookedKueche
@@ -659,9 +821,13 @@ export function BroCooked({
       lies={lokal ? lokalLies : tischLies}
       takte={lokal ? lokalTakte : tischTakte}
       sende={lokal ? lokalSende : tischSende}
-      eigeneSitze={lokal ? lokalSitze : eigenerSitz >= 0 ? [eigenerSitz] : []}
+      eigeneSitze={lokal ? lokalSitze : tischSitze}
       eigenerSitz={lokal ? 0 : eigenerSitz}
       onEnde={beiEnde}
+      endeReif={lokal ? undefined : tischReif}
+      amTisch={!lokal}
+      vonHier={lokal ? undefined : tischVonHier}
+      geht={geht}
     />
   );
 }
@@ -784,10 +950,13 @@ export function BroCookedFeierabend({
   abschluss,
   nochmal,
   onVerlassen,
+  geht = false,
 }: {
-  abschluss: Lauf;
+  abschluss: Ergebnis;
   nochmal: (() => void) | null;
   onVerlassen: () => void;
+  /** Der Abschied wartet noch darauf, dass das Ergebnis ankommt. */
+  geht?: boolean;
 }): React.JSX.Element {
   return (
     <SpielRahmen
@@ -809,7 +978,7 @@ export function BroCookedFeierabend({
           </>
         ) : (
           <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onVerlassen}>
-            {t('brocooked.ui.zurueckInsMenue')}
+            {geht ? t('brocooked.ui.ergebnisGeht') : t('brocooked.ui.zurueckInsMenue')}
           </button>
         )
       }
@@ -910,12 +1079,17 @@ export function BroCookedGruppe({
 /** Die laufende Küche samt Ausgang. */
 export function BroCookedKueche({
   onVerlassen,
+  geht = false,
   ...kueche
-}: KuecheEigenschaften & { onVerlassen: () => void }): React.JSX.Element {
+}: KuecheEigenschaften & {
+  onVerlassen: () => void;
+  /** Der Abschied wartet noch darauf, dass das Ergebnis ankommt. */
+  geht?: boolean;
+}): React.JSX.Element {
   return (
     <div className={stil.spiel}>
       <button type="button" className={`ghost ${stil.zurueck}`} onClick={onVerlassen}>
-        {t('brocooked.ui.kuecheVerlassen')}
+        {geht ? t('brocooked.ui.ergebnisGeht') : t('brocooked.ui.kuecheVerlassen')}
       </button>
       <Kuechenbild {...kueche} />
     </div>
@@ -936,7 +1110,7 @@ function anzeigeMerkmal(l: Lauf): string {
   const tickets = k.tickets
     .map((t) => `${t.id}:${Math.round(((k.takt - t.seitTakt) / t.frist) * 20)}`)
     .join(',');
-  return `${sekunden}|${l.punkte + k.punkte}|${k.kombo}|${l.runde}|${l.pause ? 1 : 0}|${l.fertig ? 1 : 0}|${tickets}`;
+  return `${sekunden}|${gesamtPunkte(l)}|${k.kombo}|${l.runde}|${l.pause ? 1 : 0}|${l.fertig ? 1 : 0}|${tickets}`;
 }
 
 /**

@@ -27,8 +27,8 @@ export interface BroCookedAusgang {
   readonly sterne: readonly number[];
   /**
    * Die Geraete haben Verschiedenes gemeldet. Dann gilt die Mehrheit, und
-   * das Ergebnis zaehlt nicht fuer Trophaeen — ein Auseinanderlaufen ist kein
-   * Sieg, aber auch kein Verschulden der Spielenden.
+   * Punkte gibt es keine (`standings`) — ein Auseinanderlaufen ist kein
+   * Erfolg, aber auch kein Verschulden der Spielenden.
    */
   readonly strittig: boolean;
 }
@@ -147,6 +147,9 @@ function pruefeMeldung(meldung: unknown, runden: number): asserts meldung is Erg
   if (typeof m.pruef !== 'string' || m.pruef.length === 0 || m.pruef.length > 64) {
     throw new RegelverstossError('pruefUngueltig');
   }
+  if (m.stand !== undefined && (!Number.isInteger(m.stand) || (m.stand as number) < 0)) {
+    throw new RegelverstossError('meldungUngueltig');
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -176,23 +179,67 @@ export function verarbeite(
       // eigenen Hand und ein zweites Mal vom Server zurueck.
       const schonDa = partie.eingaben.some((e) => e.sitz === sitz && e.nr === aktion.eingabe.nr);
       if (schonDa) return partie;
+      // Wer gemeldet hat oder gegangen ist, kocht nicht mehr. Seine Eingaben
+      // zaehlten sonst als Lebenszeichen (`interludeKey`) und hielten den Tisch
+      // offen. Folgenlos statt Fehler: Die letzte kreuzt die eigene Meldung oft.
+      if (partie.meldungen[sitz] !== undefined || partie.ausstiege.some((a) => a.sitz === sitz)) return partie;
       return { ...partie, eingaben: [...partie.eingaben, { ...aktion.eingabe, sitz }] };
     }
     case 'ergebnis': {
       if (partie.ausgang !== null) return partie;
       pruefeMeldung(aktion.meldung, partie.runden);
-      if (partie.meldungen[sitz]) return partie;
+      // Gegangene melden nicht mehr: Auf sie wartet niemand, und ihr Geraet hat
+      // die letzten Eingaben der anderen nicht mehr gesehen.
+      if (partie.ausstiege.some((a) => a.sitz === sitz)) return partie;
+      // Eine neue Meldung ersetzt die alte, solange noch jemand fehlt: Kommt eine
+      // Eingabe nach der Meldung an, rechnet das Geraet neu und berichtigt sich.
+      // Was unterwegs liegen blieb und weniger weiss, ersetzt nichts.
+      const alte = partie.meldungen[sitz];
+      if (
+        alte !== undefined &&
+        (gleicheMeldung(alte, aktion.meldung) || standVon(partie, aktion.meldung) < standVon(partie, alte))
+      ) {
+        return partie;
+      }
       const meldungen = { ...partie.meldungen, [sitz]: aktion.meldung };
       const naechste: BroCookedPartie = { ...partie, meldungen };
-      // Haben alle menschlichen Sitze gemeldet, ist die Partie fertig — auf
-      // die Stillstandsgrenze zu warten waere eine Minute Stillstand ohne Grund.
-      const menschen = menschlicheSitze(partie);
-      const vollzaehlig = menschen.every((s) => meldungen[s] !== undefined);
-      return vollzaehlig ? schliesseAb(naechste) : naechste;
+      return schliesseAbWennVollzaehlig(naechste);
     }
     default:
       throw new RegelverstossError('aktionUnbekannt');
   }
+}
+
+function gleicheMeldung(a: ErgebnisMeldung, b: ErgebnisMeldung): boolean {
+  return (
+    a.pruef === b.pruef && a.punkte === b.punkte && a.stand === b.stand && a.sterne.join() === b.sterne.join()
+  );
+}
+
+/** Wie viel der Eingabeliste in dieser Meldung steckt; aeltere Geraete sagen es nicht. */
+function standVon(partie: BroCookedPartie, meldung: ErgebnisMeldung): number {
+  return Math.min(meldung.stand ?? Infinity, partie.eingaben.length);
+}
+
+/**
+ * Haben alle menschlichen Sitze gemeldet, die noch da sind, ist die Partie
+ * fertig — auf die Stillstandsgrenze zu warten waeren Minuten ohne Grund.
+ *
+ * Eine Meldung, der Eingaben fehlen, zaehlt dabei noch nicht: Das Geraet
+ * bekommt sie gerade und berichtigt sich gleich.
+ */
+function schliesseAbWennVollzaehlig(partie: BroCookedPartie): BroCookedPartie {
+  const vollzaehlig = menschlicheSitze(partie).every((s) => {
+    const meldung = partie.meldungen[s];
+    return meldung !== undefined && standVon(partie, meldung) === partie.eingaben.length;
+  });
+  return vollzaehlig ? schliesseAb(partie) : partie;
+}
+
+/** Haben alle gemeldet, und offen ist nur noch eine Berichtigung (`stand`)? */
+export function nurBerichtigungFehlt(partie: BroCookedPartie): boolean {
+  const sitze = menschlicheSitze(partie);
+  return partie.ausgang === null && sitze.length > 0 && sitze.every((s) => partie.meldungen[s] !== undefined);
 }
 
 function menschlicheSitze(partie: BroCookedPartie): number[] {
@@ -208,15 +255,17 @@ function menschlicheSitze(partie: BroCookedPartie): number[] {
 /**
  * Schliesst die Partie mit den vorhandenen Meldungen ab.
  *
- * Gemeinsam gekocht heisst gemeinsam gewertet: Es gibt EINE Punktzahl. Melden
- * zwei Geraete Verschiedenes, gilt die haeufigste Meldung, und der Ausgang
- * ist `strittig` — dann sind die Geraete auseinandergelaufen, und das darf
- * keine Trophaee geben. Ohne jede Meldung (alle weg, Stillstand) bleibt es
- * bei null Punkten.
+ * Gemeinsam gekocht heisst gemeinsam gewertet: Es gibt EINE Punktzahl. Es
+ * zaehlen die Meldungen, die am meisten Eingaben kennen. Melden von ihnen zwei
+ * Verschiedenes, gilt die haeufigste, und der Ausgang ist `strittig` — dann
+ * sind die Geraete auseinandergelaufen, und Punkte gibt es keine. Ohne jede
+ * Meldung (alle weg, Stillstand) bleibt es bei null Punkten.
  */
 export function schliesseAb(partie: BroCookedPartie): BroCookedPartie {
   if (partie.ausgang !== null) return partie;
-  const meldungen = Object.values(partie.meldungen);
+  const alle = Object.values(partie.meldungen);
+  const hoechster = Math.max(...alle.map((m) => standVon(partie, m)));
+  const meldungen = alle.filter((m) => standVon(partie, m) === hoechster);
   if (meldungen.length === 0) {
     return {
       ...partie,
@@ -248,14 +297,17 @@ export function schliesseAb(partie: BroCookedPartie): BroCookedPartie {
  * Geraet erkennt ihn an `abEingabe` und laesst ihn aus. Bots uebernehmen
  * einen verlassenen Sitz NICHT — mitten im Gedraenge waere ein
  * uebernommener Koch verwirrender als ein stehender.
+ *
+ * Wurde nur noch auf ihn gewartet, ist die Partie damit fertig.
  */
 export function ausstieg(partie: BroCookedPartie, sitz: number): BroCookedPartie {
+  if (partie.ausgang !== null) return partie;
   if (!Number.isInteger(sitz) || sitz < 0 || sitz >= partie.sitze) return partie;
   if (partie.ausstiege.some((a) => a.sitz === sitz)) return partie;
-  return {
+  return schliesseAbWennVollzaehlig({
     ...partie,
     ausstiege: [...partie.ausstiege, { sitz, abEingabe: partie.eingaben.length }],
-  };
+  });
 }
 
 export interface Platzierung {

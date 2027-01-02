@@ -3,8 +3,8 @@ import { MENSCHEN } from '@brauweg/schuhkarton-kern/jagd/bots/werte';
 import { wegWeiter } from '@brauweg/schuhkarton-kern/jagd/knack/echo';
 import { flaeche } from '@brauweg/schuhkarton-kern/jagd/knack/halbieren';
 import { loesung } from '@brauweg/schuhkarton-kern/jagd/knack/kippkasten';
-import { gibtNach, welleBei } from '@brauweg/schuhkarton-kern/jagd/knack/kurbeln';
 import { gruen, zeigerOrt } from '@brauweg/schuhkarton-kern/jagd/knack/schloss';
+import { kurzum, sternwinkel } from '@brauweg/schuhkarton-kern/jagd/knack/marken';
 import { besteLinie } from '@brauweg/schuhkarton-kern/jagd/knack/trennen';
 import { staubfeld } from '@brauweg/schuhkarton-kern/jagd/knack/wischen';
 import type { DrahtAufgabe, KnackArt, KnackZug, Knackaufgabe, Stelle, WippeAufgabe } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -47,7 +47,8 @@ const ZUEGE: { [A in KnackArt]: (um: number) => [KnackZug, KnackZug] } = {
   schatten: (um) => [{ spiel: 'schatten', nr: 0, ort: [100, 110], um }, { spiel: 'schatten', nr: 2, ort: [250, 120], um: um + 0.1 }],
   kaefer: (um) => [{ spiel: 'kaefer', feilt: true, um }, { spiel: 'kaefer', feilt: false, um: um + 0.1 }],
   // Einen Ruck je Tal, das zweite Mal in der nächsten Welle.
-  kurbeln: (um) => { const tal = (ab: number, nach: number): number => { for (let t = ab; ; t += 0.01) if (gibtNach(AUFGABEN.kurbeln, t) && welleBei(AUFGABEN.kurbeln, t).nr > nach) return t + 0.03; }, eins = tal(um, -1); return [{ spiel: 'kurbeln', um: eins }, { spiel: 'kurbeln', um: tal(eins, welleBei(AUFGABEN.kurbeln, eins).nr) }]; },
+  kurbeln: (um) => [{ spiel: 'kurbeln', um, stand: 0.3 }, { spiel: 'kurbeln', um: um + 0.15, stand: 0.6 }],
+  marken: (um) => { const a = AUFGABEN.marken, w = kurzum(sternwinkel(a, um)); return [{ spiel: 'marken', um, winkel: w }, { spiel: 'marken', um: um + 0.6, winkel: kurzum(w - Math.sign(a.tempo) * KNACK.marken.tempo[1] * 0.6) }]; },
   giessen: (um) => [{ spiel: 'giessen', giesst: true, um }, { spiel: 'giessen', giesst: false, um: um + 0.1 }],
   schnitt: (um) => { const [, b, c] = AUFGABEN.schnitt.linie; return [{ spiel: 'schnitt', punkte: [...b!], um }, { spiel: 'schnitt', punkte: [...c!], um: um + 0.2 }]; },
   haken: (um) => { const [[x, y]] = AUFGABEN.haken.bahn as [Stelle]; return [{ spiel: 'haken', ziel: [x + 3, y], um }, { spiel: 'haken', ziel: [x, y + 3], um: um + 0.1 }]; },
@@ -290,7 +291,7 @@ describe('Gerät und Server sind sich einig', () => {
   it.each(ARTEN.flatMap((art) => [0, 60, 150].map((ms) => [art, ms] as const)))('%s bei %i ms je Richtung: jeder Fehler auf beiden Seiten, keiner doppelt', (art, ms) => {
     let geschafft = 0, fehler = 0;
     for (const saat of [3, 11]) {
-      const e = gegenDenServer(art, ms / 1000, saat);
+      const e = gegenDenServer(art, ms / 1000, saat, art === 'kurbeln' ? 45 : undefined);
       expect(e.mehr).toEqual([]);
       expect(e.gewertet).toHaveLength(e.gezeigt.length);
       // Das Gerät zeigt ihn sofort, der Server gibt ihn einen Weg und höchstens einen Takt später.
@@ -298,8 +299,8 @@ describe('Gerät und Server sind sich einig', () => {
       geschafft += e.geschafft; fehler += e.gezeigt.length;
     }
     expect(geschafft).toBeGreaterThan(2);
-    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen, und beim Gießen lässt der Bot nichts überlaufen: Das tut unten einer, der nie loslässt.
-    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'giessen'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
+    // Beim Wischen und wo man nur einstellt, kann nichts schiefgehen, an der Kurbel quietscht es nur, und der Sternring summt, und beim Gießen lässt der Bot nichts überlaufen: Das tut unten einer, der nie loslässt.
+    if (['wischen', 'tresor', 'trennen', 'knoten', 'welle', 'schatten', 'giessen', 'kurbeln', 'marken'].includes(art)) expect(fehler).toBe(0); else expect(fehler).toBeGreaterThan(0);
   });
   it.each([0, 60, 150])('giessen bei %i ms je Richtung, ohne je loszulassen: Jedes Überlaufen zählt auf beiden Seiten einmal', (ms) => {
     const e = gegenDenServer('giessen', ms / 1000, 5, 20, (a, um) => (a.art === 'giessen' && !a.giesst ? { spiel: 'giessen', giesst: true, um } : null));

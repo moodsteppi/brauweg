@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ABLAGEN, AUSGAENGE, DINGE, GRABUNG, STARTPLAETZE, WERKZEUG_FUER, dingFlaeche, istFrei, raumBei } from '../src/jagd/arena.js';
+import { ABLAGEN, AUSGAENGE, DINGE, GRABUNG, STARTPLAETZE, WERKZEUG_FUER, WURMLOCH, dingFlaeche, istFrei, raumBei } from '../src/jagd/arena.js';
 import { knotenBei, netz } from '../src/jagd/bots/gemeinsam.js';
 import type { Runde } from '../src/jagd/runde.js';
 import type { AusgangArt, Punkt } from '../src/jagd/typen.js';
@@ -15,7 +15,7 @@ const stelle = (r: Runde, p: Punkt, wer = 0): void => { versetze(r.welt.menschen
 const abseits = (r: Runde): void => { for (const f of r.welt.menschen) versetze(f, { x: 45.5, y: 0, z: 16 }); };
 const gehen = (r: Runde): number[] => AUSGAENGE.filter((d) => r.welt.durchgaenge[d.nr]!.zustand !== 'zu').map((d) => d.nr);
 
-test('Ablagen: frei, zu Fuß erreichbar, vier in jedem Zimmer und je zwei in Garage, Bad und Wildgarten, und keine liegt vor einem Ausgang oder am Start', () => {
+test('Ablagen: frei, zu Fuß erreichbar, vier in jedem Zimmer und je zwei in Garage, Bad, Wildgarten und bei den Terrarien, und keine liegt vor einem Ausgang oder am Start', () => {
   for (const p of ABLAGEN) {
     assert.ok(istFrei(p.x, p.y, p.z, HAUS), `${p.x} ${p.z} ist belegt`);
     assert.ok(knotenBei(netz(), p, 1) >= 0, `${p.x} ${p.z} ist nicht zu erreichen`);
@@ -26,8 +26,8 @@ test('Ablagen: frei, zu Fuß erreichbar, vier in jedem Zimmer und je zwei in Gar
   }
   const je = new Map<string, number>();
   for (const p of ABLAGEN) je.set(raumBei(p.x, p.z)!, (je.get(raumBei(p.x, p.z)!) ?? 0) + 1);
-  assert.deepEqual([...je.values()], [4, 4, 4, 4, 2, 2, 2]);
-  assert.deepEqual(ABLAGEN.filter((p) => p.y > 0).map((p) => raumBei(p.x, p.z)), ['wohnzimmer', 'kueche', 'schlafzimmer', 'flur', 'garage', 'badezimmer'], 'in jedem Raum eine oben');
+  assert.deepEqual([...je.values()], [4, 4, 4, 4, 2, 2, 2, 2]);
+  assert.deepEqual(ABLAGEN.filter((p) => p.y > 0).map((p) => raumBei(p.x, p.z)), ['wohnzimmer', 'kueche', 'schlafzimmer', 'flur', 'garage', 'badezimmer', 'terrarien'], 'in jedem Raum eine oben');
 });
 
 test('jeder Ausgang, der geht, hat genau ein Werkzeug, in einem anderen Zimmer, und jede Ablage kommt vor', () => {
@@ -35,10 +35,11 @@ test('jeder Ausgang, der geht, hat genau ein Werkzeug, in einem anderen Zimmer, 
   for (let s = 1; s <= 300; s++) {
     const r = runde(2, s), { werkzeuge } = r.welt, offen = gehen(r);
     assert.deepEqual(werkzeuge.map((w) => w.art), offen.map((nr) => WERKZEUG_FUER[AUSGAENGE.find((d) => d.nr === nr)!.art as AusgangArt]));
-    assert.equal(new Set(werkzeuge.map((w) => `${w.x} ${w.z}`)).size, DURCHGANG.offenHaus + 1);
+    assert.equal(new Set(werkzeuge.map((w) => `${w.x} ${w.z}`)).size, DURCHGANG.offenHaus + 2);
     for (const [i, w] of werkzeuge.entries()) {
       const { a } = AUSGAENGE.find((d) => d.nr === offen[i])!;
       assert.notEqual(raumBei(w.x, w.z), raumBei(a.x, a.z));
+      if (w.art === 'sternring') assert.ok(Math.hypot(w.x - a.x, w.z - a.z) >= ERKUNDEN.ringWeit, 'am anderen Ende der Karte');
       assert.equal(w.farbe, r.welt.durchgaenge[offen[i]!]!.farbe, 'dieselbe Farbe wie sein Ausgang');
       assert.deepEqual([w.gesehen, w.da], [false, false]);
       benutzt.add(`${w.x} ${w.z}`);
@@ -90,8 +91,10 @@ test('kennen sie alle drei, die gehen, oder alle vier, die nicht gehen, ist der 
   for (const moeglich of [true, false]) {
     const r = runde(2, 5);
     abseits(r);
-    r.welt.durchgaenge[GRABUNG.nr]!.entdeckt = true;
-    const ab = AUSGAENGE.filter((d) => d !== GRABUNG && (r.welt.durchgaenge[d.nr]!.zustand !== 'zu') === moeglich);
+    // Ein Werkzeug in der Nähe verriete seinen Ausgang; darum geht es hier nicht.
+    r.welt.werkzeuge = [];
+    r.welt.durchgaenge[GRABUNG.nr]!.entdeckt = r.welt.durchgaenge[WURMLOCH.nr]!.entdeckt = true;
+    const ab = AUSGAENGE.filter((d) => d !== GRABUNG && d !== WURMLOCH && (r.welt.durchgaenge[d.nr]!.zustand !== 'zu') === moeglich);
     for (const [i, d] of ab.entries()) {
       assert.ok(ausgaenge(r).includes('unbekannt'), `nach ${i}`);
       r.welt.durchgaenge[d.nr]!.entdeckt = true;
@@ -128,7 +131,7 @@ test('das Alien kennt sein Haus: Es weiß, was vernagelt ist, sieht ein liegende
   const r = rundeMitAlien(2, 3), [w] = r.welt.werkzeuge, sicht = (): object[] => r.sichtFuer(0).werkzeuge;
   r.welt.werkzeuge = [w!];
   Object.assign(w!, { gesehen: true });
-  assert.deepEqual(ausgaenge(r, 0).sort(), [...Array<string>(4).fill('verriegelt'), ...Array<string>(8).fill('zu')]);
+  assert.deepEqual(ausgaenge(r, 0).sort(), [...Array<string>(5).fill('verriegelt'), ...Array<string>(9).fill('zu')]);
   Object.assign(r.welt.alien.hand, { x: w!.x, z: w!.z });
   assert.equal(sicht().length, 1);
   Object.assign(r.welt.alien.hand, { x: w!.x > 34 ? 5 : 60, z: 24 });

@@ -1,5 +1,5 @@
 /**
- * Das große Terrarium im Schlafzimmer: eine kleine Welt hinter Glas, in der man herumläuft. Hier stehen nur Maße und Flächen; wer daran etwas darf, steht in terrarium.ts, wer darin wohnt, in kreatur.ts.
+ * Das große Terrarium im Raum hinter der Küche (terrarienraum.ts): eine kleine Welt hinter Glas, in der man herumläuft. Sie steht auf einem Tisch. Hier stehen nur Maße und Flächen; wer daran etwas darf, steht in terrarium.ts, wer darin wohnt, in kreatur.ts.
  *
  *   x 4,6      6,6  8,6     10,4  12          15,6
  * z 12,2 +--------------------+----------------+
@@ -18,32 +18,35 @@
  * - Die große Klappe steht nur offen, solange die Kreatur draußen ist. Schnappt sie zu, wird niemand zerdrückt: Wer darin steht, rutscht nach der näheren Seite (kreisGegen).
  * - Durch das Glas sieht das Alien hindurch, greifen und umwerfen kann es darin niemanden, auch nicht durch die offene Klappe. In der Höhle sieht es ihn auch nicht. Hören kann es ihn überall.
  */
+import { MOMOTISCH } from './terrarienraum.js';
 import type { Flaeche, Punkt, Punkt3, Rechteck } from './typen.js';
 import { MENSCH } from './werte.js';
 
 /**
- * Alles hier und in seinen Modellen ist in seinem eigenen Maß gezeichnet (der Plan oben). So weit steht es davon im Zimmer verschoben: Zwischen dem Bett und dem Glas bleibt ein Gang, und vor keinem der drei
- * Eingänge unter das Bett ist es im Weg. Wer es umstellt, ändert nur das, und dazu, was darum herum liegt: KREATURNETZ, Tunnelloch, Krachmacher und Dinge.
+ * Alles hier und in seinen Modellen ist in seinem eigenen Maß gezeichnet (der Plan oben), sein Boden auf 0. So weit steht es davon im Haus verschoben: oben auf dem großen Tisch
+ * (MOMOTISCH), links daran vorbei geht es aus dem Spinnentunnel. Wer es umstellt, ändert nur das, und dazu, was darum herum liegt: KREATURNETZ, Krachmacher und Dinge.
  */
-export const VERSATZ = { x: 1.5, z: 0.3 } as const;
-const X = (x: number): number => Math.round((x + VERSATZ.x) * 1000) / 1000, Z = (z: number): number => Math.round((z + VERSATZ.z) * 1000) / 1000;
+export const VERSATZ = { x: 35, y: MOMOTISCH.hoehe, z: 35.3 } as const;
+const X = (x: number): number => Math.round((x + VERSATZ.x) * 1000) / 1000, Y = (y: number): number => Math.round((y + VERSATZ.y) * 1000) / 1000, Z = (z: number): number => Math.round((z + VERSATZ.z) * 1000) / 1000;
 
 const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
-/** Ein Körper zwischen zwei Höhen. */
-const block = (id: string, r: Rechteck, unten: number, oben: number, mehr: Partial<Flaeche> = {}): Flaeche => ({ id: `bio-${id}`, ...r, y: oben, dicke: oben - unten, ...mehr });
+/** Ein Körper zwischen zwei Höhen, gemessen ab dem Boden des Terrariums. */
+const block = (id: string, r: Rechteck, unten: number, oben: number, mehr: Partial<Flaeche> = {}): Flaeche => ({ id: `bio-${id}`, ...r, y: Y(oben), dicke: oben - unten, ...mehr });
 
-/** Außen gemessen. Niedriger als die Hand schwebt (HANDHOCH): Sie gleitet über den Deckel hinweg. */
+/** Außen gemessen. `hoehe` und alle Höhen darunter zählen ab seinem Boden, die Tischplatte ist `VERSATZ.y`. */
 export const GLASHAUS = { x0: X(4.6), x1: X(15.6), z0: Z(12.2), z1: Z(20.6), wand: 0.2, hoehe: 5.6 } as const;
 /** Der eigene kleine Zugang der Menschen in der Südwand, so hoch und breit wie ein Mauseloch. */
 export const SCHLUPFLOCH = { x0: X(13.2), x1: X(14.5), hoch: 1.6 } as const;
 /** Die große Klappe in der Ostwand, für die Kreatur. */
 export const KLAPPE = { z0: Z(15.4), z1: Z(17.8), hoch: 2.2 } as const;
+/** Vor der großen Klappe auf dem Tisch ist Platz für sie und für den, der aufsteigen will. */
+export const WARTEPLATZ: Punkt3 = { x: GLASHAUS.x1 + 1.5, y: VERSATZ.y, z: (KLAPPE.z0 + KLAPPE.z1) / 2 };
 /** Der Fels: innen der Schacht mit ihrem Glaskasten (nach oben offen) und davor die Höhle. `dach`: seine Oberseite. `schacht`: Bis hierher ist er oben offen. */
 export const FELS = { x0: X(4.8), x1: X(10.4), z0: Z(12.4), z1: Z(18.9), wand: 0.6, dach: 2.6, decke: 2.2, schacht: { z0: Z(13.2), z1: Z(15.9) }, mund: { x0: X(6.6), x1: X(8.6), hoch: 1.7 } } as const;
 /** Innen in der Höhle, ohne den Glaskasten. */
 export const HOEHLE = { x0: FELS.x0 + FELS.wand, x1: FELS.x1 - FELS.wand, z0: Z(15.5), z1: FELS.z1 - FELS.wand } as const;
 
-export interface Stammstufe extends Rechteck { y: number; /** So dick ist er hier; unter dem hohen Teil läuft man hindurch. */ dick: number }
+export interface Stammstufe extends Rechteck { /** Ab dem Boden des Terrariums. */ y: number; /** So dick ist er hier; unter dem hohen Teil läuft man hindurch. */ dick: number }
 /** Eine Stufe ist niedriger als MENSCH.stufe, da läuft man einfach hinauf, und so lang, dass auf jeder Stellen vom Wegenetz frei sind: Sonst kämen Bots hinauf, aber nicht mehr hinunter. */
 const STEIGT = 0.29;
 /** Der Stamm Stück für Stück, von den Wurzeln im Norden bis zum Ausguck auf dem Felsen. */
@@ -52,8 +55,8 @@ export const STAMM: readonly Stammstufe[] = [
   von(9.4, 10.4, 19, 20.4), von(8.4, 9.4, 19, 20.4), von(7.4, 8.4, 19, 20.4), von(6.4, 7.4, 19, 20.4), von(4.9, 6.4, 19, 20.4),
   von(4.9, 6.4, 17.9, 19), von(4.9, 6.4, 16.4, 17.9),
 ].map((r, i) => { const y = Math.round(STEIGT * (i + 1) * 100) / 100; return { ...r, x: X(r.x), z: Z(r.z), y, dick: i < 5 ? y : 0.6 }; });
-/** Oben am Ende: von hier schaut man in den Schacht. */
-export const AUSGUCK: Punkt3 = { x: X(5.65), y: STAMM[STAMM.length - 1]!.y, z: Z(17.15) };
+/** Oben am Ende: von hier schaut man in den Schacht. Die Höhe gilt im Haus. */
+export const AUSGUCK: Punkt3 = { x: X(5.65), y: Y(STAMM[STAMM.length - 1]!.y), z: Z(17.15) };
 /** Wasser zum Durchwaten, eine Ellipse, und der kleine Fall, der über Steine hineinläuft. */
 export const TUEMPEL = { x: X(13.85), z: Z(14.05), rx: 1.35, rz: 0.95 } as const;
 export const WASSERFALL = { x: X(14.75), z: Z(12.85), oben: 1.7 } as const;
@@ -88,7 +91,13 @@ export const klappenFlaeche = (terrarium: { offen: boolean } | undefined): reado
 
 /** Im Grundriss des Terrariums, das Glas zählt mit. */
 export const imGlashaus = ({ x, z }: Punkt): boolean => x > GLASHAUS.x0 && x < GLASHAUS.x1 && z > GLASHAUS.z0 && z < GLASHAUS.z1;
+/** Oben auf seinem Deckel, im Haus gemessen. */
+export const GLASDECKE = Y(GLASHAUS.hoehe);
+/** Wer springt, darf ein wenig tiefer sein als die Platte, aber darunter ist darunter. */
+const ueberTisch = ({ y = 0 }: { y?: number }): boolean => y > VERSATZ.y - 0.5;
 /** Steht hier jemand darin? Dann kommt keine Hand und keine Faust an ihn heran. Wer oben auf dem Deckel steht, ist draußen. */
-export const hinterGlas = (p: Punkt & { y?: number }): boolean => imGlashaus(p) && (p.y ?? 0) > -0.5 && (p.y ?? 0) < GLASHAUS.hoehe - GLASHAUS.wand;
+export const hinterGlas = (p: Punkt & { y?: number }): boolean => imGlashaus(p) && ueberTisch(p) && (p.y ?? 0) < GLASDECKE - GLASHAUS.wand;
+/** Steht hier jemand unter dem Tisch, auf dem es steht? Dort ist er nur unter einer Platte wie unter jedem anderen Tisch. */
+export const unterGlashaus = (p: Punkt & { y?: number }): boolean => imGlashaus(p) && !ueberTisch(p);
 /** In der Höhle unter dem Felsen. Dort sieht ihn das Alien nicht. */
-export const inHoehle = (p: Punkt & { y?: number }): boolean => (p.y ?? 0) > -0.5 && (p.y ?? 0) + MENSCH.hoehe < FELS.dach && p.x > HOEHLE.x0 && p.x < HOEHLE.x1 && p.z > HOEHLE.z0 && p.z < FELS.z1;
+export const inHoehle = (p: Punkt & { y?: number }): boolean => ueberTisch(p) && (p.y ?? 0) + MENSCH.hoehe < Y(FELS.dach) && p.x > HOEHLE.x0 && p.x < HOEHLE.x1 && p.z > HOEHLE.z0 && p.z < FELS.z1;

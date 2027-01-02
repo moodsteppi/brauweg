@@ -1,9 +1,11 @@
-import { Mesh } from 'three';
+import { FILTERKLAPPE } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { AUSGAENGE, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KAEFIG } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { GARAGENTIEFE, GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE, GARAGENTIEFE, GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { tiefe } from './ebene';
 import { mitFreiecke, vonObenZuSehen } from './freiblick';
@@ -108,14 +110,19 @@ describe('Verrät nichts', () => {
 describe('Die Schilder im Haus', () => {
   it('jeder Ausgang im Haus und jedes Gartentor hat seines, jedes mit eigener Nummer, und ein zweites Haus bringt keine neuen', () => {
     const h = baueHaus({ guete: 'hoch' }), zahl = SCHILDER.length;
-    // Beim Klo stehen sie hinten auf dem Spülkasten.
-    for (const { a, art } of AUSGAENGE) if (art !== 'grabung') expect(SCHILDER.filter((s) => Math.hypot(s.x - a.x, s.z - a.z) < (art === 'toilette' ? 8 : 4) && s.y > a.y).length, art).toBeGreaterThanOrEqual(2);
+    // Beim Klo stehen sie hinten auf dem Spülkasten. Das Wurmloch hat keine: Es leuchtet selbst in seiner Farbe und trägt seine Schlösser am Ring.
+    for (const { a, art } of AUSGAENGE) if (art !== 'grabung' && art !== 'wurmloch') expect(SCHILDER.filter((s) => Math.hypot(s.x - a.x, s.z - a.z) < (art === 'toilette' ? 8 : 4) && s.y > a.y - tiefe(a)).length, art).toBeGreaterThanOrEqual(2);
     for (const t of GARTENTORE) expect(SCHILDER.filter((s) => Math.abs((t.achse === 'x' ? s.x : s.z) - t.bei) < 0.2 && Math.abs((t.achse === 'x' ? s.z : s.x) - (t.von + t.bis) / 2) < 0.2)).toHaveLength(1);
     // Der Käfig in der Garage hat eines. Es wird fast zuletzt gebaut: Wäre die Liste voll, fehlte es.
     expect(SCHILDER.filter((s) => Math.hypot(s.x - KAEFIG.x, s.z - KAEFIG.z) < 2.5 && s.y > KAEFIG.hoehe - GARAGENTIEFE - 0.5)).toHaveLength(1);
+    // Die Garage wird in ihrem Plan gebaut und erst dann hingestellt: Am Abfluss hängen sie an ihrer hinteren Wand und schauen in die Garage, und im Plan bleibt keines zurück.
+    const abfluss = SCHILDER.filter((s) => s.x > GARAGE.x0 && Math.abs(s.z - GARAGE.z0) < 0.3);
+    expect(abfluss).toHaveLength(2); for (const s of abfluss) { expect(Math.cos(s.dreh)).toBeCloseTo(1); expect(s.y).toBeGreaterThan(-GARAGENTIEFE); }
+    // Dort liegt der Plan der Garage: Bliebe ein Schild stehen, wäre es hier. Die beiden am Filter hängen wirklich im Terrarienraum.
+    expect(SCHILDER.filter((s) => s.x > TERRARIENRAUM.x0 && s.x < TERRARIENRAUM.x1 && s.z > TERRARIENRAUM.z0 && s.z < TERRARIENRAUM.z1 && Math.hypot(s.x - FILTERKLAPPE.x, s.z - FILTERKLAPPE.z) > 3)).toEqual([]);
     expect(zahl).toBeLessThanOrEqual(SCHILDER_HOECHSTENS);
     // Jede Nummer kommt in den Modellen vor, und jede Ecke damit liegt an ihrem Schild.
-    const nummern = new Set<number>();
+    const nummern = new Set<number>(), v = new Vector3(); h.gruppe.updateMatrixWorld(true);
     h.gruppe.traverse((o) => {
       const halb = o instanceof Mesh ? o.geometry.getAttribute('aHalb') : undefined, ort = halb && (o as Mesh).geometry.getAttribute('position');
       if (!halb || !ort) return;
@@ -124,7 +131,8 @@ describe('Die Schilder im Haus', () => {
         if (nr === 0) continue;
         nummern.add(nr);
         const s = SCHILDER[nr - 1]!;
-        expect(Math.hypot(ort.getX(i) - s.x, ort.getY(i) - tiefe(s) - s.y - s.h / 2, ort.getZ(i) - s.z), `Schild ${nr}`).toBeLessThan(1.5);
+        v.fromBufferAttribute(ort, i).applyMatrix4(o.matrixWorld);
+        expect(Math.hypot(v.x - s.x, v.y - s.y - s.h / 2, v.z - s.z), `Schild ${nr}`).toBeLessThan(1.5);
       }
     });
     expect([...nummern].sort((a, b) => a - b)).toEqual(SCHILDER.map((_, i) => i + 1));

@@ -13,12 +13,14 @@ import { WEG } from '../werte.js';
 import { buecher } from './buecher.js';
 import { fernseher } from './fernseher.js';
 import { fliege } from './fliege.js';
+import { heizung } from './heizung.js';
 import { kabel } from './kabel.js';
 import { katze } from './katze.js';
 import { kessel } from './kessel.js';
 import { lampe } from './lampe.js';
 import { motor } from './motor.js';
 import { muell } from './muell.js';
+import { planet } from './planet.js';
 import { rohr } from './rohr.js';
 import { schalter } from './schalter.js';
 import { socken } from './socken.js';
@@ -43,7 +45,7 @@ export interface Spiel<A, Z> {
 }
 
 type AlleSpiele = { [S in SpielArt]: Spiel<Extract<Spielaufgabe, { art: S }>, Extract<SpielZug, { spiel: S }>> };
-const ALLE: AlleSpiele = { kessel, fliege, suppe, kabel, socken, rohr, muell, katze, teller, buecher, lampe, schalter, fernseher, motor, wanne, ...waffenspiele };
+const ALLE: AlleSpiele = { kessel, fliege, suppe, kabel, socken, rohr, muell, katze, teller, buecher, lampe, schalter, fernseher, motor, wanne, heizung, planet, ...waffenspiele };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const spielFuer = (art: SpielArt): Spiel<Spielaufgabe, SpielZug> => ALLE[art] as unknown as Spiel<Spielaufgabe, SpielZug>;
 

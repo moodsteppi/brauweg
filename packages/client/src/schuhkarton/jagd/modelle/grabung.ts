@@ -7,7 +7,7 @@
 import { Matrix4, type Bone } from 'three';
 
 import { GRABLOCH, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GRABSTELLE, TIEFE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
+import { GRABSTELLE, netzpunkte, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { DurchgangSicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
@@ -28,9 +28,16 @@ const STICHE = 1.7;
 
 export interface Grabstelle { stelle(d: DurchgangSicht | undefined, zeit: number): void }
 
-/** `weit`: So weit steht die Erdwand hinter dem Ende des Gangs. Sie liegt nach Osten, der Mensch kommt von Westen. */
+/** In diese Richtung läuft das letzte Stück des Gangs: Ihm steht die Erdwand quer im Weg. */
+const LETZTES = ((): { x: number; z: number } => {
+  const netz = TUNNELNETZE.find((n) => n.sackgasse)!, alle = netzpunkte(netz), ende = alle.findIndex((p) => p.x === GRABSTELLE.x && p.z === GRABSTELLE.z), [a, b] = netz.strecken.find((s) => s.includes(ende))!, von = alle[a === ende ? b : a]!;
+  const x = GRABSTELLE.x - von.x, z = GRABSTELLE.z - von.z, l = Math.hypot(x, z);
+  return { x: x / l, z: z / l };
+})();
+
+/** `weit`: So weit steht die Erdwand hinter dem Ende des Gangs. */
 export function baueGrabung(k: Bastler, fest: Bone, weit: number, schnitt: number, z: Zufall): Grabstelle {
-  const wand = lage(GRABSTELLE.x + weit - 0.05, -TIEFE, GRABSTELLE.z, -Math.PI / 2), hoch = TIEFE + schnitt, mitte = hoch * 0.52;
+  const wand = lage(GRABSTELLE.x + LETZTES.x * (weit - 0.05), -TIEFE, GRABSTELLE.z + LETZTES.z * (weit - 0.05), Math.atan2(-LETZTES.x, -LETZTES.z)), hoch = TIEFE + schnitt, mitte = hoch * 0.52;
   const [loch, licht, haufen, schaufel] = ['loch', 'licht', 'haufen', 'schaufel'].map((n) => k.gelenk(`grab-${n}`)) as [Bone, Bone, Bone, Bone];
   k.an(fest, () => {
     k.bei(wand, () => {
@@ -74,9 +81,9 @@ export function baueErdloch(k: Bastler, zu: Bone, auf: Bone, z: Zufall): void {
   k.an(zu, () => k.bei(amBoden(0, 0.02, 0), () => { k.blatt(rand(0.7, z), { farbe: '#b89a6c', muster: 'stift', linie: 0.8 }); k.zug([[-0.3, 0.1], [-0.05, -0.05], [0.1, 0.12], [0.36, -0.02]], ERDE[1], 1.6, 0.006); }));
   k.an(auf, () => {
     k.bei(amBoden(0, 0.024, 0), () => { k.blatt(rand(1.05, z), { farbe: ERDE[2], muster: 'stift', linie: 1.2 }); k.blatt(rand(0.72, z), { farbe: '#1f1613', linie: 1.4 }, [], 0.006); });
-    // Nach Westen steht gleich die Hauswand, dorthin fliegt nichts.
-    for (let i = 0; i < 13; i++) { const w = (i / 13) * 2 * Math.PI, r = 0.92 + z() * 0.14; if (Math.cos(w) * r > -0.6) klumpen(k, Math.cos(w) * r, 0.05, Math.sin(w) * r, 0.13 + z() * 0.1, i); }
-    for (let i = 0; i < 6; i++) { const w = z() * 6.28, r = 1.2 + z() * 0.5; if (Math.cos(w) * r > -0.6) k.bei(amBoden(Math.cos(w) * r, 0.03, Math.sin(w) * r, z() * 6), () => k.blatt(kreis(0.08 + z() * 0.07, 6), { farbe: ERDE[i % 3]!, linie: 0.8 } as Anstrich)); }
+    // Nach Süden steht gleich die Hauswand, dorthin fliegt nichts.
+    for (let i = 0; i < 13; i++) { const w = (i / 13) * 2 * Math.PI, r = 0.92 + z() * 0.14; if (Math.sin(w) * r < 0.6) klumpen(k, Math.cos(w) * r, 0.05, Math.sin(w) * r, 0.13 + z() * 0.1, i); }
+    for (let i = 0; i < 6; i++) { const w = z() * 6.28, r = 1.2 + z() * 0.5; if (Math.sin(w) * r < 0.6) k.bei(amBoden(Math.cos(w) * r, 0.03, Math.sin(w) * r, z() * 6), () => k.blatt(kreis(0.08 + z() * 0.07, 6), { farbe: ERDE[i % 3]!, linie: 0.8 } as Anstrich)); }
     k.bei(lage(0.2, 0, -1.2, 0.4), () => k.kugel(0.2, 7, { farbe: FARBE.blaugrau, muster: 'stift', linie: 1 }, 0.15));
   });
 }

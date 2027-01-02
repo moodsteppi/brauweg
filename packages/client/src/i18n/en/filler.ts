@@ -74,7 +74,7 @@ export default {
   'filler.hinweis.nochEineMauer': 'One more wall or a color',
   'filler.hinweis.kante': 'Tap an edge',
   'filler.hinweis.farbe': 'Pick a color',
-  'filler.hinweis.autoEnde': 'No square left to fight over – sharing out the territories',
+  'filler.hinweis.autoEnde': 'The result is settled – sharing out the territories',
   'filler.warten.bot': "Bot's turn",
   'filler.warten.mensch': 'Waiting for the other player',
   'filler.warten.vorlesen': ', please wait',
@@ -90,24 +90,33 @@ export default {
   'filler.ende.gegnerAufgegeben': 'Opponent resigned · ',
   'filler.ende.felder': '{meine} to {seine} squares',
   'filler.ende.punkte': '{meine} to {seine} points',
+  'filler.ende.zuschlagIch':
+    'With the bonus {meine} to {seine}: you got {n} extra points because your opponent started.',
+  'filler.ende.zuschlagGegner':
+    'With the bonus {meine} to {seine}: your opponent got {n} extra points because you started.',
   'filler.ende.vier': 'You {meine} · best {beste} points',
   'filler.ende.andererAufgegeben': '{name} resigned · ',
+  'filler.ende.gewinnt': '{name} wins',
+  'filler.ende.aufgegeben': '{name} resigned.',
 
   // Anleitung
   'filler.regel.titel': 'Rules',
   'filler.regel.eckfeld': 'Each player starts with one corner square.',
   'filler.regel.faerben':
-    'Taking turns, you recolor your territory in one of six colors (seven in Extreme) and take every adjacent square of that color with it.',
+    'Taking turns, you recolor your territory in one of six colors (seven in Extreme, nine with four players) and take every adjacent square of that color with it.',
   'filler.regel.gegnerfarbe': "You can't pick your opponent's color.",
-  'filler.regel.ende': 'The game ends when no square is left free.',
+  'filler.regel.ende': 
+    'The game ends as soon as the winner is certain, at the latest when no square is contested anymore. Squares only one player can still reach go to that player; contested ones count for nobody. If nobody gains a square for three rounds in a row, the game ends as well; then the score counts.',
   'filler.regel.spielarten': 'The four variants',
-  'filler.regel.klar': '<b>Normal</b> is the original: the whole board is open.',
+  'filler.regel.klar': 
+    '<b>Normal</b> is the original: the whole board is open. Starting is an advantage here, so the other player gets two extra points at the end.',
   'filler.regel.nebel':
     '<b>Fog</b> only shows you your own territory and the squares directly next to it. Everything else stays grey – for your opponent too. Where an uncovered square touches their territory, there is a white edge.',
   'filler.regel.build':
-    "<b>Build</b> is played on an open board, but gives each player ten walls. A wall stands between two squares and blocks both sides – you too. You may place one per turn and then color as usual; only coloring ends your turn. The first three turns of the game are wall-free – the lock on the button counts them down; building is allowed from the second player's second turn. And you can't wall in a square: an edge that would leave a free square unreachable for everyone can't be built on – every square stays up for grabs until the end. You can't lock in your opponent either.",
+    "<b>Build</b> is played on an open board, but gives each player six walls. A wall stands between two squares and blocks both sides – you too. You may place one per turn and then color as usual; only coloring ends your turn. The first nine turns of the game are wall-free – the lock on the button counts them down; building is allowed from the second player's fifth turn. To make up for not starting, the second player begins on a star: the square counts two points and brings a seventh wall. And you can't wall in a square: an edge that would leave a free square unreachable for everyone can't be built on – every square stays up for grabs until the end. You can't lock in your opponent either.",
   'filler.regel.extreme':
-    "<b>Extreme</b> is Build on a large board (12 × 11) with seven colors, eight star squares and twenty walls. A star is a normal square with a white star on it: whoever swallows it gets two points instead of one, plus an extra wall. You may place up to two walls in one turn – if you place two, you can't build on your next turn, only color. Here each player's first three turns are wall-free.",
+    "<b>Extreme</b> is Build on a large board (12 × 11) with seven colors, eight star squares and twenty walls. A star is a normal square with a white star on it: whoever swallows it gets two points instead of one, plus an extra wall. You may place up to two walls in one turn – if you place two, you can't build on your next turn, only color. Here each player's first three turns are wall-free. A square holds at most two walls, and the edge of the board counts as one. With two players, the second player gets two extra walls instead of the start star.",
   'filler.regel.ziel': 'Goal',
-  'filler.regel.zielText': 'Whoever holds the most squares at the end wins – in Extreme, the most points.',
+  'filler.regel.zielText': 
+    'Whoever has the most points at the end wins. Every square counts one point, a star two.',
 } satisfies Woerterbuch;

@@ -23,7 +23,7 @@ const NAH = 19;
 /** Der Wasserspiegel, und wo der Fall hineinplatscht. */
 const SPIEGEL = 0.17, FUSS_VOM_FALL: Punkt = { x: 14.55, z: 13.62 };
 /** Um diese Kante schwingt die Klappe auf, im Haus gemessen. */
-export const SCHARNIER = { x: KERN.GLASHAUS.x1 - G.wand / 2, y: KLAPPE.hoch, z: (KERN.KLAPPE.z0 + KERN.KLAPPE.z1) / 2 } as const;
+export const SCHARNIER = { x: KERN.GLASHAUS.x1 - G.wand / 2, y: KERN.VERSATZ.y + KLAPPE.hoch, z: (KERN.KLAPPE.z0 + KERN.KLAPPE.z1) / 2 } as const;
 
 const ART = { wasser: 0, fall: 1, pfuetze: 2, nebel: 3, strahl: 4, scheibe: 5, deckel: 6, klappe: 7, wurm: 8, tropfen: 9, gang: 10 } as const;
 
@@ -54,7 +54,7 @@ const VERTEX = /* glsl */ `
     vNormale = normalMatrix * n; vBlick = -ort.xyz;
     gl_Position = projectionMatrix * ort;
     if (uNah < 0.5 && (aArt >= 8.0 || aArt == 2.0 || aArt == 3.0)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  }`.replace(/\bTAKT\b/g, TROPFEN.takt.toFixed(2)).replace(/\bTRIFFT\b/g, TROPFEN.trifft.toFixed(2)).replace(/\bSX\b/g, (G.x1 - G.wand / 2).toFixed(3)).replace(/\bSY\b/g, SCHARNIER.y.toFixed(3));
+  }`.replace(/\bTAKT\b/g, TROPFEN.takt.toFixed(2)).replace(/\bTRIFFT\b/g, TROPFEN.trifft.toFixed(2)).replace(/\bSX\b/g, (G.x1 - G.wand / 2).toFixed(3)).replace(/\bSY\b/g, KLAPPE.hoch.toFixed(3));
 const FRAGMENT = /* glsl */ `
   uniform float uZeit; uniform float uNah; uniform float uFein; uniform vec4 uFuss[FUESSE];
   varying float vArt; varying vec2 vFeld; varying vec2 vMass; varying vec3 vNormale; varying vec3 vBlick; varying vec3 vWelt; varying float vHell;
@@ -226,8 +226,8 @@ export function baueBiosphaerenleben(guete: Guete): Biosphaerenleben {
   const gruppe = new Group(), fein = guete !== 'niedrig', fuss = Array.from({ length: FUESSE }, () => new Vector4(0, 0, -1, 0)), zeit = { value: 0 }, nah = { value: 1 }, klappe = { value: 0 };
   // Der Name fängt mit „terrarium“ an, damit die Szene es nicht für einen Fleck am Boden hält und als Erstes malt.
   gruppe.name = 'terrariumleben';
-  gruppe.position.set(VERSATZ.x, 0, VERSATZ.z);
-  const luft = new Mesh(luftnetz(fein), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uZeit: zeit, uKlappe: klappe, uNah: nah, uFein: { value: Number(fein) }, uFuss: { value: fuss } } }));
+  gruppe.position.set(VERSATZ.x, VERSATZ.y, VERSATZ.z);
+  const luft = new Mesh(luftnetz(fein), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uZeit: zeit, uKlappe: klappe, uNah: nah, uFein: { value: Number(fein) }, uFuss: { value: fuss } } }));
   luft.name = 'terrariumluft';
   luft.renderOrder = 1.5;
   const zahl = fein ? 38 : 14, koerper = ameisenkoerper(), schar = new InstancedBufferGeometry();
@@ -245,7 +245,7 @@ export function baueBiosphaerenleben(guete: Guete): Biosphaerenleben {
     stelle(b) {
       zeit.value = b.zeit;
       klappe.value = b.klappe;
-      nah.value = Number(Math.hypot(b.kamera.x - VERSATZ.x - (G.x0 + G.x1) / 2, b.kamera.y, b.kamera.z - VERSATZ.z - (G.z0 + G.z1) / 2) < NAH);
+      nah.value = Number(Math.hypot(b.kamera.x - VERSATZ.x - (G.x0 + G.x1) / 2, b.kamera.y - VERSATZ.y, b.kamera.z - VERSATZ.z - (G.z0 + G.z1) / 2) < NAH);
       ameisen.visible = nah.value > 0;
       for (let i = 0; i < FUESSE; i++) { const f = b.fuesse[i]; if (f) fuss[i]!.set(f.x - VERSATZ.x, f.z - VERSATZ.z, 0.25 + 0.75 * f.tempo, 0); else fuss[i]!.set(0, 0, -1, 0); }
     },

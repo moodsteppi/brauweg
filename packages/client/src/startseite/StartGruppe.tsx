@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type GruppenVorschlag, type Gruppenziel, type Me, type RaidTeamgroesse } from '../api';
-import { heimspiele } from './heimspiele';
+import { api, ApiError, gruppeApi, spielartenApi, type GruppenFreund, type GruppenSicht, type GruppenVorschlag, type Gruppenziel, type Me, type RaidTeamgroesse } from '../api';
+import { heimspiele, spielName } from './heimspiele';
 import { einzelVon, einzelKennung, einzelName, EINZELSPIELE } from '../minispiele/partykiste/einzelspiele';
 import { bekannteSpielarten, spielartName, spielartText } from '../spielarten/SpielartKarten';
 import type { GameDefaults, GameSummary, Spielart } from '../api';
@@ -16,6 +16,7 @@ import { inselVon, Sterne, useKurse } from './golfkurse';
 import { spielartBild } from '../spielarten/bilder';
 import { PokerModusWahl } from './PokerModusWahl';
 import { MauEinstellungen } from '../minispiele/maumau/Einstellungen';
+import { begrenzeStartKarten } from '../minispiele/maumau/tischgroesse';
 import { MINISPIEL_ZEICHEN } from '../minispiele/partykiste/wahl';
 import { CupStern } from '../cup/CupStern';
 import { useCupBoost } from '../cup/useCupBoost';
@@ -41,12 +42,16 @@ import './bereit.css';
 import { Kopfmeldung, Sprechblase, type MeldungsArt } from './Meldungen';
 import { BereitAbzeichen, Haken } from './BereitZeichen';
 import { VorschlagFenster, type Vorschlagsbild } from './Vorschlag';
+import { schalteRegel } from '../regelschalter';
 import { regelListe } from './regelListe';
 import { Freundescode, GruppencodeFeld } from './Codekaesten';
 import { fuehlen } from '../fuehlen';
 import { spiele as klang } from '../klang';
 import './kistenregal.css';
 import { KistenRegal, useMeldeEbene } from './KistenRegal';
+import { type Kulisse, kulissenBild, kulissenMedaillon, useForm, useKulisse, zeichen } from './kulisse';
+import './kulisse.css';
+import { Kulissenleben } from './Kulissenleben';
 import { bereiteTruhen, kistenNeu } from '../kisten/kisten';
 import { MememoryBotStaerke } from './MememoryBotStaerke';
 
@@ -349,6 +354,8 @@ export function StartGruppe({
   const [beschaeftigt, setBeschaeftigt] = useState(false);
   /** „Bereit“ ist geschickt, die Antwort steht noch aus. */
   const [bereitWartet, setBereitWartet] = useState(false);
+  /** Wofür der Server die Zusage von diesem Gerät angenommen hat (`zusageFuer`). */
+  const [angenommenFuer, setAngenommenFuer] = useState<string | null>(null);
   const wahlSchluessel = 'brauweg.heimspiel.' + me.id;
   // Je Spiel und Spielart die Regeln, wie zuletzt gespielt (regelgedaechtnis.ts).
   const [gedaechtnis, setGedaechtnis] = useState(() => liesGedaechtnis(me.id));
@@ -592,7 +599,8 @@ export function StartGruppe({
   const allein = mitglieder.length === 1;
   // In der echten Gruppe gilt der bestätigte Gruppenmodus — für alle, auch für den, der gerade die Führung übernommen hat.
   const reise = allein && ichFuehre && modus.spiel === 'golf' && modus.reise === true;
-  const eigenerEinstieg = reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena');
+  // Läuft schon eine Suche (etwa im Web begonnen), zählt deren Spiel, nicht das hier zuletzt gewählte.
+  const eigenerEinstieg = !g?.suche && (reise || allein && ichFuehre && katalog.some(m => m.spiel === modus.spiel && m.ziel && m.kategorie !== 'arena'));
   // Ein Spiel mit eigener Seite als Gruppenwahl (g.ziel) gilt für alle in der Gruppe (12.12.2026), beim Raid samt Teamgröße (20.12.2026).
   const gewuenscht = istEcht && g && g.ziel ? { spiel: g.ziel, art: g.ziel === 'raid' ? g.teamgroesse ?? (modus.spiel === 'raid' ? modus.art : undefined) : undefined } : istEcht && g && !eigenerEinstieg ? { spiel: g.arena ?? g.modus.spiel, art: g.arena ? undefined : g.modus.art ?? undefined, config: g.arena ? undefined : g.modus.config, sitze: g.arena ? undefined : g.modus.sitze, runden: g.arena ? undefined : g.modus.runden } : modus;
   // Dezember-Kalender (App): Ein Modus, dessen Türchen noch zu ist, gibt es nicht —
@@ -601,8 +609,56 @@ export function StartGruppe({
   // Führt jemand im Web und wählt Poker, ist `gewaehlt` in der App nur ein Ersatz, den niemand gewählt hat.
   // Während einer Suche gilt das für alle: Eine im Web begonnene Pokersuche läuft weiter, wenn die Führung geht
   // oder jemand allein vom Web in die App wechselt.
-  const fehltHier = ((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel);
-  const spielZeile = fehltHier ? t('sg.wahl.fehltHier') : gewaehlt.name;
+  // Ebenso der Raid in der App: Seine Seite fehlt dort im Bündel, der Server nähme die Zusage aber an.
+  const raidFehlt = inApp && g?.ziel === 'raid' && !allein && !ichFuehre;
+  // Und der Schuhkarton hinter geschlossenem Türchen: Beim Start stünde man vor „Schuhkarton gibt es hier noch nicht“.
+  const kartonWahl = g?.ziel === 'schuhkarton' && !allein && !ichFuehre;
+  const kartonFehlt = kartonWahl && !imUmfang('schuhkarton');
+  // Ob die Tür zu ist, sagt nur der letzte Abruf von /api/me, und der kann veraltet sein (App über Mitternacht offen).
+  // Die Schuhkarton-Seite fragt selbst frisch nach, darum hier auch: einmal, sobald die Tür zu scheint, und beim Tippen.
+  const kartonWahlJetzt = useRef(kartonWahl);
+  kartonWahlJetzt.current = kartonWahl;
+  const tuerAbruf = useRef<Promise<void> | null>(null);
+  const [, setTuerStand] = useState(0);
+  const [tuerTipp, setTuerTipp] = useState(false);
+  const frageTuer = (): Promise<void> =>
+    (tuerAbruf.current ??= api.me(true).then(() => {}, () => {}).then(() => {
+      tuerAbruf.current = null;
+      // Umfang und Kalender setzt api.me() außerhalb von React; neu zeichnen muss man selbst.
+      setTuerStand((n) => n + 1);
+    }));
+  useEffect(() => {
+    if (kartonFehlt) void frageTuer();
+  }, [kartonFehlt]);
+  const gesperrtHier = raidFehlt || kartonFehlt || (((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel));
+  // Die Vorgabe des Servers für neue Gruppen (siehe „Eine neue Gruppe“ unten) hat niemand gewählt: Steht Golf hier
+  // nicht im Katalog, startet die Führung ihr Ersatzspiel, und das sehen auch die anderen.
+  const serverVorgabe = !!g && !g.arena && !g.ziel && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
+  // Was sonst nicht im Katalog steht („bald“, Türchen noch zu), fehlt nur nach Stand dieses Geräts. Die Liste kann
+  // veraltet sein (App über Mitternacht offen), darum sagt man trotzdem zu, und der Server entscheidet. Bei Arenen
+  // sperrt der Client nichts; Spiele mit eigener Seite sperrt schon `gesperrtHier`.
+  const serverEntscheidet = !alterServer && !!g && !allein && !ichFuehre && !g.arena && !g.ziel && !serverVorgabe;
+  const imKatalog = katalog.some((m) => m.spiel === gewuenscht.spiel);
+  const fehltHier = gesperrtHier || (serverEntscheidet && spieleliste !== null && !imKatalog);
+  // Hat der Server die Zusage von diesem Gerät angenommen, war nur die Liste veraltet. Eine Zusage aus dem Web zählt
+  // nicht: Wer danach in die App wechselt, scheitert hier erst am Start und soll es vorher lesen.
+  const zusage = zusageFuer(g);
+  const wahl = g ? wahlVon(g) : null;
+  useEffect(() => setAngenommenFuer((alt) => (alt === zusage ? alt : null)), [wahl, zusage]);
+  const angenommen = !gesperrtHier && zusage !== null && angenommenFuer === zusage;
+  // `gewaehlt` steht nur für ein Spiel, das hier nicht im Katalog ist: Name, Bild und Look kommen dann nicht von ihm.
+  // Das gilt auch, wo man ohne Hinweis zusagt (Arena, Liste noch nicht da), und für jede laufende Suche.
+  const ersatz = fehltHier || (!imKatalog && !!g && (!!g.suche || (!allein && !ichFuehre && !alterServer && !serverVorgabe)));
+  const wahlName = ersatz ? spielName(g?.suche?.gameId ?? gewuenscht.spiel) ?? t('sg.wahl.ohneName') : gewaehlt.name;
+  const spielZeile = gesperrtHier || (fehltHier && !angenommen && !g?.suche) ? t('sg.wahl.fehltHier') : wahlName;
+  // Kistenregal (Robin, 07.12.2026 abgenommen): nur mit Umfang `kisten`, und
+  // `?kisten=alt` zeigt die Startseite von vorher (siehe kisten/kisten.ts).
+  const regalAn = kistenNeu();
+  // Die Startseite im Look des gewählten Spiels (kulisse.ts). Ohne Regal fehlt die Bühne dafür, und ein
+  // Ersatzspiel, das niemand gewählt hat, bestimmt auch keinen Look.
+  const regalbuehne = useRef<HTMLDivElement>(null);
+  const form = useForm(regalbuehne, regalAn);
+  const kulisse = useKulisse(ersatz ? '' : gewaehlt.spiel, form, eigene);
   const sichtModusRoh = gewaehlt.spiel === gewuenscht.spiel ? gewuenscht : {spiel: gewaehlt.spiel, art: gewaehlt.arten?.[0]?.id};
   // Raid ohne gültige Teamgröße heißt Squad, nicht die erste Art (Solo).
   const sichtModus = sichtModusRoh.spiel === 'raid' ? { ...sichtModusRoh, art: raidTeam(sichtModusRoh.art) } : sichtModusRoh;
@@ -633,7 +689,6 @@ export function StartGruppe({
    */
   const uebertragenFuer = useRef<string | null>(null);
   const gruppenId = g?.id ?? null;
-  const serverVorgabe = !!g && !g.arena && !g.ziel && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
   useEffect(() => {
     if (!istEcht || !gruppenId || !ichFuehre || !serverVorgabe || uebertragenFuer.current === gruppenId) return;
     uebertragenFuer.current = gruppenId;
@@ -644,10 +699,10 @@ export function StartGruppe({
     const fuellen = auffuellenWahl ?? undefined;
     const senden = ziel ? gruppeApi.ziel(ziel, false, zielTeam(ziel, modus.art)) : option.kategorie === 'arena'
       ? gruppeApi.arena(modus.spiel, fuellen === 'keine' || fuellen === undefined ? 'bots' : fuellen)
-      : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
+      : gruppeApi.modus(modus.spiel, modus.art ?? null, begrenzeStartKarten(modus.spiel, modus.config, fuellen ?? 'online', mitglieder.length, modus.sitze), fuellen, modus.sitze, modus.runden);
     senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
   }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
-  const kapazitaet = fehltHier ? GRUPPE_MAX : Math.min(GRUPPE_MAX, gewaehlt.max);
+  const kapazitaet = ersatz ? (g?.arena ? 4 : GRUPPE_MAX) : Math.min(GRUPPE_MAX, gewaehlt.max);
   /*
    * Spiel mit eigener Seite für die Gruppe (Göttingen Raid 12.12.2026, Schuhkarton
    * 26.12.2026): Startet, wer führt, kommt mit der Sicht ein neuer `ausflug` — jedes
@@ -718,6 +773,8 @@ export function StartGruppe({
       if (gewaehlt.kategorie === 'arena' && g?.arena !== spiel) await gruppeApi.arena(spiel, auffuellen === 'keine' ? 'bots' : auffuellen);
       const sitze = sichtModus.spiel === spiel ? sichtModus.sitze : undefined;
       const runden = sichtModus.spiel === spiel ? sichtModus.runden : undefined;
+      // Seit der Wahl kann die Gruppe gewachsen oder das Auffüllen gewechselt sein („Sofort mit Bots“).
+      config = begrenzeStartKarten(spiel, config, auffuellen, mitglieder.length, sitze);
       const sicht = await gruppeApi.start(gewaehlt.kategorie === 'arena' ? undefined : spiel, art, config, auffuellen, countdown, sitze, runden);
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
       else echt.neu();
@@ -757,12 +814,13 @@ export function StartGruppe({
         const wahl: StartWahl = gemerkt && gemerkt.art === art?.id ? gemerkt : { spiel, art: art?.id };
         try { localStorage.setItem(wahlSchluessel, JSON.stringify(wahl)); } catch { /* Sitzung bleibt spielbar. */ }
         setModus(wahl);
+        const config = begrenzeStartKarten(spiel, wahl.config ?? art?.config, auffuellen, mitglieder.length, wahl.sitze);
         if (vorschlagen) {
-          uebernimm(await gruppeApi.vorschlag({ spiel, art: art?.id ?? null, config: wahl.config ?? art?.config, auffuellen, sitze: wahl.sitze, runden: wahl.runden }));
+          uebernimm(await gruppeApi.vorschlag({ spiel, art: art?.id ?? null, config, auffuellen, sitze: wahl.sitze, runden: wahl.runden }));
           melde(t('sg.meldung.vorgeschlagen'));
           return;
         }
-        const sicht = await gruppeApi.start(spiel, art?.id ?? null, wahl.config ?? art?.config, auffuellen, true, wahl.sitze, wahl.runden);
+        const sicht = await gruppeApi.start(spiel, art?.id ?? null, config, auffuellen, true, wahl.sitze, wahl.runden);
         if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
         else echt.neu();
         if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
@@ -836,13 +894,20 @@ export function StartGruppe({
       return;
     }
     setBereitWartet(true);
+    // Schon beim Abschicken: Geht nur die Antwort verloren, zeigt die nächste Abfrage die Zusage trotzdem als unsere.
+    if (an) setAngenommenFuer(wahl);
     void gruppeApi
       .bereit(an)
-      .then(uebernimm)
+      .then((stand) => {
+        setAngenommenFuer(an ? zusageFuer(stand) : null);
+        uebernimm(stand);
+      })
       .catch((e) => {
+        if (an && e instanceof ApiError) setAngenommenFuer(null);
         // Ging nur die Antwort verloren, hat die Abfrage den neuen Stand vielleicht schon gebracht. „Bitte versuch es
         // noch einmal“ wäre dann falsch: Der nächste Tipp nähme die Zusage wieder zurück.
-        if (e instanceof ApiError || bereitJetzt.current !== an) melde(fehlerText(e, t('sg.meldung.verbindung')));
+        if (an && serverEntscheidet && e instanceof ApiError && e.messageKey === 'error.gameNotPlayable') melde(t('sg.meldung.fehltHier'));
+        else if (e instanceof ApiError || bereitJetzt.current !== an) melde(fehlerText(e, t('sg.meldung.verbindung')));
         echt.neu();
       })
       .finally(() => setBereitWartet(false));
@@ -851,10 +916,20 @@ export function StartGruppe({
   const spielen = (): void => {
     // Ab zwei Leuten ist der große Knopf für alle „Bereit?“; wer schon zugesagt hat, nimmt zurück.
     if (!allein && (ichBereit || !ichFuehre)) {
+      if (kartonFehlt && !ichBereit) {
+        if (tuerTipp) return;
+        setTuerTipp(true);
+        // Nicht von selbst zusagen: `bereit` nennt kein Spiel, und die Führung kann inzwischen etwas anderes gewählt haben.
+        void frageTuer().then(() => {
+          setTuerTipp(false);
+          if (kartonWahlJetzt.current && !imUmfang('schuhkarton')) melde(t('sg.meldung.fehltHier'), undefined, { dauer: 6000 });
+        });
+        return;
+      }
       // Für ein Spiel, das es hier nicht gibt, sagt niemand zu: Der Start setzte einen an einen Tisch, den man nicht sieht.
       // Zurücknehmen geht, hilft am alten Server aber nicht: Der startet auch ohne Zusagen. Darum steht der Ausweg immer da.
-      if (fehltHier) melde(t('sg.meldung.fehltHier'));
-      if (ichBereit || !fehltHier) setzeBereit(!ichBereit);
+      if (gesperrtHier) melde(t(raidFehlt ? 'sg.meldung.raidFehltGruppe' : 'sg.meldung.fehltHier'), undefined, { dauer: 6000 });
+      if (ichBereit || !gesperrtHier) setzeBereit(!ichBereit);
       return;
     }
     if (passt.art === 'zuviel') {
@@ -981,7 +1056,11 @@ export function StartGruppe({
     wahlVorher.current = gruppenWahl;
     if (!vorher || !gruppenWahl || ichFuehre) return;
     const [gruppeVorher] = vorher.split(' ');
-    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(fehltHier ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: gewaehlt.name }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    if (gruppeVorher !== g?.id || vorher === gruppenWahl) return;
+    const sage = (fehlt: boolean): void => melde(fehlt ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: wahlName }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    // Dass die Tür zu ist, kann veraltet sein: erst die Antwort abwarten, sonst widerspräche die Blase gleich dem Knopf.
+    if (kartonFehlt) void frageTuer().then(() => { if (kartonWahlJetzt.current) sage(!imUmfang('schuhkarton')); });
+    else sage(fehltHier);
   }, [gruppenWahl]);
   useEffect(() => {
     if (g?.vorschlagAbgelehnt) melde(t('sg.blase.abgelehnt'), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
@@ -1155,12 +1234,9 @@ export function StartGruppe({
     void starteGruppe(g.arena ?? g.modus.spiel, g.arena ? null : g.modus.art, 'bots', false);
   };
 
-  // Kistenregal (Robin, 07.12.2026 abgenommen): nur mit Umfang `kisten`, und
-  // `?kisten=alt` zeigt die Startseite von vorher (siehe kisten/kisten.ts).
-  const regalAn = kistenNeu();
   const vorschlagsbild = (spiel: string): Vorschlagsbild => {
     const eintrag = katalog.find((k) => k.spiel === spiel);
-    return { name: eintrag?.name ?? spiel, bild: eintrag?.bild ?? modusBild(spiel) };
+    return { name: eintrag?.name ?? spielName(spiel) ?? t('sg.wahl.ohneName'), bild: eintrag?.bild ?? modusBild(spiel) };
   };
   const offenerVorschlag = mitglieder.find((m) => m.id === vorschlagVon && m.vorschlag);
   // Alles, was sich hier über die Startseite legt. Ein neues Fenster gehört mit hinein, sonst springt
@@ -1184,6 +1260,7 @@ export function StartGruppe({
       onPlus={() => sekunden == null && setBlatt('einladen')}
       onIch={() => setBlatt('emote')}
       podest={regalAn}
+      kulisse={kulisse}
       countdown={!allein && laeuftCountdown && alleBereit}
       spielbild={vorschlagsbild}
       meldung={blase}
@@ -1194,7 +1271,7 @@ export function StartGruppe({
   const ueberall = meldungen.some((m) => m.ueberall);
   const meldungenDarueber = !!blatt || (ueberall && (weggeschoben || verdeckt || ebeneOffen));
   return (
-    <div className="sg" data-startseite="neu" data-regal={regalAn || undefined}>
+    <div className="sg" data-startseite="neu" data-regal={regalAn || undefined} data-kulisse={kulisse ?? undefined} data-form={(kulisse && form) || undefined}>
       <div className="sg-oben">
         {/* Aufgaben und Belohnungen öffnen dasselbe Blatt (Tom, 30.11.2026: „ist das
             Gleiche") — darum EIN Knopf mit beiden Zahlen. Liegt nur eine Truhe bereit,
@@ -1206,14 +1283,14 @@ export function StartGruppe({
           onClick={aufgaben === 0 && truhen > 0 ? onBelohnungen : onHeute}
           aria-label={aufgaben + truhen > 0 ? tf('sg.aufgaben.ariaBereit', { n: aufgaben + truhen }) : t('sg.aufgaben.aria')}
         >
-          <img src="/hub/icon-aufgaben.webp" alt="" />
+          <img src={zeichen(kulisse, 'aufgaben', '/hub/icon-aufgaben.webp')} alt="" />
           <span>{t('sg.aufgaben')}</span>
           {aufgaben + truhen > 0 && <b className="sg-zahl">{aufgaben + truhen}</b>}
         </button>
         {kalender && <KalenderKnopf sicht={kalender} onOeffne={() => setKalenderOffen(true)} />}
         <span className="sg-luft" />
         <button type="button" className="sg-rund" onClick={() => setBlatt('freunde')} aria-label={t('sg.freunde')}>
-          <img src="/hub/icon-freunde.webp" alt="" />
+          <img src={zeichen(kulisse, 'freunde', '/hub/icon-freunde.webp')} alt="" />
           {freundeListe.some((f) => f.status !== 'offline') && <b className="sg-online">{freundeListe.filter((f) => f.status !== 'offline').length}</b>}
         </button>
         {!ohneBeispiele && (
@@ -1248,7 +1325,10 @@ export function StartGruppe({
           zwei Kästen lägen bei jeder Bildschirmbreite anders übereinander, und
           die Kisten schwebten neben dem Brett statt darauf zu stehen. */}
       {regalAn ? (
-        <div className="sg-regalbuehne" data-saison={aktuelleSaison() ?? undefined}>
+        <div ref={regalbuehne} className="sg-regalbuehne" data-saison={(!kulisse && aktuelleSaison()) || undefined}>
+          {/* Die Welt des gewählten Spiels (kulisse.ts). Ein eigenes Element statt `::before`: Es reicht hinter Spielen bis an die Reiter. */}
+          {kulisse && <div key={kulisse} className="sg-kulisse" aria-hidden="true" style={{ backgroundImage: `url(${kulissenBild(kulisse, form ?? 'hoch')})` }} />}
+          {kulisse && <Kulissenleben key={`${kulisse}-leben`} kulisse={kulisse} />}
           {buehne}
           <KistenRegal gems={me.gems} onGuthaben={() => onGuthaben?.()} onEbene={setKisteOffen} />
         </div>
@@ -1273,7 +1353,7 @@ export function StartGruppe({
           daneben ein kleiner Holzknopf zum Wechseln. Kein eigener Kasten mit Doppelrahmen mehr. */}
       <div className="sg-unten">
         <div className="sg-knoepfe">
-          {cupBoost > 1 && !fehltHier && (
+          {cupBoost > 1 && !ersatz && (
             <p className="sg-cupboost">
               {t('cup.lobby.boost')} <CupStern faktor={cupBoost} />
             </p>
@@ -1288,30 +1368,30 @@ export function StartGruppe({
             disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || sekunden === 0 || nurZusehen)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!allein && ichBereit && !sucht && sekunden == null) || undefined}
-            data-wartet={bereitWartet || undefined}
-            aria-disabled={bereitWartet || undefined}
+            data-wartet={bereitWartet || (tuerTipp && kartonFehlt && !ichBereit) || undefined}
+            aria-disabled={bereitWartet || (tuerTipp && kartonFehlt && !ichBereit) || undefined}
             aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: spielZeile })}
           >
             <span className="sg-medaillon" aria-hidden="true">
-              <i style={fehltHier ? undefined : { backgroundImage: `url(${gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
-              <img src="/start/gruppe/ring.webp" alt="" />
+              <i style={ersatz ? undefined : { backgroundImage: `url(${kulissenMedaillon(kulisse, sichtModus.art) ?? gewaehlt.bild ?? modusBild(gewaehlt.spiel)})` }} />
+              <img src={zeichen(kulisse, 'ring', '/start/gruppe/ring.webp')} alt="" />
             </span>
             {sucht ? (
               <span className="sg-spielen-text">
                 <strong>
                   {t('sg.suche.wort')} <span className="sg-suchuhr" role="timer">{uhrzeit(suchDauer)}</span>
                 </strong>
-                <small>{fehltHier ? spielZeile : tf('sg.suche.schaetzung', { spiel: spielZeile })}</small>
+                <small>{gesperrtHier ? spielZeile : tf('sg.suche.schaetzung', { spiel: spielZeile })}</small>
                 {ichFuehre && <em>{t('sg.suche.tippen')}</em>}
               </span>
             ) : (
             <span className="sg-spielen-text">
               <strong aria-live="polite">{sekunden != null ? (sekunden || t('sg.countdown.los')) : allein ? t('sg.spielen') : ichBereit ? <>{t('sg.bereit')}<Haken kennung="knopf" /></> : t('sg.bereit.frage')}</strong>
               <small>
-                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : spielZeile) : !allein && ichBereit && !fehltHier ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : spielZeile}
+                {sekunden != null ? (sekunden > 0 && !nurZusehen ? t('sg.suche.tippen') : spielZeile) : !allein && ichBereit && (!fehltHier || angenommen) ? (wartetAuf ? tf('sg.bereit.zuruecknehmenWarte', { name: wartetAuf }) : t('sg.bereit.zuruecknehmen')) : ichFuehre ? (reise ? tf('sg.golfReise.kurs', { kurs: spielartName('golf', sichtModus.art ?? 'burghof') }) : modusZeile(gewaehlt, istFillerVier(sichtModus) ? FILLER_VIER.knopf : einzigeArt ? undefined : sichtModus.art, !gewaehlt.ziel && mitglieder.length < kapazitaet || gewaehlt.kategorie === 'arena' ? auffuellen : null)) : spielZeile}
               </small>
               {/* „N Bots füllen auf“ steht nicht mehr da (Robin, 06.12.2026): Die erste Zeile sagt schon „mit Bots“. */}
-              {sekunden == null && !fehltHier && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
+              {sekunden == null && !ersatz && (passt.art === 'zuviel' || (passt.art === 'bots' && auffuellen === 'online')) && <em data-art={passt.art}>{passt.art === 'bots' ? t('sg.mitspielersuche') : passt.text}</em>}
             </span>
             )}
           </button>
@@ -1637,6 +1717,7 @@ function Buehne({
   onPlus,
   onIch,
   podest = false,
+  kulisse = null,
   countdown = false,
   meldung,
   spielbild,
@@ -1660,6 +1741,8 @@ function Buehne({
   onIch: () => void;
   /** Über dem Kistenregal: Plätze auf dem gemalten Podest (`podestPlaetze`). */
   podest?: boolean;
+  /** Die Welt des gewählten Spiels; ohne sie Taverne und Jahreszeit. */
+  kulisse?: Kulisse | null;
 }): React.JSX.Element {
   const allein = gruppe.length === 1;
   const [ref, h, w] = useMasse<HTMLElement>();
@@ -1692,6 +1775,7 @@ function Buehne({
   const belegung = reihenfolge.map((m, i) => ({ m, p: plaetze[i]! }));
   const sortiert = [...belegung].sort((a, b) => Number(b.p.hinten) - Number(a.p.hinten));
   const px = (anteil: number): string => `${Math.round(anteil * h)}px`;
+  const plusBild = zeichen(kulisse, 'plus', '/start/gruppe/plus.webp');
   // Wo eine Sprechblase aufsetzt: Das Figurenblatt ist oben gut ein Fünftel leer, der Kopf beginnt erst darunter.
   const kopfOben = (p: { fuss: number; hoehe: number }): string => `max(110px, calc(${p.fuss * 100}% - ${px(p.hoehe * 0.8)}))`;
   /*
@@ -1733,12 +1817,12 @@ function Buehne({
   };
 
   return (
-    <section ref={ref} className="sg-buehne" data-allebereit={countdown || undefined} data-saison={aktuelleSaison() ?? undefined} aria-label={tf('sg.gruppe.standAria', { n: gruppe.length, max: kapazitaet })}>
+    <section ref={ref} className="sg-buehne" data-allebereit={countdown || undefined} data-saison={(!kulisse && aktuelleSaison()) || undefined} aria-label={tf('sg.gruppe.standAria', { n: gruppe.length, max: kapazitaet })}>
       {suchBalken ?? (!allein && <div className="sg-buehne-schild">{gruppe.length > kapazitaet ? tf('sg.gruppe.spielWechseln', { n: gruppe.length }) : tf('sg.gruppe.stand', { n: gruppe.length, max: kapazitaet })}</div>)}
       {allein && (
         <>
           {plusAllein.map((p) => (
-            <PlusPlatz key={p.x} x={p.x} fuss={p.fuss} hoehe={px(p.hoehe)} onClick={onPlus} />
+            <PlusPlatz key={p.x} x={p.x} fuss={p.fuss} hoehe={px(p.hoehe)} bild={plusBild} onClick={onPlus} />
           ))}
         </>
       )}
@@ -1759,7 +1843,7 @@ function Buehne({
           onClick={m.ich ? onIch : undefined}
           aria-label={m.ich ? t('sg.figur.ich') : m.name}
         >
-          <LobbyFigur figur={m.figur} teile={m.teile} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} onFertig={() => onFertig(m.id)} />
+          <LobbyFigur figur={m.figur} teile={m.teile} emote={emotes[m.id] ?? 'stand'} hoehe={px(p.hoehe)} kulisse={kulisse} onFertig={() => onFertig(m.id)} />
           {!allein && <BereitAbzeichen bereit={m.bereit} kennung={m.id} text={`${m.name}: ${m.bereit ? t('sg.figur.bereit') : t('sg.figur.nichtBereit')}`} />}
           <span className="sg-name" data-ich={m.ich || undefined}>
             {m.id === fuehrt && <img className="sg-krone" src="/hub/krone.png" alt={t('sg.figur.fuehrt')} />}
@@ -1785,13 +1869,13 @@ function Buehne({
       <div aria-live="polite">{sprech()}</div>
       {countdown && <div className="sg-allebereit" role="status">{t('sg.gruppe.alleBereitRuf')}</div>}
       {zeigePlus && plaetze[gruppe.length] && (
-        <PlusPlatz x={plaetze[gruppe.length]!.x} fuss={plaetze[gruppe.length]!.fuss} hoehe={px(plaetze[gruppe.length]!.hoehe)} onClick={onPlus} />
+        <PlusPlatz x={plaetze[gruppe.length]!.x} fuss={plaetze[gruppe.length]!.fuss} hoehe={px(plaetze[gruppe.length]!.hoehe)} bild={plusBild} onClick={onPlus} />
       )}
     </section>
   );
 }
 
-function PlusPlatz({ x, fuss, hoehe, onClick }: { x: number; fuss: number; hoehe: string; onClick: () => void }): React.JSX.Element {
+function PlusPlatz({ x, fuss, hoehe, bild, onClick }: { x: number; fuss: number; hoehe: string; bild: string; onClick: () => void }): React.JSX.Element {
   return (
     <button
       type="button"
@@ -1805,7 +1889,7 @@ function PlusPlatz({ x, fuss, hoehe, onClick }: { x: number; fuss: number; hoehe
       aria-label={t('sg.figur.plus')}
     >
       {/* Nur das gemalte Plus und ein kleines Schild — Robin: ein Rahmen drumherum zieht den Blick vom eigenen Pinguin weg. */}
-      <img className="sg-plus-bild" src="/start/gruppe/plus.webp" alt="" />
+      <img className="sg-plus-bild" src={bild} alt="" />
       <span className="sg-name">{t('sg.einladen')}</span>
     </button>
   );
@@ -1869,6 +1953,9 @@ const KATEGORIEN = [
   { id: 'denken' },
 ] as const;
 
+/** Steht unter „Alle“ ganz oben im Abschnitt „Neu“ statt in der Liste (Niklas, 31.12.2026). */
+const NEUES_SPIEL = 'schuhkarton';
+
 function Spieloptionen({ name, onZu, children }: { name: string; onZu: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -1923,6 +2010,8 @@ export function ModusBlatt({
   // Mit Kalender (App) nur, was hinter offenen Türchen steht — der Rest ist Überraschung.
   const [suche,setSuche] = useState('');
   const liste = katalog.filter(m => (kat === 'alle' || m.kategorie === kat) && m.name.toLowerCase().includes(suche.trim().toLowerCase()));
+  // Beim Suchen und in einer Kategorie zählt die Liste selbst, dort steht es an seinem Platz.
+  const neu = kat === 'alle' && !suche.trim() ? liste.filter(m => m.spiel === NEUES_SPIEL) : [];
   const kategorien = KATEGORIEN.filter(k => k.id === 'alle' || katalog.some(m => m.kategorie === k.id));
   const kandidat = katalog.find(m => m.spiel === wahl.spiel);
   const [details, setDetails] = useState<{ spiel: string; arten: readonly Spielart[]; vorgabe?: Record<string, unknown>; standard?: GameDefaults } | null>(null);
@@ -2026,6 +2115,25 @@ export function ModusBlatt({
   const mitRegeln = !istRaid && ((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory'));
   const mitFuellen = !istRaid && freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena');
   const raidArt = raidTeam(wahl.art);
+  const kachel = (m: Modus): React.JSX.Element => {
+    const p = passtZu(m, gruppe);
+    const an = wahl.spiel === m.spiel;
+    return (
+      <div key={m.spiel} className="sg-modus-zelle" data-an={an || undefined}>
+        <button
+          type="button"
+          className="sg-modus-kachel"
+          data-passt={p.art}
+          onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
+        >
+          <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
+          <strong data-langer-name={hatLangesWort(m.name) || undefined}>{m.name}</strong>
+          {/* Ohne „N Bots füllen auf“ (Robin, 06.12.2026: kann weg) — aufgefüllt wird ohnehin, wie unten eingestellt. */}
+          {p.art !== 'bots' && <em data-art={p.art}>{p.text}</em>}
+        </button>
+      </div>
+    );
+  };
   // Tutorial nur, wo es einen Lernpfad gibt (lernen/spiele.ts) — sonst fehlt der Knopf.
   const lernSpiel = gewaehlt && hatLernpfad(gewaehlt.spiel) ? gewaehlt.spiel : undefined;
   return (
@@ -2091,7 +2199,7 @@ export function ModusBlatt({
               /* Die blosse Modulvorgabe geht nicht mit — sonst friert sie beim
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
-              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
+              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : begrenzeStartKarten(wahl.spiel, config, fuellenWirksam, gruppe, wahl.sitze),reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
               // Allein-Spiele (Browort …) kann man keiner Gruppe vorschlagen.
               disabled={!gewaehlt || (vorschlagen && !!gewaehlt.ziel && !gruppenziel(gewaehlt.spiel) && gewaehlt.kategorie !== 'arena') || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(fillerVier ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, gruppe).art === 'zuviel'}
             >
@@ -2198,9 +2306,8 @@ export function ModusBlatt({
             <MauEinstellungen
               config={config}
               gruppe={gruppe}
-              // Ohne Wahl nimmt der Server die Suchgröße vier (game-maumau, `suchSitze`).
-              sitze={wahl.sitze ?? Math.min(5, Math.max(4, gruppe))}
-              mitBots={fuellenWirksam === 'bots'}
+              sitze={wahl.sitze}
+              auffuellen={fuellenWirksam}
               onConfig={(neu) => setWahl({ ...wahl, art, eigeneRegeln: true, config: neu })}
               onSitze={(sitze) => setWahl({ ...wahl, art, sitze })}
             />
@@ -2208,7 +2315,7 @@ export function ModusBlatt({
           {config && !gewaehlt.ziel && regeln.length > 0 && (
             <Abschnitt zeichen="📜" titel={t('sg.regeln.hausregeln')} rechts={tf('sg.regeln.hausregelnAn', { an: regeln.filter(r => r.an).length, alle: regeln.length })}>
               <Regelkacheln regeln={regeln} onUmschalten={(key, an) => setWahl({...wahl, art, eigeneRegeln: true,
-                config: key === 'scharf' ? {...config, deck: an ? 'without9' : 'with9'} : {...config, [key]: an}})}/>
+                config: key === 'scharf' ? {...config, deck: an ? 'without9' : 'with9'} : schalteRegel(config, key, an)})}/>
             </Abschnitt>
           )}
       </Spieloptionen>}
@@ -2229,26 +2336,16 @@ export function ModusBlatt({
           </button>
         </div>
       )}
+      {neu.length > 0 && (
+        <section className="sg-neu" aria-label={t('spielwahl.neu')}>
+          <h3 className="sg-listen-titel">{t('spielwahl.neu')}</h3>
+          <div className="sg-modi">{neu.map(kachel)}</div>
+        </section>
+      )}
+      {/* Ohne diese Zeile sähe die Liste darunter aus, als wäre sie auch neu. */}
+      {neu.length > 0 && <h3 className="sg-listen-titel">{t('sg.wahl.alleSpiele')}</h3>}
       <div className="sg-modi" hidden={liste.length === 0}>
-        {liste.map((m) => {
-          const p = passtZu(m, gruppe);
-          const an = wahl.spiel === m.spiel;
-          return (
-            <div key={m.spiel} className="sg-modus-zelle" data-an={an || undefined}>
-              <button
-                type="button"
-                className="sg-modus-kachel"
-                data-passt={p.art}
-                onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
-              >
-                <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
-                <strong data-langer-name={hatLangesWort(m.name) || undefined}>{m.name}</strong>
-                {/* Ohne „N Bots füllen auf“ (Robin, 06.12.2026: kann weg) — aufgefüllt wird ohnehin, wie unten eingestellt. */}
-                {p.art !== 'bots' && <em data-art={p.art}>{p.text}</em>}
-              </button>
-            </div>
-          );
-        })}
+        {liste.filter(m => !neu.includes(m)).map(kachel)}
       </div>
     </Unterblatt>
   );
@@ -2337,6 +2434,11 @@ function FreundZeile({
     </div>
   );
 }
+
+const wahlVon = (g: GruppenSicht): string => `${g.id} ${g.ziel ?? g.arena ?? g.modus.spiel}`;
+/** Gruppe und Spiel, für die man in dieser Sicht zugesagt hat; sonst null. */
+const zusageFuer = (g: GruppenSicht | null | undefined): string | null =>
+  g?.mitglieder.find((m) => m.id === g.ich)?.bereit ? wahlVon(g) : null;
 
 /** Nur der Raid kennt Teams. */
 const zielTeam = (ziel: Gruppenziel, art: string | undefined): RaidTeamgroesse | undefined => (ziel === 'raid' ? raidTeam(art) : undefined);

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { amHohenVorbei, DINGE, DURCHGAENGE, festmacher, GRUND, HANDSPERREN, LEITER, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { einstiegRichtung } from '@brauweg/schuhkarton-kern/jagd/einstieg';
 import { EIMER, EIMERBRETT, EIMERROHR } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { DECKENRING, FLUGZEUGPLATZ, STEIGROHR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { vorlauf } from '@brauweg/schuhkarton-kern/jagd/handlauf';
@@ -107,6 +108,16 @@ const flucht = (t: number): Partial<Eingabe> => {
   return { x: Math.sin(w), z: Math.cos(w), springen: t % 1.3 < 0.12 };
 };
 
+/** Läuft in diesen Durchgang hinein und lässt los, sobald er unterwegs ist: Drücken muss man dort nichts. */
+function hinein(nr: number): Fahrt['eingabe'] {
+  let zuletzt = -1, drin = false;
+  return (t, ort, figur) => {
+    if (t < zuletzt) drin = false;
+    zuletzt = t; drin ||= t > 0.2 && !!figur?.gang;
+    return t < 0.6 || drin ? {} : einstiegRichtung(ort, nr)!;
+  };
+}
+
 describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   it('läuft und springt am Boden', () => {
     const f = pruefe('Boden', { start: { x: 22, y: 0, z: 13 }, sekunden: 20, eingabe: flucht });
@@ -125,7 +136,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   // Durch alle Löcher im Boden geht es gleich tief hinunter: Eines steht für alle.
   it.each(DURCHGAENGE.filter((d, i, alle) => !d.hinaus && d.art !== 'rohrloch' && d.art !== 'steigrohr' && d.art !== 'farbrohr' && alle.findIndex((e) => e.art === d.art) === i))('durch: $art', ({ nr, a, b }) => {
     const f = pruefe('Durchgang', {
-      start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], tun: 0.6, eingabe: () => ({}),
+      start: a, sekunden: 7 + DURCHGANG.dauer[DURCHGAENGE[nr]!.art], eingabe: hinein(nr),
       vorbereiten: (r) => { r.welt.durchgaenge[nr]!.zustand = 'offen'; },
     });
     for (const x of f.fahrten) {
@@ -133,9 +144,7 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
       const ende = x.verlauf.at(-1)!;
       expect(Math.hypot(ende.x - b.x, ende.z - b.z)).toBeLessThan(0.05);
     }
-    // Hineingehen entscheidet der Server. Bis die Antwort da ist, steht die Figur; danach läuft sie von selbst. Kommt die Antwort
-    // zu spät, holt sie auf, und das sieht man höchstens als ein etwas größeres Losgehen: Je schneller es hindurchgeht, desto mehr
-    // ist schon das glatte (`ruck` ohne Verlust).
+    // Hinein läuft das Gerät im selben Augenblick wie der Finger, es wartet nicht auf den Server.
     expect(f.mehrRuck).toBeLessThan(Math.max(0.05, f.glatt * 0.75));
   });
 
@@ -216,11 +225,11 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   it('zieht sich auf der Leiter im Takt hinauf: Gerät und Server zählen dieselben Züge', () => {
     const dauer = (alle: number): { f: ReturnType<typeof pruefe>; oben: number[] } => {
       let zuletzt = -1;
-      const f = pruefe(`Leiter ${alle}`, { start: { ...LEITER.a }, sekunden: 17, tun: 0.6, eingabe: (t, _ort, figur) => {
+      const rein = hinein(LEITER.nr), f = pruefe(`Leiter ${alle}`, { start: { ...LEITER.a }, sekunden: 17, eingabe: (t, ort, figur) => {
         if (t < zuletzt) zuletzt = -1;
         const arm = figur.gang?.zug, zieht = alle > 0 && !!arm && arm.seit >= alle && t - zuletzt > 0.1;
         if (zieht) zuletzt = t;
-        return { zieht };
+        return { ...rein(t, ort, figur), zieht };
       } });
       return { f, oben: f.fahrten.map(({ verlauf }) => verlauf.find((v) => v.y > 4)!.t) };
     };
@@ -231,16 +240,16 @@ describe('eigene Figur bei 120 ms und 5 % Verlust', () => {
   });
 
   it('läuft ohne Knopf ins Steigrohr und kommt oben auf dem Brett heraus', () => {
-    const f = pruefe('Steigrohr', { start: { x: STEIGROHR.unten.x, y: 0, z: STEIGROHR.unten.z - 1.5 }, sekunden: 9, eingabe: (_t, ort) => ({ z: ort.y > 1 ? 0 : 1 }) });
+    const f = pruefe('Steigrohr', { start: { x: STEIGROHR.unten.x - 1.5, y: 0, z: STEIGROHR.unten.z }, sekunden: 9, eingabe: (_t, ort) => ({ x: ort.y > 1 ? 0 : 1 }) });
     for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(STEIGROHR.oben.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(STEIGROHR.oben.y, 1); }
     expect(f.groesster).toBeLessThan(1);
   });
 
   it('steigt im Rohr am Abzweig hinauf zum Farbeimer, stößt sich oben an ihm und läuft um ihn herum', () => {
     const f = pruefe('Farbrohr', { start: { ...EIMERROHR.innen }, sekunden: 11, eingabe: (t, ort) => {
-      if (ort.y < EIMERBRETT.y - 0.05) return { z: t < 1 ? -1 : 0 };
+      if (ort.y < EIMERBRETT.y - 0.05) return { x: t < 1 ? -1 : 0 };
       // Erst geradewegs gegen den Eimer, dann an der Wand entlang dahinter.
-      const ziel = t < 6 ? EIMER : ort.x < EIMER.x - 1 && ort.z > 48.2 ? { x: ort.x, z: 48 } : { x: EIMER.x, z: 48 }, weit = Math.hypot(ziel.x - ort.x, ziel.z - ort.z);
+      const ziel = t < 6 ? EIMER : ort.z > EIMER.z + 1 && ort.x > 70.2 ? { x: 70, z: ort.z } : { x: 70, z: EIMER.z }, weit = Math.hypot(ziel.x - ort.x, ziel.z - ort.z);
       return weit < 0.3 ? {} : { x: (ziel.x - ort.x) / weit, z: (ziel.z - ort.z) / weit };
     } });
     for (const { server, verlauf } of f.fahrten) { expect(server.y).toBeCloseTo(EIMERBRETT.y, 1); expect(verlauf.at(-1)!.y).toBeCloseTo(EIMERBRETT.y, 1); expect(Math.min(...verlauf.filter((v) => v.y > EIMERBRETT.y - 0.05).map((v) => Math.hypot(v.x - EIMER.x, v.z - EIMER.z)))).toBeGreaterThan(EIMER.rand); }

@@ -7,7 +7,7 @@
  */
 import { Matrix4, Vector3, type Bone } from 'three';
 
-import { RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { RAUMSCHIFF_MASS as RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { FARBE, FLECK, klemme, lage, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
 import { HEIL, KIPPT_UM, KNICKBEIN, schiffslage, type Schiffslage } from '../flieger/schiffslage';

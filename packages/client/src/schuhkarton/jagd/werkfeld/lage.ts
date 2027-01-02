@@ -6,9 +6,12 @@
  * Nur Rechnen: kein three.js, kein Browser. Die Kamera steht beim Spielen still und genau in `endlage`; deshalb braucht das Treffen keine Szene
  * und lässt sich für jedes Bildmaß hin und zurück prüfen.
  */
+import { FILTERKLAPPE } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { WURMLOCHRING } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt3, SpielArt, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DAMM, SCHNEISE, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 import { TERRARIUMFELD } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { ortIn, winkelIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 
 import { insBild } from '../ebene';
 import { richtungAus, type Kameralage } from '../kamera';
@@ -48,11 +51,13 @@ interface Station {
   bogen?: Partial<Bogen>;
 }
 /** Wie die Kamera herfliegt; was die Zahlen bedeuten, steht in anflug.ts. */
-export interface Bogen { hin: number; heran: number; dreht: number; spaet: number; steil: number; buckel: number }
+export interface Bogen { hin: number; heran: number; dreht: number; spaet: number; steil: number; buckel: number; /** So schnell wandert der Gegenstand in die Bildmitte. */ mitte: number }
 const NORD = Math.PI, OST = Math.PI / 2, SUED = 0, WEST = -Math.PI / 2, LIEGT = Math.PI / 2;
 /** Vor einem Ausgang muss nur zu sehen sein, worauf geschossen wird, und davor die Waffe: So passt das Feld auch in enge Ecken. */
 const SCHUSSFELD = { quer: { x: 164, y: 0, b: 392, h: 340 }, hoch: { x: 164, y: -124, b: 392, h: 540 } } as const;
 const p = (x: number, y: number, z: number, mass: number): Platz => ({ mitte: { x, y, z }, mass });
+/** In der Garage zählt ihr Bauplan (garagenplan.ts): So wandern die Felder mit, wenn sie im Haus woanders liegt. */
+const inDerGarage = (x: number, y: number, z: number, mass: number): Platz => ({ mitte: ortIn({ x, y, z }), mass });
 /** Die Dinge selbst stehen in modelle/zimmer.ts, riesenmoebel.ts, garage.ts und sabotage/. */
 const amGlas = (x: number, y: number, z: number): Pick<Station, 'quer' | 'hoch'> => ({ quer: p(x, y, z, LOCH.mass), hoch: p(x, y, z, LOCH.mass) });
 const STATION: Readonly<Record<Werkart, Station>> = {
@@ -68,18 +73,20 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   socken: { quer: p(17.4, 0.14, 9.3, 0.009), hoch: p(17.2, 0.14, 9.5, 0.0082), gier: NORD, neigung: 1.2, kipp: LIEGT, platz: 8 },
   // Vor dem Schirm der Stehlampe.
   fliege: { quer: p(28.5, 8.9, 28.1, 0.0112), hoch: p(28.5, 8.9, 28.1, 0.0092), gier: 2.27, neigung: 0.04, platz: 8 },
-  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { hin: 2.4, heran: 1.9, dreht: 0.92, spaet: 3.41, steil: 1.23, buckel: 1.06 } },
-  katze: { quer: p(30.6, 0.12, 18.1, 0.0095), hoch: p(30.2, 0.12, 17.5, 0.0078), gier: OST, neigung: 1.12, kipp: LIEGT, platz: 8, bogen: { spaet: 3 } },
+  muell: { quer: p(44.9, 1.28, 25.2, 0.008), hoch: p(44.2, 1.45, 25.2, 0.0061), gier: NORD, neigung: 0.17, platz: 4, bogen: { hin: 2.001, heran: 2.009, dreht: 0.172, spaet: 4.991, steil: 1.4, buckel: 0.476 } },
+  // Bei den Terrarien am Boden neben der Station, in der Gasse zwischen den Tischen. Dahinter steht das Spacarium: Die Kamera schaut deshalb fast senkrecht hinunter.
+  katze: { quer: p(43, 0.12, 57.5, 0.0072), hoch: p(43, 0.12, 57.9, 0.0051), gier: NORD, neigung: 1.4, kipp: LIEGT, platz: 8, bogen: { hin: 2.999, heran: 1.18, dreht: 1.452, spaet: 4.628, steil: 1.43, buckel: 1.014 } },
   // Statt des kleinen Regals eines, auf dem sich vier Teller drehen.
   teller: { quer: p(19.6, 5.9, 24.7, 0.0085), hoch: p(19.75, 6.3, 24.7, 0.0076), gier: NORD, neigung: 0.16, platz: 8 },
   // Vor dem Bücherregal: Das obere Brett ist das oberste vom Regal (9 m).
   buecher: { quer: p(40.4, 8.2, 4.9, 0.0095), hoch: p(40.4, 7.45, 4.9, 0.0085), gier: NORD, neigung: 0.08, platz: 9 },
   // Die Lochwand mit dem Werkzeug auf der Kommode.
-  lampe: { quer: p(64.2, 7.4, 10.3, 0.0105), hoch: p(64.2, 7.9, 9.6, 0.0082), gier: OST, neigung: 0.05, platz: 8 },
+  lampe: { quer: p(64.2, 7.4, 14.5, 0.0105), hoch: p(64.2, 7.9, 13.8, 0.0082), gier: OST, neigung: 0.05, platz: 8 },
   schalter: { quer: p(30.1, 2.65, 0.9, 0.0085), hoch: p(31.3, 2.9, 0.9, 0.0076), gier: NORD, neigung: 0.1, platz: 8 },
+  // In der Küche liegen die Felder der Garage hinter deren Mauer: Die Bögen dorthin sind für alle Bildmaße durchgerechnet (anflug.test.ts).
   // Vor der offenen Motorplatte am Raumschiff (modelle/raumschiff.ts). Sie lehnt sich zurück wie eine Motorhaube, das Feld davor auch, und die Kamera schaut schräg hinein.
-  // Aus der Übersicht ist es der weiteste Flug bis ganz nah heran, und davor steht die Außenwand der Küche: Sie schaut früh hin, kommt gleichmäßig näher und senkt sich erst, wenn sie darüber hinweg ist.
-  motor: { quer: p(52.5, 2.98, 52.55, 0.0056), hoch: p(52.5, 3.02, 52.55, 0.0052), gier: -0.604, neigung: 0.5, kipp: 0.42, platz: 6, bogen: { hin: 4, heran: 1.15, dreht: 1.65, spaet: 3.85, steil: 1.1, buckel: 0.45 } },
+  // Aus der Übersicht ist es ein weiter Flug bis ganz nah heran: Sie schaut früh hin, kommt gleichmäßig näher und senkt sich erst, wenn sie über der Mauer zur Küche hinweg ist.
+  motor: { quer: inDerGarage(52.5, 2.98, 52.55, 0.0056), hoch: inDerGarage(52.5, 3.02, 52.55, 0.0052), gier: winkelIn(-0.604), neigung: 0.5, kipp: 0.42, platz: 6, bogen: { hin: 2.99, heran: 1.04, dreht: 3.78, spaet: 3.64, steil: 1.51, buckel: 1.06 } },
   // Unten links am Fernseher, von vorn gesehen. Die Mitte liegt so, dass der große Knopf des Spiels genau auf dem vom Gerät sitzt (werkfeld/fernseher.ts).
   // Als Einziger schaut er nach Norden: Die Kamera muss sich ganz umdrehen. Das tut sie, während sie steil von oben schaut und noch weit weg ist, sonst risse sie das Bild herum.
   // Die drei am Glaskasten. Rechts und unten bleibt Luft: Dort schaut sie einem zu, und dort liegt die Leiste. Bei den ersten beiden steht die Kamera in der Höhle, hochkant im Mund davor.
@@ -92,29 +99,37 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Über dem linken Ende der Badewanne, wo der Hahn sitzt, von vorn gesehen. Auch sie schaut nach Norden hinaus und muss sich drehen, solange sie noch hoch ist.
   wanne: { quer: p(10.6, 6.75, 60.1, 0.0084), hoch: p(10.6, 7.45, 60.1, 0.0077), gier: SUED, neigung: 0.1, platz: 7.4, bogen: { hin: 5.19, heran: 1.28, dreht: 2.14, spaet: 1.28, steil: 1.44, buckel: 1.1 } },
 
+  // Mitten in der offenen Tür zum Heizraum, so breit wie sie: Dahinter steht der Kessel. Auch hier schaut sie nach Süden und muss sich drehen, solange sie noch hoch ist.
+  heizung: { quer: p(30.9, 4.5, 45.55, 0.0062), hoch: p(30.9, 4.9, 45.55, 0.0068), gier: SUED, neigung: 0.08, platz: 6, bogen: { hin: 3.216, heran: 0.899, dreht: 1.846, spaet: 2.11, steil: 1.286, buckel: 1.023 } },
+  // Der Glaskasten mit den beiden Erden, von der Tür her: Der Ring liegt knapp vor der vorderen Scheibe, ihre Mitte ist seine.
+  planet: { quer: p(57.6, 4.05, 50.8, 0.0094), hoch: p(57.6, 4.05, 50.8, 0.0082), gier: SUED, neigung: 0.14, platz: 5.4, bogen: { hin: 10.848, heran: 1.037, dreht: 2.07, spaet: 3.585, steil: 1.23, buckel: 0.917, mitte: 3.762 } },
+
   // Die Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
   magnet: { quer: p(50, 1.9, 0.62, 0.0088), hoch: p(50, 2.5, 0.62, 0.0076), gier: NORD, neigung: 0.12, platz: 8, sicht: SCHUSSFELD },
-  frost: { quer: p(67.0, 7.2, 26, 0.0086), hoch: p(67.0, 7.85, 26, 0.0076), gier: OST, neigung: 0.1, platz: 8, sicht: SCHUSSFELD },
+  frost: { quer: p(67.0, 7.2, 12.6, 0.0086), hoch: p(67.0, 7.85, 12.6, 0.0076), gier: OST, neigung: 0.1, platz: 8, sicht: SCHUSSFELD },
   // Die Luke liegt gleich hinter der Mauer zum Wohnzimmer: Sie bleibt länger oben, sonst flöge sie hindurch.
   nagler: { quer: p(2.7, 0.14, 19, 0.0086), hoch: p(2.8, 0.14, 19, 0.0078), gier: WEST, neigung: 1.18, kipp: LIEGT, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 2.54, heran: 1.03, dreht: 2.77, spaet: 1.79 } },
   // Etwas neben der Mitte vom Gitter: Links beginnt die Fensterbank.
   schweiss: { quer: p(0.62, 1.9, 28.95, 0.0088), hoch: p(0.62, 2.5, 29.1, 0.0076), gier: WEST, neigung: 0.12, platz: 8, sicht: SCHUSSFELD },
   schaum: { quer: p(14, 1.9, 0.78, 0.0084), hoch: p(14, 2.4, 0.78, 0.0074), gier: NORD, neigung: 0.12, platz: 8, sicht: SCHUSSFELD },
   netz: { quer: p(61.9, 5.4, 0.72, 0.0086), hoch: p(61.9, 5.9, 0.72, 0.0074), gier: NORD, neigung: -0.08, platz: 8, sicht: SCHUSSFELD },
-  // In der Ecke hinter der Küchenzeile sind es von Wand zu Wand nur drei Meter. Sie dreht sich gleich um und kommt spät heran, denn sie muss erst über die Mauer.
-  pfropfen: { quer: p(67.0, 1.7, 44.5, 0.0072), hoch: p(67.0, 2.2, 44.5, 0.0068), gier: OST, neigung: 0.1, platz: 8, sicht: SCHUSSFELD, bogen: { heran: 0.95, dreht: 4.68, buckel: 1.25 } },
+  // In der Garage, am Boden unter dem Rolltor. Zwischen Waschmaschine und Werkbankbein ist wenig Platz, das Feld ist deshalb klein.
+  pfropfen: { quer: inDerGarage(63.0, 1.7, 50.88, 0.0043), hoch: inDerGarage(63.0, 2.2, 50.88, 0.0043), gier: winkelIn(OST), neigung: 0.1, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 6, heran: 0.89, dreht: 1.66, spaet: 1.76, steil: 1.02, buckel: 0.74 } },
   // Draußen im Gras: Das Loch liegt dicht an der Hauswand, das Feld davor.
-  // Der Rasen passt gerade zwischen die Hecke hinten und den Busch vorn.
-  schwerkraft: { quer: p(70.4, 0.14, 35.2, 0.0086), hoch: p(70.62, 0.14, 35.55, 0.0067), gier: WEST, neigung: 1.18, kipp: LIEGT, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 3.05, heran: 1.15, steil: 1.2, buckel: 0.9 } },
+  schwerkraft: { quer: p(42.6, 0.14, -1.4, 0.0086), hoch: p(42.6, 0.14, -1.62, 0.0067), gier: SUED, neigung: 1.18, kipp: LIEGT, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 3.98, heran: 0.89, dreht: 1.41, spaet: 2.77, steil: 1.38, buckel: 0.29 } },
   // Von oben auf die Brille, so wie man davor steht; der Deckel dieses Spiels liegt auf dem echten Klo.
   harpune: { quer: p(27.6, 3.44, 60.93, 0.0086), hoch: p(27.6, 3.44, 60.26, 0.0078), gier: SUED, neigung: 1.12, kipp: LIEGT, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 4.37, heran: 1.65, dreht: 1 } },
-  // Hoch oben vor dem Loch im Rolltor. Dazwischen steht dieselbe Außenwand wie vor dem Motor.
-  kaugummi: { quer: p(63.2, 8.2, 51.2, 0.0086), hoch: p(63.2, 8.7, 51.2, 0.0076), gier: OST, neigung: 0.06, platz: 8, sicht: SCHUSSFELD },
+  // Hoch oben vor dem Loch im Rolltor.
+  kaugummi: { quer: inDerGarage(63.2, 8.2, 51.2, 0.0086), hoch: inDerGarage(63.2, 8.7, 51.2, 0.0076), gier: winkelIn(OST), neigung: 0.06, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 3.2, heran: 1.36, dreht: 3.51, spaet: 2.24, steil: 1.32, buckel: 0.93 } },
   // Zu Damm und Schneise muss sie sich ganz umdrehen, und aus der Übersicht kommt sie von weit her: Die Bögen sind für alle Bildmaße durchgerechnet (anflug.test.ts).
   // Im Wildgarten: vor dem Törchen vom Kobel, vor der Schneise und vor dem Damm, auf der Seite, auf der das Wasser steht.
-  harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 6, heran: 1.04, dreht: 1.43, spaet: 3.62, steil: 1.16, buckel: 0.17 } },
-  dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD, bogen: { hin: 4.86, heran: 1.01, dreht: 1.08, spaet: 4.22, steil: 1.1, buckel: 1.8 } },
-  biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 5.79, heran: 1.1, dreht: 1.39, spaet: 0.83, steil: 1.52, buckel: 1.22 } },
+  harz: { quer: p(KOBELTOR.x, KOBELTOR.y + 0.35, KOBELTOR.z, 0.0084), hoch: p(KOBELTOR.x, KOBELTOR.y + 0.85, KOBELTOR.z, 0.0076), gier: KOBELTOR.gier, neigung: 0.05, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 5.84, heran: 1.23, dreht: 0.992, spaet: 3.447, steil: 1.231, buckel: 0.468 } },
+  dornen: { quer: p(SCHNEISE.x, 1.75, WILDGARTEN.z1 - 0.3, 0.0092), hoch: p(SCHNEISE.x, 2.3, WILDGARTEN.z1 - 0.3, 0.0084), gier: SUED, neigung: 0.1, platz: 7.4, sicht: SCHUSSFELD, bogen: { hin: 12.617, heran: 1.119, dreht: 0.949, spaet: 4.435, steil: 1.128, buckel: 1.58 } },
+  // Vor dem Sternring an der Scheibe des kleinen Planeten; die Kamera kommt aus der offenen Tür zur Küche.
+  faden: { quer: p(WURMLOCHRING.x, WURMLOCHRING.y, WURMLOCHRING.z - 0.5, 0.0078), hoch: p(WURMLOCHRING.x, WURMLOCHRING.y - 0.15, WURMLOCHRING.z - 0.5, 0.0072), gier: SUED, neigung: 0.12, platz: 5.4, sicht: SCHUSSFELD, bogen: { hin: 10.848, heran: 1.037, dreht: 2.07, spaet: 3.585, steil: 1.23, buckel: 0.917, mitte: 3.762 } },
+  // Der Filter hängt hoch an der Südwand vom Terrarienraum. Die Kamera bleibt vor dem Aquarium und schaut durch die Scheibe: Quer ist das Feld deshalb größer, sonst endete sie mitten im Glas.
+  algen: { quer: p(FILTERKLAPPE.x, 7.6, FILTERKLAPPE.z - 1.1, 0.013), hoch: p(FILTERKLAPPE.x, 7.6, FILTERKLAPPE.z - 1.1, 0.0084), gier: SUED, neigung: 0.1, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 9.822, heran: 0.873, dreht: 1.517, spaet: 2.871, steil: 1.225, buckel: 0.865, mitte: 6 } },
+  biber: { quer: p(DAMM.x, 1.9, DAMM.z - 1.1, 0.0092), hoch: p(DAMM.x, 2.5, DAMM.z - 1.1, 0.0084), gier: SUED, neigung: 0.14, platz: 8, sicht: SCHUSSFELD, bogen: { hin: 9.171, heran: 1.257, dreht: 1.01, spaet: 3.243, steil: 1.295, buckel: 1.067, mitte: 5 } },
 };
 
 /** Das Feld einer Station, wie es für dieses Bildmaß in der Welt liegt. */

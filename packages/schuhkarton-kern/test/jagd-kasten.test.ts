@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DURCHGAENGE, KAESTEN, KASTENMASS, freieSicht, istFrei, raumBei } from '../src/jagd/arena.js';
+import { gedeckt } from '../src/jagd/deckung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { alleSchluessel } from '../src/jagd/tun.js';
-import type { Menschenzahl, Punkt3 } from '../src/jagd/typen.js';
+import type { Menschenzahl, Punkt, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, zahlenFuer } from '../src/jagd/werte.js';
 import { HAUS, gemeldet, handUeber, knackeBis, ruesteAus, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
@@ -71,15 +72,21 @@ test('ein leeres und ein geplündertes Kästchen rührt niemand mehr an', () => 
   assert.equal(r.welt.schluessel.da, 1);
 });
 
+/** So weit weg, und nichts ist dazwischen. Im Schrank, unter dem Bett und im Raumschiff findet es keine solche Stelle. */
+const vonDort = (nr: number, weit: number): Punkt | undefined => {
+  const k = KAESTEN[nr]!;
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: k.x + weit * dx!, z: k.z + weit * dz! })).find((p) => raumBei(p.x, p.z) && freieSicht(p, k) && !gedeckt(p, k));
+};
+
 test('das Alien weiß, wie viele Schlüssel da sind, aber nicht, wo gearbeitet wurde, bis es hinsieht', () => {
   for (const menschen of [1, 2, 3, 4, 5] as Menschenzahl[]) {
-    const r = rundeMitAlien(menschen), { kaesten, schluessel } = r.welt, [a, b, c] = kaesten.filter((k) => k.zustand === 'zu'), riegel = a!.riegel, mensch = r.welt.menschen[0]!.sitz;
+    const r = rundeMitAlien(menschen), { kaesten, schluessel } = r.welt, [a, b, c] = kaesten.filter((k) => k.zustand === 'zu' && [-0.2, 0.2].every((um) => vonDort(k.nr, ALIEN.licht + um))), riegel = a!.riegel, mensch = r.welt.menschen[0]!.sitz;
     Object.assign(a!, { zustand: 'offen', auf: riegel, fortschritt: 1 });
     Object.assign(b!, { auf: 1, fortschritt: 0.5 });
     schluessel.da = 1;
     const sicht = (sitz: number): Map<number, object> => new Map(r.sichtFuer(sitz).kaesten.map((k) => [k.nr, k]));
     for (const k of [a!, b!, c!]) for (const weit of [ALIEN.licht - 0.2, ALIEN.licht + 0.2]) {
-      const { x, z } = KAESTEN[k.nr]!, seite = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => ({ x: x + weit * dx!, z: z + weit * dz! })).find((p) => raumBei(p.x, p.z) && freieSicht(p, KAESTEN[k.nr]!))!;
+      const seite = vonDort(k.nr, weit)!;
       r.welt.alien.hand = { ...seite, y: ALIEN.schweben };
       const offen = { nr: k.nr, zustand: k.zustand, riegel, auf: k.auf, fortschritt: k.fortschritt };
       assert.deepEqual(sicht(0).get(k.nr), weit < ALIEN.licht ? offen : { nr: k.nr, zustand: 'zu', riegel, auf: 0, fortschritt: 0 }, `Kästchen ${k.nr} aus ${weit} m`);

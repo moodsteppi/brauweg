@@ -5,14 +5,15 @@
  */
 import type { Bone } from 'three';
 
-import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARAGE, GARAGENTIEFE, GARAGENTOR, TREPPE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE_MASS as GARAGE } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
+import { GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { amBoden, FLECK, klemme, lage, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
 import { kasten, kreis, SCHNITT, type Haus } from './formen';
+import { AUS_DEM_PLAN, KUECHENWAND, MAUERMITTE as MITTE, TOR_MASS as TOR, TREPPE_MASS as TREPPE } from './garagenlage';
 import { TUEROBEN } from './gartentueren';
 
-const T = GARAGENTIEFE, X = (GARAGENTOR.von + GARAGENTOR.bis) / 2, HALB = (GARAGENTOR.bis - GARAGENTOR.von) / 2, MITTE = (INNEN.z1 + GARAGE.z0) / 2, R = Math.PI / 2;
+const T = GARAGENTIEFE, X = (TOR.von + TOR.bis) / 2, HALB = (TOR.bis - TOR.von) / 2, TIEFE = GARAGE.z0 - KUECHENWAND, R = Math.PI / 2;
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
 const LACK = papp('#756a9c', 1.5), FELD = papp('#8c81b3', 1.1), STAHL = papp('#a9b3bd', 1.2), TIEF = papp('#4b4458', 1), NEON = '#7df0d2', GELB = '#e9bb3c';
 /** Sekunden, bis die Flügel ganz auf oder zu sind; so weit schauen sie dann noch heraus; und so lange zittert die Tür, wenn sie zugeschlagen ist. */
@@ -26,6 +27,8 @@ const AUGE = { x: 1.72, y: 5.3, r: 0.72, rand: 0.98 } as const;
 export class Garagentuer {
   private readonly fluegel: { bone: Bone; seite: -1 | 1 }[] = [];
   private offen = 0;
+  /** Ganz zu: Dann sieht man nicht mehr hindurch. */
+  get zu(): boolean { return this.offen < 0.002 && this.ziel === 0; }
   private ziel = 0;
   private seit = Infinity;
 
@@ -35,13 +38,14 @@ export class Garagentuer {
       const bone = k.gelenk(`garagentuer-${s}`);
       this.fluegel.push({ bone, seite: s });
       k.an(bone, () => fluegel(k, s));
-      // Der Schlitz in der Laibung, in den er fährt.
-      k.an(wand, () => k.bei(lage(X + s * (HALB - 0.004), T + UNTEN, MITTE, -s * R), () => k.blatt([[-0.3, 0], [0.3, 0], [0.3, HOCH], [-0.3, HOCH]], TIEF)));
+      // Die Laibung, in die er fährt. So tief wie die Mauer, sonst sieht man neben dem Flügel durch sie hindurch.
+      k.an(wand, () => k.bei(lage(X + s * (HALB - 0.004), T + UNTEN, MITTE, -s * R), () => k.blatt([[-TIEFE / 2, 0], [TIEFE / 2, 0], [TIEFE / 2, HOCH], [-TIEFE / 2, HOCH]], TIEF)));
     }
-    for (const [a, z, dreh, auf, pfosten] of [[h.kueche, INNEN.z1, Math.PI, 0, 0.56], [h.garage, GARAGE.z0, 0, T, 0.28]] as const) {
+    for (const [a, z, dreh, auf, pfosten] of [[h.kueche, KUECHENWAND, Math.PI, 0, 0.56], [h.garage, GARAGE.z0, 0, T, 0.28]] as const) {
       const { k: b } = a, seiten = (u: number, o: number): void => { for (const s of [-1, 1]) b.bei(lage(s * (HALB + pfosten / 2), u, 0.12), () => b.brett(pfosten, o - u, 0.24, STAHL)); };
-      b.bei(lage(X, 0, z, dreh), () => {
-        b.an(a.fest, () => { seiten(0, SCHNITT); b.bei(lage(0, auf, 0.03), () => warnstreifen(b, 2 * HALB, SCHNITT)); });
+      const steht = lage(X, 0, z, dreh);
+      b.bei(a === h.kueche ? steht.premultiply(AUS_DEM_PLAN) : steht, () => {
+        b.an(a.fest, () => { seiten(0, SCHNITT - 0.01); b.bei(lage(0, auf, 0.03), () => warnstreifen(b, 2 * HALB, SCHNITT)); });
         if (auf) b.an(a.krone, () => seiten(SCHNITT, auf + SCHNITT));
         b.an(a.wand, () => {
           seiten(SCHNITT, auf + TUEROBEN - 0.2);

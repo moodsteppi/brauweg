@@ -6,24 +6,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildApp } from '../src/http/app.js';
+import { APP_ORIGIN, buildApp } from '../src/http/app.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
 import { GruppenDienst, type Abruf, type GruppenSicht } from '../src/gruppe/dienst.js';
 import { Vermittlung } from '../src/suche/vermittlung.js';
+import { ALLES, type Umfang } from '../src/umfang.js';
 import { tableRules } from '../src/tables/service.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 type Konto = { id: string; kopf: Record<string, string> };
 
-async function setup() {
+async function setup(umfang?: Umfang) {
   const ctx = await createTestContext();
   await seedInvite(ctx.db);
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0, interludeMaxMs: 0, phaseMaxMs: 5 });
   let zeit = Date.now();
   const vermittlung = new Vermittlung(ctx.db, runtime, { jetzt: () => zeit });
   const gruppe = new GruppenDienst(ctx.db, runtime, { jetzt: () => zeit, vermittlung });
-  const app = await buildApp({ db: ctx.db, runtime, gruppe, vermittlung, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30 });
+  const app = await buildApp({ db: ctx.db, runtime, gruppe, vermittlung, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30, ...(umfang ? { umfang } : {}) });
   const konten: Konto[] = [];
   for (const name of ['Anna', 'Bert', 'Cara']) {
     const { accountId } = await createVerifiedAccount(ctx, name);
@@ -198,4 +199,94 @@ test('Freundescode: fest, ohne Kontokennung; Anfrage per Code, beidseitig sind s
   const blockiert = await an(a.cara, anna);
   assert.equal(blockiert.statusCode, unbekannt.statusCode);
   assert.deepEqual(blockiert.json(), unbekannt.json());
+});
+
+/** Dasselbe Konto, aber aus der App gerufen: Die Plattform hängt allein an der Herkunft. */
+const inDerApp = (k: Konto): Konto => ({ ...k, kopf: { ...k.kopf, origin: APP_ORIGIN } });
+
+test('Zusage aus der App: Ein Ziel zählt, nicht das gesperrte Spiel von davor', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await a.zusammen(a.bert);
+  const bert = inDerApp(a.bert);
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'easypoker', auffuellen: 'bots' })).statusCode, 200);
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' })).statusCode, 200);
+  const zusage = await a.rufe(bert, 'POST', '/api/gruppe/bereit', { bereit: true });
+  assert.equal(zusage.statusCode, 200, zusage.body);
+  assert.deepEqual(zusagen(await a.stand(a.anna)), [false, true]);
+  // Und die Runde geht wirklich los: zum Schuhkarton, nicht an einen Pokertisch.
+  assert.equal((await a.bereit(a.anna)).countdownRest, 5000);
+  a.spule(5000);
+  const los = await a.stand(bert);
+  assert.equal(los.ausflug?.ziel, 'schuhkarton');
+  assert.equal(los.tisch, null);
+});
+
+test('Zusage aus der App: Ohne Ziel bleibt ein gesperrtes Spiel gesperrt, auch nach abgewähltem Ziel', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await a.zusammen(a.bert);
+  const abgelehnt = async () => {
+    const r = await a.rufe(inDerApp(a.bert), 'POST', '/api/gruppe/bereit', { bereit: true });
+    assert.equal(r.statusCode, 404, r.body);
+    assert.match(r.body, /gameNotPlayable/);
+    assert.deepEqual(zusagen(await a.stand(a.anna)), [false, false]);
+  };
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'easypoker', auffuellen: 'bots' });
+  await abgelehnt();
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' });
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: null });
+  await abgelehnt();
+});
+
+test('Start aus der App ohne Rumpf: Das gesperrte Spiel hinter dem Ziel bleibt gesperrt', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  // Allein in der Gruppe: Ohne die Freigabe stünde hier sofort ein Pokertisch.
+  await a.zusammen();
+  await a.rufe(a.anna, 'PUT', '/api/gruppe/modus', { spiel: 'easypoker', auffuellen: 'bots' });
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'schuhkarton' })).statusCode, 200);
+  const r = await a.rufe(inDerApp(a.anna), 'POST', '/api/gruppe/start');
+  assert.equal(r.statusCode, 404, r.body);
+  assert.match(r.body, /gameNotPlayable/);
+  assert.equal((await a.stand(a.anna)).tisch, null);
+});
+
+/** Bert schlägt im Web vor, Anna führt und übernimmt von `anna` aus. */
+async function uebernimm(a: Awaited<ReturnType<typeof setup>>, anna: Konto, spiel: string): Promise<GruppenSicht> {
+  const vorschlag = await a.rufe(a.bert, 'PUT', '/api/gruppe/vorschlag', { spiel });
+  assert.equal(vorschlag.statusCode, 200, vorschlag.body);
+  const nr = (vorschlag.json() as GruppenSicht).mitglieder[1]!.vorschlag!.nr;
+  return (await a.rufe(anna, 'POST', `/api/gruppe/vorschlag/${a.bert.id}/uebernehmen`, { nr })).json() as GruppenSicht;
+}
+
+test('Raid-Vorschlag aus dem Web: Die Führung in der App kann ihn nicht übernehmen, im Web schon', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await a.zusammen(a.bert);
+  const inApp = await uebernimm(a, inDerApp(a.anna), 'raid');
+  assert.equal(inApp.mitglieder[1]!.vorschlag?.hindernis, 'spielGesperrt');
+  assert.equal(inApp.ziel ?? null, null);
+  const imWeb = await uebernimm(a, a.anna, 'raid');
+  assert.equal(imWeb.ziel, 'raid');
+  assert.equal(imWeb.mitglieder[1]!.vorschlag, undefined);
+  // Selbst vorschlagen geht aus der App auch nicht, wählen durch die Führung im Web dagegen weiter.
+  const ausApp = await a.rufe(inDerApp(a.bert), 'PUT', '/api/gruppe/vorschlag', { spiel: 'raid' });
+  assert.equal(ausApp.statusCode, 404, ausApp.body);
+  assert.match(ausApp.body, /gameNotPlayable/);
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid' })).statusCode, 200);
+});
+
+test('Schuhkarton-Vorschlag: In der App erst mit offenem Türchen', async (t) => {
+  let tag = 9;
+  const kalender = { tueren: [{ tag: 1, spiel: 'skat' }, { tag: 10, spiel: 'schuhkarton' }], heute: () => ({ jahr: 2026, monat: 12, tag }) };
+  const a = await setup({ ...ALLES, kalender });
+  t.after(() => a.close());
+  await a.zusammen(a.bert);
+  const zu = await uebernimm(a, inDerApp(a.anna), 'schuhkarton');
+  assert.equal(zu.mitglieder[1]!.vorschlag?.hindernis, 'spielGesperrt');
+  assert.equal(zu.ziel ?? null, null);
+  tag = 10;
+  const offen = await uebernimm(a, inDerApp(a.anna), 'schuhkarton');
+  assert.equal(offen.ziel, 'schuhkarton');
 });

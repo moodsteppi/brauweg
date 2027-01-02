@@ -425,7 +425,20 @@ function pruefeBedienzwang(st: RoundState, seat: number, wo: string): void {
 function pruefeAnsage(st: RoundState, aktion: RoundAction, wo: string): void {
   if (aktion.type !== 'announce') return;
   const seat = aktion.seat;
-  const eigene = st.cardsPlayed[seat] ?? 0;
+  let eigene = st.cardsPlayed[seat] ?? 0;
+  if (st.gameType.kind === 'hochzeit') {
+    // Die Frist beginnt erst mit dem Klaerungsstich: Die Stiche, die die Braut
+    // vorher selbst gemacht hat, zaehlen nicht mit (Spec 3.6).
+    const fremd = st.tricks.findIndex((t) => t.winnerSeat !== st.hochzeitBride);
+    eigene -= Math.min(
+      fremd < 0 ? st.tricks.length : fremd,
+      st.rs.hochzeitClarifyTricks - 1,
+    );
+    assert.ok(
+      st.hochzeitResolved || seat === st.hochzeitBride,
+      `${wo}: Ansage vor der Klaerung der Hochzeit`,
+    );
+  }
   // Re/Kontra spaetestens vor der eigenen Karte 2, jede Absage eine spaeter.
   assert.ok(
     eigene <= aktion.level + 1,

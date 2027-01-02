@@ -7,11 +7,14 @@
  * Schaupause bestimmt der Server, nicht dieses Bild.
  *
  * Die verlorenen Leben sind `schaden` aus dem Bericht, der Zwischenstand die
- * Leben aus der Sicht. Ein Abbild (Geist) verliert nichts; wer gegen eins
+ * Leben aus der Sicht — und die sind noch NICHT abgerechnet: Der Server zieht
+ * erst am Ende der Schaupause ab. Deshalb steht „Leben vor dem Kampf“ darueber.
+ * Den Schaden hier nicht selbst abziehen: Das verriete den Ausgang fremder
+ * Kaempfe, und nach der Abrechnung waere er doppelt weg. Ein Abbild (Geist) verliert nichts; wer gegen eins
  * verliert, zahlt trotzdem (wie schon in der alten Kampfanzeige).
  */
 
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import type { Seite } from '../kampfbericht';
 import { tz } from '../text';
@@ -44,6 +47,7 @@ export function Rundenende({
   /** Darunter: wer noch kaempft, und der Weg zum Zuschauen (Spieltisch.tsx). */
   children?: ReactNode;
 }): React.JSX.Element {
+  const titelId = useId();
   const ausgang = sieger === null ? 'unentschieden' : seite === null ? 'zuschauer' : sieger === seite ? 'sieg' : 'niederlage';
   const zeilen = [...stand].sort((a, b) => Number(a.aus) - Number(b.aus) || b.leben - a.leben);
   return (
@@ -68,7 +72,10 @@ export function Rundenende({
               ? tz('kampf.niemandVerliert')
               : ''}
       </p>
-      <ol className={stil.zwischenstand} aria-label={tz('neu.runde.zwischenstand')}>
+      <h3 className={stil.zwischenstandTitel} id={titelId}>
+        {tz('neu.runde.zwischenstand')}
+      </h3>
+      <ol className={stil.zwischenstand} aria-labelledby={titelId}>
         {zeilen.map((z) => (
           <li key={z.sitz} data-ich={z.ich ? '' : undefined} data-aus={z.aus ? '' : undefined}>
             <span>{z.ich ? tz('leiste.du') : z.name}</span>

@@ -8,9 +8,10 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, ShaderMaterial, Vector2, Vector4 } from 'three';
 
 import { imSchrank, INNEN, MAUERN, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { AUSSENWAENDE, GARAGE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { BAD, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { AUSSENWAENDE, GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHRE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { HORCHEN, MENSCH, ROHRWERTE } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -30,7 +31,7 @@ const QUERSCHNITT: readonly (readonly [number, number])[] = [...[0, 0.38, 0.62, 
 /** So weit reicht der helle Fleck Zimmerboden vor einer Öffnung. */
 const VORPLATZ = 1.15;
 
-export type Rohrbild = Omit<Tunnelbild, 'netz'> & { /** 0 bis 1: Solange man eben erst hineinläuft, ist es noch nicht ganz da. */ da: number; /** Wo die Kamera steht (z). */ auge?: number };
+export type Rohrbild = Omit<Tunnelbild, 'netz'> & { /** 0 bis 1: Solange man eben erst hineinläuft, ist es noch nicht ganz da. */ da: number; /** Wo die Kamera steht. */ auge?: Punkt };
 export interface Rohrmodell { gruppe: Group; stelle(b: Rohrbild | null): void; entsorgen(): void }
 
 /** Was ein Stück ist: Zimmer und Garten im Schnitt, Rohr, Stich zu einer Öffnung (mit Pfeilen am Boden), Ziegel, Holz und der Boden vor einer Öffnung. */
@@ -61,7 +62,7 @@ function form(): BufferGeometry {
   const ecke = (m: Punkt, rx: number, rz: number, i: number, laengs: number, seite: number, hoch = 0): Ecke => { const [d, y] = QUERSCHNITT[i]!, [nd, ny] = neigung[i]!; return { p: [m.x + rx * d, y + hoch - (i + 1 < QUERSCHNITT.length ? rohrtiefe(m) : 0), m.z + rz * d], n: [rx * nd, ny, rz * nd], quer: d, laengs, bogen: bogen[i]! * seite }; };
   BLECHE.forEach(({ a, b }, nr) => {
     const l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l, stich = nr >= BLECHE.length - ROHRLOECHER.length;
-    const hoch = stich ? 0.006 : 0, weg = [{ p: a, l: 0 }, ...(rohrtiefe(b) > 0 ? [{ p: { x: b.x, z: ABFALL }, l: ABFALL - a.z }] : []), { p: b, l }];
+    const hoch = stich ? 0.006 : 0, weg = [{ p: a, l: 0 }, ...(rohrtiefe(b) > 0 ? [{ p: { x: ABFALL, z: b.z }, l: ABFALL - a.x }] : []), { p: b, l }];
     for (const [j, n] of weg.slice(1).entries()) {
       const v = weg[j]!;
       for (const s of [1, -1]) for (let i = 0; i + 1 < QUERSCHNITT.length; i++) viereck([ecke(v.p, s * nx, s * nz, i, v.l, s, hoch), ecke(n.p, s * nx, s * nz, i, n.l, s, hoch), ecke(n.p, s * nx, s * nz, i + 1, n.l, s, hoch), ecke(v.p, s * nx, s * nz, i + 1, v.l, s, hoch)], stich ? ART.stich : ART.rohr);
@@ -116,7 +117,7 @@ void main() {
     if (rand < 0.0 || davor(p) < 0.0) discard;
     if (vArt < 0.5) {
       // Dunkle Zimmer, die Dielen ahnt man nur; draußen Rasen.
-      bool drin = ${[INNEN, GARAGE, BAD, VERBINDUNG].map((r) => `(p.x > ${r.x0.toFixed(1)} && p.x < ${r.x1.toFixed(1)} && p.y > ${r.z0.toFixed(1)} && p.y < ${r.z1.toFixed(1)})`).join(' || ')};
+      bool drin = ${[INNEN, GARAGE, BAD, HEIZRAUM, TERRARIENRAUM].map((r) => `(p.x > ${r.x0.toFixed(1)} && p.x < ${r.x1.toFixed(1)} && p.y > ${r.z0.toFixed(1)} && p.y < ${r.z1.toFixed(1)})`).join(' || ')};
       farbe = drin ? vec3(0.07, 0.055, 0.075) * (fract(p.y / 0.8) < 0.05 ? 0.6 : 1.0) : mix(vec3(0.028, 0.05, 0.036), vec3(0.036, 0.064, 0.045), step(0.5, korn(p * 1.7)));
     } else if (vArt < 3.5) {
       // Ziegel im Schnitt, jede zweite Reihe versetzt.
@@ -196,7 +197,7 @@ export function baueRohre({ guete }: { guete: Guete }): Rohrmodell {
       // Das Blech löst sich in Punkte auf, der Kram darin kann das nicht: Er ist erst da, wenn das Rohr es fast ganz ist.
       stopfen.gruppe.visible = aufstieg.gruppe.visible = b.da > 0.6;
       stopfen.stelle(b.zeit);
-      aufstieg.stelle(b.auge ?? Infinity);
+      if (b.auge) aufstieg.stelle(b.auge);
       ROHRLOECHER.forEach((l, i) => { const w = u.uLoch.value[i]!, rot = b.hand && Math.hypot(b.hand.x - l.x, b.hand.z - l.z) < LAUERT ? 1 : 0; w.z += (rot - w.z) * 0.15; });
       u.uFigur.value.set(b.figur.x, b.figur.z);
       if (b.welle) u.uWelle.value.set(b.welle.x, b.welle.z, b.welle.weite, 1 - 0.4 * Math.min(1, b.welle.weite / HORCHEN.weite)); else u.uWelle.value.w = 0;

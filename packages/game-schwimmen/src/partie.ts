@@ -131,7 +131,8 @@ export type Aktion =
   | { readonly type: 'passen' }
   | { readonly type: 'klopfen' }
   | { readonly type: 'geberwahl'; readonly zweite: boolean }
-  | { readonly type: 'weiter' };
+  /** `runde` nennt die weggetippte Abrechnung; ältere Clients schicken sie nicht mit. */
+  | { readonly type: 'weiter'; readonly runde?: number };
 
 export class Regelverstoss extends Error {}
 
@@ -348,7 +349,11 @@ export function handeln(p: Partie, sitz: number, aktion: Aktion): Partie {
   if (aktion.type === 'weiter') {
     // Ein spätes „Weiter“ (die anderen haben schon getippt, die Runde läuft) ist
     // kein Fehler: Zwei Menschen tippen fast gleichzeitig, einer kommt zu spät.
-    if (p.phase !== 'wertung' && p.phase !== 'ende') return p;
+    // Die Schlussabrechnung steht ihre Zeit, siehe `partieAktionen`.
+    if (p.phase !== 'wertung') return p;
+    // Nach einer 31 beim Geben liegt sofort die nächste Abrechnung da. Der Tipp
+    // auf die alte darf sie nicht ungesehen wegräumen.
+    if (aktion.runde !== undefined && aktion.runde !== p.runde) return p;
     if (!pauseSitze(p).includes(sitz) || p.weiter.includes(sitz)) return p;
     const weiter = [...p.weiter, sitz];
     const offen = pauseSitze(p).filter((s) => !weiter.includes(s));

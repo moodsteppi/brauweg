@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 
 import { DINGE, DINGMASS, GRUND, HOCHPLATTEN, INNEN, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, liegtUeber, MAUERN, MOEBEL, festmacher, RAUMSCHIFF, SCHRANK, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { menschSchritt, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
+import { winkelIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import { aufsGelaende, GARAGE, GARAGENTIEFE, GARAGENTOR, INNEN as HAUS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { GRUEN, GRUENHOCH } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { ALIEN, DT as TAKT, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -406,7 +408,8 @@ describe('Kamera des Alien', () => {
     for (const [x, z] of [[GRUND.x0, GRUND.z0], [GRUND.x1, GRUND.z0], [GRUND.x0, GRUND.z1], [GRUND.x1, GRUND.z1]] as const) {
       const b = lasse(k, 4, { x, z }, seiten);
       expect(b.ort.x - halb).toBeGreaterThan(GRUND.x0 - 1);
-      expect(b.ort.x + halb).toBeLessThan(GRUND.x1 + 1);
+      // Rechts unten steht die Garage noch ein Stück über den Zaun hinaus.
+      expect(b.ort.x + halb).toBeLessThan((z > GARAGE.z0 ? GARAGE.x1 : GRUND.x1) + 1.5);
     }
   });
 
@@ -474,15 +477,15 @@ describe('Wackeln', () => {
 
 describe('In der tieferen Garage', () => {
   /** Neben dem Raumschiff, ringsum frei. */
-  const frei = { x: 55.4, z: 57.5 };
+  const frei = { x: 79.5, z: 28.9 };
   it('steht die Kamera eines Menschen genauso hinter ihm wie im Haus, nur tiefer, und nie unter ihrem Boden', () => {
-    const drueben = new Menschkamera().bild(0, lage({ ...frei, y: -GARAGENTIEFE })), hier = new Menschkamera().bild(0, lage());
+    const quer = (): Menschkamera => { const k = new Menschkamera(); k.neu(winkelIn(0)); return k; }, drueben = quer().bild(0, lage({ ...frei, y: -GARAGENTIEFE })), hier = new Menschkamera().bild(0, lage());
     expect(drueben.ort.y).toBeCloseTo(hier.ort.y - GARAGENTIEFE);
     expect(drueben.neigung).toBeCloseTo(hier.neigung);
-    for (const dy of [-900, 900]) { const k = new Menschkamera(); k.bild(0, lage({ ...frei, y: -GARAGENTIEFE })); k.drehe(0, dy); const b = k.bild(0, lage({ ...frei, y: -GARAGENTIEFE })); expect(b.ort.y).toBeGreaterThan(bodenhoehe(b.ort) + 0.4); }
+    for (const dy of [-900, 900]) { const k = quer(); k.bild(0, lage({ ...frei, y: -GARAGENTIEFE })); k.drehe(0, dy); const b = k.bild(0, lage({ ...frei, y: -GARAGENTIEFE })); expect(b.ort.y).toBeGreaterThan(bodenhoehe(b.ort) + 0.4); }
   });
   it('duckt sie sich unter dem Raumschiff mit, auch wenn das im Bild tiefer steht', () => {
-    const b = new Menschkamera().bild(0, lage({ x: RAUMSCHIFF.x - 1, y: -GARAGENTIEFE, z: RAUMSCHIFF.z })), oben = new Menschkamera().bild(0, lage({ x: RAUMSCHIFF.x, y: RAUMSCHIFF.boden - GARAGENTIEFE, z: RAUMSCHIFF.z }));
+    const b = new Menschkamera().bild(0, lage({ x: RAUMSCHIFF.x, y: -GARAGENTIEFE, z: RAUMSCHIFF.z + 1 })), oben = new Menschkamera().bild(0, lage({ x: RAUMSCHIFF.x, y: RAUMSCHIFF.boden - GARAGENTIEFE, z: RAUMSCHIFF.z }));
     expect(b.ort.y).toBeLessThan(RAUMSCHIFF.unten - GARAGENTIEFE);
     expect(oben.neigung).toBeGreaterThan(b.neigung + 0.2);
   });
@@ -493,11 +496,11 @@ describe('In der tieferen Garage', () => {
     expect(b.ort.z).toBeGreaterThan(f.z - 2.6);
   });
   it('sinkt die des Alien mit seiner Hand hinab, ohne Ruck, und zeigt die Hand gleich groß', () => {
-    const k = new Alienkamera(), start = { x: 57.4, z: 44 };
+    const k = new Alienkamera(), start = { x: 66, z: 26.9 };
     let vorher = k.bild(0, start, QUER).ort.y;
     const oben = vorher;
-    for (let z = start.z; z < 58; z += 6 * DT) { const y = k.bild(DT, { x: start.x, z }, QUER).ort.y; expect(Math.abs(y - vorher)).toBeLessThan(0.06); vorher = y; }
-    for (let i = 0; i < 180; i++) vorher = k.bild(DT, { x: start.x, z: 58 }, QUER).ort.y;
+    for (let x = start.x; x < 80; x += 6 * DT) { const y = k.bild(DT, { x, z: start.z }, QUER).ort.y; expect(Math.abs(y - vorher)).toBeLessThan(0.06); vorher = y; }
+    for (let i = 0; i < 180; i++) vorher = k.bild(DT, { x: 80, z: start.z }, QUER).ort.y;
     expect(vorher).toBeCloseTo(oben - GARAGENTIEFE, 1);
   });
   it('passt sie auch in der Übersicht ganz ins Bild, bis hinunter auf den Boden', () => {
@@ -506,7 +509,7 @@ describe('In der tieferen Garage', () => {
       k.uebersicht = true;
       let b = k.bild(0, frei, seiten);
       for (let i = 0; i < 240; i++) b = k.bild(DT, frei, seiten);
-      for (const x of [GARAGE.x0, GARAGE.x1]) { const p = imBild(b, seiten, { x, y: -GARAGENTIEFE, z: GARAGE.z1 }); expect(Math.max(Math.abs(p.x), Math.abs(p.y)), name).toBeLessThanOrEqual(1); }
+      for (const x of [GARAGE.x0, GARAGE.x1]) for (const z of [GARAGE.z0, GARAGE.z1]) { const p = imBild(b, seiten, { x, y: -GARAGENTIEFE, z }); expect(Math.max(Math.abs(p.x), Math.abs(p.y)), name).toBeLessThanOrEqual(1); }
     }
   });
 });
@@ -561,17 +564,17 @@ describe('Sehstrahl ins Haus', () => {
   });
   it('trifft auch den tieferen Boden der Garage, genau wo man ihn sieht, und davor und daneben den im Haus und die Wiese', () => {
     const boden = (p: { x: number; z: number }) => ({ ...p, y: bodenhoehe(p) });
-    for (let x = GARAGE.x0 + 0.5; x < GARAGE.x1; x += 1.3) for (let z = HAUS.z1 - 2; z < GARAGE.z1; z += 0.9) {
+    for (let x = HAUS.x1 - 2; x < GARAGE.x1; x += 0.9) for (let z = GARAGE.z0 + 0.5; z < GARAGE.z1; z += 1.3) {
       const k = new Alienkamera().bild(0, { x, z }, QUER).ort, w = boden({ x, z }), l = weit(w, k), p = strahlAufArena(k, { x: (x - k.x) / l, y: (w.y - k.y) / l, z: (z - k.z) / l }, [])!;
       // Ohne Möbel: Auf dem Podest und den Stufen ginge es sonst tiefer weiter. Am Rand der Mauer liegt die Schräge davor.
-      if ((x > GARAGENTOR.von && x < GARAGENTOR.bis) || (z > HAUS.z1 - 1.5 && z < GARAGE.z0 + 0.2)) continue;
+      if ((z > GARAGENTOR.von && z < GARAGENTOR.bis) || (x > HAUS.x1 - 1.5 && x < GARAGE.x0 + 0.2)) continue;
       expect(Math.hypot(p.x - x, p.z - z), `${x} ${z}`).toBeLessThan(0.02);
     }
-    for (const p of [{ x: GARAGE.x0 - 3, z: 52 }, { x: GARAGE.x1 + 3, z: 60 }]) expect(hoeheUnter(p, OBEN)).toBe(0);
-    expect(hoeheUnter({ x: 47, z: 57 }, OBEN)).toBe(-GARAGENTIEFE);
+    for (const p of [{ x: GARAGE.x0 + 3, z: GARAGE.z0 - 3 }, { x: GARAGE.x0 + 3, z: GARAGE.z1 + 3 }, { x: TERRARIENRAUM.x0 + 17.5, z: 52 }]) expect(hoeheUnter(p, OBEN)).toBe(0);
+    expect(hoeheUnter({ x: 79, z: 37.3 }, OBEN)).toBe(-GARAGENTIEFE);
     // Auf dem Podest schwebt die Hand so hoch wie in der Küche davor.
-    expect(hoeheUnter({ x: (GARAGENTOR.von + GARAGENTOR.bis) / 2, z: GARAGE.z0 + 0.8 }, OBEN)).toBeCloseTo(0);
-    expect(aufsGelaende({ x: 47, z: 57 })).toEqual({ x: 47, z: 57 });
+    expect(hoeheUnter({ x: GARAGE.x0 + 0.8, z: (GARAGENTOR.von + GARAGENTOR.bis) / 2 }, OBEN)).toBeCloseTo(0);
+    expect(aufsGelaende({ x: 79, z: 37.3 })).toEqual({ x: 79, z: 37.3 });
   });
   it('trifft den Boden und bleibt im Garten; in den Himmel gibt es nichts', () => {
     const k = new Alienkamera().bild(0, { x: 25.4, z: 33.2 }, QUER).ort, l = weit({ x: 25.4, y: 0, z: 33.2 }, k), p = strahlAufArena(k, { x: (25.4 - k.x) / l, y: -k.y / l, z: (33.2 - k.z) / l }, OBEN)!;

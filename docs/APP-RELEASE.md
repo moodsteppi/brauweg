@@ -376,7 +376,7 @@ Plattform starten darf (in der App ohne Poker), mit dem eigenen Tagesstand;
 
 Profil-Tab ganz unten. Mit Passwort wie bisher; **neu** für Konten ohne
 Passwort: nur-Google/Apple-Konten bekommen einen Code per Mail, Gäste tippen
-LÖSCHEN (`auth/loeschen.ts`).
+LÖSCHEN (in der englischen Oberfläche DELETE; `auth/loeschen.ts`).
 
 ---
 
@@ -998,6 +998,8 @@ dieselben Namen an der Naht zum Client.
 | `Brauweg/Fehlerschirm.swift` | „Keine Verbindung" und die Probe gegen `/api/health` |
 | `Brauweg/AppDelegat.swift`, `SzenenDelegat.swift` | Einstieg, Fenster, Universal Links |
 | `Konfiguration/` | `Info.plist`, Berechtigungen `Push-NO`/`Push-YES.entitlements`, `Lokal.xcconfig` (Team-ID, ignoriert) |
+| `Brauweg/Sprache.swift` | Sprache der eigenen Schirme, nach derselben Regel wie der Client; gibt ihm die Geräteliste als `BRAUWEG_APP.sprachen` mit |
+| `Ressourcen/*.xcstrings` | Texte der Hülle deutsch und englisch: `Localizable` (eigene Schirme), `InfoPlist` (Systemabfragen) |
 | `Ressourcen/` | App-Symbol (**Platzhalter** aus `icon-1024.png`, mit eingezeichneter Rundung), Startfarbe, `PrivacyInfo.xcprivacy` |
 | `werkzeug/web-einbauen.sh` | Build-Phase: `packages/client/dist` → `Brauweg.app/web` (ohne Safari-Startbilder), dazu `stand.json` |
 | `werkzeug/pruefen.sh` | XCTests im ersten verfügbaren iPhone-Simulator |

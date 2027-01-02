@@ -28,6 +28,7 @@ import {
 import type { ReaktionMessage } from '../protocol';
 import { PfeilLinks } from '../zeichen';
 import { useSpielVorgabe } from '../spiel-vorgabe';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { useZeitgeber } from '../zeitgeber';
 import { fuehlen } from '../fuehlen';
@@ -116,6 +117,14 @@ const REAKTIONEN = ['😂', '😮', '😎', '😭', '🔥'] as const;
  * belastet wird.
  */
 const MOTIV_PAUSE_MS = 1000;
+
+/**
+ * Antwortet der Server so lange nicht auf einen Tipp, fragt der Tisch nach:
+ * neu verbinden und den Stand holen. Gemessen ab dem ersten Tipp ohne
+ * Antwort. Reicht useTable danach noch einen verwahrten Tipp nach, der nicht
+ * mehr passt, weist der Server ihn ab (`offen` im Zug).
+ */
+const NACHFRAGE_MS = 6000;
 
 /** Muss zu GURT_MAX in packages/server/src/sammlung.ts passen. */
 const GURT_FAECHER = 3;
@@ -331,7 +340,16 @@ export function Mememory({
    * fasst sie zusammen, die Zwischenstufe mit dem eigenen Platz wird nie
    * gerendert, und die Karte blieb fuer den Rest der Partie umgedreht.
    */
-  const [getippt, setGetippt] = useState<{ platz: number; revision: number } | null>(null);
+  const [getippt, setGetippt] = useState<{
+    platz: number;
+    revision: number;
+    /** Es kam keine Antwort, der Stand ist neu angefordert. */
+    nachgefragt?: boolean;
+    /** Nach dem Tipp riss die Leitung ab, vielleicht kam er nie an. */
+    abgerissen?: boolean;
+  } | null>(null);
+  /** Ob der Tipp ankam, ist offen: Erst der frische Stand sagt es. */
+  const ungewiss = getippt !== null && (getippt.nachgefragt || getippt.abgerissen);
 
   /**
    * Motive, deren Bild fertig geladen UND entpackt ist.
@@ -410,8 +428,11 @@ export function Mememory({
     tischId,
     'mememory',
     undefined,
-    undefined,
-    undefined,
+    // Zwei Faelle, in denen `getippt` ohne neue Revision faellt: Nach einer
+    // Nachfrage oder einem Abriss zeigt die erste Sicht den wahren Stand, auch
+    // wenn der Tipp nie ankam. Und lehnt der Server ihn ab, kommt keine Sicht.
+    () => setGetippt((alt) => (alt?.nachgefragt || alt?.abgerissen ? null : alt)),
+    () => setGetippt(null),
     beiReaktion,
   );
   const sicht = tisch.view?.view ?? null;
@@ -508,8 +529,10 @@ export function Mememory({
    */
   const dranJetzt = sicht?.dran ?? null;
   const fertig = sicht?.fertig ?? false;
+  /* Bricht die Plattform ab, meldet das Modul kein Ende. Das Brett ist weg, also ruft auch niemand mehr. */
+  const vorbei = fertig || tisch.view?.finished === true;
   useEffect(() => {
-    if (!sicht || fertig) return;
+    if (!sicht || vorbei) return;
     const takt = window.setInterval(() => {
       // Grundlos nur selten: einer in rund hundert Sekunden (botmemes.ts).
       if (Math.random() >= ZWISCHENRUF_CHANCE) return;
@@ -520,7 +543,7 @@ export function Mememory({
       if (wer !== undefined) wirfBotMeme(wer, 'zwischenruf');
     }, ZWISCHENRUF_TAKT_MS);
     return () => window.clearInterval(takt);
-  }, [sicht !== null, fertig, dranJetzt, wirfBotMeme]);
+  }, [sicht !== null, vorbei, dranJetzt, wirfBotMeme]);
 
   /**
    * Das Meme zum Ausgang: Wer gewonnen hat, jubelt; alle anderen nicht.
@@ -1249,6 +1272,36 @@ export function Mememory({
     if (getippt !== null && revision !== getippt.revision) setGetippt(null);
   }, [revision, getippt]);
 
+  /*
+   * Geht der Tipp unterwegs verloren, kommt weder eine neue Revision noch eine
+   * Absage, und das Brett bliebe bis zum Ende der Zugzeit zu. Der Wecker gibt
+   * es NICHT selbst frei: Vielleicht kam der Tipp an, und nur die Antwort ging
+   * verloren. Frei wird es erst mit dem frischen Stand.
+   *
+   * Haengt nicht an `getippt` selbst: Sonst finge die Frist mit jedem weiteren
+   * Tipp von vorn an, und wer ungeduldig tippt, fragte nie nach.
+   */
+  const { reconnect } = tisch;
+  const wartet = getippt !== null && !getippt.nachgefragt;
+  const getipptBei = getippt?.revision;
+  useEffect(() => {
+    if (!wartet) return;
+    const wecker = window.setTimeout(() => {
+      setGetippt((alt) => alt && { ...alt, nachgefragt: true });
+      reconnect();
+    }, NACHFRAGE_MS);
+    return () => window.clearTimeout(wecker);
+  }, [wartet, getipptBei, reconnect]);
+
+  /*
+   * Nur ein Tipp VOR dem Abriss kann verloren sein. Wer danach tippt, dessen
+   * Zug verwahrt useTable und reicht ihn nach dem Wiederverbinden nach.
+   */
+  const verbunden = tisch.status === 'open';
+  useEffect(() => {
+    if (!verbunden) setGetippt((alt) => alt && { ...alt, abgerissen: true });
+  }, [verbunden]);
+
   // -------------------------------------------------------------------------
   // Hauptmenue
   // -------------------------------------------------------------------------
@@ -1534,6 +1587,25 @@ export function Mememory({
   }
 
   // -------------------------------------------------------------------------
+  // Abgebrochen
+  // -------------------------------------------------------------------------
+
+  /* Nur das Modul meldet `fertig`. Bricht die Plattform ab, blieb das Brett
+     sonst stehen und nahm Tipps an, die der Server ablehnt. */
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        onLeave={verlasseUndZurueck}
+      />
+    );
+  }
+
+  // -------------------------------------------------------------------------
   // Brett
   // -------------------------------------------------------------------------
 
@@ -1566,11 +1638,13 @@ export function Mememory({
   const wartend = !sicht.fertig && sicht.dran !== eigenerSitz;
 
   const tippe = (platz: number): void => {
-    if (!meinZug || offenLokal.length >= 2) return;
+    if (!meinZug || ungewiss || offenLokal.length >= 2) return;
     if (sicht.besitzer[platz] !== null || offenLokal.includes(platz)) return;
     setGetippt({ platz, revision });
     spieleKlang('dreh');
-    tisch.send({ typ: 'aufdecken', platz });
+    // Der eigene, noch unbestaetigte Tipp zaehlt mit: Zwei schnelle Tipps
+    // hintereinander sind erlaubt.
+    tisch.send({ typ: 'aufdecken', platz, offen: offenLokal.length });
   };
 
   /** Die eigene Ecke — von dort starten die eigenen Reaktionen. */

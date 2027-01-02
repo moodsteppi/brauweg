@@ -7,11 +7,15 @@
  * die Ecken des Hauses, durch die Lücken in den Zäunen und die Gänge in den dicken Hecken. Über alle anderen Hecken springt oder klettert man, die zählen nicht. Im Schuhkarton führt der
  * Weg über die Sachen darin; den kennt lage.ts.
  */
-import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, PAPPE, TUEREN, DURCHGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD, BADLOECHER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { AUSSENWAENDE, GARAGE, HINDERNISSE, INNEN, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { KARTON, KARTONWAENDE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, TUEREN, DURCHGAENGE, FENSTERSPALT } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { BAD, BADLOECHER, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { GLASHAUS, SCHLUPFLOCH, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { AUSSENWAENDE, HINDERNISSE, INNEN, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
-import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { PLANETARIUM, PLANETENSTUFE, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { BADECKE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 /** So weit bleibt der Weg von jeder Ecke weg. */
 const RAND = 0.15;
@@ -53,17 +57,48 @@ interface Netz { punkte: Punkt[]; nachbarn: { nr: number; laenge: number }[][]; 
 interface Wege { rest: number[]; danach: (number | null)[] }
 
 /** Durch welche Wände es nicht geht, und die Punkte vor und hinter jedem Durchlass. Die beiden eines Paars gehören zusammen. */
-interface Plan { steht: readonly Rechteck[]; paare: readonly Paar[] }
-/** Zwischen Küche und Garage: eine Mauer vom Haus und eine von ihr. Zu Fuß geht es nur durch das Loch, auch wenn noch Bretter davor sind; die Rutsche führt nur hinein. */
-const SUEDWAND: Rechteck = { x: (INNEN.x0 + INNEN.x1) / 2, z: (INNEN.z1 + GARAGE.z0) / 2, b: INNEN.x1 - INNEN.x0 + 2, t: GARAGE.z0 - INNEN.z1 };
-/** Durch die beiden Löcher ins Bad läuft man einfach hindurch: Dort ist die Wand offen, sonst verschwände der Pfeil mitten im Loch. */
-const SUEDSTUECKE: readonly Rechteck[] = [SUEDWAND.x - SUEDWAND.b / 2, ...BADLOECHER.flatMap((l) => [l.von, l.bis]), SUEDWAND.x + SUEDWAND.b / 2]
-  .flatMap((von, i, alle) => (i % 2 ? [] : [{ ...SUEDWAND, x: (von + alle[i + 1]!) / 2, b: alle[i + 1]! - von }]));
+interface Plan { steht: readonly Rechteck[]; paare: readonly Paar[]; stufe?: Stufe }
+/** `auf` steht im Weg, außer man ist darauf oder will dorthin; dann steht `neben` im Weg. */
+interface Stufe { auf: Rechteck; neben: readonly Rechteck[] }
+/**
+ * Hinter Wohnzimmer und Küche stehen zwei Wände dicht aneinander, zwischen Küche und Garage ebenso. Wo sie offen sind, sagt der Kern: AUSSENWAENDE haben dort Lücken, für die beiden Löcher ins
+ * Bad und in den Heizraum und die Tür zu den Terrarien. Hindurch läuft man einfach, sonst verschwände der Pfeil mitten im Loch. In die Garage geht es zu Fuß nur durch das Loch
+ * hinter dem Vorratsschrank, auch wenn noch Bretter davor sind; die Rutsche führt nur hinein.
+ */
+const SUEDWAND = { z: (INNEN.z1 + BAD.z0) / 2, t: BAD.z0 - INNEN.z1 } as const;
 const LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!;
-/** Zwischen Bad und Garage liegt Garten, und quer hindurch führt der kurze Gang. */
-const DAZWISCHEN: readonly Rechteck[] = [[BAD.z0 - 1, VERBINDUNG.z0], [VERBINDUNG.z1, BAD.z1 + 1]].map(([von, bis]) => ({ x: (BAD.x1 + GARAGE.x0) / 2, z: (von! + bis!) / 2, b: GARAGE.x0 - BAD.x1, t: bis! - von! }));
-const GANG: Paar = paar('x', (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, (VERBINDUNG.z0 + VERBINDUNG.z1) / 2, VERBINDUNG.x1 - VERBINDUNG.x0);
-const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...SUEDSTUECKE, ...DAZWISCHEN], paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], GANG, ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
+/**
+ * Hoch oben im Bad das gekippte Fenster, der einzige Weg in den Wildgarten und zurück. Hier bleibt die Wand zu, und das Zeichen steht erst auf dem Brett: Hinge es gleich am Ziel dahinter,
+ * wüsste niemand, dass man klettern muss. `BRETTNAH`: Wer so nah auf dem Brett steht, dem zeigt es schon auf die andere Seite.
+ */
+const FENSTER: readonly Punkt3[] = [FENSTERSPALT.a, FENSTERSPALT.b], BRETTNAH = { weit: 0.5, hoch: 1.5 } as const;
+/** Um diese Ecke vom Bad herum reicht der Wildgarten. */
+const GARTENECKE: Punkt = { x: BADECKE.x - DAVOR, z: BADECKE.z + DAVOR };
+/** Der Tunnel und die Luke darin. Am Kreuzungspunkt sieht man in alle drei Richtungen, also steht dort noch einer. */
+const KREUZUNG: Punkt = { x: mitte(TUNNELLUKE), z: (VERBINDUNG.z0 + VERBINDUNG.z1) / 2 };
+const TUNNEL: readonly Paar[] = [paar('x', (VERBINDUNG.x0 + VERBINDUNG.x1) / 2, KREUZUNG.z, VERBINDUNG.x1 - VERBINDUNG.x0), [KREUZUNG, { x: KREUZUNG.x, z: HEIZRAUM.z1 - DAVOR }]];
+/** Das Glashaus der Kreatur steht auf einem Tisch, darunter läuft man einfach hindurch. Nur wer darin ist, muss wissen, wo es hinausgeht: durchs Schlupfloch. */
+const streifen = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0 });
+const GLAS: readonly Rechteck[] = (({ x0, x1, z0, z1, wand }) => [streifen(x0, x1, z0, z0 + wand), streifen(x0, x0 + wand, z0, z1), streifen(x1 - wand, x1, z0, z1), streifen(x0, SCHLUPFLOCH.x0, z1 - wand, z1), streifen(SCHLUPFLOCH.x1, x1, z1 - wand, z1)])(GLASHAUS);
+const GLASWEGE: readonly Paar[] = [paar('z', GLASHAUS.z1 - GLASHAUS.wand / 2, (SCHLUPFLOCH.x0 + SCHLUPFLOCH.x1) / 2, GLASHAUS.wand), ...ecken(GLASHAUS, DAVOR)];
+/** Das große Aquarium reicht vom Boden bis zur Decke: Herum geht es nur außen, hinein durch eine Wasserhaut (beckenweg.ts). Die anderen Terrarien stehen auf Tischen, da läuft man darunter hindurch. */
+const TANK: Rechteck = { x: (BECKEN.x0 + BECKEN.x1) / 2, z: (BECKEN.z0 + BECKEN.z1) / 2, b: BECKEN.x1 - BECKEN.x0, t: BECKEN.z1 - BECKEN.z0 };
+/** Der Tisch mit dem kleinen Planeten: Unter der Platte läuft man hindurch, um Fuß und Stufe herum. Er steht genau zwischen der Tür und der unteren Wasserhaut. */
+const PLANETENTISCH = ((m): { x0: number; x1: number; z0: number; z1: number } => ({ x0: Math.min(...m.map((f) => f.x - f.b / 2)), x1: Math.max(...m.map((f) => f.x + f.b / 2)), z0: Math.min(...m.map((f) => f.z - f.t / 2)), z1: Math.max(...m.map((f) => f.z + f.t / 2)) }))(MOEBEL.filter((m) => m.art === 'planetenfuss' || m.art === 'planetenstufe'));
+const FUSSHINTEN: Rechteck = streifen(PLANETENTISCH.x0, PLANETENTISCH.x1, PLANETARIUM.z - PLANETARIUM.glas, PLANETENTISCH.z1);
+/**
+ * Was vor der Scheibe liegt, ist beides: im Weg für alle, die vorbeiwollen, und die Treppe für alle, die hinauf zum Wurmloch oder zum Hebel wollen. Wäre es nur ein Klotz, läge das Ziel
+ * mitten darin, und der Pfeil pendelte davor ohne Ende hin und her. Dafür zählen dann die Ränder der Platte daneben: Sonst führte er von der Seite unter den Tisch.
+ */
+const BUECHERTREPPE: Stufe = {
+  auf: streifen(PLANETENTISCH.x0, PLANETENTISCH.x1, PLANETENTISCH.z0, PLANETARIUM.z - PLANETARIUM.glas),
+  // Bis an die Bücher heran, nicht nur bis an den breiteren Fuß unter der Platte: Durch die Lücke dazwischen ging es sonst am Stapel vorbei unter den Tisch.
+  neben: [[-PLANETARIUM.tisch, -PLANETENSTUFE.b / 2 - RAND], [PLANETENSTUFE.b / 2 + RAND, PLANETARIUM.tisch]]
+    .map(([von, bis]) => streifen(PLANETARIUM.x + von!, PLANETARIUM.x + bis!, PLANETARIUM.z - PLANETARIUM.tisch, PLANETARIUM.z + PLANETARIUM.tisch)),
+};
+/** Breit wie eine Zimmertür, also auch hier je ein Punkt am Rand. */
+const TERRARIENWEGE: readonly Paar[] = [TERRARIENTUER.von + 1, mitte(TERRARIENTUER), TERRARIENTUER.bis - 1].map((l) => paar('z', SUEDWAND.z, l, SUEDWAND.t));
+const HAUSPLAN: Plan = { steht: [...MAUERN, ...KARTONWAENDE, ...AUSSENWAENDE, TANK, FUSSHINTEN], stufe: BUECHERTREPPE, paare: [...DURCHLAESSE, [LOCH.a, LOCH.b], [FENSTERSPALT.a, FENSTERSPALT.b], [GARTENECKE, GARTENECKE], ...TUNNEL, ...TERRARIENWEGE, ...ecken(BECKEN, DAVOR), ...ecken(PLANETENTISCH, DAVOR), ...BADLOECHER.map((l) => paar('z', SUEDWAND.z, mitte(l), SUEDWAND.t)), ...ecken(KARTON, PAPPE.dicke + DAVOR)] };
 const UM_DIE_ECKE = 1.2;
 const GARTENPLAN: Plan = {
   steht: [...AUSSENWAENDE, ...HINDERNISSE.filter((h) => h.art === 'zaun' || h.art === 'dickhecke')],
@@ -74,8 +109,12 @@ const GARTENPLAN: Plan = {
   ],
 };
 
-function baueNetz({ steht, paare }: Plan): Netz {
-  const sieht = (a: Punkt, b: Punkt): boolean => !steht.some((r) => trifft(a, b, r));
+function baueNetz({ steht, paare, stufe }: Plan): Netz {
+  const sieht = (a: Punkt, b: Punkt): boolean => {
+    if (steht.some((r) => trifft(a, b, r))) return false;
+    if (!stufe) return true;
+    return trifft(a, a, stufe.auf) || trifft(b, b, stufe.auf) ? !stufe.neben.some((r) => trifft(a, b, r)) : !trifft(a, b, stufe.auf);
+  };
   const punkte = paare.flat(), nachbarn: Netz['nachbarn'] = punkte.map(() => []);
   punkte.forEach((p, i) => {
     for (let j = i + 1; j < punkte.length; j++) {
@@ -110,16 +149,21 @@ export interface Wegstueck { /** Von hier an: Zum ersten Punkt geht es geradeaus
 
 interface Fund { laenge: number; ueber: number | null; ziel: Punkt }
 /** Jedes Gerät braucht nur einen je Netz. `ziele` müssen immer dieselben Objekte sein. */
-export type Wegweiser = (von: Punkt, ziele: readonly Punkt[]) => Wegstueck | null;
+/** `y` braucht es am Kippfenster, wo zählt, ob man oben auf dem Brett steht oder darunter, und beim Glashaus: darin oder unter dem Tisch. */
+export type Wegweiser = (von: Punkt & { y?: number }, ziele: readonly Punkt[]) => Wegstueck | null;
+/** Wer schon auf der Platte steht, geht dort am Glas entlang und nicht erst wieder hinunter zur Treppe. */
+const obenAmPlaneten = ({ x, y, z }: Punkt & { y?: number }): boolean =>
+  y !== undefined && y > PLANETARIUM.boden - 0.1 && Math.max(Math.abs(x - PLANETARIUM.x), Math.abs(z - PLANETARIUM.z)) < PLANETARIUM.tisch + RAND;
 export const gartenweiser = (): Wegweiser => wegweiser(GARTENPLAN);
 export function wegweiser(plan: Plan = HAUSPLAN): Wegweiser {
-  const netz = baueNetz(plan);
+  const draussen = baueNetz(plan), imGlas = plan === HAUSPLAN ? baueNetz({ steht: [...plan.steht, ...GLAS], paare: [...plan.paare, ...GLASWEGE] }) : draussen;
   return (von, ziele) => {
+    const netz = von.y !== undefined && hinterGlas({ x: von.x, y: von.y, z: von.z }) ? imGlas : draussen;
     let bestes: Fund | null = null;
     const nimm = (laenge: number, ueber: number | null, ziel: Punkt): void => { if (!bestes || laenge < bestes.laenge) bestes = { laenge, ueber, ziel }; };
     const zuSehen = netz.punkte.flatMap((p, nr) => (netz.sieht(von, p) ? [{ nr, laenge: weit(von, p) }] : []));
     for (const ziel of ziele) {
-      if (netz.sieht(von, ziel)) { nimm(weit(von, ziel), null, ziel); continue; }
+      if (netz.sieht(von, ziel) || (obenAmPlaneten(von) && trifft(ziel, ziel, BUECHERTREPPE.auf))) { nimm(weit(von, ziel), null, ziel); continue; }
       const { rest } = wegeNach(netz, ziel);
       for (const { nr, laenge } of zuSehen) nimm(laenge + rest[nr]!, nr, ziel);
     }
@@ -131,6 +175,8 @@ export function wegweiser(plan: Plan = HAUSPLAN): Wegweiser {
       if (netz.sieht(von, netz.punkte[n]!)) weg.length = 0;
       weg.push(netz.punkte[n]!);
     }
+    const brett = FENSTER.find((p) => p === weg[0]), drueben = brett && FENSTER.includes(weg[1] as Punkt3);
+    if (brett && drueben && von.y !== undefined && Math.abs(von.y - brett.y) < BRETTNAH.hoch && weit(von, brett) < BRETTNAH.weit) weg.shift();
     return { weg: [...weg, b.ziel], laenge: b.laenge };
   };
 }

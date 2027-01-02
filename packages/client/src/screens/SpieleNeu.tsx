@@ -104,6 +104,9 @@ const BESTEHENDE_BANNER = new Set(KATEGORIEN.flatMap(k => k.spiele));
 
 const MIT_THEMEN = new Set(['doppelkopf', 'skat', 'bauernskat', 'maumau', 'wizard', 'cambio', 'easypoker']);
 
+/** Funkeln für den Abschnitt „Neu“. */
+const NEU_ZEICHEN = <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" />;
+
 function Symbol({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
     <svg viewBox="0 0 24 24" className="hb-ic" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -371,6 +374,8 @@ export function SpieleNeu({
   const broSpiele = broSpieleFrei();
   const soloDa = mitManufaktur || mitFlyingbro || mitBrowort || mitBrosiedler || (!inApp && mitProSubway);
   const chips = [...chipsFuer([...spielbar.map(g => g.id), ...(imUmfang('schwimmen') ? ['schwimmen'] : [])], inApp, bald.length), ...(soloDa ? [{id:'solo',titel:t('spielwahl.allein')}] : [])];
+  // Schuhkarton: eigene Seite mit eigenem Warteraum (docs/SCHUHKARTON.md), ohne Tisch, deshalb nicht in der Liste des Servers.
+  const schuhkartonKachel = <a className="hb-sk" data-schuhkarton href="/schuhkarton" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/schuhkarton/titel.svg)'}}/><strong>{t('schuhkarton.titel')}</strong><small>1–8 · {t('spielwahl.zusatz.schuhkarton')}</small></a>;
   // Auf beiden Plattformen abstimmen, soweit der Releaseumfang es erlaubt.
   const mitAbstimmung = imUmfang('abstimmung');
 
@@ -550,6 +555,18 @@ export function SpieleNeu({
       </div>
 
       <div className="hb-spiele-rolle">
+        {/* „Neu“ steht über allem, auch über den Favoriten (Niklas, 31.12.2026): Ein neues Spiel soll man
+            sehen, ohne zu suchen. Ohne Freigabe fehlt der ganze Abschnitt. */}
+        {filter === 'alle' && imUmfang('schuhkarton') && (
+          <section className="hb-blk" aria-label={t('spielwahl.neu')}>
+            <h2 className="hb-ab">
+              <Symbol>{NEU_ZEICHEN}</Symbol>
+              {t('spielwahl.neu')}
+              <span className="hb-ab-zusatz">1</span>
+            </h2>
+            <div className="hb-reihe">{schuhkartonKachel}</div>
+          </section>
+        )}
         {/* Favoriten und „Zuletzt gespielt" stehen seit dem 28.11.2026 abends
             UNTER den Registern, als erste Reihen von „Alle" und im selben
             Kachelstil wie die Kategorien (Robin: vorher ein eigener Kasten
@@ -589,8 +606,8 @@ export function SpieleNeu({
           // Göttingen Battle Royale (19.12.2026): dieselbe Seite und Welt wie der Raid (/raid/br.html), eigene Kennung `royale`,
           // damit die Produktion es getrennt freischalten kann; ohne UMFANG (staging) da.
           const mitRoyale = k.id === 'echtzeit' && imUmfang('royale') && !inApp;
-          // Schuhkarton: eigene Seite mit eigenem Warteraum (docs/SCHUHKARTON.md), ohne Tisch, deshalb nicht in der Liste des Servers.
-          const mitSchuhkarton = k.id === 'echtzeit' && imUmfang('schuhkarton');
+          // Unter „Alle“ steht der Schuhkarton schon oben in „Neu“; hier noch einmal wäre er doppelt.
+          const mitSchuhkarton = k.id === 'echtzeit' && filter !== 'alle' && imUmfang('schuhkarton');
           const mitSchwimmen = k.id === 'karten' && imUmfang('schwimmen');
           if ((liste.length === 0 && !arenen && !mitSchwimmen && !mitRaid && !mitRoyale && !mitSchuhkarton) || !zeige(k.id)) return null;
           if (k.id === 'trink') {
@@ -608,7 +625,7 @@ export function SpieleNeu({
                 {t(k.titel)}
                 <span className="hb-ab-zusatz">{liste.length + Number(mitSchwimmen) + Number(mitRaid) + Number(mitRoyale) + Number(mitSchuhkarton) + (arenen ? 2 : 0)}</span>
               </h2>
-              <div className="hb-reihe">{mitRaid && <a className="hb-sk" data-raid href="/raid/" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/titel.webp)'}}/><strong>Göttingen Raid</strong><small>{tf('spielwahl.prototyp', { spanne: '1–24' })}</small></a>}{mitRoyale && <a className="hb-sk" data-royale href="/raid/br.html" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/br-titel.webp)'}}/><strong>Göttingen Battle Royale</strong><small>{tf('spielwahl.prototyp', { spanne: '1–10' })}</small></a>}{mitSchuhkarton && <a className="hb-sk" data-schuhkarton href="/schuhkarton" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/schuhkarton/titel.svg)'}}/><strong>{t('schuhkarton.titel')}</strong><small>1–8 · {t('spielwahl.zusatz.schuhkarton')}</small></a>}{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>{tf('spielwahl.geheimeZuege', { spanne: '2–4' })}</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
+              <div className="hb-reihe">{mitRaid && <a className="hb-sk" data-raid href="/raid/" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/titel.webp)'}}/><strong>Göttingen Raid</strong><small>{tf('spielwahl.prototyp', { spanne: '1–24' })}</small></a>}{mitRoyale && <a className="hb-sk" data-royale href="/raid/br.html" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/raid/br-titel.webp)'}}/><strong>Göttingen Battle Royale</strong><small>{tf('spielwahl.prototyp', { spanne: '1–10' })}</small></a>}{mitSchuhkarton && schuhkartonKachel}{arenen && <a className="hb-sk" href="/ice-clash" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/ice-clash/titel.webp)'}}/><strong>Bro Ice Clash</strong><small>{tf('spielwahl.geheimeZuege', { spanne: '2–4' })}</small></a>}{arenen && <a className="hb-sk" href="/tanks-online" style={{textDecoration:'none',color:'inherit'}}><span className="hb-sk-bild" style={{backgroundImage:'url(/broremote/ausbau/tanks.webp)'}}/><strong>BroTanks Online</strong><small>{tf('spielwahl.spieler', { spanne: '2–4' })}</small></a>}{liste.map(karte)}{mitSchwimmen && (
                 <button className="hb-sk" onClick={() => onSolo('schwimmen')}>
                   <span className="hb-sk-bild" style={{ backgroundImage: 'url(/kartentisch/schwimmen/abend-am-see.webp)', backgroundSize: 'cover', backgroundPosition: '78% center' }}/>
                   <strong>{t('game.schwimmen')}</strong><small>{tf('spielwahl.spieler', { spanne: '2–9' })}</small>

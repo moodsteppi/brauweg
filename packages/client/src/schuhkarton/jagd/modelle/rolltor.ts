@@ -8,7 +8,7 @@
  */
 import type { Bone } from 'three';
 
-import { LOCH, ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { LOCH_MASS as LOCH, ROLLTOR_MASS as ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { AUSSENWAND } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';

@@ -176,6 +176,14 @@ export interface TafelrundePartie {
    * zu erweitern, das im Betrieb nie jemand setzt.
    */
   readonly regler?: Kampfregler;
+  /**
+   * Plaetze, die von Anfang an ein Bot spielt (`botSeats` der Plattform).
+   *
+   * Nur `amZug` liest das Feld: Es nennt diese Sitze zuerst. Ohne Bots am
+   * Tisch fehlt es, ebenso in Snapshots aus der Zeit vor dem 02.01.2027; dann
+   * gilt die reine Sitzreihenfolge. In die Sicht geht es nicht.
+   */
+  readonly botSitze?: readonly number[];
 }
 
 /**
@@ -470,6 +478,7 @@ export function erstellePartie(
   sitze: readonly number[],
   saat: Saat,
   regler?: Kampfregler,
+  botSitze?: readonly number[],
 ): TafelrundePartie {
   const heere: Record<number, Heer> = {};
   for (const sitz of sitze) heere[sitz] = neuesHeer(regeln);
@@ -486,6 +495,7 @@ export function erstellePartie(
     // Nur setzen, wenn wirklich einer mitkam: Ein Feld mit `undefined` steht
     // sonst in jedem Snapshot und in jedem `deepEqual` einer Probe.
     ...(regler ? { regler } : {}),
+    ...(botSitze && botSitze.length > 0 ? { botSitze: [...botSitze] } : {}),
   };
 
   /*
@@ -571,16 +581,29 @@ export function darfImKampfHandeln(partie: TafelrundePartie, sitz: number): bool
  * Verlassen-Regel greifen — dieselbe Kruecke wie bei Eiland.
  *
  * Der Server prueft `currentActor` beim Handeln NICHT; wer handeln darf, sagt
- * `darfHandeln`. Genannt wird der kleinste Sitz, der noch nicht bereit ist:
- * Waere es ein fester Sitz, liefe dessen Uhr auch dann, wenn er laengst
- * fertig ist, und die eines Truedlers nie.
+ * `darfHandeln`. Genannt wird ein Sitz, der noch nicht bereit ist: Waere es
+ * ein fester Sitz, liefe dessen Uhr auch dann, wenn er laengst fertig ist, und
+ * die eines Truedlers nie.
+ *
+ * ZUERST DIE BOTS, dann die Menschen, jeweils der kleinste offene Sitz. Die
+ * Plattform plant Botzuege nur fuer den genannten Sitz. Bis zum 02.01.2027 galt
+ * die reine Sitzreihenfolge: Sass vor den Auffuell-Bots ein Mensch, der spaet
+ * oder nie "Bereit" tippte, kamen sie bis zum Ende der Ladenfrist nicht dran
+ * und kaempften mit leerem oder altem Brett. Den Menschen kostet der Vortritt
+ * nichts, er darf die ganze Zeit handeln. Und sind die Bots fertig, ist er
+ * wieder der genannte Sitz: Daran haengt, dass die Plattform ihn nach
+ * abgelaufener Frist als abwesend zaehlt (`advancePhase` in runtime/party.ts).
  */
 export function amZug(partie: TafelrundePartie): number | null {
   if (partie.fertig || partie.phase !== 'vorbereitung') return null;
-  // Verlassene Sitze überspringen: Für sie spielt seit dem 05.12.2026 kein Bot
-  // mehr (`ohneBotVertretung` in adapter.ts). Stünde einer vorne, käme die
-  // Plattform nie zu den Auffüller-Bots dahinter, und die kauften nichts.
-  return sitzeVon(partie).find((s) => darfHandeln(partie, s) && !partie.heere[s]?.verlassen) ?? null;
+  const offen = sitzeVon(partie).filter((s) => darfHandeln(partie, s));
+  const bot = offen.find((s) => partie.botSitze?.includes(s));
+  if (bot !== undefined) return bot;
+  // Verlassene Menschen überspringen: Für sie spielt seit dem 05.12.2026 kein Bot
+  // mehr (`ohneBotVertretung` in adapter.ts). Stünde einer vorne, wartete die
+  // Plattform auf ihn statt auf den nächsten, der noch da ist — und käme in
+  // einer Partie ohne `botSitze` nie zu den Auffüll-Bots dahinter.
+  return offen.find((s) => !partie.heere[s]?.verlassen) ?? null;
 }
 
 // ---------------------------------------------------------------------------

@@ -20,7 +20,6 @@ const BILDER: Record<string, string> = {
   spInSolo: '🎯',
   soloLeadsOut: '🚪',
   hochzeit: '💍',
-  stilleHochzeit: '🤫',
   armut: '💸',
   armutAnnounceReturnedTrumps: '📢',
   schmeiss5Luschen: '🗑️',

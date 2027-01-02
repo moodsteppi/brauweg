@@ -8,20 +8,25 @@
  * Dazu der Eingabepuffer, der aus unregelmäßig eintreffenden Nachrichten einen Schritt je Takt macht.
  */
 import { DURCHGAENGE, ROHRGAENGE, flaecheUnter, flitzerKoerper, gangDauer, gangHaltung, gangOrt, imFall, istFrei, kanteBei, klemme, kreisGegen, liegtUeber, springtAb, stehtImWeg, SPROSSEN_BIS, FARBWEG, STEIGWEG, umkehrbar, unterkante } from './arena.js';
+import { imBecken } from './badmoebel.js';
 import { anDerKante, aufBrettern, imHolpern, inPfuetze, vorSchranke } from './autostrecke.js';
 import { aufsGelaende, imWasser, vorDerWand } from './grund.js';
+import { richtungImPlan } from './garagenplan.js';
 import { beginneBlattsprung, faengtBlatt, federe, springtInsBlatt } from './blattsprung.js';
+import { beginneNetz, verfaengtSich, windeDurch } from './lasernetz.js';
 import { fliege, hangle, ziele, type Luftvorfall } from './luftweg.js';
 import { gruenBei, gruenTempo } from './gruen.js';
 import { STROEMUNG, flussBei } from './wildgarten.js';
+import { tauche, tauchtEin } from './tauchen.js';
 import { insWasser, schwimmen, treibeMit } from './schwimmen.js';
 import { nahWanne, RUHIGES_BAD } from './wanne.js';
 import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
-import { kopieRitt, reite, type Rittwas } from './ritt.js';
+import { aufDemSims, einstiegVoraus, haeltNoch, type Offen } from './einstieg.js';
+import { kopieRitt, reite, rittHinaus, type Rittwas } from './ritt.js';
 import { ansatz, drinPruefen, schluepfe } from './schluepfen.js';
 import { STADTEBENE, STADTFEST, imKanal, imStadt, inDerStadt, stadtwechsel } from './stadt.js';
 import { lochBei, TIEFE, untenDrin, zwischenErde } from './tunnel.js';
-import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Fahrt, Flaeche, Kletterhalt, Lauffigur, MenschZustand, Punkt, Punkt3, Wandhalt } from './typen.js';
+import type { Armzug, Badlage, Blattwas, DingStand, Eingabe, Fahrt, Flaeche, Fliegerstand, Kletterhalt, Lauffigur, MenschZustand, Netzwas, Punkt, Punkt3, Wandhalt } from './typen.js';
 import { BLATT, DURCHGANG, FARBEIMER, FLITZER, GARTENWERTE, KANTE, KARTONWERTE, KLETTERN, MENSCH, ROHRWERTE, STURZ, TUNNELWERTE, WURF } from './werte.js';
 import { bleibKleben, haengtAnWand, haltBei, klebeSchritt } from './wandkleben.js';
 
@@ -30,7 +35,7 @@ export type Vorfall =
   | { art: 'sprung' }
   /** So tief ging es, gemessen von der Absprungfläche; negativ, wenn es hinaufging. */
   | ({ art: 'landung'; hoehe: number } & Aufprall)
-  /** Eben in ein Rohr hineingelaufen oder daraus heraus, oder aus der Luft in ein Loch im Boden gefallen: Das braucht keinen Druck und geschieht darum hier. */
+  /** Eben in einen offenen Durchgang oder ein Rohr hineingelaufen oder aus der Luft in ein Loch im Boden gefallen: Das braucht keinen Druck und geschieht darum hier. */
   | { art: 'gang'; nr: number; rueck: boolean }
   /** Am anderen Ende eines Durchgangs angekommen. */
   | { art: 'durch'; nr: number }
@@ -38,8 +43,13 @@ export type Vorfall =
   | { art: 'schlupf'; ding: number; raus: boolean; aussen: Punkt }
   /** In die Wanne gefallen (`hinein`) oder beim Schwimmen danebengezogen. `laut`: So hört es das Alien. */
   | { art: 'platsch'; laut: boolean; hinein: boolean }
+  /** Durch die Wasserhaut vom Aquarium, und der kurze Druck, mit dem man einen Fisch loslässt. */
+  | { art: 'wasserhaut'; hinein: boolean }
+  | { art: 'fisch'; fisch: number }
   /** Auf den Blättern der Liane; `nr`: auf welchem. */
   | { art: 'blatt'; was: Blattwas; nr: number; folge: number; genau: boolean }
+  /** Im Lasernetz; `nr`: an welcher Ebene, `hin`: in welche Richtung. */
+  | { art: 'netz'; was: Netzwas; nr: number; hin: 1 | -1; folge: number; genau: boolean }
   /** Auf der Kreatur: über etwas hinweg, an die Wand, über eine Kante, mit den Flügeln, wieder unten. */
   | { art: 'ritt'; was: Rittwas; wucht: number }
   /** Mit dem Flitzer gegen etwas gefahren. */
@@ -80,7 +90,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, wurf: false, klebt: null, glatt: 0, drang: 0,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, taucht: null, luftweg: null, blatt: null, netz: null, wurf: false, klebt: null, glatt: 0, drang: 0, haelt: null,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -94,8 +104,8 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   drin: f.drin,
   fahrt: f.fahrt && { ...f.fahrt },
   ritt: f.ritt && kopieRitt(f.ritt),
-  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } },
-  wurf: f.wurf, klebt: f.klebt && { ...f.klebt }, glatt: f.glatt, drang: f.drang,
+  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, taucht: f.taucht && { ...f.taucht }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } }, netz: f.netz && { ...f.netz },
+  wurf: f.wurf, klebt: f.klebt && { ...f.klebt }, glatt: f.glatt, drang: f.drang, haelt: f.haelt && { ...f.haelt },
 });
 
 /** Lässt eine Figur dort fallen, wo sie ist, etwa aus der Hand entwischt. Ändert sie unmittelbar. */
@@ -109,8 +119,10 @@ export function fallenLassen(f: Lauffigur): void {
   f.fahrt = null;
   f.ritt = null;
   f.schwimmt = null;
+  f.taucht = null;
   f.luftweg = null;
   f.blatt = null;
+  f.netz = null;
   f.wurf = false;
   f.klebt = null;
   f.vx = f.vz = f.vy = 0;
@@ -141,8 +153,13 @@ export const gerappelt = ({ aufrappeln: a }: Pick<Lauffigur, 'aufrappeln'>): num
 
 // ---------------------------------------------------------------- Ein Schritt
 
-/** `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. `dinge`: worin man sich verstecken kann; ohne sie läuft sie überall hindurch. `bad`: Wasserstand und Boote (badlage in wanne.ts). */
-export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[], dinge: readonly DingStand[] = [], bad: Badlage = RUHIGES_BAD): Schritt {
+/** Was offen steht: Welt und Sicht haben beides. */
+export interface Offenes { durchgaenge: Offen; flieger: Pick<Fliegerstand, 'loch' | 'gummi'> }
+/**
+ * `fest`: woran sie gerade stößt (festmacher in arena.ts), denn das Alien stellt Tische um. `dinge`: worin man sich verstecken kann; ohne sie läuft sie überall hindurch. `bad`: Wasserstand und
+ * Boote (badlage in wanne.ts). `offenes`: wo sie hineinlaufen kann; ohne das kommt sie nur durch die Rohre, und ein Loch im Boden ist dann nur im Sprung offen.
+ */
+export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest: readonly Flaeche[], dinge: readonly DingStand[] = [], bad: Badlage = RUHIGES_BAD, offenes: Offenes | null = null): Schritt {
   const f = lauffigurVon(alt), vorfaelle: Vorfall[] = [];
   ueberDieSchwelle(f, eingabe, dt);
   // In Tropfstadt gelten eigene Körper, und verstecken muss man sich dort nicht.
@@ -153,24 +170,34 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   // Wer umgeworfen ist, kann nichts tun, bis er wieder steht.
   if (gedrueckt && f.liegt === 0) f.sprungWunsch = MENSCH.vorlauf;
 
-  const lenkung = f.liegt > 0 ? { x: 0, z: 0 } : gelesen(eingabe), nass = !f.ritt && nahWanne(f);
+  const will = f.liegt > 0 ? { x: 0, z: 0 } : gelesen(eingabe), nass = !f.ritt && nahWanne(f);
+  if (f.haelt && !f.gang && !haeltNoch(f.haelt, will)) f.haelt = null;
+  // Eben durchs Kippfenster geklettert und den Stick noch gedrückt: Dahinter geht es tief hinunter, da soll er sich erst neu entscheiden.
+  const lenkung = f.haelt && aufDemSims(f) ? { x: 0, z: 0 } : will;
   if (nass) { fest = bad.boote.length > 0 ? [...fest, ...bad.boote] : fest; treibeMit(f, bad, dt); }
+  // Wer aufsteigt oder einsteigt, ist frei davon.
+  if (f.fahrt || f.ritt || f.klebt || f.luftweg || f.gang) f.netz = null;
+  // Dort hineingesetzt, etwa aus der Hand gefallen.
+  tauchtEin(f, vorfaelle);
   if (f.fahrt) {
     fahren(f, f.fahrt, lenkung, flitzerKoerper(fest, dinge, f), dt, vorfaelle);
     f.sprungWunsch = 0;
   } else if (f.ritt) {
+    if (offenes) rittHinaus(f, f.ritt, lenkung, offenes);
     reite(f, f.ritt, lenkung, f.sprungWunsch > 0, fest, dinge, dt, vorfaelle);
     f.sprungWunsch = 0;
     f.amBoden = f.ritt.lage === 'boden';
   } else if (f.klebt && haengtAnWand(f)) klebe(f, f.klebt, dt, fest, vorfaelle);
   else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
-  else if (f.gang) hindurch(f, eingabe.zieht === true, dt, vorfaelle);
-  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || insFarbrohr(f, lenkung, dt, vorfaelle)) hindurch(f, false, dt, vorfaelle);
+  else if (f.gang) hindurch(f, eingabe.zieht === true, fest, dt, vorfaelle);
+  else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || insFarbrohr(f, lenkung, dt, vorfaelle) || (offenes && insOffene(f, lenkung, alt.drang, dt, offenes.durchgaenge, vorfaelle))) hindurch(f, false, fest, dt, vorfaelle);
+  else if (f.taucht) tauche(f, lenkung, eingabe.springen, dt, vorfaelle);
   else if (untenDrin(f.y) && !imStadt(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.schwimmt) schwimmen(f, lenkung, eingabe.zieht === true, fest, bad, dt, vorfaelle);
   else if (f.klettert) klettern(f, f.klettert, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (f.blatt || insBlatt(f, lenkung, vorfaelle)) aufBlaettern(f, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
+  else if (f.netz || verfaengtSich(f)) imLasernetz(f, lenkung, eingabe.zieht === true, dt, vorfaelle);
   else {
     if (!f.schlupf && f.amBoden && f.liegt === 0 && f.sprungWunsch === 0 && dinge.length > 0) {
       const weg = MENSCH.tempo * dt;
@@ -181,9 +208,11 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
     // Erst jetzt: Hängt schon der erste Takt an einer Ecke, gibt es keinen Satz, und dann darf auch niemand davon hören.
     else if (beginnt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'schlupf', ding: satz.ding, raus: satz.raus, aussen: satz.raus ? satz.nach : satz.von }); }
   }
-  if (!f.blatt && !f.fahrt && !f.ritt && !f.gang && !f.hochzug && !f.klettert && !f.schlupf && !f.luftweg) { f.blatt = faengtBlatt(f, alt.y); if (f.blatt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'blatt', was: 'landet', nr: f.blatt.nr, folge: 0, genau: false }); } }
+  tauchtEin(f, vorfaelle);
+  if (!f.taucht && !f.blatt && !f.fahrt && !f.ritt && !f.gang && !f.hochzug && !f.klettert && !f.schlupf && !f.luftweg) { f.blatt = faengtBlatt(f, alt.y); if (f.blatt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'blatt', was: 'landet', nr: f.blatt.nr, folge: 0, genau: false }); } }
   if (nass && !f.fahrt && !f.blatt) insWasser(f, bad, vorfaelle);
   if (!f.schlupf && !f.fahrt && !f.ritt) drinPruefen(f, dinge);
+  if (alt.gang && !f.gang) { const h = { nr: alt.gang.nr, winkel: Math.atan2(lenkung.x, lenkung.z) }; f.haelt = haeltNoch(h, lenkung) ? h : null; }
 
   // Erst nach dem Prüfen herunterzählen, sonst wäre der Vorlauf um einen Takt kürzer als angegeben.
   f.sprungWunsch = zaehle(f.sprungWunsch, dt);
@@ -191,8 +220,13 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   f.glatt = zaehle(f.glatt, dt);
   if (f.liegt === 0) { f.aufrappeln = null; f.klebt = null; }
   f.zustand = zustandVon(f, lenkung);
+  // Richtung und Tempo gehen in jeder Kurve 20-mal je Sekunde ans Gerät. Gekürzt wird hier und nicht erst in der Sicht, sonst rechnete die Vorhersage mit anderen Zahlen weiter als der Server.
+  f.vx = gekuerzt(f.vx); f.vz = gekuerzt(f.vz); f.winkel = gekuerzt(f.winkel); f.tempo = gekuerzt(f.tempo);
   return { figur: f, vorfaelle };
 }
+
+/** Sechs Nachkommastellen: genauer als jedes Bild, halb so lang in der Nachricht. Das || 0 macht aus -0 eine 0. */
+const gekuerzt = (v: number): number => Math.round(v * 1e6) / 1e6 || 0;
 
 /** Totzone und höchstens Länge 1: Schräg darf nicht schneller sein als geradeaus, langsamer schon. */
 function gelesen(e: Punkt): Punkt {
@@ -211,6 +245,11 @@ function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.klettert) return 'klettert';
   if (f.schlupf) return 'schluepft';
   if (f.schwimmt) return 'schwimmt';
+  if (f.taucht && f.taucht.zuckt > 0) return 'elektrisiert';
+  if (f.taucht && f.taucht.fisch !== null) return 'haengt_am_fisch';
+  // Auch wer im Wasser schwebt, kann knacken, bis er lenkt oder den Knopf drückt.
+  if (f.taucht && !f.amBoden) return GEBUNDEN.has(f.zustand) && lenkung.x === 0 && lenkung.z === 0 && !f.sprungUnten ? f.zustand : 'taucht';
+  if (f.netz) return f.netz.lage === 'steht' ? 'duckt' : f.netz.lage === 'huscht' ? 'huscht' : 'zuckt';
   if (f.blatt) return f.blatt.lage === 'fliegt' ? 'schnellt' : f.blatt.lage === 'rutscht' ? 'faellt' : 'federt';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
   if (GEBUNDEN.has(f.zustand) && lenkung.x === 0 && lenkung.z === 0) return f.zustand;
@@ -389,12 +428,28 @@ function aufBlaettern(f: Lauffigur, lenkung: Punkt, zieht: boolean, fest: readon
   f.tempo = 0;
 }
 
+// ---------------------------------------------------------------- Durch das Lasernetz
+
+/** Wann die Lücke offen ist und wohin es geht, rechnet lasernetz.ts. Hier steht nur, wie es beginnt und danach weitergeht. */
+function imLasernetz(f: Lauffigur, lenkung: Punkt, zieht: boolean, dt: number, vorfaelle: Vorfall[]): void {
+  f.netz ??= beginneNetz(f, lenkung);
+  const drueckt = zieht || f.sprungWunsch > 0;
+  f.sprungWunsch = 0;
+  f.wurf = false;
+  const fertig = windeDurch(f, f.netz, lenkung, drueckt, dt, vorfaelle);
+  aufBoden(f);
+  f.nachsicht = 0;
+  // Wer hineinfällt, ist erst unten, wenn er unten ist.
+  f.amBoden = f.y === 0;
+  if (fertig) f.netz = null;
+}
+
 // ---------------------------------------------------------------- Durch Klappe, Gitter und Boden
 
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
   const d = DURCHGAENGE[nr]!, dauer = !rueck && imFall(d, f) ? DURCHGANG.loch.fall : gangDauer(d, rueck);
-  f.hochzug = f.klettert = f.schlupf = f.schwimmt = f.blatt = null;
+  f.hochzug = f.klettert = f.schlupf = f.schwimmt = f.taucht = f.blatt = f.netz = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
   f.nachsicht = 0;
@@ -404,7 +459,7 @@ export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
 }
 
 /** Von allein geht es immer. Auf der Leiter bringt jeder Zug im Takt sie ein Stück weiter, bis sie oben ist; danebenliegen kostet nichts. */
-function hindurch(f: Lauffigur, zieht: boolean, dt: number, vorfaelle: Vorfall[]): void {
+function hindurch(f: Lauffigur, zieht: boolean, fest: readonly Flaeche[], dt: number, vorfaelle: Vorfall[]): void {
   const g = f.gang!, vorher = { x: f.x, y: f.y, z: f.z }, flog = springtAb(g);
   if (umkehrbar(g.nr) && f.sprungWunsch > 0) kehreUm(g);
   g.rest = zaehle(g.rest, dt + (g.zug ? schwinge(g.zug, zieht, dt, KARTONWERTE.zug) : 0));
@@ -419,6 +474,8 @@ function hindurch(f: Lauffigur, zieht: boolean, dt: number, vorfaelle: Vorfall[]
   f.gang = null;
   f.tempo = 0;
   if (fliegt) vorfaelle.push({ art: 'landung', hoehe: f.absprungY - f.y });
+  // Hat das Alien inzwischen etwas vor das Loch gestellt, kommt sie daneben heraus statt mitten in einem Tischbein.
+  if (f.y >= 0 && !istFrei(f.x, f.y, f.z, fest)) Object.assign(f, freiDaneben(f, fest));
   aufBoden(f);
   vorfaelle.push({ art: 'durch', nr: g.nr });
 }
@@ -452,31 +509,44 @@ function kehreUm(g: NonNullable<Lauffigur['gang']>): void {
   const d = DURCHGAENGE[g.nr]!, rueck = !g.rueck, dauer = gangDauer(d, rueck);
   Object.assign(g, { rueck, dauer, rest: dauer * (1 - g.rest / g.dauer), von: { ...(rueck ? d.b : d.a) } });
 }
-/** Ins Steigrohr läuft man hinein wie in die anderen, unten wie oben. Beide Öffnungen zeigen nach Norden, hinein geht es also immer nach +z. */
+/** Ins Steigrohr läuft man hinein wie in die anderen, unten wie oben. Beide Öffnungen zeigen im Bauplan der Garage nach oben, hinein geht es dort also immer nach +z. */
 function insSteigrohr(f: Lauffigur, lenkung: Punkt, vorfaelle: Vorfall[]): boolean {
-  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || lenkung.z < ROHRWERTE.will || lenkung.z < Math.hypot(lenkung.x, lenkung.z) * ROHRWERTE.geradezu) return false;
-  const { a, b, nr } = STEIGWEG, rueck = Math.abs(f.y - b.y) < 0.3, ende = rueck ? b : a;
-  if (Math.abs(f.y - ende.y) > MENSCH.stufe || Math.abs(f.x - ende.x) > ROHRWERTE.daneben || Math.abs(f.z - ende.z) > ROHRWERTE.heran) return false;
+  const will = richtungImPlan(lenkung).z;
+  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || will < ROHRWERTE.will || will < Math.hypot(lenkung.x, lenkung.z) * ROHRWERTE.geradezu) return false;
+  const { a, b, nr } = STEIGWEG, rueck = Math.abs(f.y - b.y) < 0.3, ende = rueck ? b : a, weg = richtungImPlan({ x: f.x - ende.x, z: f.z - ende.z });
+  if (Math.abs(f.y - ende.y) > MENSCH.stufe || Math.abs(weg.x) > ROHRWERTE.daneben || Math.abs(weg.z) > ROHRWERTE.heran) return false;
   beginneGang(f, nr, rueck);
   vorfaelle.push({ art: 'gang', nr, rueck });
   return true;
 }
 
 /**
- * Hinauf zum Farbeimer: Im Rohr zweigt es an der Wand nach Norden ab, dort läuft man einfach weiter. Es zählt erst dicht an diesem Blech, sonst stiege aus Versehen hinauf, wer nur daran vorbeiwill.
- * Oben zeigt die Haube nach Osten, wieder hinein geht es also nach Westen.
+ * Hinauf zum Farbeimer: Im Rohr zweigt es an der Wand zur Küche ab, dort läuft man einfach weiter. Es zählt erst dicht an diesem Blech, sonst stiege aus Versehen hinauf, wer nur daran vorbeiwill.
+ * Gerechnet wird im Bauplan der Garage: Dort geht es unten nach -z hinein, und oben zeigt die Haube nach +x, wieder hinein geht es also nach -x.
  */
 function insFarbrohr(f: Lauffigur, lenkung: Punkt, dt: number, vorfaelle: Vorfall[]): boolean {
   const drang = f.drang;
   f.drang = 0;
   if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.drin !== null) return false;
-  const { a, b, nr } = FARBWEG, rueck = !imRohr(f.y), l = Math.hypot(lenkung.x, lenkung.z), hin = rueck ? -lenkung.x : -lenkung.z;
+  const { a, b, nr } = FARBWEG, rueck = !imRohr(f.y), l = Math.hypot(lenkung.x, lenkung.z), will = richtungImPlan(lenkung), hin = rueck ? -will.x : -will.z;
   if (hin < ROHRWERTE.will || hin < l * ROHRWERTE.geradezu) return false;
-  if (rueck ? Math.abs(f.y - b.y) > 0.3 || Math.abs(f.z - b.z) > ROHRWERTE.daneben || Math.abs(f.x - b.x) > ROHRWERTE.heran : Math.abs(f.x - a.x) > ROHRWERTE.daneben || a.z - f.z < ROHRWERTE.halb - 0.07 || a.z - f.z > ROHRWERTE.halb + 0.1) return false;
+  const ende = rueck ? b : a, weg = richtungImPlan({ x: f.x - ende.x, z: f.z - ende.z });
+  if (rueck ? Math.abs(f.y - b.y) > 0.3 || Math.abs(weg.z) > ROHRWERTE.daneben || Math.abs(weg.x) > ROHRWERTE.heran : Math.abs(weg.x) > ROHRWERTE.daneben || -weg.z < ROHRWERTE.halb - 0.07 || -weg.z > ROHRWERTE.halb + 0.1) return false;
   // Wer eben erst zur Öffnung hereinkam, hält den Stick noch in dieselbe Richtung. Er soll sich erst entscheiden können: links, rechts oder weiter und hinauf.
   if (!rueck && drang + dt < FARBEIMER.drang) { f.drang = drang + dt; return false; }
   beginneGang(f, nr, rueck);
   vorfaelle.push({ art: 'gang', nr, rueck });
+  return true;
+}
+
+/** Alles andere, was offen steht (einstieg.ts). `drang`: So lange lief er schon bis zum letzten Takt dagegen. */
+function insOffene(f: Lauffigur, lenkung: Punkt, drang: number, dt: number, offen: Offen, vorfaelle: Vorfall[]): boolean {
+  if ((!f.amBoden && !f.taucht) || (f.taucht?.zuckt ?? 0) > 0 || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.schwimmt || f.blatt || f.netz) return false;
+  const vor = einstiegVoraus(f, lenkung, offen);
+  if (!vor || f.haelt?.nr === vor.nr) return false;
+  if (drang + dt < vor.drang - EPS) { f.drang = drang + dt; return false; }
+  beginneGang(f, vor.nr, vor.rueck);
+  vorfaelle.push({ art: 'gang', nr: vor.nr, rueck: vor.rueck });
   return true;
 }
 
@@ -561,11 +631,16 @@ function amLochVorbei(f: Lauffigur, x: number, z: number): Punkt {
   return { x: x + nx * weit + nz * entlang, z: z + nz * weit - nx * entlang };
 }
 
-/** Die nächste freie Stelle im Umkreis von einem Meter. */
-function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
-  for (let weit = 0.1; weit < 1.05; weit += 0.1) for (let i = 0; i < 16; i++) {
+/**
+ * Die nächste freie Stelle im Umkreis von einem Meter. In der Wanne von zweien: Wen ein Boot an die Wand drückt, neben Badetuch oder Stäbchen, der kommt erst auf der
+ * anderen Seite des Boots wieder hoch.
+ */
+export function freiDaneben(f: Punkt3, fest: readonly Flaeche[]): Punkt | null {
+  const bis = imBecken(f.x, f.z) ? 2.05 : 1.05;
+  for (let weit = 0.1; weit < bis; weit += 0.1) for (let i = 0; i < 16; i++) {
     const x = f.x + Math.sin((i * Math.PI) / 8) * weit, z = f.z + Math.cos((i * Math.PI) / 8) * weit;
-    if (istFrei(x, f.y, z, fest)) return { x, z };
+    // Weiter als einen Meter nur innerhalb der Wanne: Sonst käme er durch ihren Rand hinaus.
+    if ((weit < 1.05 || imBecken(x, z)) && istFrei(x, f.y, z, fest)) return { x, z };
   }
   return null;
 }

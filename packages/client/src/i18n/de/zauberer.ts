@@ -89,6 +89,7 @@ export default {
   // Trumpfwahl
   'zauberer.trumpfwahl.titel': 'Du bestimmst den Trumpf',
   'zauberer.trumpfwahl.text': 'Aufgedeckt wurde ein Zauberer, du wählst die Farbe.',
+  'zauberer.trumpfwahl.narr': 'Aufgedeckt wurde ein Narr, du wählst die Farbe.',
 
   // Abrechnung und Punktetafel
   'zauberer.abgerechnet': 'Runde {nr} abgerechnet',

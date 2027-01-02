@@ -29,6 +29,11 @@ const klemme = (w: number, a: number, b: number): number => Math.max(a, Math.min
 
 /** Im Bild, örtlich gezählt: Ist die Kamera im Hohlraum? */
 export const imHohlraum = (p: Punkt3): boolean => { const o = ausStadtbild(p); return o.z > 0 && o.z < STADTRAND.z1 + 0.2 && o.x > STADTRAND.x0 - 0.2 && o.x < STADTRAND.x1 + 0.2 && o.y > -0.2 && o.y < (unterDemBauch(o, 0) ? BAUCH.y : STADTRAND.decke); };
+/**
+ * Schaut sie aus Tropfstadt? Nur im Hohlraum zu stehen genügt nicht: Wer draußen mit dem Rücken zur Wanne steht, drückt sie durch die Fliesen hinein. Die Figur muss selbst
+ * darin sein oder durch das Loch zu sehen. Sonst verschwände das ganze Bad, obwohl man mitten darin steht.
+ */
+export const ausDerStadt = (kamera: Punkt3, figur: Punkt3): boolean => imHohlraum(kamera) && (imHohlraum(figur) || (figur.z < STADTEINGANG.z && durchsLoch(kamera, { ...figur, y: figur.y + 0.6 }, 0.6)));
 const unterDemBauch = (o: { x: number; z: number }, rand: number): boolean => o.x > BAUCH.x0 - rand && o.x < BAUCH.x1 + rand && o.z > BAUCH.z0 - rand && o.z < BAUCH.z1 + rand;
 /** Höher schaut man unter dem Bauch nicht. Beides im Bild. */
 export const augenhoehe = (p: Punkt3, y: number): number => (unterDemBauch(ausStadtbild(p), 0.1) ? Math.min(y, BAUCH.y - TORHOEHE - 0.3) : y);
@@ -79,12 +84,12 @@ export function sacht(alt: Punkt3, neu: Punkt3, dt: number): Punkt3 {
 /** So sehr zieht die Öffnung den Blick zu sich, wenn jemand auf sie zuläuft: nur dicht davor und gleich dahinter. Im Bild. */
 export const zurOeffnung = (p: Punkt3): number => { const o = ausStadtbild(p); return klemme(1 - Math.max(0, Math.abs(o.x) - 0.5) / 0.7, 0, 1) * klemme(1 - Math.max(0, Math.abs(o.z) - 0.6) / 1.2, 0, 1); };
 
-/** Die Öffnung in der Front, wo sie der Blick von `kamera` nach `ziel` durchstößt: Geht er durch das Loch, steht nichts im Weg. */
-export function durchsLoch(kamera: Punkt3, ziel: Punkt3): boolean {
+/** Die Öffnung in der Front, wo sie der Blick von `kamera` nach `ziel` durchstößt: Geht er durch das Loch, steht nichts im Weg. `rand`: So viel daneben zählt auch noch. */
+export function durchsLoch(kamera: Punkt3, ziel: Punkt3, rand = 0): boolean {
   const a = ausStadtbild(kamera), b = ausStadtbild(ziel);
   if (a.z * b.z >= 0) return true;
   const t = a.z / (a.z - b.z), x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t - TORHOEHE;
-  return Math.abs(x) < STADTEINGANG.b / 2 && y < STADTEINGANG.h;
+  return Math.abs(x) < STADTEINGANG.b / 2 + rand && y < STADTEINGANG.h + rand;
 }
 
 type Umriss = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number];

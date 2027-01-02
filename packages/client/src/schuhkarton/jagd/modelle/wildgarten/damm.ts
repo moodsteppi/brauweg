@@ -1,6 +1,6 @@
 /**
  * Der Biberdamm mit dem Schieber: kreuz und quer geschichtete Äste zwischen zwei Pfosten, in der Mitte ein altes Brett an einer Zahnstange. Rechts am Ufer steht der Bock
- * mit der Kurbelwelle. Ihre Kurbel fehlt; auf dem runden Manometer darüber sieht man, wann der Druck es zulässt zu ziehen: Steht der Zeiger im Grünen, geht es ein Stück.
+ * mit der Kurbelwelle. Ihre Kurbel fehlt. Wie schnell jemand dreht, zeigt nur der Ring auf dem Bildschirm (knackspiel/Kurbeln.tsx): Eine zweite Anzeige hier lenkte davon ab.
  *
  * Der Ursprung liegt am Boden in der Mitte des Damms (DAMM). Das Wasser kommt von −z und will nach +z. Wer kurbelt, steht mit dem Gesicht nach +z.
  */
@@ -10,6 +10,7 @@ import { DAMM } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
 import { amBoden, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, type Bastler, type P2 } from '../../../modelle/stil-haus';
 import { kreis, type Zufall } from '../formen';
+import { BOCK, KURBELGROESSE, KURBELKREIS } from './kurbelmass';
 import { kurbelform } from './werkzeuge';
 
 type P3 = readonly [number, number, number];
@@ -18,12 +19,9 @@ const AST = ['#8a6443', '#a07a52', '#74543a', '#b48d62', '#94704c'] as const, EI
 const { b: BREIT, h: HOCH } = DAMM;
 /** Die Öffnung in der Mitte, und so weit hebt sich der Schieber darin. */
 const TOR = { b: 1.5, hoch: 1.36, hub: 1.3 } as const, BALKEN = 2.62;
-/** Der Bock mit der Welle, vom Damm aus. */
-export const BOCK = { x: DAMM.kurbel.x - DAMM.x, z: DAMM.kurbel.z - DAMM.z, welle: 1.02, uhr: 1.92 } as const;
-const UHR = 0.42;
 
-export interface Dammglieder { fest: Bone; schieber: Bone; rad: Bone; ritzel: Bone; kette: Bone; kurbel: Bone; leer: Bone; zeiger: Bone; gruen: Bone; sickert: Bone; schwall: readonly Bone[]; gischt: readonly Bone[]; stamm: readonly Bone[] }
-export const dammknochen = (g: Dammglieder): Bone[] => [g.fest, g.schieber, g.rad, g.ritzel, g.kette, g.kurbel, g.leer, g.zeiger, g.gruen, g.sickert, ...g.schwall, ...g.gischt, ...g.stamm];
+export interface Dammglieder { fest: Bone; schieber: Bone; rad: Bone; ritzel: Bone; kette: Bone; kurbel: Bone; leer: Bone; sickert: Bone; schwall: readonly Bone[]; gischt: readonly Bone[]; stamm: readonly Bone[] }
+export const dammknochen = (g: Dammglieder): Bone[] => [g.fest, g.schieber, g.rad, g.ritzel, g.kette, g.kurbel, g.leer, g.sickert, ...g.schwall, ...g.gischt, ...g.stamm];
 
 function zahnrad(k: Bastler, r: number, zaehne: number, dick: number, a: Anstrich): void {
   const um = Array.from({ length: zaehne * 4 }, (_, i): P2 => { const w = (i / (zaehne * 4)) * RUND, h = i % 4 < 2 ? r : r * 0.8; return [Math.cos(w) * h, Math.sin(w) * h]; }), loecher = Array.from({ length: 4 }, (_, i) => kreis(r * 0.17, 7).map(([x, y]): P2 => [x + Math.cos(i * R + 0.4) * r * 0.46, y + Math.sin(i * R + 0.4) * r * 0.46]));
@@ -39,7 +37,7 @@ function ast(k: Bastler, a: P3, b: P3, r: number, z: Zufall, linie = 1.2): void 
 
 export function baueDamm(k: Bastler, neu: (name: string) => Bone, fein: boolean): Dammglieder {
   const n = fein ? 10 : 7, z = wuerfel(733), g: Dammglieder = {
-    fest: neu('fest'), schieber: neu('schieber'), rad: neu('rad'), ritzel: neu('ritzel'), kette: neu('kette'), kurbel: neu('kurbel'), leer: neu('leer'), zeiger: neu('zeiger'), gruen: neu('gruen'), sickert: neu('sickert'),
+    fest: neu('fest'), schieber: neu('schieber'), rad: neu('rad'), ritzel: neu('ritzel'), kette: neu('kette'), kurbel: neu('kurbel'), leer: neu('leer'), sickert: neu('sickert'),
     schwall: [0, 1, 2].map((i) => neu(`schwall${i}`)), gischt: Array.from({ length: 10 }, (_, i) => neu(`gischt${i}`)), stamm: [0, 1, 2, 3].map((i) => neu(`stamm${i}`)),
   };
   k.an(g.fest, () => {
@@ -66,20 +64,11 @@ export function baueDamm(k: Bastler, neu: (name: string) => Bone, fein: boolean)
       // Auf dem Balken wacht ein geschnitztes Schild: Zahn über Welle, das Zeichen der Biber.
       k.bei(lage(0, BALKEN + 0.02, -0.225, Math.PI), () => { k.blatt(kreis(0.17, 12).map(([x, y]): P2 => [x, y + 0.1]), MESSING, [], 0.01); k.blatt([[-0.07, 0.17], [-0.07, 0.02], [-0.005, 0.02], [-0.005, 0.17]], { farbe: '#fffbe8', linie: 0.8 }, [], 0.018); k.blatt([[0.005, 0.17], [0.005, 0.02], [0.07, 0.02], [0.07, 0.17]], { farbe: '#fffbe8', linie: 0.8 }, [], 0.018); });
     });
-    // Der Bock am Ufer mit Welle und Manometer.
+    // Der Bock am Ufer mit der Welle.
     k.bei(lage(BOCK.x, 0, BOCK.z), () => k.stueck(() => {
       for (const s of [-1, 1]) k.bei(lage(s * 0.36, 0, 0.2, 0, 0, s * 0.14), () => k.quader(0.17, 1.4, 0.26, holz('#9a7148', 1.4)));
       k.bei(lage(0, 1.26, 0.2), () => k.quader(0.86, 0.16, 0.32, holz('#84603d', 1.4)));
       k.bei(lage(0, BOCK.welle, -0.1, 0, R), () => { k.drehkoerper([[0.13, 0.04], [0.16, 0.08], [0.16, 0.3], [0, 0.3]], n, EISEN, 0.4); });
-      k.schlauch([[0, 1.36, 0.2], [0, BOCK.uhr - UHR, 0.2]], 0.05, 6, MESSING);
-      k.bei(lage(0, BOCK.uhr, 0.24, Math.PI), () => {
-        k.bei(lage(0, 0, 0, 0, R), () => k.drehkoerper([[0, -0.1], [UHR, -0.1], [UHR + 0.05, 0], [UHR + 0.03, 0.09], [UHR - 0.03, 0.09], [UHR - 0.03, 0.04], [0, 0.04]], 20, MESSING, 0.4));
-        k.blatt(kreis(UHR - 0.035, 20), { farbe: '#fffaf0', muster: 'papier', licht: [0.25, 0.35] }, [], 0.045);
-        for (let i = 0; i <= 8; i++) { const w = Math.PI * 1.25 - (i / 8) * Math.PI * 1.5, r = UHR - 0.05; k.zug([[Math.cos(w) * r, Math.sin(w) * r], [Math.cos(w) * (r - 0.06), Math.sin(w) * (r - 0.06)]], i > 6 ? '#c8313c' : FARBE.tinte, i % 2 ? 1.6 : 2.8, 0.056); }
-        // Ein Tropfen, damit klar ist, was hier drückt.
-        k.blatt([[0, -0.07], [0.055, -0.16], [0.04, -0.215], [0, -0.235], [-0.04, -0.215], [-0.055, -0.16]], { farbe: '#4a9ac0', linie: 1 }, [], 0.056);
-      });
-      k.schlauch([[0.02, BOCK.uhr - 0.2, 0.36], [-0.3, 1.5, 0.5], [-1.1, 0.7, 0.62], [-1.6, 0.4, 0.7]], 0.045, 6, papp('#c08a4a', 1));
     }));
     k.bei(amBoden(0, 0.05, 0.1), () => k.fleck(FLECK.rund, 2.7, 1.4, FARBE.loch, 0.34, 0.3)); k.bei(amBoden(BOCK.x, 0.05, BOCK.z + 0.1), () => k.fleck(FLECK.rund, 0.85, 0.6, FARBE.loch, 0.3, 0.26));
   });
@@ -92,12 +81,9 @@ export function baueDamm(k: Bastler, neu: (name: string) => Bone, fein: boolean)
   k.an(g.rad, () => zahnrad(k, 0.42, 11, 0.1, MESSING)); k.an(g.ritzel, () => zahnrad(k, 0.25, 8, 0.1, MESSING));
   // Die Kette von der Welle zum großen Rad; ihre Glieder laufen, wenn sie zieht.
   k.an(g.kette, () => { const l = Math.hypot(BOCK.x - 0.44, BOCK.welle - BALKEN + 0.02), m = Math.round(l / 0.2); for (const s of [-1, 1]) for (let i = 0; i < m; i++) k.bei(lage((i + 0.5) * (l / m), s * 0.19, 0, 0, i % 2 ? R : 0, 0), () => k.quader(0.16, 0.055, 0.055, { ...EISEN, linie: 0.8 })); });
-  k.an(g.kurbel, () => k.bei(new Matrix4().makeScale(1.15, 1.15, 1.15), () => kurbelform(k)));
+  k.an(g.kurbel, () => k.bei(new Matrix4().makeScale(KURBELGROESSE, KURBELGROESSE, KURBELGROESSE), () => kurbelform(k)));
   // Die leere Welle: ein Vierkant, rot umrandet, und daneben, was fehlt.
   k.an(g.leer, () => { k.bei(lage(0, 0, -0.2), () => k.quader(0.1, 0.1, 0.16, { farbe: '#c8d0d4', linie: 1.2 })); k.bei(lage(0, 0.05, -0.16, Math.PI), () => k.bogen(0, 0, 0.24, '#ff6a55', 5, 0.5, RUND - 0.6, 14)); k.bei(lage(0, 0.05, -0.16, Math.PI), () => k.zug([[0.09, 0.2], [0.21, 0.13], [0.2, 0.27]], '#ff6a55', 5)); });
-  k.an(g.zeiger, () => { k.blatt([[-0.03, -0.09], [0.03, -0.09], [0.012, 0.29], [-0.012, 0.29]], { farbe: '#c8313c', linie: 1.2, licht: [0.3, 0.4] }, [], 0.012); k.bei(lage(0, 0, 0.012, 0, R), () => k.drehkoerper([[0.05, 0], [0.04, 0.025], [0, 0.03]], 9, papp(FARBE.tinte, 1))); });
-  // Das Grüne auf dem Manometer, um den Winkel null herum; wie breit es ist, setzt die Lage.
-  k.an(g.gruen, () => { const bogen = (r: number): P2[] => Array.from({ length: 9 }, (_, i): P2 => { const w = R + (i / 8 - 0.5) * GRUENBREIT; return [Math.cos(w) * r, Math.sin(w) * r]; }); k.blatt([...bogen(0.2), ...bogen(0.335).reverse()].reverse(), { farbe: '#5fc13f', linie: 1.1, licht: [0.4, 0.6] }, [], 0.004); });
   // Was durch die Ritzen tropft, solange er zu ist.
   k.an(g.sickert, () => { for (const [x, y, l] of [[-0.5, 0.5, 0.3], [0.24, 0.3, 0.22], [0.62, 0.72, 0.36]] as const) k.schlauch([[x, y, 0.1], [x, y - 0.04, 0.24], [x, y - l, 0.36]], (t) => 0.035 + t * 0.02, 5, WASSER); k.bei(amBoden(0.1, 0.03, 0.6), () => k.blatt(kreis(0.5, 12).map(([a, b]): P2 => [a, b * 0.5]), { ...WASSER, linie: 1 })); });
   // Der Schwall in drei Stücken: eine Zunge, die aus dem Tor schießt, sich überschlägt und breit wird.
@@ -119,43 +105,35 @@ function zunge(k: Bastler, i: number): void {
   const [z0, z1, y0, y1] = ([[-0.2, 0.9, 1.12, 0.84], [0.9, 2, 0.84, 0.54], [2.1, 3.4, 0.54, 0.24]] as const)[i]!;
   for (const x of [-0.55, -0.12, 0.34, 0.66]) k.schlauch([[x * b, y0 - 0.03, z0], [x * b * 1.15, (y0 + y1) / 2 - 0.02 - (i === 1 ? 0.14 : 0), (z0 + z1) / 2], [x * b * 1.4, y1 - 0.02, z1]], 0.032, 4, { farbe: '#ffffff', linie: 0, licht: [0.3, 0.35] });
 }
-/** Bogenmaß auf dem Manometer: von 0 bis 1 läuft der Zeiger über einen Dreiviertelkreis. */
-const BOGEN = Math.PI * 1.5, GRUENBREIT = 0.9;
-const zeigerwinkel = (druck: number): number => BOGEN / 2 - druck * BOGEN;
-
 export interface Dammlage {
   t: number;
   /** 0 zu, 1 ganz offen: So hoch steht der Schieber. */
   weit: number;
-  /** Steckt die Kurbel, und wie weit ist sie gedreht (Umdrehungen)? */
+  /** Steckt die Kurbel, und wie weit ist sie gedreht? In Umdrehungen, für den, der davorsteht, im Uhrzeigersinn. */
   kurbel: number | null;
-  /** 0 bis 1 auf dem Manometer, und wo es grün ist. */
-  druck: number;
-  gruen: { von: number; bis: number };
   /** 0 bis 1: So heftig schießt das Wasser hindurch. */
   strom: number;
   /** 0 bis 4: So viele Stämme liegen davor. */
   staemme: number;
-  /** Kurz nach einem Fehler: Die Kette schlägt, und alles zittert. */
+  /** Es quietscht gerade: Die Kette schlägt, und alles zittert. */
   kracht?: number;
 }
 const LEER = new Matrix4().makeScale(0, 0, 0), M = new Matrix4();
-export function stelleDamm(g: Dammglieder, ort: Matrix4, { t, weit, kurbel, druck, gruen, strom, staemme, kracht = 0 }: Dammlage): void {
-  const zittert = kracht * Math.sin(t * 70) * 0.03, dreht = weit * 3.1;
+const zittern = (t: number, kracht: number): number => kracht * Math.sin(t * 70) * 0.03;
+/** So steht sie im Bild, in Umdrehungen: Quietscht es, zittert sie mit, und mit ihr die Hände daran. */
+export const kurbelstand = (kurbel: number, t: number, kracht: number): number => kurbel + (zittern(t, kracht) * 3) / RUND;
+export function stelleDamm(g: Dammglieder, ort: Matrix4, { t, weit, kurbel, strom, staemme, kracht = 0 }: Dammlage): void {
+  const zittert = zittern(t, kracht), dreht = weit * 3.1;
   g.fest.matrix.copy(ort);
   g.schieber.matrix.copy(ort).multiply(lage(zittert * 0.6, 0.02 + TOR.hub * weit, 0, 0, 0, Math.sin(weit * 21) * 0.02 + zittert));
   // Das große Rad greift in die Zahnstange, die Welle zieht es über die Kette.
   g.rad.matrix.copy(ort).multiply(lage(0.55, BALKEN - 0.02, -0.26, 0, 0, -dreht));
-  g.ritzel.matrix.copy(ort).multiply(lage(BOCK.x, BOCK.welle, BOCK.z + 0.34, 0, 0, -dreht * 1.7));
+  g.ritzel.matrix.copy(ort).multiply(lage(BOCK.x, BOCK.welle, BOCK.z + 0.34, 0, 0, dreht * 1.7));
   const dx = BOCK.x - 0.55, dy = BOCK.welle - BALKEN + 0.02, dz = BOCK.z + 0.34 + 0.26, l = Math.hypot(dx, dy, dz);
   g.kette.matrix.copy(ort).multiply(lage(0.55, BALKEN - 0.02 + zittert, -0.26, -Math.asin(dz / l), 0, 0)).multiply(M.makeRotationZ(Math.atan2(dy, Math.hypot(dx, dz)) + kracht * 0.06 * Math.sin(t * 50)));
   const welle = lage(BOCK.x, BOCK.welle, BOCK.z);
   if (kurbel === null) { g.kurbel.matrix.copy(LEER); if (weit < 1 && staemme === 0) g.leer.matrix.copy(ort).multiply(welle); else g.leer.matrix.copy(LEER); }
-  else { g.kurbel.matrix.copy(ort).multiply(welle).multiply(lage(0, 0, -0.26, 0, 0, -kurbel * RUND + zittert * 3)); g.leer.matrix.copy(LEER); }
-  // Das Zifferblatt schaut zu dem, der kurbelt, also nach −z.
-  const blatt = lage(BOCK.x, BOCK.uhr, BOCK.z + 0.24, Math.PI).multiply(lage(0, 0, 0.055)), mitte = (gruen.von + gruen.bis) / 2;
-  g.zeiger.matrix.copy(ort).multiply(blatt).multiply(lage(0, 0, 0.012, 0, 0, zeigerwinkel(klemme(druck)) + 0.03 * Math.sin(t * 23)));
-  if (kurbel !== null && weit < 1) g.gruen.matrix.copy(ort).multiply(blatt).multiply(M.makeRotationZ(zeigerwinkel(mitte))); else g.gruen.matrix.copy(LEER);
+  else { g.kurbel.matrix.copy(ort).multiply(welle).multiply(lage(0, 0, -KURBELKREIS.vor, 0, 0, kurbelstand(kurbel, t, kracht) * RUND)); g.leer.matrix.copy(LEER); }
   if (weit < 0.05 && staemme === 0) g.sickert.matrix.copy(ort).multiply(M.makeScale(1, 1 + 0.06 * Math.sin(t * 9), 1)); else g.sickert.matrix.copy(LEER);
   g.schwall.forEach((b, i) => {
     const da = klemme(strom * 3 - i), auf = klemme(0.12 + weit * 1.05);

@@ -13,7 +13,7 @@ import type { Durchgang, Mensch, Punkt3 } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DT, KANTE, KARTONWERTE, MENSCH, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { E, HAUS, IM_KARTON, gemeldet, greife, handUeber, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
+import { E, HAUS, IM_KARTON, gemeldet, greife, handUeber, laufHinein, runde, rundeMitAlien, schlage, spiele, takte } from './jagd-hilfe.js';
 
 const alle = (r: Runde): Mensch[] => r.welt.menschen;
 /** Dieser Weg gilt, kein anderer, auch nicht das Startloch. */
@@ -259,7 +259,7 @@ test('gleich draußen vor jedem Weg liegt ein Loch im Boden, und durch die Tunne
 
 // ---------------------------------------------------------------- Die Leiter
 
-test('die Leiter bringt jeden hinaus, der nur hinläuft und drückt: von jedem Startplatz, ohne einen Sprung, gleich welcher Weg gerade gilt', () => {
+test('die Leiter bringt jeden hinaus, der nur auf sie zuläuft: ohne einen Druck, von jedem Startplatz, ohne einen Sprung, gleich welcher Weg gerade gilt', () => {
   for (let s = 1; s <= 12; s++) {
     const r = runde(5, s);
     for (const f of alle(r)) {
@@ -269,7 +269,7 @@ test('die Leiter bringt jeden hinaus, der nur hinläuft und drückt: von jedem S
         if (!f.gang) {
           const dx = LEITER.a.x - f.x, dz = LEITER.a.z - f.z, l = Math.hypot(dx, dz);
           if (l > 0.3) r.handeln(f.sitz, { art: 'laufen', x: dx / l, z: dz / l, springen: false });
-          else { assert.ok(tun(r, f)); los = r.welt.zeit; }
+          else { assert.ok(laufHinein(r, f, LEITER.nr)); los = r.welt.zeit; }
         }
         r.schritt();
         assert.ok(!f.gang || f.gang.nr === LEITER.nr);
@@ -284,7 +284,7 @@ test('die Leiter bringt jeden hinaus, der nur hinläuft und drückt: von jedem S
 test('hinauf geht es Sprosse für Sprosse, nie zurück, erst oben über den Rand und nie durch die Pappe', () => {
   const r = runde(1), f = alle(r)[0]!, hoehen: number[] = [];
   versetze(f, LEITER.a);
-  tun(r, f);
+  assert.ok(laufHinein(r, f, LEITER.nr));
   let pausen = 0;
   while (f.gang) {
     const y = f.y, war = imKarton(f);
@@ -304,7 +304,7 @@ test('im Takt gezogen geht es auf der Leiter schneller; danebenliegen und hämme
   const dauer = (takt: number): number => {
     const r = runde(1), f = alle(r)[0]!;
     versetze(f, LEITER.a);
-    tun(r, f);
+    assert.ok(laufHinein(r, f, LEITER.nr));
     const los = r.welt.zeit;
     let seit = 0, y = 0;
     while (f.gang) {

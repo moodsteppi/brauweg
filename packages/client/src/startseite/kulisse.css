@@ -1,0 +1,647 @@
+/*
+ * Die Startseite im Look des gewählten Spiels (kulisse.ts, docs/ASSETS-START-KULISSEN.md).
+ *
+ * Alles hier hängt an `.sg[data-kulisse]` — das Attribut steht nur, solange
+ * Golf oder Schuhkarton gewählt und das Bühnenbild geladen ist. Die Leiste oben
+ * und die Reiter unten sehen bei jedem Spiel gleich aus: Regeln für `.hb-kopf`
+ * oder `.hb-tabs` gehören NICHT in diese Datei (Wächter: kulisse.test.tsx).
+ *
+ * `[data-startseite]` steht in den Selektoren, damit sie über startgruppe.css
+ * und bereit.css gewinnen, egal in welcher Reihenfolge gebündelt wird.
+ */
+
+/* ---------- Die Szene ----------
+   Gemalt wie buehne-regal.webp: an der BREITE der Bühne ausgerichtet, damit
+   Podest und Kistenplätze bei jedem Gerät an derselben Stelle stehen. Beide
+   Bilder zeigen dieselbe Szene im selben Maßstab (werkzeug/kulisse/kamera.ts):
+     hoch  100 × 240 cqw, davon 70 cqw unter der Unterkante des Regals
+     quer  320 × 210 cqw, davon 30 cqw unter der Unterkante des Regals
+   Sie beginnt unter der Kopfleiste und endet über den Reitern: Beides schneidet
+   `.sg` bzw. der Rahmen des Hubs ab. */
+.sg[data-kulisse] {
+  /* `clip` statt `hidden`, sonst wäre `.sg` ein zweiter Scroller in der Seite; ohne beides machte das Bild die Seite rollbar. */
+  overflow-y: hidden;
+  overflow-y: clip;
+}
+.sg[data-kulisse] .sg-regalbuehne::before,
+.sg[data-kulisse] .sg-regalbuehne::after {
+  /* Taverne und Brett. `!important`, weil pc-rahmen.css das Breitbild der Taverne mit mehr Klassen setzt. */
+  content: none !important;
+}
+.sg-kulisse {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-color: var(--kulisse-oben);
+  animation: sg-kulisse-auf 0.35s ease-out;
+}
+@keyframes sg-kulisse-auf {
+  from { opacity: 0; }
+}
+.sg[data-form='hoch'] .sg-kulisse {
+  inset: auto 0 -70cqw;
+  height: 300cqw;
+  background-size: 100% auto;
+  background-position: center bottom;
+}
+.sg[data-form='quer'] .sg-kulisse {
+  /* 60 cqw Boden unter dem Bild: Am Tablet quer stehen die Knöpfe unter der Bühne, nicht daneben. */
+  bottom: -90cqw;
+  left: 50%;
+  width: 320cqw;
+  height: 360cqw;
+  transform: translateX(-50%);
+  background-size: 100% auto;
+  background-position: center bottom 60cqw;
+  box-shadow: inset 0 -61cqw 0 var(--kulisse-unten);
+  /* Nur in sehr breiten Fenstern zu sehen: Dort blendet der Rand ins weichgezeichnete Bild dahinter. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14cqw, #000 calc(100% - 14cqw), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 14cqw, #000 calc(100% - 14cqw), transparent);
+}
+/* Wiese und Dielen laufen in den Boden darunter aus, sonst stünde dort eine Kante. */
+.sg[data-form='quer'] .sg-kulisse::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 60cqw;
+  height: 16cqw;
+  background: linear-gradient(transparent, var(--kulisse-unten));
+}
+/* Die Szene ragt quer über ihre Spalte; die rollende Seite machte daraus eine Rollleiste. */
+.hb .hb-seite:has(.sg[data-form='quer']) {
+  overflow-x: hidden;
+}
+@media (orientation: landscape) and (min-width: 1100px) {
+  html.hub-breit:not(.tablet) .hb .hb-reiterplatz.is-start:has(.sg[data-kulisse])::before {
+    filter: blur(26px) brightness(0.92);
+  }
+  html.hub-breit:not(.tablet) .hb .hb-reiterplatz.is-start:has(.sg[data-kulisse='golf'])::before {
+    background-image: url('/start/gruppe/kulisse/golf/buehne-quer.webp');
+  }
+  html.hub-breit:not(.tablet) .hb .hb-reiterplatz.is-start:has(.sg[data-kulisse='schuhkarton'])::before {
+    background-image: url('/start/gruppe/kulisse/schuhkarton/buehne-quer.webp');
+  }
+}
+
+/* ---------- Was beide gemeinsam haben ---------- */
+.sg[data-startseite][data-kulisse] :is(.sg-pille, .sg-rund, .sg-name, .sg-buehne-schild, .sg-status button, .sg-moduswahl, .kr-schild) {
+  border-image: none;
+  text-shadow: none;
+  color: var(--k-tinte);
+}
+/* Der Rand ist hier 2 px statt 12 px breit; ohne den Ausgleich rutschte die rote Zahl unter die Kopfleiste. */
+.sg[data-startseite][data-kulisse] .sg-oben .sg-pille .sg-zahl {
+  top: -3px;
+  left: 24px;
+  box-shadow: 0 0 0 2px var(--k-zahlrand);
+}
+.sg[data-startseite][data-kulisse] .sg-oben .sg-online {
+  box-shadow: 0 0 0 2px var(--k-zahlrand);
+}
+/* ---------- Die Kanten zu den Leisten ----------
+   Wo die Szene an Kopfleiste und Reiter stößt, sitzt oben und unten dieselbe Leiste aus ihrem eigenen Material
+   (`--k-kante…`): Wellpappe beim Schuhkarton, Holzbande mit Gras beim Golf. Ein Schatten allein machte aus hellem
+   Holz nur schmutziges. Die Knöpfe oben hängen davor. */
+.sg[data-kulisse]::before,
+.sg[data-kulisse]::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.sg[data-kulisse]::before {
+  top: 0;
+  height: var(--k-kante-hoch);
+  background: var(--k-kante);
+  box-shadow: var(--k-kante-schatten);
+}
+.sg[data-kulisse]::after {
+  bottom: 0;
+  height: var(--k-kante-hoch);
+  background: var(--k-kante);
+}
+.sg[data-kulisse] > .sg-oben {
+  top: 7px;
+}
+/* Hinter der Kopfleiste liegt sonst die Spielstube der App: Ihre Laternen und Balken schnitt die Szene mittendurch.
+   Oben ist es genau die Farbe von `.hb` (app-hintergrund.css), die auch der Browser neben die Uhr setzt. */
+.hb .hb-reiterplatz.is-start:has(.sg[data-kulisse]) {
+  background: linear-gradient(#142522, #0e1b18 100px);
+}
+/* Der leere Platz ist gemalt: ein Ausschnitt im Karton, ein Loch im Grün. */
+.sg[data-kulisse] .kr-leer {
+  visibility: hidden;
+}
+/* Die Kisten stehen IN den gemalten Plätzen, darum wachsen sie mit dem Bild statt bei 96 px aufzuhören. */
+.sg[data-kulisse] .kr {
+  --kiste: 14.5cqw;
+  --kiste-hoch: 0cqw;
+}
+.sg[data-kulisse] .kr .kr-kiste {
+  width: var(--kiste);
+  margin-bottom: calc(var(--kiste) * -0.07 + var(--kiste-hoch));
+}
+.sg[data-kulisse] .kr .kr-glanz {
+  width: calc(var(--kiste) * 1.4);
+  bottom: var(--kiste-hoch);
+}
+.sg[data-kulisse] .kr .kr-schloss {
+  bottom: calc(var(--kiste) * 0.36 + var(--kiste-hoch));
+}
+.sg[data-kulisse] .kr .kr-uhr {
+  bottom: calc(var(--kiste) * 0.6 + var(--kiste-hoch));
+  right: calc(50% - var(--kiste) * 0.62);
+}
+/* Der Kalender sitzt auf derselben Platte wie „Aufgaben“, seine Schrift war für dunkles Holz. */
+.sg[data-kulisse] .ak-knopf-text strong {
+  color: var(--k-tinte);
+}
+.sg[data-kulisse] .ak-knopf-text small {
+  color: var(--k-leise);
+}
+/* „Neu“ ragt sonst über die Platte hinaus unter die Kopfleiste. */
+.sg[data-startseite][data-kulisse] .ak-knopf .ak-knopf-punkt {
+  top: -3px;
+}
+/* Gruppenzeile: ein Schild, weil der Grund dahinter jetzt Wiese oder Dielen ist. */
+.sg[data-startseite][data-kulisse] .sg-status {
+  align-self: center;
+  max-width: 100%;
+  padding: 3px 5px 3px 12px;
+  color: var(--k-tinte);
+}
+.sg[data-startseite][data-kulisse] .sg-knoepfe .sg-spielen {
+  border-image: none;
+  text-shadow: none;
+  /* Der Rahmen ist schmaler als die 18 px der Goldplatte; lange Zeilen („Geschätzt ~30 s · Schuhkarton“) liefen sonst in ihn hinein. */
+  padding-right: 14px;
+  transition: transform 0.12s ease;
+}
+/* „Spielen“ steht links am Spielbild, rechts ist Platz für das Zeichen der Welt. */
+.sg[data-startseite][data-kulisse] .sg-spielen .sg-spielen-text {
+  align-items: flex-start;
+  text-align: left;
+}
+/* Das Zeichen zeigt sich nur im Ruhezustand: Suche, Countdown und „Bereit“ haben längere Wörter. */
+.sg[data-startseite][data-kulisse] .sg-spielen:not([data-suche], [data-countdown], [data-bereit]) {
+  padding-right: 42px;
+}
+.sg[data-startseite][data-kulisse] .sg-spielen:not([data-suche], [data-countdown], [data-bereit])::after {
+  content: '';
+  position: absolute;
+  background: center / contain no-repeat;
+  pointer-events: none;
+}
+.sg[data-startseite][data-kulisse] .sg-moduswahl {
+  gap: 1px;
+}
+.sg[data-startseite][data-kulisse] .sg-moduswahl:not([data-bots])::before {
+  content: '';
+  flex: none;
+  background: center / contain no-repeat;
+  margin-bottom: 4px;
+}
+
+/* ====================================================================== */
+/* Schuhkarton: Papier, Klebeband, Tusche                                  */
+/* ====================================================================== */
+.sg[data-kulisse='schuhkarton'] {
+  --kulisse-oben: #afa5a0;
+  --kulisse-unten: #d9964b;
+  --k-tinte: #2d2a32;
+  --k-leise: #6a5a52;
+  --k-rand: #2d2a32;
+  --k-zahlrand: #2d2a32;
+  --k-papier: #fbf3df;
+  --k-senf: #f6bf3f;
+  --k-band: #ecd9a2;
+  --k-schatten: 2px 3px 0 rgba(45, 42, 50, 0.32);
+  --k-kante-hoch: 14px;
+  --k-kante: url('/start/gruppe/kulisse/schuhkarton/rand.svg') left top repeat-x;
+  --k-kante-schatten: 0 4px 0 rgba(45, 42, 50, 0.28);
+  /* Von Hand gerissene Enden eines Klebestreifens. */
+  --k-riss: polygon(0 4%, 2.5% 26%, 0 48%, 2.5% 72%, 0 96%, 100% 100%, 97.5% 76%, 100% 52%, 97.5% 28%, 100% 0);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-oben :is(.sg-pille, .sg-rund) {
+  border: 2px solid var(--k-tinte);
+  border-radius: 5px 9px 4px 8px / 8px 4px 9px 5px;
+  box-shadow: var(--k-schatten);
+  /* Liniertes Blatt. */
+  background: repeating-linear-gradient(var(--k-papier) 0 9px, #a9cfe0 9px 10px);
+  color: var(--k-tinte);
+  font-weight: 900;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-oben .sg-pille {
+  position: relative;
+  transform: rotate(-1.2deg);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-oben .sg-pille > span:not(.ak-knopf-tuer) {
+  /* Ohne Linien hinter den Buchstaben bleibt das Wort lesbar. */
+  background: var(--k-papier);
+  padding: 2px;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-oben .sg-pille:not(.ak-knopf)::before {
+  content: '';
+  position: absolute;
+  right: 26%;
+  top: -8px;
+  width: 32px;
+  height: 11px;
+  transform: rotate(-3deg);
+  background: rgba(240, 222, 168, 0.92);
+  clip-path: var(--k-riss);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-oben .sg-rund {
+  background: #bfe0ea;
+  border-radius: 9px 5px 8px 4px;
+  transform: rotate(1.5deg);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-plus-bild {
+  filter: none;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-name {
+  border: 2px solid var(--k-tinte);
+  border-radius: 5px 8px 4px 7px;
+  background: var(--k-papier);
+  box-shadow: var(--k-schatten);
+  font-weight: 900;
+  padding: 2px 7px;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-name[data-ich] {
+  background: var(--k-senf);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-plus .sg-name {
+  border: 0;
+  border-radius: 0;
+  background: var(--k-band);
+  box-shadow: none;
+  clip-path: var(--k-riss);
+  transform: rotate(-1.5deg);
+  padding: 3px 11px;
+}
+/* Die Blätter sind fertig ausgemalt: nachsättigen machte aus Tusche Plakatfarbe. */
+.sg .sg-figur[data-kulisse='schuhkarton'] {
+  filter: drop-shadow(0 3px 0 rgba(45, 42, 50, 0.25));
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-buehne-schild {
+  border: 2px solid var(--k-tinte);
+  border-radius: 4px 8px 5px 9px;
+  background: var(--k-papier);
+  box-shadow: var(--k-schatten);
+  padding: 4px 16px;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .kr .kr-schild {
+  border: 0;
+  border-radius: 0;
+  background: var(--k-band);
+  box-shadow: none;
+  color: var(--k-tinte);
+  clip-path: var(--k-riss);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .kr .kr-schild small {
+  color: #6d4a2a;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .kr-platz:nth-child(odd) .kr-schild {
+  transform: rotate(-1.1deg);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .kr-platz:nth-child(even) .kr-schild {
+  transform: rotate(0.9deg);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .kr-platz[data-zustand='fertig'] .kr-schild {
+  background: #34a58f;
+  color: #fff;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .kr .kr-uhr {
+  background: var(--k-papier);
+  border-color: var(--k-tinte);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .kr .kr-uhr svg {
+  stroke: var(--k-tinte);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-status {
+  border: 2px solid var(--k-tinte);
+  border-radius: 5px 9px 4px 8px;
+  background: var(--k-papier);
+  box-shadow: var(--k-schatten);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-status button {
+  border: 1.5px solid var(--k-tinte);
+  border-radius: 4px 7px 5px 8px;
+  background: var(--k-band);
+  font-weight: 900;
+}
+/* „Spielen“ ist das Etikett vom Schuhkarton. */
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-knoepfe .sg-spielen {
+  border: 3px solid var(--k-tinte);
+  border-radius: 7px 12px 6px 11px / 11px 6px 12px 7px;
+  background: var(--k-senf);
+  box-shadow:
+    inset 0 0 0 4px var(--k-senf),
+    inset 0 0 0 5.5px rgba(45, 42, 50, 0.5),
+    3px 5px 0 rgba(45, 42, 50, 0.45);
+  color: var(--k-tinte);
+  transform: rotate(-0.9deg);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-knoepfe .sg-spielen:active:not(:disabled) {
+  transform: rotate(-0.9deg) translate(2px, 3px);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-spielen :is(strong, small, em) {
+  color: var(--k-tinte);
+  text-shadow: none;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-spielen small {
+  color: #5a3517;
+  opacity: 1;
+  font-weight: 900;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-knoepfe .sg-spielen[data-bereit] {
+  background: #8fd3b4;
+  box-shadow:
+    inset 0 0 0 4px #8fd3b4,
+    inset 0 0 0 5.5px rgba(45, 42, 50, 0.5),
+    3px 5px 0 rgba(45, 42, 50, 0.45);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-spielen .sg-medaillon img {
+  filter: drop-shadow(1px 3px 0 rgba(45, 42, 50, 0.35));
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-spielen .sg-medaillon i {
+  inset: 11%;
+  background-color: #b8a9bf;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-spielen:not([data-suche], [data-countdown], [data-bereit])::after {
+  right: 12px;
+  top: 50%;
+  width: 30px;
+  height: 46px;
+  transform: translateY(-50%);
+  background-image: url('/start/gruppe/kulisse/schuhkarton/schuh.svg');
+}
+/* Klebeband an der Ecke: Das Etikett ist festgeklebt. */
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-knoepfe .sg-spielen::before {
+  content: '';
+  position: absolute;
+  right: -15px;
+  top: -7px;
+  width: 42px;
+  height: 15px;
+  transform: rotate(38deg);
+  background: rgba(240, 222, 168, 0.92);
+  clip-path: var(--k-riss);
+  pointer-events: none;
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-moduswahl {
+  position: relative;
+  border: 2px solid var(--k-tinte);
+  border-radius: 6px 9px 5px 8px;
+  background: var(--k-papier);
+  box-shadow: 2px 4px 0 rgba(45, 42, 50, 0.38);
+  transform: rotate(1.3deg);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-moduswahl:not([data-bots])::before {
+  width: 38px;
+  height: 27px;
+  background-image: url('/start/gruppe/kulisse/schuhkarton/modus.svg');
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-moduswahl::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  width: 40px;
+  height: 14px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(240, 222, 168, 0.92);
+  clip-path: var(--k-riss);
+}
+.sg[data-startseite][data-kulisse='schuhkarton'] .sg-moduswahl[data-bots] {
+  background: #8fd3b4;
+}
+
+/* ====================================================================== */
+/* Golf: Scorekarte, Holzbande, Rasen                                      */
+/* ====================================================================== */
+.sg[data-kulisse='golf'] {
+  --kulisse-oben: #1480ec;
+  --kulisse-unten: #245c1a;
+  --k-tinte: #1c3d1a;
+  --k-leise: #4f7350;
+  --k-rand: #6b3513;
+  --k-zahlrand: #fffdf4;
+  --k-karte: #fffdf4;
+  --k-gruen: #2f8a2b;
+  --k-hart: #174a12;
+  /* Ein Brett: Oberkante im Licht, Unterkante im Schatten. */
+  --k-brett: linear-gradient(rgba(255, 214, 150, 0.35), rgba(255, 214, 150, 0.35)), url('/start/gruppe/kulisse/golf/holz.webp') center / 180px;
+  --k-brettkante: inset 0 1.5px 0 rgba(255, 244, 214, 0.9), inset 0 -2px 0 rgba(90, 40, 10, 0.45), 0 2px 4px rgba(20, 40, 10, 0.45);
+  --k-kartenkante: 0 0 0 1.5px rgba(28, 61, 26, 0.55), 0 4px 0 1px rgba(20, 50, 16, 0.5), 0 7px 10px rgba(10, 40, 10, 0.3);
+  --k-kante-hoch: 13px;
+  /* Ein Stück aus der Mitte eines Bretts, ohne Fuge: Oberkante im Licht, Unterkante im Schatten. */
+  --k-kante-licht: linear-gradient(rgba(255, 232, 186, 0.85) 0 1px, rgba(255, 176, 92, 0.28) 1px calc(100% - 3px), rgba(88, 38, 10, 0.72) calc(100% - 3px));
+  --k-kante: var(--k-kante-licht), url('/start/gruppe/kulisse/golf/holz.webp') 0 -20px / 200px;
+  --k-kante-schatten: 0 3px 5px rgba(20, 40, 10, 0.5);
+}
+/* Unten wächst vor der Bande Gras. */
+.sg[data-kulisse='golf']::after {
+  height: calc(var(--k-kante-hoch) + 14px);
+  padding-top: 14px;
+  background:
+    url('/start/gruppe/kulisse/golf/rand.svg') left top repeat-x,
+    var(--k-kante-licht) content-box,
+    url('/start/gruppe/kulisse/golf/holz.webp') 0 -20px / 200px content-box;
+}
+/* Karten mit grünem Kopfstreifen wie eine Scorekarte. */
+.sg[data-startseite][data-kulisse='golf'] .sg-oben :is(.sg-pille, .sg-rund) {
+  border: 2px solid #fff;
+  border-radius: 11px;
+  background: linear-gradient(var(--k-gruen) 0 7px, var(--k-karte) 7px);
+  box-shadow: var(--k-kartenkante);
+  padding-top: 6px;
+  color: var(--k-tinte);
+  font-weight: 900;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-plus-bild {
+  filter: drop-shadow(0 3px 3px rgba(5, 40, 0, 0.55));
+}
+.sg[data-startseite][data-kulisse='golf'] :is(.sg-name, .sg-name[data-ich], .sg-buehne-schild) {
+  border: 1.5px solid var(--k-rand);
+  border-radius: 6px;
+  background: var(--k-brett);
+  box-shadow: var(--k-brettkante);
+  color: #45210c;
+  font-weight: 900;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-name {
+  padding: 2px 8px 3px;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-buehne-schild {
+  padding: 4px 18px 5px;
+}
+.sg[data-kulisse='golf'] .kr {
+  /* Auf dem Rand des Lochs, nicht davor. */
+  --kiste-hoch: 2.4cqw;
+}
+.sg[data-startseite][data-kulisse='golf'] .kr .kr-schild {
+  border: 2px solid #fff;
+  border-radius: 8px;
+  background: var(--k-karte);
+  box-shadow: 0 0 0 1.2px rgba(28, 61, 26, 0.55), 0 3px 0 1px rgba(20, 50, 16, 0.45);
+  color: var(--k-tinte);
+}
+.sg[data-startseite][data-kulisse='golf'] .kr .kr-schild small {
+  color: #2c7a2a;
+}
+.sg[data-startseite][data-kulisse='golf'] .kr-platz[data-zustand='fertig'] .kr-schild {
+  background: linear-gradient(#ffe27a, #ffc61a);
+}
+.sg[data-startseite][data-kulisse='golf'] .kr .kr-uhr {
+  background: var(--k-gruen);
+  border-color: #fff;
+}
+.sg[data-startseite][data-kulisse='golf'] .kr .kr-uhr svg {
+  stroke: #fff;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-status {
+  border: 2px solid #fff;
+  border-radius: 10px;
+  background: var(--k-karte);
+  box-shadow: var(--k-kartenkante);
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-status button {
+  border: 1.5px solid var(--k-rand);
+  border-radius: 6px;
+  background: var(--k-brett);
+  box-shadow: var(--k-brettkante);
+  color: #45210c;
+  font-weight: 900;
+}
+/* „Spielen“ ist eine Bahn: Rasen in Mähstreifen, ringsum die Holzbande. */
+.sg[data-startseite][data-kulisse='golf'] .sg-knoepfe .sg-spielen {
+  --bahn: repeating-linear-gradient(90deg, rgba(226, 255, 120, 0.3) 0 27px, rgba(20, 90, 0, 0.16) 27px 54px) padding-box;
+  border: 11px solid transparent;
+  border-radius: 20px;
+  background:
+    var(--bahn),
+    url('/start/gruppe/kulisse/golf/rasen.webp') center / 120px padding-box,
+    linear-gradient(rgba(255, 236, 200, 0.85) 0 2px, transparent 2px calc(100% - 3px), rgba(70, 28, 6, 0.55) calc(100% - 3px)) border-box,
+    url('/start/gruppe/kulisse/golf/holz.webp') center / 210px border-box;
+  box-shadow:
+    inset 0 4px 7px rgba(10, 50, 0, 0.6),
+    inset 0 0 0 1.5px rgba(20, 60, 0, 0.5),
+    0 5px 0 #5a2a0e,
+    0 9px 14px rgba(5, 25, 5, 0.55);
+  color: #fff;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-knoepfe .sg-spielen:active:not(:disabled) {
+  transform: translateY(3px);
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-spielen :is(strong, small, em) {
+  color: #fff;
+  -webkit-text-stroke: 5px var(--k-hart);
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 var(--k-hart);
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-spielen :is(small, em) {
+  opacity: 1;
+  font-weight: 900;
+  -webkit-text-stroke-width: 3.5px;
+  text-shadow: none;
+}
+/* Nichts beschneiden: Die Kontur ragt über die Buchstaben, und `overflow: hidden` kappte sie links und unten. */
+.sg[data-startseite][data-kulisse='golf'] .sg-spielen .sg-spielen-text small {
+  padding: 1px 3px 2px;
+  margin-left: -3px;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-knoepfe .sg-spielen[data-bereit] {
+  /* Bereit: die Bahn in der Abendsonne, damit man den Zustand auch ohne Lesen sieht. */
+  --bahn: linear-gradient(rgba(255, 205, 40, 0.72), rgba(255, 160, 20, 0.72)) padding-box;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-spielen .sg-medaillon i {
+  background-color: #8fd3ff;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-spielen .sg-medaillon img {
+  filter: drop-shadow(0 4px 4px rgba(5, 40, 0, 0.6));
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-spielen:not([data-suche], [data-countdown], [data-bereit])::after {
+  right: 0;
+  top: -3px;
+  width: 42px;
+  height: 66px;
+  background-image: url('/start/gruppe/kulisse/golf/fahne.svg');
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-moduswahl {
+  border: 2px solid #fff;
+  border-radius: 14px;
+  /* Kopfstreifen mit Lochreihe. */
+  background:
+    radial-gradient(circle, #fff 1.4px, transparent 1.7px) 50% 5px / 8px 3px repeat-x,
+    linear-gradient(var(--k-gruen) 0 13px, var(--k-karte) 13px);
+  box-shadow: 0 0 0 1.5px rgba(28, 61, 26, 0.55), 0 5px 0 1px rgba(20, 50, 16, 0.65), 0 9px 14px rgba(5, 25, 5, 0.5);
+  padding-top: 15px;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-moduswahl:not([data-bots])::before {
+  width: 66px;
+  height: 34px;
+  margin-bottom: 1px;
+  background:
+    url('/golf/neu/kurs-piratenbucht.webp') left center / 34px no-repeat,
+    url('/golf/neu/kurs-eisberg.webp') right center / 34px no-repeat;
+}
+.sg[data-startseite][data-kulisse='golf'] .sg-moduswahl[data-bots] {
+  background: linear-gradient(var(--k-gruen) 0 13px, #d9f2bf 13px);
+}
+
+/* ====================================================================== */
+/* Breiter Hub am PC (`?hubbreit=an`): Knöpfe als Tafeln links und rechts   */
+/* ====================================================================== */
+/* Lange Selektoren, weil hub-breit.css seine Tafeln ebenso lang schreibt. */
+@media (orientation: landscape) and (min-width: 1100px) {
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse='schuhkarton'] > .sg-oben .sg-rund {
+    border: 2px solid var(--k-tinte);
+    border-radius: 9px 5px 8px 4px;
+    background: var(--k-papier);
+    box-shadow: var(--k-schatten);
+    color: var(--k-tinte);
+    font-weight: 900;
+  }
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse='golf'] > .sg-oben .sg-rund {
+    border: 2px solid #fff;
+    border-radius: 11px;
+    background: linear-gradient(var(--k-gruen) 0 7px, var(--k-karte) 7px);
+    box-shadow: var(--k-kartenkante);
+    color: var(--k-tinte);
+    font-weight: 900;
+  }
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse] > .sg-oben .sg-zahl {
+    top: -6px;
+    left: 40px;
+  }
+  /* Die Spalte rechts ist nur 13 bis 21rem breit: erst das Wort, dann der Schmuck. */
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse] > .sg-unten .sg-spielen {
+    padding-right: 8px;
+  }
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse] > .sg-unten .sg-spielen::after {
+    display: none;
+  }
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse] > .sg-unten .sg-spielen strong {
+    white-space: nowrap;
+  }
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse] > .sg-unten .sg-moduswahl {
+    padding-inline: 8px;
+    font-size: 15px;
+  }
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse] > .sg-unten .sg-moduswahl::before {
+    width: 32px;
+    height: 32px;
+    margin: 0 4px 0 0;
+  }
+  html.hub-breit:not(.tablet) .hb .sg[data-kulisse='golf'] > .sg-unten .sg-moduswahl::before {
+    background: url('/golf/neu/kurs-piratenbucht.webp') center / contain no-repeat;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-kulisse { animation: none; }
+  .sg[data-startseite][data-kulisse] .sg-knoepfe .sg-spielen { transition: none; }
+}

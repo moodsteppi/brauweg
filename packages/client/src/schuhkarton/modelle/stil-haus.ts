@@ -13,7 +13,7 @@ import {
   AddEquation, BackSide, Bone, Box3, BufferGeometry, Color, CustomBlending, DataArrayTexture, DataTexture, DoubleSide, Float32BufferAttribute,
   LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshToonMaterial, OneFactor, OneMinusSrcAlphaFactor, Quaternion,
   Int16BufferAttribute, RedFormat, RepeatWrapping, SRGBColorSpace, ShaderMaterial, ShapeUtils, Skeleton, SkinnedMesh, Uint16BufferAttribute, Uint8BufferAttribute, Vector2,
-  Sphere, Vector3, type Frustum, type Material, type Object3D,
+  Sphere, Vector3, type Frustum, type Material, type Object3D, type WebGLRenderer,
 } from 'three';
 
 export type Guete = 'hoch' | 'niedrig';
@@ -923,6 +923,8 @@ export class Bastler {
     // Die Teile stehen schon in den Maßen ihres Gelenks, also ist jede Bindelage die Einheit.
     const skelett = beweglich ? new Skeleton(this.knochen, this.knochen.map(() => new Matrix4())) : null;
     if (skelett) eltern.add(...this.knochen);
+    // Durchscheinendes mit zwei Seiten malt three sonst in zwei Gängen und sucht dafür je Bild zweimal das Programm neu. Flache Flecken brauchen das nicht, und der zweite Abschnitt (`rest`) käme nur einmal.
+    for (const s of stoffe as readonly (Material | undefined)[]) if (s?.transparent) s.forceSinglePass = true;
     const netze = geometrien.map((g, i) => {
       const m = skelett ? new SkinnedMesh(g, stoffe[i]) : new Mesh(g, stoffe[i]);
       if (skelett) (m as SkinnedMesh).bind(skelett, new Matrix4());
@@ -939,8 +941,9 @@ export class Bastler {
     const nummer = new Map(this.knochen.map((b, i) => [b, i])), alsNummern = (l: Iterable<Bone>): Set<number> => new Set([...l].map((b) => nummer.get(b)!));
     const fest = alsNummern(ortsfest), raum = new Map([...bereiche].map(([b, s]) => [nummer.get(b)!, s])), listen = toepfe.map((t, i) => new Dreiecksliste(t, geometrien[i]!, fest, raum, i === 0 && guete === 'hoch'));
     const [flaechen] = listen;
+    netze.forEach((m, i) => { m.onAfterRender = (maler) => { listen[i]!.rest(maler); }; });
     netze[0]!.onBeforeShadow = () => { flaechen!.zeige(true); };
-    netze[0]!.onAfterShadow = () => { flaechen!.zeige(false); };
+    netze[0]!.onAfterShadow = (maler) => { flaechen!.rest(maler as unknown as WebGLRenderer); flaechen!.zeige(false); };
     let weg = false, vorher = '', nicht: ReadonlySet<number> = new Set(), ohne: ReadonlySet<number> = new Set(), weit: ReadonlySet<number> = new Set();
     return {
       netze, uniformen,
@@ -972,44 +975,92 @@ const RESERVE = 0.6, SCHATTENWEIT = 4;
 /** Kürzere Striche sind von weitem nur noch ein paar Bildpunkte lang und kosten doch zwei Dreiecke. */
 const KURZ = 0.3;
 interface Stueck { b: number; von: number; bis: number; kurz: boolean; kugel: Sphere | null; saeule: Saeule | null; /** 0 gar nicht, 1 nur sein Schatten, 2 Bild und Schatten, 3 nur Bild. */ da: 0 | 1 | 2 | 3 }
-/** Die Dreiecke eines Netzes nach Gelenken und Orten, damit sich ganze Teile herausnehmen lassen: erst was nur Schatten wirft, dann beides, dann nur Bild. */
+/** Abschnitte der Dreiecksliste, die gezeichnet werden: ab welcher Stelle und wie viele Ecken. */
+class Abschnitte {
+  mal = 0;
+  private readonly ab: Int32Array;
+  private readonly zahl: Int32Array;
+  /** Dasselbe in Byte, wie es die Grafikkarte will. */
+  private readonly byte: Int32Array;
+  constructor(hoechstens: number, private readonly breite: number) { this.ab = new Int32Array(hoechstens); this.zahl = new Int32Array(hoechstens); this.byte = new Int32Array(hoechstens); }
+  leere(): void { this.mal = 0; }
+  nimm(von: number, bis: number): void {
+    const n = this.mal;
+    if (n && this.ab[n - 1]! + this.zahl[n - 1]! === von) { this.zahl[n - 1]! += bis - von; return; }
+    this.ab[n] = von; this.byte[n] = von * this.breite; this.zahl[n] = bis - von; this.mal++;
+  }
+  /** Den ersten zeichnet three selbst. */
+  setze(g: BufferGeometry): void { if (this.mal) g.setDrawRange(this.ab[0]!, this.zahl[0]!); else g.setDrawRange(0, 0); }
+  /** Und gleich danach, solange noch alles eingestellt ist, den Rest in einem einzigen Aufruf. */
+  rest(maler: WebGLRenderer): void {
+    const mal = this.mal - 1;
+    if (mal < 1) return;
+    const gl = maler.getContext(), art = this.breite === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, viele = maler.extensions.get('WEBGL_multi_draw') as { multiDrawElementsWEBGL(modus: number, zahl: Int32Array, zahlAb: number, art: number, ab: Int32Array, abAb: number, mal: number): void } | null;
+    if (viele) viele.multiDrawElementsWEBGL(gl.TRIANGLES, this.zahl, 1, art, this.byte, 1, mal);
+    else for (let i = 1; i <= mal; i++) gl.drawElements(gl.TRIANGLES, this.zahl[i]!, art, this.byte[i]!);
+    let n = 0;
+    for (let i = 1; i <= mal; i++) n += this.zahl[i]!;
+    maler.info.update(n, gl.TRIANGLES, 1);
+  }
+  *stellen(): Iterable<number> { for (let i = 0; i < this.mal; i++) for (let j = 0; j < this.zahl[i]!; j++) yield this.ab[i]! + j; }
+}
+/** Spalten und Zeilen ineinander verzahnt: Was im Haus beieinanderliegt, liegt dann auch in der Liste beieinander und ist mit wenigen Abschnitten gesagt. */
+function verzahnt(x: number, z: number): number {
+  let n = 0;
+  for (let i = 0; i < 8; i++) n |= (((x + 128) >> i) & 1) << (2 * i) | (((z + 128) >> i) & 1) << (2 * i + 1);
+  return n;
+}
+const LISTEN = new WeakMap<BufferGeometry, Dreiecksliste>();
+/** Welche Ecken von dieser Geometrie gerade ins Bild kommen, je drei ein Dreieck. Für Proben; `drawRange` allein sagt nur den ersten Abschnitt. */
+export function gezeichneteEcken(g: BufferGeometry): number[] {
+  // Ohne Index (das Wurmloch) kommen die Ecken der Reihe nach.
+  const { index, drawRange: { start, count } } = g, l = LISTEN.get(g), zahl = (index ?? g.getAttribute('position')).count;
+  return l ? l.ecken() : Array.from({ length: Math.min(zahl - start, count) }, (_, i) => index?.getX(start + i) ?? start + i);
+}
+/**
+ * Die Dreiecke eines Netzes nach Gelenken und Orten, damit sich ganze Teile herausnehmen lassen. Die Liste selbst geht nur einmal zur Grafikkarte und
+ * bleibt, wie sie ist; was im Bild ist, sagen Abschnitte darin. Früher wurde sie bei jeder Drehung der Kamera neu geschrieben und ganz
+ * hochgeladen, im Durchgang vom Bad zur Garage fünf Megabyte je Bild: Daran ruckelte es auf Handys.
+ */
 class Dreiecksliste {
-  private readonly alle: Uint16Array | Uint32Array;
   private readonly stuecke: Stueck[] = [];
-  /** Ab hier steht es im Bild, bis hier wirft es Schatten. */
-  private bildAb = 0;
-  private schattenBis: number;
-  private zahl: number;
+  private readonly bild: Abschnitte;
+  private readonly schatten: Abschnitte;
+  private jetzt: Abschnitte;
   constructor(t: Topf, private readonly g: BufferGeometry, ortsfest: ReadonlySet<number>, bereiche: ReadonlyMap<number, Saeule>, private readonly wirft: boolean) {
-    const seite = t.mehr.aSeite?.werte, ende = t.mehr.aEnde?.werte, gruppen = new Map<string, { b: number; kurz: boolean; index: number[]; kiste: Box3 | null }>(), p = [new Vector3(), new Vector3(), new Vector3()], kiste = new Box3();
+    const seite = t.mehr.aSeite?.werte, ende = t.mehr.aEnde?.werte, gruppen = new Map<string, { b: number; kurz: boolean; platz: number; index: number[]; kiste: Box3 | null }>(), p = [new Vector3(), new Vector3(), new Vector3()], kiste = new Box3();
     for (let i = 0; i < t.index.length; i += 3) {
       const drei = [t.index[i]!, t.index[i + 1]!, t.index[i + 2]!], b = t.knochen[drei[0]!]!;
-      let wo = `${b}`, um: Box3 | null = null;
+      let wo = `${b}`, um: Box3 | null = null, platz = -1;
       if (ortsfest.has(b)) {
         kiste.setFromPoints(p.map((v, j) => v.fromArray(t.ort, drei[j]! * 3)));
         // Was größer ist als ein Stück, Wände und Böden, bleibt immer da: Es sind wenige Dreiecke.
-        if (kiste.max.x - kiste.min.x < STUECK && kiste.max.z - kiste.min.z < STUECK) { um = kiste; wo += `,${Math.floor((kiste.min.x + kiste.max.x) / 2 / STUECK)},${Math.floor((kiste.min.z + kiste.max.z) / 2 / STUECK)},${kiste.max.y > GESCHOSS ? 1 : 0}`; }
+        if (kiste.max.x - kiste.min.x < STUECK && kiste.max.z - kiste.min.z < STUECK) {
+          const x = Math.floor((kiste.min.x + kiste.max.x) / 2 / STUECK), z = Math.floor((kiste.min.z + kiste.max.z) / 2 / STUECK), auf = kiste.max.y > GESCHOSS ? 1 : 0;
+          um = kiste; wo += `,${x},${z},${auf}`; platz = verzahnt(x, z) * 2 + auf;
+        }
       }
       const e0 = drei[0]! * 3, kurz = !!seite && !!ende && seite[drei[0]! * 2] !== 0 && Math.hypot(t.ort[e0]! - ende[e0]!, t.ort[e0 + 1]! - ende[e0 + 1]!, t.ort[e0 + 2]! - ende[e0 + 2]!) < KURZ;
       if (kurz) wo += 'k';
       let e = gruppen.get(wo);
-      if (!e) gruppen.set(wo, (e = { b, kurz, index: [], kiste: um && new Box3() }));
+      if (!e) gruppen.set(wo, (e = { b, kurz, platz, index: [], kiste: um && new Box3() }));
       e.index.push(...drei);
       if (um) e.kiste!.union(um);
     }
-    this.alle = (g.index!.array as Uint16Array | Uint32Array).slice();
+    const liste = g.index!.array as Uint16Array | Uint32Array;
     let n = 0;
-    for (const { b, kurz, index, kiste: k } of gruppen.values()) {
-      this.alle.set(index, n);
+    for (const { b, kurz, index, kiste: k } of [...gruppen.values()].sort((a, b) => +a.kurz - +b.kurz || a.platz - b.platz)) {
+      liste.set(index, n);
       // Gestauchtes rutscht zum Boden; der gehört deshalb immer dazu.
       if (k) k.min.y = Math.min(0, k.min.y);
       const saeule = k ? { x: (k.min.x + k.max.x) / 2, z: (k.min.z + k.max.z) / 2, weit: Math.hypot(k.max.x - k.min.x, k.max.z - k.min.z) / 2 + RESERVE, oben: k.max.y + 0.1 } : bereiche.get(b) ?? null;
       const kugel = k ? k.getBoundingSphere(new Sphere()) : saeule && new Sphere(new Vector3(saeule.x, saeule.oben / 2, saeule.z), Math.hypot(saeule.weit, saeule.oben / 2));
       this.stuecke.push({ b, kurz, von: n, bis: n += index.length, kugel, saeule, da: 2 });
     }
-    this.schattenBis = this.zahl = n;
-    this.zeige(false);
-    (g.index!.array as Uint16Array | Uint32Array).set(this.alle);
+    this.jetzt = this.bild = new Abschnitte(this.stuecke.length, liste.BYTES_PER_ELEMENT);
+    this.schatten = new Abschnitte(this.stuecke.length, liste.BYTES_PER_ELEMENT);
+    LISTEN.set(g, this);
+    this.ordne(new Set(), new Set(), new Set());
   }
   /** Stellt fest, was im Bild ist. Liefert, ob sich daran etwas geändert hat. */
   siehe({ blick, frei, nah }: Blick): boolean {
@@ -1025,19 +1076,17 @@ class Dreiecksliste {
     return neu;
   }
   ordne(nicht: ReadonlySet<number>, schattenlos: ReadonlySet<number>, fern: ReadonlySet<number>): void {
-    const ziel = this.g.index!.array as Uint16Array | Uint32Array;
-    let n = 0;
-    const lege = (nur: 1 | 2 | 3): void => { for (const s of this.stuecke) if (!nicht.has(s.b) && !(s.kurz && fern.has(s.b)) && (s.da === 2 && schattenlos.has(s.b) ? 3 : s.da) === nur && !(nur === 1 && schattenlos.has(s.b))) { ziel.set(this.alle.subarray(s.von, s.bis), n); n += s.bis - s.von; } };
-    lege(1);
-    this.bildAb = n;
-    lege(2);
-    this.schattenBis = n;
-    lege(3);
-    this.zahl = n;
+    this.bild.leere(); this.schatten.leere();
+    for (const { b, kurz, von, bis, da } of this.stuecke) {
+      if (da === 0 || nicht.has(b) || (kurz && fern.has(b))) continue;
+      if (da !== 1) this.bild.nimm(von, bis);
+      if (da !== 3 && !schattenlos.has(b)) this.schatten.nimm(von, bis);
+    }
     this.zeige(false);
-    this.g.index!.needsUpdate = true;
   }
-  zeige(schatten: boolean): void { if (schatten) this.g.setDrawRange(0, this.schattenBis); else this.g.setDrawRange(this.bildAb, this.zahl - this.bildAb); }
+  zeige(schatten: boolean): void { this.jetzt = schatten ? this.schatten : this.bild; this.jetzt.setze(this.g); }
+  rest(maler: WebGLRenderer): void { this.jetzt.rest(maler); }
+  ecken(): number[] { return Array.from(this.jetzt.stellen(), (i) => this.g.index!.getX(i)); }
 }
 
 /** Die drei Werkstoffe samt Mustern. */

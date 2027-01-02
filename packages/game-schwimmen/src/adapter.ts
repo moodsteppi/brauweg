@@ -79,6 +79,9 @@ export const schwimmen: GameModule<Partie, Aktion, SchwimmenSicht, Regeln> = {
 
   // Aufdecken und Leben zählen: sieben Sekunden, „Weiter“ beendet früher.
   interludeMs: (party) => (party.phase === 'wertung' || party.phase === 'ende' ? 7_000 : null),
+  // Nach einer 31 beim Geben folgt auf eine Abrechnung sofort die nächste. Ohne
+  // eigenes Merkmal bekäme sie nur die Restzeit der alten.
+  interludeKey: (party) => party.runde,
   advanceInterlude: (party) => beendePause(party),
 
   standings(party): PartyStanding[] {

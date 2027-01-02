@@ -2,6 +2,7 @@
 import { FLIEGERWEG, STEIGWEG } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { neuerFlug, neuesSeil } from '@brauweg/schuhkarton-kern/jagd/luftweg';
 import { DECKENRING, FLUGZEUGPLATZ, KANONENPLATZ, LOCH, STEIGBRETT } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { ortIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { Luftweg, MenschZustand, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { FEHLSTART, FLIEGER, SEIL } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
@@ -29,7 +30,9 @@ function da(ort: Punkt3, mehr: { zustand?: MenschZustand; luftweg?: Luftweg; off
 }
 const satz = (s: Sicht, gefunden: number | null = null): string | undefined => fliegersatz(s, ich(s), gefunden)?.text.replace('flieger.', '');
 const wo = (s: Sicht): Punkt3 | undefined => fliegerzeichen(s, ich(s))?.ort;
-const SEILFUSS = { x: DECKENRING.x, y: 0, z: DECKENRING.z }, FERN = { x: 50, y: 0, z: 60 }, OBEN = { ...FLUGZEUGPLATZ };
+const SEILFUSS = { x: DECKENRING.x, y: 0, z: DECKENRING.z }, FERN = ortIn({ x: 50, y: 0, z: 60 }), OBEN = { ...FLUGZEUGPLATZ };
+/** Im Flug: mitten in der Garage, und davor hinter dem Rolltor. Gezählt im Bauplan der Garage, wie die Plätze an der Wand. */
+const DRINNEN = ortIn({ x: 50, y: 9, z: 52 }), DAVOR = ortIn({ x: 70, y: 7, z: 52 });
 const LOCHDA = { seil: 100, loch: 100, start: 97, fehlstarts: 2 };
 
 describe('Der Weg durch die Luft in der Anzeige', () => {
@@ -47,10 +50,10 @@ describe('Der Weg durch die Luft in der Anzeige', () => {
     expect(satz(da(OBEN, { stand: LOCHDA }))).toBe('einsteigen');
     expect(satz(da(OBEN, { stand: { ...LOCHDA, flugzeug: ZEIT + 9 } }))).toBe('neues');
     const im = (ort: Punkt3, loch: boolean): Sicht => da(ort, { zustand: 'fliegt', luftweg: neuerFlug(loch), stand: loch ? LOCHDA : { seil: 100 } });
-    expect(satz(im({ x: 50, y: 9, z: 52 }, true))).toBe('durchsLoch');
-    expect(satz(im({ x: 50, y: 9, z: 52 }, false))).toBe('ohneLoch');
-    expect(satz(im({ x: 70, y: 7, z: 52 }, true))).toBe('drueber');
-    expect(satz(im({ x: 70, y: 1.8, z: 52 }, true))).toBe('tief');
+    expect(satz(im(DRINNEN, true))).toBe('durchsLoch');
+    expect(satz(im(DRINNEN, false))).toBe('ohneLoch');
+    expect(satz(im(DAVOR, true))).toBe('drueber');
+    expect(satz(im({ ...DAVOR, y: 1.8 }, true))).toBe('tief');
   });
   it('steckt Kaugummi im Loch, geht es noch einmal zur Hakenkanone; wer da schon flog, kommt noch hinaus', () => {
     const VERSTOPFT = { ...LOCHDA, gummi: 150 }, zielt = (gummi?: true): Luftweg => ({ art: 'zielt', keim: 1, seit: 0, x: 0, z: 0, laedt: 0, ...(gummi && { gummi }) });
@@ -59,7 +62,7 @@ describe('Der Weg durch die Luft in der Anzeige', () => {
     expect(satz(da(KANONENPLATZ, { zustand: 'zielt', luftweg: zielt(true), stand: VERSTOPFT }))).toBe('schiessGummi');
     expect(satz(da(OBEN, { stand: VERSTOPFT }))).toBe('gummiOben');
     expect(fliegerzeichen(da(FERN, { stand: VERSTOPFT }), null)).toMatchObject({ ort: KANONENPLATZ, offen: false, zu: false });
-    const im = (loch: boolean): Sicht => da({ x: 50, y: 9, z: 52 }, { zustand: 'fliegt', luftweg: neuerFlug(loch), stand: VERSTOPFT });
+    const im = (loch: boolean): Sicht => da(DRINNEN, { zustand: 'fliegt', luftweg: neuerFlug(loch), stand: VERSTOPFT });
     expect([satz(im(true)), wo(im(true))]).toEqual(['durchsLoch', LOCH]);
     expect(satz(im(false))).toBe('gummiImLoch');
     // Noch ohne Seil bleibt es beim Ring.
@@ -79,14 +82,14 @@ describe('Der Weg durch die Luft in der Anzeige', () => {
     expect(fliegerzeichen(da(FERN, { stand: { seil: 100 } }), null)).toMatchObject({ offen: false, zu: true });
     expect(fliegerzeichen(da(FERN, { stand: LOCHDA }), null)).toMatchObject({ offen: true, zu: false });
     expect(wo(da(OBEN, { stand: LOCHDA }))).toEqual(FLUGZEUGPLATZ);
-    expect(wo(da({ x: 50, y: 9, z: 52 }, { zustand: 'fliegt', luftweg: neuerFlug(true), stand: LOCHDA }))).toEqual(LOCH);
+    expect(wo(da(DRINNEN, { zustand: 'fliegt', luftweg: neuerFlug(true), stand: LOCHDA }))).toEqual(LOCH);
     const unbekannt = da(FERN); unbekannt.durchgaenge[FLIEGERWEG.nr]!.zustand = 'unbekannt';
     expect(fliegerzeichen(unbekannt, null), 'wen noch niemand gefunden hat, den zeigt auch nichts').toBeNull();
   });
   it('wer fliegt, sieht nur noch das Zeichen am Loch, und an der Kanone und am Seil keines von den anderen Ausgängen', () => {
     const zeichen = (s: Sicht): number[] => { alleSchluessel(s); kenntAusgaenge(s, 'klappe', 'fenster', 'luke'); for (const art of ['klappe', 'fenster', 'luke'] as const) werkzeug(s, art); return lageAus(s, merke(null, s)).auswege.map((a) => a.nr); };
     expect(zeichen(da(FERN, { stand: LOCHDA })).length).toBeGreaterThan(2);
-    expect(zeichen(da({ x: 50, y: 9, z: 52 }, { zustand: 'fliegt', luftweg: neuerFlug(true), stand: LOCHDA }))).toEqual([FLIEGERWEG.nr]);
+    expect(zeichen(da(DRINNEN, { zustand: 'fliegt', luftweg: neuerFlug(true), stand: LOCHDA }))).toEqual([FLIEGERWEG.nr]);
     for (const zustand of ['zielt', 'hangelt'] as const) expect(zeichen(da(KANONENPLATZ, { zustand })).filter((nr) => nr !== FLIEGERWEG.nr), zustand).toEqual([]);
   });
   it('das Alien erfährt vom Abflug und vom Krach, und beides vergeht', () => {

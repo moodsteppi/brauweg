@@ -1,9 +1,11 @@
 /** Auf der Kreatur reiten: aufsitzen, rennen, Wände, Kanten, segeln, die Ausgänge für Reiter, und was Hand und Faust daraus machen. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BAD, DINGE, DURCHGAENGE, GARAGE, INNEN, KREATURNETZ, imKarton, raumBei } from '../src/jagd/arena.js';
+import { AUSGAENGE, DINGE, DURCHGAENGE, GARAGE, INNEN, KREATURNETZ, imKarton, raumBei } from '../src/jagd/arena.js';
 import { hinterGlas } from '../src/jagd/biosphaere.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
+import { LOCH } from '../src/jagd/fliegerplatz.js';
+import { ortIn } from '../src/jagd/garagenplan.js';
 import { GARAGENTIEFE, GARAGENTOR } from '../src/jagd/grund.js';
 import { RITTAUSGAENGE, neuerRitt, rittFrei, rittTor, rittausgangVon, rittkoerper } from '../src/jagd/ritt.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -93,15 +95,15 @@ test('Vom Schrank: gemächlich über die Kante zurück an die Wand, im Lauf dar�
 });
 
 test('Durch die Tür des Alien in die Garage und zurück: über die Schwelle, und der tiefere Boden zählt richtig', () => {
-  const x = (GARAGENTOR.von + GARAGENTOR.bis) / 2, hin = reiteLos(reiter(x, 43), 60, () => ({ z: 1 }));
+  const z = (GARAGENTOR.von + GARAGENTOR.bis) / 2, hin = reiteLos(reiter(66, z), 60, () => ({ x: 1 }));
   assert.equal(raumBei(hin.f.x, hin.f.z), 'garage');
   for (const [i, v] of hin.verlauf.entries()) {
     const davor = hin.verlauf[i - 1];
     if (!davor) continue;
-    const bild = (p: Punkt3): number => p.y - (p.z >= GARAGE.z0 ? GARAGENTIEFE : 0);
+    const bild = (p: Punkt3): number => p.y - (p.x >= GARAGE.x0 ? GARAGENTIEFE : 0);
     assert.ok(Math.abs(bild(v) - bild(davor)) < 0.75, 'Im Bild springt nichts.');
   }
-  const zurueck = reiteLos(reiter(x, 51.6), 60, () => ({ z: -1 }));
+  const zurueck = reiteLos(reiter(GARAGE.x0 + 4.4, z), 60, () => ({ x: -1 }));
   assert.equal(raumBei(zurueck.f.x, zurueck.f.z), 'kueche');
   const bad = reiteLos(reiter(20.5, 45), 40, () => ({ z: 1 }));
   assert.equal(raumBei(bad.f.x, bad.f.z), 'badezimmer');
@@ -139,7 +141,7 @@ const HIER = KREATURNETZ.punkte[0]!;
 function mitTier(menschen: 1 | 2 | 3 = 2, r = rundeMitAlien(menschen)): { r: Runde; f: Mensch } {
   raeumeAus(r);
   r.welt.pannen.length = 0;
-  Object.assign(r.welt.kreatur, { ...HIER, y: 0, lage: 'raus', seit: r.welt.zeit - 5, dauer: 0.01 });
+  Object.assign(r.welt.kreatur, { ...HIER, y: 0, lage: 'wartet', seit: r.welt.zeit - 5, dauer: 0.01 });
   handUeber(r, { x: 60, z: 40 });
   r.schritt();
   assert.equal(r.welt.kreatur.lage, 'frei');
@@ -161,7 +163,8 @@ test('Kommt ihr ein Mensch nahe, setzt sie sich und schaut ihn an, aber nicht f�
   let sass = 0;
   for (let i = 0; i < 60; i++) { r.schritt(); versetze(f, { x: c.x + 1.2, y: 0, z: c.z }); if (c.tempo === 0) { sass++; assert.ok(Math.abs(c.winkel - Math.PI / 2) < 0.4); } }
   assert.ok(sass > 30, `${sass}`);
-  takte(r, 60);
+  // Ihr erster Weg führt noch nah an ihm vorbei.
+  takte(r, 100);
   assert.ok(Math.hypot(c.x - f.x, c.z - f.z) > 4, 'Irgendwann hat sie genug geschaut.');
   const b = mitTier(1);
   handUeber(b.r, { x: HIER.x + 2.5, z: HIER.z });
@@ -171,7 +174,7 @@ test('Kommt ihr ein Mensch nahe, setzt sie sich und schaut ihn an, aber nicht f�
 
 test('Aufspringen, reiten, absitzen: Sie ist immer dort, wo er ist, bleibt laut, und danach läuft sie allein weiter', () => {
   const { r, f } = mitTier(2), c = r.welt.kreatur, alien = r.welt.alien.sitz;
-  assert.deepEqual(wirkungBeimReiten({ figur: f, kreatur: c, durchgaenge: r.welt.durchgaenge, flieger: r.welt.flieger }), { art: 'reiten' });
+  assert.deepEqual(wirkungBeimReiten({ figur: f, kreatur: c }), { art: 'reiten' });
   sitztAuf(r, f);
   assert.equal(c.reiter, f.id);
   const ab = r.letztesEreignis;
@@ -292,7 +295,7 @@ test('Zwei Aliens: Hat das eine den Reiter, darf das andere sie fangen, und jede
   while (r.welt.aliens.some((a) => a.pflicht)) r.schritt();
   raeumeAus(r);
   r.welt.pannen.length = 0;
-  Object.assign(r.welt.kreatur, { ...HIER, y: 0, lage: 'raus', seit: r.welt.zeit - 5, dauer: 0.01 });
+  Object.assign(r.welt.kreatur, { ...HIER, y: 0, lage: 'wartet', seit: r.welt.zeit - 5, dauer: 0.01 });
   const [a, b] = r.welt.aliens as [typeof r.welt.alien, typeof r.welt.alien], weg = (x: typeof a): void => { Object.assign(x.hand, { x: 60, z: 40 }); x.handZiel = { x: 60, z: 40 }; };
   weg(a); weg(b);
   r.schritt();
@@ -316,7 +319,7 @@ test('Zwei Aliens: Hat das eine den Reiter, darf das andere sie fangen, und jede
 
 /** Hier steht oder hängt sie vor der Öffnung. */
 const DAVOR: Readonly<Record<(typeof RITTAUSGAENGE)[number]['art'], readonly [Punkt3, { nx: number; nz: number } | undefined]>> = {
-  fenster: [{ x: INNEN.x1 - RITT.radius, y: 6, z: 26 }, { nx: -1, nz: 0 }], torloch: [{ x: GARAGE.x1 - RITT.radius, y: 7, z: 51.2 }, { nx: -1, nz: 0 }],
+  fenster: [{ x: INNEN.x1 - RITT.radius, y: 6.5, z: AUSGAENGE.find((a) => a.art === 'fenster')!.a.z }, { nx: -1, nz: 0 }], torloch: [{ x: LOCH.x, y: 7, z: GARAGE.z0 + RITT.radius }, { nx: 0, nz: 1 }],
   mauerloch: [{ x: 14, y: 0, z: 1 }, undefined], oberlicht: [{ x: 61.9, y: 4.5, z: INNEN.z0 + RITT.radius }, { nx: 0, nz: 1 }],
 };
 function vorOeffnung(art: keyof typeof DAVOR): { r: Runde; f: Mensch; nr: number } {
@@ -333,12 +336,15 @@ function oeffne(r: Runde, art: keyof typeof DAVOR): void {
   if (art === 'torloch') r.welt.flieger.loch = r.welt.zeit;
   else Object.assign(r.welt.durchgaenge[RITTAUSGAENGE.find((a) => a.art === art)!.durchgang]!, { zustand: 'offen', entdeckt: true });
 }
-const knopf = (r: Runde, f: Mensch): ReturnType<typeof wirkungBeimReiten> => wirkungBeimReiten({ figur: f, kreatur: r.welt.kreatur, durchgaenge: r.sichtFuer(f.sitz).durchgaenge, flieger: r.welt.flieger });
+/** Hält mit dem Stick auf die Öffnung zu. */
+const haeltDrauf = (r: Runde, f: Mensch, nr: number): boolean => { const { n } = RITTAUSGAENGE[nr]!; return lenke(r, f, -n.x, -n.z); };
 
 test('Auf ihr kommt man durch keinen Ausgang, der noch zu ist: Aufmachen kann sie keinen', () => {
   for (const { art } of RITTAUSGAENGE) {
-    const { r, f } = vorOeffnung(art);
-    assert.notEqual(knopf(r, f)?.art, 'hinaus', art);
+    const { r, f, nr } = vorOeffnung(art);
+    for (let i = 0; i < 20; i++) { haeltDrauf(r, f, nr); r.schritt(); }
+    assert.notEqual(f.ritt?.lage, 'hinaus', art);
+    stelle(r, f, ...DAVOR[art]);
     tun(r, f);
     takte(r, 80);
     assert.equal(f.ort, 'haus', art);
@@ -350,8 +356,11 @@ test('Durch jeden offenen Ausgang springt sie sofort mit einem hinaus; danach fl
   for (const { art } of RITTAUSGAENGE) {
     const { r, f, nr } = vorOeffnung(art);
     oeffne(r, art);
-    assert.deepEqual(knopf(r, f), { art: 'hinaus', nr });
-    assert.ok(tun(r, f), art);
+    // Wer nur davor steht oder daran vorbeiläuft, bleibt im Haus.
+    takte(r, 3);
+    assert.equal(f.ort, 'haus', art);
+    stelle(r, f, ...DAVOR[art]);
+    haeltDrauf(r, f, nr);
     const seit = r.welt.zeit;
     for (let i = 0; f.ort === 'haus'; i++) { assert.ok(i < 80, art); r.schritt(); }
     assert.ok(r.welt.zeit - seit < 0.15, art);
@@ -370,13 +379,16 @@ test('Was das Alien mit einer Waffe zugemacht hat, ist auch für Reiter zu; geht
   for (const art of ['fenster', 'mauerloch', 'oberlicht'] as const) {
     const { r, f, nr } = vorOeffnung(art), s = r.welt.durchgaenge[RITTAUSGAENGE[nr]!.durchgang]!;
     Object.assign(s, { zustand: 'verriegelt', geflickt: true, entdeckt: true });
-    assert.notEqual(knopf(r, f)?.art, 'hinaus');
+    haeltDrauf(r, f, nr); r.schritt();
+    assert.equal(f.ort, 'haus');
     s.zustand = 'offen';
-    assert.deepEqual(knopf(r, f), { art: 'hinaus', nr });
+    stelle(r, f, ...DAVOR[art]);
+    haeltDrauf(r, f, nr); takte(r, 2);
+    assert.equal(f.ort, 'frei', art);
   }
-  const { r, f } = vorOeffnung('torloch');
+  const { r, f, nr } = vorOeffnung('torloch');
   Object.assign(r.welt.flieger, { loch: 1, gummi: 2 });
-  tun(r, f);
+  haeltDrauf(r, f, nr);
   takte(r, 3);
   assert.equal(f.ort, 'haus');
 });
@@ -391,11 +403,11 @@ test('Die Runde endet mitten beim Reiten: Er war noch im Haus, und nichts bleibt
   assert.equal(r.sichtFuer(f.sitz).menschen[0]?.zustand, 'reitet');
 });
 
-test('Allein findet sie aus Garage, Bad und von jedem Schrank zu ihren Wegen zurück', () => {
-  for (const ort of [{ x: 63, y: 3.2, z: 57 }, { x: 40, y: 0, z: 62 }, { x: 26, y: 0, z: 56 }, { x: 65, y: 5.5, z: 12 }, { x: 21, y: 9, z: 4 }, { x: 11, y: 3, z: 32 }, { x: 25, y: 0, z: 41 }]) {
+test('Allein findet sie aus Garage, Bad, Terrarienraum und von jedem Schrank zu ihren Wegen zurück', () => {
+  for (const ort of [ortIn({ x: 63, y: 3.2, z: 57 }), ortIn({ x: 40, y: 0, z: 62 }), { x: 47, y: 0, z: 58 }, { x: 62, y: 0, z: 48.4 }, { x: 26, y: 0, z: 56 }, { x: 65, y: 5.5, z: 12 }, { x: 21, y: 9, z: 4 }, { x: 11, y: 3, z: 32 }, { x: 25, y: 0, z: 41 }]) {
     const { r, f } = mitTier(1), c = r.welt.kreatur;
     sitztAuf(r, f);
-    assert.ok(raumBei(ort.x, ort.z) && (ort.z < BAD.z0 || ort.x < BAD.x1 || ort.x > GARAGE.x0));
+    assert.ok(raumBei(ort.x, ort.z));
     stelle(r, f, ort);
     r.schritt();
     assert.ok(tun(r, f), JSON.stringify(ort));

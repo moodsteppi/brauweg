@@ -6,9 +6,10 @@
  * was sonst noch dazwischen steht. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
  * ist. Zeichnet nichts.
  */
+import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { freieSicht, HOCHPLATTEN, INNEN, KARTON, MAUERN, MOEBEL, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD, BADTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BAD, BADTUER, HEIZRAUM, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAND, GARAGE, GARAGENTOR, GARAGENTREPPE, GARTENTUEREN, GRIFFIG, GRUND, HANDWAENDE, HINDERNISSE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { WILDTEILE } from '@brauweg/schuhkarton-kern/jagd/wildflaechen';
 import { imWildgarten, imWildgartenMit, WILDGARTEN } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
@@ -17,6 +18,7 @@ import type { Punkt, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { bodenhoehe } from '../../jagd/ebene';
 import { klemme, stufe, zieh } from './netz';
 import { BADTEILE } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
+import { TERRARIENRAUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 /** So viel Platz braucht es ringsum. Schmaler als der Bauch: Zwischen Esstisch und Küchenzeile sind nur gut vier Meter. */
 const LEIBRADIUS = 1.6;
@@ -26,20 +28,25 @@ const SCHRITTHOCH = 1.5;
 const KOPFBREIT = 6;
 /** So weit reicht die Treppe in die Garage, an der es seitlich nicht hinunterkann. */
 const SEITLICH = GARAGENTREPPE.podest + (GARAGENTREPPE.stufen - 1) * GARAGENTREPPE.tritt;
+/** Zwischen den Tischen bei den Terrarien ist es eng. Die Platten reichen ihm nur ans Schienbein, sein Bauch ragt darüber hinweg: So nah darf es an ihre Kanten. */
+const AN_TISCHEN = 1.1;
+const RAUMTISCHE: ReadonlySet<string> = new Set(['momotisch', 'futtertisch', 'planettisch', 'beckentisch']);
 /** Vom Schuhkarton bleibt es weiter weg als von Möbeln: Dort sitzt jemand darin und sähe seine Schuhspitze durch die Pappe kommen. */
 const KARTONRAND = PAPPE.dicke + 0.7;
 /**
  * Woran es außen herumgeht: Mauern, seine großen Möbel, die Tische und der Schuhkarton. Woran die Menschen im Garten hochklettern müssen,
  * das reicht ihm nur bis ans Knie: Darüber steigt es weg, sonst bliebe es an der ersten Hecke stehen, und nur sein Arm liefe weiter.
  */
-const IM_WEG: readonly Rechteck[] = [
-  ...MAUERN, ...HOCHPLATTEN, ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
+const IM_WEG: readonly (Rechteck & { knapp?: true })[] = [
+  ...MAUERN, ...HOCHPLATTEN.map((f) => (RAUMTISCHE.has(f.art) ? { ...f, knapp: true as const } : f)), ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
   { x: (KARTON.x0 + KARTON.x1) / 2, z: (KARTON.z0 + KARTON.z1) / 2, b: KARTON.x1 - KARTON.x0 + 2 * KARTONRAND, t: KARTON.z1 - KARTON.z0 + 2 * KARTONRAND },
   ...MOEBEL.filter((m) => m.art === 'lampenstange'),
   // Das Terrarium ist innen begehbar, aber nicht für das Alien.
   { x: (GLASHAUS.x0 + GLASHAUS.x1) / 2, z: (GLASHAUS.z0 + GLASHAUS.z1) / 2, b: GLASHAUS.x1 - GLASHAUS.x0, t: GLASHAUS.z1 - GLASHAUS.z0 },
+  // Ins Aquarium langt es nur hinein. Ohne Höhe, denn davor stellen darf es sich: Durch Glas sieht es hindurch.
+  { x: (BECKEN.x0 + BECKEN.x1) / 2, z: (BECKEN.z0 + BECKEN.z1) / 2, b: BECKEN.x1 - BECKEN.x0, t: BECKEN.z1 - BECKEN.z0 },
   // Von der Treppe in die Garage steigt es nicht zur Seite hinunter, solange die noch höher ist als eine Stufe.
-  ...[GARAGENTOR.von, GARAGENTOR.bis].map((x): Rechteck => ({ x, z: GARAGE.z0 + SEITLICH / 2, b: 0.1, t: SEITLICH })),
+  ...[GARAGENTOR.von, GARAGENTOR.bis].map((z): Rechteck => ({ x: GARAGE.x0 + SEITLICH / 2, z, b: SEITLICH, t: 0.1 })),
   ...BADTEILE.filter((f) => f.y - (f.dicke ?? f.y) < SCHRITTHOCH && f.y > SCHRITTHOCH && !f.griffig),
   // Am Riesenbaum geht es außen herum. Unter Ast und Pilzen hindurch, über Stamm und Mäher steigt es hinweg.
   ...WILDTEILE.filter((f) => f.art === 'baumwand'),
@@ -47,21 +54,25 @@ const IM_WEG: readonly Rechteck[] = [
   ...GARTENTUEREN.filter((t) => t.bis - t.von < KOPFBREIT).map((t) => { const quer = t.bei + (t.seite * AUSSENWAND) / 2, m = (t.von + t.bis) / 2, l = t.bis - t.von; return t.achse === 'x' ? { x: quer, z: m, b: AUSSENWAND, t: l } : { x: m, z: quer, b: l, t: AUSSENWAND }; }),
 ];
 
-const imAnbau = (r: typeof BAD | typeof GARAGE, t: { von: number; bis: number }, x: number, z: number, radius: number): boolean => (z < r.z0 + radius ? x > t.von + radius && x < t.bis - radius : x > r.x0 + radius && x < r.x1 - radius);
+const imAnbau = (r: typeof BAD | typeof HEIZRAUM | typeof TERRARIENRAUM, t: { von: number; bis: number }, x: number, z: number, radius: number): boolean => (z < r.z0 + radius ? x > t.von + radius && x < t.bis - radius : x > r.x0 + radius && x < r.x1 - radius);
 /** Steht es hier nirgends drin? */
 export function platzDa(x: number, z: number, radius = LEIBRADIUS): boolean {
-  if (x < GRUND.x0 + radius || x > GRUND.x1 - radius || z < GRUND.z0 + radius || z > WILDGARTEN.z1 - radius) return false;
-  // Hinter dem Haus geht es zu Fuß nur durch seine beiden Türen weiter, und dort sind nur Bad und Garage.
+  // Die Garage reicht rechts weiter hinaus als der Garten.
+  const inGarage = x > GARAGE.x0 - radius && z > GARAGE.z0 + radius && z < GARAGE.z1 - radius;
+  if (x < GRUND.x0 + radius || x > (inGarage ? GARAGE.x1 : GRUND.x1) - radius || z < GRUND.z0 + radius || z > WILDGARTEN.z1 - radius) return false;
+  // Hinter dem Haus geht es zu Fuß nur durch seine drei Türen weiter, und dort sind nur Bad, Heizraum und Terrarien. Die Garage daneben ragt ein Stück weiter nach hinten; ihre Wände halten HANDWAENDE. Den Spinnentunnel dazwischen halten die Wände frei von ihm.
   // Hinein in den Wildgarten kommt es nur als Geist, denn zwischen ihm und dem Bad ist überall Wand.
   if (imWildgarten({ x, z })) { if (!imWildgartenMit({ x, z }, radius)) return false; }
-  else if (z > INNEN.z1 - radius && !imAnbau(BAD, BADTUER, x, z, radius) && !imAnbau(GARAGE, GARAGENTOR, x, z, radius)) return false;
+  else if (z > INNEN.z1 - radius && !inGarage && !imAnbau(BAD, BADTUER, x, z, radius) && !imAnbau(HEIZRAUM, HEIZTUER, x, z, radius) && !imAnbau(TERRARIENRAUM, TERRARIENTUER, x, z, radius)) return false;
   return IM_WEG.every((f) => {
     const dx = Math.max(0, Math.abs(x - f.x) - f.b / 2), dz = Math.max(0, Math.abs(z - f.z) - f.t / 2);
-    return dx * dx + dz * dz >= radius * radius;
+    // Ein Haar Luft: Wer genau eine Leibesbreite davor steht, soll nicht am letzten Rechenrest scheitern.
+    const r = f.knapp ? Math.min(radius, AN_TISCHEN) : radius;
+    return dx * dx + dz * dz >= r * r - 1e-9;
   });
 }
 
-const BREIT = Math.round(GRUND.x1 - GRUND.x0), TIEF = Math.round(WILDGARTEN.z1 - GRUND.z0), ZAHL = BREIT * TIEF;
+const BREIT = Math.round(Math.max(GRUND.x1, GARAGE.x1) - GRUND.x0), TIEF = Math.round(WILDGARTEN.z1 - GRUND.z0), ZAHL = BREIT * TIEF;
 const mitteX = (n: number): number => GRUND.x0 + (n % BREIT) + 0.5, mitteZ = (n: number): number => GRUND.z0 + Math.floor(n / BREIT) + 0.5;
 const zelle = (x: number, z: number): number =>
   klemme(Math.floor(z - GRUND.z0), 0, TIEF - 1) * BREIT + klemme(Math.floor(x - GRUND.x0), 0, BREIT - 1);

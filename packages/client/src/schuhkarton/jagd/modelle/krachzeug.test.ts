@@ -14,7 +14,7 @@ import { Krachzeug } from './krachzeug';
 import { baueMoebel } from './moebelbau';
 import { baueZimmer } from './zimmer';
 
-const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer'];
+const ORTE: readonly Ort[] = ['schlafzimmer', 'flur', 'wohnzimmer', 'kueche', 'garage', 'garten', 'badezimmer', 'heizraum', 'terrarien'];
 const leeresHaus = (): Haus => Object.fromEntries(ORTE.map((o): [Ort, Abteil] => { const k = new Bastler(), je = (was: string): Bone => k.gelenk(`${was}-${o}`); return [o, { k, boden: je('boden'), fest: je('fest'), krone: je('krone'), wand: je('wand'), oben: je('oben'), loch: je('loch') }]; })) as Record<Ort, Abteil>;
 /** Alle Ecken je Gelenk, in den Maßen des Gelenks: Flächen, Striche und Schatten. */
 function eckenJe(h: Haus): Map<Bone, number[]> {

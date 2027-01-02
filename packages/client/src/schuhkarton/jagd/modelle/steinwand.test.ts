@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE_MASS as GARAGE } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 
 import { baueHaus } from './haus';
 import { SPINNEN, spinnenbreite, SCHRIFT, striche, ZEILEN } from './steinspinne';
@@ -108,8 +108,9 @@ describe('Die Steine im Haus', () => {
   it('reichen im fertigen Haus bis in den Grund der Fugen, aber nie tiefer als eine Nische: Dahinter kommt die Fassade', () => {
     const h = baueHaus({ guete: 'niedrig' });
     h.ansicht('mensch'); h.aktualisieren(0);
+    // Gelesen wird, was im Netz der Garage steht, also in ihrem Plan. Andere Zimmer liegen dort, wo es dieselben Zahlen gibt.
     const wand = new Box3(), p = new Vector3();
-    h.gruppe.traverse((o) => { if (o instanceof Mesh) { const n = o.geometry.getAttribute('position'); for (let i = 0; i < n.count; i++) { p.fromBufferAttribute(n, i); if (p.x > GARAGE.x0 + 1 && p.x < GARAGE.x1 - 1 && p.z > GARAGE.z1 - 0.004 && p.z < GARAGE.z1 + 0.5 && p.y > 6.5 && p.y < 11.9) wand.expandByPoint(p); } } });
+    h.gruppe.getObjectByName('garage')!.traverse((o) => { if (o instanceof Mesh) { const n = o.geometry.getAttribute('position'); for (let i = 0; i < n.count; i++) { p.fromBufferAttribute(n, i); if (p.x > GARAGE.x0 + 1 && p.x < GARAGE.x1 - 1 && p.z > GARAGE.z1 - 0.004 && p.z < GARAGE.z1 + 0.5 && p.y > 6.5 && p.y < 11.9) wand.expandByPoint(p); } } });
     expect(wand.max.z).toBeLessThanOrEqual(GARAGE.z1 + TIEFEN.nische + 0.02);
     expect(wand.max.z).toBeGreaterThan(GARAGE.z1 + TIEFEN.fuge - 0.02);
     h.entsorgen();

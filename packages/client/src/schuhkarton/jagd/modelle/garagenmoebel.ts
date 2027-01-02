@@ -48,13 +48,14 @@ const nieten = (k: Bastler, von: number, bis: number, y: number, n: number, z = 
 
 export const GARAGENBAU: Partial<Record<MoebelArt, Bau>> = {
   /** Hoch wie die Küchenzeile, und ringsum so gekerbt, dass man hinaufkommt. Vorn zeigt ein gelber Pfeil nach oben: Dort beginnt die Rutsche. */
-  vorratsschrank(k, { b, t, y: h }) {
+  vorratsschrank(k, { b: tief, t: b, y: h }) {
     const holz: Anstrich = { farbe: '#8fb59a', muster: 'tischholz', gross: 2, linie: 1.4 }, tuer = papp('#a9cbb0', 1.2);
-    k.quader(b - 0.16, 0.4, t - 0.16, { ...holz, farbe: '#6d8f78' });
-    k.bei(lage(0, 0.4, 0), () => k.quader(b - 0.1, h - 0.7, t - 0.1, holz));
-    k.bei(lage(0, h - 0.3, 0), () => k.quader(b, 0.3, t, { ...holz, farbe: '#7da48a' }));
-    kerben(k, b - 0.1, t - 0.1, h, '#5f8069');
-    vor(k, t / 2 - 0.05, Math.PI, () => {
+    k.quader(tief - 0.16, 0.4, b - 0.16, { ...holz, farbe: '#6d8f78' });
+    k.bei(lage(0, 0.4, 0), () => k.quader(tief - 0.1, h - 0.7, b - 0.1, holz));
+    k.bei(lage(0, h - 0.3, 0), () => k.quader(tief, 0.3, b, { ...holz, farbe: '#7da48a' }));
+    kerben(k, tief - 0.1, b - 0.1, h, '#5f8069');
+    // Er steht mit dem Rücken zur Wand der Garage: Die Türen gehen nach Westen auf, in die Küche hinein.
+    vor(k, tief / 2 - 0.05, -R, () => {
       for (const s of [-1, 1]) {
         front(k, s * b * 0.235, 0.55, b * 0.42, 1.15, tuer, 'quer');
         // Oben Glastüren: dahinter Dosen und Gläser.

@@ -9,8 +9,9 @@
 import type { Bone, Camera } from 'three';
 import { Matrix4, Vector3 } from 'three';
 
-import { GARAGE, GARTENTORE, GELAENDE, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARTENTORE, GELAENDE, imTerrarienraum, inGarage, tormitte } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { INNEN, MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { Punkt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { WILDGARTEN, WILDHECKE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
@@ -41,7 +42,7 @@ const strassenmitte = (x: number): number => STRASSE.z - Math.max(0, (Math.abs(x
 export const LICHTUNGEN = [{ x: -41, z: 45, r: 12 }, { x: 31, z: -60, r: 13 }, { x: 110, z: 2, r: 11 }] as const;
 
 /** Hier stehen und fahren die Kameras der Fluchtfilme (flucht/ablauf.ts): Mitte und Umkreis. Was dort zufällig wüchse, rückt an den Rand davon, sonst hätte man einen Halm oder Pilz vor der Linse. */
-export const KAMERAPLAETZE: readonly (readonly [x: number, z: number, umkreis: number])[] = [[30.6, -62.6, 1.4], [-18.6, 3, 2.4], [-29.4, 7.8, 2], [75.8, -50.6, 2], [90.5, 44.5, 3.2], [96, 47.6, 3.6], [102.5, 50.5, 4.4], [97, 50.8, 1.6], [101, 53, 1.6], [104.4, 54.6, 1.6], [91.6, 38.7, 2.4], [-33.4, 48.8, 2], [-35, 46, 1.7], [-26.8, 40.8, 1.6], [93.2, 48.6, 2.2], [90.6, 45.9, 3.6], [-33.5, 46.6, 2.5], [28.4, -50.5, 1.8], [31, -57.6, 1.6],
+export const KAMERAPLAETZE: readonly (readonly [x: number, z: number, umkreis: number])[] = [[30.6, -62.6, 1.4], [-18.6, 3, 2.4], [-29.4, 7.8, 2], [75.8, -50.6, 2], [91, 15.4, 3], [95.6, 17.8, 3.4], [100.8, 22.6, 3.8], [94.4, 13.6, 2], [99.6, 17.4, 2], [105, 24.6, 2], [93.2, 5.3, 2.4], [-33.4, 48.8, 2], [-35, 46, 1.7], [-26.8, 40.8, 1.6], [-33.5, 46.6, 2.5], [28.4, -50.5, 1.8], [31, -57.6, 1.6],
   // Hinter der Schranke der Autostrecke: Dort fährt das Spielzeugauto hinaus, und von links schaut die Kamera zu.
   [57.4, -17, 4], [54.2, -20.6, 3]];
 /** Wie breit (Halbmesser) und hoch das meiste in der Wiese wird: Halme und Pilze, und Farne, Büsche und Steine. */
@@ -51,8 +52,8 @@ function beiseite(x: number, z: number): P2 {
   return [x, z];
 }
 
-/** Der Bach: Er kommt unter dem Zaun heraus, wo drinnen der Abfluss ist, und läuft durch ein flaches Tal in den Wald. Weg, von oben gesehen. */
-export const BACH: readonly P2[] = [[84.1, 44.6], [88, 43.4], [94, 45.6], [100, 50], [107, 51.6], [115, 50], [124, 53], [134, 58.5], [146, 61], [162, 60]];
+/** Der Bach aus dem Garten, in den vor dem Rolltor der Gully läuft: Er kommt unter dem Zaun heraus und fließt um die Garage herum durch ein flaches Tal in den Wald. Weg, von oben gesehen. */
+export const BACH: readonly P2[] = [[83.2, 16], [88, 16.7], [93.6, 19.6], [98.6, 23.8], [102, 28.4], [105.8, 34.4], [112, 40.2], [121, 46.2], [133, 54.4], [146, 60], [162, 60]];
 /** So breit ist er bis zum Rand des Wassers. */
 export const BACHBREIT = 1.7;
 /** Wie weit es bis zu seiner Mitte ist. */
@@ -73,8 +74,8 @@ function abstand(x: number, z: number): number {
   for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (radius(w, m) < r) a = m; else b = m; }
   return a;
 }
-/** Im Garten am Haus oder dicht davor. */
-const amRasen = (x: number, z: number): boolean => x > GELAENDE.x0 - 1 && x < GELAENDE.x1 + 1 && z > GELAENDE.z0 - 1 && z < GELAENDE.z1;
+/** Im Garten am Haus oder so dicht davor, dass etwas, das `breit` ist, über den Zaun hinge. */
+const amRasen = (x: number, z: number, breit: number): boolean => x > GELAENDE.x0 - breit && x < GELAENDE.x1 + breit && z > GELAENDE.z0 - breit && z < GELAENDE.z1;
 /** Hügel, aber Straße, Bachtal und Lichtungen bleiben eben. */
 function anhoehe(x: number, z: number, d: number): number {
   const huegel = 17 * weich(24, 116, d) + 3.4 * weich(30, 70, d) * (Math.sin(x * 0.061 + 1.3) + Math.cos(z * 0.073 - x * 0.021));
@@ -199,7 +200,8 @@ function farn({ k, z }: Pinsel, g: number): void {
 
 const ASPHALT = '#8f8c96', BORD: Anstrich = { farbe: '#d6cfc0', muster: 'stift', linie: 1.1 }, MAST: Anstrich = { farbe: '#4b7d6d', muster: 'stift', linie: 1.4 };
 const strecke = (von: number, bis: number, schritt: number): number[] => { const n = Math.max(1, Math.round((bis - von) / schritt)); return Array.from({ length: n + 1 }, (_, i) => von + ((bis - von) * i) / n); };
-const MASTEN = strecke(MITTE.x - 104, MITTE.x + 104, 34), MASTREIHE = STRASSE.z - STRASSE.halb - 5;
+/** Gezählt von der Mitte des Hauses und nicht des Grundstücks: An einem davon endet die Leine aus dem Oberlicht (flucht/ablauf.ts). */
+const HAUSMITTE = (INNEN.x0 + INNEN.x1) / 2, MASTEN = strecke(HAUSMITTE - 104, HAUSMITTE + 104, 34), MASTREIHE = STRASSE.z - STRASSE.halb - 5;
 /** So hoch hängt der Draht bei `x`: Zwischen zwei Masten hängt er durch. */
 const draht = (x: number): number => { const l = MASTEN[1]! - MASTEN[0]!, t = (((x - MASTEN[0]!) % l) + l) % l / l; return 14.85 - 7.6 * t * (1 - t); };
 /** Ein Band entlang der Straße, `a` und `b` ab ihrer Mitte nach Süden gemessen. */
@@ -314,7 +316,7 @@ const h = (): number => (breit / 2) * (0.85 + z() * 0.3) * (i === punkte.length 
 }
 
 /** Der Bach: helles Ufer, Wasser mit Strichen in Laufrichtung, Steine und Schilf am Rand. Das Tal ist eben, also liegt alles flach. */
-function bach(p: Pinsel, boden: Bone, auf: (x: number, z: number, bau: () => void) => void): void {
+function bach(p: Pinsel, boden: Bone, auf: (x: number, z: number, bau: () => void) => void, passt: (x: number, z: number, mass: readonly [number, number]) => boolean): void {
   const { k, z, fein } = p, mitte: { x: number; z: number; nx: number; nz: number }[] = [], n = fein ? 5 : 3;
   for (let i = 0; i < BACH.length - 1; i++) for (let j = 0; j < n + (i === BACH.length - 2 ? 1 : 0); j++) {
     const a = BACH[Math.max(0, i - 1)]!, b = BACH[i]!, c = BACH[i + 1]!, d = BACH[Math.min(BACH.length - 1, i + 2)]!, u = j / n;
@@ -323,13 +325,15 @@ function bach(p: Pinsel, boden: Bone, auf: (x: number, z: number, bau: () => voi
   }
   const strich = (halb: () => number): P2[] => { const l: P2[] = [], r: P2[] = []; for (const m of mitte) { const u = halb(), v = halb(); r.push([m.x + m.nx * u, -(m.z + m.nz * u)]); l.push([m.x - m.nx * v, -(m.z - m.nz * v)]); } return [...r, ...l.reverse()]; };
   k.an(boden, () => k.bei(amBoden(0, 0, 0), () => {
-    k.blatt(strich(() => BACHBREIT + 0.55 + z() * 0.35), { farbe: '#d9c998', muster: 'stift', gross: 2, linie: 1 }, [], 0.014);
+    // Unter dem Wasser vom Gartenbach (garten.ts, 0,014), der hier mündet: Auf gleicher Höhe flackerten beide, und darüber läge Sand auf dem Wasser.
+    k.blatt(strich(() => BACHBREIT + 0.55 + z() * 0.35), { farbe: '#d9c998', muster: 'stift', gross: 2, linie: 1 }, [], 0.009);
     k.blatt(strich(() => BACHBREIT - 0.1 + z() * 0.2), { farbe: '#86bfd0', muster: 'stift', gross: 3, linie: 1.4, licht: [0.12, 0.12] }, [], 0.03);
     mitte.forEach((m, i) => { const q = mitte[i + 1]; if (q) for (const s of fein ? [-0.9, 0.1, 0.85] : [-0.5, 0.6]) { const v = s + (z() - 0.5) * 0.4, a = z() * 0.4, e = 0.55 + z() * 0.4, o = (u: number): P2 => [m.x + (q.x - m.x) * u + m.nx * v, -(m.z + (q.z - m.z) * u + m.nz * v)]; k.zug([o(a), o((a + e) / 2), o(e)], i % 3 ? '#e9f5f4' : '#5f9fb4', 2.2, 0.045); } });
   }));
   mitte.forEach((m, i) => { for (const s of [-1, 1]) {
     const v = s * (BACHBREIT + 0.5 + z() * 0.7), x = m.x + m.nx * v, zz = m.z + m.nz * v;
-    if (i < 2 || (i + s) % 2) continue;
+    // Am Ufer schaut die Kamera vom Film mit dem Papierboot entlang: Zwischen ihr und dem Wasser bleibt es frei.
+    if (i < 2 || (i + s) % 2 || !passt(x, zz, i % 3 ? HALM : STAUDE)) continue;
     if (i % 3 === 0) auf(x, zz, () => stein(p, 0.45 + z() * 0.5, z() > 0.5)); else auf(x, zz, () => halme(p, 1.5 + z() * 0.6, i % 4 === 1 ? BLUETEN[0] : null));
   } });
 }
@@ -423,7 +427,7 @@ export class Umgebung {
     const auf = (wx: number, wz: number, bau: () => void, dreh = z() * RUND): void => { const [x, zz] = beiseite(wx, wz); k.an(feld(x, zz), () => k.bei(lage(x, bodenhoehe(x, zz), zz, dreh), bau)); };
     k.an(boden, () => { for (let i = 0; i < NETZ.length - 1; i++) k.haut([NETZ[i]!, NETZ[i + 1]!], { farbe: HANG[i]!, muster: 'stift', gross: 6, linie: 0 }, 0.86); });
     strasse(p, feld, boden);
-    bach(p, boden, auf);
+    bach(p, boden, auf, (x, zz, mass) => this.passt(x, zz, mass));
 
     // Wege von den Toren auf die Lichtungen.
     const [west, nord, ost] = GARTENTORE.map(tormitte) as [{ x: number; z: number }, { x: number; z: number }, { x: number; z: number }];
@@ -505,7 +509,8 @@ export class Umgebung {
     for (let i = 0, versuche = 0; i < viele && versuche < viele * 14; versuche++) {
       const w = z() * RUND, d = 9 + z() ** 1.25 * 100, r = radius(w, d), x = MITTE.x + Math.cos(w) * r, zz = MITTE.z + Math.sin(w) * r;
       const weit = d > 62, linie = d > 84 || (weit && !fein) ? 0 : weit ? 1 : 1.4, g = (weit ? 1.5 : 1.15) + z() * 0.75, art = z();
-      if (!frei(x, zz, d) || !this.schneise(x, zz, 3.6 * g, 11.6 * g)) continue;
+      // Die Linien gleicher Weite sind an den Ecken rund: Dort hinge ein Ast sonst über den Zaun.
+      if (!frei(x, zz, d) || amRasen(x, zz, 3.6 * g) || !this.schneise(x, zz, 3.6 * g, 11.6 * g)) continue;
       steht.push([x, zz]);
       i++;
       auf(x, zz, () => {
@@ -525,10 +530,10 @@ export class Umgebung {
     const n = fein ? 170 : 80;
     for (let i = 0; i < n; i++) {
       const w = z() * RUND, d = 1.9 + z() ** 1.6 * 46, r = radius(w, d), x = MITTE.x + Math.cos(w) * r, zz = MITTE.z + Math.sin(w) * r, art = i % 10;
-      if (!this.passt(x, zz, art < 5 || art === 9 ? HALM : STAUDE)) continue;
-      // In den Ecken neben der Garage reicht die Wiese bis ans Haus.
+      const klein = art < 5 || art === 9;
+      if (!this.passt(x, zz, klein ? HALM : STAUDE)) continue;
       // Die Linien gleicher Weite sind rund: In einer Ecke läge eine sonst noch auf dem Rasen.
-      if (!frei(x, zz) || amRasen(x, zz) || (x > GARAGE.x0 - 4 && x < GARAGE.x1 + 4 && zz < GARAGE.z1 + 4 && zz > GARAGE.z0)) continue;
+      if (!frei(x, zz) || amRasen(x, zz, klein ? 1 : 2.6)) continue;
       if (art < 5) auf(x, zz, () => halme(p, 1 + z() * 0.5, i % 2 ? BLUETEN[i % 5]! : null));
       else if (art === 5) { if (d > 3.6) auf(x, zz, () => busch(p, 0.9 + z() * 0.7, i % 4 ? BLUETEN[i % 5]! : null)); }
       else if (art === 6) auf(x, zz, () => stein(p, 0.5 + z() * 1.1, z() > 0.5));
@@ -536,9 +541,9 @@ export class Umgebung {
       else if (art === 8) { if (d > 7) auf(x, zz, () => (z() < 0.5 ? stumpf(p, 0.6 + z() * 0.5, 0.7 + z() * 0.5) : stamm(p, 3 + z() * 3, 0.42 + z() * 0.25))); }
       else auf(x, zz, () => pilz(p, 0.7 + z() * 0.6, i % 4 ? FARBE.terrakotta : FARBE.senf));
     }
-    // Neben dem Wildgarten, vor der Garage, liegt noch ein Stück Wiese: Das gehört zu keinem der beiden, und man sieht es nur von oben.
+    // Neben dem Wildgarten, hinter den Terrarien, liegt noch ein Stück Wiese: Das gehört zu keinem der beiden, und man sieht es nur von oben.
     for (let i = 0; i < (fein ? 22 : 12); i++) {
-      const x = WILDGARTEN.x1 + 4 + z() * (GELAENDE.x1 - WILDGARTEN.x1), zz = GARAGE.z1 + 3 + z() * (INNERHALB.z1 - GARAGE.z1 - 2);
+      const x = WILDGARTEN.x1 + 4 + z() * (GELAENDE.x1 - WILDGARTEN.x1), zz = TERRARIENRAUM.z1 + 3 + z() * (INNERHALB.z1 - TERRARIENRAUM.z1 - 2);
       if (i % 5 === 0) auf(x, zz, () => busch(p, 0.9 + z() * 0.8, i % 2 ? BLUETEN[i % 4]! : null)); else if (i % 5 === 1) auf(x, zz, () => farn(p, 1.2)); else auf(x, zz, () => halme(p, 1 + z() * 0.5, i % 3 ? BLUETEN[i % 5]! : null));
     }
   }
@@ -566,8 +571,8 @@ export class Umgebung {
 
   /** Je Bild, bevor gezeichnet wird: Von hier wird geschaut. */
   schaue(kamera: Camera): void {
-    const { x, y, z } = kamera.position, g = GELAENDE, haus = x > 0 && x < 68 && z > 0 && z < 46, garage = x > 36 && x < 64 && z >= 46 && z < g.z1;
-    this.ziel = y < 0 ? 0 : y >= MAUER.hoehe ? 1 : garage ? this.dach : haus ? 0 : 1;
+    const { x, y, z } = kamera.position, haus = (x > INNEN.x0 && x < INNEN.x1 && z > INNEN.z0 && z < INNEN.z1) || imTerrarienraum(kamera.position);
+    this.ziel = y < 0 ? 0 : y >= MAUER.hoehe ? 1 : inGarage(kamera.position) ? this.dach : haus ? 0 : 1;
     // Beim ersten Bild und nach jedem Schnitt steht alles schon da.
     if (!(this.auge.distanceTo(kamera.position) < SCHNITT)) this.springt = true;
     this.auge.copy(kamera.position);

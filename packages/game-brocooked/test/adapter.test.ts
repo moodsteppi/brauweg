@@ -11,7 +11,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { brocooked } from '../src/adapter.js';
-import { DEFAULT_REGELN, TAKT_MS } from '../src/regeln.js';
+import { BERICHTIGUNG_MS, DEFAULT_REGELN, STILLSTAND_MS, TAKT_MS } from '../src/regeln.js';
 import type { BroCookedPartie } from '../src/partie.js';
 
 function neu(sitze = 2, runden = 2): BroCookedPartie {
@@ -57,6 +57,61 @@ describe('Plattform-Naht', () => {
     const fertig = brocooked.advanceInterlude?.(p) ?? p;
     assert.notEqual(fertig.ausgang, null);
     assert.equal(brocooked.interludeMs?.(fertig), null);
+  });
+
+  it('stellt die Stillstandsgrenze bei jedem Lebenszeichen neu', () => {
+    const marke = (p: BroCookedPartie): unknown => brocooked.interludeKey?.(p);
+    const p = neu();
+    const greift = { art: 'eingabe', eingabe: { takt: 70, nr: 0, art: 'greifen' } } as const;
+    const gegriffen = brocooked.act(p, 0, greift);
+    const gemeldet = brocooked.act(p, 0, { art: 'ergebnis', meldung: { punkte: 75, sterne: [2, 1], pruef: 'a' } });
+    const gegangen = brocooked.markLeft(p, 1);
+    assert.equal(new Set([p, gegriffen, gemeldet, gegangen].map(marke)).size, 4);
+    assert.equal(marke(brocooked.act(gegriffen, 0, greift)), marke(gegriffen), 'eine doppelte Eingabe ist kein Lebenszeichen');
+  });
+
+  describe('wenn nur noch eine Berichtigung fehlt', () => {
+    const frist = (p: BroCookedPartie): unknown => brocooked.interludeMs?.(p);
+    const greift = { art: 'eingabe', eingabe: { takt: 70, nr: 0, art: 'greifen' } } as const;
+    const meldung = (stand: number, punkte: number) =>
+      ({ art: 'ergebnis', meldung: { punkte, sterne: [2, 1], pruef: `s${stand}`, stand } }) as const;
+
+    it('wartet der Tisch nur kurz und nimmt dann den neuesten Stand', () => {
+      // Sitz 0 ist fertig und im Menue, als die letzte Eingabe von Sitz 1 ankommt.
+      let p = brocooked.act(neu(), 0, meldung(0, 75));
+      p = brocooked.act(p, 1, greift);
+      assert.equal(frist(p), STILLSTAND_MS, 'Sitz 1 hat noch gar nicht gemeldet');
+      const vorher = brocooked.interludeKey?.(p);
+      p = brocooked.act(p, 1, meldung(1, 90));
+      assert.equal(p.ausgang, null);
+      assert.equal(frist(p), BERICHTIGUNG_MS);
+      assert.notEqual(brocooked.interludeKey?.(p), vorher, 'sonst liefe die alte Frist weiter');
+      p = brocooked.advanceInterlude?.(p) ?? p;
+      assert.deepEqual(p.ausgang, { punkte: 90, sterne: [2, 1], strittig: false });
+    });
+
+    it('gilt das auch, wenn der Letzte geht oder jemand nur mit Bots kocht', () => {
+      let p = brocooked.act(neu(), 0, meldung(0, 75));
+      p = brocooked.markLeft(brocooked.act(p, 1, greift), 1);
+      assert.equal(p.ausgang, null);
+      assert.equal(frist(p), BERICHTIGUNG_MS);
+
+      const allein = brocooked.createParty({ config: DEFAULT_REGELN, seats: 2, rounds: 2, seed: 11, botSeats: [1] });
+      const fertig = brocooked.act(brocooked.act(allein, 0, greift), 0, meldung(0, 75));
+      assert.equal(fertig.ausgang, null);
+      assert.equal(frist(fertig), BERICHTIGUNG_MS);
+    });
+  });
+
+  it('zaehlt ohne jede Meldung nicht als gespielt — sonst waere Weggehen ein Sieg', () => {
+    const stillstand = brocooked.advanceInterlude?.(neu()) ?? neu();
+    assert.equal(brocooked.isFinished(stillstand), true);
+    assert.equal(brocooked.nichtGespielt?.(stillstand), true);
+    const alleWeg = brocooked.markLeft(brocooked.markLeft(neu(), 0), 1);
+    assert.equal(brocooked.isFinished(alleWeg), true);
+    assert.equal(brocooked.nichtGespielt?.(alleWeg), true);
+    const gemeldet = brocooked.act(neu(), 0, { art: 'ergebnis', meldung: { punkte: 0, sterne: [0, 0], pruef: 'a' } });
+    assert.equal(brocooked.nichtGespielt?.(gemeldet), false);
   });
 
   it('wertet gemeinsam: alle auf Platz 1, gleiche Punkte', () => {

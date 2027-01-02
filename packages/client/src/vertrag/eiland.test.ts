@@ -1,6 +1,14 @@
-import { type EilandSicht as ModulSicht, eiland } from '@brauweg/game-eiland';
+// @vitest-environment node
+import {
+  DEFAULT_REGELN,
+  type EilandSicht as ModulSicht,
+  GRUNDKONTINGENT,
+  eiland,
+} from '@brauweg/game-eiland';
 import { describe, expect, it } from 'vitest';
 
+import de from '../i18n/de/eiland';
+import en from '../i18n/en/eiland';
 import type { EilandSicht } from '../minispiele/eiland/sicht';
 import {
   type Beweglich,
@@ -98,5 +106,15 @@ describe('Vertrag Eiland', () => {
     // Ohne diese Schranke wäre der Test oben wertlos: Die erste Sicht einer
     // frischen Partie trägt schon jeden Schlüssel, `letzte` nur als null.
     expect(gesehen.schritte).toBeGreaterThan(2);
+  });
+});
+
+describe('Regelblatt und Modul', () => {
+  it('nennt das Kontingent, das das Modul wirklich gibt', () => {
+    // Die Zahlen stehen als Wörter im Text. Ändert sich eine im Modul, fällt
+    // das hier auf; bis zum 02.01.2027 stand dort noch „eine“ statt zwei.
+    expect([GRUNDKONTINGENT, DEFAULT_REGELN.kontingentMax]).toEqual([2, 6]);
+    expect(de['eiland.regel.runde']).toMatch(/Kacheln: zwei, .* höchstens sechs\./);
+    expect(en['eiland.regel.runde']).toMatch(/tiles: two, .* six at most\./);
   });
 });

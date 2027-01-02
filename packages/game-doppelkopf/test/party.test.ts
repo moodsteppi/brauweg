@@ -184,6 +184,73 @@ test('Pflichtsolo: Vorfuehrung greift erst, wenn die Runden knapp werden', () =>
   assert.equal(forcedSoloSeat(relaxed), null);
 });
 
+test('Pflichtsolo am 5er-Tisch: der letzte Geber ist in der vorletzten Runde dran', () => {
+  const rs = makeRuleSet({ tableSize: 5, rounds: 10, pflichtsolo: true });
+  const base = createParty(rs, FIVE, 9);
+  const vorletzte = { ...base, roundIndex: 8, dealerIndex: 8 };
+  const letzte = { ...base, roundIndex: 9, dealerIndex: 9 };
+  const geber = seating(letzte).dealer;
+  const andere = FIVE.filter((s) => s !== geber);
+  assert.ok(!seating(letzte).active.includes(geber), 'Aufbau: er setzt zuletzt aus');
+
+  // Nur er hat sein Solo noch offen: In der letzten Runde kann er es nicht mehr
+  // spielen, also jetzt.
+  assert.equal(forcedSoloSeat({ ...vorletzte, soloPlayed: andere }), geber);
+  // Noch ein anderer dazu: erst er, der andere in der letzten Runde.
+  for (const offen of andere) {
+    const soloPlayed = andere.filter((s) => s !== offen);
+    assert.equal(forcedSoloSeat({ ...vorletzte, soloPlayed }), geber);
+    assert.equal(
+      forcedSoloSeat({ ...letzte, soloPlayed: [...soloPlayed, geber] }),
+      offen,
+    );
+  }
+  // Hat er es schon gespielt, bleibt alles beim Alten.
+  assert.equal(forcedSoloSeat({ ...vorletzte, soloPlayed: FIVE }), null);
+  assert.equal(
+    forcedSoloSeat({ ...vorletzte, soloPlayed: FIVE.filter((s) => s !== andere[0]) }),
+    null,
+  );
+  // Eine Runde frueher wird noch niemand gezwungen.
+  assert.equal(
+    forcedSoloSeat({ ...base, roundIndex: 7, dealerIndex: 7, soloPlayed: andere }),
+    null,
+  );
+});
+
+test('Pflichtsolo am 5er-Tisch: das Solo des letzten Gebers wird wirklich gespielt', () => {
+  const rs = makeRuleSet({ tableSize: 5, rounds: 5, pflichtsolo: true });
+  const base = createParty(rs, FIVE, 9);
+  const geber = seating({ ...base, dealerIndex: 4 }).dealer;
+  const party = playParty(
+    {
+      ...base,
+      roundIndex: 3,
+      dealerIndex: 3,
+      soloPlayed: FIVE.filter((s) => s !== geber),
+    },
+    makeRng(77),
+  );
+  assert.equal(party.finished, true);
+  assert.deepEqual([...party.soloPlayed].sort(), FIVE);
+});
+
+test('Pflichtsolo am 4er-Tisch: niemand setzt aus, also zwingt nur die letzte Runde', () => {
+  const rs = makeRuleSet({ rounds: 8, pflichtsolo: true });
+  const base = createParty(rs, FOUR, 9);
+  for (const offen of FOUR) {
+    const soloPlayed = FOUR.filter((s) => s !== offen);
+    assert.equal(
+      forcedSoloSeat({ ...base, roundIndex: 6, dealerIndex: 6, soloPlayed }),
+      null,
+    );
+    assert.equal(
+      forcedSoloSeat({ ...base, roundIndex: 7, dealerIndex: 7, soloPlayed }),
+      offen,
+    );
+  }
+});
+
 test('Vorgefuehrter Spieler kann nichts anderes als Solo ansagen', () => {
   const rs = makeRuleSet({ rounds: 4, pflichtsolo: true });
   let party = startRound(createParty(rs, FOUR, 11));

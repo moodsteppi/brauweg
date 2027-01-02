@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { golf, pruefsummeDerTafel, waehleLochwerte } from '@brauweg/game-golf';
 import { describe, expect, it } from 'vitest';
 

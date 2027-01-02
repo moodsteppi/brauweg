@@ -8,16 +8,18 @@
  *   und durchgang.ts. Jede Person hat ihre eigene Aufgabe, was jeder schafft, zählt zusammen. Was geschafft ist, bleibt auch, wenn alle weglaufen.
  * Welches Spiel: am selben Kästchen oder Ausgang für dieselbe Person keines zweimal, und lieber eines, das lange nicht dran war. Wer
  *   weggeht und wiederkommt, bekommt dasselbe noch einmal, sonst würfelte man sich so ein leichtes.
- * Das letzte Schloss am Damm im Wildgarten ist immer die Kurbel; rutscht sie zurück, geht auch der Riegel wieder ein Stück zu, und das Alien hört es (laerm).
+ * Das letzte Schloss am Damm im Wildgarten ist immer die Kurbel. Wird jemand dabei zu langsam, quietscht sie, und das Alien hört es (laerm); verloren geht nichts, und gesperrt ist auch nichts.
+ * Am Wurmloch ist es ebenso der Sternring (marken); sitzt er falsch, summt er, und auch das hört das Alien.
+ * Schreibt dafür auch welt.damm.quietschUm und Mensch.lautBis.
  * Schreibt auch Mensch.tutAn/zustand (beim Ablassen). Meldet: knackZug, riegel, scheppern; am Terrarium meldet terrarium.ts, was danebengeht. Zahlen: KNACK, KNACKEN, KNACKSPIELE.
  */
 import { DURCHGAENGE, klemme } from './arena.js';
 import { laermt } from './krach.js';
-import { istKurbel } from './tun.js';
+import { istKurbel, istRing } from './tun.js';
 import { anteil, fehlerZeit, knackSchritt, knackZug, neueKnackaufgabe, type Knackurteil } from './knack/index.js';
 import { amWerk } from './horchen.js';
 import { siehtMensch } from './sicht.js';
-import type { Aktion, KnackArt, Kontext, Mensch, MenschId, Riegelstand, RegelteilFabrik, Teilsicht, TunZiel, Welt } from './typen.js';
+import type { Aktion, KnackArt, Kontext, KurbelAufgabe, MarkenAufgabe, Mensch, MenschId, Riegelstand, RegelteilFabrik, Teilsicht, TunZiel, Welt } from './typen.js';
 import { danebengegangen } from './terrarium.js';
 import { menschAnSitz, nurKreatur } from './welt.js';
 import { KNACKEN, KNACKSPIELE, KRACH, TERRARIUMSPIELE } from './werte.js';
@@ -41,6 +43,7 @@ export const knacken: RegelteilFabrik = () => {
     // Am Terrarium steht die Reihenfolge fest: Durch das Loch in der Scheibe kommt man erst an den Riegel und dann an den Deckel.
     if (ziel.art === 'terrarium') return TERRARIUMSPIELE[auf]!;
     if (ziel.art === 'ausgang' && istKurbel(k.welt.durchgaenge[ziel.nr]!)) return 'kurbeln';
+    if (ziel.art === 'ausgang' && istRing(k.welt.durchgaenge[ziel.nr]!)) return 'marken';
     const bretter = ziel.art === 'ausgang' && DURCHGAENGE[ziel.nr]!.art === 'bretterloch';
     const hier = `${wer} ${ziel.art} ${ziel.nr} `, riegel = `${hier}${auf}`, schon = hatte.get(riegel);
     if (schon) return schon;
@@ -77,11 +80,17 @@ export const knacken: RegelteilFabrik = () => {
     if (s.auf === knack.riegel) s.fortschritt = Math.max(0, s.fortschritt - Math.max(0, knack.gezaehlt - noch));
     knack.gezaehlt = Math.min(knack.gezaehlt, noch);
   }
-  /** Die Kurbel ist einen Zahn zurückgerutscht, und der Schieber mit ihr. Das kracht durch den ganzen Garten. */
-  function zurueck(k: Kontext, f: Mensch): void {
-    verliere(k, f);
+  /** Die Kurbel quietscht durch den ganzen Garten. Ob es ein Alien hörte, erfährt, wer dreht: am Ohr auf seinem Bildschirm. */
+  function quietsche(k: Kontext, f: Mensch, a: KurbelAufgabe): void {
+    k.welt.damm.quietschUm = a.quietschUm;
     f.lautBis = Math.max(f.lautBis, k.welt.zeit + KRACH.laut);
-    laermt(k, f);
+    if (laermt(k, f)) a.gehoertUm = a.quietschUm;
+  }
+
+  /** Der Sternring summt auf seiner Scheibe, und die Scheibe summt mit. */
+  function summe(k: Kontext, f: Mensch, a: MarkenAufgabe): void {
+    f.lautBis = Math.max(f.lautBis, k.welt.zeit + KRACH.laut);
+    if (laermt(k, f)) a.gehoertUm = a.summtUm;
   }
 
   /** `um`: bis zu dieser Zeit ist gerechnet. */
@@ -94,9 +103,10 @@ export const knacken: RegelteilFabrik = () => {
       if (aufgabe.art === 'schnitt' || aufgabe.art === 'haken' || aufgabe.art === 'gloeckchen') {
         verliere(k, f);
         danebengegangen(k, f, aufgabe.art);
-      } else if (aufgabe.art === 'kurbeln') zurueck(k, f);
-      else if (!nurKreatur(k.welt) && !siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });
+      } else if (!nurKreatur(k.welt) && !siehtMensch(k.welt, f)) k.melde({ art: 'scheppern' });
     }
+    if (urteil === 'laut' && f.knack!.aufgabe.art === 'kurbeln') quietsche(k, f, f.knack!.aufgabe);
+    if (urteil === 'laut' && f.knack!.aufgabe.art === 'marken') summe(k, f, f.knack!.aufgabe);
     verbuche(k, f);
   }
 

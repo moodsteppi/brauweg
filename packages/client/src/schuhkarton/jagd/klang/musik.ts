@@ -26,7 +26,7 @@ export const TAKTE = 8;
 /** Schläge je Minute. Ruhig und Jagd gleich schnell, damit der häufigste Wechsel nur eine Schicht dazulegt. */
 export const TEMPO: Record<Musikstufe, number> = {
   ruhig: 112, jagd: 112, endspurt: 144, frei: 132, bett_kessel: 92, bett_fliege: 150, bett_suppe: 100, bett_kabel: 116, bett_socken: 126,
-  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84, bett_schalter: 118, bett_fernseher: 124, bett_motor: 138, bett_wanne: 116, bett_waffe: 128,
+  bett_rohr: 108, bett_teller: 104, bett_katze: 96, bett_muell: 120, bett_buecher: 110, bett_lampe: 84, bett_schalter: 118, bett_fernseher: 124, bett_motor: 138, bett_wanne: 116, bett_heizung: 88, bett_planet: 104, bett_waffe: 128,
 };
 export const MUSIKSTUFEN = Object.keys(TEMPO) as readonly Musikstufe[];
 
@@ -53,6 +53,11 @@ const NACHSCHLAG = [0.5, 1.5, 2.5, 3.5] as const;
 const motor = (nr: number, laut: number): Note[] => Array.from({ length: 8 }, (_, i) => ({
   schlag: i / 2, dauer: 0.42, midi: midiAus(GRUND[nr]!) + (i % 4 === 3 ? 12 : i % 4 === 2 ? 7 : 0), laut: (i % 2 ? 0.75 : 1) * laut, instrument: 'treiber' as const,
 }));
+
+/** Je Takt: wann es klopft, wie hoch (unter 60 ein dickes Rohr, darüber ein dünnes) und wie laut. Sieben Takte gegen acht der Harmonie: So fällt es jede Runde anders. */
+const KLOPFTAKTE: readonly (readonly (readonly [schlag: number, midi: number, laut: number])[])[] = [
+  [[0.75, 48, 0.5], [1, 67, 0.45]], [[2.25, 72, 0.5]], [[0.5, 64, 0.4], [3.25, 46, 0.5], [3.5, 46, 0.35]], [], [[1.75, 76, 0.45], [2, 76, 0.35], [2.25, 50, 0.5]], [[3, 69, 0.45]], [[0.25, 46, 0.5], [2.75, 64, 0.4]],
+];
 
 const _ = null;
 const BETT: Record<Bett, (n: number) => Note[]> = {
@@ -114,6 +119,16 @@ const BETT: Record<Bett, (n: number) => Note[]> = {
   // Ein Marsch wie aus dem Vorabendprogramm: Bis es den Knopf gedrückt hat, hört man kaum mehr als den Auftakt.
   bett_fernseher: (n) => [
     ...schlagwerk('pauke', [0, 2], 0.35, 50), ...schlagwerk('besen', NACHSCHLAG, 0.25), ...zupfbass(n, [0, 1, 2, 3], 0.55), ...figur(n, n % 2 ? [3, _, 3, 2, 3, _, 4, _] : [0, _, 0, 1, 2, _, 3, _], 'zupf', 0.55),
+  ],
+  // Es klopft aus wechselnden Rohren, jeden Takt woanders und nie dort, wo man es erwartet; dazwischen zieht nur der Bass. Mehr wäre Lärm, und der soll ja gerade weg.
+  bett_heizung: (n) => [
+    ...KLOPFTAKTE[n % KLOPFTAKTE.length]!.map(([schlag, midi, laut]): Note => ({ schlag, dauer: 0.3, midi, laut, instrument: midi < 60 ? 'pauke' : 'holz' })),
+    ...zupfbass(n, n % 2 ? [0, 2.5] : [0, 1.5], 0.55), ...figur(n, n % 4 === 3 ? [_, _, 2, _, _, 1, _, _] : n % 2 ? [_, _, _, _, 1, _, _, _] : [_, _, 0, _, _, _, _, _], 'kalimba', 0.4),
+  ],
+  // Die Zeit hakt: Eine Uhr tickt ungleich, der Bass zieht nach, und darüber läuft eine Figur, die immer wieder an derselben Stelle hängt.
+  bett_planet: (n) => [
+    ...schlagwerk('uhr', n % 2 ? [0, 0.75, 2, 2.25, 3.5] : [0, 1, 1.5, 2.75], 0.4, 84), ...zupfbass(n, n % 2 ? [0, 2.5] : [0, 1.75], 0.55), ...schlagwerk('pauke', [0], 0.3, 44),
+    ...figur(n, n % 2 ? [_, 2, 2, _, _, 2, _, _] : [0, _, 1, _, 2, _, 1, 0], 'kalimba', 0.45),
   ],
   // Ein Agentenfilm aus Pappe: Der Bass schleicht, eine Uhr tickt durch, und die Figur springt eine Oktave, wenn es ernst wird.
   bett_waffe: (n) => [

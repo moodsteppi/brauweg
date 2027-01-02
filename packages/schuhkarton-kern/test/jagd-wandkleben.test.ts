@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DURCHGAENGE, festmacher, flaecheUnter, imKarton, istFrei, KARTON, KARTONWAENDE, kreisGegen, MAUERN, PAPPE, raumBei } from '../src/jagd/arena.js';
 import { lauffigurVon, menschSchritt, neueLauffigur, rappleAuf, type Vorfall } from '../src/jagd/bewegung.js';
-import { AUSSENWAENDE, bereichBei, GARTENTUEREN } from '../src/jagd/grund.js';
+import { AUSSENWAENDE, GARAGE, bereichBei, GARTENTUEREN } from '../src/jagd/grund.js';
+import { TERRARIENRAUM } from '../src/jagd/terrarienraum.js';
 import { lochBei } from '../src/jagd/tunnel.js';
 import type { DingStand, Eingabe, Flaeche, Kontext, Lauffigur, Mensch, Punkt, Punkt3, Wandhalt } from '../src/jagd/typen.js';
 import { haengtAnWand, kippOrt, klebelage, merkeDelle } from '../src/jagd/wandkleben.js';
@@ -108,7 +109,7 @@ test('tausende Würfe durch das ganze Haus: nie in der Wand, nie hinter einem M�
   const r = rundeMitAlien(2, 11), { dinge } = r.welt, fest = festmacher()(r.welt), z = zufallAus(31), waende = [...MAUERN, ...AUSSENWAENDE, ...KARTONWAENDE], raeume = new Map<string, number>();
   let wuerfe = 0, klebte = 0;
   for (let i = 0; i < 6000; i++) {
-    const [x0, x1, z0, z1] = i % 4 === 0 ? (i % 8 === 0 ? [36, 64, 47.2, 64] : [4, 32, 47.2, 64]) as [number, number, number, number] : [0, 68, 0, 46], p = { x: x0 + z() * (x1 - x0), y: 0.5 + z() * 1.6, z: z0 + z() * (z1 - z0) }, w = z() * 2 * Math.PI;
+    const [x0, x1, z0, z1] = i % 4 === 0 ? ([[TERRARIENRAUM.x0, TERRARIENRAUM.x1, TERRARIENRAUM.z0, TERRARIENRAUM.z1], [4, 32, 47.2, 64], [GARAGE.x0, GARAGE.x1, GARAGE.z0, GARAGE.z1]] as const)[(i / 4) % 3]! : [0, 68, 0, 46] as const, p = { x: x0 + z() * (x1 - x0), y: 0.5 + z() * 1.6, z: z0 + z() * (z1 - z0) }, w = z() * 2 * Math.PI;
     if (!raumBei(p.x, p.z) || imKarton(p) || !istFrei(p.x, p.y, p.z, fest)) continue;
     wuerfe++;
     const start = { ...geworfen(p, { x: Math.sin(w), z: Math.cos(w) }), vy: WURF.hoch }, zimmer = bereichBei(p);
@@ -132,7 +133,7 @@ test('tausende Würfe durch das ganze Haus: nie in der Wand, nie hinter einem M�
     assert.ok(!lochBei(f.x, f.z) && f.drin === null && !f.gang, `über einem Loch oder in einem Ding: ${hier}`);
   }
   assert.ok(klebte > 200, `${klebte} von ${wuerfe}`);
-  assert.deepEqual([...raeume.keys()].sort(), ['badezimmer', 'flur', 'garage', 'karton', 'kueche', 'schlafzimmer', 'wohnzimmer'], JSON.stringify([...raeume]));
+  assert.deepEqual([...raeume.keys()].sort(), ['badezimmer', 'flur', 'garage', 'heizraum', 'karton', 'kueche', 'schlafzimmer', 'terrarien', 'wohnzimmer'], JSON.stringify([...raeume]));
 });
 
 test('stellt ihm die Hand inzwischen etwas in den Weg, fällt er davor herunter und steckt nie darin', () => {

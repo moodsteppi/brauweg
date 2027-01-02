@@ -21,7 +21,7 @@ final class Updateschirm: UIView {
         symbol.isAccessibilityElement = false
         symbol.heightAnchor.constraint(equalToConstant: 78).isActive = true
         let titel = UILabel()
-        titel.text = "Ein Update wartet auf dich"
+        titel.text = String(localized: "Ein Update wartet auf dich", bundle: Sprache.texte)
         titel.font = .preferredFont(forTextStyle: .largeTitle)
         titel.accessibilityTraits.insert(.header)
         beschreibung.font = .preferredFont(forTextStyle: .body)
@@ -35,7 +35,7 @@ final class Updateschirm: UIView {
         }
         let store = UIButton(type: .system)
         var stil = UIButton.Configuration.filled()
-        stil.title = "Jetzt aktualisieren"
+        stil.title = String(localized: "Jetzt aktualisieren", bundle: Sprache.texte)
         stil.image = UIImage(systemName: "arrow.up.right")
         stil.imagePlacement = .trailing
         stil.imagePadding = 12
@@ -45,7 +45,7 @@ final class Updateschirm: UIView {
         stil.contentInsets = NSDirectionalEdgeInsets(top: 17, leading: 24, bottom: 17, trailing: 24)
         store.configuration = stil
         store.addAction(UIAction { [weak self] _ in self?.beimStore?() }, for: .touchUpInside)
-        pruefen.setTitle("Erneut prüfen", for: .normal)
+        pruefen.setTitle(String(localized: "Erneut prüfen", bundle: Sprache.texte), for: .normal)
         pruefen.tintColor = .white
         pruefen.addAction(UIAction { [weak self] _ in self?.beimPruefen?() }, for: .touchUpInside)
         let stapel = UIStackView(arrangedSubviews: [symbol, titel, beschreibung, store, pruefen, status])
@@ -72,10 +72,10 @@ final class Updateschirm: UIView {
     required init?(coder: NSCoder) { fatalError("Updateschirm wird aus Code angelegt") }
 
     func anzeigen(version: String, prueft: Bool) {
-        beschreibung.text = "Version \(version) von BroweGGames ist im App Store verfügbar. Aktualisiere die App, um weiterzuspielen. Dein Konto und deine Sammlung bleiben erhalten."
+        beschreibung.text = String(localized: "Version \(version) von BroweGGames ist im App Store verfügbar. Aktualisiere die App, um weiterzuspielen. Dein Konto und deine Sammlung bleiben erhalten.", bundle: Sprache.texte)
         pruefen.isEnabled = !prueft
-        status.text = prueft ? "Verfügbarkeit wird geprüft …" : "Nach der Aktualisierung kannst du die App wieder öffnen."
+        status.text = prueft ? String(localized: "Verfügbarkeit wird geprüft …", bundle: Sprache.texte) : String(localized: "Nach der Aktualisierung kannst du die App wieder öffnen.", bundle: Sprache.texte)
     }
 
-    func storeNichtGeoeffnet() { status.text = "Der App Store konnte nicht geöffnet werden. Bitte versuche es erneut." }
+    func storeNichtGeoeffnet() { status.text = String(localized: "Der App Store konnte nicht geöffnet werden. Bitte versuche es erneut.", bundle: Sprache.texte) }
 }

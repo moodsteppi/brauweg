@@ -11,7 +11,7 @@
  *   Heizung        Am Handtuch.
  * Aus dem Wasser heraus: Beide Ranken und das Badetuch hängen auch innen hinunter, und in der Ecke lehnt eine Leiter aus Wattestäbchen. Oder über ein Boot.
  */
-import { BAD, WANNE } from './badezimmer.js';
+import { BAD, HEIZRAUM, WANNE } from './badezimmer.js';
 import type { Flaeche, Punkt, Punkt3, Rechteck } from './typen.js';
 import { KLETTERN, MENSCH } from './werte.js';
 import { FENSTERWEG } from './wildgarten.js';
@@ -20,7 +20,7 @@ const von = (x0: number, x1: number, z0: number, z1: number): Rechteck => ({ x: 
 
 export type BadteilArt = 'sims' | 'wanne' | 'wannengrund' | 'ranke' | 'badetuch' | 'vorhang' | 'staebchen' | 'schiff' | 'hahn' | 'flasche'
   | 'blumentopf' | 'stamm' | 'waschtisch' | 'becken' | 'lade' | 'zahnseide' | 'zahnbuerste' | 'zahnglas' | 'zahnpasta' | 'heizrippe' | 'heizrohr' | 'heiztuch'
-  | 'klo' | 'spuelkasten' | 'tritt' | 'fenstersims' | 'ablage' | 'fensterhandtuch';
+  | 'klo' | 'spuelkasten' | 'tritt' | 'fenstersims' | 'ablage' | 'fensterhandtuch' | 'kessel';
 export interface Badteil extends Flaeche { art: BadteilArt }
 /** `y`: Oberkante, `dicke`: so weit reicht es hinunter, ohne Angabe bis zum Boden. */
 const teil = (art: BadteilArt, y: number, r: Rechteck, mehr: { dicke?: number; rund?: boolean; spitz?: boolean; griffig?: boolean } = {}): Omit<Badteil, 'id'> => ({
@@ -73,8 +73,13 @@ export const ZAHNSEIDE = { faden: von(7.4, 7.62, 52.78, 53.22), dose: { x: 6.85,
 export const ZAHNBUERSTE = { x: 4.6, z: 48.65, b: 0.7, h: 2.7 } as const;
 export const ZAHNGLAS = { x: 6.55, z: 48.65, b: 1.0, h: 1.4 } as const;
 export const ZAHNPASTA = { x: 5.9, z: 52.25, b: 0.8, t: 1.0, h: 0.5 } as const;
-/** An der rechten Wand: vier dicke Rippen mit drei Spalten dazwischen, in die genau einer passt. Gleich dahinter öffnet sich der Gang in die Garage (VERBINDUNG in grund.ts), für eine fünfte ist kein Platz. `regler`: der Drehknopf am Ende neben dem Mauseloch. */
-export const HEIZUNG = { x0: 30.6, x1: BAD.x1, z0: 50.2, rippe: 0.5, spalt: 0.75, rippen: 4, hoch: 5, regler: { x: 31.3, y: 0.95, z: 49.75 } } as const;
+/**
+ * Vor der rechten Wand: vier dicke Rippen mit drei Spalten dazwischen, in die genau einer passt. Hinter ihnen bleibt so viel Platz, dass auch die Kreatur und der Flitzer
+ * hindurchkommen: Dort, von vorn nicht zu sehen, fängt der Spinnentunnel an (VERBINDUNG in grund.ts).
+ */
+export const HEIZUNG = { x0: 25.05, x1: 26.45, z0: 50.2, rippe: 0.5, spalt: 0.75, rippen: 4, hoch: 5 } as const;
+/** Der Kessel im Heizraum liegt längs an der Wand zur Garage. `rad`: das Ventil, an dem man zu weit dreht, damit das ganze Haus überheizt. */
+export const KESSEL = { x0: 33.35, x1: HEIZRAUM.x1, z0: 47.8, z1: 51.2, hoch: 1.85, rad: { x: 33.3, y: 0.95, z: 49.9 } } as const;
 const rippe = (i: number): number => HEIZUNG.z0 + i * (HEIZUNG.rippe + HEIZUNG.spalt);
 const HEIZENDE = rippe(HEIZUNG.rippen - 1) + HEIZUNG.rippe;
 /** Das Handtuch hängt über den beiden letzten Rippen und verschließt den Spalt dazwischen. */
@@ -129,6 +134,8 @@ export const BADTEILE: readonly Badteil[] = [
   ...TRITTE.map((t) => teil('tritt', t.y, { x: t.x, z: t.z, b: t.b, t: t.t })),
   // Hinauf zum gekippten Fenster.
   ...([['fenstersims', FENSTERWEG.sims], ...FENSTERWEG.ablagen.map((a) => ['ablage', a] as const), ['fensterhandtuch', FENSTERWEG.handtuch]] as const).map(([art, { x, z, b, t, y, dicke }]) => teil(art, y, { x, z, b, t }, { dicke, griffig: art === 'fensterhandtuch' })),
+  // Zu heiß, um sich darauf zu stellen.
+  teil('kessel', KESSEL.hoch, von(KESSEL.x0, KESSEL.x1, KESSEL.z0, KESSEL.z1), { spitz: true }),
 ].map((t, i) => ({ id: `bad-${i}`, ...t }));
 
 // ---------------------------------------------------------------- Verstecke, die niemand wegträgt
@@ -145,12 +152,12 @@ const darin = (r: Rechteck, p: Punkt): boolean => Math.abs(p.x - r.x) <= r.b / 2
 export function imBadversteck({ x, y = 0, z }: Punkt & { y?: number }): boolean {
   if (x < BAD.x0 || x > BAD.x1 || z < BAD.z0) return false;
   const p = { x, z }, topf = TOEPFE[0];
-  if (y > -0.1 && y < 0.5) return darin(VORHANG.falten, p) || darin(TEPPICH.falte, p) || (x > HEIZUNG.x0 + MENSCH.radius && z > HEIZUNG.z0 && z < rippe(HEIZUNG.rippen - 2));
+  if (y > -0.1 && y < 0.5) return darin(VORHANG.falten, p) || darin(TEPPICH.falte, p) || (x > HEIZUNG.x0 + MENSCH.radius && x < HEIZUNG.x1 - MENSCH.radius && z > HEIZUNG.z0 && z < rippe(HEIZUNG.rippen - 2));
   return Math.abs(y - topf.rand) < 0.4 && Math.hypot(x - topf.x, z - topf.z) < topf.b / 2;
 }
 /** Die Orte dazu, etwa für Bots: Hier steht man mitten im Versteck. */
 export const BADVERSTECKE: readonly Punkt3[] = [
   { x: VORHANG.falten.x, y: 0, z: VORHANG.falten.z }, { x: TEPPICH.falte.x, y: 0, z: TEPPICH.falte.z },
-  ...Array.from({ length: HEIZUNG.rippen - 2 }, (_, i): Punkt3 => ({ x: 31.4, y: 0, z: rippe(i) + HEIZUNG.rippe + HEIZUNG.spalt / 2 })),
+  ...Array.from({ length: HEIZUNG.rippen - 2 }, (_, i): Punkt3 => ({ x: (HEIZUNG.x0 + HEIZUNG.x1) / 2, y: 0, z: rippe(i) + HEIZUNG.rippe + HEIZUNG.spalt / 2 })),
   { x: TOEPFE[0].x + 0.65, y: TOEPFE[0].rand, z: TOEPFE[0].z },
 ];

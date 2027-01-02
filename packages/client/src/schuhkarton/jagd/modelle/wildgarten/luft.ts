@@ -27,7 +27,7 @@ export function baueLuft(u: Gartenuniformen, guete: Guete): { netz: Mesh; entsor
   g.setAttribute('aArt', new InstancedBufferAttribute(new Float32Array(art), 1)); g.setAttribute('aOrt', new InstancedBufferAttribute(new Float32Array(ort), 3)); g.setAttribute('aWurf', new InstancedBufferAttribute(new Float32Array(wurf), 4));
   g.instanceCount = art.length;
   const netz = new Mesh(g, new ShaderMaterial({
-    uniforms: { ...u }, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { ...u }, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
     vertexShader: /* glsl */ `
       uniform float uUhr, uWind, uTief;
       attribute float aArt; attribute vec3 aOrt; attribute vec4 aWurf;

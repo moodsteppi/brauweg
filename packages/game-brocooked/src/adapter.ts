@@ -34,11 +34,13 @@ import {
   type BroCookedPartie,
   ausstieg,
   erzeugePartie,
+  nurBerichtigungFehlt,
   platzierungen,
   schliesseAb,
   verarbeite,
 } from './partie.js';
 import {
+  BERICHTIGUNG_MS,
   DEFAULT_REGELN,
   RUNDEN_MAX,
   RUNDEN_MIN,
@@ -149,9 +151,28 @@ export const brocooked: GameModule<
 
   isFinished: (partie) => partie.ausgang !== null,
 
-  interludeMs: (partie) => (partie.ausgang === null ? STILLSTAND_MS : null),
+  interludeMs(partie) {
+    if (partie.ausgang !== null) return null;
+    return nurBerichtigungFehlt(partie) ? BERICHTIGUNG_MS : STILLSTAND_MS;
+  },
+
+  /**
+   * Jede Eingabe, jede Meldung und jeder Ausstieg stellt die Frist neu, wie bei
+   * Golf. Ohne dieses Merkmal misst die Plattform ab PARTIEBEGINN, weil
+   * BroCooked eine einzige lange Schaupause ist: Zwei Runden dauern gut vier
+   * Minuten, und die Partie schloss kurz vor Schluss mit null Punkten.
+   */
+  interludeKey: (partie) =>
+    `${partie.eingaben.length}:${Object.keys(partie.meldungen).length}:${partie.ausstiege.length}`,
 
   advanceInterlude: (partie) => schliesseAb(partie),
+
+  /**
+   * Ohne eine einzige Ergebnismeldung steht nur fest, dass alle weg sind.
+   * `platzierungen` setzt trotzdem jeden auf Platz 1, und das Weggehen
+   * zaehlte als Sieg (wie bei Golf).
+   */
+  nichtGespielt: (partie) => Object.keys(partie.meldungen).length === 0,
 
   /**
    * Alle auf Platz 1, alle mit derselben Punktzahl — gekocht wird miteinander.

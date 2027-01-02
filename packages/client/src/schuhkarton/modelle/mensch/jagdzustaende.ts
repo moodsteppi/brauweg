@@ -1,6 +1,6 @@
 /**
  * Die Zustände der Fangjagd: springen, fallen, hochziehen, klettern, in ein Versteck schlüpfen und heraus, sich durch einen Spalt
- * quetschen, kriechen, ein Schloss knacken und im Einmachglas an die Scheibe klopfen. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
+ * quetschen, kriechen, ein Schloss knacken, am Damm kurbeln und im Einmachglas an die Scheibe klopfen. Die Regeln dazu stehen im Kern; hier steht nur, wie es aussieht.
  *
  * Wer die Figur dabei bewegt, ist immer die Szene. Was hier von Hand gehalten wird (die Kante), richtet sich nach der
  * gemessenen Bewegung (`hoch`, `vor`) und bleibt deshalb im Raum stehen.
@@ -9,8 +9,10 @@ import { FLITZER, SCHLUPF } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { LENKRAD } from '../../jagd/modelle/flitzer';
 import { KLOPFEN, klopfzeit } from '../../jagd/modelle/glaslage';
+import { BOCK, GRIFFWEITE, KURBELKREIS } from '../../jagd/modelle/wildgarten/kurbelmass';
 import { strampeln } from '../strampeln';
 import { BLATTHALTUNGEN } from './blatthaltungen';
+import { NETZHALTUNGEN } from './netzhaltungen';
 import type { Koerperbau } from './figuren';
 import { FLUCHTHALTUNGEN } from './fluchthaltungen';
 import { GANGARTEN } from './gang';
@@ -21,6 +23,7 @@ import { RITTHALTUNGEN } from './ritthaltungen';
 import { SABOTAGEHALTUNGEN } from './sabotagehaltungen';
 import { schwimmt } from './schwimmen';
 import { WANDHALTUNGEN } from './wandhaltungen';
+import { WASSERHALTUNGEN } from './wasserhaltungen';
 
 /** Hand an einen Punkt vor der Figur, in Metern; `x` zählt nach außen. */
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
@@ -334,6 +337,31 @@ function knackt(p: Pose, l: Lauf): void {
   anstrengung(p, l, 0.35 + 0.2 * Math.abs(w));
 }
 
+/** Auf dieser Höhe (m) sollen beim Kurbeln die Schultern sein, und so viel gehen sie mit dem Griff auf und ab. */
+const KURBELSCHULTER = { hoch: BOCK.welle - 0.045, hub: 0.018 } as const;
+/**
+ * An der Kurbel vom Damm. `tempo`: So steht sie im Bild, in Umdrehungen, im Uhrzeigersinn ab oben. Alles hier folgt nur daraus: Beide Hände liegen nebeneinander auf dem Griff, steht sie,
+ * halten sie still, und anders herum geht es genauso. Oben schiebt sich das Becken unter den Griff, unten drückt sie ihn mit gebeugtem Rücken durch, und zur Seite geht das Gewicht mit.
+ */
+function drehtKurbel(p: Pose, l: Lauf): void {
+  const { bau } = l, w = l.tempo * 2 * Math.PI, seit = -Math.sin(w), hoch = Math.cos(w), { r } = KURBELKREIS;
+  const beuge = 0.13 - 0.155 * hoch, bein = (KURBELSCHULTER.hoch + KURBELSCHULTER.hub * hoch - bau.rumpf * 0.87 * Math.cos(beuge)) / bau.bein, steht = klemme(bein, 0.55, 1.03);
+  // Wer zu klein ist, kommt auf die Zehen; wer zu groß ist und nicht tiefer in die Knie kann, beugt sich.
+  lege(p, { beckenY: steht, beckenZ: 0.15 + 0.15 * hoch, beckenX: 0.2 * seit, wurzelY: Math.max(0, bein - steht), reich: 0.35 });
+  p.beuge += beuge + klemme(((steht - bein) * bau.bein) / bau.rumpf, 0, 0.6);
+  p.neige -= 0.22 * seit;
+  p.brustGier += 0.2 * seit;
+  // Der Kopf folgt dem Griff und weicht ihm oben nach hinten aus.
+  p.kopfNick -= 0.2 + 0.22 * hoch;
+  p.kopfGier += 0.3 * seit;
+  for (const [s, m] of [['L', 1], ['R', -1]] as const) fasseAn(p, s, bau, m * r * seit, BOCK.welle + r * hoch, GRIFFWEITE + m * 0.035, { ell: 0.6, auf: 0.2 });
+  const zehen = klemme((bein - 0.97) * 4, 0, 0.5);
+  fuss(p, 'L', { x: 1.35, z: 0.25, dreh: 0.25, knie: 0.3, kipp: zehen });
+  fuss(p, 'R', { x: 1.35, z: -0.45, dreh: 0.3, knie: 0.3, kipp: 0.3 + zehen * 0.5 });
+  anstrengung(p, l, 0.4 - 0.25 * hoch);
+  lege(p, { blickX: 0.4 * seit, blickY: 0.3 * hoch - 0.3 });
+}
+
 /** Im Einmachglas: Erst steht sie an der Scheibe und schaut hinaus, dann hämmert sie dagegen, und weil niemand kommt, setzt sie sich hin. */
 function imGlas(p: Pose, l: Lauf): void {
   const { bau } = l, t = klopfzeit(l.t, l.nummer), haemmert = stufe(KLOPFEN.von, KLOPFEN.von + 0.2, t) * stufe(KLOPFEN.bis, KLOPFEN.bis - 0.2, t), schaut = welle(l.t * 0.23) * (1 - haemmert);
@@ -421,6 +449,7 @@ export const JAGDZUSTAENDE = {
   kriecht: { haltung: kriecht, haerte: 18, haengt: true },
   rutscht: { haltung: rutscht, haerte: 18, haengt: true },
   knackt: { haltung: knackt, haerte: 17 },
+  dreht_kurbel: { haltung: drehtKurbel, haerte: 17 },
   // Was mit dem Auto geschieht, spielt das Auto; sie federt darin nicht noch einmal für sich.
   faehrt: { haltung: faehrt, haerte: 18, haengt: true },
   haengt_im_auto: { haltung: haengtImAuto, haerte: 18, haengt: true },
@@ -431,5 +460,7 @@ export const JAGDZUSTAENDE = {
   im_glas: { haltung: imGlas, haerte: 14, haengt: true },
   unangreifbar: { haltung: laufen, gangart: GANGARTEN.laufen, blinkt: true },
   ...BLATTHALTUNGEN,
+  ...NETZHALTUNGEN,
   ...WANDHALTUNGEN,
+  ...WASSERHALTUNGEN,
 } as const satisfies Record<string, Zustandsart>;

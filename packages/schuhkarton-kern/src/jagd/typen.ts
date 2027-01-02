@@ -22,8 +22,8 @@ export interface Punkt3 { x: number; y: number; z: number }
 /** Achsenparalleles Rechteck. x und z sind die MITTE, b die Breite (x), t die Tiefe (z). */
 export interface Rechteck { x: number; z: number; b: number; t: number }
 
-/** Die vier Zimmer des Alien, seine Garage, sein Bad und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
-export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'wildgarten';
+/** Die vier Zimmer des Alien, seine Garage, sein Bad, der Heizraum daneben, der Raum mit den Terrarien und der Wildgarten, ein Zimmer unter freiem Himmel (wildgarten.ts). Die Mauern dazwischen halten Blick, Hand und Faustschlag auf, die Türen nicht. */
+export type Raum = 'wohnzimmer' | 'kueche' | 'schlafzimmer' | 'flur' | 'garage' | 'badezimmer' | 'heizraum' | 'terrarien' | 'wildgarten';
 
 /** Ein fester Körper mit einer Oberseite, auf der man stehen kann: Boden, Wand, Möbel. Von der Seite und von unten hält er auf. */
 export interface Flaeche extends Rechteck {
@@ -96,9 +96,9 @@ export interface StreichStand { nr: number; stufe: StreichStufe; seit: number; m
 export interface TerrariumStand extends Riegelstand { male: number; wieder: number; offen: boolean }
 /**
  * `drin`: im Terrarium. `raus`: Der Deckel ist eben auf, sie klettert leise hinaus. `frei`: Sie läuft durchs Haus, und das Alien hört nur noch sie, bis es sie fängt.
- * `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
+ * `wartet`: Sie sitzt vor der Klappe auf dem Tisch, still und für keine Hand zu fassen; aufsteigen kann man schon. `hand`: Ein Alien hat sie. `heim`: Sie flattert zurück ins Terrarium, und der Deckel fällt zu.
  */
-export type KreaturLage = 'drin' | 'raus' | 'frei' | 'hand' | 'heim';
+export type KreaturLage = 'drin' | 'raus' | 'wartet' | 'frei' | 'hand' | 'heim';
 /** Halb Spinne, halb Fledermaus (kreatur.ts). `seit`: Beginn der Lage. `von`: Von hier flattert sie los (`raus`, `heim`). `dauer`: So lange ist sie dabei unterwegs. */
 export interface Kreatur extends Punkt3 { lage: KreaturLage; seit: number; winkel: number; tempo: number; von: Punkt3; dauer: number; /** Eine Hand ist ihr zu nah: Sie rennt. */ flitzt: boolean; /** Wer auf ihr sitzt (reiten.ts). Sie ist dabei immer `frei`. */ reiter: MenschId | null; /** `heim`: Sie hat jemanden hinausgebracht und fliegt aus eigener Kraft, nicht in der Blase. */ flattert: boolean }
 /** Hier schlug die Faust ein. Bleibt bis zum Ende der Runde; `y` ist die Höhe der Fläche. */
@@ -121,10 +121,10 @@ export interface Spur extends Punkt {
 // ---------------------------------------------------------------- Durchgänge
 
 /**
- * Womit man hinauskommt: die Katzenklappe, das Küchenfenster, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
- * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange. Und das Klo im Bad: Wer den Deckel aufbekommt, springt hinein.
+ * Womit man hinauskommt: die Katzenklappe, das Fenster im Flur, die Kellerluke, das Lüftungsgitter, ein Loch in der Wand voller Trümmer, ein Fenster hoch oben und ein Abflussrohr.
+ * Dazu die Grabung: Sie beginnt unten im Tunnel, geht in jeder Runde und dauert doppelt so lange. Und das Klo im Bad: Wer den Deckel aufbekommt, springt hinein. Und der Filter oben im großen Aquarium, durch den man gleich ganz hinauskommt.
  */
-export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | WildfluchtArt;
+export type AusgangArt = 'klappe' | 'fenster' | 'luke' | 'gitter' | 'mauerloch' | 'oberlicht' | 'abfluss' | 'grabung' | 'toilette' | 'filter' | 'wurmloch' | WildfluchtArt;
 /** Die drei aus dem Wildgarten: auf dem Eichhörnchen, mit dem Rasenmäher und im Papierboot. Sie führen nicht in den Garten, sondern gleich ganz in die Freiheit. */
 export type WildfluchtArt = 'eichhorn' | 'maeher' | 'papierboot';
 /**
@@ -147,7 +147,7 @@ export type EimerwegArt = 'farbrohr';
 /** `kippfenster`: vom Bad in den Wildgarten und zurück, immer offen. */
 export type DurchgangArt = 'brett' | 'rohrloch' | 'kippfenster' | LuftwegArt | EimerwegArt | GaragenwegArt | KartonwegArt | LeiterArt | AusgangArt;
 /** Zu jedem Ausgang gehört eines (WERKZEUG_FUER in arena.ts). */
-export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste' | 'nuss' | 'laserzelle' | 'kurbel';
+export type WerkzeugArt = 'schraubenzieher' | 'brechstange' | 'bolzenschneider' | 'saege' | 'spitzhacke' | 'greifhaken' | 'poempel' | 'schaufel' | 'klobuerste' | 'nuss' | 'laserzelle' | 'kurbel' | 'kiesel' | 'sternring';
 export interface Durchgang {
   /** Stelle in DURCHGAENGE. */
   nr: number;
@@ -178,13 +178,13 @@ export interface Riegelstand {
  * offen. Von den Wegen aus dem Karton steht immer einer offen (karton.ts).
  */
 export type DurchgangZustand = 'zu' | 'verriegelt' | 'offen';
-/** Welche Farbe ein Ausgang diese Runde hat; die 3 gehört immer der Grabung, die 4 dem Papierflugzeug. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
-export type Ausgangfarbe = 0 | 1 | 2 | 3 | 4;
+/** Welche Farbe ein Ausgang diese Runde hat; die 3 gehört immer der Grabung, die 4 dem Papierflugzeug und die 5 dem Wurmloch. Sein Werkzeug hat dieselbe. Was für Farben das sind, entscheidet das Bild. */
+export type Ausgangfarbe = 0 | 1 | 2 | 3 | 4 | 5;
 /**
  * `entdeckt`: Die Menschen wissen, ob es hier hinausgeht (erkunden.ts). Bretter kennen sie von Anfang an. `farbe`: nur an den Ausgängen, die diese
  * Runde gehen. `drin`: Sein Werkzeug steckt schon; die Schlösser (`auf`) gehen davon nicht auf.
  */
-export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean; farbe: Ausgangfarbe | null; drin: boolean; /** Das Alien hat ihn schon einmal mit seiner Waffe zugemacht. Solange er zu ist, klebt sie noch daran. */ geflickt?: true }
+export interface DurchgangStand extends Riegelstand { zustand: DurchgangZustand; entdeckt: boolean; farbe: Ausgangfarbe | null; drin: boolean; /** Das Alien hat ihn schon einmal mit seiner Waffe zugemacht. Solange er zu ist, klebt sie noch daran. */ geflickt?: true; /** Gerade rührt sich hier gar nichts, ob offen oder zu (wurmloch.ts). */ gesperrt?: true }
 /** Ein Werkzeug irgendwo im Haus. `gesehen`: Einer der Menschen hat es entdeckt. `da`: Sie haben es, und zwar alle, wie die Schlüssel. `farbe`: die seines Ausgangs. */
 export interface WerkzeugStand extends Punkt3 { art: WerkzeugArt; farbe: Ausgangfarbe; gesehen: boolean; da: boolean }
 /** Eine Waffe des Alien: Solange ihr Ausgang offen ist, liegt sie am anderen Ende des Hauses oder ist in einer Hand. `seit`: seitdem ist sie dort. */
@@ -196,8 +196,8 @@ export interface KastenStand extends Riegelstand { zustand: KastenZustand }
 export interface Schluessel { da: number; noetig: number }
 /** `zu`: Davor staut sich der Fluss. `kurbelt`: Jemand dreht gerade. `offen`: Das Wasser schießt hindurch, und davor sinkt der Pegel. */
 export type Dammlage = 'zu' | 'kurbelt' | 'offen';
-/** Der Damm im Wildgarten (damm.ts). `weit`: So weit ist der Schieber oben, 0 bis 1; er bleibt, wo er ist, wenn jemand aufhört. `seit`: Beginn der Lage. */
-export interface Dammstand { lage: Dammlage; seit: number; weit: number }
+/** Der Damm im Wildgarten (damm.ts). `weit`: So weit ist der Schieber oben, 0 bis 1; er bleibt, wo er ist, wenn jemand aufhört. `seit`: Beginn der Lage. `quietschUm`: wann die Kurbel zuletzt quietschte. */
+export interface Dammstand { lage: Dammlage; seit: number; weit: number; quietschUm: number | null }
 
 // ---------------------------------------------------------------- Knackspiele
 
@@ -206,7 +206,7 @@ export interface Dammstand { lage: Dammlage; seit: number; weit: number }
  * Person hat ihre eigene Aufgabe, alle zählen zusammen. Die Aufgabe steht von Anfang an fest und geht ganz ans Gerät: Es rechnet mit
  * denselben Regeln (knack/) und zeigt jeden Zug und jeden Fehler sofort.
  */
-export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | 'kurbeln' | KnackaufgabeMehr['art'] | TerrariumArt;
+export type KnackArt = 'schloss' | 'wischen' | 'latten' | 'draht' | 'tresor' | 'merken' | 'wippe' | 'trennen' | 'knoten' | 'welle' | 'giessen' | 'kurbeln' | 'marken' | KnackaufgabeMehr['art'] | TerrariumArt;
 /** Die drei am Terrarium, in dieser Reihenfolge. Sie kommen nur dort vor, und ein Fehler darin macht Lärm und wirft an den Anfang zurück (terrarium.ts). */
 export type TerrariumArt = 'schnitt' | 'haken' | 'gloeckchen';
 export type Seite = 'links' | 'rechts';
@@ -270,11 +270,17 @@ export interface HakenAufgabe extends Laufend { art: 'haken'; bahn: Stelle[]; or
  */
 export interface GloeckchenAufgabe extends Laufend { art: 'gloeckchen'; ort: Stelle; schwung: Stelle; neigung: Stelle; gehalten: number; stoesse: { schritt: number; stoss: Stelle }[] }
 /**
- * Den Damm aufkurbeln. Der Druck des Wassers steigt und fällt, jede Welle ist anders lang (`wellen`, Sekunden, der Reihe nach und dann von vorn, seit `seit`). Nur wenn er tief
- * steht, lässt sich die Kurbel einen Zahn weiterdrehen, je Welle einmal; zu früh rutscht sie einen zurück. `zuletzt`: In dieser Welle ist schon gedreht.
+ * Den Damm aufkurbeln (knack/kurbeln.ts), in Umdrehungen. `stand`: was das Gerät zuletzt meldete, `geschafft`: was davon zählt. `um`, `tempo` und `vorrat` gelten für den letzten Zug.
+ * `ab`: Anfang vom Anlauf, `null`, solange sie stillsteht. `quietschUm`: wann es zuletzt quietschte, `gehoertUm`: und wann ein Alien es dabei hörte.
  */
-export interface KurbelAufgabe { art: 'kurbeln'; seit: number; wellen: number[]; zaehne: number; anzahl: number; zuletzt: number }
+export interface KurbelAufgabe { art: 'kurbeln'; stand: number; geschafft: number; um: number; vorrat: number; tempo: number; ab: number | null; quietschUm: number | null; gehoertUm: number | null }
+/**
+ * Den Sternring in der Scheibe stellen (knack/marken.ts). Drei Sterne kreisen miteinander um ihn, in festem Abstand. `winkel`: wie weit sie um `ab` waren, `tempo`: Bogenmaß je Sekunde. Mit jedem Treffer
+ * kehren sie um und werden schneller. `summtUm`: wann der Ring zuletzt summte, `gehoertUm`: und wann ein Alien es dabei hörte.
+ */
+export interface MarkenAufgabe { art: 'marken'; ab: number; winkel: number; tempo: number; treffer: number; summtUm: number | null; gehoertUm: number | null }
 export type Knackaufgabe =
+  | MarkenAufgabe
   | KurbelAufgabe
   | SchnittAufgabe | HakenAufgabe | GloeckchenAufgabe
   | SchlossAufgabe | WischAufgabe | LattenAufgabe | DrahtAufgabe | TresorAufgabe | MerkAufgabe | WippeAufgabe | TrennAufgabe | KnotenAufgabe | WelleAufgabe | GiessAufgabe | KnackaufgabeMehr;
@@ -298,8 +304,10 @@ export type KnackZug = { um: number } & (
   | ({ spiel: 'welle' } & Wellenform)
   /** Kippt er die Kanne gerade? */
   | { spiel: 'giessen'; giesst: boolean }
-  /** Ein Ruck an der Kurbel. */
-  | { spiel: 'kurbeln' }
+  /** So viele Umdrehungen sind es bisher, auch das immer der ganze Stand. */
+  | { spiel: 'kurbeln'; stand: number }
+  /** So steht der Ring, wenn der Finger ihn loslässt. */
+  | { spiel: 'marken'; winkel: number }
   | KnackZugMehr
   /** Das Stück Weg des Glasschneiders seit dem letzten Zug. */
   | { spiel: 'schnitt'; punkte: number[] }
@@ -366,8 +374,12 @@ export type MenschZustand =
   | 'steht' | 'laeuft' | 'springt' | 'faellt' | 'zieht_hoch' | 'klettert' | 'quetscht' | 'kriecht' | 'rutscht' | 'schluepft'
   // In der Badewanne. Auch das schreibt die Bewegung.
   | 'schwimmt'
+  // Im großen Aquarium: schwimmt in alle Richtungen, hängt an einem Fisch, zuckt nach dem Stromschlag einer Qualle (tauchen.ts). Auf dem Kies `laeuft` und `steht` er.
+  | 'taucht' | 'haengt_am_fisch' | 'elektrisiert'
   // An der Liane neben der Wanne: auf einem federnden Blatt, und in der Luft zum nächsten (blattsprung.ts).
   | 'federt' | 'schnellt'
+  // Im Lasernetz: duckt sich vor der nächsten Ebene, huscht hindurch, zuckt am Faden (lasernetz.ts).
+  | 'duckt' | 'huscht' | 'zuckt'
   // Schreiben Regelteile. Wer dabei losläuft oder springt, bricht ab: Die Bewegung setzt den Zustand dann zurück.
   | 'knackt'
   // Von der Schockwelle umgeworfen: fliegt, rutscht und liegt, bis `liegt` abgelaufen ist. So lange zählt keine Eingabe.
@@ -384,6 +396,7 @@ export type MenschZustand =
 /**
  * Eine Eingabe für einen Takt. `springen` heißt: Der Knopf ist unten. Ein Sprung beginnt nur beim Herunterdrücken. `zieht`: In genau diesem
  * Takt kam ein Druck auf den großen Knopf; er zählt nur beim Klettern (KLETTERN.zug), auf der Leiter (KARTONWERTE.zug), an der Hakenkanone und am Seil (luftweg.ts).
+ * Unter Wasser im Aquarium heißt `springen` gehalten: hinauf, und losgelassen: langsam sinken (tauchen.ts); ein eigenes Feld braucht es dafür nicht.
  * Beim Zielen und Fliegen sind x und z der Stick, wie er auf dem Bildschirm steht, und keine Richtung im Haus.
  */
 export interface Eingabe extends Punkt { springen: boolean; zieht?: boolean }
@@ -473,18 +486,63 @@ export interface Lauffigur extends Punkt3 {
   aufrappeln: { rest: number; um: number; /** So viele waren es am Anfang; fehlt beim Wurf aus der Hand, dort gilt WURF. */ ganz?: number } | null;
   /** Schwimmt in der Badewanne: Mit dem großen Knopf zieht sie durch, im Takt wie beim Klettern. */
   schwimmt: Armzug | null;
+  /** Unter Wasser im großen Aquarium (tauchen.ts). Nur `null`, wer draußen ist. */
+  taucht: Tauchgang | null;
   /** Unterwegs nach oben oder hinaus (luftweg.ts). */
   luftweg: Luftweg | null;
   /** Auf den Blättern der Liane (blattsprung.ts). */
   blatt: Blattsprung | null;
+  /** Zwischen den Ebenen des Lasernetzes (lasernetz.ts). */
+  netz: Netzgang | null;
   /** Eben aus der Hand geschleudert und noch nirgends aufgekommen: Nur dann bleibt er an einer Wand kleben. */
   wurf: boolean;
   /** Hier hängt er an der Wand, kippt herunter und liegt danach davor, bis er wieder steht (wandkleben.ts). */
   klebt: Wandhalt | null;
   /** So lange klebt noch frische Farbe an den Sohlen: Damit rutscht man (eimer.ts). */
   glatt: number;
-  /** So lange läuft sie im Rohr schon dort gegen das Blech, wo es zum Farbeimer hinaufgeht. */
+  /** So lange läuft sie schon gegen eine Öffnung, die nicht sofort zählt: eine in der Wand, die Erde unter einem Loch (einstieg.ts) oder im Rohr das Blech, wo es zum Farbeimer hinaufgeht. */
   drang: number;
+  /**
+   * Durch diesen Durchgang kam sie eben, und in diese Richtung (wie `winkel`) hält sie den Stick seitdem. Solange das so bleibt, geht sie dort nicht gleich wieder hinein, und am Kippfenster
+   * bleibt sie stehen, statt vom Brett zu laufen. null: losgelassen oder umgelenkt.
+   */
+  haelt: { nr: number; winkel: number } | null;
+}
+
+/** Wie jemand im großen Aquarium unterwegs ist. */
+export interface Tauchgang {
+  /** So weit hat sich die Luftblase um den Kopf gebildet, 0 bis 1. */
+  blase: number;
+  /** An diesem großen Fisch hält er sich fest; dann ist der Fisch genau dort, wo er ist. */
+  fisch: number | null;
+  /** So lange (s) ist der große Knopf schon unten, 0: gar nicht. Wer ihn am Fisch nur kurz antippt, lässt los. Mehr als TAUCHEN.tippt wird nicht gezählt. */
+  druck: number;
+  /** So lange (s) zuckt er noch vom Stromschlag einer Qualle. */
+  zuckt: number;
+}
+/** Ein großer Fisch im Aquarium. Ohne `reiter` und `los` zieht er seine Runde, und die rechnet jeder selbst (beckenleben.ts). `los`: von hier schwimmt er in `dauer` Sekunden zu ihr zurück. */
+export interface FischStand { nr: number; reiter: MenschId | null; los: (Punkt3 & { seit: number; dauer: number }) | null }
+
+/** `streift`: danebengedrückt, der Laser erwischt ihn. `zurueck`: zweimal hintereinander, es wirft ihn eine Ebene zurück. */
+export type Netzwas = 'huscht' | 'streift' | 'zurueck';
+/** Wo im Lasernetz jemand ist. Alle Zeiten in Sekunden. */
+export interface Netzgang {
+  /** Auf diesem Platz steht er oder von ihm kommt er; 0 ist der auf der Seite des Bads. */
+  platz: number;
+  /** Dorthin will er: 1 vom Bad weg, -1 zum Bad hin. */
+  hin: 1 | -1;
+  /** `steht`: wartet auf die Lücke. `huscht`: hindurch. `zuckt`: am Faden. `zurueck`: wird eine Ebene zurückgeworfen. */
+  lage: 'steht' | 'huscht' | 'zuckt' | 'zurueck';
+  /** Seit wann, und bei allem außer `steht`, wie lange es dauert. */
+  seit: number;
+  dauer: number;
+  /** Danach geht es ohne Halt gleich durch die nächste. */
+  weiter: boolean;
+  /** So viele Treffer hintereinander; so oft ging es im Ganzen und so oft hintereinander daneben, und ob zuletzt zu spät statt zu früh. */
+  folge: number;
+  patzer: number;
+  daneben: number;
+  spaet: boolean;
 }
 
 /** `hopst`: aus der Ruhe Schwung geholt. `landet`: mit den Füßen im Blatt. */
@@ -659,9 +717,9 @@ export interface Alien {
 // ---------------------------------------------------------------- Pannen
 
 /** Womit das Alien einen offenen Ausgang wieder zumacht, je Ausgang eine (WAFFE_FUER in arena.ts). Auch das ist ein Minispiel, aber keine Panne. */
-export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune' | 'kaugummi' | 'harz' | 'dornen' | 'biber';
+export type WaffenArt = 'magnet' | 'frost' | 'nagler' | 'schweiss' | 'schaum' | 'netz' | 'pfropfen' | 'schwerkraft' | 'harpune' | 'kaugummi' | 'harz' | 'dornen' | 'biber' | 'algen' | 'faden';
 /** Jede Panne hat ihr eigenes Minispiel. Wie sie stört, steht in werte.ts (STOERT, PANNE). */
-export type Pannenart = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne';
+export type Pannenart = 'kessel' | 'fliege' | 'suppe' | 'kabel' | 'socken' | 'rohr' | 'muell' | 'katze' | 'teller' | 'buecher' | 'lampe' | 'schalter' | 'fernseher' | 'motor' | 'wanne' | 'heizung' | 'planet';
 export type SpielArt = Pannenart | WaffenArt;
 /** Was Töne macht, wenn man darauftritt (krach.ts). */
 export type KrachArt = 'ente' | 'diele' | 'glocke' | 'folie' | 'kruemel' | 'dosen' | 'klavier' | 'murmeln';
@@ -752,6 +810,13 @@ export interface FernseherAufgabe { art: 'fernseher'; an: boolean }
 export interface MotorAufgabe { art: 'motor'; ab: number; stecker: { takt: number; start: number }[]; raus: boolean[] }
 /** Die Badewanne läuft über. `plan`: der Reihe nach, an welchem Griff man drehen muss, 0 links, 1 rechts; `dran`: So viele sind schon zu. `ab`: Serverzeit, zu der es anfing. */
 export interface WanneAufgabe { art: 'wanne'; ab: number; plan: number[]; dran: number }
+/** Der Kessel überheizt das Haus. `rohre`: So hoch steht das Wasser in jedem Steigrohr, von links nach rechts; zwischen je zweien sitzt ein Ventil. */
+export interface HeizungAufgabe { art: 'heizung'; rohre: number[] }
+/**
+ * Die Inkursion über dem kleinen Planeten: Die Zeit muss zurück. `weit`: so viele Umdrehungen sind zurückgedreht, `stand`: bis zu dieser Serverzeit ist gerechnet, `gut`: Da ging es
+ * zuletzt rückwärts. `winkel`: Dort war der Finger zuletzt, im Uhrzeigersinn gemessen. `frei`: so viele Umdrehungen werden gerade höchstens noch angenommen, `um`: seit wann.
+ */
+export interface PlanetAufgabe { art: 'planet'; weit: number; stand: number; gut: number; winkel: number | null; frei: number; um: number }
 /**
  * Die Waffen. Alle Stellen liegen in einem Feld von 0 bis 1, x nach rechts und y nach unten; gezielt wird immer auf eine Stelle darin. Was sich bewegt, ist aus `ab`
  * und der Serverzeit zu rechnen, `start` ist der Anteil seines Takts zu Beginn. Wie jede spielt, steht in spiele/waffen/.
@@ -785,10 +850,14 @@ export interface HarzAufgabe { art: 'harz'; ab: number; start: number; reihe: nu
 export interface DornenAufgabe { art: 'dornen'; glut: { x: number; y: number; r: number }[]; ranken: { x: number; y: number }[] }
 /** Die Stammkanone am Damm. Je Reihe treibt eine Lücke hin und her, von unten nach oben zu füllen. `landet`: Dann ist der letzte Stamm da, der traf. */
 export interface BiberAufgabe { art: 'biber'; ab: number; reihen: { takt: number; start: number }[]; fest: number; landet: number | null }
-export type Waffenaufgabe = HarzAufgabe | DornenAufgabe | BiberAufgabe | MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
+/** Der Algenwerfer am Filter. `saeulen`: So steigen die Blasen unter jedem Schlitz. `strom`: wo die Strömung in ihrem Hin und Her anfing. `zu`: welche Schlitze zuwachsen. `landet`: Dann ist die letzte Spore oben. */
+export interface AlgenAufgabe { art: 'algen'; ab: number; saeulen: { takt: number; start: number }[]; strom: number; zu: boolean[]; landet: number | null }
+/** Fünf Ösen kreisen am Rand vom Wurmloch, genäht wird immer in die übernächste: Am Ende ist der Faden ein Stern. `naht`: so viele Stiche sitzen. */
+export interface FadenAufgabe { art: 'faden'; ab: number; takt: number; start: number; naht: number; landet: number | null }
+export type Waffenaufgabe = FadenAufgabe | AlgenAufgabe | HarzAufgabe | DornenAufgabe | BiberAufgabe | MagnetAufgabe | FrostAufgabe | NaglerAufgabe | SchweissAufgabe | SchaumAufgabe | NetzAufgabe | PfropfenAufgabe | SchwerkraftAufgabe | HarpuneAufgabe | KaugummiAufgabe;
 export interface LampeAufgabe { art: 'lampe'; sicherungen: { lang: number; kurz: number }[]; drin: boolean[] }
 /** Diese Aufgaben gehen ganz ans Gerät; es rechnet mit denselben Regeln voraus. Bei den fünf alten sieht es nur, was `SpielSicht` nennt. */
-export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe | Waffenaufgabe;
+export type OffeneAufgabe = RohrAufgabe | MuellAufgabe | KatzeAufgabe | TellerAufgabe | BuecherAufgabe | LampeAufgabe | SchalterAufgabe | FernseherAufgabe | MotorAufgabe | WanneAufgabe | HeizungAufgabe | PlanetAufgabe | Waffenaufgabe;
 export type Spielaufgabe = KesselAufgabe | FliegeAufgabe | SuppeAufgabe | KabelAufgabe | SockenAufgabe | OffeneAufgabe;
 
 /** Alle Waffen bedient man gleich: dorthin gezielt und geschossen. Wer einen Strahl führt, schickt so einen Zug nach dem anderen, solange der Finger unten ist; wer etwas festhält oder aufbläst, einen beim Drücken und einen beim Loslassen. */
@@ -824,7 +893,11 @@ export type SpielZug =
   /** An diesem Stecker gezogen. */
   | { spiel: 'motor'; stecker: number; um: number }
   /** An diesem Griff gedreht, 0 links, 1 rechts. */
-  | { spiel: 'wanne'; griff: number };
+  | { spiel: 'wanne'; griff: number }
+  /** Dieses Ventil aufgedreht, das zwischen dem Rohr mit derselben Nummer und dem nächsten. */
+  | { spiel: 'heizung'; ventil: number }
+  /** Wo der Finger am Zeitring liegt, Bogenmaß -PI bis PI, im Uhrzeigersinn wie auf dem Bildschirm; etwa 10- bis 20-mal je Sekunde, solange er liegt. */
+  | { spiel: 'planet'; winkel: number };
 
 // ---------------------------------------------------------------- Ausgang
 
@@ -872,6 +945,8 @@ export interface Welt {
   damm: Dammstand;
   terrarium: TerrariumStand;
   kreatur: Kreatur;
+  /** Die großen Fische im Aquarium, je einer, in der Reihenfolge ihrer Nummern. */
+  fische: FischStand[];
   /** In der Reihenfolge der Schläge. */
   krater: Krater[];
   /** In der Reihenfolge der Einschläge, höchstens WURF.dellen. */
@@ -951,8 +1026,8 @@ export type EreignisInhalt =
   | ({ art: 'landung'; mensch: MenschId; hoehe: number; wucht?: number; wand?: Punkt } & Punkt3)
   /** Jemand schlüpft in ein Versteck oder heraus. Der Ort liegt immer davor, dort sieht ihn das Alien. */
   | ({ art: 'schlupf'; mensch: MenschId; ding: number; raus: boolean } & Punkt3)
-  /** Jemand geht hindurch. */
-  | ({ art: 'durchgang'; mensch: MenschId; durchgang: number; rueck: boolean } & Punkt3)
+  /** Jemand geht hindurch. `gelaufen`: Er lief einfach hinein, das weiß sein Gerät schon vorher. Fehlt es, hat ein Regelteil ihn losgeschickt, etwa weil der Ausgang eben aufging. */
+  | ({ art: 'durchgang'; mensch: MenschId; durchgang: number; rueck: boolean; gelaufen?: true } & Punkt3)
   /** Ein guter oder falscher Zug im Knackspiel. */
   | ({ art: 'knackZug'; mensch: MenschId; gut: boolean } & Punkt3)
   /** Ein Riegel ist auf; `rest` sind an diesem Kästchen oder Ausgang noch zu. */
@@ -1046,6 +1121,8 @@ export type EreignisInhalt =
   | ({ art: 'platsch'; mensch: MenschId; laut: boolean; hinein: boolean } & Punkt3)
   /** Auf den Blättern der Liane. `schnellt`: getroffen, das `folge`-te Mal hintereinander, `genau`: so gut, dass es eines überspringt. `daneben` klatscht laut, `rutscht`: zweimal daneben. */
   | ({ art: 'blatt'; was: Blattwas; mensch: MenschId; nr: number; folge: number; genau: boolean } & Punkt3)
+  /** Im Lasernetz, `nr`: an welcher Ebene, `hin`: in welche Richtung. `huscht`: getroffen, das `folge`-te Mal hintereinander, `genau`: so gut, dass es gleich durch zwei geht. Die anderen beiden zischen laut. */
+  | ({ art: 'netz'; was: Netzwas; mensch: MenschId; nr: number; hin: 1 | -1; folge: number; genau: boolean } & Punkt3)
   /** Der Knopf für das Dach der Garage ist gedrückt; `auf`: Es geht jetzt auf. `mensch`: null, wenn es ein Alien war. */
   | ({ art: 'dach'; auf: boolean; mensch: MenschId | null } & Punkt3)
   /** In Tropfstadt (stadtleben.ts): Die Käfer tuscheln, dass dieser Gast gehen soll, sie läuten seinetwegen die Glocke, oder er hat dort etwas gefunden oder getauscht. */
@@ -1057,6 +1134,14 @@ export type EreignisInhalt =
   /** Der Briefschlitz klappert, gleich fallen Briefe. `lieferung`: die wievielte. */
   | ({ art: 'post'; lieferung: number } & Punkt3)
   /** Nur für die Menschen: In einem Umschlag steckt dieses Werkzeug. */
+  /** Durch eine Wasserhaut ins große Aquarium (`hinein`) oder wieder heraus. */
+  | ({ art: 'wasserhaut'; mensch: MenschId; hinein: boolean } & Punkt3)
+  /** An einem großen Fisch: festgehalten, losgelassen, oder ein Stromschlag oder die Hand riss ihn davon weg. */
+  | ({ art: 'fisch'; was: 'auf' | 'ab' | 'weg'; mensch: MenschId; fisch: number } & Punkt3)
+  /** Eine Qualle berührt. Das Alien hört es. */
+  | ({ art: 'stromschlag'; mensch: MenschId; qualle: number } & Punkt3)
+  /** Die Faust traf die Scheibe vom Aquarium: Eine Druckwelle läuft durchs Wasser. */
+  | ({ art: 'druckwelle' } & Punkt3)
   | ({ art: 'postfund'; werkzeug: WerkzeugArt } & Punkt3)
   /** Nur für das Alien: Ein Ausgang ist offen, und hier liegt, womit es ihn wieder zumacht. */
   | ({ art: 'waffeDa'; waffe: WaffenArt } & Punkt3)
@@ -1122,6 +1207,10 @@ export interface MenschSicht extends Punkt3 {
   tanzt?: number;
   /** Nur auf den Blättern der Liane: welches, und was es gerade mit ihm macht. Wie tief es hängt, sieht man an seinen Füßen. */
   blatt?: Pick<Blattsprung, 'nr' | 'lage' | 'dauer'>;
+  /** Nur unter Wasser im Aquarium: an welchem Fisch er hängt, und ob er vom Stromschlag zuckt. */
+  taucht?: { fisch: number | null; zuckt: boolean };
+  /** Nur im Lasernetz. */
+  netz?: Pick<Netzgang, 'platz' | 'hin' | 'lage' | 'dauer' | 'folge'>;
   /** Nur, solange er reitet: Daraus folgt auch, wie sie unter ihm liegt. */
   ritt?: Pick<Ritt, 'lage' | 'nx' | 'nz' | 'ausgang' | 'nach'> & { rest: number; dauer: number };
   /** Nur, solange er an einer Wand klebt, herunterkippt oder davor liegt. */
@@ -1233,6 +1322,8 @@ export interface Sicht {
   /** null: Es gibt keinen, oder das Alien sieht ihn gerade nicht. */
   flitzer: FlitzerSicht | null;
   /** Solange jemand erst ansetzt, erfährt das Alien nur davon, wenn es die Stelle sieht, und wer es war, auch danach nur dann. Was von selbst läuft, hört und sieht jeder. */
+  /** So weit ist die Zeit am kleinen Planeten zurückgedreht, 0 bis 1. Er steht im Zimmer: Das sieht jeder, auch wenn er sonst vom Minispiel nichts erfährt. */
+  planet: { zurueck: number };
   streiche: StreichSicht[];
   /** Das Dach der Garage sieht jeder, auch wer später dazukommt. */
   dach: Dachstand;
@@ -1249,6 +1340,8 @@ export interface Sicht {
   terrarium: TerrariumSicht;
   /** Wo die Kreatur ist. null: Das Alien sieht sie gerade nicht. Dass sie frei ist, weiß es trotzdem (`nurKreatur`). */
   kreatur: KreaturSicht | null;
+  /** Die großen Fische im Aquarium. Auf welchem jemand sitzt, weiß das Alien nur, wenn es den sieht. */
+  fische: FischStand[];
   /** Solange sie frei ist, übertönt sie für das Alien alles andere. */
   nurKreatur: boolean;
   /** Wo die Faust einschlug, weiß jeder: Man sieht es noch im Dunkeln. */

@@ -25,6 +25,8 @@ export interface BroCookedMeldung {
   readonly punkte: number;
   readonly sterne: readonly number[];
   readonly pruef: string;
+  /** So viele Eingaben der Liste stecken darin; ältere Geräte sagen es nicht. */
+  readonly stand?: number;
 }
 
 export interface BroCookedAusgang {

@@ -127,7 +127,7 @@ export class Fliegerszene {
     const { x = 0, z = 0, laedt = 0, gummi = false } = weg, trifft = Math.hypot(x, z) <= KANONE.trifft, o = insBild(zielstelle({ x, z }, gummi));
     // An der Decke liegt es unter dem Ring, am Rolltor steht es davor.
     this.kreuz.position.set(o.x, o.y - (gummi ? 0 : 0.35), o.z);
-    this.kreuz.rotation.set(gummi ? 0 : Math.PI / 2, gummi ? -Math.PI / 2 : 0, 0);
+    this.kreuz.rotation.set(gummi ? 0 : Math.PI / 2, 0, 0);
     this.kreuz.scale.setScalar((laedt > 0 ? 0.6 + 0.4 * (1 - laedt / KANONE.laedt) : 1) * (gummi ? KANONE.gummi : 1));
     this.kreuzstoff.color.set(laedt > 0 ? '#8b95a1' : trifft ? '#ffd23f' : FARBE.weiss);
   }
@@ -140,9 +140,9 @@ export class Fliegerszene {
   }
   /** Rosa Fetzen nach beiden Seiten. */
   private zerplatze(e: EreignisSicht & Punkt3): void {
-    const { wirkung, bebe } = this.b, drinnen = insBild({ x: e.x - 0.6, y: e.y, z: e.z });
+    const { wirkung, bebe } = this.b, drinnen = insBild({ x: e.x, y: e.y, z: e.z + 0.6 });
     wirkung.spritzt(drinnen, { zahl: 30, farben: ROSA, wucht: 0.9, gross: 0.5 });
-    wirkung.spritzt({ x: e.x + 1.2, y: e.y, z: e.z }, { zahl: 14, farben: ROSA, wucht: 0.7, gross: 0.45 });
+    wirkung.spritzt({ x: e.x, y: e.y, z: e.z - 1.2 }, { zahl: 14, farben: ROSA, wucht: 0.7, gross: 0.45 });
     wirkung.staub(drinnen, 0.6, 1);
     bebe(drinnen, { kraft: 0.5, nah: 6, weit: 30 }, 0.25);
   }
@@ -161,8 +161,8 @@ export class Fliegerszene {
     if (eben(FEHLSTART.zuendet)) { wirkung.aufprall({ ort: unten, wucht: 0.6, ruhig: sanft }); bebe(unten, { kraft: 0.55, nah: 6, weit: 24 }, 0.25); }
     if (eben(FEHLSTART.schiesst)) { wirkung.staub(unten, 1, 1.5); bebe(unten, { kraft: 0.6, nah: 6, weit: 24 }, 0.25); }
     if (eben(FEHLSTART.kracht)) {
-      const loch = insBild({ x: LOCH.x - 0.4, y: LOCH.y - 0.5, z: LOCH.z }), draussen = { x: LOCH.x + 1.2, y: LOCH.y - 1, z: LOCH.z };
-      wirkung.aufprall({ ort: loch, wucht: 1, wand: { x: -1, z: 0 }, ruhig: sanft });
+      const loch = insBild({ x: LOCH.x, y: LOCH.y - 0.5, z: LOCH.z + 0.4 }), draussen = { x: LOCH.x, y: LOCH.y - 1, z: LOCH.z - 1.2 };
+      wirkung.aufprall({ ort: loch, wucht: 1, wand: { x: 0, z: 1 }, ruhig: sanft });
       wirkung.spritzt(loch, { zahl: 34, farben: LAMELLE, wucht: 1, gross: 0.55 });
       wirkung.spritzt(draussen, { zahl: 18, farben: LAMELLE, wucht: 0.8, gross: 0.5 });
       wirkung.staub(draussen, 1, 1.4);
@@ -171,7 +171,7 @@ export class Fliegerszene {
       blitze(loch, 1);
     }
     for (const [t, hoch, quer, seite] of QUILLT) if (eben(FEHLSTART.kracht + t)) {
-      const o = { x: LOCH.x + seite * 0.9, y: LOCH.y + hoch, z: LOCH.z + quer };
+      const o = { x: LOCH.x + quer, y: LOCH.y + hoch, z: LOCH.z - seite * 0.9 };
       wirkung.staub(seite < 0 ? insBild(o) : o, 1, 2);
     }
     if (eben(SCHLAEGT_AUF)) {
@@ -188,7 +188,7 @@ export class Fliegerszene {
     if (!s || s.seit > HAKENFLUG + (s.trifft ? HAELT : FAELLT)) { this.schuss = null; weg(this.haken); weg(this.seil); }
     else {
       const u = Math.min(1, s.seit / HAKENFLUG), t = s.trifft ? 0 : Math.max(0, s.seit - HAKENFLUG), p = this.p.lerpVectors(s.von, s.nach, 1 - (1 - u) ** 1.5);
-      if (t > 0) p.set(s.nach.x + 0.9 * t, s.nach.y - 5.5 * t * t, s.nach.z + 0.5 * t);
+      if (t > 0) p.set(s.nach.x + 0.5 * t, s.nach.y - 5.5 * t * t, s.nach.z - 0.9 * t);
       const hin = this.g.subVectors(s.nach, s.von).normalize();
       this.haken.matrix.copy(this.m.makeRotationFromQuaternion(this.q.setFromUnitVectors(vorn, hin))).multiply(lage(0, 0, 0, 0, t * 5, t * 3)).setPosition(p);
       // Das Seil hinterher, straff im Flug und lose im Fallen.

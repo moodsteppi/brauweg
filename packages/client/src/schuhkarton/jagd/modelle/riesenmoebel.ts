@@ -12,7 +12,7 @@ import { HOCHPLATTEN, INNEN, MAUER, type Moebel, type MoebelArt } from '@brauweg
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { fensterbank } from './fensterplatz';
 import { bettoberteil } from './bettdecke';
-import { abteilBei, gepolstert, HOLZ, kasten, kreis, rundeck, type Haus } from './formen';
+import { gepolstert, HOLZ, kasten, kreis, platzFuer, rundeck, type Haus } from './formen';
 import { lose } from './klappern';
 
 const R = Math.PI / 2;
@@ -257,12 +257,13 @@ export const RIESENBAU: Partial<Record<MoebelArt, Bau>> = {
 };
 
 /** Die Farbe der Platten; das Alien sieht sie durchscheinend (tischglas.ts). */
-export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl: '#7fa7b4', rueckenlehne: '#7fa7b4', tischtuch: '#c2604f', werkbank: '#b58a62', regalbrett: '#c39a6b', rutschbrett: '#dba63c', fensterbank: '#e2cfa4', bett: '#e3b558' } as const;
+export const PLATTENFARBE = { esstisch: '#c98f5a', couchtisch: '#a8653f', stuhl: '#7fa7b4', rueckenlehne: '#7fa7b4', tischtuch: '#c2604f', werkbank: '#b58a62', regalbrett: '#c39a6b', rutschbrett: '#dba63c', fensterbank: '#e2cfa4', fensterbrett: '#f0e6d2', futtertisch: '#6d5a48', momotisch: '#a87a5a', beckentisch: '#8d6a88', schlupfbrett: '#c2905f', planettisch: '#9c6544', bett: '#e3b558' } as const;
 
 /** Tischplatten, Stuhl und Tischtuch, wie die Menschen sie sehen. Dem Alien verdeckten sie, was darunter läuft: Es bekommt tischglas.ts. */
 export function hochplatten(h: Haus): void {
-  for (const p of HOCHPLATTEN) {
-    const { k, oben } = abteilBei(h, p.x, p.z), { b, t, dicke, y } = p, lack: Anstrich = { farbe: PLATTENFARBE.stuhl, muster: 'stift', linie: 1.4 };
+  // Den Futtertisch samt allem darauf baut terrarien/einrichtung.ts, die anderen Tische dort terrarien/tische.ts und planet/tisch.ts.
+  for (const platte of HOCHPLATTEN.filter((p) => !['futtertisch', 'momotisch', 'beckentisch', 'schlupfbrett', 'planettisch'].includes(p.art))) {
+    const { k, oben, da: p } = platzFuer(h, platte), { b, t, dicke, y } = p, lack: Anstrich = { farbe: PLATTENFARBE.stuhl, muster: 'stift', linie: 1.4 };
     k.an(oben, () => k.bei(lage(p.x, y - dicke, p.z), () => k.stueck(() => {
       switch (p.art) {
         case 'stuhl': k.quader(b, dicke, t, lack); break;
@@ -301,6 +302,11 @@ export function hochplatten(h: Haus): void {
           k.bei(amBoden(0, dicke + 0.012, 0, Math.PI), () => { for (const y of [-0.45, 0, 0.45]) k.zug([[-0.4, y - 0.2], [0, y + 0.06], [0.4, y - 0.2]], FARBE.creme, 8, 0); });
           break;
         case 'fensterbank': fensterbank(k, p); break;
+        case 'fensterbrett':
+          // Ein schmales Sims unter dem Fenster über der Kommode, auf zwei Winkeln in der Wand.
+          k.quader(b, dicke, t, { farbe: PLATTENFARBE.fensterbrett, muster: 'stift', linie: 1.4 });
+          for (const s of [-1, 1]) k.bei(lage(b / 2 - 0.02, 0, s * (t / 2 - 0.35), -R), () => k.platte([[-0.07, -0.9], [0.07, -0.9], [0.07, 0], [-0.07, 0]], 0.1, { ...HOLZ, farbe: PLATTENFARBE.regalbrett }, { ...HOLZ, farbe: PLATTENFARBE.regalbrett }, { ...HOLZ, farbe: PLATTENFARBE.regalbrett }));
+          break;
         case 'couchtisch': k.quader(b, dicke, t, { farbe: PLATTENFARBE.couchtisch, muster: 'tischholz', linie: 1.5 }); break;
         case 'esstisch':
           k.quader(b, dicke, t, { farbe: PLATTENFARBE.esstisch, muster: 'tischholz', linie: 1.5 });

@@ -1,12 +1,13 @@
 /**
- * Die Garage hinter der Küche: Betonboden, Fassade und Wandschmuck, und was sich darin rührt. Das Raumschiff in der Mitte steht in raumschiff.ts, das Gerät, an dem man
+ * Die Garage rechts neben der Küche, gebaut in ihrem Bauplan (garagenlage.ts): Norden heißt hier überall die Seite der Küche, Osten die mit dem Rolltor. Betonboden, Fassade und Wandschmuck, und was sich darin rührt. Das Raumschiff in der Mitte steht in raumschiff.ts, das Gerät, an dem man
  * hinunterrutscht, in antriebsspule.ts, die Möbel in garagenmoebel.ts, Tor, Klappe, Bretterloch und Geheimluke in garagenwege.ts, der Motor in sabotage/motor.ts.
  */
 import { Matrix4, type Bone } from 'three';
 
-import { MOEBEL, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
-import { AUSSENWAND, GARAGE, GARAGENTIEFE, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGENMOEBEL as MOEBEL, INNEN, RAUMSCHIFF_MASS as RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ROLLTOR_MASS as ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { GARAGE_MASS as GARAGE, GARAGENLAGE } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
+import { AUSSENWAND, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, FARBE, FLECK, klemme, lage, mische, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
@@ -14,9 +15,9 @@ import { baueSpule, Spulenleben } from './antriebsspule';
 import { Eckspinnen } from './eckspinnen';
 import { Gummimaennchen } from './gummimaennchen';
 import { alsUmriss, HOLZ, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
+import { AUS_DEM_PLAN, gaesteImPlan, HAUSKANTE, KUECHENWAND as INNENKANTE } from './garagenlage';
 import { BLITZ, GLASREGAL, GEWITTER, ROBOTER, STRUDEL, WESEN } from './garagenmoebel';
 import { BRETTERLOCH, RUTSCHKLAPPE } from './garagenwege';
-import { gangdecke } from './gangbogen';
 import { baueRaumschiff } from './raumschiff';
 import { Wandgruen } from './steingruen';
 import { spruehdose, spruehe } from './steinspinne';
@@ -24,9 +25,7 @@ import { baueSteine } from './steinwand';
 import { garagenspuren } from './wandspuren';
 import { fassade, feld, GARAGENOEFFNUNGEN, vonDrueben } from './zimmer';
 
-const R = Math.PI / 2, G = GARAGE, V = VERBINDUNG, D = AUSSENWAND, S = RAUMSCHIFF, SUED = G.z1 + D;
-/** Die Mauer zur Küche ist doppelt: Außen am Haus sitzt die Wand des Hauses, daran die der Garage. */
-const INNENKANTE = G.z0 - 1.2, HAUSKANTE = INNENKANTE + D;
+const R = Math.PI / 2, G = GARAGE, D = AUSSENWAND, S = RAUMSCHIFF, SUED = G.z1 + D;
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
 const BETON = ['#a7a2b0', '#9f9aa9', '#aeaab6'] as const, GELB = '#e9bb3c', STAHL = papp('#a9b3bd'), TIEF = papp('#6d6780');
 const NEON = '#7df0d2';
@@ -47,15 +46,22 @@ export function baueGarage(h: Haus, z: Zufall, ecken: number): void {
 function huelle(h: Haus, fein: boolean): void {
   // Für das Alien ist die Garage eine Grube: Außen hören ihre Mauern auf Höhe der Wiese auf, sonst verdeckten sie ihm den tiefen Boden dahinter.
   const a = { ...h.garten, fest: h.garten.oben };
-  // Hier kommt der Gang vom Bad an (verbindung.ts).
-  fassade(a, lage(G.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE, [{ a: V.z0 - HAUSKANTE, b: V.z1 - HAUSKANTE, unten: -0.05, oben: gangdecke(G.x0 - D) + 0.02, art: 'gang' }]);
-  fassade(a, lage(G.x0 - D, 0, SUED), G.x1 - G.x0 + 2 * D);
-  // Im Osten ist das große Rolltor (rolltor.ts). Draußen zählt die Höhe von der Wiese an.
-  fassade(a, lage(G.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - ROLLTOR.z1, b: SUED - ROLLTOR.z0, unten: 0, oben: ROLLTOR.oben - GARAGENTIEFE, art: 'rolltor' }]);
-  fassadenschmuck(h);
+  h.garten.k.bei(AUS_DEM_PLAN, () => {
+    fassade(a, lage(G.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE);
+    fassade(a, lage(G.x0 - D, 0, SUED), G.x1 - G.x0 + 2 * D);
+    // Im Osten ist das große Rolltor (rolltor.ts). Draußen zählt die Höhe von der Wiese an.
+    fassade(a, lage(G.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - ROLLTOR.z1, b: SUED - ROLLTOR.z0, unten: 0, oben: ROLLTOR.oben - GARAGENTIEFE, art: 'rolltor' }]);
+    // Ein Stück ragt sie über die Ecke der Küche hinaus: Dort hat auch ihre Seite zum Haus hin eine Außenwand.
+    const ecke = GARAGENLAGE.z - INNEN.z1 - D;
+    fassade(a, lage(ecke, 0, HAUSKANTE, Math.PI), ecke - G.x0 + D);
+    fassadenschmuck(h);
+    kueche(h);
+  });
   raender(h, fein);
   oeffnungen(h);
-  // Hier langt das Alien hinüber: auf der Schnittkante ein farbiger Streifen, Pfeile in beide Richtungen.
+}
+/** Hier langt das Alien hinüber: auf der Schnittkante der Mauer zur Küche ein farbiger Streifen, Pfeile in beide Richtungen. */
+function kueche(h: Haus): void {
   const { k, krone } = h.garten, tor = GARAGENOEFFNUNGEN[0]!, breit = tor.bis - tor.von, m = (G.z0 + INNENKANTE) / 2;
   k.an(krone, () => {
     k.bei(amBoden(0, SCHNITT, 0), () => k.blatt(alsUmriss({ x0: G.x0 - D, x1: G.x1 + D, z0: HAUSKANTE, z1: G.z0 }), SCHNITTKANTE));
@@ -79,8 +85,7 @@ function raender(h: Haus, fein: boolean): void {
     const hoch = Math.hypot(o - u, D);
     k.bei(lage(0, u, 0, 0, -Math.atan2(D, o - u)), () => k.blatt([[x0, 0], [x1, 0], [x1 + r, hoch], [x0 - l, hoch]], SCHNITTKANTE));
   };
-  // Im Westen ist sie dort unterbrochen, wo der Gang vom Bad ankommt.
-  for (const [m, von, bis, l, r] of [[lage(G.x0, 0, G.z1, R), 0, G.z1 - V.z1, D, 0], [lage(G.x0, 0, G.z1, R), G.z1 - V.z0, t, 0, 0], [lage(G.x1, 0, G.z1, Math.PI), 0, b, D, D], [lage(G.x1, 0, G.z0, -R), 0, t, 0, D]] as const) k.bei(m, () => {
+  for (const [m, von, bis, l, r] of [[lage(G.x0, 0, G.z1, R), 0, t, D, 0], [lage(G.x1, 0, G.z1, Math.PI), 0, b, D, D], [lage(G.x1, 0, G.z0, -R), 0, t, 0, D]] as const) k.bei(m, () => {
     k.an(krone, () => schraege(von, bis, SCHNITT, GARAGENTIEFE + 0.02, l, r));
     k.an(fest, () => schraege(von, bis, SOCKELFUELLUNG, GARAGENTIEFE - 0.02, l, r));
   });
@@ -115,7 +120,8 @@ function oeffnungen(h: Haus): void {
   k.an(oben, () => {
     const { x, breite: b } = RUTSCHKLAPPE, unten = RUTSCHKLAPPE.unten + GARAGENTIEFE, rinne = RUTSCHKLAPPE.rinne + GARAGENTIEFE, fall = 0.24, lang = Math.hypot(fall, dick);
     k.bei(lage(x, unten, INNENKANTE, 0, -R + Math.atan2(fall, dick)), () => k.blatt([[-b / 2, -lang], [b / 2, -lang], [b / 2, 0], [-b / 2, 0]], papp(FARBE.terrakotta, 1)));
-    k.bei(lage(x, rinne, INNENKANTE, Math.PI), () => k.blatt([[-b / 2, 0], [b / 2, 0], [b / 2, unten - rinne], [-b / 2, unten - rinne]], { ...HOLZ, linie: 1 }));
+    // Einen Hauch hinter der Tapete der Küche: In derselben Ebene flackerten die beiden.
+    k.bei(lage(x, rinne, INNENKANTE + 0.01, Math.PI), () => k.blatt([[-b / 2, 0], [b / 2, 0], [b / 2, unten - rinne], [-b / 2, unten - rinne]], { ...HOLZ, linie: 1 }));
   });
   // Um das ausgebrochene Loch verriete ein Strich, dass dahinter ein Kasten steckt.
   const { x, breite: b, hoch } = BRETTERLOCH, erde: Anstrich = { farbe: '#8d86a0', muster: 'pappe', linie: 0 }, T = GARAGENTIEFE, lang = Math.hypot(T, dick), deckel = T + SCHNITT, bis = ((deckel - hoch) / T) * dick;
@@ -248,6 +254,7 @@ export class Garagenleben {
   private readonly lampe: Bone;
   private uhr = 0;
   private fuesse: readonly Punkt3[] = [];
+  private gaeste: readonly Punkt3[] = [];
 
   constructor(h: Haus, private readonly sanft = false, fein = true) {
     const { k } = h.garage, regal = moebel('glasregal'), ecken = 12;
@@ -303,7 +310,7 @@ export class Garagenleben {
   }
   *verborgen(tief: number): Generator<Bone> { yield* this.spinnen.verborgen(tief); yield* this.gummi.verborgen(tief); yield* this.gruen.verborgen(tief); }
   /** Wo jemand steht; die Augen in den Gläsern und die Spinnen in den Ecken schauen hin. */
-  schaue(fuesse: readonly Punkt3[]): void { this.fuesse = fuesse; }
+  schaue(fuesse: readonly Punkt3[]): void { this.fuesse = fuesse; this.gaeste = gaesteImPlan(fuesse); }
   /** `hoch`: wie weit das, was nur Menschen sehen, aufgeklappt ist. Liefert, ob die Liste des Verborgenen neu muss. */
   aktualisieren(dt: number, hoch: number): boolean {
     this.uhr += dt;
@@ -320,7 +327,7 @@ export class Garagenleben {
     const t = this.uhr, ruhig = this.sanft ? 0 : 1;
     for (const { bone, x, y, z } of this.pupillen) {
       let nah: Punkt3 | null = null, weit = 14;
-      for (const f of this.fuesse) { const d = Math.hypot(f.x - x, f.z - z); if (d < weit) { weit = d; nah = f; } }
+      for (const f of this.gaeste) { const d = Math.hypot(f.x - x, f.z - z); if (d < weit) { weit = d; nah = f; } }
       // Ohne Besuch schweifen sie umher.
       const dx = nah ? klemme((nah.x - x) / 4, -1, 1) : Math.sin(t * 0.5 + x) * 0.6 * ruhig, dy = nah ? klemme((nah.y + 0.8 - y) / 3, -1, 1) : Math.sin(t * 0.37 + y * 3) * 0.4 * ruhig;
       bone.matrix.copy(lage(x + dx * 0.055, y + dy * 0.055, z));

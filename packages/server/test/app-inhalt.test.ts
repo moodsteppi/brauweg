@@ -20,6 +20,7 @@ import { appRegeln, freigabeAuf, taugtFuerApp } from '../src/games/registry.js';
 import { tableRules } from '../src/tables/service.js';
 import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
+import { ECHTZEITSPIELE, umfangAusUmgebung, type Umfang } from '../src/umfang.js';
 import * as schema from '../src/db/schema.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
@@ -64,7 +65,7 @@ test('Poker: auf der Webseite spielbar, in keiner App — auch nicht hinter eine
   }
 });
 
-async function setup() {
+async function setup(umfang?: Umfang) {
   const ctx = await createTestContext();
   await seedInvite(ctx.db);
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0 });
@@ -73,6 +74,7 @@ async function setup() {
     runtime,
     auth: ctx.auth,
     cookieSecure: false,
+    ...(umfang ? { umfang } : {}),
     sessionTtlDays: 30,
   });
   const anna = await createVerifiedAccount(ctx, 'Anna');
@@ -175,6 +177,21 @@ test('/api/me nennt der App, was es dort nicht gibt', async (t) => {
   assert.ok((await me(true)).nichtHier.includes('easypoker'));
   assert.ok(!(await me(false)).nichtHier.includes('easypoker'));
   assert.ok(!(await me(true)).nichtHier.includes('partykiste'));
+});
+
+test('Schuhkarton: in der Produktion nur auf der Webseite, auf staging auch in der App', async (t) => {
+  assert.ok(ECHTZEITSPIELE.includes('schuhkarton'));
+  const nichtHier = async (umfang: Umfang | undefined, ausApp: boolean, origin?: string): Promise<string[]> => {
+    const s = await setup(umfang);
+    t.after(() => s.close());
+    const kopf = { ...(await s.anna(ausApp)), ...(origin ? { origin } : {}) };
+    return ((await s.app.inject({ method: 'GET', url: '/api/me', headers: kopf })).json() as { nichtHier: string[] }).nichtHier;
+  };
+  const { umfang } = umfangAusUmgebung('doppelkopf,schuhkarton', ['doppelkopf']);
+  assert.ok((await nichtHier(umfang, true)).includes('schuhkarton'));
+  assert.ok((await nichtHier(umfang, true, 'https://appassets.androidplatform.net')).includes('schuhkarton'));
+  assert.ok(!(await nichtHier(umfang, false)).includes('schuhkarton'));
+  assert.ok(!(await nichtHier(undefined, true)).includes('schuhkarton'));
 });
 
 test('Kart-Teile: in der App weder im Regal noch zu kaufen, auf der Webseite wie bisher', async (t) => {

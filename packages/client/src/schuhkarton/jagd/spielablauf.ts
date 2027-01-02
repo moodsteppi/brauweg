@@ -11,7 +11,7 @@ import type {
 import { amHohenVorbei, DURCHGAENGE, festmacher, freieSicht, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { aufprallVon, gerappelt, type Vorfall } from '@brauweg/schuhkarton-kern/jagd/bewegung';
 import { RITTWAS } from '@brauweg/schuhkarton-kern/jagd/ritt';
-import { OHNE_KNOPF, wurfplatz, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { wurfplatz, zappeltakt } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { ALIEN, DT, STOERT } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { mische, mischeWinkel, VERSATZ, Zeitabgleich } from '../abgleich';
@@ -91,8 +91,6 @@ export class Spielablauf {
   flieht = false;
   /** Den eigenen Fluchtfilm gab es in dieser Runde schon. */
   gesehen = false;
-  /** Seit wann (s, Uhr des Geräts) das Ergebnis zu sehen ist; `null`, solange gespielt wird. Dort tanzt der Churro, und dazu gehört sein Lied. */
-  gefeiert: number | null = null;
   beiAufbruch: (() => void) | null = null;
   private losgelassen = false;
   private readonly uhr = new Zeitabgleich();
@@ -287,14 +285,18 @@ export class Spielablauf {
     if (v.art === 'pelltAb') this.beiEreignis({ art: 'pelltAb', pappe: v.halt.pappe === true, ...ort });
     if (v.art === 'rumms') this.beiEreignis({ art: 'rumms', wucht: v.wucht, ...ort });
     if (v.art === 'platsch') this.beiEreignis({ art: 'platsch', laut: v.laut, hinein: v.hinein, ...ort });
+    if (v.art === 'wasserhaut') this.beiEreignis({ art: 'wasserhaut', hinein: v.hinein, ...ort });
+    if (v.art === 'fisch') this.beiEreignis({ art: 'fisch', was: 'ab', fisch: v.fisch, ...ort });
     if (v.art === 'blatt') this.beiEreignis({ ...v, ...ort });
+    if (v.art === 'netz') this.beiEreignis({ ...v, ...ort });
     if (v.art === 'ritt') this.beiEreignis({ art: 'ritt', was: v.was, wucht: v.wucht, ...ort });
     if (v.art === 'schlupf') this.beiEreignis({ art: 'schlupf', ding: v.ding, raus: v.raus, ...ort, ...v.aussen });
-    // In ein Loch gefallen ist auch ein Gang, aber den Weg durch ein Loch meldet der Server: Mit dem Knopf entscheidet nur er darüber.
-    if (v.art === 'gang' && OHNE_KNOPF.has(DURCHGAENGE[v.nr]!.art)) this.beiEreignis({ art: 'durchgang', durchgang: v.nr, rueck: v.rueck, ...ort });
+    if (v.art === 'gang') { this.hineingelaufen = v.nr; this.beiEreignis({ art: 'durchgang', durchgang: v.nr, rueck: v.rueck, gelaufen: true, ...ort }); }
   }
+  /** In diesen Durchgang lief die Vorhersage zuletzt hinein. Ging er beim Server erst einen Takt später auf, wusste sie nichts davon, und dann zeigt erst dessen Nachricht, was geschah. */
+  private hineingelaufen: number | null = null;
   private schonGemeldet(e: EreignisSicht): boolean {
-    return (e.art === 'sprung' || (e.art === 'ritt' && RITTWAS.has(e.was)) || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'blatt' || e.art === 'klebt' || e.art === 'pelltAb' || (e.art === 'durchgang' && DURCHGAENGE[e.durchgang] !== undefined && OHNE_KNOPF.has(DURCHGAENGE[e.durchgang]!.art))) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
+    return (e.art === 'sprung' || (e.art === 'ritt' && RITTWAS.has(e.was)) || e.art === 'landung' || e.art === 'schlupf' || e.art === 'rumms' || e.art === 'platsch' || e.art === 'wasserhaut' || (e.art === 'fisch' && e.was === 'ab') || e.art === 'blatt' || e.art === 'netz' || e.art === 'klebt' || e.art === 'pelltAb' || (e.art === 'durchgang' && e.gelaufen === true && e.durchgang === this.hineingelaufen)) && e.mensch === this.sicht?.ich.mensch && this.vorhersage.stand !== null;
   }
 }
 

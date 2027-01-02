@@ -1,12 +1,12 @@
-import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, FENSTERSPALT, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE, WURMLOCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUTOTOR, FAHRLINIE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { stadtDrin, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
-import { GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
-import type { Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { GLASHAUS, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import type { MenschSicht, Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DACH, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
@@ -69,17 +69,11 @@ describe('Der eine Hinweis', () => {
     expect(satz(0.1 + LEITERSATZ[1])).toBe('leiter');
     expect(satz(0.1 + LEITERSATZ[1] + KURZ.karton)).toBeUndefined();
   });
-  it('oben am Weg heißt es weiterlaufen, denn einen Knopf gibt es da nicht; beim dritten Mal weiß man es', () => {
-    for (const name of ['kartonrolle', 'kartonloch', 'kartonseil'] as const) for (const [kartons, soll] of [[1, 'hinein'], [2, 'hinein'], [3, undefined]] as const) {
+  it('oben am Weg und vor der Leiter heißt es weiterlaufen, denn einen Knopf gibt es da nicht; beim dritten Mal weiß man es', () => {
+    for (const name of ['kartonrolle', 'kartonloch', 'kartonseil', 'kartonleiter'] as const) for (const [kartons, soll] of [[1, 'hinein'], [2, 'hinein'], [3, undefined]] as const) {
       const s = bildsicht(name);
       expect(lage(s, { ...merke(null, s), kartons }).hinweis?.text, name).toBe(soll);
       ich(s).gang = KARTONWEGE[0]!.nr; expect(lage(s).hinweis, name).toBeNull();
-    }
-  });
-  it('vor der Leiter schweigt er: Dort steht der große Knopf', () => {
-    for (const name of ['kartonleiter'] as const) for (const um of [0.1, LEITERSATZ[0], LEITERSATZ[1]]) {
-      const s = bildsicht(name);
-      s.zeit = um; expect(lage(s, { ...merke(null, s), kartonSeit: 0 }).hinweis, name).toBeNull();
     }
   });
   it('draußen dann, was zu tun ist; danach ist Ruhe, bis alle Schlüssel da sind', () => {
@@ -500,6 +494,11 @@ describe('Der Pfeil zum nächsten Ziel', () => {
     expect(hin(0, 0.6)).toMatchObject({ weit: 6, hinauf: true });
     expect(hin(6, 4)).toMatchObject({ weit: 4, hinauf: false }); expect(hin(6, 0.8)).toBeNull();
   });
+  it('aus dem Wildgarten steht es hoch oben am Kippfenster, nicht an seinem Fuß', () => {
+    const s = draussen(); s.kaesten.forEach((k, i) => { k.zustand = i === 1 ? 'zu' : 'leer'; }); stelle(s, { x: 22, y: 0, z: 70 });
+    const { weg, hoehe } = lage(s).mensch!.ziel!;
+    expect([weg[0], hoehe]).toEqual([{ x: FENSTERSPALT.b.x, z: FENSTERSPALT.b.z }, FENSTERSPALT.b.y]);
+  });
   it('sind alle Schlüssel da: zu einem Ausgang, an dem nichts fehlt, sonst zu einem Werkzeug, das daliegt, sonst dorthin, wo noch niemand war', () => {
     const s = frischeSicht('mensch'), ziel = () => lage(s).mensch!.ziel, wo = (art: string) => { const { x, z } = DURCHGAENGE.find((d) => d.art === art)!.a; return { x, z }; };
     alleSchluessel(s); stelle(s, FREI);
@@ -578,9 +577,9 @@ describe('Unter der Erde und im Garten', () => {
     Object.assign(ich(s), { geheim: { verdeckt: false, gedeckt: true } }); expect(lage(s).mensch!.gedeckt).toBe(true);
     Object.assign(ich(s), { zustand: 'geworfen', liegt: 5, klebt: { x: ich(s).x, y: 1, z: ich(s).z, nx: 0, nz: 1 } }); expect(lage(s).mensch!.gedeckt).toBe(false);
   });
-  it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle fünf von Anfang an, auch den Käfig mit der Hakenkanone', () => {
+  it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle sechs von Anfang an, auch den Käfig mit der Hakenkanone und das Wurmloch', () => {
     expect(lage(draussen()).auswege).toEqual([]);
-    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 5 }, () => ['ausgang', true, false]));
+    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 6 }, () => ['ausgang', true, false]));
     const s = draussen(), blass = (): boolean[] => lage(s).auswege.filter((a) => a.art === 'ausgang').map((a) => a.zu);
     kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
     expect(blass()).toEqual([]);
@@ -709,11 +708,26 @@ describe('Mit dem Flitzer hinaus', () => {
 });
 
 describe('Das Terrarium', () => {
-  const satz = (aendere: (s: Sicht) => void, ort: Punkt3 = { x: GLASHAUS.x0 + 9.4, y: 0, z: GLASHAUS.z1 + 1 }): string | undefined => { const s = draussen(); s.zeit = 80; stelle(s, ort); aendere(s); return lage(s).hinweis?.text; };
+  const satz = (aendere: (s: Sicht) => void, ort: Punkt3 = { x: GLASHAUS.x0 + 9.4, y: VERSATZ.y, z: GLASHAUS.z1 + 1 }): string | undefined => { const s = draussen(); s.zeit = 80; stelle(s, ort); aendere(s); return lage(s).hinweis?.text; };
   it('wer außen an der Scheibe steht, erfährt, wie man hineinkommt; drinnen, weit weg und danach steht es nicht da', () => {
     expect(satz(() => undefined)).toBe('terrariumLoch');
-    expect(satz(() => undefined, { x: GLASHAUS.x0 + 8.4, y: 0, z: GLASHAUS.z1 - 2.6 })).not.toBe('terrariumLoch');
+    expect(satz(() => undefined, { x: GLASHAUS.x0 + 9.4, y: 0, z: GLASHAUS.z1 + 1 })).toBe('terrariumTisch');
+    expect(satz(() => undefined, { x: GLASHAUS.x0 + 8.4, y: VERSATZ.y, z: GLASHAUS.z1 - 2.6 })).not.toBe('terrariumLoch');
     expect(satz(() => undefined, FREI)).not.toBe('terrariumLoch');
     expect(satz((s) => { s.terrarium.vorbei = true; s.terrarium.bereit = false; })).not.toBe('terrariumLoch');
+  });
+});
+
+describe('Auf Momo am Wurmloch', () => {
+  const ritt: NonNullable<MenschSicht['ritt']> = { lage: 'boden', rest: 0, dauer: 0, nx: 0, nz: 0, tempo: 0, ausgang: null, von: null } as never;
+  const satz = (zustand: 'offen' | 'verriegelt', ort: Punkt3, reitet = true): string | undefined => {
+    const s = draussen(); stelle(s, ort); s.zeit = 500; Object.assign(ich(s), reitet ? { zustand: 'reitet', ritt } : {}); s.durchgaenge[WURMLOCH.nr]!.zustand = zustand;
+    return lage(s).hinweis?.text;
+  };
+  it('sagt, dass sie nicht in die Kapsel passt, aber nur dort oben und nur, solange es offen ist', () => {
+    expect(satz('offen', WURMLOCH.a)).toBe('wurmloch.ritt');
+    expect(satz('verriegelt', WURMLOCH.a)).not.toBe('wurmloch.ritt'); expect(satz('offen', { ...WURMLOCH.a, y: 0 })).not.toBe('wurmloch.ritt');
+    expect(satz('offen', FREI)).not.toBe('wurmloch.ritt'); expect(satz('offen', WURMLOCH.a, false)).toBe('wurmloch.hinein');
+    expect(hinweisSatz({ text: 'wurmloch.ritt', ton: 'wichtig' })).toMatch(/Kapsel/);
   });
 });

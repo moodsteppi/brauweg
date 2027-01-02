@@ -11,12 +11,14 @@ import { Matrix4, type Bone } from 'three';
 import { DURCHGAENGE, INNEN, KARTONWEGE, LUKENSCHACHT, PAPPE, STARTLOCH, OBERLICHT as OBERLICHT_UNTEN, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { TUERLOCH } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { KLO } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
-import { GARTENTUEREN } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE_MASS, ortImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
+import { GARTENTUEREN, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { LOECHER } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AusgangArt, Ausgangfarbe, DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, schnitt, wuerfel, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
 import { abteilBei, AUSSENWAND, HAUSFARBEN, HOLZ, kasten, kreis, LEISTE, SCHNITT, type Abteil, type Haus, type Zufall } from './formen';
+import { imPlan } from './garagenlage';
 import { baueErdloch, ERDLOCH } from './grabung';
 import { baueKartonweg } from './karton';
 import { baueKloausgang, deckellage, RIEGELORT } from './kloausgang';
@@ -31,7 +33,9 @@ export const BRETTER = DURCHGAENGE.filter((d) => d.art === 'brett');
 const einzig = (art: D['art']): D => DURCHGAENGE.find((d) => d.art === art)!;
 export const KLAPPE = einzig('klappe'), FENSTER = einzig('fenster'), LUKE = einzig('luke'), GITTER = einzig('gitter'), MAUERLOCH = einzig('mauerloch'), OBERLICHT = einzig('oberlicht'), ABFLUSS = einzig('abfluss'), GRABUNG = einzig('grabung'), TOILETTE = einzig('toilette');
 const HAUSTUER = GARTENTUEREN.find((t) => t.achse === 'z')!;
-/** So hoch steht man vor dem Fenster: auf der Arbeitsplatte. */
+/** Der Abfluss sitzt in der Garage und wird in deren Plan gebaut (garagenlage.ts); draußen kommt er vor dem Rolltor aus dem Pflaster. */
+const ABLAUF = { x: GARAGE_MASS.x1, z: ortImPlan(ABFLUSS.a).z } as const;
+/** So hoch steht man vor dem Fenster: auf dem Fensterbrett hinter der Kommode. */
 const PLATTE = FENSTER.a.y;
 /** Breite der Öffnungen und beim Fenster die Höhe von Brett und Oberkante. Durch die Katzenklappe passt der Flitzer samt Fahrer, darum kommt ihr Maß aus dem Kern. */
 export const KLAPPENBREITE = TUERLOCH.b, GITTERBREITE = 1.2, ROHRBREITE = 1.24;
@@ -56,8 +60,8 @@ export function zettel(k: Bastler, x: number, z: number, dreh: number, zufall: Z
   });
 }
 /** Vor einem Ausgang liegt ein breiter Ring in seiner Farbe; an der Wand ist er gerade abgeschnitten. */
-function farbring(k: Bastler, { x, y, z }: Punkt3, farbe: string): void {
-  const rand = (r: number, ab: number): P2[] => kreis(r, 24).map(([a, b]) => [klemme(x + a, INNEN.x0 + ab, INNEN.x1 - ab) - x, -(klemme(z - b, INNEN.z0 + ab, INNEN.z1 - ab) - z)]);
+function farbring(k: Bastler, wo: Punkt3, farbe: string): void {
+  const { x, y, z } = imPlan(wo), I = inGarage(wo) ? GARAGE_MASS : INNEN, rand = (r: number, ab: number): P2[] => kreis(r, 24).map(([a, b]) => [klemme(x + a, I.x0 + ab, I.x1 - ab) - x, -(klemme(z - b, I.z0 + ab, I.z1 - ab) - z)]);
   k.bei(amBoden(x, y + 0.036, z), () => k.blatt(rand(1.5, 0.04), { farbe, muster: 'stift', linie: 1.6, licht: [0.3, 0.5] }, [rand(1.14, 0.4)]));
 }
 /** Rotes Klebeband über Kreuz: Hier geht es diese Runde nicht. Zeichenebene, Mitte im Ursprung. */
@@ -92,8 +96,8 @@ export class Ausgaenge {
 
   constructor(h: Haus, z: Zufall, private readonly sanft = false) {
     this.wege = DURCHGAENGE.map((d) => {
-      // Die Öffnungen der Rohre stehen immer offen, an ihnen bewegt sich nichts (rohrloecher.ts). Der Weg nach oben in der Garage baut sich selbst (fliegerecke.ts), die drei aus dem Wildgarten auch (wildgarten/fluchtorte.ts).
-      if (d.art === 'rohrloch' || d.art === 'bretterloch' || d.art === 'rutsche' || d.art === 'schiffsluke' || d.art === 'flieger' || d.art === 'steigrohr' || d.art === 'farbrohr' || d.art === 'eichhorn' || d.art === 'maeher' || d.art === 'papierboot') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], seil: null, spur: null, geflickt: false, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
+      // Die Öffnungen der Rohre stehen immer offen, an ihnen bewegt sich nichts (rohrloecher.ts). Der Weg nach oben in der Garage baut sich selbst (fliegerecke.ts), die drei aus dem Wildgarten auch (wildgarten/fluchtorte.ts) und der Filter im Aquarium (aquarium/filter.ts).
+      if (d.art === 'rohrloch' || d.art === 'bretterloch' || d.art === 'rutsche' || d.art === 'schiffsluke' || d.art === 'flieger' || d.art === 'steigrohr' || d.art === 'farbrohr' || d.art === 'wurmloch' || d.art === 'eichhorn' || d.art === 'maeher' || d.art === 'papierboot' || d.art === 'filter') return { teile: [], frei: [], farben: [], farbe: null, sperre: [], seil: null, spur: null, geflickt: false, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
       if (d === GRABUNG) return { teile: ['zu', 'auf'].map((was) => h.garten.k.gelenk(`erdloch-${was}`)), frei: [], farben: [], farbe: null, sperre: [], seil: null, spur: null, geflickt: false, balken: null, reihe: null, offen: 0, ziel: 0, steht: Infinity, durch: Infinity, gefallen: 0, zustand: null };
       // Jedes Ende gehört dem Zimmer, in dem es liegt, das äußere dem Garten.
       const enden = (d.hinaus ? [d.a, d.b] : [d.a]).map((p) => abteilBei(h, p.x, p.z)), innen = enden[0]!.k;
@@ -120,7 +124,7 @@ export class Ausgaenge {
   }
   /** Was sich bewegt oder kommt und geht, bleibt an seinem Ende des Weges; Balken und Schlösser hängen innen. */
   *bereiche(): Generator<readonly [Bone, Saeule]> {
-    for (const [nr, w] of this.wege.entries()) for (const [i, { x, y, z }] of (nr === GRABUNG.nr ? [GRABUNG.b, GRABUNG.b] : [DURCHGAENGE[nr]!.a, DURCHGAENGE[nr]!.b]).entries()) {
+    for (const [nr, w] of this.wege.entries()) for (const [i, { x, y, z }] of (nr === GRABUNG.nr ? [GRABUNG.b, GRABUNG.b] : [DURCHGAENGE[nr]!.a, DURCHGAENGE[nr]!.b].map(imPlan)).entries()) {
       for (const b of [w.teile[i], w.frei[i], w.sperre[i], ...(i ? [] : [...w.farben, w.balken, w.seil, w.spur, ...(w.reihe?.gelenke ?? [])])]) if (b) yield [b, { x, z, weit: WEGBEREICH + (y > 1 ? 2.2 : 0), oben: Math.max(6, y + 4.5) }];
     }
   }
@@ -188,9 +192,9 @@ export class Ausgaenge {
     g.an(w.sperre[1]!, () => g.bei(lage(x, TUERLOCH.hoch / 2, INNEN.z0 - AUSSENWAND - 0.04, Math.PI), () => kreuz(g, 2.1, 1.1)));
   }
 
-  /** Die untere Scheibe des großen Küchenfensters, über der Spüle: Hinauf muss man klettern. Der Rahmen bleibt auch für das Alien stehen, sonst sähe es den Ausgang nicht. */
+  /** Die untere Scheibe des großen Fensters im Flur, hinter der Kommode: Hinauf muss man klettern. Der Rahmen bleibt auch für das Alien stehen, sonst sähe es den Ausgang nicht. */
   private fenster(h: Haus, z: Zufall): void {
-    const w = this.wege[FENSTER.nr]!, { breite, unten, oben } = SCHEIBE, fx = INNEN.x1 + HALB, fz = FENSTER.a.z, { k, fest, oben: hoch } = h.kueche;
+    const w = this.wege[FENSTER.nr]!, { breite, unten, oben } = SCHEIBE, fx = INNEN.x1 + HALB, fz = FENSTER.a.z, { k, fest, oben: hoch } = h.flur;
     k.an(fest, () => {
       for (const s of [-1, 1]) k.bei(lage(fx, PLATTE, fz + s * (breite / 2)), () => k.quader(AUSSENWAND + 0.1, oben - PLATTE + 0.06, 0.12, { ...LEISTE, linie: 1.1 }));
       for (const y of [unten - 0.08, oben]) k.bei(lage(fx, y, fz), () => k.quader(AUSSENWAND + 0.16, 0.1, breite + 0.1, { ...LEISTE, linie: 1.1 }));
@@ -209,9 +213,9 @@ export class Ausgaenge {
       for (const x of [0.05, b / 2, b - 0.05]) k.bei(lage(x, 0, 0), () => k.quader(0.09, hh, 0.09, holz));
       k.bei(lage(b / 2, hh / 2, 0), () => { for (const [x, br] of [[-0.6, 0.16], [0.2, 0.09], [0.75, 0.2]] as const) k.bei(lage(x, 0, 0), () => k.fleck(FLECK.schein, br, hh * 0.45, '#ffffff', 0.4, 0.3, 0.25)); });
     });
-    this.verriegle(h.kueche, FENSTER, lage(INNEN.x1 - 0.12, unten + 0.62, fz, -R), 2.3);
-    this.beschildere(h.kueche, FENSTER, INNEN.x1 - 0.3, oben + 0.5, fz, -R);
-    // Einer auf der Arbeitsplatte und einer unten davor: Von dort sieht man das Fenster kaum.
+    this.verriegle(h.flur, FENSTER, lage(INNEN.x1 - 0.12, unten + 0.62, fz, -R), 2.3);
+    this.beschildere(h.flur, FENSTER, INNEN.x1 - 0.3, oben + 0.5, fz, -R);
+    // Einer auf der Kommode und einer unten davor: Von dort sieht man das Fenster kaum.
     k.an(w.frei[0]!, () => { zettel(k, INNEN.x1 - 1.7, fz, -R, z, PLATTE, FARBE.creme); zettel(k, INNEN.x1 - 5.6, fz, -R, z, 0, FARBE.creme); });
     this.beklebe(k, FENSTER, lage(INNEN.x1 + 0.02, (unten + oben) / 2, fz, -R));
     k.an(w.sperre[0]!, () => k.bei(lage(INNEN.x1 - 0.02, (unten + oben) / 2, fz, -R), () => kreuz(k, 2.2, 1.4)));
@@ -316,29 +320,37 @@ export class Ausgaenge {
     g.an(w.sperre[1]!, () => g.bei(lage(x, (unten + oben) / 2, wand - AUSSENWAND - 0.16, Math.PI), () => kreuz(g, 2.2, 1.7)));
   }
 
-  /** Das dicke Abflussrohr in der Ecke der Küche. Ein Pfropfen steckt darin, bis ihn jemand mit dem Pömpel herauszieht. */
+  /**
+   * Das dicke Abflussrohr in der Garage, unten in der Mauer unter dem Rolltor. Ein Pfropfen steckt darin, bis ihn jemand mit dem Pömpel herauszieht. Die Garage liegt tiefer als die
+   * Einfahrt: In der Mauer macht es einen Knick nach oben und endet draußen als Stutzen im Pflaster.
+   */
   private abfluss(h: Haus, z: Zufall): void {
-    const w = this.wege[ABFLUSS.nr]!, { z: az } = ABFLUSS.a, { k, fest, boden } = h.kueche, { k: g, fest: aussen, boden: rasen } = h.garten, r = SCHNITT / 2, blech: Anstrich = { farbe: '#8fa5ab', muster: 'stift', linie: 1.3 };
-    // Ein Rohr mit Kragen; x zeigt aus der Wand heraus.
-    const rohr = (l: Bastler, lang: number): void => {
-      l.bei(lage(0, r, 0, 0, 0, -R), () => { l.drehkoerper([[r - 0.09, 0], [r - 0.09, lang], [r - 0.01, lang], [r - 0.01, lang - 0.16], [r - 0.05, lang - 0.16], [r - 0.05, 0]], 14, blech); });
-      l.bei(lage(0.012, r, 0, R), () => l.blatt(kasten(ROHRBREITE, SCHNITT), { farbe: '#7b6a5c', muster: 'stift', linie: 1 }, [kreis(r - 0.07, 14)]));
-    };
-    k.an(fest, () => k.bei(lage(INNEN.x1, 0, az, Math.PI), () => rohr(k, 0.34)));
-    g.an(aussen, () => g.bei(lage(INNEN.x1 + AUSSENWAND, 0, az), () => rohr(g, 0.6)));
-    for (const [l, b, x, gross] of [[k, boden, INNEN.x1 - 0.95, 0.7], [g, rasen, INNEN.x1 + AUSSENWAND + 1.1, 0.95]] as const) l.an(b, () => l.bei(amBoden(x, 0.03, az), () => l.blatt(kreis(1, 14).map(([p, q]): P2 => [p * gross * (0.86 + z() * 0.2), q * 0.62 * (0.86 + z() * 0.2)]), { farbe: '#8fb98a', muster: 'papier', linie: 1.2, licht: [0.2, 0.1] })));
+    const w = this.wege[ABFLUSS.nr]!, { x: ax, z: az } = ABLAUF, { k, fest, boden } = h.garage, { k: g, fest: aussen, boden: rasen } = h.garten, r = SCHNITT / 2, blech: Anstrich = { farbe: '#8fa5ab', muster: 'stift', linie: 1.3 };
+    const { x: gx, z: gz } = ABFLUSS.b, pfuetze = (l: Bastler, gross: number): void => l.blatt(kreis(1, 14).map(([p, q]): P2 => [p * gross * (0.86 + z() * 0.2), q * 0.62 * (0.86 + z() * 0.2)]), { farbe: '#8fb98a', muster: 'papier', linie: 1.2, licht: [0.2, 0.1] });
+    // Ein Rohr mit Kragen vor der Wand, x zeigt aus ihr heraus. Hinten ist es dunkel: Dort geht es um die Ecke.
+    k.an(fest, () => k.bei(lage(ax, 0, az, Math.PI), () => {
+      k.bei(lage(0, r, 0, 0, 0, -R), () => k.drehkoerper([[r - 0.09, 0], [r - 0.09, 0.34], [r - 0.01, 0.34], [r - 0.01, 0.18], [r - 0.05, 0.18], [r - 0.05, 0]], 14, blech));
+      k.bei(lage(0.012, r, 0, R), () => { k.blatt(kasten(ROHRBREITE, SCHNITT), { farbe: '#7b6a5c', muster: 'stift', linie: 1 }); k.bei(lage(0, 0, 0.01), () => k.blatt(kreis(r - 0.07, 14), { farbe: '#1f1613' })); });
+    }));
+    // Draußen steht der Stutzen eine Handbreit aus dem Boden, daneben lehnt sein Gitter.
+    g.an(aussen, () => g.bei(lage(gx, 0, gz), () => {
+      g.drehkoerper([[r - 0.09, 0.02], [r - 0.09, 0.26], [r + 0.03, 0.26], [r + 0.03, 0.14], [r - 0.02, 0.14], [r - 0.02, 0]], 16, blech);
+      g.bei(lage(-0.62, 0.3, 0.1, 0.3, 0, 0.5), () => { for (let i = -2; i <= 2; i++) g.bei(lage(0, i * 0.13, 0), () => g.quader(0.05, 0.05, 0.62, blech)); for (const s of [-1, 1]) g.bei(lage(0, -0.3, s * 0.3), () => g.quader(0.07, 0.62, 0.06, blech)); });
+    }));
+    g.an(rasen, () => { g.bei(amBoden(gx, 0.026, gz), () => pfuetze(g, 0.95)); g.bei(amBoden(gx, 0.05, gz), () => g.blatt(kreis(r - 0.07, 14), { farbe: '#1f1613' })); });
+    k.an(boden, () => k.bei(amBoden(ax - 0.95, 0.03, az), () => pfuetze(k, 0.7)));
     k.an(w.teile[0]!, () => {
       k.bei(lage(0, 0, 0, 0, 0, R), () => k.drehkoerper([[0, -0.1], [r - 0.12, -0.04], [r - 0.1, 0.1], [r * 0.5, 0.24], [0, 0.28]], 11, { farbe: '#6f8f52', muster: 'stift', linie: 1.3 }));
       // Haare, ein Knopf und eine Gräte.
       for (const [y, zz, l] of [[0.1, 0.1, 0.3], [-0.12, -0.1, 0.36], [0.02, -0.2, 0.26]] as const) k.schlauch([[-0.2, y, zz], [-0.34, y - 0.12, zz + 0.05], [-0.32, y - l, zz + 0.1]], 0.025, 4, { farbe: FARBE.tinte, linie: 0 });
       k.bei(lage(-0.26, 0.12, -0.08, -R), () => k.blatt(kreis(0.09, 9), { farbe: FARBE.terrakotta, linie: 1 }));
     });
-    this.verriegle(h.kueche, ABFLUSS, lage(INNEN.x1 - 0.48, 0.72, az, -R), 1.9);
-    this.beschildere(h.kueche, ABFLUSS, INNEN.x1 - 0.12, 1.4, az, -R, true);
-    k.an(w.frei[0]!, () => zettel(k, ABFLUSS.a.x - 1.5, az, -R, z, 0, FARBE.creme));
-    this.beklebe(k, ABFLUSS, lage(INNEN.x1 - 0.3, r, az, -R));
-    k.an(w.sperre[0]!, () => k.bei(lage(INNEN.x1 - 0.42, r, az, -R), () => kreuz(k, 1.4, 0.8)));
-    g.an(w.sperre[1]!, () => g.bei(lage(INNEN.x1 + AUSSENWAND + 0.68, r, az, R), () => kreuz(g, 1.4, 0.8)));
+    this.verriegle(h.garage, ABFLUSS, lage(ax - 0.48, 0.72, az, -R), 1.9);
+    this.beschildere(h.garage, ABFLUSS, ax - 0.2, 1.4, az, -R, true);
+    k.an(w.frei[0]!, () => zettel(k, ax - 1.9, az, -R, z, 0, FARBE.creme));
+    this.beklebe(k, ABFLUSS, lage(ax - 0.3, r, az, -R));
+    k.an(w.sperre[0]!, () => k.bei(lage(ax - 0.42, r, az, -R), () => kreuz(k, 1.4, 0.8)));
+    g.an(w.sperre[1]!, () => g.bei(amBoden(gx, 0.3, gz), () => kreuz(g, 1.3, 0.9)));
   }
 
   /** Der Klodeckel im Bad und das Rohr im Garten (kloausgang.ts). */
@@ -423,7 +435,7 @@ export class Ausgaenge {
       // Die Erde bricht auf, und das Loch ist da.
       case 'grabung': for (const [i, g] of [1 - ganz, ganz].entries()) setze(i, lage(ERDLOCH.x, 0, ERDLOCH.z).multiply(new Matrix4().makeScale(g, i ? g * (1 + 0.2 * Math.abs(nach)) : g, g))); break;
       // Der Pfropfen fliegt heraus und liegt dann daneben.
-      case 'abfluss': setze(0, lage(INNEN.x1 - 0.2 - o * 1.1, SCHNITT / 2 - o * 0.12, ABFLUSS.a.z - o * 0.9, o * 2.2)); break;
+      case 'abfluss': setze(0, lage(ABLAUF.x - 0.2 - o * 1.1, SCHNITT / 2 - o * 0.12, ABLAUF.z - o * 0.9, o * 2.2)); break;
       case 'toilette': setze(0, deckellage(o)); break;
     }
   }

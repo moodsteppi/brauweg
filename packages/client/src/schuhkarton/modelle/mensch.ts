@@ -20,7 +20,7 @@ import { Gang } from './mensch/gang';
 import { Koerper, type Guete } from './mensch/koerper';
 import { Landung } from './mensch/landung';
 import { lege, neuePose, RUHE, Uebergang } from './mensch/pose';
-import { stufe, wuerfel } from './mensch/rechnen';
+import { klemme, stufe, wuerfel } from './mensch/rechnen';
 import { Tritte, type Trittmelder } from './mensch/tritte';
 import { baueWerkstoffe } from './mensch/werkstoffe';
 import { alsZustand, ZUSTAENDE, type MenschZustandsname, type Zustandsart, type Zustandsname } from './mensch/zustaende';
@@ -53,6 +53,8 @@ export interface Menschfigur {
 const SPRUNG = 0.7;
 /** So lange nach der letzten echten Bewegung gilt noch, was gemessen wurde. */
 const MESSDAUER = 0.3;
+/** So schnell (1/s) folgt das gemessene Steigen und Drehen. Härter, und jede Unruhe der Leitung schüttelte den Schwimmer. */
+const TRAEGE = 7;
 /** Falltempo für das Nachfedern, wenn die Szene die Figur gar nicht bewegt hat (Vorschau). */
 const FALLTEMPO = 5;
 /** Lichtwechsel je Sekunde beim Blinken. Unter drei, damit es niemandem schadet. */
@@ -71,13 +73,15 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   let zustand: Zustandsname = 'stehen', art: Zustandsart = ZUSTAENDE.stehen, tempo = 0, anfang = 0, wucht = 0;
   /** `seit`: Beim Tanzen sagt die Szene, wie lange schon, denn das Lied fragt dieselbe Uhr. Sonst zählt jede Figur selbst. */
   let t = 0, zeit = 0, seit: number | null = null;
-  let blinktAn = false, licht = 0, lichtIst = 0;
+  let blinktAn = false, licht = 0, lichtIst = 0, stromIst = 0;
 
   const ort = new Vector3(), gier = { ist: 0 };
   let kennt = false, bewegt = Infinity;
   /** Wo der Zustand begann, und was seither in der Höhe geschah. */
   const beginn = new Vector3();
   let falltempo = 0;
+  /** Gemessenes Steigen und Drehen, geglättet: Unter Wasser richtet sich danach der ganze Leib. */
+  let steigt = 0, dreht = 0;
 
   /** Merkt sich, wie schnell sie zuletzt fiel, für das Nachfedern. */
   function hoehe(dy: number, dt: number): void {
@@ -87,12 +91,14 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
   /** Weg seit dem letzten Bild aus Sicht der Figur. Die Szene bestimmt, wohin sie geht; die Füße folgen dem. */
   function schritt(dt: number): void {
     const p = gruppe.position, w = gruppe.rotation.y;
+    const dy = kennt && Math.abs(p.y - ort.y) < SPRUNG ? p.y - ort.y : 0;
     hoehe(kennt ? p.y - ort.y : 0, dt);
     let dx = p.x - ort.x, dz = p.z - ort.z, dreh = Math.atan2(Math.sin(w - gier.ist), Math.cos(w - gier.ist));
     if (!kennt || Math.hypot(dx, dz) > SPRUNG) dx = dz = dreh = 0;
     kennt = true;
     ort.copy(p);
     gier.ist = w;
+    if (dt > 0) { const u = 1 - Math.exp(-TRAEGE * dt); steigt += (klemme(art.haengt ? dy / dt : 0, -8, 8) - steigt) * u; dreht += (klemme(dreh / dt, -6, 6) - dreht) * u; }
     if (!art.gangart) { gang.ruhe(dt); bewegt = Infinity; return; }
     if (Math.hypot(dx, dz) > 1e-5) bewegt = 0; else bewegt += dt;
     if (bewegt < MESSDAUER) {
@@ -113,7 +119,7 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
     Object.assign(soll, RUHE);
     const p = gruppe.position, w = gruppe.rotation.y;
     art.haltung(soll, {
-      t, zeit, gang, bau, nummer: farbe, tempo, anfang, wucht, muehe: LIEGT.has(zustand) ? aufrappeln.muehe : 0,
+      t, zeit, gang, bau, nummer: farbe, tempo, anfang, wucht, muehe: LIEGT.has(zustand) ? aufrappeln.muehe : 0, steigt, dreht,
       hoch: p.y - beginn.y, vor: (p.x - beginn.x) * Math.sin(w) + (p.z - beginn.z) * Math.cos(w),
     });
   }
@@ -166,6 +172,9 @@ export function baueMensch({ farbe, guete }: Menschauftrag): Menschfigur {
       quetschung.schritt(gruppe.scale, dt);
       // Beim Tanzen starrt er: Ein Blinzeln nähme der Sache den Witz.
       if (zustand !== 'tanzen') ablage.auge *= blinzeln();
+      // Mal heller, mal dunkler: Das ist Strom und kein Licht.
+      const strom = ablage.strom < 0.02 ? 0 : ablage.strom * (0.72 + 0.28 * Math.sin(t * 64));
+      if (strom !== stromIst) { werkstoffe.strome((stromIst = strom)); lichtIst = -1; }
       gruppe.updateWorldMatrix(true, false);
       koerper.anwenden(ablage, t, dt);
     },

@@ -2,7 +2,25 @@
  * (maumau.css: Mitte, Leiste, Abrechnung); hier nur die drei eigenen Karten
  * und die Auswahl zum Tauschen. */
 
-.sw-online .sw-mitte { top: 50%; }
+/* Die Mitte liegt immer unter den Namensschildern (seit dem 02.01.2027): Auf
+ * flachen Spielflächen deckten die drei Karten sonst Namen und Leben der
+ * anderen zu. `--sw-schild` ist die Unterkante der Schilder, `--sw-luft` der
+ * Abstand darunter; wo Platz ist, passt „am Zug“ noch dazwischen. Die Karten
+ * werden so groß, wie es der Rest der Fläche hergibt. */
+.sw-online.kt .doko-felt {
+  --kt-fig: clamp(56px, 24cqh, 140px);
+  --sw-schild: calc(var(--kt-fig) * 0.77 + 4.9rem);
+  --sw-luft: clamp(0.4rem, calc(100cqh - 17rem), 1.9rem);
+  --mau-k: clamp(40px, calc((100cqh - var(--sw-schild) - var(--sw-luft) - 0.5rem) / 1.452), min(calc(100cqw / 5.2), 96px));
+  --sw-mitte-y: max(50cqh, calc(var(--sw-schild) + var(--sw-luft) + var(--mau-k) * 0.726));
+}
+.sw-online .sw-mitte { top: var(--sw-mitte-y); }
+/* Die Meldung schiebt die Karten nicht mehr. Reicht der Platz darunter nicht,
+ * liegt sie auf deren unterem Rand statt auf der Tischkante. */
+.sw-online .sw-mitte .mau-ereignis {
+  position: absolute;
+  top: calc(100% + min(0.35rem, 100cqh - var(--sw-mitte-y) - var(--mau-k) * 0.726 - 1.6rem));
+}
 .sw-online .sw-karte { cursor: pointer; }
 .sw-online .sw-karte:disabled { cursor: default; opacity: 1; }
 .sw-online .sw-karte.is-gewaehlt {
@@ -14,7 +32,7 @@
   position: relative;
   z-index: 4;
   display: grid;
-  grid-template-columns: repeat(3, min(28vw, 120px));
+  grid-template-columns: repeat(3, min(28vw, 120px, 14.5dvh));
   justify-content: center;
   gap: 0.6rem;
   padding: 0.4rem 0.6rem calc(0.8rem + env(safe-area-inset-bottom));
@@ -23,3 +41,110 @@
 .sw-karte-gross { width: 100%; aspect-ratio: 1 / 1.452; padding: 0; border: 0; }
 .sw-online .sw-karte > :is(.pc-img, .pc-text) { display: block; width: 100%; height: 100%; }
 .mau-abrechnung-tabelle tr.is-verlust th { color: #8a2a1c; }
+
+/* Punkte und Leben sind dieselbe Zahl: Sie einmal zu zeigen reicht, und
+ * „hat zugemacht“ bricht um, statt aus dem Schild zu laufen. */
+.sw-online .kt-punkte { display: none; }
+.sw-online .mau-anzahl { line-height: 1.15; white-space: normal; text-align: center; }
+.sw-online .seats-6 .mau-anzahl { font-size: 0.64rem; }
+
+/* Sieben bis neun am Tisch (seit dem 02.01.2027). Alle sitzen in einer Reihe
+ * hinter der Kante (Plätze `reihe-1` bis `reihe-8`, tisch/index.tsx). Die
+ * Größen für sechs Sitze (`.seats-6`, hier und in kartentisch.css) gelten mit,
+ * hier steht nur, was noch enger wird. Drei Karten hat jeder, die Zahl am
+ * Fächer fällt deshalb weg. */
+.sw-online .sw-viele { --sw-rand: 0.1; }
+.sw-online .sw-viele-7 { --sw-luecken: 5; }
+.sw-online .sw-viele-8 { --sw-luecken: 6; }
+.sw-online .sw-viele-9 { --sw-luecken: 7; }
+.sw-online .kt-at-reihe-1 { --sw-i: 0; }
+.sw-online .kt-at-reihe-2 { --sw-i: 1; }
+.sw-online .kt-at-reihe-3 { --sw-i: 2; }
+.sw-online .kt-at-reihe-4 { --sw-i: 3; }
+.sw-online .kt-at-reihe-5 { --sw-i: 4; }
+.sw-online .kt-at-reihe-6 { --sw-i: 5; }
+.sw-online .kt-at-reihe-7 { --sw-i: 6; }
+.sw-online .kt-at-reihe-8 { --sw-i: 7; }
+.sw-online .sw-viele :is(.kt-figur, .kt-platz) {
+  --x: calc(var(--sw-rand) + (1 - 2 * var(--sw-rand)) * var(--sw-i) / var(--sw-luecken));
+  --tief: 0;
+}
+.sw-online.kt .sw-viele.doko-felt {
+  --kt-fig: clamp(50px, 14cqh, 78px);
+  /* Hochkant: wie weit jedes zweite Schild tiefer hängt. */
+  --sw-tiefer: clamp(2.7rem, calc(100cqh - 11.5rem), 4rem);
+  --sw-schild: calc(var(--kt-fig) * 0.63 + 3.75rem + var(--sw-tiefer));
+  --sw-luft: clamp(0.6rem, calc(100cqh - 15.5rem), 1.9rem);
+}
+.sw-online .sw-viele .kt-platz { --bw: 15px; }
+.sw-online .sw-viele .kt-platz.is-aktiv { z-index: 4; }
+.sw-online .sw-viele .kt-faecher-zahl { display: none; }
+/* Hochkant passen acht Schilder nicht nebeneinander: Jedes zweite hängt eine
+ * Reihe tiefer, eine Linie führt zu seinen Karten. Dazwischen bleibt Platz
+ * für „am Zug“ unter den oberen. */
+@media (orientation: portrait) {
+  .sw-online .sw-viele :is(.kt-at-reihe-2, .kt-at-reihe-4, .kt-at-reihe-6, .kt-at-reihe-8) .kt-schild { margin-top: var(--sw-tiefer); }
+  .sw-online .sw-viele :is(.kt-at-reihe-2, .kt-at-reihe-4, .kt-at-reihe-6, .kt-at-reihe-8) .kt-schild::before {
+    content: '';
+    position: absolute;
+    left: calc(50% - 1px);
+    bottom: calc(100% + 9px);
+    width: 2px;
+    height: calc(var(--sw-tiefer) - 0.2rem);
+    background: rgba(226, 182, 79, 0.55);
+  }
+}
+@media (orientation: landscape) {
+  /* `--sw-bw` ist die Breite der Fächerkarten, wie kartentisch.css sie setzt. */
+  .sw-online.kt .doko-felt {
+    --sw-bw: clamp(24px, 4.2vh, 36px);
+    --sw-schild: calc(var(--kt-fig) * 0.77 + var(--sw-bw) * 1.53 + 2.6rem);
+  }
+  .sw-online .sw-viele { --sw-rand: 0.07; }
+  .sw-online.kt .sw-viele.doko-felt {
+    --kt-fig: clamp(56px, 20cqh, 120px);
+    --kt-w: min(100cqw, max(240cqh, 900px));
+    --sw-schild: calc(var(--kt-fig) * 0.63 + clamp(18px, 4vh, 32px) * 1.53 + 2.6rem);
+    --sw-luft: clamp(0.4rem, calc(100cqh - 12rem), 1.9rem);
+  }
+  .sw-online .sw-viele .kt-platz {
+    --bw: clamp(18px, 4vh, 32px);
+    width: calc(var(--kt-w) * 0.8 / var(--sw-luecken));
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .sw-online.kt .doko-felt { --sw-bw: clamp(18px, 5vh, 30px); }
+  /* Die Fehlerzeile schwebt rechts über den Knöpfen, nicht auf ihnen. */
+  .doko.kt.sw-online > .doko-error--tisch.doko-error--tisch { bottom: calc(14.5dvh * 1.452 + 5rem); }
+}
+/* Querformat am Handy: Mein Schild, meine Karten und die Knöpfe stehen
+ * nebeneinander. Untereinander blieb für den Tisch kein Platz. Das Schild
+ * liegt quer ohnehin frei (kartentisch.css), hier rückt es neben die Hand. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sw-online.doko {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .sw-online > :is(.doko-top, .doko-felt) { grid-column: 1 / -1; }
+  .sw-online > .doko-top { grid-row: 1; }
+  .sw-online > .doko-felt { grid-row: 2; align-self: stretch; }
+  .doko.kt.sw-online > .doko-error--tisch.doko-error--tisch { bottom: calc(17dvh * 1.452 + 1.2rem); }
+  .sw-online > :is(.sw-hand, .mau-leiste) { grid-row: 3; }
+  .sw-online.doko.kt > .doko-me.doko-me {
+    bottom: max(0.8rem, env(safe-area-inset-bottom));
+    max-width: min(19rem, calc(50vw - 25.5dvh - 1.6rem));
+  }
+  .sw-online > .sw-hand { grid-column: 2; grid-template-columns: repeat(3, 17dvh); padding-block: 0.2rem; }
+  .sw-online > .mau-leiste { grid-column: 3; gap: 0.3rem; padding: 0; }
+  .sw-online > .mau-leiste button { flex: 1 1 auto; min-width: min-content; max-width: 8rem; padding-inline: 0.2rem; font-size: 0.85rem; }
+}
+/* Sehr flach, etwa quer im Browser mit Adressleiste: Die Kartenfächer der
+ * anderen fallen weg, drei Karten hat ohnehin jeder. Sonst stünde die Mitte
+ * unter der eigenen Hand. */
+@media (orientation: landscape) and (max-height: 345px) {
+  .sw-online .kt-faecher { display: none; }
+  .sw-online.kt .doko-felt { --kt-fig: clamp(36px, 24cqh, 140px); --sw-schild: calc(var(--kt-fig) * 0.77 + 2.6rem); }
+  .sw-online.kt .sw-viele.doko-felt { --kt-fig: clamp(36px, 20cqh, 120px); --sw-schild: calc(var(--kt-fig) * 0.63 + 2.6rem); }
+}

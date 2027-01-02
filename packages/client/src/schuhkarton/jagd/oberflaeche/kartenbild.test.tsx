@@ -1,7 +1,10 @@
 /** Die Karte gezeichnet: Was man immer darauf sehen soll, darf in keiner Lage fehlen. */
-import { DOMINO, HEIZREGLER, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, imSchrank, KARTONWAENDE, MOEBEL, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { GARAGE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
 import { ROHREBENE, ROHRLOECHER, STOPFEN } from '@brauweg/schuhkarton-kern/jagd/rohre';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { LOECHER, TUNNEL } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +19,7 @@ it.each([
   const s = frischeSicht('mensch');
   stelle(s, ort); kenntAusgaenge(s, 'klappe', 'luke'); werkzeug(s, 'luke');
   for (const gross of [false, true]) {
-    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={gross} />), plan = container.querySelector('[data-tunnel]')!;
+    const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={gross} />), plan = container.querySelector('[data-tunnel]:not([data-tunnel="spinne"])')!;
     // Jeder Gang zweimal: ein dunkler Rand und darauf die Farbe seines Netzes.
     expect(plan.querySelectorAll('path')).toHaveLength(TUNNEL.length * 2);
     expect(plan.querySelectorAll('circle')).toHaveLength(LOECHER.length);
@@ -68,8 +71,15 @@ it('der Wildgarten ist immer darauf, mit Fluss und Damm; wer darin ist, für den
   expect([haus.da, bad.da, garten.da]).toEqual([true, true, true]);
   expect(bad.feld).toEqual(haus.feld);
   expect(garten.feld[2]!).toBeLessThan(haus.feld[2]! * 0.7);
-  // Alle Ausschnitte sind gleich geformt, und jeder zeigt den ganzen Garten.
-  for (const [x, z, b, t] of [haus.feld, garten.feld] as [number, number, number, number][]) { expect(b / t).toBeCloseTo(1.042, 2); expect([x < -15, x + b > 34, z < 47.4, z + t > 86]).toEqual([true, true, true, true]); }
+  // Alle Ausschnitte sind gleich geformt, seit die Garage rechts steht etwas breiter, und jeder zeigt den ganzen Garten.
+  for (const [x, z, b, t] of [haus.feld, garten.feld] as [number, number, number, number][]) { expect(b / t).toBeCloseTo(1.1, 2); expect([x < -15, x + b > 34, z < 47.4, z + t > 86]).toEqual([true, true, true, true]); }
+});
+
+it('kein Raum ist abgeschnitten: Haus, Garage, Bad und Terrarien liegen auf jeder Karte ganz im Bild, mit Platz für Zeichen am Rand', () => {
+  const s = frischeSicht('mensch'), feld = (ort: { x: number; y: number; z: number }, gross: boolean): [number, number, number, number] => { stelle(s, ort); const { container, unmount } = render(<Kartenbild lage={kartenlage(s, 0)!} weg={[]} gross={gross} />), v = container.querySelector('svg')!.getAttribute('viewBox')!.split(' ').map(Number) as [number, number, number, number]; expect(container.querySelectorAll('[data-garage], [data-terrarienraum], [data-bad]')).toHaveLength(3); unmount(); return v; };
+  for (const [x, z, b, t] of [feld({ x: 14, y: 0, z: 17 }, false), feld({ x: 30, y: 0, z: -4 }, false), feld({ x: 14, y: 0, z: 17 }, true)]) {
+    for (const r of [UMRISS, GARAGE, BAD, TERRARIENRAUM]) expect([r.x0 - x, x + b - r.x1, r.z0 - z, z + t - r.z1].every((luft) => luft > 3), JSON.stringify(r)).toBe(true);
+  }
 });
 
 it('der Flitzer steht darauf, solange er dasteht; fährt einer oder hat ihn die Hand, fehlt er', () => {
@@ -93,9 +103,9 @@ describe('wo man sabotieren kann', () => {
     unmount();
     return alle;
   };
-  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; die Dominosteine und die Heizung gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO || nr === HEIZREGLER ? 'bereit' : 'wartet'))); });
+  it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; nur die Dominosteine gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO ? 'bereit' : 'wartet'))); });
   it('leuchtet, wo es jetzt geht, und verschwindet, wo in dieser Runde nichts mehr geht', () => {
-    expect(blitze({ bereit: [false, true, true, false, true, false, false], vorbei: [true, false, false, true, false, true, true] })).toEqual(['bereit', 'bereit', 'bereit']);
+    expect(blitze({ bereit: [false, true, true, false, true, false, false, false], vorbei: [true, false, false, true, false, true, true, true] })).toEqual(['bereit', 'bereit', 'bereit']);
     expect(blitze({ bereit: STREICHE.map(() => false), vorbei: STREICHE.map(() => true) })).toEqual([]);
   });
   it('stört im Garten nicht mehr', () => { expect(blitze(undefined, { x: 30, y: 0, z: -4 })).toEqual([]); });

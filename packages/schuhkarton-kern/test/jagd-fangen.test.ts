@@ -12,7 +12,7 @@ import { zufallAus } from '../src/zufall.js';
 import { STAERKEN, type Staerke } from '../src/jagd/bots/werte.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { mit } from './jagd-bots-hilfe.js';
-import { GEUEBT, IM_KARTON, gemeldet, greife, gruenAb, handUeber, knackSicht, knackeBis, raeumeAus, ruesteAus, rundeMitAlien, taktAb, takte, type Griff } from './jagd-hilfe.js';
+import { GEUEBT, IM_KARTON, gemeldet, greife, gruenAb, handUeber, knackSicht, knackeBis, laufHinein, raeumeAus, ruesteAus, rundeMitAlien, steuereHinein, taktAb, takte, type Griff } from './jagd-hilfe.js';
 
 // ---------------------------------------------------------------- Handgriffe
 // Die Tests stellen die Hand selbst hin und packen nach dem Vertrag von alien-hand.ts zu. Sie steht dabei immer dort, wohin
@@ -111,7 +111,7 @@ function bis(r: Runde, bedingung: () => boolean, hoechstens = 1000): number {
 const VOR_TOR = { x: GRUND.x0 + 0.9, y: 0, z: tormitte(GARTENTORE[0]!).z };
 /** Durch die Klappe in den Garten und durch das Tor; mit dem letzten Takt ist er frei. */
 function fliehe(r: Runde, ...ids: MenschId[]): void {
-  for (const id of ids) { vorKlappe(r, id); assert.ok(tun(r, id)); }
+  for (const id of ids) { vorKlappe(r, id); assert.ok(laufHinein(r, mensch(r, id), KLAPPE.nr)); }
   takte(r, sekunden(HINDURCH));
   for (const id of ids) { assert.ok(imGarten(mensch(r, id))); versetze(mensch(r, id), VOR_TOR); laufe(r, id, -1); }
   bis(r, () => ids.every((id) => mensch(r, id).ort === 'frei'), 5);
@@ -440,7 +440,7 @@ nachVertrag('ein Faustschlag auf den, der schon daliegt, hilft ihm nicht auf', (
 });
 
 test('die Computergegner drücken so gut, wie sie spielen: keiner liegt die volle Zeit, und nur die starken sind fast so schnell, wie es geht', () => {
-  const lag = (staerke: Staerke): number[] => Array.from({ length: 12 }, (_, i) => {
+  const lag = (staerke: Staerke): number[] => Array.from({ length: 18 }, (_, i) => {
     const r = mit(new Runde({ startwert: 100 + i, sitze: [{ rolle: 'alien', name: 'A', bot: false }, { rolle: 'mensch', name: 'M', bot: true }] }), 'mittel', staerke);
     while (r.welt.alien.pflicht) r.schritt();
     raeumeAus(r);
@@ -666,11 +666,11 @@ beide('Verlängerung: Der erste Fang ist der letzte, so viele Leben er auch noch
 beide('Zeit um: Wer schon im Ausgang steckt oder im Garten ist, hat noch einen Augenblick bis zum Tor, wer davor steht, nicht', () => {
   for (const [wo, rennt, sieger] of [['im Ausgang', true, 'menschen'], ['im Garten', true, 'menschen'], ['im Garten', false, 'alien'], ['davor', true, 'alien']] as const) {
     const r = runde(1), f = mensch(r, 0);
-    takte(r, GANZ * TAKT - 2 - r.welt.takt);
+    takte(r, GANZ * TAKT - 6 - r.welt.takt);
     vorKlappe(r, 0);
     if (wo === 'im Garten') versetze(f, { ...VOR_TOR, x: VOR_TOR.x + 4 });
-    if (wo === 'im Ausgang') tun(r, 0);
-    takte(r, 2);
+    if (wo === 'im Ausgang') assert.ok(laufHinein(r, f, KLAPPE.nr));
+    takte(r, GANZ * TAKT - r.welt.takt);
     assert.deepEqual([r.vorbei, r.welt.uhr.rest], [wo === 'davor', 0]);
     if (wo === 'im Ausgang') { takte(r, sekunden(HINDURCH)); versetze(f, VOR_TOR); }
     if (rennt) laufe(r, 0, -1);
@@ -727,11 +727,11 @@ nachVertrag('niemand hängt je ohne Ausweg fest: 18 wilde Runden, jede Figur, je
         if (f.ort !== 'haus') continue;
         const p = zufall(), los = !imKarton(f) && f.zustand !== 'zappelt' && !f.gang, ausweg = [...KARTONWEGE, STARTLOCH, LEITER].find((d) => w.durchgaenge[d.nr]!.zustand !== 'zu')!;
         if (f.knack && f.tutAn && p < 0.3) { const zug = knackzug(haende[f.id]!, knackSicht(f)!, w.zeit, GEUEBT, zufall); if (zug) r.handeln(f.sitz, { art: 'knack', nr: f.knack.nr + 1, zug }); }
-        else if (p < 0.1 && imKarton(f) && !f.gang && f.zustand !== 'knackt') { versetze(f, ausweg.a); laufe(r, f.id, 0); tun(r, f.id); }
+        else if (p < 0.1 && imKarton(f) && !f.gang && f.zustand !== 'knackt') { versetze(f, ausweg.a); laufe(r, f.id, 0); if (!steuereHinein(r, f, ausweg.nr)) tun(r, f.id); }
         else if (p < 0.02) tun(r, f.id);
         else if (p < 0.05) zappeln(r, f.id);
         else if (p < 0.06) r.handeln(f.sitz, { art: 'laufen', x: zufall() * 2 - 1, z: zufall() * 2 - 1, springen: zufall() < 0.5 });
-        else if (p < 0.0608 && los) { const d = DURCHGAENGE[Math.floor(zufall() * KARTONWEGE[0]!.nr)]!; if (w.durchgaenge[d.nr]!.zustand !== 'offen' && nr % 2) continue; versetze(f, d.a); laufe(r, f.id, 0); tun(r, f.id); }
+        else if (p < 0.0608 && los) { const d = DURCHGAENGE[Math.floor(zufall() * KARTONWEGE[0]!.nr)]!; if (w.durchgaenge[d.nr]!.zustand !== 'offen' && nr % 2) continue; versetze(f, d.a); laufe(r, f.id, 0); if (w.durchgaenge[d.nr]!.zustand !== 'offen' || !steuereHinein(r, f, d.nr)) tun(r, f.id); }
         else if (p < 0.2 && los && imGarten(f)) { versetze(f, VOR_TOR); laufe(r, f.id, -1); }
         else if (p < 0.064 && los) { versetze(f, ausweg.b); laufe(r, f.id, 0); tun(r, f.id); }
       }
@@ -775,7 +775,7 @@ beide('über die Leiter ist kein schneller Ausbruch: Die Auszeichnung gibt es nu
   const r = runde(2), f = mensch(r, 0 as MenschId);
   handNach(r, 60, 40);
   versetze(f, LEITER.a);
-  assert.ok(tun(r, 0 as MenschId));
+  assert.ok(laufHinein(r, f, LEITER.nr));
   takte(r, sekunden(gangDauer(LEITER)) + 1);
   assert.ok(!imKarton(f) && f.gang === null);
   abpfeifen(r);
@@ -806,7 +806,7 @@ beide('Auszeichnungen erst am Ende, je Person höchstens eine, alle verschieden'
 beide('knappste Flucht, bestes Versteck und längste Zeit ungefangen', () => {
   const r = runde(1);
   vorKlappe(r, 0);
-  tun(r, 0);
+  assert.ok(laufHinein(r, mensch(r, 0), KLAPPE.nr));
   handNach(r, KLAPPE.a.x + 1, KLAPPE.a.z);
   takte(r, sekunden(HINDURCH));
   versetze(mensch(r, 0), VOR_TOR);

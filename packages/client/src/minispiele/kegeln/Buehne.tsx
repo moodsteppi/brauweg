@@ -33,6 +33,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BAHN_LAENGE, DT, KEGEL, KUGEL_R, startwerte, type WurfEingabe } from '@brauweg/game-kegeln/bahn';
 import { BILD_LAENGE, physikLaden, Wurf } from '@brauweg/game-kegeln/physik';
 import { ABRAEUMEN, ANLAUF, ansage, BILD_DAUER, buehnenZeit, phaseZu, physikZeit, STAUNEN, zwischenbild, type Phase, type Zeitplan } from './abspiel';
+import { VORSPUL_TEMPO } from './aufholen';
 import { baueHalle, baueKegel, BAHN_ABSTAND, KEHRER_Z, kugelNetz, kugelTextur, laden, schattenScheibe, schattenTextur } from './szene';
 import { useZeitgeber } from '../../zeitgeber';
 import { atmosphaere, fanfare, klack, publikum, quietsch, rollen, tonAus } from './ton';
@@ -60,7 +61,7 @@ export interface BuehneProps {
   ansicht?: 'handy' | 'fernseher';
   /** Zeilen auf der Anzeigetafel über dem Anlauf. */
   tafel?: { titel: string; zeilen: string[] };
-  /** Schneller abspielen (Tippen zum Vorspulen). */
+  /** Schneller abspielen (Tippen zum Vorspulen, Aufholen am Online-Tisch). */
   eilig?: boolean;
   onWurfEnde: (id: number, gefallen: number) => void;
   onAnsage?: (a: Ansage) => void;
@@ -262,7 +263,7 @@ function Szene(p: BuehneProps): React.JSX.Element {
   useFrame((state, delta) => {
     if (!welt) return;
     const pr = props.current;
-    const dt = Math.min(delta, 0.1) * (pr.eilig ? 2.6 : 1);
+    const dt = Math.min(delta, 0.1) * (pr.eilig ? VORSPUL_TEMPO : 1);
     uhr.current += dt;
     const t = uhr.current;
     const { kegel, kegelSchatten, kugel, kugelSchatten, halle } = welt;

@@ -19,12 +19,17 @@ import { blaeser, blech, glas, kalimba, klack, kruemel, plumps, ruckeln, schlaeg
 import { BILDKLAENGE, BILDNAMEN } from './bildklaenge';
 import { BADKLAENGE, BADNAMEN } from './badklaenge';
 import { FILMKLAENGE, FILMNAMEN } from './filmklaenge';
+import { FILTERKLAENGE, FILTERNAMEN } from './filterklaenge';
 import { FLIEGERKLAENGE, FLIEGERNAMEN } from './fliegerklaenge';
 import { GARTENKLAENGE, GARTENNAMEN } from './gartenklaenge';
 import { KRACHKLAENGE, KRACHNAMEN } from './krachklaenge';
 import { KREATURKLAENGE, KREATURNAMEN } from './kreaturklaenge';
+import { NETZKLAENGE, NETZNAMEN } from './netzklaenge';
+import { WASSERKLAENGE, WASSERNAMEN } from './wasserklaenge';
+import { WURMKLAENGE, WURMNAMEN } from './wurmklaenge';
 import { SCHRITTE, SCHRITTNAMEN } from './schritte';
 import { WILDKLAENGE, WILDNAMEN } from './wildklaenge';
+import { WURMLOCHKLAENGE, WURMLOCHNAMEN } from './wurmlochklaenge';
 
 export const KLANGNAMEN = [
   'dielen', 'klappe', 'gitter', 'broeckeln', 'seil', 'rohr_rutscht', 'rolle_rutscht', 'pappe_schlupf',
@@ -38,10 +43,10 @@ export const KLANGNAMEN = [
   'sprung', 'landung', 'versteck_laub', 'versteck_papier', 'versteck_pappe', 'versteck_stoff', 'versteck_tasse', 'versteck_moebel', 'bekleckst', 'ausbruch', 'entkommen', 'endspurt', 'verlaengerung',
   'sieg_mensch', 'niederlage_mensch', 'sieg_alien', 'niederlage_alien', 'unentschieden',
   'panne_kessel', 'panne_fliege', 'panne_suppe', 'panne_kabel', 'panne_socken',
-  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
+  'panne_rohr', 'panne_teller', 'panne_katze', 'panne_muell', 'panne_buecher', 'panne_lampe', 'panne_schalter', 'panne_fernseher', 'panne_motor', 'panne_wanne', 'panne_heizung', 'panne_planet', 'kessel_pfeift', 'fernseher_laeuft', 'motor_laeuft', 'dach_faehrt', 'behoben', 'flitzer_faehrt',
   'alien_geht', 'alien_kommt', 'alien_da', 'alien_schritt', 'alien_geist', 'alien_schritt_selbst',
   'spiel_gut', 'spiel_fehler', 'spiel_geschafft',
-  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN, ...GARTENNAMEN, ...WILDNAMEN,
+  ...SCHRITTNAMEN, ...BILDNAMEN, ...KRACHNAMEN, ...KREATURNAMEN, ...FILMNAMEN, ...BADNAMEN, ...FLIEGERNAMEN, ...GARTENNAMEN, ...WILDNAMEN, ...NETZNAMEN, ...WASSERNAMEN, ...FILTERNAMEN, ...WURMLOCHNAMEN, ...WURMNAMEN,
 ] as const;
 export type Klangname = (typeof KLANGNAMEN)[number];
 
@@ -71,6 +76,8 @@ export interface Klang {
    * Grenze klickte das Schloss am anderen Ende so laut wie das eigene, und man hielte dessen Fehler für seinen.
    */
   reicht?: number;
+  /** Klingt auch für den, der unter Wasser ist, ungedämpft: weil es dort geschieht. */
+  klar?: true;
   /** Höhe über dem Ohr (m), falls der Ort keine nennt: Was von oben kommt, soll auch so klingen. */
   hoehe?: number;
   /** `dauer` liest nur der Anlauf. */
@@ -79,6 +86,8 @@ export interface Klang {
 
 /** So lange (s) wartet der Schlüsselbund auf das Schloss davor. */
 const HOLT = 0.45;
+/** So lange läuft eine Waffe warm (s). */
+const SUMMT = 2.3;
 
 /** So hoch pfeift der Kessel (Hz), beim ersten Mal und danach gleich, sonst klänge es nach zweien. */
 const PFIFF = 2050;
@@ -90,7 +99,7 @@ const FAELLT_ZU = 0.26;
 // ---------------------------------------------------------------- Klänge
 
 export const KLAENGE: Record<Klangname, Klang> = {
-  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...KREATURKLAENGE, ...FILMKLAENGE, ...BADKLAENGE, ...FLIEGERKLAENGE, ...GARTENKLAENGE, ...WILDKLAENGE,
+  ...SCHRITTE, ...BILDKLAENGE, ...KRACHKLAENGE, ...KREATURKLAENGE, ...FILMKLAENGE, ...BADKLAENGE, ...FLIEGERKLAENGE, ...GARTENKLAENGE, ...WILDKLAENGE, ...NETZKLAENGE, ...WASSERKLAENGE, ...FILTERKLAENGE, ...WURMLOCHKLAENGE, ...WURMKLAENGE,
   // ------------------------------------------------------------ Durch das Haus
   dielen: {
     stufe: 'mittel', wichtig: 2, pause: 0.6,
@@ -253,11 +262,11 @@ export const KLAENGE: Record<Klangname, Klang> = {
     // Sie läuft warm: ein Brummen mit Schwebung, in dem es immer schneller tickt. Es steigt kaum, denn ansteigen darf nur die Hand.
     baue: (r) => {
       const h = streue(r, 165, 0.03), ticks: [number, number][] = [];
-      for (let t = 0.1, je = 0.17; t < 1.05; t += je, je = Math.max(0.045, je * 0.86)) ticks.push([t, 0.7 + 0.3 * r()]);
+      for (let t = 0.1, je = 0.2; t < SUMMT - 0.06; t += je, je = Math.max(0.045, je * 0.925)) ticks.push([t, 0.7 + 0.3 * r()]);
       return [
         klack(520, 0, 0.7, 0.08),
-        { quelle: 'sawtooth', ab: 0.04, dauer: 1.1, laut: 0.8, hoehe: beben([[0, h], [1.1, h * 1.25]], 17, 0.025), huelle: [[0, 0], [0.1, 0.7], [0.95, 1], [1.1, 0]], filter: { art: 'bandpass', q: 0.9, bahn: [[0, 650], [1.1, 1500]] } },
-        { quelle: 'triangle', ab: 0, dauer: 1.1, laut: 0.8, hoehe: [[0, 1240], [1.1, 1500]], huelle: schlaege(ticks, 0.03, 1.1) },
+        { quelle: 'sawtooth', ab: 0.04, dauer: SUMMT, laut: 0.8, hoehe: beben([[0, h], [SUMMT, h * 1.25]], 17, 0.025), huelle: [[0, 0], [0.1, 0.7], [SUMMT - 0.25, 1], [SUMMT, 0]], filter: { art: 'bandpass', q: 0.9, bahn: [[0, 650], [SUMMT, 1500]] } },
+        { quelle: 'triangle', ab: 0, dauer: SUMMT, laut: 0.8, hoehe: [[0, 1240], [SUMMT, 1500]], huelle: schlaege(ticks, 0.03, SUMMT) },
       ];
     },
   },
@@ -512,7 +521,8 @@ export const KLAENGE: Record<Klangname, Klang> = {
     ],
   },
   zappeln: {
-    stufe: 'leise', wichtig: 2, pause: 0.12,
+    // Lang genug, dass eine Stimme ausreden kann.
+    stufe: 'leise', wichtig: 2, pause: 0.3,
     baue: (r) => [0, 0.08, 0.15].map((ab) => { const h = streue(r, 680, 0.2); return perk('triangle', h, h * (r() < 0.5 ? 1.4 : 0.7), 0.07, 1, ab); }),
   },
 
@@ -911,6 +921,21 @@ export const KLAENGE: Record<Klangname, Klang> = {
       ...[0.45, 1.05].flatMap((ab, i) => [...plumps(streue(r, 105 - i * 12, 0.05), 0.24, 1, ab), zisch('bandpass', 2300, 700, 0.6, 0.36, 0.9, ab)]),
       ...[0.7, 0.86, 1.32, 1.45, 1.6].map((ab) => perk('sine', streue(r, 480, 0.3), 980, 0.06, 0.5, ab)),
     ],
+  },
+  panne_heizung: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Der Dampf schießt heraus, und dann schlägt es dreimal ins Rohr, jedes Mal ein anderes.
+    baue: (r) => [
+      { quelle: 'rauschen', ab: 0, dauer: 1.7, laut: 0.8, huelle: [[0, 0], [0.03, 1], [0.5, 0.6], [1.7, 0]], filter: { art: 'bandpass', q: 0.7, bahn: [[0, 2600], [0.4, 3400], [1.7, 1900]] } },
+      ...([[0.5, 190, 1], [0.95, 246, 0.8], [1.5, 168, 0.9]] as const).flatMap(([ab, hz, laut]) => { const h = streue(r, hz, 0.03); return [...plumps(h * 0.6, 0.18, laut, ab), { ...perk('sine', h * 2.72, h * 2.7, 0.4, laut * 0.6, ab) }]; }),
+    ],
+  },
+  panne_planet: {
+    stufe: 'laut', wichtig: 5, pause: 2, mitte: true, imHaus: true,
+    // Der Alarm zur Inkursion: zweimal reißt es, und darunter fällt ein Ton ins Tiefe. Die Inkursion selbst klingt aus inkursionsklang.ts.
+    baue: (r) => ([[0.08, 620, 1], [0.88, 470, 0.9]] as const).flatMap(([ab, hz, laut]) => { const h = streue(r, hz, 0.03); return [
+      zisch('bandpass', 3200, 700, 0.6, 0.5, laut * 0.7, ab), perk('triangle', h, h * 0.4, 0.6, laut, ab), perk('sine', h * 0.5, h * 0.2, 0.7, laut * 0.8, ab),
+    ]; }),
   },
   behoben: {
     stufe: 'mittel', wichtig: 4, pause: 0.5, mitte: true, imHaus: true,

@@ -1,4 +1,4 @@
-/** Was nur das Titelbild braucht: die Landschaft ums Haus, das aufgedeckte Haus mit seinen vier Zimmern, die Garage mit dem Raumschiff, der lange Arm. Farben stehen in den Teilen, nicht im CSS. */
+/** Was nur das Titelbild braucht: die Landschaft ums Haus, das aufgedeckte Haus mit seinen vier Zimmern, die Garage mit dem Raumschiff, der lange Arm. Bad und Terrarien haben eigene Dateien. Farben stehen in den Teilen, nicht im CSS. */
 import type { ReactNode } from 'react';
 
 import { FARBE } from '../../farben';
@@ -18,7 +18,7 @@ const ZIMMER = {
   blau: '#6fa3b6', blau2: '#5d90a4', rosa: '#dfaa98', rosa2: '#cd9584', gruen: '#c0d6a0', gruen2: '#a6c386', gelb: '#f3dc9a', gelb2: '#e8bf5e', flausch: '#b3a0c4', dielen: '#d3a273', dielen2: '#b98454', hell: '#e6dfce', kachel: '#f1f3e8', kachel2: '#a5c7c1',
   grau: '#9d96ad', grau2: '#89829b', beton: '#b5b0be', beton2: '#8f889c',
 } as const;
-/** So weit nach vorn reichen Bad und Garage; hier steht ihre vordere Mauer. */
+/** So weit nach vorn reichen Bad und Terrarien; hier steht ihre vordere Mauer. */
 export const VORN = 590;
 const LAMPEN = ['#7df0d2', FARBE.senf, '#ff9ed2'] as const;
 
@@ -81,7 +81,7 @@ export const Landschaft = ({ insel }: { insel?: boolean }): ReactNode => (
       ? <Strasse oben="M36 312C76 272 134 250 210 246H560C640 246 712 256 762 284" unten="M772 318C712 286 640 274 560 274H210C140 278 84 298 32 350" mitte="M44 330C90 286 140 264 210 260M560 260C640 260 706 270 760 298" />
       : <Strasse oben="M-10 312C50 266 130 250 210 246H560C640 246 730 254 810 284" unten="M810 320C730 284 640 274 560 274H210C140 278 60 300 -10 352" mitte="M-10 332C54 284 138 264 210 260M560 260C640 260 730 270 810 302" />}
     <Laterne x={608} y={312} s={0.84} />
-    <Bach ende={insel ? [588, 572] : [620, 620]} /><Laubbaum x={676} y={402} s={0.8} />
+    <Bach ende={insel ? [588, 572] : [620, 620]} /><Laubbaum x={726} y={386} s={0.8} />
     <path d="M150 330l8 -15m-1 21l15 -13M644 462l8 -14m-1 20l14 -12M678 530l8 -14m-1 20l14 -12M124 486l8 -14m0 20l14 -12" fill="none" stroke={WELT.halm} strokeWidth="5" strokeLinecap="round" />
     <Vogel x={690} y={76} s={0.9} /><Vogel x={736} y={104} s={0.55} />
   </>
@@ -93,13 +93,13 @@ const Strasse = ({ oben, unten, mitte }: { oben: string; unten: string; mitte: s
     <path d={mitte} fill="none" stroke={FARBE.creme} strokeWidth="4" strokeDasharray="18 13" />
   </>
 );
-/** Der Bach rechts im Garten, mit zwei Trittsteinen. `ende`: So weit reichen linkes und rechtes Ufer nach unten. */
+/** Der Bach rechts im Garten: Er kommt neben der Garage hervor wie im Spiel, mit einem Trittstein. `ende`: So weit reichen linkes und rechtes Ufer nach unten. */
 const Bach = ({ ende: [links, rechts] }: { ende: readonly [number, number] }): ReactNode => (
   <>
-    <path d={`M716 294C712 330 740 350 734 384C728 420 706 446 712 484C716 520 738 540 718 ${links}L758 ${rechts}C776 536 752 510 752 480C752 446 768 424 766 384C764 346 734 330 738 300Z`} fill={WELT.wasser} />
-    <path d={`M716 294C712 330 740 350 734 384C728 420 706 446 712 484C716 520 738 540 718 ${links}M758 ${rechts}C776 536 752 510 752 480C752 446 768 424 766 384C764 346 734 330 738 300`} fill="none" {...FEIN} strokeLinecap="butt" />
-    <path d="M748 366Q752 380 748 394M728 466Q726 480 730 494" fill="none" stroke={FARBE.creme} strokeWidth="4" strokeLinecap="round" />
-    <ellipse cx="740" cy="430" rx="13" ry="7" fill={WELT.fels} {...FEIN} /><ellipse cx="740" cy="526" rx="13" ry="7" fill={WELT.fels} {...FEIN} />
+    <path d={`M636 428C676 438 712 458 712 490C714 520 738 540 718 ${links}L758 ${rechts}C776 536 752 510 752 480C750 436 704 414 636 404Z`} fill={WELT.wasser} />
+    <path d={`M636 428C676 438 712 458 712 490C714 520 738 540 718 ${links}M758 ${rechts}C776 536 752 510 752 480C750 436 704 414 636 404`} fill="none" {...FEIN} strokeLinecap="butt" />
+    <path d="M728 470Q726 484 730 498" fill="none" stroke={FARBE.creme} strokeWidth="4" strokeLinecap="round" />
+    <ellipse cx="740" cy="530" rx="13" ry="7" fill={WELT.fels} {...FEIN} />
   </>
 );
 
@@ -167,17 +167,17 @@ const Tisch = ({ x, y }: { x: number; y: number }): ReactNode => (
   </g>
 );
 
-/** Die Garage, vorn rechts angebaut: grauer Beton, Leuchtplanet an der Wand, mittendrin das runde Raumschiff. */
+/** Die Garage, rechts an die Küche angebaut wie im Spiel: grauer Beton, Leuchtplanet an der Wand, mittendrin das runde Raumschiff. */
 export const Garage = (): ReactNode => (
   <>
-    <path d={`M371 432H612L675 ${VORN}V${VORN + 36}H371Z`} fill={WELT.bretter} {...STRICH} />
-    <path d={`M371 432H612L675 ${VORN}H371Z`} fill={ZIMMER.grau} /><path d={`M675 ${VORN}L612 432L602 498L640 ${VORN}Z`} fill={ZIMMER.grau2} />
-    <path d="M456 450h22m62 0h22M548 468h22M436 486h22m110 0h22" stroke={ZIMMER.grau2} strokeWidth="7" />
-    <g fill="none" strokeLinecap="round"><circle cx="410" cy="464" r="11" stroke={LAMPEN[2]} strokeWidth="6" /><path d="M389 472Q412 472 431 456" stroke={LAMPEN[0]} strokeWidth="6" /></g>
-    <path d={`M371 498H602L640 ${VORN}H371Z`} fill={ZIMMER.beton} {...FEIN} /><path d={`M371 530H615M420 498L414 ${VORN}M560 498L582 ${VORN}`} stroke={ZIMMER.beton2} strokeWidth="3" />
-    <Untertasse x={497} y={528} s={1.08} />
-    <Mauerkrone d={`M371 432H612L675 ${VORN}H371Z`} farbe="#cfc8d8" />
-    <path d={`M371 ${VORN + 18}H675`} stroke={WELT.fuge} strokeWidth="3" /><path d={`M371 ${VORN + 10}V${VORN + 36}H675V${VORN + 10}`} fill="none" {...STRICH} />
+    <path d="M562 292H644L729 438V488H622Z" fill={WELT.bretter} {...STRICH} />
+    <path d="M562 292H644L729 438H622Z" fill={ZIMMER.grau} /><path d="M729 438L644 292L639 340L715 438Z" fill={ZIMMER.grau2} />
+    <path d="M574 306h14m40 0h12M582 328h12" stroke={ZIMMER.grau2} strokeWidth="6" />
+    <g fill="none" strokeLinecap="round"><circle cx="611" cy="317" r="7" stroke={LAMPEN[2]} strokeWidth="4.5" /><path d="M597 323Q612 323 625 311" stroke={LAMPEN[0]} strokeWidth="4.5" /></g>
+    <path d="M582 340H639L715 438H622Z" fill={ZIMMER.beton} {...FEIN} /><path d="M593 364H657M607 404H689" stroke={ZIMMER.beton2} strokeWidth="3" />
+    <Untertasse x={645} y={390} s={0.46} />
+    <Mauerkrone d="M562 292H644L729 438H622Z" farbe="#cfc8d8" />
+    <path d="M622 463H729" stroke={WELT.fuge} strokeWidth="3" /><path d="M622 448V488H729V448" fill="none" {...STRICH} />
   </>
 );
 const Untertasse = ({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNode => (
@@ -235,7 +235,7 @@ export const Gartentor = ({ x, y, s = 1 }: { x: number; y: number; s?: number })
 );
 /** Der Weg vorn am Haus entlang, durchs Tor und links hinauf zur Straße. */
 export const Weg = (): ReactNode => (
-  <path d="M694 570L654 561V540H170C130 540 112 520 112 488C112 452 118 420 106 388C94 354 92 330 106 294L76 312C60 340 50 370 46 400C42 440 30 470 36 500C44 546 96 574 170 580C340 588 560 586 694 582Z" fill={WELT.weg} {...FEIN} />
+  <path d="M694 570L612 556V540H170C130 540 112 520 112 488C112 452 118 420 106 388C94 354 92 330 106 294L76 312C60 340 50 370 46 400C42 440 30 470 36 500C44 546 96 574 170 580C340 588 560 586 694 582Z" fill={WELT.weg} {...FEIN} />
 );
 
 /** Der Rumpf hört am Saum auf, darunter kommen eigene Beine. */

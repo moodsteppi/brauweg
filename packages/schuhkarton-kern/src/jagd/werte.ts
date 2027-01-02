@@ -164,7 +164,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3, filter: 2.6, wurmloch: 1.6,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
     flieger: 0, steigrohr: 4.6,
     // Vom Rohr in der Wand auf das Brett mit dem Farbeimer (eimerplatz.ts); hinunter rutscht man auch hier (`rutscht` in FARBEIMER).
@@ -200,6 +200,8 @@ export const ERKUNDEN = {
   werkzeug: 14,
   /** So nah geht man daran vorbei und hat es. */
   greifen: 1.1,
+  /** Mindestens so weit vom Wurmloch liegt der Sternring. */
+  ringWeit: 42,
 } as const;
 
 // ---------------------------------------------------------------- Der Weg durch die Luft (flieger.ts, luftweg.ts)
@@ -214,6 +216,8 @@ export const FLIEGER = {
   neues: 40,
   /** So nah muss man an Seil und Flugzeug sein. */
   reichweite: 1.1,
+  /** Und so nah, damit er beim Hinlaufen von selbst zugreift (greiftZu in fliegerlage.ts). */
+  greift: 0.9,
   /** Höher als das greift und schlägt keine Hand mehr hin. */
   hoch: 8,
 } as const;
@@ -297,6 +301,20 @@ export const TUNNELWERTE = {
 } as const;
 
 /** In den Wänden (rohre.ts). */
+/** Offene Durchgänge, in die man einfach hineinläuft (einstieg.ts). Wie fest und wie gerade man dafür laufen muss, steht bei den Rohren (ROHRWERTE). Strecken in Metern, Zeiten in Sekunden. */
+export const EINSTIEG = {
+  /** So weit neben der Mitte einer Öffnung in der Wand kommt man noch hinein, so weit davor beginnt sie, und weiter als `weit` ist niemand mehr davor. */
+  breit: 0.75, davor: 0.3, weit: 1,
+  /** So weit darf man an der Mitte eines Lochs vorbeizielen. Wer weiter daneben läuft, kommt am Rand vorbei. */
+  loch: 0.45,
+  /** So lange läuft man gegen eine Öffnung, ehe es losgeht: Wer an der Wand entlang flieht und nur kurz aneckt, rennt weiter. Die Leiter hält einen lange fest, sie wartet etwas länger. */
+  drang: 0.1, leiter: 0.25,
+  /**
+   * Unter einem Loch: So nah muss es sein. Gegen die Erde läuft, wer auf `probe` Meter weniger als den Anteil `rest` vorankommt. `ende`: am Ende eines Gangs, `sonst`: wo der Gang
+   * unter dem Loch weiterführt, oft um eine Ecke.
+   */
+  unten: { nah: 1.2, probe: 0.3, rest: 0.25, ende: 0.15, sonst: 0.25 },
+} as const;
 export const ROHRWERTE = {
   /** So weit kommt man von der Mitte zur Seite: Enger als ein Tunnel, denn das Rohr muss in die Mauer passen. */
   halb: 0.35,
@@ -382,8 +400,18 @@ export const KNACK = {
   /** `genau`: So viel darf fehlen, dann liegt sie in der Rille. `weg`: So viel fehlt am Anfang, in beidem. */
   welle: { wellen: { von: 1.5, bis: 4, genau: 0.13, weg: { von: 0.7, bis: 1.2 } }, hoehe: { von: 14, bis: 52, genau: 5, weg: { von: 12, bis: 19 } }, halten: 0.35 },
   ...KNACKZAHLEN,
-  /** Am Damm. Der Druck schwingt zwischen 0 und 1, jede Welle ist `welle` Sekunden lang, und bis `leicht` lässt sich drehen: gut ein Drittel davon. Geübt dauert es rund fünf Sekunden. */
-  kurbeln: { zaehne: 4, welle: { von: 0.95, bis: 1.6 }, wellen: 9, leicht: 0.3 },
+  /**
+   * Am Damm, in Umdrehungen und Umdrehungen je Sekunde. Ein Druck auf den Knopf dreht um `tipp`; fünf bis sechs in der Sekunde oder ein flott kreisender Finger brauchen sechs bis
+   * acht Sekunden. Mehr als `hoechstens` zählt nicht, `vorrat` davon darf auf einmal kommen: So viel bringt ein Zug mit, der unterwegs warten musste.
+   * Unter `langsam` quietscht es, frühestens `anlauf` Sekunden nach der ersten Drehung und höchstens alle `pause`; unter `warnt` zittert die Anzeige schon. `glatt`: So schnell (je
+   * Sekunde) vergisst das Tempo, was war.
+   */
+  kurbeln: { umdrehungen: 12, tipp: 0.34, hoechstens: 2.6, vorrat: 0.6, langsam: 0.85, warnt: 1.3, anlauf: 1.2, pause: 2.5, glatt: 1.6 },
+  /**
+   * Am Wurmloch, im Bogenmaß. `bild`: So weit liegen die drei Sterne auseinander, ungleich, damit es nur eine Stellung gibt. `tempo`: So schnell kreisen sie vor jedem Treffer. Liegt der Ring höchstens
+   * `genau` daneben, sitzt er. `pause`: So lange danach zählt noch nichts, damit ein zitternder Finger nicht zweimal loslässt.
+   */
+  marken: { bild: [0, 1.85, 3.9], tempo: [0.7, 0.95, 1.25], genau: 0.2, pause: 0.45 },
   /**
    * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler vier bis sieben Sekunden und verzeiht viel: Die Kreatur zu befreien soll ein Spaß sein und keine Prüfung. Ein Fehler macht Lärm,
    * kostet aber nur ein Stück: Der Schnitt bleibt stehen, der Haken geht an die letzte Ecke zurück, und vom Halten bleibt ein Teil (`bleibt`).
@@ -423,6 +451,8 @@ export const TERRARIUMWERTE = {
 export const KREATUR = {
   /** Vom offenen Deckel über den Felsen bis vor die große Klappe. So lange hört sie niemand. */
   raus: 4.8,
+  /** Dann sitzt sie so lange davor auf dem Tisch. Das reicht, um aus der Höhle zu ihr zu laufen und aufzusteigen. */
+  wartet: 8,
   /** Schneller als ein Mensch, langsamer als die Hand. Kommt die ihr so nah (`erschrickt`), rennt sie `sprintet` lang; danach ist sie so lange außer Atem (`schnauft`). */
   trippelt: 5.2, rennt: 8.8, keucht: 3.6,
   erschrickt: 4.6, sprintet: 1.1, schnauft: 1.5,
@@ -817,10 +847,11 @@ export const STREICH = {
   /** So oft gehen der Fernseher und der Motor je Runde an. Auto und Laser gehen nur einmal; dazwischen liegt jedes Mal PANNE.ruhe. */
   fernseher: 3,
   motor: 2,
-  /** So oft lässt sich der Hahn der Badewanne aufdrehen. */
+  /** So oft lässt sich der Hahn der Badewanne aufdrehen, und so oft das Ventil am Kessel. */
   wanne: 2,
-  /** Der Regler der Heizung geht, sooft sie wieder still ist: So lange nach dem ersten Klopfen klopft sie noch zweimal, und so lange hat sie dann genug. */
-  heizung: { klopft: [1.1, 2.3], ruht: 26 },
+  heizung: 2,
+  /** Und so oft eine Inkursion über dem kleinen Planeten. */
+  planet: 2,
   /** Die Dominosteine gehen, sooft sie stehen: So lange liegen sie nach dem Krach, und so lange brauchen sie, bis alle wieder aufrecht sind. */
   domino: { liegt: 22, stehtAuf: 2.2 },
   /**
@@ -844,9 +875,34 @@ export const STREICH = {
     { los: 1.5, trifft: 1.9, ende: 4.4 },
     // Zweimal herumgedreht, dann schießt das Wasser heraus.
     { los: 1.2, trifft: 1.6, ende: 4.2 },
-    // Am Regler der Heizung: Erst gluckert es, dann klopft es im Rohr. Das Bild gehört ihm gleich wieder.
-    { los: 0.8, trifft: 3.4, ende: 1.4 },
+    // Am Ventil vom Kessel: Der Zeiger wandert ins Rote, es gluckert, dann fliegt das Überdruckventil auf, und es klopft in jedem Rohr.
+    { los: 1.2, trifft: 2.6, ende: 4.4 },
+    // Der Hebel am Planetentisch: Der Riss geht auf, Raketen fliegen hin und her, bei `trifft` stoßen die beiden zusammen.
+    { los: 1.4, trifft: 9.2, ende: 14.8 },
   ] as readonly { los: number; trifft: number; ende: number }[],
+} as const;
+/** Schwimmen im großen Aquarium (tauchen.ts) und was darin lebt (beckenleben.ts). Alle Tempi in m/s. */
+export const TAUCHEN = {
+  /** Mitte der Figur über ihren Füßen: Von hier misst, was sie greift und was sie berührt. */
+  mitte: 0.55,
+  /** Waagerecht, hinauf mit gehaltenem Knopf, von selbst hinab, und zu Fuß auf Kies, Sims und Höhlenboden. */
+  tempo: 3, steigt: 2.7, sinkt: 0.8, geht: 2,
+  /** So träge ist das Wasser: So viel vom Unterschied zum gewollten Tempo bleibt nach einer Sekunde. */
+  traege: 0.02,
+  /** So lange (s) bildet sich die Luftblase um den Kopf. */
+  blase: 0.35,
+  /** Wer den Knopf kürzer als so lange (s) drückt, hat getippt: Am Fisch lässt er los. */
+  tippt: 0.22,
+  /** `reichweite`: von Mitte zu Mitte. `gleitet`: dieser Teil vom Tempo ohne Stick. `zurueck`: so schnell schwimmt er danach zu seiner Runde, in den Grenzen von `dauer`. */
+  fisch: { reichweite: 1.7, tempo: 6.6, steigt: 4.2, sinkt: 1.6, gleitet: 0.35, traege: 0.05, zurueck: 2.6, dauer: { von: 1.2, bis: 6 } },
+  /** Berührt, wer mit der Mitte näher ist. Danach zuckt er `zuckt` Sekunden und ist `ruhe` Sekunden sicher vor der nächsten. */
+  qualle: { radius: 0.75, zuckt: 1, ruhe: 0.8, /** So schnell stößt sie ihn weg. */ stoss: 2.5 },
+  /** Die Faust an der Scheibe (bis `scheibe` davor) oder im Wasser: Wer näher als `umkreis` ist, treibt mit `nah` bis `fern` m/s davon und kann so lange nichts tun. */
+  welle: { umkreis: 9, nah: 7, fern: 2.5, hilflos: 0.9, scheibe: 1.6 },
+  /** So viel von ihrem Tempo bleibt der Hand des Alien im Wasser, waagerecht wie senkrecht. */
+  hand: 0.5,
+  /** Langsamer als so (m/s) hört die Schallwelle einen Schwimmer nicht. Treiben und Sinken ist lautlos. */
+  leise: 2.2,
 } as const;
 /** Schwimmen in der Badewanne (schwimmen.ts). Der Takt ist der vom Klettern. */
 export const SCHWIMMEN = {
@@ -887,14 +943,16 @@ export const STOERT: Record<Pannenart, Stoerung> = {
   kabel: 'dunkel', lampe: 'dunkel', schalter: 'dunkel',
   // Rauch über dem Boden, und Wasser, das alles wegspült.
   suppe: 'spurlos', rohr: 'spurlos',
-  // Es pfeift und klirrt, und Fernseher und Motor übertönen alles.
-  kessel: 'taub', teller: 'taub', fernseher: 'taub', motor: 'taub',
+  // Es pfeift und klirrt, Fernseher und Motor übertönen alles, und ist überheizt, klopft es in jedem Rohr im Haus.
+  kessel: 'taub', teller: 'taub', fernseher: 'taub', motor: 'taub', heizung: 'taub',
   // Die Fliege kitzelt, der Müll klebt an den Fingern.
   fliege: 'zaeh', muell: 'zaeh',
   // Kalte Füße, und eine Katze am Bein.
   socken: 'langsam', katze: 'langsam',
   // Mit nassen Fingern rutscht man überall ab.
   wanne: 'langsam',
+  // Die Zeit hakt. Eine eigene siebte Störung gibt es bewusst nicht.
+  planet: 'langsam',
   // Noch ein Schlag, und das ganze Regal kommt herunter.
   buecher: 'faustlos',
 };
@@ -924,7 +982,7 @@ export const WAFFE = {
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
   morsch: 2,
 } as const;
-export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber'];
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber', 'algen', 'faden'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
 /** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
 const WAFFENSPIEL = {
@@ -963,11 +1021,18 @@ const WAFFENSPIEL = {
   dornen: { abstand: 0.3, anfang: 0.06, drueben: 0.92, weit: 0.27, nah: 0.08, glut: { orte: [0.3, 0.55, 0.79], r: 0.16, tief: { von: 0.18, bis: 0.24 } } },
   /** Reihe für Reihe von unten (`hoch`) treibt die Lücke `ausschlag` weit um die Mitte. Der Stamm fliegt `flug` Sekunden: Man zielt dorthin, wo sie dann ist. */
   biber: { abstand: 0.4, hoch: [0.78, 0.56, 0.34], ausschlag: 0.3, takt: { von: 2.6, bis: 3.4 }, flug: 0.45, trifft: 0.11 },
+  /**
+   * `schlitze`: dort sitzen sie nebeneinander. Darunter steigt je eine Blase von `unten` nach `oben` und `eiert` dabei; nur solange sie dazwischen ist (`gilt`, Anteil des Wegs), nimmt sie eine Spore mit. Die
+   * ist `flug` Sekunden unterwegs und wird dabei bis zu `drift` zur Seite getrieben, in `stromtakt` Sekunden einmal hin und her. `steigt`: So lange braucht sie mit der Blase höchstens hinauf.
+   */
+  algen: { abstand: 0.45, schlitze: [0.22, 0.5, 0.78], unten: 0.95, oben: 0.17, eiert: 0.035, takt: { von: 2.3, bis: 2.9 }, gilt: { von: 0.1, bis: 0.86 }, flug: 0.4, drift: 0.13, stromtakt: 4.6, steigt: 0.7, trifft: 0.105 },
+  /** `oesen`: so viele sitzen gleichmäßig am Rand, `radius` von der Mitte, und laufen in `takt` Sekunden einmal herum. Die Nadel fliegt `flug` Sekunden: Man zielt dorthin, wo die Öse dann ist. */
+  faden: { abstand: 0.4, oesen: 5, radius: 0.33, takt: { von: 7, bis: 9 }, flug: 0.35, trifft: 0.11 },
 } as const;
 
-export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne'];
-/** Schalter, Fernseher und Motor macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
-export const VON_ALLEIN: readonly Pannenart[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne');
+export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung', 'planet'];
+/** Schalter, Fernseher, Motor, Wanne, Heizung und die Inkursion am Planeten macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
+export const VON_ALLEIN: readonly Pannenart[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne' && s !== 'heizung' && s !== 'planet');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
@@ -1022,6 +1087,13 @@ export const SPIEL = {
   /** `funkt`: Anteil des Takts, in dem ein Stecker Funken sprüht. Gleich am Anfang funkt mindestens die Hälfte, damit man sieht, worum es geht. */
   /** Nach `laengstens` Sekunden gilt sie als zu, auch wenn niemand dreht. */
   wanne: { abstand: 0.18, drehungen: 6, laengstens: 12 },
+  /** Vier Steigrohre, in jedem ist Platz für `voll` Stücke, und am Ende steht in allen `soll`. Dahin braucht es mindestens so viele Drehungen. */
+  heizung: { abstand: 0.12, rohre: 4, voll: 6, soll: 3, drehungen: { von: 5, bis: 7 } },
+  /**
+   * `umdrehungen` gegen den Uhrzeigersinn. Schneller als `tempo` je Sekunde zählt nicht, `vorrat` fängt gebündelte Züge einer stockenden Leitung auf. Ging es `pause`
+   * Sekunden lang nicht rückwärts, läuft die Zeit mit `vor` je Sekunde wieder vor. Ein Sprung des Fingers um mehr als `neuAngesetzt` ist neu angesetzt.
+   */
+  planet: { abstand: 0, umdrehungen: 3, tempo: 1.1, vorrat: 0.35, pause: 0.3, vor: 0.3, neuAngesetzt: 0.35 },
   motor: { abstand: 0.2, stecker: 5, takt: { von: 1.5, bis: 2.3 }, funkt: 0.55 },
   /** Anteile der langen und der kurzen Bildseite. Je eine Sicherung in jedem Drittel der langen, die mittlere nicht im Licht, das am Anfang in der Mitte steht. `licht`: Halbmesser, Anteil der kurzen Seite. */
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },
@@ -1061,6 +1133,35 @@ export const BLATT = {
   blick: 1.5, dreht: 9, heran: 12,
   /** So lange ist nach einem Klatscher Ruhe, ehe das Alien denselben noch einmal hört. */
   krachPause: 0.8,
+} as const;
+
+/**
+ * Das Lasernetz im Spinnentunnel (lasernetz.ts). Alle Längen in Metern, alle Zeiten in Sekunden. Wer jedes Mal trifft, ist in rund fünf Sekunden hindurch, so lange wie die Liane hinauf:
+ * je Ebene vier Zehntel, bis die Lücke offen ist, und sechs hindurch.
+ */
+export const NETZ = {
+  /** So viele Ebenen, der erste Platz liegt bei diesem x, und so weit ist es von Platz zu Platz. Davor bleiben das Bad und die Luke zum Heizraum frei. */
+  ebenen: 5, erster: 31.35, abstand: 0.8,
+  /** So lange nach dem Hinstellen ist die Lücke zum ersten Mal am weitesten, danach immer wieder in diesem Takt. */
+  erst: 0.42, takt: 1,
+  /** So weit neben diesem Augenblick sitzt ein Druck noch, und so dicht daran geht es gleich durch zwei. */
+  fenster: { gut: 0.15, genau: 0.045 },
+  /** So bald nach dem Landen zählt noch kein Druck: Er war für die Ebene davor. */
+  pause: 0.12,
+  /** So lange dauert es hindurch; dieser Anteil davon ist am Anfang und am Ende Ausholen und Landen. */
+  hindurch: 0.64, holtAus: 0.14,
+  /** Mit jedem Treffer hintereinander geht alles um so viel schneller, höchstens `folge` Mal. */
+  flotter: 0.06, folge: 4,
+  /** So lange zuckt man am Faden, und so lange wirft es einen zurück, wenn es so oft hintereinander danebenging. */
+  zuckt: 0.5, zurueck: 0.62, daneben: 2,
+  /** So weit muss der Stick längs des Gangs liegen, damit er etwas heißt. */
+  lenkt: 0.3,
+  /** So schnell gleitet man auf seinen Platz und dreht sich dorthin, wohin es geht (je Sekunde). */
+  heran: 14, dreht: 12,
+  /** So lange ist nach einem Zischen Ruhe, ehe das Alien dasselbe noch einmal hört. */
+  krachPause: 0.8,
+  /** So schnell rechnet das Wegenetz damit (m/s). */
+  wegtempo: 0.72,
 } as const;
 
 /** Der große Farbeimer auf dem Brett in der Garage (eimer.ts). Alle Zeiten in Sekunden, `pause` und was davor steht ab dem Druck. */

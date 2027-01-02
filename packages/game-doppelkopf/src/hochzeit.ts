@@ -50,6 +50,31 @@ export function resolveHochzeit(
   return { partnerSeat: null, becameSolo: true, clarifiedAtTrick: null };
 }
 
+/**
+ * Stiche VOR dem Klaerungsstich — um so viele Karten wandern die Ansagefristen
+ * nach hinten.
+ *
+ * Bis zur Klaerung kennt ausser der Braut niemand seine Partei und darf deshalb
+ * nichts ansagen. Wer erst im dritten Stich erfaehrt, mit wem er spielt, soll
+ * danach trotzdem dieselbe Frist haben wie in einem Spiel, das mit bekannten
+ * Parteien beginnt.
+ *
+ * Gerechnet aus den gespielten Stichen statt mitgeschrieben: So stimmt es auch
+ * fuer Runden, die vor dieser Regel begonnen haben. Solange nichts geklaert ist,
+ * zaehlen alle bisherigen Stiche; bleibt die Hochzeit ungeklaert, gilt der
+ * letzte Stich der Frist als Klaerungsstich.
+ */
+export function sticheVorKlaerung(
+  tricks: readonly TrickRecord[],
+  brideSeat: number,
+  rs: RuleSet,
+): number {
+  const out = resolveHochzeit(tricks, brideSeat, rs);
+  return (
+    out.clarifiedAtTrick ?? Math.min(tricks.length, rs.hochzeitClarifyTricks - 1)
+  );
+}
+
 /** Re-Partei einer Hochzeit, abhaengig vom Klaerungsergebnis. */
 export function hochzeitReSeats(
   brideSeat: number,

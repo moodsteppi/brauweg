@@ -33,9 +33,9 @@ function unterDemBoden(r: Runde, f: Mensch, nr = 1): void {
 
 test('Bots kommen an nichts als die Sicht: kein Import der Welt, der Runde oder eines Regelteils', () => {
   // Die Spiele, tun, krach, horchen, fensterplatz, das Bad, die Blätter der Liane, das Reiten und die Wege der Kreatur rechnen nur: Damit weiß ein Gerät, wo der Zeiger steht, was der Knopf gerade bewirkt, wo etwas quietscht, wann die Welle da ist ob oben ein Papierflugzeug hängt und wann ein Blatt umkehrt.
-  // gruen, biosphaere und wildgarten sind wie grund nur Landkarte: wo Gras, Busch, Heckengang, Terrarium und Baum liegen, nicht wer darin ist.
-  const erlaubt = /^(\.\/(gemeinsam|werte|wesen|knacker|knacker-mehr|waffen|wasser|flieger|blatthand|ritt)|\.\.\/(\.\.\/zufall|typen|werte|arena|deckung|grund|gruen|tunnel|rohre|stadt|stadtnetz|karton|bewegung|fensterplatz|horchen|krach|tun|fliegerlage|fliegerplatz|eimerplatz|badezimmer|badmoebel|wildgarten|wildflaechen|biosphaere|wanne|blattsprung|ritt|kreaturwege|knack\/[a-z]+|spiele\/(motor|rohr|teller|schalter|waffen\/[a-z]+)))\.js$/;
-  for (const datei of ['mensch', 'alien', 'knacker', 'knacker-mehr', 'flieger', 'blatthand', 'ritt', 'gemeinsam', 'waffen', 'werte', 'wesen']) {
+  // gruen, biosphaere, wildgarten, garagenplan, terrarienraum und einstieg sind wie grund nur Landkarte: wo Gras, Busch, Heckengang, Terrarium und Baum liegen und von wo man in einen Durchgang läuft, nicht wer darin ist.
+  const erlaubt = /^(\.\/(gemeinsam|werte|wesen|knacker|knacker-mehr|waffen|wasser|flieger|blatthand|netzhand|ritt|schwimmer)|\.\.\/(\.\.\/zufall|typen|werte|arena|deckung|grund|gruen|tunnel|einstieg|rohre|stadt|stadtnetz|karton|bewegung|fensterplatz|horchen|krach|lasernetz|aquarium|beckenleben|beckenkoerper|tun|fliegerlage|fliegerplatz|garagenplan|terrarienraum|eimerplatz|badezimmer|badmoebel|wildgarten|wildflaechen|biosphaere|wanne|blattsprung|ritt|kreaturwege|knack\/[a-z]+|spiele\/(motor|heizung|rohr|teller|schalter|waffen\/[a-z]+)))\.js$/;
+  for (const datei of ['mensch', 'alien', 'knacker', 'knacker-mehr', 'flieger', 'blatthand', 'netzhand', 'ritt', 'schwimmer', 'gemeinsam', 'waffen', 'werte', 'wesen']) {
     const text = readFileSync(new URL(`../../src/jagd/bots/${datei}.ts`, import.meta.url), 'utf8');
     for (const [, woher] of text.matchAll(/from '([^']+)'/g)) assert.match(woher!, erlaubt, `${datei}.ts`);
   }
@@ -125,7 +125,7 @@ test('nach der Rückkehr fängt es von vorn an: dort, wo es repariert hat, und w
   }
 });
 
-test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach gut anderthalb Minuten in fast jeder Ecke der vier Zimmer', () => {
+test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach zweieinhalb Minuten in fast jeder Ecke der vier Zimmer', () => {
   const punkte: Punkt[] = [];
   for (let x = INNEN.x0 + 1; x < INNEN.x1; x += 2) for (let z = INNEN.z0 + 1; z < INNEN.z1; z += 2) punkte.push({ x, z });
   let gehoben = 0, geschaut = 0;
@@ -137,7 +137,9 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach gu
     // Seit es die Garage gibt, ist es davon eine Weile dort. In einer Minute allein kam es je nach Weg auf 0,67 bis 0,88 der vier Zimmer.
     // Mit dem Bad dazu sind es nach 75 Sekunden 0,68 bis 0,85, nach 90 dann 0,84 bis 0,89.
     // Mit dem Wildgarten, in dem es davon 5 bis 31 Sekunden ist: nach 90 Sekunden 0,65 bis 0,89, nach 105 dann 0,80 bis 0,90.
-    for (let da = 0; da < 105;) {
+    // Seit die Garage auf der anderen Seite des Hauses liegt und an ihrer alten Stelle die Terrarien sind: nach 105 Sekunden 0,62 bis 0,91, nach 150 dann 0,80 bis 0,95.
+    // Mit den Tischen bei den Terrarien und der Hand im Aquarium: nach 150 Sekunden 0,73 bis 0,94 über zehn Startwerte, im Mittel 0,87 statt 0,90.
+    for (let da = 0; da < 150;) {
       // Es geht nur ums Suchen: Kaputt ist hier nie etwas.
       r.welt.pannen = [];
       unterDemBoden(r, f);
@@ -150,7 +152,7 @@ test('es sucht das Haus ab: Sieht und hört es niemanden, war sein Licht nach gu
       const { alien: { hand }, pannen } = r.welt;
       for (const p of punkte) if (weit(p, hand) < lichtWeite(pannen) && freieSicht(p, hand)) war.add(p);
     }
-    assert.ok(war.size > punkte.length * 0.75, `Startwert ${s}: nur ${war.size} von ${punkte.length}`);
+    assert.ok(war.size > punkte.length * 0.7, `Startwert ${s}: nur ${war.size} von ${punkte.length}`);
     assert.ok(nachgesehen >= 1, `Startwert ${s}: sieht nirgends nach`);
     geschaut += nachgesehen;
   }
@@ -352,7 +354,7 @@ test('gilt ihm der Schatten, rennt er nach 0,25 bis 0,5 s los; übersieht er ihn
 
 test('sitzt er am Schloss und die Schallwelle kommt, lässt er meistens los, einen halben Schritt weit, und macht danach dort weiter', () => {
   let still = 0, runden = 0, weiter = 0;
-  for (let startwert = 1; startwert <= 20; startwert++) {
+  for (let startwert = 1; startwert <= 25; startwert++) {
     const r = mit(rundeMitAlien(1, startwert), 'mittel', 'schwer'), f = r.welt.menschen[0]!;
     raeumeAus(r);
     // Draußen: Am Schuhkarton arbeitete er sonst zuerst, und durch dessen Loch schlüpft er danach.

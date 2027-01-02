@@ -4,7 +4,7 @@
  * Hinunter und hinauf geht es nur durch die Löcher. Nicht jedes hängt mit jedem zusammen: Jedes Netz verbindet drei bis fünf, in einer Reihe oder um eine
  * Kreuzung, und wer unten ist, sucht sich aus, wo er wieder herauskommt. Rings um den Schuhkarton liegt an jeder Seite eines, nah an den Wegen hinaus: Wer
  * herauskommt, ist gleich wieder weg und taucht in einem anderen Zimmer auf. Sonst brauchte das Alien nur am Karton zu warten. Zwei Netze enden außerdem
- * unter dem Schuhkarton: Ist das diese Runde der Weg hinaus (karton.ts), kommt man von dort herunter, hinauf nie. Unter der Küche geht außerdem ein Gang bis an
+ * unter dem Schuhkarton: Ist das diese Runde der Weg hinaus (karton.ts), kommt man von dort herunter, hinauf nie. Unter dem Flur geht außerdem ein Gang bis an
  * die Außenwand, der dort aufhört: Mit Schaufel und Schlüsseln gräbt man sich hindurch (Ausgang „grabung“). Die Netze berühren einander nie. Unten
  * sieht und greift einen niemand; horcht das Alien aber, spürt es jeden dort unten, auch wer stillhält (horchen.ts).
  */
@@ -26,12 +26,13 @@ export interface Tunnelnetz {
   strecken: readonly (readonly [number, number])[];
 }
 export const TUNNELNETZE: readonly Tunnelnetz[] = [
-  // Das Wohnzimmer hängt mit dem Schlafzimmer zusammen: hinter dem Couchtisch und westlich vom Schuhkarton hinunter, dort in der Ecke neben dem Terrarium und an zwei weiteren Stellen herauf.
+  // Das Wohnzimmer hängt mit dem Schlafzimmer zusammen: hinter dem Couchtisch und westlich vom Schuhkarton hinunter, dort in der Ecke neben der Spielecke und an zwei weiteren Stellen herauf.
   { loecher: [{ x: 6.2, z: 35.8 }, { x: 1.6, z: 15.9 }, { x: 20.5, z: 14.05 }, { x: 25.2, z: 11.6 }, { x: 18.6, z: 33.2 }], dazwischen: [{ x: 6.4, z: 28.6 }], strecken: [[0, 5], [5, 1], [4, 5], [1, 2], [2, 3]] },
   // Eine Reihe: vom Schuhkarton und südlich davon am Sessel vorbei in die Küche, dort unter dem Esstisch hindurch bis ans andere Ende.
-  { loecher: [{ x: 19.6, z: 42.0 }, { x: 43.4, z: 43.4 }, { x: 52.5, z: 37.35 }, { x: 61.8, z: 40.6 }, { x: 25.0, z: 40.6 }], dazwischen: [{ x: 31.0, z: 41.4 }], karton: [{ x: 21.15, z: 37.55 }], sackgasse: [{ x: 66.8, z: 35.4 }], strecken: [[0, 4], [4, 5], [5, 1], [1, 2], [2, 3], [6, 0], [3, 7]] },
-  // Die große Kreuzung unter der Mitte: vom Schuhkarton, östlich und nördlich davon in jedes andere Zimmer.
-  { loecher: [{ x: 37.4, z: 20.6 }, { x: 45.6, z: 28.4 }, { x: 20.4, z: 20.6 }, { x: 31.8, z: 33.0 }, { x: 25.0, z: 29.0 }], dazwischen: [{ x: 35.0, z: 24.8 }, { x: 27.6, z: 23.4 }], karton: [{ x: 28.85, z: 37.55 }], strecken: [[7, 3], [3, 5], [0, 5], [1, 5], [4, 6], [2, 6], [6, 5]] },
+  { loecher: [{ x: 19.6, z: 42.0 }, { x: 43.4, z: 43.4 }, { x: 52.5, z: 37.35 }, { x: 61.8, z: 40.6 }, { x: 25.0, z: 40.6 }], dazwischen: [{ x: 31.0, z: 41.4 }], karton: [{ x: 21.15, z: 37.55 }], strecken: [[0, 4], [4, 5], [5, 1], [1, 2], [2, 3], [6, 0]] },
+  // Die große Kreuzung unter der Mitte: vom Schuhkarton, östlich und nördlich davon in jedes andere Zimmer. Vom Loch im Flur geht es weiter bis an die Hauswand neben der Haustür: Diesen Gang
+  // kann das Alien nicht ganz versperren, dafür hat er zu viele Löcher, und aus dem Karton kommt man auch hinein.
+  { loecher: [{ x: 37.4, z: 20.6 }, { x: 45.6, z: 28.4 }, { x: 20.4, z: 20.6 }, { x: 31.8, z: 33.0 }, { x: 25.0, z: 29.0 }], dazwischen: [{ x: 35.0, z: 24.8 }, { x: 27.6, z: 23.4 }], karton: [{ x: 28.85, z: 37.55 }], sackgasse: [{ x: 42.6, z: 1.2 }], strecken: [[7, 3], [3, 5], [0, 5], [1, 5], [4, 6], [2, 6], [6, 5], [0, 8]] },
   // Eine Gabelung im Osten: zwei Löcher im Flur und eines in der Küche.
   { loecher: [{ x: 62.0, z: 18.6 }, { x: 47.93, z: 11.68 }, { x: 54.4, z: 28.9 }], dazwischen: [{ x: 55.0, z: 19.6 }], strecken: [[0, 3], [1, 3], [2, 3]] },
 ];

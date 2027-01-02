@@ -6,7 +6,7 @@
  */
 import type { Matrix4 } from 'three';
 
-import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { GARAGE_MASS as GARAGE } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { Raum } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { FARBE, FLECK, lage, wuerfel, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';

@@ -185,7 +185,7 @@
 /* Ist die Seite da, wächst das Treppchen, der Dritte zuerst, und sie springen hinauf. */
 .skj-podest .skj-stufe { transform-origin: bottom; animation: skj-waechst 0.4s calc(1.4s + (2 - var(--nr)) * 0.22s) cubic-bezier(0.3, 1.5, 0.6, 1) backwards; }
 .skj-podest .skj-ende-figur { animation: skj-hinauf 0.4s calc(1.6s + (2 - var(--nr)) * 0.22s) cubic-bezier(0.3, 1.4, 0.6, 1) backwards; }
-/* Wer im Spiel tanzt, statt zu jubeln, tut es auch hier: einmal hin und her sind zwei Schläge seines Liedes (jagd/klang/tanzlied.ts). */
+/* Wer im Spiel tanzt, statt zu jubeln, tut es auch hier, ohne sein Lied. Einmal hin und her sind zwei Schläge davon (jagd/klang/tanzlied.ts), so bleibt es derselbe Tanz. */
 .skj-ende-figur[data-tanzt] svg { transform-origin: 50% 96%; animation: skj-tanzt 1.1675s ease-in-out infinite; }
 @keyframes skj-tanzt { 0%, 100% { transform: rotate(-7deg) scaleY(0.97); } 25%, 75% { transform: scaleY(1.03); } 50% { transform: rotate(7deg) scaleY(0.97); } }
 @keyframes skj-waechst { from { transform: scaleY(0); } }

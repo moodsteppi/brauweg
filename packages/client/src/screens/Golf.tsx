@@ -12,8 +12,9 @@ import {
   naechsteFarbe,
   zieheFarben,
 } from '../minispiele/golf/farben';
-import { abschlussdaten, type Abschlussdaten } from '../minispiele/golf/abschluss';
+import type { Abschlussdaten } from '../minispiele/golf/abschluss';
 import { schlagAus, vorschau } from '../minispiele/golf/eingabe';
+import { letztesLochZuEnde, useErgebnismeldung } from '../minispiele/golf/ergebnismeldung';
 import { Kamera } from '../minispiele/golf/kamera';
 import { type Karte, loeseBahnen } from '../minispiele/golf/karte';
 import { Bahnauswahl, BahnauswahlAnzeige, Bahnminiatur } from '../minispiele/golf/Bahnauswahl';
@@ -54,7 +55,6 @@ import {
   PAUSE_TAKTE,
   TAKT_MS,
   gesamtschlaege,
-  pruefsumme,
   schlagErlaubt,
   troedelRest,
   zeitlimitS,
@@ -460,8 +460,31 @@ export function Golf({
     if (startTisch) onBack();
   }, [tischId, startTisch, onBack]);
 
-  const verlasseUndZurueck = useCallback((): void => {
+  /**
+   * Das Ergebnis melden — und nachmelden, bis es in der Sicht steht
+   * (ergebnismeldung.ts, für beide Golf-Bildschirme).
+   */
+  const { melde: meldeErgebnis, verlasseNachMeldung } = useErgebnismeldung({
+    tischId,
+    tisch,
+    netz: () => netzRef.current,
+    verlasseTisch: (id) => void api.leaveTable(id).catch(() => {}),
+  });
+
+  const verlasseUndZurueck = (): void => {
     const id = tischId;
+    /*
+     * Wer das letzte Loch hinter sich hat, hat zu Ende gespielt, auch wenn
+     * die Schaupause noch läuft: melden und die Endtafel zeigen, aber NICHT
+     * gehen. `leaveTable` liefe über HTTP, könnte die Meldung überholen und
+     * verwürfe am Tisch mit einem Menschen und Bots die ganze Partie. Der
+     * nächste Tipp auf Zurück geht hinaus, sobald die Meldung bestätigt ist.
+     */
+    const zustand = netzRef.current?.kern?.zustand();
+    if (abschluss === null && zustand !== undefined && letztesLochZuEnde(zustand)) {
+      setAbschluss(meldeErgebnis(zustand));
+      return;
+    }
     /*
      * Erst aufgeben, dann gehen: Die Plattform meldet einen Abwesenden erst
      * nach fuenf Minuten ab, und bis dahin warteten die anderen an jedem Loch
@@ -471,38 +494,14 @@ export function Golf({
      * aendern, und die Abweisung interessiert hier niemanden mehr.
      */
     if (id && tisch.view !== null && abschluss === null) tisch.send({ art: 'aufgabe' });
-    if (id) void api.leaveTable(id).catch(() => {});
-    onBack();
-  }, [tischId, onBack, tisch, abschluss]);
-
-  /**
-   * Das Ergebnis EINMAL melden — und nach einem Neuladen noch einmal.
-   *
-   * Das Modul nimmt je Sitz die erste Meldung; ein zweiter Versuch ist
-   * deshalb harmlos und ausdrücklich gewollt: Wer neu lädt, hat seine
-   * Meldung vielleicht nie abgesetzt.
-   */
-  const meldeErgebnis = useCallback(
-    (zustand: Partiezustand): Abschlussdaten => {
-      // Par gegen die Bahnen DER PARTIE, nicht gegen den Katalog: Seit #206
-      // zeigt `reihenfolge` in `netz.karten` (siehe abschluss.ts).
-      const daten = abschlussdaten(zustand, netzRef.current?.karten ?? []);
-      sendRef.current({
-        art: 'ergebnis',
-        schlaege: daten.gesamt,
-        pruef: pruefsumme(zustand.ergebnis),
-        // Die Tafel selbst, fuer die Bestleistung je Bahn. Das Modul nimmt
-        // sie nur, wenn sie zu `pruef` und zum Ausgang passt
-        // (packages/game-golf/src/bestleistung.ts).
-        jeLoch: daten.ergebnis,
-        // Ob der Ball gefallen ist: Ein nicht eingelochtes Loch steht in der
-        // Tafel als Schlaglimit + 1 und darf nie Bestleistung werden.
-        eingelocht: (zustand.eingelochtJeLoch ?? []).map((reihe) => [...(reihe ?? [])]),
-      });
-      return daten;
-    },
-    [],
-  );
+    const gehe = (): void => {
+      if (id) void api.leaveTable(id).catch(() => {});
+      onBack();
+    };
+    // Nur auf der Endtafel steht eine Meldung aus; wer vorher aussteigt, geht sofort.
+    if (abschluss === null) gehe();
+    else verlasseNachMeldung('zurueck', gehe);
+  };
 
   /**
    * Replay eines Lochs öffnen (22.09.2026). Die Ereignisse werden JETZT aus

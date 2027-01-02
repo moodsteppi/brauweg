@@ -1566,11 +1566,21 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        * Was es auf DIESER Plattform nicht gibt, egal was Umfang und Tuerchen
        * sagen (Poker in der App). Der Client blendet danach auch aus, was
        * nicht aus `/api/games` kommt: Lernkurs, eigene Statistik, Einstiege.
+       *
+       * Dazu der Schuhkarton in der Produktion (Niklas, 31.12.2026): Er lässt
+       * nur Geräte mit genau derselben `PROTOKOLL`-Fassung herein, und App 1.4
+       * bringt eine alte mit. Ihre Kachel führte nur auf „Bitte lade die Seite
+       * neu", und Neuladen hilft in der App nicht. Die Zeile fällt weg, sobald
+       * eine App mit der Fassung des Servers erscheint. Ohne `UMFANG` (staging)
+       * bleibt er da, dort prüft TestFlight genau das.
        */
-      nichtHier: registry
-        .all()
-        .filter((meta) => !plattformErlaubt(meta.id, plattformVon(request)))
-        .map((meta) => meta.id),
+      nichtHier: [
+        ...registry
+          .all()
+          .filter((meta) => !plattformErlaubt(meta.id, plattformVon(request)))
+          .map((meta) => meta.id as string),
+        ...(!umfang.alles && plattformVon(request) !== 'web' ? ['schuhkarton'] : []),
+      ],
       themes,
       birthday,
       daysUntilBirthday: birthday ? daysUntilBirthday(birthday) : null,

@@ -46,8 +46,16 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 41 der offene Gang zwischen Bad und Garage: Ein altes Gerät stieße sich dort an zwei Wänden und ließe jeden vor der Tür zappeln,
  * 41 Reiten auf der Kreatur: eine neue Lage der Figur, ihr Weg an der Wand und eigene Nummern für die Ausgänge zu zweit,
  * 42 die Aufgaben am Terrarium verzeihen mehr, und neben dem Gang zum Bad steht eine Wand: Ein altes Gerät finge nach einem Fehler von vorn an, wo der Server weitermacht.
+ * 43 durch alles, was offen steht, läuft man einfach hindurch: Ein altes Gerät bliebe davor stehen und böte einen Knopf an, der nichts mehr bewirkt.
+ * 44 der Spinnentunnel zwischen Bad und Garage, der Heizraum mit eigener Tür und der Kessel, der überheizt: Ein altes Gerät liefe durch Wände und stieße sich, wo keine mehr sind,
+ * 44 am Damm wird nur noch schnell gekurbelt: Ein altes Gerät wartete auf Wellen, die es nicht mehr gibt, und schickte Züge ohne Stand.
+ * 45 das Lasernetz im Spinnentunnel: Ein altes Gerät liefe einfach hindurch, wo der Server ihn vor jeder Ebene anhält.
+ * 46 das große Aquarium zum Schwimmen mit Fischen, Quallen und dem Ausgang durch den Filter: Ein altes Gerät ginge darin zu Fuß und kennte weder Ausgang noch Waffe dazu.
+ * 47 die Terrarien stehen auf Tischen, und die Kreatur wartet erst darauf: Ein altes Gerät stieße sich am Glas, wo jetzt der Platz unter dem Tisch ist.
+ * 48 das Wurmloch am kleinen Planeten, mit Sternring, eigener Farbe und der Waffe dagegen: Ein altes Gerät kennte weder Ausgang noch Farbe und hielte jeden an der Scheibe an, der schon hindurch ist.
+ * 49 die Inkursion am kleinen Planeten, eine Sabotage mit eigenem Minispiel am Zeitring: Ein altes Gerät kennte weder den Hebel noch das Spiel.
  */
-export const PROTOKOLL = 42;
+export const PROTOKOLL = 49;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -119,7 +127,7 @@ export type AnClient =
   | { t: 'lobby'; lobby: Lobby }
   /** Die ganze Sicht oder nur, worin sie von der erwarteten abweicht; siehe sichtpost.ts. */
   | { t: 'sicht'; voll: true; s: Sicht }
-  | { t: 'sicht'; voll: false; s: { [feld: string]: Aenderung } }
+  | { t: 'sicht'; voll?: false; s: { [feld: string]: Aenderung } }
   | { t: 'pong'; z: number }
   /** fatal: Der Platz ist weg, das Gerät geht zurück zum Eingang und verbindet nicht neu. */
   | { t: 'fehler'; grund: Fehlergrund; fatal: boolean };
@@ -161,6 +169,8 @@ function leseZug(roh: unknown): SpielZug | null {
     case 'fernseher': return { spiel: 'fernseher' };
     case 'motor': return stelle(z.stecker, SPIEL.motor.stecker) && zahl(z.um) ? { spiel: 'motor', stecker: z.stecker, um: z.um } : null;
     case 'wanne': return stelle(z.griff, 2) ? { spiel: 'wanne', griff: z.griff } : null;
+    case 'heizung': return stelle(z.ventil, SPIEL.heizung.rohre - 1) ? { spiel: 'heizung', ventil: z.ventil } : null;
+    case 'planet': return zahl(z.winkel) && Math.abs(z.winkel) <= Math.PI ? { spiel: 'planet', winkel: z.winkel } : null;
     default: return null;
   }
 }
@@ -170,6 +180,8 @@ function punkte(v: unknown, feld: { b: number; h: number } = KNACKFELD): number[
   if (!Array.isArray(v) || v.length === 0 || v.length % 2 !== 0 || v.length > 2 * PUNKTE_HOECHSTENS || !v.every(zahl)) return null;
   return v.map((p, i) => klemme(p, 0, i % 2 === 0 ? feld.b : feld.h));
 }
+/** So oft dreht niemand an einer Aufgabe; darüber ist es kein Stand, sondern Unsinn. */
+const KURBELSTAND = 1000;
 function leseKnack(roh: unknown): KnackZug | null {
   if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return null;
   const z = roh as Record<string, unknown>, { um } = z;
@@ -192,7 +204,8 @@ function leseKnack(roh: unknown): KnackZug | null {
       return zwischen(z.wellen, wellen.von, wellen.bis) && zwischen(z.hoehe, hoehe.von, hoehe.bis) ? { spiel: 'welle', wellen: z.wellen, hoehe: z.hoehe, um } : null;
     }
     case 'giessen': return typeof z.giesst === 'boolean' ? { spiel: 'giessen', giesst: z.giesst, um } : null;
-    case 'kurbeln': return { spiel: 'kurbeln', um };
+    case 'marken': return zwischen(z.winkel, -Math.PI, Math.PI) ? { spiel: 'marken', winkel: z.winkel, um } : null;
+    case 'kurbeln': return zwischen(z.stand, 0, KURBELSTAND) ? { spiel: 'kurbeln', stand: z.stand, um } : null;
     default: return leseKnackMehr(z, um, punkte);
   }
 }

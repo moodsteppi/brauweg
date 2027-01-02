@@ -8,7 +8,7 @@
  */
 import type { Bone, Matrix4 } from 'three';
 
-import { RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { RAUMSCHIFF_MASS as RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { STECKERFARBE } from '../werkfeld/motor';
 import { amBoden, FARBE, FLECK, lage, mische, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';

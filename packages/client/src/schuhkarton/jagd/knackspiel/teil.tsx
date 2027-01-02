@@ -58,6 +58,8 @@ export interface Spielteil<A extends Knackaufgabe, H extends Hand = Hand> {
   satz?(aufgabe: A, zeit: number): string | null;
   hand(tisch: Tisch<A>): H;
   Bild(p: Bildprops<A, H>): ReactNode;
+  /** Was davon nicht auf der Karte liegt, sondern über dem ganzen Spiel, dort, wo in der Welt die Sache steht. */
+  Welt?(p: Bildprops<A, H>): ReactNode;
 }
 
 export const GRUEN = '#6fae4e', DUNKELGRUEN = '#2f6123', SAND = '#d8c49b', EISEN = '#b9c2c6', ROT = '#a83a1c';

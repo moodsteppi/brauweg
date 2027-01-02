@@ -14,10 +14,12 @@ import { GRIFFHOEHE } from '../../../modelle/mensch/fluchthaltungen';
 import { klemme, mische } from '../../../modelle/stil-haus';
 import { aufWeg, richtung, tempo, type Stelle, type Wegpunkt } from '../../filmweg';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from '../umgebung';
+import { BEUTELFILM, BEUTELMOMOFILM } from './beutel';
 import { amBoden, aufgesessen, film, MENGE, mitfahrt, pendel, R, RUND, satz, STANGE, stelle, stufe, type Flucht, type Fluchtbild, type Fluchtmarke, type Teil } from './drehbuch';
-import { MOMOFILME } from './momo';
+import { FILTER_MIT_MOMO, MOMOFILME } from './momo';
 import { abTor, type Torart, type Torzeug } from './tor';
 import { EICHHORNFILM, FLUTFILM, MAEHERFILM } from './wild';
+import { WURMFILM, WURMWEG } from './wurm';
 
 export { MENGE, type Flucht, type Fluchtbild, type Fluchtmarke, type Requisit, type Teil } from './drehbuch';
 
@@ -74,7 +76,8 @@ const AUTOFILM = film(7, [
 // ---------------------------------------------------------------- Fenster: auf einer Wildgans über den Wald
 
 const GANS: { wald: Wegpunkt[]; fern: Wegpunkt[] } = {
-  wald: [[1.6, 79, 9, 37], [3.2, 94, 13, 46], [4.8, 111, 18, 52]],
+  // Vom Tor nach Osten, nördlich an der Garage vorbei.
+  wald: [[1.6, 86, 9, 5], [3.2, 101, 13, 12.5], [4.8, 118, 18, 18]],
   fern: [[4, 112, 23, 34], [5.6, 128, 26, 20], [8, 152, 32, -6]],
 };
 const gansBei = (t: number, i = 0): Teil => {
@@ -96,7 +99,7 @@ const GANSFILM = film(7.2, [
     teile: { gans0: g, gans1: gansBei(t, 1), gans2: gansBei(t, 2) },
   };
 }, [
-  { um: 2.5, ort: { x: 88, y: 12, z: 42 }, klang: 'weggeweht', staerke: 0.6 }, { um: 4.7, ort: { x: 119, y: 24, z: 28 }, klang: 'ente_quietscht', hoehe: 0.55, staerke: 0.7 }, { um: 5, ort: { x: 122, y: 25, z: 25 }, klang: 'entkommen' },
+  { um: 2.5, ort: { x: 95, y: 12, z: 9 }, klang: 'weggeweht', staerke: 0.6 }, { um: 4.7, ort: { x: 119, y: 24, z: 28 }, klang: 'ente_quietscht', hoehe: 0.55, staerke: 0.7 }, { um: 5, ort: { x: 122, y: 25, z: 25 }, klang: 'entkommen' },
 ]);
 
 // ---------------------------------------------------------------- Bodenluke: aus dem Gully, das Auto der Nachbarn nimmt einen mit
@@ -240,18 +243,20 @@ const LEINENFILM = film(7, [
 // ---------------------------------------------------------------- Abfluss: im Papierboot den Bach hinunter
 
 const BOOT: { bach: Wegpunkt[]; fern: Wegpunkt[] } = {
-  bach: [[0.9, 86, 0, 43.6], [1.5, 89.4, 0, 43.8], [2.3, 94, 0, 45.6], [3.2, 98.4, 0, 48.8], [4.4, 104, 0, 51]],
-  fern: [[3.7, 105, 0, 51.6], [4.8, 112, 0, 50.4], [6.2, 120, 0, 51.4], [8.2, 131, 0, 56.6]],
+  bach: [[0.9, 85.4, 0, 16.2], [1.5, 88.8, 0, 17], [2.3, 93.2, 0, 19.3], [3.2, 97.4, 0, 22.7], [4.4, 101.4, 0, 27.4]],
+  fern: [[3.7, 103.6, 0, 31], [4.8, 108.4, 0, 37.2], [6.2, 115.2, 0, 42.4], [8.2, 126, 0, 49.4]],
 };
 const bootsweg = (t: number): readonly Wegpunkt[] => (t < 4.2 ? BOOT.bach : BOOT.fern);
 const bootBei = (t: number): Teil & { gier: number } => { const weg = bootsweg(t), p = aufWeg(weg, t); return { ...p, y: p.y + 0.06 + Math.sin(t * 5.3) * 0.06, gier: richtung(weg, t) + Math.sin(t * 3.7) * 0.16, neigt: Math.sin(t * 5.3 + 1) * 0.1, rollt: Math.sin(t * 4.1) * 0.12 }; };
+/** Am Anfang schaut sie noch an ihm vorbei zur Einfahrt, dann nur noch auf ihn. */
+const bootsblick = (t: number): Stelle => { const b = bootBei(t), vorbei = 1 - stufe(1.7, 2.5, t); return [b.x - 3.4 * vorbei, b.y + 0.7 + 1.1 * vorbei, b.z]; };
 const spritzer = (um: number, zahl: number, wucht: number): Fluchtmarke => ({ um, ort: { ...bootBei(um), y: 0.3 }, klang: 'bekleckst', staerke: 0.7, hoehe: 1.1, teile: { zahl, farben: WASSER, wucht, gross: 0.13 } });
 const BOOTSFILM = film(7.2, [
-  // Am Ufer neben ihm her, schräg von der Seite: Von vorn verdeckte ihn die Spitze.
+  // Am Ufer neben ihm her, schräg von der Seite: Von vorn verdeckte ihn die Spitze. Sie fängt oben an und schaut über den Zaun: Dahinter liegt die Einfahrt mit dem Gully, aus dem er kam und der in den Bach läuft.
   { steht: 3, stuetzen: [
-    { t: 1.5, ort: [93.4, 1.7, 50.2], ziel: (t) => stelle(bootBei(t), 0.7), offen: 36 },
-    { t: 2.8, ort: [98, 1.6, 52.2], ziel: (t) => stelle(bootBei(t), 0.7), offen: 42 },
-    { t: 4.19, ort: [103.6, 1.8, 54.4], ziel: (t) => stelle(bootBei(t), 0.7), offen: 50 },
+    { t: 1.5, ort: [95.5, 6.2, 11.6], ziel: bootsblick, offen: 44 },
+    { t: 2.8, ort: [99.4, 2.6, 16.8], ziel: bootsblick, offen: 42 },
+    { t: 4.19, ort: [105, 1.8, 24.6], ziel: bootsblick, offen: 50 },
   ] },
   { steht: 5.6, stuetzen: mitfahrt(4.2, 7.2, [46, 40], (t, u) => { const p = aufWeg(BOOT.fern, t - 0.72 - 0.4 * u); return [p.x, 2 + 0.5 * u, p.z]; }, (t) => stelle(bootBei(t), 0.9)) },
 ], (t) => {
@@ -269,7 +274,7 @@ const BOOTSFILM = film(7.2, [
 
 const FEUER = LICHTUNGEN[0], AUSSTIEG: Punkt3 = { x: FEUER.x + 3.7, y: 0, z: FEUER.z + 1.1 }, PLATZT = 5.1;
 const GANG: { wiese: Wegpunkt[]; lichtung: Wegpunkt[] } = {
-  wiese: [[1, 82, 0, 37], [2.4, 88.6, 0, 35.8], [3.05, 89, 0, 35.9], [4.4, 96, 0, 38.4]],
+  wiese: [[1, 83.6, 0, 9.4], [2.4, 90.2, 0, 8.2], [3.05, 90.6, 0, 8.3], [4.4, 97.6, 0, 10.8]],
   lichtung: [[3.2, FEUER.x + 14, 0, FEUER.z + 1.4], [4.2, FEUER.x + 8.4, 0, FEUER.z + 0.8], [4.95, AUSSTIEG.x, 0, AUSSTIEG.z], [5.1, AUSSTIEG.x, 0, AUSSTIEG.z]],
 };
 /** Mitten auf der Wiese schaut er einmal heraus, ehe er weitergräbt. */
@@ -278,9 +283,9 @@ const gangweg = (t: number): readonly Wegpunkt[] => (t < 3.7 ? GANG.wiese : GANG
 const GRABFILM = film(7.6, [
   // Von Norden her: So zieht der Hügel hier wie auf der Lichtung nach links.
   { steht: 2.7, stuetzen: [
-    { t: 1.5, ort: [91.6, 1, 32.8], ziel: (t) => stelle(aufWeg(GANG.wiese, t), 0.6), offen: 48 },
-    { t: 2.7, ort: [91.4, 1, 33], ziel: (t) => stelle(aufWeg(GANG.wiese, t), 0.6), offen: 42 },
-    { t: 3.69, ort: [91.8, 1.2, 32.8], ziel: (t) => stelle(aufWeg(GANG.wiese, t), 0.4), offen: 48 },
+    { t: 1.5, ort: [93.2, 1, 5.2], ziel: (t) => stelle(aufWeg(GANG.wiese, t), 0.6), offen: 48 },
+    { t: 2.7, ort: [93, 1, 5.4], ziel: (t) => stelle(aufWeg(GANG.wiese, t), 0.6), offen: 42 },
+    { t: 3.69, ort: [93.4, 1.2, 5.2], ziel: (t) => stelle(aufWeg(GANG.wiese, t), 0.4), offen: 48 },
   ] },
   // Hinter der Stelle, an der er auftaucht, brennt schon das Feuer.
   { steht: 5.8, stuetzen: [
@@ -304,7 +309,7 @@ const GRABFILM = film(7.6, [
   if (da) return { figur: { ...AUSSTIEG, y: mische(-1, 0.32, stufe(PLATZT, PLATZT + 0.2, t)) + 0.5 * Math.max(0, Math.sin(klemme((t - PLATZT) / 0.5) * Math.PI)), gier: 1.9, haltung: t < PLATZT + 0.45 ? 'springt' : 'jubelt', tempo: 0 }, teile };
   return { figur: raus > 0 && t < 3.7 ? { ...kopf, y: mische(-1.1, -0.12, raus), gier: 2.4, haltung: 'spaeht', tempo: Math.sin(t * 5.5) } : null, teile };
 }, [
-  { um: 1.6, ort: { x: 85, y: 0, z: 36.6 }, klang: 'broeckeln' }, { um: 2.35, ort: { x: 88.6, y: 0.3, z: 35.8 }, klang: 'broeckeln', hoehe: 1.3, staub: 0.3 }, { um: 3.2, ort: { x: 90, y: 0, z: 36.2 }, klang: 'broeckeln', hoehe: 1.15, staub: 0.3 }, { um: 3.9, ort: { ...AUSSTIEG, x: FEUER.x + 10 }, klang: 'broeckeln' },
+  { um: 1.6, ort: { x: 86.6, y: 0, z: 9 }, klang: 'broeckeln' }, { um: 2.35, ort: { x: 90.2, y: 0.3, z: 8.2 }, klang: 'broeckeln', hoehe: 1.3, staub: 0.3 }, { um: 3.2, ort: { x: 91.6, y: 0, z: 8.6 }, klang: 'broeckeln', hoehe: 1.15, staub: 0.3 }, { um: 3.9, ort: { ...AUSSTIEG, x: FEUER.x + 10 }, klang: 'broeckeln' },
   { um: PLATZT, ort: { ...AUSSTIEG, y: 0.4 }, klang: 'holz_bricht', staerke: 0.6, beben: 0.4, staub: 0.25, teile: { zahl: 24, farben: ERDE, wucht: 1.2, gross: 0.24 } }, { um: 5.5, ort: AUSSTIEG, klang: 'entkommen' },
 ]);
 
@@ -366,7 +371,8 @@ const KURS = 2.87, ANFLUG = R;
 const LOOPING = { x: 97, y: 21.5, z: 30, r: 3.1, von: 2.8, bis: 4.2, weiter: 2.2 } as const;
 const voraus = ({ x, y, z }: Punkt3, kurs: number, vor: number, seit = 0, hoch = 0): Punkt3 => ({ x: x + Math.sin(kurs) * vor + Math.cos(kurs) * seit, y: y + hoch, z: z + Math.cos(kurs) * vor - Math.sin(kurs) * seit });
 const LANDUNG = 5.98, FLIEGER: { tor: Wegpunkt[]; nest: Wegpunkt[] } = {
-  tor: [[-0.1, 65, 8.3, 51.2], [0.7, 74, 8.9, 50.8], [1.5, 83, 10.6, 49], [2.2, 90.4, 13, 45.4]],
+  // Nach Norden hinaus und gleich vom Haus weg, sonst streifte er dessen Dach.
+  tor: [[-0.1, 73.2, 8.3, 19.3], [0.7, 73.6, 8.9, 10.3], [1.5, 75.4, 10.6, 1.3], [2.2, 79, 13, -6.1]],
   // Dicht über die Köpfe der Küken hinweg.
   nest: ([[4.4, -22, 6.4], [5.1, -11.4, 3.9], [5.55, -5, 2.6], [5.78, -1.6, 2.05], [LANDUNG, 0.55, 0.64], [6.3, 0.95, 0.56]] as const).map(([t, vor, hoch]): Wegpunkt => { const p = voraus(NEST, ANFLUG, vor, 0, hoch); return [t, p.x, p.y, p.z]; }),
 };
@@ -386,12 +392,12 @@ const fliegerBei = (t: number): Teil & { gier: number; neigt: number } => {
 /** Die Küken sitzen hinten im Nest und schauen dorthin, wo er landet; `vor` und `seit` von der Mitte aus. */
 const KUEKEN = [{ vor: -1.05, seit: -1.5, gross: 1 }, { vor: -1, seit: 1.5, gross: 0.92 }, { vor: -1.65, seit: 0.05, gross: 1.14 }] as const;
 const FLIEGERFILM = film(7.5, [
-  // Aus dem Loch heraus, auf einen zu und über den Zaun davon.
+  // Aus dem Loch heraus, auf einen zu und über den Zaun davon. Die Kamera steht über der Krone des Apfelbaums, nicht darin.
   { steht: 1.1, stuetzen: [
-    { t: 0, ort: [79.4, 8.2, 45], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 26 },
-    { t: 0.8, ort: [79.6, 8.3, 45], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 38 },
-    { t: 1.3, ort: [79.9, 8.4, 45], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 48 },
-    { t: 2.19, ort: [80.6, 8.7, 44.8], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 44 },
+    { t: 0, ort: [79.4, 9.3, 4.9], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 26 },
+    { t: 0.8, ort: [79.4, 9.4, 4.7], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 38 },
+    { t: 1.3, ort: [79.4, 9.5, 4.4], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 48 },
+    { t: 2.19, ort: [79.6, 9.7, 3.7], ziel: (t) => stelle(fliegerBei(t), 0.6), offen: 44 },
   ] },
   // Über den Wipfeln einmal kopfüber, dahinter das Haus.
   { steht: 3.1, stuetzen: mitfahrt(2.2, 4.4, [44, 50], (t, u) => stelle(voraus(LOOPING, KURS, mische(-5.4, 5.8, u), -7 - 2.4 * Math.sin(Math.PI * klemme(u * 1.15)), 1.6 + 1.6 * u)), (t) => { const p = fliegerBei(t); return [mische(LOOPING.x, p.x, 0.8), mische(LOOPING.y + LOOPING.r, p.y + 0.5, 0.72), mische(LOOPING.z, p.z, 0.8)]; }) },
@@ -412,7 +418,7 @@ const FLIEGERFILM = film(7.5, [
   const sitzt = aufgesessen(f, 0, 0);
   return { figur: steht ? { ...sitzt, y: sitzt.y + 0.55 * Math.max(0, Math.sin(klemme((t - 6.75) / 0.36) * Math.PI)), gier: f.gier + 0.12, haltung: t < 7.1 ? 'springt' : 'jubelt', tempo: 0 } : { ...sitzt, gier: f.gier, neigt: f.neigt, haltung: t > 6.35 ? 'winkt' : 'faehrt', tempo: 6 }, teile };
 }, [
-  { um: 0.1, ort: { x: 66, y: 8.4, z: 51.2 }, klang: 'versteck_papier', staerke: 1 }, { um: 0.9, ort: { x: 77, y: 9.4, z: 50.4 }, klang: 'weggeweht', staerke: 0.8, hoehe: 1.1 },
+  { um: 0.1, ort: { x: 73.2, y: 8.4, z: 18.3 }, klang: 'versteck_papier', staerke: 1 }, { um: 0.9, ort: { x: 74, y: 9.4, z: 7.3 }, klang: 'weggeweht', staerke: 0.8, hoehe: 1.1 },
   { um: 2.85, ort: { ...LOOPING }, klang: 'weggeweht', staerke: 0.8 }, { um: 3.55, ort: { ...LOOPING, y: LOOPING.y + 6 }, klang: 'weggeweht', staerke: 0.6, hoehe: 1.3 },
   { um: 5.2, ort: NEST, klang: 'ente_quietscht', hoehe: 1.7, staerke: 0.5 }, { um: LANDUNG, ort: NEST, klang: 'versteck_laub', beben: 0.3, teile: { zahl: 18, farben: FLAUM, wucht: 0.6, gross: 0.16 } },
   { um: 6.3, ort: NEST, klang: 'ente_quietscht', hoehe: 1.85, staerke: 0.6 }, { um: 6.55, ort: NEST, klang: 'ente_quietscht', hoehe: 1.6, staerke: 0.6 }, { um: 6.85, ort: NEST, klang: 'entkommen' },
@@ -435,11 +441,14 @@ export function fluchtweg(durchgang: number, tor: number | null): number {
   if (!Object.keys(AM_TOR).some((art) => nr(art) === durchgang) || tor === AUTOTOR.nr) return durchgang;
   return durchgang + JE_TOR * ((GARTENTORE.some((t) => t.nr === tor) ? tor! : GARTENTORE.find((t) => t.achse === 'z')!.nr) + 1);
 }
+/** Der Filter im Aquarium. Von dort geht es an keinem Gartentor vorbei. */
+export const FILTERWEG = nr('filter');
 /** Je Weg sein Film; der Schlüssel kommt aus `fluchtweg`, auf der Kreatur aus `momoweg` (momo.ts). */
 export const FLUCHTEN: Readonly<Record<number, Flucht>> = {
   ...Object.fromEntries(Object.entries(AM_TOR).flatMap(([art, [wie, weiter]]) => GARTENTORE.map((t) => [fluchtweg(nr(art), t.nr), abTor(t.nr, wie, ZEUG, weiter)]))),
   // Über die Autostrecke geht es durch ihr eigenes Tor, und wer fliegt, reitet oder Boot fährt, kommt nie an eines.
-  [nr('klappe')]: AUTOFILM, [FLIEGERWEG.nr]: FLIEGERFILM, [nr('eichhorn')]: EICHHORNFILM, [nr('maeher')]: MAEHERFILM, [nr('papierboot')]: FLUTFILM, ...MOMOFILME,
+  [nr('klappe')]: AUTOFILM, [FLIEGERWEG.nr]: FLIEGERFILM, [nr('eichhorn')]: EICHHORNFILM, [nr('maeher')]: MAEHERFILM, [nr('papierboot')]: FLUTFILM, ...MOMOFILME, [FILTERWEG]: BEUTELFILM, [FILTER_MIT_MOMO]: BEUTELMOMOFILM,
+  [WURMWEG]: WURMFILM,
 };
 /** Was zwischen den beiden Bildern geschah. Wer mitten hinein kommt oder lange weg war, holt nichts nach. */
 export const fluchtmarken = (weg: number, vorher: number, jetzt: number): readonly Fluchtmarke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : FLUCHTEN[weg]!.marken.filter((m) => m.um > vorher && m.um <= jetzt));

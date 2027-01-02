@@ -1,6 +1,7 @@
 import type { Runde } from '../src/jagd/runde.js';
 import type { Pannenart, PflichtSicht, Sicht, SpielSicht, SpielZug } from '../src/jagd/typen.js';
 import { funkt } from '../src/jagd/spiele/motor.js';
+import { hilft } from '../src/jagd/spiele/heizung.js';
 import { passt } from '../src/jagd/spiele/rohr.js';
 import { schalterLoesung } from '../src/jagd/spiele/schalter.js';
 import { wackelt } from '../src/jagd/spiele/teller.js';
@@ -42,6 +43,11 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
         if (winkel > Math.PI) winkel -= 2 * Math.PI;
         sende({ spiel: 'suppe', winkel });
         return;
+      case 'planet':
+        winkel -= 2 * Math.PI * 0.6 * DT;
+        if (winkel < -Math.PI) winkel += 2 * Math.PI;
+        sende({ spiel: 'planet', winkel });
+        return;
       case 'teller': { const wer = a.faellt.findIndex((_, i) => wackelt(a, i, s.zeit) > 0.1); if (ruht >= 0.3 && wer >= 0) sende({ spiel: 'teller', teller: wer, um: s.zeit }); return; }
       case 'buecher': {
         // Der Server wertet jedes Buch etwas später, als es auf dem Bildschirm unten ankommt.
@@ -50,13 +56,13 @@ export function spieler(r: Runde, { tempo = 1, leitung = 0 } = {}): () => void {
         sende({ spiel: 'buecher', x: korb, um: s.zeit });
         return;
       }
-      default: { const zug = ruht >= RUHE[a.art] ? richtigerZug(a, s.zeit) : null; if (zug) sende(zug); }
+      default: { const zug = ruht >= RUHE[a.art as keyof typeof RUHE] ? richtigerZug(a, s.zeit) : null; if (zug) sende(zug); }
     }
   };
 }
 
 /** So lange braucht ein geübter Mensch von einem Zug zum nächsten. An den Schaltern muss er vor jedem überlegen. */
-const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4, schalter: 2.1, fernseher: 0.6, motor: 0.7, wanne: 0.6 } as const;
+const RUHE = { kabel: 1.3, socken: 1.3, rohr: 0.5, muell: 0.55, katze: 1.3, lampe: 1.4, schalter: 2.1, fernseher: 0.6, motor: 0.7, wanne: 0.6, heizung: 0.9 } as const;
 /** Der nächste richtige Zug in den Spielen, in denen einer nach dem anderen kommt. */
 export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
   switch (a.art) {
@@ -68,6 +74,7 @@ export function richtigerZug(a: SpielSicht, um: number): SpielZug | null {
     case 'fernseher': return a.an ? { spiel: 'fernseher' } : null;
     case 'motor': { const stecker = a.raus.findIndex((raus, i) => !raus && !funkt(a, i, um) && !funkt(a, i, um + 0.1)); return stecker < 0 ? null : { spiel: 'motor', stecker, um }; }
     case 'wanne': { const griff = a.plan[a.dran]; return griff === undefined ? null : { spiel: 'wanne', griff: griff === 0 ? 0 : 1 }; }
+    case 'heizung': { const [ventil] = hilft(a.rohre); return ventil === undefined ? null : { spiel: 'heizung', ventil }; }
     default:
   }
   if (a.art === 'kabel') {
@@ -92,9 +99,9 @@ export function bis(r: Runde, wann: (r: Runde) => boolean, jeTakt: () => void = 
 }
 export const stufe = (r: Runde): string | null => r.welt.alien.pflicht?.stufe ?? null;
 
-/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht, der Fernseher, der Motor und die Wanne nie, dorthin wird es geschickt. */
+/** Eine Runde, in der gerade dieses Spiel beginnt: Beim Anpfiff repariert das Alien schon etwas. Das Licht, der Fernseher, der Motor, die Wanne, die Heizung und die Inkursion nie, dorthin wird es geschickt. */
 export function rundeMit(art: Pannenart, ab = 1): Runde {
-  if (STOERT[art] === 'dunkel' || art === 'fernseher' || art === 'motor' || art === 'wanne') {
+  if (STOERT[art] === 'dunkel' || art === 'fernseher' || art === 'motor' || art === 'wanne' || art === 'heizung' || art === 'planet') {
     const r = rundeMitAlien(2, ab);
     r.welt.pannen.push({ spiel: art, seit: r.welt.zeit });
     repariere(r, art);

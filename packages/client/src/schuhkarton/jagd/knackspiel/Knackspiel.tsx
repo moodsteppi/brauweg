@@ -1,5 +1,5 @@
 /**
- * Die Karte zum Knacken: sechzehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Nur die drei am Terrarium spielt man an der Scheibe selbst (terrarium/). Das Haus bleibt darüber frei, denn wer hier
+ * Die Karte zum Knacken: sechzehn kurze Spiele, die über dem unteren Rand des Bildes liegen. Nur die drei am Terrarium spielt man an der Scheibe selbst (terrarium/), und am Damm dreht der Finger außer auf der Karte auch an der Kurbel in der Welt (`Welt` in teil.tsx). Das Haus bleibt darüber frei, denn wer hier
  * spielt, muss die Hand kommen sehen. Hier stehen Rahmen, Finger und Tasten; jedes Spiel hat seine eigene Datei (teil.tsx). Gewertet
  * wird im Server; was man tut, zeigt die Karte sofort (knackbuch.ts).
  *
@@ -25,6 +25,7 @@ import { rasten } from './drehgriff';
 import { echo } from './Echo';
 import { giessen } from './Giessen';
 import { kurbeln } from './Kurbeln';
+import { marken } from './Marken';
 import { halbieren } from './Halbieren';
 import { kaefer } from './Kaefer';
 import { kippkasten } from './Kippkasten';
@@ -50,11 +51,11 @@ const KARTE = { x: 0, y: 0, ...KNACKFELD };
 
 /** Was auf der Karte gespielt wird. */
 type Kartenart = Exclude<KnackArt, TerrariumArt>;
-const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer, giessen, kurbeln } satisfies Record<Kartenart, unknown>;
+const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer, giessen, kurbeln, marken } satisfies Record<Kartenart, unknown>;
 /** Was groß dasteht, wenn es danebenging; warum, sagt der Satz auf der Karte. Beim Wischen und überall, wo man nur einstellt, geht nichts schief. */
 const RUF: Readonly<Record<Kartenart, Ruf>> = {
   schloss: 'daneben', wischen: 'daneben', latten: 'falsch', draht: 'beruehrt', tresor: 'daneben', merken: 'falsch', wippe: 'gekippt', trennen: 'daneben', knoten: 'daneben', welle: 'daneben',
-  kippkasten: 'klebt', echo: 'nochZu', halbieren: 'schief', schatten: 'daneben', kaefer: 'geweckt', giessen: 'zuViel', kurbeln: 'daneben',
+  kippkasten: 'klebt', echo: 'nochZu', halbieren: 'schief', schatten: 'daneben', kaefer: 'geweckt', giessen: 'zuViel', kurbeln: 'daneben', marken: 'daneben',
 };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const teilFuer = (art: Kartenart): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;
@@ -86,7 +87,7 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
   const buch = useMemo(() => new Knackbuch((zug) => schickt.current(zug)), []);
   // Schon beim Zeichnen, nicht danach: Sonst stünde für ein Bild noch das alte Schloss da.
   useMemo(() => buch.sicht(stelle, uhr()), [buch, stelle, uhr]);
-  const { spiel } = buch, bild = buch.bild(uhr())!, { aufgabe } = bild, { art } = aufgabe, teil = teilFuer(art as Kartenart), { Bild } = teil;
+  const { spiel } = buch, bild = buch.bild(uhr())!, { aufgabe } = bild, { art } = aufgabe, teil = teilFuer(art as Kartenart), { Bild, Welt } = teil;
 
   const [regung, setRegung] = useState<{ art: 'gut' | 'fehler'; nr: number } | null>(null);
   const [ruf, setRuf] = useState<{ wort: Ruf } | null>(null), artJetzt = useRef(art);
@@ -169,7 +170,8 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
     el.addEventListener('wheel', rollt, { passive: false });
     return () => el.removeEventListener('wheel', rollt);
   }, []);
-  return (
+  return (<>
+    {Welt && <Welt key={spiel} aufgabe={aufgabe} gesperrt={bild.gesperrt} tisch={tisch} hand={hand} />}
     <div ref={karte} className="skk" data-art={art} data-gesperrt={bild.gesperrt || undefined} data-fertig={bild.fertig || undefined} data-regung={regung && `${regung.art}${regung.nr % 2}`} role="group" aria-label={t(`schuhkarton.jagd.knack.${art}`)}
       onPointerDown={(e) => {
         if (e.button > 0) return;
@@ -205,5 +207,5 @@ export function Knackspiel({ stelle, zeit, schicke, onWeg, onAbbrechen, horcht =
         </span>
       )}
     </div>
-  );
+  </>);
 }

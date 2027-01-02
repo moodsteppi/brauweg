@@ -1,25 +1,26 @@
 /**
- * Sabotagen: An fünf Stellen im Haus können die Menschen selbst etwas anstellen. Am Riesenlaser des Alien abdrücken, bis er das Rohr trifft, das Aufziehauto
+ * Sabotagen: An acht Stellen im Haus können die Menschen selbst etwas anstellen. Am Riesenlaser des Alien abdrücken, bis er das Rohr trifft, das Aufziehauto
  * loslassen, bis es im Lichtschalter steckt, auf die Fernsehbank klettern und den Fernseher anmachen oder in der Garage den Motor vom Raumschiff anwerfen. Das stört das Alien wie jede Panne, und heil wird es auch
  * nur, wenn es hinläuft und repariert. Dafür weiß es, wo eben jemand war.
  *
- * Die fünfte lockt es nur weg: Wer gleich neben dem Schuhkarton den kleinsten Dominostein anstößt, hat sieben Sekunden, um in die andere Richtung zu laufen. So lange
+ * Die Dominosteine locken es nur weg: Wer gleich neben dem Schuhkarton den kleinsten Dominostein anstößt, hat sieben Sekunden, um in die andere Richtung zu laufen. So lange
  * kippelt einer nach dem anderen, dann kracht der große um, und das Alien hört dort einen Lärm wie von einem Krachmacher (krach.ts). Kaputt ist nichts. Das geht
  * vom Anpfiff an und auch, während etwas anderes kaputt ist; nach STREICH.domino stehen die Steine wieder, und es geht von vorn.
  *
- * Genauso die siebte, der Regler der Heizung im Bad: Es gluckert, dann klopft es dreimal im Rohr (die beiden letzten Male meldet bad.ts). Die sechste dreht dort den Hahn der
- * Badewanne auf, und die läuft über, bis das Alien ihn zudreht (wanne.ts); auch das geht mehrmals (STREICH.wanne).
+ * Die sechste dreht im Bad den Hahn der Badewanne auf, und die läuft über, bis das Alien ihn zudreht (wanne.ts). Die siebte dreht im Heizraum am Kessel, bis es in allen Rohren klopft; dann
+ * langt das Alien durch seine große Tür hinein und gleicht den Druck wieder aus (heizung.ts). Die achte zieht am kleinen Planeten den Hebel: Eine zweite Erde erscheint, beide beschießen sich und stoßen zusammen, bis das Alien die Zeit zurückdreht
+ * (spiele/planet.ts, inkursion.ts). Alle drei gehen mehrmals (STREICH.wanne, STREICH.heizung, STREICH.planet).
  *
  * Aktionen: { art: 'tun' } vor einer solchen Stelle, wenn sie bereit ist. Ab da ist die Figur `sabotiert`: Sie wird an die Maschine geführt und ist gebunden, bis die
  *   losgeht (STREICH.ablauf, los). Wird sie vorher gepackt oder umgeworfen, war nichts, und die Stelle ist wieder bereit. Danach läuft alles von allein, sie ist frei,
  *   und erst mit dem Einschlag (`trifft`) ist etwas kaputt.
  * Schreibt: welt.streiche, welt.pannen, von dieser Figur Ort, Blick, Zustand und lautBis. Meldet: streich beim Ansetzen, panne beim Einschlag, laerm beim großen Stein.
- * Von den vieren, die etwas kaputt machen, ist keine bereit, solange etwas kaputt ist, eine andere läuft oder ein Alien repariert, und danach noch PANNE.ruhe Sekunden.
+ * Von den sechsen, die etwas kaputt machen, ist keine bereit, solange etwas kaputt ist, eine andere läuft oder ein Alien repariert, und danach noch PANNE.ruhe Sekunden.
  * Auto und Laser gehen einmal je Runde: Sonst käme das Alien aus den Minispielen nicht mehr heraus. Das steht in der Sicht der Menschen (zusatz.streich.bereit, und vorbei, wo in
  * dieser Runde keiner mehr geht, und wieder: ab wann, damit der Knopf herunterzählen kann), das Alien erfährt es nicht. Der Fernseher zählt für sich (STREICH.fernseher): Hat ihn das Alien ausgemacht, ist nichts mehr zu sehen, und
- * er lässt sich wieder anmachen. Genauso der Motor (STREICH.motor). Was gerade läuft, steht in Sicht.streiche. Wo sie sind: STREICHE und MASCHINEN in arena.ts.
+ * er lässt sich wieder anmachen. Genauso der Motor (STREICH.motor), die Wanne und die Heizung. Was gerade läuft, steht in Sicht.streiche. Wo sie sind: STREICHE und MASCHINEN in arena.ts.
  */
-import { FERNSEHER, LAERMORT, MOTOR, STREICHE, WASSERHAHN } from './arena.js';
+import { FERNSEHER, HEIZREGLER, LAERMORT, MOTOR, PLANET, STREICHE, WASSERHAHN } from './arena.js';
 import { laermt } from './krach.js';
 import { bereiteStreiche, streichLaeuft, streichpause, vorbeieStreiche, vorStreich, wiederStreiche } from './tun.js';
 import type { Aktion, Kontext, Mensch, RegelteilFabrik, StreichStand, Teilsicht } from './typen.js';
@@ -30,8 +31,8 @@ import { PANNE, STREICH } from './werte.js';
 /** Zeiten laufen in Takten auf; ohne den Spielraum käme mancher Wechsel einen Takt zu spät. */
 const EPS = 1e-6;
 /** Diese lassen sich nach dem Ausmachen wieder anmachen, so oft je Runde. */
-const WIEDER: ReadonlyMap<number, number> = new Map([[FERNSEHER, STREICH.fernseher], [MOTOR, STREICH.motor], [WASSERHAHN, STREICH.wanne]]);
-/** Dieser macht nichts kaputt, er ist nur laut (Dominosteine, Heizung): Er geht immer, sobald er selbst wieder bereit ist. */
+const WIEDER: ReadonlyMap<number, number> = new Map([[FERNSEHER, STREICH.fernseher], [MOTOR, STREICH.motor], [WASSERHAHN, STREICH.wanne], [HEIZREGLER, STREICH.heizung], [PLANET, STREICH.planet]]);
+/** Dieser macht nichts kaputt, er ist nur laut (Dominosteine): Er geht immer, sobald er selbst wieder bereit ist. */
 const lautNur = (nr: number): boolean => LAERMORT[nr] !== undefined;
 
 /** Führt ihn an die Maschine: in der Zeit, die dafür noch bleibt, den Rest des Wegs. */

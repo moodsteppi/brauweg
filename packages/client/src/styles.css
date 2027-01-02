@@ -1164,8 +1164,20 @@ td {
 }
 @keyframes doko-spin { to { transform: rotate(360deg); } }
 
-/* Partie-Ende */
-.doko--end { align-items: center; justify-content: center; }
+/*
+ * Partie-Ende. Bei vielen Spielern ist die Tafel hoeher als ein kleiner
+ * Bildschirm, und „Zurueck zur Lobby“ steht ganz unten: Sie muss rollen.
+ * Mittig sitzt sie ueber automatische Raender. Mit `justify-content: center`
+ * waere ihr oberer Teil nicht zu erreichen, und `safe center` kennt Safari
+ * erst ab 17.6 (wir tragen iOS 16).
+ */
+.doko--end {
+  align-items: center;
+  justify-content: flex-start;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.doko--end > .doko-end-card { margin-block: auto; }
 .doko-end-card {
   width: 100%;
   max-width: 26rem;
@@ -3754,6 +3766,12 @@ main.auth > .muted {
 .doko-abr-partei footer strong {
   color: var(--gold, #e2b64f);
   font-size: 1.45rem;
+}
+/* Fuenfertisch: wer diese Runde ausgesetzt hat. */
+.doko-abr-aus {
+  margin: 0 0 0.9rem;
+  text-align: center;
+  font-size: 0.85rem;
 }
 .doko-zwischenstand {
   width: min(35rem, 96vw);
@@ -10520,6 +10538,8 @@ main.auth > .muted {
 .fl-abschluss h2 { margin: 0 0 4px; font: 900 26px/1 system-ui; color: #4a4a4a; }
 .fl-abschluss h2[data-sieg] { color: #2f9b4a; }
 .fl-abschluss p { margin: 0 0 12px; color: #7a7a7a; font: 700 14px/1 system-ui; }
+/* Der Satz zu den Zusatzpunkten laeuft am Handy ueber zwei Zeilen. */
+.fl-abschluss .fl-zuschlag { max-width: 340px; margin-inline: auto; line-height: 1.35; }
 .fl-abschluss .fl-suchen { width: min(80vw, 260px); padding: 14px 16px; }
 
 /* ===========================================================================

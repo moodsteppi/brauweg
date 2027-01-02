@@ -2,6 +2,8 @@
  * Was im Bad außer der Wanne steht: Waschtisch mit allem fürs Zähneputzen, Heizung, Klo mit Tritthocker, Teppich und drei Topfpflanzen. Jede Platte und jede Rippe
  * steht genau da, wo man im Kern dagegenläuft (badmoebel.ts dort). Was sich rührt, steht in badleben.ts, das Spiegelbild in spiegel.ts.
  */
+import type { Bone } from 'three';
+
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { HEIZTUCH, HEIZUNG, KLO, LADEN, SPIEGEL, TEPPICH, TOEPFE, TRITTE, WASCHBECKEN, WASCHTISCH, ZAHNBUERSTE, ZAHNGLAS, ZAHNPASTA, ZAHNSEIDE } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
 
@@ -128,7 +130,7 @@ function wandzeug({ k, oben }: Abteil): void {
       k.bei(lage(0, 6.2, 0.1), () => k.brett(3.4, 0.34, 0.2, HOLZ));
       for (const [i, farbe] of ['#e58f9f', '#8fcdc8', '#f3cf5c'].entries()) { const x = (i - 1) * 1.1; k.schlauch([[x, 6.4, 0.2], [x, 6.36, 0.42], [x, 6.5, 0.5]], 0.05, 5, CHROM); k.bei(lage(x, 6.42, 0.4), () => k.platte([[0, 0], [0.42, -0.5], [0.4, -1.5], [-0.38, -1.6], [-0.42, -0.5]], 0.12, { farbe, muster: 'stoff', gross: 2, linie: 1.3 }, { farbe }, { farbe })); }
     }));
-    k.bei(lage(26, 7.6, BAD.z0), () => k.stueck(() => {
+    k.bei(lage(25, 7.6, BAD.z0), () => k.stueck(() => {
       const rahmen: Anstrich = { farbe: '#c2604f', muster: 'tischholz', linie: 1.3 };
       k.bei(lage(0, 0, 0.24), () => k.platte(rundeck(4.2, 3.2, 0.2), 0.24, rahmen, rahmen, rahmen, [kasten(3.4, 2.4)]));
       k.bei(lage(0, 0, 0.06), () => {
@@ -142,9 +144,11 @@ function wandzeug({ k, oben }: Abteil): void {
 
 // ---------------------------------------------------------------- Heizung
 
-function heizung({ k, fest, boden }: Abteil): void {
+/** Klopft es in den Rohren, ruckt der ganze Heizkörper samt Handtuch zur Seite (sabotage/badmaschinen.ts). */
+export const heizkoerpergelenk = (k: Bastler): Bone => k.gelenke.find((b) => b.name === 'heizkoerper') ?? k.gelenk('heizkoerper');
+function heizung({ k, boden }: Abteil): void {
   const { x0, x1, z0, rippe, spalt, rippen, hoch } = HEIZUNG, tief = x1 - x0, m = (x0 + x1) / 2, lack: Anstrich = { farbe: '#f6e3c8', muster: 'stift', linie: 1.4 }, ende = z0 + (rippen - 1) * (rippe + spalt) + rippe;
-  k.an(fest, () => {
+  k.an(heizkoerpergelenk(k), () => {
     k.stueck(() => {
       // Jede Rippe ist unten wie oben rund und in der Mitte ausgespart: So sieht man auch, dass dahinter noch eine kommt.
       const form = rundeck(tief, hoch - 0.02, 0.45, 4).map(([x, y]): P2 => [x, y + hoch / 2]), rille = rundeck(0.34, hoch - 1.7, 0.16, 3).map(([x, y]): P2 => [x - 0.28, y + hoch / 2]);
@@ -161,7 +165,8 @@ function heizung({ k, fest, boden }: Abteil): void {
       for (let j = 0; j < 12; j++) k.linie([-b + 0.08 + j * 0.13, 0.14, 0.15], [-b + 0.06 + j * 0.13, 0.02, 0.17], 4, '#f0c04c');
     }));
   });
-  k.an(boden, () => { k.bei(amBoden(x0 - 0.6, 0.02, (z0 + ende) / 2, R), () => k.fleck(FLECK.kante, (ende - z0) / 2 + 0.2, 0.6, FARBE.loch, 0.26, 0.26)); k.bei(amBoden(x0 - 0.7, 0.026, (z0 + ende) / 2), () => k.fleck(FLECK.schein, 1.4, 3, '#ff9b5a', 0.03, 0.2)); });
+  // Beides so tief, dass die Pfütze der übergelaufenen Wanne deutlich darüber liegt (badwasser.ts).
+  k.an(boden, () => { k.bei(amBoden(x0 - 0.6, 0.02, (z0 + ende) / 2, R), () => k.fleck(FLECK.kante, (ende - z0) / 2 + 0.2, 0.6, FARBE.loch, 0.26, 0.26)); k.bei(amBoden(x0 - 0.7, 0.02, (z0 + ende) / 2), () => k.fleck(FLECK.schein, 1.4, 3, '#ff9b5a', 0.03, 0.2)); });
 }
 
 // ---------------------------------------------------------------- Klo

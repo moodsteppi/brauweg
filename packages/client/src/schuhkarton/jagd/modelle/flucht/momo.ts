@@ -26,7 +26,7 @@ const amTor = (nr: number): Anfang => { const { hin, ort } = vomTor(nr); return 
 const ANFAENGE = {
   // Vor dem Fenster läuft ein Rohr am Haus entlang; von dort springt sie, dahinter sähe man nur die halbe Kreatur.
   fenster: { ort: { x: UMRISS.x1 + 0.42, y: 6.8, z: vonNr('fenster').z }, hin: OST, hoch: true, kamera: { vor: 8, seit: 1.4, hoch: 0.5 }, zieht: 0.4 },
-  torloch: { frei: true, kruemel: ['#4a5688', '#39426b', '#8a92b8'], ort: { x: LOCH.x + 1.9, y: LOCH.y - GARAGENTIEFE - 0.9, z: LOCH.z }, hin: OST, hoch: true, kamera: { vor: 7.6, seit: 1.8, hoch: 1.2 }, zieht: 0.4 },
+  torloch: { frei: true, kruemel: ['#4a5688', '#39426b', '#8a92b8'], ort: { x: LOCH.x, y: LOCH.y - GARAGENTIEFE - 0.9, z: LOCH.z - 1.9 }, hin: NORD, hoch: true, kamera: { vor: 7.6, seit: 1.8, hoch: 1.2 }, zieht: 0.4 },
   // Ein Stück vor der Wand: Im Loch selbst steckte sie zwischen den Ziegeln.
   mauerloch: { kruemel: ['#a5563f', '#c98a6c', '#cfc6b4'], ort: { x: vonNr('mauerloch').x, y: 0, z: UMRISS.z0 - 0.9 }, hin: NORD, hoch: false, kamera: { vor: 7.4, seit: 2.2, hoch: 1.5 }, zieht: 0.8 },
   oberlicht: { ort: { x: vonNr('oberlicht').x, y: 4.3, z: UMRISS.z0 - 0.1 }, hin: NORD, hoch: true, kamera: { vor: 6.8, seit: -1, hoch: 0.6 }, zieht: -0.2 },
@@ -37,7 +37,9 @@ type Ausgangsart = keyof typeof ANFAENGE;
 const ARTEN = Object.keys(ANFAENGE) as Ausgangsart[];
 /** Bis hierher zählen die Durchgänge, danach die Filme auf der Kreatur. */
 const AB = 500;
-export const momoweg = (art: string | undefined): number => AB + Math.max(0, ARTEN.includes(art as Ausgangsart) ? ARTEN.indexOf(art as Ausgangsart) : ARTEN.indexOf('tor1'));
+/** Durch den Filter kam sie mit, und der Film dazu ist der vom Beutel (beutel.ts). */
+export const FILTER_MIT_MOMO = AB + 60;
+export const momoweg = (art: string | undefined): number => art === 'filter' ? FILTER_MIT_MOMO : AB + Math.max(0, ARTEN.includes(art as Ausgangsart) ? ARTEN.indexOf(art as Ausgangsart) : ARTEN.indexOf('tor1'));
 
 /** Von `ort` aus: `vor` nach draußen, `seit` nach links, wenn man hinausschaut. */
 const ab = ({ ort, hin }: Anfang, vor: number, seit: number, hoch: number): Stelle => [ort.x + hin.x * vor + hin.z * seit, ort.y + hoch, ort.z + hin.z * vor - hin.x * seit];

@@ -15,11 +15,11 @@ export const pannenSatz = (spiel: Pannenart): string => t(`schuhkarton.jagd.pann
 export const waffenName = (art: WaffenArt): string => t(`schuhkarton.minispiel.panne.${art}`);
 export const werkzeugName = (art: WerkzeugArt): string => t(`schuhkarton.jagd.werkzeug.${art}`);
 /** „Zum blauen Ausgang“, „den blauen Ausgang“: Im Deutschen passt dieselbe Form. */
-export const farbwort = (farbe: Ausgangfarbe): string => t(`schuhkarton.jagd.farbe.${(['blau', 'orange', 'pink', 'gruen', 'violett'] as const)[farbe]}`);
+export const farbwort = (farbe: Ausgangfarbe): string => t(`schuhkarton.jagd.farbe.${(['blau', 'orange', 'pink', 'gruen', 'violett', 'tuerkis'] as const)[farbe]}`);
 export const hinweisSatz = (h: Hinweis): string => (h.text === 'kaputt' && h.spiel) ? `${t(`schuhkarton.minispiel.panne.${h.spiel}`)} ${pannenSatz(h.spiel)}.` : tf(`schuhkarton.jagd.hinweis.${h.text}`, { n: h.n ?? 0, werkzeug: h.werkzeug ? werkzeugName(h.werkzeug) : '', waffe: h.waffe ? waffenName(h.waffe) : '', farbe: h.farbe === undefined ? '' : farbwort(h.farbe) });
 export const uhrzeit = (sekunden: number): string => `${Math.floor(sekunden / 60)}:${String(sekunden % 60).padStart(2, '0')}`;
 export const lebenSatz = (n: number): string => tn('schuhkarton.jagd.leben', n);
 
 const richtungSatz = (grad: number): string => t(`schuhkarton.jagd.richtung.${(['vorn', 'rechts', 'hinten', 'links'] as const)[Math.round(grad / 90) % 4]!}`);
-export const zielSatz = ({ art, grad, weit, hinauf }: Ziel): string => `${t(`schuhkarton.jagd.ziel.${art}`)}: ${richtungSatz(grad)}, ${tf('schuhkarton.jagd.meter', { n: weit })}${hinauf ? `, ${t('schuhkarton.jagd.ziel.oben')}` : ''}`;
+export const zielSatz = ({ art, grad, weit, hinauf, schwimmt }: Ziel): string => `${t(`schuhkarton.jagd.ziel.${art}`)}: ${richtungSatz(grad)}, ${tf('schuhkarton.jagd.meter', { n: weit })}${hinauf ? `, ${t(schwimmt ? 'schuhkarton.jagd.ziel.schwimmen' : 'schuhkarton.jagd.ziel.oben')}` : ''}`;
 export const andererSatz = ({ lage }: Andere, name: string): string => tf(`schuhkarton.jagd.andere.${lage}`, { name });

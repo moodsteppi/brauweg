@@ -987,10 +987,12 @@ abtippt, bekommt `--schraube kennt "reichweitenGewicht" nicht`. `--schraube`
 kann nur Felder von `Gangart` verstellen; für die Messung bekam `Gangart` ein
 Feld `reichweitenGewicht`, das `botZug` an `staerke` durchreichte, und
 danach ist es wieder heraus — eine Stellschraube, die niemand stellt, gehört
-nicht in den gebauten Stand. **Wer nachmisst, baut sie wieder ein.** Für
-`ZAEHIGKEIT_HOCHZAHL` (22.09.2026) gilt dasselbe, und ohne die Schraube ist
-die Frage nicht zu beantworten: Der Unterschied ist kleiner als die Streuung
-zwischen zwei Stichproben, gepaart messen ist also keine Feinheit.
+nicht in den gebauten Stand. **Wer nachmisst, braucht sie nicht mehr:** Seit dem
+02.01.2027 lässt `werkzeug/botduell.mjs` zwei gebaute Fassungen des Bots
+gegeneinander antreten (Zahl in `bot.ts` ändern, neu bauen, gegen den vorher
+kopierten Bau spielen). Für `ZAEHIGKEIT_HOCHZAHL` (22.09.2026) gilt dasselbe.
+Gepaart messen ist dabei keine Feinheit: Der Unterschied ist kleiner als die
+Streuung zwischen zwei Stichproben.
 
 | Gewicht | Siege von 2.400 |
 |---|---|
@@ -1334,7 +1336,13 @@ durchschnittlich höchstens acht Minuten hält mit Abstand.
    gepaart). In der **Größe** stimmt er nicht: Der naheliegende quadratische
    Griff ist der schlechteste Wert im ganzen Feld — bei 2,00 verliert der Bot
    38 von 100 Siegen, mehr als ganz ohne Hochzahl. Getragen wird die Zahl nur
-   zwischen 1,05 und 1,35; die Kurve steht bei der Konstanten in `bot.ts`.
+   zwischen 1,05 und 1,35.
+   **Nachgemessen am 01.01.2027** auf der Wirtschaft von Ende November (wieder
+   zwanzig Saatbasen zu je 400 Partien, gepaart): Die 6 Siege Vorsprung sind
+   nicht mehr nachzuweisen. 1,00 / 1,10 / 1,20 / 1,30 holen 96,4 / 97,9 /
+   97,8 / 94,7 Siege je 400, keiner hebt sich von 1,00 ab. 1,20 bleibt stehen,
+   weil kein anderer Wert klar besser ist; die Tabelle steht bei der
+   Konstanten in `bot.ts`.
    Und die **Begründung** ist verfallen: Die Rangfolge oben wurde auf dem
    flachen Brett gemessen. Seit der Arenaumstellung vom 06.09.2026 (vier
    Reihen je Seite, zwei leere dazwischen) steht sie fast umgekehrt — bei
@@ -1861,6 +1869,16 @@ durch, ohne Oberfläche, alles aus dem Seed. Drei Aufrufer benutzen ihn:
   Heeren. Herleitung, Tabelle je Heergröße und je Rolle in
   `docs/TAFELRUNDE-LAUFWEGE.md`, Abschnitt 9.
 
+- **Das Werkzeug für den Bot selbst** `werkzeug/botduell.mjs` (Kern
+  `test/botduell.ts`, seit dem 02.01.2027) — Sitzduell zweier gebauter
+  Fassungen: ein Sitz neu, die übrigen alt, der neue Sitz geht reihum. Für
+  feste Werte in `bot.ts` und geänderten Code; Regeln und Kampf kommen immer
+  aus der alten Fassung:
+
+  ```
+  node packages/game-tafelrunde/werkzeug/botduell.mjs --alt <alter dist-Ordner> --partien 1200 --saat a --saat b
+  ```
+
 - **Das Werkzeug für die Bewertung** `werkzeug/bewertungsprobe.mjs` (Kern
   `test/bewertungsprobe.ts`, seit dem 22.09.2026) — es prüft nicht den
   Katalog und nicht den Bot, sondern die **Zahl, mit der beide verglichen
@@ -1878,7 +1896,9 @@ durch, ohne Oberfläche, alles aus dem Seed. Drei Aufrufer benutzen ihn:
   der Kampfmessung widerspricht. Für den Bot ist die Vorgabe richtig (bei ihm
   kommt die Reichweite über `umfeldGewinn` herein); für einen Menschen ist
   sie eine Falle, und genau daran ist Befund 6 oben zwei Wochen hängen
-  geblieben. Eine **schlechte Korrelation heißt nicht, dass der Bot schlecht
+  geblieben. **Nachgemessen am 01.01.2027** (drei Saatbasen) steht dort
+  +0,53 mit und +0,67 ohne Deckung: Den Widerspruch ohne Deckung gibt es am
+  heutigen Stand nicht mehr. Eine **schlechte Korrelation heißt nicht, dass der Bot schlecht
   spielt** — das beantwortet allein `werkzeug/gangarten.mjs`.
 
 - **Die Probe** `test/ausgewogenheit.test.ts` — 400 Partien zu viert, rund

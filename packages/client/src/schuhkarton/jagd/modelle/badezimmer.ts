@@ -2,17 +2,19 @@
  * Das Bad südlich vom Wohnzimmer: Fassade, das Mosaik am Boden, und die Ränder für die Sicht des Alien. Die Wände baut zimmer.ts wie in jedem
  * Zimmer, die Tür badtuer.ts, das schiefe Fenster samt dem Weg hinauf kippfenster.ts, die Wanne wannenbau.ts und alles Übrige badmoebel.ts. Wo etwas steht, sagt der Kern (badezimmer.ts und badmoebel.ts dort).
  */
+import { Vector3 } from 'three';
+
 import { AUSSENWAND, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD, BADTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { BAD, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2 } from '../../modelle/stil-haus';
 import { alsUmriss, FENSTERLOCH, kasten, kreis, SCHNITT, SCHNITTKANTE, SOCKELFUELLUNG, type Haus, type Zufall } from './formen';
 import { baueBadmoebel } from './badmoebel';
-import { gangdecke } from './gangbogen';
 import { fensterrahmen } from './kippfenster';
 import { baueWanne } from './wannenbau';
-import { fassade } from './zimmer';
+import { BADKERBE, fassade } from './zimmer';
 
 const B = BAD, V = VERBINDUNG, D = AUSSENWAND, R = Math.PI / 2, SUED = B.z1 + D, HAUSKANTE = INNEN.z1 + D;
 
@@ -30,15 +32,16 @@ function huelle(h: Haus): void {
   const a = h.garten, { k, krone, fest } = a;
   fassade(a, lage(B.x0 - D, 0, HAUSKANTE, -R), SUED - HAUSKANTE);
   fassade(a, lage(B.x0 - D, 0, SUED), B.x1 - B.x0 + 2 * D, [{ a: FENSTERLOCH.x0 - B.x0 + D, b: FENSTERLOCH.x1 - B.x0 + D, unten: FENSTERLOCH.unten, oben: FENSTERLOCH.oben, art: 'garage' }]);
-  // Hier geht der Gang zur Garage ab (verbindung.ts).
-  fassade(a, lage(B.x1 + D, 0, SUED, R), SUED - HAUSKANTE, [{ a: SUED - V.z1, b: SUED - V.z0, unten: -0.05, oben: gangdecke(B.x1 + D) + 0.02, art: 'gang' }]);
+  // Davor liegt der Heizraum: Nur hinter ihm hat das Bad nach Osten eine eigene Außenseite, zur Rohrgasse hin.
+  fassade(a, lage(B.x1 + D, 0, SUED, R), SUED - BADKERBE.z);
   // Was zwischen Wand und Fassade liegt: oben die Schnittkante für das Alien, tief unten die Füllung für den Sockel einer weggeblendeten Wand.
-  const ringe = [{ x0: B.x0 - D, x1: B.x0, z0: HAUSKANTE, z1: SUED }, { x0: B.x1, x1: B.x1 + D, z0: HAUSKANTE, z1: V.z0 }, { x0: B.x1, x1: B.x1 + D, z0: V.z1, z1: SUED }, { x0: B.x0, x1: B.x1, z0: B.z1, z1: SUED }], nord = { x0: B.x0, x1: B.x1, z0: HAUSKANTE, z1: B.z0 };
+  const ringe = [{ x0: B.x0 - D, x1: B.x0, z0: HAUSKANTE, z1: SUED }, { x0: V.x0, x1: HEIZRAUM.x0, z0: B.z0, z1: HEIZRAUM.z1 }, { x0: B.x1, x1: B.x1 + D, z0: BADKERBE.z, z1: SUED }, { x0: B.x0, x1: B.x1, z0: B.z1, z1: SUED }], nord = { x0: B.x0, x1: TERRARIENRAUM.x0 - D, z0: HAUSKANTE, z1: B.z0 };
   k.an(krone, () => {
     for (const r of [...ringe, nord]) k.bei(amBoden(0, SCHNITT, 0), () => k.blatt(alsUmriss(r), SCHNITTKANTE));
     // Hier langt das Alien hinüber: auf der Schnittkante ein farbiger Streifen, Pfeile in beide Richtungen.
-    const breit = BADTUER.bis - BADTUER.von, t = B.z0 - INNEN.z1;
-    k.bei(amBoden((BADTUER.von + BADTUER.bis) / 2, SCHNITT + 0.02, (B.z0 + INNEN.z1) / 2), () => {
+    const t = B.z0 - INNEN.z1;
+    for (const { von, bis } of [BADTUER, HEIZTUER]) k.bei(amBoden((von + bis) / 2, SCHNITT + 0.02, (B.z0 + INNEN.z1) / 2), () => {
+      const breit = bis - von;
       k.blatt(kasten(breit, t), { farbe: FARBE.laub, muster: 'stift', linie: 1.4 });
       for (let i = 0; i < 3; i++) { const w = (i - 1) * 1.4, s = i % 2 ? 1 : -1; k.zug([[w - 0.34, -s * 0.18], [w, s * 0.22], [w + 0.34, -s * 0.18]], FARBE.creme, 6, 0.008); }
     });
@@ -49,8 +52,8 @@ function huelle(h: Haus): void {
 // ---------------------------------------------------------------- Das Mosaik
 
 const FUGE = '#38465e', WELLEN = ['#2f6f86', '#4a9aa3', '#8ccbc4', '#f2ead0', '#8ccbc4', '#4a9aa3'] as const, NACHT = ['#2c3667', '#36427a', '#27305c', '#414d8a'] as const, PFLAUME = ['#8a3d66', '#9b4c76', '#7a3358', '#a65c80'] as const, WASSER = ['#5fc0c4', '#86d6d2', '#49a9b4'] as const;
-/** Das runde Bild liegt, wo man von beiden Löchern und durch die Tür darauf schaut. */
-export const BILD = { x: 24.7, z: 52.6, r: 4.3 } as const;
+/** Das runde Bild liegt gleich hinter der Tür, zwischen Teppich und Heizung. Gezeichnet ist es mit dem Radius `roh`. */
+const BILD = { x: 21.45, z: 50.45, r: 3.15, roh: 4.3 } as const;
 
 /**
  * Viele kleine Steine: ringsum Wellen, die um den Rand herumlaufen, und rechts ein rundes Bild. Darauf badet das Alien, wie es sich selbst sieht: Fühler, große Augen,
@@ -60,18 +63,21 @@ function mosaik(h: Haus, z: Zufall): void {
   const { k, boden } = h.badezimmer, stein = (p: readonly P2[], farbe: string, hoch = 0, licht?: Anstrich['licht']): void => k.blatt(p, { farbe, muster: 'papier', gross: 2, ...(licht ? { licht } : {}) }, [], hoch), farbe = (l: readonly string[]): string => l[Math.floor(z() * l.length)]!;
   k.an(boden, () => k.bei(amBoden(0, 0, 0), () => {
     // Unter der Wanne ist es hohl, dort liegt Tropfstadt.
-    k.blatt(alsUmriss(B), { farbe: FUGE }, [alsUmriss({ x0: WANNE.x0 + 0.02, x1: WANNE.x1 - 0.02, z0: WANNE.z0 + 0.02, z1: WANNE.z1 - 0.02 })], -0.03);
+    const K = BADKERBE;
+    k.blatt(([[B.x0, B.z1], [B.x1, B.z1], [B.x1, K.z], [K.x, K.z], [K.x, B.z0], [B.x0, B.z0]] as const).map(([x, zz]): P2 => [x, -zz]), { farbe: FUGE }, [alsUmriss({ x0: WANNE.x0 + 0.02, x1: WANNE.x1 - 0.02, z0: WANNE.z0 + 0.02, z1: WANNE.z1 - 0.02 })], -0.03);
     const nx = 26, nz = 16, b = (B.x1 - B.x0) / nx, t = (B.z1 - B.z0) / nz, f = 0.045;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = B.x0 + (i + 0.5) * b, zz = B.z0 + (j + 0.5) * t;
-      if ((zz > WANNE.z0 + 0.4 && x < WANNE.x1 - 0.4) || Math.hypot(x - BILD.x, zz - BILD.z) < BILD.r - 0.75) continue;
-      const rand = i === 0 || j === 0 || i === nx - 1 || j === nz - 1, welle = Math.floor(zz * 0.62 + 1.25 * Math.sin(x * 0.47 + zz * 0.12) + 60) % WELLEN.length, bunt = z();
-      const e = (): number => (z() - 0.5) * 0.07, neben = x > WANNE.x1 - 0.4, x0 = Math.max(x - b / 2 + f, zz > WANNE.z0 && neben ? WANNE.x1 + 0.04 : -Infinity), x1 = x + b / 2 - f, y0 = Math.max(-zz - t / 2 + f, neben ? -Infinity : 0.04 - WANNE.z0), y1 = -zz + t / 2 - f;
+      // Vorn rechts fehlt dem Bad eine Ecke; auch an ihr läuft die Borte entlang.
+      const kerbe = x > K.x, davor = zz + t / 2 < K.z;
+      if ((kerbe && davor) || (zz > WANNE.z0 + 0.4 && x < WANNE.x1 - 0.4) || Math.hypot(x - BILD.x, zz - BILD.z) < BILD.r - 0.75) continue;
+      const rand = i === 0 || j === 0 || i === nx - 1 || j === nz - 1 || (davor && x + b > K.x) || (kerbe && zz - t < K.z), welle = Math.floor(zz * 0.62 + 1.25 * Math.sin(x * 0.47 + zz * 0.12) + 60) % WELLEN.length, bunt = z();
+      const e = (): number => (z() - 0.5) * 0.07, neben = x > WANNE.x1 - 0.4, x0 = Math.max(x - b / 2 + f, zz > WANNE.z0 && neben ? WANNE.x1 + 0.04 : -Infinity), x1 = x + b / 2 - f, y0 = Math.max(-zz - t / 2 + f, neben ? -Infinity : 0.04 - WANNE.z0), y1 = Math.min(-zz + t / 2 - f, kerbe ? -K.z - 0.04 : Infinity);
       // Jeder Stein ist ein wenig schief geschnitten; hier und da ein goldener. An der Wanne sind sie abgeschnitten.
       if (y1 - y0 < 0.1 || x1 - x0 < 0.1) continue;
       stein([[x0 + e(), y0 + e()], [x1 + e(), y0 + e()], [x1 + e(), y1 + e()], [x0 + e(), y1 + e()]], rand ? ((i + j) % 2 ? '#2f4a6b' : '#e8894b') : bunt > 0.965 ? '#f0c04c' : bunt > 0.93 ? '#e58f9f' : WELLEN[welle]!);
     }
-    k.bei(lage(BILD.x, -BILD.z, 0.003), () => rundbild(k, stein, farbe, z));
+    k.bei(lage(BILD.x, -BILD.z, 0.003).scale(new Vector3(BILD.r / BILD.roh, BILD.r / BILD.roh, 1)), () => rundbild(k, stein, farbe, z));
   }));
 }
 /**
@@ -85,9 +91,9 @@ function rundbild(k: Bastler, stein: (p: readonly P2[], farbe: string, hoch?: nu
     const luecke = 0.035;
     for (let i = 0; i < n; i++) { const a = ((i + schub) / n) * 2 * Math.PI, e = ((i + 1 + schub) / n) * 2 * Math.PI, da = luecke / r0, di = luecke / r1; stein([ort(r0, a + da), ort(r1, a + di), ort(r1, (a + e) / 2), ort(r1, e - di), ort(r0, e - da)], ton(i)); }
   };
-  k.blatt(kreis(BILD.r + 0.05, 44), { farbe: FUGE });
+  k.blatt(kreis(BILD.roh + 0.05, 44), { farbe: FUGE });
   k.bei(lage(0, 0, 0.002), () => {
-    kranz(3.86, BILD.r, 34, (i) => (i % 2 ? '#f0c04c' : '#e8743b'));
+    kranz(3.86, BILD.roh, 34, (i) => (i % 2 ? '#f0c04c' : '#e8743b'));
     kranz(3.5, 3.82, 40, (i) => ['#f2ead0', '#4a9aa3', '#f2ead0', '#e58f9f'][i % 4]!);
     for (const [r0, r1, n, s] of [[2.78, 3.45, 24, 0.3], [2.02, 2.73, 18, 0], [1.2, 1.97, 13, 0.5], [0.35, 1.15, 8, 0.2]] as const) kranz(r0, r1, n, () => farbe(NACHT), s);
   });

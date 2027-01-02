@@ -155,8 +155,10 @@ test('nur wer darf: fremde Rolle, unbekannter Sitz, in der Hand; und Ruhen läss
   assert.equal(r.handeln(9, { art: 'zappeln', um: 0 }), false);
   assert.equal(r.handeln(1, { art: 'tun' }), false, 'mitten im Raum gibt es nichts zu tun');
   f.zustand = 'zappelt';
-  versetze(r.welt.menschen[1]!, DURCHGAENGE[0]!.a);
-  Object.assign(f, { x: DURCHGAENGE[0]!.a.x, z: DURCHGAENGE[0]!.a.z });
+  const kasten = { x: KAESTEN[1]!.x, y: 0, z: KAESTEN[1]!.z - 0.8 };
+  r.welt.kaesten[1]!.zustand = 'zu';
+  versetze(r.welt.menschen[1]!, kasten);
+  Object.assign(f, kasten);
   assert.deepEqual([r.handeln(1, { art: 'tun' }), r.handeln(2, { art: 'tun' })], [false, true], 'In der Hand geht nur Zappeln.');
   f.zustand = 'steht';
   versetze(f, { x: 24, y: 0, z: 40 });
@@ -189,7 +191,7 @@ test('Handgriffe der Welt: versetzen, entkommen', () => {
 test('nichts Verborgenes rutscht durch: eine ganze wilde Runde, jede Sicht und jedes Ereignis des Aliens geprüft', () => {
   const r = runde(3, 21), { welt } = r, wo = { kasten: 0, ausgang: 0, spur: 0, ereignis: 0 };
   let nr = 0, verborgen = 0, gesehen = 0;
-  wild(r, 9, RUNDE.dauer * TAKT, () => {
+  wild(r, 10, RUNDE.dauer * TAKT, () => {
     const s: Sicht = r.sichtFuer(0, nr), { hand } = welt.alien, weg = welt.alien.pflicht !== null, licht = lichtWeite(welt.pannen);
     const imLicht = (p: Punkt): boolean => !weg && Math.hypot(p.x - hand.x, p.z - hand.z) <= licht + 1e-3 && freieSicht(hand, p);
     nr = r.letztesEreignis;
@@ -227,8 +229,8 @@ test('die Sicht anzusehen verändert nichts, und sie teilt nichts mit der Welt',
 
 // ---------------------------------------------------------------- Protokoll
 
-test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken, 31 das ohne Bad, 32 das mit dem Garten ohne Deckung, 33 das ohne Fensterbank und Post, 34 das ohne Labyrinth unter dem Bett und mit festem Takt in der Hand, 35 das ohne Papierflugzeug (36 gab es nie), 37 das ohne die Waffen des Aliens und ohne Terrarium, 38 das mit der weiten Tropfstadt hinter einem Durchgang, 39 das mit der Spledermaus, die von selbst heimfliegt, 40 das ohne Autostrecke, Farbeimer, Gang vom Bad in die Garage und Wildgarten; ein Gerät von damals wird abgewiesen', () => {
-  assert.equal(neu.PROTOKOLL, 42);
+test('Protokoll: Fassung 1 war das Spiel mit Tag und Nacht, 2 das Bauen im Schuhkarton, 3 das Haus mit fünf Zimmern, 4 das eine offene Haus, 5 das Riesenhaus mit Pfeilen am Schloss, 6 das ohne Garten, 7 das mit der Karte statt des Wegs zur Reparatur, 10 das mit höchstens drei Menschen, 25 das mit immer nur einem Alien, 26 das ohne Flitzer, 27 das mit Dominosteinen, die das Geschirr zerschlagen, 28 das ohne Garage, 29 das mit acht Figuren, 30 das mit zehn Spielen zum Knacken, 31 das ohne Bad, 32 das mit dem Garten ohne Deckung, 33 das ohne Fensterbank und Post, 34 das ohne Labyrinth unter dem Bett und mit festem Takt in der Hand, 35 das ohne Papierflugzeug (36 gab es nie), 37 das ohne die Waffen des Aliens und ohne Terrarium, 38 das mit der weiten Tropfstadt hinter einem Durchgang, 39 das mit der Spledermaus, die von selbst heimfliegt, 40 das ohne Autostrecke, Farbeimer, Gang vom Bad in die Garage und Wildgarten, 42 das mit dem Knopf an jedem offenen Durchgang, 43 das mit dem weiten Gang zwischen Bad und Garage, 44 das ohne Lasernetz im Spinnentunnel, 45 und 46 das mit den Terrarien am Boden, 47 das ohne Terrarien auf Tischen, 48 das ohne Wurmloch und Inkursion am kleinen Planeten; ein Gerät von damals wird abgewiesen', () => {
+  assert.equal(neu.PROTOKOLL, 49);
   assert.ok(neu.PLAETZE.at(-1) === 8 && neu.PLAETZE_VORGABE === 4 && neu.PLAETZE.includes(neu.PLAETZE_VORGABE));
   assert.equal(neu.PFAD, '/ws/schuhkarton');
 });

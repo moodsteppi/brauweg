@@ -23,12 +23,10 @@ export async function ladeLied(): Promise<Spur | null> {
 }
 
 export interface Tanzlage {
-  /** Wo er tanzt. Fehlt der Ort, klingt es ringsum und voll: für die eigene Figur und auf dem Treppchen. */
+  /** Wo er tanzt. Fehlt der Ort, klingt es ringsum und voll: für die eigene Figur. */
   ort?: Ort;
   /** So lange (s) tanzt er schon in dem Bild, das gerade zu sehen ist. Daraus folgt die Stelle im Lied, auch für den, der erst jetzt dazukommt. */
   seit: number;
-  /** 0 bis 1. */
-  laut?: number;
 }
 
 /** Laufen Bild und Lied weiter auseinander (s), setzt es an der richtigen Stelle neu ein. Darunter sieht man es nicht. */
@@ -60,7 +58,7 @@ export class Tanzklang {
     const spur = this.lied(), t = this.pult.ktx.currentTime;
     this.raeume(t);
     const wo = l.ort && lageZu(l.ort, ohr), gerichtet = wo !== undefined && hatRichtung(wo);
-    const anteil = (l.laut ?? 1) * (gerichtet ? reichFaktor(wo, TANZWEITE) * naeheFaktor(wo, VERLUST) : 1);
+    const anteil = gerichtet ? reichFaktor(wo, TANZWEITE) * naeheFaktor(wo, VERLUST) : 1;
     if (!spur || !(anteil > 0) || !(l.seit >= 0)) { this.still(0.4); return 0; }
     // Der Anlauf der Hand verdrängt auch die Musik, wenn das Pult voll ist. Danach geht es weiter, als wäre nichts gewesen.
     if (this.lauf && this.lauf.bis <= t + GLEICH) this.legeAb();

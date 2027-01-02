@@ -10,6 +10,7 @@ import { boden, erde, FEST, FUTTERSTELLEN, GAENGE, HOEHLE, hohl, imStrom, KAMMER
 import { baueAmeisenstadt, DREHUNG, insBau, type Ameisenstadt } from './ameisenstadt';
 import { ameisenwelt } from './ameisenwelt';
 import { BOGENMASS, STRASSEN, Strassenlauf, weicheAus } from './ameisenstrasse';
+import { gezeichneteEcken } from '../../../modelle/stil-haus';
 
 const insBild = (x: number, y: number, z: number): Vector3 => { const c = Math.cos(DREHUNG), s = Math.sin(DREHUNG); return new Vector3(RIESENBAUM.x + x * c + z * s, y, RIESENBAUM.z - x * s + z * c); };
 function blick(von: readonly [number, number, number], nach: readonly [number, number, number]): PerspectiveCamera { const k = new PerspectiveCamera(68, 390 / 844, 0.05, 200); k.position.copy(insBild(...von)); k.lookAt(insBild(...nach)); k.updateMatrixWorld(true); return k; }
@@ -17,7 +18,7 @@ const VON_OBEN = blick([0, 2.75, 2.05], [0, -2.5, -1.4]);
 const stelle = (s: Ameisenstadt, kamera = VON_OBEN, zeit = 20): void => { for (let i = 0; i < 300; i++) s.stelle({ zeit, kamera, startwert: 7, figur: null }, 0.05); };
 const last = (g: Object3D): { aufrufe: number; dreiecke: number } => {
   let aufrufe = 0, dreiecke = 0;
-  g.traverseVisible((o) => { if (!(o instanceof Mesh)) return; const n = (Math.min(o.geometry.index?.count ?? o.geometry.getAttribute('position').count, o.geometry.drawRange.count) / 3) * (o.geometry instanceof InstancedBufferGeometry ? o.geometry.instanceCount : 1); if (n > 0) { aufrufe++; dreiecke += n; } });
+  g.traverseVisible((o) => { if (!(o instanceof Mesh)) return; const n = ((o.geometry.index ? gezeichneteEcken(o.geometry).length : Math.min(o.geometry.getAttribute('position').count, o.geometry.drawRange.count)) / 3) * (o.geometry instanceof InstancedBufferGeometry ? o.geometry.instanceCount : 1); if (n > 0) { aufrufe++; dreiecke += n; } });
   return { aufrufe, dreiecke };
 };
 

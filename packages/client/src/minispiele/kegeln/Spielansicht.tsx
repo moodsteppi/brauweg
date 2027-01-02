@@ -15,7 +15,7 @@ import { FARBEN } from './farben';
 import { physikGeladen, wurfRechnen } from '@brauweg/game-kegeln/physik';
 import { Zettel } from './Zettel';
 import type { Phase } from './abspiel';
-import { DranSchild, Kopfband, useWechselbanner, Wechselbanner, Zeitbalken } from './Kopfband';
+import { DranSchild, GleichDran, Kopfband, useWechselbanner, Wechselbanner, Zeitbalken } from './Kopfband';
 import './kegeln.css';
 
 export interface Lage {
@@ -35,6 +35,10 @@ export interface Lage {
   ich?: number | null;
   /** Ende der Zugzeit (online): Medaille oben, Balken unten. */
   frist?: number | null;
+  /** Online: So viele Würfe stehen aus, dass sie im Schnelllauf kommen (aufholen.ts). */
+  aufholen?: boolean;
+  /** Online: Ende der eigenen Zugzeit, solange noch Würfe nachgespielt werden. */
+  gleichIch?: number | null;
 }
 
 export { FARBEN } from './farben';
@@ -100,6 +104,9 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
     const t = setTimeout(() => setAnsage(null), ansage.art === 'strike' ? 2300 : 1700);
     return () => clearTimeout(t);
   }, [ansage]);
+  // Im Schnelllauf beginnt der nächste Wurf, bevor die Ansage abgelaufen ist: Sie gehört nur zu ihrem Wurf.
+  const wurfId = wurf?.id;
+  useEffect(() => { if (wurfId !== undefined) setAnsage(null); }, [wurfId]);
 
   const werfen = useCallback((e: WurfEingabe) => {
     if (!darf) return;
@@ -119,6 +126,8 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
   // Banner beim Wechsel: erst, wenn keine Ansage und kein Wurf mehr läuft und die Bahn steht.
   const banner = useWechselbanner(lage.fertig || lage.amZug === null ? null : `${dran}:${durchgang}`, bereit && !ansage && !wurf);
   const mehrere = lage.namen.length > 1;
+  // Angetippt oder beim Aufholen: Noch einmal Tippen änderte nichts.
+  const schnell = eilig || lage.aufholen === true;
   const tafel = { titel: lage.fertig ? t('kegeln.ende.kopf') : tf('kegeln.tafel', { name: name.toUpperCase(), n: durchgang }), zeilen: lage.boegen.slice(0, 3).map((x, i) => `${lage.namen[i]}  ${x.gesamt}`) };
 
   return (
@@ -132,7 +141,7 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
           ballFarbe={lage.farben[dran] ?? FARBEN[0]!}
           ansicht={ansicht}
           tafel={tafel}
-          eilig={eilig}
+          eilig={schnell}
           onWurfEnde={onWurfEnde}
           onAnsage={(a) => setAnsage({ ...a, n: ++zaehler.current })}
           onBereit={() => setBereit(true)}
@@ -151,14 +160,16 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
         {!lage.fertig && !mehrere && lage.hinweis && <div className="kg-dran kg-dran-hinweis" role="status"><span className="kg-dran-text"><small>{lage.hinweis}</small></span></div>}
       </header>
       {banner && !lage.fertig && (
-        <Wechselbanner key={banner.n}
+        <Wechselbanner key={`wechsel-${banner.n}`}
           titel={banner.neuerDurchgang ? (banner.durchgang === lage.durchgaenge ? t('kegeln.banner.letzter') : tf('kegeln.durchgang', { n: banner.durchgang })) : null}
           name={lage.namen[banner.sitz] ?? ''} bild={lage.bilder?.[banner.sitz]} farbe={lage.farben[banner.sitz] ?? FARBEN[0]!}
           zeile={mehrere ? (binIch(banner.sitz) ? t('kegeln.banner.du') : tf('kegeln.banner.andere', { name: lage.namen[banner.sitz] ?? '' })) : null} />
       )}
       {zettelOffen && <div className="kg-zettel-blatt" onClick={() => setZettelOffen(false)}><div className="kg-zettel-scroll"><Zettel namen={lage.namen} farben={lage.farben} boegen={lage.boegen} durchgaenge={lage.durchgaenge} amZug={lage.amZug} /></div></div>}
-      {ansage && <div key={ansage.n} className={`kg-ansage ist-${ansage.art}`} aria-live="assertive">{ansage.text}</div>}
-      {wurf && phase !== 'fertig' && <p className="kg-vorspulen">{t('kegeln.vorspulen')}</p>}
+      {ansage && <div key={`ansage-${ansage.n}`} className={`kg-ansage ist-${ansage.art}`} aria-live="assertive">{ansage.text}</div>}
+      {lage.gleichIch != null
+        ? <GleichDran frist={lage.gleichIch} tippbar={!schnell} />
+        : wurf && phase !== 'fertig' && !schnell && <p className="kg-vorspulen">{t('kegeln.vorspulen')}</p>}
       {ansicht === 'handy' && <Zielen aktiv={darf} vorgabe={vorgabe} onAendern={aendern} onWerfen={werfen} />}
       {!lage.fertig && <Zeitbalken frist={lage.frist ?? null} />}
       {schluss}

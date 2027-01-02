@@ -241,7 +241,7 @@ export const FLUTFILM = film(8.1, [
   const b = bootBei(t), szene: Szene = t < FLUT.schnitt ? 'damm' : t < SCHNELLEN ? 'schnellen' : 'see', wild: Wildbild = { szene, boot: { ...b, faehrt: t > 1.72 && !(t >= FAELLT && t < PLATSCHT) && t < 7 } }, beweg: NonNullable<Wildbild['beweg']> = {};
   if (szene === 'damm') {
     const weit = stufe(0.1, 0.75, t), hoch = stufe(FLUT.kommt, FLUT.oben, t) * (1 - 0.72 * stufe(FLUT.bricht, 2.2, t));
-    wild.damm = { weit, kurbel: weit * 3.4, druck: 1, gruen: { von: 0.5, bis: 0.75 }, strom: stufe(0.3, 1.2, t), staemme: 0, kracht: stufe(0.1, 0.3, t) * (1 - stufe(1.4, 1.9, t)) };
+    wild.damm = { weit, kurbel: weit * 3.4, strom: stufe(0.3, 1.2, t), staemme: 0, kracht: stufe(0.1, 0.3, t) * (1 - stufe(1.4, 1.9, t)) };
     // Hinter dem Damm steigt sie auf, trägt das Boot hinüber und fällt davor in sich zusammen.
     beweg.welle = { x: 0, y: 0, z: mische(-3.4, 0.5, stufe(FLUT.kommt, 1.5, t)), gross: 0.05 + 0.95 * hoch };
     wild.biber = { ort: { x: 1.62, y: 1.64, z: 0.25, gier: -0.25 }, aufgeregt: stufe(0.05, 0.25, t) };

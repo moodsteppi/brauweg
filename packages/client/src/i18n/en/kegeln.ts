@@ -68,6 +68,8 @@ export default {
   'kegeln.banner.du': "You're up",
   'kegeln.banner.andere': '{name} is up',
   'kegeln.vorspulen': 'Tap to fast-forward',
+  'kegeln.gleichDran.eins': "You're up next: {n} second left",
+  'kegeln.gleichDran.mehr': "You're up next: {n} seconds left",
   'kegeln.ansage.rinne': 'Gutter …',
   'kegeln.ansage.daneben': 'Missed',
   'kegeln.ansage.kegel.eins': '{n} pin',

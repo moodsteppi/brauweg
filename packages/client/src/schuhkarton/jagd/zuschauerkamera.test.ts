@@ -2,6 +2,7 @@ import { FEST, INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import type { MenschId } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { describe, expect, it } from 'vitest';
 
+import { bodenhoehe } from './ebene';
 import { Alienkamera, Menschkamera, richtungAus, type Figurenlage, type Kameralage } from './kamera';
 import { flugtempo, hinaus, RAUM, UMSCHALTEN, Zuschauerkamera, type Folgeziel, type Lenkung } from './zuschauerkamera';
 
@@ -147,6 +148,28 @@ describe('Folgen', () => {
     lauf(4);
     for (let i = 0; i < 4; i++) { k.folgeNaechstem(da); reihe.push(k.ziel); }
     expect(reihe).toEqual(['alien', 1, 2, 'alien']);
+  });
+  it('geht er unter die Dielen, geht sie mit, und die Szene erfährt, mit wem', () => {
+    const { k, lauf, orte } = schau();
+    lauf(4); k.folge(2 as MenschId);
+    // Solange sie erst hinfliegt, bleibt das Haus stehen.
+    lauf(DT); expect(k.dahinter).toBeNull();
+    lauf(3); expect(k.dahinter).toBe(2);
+    const unten = { ...mia, x: 48, y: -2.2, z: 40.5, unten: true };
+    orte.set(2 as MenschId, unten);
+    const l = lauf(3), wie = new Menschkamera(); wie.neu(0);
+    let soll = wie.bild(DT, unten, 2, true);
+    for (let i = 0; i < 180; i++) soll = wie.bild(DT, unten, 2, true);
+    expect(weit(l, soll)).toBeLessThan(0.1);
+    k.folge('alien'); lauf(3); expect(k.dahinter).toBeNull();
+  });
+  it('wer von dort unten losfliegt, kommt über den Dielen heraus', () => {
+    const { k, lauf, orte, lenke } = schau();
+    orte.set(2 as MenschId, { ...mia, x: 31, y: 0, z: 53.4 });
+    lauf(4); k.folge(2 as MenschId); lauf(3);
+    lenke({ vor: 0.3 }); lauf(1); lenke({});
+    expect(k.art).toBe('frei'); expect(k.dahinter).toBeNull();
+    expect(lauf(1).ort.y).toBeGreaterThanOrEqual(bodenhoehe({ x: 31, z: 53.4 }) + RAUM.unten - 0.01);
   });
   it('ist er weg, geht es von selbst wieder über das Haus', () => {
     const { k, lauf, orte } = schau();

@@ -1,6 +1,6 @@
 /**
- * Das Dach des Hauses: ein Walmdach mit Reihen überlappender Ziegel, eines über den vier Zimmern und ein kleineres, das über dem Bad darin einläuft. Die Garage hat ihr
- * eigenes (garagendach.ts); dieses hört vor deren Klappen auf.
+ * Das Dach des Hauses: ein Walmdach mit Reihen überlappender Ziegel, eines über den vier Zimmern und zwei kleinere, die hinten darin einlaufen, über dem Bad und über den Terrarien.
+ * Die Garage hat ihr eigenes (garagendach.ts); dieses hört vor deren Klappen auf.
  *
  * Es ist nur von außen da: im Garten, in den Fluchtfilmen, für Zuschauer vor dem Haus. Das Spiel schaut fast immer ins Haus hinein, von oben oder durch eine aufgelöste
  * Wand, und da stünde es im Weg. Wer hinausgeht, für den klappt es auf wie die Berge (umgebung.ts); ist die Kamera selbst im Haus, ist es im selben Bild weg.
@@ -12,6 +12,7 @@ import { Frustum, Matrix4, Plane, Vector3, type Bone, type Camera } from 'three'
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAND, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { Bastler, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, type Fertig, type Guete, type P2, type Saeule, type Stoffsatz } from '../../modelle/stil-haus';
 import { kasten, type Zufall } from './formen';
@@ -20,20 +21,23 @@ import { auskunft, Blickwechsel, imHaus, Sichtgruppe } from './raumblick';
 /** So weit ragt es über die Wände hinaus, und so viel steigt es je Meter. Steiler, und es wäre höher als das Haus; flacher, und vom Garten aus sähe man keinen Ziegel. */
 const UEBERSTAND = 1.2, STEIGT = 0.62;
 const WINKEL = Math.atan(STEIGT), COS = Math.cos(WINKEL), R = Math.PI / 2;
-/** So hoch liegt es an der Kante, und so hoch das Holz darunter. Tiefer dürfen die Sparren nicht: Vor der Küche liegt gleich daneben die Decke der Garage. */
+/** So hoch liegt es an der Kante, und so hoch das Holz darunter. Tiefer dürfen die Sparren nicht: Neben der Küche liegt gleich darunter die Decke der Garage. */
 const TRAUFE = MAUER.hoehe + 0.8, UNTERSICHT = MAUER.hoehe + 0.58;
-/** Die Kanten der beiden Dächer von oben. Das über dem Bad läuft nach Norden in das große hinein. */
+/** Die Kanten der drei Dächer von oben. Die beiden kleinen laufen nach Norden in das große hinein. Zwischen ihnen ist für zwei Traufen kein Platz, darum treffen sie sich über der Rohrgasse in einer Rinne. */
 const HAUS = { x0: UMRISS.x0 - UEBERSTAND, x1: UMRISS.x1 + UEBERSTAND, z0: UMRISS.z0 - UEBERSTAND, z1: UMRISS.z1 + UEBERSTAND } as const;
-const ANBAU = { x0: BAD.x0 - AUSSENWAND - UEBERSTAND, x1: BAD.x1 + AUSSENWAND + UEBERSTAND, z0: HAUS.z1, z1: BAD.z1 + AUSSENWAND + UEBERSTAND } as const;
-const BREIT = HAUS.x1 - HAUS.x0, TIEF = HAUS.z1 - HAUS.z0, HALB = TIEF / 2, BADBREIT = ANBAU.x1 - ANBAU.x0, BADHALB = BADBREIT / 2, BADLANG = ANBAU.z1 - ANBAU.z0;
+const RINNE = (BAD.x1 + TERRARIENRAUM.x0) / 2;
+interface Anbau { x0: number; x1: number; z0: number; z1: number; b: number; halb: number; lang: number }
+const anbau = (x0: number, x1: number, sued: number): Anbau => { const z0 = HAUS.z1, z1 = sued + AUSSENWAND + UEBERSTAND; return { x0, x1, z0, z1, b: x1 - x0, halb: (x1 - x0) / 2, lang: z1 - z0 }; };
+const HINTEN_LINKS = anbau(BAD.x0 - AUSSENWAND - UEBERSTAND, RINNE, BAD.z1), HINTEN_RECHTS = anbau(RINNE, TERRARIENRAUM.x1 + AUSSENWAND + UEBERSTAND, TERRARIENRAUM.z1), ANBAUTEN = [HINTEN_LINKS, HINTEN_RECHTS] as const;
+const BREIT = HAUS.x1 - HAUS.x0, TIEF = HAUS.z1 - HAUS.z0, HALB = TIEF / 2;
 
-/** Die sieben Flächen als Höhe über dem Grundriss. Das Dach ist überall die niedrigste des großen oder die niedrigste des kleinen, je nachdem, welche davon höher liegt. */
+/** Die zehn Flächen als Höhe über dem Grundriss. Das Dach ist überall die niedrigste des großen oder die niedrigste eines kleinen, je nachdem, welche davon höher liegt. */
 type Flaeche = (x: number, z: number) => number;
 const GROSS: readonly Flaeche[] = [(_, z) => HAUS.z1 - z, (_, z) => z - HAUS.z0, (x) => HAUS.x1 - x, (x) => x - HAUS.x0];
-const KLEIN: readonly Flaeche[] = [(_, z) => ANBAU.z1 - z, (x) => ANBAU.x1 - x, (x) => x - ANBAU.x0];
+const KLEINE: readonly (readonly Flaeche[])[] = ANBAUTEN.map((a) => [(_, z) => a.z1 - z, (x) => a.x1 - x, (x) => x - a.x0]);
 /** So hoch liegt das Dach über diesem Ort, ohne die Dicke der Ziegel; `null`: Dort ist keines. */
 export function dachhoehe(x: number, z: number): number | null {
-  const gross = Math.min(...GROSS.map((f) => f(x, z))), klein = Math.min(...KLEIN.map((f) => f(x, z))), h = Math.max(gross, z > MAUER.z ? klein : -1);
+  const gross = Math.min(...GROSS.map((f) => f(x, z))), klein = Math.max(...KLEINE.map((l) => Math.min(...l.map((f) => f(x, z))))), h = Math.max(gross, z > MAUER.z ? klein : -1);
   return h < 0 ? null : TRAUFE + h * STEIGT;
 }
 
@@ -49,15 +53,18 @@ const VORN = 0.2, HINTEN = 0.015;
 
 const hang = (x: number, z: number, dreh: number, hoch: number, links: P2, rechts: P2, verdeckt?: Hang['verdeckt']): Hang => ({ rahmen: lage(x, TRAUFE, z, dreh, WINKEL - R), hoch, links, rechts, ...(verdeckt && { verdeckt }) });
 const HAENGE: readonly Hang[] = [
-  // Unter dem kleinen Dach braucht das große keine Ziegel. Ein Stück weit gehen sie darunter, sonst klaffte die Kehle.
-  hang(HAUS.x0, HAUS.z1, 0, HALB / COS, [0, COS], [BREIT, -COS], (x, y) => { const u = y * COS + 1.6; return x > ANBAU.x0 - HAUS.x0 + u && x < ANBAU.x1 - HAUS.x0 - u; }),
+  // Unter den kleinen Dächern braucht das große keine Ziegel. Ein Stück weit gehen sie darunter, sonst klaffte die Kehle.
+  hang(HAUS.x0, HAUS.z1, 0, HALB / COS, [0, COS], [BREIT, -COS], (x, y) => { const u = y * COS + 1.6; return ANBAUTEN.some((a) => x > a.x0 - HAUS.x0 + u && x < a.x1 - HAUS.x0 - u); }),
   hang(HAUS.x1, HAUS.z0, 2 * R, HALB / COS, [0, COS], [BREIT, -COS]),
   hang(HAUS.x1, HAUS.z1, R, HALB / COS, [0, COS], [TIEF, -COS]),
   hang(HAUS.x0, HAUS.z0, -R, HALB / COS, [0, COS], [TIEF, -COS]),
-  hang(ANBAU.x0, ANBAU.z1, 0, BADHALB / COS, [0, COS], [BADBREIT, -COS]),
-  hang(ANBAU.x1, ANBAU.z1, R, BADHALB / COS, [0, COS], [BADLANG, COS]),
-  hang(ANBAU.x0, ANBAU.z0, -R, BADHALB / COS, [0, -COS], [BADLANG, -COS]),
 ];
+/** Und die drei Flächen von jedem kleinen: hinten, rechts, links. */
+const KLEINE_HAENGE = ANBAUTEN.map((a) => [
+  hang(a.x0, a.z1, 0, a.halb / COS, [0, COS], [a.b, -COS]),
+  hang(a.x1, a.z1, R, a.halb / COS, [0, COS], [a.lang, COS]),
+  hang(a.x0, a.z0, -R, a.halb / COS, [0, -COS], [a.lang, -COS]),
+] as const);
 
 /** Schneidet einen Umriss an der Linie ab, auf deren einer Seite `f` positiv ist. */
 function schneide(p: readonly P2[], f: (q: P2) => number): P2[] {
@@ -90,7 +97,10 @@ function decke(k: Bastler, z: Zufall, { rahmen, hoch, links, rechts, verdeckt }:
     const bogen: readonly P2[] = fein ? [[-0.5, 0.34], [-0.35, 0.09], [0, 0], [0.35, 0.09], [0.5, 0.34]] : [[-0.5, 0.3], [-0.24, 0], [0.24, 0], [0.5, 0.3]], halb = b / 2 - 0.02;
     for (let j = 0; j * reihe < hoch; j++) {
       const unten = j * reihe - 0.14, oben = Math.min(lang, hoch - unten), kipp = -Math.asin((VORN - HINTEN) / lang);
-      const grenzen = [([x, y]: P2) => x - rand(links, unten + y * Math.cos(kipp)), ([x, y]: P2) => rand(rechts, unten + y * Math.cos(kipp)) - x], versatz = j % 2 ? 0.5 : 0;
+      const grenzen = [([x, y]: P2) => x - rand(links, unten + y * Math.cos(kipp)), ([x, y]: P2) => rand(rechts, unten + y * Math.cos(kipp)) - x];
+      // Die unterste Reihe ragt über die Kante. Dort liefen die Grate über die Ecke hinaus, und an der Rinne lägen die Ziegel beider kleinen Dächer in einer Ebene.
+      if (j === 0) { if (links[1] > 0) grenzen.push(([x]) => x - links[0]); if (rechts[1] < 0) grenzen.push(([x]) => rechts[0] - x); }
+      const versatz = j % 2 ? 0.5 : 0;
       k.bei(lage(0, unten, VORN, 0, kipp), () => {
         const von = Math.floor(Math.min(rand(links, unten), rand(links, unten + lang)) / b) - 1, bis = Math.ceil(Math.max(rand(rechts, unten), rand(rechts, unten + lang)) / b) + 1;
         for (let i = von; i <= bis; i++) {
@@ -139,12 +149,12 @@ function grat(k: Bastler, z: Zufall, a: Vector3, b: Vector3, gross: number): voi
 
 // ---------------------------------------------------------------- Kanten
 
-/** Die Kanten, je eine an ihrem Hang: von wo bis wo, und ob es an den Enden um eine äußere (1) oder eine innere Ecke (−1) geht. */
-const KANTEN: readonly { x: number; z: number; dreh: number; lang: number; ecken: readonly [number, number] }[] = [
-  { x: HAUS.x0, z: HAUS.z1, dreh: 0, lang: ANBAU.x0 - HAUS.x0, ecken: [1, -1] }, { x: ANBAU.x1, z: HAUS.z1, dreh: 0, lang: HAUS.x1 - ANBAU.x1, ecken: [-1, 1] },
-  { x: HAUS.x1, z: HAUS.z0, dreh: 2 * R, lang: BREIT, ecken: [1, 1] }, { x: ANBAU.x0, z: ANBAU.z1, dreh: 0, lang: BADBREIT, ecken: [1, 1] },
+/** Die Kanten, je eine an ihrem Hang: von wo bis wo, und ob es an den Enden um eine äußere (1) oder eine innere Ecke (−1) geht oder geradeaus weiter (0). */
+const [L, M] = ANBAUTEN, KANTEN: readonly { x: number; z: number; dreh: number; lang: number; ecken: readonly [number, number] }[] = [
+  { x: HAUS.x0, z: HAUS.z1, dreh: 0, lang: L.x0 - HAUS.x0, ecken: [1, -1] }, { x: M.x1, z: HAUS.z1, dreh: 0, lang: HAUS.x1 - M.x1, ecken: [-1, 1] },
+  { x: HAUS.x1, z: HAUS.z0, dreh: 2 * R, lang: BREIT, ecken: [1, 1] }, { x: L.x0, z: L.z1, dreh: 0, lang: L.b, ecken: [1, 0] }, { x: M.x0, z: M.z1, dreh: 0, lang: M.b, ecken: [0, 1] },
   { x: HAUS.x1, z: HAUS.z1, dreh: R, lang: TIEF, ecken: [1, 1] }, { x: HAUS.x0, z: HAUS.z0, dreh: -R, lang: TIEF, ecken: [1, 1] },
-  { x: ANBAU.x1, z: ANBAU.z1, dreh: R, lang: BADLANG, ecken: [1, -1] }, { x: ANBAU.x0, z: ANBAU.z0, dreh: -R, lang: BADLANG, ecken: [-1, 1] },
+  { x: M.x1, z: M.z1, dreh: R, lang: M.lang, ecken: [1, -1] }, { x: L.x0, z: L.z0, dreh: -R, lang: L.lang, ecken: [-1, 1] },
 ];
 /** Traufe: Untersicht aus Brettern, Sparrenköpfe, Blende und Regenrinne; dazu die Pfette, die den Spalt über der Wand schließt. Von hier unten sieht man vom Dach am meisten. */
 function kante(k: Bastler, { x, z, dreh, lang, ecken: [l, r] }: (typeof KANTEN)[number], fein: boolean): void {
@@ -222,22 +232,27 @@ function schornstein(k: Bastler, z: Zufall): void {
   });
 }
 
-const ziegelmass = (guete: Guete): Mass => (guete === 'hoch' ? { b: 1.26, reihe: 1.36, lang: 1.82 } : { b: 1.66, reihe: 1.84, lang: 2.4 });
+/** Drei Dächer brauchen viele: Kleiner geschnitten wären es aus der Luft mehr, als ein Handy trägt. */
+const ziegelmass = (guete: Guete): Mass => (guete === 'hoch' ? { b: 1.3, reihe: 1.4, lang: 1.87 } : { b: 1.66, reihe: 1.84, lang: 2.4 });
 /** `fest` bleibt, wo es ist, und zerfällt in Stücke, die einzeln wegbleiben; `oben` ragt über die Fläche hinaus und ist immer da. */
 function baue(k: Bastler, fest: Bone, oben: Bone, guete: Guete): void {
   const z = wuerfel(1187), fein = guete === 'hoch', mass = ziegelmass(guete);
   k.an(fest, () => {
-    for (const h of HAENGE) decke(k, z, h, mass, fein, 1);
+    for (const h of [...HAENGE, ...KLEINE_HAENGE.flat()]) decke(k, z, h, mass, fein, 1);
     for (const e of KANTEN) kante(k, e, fein);
     const p = (x: number, wo: number): Vector3 => new Vector3(x, dachhoehe(x, wo)!, wo);
-    const west = p(HAUS.x0 + HALB, HAUS.z0 + HALB), ost = p(HAUS.x1 - HALB, HAUS.z0 + HALB), mitte = (ANBAU.x0 + ANBAU.x1) / 2, sued = p(mitte, ANBAU.z1 - BADHALB);
-    for (const [ex, ez, zu] of [[HAUS.x0, HAUS.z0, west], [HAUS.x0, HAUS.z1, west], [HAUS.x1, HAUS.z0, ost], [HAUS.x1, HAUS.z1, ost], [ANBAU.x0, ANBAU.z1, sued], [ANBAU.x1, ANBAU.z1, sued]] as const) grat(k, z, new Vector3(ex, TRAUFE + 0.06, ez), zu.clone().setY(zu.y + 0.06), 1);
+    const west = p(HAUS.x0 + HALB, HAUS.z0 + HALB), ost = p(HAUS.x1 - HALB, HAUS.z0 + HALB);
+    for (const [ex, ez, zu] of [[HAUS.x0, HAUS.z0, west], [HAUS.x0, HAUS.z1, west], [HAUS.x1, HAUS.z0, ost], [HAUS.x1, HAUS.z1, ost], ...ANBAUTEN.flatMap((a) => { const sued = p((a.x0 + a.x1) / 2, a.z1 - a.halb); return [[a.x0, a.z1, sued], [a.x1, a.z1, sued]] as const; })] as const) grat(k, z, new Vector3(ex, TRAUFE + 0.06, ez), zu.clone().setY(zu.y + 0.06), 1);
     grat(k, z, west.clone().setY(west.y + 0.12), ost.clone().setY(ost.y + 0.12), 1.1);
-    grat(k, z, sued.clone().setY(sued.y + 0.12), new Vector3(mitte, sued.y + 0.12, HAUS.z1 - BADHALB), 1.1);
-    // In den beiden Kehlen liegt Blech.
-    const kehle = (h: Hang, s: 1 | -1, c0: number, c1: number): void => k.bei(h.rahmen, () => { const o = BADHALB / COS - 0.4, bei = (y: number): number => c0 + c1 * y; k.blatt((s > 0 ? [[bei(0.1) - 0.05, 0.1], [bei(0.1) + 0.5, 0.1], [bei(o) + 0.5, o], [bei(o) - 0.05, o]] : [[bei(0.1) - 0.5, 0.1], [bei(0.1) + 0.05, 0.1], [bei(o) + 0.05, o], [bei(o) - 0.5, o]]) as P2[], BLECH, [], 0.29); });
-    kehle(HAENGE[0]!, -1, ANBAU.x0 - HAUS.x0, COS); kehle(HAENGE[0]!, 1, ANBAU.x1 - HAUS.x0, -COS);
-    kehle(HAENGE[5]!, -1, BADLANG, COS); kehle(HAENGE[6]!, 1, 0, -COS);
+    for (const a of ANBAUTEN) { const mitte = (a.x0 + a.x1) / 2, sued = p(mitte, a.z1 - a.halb); grat(k, z, sued.clone().setY(sued.y + 0.12), new Vector3(mitte, sued.y + 0.12, HAUS.z1 - a.halb), 1.1); }
+    // In den Kehlen liegt Blech, und zwischen den beiden kleinen eine breite Rinne bis zur hinteren Kante.
+    const kehle = (h: Hang, halb: number, s: 1 | -1, c0: number, c1: number): void => k.bei(h.rahmen, () => { const o = halb / COS - 0.4, bei = (y: number): number => c0 + c1 * y; k.blatt((s > 0 ? [[bei(0.1) - 0.05, 0.1], [bei(0.1) + 0.5, 0.1], [bei(o) + 0.5, o], [bei(o) - 0.05, o]] : [[bei(0.1) - 0.5, 0.1], [bei(0.1) + 0.05, 0.1], [bei(o) + 0.05, o], [bei(o) - 0.5, o]]) as P2[], BLECH, [], 0.29); });
+    ANBAUTEN.forEach((a, i) => {
+      const [, rechts, links] = KLEINE_HAENGE[i]!;
+      kehle(HAENGE[0]!, a.halb, -1, a.x0 - HAUS.x0, COS); kehle(HAENGE[0]!, a.halb, 1, a.x1 - HAUS.x0, -COS);
+      kehle(rechts, a.halb, -1, a.lang, COS); kehle(links, a.halb, 1, 0, -COS);
+    });
+    k.bei(lage(RINNE, TRAUFE + 0.06, (L.z0 + L.z1) / 2), () => k.quader(1, 0.34, L.lang - 0.1, BLECH));
   });
   k.an(oben, () => {
     for (const g of GAUBEN) gaube(k, z, g, fein ? { b: 0.92, reihe: 0.98, lang: 1.34 } : { b: 1.3, reihe: 1.4, lang: 1.9 }, fein);
@@ -294,9 +309,9 @@ export class Ziegeldach {
   };
   /** Schaut etwas von diesem Stück zur Kamera? Die Kante sieht man auch von unten, alles andere nur, wer über seiner Fläche ist. An der Kehle zählen beide Dächer. */
   private zugewandt({ x, y, z }: Vector3): (s: Saeule) => boolean {
-    const vorn = new Set<Flaeche>([...GROSS, ...KLEIN].filter((f) => y > TRAUFE + f(x, z) * STEIGT)), KEHLE = 4;
+    const vorn = new Set<Flaeche>([...GROSS, ...KLEINE.flat()].filter((f) => y > TRAUFE + f(x, z) * STEIGT)), KEHLE = 4;
     return (s) => [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]].some(([a, b]) => {
-      const sx = s.x + a! * s.weit, sz = s.z + b! * s.weit, tiefste = (l: readonly Flaeche[]): Flaeche => l.reduce((m, g) => (g(sx, sz) < m(sx, sz) ? g : m)), gross = tiefste(GROSS), klein = tiefste(KLEIN), g = gross(sx, sz), k = sz > MAUER.z ? klein(sx, sz) : -Infinity;
+      const sx = s.x + a! * s.weit, sz = s.z + b! * s.weit, tiefste = (l: readonly Flaeche[]): Flaeche => l.reduce((m, g) => (g(sx, sz) < m(sx, sz) ? g : m)), gross = tiefste(GROSS), klein = tiefste(KLEINE[sx < RINNE ? 0 : 1]!), g = gross(sx, sz), k = sz > MAUER.z ? klein(sx, sz) : -Infinity;
       return Math.max(g, k) < 1.5 || (g > k - KEHLE && vorn.has(gross)) || (k > Math.max(0, g - KEHLE) && vorn.has(klein));
     });
   }

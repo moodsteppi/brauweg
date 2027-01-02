@@ -6,6 +6,7 @@
  *   Nicht getroffen wird, wer hinter einer Mauer ist, im Schuhkarton oder im Terrarium sitzt oder eben erst herauskam. Im Mauseloch schützt die Mauer nur
  *   vor dem Griff, nicht vor der Welle. Und wer unter dem Boden ist, ist nur neben einem Loch in Gefahr: Haut die Faust genau darauf,
  *   fliegt heraus, wer darunter steht oder gerade hindurchklettert, und wer nah daran ist, prallt gegen die Erdwand und liegt kurz.
+ *   Haut sie gegen das große Aquarium oder hinein, läuft eine Druckwelle durchs Wasser (becken.ts); umgeworfen wird darin niemand.
  *   Haut sie gegen den hohlen Baum im Wildgarten, fliegt genauso heraus, wer darin sitzt, durch das Loch zwischen den Wurzeln (gegenDenBaum).
  * Schreibt: alien.schlag (bis zum Einschlag), schlagPause (ab dem Drücken; sie steht, solange das Alien weg ist), schlagBis, griffPause;
  *   dinge (kaputt), krater, Figuren über wirfUm() aus welt.ts, den Flitzer über stosseFlitzer().
@@ -15,6 +16,8 @@ import { amHohenVorbei, dingFlaeche, freieSicht, imKarton, obersteFlaeche, unten
 import { handFrei, istUm, pause, stoert, zaehle } from './alien-hand.js';
 import { unerreichbar } from './bewegung.js';
 import { ausserReichweite } from './fliegerlage.js';
+import { amAquarium, druckwelle } from './becken.js';
+import { WASSER } from './beckenleben.js';
 import { hinterGlas } from './biosphaere.js';
 import { stosseFlitzer } from './flitzer.js';
 import { istWeg } from './sicht.js';
@@ -41,9 +44,11 @@ function zertruemmere(welt: Welt, ort: Punkt3): number[] {
   return dinge;
 }
 
-/** Nicht im Karton, hinter Glas oder im hohlen Baum, unter dem Boden, in einem Durchgang oder in der Hand. */
+/** Die Stelle im Wasser, die der Faust am nächsten ist. */
+const insBecken = ({ x, z }: Punkt): Punkt => ({ x: Math.min(WASSER.x1, Math.max(WASSER.x0, x)), z: Math.min(WASSER.z1, Math.max(WASSER.z0, z)) });
+/** Nicht im Karton, im Aquarium, hinter Glas oder im hohlen Baum, unter dem Boden, in einem Durchgang oder in der Hand. */
 export const laesstSichUmwerfen = (welt: Pick<Welt, 'zeit'>, f: Mensch): boolean =>
-  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !imKarton(f) && !ausserReichweite(f) && !hinterGlas(f) && !imBaum(f) && !haengtAnWand(f) && welt.zeit >= f.unangreifbarBis;
+  f.ort === 'haus' && !unerreichbar(f) && !f.gang && !untenDrin(f.y) && !f.taucht && !imKarton(f) && !ausserReichweite(f) && !hinterGlas(f) && !imBaum(f) && !haengtAnWand(f) && welt.zeit >= f.unangreifbarBis;
 
 /** Gerade unterwegs durch dieses Loch? Die ersten Durchgänge sind die Löcher. */
 const steckt = (f: Mensch, loch: number): boolean => f.gang?.nr === loch;
@@ -110,6 +115,7 @@ function einschlag(k: Kontext, ort: Punkt3): void {
     wirfUm(f, ort, 1 - d / SCHLAG.umkreis);
   }
   // Nach der Welle: Wer eben aus dem Loch flog, den wirft sie nicht gleich noch einmal um.
+  if (amAquarium(ort)) druckwelle(k, { ...insBecken(ort), y: Math.max(0.5, welt.alien.hand.y - ALIEN.schweben) });
   insLoch(k, ort);
   gegenDenBaum(k, ort);
   // Danach: Wer darin saß, ist eben hinausgeflogen.

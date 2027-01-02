@@ -84,7 +84,8 @@ test('aus dem Schuhkarton nehmen sie mal die Leiter und mal den Sprungweg, jeden
     const r = allein(s), neu = lausche(r), schon = new Set<number>();
     // Wie nach einem Fang: Das Loch vom Anfang ist zu, und einer der Sprungwege ist offen.
     neuerWeg({ welt: r.welt, zufall: zufallAus(s) });
-    while (schon.size < 3 && r.welt.zeit < 25) {
+    // Wer zweimal vom Sprungweg fällt, braucht gut vierzig Sekunden. Um die Zeit geht es hier nicht, nur um den Weg.
+    while (schon.size < 3 && r.welt.zeit < 50) {
       r.schritt();
       for (const e of neu()) if (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]!.karton && !schon.has(e.mensch)) { schon.add(e.mensch); nahm[DURCHGAENGE[e.durchgang]!.art === 'leiter' ? 'leiter' : 'sprung']++; }
     }
@@ -113,10 +114,13 @@ test('fällt er beim Springen immer wieder hinunter, nimmt er nach einer Weile d
 
 test('beim Schlüsselsammeln ist der eine deutlich stärker, der andere deutlich schwächer', () => {
   const je = { stark: [] as number[], schwach: [] as number[] }, riegel = { gemischt: [] as number[], gleich: [] as number[] };
-  for (let s = 1; s <= 6; s++) {
+  // Über 18 Startwerte sind es drei zu eins; sechs allein streuen zu sehr.
+  for (let s = 1; s <= 12; s++) {
     // Reihum auf jedem Platz einmal der Geschickte, der Gewöhnliche und der Ungeschickte.
     const geschick = (nr: number): number => ((nr + s) % 3) - 1, gemischt = sammeln(allein(s, (nr) => ({ ...GEWOEHNLICH, geschick: geschick(nr) })));
     gemischt.schluessel.forEach((n, nr) => { if (geschick(nr) === 1) je.stark.push(n); else if (geschick(nr) === -1) je.schwach.push(n); });
+    // Für die Schlüssel braucht es zwölf Startwerte: Bei sechs kamen je nach Wegenetz Verhältnisse zwischen 1,5 und 3 heraus. Die Riegel streuen weniger.
+    if (s > 6) continue;
     riegel.gemischt.push(...gemischt.riegel);
     riegel.gleich.push(...sammeln(allein(s, () => GEWOEHNLICH)).riegel);
   }

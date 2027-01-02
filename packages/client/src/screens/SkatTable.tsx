@@ -11,6 +11,7 @@ import {
   Avatar,
   HandCard,
   LetzterStich,
+  partieEnde,
   PartyEnd,
   RegelBlatt,
   Ruecken,
@@ -184,7 +185,16 @@ export function SkatTable({
    * aus. Ist die vorgemerkte Karte dann nicht bedienbar, verfaellt sie.
    */
   const [vorgemerkt, setVorgemerkt] = useState<number | null>(null);
-  const stichPhase = view?.view.round?.phase === 'stich';
+  const ende = partieEnde(
+    view,
+    view?.view.finished,
+    table,
+    // `roundIndex` steigt mit jeder abgerechneten Gabe, ist hier also ihre Zahl.
+    view && { gespielt: view.view.roundIndex, geplant: view.view.totalRounds },
+  );
+  // Nach dem Ende fliegt auch keine vorgemerkte Karte mehr los: Die Gabe steht
+  // beim Abbruch weiter auf „Stich“.
+  const stichPhase = !ende.vorbei && view?.view.round?.phase === 'stich';
   const legalKey =
     stichPhase && view?.view.round?.isMyTurn
       ? (view?.view.round?.legal ?? []).map((c) => c.id).join('.')
@@ -270,7 +280,13 @@ export function SkatTable({
     );
   }
 
-  if (view.view.finished) {
+  /*
+   * Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie
+   * wegtippt. Am Uebungstisch ist es die einzige: Dort endet die Partie immer
+   * mit ihrer ersten Gabe.
+   */
+  const schlussblatt = ende.abgebrochen && round?.phase === 'vorbei' && !!round.result && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
     return (
       <PartyEnd
         view={view}
@@ -279,6 +295,7 @@ export function SkatTable({
         spielerName={spielerName}
         onLeave={onLeave}
         kt={ktNeu ? { spiel: 'skat', figuren: ktFiguren } : undefined}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: view.view.roundIndex } : undefined}
       />
     );
   }
@@ -293,7 +310,22 @@ export function SkatTable({
   }
 
   const meinSitz = round.seat;
+  // Zuschauer sehen den Tisch vom ersten Platz aus, sitzen dort aber nicht:
+  // keine Knoepfe, kein „Du bist am Zug", kein „Weiter" an den Server.
+  const zuschauer = view.seat === null;
+  const weiter = (): void => {
+    // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+    if (!zuschauer && !schlussblatt) send({ type: 'weiter' });
+    setAbrechnungWeg(true);
+  };
+  // Fuer Zuschauer ist `isMyTurn` immer falsch. Der Platz unten soll trotzdem
+  // leuchten, wenn er dran ist, wie die beiden oben.
+  const untenAktiv = round.turn === meinSitz;
   const gegner = [0, 1, 2].filter((s) => s !== meinSitz);
+  // In der Zwischenpause zaehlt der Server schon die naechste Gabe. Kopf und
+  // Abrechnung gehoeren aber noch zur beendeten.
+  const beendet = view.view.beendet ?? null;
+  const bock = beendet?.bock ?? view.view.bock;
   const deadline = view.turnDeadline ?? null;
   const spielbar = new Set(round.legal.map((c) => c.id));
   const sticht = new Set(round.trumpfKeys);
@@ -332,12 +364,13 @@ export function SkatTable({
         </button>
         <div className="doko-top-mid">
           <strong>
-            {tf('skat.gabe', { nummer: view.view.roundIndex + 1, gesamt: view.view.totalRounds })}
-            {view.view.bock > 1 && (
-              <span className="doko-bock">{tf('skat.bock', { faktor: view.view.bock })}</span>
-            )}
+            {tf('skat.gabe', {
+              nummer: beendet?.nummer ?? view.view.roundIndex + 1,
+              gesamt: view.view.totalRounds,
+            })}
+            {bock > 1 && <span className="doko-bock">{tf('skat.bock', { faktor: bock })}</span>}
           </strong>
-          <span className="muted">{phasenText(round, meinSitz)}</span>
+          <span className="muted">{phasenText(round, zuschauer ? null : meinSitz)}</span>
         </div>
         {/* Dieselben Werkzeuge wie am Doppelkopftisch: Sie fehlten hier
             schlicht, nicht weil Skat sie nicht braeuchte. */}
@@ -399,9 +432,7 @@ export function SkatTable({
                 haltung={h.haltung}
                 anlass={h.anlass}
                 zustand={{
-                  aktiv:
-                    (round.turn === seat && round.phase === 'stich') ||
-                    (round.phase === 'reizen' && round.reiz.amZug === seat),
+                  aktiv: round.turn === seat,
                   partei: round.declarer === seat ? 'allein' : null,
                   weg: view.leftSeats.includes(seat),
                   sieger: ktSignale.get(seat)?.sieger ?? false,
@@ -421,9 +452,8 @@ export function SkatTable({
             round={round}
             deck={deck}
             score={view.view.scores[seat] ?? 0}
-            active={round.turn === seat && round.phase === 'stich'}
-            reizAktiv={round.phase === 'reizen' && round.reiz.amZug === seat}
-            deadline={round.turn === seat || round.reiz.amZug === seat ? deadline : null}
+            active={round.turn === seat}
+            deadline={round.turn === seat ? deadline : null}
             emote={emotes[seat] ?? null}
           />
         ))}
@@ -521,13 +551,13 @@ export function SkatTable({
         <span className="doko-me-avatar">
           {emotes[meinSitz] && <EmoteBlase emote={emotes[meinSitz]!} />}
           {ktNeu ? (
-            <KtEigenesBild figur={ktFiguren.get(meinSitz) ?? 'basis'} aktiv={round.isMyTurn} />
+            <KtEigenesBild figur={ktFiguren.get(meinSitz) ?? 'basis'} aktiv={untenAktiv} />
           ) : (
             <Avatar
               name={nameOf(meinSitz)}
               seatIndex={meinSitz}
-              active={round.isMyTurn}
-              deadline={round.isMyTurn ? deadline : null}
+              active={untenAktiv}
+              deadline={untenAktiv ? deadline : null}
               avatarUrl={table?.seats.find((s) => s.seat === meinSitz)?.avatarUrl ?? null}
               you
             />
@@ -543,7 +573,7 @@ export function SkatTable({
           </span>
         </div>
         <StichStapel count={round.trickCounts[meinSitz] ?? 0} />
-        {round.isMyTurn && deadline !== null && <TurnClock deadline={deadline} />}
+        {untenAktiv && deadline !== null && <TurnClock deadline={deadline} />}
       </div>
 
       {/* Uebungsrunde aus dem Lernpfad: ein Satz zur Lage (lernen/SkatTipp.tsx). */}
@@ -568,26 +598,21 @@ export function SkatTable({
             onMark={imDruecken ? toggleDruecken : toggleVormerken}
           />
         ))}
-        {hand.length === 0 && <span className="muted">{t('skat.keineKarten')}</span>}
+        {hand.length === 0 && !zuschauer && <span className="muted">{t('skat.keineKarten')}</span>}
       </div>
 
       {/* Die Schaltflaechen des jeweiligen Abschnitts. */}
-      <SkatAktionen
-        round={round}
-        kann={kann}
-        gedrueckt={gedrueckt}
-        send={send}
-        onWeiter={() => {
-          send({ type: 'weiter' });
-          setAbrechnungWeg(true);
-        }}
-      />
+      {!zuschauer && (
+        <SkatAktionen round={round} kann={kann} gedrueckt={gedrueckt} send={send} onWeiter={weiter} />
+      )}
 
-      <EmoteLeiste
-        besessen={meineEmotes}
-        onSenden={sendEmote}
-        onKaufen={() => setZeigeEmoteHinweis(true)}
-      />
+      {!zuschauer && (
+        <EmoteLeiste
+          besessen={meineEmotes}
+          onSenden={sendEmote}
+          onKaufen={() => setZeigeEmoteHinweis(true)}
+        />
+      )}
 
       {zeigeEmoteHinweis && (
         <ZurufHinweis
@@ -613,21 +638,19 @@ export function SkatTable({
       {zeigeAbrechnung && round.result && (
         <Rundenblatt
           round={round}
+          beendet={beendet}
           scores={view.view.scores}
           nameOf={nameOf}
           figurOf={ktNeu ? (seat) => ktFiguren.get(seat) : undefined}
-          onWeiter={() => {
-            send({ type: 'weiter' });
-            setAbrechnungWeg(true);
-          }}
+          onWeiter={weiter}
         />
       )}
     </div>
   );
 }
 
-/** Was gerade zu tun ist, in einem Satz. */
-function phasenText(round: SkatRoundView, meinSitz: number): string {
+/** Was gerade zu tun ist, in einem Satz. Zuschauer haben keinen Sitz (`null`). */
+function phasenText(round: SkatRoundView, meinSitz: number | null): string {
   if (round.phase === 'vorbei') return t('skat.phase.vorbei');
   const dran = round.isMyTurn;
   switch (round.phase) {
@@ -645,7 +668,7 @@ function phasenText(round: SkatRoundView, meinSitz: number): string {
     case 'stich':
       // Vorher stand hier „Du ist am Zug", wenn der eigene Sitz dran war, die
       // Sicht aber noch nicht `isMyTurn` meldete — als ganzer Satz je Fall.
-      return t(dran || round.turn === meinSitz ? 'skat.phase.stichDu' : 'skat.phase.stich');
+      return t(dran || (meinSitz !== null && round.turn === meinSitz) ? 'skat.phase.stichDu' : 'skat.phase.stich');
     default:
       return '';
   }
@@ -916,7 +939,8 @@ function ReizZeileAnzeige({ zeile }: { zeile: SkatReizZeile }): React.JSX.Elemen
 }
 
 /**
- * Die Ansage: Spielart waehlen, im Handspiel dazu die Zusatzstufen. Der Server
+ * Die Ansage: Spielart waehlen, im Handspiel dazu die Zusatzstufen. Null Ouvert
+ * geht auch, wenn der Skat aufgenommen wurde. Der Server
  * prueft die Kombination erneut; verlangt Schwarz etwa Schneider, ergaenzt er
  * das selbst, deshalb schickt dieses Blatt nur, was angetippt wurde.
  */
@@ -938,8 +962,9 @@ function AnsagePanel({
   const [patrouillen, setPatrouillen] = useState<string[]>([]);
 
   const istNull = spiel === 'null';
-  // Zusatzstufen gibt es nur im Handspiel; bei Null nur Ouvert.
-  const zusatzMoeglich = handSpiel && spiel !== null;
+  // Schneider, Schwarz und Ouvert gibt es nur im Handspiel. Null ist die
+  // Ausnahme: kein Schneider, kein Schwarz, dafuer Ouvert mit und ohne Hand.
+  const zusatzMoeglich = spiel !== null && (handSpiel || istNull);
   // Patrouillen zeigt die Sicht nur, wenn der Tisch sie spielt UND man sie
   // wirklich hat. Im Nullspiel gibt es keine Spielstufen, also auch keine.
   const patrouillenMoeglich = meinePatrouillen.length > 0 && spiel !== null && !istNull;
@@ -1040,7 +1065,9 @@ function AnsagePanel({
           send({
             type: 'ansage',
             spiel,
-            ouvert,
+            // Das Haekchen kann von Null stehen geblieben sein; ohne Hand
+            // lehnt der Server Ouvert zu jeder anderen Spielart ab.
+            ouvert: zusatzMoeglich && ouvert,
             schneider: istNull ? false : schneider,
             schwarz: istNull ? false : schwarz,
             patrouillen: patrouillenMoeglich ? patrouillen : [],
@@ -1068,7 +1095,6 @@ function GegnerSitz({
   deck,
   score,
   active,
-  reizAktiv,
   deadline,
   emote,
 }: {
@@ -1083,7 +1109,6 @@ function GegnerSitz({
   deck: Deck;
   score: number;
   active: boolean;
-  reizAktiv: boolean;
   deadline: number | null;
   emote: string | null;
 }): React.JSX.Element {
@@ -1092,7 +1117,7 @@ function GegnerSitz({
     return (
       <KtPlatz
         slot={slot as Slot}
-        aktiv={active || reizAktiv}
+        aktiv={active}
         partei={istDeclarer ? 'allein' : null}
         name={
           accountId ? (
@@ -1105,7 +1130,7 @@ function GegnerSitz({
         }
         punkte={score}
         band={istDeclarer ? <em className="kt-band kt-band--allein">{t('skat.alleinspieler')}</em> : null}
-        uhr={(active || reizAktiv) && deadline !== null ? <TurnClock deadline={deadline} /> : null}
+        uhr={active && deadline !== null ? <TurnClock deadline={deadline} /> : null}
         marken={round.dealer === seat ? <em className="doko-tag">{t('skat.geber')}</em> : null}
         zuruf={emote ? <EmoteBlase emote={emote} /> : null}
         count={round.handCounts[seat] ?? 0}
@@ -1119,11 +1144,11 @@ function GegnerSitz({
     );
   }
   return (
-    <div className={`doko-opp at-${slot}${active || reizAktiv ? ' is-active' : ''}`}>
+    <div className={`doko-opp at-${slot}${active ? ' is-active' : ''}`}>
       <Avatar
         name={name}
         seatIndex={seat}
-        active={active || reizAktiv}
+        active={active}
         deadline={deadline}
         isBot={!accountId}
       />
@@ -1151,12 +1176,15 @@ function GegnerSitz({
 /** Abrechnung einer Gabe: Spielart, Ausgang und die Punkte je Sitz. */
 function Rundenblatt({
   round,
+  beendet,
   scores,
   nameOf,
   figurOf,
   onWeiter,
 }: {
   round: SkatRoundView;
+  /** Nummer, Bock und Punkte dieser Gabe; null bei aelteren Servern. */
+  beendet: NonNullable<SkatGameView['beendet']> | null;
   scores: Record<number, number>;
   nameOf: (seat: number) => string;
   /** Neuer Kartentisch: Skin-Porträt vor dem Namen. */
@@ -1174,6 +1202,10 @@ function Rundenblatt({
   };
   const r = round.result!;
   const istRamsch = r.gameType.kind === 'ramsch';
+  // `result.punkte` ist der Wert der Gabe ohne Bock. Gezeigt wird, was
+  // wirklich auf das Konto kam, sonst passt die Liste nicht zum Gesamtstand.
+  const punkte = beendet?.punkte ?? r.punkte;
+  const bock = beendet?.bock ?? 1;
 
   return (
     <div className="doko-sheet" onClick={onWeiter}>
@@ -1215,12 +1247,14 @@ function Rundenblatt({
           </p>
         )}
 
+        {bock > 1 && <p className="muted">{tf('skat.ergebnis.bock', { faktor: bock })}</p>}
+
         <ol className="skat-abrechnung">
           {[0, 1, 2].map((seat) => (
             <li key={seat}>
               {kopf(seat)}
-              <span className={(r.punkte[seat] ?? 0) < 0 ? 'skat-minus' : undefined}>
-                {(r.punkte[seat] ?? 0) > 0 ? `+${r.punkte[seat]}` : (r.punkte[seat] ?? 0)}
+              <span className={(punkte[seat] ?? 0) < 0 ? 'skat-minus' : undefined}>
+                {(punkte[seat] ?? 0) > 0 ? `+${punkte[seat]}` : (punkte[seat] ?? 0)}
               </span>
             </li>
           ))}

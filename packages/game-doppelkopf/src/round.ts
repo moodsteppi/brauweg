@@ -46,7 +46,7 @@ import {
 import { type VorbehaltKind, resolveVorbehalte } from './vorbehalte.js';
 import { canAnnounceArmut, handoverSize } from './armut.js';
 import { schmeissOption } from './schmeiss.js';
-import { resolveHochzeit } from './hochzeit.js';
+import { resolveHochzeit, sticheVorKlaerung } from './hochzeit.js';
 
 export type RoundPhase =
   | 'vorbehalt'
@@ -177,8 +177,9 @@ export interface RoundState {
   /**
    * Weitere offene Pflichten hinter der sichtbaren.
    *
-   * Armut und Schweine schlagen beide vor dem ersten Stich zu, es koennen also
-   * zwei Pflichten gleichzeitig offen sein. Sichtbar ist immer nur der Kopf
+   * Armut und Schweine schlagen beide vor dem ersten Stich zu, in der Hochzeit
+   * Schweine und Klaerungsstich im selben Moment. Es koennen also zwei Pflichten
+   * gleichzeitig offen sein. Sichtbar ist immer nur der Kopf
    * (`pendingPflichtansage`) — Protokoll, Adapter und Client bleiben dadurch
    * unveraendert und sehen weiter genau eine Abfrage auf einmal.
    */
@@ -510,7 +511,11 @@ function resolveVorbehaltPhase(state: RoundState): RoundState {
  * die Runde geworden ist.
  *
  * Die Hochzeit fehlt in dieser Liste mit Absicht — sie loest erst am
- * Klaerungsstich aus, weil vorher die Parteien nicht feststehen.
+ * Klaerungsstich aus, weil vorher die Parteien nicht feststehen. Aus demselben
+ * Grund trifft die Schweine-Pflicht hier in einer Hochzeit nur die Braut: Jeder
+ * andere Halter kann noch ihr Partner werden, und ein jetzt gebuchtes Kontra
+ * bliebe dann bei den Gegnern stehen. Er ist nach der Klaerung dran, siehe
+ * `mitSchweinenNachKlaerung`.
  */
 function mitRundenbeginnPflichten(state: RoundState): RoundState {
   if (!state.rs.pflichtansage) return state;
@@ -520,7 +525,9 @@ function mitRundenbeginnPflichten(state: RoundState): RoundState {
   let next = state;
   if (state.rs.pflichtansageSchweine) {
     for (const seat of state.seats) {
-      if (state.schweinchen[seat]) next = pflichtEinreihen(next, seat, 'schweine');
+      if (state.schweinchen[seat] && kenntPartei(state, seat)) {
+        next = pflichtEinreihen(next, seat, 'schweine');
+      }
     }
   }
   if (state.rs.pflichtansageArmut && state.armut) {
@@ -530,26 +537,55 @@ function mitRundenbeginnPflichten(state: RoundState): RoundState {
 }
 
 /**
- * Haengt eine Pflicht an. Ist noch keine offen, wird sie sofort sichtbar,
- * sonst wartet sie hinter der laufenden.
+ * Die Schweine-Pflichten, die auf die Klaerung der Hochzeit warten mussten.
  *
- * Kein `canDecline`: Diese Pflichten haengen nicht an einer Augenzahl, sondern
- * an einer Tatsache auf der Hand. Es gibt keine moralische Zwischenstufe, an
- * der man abwaegen koennte.
+ * Die Braut ist nicht dabei, sie war schon vor dem ersten Stich dran. Wer in
+ * einer Hochzeit schon angesagt hat, ohne die Braut zu sein, kann das nur in
+ * einer Runde getan haben, die vor dieser Regel begonnen hat; er wird nicht ein
+ * zweites Mal verpflichtet.
+ */
+function mitSchweinenNachKlaerung(state: RoundState): RoundState {
+  if (!state.rs.pflichtansage || !state.rs.pflichtansageSchweine) return state;
+
+  let next = state;
+  for (const seat of state.seats) {
+    if (seat === state.hochzeitBride || !state.schweinchen[seat]) continue;
+    if (state.ansagen.some((a) => a.seat === seat)) continue;
+    next = pflichtEinreihen(next, seat, 'schweine');
+  }
+  return next;
+}
+
+/**
+ * Haengt eine Pflicht an, die schon an einer Tatsache auf der Hand haengt.
+ *
+ * Kein `canDecline`: Es geht nicht um eine Augenzahl, es gibt also keine
+ * moralische Zwischenstufe, an der man abwaegen koennte.
  */
 function pflichtEinreihen(
   state: RoundState,
   seat: number,
   reason: PflichtansageReason,
 ): RoundState {
-  if (nextOpenLevel(state.announcements, partyOf(state, seat)) === null) return state;
-
-  const entry: PendingPflichtansage = {
+  return pflichtAnhaengen(state, {
     seat,
     trickPoints: 0,
     canDecline: false,
     reason,
-  };
+  });
+}
+
+/**
+ * Haengt eine Pflicht an. Ist noch keine offen, wird sie sofort sichtbar,
+ * sonst wartet sie hinter der laufenden — nie ueberschreibt eine die andere.
+ * Steht die Partei schon am Ende der Leiter, ist nichts mehr zu fordern.
+ */
+function pflichtAnhaengen(
+  state: RoundState,
+  entry: PendingPflichtansage,
+): RoundState {
+  if (offeneStufe(state, entry.seat) === null) return state;
+
   return state.pendingPflichtansage === null
     ? { ...state, pendingPflichtansage: entry }
     : {
@@ -859,6 +895,9 @@ function applyPlayCard(
   const warGeklaert = next.hochzeitResolved;
   next = maybeResolveHochzeit(next);
   const jetztGeklaert = !warGeklaert && next.hochzeitResolved;
+  // Erst die Schweine, dann der Stich: dieselbe Reihenfolge wie im Normalspiel,
+  // wo die Schweine vor dem ersten Stich dran sind.
+  if (jetztGeklaert) next = mitSchweinenNachKlaerung(next);
   next = maybeCheckPflichtansage(next, trick, tricks.length, jetztGeklaert);
 
   const done = state.seats.every((s) => next.hands[s].length === 0);
@@ -929,23 +968,56 @@ function maybeCheckPflichtansage(
   const check = checkPflichtansage(merk.rs, trick);
   if (check.kind === 'none' || check.seat === null) return merk;
 
-  // Steht die Partei schon auf schwarz, ist nichts mehr zu fordern.
-  const party = partyOf(merk, check.seat);
-  if (nextOpenLevel(merk.announcements, party) === null) return merk;
-
-  return {
-    ...merk,
-    pendingPflichtansage: {
-      seat: check.seat,
-      trickPoints: check.trickPoints,
-      canDecline: check.canDecline,
-      reason: istHochzeit && istBezug ? 'hochzeit' : 'trick',
-    },
-  };
+  return pflichtAnhaengen(merk, {
+    seat: check.seat,
+    trickPoints: check.trickPoints,
+    canDecline: check.canDecline,
+    reason: istHochzeit && istBezug ? 'hochzeit' : 'trick',
+  });
 }
 
 function partyOf(state: RoundState, seat: number): Party {
   return state.reSeats.includes(seat) ? 're' : 'kontra';
+}
+
+/**
+ * Hat dieser Sitz eine Partei, und steht sie schon fest?
+ *
+ * Wer am 5er-Tisch aussetzt, hat keine. In einer ungeklaerten Hochzeit ist
+ * allein die Braut sicher Re, jeder andere kann noch ihr Partner werden.
+ * `partyOf` nennt beide Kontra — das ist ein Platzhalter und keine Auskunft,
+ * und eine Ansage darauf zaehlte fuer die falsche Seite.
+ */
+function kenntPartei(state: RoundState, seat: number): boolean {
+  if (!state.seats.includes(seat)) return false;
+  return (
+    state.gameType.kind !== 'hochzeit' ||
+    state.hochzeitResolved ||
+    seat === state.hochzeitBride
+  );
+}
+
+/**
+ * Eigene Karten, wie die Ansagefrist sie zaehlt.
+ *
+ * In der Hochzeit beginnt die Frist fuer alle erst mit dem Klaerungsstich, die
+ * Stiche davor zaehlen nicht mit (siehe `sticheVorKlaerung`).
+ */
+function kartenFuerFrist(state: RoundState, seat: number): number {
+  const gelegt = state.cardsPlayed[seat];
+  if (state.gameType.kind !== 'hochzeit' || state.hochzeitBride === null) {
+    return gelegt;
+  }
+  return gelegt - sticheVorKlaerung(state.tricks, state.hochzeitBride, state.rs);
+}
+
+/** Stufe, die eine Pflicht von diesem Sitz jetzt verlangt; null: keine mehr. */
+function offeneStufe(state: RoundState, seat: number): AbsageLevel | null {
+  return nextOpenLevel(
+    state.announcements,
+    partyOf(state, seat),
+    state.rs.absagen,
+  );
 }
 
 /**
@@ -955,6 +1027,9 @@ function partyOf(state: RoundState, seat: number): Party {
  */
 function pflichtansageDroht(state: RoundState): boolean {
   if (!state.rs.pflichtansage) return false;
+  // Ohne Absagen gibt es ueber Re/Kontra keine Stufe: Eine Pflicht kann eine
+  // freiwillige Ansage dann nicht hochheben.
+  if (!state.rs.absagen) return false;
   // Im Solo ohne ausdrueckliche Erlaubnis feuert keine Pflicht — dann darf der
   // Bot ohne Eskalationsgefahr ansagen.
   if (state.gameType.kind === 'solo' && !state.rs.pflichtansageImSolo) return false;
@@ -988,7 +1063,10 @@ function applyAnnounce(
   if (state.phase !== 'playing') fail('Ansagen nur waehrend des Spiels');
   if (!state.rs.announcements) fail('Ansagen sind deaktiviert');
   if (a.level > 0 && !state.rs.absagen) fail('Absagen sind deaktiviert');
-  if (!mayAnnounce(a.level, state.cardsPlayed[a.seat])) fail('Ansagefrist abgelaufen');
+  if (!kenntPartei(state, a.seat)) {
+    fail('Ansagen darf nur, wer mitspielt und seine Partei kennt');
+  }
+  if (!mayAnnounce(a.level, kartenFuerFrist(state, a.seat))) fail('Ansagefrist abgelaufen');
 
   const party = partyOf(state, a.seat);
   return setAnnouncement(state, a.seat, party, a.level);
@@ -1064,28 +1142,43 @@ function applyPflichtansage(
     pending.reason === 'trick' || pending.reason === 'hochzeit';
   const kette = state.pflichtansageKette || (a.accept && amBezugsstich);
 
-  // Die naechste wartende Pflicht rueckt nach und wird damit sichtbar.
-  const [naechste, ...rest] = state.pflichtansageWarteschlange;
   const cleared: RoundState = {
     ...state,
-    pendingPflichtansage: naechste ?? null,
-    pflichtansageWarteschlange: rest,
+    pendingPflichtansage: null,
     pflichtansageKette: kette,
   };
-  if (!a.accept) return cleared;
+  if (!a.accept) return pflichtNachruecken(cleared);
 
   /*
    * Die Pflicht ist die naechste OFFENE Stufe der Partei, nicht stur Re.
    *
    * Vorher stand hier eine feste 0. Hatte die Partei schon Re gesagt, lief die
    * Pflichtansage damit in "Re steht schon" — die Ansage wurde nicht
-   * hochgehandelt, sondern verfiel. Steht die Partei schon auf schwarz, gibt es
-   * nichts mehr zu fordern und die Pflicht verfaellt still.
+   * hochgehandelt, sondern verfiel. Steht die Partei schon am Ende der Leiter,
+   * gibt es nichts mehr zu fordern und die Pflicht verfaellt still.
    */
-  const party = partyOf(state, a.seat);
-  const level = nextOpenLevel(state.announcements, party);
-  if (level === null) return cleared;
-  return setAnnouncement(cleared, a.seat, party, level);
+  const level = offeneStufe(state, a.seat);
+  if (level === null) return pflichtNachruecken(cleared);
+  return pflichtNachruecken(
+    setAnnouncement(cleared, a.seat, partyOf(state, a.seat), level),
+  );
+}
+
+/**
+ * Die naechste wartende Pflicht rueckt nach und wird damit sichtbar.
+ *
+ * Gefragt wird erst NACH der eben gemachten Ansage: Hat sie die Partei ans Ende
+ * der Leiter gebracht (ohne Absagen ist das schon Re beziehungsweise Kontra),
+ * verfaellt die wartende Pflicht, statt eine Abfrage ohne Wirkung zu zeigen.
+ */
+function pflichtNachruecken(state: RoundState): RoundState {
+  const warten = state.pflichtansageWarteschlange;
+  const i = warten.findIndex((p) => offeneStufe(state, p.seat) !== null);
+  return {
+    ...state,
+    pendingPflichtansage: i < 0 ? null : warten[i],
+    pflichtansageWarteschlange: i < 0 ? [] : warten.slice(i + 1),
+  };
 }
 
 function finish(state: RoundState): RoundState {
@@ -1159,7 +1252,10 @@ export interface PlayerView {
    */
   readonly vorbehalte: readonly SichtbarerVorbehalt[];
   readonly ansagen: readonly AnsageEntry[];
-  /** Eigene Partei. Bei ungeklaerter Hochzeit null. */
+  /**
+   * Eigene Partei. null, solange sie nicht feststeht (ungeklaerte Hochzeit,
+   * ausser fuer die Braut), und fuer den, der am 5er-Tisch aussetzt.
+   */
   readonly myParty: Party | null;
   /** Oeffentlich bekannte Parteizugehoerigkeit anderer Sitze. */
   readonly knownParties: Readonly<Record<number, Party>>;
@@ -1262,6 +1358,16 @@ export interface PlayerView {
     readonly awaiting: 'decide' | 'handover' | 'return' | null;
     readonly handoverSize: number;
   };
+  /**
+   * Wer die Armut spielt, null ohne Armut. Aus `vorbehalte` laesst es sich
+   * nicht ablesen: Dort steht fuer den Betrachter auch seine eigene, unterlegene.
+   */
+  readonly armutSitz: number | null;
+  /**
+   * Wie viele Truempfe bei der Armut zurueckkamen, sobald getauscht ist. Nur
+   * mit `armutAnnounceReturnedTrumps`, sonst null: Dann sagt es niemand an.
+   */
+  readonly ruecktruempfe: number | null;
 }
 
 /**
@@ -1345,7 +1451,9 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
   if (state.phase === 'finished') state.seats.forEach(reveal);
 
   const myParty: Party | null =
-    state.reSeats.length === 0 ? null : partyOf(state, seat);
+    state.reSeats.length === 0 || !kenntPartei(state, seat)
+      ? null
+      : partyOf(state, seat);
 
   const actor = currentActor(state);
   const isMyTurn = actor === seat;
@@ -1353,12 +1461,12 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
   // seine Antwort noch schuldet, darf trotzdem erklaeren.
   const darfErklaeren = vorbehaltOffen(state).includes(seat);
 
-  // Legale Ansagen der eigenen Partei — dieselbe Frist wie in legalActions des
-  // Adapters (mayAnnounce bemisst sie an den eigenen gespielten Karten, nicht
-  // am Zugrecht). Hier gerechnet, damit der Bot sie nur ablesen muss.
+  // Legale Ansagen der eigenen Partei. Die Frist haengt an den eigenen
+  // gespielten Karten, nicht am Zugrecht. Hier gerechnet, damit Adapter und Bot
+  // sie nur ablesen muessen.
   const announceOptions: AbsageLevel[] = [];
   if (state.phase === 'playing' && myParty && state.rs.announcements) {
-    const own = state.cardsPlayed[seat] ?? 0;
+    const own = kartenFuerFrist(state, seat);
     const made = myParty === 're' ? state.announcements.re : state.announcements.kontra;
     const absage =
       myParty === 're' ? state.announcements.reAbsage : state.announcements.kontraAbsage;
@@ -1454,6 +1562,9 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
       imSolo: state.rs.spInSolo,
     },
     armut: { role, awaiting, handoverSize },
+    armutSitz: a ? a.seat : null,
+    ruecktruempfe:
+      state.rs.armutAnnounceReturnedTrumps && a?.handoverDone ? a.returnedTrumps : null,
   };
 }
 

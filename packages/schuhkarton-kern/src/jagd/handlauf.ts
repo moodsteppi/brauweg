@@ -5,9 +5,11 @@
  * Reine Rechnung, ohne Welt: Wohin sie will und ob sie es eilig hat, sagt der Aufrufer.
  */
 import { BETT, PAPPE, amHohenVorbei, bremst, obersteFlaeche, unterBett } from './arena.js';
+import { DECKEL } from './aquarium.js';
+import { ueberWasser } from './beckenleben.js';
 import { insHaus } from './grund.js';
 import type { Flaeche, Punkt, Punkt3 } from './typen.js';
-import { ALIEN, DT, PANNE, WAFFE } from './werte.js';
+import { ALIEN, DT, PANNE, TAUCHEN, WAFFE } from './werte.js';
 
 const abstand = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -58,9 +60,10 @@ export const imHaus = (p: Punkt): Punkt => insHaus(p);
 
 export function handTakt({ ort, v, hoch }: Handlauf, w: Handziel, fest: readonly Flaeche[], dt: number): Handlauf {
   const ziel = amHohenVorbei(w.last === null ? w.ziel : imHaus(w.ziel));
+  // Sucht sie jemanden oben auf dem Deckel vom Aquarium, bleibt sie darüber und trocken.
   // Zwischen den Stapeln unter dem Bett stochert sie nur, wenn sie dort etwas will. Wer in den Garten zeigt, dessen Hand zieht darüber hinweg.
-  const gebremst = bremst(ort, unterBett(ziel) ? w.sucht : BETT.oben);
-  const tempo = ALIEN.handTempo * (w.eilt ? ALIEN.sprint : 1) * (w.langsam ? PANNE.langsam : 1) * (w.bewaffnet ? WAFFE.tempo : 1) * (gebremst ? ALIEN.geistern : 1);
+  const gebremst = bremst(ort, unterBett(ziel) ? w.sucht : BETT.oben), nass = ueberWasser(ort) && w.sucht < DECKEL.hoehe - 0.05, zaeh = nass ? TAUCHEN.hand : 1;
+  const tempo = ALIEN.handTempo * (w.eilt ? ALIEN.sprint : 1) * (w.langsam ? PANNE.langsam : 1) * (w.bewaffnet ? WAFFE.tempo : 1) * (gebremst ? ALIEN.geistern : 1) * zaeh;
   // In der Wand bremst sie sofort: Mit ihrer gewöhnlichen Kraft wäre sie halb hindurch, bevor man etwas davon merkt.
   const s = handSchritt(ort, v, ziel, dt, tempo, ALIEN.handKraft * (w.eilt || gebremst ? 2 * ALIEN.sprint : 1));
   // Sie steigt vor der Kante, nicht erst darüber.
@@ -70,11 +73,13 @@ export function handTakt({ ort, v, hoch }: Handlauf, w: Handziel, fest: readonly
     const t = Math.min(d, weit) / (weg || 1);
     hoehe = Math.max(hoehe, flaechenHoehe({ x: s.ort.x + (ziel.x - s.ort.x) * t, z: s.ort.z + (ziel.z - s.ort.z) * t }, fest, w.sucht));
   }
+  // Im Aquarium trägt sie das Wasser: Riff und Scheibe hebt nichts an, sie ist auf der Höhe dessen, den sie sucht.
+  if (nass) hoehe = w.sucht;
   // Wer an einem Tischbein hängt, ist höher als der Boden darunter.
   if (weg < ALIEN.umschau && w.meint) hoehe = Math.max(hoehe, w.sucht);
   // Was sie hält, hängt unter ihr und soll über die anderen Möbel hinweg.
-  const h = handSchritt({ x: ort.y, z: 0 }, { x: hoch, z: 0 }, { x: hoehe + ALIEN.schweben + (w.last ?? 0), z: 0 }, dt);
+  const h = handSchritt({ x: ort.y, z: 0 }, { x: hoch, z: 0 }, { x: hoehe + ALIEN.schweben + (w.last ?? 0), z: 0 }, dt, ALIEN.handTempo * zaeh);
   // Ist sie noch zu tief, wartet sie an der Kante, bis sie darüber hinwegkommt.
-  const frei = h.ort.x >= flaechenHoehe(s.ort, fest, w.sucht) + ALIEN.luft;
+  const frei = nass || h.ort.x >= flaechenHoehe(s.ort, fest, w.sucht) + ALIEN.luft;
   return { ort: { x: frei ? s.ort.x : ort.x, y: h.ort.x, z: frei ? s.ort.z : ort.z }, v: frei ? s.v : { x: 0, z: 0 }, hoch: h.v.x };
 }

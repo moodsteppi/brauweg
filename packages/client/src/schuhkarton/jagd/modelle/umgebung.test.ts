@@ -8,23 +8,38 @@ import { FLUCHTEN } from './flucht/ablauf';
 import { kameraort } from './flucht/schneise';
 import { baueHaus, type Hausmodell } from './haus';
 import { bodenhoehe, LICHTUNGEN, STRASSE } from './umgebung';
+import { gezeichneteEcken } from '../../modelle/stil-haus';
 
 type Ort = readonly [number, number, number];
 const haus = (guete: 'hoch' | 'niedrig' = 'niedrig', rolle: 'mensch' | 'alien' = 'mensch'): Hausmodell => { const h = baueHaus({ guete }); h.ansicht(rolle); h.aktualisieren(0); return h; };
 const welt = (h: Hausmodell): LOD => h.gruppe.children.find((o) => o.name === 'umgebung') as LOD;
 const flaechen = (h: Hausmodell): SkinnedMesh => { let n: SkinnedMesh | null = null; welt(h).traverse((o) => { if (o.name === 'flaechen') n = o as SkinnedMesh; }); return n!; };
-const dreiecke = (o: Object3D): number => { let s = 0; o.traverse((n) => { const g = (n as Mesh).geometry; if (g?.index && n.visible) s += Math.min(g.index.count, g.drawRange.count) / 3; }); return s; };
-/** Alle Ecken der Flächen in der Welt, je Gelenk; auch die, die gerade nicht gezeichnet werden. */
-function ecken(h: Hausmodell): Map<string, Vector3[]> {
+const dreiecke = (o: Object3D): number => { let s = 0; o.traverse((n) => { const g = (n as Mesh).geometry; if (g?.index && n.visible) s += gezeichneteEcken(g).length / 3; }); return s; };
+/** Alle Ecken der Flächen in der Welt, je Gelenk; auch die, die gerade nicht gezeichnet werden. `teil`: nur Gelenke, deren Name passt; die übrigen kosten dann nichts. */
+function ecken(h: Hausmodell, teil = /./): Map<string, Vector3[]> {
   h.gruppe.updateMatrixWorld(true);
-  const n = flaechen(h), ort = n.geometry.getAttribute('position'), an = n.geometry.getAttribute('skinIndex'), aus = new Map<string, Vector3[]>();
+  const n = flaechen(h), ort = n.geometry.getAttribute('position'), an = n.geometry.getAttribute('skinIndex'), aus = new Map<string, Vector3[]>(), namen = n.skeleton.bones.map((b) => b.name), passt = namen.map((name) => teil.test(name));
   n.skeleton.update();
   for (let i = 0; i < ort.count; i++) {
-    const name = n.skeleton.bones[an.getX(i)]!.name;
+    const nr = an.getX(i), name = namen[nr]!;
+    if (!passt[nr]) continue;
     if (!aus.has(name)) aus.set(name, []);
     aus.get(name)!.push(n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i)).applyMatrix4(n.matrixWorld));
   }
   return aus;
+}
+/**
+ * Die Ecken der Welt, so wie sie nach dem Bauen dasteht, in Zahlen: für Proben, die nur schauen. Gebaut wird beim ersten Gebrauch und nicht in `beforeAll`, denn dort gilt eine Frist von 10 s.
+ * Das Haus ist danach entsorgt; jeder Aufruf gibt neue Vektoren her.
+ */
+let schrift: ReadonlyMap<string, Float64Array> | null = null;
+function dastehend(): Map<string, Vector3[]> {
+  if (!schrift) {
+    const h = haus();
+    schrift = new Map([...ecken(h)].map(([name, l]) => [name, Float64Array.from(l.flatMap((e) => e.toArray()))]));
+    h.entsorgen();
+  }
+  return new Map([...schrift].map(([name, z]) => [name, Array.from({ length: z.length / 3 }, (_, i) => new Vector3().fromArray(z, 3 * i))]));
 }
 const kamera = (von: Ort, nach: Ort, weite = 62): PerspectiveCamera => { const k = new PerspectiveCamera(weite, 844 / 390, 0.12, 460); k.position.set(...von); k.lookAt(...nach); k.updateMatrixWorld(); return k; };
 /** Ein Bild von dort: erst rechnen, dann schauen, wie in der Szene. */
@@ -43,25 +58,22 @@ describe('Die Umgebung', () => {
   });
 
   it('steht ganz hinter dem Zaun; nur Vögel dürfen darauf sitzen', () => {
-    const h = haus(), rand = 0.6;
-    for (const [name, l] of ecken(h)) {
+    const rand = 0.6;
+    for (const [name, l] of dastehend()) {
       if (/^(sitzt|vogel|auto|wolken|berge)/.test(name)) continue;
       const drin = l.filter((e) => [GRUND, GARAGE].some((g) => e.x > g.x0 + rand && e.x < g.x1 - rand && e.z > g.z0 + rand && e.z < g.z1 - rand));
       expect(drin.length, name).toBe(0);
     }
-    h.entsorgen();
   });
 
   it('alles steht auf seinem Boden, nichts schwebt', () => {
-    const h = haus();
-    for (const [name, l] of ecken(h)) {
+    for (const [name, l] of dastehend()) {
       if (!name.startsWith('feld-')) continue;
       // Kronen und Drähte hängen hoch; irgendetwas aus jedem Quadratmeter Stamm reicht aber bis zum Boden.
       const tief = Math.min(...l.map((e) => e.y - bodenhoehe(e.x, e.z)));
       expect(tief, name).toBeLessThan(0.35);
       expect(tief, name).toBeGreaterThan(-3.5);
     }
-    h.entsorgen();
   });
 
   it('Straße, Wege und Lichtungen liegen eben, dahinter steigt der Wald an', () => {
@@ -72,13 +84,12 @@ describe('Die Umgebung', () => {
   });
 
   it('auf Fahrbahn und Gehweg steht nichts im Weg', () => {
-    const h = haus(), g = STRASSE.gehweg;
-    for (const [name, l] of ecken(h)) {
+    const g = STRASSE.gehweg;
+    for (const [name, l] of dastehend()) {
       if (!name.startsWith('feld-')) continue;
       const da = l.filter((e) => e.x > -45 && e.x < 113 && e.y > 0.35 && e.y < 4 && ((Math.abs(e.z - STRASSE.z) < STRASSE.halb - 0.4) || (e.z > g.von + 0.3 && e.z < g.bis - 0.3)));
       expect(da.length, name).toBe(0);
     }
-    h.entsorgen();
   });
 
   it.each(['hoch', 'niedrig'] as const)('in keinem Fluchtfilm steht etwas aus Wald und Wiese zwischen der Kamera und dem, der entkommt: Güte %s', (guete) => {
@@ -111,13 +122,16 @@ describe('Die Umgebung', () => {
     schau(h, draussen);
     for (let i = 0; i < 40; i++) {
       h.aktualisieren(1.7);
-      for (const [name, l] of ecken(h)) if (name.startsWith('vogel-#4a4550')) for (const e of l) { expect(Math.hypot(e.x - 34, e.z + 58), name).toBeLessThan(60); expect(e.y, name).toBeLessThan(37); expect(e.y, name).toBeGreaterThan(18); }
+      const schwarm = ecken(h, /^vogel-#4a4550/);
+      // Ohne Vögel prüfte die Schleife darunter still nichts.
+      expect([...schwarm.values()].flat().length).toBeGreaterThan(0);
+      for (const [name, l] of schwarm) for (const e of l) { expect(Math.hypot(e.x - 34, e.z + 58), name).toBeLessThan(60); expect(e.y, name).toBeLessThan(37); expect(e.y, name).toBeGreaterThan(18); }
     }
     h.entsorgen();
   });
 
   it('drinnen ist die Decke aus Papier, draußen Himmel mit Bergen; wer hinausläuft, für den klappt er auf, nach einem Schnitt steht er sofort', () => {
-    const h = haus(), drin = kamera([20, 2.4, 10], [20, 1.5, 0]), berge = (): boolean => { const n = flaechen(h), s = n.geometry.getAttribute('skinIndex'), b = n.skeleton.bones.findIndex((e) => e.name === 'berge'); const { index, drawRange } = n.geometry; for (let i = drawRange.start; i < drawRange.start + Math.min(index!.count, drawRange.count); i++) if (s.getX(index!.getX(i)) === b) return true; return false; };
+    const h = haus(), drin = kamera([20, 2.4, 10], [20, 1.5, 0]), berge = (): boolean => { const n = flaechen(h), s = n.geometry.getAttribute('skinIndex'), b = n.skeleton.bones.findIndex((e) => e.name === 'berge'); return gezeichneteEcken(n.geometry).some((e) => s.getX(e) === b); };
     schau(h, drin);
     expect(h.himmel()).toBe(0);
     expect(berge()).toBe(false);
@@ -138,7 +152,7 @@ describe('Die Umgebung', () => {
   });
 
   it('steht das Dach der Garage offen, schaut auch dort der Himmel herein, soweit es offen ist', () => {
-    const h = haus(), drin = kamera([50, 2, 50], [51, 5.5, 58]), wolken = (): boolean => welt(h).children[0]!.visible;
+    const h = haus(), drin = kamera([78, 2, 26], [78, 5.5, 34]), wolken = (): boolean => welt(h).children[0]!.visible;
     const nach = (offen: number): number => { h.dach(offen, true); for (let i = 0; i < 60; i++) schau(h, drin); return h.himmel(); };
     expect(nach(0)).toBe(0); expect(wolken()).toBe(false);
     expect(nach(0.4)).toBeCloseTo(0.4, 5); expect(wolken()).toBe(true);
@@ -151,8 +165,8 @@ describe('Die Umgebung', () => {
     const h = haus('niedrig', 'alien');
     for (let i = 0; i < 90; i++) h.aktualisieren(1 / 30);
     schau(h, kamera([34, 40, 50], [34, 0, 20]));
-    const n = flaechen(h), s = n.geometry.getAttribute('skinIndex'), da = new Set<string>(), { index, drawRange } = n.geometry;
-    for (let i = drawRange.start; i < drawRange.start + Math.min(index!.count, drawRange.count); i++) da.add(n.skeleton.bones[s.getX(index!.getX(i))]!.name);
+    const n = flaechen(h), s = n.geometry.getAttribute('skinIndex'), da = new Set<string>();
+    for (const e of gezeichneteEcken(n.geometry)) da.add(n.skeleton.bones[s.getX(e)]!.name);
     expect([...da].filter((e) => /^(berge|wolken|vogel)/.test(e))).toEqual([]);
     h.entsorgen();
   });

@@ -5,15 +5,16 @@
  * Eine Decke hat sonst kein Zimmer. Diese hier hat ihre eigenen Netze, weil sie auch vom Garten aus zu sehen ist, wenn die Klappen hochstehen. Das Alien schaut von oben:
  * Für es gibt es nur ein hauchdünnes Bild von Rahmen und Klappen, sonst sähe es darunter nichts.
  *
- * Wie weit sie offen ist, sagt der Kern (dachweite in tun.ts). Gerechnet wird hier in Bildhöhen; das Pult gehört zum Zimmer und rückt mit ihm hinunter.
+ * Wie weit sie offen ist, sagt der Kern (dachweite in tun.ts). Gerechnet wird hier im Plan der Garage (garagenlage.ts), das Dach aber in Bildhöhen; das Pult gehört zum Zimmer und rückt mit ihm hinunter.
  */
 import { Box3, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, Sphere, Vector3, type Bone, type Camera } from 'three';
 
-import { DACHPULT, MAUER, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { DACHPULT_MASS as DACHPULT, MAUER, RAUMSCHIFF_MASS as RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { GARAGE_MASS as GARAGE } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, type Anstrich, type Fertig, type Guete, type P2, type Saeule, type Stoffsatz } from '../../modelle/stil-haus';
 import { kasten, kreis, type Haus } from './formen';
+import { AUS_DEM_PLAN, IN_DEN_PLAN } from './garagenlage';
 import { warnstreifen } from './garagentuer';
 import { auskunft, Blickwechsel, Sichtgruppe } from './raumblick';
 
@@ -77,6 +78,7 @@ export class Garagendach {
     // Ein Dach, das Schatten wirft, ließe die ganze Garage im Dunkeln.
     this.alleBones = [...k.gelenke];
     this.gruppe.add(this.teil, this.glas.netz);
+    this.gruppe.applyMatrix4(AUS_DEM_PLAN);
 
     const g = h.garage.k, { x, z } = DACHPULT;
     pult(h);
@@ -98,13 +100,13 @@ export class Garagendach {
   get offen(): number { return this.weite; }
 
   private readonly wechsel = new Blickwechsel();
-  private readonly hochkant = new Box3(new Vector3(O.x0 - 1.4, Y - 1, O.z0 - 0.6), new Vector3(O.x1 + 1.4, Y + W + 0.4, O.z1 + 0.6));
+  private readonly hochkant = new Box3(new Vector3(O.x0 - 1.4, Y - 1, O.z0 - 0.6), new Vector3(O.x1 + 1.4, Y + W + 0.4, O.z1 + 0.6)).applyMatrix4(AUS_DEM_PLAN);
   /** Zu sehen aus der Garage, und stehen die Klappen hoch, auch von draußen über die Mauer. */
   private readonly sicht = (kamera: Camera): boolean => {
     const neu = this.wechsel.neu(kamera);
     if (auskunft(kamera).kriecht) return false;
     const da = this.wechsel.raum('garage') || (this.weite > 0 && this.wechsel.blick.intersectsBox(this.hochkant));
-    if (da && neu) this.da.siehe(this.wechsel);
+    if (da && neu) this.da.siehe(this.wechsel.imPlan(IN_DEN_PLAN));
     return da;
   };
 
@@ -266,7 +268,7 @@ const HAUCH = { klappe: 0.09, kante: 0.5, rahmen: 0.34 } as const;
 /** Rahmen und Klappen als ein einziges Netz, für das Alien. Die Ecken der Klappen werden neu gerechnet, wenn sie sich bewegen. */
 class Dachglas {
   readonly netz: Mesh;
-  readonly stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide });
+  readonly stoff = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true });
   private readonly form = new BufferGeometry();
   private readonly beweglich: { nr: number; s: -1 | 1; u: number; z: number }[] = [];
   private winkel = NaN;

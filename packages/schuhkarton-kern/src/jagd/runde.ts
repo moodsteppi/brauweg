@@ -30,7 +30,7 @@ import { fehlstart } from './fehlstart.js';
 import { flieger } from './flieger.js';
 import { DARUEBER } from './fliegerlage.js';
 import { zielstelle } from './fliegerplatz.js';
-import { durchgang } from './durchgang.js';
+import { durchgang, unterwegsHinaus } from './durchgang.js';
 import { erkunden } from './erkunden.js';
 import { fangen } from './fangen.js';
 import { flitzer } from './flitzer.js';
@@ -57,6 +57,7 @@ import { waffen } from './waffen.js';
 import { terrarium } from './terrarium.js';
 import { siegerVon, wertung } from './wertung.js';
 import { bad } from './bad.js';
+import { becken } from './becken.js';
 import { badlage, nahWanne } from './wanne.js';
 import { merkeDelle } from './wandkleben.js';
 
@@ -85,12 +86,12 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, tanz, krach, knacken, kasten, pflanze, terrarium, durchgang, damm, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, eimer, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, tanz, krach, knacken, kasten, pflanze, terrarium, durchgang, damm, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, eimer, fehlstart, flieger, stadt, bad, becken, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst der Kreatur, die läuft sonst weg, dann Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich, dem Dach oder dem Farbeimer, zuletzt dem Flitzer.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst der Kreatur und den großen Fischen, die sind sonst weg, dann Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich, dem Dach oder dem Farbeimer, zuletzt dem Flitzer.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kreatur', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'eimer', 'pflanze', 'flitzer', 'tanz'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kreatur', 'becken', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'eimer', 'pflanze', 'flitzer', 'tanz'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
@@ -252,7 +253,7 @@ export class Runde {
     // Den Puffer auch für Gefangene leeren, sonst liefen nach dem Befreien alte Schritte nach.
     const eingabe = this.puffer.get(f.sitz)!.naechste();
     if (f.ort !== 'haus') return;
-    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt), this.welt.dinge, nahWanne(f) ? badlage(this.welt.wanne, this.welt.zeit, this.welt.menschen) : undefined);
+    const { figur, vorfaelle } = menschSchritt(f, eingabe, dt, this.festFuer(this.welt), this.welt.dinge, nahWanne(f) ? badlage(this.welt.wanne, this.welt.zeit, this.welt.menschen) : undefined, this.welt);
     Object.assign(f, figur);
     for (const v of vorfaelle) {
       const ort = { x: f.x, y: f.y, z: f.z };
@@ -261,9 +262,12 @@ export class Runde {
       else if (v.art === 'schlupf') this.melde({ art: 'schlupf', mensch: f.id, ding: v.ding, raus: v.raus, ...v.aussen, y: 0 });
       else if (v.art === 'platsch') this.melde({ art: 'platsch', mensch: f.id, laut: v.laut, hinein: v.hinein, ...ort });
       else if (v.art === 'blatt') this.melde({ art: 'blatt', was: v.was, mensch: f.id, nr: v.nr, folge: v.folge, genau: v.genau, ...ort });
+      else if (v.art === 'netz') this.melde({ art: 'netz', was: v.was, mensch: f.id, nr: v.nr, hin: v.hin, folge: v.folge, genau: v.genau, ...ort });
+      else if (v.art === 'wasserhaut') { f.tutAn = null; f.knack = null; this.melde({ art: 'wasserhaut', mensch: f.id, hinein: v.hinein, ...ort }); }
+      else if (v.art === 'fisch') this.melde({ art: 'fisch', was: 'ab', mensch: f.id, fisch: v.fisch, ...ort });
       else if (v.art === 'ritt') this.melde({ art: 'ritt', was: v.was, mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'rumms') this.melde({ art: 'rumms', mensch: f.id, wucht: v.wucht, ...ort });
-      else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, ...ort }); }
+      else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, gelaufen: true, ...ort }); if (DURCHGAENGE[v.nr]!.karton) unterwegsHinaus(f, v.nr, this.welt.zeit); }
       else if (v.art === 'schuss') this.melde({ art: 'haken', mensch: f.id, trifft: v.trifft, ...(v.gummi && { gummi: true as const }), ...zielstelle(v.daneben, v.gummi) });
       else if (v.art === 'seilkrach' || v.art === 'gelandet') this.melde({ art: v.art, mensch: f.id, ...ort });
       else if (v.art === 'absturz') this.melde({ art: 'absturz', mensch: f.id, wucht: v.wucht, wand: v.wand, ...ort });
@@ -276,7 +280,11 @@ export class Runde {
     // Gefahren geht es ohne Knopf und ohne Klettern hinaus, und das nur durch die Katzenklappe.
     this.ausbruchPruefen(f, durch ?? f.gang?.nr ?? (f.fahrt && vorDerWand(f) ? HAUSTUERKLAPPE : undefined));
     // Eichhörnchen, Mäher und Boot tragen ihn bis in die Freiheit, ohne Umweg über ein Gartentor.
-    if (durch !== undefined && istWildweg(durch)) entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
+    if (durch !== undefined && istWildweg(durch)) {
+      // Das Wurmloch hört mitten im Zimmer auf, an keiner Hauswand. Ohne diese Meldung wüsste niemand, wodurch er weg ist, und der Film bliebe aus.
+      if (f.draussenSeit === null) this.hinausGemeldet(f, durch);
+      entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
+    }
     const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f, (f.fahrt?.wartet ?? 0) >= FLITZER.schranke - 1e-6) : null;
     if (tor !== null) entkommen({ melde: (e) => this.melde(e) }, f, tor);
   }
@@ -284,10 +292,11 @@ export class Runde {
   /** Die feste Grenze ist die Hauswand, im Wildgarten die Hecke: Gemeldet wird, sobald er sie im Ausgang `nr` hinter sich hat, nicht erst, wenn er draußen steht. Noch einmal erst, wenn er wieder drinnen war. */
   private ausbruchPruefen(f: Mensch, nr: number | undefined): void {
     if (drinnen(f)) f.draussenSeit = null;
-    else if (f.draussenSeit === null && nr !== undefined && DURCHGAENGE[nr]!.hinaus && vorDerWand(f)) {
-      f.draussenSeit = this.welt.zeit;
-      this.melde({ art: 'ausbruch', mensch: f.id, durchgang: nr, x: f.x, y: f.y, z: f.z });
-    }
+    else if (f.draussenSeit === null && nr !== undefined && DURCHGAENGE[nr]!.hinaus && vorDerWand(f)) this.hinausGemeldet(f, nr);
+  }
+  private hinausGemeldet(f: Mensch, nr: number): void {
+    f.draussenSeit = this.welt.zeit;
+    this.melde({ art: 'ausbruch', mensch: f.id, durchgang: nr, x: f.x, y: f.y, z: f.z });
   }
 
   private verdeckungPruefen(): void {

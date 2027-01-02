@@ -67,6 +67,12 @@ export default {
   'broremote.fehler.nichtErreichbar': 'Die Lobby ist gerade nicht erreichbar. Du kannst die Verbindung erneut versuchen.',
   'broremote.fehler.lanFehlt': 'Lokale Lobby nicht verfügbar.',
   'broremote.fehler.lanBeendet': 'Die lokale Lobby wurde beendet. Lass die Gastgeber-App während des Spielens geöffnet.',
+  // Meldungen der App-Hülle über das lokale Netz (Kennungen: BroRemoteNetz.swift und .kt)
+  'broremote.netz.keinWlan': 'Verbinde dieses Gerät mit einem WLAN oder aktiviere deinen persönlichen Hotspot.',
+  'broremote.netz.netzGesperrt': 'Lokales Netzwerk nicht verfügbar. Prüfe die WLAN-Verbindung und die Freigabe in den iOS-Einstellungen.',
+  'broremote.netz.startGescheitert': 'Die lokale Lobby konnte nicht gestartet werden.',
+  'broremote.netz.adresseUngueltig': 'Ungültige lokale Verbindung.',
+  'broremote.netz.wartetNetz': 'Warte auf das lokale Netzwerk. Prüfe WLAN und Netzwerkfreigabe.',
   // Absagen des Raums (Kennungen: ABSAGEN im broremote-kern)
   'broremote.absage.voll': 'Die Lobby ist voll.',
   'broremote.absage.name': 'Bitte wähle einen Namen mit 1 bis 24 Zeichen.',

@@ -4,12 +4,15 @@
  *
  * Gesucht wird in den echten Netzen, so wie die Szene sie zeichnet, nicht in den Bauplänen. Nur für die Prüfung (flackern.test.ts), das Spiel lädt das nie.
  */
-import { InstancedBufferGeometry, InstancedMesh, SkinnedMesh, Vector3, type BufferAttribute, type Material, type Mesh, type Object3D } from 'three';
+import { InstancedBufferGeometry, InstancedMesh, SkinnedMesh, Vector3, type Material, type Mesh, type Object3D } from 'three';
 
 import { INNEN, MAUER, TUEREN } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { AUSSENWAND, GARAGE, inVerbindung } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { VERSATZ, imGlashaus } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
+import { AUSSENWAND, GARAGE, GARAGENTOR, inVerbindung } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { bodenhoehe } from '../ebene';
+import { gezeichneteEcken } from '../../modelle/stil-haus';
 
 /** Alle Dreiecke in einem Rutsch, je Zahl ein Feld: Es sind rund zweihunderttausend, als Gegenstände wären sie zu langsam. */
 export interface Netzliste {
@@ -44,8 +47,8 @@ export function sammle(ziel: ReturnType<typeof leereListe>, wurzel: Object3D, te
   const lies = (netz: Mesh, name: string): void => {
     const g = netz.geometry, ort = g.getAttribute('position'), farbe = g.getAttribute('color'), muster = g.getAttribute('aMuster'), licht = g.getAttribute('aLicht'), bild = g.getAttribute('uv'), art = g.getAttribute('aArt'), haut = netz instanceof SkinnedMesh ? netz : null, knochen = haut && g.getAttribute('skinIndex');
     haut?.skeleton.update();
-    const index = (g.index as BufferAttribute).array, von = g.drawRange.start, bis = Math.min(index.length, von + g.drawRange.count);
-    for (let i = von; i < bis; i += 3) {
+    const index = gezeichneteEcken(g);
+    for (let i = 0; i < index.length; i += 3) {
       for (let e = 0; e < 3; e++) { const nr = index[i + e]!; p[e]!.fromBufferAttribute(ort, nr); if (haut) haut.applyBoneTransform(nr, p[e]!); p[e]!.applyMatrix4(netz.matrixWorld); }
       u.subVectors(p[1]!, p[0]!).cross(v.subVectors(p[2]!, p[0]!));
       const l = u.length();
@@ -168,7 +171,10 @@ export function imFreien({ x, y, z }: Vector3): boolean {
   if (y < boden + 0.05 || y > 40) return false;
   if (y > MAUER.hoehe + 0.5) return true;
   if (inVerbindung({ x, z })) return true;
-  if (x > GARAGE.x0 - a && x < GARAGE.x1 + a && z > INNEN.z1 && z < GARAGE.z1 + a) return x > GARAGE.x0 && x < GARAGE.x1 && z > GARAGE.z0 && z < GARAGE.z1;
+  // Was ans Haus angebaut ist, mit seinen Mauern ringsum; nur in der Tür dazwischen kann auch jemand stehen.
+  if (x > INNEN.x1 && x < GARAGE.x1 + a && z > GARAGE.z0 - a && z < GARAGE.z1 + a) return (x > GARAGE.x0 && x < GARAGE.x1 && z > GARAGE.z0 && z < GARAGE.z1) || (x <= GARAGE.x0 && z > GARAGENTOR.von && z < GARAGENTOR.bis);
+  const T = TERRARIENRAUM;
+  if (z > INNEN.z1 && x > T.x0 - a && x < T.x1 + a && z < T.z1 + a) return (x > T.x0 && x < T.x1 && z > T.z0 && z < T.z1) || (z <= T.z0 && x > TERRARIENTUER.von && x < TERRARIENTUER.bis);
   if (x < INNEN.x0 - a || x > INNEN.x1 + a || z < INNEN.z0 - a || z > INNEN.z1 + a) return true;
   const tuer = (achse: 'x' | 'z', l: number): boolean => TUEREN.some((t) => t.achse === achse && l > t.von && l < t.bis);
   return x > INNEN.x0 && x < INNEN.x1 && z > INNEN.z0 && z < INNEN.z1 && (Math.abs(x - MAUER.x) > d || tuer('x', z)) && (Math.abs(z - MAUER.z) > d || tuer('z', x));
@@ -211,6 +217,8 @@ export function sichtbarkeit(n: Netzliste, da: (p: Vector3) => boolean = imFreie
     const schatten = n.dicht[f.a] === 2 || n.dicht[f.b] === 2, hin = new Vector3().fromArray(nach, (n.dicht[f.a] === 2 ? f.b : f.a) * 3), u = new Vector3(), v = new Vector3(), o = new Vector3(), r = new Vector3();
     // Die Unterseite von etwas, das auf oder dicht über dem Boden liegt, sieht niemand, auch wenn es nach oben offen ist: So tief kommt keine Kamera.
     if ((f.gleich || schatten) && hin.y < -0.7 && f.ort[1] < bodenhoehe({ x: f.ort[0], z: f.ort[2] }) + 0.25) return false;
+    // Ebenso im großen Terrarium: Es steht auf seinem Tisch, und dessen Platte ist dazwischen.
+    if (hin.y < -0.7 && Math.abs(f.ort[1] - VERSATZ.y) < 0.25 && imGlashaus({ x: f.ort[0], z: f.ort[2] })) return false;
     u.set(Math.abs(hin.x) < 0.7 ? 1 : 0, Math.abs(hin.x) < 0.7 ? 0 : 1, 0).cross(hin).normalize(); v.copy(hin).cross(u);
     for (const s of [1, -1]) {
       o.set(...f.ort).addScaledVector(hin, s * 0.006);

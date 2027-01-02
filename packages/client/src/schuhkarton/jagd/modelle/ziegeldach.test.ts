@@ -5,19 +5,21 @@ import { describe, expect, it } from 'vitest';
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { AUSSENWAND, GARAGE, UMRISS } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { FLUCHTEN } from './flucht/ablauf';
 import { baueHaus, type Hausmodell } from './haus';
 import { auskunft } from './raumblick';
 import { dachhoehe } from './ziegeldach';
+import { gezeichneteEcken } from '../../modelle/stil-haus';
 
 type Ort = readonly [number, number, number];
 type Dach = LOD & { inhalt: Group };
 const ORTE = {
   garten: [30, 3, -10], hinterDemHaus: [18, 4, 76], strasse: [30, 3, -45], nest: [113, 8, 2], schleife: [104, 23, 40],
-  zimmer: [40, 5, 20], bad: [18, 5, 58], garage: [50, 5, 58], tunnel: [30, -2, -8], ueberDemHaus: [34, 30, 20], ueberDerGarage: [50, 24, 60],
+  zimmer: [40, 5, 20], bad: [18, 5, 58], terrarien: [50, 5, 58], garage: [78, 5, 34], tunnel: [30, -2, -8], ueberDemHaus: [34, 30, 20], ueberDerGarage: [78, 24, 34], ueberDenTerrarien: [50, 24, 60],
 } as const satisfies Record<string, Ort>;
-const DRAUSSEN = ['garten', 'hinterDemHaus', 'strasse', 'nest', 'schleife'] as const, DRIN = ['zimmer', 'bad', 'garage', 'tunnel', 'ueberDemHaus', 'ueberDerGarage'] as const;
+const DRAUSSEN = ['garten', 'hinterDemHaus', 'strasse', 'nest', 'schleife'] as const, DRIN = ['zimmer', 'bad', 'terrarien', 'garage', 'tunnel', 'ueberDemHaus', 'ueberDerGarage', 'ueberDenTerrarien'] as const;
 
 const haus = (rolle: 'mensch' | 'alien' = 'mensch', guete: 'hoch' | 'niedrig' = 'niedrig'): Hausmodell => { const h = baueHaus({ guete }); h.ansicht(rolle); h.aktualisieren(0); return h; };
 const dach = (h: Hausmodell): Dach => h.gruppe.getObjectByName('ziegeldach') as Dach;
@@ -41,7 +43,7 @@ function ecken(wurzel: Object3D): Vector3[] {
   }
   return aus;
 }
-const dreiecke = (h: Hausmodell): number => { let n = 0; dach(h).inhalt.traverse((o) => { if (o instanceof Mesh && o.visible) n += Math.min(o.geometry.index!.count, o.geometry.drawRange.count) / 3; }); return n; };
+const dreiecke = (h: Hausmodell): number => { let n = 0; dach(h).inhalt.traverse((o) => { if (o instanceof Mesh && o.visible) n += gezeichneteEcken(o.geometry).length / 3; }); return n; };
 
 describe('Das Ziegeldach', () => {
   it('ist von draußen zu sehen, vom ersten Bild an, aber nicht im Haus, nicht darunter und nicht, wenn man von oben hineinschaut', () => {
@@ -86,24 +88,25 @@ describe('Das Ziegeldach', () => {
     h.entsorgen();
   });
 
-  it('liegt auf der Mauer, deckt Haus und Bad ganz zu und ragt ringsum darüber hinaus', () => {
+  it('liegt auf der Mauer, deckt Haus, Bad und Terrarien ganz zu und ragt ringsum darüber hinaus', () => {
     const h = haus('mensch', 'hoch'), alle = ecken(dach(h).inhalt), l = AUSSENWAND;
     // Der unterste Balken steckt ein paar Zentimeter in der Wand: So klafft nichts.
     expect(Math.min(...alle.map((e) => e.y))).toBeGreaterThan(MAUER.hoehe - 0.08);
-    for (const r of [UMRISS, { x0: BAD.x0 - l, x1: BAD.x1 + l, z0: BAD.z0, z1: BAD.z1 + l }]) for (let u = 0; u <= 1; u += 0.05) for (let v = 0; v <= 1; v += 0.05) expect(dachhoehe(r.x0 + (r.x1 - r.x0) * u, r.z0 + (r.z1 - r.z0) * v)!).toBeGreaterThan(MAUER.hoehe + 0.8);
-    for (const [x, z] of [[UMRISS.x0 - 0.8, 20], [UMRISS.x1 + 0.8, 20], [30, UMRISS.z0 - 0.8], [18, BAD.z1 + l + 0.8], [BAD.x0 - l - 0.8, 60]] as const) expect(dachhoehe(x, z), `${x}, ${z}`).not.toBeNull();
-    expect(dachhoehe(50, 56), 'über der Garage liegt ihr eigenes').toBeNull();
+    for (const r of [UMRISS, ...[BAD, TERRARIENRAUM].map((e) => ({ x0: e.x0 - l, x1: e.x1 + l, z0: e.z0, z1: e.z1 + l }))]) for (let u = 0; u <= 1; u += 0.05) for (let v = 0; v <= 1; v += 0.05) expect(dachhoehe(r.x0 + (r.x1 - r.x0) * u, r.z0 + (r.z1 - r.z0) * v)!).toBeGreaterThan(MAUER.hoehe + 0.8);
+    for (const [x, z] of [[UMRISS.x0 - 0.8, 20], [UMRISS.x1 + 0.8, 20], [30, UMRISS.z0 - 0.8], [18, BAD.z1 + l + 0.8], [BAD.x0 - l - 0.8, 60], [50, TERRARIENRAUM.z1 + l + 0.8], [TERRARIENRAUM.x1 + l + 0.8, 60]] as const) expect(dachhoehe(x, z), `${x}, ${z}`).not.toBeNull();
+    expect(dachhoehe((GARAGE.x0 + GARAGE.x1) / 2, (GARAGE.z0 + GARAGE.z1) / 2), 'über der Garage liegt ihr eigenes').toBeNull();
     h.entsorgen();
   });
+  // Gezählt wird, was wirklich über sie hinausragt. Auf der Mauer dazwischen liegt nur der unterste Balken.
   it('kommt dem Dach der Garage nicht in die Quere, ob das zu ist, aufgeht oder offen steht', () => {
-    const h = haus('mensch', 'hoch'), neben = ecken(dach(h).inhalt).filter((e) => e.x > GARAGE.x0 - AUSSENWAND && e.x < GARAGE.x1 + AUSSENWAND && e.z > UMRISS.z1);
-    const unten = Math.min(...neben.map((e) => e.y)), vorn = Math.max(...neben.map((e) => e.z));
+    const h = haus('mensch', 'hoch'), neben = ecken(dach(h).inhalt).filter((e) => e.z > GARAGE.z0 - AUSSENWAND && e.z < GARAGE.z1 + AUSSENWAND && e.x > GARAGE.x0);
+    const unten = Math.min(...neben.map((e) => e.y)), vorn = Math.max(...neben.map((e) => e.x));
     expect(neben.length).toBeGreaterThan(100);
     for (const w of [0, 0.25, 0.5, 0.75, 1]) {
       h.dach(w, true); h.aktualisieren(0);
       const daneben = ecken(h.gruppe.getObjectByName('garagendach')!);
-      expect(Math.max(...daneben.filter((e) => e.z < vorn + 0.3).map((e) => e.y)), `darunter, offen ${w}`).toBeLessThan(unten - 0.02);
-      expect(Math.min(...daneben.filter((e) => e.y > unten - 0.02).map((e) => e.z), Infinity), `davor, offen ${w}`).toBeGreaterThan(vorn + 0.3);
+      expect(Math.max(...daneben.filter((e) => e.x < vorn + 0.3).map((e) => e.y)), `darunter, offen ${w}`).toBeLessThan(unten - 0.02);
+      expect(Math.min(...daneben.filter((e) => e.y > unten - 0.02).map((e) => e.x), Infinity), `davor, offen ${w}`).toBeGreaterThan(vorn + 0.3);
     }
     h.entsorgen();
   });
@@ -130,15 +133,15 @@ describe('Das Ziegeldach', () => {
   });
   it('was nicht zur Kamera schaut, bleibt weg, und was sie sieht, nie', () => {
     const h = haus('mensch', 'hoch'), k = kamera(), d = dach(h), netz = netze(d.inhalt, 'flaechen')[0]!, index = netz.geometry.index!.array, ort = netz.geometry.getAttribute('position');
-    const p = [new Vector3(), new Vector3(), new Vector3()], n = new Vector3(), m = new Vector3(), zu = new Vector3(), schluessel = (i: number): string => [0, 1, 2].map((e) => { p[e]!.fromBufferAttribute(ort, index[i + e]!); netz.applyBoneTransform(index[i + e]!, p[e]!); return p[e]!.toArray().map((w) => w.toFixed(3)).join(); }).join('|');
+    const p = [new Vector3(), new Vector3(), new Vector3()], n = new Vector3(), m = new Vector3(), zu = new Vector3(), schluessel = (l: ArrayLike<number>, i: number): string => [0, 1, 2].map((e) => { p[e]!.fromBufferAttribute(ort, l[i + e]!); netz.applyBoneTransform(l[i + e]!, p[e]!); return p[e]!.toArray().map((w) => w.toFixed(3)).join(); }).join('|');
     d.updateMatrixWorld(true); netz.skeleton.update();
     const alle: { key: string; mitte: Vector3; nach: Vector3 }[] = [];
-    // Was gezeichnet wird, steht vorn im selben Puffer: Die ganze Liste muss man vorher lesen.
-    for (let i = 0; i < index.length; i += 3) { const key = schluessel(i); n.subVectors(p[1]!, p[0]!).cross(zu.subVectors(p[2]!, p[0]!)); if (n.length() > 1e-3) alle.push({ key, mitte: m.copy(p[0]!).add(p[1]!).add(p[2]!).divideScalar(3).clone(), nach: n.clone().normalize() }); }
+    // Der Puffer hält alle Dreiecke, gezeichnet werden Abschnitte davon.
+    for (let i = 0; i < index.length; i += 3) { const key = schluessel(index, i); n.subVectors(p[1]!, p[0]!).cross(zu.subVectors(p[2]!, p[0]!)); if (n.length() > 1e-3) alle.push({ key, mitte: m.copy(p[0]!).add(p[1]!).add(p[2]!).divideScalar(3).clone(), nach: n.clone().normalize() }); }
     for (const wo of ['garten', 'strasse', 'nest', 'schleife'] as const) {
       schau(h, k, ORTE[wo]);
-      const da = new Set<string>(), g = netz.geometry.drawRange;
-      for (let i = g.start; i < Math.min(index.length, g.start + g.count); i += 3) da.add(schluessel(i));
+      const da = new Set<string>(), ecken = gezeichneteEcken(netz.geometry);
+      for (let i = 0; i < ecken.length; i += 3) da.add(schluessel(ecken, i));
       expect(da.size, wo).toBeLessThan(alle.length * 0.8);
       // Nur die Ziegel selbst, sie schauen steil nach oben; ganz flach von der Seite sieht man keinen.
       const fehlt = alle.filter(({ key, mitte, nach }) => {

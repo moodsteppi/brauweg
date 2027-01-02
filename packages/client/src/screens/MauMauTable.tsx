@@ -5,7 +5,7 @@ import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
-import { HandCard, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
+import { HandCard, partieEnde, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
@@ -86,6 +86,11 @@ export function MauMauTable({
       setMauGesagt(false);
     }
   }, [ichAmZug]);
+  // Nach der Acht zu zweit oder dem Ass bleibt man am Zug; ohne das hier gälte die Ansage auch
+  // für die nächste Karte. An der Handgröße und nicht am Tippen: Beim Buben liegt die Karte erst
+  // nach der Farbwahl, bis dahin gilt die Ansage.
+  const handgroesse = v?.hand.length;
+  useEffect(() => setMauGesagt(false), [handgroesse]);
 
   // Pinguine: vor den frühen Returns (Hook-Regel).
   const sitzzahl = v?.sitze ?? table?.seats.length ?? 2;
@@ -131,8 +136,14 @@ export function MauMauTable({
     );
   }
 
-  if (v.fertig) {
-    const ende: ViewMessage<BaseGameView> = {
+  // Wie `letzteRunde` im Modul: Mit erreichter Punktegrenze ist die Partie zu Ende gespielt.
+  const grenze = v.regeln.bisPunkte > 0 && Math.max(...v.punkte) >= v.regeln.bisPunkte;
+  const gespielt = v.verlauf.length;
+  const ende = partieEnde(view, v.fertig, table, { gespielt, geplant: grenze ? gespielt : v.runden });
+  // Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie wegtippt.
+  const schlussblatt = ende.abgebrochen && v.pause && !!v.ergebnis && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
+    const endsicht: ViewMessage<BaseGameView> = {
       ...view,
       view: {
         roundIndex: v.runde - 1,
@@ -144,12 +155,13 @@ export function MauMauTable({
     };
     return (
       <PartyEnd
-        view={ende}
+        view={endsicht}
         party={party}
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
         kt={{ spiel: 'skat', figuren }}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: v.verlauf.length } : undefined}
       />
     );
   }
@@ -180,7 +192,7 @@ export function MauMauTable({
   let status: string;
   if (ichDran) {
     status = v.ziehen > 0
-      ? tf('maumau.zug.sieben', { n: v.ziehen })
+      ? tf(v.regeln.siebenStapeln === false ? 'maumau.zug.siebenZiehen' : 'maumau.zug.sieben', { n: v.ziehen })
       : v.aussetzen
         ? t('maumau.zug.acht')
         : v.kannPassen
@@ -193,7 +205,8 @@ export function MauMauTable({
   // Was zuletzt geschah, in einer Zeile über der Ablage.
   const lz = v.letzterZug;
   let ereignis: string | null = null;
-  if (lz && lz.sitz !== ich) {
+  // `v.ich`, nicht `ich`: Wer zuschaut, hat keinen eigenen Sitz, auch nicht den, von dem aus er blickt.
+  if (lz && lz.sitz !== v.ich) {
     if (lz.art === 'ziehen') ereignis = tf('maumau.zieht', { name: nameOf(lz.sitz), n: lz.anzahl });
     else if (lz.art === 'passen') ereignis = tf('maumau.passt', { name: nameOf(lz.sitz) });
   }
@@ -202,7 +215,9 @@ export function MauMauTable({
   if (lz?.art === 'karte' && v.oben.rank === '8' && v.regeln.achtAussetzen && !v.regeln.achtKontern && v.sitze > 2) {
     ereignis = tf('maumau.setztAus', { name: nameOf((lz.sitz + v.richtung + v.sitze) % v.sitze) });
   }
-  if (lz?.art === 'karte' && lz.strafkarte) ereignis = tf('maumau.vergessen', { name: lz.sitz === ich ? t('maumau.du') : nameOf(lz.sitz) });
+  if (lz?.art === 'karte' && lz.strafkarte) {
+    ereignis = lz.sitz === v.ich ? t('maumau.vergessenDu') : tf('maumau.vergessen', { name: nameOf(lz.sitz) });
+  }
 
   if (!ereignisZeigen) ereignis = null;
 
@@ -297,7 +312,7 @@ export function MauMauTable({
         </div>
       </div>
 
-      {error && <p className="doko-error">{t(error)}</p>}
+      {error && <p className="doko-error doko-error--tisch">{t(error)}</p>}
 
       <div className="doko-me">
         <span className="doko-me-avatar">
@@ -398,10 +413,11 @@ export function MauMauTable({
           ich={ich}
           deck={deck}
           nameOf={nameOf}
-          deadline={view.interludeDeadline ?? null}
-          kannWeiter={!v.zuschauer && v.weiterOffen.includes(ich)}
+          deadline={schlussblatt ? null : (view.interludeDeadline ?? null)}
+          kannWeiter={schlussblatt || (!v.zuschauer && v.weiterOffen.includes(ich))}
           onWeiter={() => {
-            sende({ type: 'weiter' });
+            // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+            if (!schlussblatt) sende({ type: 'weiter' });
             setAbrechnungWeg(true);
           }}
         />

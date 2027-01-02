@@ -13,6 +13,7 @@
  */
 import { STREICHE, imKarton } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
+import { ortIn } from './garagenplan.js';
 import { istWeg } from './sicht.js';
 import type { Kontext, KrachArt, Mensch, Punkt, Punkt3, RegelteilFabrik, Teilsicht } from './typen.js';
 import { nurKreatur } from './welt.js';
@@ -41,16 +42,18 @@ export const KRACHMACHER: readonly Krachmacher[] = [
   ...eckig('folie', 2.2, 1.6, [27.8, 17]), ...rund('dosen', 0.55, [19.4, 12.9]), ...eckig('klavier', 2.6, 1, [24, 18.8]),
   // Flur
   ...rund('dosen', 0.55, [45.4, 8.6]), ...rund('murmeln', 0.8, [50.4, 6.2]), ...rund('ente', 0.35, [56, 11.4], [40.4, 14.9]), ...eckig('folie', 2.2, 1.6, [45.6, 16.9]), ...rund('kruemel', 1, [50.4, 19.8]),
-  ...eckig('diele', 1.6, 0.9, [38.6, 9.6], [60.4, 19.8]), ...eckig('klavier', 2.6, 1, [55, 20.6]), ...eckig('glocke', 3.4, 0.3, [49.8, 2.6]),
-  // Garage: Farbdosen, Schrauben, Späne und eine Ente, die niemand vermisst.
-  ...rund('dosen', 0.55, [53.4, 50.2]), ...rund('murmeln', 0.8, [46.6, 50.6]), ...rund('kruemel', 1, [45.2, 57.6]), ...rund('ente', 0.35, [59.9, 54.2]),
+  ...eckig('diele', 1.6, 0.9, [38.6, 9.6], [60.4, 17.2]), ...eckig('klavier', 2.6, 1, [55, 20.6]), ...eckig('glocke', 3.4, 0.3, [49.8, 2.6]),
+  // Garage, in ihrem Bauplan gemessen: Farbdosen, Schrauben, Späne und eine Ente, die niemand vermisst.
+  ...[...rund('dosen', 0.55, [53.4, 50.2]), ...rund('murmeln', 0.8, [46.3, 50.2]), ...rund('kruemel', 1, [45.2, 57.6]), ...rund('ente', 0.35, [59.9, 54.2])].map(ortIn),
+  // Terrarien: verschütteter Sand, Glasperlen vom alten Aquarium, ein loses Brett in der Tür und noch eine Ente.
+  ...rund('kruemel', 1, [59.5, 48.5]), ...rund('murmeln', 0.8, [45.3, 57.9]), ...eckig('diele', 1.6, 0.9, [55.6, 48.2]), ...rund('ente', 0.35, [37.9, 53.2]),
 ].map((k, nr) => ({ nr, ...k }));
 
 /** Steht hier jemand darauf? */
 export const aufKrach = (k: Krachmacher, x: number, z: number, rand = 0): boolean =>
   (k.r > 0 ? Math.hypot(x - k.x, z - k.z) <= k.r + rand : Math.abs(x - k.x) <= k.b / 2 + rand && Math.abs(z - k.z) <= k.t / 2 + rand);
-/** Hebt der Fuß weit genug ab, macht es keinen Ton. */
-export const krachBei = (p: Punkt3, rand = 0): Krachmacher | null => (p.y < -0.5 ? null : KRACHMACHER.find((k) => p.y < KRACHARTEN[k.art].hoch && aufKrach(k, p.x, p.z, rand)) ?? null);
+/** Hebt der Fuß weit genug ab, macht es keinen Ton. `liste`: Nur unter diesen suchen, wenn jemand die fernen schon aussortiert hat; die Reihenfolge bleibt die von KRACHMACHER. */
+export const krachBei = (p: Punkt3, rand = 0, liste: readonly Krachmacher[] = KRACHMACHER): Krachmacher | null => (p.y < -0.5 ? null : liste.find((k) => p.y < KRACHARTEN[k.art].hoch && aufKrach(k, p.x, p.z, rand)) ?? null);
 
 /** Acht Richtungen, 0 ist +z, dann im Sinn von Math.atan2(x, z) weiter. */
 export const RICHTUNGEN = 8;
@@ -61,14 +64,18 @@ export function grobeRichtung(von: Punkt, nach: Punkt, wackelt: number): number 
   return ((Math.round((w * RICHTUNGEN) / (2 * Math.PI)) % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN;
 }
 
-/** Kein Alien überhört das, außer es ist weg, etwas dröhnt, oder es hat nur noch Ohren für seine Kreatur. Es erfährt nur, aus welcher Richtung es kam. */
-export function laermt(k: Kontext, ort: Punkt): void {
+/** Kein Alien überhört das, außer es ist weg, etwas dröhnt, oder es hat nur noch Ohren für seine Kreatur. Es erfährt nur, aus welcher Richtung es kam. true: Eines hat es gehört. */
+export function laermt(k: Kontext, ort: Punkt): boolean {
+  let gehoert = false;
   const { welt } = k, uebertoent = nurKreatur(welt) || welt.pannen.some((p) => DROEHNT.has(p.spiel));
   for (const alien of welt.aliens) {
     // Auch wenn es weg ist, wird gewürfelt: Sonst hinge der Zufall der Runde daran.
     const richtung = grobeRichtung(alien.hand, ort, (k.zufall() * 2 - 1) * KRACH.wackelt);
-    if (!istWeg({ alien }) && !uebertoent) k.melde({ art: 'laerm', richtung }, alien.nr);
+    if (istWeg({ alien }) || uebertoent) continue;
+    gehoert = true;
+    k.melde({ art: 'laerm', richtung }, alien.nr);
   }
+  return gehoert;
 }
 
 const machtKrach = (f: Mensch): boolean => f.ort === 'haus' && !imKarton(f) && f.gang === null && !wirdGefuehrt(f) && f.liegt <= 0;

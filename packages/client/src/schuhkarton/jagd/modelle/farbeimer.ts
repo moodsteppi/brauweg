@@ -7,8 +7,8 @@
  */
 import { type Bone, Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshToonMaterial, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector2, Vector4 } from 'three';
 
-import { EIMER, EIMERBRETT, EIMERFARBEN, EIMERKNALL, EIMERROHR, KIPPPLATZ, KLECKS, WINDE, eimerlage, klecksBei } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
-import { GARAGE, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { EIMER_MASS as EIMER, EIMERBRETT_MASS as EIMERBRETT, EIMERFARBEN, EIMERKNALL_MASS as EIMERKNALL, EIMERROHR_MASS as EIMERROHR, KIPPPLATZ_MASS as KIPPPLATZ, KLECKS_MASS as KLECKS, WINDE_MASS as WINDE, eimerlageMass, klecksBei } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
+import { GARAGE_MASS as GARAGE } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { EimerStand } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { FARBEIMER } from '@brauweg/schuhkarton-kern/jagd/werte';
 
@@ -16,6 +16,7 @@ import { amBoden, FARBE, FLECK, klemme, lage, wuerfel, type Anstrich, type Bastl
 import { EIMERFARBE, eimerton } from './eimerfarben';
 import { mantel, oeffnung } from './fliegerecke';
 import { HOLZ, kreis, ROHRFARBE, type Haus } from './formen';
+import { GARAGENSTAND } from './garagenlage';
 import { istWeg } from './schloesser';
 
 const R = Math.PI / 2, papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie });
@@ -79,7 +80,7 @@ export class Farbeimermodell {
     k.an(oben, () => k.bei(lage(EIMER.x + 0.25, AUF + 1.15, GARAGE.z0 + 0.03), () => k.stueck(() => spritzer(k))));
     this.klecks = new Klecks(fein);
     this.gruppe.add(...this.klecks.netze);
-    this.gruppe.position.y = -GARAGENTIEFE;
+    this.gruppe.applyMatrix4(GARAGENSTAND);
     this.stelle();
   }
 
@@ -104,7 +105,7 @@ export class Farbeimermodell {
   }
 
   private stelle(): void {
-    const { stand, zeit } = this, e = eimerlage(stand, zeit), seit = stand.seit === null || stand.lage === 'steht' ? Infinity : zeit - stand.seit, amHaken = e.phase === 'winde';
+    const { stand, zeit } = this, e = eimerlageMass(stand, zeit), seit = stand.seit === null || stand.lage === 'steht' ? Infinity : zeit - stand.seit, amHaken = e.phase === 'winde';
     const da = lage(e.mitte.x, e.mitte.y, e.mitte.z, 0, e.neigung).multiply(lage(0, -H / 2, 0));
     this.eimer.matrix.copy(da);
     // Der Henkel liegt vorn auf dem Rand; nimmt ihn der Haken, stellt er sich auf, und im Fall schlackert er.
@@ -277,13 +278,13 @@ const TROPFEN: readonly Tropfen[] = (() => {
 /** Der Klecks ist gemalt statt gebaut: ein einziges Blatt am Boden, das spritzt, eine Weile glänzt und dann fleckig trocknet. Darüber fliegen beim Aufprall die Tropfen. */
 class Klecks {
   readonly netze: readonly [Mesh, InstancedMesh];
-  private readonly u = { uFarbe: { value: new Color() }, uSeit: { value: 0 }, uFrisch: { value: 1 }, uForm: { value: 0 }, uTropfen: { value: TROPFEN.slice(0, DANEBEN).map((t) => new Vector4(t.x, t.z, t.r, t.dauer)) }, uKnall: { value: new Vector2(EIMERKNALL.x, EIMERKNALL.z) } };
+  private readonly u = { uFarbe: { value: new Color() }, uSeit: { value: 0 }, uFrisch: { value: 1 }, uForm: { value: 0 }, uTropfen: { value: TROPFEN.slice(0, DANEBEN).map((t) => new Vector4(t.x, t.z, t.r, t.dauer)) }, uKnall: { value: new Vector2(EIMERKNALL.x, EIMERKNALL.z) }, uMitte: { value: new Vector2(EIMERKNALL.x, EIMERKNALL.z + 0.4) } };
   private readonly farbe = new Color();
 
   constructor(fein: boolean) {
     const blatt = new Mesh(new PlaneGeometry(2 * WEITE, 2 * WEITE).rotateX(-R), new ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: this.u,
-      vertexShader: 'varying vec2 vOrt;\nvoid main() { vec4 o = modelMatrix * vec4(position, 1.0); vOrt = o.xz; gl_Position = projectionMatrix * viewMatrix * o; }',
+      vertexShader: 'varying vec2 vOrt; uniform vec2 uMitte;\nvoid main() { vOrt = position.xz + uMitte; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
         varying vec2 vOrt; uniform vec3 uFarbe; uniform float uSeit; uniform float uFrisch; uniform float uForm; uniform vec4 uTropfen[${DANEBEN}]; uniform vec2 uKnall;
         float wuerfel(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

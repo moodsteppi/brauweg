@@ -1,8 +1,9 @@
-import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, FARBWEG, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, istWildweg, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
+import { AUSGAENGE, BAD, BOEDEN, DURCHGAENGE, FARBWEG, GARAGE, DINGE, WERKZEUG_FUER, FEST, GRUND, KARTON, INNEN, STATIONEN, TIEFE, dingFlaeche, drinnen, festmacher, flaecheUnter, istFrei, istWildweg, kreisGegen, obersteFlaeche, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER } from '../src/jagd/badezimmer.js';
 import { BECKEN, imBecken } from '../src/jagd/badmoebel.js';
-import { UMRISS, VERBINDUNG } from '../src/jagd/grund.js';
+import { UMRISS, VERBINDUNG, imHeizraum, inVerbindung } from '../src/jagd/grund.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
+import { einstiegRichtung } from '../src/jagd/einstieg.js';
 import { Runde } from '../src/jagd/runde.js';
 import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { MENSCHEN, type MenschStaerke } from '../src/jagd/bots/werte.js';
@@ -10,14 +11,17 @@ import { neueKnackaufgabe } from '../src/jagd/knack/index.js';
 import { bedeckt } from '../src/jagd/knack/latten.js';
 import { zeigt } from '../src/jagd/knack/merken.js';
 import { gruen, zeigerOrt } from '../src/jagd/knack/schloss.js';
+import { rittkoerper } from '../src/jagd/ritt.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { imTunnel, untenDrin } from '../src/jagd/tunnel.js';
 import type { AusgangArt, Ausgangfarbe, DingStand, Eingabe, Ereignis, Flaeche, KnackArt, Knackaufgabe, KnackSicht, KnackZug, Lauffigur, Mensch, Menschenzahl, Punkt, Punkt3, Rechteck, SitzVorgabe, Pannenart } from '../src/jagd/typen.js';
 import { zappellaengen } from '../src/jagd/tun.js';
 import { pegelBei, schwimmhoehe } from '../src/jagd/wanne.js';
+import { STADTEBENE, STADTFEST, STADTRAND, aufStadtgrund, imStadt } from '../src/jagd/stadt.js';
+import { TERRARIENRAUM, TERRARIENTUER } from '../src/jagd/terrarienraum.js';
 import { imWildgartenMit } from '../src/jagd/wildgarten.js';
 import { menschAnSitz } from '../src/jagd/welt.js';
-import { ALIEN, DT, KNACKFELD, MENSCH, TRAGEN } from '../src/jagd/werte.js';
+import { ALIEN, DT, KNACKFELD, MENSCH, RITT, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
 import { falscherZugMehr } from './jagd-knack-hilfe.js';
 
@@ -57,6 +61,17 @@ export function rundeMitAlien(menschen: Menschenzahl = 2, startwert = 7): Runde 
 /** Räumt alle Dinge aus dem Weg: für Tests, die freien Boden brauchen. */
 export const raeumeAus = (r: Runde): void => { for (const d of r.welt.dinge) d.lage = 'fliegt', d.seit = Infinity; };
 export const takte = (r: Runde, n: number): void => { for (let i = 0; i < n; i++) r.schritt(); };
+/** Hält mit dem Stick auf diesen Durchgang zu. false: Dort geht es nirgends hinein. */
+export function steuereHinein(r: Runde, f: Mensch, nr: number): boolean {
+  const hin = einstiegRichtung(f, nr);
+  return hin !== null && r.handeln(f.sitz, { art: 'laufen', ...hin, springen: false });
+}
+/** Läuft in diesen offenen Durchgang hinein und lässt den Stick dann los. false: Dort kommt er nicht hindurch. */
+export function laufHinein(r: Runde, f: Mensch, nr: number): boolean {
+  for (let i = 0; i < 2 * TAKT && f.gang?.nr !== nr && steuereHinein(r, f, nr); i++) r.schritt();
+  r.handeln(f.sitz, { art: 'laufen', x: 0, z: 0, springen: false });
+  return f.gang?.nr === nr;
+}
 /** Alles, was die Runde bisher gemeldet hat, soweit sie es sich noch merkt. */
 export const gemeldet = <A extends Ereignis['art']>(r: Runde, art: A): Extract<Ereignis, { art: A }>[] =>
   (r as unknown as { gemerkt: { ereignis: Ereignis }[] }).gemerkt.map((g) => g.ereignis).filter((e): e is Extract<Ereignis, { art: A }> => e.art === art);
@@ -90,7 +105,7 @@ export function falschGestellt(dinge: readonly DingStand[]): string | null {
   const da = dinge.filter((d) => d.lage !== 'gehoben' && d.lage !== 'kaputt').map((d) => dingFlaeche(d.nr, d));
   for (const [i, f] of da.entries()) {
     // Was im Garten wächst, bleibt dort, alles andere im Haus.
-    const daheim = drinnen(DINGE[Number(f.id.slice(5))]!), ragt = [INNEN, GARAGE, BAD].every((r) => f.x - f.b / 2 < r.x0 || f.x + f.b / 2 > r.x1 || f.z - f.t / 2 < r.z0 || f.z + f.t / 2 > r.z1);
+    const daheim = drinnen(DINGE[Number(f.id.slice(5))]!), ragt = [INNEN, GARAGE, BAD, TERRARIENRAUM].every((r) => f.x - f.b / 2 < r.x0 || f.x + f.b / 2 > r.x1 || f.z - f.t / 2 < r.z0 || f.z + f.t / 2 > r.z1);
     if (daheim ? ragt : !ineinander(f, GARTEN) || ineinander(f, UMRISSKASTEN)) return `${f.id} ragt hinaus`;
     const fest = FEST.find((k) => !BOEDEN.has(k) && unterkante(k) < f.y && ineinander(f, k));
     if (fest) return `${f.id} steht in ${fest.id}`;
@@ -151,24 +166,31 @@ export function spiele(start: Punkt3 | Lauffigur, n: number, eingabe: (takt: num
 }
 
 /** Steckt die Figur in etwas, steht sie unter dem Boden, aber weder im Tunnel noch im Rohr, oder jenseits des Zauns? Meldet den Grund oder null. */
-export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: readonly Flaeche[] = [...FEST, ...zusatz]): string | null {
+export function fehlerhaft(f: Lauffigur, zusatz: readonly Flaeche[] = [], fest: readonly Flaeche[] = [...FEST, ...zusatz], dinge: readonly DingStand[] = []): string | null {
   for (const [name, wert] of Object.entries(f)) if (typeof wert === 'number' && !Number.isFinite(wert)) return `${name} ist ${wert}`;
   // Im Durchgang führt ihn der Weg durch Wand und Boden, und zum Farbeimer steigt er schon im Rohr an der Wand hinauf.
   if (f.gang) return f.y < -TIEFE - 1e-6 && !(f.gang.nr === FARBWEG.nr ? imRohr(f.y) : f.y === ROHREBENE) ? `tiefer als der Tunnel: ${f.y}` : null;
   if (imRohr(f.y)) return f.y !== ROHREBENE || !passtInsRohr(f.x, f.z) ? `im Blech: ${f.x} ${f.y} ${f.z}` : null;
+  // Nach Tropfstadt läuft man einfach hinein. Sie liegt tief unter allem auf ihrer eigenen Ebene, mit eigenem Rand und eigenen Häusern.
+  if (imStadt(f.y)) {
+    if (f.y < STADTEBENE - 1e-6 || f.y > STADTEBENE + STADTRAND.decke || !aufStadtgrund(f.x, f.z, MENSCH.radius - 1e-6)) return `neben der Stadt: ${f.x} ${f.y} ${f.z}`;
+    return !f.hochzug && STADTFEST.some((k) => !istFrei(f.x, f.y + (f.amBoden ? 0.3 : 0.12 + Math.max(0, -f.vy) * DT), f.z, [k]) && !istFrei(f.x, f.y, f.z, [k])) ? `steckt in der Stadt: ${f.x} ${f.y} ${f.z}` : null;
+  }
   if (untenDrin(f.y)) return Math.abs(f.y + TIEFE) > 1e-9 || !imTunnel(f.x, f.z) ? `in der Erde: ${f.x} ${f.y} ${f.z}` : null;
   if (f.y < -1e-6) return `unter dem Boden: ${f.y}`;
   const r = MENSCH.radius - 1e-6;
-  // Ins Bad geht es durch zwei Löcher in der Mauer, ganz ohne Durchgang. Wer um ihre Ecke biegt, ist ihr näher als eine Armlänge; dass er nicht darin steckt, prüft unten `fest`.
-  const imLoch = f.z > GRUND.z1 - 1 && f.z < BAD.z0 + 1 && BADLOECHER.some((l) => f.x > l.von && f.x < l.bis);
-  // Im Gang zwischen Bad und Garage halten ihn dessen eigene Wände.
-  const imGang = Math.abs(f.x - (VERBINDUNG.x0 + VERBINDUNG.x1) / 2) < (VERBINDUNG.x1 - VERBINDUNG.x0) / 2 + 1 && f.z >= VERBINDUNG.z0 + r && f.z <= VERBINDUNG.z1 - r;
-  if (!imLoch && !imWildgartenMit(f, r) && !imGang && [GRUND, GARAGE, BAD].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
+  // In Bad und Heizraum geht es je durch ein Loch unten in der Tür, zu den Terrarien durch eine offene, ganz ohne Durchgang. Wer um ihre Ecke biegt, ist ihr näher als eine Armlänge; dass er nicht darin steckt, prüft unten `fest`.
+  const imLoch = f.z > GRUND.z1 - 1 && f.z < BAD.z0 + 1 && [...BADLOECHER, TERRARIENTUER].some((l) => f.x > l.von && f.x < l.bis);
+  // Im Heizraum und im Spinnentunnel zwischen Bad und Garage halten ihn deren eigene Wände; dass er in keiner steckt, prüft unten `fest`.
+  const imGang = imHeizraum(f) || (Math.abs(f.x - (VERBINDUNG.x0 + VERBINDUNG.x1) / 2) < (VERBINDUNG.x1 - VERBINDUNG.x0) / 2 + 1 && inVerbindung({ x: VERBINDUNG.x1 - 1, z: f.z }));
+  if (!imLoch && !imWildgartenMit(f, r) && !imGang && [GRUND, GARAGE, BAD, TERRARIENRAUM].every((g) => f.x < g.x0 + r || f.x > g.x1 - r || f.z < g.z0 + r || f.z > g.z1 - r)) return `außerhalb: ${f.x} ${f.z}`;
   // In der Wanne trägt ihn das Wasser. Wer vom Rand hineinfällt, taucht erst unter und steigt dann auf, also gilt alles zwischen Grund und Wasserspiegel.
   if (f.schwimmt) { if (!imBecken(f.x, f.z) || f.y < BECKEN.grund - 1e-6 || f.y > schwimmhoehe(pegelBei(1)) + 1e-6) return `schwimmt neben dem Wasser: ${f.x} ${f.y} ${f.z}`; }
   else if (f.amBoden) {
     const boden = flaecheUnter(f.x, f.z, f.y + 1e-3, fest);
-    if (!boden || Math.abs(boden.y - f.y) > 1e-3) return `steht auf nichts: ${f.x} ${f.y} ${f.z}`;
+    // Wer reitet, den trägt Momo: Für sie sind auch Schuhe und Kartons Klötze, und ihre Beine reichen weiter als seine Füße.
+    const traegt = !!f.ritt && rittkoerper(fest, dinge, f).some((k) => Math.abs(k.y - f.y) <= 1e-3 && kreisGegen(f.x, f.z, RITT.radius, k) !== null);
+    if (!traegt && (!boden || Math.abs(boden.y - f.y) > 1e-3)) return `steht auf nichts: ${f.x} ${f.y} ${f.z}`;
   }
   // Wer zu klettern anfängt, während sein Rand noch über einer Stufe ist (Werkbank neben der Garagentreppe), hängt im ersten Augenblick ebenso.
   const amFuss = f.klettert !== null && f.y < 0.3;

@@ -13,7 +13,6 @@ import type { Krater } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { bildhoehe } from '../ebene';
 import { FARBE, lage, wuerfel } from '../../modelle/stil-haus';
 import { SPURFARBEN, TEPPICH } from './formen';
-import { anRampe } from './gangbogen';
 
 export interface Rissmodell { netz: InstancedMesh; stelle: (liste: readonly Krater[], zeit: number) => void; entsorgen: () => void }
 
@@ -155,7 +154,7 @@ export function baueRisse(fein: boolean): Rissmodell {
       da.forEach((k, i) => {
         // Alles aus dem Ort, damit sie auf jedem Gerät und in jedem Bild gleich aussieht.
         const z = wuerfel(Math.round(k.x * 97 + k.z * 1013 + k.um * 10)), moebel = k.y > 0.05 ? MOEBEL.find((f) => Math.abs(f.y - k.y) < 0.05 && Math.abs(f.x - k.x) <= f.b / 2 && Math.abs(f.z - k.z) <= f.t / 2) ?? null : null;
-        netz.setMatrixAt(i, anRampe(m.copy(lage(k.x, bildhoehe(k) + 0.052, k.z, z() * 2 * Math.PI)), k));
+        netz.setMatrixAt(i, m.copy(lage(k.x, bildhoehe(k) + 0.052, k.z, z() * 2 * Math.PI)));
         art.setXYZ(i, k.um, z() * 6.28, groesse(k, moebel) * (0.9 + z() * 0.2));
         netz.setColorAt(i, c.set(boden(k, moebel)));
       });

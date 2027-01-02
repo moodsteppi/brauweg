@@ -8,7 +8,8 @@
  * werden eingehaengt, nichts nachgebaut. Die Sichten stammen aus einer
  * echten Bot-Partie (`szene-erzeugen.mjs`).
  *
- * Faelle: einstieg, suche, wartesaal, ladebild, ruesten (Vorgabe), marke
+ * Faelle: einstieg, erstellen, suche, wartesaal, wartesaal-drei (drei Menschen,
+ * Plaetze „weggelassen“ — startet nicht), ladebild, ruesten (Vorgabe), marke
  * (Marke angetippt: Ring und Pop-up), blatt (Einheitenblatt), regeln, fremd
  * (Mitspieler oben angetippt: sein Brett statt des eigenen), kampf,
  * kampfladen (Kampf mit aufgeklapptem Laden), zuschauen (eigener Kampf
@@ -19,10 +20,11 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { Einheit, TafelrundeSicht } from '../../minispiele/tafelrunde/sicht';
-import { EinstiegSeite } from '../../minispiele/tafelrunde/neu/Einstieg';
+import { EinstiegSeite, ErstellenSeite } from '../../minispiele/tafelrunde/neu/Einstieg';
 import { Ladebild } from '../../minispiele/tafelrunde/neu/Ladebild';
 import { type Aktion, Spieltisch, type Tischwissen } from '../../minispiele/tafelrunde/neu/Spieltisch';
 import { SucheSeite } from '../../minispiele/tafelrunde/neu/Suche';
+import { SITZ_WAHL, botStufen } from '../../minispiele/tafelrunde/neu/useLobby';
 import { WartesaalSeite } from '../../minispiele/tafelrunde/neu/Wartesaal';
 import szene from './szene.json';
 
@@ -102,6 +104,26 @@ export function ProbeTafelrundeNeu(): React.JSX.Element {
       />
     );
   }
+  if (fall === 'erstellen') {
+    return (
+      <ErstellenSeite
+        sitzWahl={SITZ_WAHL}
+        sitze={4}
+        oeffentlich={false}
+        botsFuellen
+        botStufe="standard"
+        botStufen={botStufen()}
+        startet={false}
+        fehler={null}
+        onSitze={nichts}
+        onOeffentlich={nichts}
+        onBotsFuellen={nichts}
+        onBotStufe={nichts}
+        onErstellen={nichts}
+        onZurueck={nichts}
+      />
+    );
+  }
   if (fall === 'suche') {
     return (
       <SucheSeite
@@ -118,18 +140,21 @@ export function ProbeTafelrundeNeu(): React.JSX.Element {
       />
     );
   }
-  if (fall === 'wartesaal') {
+  if (fall === 'wartesaal' || fall === 'wartesaal-drei') {
+    const drei = fall === 'wartesaal-drei';
+    const menschen = SITZE.filter((p) => p.accountId).slice(0, drei ? 3 : 2);
     return (
       <WartesaalSeite
         tischId="probe"
-        wartesaal={{ code: 'KX7M9Q', gastgeber: true, botsFuellen: true }}
-        sitze={[...SITZE.slice(0, 2), { seat: 2, displayName: null, accountId: null, avatarUrl: null, isBot: false }, { seat: 3, displayName: null, accountId: null, avatarUrl: null, isBot: false }]}
+        wartesaal={{ code: 'KX7M9Q', gastgeber: true, botsFuellen: !drei }}
+        sitze={[0, 1, 2, 3].map((seat) => ({
+          ...(menschen[seat] ?? { displayName: null, accountId: null, avatarUrl: null, isBot: false }),
+          seat,
+        }))}
+        sitzWahl={SITZ_WAHL}
+        fehler={null}
         botStufe="standard"
-        botStufen={[
-          { id: 'anfaenger', name: 'Sanft' },
-          { id: 'standard', name: 'Normal' },
-          { id: 'experte', name: 'Hart' },
-        ]}
+        botStufen={botStufen()}
         onBotStufe={nichts}
         onBotsFuellen={nichts}
         onStart={nichts}

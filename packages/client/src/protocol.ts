@@ -309,6 +309,10 @@ export interface RoundView {
   /** Dieser Sitz schuldet seine Vorbehaltsantwort noch (gleichzeitige Abfrage). */
   vorbehaltOffen?: boolean;
   armut: { role: string | null; awaiting: string | null; handoverSize: number };
+  /** Wer die Armut spielt. Fehlt bei einem aelteren Server. */
+  armutSitz?: number | null;
+  /** Angesagte Ruecktruempfe der Armut; null ohne die Regel oder vor dem Tausch. */
+  ruecktruempfe?: number | null;
 }
 
 /** Was jede Partiesicht hat, egal welches Spiel. */
@@ -323,6 +327,11 @@ export interface BaseGameView {
 export interface GameView extends BaseGameView {
   round: RoundView | null;
   nextMultiplier: number;
+  /**
+   * Anlauf innerhalb derselben Runde: Ein Schmeissen gibt neu, ohne dass
+   * `roundIndex` steigt. Fehlt bei einem aelteren Server.
+   */
+  attempt?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -563,6 +572,12 @@ export interface SkatGameView extends BaseGameView {
   round: SkatRoundView | null;
   /** Bock-Faktor der laufenden Gabe. */
   bock: number;
+  /**
+   * Die Gabe, deren Abrechnung gerade liegt (nur in der Zwischenpause), mit den
+   * Punkten samt Bock. `roundIndex` und `bock` zaehlen dann schon die naechste.
+   * Fehlt bei aelteren Servern.
+   */
+  beendet?: { nummer: number; bock: number; punkte: Record<number, number> } | null;
 }
 
 export interface Action {

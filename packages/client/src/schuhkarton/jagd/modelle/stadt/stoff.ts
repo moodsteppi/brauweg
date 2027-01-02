@@ -177,7 +177,7 @@ function linien(u: Stadtuniformen): ShaderMaterial {
 /** Weiche Flecken: Schatten unter etwas, der Schein um eine Lampe. Formen wie FLECK in stil-haus.ts. */
 function flecken(u: Stadtuniformen): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...u }, vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { ...u }, vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
     blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `${ECKE_GLSL}
       attribute vec2 aLicht;
@@ -229,7 +229,7 @@ export function kaeferstoffe(guete: Guete, u: Stadtuniformen, teile: Texture, fa
 /** Schatten unter Käfern und Menschen und der Schein um das, was sie tragen: je Fleck eine Zeile mit Ort, Halbmesser, Farbe und Art (0 liegt am Boden, 1 schaut zur Kamera). */
 export function hauchstoff(u: Stadtuniformen): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { ...u }, transparent: true, depthWrite: false, side: DoubleSide,
+    uniforms: { ...u }, transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
     blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `varying vec3 vOrt;
       attribute vec4 iOrt, iTon;

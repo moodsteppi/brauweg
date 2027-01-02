@@ -6,7 +6,7 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 
 import type { Pannenart } from '@brauweg/schuhkarton-kern/jagd/typen';
-import { BLATT, KLETTERN, SEIL, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
+import { BLATT, KLETTERN, NETZ, SEIL, TRAGEN } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { t } from '../../../i18n';
 import { tf } from '../../../i18n/einsetzen';
@@ -42,7 +42,7 @@ const Stuecke = ({ stand }: { stand: number }): ReactNode => (
  * Ziehen endet er am Rand des Knopfs, beim Zappeln außen um die Stücke herum, die dort schon liegen (`--zug` in jagd.css). In der Hand und am Seil sind es Teile des
  * Takts, denn jeder ist anders lang (`Zug.lang`): Der grüne Streifen bleibt, wo er ist, und der Ring kommt mal schneller, mal langsamer auf ihn zu.
  */
-export const TAKTE = { ziehen: { ...KLETTERN.zug.takt, weit: 1.62 }, zappeln: { von: 1 - TRAGEN.fenster, bis: 1, weit: 1.5 }, seiltakt: { von: 1 - SEIL.fenster, bis: 1, weit: 1.5 }, federn: { von: BLATT.fenster.von / BLATT.fenster.bis, bis: 1, weit: 1.5 } } as const;
+export const TAKTE = { ziehen: { ...KLETTERN.zug.takt, weit: 1.62 }, zappeln: { von: 1 - TRAGEN.fenster, bis: 1, weit: 1.5 }, seiltakt: { von: 1 - SEIL.fenster, bis: 1, weit: 1.5 }, federn: { von: BLATT.fenster.von / BLATT.fenster.bis, bis: 1, weit: 1.5 }, winden: { von: 1 - (2 * NETZ.fenster.gut) / NETZ.takt, bis: 1, weit: 1.5 } } as const;
 export const zugweite = (seit: number, { bis, weit }: { bis: number; weit: number } = TAKTE.ziehen): number => 1 + (weit - 1) * (1 - seit / bis);
 
 /**
@@ -133,7 +133,7 @@ export function MenschKnoepfe({ mensch: { tat, frei, tanz = null }, zug, gerappe
           onClick={(e) => { if (e.detail === 0) { onDruck(true); hoch(); } }}>
           {hat && tat.stand !== null && (tat.art === 'zappeln' ? <Stuecke stand={tat.stand} /> : <Ring stand={tat.stand} />)}
           {tat.art === 'aufstehen' && <Drueckring gerappelt={gerappelt} />}
-          {(tat.art === 'ziehen' || tat.art === 'zappeln' || tat.art === 'seiltakt' || tat.art === 'federn') && <Zugring key={tat.art} zug={zug} art={tat.art} />}
+          {(tat.art === 'ziehen' || tat.art === 'zappeln' || tat.art === 'seiltakt' || tat.art === 'federn' || tat.art === 'winden') && <Zugring key={tat.art} zug={zug} art={tat.art} />}
           {/* Vor einer Sabotage, die gerade nicht geht: was hier wäre und wann. Springen kann man weiter, das sagt das kleine Zeichen in der Ecke. */}
           {pause && <>{pause.stand !== null && <Ring stand={pause.stand} />}<TatBild art={pause.art} /><b>{pause.wort}</b><i className="skj-schuld"><Springbild /></i></>}
           {pause ? null : !hat ? <Springbild /> : tat.werkzeug ? <Werkzeugbild art={tat.werkzeug} /> : <TatBild art={tat.art} />}{hat && <b>{tatName(tat.art)}</b>}<Zeichen griff="gross" />

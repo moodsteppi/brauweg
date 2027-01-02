@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type DokoView, doppelkopf } from '@brauweg/game-doppelkopf';
 import { describe, expect, it } from 'vitest';
 
@@ -73,6 +74,8 @@ const RUNDENFELDER = [
   'isMyTurn',
   'vorbehaltOffen',
   'armut',
+  'armutSitz',
+  'ruecktruempfe',
 ] as const;
 type _listeVollstaendig = Leer<Exclude<keyof RoundView, (typeof RUNDENFELDER)[number]>>;
 type _listeOhneKarteileichen = Leer<Exclude<(typeof RUNDENFELDER)[number], keyof RoundView>>;
@@ -85,6 +88,7 @@ const PARTIEFELDER = [
   'spectator',
   'round',
   'nextMultiplier',
+  'attempt',
 ] as const;
 type _partieVollstaendig = Leer<Exclude<keyof GameView, (typeof PARTIEFELDER)[number]>>;
 type _partieOhneKarteileichen = Leer<Exclude<(typeof PARTIEFELDER)[number], keyof GameView>>;

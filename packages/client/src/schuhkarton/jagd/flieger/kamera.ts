@@ -33,9 +33,9 @@ const drin = ({ x, z }: Punkt): boolean => x < GARAGE.x1 + 0.2 && x > GARAGE.x0 
 /** Solange er selbst drinnen ist (`er`), bleibt sie es auch, und wo die Mauer ist, geht sie durch das Loch und nicht daneben. */
 function zwaenge({ x, y, z }: Punkt3, er: Punkt): Punkt3 {
   if (drin(er)) return { x: klemme(x, GARAGE.x0 + LUFT, GARAGE.x1 - LUFT), y: Math.min(y, FLUG.decke + 1), z: klemme(z, GARAGE.z0 + LUFT, GARAGE.z1 - LUFT) };
-  const u = klemme(1 - (Math.abs(x - LOCH.x) - 0.5) / 1.3, 0, 1);
-  if (u === 0 || z < GARAGE.z0 || z > GARAGE.z1) return { x, y, z };
-  return { x, y: mische(y, klemme(y, LOCH.y - LOCH.hoch * 0.6, LOCH.y + LOCH.hoch * 0.6), u), z: mische(z, klemme(z, LOCH.z - LOCH.breit * 0.65, LOCH.z + LOCH.breit * 0.65), u) };
+  const u = klemme(1 - (Math.abs(z - LOCH.z) - 0.5) / 1.3, 0, 1);
+  if (u === 0 || x < GARAGE.x0 || x > GARAGE.x1) return { x, y, z };
+  return { x: mische(x, klemme(x, LOCH.x - LOCH.breit * 0.65, LOCH.x + LOCH.breit * 0.65), u), y: mische(y, klemme(y, LOCH.y - LOCH.hoch * 0.6, LOCH.y + LOCH.hoch * 0.6), u), z };
 }
 
 type Brett = Pick<(typeof BRETTER)[number], 'x' | 'y' | 'z' | 'b' | 't'> & { name: (typeof BRETTER)[number]['name'] | 'eimerbrett' };
@@ -43,7 +43,7 @@ const ALLE: readonly Brett[] = [...BRETTER, { name: 'eimerbrett', x: EIMERBRETT.
 /** Auch mitten im Sprung noch. */
 const brettVon = ({ x, y, z }: Punkt3): Brett | null => ALLE.find((b) => Math.abs(x - b.x) <= b.b / 2 && Math.abs(z - b.z) <= b.t / 2 && y > b.y - 0.3) ?? null;
 /** Etwas links neben das Flugzeug, denn links steht er selbst. */
-const ZUM_FLUGZEUG: Blickziel = { x: FLUGZEUGPLATZ.x, z: FLUGZEUGPLATZ.z + 2, steiler: 0 };
+const ZUM_FLUGZEUG: Blickziel = { x: FLUGZEUGPLATZ.x + 2, z: FLUGZEUGPLATZ.z, steiler: 0 };
 /** Wer aus dem Steigrohr kommt, sieht als Erstes, was da drüben steht. Wer selbst dreht, hat Vorrang (kamera.ts). */
 export const brettziel = (f: Punkt3): Blickziel | null => (brettVon(f)?.name === 'steigbrett' ? ZUM_FLUGZEUG : null);
 

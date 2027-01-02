@@ -6,7 +6,7 @@ import { beben, bogen, perk, streue, zisch, type Bahn, type Schicht, type Zufall
 import { klack, kruemel, plumps, ruckeln, schlaege } from './bausteine';
 import type { Klang } from './rezepte';
 
-export const WILDNAMEN = ['eichhorn_keckert', 'eichhorn_nagt', 'kurbel_ratscht', 'kurbel_springt', 'damm_schwall', 'laser_brennt', 'hecke_faellt', 'maeher_tuckert'] as const;
+export const WILDNAMEN = ['eichhorn_keckert', 'eichhorn_nagt', 'kurbel_ratscht', 'damm_schwall', 'laser_brennt', 'hecke_faellt', 'maeher_tuckert'] as const;
 export type Wildklangname = (typeof WILDNAMEN)[number];
 
 /** Ein gleichmäßiger Takt: `n` Schläge im Abstand `je`, einer fast wie der andere. */
@@ -45,17 +45,6 @@ export const WILDKLAENGE: Record<Wildklangname, Klang> = {
         { quelle: 'square', ab: 0, dauer, laut: 0.5, hoehe: [[0, h], [dauer, h * 0.94]], huelle: schlaege(folge, 0.024, dauer), filter: { art: 'bandpass', q: 1.2, bahn: [[0, 2200], [dauer, 1900]] } },
         { quelle: 'sawtooth', ab: 0, dauer, laut: 0.4, hoehe: beben([[0, 215], [dauer, 190]], 27, 0.05), huelle: bogen(dauer, 0.05, 0.12), filter: { art: 'bandpass', q: 1.6, bahn: [[0, 760], [dauer, 640]] } },
         klack(h * 0.42, 0.3, 1, 0.12), perk('triangle', h * 1.7, h * 1.66, 0.2, 0.4, 0.3),
-      ];
-    },
-  },
-  // Losgelassen: Sie schnurrt zurück, schlägt an, und das Wasser drückt.
-  kurbel_springt: {
-    stufe: 'laut', wichtig: 5, pause: 0.3,
-    baue: (r) => {
-      const h = streue(r, 1150, 0.05), folge = takt(r, 9, 0.024), dauer = 0.24;
-      return [
-        { quelle: 'square', ab: 0, dauer, laut: 0.5, hoehe: [[0, h], [dauer, h * 0.6]], huelle: schlaege(folge, 0.018, dauer), filter: { art: 'bandpass', q: 1.1, bahn: [[0, 2600], [dauer, 1500]] } },
-        ...plumps(128, 0.24, 1, 0.22), klack(430, 0.22, 1, 0.14), zisch('bandpass', 1700, 800, 0.7, 0.34, 0.7, 0.24),
       ];
     },
   },

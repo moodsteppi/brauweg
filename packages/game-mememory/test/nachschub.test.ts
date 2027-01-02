@@ -108,6 +108,20 @@ test('Auf einem winzigen Brett gibt es keinen Nachschub', () => {
   assert.equal(nachschubMenge(2 * NACHSCHUB_BLOCK, 3), 8);
 });
 
+test('Zu viert reicht ein Brett mit 16 Plaetzen nicht fuer Nachschub', () => {
+  assert.equal(nachschubMenge(16, 3), 8);
+  assert.equal(nachschubMenge(16, 4), 0);
+  assert.equal(nachschubMenge(20, 4), 0);
+  assert.equal(nachschubMenge(24, 4), 16);
+
+  // `holePaar` wirft, sobald kein Paar mehr ganz auf dem Brett liegt.
+  for (let saat = 0; saat < 50; saat++) {
+    let partie = erstellePartie({ ...DEFAULT_REGELN, spalten: 4, zeilen: 4 }, [0, 1, 2, 3], saat);
+    for (let i = 0; i < 20 && !partie.fertig; i++) partie = bisZumZug(holePaar(partie));
+    assert.equal(partie.fertig, true);
+  }
+});
+
 test('Jedes Motiv liegt genau zweimal im Spiel', () => {
   for (const spieler of [2, 3, 4]) {
     const partie = partieMit(spieler);
@@ -233,6 +247,18 @@ test('Dieselbe Saat mischt gleich, eine andere nicht', () => {
   const drei = bisZumZug(vierPaare(partieMit(3, 'saat-b')));
   assert.deepEqual(eins.feld, zwei.feld, 'aus dem Snapshot muss dasselbe herauskommen');
   assert.notDeepEqual(eins.feld, drei.feld);
+});
+
+test('Der zweite Nachschub mischt anders als der erste', () => {
+  // So lang ist die Saat im Betrieb. Mit einer kurzen faellt es nicht auf.
+  const saat = '0123456789abcdef0123456789abcdef';
+  const faellig = beendePause(vierPaare(partieMit(4, saat)));
+  assert.equal(faellig.pause, 'mischen');
+  assert.notDeepEqual(
+    beendePause({ ...faellig, mischung: 1 }).feld,
+    beendePause(faellig).feld,
+    'dieselben Karten, nur die Nummer ist eine andere',
+  );
 });
 
 function vierPaare(partie: MememoryPartie): MememoryPartie {

@@ -19,7 +19,7 @@ import { Werkfeld } from './werkfeld/werkfeld';
 import { Zuschauerkamera } from './zuschauerkamera';
 
 let runde: Runde, ablauf: Spielablauf, getan: Aktion[], rolle: Rolle, kamera: { uebersicht: boolean }, zuschauer: Zuschauerkamera;
-const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0 }, kameraAlien, zuschauer, imBild: () => null, leute: () => [], werkfeld: jagd.werkfeld });
+const szene = (kameraAlien: { uebersicht: boolean }) => ({ kameraMensch: { gier: 0, blickgier: 0 }, kameraAlien, zuschauer, imBild: () => null, leute: () => [], werkfeld: jagd.werkfeld });
 const post = (): void => ablauf.empfange(JSON.parse(JSON.stringify(runde.sichtFuer(rolle === 'alien' ? 0 : 1))) as Sicht, runde.welt.zeit);
 /** Ein Takt der Runde, danach ein Blick der Oberfläche. */
 const weiter = (): void => act(() => { runde.schritt(); post(); vi.advanceTimersByTime(60); });
@@ -48,10 +48,10 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('Knöpfe', () => {
-  it('ein Druck vor einem offenen Ausgang geht hinaus, und der Server nimmt ihn an', () => {
-    const { nr, a } = DURCHGAENGE.find((d) => d.art === 'klappe')!;
-    zeige('mensch', () => { versetze(runde.welt.menschen[0]!, a); Object.assign(runde.welt.durchgaenge[nr]!, { zustand: 'offen', entdeckt: true }); });
-    fireEvent.pointerDown(screen.getByRole('button', { name: /Raus!/ }), { button: 0 });
+  it('ein Druck unter einem Loch geht hinauf, und der Server nimmt ihn an', () => {
+    const { nr, b } = DURCHGAENGE.find((d) => d.art === 'brett')!;
+    zeige('mensch', () => { versetze(runde.welt.menschen[0]!, b); Object.assign(runde.welt.durchgaenge[nr]!, { zustand: 'offen', entdeckt: true }); });
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Hoch/ }), { button: 0 });
     expect(getan).toEqual([{ art: 'tun' }]);
     runde.handeln(1, getan[0]!);
     expect(runde.welt.menschen[0]!.gang?.nr).toBe(nr);

@@ -135,7 +135,7 @@ enum Huelle {
     /// WebKit gar nicht, und ob `share` und `wakeLock` im WKWebView unter einem
     /// eigenen Schema tragen, haengt an der iOS-Version. Die native Fassung
     /// verhaelt sich auf jedem Geraet gleich.
-    static func vorspann(apiBasis: String, push: Bool) -> String {
+    static func vorspann(apiBasis: String, push: Bool, sprachen: [String] = Sprache.geraet) -> String {
         [
             "(function () {",
             "  if (location.protocol !== '\(schema):') return;",
@@ -144,7 +144,9 @@ enum Huelle {
             // `google: true`: dasselbe fuer Google im Systemfenster
             // (GoogleAnmeldung.swift) — der Knopf braucht zusaetzlich die
             // iOS-Client-ID vom Server.
-            "  window.BRAUWEG_APP = { apiBase: \(jsText(apiBasis)), plattform: 'ios', push: \(push ? "true" : "false"), apple: true, google: true };",
+            // `sprachen`: dieselbe Liste, nach der die Huelle ihre eigenen Texte
+            // waehlt (Sprache.swift) — sonst liefen beide auseinander.
+            "  window.BRAUWEG_APP = { apiBase: \(jsText(apiBasis)), plattform: 'ios', push: \(push ? "true" : "false"), apple: true, google: true, sprachen: [\(sprachen.map(jsText).joined(separator: ", "))] };",
             "  var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(Bruecke.name);",
             "  if (!h) return;",
             "  function senden(art, daten) {",

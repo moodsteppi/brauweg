@@ -8,8 +8,8 @@
   Berechtigungstexte (NS…UsageDescription) nur fuer BroRemote: Kamera fuer den
   QR-Code, lokales Netz fuer die Lobby. Ein Text ohne Anlass ist fuer Apples
   Pruefung eine Frage mehr (packages/server/test/app-ios.test.ts haelt das
-  fest). Beide stehen deutsch und englisch in einer Zeile, weil die Huelle
-  keine eigenen Sprachordner hat.
+  fest). Hier steht nur Deutsch, die Entwicklungssprache; den Text je Sprache
+  liefert Ressourcen/InfoPlist.xcstrings. Wer hier aendert, aendert dort mit.
 -->
 <plist version="1.0">
 <dict>
@@ -55,9 +55,9 @@
 	</dict>
 
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>BroRemote verbindet deine Handys im selben WLAN oder Hotspot mit der lokalen Spiele-Lobby. / BroRemote connects your phones on the same Wi-Fi or hotspot to the local game lobby.</string>
+	<string>BroRemote verbindet deine Handys im selben WLAN oder Hotspot mit der lokalen Spiele-Lobby.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Scanne den QR-Code einer BroRemote-Lobby, um dein Handy als Controller zu verbinden. / Scan the QR code of a BroRemote lobby to connect your phone as a controller.</string>
+	<string>Scanne den QR-Code einer BroRemote-Lobby, um dein Handy als Controller zu verbinden.</string>
 
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>

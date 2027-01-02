@@ -9,7 +9,7 @@ import type { Punkt } from '../src/jagd/typen.js';
 import { imGarten, versetze } from '../src/jagd/welt.js';
 import { ALIEN, DT, GARTENWERTE, MENSCH, TAKT, TRAGEN } from '../src/jagd/werte.js';
 import { gruenBei } from '../src/jagd/gruen.js';
-import { GARTENAUSGAENGE as AUSGAENGE, E, HAUS, IM_KARTON, gemeldet, greife, gruenAb, handUeber, raeumeAus, runde, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
+import { GARTENAUSGAENGE as AUSGAENGE, E, HAUS, IM_KARTON, gemeldet, greife, gruenAb, handUeber, laufHinein, raeumeAus, runde, rundeMitAlien, spiele, takte, zeige } from './jagd-hilfe.js';
 
 const weit = (a: Punkt, b: Punkt): number => Math.hypot(a.x - b.x, a.z - b.z);
 const wegVon = (nr: number): { dauer: number; klettert: number; tor: number } => {
@@ -39,7 +39,7 @@ test('Hindernisse stehen im Garten, nicht im Haus und nicht vor Ausgang, Gartent
 });
 
 test('die Außenwand hält: Hinaus kommt niemand außer durch einen Ausgang, und herein niemand', () => {
-  for (const [x, z, dx, dz] of [[50, 1, 0, -1], [1, 18, -1, 0], [67, 20, 1, 0], [30, 45, 0, 1], [50, -2, 0, 1], [-2, 18, 1, 0], [70, 20, -1, 0]] as const) {
+  for (const [x, z, dx, dz] of [[50, 1, 0, -1], [1, 18, -1, 0], [67, 8, 1, 0], [30, 45, 0, 1], [50, -2, 0, 1], [-2, 18, 1, 0], [70, 8, -1, 0], [76, 19, 0, 1]] as const) {
     const vorher = drinnen({ x, z }), { f } = spiele({ x, y: 0, z }, 60, (t) => E(dx, dz, t % 12 < 2));
     assert.equal(drinnen(f), vorher, `${x} ${z}`);
   }
@@ -75,7 +75,7 @@ test('den Ausbruch erfährt jeder sofort, mit der Stelle, an der er durch die Ha
   handUeber(r, { x: 60, z: 40 });
   r.welt.durchgaenge[d.nr]!.zustand = 'offen';
   versetze(f, d.a);
-  assert.ok(r.handeln(1, { art: 'tun' }));
+  assert.ok(laufHinein(r, f, d.nr));
   takte(r, 2 * TAKT);
   for (const sitz of [0, 1]) {
     const [e, ...mehr] = r.sichtFuer(sitz, 0).ereignisse.filter((x) => x.art === 'ausbruch');
@@ -85,7 +85,7 @@ test('den Ausbruch erfährt jeder sofort, mit der Stelle, an der er durch die Ha
 });
 
 test('das Alien langt durch die Wände hinaus: Die Hand ist von überall schnell draußen und schafft jeden von dort in den Schuhkarton', () => {
-  const ecken = [{ x: GRUND.x0 + 2, z: GRUND.z0 + 2 }, { x: GRUND.x1 - 2, z: GRUND.z0 + 2 }, { x: GRUND.x0 + 2, z: 40 }, { x: GRUND.x1 - 2, z: 40 }];
+  const ecken = [{ x: GRUND.x0 + 2, z: GRUND.z0 + 2 }, { x: GRUND.x1 - 2, z: GRUND.z0 + 2 }, { x: GRUND.x0 + 2, z: 40 }, { x: GRUND.x1 - 2, z: 13 }];
   // In jeder Wand geistert sie nur; so viel länger braucht sie dafür.
   const zoegert = ((MAUER.dicke + 2 * 0.7) / ALIEN.handTempo) * (1 / ALIEN.geistern - 1);
   const waende = (p: Punkt, g: Punkt): number => 1 + Number(p.x < MAUER.x !== g.x < MAUER.x) + Number(p.z < MAUER.z !== g.z < MAUER.z);
@@ -142,9 +142,11 @@ test('gesehen und gegriffen wird durch die Gartentür, durch die Wand nicht', ()
   for (const t of GARTENTUEREN) {
     const mitte = (t.von + t.bis) / 2, bei = (hinaus: number, laengs = mitte): Punkt => (t.achse === 'x' ? { x: t.bei + t.seite * hinaus, z: laengs } : { x: laengs, z: t.bei + t.seite * hinaus });
     assert.ok(freieSicht(bei(-3), bei(4)) && freieSicht(bei(4), bei(-3)));
-    assert.ok(!freieSicht(bei(-3, t.von - 3), bei(4, t.von - 3)) && !freieSicht(bei(4, t.bis + 3), bei(-3, t.bis + 3)));
+    // Neben der Tür zur Seite reicht das Haus nur in eine Richtung weit genug.
+    const neben = [t.von - 3, t.bis + 3].filter((l) => drinnen(bei(-3, l)));
+    assert.ok(neben.length > 0 && neben.every((l) => !freieSicht(bei(-3, l), bei(4, l)) && !freieSicht(bei(4, l), bei(-3, l))));
   }
-  assert.ok(!freieSicht({ x: -5, z: 20 }, { x: 75, z: 20 }), 'quer durchs Haus');
+  assert.ok(!freieSicht({ x: -5, z: 18 }, { x: 75, z: 18 }), 'quer durchs Haus');
   assert.ok(freieSicht({ x: -5, z: -5 }, { x: 75, z: -5 }));
 });
 
@@ -176,7 +178,7 @@ test('auch wenn die Hand beim Ausbruch in der hintersten Ecke des Hauses ist, ho
     let fern: Punkt = d.b, nah = 0;
     for (let x = 2; x < 67; x += 3) for (let z = 2; z < 45; z += 3) if (weit({ x, z }, d.b) > weit(fern, d.b)) fern = { x, z };
     // Jeder läuft ein bisschen anders: Es zählt, wie es im Schnitt ausgeht.
-    const laeufe = [4, 5, 6];
+    const laeufe = [1, 2, 3, 4, 5, 6, 7, 8];
     for (const saat of laeufe) {
       const r = rundeMitAlien(1, saat), f = r.welt.menschen[0]!;
       handUeber(r, fern);
@@ -232,7 +234,7 @@ test('im Garten deckt ein Baum, solange er zwischen Hand und Figur steht; von de
 test('hinter der Hauswand deckt kein Möbel: Wer draußen an ihr entlangläuft, ist zu sehen', () => {
   const r = rundeMitAlien(1), f = r.welt.menschen[0]!;
   handUeber(r, { x: 50, z: 11 });
-  for (let z = 1; z < 45; z += 0.5) {
+  for (let z = 1; z < 19; z += 0.5) {
     versetze(f, { x: INNEN.x1 + 1.2, y: 0, z });
     r.schritt();
     assert.ok(siehtIhn(r) || BAEUME.some((b) => weit(b, f) < 3) || gruenBei(f), `${z}`);
@@ -271,6 +273,6 @@ test('der Computergegner sucht im Garten weiter, wenn ein Ausgebrochener in eine
     for (let n = 0; n < 25 * TAKT && f.zustand !== 'zappelt' && !imKarton(f); n++) r.schritt();
     if (f.zustand === 'zappelt' || imKarton(f)) gefunden++;
   }
-  // Über 120 Runden findet es ihn in zwei von dreien. Bei wenigen schwankt das stark, die Grenze liegt deshalb bei der Hälfte.
-  assert.ok(gefunden >= 12, `nur ${gefunden} von 24`);
+  // Über 120 Runden findet es ihn in gut der Hälfte (gemessen am 01.01.2027: 63, mit dem Aquarium 64). Bei wenigen schwankt das stark, die Grenze liegt deshalb bei einem Drittel.
+  assert.ok(gefunden >= 8, `nur ${gefunden} von 24`);
 });

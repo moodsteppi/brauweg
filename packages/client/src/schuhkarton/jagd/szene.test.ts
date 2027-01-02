@@ -27,7 +27,14 @@ class Zeichner {
   setPixelRatio(): void {} setSize(): void {} setViewport(): void {} dispose(): void {} forceContextLoss(): void {}
   getContext() { return { isContextLost: () => false }; }
   compile(o: Object3D): void { if (this.kaputt) throw new Error('Speicher voll'); this.uebersetze(o); }
-  render(szene: Object3D, _: PerspectiveCamera): void { szene.updateMatrixWorld(); this.uebersetze(szene); }
+  /** Was in einem Bild wirklich zu sehen war. Wie three.js fragt es vorher jede Sichtgruppe (raumblick.ts). */
+  readonly gezeichnet = new Set<Material>();
+  render(szene: Object3D, kamera: PerspectiveCamera): void {
+    szene.updateMatrixWorld();
+    szene.traverse((o) => { if ((o as LOD).isLOD && (o as LOD).autoUpdate) (o as LOD).update(kamera); });
+    szene.traverseVisible((n) => { for (const m of [(n as Mesh).material ?? []].flat()) this.gezeichnet.add(m); });
+    this.uebersetze(szene);
+  }
   private uebersetze(o: Object3D): void {
     o.traverseVisible((n) => { for (const m of [(n as Mesh).material ?? []].flat()) this.stoff(m); });
   }
@@ -70,6 +77,13 @@ import { Szene, type SzeneVorgabe } from './szene';
  * 45 s die Frist, ohne dass eine Erwartung darin fehlschlug. Die Frist bricht nichts ab, sie wertet nur die Uhr (siehe vitest.config.ts).
  */
 vi.setConfig({ testTimeout: 120_000 });
+
+/**
+ * Gibt mitten in einer langen Prüfung die Ereignisschleife frei. Rechnet eine Prüfung über 60 s am Stück, kommt vitest nicht zu Wort und
+ * meldet „Timeout calling onTaskUpdate“, obwohl alles stimmt (02.01.2027, „fertig aufgewärmt“ mit 62 s). Die Pause aus vitest.setup.ts
+ * liegt nur zwischen zwei Prüfungen. Kein Bild kommt dabei dazwischen: `requestAnimationFrame` ist hier ersetzt.
+ */
+const umlauf = (): Promise<void> => new Promise((weiter) => { setImmediate(weiter); });
 
 const IM_KARTON = STARTPLAETZE[0]!;
 const offen: Szene[] = [];
@@ -129,7 +143,7 @@ function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => u
 const HAUS = 'schuhkarton-haus-flaeche|frei';
 
 describe('Umschalten der Güte', () => {
-  it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild das Haus vor der eigenen Figur auf wie vorher: %s', (wie) => {
+  it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild das Haus vor der eigenen Figur auf wie vorher: %s', async (wie) => {
     const b = buehne('mensch');
     b.bild(b.alt, 3);
     // Haus, Flitzer und Kreatur haben je ihren eigenen Freiblick, alle drei gehören dieser Szene.
@@ -141,12 +155,26 @@ describe('Umschalten der Güte', () => {
       Zeichner.alle[1]!.kaputt = true;
       expect(() => { for (const _ of neu.waermeVor()); }).toThrow('Speicher voll');
       neu.entsorgen();
-    } else for (const _ of neu.waermeVor()) b.bild(b.alt);
+    } else for (const _ of neu.waermeVor()) { b.bild(b.alt); await umlauf(); }
     b.bild(b.alt, 2);
     // Dreht sich die Kamera, dreht sich auch der freie Kegel, und zwar mit den Werten dieser Szene und keiner anderen.
     expect(alt.werte(HAUS).length).toBeGreaterThan(0);
     for (const u of alt.werte(HAUS)) expect(eigene).toContain(u.uFreiFigur);
     expect(vorher.value.w).toBeGreaterThan(0);
+  });
+
+  it.each(['mensch', 'alien'] as const)('beim Aufwärmen kommt jeder Stoff der Welt einmal dran, auch was man von dort nicht sieht und was erst die Inkursion zeigt: %s', (rolle) => {
+    const b = buehne(rolle), neu = b.neu();
+    for (const _ of neu.waermeVor());
+    const welt = (neu as unknown as { szene: Object3D }).szene, kasten = welt.getObjectByName('planetenfenster') as Mesh, haus = (neu as unknown as { vorrat: Jagdvorrat }).vorrat.haus, heil = kasten.material;
+    const gezeichnet = Zeichner.alle[1]!.gezeichnet, fehlt: string[] = [];
+    welt.traverse((o) => { for (const m of [(o as Mesh).material ?? []].flat()) if (!gezeichnet.has(m)) fehlt.push(o.name || o.parent?.name || o.type); });
+    expect(fehlt).toEqual([]);
+    for (const frei of rolle === 'mensch' ? [false, true] : [false]) {
+      haus.inkursion(0.5, 0, 0, frei);
+      expect(kasten.material).not.toBe(heil);
+      expect(gezeichnet).toContain(kasten.material);
+    }
   });
 
   it('nach dem Tausch gilt für das neue Bild dessen eigene Figur', () => {
@@ -216,6 +244,13 @@ describe('Das Licht um die Hand', () => {
     const b = buehne('mensch');
     b.bild(b.alt, 10);
     expect(licht()[3]).toBe(0);
+  });
+  it('Raketen und Trümmer der Inkursion behalten ihre eigene Reihenfolge: Sonst läge der Rauch über der glühenden Naht', () => {
+    const b = buehne('mensch'), reihe: number[] = [];
+    (b.alt as unknown as { vorrat: Jagdvorrat }).vorrat.haus.gruppe.traverse((o) => { const m = (o as Mesh).material as Material | undefined; if (m?.userData?.ohneFreiblick && m.transparent) reihe.push(o.renderOrder); });
+    expect(reihe.length).toBeGreaterThan(1);
+    expect(Math.min(...reihe)).toBeGreaterThan(0);
+    expect(reihe.filter((x) => x === Math.max(...reihe))).toHaveLength(1);
   });
 });
 
@@ -344,8 +379,13 @@ describe('Wen das Alien meint', () => {
     expect(greife.mock.lastCall![0].x).toBeLessThan(23);
   });
   it('wer blinkt oder im Schuhkarton sitzt, ist nicht gemeint', () => {
+    // Eine Bühne für beide Fälle: Was die Sicht sagt, wird in jedem Takt neu gesetzt, und nach zwanzig Takten steht auch das Bild so.
+    let fall: Partial<Sicht['menschen'][number]> = {};
+    const { b, bei } = zuZweit((s) => { Object.assign(s.menschen[0]!, fall); });
     for (const m of [{ blinkt: true }, { x: IM_KARTON.x, z: IM_KARTON.z }]) {
-      const { b, bei } = zuZweit((s) => { Object.assign(s.menschen[0]!, m); }), { x, z } = { x: 25, z: 27, ...m };
+      fall = m;
+      b.bild(b.alt, 20);
+      const { x, z } = { x: 25, z: 27, ...m };
       expect(b.alt.aufMensch(bei(x, z))).toBe(false);
     }
   });
@@ -440,10 +480,12 @@ describe('Der Fangkreis', () => {
 describe('Der Faustschlag im Bild', () => {
   const schlag = (um: number, x: number, z: number) => ({ art: 'schlag', um, x, y: 0, z, dinge: [], menschen: [] }) as never;
   it('kommt erst, wenn das Bild so weit ist, und wackelt in der Nähe mehr als von weitem', () => {
+    const b = buehne('mensch'), innen = b.alt as unknown as { wackeln: { stoss(s: number): void; neu(): void }; blitz: number }, { wackeln } = innen, stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln));
+    /** Jeder Schlag fängt auf derselben Bühne in Ruhe an: Der vorige ist verklungen und aus der Liste. */
     const stoesse = (weit: number): number[] => {
-      const b = buehne('mensch');
       b.bild(b.alt, 5);
-      const { wackeln } = b.alt as unknown as { wackeln: { stoss(s: number): void } }, stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln)), ich = b.ablauf.sicht!.ich.figur!, zeit = b.ablauf.sicht!.zeit;
+      wackeln.neu(); innen.blitz = 0; stoss.mockClear();
+      const ich = b.ablauf.sicht!.ich.figur!, zeit = b.ablauf.sicht!.zeit;
       b.alt.ereignis(schlag(zeit + 0.5, ich.x + weit, ich.z));
       b.bild(b.alt, 4);
       expect(stoss.mock.calls.filter(([s]) => s > 0.3)).toEqual([]);
@@ -487,30 +529,36 @@ describe('Klang im selben Bild', () => {
 });
 
 describe('Ein Geschleuderter schlägt auf', () => {
-  interface Innen { wackeln: { stoss(s: number): void }; blitz: number; steht: number; sanft: boolean; film: { an: boolean }; vorrat: { wirkung: { aufprall(a: unknown): void }; menschen: ReadonlyMap<number, { gruppe: Object3D }> } }
-  /** Mensch 1 schlägt `weit` Meter neben der eigenen Figur auf, `um` Sekunden nach dem jüngsten Stand vom Server. */
-  const erlebe = ({ wer = 1, weit = 3, wucht = 15, um = 0.5, stelle = () => undefined }: { wer?: number; weit?: number; wucht?: number; um?: number; stelle?: (i: Innen) => void }) => {
-    const b = buehne('mensch');
-    b.bild(b.alt, 5);
-    const innen = b.alt as unknown as Innen;
-    stelle(innen);
-    const { wackeln, vorrat: { wirkung } } = innen, { ich, zeit } = b.ablauf.sicht!;
+  interface Innen { wackeln: { stoss(s: number): void; neu(): void }; blitz: number; steht: number; sanft: boolean; film: { an: boolean }; vorrat: { wirkung: { aufprall(a: unknown): void; neu(): void }; menschen: ReadonlyMap<number, { gruppe: Object3D }> } }
+  /** Eine Bühne für alle Aufschläge einer Probe. Jeder fängt in Ruhe an: Wackeln, Blitz, Staub und die Listen des vorigen sind fort, und die Ruhe ist wieder wie beim Bau. */
+  const erlebnisse = () => {
+    const b = buehne('mensch'), innen = b.alt as unknown as Innen, { sanft, wackeln, vorrat: { wirkung } } = innen;
     const stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln)), aufprall = wirkung.aufprall = belausche(wirkung.aufprall.bind(wirkung));
-    b.alt.ereignis({ art: 'landung', mensch: wer, hoehe: 1, um: zeit + um, x: ich.figur!.x + weit, y: 0, z: ich.figur!.z, wucht } as never);
-    let hell = 0;
-    const schau = (): void => { hell = Math.max(hell, innen.blitz); };
-    b.bild(b.alt, 4, 1, schau);
-    const frueh = aufprall.mock.calls.length;
-    b.bild(b.alt, 20, 1, schau);
-    return { frueh, spaet: aufprall.mock.calls.length, bild: aufprall.mock.calls[0]?.[0] as { wucht: number; ruhig: boolean } | undefined, stoss: Math.max(0, ...stoss.mock.calls.map(([s]) => s)), hell };
+    /** Mensch 1 schlägt `weit` Meter neben der eigenen Figur auf, `um` Sekunden nach dem jüngsten Stand vom Server. */
+    return ({ wer = 1, weit = 3, wucht = 15, um = 0.5, stelle = () => undefined }: { wer?: number; weit?: number; wucht?: number; um?: number; stelle?: (i: Innen) => void }) => {
+      b.bild(b.alt, 5);
+      wackeln.neu(); wirkung.neu(); Object.assign(innen, { blitz: 0, steht: 0, sanft });
+      stoss.mockClear(); aufprall.mockClear();
+      stelle(innen);
+      const { ich, zeit } = b.ablauf.sicht!;
+      b.alt.ereignis({ art: 'landung', mensch: wer, hoehe: 1, um: zeit + um, x: ich.figur!.x + weit, y: 0, z: ich.figur!.z, wucht } as never);
+      let hell = 0;
+      const schau = (): void => { hell = Math.max(hell, innen.blitz); };
+      b.bild(b.alt, 4, 1, schau);
+      const frueh = aufprall.mock.calls.length;
+      b.bild(b.alt, 20, 1, schau);
+      return { frueh, spaet: aufprall.mock.calls.length, bild: aufprall.mock.calls[0]?.[0] as { wucht: number; ruhig: boolean } | undefined, stoss: Math.max(0, ...stoss.mock.calls.map(([s]) => s)), hell };
+    };
   };
 
   it('bei anderen erst, wenn das Bild so weit ist, bei einem selbst sofort, denn das rechnet das Gerät schon voraus', () => {
+    const erlebe = erlebnisse();
     expect(erlebe({})).toMatchObject({ frueh: 0, spaet: 1 });
     expect(erlebe({ wer: 0, weit: 0 })).toMatchObject({ frueh: 1, spaet: 1 });
   });
 
   it('wackelt für den Geworfenen, für die anderen je nach Entfernung und Wucht', () => {
+    const erlebe = erlebnisse();
     const selbst = erlebe({ wer: 0, weit: 0 }).stoss, nah = erlebe({ weit: 2 }).stoss, fern = erlebe({ weit: 12 }).stoss, sacht = erlebe({ weit: 2, wucht: 7 }).stoss;
     expect(selbst).toBeGreaterThan(0.6);
     expect(nah).toBeGreaterThan(fern * 1.8);
@@ -519,6 +567,7 @@ describe('Ein Geschleuderter schlägt auf', () => {
   });
 
   it('bei „weniger Bewegung“ bleibt das Bild still und dunkel, der Staub ist trotzdem da', () => {
+    const erlebe = erlebnisse();
     const laut = erlebe({ wer: 0, weit: 0 }), ruhig = erlebe({ wer: 0, weit: 0, stelle: (i) => { i.sanft = true; } });
     expect(laut.hell).toBeGreaterThan(0.2);
     expect(ruhig).toMatchObject({ spaet: 1, stoss: 0, hell: 0, bild: { ruhig: true } });

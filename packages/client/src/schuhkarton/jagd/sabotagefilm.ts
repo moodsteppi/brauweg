@@ -11,9 +11,10 @@
  *
  * Nur Rechnen: kein three.js. Wo sie wann steht, sind Stützpunkte; dazwischen fährt sie weich und nie über einen hinaus, damit sie in keinem Möbel landet (sabotagefilm.test.ts).
  */
-import { MASCHINEN, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { EIMERBRETT, eimerlage, KNALLUM, LOSUM, SCHAUTUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
-import { LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { MASCHINEN, MOTOR_MASS as MO, RAUMSCHIFF_MASS as RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { EIMERBRETT_MASS as EIMERBRETT, eimerlageMass, KNALLUM, LOSUM, SCHAUTUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
+import { LOCH_MASS as LOCH } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
+import { ortIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import { VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { hinaus } from '@brauweg/schuhkarton-kern/jagd/kreatur';
 import type { MenschId, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
@@ -26,7 +27,9 @@ import { schiffslage, SCHLAEGT_AUF } from './flieger/schiffslage';
 import { hochkant, kurz, type Kameralage } from './kamera';
 import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
+import { TUERBLICK } from './modelle/sabotage/badablauf';
+import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, PLANET, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 
 export const FILM = {
   /** Sekunden, in denen sie aus der Spielkamera heranfährt. */
@@ -35,7 +38,7 @@ export const FILM = {
   hochkant: 1.55,
 } as const;
 
-const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), ZH = zeiten(WASSERHAHN), ZR = zeiten(HEIZREGLER), DX = MASCHINEN.domino.x, { fernseher: TV, motor: MO } = MASCHINEN;
+const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), ZH = zeiten(WASSERHAHN), ZR = zeiten(HEIZREGLER), ZP = zeiten(PLANET), DX = MASCHINEN.domino.x, { fernseher: TV } = MASCHINEN;
 const dasAuto = (vor: number) => (t: number): Stelle => { const l = autoLage(t); return [l.x, l.y + 0.45, l.z - vor]; };
 
 /** Springt der Motor zum zweiten Mal an, geht sein Film anders weiter: Das Schiff hebt ab und kracht ins Rolltor. Bis dahin ist er derselbe. */
@@ -66,11 +69,15 @@ const glasfilm = ({ x, y, z }: Punkt3): Film => ({
   dauer: GLASENDE,
 });
 
+/** Auf einem Kreis um den Glaskasten: `grad` 0 steht vor dem Hebel (zur Tür), positiv weiter nach rechts herum. */
+const umDenPlaneten = (grad: number, weit: number, hoch: number): Stelle => [PLANETARIUM.x + Math.sin((grad * Math.PI) / 180) * weit, hoch, PLANETARIUM.z - Math.cos((grad * Math.PI) / 180) * weit];
+const PLANETENBLICK: Stelle = [PLANETARIUM.x, (PLANETARIUM.boden + PLANETARIUM.hoehe) / 2, PLANETARIUM.z];
+
 /** Nach allen Gläsern. Gezählt wird ab dem Augenblick, in dem sie frei ist (KreaturSicht.seit). */
 export const KREATURFILM = 30;
 export const KREATURENDE = KREATUR.raus + 0.45;
 /** Ein Ort im eigenen Maß des großen Terrariums (biosphaere.ts). */
-const beimGlas = (x: number, y: number, z: number): Stelle => [x + VERSATZ.x, y, z + VERSATZ.z];
+const beimGlas = (x: number, y: number, z: number): Stelle => [x + VERSATZ.x, y + VERSATZ.y, z + VERSATZ.z];
 /** Wo ihr Kopf ist, während sie hinausklettert. */
 const dieKreatur = (t: number): Stelle => { const o = hinaus(Math.min(1, t / KREATUR.raus)); return [o.x, o.y + 0.5, o.z]; };
 
@@ -79,7 +86,7 @@ export const FARBFILM = 40;
 const HEIM = 0.55;
 export const FARBENDE = SCHAUTUM + HEIM;
 /** Sie folgt dem Eimer hinunter, aber nicht ganz so tief: Dann bleibt das Brett mit dem, der ihm nachschaut, am oberen Rand im Bild. */
-const derEimer = (t: number): Stelle => { const { x, y, z } = eimerlage({ lage: 'kippt', seit: 0, mal: 1 }, t).mitte; return [x - 0.2, EIMERBRETT.y + 0.4 + (y - EIMERBRETT.y - 0.4) * 0.6, z]; };
+const derEimer = (t: number): Stelle => { const { x, y, z } = eimerlageMass({ lage: 'kippt', seit: 0, mal: 1 }, t).mitte; return [x - 0.2, EIMERBRETT.y + 0.4 + (y - EIMERBRETT.y - 0.4) * 0.6, z]; };
 
 interface Film {
   stuetzen: readonly Stuetze[];
@@ -92,6 +99,8 @@ interface Film {
   schnitte?: readonly number[];
   /** Ohne das dauert er so lange wie die Sabotage dieser Nummer. */
   dauer?: number;
+  /** Er spielt in der Garage: Alle Orte zählen in ihrem Plan (garagenplan.ts im Kern). */
+  imPlan?: boolean;
 }
 /** Je Sabotage und je Glas. `ruhig`: Wer weniger Bewegung eingestellt hat, sieht nur diese stehenden Bilder, jedes ab seiner Zeit, mit einer Blende dazwischen. */
 const FILME: Readonly<Record<number, Film>> = {
@@ -163,6 +172,7 @@ const FILME: Readonly<Record<number, Film>> = {
   },
   // Erst von der Seite, wie er stemmt; dann weicht sie über die Treppe zurück, bis Brett, Eimer und Boden zugleich zu sehen sind.
   [FARBFILM]: {
+    imPlan: true,
     stuetzen: [
       { t: 0, ort: [55.5, 6.5, 50.4], ziel: derEimer, offen: 50 },
       { t: LOSUM - 0.2, ort: [56.0, 5.7, 52.4], ziel: derEimer, offen: 50 },
@@ -175,6 +185,7 @@ const FILME: Readonly<Record<number, Film>> = {
   },
   // Dicht am Griff, solange er zieht. Springt der Motor an, steigt sie zwischen den Rippen der Haube hinaus und schaut von draußen zu, wie die Motorplatte auffliegt.
   [MOTOR]: {
+    imPlan: true,
     stuetzen: [
       { t: 0, ort: [52.0, 3.75, 57.9], ziel: [MO.x, 2.75, 56.1], offen: 50 },
       { t: SEILZUG.ab[2], ort: [51.9, 3.5, 57.6], ziel: [MO.x, 2.8, 56.0], offen: 44 },
@@ -196,18 +207,41 @@ const FILME: Readonly<Record<number, Film>> = {
     ],
     ruhig: [[0, 1], [ZH.trifft - 0.05, 3]],
   },
-  // Wie bei den Dominosteinen nur der Dreh, und gleich zurück: Bis es klopft, will man weg sein.
+  // Das letzte Ziel liegt vor der Tür und nicht dahinter: Was zwischen Kamera und Ziel steht, löst sich auf, und das wären die Tür und die Rohre daneben.
+  // Über die Schulter aufs Rad, dann ganz nah an den Zeiger. Fliegt das Ventil auf, weicht sie zurück, und zuletzt schaut sie zwischen den klopfenden Rohren durch die große Tür: Jetzt hat das ganze Haus etwas davon.
   [HEIZREGLER]: {
     stuetzen: [
-      { t: 0, ort: [29.9, 1.7, 48.2], ziel: [31.3, 0.95, 49.6], offen: 50 },
-      { t: 0.7, ort: [30.0, 1.5, 48.3], ziel: [31.3, 1.0, 49.7], offen: 46 },
-      { t: ZR.ende, ort: [29.2, 2.3, 48.3], ziel: [31.4, 1.8, 50.6], offen: 56 },
+      { t: 0, ort: [31.1, 1.7, 51.45], ziel: [33.1, 1.1, 49.9], offen: 46 },
+      { t: ZR.los - 0.15, ort: [31.3, 1.65, 51.35], ziel: [33.15, 1.3, 49.9], offen: 38 },
+      { t: ZR.trifft - 0.3, ort: [31.7, 1.8, 50.95], ziel: [33.25, 1.55, 49.85], offen: 34 },
+      { t: ZR.trifft + 0.2, ort: [31.1, 2.1, 50.95], ziel: [34.2, 2.35, 49.1], offen: 58 },
+      { t: TUERBLICK, ort: [30.8, 2.1, 50.9], ziel: [33.9, 2.5, 48.7], offen: 60 },
+      { t: TUERBLICK + 0.65, ort: [30.9, 2, 51.15], ziel: [30.1, 1.9, 47.4], offen: 62 },
+      { t: ZR.ende, ort: [31, 1.95, 51.35], ziel: [30.16, 1.85, 47.4], offen: 60 },
     ],
-    ruhig: [[0, 1]],
-    heim: 0.55,
+    ruhig: [[0, 1], [ZR.los + 0.3, 2], [ZR.trifft - 0.05, 3], [TUERBLICK + 0.3, 5]],
+  },
+  // Im Raum schräg hinter der Figur, dann an die Scheibe: Ab dem offenen Portal füllen die beiden Welten das Bild. Ruhige Fahrt durch die Salven, im Sog langsam heran,
+  // bei der Implosion steht sie; zuletzt wieder hinaus, und der Kasten ist dunkel. Zeiten nach `FILMVERLAUF` (modelle/planet/verlauf.ts), gezählt ab dem Hebel.
+  [PLANET]: {
+    stuetzen: [
+      { t: 0, ort: umDenPlaneten(25, 6.2, 5.8), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.los, ort: umDenPlaneten(22, 5.8, 5.5), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.los + 1.1, ort: umDenPlaneten(-4, 4.1, 4.3), ziel: PLANETENBLICK, offen: 46 },
+      { t: ZP.trifft, ort: umDenPlaneten(8, 4.1, 4.3), ziel: PLANETENBLICK, offen: 46 },
+      { t: ZP.los + 10.6, ort: umDenPlaneten(3, 3.9, 4.1), ziel: PLANETENBLICK, offen: 44 },
+      { t: ZP.los + 11.8, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
+      // Knapp vor dem Schnitt: Zwei Stützen zur selben Zeit nach ihm teilten durch null, und die Kamera stünde bei NaN.
+      { t: ZP.los + 12.39, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
+      { t: ZP.los + 12.4, ort: umDenPlaneten(22, 6.2, 5.8), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.ende, ort: umDenPlaneten(25, 6.4, 5.9), ziel: PLANETENBLICK, offen: 52 },
+    ],
+    schnitte: [ZP.los + 12.4],
+    ruhig: [[0, 0], [ZP.los + 1.1, 2], [ZP.trifft, 3], [ZP.los + 12.4, 7]],
   },
   // Sie flieht zur Südseite, sieht zu, wie es stottert und abhebt, schwenkt ihm nach zum Tor und wieder zurück, bis es liegt. Zuletzt schaut sie durch das Loch in den Himmel.
   [STARTFILM]: {
+    imPlan: true,
     stuetzen: [
       { t: 0, ort: [52.0, 3.75, 57.9], ziel: [MO.x, 2.75, 56.1], offen: 50 },
       { t: SEILZUG.ab[2], ort: [51.9, 3.5, 57.6], ziel: [MO.x, 2.8, 56.0], offen: 44 },
@@ -227,7 +261,7 @@ const FILME: Readonly<Record<number, Film>> = {
 };
 
 /** Die Stützpunkte stehen in den Höhen der Regeln. In der Garage liegt das Bild tiefer. */
-const punkt = ([x, y, z]: Stelle): Punkt3 => insBild({ x, y, z }), GRAD = Math.PI / 180;
+const punktIn = (imPlan = false) => ([x, y, z]: Stelle): Punkt3 => insBild(imPlan ? ortIn({ x, y, z }) : { x, y, z }), GRAD = Math.PI / 180;
 
 function lageAus(ort: Punkt3, ziel: Punkt3, offen: number, seiten: number): Kameralage {
   const x = ziel.x - ort.x, y = ziel.y - ort.y, z = ziel.z - ort.z, k = 1 + (FILM.hochkant - 1) * hochkant(seiten);
@@ -235,7 +269,7 @@ function lageAus(ort: Punkt3, ziel: Punkt3, offen: number, seiten: number): Kame
 }
 /** Wo die Filmkamera `t` Sekunden nach dem Druck steht. `ziel`: worauf sie schaut. */
 export function filmlage(nr: number, t: number, seiten: number, ruhig = false): Kameralage & { ziel: Punkt3 } {
-  const { stuetzen: alle, ruhig: bilder, schnitte = [] } = FILME[nr]!, ab = schnitte.filter((s) => s <= t).at(-1) ?? 0, bis = schnitte.find((s) => s > t) ?? Infinity, stuetzen = ruhig ? alle : alle.filter((s) => s.t >= ab && s.t < bis), bei = (z: Stuetze['ziel']): Stelle => (typeof z === 'function' ? z(t) : z);
+  const { stuetzen: alle, ruhig: bilder, schnitte = [], imPlan } = FILME[nr]!, punkt = punktIn(imPlan), ab = schnitte.filter((s) => s <= t).at(-1) ?? 0, bis = schnitte.find((s) => s > t) ?? Infinity, stuetzen = ruhig ? alle : alle.filter((s) => s.t >= ab && s.t < bis), bei = (z: Stuetze['ziel']): Stelle => (typeof z === 'function' ? z(t) : z);
   if (ruhig) {
     const s = stuetzen[bilder.filter(([ab]) => ab <= t).at(-1)?.[1] ?? 0]!, ziel = punkt(typeof s.ziel === 'function' ? s.ziel(s.t) : s.ziel), ort = punkt(s.ort);
     return { ...lageAus(ort, ziel, s.offen, seiten), ziel };

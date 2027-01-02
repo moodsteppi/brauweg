@@ -37,6 +37,9 @@ export interface MenschStaerke {
   dreht: number;
   schiebt: number;
   dehnt: number;
+  /** Am Damm: So schnell kurbelt er (Umdrehungen je Sekunde), und so oft gerät er dabei eine Weile ins Stocken. */
+  kurbelt: Spanne;
+  stockt: number;
   /** An der Hecke: So lange nach dem letzten Zug zieht er sich wieder ein Stück hinauf. Im Takt liegt nur ein Teil davon (KLETTERN.zug). */
   zugtakt: Spanne;
   /** In der Hand: So oft trifft er den schnellsten Takt und so oft den längsten, dazwischen entsprechend (TRAGEN.takt). */
@@ -46,9 +49,9 @@ export interface MenschStaerke {
 }
 /** Mittel denkt so lange nach wie jemand, der die Runde zum zweiten Mal spielt: Schneller war er gegen ein Alien, das noch übt, nach 45 s draußen. */
 export const MENSCHEN: Record<Staerke, MenschStaerke> = {
-  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], dreht: 1, schiebt: 260, dehnt: 0.7, zugtakt: [0.3, 1.1], zappelt: [0.42, 0.75], rappelt: 0.45 },
-  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], dreht: 1.3, schiebt: 330, dehnt: 0.9, zugtakt: [0.35, 0.85], zappelt: [0.52, 0.88], rappelt: 0.65 },
-  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], dreht: 1.8, schiebt: 480, dehnt: 1.2, zugtakt: [0.42, 0.62], zappelt: [0.78, 0.96], rappelt: 0.9 },
+  leicht: { reaktion: [0.4, 0.5], ungenau: 0.22, denken: [0.4, 1.2], haeltStill: 0.35, uebersieht: 0.3, ansehen: [0.5, 0.9], zug: [0.45, 0.8], verzieht: 0.2, wischt: 650, zieht: 120, sucht: 0.4, kippt: [0.16, 0.26], dreht: 1, schiebt: 260, dehnt: 0.7, kurbelt: [1.2, 1.7], stockt: 0.3, zugtakt: [0.3, 1.1], zappelt: [0.42, 0.75], rappelt: 0.45 },
+  mittel: { reaktion: [0.3, 0.45], ungenau: 0.14, denken: [0.7, 2], haeltStill: 0.45, uebersieht: 0.18, ansehen: [0.6, 1], zug: [0.35, 0.65], verzieht: 0.12, wischt: 850, zieht: 150, sucht: 0.5, kippt: [0.12, 0.2], dreht: 1.3, schiebt: 330, dehnt: 0.9, kurbelt: [1.45, 2], stockt: 0.18, zugtakt: [0.35, 0.85], zappelt: [0.52, 0.88], rappelt: 0.65 },
+  schwer: { reaktion: [0.25, 0.32], ungenau: 0.06, denken: [0.05, 0.25], haeltStill: 0.9, uebersieht: 0.05, ansehen: [0.25, 0.4], zug: [0.28, 0.45], verzieht: 0.05, wischt: 1100, zieht: 200, sucht: 0.7, kippt: [0.08, 0.14], dreht: 1.8, schiebt: 480, dehnt: 1.2, kurbelt: [1.8, 2.4], stockt: 0.05, zugtakt: [0.42, 0.62], zappelt: [0.78, 0.96], rappelt: 0.9 },
 };
 
 /** Was das Wesen eines Bots ausmacht (wesen.ts), jeweils an den Enden der Spanne. In der Mitte gilt die Stärkestufe, wie sie dasteht. */
@@ -82,6 +85,8 @@ export const KNACKEN_BOT = {
   alle: 0.1,
   /** Nach einem Fehler braucht er einen Augenblick länger als die Sperre. */
   schreck: 0.2,
+  /** Kurbel: So oft (s) meldet er seinen Stand, wie ein Gerät, so lange bleibt er bei einem Tempo, und so langsam ist er, wenn er stockt. */
+  kurbeln: { alle: 0.15, bleibt: [0.9, 1.6], stockt: 0.45 },
   /** Wippe: So weit denkt er voraus, und so nah an der Mitte lässt er los. */
   voraus: 0.3, ruhig: 0.1,
   /** Echo: Ein Schritt braucht nur einen Teil der Pause zwischen zwei Tippern. Halbieren: So weit neben dem Schwerpunkt schneidet er, wenn es danebengeht (Einheiten der Karte). */
@@ -148,8 +153,12 @@ export const WEGE = {
 
 /** Was die Menschen vorhaben, siehe mensch.ts. */
 export const VORHABEN = {
+  /** Im Aquarium: So oft lässt er sich auf einem Weg von einem Fisch ziehen, wenn es noch so weit (m) ist, und so weit vor dem Ziel lässt er los. */
+  fischt: 0.35, fischWeit: 6, fischLos: 2.2,
   /** So viele Sekunden mehr zählt ein Kästchen, ein Ausgang, an dem er erst nachsehen muss, und eine Stelle, an der vielleicht Werkzeug liegt. */
   schluessel: 4, hinsehen: 2, suchen: 5,
+  /** So viele Sekunden weniger zählt der Weg zum Sternring. Er liegt immer weit weg, und mit irgendeinem fertigen Ausgang sucht niemand weiter: Ohne das floh kaum je einer durch das Wurmloch. */
+  ring: 10,
   /** So lange rechnet er für einen Riegel. */
   riegel: 4,
   /** So viel mehr kostet ein Kästchen, an dem schon jemand sitzt. */
@@ -263,6 +272,8 @@ export const MINISPIEL = {
   ansehen: [0.7, 1.2] as Spanne,
   /** Höchstes Rührtempo in Runden je Sekunde; darüber zählt es als Hast. */
   ruehren: 1.2,
+  /** So viele Umdrehungen je Sekunde dreht es höchstens am Zeitring. */
+  zeitring: 0.85,
   /** Nach einem Fehler nimmt das Spiel 0.8 s nichts an; so lange wartet er dazu. */
   schreck: 0.25,
   /** Etwa so viele Stöße brauchen die Teller. */

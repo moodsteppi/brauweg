@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { leseAktion } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { Runde } from '@brauweg/schuhkarton-kern/jagd/runde';
+import { hilft } from '@brauweg/schuhkarton-kern/jagd/spiele/heizung';
 import { funkt } from '@brauweg/schuhkarton-kern/jagd/spiele/motor';
 import { passt as rohrPasst } from '@brauweg/schuhkarton-kern/jagd/spiele/rohr';
 import { schalterLoesung } from '@brauweg/schuhkarton-kern/jagd/spiele/schalter';
@@ -29,6 +30,7 @@ import { Probepad } from '../eingabe/padprobe';
 import type { Padknopf } from '../eingabe/padwerte';
 import * as TVKNOPF from '../werkfeld/fernseher';
 import * as STECKBRETT from '../werkfeld/motor';
+import * as HEIZTAFEL from '../werkfeld/heizung';
 import * as ARMATUR from '../werkfeld/wanne';
 import { ARM } from '../werkfeld/hand';
 import { durchblick, type Durchblick } from '../werkfeld/lage';
@@ -36,6 +38,7 @@ import { JE, type Teil } from '../werkfeld/modell';
 import type { Werkfeld } from '../werkfeld/werkfeld';
 import { QUERFELD, aufBuehne, feldFuer, type Feld, type Ort } from './Buehne';
 import { Minispiel } from './Minispiel';
+import { amRing, HOCH, QUER } from '../werkfeld/planet';
 
 const STUFEN: readonly PflichtStufe[] = ['geht', 'weg', 'kommt'];
 type Eigen = NonNullable<PflichtSicht['eigen']>;
@@ -145,6 +148,8 @@ const motorstecker = (i: number): Ort => (hochkant ? STECKBRETT.HOCH : STECKBRET
 const ruhiger = (a: Extract<SpielSicht, { art: 'motor' }>, zeit: number): number | null => { const i = a.stecker.findIndex((_, nr) => !a.raus[nr] && [0, 0.1, 0.2, 0.35].every((s) => !funkt(a, nr, zeit + s))); return i < 0 ? null : i; };
 /** Die beiden Räder an der Badewanne. */
 const rad = (i: number): Ort => (hochkant ? ARMATUR.HOCH : ARMATUR.QUER).rad[i]!;
+/** Das Handrad unter zwei Rohren der Heizung. */
+const heizrad = (i: number): Ort => (hochkant ? HEIZTAFEL.HOCH : HEIZTAFEL.QUER).rad[i]!;
 const schalter = (nr: number): Ort => (hochkant ? { x: 216 + 96 * nr, y: 236 } : { x: 153 + 138 * nr, y: 232 });
 const korb = (x: number): Ort => (hochkant ? { x: 168 + x * 384, y: 400 } : { x: 60 + x * 600, y: 320 });
 const sicherung = ({ lang, kurz }: { lang: number; kurz: number }): Ort => (hochkant ? { x: 160 + kurz * 400, y: -112 + lang * 560 } : { x: lang * 720, y: 38 + kurz * 336 });
@@ -176,6 +181,15 @@ function guterZug(t: Tisch): void {
       hoch(imTopf(w));
       return;
     }
+    case 'planet': {
+      // Im Kreis gegen den Uhrzeigersinn, eine Umdrehung je Zug.
+      const vorher = t.punkte, auf = (g: number): Ort => amRing(hochkant ? HOCH : QUER, g);
+      let g = 0;
+      runter(auf(g));
+      for (let i = 0; i < 80 && t.punkte === vorher && !geschafft(); i++) { t.takt(); g -= 360 * 0.7 * DT; zieh(auf(g)); }
+      hoch(auf(g));
+      return;
+    }
     case 'rohr': tippe(rohr(t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!)); return;
     case 'muell':
       for (let i = 0; i < 20 && t.r.welt.zeit < t.aufgabe('muell').tauschtBis; i++) t.takt();
@@ -198,6 +212,7 @@ function guterZug(t: Tisch): void {
     case 'lampe': { const a = t.aufgabe('lampe'), wo = sicherung(a.sicherungen[a.drin.indexOf(false)]!); leuchte(wo); t.takt(6); tippe(wo); return; }
     case 'fernseher': tippe(ausknopf()); return;
     case 'wanne': { const a = t.aufgabe('wanne'); tippe(rad(a.plan[a.dran]!)); return; }
+    case 'heizung': tippe(heizrad(hilft(t.aufgabe('heizung').rohre)[0]!)); return;
     case 'motor':
       for (let i = 0; i < 90 && !t.eigen.fertig; i++) { const nr = ruhiger(t.aufgabe('motor'), t.schirm); if (nr !== null) { tippe(motorstecker(nr)); return; } t.takt(); }
       return;
@@ -692,6 +707,71 @@ it.each(['kabel', 'socken'] as const)('%s: Fällt der letzte Zug mit dem Weggehe
   else expect(stehen('socke')).toHaveLength(1);
 });
 
+describe('Die Heizung', () => {
+  const tafel = (): HEIZTAFEL.Heiztafel => (hochkant ? HEIZTAFEL.HOCH : HEIZTAFEL.QUER);
+  /** Wie hoch der Spiegel in jedem Rohr steht, in Stücken. */
+  const pegel = (): number[] => stehen('spiegel').map((s) => { const l = tafel(); return ((l.unten - s.y) * 6) / (l.unten - l.oben); });
+  /** Stellt diese Füllstände ein, als hätte die Runde so begonnen. */
+  const mit = (rohre: number[]): Tisch => { const t = new Tisch('heizung'); (t.r.welt.alien.pflicht!.aufgabe as { rohre: number[] }).rohre = [...rohre]; t.sekunden(1.2); return t; };
+
+  it('der Spiegel steht, wo die Regeln es sagen, und der Pfeil zeigt vom vollen zum leeren Rohr', () => {
+    mit([5, 1, 1, 5]);
+    pegel().forEach((h, i) => expect(Math.abs(h - [5, 1, 1, 5][i]!), `Rohr ${i}`).toBeLessThan(0.15));
+    expect(stehen('fliesst').map((p) => p.dreh)).toEqual([0, 180]);
+    expect(stehen('gleich'), 'in der Mitte gleich hoch').toHaveLength(1);
+  });
+  it('ein Druck lässt es hinüberschwappen: sofort, mit Nachschwingen, und dann steht es ein Stück weiter', () => {
+    const t = mit([5, 1, 1, 5]);
+    tippe(heizrad(0)); t.takt(3);
+    expect(stehen('tropfen').length).toBeGreaterThan(0);
+    let schief = 0; for (let i = 0; i < 12; i++) { t.takt(); schief = Math.max(schief, ...stehen('spiegel').map((s) => Math.abs(s.dreh ?? 0))); }
+    expect(schief).toBeGreaterThan(1);
+    t.sekunden(1.2);
+    pegel().slice(0, 2).forEach((h, i) => expect(Math.abs(h - [4, 2][i]!)).toBeLessThan(0.15));
+  });
+  it('wo beide gleich hoch stehen, ruckelt das Rad nur: kein Zug, kein Patzer, keine Sperre', () => {
+    const t = mit([5, 1, 1, 5]);
+    tippe(heizrad(1)); t.takt(2);
+    expect(stehen('rad').map((r) => Math.abs(r.dreh ?? 0) > 0.5)).toEqual([false, true, false]);
+    t.sekunden(0.6);
+    expect([t.zuege('heizung'), t.warnt, document.querySelector('.skj-patzer')?.textContent ?? '']).toEqual([[], false, '']);
+  });
+  it('ein Umweg ist erlaubt: Das Wasser läuft, aber niemand schimpft, und es geht trotzdem noch auf', () => {
+    const t = mit([3, 2, 5, 2]);
+    tippe(heizrad(0)); t.sekunden(0.5);
+    expect([t.zuege('heizung').length, t.warnt, t.aufgabe('heizung').rohre]).toEqual([1, false, [2, 3, 5, 2]]);
+    for (let i = 0; i < 12 && !t.eigen.fertig; i++) { const nr = hilft(t.aufgabe('heizung').rohre)[0]; if (nr !== undefined) tippe(heizrad(nr)); t.takt(4); }
+    expect(t.eigen.fertig || geschafft()).toBe(true);
+  });
+  it.each([[360, 640], [320, 568], [667, 375], [640, 360]])('bei %i × %i ist jedes Handrad für den Daumen breit und hoch genug, und keine Fläche überdeckt die nächste', (b, h) => {
+    hochkant = b < h;
+    const l = tafel(), d = durchblick('heizung', b / h);
+    for (const p of l.rad) {
+      const [a, z] = [d.zumSchirm({ x: p.x - l.nah.x, y: p.y - l.nah.hoch }), d.zumSchirm({ x: p.x + l.nah.x, y: p.y + l.nah.runter })];
+      expect((z.x - a.x) * b).toBeGreaterThanOrEqual(44); expect((z.y - a.y) * h).toBeGreaterThanOrEqual(44);
+      // Auch das Rad selbst, nicht nur die Fläche darum: Man zielt auf das, was man sieht.
+      expect((d.zumSchirm({ x: p.x + HEIZTAFEL.RAD, y: p.y }).x - d.zumSchirm({ x: p.x - HEIZTAFEL.RAD, y: p.y }).x) * b).toBeGreaterThanOrEqual(44);
+    }
+    for (let i = 1; i < l.rad.length; i++) expect(l.rad[i]!.x - l.rad[i - 1]!.x).toBeGreaterThanOrEqual(2 * l.nah.x);
+  });
+  it('die Ziffern drehen an ihrem Rad', () => { const t = mit([5, 1, 1, 5]); taste('Digit3'); t.takt(4); taste('Numpad1'); t.takt(4); expect(t.zuege('heizung').map((z) => z.ventil)).toEqual([2, 0]); });
+  it('am Schluss bläst das Ventil, alle vier leuchten, und danach ist wirklich Ruhe', () => {
+    const t = mit([4, 2, 3, 3]);
+    expect([stehen('gut').length, stehen('wolke').length]).toEqual([2, 0]);
+    tippe(heizrad(0)); t.sekunden(0.5);
+    expect(stehen('gut')).toHaveLength(4); expect(stehen('wolke').length).toBeGreaterThan(2); expect(stehen('fliesst')).toHaveLength(0);
+  });
+  it('mit weniger Bewegung steht alles gleich an seinem Platz: nichts schwappt, nichts zittert', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduced-motion') || hochkant, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const t = mit([5, 1, 1, 5]);
+    tippe(heizrad(0)); t.takt(2);
+    pegel().forEach((h, i) => expect(h).toBeCloseTo([4, 2, 1, 5][i]!, 1));
+    const ruhig = (): unknown => [stehen('spiegel'), stehen('rad'), stehen('zeiger').map((z) => z.dreh), stehen('deckel'), stehen('blase'), stehen('fliesst')];
+    const vorher = JSON.stringify(ruhig()); t.takt(5); expect(JSON.stringify(ruhig())).toBe(vorher);
+    expect(stehen('tropfen')).toHaveLength(0);
+  });
+});
+
 describe('Rahmen', () => {
   it('davor liegt keine Karte und kein Schleier: Außer der schmalen Leiste ist alles Welt', () => {
     new Tisch('kabel');
@@ -807,7 +887,7 @@ describe('Rahmen', () => {
     for (const art of SPIELE) {
       const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke),
         rohr: [rohr({ spalte: 0, zeile: 0 }), rohr({ spalte: 2, zeile: 2 })], muell: [muell()], katze: [...schleuder(0.4), ...schleuder(-0.4)], teller: [0, 1, 2, 3].map(teller), buecher: [korb(0.1), korb(0.9)],
-        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()], motor: [0, 1, 2, 3, 4].map(motorstecker), wanne: [rad(0), rad(1)] }[art];
+        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()], motor: [0, 1, 2, 3, 4].map(motorstecker), wanne: [rad(0), rad(1)], planet: [0, 90, 180, 270].map((g) => amRing(HOCH, g)), heizung: [0, 1, 2].map(heizrad) }[art];
       for (const z of ziele) expect(z.x - 32 >= f.x && z.x + 32 <= f.x + f.b && z.y - 32 >= f.y && z.y + 32 <= f.y + f.h, `${art} ${z.x}, ${z.y}`).toBe(true);
     }
   });
@@ -869,6 +949,8 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
     fliege: (t) => { fahre(t, () => fliegeBei(t.aufgabe('fliege')), 'zeiger', false); drueck(t); },
     // Mit dem Stick im Kreis, mit den Pfeilen halten und rechtzeitig loslassen.
     suppe: (t) => { const vorher = t.punkte; for (let i = 0, w = 0; i < 80 && t.punkte === vorher; i++, w += 2 * Math.PI * 1.1 * DT) { if (womit === 'Controller') b.richtung(Math.cos(w), Math.sin(w)); else b.richtung(i % 20 < 11 ? 1 : 0, 0); t.takt(); } },
+    // Im Kreis gegen den Uhrzeigersinn: mit dem Stick, oder indem man links gedrückt hält.
+    planet: (t) => { const vorher = t.punkte; for (let i = 0, w = 0; i < 80 && t.punkte === vorher; i++, w -= 2 * Math.PI * 0.7 * DT) { if (womit === 'Controller') b.richtung(Math.cos(w), Math.sin(w)); else b.richtung(-1, 0); t.takt(); } },
     kabel: (t) => { const a = t.aufgabe('kabel'), i = a.verbunden.indexOf(null); fahre(t, () => kabel(i)); drueck(t); fahre(t, () => stecker(passt(a, i))); drueck(t); },
     socken: (t) => { for (const i of paar(t.aufgabe('socken'))) { fahre(t, () => socke(i)); drueck(t); } },
     rohr: (t) => { const ziel = t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!; if (stehen(RAHMEN).length === 0) schritt(t, 1, 0); fahre(t, () => rohr(ziel), RAHMEN); drueck(t); },
@@ -885,6 +967,7 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
     schalter: (t) => { const nr = schalterLoesung(t.aufgabe('schalter').an)[0]!; fahre(t, () => schalter(nr)); drueck(t); },
     fernseher: (t) => { drueck(t); },
     wanne: (t) => { const a = t.aufgabe('wanne'), nr = a.plan[a.dran]!; fahre(t, () => rad(nr)); drueck(t); },
+    heizung: (t) => { const nr = hilft(t.aufgabe('heizung').rohre)[0]!; fahre(t, () => heizrad(nr)); drueck(t); },
     motor: (t) => { const a = t.aufgabe('motor'), nr = a.raus.indexOf(false); fahre(t, () => motorstecker(nr)); for (let i = 0; i < 90 && ![0, 0.1, 0.2, 0.35].every((s) => !funkt(a, nr, t.schirm + s)); i++) t.takt(); drueck(t); },
   };
   it.each(SPIELE)('%s lässt sich durchspielen', (art) => {

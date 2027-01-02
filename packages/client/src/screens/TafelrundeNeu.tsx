@@ -35,6 +35,7 @@ import { type Aktion, Spieltisch, type Tischwissen } from '../minispiele/tafelru
 import { SucheSeite } from '../minispiele/tafelrunde/neu/Suche';
 import { SITZ_WAHL, botStufen, useLobby } from '../minispiele/tafelrunde/neu/useLobby';
 import { WartesaalSeite } from '../minispiele/tafelrunde/neu/Wartesaal';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 
 /**
@@ -230,6 +231,8 @@ export function TafelrundeNeu({
         tischId={lobby.tischId}
         wartesaal={saal}
         sitze={tisch.table?.seats ?? []}
+        sitzWahl={SITZ_WAHL}
+        fehler={tisch.error}
         botStufe={tisch.table?.botLevel ?? lobby.formular.botStufe}
         botStufen={botStufen()}
         onBotStufe={(stufe: BotLevel) => {
@@ -257,6 +260,22 @@ export function TafelrundeNeu({
     // Der Tisch der Schnellsuche oder der Bot-Tisch baut sich auf: nichts zu
     // bedienen, nur warten — mit dem Ladebild statt einer leeren Seite.
     return <Ladebild onAbbrechen={startTisch ? verlasseUndZurueck : lobby.brichAb} />;
+  }
+
+  // Die Plattform hat abgebrochen, das Modul weiss davon nichts. Vor dem
+  // Ladebild: Auf Bilder einer toten Partie wartet niemand.
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        runden={sicht.runde - 1}
+        onLeave={verlasseUndZurueck}
+      />
+    );
   }
 
   if (!erstesBild) {

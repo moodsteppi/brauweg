@@ -352,9 +352,10 @@ const STAERKE_TEILER = 100;
  * UND GENAU HIER LIEGT DIE FALLE, DERETWEGEN DIESER ABSATZ SO KURZ BLEIBT:
  * Denkt man das zu Ende ("beide Haelften des Vorteils zaehlen, also
  * quadrieren"), landet man bei 2,00 — dem schlechtesten Wert im ganzen Feld,
- * siehe unten. Das Argument ueberschaetzt sich, weil es nur den Anfang des
- * Kampfes beschreibt. Zaehigkeit, die ueber das Ende des Kampfes hinausreicht,
- * ist verschenkt — und wer zu wenig austeilt, kommt an die Hoechstdauer
+ * das im September 2026 gemessen wurde, siehe unten. Das Argument
+ * ueberschaetzt sich, weil es nur den Anfang des Kampfes beschreibt.
+ * Zaehigkeit, die ueber das Ende des Kampfes hinausreicht, ist verschenkt —
+ * und wer zu wenig austeilt, kommt an die Hoechstdauer
  * (`HOECHSTDAUER_MS` in kampf.ts). Dort gewinnt nicht der, dem mehr Leben
  * geblieben ist, sondern der, der den ANDEREN naeher an den Tod gedrueckt hat
  * (`entscheideNachZeit`); ein Heer aus Saecken verliert das Zeitpatt, das es
@@ -368,53 +369,47 @@ const STAERKE_TEILER = 100;
  * an ihr, zwei Laeufe spielen also DIESELBEN Partien, und verglichen wird die
  * Entscheidung statt der Stichprobe. Je 400 Partien ueber zwanzig Saatbasen,
  * eindeutige Siege von Sitz 0 je 400 (100 waere unentschieden), dazu der
- * t-Wert des gepaarten Unterschieds ueber die zwanzig Basen:
+ * t-Wert des gepaarten Unterschieds ueber die zwanzig Basen. Stand 01.01.2027,
+ * 32.000 Partien, auf der Wirtschaft von Ende November 2026 (kein Wuerfeln,
+ * kein Aufstieg, zwei Kopien verschmelzen, Faehigkeiten mit Mana):
  *
- *     0,80     56,7   -46,1   t -25,6
- *     0,90     68,7   -34,2   t -20,0
- *     0,95     94,1    -8,8   t  -7,0
- *     0,98    100,0    -2,9   t  -3,1
- *     1,00    102,8      —            der Stand bis zum 22.09.2026
- *     1,01    104,6    +1,8   t  +4,1
- *     1,02    106,2    +3,4   t  +4,0
- *     1,05    108,3    +5,4   t  +3,2
- *     1,10    109,3    +6,5   t  +4,0
- *     1,15    109,7    +6,8   t  +4,2
- *     1,20    108,3    +5,5   t  +3,9   <- gebaut
- *     1,25    108,7    +5,8   t  +3,0
- *     1,30    109,0    +6,1   t  +3,2
- *     1,35    108,0    +5,2   t  +2,7
- *     1,50     89,0   -13,8   t  -5,3
- *     1,75     74,4   -28,4   t -11,4
- *     2,00     64,8   -38,0   t -14,4
+ *     1,00     96,4      —
+ *     1,10     97,9    +1,5   t  +0,9
+ *     1,20     97,8    +1,4   t  +0,7   <- gebaut
+ *     1,30     94,7    -1,8   t  -0,9
  *
- * QUADRATISCH WAERE DER NAHELIEGENDE GRIFF UND IST DER SCHLIMMSTE: Die Karte,
- * aus der diese Arbeit kommt, schlug ausdruecklich "etwa quadratisch" vor. Bei
- * 2,00 verliert der Bot 38 von 100 Siegen — mehr, als er ohne jede Hochzahl
- * verliert. Wer die Zahl hebt, hebt sie um Zehntel und misst nach.
+ * KEIN WERT HEBT SICH VON 1,00 AB. Am 22.09.2026 brachte 1,20 gegen das
+ * glatte Produkt noch 5,5 Siege je 400 (t 3,9); dieser Vorsprung ist nicht
+ * mehr nachzuweisen. Woran es liegt, ist nicht getrennt gemessen: Seitdem kam
+ * neben der Wirtschaft auch `ANMARSCH_SEKUNDEN` dazu. Und es heisst nicht,
+ * dass der Vorsprung null ist: Der Standardfehler des Unterschieds liegt bei
+ * rund zwei Siegen, ein Vorsprung von drei oder vier faellt in dieser Messung
+ * nicht auf.
  *
- * 1,20 IST DIE MITTE DER EBENE und nicht ihr hoechster Punkt (1,15). Dieselbe
- * Wahl wie bei `REICHWEITEN_GEWICHT`, aus demselben Grund: Von 1,05 bis 1,35
- * liegen alle sieben Messpunkte zwischen +5,2 und +6,8, unterscheidbar sind
- * sie nicht. Das Maximum einer solchen Ebene ist Rauschen; die Mitte laesst
- * nach beiden Seiten gleich viel Luft, und die Kanten sind steil.
+ * 1,20 BLEIBT, WEIL NICHTS BESSERES DA IST, und nicht, weil es gewonnen
+ * haette: Der beste Messpunkt (1,10) liegt 0,15 Siege davor (t 0,1). Nach oben
+ * ist dagegen keine Luft — 1,30 verliert gegen 1,20 gepaart 3,1 Siege (t 2,1).
  *
- * DIE RICHTUNG GILT AUCH FUER DIE ANDEREN BESETZUNGEN, gemessen bei 1,20 ueber
- * dieselben zwanzig Basen: `hart` gegen `hart` +9,5 (t 5,9), `sanft` gegen
- * `sanft` +6,9 (t 3,4), das Duell zu zweit +6,3 (t 3,5). Zu acht steht +2,2
- * bei t 1,0 — dieselbe Richtung, aber bei 50 Siegen je 400 zu duenn fuer eine
- * Aussage.
+ * QUADRATISCH WAERE DER NAHELIEGENDE GRIFF UND WAR DER SCHLIMMSTE: Die Karte,
+ * aus der die Hochzahl kommt, schlug ausdruecklich "etwa quadratisch" vor. Bei
+ * 2,00 verlor der Bot am 22.09.2026 38 von rund 100 Siegen. Auf der neuen
+ * Wirtschaft ist 2,00 nur mit einer einzigen Saatbasis nachgesehen, und auch
+ * dort liegt es hinten (75 Siege gegen 87 bei 1,20). Wer die Zahl hebt, hebt
+ * sie um Zehntel und misst nach.
  *
- * NACHMESSEN GEHT NUR MIT EINER SCHRAUBE, UND DIE IST NICHT GEBAUT. Damit ein
- * Sitz anders rechnet als seine Gegner, braucht `Gangart` ein Feld
- * `zaehigkeitsHochzahl`, das `botZug` an `staerke` durchreicht; erst dann
- * greift `gangarten.mjs --schraube zaehigkeitsHochzahl=…`. Das ist ein
- * Geruest fuer die Messung und kein Stand, den der Bot braucht — es stand
- * waehrend dieser Messung in der Datei und ist danach wieder heraus, genau wie
- * bei `REICHWEITEN_GEWICHT` (dessen Kommentar denselben Schalter nennt).
- * WER NACHMISST, BAUT ES WIEDER EIN; ein ungepaarter Lauf beantwortet die
- * Frage nicht, weil der Unterschied kleiner ist als die Streuung zwischen zwei
- * Stichproben.
+ * ANDERE BESETZUNGEN (`hart`, `sanft`, zu zweit, zu acht) sind auf der neuen
+ * Wirtschaft nicht gemessen.
+ *
+ * NACHMESSEN GEHT MIT `werkzeug/botduell.mjs`: Zahl hier aendern, neu bauen und
+ * gegen den vorher kopierten Bau antreten lassen; an der `Gangart` muss dafuer
+ * nichts umgebaut werden. Ein ungepaarter Lauf beantwortet die Frage nicht,
+ * weil der Unterschied kleiner ist als die Streuung zwischen zwei Stichproben.
+ *
+ * SO ENTSTANDEN DIE ZAHLEN OBEN, als es das Werkzeug noch nicht gab: `Gangart`
+ * bekam fuer die Messung ein Feld `zaehigkeitsHochzahl`, das `botZug` an
+ * `staerke` durchreichte, und `gangarten.mjs --schraube zaehigkeitsHochzahl=…`
+ * verstellte es an einem Sitz. Danach kam es wieder heraus, genau wie bei
+ * `REICHWEITEN_GEWICHT`.
  */
 const ZAEHIGKEIT_HOCHZAHL = 1.2;
 
@@ -465,11 +460,13 @@ const ZAEHIGKEIT_BEZUG = 1000;
  * nur Felder von `Gangart` verstellen; fuer die Messung bekam `Gangart` ein
  * Feld `reichweitenGewicht`, das `botZug` an `staerke` durchreichte, und
  * danach ist es wieder heraus — eine Stellschraube, die niemand stellt, gehoert
- * nicht in den gebauten Stand (siehe `Schwierigkeit`). Wer nachmisst, baut sie
- * wieder ein; dasselbe gilt fuer `ZAEHIGKEIT_HOCHZAHL`, wo es noch einmal
- * steht. Die Saat haengt nicht
- * an der Schraube, zwei Laeufe spielen also DIESELBEN Partien. Je 400 Partien
- * ueber sechs Saatbasen, gezaehlt werden die eindeutigen Siege von Sitz 0:
+ * nicht in den gebauten Stand (siehe `Schwierigkeit`). WER NACHMISST, BRAUCHT
+ * SIE NICHT MEHR: `werkzeug/botduell.mjs` laesst zwei gebaute Fassungen dieser
+ * Datei gegeneinander antreten, dasselbe gilt fuer `ZAEHIGKEIT_HOCHZAHL`.
+ *
+ * Bei der Messung damals hing die Saat nicht an der Schraube, zwei Laeufe
+ * spielten also DIESELBEN Partien. Je 400 Partien ueber sechs Saatbasen,
+ * gezaehlt werden die eindeutigen Siege von Sitz 0:
  *
  *     ohne Faktor (Kontrolllauf)   645 von 2.400
  *     mit 0,15                     808
@@ -598,7 +595,8 @@ const DECKKRAFT = 2;
  * drei vom Stand davor: 217 Siege in 3 x 400 Partien zu viert, erwartet 300.
  * Mit der Kopplung an die Deckung: 285, also im Rauschen; die umgekehrte
  * Besetzung 307. (Ein Wegwerf-Duell, zwei gebaute Staende mit denselben
- * Saaten ueber `botZug` — kein Werkzeug im Repo.) Bei `KEINE_DECKUNG` — so
+ * Saaten ueber `botZug` — kein Werkzeug im Repo; seit dem 02.01.2027 misst
+ * das `werkzeug/botduell.mjs`.) Bei `KEINE_DECKUNG` — so
  * bewertet `kandidaten` jede Einheit einzeln — zaehlt der Abzug voll.
  *
  * Ein Heer GANZ OHNE Fernkaempfer hat volle Deckung (`deckungIm`) und zahlt
@@ -689,9 +687,10 @@ function deckungIm(einheiten: readonly Kaempfer[]): number {
  * 22.09.2026 sagt die Formel das: Das Aushalten geht mit
  * `ZAEHIGKEIT_HOCHZAHL` ein und nicht glatt. Wer stirbt, teilt nicht mehr
  * aus — im Gruppenkampf ist Zaehigkeit darum etwas mehr wert, als ein reines
- * Produkt hergibt. Die Betonung liegt auf ETWAS: Gemessen traegt die Hochzahl
- * nur zwischen 1,05 und 1,35, und quadratisch ist sie schlimmer als gar keine.
- * Die Kurve steht bei der Konstanten.
+ * Produkt hergibt. Die Betonung liegt auf ETWAS: Gemessen trug die Hochzahl
+ * am 22.09.2026 nur zwischen 1,05 und 1,35, und quadratisch war sie schlimmer
+ * als gar keine; am 01.01.2027 war zwischen 1,00 und 1,30 kein Vorsprung vor
+ * dem glatten Produkt mehr nachzuweisen. Die Zahlen stehen bei der Konstanten.
  *
  * Die Ruestung ist ein Faktor auf das Leben und keine Zugabe: Der Kampf
  * mindert jeden Treffer um ihren Prozentsatz (`schadenNach` in kampf.ts), 50
@@ -715,29 +714,28 @@ function deckungIm(einheiten: readonly Kaempfer[]): number {
  * Bot entscheidet mehrmals je Runde, und `simuliereKampf` ist die teuerste
  * Rechnung des Moduls.
  *
- * WER DIESE ZAHL ZUM BALANCIEREN LIEST, MUSS DIE DECKUNG MITGEBEN — sonst
- * bekommt er eine Rangfolge, die der Kampfmessung WIDERSPRICHT. Gemessen mit
- * `werkzeug/bewertungsprobe.mjs` gegen das Monokultur-Turnier, Rangkorrelation
- * nach Spearman ueber die drei Kostenstufen, drei Saatbasen:
+ * WER DIESE ZAHL ZUM BALANCIEREN LIEST, LIEST SIE ALS GROBE RICHTUNG und
+ * nicht als Rangfolge. Gemessen mit `werkzeug/bewertungsprobe.mjs` gegen das
+ * Monokultur-Turnier, Rangkorrelation nach Spearman ueber die drei
+ * Kostenstufen, drei Saatbasen, Stand 01.01.2027:
  *
- *     staerke(k, KEIN_BONUS, VOLLE_DECKUNG)    +0,84  +0,82  +0,82
- *     staerke(k)  — also KEINE_DECKUNG         -0,29  -0,27  -0,27
+ *     staerke(k, KEIN_BONUS, VOLLE_DECKUNG)    rund +0,53
+ *     staerke(k)  — also KEINE_DECKUNG         rund +0,67
  *
- * Die ganze Vorhersagekraft steckt also im Reichweitenfaktor, und der ist in
- * der Vorgabe ABGESCHALTET. Fuer den Bot ist das richtig so und mit Absicht
- * (siehe `kandidaten`: der Reichweitenwert kommt ueber `umfeldGewinn` herein,
- * damit ihn `VERSCHMELZ_FAKTOR` nicht mitmultipliziert). Fuer einen Menschen,
- * der zwei Einheiten vergleicht, ist es eine Falle: `staerke({ id, stufe: 1 })`
- * sieht nach "wie stark ist die" aus und ist es nicht.
+ * IM SEPTEMBER 2026 WAR DAS ANDERS (22.09.2026: +0,84 mit und -0,29 ohne
+ * Deckung): Damals widersprach die blanke Zahl der Kampfmessung, und wer zwei
+ * Einheiten mit `staerke({ id, stufe: 1 })` verglich, lief in eine Falle.
+ * Diesen Widerspruch gibt es nicht mehr. Der Bot ruft die Funktion weiter mit
+ * Absicht ohne Deckung (siehe `kandidaten`: der Reichweitenwert kommt ueber
+ * `umfeldGewinn` herein, damit ihn `VERSCHMELZ_FAKTOR` nicht mitmultipliziert).
  *
- * DASS DIE ZWEITE ZAHL MIT `ZAEHIGKEIT_HOCHZAHL` GESUNKEN IST (von -0,13 auf
- * -0,29), waehrend der Bot MEHR Partien gewinnt, ist kein Widerspruch und der
- * Grund, warum hier zwei Werkzeuge stehen statt einem: Die Korrelation misst
- * die blanke Zahl, `werkzeug/gangarten.mjs` misst die Entscheidung. Der Bot
- * trifft sie nie mit `staerke` allein — Verschmelzung, Marken und
- * `umfeldGewinn` stehen daneben, und die Deckung kommt ueber den letzten
- * wieder herein. Wer die eine Zahl mit der anderen begruendet, begruendet
- * nichts.
+ * EINE KORRELATION SAGT NICHT, WIE GUT DER BOT SPIELT, und deshalb stehen hier
+ * zwei Werkzeuge statt einem: Sie misst die blanke Zahl,
+ * `werkzeug/gangarten.mjs` misst die Entscheidung. Der Bot trifft sie nie mit
+ * `staerke` allein — Verschmelzung, Marken und `umfeldGewinn` stehen daneben,
+ * und die Deckung kommt ueber den letzten wieder herein. Im September sank die
+ * eine Zahl, waehrend der Bot mehr Partien gewann. Wer die eine mit der
+ * anderen begruendet, begruendet nichts.
  *
  * DIE ROLLE SAGT HEUTE NICHTS MEHR VORAUS. Am 05.09.2026 war die Turnier-
  * Rangfolge fast monoton in ihr — wache/meuchler vor schuetze vor magier vor

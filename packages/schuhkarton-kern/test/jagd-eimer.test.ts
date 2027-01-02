@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FARBWEG, FEST, ROHRGAENGE, festmacher, flaecheUnter, istFrei } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur } from '../src/jagd/bewegung.js';
-import { EIMER, EIMERBRETT, EIMERFARBEN, EIMERKNALL, EIMERROHR, KIPPPLATZ, KLECKS, KNALLUM, LOSUM, WINDE, aufEimerbrett, eimerfarbe, eimerlage, inFarbe, klecksBei } from '../src/jagd/eimerplatz.js';
+import { EIMER, EIMERBRETT, EIMERFARBEN, EIMERKNALL, EIMERROHR, KIPPPLATZ, KLECKS, KNALLUM, LOSUM, EIMERBRETT_MASS, WINDE_MASS, aufEimerbrett, eimerfarbe, eimerlage, eimerlageMass, inFarbe, klecksBei } from '../src/jagd/eimerplatz.js';
 import { eimerPause } from '../src/jagd/eimer.js';
 import { ausserReichweite } from '../src/jagd/fliegerlage.js';
+import { ortIn, richtungIn } from '../src/jagd/garagenplan.js';
 import { inGarage } from '../src/jagd/grund.js';
 import { ROHRLOECHER, imRohr } from '../src/jagd/rohre.js';
 import type { Runde } from '../src/jagd/runde.js';
@@ -16,7 +17,10 @@ import { DT, FARBEIMER, STURZ } from '../src/jagd/werte.js';
 import { druecke, lenke } from './jagd-flieger-hilfe.js';
 import { gemeldet, greife, handUeber, rundeMitAlien, sitze, takte } from './jagd-hilfe.js';
 
-const NR = ROHRLOECHER.findIndex((l) => l.x === EIMERROHR.x && l.nz === 1), HIER = ROHRGAENGE[NR]!;
+const NR = ROHRLOECHER.findIndex((l) => l.z === EIMERROHR.z && l.nx === 1), HIER = ROHRGAENGE[NR]!;
+/** Eine Richtung im Bauplan der Garage (−z geht auf die Wand zur Küche zu) und ein Platz so weit neben einem anderen. */
+const hin = (x: number, z: number): { x: number; z: number } => richtungIn({ x, z });
+const neben = <P extends { x: number; z: number }>(p: P, x: number, z: number): P => { const d = hin(x, z); return { ...p, x: p.x + d.x, z: p.z + d.z }; };
 const gangNr = (f: Lauffigur): number | null => f.gang?.nr ?? null;
 /** Einer steht hinter dem Eimer, die Hand ist weit weg. */
 function oben(menschen: 1 | 2 | 3 = 2): { r: Runde; f: Mensch; g: Mensch } {
@@ -39,10 +43,10 @@ test('In der Garage zweigt das Rohr nach oben ab: hinein, einfach weiterlaufen, 
   assert.ok(inGarage(HIER.a), 'die Öffnung in der Garage');
   const r = rundeMitAlien(2), f = r.welt.menschen[0]!, ab = r.welt.zeit;
   handUeber(r, { x: 5, z: 5 });
-  versetze(f, { ...HIER.a, z: HIER.a.z + 0.6 });
+  versetze(f, neben(HIER.a, 0, 0.6));
   let zuvor = { x: f.x, y: f.y, z: f.z };
   for (let i = 0; i < 260 && !(aufEimerbrett(f) && !f.gang); i++) {
-    lenke(r, f, f.gang?.nr === FARBWEG.nr ? {} : { z: -1 });
+    lenke(r, f, f.gang?.nr === FARBWEG.nr ? {} : hin(0, -1));
     r.schritt();
     // Im Haus geht es ohne Sprung hinauf; nur beim Wechsel aus der Ebene der Rohre zählt die Höhe anders.
     if (!imRohr(f.y) && !imRohr(zuvor.y)) assert.ok(Math.hypot(f.x - zuvor.x, f.y - zuvor.y, f.z - zuvor.z) < 0.6, `Sprung bei ${f.y}`);
@@ -59,15 +63,15 @@ test('In der Garage zweigt das Rohr nach oben ab: hinein, einfach weiterlaufen, 
 
 test('Das Rohr behält seinen Weg: Wer sich nach links oder rechts wendet, kommt an der Abzweigung vorbei', () => {
   for (const x of [-1, 1]) {
-    let f: Lauffigur = neueLauffigur({ ...EIMERROHR.innen, x: EIMERROHR.x - 1.5 * x });
-    for (let i = 0; i < 12; i++) f = menschSchritt(f, { x, z: 0, springen: false }, DT, FEST).figur;
-    assert.ok(f.gang === null && imRohr(f.y) && (f.x - EIMERROHR.x) * x > 1, `${x}: ${f.x}`);
+    let f: Lauffigur = neueLauffigur(neben(EIMERROHR.innen, -1.5 * x, 0));
+    for (let i = 0; i < 12; i++) f = menschSchritt(f, { ...hin(x, 0), springen: false }, DT, FEST).figur;
+    assert.ok(f.gang === null && imRohr(f.y) && (EIMERROHR.z - f.z) * x > 1, `${x}: ${f.z}`);
   }
   // Eben hereingekommen, hält man den Stick noch einen Augenblick nach vorn: Das allein schickt niemanden hinauf.
   let f: Lauffigur = neueLauffigur({ ...EIMERROHR.innen });
   const geh = (e: Partial<Eingabe>, n: number): void => { for (let i = 0; i < n; i++) f = menschSchritt(f, { x: 0, z: 0, springen: false, ...e }, DT, FEST).figur; };
-  geh({ z: -1 }, 4); geh({ x: -1 }, 10);
-  assert.ok(f.gang === null && f.x < EIMERROHR.x - 1.5);
+  geh(hin(0, -1), 4); geh(hin(-1, 0), 10);
+  assert.ok(f.gang === null && f.z > EIMERROHR.z + 1.5);
 });
 
 test('Oben geht es unter der Haube wieder hinunter ins Rohr, und mittendrin kann man umkehren', () => {
@@ -75,11 +79,11 @@ test('Oben geht es unter der Haube wieder hinunter ins Rohr, und mittendrin kann
   const geh = (e: Partial<Eingabe>, n: number): void => { for (let i = 0; i < n; i++) f = menschSchritt(f, { x: 0, z: 0, springen: false, ...e }, DT, FEST).figur; };
   geh({}, 10);
   assert.ok(!f.gang, 'wer nur dasteht, bleibt oben');
-  geh({ x: -1 }, 2);
+  geh(hin(-1, 0), 2);
   assert.equal(gangNr(f), FARBWEG.nr);
   geh({}, 60);
   assert.ok(imRohr(f.y) && f.gang === null && Math.hypot(f.x - EIMERROHR.innen.x, f.z - EIMERROHR.innen.z) < 0.05, `${f.x} ${f.y} ${f.z}`);
-  geh({ z: -1 }, Math.ceil(FARBEIMER.drang / DT) + 1);
+  geh(hin(0, -1), Math.ceil(FARBEIMER.drang / DT) + 1);
   assert.equal(gangNr(f), FARBWEG.nr, 'wieder hinauf');
   geh({}, 30);
   geh({ springen: true }, 1); geh({}, 60);
@@ -88,10 +92,10 @@ test('Oben geht es unter der Haube wieder hinunter ins Rohr, und mittendrin kann
 
 test('Vom Brett springt man hinunter, ohne sich wehzutun, und unter dem Rohr läuft man wie bisher in die Öffnung', () => {
   assert.ok(EIMERBRETT.y < STURZ.ab);
-  let f: Lauffigur = neueLauffigur({ ...KIPPPLATZ, x: EIMERBRETT.x - 0.4 });
-  for (let i = 0; i < 60; i++) f = menschSchritt(f, { x: 0, z: 1, springen: false }, DT, FEST).figur;
+  let f: Lauffigur = neueLauffigur({ ...KIPPPLATZ, z: EIMERBRETT.z + 0.4 });
+  for (let i = 0; i < 60; i++) f = menschSchritt(f, { ...hin(0, 1), springen: false }, DT, FEST).figur;
   assert.deepEqual([f.y, f.liegt, f.amBoden], [0, 0, true]);
-  for (const z of [47.6, 48, 48.6]) assert.ok(istFrei(EIMERROHR.x, 0, z, FEST), `unter dem Rohr bei z ${z}`);
+  for (const weit of [0.4, 0.8, 1.4]) { const p = neben(EIMERROHR, 0, weit); assert.ok(istFrei(p.x, 0, p.z, FEST), `unter dem Rohr, ${weit} m vor der Wand`); }
   const haus = festmacher()(rundeMitAlien(1).welt);
   for (const [was, p] of [['Platz', KIPPPLATZ], ['Haube', EIMERROHR.oben]] as const) assert.ok(istFrei(p.x, p.y, p.z, haus) && flaecheUnter(p.x, p.z, p.y, haus)?.id === 'eimerbrett', was);
   assert.ok(!istFrei(EIMER.x, EIMERBRETT.y, EIMER.z, haus), 'der Eimer steht im Weg');
@@ -107,7 +111,7 @@ test('Er kippt über die Kante, fällt und knallt auf; das Alien hört, woher es
   assert.ok(Math.abs(knall.um - kippt.um - KNALLUM) <= DT + 1e-9);
   assert.equal(gemeldet(r, 'laerm').filter((e) => e.um === knall.um).length, 1);
   assert.equal(f.zustand, 'sabotiert', 'er steht an der Kante und schaut ihm nach');
-  assert.ok(aufEimerbrett(f) && f.z > EIMER.z);
+  assert.ok(aufEimerbrett(f) && f.x > EIMER.x);
   takte(r, Math.ceil(FARBEIMER.staunt / DT) + 1);
   assert.equal(f.zustand, 'steht', 'danach ist er wieder frei');
   assert.equal(druecke(r, f), false, 'ein zweites Mal geht es nicht gleich');
@@ -128,15 +132,15 @@ test('Ist der Eimer erst über die Kante, knallt er auch auf, wenn die Hand den 
   druecke(r, f);
   takte(r, Math.ceil(LOSUM / DT) + 2);
   f.zustand = 'steht';
-  versetze(f, { x: 40, y: 0, z: 60 });
+  versetze(f, ortIn({ x: 40, y: 0, z: 60 }));
   takte(r, Math.ceil((KNALLUM - LOSUM) / DT));
   assert.equal(gemeldet(r, 'eimerKnallt').at(-1)!.mensch, f.id);
-  assert.deepEqual([f.zustand, f.x], ['steht', 40], 'niemand zieht ihn wieder hinauf');
+  assert.deepEqual([f.zustand, f.x], ['steht', ortIn({ x: 40, z: 60 }).x], 'niemand zieht ihn wieder hinauf');
 });
 
 test('Trifft er die Hand, lässt sie ihren Fang los, tut kurz nichts, und ihr Alien hat Farbe am Rand der Augen', () => {
   const { r, f, g } = oben(), a = r.welt.alien;
-  versetze(g, { x: 60, y: 0, z: 58 });
+  versetze(g, ortIn({ x: 60, y: 0, z: 58 }));
   handUeber(r, g); greife(r, g); takte(r, 30);
   assert.equal(a.traegt?.id, g.id);
   assert.equal(druecke(r, f), true);
@@ -153,7 +157,7 @@ test('Trifft er die Hand, lässt sie ihren Fang los, tut kurz nichts, und ihr Al
   const eigen = r.sichtFuer(a.sitz).alien.eigen;
   assert.equal(eigen?.bekleckst?.farbe, eimerfarbe(0));
   assert.equal(r.sichtFuer(f.sitz).alien.eigen, undefined);
-  versetze(g, { x: 60, y: 0, z: 58 });
+  versetze(g, ortIn({ x: 60, y: 0, z: 58 }));
   takte(r, Math.ceil(FARBEIMER.geblendet / DT));
   assert.equal(r.sichtFuer(a.sitz).alien.eigen?.bekleckst, undefined, 'nach gut zwei Sekunden ist es vorbei');
   assert.equal(a.griffPause, 0);
@@ -162,7 +166,7 @@ test('Trifft er die Hand, lässt sie ihren Fang los, tut kurz nichts, und ihr Al
 test('Trifft er einen Menschen, haut es den um, und er ist eine Weile bunt; wer weiter weg steht, bekommt nichts ab', () => {
   const { r, f, g } = oben(3), h = r.welt.menschen[2]!;
   versetze(g, { x: EIMERKNALL.x - 0.7, y: 0, z: EIMERKNALL.z + 0.9 });
-  versetze(h, { x: EIMERKNALL.x, y: 0, z: EIMERKNALL.z + 4 });
+  versetze(h, neben({ ...EIMERKNALL, y: 0 }, 0, 4));
   kippe(r, f);
   assert.deepEqual(gemeldet(r, 'eimerKnallt').at(-1)!.menschen, [g.id]);
   assert.ok(g.liegt > 0 && h.liegt === 0);
@@ -178,9 +182,9 @@ test('Trifft er einen Menschen, haut es den um, und er ist eine Weile bunt; wer 
 
 test('Wer durch die Farbe läuft, hinterlässt bunte Tritte, die immer weniger werden; nach einer Weile ist sie trocken', () => {
   const { r, f, g } = oben();
-  versetze(g, { x: KLECKS.x + 0.4, y: 0, z: KLECKS.z + 5 });
+  versetze(g, neben({ x: KLECKS.x, y: 0, z: KLECKS.z }, 0.4, 5));
   kippe(r, f);
-  const vorher = r.welt.spuren.length, laeuft = (z: number, n: number): void => { for (let i = 0; i < n; i++) { lenke(r, g, { z }); r.schritt(); } };
+  const vorher = r.welt.spuren.length, laeuft = (z: number, n: number): void => { for (let i = 0; i < n; i++) { lenke(r, g, hin(0, z)); r.schritt(); } };
   laeuft(-1, 26);
   assert.ok(inFarbe(g, r.welt.eimer, r.welt.zeit) !== null, `${g.x} ${g.z}`);
   assert.equal(r.welt.spuren.slice(vorher).some((p) => p?.bunt), false, 'in der Farbe selbst sieht man keine');
@@ -228,19 +232,20 @@ test('Die Winde zieht einen neuen in der nächsten Farbe hinauf, und bis dahin w
 
 test('Der Eimer bewegt sich ohne Sprung, bleibt über dem Boden und hängt nie über der Schiene', () => {
   const stand: EimerStand = { lage: 'kippt', seit: 10, mal: 1 };
-  let vor = eimerlage(stand, 10);
+  // Im Bauplan der Garage gerechnet: Dort fällt er nach +z.
+  let vor = eimerlageMass(stand, 10);
   for (let t = 10; t < 10 + FARBEIMER.pause + 1; t += 1 / 120) {
-    const e = eimerlage(stand, t), weg = Math.hypot(e.mitte.y - vor.mitte.y, e.mitte.z - vor.mitte.z);
+    const e = eimerlageMass(stand, t), weg = Math.hypot(e.mitte.y - vor.mitte.y, e.mitte.z - vor.mitte.z);
     assert.ok(weg < 0.14, `springt ${weg.toFixed(2)} m bei ${(t - 10).toFixed(2)} s (${vor.phase} → ${e.phase})`);
     assert.ok(Math.abs(e.neigung - vor.neigung) < 0.12, `dreht sich ruckartig bei ${(t - 10).toFixed(2)} s`);
     const tief = e.mitte.y - (EIMER.h / 2) * Math.abs(Math.cos(e.neigung)) - EIMER.rand * Math.abs(Math.sin(e.neigung));
     assert.ok(tief > -0.02, `im Boden bei ${(t - 10).toFixed(2)} s: ${tief}`);
-    assert.ok(e.haken.y < WINDE.y - 0.2, `Haken bei ${(t - 10).toFixed(2)} s: ${e.haken.y}`);
+    assert.ok(e.haken.y < WINDE_MASS.y - 0.2, `Haken bei ${(t - 10).toFixed(2)} s: ${e.haken.y}`);
     // Neben der Brettkante hindurch, nicht durch das Brett.
-    if (e.phase === 'winde' && Math.abs(e.mitte.y - EIMERBRETT.y) < EIMER.h / 2 && e.mitte.y - EIMER.h / 2 < EIMERBRETT.y) assert.ok(e.mitte.z - EIMER.rand > EIMERBRETT.vorn, `durch das Brett bei ${(t - 10).toFixed(2)} s`);
+    if (e.phase === 'winde' && Math.abs(e.mitte.y - EIMERBRETT.y) < EIMER.h / 2 && e.mitte.y - EIMER.h / 2 < EIMERBRETT.y) assert.ok(e.mitte.z - EIMER.rand > EIMERBRETT_MASS.vorn, `durch das Brett bei ${(t - 10).toFixed(2)} s`);
     vor = e;
   }
-  assert.ok(eimerlage(stand, 10 + LOSUM - 0.01).mitte.z > EIMERBRETT.vorn);
+  assert.ok(eimerlageMass(stand, 10 + LOSUM - 0.01).mitte.z > EIMERBRETT_MASS.vorn);
 });
 
 // ---------------------------------------------------------------- Computergegner
@@ -251,12 +256,12 @@ test('Computergegner: Sucht die Hand in der Garage, geht einer hinauf, kippt ihn
   for (const startwert of [1, 3, 7, 8]) {
     const r = new NeueRunde({ startwert, sitze: sitze(3).map((v) => (v.rolle === 'mensch' ? { ...v, bot: true } : v)) });
     while (r.welt.alien.pflicht) r.schritt();
-    for (const [i, f] of r.welt.menschen.entries()) versetze(f, { x: 48 + 3 * i, y: 0, z: 42 });
+    for (const [i, f] of r.welt.menschen.entries()) versetze(f, { x: 60, y: 0, z: 30 + 3 * i });
     const steht = new Map<number, { seit: number; bei: string }>();
     for (let i = 0; i < 100 / DT; i++) {
       // Sie streicht unten in der Garage hin und her und greift nie zu.
       const w = r.welt.zeit * 0.5;
-      handUeber(r, { x: 51 + Math.sin(w) * 5, z: 54 + Math.cos(w * 0.7) * 3 });
+      handUeber(r, ortIn({ x: 51 + Math.sin(w) * 5, z: 54 + Math.cos(w * 0.7) * 3 }));
       r.schritt();
       for (const f of r.welt.menschen) {
         const bei = aufEimerbrett(f) || f.gang?.nr === FARBWEG.nr ? 'oben' : 'unten', zuvor = steht.get(f.id);

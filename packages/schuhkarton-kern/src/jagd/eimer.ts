@@ -13,7 +13,8 @@ import { freieSicht } from './arena.js';
 import { pause } from './alien-hand.js';
 import { stelleAb } from './dinge.js';
 import { lassFlitzer } from './flitzer.js';
-import { EIMER, EIMERBRETT, EIMERKNALL, HAKENUM, HEBTUM, KIPPPLATZ, KNALLUM, LOSUM, SCHAUTUM, eimerfarbe, eimerWieder, inFarbe } from './eimerplatz.js';
+import { EIMER, EIMERBRETT, EIMERBRETT_MASS, EIMERKNALL, HAKENUM, HEBTUM, KIPPPLATZ, KIPPPLATZ_MASS, KNALLUM, LOSUM, SCHAUTUM, eimerfarbe, eimerWieder, inFarbe } from './eimerplatz.js';
+import { ortIn } from './garagenplan.js';
 import { laermt } from './krach.js';
 import { laesstSichUmwerfen } from './schlag.js';
 import { istWeg } from './sicht.js';
@@ -31,7 +32,7 @@ export const eimerPause = (stand: EimerStand, zeit: number): number | null => { 
 
 /** Führt ihn hinter den Eimer, danach stemmt er sich mit ihm nach vorn, und ist der über die Kante, tritt er selbst dorthin und schaut hinunter. */
 function fuehre(f: Mensch, seit: number, dt: number): void {
-  const vor = Math.max(0, seit - FARBEIMER.hin) / FARBEIMER.kippt, da = seit < LOSUM ? FARBEIMER.hin : LOSUM + 0.4, ziel = { ...KIPPPLATZ, z: seit < LOSUM ? KIPPPLATZ.z + 0.3 * Math.min(1, vor * 2) : EIMERBRETT.vorn - 0.45 };
+  const vor = Math.max(0, seit - FARBEIMER.hin) / FARBEIMER.kippt, da = seit < LOSUM ? FARBEIMER.hin : LOSUM + 0.4, ziel = { ...KIPPPLATZ, ...ortIn({ x: KIPPPLATZ_MASS.x, z: seit < LOSUM ? KIPPPLATZ_MASS.z + 0.3 * Math.min(1, vor * 2) : EIMERBRETT_MASS.vorn - 0.45 }) };
   const anteil = Math.min(1, dt / (Math.max(0, da - seit) + dt)), dreh = ziel.winkel - f.winkel;
   f.x += (ziel.x - f.x) * anteil;
   f.y = ziel.y;

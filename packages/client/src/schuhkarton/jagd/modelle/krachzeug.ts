@@ -9,14 +9,16 @@
 import { type Bone, Matrix4 } from 'three';
 
 import { INNEN, KARTONWAENDE, MAUERN, MOEBEL, RUMPF } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
-import { GARAGE, imBad } from '@brauweg/schuhkarton-kern/jagd/grund';
+import { BAD, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
+import { ortImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
+import { GARAGE, imBad, imHeizraum, inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { aufKrach, KRACHMACHER, type Krachmacher } from '@brauweg/schuhkarton-kern/jagd/krach';
+import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { KrachArt, Punkt, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { KRACHARTEN, MENSCH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { amBoden, FARBE, FLECK, lage, type Anstrich, type Bastler, type P2, type Saeule } from '../../modelle/stil-haus';
-import { abteilBei, fusshoehe, kasten, kreis, type Haus, type Zufall } from './formen';
+import { fusshoehe, kasten, kreis, platzFuer, type Haus, type Zufall } from './formen';
 import { BEBT, bebt, DAUER, folienblasen, folienecke, murmelgroesse, murmelzahl, nagelort, RAGT, RINGWEIT, schnurhoehe, STARR, szene, type Mass, type Szene, type Tritt } from './krachbewegung';
 import { Klaviatur, klavierruhe, LIEGT, note, NOTEN, TASTEN, tastenlage, tastenort } from './klaviatur';
 import { istWeg } from './schloesser';
@@ -137,10 +139,11 @@ export function trittAuf(k: Krachmacher, fuss?: Punkt): Tritt & { lang: number }
   return { w: mitten ? R : Math.atan2(-dx, -dz) - dreh, x: mitten ? -lang / 4 : laengs(k, fuss!), lang };
 }
 /** Bis hierhin kann etwas rollen, ohne in einem Möbel oder einer Wand zu verschwinden. */
-const platzUm = ({ x, z }: Punkt): number => { const r = z > INNEN.z1 ? (imBad({ x, z }) ? BAD : GARAGE) : INNEN; return Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z, ...[...MAUERN, ...KARTONWAENDE, ...RUMPF, ...MOEBEL.filter((m) => fusshoehe(m) < 1)].map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.b / 2), Math.max(0, Math.abs(z - m.z) - m.t / 2)))); };
+const platzUm = ({ x, z }: Punkt): number => { const r = inGarage({ x, z }) ? GARAGE : z > INNEN.z1 ? (imHeizraum({ x, z }) ? HEIZRAUM : imBad({ x, z }) ? BAD : TERRARIENRAUM) : INNEN; return Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z, ...[...MAUERN, ...KARTONWAENDE, ...RUMPF, ...MOEBEL.filter((m) => fusshoehe(m) < 1)].map((m) => Math.hypot(Math.max(0, Math.abs(x - m.x) - m.b / 2), Math.max(0, Math.abs(z - m.z) - m.t / 2)))); };
 
 interface Stueck {
-  k: Krachmacher; wo: Matrix4; ruhe: readonly Matrix4[]; teile: Bone[]; seit: number; tritt: Tritt;
+  /** In der Garage in den Maßen ihres Plans, und dorthin bringt `hin`, was aus den Regeln kommt. */
+  k: Krachmacher; hin: <P extends Punkt>(p: P) => P; wo: Matrix4; ruhe: readonly Matrix4[]; teile: Bone[]; seit: number; tritt: Tritt;
   /** Alles außer der Klaviermatte. */
   szene: { lege: Szene['lege']; dauer: number } | null;
   /** Seit dem letzten Beben, und wie stark es hier war. */
@@ -155,15 +158,15 @@ export class Krachzeug {
   /** `sanft`: Im Gerät ist „weniger Bewegung“ eingestellt. Dann zuckt nur, was klingt. */
   constructor(h: Haus, z: Zufall, fein: boolean, private readonly sanft = false) {
     const ecken = fein ? 9 : 6;
-    this.liste = KRACHMACHER.map((m) => {
-      const { k, fest, boden } = abteilBei(h, m.x, m.z), { lang, tief, dreh } = masse(m), mass: Mass = { nr: m.nr, lang, tief, platz: platzUm(m), fein }, s = m.art === 'klavier' ? null : szene(m.art, mass), ruhe = s?.ruhe ?? klavierruhe(lang), wo = lage(m.x, 0, m.z, dreh);
+    this.liste = KRACHMACHER.map((dort) => {
+      const { k, fest, boden, da: m } = platzFuer(h, dort), { lang, tief, dreh } = masse(m), mass: Mass = { nr: m.nr, lang, tief, platz: platzUm(dort), fein }, s = m.art === 'klavier' ? null : szene(m.art, mass), ruhe = s?.ruhe ?? klavierruhe(lang), wo = lage(m.x, 0, m.z, dreh);
       const teil = (i: number): Bone => { const b = k.gelenk(i ? `krach-${m.nr}-${i}` : `krach-${m.nr}`); k.an(b, () => k.stueck(() => { if (m.art === 'folie' && i > 0 && i < 5) k.bei(ruhe[i]!.clone().invert().multiply(ruhe[0]!), () => BAU.folie(k, i, mass, ecken, z)); else BAU[m.art](k, i, mass, ecken, z); })); return b; };
       const teile = ruhe.map((_, i) => teil(i)), klavier = m.art === 'klavier' ? { tasten: new Klaviatur(lang, !sanft), noten: Array.from({ length: NOTEN }, (_, i) => teil(teile.length + i)) } : null;
       if (m.art === 'glocke') k.an(fest, () => k.bei(wo, () => garnrollen(k, lang, ecken)));
       if (m.art === 'dosen') k.an(boden, () => k.bei(amBoden(m.x, 0.036, m.z), () => k.fleck(FLECK.rund, m.r + 0.12, m.r + 0.12, FARBE.loch, 0.4, 0.4)));
       // Die Schnur um die Murmeln: An ihr prallen sie ab, und bis hierhin klappert es.
       if (m.art === 'murmeln') k.an(boden, () => k.bei(amBoden(m.x, 0.04, m.z), () => k.zug(kreis(RINGWEIT, fein ? 20 : 11), '#4f86a8', 4.5, 0, true)));
-      return { k: m, wo, ruhe, szene: s && m.art !== 'klavier' ? { lege: s.lege, dauer: DAUER[m.art] } : null, teile, seit: Infinity, tritt: { w: R, x: 0 }, bebt: Infinity, kraft: 0, klavier };
+      return { k: m, hin: m === dort ? (p) => p : ortImPlan, wo, ruhe, szene: s && m.art !== 'klavier' ? { lege: s.lege, dauer: DAUER[m.art] } : null, teile, seit: Infinity, tritt: { w: R, x: 0 }, bebt: Infinity, kraft: 0, klavier };
     });
     for (const s of this.liste) this.stelle(s);
   }
@@ -172,22 +175,22 @@ export class Krachzeug {
   macht(nr: number, fuss?: Punkt): void {
     const s = this.liste[nr];
     if (!s?.szene) return;
-    s.tritt = trittAuf(s.k, fuss);
+    s.tritt = trittAuf(s.k, fuss && s.hin(fuss));
     if (this.sanft) { s.bebt = 0; s.kraft = 0.6; return; }
     s.seit = 0; s.bebt = Infinity;
   }
   /** Je Bild: Hier stehen gerade Füße, alle, die man sieht. Liefert, welche Tasten der Klaviermatten eben hinuntergingen. Wo es klingt, ist dasselbe wie im Kern. */
   betritt(fuesse: readonly Punkt3[]): Anschlag[] {
-    return this.liste.flatMap(({ k, klavier }) => {
+    return this.liste.flatMap(({ k, hin, klavier }) => {
       if (!klavier) return [];
-      const da = fuesse.filter((f) => f.y > -0.5 && f.y < KRACHARTEN[k.art].hoch && aufKrach(k, f.x, f.z, MENSCH.radius * 0.5));
+      const da = fuesse.map(hin).filter((f) => f.y > -0.5 && f.y < KRACHARTEN[k.art].hoch && aufKrach(k, f.x, f.z, MENSCH.radius * 0.5));
       return klavier.tasten.betritt(da.map((f) => laengs(k, f))).map((taste) => ({ stelle: k.nr, taste }));
     });
   }
   /** Der Boden bebt: Was in `weit` Metern liegt, klappert, das Nächste am stärksten. Was gerade ohnehin fliegt, stört das nicht. */
   bebe(ort: Punkt, weit: number, kraft: number): void {
     for (const s of this.liste) {
-      const nah = kraft * (1 - Math.hypot(s.k.x - ort.x, s.k.z - ort.z) / weit);
+      const { x, z } = s.hin(ort), nah = kraft * (1 - Math.hypot(s.k.x - x, s.k.z - z) / weit);
       if (nah > 0.05 && s.seit === Infinity) { s.bebt = 0; s.kraft = this.sanft ? nah * 0.3 : nah; }
     }
   }

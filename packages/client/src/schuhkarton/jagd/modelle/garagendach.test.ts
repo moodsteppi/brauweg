@@ -3,6 +3,7 @@ import { SkinnedMesh, Vector3, type Bone, type Mesh, type Object3D } from 'three
 import { describe, expect, it } from 'vitest';
 
 import { DACHPULT, MAUER, RAUMSCHIFF } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { feldIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import { GARAGE, GARAGENTIEFE } from '@brauweg/schuhkarton-kern/jagd/grund';
 
 import { DACHOEFFNUNG, klappwinkel } from './garagendach';
@@ -28,14 +29,16 @@ const wirdGezeichnet = (h: Hausmodell, name: string): boolean => { for (let o: O
 
 describe('Das Dach der Garage', () => {
   it('liegt auf den Wänden, reicht von Wand zu Wand, und zu bleibt über dem Raumschiff nur ein Spalt', () => {
-    const h = hausFuer('mensch'), decke = ecken(h, /^dach-fest$/), links = grenzen(ecken(h, /^dachklappe-1$/), 'x'), rechts = grenzen(ecken(h, /^dachklappe--1$/), 'x');
+    const h = hausFuer('mensch'), decke = ecken(h, /^dach-fest$/), links = grenzen(ecken(h, /^dachklappe-1$/), 'z'), rechts = grenzen(ecken(h, /^dachklappe--1$/), 'z');
     expect(grenzen(decke, 'x')).toEqual([expect.closeTo(GARAGE.x0, 1), expect.closeTo(GARAGE.x1, 1)]);
     expect(grenzen(decke, 'z')).toEqual([expect.closeTo(GARAGE.z0, 1), expect.closeTo(GARAGE.z1, 1)]);
     expect(grenzen(decke, 'y')[1]).toBeLessThan(MAUER.hoehe + 0.3);
     // Hoch über dem Raumschiff mitsamt seiner Haube hängt alles, auch die Zylinder.
     expect(grenzen(ecken(h, /^dach/), 'y')[0]).toBeGreaterThan(RAUMSCHIFF.haube.bis - GARAGENTIEFE + 3);
-    expect([links[0], rechts[1]]).toEqual([expect.closeTo(O.x0, 1), expect.closeTo(O.x1, 1)]);
-    expect(rechts[0] - links[1]).toBeLessThan(0.1);
+    // `O` zählt im Plan. Im Haus ist sein Links dort, wo z am größten ist.
+    const o = feldIn(O);
+    expect([links[1], rechts[0]]).toEqual([expect.closeTo(o.z1, 1), expect.closeTo(o.z0, 1)]);
+    expect(links[0] - rechts[1]).toBeLessThan(0.1);
     expect(h.dachOffen()).toBe(0);
     h.entsorgen();
   });
