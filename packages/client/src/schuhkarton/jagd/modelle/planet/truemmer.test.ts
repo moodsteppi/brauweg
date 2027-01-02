@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ANZAHL, bruchgroesse, Truemmer } from './truemmer';
 import { KOERPER_ECKEN } from './truemmer-shader';
+import { RAHMEN_PUNKTE } from './rahmen';
 import { erden, groesse, halberAbstand, PHASE, ringweite } from './verlauf';
 
 const werte = (): ShaderMaterial['uniforms'] => ({ uMitte: { value: new Vector3() }, uHalb: { value: new Vector2(1, 1) }, uFunk: { value: 0 } }), baue = (fein: boolean): Truemmer => new Truemmer(fein, werte());
@@ -28,6 +29,10 @@ describe.each([['hoch', true], ['niedrig', false]] as const)('Trümmer, Güte %s
   });
   it('werden nah an der Kamera nicht aufgelöst und bekommen ihre Tiefe je Bildpunkt', () => {
     for (const m of t.netze) { expect(m.material.userData.ohneFreiblick).toBe(true); expect(m.material.fragmentShader).toContain('gl_FragDepth = tiefeVorDemGlas('); }
+  });
+  it('sind nur durch die Scheiben zu sehen: Geht der Blick am Kasten vorbei, fliegt dort nichts durchs Zimmer', () => {
+    expect(RAHMEN_PUNKTE).toMatch(/if \(t <= 0\.0 \|\| t > min\(min\(g\.x, g\.y\), g\.z\)\) discard;/);
+    for (const m of t.netze) expect(m.material.fragmentShader).toContain(RAHMEN_PUNKTE);
   });
   it('haben nirgends eine ungültige Zahl', () => { for (const m of t.netze) for (const a of Object.values(m.geometry.attributes)) expect(Array.from(a.array).every(Number.isFinite)).toBe(true); });
   it('sieht man vom Stoß bis zur Implosion, danach nur noch Funken vom Ring an, und rückwärts genauso', () => {
