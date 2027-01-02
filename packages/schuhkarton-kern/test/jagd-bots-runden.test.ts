@@ -87,8 +87,10 @@ for (const [menschen, aliens] of BESETZUNGEN) test(`${menschen} gegen ${aliens =
     mass = Math.min(mass, rechenmass());
   }
   // Als Vielfaches der festen Arbeit, nicht in Millisekunden: Die Rechner der CI sind verschieden schnell, und die alte Grenze von 0,8 ms wurde auf den langsamen rot, obwohl niemand etwas
-  // geändert hatte. Je tausend Takte und Bot, über beide Runden zusammen: Ein einzelner langer Aussetzer soll zählen. Gemessen am 02.01.2027 auf einem vollen Windows-Rechner (das Maß: 297 bis 405 ms):
-  // je nach Besetzung 2,0 bis 2,8. Davor waren es 2,8 bis 4,1, und 12,6 bei vier gegen zwei, weil ein Bot bis zu 89 s am Stück nach einem Weg hinunter suchte (hinunter in mensch.ts).
+  // geändert hatte. Je tausend Takte und Bot, über beide Runden zusammen: Ein einzelner langer Aussetzer soll zählen. Gemessen am 02.01.2027, je nach Besetzung: 1,2 bis 1,6 auf einem Linux-Rechner
+  // (das Maß: 255 bis 259 ms), 2,0 bis 2,8 auf einem vollen Windows-Rechner (297 bis 405 ms). Vor dem Beschleunigen waren es 1,6 bis 2,3 und 2,8 bis 4,1. Die Rechner liegen also weiter auseinander
+  // als vorher und nachher: Ein Drittel mehr fällt hier nicht auf, das soll niemand von dieser Grenze erwarten. Auffallen soll, was aus dem Ruder läuft. Bei vier gegen zwei waren es mit anderen Runden
+  // schon 12,6, weil ein Bot bis zu 89 s am Stück nach einem Weg hinunter suchte (hinunter in mensch.ts).
   const kosten = (1000 * ms) / schritte / mass;
   assert.ok(kosten <= 5, `${kosten.toFixed(2)}-mal das Maß je tausend Takte und Bot (${(ms / schritte).toFixed(3)} ms je Takt und Bot, das Maß dauert hier ${mass.toFixed(0)} ms)`);
   assert.ok(faenge > 0, 'kein einziger Fang');
