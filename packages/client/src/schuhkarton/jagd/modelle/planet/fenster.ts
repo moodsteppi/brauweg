@@ -101,7 +101,7 @@ export class Planetenfenster {
     this.hebel = new Hebel(fein, uniforms);
     this.technik = new Technik(fein, uniforms);
     this.koerper = [new Raketen(fein, uniforms), new Truemmer(fein, uniforms)];
-    this.teile = [this.netz, this.hebel.netz, this.technik.netz, this.schein, ...this.koerper.flatMap((k) => k.netze)];
+    this.teile = [this.netz, this.hebel.netz, this.technik.netz, this.technik.kabel, this.schein, ...this.koerper.flatMap((k) => k.netze)];
   }
   /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
   private hole(): void {

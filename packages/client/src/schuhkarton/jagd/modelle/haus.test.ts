@@ -92,11 +92,11 @@ describe('Das Haus', () => {
   // Der Gang zwischen Bad und Garage mit Bögen, Decke, Dach und Wäscheleine kostet die Menschen rund 4000.
   // Der Heizraum daneben kostet das Alien rund 5000, den Menschen fast nichts: Kessel, Rohre und Tank sieht nur, wer von oben ins Haus schaut.
   // Der Terrarienraum mit seinen drei Becken kostet bei voller Güte 31.000, bei wenig 13.000 (terrarien/terrarien.test.ts), das große Aquarium 66.000 und 28.000 (aquarium/aquarium.test.ts). Im Bild ist beides nur, wenn man darin steht oder durch die Tür der Küche schaut; vom übrigen Haus kommt dann höchstens die Küche dazu.
-  // Die Konsole unter dem kleinen Planeten mit ihren Knöpfen und Lichtern und der gefaste Silberrahmen kosten rund 20.000, bei wenig Güte 13.000.
-  it.each([['hoch', 'mensch', 584_000], ['hoch', 'alien', 450_000], ['niedrig', 'mensch', 450_000], ['niedrig', 'alien', 340_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
+  // Die Konsole unter dem kleinen Planeten mit ihren Knöpfen und Lichtern und der gefaste Silberrahmen kosten rund 20.000, bei wenig Güte 13.000; die Kabel durch den Terrarienraum noch einmal 19.000 und 11.000.
+  it.each([['hoch', 'mensch', 604_000], ['hoch', 'alien', 470_000], ['niedrig', 'mensch', 462_000], ['niedrig', 'alien', 352_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
-    // Die Menschen haben dazu das Dach der Garage, den Spiegel im Bad und das Lasernetz im Spinnentunnel. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr, und Glas und Nebel bei den Terrarien noch eines. Das große Aquarium hat acht: drei für alles Gebastelte, dazu Pflanzen, Schwarm, Quallen, Wasser und das Licht, das nach draußen fällt. Die Scheiben vom kleinen Planeten (nur bei den Menschen) und sein Hebel sind zwei, das Spacarium braucht zwei: sein Weltall und die Wesen darin, beide mit eigenem Programm. Rahmen und Konsole unter dem Planeten (planet/technik.ts) sind noch eines.
-    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 46 : 50);
+    // Die Menschen haben dazu das Dach der Garage, den Spiegel im Bad und das Lasernetz im Spinnentunnel. Das Alien hat dafür zwei hauchdünne Netze: die Tischplatten und noch einmal das Dach. Das Wasser in der Wanne ist für beide eines mehr, und Glas und Nebel bei den Terrarien noch eines. Das große Aquarium hat acht: drei für alles Gebastelte, dazu Pflanzen, Schwarm, Quallen, Wasser und das Licht, das nach draußen fällt. Die Scheiben vom kleinen Planeten (nur bei den Menschen) und sein Hebel sind zwei, das Spacarium braucht zwei: sein Weltall und die Wesen darin, beide mit eigenem Programm. Rahmen und Konsole unter dem Planeten (planet/technik.ts) sind noch eines, die Kabel von dort (planet/kabel.ts) noch eines.
+    expect(gezeichnet(h)).toHaveLength(rolle === 'alien' ? 47 : 51);
     expect(dreiecke(h)).toBeLessThan(grenze);
     h.entsorgen();
   });
@@ -225,7 +225,7 @@ describe('Das Haus', () => {
   // Wie groß das ganze Haus ist, spürt niemand; was davon in einem Bild steht, schon. Zwischen Bad und dem Raum hinter dem Tunnel kamen drei Zimmer zusammen, und dort ruckelte es.
   it.each<[string, Punkt, Punkt, number]>([
     ['im Tunnel zu den Terrarien', [29, 1.2, 53.4], [36, 0, 53.4], 124_000], ['im Tunnel zum Bad', [34.5, 1.2, 53.4], [27, 0.5, 53.4], 101_000],
-    ['vom Bad aus davor', [22, 2.6, 53.4], [30, 0.4, 53.4], 121_000], ['bei den Terrarien davor', [38.4, 1.4, 53.4], [34, 0.3, 53.4], 134_000],
+    ['vom Bad aus davor', [22, 2.6, 53.4], [30, 0.4, 53.4], 123_000], ['bei den Terrarien davor', [38.4, 1.4, 53.4], [34, 0.3, 53.4], 142_000],
   ])('zeichnet %s nur einen Teil des Hauses', (_, von, nach, grenze) => {
     const h = hausFuer('mensch'), k = new PerspectiveCamera(62, 390 / 844, 0.12, 140);
     k.position.set(...von); k.lookAt(...nach); k.updateMatrixWorld();
