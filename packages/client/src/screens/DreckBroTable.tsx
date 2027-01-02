@@ -11,7 +11,7 @@ import { DreckBroRegelwerk } from '../minispiele/dreckbro/Regelwerk';
 import stil from '../minispiele/dreckbro/DreckBro.module.css';
 import type { DreckBroSicht, DreckBroZug } from '../minispiele/dreckbro/sicht';
 import { szeneBild } from '../szenen';
-import { TurnClock, Wartebereich } from '../tisch';
+import { AbbruchEnde, TurnClock, Wartebereich, partieEnde } from '../tisch';
 import { RegelBlattTisch, RegelKnopf } from '../tisch-regeln/TischRegeln';
 import { useTable } from '../useTable';
 import './hub-neu.css';
@@ -44,7 +44,7 @@ export function DreckBroTable({
   onLeave: () => void;
   szene?: string;
 }): React.JSX.Element {
-  const { view, table, error, connected, send, addBot, removeBot, setBotLevel } =
+  const { view, party, table, error, connected, send, addBot, removeBot, setBotLevel } =
     useTable<DreckBroSicht>(tableId, 'dreckbro');
 
   /* Neuer Kartentisch: die Schlammbucht (kartentisch/Kartentisch.tsx,
@@ -102,6 +102,20 @@ export function DreckBroTable({
   }
 
   const sicht = view.view;
+  // Die Plattform hat abgebrochen, das Modul kennt kein Ende: niemand hat gewonnen.
+  const partie = partieEnde(view, sicht.ende !== null, table);
+  if (partie.abgebrochen) {
+    return (
+      <AbbruchEnde
+        view={view}
+        party={party}
+        table={table}
+        grund={partie.grund}
+        onLeave={onLeave}
+        kt={ktNeu ? { spiel: 'dreckbro', figuren: ktFiguren } : undefined}
+      />
+    );
+  }
   const name = (sitz: number): string => {
     if (sitz === sicht.meinSitz) return t('tisch.online.du');
     const platz = table?.seats.find((s) => s.seat === sitz);
