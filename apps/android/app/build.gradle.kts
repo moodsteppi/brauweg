@@ -72,6 +72,13 @@ android {
         versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = versionsName
 
+        // Nur die Sprachen des Clients ins Paket. Play-Dienste und androidx
+        // bringen Dutzende mit, und Android zaehlt sie als Sprachen der App:
+        // Bei „Franzoesisch, dann Deutsch" waehlte es Franzoesisch und fiel
+        // fuer unsere Texte auf values/ (Englisch), waehrend der Client die
+        // erste Sprache nimmt, die er kennt — Deutsch.
+        resourceConfigurations += listOf("de", "en")
+
         buildConfigField("boolean", "PUSH", pushAn.toString())
         if (pushAn) {
             for (name in listOf("firebaseAppId", "firebaseApiKey", "firebaseProjektId", "firebaseSenderId")) {
