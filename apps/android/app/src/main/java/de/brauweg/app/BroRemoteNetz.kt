@@ -35,6 +35,9 @@ import kotlin.concurrent.schedule
  * `bereit`, `offen`, `text`, `wartet`, `zu`, `fehler`, `hintergrund`, `scan`.
  * Die Namen sind eine Absprache mit broremote/transport.ts und der
  * iOS-Huelle.
+ *
+ * `fehler` traegt eine Kennung (`grund`), aus der der Client den Satz in
+ * seiner Sprache bildet; der deutsche `text` bleibt fuer aeltere Clients.
  */
 class BroRemoteNetz(private val melden: (String) -> Unit) {
 
@@ -113,7 +116,7 @@ class BroRemoteNetz(private val melden: (String) -> Unit) {
                     if (lauf != dieser) return
                     val adressen = adressen().map { "ws://$it:$port/broremote" }
                     if (adressen.isEmpty()) {
-                        melde("fehler", "text" to "Verbinde dieses Gerät mit einem WLAN oder aktiviere deinen Hotspot.")
+                        melde("fehler", "grund" to "keinWlan", "text" to "Verbinde dieses Gerät mit einem WLAN oder aktiviere deinen Hotspot.")
                         stoppen()
                         return
                     }
@@ -152,7 +155,7 @@ class BroRemoteNetz(private val melden: (String) -> Unit) {
                 if (conn == null) {
                     synchronized(this@BroRemoteNetz) {
                         if (lauf != dieser) return
-                        melde("fehler", "text" to "Die lokale Lobby konnte nicht gestartet werden.")
+                        melde("fehler", "grund" to "startGescheitert", "text" to "Die lokale Lobby konnte nicht gestartet werden.")
                         stoppen()
                     }
                 }
@@ -162,7 +165,7 @@ class BroRemoteNetz(private val melden: (String) -> Unit) {
         server.connectionLostTimeout = 30
         lauscher = server
         runCatching { server.start() }.onFailure {
-            melde("fehler", "text" to "Die lokale Lobby konnte nicht gestartet werden.")
+            melde("fehler", "grund" to "startGescheitert", "text" to "Die lokale Lobby konnte nicht gestartet werden.")
             lauscher = null
         }
     }
@@ -173,7 +176,7 @@ class BroRemoteNetz(private val melden: (String) -> Unit) {
     private fun verbinden(id: String, adresse: String) {
         val ziel = lokaleAdresse(adresse)
         if (id.isEmpty() || id.length > 80 || ziel == null || verbindungen.size >= HOECHSTENS_VERBINDUNGEN) {
-            melde("fehler", "text" to "Ungültige lokale Verbindung.")
+            melde("fehler", "grund" to "adresseUngueltig", "text" to "Ungültige lokale Verbindung.")
             return
         }
         trennen(id)

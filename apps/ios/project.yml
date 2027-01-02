@@ -70,6 +70,9 @@ targets:
         # eine Bestellung nach CLAUDE.md Regel 5 steht aus) und das Privacy
         # Manifest. Ausdruecklich Ressourcen: Eine unbekannte Endung wie
         # .xcprivacy darf nicht davon abhaengen, was XcodeGen raet.
+        # Dazu die Texte der Huelle als String-Kataloge, deutsch und englisch:
+        # Localizable.xcstrings (eigene Schirme) und InfoPlist.xcstrings
+        # (Systemabfragen). Xcode macht daraus de.lproj und en.lproj.
         buildPhase: resources
       - path: Konfiguration
         # Info.plist, Berechtigungen, xcconfig — sichtbar im Projekt, aber

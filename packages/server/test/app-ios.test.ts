@@ -115,9 +115,19 @@ test('Info.plist: Querformat für Ice Clash, Ausfuhrangabe, nur BroRemote-Berech
   assert.deepEqual([...plist.matchAll(/<key>(NS\w*UsageDescription)<\/key>/g)].map((m) => m[1]).sort(), ['NSCameraUsageDescription', 'NSLocalNetworkUsageDescription']);
   assert.match(plistWert(plist, 'NSCameraUsageDescription')!, /QR-Code.*BroRemote/);
   assert.match(plistWert(plist, 'NSLocalNetworkUsageDescription')!, /BroRemote.*WLAN/);
-  // Beide auch auf Englisch: Die Huelle hat keine Sprachordner, die App aber zwei Sprachen.
-  assert.match(plistWert(plist, 'NSCameraUsageDescription')!, /Scan the QR code/);
-  assert.match(plistWert(plist, 'NSLocalNetworkUsageDescription')!, /game lobby/);
+  // Je Sprache ein eigener Text: In der Info.plist steht der deutsche, im Katalog beide.
+  const abfragen = JSON.parse(lies('Ressourcen', 'InfoPlist.xcstrings')) as {
+    strings: Record<string, { localizations: Record<string, { stringUnit: { value: string } }> }>;
+  };
+  assert.deepEqual(Object.keys(abfragen.strings).sort(), ['NSCameraUsageDescription', 'NSLocalNetworkUsageDescription']);
+  for (const [schluessel, eintrag] of Object.entries(abfragen.strings)) {
+    assert.equal(eintrag.localizations.de?.stringUnit.value, plistWert(plist, schluessel), `${schluessel} deutsch`);
+  }
+  const englisch = (schluessel: string): string => abfragen.strings[schluessel]!.localizations.en!.stringUnit.value;
+  assert.match(englisch('NSCameraUsageDescription'), /^Scan the QR code.*BroRemote/);
+  assert.match(englisch('NSLocalNetworkUsageDescription'), /^BroRemote.*Wi-Fi.*game lobby/);
+  // Nicht wieder beide Sprachen in einer Zeile.
+  assert.ok(!/Scan the|connects your/.test(plist), 'Englisch gehoert in InfoPlist.xcstrings');
   assert.deepEqual(plistListe(plist, 'CFBundleLocalizations'), ['de', 'en']);
   assert.ok(!plist.includes('NSAllowsArbitraryLoads'), 'nur HTTPS');
   assert.match(plist, /<key>UILaunchScreen<\/key>/);

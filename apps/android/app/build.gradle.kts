@@ -112,6 +112,15 @@ android {
 
     buildFeatures { buildConfig = true }
 
+    lint {
+        // `app_name` kommt je Bauart aus resValue und heisst in jeder Sprache
+        // gleich; die Pruefung vermisste ihn sonst in values-de, und
+        // lintVitalRelease kann daran den Release-Bau abbrechen. Dass beide
+        // texte.xml dieselben Namen tragen, prueft
+        // packages/server/test/app-sprachen.test.ts.
+        disable += "MissingTranslation"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

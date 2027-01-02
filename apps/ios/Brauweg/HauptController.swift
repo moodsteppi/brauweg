@@ -432,7 +432,7 @@ final class HauptController: UIViewController, WKNavigationDelegate, WKUIDelegat
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         let antwort = Antwort<Bool>(vorgabe: false, completionHandler)
         let dialog = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        dialog.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in antwort.geben(false) })
+        dialog.addAction(UIAlertAction(title: String(localized: "Abbrechen", bundle: Sprache.texte), style: .cancel) { _ in antwort.geben(false) })
         dialog.addAction(UIAlertAction(title: "OK", style: .default) { _ in antwort.geben(true) })
         zeigeDialog(dialog) { antwort.geben(false) }
     }
@@ -443,7 +443,7 @@ final class HauptController: UIViewController, WKNavigationDelegate, WKUIDelegat
         let antwort = Antwort<String?>(vorgabe: nil, completionHandler)
         let dialog = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
         dialog.addTextField { feld in feld.text = defaultText }
-        dialog.addAction(UIAlertAction(title: "Abbrechen", style: .cancel) { _ in antwort.geben(nil) })
+        dialog.addAction(UIAlertAction(title: String(localized: "Abbrechen", bundle: Sprache.texte), style: .cancel) { _ in antwort.geben(nil) })
         dialog.addAction(UIAlertAction(title: "OK", style: .default) { [weak dialog] _ in
             antwort.geben(dialog?.textFields?.first?.text ?? "")
         })

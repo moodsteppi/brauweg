@@ -56,7 +56,7 @@ final class Fehlerschirm: UIView {
         backgroundColor = Farben.blau
 
         let titel = UILabel()
-        titel.text = "Keine Verbindung"
+        titel.text = String(localized: "Keine Verbindung", bundle: Sprache.texte)
         titel.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: .systemFont(ofSize: 22, weight: .bold))
         titel.adjustsFontForContentSizeCategory = true
         titel.textColor = .white
@@ -65,7 +65,7 @@ final class Fehlerschirm: UIView {
         titel.accessibilityTraits.insert(.header)
 
         let text = UILabel()
-        text.text = "BroweGGames erreicht den Server gerade nicht. Prüf deine Internetverbindung und versuch es noch einmal."
+        text.text = String(localized: "BroweGGames erreicht den Server gerade nicht. Prüf deine Internetverbindung und versuch es noch einmal.", bundle: Sprache.texte)
         text.font = .preferredFont(forTextStyle: .body)
         text.adjustsFontForContentSizeCategory = true
         text.textColor = UIColor.white.withAlphaComponent(0.85)
@@ -73,7 +73,7 @@ final class Fehlerschirm: UIView {
         text.numberOfLines = 0
 
         var aussehen = UIButton.Configuration.filled()
-        aussehen.title = "Erneut versuchen"
+        aussehen.title = String(localized: "Erneut versuchen", bundle: Sprache.texte)
         aussehen.baseBackgroundColor = .white
         aussehen.baseForegroundColor = Farben.blau
         aussehen.cornerStyle = .large
@@ -85,7 +85,7 @@ final class Fehlerschirm: UIView {
         kreisel.hidesWhenStopped = true
 
         let remote = UIButton(type: .system)
-        remote.setTitle("BroRemote im lokalen Netzwerk", for: .normal)
+        remote.setTitle(String(localized: "BroRemote im lokalen Netzwerk", bundle: Sprache.texte), for: .normal)
         remote.tintColor = .white
         remote.addAction(UIAction { [weak self] _ in self?.beimBroRemote?() }, for: .touchUpInside)
         let stapel = UIStackView(arrangedSubviews: [titel, text, knopf, kreisel, remote])
