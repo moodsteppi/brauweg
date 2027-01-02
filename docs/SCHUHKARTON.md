@@ -512,7 +512,7 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 
 ### Aquarium und Spacarium
 
-**Der kleine Planet** (`PLANETARIUM` und `PLANETENSTUFE` in `jagd/terrarienraum.ts`, Bild in `jagd/modelle/planet/`). Mitten im Terrarienraum steht auf einem dicken Fuß ein Glaskasten von 2,7 m, in dem mehr Raum ist, als hineinpasst.
+**Der kleine Planet** (`PLANETARIUM` und `PLANETENSTUFE` in `jagd/terrarienraum.ts`, Bild in `jagd/modelle/planet/`). Mitten im Terrarienraum steht auf einer Konsole voller Technik ein Glaskasten von 2,7 m, in dem mehr Raum ist, als hineinpasst.
 
 - **Hinauf** geht es für Menschen über den Bücherstapel auf der Seite zur Tür (0,9 m) und von dort auf die Platte (2,4 m). Um das Glas bleibt ein Rand von 55 cm. Das Glas ist `spitz`: kein Halt. Unter dem Tisch läuft man hindurch.
 - **Die Scheiben** (`fenster.ts`, `shader.ts`) sind ein Netz aus zehn Dreiecken. Für jeden Bildpunkt läuft ein Strahl zum Planeten; es wird nichts zweimal gezeichnet, und es kostet nur, was von den Scheiben im Bild ist. Alle Scheiben teilen sich ein gedachtes Auge, das in derselben Richtung viel weiter weg steht als das wirkliche (`9 + 1,9 × Abstand`): Der Planet wirkt fern und riesig, und wer nah herangeht, sieht wie durch ein Bullauge hinein.
@@ -524,7 +524,8 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
     beider Erden in 20 Schritten (niedrig 12), Rückfall mit Aufblitzen, eine Walze dicht über dem Boden, eine Scheibe, die sich dreht, ab `PHASE.sog` der Sturz auf Spiralen in den Punkt und ab `PHASE.ring` ein Kranz Funken (`ringweite`).
     Die größten Brocken bestehen aus Schollen, gebrochen wie eine Scheibe (`gebrochen`): oben Reste der Erdoberfläche, am Rand glühend, nach unten schief wie Fels. Sie zerfallen kurz nach dem Auswurf. Die Farbe folgt der Hitze, Kleines kühlt schneller. `proben/truemmer.html?u=0.7` zeigt sie allein, `?laeuft=1` als Schleife.
 - **Lufthülle** (`shader.ts`, auch im heilen Zustand): eine dünne Schicht mit Streuung, blau auf der Tagseite, warm an der Grenze zur Nacht.
-- **Anschluss:** `Hausmodell.inkursion(u, hebel, zeit)` je Bild. Der Messinghebel steht bei `PLANETARIUM.hebel` auf dem Rand neben den Büchern (`hebel.ts`, Stellung 0–1); er ist kein Hindernis. Bots finden den Weg auf den Tisch.
+- **Rahmen und Konsole** (`technik.ts`): Um die Scheiben steht ein gefaster Rahmen aus Silber, unter der Platte ein Block von 2,6 × 2,6 m (`KONSOLE` in `jagd/technik.ts`) voller Knöpfe, Schalter, Lichter, Bildschirme, Zeigerinstrumente, Gitter und Buchsen. Rahmen, Zierkante und Blenden sind ein Netz mit eigenem Programm: Das Silber spiegelt ein gerechnetes Zimmer und das Licht vom Planeten, die Lichter rechnet der Schatter aus Farbe, Zahl je Ecke und Zeit. Heil hängt alles an `uZeit`; in der Inkursion an `u` (hektisch und rot, bei der Implosion kurz dunkel, rückwärts genau zurück). Fürs Alien verschwindet oben Fassung, Kante und Schild. Der Körper der Konsole und die Platte sind Pappe (`tisch.ts`). Der Hebel hat denselben Werkstoff.
+- **Anschluss:** `Hausmodell.inkursion(u, hebel, zeit)` je Bild. Der silberne Hebel steht bei `PLANETARIUM.hebel` auf dem Rand neben den Büchern (`hebel.ts`, Stellung 0–1); er ist kein Hindernis. Bots finden den Weg auf den Tisch.
 - **Ansehen:** `npx vite` in `packages/client`, dann `/src/schuhkarton/jagd/proben/planet.html`, mit `?u=0.5` an einer Stelle, mit `?film=1` als Schleife (19,5 s: vier Einstellungen und zurück).
 
 **Das Wurmloch** (`WURMLOCH` in `arena.ts`, Maße in `WURMLOCHRING`, Regeln in `jagd/wurmloch.ts`). Ein Ausgang an der Scheibe des kleinen Planeten, auf der Seite zur Büchertreppe. Wer hindurch ist, ist frei, ohne Gartentor.
