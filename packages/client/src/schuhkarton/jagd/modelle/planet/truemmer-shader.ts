@@ -23,6 +23,8 @@ const FLUG = /* glsl */ `
 
   /** Die Stücke einer Platte fliegen denselben Weg; im Sog stürzt trotzdem jedes für sich. */
   float gEigen = 0.0;
+  /** Wann die Platte bricht, und was jede Scholle dabei mitbekommt, als Anteil ihres Tempos: x quer, y längs der Achse, z in Flugrichtung. Ohne das flöge der Bruch als Häufchen weiter. */
+  float gBruch = 9.0; vec3 gStoss = vec3(0.0);
   float zahl(float a) { return fract(sin(a * 91.345) * 47453.5453); }
   /** Derselbe Abstand wie \`halberAbstand\` in verlauf.ts, zwischen Stoß und Sog. */
   float halb(float u) { return 5.0 - 3.4 * (1.0 - pow(1.0 - clamp((u - STOSS) / (SOG - STOSS), 0.0, 1.0), 1.7)); }
@@ -60,6 +62,8 @@ const FLUG = /* glsl */ `
       vec3 c = ACHSE * halb(wann), a = p + c, b = p - c; float la = length(a), lb = length(b);
       v -= (a / pow(max(la, 3.6), 3.0) + b / pow(max(lb, 3.6), 3.0)) * ${SCHWERE.toFixed(1)} * dt;
       p += v * dt;
+      // Der Rest des Schritts zählt schon mit, sonst ruckte es beim Bruch.
+      if (wann > gBruch) { float s = length(v); vec3 d = (v * gStoss.z + cross(ACHSE, raus) * s * gStoss.x + ACHSE * s * gStoss.y); p += d * min(wann - gBruch, dt); v += d; gBruch = 9.0; }
       if (min(length(p + c), length(p - c)) < R * 0.995 && i > 0) { aufprall = t - wann; vec3 m = length(p + c) < length(p - c) ? -c : c; p = m + normalize(p - m) * R; v = normalize(p - m) * 20.0; break; }
     }
   }
@@ -151,7 +155,10 @@ export const KOERPER_ECKEN = /* glsl */ `
   ${FLUG}
   void main() {
     vec3 p, v; float aufprall, faellt, mass, t0 = beginn(aLos, aMehr);
-    bool platte = aArt.z > 0.0; if (platte) gEigen = zahl(aArt.w + 13.0) - 0.5;
+    bool platte = aArt.z > 0.0; if (platte) {
+      gEigen = zahl(aArt.w + 13.0) - 0.5; gBruch = t0 + aArt.z * (1.15 - 0.3 * length(aPlatz));
+      gStoss = vec3(0.7, 0.45, 1.25) * (vec3(zahl(aArt.w + 17.0), zahl(aArt.w + 19.0), zahl(aArt.w + 23.0)) - vec3(0.5, 0.5, 0.45));
+    }
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vOrt = vWelt = vInnen = vWerte = vec3(0.0); vRest = vec3(0.0, 0.0, aKruste);
     if (!weg(aArt.x, aLos, aMehr, platte ? 1.05 : 1.0, t0, p, v, aufprall, faellt) || aufprall > 0.004) return;
     float alter = uU - t0, gross = aArt.y, waechst = smoothstep(0.0, 0.006, alter) * (1.0 - smoothstep(0.0, 0.004, aufprall));
@@ -197,6 +204,8 @@ export const KOERPER_PUNKTE = /* glsl */ `
     // Die Naht leuchtet vom nächsten Punkt ihres Rings her.
     vec3 quer = vOrt - ACHSE * dot(vOrt, ACHSE), zurNaht = normalize(quer + 1e-4) * uNahtweite - vOrt; float weit = dot(zurNaht, zurNaht);
     vec3 licht = vec3(1.0, 0.93, 0.82) * 4.2 * max(dot(n, ${SONNE}), 0.0) + vec3(5.2, 1.75, 0.4) * max(dot(n, normalize(zurNaht)), 0.0) / (1.0 + 0.16 * weit) + vec3(0.13, 0.14, 0.18);
+    // Was vor den Kugeln treibt, hat ihre Glut im Rücken: Sie greift um den Rand herum, und je mehr sie aufglühen, desto weiter. Sonst stünden abgewandte Splitter als schwarze Löcher davor.
+    float glut = smoothstep(0.66, 0.8, uU); licht += vec3(1.5, 0.5, 0.15) * glut * (0.35 + 0.65 * (1.0 - abs(n.z))) + vec3(0.5, 0.42, 0.36) * (0.5 + 0.5 * dot(n, ${SONNE}));
     // Streiflicht an der Kante zur Sonne hin.
     licht += vec3(1.0, 0.9, 0.78) * 1.6 * pow(1.0 - abs(n.z), 3.0) * smoothstep(-0.2, 0.6, dot(n.xy, vec2(-0.857, 0.514)));
     // Außen kühlt es zuerst: eine dunkle Haut, in deren Rissen es noch glüht.
@@ -212,10 +221,13 @@ export const KOERPER_PUNKTE = /* glsl */ `
       stein = mix(stein * 0.55, land * (0.6 + 0.8 * fein), smoothstep(0.05, 0.32, innen));
       kante = (1.0 - smoothstep(0.0, 0.13, innen)) * step(vRest.z, 1.35);
     } else if (scholle) { stein *= 1.5; kante = smoothstep(0.42, 0.6, vRest.z) * 0.5; }
+    // Ein Splitter glüht an seinen schärfsten Ecken am längsten nach.
+    else kante = smoothstep(0.5, 0.95, vRest.z + (korn - 0.5) * 0.45) * 0.8;
+    float nach = max(vWerte.x, 0.24 * smoothstep(0.66, 0.78, uU));
     vec3 c = stein * licht + gluehfarbe(h) * (0.75 + 0.5 * korn);
     // Kurz bevor eine Platte bricht, leuchtet es aus ihren Fugen.
     // Die Bruchkante glüht am längsten, und kurz bevor ein Brocken bricht, leuchten seine Fugen.
-    c += gluehfarbe(0.3 + 0.55 * vWerte.x + 0.3 * vRest.x) * kante * smoothstep(0.04, 0.3, vWerte.x + 0.5 * vRest.x) * (0.35 + 0.9 * fein);
+    c += gluehfarbe(0.3 + 0.55 * nach + 0.3 * vRest.x) * kante * smoothstep(0.04, 0.3, nach + 0.5 * vRest.x) * (0.35 + 0.9 * fein);
     c += vec3(1.1, 0.2, 0.025) * vRest.x * riss;
     gl_FragColor = vec4(auslaufen(c), 1.0);
   }`;
