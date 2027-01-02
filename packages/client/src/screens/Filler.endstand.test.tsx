@@ -147,4 +147,16 @@ describe('Filler: Abschluss', () => {
     expect(ueberschrift(zeige(geteilt, 1))).toBe('Unentschieden');
     expect(ueberschrift(zeige({ ...geteilt, ich: 2 }, 2))).toBe('Verloren');
   });
+
+  it('nennt Zuschauern den Sieger und spricht sie nicht als Spieler an', () => {
+    const zuZweit = ende({ zuschauer: true, sieger: 1, aufgegeben: 0 });
+    const c = zeige(zuZweit, -1);
+    expect(ueberschrift(c)).toBe('Mara gewinnt');
+    expect(c.querySelector('.fl-abschluss p')?.textContent).toBe('Robin hat aufgegeben.');
+
+    const punkte = { 0: 30, 1: 30, 2: 20, 3: 5 };
+    const geteilt = zeige(vier({ zuschauer: true, punkte, sieger: null }), -1);
+    expect(ueberschrift(geteilt)).toBe('Unentschieden');
+    expect(geteilt.querySelector('.fl-abschluss p')).toBeNull();
+  });
 });
