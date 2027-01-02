@@ -150,6 +150,16 @@ describe('BroCooked am Tisch: Steuerung', () => {
     expect(richtungen()).toEqual([[0, 0]]);
   });
 
+  it('lässt beim Gehen los, was noch gehalten wird', () => {
+    render(bild());
+    vor(500);
+    fireEvent.keyDown(window, { code: 'KeyD' });
+    vor(500);
+    fireEvent.click(screen.getByRole('button', { name: t('brocooked.ui.kuecheVerlassen') }));
+    expect(leaveTable).toHaveBeenCalledTimes(1);
+    expect(richtungen()).toEqual([[1, 0], [0, 0]]);
+  });
+
   it('bremst den gezogenen Daumen, aber nicht das Loslassen', () => {
     const { container } = render(bild());
     vor(500);
@@ -218,6 +228,23 @@ describe('BroCooked am Tisch: Ende', () => {
       rerender(bild());
       expect(zahlIn('.bc-endpunkte')).toBe('77');
       expect(gemerkt()).toBe(bleibt);
+    }
+  });
+
+  it('lässt Sterne stehen, die inzwischen ein zweiter Tab gesammelt hat', () => {
+    const { rerender } = render(bild());
+    vor(REIF_MS + 200);
+    expect(gemerkt()).toBe(0);
+    const [erste, zweite] = KUECHEN;
+    localStorage.setItem('brocooked.sterne', JSON.stringify({ [erste.id]: 3, [zweite.id]: 2 }));
+
+    const meldung = meldungen()[0];
+    // Beim Zurückkommen schickt der Server dieselbe Sicht noch einmal.
+    for (let i = 0; i < 2; i += 1) {
+      stelle({ meldungen: { 0: meldung, 1: meldung }, ausgang: { punkte: 77, sterne: [1], strittig: false } });
+      rerender(bild());
+      expect(zahlIn('.bc-endpunkte')).toBe('77');
+      expect(JSON.parse(localStorage.getItem('brocooked.sterne')!)).toEqual({ [erste.id]: 3, [zweite.id]: 2 });
     }
   });
 

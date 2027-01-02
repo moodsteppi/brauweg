@@ -95,13 +95,27 @@ function gemerkteSterne(): Record<string, number> {
   }
 }
 
-/** Merkt die Sterne einer Partie, wo sie besser sind als `vorher` (die von vor der Partie). */
-function merkeSterne(vorher: Record<string, number>, sterne: readonly number[]): void {
-  const alle = { ...vorher };
+/** Je Küche: was vor dieser Partie gemerkt war und was sie selbst eingetragen hat. */
+interface Sternbuch {
+  readonly vorher: Record<string, number>;
+  readonly gesetzt: Record<string, number>;
+}
+
+/** Merkt die Sterne einer Partie, wo sie besser sind. Ein zweiter Aufruf berichtigt den ersten. */
+function merkeSterne(buch: Sternbuch, sterne: readonly number[]): void {
+  const partie: Record<string, number> = {};
   sterne.forEach((s, runde) => {
     const { id } = KUECHEN[runde % KUECHEN.length];
-    alle[id] = Math.max(alle[id] ?? 0, s);
+    partie[id] = Math.max(partie[id] ?? 0, s);
   });
+  const alle = gemerkteSterne();
+  for (const [id, s] of Object.entries(partie)) {
+    const jetzt = alle[id] ?? 0;
+    // Steht dort etwas anderes als von hier, kam es aus einem zweiten Tab und bleibt.
+    if (jetzt !== buch.gesetzt[id]) buch.vorher[id] = jetzt;
+    buch.gesetzt[id] = Math.max(buch.vorher[id], s);
+    alle[id] = buch.gesetzt[id];
+  }
   merke(SCHLUESSEL_STERNE, JSON.stringify(alle));
 }
 
@@ -498,8 +512,8 @@ export function BroCooked({
   const [laedt, setLaedt] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [abschluss, setAbschluss] = useState<Ergebnis | null>(null);
-  /** Die gemerkten Sterne von vor dieser Partie; null = sie ist noch nicht zu Ende. */
-  const sterneVorher = useRef<Record<string, number> | null>(null);
+  /** Was diese Partie an den gemerkten Sternen geändert hat; null = sie ist noch nicht zu Ende. */
+  const sternbuch = useRef<Sternbuch | null>(null);
   /** Die Rezeptkarte liegt als Blatt hinter einer Zeile statt im Aufklapper. */
   const [rezepteOffen, setRezepteOffen] = useState(false);
 
@@ -523,7 +537,7 @@ export function BroCooked({
       });
       setLokalSitze(koeche === 1 ? [0] : [0, 1]);
       setAbschluss(null);
-      sterneVorher.current = null;
+      sternbuch.current = null;
       setModus({ art: 'lokal', koeche });
       /*
        * Die Uhr muss mit zurück auf null.
@@ -644,19 +658,26 @@ export function BroCooked({
   const [geht, setGeht] = useState(false);
 
   const raeumen = useCallback(() => {
+    // Erst loslassen: Bis sich das Küchenbild abräumt, ist die Leitung weg, und
+    // bei den anderen liefe der Koch weiter.
+    const netz = netzRef.current;
+    const koch = netz?.stand()?.kueche.koeche[eigenerSitz];
+    if (netz && koch?.aktiv) {
+      for (const s of fehlendes(RUHE, koch, netz.zuletztVonHier(eigenerSitz))) tischSende(eigenerSitz, s);
+    }
     const id = tischId;
     abgangRef.current = null;
     setGeht(false);
     setTischId(null);
     setModus({ art: 'menue' });
     setAbschluss(null);
-    sterneVorher.current = null;
+    sternbuch.current = null;
     motorRef.current = null;
     netzRef.current = null;
     lokalUhr.current = 0;
     if (id) void api.leaveTable(id).catch(() => {});
     if (startTisch) onBack();
-  }, [tischId, startTisch, onBack]);
+  }, [eigenerSitz, tischId, tischSende, startTisch, onBack]);
 
   /*
    * Wer nach dem letzten Takt geht, nimmt sonst sein Ergebnis mit: Die Partie
@@ -673,13 +694,13 @@ export function BroCooked({
 
   const tischLaeuft = modus.art === 'tisch';
   const schautZu = tischLaeuft && eigenerSitz < 0;
-  /** Darf sich wiederholen: Eine Berichtigung zählt ab den Sternen von vor der Partie. */
+  /** Darf sich wiederholen: Eine Berichtigung nimmt zurück, was diese Partie eingetragen hat. */
   const beiEnde = useCallback(
     (ergebnis: Ergebnis) => {
       setAbschluss(ergebnis);
       if (schautZu) return;
-      sterneVorher.current ??= gemerkteSterne();
-      merkeSterne(sterneVorher.current, ergebnis.sterne);
+      sternbuch.current ??= { vorher: {}, gesetzt: {} };
+      merkeSterne(sternbuch.current, ergebnis.sterne);
     },
     [schautZu],
   );
