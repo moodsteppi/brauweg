@@ -11,7 +11,7 @@ import { dachweite, streicheAus, vorStreich } from '../src/jagd/tun.js';
 import { versetze } from '../src/jagd/welt.js';
 import { DACH, DT, DURCHGANG, HORCHEN, KRACH, MENSCH, PANNE, SPIEL, STREICH, TAKT } from '../src/jagd/werte.js';
 import { zufallAus } from '../src/zufall.js';
-import { E, gemeldet, greife, handUeber, knackeBis, laufHinein, raeumeAus, repariere, runde, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
+import { E, fehlerhaft, gemeldet, greife, handUeber, knackeBis, laufHinein, raeumeAus, repariere, runde, rundeMitAlien, spiele, takte } from './jagd-hilfe.js';
 import { bis, eigen, rundeMit, spieler, stufe } from './jagd-spiele-hilfe.js';
 
 const LOCH = DURCHGAENGE.find((d) => d.art === 'bretterloch')!, RUTSCHE = DURCHGAENGE.find((d) => d.art === 'rutsche')!, SEIL = STREICHE[MOTOR]!;
@@ -220,4 +220,11 @@ test('das Alien drückt den Knopf, indem es danach greift: kein Fehlgriff, und w
   assert.ok(greife(r, AM_PULT));
   takte(r, TAKT);
   assert.deepEqual([r.welt.alien.traegt?.id, r.welt.dach.auf], [f.id, true]);
+});
+
+test('zwischen Waschmaschine und Treppe ist kein Spalt, in dem jemand festklemmt', () => {
+  for (let x = 69.5; x < 72; x += 0.3) {
+    const { verlauf } = spiele({ x, y: treppenhoehe({ x, z: 24.6 }), z: 24.6 }, 30, () => E(0, -1));
+    for (const f of verlauf) assert.equal(fehlerhaft(f), null);
+  }
 });
