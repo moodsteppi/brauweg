@@ -67,7 +67,8 @@ function stand(protokoll: readonly WurfEintrag[], amZug: number): { view: { view
     protokoll, abIndex: 0, wurfNr: protokoll.length, verlassen: [], fertig: false, rangliste: [], frisch: true,
   };
   return {
-    view: { seat: 0, view: sicht, finished: false, turnDeadline: Date.now() + 63_000 },
+    // 90 Sekunden Zugzeit; die ersten zehn lief noch der eigene Wurf davor.
+    view: { seat: 0, view: sicht, finished: false, turnDeadline: Date.now() + 80_000 },
     table: {
       status: 'running',
       seats: Array.from({ length: SITZE }, (_, seat) => ({ seat, accountId: seat === 0 ? 'ich' : null, displayName: `Sitz ${seat}`, isBot: seat > 0, avatarUrl: null })),
@@ -151,5 +152,40 @@ describe('Kegeln online: viele Würfe der anderen', () => {
     zeige(dieAnderen(1).slice(0, 4), 3);
     expect(buehne.props!.wurf).not.toBeNull();
     expect(screen.queryByText(/^Gleich bist du dran/)).toBeNull();
+  });
+
+  it('nennt die Restzeit auch, während der eigene Wurf aus der Vertretung zu sehen ist', async () => {
+    await oeffne();
+    zeige([eintrag(1, 0, { bot: true }), ...dieAnderen(2)], 0);
+    expect(buehne.props!.wurf).not.toBeNull();
+    expect(screen.getByText(/^Gleich bist du dran/)).toBeInTheDocument();
+  });
+
+  it('bietet das Vorspulen nur an, wenn Tippen etwas ändert', async () => {
+    await oeffne();
+    zeige(dieAnderen(1), 0);
+    expect(screen.queryByText('Tippen zum Vorspulen')).toBeNull();
+    for (let i = 0; i < 12; i++) beende();
+    expect(screen.getByText('Tippen zum Vorspulen')).toBeInTheDocument();
+  });
+
+  it('nimmt die Ansage weg, sobald der nächste Wurf läuft', async () => {
+    await oeffne();
+    zeige(dieAnderen(1), 0);
+    act(() => buehne.props!.onAnsage?.({ text: 'Alle neune!', art: 'strike' }));
+    expect(screen.getByText('Alle neune!')).toBeInTheDocument();
+    beende();
+    expect(buehne.props!.wurf).not.toBeNull();
+    expect(screen.queryByText('Alle neune!')).toBeNull();
+  });
+
+  it('zeigt nach langer Abwesenheit nur die letzten zwei Würfe, damit man selbst noch werfen kann', async () => {
+    await oeffne();
+    zeige([...dieAnderen(1), eintrag(15, 0, { bot: true }), eintrag(16, 0, { bot: true }), ...dieAnderen(17)], 0);
+    expect(buehne.props!.eilig).toBe(false);
+    beende();
+    beende();
+    expect(buehne.props!.wurf).toBeNull();
+    expect(screen.getByRole('button', { name: 'Wurf' })).toBeEnabled();
   });
 });

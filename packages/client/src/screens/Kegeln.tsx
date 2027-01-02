@@ -24,7 +24,7 @@ import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
 import './hub-neu.css';
 import type { BuehnenWurf } from '../minispiele/kegeln/Buehne';
-import { holtAuf } from '../minispiele/kegeln/aufholen';
+import { faelltWeg, holtAuf } from '../minispiele/kegeln/aufholen';
 import { FARBEN } from '../minispiele/kegeln/farben';
 import { Endstand } from '../minispiele/kegeln/Endstand';
 import { mitFett } from '../minispiele/kegeln/fett';
@@ -237,6 +237,10 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
       // Fremd (Bot-Vertretung): Der Zeiger bleibt, der Eintrag wird gleich unten abgespielt.
     }
     if (wurf || aktiv.current) return;
+    // Nach langer Abwesenheit reicht die eigene Zugzeit nicht für alle ausstehenden Würfe (aufholen.ts).
+    const frist = !sicht.fertig && sicht.meinSitz !== null && sicht.amZug === sicht.meinSitz ? netz.view?.turnDeadline ?? null : null;
+    const weg = frist === null ? 0 : faelltWeg(sicht.wurfNr - gespielt, frist - Date.now());
+    if (weg > 0) { setGespielt((g) => (g === gespielt ? g + weg : g)); return; }
     const e = protokoll.current[gespielt];
     if (!e) return;
     const id = ++zaehler.current;
@@ -332,7 +336,7 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
   const ichDarf = bereitZuWerfen;
   // Die Zugzeit läuft am Server, auch wenn hier noch viele Würfe ausstehen. Der eigene bleibt in normalem Tempo.
   const aufholen = offen && !eigen.current && holtAuf(sicht.wurfNr - gespielt);
-  const gleichIch = offen && !sicht.fertig && sicht.meinSitz !== null && sicht.amZug === sicht.meinSitz && dran !== sicht.meinSitz
+  const gleichIch = offen && !sicht.fertig && sicht.meinSitz !== null && sicht.amZug === sicht.meinSitz && !eigen.current
     ? netz.view?.turnDeadline ?? null : null;
   // Während nachgespielt wird, zeigt der Kopf den Stand VOR dem laufenden Wurf (kein Vorgriff auf das Ergebnis).
   let boegen: readonly Bogen[] = sicht.boegen;
