@@ -135,7 +135,7 @@ function stripHand(view: PlayerView): PlayerView {
     hand: [],
     legal: [],
     myParty: null,
-    // Gehoert wie myParty zu Sitz 0, nicht zum Zuschauer.
+    // Gehoert wie myParty zu einem Sitz, nicht zum Zuschauer.
     announceOptions: [],
     isMyTurn: false,
     allowedVorbehalte: [],
@@ -394,8 +394,9 @@ export const doppelkopf: GameModule<PartyState, PartyAction, DokoView, RuleSet> 
   },
 
   spectatorView(party) {
-    // Sitz 0 dient nur als Ausgangspunkt; die Hand wird anschliessend entfernt.
-    const round = party.current ? stripHand(roundViewFor(party.current, 0)) : null;
+    // Sitz -1 gibt es nicht: Die Runde wird gebaut wie fuer jemanden, der
+    // aussetzt. Von Sitz 0 aus kam mit, was nur ihm selbst gezeigt wird.
+    const round = party.current ? stripHand(roundViewFor(party.current, -1)) : null;
     return wrap(party, round, true);
   },
 
