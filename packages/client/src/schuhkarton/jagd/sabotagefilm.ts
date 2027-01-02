@@ -231,7 +231,8 @@ const FILME: Readonly<Record<number, Film>> = {
       { t: ZP.trifft, ort: umDenPlaneten(8, 4.1, 4.3), ziel: PLANETENBLICK, offen: 46 },
       { t: ZP.los + 10.6, ort: umDenPlaneten(3, 3.9, 4.1), ziel: PLANETENBLICK, offen: 44 },
       { t: ZP.los + 11.8, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
-      { t: ZP.los + 12.4, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
+      // Knapp vor dem Schnitt: Zwei Stützen zur selben Zeit nach ihm teilten durch null, und die Kamera stünde bei NaN.
+      { t: ZP.los + 12.39, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
       { t: ZP.los + 12.4, ort: umDenPlaneten(22, 6.2, 5.8), ziel: PLANETENBLICK, offen: 52 },
       { t: ZP.ende, ort: umDenPlaneten(25, 6.4, 5.9), ziel: PLANETENBLICK, offen: 52 },
     ],
