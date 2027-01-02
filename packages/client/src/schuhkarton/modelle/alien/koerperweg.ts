@@ -6,6 +6,7 @@
  * was sonst noch dazwischen steht. Gesucht wird auf einem Raster von einem Meter; gelaufen wird geradeaus zum fernsten Punkt des Wegs, der frei zu sehen
  * ist. Zeichnet nichts.
  */
+import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { GLASHAUS } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { freieSicht, HOCHPLATTEN, INNEN, KARTON, MAUERN, MOEBEL, PAPPE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD, BADTUER, HEIZRAUM, HEIZTUER } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
@@ -27,18 +28,23 @@ const SCHRITTHOCH = 1.5;
 const KOPFBREIT = 6;
 /** So weit reicht die Treppe in die Garage, an der es seitlich nicht hinunterkann. */
 const SEITLICH = GARAGENTREPPE.podest + (GARAGENTREPPE.stufen - 1) * GARAGENTREPPE.tritt;
+/** Zwischen den Tischen bei den Terrarien ist es eng. Die Platten reichen ihm nur ans Schienbein, sein Bauch ragt darüber hinweg: So nah darf es an ihre Kanten. */
+const AN_TISCHEN = 1.1;
+const RAUMTISCHE: ReadonlySet<string> = new Set(['momotisch', 'futtertisch', 'planettisch', 'beckentisch']);
 /** Vom Schuhkarton bleibt es weiter weg als von Möbeln: Dort sitzt jemand darin und sähe seine Schuhspitze durch die Pappe kommen. */
 const KARTONRAND = PAPPE.dicke + 0.7;
 /**
  * Woran es außen herumgeht: Mauern, seine großen Möbel, die Tische und der Schuhkarton. Woran die Menschen im Garten hochklettern müssen,
  * das reicht ihm nur bis ans Knie: Darüber steigt es weg, sonst bliebe es an der ersten Hecke stehen, und nur sein Arm liefe weiter.
  */
-const IM_WEG: readonly Rechteck[] = [
-  ...MAUERN, ...HOCHPLATTEN, ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
+const IM_WEG: readonly (Rechteck & { knapp?: true })[] = [
+  ...MAUERN, ...HOCHPLATTEN.map((f) => (RAUMTISCHE.has(f.art) ? { ...f, knapp: true as const } : f)), ...MOEBEL.filter((m) => m.y > SCHRITTHOCH && m.art !== 'lampenstange' && m.art !== 'saeule' && m.art !== 'stuhlbein'),
   { x: (KARTON.x0 + KARTON.x1) / 2, z: (KARTON.z0 + KARTON.z1) / 2, b: KARTON.x1 - KARTON.x0 + 2 * KARTONRAND, t: KARTON.z1 - KARTON.z0 + 2 * KARTONRAND },
   ...MOEBEL.filter((m) => m.art === 'lampenstange'),
   // Das Terrarium ist innen begehbar, aber nicht für das Alien.
   { x: (GLASHAUS.x0 + GLASHAUS.x1) / 2, z: (GLASHAUS.z0 + GLASHAUS.z1) / 2, b: GLASHAUS.x1 - GLASHAUS.x0, t: GLASHAUS.z1 - GLASHAUS.z0 },
+  // Ins Aquarium langt es nur hinein. Ohne Höhe, denn davor stellen darf es sich: Durch Glas sieht es hindurch.
+  { x: (BECKEN.x0 + BECKEN.x1) / 2, z: (BECKEN.z0 + BECKEN.z1) / 2, b: BECKEN.x1 - BECKEN.x0, t: BECKEN.z1 - BECKEN.z0 },
   // Von der Treppe in die Garage steigt es nicht zur Seite hinunter, solange die noch höher ist als eine Stufe.
   ...[GARAGENTOR.von, GARAGENTOR.bis].map((z): Rechteck => ({ x: GARAGE.x0 + SEITLICH / 2, z, b: SEITLICH, t: 0.1 })),
   ...BADTEILE.filter((f) => f.y - (f.dicke ?? f.y) < SCHRITTHOCH && f.y > SCHRITTHOCH && !f.griffig),
@@ -61,7 +67,8 @@ export function platzDa(x: number, z: number, radius = LEIBRADIUS): boolean {
   return IM_WEG.every((f) => {
     const dx = Math.max(0, Math.abs(x - f.x) - f.b / 2), dz = Math.max(0, Math.abs(z - f.z) - f.t / 2);
     // Ein Haar Luft: Wer genau eine Leibesbreite davor steht, soll nicht am letzten Rechenrest scheitern.
-    return dx * dx + dz * dz >= radius * radius - 1e-9;
+    const r = f.knapp ? Math.min(radius, AN_TISCHEN) : radius;
+    return dx * dx + dz * dz >= r * r - 1e-9;
   });
 }
 

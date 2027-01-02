@@ -12,15 +12,21 @@ import { ABSPANN } from '../../abspann';
 import { richtungAus, type Kameralage } from '../../kamera';
 import { filmende, filmlage, FLUCHTFILM } from '../../sabotagefilm';
 import { bodenhoehe } from '../umgebung';
-import { amLagerfeuer, FLUCHTEN, fluchtmarken, fluchtweg, type Fluchtbild } from './ablauf';
-import { MOMOWEGE, momoweg } from './momo';
+import { amLagerfeuer, FILTERWEG, FLUCHTEN, fluchtmarken, fluchtweg, type Fluchtbild } from './ablauf';
+import { BEUTEL, BEUTELZEITEN, SCHLAUCH } from './beutel';
+import { FILTER_MIT_MOMO, MOMOWEGE, momoweg } from './momo';
 import { TORZEIT } from './tor';
 import { STUDIO } from './wild';
+import { STRUDEL, WURMWEG } from './wurm';
 
 /** Wer entkommt, geht durch eines der Gartentore. Dort fängt sein Film an, deshalb hat jeder Ausgang je Tor einen; nur aus dem Wildgarten geht es an einer Stelle hinaus. */
-const WILD = ['eichhorn', 'maeher', 'papierboot'];
+const WILD = ['eichhorn', 'maeher', 'papierboot', 'filter', 'wurmloch'];
 /** Wer fliegt, kommt nicht am Käfig heraus, wo der Weg anfängt, sondern oben aus dem Loch im Rolltor. */
-const WEGE = [...AUSGAENGE.flatMap((d) => (WILD.includes(d.art) ? [d] : GARTENTORE.map((t) => ({ ...d, art: `${d.art}, Tor ${t.nr}`, nr: fluchtweg(d.nr, t.nr) })))), AUSGAENGE.find((d) => d.art === 'klappe')!, { ...FLIEGERWEG, a: { x: LOCH.x, y: LOCH.y, z: LOCH.z + 1 }, b: { x: LOCH.x, y: LOCH.y, z: LOCH.z - 1 } }, ...MOMOWEGE];
+const WEGE = [...AUSGAENGE.filter((d) => d.art !== 'filter' && d.nr !== WURMWEG).flatMap((d) => (WILD.includes(d.art) ? [d] : GARTENTORE.map((t) => ({ ...d, art: `${d.art}, Tor ${t.nr}`, nr: fluchtweg(d.nr, t.nr) })))), AUSGAENGE.find((d) => d.art === 'klappe')!, { ...FLIEGERWEG, a: { x: LOCH.x, y: LOCH.y, z: LOCH.z + 1 }, b: { x: LOCH.x, y: LOCH.y, z: LOCH.z - 1 } }, ...MOMOWEGE,
+  // Durch den Filter: Der Film fängt draußen am Schlauch an, mit und ohne die Kreatur.
+  ...[{ art: 'filter', nr: FILTERWEG }, { art: 'momo filter', nr: FILTER_MIT_MOMO }].map((d) => { const [x, y, z] = SCHLAUCH[0]!; return { ...d, a: { x, y, z: z - 1 }, b: { x, y, z: z + 1 } }; }),
+  // Durch das Wurmloch: Er verschwindet im Glas, und weiter geht es in der eigenen Kulisse.
+  { ...FLIEGERWEG, art: 'wurmloch', nr: WURMWEG, a: STRUDEL, b: STRUDEL }];
 const QUER = 844 / 390, HOCHKANT = 390 / 844, TAKT = 1 / 30;
 /** Oben und unten liegt der schwarze Balken (schuhkarton.css, .sk-film): Dahinter sieht man nichts. */
 const FREI = 1 - 2 * 0.09;
@@ -197,4 +203,26 @@ it('am Lagerfeuer sitzt jeder auf seinem Platz, mit dem Gesicht zum Feuer', () =
   const plaetze = ([0, 1, 2, 3, 4, 5] as const).map(amLagerfeuer);
   for (const [i, p] of plaetze.entries()) for (const q of plaetze.slice(i + 1)) expect(weit(p, q)).toBeGreaterThan(1.2);
   for (const p of plaetze) expect(p.y).toBeCloseTo(boden(p));
+});
+
+it('im Wasserbeutel bleibt alles drin, bis er platzt: er, der Fisch, und keiner der beiden steckt im anderen', () => {
+  for (let t = BEUTELZEITEN.drin + 0.5; t < BEUTELZEITEN.platzt; t += TAKT) {
+    const { figur: p, beutel } = FLUCHTEN[FILTERWEG]!.bild(t), b = beutel!.beutel!, f = beutel!.fisch, r = BEUTEL.r * b.gross;
+    for (const [name, o] of [['Kopf', { x: p!.x, y: p!.y + 1.15, z: p!.z }], ['Füße', p!], ['Fisch', f]] as const) expect(Math.hypot((o.x - b.x) * Math.sqrt(b.platt), (o.y - b.y) / b.platt, (o.z - b.z) * Math.sqrt(b.platt)), `${name} bei ${t.toFixed(2)}`).toBeLessThan(r);
+    expect(Math.hypot(f.x - p!.x, f.z - p!.z), `Fisch bei ${t.toFixed(2)}`).toBeGreaterThan(0.35);
+  }
+  expect(FLUCHTEN[FILTERWEG]!.bild(BEUTELZEITEN.platzt + 0.01).beutel!.beutel).toBeNull();
+});
+
+it('auf der Straße geht es knapp aus: Kein Auto berührt den Beutel, und der Eiswagen ist ihm näher als einen Schritt', () => {
+  let nah = Infinity;
+  for (let t = BEUTELZEITEN.strasse; t < BEUTELZEITEN.platsch; t += TAKT / 4) {
+    const { wagen, beutel } = FLUCHTEN[FILTERWEG]!.bild(t), b = beutel!.beutel!, r = BEUTEL.r / Math.sqrt(b.platt);
+    for (const [name, o, lang, breit] of [['Nachbar', wagen!, 3.7, 1.75], ['Eiswagen', beutel!.laster!, 2.9, 1.3]] as const) {
+      const weit = Math.hypot(Math.max(0, Math.abs(b.x - o.x) - lang), Math.max(0, Math.abs(b.z - o.z) - breit)) - r;
+      expect(weit, `${name} bei ${t.toFixed(2)}`).toBeGreaterThan(0);
+      if (name === 'Eiswagen') nah = Math.min(nah, weit);
+    }
+  }
+  expect(nah).toBeLessThan(0.6);
 });

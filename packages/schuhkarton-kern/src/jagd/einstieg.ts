@@ -44,6 +44,8 @@ const ANSATZ: Partial<Record<DurchgangArt, (d: Durchgang) => Stelle[]>> = {
   maeher: () => [ziel({ x: MAEHER.x, y: 0, z: MAEHER.z }, 2.2, 1.2, { hoch: MAEHER.h + 0.1 })],
   // Vom Steg oder aus dem Wasser, und gleich von der Kurbel aus.
   papierboot: ({ a }) => [ziel(BOOT, 1.6, 1, { hoch: 0.8 }), wand(a, nach(a, BOOT))],
+  // Im Wasser genügt es, dicht davor zu sein und hineinzuwollen.
+  filter: ({ a }) => [wand(a, { x: 0, z: 1 }, { breit: 0.9 })],
 };
 const STELLEN: readonly (Stelle & { nr: number })[] = DURCHGAENGE.flatMap((d) => (ANSATZ[d.art]?.(d) ?? []).map((s) => ({ ...s, nr: d.nr })));
 /** Diese Löcher liegen am Ende eines Gangs; so gezählt wie in LOECHER. */

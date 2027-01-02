@@ -23,6 +23,7 @@ import { RITTHALTUNGEN } from './ritthaltungen';
 import { SABOTAGEHALTUNGEN } from './sabotagehaltungen';
 import { schwimmt } from './schwimmen';
 import { WANDHALTUNGEN } from './wandhaltungen';
+import { WASSERHALTUNGEN } from './wasserhaltungen';
 
 /** Hand an einen Punkt vor der Figur, in Metern; `x` zählt nach außen. */
 const fasseAn = (p: Pose, s: Seite, bau: Koerperbau, x: number, y: number, z: number, mehr: { ell?: number; auf?: number; raum?: number } = {}): void =>
@@ -461,4 +462,5 @@ export const JAGDZUSTAENDE = {
   ...BLATTHALTUNGEN,
   ...NETZHALTUNGEN,
   ...WANDHALTUNGEN,
+  ...WASSERHALTUNGEN,
 } as const satisfies Record<string, Zustandsart>;

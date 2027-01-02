@@ -57,6 +57,7 @@ import { waffen } from './waffen.js';
 import { terrarium } from './terrarium.js';
 import { siegerVon, wertung } from './wertung.js';
 import { bad } from './bad.js';
+import { becken } from './becken.js';
 import { badlage, nahWanne } from './wanne.js';
 import { merkeDelle } from './wandkleben.js';
 
@@ -85,12 +86,12 @@ const BOTS: readonly RegelteilFabrik<BotKontext>[] = [botMensch, botAlien];
  * `horchen` läuft über alle hinweg, wenn feststeht, wer sich bewegt und wer versteckt ist. Die Wertung kommt zuletzt und sieht den fertigen Takt.
  */
 const NACH_BEWEGUNG: readonly Eintrag[] = [
-  ...[dinge, tanz, krach, knacken, kasten, pflanze, terrarium, durchgang, damm, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, eimer, fehlstart, flieger, stadt, bad, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
+  ...[dinge, tanz, krach, knacken, kasten, pflanze, terrarium, durchgang, damm, waffen, erkunden].map(einmal), ...[schlag, alienHand, fangen].map(jeAlien), ...[flitzer, kreatur, karton, spuren, streich, dach, eimer, fehlstart, flieger, stadt, bad, becken, rascheln, post].map(einmal), jeAlien(horchen), einmal(wertung),
 ];
 /**
- * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst der Kreatur, die läuft sonst weg, dann Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich, dem Dach oder dem Farbeimer, zuletzt dem Flitzer.
+ * Wer bei einer Aktion zuerst gefragt wird; wer true liefert, bekommt sie. Der große Knopf gilt zuerst der Kreatur und den großen Fischen, die sind sonst weg, dann Hakenkanone, Seil und Papierflugzeug, dann dem Kästchen, dann dem Terrarium, dann dem Durchgang, dann einem Streich, dem Dach oder dem Farbeimer, zuletzt dem Flitzer.
  */
-const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kreatur', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'eimer', 'pflanze', 'flitzer', 'tanz'];
+const HANDELN: readonly string[] = ['pflicht', 'alien-hand', 'schlag', 'horchen', 'knacken', 'fangen', 'kreatur', 'becken', 'flieger', 'kasten', 'terrarium', 'durchgang', 'streich', 'dach', 'eimer', 'pflanze', 'flitzer', 'tanz'];
 
 export interface RundenVorgabe { startwert: number; sitze: readonly SitzVorgabe[] }
 
@@ -262,6 +263,8 @@ export class Runde {
       else if (v.art === 'platsch') this.melde({ art: 'platsch', mensch: f.id, laut: v.laut, hinein: v.hinein, ...ort });
       else if (v.art === 'blatt') this.melde({ art: 'blatt', was: v.was, mensch: f.id, nr: v.nr, folge: v.folge, genau: v.genau, ...ort });
       else if (v.art === 'netz') this.melde({ art: 'netz', was: v.was, mensch: f.id, nr: v.nr, hin: v.hin, folge: v.folge, genau: v.genau, ...ort });
+      else if (v.art === 'wasserhaut') { f.tutAn = null; f.knack = null; this.melde({ art: 'wasserhaut', mensch: f.id, hinein: v.hinein, ...ort }); }
+      else if (v.art === 'fisch') this.melde({ art: 'fisch', was: 'ab', mensch: f.id, fisch: v.fisch, ...ort });
       else if (v.art === 'ritt') this.melde({ art: 'ritt', was: v.was, mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'rumms') this.melde({ art: 'rumms', mensch: f.id, wucht: v.wucht, ...ort });
       else if (v.art === 'gang') { f.tutAn = null; f.knack = null; this.melde({ art: 'durchgang', mensch: f.id, durchgang: v.nr, rueck: v.rueck, gelaufen: true, ...ort }); if (DURCHGAENGE[v.nr]!.karton) unterwegsHinaus(f, v.nr, this.welt.zeit); }

@@ -7,6 +7,7 @@
  */
 import { ankunft, autoFlaeche, flitzerFlaeche, BADBODEN, BODEN, DURCHGAENGE, FEST, GANGBODEN, GARAGENBODEN, HOCHPLATTEN, MOEBEL, RUMPF, STEIGWEG, TERRARIENBODEN, TIEFE, dingBeine, dingFlaeche, festmacher, flaecheUnter, freieSicht, gangDauer, inMauer, istFrei as passt, liegtUeber, unterkante } from '../arena.js';
 import { BADTEILE } from '../badmoebel.js';
+import { ueberWasser } from '../beckenleben.js';
 import { menschSchritt, neueLauffigur } from '../bewegung.js';
 import { gedeckt } from '../deckung.js';
 import { EIMERTEILE, eimerFlaeche } from '../eimerplatz.js';
@@ -27,6 +28,7 @@ import { BAUMPILZE, EICHHORNAST, PILZMASS } from '../wildgarten.js';
 import { WILDBOEDEN, WILDTEILE } from '../wildflaechen.js';
 
 import { blattreif } from './blatthand.js';
+import { PLAETZE, TOR, schwimmzeit } from './schwimmer.js';
 import { FLUCHT, WEGE, type Spanne } from './werte.js';
 
 export const inSpanne = ([von, bis]: Spanne, zufall: number): number => von + (bis - von) * zufall;
@@ -49,7 +51,8 @@ const RICHTUNGEN: readonly Punkt[] = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z:
 
 export interface NetzKante {
   nach: number;
-  art: 'gehen' | 'springen' | 'fallen' | 'gang';
+  /** `schwimmen`: im großen Aquarium, geführt von schwimmer.ts. */
+  art: 'gehen' | 'springen' | 'fallen' | 'gang' | 'schwimmen';
   /** Sekunden. */
   kosten: number;
   /** In diese Richtung drückt er am Übergang; ohne Angabe zum Ziel hin. */
@@ -161,6 +164,8 @@ function* baueNetz(): Generator<void, Netz> {
     const istFrei = (x: number, y: number, z: number): boolean => passt(x, y, z, nah(i, j)) && !ueberLoch(x, y, z);
     const x = mitteX(i), z = mitteZ(j), hier: number[] = [];
     for (const [da, y] of [[imTunnel, -TIEFE], [passtInsRohr, ROHREBENE]] as const) if (da(x, z)) { hier.push(knoten.length); knoten.push({ nr: knoten.length, x, y, z, kanten: [] }); }
+    // Im Aquarium gibt es nur die Stelle hinter der Wasserhaut und die Plätze, die unten dazukommen.
+    if (ueberWasser({ x, z }) && weit({ x, z }, TOR) > 0.75) { zellen.push(hier); continue; }
     const hoehen = new Set(stufen(i, j).filter((f) => liegtUeber(f, x, z)).map((f) => f.y));
     for (const y of [...hoehen].sort((a, b) => a - b)) {
       if (!istFrei(x, y, z)) continue;
@@ -222,6 +227,13 @@ function* baueNetz(): Generator<void, Netz> {
     knoten[a]!.kanten.push({ nach: b, art: 'gang', kosten, gang: d.nr });
     // In den Schuhkarton hinein geht es nicht, und die Rutsche hinauf auch nicht.
     if (!d.karton && d.art !== 'rutsche') knoten[b]!.kanten.push({ nach: knotenBei(netz, ankunft(d, true)), art: 'gang', kosten, gang: d.nr });
+  }
+  const tor = knotenBei(netz, TOR, 1);
+  for (const p of PLAETZE) {
+    const nr = knoten.length, kosten = schwimmzeit(p);
+    zellen[spalte(p.x) * TIEF + zeile(p.z)]!.push(nr);
+    knoten.push({ nr, ...p, kanten: [{ nach: tor, art: 'schwimmen', kosten }] });
+    knoten[tor]!.kanten.push({ nach: nr, art: 'schwimmen', kosten });
   }
   return { ...netz, tafel: yield* baueTafel(knoten) };
 }

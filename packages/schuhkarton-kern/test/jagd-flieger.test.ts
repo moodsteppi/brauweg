@@ -527,5 +527,5 @@ test('Solange das Schiff unterwegs ist, kann das Alien den Motor nicht anfassen,
 test('Nichts davon steht im Weg, und die Nummern der anderen Durchgänge bleiben', () => {
   for (const [was, p] of [['Käfig', KANONENPLATZ], ['Seil', { ...DECKENRING, y: 0 }], ['Rohr unten', STEIGROHR.unten], ['Rohr oben', STEIGROHR.oben], ['Brett', FLUGBRETT.steig], ['Flugzeug', FLUGZEUGPLATZ]] as const) assert.ok(istFrei(p.x, p.y, p.z, FEST), was);
   assert.equal(GRUND.x1, FLUGGRENZE.x1);
-  assert.deepEqual([FLIEGERWEG.nr, STEIGWEG.nr, DURCHGAENGE.length], [45, 46, 53]);
+  assert.deepEqual([FLIEGERWEG.nr, STEIGWEG.nr, DURCHGAENGE.length], [45, 46, 54]);
 });

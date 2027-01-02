@@ -13,8 +13,9 @@
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
 import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { imWasser, vorFisch } from '../beckenleben.js';
 import { wirdGefuehrt } from '../bewegung.js';
-import { hinterGlas } from '../biosphaere.js';
+import { WARTEPLATZ, hinterGlas } from '../biosphaere.js';
 import { gedeckt } from '../deckung.js';
 import { richtungImPlan, richtungIn } from '../garagenplan.js';
 import { einstiegRichtung } from '../einstieg.js';
@@ -39,6 +40,7 @@ import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
 import { netzplan } from './netzhand.js';
 import { WANNE } from '../badezimmer.js';
+import { PLAETZE, TOR, amPlatz, platzBei, schwimmstick, weicheAus } from './schwimmer.js';
 import { reitstick, rittLohnt, type Rittplan } from './ritt.js';
 import { ausDerWanne } from './wasser.js';
 import { BLICK, FLUCHT, MENSCHEN, STILL, VORHABEN, WEGE, WESEN, type MenschStaerke, type Spanne, type Staerke } from './werte.js';
@@ -61,6 +63,8 @@ type Vorhaben = { knoten: number; ort: Punkt3; seit: number } & (
   | { art: 'klimpern'; nr: number }
   /** Die Kreatur befreien. */
   | { art: 'terrarium' }
+  /** Zu ihr auf den Tisch, solange sie dort noch wartet. */
+  | { art: 'aufsteigen' }
   /** Auf das Brett in der Garage und den Farbeimer hinunterkippen, sobald eine Hand darunter ist. */
   | { art: 'eimer' }
   /** Draußen: durch dieses Gartentor. */
@@ -109,6 +113,10 @@ interface Merker {
   /** So lange sieht er sich um, bevor er zu einem neuen Ziel losläuft. */
   ueberlegtBis: number;
   flucht: { bis: number; ort: Punkt } | null;
+  /** Dasselbe im Aquarium: in diese Richtung, und mit dem Knopf hinauf oder ohne ihn hinab. */
+  weicht: (Punkt & { springen: boolean; bis: number }) | null;
+  /** Ob er sich auf diesem Weg durchs Wasser von einem Fisch ziehen lässt, wenn einer vorbeikommt. Gewürfelt beim Eintauchen; null: gerade nicht im Wasser. */
+  fischt: boolean | null;
   /** Bis dahin wartet er in der Deckung. */
   wartetBis: number;
   /** Im Garten in diesem Grün: Bis dahin hält er darin inne, solange die Hand nah ist. */
@@ -153,7 +161,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       wesen: w, st: geschickt(MENSCHEN[staerke], w), eigen, hinaus: null,
       gesehenUm: k.zeit, kennt: new Map(), laune, suchlaune: ABLAGEN.map(() => k.zufall() * VORHABEN.laune), abgesucht: new Set(), kastenLaune: KAESTEN.map(() => k.zufall() * VORHABEN.laune), streichAb: k.zeit + inSpanne(VORHABEN.streich, k.zufall()) / 2, koederAb: k.zeit + (k.zufall() * VORHABEN.koeder[0]) / 2,
       klimpertAb: w.neugier < WESEN.klimpertAb ? Infinity : k.zeit + inSpanne(VORHABEN.streich, eigen()) / 2, terrariumAb: null, terrariumFehler: 0, vorhaben: null, weg: [], neuUm: 0, gesuchtUm: -Infinity,
-      uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, wartetBis: 0, lauert: null, ueberlegtBis: 0,
+      uebergangSeit: null, hobAb: false, gesperrt: new Map(), gefahr: null, flucht: null, weicht: null, fischt: null, wartetBis: 0, lauert: null, ueberlegtBis: 0,
       steckt: { x: 0, z: 0, seit: 0, zuletzt: 0 }, springt: false, welle: null, zappelt: null, rappelt: null, versatz: { x: 0, z: 0 }, knack: neueKnackhand(), zugUm: null,
       fliegt: nimmtDenFlieger(w, eigeneFolge(1 - laune[0]! / VORHABEN.laune)()), luft: neueFliegerhand(), reitet: null, befreite: false, ritt: null,
     };
@@ -221,12 +229,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   /** true, wenn er gerade flieht oder sich versteckt und sonst nichts tut. */
   function flucht(b: Bild): boolean {
     const { s, ich, f, m, k } = b;
+    if (m.weicht && f.taucht && k.zeit < m.weicht.bis) { laufe(b, m.weicht.x, m.weicht.z, m.weicht.springen); return true; }
+    m.weicht = null;
     if (m.flucht) {
       const dx = m.flucht.ort.x - ich.x, dz = m.flucht.ort.z - ich.z, l = Math.hypot(dx, dz);
       if (k.zeit < m.flucht.bis && l > 0.25) { laufe(b, dx / l, dz / l, steckt(b)); return true; }
       m.flucht = null; m.neuUm = 0;
     }
-    if (f.hochzug || (!f.amBoden && !f.klettert && !f.blatt) || untenDrin(f.y) || imKarton(f) || hinterGlas(f)) return false;
+    if (f.hochzug || (!f.amBoden && !f.klettert && !f.blatt && !f.taucht) || untenDrin(f.y) || imKarton(f) || hinterGlas(f)) return false;
     // Unter dem Tisch zählt nur, ob die Hand genau diesen Tisch will.
     // Im Grünen sieht es ihn nicht: Da schreckt ihn erst, wenn es zugreift, und im Heckengang nicht einmal das.
     const gruen = gruenBei(ich)?.art;
@@ -242,6 +252,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     // An der Hecke kommt er nicht weg, nur hinunter. Von der Liane springt er ab.
     if (f.blatt) { m.gefahr = null; verwerfe(m); m.neuUm = 0; laufe(b, 1, 0); return true; }
     if (f.klettert) { m.gefahr = null; verwerfe(m); m.neuUm = 0; laufe(b, 0, 0, !m.springt); return true; }
+    if (f.taucht) { m.weicht = { ...weicheAus(f, schatten), bis: k.zeit + inSpanne(FLUCHT.dauer, k.zufall()) }; m.gefahr = null; verwerfe(m); m.neuUm = 0; return true; }
     verwerfe(m);
     m.flucht = { ort: ausweichen(b, schatten), bis: k.zeit + inSpanne(FLUCHT.dauer, k.zufall()) };
     m.gefahr = null;
@@ -263,7 +274,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
    */
   function still(b: Bild): boolean {
     const { s, ich, f, m, k } = b, w = aliensIn(s).map((a) => a.horcht).filter((x) => x !== null).sort((x, y) => wellenankunft(x, ich) - wellenankunft(y, ich)).find((x) => k.zeit <= wellenankunft(x, ich) + HORCHEN.nachsicht + STILL.nachher);
-    if (!w || (imRohr(ich.y) ? false : ich.geheim?.verdeckt || (!drinnen(ich) && !gruenBei(ich))) || imKarton(ich) || f.gang || f.hochzug || f.schlupf || !f.amBoden) return false;
+    if (!w || (imRohr(ich.y) ? false : ich.geheim?.verdeckt || (!drinnen(ich) && !gruenBei(ich))) || imKarton(ich) || f.gang || f.hochzug || f.schlupf || (!f.amBoden && !f.taucht)) return false;
     if (m.welle?.seit !== w.seit) m.welle = { seit: w.seit, haelt: k.zufall() < m.st.haeltStill };
     const da = wellenankunft(w, ich);
     if (!m.welle!.haelt || k.zeit < da - STILL.vorher || k.zeit > da + HORCHEN.nachsicht + STILL.nachher) return false;
@@ -288,6 +299,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
 
   /** Von hier plant er los: am nächsten Knoten, zu dem nichts dazwischensteht, sonst am nächsten überhaupt. */
   function startBei(ich: Punkt3, fest: readonly Flaeche[]): number {
+    if (imWasser(ich)) { const p = PLAETZE[platzBei(ich)] ?? TOR; return knotenBei(netz(), p, 1); }
     const frei = knotenBei(netz(), ich, 3, (n) => offenZu(ich, n, fest));
     return frei >= 0 ? frei : knotenBei(netz(), ich);
   }
@@ -358,6 +370,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (knoten < 0 || (!dabei && karte.dauer[knoten]! >= VORHABEN.terrariumWeit * jeNeugier(m, WESEN.umweg))) return null;
     const kasten = dabei || alleSchluessel(s.schluessel) ? null : schluessel(b, karte);
     return kasten && karte.dauer[kasten.knoten]! + VORHABEN.schluessel - WESEN.kasten * (m.wesen.geschick - m.wesen.neugier) < karte.dauer[knoten]! ? null : { art: 'terrarium', knoten, ort: { x, y, z }, seit: k.zeit };
+  }
+
+  /** Die Kreatur sitzt eben frei auf ihrem Tisch: Will er reiten, und kommt er noch rechtzeitig, läuft er hin. Den Rest macht `reiten`. */
+  function aufsteigen({ s, m, k }: Bild, karte: Karte): Vorhaben | null {
+    const c = s.kreatur;
+    if (c?.lage !== 'wartet' || c.reiter !== null || !m.reitet?.will || !rittLohnt(s)) return null;
+    const { x, y, z } = WARTEPLATZ, knoten = knotenBei(netz(), { x, y, z }, 1);
+    return knoten < 0 || k.zeit + karte.dauer[knoten]! > c.seit + c.dauer ? null : { art: 'aufsteigen', knoten, ort: { x, y, z }, seit: k.zeit };
   }
 
   /** Wie weit ist die nächste Hand von der Stelle weg, an der der Farbeimer aufschlägt? */
@@ -460,7 +480,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       return ich.geheim?.verdeckt ? { art: 'fort', knoten: knotenBei(netz(), ich), ort: { x: ich.x, y: ich.y, z: ich.z }, seit: k.zeit } : fort(b, karte);
     }
     if (k.zeit < m.wartetBis && m.vorhaben?.art === 'fort') return m.vorhaben;
-    return streich(b, karte) ?? zumFlieger(b, karte) ?? befreien(b, karte) ?? eimer(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
+    return aufsteigen(b, karte) ?? streich(b, karte) ?? zumFlieger(b, karte) ?? befreien(b, karte) ?? eimer(b, karte) ?? (alleSchluessel(s.schluessel) ? hinaus(b, karte) : null) ?? vorbereiten(b, karte);
   }
 
   // -------------------------------------------------------------- Laufen
@@ -488,10 +508,28 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   /** Und durch jeden anderen offenen Durchgang. */
   function hinein(b: Bild, nr: number): void { const r = einstiegRichtung(b.f, nr); laufe(b, r?.x ?? 0, r?.z ?? 0); }
 
+  /** Im Aquarium: zum Platz, den er sich vorgenommen hat, oder zur unteren Wasserhaut und dort zu Fuß hinaus. Hängt er an einem Fisch, lenkt er den genauso und lässt am Ziel los. */
+  function schwimmeWeg(b: Bild, { kante }: Wegstueck): boolean {
+    const { m, f, k, s, sitz } = b, n = netz(), nach = n.knoten[kante.nach]!, ziel = kante.art === 'schwimmen' ? PLAETZE.find((p) => p.x === nach.x && p.z === nach.z) ?? TOR : TOR;
+    if (amPlatz(f, ziel) || (ziel === TOR && f.y < 0.6 && weit(f, TOR) < 1)) {
+      if (kante.art === 'schwimmen') { m.weg.shift(); if (m.weg.length === 0) return false; }
+      // Durch die Haut: geradeaus hinaus, bis ihn das Netz wieder hat.
+      if (ziel === TOR) { m.weg = m.weg.filter((w) => !imWasser(n.knoten[w.kante.nach]!)); laufe(b, Math.max(-0.5, Math.min(0.5, TOR.x - f.x)), -1); return true; }
+      return laufeWeg(b);
+    }
+    const { x, z, springen } = schwimmstick(f, ziel, k.zeit), rest = Math.hypot(ziel.x - f.x, ziel.y - f.y, ziel.z - f.z);
+    if (f.taucht!.fisch !== null && rest < VORHABEN.fischLos) { laufe(b, x, z, !m.springt && f.taucht!.druck === 0); return true; }
+    m.fischt ??= k.zufall() < VORHABEN.fischt * jeNeugier(m, WESEN.unfug);
+    if (m.fischt && f.taucht!.fisch === null && rest > VORHABEN.fischWeit && vorFisch(f, s.fische, k.zeit) !== null) { m.fischt = false; k.handeln(sitz, { art: 'tun' }); }
+    laufe(b, x, z, springen);
+    return true;
+  }
+
   /** Ein Schritt auf dem Weg. true, solange noch Weg vor ihm liegt. */
   function laufeWeg(b: Bild): boolean {
     const { m, f, k } = b, n = netz(), stueck = m.weg[0];
     if (!stueck) return false;
+    if (f.taucht) return schwimmeWeg(b, stueck);
     const { kante } = stueck, ziel = n.knoten[kante.nach]!, von = n.knoten[stueck.von]!;
     if (f.netz) {
       // Im Lasernetz zählt nur die Richtung: dorthin, wo sein Weg es wieder verlässt. Endet er darin, bleibt er auf dem Platz, der am nächsten liegt.
@@ -517,6 +555,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (k.zeit - m.steckt.seit > WEGE.aufgeben) { m.steckt.seit = k.zeit; m.neuUm = 0; m.versatz = { x: k.zufall() - 0.5, z: k.zufall() - 0.5 }; }
       return true;
     }
+    // Will er schwimmen und steht noch in der Wasserhaut, geht er erst ganz hinein. Ein Absprung ist das nicht: Sonst hielte er den Weg für versperrt und stünde dort herum.
+    if (kante.art === 'schwimmen' && weit(f, TOR) < 2) { laufe(b, Math.max(-0.5, Math.min(0.5, TOR.x - f.x)), 1); return true; }
     if (m.uebergangSeit === null) { m.uebergangSeit = k.zeit; m.hobAb = false; }
     const vorbei = k.zeit - m.uebergangSeit, da = f.amBoden && m.hobAb && Math.abs(f.y - ziel.y) < 0.35 && weit(f, ziel) < (kante.art === 'gang' ? 0.9 : 1.2);
     if (da) { m.uebergangSeit = null; m.weg.shift(); return laufeWeg(b); }
@@ -559,7 +599,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     (v.art === 'hinsehen' && m.kennt.has(v.nr)) || (v.art === 'suchen' && m.abgesucht.has(v.nr)) || (v.art === 'holen' && !s.werkzeuge.some((w) => !w.da && weit(w, v.ort) < 0.1));
   /** Er ist da. false, wenn das Vorhaben erledigt oder hinfällig ist. */
   function tue(b: Bild, v: Vorhaben): boolean {
-    const { s, ich, m, k, sitz } = b;
+    const { s, ich, f, m, k, sitz } = b;
     // Die letzten Zentimeter bis zum Zaun: geradeaus weiter.
     if (v.art === 'tor') { const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz) || 1; laufe(b, dx / l, dz / l, steckt(b)); return true; }
     if (v.art === 'fort') { steh(b); return imLicht(b, ich) || k.zeit < m.wartetBis; }
@@ -576,10 +616,13 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (v.art === 'schluessel' && (s.kaesten[v.nr]!.zustand !== 'zu' || alleSchluessel(s.schluessel))) return false;
     const dx = v.ort.x - ich.x, dz = v.ort.z - ich.z, l = Math.hypot(dx, dz);
     if (v.art === 'hinaus' && l < 1.2 && s.durchgaenge[v.nr]!.zustand === 'offen' && einstiegRichtung(ich, v.nr)) { hinein(b, v.nr); return k.zeit - v.seit < 20; }
+    // Im Wasser sinkt er, sobald er nichts tut: Erst auf die richtige Höhe.
+    if (f.taucht && !(l <= 0.3 && Math.abs(f.y - v.ort.y) < 0.4) && k.zeit - v.seit < 60) { const p = PLAETZE.find((q) => weit(q, v.ort) < 0.3); if (p) { const t = schwimmstick(f, p, k.zeit); laufe(b, t.x, t.z, t.springen); return true; } }
     // Der Knoten ist nah, aber nicht genau die Stelle. Erst hinstellen, dann drücken.
     if (l > 0.3 && k.zeit - v.seit < 20) { const t = Math.min(1, Math.max(0.25, l / 0.25)); laufe(b, (dx / l) * t, (dz / l) * t, steckt(b)); return true; }
     steh(b);
     // Gedrückt wird in kippt(), sobald eine Hand darunter ist.
+    if (v.art === 'aufsteigen') return s.kreatur?.lage === 'wartet' && s.kreatur.reiter === null;
     if (v.art === 'eimer') return s.eimer.lage === 'steht' && k.zeit - v.seit < VORHABEN.eimerWartet;
     if (v.art === 'klimpern') { m.klimpertAb = k.zeit + inSpanne(VORHABEN.streich, m.eigen()) / jeNeugier(m, WESEN.unfug); return false; }
     if (v.art === 'streich') { const bis = (s: Spanne): number => k.zeit + inSpanne(s, k.zufall()) / jeNeugier(m, WESEN.unfug); if (LAERMORT[v.nr] !== undefined) m.koederAb = bis(VORHABEN.koeder); else m.streichAb = bis(VORHABEN.streich); }
@@ -622,8 +665,10 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       return true;
     }
     m.ritt = null;
-    if (c?.lage !== 'frei') { m.reitet = null; return false; }
-    if (m.reitet?.seit !== c.seit) m.reitet = { seit: c.seit, will: willReiten(m.wesen, m.befreite, m.eigen()) };
+    if (c?.lage !== 'frei' && c?.lage !== 'wartet') { m.reitet = null; return false; }
+    // Ob er will, entscheidet sich einmal, wenn sie sich auf den Tisch setzt: Läuft sie dann los, ist es noch dasselbe Tier.
+    const los = c.lage === 'wartet' ? c.seit + c.dauer : c.seit;
+    if (!m.reitet || los > m.reitet.seit + 0.5) m.reitet = { seit: los, will: willReiten(m.wesen, m.befreite, m.eigen()) };
     if (!m.reitet!.will || c.reiter !== null || !f.amBoden || f.gang || f.schlupf || imKarton(ich) || hinterGlas(ich) || untenDrin(ich.y) || !drinnen(ich) || Math.abs(ich.y - c.y) > 1 || weit(c, ich) > VORHABEN.reitenNah || !freieSicht(ich, c) || !rittLohnt(s)) return false;
     if (weit(c, ich) <= RITT.reichweite) { steh(b); if (k.handeln(sitz, { art: 'tun' })) { verwerfe(m); return true; } }
     if (!geradeFrei(netz(), b.lage, ich, c)) return false;
@@ -688,9 +733,10 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     // In der Badewanne gibt es kein Wegenetz: Wer hineinfiel, will erst einmal heraus.
     const heraus = ausDerWanne(f);
     if (heraus) { verwerfe(m); m.flucht = null; m.neuUm = 0; if (!still(b)) laufe(b, heraus.x, heraus.z, steckt(b)); return; }
+    if (!f.taucht) m.fischt = null;
     if (flucht(b) || aufDemBlatt(b) || still(b)) return;
     if (f.amBoden && !f.gang && lauert(b)) { steh(b); return; }
-    const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || f.schlupf !== null || !f.amBoden, arbeitet = amWerk(ich.zustand);
+    const gebunden = m.uebergangSeit !== null || f.hochzug !== null || f.gang !== null || f.schlupf !== null || (!f.amBoden && !f.taucht), arbeitet = amWerk(ich.zustand);
     // Kommt das Licht, entscheidet er sofort neu, sonst hin und wieder. Auch, wenn ihm eben das Versteck weggenommen wurde.
     // Mitten im Knacken nur dann, oder wenn es sich erledigt hat: Ohne Vorhaben säße er sonst bis zum Schluss an einem Kästchen, das niemand mehr braucht.
     const hell = imLicht(b, ich), ertappt = hell && k.zeit - m.gesuchtUm > WEGE.bedenken && (m.vorhaben?.art !== 'fort' || (m.weg.length === 0 && !ich.geheim?.verdeckt));
@@ -708,7 +754,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       m.neuUm = k.zeit + WEGE.neu;
     }
     // Hier hört das Wegenetz auf, etwa oben auf einem Topf: hinunter, wo er geradeaus hinkommt.
-    if (!gebunden && !arbeitet && knotenBei(netz(), ich) < 0) {
+    if (!gebunden && !arbeitet && !f.taucht && knotenBei(netz(), ich) < 0) {
       const hin = hinunter(ich, b.lage.fest), l = hin ? weit(hin, ich) || 1 : 1;
       laufe(b, hin ? (hin.x - ich.x) / l : 0, hin ? (hin.z - ich.z) / l : 0, !hin);
       return;

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { BECKEN as AQUARIUM } from '../src/jagd/aquarium.js';
 import { test } from 'node:test';
 import { ankunft, DINGE, DURCHGAENGE, FEST, FLIEGERWEG, INNEN, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, OBERLICHT, STARTPLAETZE, FARBWEG, STEIGWEG, TIEFE, TUEREN, PAPPE, dingBeine, dingFlaeche, festmacher, gangDauer, imKarton, liegtUeber, platzFuerDing, raumBei, unterkante } from '../src/jagd/arena.js';
 import { BADLOECHER, BADTUER } from '../src/jagd/badezimmer.js';
@@ -8,6 +9,7 @@ import { TERRARIENTUER } from '../src/jagd/terrarienraum.js';
 import { ROHREBENE, imRohr } from '../src/jagd/rohre.js';
 import type { Eingabe, Lauffigur } from '../src/jagd/typen.js';
 import { DT, KANTE, MENSCH } from '../src/jagd/werte.js';
+import { FUTTERTISCH } from '../src/jagd/terrarienraum.js';
 import { imStadt, stadtDavor } from '../src/jagd/stadt.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, HAUS, fehlerhaft, klotz, runde, spiele } from './jagd-hilfe.js';
@@ -93,11 +95,13 @@ test('Hochziehen dauert 0,35 s und geht ohne Sprung nicht', () => {
 test('jedes Möbel in Menschengröße, jedes Ding auf Beinen und alles Griffige ist zu erklimmen, Schrank, Kühlschrank, Regal und Lampe nicht', () => {
   const beine = DINGE.map((d) => ({ ...dingFlaeche(d.nr, d), art: d.art, teile: dingBeine(d.nr, d) })).filter((d) => d.teile.length > 0);
   for (const m of [...MOEBEL.map((f) => ({ ...f, teile: [] })), ...beine]) {
+    // Über den hinteren Beinen vom Futtertisch steht das Glas mit dem Weltall: Dort ist oben kein Platz.
+    if (m.art === 'saeule' && m.z === FUTTERTISCH.z1) continue;
     // Was auf dem Tisch steht, von dort aus. Um das Bett hängt die Decke bis auf den Boden, an ihr geht es hinauf.
     const unten = Math.max(0, unterkante(m) > 2 && m.art !== 'riesenbett' ? unterkante(m) : 0);
     let oben = false;
-    // Vor den Töpfen auf der Fensterbank ist weniger Platz für den Anlauf.
-    const anlauf = m.art === 'blumentopf' ? 0.7 : 0.9;
+    // Vor den Töpfen auf der Fensterbank ist weniger Platz für den Anlauf, und zwischen Futtertisch und Aquarium auch.
+    const anlauf = m.art === 'blumentopf' || (m.art === 'saeule' && Math.abs(AQUARIUM.x0 - m.x) < 2) ? 0.7 : 0.9;
     // Die Rückenlehne eines Sofas und das Kopfende erreicht man von der Sitzfläche oder vom Bett aus, das nächste Becken vom niedrigeren davor.
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const ab of [0, 4, 8]) for (const vomSitz of [false, true]) {
       const start = { x: m.x - dx * (m.b / 2 + anlauf), y: unten, z: m.z - dz * (m.t / 2 + anlauf) };
