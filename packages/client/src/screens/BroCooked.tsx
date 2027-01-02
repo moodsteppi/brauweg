@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '../api';
 import { BELEGUNG_LINKS, BELEGUNG_RECHTS, belegteTasten, stickRichtung, tastenRichtung, taste, type Richtung, type Stick } from '../minispiele/brocooked/eingabe';
-import { Gleichschritt, type Lauf } from '../minispiele/brocooked/gleichschritt';
+import { Gleichschritt, gesamtPunkte, type Lauf } from '../minispiele/brocooked/gleichschritt';
 import { sitzfarbe } from '../minispiele/brocooked/farben';
 import { KUECHEN } from '../minispiele/brocooked/kuechen';
 import { BroCookedNetz } from '../minispiele/brocooked/netz';
@@ -95,10 +95,20 @@ function gemerkteSterne(): Record<string, number> {
   }
 }
 
-function merkeSterne(kueche: string, sterne: number): void {
-  const alle = gemerkteSterne();
-  if ((alle[kueche] ?? 0) >= sterne) return;
-  merke(SCHLUESSEL_STERNE, JSON.stringify({ ...alle, [kueche]: sterne }));
+/** Merkt die Sterne einer Partie, wo sie besser sind als `vorher` (die von vor der Partie). */
+function merkeSterne(vorher: Record<string, number>, sterne: readonly number[]): void {
+  const alle = { ...vorher };
+  sterne.forEach((s, runde) => {
+    const { id } = KUECHEN[runde % KUECHEN.length];
+    alle[id] = Math.max(alle[id] ?? 0, s);
+  });
+  merke(SCHLUESSEL_STERNE, JSON.stringify(alle));
+}
+
+/** Was im Feierabend steht: der eigene Stand oder der Ausgang des Servers. */
+interface Ergebnis {
+  readonly punkte: number;
+  readonly sterne: readonly number[];
 }
 
 const TAKT_MS = 50;
@@ -368,12 +378,12 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, end
           <div className={stil.zeit}>
             <strong>{tz('brocooked.ui.sekunden', { n: restSekunden })}</strong>
             <span>
-              {tz('brocooked.ui.runde', { nr: stand.runde + 1 })}
-              {stand.pause ? ` · ${t('brocooked.ui.pause')}` : ''}
+              {stand.fertig ? t('brocooked.ui.ergebnisKommt') : tz('brocooked.ui.runde', { nr: stand.runde + 1 })}
+              {stand.pause && !stand.fertig ? ` · ${t('brocooked.ui.pause')}` : ''}
             </span>
           </div>
           <div className={stil.punkte}>
-            <strong>{stand.punkte + stand.kueche.punkte}</strong>
+            <strong>{gesamtPunkte(stand)}</strong>
             <span>
               {stand.kueche.kombo >= 3
                 ? tz('brocooked.ui.kombo', { faktor: zahl(stand.kueche.kombo >= 5 ? 1.5 : 1.25) })
@@ -487,7 +497,9 @@ export function BroCooked({
   const [runden, setRunden] = useState(() => gemerkt(SCHLUESSEL_RUNDEN, 2, 1, 6));
   const [laedt, setLaedt] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  const [abschluss, setAbschluss] = useState<Lauf | null>(null);
+  const [abschluss, setAbschluss] = useState<Ergebnis | null>(null);
+  /** Die gemerkten Sterne von vor dieser Partie; null = sie ist noch nicht zu Ende. */
+  const sterneVorher = useRef<Record<string, number> | null>(null);
   /** Die Rezeptkarte liegt als Blatt hinter einer Zeile statt im Aufklapper. */
   const [rezepteOffen, setRezepteOffen] = useState(false);
 
@@ -511,6 +523,7 @@ export function BroCooked({
       });
       setLokalSitze(koeche === 1 ? [0] : [0, 1]);
       setAbschluss(null);
+      sterneVorher.current = null;
       setModus({ art: 'lokal', koeche });
       /*
        * Die Uhr muss mit zurück auf null.
@@ -637,6 +650,7 @@ export function BroCooked({
     setTischId(null);
     setModus({ art: 'menue' });
     setAbschluss(null);
+    sterneVorher.current = null;
     motorRef.current = null;
     netzRef.current = null;
     lokalUhr.current = 0;
@@ -657,19 +671,23 @@ export function BroCooked({
     raeumen();
   }, [raeumen]);
 
-  const beiEnde = useCallback((stand: Lauf) => {
-    setAbschluss(stand);
-    stand.sterne.forEach((sterne, runde) => {
-      const plan = KUECHEN[runde % KUECHEN.length];
-      merkeSterne(plan.id, sterne);
-    });
-  }, []);
+  const tischLaeuft = modus.art === 'tisch';
+  const schautZu = tischLaeuft && eigenerSitz < 0;
+  /** Darf sich wiederholen: Eine Berichtigung zählt ab den Sternen von vor der Partie. */
+  const beiEnde = useCallback(
+    (ergebnis: Ergebnis) => {
+      setAbschluss(ergebnis);
+      if (schautZu) return;
+      sterneVorher.current ??= gemerkteSterne();
+      merkeSterne(sterneVorher.current, ergebnis.sterne);
+    },
+    [schautZu],
+  );
 
   /*
    * Gemeldet und nachgemeldet wird auch ohne Bildtakt: Hinter dem Feierabend
    * läuft keiner mehr, und ein verdeckter Tab bekommt keinen.
    */
-  const tischLaeuft = modus.art === 'tisch';
   const feierabend = abschluss !== null;
   useEffect(() => {
     if (!tischLaeuft) return undefined;
@@ -685,6 +703,21 @@ export function BroCooked({
     }, 250);
     return () => window.clearInterval(wecker);
   }, [beiEnde, feierabend, raeumen, tischLaeuft]);
+
+  // Steht der Ausgang, gilt er: Ab da meldet und berichtigt sich kein Gerät mehr.
+  // Ein Ausgang ohne jede Meldung ist keiner, den hat die Uhr des Servers gesetzt.
+  const ausgang = tisch.view?.view.ausgang ?? null;
+  const gewertet = ausgang !== null && Object.keys(tisch.view?.view.meldungen ?? {}).length > 0;
+  useEffect(() => {
+    if (tischLaeuft && feierabend && gewertet && ausgang !== null) beiEnde(ausgang);
+  }, [ausgang, beiEnde, feierabend, gewertet, tischLaeuft]);
+
+  // Eine Weile nach dem Ende kennt der Server die Partie nicht mehr, und wer
+  // erst dann zurückkommt, sieht ihren Ausgang nie.
+  const tischStatus = tisch.table?.status;
+  useEffect(() => {
+    if (tischStatus === 'finished' || tischStatus === 'abandoned') netzRef.current?.beende();
+  }, [tischStatus]);
 
   useEffect(() => {
     merke(SCHLUESSEL_RUNDEN, runden);
@@ -725,6 +758,7 @@ export function BroCooked({
         abschluss={abschluss}
         nochmal={modus.art === 'lokal' ? () => starteLokal(modus.koeche) : null}
         onVerlassen={verlassen}
+        geht={geht}
       />
     );
   }
@@ -745,10 +779,7 @@ export function BroCooked({
   }
 
   // Die Plattform hat abgebrochen, bevor ein Geraet sein Ergebnis melden
-  // konnte: Ohne diesen Blick kochte hier jeder allein weiter. Ein Ausgang ohne
-  // jede Meldung ist auch so einer, den hat die Uhr des Servers gesetzt.
-  const gewertet =
-    (tisch.view?.view.ausgang ?? null) !== null && Object.keys(tisch.view?.view.meldungen ?? {}).length > 0;
+  // konnte: Ohne diesen Blick kochte hier jeder allein weiter.
   const ende = partieEnde(tisch.view, gewertet, tisch.table);
   if (modus.art === 'tisch' && ende.abgebrochen && tisch.view) {
     return (
@@ -898,10 +929,13 @@ export function BroCookedFeierabend({
   abschluss,
   nochmal,
   onVerlassen,
+  geht = false,
 }: {
-  abschluss: Lauf;
+  abschluss: Ergebnis;
   nochmal: (() => void) | null;
   onVerlassen: () => void;
+  /** Der Abschied wartet noch darauf, dass das Ergebnis ankommt. */
+  geht?: boolean;
 }): React.JSX.Element {
   return (
     <SpielRahmen
@@ -923,7 +957,7 @@ export function BroCookedFeierabend({
           </>
         ) : (
           <button type="button" className="hb-kn is-gold is-haupt is-breit" onClick={onVerlassen}>
-            {t('brocooked.ui.zurueckInsMenue')}
+            {geht ? t('brocooked.ui.ergebnisGeht') : t('brocooked.ui.zurueckInsMenue')}
           </button>
         )
       }
@@ -1055,7 +1089,7 @@ function anzeigeMerkmal(l: Lauf): string {
   const tickets = k.tickets
     .map((t) => `${t.id}:${Math.round(((k.takt - t.seitTakt) / t.frist) * 20)}`)
     .join(',');
-  return `${sekunden}|${l.punkte + k.punkte}|${k.kombo}|${l.runde}|${l.pause ? 1 : 0}|${l.fertig ? 1 : 0}|${tickets}`;
+  return `${sekunden}|${gesamtPunkte(l)}|${k.kombo}|${l.runde}|${l.pause ? 1 : 0}|${l.fertig ? 1 : 0}|${tickets}`;
 }
 
 /**

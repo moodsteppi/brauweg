@@ -9,6 +9,7 @@ export default {
   'brocooked.ui.sekunden': '{n}s',
   'brocooked.ui.runde': 'Round {nr}',
   'brocooked.ui.pause': 'Break',
+  'brocooked.ui.ergebnisKommt': 'Results coming …',
   'brocooked.ui.kombo': 'Combo ×{faktor}',
   'brocooked.ui.punkte': 'Points',
   'brocooked.ui.rezepte': 'Recipes',

@@ -227,6 +227,11 @@ export class BroCookedNetz {
     return this.gs === null ? null : this.gs.stand();
   }
 
+  /** Der Tisch ist zu, auch wenn die letzte Sicht es noch nicht sagt: Zu melden ist nichts mehr. */
+  beende(): void {
+    this.vorbei = true;
+  }
+
   /** Hat das erste Bild die Uhr schon gestartet? */
   get laeuft(): boolean {
     return this.uhrLaeuft;

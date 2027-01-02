@@ -79,6 +79,14 @@ export interface Lauf {
   fertig: boolean;
 }
 
+/**
+ * Abgeschlossene Runden plus laufende. Nach der letzten bleibt ihre Küche
+ * stehen, ihre Punkte sind da aber schon abgerechnet.
+ */
+export function gesamtPunkte(l: Lauf): number {
+  return l.punkte + (l.fertig ? 0 : l.kueche.punkte);
+}
+
 export class Gleichschritt {
   /** Zähler für Messungen — wie oft musste zurückgesprungen werden? */
   rueckspulungen = 0;
@@ -175,7 +183,7 @@ export class Gleichschritt {
 
   /** Punkte der ganzen Partie: abgeschlossene Runden plus laufende. */
   punkteGesamt(): number {
-    return this.l.punkte + (this.l.pause || this.l.fertig ? 0 : this.l.kueche.punkte);
+    return gesamtPunkte(this.l);
   }
 
   /** Sterne je Runde; die laufende zählt mit ihrem Zwischenstand. */

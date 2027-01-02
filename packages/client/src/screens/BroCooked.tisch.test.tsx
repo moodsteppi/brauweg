@@ -29,6 +29,8 @@ vi.mock('../useTable', () => ({
 }));
 
 import { t } from '../i18n';
+import { Gleichschritt } from '../minispiele/brocooked/gleichschritt';
+import { KUECHEN } from '../minispiele/brocooked/kuechen';
 import { NACHLAUF_TAKTE, NACHMELDE_MS } from '../minispiele/brocooked/netz';
 import type { BroCookedAktion, BroCookedSicht } from '../minispiele/brocooked/sicht';
 import { BroCooked } from './BroCooked';
@@ -39,12 +41,16 @@ const gesendet: BroCookedAktion[] = [];
 let sicht: BroCookedSicht;
 
 /** Eine neue Nachricht vom Server; was nicht genannt ist, bleibt. */
-function stelle(teile: Partial<BroCookedSicht> = {}, status = 'open'): void {
+function stelle(
+  teile: Partial<BroCookedSicht> = {},
+  status = 'open',
+  { sitz = 0, tisch = 'running' }: { sitz?: number | null; tisch?: string } = {},
+): void {
   sicht = { ...sicht, ...teile };
   leitung.jetzt = {
-    view: { seat: 0, view: sicht, finished: false, leftSeats: [], botSeats: [], legalActions: [], currentActor: null },
+    view: { seat: sitz, view: sicht, finished: false, leftSeats: [], botSeats: [], legalActions: [], currentActor: null },
     party: null,
-    table: { seats: [], status: 'running' },
+    table: { seats: [], status: tisch },
     error: null,
     status,
     send: (a: BroCookedAktion) => void gesendet.push(a),
@@ -172,7 +178,78 @@ describe('BroCooked am Tisch: Ende', () => {
   const feierabend = (): boolean => screen.queryAllByText(t('brocooked.ui.feierabend')).length > 0;
   const gehen = (): HTMLElement => screen.getByRole('button', { name: t('brocooked.ui.kuecheVerlassen') });
 
+  const zahlIn = (wo: string): string | null | undefined => document.querySelector(`${wo} strong`)?.textContent;
+  const gemerkt = (): unknown => JSON.parse(localStorage.getItem('brocooked.sterne') ?? '{}')[KUECHEN[0].id];
+
+  /** In dreißig Takten wird kein Teller fertig: Die Küche bekommt ihre Punkte geschenkt. */
+  function schenke(punkte: number): void {
+    const echt = Gleichschritt.prototype.stand;
+    vi.spyOn(Gleichschritt.prototype, 'stand').mockImplementation(function (this: Gleichschritt) {
+      const l = echt.call(this);
+      if (!l.fertig) l.kueche.punkte = punkte;
+      return l;
+    });
+  }
+
   beforeEach(() => stelle({ rundeTakte: 30 }));
+
+  it('zählt die letzte Runde im Nachlauf nicht doppelt und sagt, worauf er wartet', () => {
+    schenke(40);
+    render(bild());
+    vor(GEKOCHT_MS + 500);
+    expect(zahlIn('[class*="punkte"]')).toBe('40');
+    expect(screen.getByText(t('brocooked.ui.ergebnisKommt'))).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(t('brocooked.ui.pause')))).toBeNull();
+    vor(REIF_MS - GEKOCHT_MS);
+    expect(zahlIn('.bc-endpunkte')).toBe('40');
+  });
+
+  it('zeigt und merkt den Ausgang, sobald er feststeht, auch wenn er schlechter ist', () => {
+    localStorage.setItem('brocooked.sterne', JSON.stringify({ [KUECHEN[0].id]: 1 }));
+    schenke(100_000);
+    const { rerender } = render(bild());
+    vor(REIF_MS + 200);
+    expect(zahlIn('.bc-endpunkte')).toBe('100000');
+    expect(gemerkt()).toBe(3);
+
+    const meldung = meldungen()[0];
+    for (const [sterne, bleibt] of [[2, 2], [0, 1]]) {
+      stelle({ meldungen: { 0: meldung, 1: meldung }, ausgang: { punkte: 77, sterne: [sterne], strittig: false } });
+      rerender(bild());
+      expect(zahlIn('.bc-endpunkte')).toBe('77');
+      expect(gemerkt()).toBe(bleibt);
+    }
+  });
+
+  it('merkt sich beim Zuschauen keine Sterne', () => {
+    schenke(100_000);
+    stelle({}, 'open', { sitz: null });
+    render(bild());
+    vor(REIF_MS + 200);
+    expect(feierabend()).toBe(true);
+    expect(gemerkt()).toBeUndefined();
+  });
+
+  it('sagt auch im Feierabend, dass das Gehen noch auf das Ergebnis wartet', () => {
+    render(bild());
+    vor(REIF_MS + 200);
+    fireEvent.click(screen.getAllByRole('button', { name: t('brocooked.ui.zurueckInsMenue') }).at(-1)!);
+    expect(leaveTable).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: t('brocooked.ui.ergebnisGeht') }));
+    expect(leaveTable).toHaveBeenCalledTimes(1);
+  });
+
+  it('meldet nichts mehr nach, wenn der Tisch zu ist', () => {
+    const { rerender } = render(bild());
+    vor(REIF_MS + 200);
+    expect(meldungen()).toHaveLength(1);
+    stelle({}, 'open', { tisch: 'finished' });
+    rerender(bild());
+    vor(3 * NACHMELDE_MS);
+    expect(meldungen()).toHaveLength(1);
+    fireEvent.click(screen.getAllByRole('button', { name: t('brocooked.ui.zurueckInsMenue') }).at(-1)!);
+    expect(leaveTable).toHaveBeenCalledTimes(1);
+  });
 
   it('zeigt den Feierabend erst nach dem Nachlauf und meldet dann', () => {
     render(bild());
