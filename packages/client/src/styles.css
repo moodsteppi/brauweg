@@ -10520,6 +10520,8 @@ main.auth > .muted {
 .fl-abschluss h2 { margin: 0 0 4px; font: 900 26px/1 system-ui; color: #4a4a4a; }
 .fl-abschluss h2[data-sieg] { color: #2f9b4a; }
 .fl-abschluss p { margin: 0 0 12px; color: #7a7a7a; font: 700 14px/1 system-ui; }
+/* Der Satz zu den Zusatzpunkten laeuft am Handy ueber zwei Zeilen. */
+.fl-abschluss .fl-zuschlag { max-width: 340px; margin-inline: auto; line-height: 1.35; }
 .fl-abschluss .fl-suchen { width: min(80vw, 260px); padding: 14px 16px; }
 
 /* ===========================================================================

@@ -1674,6 +1674,7 @@ export function Brett({
               sitz={sitz}
               zeile={zeile(sitz)}
               punkte={sicht.punkte[sitz] ?? 0}
+              zuschlag={zuschlagFuer(sicht, sitz)}
               farbe={sicht.farbe[sitz] ?? 0}
               eigen={sitz === eigenerSitz}
               gespiegelt={!zuViert && nr > 0}
@@ -2119,6 +2120,18 @@ function Spielartwahl({
  * Ergebnissaetze („Du 31 · …") sagen weiter „Du". Nur wenn die Tischnachricht
  * noch keinen Namen kennt, steht dort „Du".
  */
+/**
+ * Was ein Sitz in der Wertung ueber sein Brett hinaus bekommt (Normal: zwei
+ * Punkte fuer den, der nicht angefangen hat). Die Zahl kommt vom Modul, hier
+ * wird sie nur gezeigt. Keine nach einer Aufgabe: Dann entscheidet nicht der
+ * Punktestand. Ein Server von vorher schickt die Felder nicht.
+ */
+function zuschlagFuer(sicht: FillerSicht, sitz: number): number {
+  if (sicht.nachziehender !== sitz || (sicht.aufgegeben ?? null) !== null) return 0;
+  // Zu viert gibt es keinen Zuschlag.
+  return Object.keys(sicht.punkte).length === 2 ? (sicht.punkteZuschlagSitz1 ?? 0) : 0;
+}
+
 function spielerName(zeile: SitzZeile | undefined, eigen: boolean): string {
   if (zeile?.displayName) return zeile.displayName;
   if (eigen) return t('filler.spieler.du');
@@ -2156,6 +2169,7 @@ function Spielerstand({
   sitz,
   zeile,
   punkte,
+  zuschlag,
   farbe,
   eigen,
   gespiegelt,
@@ -2166,6 +2180,8 @@ function Spielerstand({
   sitz: number;
   zeile: SitzZeile | undefined;
   punkte: number;
+  /** Kommt am Ende dazu (`zuschlagFuer`), steht deshalb nicht in der Zahl. */
+  zuschlag: number;
   farbe: number;
   eigen?: boolean;
   /** Zu zweit der Gegner: Zahl innen, Bild aussen. */
@@ -2206,7 +2222,7 @@ function Spielerstand({
       >
         {punkte}
       </span>
-      <span className="fl-name">{name}</span>
+      <span className="fl-name">{zuschlag > 0 ? `+${zuschlag} · ${name}` : name}</span>
     </div>
   );
 }
@@ -2233,13 +2249,23 @@ function Abschluss({
    * Zu viert gibt es kein „seine": Die Punkte aller stehen ohnehin oben im
    * Kopf. Hier steht die eigene Zahl neben der besten. Wer gewonnen hat,
    * sagt das Modul (`sicht.sieger`), nicht dieser Vergleich — der Bestwert
-   * ist nur die Auskunft, wie weit man weg war.
+   * ist nur die Auskunft, wie weit man weg war. Wer ausgeschieden ist, steht
+   * in der Wertung hinter allen anderen und zaehlt deshalb nicht als
+   * Bestwert. Ohne Sieger teilen sich mehrere den ersten Platz, und nur fuer
+   * sie ist es ein Unentschieden.
    */
   if (zuViert) {
-    const beste = Math.max(...Object.values(sicht.punkte));
+    const draussen = sicht.ausgeschieden ?? [];
+    const beste = Math.max(
+      ...Object.entries(sicht.punkte).flatMap(([sitz, punkte]) =>
+        draussen.includes(Number(sitz)) ? [] : [punkte],
+      ),
+    );
+    const teiltPlatzEins =
+      sicht.sieger === null && !draussen.includes(eigenerSitz) && meine === beste;
     const aufgegeben = sicht.aufgegeben ?? null;
     const wortVier =
-      sicht.sieger === null
+      teiltPlatzEins
         ? t('filler.ende.unentschieden')
         : sicht.sieger === eigenerSitz
           ? t('filler.ende.gewonnen')
@@ -2266,6 +2292,9 @@ function Abschluss({
       : sicht.sieger === eigenerSitz
         ? t('filler.ende.gewonnen')
         : t('filler.ende.verloren');
+  const meinZuschlag = zuschlagFuer(sicht, eigenerSitz);
+  const seinZuschlag = zuschlagFuer(sicht, gegnerSitz);
+  const stand = { meine: meine + meinZuschlag, seine: seine + seinZuschlag };
   return (
     <div className="fl-abschluss">
       <h2 data-sieg={sicht.sieger === eigenerSitz ? '' : undefined}>{wort}</h2>
@@ -2275,8 +2304,20 @@ function Abschluss({
           (sicht.aufgegeben === eigenerSitz
             ? t('filler.ende.selbstAufgegeben')
             : t('filler.ende.gegnerAufgegeben'))}
-        {tf(sicht.variante === 'extreme' ? 'filler.ende.punkte' : 'filler.ende.felder', { meine, seine })}
+        {tf(
+          // Wo es Sterne gibt, zaehlt ein Feld auch einmal zwei.
+          sicht.variante === 'extreme' || sicht.variante === 'build'
+            ? 'filler.ende.punkte'
+            : 'filler.ende.felder',
+          { meine, seine },
+        )}
       </p>
+      {eigenerSitz >= 0 && meinZuschlag > 0 && (
+        <p className="fl-zuschlag">{tf('filler.ende.zuschlagIch', { ...stand, n: meinZuschlag })}</p>
+      )}
+      {eigenerSitz >= 0 && seinZuschlag > 0 && (
+        <p className="fl-zuschlag">{tf('filler.ende.zuschlagGegner', { ...stand, n: seinZuschlag })}</p>
+      )}
       <button className="fl-suchen" type="button" onClick={onZurueck}>
         {t('filler.zurueck')}
       </button>

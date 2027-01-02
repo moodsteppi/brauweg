@@ -86,7 +86,7 @@ export default {
   'filler.hinweis.nochEineMauer': 'Noch eine Mauer oder Farbe',
   'filler.hinweis.kante': 'Kante antippen',
   'filler.hinweis.farbe': 'Farbe wählen',
-  'filler.hinweis.autoEnde': 'Kein Feld mehr umkämpft – die Reviere werden verteilt',
+  'filler.hinweis.autoEnde': 'Das Ergebnis steht fest – die Reviere werden verteilt',
   'filler.warten.bot': 'Bot ist am Zug',
   'filler.warten.mensch': 'Auf anderen Spieler warten',
   'filler.warten.vorlesen': ', bitte warten',
@@ -102,6 +102,10 @@ export default {
   'filler.ende.gegnerAufgegeben': 'Gegner hat aufgegeben · ',
   'filler.ende.felder': '{meine} zu {seine} Feldern',
   'filler.ende.punkte': '{meine} zu {seine} Punkten',
+  'filler.ende.zuschlagIch':
+    'Mit Zuschlag {meine} zu {seine}: Du hast {n} Punkte dazubekommen, weil dein Gegner angefangen hat.',
+  'filler.ende.zuschlagGegner':
+    'Mit Zuschlag {meine} zu {seine}: Dein Gegner hat {n} Punkte dazubekommen, weil du angefangen hast.',
   'filler.ende.vier': 'Du {meine} · Bestwert {beste} Punkte',
   'filler.ende.andererAufgegeben': '{name} hat aufgegeben · ',
 
@@ -109,17 +113,20 @@ export default {
   'filler.regel.titel': 'Regeln',
   'filler.regel.eckfeld': 'Jeder Spieler bekommt zu Beginn ein Eckfeld.',
   'filler.regel.faerben':
-    'Abwechselnd färbt man sein Gebiet in eine von sechs Farben (sieben in Extreme) und nimmt dabei alle angrenzenden Felder dieser Farbe mit.',
+    'Abwechselnd färbt man sein Gebiet in eine von sechs Farben (in Extreme sieben, zu viert neun) und nimmt dabei alle angrenzenden Felder dieser Farbe mit.',
   'filler.regel.gegnerfarbe': 'Die Farbe des Gegners darf man nicht wählen.',
-  'filler.regel.ende': 'Die Partie endet, wenn kein Feld mehr frei ist.',
+  'filler.regel.ende': 
+    'Die Partie endet, sobald der Sieg feststeht, spätestens wenn kein Feld mehr umkämpft ist. Felder, die dann nur noch ein Spieler erreicht, bekommt er; umkämpfte zählen für niemanden.',
   'filler.regel.spielarten': 'Die vier Spielarten',
-  'filler.regel.klar': '<b>Normal</b> ist das Original: Das ganze Brett liegt offen.',
+  'filler.regel.klar': 
+    '<b>Normal</b> ist das Original: Das ganze Brett liegt offen. Anfangen ist hier ein Vorteil, deshalb bekommt der andere am Ende zwei Punkte dazu.',
   'filler.regel.nebel':
     '<b>Nebel</b> zeigt dir nur dein eigenes Gebiet und die Felder, die direkt daran grenzen. Alles andere liegt grau - auch für den Gegner. Wo ein aufgedecktes Feld an sein Gebiet stößt, steht eine weiße Kante.',
   'filler.regel.build':
-    '<b>Build</b> spielt auf offenem Brett, gibt aber jedem zehn Mauern. Eine Mauer steht zwischen zwei Feldern und hält beide Seiten auf - auch dich. Du darfst pro Zug eine setzen und danach ganz normal färben; erst das Färben gibt ab. Die ersten drei Züge der Partie sind mauerfrei - das Schloss auf dem Knopf zählt sie herunter; ab dem zweiten Zug des zweiten Spielers darf gebaut werden. Und du darfst kein Feld einmauern: Eine Kante, nach der ein freies Feld für niemanden mehr erreichbar wäre, lässt sich nicht bebauen - jedes Feld bleibt bis zum Ende zu holen. Auch den Gegner kannst du nicht einsperren.',
+    '<b>Build</b> spielt auf offenem Brett, gibt aber jedem sechs Mauern. Eine Mauer steht zwischen zwei Feldern und hält beide Seiten auf - auch dich. Du darfst pro Zug eine setzen und danach ganz normal färben; erst das Färben gibt ab. Die ersten neun Züge der Partie sind mauerfrei - das Schloss auf dem Knopf zählt sie herunter; ab dem fünften Zug des zweiten Spielers darf gebaut werden. Zum Ausgleich fürs Anfangen startet der zweite Spieler auf einem Stern: Das Feld zählt zwei Punkte und bringt ihm eine siebte Mauer. Und du darfst kein Feld einmauern: Eine Kante, nach der ein freies Feld für niemanden mehr erreichbar wäre, lässt sich nicht bebauen - jedes Feld bleibt bis zum Ende zu holen. Auch den Gegner kannst du nicht einsperren.',
   'filler.regel.extreme':
     '<b>Extreme</b> ist Build auf einem großen Brett (12 × 11) mit sieben Farben, acht Sternfeldern und zwanzig Mauern. Ein Stern ist ein normales Feld mit einem weißen Stern darauf: Wer es schluckt, bekommt dafür zwei Punkte statt einem und eine Mauer dazu. Du darfst bis zu zwei Mauern in einem Zug setzen - wer zwei setzt, darf im nächsten eigenen Zug keine bauen, nur färben. Mauerfrei sind hier die ersten drei Züge jedes Spielers.',
   'filler.regel.ziel': 'Ziel',
-  'filler.regel.zielText': 'Wer am Ende die meisten Felder hält, gewinnt - in Extreme die meisten Punkte.',
+  'filler.regel.zielText': 
+    'Wer am Ende die meisten Punkte hat, gewinnt. Jedes Feld zählt einen Punkt, ein Stern zwei.',
 } satisfies Woerterbuch;

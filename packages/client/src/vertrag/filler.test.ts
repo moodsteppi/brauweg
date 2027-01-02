@@ -76,6 +76,8 @@ const FELDER = [
   'besitzer',
   'farbe',
   'punkte',
+  'punkteZuschlagSitz1',
+  'nachziehender',
   'dran',
   'zug',
   'fertig',
