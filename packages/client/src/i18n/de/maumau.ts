@@ -10,6 +10,7 @@ export default {
   'maumau.zug.du': 'Du bist dran. Leg eine passende Karte oder zieh.',
   'maumau.zug.gezogen': 'Gezogen. Leg sie oder pass.',
   'maumau.zug.sieben': 'Sieben! Kontere mit einer Sieben oder zieh {n} Karten.',
+  'maumau.zug.siebenZiehen': 'Sieben! Zieh {n} Karten.',
   'maumau.zug.warte': '{name} ist dran …',
   'maumau.ziehen': 'Karte ziehen',
   'maumau.ziehenN': '{n} Karten ziehen',

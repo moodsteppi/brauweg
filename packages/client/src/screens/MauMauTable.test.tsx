@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DECKS } from '../decks';
 import type { Karte, MauMauRegeln, MauMauSicht } from '../minispiele/maumau/sicht';
+import en from '../i18n/en/maumau';
 import { MauMauTable } from './MauMauTable';
 
 const { useTable, send } = vi.hoisted(() => ({ useTable: vi.fn(), send: vi.fn() }));
@@ -70,5 +71,23 @@ describe('Mau-Ansage', () => {
     await act(async () => rerender(tisch()));
     klick('♥Herz');
     expect(send).toHaveBeenLastCalledWith({ type: 'karte', karte: BUBE.id, wunsch: 'H', mau: true });
+  });
+});
+
+describe('Statuszeile nach einer Sieben', () => {
+  const status = (): string => document.querySelector('.doko-top [role="status"]')!.textContent!;
+
+  it('bietet das Kontern nur an, wenn die Regel es erlaubt', () => {
+    zustand([ACHT, DAME], { ziehen: 2, legal: [], regeln: { ...REGELN, siebenStapeln: false } });
+    render(tisch());
+    expect(status()).toBe('Sieben! Zieh 2 Karten.');
+    cleanup();
+    zustand([ACHT, DAME], { ziehen: 2, legal: [] });
+    render(tisch());
+    expect(status()).toBe('Sieben! Kontere mit einer Sieben oder zieh 2 Karten.');
+  });
+
+  it('hat den Text auch auf Englisch', () => {
+    expect(en['maumau.zug.siebenZiehen']).toBe('Seven! Draw {n} cards.');
   });
 });

@@ -185,7 +185,7 @@ export function MauMauTable({
   let status: string;
   if (ichDran) {
     status = v.ziehen > 0
-      ? tf('maumau.zug.sieben', { n: v.ziehen })
+      ? tf(v.regeln.siebenStapeln === false ? 'maumau.zug.siebenZiehen' : 'maumau.zug.sieben', { n: v.ziehen })
       : v.aussetzen
         ? t('maumau.zug.acht')
         : v.kannPassen
