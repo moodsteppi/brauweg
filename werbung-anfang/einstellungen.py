@@ -224,7 +224,7 @@ class Szene:
                 rand = rand * (-1, 1, 1)
             d = np.array(loese('daumen', rand, (0, 18, 24, 20)))
             f = {'daumen': tuple(mische(d, np.array(LOCKER['daumen'], float), weg)), 'zeige': (2, 5 + 12 * weg, 7 + 12 * weg, 5 + 9 * weg), 'ring': (-3, 7 + 14 * weg, 8 + 12 * weg, 6 + 9 * weg)}
-            self.greif(s, M, f, (-8 if s == 'L' else 8.5, 13.5, 8))
+            self.greif(s, M, f, (-3.6 if s == 'L' else 4.4, 15, 6.4))
         self.alien.leibort(lage((0.3, 16.0, 9.6), mass=1.25))
         self.alien.zeige(False, True)
         # Zuckt beim Aufsetzen zusammen, dann lehnt er sich vor.
@@ -232,7 +232,7 @@ class Szene:
         huepf = 0.05 * ruck * abs(np.sin((t - 1.2) * 16))
         nick = float(kurve(t, [(0, 30), (1.1, 20), (1.5, 17), (2.3, 21), (3, 30)])) + 8 * ruck
         gierk = float(kurve(t, [(0, 8), (1.2, 2), (2.2, 14), (3, 24)]))
-        M = lage(self.tisch.sitz + (0, 0, 0.8 + huepf), dreh(z=20))
+        M = lage(self.tisch.sitz + (0.11, -0.28, 0.79 + huepf), dreh(z=20))
         self.mensch.stelle(M, **sitzend(0, baumeln=t * 4, kopf=(gierk, nick, 5 * np.sin(t * 1.3)), rumpf=(0.05, 0.06 - 0.1 * ruck, 1), auge=1.12 + 0.2 * ruck, blick=(0.5, 0.7), braue=0.7 + ruck, sorge=0.35, mund=(0.55, 0.2, 0.45 + 0.4 * ruck)))
         c = stufe(0, 3, t)
         self.licht(6400, 2600, 2600, 0.24)
@@ -249,7 +249,7 @@ class Szene:
         self.bettort(B)
         gr = {'zeige': None}
         weit = 1.0
-        f, m = zange(BETTMASS[1] + 0.03, 3.05, -1.15, 0.45, ring=(6, 30, 40, 30))
+        f, m = zange(BETTMASS[1] + 0.03, 3.05, -1.15, 0.45, ring=(6, 80, 92, 64))
         los = stufe(4.12, 4.4, t)
         ellb = v(4.6, 9.5, 12.5)
         # Anfassen an den Längsseiten, der Daumen zur Kamera.
@@ -282,8 +282,8 @@ class Szene:
         self.licht(6400, 900, 800, 0.2)
         self.kamera((-1.7 + 0.35 * c, -5.2, 8.9 - 0.35 * c), (-0.75, 0.6, 0.75), 40, BETT + (0, -0.4, 0.6), 0.06)
 
-    def _tuchhand(self, s, ort, rechts, auf_=0.0):
-        f, m = zange(0.07 + 0.5 * auf_, 3.55, -0.85, 0.5, ring=(8, 18, 24, 20))
+    def _tuchhand(self, s, ort, rechts, auf_=0.0, ein=0.0):
+        f, m = zange(0.07 + 0.5 * auf_, 3.55, -0.85, 0.5, ring=(8 - 12 * ein, 18 + 48 * ein, 24 + 52 * ein, 20 + 26 * ein))
         q = 1 if rechts else -1
         M = handlage((-0.35 * q, -0.3, -0.9), (0.35 * q, -0.9, 0.2), m, ort, 1, rechts)
         self.greif(s, M, f, (5.5 * q, 9, 11))
@@ -300,7 +300,7 @@ class Szene:
             tuch.lege(self.stoff[k][b] + BETT)
         pk, pp = sr.weg(sr.WEG_KARO, min(u, 1.5)) + BETT, sr.weg(sr.WEG_PUNKT, u) + BETT
         los = stufe(1.48, 1.6, u)
-        self._tuchhand('R', pk + (0, 0.03, 0.0 + 0.25 * los), True, los)
+        self._tuchhand('R', pk + (0, 0.03, 0.0 + 0.25 * los), True, los, float(stufe(0.6, 1.1, u)))
         self._tuchhand('L', pp + (0, 0.03, 0.0), False)
         self.mensch.stelle(lage((-1.5, 0.0, BODEN), dreh(z=70)), kopf=(float(kurve(u, [(0, 30), (0.5, 48), (0.9, 30), (1.5, 50)])), 22, 0), hand_l=(0.15, -0.16, 0.52), hand_r=(-0.15, -0.16, 0.52), auge=1.1, braue=0.6, mund=(0.9, 0.7, 0))
         c = stufe(0, 1.6, u)

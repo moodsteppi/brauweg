@@ -171,7 +171,7 @@ def holz(name, hell='#b98652', dunkel='#7d4f2b', mass=(0.12, 1.6, 1.6), rau=0.42
 
 def garnrolle(name, r, h, farbe, M, rand):
     """Holzrolle mit Faden, steht aufrecht; Ursprung am Boden."""
-    hz = bpy.data.materials.get('rollenholz') or holz('rollenholz', '#d9b27c', '#a87742', (1.5, 1.5, 0.15), 0.5, 2.5).m
+    hz = bpy.data.materials.get('rollenholz') or holz('rollenholz', '#d9b27c', '#c0935c', (0.25, 1.6, 0.5), 0.5, 1.6).m
     t = h * 0.14
     koerper = drehkoerper(name, [(0.001, 0), (r * 0.96, 0), (r, 0.02), (r, t * 0.6), (r * 0.72, t * 1.2), (r * 0.5, t * 1.4), (r * 0.5, h - t * 1.4), (r * 0.72, h - t * 1.2), (r, h - t * 0.6), (r, h - 0.02), (r * 0.96, h), (r * 0.17, h), (r * 0.16, h - 0.1), (0.001, h - 0.1)], hz)
     s = Stoff(name + '-faden', farbe, 0.75)
@@ -547,8 +547,8 @@ class Zimmer:
             stelle(x, lage((0.5, 0.0, BODEN)))
             t.append(x)
         # Nachttisch: Fingerhutgroße Rolle mit Knopfplatte.
-        garnrolle('nachttisch', 0.2, 0.42, '#c2604f', lage((-1.72, 1.1, BODEN)), t)
-        knopf(0.32, '#dba63c', lage((-1.72, 1.1, BODEN + 0.42)), t)
+        garnrolle('nachttisch', 0.2, 0.42, '#c2604f', lage((-2.2, 2.3, BODEN)), t)
+        knopf(0.32, '#dba63c', lage((-2.2, 2.3, BODEN + 0.42)), t)
         papier = Stoff('bildpapier', '#f6efdc', 0.9)
         papier.farbe(papier.mix(papier.rauschen(20, stufen=4), '#efe4c8', '#fbf6ea'))
         papier.relief(papier.rauschen(6), 0.02, 0.4)
@@ -608,7 +608,7 @@ class Tisch:
         knopf(0.34, '#5f97a8', lage((-0.55, -8.3, 0.0), dreh(z=20)), k)
         knopf(0.26, '#dba63c', lage((-0.35, -7.0, 0.0), dreh(z=50)), k)
         knopf(0.3, '#fbf7ec', lage((0.7, -7.7, 0.0), dreh(z=70)), k)
-        knopf(0.24, '#7a3358', lage((-0.2, -8.35, 0.1), dreh(x=14, y=-16)), k)
+        knopf(0.24, '#7a3358', lage((-0.18, -8.42, 0.09), dreh(y=-17)), k)
         # Klebebandrolle, flach.
         bs = Stoff('bandrolle', '#d9bd84', 0.3, Coat_Weight=0.5)
         bs.relief(bs.rauschen(60, mass=(0.02, 0.02, 1)), 0.01, 0.6)
