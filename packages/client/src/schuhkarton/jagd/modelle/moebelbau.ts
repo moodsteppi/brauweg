@@ -1,7 +1,9 @@
 /** Was im Haus fest steht und den Menschen passt, dazu die Kästchen mit den Schlüsseln. Jedes ist oben genau so hoch, wie man darauf steht. Die Möbel des Alien: riesenmoebel.ts. */
 import { Matrix4, type Bone } from 'three';
 
-import { KAESTEN, KASTENMASS, LACHEN, MOEBEL, type Moebel, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { FEST, KAESTEN, KASTENMASS, LACHEN, MOEBEL, type Moebel, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { richtungIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
+import { inGarage } from '@brauweg/schuhkarton-kern/jagd/grund';
 import type { KastenSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { amBoden, Bastler, FARBE, FLECK, klemme, lage, type Anstrich, type P2, type Saeule } from '../../modelle/stil-haus';
@@ -229,7 +231,24 @@ export function schluesselform(k: Bastler, g: number): void {
 /** Sekunden, bis der Deckel offen ist, und so lange steigt der Schlüssel danach noch heraus. */
 const AUFKLAPPEN = 0.35, HERAUS = 0.9;
 const { b: KB, t: KT, h: KH } = KASTENMASS;
-interface Kasten { deckel: Bone; schluessel: Bone; reihe: Schlossreihe; offen: number; ziel: number; /** Sekunden, seit der Deckel angeschlagen ist. */ steht: number; heraus: number; da: boolean | null; zustand: KastenSicht['zustand'] | null }
+/** Wie viel Platz neben einem Kästchen ist, in Metern, höchstens 2,5: So weit weg steht noch, wer davor arbeitet. */
+function platzNeben(k: Punkt3, r: { x: number; z: number }): number {
+  for (let d = 0.1; d < 2.5; d += 0.1) {
+    const x = k.x + r.x * (KT / 2 + d), z = k.z + r.z * (KT / 2 + d);
+    if (FEST.some((f) => !f.id.startsWith('kasten-') && Math.abs(f.x - x) < f.b / 2 && Math.abs(f.z - z) < f.t / 2 && f.y > k.y + KH / 2 && f.y - f.dicke < k.y + KH)) return d;
+  }
+  return 2.5;
+}
+/**
+ * Wohin ein Kästchen schaut: 1 wie gebaut, -1 umgedreht. Steht es mit den Schlössern dicht vor einer Wand, sieht man sonst nur seinen Rücken, und der Deckel klappt einem entgegen.
+ * In der Garage ist der Plan gedreht, dort schaut „vorn“ im Haus woandershin.
+ */
+export function kastenschau(k: Punkt3): { schau: 1 | -1; /** Wie weit der Deckel aufgeht, im Bogenmaß. */ weit: number } {
+  const r = inGarage(k) ? richtungIn({ x: 0, z: 1 }) : { x: 0, z: 1 }, vorn = platzNeben(k, r), hinten = platzNeben(k, { x: -r.x, z: -r.z }), um = vorn < 1.5 && hinten > vorn;
+  // Lehnt er sich dicht an der Wand nach hinten, steckt er darin und ist weg. Dort bleibt er deutlich vor der Senkrechten stehen.
+  return { schau: um ? -1 : 1, weit: (um ? vorn : hinten) < 0.25 ? 1.05 : 1.9 };
+}
+interface Kasten { schau: 1 | -1; weit: number; deckel: Bone; schluessel: Bone; reihe: Schlossreihe; offen: number; ziel: number; /** Sekunden, seit der Deckel angeschlagen ist. */ steht: number; heraus: number; da: boolean | null; zustand: KastenSicht['zustand'] | null }
 
 /** Über jedem verschlossenen Kästchen dreht sich ein großer Schlüssel: In einem Haus voller Kram fände man es sonst nicht. */
 export class Kaesten {
@@ -242,7 +261,7 @@ export class Kaesten {
   constructor(h: Haus, private readonly sanft = false) {
     const holz: Anstrich = { farbe: '#b5714a', muster: 'tischholz', linie: 1.3 }, band: Anstrich = { farbe: FARBE.senf, muster: 'stift', linie: 0.9 };
     this.liste = KAESTEN.map((kasten_) => {
-      const { k, fest, da: { nr, x, y, z } } = platzFuer(h, kasten_), deckel = k.gelenk(`kasten-deckel-${nr}`), schluessel = k.gelenk(`kasten-schluessel-${nr}`), tief = KH - 0.12;
+      const { k, fest, da: { nr, x, y, z } } = platzFuer(h, kasten_), deckel = k.gelenk(`kasten-deckel-${nr}`), schluessel = k.gelenk(`kasten-schluessel-${nr}`), tief = KH - 0.12, { schau, weit } = kastenschau(kasten_);
       this.wo.push({ x, y, z });
       k.an(fest, () => {
         k.bei(amBoden(x, y + 0.03, z), () => k.fleck(FLECK.kasten, KB / 2 + 0.3, KT / 2 + 0.3, FARBE.tinte, 0.5, 0.5));
@@ -257,9 +276,9 @@ export class Kaesten {
         k.quader(KB + 0.04, 0.12, KT + 0.04, holz);
         for (const s of [-1, 1]) k.bei(lage(s * KB * 0.36, 0.01, 0), () => k.quader(0.1, 0.12, KT + 0.06, band));
       })));
-      const reihe = new Schlossreihe(k, `kasten-${nr}`, lage(x, y + KH - 0.14, z + KT / 2 + 0.05), 2, 0.34, 0.8);
+      const reihe = new Schlossreihe(k, `kasten-${nr}`, lage(x, y + KH - 0.14, z + schau * (KT / 2 + 0.05), schau < 0 ? Math.PI : 0), 2, 0.34, 0.8);
       k.an(schluessel, () => schluesselform(k, 0.75));
-      return { deckel, schluessel, reihe, offen: 0, ziel: 0, steht: Infinity, heraus: 0, da: null, zustand: null };
+      return { schau, weit, deckel, schluessel, reihe, offen: 0, ziel: 0, steht: Infinity, heraus: 0, da: null, zustand: null };
     });
     this.liste.forEach((_, nr) => this.stelle(nr));
   }
@@ -306,7 +325,7 @@ export class Kaesten {
     const l = this.liste[nr]!, { x, y, z } = this.wo[nr]!, o = l.offen * l.offen * (3 - 2 * l.offen);
     // Er schlägt hinten an und federt; beim Zufallen hüpft er noch einmal.
     const nach = this.sanft ? 0 : nachfedern(l.steht) * 0.3;
-    l.deckel.matrix.copy(lage(x, y + KH - 0.12, z - KT / 2, 0, -o * 1.9 - (l.offen < 1 ? Math.abs(nach) : nach)));
+    l.deckel.matrix.copy(lage(x, y + KH - 0.12, z - l.schau * (KT / 2), l.schau < 0 ? Math.PI : 0, -o * l.weit - (l.offen < 1 ? Math.abs(nach) : nach)));
     const steigt = l.heraus > 0 ? 1 - l.heraus / HERAUS : 0, da = l.zustand === 'zu' || l.heraus > 0;
     if (!da) { l.schluessel.matrix.makeScale(0, 0, 0); return; }
     const g = 1 - steigt * steigt;

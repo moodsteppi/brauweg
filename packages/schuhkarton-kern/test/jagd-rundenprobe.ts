@@ -14,7 +14,8 @@ import { menschSchritt, wirdGefuehrt } from '../src/jagd/bewegung.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { istWeg } from '../src/jagd/sicht.js';
 import type { Aktion, DingStand, DurchgangArt, Ereignis, EreignisInhalt, Flaeche, Mensch, Menschenzahl, MenschId, Sicht } from '../src/jagd/typen.js';
-import { DT, DURCHGANG, FLITZER, GARTENWERTE, KARTONWERTE, MENSCH, RUNDE, TERRARIUMWERTE, zahlenFuer } from '../src/jagd/werte.js';
+import { DT, DURCHGANG, FLITZER, FLUG, GARTENWERTE, KARTONWERTE, MENSCH, RUNDE, TERRARIUMWERTE, zahlenFuer } from '../src/jagd/werte.js';
+import { imLoch } from '../src/jagd/fliegerplatz.js';
 import { BOOTHOCH, bootflaechen, pegelBei } from '../src/jagd/wanne.js';
 import { zufallAus } from '../src/zufall.js';
 import { E, falschGestellt, fehlerhaft, runde } from './jagd-hilfe.js';
@@ -124,9 +125,11 @@ function pruefeMenschen(r: Runde, fiel: Map<MenschId, number>, gefuehrt: Set<Men
     if (gefuehrt.delete(f.id) && f.liegt > 0) continue;
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     // Trifft die Faust jemanden mitten im Fall, fliegt er schon wieder hoch; bewegt hat er sich in diesem Takt aber noch fallend, dicht an einer Kante vorbei.
-    // Das gilt auch, wenn er im selben Takt erst von der Kante trat: Da war er eben noch am Boden und fiel einen Takt lang.
+    // Das gilt auch, wenn er eben noch lief: Da trat er in diesem Takt vielleicht von einer Kante oder mit dem Rand über die nächste Stufe (MENSCH.stufe).
+    // Mit dem Papierflugzeug durch das Loch im Rolltor ist er mitten in dessen Wand, und danach fliegt er über den Zaun hinaus. Woran er unterwegs hängen bleibt, prüft jagd-flieger.test.ts.
+    if (f.luftweg?.art === 'flug' && (!drinnen(f) || (f.luftweg.loch && imLoch(f.y + FLUG.mitte, f.x)))) continue;
     const trat = f.zustand === 'geworfen' && zuletzt === 0;
-    const fehler = fehlerhaft(f.vy > 0 && !f.amBoden && (zuletzt < 0 || trat) ? { ...f, vy: trat ? -MENSCH.schwerkraft * DT : zuletzt } : f, [], vorher, r.welt.dinge);
+    const fehler = fehlerhaft(f.vy > 0 && !f.amBoden && (zuletzt < 0 || trat) ? { ...f, vy: trat ? -MENSCH.stufe / DT : zuletzt } : f, [], vorher, r.welt.dinge);
     assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
     if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug && f.liegt <= 0) assert.ok(kommtWeg(f, fest, r.welt.dinge), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
   }
