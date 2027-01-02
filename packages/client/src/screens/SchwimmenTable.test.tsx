@@ -1,0 +1,76 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { DECKS } from '../decks';
+import type { Karte, SchwimmenSicht, WertungSicht } from '../minispiele/schwimmen/sicht';
+import { SchwimmenTable } from './SchwimmenTable';
+
+const { useTable, send } = vi.hoisted(() => ({ useTable: vi.fn(), send: vi.fn() }));
+vi.mock('../useTable', () => ({ useTable, useCountdown: () => null }));
+
+const HAND: Karte[] = [
+  { id: 1, suit: 'H', rank: 'A' },
+  { id: 2, suit: 'H', rank: 'K' },
+  { id: 3, suit: 'H', rank: '10' },
+];
+const MITTE: Karte[] = [
+  { id: 4, suit: 'C', rank: '7' },
+  { id: 5, suit: 'S', rank: '8' },
+  { id: 6, suit: 'D', rank: '9' },
+];
+
+/** Sitz 0 hatte beim Geben 31, alle anderen verlieren ein Leben. */
+const abrechnung = (runde: number, sitze = 3): WertungSicht => ({
+  runde,
+  verluste: Array.from({ length: sitze }, (_, s) => (s === 0 ? 0 : 1)),
+  haende: Array.from({ length: sitze }, () => HAND),
+  punkte: Array.from({ length: sitze }, () => 31),
+  grund: 'einunddreissig',
+  stechen: false,
+});
+
+/** Ich bin Sitz 0. Ohne Angabe läuft gerade niemandes Zug. */
+function zustand(extra: Partial<SchwimmenSicht> = {}): void {
+  const sitze = extra.sitze ?? 3;
+  const v: SchwimmenSicht = {
+    ich: 0, sitze, phase: 'zug', runde: 1, geber: 0, amZug: 1, hand: HAND, handPunkte: 31, mitte: MITTE, mitteVerdeckt: 0,
+    leben: Array.from({ length: sitze }, () => 3), klopfer: null, letzterZug: null, zuege: 0, dran: false, kannKlopfen: false,
+    wertung: null, weiterOffen: [], regeln: { asse: 'feuer', geberwahl: false }, botSitze: [], verlassen: [], fertig: false,
+    zuschauer: false, ...extra,
+  };
+  useTable.mockReturnValue({
+    connected: true, emotes: {}, send,
+    table: {
+      status: 'running',
+      seats: Array.from({ length: sitze }, (_, seat) => ({ seat, displayName: `Sitz ${seat}`, accountId: `konto-${seat}` })),
+    },
+    view: { view: v, turnDeadline: null, interludeDeadline: null, leftSeats: [], botSeats: [] },
+  });
+}
+// Je Aufruf ein neues Element: Dasselbe zeichnete React nicht neu.
+const tisch = () => <SchwimmenTable tableId="probe" deck={DECKS[0]!} szene="stube" onLeave={() => {}} onShowProfile={() => {}} />;
+
+beforeEach(() => send.mockReset());
+afterEach(cleanup);
+
+describe('Abrechnung', () => {
+  it('zeigt nach einer 31 beim Geben auch die nächste, wenn die erste weggetippt ist', async () => {
+    zustand({ phase: 'wertung', amZug: null, runde: 1, wertung: abrechnung(1), weiterOffen: [0, 1, 2] });
+    const { rerender } = render(tisch());
+    expect(screen.getByRole('heading', { name: 'Runde 1' })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button'));
+    expect(send).toHaveBeenLastCalledWith({ type: 'weiter' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Dieselbe Abrechnung, nur mit meinem „Weiter“: Sie bleibt weg.
+    zustand({ phase: 'wertung', amZug: null, runde: 1, wertung: abrechnung(1), weiterOffen: [1, 2] });
+    await act(async () => rerender(tisch()));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Beim Geben liegt wieder eine 31: Die nächste Abrechnung folgt ohne Zug dazwischen.
+    zustand({ phase: 'wertung', amZug: null, runde: 2, wertung: abrechnung(2), weiterOffen: [0, 1, 2] });
+    await act(async () => rerender(tisch()));
+    expect(screen.getByRole('heading', { name: 'Runde 2' })).toBeTruthy();
+    expect(within(screen.getByRole('dialog')).getByRole('button')).toBeTruthy();
+  });
+});

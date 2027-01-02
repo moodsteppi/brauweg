@@ -89,6 +89,26 @@ test('Menschen am Tisch: Abrechnung wartet auf „Weiter“ von allen', () => {
   assert.equal(p.runde, 2);
 });
 
+test('Zwei Abrechnungen hintereinander tragen verschiedene Merkmale', () => {
+  // Eine Partie zu neunt suchen, in der zweimal nacheinander schon beim Geben eine 31 liegt.
+  let erste: Partie | null = null;
+  let zweite: Partie | null = null;
+  for (let seed = 1; seed <= 20000 && zweite === null; seed++) {
+    const p = partie(9, seed);
+    if (p.phase !== 'wertung') continue;
+    const danach = schwimmen.advanceInterlude!(p);
+    if (danach.phase === 'wertung') [erste, zweite] = [p, danach];
+  }
+  assert.ok(erste && zweite, 'keine passende Partie gefunden');
+  assert.equal(schwimmen.interludeMs!(zweite), 7_000);
+  assert.notEqual(schwimmen.interludeKey!(zweite), schwimmen.interludeKey!(erste));
+
+  // „Weiter“ verlängert die laufende Abrechnung nicht.
+  const getippt = schwimmen.act(erste, 0, { type: 'weiter' });
+  assert.equal(getippt.phase, 'wertung');
+  assert.equal(schwimmen.interludeKey!(getippt), schwimmen.interludeKey!(erste));
+});
+
 test('Ein Spielstand übersteht Speichern und Laden', () => {
   const p = partie(4);
   assert.deepEqual(schwimmen.deserialize(JSON.parse(JSON.stringify(schwimmen.serialize(p)))), p);
