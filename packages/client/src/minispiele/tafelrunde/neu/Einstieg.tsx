@@ -17,6 +17,7 @@ import stil from './neu.module.css';
 import { Regelblatt, type Regelwissen } from './Regelblatt';
 import { Schauplatzgrund } from './Feld';
 import { Abschnitt, Seite, Wahl } from './Seite';
+import { darfKleinerStarten } from './useLobby';
 import { EinstiegEcke } from '../../../screens/EinstiegEcke';
 
 /**
@@ -209,17 +210,21 @@ export function ErstellenSeite({
           onWahl={(w) => onOeffentlich(w === 'offen')}
         />
       </Abschnitt>
-      <Abschnitt titel={tz('erstellen.freiePlaetze')}>
-        <Wahl
-          name={tz('erstellen.freiePlaetze')}
-          werte={[
-            { wert: 'bots' as const, text: tz('erstellen.mitBotsFuellen') },
-            { wert: 'frei' as const, text: tz('erstellen.freiLassen') },
-          ]}
-          wert={botsFuellen ? 'bots' : 'frei'}
-          onWahl={(w) => onBotsFuellen(w === 'bots')}
-        />
-      </Abschnitt>
+      {/* Gibt es keinen kleineren Tisch, koennen Plaetze nicht frei bleiben:
+          Der Server lehnte den Start ab. Dann gibt es nichts zu waehlen. */}
+      {darfKleinerStarten(sitzWahl, sitze) && (
+        <Abschnitt titel={tz('erstellen.freiePlaetze')}>
+          <Wahl
+            name={tz('erstellen.freiePlaetze')}
+            werte={[
+              { wert: 'bots' as const, text: tz('erstellen.mitBotsFuellen') },
+              { wert: 'frei' as const, text: tz('erstellen.freiLassen') },
+            ]}
+            wert={botsFuellen ? 'bots' : 'frei'}
+            onWahl={(w) => onBotsFuellen(w === 'bots')}
+          />
+        </Abschnitt>
+      )}
       {/* Die Stufe nur fuer den, der Bots will — sonst stellt man etwas ein,
           das an diesem Tisch nie zum Zug kommt. */}
       {botsFuellen && (

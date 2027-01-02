@@ -12,6 +12,7 @@ vi.mock('../../../figuren3d/grafik-neu', async (original) => ({
 import { BeitretenSeite, EinstiegSeite, ErstellenSeite } from './Einstieg';
 import { KEIN_REGELWISSEN } from './Regelblatt';
 import { FAEHIGKEITEN, KATALOG, TABELLE } from './testdaten';
+import { SITZ_WAHL } from './useLobby';
 
 /*
  * Der Einstieg: Schnellsuche als Hauptknopf, Erstellen, Beitreten, Bots,
@@ -100,6 +101,17 @@ describe('Erstellen und Beitreten', () => {
     expect(screen.getByRole('radiogroup', { name: 'Wie hart spielen die Bots' })).toBeInTheDocument();
     rerender(<ErstellenSeite {...props} botsFuellen={false} />);
     expect(screen.queryByRole('radiogroup', { name: 'Wie hart spielen die Bots' })).not.toBeInTheDocument();
+  });
+
+  it('Erstellen: „Frei lassen" nur, wenn es einen kleineren Tisch gibt', () => {
+    const nichts = (): void => {};
+    const seite = (sitzWahl: readonly number[]) => (
+      <ErstellenSeite sitzWahl={sitzWahl} sitze={4} oeffentlich={false} botsFuellen botStufe="standard" botStufen={[{ id: 'standard', name: 'Normal' }]} startet={false} fehler={null} onSitze={nichts} onOeffentlich={nichts} onBotsFuellen={nichts} onBotStufe={nichts} onErstellen={nichts} onZurueck={nichts} />
+    );
+    const { rerender } = render(seite(SITZ_WAHL));
+    expect(screen.queryByRole('radio', { name: 'Frei lassen' })).not.toBeInTheDocument();
+    rerender(seite([2, 4]));
+    expect(screen.getByRole('radio', { name: 'Frei lassen' })).toBeInTheDocument();
   });
 
   it('Beitreten: Knopf erst mit vollstaendigem Code, Eingabe in Grossbuchstaben', () => {
