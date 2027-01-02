@@ -243,7 +243,8 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
     if (offen <= 0) return;
     // Nach langer Abwesenheit reicht die eigene Zugzeit nicht für alle ausstehenden Würfe (aufholen.ts).
     const frist = sicht.meinSitz !== null && sicht.amZug === sicht.meinSitz ? netz.view?.turnDeadline ?? null : null;
-    const weg = sicht.fertig ? faelltWegAmEnde(offen, sicht.sitze) : frist === null ? 0 : faelltWeg(offen, frist - Date.now());
+    const andere = sicht.meinSitz === null ? sicht.sitze : sicht.sitze - 1;
+    const weg = sicht.fertig ? faelltWegAmEnde(offen, andere) : frist === null ? 0 : faelltWeg(offen, frist - Date.now());
     if (weg > 0) { setGespielt((g) => (g === gespielt ? g + weg : g)); return; }
     const e = protokoll.current[gespielt];
     if (!e) return;

@@ -39,9 +39,9 @@ describe('Aufholen am Online-Tisch', () => {
   });
 
   it('zeigt nach dem Ende den letzten Durchgang der anderen ganz, aber nicht mehr', () => {
-    // Zu viert: drei Mitspieler mit je drei Würfen.
-    expect([2, 9, 10, 30].map((offen) => faelltWegAmEnde(offen, 4))).toEqual([0, 0, 8, 28]);
-    expect([21, 22].map((offen) => faelltWegAmEnde(offen, 8))).toEqual([0, 20]);
-    expect([2, 3].map((offen) => faelltWegAmEnde(offen, 1))).toEqual([0, 1]);
+    // Drei Mitspieler mit je drei Würfen.
+    expect([2, 9, 10, 30].map((offen) => faelltWegAmEnde(offen, 3))).toEqual([0, 0, 8, 28]);
+    expect([21, 22].map((offen) => faelltWegAmEnde(offen, 7))).toEqual([0, 20]);
+    expect([2, 3].map((offen) => faelltWegAmEnde(offen, 0))).toEqual([0, 1]);
   });
 });

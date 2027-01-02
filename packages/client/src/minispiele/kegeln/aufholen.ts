@@ -46,7 +46,8 @@ export function faelltWeg(offen: number, restMs: number): number {
  * Nach dem Ende drängt keine Zugzeit mehr, aber der Endstand wartet, bis der
  * letzte Wurf gezeigt ist. Den letzten Durchgang der anderen (je bis zu drei
  * Würfe) sieht man noch ganz. War man länger weg, bleiben nur die letzten zwei.
+ * Beim Zuschauen sind alle am Tisch die anderen.
  */
-export function faelltWegAmEnde(offen: number, sitze: number): number {
-  return offen > Math.max(RUHIG_BIS, 3 * (sitze - 1)) ? offen - RUHIG_BIS : 0;
+export function faelltWegAmEnde(offen: number, andere: number): number {
+  return offen > Math.max(RUHIG_BIS, 3 * andere) ? offen - RUHIG_BIS : 0;
 }
