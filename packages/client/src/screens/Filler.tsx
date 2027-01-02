@@ -20,6 +20,7 @@ import type { FillerAufgabe, FillerSicht, Variante } from '../minispiele/filler/
 import { abspielbar, abstandJeFeld, useAutoEndeAbspiel, useWellenTakt, welleVonMir, zurueckgespult } from '../minispiele/filler/abspiel';
 import { abstandJeRing, farbwelle, zurueckgefaerbt } from '../minispiele/filler/farbwelle';
 import { useSpielVorgabe } from '../spiel-vorgabe';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { serverAdresse } from '../laufzeit';
 import { HelleKopfzeile } from '../kopfzeile';
@@ -906,6 +907,21 @@ export function Filler({
           <GastHinweis sitze={tisch.table?.seats ?? []} className="spe-text" />
         </div>
       </SpielRahmen>
+    );
+  }
+
+  // Die Plattform hat abgebrochen, das Modul weiss davon nichts: kein Sieger,
+  // und jeder weitere Zug wuerde abgelehnt.
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        onLeave={verlasseUndZurueck}
+      />
     );
   }
 
