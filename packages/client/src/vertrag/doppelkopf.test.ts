@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type DokoView, doppelkopf } from '@brauweg/game-doppelkopf';
 import { describe, expect, it } from 'vitest';
 

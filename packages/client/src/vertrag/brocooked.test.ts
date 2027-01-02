@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type BroCookedView as ModulSicht, brocooked } from '@brauweg/game-brocooked';
 import { describe, expect, it } from 'vitest';
 

@@ -30,7 +30,7 @@ export interface Kartending extends Punkt { id: string; sorte: Zeichen; art?: st
 /** Haus und Garten bis zum Zaun und der Wildgarten bis zur Hecke, was auch immer noch angebaut wird. Der Rand lässt Platz für die Zeichen an den Toren. */
 export const PLAN = umAlle([GRUND, WILDGARTEN, ...AUSSENWAENDE.map((w) => ({ x0: w.x - w.b / 2, x1: w.x + w.b / 2, z0: w.z - w.t / 2, z1: w.z + w.t / 2 }))], 4);
 /** Nummern wie in STREICHE und in TUNNELNETZE. */
-const SABOTAGEN = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'] as const, NETZE = ['schacht', 'stollen', 'loch', 'kanal'] as const;
+const SABOTAGEN = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung', 'planet'] as const, NETZE = ['schacht', 'stollen', 'loch', 'kanal'] as const;
 
 /** Wo ein Kästchen auf der Karte steht. Das auf dem Riff liegt genau über dem in der Höhle und rückt deshalb zur Seite, sonst sähe man nur eines. */
 export const kastenplatz = ({ x, y, z }: Punkt3): Punkt => (y >= RIFFSIMS.hoehe && x < BECKEN.x0 + 5 && x > BECKEN.x0 && z > BECKEN.z0 ? { x: x + 3, z: z - 2.6 } : { x, z });
@@ -65,7 +65,7 @@ export function dingtext({ sorte, art }: Kartending): string {
   if (sorte === 'ort') return t(`schuhkarton.karte.ort.${art}.text`);
   if (sorte === 'streich') return t(`schuhkarton.karte.streich.${art}.text`);
   if (sorte === 'ausgang') {
-    const auf = t(art === 'grabung' ? 'schuhkarton.karte.ausgang.grabung.text' : 'schuhkarton.karte.ausgang.text').replace('{werkzeug}', t(`schuhkarton.jagd.werkzeug.${WERKZEUG_FUER[art as AusgangArt]}`)), waffe = WAFFE_FUER[art as AusgangArt];
+    const auf = t(art === 'grabung' ? 'schuhkarton.karte.ausgang.grabung.text' : art === 'wurmloch' ? 'schuhkarton.karte.ausgang.wurmloch.text' : 'schuhkarton.karte.ausgang.text').replace('{werkzeug}', t(`schuhkarton.jagd.werkzeug.${WERKZEUG_FUER[art as AusgangArt]}`)), waffe = WAFFE_FUER[art as AusgangArt];
     return waffe ? `${auf} ${t('schuhkarton.karte.ausgang.waffe').replace('{waffe}', t(`schuhkarton.minispiel.panne.${waffe}`))}` : auf;
   }
   return t(`schuhkarton.karte.${sorte}`);

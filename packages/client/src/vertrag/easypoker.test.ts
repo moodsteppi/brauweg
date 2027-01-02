@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type EasyPokerSicht as ModulSicht, easypoker } from '@brauweg/game-easypoker';
 import { describe, expect, it } from 'vitest';
 

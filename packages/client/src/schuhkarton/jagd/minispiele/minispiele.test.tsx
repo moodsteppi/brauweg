@@ -38,6 +38,7 @@ import { JE, type Teil } from '../werkfeld/modell';
 import type { Werkfeld } from '../werkfeld/werkfeld';
 import { QUERFELD, aufBuehne, feldFuer, type Feld, type Ort } from './Buehne';
 import { Minispiel } from './Minispiel';
+import { amRing, HOCH, QUER } from '../werkfeld/planet';
 
 const STUFEN: readonly PflichtStufe[] = ['geht', 'weg', 'kommt'];
 type Eigen = NonNullable<PflichtSicht['eigen']>;
@@ -178,6 +179,15 @@ function guterZug(t: Tisch): void {
       runter(imTopf(w));
       for (let i = 0; i < 60 && t.punkte === vorher; i++) { t.takt(); w += 2 * Math.PI * 1.1 * DT; zieh(imTopf(w)); }
       hoch(imTopf(w));
+      return;
+    }
+    case 'planet': {
+      // Im Kreis gegen den Uhrzeigersinn, eine Umdrehung je Zug.
+      const vorher = t.punkte, auf = (g: number): Ort => amRing(hochkant ? HOCH : QUER, g);
+      let g = 0;
+      runter(auf(g));
+      for (let i = 0; i < 80 && t.punkte === vorher && !geschafft(); i++) { t.takt(); g -= 360 * 0.7 * DT; zieh(auf(g)); }
+      hoch(auf(g));
       return;
     }
     case 'rohr': tippe(rohr(t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!)); return;
@@ -877,7 +887,7 @@ describe('Rahmen', () => {
     for (const art of SPIELE) {
       const f = feldFuer(art, true), ziele = { kessel: [KANNE], fliege: [fliegeBei({ x: 0, y: 0 }), fliegeBei({ x: 1, y: 1 })], suppe: [imTopf(0, 116), imTopf(Math.PI, 116)], kabel: [0, 3].flatMap((i) => [kabel(i), stecker(i)]), socken: [0, 2, 6, 8].map(socke),
         rohr: [rohr({ spalte: 0, zeile: 0 }), rohr({ spalte: 2, zeile: 2 })], muell: [muell()], katze: [...schleuder(0.4), ...schleuder(-0.4)], teller: [0, 1, 2, 3].map(teller), buecher: [korb(0.1), korb(0.9)],
-        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()], motor: [0, 1, 2, 3, 4].map(motorstecker), wanne: [rad(0), rad(1)], heizung: [0, 1, 2].map(heizrad) }[art];
+        lampe: [0.1, 0.84].flatMap((lang) => [0.15, 0.84].map((kurz) => sicherung({ lang, kurz }))), schalter: [0, 1, 2, 3].map(schalter), fernseher: [ausknopf()], motor: [0, 1, 2, 3, 4].map(motorstecker), wanne: [rad(0), rad(1)], planet: [0, 90, 180, 270].map((g) => amRing(HOCH, g)), heizung: [0, 1, 2].map(heizrad) }[art];
       for (const z of ziele) expect(z.x - 32 >= f.x && z.x + 32 <= f.x + f.b && z.y - 32 >= f.y && z.y + 32 <= f.y + f.h, `${art} ${z.x}, ${z.y}`).toBe(true);
     }
   });
@@ -939,6 +949,8 @@ describe.each([['Controller', mitPad], ['Tastatur', mitTasten]] as const)('Mit %
     fliege: (t) => { fahre(t, () => fliegeBei(t.aufgabe('fliege')), 'zeiger', false); drueck(t); },
     // Mit dem Stick im Kreis, mit den Pfeilen halten und rechtzeitig loslassen.
     suppe: (t) => { const vorher = t.punkte; for (let i = 0, w = 0; i < 80 && t.punkte === vorher; i++, w += 2 * Math.PI * 1.1 * DT) { if (womit === 'Controller') b.richtung(Math.cos(w), Math.sin(w)); else b.richtung(i % 20 < 11 ? 1 : 0, 0); t.takt(); } },
+    // Im Kreis gegen den Uhrzeigersinn: mit dem Stick, oder indem man links gedrückt hält.
+    planet: (t) => { const vorher = t.punkte; for (let i = 0, w = 0; i < 80 && t.punkte === vorher; i++, w -= 2 * Math.PI * 0.7 * DT) { if (womit === 'Controller') b.richtung(Math.cos(w), Math.sin(w)); else b.richtung(-1, 0); t.takt(); } },
     kabel: (t) => { const a = t.aufgabe('kabel'), i = a.verbunden.indexOf(null); fahre(t, () => kabel(i)); drueck(t); fahre(t, () => stecker(passt(a, i))); drueck(t); },
     socken: (t) => { for (const i of paar(t.aufgabe('socken'))) { fahre(t, () => socke(i)); drueck(t); } },
     rohr: (t) => { const ziel = t.aufgabe('rohr').teile.find((e) => !rohrPasst(e))!; if (stehen(RAHMEN).length === 0) schritt(t, 1, 0); fahre(t, () => rohr(ziel), RAHMEN); drueck(t); },

@@ -79,7 +79,8 @@ export const tunnelstoff = (lang: number): ShaderMaterial => new ShaderMaterial(
 
 /** Alles, was im Rücken der Kulisse ist. `uAuge`: von wo man den Planeten sieht, im Maß von planet/shader.ts. `uWolken`: So dicht fliegen sie vorbei; sie strömen aus der Richtung `uVoran`. `uTag` 1: der Himmel über der Wiese. */
 export const himmelstoff = (): ShaderMaterial => new ShaderMaterial({
-  side: BackSide, vertexShader: ECKEN,
+  // So fein rechnet der Planet seine Lufthülle (fenster.ts); hier füllt er das halbe Bild, also reicht wenig.
+  side: BackSide, defines: { LUFTSCHRITTE: 4 }, vertexShader: ECKEN,
   uniforms: {
     uMitte: { value: new Vector3() }, uSonne: { value: new Vector3(-0.42, 0.62, 0.66).normalize() }, uZeit: { value: 0 }, uDa: { value: 0 }, uHalb: { value: new Vector3(1, 1, 0) }, uSchiffe: { value: Array.from({ length: 5 }, () => new Vector3(0, 1, 0)) },
     tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null }, uAuge: { value: new Vector3(0, 0, 12) }, uWolken: { value: 0 }, uVoran: { value: new Vector3(0, 0, -1) }, uTag: { value: 0 }, uDreht: { value: 0 },
