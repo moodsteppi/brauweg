@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type CambioView, cambio } from '@brauweg/game-cambio';
 import { describe, expect, it } from 'vitest';
 

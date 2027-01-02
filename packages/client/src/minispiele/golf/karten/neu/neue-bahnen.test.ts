@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Prüft die 30 Bahnen der neuen Kurse (Paket D von „Golf neu", seit dem
  * 06.12.2026 mit den beiden Expertenkursen).

@@ -1,0 +1,362 @@
+import { readFileSync } from 'node:fs';
+
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { api, ApiError, gruppeApi, type GameSummary, type GruppenAbruf, type GruppenSicht } from '../api';
+import { t } from '../i18n';
+import { probeKonto } from '../screens/probe-konto';
+import { setzeKalenderFrei, setzeNichtHier } from '../umfang';
+import { StartGruppe } from './StartGruppe';
+
+/*
+ * Wählt die Führung im Web etwas, das im Katalog der App fehlt, stand dort ersatzweise das erste eigene Spiel
+ * („Bereit? Doppelkopf“), und der Start ließ das Mitglied allein zurück (01.01.2027). Poker steht in
+ * StartGruppe.alterserver.test.tsx; hier geht es um alles andere, am neuen Server.
+ */
+
+const stand = vi.hoisted(() => ({ abruf: null as GruppenAbruf | null, app: true, look: '' }));
+vi.mock('../laufzeit', async (original) => ({
+  ...(await original<typeof import('../laufzeit')>()),
+  get inApp() {
+    return stand.app;
+  },
+}));
+// Cup-Schild für jedes Spiel, und gemerkt, für welches Spiel die Startseite einen Look will.
+vi.mock('../cup/useCupBoost', () => ({ useCupBoost: () => 2 }));
+vi.mock('./kulisse', async (original) => ({
+  ...(await original<typeof import('./kulisse')>()),
+  useKulisse: (spiel: string) => {
+    stand.look = spiel;
+    return null;
+  },
+}));
+vi.mock('./echteGruppe', async (original) => ({
+  ...(await original<typeof import('./echteGruppe')>()),
+  // `setze` übernimmt die Antwort wie in echt; neu gezeichnet wird mit dem nächsten Stand des Knopfs.
+  useEchteGruppe: () => ({ art: 'echt', abruf: stand.abruf, neu: vi.fn(), setze: (abruf: GruppenAbruf) => { stand.abruf = abruf; } }),
+}));
+
+const FEHLT = 'Dieses Spiel fehlt hier';
+const spiel = (id: string, availability: GameSummary['availability'] = 'playable'): GameSummary =>
+  ({ id, nameKey: `game.${id}`, seatCounts: [2, 4], availability }) as GameSummary;
+/** Golf und Eiland sind in dieser App noch „bald“. */
+const LISTE = [spiel('doppelkopf'), spiel('skat'), spiel('eiland', 'preview'), spiel('golf', 'preview')];
+
+/** k1 führt im Web, k2 sitzt an diesem Gerät. */
+function sicht(mehr: Partial<GruppenSicht> = {}, bereit = false): GruppenSicht {
+  return {
+    id: 'g1', code: 'ABCD', fuehrt: 'k1', ich: 'k2',
+    mitglieder: [
+      { id: 'k1', name: 'Eisvogel', bereit: false, online: true, emote: null, skin: null },
+      { id: 'k2', name: 'Tom', bereit, online: true, emote: null, skin: null },
+    ],
+    modus: { spiel: 'doppelkopf', art: null, auffuellen: 'online' }, tisch: null, suche: null, ...mehr,
+  };
+}
+const eiland: Partial<GruppenSicht> = { modus: { spiel: 'eiland', art: 'klar', auffuellen: 'online' } };
+
+let neuZeichnen: (() => void) | null = null;
+async function zeige(gruppe: GruppenSicht, konto: { cup?: undefined } = {}): Promise<HTMLButtonElement> {
+  stand.abruf = { gruppe, einladungen: [], freunde: [], clan: null };
+  const seite = (): React.JSX.Element => <StartGruppe me={probeKonto({ displayName: 'Tom', ...konto })} onPick={vi.fn()} onHeute={vi.fn()} onBelohnungen={vi.fn()} onShop={vi.fn()} />;
+  // `act` wartet die Spielliste ab, sofern sie kommt.
+  await act(async () => {
+    const { rerender } = render(seite());
+    neuZeichnen = () => rerender(seite());
+  });
+  return document.querySelector<HTMLButtonElement>('.sg-spielen')!;
+}
+/** Die nächste Abfrage bringt diesen Stand. */
+async function danach(gruppe: GruppenSicht): Promise<void> {
+  stand.abruf = { ...stand.abruf!, gruppe };
+  await act(async () => neuZeichnen!());
+}
+/** Nichts am Knopf oder dahinter stammt vom Ersatzspiel. */
+function erwarteKeinErsatz(knopf: HTMLElement): void {
+  expect(knopf).not.toHaveTextContent('Doppelkopf');
+  expect(knopf.getAttribute('aria-label')).not.toContain('Doppelkopf');
+  expect(knopf.querySelector<HTMLElement>('.sg-medaillon i')!.style.backgroundImage).toBe('');
+  expect(stand.look).toBe('');
+  expect(screen.queryByText(t('cup.lobby.boost'))).toBeNull();
+}
+const suche = (gameId: string): Partial<GruppenSicht> => ({ suche: { gameId, restMs: 15_000, suchende: 2 } });
+const klick = (knopf: HTMLElement): Promise<void> => act(async () => { fireEvent.click(knopf); });
+
+beforeEach(() => {
+  stand.app = true;
+  vi.spyOn(api, 'games').mockResolvedValue(LISTE);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+  setzeKalenderFrei(null);
+  setzeNichtHier(null);
+  stand.abruf = null;
+});
+
+it('Raid in der App: Der Knopf sagt, dass er fehlt, und niemand sagt zu', async () => {
+  const bereit = vi.spyOn(gruppeApi, 'bereit');
+  const knopf = await zeige(sicht({ ziel: 'raid', teamgroesse: 'duo' }));
+  expect(knopf).toHaveTextContent(FEHLT);
+  expect(knopf).not.toHaveTextContent('Doppelkopf');
+  await klick(knopf);
+  expect(bereit).not.toHaveBeenCalled();
+  expect(screen.getByText('Den Göttingen Raid gibt es nur im Browser und am PC. Bitte um ein anderes Spiel oder verlass die Gruppe.')).toBeInTheDocument();
+});
+
+it('Raid in der App: auch solange die Spielliste lädt', async () => {
+  vi.mocked(api.games).mockReturnValue(new Promise(() => {}));
+  expect(await zeige(sicht({ ziel: 'raid' }))).toHaveTextContent(FEHLT);
+});
+
+it('Raid in der App: Eine frühere Zusage lässt sich zurücknehmen', async () => {
+  const gruppe = sicht({ ziel: 'raid' }, true);
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(gruppe);
+  await klick(await zeige(gruppe));
+  expect(bereit.mock.calls).toEqual([[false]]);
+});
+
+it('Raid im Browser: wie immer, mit Zusage', async () => {
+  stand.app = false;
+  const gruppe = sicht({ ziel: 'raid' });
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(gruppe);
+  const knopf = await zeige(gruppe);
+  expect(knopf).toHaveTextContent('Göttingen Raid');
+  await klick(knopf);
+  expect(bereit.mock.calls).toEqual([[true]]);
+});
+
+it('ein „bald“-Spiel: Der Knopf sagt, dass es fehlt, und der Server lehnt die Zusage ab', async () => {
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new ApiError('gameNotPlayable', 'error.gameNotPlayable', 404));
+  const knopf = await zeige(sicht(eiland));
+  expect(knopf).toHaveTextContent(FEHLT);
+  expect(knopf).not.toHaveTextContent('Doppelkopf');
+  await klick(knopf);
+  expect(bereit.mock.calls).toEqual([[true]]);
+  expect(screen.getByText(t('sg.meldung.fehltHier'))).toBeInTheDocument();
+  expect(screen.queryByText(t('error.gameNotPlayable'))).toBeNull();
+});
+
+it('ein „bald“-Spiel nach veralteter Liste: Nimmt der Server die Zusage an, kommt kein Hinweis', async () => {
+  const gruppe = sicht(eiland);
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(gruppe);
+  await klick(await zeige(gruppe));
+  expect(bereit.mock.calls).toEqual([[true]]);
+  expect(screen.queryByText(t('sg.meldung.fehltHier'))).toBeNull();
+});
+
+it('die Führung selbst sieht weiter ihr Ersatzspiel', async () => {
+  const knopf = await zeige(sicht({ ...eiland, ich: 'k1' }));
+  expect(knopf).toHaveTextContent('Doppelkopf');
+  expect(knopf).not.toHaveTextContent(FEHLT);
+});
+
+it('am alten Server bleibt es beim Ersatzspiel', async () => {
+  expect(await zeige(sicht(eiland), { cup: undefined })).toHaveTextContent('Doppelkopf');
+});
+
+it('die Golf-Vorgabe einer neuen Gruppe hat niemand gewählt: Ersatzspiel wie bei der Führung', async () => {
+  const knopf = await zeige(sicht({ modus: { spiel: 'golf', art: null, auffuellen: 'online' } }));
+  expect(knopf).toHaveTextContent('Doppelkopf');
+  expect(knopf).not.toHaveTextContent(FEHLT);
+});
+
+it('ein gewählter Golfkurs fehlt dagegen, wenn Golf hier noch nicht da ist', async () => {
+  expect(await zeige(sicht({ modus: { spiel: 'golf', art: 'burghof', auffuellen: 'online' } }))).toHaveTextContent(FEHLT);
+});
+
+it.each([
+  ['lädt noch', () => new Promise<GameSummary[]>(() => {})],
+  ['kam nicht an', () => Promise.reject(new Error('offline'))],
+])('die Spielliste %s: kein „fehlt hier“, sondern der eigene Name', async (_, antwort) => {
+  vi.mocked(api.games).mockImplementation(antwort);
+  const knopf = await zeige(sicht(eiland));
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveTextContent('Eiland');
+  erwarteKeinErsatz(knopf);
+});
+
+// Beide Wege nehmen auch ein Gerät mit, dessen Türchen dafür noch zu ist.
+it.each([
+  ['Arena', { arena: 'ice-clash' }, null, 'Bro Ice Clash'],
+  ['Arena, Türchen zu', { arena: 'ice-clash' }, ['doppelkopf'], 'Bro Ice Clash'],
+  ['Schuhkarton', { ziel: 'schuhkarton' }, null, 'Schuhkarton'],
+  ['Schuhkarton, Türchen zu', { ziel: 'schuhkarton' }, ['doppelkopf'], 'Schuhkarton'],
+] as const)('%s: kein „fehlt hier“, auch wenn darunter noch ein fehlendes Spiel steht', async (_, wahl, tueren, name) => {
+  setzeKalenderFrei(tueren);
+  const gruppe = sicht({ ...eiland, ...wahl });
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(gruppe);
+  const knopf = await zeige(gruppe);
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveTextContent(name);
+  if (tueren) erwarteKeinErsatz(knopf);
+  await klick(knopf);
+  expect(bereit.mock.calls).toEqual([[true]]);
+});
+
+it('eine laufende Suche nach einem Spiel aus dem Katalog nennt es', async () => {
+  const knopf = await zeige(sicht({ modus: { spiel: 'skat', art: null, auffuellen: 'online' }, suche: { gameId: 'skat', restMs: 15_000, suchende: 2 } }));
+  expect(knopf).toHaveTextContent('Skat');
+  expect(knopf).not.toHaveTextContent(FEHLT);
+});
+
+it('die Golf-Reise allein bleibt die Golf-Reise', async () => {
+  const me = probeKonto({ displayName: 'Tom' });
+  window.localStorage.setItem('brauweg.heimspiel.' + me.id, JSON.stringify({ spiel: 'golf', art: 'burghof', reise: true }));
+  const gruppe = sicht({ ich: 'k2', fuehrt: 'k2' });
+  expect(await zeige({ ...gruppe, mitglieder: gruppe.mitglieder.slice(1) })).not.toHaveTextContent(FEHLT);
+});
+
+it('lehnt der Server bei der Golf-Vorgabe ab, steht trotzdem nicht da, dass das Spiel fehlt', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new ApiError('gameNotPlayable', 'error.gameNotPlayable', 404));
+  await klick(await zeige(sicht({ modus: { spiel: 'golf', art: null, auffuellen: 'online' } })));
+  expect(screen.queryByText(t('sg.meldung.fehltHier'))).toBeNull();
+});
+
+it('nimmt der Server die Zusage für ein „bald“-Spiel an, steht da, auf wen man wartet', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(sicht(eiland, true));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  expect(knopf).toHaveTextContent('Warte auf Eisvogel · tippen: zurück');
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveAccessibleName(`Bereit · ${t('game.eiland')}`);
+  expect(knopf.querySelector<HTMLElement>('.sg-medaillon i')!.style.backgroundImage).toBe('');
+  // Auch die nächste Abfrage und der Countdown ändern daran nichts.
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent('Warte auf Eisvogel');
+  await danach(sicht({ ...eiland, countdownRest: 0 }, true));
+  expect(knopf).toHaveTextContent(t('game.eiland'));
+  expect(knopf).not.toHaveTextContent(FEHLT);
+});
+
+it('wer im Web zugesagt hat und dann die App öffnet, liest weiter, dass das Spiel fehlt', async () => {
+  const knopf = await zeige(sicht(eiland, true));
+  expect(knopf).toHaveTextContent(FEHLT);
+  expect(knopf).toHaveAccessibleName(`Bereit · ${FEHLT}`);
+  expect(knopf).not.toHaveTextContent('Warte auf');
+});
+
+// Danach steht dieselbe Zusage wieder da, kommt aber nicht mehr von diesem Gerät (etwa aus dem Web).
+it.each([
+  ['einer Rücknahme', sicht(eiland)],
+  ['einem anderen Spiel', sicht({ modus: { spiel: 'golf', art: 'burghof', auffuellen: 'online' } }, true)],
+  ['einer anderen Gruppe', sicht({ ...eiland, id: 'g2' }, true)],
+])('nach %s gilt die angenommene Zusage nicht mehr', async (_, dazwischen) => {
+  vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(sicht(eiland, true));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  await danach(dazwischen);
+  expect(knopf).toHaveTextContent(FEHLT);
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent(FEHLT);
+});
+
+it('die Suche nach einem „bald“-Spiel nennt dieses Spiel', async () => {
+  const knopf = await zeige(sicht({ ...eiland, ...suche('eiland') }, true));
+  expect(knopf.querySelector('small')).toHaveTextContent(`Geschätzt ~30 s · ${t('game.eiland')}`);
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).not.toHaveTextContent('Doppelkopf');
+});
+
+it('auch wer führt, liest in der Suche nicht das Ersatzspiel', async () => {
+  const knopf = await zeige(sicht({ ...eiland, ...suche('eiland'), ich: 'k1' }));
+  expect(knopf.querySelector('small')).toHaveTextContent(t('game.eiland'));
+  erwarteKeinErsatz(knopf);
+});
+
+it.each([
+  ['nicht in der Liste steht', LISTE],
+  ['einen Namen hat, den diese App nicht kennt', [...LISTE, spiel('neuland', 'preview')]],
+])('die Suche nach einem Spiel, das %s, bleibt neutral', async (_, liste) => {
+  vi.mocked(api.games).mockResolvedValue(liste);
+  const knopf = await zeige(sicht({ modus: { spiel: 'neuland', art: null, auffuellen: 'online' }, ...suche('neuland') }, true));
+  expect(knopf.querySelector('small')!.textContent).toBe('Geschätzt ~30 s · Gewähltes Spiel');
+});
+
+it('Raid in der App: Der Hinweis bleibt auch während einer Suche', async () => {
+  expect((await zeige(sicht({ ziel: 'raid', ...suche('eiland') }))).querySelector('small')!.textContent).toBe(FEHLT);
+});
+
+it('der Raid-Hinweis ist ganz zu lesen: vier Zeilen und sechs Sekunden', async () => {
+  const knopf = await zeige(sicht({ ziel: 'raid' }));
+  vi.useFakeTimers();
+  try {
+    await klick(knopf);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_900); });
+    expect(screen.getByText(t('sg.meldung.raidFehltGruppe'))).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(screen.queryByText(t('sg.meldung.raidFehltGruppe'))).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+  const css = readFileSync('src/startseite/bereit.css', 'utf8');
+  expect(/\.sg \.sg-meldung > span \{[^}]*line-clamp: (\d)/.exec(css)?.[1]).toBe('4');
+});
+
+it('die Suche nach einem Spiel, das in der Liste fehlt, nennt es trotzdem', async () => {
+  const kart = { modus: { spiel: 'kart', art: null, auffuellen: 'online' } } as const;
+  const knopf = await zeige(sicht({ ...kart, ...suche('kart') }, true));
+  expect(knopf.querySelector('small')!.textContent).toBe('Geschätzt ~30 s · Kartrennen');
+});
+
+it('wechselt die Wahl auf den Schuhkarton hinter geschlossenem Türchen, nennt die Blase ihn', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  await zeige(sicht());
+  await danach(sicht({ ziel: 'schuhkarton' }));
+  expect(screen.getByText('hat Schuhkarton gewählt')).toBeInTheDocument();
+});
+
+describe.each([
+  ['Schuhkarton', { spiel: 'schuhkarton' }],
+  ['Browort', { spiel: 'browort' }],
+  ['Golf-Reise', { spiel: 'golf', art: 'burghof', reise: true }],
+])('allein, hier zuletzt %s gewählt, und im Web läuft eine Suche', (_, gemerkt) => {
+  const zeigeAllein = (spielId: string): Promise<HTMLButtonElement> => {
+    // Golf muss hier spielbar sein, sonst stünde die Reise gar nicht erst im Katalog.
+    vi.mocked(api.games).mockResolvedValue([...LISTE.filter((s) => s.id !== 'golf'), spiel('golf')]);
+    window.localStorage.setItem('brauweg.heimspiel.' + probeKonto().id, JSON.stringify(gemerkt));
+    const gruppe = sicht({ fuehrt: 'k2', modus: { spiel: spielId, art: null, auffuellen: 'online' }, ...suche(spielId) });
+    return zeige({ ...gruppe, mitglieder: gruppe.mitglieder.slice(1) });
+  };
+
+  it('nach Skat: Skat steht da', async () => {
+    expect((await zeigeAllein('skat')).querySelector('small')!.textContent).toBe('Geschätzt ~30 s · Skat');
+  });
+
+  it('nach Poker: Hinweis, und „Gegen Bots“ ist gesperrt', async () => {
+    setzeNichtHier(['easypoker']);
+    const knopf = await zeigeAllein('easypoker');
+    expect(knopf.querySelector('small')!.textContent).toBe(FEHLT);
+    expect(screen.getByRole('button', { name: t('sg.gegenBots') })).toBeDisabled();
+  });
+});
+
+it('geht nur die Antwort auf die Zusage verloren, steht trotzdem da, auf wen man wartet', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new TypeError('Failed to fetch'));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  expect(knopf).toHaveTextContent(FEHLT);
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent('Warte auf Eisvogel');
+});
+
+it('lehnt der Server die Zusage ab, zählt eine spätere aus dem Web nicht als eigene', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new ApiError('gameNotPlayable', 'error.gameNotPlayable', 404));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent(FEHLT);
+});
+
+it('kam die Zusage nie an und wechselt die Wahl, zählt eine spätere aus dem Web nicht als eigene', async () => {
+  vi.spyOn(gruppeApi, 'bereit').mockRejectedValue(new TypeError('Failed to fetch'));
+  const knopf = await zeige(sicht(eiland));
+  await klick(knopf);
+  await danach(sicht());
+  await danach(sicht(eiland));
+  await danach(sicht(eiland, true));
+  expect(knopf).toHaveTextContent(FEHLT);
+});

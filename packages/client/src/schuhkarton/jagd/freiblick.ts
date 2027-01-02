@@ -603,7 +603,8 @@ export class Freiblick {
   anwenden(wurzel: Object3D): void {
     wurzel.traverse((o) => {
       const m = (o as { material?: Material | Material[] }).material;
-      for (const s of Array.isArray(m) ? m : m ? [m] : []) this.stoff(s);
+      // `weitereStoffe`: was ein Netz erst später trägt (der Kasten des kleinen Planeten während der Inkursion).
+      for (const s of [...(Array.isArray(m) ? m : m ? [m] : []), ...((o.userData.weitereStoffe ?? []) as Material[])]) this.stoff(s);
     });
   }
 

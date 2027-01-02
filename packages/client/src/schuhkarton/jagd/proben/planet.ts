@@ -19,7 +19,7 @@ szene.background = new Color('#6d6488');
 const k = new Bastler(), je = (was: string): Bone => k.gelenk(`${was}-terrarien`), a = { k, boden: je('boden'), fest: je('fest'), krone: je('krone'), wand: je('wand'), oben: je('oben'), loch: je('loch') };
 const gruppe = new Group(), h = { terrarien: a } as unknown as Haus, P = PLANETARIUM;
 k.an(a.boden, () => k.bei(amBoden(P.x, 0, P.z), () => k.blatt([[-9, -9], [9, -9], [9, 9], [-9, 9]], { farbe: '#57506f', muster: 'dielen', gross: 2 })));
-bauePlanetentisch(h, fein);
+bauePlanetentisch(h);
 const fertig = k.fertig(gruppe, fein ? 'hoch' : 'niedrig', 0.6), fenster = new Planetenfenster(false, undefined, fein);
 gruppe.add(...fenster.teile);
 const sonne = new DirectionalLight('#fff3da', 2); sonne.position.set(P.x - 10, 30, P.z - 12); sonne.target.position.set(P.x, 0, P.z);

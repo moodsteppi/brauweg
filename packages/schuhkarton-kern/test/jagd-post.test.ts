@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DINGE, DINGMASS, DURCHGAENGE, HOCHPLATTEN, MOEBEL, dingFlaeche, dingPasst, raumBei, unterkante } from '../src/jagd/arena.js';
 import { BRIEFSCHLITZ, FUNDPLATZ, FUSSMATTE, POST, POSTDAUER, POSTPLAETZE } from '../src/jagd/briefschlitz.js';
+import { neueLauffigur } from '../src/jagd/bewegung.js';
 import { GARTENTUEREN } from '../src/jagd/grund.js';
 import { KRACHMACHER, aufKrach, grobeRichtung } from '../src/jagd/krach.js';
 import { postding } from '../src/jagd/post.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { ausgangZu } from '../src/jagd/tun.js';
 import { versetze } from '../src/jagd/welt.js';
-import { DT, KRACH, MENSCH, RUNDE, TAKT } from '../src/jagd/werte.js';
+import { DT, FLITZER, KRACH, MENSCH, RUNDE, TAKT } from '../src/jagd/werte.js';
 import { gemeldet, greife, handUeber, runde, rundeMitAlien, takte } from './jagd-hilfe.js';
 
 /** Alles steht still, und gleich klappert es. */
@@ -121,4 +122,14 @@ test('kennen die Menschen schon jedes Werkzeug, sind es nur Briefe', () => {
   const vorher = structuredClone(r.welt.werkzeuge);
   bisSieLiegt(r);
   assert.deepEqual([r.welt.werkzeuge, gemeldet(r, 'postfund').length, r.welt.dinge[postding(1)]!.lage], [vorher, 0, 'steht']);
+});
+
+test('parkt auf der Matte der Flitzer, legt sich der Stapel daneben und nicht darauf', () => {
+  const r = rundeMitAlien(1), nr = postding(1);
+  const fl = r.welt.flitzer = { ...neueLauffigur({ ...POSTPLAETZE[0]!, y: 0 }), lage: 'steht', fahrer: null };
+  r.welt.post.wann = [r.welt.zeit + 0.1];
+  for (let i = 0; i < 400 && r.welt.dinge[nr]!.lage !== 'steht'; i++) r.schritt();
+  const d = r.welt.dinge[nr]!, f = dingFlaeche(nr, d);
+  assert.equal(d.lage, 'steht');
+  assert.ok(Math.max(Math.abs(fl.x - f.x) - f.b / 2, Math.abs(fl.z - f.z) - f.t / 2) >= FLITZER.radius - 0.05, `${d.x} ${d.z}`);
 });

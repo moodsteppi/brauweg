@@ -8,6 +8,7 @@ import type { Runde } from '../src/jagd/runde.js';
 import type { AusgangArt, Menschenzahl } from '../src/jagd/typen.js';
 import { ALIEN, DT, RUNDE } from '../src/jagd/werte.js';
 import { botsVon, lausche, mit } from './jagd-bots-hilfe.js';
+import { versetze } from '../src/jagd/welt.js';
 import { BESETZUNGEN, runde, takte } from './jagd-hilfe.js';
 
 /** Eine Runde ohne Hand, bis alle draußen sind oder die Zeit um ist. */
@@ -42,6 +43,23 @@ test('auch wenn nur ein Ausgang nicht vernagelt ist, findet er ihn und sein Werk
     });
     assert.deepEqual([r.welt.ergebnis!.sieger, r.welt.durchgaenge[nr]!.zustand], ['menschen', 'offen'], art);
   }
+});
+
+test('den Sternring holt er auch, wenn ein anderes Werkzeug etwas näher liegt, aber nicht um jeden Preis', () => {
+  const zuerst = (naeher: { x: number; z: number }): string => {
+    const r = runde(1, 5, true), { welt } = r, [f] = welt.menschen;
+    r.setzeBot(0, false);
+    versetze(f!, { x: 37, y: 0, z: 13 });
+    welt.schluessel.da = welt.schluessel.noetig;
+    const klappe = AUSGAENGE.find((d) => d.art === 'klappe')!, loch = AUSGAENGE.find((d) => d.art === 'wurmloch')!;
+    for (const d of AUSGAENGE) Object.assign(welt.durchgaenge[d.nr]!, d === klappe || d === loch ? { zustand: 'verriegelt', farbe: d === loch ? 1 : 0, entdeckt: true } : { zustand: 'zu', farbe: null, entdeckt: true });
+    welt.werkzeuge = [{ art: WERKZEUG_FUER.wurmloch, farbe: 1, x: 35.6, y: 0, z: 1.4, gesehen: true, da: false }, { art: WERKZEUG_FUER.klappe, farbe: 0, ...naeher, y: 0, gesehen: true, da: false }];
+    for (let i = 0; i < 40 * 20 && welt.werkzeuge.every((w) => !w.da); i++) { welt.alien.hand = { x: -30, y: ALIEN.schweben, z: 60 }; r.schritt(); }
+    return welt.werkzeuge.find((w) => w.da)?.art ?? 'keines';
+  };
+  assert.equal(zuerst({ x: 35.8, z: 21.4 }), WERKZEUG_FUER.wurmloch);
+  // Darüber stolpert er: Liegenlassen wäre dumm.
+  assert.equal(zuerst({ x: 36.6, z: 11 }), WERKZEUG_FUER.klappe);
 });
 
 // ---------------------------------------------------------------- Ganze Runden

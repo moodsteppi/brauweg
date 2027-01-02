@@ -5,11 +5,11 @@
  * von weiter weg auf und verrät auch gleich seinen Ausgang, denn beide haben dieselbe Farbe. Wer darüberläuft, nimmt es mit. Was einer weiß oder hat, haben alle, wie bei den Schlüsseln: Sonst wäre die Runde mit dem
  * verloren, der gerade im Schuhkarton sitzt.
  * Kennen sie alle drei, die gehen, oder alle vier, die nicht gehen, ist der Rest klar und steht auch auf der Karte. Die Grabung zählt dabei nicht mit: Sie liegt unter der
- * Erde, und dort bemerkt sie nur, wer selbst unten ist.
+ * Erde, und dort bemerkt sie nur, wer selbst unten ist. Das Wurmloch auch nicht, denn es geht jede Runde.
  * Schreibt: durchgaenge (entdeckt), werkzeuge. Meldet: entdeckt, werkzeugGesehen, werkzeug.
  * Ausgelost wird in start(), nach durchgang.ts: für jeden Ausgang, der geht, sein Werkzeug an eine Ablage in einem anderen Zimmer.
  */
-import { ABLAGEN, AUSGAENGE, FLIEGERWEG, GRABUNG, WERKZEUG_FUER, freieSicht, raumBei } from './arena.js';
+import { ABLAGEN, AUSGAENGE, FLIEGERWEG, GELOSTE, WERKZEUG_FUER, WURMLOCH, freieSicht, raumBei } from './arena.js';
 import { wirdGefuehrt } from './bewegung.js';
 import { ausgangZu } from './tun.js';
 import { imStadt } from './stadt.js';
@@ -25,7 +25,9 @@ export const erkunden: RegelteilFabrik = () => ({
     const frei = [...ABLAGEN];
     for (const d of AUSGAENGE) {
       if (welt.durchgaenge[d.nr]!.zustand === 'zu') continue;
-      const hier = raumBei(d.a.x, d.a.z), woanders = frei.filter((p) => raumBei(p.x, p.z) !== hier), ort = woanders[Math.floor(zufall() * woanders.length)]!;
+      const hier = raumBei(d.a.x, d.a.z);
+      // Der Sternring liegt am anderen Ende der Karte: Das Wurmloch geht jede Runde, dafür ist der Weg dorthin weit.
+      const woanders = frei.filter((p) => raumBei(p.x, p.z) !== hier && (d !== WURMLOCH || weit(p, d.a) >= ERKUNDEN.ringWeit)), ort = woanders[Math.floor(zufall() * woanders.length)]!;
       frei.splice(frei.indexOf(ort), 1);
       welt.werkzeuge.push({ art: WERKZEUG_FUER[d.art as AusgangArt], farbe: welt.durchgaenge[d.nr]!.farbe!, x: ort.x, y: ort.y, z: ort.z, gesehen: false, da: false });
     }
@@ -43,7 +45,7 @@ export const erkunden: RegelteilFabrik = () => ({
       s.entdeckt = true;
       k.melde({ art: 'entdeckt', mensch: f.id, durchgang: d.nr, moeglich: s.zustand !== 'zu', ...d.a });
     }
-    const alle = AUSGAENGE.filter((d) => d !== GRABUNG).map((d) => durchgaenge[d.nr]!), offen = alle.filter((s) => !s.entdeckt);
+    const alle = GELOSTE.map((d) => durchgaenge[d.nr]!), offen = alle.filter((s) => !s.entdeckt);
     if (offen.length > 0 && (offen.every((s) => s.zustand === 'zu') || offen.every((s) => s.zustand !== 'zu'))) for (const s of offen) s.entdeckt = true;
     for (const w of werkzeuge) {
       if (w.da) continue;

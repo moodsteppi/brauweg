@@ -5,12 +5,12 @@
  * ihm nur die Sicht zurechtgelegt und aus der Antwort eine Beschriftung. Dazu kommt, wer gerade gar nicht drücken kann.
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
-import { DURCHGAENGE, LEITER, umkehrbar } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DURCHGAENGE, LEITER, umkehrbar, WURMLOCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { vorFisch } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import { eimerPause } from '@brauweg/schuhkarton-kern/jagd/eimer';
 import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { lageVon } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
-import { aliensIn, alleSchluessel, dachFrei, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorEimer, vorStreich, vorTerrarium, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { aliensIn, alleSchluessel, dachFrei, freigeschaltet, istVersorgt, kannAnsetzen, kannKnacken, streicheAus, streichpause, vorDurchgang, vorEimer, vorStreich, vorTerrarium, werkzeugFuer, wirkungVonTun, type TunLage } from '@brauweg/schuhkarton-kern/jagd/tun';
 import type { Ausgangfarbe, MenschSicht, Sicht, WerkzeugArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { klebelage } from '@brauweg/schuhkarton-kern/jagd/wandkleben';
 import { ALIEN, FARBEIMER, TERRARIUMWERTE, WURF } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -38,7 +38,7 @@ export type TatArt =
   /** Sabotagen: das Aufziehauto in den Lichtschalter, die Dominosteine als Köder, den Laser aufs Wasserrohr, den Fernseher an, den Motor vom Raumschiff an. */
   | 'auto' | 'domino' | 'laser' | 'fernseher' | 'motor'
   /** Im Bad den Wasserhahn auf, bis die Wanne überläuft; im Heizraum das Ventil am Kessel zu weit, bis es in allen Rohren klopft. */
-  | 'hahn' | 'heizung'
+  | 'hahn' | 'heizung' | 'planet'
   /** Der dicke Knopf in der Garage: Er klappt das Dach auf und wieder zu. */
   | 'dach'
   /** Der große Farbeimer oben auf seinem Brett. */
@@ -121,7 +121,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   flieger: lageVon(sicht.flieger, sicht.zeit),
 });
 /** Nummern wie in STREICHE. */
-const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung'];
+const STREICHTAT: readonly TatArt[] = ['auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung', 'planet'];
 /** Eine Null stünde da, als ginge es schon. */
 const zaehlt = (art: TatArt, bis: number, dauer: number): Pause => { const rest = Math.max(1, Math.ceil(bis)); return { art, lage: 'zaehlt', rest, stand: Math.max(0, 1 - rest / dauer) }; };
 /** Vor welcher Sabotage steht er, die gerade Pause hat, und wie lange noch? Oder steht er vor dem Terrarium? */
@@ -134,6 +134,9 @@ function pauseHier(sicht: Sicht, { figur, streiche, terrarium }: TunLage): Pause
   if (eimer !== null) return zaehlt('kippen', eimer - sicht.zeit, FARBEIMER.hin + FARBEIMER.kippt + FARBEIMER.faellt + FARBEIMER.pause);
   // In der Übung gibt es keine.
   const nr = sicht.zusatz.streich ? vorStreich(figur) : null;
+  // Während der Inkursion ist das Wurmloch zu: Wer davorsteht, sieht „Später“ statt nur einen springenden Knopf.
+  const vor = vorDurchgang(figur), d = vor?.nr === WURMLOCH.nr ? sicht.durchgaenge[vor.nr] : undefined;
+  if (d?.gesperrt && freigeschaltet(d, sicht.werkzeuge)) return { art: d.drin ? 'knacken' : 'ansetzen', lage: 'spaeter', rest: 0, stand: null };
   if (nr === null || streiche[nr]!.bereit) return null;
   const { vorbei, wieder } = streicheAus(sicht)[nr]!, art = STREICHTAT[nr]!;
   if (vorbei || wieder === null) return { art, lage: vorbei ? 'vorbei' : 'spaeter', rest: 0, stand: null };

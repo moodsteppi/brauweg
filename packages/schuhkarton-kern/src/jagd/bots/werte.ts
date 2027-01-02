@@ -157,6 +157,8 @@ export const VORHABEN = {
   fischt: 0.35, fischWeit: 6, fischLos: 2.2,
   /** So viele Sekunden mehr zählt ein Kästchen, ein Ausgang, an dem er erst nachsehen muss, und eine Stelle, an der vielleicht Werkzeug liegt. */
   schluessel: 4, hinsehen: 2, suchen: 5,
+  /** So viele Sekunden weniger zählt der Weg zum Sternring. Er liegt immer weit weg, und mit irgendeinem fertigen Ausgang sucht niemand weiter: Ohne das floh kaum je einer durch das Wurmloch. */
+  ring: 10,
   /** So lange rechnet er für einen Riegel. */
   riegel: 4,
   /** So viel mehr kostet ein Kästchen, an dem schon jemand sitzt. */
@@ -270,6 +272,8 @@ export const MINISPIEL = {
   ansehen: [0.7, 1.2] as Spanne,
   /** Höchstes Rührtempo in Runden je Sekunde; darüber zählt es als Hast. */
   ruehren: 1.2,
+  /** So viele Umdrehungen je Sekunde dreht es höchstens am Zeitring. */
+  zeitring: 0.85,
   /** Nach einem Fehler nimmt das Spiel 0.8 s nichts an; so lange wartet er dazu. */
   schreck: 0.25,
   /** Etwa so viele Stöße brauchen die Teller. */

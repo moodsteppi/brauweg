@@ -141,6 +141,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'motor': return { art: 'motor', ab: r3(a.ab), stecker: a.stecker.map((s) => ({ takt: r3(s.takt), start: r3(s.start) })), raus: [...a.raus] };
     case 'wanne': return { art: 'wanne', ab: r3(a.ab), plan: [...a.plan], dran: a.dran };
     case 'heizung': return { art: 'heizung', rohre: [...a.rohre] };
+    case 'planet': return { art: 'planet', weit: r3(a.weit), stand: r3(a.stand), gut: r3(a.gut), winkel: a.winkel, frei: r3(a.frei), um: r3(a.um) };
     case 'lampe': return { art: 'lampe', sicherungen: a.sicherungen.map((s) => ({ lang: r3(s.lang), kurz: r3(s.kurz) })), drin: [...a.drin] };
     case 'magnet': return { art: 'magnet', ab: r3(a.ab), platten: a.platten.map((p) => ({ versatz: r3(p.versatz), takt: r3(p.takt), start: r3(p.start) })), treffer: a.treffer };
     case 'frost': return { art: 'frost', eis: a.eis.map((e) => e && r3(e)), strahl: a.strahl && { x: r3(a.strahl.x), y: r3(a.strahl.y), um: r3(a.strahl.um) } };
@@ -154,6 +155,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'harz': return { art: 'harz', ab: r3(a.ab), start: r3(a.start), reihe: [...a.reihe], drin: a.drin };
     case 'dornen': return { art: 'dornen', glut: a.glut.map((g) => ({ x: r3(g.x), y: r3(g.y), r: r3(g.r) })), ranken: a.ranken.map((p) => ({ x: r3(p.x), y: r3(p.y) })) };
     case 'algen': return { art: 'algen', ab: r3(a.ab), saeulen: a.saeulen.map((s) => ({ takt: r3(s.takt), start: r3(s.start) })), strom: r3(a.strom), zu: [...a.zu], landet: a.landet && r3(a.landet) };
+    case 'faden': return { art: 'faden', ab: r3(a.ab), takt: r3(a.takt), start: r3(a.start), naht: a.naht, landet: a.landet && r3(a.landet) };
     case 'biber': return { art: 'biber', ab: r3(a.ab), reihen: a.reihen.map((r) => ({ takt: r3(r.takt), start: r3(r.start) })), fest: a.fest, landet: a.landet && r3(a.landet) };
     case 'kaugummi': return {
       art: 'kaugummi', loecher: a.loecher.map((l) => ({ x: r3(l.x), y: r3(l.y), r: r3(l.r) })), voll: [...a.voll], seit: a.seit && r3(a.seit), geplatzt: a.geplatzt,
@@ -205,7 +207,7 @@ const durchgaengeSicht = (welt: Welt, alien: boolean): DurchgangSicht[] => welt.
   // Ob durch das Loch vom Anfang schon alle hinaus sind, erfährt es erst, wenn es zurück ist.
   if (alien && s.nr === STARTLOCH.nr && istWeg(welt)) return { nr: s.nr, zustand: welt.alien.pflicht!.startloch ? 'offen' : 'zu', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: null, drin: false };
   // Was es selbst geflickt hat, weiß es auch von weitem, und das bleibt so, wenn er heimlich wieder aufgeht: Fehlte es dann, wäre er verraten.
-  const geflickt = s.geflickt && { geflickt: s.geflickt };
+  const geflickt = { ...(s.geflickt && { geflickt: s.geflickt }), ...(s.gesperrt && { gesperrt: s.gesperrt }) };
   return verborgen
     ? { nr: s.nr, zustand: 'verriegelt', riegel: s.riegel, auf: 0, fortschritt: 0, farbe: s.farbe, drin: false, ...geflickt }
     : { nr: s.nr, zustand: s.zustand, riegel: s.riegel, auf: ungesehen ? 0 : s.auf, fortschritt: ungesehen ? 0 : r3(s.fortschritt), farbe: s.farbe, drin: s.drin, ...geflickt };
@@ -324,6 +326,7 @@ function knackaufgabe(a: Knackaufgabe): Knackaufgabe {
     case 'welle': return { art: 'welle', ziel: form(a.ziel), hier: form(a.hier), ...seit(a) };
     case 'kippkasten': case 'echo': case 'halbieren': case 'schatten': case 'kaefer': return gerundet(a, r3);
     case 'kurbeln': return { ...a };
+    case 'marken': return { ...a, ab: r3(a.ab), winkel: r3(a.winkel) };
     // Der Pegel genauer als der Rest: Das Gerät rechnet Schritt für Schritt weiter, und knapp am Rand entscheidet das letzte Stück.
     case 'giessen': return { art: 'giessen', seit: r3(a.seit), schritt: a.schritt, pegel: r5(a.pegel), strahl: r5(a.strahl), giesst: a.giesst, gehalten: r3(a.gehalten), durst: [...a.durst] };
   }
@@ -367,6 +370,9 @@ export interface Sichtangaben {
   zusaetze: readonly { name: string; sicht: Teilsicht | null }[];
 }
 
+/** Wie weit ein Alien die Zeit am Planeten schon zurückgedreht hat, 0 bis 1. */
+const zurueckgedreht = ({ aliens }: Welt): number => aliens.reduce((w, { pflicht: p }) => (p?.aufgabe?.art === 'planet' ? r3(p.aufgabe.weit / SPIEL.planet.umdrehungen) : w), 0);
+
 /** Gebaut wird aus der Sicht von `welt.alien`: beim Alien es selbst, bei den Menschen das erste. */
 export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sichtangaben): Sicht {
   const alien = sitz.rolle === 'alien', weg = alien && istWeg(welt);
@@ -397,6 +403,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     streiche: streicheSicht(welt, alien),
     dach: { auf: welt.dach.auf, seit: r3(welt.dach.seit) },
     wanne: { ueber: r3(welt.wanne.ueber), auf: welt.wanne.auf },
+    planet: { zurueck: zurueckgedreht(welt) },
     eimer: { lage: welt.eimer.lage, seit: welt.eimer.seit, mal: welt.eimer.mal },
     pflanze: pflanzeSicht(welt, alien),
     post: { lieferung: welt.post.lieferung, seit: r3(welt.post.seit), faellt: welt.post.faellt },

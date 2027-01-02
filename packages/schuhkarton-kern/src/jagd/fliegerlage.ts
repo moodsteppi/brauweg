@@ -1,6 +1,7 @@
 /**
  * Der Weg durch die Luft: was gerade geht, für Kern, Gerät und Bots. Gehandelt wird in flieger.ts.
  */
+import { amDeckelweg } from './beckenkoerper.js';
 import { imWasser } from './beckenleben.js';
 import { istWildweg, umkehrbar } from './arena.js';
 import { imWildgarten } from './wildgarten.js';
@@ -46,7 +47,7 @@ export function ausserReichweite(f: Pick<Lauffigur, 'x' | 'y' | 'z' | 'luftweg' 
   if (f.ritt) return false;
   if (f.gang && (umkehrbar(f.gang.nr) || istWildweg(f.gang.nr))) return true;
   // Im Aquarium trägt sie das Wasser in jede Höhe (handlauf.ts).
-  if (imWildgarten(f) || imWasser(f)) return false;
+  if (imWildgarten(f) || imWasser(f) || amDeckelweg(f)) return false;
   const { luftweg } = f;
   return f.y > (luftweg?.art === 'flug' ? FLUG.greifbar : luftweg?.art === 'seil' ? SEIL.greifbar : FLIEGER.hoch);
 }

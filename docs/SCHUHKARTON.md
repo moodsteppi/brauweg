@@ -193,6 +193,7 @@ Wohnzimmer mit Sofa, Couchtisch, Fernseher und Sessel, Küche mit Esstisch, Stuh
 | `toilette` | Bad, auf dem Tritthocker vor dem Klo | Klobürste | das Klo mit einem Deckel, der drei Augen hat; heraus kommt man aus einem Rohr links vom Haus |
 | `grabung` | unter dem Flur, am Ende des Erdgangs nach Norden | Schaufel | eine Erdwand; das Loch darin wächst mit jedem Riegel |
 | `filter` | im Aquarium, 7,6 m hoch in der Südwand hinter den Quallen | Kiesel | eine Filterklappe mit Rad; der Kiesel klemmt zwischen den Zähnen. Wie ein Weg aus dem Wildgarten: gleich frei, ohne Gartentor |
+| `wurmloch` | an der Scheibe des kleinen Planeten, auf dem Tischrand über der Büchertreppe | Sternring | ein Ring aus dunklem Metall mit drei Marken; offen dreht sich darin ein Strudel. Geht jede Runde, gleich frei, ohne Gartentor; während der Inkursion gesperrt |
 
 | Menschen | Kästchen mit Schlüssel | davon nötig | Riegel je Kästchen | Riegel je Ausgang (Grabung doppelt) |
 | --- | --- | --- | --- | --- |
@@ -511,7 +512,7 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 
 ### Aquarium und Spacarium
 
-**Der kleine Planet** (`PLANETARIUM` und `PLANETENSTUFE` in `jagd/terrarienraum.ts`, Bild in `jagd/modelle/planet/`). Mitten im Terrarienraum steht auf einem dicken Fuß ein Glaskasten von 2,7 m, in dem mehr Raum ist, als hineinpasst.
+**Der kleine Planet** (`PLANETARIUM` und `PLANETENSTUFE` in `jagd/terrarienraum.ts`, Bild in `jagd/modelle/planet/`). Mitten im Terrarienraum steht auf einer Konsole voller Technik ein Glaskasten von 2,7 m, in dem mehr Raum ist, als hineinpasst.
 
 - **Hinauf** geht es für Menschen über den Bücherstapel auf der Seite zur Tür (0,9 m) und von dort auf die Platte (2,4 m). Um das Glas bleibt ein Rand von 55 cm. Das Glas ist `spitz`: kein Halt. Unter dem Tisch läuft man hindurch.
 - **Die Scheiben** (`fenster.ts`, `shader.ts`) sind ein Netz aus zehn Dreiecken. Für jeden Bildpunkt läuft ein Strahl zum Planeten; es wird nichts zweimal gezeichnet, und es kostet nur, was von den Scheiben im Bild ist. Alle Scheiben teilen sich ein gedachtes Auge, das in derselben Richtung viel weiter weg steht als das wirkliche (`9 + 1,9 × Abstand`): Der Planet wirkt fern und riesig, und wer nah herangeht, sieht wie durch ein Bullauge hinein.
@@ -522,9 +523,29 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
   - **Trümmer** (`truemmer.ts`, Programme in `truemmer-shader.ts`): zwei Aufrufe, Körper und Punkte, zusammen rund 46.000 Stücke (niedrig 8.900). Die Grafikkarte rechnet jeden Flug aus `u`: Auswurf aus der Naht in Strahlen und Stößen, Anziehung
     beider Erden in 20 Schritten (niedrig 12), Rückfall mit Aufblitzen, eine Walze dicht über dem Boden, eine Scheibe, die sich dreht, ab `PHASE.sog` der Sturz auf Spiralen in den Punkt und ab `PHASE.ring` ein Kranz Funken (`ringweite`).
     Die größten Brocken bestehen aus Schollen, gebrochen wie eine Scheibe (`gebrochen`): oben Reste der Erdoberfläche, am Rand glühend, nach unten schief wie Fels. Sie zerfallen kurz nach dem Auswurf. Die Farbe folgt der Hitze, Kleines kühlt schneller. `proben/truemmer.html?u=0.7` zeigt sie allein, `?laeuft=1` als Schleife.
+- **Kosten:** Die Scheiben und was während der Inkursion dahinter fliegt (`teile` in `fenster.ts`) fragen vor jedem Bild, ob man sie sehen kann, Rahmen, Konsole und Hebel stehen immer da; sonst rechnete die Grafikkarte Raketen und Trümmer auch für den mit, der im Wohnzimmer sitzt. Auf niedriger Güte zeigt der Kasten immer
+  ein kleineres Bild (`sparbild.ts`), und je mehr vom Bildschirm er füllt, desto gröber. Nachmessen: `scripts/fangjagd-kosten-messen.mjs` zählt Aufrufe, Dreiecke und wie oft jeder Bildpunkt gerechnet wird, an sechs Stellen im Haus.
 - **Lufthülle** (`shader.ts`, auch im heilen Zustand): eine dünne Schicht mit Streuung, blau auf der Tagseite, warm an der Grenze zur Nacht.
-- **Anschluss:** `Hausmodell.inkursion(u, hebel, zeit)` je Bild. Der Messinghebel steht bei `PLANETARIUM.hebel` auf dem Rand neben den Büchern (`hebel.ts`, Stellung 0–1); er ist kein Hindernis. Bots finden den Weg auf den Tisch.
+- **Rahmen und Konsole** (`technik.ts`): Um die Scheiben steht ein gefaster Rahmen aus Silber, unter der Platte ein Block von 2,6 × 2,6 m (`KONSOLE` in `jagd/technik.ts`) voller Knöpfe, Schalter, Lichter, Bildschirme, Zeigerinstrumente, Gitter und Buchsen. Rahmen, Zierkante und Blenden sind ein Netz mit eigenem Programm: Das Silber spiegelt ein gerechnetes Zimmer und das Licht vom Planeten, die Lichter rechnet der Schatter aus Farbe, Zahl je Ecke und Zeit. Heil hängt alles an `uZeit`; in der Inkursion an `u` (hektisch und rot, bei der Implosion kurz dunkel, rückwärts genau zurück). Fürs Alien verschwindet oben Fassung, Kante und Schild. Der Körper der Konsole und die Platte sind Pappe (`tisch.ts`). Der Hebel hat denselben Werkstoff.
+- **Kabel** (`kabel.ts`): folgen `KABEL` und `KLETTERKABEL` aus `jagd/technik.ts`; nur die Ecken sind rund gezogen. Dazu dünne Beikabel, Binder, Stecker und Schlaufen, ein zweites Netz mit demselben Werkstoff. Ab und zu läuft ein Lichtpuls von der Konsole weg (in der Inkursion öfter und rot). Am Kletterkabel leuchten alle halbe Meter Griffringe. Was höher als 2,9 m hängt, sieht das Alien nicht, dort sind seine Wände abgeschnitten.
+- **Anschluss:** `Hausmodell.inkursion(u, hebel, zeit)` je Bild. Der silberne Hebel steht bei `PLANETARIUM.hebel` auf dem Rand neben den Büchern (`hebel.ts`, Stellung 0–1); er ist kein Hindernis. Bots finden den Weg auf den Tisch.
 - **Ansehen:** `npx vite` in `packages/client`, dann `/src/schuhkarton/jagd/proben/planet.html`, mit `?u=0.5` an einer Stelle, mit `?film=1` als Schleife (19,5 s: vier Einstellungen und zurück).
+
+**Das Wurmloch** (`WURMLOCH` in `arena.ts`, Maße in `WURMLOCHRING`, Regeln in `jagd/wurmloch.ts`). Ein Ausgang an der Scheibe des kleinen Planeten, auf der Seite zur Büchertreppe. Wer hindurch ist, ist frei, ohne Gartentor.
+
+- **Gelost wird er nicht:** Er geht jede Runde und hat eine eigene Farbe (Türkis, `Ausgangfarbe` 5). Dafür liegt sein Werkzeug, der **Sternring**, immer mindestens 42 m weit weg (`ERKUNDEN.ringWeit`).
+- **Öffnen:** Ring ansetzen und Schlösser knacken wie überall; das letzte Schloss ist der Ring selbst (`knack/marken.ts`, `knackspiel/Marken.tsx`). Drei Sterne kreisen um ihn, man dreht ihn mit dem Finger mit und lässt los,
+  wenn jede Marke auf ihrem Stern steht, dreimal, jedes Mal schneller und andersherum. Daneben summt er, und das Alien hört es; verloren geht nichts. Die Kamera tritt dafür heran (`planet/ringblick.ts`).
+- **Hinein** läuft man einfach. Das Alien näht ihn mit der **Nähkanone** wieder zu (`faden`): fünf kreisende Ösen, immer in die übernächste, am Ende steht ein Stern.
+- **Computergegner** rechnen den Weg zum Sternring zehn Sekunden kürzer, als er ist (`VORHABEN.ring`). Sonst holte ihn kaum einer, denn mit irgendeinem fertigen Ausgang suchen sie nicht weiter: In 240 Runden flohen sie ohne das in 6 von hundert hindurch,
+  damit in 10; durch Eichhörnchen, Mäher und Papierboot sind es zusammen rund 13 von hundert, in denen sie gehen.
+- **Der Weg hinein endet dicht vor der Scheibe**, nicht dahinter: Wer auch nur mit einer Schulter im Glas ist, für den macht `freiblick.ts` den ganzen Kasten durchsichtig, und mit ihm das Wurmloch. Danach übernimmt der Film (`flucht/wurm.ts`); sein
+  Strudel sitzt genau im Ring. Weil der Weg an keiner Hauswand endet, meldet `runde.ts` den `ausbruch` hier eigens, sonst wüsste das Gerät nicht, welcher Film läuft.
+- **Auf der Kreatur** geht es nicht hinein, sie passt nicht in die Kapsel. Der Hinweis sagt es (`wurmloch.ritt`), der Knopf heißt dort „Absitzen“.
+- **Wegweiser:** Der Ring liegt über Büchertreppe und Tischfuß. Die Treppe zählt deshalb nur als Hindernis, solange man nicht hinaufwill (`BUECHERTREPPE` in `wegweiser.ts`).
+- **Während der Inkursion** ist er gesperrt, offen wie zu: kein Ansetzen, kein Knacken, kein Hindurch. Gefragt wird danach nur in `sperre` (`wurmloch.ts`), alle anderen lesen `gesperrt` am Durchgang, auch das Gerät für seinen Hinweis. Was geschafft war, bleibt. Im Bild weicht es ganz, solange sie läuft oder zurückläuft (`weiche` in `modelle/planet/wurmloch.ts`): Die Scheibe stand sonst im Film groß vor beiden Erden. Nach der Implosion hängt es rot gesperrt wieder da.
+- **Bild** (`planet/wurmloch.ts`, Programm in `wurmloch-shader.ts`): Ring, Strudel, Wiese dahinter, Sterne, Staub und Faden sind ein einziger Aufruf. Zu sehen ist davon nichts, bis er freigeschaltet ist. Klänge: `klang/wurmlochklaenge.ts`, alle gerechnet.
+- **Ansehen:** `runde.html?rolle=mensch&lage=ausgang&art=wurmloch&stand=bereit|offen&oben=1`, der Ring mit `lage=marken`, die Waffe mit `rolle=alien&lage=waffe&art=wurmloch&stand=spielt`.
 
 **Das Spacarium** (`SPACARIUM` in `jagd/terrarienraum.ts`, `modelle/spacarium/`) steht auf dem Futtertisch: ein Becken, in dem ein Stück Weltall ist, größer als das Becken selbst.
 
@@ -545,18 +566,21 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
 - **Die Sätze** (`beckenhinweis.ts`) kommen nur die ersten ein, zwei Male: Man ertrinkt nicht, Knopf halten heißt hinauf, am Fisch lässt kurzes Tippen los. Qualle und die Lücke vor dem offenen Filter stehen jedes Mal da.
 - **Auf der Karte** rückt das Kästchen auf dem Riff zur Seite (`kastenplatz`), es läge sonst genau auf dem in der Höhle. Aquarium, Spacarium und der kleine Planet sind Zeichen zum Antippen, in der Legende unter „Orte“.
 
-Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reicht in der Ecke des Terrarienraums vom Boden bis zur Decke. Man geht hinein, schwimmt in alle Richtungen und kommt durch den Filter nach draußen.
+Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) steht in der Ecke des Terrarienraums und reicht bis dicht unter die Decke: Sein Deckel liegt auf 10,8 m (`DECKEL`), das Wasser steht bis 10,2. Man geht hinein, schwimmt in alle Richtungen und kommt durch den Filter nach draußen.
 
 - **Hinein und hinaus** läuft man ohne Knopf durch zwei Wasserhäute in der Nordscheibe: unten auf dem Boden (x 57 bis 58,6) und oben auf Höhe der Tische (x 50,2 bis 51,8), wohin ein Brett führt (`STEG`). Drinnen bildet sich in 0,35 s eine Luftblase um den Kopf, ertrinken kann
   niemand. Draußen hinterlässt man nasse Spuren. Will jemand hinaus, zieht ihn die Haut auf die richtige Höhe: Sonst stieße er sich an einem Rand, den er von innen kaum sieht.
+- **Obenauf** kommt man am dicken Kabel (`KLETTERKABEL` in `jagd/technik.ts`), das an der Nordscheibe zwischen den Wasserhäuten hinaufläuft. Es ist griffig wie das Spalier: gut acht Sekunden hinauf, mit Zügen im Takt deutlich weniger. Oben geht man auf einem Gitter (`DECKELWEG` in
+  `beckenkoerper.ts`) und springt durch die Luke hinter den Quallen ins Wasser, gleich vor den Filter oder auf ihn: Sein Kasten ist fest (`FILTERKASTEN`), man steht kurz darauf und schwimmt von dort weiter. Das ist der Lohn fürs Klettern; zurück hinauf geht es dort nicht. Das Alien packt einen am Kabel wie auf dem Deckel (`amDeckelweg`), seine Hand muss aber erst hinauf.
+  Computergegner klettern dort nicht; springt einer für jemanden ein, der oben steht, geht er durch die Luke.
 - **Schwimmen** (`jagd/tauchen.ts`, Zahlen in `TAUCHEN`): Der Stick lenkt waagerecht, der große Knopf gehalten heißt hinauf, losgelassen sinkt man langsam, und auf dem Boden geht man zu Fuß. Es ist Teil von `menschSchritt`, also rechnet das Gerät damit voraus. In der Figur heißt es
   `taucht` (Blase, Fisch, wie lange der Knopf schon unten ist, Rest vom Stromschlag).
 - **Vier Fische zum Reiten** und **sieben Quallen** sind reine Rechnung aus der Rundenzeit (`fischlage`, `quallenlage` in `beckenleben.ts`) und gehen deshalb nie über die Leitung. In der Welt steht nur, wer auf welchem Fisch sitzt und welcher gerade zu seiner Runde zurückschwimmt
   (`Welt.fische`, `fischort`). Festhalten ist die Aktion `tun`, loslassen ein Druck unter 0,22 s. Die Quallen hängen vor dem Filter: Wer eine berührt, zuckt eine Sekunde, verliert Fisch und Schloss, und das Alien hört es.
 - **Die Hand** ist darin halb so schnell, packt aber in jeder Höhe; nur durch die Scheibe greift sie nicht. In der Höhle im Riff sieht sie jemanden erst dicht davor. Haut die Faust ins Wasser oder dicht vor die Scheibe, treibt eine **Druckwelle** alle darin davon (`druckwelle` in `becken.ts`).
   Geworfen wird wie sonst: Das Wasser fängt jeden auf, und er schwimmt weiter.
-- **Drei Kisten** stehen in der Höhle, am Wrack und auf dem Sims. Wer darin knackt, hält sich dort fest, auch schwebend vor dem Filter.
-- **Der Filter** (`filter`, Werkzeug `kiesel`, Waffe `algen`) gehört zu den Wegen, die gleich ganz frei machen (`WILDWEGE`), und wird mit ihnen ausgelost: ein bis zwei von vieren je Runde.
+- **Drei Kisten** stehen in der Höhle, am Wrack und auf dem Sims. Wer darin knackt, hält sich dort fest, auch schwebend vor dem Filter. Hinter der Höhlenkiste ist der Fels so hoch wie sie (`HOEHLENECKE`), sonst klemmt man dort beim Absinken. Jede Kiste im Haus zeigt ihre Schlösser dorthin, wo Platz ist: `kastenschau` in `moebelbau.ts` dreht sie um, wenn sie vorn dicht vor einer Wand steht.
+- **Der Filter** (`filter`, Werkzeug `kiesel`, Waffe `algen`; gearbeitet wird vor dem Kasten, auf `FILTERPLATZ`, und so weit reicht keine Qualle) gehört zu den Wegen, die gleich ganz frei machen (`WILDWEGE`), und wird mit ihnen ausgelost: ein bis zwei von vieren je Runde.
   Im Bild (`modelle/aquarium/filter.ts`) steht das Rad, sobald der Kiesel zwischen seinen Zähnen steckt, und die Klappe schwingt auf. Macht das Alien zu, wachsen Algen darüber (`filteralgen.ts`, 1,5 s), und geht er
   wieder auf, reißen sie ab und treiben davon. Farbe und Schlösser erscheinen erst, wenn der Ausgang freigeschaltet ist. Gezeichnet wird davon nur, was gerade da ist. Was man am Filter hört, liefert `hole()` mit den Lauten aus dem Wildgarten (`klang/filterklaenge.ts`).
 - **Der Algenwerfer** (`spiele/waffen/algen.ts`, `werkfeld/waffen/algen.ts`): Wohin es gerade strömt, sieht man an den Wasserpflanzen und an dem, was im Wasser treibt. `sporenziel` sagt, wohin man jetzt schießen muss;
@@ -585,6 +609,8 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 **Das große Aquarium im Bild:**
 
 - **Bild** (`jagd/modelle/aquarium/`, zusammengesetzt in `index.ts`): ein eigenes Modell neben dem Haus wie der Wildgarten, höchstens acht Aufrufe. Gezeichnet und gerechnet wird es nur, wenn man in den Terrarienraum hineinsieht und das Becken im Bild ist. Es kostet bei voller Güte höchstens 60.000 Dreiecke, bei wenig 24.000, auch mit Algen und Kiesel am Filter (`aquarium.test.ts`).
+- **Deckel** (`deckel.ts`): ein silberner Rahmen mit Gitter in Höhe von `DECKEL.hoehe`, die offene Luke mit leuchtendem Rand, darüber Pfosten und Lampen bis zur Zimmerdecke. Was hier liegt, ist flach oder steht am Rand, denn bis zur Decke passt gerade eine Figur. Das Silber (`silber.ts`) ist für alles Silberne im Terrarienraum gedacht. Für das Alien ist der Deckel weg, `luft.ts` zeichnet ihm nur seinen Umriss. Nass ist er nur, wo Blech ist, auf dem offenen Gitter sähe eine Pfütze aus wie eine Scherbe. Es spritzt (`platsch`), sobald die Füße den Spiegel treffen: Das Ereignis `wasserhaut` kommt erst, wenn einer ganz unter Wasser ist, dann wäre die Kamera schon unten. Die Blase um den Kopf bildet sich, sobald das Gesicht eintaucht (`GESICHT` in `figuren.ts`).
+- **Kamera am Kabel und auf dem Deckel** (`jagd/deckelkamera.ts`): Die gewohnte stünde hier höher als die Wände und sähe in den Wald. Ab 6 m am Kabel rückt eine eigene heran und bleibt im Zimmer und unter der Decke. Springt jemand durch die Luke, bleibt sie oben, bis die Kamera im Wasser (`wasserkamera.ts`) ganz übernommen hat.
 - **Licht nach draußen** (`aussen.ts`): Vor den Scheiben liegt ein Netz aus Kringeln auf Boden, Ostwand und Decke, durch das die Schatten der großen Fische ziehen.
 - **Wasser** (`stoff.ts`): Jeder Bildpunkt rechnet, wie viele Meter Wasser zwischen ihm und dem Auge liegen, und geht danach in die Farbe des Wassers über. So stimmt dieselbe Rechnung für den, der darin schwimmt, für den vor der Scheibe und für das Alien über dem Haus. Auf allem, was nach oben schaut, tanzt ein Lichtnetz. Figuren haben ihren eigenen Stoff und werden nicht trüb.
 - **Durchsichtiges** (`luft.ts`) ist ein einziges Netz: Scheiben, Wasserhäute, Spiegel, Strahlen, Blasen. Die Haut wölbt sich, wenn jemand davorsteht (`beule`), und schlägt Ringe, wenn jemand hindurchgeht (`hindurch`).
@@ -592,6 +618,9 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) reich
 - **Reitfische** (`fische.ts`): Koffer, Segler, Wels und Tangdrache, in der Reihenfolge ihrer Nummern. Wo sie sind, sagt `fischort` im Kern; wie schnell sie schlagen und sich in die Kurve legen, lesen sie am eigenen Weg ab. `FISCHGRIFF` nennt die Stelle zum Festhalten.
 - **Schwarm** (`schwarm.ts`) und **Kleintiere** rechnet jedes Gerät für sich, sie sind Zierde. Der Schwarm stiebt vor Menschen, großen Fischen und der Hand davon.
 - **Ansehen:** `proben/aquarium.html`, mit `sicht=alien`, `leute=x,y,z,gier` und `fisch=0…3`.
+
+**Die Technik unter dem Planeten** (`jagd/technik.ts`): Statt auf einem Fuß steht der Tisch des Planeten auf einem silbernen Block (`KONSOLE`). Von ihm laufen Kabel (`KABEL`) über den Boden zu den Terrarien, zum Aquarium, an die Decke und zur Tür. Sie sind nur Bild, man läuft darüber.
+Ein Hindernis ist allein das dicke Kabel am Aquarium. Wer ein Möbel umstellt, lässt `jagd-technik.test.ts` laufen: Es meldet jedes Kabel, das danach in etwas steckt.
 
 ### Die Rohre
 
@@ -1008,6 +1037,7 @@ Ein Strahl datiert seine Züge einen Takt zurück (`Waffe.tsx`): Der Server steh
 | `dornen` Dornenwerfer | Schneise vom Mäher | eine Ranke Samen für Samen hinüberwachsen lassen, jeder in Reichweite ihrer Spitze und um die Glut herum | zu weit weg oder verbrannt |
 | `biber` Stammkanone | Damm | drei Reihen Äste mit einer Lücke, die im Wasser hin und her treibt; der Stamm braucht eine Weile, also zielt man vor | neben der Lücke |
 | `algen` Algenwerfer | Filter im Aquarium | drei Schlitze, unter jedem steigen Blasen auf: Trifft die Spore eine Blase, fährt sie darin hinauf und wächst oben fest; die Strömung schiebt jeden Schuss zur Seite, einmal links, einmal rechts | an der Blase vorbeigetrieben, am Schlitz weggeblasen |
+| `faden` Nähkanone | Wurmloch | fünf Ösen kreisen am Rand, geschossen wird immer in die übernächste, die leuchtet; die Nadel braucht 0,35 s, also zielt man vor | in den Strudel |
 
 Ein geübter Finger braucht 2,5 bis 3,7 s. **Eine neue Waffe** braucht: ihre Art in `typen.ts`, Einträge in `WAFFE_FUER`, `WAFFENPLAETZE` und `STATIONEN`, Zahlen in `WAFFENSPIEL`, ein Spiel in `spiele/waffen/`, eine Form in `modelle/waffenform.ts`, wenn sie etwas zurücklässt, eine Spur in `modelle/waffenspur.ts`, einen `Waffenbau` in
 `werkfeld/waffen/`, eine Station in `werkfeld/lage.ts` und ihre Texte in `i18n`. Die Tests gehen die Listen durch und sagen, was fehlt.
@@ -1038,16 +1068,16 @@ seinen festen Ort im Haus, das Rohr in der Küche, den Lichtschalter im Schlafzi
 | `spurlos` | `suppe` (alles voller Rauch), `rohr` (Rohrbruch, alles nass) | keine Spuren am Boden, bei Rauch dazu drei Viertel des Lichtkreises |
 | `taub` | `kessel` (er pfeift ohne Ende), `teller` (es klirrt), `fernseher` (er plärrt), `motor` (er dröhnt), `heizung` (sie hämmert in allen Rohren) | es kann nicht horchen; bei Fernseher und Motor überhört es dazu jeden Krachmacher |
 | `zaeh` | `fliege` (sie kitzelt), `muell` (klebt an den Fingern) | jede Pause der Hand dauert 1,6-mal so lange |
-| `langsam` | `socken` (nasse, kalte Füße), `katze` (hängt am Bein), `wanne` (sie läuft über, alles ist glitschig) | nur noch 68 % so schnell |
+| `langsam` | `socken` (nasse, kalte Füße), `katze` (hängt am Bein), `wanne` (sie läuft über, alles ist glitschig), `planet` (Inkursion: die Zeit hakt) | nur noch 68 % so schnell |
 | `faustlos` | `buecher` (das Regal wackelt) | es kann nicht schlagen |
 
-- Sechzehn Spiele, aber nur sechs Störungen: Sonst müsste man für jedes eine neue Regel lernen. Es ist nie zweierlei auf einmal kaputt, und
+- Siebzehn Spiele, aber nur sechs Störungen: Sonst müsste man für jedes eine neue Regel lernen. Es ist nie zweierlei auf einmal kaputt, und
   ein Spiel kommt erst wieder, wenn fünf andere dran waren. Das Licht geht in jeder Runde als Erstes oder Zweites aus.
 - Beim Anpfiff repariert es schon etwas (nie das Licht): erst der Flug dorthin, dann 8 bis 12 s das Spiel. Das ist der Vorsprung, um aus dem Schuhkarton und ins erste Versteck zu kommen.
 - **Ab und zu.** Von allein kommt die erste Panne 30 bis 40 s nach seiner ersten Rückkehr, jede weitere 65 bis 85 s nach der letzten Reparatur, auch nach der einer Sabotage. In den
   letzten 30 s geht nichts mehr kaputt. Wer das Alien spielt, will jagen: Alle 20 bis 30 s kam es aus den Minispielen kaum heraus, alle zwei Minuten merkte man kaum etwas davon.
 
-**Sabotagen** (`jagd/streich.ts`, im Code heißen sie Streiche): Sechs Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen, und mit den Dominosteinen locken sie das Alien weg. Über der Stelle schwebt ein
+**Sabotagen** (`jagd/streich.ts`, im Code heißen sie Streiche): Sieben Pannen können die Menschen selbst auslösen, zusätzlich zu denen, die von allein kommen, und mit den Dominosteinen locken sie das Alien weg. Über der Stelle schwebt ein
 lila Pfeil, solange es geht. Auf der Karte steht dort von Anfang an ein Blitz: grau, solange es noch nicht geht, gelb und größer, sobald es geht, und weg, wenn in dieser Runde nichts mehr
 geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er heißt. Das Alien sieht nichts davon.
 
@@ -1060,14 +1090,20 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 | Motor, im Raumschiff in der Garage | Man klettert durch die Luke hinein und reißt dreimal am Seil; er springt an, außen fliegt die Motorplatte auf, und es raucht | `motor`, wie beim Fernseher: Das Alien hört gar nichts mehr; das gibt es nur als Sabotage |
 | Wasserhahn, auf dem Rand der Badewanne | Man dreht ihn auf; die Wanne läuft über, und das Bad wird nass | `wanne`, das Alien ist langsam; das gibt es nur als Sabotage |
 | Ventil am Heizkessel, Heizraum | Man dreht das große Rad zu weit auf; der Zeiger steigt ins Rote, das Überdruckventil springt auf, es dampft, und im ganzen Haus hämmern die Rohre | `heizung`, das Alien kann nicht horchen; das gibt es nur als Sabotage |
+| Hebel am Sockel des kleinen Planeten, Terrarienraum | Man zieht den Hebel: Im Glaskasten geht ein Portal auf, eine zweite Erde schiebt sich hindurch, beide beschießen sich mit Raketen, stoßen zusammen und stürzen in einen Punkt; übrig bleibt Glut | `planet`, das Alien ist langsam; das gibt es nur als Sabotage |
 
+- **Die Inkursion** hängt mit allem Sichtbaren und Hörbaren an einer Zahl `u`, 0 heil bis 1 zusammengestoßen (`inkursionU` in `jagd/inkursion.ts` des Kerns): ab dem Zug am Hebel läuft sie vorwärts, solange es kaputt ist, bleibt sie 1,
+  und beim Zurückdrehen läuft sie rückwärts. Deshalb sehen alle, wie weit das Alien schon ist (`sicht.planet.zurueck`), anders als bei den anderen Spielen: Der Planet steht mitten im Raum. Was bei welchem `u` geschieht, steht einmal in
+  `TAKTE` (`modelle/planet/inkursion.ts`); Bild und Ton lesen dieselbe Liste.
+  Die Filmuhr (`FILMVERLAUF` in `verlauf.ts`, gespiegelt in `jagd/inkursion.ts` des Kerns) läuft 13,4 s ab dem umgelegten Hebel: Stoß bei 7,8 (ab da ist es kaputt), Implosion bei 11,8. Der Film zeigt erst den Raum, dann nur die
+  Scheibe mit den beiden Welten und zuletzt den dunklen Kasten; er lässt sich wegdrücken. Während des Zurückdrehens wird das Haus weiter gezeichnet statt als Standbild gehalten.
 - **Die Dominosteine sind ein Köder.** Wer sie anstößt, läuft in die andere Richtung; nach 8 s (`STREICH.ablauf`) fällt der große, und jedes Alien hört dort denselben Lärm wie von einem Krachmacher, mit der groben
   Richtung am Bildrand (`laermt` in `krach.ts`). Es sieht nicht, ob dort jemand ist. Kaputt ist nichts, deshalb geht es vom Anpfiff an, auch neben einer Panne, und sooft man will: 22 s liegen die Steine, dann
   stehen sie in gut 2 s wieder auf (`STREICH.domino`). Dröhnen Fernseher oder Motor oder repariert das Alien, hört es nichts. Bis 30.12.2026 krachte der letzte Stein ins Tellerregal, und das Alien konnte nicht horchen.
 - **Hat eine Stelle Pause, sagt es der Knopf.** Wer davorsteht, sieht ihr Bild blass auf dem Sprungknopf und darunter „in 12 s“ mit einem Ring, der sich füllt. Repariert das Alien noch oder ist etwas kaputt, weiß niemand,
   wann es weitergeht: Dann steht dort „Später“. Was in dieser Runde nicht mehr geht, heißt „Benutzt“. Der Knopf springt dabei weiter, das sagt das kleine Zeichen in seiner Ecke. Die Zeit kommt vom Kern (`wieder` in `streicheAus`),
   und nur die Menschen erfahren sie.
-- Auto und Laser gehen je Runde nur einmal. Der Fernseher geht dreimal an (`STREICH.fernseher`): Ist er aus, sieht ihm niemand an, dass er schon lief. Der Motor geht zweimal (`STREICH.motor`), denn er ist der weiteste Weg. Der Wasserhahn und die Heizung gehen auch zweimal (`STREICH.wanne`, `STREICH.heizung`). Bereit ist eine dieser sechs Stellen erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
+- Auto und Laser gehen je Runde nur einmal. Der Fernseher geht dreimal an (`STREICH.fernseher`): Ist er aus, sieht ihm niemand an, dass er schon lief. Der Motor geht zweimal (`STREICH.motor`), denn er ist der weiteste Weg. Der Wasserhahn, die Heizung und der Planet gehen auch zweimal (`STREICH.wanne`, `STREICH.heizung`, `STREICH.planet`). Bereit ist eine dieser sieben Stellen erst, wenn 25 s lang nichts kaputt war und das Alien nicht repariert hat.
 - Umsonst ist es nicht: Man ist 3 s laut, und das Alien weiß, wo eben jemand war. Horcht es in dieser Zeit, hat es ihn.
 - **Läuft der Fernseher oder der Motor,** warnt er das Alien alle 2,5 s aus seiner Richtung, mit demselben Zeichen wie ein Krachmacher (`KRACH.droehnt`), und zwar jedes, das weiter als 6 m weg ist. Der Motor wird mit
   fünf Steckern wieder still, außen an der offenen Motorplatte. Der Fernseher wird mit einem einzigen Druck auf den roten Knopf. Das ist kein Rätsel, deshalb gelten hier weder die 2,5 s Mindestzeit noch das Horchen zur Belohnung: Nach dem Druck fällt noch das Bild zusammen (`WEG.knopf`, 0,5 s), dann geht es zurück.
@@ -1090,7 +1126,7 @@ geht (`vorbei` in `streicheAus`). Beim ersten gelben steht einmal da, was er hei
 
 **Der Flug zum Kaputten** (`jagd/anflug.ts`). Zwischen Jagd und Minispiel gibt es keinen Schnitt: Die Kamera fliegt in 1,05 s von genau dort, wo sie im letzten Bild stand, im Bogen über
 Mauern und Möbel vor den Gegenstand und steht am Ende so nah davor, dass das Kaputte gerade ganz im Bild ist. Dort wird es repariert, mitten im Haus. Danach ist die Kamera in 0,83 s wieder über der
-Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle sechzehn Spiele, auch für das erste beim Anpfiff, und für die vierzehn Waffen.
+Hand. Schneller ruckte der Flug (`anflug.test.ts`). Das gilt für alle siebzehn Spiele, auch für das erste beim Anpfiff, und für die vierzehn Waffen.
 
 - **Wann**, sagt allein der Server mit der Stufe; `FLUG` füllt nur `WEG.dauer`. Wer das eine ändert, prüft das andere (`anflug.test.ts`). Kommt die Meldung spät, fliegt sie schneller, und bis sie
   da ist, bleibt die Leiste zu, auch wenn das Spiel schon läuft.
@@ -1131,6 +1167,7 @@ Darüber liegt nur eine schmale Leiste mit Satz, Fortschritt, Zeit und „Weggeh
 | `motor` | fünf Stecker aus dem Motor ziehen, immer nur einen, der gerade nicht funkt | an einem gezogen, der Funken sprüht: Er bleibt stecken | Takt je Stecker 1,5 bis 2,3 s, gut die Hälfte davon funkt er |
 | `wanne` | sechsmal an dem Griff drehen, an dem das Wasser gerade rüttelt | am anderen gedreht, es spritzt | höchstens 12 s, dann ist es von allein zu |
 | `heizung` | vier Steigrohre gleich hoch stellen: Jedes der drei Ventile dazwischen schiebt etwas vom volleren ins leerere | gibt es nicht; wer falsch herum dreht, braucht nur länger | 5 bis 7 Drehungen |
+| `planet` | Zeit zurückdrehen: den Zeitring um beide Erden mit dem Finger gegen den Uhrzeigersinn ziehen (oder Pfeil links, Stick) | gibt es nicht; loslassen oder falsch herum lässt die Zeit langsam wieder vorlaufen | drei Umdrehungen, höchstens 1,1 je Sekunde |
 
 Auch hier gilt: Keine zwei Spiele mit derselben Bewegung, weder untereinander noch mit einem Knackspiel.
 
@@ -1203,6 +1240,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   wanne.ts  schwimmen.ts  bad.ts              Wasserstand, Boote, Schaum und Pfütze; wie ein Mensch schwimmt; wie das Wasser steigt und fällt
   blattsprung.ts  bots/blatthand.ts           die Blätter der Liane: Feder, Zeitfenster und Flug; wie Computergegner darauf drücken
   aquarium.ts  beckenkoerper.ts  beckenleben.ts   das große Aquarium: Maße; Glas, Höhle, Riff und Wrack; wo Wasser ist, Runden der Fische und Quallen
+  technik.ts                                  der Technikblock unter dem Planeten, seine Kabel und das zum Klettern
   tauchen.ts  becken.ts  bots/schwimmer.ts    Schwimmen darin; Reiten, Stromschlag und Druckwelle; wie Computergegner schwimmen
   lasernetz.ts  bots/netzhand.ts              das Lasernetz im Spinnentunnel: Plätze, Takt, Treffer; wie Computergegner sich hindurchdrücken
   waffen.ts                                   womit das Alien Ausgänge wieder zumacht: erscheinen, tragen, verbrauchen
@@ -1213,7 +1251,7 @@ packages/schuhkarton-kern/src/jagd            Regeln: ohne Netz, ohne Uhr, ohne 
   briefschlitz.ts  post.ts                    Briefschlitz und Fußmatte in Zahlen; wann Post kommt und ob ein Werkzeug darin steckt
   flieger.ts  luftweg.ts  takt.ts             der Weg durch die Luft: was daraus für die Runde folgt; zielen, hangeln, fliegen; der Takt am großen Knopf
   fehlstart.ts  fliegerplatz.ts  fliegerlage.ts   das Raumschiff kracht ins Rolltor; Maße; wer gerade außer Reichweite ist und was der Knopf dort tut
-  spiele/  bots/                              sechzehn Minispiele des Alien und vierzehn mit den Waffen (spiele/waffen/), zwei Bots
+  spiele/  bots/                              siebzehn Minispiele des Alien und vierzehn mit den Waffen (spiele/waffen/), zwei Bots
 packages/server/src/realtime/schuhkarton.ts   Räume, Plätze, Takt, Wiederkommen
 packages/client/src/schuhkarton
   Schuhkarton.tsx                 Eingang, Warteraum, Runde, Ergebnis
@@ -1281,7 +1319,7 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/               Anzeige, Knöpfe, Karte, Wegpunkt, Anleitung, Übung, Ergebnis; wegweiser.ts rechnet den Weg von Tür zu Tür
   jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
-  jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
+  jagd/oberflaeche/Auswege.tsx, HorchwarnungAnzeige.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
   jagd/knackspiel/                die sechzehn Knackspiele und das Gießen als Karte über dem Bild
   jagd/terrarium/                 die drei Aufgaben am Terrarium: griff.ts führt mit Finger, Tasten und Stick, nahblick.ts ist die Kamera davor
   jagd/kreaturfuehrung.ts         wo die Kreatur im Bild ist, ihre Haltung, Deckel und Klappe
@@ -1530,7 +1568,7 @@ es wird keine Modelldatei geladen.
   durch und aus dem Gully. Gitter: an einer Pusteblume durch die Luft. Mauerloch: auf der Maus durchs hohe Gras in den Wald. Oberlicht: am Bügel die Wäscheleine hinunter. Abfluss: im Papierboot den Bach hinab. Erdloch: durch die Erde. Toilette: auf einem Stück Seife aus dem Rohr, den Rinnstein entlang und quer über die Straße. Papierflugzeug: mit einem Looping über den Wald und in ein Vogelnest; hier fängt der Film an, sobald man über die Grenze ist. Die Runde ist für ihn da schon vorbei, die Regeln wissen davon nichts, und nur er sieht ihn.
   - **Durch das Wurmloch** (`flucht/wurm.ts`, Kulisse `wurmbau.ts`, Schatter `wurmstoffe.ts`; 9,85 s): Sog am Glas des kleinen Planeten, Tunnel aus Sternenlicht, Schleuse mit Rettungskapsel, Faust auf den Knopf, Sturz mit glühendem
     Schild, Taschentuch als Fallschirm, Wiese, und am Himmel drückt das Alien das Gesicht an die Scheibe. Beim Sturz rechnet der Himmel mit den Funktionen aus `planet/shader.ts` und denselben Bildern; die Kontinente sind also dieselben.
-    Deren `main` heißt hier `scheibe` und wird nicht gerufen. Ab dem Tunnel spielt er in `WURMSTUDIO`, weit weg vom Haus. `WURMWEG` ist die Nummer des Ausgangs `wurmloch`; kennt der Kern keinen, heißt er 90. Wo der Strudel auf dem Glas ist, steht in
+    Deren `main` heißt hier `scheibe` und wird nicht gerufen. Ab dem Tunnel spielt er in `WURMSTUDIO`, weit weg vom Haus. `WURMWEG` ist die Nummer des Ausgangs `wurmloch`. Wo der Strudel auf dem Glas ist, steht in
     `STRUDEL`. Wegen seiner Länge wartet das Ergebnis jetzt bis zu 11 s (`ABSPANN`). Klänge: `klang/wurmklaenge.ts`, jeder eine eigene Marke auf seinem Bild.
     `proben/kapsel.html` zeigt alle Figuren in der Kapsel nebeneinander: ob jede Faust den Knopf trifft und jedes Gesicht im Bullauge ist. Kurze Arme gleicht `haut_drauf` aus.
   - **Jeder fängt an dem Gartentor an, durch das man gerade gelaufen ist** (`flucht/tor.ts`, seit 01.01.2027): Man kommt herausgerannt, und dort wartet schon, womit es weitergeht, die Gans, die Maus, das Auto, der Gully. Früher sah man sich noch einmal aus dem
@@ -1552,6 +1590,9 @@ es wird keine Modelldatei geladen.
 
 `jagd/modelle/vorrat.ts` baut sie im Warteraum Stück für Stück, in der Runde werden sie nur noch genommen. Damit nichts beim
 ersten Auftauchen stockt, zeichnet `waermeVor()` in `jagd/szene.ts` alles einmal vor der Runde. Neue Modelle gehören in beide.
+Auch was in einer `Sichtgruppe` liegt (Aquarium, Wildgarten, Dach, kleiner Planet), kommt dabei dran, obwohl man es von dort nicht sieht.
+Trägt ein Netz im Lauf der Runde einen anderen Stoff, hängt es ihn als `userData.spaeter` an (Muster: `modelle/planet/fenster.ts`); der
+Test „beim Aufwärmen kommt jeder Stoff der Welt einmal dran“ findet, was vergessen wurde, solange es als Stoff an einem Netz hängt.
 
 Ziel am Handy: höchstens 60 Zeichenaufrufe und 120.000 Dreiecke im ganzen Bild. Schafft ein Gerät die Bilder nicht, schaltet
 die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort. `?guete=hoch|niedrig` legt es fest.
@@ -1587,6 +1628,7 @@ die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort.
 | Filme (`filmklaenge.ts`): Laser, Rohr, Domino, Teller, Aufziehauto, Strom, Einmachglas (`glas_rein`, `deckel_schraubt`, `glas_klopft`) | Aufnahme |
 | Heizkessel: `panne_heizung` (dumpfer Schlag, dann beult Blech), `heizung_klopft` | Aufnahmen, tiefer gespielt; `heizung_gluckert` und die Musik zum Reparieren (`bett_heizung`) sind gerechnet |
 | Im Aquarium (`wasserklaenge.ts`): `wasser_hinein`, `wasser_hinaus`, `wasser_blubbert`, `fisch_gepackt`, `fisch_los`, `qualle_schlaegt`, `druckwelle` | gerechnet. Wer selbst schwimmt, hört Haus und Musik nur dumpf (`unterWasser` in `klang.ts`); diese Klänge und der Anlauf der Hand gehen daran vorbei |
+| Inkursion (`inkursionsklang.ts`, `inkursionstoene.ts`): Portal, Raketen, Einschläge, Stoß mit Hall, weißer Kern, Implosion; beim Zurückdrehen dieselben Puffer rückwärts. Ein Aufruf je Bild: `szene.inkursion(u, richtung, ort?)` | gerechnet, keine Aufnahmen und nichts aus einem Film |
 | Motoren: `motor_hustet`, `motor_an`, `motor_laeuft`, `flitzer_faehrt`, `maeher_tuckert`, `schiff_startet`; dazu `tor_reisst`, `waffe_schuss`, `spuelung`, `deckel_knarrt`, `fernseher_an` | Aufnahmen und Selbstgebautes |
 | Zeichen des Spiels mit Orchester (Bläser, Streicher, Harfe, Glocken, Becken): `schluessel`, `schluessel_alle`, `behoben`, `entkommen`, `sieg_mensch`, `sieg_alien`, `unentschieden`, `endspurt`, `verlaengerung` | gespielt mit einzeln aufgenommenen Tönen |
 | `ausbruch` (Sirene), `ausgang_zu` (Hupe), `kreatur_los` (sie schnurrt), `kreatur_gefangen`, `kreatur_fluegel` | selbst gebaut und mit Aufnahmen unterlegt |
@@ -1665,8 +1707,8 @@ der gleichnamigen `.ts` oder `.tsx`.
 
 | Seite | Zeigt |
 | --- | --- |
-| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`; `autostrecke` mit `x=`, `z=`, `winkel=`, `faehrt=1` fährt sie bis zum Ende ab), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
-| `minispiele.html?spiel=socken` | die sechzehn Minispiele des Alien und die vierzehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
+| `runde.html?rolle=alien&menschen=3&lage=pflicht` | eine ganze Runde zum Spielen, jeder Raum, jeder Weg, Garten (`garten`, `hindernis`, `tor`, `ausbruch`, `gruen` mit `x=`, `z=`, `winkel=`, `strecke=`, `meldung=1`), Tunnel (`tunnel`, `tunnellang`, `loch`), Rohre (`rohreingang` mit `nr=0…8`, `weit=`, `seite=`, `hinein=1` läuft hinein; `rohr` mit `x=`, `z=`, `winkel=`, `horcht=1`), Kleiderschrank (`schrank` mit `spalte=0…5`, `reihe=0…2`), jede andere Stelle (`ort` mit `x=`, `z=`, `winkel=`, die Hand bei `ax=`, `az=`; ohne Angabe hinter dem Fernseher), Flitzer (`flitzer` mit `faehrt=1`, `aus=<Sekunden>`; `flitzerhand` mit `faehrt=1`, `wirft=<Sekunden>`; `flitzerschlag`; `autostrecke` mit `x=`, `z=`, `winkel=`, `faehrt=1` fährt sie bis zum Ende ab), Schuhkarton (`karton` mit `weg=0…4` für die Art des Auswegs und `auf=` für die Sache, auf der man steht, `einwurf`), Zimmer (`wohn`, `kueche`, `schlaf`, `flur`), oben auf den Möbeln (`oben`), Horchen (`lage=horchen`), Spuren (`lage=spuren`), Ausgänge (`ausgang` mit `art=mauerloch\|…` und `stand=frage\|nichts\|gefunden\|bereit\|offen`, `hinaus`), Durchgänge in Schleife (`hindurch` mit `nr=` oder `kartonweg=0…4`, `rueck=1`), Werkzeuge (`werkzeuge`), Klettern (`klettern`, mit `zieht=1` im Takt), Krachmacher (`krach` mit `nr=`), Schleudern und Aufstehen (`wurf`, alle elf Sekunden, `tippt=` Drücke je Sekunde, `fremd=1` schleudert einen anderen auf einen), Sabotagen (`streich` mit `nr=0…2`, `los=1` löst sie aus, `fremd=1` tut es jemand anderes; `inkursion` mit `nach=<Sekunden>`: als Mensch zieht man den Hebel am Planeten, als Alien dreht man die Zeit zurück), Verstecke (`versteck` mit `art=busch\|schuh\|…`, `nr=`, `quer=1`, `ruht=` Sekunden darin), Reparieren am Ort (`station`, `davor` mit `spiel=` und `dx=`, `dz=` für die Stelle der Hand; `pflicht` mit `spiel=`) und Behaltene (`raus`, mit `alle=1` alle anderen; `selbstraus`; mit `gleich=1` erst nach zwei Sekunden, dann sieht man das Hineinfallen) als gestellte Lage, auch mit Verzug und Verlust auf der Leitung |
+| `minispiele.html?spiel=socken` | die siebzehn Minispiele des Alien und die vierzehn mit den Waffen (`spiel=magnet`) mit Zeit und Fehlern, nur das Werkfeld ohne das Haus dahinter; `ab=geht\|weg`, `anpfiff=1`, `punkte=` für einen Zwischenstand, `fehler=1`, `guete=hoch`; im Haus zeigt sie `runde.html` mit `lage=pflicht`, die Waffen mit `lage=waffe&art=klappe&stand=liegt\|hand\|davor\|falsch\|spielt` |
 | `knacken.html` | die Knackspiele der Menschen, einzeln oder alle nebeneinander |
 | `spiel.html?bild=anleitung` | Anleitung, Übung, Warteraum und Ergebnis mit festem Inhalt; `bild=ergebnis&menschen=4&frei=2` für unentschieden, `zeit=1` für abgelaufene Zeit, `bild=warteraum&menschen=5` zu sechst, `bild=uebung&rolle=alien&schritt=4` für eine Aufgabe der Übung |
 | `ameisen.html` | die Ameisenstadt allein, zum Ansehen und Messen; Ziehen dreht, Doppelklick erschreckt sie, `guete=`, `startwert=`, `zeit=` |
@@ -1751,7 +1793,7 @@ er bekommt dieselben Befehle `laufen` und `hand`.
 - **Wandern** (`navigation.ts`): In Menüs und außerhalb der Runde springen Pfeile, Steuerkreuz und Stick zum nächsten Knopf in dieser Richtung. Ein Fenster markiert mit `data-pad-haupt`, wo der Rahmen anfängt, und mit
   `data-pad-zurueck`, was B oder Esc drückt.
 - **Zeiger in den Minispielen** (`Buehne.tsx`): Ein Spiel, das auf das Bild tippen lässt, gibt der Bühne `zeiger={{ ab, halte }}`. Damit führen Stick oder Pfeile einen Zeiger von Halt zu Halt (ohne `halte` fliegt er frei),
-  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle sechzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die vierzehn Waffen.
+  und das Spiel bekommt dieselben Aufrufe wie vom Finger. `minispiele.test.tsx` spielt alle siebzehn mit Controller und mit Tasten durch, `Waffe.test.tsx` die vierzehn Waffen.
 - **Kamera drehen**: ein Regler im Menü, neun Stufen von 0,4- bis 2,4-mal so schnell, für Finger, Maus und Blickstick, je Gerät gemerkt (`empfindlichkeit.ts`). Er steht nur beim Menschen da: Das Alien dreht seine Kamera nicht.
 
 **Zwei Arten zu steuern** (`jagd/eingabe/steuerung.ts`) gibt es nur am Touchscreen: Jede Rolle kann auch das, was die andere voreingestellt hat. Umgestellt wird im Menü an der Uhr, auch mitten in der Runde, oder unter der Anleitung;

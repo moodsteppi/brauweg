@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {
   type Aktion as ModulZug,
   type MauMauSicht as ModulSicht,

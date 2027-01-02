@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Die EINE Idee jeder neuen Bahn, als Schlag in der echten Physik.
  *

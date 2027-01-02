@@ -12,7 +12,7 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, WERKZEUG_FUER, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { imWasser, vorFisch } from '../beckenleben.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { WARTEPLATZ, hinterGlas } from '../biosphaere.js';
@@ -40,6 +40,8 @@ import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
 import { netzplan } from './netzhand.js';
 import { WANNE } from '../badezimmer.js';
+import { DECKEL } from '../aquarium.js';
+import { amDeckelweg } from '../beckenkoerper.js';
 import { PLAETZE, TOR, amPlatz, platzBei, schwimmstick, weicheAus } from './schwimmer.js';
 import { reitstick, rittLohnt, type Rittplan } from './ritt.js';
 import { ausDerWanne } from './wasser.js';
@@ -393,7 +395,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   }
 
   /** Geht es hier hinaus, sobald alle Schlüssel da sind? */
-  const bereit = ({ s, m }: Bild, nr: number): boolean => { const weiss = m.kennt.get(nr); return weiss === 'offen' || (weiss === 'verriegelt' && istVersorgt(s.durchgaenge[nr]!, s.werkzeuge)); };
+  // Gesperrt (das Wurmloch während der Inkursion) zählt nicht: Sonst stünden sie davor und warteten auf eine Scheibe, durch die nichts geht.
+  const bereit = ({ s, m }: Bild, nr: number): boolean => { const weiss = m.kennt.get(nr); return !s.durchgaenge[nr]!.gesperrt && (weiss === 'offen' || (weiss === 'verriegelt' && istVersorgt(s.durchgaenge[nr]!, s.werkzeuge))); };
   /**
    * Was vor dem Ausbruch noch fehlt, das Nächste zuerst: Schlüssel, ein Ausgang, der geht, und sein Werkzeug. Mit einem Ausgang, für den es alles
    * hat, sucht niemand weiter.
@@ -406,7 +409,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       const knoten = knotenBei(netz(), { ...p, y }, 1), treu = m.vorhaben?.art === was.art && m.vorhaben.knoten === knoten ? VORHABEN.treue : 0, w = knoten < 0 ? Infinity : karte.dauer[knoten]! + dazu - treu;
       if (w < wert) { wert = w; beste = { ...was, knoten, ort: { x: p.x, y, z: p.z }, seit: k.zeit }; }
     };
-    for (const w of s.werkzeuge) if (!w.da) nimm({ art: 'holen' }, w, w.y, 0);
+    for (const w of s.werkzeuge) if (!w.da) nimm({ art: 'holen' }, w, w.y, w.art === WERKZEUG_FUER.wurmloch ? -VORHABEN.ring : 0);
     for (const d of AUSGAENGE) if (!m.kennt.has(d.nr)) nimm({ art: 'hinsehen', nr: d.nr }, d.a, d.a.y, VORHABEN.hinsehen + m.laune[d.nr]!);
     // Überall war er schon: Dann hat er etwas übersehen und fängt von vorn an.
     if (m.abgesucht.size === ABLAGEN.length) m.abgesucht.clear();
@@ -572,8 +575,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (f.schlupf) return true;
       if (DURCHGAENGE[kante.gang!]!.art === 'rohrloch') { if (!f.gang) insRohr(b, kante.gang!); return true; }
       if (kante.gang === FARBWEG.nr) { if (!f.gang) insFarbrohr(b); return true; }
-      // Aus dem Schuhkarton geht es oben von selbst; nur zur Leiter läuft man auch dort hin.
+      // Aus dem Schuhkarton geht es oben von selbst, wenn man hineinläuft; nur zur Leiter drückt man. Der Sprung davor gilt schon gut einen Meter daneben als
+      // geschafft: Wer zu kurz gelandet ist, läuft deshalb weiter auf das Loch zu, statt davor zu stehen, bis er den Weg verwirft.
       const { karton, art } = DURCHGAENGE[kante.gang!]!;
+      if (karton && art !== 'leiter' && !f.gang && f.amBoden) {
+        const dx = ziel.x - f.x, dz = ziel.z - f.z, l = Math.hypot(dx, dz) || 1;
+        laufe(b, dx / l, dz / l, steckt(b));
+        return true;
+      }
       if (f.gang || (karton && art !== 'leiter')) return true;
       if (b.s.durchgaenge[kante.gang!]!.zustand === 'offen' && !untenDrin(f.y)) { hinein(b, kante.gang!); return true; }
       if (!k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
@@ -609,7 +618,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (m.terrariumFehler >= VORHABEN.terrariumFehler && k.handeln(sitz, { art: 'lassen' })) return false;
     }
     if (!vorbei && amWerk(ich.zustand)) { steh(b); knacke(b); return true; }
-    if (v.art === 'hinaus' && m.kennt.get(v.nr) === 'zu') return false;
+    if (v.art === 'hinaus' && (m.kennt.get(v.nr) === 'zu' || s.durchgaenge[v.nr]?.gesperrt)) return false;
     if (hatGesehen(b, v)) return false;
     if (v.art === 'stemmen' && s.durchgaenge[v.nr]!.zustand === 'offen') return false;
     if (v.art === 'schluessel' && (s.kaesten[v.nr]!.zustand !== 'zu' || alleSchluessel(s.schluessel))) return false;
@@ -751,6 +760,12 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       m.vorhaben = neues && gleich ? { ...neues, seit: alt.seit } : neues;
       m.weg = neues ? wegNach(karte, neues.knoten) : [];
       m.neuUm = k.zeit + WEGE.neu;
+    }
+    // Oben auf dem Aquarium kennt er keinen Weg: durch die Luke ins Wasser, von dort schon.
+    if (!gebunden && !arbeitet && !f.taucht && f.y > DECKEL.hoehe - 0.05 && amDeckelweg(ich)) {
+      const { x0, x1, z0, z1 } = DECKEL.luke, dx = (x0 + x1) / 2 - ich.x, dz = (z0 + z1) / 2 - ich.z, l = Math.hypot(dx, dz) || 1;
+      laufe(b, dx / l, dz / l);
+      return;
     }
     // Hier hört das Wegenetz auf, etwa oben auf einem Topf: hinunter, wo er geradeaus hinkommt.
     if (!gebunden && !arbeitet && !f.taucht && knotenBei(netz(), ich) < 0) {

@@ -44,7 +44,8 @@ const MOEBELGRUND: Partial<Record<MoebelArt | Hochplatte['art'], Untergrund>> = 
   riesenzeile: 'stein', vase: 'stein', schale: 'stein', schneekugel: 'stein',
   // Auf den Becken der Terrarien steht man auf Glas; das klingt hart.
   becken: 'stein', sandsack: 'stoff', futtersack: 'stoff',
-  planetenfuss: 'holz', planetenstufe: 'pappe', planetenglas: 'stein', planettisch: 'holz',
+  // Der Körper der Konsole unter dem Planeten ist aus Metall, auch wenn die Art noch nach dem alten Fuß heißt.
+  planetenfuss: 'blech', planetenstufe: 'pappe', planetenglas: 'stein', planettisch: 'holz',
   buecherwand: 'pappe', buecherstapel: 'pappe', brueckenbuch: 'pappe', kistenwand: 'pappe', geraetewand: 'blech', bettsaum: 'stoff',
 };
 const GARTENGRUND: Record<HindernisArt, Untergrund> = { baum: 'holz', hecke: 'gras', rankhecke: 'gras', kasten: 'erde', zaun: 'holz', holzstoss: 'holz', stein: 'stein', topf: 'erde', efeumauer: 'stein', dickhecke: 'gras', heckendach: 'gras', kiesel: 'stein', huetchen: 'pappe', ast: 'holz', schanze: 'holz' };
@@ -88,15 +89,11 @@ function aufFlaeche(id: string): Untergrund {
     case 'raumschiff': return 'blech';
     case 'bad': return BADGRUND[BADTEILE[i]!.art] ?? 'stein';
     case 'auslass': return 'stein';
-    // Vom großen Aquarium: Der Sims am Riff ist Stein, sonst bleibt es beim Holz des Stegs.
-    case 'aquarium': return nr === 'sims' ? 'stein' : 'holz';
     case 'wild': return WILDGRUND[WILDTEILE[i]!.art] ?? 'holz';
-    // Im großen Aquarium: das Wrack und der Steg davor, sonst Fels und Glas.
-    case 'aquarium': return nr === 'wrack' || nr === 'steg' ? 'holz' : 'stein';
     // Im großen Terrarium: der Bonsai und das Totholz, der Ameisenhügel, sonst Fels.
     case 'bio': return nr === 'stamm' || nr === 'totholz' ? 'holz' : nr === 'huegel' ? 'erde' : 'stein';
-    // Glas und Riff vom großen Aquarium und das Spacarium; nur der Steg davor ist ein Brett.
-    case 'aquarium': case 'spacarium': return nr === 'steg' ? 'holz' : 'stein';
+    // Glas und Riff vom großen Aquarium und das Spacarium; aus Holz sind nur das Wrack und der Steg davor.
+    case 'aquarium': case 'spacarium': return nr === 'wrack' || nr === 'steg' ? 'holz' : 'stein';
     default: return MOEBELGRUND[art as Hochplatte['art']] ?? 'holz';
   }
 }

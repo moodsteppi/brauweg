@@ -1,3 +1,4 @@
+// @vitest-environment node
 /** Joystick und Endblatt stehen auch außerhalb der Rennansicht (BroRemote): Was ihr Stil an Variablen braucht, muss dort gesetzt sein. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

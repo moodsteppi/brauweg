@@ -3,7 +3,7 @@
  * tun gibt (`PLAETZE`): die drei Kisten und den Filter. Von einer zur anderen führt ihn das hier, Wegpunkt für Wegpunkt, denn Hindernisse gibt es nur zwei: das Riff mit der Höhle und den
  * Vorhang aus Quallen vor dem Filter. Dort wartet er, bis er eine Lücke sieht. Er weiß nur, was jedes Gerät auch ausrechnet.
  */
-import { FILTERKLAPPE, QUALLENFELD, RIFFHOEHLE, RIFFSIMS, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '../aquarium.js';
+import { FILTERKASTEN, FILTERPLATZ, QUALLENFELD, RIFFHOEHLE, RIFFSIMS, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '../aquarium.js';
 import { WASSER, quallenlage } from '../beckenleben.js';
 import { inRiffhoehle } from '../beckenkoerper.js';
 import type { Punkt, Punkt3 } from '../typen.js';
@@ -15,11 +15,11 @@ export const TOR: Punkt3 = { x: (WASSERHAUT.unten.x0 + WASSERHAUT.unten.x1) / 2,
 /** An diesen Stellen arbeitet er, neben jeder Kiste und vor dem Filter. */
 export const PLAETZE: readonly Punkt3[] = [
   { x: INHOEHLE.x + 0.9, y: INHOEHLE.y, z: INHOEHLE.z }, { x: AMWRACK.x, y: AMWRACK.y, z: AMWRACK.z - 0.8 }, { x: AUFSIMS.x + 0.9, y: AUFSIMS.y, z: AUFSIMS.z },
-  { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z - 0.4 },
+  FILTERPLATZ,
 ];
 const SIMS = 2, FILTER = 3;
 /** Vor dem Mund der Höhle, neben dem Sims und vor den Quallen. */
-const MUND: Punkt3 = { x: RIFFHOEHLE.x1 + 1, y: 0.2, z: (RIFFHOEHLE.mund.z0 + RIFFHOEHLE.mund.z1) / 2 }, WARTE: Punkt3 = { x: FILTERKLAPPE.x, y: PLAETZE[FILTER]!.y, z: QUALLENFELD.z0 - TAUCHEN.qualle.radius - 0.5 };
+const MUND: Punkt3 = { x: RIFFHOEHLE.x1 + 1, y: 0.2, z: (RIFFHOEHLE.mund.z0 + RIFFHOEHLE.mund.z1) / 2 }, WARTE: Punkt3 = { x: FILTERPLATZ.x, y: PLAETZE[FILTER]!.y, z: QUALLENFELD.z0 - TAUCHEN.qualle.radius - 0.5 };
 /** So weit rechts kommt er am Riff vorbei hinauf und hinab. */
 const NEBEN = RIFFHOEHLE.x1 + 0.8;
 const weit3 = (a: Punkt3, b: Punkt3): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -48,6 +48,9 @@ function wegpunkt(f: Punkt3, ziel: Punkt3, zeit: number): Punkt3 {
   if (ziel !== TOR && f.z < WASSER.z0 + 0.35 && f.y < WASSERHAUT.unten.y1 && Math.abs(f.x - TOR.x) < 1) return { x: f.x, y: f.y, z: TOR.z };
   // Aus der Höhle geht es nur durch ihren Mund, und hinein auch.
   if (inRiffhoehle(f)) return nach === 0 ? ziel : MUND;
+  // Durch die Luke auf den Filter gesprungen: erst nach vorn herunter, sonst bliebe er darauf stehen.
+  const k = FILTERKASTEN;
+  if (f.y > k.y1 - 0.1 && f.z > k.z0 - 0.28 && f.x > k.x0 - 0.3 && f.x < k.x1 + 0.3) return { x: f.x, y: f.y, z: k.z0 - 0.5 };
   // Hinter den Quallen: erst wieder davor.
   if (f.z > z0 - 0.3 && f.z < z1 + 2 && f.x > QUALLENFELD.x0 - 0.5 && f.y > QUALLENFELD.y0 - 1.5) return (nach === FILTER ? ziel : f.z > z1 ? { ...f, y: 2 } : { ...WARTE, x: f.x });
   if (nach === FILTER) return f.y < hoch - 0.5 || Math.abs(f.x - WARTE.x) > 0.5 || f.z > z0 ? WARTE : luecke(f, zeit) ? ziel : WARTE;
