@@ -880,6 +880,7 @@ export function AbbruchEnde({
   party,
   table,
   grund,
+  runden = null,
   onLeave,
   kt,
 }: {
@@ -887,6 +888,8 @@ export function AbbruchEnde({
   party: PartyMessage | null;
   table: TableMessage | null;
   grund: string | null;
+  /** Wirklich gespielte Runden. Weglassen, wenn die Sicht sie nicht hergibt. */
+  runden?: number | null;
   onLeave: () => void;
   kt?: { spiel: KtSpiel; figuren: ReadonlyMap<number, Figur> };
 }): React.JSX.Element {
@@ -903,7 +906,7 @@ export function AbbruchEnde({
       spielerName={(text) => <span>{text}</span>}
       onLeave={onLeave}
       kt={kt}
-      abbruch={{ grund, runden: null }}
+      abbruch={{ grund, runden }}
     />
   );
 }
