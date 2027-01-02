@@ -20,7 +20,7 @@
  */
 
 import { type ActionKind, type Card, actionOf } from './cards.js';
-import { type Seed, deal, makeRng, shuffle } from './deal.js';
+import { type Seed, deal, dealSeed, makeRng, mischSaat, shuffle } from './deal.js';
 import { type RoundResult, scoreRound } from './scoring.js';
 import { HAND_SIZE, type RuleSet } from './ruleset.js';
 
@@ -68,6 +68,13 @@ export interface RoundState {
   readonly hands: Readonly<Record<number, readonly Card[]>>;
   readonly stock: readonly Card[];
   readonly discard: readonly Card[];
+  /**
+   * Geheimer Startwert fuers Neumischen und wie oft schon neu gemischt wurde.
+   * Gehoert in KEINE Sicht. Beides fehlt in Snapshots von vor dem 02.01.2027;
+   * solche Runden mischen bis zu ihrem Ende wie frueher.
+   */
+  readonly mischSaat?: string;
+  readonly mischZaehler?: number;
 
   /**
    * Was ein Sitz ueber Karten WEISS - je Sitz die Menge der ihm bekannten
@@ -149,6 +156,8 @@ export function createRound(
     hands,
     stock: gegeben.stock,
     discard: [gegeben.discard],
+    mischSaat: mischSaat(seed),
+    mischZaehler: 0,
     known: startWissen(seats, rs),
     phase: 'turn',
     turn: nextSeat(seats, dealer),
@@ -213,6 +222,14 @@ export function targetCount(art: ActionKind, lookedAt: Slot | null): number {
   }
 }
 
+/**
+ * Ein Platz der Hand? Die Nummer kommt ueber die Leitung, der Typ `number`
+ * ist dort keine Zusage - deshalb `isInteger` statt nur der Grenzen.
+ */
+function istPlatz(index: number): boolean {
+  return Number.isInteger(index) && index >= 0 && index < HAND_SIZE;
+}
+
 /** Darf `slot` Ziel dieser Aktion sein? */
 export function zielErlaubt(
   state: RoundState,
@@ -221,7 +238,7 @@ export function zielErlaubt(
   lookedAt: Slot | null,
 ): boolean {
   if (!state.seats.includes(slot.seat)) return false;
-  if (slot.index < 0 || slot.index >= HAND_SIZE) return false;
+  if (!istPlatz(slot.index)) return false;
 
   switch (art) {
     case 'peekOwn':
@@ -330,9 +347,10 @@ export function apply(state: RoundState, action: RoundAction): RoundState {
  * Nachziehstapel leer? Dann wandert der Ablagestapel bis auf die oberste Karte
  * zurueck und wird neu gemischt.
  *
- * Gemischt wird aus dem Zustand heraus deterministisch: Der Seed ergibt sich
- * aus den Karten selbst, damit dieselbe Partie beim Nachspielen dieselbe
- * Reihenfolge bekommt.
+ * Gemischt wird aus dem Zustand heraus deterministisch, damit dieselbe Partie
+ * beim Nachspielen dieselbe Reihenfolge bekommt. Der Startwert kommt aus der
+ * geheimen Saat der Runde und nicht aus den Karten: Die Ablage ist oeffentlich,
+ * die neue Reihenfolge darf es nicht sein.
  */
 function nachfuellen(state: RoundState): RoundState {
   if (state.stock.length > 0) return state;
@@ -341,8 +359,18 @@ function nachfuellen(state: RoundState): RoundState {
   const rest = state.discard.slice(0, -1);
   if (rest.length === 0) return state;
 
-  const seed = rest.reduce((acc, card) => acc * 31 + card.id, 7) >>> 0;
-  return { ...state, stock: shuffle(rest, makeRng(seed)), discard: [oben] };
+  const zaehler = state.mischZaehler ?? 0;
+  const seed: Seed =
+    state.mischSaat !== undefined
+      ? dealSeed(state.mischSaat, zaehler)
+      : // Alter Snapshot ohne Saat: mischen wie bisher.
+        rest.reduce((acc, card) => acc * 31 + card.id, 7) >>> 0;
+  return {
+    ...state,
+    stock: shuffle(rest, makeRng(seed)),
+    discard: [oben],
+    ...(state.mischSaat !== undefined ? { mischZaehler: zaehler + 1 } : {}),
+  };
 }
 
 function drawStock(state: RoundState): RoundState {
@@ -368,7 +396,7 @@ function drawStock(state: RoundState): RoundState {
  */
 function takeDiscard(state: RoundState, index: number): RoundState {
   if (state.phase !== 'turn') fail('Nehmen geht nur zu Beginn des Zuges');
-  if (index < 0 || index >= HAND_SIZE) fail('Ungueltiger Platz');
+  if (!istPlatz(index)) fail('Ungueltiger Platz');
 
   const seat = state.turn;
   const genommen = topDiscard(state);
@@ -381,6 +409,8 @@ function takeDiscard(state: RoundState, index: number): RoundState {
     hands: { ...state.hands, [seat]: hand },
     discard: [...state.discard.slice(0, -1), abgelegt],
     // Man weiss jetzt, was auf diesem Platz liegt - man hat es selbst hingelegt.
+    // Anders als bei `swap` behalten die anderen ihr Wissen: Die Karte lag
+    // offen, jeder hat gesehen, was auf diesen Platz wandert.
     known: merken(state.known, seat, { seat, index }),
   });
 }
@@ -393,7 +423,7 @@ function callCambio(state: RoundState): RoundState {
 
 function swap(state: RoundState, index: number): RoundState {
   if (state.phase !== 'decide') fail('Tauschen geht nur mit gezogener Karte');
-  if (index < 0 || index >= HAND_SIZE) fail('Ungueltiger Platz');
+  if (!istPlatz(index)) fail('Ungueltiger Platz');
   const karte = state.drawn ?? fail('Keine gezogene Karte');
 
   const seat = state.turn;
@@ -406,7 +436,9 @@ function swap(state: RoundState, index: number): RoundState {
     hands: { ...state.hands, [seat]: hand },
     discard: [...state.discard, abgelegt],
     drawn: null,
-    known: merken(state.known, seat, { seat, index }),
+    // Die gezogene Karte hat nur der Ziehende gesehen. Bliebe der Platz bei
+    // den anderen stehen, lieferte ihnen `viewFor` die neue Karte.
+    known: merken(vergessen(state.known, { seat, index }), seat, { seat, index }),
   });
 }
 
@@ -489,6 +521,17 @@ function merken(
   const bisher = known[seat] ?? [];
   if (bisher.includes(key)) return { ...known };
   return { ...known, [seat]: [...bisher, key] };
+}
+
+/** Streicht einen Platz aus dem Wissen aller Sitze. */
+function vergessen(
+  known: Readonly<Record<number, readonly string[]>>,
+  slot: Slot,
+): Record<number, readonly string[]> {
+  const key = slotKey(slot.seat, slot.index);
+  return Object.fromEntries(
+    Object.entries(known).map(([seat, plaetze]) => [seat, plaetze.filter((k) => k !== key)]),
+  );
 }
 
 /**

@@ -9,6 +9,18 @@
 .mau .doko-felt {
   --mau-k: min(calc(100cqh / 4.2), calc(100cqw / 5.2), 96px);
 }
+/* Die zwei Stapel liegen immer unter den Namensschildern (seit dem 02.01.2027):
+ * Auf flachen Spielflächen deckten sie sonst Namen und Kartenzahl der anderen
+ * zu. `--mau-schild` ist die Unterkante der Schilder, `--mau-luft` der Abstand
+ * darunter, `--mau-unten` der Platz für Meldung und Wunsch unter den Karten.
+ * Schwimmen rechnet mit drei Karten und hat eigene Werte (schwimmen-tisch.css). */
+.mau:not(.sw-online) .doko-felt {
+  --kt-fig: clamp(56px, 24cqh, 140px);
+  --mau-schild: calc(var(--kt-fig) * 0.77 + 4.9rem);
+  --mau-luft: clamp(0.4rem, calc(100cqh - 17rem), 1.9rem);
+  --mau-unten: 2.8rem;
+  --mau-k: clamp(40px, calc((100cqh - var(--mau-schild) - var(--mau-luft) - var(--mau-unten)) / 1.452), min(calc(100cqw / 5.2), 96px));
+}
 
 .mau-mitte {
   position: absolute;
@@ -27,6 +39,24 @@
   gap: calc(var(--mau-k) * 0.35);
   pointer-events: auto;
 }
+/* Meldung und Wunsch teilen sich die Zeile unter den Karten und schieben sie nicht. */
+.mau:not(.sw-online) .mau-mitte {
+  left: 0;
+  right: 0;
+  top: max(calc(46cqh - var(--mau-k) * 0.726), calc(var(--mau-schild) + var(--mau-luft)));
+  transform: none;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 0.35rem 0.4rem;
+}
+.mau:not(.sw-online) .mau-stapel-reihe {
+  flex: 0 0 100%;
+  justify-content: center;
+  pointer-events: none;
+}
+.mau:not(.sw-online) .mau-karte { pointer-events: auto; }
+/* Passt beides nicht nebeneinander, bleibt der Wunsch oben. */
+.mau:not(.sw-online) .mau-ereignis { order: 1; }
 .mau-karte {
   width: var(--mau-k);
   aspect-ratio: 1 / 1.452;
@@ -60,6 +90,7 @@
   white-space: nowrap;
 }
 .mau-marken { display: flex; gap: 0.4rem; min-height: 1.6rem; }
+.mau-marken:empty { display: none; }
 .mau-marke {
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
@@ -75,6 +106,8 @@
 .mau-sieben.mau-farbe--H, .mau-sieben.mau-farbe--D { color: #fff; }
 
 .mau-anzahl { font-size: 0.75rem; opacity: 0.85; }
+/* Auf der Goldleiste dunkel wie der Name daneben. */
+.kt-platz.is-aktiv .mau-anzahl { color: #4a2a06; opacity: 1; }
 .mau-mau {
   margin-left: auto;
   padding: 0.1rem 0.6rem;
@@ -91,7 +124,83 @@
   gap: 0.5rem;
   padding: 0.3rem 0.6rem;
 }
-.mau-leiste button { min-width: 8rem; min-height: 2.6rem; }
+/* Drei Knöpfe zu je 8rem ragten bis 400 px Breite links und rechts aus dem Bild. */
+.mau-leiste button { min-width: min(8rem, calc((100% - 1rem) / 3)); min-height: 2.6rem; }
+@media (max-width: 430px) {
+  .mau-leiste button { padding-inline: 0.3rem; font-size: 0.9rem; }
+}
+
+/* „Mau!" steht auf dem Fächer: Unter dem Schild liegen die Stapel, und die
+ * sind vorn. */
+.mau:not(.sw-online) .kt-platz .kt-blase {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
+}
+.mau:not(.sw-online) .kt-platz .kt-blase::before { display: none; }
+/* Aus demselben Grund steht „am Zug" auf niedrigen Bildschirmen dicht am Schild. */
+@media (max-height: 700px) {
+  .mau:not(.sw-online) .kt-schild-marken { margin-top: 0; }
+}
+
+@media (orientation: landscape) {
+  .mau:not(.sw-online) .doko-felt {
+    --mau-bw: clamp(24px, 4.2vh, 36px);
+    --mau-schild: calc(var(--kt-fig) * 0.77 + var(--mau-bw) * 1.53 + 2.6rem);
+  }
+}
+/* Querformat am Handy: Meldung und Wunsch stehen neben den Karten, der Knopf
+ * schwebt unten rechts wie mein Schild unten links (kartentisch.css). Beides
+ * unter den Karten ließ für den Tisch kaum Höhe. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .mau:not(.sw-online) .doko-felt { --mau-bw: clamp(18px, 5vh, 30px); --mau-unten: 0.8rem; }
+  .mau:not(.sw-online) :is(.mau-ereignis, .mau-marken) {
+    position: absolute;
+    top: calc(var(--mau-k) * 0.726);
+    transform: translateY(-50%);
+  }
+  .mau:not(.sw-online) .mau-ereignis {
+    right: calc(50% + var(--mau-k) * 1.175 + 0.6rem);
+    max-width: calc(50% - var(--mau-k) * 1.175 - 1rem);
+    border-radius: 0.9rem;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+  .mau:not(.sw-online) .mau-marken { left: calc(50% + var(--mau-k) * 1.175 + 0.6rem); align-items: center; }
+  .doko.kt.mau:not(.sw-online) > .mau-leiste {
+    position: absolute;
+    right: max(0.4rem, env(safe-area-inset-right));
+    bottom: calc(var(--hw) * var(--pc-ratio) + 1.1rem);
+    /* Über der Hand (5): Auf iPhones mit Home-Balken ragt sie in den Knopf
+       hinein und finge das untere Drittel der Tipper ab. */
+    z-index: 6;
+    padding: 0;
+  }
+  /* Steht der Knopf da, weicht die Fehlerzeile nach links über mein Schild:
+     Rechts läge sie auf dem Wunsch. */
+  .doko.kt.mau:not(.sw-online):has(> .mau-leiste) > .doko-error--tisch.doko-error--tisch {
+    right: auto;
+    left: max(0.4rem, env(safe-area-inset-left));
+    bottom: calc(var(--hw) * var(--pc-ratio) + 4.4rem);
+  }
+  /* „Mau! sagen" in einer Zeile, dafür ohne „Du / Strafpunkte": Umbrochen
+     wurde mein Schild so hoch, dass es Meldung und Fehlerzeile verdeckte. */
+  .mau:not(.sw-online) .doko-me:has(> .mau-mau-knopf) > .doko-me-info { display: none; }
+  .doko.kt.mau:not(.sw-online) > .doko-me.doko-me:has(> .mau-mau-knopf) { gap: 0.35rem; padding-inline: 0.3rem; }
+  .mau:not(.sw-online) .mau-mau-knopf { padding-inline: 0.5rem; font-size: 0.85rem; white-space: nowrap; }
+}
+/* So schmal passt „Mau-Mau! sagen" nur ohne mein Bild neben die Uhr. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 660px) {
+  .mau:not(.sw-online) .doko-me:has(> .mau-mau-knopf) > .doko-me-avatar { display: none; }
+}
+/* So flach reicht der Fächer bis unter die Blase: dann steht sie darüber. */
+@media (orientation: landscape) and (max-height: 345px) {
+  .mau:not(.sw-online) .kt-platz .kt-blase { top: auto; bottom: 100%; }
+}
 
 /* ---- Wunschblatt und Abrechnung ---------------------------------------- */
 
@@ -200,4 +309,10 @@
    (staging, 05.12.2026). Etwas tiefer passt beides. */
 @container (min-aspect-ratio: 5/4) {
   .mau-mitte { top: 60%; }
+}
+/* Sehr flach, etwa quer im Browser mit Adressleiste: Die Kartenfächer der
+ * anderen fallen weg, die Anzahl steht auf dem Schild. */
+@media (orientation: landscape) and (max-height: 345px) {
+  .mau:not(.sw-online) .kt-faecher { display: none; }
+  .mau:not(.sw-online) .doko-felt { --kt-fig: clamp(36px, 24cqh, 140px); --mau-schild: calc(var(--kt-fig) * 0.77 + 2.6rem); }
 }

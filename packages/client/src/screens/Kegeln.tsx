@@ -24,6 +24,7 @@ import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
 import './hub-neu.css';
 import type { BuehnenWurf } from '../minispiele/kegeln/Buehne';
+import { holtAuf } from '../minispiele/kegeln/aufholen';
 import { FARBEN } from '../minispiele/kegeln/farben';
 import { Endstand } from '../minispiele/kegeln/Endstand';
 import { mitFett } from '../minispiele/kegeln/fett';
@@ -108,7 +109,7 @@ function Menue({ onBack, onTisch, onLokal }: { onBack: () => void; onTisch: (id:
         <button aria-pressed={lang === 5} onClick={() => setLang(5)}><b>{t('kegeln.kurz')}</b><small>{t('kegeln.kurz.text')}</small></button>
         <button aria-pressed={lang === 10} onClick={() => setLang(10)}><b>{t('kegeln.klassisch')}</b><small>{t('kegeln.klassisch.text')}</small></button>
       </div>
-      <button className="kg-gold" data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(lang === 5 ? undefined : { durchgaenge: 10, variante: 'klassisch' })}>{t('einstieg.quickplay')}</button>
+      <button className="kg-gold" data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(lang === 5 ? { durchgaenge: 5, variante: 'kurz' } : { durchgaenge: 10, variante: 'klassisch' })}>{t('einstieg.quickplay')}</button>
       <div className="kg-zeile kg-zwei">
         <button className="kg-zweit" data-einstieg="allein" disabled={gesperrt} onClick={() => tisch(1)}><b>{t('kegeln.allein')}</b><small>{t('kegeln.allein.text')}</small></button>
         <button className="kg-zweit" data-einstieg="lokal" disabled={gesperrt} onClick={onLokal}><b>{t('kegeln.lokal')}</b><small>{t('kegeln.lokal.text')}</small></button>
@@ -329,6 +330,10 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
   const stehend = offen && naechster ? naechster.vorher : sicht.stehend;
   const dran = offen && naechster ? naechster.sitz : sicht.amZug;
   const ichDarf = bereitZuWerfen;
+  // Die Zugzeit läuft am Server, auch wenn hier noch viele Würfe ausstehen. Der eigene bleibt in normalem Tempo.
+  const aufholen = offen && !eigen.current && holtAuf(sicht.wurfNr - gespielt);
+  const gleichIch = offen && !sicht.fertig && sicht.meinSitz !== null && sicht.amZug === sicht.meinSitz && dran !== sicht.meinSitz
+    ? netz.view?.turnDeadline ?? null : null;
   // Während nachgespielt wird, zeigt der Kopf den Stand VOR dem laufenden Wurf (kein Vorgriff auf das Ergebnis).
   let boegen: readonly Bogen[] = sicht.boegen;
   if (offen && protokoll.current.length >= gespielt && protokoll.current.slice(0, gespielt).every(Boolean)) {
@@ -351,7 +356,7 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
           hinweis: !netz.connected ? t('kegeln.verbindung') : luecke ? t('kegeln.standLaedt') : null,
           bilder: netz.table?.seats.map((s) => s.avatarUrl) ?? [], ich: sicht.meinSitz,
           // Die Frist gilt dem Sitz, den der Server am Zug sieht — während noch nachgespielt wird, nicht zeigen.
-          frist: offen || sicht.fertig ? null : netz.view?.turnDeadline ?? null }}
+          frist: offen || sicht.fertig ? null : netz.view?.turnDeadline ?? null, aufholen, gleichIch }}
         kopfZusatz={!netz.connected || luecke ? <button className="kg-zurueck" onClick={netz.reconnect} aria-label={t('tisch.verbindung.neu')} title={t('tisch.verbindung.neu')}>↻</button> : null}
         wurf={wurf}
         onWerfen={werfen}

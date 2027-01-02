@@ -108,6 +108,8 @@ export default {
     'Mit Zuschlag {meine} zu {seine}: Dein Gegner hat {n} Punkte dazubekommen, weil du angefangen hast.',
   'filler.ende.vier': 'Du {meine} · Bestwert {beste} Punkte',
   'filler.ende.andererAufgegeben': '{name} hat aufgegeben · ',
+  'filler.ende.gewinnt': '{name} gewinnt',
+  'filler.ende.aufgegeben': '{name} hat aufgegeben.',
 
   // Anleitung
   'filler.regel.titel': 'Regeln',

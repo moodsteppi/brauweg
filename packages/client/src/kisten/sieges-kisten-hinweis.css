@@ -8,6 +8,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  /* Ohne max-content bliebe wegen left: 50% nur die rechte Bildhälfte; der Satz bräche dort auf vier Zeilen um und verdeckte den Cup-Hinweis (.cph) darunter. */
+  width: max-content;
   max-width: min(92vw, 420px);
   padding: 8px 16px 8px 10px;
   border: 2px solid #c9973e;

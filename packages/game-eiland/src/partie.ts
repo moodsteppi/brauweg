@@ -6,7 +6,7 @@
  *
  * Das Spiel: Zwei Spieler, eine Karte aus Gras, Fluessen, Seen und Bergen.
  * Jeder startet auf einer Ecke und verteilt je Runde KACHELN (sein
- * Kontingent: eine, plus eine je Haus auf eigenem Land) auf Felder an seinem
+ * Kontingent: zwei, plus eine je Haus auf eigenem Land) auf Felder an seinem
  * Rand. Seit dem 06.12.2026 ist das ein Bietspiel und kein Wettlauf mehr
  * (Gebote-Modell, abgestimmt mit Niklas, docs/EILAND-UEBERARBEITUNG-2026-12-06.md
  * Abschnitt E4). Vorher entschied an zwei Stellen das Glueck — der Muenzwurf
@@ -32,7 +32,8 @@
  * Randziel desselben Zettels grenzt, darf mitgeboten werden; es zaehlt nur,
  * wenn das vordere Feld in dieser Runde wirklich an den Bieter geht. Sonst
  * verfallen seine Kacheln dort. Weiter als zwei Felder in die Tiefe geht es
- * nicht.
+ * nicht. Kreuzen sich zwei Ketten, werden sie vor allen Feldern geklaert
+ * (`klaereKetten`).
  *
  * Ebenfalls seit der zweiten Regelrunde:
  *   - UEBERSCHUSS: Mehr Kacheln auf einem freien Feld als noetig, und der
@@ -136,9 +137,9 @@ export const GRUNDKONTINGENT = 2;
  *   jetzt Stufe 2.
  * - `gebrochen`: eigenes Feld, mindestens zwei Kacheln zum Verstaerken, aber
  *   angegriffen. Gehalten, doch die Verstaerkung bricht (E7 zeigt das).
- * - `gebaut`: eine einzelne Kachel auf einem Fluss ohne Bruecke, und sonst
- *   niemand dort — sie bleibt als Baufortschritt liegen (seit dem 06.12.2026,
- *   zweite Regelrunde; vorher war das `nichts`).
+ * - `gebaut`: auf einem Fluss ohne Bruecke zaehlt nur eine einzige Kachel —
+ *   sie bleibt als Baufortschritt liegen (seit dem 06.12.2026, zweite
+ *   Regelrunde; vorher war das `nichts`).
  * - `nichts`: Kacheln lagen dort, bewirkt haben sie nichts (eine auf dem
  *   eigenen Feld, je eine auf demselben Fluss, ein Kettenfeld, dessen
  *   vorderes Feld nicht genommen wurde, ...).
@@ -327,6 +328,14 @@ export interface EilandPartie {
    */
   readonly autoEndeNeutral?: readonly number[];
   readonly leftSeats: readonly number[];
+  /**
+   * Plaetze, die von Anfang an ein Bot spielt (`botSeats` der Plattform).
+   *
+   * Nur `amZug` liest das Feld. Ohne Bot am Tisch fehlt es, ebenso in
+   * Snapshots aus der Zeit vor dem 02.01.2027; dann gilt die reine
+   * Sitzreihenfolge. In die Sicht geht es nicht.
+   */
+  readonly botSitze?: readonly number[];
   readonly fertig: boolean;
 }
 
@@ -341,8 +350,17 @@ export interface EilandPartie {
  *
  * Ein Umlauf je Runde, egal wie gross das Kontingent ist. Eine leere Liste ist
  * das Passen.
+ *
+ * `runde` ist die Runde, fuer die der Zettel ausgefuellt wurde. Kommt er erst
+ * an, wenn die Frist sie schon aufgeloest hat, gilt er nicht — sonst stuende er
+ * ungewollt in der naechsten. Aeltere Apps und der Bot schicken sie nicht
+ * mit; ihr Zettel gilt dann fuer die laufende Runde.
  */
-export type EilandAktion = { readonly typ: 'plan'; readonly felder: readonly number[] };
+export type EilandAktion = {
+  readonly typ: 'plan';
+  readonly felder: readonly number[];
+  readonly runde?: number;
+};
 
 /**
  * Einnehmbares Land: Gras und Fluss. Dieselbe Frage wie `istBegehbar` in
@@ -359,6 +377,7 @@ export function erstellePartie(
   regeln: EilandRegeln,
   sitze: readonly number[],
   saat: Saat,
+  botSitze?: readonly number[],
 ): EilandPartie {
   const zufall = baueZufall(saat);
   const { spalten, zeilen } = regeln;
@@ -440,6 +459,7 @@ export function erstellePartie(
     leerrunden: 0,
     letzte: null,
     leftSeats: [],
+    ...(botSitze && botSitze.length > 0 ? { botSitze: [...botSitze] } : {}),
     fertig: false,
   };
 }
@@ -720,19 +740,29 @@ export function istBereit(partie: EilandPartie, sitz: number): boolean {
 /**
  * Wer noch handeln muss.
  *
- * Trotz Gleichzeitigkeit ein einzelner Sitz, und zwar der kleinste, der noch
- * nicht abgegeben hat: Daran haengen bei der Plattform die Zugzeit, die
- * Bot-Uebernahme nach einem Zeitablauf und die Verlassen-Regel (siehe
- * runtime/party.ts). Dass der andere in derselben Zeit ebenfalls handeln darf,
- * stoert sie nicht — sie prueft beim Handeln nur, dass jemand fuer den eigenen
- * Sitz zieht, und den Rest ueberlaesst sie diesem Modul.
+ * Trotz Gleichzeitigkeit ein einzelner Sitz, der noch nicht abgegeben hat:
+ * Daran haengen bei der Plattform die Zugzeit, die Bot-Uebernahme nach einem
+ * Zeitablauf und die Verlassen-Regel (siehe runtime/party.ts). Dass der andere
+ * in derselben Zeit ebenfalls handeln darf, stoert sie nicht — sie prueft beim
+ * Handeln nur, dass jemand fuer den eigenen Sitz zieht, und den Rest
+ * ueberlaesst sie diesem Modul.
+ *
+ * ZUERST, WEN EIN BOT SPIELT — Auffuell-Bots und Plaetze, deren Mensch
+ * gegangen ist —, dann die Menschen, jeweils der kleinste offene Sitz. Die
+ * Plattform plant Botzuege nur fuer den genannten Sitz. Bis zum 02.01.2027 galt
+ * die reine Sitzreihenfolge: Ein Bot auf Sitz 1 kam erst dran, wenn der Mensch
+ * auf Sitz 0 abgegeben hatte, und ging leer aus, wenn vorher die Rundenfrist
+ * ablief. Den Menschen kostet der Vortritt nichts, er darf die ganze Zeit
+ * abgeben, und was im Zettel des Bots steht, sieht er nicht.
+ *
+ * Die verdeckte Vertretung der Plattform (`party.vertreten`) kennt das Modul
+ * nicht. Ein vertretener Platz kommt deshalb in der Sitzreihenfolge dran.
  */
 export function amZug(partie: EilandPartie): number | null {
   if (partie.fertig) return null;
-  for (const sitz of sitzeVon(partie)) {
-    if (!istBereit(partie, sitz)) return sitz;
-  }
-  return null;
+  const offen = sitzeVon(partie).filter((s) => !istBereit(partie, s));
+  const vomBot = offen.find((s) => partie.botSitze?.includes(s) || partie.leftSeats.includes(s));
+  return vomBot ?? offen[0] ?? null;
 }
 
 /**
@@ -810,6 +840,8 @@ export function fuehreAus(
   if (istBereit(partie, sitz)) return partie;
 
   if (aktion.typ !== 'plan') throw new Error('Unbekannte Aktion');
+  // Ein Zettel fuer eine andere Runde kam zu spaet: wirkungslos, wie oben.
+  if (aktion.runde !== undefined && aktion.runde !== partie.runde) return partie;
   if (!Array.isArray(aktion.felder)) throw new Error('Zettel ohne Felder');
   const neueWahl = [...aktion.felder];
   pruefeWahl(partie, sitz, neueWahl);
@@ -844,8 +876,9 @@ export function fristAbgelaufen(partie: EilandPartie): EilandPartie {
 
 /**
  * Ein Feld entscheiden. Reine Funktion des Bretts zu Rundenbeginn und der
- * Gebote auf GENAU diesem Feld — kein Feld haengt am Ausgang eines anderen,
- * und deshalb spielt auch keine Reihenfolge eine Rolle.
+ * Gebote auf GENAU diesem Feld. Ob ein Kettengebot dazugehoert, steht fest,
+ * bevor hier entschieden wird (`klaereKetten`); deshalb spielt die
+ * Reihenfolge der Felder keine Rolle.
  */
 function entscheide(
   partie: EilandPartie,
@@ -952,6 +985,93 @@ function entscheide(
   return { ergebnis: 'nichts', ...unveraendert };
 }
 
+/** Kacheln auf einem Kettenfeld, mit den Randzielen, an denen es haengt. */
+interface Kettengebot {
+  readonly platz: number;
+  readonly sitz: number;
+  readonly n: number;
+  readonly anker: readonly number[];
+}
+
+/**
+ * Der Kreis, in dem sich offene Ketten gegenseitig blockieren: alle, die von
+ * jeder Kette, auf die sie warten, auch selbst wieder erwartet werden. Was nur
+ * an einem Kreis haengt, gehoert nicht dazu.
+ */
+function imKreis(
+  offen: readonly Kettengebot[],
+  wartetAuf: (kette: Kettengebot) => readonly Kettengebot[],
+): Kettengebot[] {
+  const erreicht = (start: Kettengebot): ReadonlySet<Kettengebot> => {
+    const gesehen = new Set<Kettengebot>();
+    const stapel = [start];
+    for (let k = stapel.pop(); k !== undefined; k = stapel.pop()) {
+      for (const naechste of wartetAuf(k)) {
+        if (gesehen.has(naechste)) continue;
+        gesehen.add(naechste);
+        stapel.push(naechste);
+      }
+    }
+    return gesehen;
+  };
+  return offen.filter((k) => [...erreicht(k)].every((j) => erreicht(j).has(k)));
+}
+
+/**
+ * Welche Ketten zaehlen? `gebote` sind die Randgebote, sie stehen fest.
+ *
+ * Eine Kette zaehlt, wenn ihr vorderes Feld an den Bieter geht. Auf genau
+ * diesem Feld kann aber die Kette des Gegners liegen, und die haengt
+ * vielleicht selbst an einem umstrittenen Feld. Gerechnet wird deshalb in
+ * Runden: Wer vorne auch GEGEN alle noch offenen Ketten gewinnt, dessen Kette
+ * zaehlt; wer vorne selbst OHNE sie nicht gewinnt, dessen Kette ist gebrochen.
+ * Mit jeder geklaerten Kette wird die naechste entscheidbar. Geht es so nicht
+ * weiter, haengen Ketten im Kreis aneinander — jede zaehlte nur, wenn die
+ * andere nicht zaehlt. Dann zaehlt keine davon: Jede andere Wahl bevorzugte
+ * einen Sitz. Gebrochen wird nur der Kreis (`imKreis`), danach geht es weiter:
+ * Eine Kette, die bloss an ihm hing, hat ihr vorderes Feld jetzt vielleicht
+ * sicher.
+ *
+ * Geaendert wird erst, wenn eine Runde ganz durchgerechnet ist, sonst haenge
+ * das Ergebnis an der Reihenfolge der Sitze.
+ */
+function klaereKetten(
+  partie: EilandPartie,
+  gebote: ReadonlyMap<number, ReadonlyMap<number, number>>,
+  ketten: readonly Kettengebot[],
+): { gueltig: Kettengebot[]; gebrochen: Kettengebot[] } {
+  const gueltig: Kettengebot[] = [];
+  const gebrochen: Kettengebot[] = [];
+  let offen = [...ketten];
+
+  /** Die vorderen Felder, die an den Bieter gingen, wenn neben den sicheren Geboten `dazu` zaehlte. */
+  const gewonnen = (kette: Kettengebot, dazu: readonly Kettengebot[]): number[] =>
+    kette.anker.filter((vorne) => {
+      const feld = new Map(gebote.get(vorne));
+      for (const k of [...gueltig, ...dazu]) if (k.platz === vorne) feld.set(k.sitz, k.n);
+      return entscheide(partie, vorne, feld).besitzer === kette.sitz;
+    });
+
+  while (offen.length > 0) {
+    const sicher = offen.filter((k) => gewonnen(k, offen).length > 0);
+    const verloren = offen.filter((k) => gewonnen(k, []).length === 0);
+    if (sicher.length + verloren.length === 0) {
+      // Jede offene Kette gewinnt vorne, solange dort keine andere offene
+      // zaehlt. Auf die wartet sie, also gibt es immer einen Kreis.
+      const warten = new Map<Kettengebot, readonly Kettengebot[]>();
+      for (const k of offen) {
+        const vorne = gewonnen(k, []);
+        warten.set(k, offen.filter((j) => vorne.includes(j.platz)));
+      }
+      verloren.push(...imKreis(offen, (k) => warten.get(k) ?? []));
+    }
+    gueltig.push(...sicher);
+    gebrochen.push(...verloren);
+    offen = offen.filter((k) => !sicher.includes(k) && !verloren.includes(k));
+  }
+  return { gueltig, gebrochen };
+}
+
 /**
  * Die Runde aufloesen: jedes Feld entscheiden, Haeuser zaehlen, nachlegen,
  * Ende pruefen.
@@ -961,12 +1081,12 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
 
   /*
    * Gebote getrennt nach Rand und Kette. Ein Randgebot steht fest; ein
-   * Kettengebot gilt erst, wenn sein vorderes Feld im ersten Durchgang an
-   * den Bieter gegangen ist. Dasselbe Feld kann fuer den einen Rand und fuer
-   * den anderen Kette sein — getrennt wird je Sitz, nicht je Feld.
+   * Kettengebot gilt nur, wenn sein vorderes Feld an den Bieter geht
+   * (`klaereKetten`). Dasselbe Feld kann fuer den einen Rand und fuer den
+   * anderen Kette sein — getrennt wird je Sitz, nicht je Feld.
    */
   const gebote = new Map<number, Map<number, number>>();
-  const kettenGebote: { platz: number; sitz: number; n: number; anker: readonly number[] }[] = [];
+  const kettenGebote: Kettengebot[] = [];
   const reserve: Record<number, number> = {};
   const biete = (platz: number, sitz: number, n: number): void => {
     let feld = gebote.get(platz);
@@ -1083,28 +1203,21 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
   };
 
   /*
-   * Erster Durchgang: alles, worauf keine Kette zielt. Zweiter: die Felder
-   * mit Kettengeboten — erst jetzt steht fest, ob das vordere Feld genommen
-   * wurde. Ein Kettenfeld haengt nur am Rand, nie an einem anderen
-   * Kettenfeld (eine Reihe tief, siehe `ziele`); zwei Durchgaenge genuegen
-   * also, und innerhalb eines Durchgangs spielt die Reihenfolge keine Rolle.
+   * Erst die Ketten, dann die Felder. Bis zum 02.01.2027 wurde eine Kette am
+   * Besitzer ihres vorderen Feldes gemessen, bevor dieses entschieden war:
+   * Lag dort eine Kette des Gegners, brach sie immer, auch wenn das vordere
+   * Feld danach gewonnen wurde.
    */
-  const kettenPlaetze = new Set(kettenGebote.map((k) => k.platz));
-  for (const platz of [...gebote.keys()].sort((a, b) => a - b)) {
-    if (!kettenPlaetze.has(platz)) entscheideFeld(platz);
+  const ketten = klaereKetten(partie, gebote, kettenGebote);
+  for (const k of ketten.gueltig) biete(k.platz, k.sitz, k.n);
+  for (const k of ketten.gebrochen) {
+    // Die Kacheln hier sind weg.
+    const bruch = kettenbruch.get(k.platz) ?? new Map<number, number>();
+    bruch.set(k.sitz, k.n);
+    kettenbruch.set(k.platz, bruch);
   }
-  for (const k of kettenGebote) {
-    if (k.anker.some((vorne) => besitzer[vorne] === k.sitz)) {
-      biete(k.platz, k.sitz, k.n);
-    } else {
-      // Das vordere Feld ging nicht an ihn: Die Kacheln hier sind weg.
-      const bruch = kettenbruch.get(k.platz) ?? new Map<number, number>();
-      bruch.set(k.sitz, k.n);
-      kettenbruch.set(k.platz, bruch);
-    }
-  }
-  for (const platz of [...kettenPlaetze].sort((a, b) => a - b)) entscheideFeld(platz);
-  felder.sort((a, b) => a.platz - b.platz);
+  const plaetze = new Set([...gebote.keys(), ...kettenbruch.keys()]);
+  for (const platz of [...plaetze].sort((a, b) => a - b)) entscheideFeld(platz);
 
   pflegeBau(partie, bau, besitzer);
 

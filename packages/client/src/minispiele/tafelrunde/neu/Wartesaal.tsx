@@ -13,7 +13,10 @@
  * Fehler und bekommt deshalb auch keine Meldung.
  *
  * Wann gestartet werden darf, entscheidet der Server (`isReadyToStart`); hier
- * steht nur, wann der Knopf grau ist — dieselbe Zahl, die daneben steht.
+ * steht nur, wann der Knopf grau ist — dieselbe Zahl, die daneben steht. Sie
+ * kommt aus den Sitzzahlen des Spiels (`sitzWahl`): Bis zum 02.01.2027 stand
+ * hier fest „ab zwei", die Tafelrunde gibt es aber nur zu viert — der Server
+ * lehnte ab, und niemand zeigte es. Deshalb steht hier auch `fehler`.
  */
 
 import { useState } from 'react';
@@ -26,6 +29,7 @@ import { beitrittsLink } from '../tischlink';
 import stil from './neu.module.css';
 import { Abschnitt, Seite, Wahl } from './Seite';
 import { Gesicht } from './Suche';
+import { darfKleinerStarten } from './useLobby';
 
 export interface Saalplatz {
   seat: number;
@@ -66,6 +70,8 @@ export function WartesaalSeite({
   tischId,
   wartesaal,
   sitze,
+  sitzWahl,
+  fehler,
   botStufe,
   botStufen,
   onBotStufe,
@@ -76,6 +82,10 @@ export function WartesaalSeite({
   tischId: string;
   wartesaal: { code: string | null; gastgeber: boolean; botsFuellen: boolean };
   sitze: readonly Saalplatz[];
+  /** Mit wie vielen Plaetzen es das Spiel gibt. */
+  sitzWahl: readonly number[];
+  /** Was der Server zuletzt abgelehnt hat, fertig uebersetzt (`useTable().error`). */
+  fehler: string | null;
   botStufe: BotLevel;
   botStufen: readonly { id: BotLevel; name: string }[];
   onBotStufe: (stufe: BotLevel) => void;
@@ -88,6 +98,19 @@ export function WartesaalSeite({
   const [codeKopiert, setCodeKopiert] = useState(false);
   const menschen = sitze.filter((p) => p.accountId).length;
   const freierPlatz = sitze.some((p) => !p.accountId && !p.isBot);
+  const darfWeglassen = darfKleinerStarten(sitzWahl, sitze.length);
+  /* Ohne Auffuellen startet der Tisch mit genau den Besetzten. `ziel` ist die
+     naechste Groesse, die es gibt; `fehlen`, wie viele bis dahin noch kommen
+     muessen. Gesetzte Bots zaehlen mit, wie beim Server. */
+  const besetzt = sitze.filter((p) => p.accountId || p.isBot).length;
+  const ziel = Math.min(...sitzWahl.filter((n) => n >= besetzt));
+  const fehlen = ziel - besetzt;
+  /* Direkt ueber dem Startknopf: Dort sieht hin, wer gerade getippt hat. */
+  const meldung = fehler && (
+    <p className={stil.fehler} role="alert">
+      {fehler}
+    </p>
+  );
 
   return (
     <Seite
@@ -98,24 +121,28 @@ export function WartesaalSeite({
       fuss={
         wartesaal.gastgeber ? (
           <>
+            {meldung}
             <button
               type="button"
               className={stil.hauptknopf}
               onClick={onStart}
-              disabled={!wartesaal.botsFuellen && menschen < 2}
+              disabled={!wartesaal.botsFuellen && fehlen !== 0}
             >
               {tz('wartesaal.starten')}
             </button>
             <p className={stil.klein}>
               {wartesaal.botsFuellen
                 ? tz('wartesaal.hinweisBots')
-                : menschen < 2
-                  ? tz('wartesaal.hinweisZuWenige')
+                : fehlen !== 0
+                  ? tzAnzahl('wartesaal.hinweisWarten', fehlen)
                   : tz('wartesaal.hinweisMenschen', { n: menschen })}
             </p>
           </>
         ) : (
-          <p className={stil.klein}>{tzAnzahl('wartesaal.da', menschen)}</p>
+          <>
+            {meldung}
+            <p className={stil.klein}>{tzAnzahl('wartesaal.da', menschen)}</p>
+          </>
         )
       }
     >
@@ -183,17 +210,29 @@ export function WartesaalSeite({
 
       {wartesaal.gastgeber && (
         <>
-          <Abschnitt titel={tz('wartesaal.freiePlaetze')}>
-            <Wahl
-              name={tz('wartesaal.freiePlaetze')}
-              werte={[
-                { wert: 'bots' as const, text: tz('erstellen.mitBotsFuellen') },
-                { wert: 'weg' as const, text: tz('wartesaal.weglassen') },
-              ]}
-              wert={wartesaal.botsFuellen ? 'bots' : 'weg'}
-              onWahl={(w) => onBotsFuellen(w === 'bots')}
-            />
-          </Abschnitt>
+          {darfWeglassen && (
+            <Abschnitt titel={tz('wartesaal.freiePlaetze')}>
+              <Wahl
+                name={tz('wartesaal.freiePlaetze')}
+                werte={[
+                  { wert: 'bots' as const, text: tz('erstellen.mitBotsFuellen') },
+                  { wert: 'weg' as const, text: tz('wartesaal.weglassen') },
+                ]}
+                wert={wartesaal.botsFuellen ? 'bots' : 'weg'}
+                onWahl={(w) => onBotsFuellen(w === 'bots')}
+              />
+            </Abschnitt>
+          )}
+          {/* Ein Tisch, der noch mit „Weglassen" angelegt wurde: sagen, warum
+              er nicht startet, und den Ausweg gleich danebenlegen. */}
+          {!darfWeglassen && !wartesaal.botsFuellen && freierPlatz && (
+            <Abschnitt titel={tz('wartesaal.freiePlaetze')}>
+              <p className={stil.text}>{tz('wartesaal.nichtWeglassen', { n: sitze.length })}</p>
+              <button type="button" className={stil.zweitknopf} onClick={() => onBotsFuellen(true)}>
+                {tz('erstellen.mitBotsFuellen')}
+              </button>
+            </Abschnitt>
+          )}
           {wartesaal.botsFuellen && (
             <Abschnitt titel={tz('erstellen.botStaerke')}>
               <Wahl

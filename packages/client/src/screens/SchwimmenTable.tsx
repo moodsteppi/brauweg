@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
-import { PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
+import { partieEnde, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
 import { useTable } from '../useTable';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
@@ -57,11 +57,13 @@ export function SchwimmenTable({
     );
 
   const [wahl, setWahl] = useState<{ seite: 'hand' | 'mitte'; index: number } | null>(null);
-  const [abrechnungWeg, setAbrechnungWeg] = useState(false);
+  // Nummer der weggetippten Runde, nicht nur „weg“: Nach einer 31 beim Geben
+  // folgt auf eine Abrechnung sofort die nächste, ohne Zug dazwischen.
+  const [abrechnungWeg, setAbrechnungWeg] = useState<number | null>(null);
   const [regelnOffen, setRegelnOffen] = useState(false);
   const inWertung = v?.phase === 'wertung' || v?.phase === 'ende';
   useEffect(() => {
-    if (!inWertung) setAbrechnungWeg(false);
+    if (!inWertung) setAbrechnungWeg(null);
   }, [inWertung]);
   const ichDran = !!v?.dran;
   useEffect(() => {
@@ -122,8 +124,9 @@ export function SchwimmenTable({
     );
   }
 
-  if (v.fertig) {
-    const ende: ViewMessage<BaseGameView> = {
+  const ende = partieEnde(view, v.fertig, table);
+  if (ende.vorbei) {
+    const endsicht: ViewMessage<BaseGameView> = {
       ...view,
       view: {
         roundIndex: v.runde - 1,
@@ -134,7 +137,16 @@ export function SchwimmenTable({
       },
     };
     return (
-      <PartyEnd view={ende} party={party} nameOf={nameOf} spielerName={spielerName} onLeave={onLeave} kt={{ spiel: 'skat', figuren }} />
+      <PartyEnd
+        view={endsicht}
+        party={party}
+        nameOf={nameOf}
+        spielerName={spielerName}
+        onLeave={onLeave}
+        kt={{ spiel: 'skat', figuren }}
+        // `runde` zählt die laufende mit, gespielt ist sie erst mit der Wertung.
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: inWertung ? v.runde : Math.max(0, v.runde - 1) } : undefined}
+      />
     );
   }
 
@@ -195,14 +207,14 @@ export function SchwimmenTable({
         </RegelBlattTisch>
       )}
 
-      <div className={`doko-felt seats-${Math.min(v.sitze, 6)}`}>
+      <div className={`doko-felt seats-${Math.min(v.sitze, 6)}${v.sitze > 6 ? ` sw-viele sw-viele-${v.sitze}` : ''}`}>
         <KtTisch spiel="skat" szene={szene} />
         {gegner.map((seat) => {
           const h = haltungVon(haltungen, seat);
           return (
             <KtFigur
               key={`fig-${seat}`}
-              slot={slotFor(seat, ich, Math.min(v.sitze, 6))}
+              slot={slotFor(seat, ich, v.sitze)}
               figur={figuren.get(seat) ?? 'basis'}
               haltung={h.haltung}
               anlass={h.anlass}
@@ -216,7 +228,7 @@ export function SchwimmenTable({
           return (
             <KtPlatz
               key={seat}
-              slot={slotFor(seat, ich, Math.min(v.sitze, 6))}
+              slot={slotFor(seat, ich, v.sitze)}
               aktiv={v.amZug === seat}
               weg={raus || v.verlassen.includes(seat)}
               name={spielerName(nameOf(seat), accountId)}
@@ -253,7 +265,7 @@ export function SchwimmenTable({
         </div>
       </div>
 
-      {error && <p className="doko-error">{error}</p>}
+      {error && <p className="doko-error doko-error--tisch">{error}</p>}
 
       <div className="doko-me">
         <span className="doko-me-avatar">
@@ -306,7 +318,7 @@ export function SchwimmenTable({
         </div>
       )}
 
-      {inWertung && v.wertung && !abrechnungWeg && (
+      {inWertung && v.wertung && abrechnungWeg !== v.wertung.runde && (
         <div className="mau-abrechnung" role="dialog" aria-modal="true">
           <div className="mau-abrechnung-blatt">
             <h2>{tf('schwimmen.runde', { n: v.wertung.runde })}</h2>
@@ -339,8 +351,8 @@ export function SchwimmenTable({
               <button
                 className="primary mau-weiter"
                 onClick={() => {
-                  sende({ type: 'weiter' });
-                  setAbrechnungWeg(true);
+                  sende({ type: 'weiter', runde: v.wertung!.runde });
+                  setAbrechnungWeg(v.wertung!.runde);
                 }}
               >
                 {t('schwimmen.knopf.weiter')} <TurnClock deadline={view.interludeDeadline ?? null} />

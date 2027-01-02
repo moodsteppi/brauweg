@@ -145,6 +145,16 @@ test('derselbe Platz laesst sich nicht zweimal aufdecken', () => {
   assert.throws(() => fuehreAus(partie, wer, { typ: 'aufdecken', platz: 3 }));
 });
 
+test('ein Tipp auf einem ueberholten Brett zaehlt nicht als zweite Karte', () => {
+  const partie = brett();
+  const wer = partie.dran;
+  const eine = fuehreAus(partie, wer, { typ: 'aufdecken', platz: 3, offen: 0 });
+  assert.throws(() => fuehreAus(eine, wer, { typ: 'aufdecken', platz: 4, offen: 0 }));
+  assert.deepEqual(fuehreAus(eine, wer, { typ: 'aufdecken', platz: 4, offen: 1 }).offen, [3, 4]);
+  // Bots nennen keinen Stand.
+  assert.deepEqual(fuehreAus(eine, wer, { typ: 'aufdecken', platz: 4 }).offen, [3, 4]);
+});
+
 test('ein bereits gewonnener Platz ist tabu', () => {
   let partie = brett();
   const wer = partie.dran;

@@ -63,4 +63,4 @@ export type SchwimmenZug =
   | { type: 'passen' }
   | { type: 'klopfen' }
   | { type: 'geberwahl'; zweite: boolean }
-  | { type: 'weiter' };
+  | { type: 'weiter'; runde?: number };

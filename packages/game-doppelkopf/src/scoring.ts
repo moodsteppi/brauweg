@@ -137,12 +137,16 @@ function partyOf(seat: number, reSeats: readonly number[]): Party {
  * Gemessen an den Augen der Verliererpartei, auf derselben Leiter wie
  * `angesagteStufe`. Der Abstand ist durchgehend zwei Stufen — ein knapper Sieg
  * verlangt deshalb nichts, und schwarz verlangt Keine 60 und nicht Keine 30.
+ *
+ * Sind Absagen ausgeschaltet, ist Re beziehungsweise Kontra das Hoechste, was
+ * am Tisch zu sagen war. Mehr darf die Regel dann nicht verlangen, sonst
+ * verloere jeder hohe Sieg, egal was angesagt wurde.
  */
-function feiglingVerlangt(loserPoints: number): number {
-  if (loserPoints === 0) return 3; // schwarz -> mindestens Keine 60
-  if (loserPoints < 30) return 2; // -> mindestens Keine 90
-  if (loserPoints < 60) return 1; // -> mindestens Re/Kontra
-  return 0; // 60 und mehr: keine Pflicht
+function feiglingVerlangt(loserPoints: number, absagen: boolean): number {
+  if (loserPoints >= 60) return 0; // 60 und mehr: keine Pflicht
+  if (!absagen || loserPoints >= 30) return 1; // -> mindestens Re/Kontra
+  if (loserPoints > 0) return 2; // -> mindestens Keine 90
+  return 3; // schwarz -> mindestens Keine 60
 }
 
 /**
@@ -314,7 +318,8 @@ export function scoreRound(input: RoundInput): RoundResult {
   // ohne es am Normaltisch zu haben — oder umgekehrt.
   const feiglingAktiv = isSolo ? rs.feiglingSolo : rs.feigling;
   const feigling =
-    feiglingAktiv && angesagteStufe(ann, winner) < feiglingVerlangt(loserPoints);
+    feiglingAktiv &&
+    angesagteStufe(ann, winner) < feiglingVerlangt(loserPoints, rs.absagen);
   const nimmt: Party = feigling ? (winner === 're' ? 'kontra' : 're') : winner;
 
   value += feigling ? -specialsNet : specialsNet;

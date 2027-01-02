@@ -5,7 +5,7 @@ import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
-import { PartyEnd, TurnClock, Wartebereich } from '../tisch';
+import { partieEnde, PartyEnd, TurnClock, Wartebereich } from '../tisch';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
@@ -133,9 +133,12 @@ export function BauernskatTable({
     );
   }
 
-  if (v.fertig) {
+  const ende = partieEnde(view, v.fertig, table, { gespielt: v.verlauf.length, geplant: v.runden });
+  // Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie wegtippt.
+  const schlussblatt = ende.abgebrochen && v.pause && !!v.ergebnis && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
     // PartyEnd liest nur die gemeinsamen Felder; die Sicht heisst hier deutsch.
-    const ende: ViewMessage<BaseGameView> = {
+    const endsicht: ViewMessage<BaseGameView> = {
       ...view,
       view: {
         roundIndex: v.runde - 1,
@@ -147,12 +150,13 @@ export function BauernskatTable({
     };
     return (
       <PartyEnd
-        view={ende}
+        view={endsicht}
         party={party}
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
         kt={{ spiel: 'bauernskat', figuren }}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: v.verlauf.length } : undefined}
       />
     );
   }
@@ -293,12 +297,13 @@ export function BauernskatTable({
           v={v}
           ich={ich}
           nameOf={nameOf}
-          deadline={view.interludeDeadline ?? null}
+          deadline={schlussblatt ? null : (view.interludeDeadline ?? null)}
           // Zuschauer haben `ich` nur als Blickrichtung (Sitz 0) — ohne die
           // Prüfung bekamen sie Sitz 0s Weiter-Knopf.
-          kannWeiter={!v.zuschauer && v.weiterOffen.includes(ich)}
+          kannWeiter={schlussblatt || (!v.zuschauer && v.weiterOffen.includes(ich))}
           onWeiter={() => {
-            sende({ type: 'weiter' });
+            // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+            if (!schlussblatt) sende({ type: 'weiter' });
             setAbrechnungWeg(true);
           }}
         />

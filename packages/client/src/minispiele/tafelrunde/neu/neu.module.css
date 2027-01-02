@@ -273,6 +273,11 @@
   font-size: 14px;
 }
 
+/* Knopf direkt unter einem Erklärsatz (Wartesaal, „Mit Bots füllen“). */
+.abschnitt .text + .zweitknopf {
+  margin-top: 10px;
+}
+
 .abschnitt h2 {
   display: flex;
   justify-content: space-between;
@@ -3266,6 +3271,13 @@
   margin: 4px 0 10px;
   color: var(--tn-leise);
   font-size: 14px;
+}
+
+.zwischenstandTitel {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.8;
 }
 
 .zwischenstand {

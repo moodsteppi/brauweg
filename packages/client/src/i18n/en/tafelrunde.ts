@@ -38,7 +38,7 @@ export default {
   'tafelrunde.ui.bot.hart': 'Hard',
 
   // Einstieg
-  'tafelrunde.ui.einstieg.unter': 'Auto battler · up to 8 players',
+  'tafelrunde.ui.einstieg.unter': 'Auto battler · 4 players',
   'tafelrunde.ui.einstieg.mitspielerzahl': '{n} players in Tafelrunde right now',
   'tafelrunde.ui.einstieg.text': 'Buy champions, put them on the board and collect identical ones - they merge into a stronger one. Last one standing wins.',
   'tafelrunde.ui.einstieg.erstellen': 'Create table',
@@ -78,7 +78,9 @@ export default {
   'tafelrunde.ui.wartesaal.verlassen': 'Leave table',
   'tafelrunde.ui.wartesaal.starten': 'Start game',
   'tafelrunde.ui.wartesaal.hinweisBots': 'Bots take the empty seats - you can start right away.',
-  'tafelrunde.ui.wartesaal.hinweisZuWenige': 'Without bots you need at least one other player.',
+  'tafelrunde.ui.wartesaal.hinweisWarten.eins': 'Waiting for {n} more person - without bots the game starts only then.',
+  'tafelrunde.ui.wartesaal.hinweisWarten.mehr': 'Waiting for {n} more people - without bots the game starts only then.',
+  'tafelrunde.ui.wartesaal.nichtWeglassen': 'This table only starts with {n} seats taken, empty seats cannot be dropped. Wait for more players or fill up with bots.',
   'tafelrunde.ui.wartesaal.hinweisMenschen': '{n} people are playing, empty seats are dropped.',
   'tafelrunde.ui.wartesaal.codeLabel': 'Join code {code}',
   'tafelrunde.ui.wartesaal.codeKopiert': 'Code copied',
@@ -271,7 +273,7 @@ export default {
   'tafelrunde.ui.neu.runde.niederlage': 'Defeat',
   'tafelrunde.ui.neu.runde.vorbei': 'Fight over',
   'tafelrunde.ui.neu.runde.gegnerVerliert': 'The opponent loses {n} health',
-  'tafelrunde.ui.neu.runde.zwischenstand': 'Standings',
+  'tafelrunde.ui.neu.runde.zwischenstand': 'Lives before the fight',
   'tafelrunde.ui.neu.abschluss.titel': 'Result',
   'tafelrunde.ui.neu.abschluss.ausgeschieden': 'Out in round {n}',
   'tafelrunde.ui.neu.abschluss.platz': 'Place {platz} of {von}',

@@ -22,6 +22,7 @@ import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { TischVerbindet } from '../tisch/TischVerbindet';
 import type { KartechoMessage, KartfunkMessage } from '../protocol';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useCountdown, useTable } from '../useTable';
 import { useZeitgeber } from '../zeitgeber';
 import { Funk } from '../minispiele/kart/funk';
@@ -387,6 +388,20 @@ function NetzRennen({ tableId, onBack, kontoId }: { tableId: string; onBack: () 
           </button>
         </div>
       </Huelle>
+    );
+  }
+
+  // Die Plattform hat abgebrochen, das Modul kennt keinen Ausgang: Das Rennen liefe sonst ohne Ende weiter.
+  const ende = partieEnde(netz.view, sicht.ausgang !== null, netz.table);
+  if (ende.abgebrochen && netz.view) {
+    return (
+      <AbbruchEnde
+        view={netz.view}
+        party={netz.party}
+        table={netz.table}
+        grund={ende.grund}
+        onLeave={verlassen}
+      />
     );
   }
 

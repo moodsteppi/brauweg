@@ -11,6 +11,7 @@ import {
   Avatar,
   HandCard,
   LetzterStich,
+  partieEnde,
   PartyEnd,
   RegelBlatt,
   Ruecken,
@@ -184,7 +185,16 @@ export function SkatTable({
    * aus. Ist die vorgemerkte Karte dann nicht bedienbar, verfaellt sie.
    */
   const [vorgemerkt, setVorgemerkt] = useState<number | null>(null);
-  const stichPhase = view?.view.round?.phase === 'stich';
+  const ende = partieEnde(
+    view,
+    view?.view.finished,
+    table,
+    // `roundIndex` steigt mit jeder abgerechneten Gabe, ist hier also ihre Zahl.
+    view && { gespielt: view.view.roundIndex, geplant: view.view.totalRounds },
+  );
+  // Nach dem Ende fliegt auch keine vorgemerkte Karte mehr los: Die Gabe steht
+  // beim Abbruch weiter auf „Stich“.
+  const stichPhase = !ende.vorbei && view?.view.round?.phase === 'stich';
   const legalKey =
     stichPhase && view?.view.round?.isMyTurn
       ? (view?.view.round?.legal ?? []).map((c) => c.id).join('.')
@@ -270,7 +280,13 @@ export function SkatTable({
     );
   }
 
-  if (view.view.finished) {
+  /*
+   * Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie
+   * wegtippt. Am Uebungstisch ist es die einzige: Dort endet die Partie immer
+   * mit ihrer ersten Gabe.
+   */
+  const schlussblatt = ende.abgebrochen && round?.phase === 'vorbei' && !!round.result && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
     return (
       <PartyEnd
         view={view}
@@ -279,6 +295,7 @@ export function SkatTable({
         spielerName={spielerName}
         onLeave={onLeave}
         kt={ktNeu ? { spiel: 'skat', figuren: ktFiguren } : undefined}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: view.view.roundIndex } : undefined}
       />
     );
   }
@@ -297,7 +314,8 @@ export function SkatTable({
   // keine Knoepfe, kein „Du bist am Zug", kein „Weiter" an den Server.
   const zuschauer = view.seat === null;
   const weiter = (): void => {
-    if (!zuschauer) send({ type: 'weiter' });
+    // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+    if (!zuschauer && !schlussblatt) send({ type: 'weiter' });
     setAbrechnungWeg(true);
   };
   // Fuer Zuschauer ist `isMyTurn` immer falsch. Der Platz unten soll trotzdem
@@ -414,9 +432,7 @@ export function SkatTable({
                 haltung={h.haltung}
                 anlass={h.anlass}
                 zustand={{
-                  aktiv:
-                    (round.turn === seat && round.phase === 'stich') ||
-                    (round.phase === 'reizen' && round.reiz.amZug === seat),
+                  aktiv: round.turn === seat,
                   partei: round.declarer === seat ? 'allein' : null,
                   weg: view.leftSeats.includes(seat),
                   sieger: ktSignale.get(seat)?.sieger ?? false,
@@ -436,9 +452,8 @@ export function SkatTable({
             round={round}
             deck={deck}
             score={view.view.scores[seat] ?? 0}
-            active={round.turn === seat && round.phase === 'stich'}
-            reizAktiv={round.phase === 'reizen' && round.reiz.amZug === seat}
-            deadline={round.turn === seat || round.reiz.amZug === seat ? deadline : null}
+            active={round.turn === seat}
+            deadline={round.turn === seat ? deadline : null}
             emote={emotes[seat] ?? null}
           />
         ))}
@@ -1080,7 +1095,6 @@ function GegnerSitz({
   deck,
   score,
   active,
-  reizAktiv,
   deadline,
   emote,
 }: {
@@ -1095,7 +1109,6 @@ function GegnerSitz({
   deck: Deck;
   score: number;
   active: boolean;
-  reizAktiv: boolean;
   deadline: number | null;
   emote: string | null;
 }): React.JSX.Element {
@@ -1104,7 +1117,7 @@ function GegnerSitz({
     return (
       <KtPlatz
         slot={slot as Slot}
-        aktiv={active || reizAktiv}
+        aktiv={active}
         partei={istDeclarer ? 'allein' : null}
         name={
           accountId ? (
@@ -1117,7 +1130,7 @@ function GegnerSitz({
         }
         punkte={score}
         band={istDeclarer ? <em className="kt-band kt-band--allein">{t('skat.alleinspieler')}</em> : null}
-        uhr={(active || reizAktiv) && deadline !== null ? <TurnClock deadline={deadline} /> : null}
+        uhr={active && deadline !== null ? <TurnClock deadline={deadline} /> : null}
         marken={round.dealer === seat ? <em className="doko-tag">{t('skat.geber')}</em> : null}
         zuruf={emote ? <EmoteBlase emote={emote} /> : null}
         count={round.handCounts[seat] ?? 0}
@@ -1131,11 +1144,11 @@ function GegnerSitz({
     );
   }
   return (
-    <div className={`doko-opp at-${slot}${active || reizAktiv ? ' is-active' : ''}`}>
+    <div className={`doko-opp at-${slot}${active ? ' is-active' : ''}`}>
       <Avatar
         name={name}
         seatIndex={seat}
-        active={active || reizAktiv}
+        active={active}
         deadline={deadline}
         isBot={!accountId}
       />

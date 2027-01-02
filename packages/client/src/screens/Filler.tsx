@@ -20,6 +20,7 @@ import type { FillerAufgabe, FillerSicht, FillerZug, Variante } from '../minispi
 import { abspielbar, abstandJeFeld, useAutoEndeAbspiel, useWellenTakt, welleVonMir, zurueckgespult } from '../minispiele/filler/abspiel';
 import { abstandJeRing, farbwelle, zurueckgefaerbt } from '../minispiele/filler/farbwelle';
 import { useSpielVorgabe } from '../spiel-vorgabe';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { serverAdresse } from '../laufzeit';
 import { HelleKopfzeile } from '../kopfzeile';
@@ -956,6 +957,21 @@ export function Filler({
           <GastHinweis sitze={tisch.table?.seats ?? []} className="spe-text" />
         </div>
       </SpielRahmen>
+    );
+  }
+
+  // Die Plattform hat abgebrochen, das Modul weiss davon nichts: kein Sieger,
+  // und jeder weitere Zug wuerde abgelehnt.
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        onLeave={verlasseUndZurueck}
+      />
     );
   }
 
@@ -2278,8 +2294,27 @@ function Abschluss({
    * ist nur die Auskunft, wie weit man weg war. Wer ausgeschieden ist, steht
    * in der Wertung hinter allen anderen und zaehlt deshalb nicht als
    * Bestwert. Ohne Sieger teilen sich mehrere den ersten Platz, und nur fuer
-   * sie (und fuer Zuschauer) ist es ein Unentschieden.
+   * sie ist es ein Unentschieden.
    */
+  const aufgegeben = sicht.aufgegeben ?? null;
+  if (eigenerSitz < 0) {
+    // Zuschauer haben weder gewonnen noch verloren. Die Punkte stehen im Kopf.
+    return (
+      <div className="fl-abschluss">
+        <h2>
+          {sicht.sieger === null
+            ? t('filler.ende.unentschieden')
+            : tf('filler.ende.gewinnt', { name: nameVon(sicht.sieger) })}
+        </h2>
+        {aufgegeben !== null && (
+          <p>{tf('filler.ende.aufgegeben', { name: nameVon(aufgegeben) })}</p>
+        )}
+        <button className="fl-suchen" type="button" onClick={onZurueck}>
+          {t('filler.zurueck')}
+        </button>
+      </div>
+    );
+  }
   if (zuViert) {
     const draussen = sicht.ausgeschieden ?? [];
     const beste = Math.max(
@@ -2288,9 +2323,7 @@ function Abschluss({
       ),
     );
     const teiltPlatzEins =
-      sicht.sieger === null &&
-      (eigenerSitz < 0 || (!draussen.includes(eigenerSitz) && meine === beste));
-    const aufgegeben = sicht.aufgegeben ?? null;
+      sicht.sieger === null && !draussen.includes(eigenerSitz) && meine === beste;
     const wortVier =
       teiltPlatzEins
         ? t('filler.ende.unentschieden')
@@ -2327,8 +2360,8 @@ function Abschluss({
       <h2 data-sieg={sicht.sieger === eigenerSitz ? '' : undefined}>{wort}</h2>
       <p>
         {/* `?? null`: Ein Server von vor dem 06.11.2026 kennt das Feld nicht. */}
-        {(sicht.aufgegeben ?? null) !== null &&
-          (sicht.aufgegeben === eigenerSitz
+        {aufgegeben !== null &&
+          (aufgegeben === eigenerSitz
             ? t('filler.ende.selbstAufgegeben')
             : t('filler.ende.gegnerAufgegeben'))}
         {tf(
@@ -2339,10 +2372,10 @@ function Abschluss({
           { meine, seine },
         )}
       </p>
-      {eigenerSitz >= 0 && meinZuschlag > 0 && (
+      {meinZuschlag > 0 && (
         <p className="fl-zuschlag">{tf('filler.ende.zuschlagIch', { ...stand, n: meinZuschlag })}</p>
       )}
-      {eigenerSitz >= 0 && seinZuschlag > 0 && (
+      {seinZuschlag > 0 && (
         <p className="fl-zuschlag">{tf('filler.ende.zuschlagGegner', { ...stand, n: seinZuschlag })}</p>
       )}
       <button className="fl-suchen" type="button" onClick={onZurueck}>

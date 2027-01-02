@@ -96,6 +96,8 @@ export default {
     'With the bonus {meine} to {seine}: your opponent got {n} extra points because you started.',
   'filler.ende.vier': 'You {meine} · best {beste} points',
   'filler.ende.andererAufgegeben': '{name} resigned · ',
+  'filler.ende.gewinnt': '{name} wins',
+  'filler.ende.aufgegeben': '{name} resigned.',
 
   // Anleitung
   'filler.regel.titel': 'Rules',

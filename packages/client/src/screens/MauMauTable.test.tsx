@@ -74,6 +74,22 @@ describe('Mau-Ansage', () => {
   });
 });
 
+describe('Vergessene Ansage', () => {
+  const strafe = (sitz: number): Partial<MauMauSicht> => ({
+    letzterZug: { sitz, art: 'karte', karte: 20, wunsch: null, strafkarte: true },
+  });
+
+  it('spricht mich mit „Du hast" an, die anderen mit Namen', () => {
+    zustand([ACHT, DAME], strafe(0));
+    render(tisch());
+    expect(screen.getByText('Du hast Mau vergessen – Strafkarte')).toBeTruthy();
+    cleanup();
+    zustand([ACHT, DAME], strafe(1));
+    render(tisch());
+    expect(screen.getByText('Kim hat Mau vergessen – Strafkarte')).toBeTruthy();
+  });
+});
+
 describe('Statuszeile nach einer Sieben', () => {
   const status = (): string => document.querySelector('.doko-top [role="status"]')!.textContent!;
 

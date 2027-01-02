@@ -78,6 +78,13 @@ import { Szene, type SzeneVorgabe } from './szene';
  */
 vi.setConfig({ testTimeout: 120_000 });
 
+/**
+ * Gibt mitten in einer langen Prüfung die Ereignisschleife frei. Rechnet eine Prüfung über 60 s am Stück, kommt vitest nicht zu Wort und
+ * meldet „Timeout calling onTaskUpdate“, obwohl alles stimmt (02.01.2027, „fertig aufgewärmt“ mit 62 s). Die Pause aus vitest.setup.ts
+ * liegt nur zwischen zwei Prüfungen. Kein Bild kommt dabei dazwischen: `requestAnimationFrame` ist hier ersetzt.
+ */
+const umlauf = (): Promise<void> => new Promise((weiter) => { setImmediate(weiter); });
+
 const IM_KARTON = STARTPLAETZE[0]!;
 const offen: Szene[] = [];
 beforeEach(() => {
@@ -136,7 +143,7 @@ function buehne(rolle: 'alien' | 'mensch', aendere: (s: Sicht) => void = () => u
 const HAUS = 'schuhkarton-haus-flaeche|frei';
 
 describe('Umschalten der Güte', () => {
-  it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild das Haus vor der eigenen Figur auf wie vorher: %s', (wie) => {
+  it.each(['fertig aufgewärmt', 'gescheitert'])('bis zum Tausch löst das alte Bild das Haus vor der eigenen Figur auf wie vorher: %s', async (wie) => {
     const b = buehne('mensch');
     b.bild(b.alt, 3);
     // Haus, Flitzer und Kreatur haben je ihren eigenen Freiblick, alle drei gehören dieser Szene.
@@ -148,7 +155,7 @@ describe('Umschalten der Güte', () => {
       Zeichner.alle[1]!.kaputt = true;
       expect(() => { for (const _ of neu.waermeVor()); }).toThrow('Speicher voll');
       neu.entsorgen();
-    } else for (const _ of neu.waermeVor()) b.bild(b.alt);
+    } else for (const _ of neu.waermeVor()) { b.bild(b.alt); await umlauf(); }
     b.bild(b.alt, 2);
     // Dreht sich die Kamera, dreht sich auch der freie Kegel, und zwar mit den Werten dieser Szene und keiner anderen.
     expect(alt.werte(HAUS).length).toBeGreaterThan(0);

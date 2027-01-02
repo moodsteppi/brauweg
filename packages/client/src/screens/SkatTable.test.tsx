@@ -51,8 +51,8 @@ function nachVerlorenemKontra(): Partie {
   throw new Error('Kein Seed mit verlorenem Kontra-Spiel');
 }
 
-/** Zeigt den Tisch von Sitz 0 oder, mit `null`, den Zuschauern. */
-async function zeige(partie: Partie, sitz: 0 | null = 0): Promise<void> {
+/** Zeigt den Tisch von einem Sitz aus oder, mit `null`, den Zuschauern. */
+async function zeige(partie: Partie, sitz: 0 | 1 | null = 0): Promise<void> {
   useTable.mockReturnValue({
     connected: true, error: null, party: null, emotes: {}, send, sendEmote: () => {},
     table: { paused: false, seats: ['Lina', 'Kim', 'Noa'].map((displayName, seat) => ({ seat, displayName, accountId: null })) },
@@ -102,6 +102,20 @@ describe('Ansage am Skattisch', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ouvert' }));
     klick('Ansagen');
     expect(angenommen(partie)).toMatchObject({ phase: 'stich', ouvert: true, schwarzAngesagt: true, handSpiel: true });
+  });
+});
+
+describe('Gegner am Skattisch', () => {
+  it('leuchten auch, während sie über Skat und Ansage nachdenken', async () => {
+    const leuchten = (): string[] =>
+      [...document.querySelectorAll('.doko-opp.is-active, .kt-platz.is-aktiv')].map((el) => el.textContent ?? '');
+    const partie = alleinspieler();
+    for (const stand of [partie, skat.act(partie, 0, { type: 'skatNehmen' }), vorAnsage(false, partie)]) {
+      await zeige(stand, 1);
+      expect(leuchten()).toHaveLength(1);
+      expect(leuchten()[0]).toContain('Lina');
+      cleanup();
+    }
   });
 });
 

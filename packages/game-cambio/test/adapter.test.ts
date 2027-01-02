@@ -213,6 +213,23 @@ test('Snapshot laesst sich schreiben und wieder lesen', () => {
   assert.deepEqual(cambio.viewFor(zurueck, 1), cambio.viewFor(p, 1));
 });
 
+test('ein Snapshot ohne Mischsaat laedt und spielt zu Ende', () => {
+  const p = partie();
+  const { mischSaat, mischZaehler, ...alteRunde } = p.current!;
+  assert.ok(mischSaat !== undefined && mischZaehler === 0);
+  let alt = cambio.deserialize(cambio.serialize({ ...p, current: { ...alteRunde, stock: [], discard: [...alteRunde.discard, ...alteRunde.stock] } }));
+  assert.equal(alt.current!.mischSaat, undefined);
+  for (let i = 0; i < 20000 && !cambio.isFinished(alt); i++) {
+    const seat = cambio.currentActor(alt);
+    alt = seat === null
+      ? cambio.advanceInterlude!(alt)
+      : cambio.act(alt, seat, cambio.botAction(cambio.botViewFor!(alt, seat)));
+    // Erst die naechste Runde bekommt eine Saat.
+    if (alt.current) assert.equal(alt.current.mischSaat !== undefined, alt.roundIndex > 0);
+  }
+  assert.ok(cambio.isFinished(alt));
+});
+
 test('ein Snapshot aus einer fremden Fassung faellt auf', () => {
   const roh = { ...(cambio.serialize(partie()) as Record<string, unknown>), v: 99 };
   assert.throws(() => cambio.deserialize(roh), /Snapshot-Version/);

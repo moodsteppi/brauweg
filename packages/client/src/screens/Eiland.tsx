@@ -28,6 +28,7 @@ import {
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import { portraitVon } from '../startseite/lobby';
 import { useSpielVorgabe } from '../spiel-vorgabe';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { mitFett } from './ClanTeile';
@@ -507,13 +508,16 @@ export function Eiland({
   const binBereit = sicht?.bereit[eigenerSitz] === true;
   const darfPlanen = binDabei && !binBereit;
 
+  // Die Runde geht mit: Kommt der Zettel erst nach der Rundenfrist an, gilt er
+  // nicht für die nächste.
+  const runde = sicht?.runde;
   const gibAb = useCallback(
     (felder: readonly number[]): void => {
       if (!darfPlanen || gesendet !== null) return;
       setGesendet({ revision });
-      tisch.send({ typ: 'plan', felder: [...felder] });
+      tisch.send({ typ: 'plan', felder: [...felder], runde });
     },
-    [darfPlanen, gesendet, revision, tisch],
+    [darfPlanen, gesendet, revision, runde, tisch],
   );
 
   // -------------------------------------------------------------------------
@@ -702,6 +706,22 @@ export function Eiland({
         </div>
         {freundeTisch !== null && freundeTisch === tischId && <Einladung spiel="eiland" tischId={tischId} neu />}
       </SpielRahmen>
+    );
+  }
+
+  // Die Plattform hat abgebrochen, das Modul weiss davon nichts: kein Sieger,
+  // und jeder weitere Zettel wuerde abgelehnt.
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        runden={sicht.runde - 1}
+        onLeave={verlasseUndZurueck}
+      />
     );
   }
 
@@ -1795,6 +1815,7 @@ function Regeltext(): React.JSX.Element {
         <li>{t('eiland.regel.start')}</li>
         <li>{t('eiland.regel.runde')}</li>
         <li>{t('eiland.regel.grenze')}</li>
+        <li>{t('eiland.regel.kette')}</li>
         <li>{mitFett(t('eiland.regel.gleichzeitig'), 'strong')}</li>
         <li>{mitFett(t('eiland.regel.erobern'), 'strong')}</li>
         <li>{mitFett(t('eiland.regel.verstaerken'), 'strong')}</li>

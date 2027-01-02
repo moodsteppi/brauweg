@@ -19,7 +19,7 @@ function zustand(phase: string, legal: Action[], extra: Partial<CambioRoundView>
   useTable.mockReturnValue({
     connected: true, emotes: {}, send,
     table: { seats: [{ seat: 0, displayName: 'Lina' }, { seat: 1, displayName: 'Kim' }] },
-    view: { leftSeats: [], view: { round, roundIndex: 0, totalRounds: 4, scores: {} } },
+    view: { leftSeats: [], view: { round, roundIndex: 0, totalRounds: 4, scores: {}, history: [] } },
   });
 }
 const tisch = <CambioTable tableId="probe" deck={DECKS[0]!} szene="stube" onLeave={() => {}} onShowProfile={() => {}} />;

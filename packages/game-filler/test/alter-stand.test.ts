@@ -61,5 +61,11 @@ describe('Zug mit dem gesehenen Stand', () => {
       /anderen Stand/,
     );
     assert.equal(fuehreAus(eine, sitz, { ...zweite, stand: stand(eine) }).mauernDiesenZug, 2);
+
+    // Die Farbe danach gilt auch, wenn die Antwort auf die Mauer verloren ging.
+    const farbe = erlaubteZuege(eine, sitz)[0]!;
+    assert.equal(farbe.typ, 'faerben');
+    if (farbe.typ !== 'faerben') return;
+    assert.equal(fuehreAus(eine, sitz, { ...farbe, stand: stand(partie) }).zug, eine.zug + 1);
   });
 });

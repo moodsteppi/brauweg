@@ -63,10 +63,12 @@ Nachlegen wieder voll. Ein Test rechnet das nach
 (`test/nachschub.test.ts`), und ein zweiter zählt jedes Motiv im ganzen
 Spiel — genau zweimal, sonst ließe sich das Brett nicht räumen.
 
-**Auf einem winzigen Brett gibt es keinen Nachschub.** Bei weniger als
-sechzehn Plätzen würde nie ein ganzer Block frei, der Stapel käme nie ins
-Spiel — und die Partie wäre nie zu Ende, denn fertig ist sie erst, wenn auch
-der Stapel leer ist. `nachschubMenge()` gibt dort null zurück.
+**Auf einem kleinen Brett gibt es keinen Nachschub.** Jede Karte im Stapel kann
+einer auf dem Brett den Partner nehmen. Damit trotzdem sicher ein ganzer Block
+frei wird, braucht es acht Plätze je Spieler ab dem zweiten: sechzehn zu dritt,
+vierundzwanzig zu viert. Sonst käme der Stapel womöglich nie ins Spiel — und
+die Partie wäre nie zu Ende, denn fertig ist sie erst, wenn auch der Stapel
+leer ist. `nachschubMenge()` gibt dort null zurück.
 
 ### Die Mischpause ist ein eigener Zustand
 
@@ -171,7 +173,7 @@ Menü.
 | `vorrat`, `mischung` in der Sicht | `sicht.ts` |
 | Snapshot-Version 3, verträglich zu 1 und 2 | `adapter.ts` |
 | Protokollversion 4 | `adapter.ts`, `client/src/protocol.ts` |
-| Tests | `test/nachschub.test.ts` (10) |
+| Tests | `test/nachschub.test.ts` |
 
 **`naechsterSitz` war vorher `gegner`** und suchte den ersten Sitz, der nicht
 man selbst ist. Zu zweit ist das dasselbe; zu dritt bekäme Sitz 2 nie einen

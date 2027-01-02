@@ -108,6 +108,10 @@ export default {
 
   'tisch.ende.titel': 'Partie beendet',
   'tisch.ende.runden': '{runden} Runden gespielt.',
+  'tisch.ende.eineRunde': 'Eine Runde gespielt.',
+  'tisch.ende.ausgestiegen': 'Ein Mitspieler ist gegangen, deshalb endet die Partie hier.',
+  'tisch.ende.selbstAusgestiegen': 'Du giltst als ausgestiegen, deshalb endet die Partie hier.',
+  'tisch.ende.vorzeitig': 'Die Partie wurde vorzeitig beendet.',
   'tisch.ende.platz': 'Platz {platz}',
   'tisch.ende.trophaeen': 'Trophäen',
   'tisch.ende.gewertet': 'Trophäen sind gutgeschrieben. Dein Stand steht im Profil.',

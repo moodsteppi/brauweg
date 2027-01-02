@@ -144,16 +144,16 @@ describe('Das Haus', () => {
     h.entsorgen();
   });
 
-  it('jedes Möbel steht, wo der Kern es hat, und ist so hoch, breit und tief wie dort; für das Alien höchstens so hoch, wie es darüber hinwegsieht', () => {
-    for (const rolle of ['mensch', 'alien'] as const) {
-      // Der Rahmen um die Scheiben vom kleinen Planeten hat sein eigenes Programm (planet/technik.ts), steht aber wie jedes Möbel dort, wo der Kern das Glas hat.
-      const p = [...eckenFuer(rolle), ...technikFuer(rolle)];
-      for (const m of MOEBEL) {
-        const soll = rolle === 'mensch' ? m.y : sichthoehe(m);
-        expect(p.some((e) => ueber(m, 0.05)(e) && Math.abs(e.y - soll) < 0.13), `${rolle}: ${m.id} (${m.art})`).toBe(true);
-        const drin = p.filter((e) => ueber(m, 0.05)(e) && e.y > m.y - m.dicke - 0.05), weit = (a: 'x' | 'z'): number => Math.max(...drin.map((e) => e[a])) - Math.min(...drin.map((e) => e[a]));
-        if (rolle === 'mensch') expect(Math.min(weit('x') / m.b, weit('z') / m.t), `${m.id} (${m.art})`).toBeGreaterThan(0.8);
-      }
+  // Je Sicht eine eigene Probe: Sie ist die erste, die das jeweilige Haus abschreibt, und beide zusammen brauchten auf einem langsamen Rechner länger als die Frist von 30 s.
+  it.each(['mensch', 'alien'] as const)('%s: jedes Möbel steht, wo der Kern es hat, und ist so hoch, breit und tief wie dort; für das Alien höchstens so hoch, wie es darüber hinwegsieht', (rolle) => {
+    // Der Rahmen um die Scheiben vom kleinen Planeten hat sein eigenes Programm (planet/technik.ts), steht aber wie jedes Möbel dort, wo der Kern das Glas hat.
+    const p = [...eckenFuer(rolle), ...technikFuer(rolle)];
+    for (const m of MOEBEL) {
+      const soll = rolle === 'mensch' ? m.y : sichthoehe(m), hier = p.filter(ueber(m, 0.05));
+      expect(hier.some((e) => Math.abs(e.y - soll) < 0.13), `${rolle}: ${m.id} (${m.art})`).toBe(true);
+      if (rolle === 'alien') continue;
+      const drin = hier.filter((e) => e.y > m.y - m.dicke - 0.05), weit = (a: 'x' | 'z'): number => Math.max(...drin.map((e) => e[a])) - Math.min(...drin.map((e) => e[a]));
+      expect(Math.min(weit('x') / m.b, weit('z') / m.t), `${m.id} (${m.art})`).toBeGreaterThan(0.8);
     }
   });
 

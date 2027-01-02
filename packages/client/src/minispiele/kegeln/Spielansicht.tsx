@@ -15,7 +15,7 @@ import { FARBEN } from './farben';
 import { physikGeladen, wurfRechnen } from '@brauweg/game-kegeln/physik';
 import { Zettel } from './Zettel';
 import type { Phase } from './abspiel';
-import { DranSchild, Kopfband, useWechselbanner, Wechselbanner, Zeitbalken } from './Kopfband';
+import { DranSchild, GleichDran, Kopfband, useWechselbanner, Wechselbanner, Zeitbalken } from './Kopfband';
 import './kegeln.css';
 
 export interface Lage {
@@ -35,6 +35,10 @@ export interface Lage {
   ich?: number | null;
   /** Ende der Zugzeit (online): Medaille oben, Balken unten. */
   frist?: number | null;
+  /** Online: So viele Würfe stehen aus, dass sie im Schnelllauf kommen (aufholen.ts). */
+  aufholen?: boolean;
+  /** Online: Ende der eigenen Zugzeit, solange noch Würfe anderer nachgespielt werden. */
+  gleichIch?: number | null;
 }
 
 export { FARBEN } from './farben';
@@ -132,7 +136,7 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
           ballFarbe={lage.farben[dran] ?? FARBEN[0]!}
           ansicht={ansicht}
           tafel={tafel}
-          eilig={eilig}
+          eilig={eilig || lage.aufholen === true}
           onWurfEnde={onWurfEnde}
           onAnsage={(a) => setAnsage({ ...a, n: ++zaehler.current })}
           onBereit={() => setBereit(true)}
@@ -158,7 +162,9 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
       )}
       {zettelOffen && <div className="kg-zettel-blatt" onClick={() => setZettelOffen(false)}><div className="kg-zettel-scroll"><Zettel namen={lage.namen} farben={lage.farben} boegen={lage.boegen} durchgaenge={lage.durchgaenge} amZug={lage.amZug} /></div></div>}
       {ansage && <div key={ansage.n} className={`kg-ansage ist-${ansage.art}`} aria-live="assertive">{ansage.text}</div>}
-      {wurf && phase !== 'fertig' && <p className="kg-vorspulen">{t('kegeln.vorspulen')}</p>}
+      {lage.gleichIch != null
+        ? <GleichDran frist={lage.gleichIch} />
+        : wurf && phase !== 'fertig' && <p className="kg-vorspulen">{t('kegeln.vorspulen')}</p>}
       {ansicht === 'handy' && <Zielen aktiv={darf} vorgabe={vorgabe} onAendern={aendern} onWerfen={werfen} />}
       {!lage.fertig && <Zeitbalken frist={lage.frist ?? null} />}
       {schluss}

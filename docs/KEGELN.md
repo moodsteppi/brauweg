@@ -103,6 +103,11 @@ Staunen 1,5 s, Abräumen 1,7 s. Die Bühne rechnet den Wurf in Häppchen von
 höchstens 5 ms je Bild voraus. Am Handy gibt es beim Loslassen also keinen
 Ruck, und der Rest steht lange vor dem Einschlag fest. Tippen spult mit 2,6-fach vor.
 
+Am Online-Tisch rechnet der Server Bot-Würfe sofort, die eigene Zugzeit läuft
+also schon, während hier noch nachgespielt wird. Stehen mehr als zwei Würfe aus,
+kommen sie deshalb von selbst im Schnelllauf (`aufholen.ts`), und unten steht die
+eigene Restzeit. Der eigene Wurf und die letzten zwei laufen normal.
+
 - Halle (`szene.ts`): fünf Bahnen, Neon zwischen den Bahnen, Anzeigetafel
   (Leinwand), Blende mit dem codex-Wandbild **vor** dem Kegelbett (verdeckt den
   Aufsteller), Lichtkegel als additive Kegel, Tribünen mit Publikum.

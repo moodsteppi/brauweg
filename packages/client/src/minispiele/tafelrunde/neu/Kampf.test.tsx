@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import en from '../../../i18n/en/tafelrunde';
 import type { Kampfbericht, Kampfereignis, Kampfpaarung } from '../kampfbericht';
 import { Abschluss } from './Abschluss';
 import { Kampf } from './Kampf';
@@ -116,7 +117,16 @@ describe('Kampf', () => {
     lauf(1000);
     expect(screen.getByRole('status')).toHaveTextContent('Sieg!');
     expect(screen.getByText('Der Gegner verliert 4 Leben')).toBeInTheDocument();
-    expect(screen.getByLabelText('Zwischenstand')).toHaveTextContent('Tom');
+    expect(screen.getByLabelText('Leben vor dem Kampf')).toHaveTextContent('Tom');
+  });
+
+  it('der Zwischenstand heisst sichtbar „vor dem Kampf" und zieht den Schaden nicht ab', () => {
+    zeige();
+    lauf(1000);
+    expect(screen.getByRole('heading', { name: 'Leben vor dem Kampf' })).toBeVisible();
+    // Tom verliert 4 Leben; die Sicht fuehrt ihn bis zur Abrechnung mit 6.
+    expect(screen.getByText('Tom').closest('li')).toHaveTextContent(/^Tom6$/);
+    expect(en['tafelrunde.ui.neu.runde.zwischenstand']).toBe('Lives before the fight');
   });
 
   it('beim Zusehen steht kein „Sieg", sondern das Ende des Kampfes', () => {
