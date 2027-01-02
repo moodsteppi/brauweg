@@ -143,6 +143,7 @@ const Partykiste = lazy(() =>
 const Profile = lazy(() => import('./screens/Profile').then((m) => ({ default: m.Profile })));
 import { SiegesKistenHinweis } from './kisten/SiegesKistenHinweis';
 import { CupPokaleHinweis } from './cup/CupPokaleHinweis';
+import { PartieVorbeiHinweis } from './tisch/PartieVorbeiHinweis';
 /**
  * Push-Mitteilungen (docs/PUSH.md): meldet das Geraetetoken und fragt beim
  * ersten Tisch einmal nach. Nur in der App — auf der Webseite wird die Datei
@@ -1095,6 +1096,12 @@ export function App(): React.JSX.Element {
       {/* Global statt je Spiel: „Kiste gewonnen" nach jedem Sieg an jedem Tisch. */}
       <SiegesKistenHinweis accountId={me.id} />
       <CupPokaleHinweis accountId={me.id} />
+      <PartieVorbeiHinweis
+        onZurueck={() => {
+          setGolfAnsicht(null);
+          zurueckZumStart();
+        }}
+      />
     </>
   );
 }

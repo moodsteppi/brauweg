@@ -112,6 +112,8 @@ export default {
   'tisch.ende.ausgestiegen': 'Ein Mitspieler ist gegangen, deshalb endet die Partie hier.',
   'tisch.ende.selbstAusgestiegen': 'Du giltst als ausgestiegen, deshalb endet die Partie hier.',
   'tisch.ende.vorzeitig': 'Die Partie wurde vorzeitig beendet.',
+  'tisch.vorbei.partie': 'Diese Partie ist vorbei',
+  'tisch.vorbei.tisch': 'Dieser Tisch ist geschlossen',
   'tisch.ende.platz': 'Platz {platz}',
   'tisch.ende.trophaeen': 'Trophäen',
   'tisch.ende.gewertet': 'Trophäen sind gutgeschrieben. Dein Stand steht im Profil.',

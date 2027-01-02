@@ -3184,12 +3184,30 @@
 }
 
 /* Eigene Ebene über einem Tisch (PushBegleiter): Hub-Farben, aber kein
-   Vollbild-Hintergrund — der Tisch bleibt abgedunkelt zu sehen. */
-.spe.spe-schicht {
+   Vollbild-Hintergrund — der Tisch bleibt abgedunkelt zu sehen. Dreifach,
+   weil app-hintergrund.css jeder `.spe.spe` die deckende Spielstube gibt. */
+.spe.spe.spe-schicht {
   max-width: none;
   z-index: 1000;
   justify-content: flex-end;
   background: rgba(5, 11, 29, 0.62);
+}
+/* Dieselbe Ebene als <dialog> (PartieVorbeiHinweis): ohne Rahmen, Abstand und
+   Maße des Browsers. Der Rahmen von `.spe` steht hier noch einmal, weil
+   spiel-einstieg.css nicht an jedem Tisch geladen ist. */
+dialog.spe.spe-schicht {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--hb-tinte);
+  font-family: var(--hb-txt);
 }
 .spe .spe-frage {
   display: flex;
