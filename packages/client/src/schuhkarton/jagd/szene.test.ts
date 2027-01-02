@@ -24,7 +24,7 @@ class Zeichner {
   /** Beim nächsten Übersetzen gibt die Grafikkarte auf. */
   kaputt = false;
   constructor() { Zeichner.alle.push(this); }
-  setPixelRatio(): void {} setSize(): void {} setViewport(): void {} dispose(): void {} forceContextLoss(): void {}
+  setPixelRatio(): void {} getRenderTarget(): null { return null; } setRenderTarget(): void {} setSize(): void {} setViewport(): void {} dispose(): void {} forceContextLoss(): void {}
   getContext() { return { isContextLost: () => false }; }
   compile(o: Object3D): void { if (this.kaputt) throw new Error('Speicher voll'); this.uebersetze(o); }
   render(szene: Object3D, _: PerspectiveCamera): void { szene.updateMatrixWorld(); this.uebersetze(szene); }

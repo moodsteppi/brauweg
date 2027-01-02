@@ -2,7 +2,7 @@
  * Die Scheiben vom kleinen Planeten: ein einziges Netz aus fünf Flächen mit dem Programm aus shader.ts. Die Bilder holt es erst, wenn es zum ersten Mal gezeichnet wird:
  * Wer nie bei den Terrarien war, lädt nichts davon.
  */
-import { BufferAttribute, BufferGeometry, type Camera, LinearFilter, LinearMipmapLinearFilter, Mesh, type Object3D, RepeatWrapping, ShaderMaterial, TextureLoader, Vector2, Vector3, Vector4, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, type Camera, LinearFilter, LinearMipmapLinearFilter, Mesh, type Object3D, RepeatWrapping, ShaderMaterial, TextureLoader, Vector2, Vector3, Vector4, type Texture, type WebGLRenderer } from 'three';
 
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
@@ -72,6 +72,7 @@ export class Planetenfenster {
    * die Grafikkarte sonst Ecke für Ecke mit, auch für den, der im Wohnzimmer sitzt.
    */
   readonly teile: readonly Object3D[];
+  private readonly flug: Sichtgruppe;
   private readonly blick = new Blickwechsel();
   /** Sieht die letzte Kamera etwas von den Scheiben? */
   private gesehen = true;
@@ -81,7 +82,7 @@ export class Planetenfenster {
   private readonly spar: Sparbild | null;
   private texturen: Texture[] | null = null;
   private uhr = 0;
-  /** Die gebackenen Treffer, erst ab der ersten Inkursion. */
+  /** Die gebackenen Treffer, vom Vorwärmen oder spätestens von der ersten Inkursion. */
   private treffer: ReturnType<typeof trefferbilder> | null = null;
   private tief = 0;
   /** Wie weit die Inkursion ist (0: heile Erde). Gesetzt von `stelleInkursion`. */
@@ -107,8 +108,13 @@ export class Planetenfenster {
     this.netz.renderOrder = 1.1;
     this.spar = fein ? null : new Sparbild(this.netz.geometry, this.heil, new Vector3(MITTE.x, MITTE.y, MITTE.z), 3.4);
     if (this.spar) this.netz.material = this.spar.anzeige.heil;
+    // Nie im Spiel zu sehen, nur beim Vorwärmen: Ohne das übersetzte die Grafikkarte das große Programm erst im ersten Bild der Inkursion, und das Spiel stand so lange.
+    const vorrat = new Mesh(this.netz.geometry, this.spar?.anzeige.bruch ?? this.bruch);
+    vorrat.name = 'planetenvorrat'; vorrat.visible = false; vorrat.material.userData.ohneFreiblick = true;
+    vorrat.onBeforeRender = (maler, _szene, kamera) => { this.backe(); this.spar?.rechne(maler, kamera, this.bruch, 'bruch'); };
     this.netz.onBeforeRender = (maler, _szene, kamera) => {
-      this.hole();
+      // Beim Vorwärmen, und nur dann, ist auch der Vorrat zu sehen: Dafür braucht es die Bilder nicht, sonst lüde sie jeder.
+      if (!vorrat.visible) this.hole();
       if (this.u > 0) this.spar?.rechne(maler, kamera, this.bruch, 'bruch'); else this.spar?.rechne(maler, kamera, this.heil, 'heil');
     };
     this.hebel = new Hebel(fein, uniforms);
@@ -116,10 +122,21 @@ export class Planetenfenster {
     this.koerper = [new Raketen(fein, uniforms), new Truemmer(fein, uniforms)];
     // Beides sieht man nur durch die Scheiben (rahmen.ts), also genügt dieselbe Frage.
     const ort = new Vector3(MITTE.x, MITTE.y, MITTE.z), da = (kamera: Camera): boolean => { if (this.blick.neu(kamera)) this.gesehen = this.blick.sieht(ort, REICHT); return this.gesehen; };
-    const kasten = new Sichtgruppe(da), flug = new Sichtgruppe((kamera) => da(kamera) && this.u > 0);
-    kasten.inhalt.add(this.netz); flug.inhalt.add(...this.koerper.flatMap((k) => k.netze));
+    const kasten = new Sichtgruppe(da);
+    // Ob gerade etwas fliegt, sagt `visible` und nicht die Frage der Gruppe: Das Vorwärmen (Szene.waermeVor) zeigt Verstecktes einmal her, was die Gruppe verneint, aber nicht.
+    this.flug = new Sichtgruppe(da); this.flug.visible = false;
+    kasten.inhalt.add(this.netz, vorrat); this.flug.inhalt.add(...this.koerper.flatMap((k) => k.netze));
     // Rahmen, Konsole, Kabel und Hebel sind Möbel wie alle anderen und immer da; der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
-    this.teile = [this.technik.netz, this.technik.kabel, this.hebel.netz, kasten, flug, this.schein];
+    this.teile = [this.technik.netz, this.technik.kabel, this.hebel.netz, kasten, this.flug, this.schein];
+  }
+  /** Nur übersetzen, nichts zeichnen: Was ins kleine Bild rechnet, hängt nicht in der Szene, und das Vorwärmen fände es nicht. */
+  uebersetze(maler: WebGLRenderer, kamera: Camera): void { this.spar?.uebersetze(maler, kamera, [this.heil, this.bruch]); }
+  /** Die Treffer, einmal. */
+  private backe(): void {
+    if (this.treffer) return;
+    const { uniforms: w } = this.heil;
+    this.treffer = trefferbilder();
+    w.tKarte0!.value = this.treffer.karte0; w.tKarte1!.value = this.treffer.karte1; w.tTreffer!.value = this.treffer.liste;
   }
   /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
   private hole(): void {
@@ -141,10 +158,8 @@ export class Planetenfenster {
     this.u = neu;
     this.netz.material = neu > 0 ? this.spar?.anzeige.bruch ?? this.bruch : this.spar?.anzeige.heil ?? this.heil;
     this.netz.visible = this.sichtbar();
-    if (neu > 0 && !this.treffer) {
-      this.treffer = trefferbilder();
-      w.tKarte0!.value = this.treffer.karte0; w.tKarte1!.value = this.treffer.karte1; w.tTreffer!.value = this.treffer.liste;
-    }
+    this.flug.visible = neu > 0;
+    if (neu > 0) this.backe();
     for (const k of this.koerper) k.stelle(neu);
     if (anders) {
       w.uU!.value = neu; w.uWeite!.value = portalweite(neu); w.uGross!.value = groesse(neu); w.uSog!.value = sog(neu); w.uRingweite!.value = ringweite(neu);

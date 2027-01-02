@@ -62,6 +62,14 @@ export class Sparbild {
     maler.info.autoReset = zaehlt;
   }
 
+  /** Übersetzt diese Stoffe für das kleine Bild, ohne zu zeichnen und ohne darauf zu warten. Für die Leinwand übersetzt wären es andere Programme. */
+  uebersetze(maler: WebGLRenderer, kamera: Camera, stoffe: readonly ShaderMaterial[]): void {
+    const vorher = maler.getRenderTarget();
+    maler.setRenderTarget(this.ziel);
+    for (const m of stoffe) { this.netz.material = m; maler.compile(this.szene, kamera); }
+    maler.setRenderTarget(vorher);
+  }
+
   entsorgen(): void {
     this.ziel.dispose();
     this.anzeige.heil.dispose(); this.anzeige.bruch.dispose();

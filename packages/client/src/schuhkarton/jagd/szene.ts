@@ -6,7 +6,7 @@
  * Güte 'niedrig' (Handy): keine Schattenkarte, dafür ein runder Fleck unter jeder Figur, gröbere Auflösung.
  */
 import {
-  CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PCFShadowMap,
+  CircleGeometry, Color, DirectionalLight, DynamicDrawUsage, HemisphereLight, InstancedMesh, Matrix4, LOD, Mesh, MeshBasicMaterial, PCFShadowMap,
   PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, type Bone, type Material, type Object3D,
 } from 'three';
 
@@ -679,20 +679,24 @@ export class Szene {
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
     if (einzeln) {
       for (const o of stuecke) { this.renderer.compile(o, this.kamera, this.szene); yield; }
+      haus.uebersetze(this.renderer, this.kamera); yield;
       // `isReady` fragt nur nach, statt zu warten; die Typen von three kennen es nicht.
       const uebersetzt = (): boolean => (this.renderer.info.programs as unknown as { isReady(): boolean }[] | null ?? []).every((p) => p.isReady());
       for (let i = 0; i < GEDULD && !uebersetzt(); i++) yield;
     }
     this.renderer.setViewport(0, 0, 1, 1);
-    if (!einzeln) this.zeichneProbe(); else for (const o of stuecke) { this.zeichneProbe(stuecke, o); yield; }
+    // Erst alle anstoßen, dann zeichnen: So übersetzt die Grafikkarte sie nebeneinander statt eines nach dem anderen.
+    if (!einzeln) { haus.uebersetze(this.renderer, this.kamera); this.renderer.compile(this.szene, this.kamera); this.zeichneProbe(); } else for (const o of stuecke) { this.zeichneProbe(stuecke, o); yield; }
     this.groesse();
   }
   /** Alles zeigen, auch Verstecktes; mit `nur` von allen Stücken bloß dieses eine. */
   private zeichneProbe(stuecke: readonly Object3D[] = [], nur?: Object3D): void {
-    const verborgen: Object3D[] = [], lose: Object3D[] = [];
+    const verborgen: Object3D[] = [], lose: Object3D[] = [], fragend: LOD[] = [];
     this.szene.traverse((o) => {
       if (!o.visible) { o.visible = true; verborgen.push(o); }
       if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); }
+      // Sonst verneinten die Gruppen (raumblick.ts) gleich wieder alles, was diese Kamera nicht im Blick hat, etwa den ganzen Terrarienraum: Der stockte dann beim ersten Betreten.
+      if (o instanceof LOD && o.autoUpdate) { o.autoUpdate = false; fragend.push(o); }
     });
     for (const o of stuecke) if (o !== nur) o.visible = false;
     this.wache.an = false;
@@ -700,6 +704,7 @@ export class Szene {
     this.wache.an = true;
     for (const o of stuecke) o.visible = true;
     for (const o of lose) o.frustumCulled = true;
+    for (const o of fragend) o.autoUpdate = true;
     for (const o of verborgen) o.visible = false;
   }
 

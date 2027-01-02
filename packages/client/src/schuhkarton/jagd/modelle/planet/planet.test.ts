@@ -121,14 +121,23 @@ describe('Der kleine Planet', () => {
     expect(stufe(1)).toBe(0.4); expect(stufe(14)).toBe(0.7); expect(B * H * stufe(1) ** 2).toBeLessThan(HOECHSTENS.heil * 1.4);
   });
   it('gezeichnet wird davon nur, was jemand sehen kann: nichts im Wohnzimmer oder mit dem Rücken dazu, und was fliegt, nur während der Inkursion', () => {
-    const f = new Planetenfenster(), fest = f.teile.slice(0, 2), [kasten, flug] = f.teile.slice(2, 4) as [Sichtgruppe, Sichtgruppe], da = (ort: readonly [number, number, number], nach: readonly [number, number, number]): [boolean, boolean] => {
-      const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200); k.position.set(...ort); k.lookAt(...nach); k.updateMatrixWorld(); for (const g of [kasten, flug]) g.update(k); expect(fest.map((o) => [o.name, o.visible, o.parent])).toEqual([['planetentechnik', true, null], ['planetenhebel', true, null]]); return [kasten.inhalt.visible, flug.inhalt.visible];
+    const f = new Planetenfenster(), fest = f.teile.slice(0, 3), [kasten, flug] = f.teile.slice(3, 5) as [Sichtgruppe, Sichtgruppe], da = (ort: readonly [number, number, number], nach: readonly [number, number, number]): [boolean, boolean] => {
+      const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200); k.position.set(...ort); k.lookAt(...nach); k.updateMatrixWorld(); for (const g of [kasten, flug]) g.update(k); expect(fest.map((o) => [o.name, o.visible, o.parent])).toEqual([['planetentechnik', true, null], ['planetenkabel', true, null], ['planetenhebel', true, null]]); return [kasten.inhalt.visible, flug.visible && flug.inhalt.visible];
     };
     const P: [number, number, number] = [MITTE.x, MITTE.y, MITTE.z], VOR: [number, number, number] = [52, 4, 52.4];
     expect(da(VOR, P)).toEqual([true, false]); f.stelleInkursion(0.7, 0); expect(da(VOR, P)).toEqual([true, true]);
     expect(da(VOR, [40, 4, 52.4])).toEqual([false, false]); expect(da([15, 4, 40], P)).toEqual([false, false]); expect(da([20, 4, 12], P)).toEqual([false, false]);
     // Das Alien schaut von oben hinein, und durch die offene Tür der Küche sieht man ihn auch.
     expect(da([57, 70, 60], P)).toEqual([true, true]); expect(da([(TERRARIENTUER.von + TERRARIENTUER.bis) / 2, 4, 40], P)).toEqual([true, true]);
+    f.entsorgen();
+  });
+  it.each([true, false])('das Vorwärmen findet alles, was erst die Inkursion zeigt: Es hält nichts davon versteckt als `visible` (fein: %s)', (fein) => {
+    const f = new Planetenfenster(false, undefined, fein), k = new PerspectiveCamera(54, 390 / 844, 0.1, 200), gezeigt = new Set<unknown>();
+    k.position.set(57, 70, 60); k.lookAt(MITTE.x, MITTE.y, MITTE.z); k.updateMatrixWorld();
+    for (const t of f.teile) t.traverse((o) => { o.visible = true; });
+    for (const t of f.teile) t.traverseVisible((o) => { if ('update' in o) (o as Sichtgruppe).update(k); });
+    for (const t of f.teile) t.traverseVisible((o) => { if ((o as Mesh).isMesh) gezeigt.add((o as Mesh).material); });
+    for (const u of [0.1, 0.3, 0.7, 0.97]) { f.stelleInkursion(u, 0); for (const t of f.teile) t.traverseVisible((o) => { if ((o as Mesh).isMesh) expect(gezeigt.has((o as Mesh).material), `${o.name} bei ${u}`).toBe(true); }); }
     f.entsorgen();
   });
   it('mit weniger Bewegung steht das Flackern', () => {

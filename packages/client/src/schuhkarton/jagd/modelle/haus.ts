@@ -4,7 +4,7 @@
  * Kosten: Je Zimmer drei Zeichenaufrufe, für den Garten drei und drei für alles hinter dem Zaun, alle mit denselben Werkstoffen, dazu einer für alle Dellen im Boden.
  * Ein Zimmer, das niemand sehen kann, wird gar nicht erst gezeichnet, und von den übrigen nur, was im Blickfeld liegt.
  */
-import { Box3, Group, Matrix4, Vector3, type Bone, type Object3D } from 'three';
+import { Box3, Group, Matrix4, Vector3, type Bone, type Camera, type Object3D, type WebGLRenderer } from 'three';
 
 import { DURCHGAENGE, MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { ortImPlan, richtungImPlan } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
@@ -116,6 +116,8 @@ export interface Hausmodell extends Modell {
   dachOffen: () => number;
   /** Je Bild: wie weit die Inkursion am kleinen Planeten ist (`u`, 0 bis 1, planet/verlauf.ts) und wie sein Hebel steht (0 bis 1). `zeit` nur fürs Flackern. */
   inkursion: (u: number, hebel: number, zeit: number) => void;
+  /** Fürs Vorwärmen: übersetzt, was nicht in der Szene hängt und `compile` deshalb nicht findet. */
+  uebersetze: (maler: WebGLRenderer, kamera: Camera) => void;
   /** Je Bild: die Pflanze auf der Fensterbank. */
   pflanze: (p: PflanzeSicht, zeit: number) => void;
   /** Je Bild: ob gerade Briefe fallen, ob ihr Stapel schon daliegt und ob auf dem Platz daneben ein Werkzeug aus der Post liegt. */
@@ -327,6 +329,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     durch(nr) { wege.schwinge(nr); garage.schwinge(nr); bad.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
+    uebersetze(maler, kamera) { planet.uebersetze(maler, kamera); },
     inkursion(u, hebel, zeit) { planet.stelleInkursion(u, zeit); planet.stelleHebel(hebel); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
