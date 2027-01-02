@@ -57,11 +57,13 @@ export function SchwimmenTable({
     );
 
   const [wahl, setWahl] = useState<{ seite: 'hand' | 'mitte'; index: number } | null>(null);
-  const [abrechnungWeg, setAbrechnungWeg] = useState(false);
+  // Nummer der weggetippten Runde, nicht nur „weg“: Nach einer 31 beim Geben
+  // folgt auf eine Abrechnung sofort die nächste, ohne Zug dazwischen.
+  const [abrechnungWeg, setAbrechnungWeg] = useState<number | null>(null);
   const [regelnOffen, setRegelnOffen] = useState(false);
   const inWertung = v?.phase === 'wertung' || v?.phase === 'ende';
   useEffect(() => {
-    if (!inWertung) setAbrechnungWeg(false);
+    if (!inWertung) setAbrechnungWeg(null);
   }, [inWertung]);
   const ichDran = !!v?.dran;
   useEffect(() => {
@@ -195,14 +197,14 @@ export function SchwimmenTable({
         </RegelBlattTisch>
       )}
 
-      <div className={`doko-felt seats-${Math.min(v.sitze, 6)}`}>
+      <div className={`doko-felt seats-${Math.min(v.sitze, 6)}${v.sitze > 6 ? ` sw-viele sw-viele-${v.sitze}` : ''}`}>
         <KtTisch spiel="skat" szene={szene} />
         {gegner.map((seat) => {
           const h = haltungVon(haltungen, seat);
           return (
             <KtFigur
               key={`fig-${seat}`}
-              slot={slotFor(seat, ich, Math.min(v.sitze, 6))}
+              slot={slotFor(seat, ich, v.sitze)}
               figur={figuren.get(seat) ?? 'basis'}
               haltung={h.haltung}
               anlass={h.anlass}
@@ -216,7 +218,7 @@ export function SchwimmenTable({
           return (
             <KtPlatz
               key={seat}
-              slot={slotFor(seat, ich, Math.min(v.sitze, 6))}
+              slot={slotFor(seat, ich, v.sitze)}
               aktiv={v.amZug === seat}
               weg={raus || v.verlassen.includes(seat)}
               name={spielerName(nameOf(seat), accountId)}
@@ -306,7 +308,7 @@ export function SchwimmenTable({
         </div>
       )}
 
-      {inWertung && v.wertung && !abrechnungWeg && (
+      {inWertung && v.wertung && abrechnungWeg !== v.wertung.runde && (
         <div className="mau-abrechnung" role="dialog" aria-modal="true">
           <div className="mau-abrechnung-blatt">
             <h2>{tf('schwimmen.runde', { n: v.wertung.runde })}</h2>
@@ -340,7 +342,7 @@ export function SchwimmenTable({
                 className="primary mau-weiter"
                 onClick={() => {
                   sende({ type: 'weiter' });
-                  setAbrechnungWeg(true);
+                  setAbrechnungWeg(v.wertung!.runde);
                 }}
               >
                 {t('schwimmen.knopf.weiter')} <TurnClock deadline={view.interludeDeadline ?? null} />

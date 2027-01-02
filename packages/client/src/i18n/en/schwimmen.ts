@@ -60,7 +60,7 @@ export default {
   'schwimmen.lokal.geberwahl': 'Dealer picks the starting hand',
   'schwimmen.lokal.geberwahl.text': 'Keep one of two hands',
   'schwimmen.lokal.anleitung.1': 'Swap one card or your whole hand. After a knock, everyone else gets one last turn. The lowest hand loses a life; if that is the knocker alone, it costs two. At zero lives you are afloat. Lose once more and you are out.',
-  'schwimmen.lokal.anleitung.2': 'Three of a kind counts 30½. A 31 ends the round at once. If everyone passes, the centre gets three new cards.',
+  'schwimmen.lokal.anleitung.2': 'Three of a kind counts 30½. A 31 ends the round at once, and everyone else loses a life. If everyone passes, the centre gets three new cards.',
   'schwimmen.lokal.starten': 'Start game',
 
   // An einem Gerät: am Tisch
@@ -114,7 +114,7 @@ export default {
   'schwimmen.regel.zaehlen': 'Scoring',
   'schwimmen.regel.zaehlen.1': 'Only your best suit counts: ace 11, jack, queen and king 10, other cards their number.',
   'schwimmen.regel.zaehlen.2': 'Three of a kind counts 30½.',
-  'schwimmen.regel.zaehlen.3': 'A 31 ends the round at once.',
+  'schwimmen.regel.zaehlen.3': 'A 31 ends the round at once. Everyone else then loses a life, not just the lowest hand.',
   'schwimmen.regel.asse.feuer': 'Three aces are fire: they count as 31 and everyone else loses a life.',
   'schwimmen.regel.asse.verlust': 'Three aces are bad luck: the round ends at once and whoever holds them loses a life.',
   'schwimmen.regel.asse.drilling': 'Three aces are a normal three of a kind and count 30½.',

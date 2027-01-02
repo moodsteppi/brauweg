@@ -23,3 +23,62 @@
 .sw-karte-gross { width: 100%; aspect-ratio: 1 / 1.452; padding: 0; border: 0; }
 .sw-online .sw-karte > :is(.pc-img, .pc-text) { display: block; width: 100%; height: 100%; }
 .mau-abrechnung-tabelle tr.is-verlust th { color: #8a2a1c; }
+
+/* Sieben bis neun am Tisch (seit dem 02.01.2027). Alle sitzen in einer Reihe
+ * hinter der Kante (Plätze `reihe-1` bis `reihe-8`, tisch/index.tsx). Die
+ * Größen für sechs Sitze (`.seats-6`, kartentisch.css) gelten mit, hier steht
+ * nur, was enger wird. Punkte und Leben sind dieselbe Zahl, und drei Karten
+ * hat jeder: Beides einmal zu zeigen reicht. */
+.sw-online .sw-viele { --sw-rand: 0.1; }
+.sw-online .sw-viele-7 { --sw-luecken: 5; }
+.sw-online .sw-viele-8 { --sw-luecken: 6; }
+.sw-online .sw-viele-9 { --sw-luecken: 7; }
+.sw-online .kt-at-reihe-1 { --sw-i: 0; }
+.sw-online .kt-at-reihe-2 { --sw-i: 1; }
+.sw-online .kt-at-reihe-3 { --sw-i: 2; }
+.sw-online .kt-at-reihe-4 { --sw-i: 3; }
+.sw-online .kt-at-reihe-5 { --sw-i: 4; }
+.sw-online .kt-at-reihe-6 { --sw-i: 5; }
+.sw-online .kt-at-reihe-7 { --sw-i: 6; }
+.sw-online .kt-at-reihe-8 { --sw-i: 7; }
+.sw-online .sw-viele :is(.kt-figur, .kt-platz) {
+  --x: calc(var(--sw-rand) + (1 - 2 * var(--sw-rand)) * var(--sw-i) / var(--sw-luecken));
+  --tief: 0;
+}
+.sw-online.kt .sw-viele.doko-felt {
+  --kt-fig: clamp(50px, 14cqh, 78px);
+  --mau-k: min(calc(100cqh / 5), calc(100cqw / 5.6), 84px);
+}
+.sw-online .sw-viele .kt-platz { --bw: 15px; }
+.sw-online .sw-viele .kt-platz.is-aktiv { z-index: 4; }
+.sw-online .sw-viele :is(.kt-punkte, .kt-faecher-zahl) { display: none; }
+.sw-online .sw-viele .mau-anzahl { font-size: 0.64rem; line-height: 1.1; white-space: normal; text-align: center; }
+.sw-online .sw-viele .sw-mitte { top: 72%; }
+/* Hochkant passen acht Schilder nicht nebeneinander: Jedes zweite hängt eine
+ * Reihe tiefer, eine Linie führt zu seinen Karten. Dazwischen bleibt Platz
+ * für „am Zug“ unter den oberen. */
+@media (orientation: portrait) {
+  .sw-online .sw-viele :is(.kt-at-reihe-2, .kt-at-reihe-4, .kt-at-reihe-6, .kt-at-reihe-8) .kt-schild { margin-top: 4rem; }
+  .sw-online .sw-viele :is(.kt-at-reihe-2, .kt-at-reihe-4, .kt-at-reihe-6, .kt-at-reihe-8) .kt-schild::before {
+    content: '';
+    position: absolute;
+    left: calc(50% - 1px);
+    bottom: calc(100% + 9px);
+    width: 2px;
+    height: 3.8rem;
+    background: rgba(226, 182, 79, 0.55);
+  }
+}
+@media (orientation: landscape) {
+  .sw-online .sw-viele { --sw-rand: 0.07; }
+  .sw-online.kt .sw-viele.doko-felt {
+    --kt-fig: clamp(56px, 20cqh, 120px);
+    --kt-w: min(100cqw, max(240cqh, 900px));
+    --mau-k: min(calc(100cqh / 4.2), calc(100cqw / 5.2), 96px);
+  }
+  .sw-online .sw-viele .kt-platz {
+    --bw: clamp(18px, 4vh, 32px);
+    width: calc(var(--kt-w) * 0.8 / var(--sw-luecken));
+  }
+  .sw-online .sw-viele .sw-mitte { top: 62%; }
+}

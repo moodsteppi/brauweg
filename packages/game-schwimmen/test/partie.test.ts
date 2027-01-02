@@ -63,6 +63,18 @@ test('Klopfen: alle anderen ziehen noch einmal, dann verliert der Schwächste', 
   assert.equal(schwimmen.currentActor(p), null);
 });
 
+test('Eine 31 kostet alle anderen ein Leben, nicht nur den Schwächsten', () => {
+  let p = partie(3, 3);
+  // Sitz 0 holt sich die Herz-Zehn zur 31. Sitz 1 hat 21, Sitz 2 nur 9.
+  p = { ...p, phase: 'zug', dran: 0, klopfer: null, haende: [[id('HA'), id('HK'), id('C10')], [id('SA'), id('S10'), id('D7')], [id('C7'), id('S9'), id('D8')]], mitte: [id('H10'), id('DQ'), id('CQ')] };
+  p = schwimmen.act(p, 0, { type: 'tausch', eigen: 2, mitte: 0 });
+  assert.equal(p.phase, 'wertung');
+  assert.equal(p.wertung!.grund, 'einunddreissig');
+  assert.deepEqual(p.wertung!.punkte, [31, 21, 9]);
+  assert.deepEqual(p.wertung!.verluste, [0, 1, 1]);
+  assert.deepEqual(p.leben, [3, 2, 2]);
+});
+
 test('Bots spielen zu zweit bis zu neunt eine Partie zu Ende, bis einer übrig bleibt', () => {
   for (const sitze of [2, 3, 4, 6, 9]) {
     for (const stufe of ['anfaenger', 'standard', 'experte'] as const) {
@@ -87,6 +99,26 @@ test('Menschen am Tisch: Abrechnung wartet auf „Weiter“ von allen', () => {
   p = schwimmen.act(p, 1, { type: 'weiter' });
   assert.equal(p.phase === 'zug' || p.phase === 'wertung', true);
   assert.equal(p.runde, 2);
+});
+
+test('Zwei Abrechnungen hintereinander tragen verschiedene Merkmale', () => {
+  // Eine Partie zu neunt suchen, in der zweimal nacheinander schon beim Geben eine 31 liegt.
+  let erste: Partie | null = null;
+  let zweite: Partie | null = null;
+  for (let seed = 1; seed <= 20000 && zweite === null; seed++) {
+    const p = partie(9, seed);
+    if (p.phase !== 'wertung') continue;
+    const danach = schwimmen.advanceInterlude!(p);
+    if (danach.phase === 'wertung') [erste, zweite] = [p, danach];
+  }
+  assert.ok(erste && zweite, 'keine passende Partie gefunden');
+  assert.equal(schwimmen.interludeMs!(zweite), 7_000);
+  assert.notEqual(schwimmen.interludeKey!(zweite), schwimmen.interludeKey!(erste));
+
+  // „Weiter“ verlängert die laufende Abrechnung nicht.
+  const getippt = schwimmen.act(erste, 0, { type: 'weiter' });
+  assert.equal(getippt.phase, 'wertung');
+  assert.equal(schwimmen.interludeKey!(getippt), schwimmen.interludeKey!(erste));
 });
 
 test('Ein Spielstand übersteht Speichern und Laden', () => {
