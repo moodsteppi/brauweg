@@ -869,7 +869,8 @@ export class Szene {
     // Der kleine Planet: eine Zahl, fertig gerechnet im Kern. Zwischen zwei Nachrichten läuft sie weich weiter.
     const planet = { ...b.bis, zeit, planet: { zurueck: mische(b.von.planet.zurueck, b.bis.planet.zurueck, b.t) } };
     const u = inkursionU(planet);
-    haus.inkursion(u, hebelStand(planet), zeit);
+    const auftrag = this.filmauftrag(b);
+    haus.inkursion(u, hebelStand(planet), zeit, this.v.rolle === 'mensch' && !(auftrag?.nr === PLANET && this.film.soll(auftrag)));
     this.hoereInkursion(b, u);
     if (b.frisch) this.sabotageWar.clear();
     for (const { nr, t } of lagen) {
