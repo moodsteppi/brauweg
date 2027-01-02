@@ -1,15 +1,15 @@
 {
  "C1": {
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=2&lage=ort&x=27.3&z=36.3&winkel=0&ax=60&az=8",
-  "dauer": 2.5,
+  "dauer": 3.2,
   "vor": 0.5,
-  "js": "{ anfang(){ window.probe.setze(1,21.6,0,31.6,0); }, takt(t){ F.ablauf.richtung=()=>({x:0,z:t<.35?0:t<1.62?.42:0}); }, kam:(t)=>F.fahrt({\"x\":25.2,\"y\":0.6,\"z\":43.6,\"zx\":27.4,\"zy\":1.1,\"zz\":39,\"f\":42,\"kipp\":0},{\"x\":25.5,\"y\":0.9,\"z\":43,\"zx\":27.3,\"zy\":1.25,\"zz\":39.6,\"f\":40,\"kipp\":0},t-0,2.4) }"
+  "js": "{ anfang(){ window.probe.setze(1,21.6,0,31.6,0); }, takt(t){ F.ablauf.richtung=()=>({x:0,z:t<.35?0:t<1.75?.42:0}); }, kam:(t)=>F.fahrt({\"x\":24.6,\"y\":0.8,\"z\":41.4,\"zx\":27.3,\"zy\":1.1,\"zz\":38.7,\"f\":48,\"kipp\":0},{\"x\":25.3,\"y\":1,\"z\":42,\"zx\":27.3,\"zy\":1.25,\"zz\":39.8,\"f\":42,\"kipp\":0},t-0,2.4) }"
  },
  "C2": {
-  "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=27.0&z=40.9&winkel=-.5&ax=60&az=8",
+  "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=26.6&z=40.6&winkel=-1.5&ax=60&az=8",
   "dauer": 3.4,
   "vor": 0.6,
-  "js": "{ kam:(t)=>{const a={x:26.4,y:1.15,z:43.1,zx:27.0,zy:1.25,zz:40.9,f:46},b={x:20.5,y:14.5,z:45.4,zx:25.2,zy:0,zz:36.6,f:66},w=F.weich((t-.25)/2.9),l={}; for(const n in a) l[n]=F.L(a[n],b[n],n==='x'||n==='z'?Math.pow(w,1.5):w); return l;} }"
+  "js": "{ kam:(t)=>{const a={x:24.4,y:1.05,z:40.9,zx:26.6,zy:1.3,zz:40.6,f:48},b={x:12.5,y:13.5,z:42.0,zx:25.5,zy:.5,zz:39.4,f:64},w=F.weich((t-.3)/2.9),l={}; for(const n in a) l[n]=F.L(a[n],b[n],n==='x'||n==='z'?Math.pow(w,1.4):w); return l;} }"
  },
  "C3a": {
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ausgang&art=fenster&stand=gefunden&ax=30&az=20",
@@ -21,13 +21,13 @@
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=60&y=0&z=41&winkel=2.6&ax=30&az=20",
   "dauer": 2,
   "vor": 0.6,
-  "js": "{ kam:(t)=>F.fahrt({\"x\":63.6,\"y\":8.2,\"z\":32.6,\"zx\":66.3,\"zy\":6,\"zz\":34.8,\"f\":52,\"kipp\":0},{\"x\":64.3,\"y\":7.4,\"z\":33,\"zx\":66.3,\"zy\":6.1,\"zz\":34.9,\"f\":50,\"kipp\":0},t-0,1.8) }"
+  "js": "{ kam:(t)=>F.fahrt({\"x\":63.5,\"y\":6.95,\"z\":32.7,\"zx\":66.2,\"zy\":6.85,\"zz\":35,\"f\":50,\"kipp\":0},{\"x\":64.1,\"y\":6.6,\"z\":33.1,\"zx\":66.35,\"zy\":6.7,\"zz\":34.95,\"f\":48,\"kipp\":0},t-0,1.8) }"
  },
  "C4": {
-  "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=50.6&y=1.6&z=62.4&winkel=-1.9&ax=30&az=20",
+  "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=52.2&y=5.6&z=60.7&winkel=-1.9&ax=30&az=20",
   "dauer": 2.6,
   "vor": 0.5,
-  "js": "{ takt(t){ F.ablauf.richtung=()=>({x:t<1.6?-.3:-.12,z:.02}); }, kam:(t)=>{const m=F.welt.menschen[0],g=F.g??={x:m.x,y:m.y,z:m.z}; for(const a of ['x','y','z']) g[a]+=(m[a]-g[a])*.2; return {x:46.5+t*.12,y:.9+t*.1,z:61.0,zx:g.x+.3,zy:g.y+.75,zz:g.z-.1,f:56};} }"
+  "js": "{ takt(t){ F.ablauf.richtung=()=>({x:-.06,z:.02}); if(Math.round(t*30)%15===0){const m=F.welt.menschen[0];console.log('kam',t.toFixed(2),m.x.toFixed(2),m.y.toFixed(2),m.z.toFixed(2));} }, kam:(t)=>{const m=F.welt.menschen[0]; F.gy=F.gy===undefined?m.y:F.gy+(m.y-F.gy)*.12; return {x:49.0-t*.05,y:F.gy+.5,z:62.0-t*.1,zx:m.x+.3,zy:F.gy+.45,zz:m.z,f:58-t*2};} }"
  },
  "C6": {
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=lasernetz&hin=1&druck=gut&platz=0",
@@ -72,10 +72,10 @@
   "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'ruhig'); mo.blick=(z)=>bl(F.blickt||z); st('ruhig'); F.blickt={x:43,y:2,z:14}; }, takt(t){ if(t>.56){F.laune='jagt'; F.blickt={x:46.3,y:3.6,z:19};} if(t>.56&&!F.ho){F.ho=1;F.runde.handeln(0,{art:'horchen'});} }, kam:(t)=>F.fahrt({\"x\":46,\"y\":1.6,\"z\":22.6,\"zx\":46,\"zy\":6.6,\"zz\":11,\"f\":58,\"kipp\":0},{\"x\":46.1,\"y\":2.6,\"z\":20.4,\"zx\":46,\"zy\":7.2,\"zz\":10,\"f\":50,\"kipp\":0},t-0.5,2.6) }"
  },
  "D2": {
-  "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=50&y=6&z=34&winkel=0&ax=50&az=30",
-  "dauer": 1.7,
-  "vor": 1,
-  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'ruhig'); mo.blick=(z)=>bl(F.blickt||z); st('ruhig'); F.blickt={x:50,y:7,z:34}; }, kam:(t)=>F.fahrt({\"x\":50,\"y\":6.95,\"z\":37.9,\"zx\":50,\"zy\":7.9,\"zz\":28,\"f\":50,\"kipp\":0},{\"x\":50,\"y\":6.95,\"z\":37.3,\"zx\":50,\"zy\":7.9,\"zz\":28,\"f\":48,\"kipp\":0},t-0,1.6) }"
+  "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=60&y=0&z=32&winkel=1.2&ax=46&az=12",
+  "dauer": 1.8,
+  "vor": 1.6,
+  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'jagt'); mo.blick=(z)=>bl(F.blickt||z); st('jagt'); F.blickt={x:45.7,y:4.6,z:19}; }, kam:(t)=>F.fahrt({\"x\":45.9,\"y\":4.2,\"z\":20.2,\"zx\":46,\"zy\":6.5,\"zz\":10,\"f\":46,\"kipp\":0},{\"x\":45.9,\"y\":4.4,\"z\":19.6,\"zx\":46,\"zy\":6.5,\"zz\":10,\"f\":42,\"kipp\":0},t-0,1.7) }"
  },
  "E1": {
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=geist",
@@ -88,7 +88,7 @@
   "dauer": 2.4,
   "vor": 1.9,
   "klone": true,
-  "js": "{ kam:(t)=>F.fahrt({\"x\":59.4,\"y\":2.4,\"z\":29.4,\"zx\":57,\"zy\":3,\"zz\":24,\"f\":50,\"kipp\":0},{\"x\":58.6,\"y\":2.5,\"z\":27.9,\"zx\":57,\"zy\":3.1,\"zz\":24,\"f\":46,\"kipp\":0},t-0,2.2) }"
+  "js": "{ takt(t){ if(Math.round(t*30)%15===0) for(const m of F.welt.menschen) console.log('kam',t.toFixed(2),m.id,m.zustand,m.x.toFixed(1),m.y.toFixed(1),m.z.toFixed(1),F.sz.figuren.gruppeVon(m.id)?.visible); }, kam:(t)=>F.fahrt({\"x\":59.4,\"y\":2.4,\"z\":29.4,\"zx\":57,\"zy\":3,\"zz\":24,\"f\":50,\"kipp\":0},{\"x\":58.6,\"y\":2.5,\"z\":27.9,\"zx\":57,\"zy\":3.1,\"zz\":24,\"f\":46,\"kipp\":0},t-0,2.2) }"
  },
  "E3": {
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=eimer&stand=los&seit=-1&ax=74.1&az=31.2",
@@ -100,7 +100,36 @@
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=72&y=0&z=40&winkel=0&ax=75&az=31.5",
   "dauer": 1.8,
   "vor": 2.4,
-  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'veraergert'); mo.blick=(z)=>bl(F.blickt||z); st('veraergert'); F.blickt={x:78.4,y:2.9,z:37.2}; }, kam:(t)=>F.fahrt({\"x\":79.2,\"y\":2.3,\"z\":38.6,\"zx\":72.6,\"zy\":7.4,\"zz\":27.9,\"f\":54,\"kipp\":0},{\"x\":78.2,\"y\":3,\"z\":37,\"zx\":72.6,\"zy\":7.6,\"zz\":27.9,\"f\":50,\"kipp\":0},t-0,1.5) }"
+  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'veraergert'); mo.blick=(z)=>bl(F.blickt||z); st('veraergert'); F.blickt={x:76,y:3.2,z:37}; }, kam:(t)=>F.fahrt({\"x\":75.6,\"y\":3,\"z\":37.8,\"zx\":72.8,\"zy\":7.4,\"zz\":27.9,\"f\":64,\"kipp\":0},{\"x\":75,\"y\":3.5,\"z\":36.4,\"zx\":72.8,\"zy\":7.6,\"zz\":27.9,\"f\":62,\"kipp\":0},t-0,1.5) }",
+  "kams": [
+   [
+    76.2,
+    3,
+    37.6,
+    72.6,
+    7.4,
+    27.9,
+    62
+   ],
+   [
+    72.3,
+    2.8,
+    38.4,
+    72.6,
+    7.4,
+    27.9,
+    60
+   ],
+   [
+    78,
+    5.4,
+    35.4,
+    72.6,
+    7.6,
+    27.9,
+    62
+   ]
+  ]
  },
  "E5": {
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=flieger&stand=kaefig&start=0.3&x=78&z=25",
@@ -118,13 +147,13 @@
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=schlag",
   "dauer": 2.6,
   "vor": 0.5,
-  "js": "{ anfang(){ window.probe.setze(0,18.6,0,42.6,-1.2); const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'veraergert'); mo.blick=(z)=>bl(F.blickt||z); st('veraergert'); }, kam:(t)=>({x:13.4,y:1.1,z:43.8,zx:14.6,zy:4.3,zz:38,f:70}) }"
+  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'veraergert'); mo.blick=(z)=>bl(F.blickt||z); st('veraergert'); }, kam:(t)=>F.fahrt({\"x\":17.5,\"y\":0.9,\"z\":36,\"zx\":13.5,\"zy\":5,\"zz\":39.5,\"f\":74,\"kipp\":0},{\"x\":17.9,\"y\":1.1,\"z\":35.6,\"zx\":13.3,\"zy\":5.2,\"zz\":39.5,\"f\":70,\"kipp\":0},t-0,2.6) }"
  },
  "E8": {
-  "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=58.5&y=2.4&z=49.2&winkel=0&ax=20&az=10",
+  "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=55.9&y=2.4&z=50.7&winkel=1.57&ax=20&az=10",
   "dauer": 2.3,
-  "vor": 0.6,
-  "js": "{ takt(t){ F.ablauf.richtung=()=>({x:0,z:t>.3&&t<1.1?.3:0}); }, kam:(t)=>F.fahrt({\"x\":60.6,\"y\":2.9,\"z\":49.9,\"zx\":58.5,\"zy\":3,\"zz\":51,\"f\":52,\"kipp\":0},{\"x\":60,\"y\":3.1,\"z\":50.1,\"zx\":58.4,\"zy\":3,\"zz\":51,\"f\":44,\"kipp\":0},t-0,2) }"
+  "vor": 0.5,
+  "js": "{ takt(t){ F.ablauf.richtung=()=>({x:t<1.0?.27:0,z:0}); }, kam:(t)=>F.fahrt({\"x\":61.5,\"y\":3.5,\"z\":50.5,\"zx\":57.8,\"zy\":3.15,\"zz\":50.9,\"f\":44,\"kipp\":0},{\"x\":61.2,\"y\":3.25,\"z\":50.55,\"zx\":58.2,\"zy\":3,\"zz\":50.85,\"f\":40,\"kipp\":0},t-0,2.2) }"
  },
  "E9a": {
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=inkursion&nach=2.2",
@@ -142,7 +171,36 @@
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=1&lage=ort&x=58.5&y=2.4&z=50.6&winkel=0&ax=57.6&az=48.2",
   "dauer": 3.3,
   "vor": 1,
-  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'veraergert'); mo.blick=(z)=>bl(F.blickt||z); st('veraergert'); F.blickt={x:58.5,y:3.2,z:50.8}; }, kam:(t)=>F.fahrt({\"x\":58.4,\"y\":3.5,\"z\":54.6,\"zx\":58.9,\"zy\":5,\"zz\":48,\"f\":60,\"kipp\":0},{\"x\":58.4,\"y\":3.5,\"z\":54,\"zx\":58.9,\"zy\":5,\"zz\":48,\"f\":58,\"kipp\":0},t-0,3) }"
+  "kams": [
+   [
+    59.8,
+    3.5,
+    54.4,
+    59.2,
+    5,
+    48,
+    60
+   ],
+   [
+    57.2,
+    3.5,
+    54.4,
+    58.8,
+    5,
+    48,
+    60
+   ],
+   [
+    58.5,
+    3.35,
+    53.2,
+    58.8,
+    4.9,
+    48,
+    66
+   ]
+  ],
+  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'veraergert'); mo.blick=(z)=>bl(F.blickt||z); st('veraergert'); F.blickt={x:58.5,y:3.2,z:50.8}; }, kam:(t)=>F.fahrt({\"x\":58.4,\"y\":3.4,\"z\":53.6,\"zx\":58.8,\"zy\":4.9,\"zz\":48,\"f\":66,\"kipp\":0},{\"x\":58.5,\"y\":3.3,\"z\":53,\"zx\":58.8,\"zy\":4.9,\"zz\":48,\"f\":64,\"kipp\":0},t-0,3) }"
  },
  "H1": {
   "q": "rolle=mensch&guete=hoch&nurbild=1&menschen=4&lage=ort&x=25&z=34.6&winkel=0&ax=25&az=34",
