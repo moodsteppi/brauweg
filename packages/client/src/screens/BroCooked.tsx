@@ -16,6 +16,7 @@ import { kameraFuer, zeichne } from '../minispiele/brocooked/zeichnen';
 import { t } from '../i18n';
 import stil from '../minispiele/brocooked/BroCooked.module.css';
 import type { SeatInfo, ViewMessage } from '../protocol';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { HbBlatt } from './HbBlatt';
 import { SpielAbschnitt, SpielRahmen, SpielWahl } from './SpielEinstieg';
@@ -648,6 +649,21 @@ export function BroCooked({
         onStart={() => tisch.startNow(runden)}
         onHilfskoch={(sitz) => tisch.addBot(sitz)}
         onVerlassen={verlassen}
+      />
+    );
+  }
+
+  // Die Plattform hat abgebrochen, bevor ein Geraet sein Ergebnis melden
+  // konnte: Ohne diesen Blick kochte hier jeder allein weiter.
+  const ende = partieEnde(tisch.view, (tisch.view?.view.ausgang ?? null) !== null, tisch.table);
+  if (modus.art === 'tisch' && ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        onLeave={verlassen}
       />
     );
   }
