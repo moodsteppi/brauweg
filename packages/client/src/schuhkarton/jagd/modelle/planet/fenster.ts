@@ -8,6 +8,7 @@ import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { Raketen } from './raketen';
+import { Technik } from './technik';
 import { Truemmer } from './truemmer';
 import { trefferbilder } from './treffer';
 import { erden, groesse, klemme, PHASE, portalweite, ringweite, sog, weich } from './verlauf';
@@ -26,8 +27,8 @@ export const BILDER = ['farbe', 'hoehe', 'wolken', 'lichter'] as const;
 /** Liegeplätze auf offener See, aus scripts/fangjagd-planet-bauen.py. */
 const SCHIFFE: readonly (readonly [number, number, number])[] = [[0.736, 0.539, 0.41], [-0.705, -0.518, -0.485], [-0.886, -0.169, 0.431], [0.637, 0.585, -0.502], [0.647, -0.746, 0.159]];
 
-/** So weit (m) um die Mitte ist etwas davon zu sehen: der Kasten mit seinem Hebel, und was während der Inkursion hinausfliegt. */
-export const REICHT = { kasten: 3.2, flug: 5 } as const;
+/** So weit (m) reichen die Scheiben von ihrer Mitte. */
+export const REICHT = 2.6;
 
 /** Vier Seiten und der Deckel, jede nur von außen zu sehen. */
 function scheiben(): BufferGeometry {
@@ -62,16 +63,18 @@ export class Planetenfenster {
   /** Der Widerschein ringsum, nur während der Inkursion zu sehen. */
   readonly schein = baueSchein();
   readonly hebel: Hebel;
+  /** Silberrahmen und Konsole darunter. */
+  private readonly technik: Technik;
   /** Echte Körper im Kasten (Trümmer, Raketen): je Datei eine Klasse, gebaut mit (fein, Werte), mit `netze`, `stelle(u)` und `entsorgen()`. Orte aus verlauf.ts, Lage aus rahmen.ts. */
   private readonly koerper: readonly { netze: readonly Object3D[]; stelle: (u: number) => void; entsorgen: () => void }[];
   /**
-   * Alles, was ins Haus gehört, der Kasten selbst und was nur während der Inkursion fliegt, jedes in seiner Gruppe. Beide fragen vor jedem Bild, ob sie jemand sehen kann. Raketen und Trümmer rechnet
+   * Alles, was ins Haus gehört. Die Scheiben und was dahinter fliegt fragen vor jedem Bild, ob sie jemand sehen kann; Rahmen, Konsole und Hebel stehen immer da. Raketen und Trümmer rechnet
    * die Grafikkarte sonst Ecke für Ecke mit, auch für den, der im Wohnzimmer sitzt.
    */
   readonly teile: readonly Object3D[];
   private readonly blick = new Blickwechsel();
-  /** Was die letzte Kamera davon sieht. */
-  private readonly sicht = { kasten: true, flug: true };
+  /** Sieht die letzte Kamera etwas von den Scheiben? */
+  private gesehen = true;
   private readonly heil: ShaderMaterial;
   private readonly bruch: ShaderMaterial;
   /** Nur auf niedriger Güte: das kleine Bild, aus dem die Scheiben vergrößert werden. */
@@ -91,11 +94,11 @@ export class Planetenfenster {
       uMitte: { value: new Vector3(MITTE.x, MITTE.y, MITTE.z) }, uSonne: { value: new Vector3(...SONNE).normalize() }, uZeit: { value: 0 }, uDa: { value: 0 },
       uHalb: { value: new Vector2(SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2) }, uSchiffe: { value: SCHIFFE.map((s) => new Vector3(...s).normalize()) },
       tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null },
-      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uWeite: { value: 0 }, uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 }, uRingweite: { value: 0 },
+      uOben: { value: 0 }, uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uWeite: { value: 0 }, uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 }, uRingweite: { value: 0 },
       tKarte0: { value: null }, tKarte1: { value: null }, tTreffer: { value: null },
     };
     // Am alten Handy weniger Schritte durch die Luft, durch den verschmolzenen Körper und weniger Glut am Ende.
-    const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 4 } : { LUFTSCHRITTE: 4, SCHRITTE: 26, FUNKENGLUT: 16, TREFFER_JE: 3, SPARSAM: 1 };
+    const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 8 } : { LUFTSCHRITTE: 4, SCHRITTE: 20, FUNKENGLUT: 16, TREFFER_JE: 4, SPARSAM: 1 };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE, defines: fein ? { LUFTSCHRITTE: 8 } : { LUFTSCHRITTE: 4, SPARSAM: 1 } });
     this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
     this.netz = new Mesh(scheiben(), this.heil);
@@ -108,13 +111,15 @@ export class Planetenfenster {
       this.hole();
       if (this.u > 0) this.spar?.rechne(maler, kamera, this.bruch, 'bruch'); else this.spar?.rechne(maler, kamera, this.heil, 'heil');
     };
-    this.hebel = new Hebel(fein);
+    this.hebel = new Hebel(fein, uniforms);
+    this.technik = new Technik(fein, uniforms);
     this.koerper = [new Raketen(fein, uniforms), new Truemmer(fein, uniforms)];
-    const ort = new Vector3(MITTE.x, MITTE.y, MITTE.z), neu = (kamera: Camera): void => { if (this.blick.neu(kamera)) { this.sicht.kasten = this.blick.sieht(ort, REICHT.kasten); this.sicht.flug = this.blick.sieht(ort, REICHT.flug); } };
-    const kasten = new Sichtgruppe((kamera) => { neu(kamera); return this.sicht.kasten; }), flug = new Sichtgruppe((kamera) => { neu(kamera); return this.u > 0 && this.sicht.flug; });
-    kasten.inhalt.add(this.netz, this.hebel.netz); flug.inhalt.add(...this.koerper.flatMap((k) => k.netze));
-    // Der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
-    this.teile = [kasten, flug, this.schein];
+    // Beides sieht man nur durch die Scheiben (rahmen.ts), also genügt dieselbe Frage.
+    const ort = new Vector3(MITTE.x, MITTE.y, MITTE.z), da = (kamera: Camera): boolean => { if (this.blick.neu(kamera)) this.gesehen = this.blick.sieht(ort, REICHT); return this.gesehen; };
+    const kasten = new Sichtgruppe(da), flug = new Sichtgruppe((kamera) => da(kamera) && this.u > 0);
+    kasten.inhalt.add(this.netz); flug.inhalt.add(...this.koerper.flatMap((k) => k.netze));
+    // Rahmen, Konsole und Hebel sind Möbel wie alle anderen und immer da; der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
+    this.teile = [this.technik.netz, this.hebel.netz, kasten, flug, this.schein];
   }
   /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
   private hole(): void {
@@ -157,6 +162,7 @@ export class Planetenfenster {
   /** Mit „weniger Bewegung“ dreht sich alles sehr langsam. */
   aktualisieren(dt: number, tief: number): void {
     this.tief = tief;
+    this.heil.uniforms.uOben!.value = tief > 0.3 ? 1 : 0;
     this.netz.visible = this.sichtbar();
     this.uhr += dt * (this.sanft ? 0.15 : 1);
     this.heil.uniforms.uZeit!.value = this.uhr;
@@ -169,6 +175,7 @@ export class Planetenfenster {
     this.schein.geometry.dispose();
     this.schein.material.dispose();
     this.hebel.entsorgen();
+    this.technik.entsorgen();
     this.treffer?.karte0.dispose(); this.treffer?.karte1.dispose(); this.treffer?.liste.dispose();
     for (const k of this.koerper) k.entsorgen();
     for (const t of this.texturen ?? []) t.dispose();

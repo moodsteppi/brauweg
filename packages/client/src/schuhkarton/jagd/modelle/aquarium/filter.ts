@@ -69,7 +69,7 @@ export class Filter {
       // Steigrohr aus dem Kies, und oben ein Auslauf bis unter den Spiegel. Darauf steht der ganze Kasten.
       const roh = (p: readonly P3[], g: number): void => k.schlauch(p, g, fein ? 7 : 5, hell);
       roh([[F.x - 0.75, kieshoehe(F.x, F.z - 0.4) - 0.05, F.z - 0.36], [F.x - 0.75, 3.2, F.z - 0.36], [F.x - 0.75, F.y - 1.3, F.z - 0.36]], 0.17);
-      roh([[F.x + 0.6, F.y + 1.3, F.z - 0.38], [F.x + 0.6, WASSERSPIEGEL - 1.3, F.z - 0.38], [F.x + 0.45, WASSERSPIEGEL - 0.85, F.z - 0.5], [F.x + 0.1, WASSERSPIEGEL - 0.8, F.z - 0.75]], 0.14);
+      roh([[F.x + 0.6, F.y + 1.3, F.z - 0.38], [F.x + 0.6, WASSERSPIEGEL - 0.95, F.z - 0.38], [F.x + 0.45, WASSERSPIEGEL - 0.62, F.z - 0.5], [F.x + 0.1, WASSERSPIEGEL - 0.58, F.z - 0.75]], 0.14);
       for (const y of fein ? [1.2, 3.3, 5.2] : [1.2, 5.2]) k.bei(lage(F.x - 0.75, y, F.z - 0.36), () => k.drehkoerper([[0.17, 0], [0.24, 0.02], [0.24, 0.16], [0.17, 0.18]], fein ? 9 : 6, messing));
       k.bei(lage(F.x - 0.75, 0.25, F.z - 0.36), () => k.drehkoerper([[0.34, -0.2], [0.34, 0.06], [0.2, 0.2], [0, 0.2]], fein ? 10 : 7, gehaeuse));
     }));
@@ -100,9 +100,8 @@ export class Filter {
   }
   /** Was seit dem letzten Mal zu hören war, für den Klang. */
   hole(): Filterlaut[] { return this.laute.splice(0); }
-  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel. */
+  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel, und was von Schlössern und Farbe fehlt. */
   get weg(): readonly Bone[] { return [...(this.auf > 0 ? this.algen.weg : [...this.algen.weg, this.stein]), ...[...this.farben, ...this.reihe.gelenke].filter(istWeg)]; }
-  get lage(): Filterstand { return this.stand; }
   /** Wie schnell das Rad dreht, 0 bis 1; für den Klang und den Sog. */
   get tempo(): number { return this.dreht; }
   aktualisieren(dt: number): void {

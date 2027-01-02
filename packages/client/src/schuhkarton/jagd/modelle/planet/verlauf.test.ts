@@ -1,6 +1,7 @@
+import { FILMVERLAUF as UHR_IM_KERN } from '@brauweg/schuhkarton-kern/jagd/inkursion';
 import { describe, expect, it } from 'vitest';
 import { HALBMESSER as R } from './shader';
-import { ABGEFANGEN, aufBahn, durchweg, erden, FILMDAUER, FILMVERLAUF, filmU, FLUEGE, groesse, halberAbstand, PHASE, PORTAL, portalweite, RAKETEN, sog, TAKTE, type Ort } from './verlauf';
+import { ABGEFANGEN, aufBahn, durchweg, erden, FILMDAUER, FILMVERLAUF, filmU, FLUEGE, groesse, halberAbstand, PHASE, PORTAL, portalweite, RAKETEN, ringweite, sog, TAKTE, type Ort } from './verlauf';
 
 const weit = (a: Ort, b: Ort): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const schritte = Array.from({ length: 1001 }, (_, i) => i / 1000);
@@ -42,4 +43,13 @@ describe('Der Ablauf der Inkursion', () => {
     expect(TAKTE.every((t, i) => i === 0 || t.u >= TAKTE[i - 1]!.u)).toBe(true);
     expect(FILMVERLAUF.at(-1)).toEqual([FILMDAUER, 1]); expect(filmU(0)).toBe(0); expect(filmU(7.8)).toBeCloseTo(PHASE.stoss, 6);
   });
+  it('der letzte Ring läuft bis zum Schluss sichtbar weiter und steht nie als Strich im Bild', () => {
+    const fuenftel = [0, 0.2, 0.4, 0.6, 0.8, 1].map((x) => ringweite(PHASE.ring + x * (1 - PHASE.ring)));
+    expect(ringweite(PHASE.ring)).toBe(0);
+    for (let i = 1; i < fuenftel.length; i++) expect(fuenftel[i]! - fuenftel[i - 1]!).toBeGreaterThan(0.05 * fuenftel.at(-1)!);
+  });
+});
+
+it('die Uhr im Kern ist dieselbe wie die des Films, sonst bräche die Panne neben ihrem Bild aus', () => {
+  expect(UHR_IM_KERN).toEqual(FILMVERLAUF);
 });

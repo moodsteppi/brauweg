@@ -1,5 +1,5 @@
 import { DINGE, festmacher, HOCHPLATTEN, KARTON, LACHEN, MOEBEL, SCHNEE, STATIONEN, TIEFE, type MoebelArt } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { BECKEN, RIFFSIMS } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { BECKEN, RIFFSIMS, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { ANLAUF, FAHRLINIE, PFUETZE, SCHANZE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { AMEISENHUEGEL, AUSGUCK, HOEHLE, TUEMPEL, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
@@ -35,9 +35,10 @@ describe('Untergrund', () => {
     expect(bei(TERRARIENRAUM.x0 + 12, BECKEN.z0 - 1.6)).toBe('stein');
     expect([auf(moebel('becken')), auf(moebel('planetenglas')), auf(moebel('sandsack'))]).toEqual(['stein', 'stein', 'stoff']);
   });
-  it('im großen Aquarium läuft man auf Sand, auf dem Sims vom Riff auf Stein', () => {
+  it('im großen Aquarium läuft man auf Sand, auf dem Sims vom Riff auf Stein, auf dem Wrack auf Holz', () => {
     expect(bei(BECKEN.x1 - 2, BECKEN.z0 + 1.5)).toBe('erde');
     expect(bei((RIFFSIMS.x0 + RIFFSIMS.x1) / 2, (RIFFSIMS.z0 + RIFFSIMS.z1) / 2, RIFFSIMS.hoehe)).toBe('stein');
+    expect(bei(WRACK.x, WRACK.z, WRACK.hoehe)).toBe('holz');
   });
   it('im großen Terrarium geht man auf Erde, watet durch den Tümpel, und Stamm und Fels klingen nach dem, was sie sind', () => {
     expect([bei(12 + VERSATZ.x, 17.5 + VERSATZ.z, VERSATZ.y), bei(TUEMPEL.x, TUEMPEL.z, VERSATZ.y), bei((HOEHLE.x0 + HOEHLE.x1) / 2, HOEHLE.z0 + 1, VERSATZ.y)]).toEqual(['erde', 'wasser', 'stein']);

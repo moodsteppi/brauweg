@@ -46,6 +46,7 @@ const ANSATZ: Partial<Record<DurchgangArt, (d: Durchgang) => Stelle[]>> = {
   papierboot: ({ a }) => [ziel(BOOT, 1.6, 1, { hoch: 0.8 }), wand(a, nach(a, BOOT))],
   // Im Wasser genügt es, dicht davor zu sein und hineinzuwollen.
   filter: ({ a }) => [wand(a, { x: 0, z: 1 }, { breit: 0.9 })],
+  wurmloch: ({ a }) => [wand(a, { x: 0, z: 1 }, { breit: 0.6 })],
 };
 const STELLEN: readonly (Stelle & { nr: number })[] = DURCHGAENGE.flatMap((d) => (ANSATZ[d.art]?.(d) ?? []).map((s) => ({ ...s, nr: d.nr })));
 /** Diese Löcher liegen am Ende eines Gangs; so gezählt wie in LOECHER. */
@@ -56,7 +57,7 @@ const UNTEN: readonly (Punkt & { nr: number; rueck: boolean; drang: number })[] 
 ];
 
 /** Was ringsum gerade offen ist, aus Welt oder Sicht. */
-export type Offen = readonly Pick<DurchgangSicht, 'nr' | 'zustand'>[];
+export type Offen = readonly Pick<DurchgangSicht, 'nr' | 'zustand' | 'gesperrt'>[];
 export interface Einstieg { nr: number; rueck: boolean; /** So lange (s) muss man schon hinwollen. */ drang: number }
 
 function vonUnten(f: Punkt, hin: Punkt, offen: Offen): Einstieg | null {
@@ -73,7 +74,7 @@ export function einstiegVoraus(f: Punkt3, lenkung: Punkt, offen: Offen): Einstie
   const hin = { x: lenkung.x / l, z: lenkung.z / l };
   if (untenDrin(f.y)) return imRohr(f.y) || imStadt(f.y) ? null : vonUnten(f, hin, offen);
   return STELLEN.find(({ nr, ort, n, breit, weit, hoch }) => {
-    if (f.y < ort.y - DURCHGANG.hoehe || f.y > ort.y + hoch || offen[nr]?.zustand !== 'offen') return false;
+    if (f.y < ort.y - DURCHGANG.hoehe || f.y > ort.y + hoch || offen[nr]?.zustand !== 'offen' || offen[nr]?.gesperrt) return false;
     const x = ort.x - f.x, z = ort.z - f.z;
     if (!n) return Math.hypot(x, z) <= weit && x * hin.x + z * hin.z > 0 && Math.abs(x * hin.z - z * hin.x) <= breit;
     // `fehlt`: So weit steht er noch vor der Stelle; darüber hinaus kommt man nur bis an die Wand.

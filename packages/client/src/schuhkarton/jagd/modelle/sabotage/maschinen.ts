@@ -11,7 +11,8 @@ import { amBoden, FARBE, lage, type Anstrich, type P2, type Saeule } from '../..
 import { kasten, kreis, platzFuer, type Haus } from '../formen';
 import { schiffsgelenke } from '../raumschiff';
 import { RAUM } from '../zimmer';
-import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './ablauf';
+import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, PLANET, WASSERHAHN, zeiten } from './ablauf';
+import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { baueAuto } from './auto';
 import { baueKesselventil, baueWannenhahn } from './badmaschinen';
 import { baueDomino } from './domino';
@@ -41,7 +42,7 @@ export interface Sabotagelage { nr: number; bereit: boolean; t: number | null }
 const papp = (farbe: string, linie = 1.3): Anstrich => ({ farbe, muster: 'stift', linie }), PINK = '#c65fa6';
 const PFEIL: readonly P2[] = [[0, -0.4], [0.36, 0.04], [0.14, 0.04], [0.14, 0.42], [-0.14, 0.42], [-0.14, 0.04], [-0.36, 0.04]];
 /** Darüber schwebt der Pfeil. */
-const PFEILORT = { [AUTO]: { x: MASCHINEN.auto.x, y: 1.95, z: MASCHINEN.auto.z + 0.5 }, [DOMINO]: { x: MASCHINEN.domino.x, y: 2.3, z: 29.65 }, [LASER]: { x: MASCHINEN.laser.abzug.x, y: 1.55, z: 36.62 }, [FERNSEHER]: { x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y + 2.3, z: 42.8 }, [MOTOR]: { x: MOTOR_MASS.x, y: MOTOR_MASS.oben + 0.9, z: MOTOR_MASS.seil.z }, [WASSERHAHN]: { x: 7.35, y: 6.3, z: 60.8 }, [HEIZREGLER]: { x: 32.75, y: 2.35, z: 49.9 } } as Readonly<Record<number, { x: number; y: number; z: number }>>;
+const PFEILORT = { [AUTO]: { x: MASCHINEN.auto.x, y: 1.95, z: MASCHINEN.auto.z + 0.5 }, [DOMINO]: { x: MASCHINEN.domino.x, y: 2.3, z: 29.65 }, [LASER]: { x: MASCHINEN.laser.abzug.x, y: 1.55, z: 36.62 }, [FERNSEHER]: { x: MASCHINEN.fernseher.knopf.x, y: MASCHINEN.fernseher.y + 2.3, z: 42.8 }, [MOTOR]: { x: MOTOR_MASS.x, y: MOTOR_MASS.oben + 0.9, z: MOTOR_MASS.seil.z }, [WASSERHAHN]: { x: 7.35, y: 6.3, z: 60.8 }, [HEIZREGLER]: { x: 32.75, y: 2.35, z: 49.9 }, [PLANET]: { x: PLANETARIUM.hebel.x, y: PLANETARIUM.hebel.y + 1.35, z: PLANETARIUM.hebel.z } } as Readonly<Record<number, { x: number; y: number; z: number }>>;
 /** Lässt er vorher los oder wird er gepackt, geht alles so schnell wieder zurück. */
 const ZURUECK = 3;
 
@@ -75,7 +76,9 @@ export class Sabotagen {
   constructor(h: Haus) {
     this.gruppe.name = 'sabotagen';
     schaltkasten(h);
-    const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher, [MOTOR]: baueMotor, [WASSERHAHN]: baueWannenhahn, [HEIZREGLER]: baueKesselventil } as const;
+    const bau = { [AUTO]: baueAuto, [DOMINO]: baueDomino, [LASER]: baueLaser, [FERNSEHER]: baueFernseher, [MOTOR]: baueMotor, [WASSERHAHN]: baueWannenhahn, [HEIZREGLER]: baueKesselventil,
+      // Hebel und Planet gehören zum Haus (modelle/planet/): Dort stellt sie die Szene aus der Zahl u.
+      [PLANET]: (): Maschine => ({ bones: [], saeulen: [], stelle: () => {} }) } as const;
     this.liste = STREICHE.map(({ nr, spiel, ...wo }) => {
       // Der Motor steht in der Garage, und die wird in ihrem Plan gebaut (garagenlage.ts).
       const a = platzFuer(h, wo), { k, boden, fest, da: { x, y, z } } = a, pfeil = k.gelenk(`streich-pfeil-${nr}`), rosa: Anstrich = { ...papp(PINK, 1.6), licht: [0.4, 0.6] };

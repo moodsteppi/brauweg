@@ -144,6 +144,7 @@ function stand(a: Spielblick): { getan: number; von: number } {
     case 'fernseher': return { getan: a.an ? 0 : 1, von: 1 };
     case 'motor': return { getan: a.raus.filter(Boolean).length, von: a.raus.length };
     case 'wanne': return { getan: a.dran, von: a.plan.length };
+    case 'planet': return { getan: Math.floor(a.weit), von: SPIEL.planet.umdrehungen };
     // Auch hier: wie viel noch fehlt.
     case 'heizung': { const von = SPIEL.heizung.drehungen.bis; return { getan: Math.max(0, von - drehungenBis(a.rohre)), von }; }
   }
@@ -226,6 +227,13 @@ function zugFuer(a: Spielblick, sp: Spielstand, zeit: number, patzt: boolean, zu
       return dran && stecker >= 0 ? { spiel: 'motor', stecker, um: zeit } : null;
     }
     case 'wanne': { const griff = a.plan[a.dran]; return dran && griff !== undefined ? { spiel: 'wanne', griff: patzt ? 1 - griff : griff } : null; }
+    // Den Finger gleichmäßig gegen den Uhrzeigersinn im Kreis, im geplanten Tempo. Beim Patzen rutscht er ab und hält still.
+    case 'planet': {
+      const tempo = Math.min(MINISPIEL.zeitring, SPIEL.planet.umdrehungen / sp.dauer);
+      if (!patzt) sp.winkel -= 2 * Math.PI * tempo * DT * BLICK.alien;
+      if (sp.winkel < -Math.PI) sp.winkel += 2 * Math.PI;
+      return { spiel: 'planet', winkel: sp.winkel };
+    }
     // Beim Patzen dreht es an irgendeinem daneben; dort fließt dann nichts oder das Falsche.
     case 'heizung': { const [ventil] = hilft(a.rohre); return dran && ventil !== undefined ? { spiel: 'heizung', ventil: patzt ? (ventil + 1) % (a.rohre.length - 1) : ventil } : null; }
   }

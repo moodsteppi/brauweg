@@ -28,7 +28,8 @@ import { hochkant, kurz, type Kameralage } from './kamera';
 import { FLUCHTEN, type Flucht } from './modelle/flucht/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { TUERBLICK } from './modelle/sabotage/badablauf';
-import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
+import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { AUTO, autoLage, DOMINO, FERNSEHER, HEIZREGLER, LASER, LASERZEITEN, MOTOR, PLANET, SEILZUG, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 
 export const FILM = {
   /** Sekunden, in denen sie aus der Spielkamera heranfährt. */
@@ -37,7 +38,7 @@ export const FILM = {
   hochkant: 1.55,
 } as const;
 
-const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), ZH = zeiten(WASSERHAHN), ZR = zeiten(HEIZREGLER), DX = MASCHINEN.domino.x, { fernseher: TV } = MASCHINEN;
+const ZA = zeiten(AUTO), ZD = zeiten(DOMINO), ZL = zeiten(LASER), ZF = zeiten(FERNSEHER), ZM = zeiten(MOTOR), ZH = zeiten(WASSERHAHN), ZR = zeiten(HEIZREGLER), ZP = zeiten(PLANET), DX = MASCHINEN.domino.x, { fernseher: TV } = MASCHINEN;
 const dasAuto = (vor: number) => (t: number): Stelle => { const l = autoLage(t); return [l.x, l.y + 0.45, l.z - vor]; };
 
 /** Springt der Motor zum zweiten Mal an, geht sein Film anders weiter: Das Schiff hebt ab und kracht ins Rolltor. Bis dahin ist er derselbe. */
@@ -67,6 +68,10 @@ const glasfilm = ({ x, y, z }: Punkt3): Film => ({
   schnitt: true,
   dauer: GLASENDE,
 });
+
+/** Auf einem Kreis um den Glaskasten: `grad` 0 steht vor dem Hebel (zur Tür), positiv weiter nach rechts herum. */
+const umDenPlaneten = (grad: number, weit: number, hoch: number): Stelle => [PLANETARIUM.x + Math.sin((grad * Math.PI) / 180) * weit, hoch, PLANETARIUM.z - Math.cos((grad * Math.PI) / 180) * weit];
+const PLANETENBLICK: Stelle = [PLANETARIUM.x, (PLANETARIUM.boden + PLANETARIUM.hoehe) / 2, PLANETARIUM.z];
 
 /** Nach allen Gläsern. Gezählt wird ab dem Augenblick, in dem sie frei ist (KreaturSicht.seit). */
 export const KREATURFILM = 30;
@@ -215,6 +220,23 @@ const FILME: Readonly<Record<number, Film>> = {
       { t: ZR.ende, ort: [31, 1.95, 51.35], ziel: [30.16, 1.85, 47.4], offen: 60 },
     ],
     ruhig: [[0, 1], [ZR.los + 0.3, 2], [ZR.trifft - 0.05, 3], [TUERBLICK + 0.3, 5]],
+  },
+  // Im Raum schräg hinter der Figur, dann an die Scheibe: Ab dem offenen Portal füllen die beiden Welten das Bild. Ruhige Fahrt durch die Salven, im Sog langsam heran,
+  // bei der Implosion steht sie; zuletzt wieder hinaus, und der Kasten ist dunkel. Zeiten nach `FILMVERLAUF` (modelle/planet/verlauf.ts), gezählt ab dem Hebel.
+  [PLANET]: {
+    stuetzen: [
+      { t: 0, ort: umDenPlaneten(25, 6.2, 5.8), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.los, ort: umDenPlaneten(22, 5.8, 5.5), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.los + 1.1, ort: umDenPlaneten(-4, 4.1, 4.3), ziel: PLANETENBLICK, offen: 46 },
+      { t: ZP.trifft, ort: umDenPlaneten(8, 4.1, 4.3), ziel: PLANETENBLICK, offen: 46 },
+      { t: ZP.los + 10.6, ort: umDenPlaneten(3, 3.9, 4.1), ziel: PLANETENBLICK, offen: 44 },
+      { t: ZP.los + 11.8, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
+      { t: ZP.los + 12.4, ort: umDenPlaneten(0, 3.5, 4.0), ziel: PLANETENBLICK, offen: 40 },
+      { t: ZP.los + 12.4, ort: umDenPlaneten(22, 6.2, 5.8), ziel: PLANETENBLICK, offen: 52 },
+      { t: ZP.ende, ort: umDenPlaneten(25, 6.4, 5.9), ziel: PLANETENBLICK, offen: 52 },
+    ],
+    schnitte: [ZP.los + 12.4],
+    ruhig: [[0, 0], [ZP.los + 1.1, 2], [ZP.trifft, 3], [ZP.los + 12.4, 7]],
   },
   // Sie flieht zur Südseite, sieht zu, wie es stottert und abhebt, schwenkt ihm nach zum Tor und wieder zurück, bis es liegt. Zuletzt schaut sie durch das Loch in den Himmel.
   [STARTFILM]: {

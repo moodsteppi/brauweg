@@ -47,7 +47,8 @@ const erwarteGleich = (a: Kameralage, b: Kameralage, was: string): void => {
 };
 /** Steckt die Kamera in etwas, das fest dasteht? Mit so viel Luft ringsum, dass auch keine Ecke des Bildes hineinragt. Verglichen wird in den Höhen des Kerns: In der Garage liegt das Bild tiefer. */
 const LUFT = 0.35;
-const stecktIn = (ort: Punkt3): Flaeche | undefined => { const p = { ...ort, y: ort.y + tiefe(ort) }; return FEST.find((f) => f.id !== BODEN.id && Math.abs(p.x - f.x) < f.b / 2 + LUFT && Math.abs(p.z - f.z) < f.t / 2 + LUFT && p.y < f.y + LUFT && p.y > f.y - f.dicke - LUFT); };
+/** Die Zimmerdecke über dem Aquarium hält nur Springende auf, gebaut ist sie nicht: Das Alien schaut von oben hinein. */
+const stecktIn = (ort: Punkt3): Flaeche | undefined => { const p = { ...ort, y: ort.y + tiefe(ort) }; return FEST.find((f) => f.id !== BODEN.id && f.id !== 'aquarium-decke' && Math.abs(p.x - f.x) < f.b / 2 + LUFT && Math.abs(p.z - f.z) < f.t / 2 + LUFT && p.y < f.y + LUFT && p.y > f.y - f.dicke - LUFT); };
 
 describe('Der Flug zum Kaputten', () => {
   it('beginnt genau bei der alten Kamera und endet frontal und nah davor', () => {
@@ -57,7 +58,8 @@ describe('Der Flug zum Kaputten', () => {
       erwarteGleich(flug(von, spiel, seiten, 1), ende, was);
       // Es ist das, was an dieser Station steht, genau in der Bildmitte und näher als vorher.
       const weit = abstand(ende.ort, ziel), r = richtungAus(ende.gier, ende.neigung);
-      expect(Math.hypot(ziel.x - STATIONEN[spiel].x, ziel.z - STATIONEN[spiel].z), was).toBeLessThan(6.5);
+      // Den Filter im Aquarium trifft es von vor der Scheibe aus, quer durchs Becken.
+      expect(Math.hypot(ziel.x - STATIONEN[spiel].x, ziel.z - STATIONEN[spiel].z), was).toBeLessThan(spiel === 'algen' ? 7 : 6.5);
       expect(abstand({ x: ende.ort.x + r.x * weit, y: ende.ort.y + r.y * weit, z: ende.ort.z + r.z * weit }, ziel), was).toBeLessThan(1e-6);
       expect(weit, was).toBeLessThan(10.5);
       expect(weit, was).toBeLessThan(abstand(von.ort, ziel) / 2);

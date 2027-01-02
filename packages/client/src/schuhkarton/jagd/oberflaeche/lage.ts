@@ -265,7 +265,7 @@ function zielVon(sicht: Sicht, f: MenschSicht, gier: number): Ziel | null {
   const klappe = sicht.durchgaenge[HAUSTUERKLAPPE];
   if (faehrt && klappe?.zustand === 'offen') { const z = ziel('ausgang', klappenweg(f, hin([DURCHGAENGE[HAUSTUERKLAPPE]!.a])), 0); return z && { ...z, farbe: klappe.farbe }; }
   if (!alle) return ziel('schluessel', hin(KAESTEN.filter((k) => sicht.kaesten[k.nr]?.zustand === 'zu')), vorKaestchen);
-  const wege = (passt: (d: DurchgangSicht) => boolean): Punkt[] => AUSGAENGE.filter((d) => passt(sicht.durchgaenge[d.nr]!)).map((d) => d.ort);
+  const wege = (passt: (d: DurchgangSicht) => boolean): Punkt[] => AUSGAENGE.filter((d) => !sicht.durchgaenge[d.nr]!.gesperrt && passt(sicht.durchgaenge[d.nr]!)).map((d) => d.ort);
   const inFarbe = (z: Ziel | null, ende: Punkt | undefined): Ziel | null => z && { ...z, farbe: sicht.durchgaenge[AUSGAENGE.find((d) => d.ort === ende)!.nr]!.farbe };
   const offen = wege((d) => d.zustand === 'offen'), bereit = offen.length ? offen : wege((d) => freigeschaltet(d, sicht.werkzeuge));
   if (bereit.length) { const weg = hin(bereit); return inFarbe(ziel('ausgang', weg, nah), weg?.weg.at(-1)); }
@@ -335,7 +335,7 @@ function auswegeAus(sicht: Sicht, f: MenschSicht | null, ziel: Ziel | null): Aus
     const ort = zeigbar(dort);
     const d = sicht.durchgaenge[nr];
     if (!d || !(sicht.ich.rolle === 'mensch' ? freigeschaltet(d, sicht.werkzeuge) : d.zustand === 'offen' || d.zustand === 'verriegelt')) return [];
-    return [{ art: 'ausgang', nr, ort, farbe: d.farbe, offen: d.zustand === 'offen', zu: d.zustand !== 'offen' && ((ohneSchluessel && d.auf < d.riegel) || !istVersorgt(d, sicht.werkzeuge)) }];
+    return [{ art: 'ausgang', nr, ort, farbe: d.farbe, offen: d.zustand === 'offen' && !d.gesperrt, zu: d.gesperrt === true || (d.zustand !== 'offen' && ((ohneSchluessel && d.auf < d.riegel) || !istVersorgt(d, sicht.werkzeuge))) }];
   }), ...(sicht.ich.rolle === 'mensch' ? sicht.werkzeuge.filter((w) => !w.da) : []).map((w): Ausweg => ({ art: 'werkzeug', nr: ablage(w), ort: { x: w.x, y: w.y, z: w.z }, offen: false, zu: false, werkzeug: w.art, farbe: w.farbe })), ...luft];
   if (sicht.ich.rolle === 'alien') return mitWaffen(sicht, alle, zeigbar);
   return alle.filter((a) => !dort || a.ort.x !== dort.x || a.ort.z !== dort.z);

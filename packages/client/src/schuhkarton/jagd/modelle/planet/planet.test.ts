@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { Group, PerspectiveCamera, SkinnedMesh, Texture, Vector3, type Bone, type Mesh, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { KONSOLE } from '@brauweg/schuhkarton-kern/jagd/technik';
 import { PLANETARIUM as P, PLANETENSTUFE as S, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { Bastler } from '../../../modelle/stil-haus';
@@ -11,12 +12,13 @@ import { fertigeListe, flackerstellen, leereListe, sammle } from '../flackersuch
 import type { Haus } from '../formen';
 import type { Sichtgruppe } from '../raumblick';
 import { BILDER, MITTE, Planetenfenster, SCHEIBE } from './fenster';
+import { GLASRAND } from './shader';
 import { HOECHSTENS, STUFEN, stufeFuer } from './sparbild';
 import { bauePlanetentisch } from './tisch';
 
 function tisch(guete: 'hoch' | 'niedrig') {
   const k = new Bastler(), h = { terrarien: { k, ...Object.fromEntries(['boden', 'fest', 'krone', 'wand', 'oben', 'loch'].map((w) => [w, k.gelenk(w)])) } } as unknown as Haus, gruppe = new Group();
-  bauePlanetentisch(h, guete === 'hoch');
+  bauePlanetentisch(h);
   const fertig = k.fertig(gruppe, guete, 0.6);
   gruppe.name = 'planet';
   return { gruppe, fertig, gelenke: k.gelenke as readonly Bone[] };
@@ -112,8 +114,8 @@ describe('Der kleine Planet', () => {
     expect(stufe(1)).toBe(0.4); expect(stufe(14)).toBe(0.7); expect(B * H * stufe(1) ** 2).toBeLessThan(HOECHSTENS.heil * 1.4);
   });
   it('gezeichnet wird davon nur, was jemand sehen kann: nichts im Wohnzimmer oder mit dem Rücken dazu, und was fliegt, nur während der Inkursion', () => {
-    const f = new Planetenfenster(), [kasten, flug] = f.teile as [Sichtgruppe, Sichtgruppe], da = (ort: readonly [number, number, number], nach: readonly [number, number, number]): [boolean, boolean] => {
-      const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200); k.position.set(...ort); k.lookAt(...nach); k.updateMatrixWorld(); for (const g of [kasten, flug]) g.update(k); return [kasten.inhalt.visible, flug.inhalt.visible];
+    const f = new Planetenfenster(), fest = f.teile.slice(0, 2), [kasten, flug] = f.teile.slice(2, 4) as [Sichtgruppe, Sichtgruppe], da = (ort: readonly [number, number, number], nach: readonly [number, number, number]): [boolean, boolean] => {
+      const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200); k.position.set(...ort); k.lookAt(...nach); k.updateMatrixWorld(); for (const g of [kasten, flug]) g.update(k); expect(fest.map((o) => [o.name, o.visible, o.parent])).toEqual([['planetentechnik', true, null], ['planetenhebel', true, null]]); return [kasten.inhalt.visible, flug.inhalt.visible];
     };
     const P: [number, number, number] = [MITTE.x, MITTE.y, MITTE.z], VOR: [number, number, number] = [52, 4, 52.4];
     expect(da(VOR, P)).toEqual([true, false]); f.stelleInkursion(0.7, 0); expect(da(VOR, P)).toEqual([true, true]);
@@ -144,11 +146,11 @@ describe('Der kleine Planet', () => {
     expect(Math.abs(P.hebel.z - P.z)).toBeLessThan(P.tisch);
     f.entsorgen();
   });
-  it.each(['hoch', 'niedrig'] as const)('was bei Güte %s feststeht, steht über dem Fuß, auf dem Tisch oder in der Stufe, und für das Alien bleibt über der Platte nur der dünne Rahmen', (guete) => {
+  it.each(['hoch', 'niedrig'] as const)('was bei Güte %s feststeht, steht über der Konsole, auf dem Tisch oder in der Stufe, und für das Alien bleibt über der Platte nur der dünne Rahmen', (guete) => {
     const alle = ecken(tisch(guete));
     const daneben = alle.filter(({ p: { x, y, z } }) => y > 0.06
       && !(Math.max(Math.abs(x - P.x), Math.abs(z - P.z)) <= P.tisch + 0.03 && y > P.boden - P.platte - 0.03)
-      && !(Math.hypot(x - P.x, z - P.z) <= P.fuss + 0.03)
+      && !(Math.max(Math.abs(x - P.x), Math.abs(z - P.z)) <= KONSOLE.halb + 0.03)
       && !(Math.abs(x - S.x) <= S.b / 2 + 0.03 && Math.abs(z - S.z) <= S.t / 2 + 0.03 && y <= S.hoehe + 0.03));
     expect(daneben.slice(0, 4).map(({ p }) => p.toArray().map((v) => v.toFixed(2)).join(' '))).toEqual([]);
     // Alles Breite über den Büchern ist für das Alien weg; stehen bleiben nur Pfosten, Leisten und Eckkugeln am Rand des Glases.
@@ -163,4 +165,11 @@ describe('Der kleine Planet', () => {
     const t = tisch('hoch');
     expect(t.fertig.netze.reduce((s, n) => s + (n as Mesh).geometry.index!.count / 3, 0)).toBeLessThan(3000);
   });
+});
+
+it('bricht am Glasrand nur fein: Von der Mitte nach außen kommt kein Stück des Bildes zweimal', () => {
+  for (const halb of [SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2]) {
+    const wohin = (r: number) => { const t = Math.min(1, Math.max(0, (r - 1 + GLASRAND.breit) / GLASRAND.breit)), biegt = t * t * (3 - 2 * t); return r * halb - biegt * biegt * GLASRAND.zug; };
+    for (let i = 1; i <= 400; i++) expect(wohin(i / 400) - wohin((i - 1) / 400)).toBeGreaterThan(0.3 * halb / 400);
+  }
 });

@@ -3,8 +3,8 @@
  *   rolle=mensch|alien   menschen=1..6   aliens=2 (das zweite steht bei ax2=/az2=)   guete=hoch|niedrig   startwert=<Zahl>
  *   lage=start|karton (weg=0..4, auf=<nr>, winkel=<Bogenmaß>, ax=/az= Ort des Alien)|einwurf|wohn|kueche|schlaf|flur|tuer|garten|hindernis|tor|ausbruch|gruen (x=, z=, winkel=, strecke=, meldung=1)|tunnel|tunnellang|tunnelhorchen|loch|tisch|busch|schnee|farbe|kasten|klappe|fenster|luke|gitter|kriechen|mauseloch|oben (nr=)|
  *        schrank (spalte=0..5, reihe=0..2, winkel=, ax=/az=)|bett (spalte=0..5, reihe=0..5, winkel=, ax=/az=)|rohreingang (nr=0..7, weit=, hinein=1)|rohr (x=, z=, winkel=, horcht=1)|ort (x=, y=, z=, winkel=, ax=/az=)|
- *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren   stellt eine
- *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), momofilm (art=…, nach=<Sekunden>: der Fluchtfilm auf der Kreatur), kurbeln (am Damm), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
+ *        hand (gx=/gz= wohin es greift)|heben|wehen|schlag|wurf (tippt=<Drücke je Sekunde>, fremd=1)|geist|liegt|versteck (art=, nr=, quer=1)|truemmer|dunkel|rauch|kommt|weit|voll|pflicht (spiel=<SpielArt>)|horchen|spuren|inkursion (nach=<Sekunden>; als Mensch auslösen, als Alien reparieren)   stellt eine
+ *        Szene, dazu graben (auf=0..n offen=1 still=1 weit=0.6), ausgang (art=klappe|fenster|luke|gitter|mauerloch|oberlicht|abfluss|toilette|wurmloch (oben=1 auf dem Tisch) stand=frage|nichts|gefunden|bereit|offen und farbe=0|1|2), hinaus (art=…), momofilm (art=…, nach=<Sekunden>: der Fluchtfilm auf der Kreatur), kurbeln (am Damm), marken (am Wurmloch), werkzeuge, klettern|krach|streich|station|davor|raus|selbstraus (nach=<Sekunden>) (nr=<Zahl> wählt Krachmacher oder Streich, bei davor auch spiel=<SpielArt>, und dx=, dz=, wie weit die Hand daneben ist),
  *        hindurch (nr=<Durchgang> oder kartonweg=0..4, rueck=1); `weit` ist die Übersicht des Alien, `voll` ein Mensch in der Hand und alles offen (die teuersten Bilder sind `wohn` für die Menschen und `weit` fürs Alien), bei `horchen` klopft es alle vier Sekunden
  *        waffe (art=klappe|… stand=liegt|hand|davor|falsch|spielt): der Ausgang ist offen, und die Waffe dazu liegt da, ist in der Hand oder macht ihn gerade zu; als Mensch steht man davor
  *   skin=0..13           Figur des ersten Menschen
@@ -17,7 +17,7 @@
  */
 import { createRoot } from 'react-dom/client';
 
-import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ankunft, AUSGAENGE, GRABUNG, DINGE, DURCHGAENGE, fachMitte, FLIEGERWEG, KARTON, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STATIONEN, STREICHE, WAFFENPLAETZE, WAFFE_FUER, WURMLOCH, WERKZEUG_FUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { FAHRLINIE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { bettfach } from '@brauweg/schuhkarton-kern/jagd/bett';
 import { beginneGang, beginneLuftweg, neueLauffigur } from '@brauweg/schuhkarton-kern/jagd/bewegung';
@@ -83,7 +83,7 @@ const panne = (spiel: Pannenart): void => { welt.pannen = [{ spiel, seit: welt.z
 /** Der nächste Griff und der nächste Schlag gehen sofort. */
 const bereit = (): void => { Object.assign(welt.alien, { griffPause: 0, schlagPause: 0, horchPause: 0 }); };
 /** Die Farbe, die ein Ausgang hier hat; `farbe=0|1|2` legt sie fest. */
-const farbeFuer = (nr: number): Ausgangfarbe => (wahl.has('farbe') ? zahl('farbe', 0) : nr === GRABUNG.nr ? 3 : AUSGAENGE.findIndex((d) => d.nr === nr) % 3) as Ausgangfarbe;
+const farbeFuer = (nr: number): Ausgangfarbe => (wahl.has('farbe') ? zahl('farbe', 0) : nr === GRABUNG.nr ? 3 : nr === WURMLOCH.nr ? 5 : AUSGAENGE.findIndex((d) => d.nr === nr) % 3) as Ausgangfarbe;
 const inDieTasche = (art: WerkzeugArt): void => { const w = welt.werkzeuge.find((e) => e.art === art); if (w) Object.assign(w, { gesehen: true, da: true }); else welt.werkzeuge.push({ art, farbe: farbeFuer(ausgangZu(art)), x: 0, y: 0, z: 0, gesehen: true, da: true }); };
 const oeffne = (nr: number, auf = 0): void => { Object.assign(welt.durchgaenge[nr]!, { zustand: 'verriegelt', auf, entdeckt: true, farbe: farbeFuer(nr), drin: true }); inDieTasche(WERKZEUG_FUER[DURCHGAENGE[nr]!.art as AusgangArt]); for (const k of welt.kaesten) if (k.zustand === 'zu') k.zustand = 'offen'; welt.schluessel.da = welt.schluessel.noetig; };
 /** Alle Schlüssel sind da, und jeder Ausgang lässt sich aufschließen. */
@@ -268,12 +268,14 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     if (stand === 'offen') welt.durchgaenge[d.nr]!.zustand = 'offen';
     if (stand === 'gefunden') Object.assign(welt.durchgaenge[d.nr]!, { zustand: 'verriegelt', farbe: farbeFuer(d.nr) });
     // Im Wildgarten führt nicht jeder Weg gerade davor: einmal auf dem Ast, einmal hinter dem Mäher, einmal vom Steg aus.
-    const wild = ({ eichhorn: [8.7, 11.1, 78.97, 1.37], maeher: [28.4, 0, 70.6, -0.08], papierboot: [19.6, 0, 79.6, -0.5] } as Record<string, readonly [number, number, number, number]>)[d.art];
+    const wild = ({ eichhorn: [8.7, 11.1, 78.97, 1.37], maeher: [28.4, 0, 70.6, -0.08], papierboot: [19.6, 0, 79.6, -0.5], wurmloch: wahl.has('oben') ? [57.05, 2.4, 50.77, 0] : [57.3, 0, 48, 0] } as Record<string, readonly [number, number, number, number]>)[d.art];
     if (wild) setze(0, ...wild); else setze(0, a.x + dx * weit, 0, a.z + (dx ? 0 : weit), dx ? (dx < 0 ? Math.PI / 2 : -Math.PI / 2) : Math.PI);
     return () => { if (stand === 'frage') welt.durchgaenge[d.nr]!.entdeckt = false; };
   },
   // Am Damm, die Kurbel steckt schon; gekurbelt wird mit dem Finger im Ring oder auf dem Knopf.
   kurbeln: () => { const d = gang('papierboot'), s = welt.durchgaenge[d.nr]!; istDa(34, 8); alleDa(); oeffne(d.nr, s.riegel - 1); s.drin = true; setze(0, d.a.x, 0, d.a.z, 0); return tutImmer(); },
+  // Am Wurmloch hängt der Ring schon; gestellt wird er mit dem Finger am Ring oder auf der Karte.
+  marken: () => { const d = gang('wurmloch'), s = welt.durchgaenge[d.nr]!; istDa(34, 8); alleDa(); oeffne(d.nr, s.riegel - 1); s.drin = true; setze(0, d.a.x, d.a.y, d.a.z, 0); return tutImmer(); },
   // Durch einen Ausgang hinaus, immer wieder.
   // Sofort der Film auf der Kreatur: art=fenster|torloch|mauerloch|oberlicht, alles andere ist der allgemeine Anfang.
   momofilm: () => {
@@ -493,6 +495,20 @@ const LAGEN: Record<string, () => (() => void) | void> = {
     // Gleich zu Beginn geht noch keine.
     if (wahl.get('pause') !== '1') welt.zeit += PANNE.ruhe;
     return () => { if (wahl.get('los') === '1' && welt.streiche.length === 0) runde.handeln(wer + 1, { art: 'tun' }); };
+  },
+  // Die Inkursion, zum Aufnehmen: Als Mensch steht man am Hebel und zieht ihn nach `nach` Sekunden; als Alien ist schon alles kaputt, und man dreht die Zeit zurück.
+  inkursion: () => {
+    const s = STREICHE.find((e) => e.spiel === 'planet')!, ab = welt.zeit + zahl('nach', 2);
+    if (rolle === 'alien') {
+      istDa(STATIONEN.planet.x, STATIONEN.planet.z); panne('planet'); setze(0, 26.6, 0, 28);
+      let geht = false;
+      // Erst zusehen, wie es brodelt, dann beginnt das Reparieren von selbst.
+      return () => { if (!geht && welt.zeit >= ab) geht = runde.handeln(0, { art: 'reparieren', spiel: 'planet' }); };
+    }
+    istDa(10, 8); setze(0, s.x, s.y, s.z, s.winkel); setze(1, s.x + 4, 0, s.z + 3, -2.2);
+    welt.zeit += PANNE.ruhe;
+    let gezogen = false;
+    return () => { if (!gezogen && welt.zeit >= ab + PANNE.ruhe) gezogen = runde.handeln(1, { art: 'tun' }); };
   },
   // Das Licht ist aus: Der Pfeil zeigt den Weg zum Schalter. Bei `davor` ist die Hand schon dort.
   station: () => { istDa(33, 40); panne('schalter'); setze(0, 26.6, 0, 28); },

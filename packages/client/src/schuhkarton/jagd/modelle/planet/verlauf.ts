@@ -98,9 +98,9 @@ export function erden(u: number): readonly [Ort, Ort] {
 
 /**
  * Wie weit der Ring nach der Implosion hinausgelaufen ist, im Maß des Bildes. Er liegt in der Ebene der Naht, um die sich vorher alles gedreht hat; das Bild in den Scheiben und
- * der Funkenkranz der Trümmer lesen beide diese Weite.
+ * der Funkenkranz der Trümmer lesen beide diese Weite. Er wächst bis zum Schluss sichtbar weiter: Eine stehende Linie sähe aus wie ein Strich im Bild.
  */
-export const ringweite = (u: number): number => (u <= PHASE.ring ? 0 : 24 * (1 - (1 - klemme((u - PHASE.ring) / (1 - PHASE.ring))) ** 2.2));
+export const ringweite = (u: number): number => (u <= PHASE.ring ? 0 : 14 * (1 - (1 - klemme((u - PHASE.ring) / (1 - PHASE.ring))) ** 1.5));
 
 // ---------------------------------------------------------------- Die Raketen
 

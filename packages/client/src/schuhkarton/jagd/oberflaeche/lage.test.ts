@@ -1,4 +1,4 @@
-import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, FENSTERSPALT, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { ABLAGEN, DACHPULT, DOMINO, DURCHGAENGE, FENSTERSPALT, GRABUNG, KAESTEN, KARTONSACHEN, KARTONWEGE, LEITER, STARTLOCH, STARTPLAETZE, STATIONEN, WAFFENPLAETZE, WURMLOCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { AUTOTOR, FAHRLINIE } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { FENSTERBANK, GIESSKANNE } from '@brauweg/schuhkarton-kern/jagd/fensterplatz';
 import { GARTENTORE } from '@brauweg/schuhkarton-kern/jagd/grund';
@@ -6,7 +6,7 @@ import { ROHREBENE, ROHRLOECHER, rohrDavor, rohrDrin } from '@brauweg/schuhkarto
 import { stadtDrin, stadtOrt, TORHOEHE } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, TIEFE, TUNNELNETZE } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import { GLASHAUS, VERSATZ } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
-import type { Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
+import type { MenschSicht, Phase, Punkt3, Sicht } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { DACH, STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 import { describe, expect, it } from 'vitest';
 
@@ -577,9 +577,9 @@ describe('Unter der Erde und im Garten', () => {
     Object.assign(ich(s), { geheim: { verdeckt: false, gedeckt: true } }); expect(lage(s).mensch!.gedeckt).toBe(true);
     Object.assign(ich(s), { zustand: 'geworfen', liegt: 5, klebt: { x: ich(s).x, y: 1, z: ich(s).z, nx: 0, nz: 1 } }); expect(lage(s).mensch!.gedeckt).toBe(false);
   });
-  it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle fünf von Anfang an, auch den Käfig mit der Hakenkanone', () => {
+  it('zu einem Ausgang zeigt erst ein Pfeil, wenn sein Werkzeug eingesammelt ist, blass, bis auch die Schlüssel da sind; das Alien kennt alle sechs von Anfang an, auch den Käfig mit der Hakenkanone und das Wurmloch', () => {
     expect(lage(draussen()).auswege).toEqual([]);
-    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 5 }, () => ['ausgang', true, false]));
+    expect(lage(frischeSicht('alien')).auswege.map((a) => [a.art, a.zu, a.offen])).toEqual(Array.from({ length: 6 }, () => ['ausgang', true, false]));
     const s = draussen(), blass = (): boolean[] => lage(s).auswege.filter((a) => a.art === 'ausgang').map((a) => a.zu);
     kenntAusgaenge(s, 'klappe', 'fenster', 'luke');
     expect(blass()).toEqual([]);
@@ -715,5 +715,19 @@ describe('Das Terrarium', () => {
     expect(satz(() => undefined, { x: GLASHAUS.x0 + 8.4, y: VERSATZ.y, z: GLASHAUS.z1 - 2.6 })).not.toBe('terrariumLoch');
     expect(satz(() => undefined, FREI)).not.toBe('terrariumLoch');
     expect(satz((s) => { s.terrarium.vorbei = true; s.terrarium.bereit = false; })).not.toBe('terrariumLoch');
+  });
+});
+
+describe('Auf Momo am Wurmloch', () => {
+  const ritt: NonNullable<MenschSicht['ritt']> = { lage: 'boden', rest: 0, dauer: 0, nx: 0, nz: 0, tempo: 0, ausgang: null, von: null } as never;
+  const satz = (zustand: 'offen' | 'verriegelt', ort: Punkt3, reitet = true): string | undefined => {
+    const s = draussen(); stelle(s, ort); s.zeit = 500; Object.assign(ich(s), reitet ? { zustand: 'reitet', ritt } : {}); s.durchgaenge[WURMLOCH.nr]!.zustand = zustand;
+    return lage(s).hinweis?.text;
+  };
+  it('sagt, dass sie nicht in die Kapsel passt, aber nur dort oben und nur, solange es offen ist', () => {
+    expect(satz('offen', WURMLOCH.a)).toBe('wurmloch.ritt');
+    expect(satz('verriegelt', WURMLOCH.a)).not.toBe('wurmloch.ritt'); expect(satz('offen', { ...WURMLOCH.a, y: 0 })).not.toBe('wurmloch.ritt');
+    expect(satz('offen', FREI)).not.toBe('wurmloch.ritt'); expect(satz('offen', WURMLOCH.a, false)).toBe('wurmloch.hinein');
+    expect(hinweisSatz({ text: 'wurmloch.ritt', ton: 'wichtig' })).toMatch(/Kapsel/);
   });
 });
