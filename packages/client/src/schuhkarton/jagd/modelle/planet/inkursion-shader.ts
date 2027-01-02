@@ -366,13 +366,13 @@ export const INKURSION_PUNKTE = /* glsl */ `
     }
     float imTor = tor > 0.0 ? 1.0 - smoothstep(-px, px, torWeit) : 0.0;
 
-    // Die Front vom Kern: ein dünner heller Kreis, der gleich außerhalb der Körper beginnt, schnell hinausläuft und dabei dünner wird. Die Sterne hinter ihr zucken zur Seite.
+    // Die Front vom Kern: ein Hauch glühendes Gas, der gleich außerhalb der Körper beginnt, schnell hinausläuft und dabei dünner wird. Man sieht sie vor allem an den Sternen dahinter, die zur Seite zucken.
     float seit = uU - KERN, front = 6.0 + seit * 330.0, frontDa = seit > 0.0 && front < 26.0 && uU < IMPLOSION ? 1.0 - smoothstep(12.0, 26.0, front) : 0.0;
     float frontDick = max(0.2 - front * 0.007, px * 0.8);
     if (frontDa > 0.0) {
       vec3 aussen = gWelt * (naechst / max(daneben, 0.01));
       float ab = (daneben - front) / (frontDick * 4.0);
-      krumm = normalize(krumm - aussen * ab * exp(-ab * ab) * 0.045 * frontDa);
+      krumm = normalize(krumm - aussen * ab * exp(-ab * ab) * 0.065 * frontDa);
     }
 
     vec3 c = weltall(krumm, pixel);
@@ -525,7 +525,11 @@ export const INKURSION_PUNKTE = /* glsl */ `
       vec3 dreht = x / max(weit, 0.01);
       float strahl = pow(rausch(dreht * 7.0 + vec3(0.0, 0.0, uFunk * 0.3)), 4.0) + 0.6 * pow(rausch(dreht * 19.0 + vec3(uFunk * 0.5)), 5.0);
       c += (vec3(2.0, 1.5, 0.9) * exp(-weit * weit / (0.5 + 1.6 * uSog)) + vec3(2.2, 0.75, 0.1) * strahl * exp(-weit / (2.4 - 1.6 * uSog))) * nach * (0.4 + 0.6 * uSog);
-      if (frontDa > 0.0) c += vec3(2.6, 2.4, 2.2) * exp(-pow((weit - front) / frontDick, 2.0)) * frontDa;
+      if (frontDa > 0.0) {
+        // Glühendes Gas und kein Lichtreif: in jede Richtung anders dicht, nach innen läuft es aus.
+        float dicht = pow(rausch(dreht * 3.2 + 7.0), 1.6) * (0.5 + rausch(dreht * 17.0 + front * 0.22)), hinter = front - weit;
+        c += (vec3(1.35, 0.8, 0.45) * exp(-pow(hinter / frontDick, 2.0)) + vec3(0.62, 0.2, 0.06) * step(0.0, hinter) * exp(-hinter / 1.1)) * dicht * frontDa;
+      }
     }
 
     // ---- Sog: heißer, und in den Punkt gezogene Fäden ----
