@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Proben für die Eingabe — Joystick und Tastatur.
  *

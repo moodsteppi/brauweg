@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { BAHNEN_KATALOG, golf, waehleBahnen } from '@brauweg/game-golf';
 import { describe, expect, it } from 'vitest';
 
