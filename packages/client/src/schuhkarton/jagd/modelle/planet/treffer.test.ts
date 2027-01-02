@@ -19,7 +19,7 @@ describe('die Treffer in der Karte', () => {
       const karte = backeKarte(erde), auf = new Set(trefferAuf(erde));
       for (const f of auf) {
         const x = Math.floor((Math.atan2(f.ziel[2], f.ziel[0]) / (2 * Math.PI) + 0.5) * BREIT) % BREIT, y = Math.floor((Math.asin(f.ziel[1]) / Math.PI + 0.5) * HOCH);
-        const wer = [...karte.slice(4 * (y * BREIT + x), 4 * (y * BREIT + x) + JE_PUNKT)].filter(Boolean).map((n) => ALLE[n - 1]!);
+        const wer = [...karte.slice(JE_PUNKT * (y * BREIT + x), JE_PUNKT * (y * BREIT + x) + JE_PUNKT)].filter(Boolean).map((n) => ALLE[n - 1]!);
         expect(wer.every((w) => auf.has(w))).toBe(true);
         // Liegen mehr Treffer als Plätze übereinander, genügt einer, der praktisch an derselben Stelle sitzt.
         expect(wer.some((w) => w === f || w.ziel[0] * f.ziel[0] + w.ziel[1] * f.ziel[1] + w.ziel[2] * f.ziel[2] > 0.999), `${f.nr}`).toBe(true);
