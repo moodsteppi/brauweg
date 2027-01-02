@@ -197,14 +197,14 @@ export function SchwimmenTable({
         </RegelBlattTisch>
       )}
 
-      <div className={`doko-felt seats-${Math.min(v.sitze, 6)}`}>
+      <div className={`doko-felt seats-${Math.min(v.sitze, 6)}${v.sitze > 6 ? ` sw-viele sw-viele-${v.sitze}` : ''}`}>
         <KtTisch spiel="skat" szene={szene} />
         {gegner.map((seat) => {
           const h = haltungVon(haltungen, seat);
           return (
             <KtFigur
               key={`fig-${seat}`}
-              slot={slotFor(seat, ich, Math.min(v.sitze, 6))}
+              slot={slotFor(seat, ich, v.sitze)}
               figur={figuren.get(seat) ?? 'basis'}
               haltung={h.haltung}
               anlass={h.anlass}
@@ -218,7 +218,7 @@ export function SchwimmenTable({
           return (
             <KtPlatz
               key={seat}
-              slot={slotFor(seat, ich, Math.min(v.sitze, 6))}
+              slot={slotFor(seat, ich, v.sitze)}
               aktiv={v.amZug === seat}
               weg={raus || v.verlassen.includes(seat)}
               name={spielerName(nameOf(seat), accountId)}

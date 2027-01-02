@@ -74,3 +74,16 @@ describe('Abrechnung', () => {
     expect(within(screen.getByRole('dialog')).getByRole('button')).toBeTruthy();
   });
 });
+
+describe('Plätze', () => {
+  it.each([2, 6, 7, 8, 9])('setzt zu %i jeden Mitspieler auf einen eigenen Platz', (sitze) => {
+    zustand({ sitze });
+    render(tisch());
+    for (const art of ['kt-figur', 'kt-platz']) {
+      const plaetze = [...document.querySelectorAll(`.${art}`)].map((e) => [...e.classList].find((k) => k.startsWith('kt-at-')));
+      expect(plaetze).toHaveLength(sitze - 1);
+      expect(new Set(plaetze).size).toBe(sitze - 1);
+    }
+    expect(document.querySelector('.sw-viele') !== null).toBe(sitze > 6);
+  });
+});

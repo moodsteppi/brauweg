@@ -57,7 +57,8 @@ export type Slot =
   | 'top-left'
   | 'top-right'
   | 'left-high'
-  | 'right-high';
+  | 'right-high'
+  | `reihe-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`;
 
 /**
  * Wo die Mitspieler sitzen, je nach Tischgroesse. Der eigene Sitz ist immer
@@ -66,12 +67,18 @@ export type Slot =
  * Sechs Sitze gibt es seit Zauberer. Auf einem Hochkant-Handy passen dort
  * keine drei Plaetze mehr nebeneinander an den oberen Rand, deshalb sitzen
  * links und rechts je zwei uebereinander.
+ *
+ * Ab sieben Sitzen (nur Schwimmen, bis neun) sitzen alle in einer Reihe; wo
+ * genau, steht in `minispiele/schwimmen/schwimmen-tisch.css`.
  */
 export const LAYOUTS: Record<number, Slot[]> = {
   3: ['bottom', 'left', 'right'],
   4: ['bottom', 'left', 'top', 'right'],
   5: ['bottom', 'left', 'top-left', 'top-right', 'right'],
   6: ['bottom', 'left', 'left-high', 'top', 'right-high', 'right'],
+  7: ['bottom', 'reihe-1', 'reihe-2', 'reihe-3', 'reihe-4', 'reihe-5', 'reihe-6'],
+  8: ['bottom', 'reihe-1', 'reihe-2', 'reihe-3', 'reihe-4', 'reihe-5', 'reihe-6', 'reihe-7'],
+  9: ['bottom', 'reihe-1', 'reihe-2', 'reihe-3', 'reihe-4', 'reihe-5', 'reihe-6', 'reihe-7', 'reihe-8'],
 };
 
 /** Absoluter Sitz -> Platz am Bildschirm, relativ zum eigenen Sitz. */
