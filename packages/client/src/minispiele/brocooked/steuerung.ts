@@ -8,7 +8,7 @@
  * Rest der Runde schneiden.
  */
 
-import { STEHT, gleich, type Richtung } from './eingabe';
+import { STEHT, gleich, normiere, type Richtung } from './eingabe';
 
 export interface Knopfstand {
   readonly richtung: Richtung;
@@ -42,6 +42,50 @@ export function aenderungen(vorher: Knopfstand, jetzt: Knopfstand): Sendung[] {
   if (jetzt.greifen && !vorher.greifen) raus.push({ art: 'greifen' });
   if (jetzt.werken !== vorher.werken) raus.push({ art: 'werken', an: jetzt.werken });
   if (jetzt.spurt && !vorher.spurt) raus.push({ art: 'spurt' });
+  return raus;
+}
+
+/**
+ * So viel Zeit liegt am Tisch zwischen zwei Richtungswechseln des Daumens.
+ *
+ * Ein gezogener Daumen liefert sonst mit jedem Bild eine neue Richtung, und
+ * der Server trennt die Verbindung ab 120 Nachrichten in zehn Sekunden.
+ */
+export const RICHTUNG_ABSTAND_MS = 150;
+
+/** Sechzehn Richtungen reichen dem Daumen; feinere kosten nur Nachrichten. */
+const WINKELSCHRITT = Math.PI / 8;
+
+/** Die nächste der sechzehn Richtungen. */
+export function raste(r: Richtung): Richtung {
+  if (r.dx === 0 && r.dy === 0) return STEHT;
+  const winkel = Math.round(Math.atan2(r.dy, r.dx) / WINKELSCHRITT) * WINKELSCHRITT;
+  const e = normiere(Math.cos(winkel), Math.sin(winkel), 0);
+  // `+ 0` macht aus der negativen Null, die das Runden liefern kann, eine gewöhnliche.
+  return { dx: e.dx + 0, dy: e.dy + 0 };
+}
+
+/** Die neue Richtung, sobald der letzte Wechsel lange genug her ist; bis dahin die alte. */
+export function gebremst(alt: Richtung, neu: Richtung, seitMs: number): Richtung {
+  return gleich(alt, neu) || seitMs >= RICHTUNG_ABSTAND_MS ? neu : alt;
+}
+
+/**
+ * Was der Koch nicht weiß, obwohl es gehalten wird.
+ *
+ * Im Vorlauf und in der Schaupause verfallen Eingaben, und jede Runde beginnt
+ * mit frischen Köchen. `aenderungen` sieht das nicht: Für sie ist die Taste
+ * längst gemeldet.
+ */
+export function fehlendes(
+  gehalten: Knopfstand,
+  koch: { readonly dx: number; readonly dy: number; readonly werkt: boolean },
+): Sendung[] {
+  const raus: Sendung[] = [];
+  if (!gleich(gehalten.richtung, koch)) {
+    raus.push({ art: 'richtung', dx: gehalten.richtung.dx, dy: gehalten.richtung.dy });
+  }
+  if (gehalten.werken !== koch.werkt) raus.push({ art: 'werken', an: gehalten.werken });
   return raus;
 }
 

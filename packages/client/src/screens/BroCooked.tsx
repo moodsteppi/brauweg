@@ -1,5 +1,5 @@
 import { TischVerbindet } from '../tisch/TischVerbindet';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '../api';
 import { BELEGUNG_LINKS, BELEGUNG_RECHTS, belegteTasten, stickRichtung, tastenRichtung, taste, type Richtung, type Stick } from '../minispiele/brocooked/eingabe';
@@ -10,7 +10,7 @@ import { BroCookedNetz } from '../minispiele/brocooked/netz';
 import { rezept } from '../minispiele/brocooked/rezepte';
 import { Rezeptkarte, Rezeptzeile } from '../minispiele/brocooked/Rezeptzeile';
 import type { BroCookedSicht } from '../minispiele/brocooked/sicht';
-import { RUHE, aenderungen, losgelassen, type Knopfstand, type Sendung } from '../minispiele/brocooked/steuerung';
+import { RUHE, aenderungen, fehlendes, gebremst, losgelassen, raste, type Knopfstand, type Sendung } from '../minispiele/brocooked/steuerung';
 import { anzahl, kuechenName, rezeptName, tz, zahl } from '../minispiele/brocooked/text';
 import { kameraFuer, zeichne } from '../minispiele/brocooked/zeichnen';
 import { t } from '../i18n';
@@ -104,6 +104,8 @@ function merkeSterne(kueche: string, sterne: number): void {
 const TAKT_MS = 50;
 const VORLAUF_TAKTE = 60;
 const RUNDE_TAKTE = 2400;
+/** So lange nach der letzten Eingabe wird geprüft, ob der Koch sie auch kennt. */
+const NACHFASSEN_MS = 300;
 
 type Modus =
   | { art: 'menue' }
@@ -126,11 +128,13 @@ interface KuecheEigenschaften {
   /** Für die Hervorhebung des eigenen Kochs; -1 = keiner. */
   eigenerSitz: number;
   onEnde: (stand: Lauf) => void;
+  /** Jede Eingabe geht über die Leitung: Der Daumen lenkt dann in Stufen. */
+  amTisch?: boolean;
   /** Rezepttafel schon offen — nur für den Schaukasten, die Partie beginnt ohne. */
   rezepteAnfangs?: boolean;
 }
 
-function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rezepteAnfangs = false }: KuecheEigenschaften): React.JSX.Element {
+function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, amTisch = false, rezepteAnfangs = false }: KuecheEigenschaften): React.JSX.Element {
   const leinwandRef = useRef<HTMLCanvasElement>(null);
   const flaecheRef = useRef<HTMLDivElement>(null);
   const tastenRef = useRef<Set<string>>(new Set());
@@ -165,6 +169,21 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
    */
   const gezeigtRef = useRef('');
 
+  /** Wann je Sitz zuletzt etwas hinausging, und wann zuletzt eine Richtung (`performance.now`). */
+  const gesendetRef = useRef<Map<number, number>>(new Map());
+  const gelenktRef = useRef<Map<number, number>>(new Map());
+  const schicke = useCallback(
+    (sitz: number, sendungen: readonly Sendung[]) => {
+      const jetzt = performance.now();
+      for (const sendung of sendungen) {
+        gesendetRef.current.set(sitz, jetzt);
+        if (sendung.art === 'richtung') gelenktRef.current.set(sitz, jetzt);
+        sende(sitz, sendung);
+      }
+    },
+    [sende],
+  );
+
   /*
    * Die Knopfstände liegen in einem Ref und nicht im State: Sie ändern sich
    * bis zu 60-mal je Sekunde, und ein Neuzeichnen der Seite je Tastendruck
@@ -174,21 +193,39 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
     const tasten = tastenRef.current;
     eigeneSitze.forEach((sitz, i) => {
       const belegung = i === 0 ? BELEGUNG_LINKS : BELEGUNG_RECHTS;
+      const vorher = standRef.current[i] ?? RUHE;
       const stick = sticksRef.current.get(sitz) ?? null;
       const ausStick = stickRichtung(stick);
       const ausTasten = tastenRichtung(tasten, belegung);
       // Der Daumen schlägt die Tastatur: Wer am Handy spielt, hat keine.
-      const richtung: Richtung = ausStick.dx !== 0 || ausStick.dy !== 0 ? ausStick : ausTasten;
+      const gewollt: Richtung = ausStick.dx !== 0 || ausStick.dy !== 0 ? ausStick : ausTasten;
+      // Gebremst wird nur der aufliegende Daumen: Loslassen hält den Koch sofort an.
+      const seit = performance.now() - (gelenktRef.current.get(sitz) ?? -Infinity);
+      const richtung = amTisch && stick !== null ? gebremst(vorher.richtung, raste(gewollt), seit) : gewollt;
       const jetzt: Knopfstand = {
         richtung,
         greifen: taste(tasten, belegung, 'greifen') || knopfGedrueckt(sitz, 'greifen'),
         werken: taste(tasten, belegung, 'werken') || knopfGedrueckt(sitz, 'werken'),
         spurt: taste(tasten, belegung, 'spurt'),
       };
-      for (const sendung of aenderungen(standRef.current[i], jetzt)) sende(sitz, sendung);
+      schicke(sitz, aenderungen(vorher, jetzt));
       standRef.current[i] = jetzt;
     });
-  }, [eigeneSitze, sende]);
+  }, [amTisch, eigeneSitze, schicke]);
+
+  /** Kennt der Koch das Gehaltene nicht, geht es noch einmal hinaus (`fehlendes`). */
+  const fasseNach = useCallback(
+    (kueche: Lauf['kueche']) => {
+      eigeneSitze.forEach((sitz, i) => {
+        const koch = kueche.koeche[sitz];
+        if (koch === undefined || !koch.aktiv) return;
+        // Was eben hinausging, rechnet der Kern erst im nächsten Takt.
+        if (performance.now() - (gesendetRef.current.get(sitz) ?? -Infinity) < NACHFASSEN_MS) return;
+        schicke(sitz, fehlendes(standRef.current[i] ?? RUHE, koch));
+      });
+    },
+    [eigeneSitze, schicke],
+  );
 
   /** Bildschirmknöpfe: Ihr Zustand liegt im selben Ref wie die Sticks. */
   const knoepfeRef = useRef<Map<string, boolean>>(new Map());
@@ -231,7 +268,7 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
       sticksRef.current.clear();
       knoepfeRef.current.clear();
       eigeneSitze.forEach((sitz, i) => {
-        for (const sendung of losgelassen(standRef.current[i])) sende(sitz, sendung);
+        schicke(sitz, losgelassen(standRef.current[i] ?? RUHE));
         standRef.current[i] = RUHE;
       });
     };
@@ -244,7 +281,7 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
       window.removeEventListener('blur', weg);
       weg();
     };
-  }, [eigeneSitze, pruefeSteuerung, sende]);
+  }, [eigeneSitze, pruefeSteuerung, schicke]);
 
   // Der Bildtakt: rechnen, steuern, zeichnen.
   useEffect(() => {
@@ -255,6 +292,7 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
       pruefeSteuerung();
       const stand = lies();
       if (stand === null) return;
+      if (!stand.pause && !stand.fertig && stand.kueche.takt > 0) fasseNach(stand.kueche);
       const leinwand = leinwandRef.current;
       if (leinwand !== null) {
         const dichte = Math.min(window.devicePixelRatio || 1, 2);
@@ -292,7 +330,7 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, rez
     };
     bild = requestAnimationFrame(takt);
     return () => cancelAnimationFrame(bild);
-  }, [eigenerSitz, lies, onEnde, pruefeSteuerung, takte]);
+  }, [eigenerSitz, fasseNach, lies, onEnde, pruefeSteuerung, takte]);
 
   const stand = anzeige;
   const restTakte = stand === null ? 0 : Math.max(0, stand.kueche.endTakt - stand.kueche.takt);
@@ -527,6 +565,9 @@ export function BroCooked({
   const tisch = useTable<BroCookedSicht>(tischId, 'brocooked', undefined, beiSicht);
   sendRef.current = tisch.send;
   const eigenerSitz = tisch.view?.seat ?? -1;
+  // Dieselbe Liste, solange der Sitz derselbe ist: An ihr hängt die Tastatur, und
+  // eine neue Liste je Nachricht ließe jedes Mal alle Tasten los.
+  const tischSitze = useMemo(() => (eigenerSitz >= 0 ? [eigenerSitz] : []), [eigenerSitz]);
 
   const tischTakte = useCallback(() => {
     const netz = netzRef.current;
@@ -675,9 +716,10 @@ export function BroCooked({
       lies={lokal ? lokalLies : tischLies}
       takte={lokal ? lokalTakte : tischTakte}
       sende={lokal ? lokalSende : tischSende}
-      eigeneSitze={lokal ? lokalSitze : eigenerSitz >= 0 ? [eigenerSitz] : []}
+      eigeneSitze={lokal ? lokalSitze : tischSitze}
       eigenerSitz={lokal ? 0 : eigenerSitz}
       onEnde={beiEnde}
+      amTisch={!lokal}
     />
   );
 }
