@@ -1334,7 +1334,13 @@ durchschnittlich höchstens acht Minuten hält mit Abstand.
    gepaart). In der **Größe** stimmt er nicht: Der naheliegende quadratische
    Griff ist der schlechteste Wert im ganzen Feld — bei 2,00 verliert der Bot
    38 von 100 Siegen, mehr als ganz ohne Hochzahl. Getragen wird die Zahl nur
-   zwischen 1,05 und 1,35; die Kurve steht bei der Konstanten in `bot.ts`.
+   zwischen 1,05 und 1,35.
+   **Nachgemessen am 01.01.2027** auf der Wirtschaft von Ende November (wieder
+   zwanzig Saatbasen zu je 400 Partien, gepaart): Die 6 Siege Vorsprung sind
+   nicht mehr nachzuweisen. 1,00 / 1,10 / 1,20 / 1,30 holen 96,4 / 97,9 /
+   97,8 / 94,7 Siege je 400, keiner hebt sich von 1,00 ab. 1,20 bleibt stehen,
+   weil kein anderer Wert klar besser ist; die Tabelle steht bei der
+   Konstanten in `bot.ts`.
    Und die **Begründung** ist verfallen: Die Rangfolge oben wurde auf dem
    flachen Brett gemessen. Seit der Arenaumstellung vom 06.09.2026 (vier
    Reihen je Seite, zwei leere dazwischen) steht sie fast umgekehrt — bei
@@ -1878,7 +1884,9 @@ durch, ohne Oberfläche, alles aus dem Seed. Drei Aufrufer benutzen ihn:
   der Kampfmessung widerspricht. Für den Bot ist die Vorgabe richtig (bei ihm
   kommt die Reichweite über `umfeldGewinn` herein); für einen Menschen ist
   sie eine Falle, und genau daran ist Befund 6 oben zwei Wochen hängen
-  geblieben. Eine **schlechte Korrelation heißt nicht, dass der Bot schlecht
+  geblieben. **Nachgemessen am 01.01.2027** (drei Saatbasen) steht dort
+  +0,53 mit und +0,67 ohne Deckung: Den Widerspruch ohne Deckung gibt es am
+  heutigen Stand nicht mehr. Eine **schlechte Korrelation heißt nicht, dass der Bot schlecht
   spielt** — das beantwortet allein `werkzeug/gangarten.mjs`.
 
 - **Die Probe** `test/ausgewogenheit.test.ts` — 400 Partien zu viert, rund
