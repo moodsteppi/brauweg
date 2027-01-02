@@ -620,7 +620,7 @@ export function StartGruppe({
   const [, setTuerStand] = useState(0);
   const [tuerTipp, setTuerTipp] = useState(false);
   const frageTuer = (): Promise<void> =>
-    (tuerAbruf.current ??= api.me().then(() => {}, () => {}).then(() => {
+    (tuerAbruf.current ??= api.me(true).then(() => {}, () => {}).then(() => {
       tuerAbruf.current = null;
       // Umfang und Kalender setzt api.me() außerhalb von React; neu zeichnen muss man selbst.
       setTuerStand((n) => n + 1);
@@ -1051,7 +1051,11 @@ export function StartGruppe({
     wahlVorher.current = gruppenWahl;
     if (!vorher || !gruppenWahl || ichFuehre) return;
     const [gruppeVorher] = vorher.split(' ');
-    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(fehltHier ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: wahlName }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    if (gruppeVorher !== g?.id || vorher === gruppenWahl) return;
+    const sage = (fehlt: boolean): void => melde(fehlt ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: wahlName }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    // Dass die Tür zu ist, kann veraltet sein: erst die Antwort abwarten, sonst widerspräche die Blase gleich dem Knopf.
+    if (kartonFehlt) void frageTuer().then(() => { if (kartonWahlJetzt.current) sage(!imUmfang('schuhkarton')); });
+    else sage(fehltHier);
   }, [gruppenWahl]);
   useEffect(() => {
     if (g?.vorschlagAbgelehnt) melde(t('sg.blase.abgelehnt'), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
@@ -1359,8 +1363,8 @@ export function StartGruppe({
             disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || sekunden === 0 || nurZusehen)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!allein && ichBereit && !sucht && sekunden == null) || undefined}
-            data-wartet={bereitWartet || (tuerTipp && !ichBereit) || undefined}
-            aria-disabled={bereitWartet || (tuerTipp && !ichBereit) || undefined}
+            data-wartet={bereitWartet || (tuerTipp && kartonFehlt && !ichBereit) || undefined}
+            aria-disabled={bereitWartet || (tuerTipp && kartonFehlt && !ichBereit) || undefined}
             aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: spielZeile })}
           >
             <span className="sg-medaillon" aria-hidden="true">

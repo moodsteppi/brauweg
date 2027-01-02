@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError, gruppeApi, type GameSummary, type GruppenAbruf, type GruppenSicht } from '../api';
 import { t } from '../i18n';
+import { tf } from '../i18n/einsetzen';
 import { probeKonto } from '../screens/probe-konto';
 import { setzeKalenderFrei, setzeNichtHier, setzeUmfang } from '../umfang';
 import { StartGruppe } from './StartGruppe';
@@ -311,6 +312,52 @@ it('wählt die Führung während der Frage nach der Tür etwas anderes, kommt we
   expect(bereit).not.toHaveBeenCalled();
 });
 
+it('bleibt die Antwort auf die Frage nach der Schuhkarton-Tür aus, ist der Knopf nach acht Sekunden wieder frei', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  const bereit = vi.spyOn(gruppeApi, 'bereit');
+  // Das echte `api.me`, nur das Netz hängt: Die Frist steckt in `api.me` und wäre mit einem Ersatz umgangen.
+  vi.mocked(api.me).mockRestore();
+  const fragen: AbortSignal[] = [];
+  vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => new Promise((_, nein) => {
+    if (!url.endsWith('/api/me')) return;
+    if (init.signal) fragen.push(init.signal);
+    init.signal?.addEventListener('abort', () => nein(new DOMException('abgebrochen', 'AbortError')));
+  }));
+  vi.useFakeTimers();
+  try {
+    const knopf = await zeige(karton);
+    await klick(knopf);
+    expect(knopf).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => { await vi.advanceTimersByTimeAsync(7_900); });
+    expect(knopf).toHaveAttribute('aria-disabled', 'true');
+    await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    expect(fragen.map((s) => s.aborted)).toEqual([true]);
+    expect(screen.getByText(t('sg.meldung.fehltHier'))).toBeInTheDocument();
+    expect(knopf).not.toHaveAttribute('aria-disabled');
+    await klick(knopf);
+    expect(fragen.map((s) => s.aborted)).toEqual([true, false]);
+    expect(bereit).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('wählt die Führung während der Frage nach der Tür Doppelkopf, ist der Knopf sofort frei, und erst ein eigener Tipp sagt zu', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(sicht());
+  vi.mocked(api.me).mockReturnValue(new Promise(() => {}));
+  const knopf = await zeige(karton);
+  await klick(knopf);
+  expect(knopf).toHaveAttribute('aria-disabled', 'true');
+  await danach(sicht());
+  expect(knopf).not.toHaveAttribute('aria-disabled');
+  expect(knopf).not.toHaveAttribute('data-wartet');
+  expect(bereit).not.toHaveBeenCalled();
+  await klick(knopf);
+  expect(bereit.mock.calls).toEqual([[true]]);
+});
+
 it.each([
   ['wer führt', { ...karton, ich: 'k1' }],
   ['wer allein ist', { ...karton, fuehrt: 'k2', mitglieder: karton.mitglieder.slice(1) }],
@@ -451,6 +498,33 @@ it('wechselt die Wahl auf den Schuhkarton hinter geschlossenem Türchen, sagt di
   await zeige(sicht());
   await danach(sicht({ ziel: 'schuhkarton' }));
   expect(screen.getByText(t('sg.blase.fehltHier'))).toBeInTheDocument();
+});
+
+const KARTON_GEWAEHLT = tf('sg.blase.gewaehlt', { spiel: 'Schuhkarton' });
+it('wechselt die Wahl auf den Schuhkarton und war nur der Stand hier veraltet, sagt die Blase „gewählt“ und nie „fehlt“', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  let antworte = (): void => {};
+  vi.mocked(api.me).mockImplementation(() => new Promise((fertig) => { antworte = () => fertig(oeffne()); }));
+  await zeige(sicht());
+  await danach(karton);
+  expect(screen.queryByText(t('sg.blase.fehltHier'))).toBeNull();
+  await act(async () => antworte());
+  expect(screen.getByText(KARTON_GEWAEHLT)).toBeInTheDocument();
+  expect(screen.queryByText(t('sg.blase.fehltHier'))).toBeNull();
+  expect(api.me).toHaveBeenCalledTimes(1);
+});
+
+it('wählt die Führung vor der Antwort schon wieder etwas anderes, kommt keine späte Blase zum Schuhkarton', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  let antworte = (): void => {};
+  vi.mocked(api.me).mockImplementation(() => new Promise((fertig) => { antworte = () => fertig(oeffne()); }));
+  await zeige(sicht());
+  await danach(karton);
+  await danach(sicht());
+  await act(async () => antworte());
+  expect(screen.getByText(tf('sg.blase.gewaehlt', { spiel: 'Doppelkopf' }))).toBeInTheDocument();
+  expect(screen.queryByText(KARTON_GEWAEHLT)).toBeNull();
+  expect(screen.queryByText(t('sg.blase.fehltHier'))).toBeNull();
 });
 
 describe.each([
