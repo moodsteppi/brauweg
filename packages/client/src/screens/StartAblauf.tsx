@@ -36,16 +36,10 @@ function zustandVon(tisch: ActiveTable): Zustand {
   return tisch.status === 'waiting' ? 'wartet' : 'laeuft';
 }
 
-/** Arenen laufen außerhalb der Tische und haben eigene Bilder und Namen. */
-const ARENA: Record<string, { name: string; bild: string }> = {
-  'tanks-online': { name: 'BroTanks Online', bild: '/broremote/ausbau/tanks.webp' },
-  'ice-clash': { name: 'Bro Ice Clash', bild: '/ice-clash/titel.webp' },
-};
+/** Arenen laufen außerhalb der Tische und haben eigene Namen. */
+const ARENA_NAMEN: Record<string, string> = { 'tanks-online': 'BroTanks Online', 'ice-clash': 'Bro Ice Clash' };
 export function schnellName(id: string): string {
-  return ARENA[id]?.name ?? t(`game.${id}`);
-}
-export function schnellBild(id: string): string {
-  return ARENA[id]?.bild ?? bannerFuer(id);
+  return ARENA_NAMEN[id] ?? t(`game.${id}`);
 }
 
 /**
@@ -676,7 +670,7 @@ function SchnellAuswahl({
                     className={`start-wahl-zeile${an.has(k.id) ? ' is-an' : ''}`}
                     onClick={() => umschalten(k.id)}
                   >
-                    <span className="start-wahl-bild" style={{ backgroundImage: `url(${schnellBild(k.id)})` }} aria-hidden="true" />
+                    <span className="start-wahl-bild" style={{ backgroundImage: `url(${bannerFuer(k.id)})` }} aria-hidden="true" />
                     <span className="start-wahl-name">
                       <strong>{schnellName(k.id)}</strong>
                       {k.wartende > 0 && <small>{tn('schnell.auswahl.wartende', k.wartende)}</small>}

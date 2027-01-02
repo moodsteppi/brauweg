@@ -29,6 +29,12 @@ export function bannerFuer(gameId: string): string {
   if (gameId === 'schwimmen') return '/hub/bald-schwimmen.webp';
   // Tabro (27.12.2026): gezeichnetes SVG, bis das bestellte Bild da ist (docs/ASSETS-TABRO.md).
   if (gameId === 'tabro') return '/tabro/titel.svg';
+  // Arenen und Schuhkarton stehen nicht immer im Katalog des Geräts (geschlossenes Türchen). Ohne diese Zeilen
+  // blieb die Sprechblase eines Vorschlags in der Gruppe leer. Der Raid braucht keine: Sein Bild liegt als
+  // hub/banner-raid.webp bereit, denn den Ordner raid/ lassen beide App-Bündel weg.
+  if (gameId === 'schuhkarton') return '/schuhkarton/titel.svg';
+  if (gameId === 'ice-clash') return '/ice-clash/titel.webp';
+  if (gameId === 'tanks-online') return '/broremote/ausbau/tanks.webp';
   const name: Record<string, string> = {
     wizard: 'zauberer',
     easypoker: 'poker',
