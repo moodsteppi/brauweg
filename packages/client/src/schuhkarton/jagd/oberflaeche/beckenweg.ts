@@ -19,6 +19,7 @@ const HAEUTE = [WASSERHAUT.unten, WASSERHAUT.oben].map(({ x0, x1, y0 }) => ({ ho
 const H = RIFFHOEHLE, MUND = (H.mund.z0 + H.mund.z1) / 2, VORM_MUND: Punkt3 = { x: H.x1 + 0.7, y: 0.4, z: MUND }, IM_MUND: Punkt3 = { x: H.x1 - 0.6, y: 0.2, z: MUND };
 /** Zwischen dem Mund und dem Streifen vor der oberen Wasserhaut steht die Ecke vom Riff. */
 const AN_DER_ECKE: Punkt3 = { x: H.x1 + 0.6, y: 1.4, z: H.z0 - 0.5 }, vorDemRiff = (p: Punkt3): boolean => p.x < H.x1 + 0.3 && p.z <= H.z0;
+const hinterDerEcke = (p: Punkt3): boolean => p.x >= H.x1 && p.z > H.z0 && p.y < H.dach;
 /** Vom Riff herunter und hinauf geht es außen herum: Mitten hindurch steht Stein. */
 const UEBERM_SIMS: Punkt3 = { x: H.x1 + 0.6, y: RIFFSIMS.hoehe + 0.8, z: (RIFFSIMS.z0 + H.z0) / 2 };
 const inHoehle = (p: Punkt3): boolean => p.x < H.x1 && p.z > H.z0 && p.y < H.dach, ueberRiff = (p: Punkt3): boolean => p.x < H.x1 && p.z > H.z0 && !inHoehle(p);
@@ -55,6 +56,8 @@ export function schwimmweg(von: Punkt3, nach: Punkt3): Wasserweg {
   if (ueberRiff(von) && nach.y < RIFFSIMS.hoehe - 0.5 && !ueberRiff(nach)) zwischen.push(UEBERM_SIMS);
   if (inHoehle(nach) && !inHoehle(von)) zwischen.push(...(vorDemRiff(von) ? [AN_DER_ECKE] : []), VORM_MUND, IM_MUND);
   if (ueberRiff(nach) && von.y < RIFFSIMS.hoehe - 0.5 && !ueberRiff(von)) zwischen.push(UEBERM_SIMS);
+  // Vom Wrack zur oberen Wasserhaut schnitte der gerade Weg unten die Ecke vom Riff.
+  if (!zwischen.length && ((vorDemRiff(nach) && hinterDerEcke(von)) || (vorDemRiff(von) && hinterDerEcke(nach)))) zwischen.push(AN_DER_ECKE);
   // Wer schon weiter ist als ein Zwischenpunkt, soll nicht zu ihm zurück.
   while (zwischen.length && (weit3(von, zwischen[0]!) < NAH || (zwischen[1] && weit3(von, zwischen[1]) < weit3(zwischen[0]!, zwischen[1])))) zwischen.shift();
   const weg = umsWrack(von, [...zwischen, nach]);

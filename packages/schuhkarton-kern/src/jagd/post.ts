@@ -9,6 +9,7 @@
  * Keine Aktionen. Schreibt: welt.post, die Dinge auf der Matte, werkzeuge (Ort, gesehen). Meldet: post, postfund, laerm. Maße und Zahlen: briefschlitz.ts.
  */
 import { DINGE, dingPasst, platzFuerDing } from './arena.js';
+import { flitzerplatz } from './dinge.js';
 import { alsAlien } from './welt.js';
 import { BRIEFSCHLITZ, FUNDPLATZ, POST, POSTDAUER, POSTPLAETZE } from './briefschlitz.js';
 import { laermt } from './krach.js';
@@ -43,7 +44,8 @@ export const post: RegelteilFabrik = () => ({
     }
     if (!p.faellt || welt.zeit < p.seit + POSTDAUER - EPS) return;
     p.faellt = false;
-    const nr = postding(p.lieferung), d = welt.dinge[nr]!, ort = dingPasst(nr, d, welt.dinge) ? d : platzFuerDing(nr, d, welt.dinge) ?? d;
+    // Parkt auf der Matte gerade der Flitzer, rutscht der Stapel daneben.
+    const nr = postding(p.lieferung), d = welt.dinge[nr]!, auto = flitzerplatz(welt), ort = dingPasst(nr, d, welt.dinge, auto) ? d : platzFuerDing(nr, d, welt.dinge, auto) ?? d;
     Object.assign(d, { lage: 'steht', x: ort.x, z: ort.z, von: { x: ort.x, z: ort.z }, seit: welt.zeit });
     const w = p.lieferung === p.fund ? steckbar(k) : null;
     if (!w) return;
