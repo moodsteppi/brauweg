@@ -21,7 +21,8 @@ export class Sparbild {
    * Zeigt das kleine Bild auf den Scheiben: je einer für die heile Erde und für die Inkursion, mit denselben Werten. Der freie Blick (freiblick.ts) hängt sich an den Stoff, den das Netz beim Aufbau trägt, und
    * schneidet darin das Loch zur eigenen Figur und macht es für das Alien dunkel. In der Inkursion soll beides nicht sein: Mit nur einem Stoff klaffte mitten im Film das Loch.
    */
-  readonly anzeige: Readonly<Record<keyof typeof HOECHSTENS, ShaderMaterial>>;
+  /** `bruchFrei` zeigt dasselbe wie `bruch`, mit freiem Blick: für die Menschen nach dem Film, wenn der Kasten ihnen die eigene Figur verdeckt. */
+  readonly anzeige: Readonly<Record<keyof typeof HOECHSTENS | 'bruchFrei', ShaderMaterial>>;
   private readonly ziel = new WebGLRenderTarget(2, 2, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
   private readonly szene = new Scene();
   private readonly netz: Mesh<BufferGeometry, ShaderMaterial>;
@@ -37,7 +38,7 @@ export class Sparbild {
       fragmentShader: /* glsl */ `uniform sampler2D tBild; uniform vec2 uEcke; uniform vec2 uGroesse;
         void main() { gl_FragColor = vec4(texture2D(tBild, (gl_FragCoord.xy - uEcke) / uGroesse).rgb, 1.0); }`,
     });
-    this.anzeige = { heil: stoff(), bruch: stoff() };
+    this.anzeige = { heil: stoff(), bruch: stoff(), bruchFrei: stoff() };
   }
 
   /** Vor dem Zeichnen der Scheiben zu rufen. */
@@ -64,6 +65,6 @@ export class Sparbild {
 
   entsorgen(): void {
     this.ziel.dispose();
-    this.anzeige.heil.dispose(); this.anzeige.bruch.dispose();
+    this.anzeige.heil.dispose(); this.anzeige.bruch.dispose(); this.anzeige.bruchFrei.dispose();
   }
 }

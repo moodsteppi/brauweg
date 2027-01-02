@@ -1588,6 +1588,9 @@ es wird keine Modelldatei geladen.
 
 `jagd/modelle/vorrat.ts` baut sie im Warteraum Stück für Stück, in der Runde werden sie nur noch genommen. Damit nichts beim
 ersten Auftauchen stockt, zeichnet `waermeVor()` in `jagd/szene.ts` alles einmal vor der Runde. Neue Modelle gehören in beide.
+Auch was in einer `Sichtgruppe` liegt (Aquarium, Wildgarten, Dach, kleiner Planet), kommt dabei dran, obwohl man es von dort nicht sieht.
+Trägt ein Netz im Lauf der Runde einen anderen Stoff, hängt es ihn als `userData.spaeter` an (Muster: `modelle/planet/fenster.ts`); der
+Test „beim Aufwärmen kommt jeder Stoff der Welt einmal dran“ findet, was vergessen wurde, solange es als Stoff an einem Netz hängt.
 
 Ziel am Handy: höchstens 60 Zeichenaufrufe und 120.000 Dreiecke im ganzen Bild. Schafft ein Gerät die Bilder nicht, schaltet
 die Szene von selbst auf `niedrig` (ohne Schattenkarte); ein Handy beginnt dort. `?guete=hoch|niedrig` legt es fest.

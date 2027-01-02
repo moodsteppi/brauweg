@@ -29,15 +29,21 @@ function ecken({ gruppe, fertig, gelenke }: ReturnType<typeof tisch>): { gelenk:
   n.skeleton.update();
   return Array.from({ length: ort.count }, (_, i) => ({ gelenk: gelenke[haut.getX(i)]!.name, p: n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i)) }));
 }
-const zeichne = (f: Planetenfenster): void => (f.netz.onBeforeRender as () => void)();
-// Mit u = 0 braucht das Zeichnen weder Maler noch Kamera.
+/** Mit u = 0 braucht das Zeichnen keinen Maler. */
+const zeichne = (f: Planetenfenster, ort: readonly [number, number, number]): void => {
+  const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200);
+  k.position.set(...ort); k.lookAt(MITTE.x, MITTE.y, MITTE.z); k.updateMatrixWorld();
+  (f.netz.onBeforeRender as unknown as (maler: null, szene: null, kamera: PerspectiveCamera) => void)(null, null, k);
+};
 
 describe('Der kleine Planet', () => {
-  it('lädt nichts, bevor er zum ersten Mal gezeichnet wird, dann jedes Bild einmal', () => {
+  it('lädt nichts, bevor ihn jemand sieht, auch nicht beim Aufwärmen hinter der Wand, dann jedes Bild einmal', () => {
     const geholt: string[] = [], fertig: (() => void)[] = [], f = new Planetenfenster(false, (pfad, da) => { geholt.push(pfad); fertig.push(da); return new Texture(); });
     f.aktualisieren(1, 0);
     expect(geholt).toEqual([]);
-    zeichne(f); zeichne(f);
+    zeichne(f, [20, 4, 12]);
+    expect(geholt).toEqual([]);
+    zeichne(f, [52, 4, 52.4]); zeichne(f, [52, 4, 52.4]);
     expect(geholt.map((g) => g.split('/').at(-1))).toEqual(BILDER.map((b) => `${b}.webp`));
     // Erst wenn alle da sind, zeigt er die Karte.
     for (const [i, da] of fertig.entries()) { expect(f.netz.material.uniforms.uDa!.value, `${i}`).toBe(0); da(); }
@@ -121,14 +127,17 @@ describe('Der kleine Planet', () => {
     expect(stufe(1)).toBe(0.4); expect(stufe(14)).toBe(0.7); expect(B * H * stufe(1) ** 2).toBeLessThan(HOECHSTENS.heil * 1.4);
   });
   it('gezeichnet wird davon nur, was jemand sehen kann: nichts im Wohnzimmer oder mit dem Rücken dazu, und was fliegt, nur während der Inkursion', () => {
-    const f = new Planetenfenster(), fest = f.teile.slice(0, 3), [kasten, flug] = f.teile.slice(3, 5) as [Sichtgruppe, Sichtgruppe], da = (ort: readonly [number, number, number], nach: readonly [number, number, number]): [boolean, boolean] => {
-      const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200); k.position.set(...ort); k.lookAt(...nach); k.updateMatrixWorld(); for (const g of [kasten, flug]) g.update(k); expect(fest.map((o) => [o.name, o.visible, o.parent])).toEqual([['planetentechnik', true, null], ['planetenkabel', true, null], ['planetenhebel', true, null]]); return [kasten.inhalt.visible, flug.inhalt.visible];
+    const f = new Planetenfenster(), fest = f.teile.slice(0, 2), [kasten, flug, kabel] = f.teile.slice(2, 5) as [Sichtgruppe, Sichtgruppe, Sichtgruppe], da = (ort: readonly [number, number, number], nach: readonly [number, number, number]): [boolean, boolean] => {
+      const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200); k.position.set(...ort); k.lookAt(...nach); k.updateMatrixWorld(); for (const g of [kasten, flug, kabel]) g.update(k); expect(kabel.inhalt.children.map((o) => o.name)).toEqual(['planetenkabel']); expect(fest.map((o) => [o.name, o.visible, o.parent])).toEqual([['planetentechnik', true, null], ['planetenhebel', true, null]]); raum = kabel.inhalt.visible; return [kasten.inhalt.visible, flug.inhalt.visible];
     };
+    let raum = false;
     const P: [number, number, number] = [MITTE.x, MITTE.y, MITTE.z], VOR: [number, number, number] = [52, 4, 52.4];
     expect(da(VOR, P)).toEqual([true, false]); f.stelleInkursion(0.7, 0); expect(da(VOR, P)).toEqual([true, true]);
     expect(da(VOR, [40, 4, 52.4])).toEqual([false, false]); expect(da([15, 4, 40], P)).toEqual([false, false]); expect(da([20, 4, 12], P)).toEqual([false, false]);
     // Das Alien schaut von oben hinein, und durch die offene Tür der Küche sieht man ihn auch.
     expect(da([57, 70, 60], P)).toEqual([true, true]); expect(da([(TERRARIENTUER.von + TERRARIENTUER.bis) / 2, 4, 40], P)).toEqual([true, true]);
+    // Die Kabel reichen durch den ganzen Raum: mit dem Rücken zu den Scheiben noch da, im Wohnzimmer nicht.
+    da(VOR, [40, 4, 52.4]); expect(raum).toBe(true); da([20, 4, 12], [20, 4, 0]); expect(raum).toBe(false); da(VOR, P); expect(raum).toBe(true);
     f.entsorgen();
   });
   it('mit weniger Bewegung steht das Flackern', () => {

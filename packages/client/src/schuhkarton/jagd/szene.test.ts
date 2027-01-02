@@ -27,7 +27,14 @@ class Zeichner {
   setPixelRatio(): void {} setSize(): void {} setViewport(): void {} dispose(): void {} forceContextLoss(): void {}
   getContext() { return { isContextLost: () => false }; }
   compile(o: Object3D): void { if (this.kaputt) throw new Error('Speicher voll'); this.uebersetze(o); }
-  render(szene: Object3D, _: PerspectiveCamera): void { szene.updateMatrixWorld(); this.uebersetze(szene); }
+  /** Was in einem Bild wirklich zu sehen war. Wie three.js fragt es vorher jede Sichtgruppe (raumblick.ts). */
+  readonly gezeichnet = new Set<Material>();
+  render(szene: Object3D, kamera: PerspectiveCamera): void {
+    szene.updateMatrixWorld();
+    szene.traverse((o) => { if ((o as LOD).isLOD && (o as LOD).autoUpdate) (o as LOD).update(kamera); });
+    szene.traverseVisible((n) => { for (const m of [(n as Mesh).material ?? []].flat()) this.gezeichnet.add(m); });
+    this.uebersetze(szene);
+  }
   private uebersetze(o: Object3D): void {
     o.traverseVisible((n) => { for (const m of [(n as Mesh).material ?? []].flat()) this.stoff(m); });
   }
@@ -147,6 +154,20 @@ describe('Umschalten der Güte', () => {
     expect(alt.werte(HAUS).length).toBeGreaterThan(0);
     for (const u of alt.werte(HAUS)) expect(eigene).toContain(u.uFreiFigur);
     expect(vorher.value.w).toBeGreaterThan(0);
+  });
+
+  it.each(['mensch', 'alien'] as const)('beim Aufwärmen kommt jeder Stoff der Welt einmal dran, auch was man von dort nicht sieht und was erst die Inkursion zeigt: %s', (rolle) => {
+    const b = buehne(rolle), neu = b.neu();
+    for (const _ of neu.waermeVor());
+    const welt = (neu as unknown as { szene: Object3D }).szene, kasten = welt.getObjectByName('planetenfenster') as Mesh, haus = (neu as unknown as { vorrat: Jagdvorrat }).vorrat.haus, heil = kasten.material;
+    const gezeichnet = Zeichner.alle[1]!.gezeichnet, fehlt: string[] = [];
+    welt.traverse((o) => { for (const m of [(o as Mesh).material ?? []].flat()) if (!gezeichnet.has(m)) fehlt.push(o.name || o.parent?.name || o.type); });
+    expect(fehlt).toEqual([]);
+    for (const frei of rolle === 'mensch' ? [false, true] : [false]) {
+      haus.inkursion(0.5, 0, 0, frei);
+      expect(kasten.material).not.toBe(heil);
+      expect(gezeichnet).toContain(kasten.material);
+    }
   });
 
   it('nach dem Tausch gilt für das neue Bild dessen eigene Figur', () => {
