@@ -251,6 +251,9 @@ export function ZaubererTisch({
   const endDeal = useCallback(() => setDealing(false), []);
   useEffect(() => {
     if (!dealKey) {
+      // Die Runde ist schon im Spiel: Was noch ausgeteilt wuerde, kaeme zu
+      // spaet und hielte die Karten des laufenden Stichs zurueck.
+      setDealing(false);
       // Mitten in der Runde beigetreten: vormerken, ohne zu animieren.
       if (seenDeal.current === undefined && geberRunde) seenDeal.current = null;
       return;
@@ -401,7 +404,11 @@ export function ZaubererTisch({
   // Abrechnung ist offen, die Sicht hat aber schon neu gegeben. Bis dahin
   // bleiben neue Hand und Trumpf verdeckt — im Test am 05.12.2026 sah man die
   // Karten der naechsten Runde vor dem Ergebnis der alten, und das verwirrte.
-  const zwischenRunden = abrechnung !== null || (frozenActive && !view.view.round?.lastTrick);
+  // Wird in der neuen Runde schon gespielt (ein Bot hat fuer den Sitz
+  // angesagt, oder man schaut zu), haelt ein offenes Blatt nichts mehr zurueck.
+  const alterStichLiegt = frozenActive && !view.view.round?.lastTrick;
+  const zwischenRunden =
+    alterStichLiegt || (abrechnung !== null && view.view.round?.phase !== 'playing');
 
   // Auch der allerletzte Stich der Partie liegt erst, bevor der Endstand kommt:
   // Er entscheidet oft genug, wer gewinnt.
@@ -583,7 +590,12 @@ export function ZaubererTisch({
 
         {/* Trumpf liegt am Tisch, nicht in einer Zeile: Wer ihn sucht, sucht
             eine Karte. Aufgedeckt wird er erst, wenn das Austeilen vorbei ist. */}
-        <TrumpfPlakette runde={runde} deck={deck} enthuellt={!dealing && !zwischenRunden} />
+        <TrumpfPlakette
+          runde={runde}
+          deck={deck}
+          enthuellt={!dealing && !zwischenRunden}
+          vorherKarte={(vorigeRunde?.upcard ?? null) !== null}
+        />
 
         <div className="doko-trick">
           {!dealing && trick.length === 0 && (
@@ -693,7 +705,11 @@ export function ZaubererTisch({
               onMark={toggleVormerken}
             />
           ))}
-          {hand.length === 0 && <span className="muted">{t('zauberer.keineKarten')}</span>}
+          {/* Mit der Hausregel `dealerPicksBlind` kommt die Hand des Gebers bis
+              zu seiner Wahl leer an, obwohl er Karten hat. */}
+          {hand.length === 0 && (runde?.handCounts[view.seat] ?? 0) === 0 && (
+            <span className="muted">{t('zauberer.keineKarten')}</span>
+          )}
         </div>
       )}
 
@@ -718,8 +734,10 @@ export function ZaubererTisch({
 
       {/* Solange die Abrechnung der letzten Runde liegt, kommt keine neue
           Entscheidung darunter: Zwei Blaetter uebereinander heisst, dass man
-          auf einem Knopf tippt, den man gar nicht lesen kann. */}
-      {gebote.length > 0 && runde && !abrechnung && (
+          auf einem Knopf tippt, den man gar nicht lesen kann. Und erst wenn
+          ausgeteilt ist: Vorher liegt der Trumpf noch verdeckt, man saegte also
+          an, ohne ihn zu kennen. */}
+      {gebote.length > 0 && runde && !zwischenRunden && !dealing && (
         <Gebotsblatt
           handSize={runde.handSize}
           erlaubt={gebote}
@@ -731,7 +749,7 @@ export function ZaubererTisch({
         />
       )}
 
-      {trumpfwahl.length > 0 && !abrechnung && (
+      {trumpfwahl.length > 0 && !zwischenRunden && !dealing && (
         <Trumpfwahl
           actions={trumpfwahl}
           narr={runde?.upcard?.suit === 'N'}
@@ -740,8 +758,10 @@ export function ZaubererTisch({
       )}
 
       {/* Erst wenn der letzte Stich abgeraeumt ist: Sonst laege das Blatt
-          ueber genau der Karte, die die Runde entschieden hat. */}
-      {abrechnung && !frozenActive && (
+          ueber genau der Karte, die die Runde entschieden hat. Ein Stich der
+          neuen Runde nimmt es nicht wieder weg, sonst liefen seine zehn
+          Sekunden jedes Mal von vorn. */}
+      {abrechnung && !alterStichLiegt && (
         <Rundenblatt
           runde={abrechnung}
           seats={seats}
@@ -884,54 +904,65 @@ function TrumpfPlakette({
   runde,
   deck,
   enthuellt,
+  vorherKarte,
 }: {
   runde: WizardRoundView | null;
   deck: Deck;
   /** Erst nach dem Austeilen aufdecken; vorher liegt ein Ruecken da. */
   enthuellt: boolean;
+  /** Lag in der Runde davor eine Karte auf? Ohne Trumpf gespielt: nie. */
+  vorherKarte: boolean;
 }): React.JSX.Element | null {
   if (!runde) return null;
+
+  /*
+   * In der letzten Runde einer vollen Partie sind alle Karten verteilt, es
+   * liegt also keine auf. Auch das sagt die Plakette erst nach dem Austeilen -
+   * an einem Tisch ganz ohne Trumpf dagegen gilt "kein Trumpf" durchgehend.
+   */
+  const verdeckt = !enthuellt && (runde.upcard !== null || vorherKarte);
 
   /**
    * Der aufgedeckte Zauberer sagt selbst nicht, welche Farbe der Geber
    * gewaehlt hat: Das Bild ist fuer alle vier Wahlen dasselbe. Wer den Trumpf
    * sucht, sucht die Karte - und fand einen Zauberer, dessen Farbe nur klein
    * als Zeichen darunter stand. Deshalb traegt die Karte das Farbzeichen
-   * selbst, gross und im Farbton der Trumpffarbe.
+   * selbst, gross und im Farbton der Trumpffarbe. Fuer den Narren gilt mit der
+   * Hausregel `jesterPicksTrump` dasselbe; ohne sie ist `trump` bei ihm null.
    */
-  const zaubererMitFarbe = runde.upcard?.suit === 'Z' && runde.trump !== null;
+  const gewaehlteFarbe =
+    (runde.upcard?.suit === 'Z' || runde.upcard?.suit === 'N') && runde.trump !== null;
   const farbeRot = runde.trump === 'H' || runde.trump === 'D';
 
   return (
     <div className="wiz-trumpf">
       <div className="wiz-trumpf-rahmen">
-        {runde.upcard ? (
-          enthuellt ? (
-            // Neuer Schluessel je Karte: die Aufdeck-Drehung laeuft genau
-            // einmal, wenn die Karte erscheint.
-            <div className="pc pc--trumpf wiz-trumpf-auf" key={runde.upcard.id}>
-              <CardFront card={runde.upcard} deck={deck} />
-              {zaubererMitFarbe && (
-                <span
-                  className={`wiz-trumpf-farbe${farbeRot ? ' is-rot' : ''}`}
-                  aria-hidden="true"
-                >
-                  {suitSymbol(runde.trump!)}
-                </span>
-              )}
-            </div>
-          ) : (
-            <div className="pc pc--trumpf" aria-hidden="true">
-              <CardBack deck={deck} />
-            </div>
-          )
+        {verdeckt ? (
+          <div className="pc pc--trumpf" aria-hidden="true">
+            <CardBack deck={deck} />
+          </div>
+        ) : runde.upcard ? (
+          // Neuer Schluessel je Karte: die Aufdeck-Drehung laeuft genau
+          // einmal, wenn die Karte erscheint.
+          <div className="pc pc--trumpf wiz-trumpf-auf" key={runde.upcard.id}>
+            <CardFront card={runde.upcard} deck={deck} />
+            {gewaehlteFarbe && (
+              <span
+                className={`wiz-trumpf-farbe${farbeRot ? ' is-rot' : ''}`}
+                aria-hidden="true"
+              >
+                {suitSymbol(runde.trump!)}
+              </span>
+            )}
+          </div>
         ) : (
           <div className="pc pc--trumpf wiz-trumpf-leer" aria-hidden="true" />
         )}
       </div>
       <span className="wiz-trumpf-text">
-        {runde.upcard && !enthuellt ? (
-          // Solange die Karte verdeckt liegt, nennt auch der Text die Farbe nicht.
+        {verdeckt || runde.phase === 'trump' ? (
+          // Solange die Karte verdeckt liegt, nennt auch der Text die Farbe
+          // nicht - und solange der Geber waehlt, gibt es noch keine.
           t('zauberer.trumpf')
         ) : runde.trump ? (
           <>

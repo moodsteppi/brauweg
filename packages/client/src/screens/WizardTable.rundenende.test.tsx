@@ -22,7 +22,13 @@ vi.mock('../api', () => ({
 import { deckForGame } from '../decks';
 import { suitSymbol } from '../i18n';
 import { GESCHICHTE, verbindungFuer } from '../proben/zauberer/faelle';
-import type { Card, WizardGameView, WizardRoundSummary, WizardRoundView } from '../protocol';
+import type {
+  Action,
+  Card,
+  WizardGameView,
+  WizardRoundSummary,
+  WizardRoundView,
+} from '../protocol';
 import type { TableConnection } from '../useTable';
 import { ZaubererTisch } from './WizardTable';
 
@@ -33,6 +39,7 @@ const nichts = (): void => undefined;
 function verbindung(
   runde: Partial<WizardRoundView>,
   history: WizardRoundSummary[],
+  legalActions: Action[] = [],
 ): TableConnection<WizardGameView> {
   const basis = verbindungFuer('spiel');
   const sicht = basis.view!;
@@ -47,7 +54,7 @@ function verbindung(
         history,
         round: { ...sicht.view.round!, ...runde },
       },
-      legalActions: [],
+      legalActions,
       currentActor: 1,
     },
   } as TableConnection<WizardGameView>;
@@ -100,15 +107,22 @@ function tisch(v: TableConnection<WizardGameView>): React.JSX.Element {
 
 const stichKarten = (c: HTMLElement): number => c.querySelectorAll('.doko-trick-card').length;
 const blattDa = (): boolean => screen.queryByText('Runde 4 abgerechnet') !== null;
+const kopfVon = (c: HTMLElement): string => c.querySelector('.doko-top-mid')?.textContent ?? '';
+const plaketteVon = (c: HTMLElement): string =>
+  c.querySelector('.wiz-trumpf-text')?.textContent ?? '';
+
+function bewegung(reduziert: boolean): void {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: () => ({ matches: reduziert, addEventListener: nichts, removeEventListener: nichts }),
+  });
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
   // jsdom kennt kein matchMedia. Reduzierte Bewegung: kein Austeilen und kein
-  // Gleiten, nur das Liegenlassen - genau das, worum es hier geht.
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    value: () => ({ matches: true, addEventListener: nichts, removeEventListener: nichts }),
-  });
+  // Gleiten, nur das Liegenlassen - genau das, worum es hier meist geht.
+  bewegung(true);
 });
 
 afterEach(() => {
@@ -172,6 +186,83 @@ describe('Zauberer: Rundenende', () => {
     expect(blattDa()).toBe(false);
     expect(zeile()).toContain(karo);
     expect(plakette()).toContain(karo);
+  });
+
+  it('angesagt wird erst, wenn ausgeteilt ist und der Trumpf offen liegt', () => {
+    bewegung(false);
+    const ansage: Action[] = [0, 1].map((tricks) => ({ type: 'bid', seat: 0, tricks }));
+    const karo = suitSymbol('D');
+    const { container, rerender } = render(tisch(verbindung(MITTEN, VORHER)));
+    const ansageDa = (): boolean => container.querySelector('.wiz-gebote') !== null;
+    const gegeben = { ...NEU, trump: 'D', upcard: k(95, 'D', '6') };
+    rerender(tisch(verbindung(gegeben, NACHHER, ansage)));
+    expect(ansageDa()).toBe(false);
+
+    // Liegen und Gleiten, dann das Blatt, dann das Austeilen. Jede Uhr startet
+    // erst, wenn die Darstellung davor steht - deshalb drei Schritte.
+    act(() => void vi.advanceTimersByTime(1440));
+    expect(blattDa()).toBe(true);
+    expect(ansageDa()).toBe(false);
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(blattDa()).toBe(false);
+    expect(container.querySelector('.doko-deal')).not.toBeNull();
+    expect(ansageDa()).toBe(false);
+    expect(kopfVon(container)).not.toContain(karo);
+    expect(plaketteVon(container)).toBe('Trumpf');
+
+    act(() => void vi.advanceTimersByTime(1340));
+    expect(container.querySelector('.doko-deal')).toBeNull();
+    expect(ansageDa()).toBe(true);
+    expect(kopfVon(container)).toContain(karo);
+    expect(plaketteVon(container)).toContain(karo);
+  });
+
+  it('läuft die neue Runde schon, steht der Trumpf da und das Blatt geht trotz neuer Stiche', () => {
+    const karo = suitSymbol('D');
+    const { container, rerender } = render(tisch(verbindung(MITTEN, VORHER)));
+    const gegeben = { ...NEU, trump: 'D', upcard: k(95, 'D', '6') };
+    rerender(tisch(verbindung(gegeben, NACHHER)));
+    act(() => void vi.advanceTimersByTime(1100));
+    expect(blattDa()).toBe(true);
+
+    const neuerStich = {
+      winnerSeat: 2,
+      played: [
+        { seat: 1, card: k(51, 'C', '4') },
+        { seat: 2, card: k(52, 'C', '9') },
+        { seat: 3, card: k(53, 'C', '2') },
+        { seat: 0, card: k(54, 'C', '3') },
+      ],
+    };
+    const gespielt = { ...gegeben, phase: 'playing' as const, lastTrick: neuerStich };
+    act(() => void vi.advanceTimersByTime(5000));
+    rerender(tisch(verbindung(gespielt, NACHHER)));
+    expect(stichKarten(container)).toBe(4);
+    expect(blattDa()).toBe(true);
+    expect(kopfVon(container)).toContain(karo);
+    expect(plaketteVon(container)).toContain(karo);
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(blattDa()).toBe(false);
+  });
+
+  it('die letzte Runde ohne Trumpfkarte verrät sich erst nach der Abrechnung', () => {
+    const offen = [...VORHER, { ...NACHHER[3]!, upcard: k(94, 'S', '7') }];
+    const { container, rerender } = render(tisch(verbindung(MITTEN, VORHER)));
+    rerender(tisch(verbindung({ ...NEU, trump: null, upcard: null }, offen)));
+    expect(plaketteVon(container)).toBe('Trumpf');
+    act(() => void vi.advanceTimersByTime(1100));
+    expect(plaketteVon(container)).toBe('Trumpf');
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(plaketteVon(container)).toBe('kein Trumpf');
+  });
+
+  it('am Tisch ganz ohne Trumpf steht das durchgehend da', () => {
+    const { container, rerender } = render(tisch(verbindung(MITTEN, VORHER)));
+    rerender(tisch(verbindung({ ...NEU, trump: null, upcard: null }, NACHHER)));
+    expect(plaketteVon(container)).toBe('kein Trumpf');
+    act(() => void vi.advanceTimersByTime(1100));
+    expect(blattDa()).toBe(true);
+    expect(plaketteVon(container)).toBe('kein Trumpf');
   });
 
   it('der Knopf „Letzten Stich ansehen" zeigt zu Rundenbeginn den Stich der Vorrunde', () => {
