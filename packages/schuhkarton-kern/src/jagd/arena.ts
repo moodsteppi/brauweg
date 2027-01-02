@@ -645,9 +645,11 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
   ...UNTERWASSERKISTEN.slice(0, 1).map(({ x, y, z }) => [x, z, y]), [41.9, 61.0, 0], ...UNTERWASSERKISTEN.slice(1).map(({ x, y, z }) => [x, z, y]),
 ].map(([x, z, y], nr) => ({ nr, x: x!, y: y!, z: z! }));
 
+/** Zwischen Waschmaschine und Garagentreppe ist ein Spalt, schmaler als jede Figur: Wer von der Treppe hineintrat, klemmte zwischen beiden fest. Hier ist deshalb zu. */
+const GARAGENSPALT: Flaeche = ((m): Flaeche => ({ id: 'garagentreppe-spalt', x: m.x, z: (m.z + m.t / 2 + GARAGENTOR.von) / 2, b: m.b, t: GARAGENTOR.von - m.z - m.t / 2, y: m.y, dicke: m.y, spitz: true }))(MOEBEL.find((m) => m.art === 'waschmaschine')!);
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE, ...EIMERTEILE,
+  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, GARAGENSPALT, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE, ...EIMERTEILE,
   { id: 'dachpult', x: DACHPULT.x, z: DACHPULT.z, b: DACHPULT.b, t: DACHPULT.t, y: DACHPULT.h, dicke: DACHPULT.h, spitz: true },
   // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
   ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
