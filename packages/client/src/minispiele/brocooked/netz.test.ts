@@ -418,6 +418,21 @@ describe('BroCookedNetz: Abgleich am Ende', () => {
     expect(zweite.pruef).not.toBe(erste.pruef);
   });
 
+  it('meldet auch dann neu, wenn die späte Eingabe am Ergebnis nichts ändert', () => {
+    const a = beginne();
+    geheZu(a, REIF);
+    a.netz.meldeErgebnis();
+    const [erste] = meldungen(a);
+    expect(erste.stand).toBe(0);
+    // Stehen bleiben, wo er schon steht: Gerechnet wird dasselbe.
+    const ohneWirkung = richtung(1, GEKOCHT - 20, 1, 0, 0);
+    a.netz.nimmSicht(sicht({ ...KURZ, eingaben: [ohneWirkung], meldungen: { 0: erste } }));
+    geheZu(a, REIF + 1);
+    expect(a.netz.meldungFehlt()).toBe(true);
+    expect(a.netz.meldeErgebnis()).toBe(true);
+    expect(meldungen(a)[1]).toEqual({ ...erste, stand: 1 });
+  });
+
   it('meldet nach, bis das Ergebnis in der Sicht steht', () => {
     const a = beginne();
     geheZu(a, REIF);

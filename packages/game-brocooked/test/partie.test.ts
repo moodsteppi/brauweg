@@ -153,6 +153,43 @@ describe('Ergebnis und Abschluss', () => {
     assert.deepEqual(p.ausgang, { punkte: 140, sterne: [3, 3], strittig: false });
   });
 
+  it('wartet auf die Berichtigung, wenn einer Meldung Eingaben fehlen', () => {
+    let p = partie(2, 2);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { ...MELDUNG, stand: 0 } });
+    p = verarbeite(p, 1, eingabe({ takt: 99, nr: 1, art: 'greifen' }));
+    const neu = { punkte: 140, sterne: [3, 3], pruef: 'neu', stand: 1 };
+    p = verarbeite(p, 1, { art: 'ergebnis', meldung: neu });
+    assert.equal(p.ausgang, null);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: neu });
+    assert.deepEqual(p.ausgang, { punkte: 140, sterne: [3, 3], strittig: false });
+  });
+
+  it('haelt eine Meldung ohne Angabe fuer aktuell (aeltere Geraete)', () => {
+    let p = partie(2, 2);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: MELDUNG });
+    p = verarbeite(p, 1, eingabe({ takt: 99, nr: 1, art: 'greifen' }));
+    p = verarbeite(p, 1, { art: 'ergebnis', meldung: { ...MELDUNG, stand: 1 } });
+    assert.equal(p.ausgang?.strittig, false);
+  });
+
+  it('ersetzt keine Meldung durch eine, die weniger weiss', () => {
+    let p = partie(2, 2);
+    p = verarbeite(p, 1, eingabe({ takt: 99, nr: 1, art: 'greifen' }));
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { ...MELDUNG, stand: 1 } });
+    assert.equal(verarbeite(p, 0, { art: 'ergebnis', meldung: { ...MELDUNG, pruef: 'alt', stand: 0 } }), p);
+  });
+
+  it('nimmt beim Stillstand, was am meisten Eingaben kennt', () => {
+    let p = partie(4, 2);
+    const veraltet = { punkte: 80, sterne: [1, 1], pruef: 'alt', stand: 0 };
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: veraltet });
+    p = verarbeite(p, 1, { art: 'ergebnis', meldung: veraltet });
+    p = verarbeite(p, 2, eingabe({ takt: 99, nr: 1, art: 'greifen' }));
+    p = verarbeite(p, 2, { art: 'ergebnis', meldung: { ...MELDUNG, stand: 1 } });
+    assert.equal(p.ausgang, null);
+    assert.deepEqual(schliesseAb(p).ausgang, { punkte: 120, sterne: [2, 3], strittig: false });
+  });
+
   it('weist kaputte Meldungen ab — auch eine mit falscher Rundenzahl', () => {
     const p = partie(1, 2);
     const schlecht: unknown[] = [
@@ -160,6 +197,8 @@ describe('Ergebnis und Abschluss', () => {
       { punkte: 10, sterne: [1], pruef: 'a' },
       { punkte: 10, sterne: [1, 9], pruef: 'a' },
       { punkte: 10, sterne: [1, 1], pruef: '' },
+      { punkte: 10, sterne: [1, 1], pruef: 'a', stand: -1 },
+      { punkte: 10, sterne: [1, 1], pruef: 'a', stand: 0.5 },
       null,
     ];
     for (const s of schlecht) {

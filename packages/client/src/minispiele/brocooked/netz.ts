@@ -86,7 +86,7 @@ export class BroCookedNetz {
   /** Eigene Eingaben, die noch nicht in der Liste des Servers stehen. */
   private unterwegs: { readonly sitz: number; readonly nr: number }[] = [];
   /** Die letzte hinausgegangene Meldung und wann das war. */
-  private gemeldet: { readonly pruef: string; readonly punkte: number; readonly um: number } | null = null;
+  private gemeldet: { readonly meldung: BroCookedMeldung; readonly um: number } | null = null;
   /** Seit wann die Leitung steht; null = sie steht nicht. */
   private offenAb: number | null = null;
   /** Aus der letzten Sicht: der eigene Sitz (-1 = Zuschauer), die Meldungen, wer gegangen ist. */
@@ -270,13 +270,22 @@ export class BroCookedNetz {
     return !this.andereMenschen() || this.takt() >= this.fertigTakt() + NACHLAUF_TAKTE;
   }
 
-  /** Ist die Partie durch, und der Server kennt das eigene Ergebnis noch nicht (oder ein altes)? */
+  /**
+   * Ist die Partie durch, und der Server kennt das eigene Ergebnis noch nicht
+   * (oder ein altes)? Alt ist auch eines, das gleich lautet, aber ohne die
+   * letzten Eingaben gerechnet wurde: Der Server wartet dann auf ein neues.
+   */
   meldungFehlt(): boolean {
     const gs = this.gs;
     if (gs === null || this.takt() < this.fertigTakt()) return false;
     if (this.sitz < 0 || this.vorbei || this.weg.has(this.sitz)) return false;
     const liegt: BroCookedMeldung | undefined = this.meldungen[this.sitz];
-    return liegt === undefined || liegt.pruef !== gs.pruefsumme() || liegt.punkte !== gs.punkteGesamt();
+    return (
+      liegt === undefined ||
+      liegt.pruef !== gs.pruefsumme() ||
+      liegt.punkte !== gs.punkteGesamt() ||
+      (liegt.stand !== undefined && liegt.stand < this.gereicht)
+    );
   }
 
   /**
@@ -308,17 +317,19 @@ export class BroCookedNetz {
       punkte: gs.punkteGesamt(),
       sterne: gs.sterneListe(),
       pruef: gs.pruefsumme(),
+      stand: this.gereicht,
     };
     const alt = this.gemeldet;
     if (
       alt !== null &&
-      alt.pruef === meldung.pruef &&
-      alt.punkte === meldung.punkte &&
+      alt.meldung.pruef === meldung.pruef &&
+      alt.meldung.punkte === meldung.punkte &&
+      alt.meldung.stand === meldung.stand &&
       jetzt - alt.um < NACHMELDE_MS
     ) {
       return false;
     }
-    this.gemeldet = { pruef: meldung.pruef, punkte: meldung.punkte, um: jetzt };
+    this.gemeldet = { meldung, um: jetzt };
     this.umg.sende({ art: 'ergebnis', meldung });
     return true;
   }

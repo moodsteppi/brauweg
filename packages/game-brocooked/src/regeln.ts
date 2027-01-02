@@ -80,6 +80,8 @@ export interface ErgebnisMeldung {
   readonly sterne: readonly number[];
   /** Pruefsumme der Partie; unterschiedliche Summen heissen: Geraete liefen auseinander. */
   readonly pruef: string;
+  /** So viele Eingaben der Liste kannte das Geraet beim Rechnen. Ohne Angabe gilt: alle. */
+  readonly stand?: number;
 }
 
 export type BroCookedAktion =
