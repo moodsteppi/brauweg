@@ -102,7 +102,7 @@ const STATION: Readonly<Record<Werkart, Station>> = {
   // Mitten in der offenen Tür zum Heizraum, so breit wie sie: Dahinter steht der Kessel. Auch hier schaut sie nach Süden und muss sich drehen, solange sie noch hoch ist.
   heizung: { quer: p(30.9, 4.5, 45.55, 0.0062), hoch: p(30.9, 4.9, 45.55, 0.0068), gier: SUED, neigung: 0.08, platz: 6, bogen: { hin: 3.216, heran: 0.899, dreht: 1.846, spaet: 2.11, steil: 1.286, buckel: 1.023 } },
   // Der Glaskasten mit den beiden Erden, von der Tür her: Der Ring liegt knapp vor der vorderen Scheibe, ihre Mitte ist seine.
-  planet: { quer: p(57.6, 4.05, 50.8, 0.0094), hoch: p(57.6, 4.05, 50.8, 0.0082), gier: SUED, neigung: 0.14, platz: 3.8 },
+  planet: { quer: p(57.6, 4.05, 50.8, 0.0094), hoch: p(57.6, 4.05, 50.8, 0.0082), gier: SUED, neigung: 0.14, platz: 5.4, bogen: { hin: 10.848, heran: 1.037, dreht: 2.07, spaet: 3.585, steil: 1.23, buckel: 0.917, mitte: 3.762 } },
 
   // Die Ausgänge, wenn das Alien sie wieder zumacht. Die Teile stehen genau davor und sind so groß, dass man darauf zielen kann.
   magnet: { quer: p(50, 1.9, 0.62, 0.0088), hoch: p(50, 2.5, 0.62, 0.0076), gier: NORD, neigung: 0.12, platz: 8, sicht: SCHUSSFELD },
