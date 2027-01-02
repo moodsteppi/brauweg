@@ -39,6 +39,13 @@ import './spiel-einstieg-mini.css';
 const AKZENT = '#35b4f0';
 
 /**
+ * So lange bleibt die Auswahl hoechstens gesperrt, wenn der Server auf einen
+ * abgeschickten Zug nicht antwortet. Derselbe Wert und derselbe Grund wie in
+ * Eiland.tsx: laenger als jede Antwort, kuerzer als jede Geduld.
+ */
+const SPERRE_MAX_MS = 6000;
+
+/**
  * Filler — Flaechenduell zu zweit, im Nebel.
  *
  * Ein Bildschirm mit zwei Gesichtern, wie bei Mememory: ohne Tisch das
@@ -384,7 +391,13 @@ export function Filler({
     [spielarten, holeVorgabe],
   );
 
-  const tisch = useTable<FillerSicht>(tischId, 'filler');
+  /*
+   * Lehnt der Server einen Zug ab, kommt keine neue Revision, und die Sperre
+   * (`getippt`, unten) bliebe zu. Deshalb hier sofort loesen.
+   */
+  const tisch = useTable<FillerSicht>(tischId, 'filler', undefined, undefined, () =>
+    setGetippt(null),
+  );
   const sicht = tisch.view?.view ?? null;
   /**
    * Der eigene Sitz — als Zuschauer bewusst -1 und nicht 0.
@@ -624,6 +637,17 @@ export function Filler({
   useEffect(() => {
     setGetippt((alt) => (alt && revision > alt.revision ? null : alt));
   }, [revision]);
+
+  /*
+   * Die Notbremse zur Sperre: Geht der Zug unterwegs verloren, kommt weder
+   * eine neue Revision noch eine Absage. Ohne diesen Wecker blieben alle
+   * Farben tot, bis die Zugzeit abgelaufen ist und der Server selbst zieht.
+   */
+  useEffect(() => {
+    if (!getippt) return;
+    const wecker = window.setTimeout(() => setGetippt(null), SPERRE_MAX_MS);
+    return () => window.clearTimeout(wecker);
+  }, [getippt]);
 
   const binDran = sicht !== null && !sicht.fertig && sicht.dran === eigenerSitz && eigenerSitz >= 0;
 
