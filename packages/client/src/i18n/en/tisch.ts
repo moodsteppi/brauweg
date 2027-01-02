@@ -113,6 +113,8 @@ export default {
   'tisch.ende.ausgestiegen': 'A player has left, so the game ends here.',
   'tisch.ende.selbstAusgestiegen': 'You count as having left, so the game ends here.',
   'tisch.ende.vorzeitig': 'The game was ended early.',
+  'tisch.vorbei.partie': 'This game is over',
+  'tisch.vorbei.tisch': 'This table is closed',
   'tisch.ende.platz': 'Place {platz}',
   'tisch.ende.trophaeen': 'Trophies',
   'tisch.ende.gewertet': 'Trophies have been credited. Your total is in your profile.',
