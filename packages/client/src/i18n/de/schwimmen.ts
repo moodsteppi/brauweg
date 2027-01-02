@@ -111,6 +111,8 @@ export default {
   'schwimmen.regel.ablauf.1': 'Jeder bekommt drei Karten, drei liegen offen in der Mitte. Jeder hat drei Leben.',
   'schwimmen.regel.ablauf.2': 'Wenn du dran bist: eine Karte mit der Mitte tauschen, alle drei tauschen, schieben oder klopfen.',
   'schwimmen.regel.ablauf.3': 'Schieben alle hintereinander, kommen drei frische Karten in die Mitte.',
+  // Name des Schalters in Lobby, Regelblatt und Vorschlag.
+  'regel.geberwahl': 'Geber wählt zwischen zwei Händen',
   'schwimmen.regel.geberwahl': 'Geberwahl: Der Geber sieht seine erste Hand und behält sie oder nimmt blind die zweite; dann liegt die erste offen in der Mitte.',
   'schwimmen.regel.zaehlen': 'Zählen',
   'schwimmen.regel.zaehlen.1': 'Es zählt nur die beste Farbe: Ass 11, Bube, Dame und König 10, sonst der Zahlenwert.',

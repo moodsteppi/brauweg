@@ -38,6 +38,7 @@ import type {
   ViewMessage,
 } from '../protocol';
 import { regelBild } from '../regelbilder';
+import { regelSchalter } from '../regelschalter';
 import { useCountdown } from '../useTable';
 import { serverAdresse } from '../laufzeit';
 import { KtRaum, KtTreppchen, type KtSpiel } from '../kartentisch/Kartentisch';
@@ -386,9 +387,7 @@ export function RegelBlatt({
       .catch(() => setFehler(true));
   }, [tableId]);
 
-  const flags = config
-    ? Object.entries(config).filter(([, value]) => typeof value === 'boolean')
-    : [];
+  const flags = regelSchalter(config ?? {});
   // Die Blattwahl (Scharfer Doppelkopf = ohne Neunen) ist keine Ja/Nein-Regel,
   // gehoert aber sichtbar dazu - wie in der Tischerstellung.
   const hatBlattwahl = typeof config?.deck === 'string';
@@ -807,9 +806,12 @@ export function PartyEnd({
   /*
    * Beim Abbruch kommt die Sicht kurz VOR der Partie-Nachricht mit den
    * Buchungen an. Leere Trophaeen heissen dann „noch nicht da“; „zaehlt nicht“
-   * steht deshalb nur da, wenn der Server es ausdruecklich sagt.
+   * steht deshalb nur da, wenn der Server es ausdruecklich sagt. Beim normalen
+   * Ende ist es dasselbe, solange er noch bucht. Nur ein alter Server, der
+   * `gewertet` nicht kennt, wird dort wie bisher gelesen.
    */
-  const ungewertet = !gewertet && (!abbruch || party?.gewertet === false);
+  const ungewertet =
+    !gewertet && !!party && (party.gewertet === false || (!abbruch && party.gewertet === undefined));
   const runden = abbruch ? abbruch.runden : view.view.totalRounds;
 
   /** Summe je Sitz: Platzierung und eventuelle Verlassen-Strafe zusammen. */

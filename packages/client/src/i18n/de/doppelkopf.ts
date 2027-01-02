@@ -126,6 +126,9 @@ export default {
   'doko.armut.einMitspieler': 'Ein Mitspieler',
   'doko.armut.text':
     '{wer} hat Armut angesagt - er hält höchstens drei Trümpfe. Nimmst du an, wirst du sein Partner: Du bekommst seine Trümpfe und gibst dafür gleich viele Karten zurück. Lehnst du ab, wird der Nächste gefragt.',
+  'doko.armut.zurueck.keine': 'kein Trumpf zurück',
+  'doko.armut.zurueck.eins': '{n} Trumpf zurück',
+  'doko.armut.zurueck.mehr': '{n} Trümpfe zurück',
   'doko.armut.zurueckgeben': 'Gib {anzahl} Karten zurück',
   'doko.armut.abgeben': 'Gib {anzahl} Karten ab',
   'doko.karten.wirdUebergeben': 'Wird übergeben …',
@@ -134,6 +137,7 @@ export default {
 
   // Abrechnung und Zwischenstand
   'doko.auswertung': 'Auswertung',
+  'doko.setztAus': '{name} setzt aus',
   'doko.feigling': 'Feigling.',
   'doko.feigling.text':
     '{partei} hatte die Augen, aber zu niedrig angesagt - die Punkte gehen an die Gegenpartei. Sonderpunkte bleiben, wo sie erspielt wurden.',

@@ -14,6 +14,7 @@ import {
   nextOpenLevel,
 } from '../src/pflichtansage.js';
 import { resolveVorbehalte } from '../src/vorbehalte.js';
+import { validateRuleSet } from '../src/validator.js';
 
 let nextId = 5000;
 function c(key: string): Card {
@@ -47,6 +48,10 @@ function syntheticRound(reTarget: number, reSeats = [0, 2]): TrickRecord[] {
 }
 
 // --- Bockrunden ---
+
+test('Regelsatz: die Hochzeit laesst sich allein abschalten', () => {
+  assert.deepEqual(validateRuleSet(makeRuleSet({ hochzeit: false })), validateRuleSet(makeRuleSet()));
+});
 
 test('Bock: ein Ausloeser erzeugt vier Runden ab der Folgerunde', () => {
   const rs = makeRuleSet({ bock: true });

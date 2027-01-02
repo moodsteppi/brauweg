@@ -56,6 +56,11 @@ export interface RuleSet {
   soloLeadsOut: boolean; // "Solo kommt raus" fuer Lustsolo
   hochzeit: boolean;
   hochzeitClarifyTricks: number; // Klaerung innerhalb der ersten N Stiche
+  /**
+   * Ohne Wirkung: Wer beide Kreuz-Damen haelt und gesund sagt, spielt immer
+   * still allein. Das Feld bleibt, weil gespeicherte Regelsaetze es enthalten;
+   * einen Schalter dafuer zeigt der Client nicht mehr.
+   */
   stilleHochzeit: boolean;
   armut: boolean;
   /** Anzahl zurueckgegebener Truempfe wird oeffentlich angesagt. */

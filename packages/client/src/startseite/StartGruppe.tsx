@@ -42,6 +42,7 @@ import './bereit.css';
 import { Kopfmeldung, Sprechblase, type MeldungsArt } from './Meldungen';
 import { BereitAbzeichen, Haken } from './BereitZeichen';
 import { VorschlagFenster, type Vorschlagsbild } from './Vorschlag';
+import { schalteRegel } from '../regelschalter';
 import { regelListe } from './regelListe';
 import { Freundescode, GruppencodeFeld } from './Codekaesten';
 import { fuehlen } from '../fuehlen';
@@ -2290,7 +2291,7 @@ export function ModusBlatt({
           {config && !gewaehlt.ziel && regeln.length > 0 && (
             <Abschnitt zeichen="📜" titel={t('sg.regeln.hausregeln')} rechts={tf('sg.regeln.hausregelnAn', { an: regeln.filter(r => r.an).length, alle: regeln.length })}>
               <Regelkacheln regeln={regeln} onUmschalten={(key, an) => setWahl({...wahl, art, eigeneRegeln: true,
-                config: key === 'scharf' ? {...config, deck: an ? 'without9' : 'with9'} : {...config, [key]: an}})}/>
+                config: key === 'scharf' ? {...config, deck: an ? 'without9' : 'with9'} : schalteRegel(config, key, an)})}/>
             </Abschnitt>
           )}
       </Spieloptionen>}

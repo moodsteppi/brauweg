@@ -181,7 +181,6 @@ export default {
   // Das Regel-Blatt in „Modus wählen“
   'sg.regeln.aria': 'Einstellungen für {spiel}',
   'sg.regeln.ohneNeunen': 'Ohne Neunen',
-  'sg.regeln.geberwahl': 'Geber wählt zwischen zwei Händen',
   'sg.regeln.spielweise': 'Spielweise',
   'sg.regeln.golfSpielweise': 'Golf-Spielweise',
   'sg.regeln.golfFrei': 'Freies Spiel',

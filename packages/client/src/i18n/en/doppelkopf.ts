@@ -119,6 +119,9 @@ export default {
   'doko.armut.einMitspieler': 'A player',
   'doko.armut.text':
     '{wer} has announced Armut - they hold three trumps or fewer. If you accept, you become their partner: you get their trumps and give back the same number of cards. If you decline, the next player is asked.',
+  'doko.armut.zurueck.keine': 'no trump returned',
+  'doko.armut.zurueck.eins': '{n} trump returned',
+  'doko.armut.zurueck.mehr': '{n} trumps returned',
   'doko.armut.zurueckgeben': 'Give back {anzahl} cards',
   'doko.armut.abgeben': 'Hand over {anzahl} cards',
   'doko.karten.wirdUebergeben': 'Handing over …',
@@ -126,6 +129,7 @@ export default {
   'doko.karten.gewaehlt': '{gewaehlt} of {anzahl} chosen',
 
   'doko.auswertung': 'Scoring',
+  'doko.setztAus': '{name} sits out',
   'doko.feigling': 'Feigling (coward).',
   'doko.feigling.text':
     '{partei} had the points but announced too low - the score goes to the other side. Special points stay where they were earned.',

@@ -23,7 +23,6 @@ export default {
   'regel.spInSolo': 'Special points in a solo',
   'regel.soloLeadsOut': 'Soloist leads',
   'regel.hochzeit': 'Hochzeit (marriage: both ♣ queens)',
-  'regel.stilleHochzeit': 'Stille Hochzeit (silent marriage)',
   'regel.armut': 'Armut (poverty: three trumps or fewer)',
   'regel.armutAnnounceReturnedTrumps': 'Armut: announce returned trumps',
   'regel.schmeiss5Luschen': 'Throw in with 5 low cards',
@@ -67,7 +66,6 @@ export default {
   'ruleset.BOCK_TRIGGER_SCHMEISS': 'The trigger "throw-in" requires throwing in to be enabled.',
   'ruleset.SCHMEISS_NEEDS_BOCK': 'The throw-in consequence "trigger Bock round" requires Bock rounds.',
   'ruleset.SCHMEISS_UNUSED': 'A throw-in consequence is set, but throwing in is off.',
-  'ruleset.STILLE_HOCHZEIT': 'Stille Hochzeit requires Hochzeit to be enabled.',
   'ruleset.HERZDURCHLAUF_SHARP':
     'Scharfer Doppelkopf has only four non-trump hearts. A Herzdurchlauf can happen at most once per round.',
 } satisfies Woerterbuch;

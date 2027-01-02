@@ -110,6 +110,8 @@ export default {
   'schwimmen.regel.ablauf.1': 'Everyone gets three cards, and three lie face up in the centre. Everyone has three lives.',
   'schwimmen.regel.ablauf.2': 'On your turn: swap one card with the centre, swap all three, pass or knock.',
   'schwimmen.regel.ablauf.3': 'If everyone passes in a row, three new cards go to the centre.',
+  // Name des Schalters in Lobby, Regelblatt und Vorschlag.
+  'regel.geberwahl': 'Dealer picks between two hands',
   'schwimmen.regel.geberwahl': 'Dealer’s choice: the dealer looks at the first hand and keeps it or takes the second one blind; the first then lies face up in the centre.',
   'schwimmen.regel.zaehlen': 'Scoring',
   'schwimmen.regel.zaehlen.1': 'Only your best suit counts: ace 11, jack, queen and king 10, other cards their number.',

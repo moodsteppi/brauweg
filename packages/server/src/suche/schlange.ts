@@ -120,13 +120,19 @@ interface Fenster {
   readonly suchende: Map<string, number>;
 }
 
+/**
+ * Felder, die noch im Regelsatz stehen, aber nichts bewirken (am Client:
+ * regelschalter.ts). Dort sieht man sie nicht, also trennen sie auch niemanden.
+ */
+const OHNE_WIRKUNG: ReadonlySet<string> = new Set(['stilleHochzeit']);
+
 /** Gleiche Hausregeln teilen ein Suchfenster, auch bei unterschiedlicher Reihenfolge der JSON-Felder. */
 function schluessel(gameId: GameId, config: unknown, sitze: number | null): string {
   const felder = config && typeof config === 'object' ? Object.entries(config) : [];
   // Nur die im Heim-Menü wählbaren Regeln trennen. Ältere Clients dürfen
   // Modulvorgaben (z. B. Fillers Farbtabellen) anders darstellen.
   const regeln = felder.filter(([key, value]) =>
-    typeof value === 'boolean' || ['variante', 'deck', 'minispiele'].includes(key)
+    (typeof value === 'boolean' && !OHNE_WIRKUNG.has(key)) || ['variante', 'deck', 'minispiele'].includes(key)
   ).sort(([a], [b]) => a.localeCompare(b));
   return `${gameId}#${JSON.stringify(regeln)}#${sitze ?? ''}`;
 }

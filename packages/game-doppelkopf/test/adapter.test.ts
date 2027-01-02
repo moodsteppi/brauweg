@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { doppelkopf } from '../src/adapter.js';
 import { makeRuleSet } from '../src/ruleset.js';
 import { type PartyState, act } from '../src/party.js';
-import { vorbehaltOffen } from '../src/round.js';
+import { allowedVorbehalte, vorbehaltOffen } from '../src/round.js';
 
 const CONFIG = makeRuleSet({ pflichtansage: true, announcements: true, absagen: true });
 
@@ -377,6 +377,28 @@ test('spectatorView enthaelt keine Hand und keine eigene Partei', () => {
       );
     }
   }
+});
+
+test('die Zuschauersicht zeigt Vorbehalte nur so weit wie den Mitspielern', () => {
+  let party: PartyState | null = null;
+  for (let seed = 1; seed <= 50_000 && party === null; seed++) {
+    const p = doppelkopf.createParty({ config: makeRuleSet(CONFIG), seats: 4, rounds: 8, seed });
+    if (allowedVorbehalte(p.current!, 0).includes('hochzeit')) party = p;
+  }
+  assert.ok(party, 'keine Gabe mit einer Hochzeit an Sitz 0 gefunden');
+  const runde = () => doppelkopf.spectatorView(party!).round!;
+
+  assert.equal(runde().vorbehaltOffen, false, 'der Zuschauer schuldet keine Antwort');
+  party = act(party, { type: 'vorbehalt', seat: 0, kind: 'hochzeit' });
+  assert.deepEqual(runde().vorbehalte, [{ seat: 0, kind: 'geheim' }]);
+
+  // Ein Solo geht vor: Die Hochzeit bleibt fuer alle anderen ungenannt.
+  party = act(party, { type: 'vorbehalt', seat: 1, kind: 'solo', solo: 'queens' });
+  party = act(party, { type: 'vorbehalt', seat: 2, kind: null });
+  party = act(party, { type: 'vorbehalt', seat: 3, kind: null });
+  assert.equal(party.current?.gameType.kind, 'solo');
+  assert.equal(runde().vorbehalte.find((v) => v.seat === 0)?.kind, 'verdeckt');
+  assert.deepEqual(runde().vorbehalte, doppelkopf.viewFor(party, 3).round!.vorbehalte);
 });
 
 test('der Bot laeuft nicht auf der Zuschauersicht', () => {

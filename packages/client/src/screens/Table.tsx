@@ -14,7 +14,7 @@ import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
 import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import { gameTypeLabel, rankLabel, t } from '../i18n';
-import { tf } from '../i18n/einsetzen';
+import { tf, tn } from '../i18n/einsetzen';
 import type { Action, Card, RoundResult } from '../protocol';
 import {
   Avatar,
@@ -29,6 +29,7 @@ import {
   TurnClock,
   Wartebereich,
   istSeitlich,
+  partieEnde,
   slotFor,
 } from '../tisch';
 import { aktionenAufteilen, armutKartenwahl } from '../tisch-armut';
@@ -279,10 +280,19 @@ export function Table({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handKey]);
 
+  const ende = partieEnde(
+    view,
+    view?.view.finished,
+    table,
+    // `roundIndex` steigt mit jeder abgerechneten Runde, ist hier also ihre Zahl.
+    view && { gespielt: view.view.roundIndex, geplant: view.view.totalRounds },
+  );
+
   // Vormerkung einloesen: Sobald die Karte zulaessig spielbar ist, fliegt
   // sie von selbst. Ist der Sitz am Zug und die Karte NICHT dabei (Bedienen
-  // unmoeglich), verfaellt die Vormerkung.
-  const playableKey = (view?.legalActions ?? [])
+  // unmoeglich), verfaellt die Vormerkung. Nach dem Ende fliegt nichts mehr:
+  // Bricht die Partie mitten in der Runde ab, steht sie weiter auf „playing“.
+  const playableKey = (ende.vorbei ? [] : (view?.legalActions ?? []))
     .filter((action) => action.type === 'playCard')
     .map((action) => action.cardId as number)
     .join('.');
@@ -382,7 +392,7 @@ export function Table({
     view?.view.round?.currentTrick?.length ?? 0,
   );
   const dealKey = geben.ok
-    ? `${view!.view.roundIndex}:${geben.deckSize}:${view!.view.round!.hand
+    ? `${view!.view.roundIndex}:${view!.view.attempt ?? 0}:${geben.deckSize}:${view!.view.round!.hand
         .map((c) => c.id)
         .slice()
         .sort((a, b) => a - b)
@@ -407,6 +417,9 @@ export function Table({
     setVorgemerkt(null);
     flugRef.current = null;
     setFlugState(null);
+    // Nach einem Schmeiss folgt Abfrage auf Abfrage: Die Phase wechselt nicht,
+    // und die neue Hand laege noch nach dem alten Solo sortiert.
+    setSoloVorschau(null);
   }, [dealKey]);
   useEffect(() => {
     if (!dealKey) {
@@ -490,7 +503,12 @@ export function Table({
     return `${view.view.roundIndex}:${r.result.value}:${Object.values(r.result.scores).join('.')}`;
   })();
   const [showTrickPeek, setShowTrickPeek] = useState(false);
-  const [abschlussStep, setAbschlussStep] = useState<'none' | 'abrechnung' | 'zwischenstand'>('none');
+  // Der Schritt gilt nur fuer seine Runde: Wer eine ganze Runde verpasst hat,
+  // bekommt zwei fertige Runden hintereinander, ohne laufende dazwischen.
+  const [schritt, setSchritt] = useState<{ runde: string; step: 'abrechnung' | 'zwischenstand' } | null>(null);
+  const abschlussStep = schritt !== null && schritt.runde === finishedKey ? schritt.step : 'none';
+  const zeigeSchritt = (step: 'abrechnung' | 'zwischenstand'): void =>
+    setSchritt(finishedKey === null ? null : { runde: finishedKey, step });
   // Eigenes "Weiter" ist beim Server angekommen; jetzt heisst es warten,
   // bis die anderen durch sind oder die Rundenpause ablaeuft.
   const [weiterGesendet, setWeiterGesendet] = useState(false);
@@ -498,7 +516,7 @@ export function Table({
   useEffect(() => {
     if (!finishedKey) {
       setShowTrickPeek(false);
-      setAbschlussStep('none');
+      setSchritt(null);
       setWeiterGesendet(false);
       return;
     }
@@ -507,14 +525,14 @@ export function Table({
     setWeiterGesendet(false);
 
     if (prefersReducedMotion()) {
-      setAbschlussStep('abrechnung');
+      zeigeSchritt('abrechnung');
       return;
     }
 
     setShowTrickPeek(true);
     const peek = window.setTimeout(() => {
       setShowTrickPeek(false);
-      setAbschlussStep('abrechnung');
+      zeigeSchritt('abrechnung');
     }, 1500);
     return () => window.clearTimeout(peek);
     // NUR finishedKey: Waehrend der Rundenpause funkt der Server weiter
@@ -526,11 +544,23 @@ export function Table({
   // Fallback-Autofluss, falls niemand auf "Weiter" tippt. Der Server haelt
   // die Rundenpause 15 s; mit 1,5 s Stapel-Blick und 7 s Auswertung bleiben
   // dem Zwischenstand gut 6 s, bevor das neue Geben die Blaetter ersetzt.
+  // Nach einem Abbruch drängt nichts mehr: Dahinter kommt nur der Endstand.
   useEffect(() => {
-    if (abschlussStep !== 'abrechnung') return;
-    const t = window.setTimeout(() => setAbschlussStep('zwischenstand'), 7_000);
+    if (abschlussStep !== 'abrechnung' || ende.abgebrochen) return;
+    const t = window.setTimeout(() => zeigeSchritt('zwischenstand'), 7_000);
     return () => window.clearTimeout(t);
-  }, [abschlussStep]);
+  }, [abschlussStep, ende.abgebrochen]);
+
+  // Steigt jemand aus, endet die Partie mit der laufenden Runde. Deren
+  // Auswertung will man noch sehen, bevor der Endstand kommt. Wer den Tisch
+  // erst danach oeffnet (neu geladen, zurueck vom Profil), sieht gleich ihn.
+  const laeuft = !!view && !ende.vorbei;
+  const [warDabei, setWarDabei] = useState(false);
+  useEffect(() => {
+    if (laeuft) setWarDabei(true);
+  }, [laeuft]);
+  const schlussblatt =
+    warDabei && ende.abgebrochen && finishedKey !== null && abschlussStep !== 'zwischenstand';
 
   /**
    * Name als Weg zum Profil, wo ein Konto dahintersteht. Bots und freie
@@ -569,7 +599,9 @@ export function Table({
     binDran: view?.view.round?.isMyTurn ?? false,
     gibtGerade: dealing,
     abschluss: finishedKey,
-    partieFertig: view?.finished ?? false,
+    // Ein vorzeitiges Ende (mit `grund`) hat keinen Sieger, also auch keinen
+    // Sieg- oder Niederlagenklang. Sonst klingt es mit dem Endstand.
+    partieFertig: ende.vorbei && !schlussblatt && ende.grund === null,
     gewonnen: meinPlatz === null ? null : meinPlatz === 1,
     fehler: error,
   });
@@ -670,7 +702,7 @@ export function Table({
     Array.from({ length: seatCount }, (_, s) => ({ seat: s, isBot: !seatInfo(s)?.accountId, skin: seatInfo(s)?.skin })),
   );
 
-  if (view.finished) {
+  if (ende.vorbei && !schlussblatt) {
     return (
       <PartyEnd
         view={view}
@@ -679,6 +711,7 @@ export function Table({
         spielerName={spielerName}
         onLeave={onLeave}
         kt={ktNeu ? { spiel: 'doko', figuren: ktFiguren } : undefined}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: view.view.roundIndex } : undefined}
       />
     );
   }
@@ -761,16 +794,26 @@ export function Table({
 
   // Spielart gehoert sichtbar an den Tisch: im Herz-Solo ist die Herz-Neun
   // Trumpf, im Normalspiel eine Fehlkarte. Vor der Vorbehaltsabfrage steht sie
-  // noch nicht fest.
+  // noch nicht fest. Zur Armut gehoert, was der Partner an Truempfen zurueckgab.
+  const ruecktruempfe = round?.ruecktruempfe ?? null;
   const gameLine = !round
     ? t('doko.zwischenDenRunden')
     : round.phase === 'vorbehalt'
       ? t('doko.spielartOffen')
-      : gameTypeLabel(round.gameType) + (soloName ? ` · ${tf('doko.soloVon', { name: soloName })}` : '');
+      : [
+          gameTypeLabel(round.gameType),
+          soloName && tf('doko.soloVon', { name: soloName }),
+          ruecktruempfe !== null &&
+            (ruecktruempfe === 0 ? t('doko.armut.zurueck.keine') : tn('doko.armut.zurueck', ruecktruempfe)),
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
   // Welche Armut-Kartenauswahl faellig ist — die Asymmetrie steht in
   // `tisch-armut.ts`, sie ist der Grund fuer die eigene Datei.
   const kartenwahl = armutKartenwahl(round?.armut, view.legalActions);
+  // Ein aelterer Server nennt den Sitz nicht; dann wie bisher die erste Armut.
+  const armutSitz = round?.armutSitz ?? round?.vorbehalte?.find((v) => v.kind === 'armut')?.seat;
   const roundResult = round?.phase === 'finished' && round.result ? round.result : null;
   const abrechnungOffen = abschlussStep === 'abrechnung' && roundResult !== null;
   const zwischenstandOffen = abschlussStep === 'zwischenstand' && roundResult !== null;
@@ -790,7 +833,11 @@ export function Table({
                 was gleich passiert. */}
             {uebung
               ? t('doko.uebungsrunde')
-              : tf('doko.runde', { nummer: view.view.roundIndex + 1, gesamt: view.view.totalRounds })}
+              : tf('doko.runde', {
+                  // `roundIndex` zaehlt beim Abrechnen schon weiter, hier liegt aber noch die alte Runde.
+                  nummer: view.view.roundIndex + (round?.phase === 'finished' ? 0 : 1),
+                  gesamt: view.view.totalRounds,
+                })}
           </strong>
           <span className="muted">{gameLine}</span>
         </div>
@@ -799,7 +846,8 @@ export function Table({
             Der Knopf in der Kopfzeile war die zweite Tuer zur selben Funktion
             und stand die uebrige Zeit nur im Weg. */}
         <div className="doko-top-right">
-          {view.view.nextMultiplier > 1 && (
+          {/* Nach dem Abrechnen gilt der Faktor schon der naechsten Runde. */}
+          {view.view.nextMultiplier > 1 && round?.phase !== 'finished' && (
             <span className="doko-badge doko-badge--bock">
               {tf('doko.bock', { faktor: view.view.nextMultiplier })}
             </span>
@@ -1015,11 +1063,7 @@ export function Table({
       {/* Armut-Entscheidung als eigenes Blatt mit Erklaerung. */}
       {armutEntscheidung && !round?.pendingPflichtansage && (
         <ArmutEntscheidung
-          ansager={
-            round?.vorbehalte?.find((v) => v.kind === 'armut')?.seat !== undefined
-              ? nameOf(round!.vorbehalte.find((v) => v.kind === 'armut')!.seat)
-              : null
-          }
+          ansager={armutSitz === undefined ? null : nameOf(armutSitz)}
           onAnnehmen={() => send(armutEntscheidung.annehmen)}
           onAblehnen={() => send(armutEntscheidung.ablehnen)}
         />
@@ -1028,6 +1072,8 @@ export function Table({
       {/* Vorbehaltsabfrage als Dialog mit Bestaetigung — erst nach dem Geben. */}
       {vorbehaltActions.length > 0 && !round?.pendingPflichtansage && !dealing && (
         <VorbehaltDialog
+          // Neue Gabe, neue Frage: Der Schritt und die Wahl gehoeren zum alten Blatt.
+          key={`${view.view.roundIndex}:${view.view.attempt ?? 0}`}
           actions={vorbehaltActions}
           frist={view.interludeDeadline}
           onSend={send}
@@ -1048,7 +1094,7 @@ export function Table({
             figur: ktNeu ? ktFiguren.get(s.seat) : undefined,
           }))}
           knownParties={round?.knownParties ?? {}}
-          onWeiter={() => setAbschlussStep('zwischenstand')}
+          onWeiter={() => zeigeSchritt('zwischenstand')}
         />
       )}
 
@@ -2012,7 +2058,10 @@ function RundenAbrechnung({
   onWeiter: () => void;
 }): React.JSX.Element {
   const reSeats = seats.filter((s) => knownParties[s.seat] === 're');
-  const kontraSeats = seats.filter((s) => knownParties[s.seat] !== 're');
+  const kontraSeats = seats.filter((s) => knownParties[s.seat] === 'kontra');
+  // Nach der Runde liegt jede Partei offen. Wer hier keine hat, hat am
+  // Fuenfertisch ausgesetzt und gehoert in keine der beiden Spalten.
+  const aussetzer = seats.filter((s) => knownParties[s.seat] === undefined);
   const reGewinnt = result.winner === 're';
   const kontraGewinnt = result.winner === 'kontra';
   return (
@@ -2039,6 +2088,11 @@ function RundenAbrechnung({
             isWinner={kontraGewinnt}
           />
         </div>
+        {aussetzer.map((s) => (
+          <p key={s.seat} className="muted doko-abr-aus">
+            {tf('doko.setztAus', { name: s.name })}
+          </p>
+        ))}
         {/* Ohne diesen Satz sieht die Auswertung wie ein Rechenfehler aus: Die
             Augenspalte zeigt einen klaren Sieger, gewonnen hat die andere
             Seite. Der Grund muss dastehen, wo das Ergebnis steht. */}

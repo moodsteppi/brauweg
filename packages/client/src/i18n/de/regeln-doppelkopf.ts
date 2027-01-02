@@ -22,7 +22,6 @@ export default {
   'regel.spInSolo': 'Sonderpunkte im Solo',
   'regel.soloLeadsOut': 'Solo kommt raus',
   'regel.hochzeit': 'Hochzeit',
-  'regel.stilleHochzeit': 'Stille Hochzeit',
   'regel.armut': 'Armut',
   'regel.armutAnnounceReturnedTrumps': 'Armut: Rücktrümpfe ansagen',
   'regel.schmeiss5Luschen': 'Schmeißen bei 5 Luschen',
@@ -87,7 +86,6 @@ export default {
   'ruleset.SCHMEISS_NEEDS_BOCK':
     'Die Schmeiß-Konsequenz „Bockrunde auslösen" setzt aktivierte Bockrunden voraus.',
   'ruleset.SCHMEISS_UNUSED': 'Schmeiß-Konsequenz eingestellt, aber Schmeißen ist aus.',
-  'ruleset.STILLE_HOCHZEIT': 'Stille Hochzeit setzt aktivierte Hochzeit voraus.',
   'ruleset.HERZDURCHLAUF_SHARP':
     'Beim Scharfen Doppelkopf gibt es nur vier Herz-Fehlkarten. Ein Herzdurchlauf ist höchstens einmal je Runde möglich.',
 } satisfies Woerterbuch;
