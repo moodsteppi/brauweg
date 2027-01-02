@@ -28,6 +28,7 @@ import {
   TurnClock,
   Wartebereich,
   istSeitlich,
+  partieEnde,
   slotFor,
   type Slot,
 } from '../tisch';
@@ -193,17 +194,26 @@ export function ZaubererTisch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handKey]);
 
+  const ende = partieEnde(
+    view,
+    view?.view.finished,
+    table,
+    // `roundIndex` steigt mit jeder abgerechneten Runde, ist hier also ihre Zahl.
+    view && { gespielt: view.view.roundIndex, geplant: view.view.totalRounds },
+  );
+
   /**
    * Vormerkung einloesen: Sobald die Karte zulaessig spielbar ist, fliegt sie
    * von selbst. Ist der Sitz am Zug und die Karte NICHT dabei, verfaellt die
    * Vormerkung - beim Zauberer trifft das oefter zu als beim Doppelkopf, denn
    * hier zwingt jede angespielte Farbe zum Bedienen, und ein aufgedeckter
-   * Zauberer aendert nichts daran.
+   * Zauberer aendert nichts daran. Nach dem Ende fliegt nichts mehr: Bricht die
+   * Partie ab, zeigt die letzte Sicht schon die naechste Runde.
    *
    * Der Effekt haengt am Schluessel, nicht am Sichten-Objekt: Sonst liefe er
    * bei jedem Serverfunk neu.
    */
-  const playableKey = (view?.legalActions ?? [])
+  const playableKey = (ende.vorbei ? [] : (view?.legalActions ?? []))
     .filter((action) => action.type === 'playCard')
     .map((action) => action.cardId as number)
     .join('.');
@@ -294,8 +304,8 @@ export function ZaubererTisch({
   // Die Partie ist vorbei: Das Blatt der letzten Runde wuerde den
   // Abschlussbildschirm verdecken.
   useEffect(() => {
-    if (view?.finished) setAbrechnung(null);
-  }, [view?.finished]);
+    if (ende.vorbei) setAbrechnung(null);
+  }, [ende.vorbei]);
 
   const spielerName = (
     text: string,
@@ -317,19 +327,22 @@ export function ZaubererTisch({
    *
    * Vor jedem bedingten `return`, aus demselben Grund wie dort.
    */
-  const meinPlatz =
-    view?.seat != null
-      ? (party?.standings?.find((s) => s.seat === view.seat)?.place ?? null)
-      : null;
+  const ich = view?.seat ?? null;
+  // Aus derselben Sicht wie das Ende: Die Rangliste kommt erst danach mit der
+  // Partienachricht und zeigt hier noch den Stand vor der letzten Runde.
+  const punkte: Record<number, number> = view?.view.scores ?? {};
+  const gewonnen = ich === null ? null : (punkte[ich] ?? 0) >= Math.max(...Object.values(punkte));
   useTischklang({
     bereit: !!view,
     stichKarten: view?.view.round?.currentTrick.length ?? 0,
     letzterStich: lastKey,
-    binDran: view?.view.round?.isMyTurn ?? false,
-    gibtGerade: dealing,
+    binDran: !ende.vorbei && (view?.view.round?.isMyTurn ?? false),
+    gibtGerade: dealing && !ende.vorbei,
     abschluss: abrechnung ? `runde-${abrechnung.roundNumber}` : null,
-    partieFertig: view?.finished ?? false,
-    gewonnen: meinPlatz === null ? null : meinPlatz === 1,
+    // Ein vorzeitiges Ende (mit `grund`) hat keinen Sieger, also auch keinen
+    // Sieg- oder Niederlagenklang.
+    partieFertig: ende.vorbei && ende.grund === null,
+    gewonnen,
     fehler: error,
   });
 
@@ -412,8 +425,10 @@ export function ZaubererTisch({
     alterStichLiegt || (abrechnung !== null && view.view.round?.phase !== 'playing');
 
   // Auch der allerletzte Stich der Partie liegt erst, bevor der Endstand kommt:
-  // Er entscheidet oft genug, wer gewinnt.
-  if (view.finished && !frozenActive) {
+  // Er entscheidet oft genug, wer gewinnt. Bricht die Partie mitten in einer
+  // Runde ab, zaehlt deren Stich nicht mehr. Hand und Zuege waeren so lange
+  // noch offen, also kommt der Endstand dann gleich.
+  if (ende.vorbei && !alterStichLiegt) {
     return (
       <PartyEnd
         view={view}
@@ -421,6 +436,7 @@ export function ZaubererTisch({
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: view.view.roundIndex } : undefined}
         kt={ktNeu ? { spiel: 'zauberer', figuren: ktFiguren } : undefined}
       />
     );
