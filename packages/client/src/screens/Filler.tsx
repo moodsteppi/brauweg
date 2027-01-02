@@ -16,7 +16,7 @@ import { useSpielarten } from '../spielarten/useSpielarten';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { FARBEN, GRAUTOENE, farbeVon, farbzahlAus } from '../minispiele/filler/farben';
-import type { FillerAufgabe, FillerSicht, Variante } from '../minispiele/filler/sicht';
+import type { FillerAufgabe, FillerSicht, FillerZug, Variante } from '../minispiele/filler/sicht';
 import { abspielbar, abstandJeFeld, useAutoEndeAbspiel, useWellenTakt, welleVonMir, zurueckgespult } from '../minispiele/filler/abspiel';
 import { abstandJeRing, farbwelle, zurueckgefaerbt } from '../minispiele/filler/farbwelle';
 import { useSpielVorgabe } from '../spiel-vorgabe';
@@ -37,6 +37,20 @@ import './spiel-einstieg-mini.css';
  * der Hauptknopf bleibt gold (DESIGN.md, „Spieleinstieg").
  */
 const AKZENT = '#35b4f0';
+
+/**
+ * Antwortet der Server so lange nicht auf einen abgeschickten Zug, fragt der
+ * Tisch nach: neu verbinden und den Stand holen. Nicht kuerzer als die Frist,
+ * in der useTable einen verwahrten Zug noch nachreicht (6000 ms) — sonst kaeme
+ * er erst nach der Nachfrage an.
+ */
+const NACHFRAGE_MS = 6000;
+
+/** Der Stand, auf dem getippt wird. Auf einem anderen nimmt der Server den Zug nicht an. */
+const gesehenerStand = (sicht: FillerSicht): NonNullable<FillerZug['stand']> => ({
+  zug: sicht.zug,
+  mauern: sicht.mauernDiesenZug,
+});
 
 /**
  * Filler — Flaechenduell zu zweit, im Nebel.
@@ -384,7 +398,19 @@ export function Filler({
     [spielarten, holeVorgabe],
   );
 
-  const tisch = useTable<FillerSicht>(tischId, 'filler');
+  /*
+   * Zwei Faelle, in denen sich die Sperre (`getippt`, unten) ohne neue
+   * Revision loest: Nach einer Nachfrage zeigt die erste Sicht den wahren
+   * Stand, auch wenn der Zug nie ankam. Und lehnt der Server einen Zug ab,
+   * kommt gar keine Sicht.
+   */
+  const tisch = useTable<FillerSicht>(
+    tischId,
+    'filler',
+    undefined,
+    () => setGetippt((alt) => (alt?.nachgefragt ? null : alt)),
+    () => setGetippt(null),
+  );
   const sicht = tisch.view?.view ?? null;
   /**
    * Der eigene Sitz — als Zuschauer bewusst -1 und nicht 0.
@@ -619,21 +645,45 @@ export function Filler({
    * Server als "nicht am Zug" abweist — und der Spieler sieht einen Fehler
    * fuer etwas, das er richtig gemacht hat.
    */
-  const [getippt, setGetippt] = useState<{ farbe: number; revision: number } | null>(null);
+  const [getippt, setGetippt] = useState<{
+    farbe: number;
+    revision: number;
+    /** Es kam keine Antwort, der Stand ist neu angefordert. */
+    nachgefragt?: boolean;
+  } | null>(null);
   const revision = tisch.view?.revision ?? -1;
   useEffect(() => {
     setGetippt((alt) => (alt && revision > alt.revision ? null : alt));
   }, [revision]);
 
+  /*
+   * Die Notbremse zur Sperre: Geht der Zug unterwegs verloren, kommt weder
+   * eine neue Revision noch eine Absage. Ohne diesen Wecker blieben alle
+   * Farben tot, bis die Zugzeit abgelaufen ist und der Server selbst zieht.
+   *
+   * Der Wecker gibt die Farben NICHT selbst frei: Vielleicht kam der Zug an,
+   * und nur die Antwort ging verloren. Auf dem alten Brett noch einmal zu
+   * tippen brachte dann nur eine Absage. Frei wird erst mit dem frischen Stand.
+   */
+  const { reconnect } = tisch;
+  useEffect(() => {
+    if (!getippt || getippt.nachgefragt) return;
+    const wecker = window.setTimeout(() => {
+      setGetippt((alt) => alt && { ...alt, nachgefragt: true });
+      reconnect();
+    }, NACHFRAGE_MS);
+    return () => window.clearTimeout(wecker);
+  }, [getippt, reconnect]);
+
   const binDran = sicht !== null && !sicht.fertig && sicht.dran === eigenerSitz && eigenerSitz >= 0;
 
   const waehle = useCallback(
     (farbe: number): void => {
-      if (!binDran || getippt) return;
+      if (!sicht || !binDran || getippt) return;
       setGetippt({ farbe, revision });
-      tisch.send({ typ: 'faerben', farbe });
+      tisch.send({ typ: 'faerben', farbe, stand: gesehenerStand(sicht) } satisfies FillerZug);
     },
-    [binDran, getippt, revision, tisch],
+    [binDran, getippt, revision, sicht, tisch],
   );
 
   /**
@@ -646,11 +696,11 @@ export function Filler({
    */
   const setzeBarriere = useCallback(
     (von: number, nach: number): void => {
-      if (!binDran || getippt) return;
+      if (!sicht || !binDran || getippt) return;
       setGetippt({ farbe: -1, revision });
-      tisch.send({ typ: 'barriere', von, nach });
+      tisch.send({ typ: 'barriere', von, nach, stand: gesehenerStand(sicht) } satisfies FillerZug);
     },
-    [binDran, getippt, revision, tisch],
+    [binDran, getippt, revision, sicht, tisch],
   );
 
   // -------------------------------------------------------------------------
@@ -1650,6 +1700,7 @@ export function Brett({
               sitz={sitz}
               zeile={zeile(sitz)}
               punkte={sicht.punkte[sitz] ?? 0}
+              zuschlag={zuschlagFuer(sicht, sitz)}
               farbe={sicht.farbe[sitz] ?? 0}
               eigen={sitz === eigenerSitz}
               gespiegelt={!zuViert && nr > 0}
@@ -2095,6 +2146,18 @@ function Spielartwahl({
  * Ergebnissaetze („Du 31 · …") sagen weiter „Du". Nur wenn die Tischnachricht
  * noch keinen Namen kennt, steht dort „Du".
  */
+/**
+ * Was ein Sitz in der Wertung ueber sein Brett hinaus bekommt (Normal: zwei
+ * Punkte fuer den, der nicht angefangen hat). Die Zahl kommt vom Modul, hier
+ * wird sie nur gezeigt. Keine nach einer Aufgabe: Dann entscheidet nicht der
+ * Punktestand. Ein Server von vorher schickt die Felder nicht.
+ */
+function zuschlagFuer(sicht: FillerSicht, sitz: number): number {
+  if (sicht.nachziehender !== sitz || (sicht.aufgegeben ?? null) !== null) return 0;
+  // Zu viert gibt es keinen Zuschlag.
+  return Object.keys(sicht.punkte).length === 2 ? (sicht.punkteZuschlagSitz1 ?? 0) : 0;
+}
+
 function spielerName(zeile: SitzZeile | undefined, eigen: boolean): string {
   if (zeile?.displayName) return zeile.displayName;
   if (eigen) return t('filler.spieler.du');
@@ -2132,6 +2195,7 @@ function Spielerstand({
   sitz,
   zeile,
   punkte,
+  zuschlag,
   farbe,
   eigen,
   gespiegelt,
@@ -2142,6 +2206,8 @@ function Spielerstand({
   sitz: number;
   zeile: SitzZeile | undefined;
   punkte: number;
+  /** Kommt am Ende dazu (`zuschlagFuer`), steht deshalb nicht in der Zahl. */
+  zuschlag: number;
   farbe: number;
   eigen?: boolean;
   /** Zu zweit der Gegner: Zahl innen, Bild aussen. */
@@ -2182,7 +2248,7 @@ function Spielerstand({
       >
         {punkte}
       </span>
-      <span className="fl-name">{name}</span>
+      <span className="fl-name">{zuschlag > 0 ? `+${zuschlag} · ${name}` : name}</span>
     </div>
   );
 }
@@ -2209,13 +2275,24 @@ function Abschluss({
    * Zu viert gibt es kein „seine": Die Punkte aller stehen ohnehin oben im
    * Kopf. Hier steht die eigene Zahl neben der besten. Wer gewonnen hat,
    * sagt das Modul (`sicht.sieger`), nicht dieser Vergleich — der Bestwert
-   * ist nur die Auskunft, wie weit man weg war.
+   * ist nur die Auskunft, wie weit man weg war. Wer ausgeschieden ist, steht
+   * in der Wertung hinter allen anderen und zaehlt deshalb nicht als
+   * Bestwert. Ohne Sieger teilen sich mehrere den ersten Platz, und nur fuer
+   * sie (und fuer Zuschauer) ist es ein Unentschieden.
    */
   if (zuViert) {
-    const beste = Math.max(...Object.values(sicht.punkte));
+    const draussen = sicht.ausgeschieden ?? [];
+    const beste = Math.max(
+      ...Object.entries(sicht.punkte).flatMap(([sitz, punkte]) =>
+        draussen.includes(Number(sitz)) ? [] : [punkte],
+      ),
+    );
+    const teiltPlatzEins =
+      sicht.sieger === null &&
+      (eigenerSitz < 0 || (!draussen.includes(eigenerSitz) && meine === beste));
     const aufgegeben = sicht.aufgegeben ?? null;
     const wortVier =
-      sicht.sieger === null
+      teiltPlatzEins
         ? t('filler.ende.unentschieden')
         : sicht.sieger === eigenerSitz
           ? t('filler.ende.gewonnen')
@@ -2242,6 +2319,9 @@ function Abschluss({
       : sicht.sieger === eigenerSitz
         ? t('filler.ende.gewonnen')
         : t('filler.ende.verloren');
+  const meinZuschlag = zuschlagFuer(sicht, eigenerSitz);
+  const seinZuschlag = zuschlagFuer(sicht, gegnerSitz);
+  const stand = { meine: meine + meinZuschlag, seine: seine + seinZuschlag };
   return (
     <div className="fl-abschluss">
       <h2 data-sieg={sicht.sieger === eigenerSitz ? '' : undefined}>{wort}</h2>
@@ -2251,8 +2331,20 @@ function Abschluss({
           (sicht.aufgegeben === eigenerSitz
             ? t('filler.ende.selbstAufgegeben')
             : t('filler.ende.gegnerAufgegeben'))}
-        {tf(sicht.variante === 'extreme' ? 'filler.ende.punkte' : 'filler.ende.felder', { meine, seine })}
+        {tf(
+          // Wo es Sterne gibt, zaehlt ein Feld auch einmal zwei.
+          sicht.variante === 'extreme' || sicht.variante === 'build'
+            ? 'filler.ende.punkte'
+            : 'filler.ende.felder',
+          { meine, seine },
+        )}
       </p>
+      {eigenerSitz >= 0 && meinZuschlag > 0 && (
+        <p className="fl-zuschlag">{tf('filler.ende.zuschlagIch', { ...stand, n: meinZuschlag })}</p>
+      )}
+      {eigenerSitz >= 0 && seinZuschlag > 0 && (
+        <p className="fl-zuschlag">{tf('filler.ende.zuschlagGegner', { ...stand, n: seinZuschlag })}</p>
+      )}
       <button className="fl-suchen" type="button" onClick={onZurueck}>
         {t('filler.zurueck')}
       </button>
