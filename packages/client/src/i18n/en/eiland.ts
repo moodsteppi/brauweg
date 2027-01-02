@@ -77,7 +77,7 @@ export default {
   'eiland.regel.runde':
     "Each round you get tiles: two, plus one for every ornament on your land, six at most. Place them on fields at your border and on your own land - several on the same field if you like. Tiles you don't place are lost.",
   'eiland.regel.grenze':
-    'Water and mountains belong to no one. A free field costs one tile, a river field two - a bridge goes up there. If you alone put just one tile on a river, it stays there as half a bridge: as long as the field borders your land, one more tile is enough later on. If the other player already has half a bridge there, your single tile is lost.',
+    'Water and mountains belong to no one. A free field costs one tile, a river field two - a bridge goes up there. If only a single tile counts on a river and it is yours, it stays there as half a bridge: as long as the field borders your land, one more tile is enough later on. If the other player already has half a bridge there, your single tile is lost.',
   'eiland.regel.kette':
     'You may also take a free field right behind your border if you place on the field in front of it in the same round. It only counts if you get the one in front. If two such tiles would take the field in front away from each other, neither counts. A move reaches no further than that.',
   'eiland.regel.gleichzeitig':

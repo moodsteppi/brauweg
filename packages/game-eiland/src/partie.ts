@@ -137,9 +137,9 @@ export const GRUNDKONTINGENT = 2;
  *   jetzt Stufe 2.
  * - `gebrochen`: eigenes Feld, mindestens zwei Kacheln zum Verstaerken, aber
  *   angegriffen. Gehalten, doch die Verstaerkung bricht (E7 zeigt das).
- * - `gebaut`: eine einzelne Kachel auf einem Fluss ohne Bruecke, und sonst
- *   niemand dort — sie bleibt als Baufortschritt liegen (seit dem 06.12.2026,
- *   zweite Regelrunde; vorher war das `nichts`).
+ * - `gebaut`: auf einem Fluss ohne Bruecke zaehlt nur eine einzige Kachel —
+ *   sie bleibt als Baufortschritt liegen (seit dem 06.12.2026, zweite
+ *   Regelrunde; vorher war das `nichts`).
  * - `nichts`: Kacheln lagen dort, bewirkt haben sie nichts (eine auf dem
  *   eigenen Feld, je eine auf demselben Fluss, ein Kettenfeld, dessen
  *   vorderes Feld nicht genommen wurde, ...).
