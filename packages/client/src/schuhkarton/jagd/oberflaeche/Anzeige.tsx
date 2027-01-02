@@ -22,7 +22,7 @@ import type { Hinweis, Ton } from './hinweis';
 import { Farbrand } from './Farbrand';
 import { Freihalter } from './Freihalter';
 import { Horchpfeile } from './Horchpfeile';
-import { Horchwarnung } from './Horchwarnung';
+import { Horchwarnung } from './HorchwarnungAnzeige';
 import { Minikarte } from './Minikarte';
 import { Wegpunkt } from './Wegpunkt';
 import { Zuschauerreihe, Zuschauknoepfe } from './Zuschauen';
