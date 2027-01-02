@@ -47,6 +47,7 @@ import {
   pruefeRegeln,
   rotationSize,
   suggestedRounds,
+  RUNDENFRIST_HOECHST_MS,
 } from './regeln.js';
 import { type EilandSicht, sichtFuer, zuschauerSicht } from './sicht.js';
 import { SPIELARTEN } from './spielarten.js';
@@ -77,12 +78,13 @@ const meta: GameMeta = {
    */
   xpBasisZaehltKarten: false,
   /*
-   * Laenger als die Rundenfrist (`rundenMs`, 60 Sekunden). Den Deckel auf die
-   * Runde setzt allein `phaseMs`. Mit den 60 Sekunden der Plattform liefen
-   * beide Uhren gleichzeitig ab, und gewann die Zugzeit, fuellte ein Bot den
-   * Zettel des Menschen aus, statt dass die Runde mit einem leeren endet.
+   * Laenger als jede Rundenfrist, die ein Regelsatz setzen darf (Vorgabe 60
+   * Sekunden). Den Deckel auf die Runde setzt allein `phaseMs`. Mit den 60
+   * Sekunden der Plattform liefen beide Uhren gleichzeitig ab, und gewann die
+   * Zugzeit, fuellte ein Bot den Zettel des Menschen aus, statt dass die Runde
+   * mit einem leeren endet.
    */
-  zugzeitMs: 90_000,
+  zugzeitMs: RUNDENFRIST_HOECHST_MS + 10_000,
 };
 
 export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandRegeln> = {

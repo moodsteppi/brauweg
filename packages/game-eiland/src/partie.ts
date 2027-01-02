@@ -754,6 +754,9 @@ export function istBereit(partie: EilandPartie, sitz: number): boolean {
  * auf Sitz 0 abgegeben hatte, und ging leer aus, wenn vorher die Rundenfrist
  * ablief. Den Menschen kostet der Vortritt nichts, er darf die ganze Zeit
  * abgeben, und was im Zettel des Bots steht, sieht er nicht.
+ *
+ * Die verdeckte Vertretung der Plattform (`party.vertreten`) kennt das Modul
+ * nicht. Ein vertretener Platz kommt deshalb in der Sitzreihenfolge dran.
  */
 export function amZug(partie: EilandPartie): number | null {
   if (partie.fertig) return null;

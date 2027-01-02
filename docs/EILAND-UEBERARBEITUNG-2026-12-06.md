@@ -186,11 +186,12 @@ Zweig `claude/eiland-regeln-142325` (Commit 49d958af, gepusht). PR nach `staging
 `{ typ: 'plan', felder: number[], runde?: number }` — **Multimenge**: ein
 Eintrag je Kachel. `[12, 12, 30]` = zwei Kacheln auf 12, eine auf 30.
 Summe ≤ `kontingent[ich]`. Jedes Feld muss zu Rundenbeginn am eigenen Rand
-liegen, ein eigenes Stufe-1-Feld sein oder als **Kette** genau eine Reihe hinter
-einem Randfeld desselben Zettels liegen (seit der zweiten Regelrunde). Eine
-Kette zählt nur, wenn das vordere Feld an den Bieter geht; hängen gekreuzte
-Ketten im Kreis aneinander, zählt keine davon. Stufe 2 (eigen wie fremd) wird
-abgewiesen. `runde` (seit 02.01.2027) ist die Runde, für die der Zettel
+liegen, ein eigenes Stufe-1-Feld sein oder als **Kette** ein freies (auch
+umkämpftes) Feld genau eine Reihe hinter einem Randfeld desselben Zettels sein
+(seit der zweiten Regelrunde). Eine Kette zählt nur, wenn das vordere Feld an
+den Bieter geht; hängen gekreuzte Ketten im Kreis aneinander, zählt keine davon.
+Was nur an so einem Kreis hängt, ist davon nicht betroffen. Stufe 2 (eigen wie
+fremd) wird abgewiesen. `runde` (seit 02.01.2027) ist die Runde, für die der Zettel
 ausgefüllt wurde; passt sie nicht zur laufenden, bleibt er ohne Wirkung. Ohne
 das Feld (ältere Apps, Bot) gilt er für die laufende Runde.
 

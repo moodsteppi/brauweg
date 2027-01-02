@@ -13,7 +13,7 @@ import { describe, it } from 'node:test';
 
 import { eiland } from '../src/adapter.js';
 import { type EilandPartie, erstellePartie } from '../src/partie.js';
-import { DEFAULT_REGELN } from '../src/regeln.js';
+import { DEFAULT_REGELN, RUNDENFRIST_HOECHST_MS } from '../src/regeln.js';
 
 const SAAT = 'deadbeefcafebabe0123456789abcdef';
 
@@ -89,7 +89,8 @@ describe('Bots und amZug', () => {
     assert.equal('botSitze' in eiland.spectatorView!(p), false);
   });
 
-  it('haelt die Zugzeit ueber der Rundenfrist', () => {
-    assert.ok(eiland.meta.zugzeitMs! > DEFAULT_REGELN.rundenMs);
+  it('haelt die Zugzeit ueber jeder erlaubten Rundenfrist', () => {
+    assert.ok(DEFAULT_REGELN.rundenMs <= RUNDENFRIST_HOECHST_MS);
+    assert.ok(eiland.meta.zugzeitMs! > RUNDENFRIST_HOECHST_MS);
   });
 });

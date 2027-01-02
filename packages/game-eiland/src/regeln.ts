@@ -9,6 +9,9 @@
  * abgewiesen; das Feld wird schlicht nicht mehr gelesen.
  */
 
+/** Laengste Rundenfrist, die ein Regelsatz setzen darf (`rundenMs`). */
+export const RUNDENFRIST_HOECHST_MS = 300_000;
+
 export interface EilandRegeln {
   readonly spalten: number;
   readonly zeilen: number;
@@ -267,7 +270,7 @@ export function pruefeRegeln(config: unknown): RegelProblem[] {
   if (rundenMs !== undefined && rundenMs !== null) {
     if (typeof rundenMs !== 'number' || !Number.isInteger(rundenMs)) {
       probleme.push({ path: 'rundenMs', messageKey: 'ruleset.fieldWrongType', severity: 'error' });
-    } else if (rundenMs < 10_000 || rundenMs > 300_000) {
+    } else if (rundenMs < 10_000 || rundenMs > RUNDENFRIST_HOECHST_MS) {
       probleme.push({ path: 'rundenMs', messageKey: 'ruleset.rundenfristAusserhalb', severity: 'error' });
     }
   }
