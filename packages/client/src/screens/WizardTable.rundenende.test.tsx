@@ -20,6 +20,7 @@ vi.mock('../api', () => ({
 }));
 
 import { deckForGame } from '../decks';
+import { suitSymbol } from '../i18n';
 import { GESCHICHTE, verbindungFuer } from '../proben/zauberer/faelle';
 import type { Card, WizardGameView, WizardRoundSummary, WizardRoundView } from '../protocol';
 import type { TableConnection } from '../useTable';
@@ -148,6 +149,29 @@ describe('Zauberer: Rundenende', () => {
     act(() => void vi.advanceTimersByTime(1100));
     expect(stichKarten(container)).toBe(0);
     expect(container.querySelector('.doko-felt')).toBeNull();
+  });
+
+  it('der neue Trumpf bleibt verdeckt, bis Stich und Abrechnung weg sind', () => {
+    const { container, rerender } = render(tisch(verbindung(MITTEN, VORHER)));
+    const neu = verbindung({ ...NEU, trump: 'D', upcard: k(95, 'D', '6') }, NACHHER);
+    rerender(tisch(neu));
+    const karo = suitSymbol('D');
+    const zeile = (): string => container.querySelector('.doko-top-mid')?.textContent ?? '';
+    const plakette = (): string => container.querySelector('.wiz-trumpf-text')?.textContent ?? '';
+
+    // Erst liegt der letzte Stich, dann das Blatt der alten Runde.
+    expect(stichKarten(container)).toBe(4);
+    expect(zeile()).not.toContain(karo);
+    expect(plakette()).toBe('Trumpf');
+    act(() => void vi.advanceTimersByTime(1100));
+    expect(blattDa()).toBe(true);
+    expect(zeile()).not.toContain(karo);
+    expect(plakette()).toBe('Trumpf');
+
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(blattDa()).toBe(false);
+    expect(zeile()).toContain(karo);
+    expect(plakette()).toContain(karo);
   });
 
   it('der Knopf „Letzten Stich ansehen" zeigt zu Rundenbeginn den Stich der Vorrunde', () => {

@@ -469,7 +469,7 @@ export function ZaubererTisch({
               gesamt: view.view.totalRounds,
             })}
           </strong>
-          <span className="muted">{rundenzeile(runde)}</span>
+          <span className="muted">{rundenzeile(zwischenRunden ? null : runde, !dealing)}</span>
         </div>
         <div className="doko-top-right">
           {table?.paused && <span className="doko-badge doko-badge--pause">{t('zauberer.pausiert')}</span>}
@@ -831,10 +831,12 @@ function anzahl(stamm: string, n: number): string {
 }
 
 /** Was gerade laeuft: Handgroesse, Trumpf und wie viel angesagt ist. */
-function rundenzeile(runde: WizardRoundView | null): string {
+function rundenzeile(runde: WizardRoundView | null, trumpfOffen: boolean): string {
   if (!runde) return t('zauberer.zwischenRunden');
 
   const karten = anzahl('zauberer.karten', runde.handSize);
+  // Beim Austeilen liegt die Trumpfkarte noch verdeckt.
+  if (!trumpfOffen) return karten;
   // Das Farbzeichen statt des Namens: Die Zeile steht neben fuenf Knoepfen und
   // brach mit "Trumpf Karo" in die zweite Zeile. Was Trumpf ist, steht ohnehin
   // gross an der Plakette.
@@ -928,7 +930,10 @@ function TrumpfPlakette({
         )}
       </div>
       <span className="wiz-trumpf-text">
-        {runde.trump ? (
+        {runde.upcard && !enthuellt ? (
+          // Solange die Karte verdeckt liegt, nennt auch der Text die Farbe nicht.
+          t('zauberer.trumpf')
+        ) : runde.trump ? (
           <>
             {t('zauberer.trumpf')} <b>{suitSymbol(runde.trump)}</b>
           </>
