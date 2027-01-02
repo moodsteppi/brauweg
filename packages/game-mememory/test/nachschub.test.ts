@@ -108,6 +108,20 @@ test('Auf einem winzigen Brett gibt es keinen Nachschub', () => {
   assert.equal(nachschubMenge(2 * NACHSCHUB_BLOCK, 3), 8);
 });
 
+test('Zu viert reicht ein Brett mit 16 Plaetzen nicht fuer Nachschub', () => {
+  assert.equal(nachschubMenge(16, 3), 8);
+  assert.equal(nachschubMenge(16, 4), 0);
+  assert.equal(nachschubMenge(20, 4), 0);
+  assert.equal(nachschubMenge(24, 4), 16);
+
+  // `holePaar` wirft, sobald kein Paar mehr ganz auf dem Brett liegt.
+  for (let saat = 0; saat < 50; saat++) {
+    let partie = erstellePartie({ ...DEFAULT_REGELN, spalten: 4, zeilen: 4 }, [0, 1, 2, 3], saat);
+    for (let i = 0; i < 20 && !partie.fertig; i++) partie = bisZumZug(holePaar(partie));
+    assert.equal(partie.fertig, true);
+  }
+});
+
 test('Jedes Motiv liegt genau zweimal im Spiel', () => {
   for (const spieler of [2, 3, 4]) {
     const partie = partieMit(spieler);

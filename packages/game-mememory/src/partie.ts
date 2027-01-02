@@ -370,12 +370,15 @@ function altere(partie: MememoryPartie, zugJetzt: number): MememoryPartie['erinn
  * Wie viele Karten ausser den Brettplaetzen noch mitspielen.
  *
  * Null zu zweit. Ab dem dritten Spieler acht je Kopf — aber nur, wenn auf
- * dem Brett ueberhaupt ein ganzer Block frei werden kann. Auf einem winzigen
- * Brett kaeme der Nachschub sonst nie, und die Partie waere nie zu Ende.
+ * dem Brett ueberhaupt ein ganzer Block frei werden kann. Jede Karte im Stapel
+ * kann einer auf dem Brett den Partner nehmen; darueber hinaus muss noch ein
+ * Block Platz haben, also acht Plaetze je Spieler ab dem zweiten. Auf einem
+ * kleineren Brett kaeme der Nachschub womoeglich nie, und die Partie waere nie
+ * zu Ende.
  */
 export function nachschubMenge(plaetze: number, spieler: number): number {
-  if (plaetze < 2 * NACHSCHUB_BLOCK) return 0;
-  return NACHSCHUB_JE_SPIELER * Math.max(0, spieler - 2);
+  const menge = NACHSCHUB_JE_SPIELER * Math.max(0, spieler - 2);
+  return plaetze >= menge + NACHSCHUB_BLOCK ? menge : 0;
 }
 
 export function erstellePartie(
