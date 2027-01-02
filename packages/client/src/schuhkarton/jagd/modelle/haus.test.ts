@@ -67,6 +67,29 @@ const knochen = (h: Hausmodell | Dingmodell, name: string): number[] => {
   h.gruppe.traverse((o: Object3D) => { if (o.name === name) k = o as Bone; });
   return [...k!.matrix.elements];
 };
+/**
+ * Baut beim ersten Gebrauch und merkt sich das Ergebnis. Nicht in `beforeAll`: Dort gilt eine Frist von 10 s, und ein Haus braucht auf einem langsamen Rechner fast so lange.
+ * Gemerkt werden nur Abschriften in Zahlen, nie ein Haus: Davon hielte sonst jede Gruppe eines im Speicher. Keine Probe darf sie verändern.
+ */
+const einmal = <T>(bau: () => T): (() => T) => { let w: { t: T } | null = null; return () => (w ??= { t: bau() }).t; };
+/** Die Matrizen aller Gelenke, die so heißen, in Zahlen abgeschrieben; was `knochen` liefert, nur für viele auf einmal. */
+type Gelenke = ReadonlyMap<string, readonly number[]>;
+const gelenke = (h: Hausmodell, teil: RegExp): Gelenke => { const l = new Map<string, readonly number[]>(); h.gruppe.traverse((o) => { if (teil.test(o.name)) l.set(o.name, [...o.matrix.elements]); }); return l; };
+/** Ein Gelenk, das auf null geschrumpft ist, sieht man nicht. */
+const zuSehen = (l: Gelenke, name: string): boolean => l.get(name)![0] !== 0;
+/** Ecken in Zahlen, je drei eine, mit dem Namen ihres Gelenks: Das Haus dazu ist längst entsorgt. */
+interface Eckenschrift { namen: readonly (string | null)[]; gelenk: Uint16Array; ort: Float64Array }
+function schreibeEcken(h: Hausmodell, teil?: RegExp): Eckenschrift {
+  const l = eckenJe(h, teil), nummern = new Map<string | null, number>(), gelenk = new Uint16Array(l.length), ort = new Float64Array(3 * l.length);
+  l.forEach(([name, e], i) => { if (!nummern.has(name)) nummern.set(name, nummern.size); gelenk[i] = nummern.get(name)!; e.toArray(ort, 3 * i); });
+  return { namen: [...nummern.keys()], gelenk, ort };
+}
+/** Dasselbe wie `ecken`, nur aus der Abschrift; jeder Aufruf gibt neue Vektoren her. */
+function liesEcken({ namen, gelenk, ort }: Eckenschrift, teil = /./): Vector3[] {
+  const passt = namen.map((n) => n === null || teil.test(n)), aus: Vector3[] = [];
+  for (let i = 0; i < gelenk.length; i++) if (passt[gelenk[i]!]) aus.push(new Vector3().fromArray(ort, 3 * i));
+  return aus;
+}
 /** Wo ein Gelenk im Haus ist. Seine eigene Matrix zählt in der Garage in deren Plan. */
 const ortVon = (h: Hausmodell, name: string): Vector3 => { h.gruppe.updateMatrixWorld(true); return new Vector3().setFromMatrixPosition(h.gruppe.getObjectByName(name)!.matrixWorld); };
 const hausFuer = (rolle: 'alien' | 'mensch', guete: 'hoch' | 'niedrig' = 'niedrig'): Hausmodell => { const h = baueHaus({ guete }); h.ansicht(rolle); h.aktualisieren(0); return h; };
@@ -304,20 +327,25 @@ describe('Der Schuhkarton', () => {
     }
     h.entsorgen();
   });
-  it.each(KARTONWEGE.map((d) => [d.art, d.nr, d] as const))('%s %i: Offen leuchtet oben ein Pfeil, und am Boden zeigt einer hin; zu ist er verklebt. Das Alien sieht nichts in der Luft hängen', (art, nr, d) => {
-    const h = hausFuer('mensch'), teil = (was: string): Vector3[] => ecken(h, new RegExp(`^${was}-${nr}-0$`)), nah = (e: Vector3): boolean => Math.hypot(e.x - d.a.x, e.z - d.a.z) < 1.8;
-    h.durchgaenge(alle('offen')); laufe(h, 1);
-    expect(teil('frei').some((e) => nah(e) && e.y > d.a.y + 0.3)).toBe(true);
-    expect(teil('frei').some((e) => imKarton(e) && !nah(e) && e.y < 0.1)).toBe(true);
-    expect(teil('sperre')).toEqual([]);
-    h.durchgaenge(alle('zu')); laufe(h, 1);
-    expect(teil('frei')).toEqual([]);
-    expect(teil('sperre').length > 0).toBe(art !== 'seil');
-    // Der Flicken sitzt auf der Höhe, von der es losgeht, nicht unten.
-    for (const e of teil('sperre')) expect(Math.abs(e.y - d.a.y)).toBeLessThan(1.6);
+  /** Alle Wege durchlaufen dieselben Schritte; ein Haus reicht für alle. */
+  const WEGE = einmal(() => {
+    const h = hausFuer('mensch'), nach = (zustand: DurchgangZustand): Eckenschrift => { h.durchgaenge(alle(zustand)); laufe(h, 1); return schreibeEcken(h, /^(frei|sperre)-\d+-0$|^seil-\d+$/); };
+    const mensch = { offen: nach('offen'), zu: nach('zu') };
     h.ansicht('alien'); laufe(h, 1);
-    if (art !== 'bodenloch') for (const zustand of ['offen', 'zu'] as const) { h.durchgaenge(alle(zustand)); laufe(h, 1); expect([...teil('frei'), ...teil('sperre'), ...ecken(h, new RegExp(`^seil-${nr}$`))]).toEqual([]); }
+    const alien = { offen: nach('offen'), zu: nach('zu') };
     h.entsorgen();
+    return { mensch, alien };
+  });
+  it.each(KARTONWEGE.map((d) => [d.art, d.nr, d] as const))('%s %i: Offen leuchtet oben ein Pfeil, und am Boden zeigt einer hin; zu ist er verklebt. Das Alien sieht nichts in der Luft hängen', (art, nr, d) => {
+    const { mensch, alien } = WEGE(), teil = (l: Eckenschrift, was: string): Vector3[] => liesEcken(l, new RegExp(`^${was}-${nr}-0$`)), nah = (e: Vector3): boolean => Math.hypot(e.x - d.a.x, e.z - d.a.z) < 1.8;
+    expect(teil(mensch.offen, 'frei').some((e) => nah(e) && e.y > d.a.y + 0.3)).toBe(true);
+    expect(teil(mensch.offen, 'frei').some((e) => imKarton(e) && !nah(e) && e.y < 0.1)).toBe(true);
+    expect(teil(mensch.offen, 'sperre')).toEqual([]);
+    expect(teil(mensch.zu, 'frei')).toEqual([]);
+    expect(teil(mensch.zu, 'sperre').length > 0).toBe(art !== 'seil');
+    // Der Flicken sitzt auf der Höhe, von der es losgeht, nicht unten.
+    for (const e of teil(mensch.zu, 'sperre')) expect(Math.abs(e.y - d.a.y)).toBeLessThan(1.6);
+    if (art !== 'bodenloch') for (const zustand of ['offen', 'zu'] as const) expect([...teil(alien[zustand], 'frei'), ...teil(alien[zustand], 'sperre'), ...liesEcken(alien[zustand], new RegExp(`^seil-${nr}$`))]).toEqual([]);
   });
   it('die Leiter lehnt innen an der Pappe, vom Boden bis über den Rand; dem Alien ragt sie nicht höher als die Pappe in den Blick', () => {
     const h = hausFuer('mensch'), an = (e: Vector3): boolean => imKarton(e) && Math.abs(e.z - LEITER.a.z) < 0.5 && e.x > KARTON.x0 + 0.1 && e.x < LEITER.a.x - 0.15;
@@ -406,63 +434,95 @@ describe('Ausgänge und Durchgänge', () => {
     }
   });
 
+  // Jeder Ausgang durchläuft in seiner Gruppe dieselben Schritte. Darum gibt es je Gruppe nur ein Haus; nach jedem Schritt werden die Gelenke aller Ausgänge abgeschrieben, und jede Probe liest ihre eigenen.
+  const ZU_UND_OFFEN = einmal(() => {
+    const h = baueHaus({ guete: 'niedrig' }), nach = (zustand: DurchgangZustand): Gelenke => { h.durchgaenge(alle(zustand)); return gelenke(h, /^(sperre|frei)-\d+-0$/); };
+    const l = { zu: nach('zu'), offen: nach('offen') };
+    h.entsorgen();
+    return l;
+  });
   // Die Öffnungen der Rohre und die Rutsche sind immer offen: An ihnen hängt nichts. Die Luke im Raumschiff ist geheim und verrät sich nicht. Am Loch zur Garage sieht man die Bretter selbst. Und der gegrabene Ausgang ist unten im Tunnel (unten.test.ts).
   it.each(DURCHGAENGE.filter((d) => !['rohrloch', 'grabung', 'bretterloch', 'rutsche', 'schiffsluke', 'flieger', 'steigrohr', 'farbrohr', 'filter', ...Object.keys(WILDFLUCHTEN)].includes(d.art)).map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
-    const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, `${was}-${nr}-0`)[0] !== 0;
-    h.durchgaenge(alle('zu'));
-    expect([da('sperre'), da('frei')]).toEqual([true, false]);
-    h.durchgaenge(alle('offen'));
-    expect([da('sperre'), da('frei')]).toEqual([false, true]);
-    h.entsorgen();
+    const { zu, offen } = ZU_UND_OFFEN(), bild = (l: Gelenke): boolean[] => [zuSehen(l, `sperre-${nr}-0`), zuSehen(l, `frei-${nr}-0`)];
+    expect(bild(zu)).toEqual([true, false]);
+    expect(bild(offen)).toEqual([false, true]);
   });
 
+  const NACHGESEHEN = einmal(() => {
+    const h = baueHaus({ guete: 'niedrig' }), teile = /^(frei|sperre)-\d+-0$|^balken-\d+$/;
+    h.durchgaenge(alle('verriegelt')); const verriegelt = gelenke(h, teile);
+    h.neu(); h.durchgaenge(DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: 'unbekannt', riegel: 3, auf: 0, fortschritt: 0, farbe: null, drin: false }))); const unbekannt = gelenke(h, teile);
+    h.entsorgen();
+    return { verriegelt, unbekannt };
+  });
   it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Solange niemand nachgesehen hat, hängt nichts da, was verrät, ob es hinausgeht', (_, nr) => {
-    const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, was)[0] !== 0;
-    const bild = (): boolean[] => [da(`frei-${nr}-0`), da(`sperre-${nr}-0`), da(`balken-${nr}`)];
-    h.durchgaenge(alle('verriegelt')); expect(bild()).toEqual([true, false, true]);
-    h.neu(); h.durchgaenge(DURCHGAENGE.map((d) => ({ nr: d.nr, zustand: 'unbekannt', riegel: 3, auf: 0, fortschritt: 0, farbe: null, drin: false })));
-    expect(bild()).toEqual([false, false, false]);
-    h.entsorgen();
+    const { verriegelt, unbekannt } = NACHGESEHEN(), bild = (l: Gelenke): boolean[] => [`frei-${nr}-0`, `sperre-${nr}-0`, `balken-${nr}`].map((was) => zuSehen(l, was));
+    expect(bild(verriegelt)).toEqual([true, false, true]);
+    expect(bild(unbekannt)).toEqual([false, false, false]);
   });
 
-  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Schild und Boden haben die Farbe des Ausgangs, immer genau eine; vernagelt oder unbekannt keine', (_, nr) => {
-    const h = baueHaus({ guete: 'niedrig' }), bunt = (): number[] => [0, 1, 2].filter((i) => knochen(h, `farbe-${nr}-${i}`)[0] !== 0);
-    for (const farbe of [0, 1, 2] as const) { h.neu(); h.durchgaenge(alle('verriegelt', 0, farbe)); expect(bunt()).toEqual([farbe]); }
+  const FARBEN = einmal(() => {
+    const h = baueHaus({ guete: 'niedrig' }), schreibe = (teil = /^farbe-\d+-\d$/): Gelenke => gelenke(h, teil);
+    const neueRunde = ([0, 1, 2] as const).map((farbe) => { h.neu(); h.durchgaenge(alle('verriegelt', 0, farbe)); return [farbe, schreibe()] as const; });
     // Mitten in der Runde tauscht niemand die Farbe; eine neue Runde ohne neu() soll trotzdem stimmen.
-    h.durchgaenge(alle('verriegelt', 0, 0)); expect(bunt()).toEqual([0]);
-    h.durchgaenge(alle('offen', 3, 0)); expect(bunt()).toEqual([0]);
-    h.durchgaenge(alle('zu')); expect(bunt()).toEqual([]);
-    // Die Menschen sehen beides erst, wenn sie ihn freigeschaltet haben.
-    h.neu(); h.durchgaenge(alle('verriegelt', 0, 1), () => false); expect(bunt()).toEqual([]);
-    h.durchgaenge(alle('verriegelt', 0, 1), (d) => d.nr === nr); expect(bunt()).toEqual([1]);
+    h.durchgaenge(alle('verriegelt', 0, 0)); const getauscht = schreibe();
+    h.durchgaenge(alle('offen', 3, 0)); const offen = schreibe();
+    h.durchgaenge(alle('zu')); const zu = schreibe();
+    // Die Menschen sehen beides erst, wenn sie ihn freigeschaltet haben. Wer freigeschaltet ist, hängt an der Nummer; vorher steht das Haus jedes Mal wieder wie nach `zu`.
+    const frei = new Map(IM_HAUS.map(({ nr }) => {
+      const eigene = new RegExp(`^farbe-${nr}-\\d$`);
+      h.durchgaenge(alle('zu')); h.neu();
+      h.durchgaenge(alle('verriegelt', 0, 1), () => false); const ohne = schreibe(eigene);
+      h.durchgaenge(alle('verriegelt', 0, 1), (d) => d.nr === nr); const mit = schreibe(eigene);
+      return [nr, { ohne, mit }] as const;
+    }));
     h.entsorgen();
+    return { neueRunde, getauscht, offen, zu, frei };
+  });
+  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Schild und Boden haben die Farbe des Ausgangs, immer genau eine; vernagelt oder unbekannt keine', (_, nr) => {
+    const { neueRunde, getauscht, offen, zu, frei } = FARBEN(), bunt = (l: Gelenke): number[] => [0, 1, 2].filter((i) => zuSehen(l, `farbe-${nr}-${i}`));
+    expect(neueRunde.map(([farbe]) => farbe)).toEqual([0, 1, 2]);
+    for (const [farbe, l] of neueRunde) expect(bunt(l)).toEqual([farbe]);
+    expect(bunt(getauscht)).toEqual([0]);
+    expect(bunt(offen)).toEqual([0]);
+    expect(bunt(zu)).toEqual([]);
+    expect(bunt(frei.get(nr)!.ohne)).toEqual([]);
+    expect(bunt(frei.get(nr)!.mit)).toEqual([1]);
   });
 
+  const GEFLICKT = einmal(() => {
+    const h = baueHaus({ guete: 'niedrig' }), geflickt = (z: 'offen' | 'verriegelt') => alle(z).map((d) => ({ ...d, geflickt: true as const })), nach = (d: DurchgangSicht[]): Gelenke => { h.durchgaenge(d); return gelenke(h, /^spur-\d+$/); };
+    const l = { verriegelt: nach(alle('verriegelt')), offen: nach(alle('offen')), zugemacht: nach(geflickt('verriegelt')), wiederOffen: nach(geflickt('offen')) };
+    h.neu(); const neueRunde = nach(alle('verriegelt'));
+    h.entsorgen();
+    return { ...l, neueRunde };
+  });
   it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: Was die Waffe des Alien daran geklebt hat, hängt erst nach dem Zumachen da und nur, bis er wieder aufgeht', (_, nr) => {
-    const h = baueHaus({ guete: 'niedrig' }), da = (): boolean => knochen(h, `spur-${nr}`)[0] !== 0, geflickt = (z: 'offen' | 'verriegelt') => alle(z).map((d) => ({ ...d, geflickt: true as const }));
-    h.durchgaenge(alle('verriegelt')); expect(da()).toBe(false);
-    h.durchgaenge(alle('offen')); expect(da()).toBe(false);
-    h.durchgaenge(geflickt('verriegelt')); expect(da()).toBe(true);
-    h.durchgaenge(geflickt('offen')); expect(da()).toBe(false);
-    h.neu(); h.durchgaenge(alle('verriegelt')); expect(da()).toBe(false);
-    h.entsorgen();
+    const l = GEFLICKT(), da = (s: Gelenke): boolean => zuSehen(s, `spur-${nr}`);
+    expect(da(l.verriegelt)).toBe(false);
+    expect(da(l.offen)).toBe(false);
+    expect(da(l.zugemacht)).toBe(true);
+    expect(da(l.wiederOffen)).toBe(false);
+    expect(da(l.neueRunde)).toBe(false);
   });
 
-  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: verriegelt hängen die Schlösser davor, jedes geknackte fällt ab, und offen geht es auf', (_, nr) => {
-    const h = baueHaus({ guete: 'niedrig' }), haengen = (): number => [0, 1, 2, 3].filter((i) => knochen(h, `schloss-ausgang-${nr}-${i}`)[0] !== 0 || knochen(h, `schloss-ausgang-${nr}-${i}`)[2] !== 0).length;
-    h.durchgaenge(alle('verriegelt'));
-    const zu = knochen(h, `teil-${nr}-0`), balken = knochen(h, `balken-${nr}`);
-    expect(haengen()).toBe(3);
-    h.durchgaenge(alle('verriegelt', 1));
-    laufe(h, 1.5);
-    expect(haengen()).toBe(2);
-    expect(knochen(h, `teil-${nr}-0`)).toEqual(zu);
-    h.durchgaenge(alle('offen', 3));
-    laufe(h, 1.5);
-    expect(haengen()).toBe(0);
-    expect(Math.hypot(...knochen(h, `teil-${nr}-0`).map((x, i) => x - zu[i]!))).toBeGreaterThan(0.5);
-    expect(knochen(h, `balken-${nr}`)).not.toEqual(balken);
+  const SCHLOESSER = einmal(() => {
+    const h = baueHaus({ guete: 'niedrig' }), schreibe = (): Gelenke => gelenke(h, /^schloss-ausgang-\d+-\d$|^teil-\d+-0$|^balken-\d+$/);
+    h.durchgaenge(alle('verriegelt')); const verriegelt = schreibe();
+    h.durchgaenge(alle('verriegelt', 1)); laufe(h, 1.5); const geknackt = schreibe();
+    h.durchgaenge(alle('offen', 3)); laufe(h, 1.5); const offen = schreibe();
     h.entsorgen();
+    return { verriegelt, geknackt, offen };
+  });
+  it.each(IM_HAUS.map((d) => [d.art, d.nr] as const))('%s: verriegelt hängen die Schlösser davor, jedes geknackte fällt ab, und offen geht es auf', (_, nr) => {
+    const { verriegelt, geknackt, offen } = SCHLOESSER(), haengen = (l: Gelenke): number => [0, 1, 2, 3].map((i) => l.get(`schloss-ausgang-${nr}-${i}`)!).filter((m) => m[0] !== 0 || m[2] !== 0).length;
+    const zu = verriegelt.get(`teil-${nr}-0`)!, balken = verriegelt.get(`balken-${nr}`)!;
+    expect(haengen(verriegelt)).toBe(3);
+    expect(haengen(geknackt)).toBe(2);
+    expect(geknackt.get(`teil-${nr}-0`)!).toEqual(zu);
+    expect(haengen(offen)).toBe(0);
+    expect(Math.hypot(...offen.get(`teil-${nr}-0`)!.map((x, i) => x - zu[i]!))).toBeGreaterThan(0.5);
+    expect(offen.get(`balken-${nr}`)!).not.toEqual(balken);
   });
 
   it('das Erdloch hinter der Außenwand ist erst da, wenn unten jemand durch ist', () => {
