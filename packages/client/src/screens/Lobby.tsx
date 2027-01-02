@@ -7,7 +7,7 @@ import { imUmfang } from '../umfang';
 import { tf, tn } from '../i18n/einsetzen';
 import type { BotLevel } from '../protocol';
 import { regelBild } from '../regelbilder';
-import { regelSchalter } from '../regelschalter';
+import { regelSchalter, schalteRegel } from '../regelschalter';
 import { HbBlatt } from './HbBlatt';
 import { SpielAbschnitt, SpielRahmen, SpielWahl } from './SpielEinstieg';
 import { CodeBeitritt } from '../minispiele/partykiste/Beitrittscode';
@@ -683,7 +683,7 @@ function RegelSheet({
           key={key}
           className={`regel${value ? ' is-on' : ''}`}
           aria-pressed={!!value}
-          onClick={() => onChange({ ...config, [key]: !value })}
+          onClick={() => onChange(schalteRegel(config, key, !value))}
         >
           <span className="regel-bild" aria-hidden="true">
             {regelBild(key)}

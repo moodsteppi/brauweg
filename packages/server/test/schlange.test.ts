@@ -303,6 +303,15 @@ test('Die Dauer des Servers liegt zwischen 10 und 20 Sekunden', () => {
   }
 });
 
+test('Ein Feld ohne Wirkung trennt die Suche nicht, eine echte Hausregel schon', () => {
+  const { schlange } = aufbau();
+  schlange.betritt('doppelkopf', 'anna', { hochzeit: false, stilleHochzeit: false });
+  schlange.betritt('doppelkopf', 'bert', { hochzeit: false, stilleHochzeit: true });
+  schlange.betritt('doppelkopf', 'cara', { hochzeit: true, stilleHochzeit: true });
+  assert.deepEqual(schlange.stand('doppelkopf', 'anna').wartende, ['anna', 'bert']);
+  assert.deepEqual(schlange.stand('doppelkopf', 'cara').wartende, ['cara']);
+});
+
 test('Der Suchstand nennt den Regelsatz des Fensters — auch dem, der mit einem anderen kam (08.12.2026, Kart-Vorladen)', () => {
   const { schlange } = aufbau();
   const erster = { strecke: 'bergwerk', variante: 'zufall' };

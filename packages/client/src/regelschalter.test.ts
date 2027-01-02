@@ -2,7 +2,7 @@
 import { makeRuleSet } from '@brauweg/game-doppelkopf';
 import { describe, expect, it } from 'vitest';
 import { t } from './i18n';
-import { regelSchalter } from './regelschalter';
+import { regelSchalter, schalteRegel } from './regelschalter';
 import { regelListe } from './startseite/regelListe';
 
 describe('Schalter im Regelblatt', () => {
@@ -17,6 +17,15 @@ describe('Schalter im Regelblatt', () => {
     expect(namen).toContain('hochzeit');
     expect(namen).toContain('armutAnnounceReturnedTrumps');
     expect(namen.filter((key) => t(`regel.${key}`) === `regel.${key}`)).toEqual([]);
+  });
+
+  it('schaltet die stille Hochzeit mit der Hochzeit um, sonst nichts nebenbei', () => {
+    const an = { ...makeRuleSet() };
+    const aus = schalteRegel(an, 'hochzeit', false);
+    expect(aus).toEqual({ ...an, hochzeit: false, stilleHochzeit: false });
+    expect(schalteRegel(aus, 'hochzeit', true)).toEqual(an);
+    expect(schalteRegel(an, 'armut', false)).toEqual({ ...an, armut: false });
+    expect(schalteRegel({ hochzeit: true }, 'hochzeit', false)).toEqual({ hochzeit: false });
   });
 
   it('nennt auch die Geberwahl beim Schwimmen beim Namen', () => {
