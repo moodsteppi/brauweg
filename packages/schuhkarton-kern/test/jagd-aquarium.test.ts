@@ -1,8 +1,8 @@
 /** Das große Aquarium: hinein und hinaus, Schwimmen, Fische, Quallen, die Hand im Wasser, Kisten und der Ausgang durch den Filter. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BECKEN, DECKEL, FILTERKASTEN, FILTERKLAPPE, FILTERPLATZ, QUALLENFELD, REITFISCHE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WASSERSPIEGEL } from '../src/jagd/aquarium.js';
-import { DURCHGAENGE, FEST, KAESTEN, istFrei, kreisGegen, stehtImWeg } from '../src/jagd/arena.js';
+import { BECKEN, DECKEL, FILTERKASTEN, FILTERKLAPPE, FILTERPLATZ, HOEHLENECKE, QUALLENFELD, REITFISCHE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WASSERSPIEGEL } from '../src/jagd/aquarium.js';
+import { DURCHGAENGE, FEST, KAESTEN, KASTENMASS, istFrei, kreisGegen, stehtImWeg } from '../src/jagd/arena.js';
 import { freierWeg } from '../src/jagd/beckenkoerper.js';
 import { WASSER, fischlage, imWasser, quallenlage } from '../src/jagd/beckenleben.js';
 import { lauffigurVon, menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
@@ -90,6 +90,8 @@ test('Wer am Rand von Wrack, Sims oder Höhle hinabsinkt, rutscht daneben und st
 });
 
 test('Neben keiner Kiste ist ein Spalt, in dem man beim Hinabsinken klemmt', () => {
+  const [hoehle] = UNTERWASSERKISTEN;
+  assert.deepEqual([HOEHLENECKE.x1, HOEHLENECKE.z0, HOEHLENECKE.hoehe], [hoehle!.x + KASTENMASS.b / 2, hoehle!.z - KASTENMASS.t / 2, KASTENMASS.h], 'der Stein hinter der Kiste ist so groß wie sie');
   for (const k of UNTERWASSERKISTEN) for (let dx = -1; dx <= 1; dx += 0.1) for (let dz = -1; dz <= 1; dz += 0.1) {
     const p = { x: k.x + dx, y: k.y + 0.75, z: k.z + dz };
     if (!istFrei(p.x, p.y, p.z, HAUS) || !imWasser(p)) continue;

@@ -47,7 +47,12 @@ export const FILTERKASTEN = { x0: FILTERKLAPPE.x - 1.25, x1: FILTERKLAPPE.x + 1.
 export const FILTERPLATZ: Punkt3 = { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKASTEN.z0 - MENSCH.radius - 0.05 };
 /** Quallen schweben wie ein Vorhang vor dem Filter. So weit weg, dass keine den trifft, der dort arbeitet. Zwischen ihnen ist immer wieder eine Lücke. */
 export const QUALLENFELD = { x0: 57.6, x1: 63.6, y0: 5, y1: 9.2, z0: 59.9, z1: 62.1, anzahl: 7 } as const;
-/** Hier stehen Kisten: hinten in der Ecke der Höhle, damit die Kamera zwischen ihr und dem Mund Platz hat (dicht an beiden Wänden, damit niemand in einem Spalt dahinter klemmt), am Wrack und oben auf dem Riff. */
-export const UNTERWASSERKISTEN: readonly Punkt3[] = [{ x: 47.7, y: 0, z: 63.45 }, { x: 53.8, y: 0, z: 63 }, { x: 48.4, y: RIFFSIMS.hoehe, z: 62.8 }];
+/** Hier stehen Kisten: hinten in der Ecke der Höhle, damit die Kamera zwischen ihr und dem Mund Platz hat, am Wrack und oben auf dem Riff. */
+export const UNTERWASSERKISTEN: readonly Punkt3[] = [{ x: 47.95, y: 0, z: 63.2 }, { x: 53.8, y: 0, z: 63 }, { x: 48.4, y: RIFFSIMS.hoehe, z: 62.8 }];
+/**
+ * Die Ecke hinter der Höhlenkiste ist Fels bis auf ihre Höhe. Gezeichnet wölbt sich die Höhle, und noch weiter hinten steckte die Kiste zum Teil darin; ohne diesen Stein klemmte man beim Absinken
+ * im Spalt dahinter.
+ */
+export const HOEHLENECKE = { x0: BECKEN.x0 + BECKEN.glas, x1: UNTERWASSERKISTEN[0]!.x + 0.45, z0: UNTERWASSERKISTEN[0]!.z - 0.35, z1: RIFFHOEHLE.z1, hoehe: 0.5 } as const;
 /** So viele große Fische lassen sich reiten. Jeder schwimmt seine eigene Runde. */
 export const REITFISCHE = 4;
