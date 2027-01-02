@@ -609,13 +609,32 @@ export function StartGruppe({
   // oder jemand allein vom Web in die App wechselt.
   // Ebenso der Raid in der App: Seine Seite fehlt dort im Bündel, der Server nähme die Zusage aber an.
   const raidFehlt = inApp && g?.ziel === 'raid' && !allein && !ichFuehre;
-  const gesperrtHier = raidFehlt || (((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel));
+  // Und der Schuhkarton hinter geschlossenem Türchen: Beim Start stünde man vor „Schuhkarton gibt es hier noch nicht“.
+  const kartonWahl = g?.ziel === 'schuhkarton' && !allein && !ichFuehre;
+  const kartonFehlt = kartonWahl && !imUmfang('schuhkarton');
+  // Ob die Tür zu ist, sagt nur der letzte Abruf von /api/me, und der kann veraltet sein (App über Mitternacht offen).
+  // Die Schuhkarton-Seite fragt selbst frisch nach, darum hier auch: einmal, sobald die Tür zu scheint, und beim Tippen.
+  const kartonWahlJetzt = useRef(kartonWahl);
+  kartonWahlJetzt.current = kartonWahl;
+  const tuerAbruf = useRef<Promise<void> | null>(null);
+  const [, setTuerStand] = useState(0);
+  const [tuerTipp, setTuerTipp] = useState(false);
+  const frageTuer = (): Promise<void> =>
+    (tuerAbruf.current ??= api.me(true).then(() => {}, () => {}).then(() => {
+      tuerAbruf.current = null;
+      // Umfang und Kalender setzt api.me() außerhalb von React; neu zeichnen muss man selbst.
+      setTuerStand((n) => n + 1);
+    }));
+  useEffect(() => {
+    if (kartonFehlt) void frageTuer();
+  }, [kartonFehlt]);
+  const gesperrtHier = raidFehlt || kartonFehlt || (((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel));
   // Die Vorgabe des Servers für neue Gruppen (siehe „Eine neue Gruppe“ unten) hat niemand gewählt: Steht Golf hier
   // nicht im Katalog, startet die Führung ihr Ersatzspiel, und das sehen auch die anderen.
   const serverVorgabe = !!g && !g.arena && !g.ziel && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
   // Was sonst nicht im Katalog steht („bald“, Türchen noch zu), fehlt nur nach Stand dieses Geräts. Die Liste kann
   // veraltet sein (App über Mitternacht offen), darum sagt man trotzdem zu, und der Server entscheidet. Bei Arenen
-  // und Spielen mit eigener Seite sperrt der Client hier nichts.
+  // sperrt der Client nichts; Spiele mit eigener Seite sperrt schon `gesperrtHier`.
   const serverEntscheidet = !alterServer && !!g && !allein && !ichFuehre && !g.arena && !g.ziel && !serverVorgabe;
   const imKatalog = katalog.some((m) => m.spiel === gewuenscht.spiel);
   const fehltHier = gesperrtHier || (serverEntscheidet && spieleliste !== null && !imKatalog);
@@ -626,7 +645,7 @@ export function StartGruppe({
   useEffect(() => setAngenommenFuer((alt) => (alt === zusage ? alt : null)), [wahl, zusage]);
   const angenommen = !gesperrtHier && zusage !== null && angenommenFuer === zusage;
   // `gewaehlt` steht nur für ein Spiel, das hier nicht im Katalog ist: Name, Bild und Look kommen dann nicht von ihm.
-  // Das gilt auch, wo man ohne Hinweis zusagt (Schuhkarton, Arena, Liste noch nicht da), und für jede laufende Suche.
+  // Das gilt auch, wo man ohne Hinweis zusagt (Arena, Liste noch nicht da), und für jede laufende Suche.
   const ersatz = fehltHier || (!imKatalog && !!g && (!!g.suche || (!allein && !ichFuehre && !alterServer && !serverVorgabe)));
   const wahlName = ersatz ? spielName(g?.suche?.gameId ?? gewuenscht.spiel) ?? t('sg.wahl.ohneName') : gewaehlt.name;
   const spielZeile = gesperrtHier || (fehltHier && !angenommen && !g?.suche) ? t('sg.wahl.fehltHier') : wahlName;
@@ -892,6 +911,16 @@ export function StartGruppe({
   const spielen = (): void => {
     // Ab zwei Leuten ist der große Knopf für alle „Bereit?“; wer schon zugesagt hat, nimmt zurück.
     if (!allein && (ichBereit || !ichFuehre)) {
+      if (kartonFehlt && !ichBereit) {
+        if (tuerTipp) return;
+        setTuerTipp(true);
+        // Nicht von selbst zusagen: `bereit` nennt kein Spiel, und die Führung kann inzwischen etwas anderes gewählt haben.
+        void frageTuer().then(() => {
+          setTuerTipp(false);
+          if (kartonWahlJetzt.current && !imUmfang('schuhkarton')) melde(t('sg.meldung.fehltHier'), undefined, { dauer: 6000 });
+        });
+        return;
+      }
       // Für ein Spiel, das es hier nicht gibt, sagt niemand zu: Der Start setzte einen an einen Tisch, den man nicht sieht.
       // Zurücknehmen geht, hilft am alten Server aber nicht: Der startet auch ohne Zusagen. Darum steht der Ausweg immer da.
       if (gesperrtHier) melde(t(raidFehlt ? 'sg.meldung.raidFehltGruppe' : 'sg.meldung.fehltHier'), undefined, { dauer: 6000 });
@@ -1022,7 +1051,11 @@ export function StartGruppe({
     wahlVorher.current = gruppenWahl;
     if (!vorher || !gruppenWahl || ichFuehre) return;
     const [gruppeVorher] = vorher.split(' ');
-    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(fehltHier ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: wahlName }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    if (gruppeVorher !== g?.id || vorher === gruppenWahl) return;
+    const sage = (fehlt: boolean): void => melde(fehlt ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: wahlName }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    // Dass die Tür zu ist, kann veraltet sein: erst die Antwort abwarten, sonst widerspräche die Blase gleich dem Knopf.
+    if (kartonFehlt) void frageTuer().then(() => { if (kartonWahlJetzt.current) sage(!imUmfang('schuhkarton')); });
+    else sage(fehltHier);
   }, [gruppenWahl]);
   useEffect(() => {
     if (g?.vorschlagAbgelehnt) melde(t('sg.blase.abgelehnt'), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
@@ -1198,7 +1231,7 @@ export function StartGruppe({
 
   const vorschlagsbild = (spiel: string): Vorschlagsbild => {
     const eintrag = katalog.find((k) => k.spiel === spiel);
-    return { name: eintrag?.name ?? spiel, bild: eintrag?.bild ?? modusBild(spiel) };
+    return { name: eintrag?.name ?? spielName(spiel) ?? t('sg.wahl.ohneName'), bild: eintrag?.bild ?? modusBild(spiel) };
   };
   const offenerVorschlag = mitglieder.find((m) => m.id === vorschlagVon && m.vorschlag);
   // Alles, was sich hier über die Startseite legt. Ein neues Fenster gehört mit hinein, sonst springt
@@ -1330,8 +1363,8 @@ export function StartGruppe({
             disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || sekunden === 0 || nurZusehen)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!allein && ichBereit && !sucht && sekunden == null) || undefined}
-            data-wartet={bereitWartet || undefined}
-            aria-disabled={bereitWartet || undefined}
+            data-wartet={bereitWartet || (tuerTipp && kartonFehlt && !ichBereit) || undefined}
+            aria-disabled={bereitWartet || (tuerTipp && kartonFehlt && !ichBereit) || undefined}
             aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: spielZeile })}
           >
             <span className="sg-medaillon" aria-hidden="true">

@@ -17,6 +17,8 @@ const ARENA_NAMEN: Readonly<Record<string, string>> = { 'ice-clash': 'Bro Ice Cl
 /** Wie ein Spiel heißt, auch wenn es hier nicht im Katalog steht; null, wenn diese Fassung es nicht kennt. */
 export function spielName(kennung: string): string | null {
   if (kennung === 'schuhkarton') return t('schuhkarton.titel');
+  // In der App fehlt der Raid im Katalog, vorgeschlagen werden kann er dort trotzdem.
+  if (kennung === 'raid') return 'Göttingen Raid';
   return ARENA_NAMEN[kennung] ?? (hatText(`game.${kennung}`) ? t(`game.${kennung}`) : null);
 }
 
