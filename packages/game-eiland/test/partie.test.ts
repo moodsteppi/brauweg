@@ -741,6 +741,51 @@ describe('Gebote', () => {
     assert.equal(stand.bau?.[dahinter], 0);
   });
 
+  /*
+   * Gekreuzte Ketten: 0 (Sitz 0) | 1 und 2 (frei) | 3 (Sitz 1). Feld 1 ist
+   * Rand fuer Sitz 0 und Kette fuer Sitz 1, Feld 2 umgekehrt.
+   */
+  const gekreuzt = (): EilandPartie =>
+    brett(
+      { 0: { sitz: 0, stufe: 2 }, 3: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 3 - GRUNDKONTINGENT, 1: 2 - GRUNDKONTINGENT } },
+    );
+  const meldung = (stand: EilandPartie, platz: number) =>
+    stand.letzte?.felder.find((f) => f.platz === platz);
+
+  it('Kette: zaehlt auch, wenn der Gegner auf das vordere Feld nur per Kette bietet', () => {
+    const dahinter = 1 + spalten;
+    const stand = runde(gekreuzt(), [1, 1, dahinter], [2, 1]);
+    // Feld 1 geht 2:1 an Sitz 0, also zaehlt auch sein Feld dahinter.
+    assert.equal(stand.besitzer[1], 0);
+    assert.equal(stand.stufe[1], 1, 'der Gegner hat hier mitgeboten');
+    assert.equal(stand.besitzer[dahinter], 0);
+    assert.equal(stand.besitzer[2], 1);
+    assert.deepEqual(meldung(stand, dahinter)?.kettenbruch, []);
+    // Die Kette des Gegners zaehlte und verlor: ein Kampf, kein Bruch.
+    assert.deepEqual(meldung(stand, 1)?.kettenbruch, []);
+    assert.deepEqual(stand.letzte?.kaempfe, [{ platz: 1, sieger: 0, einsatz: [0, 1] }]);
+  });
+
+  it('gekreuzte Ketten: die sichere zaehlt zuerst und kann die andere brechen', () => {
+    const stand = runde(gekreuzt(), [1, 1, 2], [2, 1]);
+    // Sitz 0 bekommt Feld 1 in jedem Fall. Seine Kette macht Feld 2 zum Patt,
+    // und damit verliert Sitz 1 das vordere Feld seiner eigenen Kette.
+    assert.equal(stand.besitzer[1], 0);
+    assert.equal(stand.umkaempft[2], true);
+    assert.deepEqual(meldung(stand, 2)?.kettenbruch, []);
+    assert.deepEqual(meldung(stand, 1)?.kettenbruch, [1]);
+    assert.deepEqual(meldung(stand, 1)?.gebote, { 0: 2, 1: 1 }, 'geflogen ist sie trotzdem');
+  });
+
+  it('gekreuzte Ketten im Kreis: keine zaehlt, jeder behaelt sein vorderes Feld', () => {
+    const stand = runde(gekreuzt(), [1, 2], [2, 1]);
+    assert.equal(stand.besitzer[1], 0);
+    assert.equal(stand.besitzer[2], 1);
+    assert.deepEqual(meldung(stand, 1)?.kettenbruch, [1]);
+    assert.deepEqual(meldung(stand, 2)?.kettenbruch, [0]);
+  });
+
   it('ein erobertes Haus wechselt den Besitzer samt Einkommen', () => {
     const front = brett(
       { 0: { sitz: 0, stufe: 2 }, 1: { sitz: 1, haus: true }, 2: { sitz: 1, stufe: 2 } },

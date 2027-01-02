@@ -32,7 +32,8 @@
  * Randziel desselben Zettels grenzt, darf mitgeboten werden; es zaehlt nur,
  * wenn das vordere Feld in dieser Runde wirklich an den Bieter geht. Sonst
  * verfallen seine Kacheln dort. Weiter als zwei Felder in die Tiefe geht es
- * nicht.
+ * nicht. Kreuzen sich zwei Ketten, werden sie vor allen Feldern geklaert
+ * (`klaereKetten`).
  *
  * Ebenfalls seit der zweiten Regelrunde:
  *   - UEBERSCHUSS: Mehr Kacheln auf einem freien Feld als noetig, und der
@@ -844,8 +845,9 @@ export function fristAbgelaufen(partie: EilandPartie): EilandPartie {
 
 /**
  * Ein Feld entscheiden. Reine Funktion des Bretts zu Rundenbeginn und der
- * Gebote auf GENAU diesem Feld — kein Feld haengt am Ausgang eines anderen,
- * und deshalb spielt auch keine Reihenfolge eine Rolle.
+ * Gebote auf GENAU diesem Feld. Ob ein Kettengebot dazugehoert, steht fest,
+ * bevor hier entschieden wird (`klaereKetten`); deshalb spielt die
+ * Reihenfolge der Felder keine Rolle.
  */
 function entscheide(
   partie: EilandPartie,
@@ -952,6 +954,60 @@ function entscheide(
   return { ergebnis: 'nichts', ...unveraendert };
 }
 
+/** Kacheln auf einem Kettenfeld, mit den Randzielen, an denen es haengt. */
+interface Kettengebot {
+  readonly platz: number;
+  readonly sitz: number;
+  readonly n: number;
+  readonly anker: readonly number[];
+}
+
+/**
+ * Welche Ketten zaehlen? `gebote` sind die Randgebote, sie stehen fest.
+ *
+ * Eine Kette zaehlt, wenn ihr vorderes Feld an den Bieter geht. Auf genau
+ * diesem Feld kann aber die Kette des Gegners liegen, und die haengt
+ * vielleicht selbst an einem umstrittenen Feld. Gerechnet wird deshalb in
+ * Runden: Wer vorne auch GEGEN alle noch offenen Ketten gewinnt, dessen Kette
+ * zaehlt; wer vorne selbst OHNE sie nicht gewinnt, dessen Kette ist gebrochen.
+ * Mit jeder geklaerten Kette wird die naechste entscheidbar. Was uebrig
+ * bleibt, haengt im Kreis aneinander — jede zaehlte nur, wenn die andere nicht
+ * zaehlt. Dann zaehlt keine davon: Jede andere Wahl bevorzugte einen Sitz.
+ *
+ * Geaendert wird erst, wenn eine Runde ganz durchgerechnet ist, sonst haenge
+ * das Ergebnis an der Reihenfolge der Sitze.
+ */
+function klaereKetten(
+  partie: EilandPartie,
+  gebote: ReadonlyMap<number, ReadonlyMap<number, number>>,
+  ketten: readonly Kettengebot[],
+): { gueltig: Kettengebot[]; gebrochen: Kettengebot[] } {
+  const gueltig: Kettengebot[] = [];
+  const gebrochen: Kettengebot[] = [];
+  let offen = [...ketten];
+
+  /** Ginge ein vorderes Feld an den Bieter, wenn neben den sicheren Geboten `dazu` zaehlte? */
+  const haelt = (kette: Kettengebot, dazu: readonly Kettengebot[]): boolean =>
+    kette.anker.some((vorne) => {
+      const feld = new Map(gebote.get(vorne));
+      for (const k of [...gueltig, ...dazu]) if (k.platz === vorne) feld.set(k.sitz, k.n);
+      return entscheide(partie, vorne, feld).besitzer === kette.sitz;
+    });
+
+  while (offen.length > 0) {
+    const sicher = offen.filter((k) => haelt(k, offen));
+    const verloren = offen.filter((k) => !haelt(k, []));
+    if (sicher.length + verloren.length === 0) {
+      gebrochen.push(...offen);
+      break;
+    }
+    gueltig.push(...sicher);
+    gebrochen.push(...verloren);
+    offen = offen.filter((k) => !sicher.includes(k) && !verloren.includes(k));
+  }
+  return { gueltig, gebrochen };
+}
+
 /**
  * Die Runde aufloesen: jedes Feld entscheiden, Haeuser zaehlen, nachlegen,
  * Ende pruefen.
@@ -961,12 +1017,12 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
 
   /*
    * Gebote getrennt nach Rand und Kette. Ein Randgebot steht fest; ein
-   * Kettengebot gilt erst, wenn sein vorderes Feld im ersten Durchgang an
-   * den Bieter gegangen ist. Dasselbe Feld kann fuer den einen Rand und fuer
-   * den anderen Kette sein — getrennt wird je Sitz, nicht je Feld.
+   * Kettengebot gilt nur, wenn sein vorderes Feld an den Bieter geht
+   * (`klaereKetten`). Dasselbe Feld kann fuer den einen Rand und fuer den
+   * anderen Kette sein — getrennt wird je Sitz, nicht je Feld.
    */
   const gebote = new Map<number, Map<number, number>>();
-  const kettenGebote: { platz: number; sitz: number; n: number; anker: readonly number[] }[] = [];
+  const kettenGebote: Kettengebot[] = [];
   const reserve: Record<number, number> = {};
   const biete = (platz: number, sitz: number, n: number): void => {
     let feld = gebote.get(platz);
@@ -1083,28 +1139,21 @@ function loeseAuf(partie: EilandPartie): EilandPartie {
   };
 
   /*
-   * Erster Durchgang: alles, worauf keine Kette zielt. Zweiter: die Felder
-   * mit Kettengeboten — erst jetzt steht fest, ob das vordere Feld genommen
-   * wurde. Ein Kettenfeld haengt nur am Rand, nie an einem anderen
-   * Kettenfeld (eine Reihe tief, siehe `ziele`); zwei Durchgaenge genuegen
-   * also, und innerhalb eines Durchgangs spielt die Reihenfolge keine Rolle.
+   * Erst die Ketten, dann die Felder. Bis zum 02.01.2027 wurde eine Kette am
+   * Besitzer ihres vorderen Feldes gemessen, bevor dieses entschieden war:
+   * Lag dort eine Kette des Gegners, brach sie immer, auch wenn das vordere
+   * Feld danach gewonnen wurde.
    */
-  const kettenPlaetze = new Set(kettenGebote.map((k) => k.platz));
-  for (const platz of [...gebote.keys()].sort((a, b) => a - b)) {
-    if (!kettenPlaetze.has(platz)) entscheideFeld(platz);
+  const ketten = klaereKetten(partie, gebote, kettenGebote);
+  for (const k of ketten.gueltig) biete(k.platz, k.sitz, k.n);
+  for (const k of ketten.gebrochen) {
+    // Die Kacheln hier sind weg.
+    const bruch = kettenbruch.get(k.platz) ?? new Map<number, number>();
+    bruch.set(k.sitz, k.n);
+    kettenbruch.set(k.platz, bruch);
   }
-  for (const k of kettenGebote) {
-    if (k.anker.some((vorne) => besitzer[vorne] === k.sitz)) {
-      biete(k.platz, k.sitz, k.n);
-    } else {
-      // Das vordere Feld ging nicht an ihn: Die Kacheln hier sind weg.
-      const bruch = kettenbruch.get(k.platz) ?? new Map<number, number>();
-      bruch.set(k.sitz, k.n);
-      kettenbruch.set(k.platz, bruch);
-    }
-  }
-  for (const platz of [...kettenPlaetze].sort((a, b) => a - b)) entscheideFeld(platz);
-  felder.sort((a, b) => a.platz - b.platz);
+  const plaetze = new Set([...gebote.keys(), ...kettenbruch.keys()]);
+  for (const platz of [...plaetze].sort((a, b) => a - b)) entscheideFeld(platz);
 
   pflegeBau(partie, bau, besitzer);
 
