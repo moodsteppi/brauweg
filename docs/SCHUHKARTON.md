@@ -541,7 +541,7 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
   Strudel sitzt genau im Ring. Weil der Weg an keiner Hauswand endet, meldet `runde.ts` den `ausbruch` hier eigens, sonst wüsste das Gerät nicht, welcher Film läuft.
 - **Auf der Kreatur** geht es nicht hinein, sie passt nicht in die Kapsel. Der Hinweis sagt es (`wurmloch.ritt`), der Knopf heißt dort „Absitzen“.
 - **Wegweiser:** Der Ring liegt über Büchertreppe und Tischfuß. Die Treppe zählt deshalb nur als Hindernis, solange man nicht hinaufwill (`BUECHERTREPPE` in `wegweiser.ts`).
-- **Während der Inkursion** ist er gesperrt, offen wie zu: kein Ansetzen, kein Knacken, kein Hindurch. Gefragt wird danach nur in `sperre` (`wurmloch.ts`), alle anderen lesen `gesperrt` am Durchgang, auch das Gerät für seinen Hinweis. Was geschafft war, bleibt.
+- **Während der Inkursion** ist er gesperrt, offen wie zu: kein Ansetzen, kein Knacken, kein Hindurch. Gefragt wird danach nur in `sperre` (`wurmloch.ts`), alle anderen lesen `gesperrt` am Durchgang, auch das Gerät für seinen Hinweis. Was geschafft war, bleibt. Im Bild weicht es ganz, solange sie läuft oder zurückläuft (`weiche` in `modelle/planet/wurmloch.ts`): Die Scheibe stand sonst im Film groß vor beiden Erden. Nach der Implosion hängt es rot gesperrt wieder da.
 - **Bild** (`planet/wurmloch.ts`, Programm in `wurmloch-shader.ts`): Ring, Strudel, Wiese dahinter, Sterne, Staub und Faden sind ein einziger Aufruf. Zu sehen ist davon nichts, bis er freigeschaltet ist. Klänge: `klang/wurmlochklaenge.ts`, alle gerechnet.
 - **Ansehen:** `runde.html?rolle=mensch&lage=ausgang&art=wurmloch&stand=bereit|offen&oben=1`, der Ring mit `lage=marken`, die Waffe mit `rolle=alien&lage=waffe&art=wurmloch&stand=spielt`.
 

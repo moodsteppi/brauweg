@@ -44,6 +44,9 @@ export class Wurmloch {
   private naht = 0;
   private sperre = 0;
   private nah = 0;
+  /** Im Inkursionsfilm stünde die gesperrte Scheibe groß vor beiden Erden: so lange weicht sie (0 da, 1 weg). */
+  private weg = 0;
+  private weicht = false;
   private nahe = false;
   private summt: number | null = null;
   private summtSeit = Infinity;
@@ -54,7 +57,7 @@ export class Wurmloch {
     this.netz = new Mesh(form(fein), new ShaderMaterial({
       vertexShader: LOCH_ECKEN, fragmentShader: LOCH_PUNKTE, transparent: true, depthWrite: false,
       uniforms: {
-        uZeit: { value: 0 }, uOffen: { value: 0 }, uNaht: { value: 0 }, uDa: { value: 0 }, uFrei: { value: 0 }, uSterne: { value: 0 }, uStern: { value: 0 }, uSitzt: { value: 0 }, uSperre: { value: 0 }, uNah: { value: 0 }, uSumm: { value: 0 }, uRing: { value: 0 }, uPuls: { value: 0 },
+        uZeit: { value: 0 }, uWeg: { value: 0 }, uOffen: { value: 0 }, uNaht: { value: 0 }, uDa: { value: 0 }, uFrei: { value: 0 }, uSterne: { value: 0 }, uStern: { value: 0 }, uSitzt: { value: 0 }, uSperre: { value: 0 }, uNah: { value: 0 }, uSumm: { value: 0 }, uRing: { value: 0 }, uPuls: { value: 0 },
         uFarbe: { value: new Color(AUSGANGFARBEN[5]) }, uBild: { value: new Vector3(...KNACK.marken.bild) },
       },
     }));
@@ -79,19 +82,21 @@ export class Wurmloch {
   }
   /** Die Füße von allen: Steht einer davor, zieht es Staub hinein. */
   schaue(fuesse: readonly Punkt3[]): void { this.nahe = fuesse.some((p) => Math.hypot(p.x - O.davor.x, p.y - O.davor.y, p.z - O.davor.z) < NAH); }
+  /** Wie weit die Inkursion ist (`inkursionU`). Danach hängt es gesperrt wieder da und sagt, warum man nicht hindurchkommt. */
+  weiche(u: number): void { this.weicht = u > 0 && u < 1; }
   hole(): Wurmlochlaut[] { return this.laute.splice(0); }
   aktualisieren(dt: number): void {
     const s = this.stand, t = this.sofort ? Infinity : dt, { uniforms: u } = this.netz.material, eigen = EIGENER_RING.sterne !== null;
     this.sofort = false;
     this.uhr = (this.uhr + dt * (this.sanft ? 0.3 : 1)) % 3600;
     this.da = geh(this.da, Number(s.da), t / DAUER.da); this.offen = geh(this.offen, Number(s.offen), t / DAUER.offen); this.naht = s.naht ? geh(this.naht, 1, t / DAUER.naht) : geh(this.naht, 0, t / 0.3);
-    this.sperre = geh(this.sperre, Number(s.gesperrt), t / 0.4); this.nah = geh(this.nah, Number(this.nahe && s.offen && !s.gesperrt), t / 0.6); this.stern = geh(this.stern, Number(eigen), t / 0.3);
+    this.weg = geh(this.weg, Number(this.weicht), t / 0.4); this.sperre = geh(this.sperre, Number(s.gesperrt), t / 0.4); this.nah = geh(this.nah, Number(this.nahe && s.offen && !s.gesperrt), t / 0.6); this.stern = geh(this.stern, Number(eigen), t / 0.3);
     if (EIGENER_RING.summtUm !== null && EIGENER_RING.summtUm !== this.summt) { this.summtSeit = 0; this.laute.push({ name: 'ring_summt', ort: O }); }
     this.summt = EIGENER_RING.summtUm; this.summtSeit += dt;
     const summt = Math.max(0, 1 - this.summtSeit / DAUER.summt), auf = this.offen;
-    this.netz.visible = s.frei || this.da > 0;
+    this.netz.visible = this.weg < 1 && (s.frei || this.da > 0);
     if (!this.netz.visible) return;
-    u.uZeit!.value = this.uhr; u.uDa!.value = this.da * this.da * (3 - 2 * this.da);
+    u.uZeit!.value = this.uhr; u.uWeg!.value = this.weg; u.uDa!.value = this.da * this.da * (3 - 2 * this.da);
     // Es reißt auf, schwingt ein wenig über und steht dann.
     u.uOffen!.value = auf === 0 ? 0 : Math.min(1, auf * auf * (3 - 2 * auf) * (1 + 0.1 * Math.sin(auf * Math.PI)));
     u.uNaht!.value = this.naht; u.uFrei!.value = Number(s.frei); u.uSperre!.value = this.sperre; u.uNah!.value = this.sanft ? 0 : this.nah; u.uSumm!.value = summt;

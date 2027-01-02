@@ -327,7 +327,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     durch(nr) { wege.schwinge(nr); garage.schwinge(nr); bad.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
-    inkursion(u, hebel, zeit) { planet.stelleInkursion(u, zeit); planet.stelleHebel(hebel); },
+    inkursion(u, hebel, zeit) { planet.stelleInkursion(u, zeit); planet.stelleHebel(hebel); wurmloch.weiche(u); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
     neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); spacarium.neu(); wurmloch.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); aquarium.neu(); sortiert = false; },

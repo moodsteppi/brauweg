@@ -40,6 +40,18 @@ describe('Das Wurmloch an der Scheibe', () => {
     w.setze(stand({ zustand: 'offen', gesperrt: true }), true); warte(w, 1); expect([wert(w, 'uNah'), wert(w, 'uSperre')]).toEqual([0, 1]);
     w.entsorgen();
   });
+  it('räumt das Bild, solange die zwei Erden aufeinander zulaufen oder die Zeit zurückläuft, und hängt danach gesperrt wieder da', () => {
+    const w = new Wurmloch();
+    w.setze(stand({ zustand: 'offen', gesperrt: true }), true); warte(w, 1); expect([w.netz.visible, wert(w, 'uWeg')]).toEqual([true, 0]);
+    // Der Film läuft: Nach einer halben Sekunde steht nichts mehr vor der Scheibe.
+    w.weiche(0.03); warte(w, 0.2); expect(wert(w, 'uWeg')).toBeGreaterThan(0.3); warte(w, 0.3); expect(w.netz.visible).toBe(false);
+    w.weiche(0.9); warte(w, 1); expect(w.netz.visible).toBe(false);
+    // Nach der Implosion steht es wieder da und sagt, dass es zu ist.
+    w.weiche(1); warte(w, 0.6); expect([w.netz.visible, wert(w, 'uWeg'), wert(w, 'uSperre')]).toEqual([true, 0, 1]);
+    w.weiche(0.5); warte(w, 0.6); expect(w.netz.visible).toBe(false);
+    w.weiche(0); warte(w, 0.6); expect([w.netz.visible, wert(w, 'uWeg')]).toEqual([true, 0]);
+    w.entsorgen();
+  });
   it('folgt dem eigenen Finger und summt einmal je Fehlgriff', () => {
     const w = new Wurmloch();
     w.setze(stand({ drin: true }), true); warte(w, 0.5);

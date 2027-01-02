@@ -22,7 +22,7 @@ void main() {
 }`;
 
 export const LOCH_PUNKTE = /* glsl */ `
-uniform float uZeit, uOffen, uNaht, uDa, uFrei, uSterne, uStern, uSitzt, uSperre, uNah, uSumm;
+uniform float uZeit, uOffen, uNaht, uDa, uFrei, uSterne, uStern, uSitzt, uSperre, uNah, uSumm, uWeg;
 uniform vec3 uFarbe, uBild;
 varying vec2 vP; varying float vTeil; varying vec3 vN, vAuge;
 float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
@@ -52,7 +52,7 @@ void main() {
   vec3 farbe = vec3(0.0); float deckt = 0.0, l = length(vP), w = atan(vP.x, vP.y);
   vec3 eis = vec3(0.45, 0.95, 1.0), lila = vec3(0.66, 0.36, 1.0);
   if (vTeil > 0.5) {
-    if (uDa <= 0.01) discard;
+    if (uDa <= 0.01 || uWeg > h2(gl_FragCoord.xy)) discard;
     // Dunkles Metall mit Sternenstaub darin, der wandert.
     float hell = 0.5 + 0.5 * vN.y, kante = abs(dot(vN, vAuge));
     vec3 metall = mix(vec3(0.05, 0.045, 0.1), vec3(0.15, 0.14, 0.25), smoothstep(0.35, 0.95, hell));
@@ -109,6 +109,7 @@ void main() {
       f = smoothstep(0.012, -0.004, d) * uStern; farbe = mix(farbe, gold, f); deckt = max(deckt, f);
     }
   }
+  deckt *= 1.0 - uWeg;
   if (deckt < 0.01) discard;
   gl_FragColor = vec4(farbe, deckt);
   #include <colorspace_fragment>
