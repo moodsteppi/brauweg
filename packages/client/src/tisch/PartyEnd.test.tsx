@@ -46,7 +46,7 @@ const partei = (mehr: object): PartyMessage =>
 
 function zeige(party: PartyMessage | null, abbruch?: { grund: string | null; runden: number | null }) {
   cleanup();
-  render(<PartyEnd view={sicht} party={party} nameOf={(s) => `Sitz ${s}`} spielerName={(x) => x} onLeave={() => {}} abbruch={abbruch} />);
+  render(<PartyEnd view={sicht} party={party} nameOf={(s) => `Sitz ${s}`} spielerName={(x) => <span>{x}</span>} onLeave={() => {}} abbruch={abbruch} />);
 }
 
 describe('PartyEnd', () => {
