@@ -204,6 +204,10 @@ describe('GolfNeu: „Noch einmal" mit dem gespielten Kurs', () => {
     await durchatmen();
     fireEvent.click(document.querySelector('[data-attrappe-fertig]') as HTMLElement);
     await durchatmen();
+    // Bestätigt — sonst wartete der Knopf erst auf die Meldung (Golf.nachmelden.test.tsx).
+    tischStand = stand({ schlaege: [5, 4], strittig: false }, null);
+    ansicht.rerender(<GolfNeu onBack={() => {}} />);
+    await durchatmen();
 
     tischStand = ohneTisch();
     fireEvent.click(screen.getByRole('button', { name: 'Noch einmal' }));
@@ -225,6 +229,10 @@ describe('GolfNeu: „Noch einmal" mit dem gespielten Kurs', () => {
     ansicht.rerender(<GolfNeu onBack={() => {}} />);
     await durchatmen();
     fireEvent.click(document.querySelector('[data-attrappe-fertig]') as HTMLElement);
+    await durchatmen();
+    // Bestätigt — sonst wartete der Knopf erst auf die Meldung (Golf.nachmelden.test.tsx).
+    tischStand = stand({ schlaege: [5, 4], strittig: false }, null);
+    ansicht.rerender(<GolfNeu onBack={() => {}} />);
     await durchatmen();
 
     tischStand = ohneTisch();
