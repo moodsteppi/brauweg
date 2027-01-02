@@ -14,7 +14,7 @@ import { rankeFlaeche } from '../fensterplatz.js';
 import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { gruenBei, gruenTempo } from '../gruen.js';
 import { BIOSPHAERE, hinterGlas, inHoehle, klappenFlaeche } from '../biosphaere.js';
-import { krachBei } from '../krach.js';
+import { KRACHMACHER, krachBei } from '../krach.js';
 import { imNetz } from '../lasernetz.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
@@ -371,9 +371,10 @@ export function geradeFrei({ knoten, zellen }: Raster, { fest }: Lage, a: Punkt3
   // Im Haus steht sehr viel, an dieser Strecke fast nichts davon. Einmal aussortiert, muss nicht jede Stelle nach allem fragen.
   const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, rx = Math.abs(a.x - b.x) / 2 + MENSCH.radius, rz = Math.abs(a.z - b.z) / 2 + MENSCH.radius;
   const nah = fest.filter((f) => Math.abs(f.x - mx) < f.b / 2 + rx && Math.abs(f.z - mz) < f.t / 2 + rz);
+  const laut = leise && n > 1 ? KRACHMACHER.filter((k) => Math.abs(k.x - mx) <= (k.r || k.b / 2) + rx + 0.01 && Math.abs(k.z - mz) <= (k.r || k.t / 2) + rz + 0.01) : [];
   for (let i = 1; i < n; i++) {
     const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n;
-    if (!zellen[spalte(x) * TIEF + zeile(z)]!.some((m) => Math.abs(knoten[m]!.y - b.y) < 0.1) || !passt(x, b.y, z, nah) || (leise && krachBei({ x, y: b.y, z }, MENSCH.radius))) return false;
+    if (!zellen[spalte(x) * TIEF + zeile(z)]!.some((m) => Math.abs(knoten[m]!.y - b.y) < 0.1) || !passt(x, b.y, z, nah) || (laut.length > 0 && krachBei({ x, y: b.y, z }, MENSCH.radius, laut))) return false;
   }
   return true;
 }

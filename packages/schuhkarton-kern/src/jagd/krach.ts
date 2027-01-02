@@ -52,8 +52,8 @@ export const KRACHMACHER: readonly Krachmacher[] = [
 /** Steht hier jemand darauf? */
 export const aufKrach = (k: Krachmacher, x: number, z: number, rand = 0): boolean =>
   (k.r > 0 ? Math.hypot(x - k.x, z - k.z) <= k.r + rand : Math.abs(x - k.x) <= k.b / 2 + rand && Math.abs(z - k.z) <= k.t / 2 + rand);
-/** Hebt der Fuß weit genug ab, macht es keinen Ton. */
-export const krachBei = (p: Punkt3, rand = 0): Krachmacher | null => (p.y < -0.5 ? null : KRACHMACHER.find((k) => p.y < KRACHARTEN[k.art].hoch && aufKrach(k, p.x, p.z, rand)) ?? null);
+/** Hebt der Fuß weit genug ab, macht es keinen Ton. `liste`: Nur unter diesen suchen, wenn jemand die fernen schon aussortiert hat; die Reihenfolge bleibt die von KRACHMACHER. */
+export const krachBei = (p: Punkt3, rand = 0, liste: readonly Krachmacher[] = KRACHMACHER): Krachmacher | null => (p.y < -0.5 ? null : liste.find((k) => p.y < KRACHARTEN[k.art].hoch && aufKrach(k, p.x, p.z, rand)) ?? null);
 
 /** Acht Richtungen, 0 ist +z, dann im Sinn von Math.atan2(x, z) weiter. */
 export const RICHTUNGEN = 8;
