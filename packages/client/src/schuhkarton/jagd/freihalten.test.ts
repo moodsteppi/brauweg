@@ -110,8 +110,8 @@ describe('Verrät nichts', () => {
 describe('Die Schilder im Haus', () => {
   it('jeder Ausgang im Haus und jedes Gartentor hat seines, jedes mit eigener Nummer, und ein zweites Haus bringt keine neuen', () => {
     const h = baueHaus({ guete: 'hoch' }), zahl = SCHILDER.length;
-    // Beim Klo stehen sie hinten auf dem Spülkasten.
-    for (const { a, art } of AUSGAENGE) if (art !== 'grabung') expect(SCHILDER.filter((s) => Math.hypot(s.x - a.x, s.z - a.z) < (art === 'toilette' ? 8 : 4) && s.y > a.y - tiefe(a)).length, art).toBeGreaterThanOrEqual(2);
+    // Beim Klo stehen sie hinten auf dem Spülkasten. Das Wurmloch hat keine: Es leuchtet selbst in seiner Farbe und trägt seine Schlösser am Ring.
+    for (const { a, art } of AUSGAENGE) if (art !== 'grabung' && art !== 'wurmloch') expect(SCHILDER.filter((s) => Math.hypot(s.x - a.x, s.z - a.z) < (art === 'toilette' ? 8 : 4) && s.y > a.y - tiefe(a)).length, art).toBeGreaterThanOrEqual(2);
     for (const t of GARTENTORE) expect(SCHILDER.filter((s) => Math.abs((t.achse === 'x' ? s.x : s.z) - t.bei) < 0.2 && Math.abs((t.achse === 'x' ? s.z : s.x) - (t.von + t.bis) / 2) < 0.2)).toHaveLength(1);
     // Der Käfig in der Garage hat eines. Es wird fast zuletzt gebaut: Wäre die Liste voll, fehlte es.
     expect(SCHILDER.filter((s) => Math.hypot(s.x - KAEFIG.x, s.z - KAEFIG.z) < 2.5 && s.y > KAEFIG.hoehe - GARAGENTIEFE - 0.5)).toHaveLength(1);

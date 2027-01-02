@@ -13,7 +13,7 @@ import { BAD, BADLOECHER, HEIZRAUM } from '@brauweg/schuhkarton-kern/jagd/badezi
 import { GLASHAUS, SCHLUPFLOCH, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { AUSSENWAENDE, HINDERNISSE, INNEN, TUNNELLUKE, UMRISS, VERBINDUNG } from '@brauweg/schuhkarton-kern/jagd/grund';
 import { GRUEN } from '@brauweg/schuhkarton-kern/jagd/gruen';
-import { PLANETARIUM, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { PLANETARIUM, PLANETENSTUFE, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt, Punkt3, Rechteck } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { BADECKE } from '@brauweg/schuhkarton-kern/jagd/wildgarten';
 
@@ -92,7 +92,8 @@ const FUSSHINTEN: Rechteck = streifen(PLANETENTISCH.x0, PLANETENTISCH.x1, PLANET
  */
 const BUECHERTREPPE: Stufe = {
   auf: streifen(PLANETENTISCH.x0, PLANETENTISCH.x1, PLANETENTISCH.z0, PLANETARIUM.z - PLANETARIUM.glas),
-  neben: [[-PLANETARIUM.tisch, PLANETENTISCH.x0 - 2 * RAND - PLANETARIUM.x], [PLANETENTISCH.x1 + 2 * RAND - PLANETARIUM.x, PLANETARIUM.tisch]]
+  // Bis an die Bücher heran, nicht nur bis an den breiteren Fuß unter der Platte: Durch die Lücke dazwischen ging es sonst am Stapel vorbei unter den Tisch.
+  neben: [[-PLANETARIUM.tisch, -PLANETENSTUFE.b / 2 - RAND], [PLANETENSTUFE.b / 2 + RAND, PLANETARIUM.tisch]]
     .map(([von, bis]) => streifen(PLANETARIUM.x + von!, PLANETARIUM.x + bis!, PLANETARIUM.z - PLANETARIUM.tisch, PLANETARIUM.z + PLANETARIUM.tisch)),
 };
 /** Breit wie eine Zimmertür, also auch hier je ein Punkt am Rand. */
