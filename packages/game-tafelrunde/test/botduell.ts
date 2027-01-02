@@ -181,9 +181,13 @@ function vergleiche(alt: unknown, neu: unknown, pfad: string, fund: Abweichung):
  *
  * NACH DER ERSTEN WERTABWEICHUNG GEHT DER FORMVERGLEICH WEITER: Einheiten auf
  * Bank und Brett gibt es am Partiebeginn noch gar nicht, und ein Feld mehr an
- * ihnen bliebe sonst hinter jeder geaenderten Zahl unbemerkt. Die Partien laufen
- * dann auseinander; lehnt die neue einen Zug ab, sagt das nichts mehr ueber die
- * Form, und der Vergleich endet dort ohne Abbruch.
+ * ihnen bliebe sonst hinter jeder geaenderten Zahl unbemerkt.
+ *
+ * LEHNT DIE NEUE ETWAS AB, kommt es darauf an, WO ein Wert abwich. In Partie
+ * oder Sicht: Die Partien sind auseinandergelaufen, die Ablehnung sagt nichts
+ * mehr ueber die Form, und der Vergleich endet still. Nur in `DEFAULT_REGELN`:
+ * Beide spielen trotzdem nach den alten Regeln und stehen gleich, also
+ * `Unvereinbar`. Deshalb wird diese Abweichung getrennt gemerkt.
  */
 export function pruefePassung(
   alt: Fassung,
@@ -194,15 +198,16 @@ export function pruefePassung(
 ): string | null {
   const a = alt.regelwerk;
   const n = neu.regelwerk;
-  const fund: Abweichung = { form: null, wert: null };
-  const pruefe = (links: unknown, rechts: unknown, wo: string): void => {
+  const regelfund: Abweichung = { form: null, wert: null };
+  const spielfund: Abweichung = { form: null, wert: null };
+  const pruefe = (links: unknown, rechts: unknown, wo: string, fund = spielfund): void => {
     vergleiche(links, rechts, wo, fund);
     if (fund.form !== null) {
       throw new Unvereinbar(`Zustand oder Sicht haben eine andere Form: ${fund.form}`);
     }
   };
 
-  pruefe(a.DEFAULT_REGELN, n.DEFAULT_REGELN, 'DEFAULT_REGELN');
+  pruefe(a.DEFAULT_REGELN, n.DEFAULT_REGELN, 'DEFAULT_REGELN', regelfund);
 
   // `spieleParte` fuehrt die alte Partie, die neue bekommt dieselben Zuege.
   // Null heisst: Sie konnte nicht mehr folgen.
@@ -219,7 +224,7 @@ export function pruefePassung(
       sichten = sitzeAmZug.map((sitz) => n.sichtFuer(neuerStand, sitz));
       mit = neuerStand;
     } catch (fehler) {
-      if (fund.wert === null) {
+      if (spielfund.wert === null) {
         throw new Unvereinbar(`Die neue Fassung nimmt nicht an: ${was} (${String(fehler)})`);
       }
       mit = null;
@@ -251,7 +256,7 @@ export function pruefePassung(
     regelwerk: gleichschritt,
     bots: [alt.bot],
   });
-  return fund.wert;
+  return regelfund.wert ?? spielfund.wert;
 }
 
 // ---------------------------------------------------------------------------

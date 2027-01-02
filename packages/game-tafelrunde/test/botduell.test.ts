@@ -170,13 +170,41 @@ describe('Sitzduell: zwei Fassungen, die nicht zusammenpassen', () => {
     assert.match(duell(neu).regelabweichung!, /^sicht\.katalog\.\d+\.marken/);
   });
 
-  it('haelt eine abgelehnte Kampfabrechnung nur ohne Wertabweichung fuer unvereinbar', () => {
-    const loeseKampfAuf = () => {
-      throw new Error('kenne ich nicht');
+  // Andere Startregeln allein entschuldigen keine Ablehnung: Gespielt wird auf
+  // beiden Seiten nach den alten, die Partien stehen also gleich.
+  const unvereinbar = (mehr: object, meldung: RegExp) =>
+    assert.throws(
+      () => duell(mitRegeln({ ...ANDERES_LEBEN, ...mehr })),
+      (f) => f instanceof Unvereinbar && meldung.test(f.message),
+    );
+  const lehntAb = () => {
+    throw new Error('kenne ich nicht');
+  };
+
+  it('bricht auch bei anderen Startregeln ab, wenn die neue Fassung den Partiebeginn ablehnt', () => {
+    unvereinbar({ erstellePartie: lehntAb }, /Partiebeginn/);
+  });
+
+  it('bricht auch bei anderen Startregeln ab, wenn die neue Fassung einen Kauf ablehnt', () => {
+    const fuehreAus = (...werte: Parameters<typeof regelwerk.fuehreAus>) =>
+      werte[2].typ === 'kaufen' ? lehntAb() : regelwerk.fuehreAus(...werte);
+    unvereinbar({ fuehreAus }, /nimmt nicht an: .*kaufen/);
+  });
+
+  it('haelt eine abgelehnte Kampfabrechnung nur ohne Wertabweichung im Spiel fuer unvereinbar', () => {
+    unvereinbar({ loeseKampfAuf: lehntAb }, /Kampfabrechnung/);
+    // Gleiche Form, anderer Wert, und das schon vor dem ersten Kampf.
+    const andereSicht = {
+      loeseKampfAuf: lehntAb,
+      sichtFuer: (...werte: Parameters<typeof regelwerk.sichtFuer>) => {
+        const sicht = regelwerk.sichtFuer(...werte);
+        return { ...sicht, rundenGrenze: sicht.rundenGrenze + 1 };
+      },
     };
-    assert.throws(() => duell(mitRegeln({ loeseKampfAuf })), /Kampfabrechnung/);
-    const befund = duell(mitRegeln({ ...ANDERES_LEBEN, loeseKampfAuf }));
-    assert.equal(befund.regelabweichung, 'DEFAULT_REGELN.startLeben');
+    assert.equal(duell(mitRegeln(andereSicht)).regelabweichung, 'sicht.rundenGrenze');
+    // Weicht beides ab, wird die Regel genannt: Sie ist die Ursache.
+    const beides = duell(mitRegeln({ ...ANDERES_LEBEN, ...andereSicht }));
+    assert.equal(beides.regelabweichung, 'DEFAULT_REGELN.startLeben');
   });
 });
 
