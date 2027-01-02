@@ -6,9 +6,10 @@ import { knackzug, neueKnackhand } from '../src/jagd/bots/knacker.js';
 import { MENSCHEN } from '../src/jagd/bots/werte.js';
 import { MARKENTREFFER, daneben, kurzum, marken, sternwinkel } from '../src/jagd/knack/marken.js';
 import { leseAktion } from '../src/jagd/protokoll.js';
-import type { Runde } from '../src/jagd/runde.js';
+import { Runde } from '../src/jagd/runde.js';
 import { PLANETARIUM, WURMLOCHRING } from '../src/jagd/terrarienraum.js';
-import { istRing, kannKnacken, vorDurchgang, vorStreich } from '../src/jagd/tun.js';
+import { lageVon } from '../src/jagd/fliegerlage.js';
+import { istRing, kannKnacken, vorDurchgang, vorStreich, wirkungVonTun, type TunLage } from '../src/jagd/tun.js';
 import type { KnackSicht, MarkenAufgabe, Mensch, Pannenart } from '../src/jagd/typen.js';
 import { versetze } from '../src/jagd/welt.js';
 import { ALIEN, KNACK, TAKT } from '../src/jagd/werte.js';
@@ -59,6 +60,24 @@ describe('Der Weg hinein', () => {
   });
   it('das Alien steht mit dem Faden davor, und nichts ist dazwischen', () => {
     assert.ok(freieSicht(STATIONEN.faden, { ...LOCH.a }) && Math.hypot(STATIONEN.faden.x - LOCH.a.x, STATIONEN.faden.z - LOCH.a.z) < 4);
+  });
+});
+
+describe('Ring und Hebel nebeneinander', () => {
+  const HEBEL = STREICHE.find((s) => s.spiel === 'planet')!;
+  /** Was ein Druck hier täte, bei Ring in der Tasche und allen Schlüsseln. */
+  const tat = (r: Runde, f: Mensch, ort: { x: number; y: number; z: number }) => {
+    versetze(f, ort); r.schritt();
+    return wirkungVonTun({ figur: f, kreatur: null, fisch: null, kaesten: r.welt.kaesten, durchgaenge: r.welt.durchgaenge, schluessel: r.sichtFuer(f.sitz).schluessel, werkzeuge: r.welt.werkzeuge, streiche: STREICHE.map(() => ({ bereit: true })), terrarium: { bereit: false, besetzt: false }, flitzer: null, dach: false, eimer: false, durstig: false, flieger: lageVon(r.sichtFuer(f.sitz).flieger, r.welt.zeit) } as unknown as TunLage);
+  };
+  it('am Hebel zieht man den Hebel, vor dem Ring setzt man den Ring an', () => {
+    const { r, f, stand } = davor();
+    for (const zustand of ['verriegelt', 'offen'] as const) {
+      stand.zustand = zustand; stand.drin = zustand === 'offen';
+      assert.deepEqual(tat(r, f, HEBEL), { art: 'streich', nr: HEBEL.nr }, `am Hebel, ${zustand}`);
+    }
+    stand.zustand = 'verriegelt'; stand.drin = false;
+    assert.equal(tat(r, f, LOCH.a)?.art, 'ansetzen');
   });
 });
 
@@ -143,5 +162,24 @@ describe('Den Sternring stellen', () => {
       }
       assert.ok(summt < 60);
     }
+  });
+});
+
+describe('Computergegner am Wurmloch', () => {
+  it('warten nicht vor der gesperrten Scheibe und gehen hinein, sobald die Zeit zurück ist', () => {
+    const r = new Runde({ startwert: 3, sitze: [{ rolle: 'alien', name: 'Alien', bot: false }, { rolle: 'mensch', name: 'Bot', bot: true }] });
+    const f = r.welt.menschen[0]!, stand = r.welt.durchgaenge[LOCH.nr]!;
+    ruesteAus(r);
+    for (const d of r.welt.durchgaenge) if (d !== stand && d.zustand !== 'zu') d.zustand = 'zu';
+    Object.assign(stand, { zustand: 'offen', drin: true });
+    Object.assign(r.welt.alien.hand, { x: 5, z: 5 });
+    versetze(f, { ...LOCH.a, z: LOCH.a.z - 0.4 });
+    const halte = (sekunden: number): void => { for (let i = 0; i < sekunden * TAKT; i++) { inkursion(r, true); r.welt.alien.pflicht = null; r.schritt(); } };
+    // Nach wenigen Sekunden wäre er noch auf dem Weg: Ohne die Sperre im Kopf steht er erst dann wieder davor.
+    halte(12);
+    assert.ok(f.gang === null && Math.hypot(f.x - LOCH.a.x, f.z - LOCH.a.z) > 0.8, `steht noch davor: ${f.x} ${f.z}`);
+    inkursion(r, false);
+    for (let i = 0; i < 90 * TAKT && f.ort === 'haus' && r.welt.menschen.includes(f); i++) r.schritt();
+    assert.ok(gemeldet(r, 'entkommen').length === 1, `noch im Haus bei ${f.x} ${f.y} ${f.z}`);
   });
 });

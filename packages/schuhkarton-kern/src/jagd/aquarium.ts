@@ -11,15 +11,20 @@
  *        |  Höhle  = Mund          (Untertasse)          |
  *   64   +---------+-------------------------[Filter]----+     Filter: hoch oben in der Südwand, dahinter ist draußen
  *
- * Und von vorn, die Höhe: Kies bis 0,3; die Höhle bis 2,6, darüber das Riff bis zum Sims auf 6; die Filterklappe auf 7,6; darüber der Wasserspiegel dicht unter der Decke.
+ * Und von vorn, die Höhe: Kies bis 0,3; die Höhle bis 2,6, darüber das Riff bis zum Sims auf 6; die Filterklappe auf 7,6; darüber der Wasserspiegel und der Deckel, auf dem man steht.
  */
 import { MOMOTISCH } from './terrarienraum.js';
 import type { Punkt3 } from './typen.js';
 
-/** Außen gemessen. Die Ost- und die Südseite sind die Wände vom Zimmer, die Nord- und die Westseite sind Glas. */
-export const BECKEN = { x0: 47, x1: 64, z0: 57.6, z1: 64, hoehe: 12, glas: 0.25 } as const;
+/** Außen gemessen, `hoehe` bis oben auf den Deckel; von dort bis zur Zimmerdecke (12) ist gerade Platz für eine Figur. Die Ost- und die Südseite sind die Wände vom Zimmer, die Nord- und die Westseite sind Glas. */
+export const BECKEN = { x0: 47, x1: 64, z0: 57.6, z1: 64, hoehe: 10.8, glas: 0.25 } as const;
 /** Bis hierher steht das Wasser. Höher kommt der Kopf nicht. */
-export const WASSERSPIEGEL = 11.4;
+export const WASSERSPIEGEL = 10.2;
+/**
+ * Oben liegt ein begehbares Gitter in einem silbernen Rahmen; hinauf geht es am dicken Kabel (technik.ts). `hoehe` ist seine Oberseite, und durch die Luke springt man hinter den Quallen ins
+ * Wasser, gleich neben dem Filter. Das ist der Lohn fürs Klettern.
+ */
+export const DECKEL = { hoehe: BECKEN.hoehe, dicke: 0.2, luke: { x0: 60.2, x1: 61.8, z0: 62.4, z1: 63.8 } } as const;
 /** Durch diese Öffnungen in der Nordscheibe läuft man einfach hindurch, ohne Knopf: Eine Wasserhaut hält das Wasser. Innen bildet sich die Luftblase um den Kopf. */
 export const WASSERHAUT = {
   unten: { x0: 57, x1: 58.6, y0: 0, y1: 1.7 },
@@ -36,7 +41,7 @@ export const WRACK = { x: 56.4, z: 62.2, r: 1.6, hoehe: 1.5 } as const;
 /** Mitte der Filterklappe in der Südwand: der Ausgang. Dreht sich ihr Rad, kommt niemand hindurch; ein Kiesel zwischen den Zähnen hält es an. */
 export const FILTERKLAPPE: Punkt3 = { x: 61, y: 7.6, z: 64 };
 /** Quallen schweben wie ein Vorhang vor dem Filter. Zwischen ihnen ist immer wieder eine Lücke. */
-export const QUALLENFELD = { x0: 57.6, x1: 63.6, y0: 5, y1: 10.2, z0: 60.4, z1: 62.6, anzahl: 7 } as const;
+export const QUALLENFELD = { x0: 57.6, x1: 63.6, y0: 5, y1: 9.2, z0: 60.4, z1: 62.6, anzahl: 7 } as const;
 /** Hier stehen Kisten: hinten in der Ecke der Höhle, damit die Kamera zwischen ihr und dem Mund Platz hat, am Wrack und oben auf dem Riff. */
 export const UNTERWASSERKISTEN: readonly Punkt3[] = [{ x: 47.9, y: 0, z: 63.1 }, { x: 54.2, y: 0, z: 63 }, { x: 48.4, y: RIFFSIMS.hoehe, z: 62.8 }];
 /** So viele große Fische lassen sich reiten. Jeder schwimmt seine eigene Runde. */

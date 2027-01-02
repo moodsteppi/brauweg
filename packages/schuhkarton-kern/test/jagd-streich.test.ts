@@ -38,8 +38,8 @@ test('Horcht das Alien, während jemand ansetzt, findet es ihn, auch wenn er sic
   assert.deepEqual(r.sichtFuer(0, ab).ereignisse.flatMap((e) => (e.art === 'echo' ? [e.mensch] : [])), [f.id]);
 });
 
-test('sieben Stellen in sechs Räumen, jede erreichbar; dunkel, dreimal taub, spurlos, langsam und ein Köder', () => {
-  assert.deepEqual([STREICHE.length, new Set(STREICHE.map((s) => raumBei(s.x, s.z))).size], [7, 6]);
+test('acht Stellen in sieben Räumen, jede erreichbar; dunkel, dreimal taub, spurlos, langsam und ein Köder', () => {
+  assert.deepEqual([STREICHE.length, new Set(STREICHE.map((s) => raumBei(s.x, s.z))).size], [8, 7]);
   assert.equal(new Set(STREICHE.map((s) => s.spiel && STOERT[s.spiel])).size, 5);
   for (const [i, s] of STREICHE.entries()) {
     assert.equal(s.nr, i);
@@ -51,16 +51,16 @@ test('sieben Stellen in sechs Räumen, jede erreichbar; dunkel, dreimal taub, sp
 
 test('wo keiner mehr geht, wissen die Menschen es; das Alien nicht', () => {
   const { r, ganz } = lage(), vorbei = (sitz = 1): boolean[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.vorbei);
-  assert.deepEqual(vorbei(), [false, false, false, false, false, false, false]);
+  assert.deepEqual(vorbei(), [false, false, false, false, false, false, false, false]);
   ganz(0);
   // Solange es kaputt ist, geht nur der Köder, aber nur dieser hier ist für die Runde vorbei.
-  assert.deepEqual([bereit(r), vorbei()], [[false, true, false, false, false, false, false], [true, false, false, false, false, false, false]]);
-  assert.deepEqual(vorbei(0), [false, false, false, false, false, false, false]);
+  assert.deepEqual([bereit(r), vorbei()], [[false, true, false, false, false, false, false, false], [true, false, false, false, false, false, false, false]]);
+  assert.deepEqual(vorbei(0), [false, false, false, false, false, false, false, false]);
   r.welt.pannen = [];
   while (!bereit(r)[2]) r.schritt();
   ganz(2);
   ganz(DOMINO);
-  assert.deepEqual(vorbei(), [true, false, true, false, false, false, false], 'Dominosteine, Fernseher, Motor, Hahn und Heizung gehen wieder');
+  assert.deepEqual(vorbei(), [true, false, true, false, false, false, false, false], 'Dominosteine, Fernseher, Motor, Hahn, Heizung und Planet gehen wieder');
 });
 
 test('ein Druck: Er wird an die Maschine geführt, lässt los, ist frei, und erst mit dem Einschlag ist es kaputt', () => {
@@ -84,7 +84,7 @@ test('ein Druck: Er wird an die Maschine geführt, lässt los, ist frei, und ers
     assert.ok(Math.hypot(f.x - x, f.z - z) > 0.1, 'er läuft schon weg');
     // Liefe er weiter, träte er irgendwo auf einen Krachmacher, und das hörte das Alien auch.
     r.handeln(1, { art: 'laufen', x: 0, z: 0, springen: false });
-    assert.deepEqual(bereit(r), nr === DOMINO ? [true, false, true, true, true, true, true] : [false, true, false, false, false, false, false], 'nichts Zweites zum Kaputtmachen, solange eines läuft');
+    assert.deepEqual(bereit(r), nr === DOMINO ? [true, false, true, true, true, true, true, true] : [false, true, false, false, false, false, false, false], 'nichts Zweites zum Kaputtmachen, solange eines läuft');
     bis(r, nr, 'trifft');
     const wirkt = spiel ? ['panne'] : [], hoert = spiel ?? 'laerm', arten = (sitz: number): string[] => r.sichtFuer(sitz, ab).ereignisse.map((e) => e.art).filter((a) => a === 'streich' || a === 'panne' || (a === 'laerm' && hoert === 'laerm'));
     assert.deepEqual([laeuft(r)[0]?.stufe, kaputt(r)], ['vorbei', spiel ? [spiel] : []]);
@@ -112,24 +112,24 @@ test('was etwas kaputt macht, geht einmal je Runde, und dazwischen hat das Alien
   r.schritt();
   r.welt.pannen = [];
   takte(r, Math.round((PANNE.ruhe - 1) / DT));
-  assert.deepEqual([tu(), bereit(r)], [false, [false, true, false, false, false, false, false]], 'heil, aber noch Ruhe');
+  assert.deepEqual([tu(), bereit(r)], [false, [false, true, false, false, false, false, false, false]], 'heil, aber noch Ruhe');
   for (let i = 0; i < 2 / DT; i++) { r.welt.pannen = []; r.schritt(); }
-  assert.deepEqual(bereit(r), [false, true, true, true, true, true, true]);
+  assert.deepEqual(bereit(r), [false, true, true, true, true, true, true, true]);
   ganz(2);
   for (let i = 0; i < (PANNE.ruhe + 1) / DT; i++) { r.welt.pannen = []; r.schritt(); }
-  assert.deepEqual(bereit(r), [false, true, false, true, true, true, true], 'die anderen Stellen waren noch nicht dran');
+  assert.deepEqual(bereit(r), [false, true, false, true, true, true, true, true], 'die anderen Stellen waren noch nicht dran');
 });
 
 test('die Menschen erfahren, um welche Zeit es wieder geht, und genau dann geht es; das Alien erfährt nichts', () => {
   const { r, ganz } = lage(0), wieder = (sitz = 1): (number | null)[] => streicheAus(r.sichtFuer(sitz)).map((s) => s.wieder);
-  assert.deepEqual(wieder(), [null, null, null, null, null, null, null], 'es geht ja alles');
+  assert.deepEqual(wieder(), [null, null, null, null, null, null, null, null], 'es geht ja alles');
   ganz(2);
-  assert.deepEqual(wieder(), [null, null, null, null, null, null, null], 'solange es kaputt ist, weiß es niemand');
+  assert.deepEqual(wieder(), [null, null, null, null, null, null, null, null], 'solange es kaputt ist, weiß es niemand');
   while (r.welt.zeit < 2 * PANNE.ruhe + 60 && wieder()[0] === null) { r.welt.pannen = []; r.schritt(); }
   const um = wieder();
-  assert.deepEqual(um, [um[0], null, null, um[0], um[0], um[0], um[0]], 'der Laser ging nur einmal, die Dominosteine gehen');
+  assert.deepEqual(um, [um[0], null, null, um[0], um[0], um[0], um[0], um[0]], 'der Laser ging nur einmal, die Dominosteine gehen');
   assert.ok(Math.abs(um[0]! - r.welt.zeit - PANNE.ruhe) < 0.1);
-  assert.deepEqual(wieder(0), [null, null, null, null, null, null, null]);
+  assert.deepEqual(wieder(0), [null, null, null, null, null, null, null, null]);
   while (!bereit(r)[0]) { r.welt.pannen = []; r.schritt(); }
   assert.ok(Math.abs(r.welt.zeit - um[0]!) < 2 * DT);
   ganz(DOMINO);
@@ -142,20 +142,20 @@ test('die Menschen erfahren, um welche Zeit es wieder geht, und genau dann geht 
 test('endet die Runde, bevor die Pause um ist, zählt niemand mehr auf etwas herunter, das nicht kommt', () => {
   const { r } = lage(0), { uhr } = r.welt, alle = (): [boolean, number | null][] => streicheAus(r.sichtFuer(1)).map((s) => [s.vorbei, s.wieder]);
   r.welt.pannen = [{ spiel: 'kessel', seit: r.welt.zeit }]; r.schritt(); r.welt.pannen = [];
-  assert.deepEqual(alle().map(([v, w]) => [v, w !== null]), [[false, true], [false, false], [false, true], [false, true], [false, true], [false, true], [false, true]]);
+  assert.deepEqual(alle().map(([v, w]) => [v, w !== null]), [[false, true], [false, false], [false, true], [false, true], [false, true], [false, true], [false, true], [false, true]]);
   uhr.verlaengerung = 0; uhr.dauer = r.welt.zeit + PANNE.ruhe + PANNE.keineVorEnde - 1;
-  assert.deepEqual(alle(), [[true, null], [false, null], [true, null], [true, null], [true, null], [true, null], [true, null]]);
+  assert.deepEqual(alle(), [[true, null], [false, null], [true, null], [true, null], [true, null], [true, null], [true, null], [true, null]]);
 });
 
 test('ist etwas kaputt, repariert das Alien gerade oder ist die Runde fast um, geht nur noch der Köder', () => {
-  const { r } = lage(0), { alien, uhr } = r.welt, nein = [false, true, false, false, false, false, false];
-  assert.deepEqual(bereit(r), [true, true, true, true, true, true, true]);
+  const { r } = lage(0), { alien, uhr } = r.welt, nein = [false, true, false, false, false, false, false, false];
+  assert.deepEqual(bereit(r), [true, true, true, true, true, true, true, true]);
   r.welt.pannen = [{ spiel: 'kessel', seit: 0 }];
   assert.deepEqual(bereit(r), nein);
   r.welt.pannen = [];
-  assert.deepEqual(bereit(r), [true, true, true, true, true, true, true]);
+  assert.deepEqual(bereit(r), [true, true, true, true, true, true, true, true]);
   uhr.dauer = r.welt.zeit + PANNE.keineVorEnde - 1;
-  assert.deepEqual(bereit(r), [true, true, true, true, true, true, true], 'es kommt ja noch die Verlängerung');
+  assert.deepEqual(bereit(r), [true, true, true, true, true, true, true, true], 'es kommt ja noch die Verlängerung');
   uhr.verlaengerung = 0;
   assert.deepEqual(bereit(r), nein);
 });
@@ -216,7 +216,7 @@ test('die Dominosteine gehen vom Anpfiff an, sieben Sekunden später hört das A
   const hand = { x: 60, z: 12 };
   handUeber(r, hand);
   versetze(f, ort);
-  assert.deepEqual(bereit(r), [false, true, false, false, false, false, false]);
+  assert.deepEqual(bereit(r), [false, true, false, false, false, false, false, false]);
   const ab = r.letztesEreignis, um = r.welt.zeit;
   assert.equal(tu(), true);
   bis(r, DOMINO, 'los');

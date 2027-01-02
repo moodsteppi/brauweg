@@ -10,6 +10,11 @@
 export const HALBMESSER = 5;
 /** Abstand des gedachten Auges: dieser Grundwert und so viel je Meter echtem Abstand. */
 export const WEIT = 9, JE_METER = 1.9;
+/**
+ * Wie das Glas am Rahmen den Blick bricht: auf dem äußeren Anteil `breit` der halben Scheibe, höchstens um `zug` Meter zur Mitte hin. Gemessen auf
+ * der Scheibe und nicht als Winkel: Ein Winkel wirkt aus der Ferne immer stärker, bis sich das Bild am Rand spiegelt.
+ */
+export const GLASRAND = { breit: 0.14, zug: 0.045 } as const;
 /** Dorther scheint die Sonne: zur Tür hin und etwas von der Seite, damit man beim Eintreten die Dämmerungsgrenze sieht. */
 export const SONNE = [-0.62, 0.34, -0.7] as const;
 
@@ -249,8 +254,8 @@ export const PUNKTE = /* glsl */ `
     vec3 inScheibe = (vWelt - vMitte) - vNormale * dot(vWelt - vMitte, vNormale);
     vec2 feld = vNormale.y > 0.5 ? inScheibe.xz / uHalb.x : vec2(abs(vNormale.x) > 0.5 ? inScheibe.z / uHalb.x : inScheibe.x / uHalb.x, inScheibe.y / uHalb.y);
     float rand = max(abs(feld.x), abs(feld.y));
-    float biegt = smoothstep(0.86, 1.0, rand);
-    d = normalize(d - normalize(inScheibe + vec3(1e-5)) * biegt * biegt * 0.025);
+    float biegt = smoothstep(${(1 - GLASRAND.breit).toFixed(2)}, 1.0, rand);
+    d = normalize(vWelt - normalize(inScheibe + vec3(1e-5)) * biegt * biegt * ${GLASRAND.zug.toFixed(3)} - cameraPosition);
 
     vec3 weg = cameraPosition - uMitte;
     float echt = length(weg);
@@ -275,12 +280,17 @@ export const PUNKTE = /* glsl */ `
       float flach = max(dot(n, -d), 0.12);
       if (uDa > 0.5) {
         vec3 hier = erde(m * n, m * -d, m * uSonne, pixel * tp / (R * flach));
-        c = mix(c, hier, smoothstep(-0.5, 0.5, (R - length(o - d * b)) / (pixel * tp)));
+        c = mix(c, hier, clamp((R - length(o - d * b)) / (pixel * tp) + 0.5, 0.0, 1.0));
       } else c = vec3(0.02, 0.06, 0.16);
+    } else if (b < 0.0 && uDa > 0.5) {
+      // Knapp neben dem Rand deckt der Bildpunkt noch zum Teil.
+      float naechst = length(o - d * b), deckt = 0.5 - (naechst - R) / (pixel * -b);
+      if (deckt > 0.0) { vec3 n = normalize(o - d * b); c = mix(c, erde(m * n, m * -d, m * uSonne, pixel * -b / (R * 0.12)), deckt); }
     }
     // Die Lufthülle: blauer Saum auf der Tagseite, ein warmer Streifen an der Grenze, Dunst zum Rand.
     vec3 streu, durch;
-    lufthuelle(o, d, R, uSonne, tp > 0.0 ? tp : 1e5, vec3(0.0), 0.0, streu, durch);
+    float deckt = b < 0.0 ? clamp((R - length(o - d * b)) / (pixel * -b) + 0.5, 0.0, 1.0) : 0.0;
+    lufthuelle(o, d, R, uSonne, mix(-b + R * 1.5, tp > 0.0 ? tp : -b, deckt), vec3(0.0), 0.0, streu, durch);
     c = c * durch + streu;
 
     // Ein Satellit auf niedriger Bahn: zwei blaue Flügel, ein goldener Leib, ein rotes Blinklicht.

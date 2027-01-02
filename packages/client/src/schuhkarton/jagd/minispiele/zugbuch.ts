@@ -37,6 +37,7 @@ export function fortschritt(a: SpielSicht): { stand: number; anzahl: number } {
     case 'motor': return { stand: a.raus.filter(Boolean).length, anzahl: a.raus.length };
     case 'wanne': return { stand: a.dran, anzahl: a.plan.length };
     // Wie viele Rohre gerade stimmen; es können auch wieder weniger werden.
+    case 'planet': return { stand: Math.floor(a.weit + 1e-6), anzahl: SPIEL.planet.umdrehungen };
     case 'heizung': return { stand: a.rohre.filter((h) => h === SPIEL.heizung.soll).length, anzahl: a.rohre.length };
     case 'magnet': return { stand: a.treffer, anzahl: a.platten.length };
     // Scheibe und Naht zählen in Vierteln, wie ihre Regeln auch.

@@ -53,8 +53,9 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 46 das große Aquarium zum Schwimmen mit Fischen, Quallen und dem Ausgang durch den Filter: Ein altes Gerät ginge darin zu Fuß und kennte weder Ausgang noch Waffe dazu.
  * 47 die Terrarien stehen auf Tischen, und die Kreatur wartet erst darauf: Ein altes Gerät stieße sich am Glas, wo jetzt der Platz unter dem Tisch ist.
  * 48 das Wurmloch am kleinen Planeten, mit Sternring, eigener Farbe und der Waffe dagegen: Ein altes Gerät kennte weder Ausgang noch Farbe und hielte jeden an der Scheibe an, der schon hindurch ist.
+ * 49 die Inkursion am kleinen Planeten, eine Sabotage mit eigenem Minispiel am Zeitring: Ein altes Gerät kennte weder den Hebel noch das Spiel.
  */
-export const PROTOKOLL = 48;
+export const PROTOKOLL = 49;
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
@@ -169,6 +170,7 @@ function leseZug(roh: unknown): SpielZug | null {
     case 'motor': return stelle(z.stecker, SPIEL.motor.stecker) && zahl(z.um) ? { spiel: 'motor', stecker: z.stecker, um: z.um } : null;
     case 'wanne': return stelle(z.griff, 2) ? { spiel: 'wanne', griff: z.griff } : null;
     case 'heizung': return stelle(z.ventil, SPIEL.heizung.rohre - 1) ? { spiel: 'heizung', ventil: z.ventil } : null;
+    case 'planet': return zahl(z.winkel) && Math.abs(z.winkel) <= Math.PI ? { spiel: 'planet', winkel: z.winkel } : null;
     default: return null;
   }
 }

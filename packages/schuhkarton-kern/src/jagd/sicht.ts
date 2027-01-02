@@ -141,6 +141,7 @@ function spielSicht(a: Spielaufgabe, zeit: number): SpielSicht {
     case 'motor': return { art: 'motor', ab: r3(a.ab), stecker: a.stecker.map((s) => ({ takt: r3(s.takt), start: r3(s.start) })), raus: [...a.raus] };
     case 'wanne': return { art: 'wanne', ab: r3(a.ab), plan: [...a.plan], dran: a.dran };
     case 'heizung': return { art: 'heizung', rohre: [...a.rohre] };
+    case 'planet': return { art: 'planet', weit: r3(a.weit), stand: r3(a.stand), gut: r3(a.gut), winkel: a.winkel, frei: r3(a.frei), um: r3(a.um) };
     case 'lampe': return { art: 'lampe', sicherungen: a.sicherungen.map((s) => ({ lang: r3(s.lang), kurz: r3(s.kurz) })), drin: [...a.drin] };
     case 'magnet': return { art: 'magnet', ab: r3(a.ab), platten: a.platten.map((p) => ({ versatz: r3(p.versatz), takt: r3(p.takt), start: r3(p.start) })), treffer: a.treffer };
     case 'frost': return { art: 'frost', eis: a.eis.map((e) => e && r3(e)), strahl: a.strahl && { x: r3(a.strahl.x), y: r3(a.strahl.y), um: r3(a.strahl.um) } };
@@ -369,6 +370,9 @@ export interface Sichtangaben {
   zusaetze: readonly { name: string; sicht: Teilsicht | null }[];
 }
 
+/** Wie weit ein Alien die Zeit am Planeten schon zurückgedreht hat, 0 bis 1. */
+const zurueckgedreht = ({ aliens }: Welt): number => aliens.reduce((w, { pflicht: p }) => (p?.aufgabe?.art === 'planet' ? r3(p.aufgabe.weit / SPIEL.planet.umdrehungen) : w), 0);
+
 /** Gebaut wird aus der Sicht von `welt.alien`: beim Alien es selbst, bei den Menschen das erste. */
 export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sichtangaben): Sicht {
   const alien = sitz.rolle === 'alien', weg = alien && istWeg(welt);
@@ -399,6 +403,7 @@ export function baueSicht({ welt, sitze, sitz, ack, ereignisse, zusaetze }: Sich
     streiche: streicheSicht(welt, alien),
     dach: { auf: welt.dach.auf, seit: r3(welt.dach.seit) },
     wanne: { ueber: r3(welt.wanne.ueber), auf: welt.wanne.auf },
+    planet: { zurueck: zurueckgedreht(welt) },
     eimer: { lage: welt.eimer.lage, seit: welt.eimer.seit, mal: welt.eimer.mal },
     pflanze: pflanzeSicht(welt, alien),
     post: { lieferung: welt.post.lieferung, seit: r3(welt.post.seit), faellt: welt.post.faellt },

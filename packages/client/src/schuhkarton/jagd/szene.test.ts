@@ -217,6 +217,13 @@ describe('Das Licht um die Hand', () => {
     b.bild(b.alt, 10);
     expect(licht()[3]).toBe(0);
   });
+  it('Raketen und Trümmer der Inkursion behalten ihre eigene Reihenfolge: Sonst läge der Rauch über der glühenden Naht', () => {
+    const b = buehne('mensch'), reihe: number[] = [];
+    (b.alt as unknown as { vorrat: Jagdvorrat }).vorrat.haus.gruppe.traverse((o) => { const m = (o as Mesh).material as Material | undefined; if (m?.userData?.ohneFreiblick && m.transparent) reihe.push(o.renderOrder); });
+    expect(reihe.length).toBeGreaterThan(1);
+    expect(Math.min(...reihe)).toBeGreaterThan(0);
+    expect(reihe.filter((x) => x === Math.max(...reihe))).toHaveLength(1);
+  });
 });
 
 describe('Der Flug zum Kaputten', () => {

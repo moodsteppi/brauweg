@@ -23,7 +23,7 @@ export interface PflichtAngaben {
 
 /** Dorthin schaut es beim Werkeln: Kasten, Schrank und Regal stehen an der hinteren Wand, Zeile und Kommode rechts; Lampe, Tonnen, Tellerbord und Katze stehen schräg dazu neben einer Tür, der Fernseher vorn, und in der Garage steht es vor dem Raumschiff. */
 const SCHAUT: Record<SpielArt, number> = {
-  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: winkelIn(-0.464), wanne: 0, heizung: 0,
+  kabel: Math.PI, socken: Math.PI, kessel: Math.PI / 2, suppe: Math.PI / 2, fliege: 2.27, rohr: Math.PI / 2, muell: -2.6, katze: 0.65, teller: -2.42, buecher: Math.PI, lampe: Math.PI / 2, schalter: Math.PI, fernseher: 0, motor: winkelIn(-0.464), wanne: 0, heizung: 0, planet: 0,
   // Vor den Ausgängen: die Mauer hinten, das Fenster rechts, das Gitter links, die Luke schräg vorn, das Klo vorn, Abfluss und Rolltor hinten in der Garage; am gegrabenen Gang steht es draußen und schaut zum Haus.
   magnet: Math.PI, schaum: Math.PI, netz: Math.PI, frost: Math.PI / 2, pfropfen: winkelIn(Math.PI / 2), nagler: -0.62, schweiss: -Math.PI / 2, schwerkraft: 0, harpune: 0, kaugummi: winkelIn(Math.PI / 2),
   // Im Wildgarten: schräg hinüber zum Kobel, geradeaus zur Hecke und am Steg vorbei zum Damm. Der Filter hängt an der Südwand vom Terrarienraum.
@@ -181,13 +181,20 @@ export function werkle(spiel: SpielArt, t: number, seite: 1 | -1, ort: Vector3, 
       ort.set(1.1 * ((n % 3) - 0.6) + 0.55 * Math.sin(w), 4.4 + 0.55 * Math.cos(w), -3 - 0.5 * packt);
       return { griff: 0.25 + 0.7 * packt, form: 'greifen' };
     }
+    case 'planet': {
+      // Beide Hände am Zeitring: Sie ziehen ihn gegen den Uhrzeigersinn herum.
+      const w = -t * 2.6 + (seite > 0 ? 0 : Math.PI);
+      richtung.set(0, 0, -1);
+      ort.set(1.5 * Math.cos(w), 4.4 - 1.5 * Math.sin(w), -3.4);
+      return { griff: 0.9, form: 'greifen' };
+    }
   }
 }
 
 /** So weit wiegt der Rumpf mit (m): Von hinten verdeckt er die Hände, und an ihm sieht man, dass sie zu tun haben. */
 const WIEGT: Record<SpielArt, { weit: number; tempo: number }> = {
   kabel: { weit: 0.16, tempo: 7 }, kessel: { weit: 0.3, tempo: 1.9 }, suppe: { weit: 0.24, tempo: 5 }, socken: { weit: 0.4, tempo: 2.4 }, fliege: { weit: 0.55, tempo: 1.7 },
-  rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 }, schalter: { weit: 0.3, tempo: 4.5 }, fernseher: { weit: 0.2, tempo: 2.8 }, motor: { weit: 0.26, tempo: 2.2 }, wanne: { weit: 0.3, tempo: 2.6 }, heizung: { weit: 0.38, tempo: 2.9 },
+  rohr: { weit: 0.34, tempo: 4.83 }, muell: { weit: 0.45, tempo: 3.4 }, katze: { weit: 0.3, tempo: 3.7 }, teller: { weit: 0.36, tempo: 2.2 }, buecher: { weit: 0.7, tempo: 2.1 }, lampe: { weit: 0.34, tempo: 1.4 }, schalter: { weit: 0.3, tempo: 4.5 }, fernseher: { weit: 0.2, tempo: 2.8 }, motor: { weit: 0.26, tempo: 2.2 }, wanne: { weit: 0.3, tempo: 2.6 }, heizung: { weit: 0.38, tempo: 2.9 }, planet: { weit: 0.3, tempo: 2.6 },
   algen: { weit: 0.24, tempo: 2 }, faden: { weit: 0.22, tempo: 2.8 }, magnet: { weit: 0.26, tempo: 2.4 }, frost: { weit: 0.4, tempo: 1.6 }, nagler: { weit: 0.22, tempo: 3.2 }, schweiss: { weit: 0.3, tempo: 1.3 }, schaum: { weit: 0.3, tempo: 3.8 }, netz: { weit: 0.24, tempo: 1.8 }, pfropfen: { weit: 0.28, tempo: 2.4 }, schwerkraft: { weit: 0.4, tempo: 1.1 }, harpune: { weit: 0.24, tempo: 2.1 }, kaugummi: { weit: 0.26, tempo: 1.9 }, harz: { weit: 0.24, tempo: 2.6 }, dornen: { weit: 0.4, tempo: 1.5 }, biber: { weit: 0.3, tempo: 2 },
 };
 export const wiegt = (spiel: SpielArt, t: number): number => WIEGT[spiel].weit * Math.sin(t * WIEGT[spiel].tempo);
@@ -211,6 +218,8 @@ export function arbeitsblick(spiel: SpielArt, t: number, aus: Vector3): Vector3 
     case 'wanne': return aus.set(1.6 * Math.sin(t * 1.9), 4.6 + 0.9 * Math.sin(t * 0.8), -4);
     // An den Rohren entlang und wieder zurück: Steht es schon überall gleich hoch?
     case 'heizung': return aus.set(1.7 * Math.sin(t * 1.4), 5.9 + 0.4 * Math.sin(t * 2.8), -4);
+    // Es sieht den beiden Erden zu.
+    case 'planet': return aus.set(0.6 * Math.sin(t * 1.2), 4.4 + 0.3 * Math.sin(t * 2.1), -4);
     // Dorthin, wohin es schießt: in den Boden, unter die Decke, sonst geradeaus.
     case 'nagler': return aus.set(0.3 * Math.sin(t * 1.9), 1.2, -3.1);
     case 'schwerkraft': return aus.set(0.3 * Math.sin(t * 1.9), 1.4, -4.4);

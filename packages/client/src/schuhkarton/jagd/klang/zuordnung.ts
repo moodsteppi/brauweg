@@ -50,7 +50,7 @@ const PAPPE: ReadonlySet<DingArt | undefined> = new Set(['karton', 'schachtel', 
 const ausPappe = (ding: number): boolean => PAPPE.has(DINGE[ding]?.art);
 const PANNE: Record<Pannenart, Klangname> = {
   kessel: 'panne_kessel', fliege: 'panne_fliege', suppe: 'panne_suppe', kabel: 'panne_kabel', socken: 'panne_socken',
-  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter', fernseher: 'panne_fernseher', motor: 'panne_motor', wanne: 'panne_wanne', heizung: 'panne_heizung',
+  rohr: 'panne_rohr', teller: 'panne_teller', katze: 'panne_katze', muell: 'panne_muell', buecher: 'panne_buecher', lampe: 'panne_lampe', schalter: 'panne_schalter', fernseher: 'panne_fernseher', motor: 'panne_motor', wanne: 'panne_wanne', heizung: 'panne_heizung', planet: 'panne_planet',
 };
 /** Woraus die Dinge sind, und wie es klingt: Das erste, wenn die Faust es trifft, das zweite, wenn jemand hineinschlüpft oder heraus. */
 const STOFF: Record<DingArt, readonly [bruch: Klangname, versteck: Klangname]> = {

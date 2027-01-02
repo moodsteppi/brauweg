@@ -31,6 +31,7 @@
 import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Bereich, type Oeffnung } from './grund.js';
 import { GARAGE_MASS, kreiswinkelIn, ortImPlan, ortIn, rechteckIn, winkelIn } from './garagenplan.js';
+import { KONSOLE } from './technik.js';
 import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, PLANETARIUM, PLANETENSTUFE, SPACARIUM, WURMLOCHRING, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, KESSEL, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
@@ -46,7 +47,7 @@ import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, 
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH, TAUCHEN } from './werte.js';
 import { BECKEN as AQUARIUM, FILTERKLAPPE, STEGBRETT, UNTERWASSERKISTEN } from './aquarium.js';
-import { BECKENKOERPER, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
+import { BECKENKOERPER, DECKELWEG, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
 import { BADECKE, EICHHORNAST, FLUSSBOGEN, KIPPFENSTER, MAEHER, RIESENBAUM, SCHNEISE, SPALIER, STEG, WILDABLAGEN, WILDFLUCHTEN, WILDGARTEN, WILDKAESTEN, imWildgartenMit } from './wildgarten.js';
@@ -441,7 +442,7 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('sandsack', 56.45, 55.4, 1.5, 1.5, 0.8), moebel('buecher', 54.8, 55.15, 1.8, 1.6, 1.6), moebel('futtersack', 60.6, 54.9, 1.4, 1.5, 1.25),
   ...beine('saeule', 'futtertisch', 1),
   // Der dicke Fuß unter dem Tisch des Planeten, die Bücher als Stufe davor, und darauf das Glas: oben spitz, daran findet niemand Halt.
-  moebel('planetenfuss', PLANETARIUM.x, PLANETARIUM.z, 2 * PLANETARIUM.fuss, 2 * PLANETARIUM.fuss, PLANETARIUM.boden - PLANETARIUM.platte, true),
+  moebel('planetenfuss', KONSOLE.x, KONSOLE.z, 2 * KONSOLE.halb, 2 * KONSOLE.halb, KONSOLE.hoehe),
   moebel('planetenstufe', PLANETENSTUFE.x, PLANETENSTUFE.z, PLANETENSTUFE.b, PLANETENSTUFE.t, PLANETENSTUFE.hoehe),
   { ...moebel('planetenglas', PLANETARIUM.x, PLANETARIUM.z, 2 * PLANETARIUM.glas, 2 * PLANETARIUM.glas, PLANETARIUM.hoehe - PLANETARIUM.boden, false, PLANETARIUM.boden), spitz: true },
   /*
@@ -556,6 +557,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   schalter: { x: 31.0, z: 4.2 }, fernseher: { x: 12.4, z: 40.0 }, motor: ortIn({ x: 52.7, z: 51.1 }), wanne: { x: 9.4, z: 55.8 },
   // Vor der offenen Tür zum Heizraum: Es langt von dort hinein.
   heizung: { x: 30.9, z: 44.7 },
+  // Vor dem Tisch des Planeten.
+  planet: { x: PLANETARIUM.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 2 },
   // Mit der Waffe steht es vor dem Ausgang, den sie zumacht (WAFFE_FUER). Den gegrabenen Gang sieht es nur draußen: Dort liegt das Loch im Gras.
   magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 11.8 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: ortIn({ x: 59.6, z: 52.9 }),
   schwerkraft: { x: 43.4, z: -5.6 }, harpune: { x: 27.6, z: 56.5 },
@@ -563,8 +566,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kaugummi: ortIn({ x: 57.4, z: 51.4 }),
   // Unter dem Ast mit dem Astloch, zwischen Mäher und Hecke, und vor dem Damm neben dem Fluss.
   harz: { x: 10.4, z: 77.2 }, dornen: { x: 28, z: 81 }, biber: { x: 18.8, z: 82.4 },
-  // Vor der Scheibe neben der Wasserhaut, zwischen Planetentisch und Aquarium: Hinein passt es nicht, es zielt durchs Wasser auf den Filter.
-  algen: { x: 58.6, z: 55.8 },
+  // Vor der Scheibe zwischen Planetentisch und Beckentisch: Hinein passt es nicht, es zielt durchs Wasser auf den Filter. Weiter weg reicht sein Arm nicht hin.
+  algen: { x: 60.2, z: 55.95 },
   // Zwischen der Tür und dem Tisch mit dem kleinen Planeten.
   faden: { x: WURMLOCHRING.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 2 },
 };
@@ -592,7 +595,7 @@ export const MASCHINEN = {
  * Drei gehen mehrmals je Runde. Die Dominosteine machen nichts kaputt (`spiel` ist null), sie krachen nur und locken das Alien dorthin; danach stehen sie von selbst
  * wieder auf. Und Fernseher und Motor: Sind sie wieder aus, sieht alles aus wie vorher.
  */
-export const DOMINO = 1, FERNSEHER = 3, MOTOR = 4, WASSERHAHN = 5, HEIZREGLER = 6;
+export const DOMINO = 1, FERNSEHER = 3, MOTOR = 4, WASSERHAHN = 5, HEIZREGLER = 6, PLANET = 7;
 /** Hier schlägt der große Dominostein auf: Von dort hört ihn das Alien. */
 export const DOMINOKNALL: Punkt = { x: MASCHINEN.domino.x, z: 24.6 };
 /** Wo man für jede steht und wohin man dabei schaut (Bogenmaß wie Lauffigur.winkel): hinter dem Schlüssel des Autos, hinter dem ersten Stein, neben dem Abzug, vor dem Knopf auf der Fernsehbank. */
@@ -603,6 +606,8 @@ export const STREICHE: readonly (Punkt3 & { nr: number; spiel: Pannenart | null;
   { nr: MOTOR, spiel: 'motor', ...ortIn({ x: MOTOR_MASS.x, y: RAUMSCHIFF.boden, z: 56.75 }), winkel: winkelIn(-Math.PI) },
   // Auf dem Sims am Kopf der Wanne, vor den Griffen; und im Heizraum vor dem Ventil am Kessel.
   { nr: WASSERHAHN, spiel: 'wanne', x: 7.15, y: WANNE.rand, z: HAHN.z, winkel: Math.PI / 2 }, { nr: HEIZREGLER, spiel: 'heizung', x: KESSEL.rad.x - 0.5, y: 0, z: KESSEL.rad.z, winkel: Math.PI / 2 },
+  // Auf dem Rand vom Planetentisch, vor dem Messinghebel am Sockel, an dem man die zweite Erde herbeiholt.
+  { nr: PLANET, spiel: 'planet', x: PLANETARIUM.hebel.x, y: PLANETARIUM.hebel.y, z: PLANETARIUM.hebel.z - 0.3, winkel: 0 },
 ];
 /** Diese machen nichts kaputt, sie sind nur laut: Dort hört es das Alien. */
 export const LAERMORT: Readonly<Record<number, Punkt>> = { [DOMINO]: DOMINOKNALL };
@@ -646,16 +651,18 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
   ...UNTERWASSERKISTEN.slice(0, 1).map(({ x, y, z }) => [x, z, y]), [41.9, 61.0, 0], ...UNTERWASSERKISTEN.slice(1).map(({ x, y, z }) => [x, z, y]),
 ].map(([x, z, y], nr) => ({ nr, x: x!, y: y!, z: z! }));
 
+/** Zwischen Waschmaschine und Garagentreppe ist ein Spalt, schmaler als jede Figur: Wer von der Treppe hineintrat, klemmte zwischen beiden fest. Hier ist deshalb zu. */
+const GARAGENSPALT: Flaeche = ((m): Flaeche => ({ id: 'garagentreppe-spalt', x: m.x, z: (m.z + m.t / 2 + GARAGENTOR.von) / 2, b: m.b, t: GARAGENTOR.von - m.z - m.t / 2, y: m.y, dicke: m.y, spitz: true }))(MOEBEL.find((m) => m.art === 'waschmaschine')!);
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE, ...EIMERTEILE,
+  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, GARAGENSPALT, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE, ...EIMERTEILE,
   { id: 'dachpult', x: DACHPULT.x, z: DACHPULT.z, b: DACHPULT.b, t: DACHPULT.t, y: DACHPULT.h, dicke: DACHPULT.h, spitz: true },
   // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
   ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
   SCHRANKSTURZ,
   ...WILDBOEDEN, ...WILDTEILE,
   BADBODEN, ...BADLOECHER.map((l, i): Flaeche => ({ id: `sturz-bad-${i}`, ...von(l.von, l.bis, BADTUER.bei, BAD.z0), y: MAUER.hoehe, dicke: MAUER.hoehe - BADLOCHHOEHE })), ...BADTEILE, AUSLASSROHR,
-  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, SPACARIUMGLAS, ...BECKENKOERPER, AQUARIUMSTEG,
+  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, SPACARIUMGLAS, ...BECKENKOERPER, AQUARIUMSTEG, ...DECKELWEG,
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: k.y + KASTENMASS.h, dicke: KASTENMASS.h })),
 ];
 // ---------------------------------------------------------------- Dinge: verstecken, heben, wegwehen
@@ -725,7 +732,7 @@ export const DINGE: readonly Ding[] = [
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
   // Das meiste ist unter den großen Tisch geraten.
-  ding('karton', 61.8, 50.4), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('muetze', 43, 62.6), ding('tasse', 37.6, 57.6), ding('klorolle', 52.2, 54.4), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
+  ding('karton', 61.8, 50.4), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('muetze', 43, 62.6), ding('tasse', 37.6, 57.6), ding('klorolle', 52.8, 54.9), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.
@@ -953,6 +960,7 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('filter', { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z - 0.4 }, { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z + 3 }),
   // Auf dem Tisch des kleinen Planeten durch die Scheibe, mitten in ihn hinein.
   // Er endet dicht vor dem Ring und nicht dahinter: Für jeden, der auch nur mit einer Schulter im Glas ist, macht die Kamera die Scheibe durchsichtig, und mit ihr verschwände das Wurmloch.
+  // Der ganze Körper muss davor Platz haben, sonst schiebt ihn die Scheibe nach dem Sprung wieder zurück.
   durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: WURMLOCHRING.z - 0.26 }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */

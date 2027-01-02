@@ -1,12 +1,13 @@
 /** Das große Aquarium: hinein und hinaus, Schwimmen, Fische, Quallen, die Hand im Wasser, Kisten und der Ausgang durch den Filter. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BECKEN, FILTERKLAPPE, QUALLENFELD, REITFISCHE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WASSERSPIEGEL } from '../src/jagd/aquarium.js';
+import { BECKEN, DECKEL, FILTERKLAPPE, QUALLENFELD, REITFISCHE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WASSERSPIEGEL } from '../src/jagd/aquarium.js';
 import { DURCHGAENGE, FEST, KAESTEN, istFrei, kreisGegen, stehtImWeg } from '../src/jagd/arena.js';
 import { freierWeg } from '../src/jagd/beckenkoerper.js';
 import { WASSER, fischlage, imWasser, quallenlage } from '../src/jagd/beckenleben.js';
 import { lauffigurVon, menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { gedeckt } from '../src/jagd/deckung.js';
+import { KLETTERSTELLE } from '../src/jagd/technik.js';
 import type { Runde } from '../src/jagd/runde.js';
 import { OBEN } from '../src/jagd/tauchen.js';
 import type { Lauffigur, Mensch, MenschZustand, Punkt, Punkt3 } from '../src/jagd/typen.js';
@@ -326,4 +327,53 @@ test('Das Alien als Computergegner greift ins Wasser und holt einen heraus', () 
     if (f.zustand === 'zappelt') gefangen++;
   }
   assert.ok(gefangen >= 4, `${gefangen} von 5`);
+});
+
+// ---------------------------------------------------------------- Obenauf
+
+const KLETTERER: Lauffigur = { ...neueLauffigur({ x: KLETTERSTELLE.x, y: 0, z: 56.9 }) };
+function hinauf(zieht = false): { f: Lauffigur; dauer: number } {
+  let f = KLETTERER, t = 0;
+  while (t < 20 && !(f.amBoden && f.y > 5)) { f = menschSchritt(f, { x: 0, z: 1, springen: false, ...(zieht && f.klettert && f.klettert.seit >= 0.5 ? { zieht: true } : {}) }, DT, HAUS).figur; t += DT; assert.equal(fehlerhaft(f, [], HAUS), null); }
+  return { f, dauer: t };
+}
+test('Am dicken Kabel klettert man auf den Deckel; im Takt geht es schneller, und oben steht man frei', () => {
+  const ohne = hinauf(), mit = hinauf(true);
+  assert.ok(ohne.f.amBoden && Math.abs(ohne.f.y - DECKEL.hoehe) < 1e-6 && ohne.f.z > BECKEN.z0 - 0.05, `${ohne.f.y} ${ohne.f.z}`);
+  assert.ok(ohne.dauer > 6 && ohne.dauer < 11 && mit.dauer < 0.8 * ohne.dauer, `${ohne.dauer} ${mit.dauer}`);
+  // Auf dem Gitter kommt man überallhin, und mit einem Sprung nicht durch die Zimmerdecke.
+  for (let w = 0; w < 2 * Math.PI; w += 0.4) { let f = ohne.f; for (let i = 0; i < 60; i++) { f = menschSchritt(f, E(Math.sin(w), Math.cos(w), i % 20 < 3), DT, HAUS).figur; assert.equal(fehlerhaft(f, [], HAUS), null); assert.ok(f.y + MENSCH.hoehe <= 12 + 1e-6, `${f.y}`); } }
+});
+
+test('Durch die Luke fällt man bis zum Wasserspiegel und schwimmt dann, hinter den Quallen und nah am Filter', () => {
+  const { x0, x1, z0, z1 } = DECKEL.luke, oben: Lauffigur = { ...neueLauffigur({ x: x0 - 0.8, y: DECKEL.hoehe, z: (z0 + z1) / 2 }) };
+  let f = oben, zuletzt = f.y;
+  for (let i = 0; i < 40 && !f.taucht; i++) { f = menschSchritt(f, E(f.x < (x0 + x1) / 2 ? 1 : 0, 0), DT, HAUS).figur; assert.equal(fehlerhaft(f, [], HAUS), null); assert.ok(zuletzt - f.y < 1, 'kein Satz nach unten'); zuletzt = f.y; }
+  assert.ok(f.taucht && f.liegt === 0 && imWasser(f) && f.z > QUALLENFELD.z1 - 0.2, `${f.y} ${f.z}`);
+  assert.ok(Math.hypot(f.x - FILTERKLAPPE.x, f.z - FILTERKLAPPE.z) < 2);
+  // Zurück hinauf geht es hier nicht: Der Spiegel liegt tiefer als das Gitter.
+  f = schwimme(f, 0, 0, true, 3).f;
+  assert.ok(f.taucht && Math.abs(f.y - OBEN) < 0.01);
+});
+
+test('Wer über den Rand läuft, fällt vor das Becken und steckt nirgends', () => {
+  let f: Lauffigur = { ...neueLauffigur({ x: 53, y: DECKEL.hoehe, z: 58.2 }) };
+  for (let i = 0; i < 80; i++) { f = menschSchritt(f, E(0, i < 20 ? -1 : 0), DT, HAUS).figur; assert.equal(fehlerhaft(f, [], HAUS), null); }
+  assert.ok(f.amBoden && f.y < 3 && !f.taucht, `${f.y}`);
+});
+
+test('Das Alien greift ihn am Kabel und oben auf dem Deckel, und darunter den Schwimmer genauso', () => {
+  for (const [wo, ort, von] of [['oben', { x: 56, y: DECKEL.hoehe, z: 61 }, { x: 56, z: 50 }], ['oben, von drinnen', { x: 52, y: DECKEL.hoehe, z: 60 }, { x: 57, z: 61 }], ['am Kabel', { x: KLETTERSTELLE.x, y: 6, z: KLETTERSTELLE.z - 0.45 }, { x: 55, z: 50 }], ['im Wasser', { x: 56, y: OBEN, z: 60 }, { x: 59, z: 60 }]] as const) {
+    const { r, f } = imBecken(ort);
+    hand(r, von);
+    for (let i = 0; i < 240 && f.zustand !== 'zappelt'; i++) { Object.assign(f, ort, { vx: 0, vy: 0, vz: 0, amBoden: wo.startsWith('oben') }); if (i % 30 === 0) tippe(r, f); r.schritt(); }
+    assert.equal(f.zustand, 'zappelt', wo);
+  }
+});
+
+test('Ein Computergegner, der oben auf dem Deckel einspringt, kommt wieder herunter', () => {
+  const { r, f } = imBecken({ x: 54, y: DECKEL.hoehe, z: 61 });
+  r.setzeBot(f.sitz, true);
+  for (let i = 0; i < 400 && f.y > 5; i++) r.schritt();
+  assert.ok(f.y < 5 || f.taucht, `${f.x} ${f.y} ${f.z}`);
 });

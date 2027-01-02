@@ -10,7 +10,7 @@ export const ZIEL: Record<Stufe, number> = { leise: -31, mittel: -26, laut: -21,
 /** Musik zählt im Mittel über ihr ganzes Stück. */
 export const ZIEL_MUSIK: Record<Musikstufe, number> = {
   ruhig: -31, jagd: -27, endspurt: -24, frei: -27, bett_kessel: -30, bett_fliege: -30, bett_suppe: -30, bett_kabel: -30, bett_socken: -30,
-  bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30, bett_motor: -30, bett_wanne: -30, bett_heizung: -30, bett_waffe: -30,
+  bett_rohr: -30, bett_teller: -30, bett_katze: -30, bett_muell: -30, bett_buecher: -30, bett_lampe: -30, bett_schalter: -30, bett_fernseher: -30, bett_motor: -30, bett_wanne: -30, bett_heizung: -30, bett_planet: -30, bett_waffe: -30,
 };
 /** Das Tanzlied zählt ebenso im Mittel. Es ist gut doppelt so laut wie die Musik im Endspurt, denn wer tanzt, will es hören, und die Musik des Spiels tritt dafür zurück. Knapp leiser bleibt es als alles, was warnt. */
 export const ZIEL_TANZLIED = -17;
@@ -176,6 +176,7 @@ export const KLANG_DB: Partial<Record<Klangname, number>> = {
   spuelung: -11.3,
   panne_wanne: -11.4,
   panne_heizung: -11.9,
+  panne_planet: -11.9,
   haken_trifft: -7.9,
   haken_daneben: -6.6,
   seil_kracht: -8.9,
@@ -310,6 +311,7 @@ export const ECHT_DB: Partial<Record<Klangname, number>> = {
   panne_motor: -9,
   panne_wanne: -9.2,
   panne_heizung: -8.9,
+  panne_planet: -8.9,
   kessel_pfeift: -24.1,
   motor_laeuft: -19.1,
   behoben: -17,
@@ -404,5 +406,6 @@ export const MUSIK_DB: Partial<Record<Musikstufe, number>> = {
   bett_motor: -12.9,
   bett_wanne: -9.6,
   bett_heizung: -6.6,
+  bett_planet: -12,
   bett_waffe: -12,
 };

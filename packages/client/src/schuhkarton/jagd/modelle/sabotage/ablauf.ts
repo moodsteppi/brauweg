@@ -3,9 +3,10 @@
  * prüfen, alle sehen dasselbe, und wer mitten hinein zuschaltet, sieht es genauso weit. Wann es losgeht und wann es kracht, sagt der Kern (STREICH.ablauf), wo die
  * Maschinen stehen, auch (MASCHINEN in arena.ts).
  */
-import { DOMINO, FERNSEHER, HEIZREGLER, MASCHINEN, MOTOR, MOTOR_MASS as M, RAUMSCHIFF_MASS as S, STREICHE, WASSERHAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, FERNSEHER, HEIZREGLER, MASCHINEN, MOTOR, MOTOR_MASS as M, PLANET, RAUMSCHIFF_MASS as S, STREICHE, WASSERHAHN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { ortIn } from '@brauweg/schuhkarton-kern/jagd/garagenplan';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
+import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { STREICH } from '@brauweg/schuhkarton-kern/jagd/werte';
 
 import { klemme, mische } from '../../../modelle/stil-haus';
@@ -15,7 +16,7 @@ import { BADMARKEN } from './badablauf';
 const { auto: A, domino: D, laser: L, fernseher: F } = MASCHINEN;
 /** Nummern in STREICHE. */
 export const AUTO = STREICHE.find((s) => s.spiel === 'schalter')!.nr, LASER = STREICHE.find((s) => s.spiel === 'rohr')!.nr;
-export { DOMINO, FERNSEHER, HEIZREGLER, MOTOR, WASSERHAHN };
+export { DOMINO, FERNSEHER, HEIZREGLER, MOTOR, PLANET, WASSERHAHN };
 export const zeiten = (nr: number): { los: number; trifft: number; ende: number } => STREICH.ablauf[nr]!;
 
 const stufe = (a: number, b: number, t: number): number => { const u = klemme((t - a) / (b - a)); return u * u * (3 - 2 * u); };
@@ -292,6 +293,12 @@ export const MARKEN: Readonly<Record<number, readonly Marke[]>> = {
     ...[0.55, 1.05, 1.6].map((ab): Marke => ({ um: MZ.trifft + ab, ort: motorluke, beben: 0.4 - ab * 0.12, staub: 0.3, teile: { zahl: 5, farben: RUSS, wucht: 0.3, gross: 0.12 } })),
   ]),
   ...BADMARKEN,
+  // Was man hört, hängt an der Zahl u (klang/inkursionsklang.ts); hier nur der Hebel, das Licht vom Riss und das Beben: kurz beim Stoß. Im Sog und bei der Implosion bleibt alles still.
+  [PLANET]: jeZeit([
+    { um: STREICH.ablauf[PLANET]!.los - 0.35, ort: PLANETARIUM.hebel, klang: 'knopf_klackt', staerke: 0.9 },
+    { um: STREICH.ablauf[PLANET]!.los + 0.1, ort: PLANETARIUM.hebel, blitz: 0.5, beben: 0.2 },
+    { um: STREICH.ablauf[PLANET]!.trifft, ort: { x: PLANETARIUM.x, y: PLANETARIUM.boden + 1.5, z: PLANETARIUM.z }, beben: 0.7, blitz: 0.6, staub: 0.5 },
+  ]),
 };
 /** Was zwischen zwei Bildern dran war. Springt die Zeit weiter als eine halbe Sekunde, kam jemand gerade erst dazu. */
 export const marken = (nr: number, vorher: number, jetzt: number): readonly Marke[] => (jetzt <= vorher || jetzt - vorher > 0.5 ? [] : MARKEN[nr]!.filter((m) => m.um > vorher && m.um <= jetzt));

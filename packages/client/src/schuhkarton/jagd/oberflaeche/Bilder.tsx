@@ -107,6 +107,8 @@ const BOLLERT = <><path d="M13 20h22l4 6v14H9V26Z" fill={terrakotta} /><path d="
 /** Der Wasserhahn der Badewanne, weit offen; und die Heizung, an der es klopft. */
 const LAEUFT = <><path d="M6 12h20q12 0 12 12v3H28v-3q0-3-3-3H6Z" fill={STAHL} /><path d="M16 12V6M9 5h14" stroke={terrakotta} strokeWidth="5" /><path d="M29 30h8v9h-8Z" fill={GLAS} /><path d="M3 41q5-4 10 0t10 0 10 0 10 0" stroke={blaugrau} strokeWidth="5" /></>;
 const KLOPFT = <><path d="M6 14h7v28H6Zm11 0h7v28h-7Zm11 0h7v28h-7Z" fill={creme} /><path d="M3 20h36M3 36h36" strokeWidth="4" /><path d="M40 28h6" strokeWidth="5" /><path d="M10 9q-3-3 0-6m11 6q-3-3 0-6m11 6q-3-3 0-6" stroke={terrakotta} strokeWidth="3.5" /></>;
+/** Die beiden Erden, die aufeinander zufliegen. */
+const INKURSION = <><circle cx="17" cy="29" r="13" fill={blaugrau} /><path d="M9 25q6-4 9 1t8 2M12 37q4-5 10-2" stroke={blattgruen} /><circle cx="35" cy="13" r="9" fill={terrakotta} /><path d="m27 22 3-3m-6 0 2-2m8 10 2-2" stroke={senf} strokeWidth="3" /></>;
 /** Was im Haus kaputtgehen kann. */
 const PANNE: Record<Pannenart, ReactNode> = {
   kessel: <><path d="M9 26a13 11 0 0 1 26 0l3 17H6Z" fill={blaugrau} /><path d="M36 32c4-1 5-6 9-9M14 17c0-12 16-12 16 0" /><path d="M22 14v-3" strokeWidth="5" /><path d="M40 16c-3-4 3-6 0-10" /></>,
@@ -121,7 +123,7 @@ const PANNE: Record<Pannenart, ReactNode> = {
   buecher: <><path d="M4 43h40" strokeWidth="5" /><path d="M6 12h9v31H6Z" fill={terrakotta} /><path d="M15 7h9v36h-9Z" fill={blaugrau} /><path d="M26 14l9-4 11 29-9 4Z" fill={senf} /><path d="M9 19h3m6-5h3" stroke={creme} /></>,
   schalter: <><rect x="9" y="3" width="30" height="42" rx="5" fill={creme} /><rect x="17" y="11" width="14" height="26" rx="7" fill={LOCH} /><circle cx="24" cy="30" r="7" fill={terrakotta} /></>,
   lampe: <><path d="M14 4h20l7 18H7Z" fill={senf} /><path d="M24 22v18M14 44h20" strokeWidth="6" /><path d="M24 29l-6 5m13-20-5-6-4 8 6 4" stroke={FARBE.tinte} /><path d="M40 28l5 4M40 36h6" stroke={terrakotta} strokeWidth="4" /></>,
-  fernseher: FLIMMERT, motor: BOLLERT, wanne: LAEUFT, heizung: KLOPFT,
+  fernseher: FLIMMERT, motor: BOLLERT, wanne: LAEUFT, heizung: KLOPFT, planet: INKURSION,
 };
 /** Der Flitzer von der Seite, die Nase rechts. */
 const Cabrio = (): ReactNode => <><path d="M3 38V25l5-3h7l3 8h10l3-7 11 4q4 2 4 6v5Z" fill={senf} /><path d="m29 24-5-8" strokeWidth="4" /><circle cx="13" cy="38" r="6.5" fill={LOCH} /><circle cx="36" cy="38" r="6.5" fill={LOCH} /><path d="M13 38v.1M36 38v.1" stroke={creme} strokeWidth="5" /></>;
@@ -132,7 +134,7 @@ const STREICH: Partial<Record<Bildart, ReactNode>> = {
   auto: <><path d="M9 22V11M3 6h12v5H3Z" fill={senf} /><path d="M3 34v-9l9-3 5-9h14l7 9 7 2v10Z" fill={terrakotta} /><path d="M19 22l2-5h7l4 5Z" fill={GLAS} /><circle cx="14" cy="36" r="6.5" fill={LOCH} /><circle cx="35" cy="36" r="6.5" fill={LOCH} /></>,
   domino: <><path d="M3 43h42" strokeWidth="5" /><path d="M35 8h9v34h-9Z" fill={creme} /><path d="m21 14 9-3 9 29-9 3Z" fill={creme} transform="rotate(-2 30 28)" /><path d="m5 22 7-6 19 23-7 5Z" fill={creme} /><path d="M39.5 17v.1M39.5 32v.1M28 21v.1M32 33v.1M13 23v.1M22 34v.1" strokeWidth="5" /></>,
   laser: <><path d="M31 15h16" stroke={FARBE.tinte} strokeWidth="10" /><path d="M31 15h16" stroke="#ff5fc8" strokeWidth="5" /><path d="M3 9h22l7 3v7l-7 3H15l-3 5h-3l-4-5H3Z" fill={pflaume} /><path d="M7 21h10l-3 22H4Z" fill={pflaume} /><path d="M17 24c6 0 6 8-1 8" fill="none" /><path d="M12 9V4h8v5" fill={senf} /></>,
-  fernseher: FLIMMERT, motor: BOLLERT, hahn: LAEUFT, heizung: KLOPFT,
+  fernseher: FLIMMERT, motor: BOLLERT, hahn: LAEUFT, heizung: KLOPFT, planet: INKURSION,
   einsteigen: <><Kerl x={22} y={12} /><path d="M22 3v9m-4-4 4 4 4-4" stroke={terrakotta} strokeWidth="3.5" /><Cabrio /></>,
   dach: <><path d="M4 44V25h6v19M44 44V25h-6v19" fill={blaugrau} /><path d="M10 25 5 6l6-2 5 19Z" fill={senf} /><path d="m38 25 5-19-6-2-5 19Z" fill={senf} /><path d="m8 10 5-1m-3 8 5-1m25-6-5-1m3 8-5-1" strokeWidth="3.5" /><path d="M24 40V16m-7 7 7-8 7 8" stroke={terrakotta} strokeWidth="5" /></>,
   kippen: <><path d="M3 45V30h13" fill="none" strokeWidth="5" /><g transform="rotate(62 24 20)"><path d="M14 10a10 9 0 0 1 20 0" fill="none" /><path d="M13 9h22l-3 24H16Z" fill={creme} /><path d="M13 9h22l-1 8H14Z" fill={terrakotta} /></g><path d="M34 22c8 1 9 8 9 22-6 2-10 1-12 0 2-10 1-15-1-18Z" fill={terrakotta} /><path d="M24 40v.1M19 45v.1" stroke={terrakotta} strokeWidth="5" /></>,
