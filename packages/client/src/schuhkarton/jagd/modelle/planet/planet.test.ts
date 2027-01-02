@@ -11,6 +11,7 @@ import { Bastler } from '../../../modelle/stil-haus';
 import { fertigeListe, flackerstellen, leereListe, sammle } from '../flackersuche';
 import type { Haus } from '../formen';
 import { BILDER, MITTE, Planetenfenster, SCHEIBE } from './fenster';
+import { GLASRAND } from './shader';
 import { bauePlanetentisch } from './tisch';
 
 function tisch(guete: 'hoch' | 'niedrig') {
@@ -150,4 +151,11 @@ describe('Der kleine Planet', () => {
     const t = tisch('hoch');
     expect(t.fertig.netze.reduce((s, n) => s + (n as Mesh).geometry.index!.count / 3, 0)).toBeLessThan(3000);
   });
+});
+
+it('bricht am Glasrand nur fein: Von der Mitte nach außen kommt kein Stück des Bildes zweimal', () => {
+  for (const halb of [SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2]) {
+    const wohin = (r: number) => { const t = Math.min(1, Math.max(0, (r - 1 + GLASRAND.breit) / GLASRAND.breit)), biegt = t * t * (3 - 2 * t); return r * halb - biegt * biegt * GLASRAND.zug; };
+    for (let i = 1; i <= 400; i++) expect(wohin(i / 400) - wohin((i - 1) / 400)).toBeGreaterThan(0.3 * halb / 400);
+  }
 });
