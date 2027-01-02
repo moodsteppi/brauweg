@@ -9,6 +9,8 @@
     (F.licht.lampen || []).forEach(([x, y, z, farbe, hell, weit]) => { const p = new T.PointLight(farbe, hell, weit, 1.4); p.position.set(x, y, z); sz.szene.add(p); (F.lampen ??= []).push(p); });
   };
   F.beleuchte = (k) => {
+    if (F.nah) { k.near = F.nah; k.updateProjectionMatrix(); }
+    if (F.hart) { F.schnitt ??= (() => { const l = new Set(); sz.szene.traverse((o) => { for (const m of [o.material].flat()) if (m?.uniforms?.uFreiNah) l.add(m.uniforms.uFreiNah); }); console.log('kam Schnitt ' + l.size); return l; })(); for (const u of F.schnitt) u.value.set(F.hart, F.hart + .001); }
     if (F.licht === null) { F.himmelszelt?.position.copy(k.position); if (F.ohneIch) for (const m of F.welt.menschen) { const g = sz.figuren.gruppeVon(m.id); if (g) g.visible = false; } if (F.ohneWesen) for (const w of sz.auftritte) w.modell.gruppe.visible = false; return; } const l = F.licht;
     if (!F.tage) { F.tage = new Set(); sz.szene.traverse((o) => { for (const m of [o.material].flat()) if (m?.uniforms?.uTag) F.tage.add(m.uniforms.uTag); }); console.log('kam Tage ' + F.tage.size); } for (const u of F.tage) u.value = l.tag;
     sz.himmel.color.set(l.oben); sz.himmel.groundColor.set(l.unten); sz.himmel.intensity = l.hoch; sz.sonne.color.set(l.mond); sz.sonne.intensity = l.mondhell; sz.hintergrund.set(l.luft);
