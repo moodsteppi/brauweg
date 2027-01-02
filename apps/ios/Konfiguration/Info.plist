@@ -8,13 +8,15 @@
   Berechtigungstexte (NS…UsageDescription) nur fuer BroRemote: Kamera fuer den
   QR-Code, lokales Netz fuer die Lobby. Ein Text ohne Anlass ist fuer Apples
   Pruefung eine Frage mehr (packages/server/test/app-ios.test.ts haelt das
-  fest). Hier steht nur Deutsch, die Entwicklungssprache; den Text je Sprache
+  fest). Hier steht nur Deutsch, die Sprache der Quellen; den Text je Sprache
   liefert Ressourcen/InfoPlist.xcstrings. Wer hier aendert, aendert dort mit.
 -->
 <plist version="1.0">
 <dict>
+	<!-- Darauf faellt iOS zurueck, wenn keine Geraetesprache passt: Englisch wie
+	     Huelle und Client, obwohl die Quellen deutsch sind. -->
 	<key>CFBundleDevelopmentRegion</key>
-	<string>de</string>
+	<string>en</string>
 	<!-- Die Oberflaeche im WebView gibt es in beiden Sprachen. -->
 	<key>CFBundleLocalizations</key>
 	<array>
