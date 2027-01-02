@@ -593,7 +593,8 @@ const DECKKRAFT = 2;
  * drei vom Stand davor: 217 Siege in 3 x 400 Partien zu viert, erwartet 300.
  * Mit der Kopplung an die Deckung: 285, also im Rauschen; die umgekehrte
  * Besetzung 307. (Ein Wegwerf-Duell, zwei gebaute Staende mit denselben
- * Saaten ueber `botZug` — kein Werkzeug im Repo.) Bei `KEINE_DECKUNG` — so
+ * Saaten ueber `botZug` — kein Werkzeug im Repo; seit dem 02.01.2027 misst
+ * das `werkzeug/botduell.mjs`.) Bei `KEINE_DECKUNG` — so
  * bewertet `kandidaten` jede Einheit einzeln — zaehlt der Abzug voll.
  *
  * Ein Heer GANZ OHNE Fernkaempfer hat volle Deckung (`deckungIm`) und zahlt

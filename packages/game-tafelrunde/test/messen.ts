@@ -13,6 +13,9 @@
  *     Werkzeug, das man von Hand startet, wenn man am Katalog dreht.
  *   - `werkzeug/spielzeit.mjs`, das denselben Lauf mit jeweils EINER
  *     geaenderten Stellschraube wiederholt und die Zeiten nebeneinanderstellt.
+ *   - `test/botduell.ts` (Huelle `werkzeug/botduell.mjs`), das je Sitz einen
+ *     anderen Bot einsetzt und die Regeln einer anderen gebauten Fassung nimmt
+ *     (`Spielquelle`).
  *
  * Zwei Fassungen desselben Messverfahrens waeren der sichere Weg zu zwei
  * Zahlen fuer dieselbe Frage — und dann glaubt man der, die einem besser
@@ -37,6 +40,7 @@
 
 import { type Gangart, type Schwierigkeit, botZug } from '../src/bot.js';
 import { type Laufbefund, laufbefund } from './laufwege.js';
+import * as EIGENES_REGELWERK from '../src/index.js';
 import {
   type EinheitId,
   type Kaempfer,
@@ -52,17 +56,7 @@ import {
   MARKEN,
   SCHWELLEN,
   aktiveSchwelle,
-  darfHandeln,
-  erstellePartie,
-  fuehreAus,
   gesamtkosten,
-  kampfVon,
-  kampfdauer,
-  lebendeSitze,
-  loeseKampfAuf,
-  platzierungen,
-  sichtFuer,
-  sitzeVon,
   zaehleMarken,
 } from '../src/index.js';
 
@@ -400,6 +394,26 @@ function leereSchwellen(): Record<Marke, Record<Schwelle, number>> {
   >;
 }
 
+/** Alles, was src/index.ts ausfuehrt — das Regelwerk einer gebauten Fassung. */
+export type Regelwerk = typeof EIGENES_REGELWERK;
+
+/** Die Entscheidung eines Bots: aus der Sicht und der Gangart der naechste Zug. */
+export type Bot = typeof botZug;
+
+/**
+ * Woher Regeln und Bots einer Partie kommen. Ohne Angabe beides aus diesem Bau.
+ *
+ * Gebraucht wird das vom Sitzduell (test/botduell.ts): Dort stehen zwei gebaute
+ * Fassungen nebeneinander, gespielt wird nach den Regeln der einen, und je Sitz
+ * entscheidet die eine oder die andere. Eine eigene Partieschleife dafuer waere
+ * die zweite Fassung desselben Messverfahrens (siehe Kopf dieser Datei).
+ */
+export interface Spielquelle {
+  readonly regelwerk?: Regelwerk;
+  /** Der Bot je Sitz, reihum wie eine Liste in `Besetzung`. */
+  readonly bots?: readonly Bot[];
+}
+
 /**
  * Eine vollstaendige Partie mit Bots, ohne Oberflaeche.
  *
@@ -414,7 +428,28 @@ export function spieleParte(
   regeln: TafelrundeRegeln = DEFAULT_REGELN,
   regler?: Kampfregler,
   laufwege = false,
+  quelle: Spielquelle = {},
 ): Partiebefund {
+  // Dieselben Namen wie die Importe, mit Absicht: Kaeme hier auch nur EINE
+  // Funktion aus dem eigenen Bau statt aus dem uebergebenen Regelwerk, spielte
+  // die Partie nach zwei Regelwerken zugleich, und niemand saehe es der Zahl an.
+  const {
+    KATALOG,
+    aktiveSchwelle,
+    darfHandeln,
+    erstellePartie,
+    fuehreAus,
+    kampfVon,
+    kampfdauer,
+    lebendeSitze,
+    loeseKampfAuf,
+    platzierungen,
+    sichtFuer,
+    sitzeVon,
+    zaehleMarken,
+  } = quelle.regelwerk ?? EIGENES_REGELWERK;
+  const bots = quelle.bots ?? [botZug];
+
   let p: TafelrundePartie = erstellePartie(regeln, sitze, saat, regler);
 
   const letzteBretter: Record<number, readonly (Kaempfer | null)[]> = {};
@@ -436,9 +471,10 @@ export function spieleParte(
     let fleissigster = 0;
     const zuegeJeSitz: Record<number, number> = {};
     for (const sitz of lebendeSitze(p)) {
+      const bot = bots[sitz % bots.length]!;
       let zuege = 0;
       for (let i = 0; i < MAX_ZUEGE_JE_SITZ && darfHandeln(p, sitz); i++) {
-        p = fuehreAus(p, sitz, botZug(sichtFuer(p, sitz), gangartFuer(besetzung, sitz)));
+        p = fuehreAus(p, sitz, bot(sichtFuer(p, sitz), gangartFuer(besetzung, sitz)));
         zuege++;
       }
       if (darfHandeln(p, sitz)) {

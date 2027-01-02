@@ -1867,6 +1867,16 @@ durch, ohne Oberfläche, alles aus dem Seed. Drei Aufrufer benutzen ihn:
   Heeren. Herleitung, Tabelle je Heergröße und je Rolle in
   `docs/TAFELRUNDE-LAUFWEGE.md`, Abschnitt 9.
 
+- **Das Werkzeug für den Bot selbst** `werkzeug/botduell.mjs` (Kern
+  `test/botduell.ts`, seit dem 02.01.2027) — Sitzduell zweier gebauter
+  Fassungen: ein Sitz neu, die übrigen alt, der neue Sitz geht reihum. Für
+  feste Werte in `bot.ts` und geänderten Code; Regeln und Kampf kommen immer
+  aus der alten Fassung:
+
+  ```
+  node packages/game-tafelrunde/werkzeug/botduell.mjs --alt <alter dist-Ordner> --partien 1200 --saat a --saat b
+  ```
+
 - **Das Werkzeug für die Bewertung** `werkzeug/bewertungsprobe.mjs` (Kern
   `test/bewertungsprobe.ts`, seit dem 22.09.2026) — es prüft nicht den
   Katalog und nicht den Bot, sondern die **Zahl, mit der beide verglichen
