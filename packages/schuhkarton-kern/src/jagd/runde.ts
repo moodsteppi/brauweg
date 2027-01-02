@@ -280,7 +280,11 @@ export class Runde {
     // Gefahren geht es ohne Knopf und ohne Klettern hinaus, und das nur durch die Katzenklappe.
     this.ausbruchPruefen(f, durch ?? f.gang?.nr ?? (f.fahrt && vorDerWand(f) ? HAUSTUERKLAPPE : undefined));
     // Eichhörnchen, Mäher und Boot tragen ihn bis in die Freiheit, ohne Umweg über ein Gartentor.
-    if (durch !== undefined && istWildweg(durch)) entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
+    if (durch !== undefined && istWildweg(durch)) {
+      // Das Wurmloch hört mitten im Zimmer auf, an keiner Hauswand. Ohne diese Meldung wüsste niemand, wodurch er weg ist, und der Film bliebe aus.
+      if (f.draussenSeit === null) this.hinausGemeldet(f, durch);
+      entkommen({ melde: (e) => this.melde(e) }, f, DARUEBER);
+    }
     const tor = imGarten(f) && !wirdGefuehrt(f) && f.liegt === 0 ? torBei(f, (f.fahrt?.wartet ?? 0) >= FLITZER.schranke - 1e-6) : null;
     if (tor !== null) entkommen({ melde: (e) => this.melde(e) }, f, tor);
   }
@@ -288,10 +292,11 @@ export class Runde {
   /** Die feste Grenze ist die Hauswand, im Wildgarten die Hecke: Gemeldet wird, sobald er sie im Ausgang `nr` hinter sich hat, nicht erst, wenn er draußen steht. Noch einmal erst, wenn er wieder drinnen war. */
   private ausbruchPruefen(f: Mensch, nr: number | undefined): void {
     if (drinnen(f)) f.draussenSeit = null;
-    else if (f.draussenSeit === null && nr !== undefined && DURCHGAENGE[nr]!.hinaus && vorDerWand(f)) {
-      f.draussenSeit = this.welt.zeit;
-      this.melde({ art: 'ausbruch', mensch: f.id, durchgang: nr, x: f.x, y: f.y, z: f.z });
-    }
+    else if (f.draussenSeit === null && nr !== undefined && DURCHGAENGE[nr]!.hinaus && vorDerWand(f)) this.hinausGemeldet(f, nr);
+  }
+  private hinausGemeldet(f: Mensch, nr: number): void {
+    f.draussenSeit = this.welt.zeit;
+    this.melde({ art: 'ausbruch', mensch: f.id, durchgang: nr, x: f.x, y: f.y, z: f.z });
   }
 
   private verdeckungPruefen(): void {

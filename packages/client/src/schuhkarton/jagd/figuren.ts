@@ -30,7 +30,7 @@ import { traegerVon } from './oberflaeche/aliens';
 import { legeSich, neueSchwebelage, schwebe, type Schwebelage } from './flieger/schweben';
 import { hub, schlupfhaltung, weiseVon } from './schlupf';
 import { KURBELPLATZ } from './modelle/wildgarten/kurbelmass';
-import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
+import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, PLANET, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
 
 /**
@@ -64,7 +64,7 @@ export interface Haltungslage {
 export interface Autositz { mensch: MenschId; ort: Matrix4 }
 /** Wer auf der Kreatur sitzt oder gerade aufspringt, und wo ihr Rücken im Bild ist. */
 export interface Tiersitz extends Autositz { lage: Ritt['lage']; rest: number }
-const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt', [MOTOR]: 'reisst', [WASSERHAHN]: 'kurbelt', [HEIZREGLER]: 'dreht_rad' };
+const HANDGRIFF: Readonly<Record<number, MenschZustandsname>> = { [AUTO]: 'kurbelt', [DOMINO]: 'schiebt', [LASER]: 'zieht_ab', [FERNSEHER]: 'drueckt', [MOTOR]: 'reisst', [WASSERHAHN]: 'kurbelt', [HEIZREGLER]: 'dreht_rad', [PLANET]: 'zieht_ab' };
 
 /** Der Farbeimer ist keine Sabotage und hat keine Nummer im Kern; er lässt sich anfassen wie der kleinste Dominostein. */
 export const EIMERGRIFF = -1;

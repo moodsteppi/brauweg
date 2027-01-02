@@ -164,7 +164,7 @@ export const KARTONWERTE = {
 
 export const DURCHGANG = {
   /** Sekunden von einem Ende zum anderen; beim Brett von oben nach unten oder zurück. Der Sprung von der Kante gehört dazu. */
-  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3, filter: 2.6,
+  dauer: { brett: 0.6, klappe: 0.8, fenster: 1.3, luke: 1.5, gitter: 1.0, mauerloch: 0.9, oberlicht: 2.1, abfluss: 1.1, grabung: 1.9, rohrloch: 0.5, bodenloch: 1, wandloch: 1.2, seil: 2.1, startloch: 0.35, leiter: KARTONWERTE.leiter, bretterloch: 1.4, rutsche: 3.1, schiffsluke: 1.1, toilette: 3, kippfenster: 0.8, eichhorn: 3.2, maeher: 2.6, papierboot: 3, filter: 2.6, wurmloch: 1.6,
     // Durch den Käfig geht niemand hindurch. Im Steigrohr klettert man hinauf; hinunter rutscht man (`rutscht`).
     flieger: 0, steigrohr: 4.6,
     // Vom Rohr in der Wand auf das Brett mit dem Farbeimer (eimerplatz.ts); hinunter rutscht man auch hier (`rutscht` in FARBEIMER).
@@ -200,6 +200,8 @@ export const ERKUNDEN = {
   werkzeug: 14,
   /** So nah geht man daran vorbei und hat es. */
   greifen: 1.1,
+  /** Mindestens so weit vom Wurmloch liegt der Sternring. */
+  ringWeit: 42,
 } as const;
 
 // ---------------------------------------------------------------- Der Weg durch die Luft (flieger.ts, luftweg.ts)
@@ -405,6 +407,11 @@ export const KNACK = {
    * Sekunde) vergisst das Tempo, was war.
    */
   kurbeln: { umdrehungen: 12, tipp: 0.34, hoechstens: 2.6, vorrat: 0.6, langsam: 0.85, warnt: 1.3, anlauf: 1.2, pause: 2.5, glatt: 1.6 },
+  /**
+   * Am Wurmloch, im Bogenmaß. `bild`: So weit liegen die drei Sterne auseinander, ungleich, damit es nur eine Stellung gibt. `tempo`: So schnell kreisen sie vor jedem Treffer. Liegt der Ring höchstens
+   * `genau` daneben, sitzt er. `pause`: So lange danach zählt noch nichts, damit ein zitternder Finger nicht zweimal loslässt.
+   */
+  marken: { bild: [0, 1.85, 3.9], tempo: [0.7, 0.95, 1.25], genau: 0.2, pause: 0.45 },
   /**
    * Die drei am Terrarium, im Feld TERRARIUMFELD. Jedes dauert ohne Fehler vier bis sieben Sekunden und verzeiht viel: Die Kreatur zu befreien soll ein Spaß sein und keine Prüfung. Ein Fehler macht Lärm,
    * kostet aber nur ein Stück: Der Schnitt bleibt stehen, der Haken geht an die letzte Ecke zurück, und vom Halten bleibt ein Teil (`bleibt`).
@@ -843,6 +850,8 @@ export const STREICH = {
   /** So oft lässt sich der Hahn der Badewanne aufdrehen, und so oft das Ventil am Kessel. */
   wanne: 2,
   heizung: 2,
+  /** Und so oft eine Inkursion über dem kleinen Planeten. */
+  planet: 2,
   /** Die Dominosteine gehen, sooft sie stehen: So lange liegen sie nach dem Krach, und so lange brauchen sie, bis alle wieder aufrecht sind. */
   domino: { liegt: 22, stehtAuf: 2.2 },
   /**
@@ -868,6 +877,8 @@ export const STREICH = {
     { los: 1.2, trifft: 1.6, ende: 4.2 },
     // Am Ventil vom Kessel: Der Zeiger wandert ins Rote, es gluckert, dann fliegt das Überdruckventil auf, und es klopft in jedem Rohr.
     { los: 1.2, trifft: 2.6, ende: 4.4 },
+    // Der Hebel am Planetentisch: Der Riss geht auf, Raketen fliegen hin und her, bei `trifft` stoßen die beiden zusammen.
+    { los: 1.4, trifft: 9.2, ende: 14.8 },
   ] as readonly { los: number; trifft: number; ende: number }[],
 } as const;
 /** Schwimmen im großen Aquarium (tauchen.ts) und was darin lebt (beckenleben.ts). Alle Tempi in m/s. */
@@ -940,6 +951,8 @@ export const STOERT: Record<Pannenart, Stoerung> = {
   socken: 'langsam', katze: 'langsam',
   // Mit nassen Fingern rutscht man überall ab.
   wanne: 'langsam',
+  // Die Zeit hakt. Eine eigene siebte Störung gibt es bewusst nicht.
+  planet: 'langsam',
   // Noch ein Schlag, und das ganze Regal kommt herunter.
   buecher: 'faustlos',
 };
@@ -969,7 +982,7 @@ export const WAFFE = {
   /** Beim zweiten Mal ist das Holz schon morsch: So viele Schlösser weniger hat er danach, mindestens bleibt eines. */
   morsch: 2,
 } as const;
-export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber', 'algen'];
+export const WAFFENSPIELE: readonly WaffenArt[] = ['magnet', 'frost', 'nagler', 'schweiss', 'schaum', 'netz', 'pfropfen', 'schwerkraft', 'harpune', 'kaugummi', 'harz', 'dornen', 'biber', 'algen', 'faden'];
 export const istWaffenspiel = (spiel: SpielArt): spiel is WaffenArt => (WAFFENSPIELE as readonly SpielArt[]).includes(spiel);
 /** Die Spiele dazu (spiele/waffen/). Alle Längen sind Anteile des Felds, auf das man zielt, alle Zeiten Sekunden. `trifft`: So weit daneben zählt noch. */
 const WAFFENSPIEL = {
@@ -1013,11 +1026,13 @@ const WAFFENSPIEL = {
    * ist `flug` Sekunden unterwegs und wird dabei bis zu `drift` zur Seite getrieben, in `stromtakt` Sekunden einmal hin und her. `steigt`: So lange braucht sie mit der Blase höchstens hinauf.
    */
   algen: { abstand: 0.45, schlitze: [0.22, 0.5, 0.78], unten: 0.95, oben: 0.17, eiert: 0.035, takt: { von: 2.3, bis: 2.9 }, gilt: { von: 0.1, bis: 0.86 }, flug: 0.4, drift: 0.13, stromtakt: 4.6, steigt: 0.7, trifft: 0.105 },
+  /** `oesen`: so viele sitzen gleichmäßig am Rand, `radius` von der Mitte, und laufen in `takt` Sekunden einmal herum. Die Nadel fliegt `flug` Sekunden: Man zielt dorthin, wo die Öse dann ist. */
+  faden: { abstand: 0.4, oesen: 5, radius: 0.33, takt: { von: 7, bis: 9 }, flug: 0.35, trifft: 0.11 },
 } as const;
 
-export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung'];
-/** Schalter, Fernseher, Motor, Wanne und Heizung macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
-export const VON_ALLEIN: readonly Pannenart[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne' && s !== 'heizung');
+export const SPIELE: readonly Pannenart[] = ['kessel', 'fliege', 'suppe', 'kabel', 'socken', 'rohr', 'muell', 'katze', 'teller', 'buecher', 'lampe', 'schalter', 'fernseher', 'motor', 'wanne', 'heizung', 'planet'];
+/** Schalter, Fernseher, Motor, Wanne, Heizung und die Inkursion am Planeten macht nur ein Mensch an oder aus; alles andere geht auch von allein kaputt. */
+export const VON_ALLEIN: readonly Pannenart[] = SPIELE.filter((s) => s !== 'schalter' && s !== 'fernseher' && s !== 'motor' && s !== 'wanne' && s !== 'heizung' && s !== 'planet');
 /**
  * `abstand`: So viele Sekunden liegen mindestens zwischen zwei guten Zügen, damit ein verändertes Gerät nicht in einem Takt
  * fertig ist. Er liegt weit unter dem, was ein Finger schafft, sonst träfe es auch Züge, die eine stockende Leitung bündelt.
@@ -1074,6 +1089,11 @@ export const SPIEL = {
   wanne: { abstand: 0.18, drehungen: 6, laengstens: 12 },
   /** Vier Steigrohre, in jedem ist Platz für `voll` Stücke, und am Ende steht in allen `soll`. Dahin braucht es mindestens so viele Drehungen. */
   heizung: { abstand: 0.12, rohre: 4, voll: 6, soll: 3, drehungen: { von: 5, bis: 7 } },
+  /**
+   * `umdrehungen` gegen den Uhrzeigersinn. Schneller als `tempo` je Sekunde zählt nicht, `vorrat` fängt gebündelte Züge einer stockenden Leitung auf. Ging es `pause`
+   * Sekunden lang nicht rückwärts, läuft die Zeit mit `vor` je Sekunde wieder vor. Ein Sprung des Fingers um mehr als `neuAngesetzt` ist neu angesetzt.
+   */
+  planet: { abstand: 0, umdrehungen: 3, tempo: 1.1, vorrat: 0.35, pause: 0.3, vor: 0.3, neuAngesetzt: 0.35 },
   motor: { abstand: 0.2, stecker: 5, takt: { von: 1.5, bis: 2.3 }, funkt: 0.55 },
   /** Anteile der langen und der kurzen Bildseite. Je eine Sicherung in jedem Drittel der langen, die mittlere nicht im Licht, das am Anfang in der Mitte steht. `licht`: Halbmesser, Anteil der kurzen Seite. */
   lampe: { abstand: 0.15, licht: 0.2, drittel: [{ von: 0.1, bis: 0.27 }, { von: 0.4, bis: 0.6 }, { von: 0.7, bis: 0.84 }], kurz: { von: 0.15, bis: 0.84 }, mitteFrei: 0.3 },

@@ -26,7 +26,7 @@ import { Knackspiel } from '../knackspiel/Knackspiel';
 const wahl = new URLSearchParams(location.search), verzug = Math.max(0, Number(wahl.get('verzug')) || 0);
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
-const NAMEN: Record<KnackArt, string> = { schloss: 'Schloss', wischen: 'Wischen', latten: 'Latten', draht: 'Draht', tresor: 'Tresor', merken: 'Merken', wippe: 'Wippe', trennen: 'Trennen', knoten: 'Knoten', welle: 'Welle', kippkasten: 'Kippkasten', echo: 'Echo', halbieren: 'Halbieren', schatten: 'Schatten', kaefer: 'Käfer', giessen: 'Gießen', kurbeln: 'Kurbeln', schnitt: 'Glasschneider', haken: 'Haken', gloeckchen: 'Glöckchen' };
+const NAMEN: Record<KnackArt, string> = { schloss: 'Schloss', wischen: 'Wischen', latten: 'Latten', draht: 'Draht', tresor: 'Tresor', merken: 'Merken', wippe: 'Wippe', trennen: 'Trennen', knoten: 'Knoten', welle: 'Welle', kippkasten: 'Kippkasten', echo: 'Echo', halbieren: 'Halbieren', schatten: 'Schatten', kaefer: 'Käfer', giessen: 'Gießen', kurbeln: 'Kurbeln', marken: 'Sternring', schnitt: 'Glasschneider', haken: 'Haken', gloeckchen: 'Glöckchen' };
 
 let server: Knackprobe | null = null, stelle: Knackstelle | null = null, nr = 0, faellig = 0;
 const probe = { get runde() { return server?.runde; }, get zeiten() { return server?.zeiten ?? []; }, get gewertet() { return server?.gewertet ?? 0; }, getan: [] as { zug: KnackZug; um: number }[], gezeigt: 0, starte };
