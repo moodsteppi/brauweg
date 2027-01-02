@@ -300,6 +300,9 @@ export function SkatTable({
     if (!zuschauer) send({ type: 'weiter' });
     setAbrechnungWeg(true);
   };
+  // Fuer Zuschauer ist `isMyTurn` immer falsch. Der Platz unten soll trotzdem
+  // leuchten, wenn er dran ist, wie die beiden oben.
+  const untenAktiv = round.turn === meinSitz;
   const gegner = [0, 1, 2].filter((s) => s !== meinSitz);
   // In der Zwischenpause zaehlt der Server schon die naechste Gabe. Kopf und
   // Abrechnung gehoeren aber noch zur beendeten.
@@ -533,13 +536,13 @@ export function SkatTable({
         <span className="doko-me-avatar">
           {emotes[meinSitz] && <EmoteBlase emote={emotes[meinSitz]!} />}
           {ktNeu ? (
-            <KtEigenesBild figur={ktFiguren.get(meinSitz) ?? 'basis'} aktiv={round.isMyTurn} />
+            <KtEigenesBild figur={ktFiguren.get(meinSitz) ?? 'basis'} aktiv={untenAktiv} />
           ) : (
             <Avatar
               name={nameOf(meinSitz)}
               seatIndex={meinSitz}
-              active={round.isMyTurn}
-              deadline={round.isMyTurn ? deadline : null}
+              active={untenAktiv}
+              deadline={untenAktiv ? deadline : null}
               avatarUrl={table?.seats.find((s) => s.seat === meinSitz)?.avatarUrl ?? null}
               you
             />
@@ -555,7 +558,7 @@ export function SkatTable({
           </span>
         </div>
         <StichStapel count={round.trickCounts[meinSitz] ?? 0} />
-        {round.isMyTurn && deadline !== null && <TurnClock deadline={deadline} />}
+        {untenAktiv && deadline !== null && <TurnClock deadline={deadline} />}
       </div>
 
       {/* Uebungsrunde aus dem Lernpfad: ein Satz zur Lage (lernen/SkatTipp.tsx). */}
@@ -580,7 +583,7 @@ export function SkatTable({
             onMark={imDruecken ? toggleDruecken : toggleVormerken}
           />
         ))}
-        {hand.length === 0 && <span className="muted">{t('skat.keineKarten')}</span>}
+        {hand.length === 0 && !zuschauer && <span className="muted">{t('skat.keineKarten')}</span>}
       </div>
 
       {/* Die Schaltflaechen des jeweiligen Abschnitts. */}
@@ -588,11 +591,13 @@ export function SkatTable({
         <SkatAktionen round={round} kann={kann} gedrueckt={gedrueckt} send={send} onWeiter={weiter} />
       )}
 
-      <EmoteLeiste
-        besessen={meineEmotes}
-        onSenden={sendEmote}
-        onKaufen={() => setZeigeEmoteHinweis(true)}
-      />
+      {!zuschauer && (
+        <EmoteLeiste
+          besessen={meineEmotes}
+          onSenden={sendEmote}
+          onKaufen={() => setZeigeEmoteHinweis(true)}
+        />
+      )}
 
       {zeigeEmoteHinweis && (
         <ZurufHinweis

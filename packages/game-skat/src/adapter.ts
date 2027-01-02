@@ -86,7 +86,11 @@ const meta: GameMeta = {
   },
 };
 
-/** Laesst nur, was alle am Tisch sehen: nichts, was allein zu Sitz 0 gehoert. */
+/**
+ * Laesst nur, was alle am Tisch sehen: nichts, was allein zu Sitz 0 gehoert.
+ * Auch die offene Hand bei Ouvert bleibt weg, obwohl beide Gegner sie sehen:
+ * `spectatorView` verspricht die Sicht ohne jede Hand (game-api).
+ */
 function stripHand(view: PlayerView): PlayerView {
   return {
     ...view,

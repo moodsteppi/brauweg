@@ -145,6 +145,17 @@ describe('Zuschauer am Skattisch', () => {
     expect(screen.queryByText('Du bist am Zug')).toBeNull();
   });
 
+  it('sehen unten, ob der erste Platz dran ist, und lesen nichts über seine Karten', async () => {
+    const leuchtet = (): boolean => document.querySelector('.doko-me .is-aktiv, .doko-me .is-active') !== null;
+    await zeige(sitz0AmZug(), null);
+    expect(leuchtet()).toBe(true);
+    expect(screen.queryByText('Keine Karten auf der Hand.')).toBeNull();
+    cleanup();
+    const andere = weiterBis(alleinspieler(), (p) => p.current?.phase === 'stich' && skat.currentActor(p) !== 0);
+    await zeige(andere, null);
+    expect(leuchtet()).toBe(false);
+  });
+
   it('schließen mit „Weiter“ nur das eigene Blatt', async () => {
     await zeige(weiterBis(alleinspieler(), inPause), null);
     expect(screen.getByText('Gesamtstand')).toBeInTheDocument();

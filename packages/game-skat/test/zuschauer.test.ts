@@ -55,3 +55,16 @@ test('Zuschauer sehen in keiner Phase, was nur einem Sitz gehoert', () => {
   // Gegenprobe: Der Sitz selbst hatte in jedem dieser Felder etwas stehen.
   assert.deepEqual([...gefuellt].sort(), [...EIGENE].sort());
 });
+
+test('Auch eine offene Hand bei Ouvert sehen nur die beiden Gegner', () => {
+  let party = skat.createParty({ config: makeRuleSet({ rounds: 3 }), seats: 3, rounds: 3, seed: 1 });
+  // Sitz 1 ist Vorhand: Die anderen passen, er nimmt an und spielt aus der Hand.
+  while (party.current!.phase === 'reizen') {
+    const dran = skat.currentActor(party)!;
+    party = skat.act(party, dran, dran === 1 ? { type: 'reizWeiter' } : { type: 'reizWeg' });
+  }
+  party = skat.act(party, 1, { type: 'handSpielen' });
+  party = skat.act(party, 1, { type: 'ansage', spiel: 'null', ouvert: true });
+  assert.equal(skat.viewFor(party, 0).round!.ouvertHand?.length, 10);
+  assert.equal(skat.spectatorView(party).round!.ouvertHand, null);
+});
