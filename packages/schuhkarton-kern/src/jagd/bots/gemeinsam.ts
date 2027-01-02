@@ -15,7 +15,7 @@ import { rankeFlaeche } from '../fensterplatz.js';
 import { GELAENDE, HINDERNISSE, TREPPE, imWasser } from '../grund.js';
 import { gruenBei, gruenTempo } from '../gruen.js';
 import { BIOSPHAERE, hinterGlas, inHoehle, klappenFlaeche } from '../biosphaere.js';
-import { krachBei } from '../krach.js';
+import { KRACHMACHER, krachBei } from '../krach.js';
 import { imNetz } from '../lasernetz.js';
 import { ROHREBENE, imRohr, passtInsRohr } from '../rohre.js';
 import { imTunnel, lochBei, untenDrin } from '../tunnel.js';
@@ -273,11 +273,19 @@ export interface Lage {
 /** Rechnet nur neu, wenn sich etwas bewegt hat. Je Bot-Fabrik einer, wie festmacher(). */
 export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
-  let da = '', lage: Lage | null = null;
+  /** Die Werte vom letzten Mal, nicht der Stand selbst: Der ändert sich unter der Hand. */
+  const da: (number | string)[] = [];
+  let lage: Lage | null = null;
   return (stand) => {
-    const { dinge, streiche, flitzer, pflanze, terrarium, eimer } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer)], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
-    if (lage && jetzt === da) return lage;
-    da = jetzt;
+    const { dinge, streiche, flitzer, pflanze, terrarium, eimer } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer)];
+    // Zahl für Zahl statt als ein langer Text: Gefragt wird je Bot und Takt.
+    let n = 0, gleich = true;
+    const merke = (wert: number | string): void => { if (da[n] !== wert) { da[n] = wert; gleich = false; } n++; };
+    merke(auto.length);
+    for (const a of auto) { merke(a.x); merke(a.z); }
+    for (const d of dinge) { merke(d.lage); merke(d.x); merke(d.z); }
+    if (da.length !== n) { da.length = n; gleich = false; }
+    if (lage && gleich) return lage;
     const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();
     /** Alle Knoten in diesem Umkreis eines Grundrisses. */
     const um = (f: Flaeche, rand: number, tu: (k: Knoten) => void): void => {
@@ -336,6 +344,9 @@ export function sucheWege(n: Netz, s: Suche): Karte {
     const z = knoten[nr]!;
     let mal = 1;
     for (const hand of s.haende) {
+      // Die meisten Knoten liegen weit weg von ihr. Der Hauch dazu, damit an der Grenze allein der genaue Vergleich darunter entscheidet.
+      const reicht = hand.licht + FLUCHT.vorsicht + 1e-6;
+      if (Math.abs(z.x - hand.x) > reicht || Math.abs(z.z - hand.z) > reicht) continue;
       const d = deckt[nr] || hinterGlas(z) ? Infinity : weit(z, hand);
       if (d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) && !gedeckt(hand, z)) mal = Math.max(mal, d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen);
     }
@@ -380,9 +391,10 @@ export function geradeFrei({ knoten, zellen }: Raster, { fest }: Lage, a: Punkt3
   // Im Haus steht sehr viel, an dieser Strecke fast nichts davon. Einmal aussortiert, muss nicht jede Stelle nach allem fragen.
   const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, rx = Math.abs(a.x - b.x) / 2 + MENSCH.radius, rz = Math.abs(a.z - b.z) / 2 + MENSCH.radius;
   const nah = fest.filter((f) => Math.abs(f.x - mx) < f.b / 2 + rx && Math.abs(f.z - mz) < f.t / 2 + rz);
+  const laut = leise && n > 1 ? KRACHMACHER.filter((k) => Math.abs(k.x - mx) <= (k.r || k.b / 2) + rx + 0.01 && Math.abs(k.z - mz) <= (k.r || k.t / 2) + rz + 0.01) : [];
   for (let i = 1; i < n; i++) {
     const x = a.x + ((b.x - a.x) * i) / n, z = a.z + ((b.z - a.z) * i) / n;
-    if (!zellen[spalte(x) * TIEF + zeile(z)]!.some((m) => Math.abs(knoten[m]!.y - b.y) < 0.1) || !passt(x, b.y, z, nah) || (leise && krachBei({ x, y: b.y, z }, MENSCH.radius))) return false;
+    if (!zellen[spalte(x) * TIEF + zeile(z)]!.some((m) => Math.abs(knoten[m]!.y - b.y) < 0.1) || !passt(x, b.y, z, nah) || (laut.length > 0 && krachBei({ x, y: b.y, z }, MENSCH.radius, laut))) return false;
   }
   return true;
 }

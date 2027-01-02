@@ -64,14 +64,29 @@ test('den Sternring holt er auch, wenn ein anderes Werkzeug etwas näher liegt, 
 
 // ---------------------------------------------------------------- Ganze Runden
 
+/** Rechenzeit in Millisekunden, nicht die Uhr: Auf einem vollen Rechner wartet der Prozess. */
+function rechenzeit(tu: () => void): number { const t = process.cpuUsage(); tu(); const { user, system } = process.cpuUsage(t); return (user + system) / 1000; }
+/** Mit eigenen Zahlen und ohne eine Zeile aus dem Spiel: Sonst wüchse das Maß mit dem Haus oder mit einem langsameren Bot einfach mit. */
+const punkte = (anzahl: number): { x: number; z: number; b: number; t: number }[] => Array.from({ length: anzahl }, (_, i) => ({ x: (i * 37) % 97, z: (i * 53) % 89, b: 1 + (i % 5), t: 1 + (i % 3) }));
+const KURZ = punkte(500), LANG = punkte(40_000);
+/** Eine feste Arbeit von der Art, wie die Bots sie tun: kurze und lange Listen durchgehen, Abstände rechnen. Der beste von drei Versuchen; die Messung springt unter Windows in Stufen von 16 ms, darum dauert einer ein paar hundert. */
+function rechenmass(): number {
+  let bester = Infinity, summe = 0;
+  for (let versuch = 0; versuch < 3; versuch++) bester = Math.min(bester, rechenzeit(() => {
+    for (let i = 0; i < 30_000; i++) { const x = (i * 7) % 97, z = (i * 11) % 89; summe += KURZ.filter((f) => Math.abs(f.x - x) < f.b / 2 + 1 && Math.abs(f.z - z) < f.t / 2 + 1).length; }
+    for (let i = 0; i < 150; i++) for (const p of LANG) { const d = Math.hypot(p.x - (i % 97), p.z - (i % 89)); if (d < 5) summe += d; }
+  }));
+  assert.ok(summe > 0);
+  return bester;
+}
+
 for (const [menschen, aliens] of BESETZUNGEN) test(`${menschen} gegen ${aliens === 1 ? 'das Alien' : 'zwei Aliens'}, ganze Runden: Niemand steht grundlos länger als 6 s, und kein Takt dauert zu lange`, () => {
-  let kosten = Infinity, faenge = 0;
+  let ms = 0, schritte = 0, mass = rechenmass(), faenge = 0;
   for (let s = 1; s <= 2; s++) {
     const r = runde(menschen, s, true, aliens), neu = lausche(r), steht = r.welt.menschen.map((f) => ({ x: f.x, y: f.y, z: f.z, ohne: 0, hand: 0 }));
-    let ms = 0;
     for (const { teil } of botsVon(r)) {
       const echt = teil.schritt.bind(teil);
-      teil.schritt = (k, dt) => { const t = process.cpuUsage(); echt(k, dt); const { user, system } = process.cpuUsage(t); ms += (user + system) / 1000; };
+      teil.schritt = (k, dt) => { ms += rechenzeit(() => echt(k, dt)); };
     }
     while (!r.vorbei) {
       r.schritt();
@@ -86,12 +101,16 @@ for (const [menschen, aliens] of BESETZUNGEN) test(`${menschen} gegen ${aliens =
         assert.ok(a.ohne <= 6, `Startwert ${s}, ${f.id} steht bei ${f.x} ${f.y} ${f.z}, Zeit ${r.welt.zeit}`);
       });
     }
-    kosten = Math.min(kosten, ms / r.welt.takt / (menschen + aliens));
+    schritte += r.welt.takt * (menschen + aliens);
+    mass = Math.min(mass, rechenmass());
   }
-  // Rechenzeit statt Uhr und davon die beste Runde: Auf einem vollen Rechner wartet der Prozess, und mit der Uhr wurden so aus
-  // 0,03 ms einmal 0,86. Auch die Rechenzeit hängt aber am Rechner: Die der CI sind verschieden schnell, der langsamste braucht gut
-  // 1,7-mal so lang wie der schnellste. Am 31.12.2026 waren es auf langsamen 0,52 bis 0,62 ms, umgerechnet auf einen mittleren höchstens rund 0,44.
-  assert.ok(kosten <= 0.8, `${kosten} ms je Takt und Bot`);
+  // Als Vielfaches der festen Arbeit, nicht in Millisekunden: Die Rechner der CI sind verschieden schnell, und die alte Grenze von 0,8 ms wurde auf den langsamen rot, obwohl niemand etwas
+  // geändert hatte. Je tausend Takte und Bot, über beide Runden zusammen: Ein einzelner langer Aussetzer soll zählen. Gemessen am 02.01.2027, je nach Besetzung: 1,2 bis 1,6 auf einem Linux-Rechner
+  // (das Maß: 255 bis 259 ms), 2,0 bis 2,8 auf einem vollen Windows-Rechner (297 bis 405 ms). Vor dem Beschleunigen waren es 1,6 bis 2,3 und 2,8 bis 4,1. Die Rechner liegen also weiter auseinander
+  // als vorher und nachher: Ein Drittel mehr fällt hier nicht auf, das soll niemand von dieser Grenze erwarten. Auffallen soll, was aus dem Ruder läuft. Bei vier gegen zwei waren es mit anderen Runden
+  // schon 12,6, weil ein Bot bis zu 89 s am Stück nach einem Weg hinunter suchte (hinunter in mensch.ts).
+  const kosten = (1000 * ms) / schritte / mass;
+  assert.ok(kosten <= 5, `${kosten.toFixed(2)}-mal das Maß je tausend Takte und Bot (${(ms / schritte).toFixed(3)} ms je Takt und Bot, das Maß dauert hier ${mass.toFixed(0)} ms)`);
   assert.ok(faenge > 0, 'kein einziger Fang');
 });
 
