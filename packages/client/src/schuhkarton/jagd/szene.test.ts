@@ -523,14 +523,14 @@ describe('Klang im selben Bild', () => {
 
 describe('Ein Geschleuderter schlägt auf', () => {
   interface Innen { wackeln: { stoss(s: number): void; neu(): void }; blitz: number; steht: number; sanft: boolean; film: { an: boolean }; vorrat: { wirkung: { aufprall(a: unknown): void; neu(): void }; menschen: ReadonlyMap<number, { gruppe: Object3D }> } }
-  /** Eine Bühne für alle Aufschläge einer Probe. Jeder fängt in Ruhe an: Wackeln, Blitz, Staub und die Listen des vorigen sind fort, und die Ruhe ist wieder aus. */
+  /** Eine Bühne für alle Aufschläge einer Probe. Jeder fängt in Ruhe an: Wackeln, Blitz, Staub und die Listen des vorigen sind fort, und die Ruhe ist wieder wie beim Bau. */
   const erlebnisse = () => {
-    const b = buehne('mensch'), innen = b.alt as unknown as Innen, { wackeln, vorrat: { wirkung } } = innen;
+    const b = buehne('mensch'), innen = b.alt as unknown as Innen, { sanft, wackeln, vorrat: { wirkung } } = innen;
     const stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln)), aufprall = wirkung.aufprall = belausche(wirkung.aufprall.bind(wirkung));
     /** Mensch 1 schlägt `weit` Meter neben der eigenen Figur auf, `um` Sekunden nach dem jüngsten Stand vom Server. */
     return ({ wer = 1, weit = 3, wucht = 15, um = 0.5, stelle = () => undefined }: { wer?: number; weit?: number; wucht?: number; um?: number; stelle?: (i: Innen) => void }) => {
       b.bild(b.alt, 5);
-      wackeln.neu(); wirkung.neu(); Object.assign(innen, { blitz: 0, steht: 0, sanft: false });
+      wackeln.neu(); wirkung.neu(); Object.assign(innen, { blitz: 0, steht: 0, sanft });
       stoss.mockClear(); aufprall.mockClear();
       stelle(innen);
       const { ich, zeit } = b.ablauf.sicht!;

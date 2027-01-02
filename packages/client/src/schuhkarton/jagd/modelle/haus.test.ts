@@ -51,6 +51,8 @@ function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector
       if (schon[i]) continue;
       schon[i] = 1;
       const nr = haut?.an.getX(i), gelenk = nr === undefined ? null : haut!.namen[nr]!;
+      // Gibt der Bau ein Gelenk eines anderen Bastlers an, steht hier 65535 (indexOf ergab -1). Das soll auffallen und nicht als „passt nicht“ durchgehen.
+      if (nr !== undefined && passt![nr] === undefined) throw new Error(`Ecke ${i} hängt an keinem Gelenk (${nr})`);
       if (nr !== undefined && !passt![nr]) continue;
       const v = new Vector3().fromBufferAttribute(ort, i);
       (netz instanceof SkinnedMesh ? netz.applyBoneTransform(i, v) : v).applyMatrix4(netz.matrixWorld);
