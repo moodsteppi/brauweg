@@ -182,6 +182,8 @@ Mehrere Auslöser, und **jeder hebt die Pflicht um genau eine Stufe.** Gefordert
 wird nicht eine feste Ansage, sondern die *nächste offene Stufe der Partei*: Hat
 sie nichts gesagt, ist es Re beziehungsweise Kontra, sonst eine Stufe über ihrer
 höchsten Absage. Steht die Partei auf schwarz, verfällt eine weitere Pflicht.
+Sind Absagen ausgeschaltet (`absagen`), endet die Leiter schon bei Re
+beziehungsweise Kontra: Eine Pflicht erzwingt nie, was niemand ansagen darf.
 
 Daraus ergibt sich die Kette von selbst, ohne dass irgendwo eine Zahlenfolge
 gepflegt werden muss: Hochzeit + Schweine + zwei fette Stiche ergeben Re,
@@ -248,7 +250,9 @@ Verlangt wird nach den Augen der **Verlierer**partei:
 
 Der Abstand ist durchgehend **zwei Stufen** auf der Leiter *nichts 0 · Re 1 ·
 keine 90 = 2 · keine 60 = 3 · keine 30 = 4 · schwarz 5*. Ein knapper Sieg
-verlangt deshalb nichts, und schwarz verlangt keine 60 statt keine 30.
+verlangt deshalb nichts, und schwarz verlangt keine 60 statt keine 30. Sind
+Absagen ausgeschaltet, genügt unter 60 Augen immer Re beziehungsweise Kontra:
+Mehr war am Tisch nicht anzusagen.
 
 Wird das verfehlt, **wechselt der Sieg zur Gegenpartei.** Der Spielwert bleibt,
 was er ist — er beschreibt die Runde, nicht den Gewinner. Die **Sonderpunkte

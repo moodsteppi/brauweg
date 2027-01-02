@@ -509,6 +509,45 @@ test('Pflichtansage: die Folgeansage ist ein eigener Schalter', () => {
   assert.equal(mit.pflichtansageFolge, true);
 });
 
+test('Pflichtansage: ohne Absagen erzwingt eine zweite Pflicht kein Keine 90', () => {
+  const start = rundeMitSchweinen({ absagen: false });
+  const halter = start.pendingPflichtansage!.seat;
+  const partner = SEATS.find(
+    (s) => s !== halter && start.reSeats.includes(s) === start.reSeats.includes(halter),
+  );
+  const gegner = SEATS.find(
+    (s) => start.reSeats.includes(s) !== start.reSeats.includes(halter),
+  )!;
+  const pflicht = (seat: number) => ({
+    seat,
+    trickPoints: 0,
+    canDecline: false,
+    reason: 'armut' as const,
+  });
+
+  // Hinter den Schweinen warten eine Pflicht derselben Partei und eine der
+  // Gegner. Die eigene verfaellt ohne Abfrage, die der Gegner bleibt.
+  const state = apply(
+    {
+      ...start,
+      pflichtansageWarteschlange: [pflicht(partner ?? halter), pflicht(gegner)],
+    },
+    { type: 'confirmPflichtansage', seat: halter, accept: true },
+  );
+  assert.equal(state.announcements.reAbsage, 0);
+  assert.equal(state.announcements.kontraAbsage, 0);
+  assert.equal(state.ansagen.length, 1);
+  assert.equal(state.pendingPflichtansage?.seat, gegner, 'Die Gegner sind noch dran');
+
+  const fertig = apply(state, { type: 'confirmPflichtansage', seat: gegner, accept: true });
+  assert.equal(fertig.pendingPflichtansage, null);
+  assert.deepEqual(fertig.pflichtansageWarteschlange, []);
+  assert.equal(fertig.announcements.re, true);
+  assert.equal(fertig.announcements.kontra, true);
+  assert.equal(fertig.announcements.reAbsage, 0);
+  assert.equal(fertig.announcements.kontraAbsage, 0);
+});
+
 test('Pflichtansage: Schweine verlaengern die Kette nicht', () => {
   let state = rundeMitSchweinen();
   const halter = state.pendingPflichtansage!.seat;

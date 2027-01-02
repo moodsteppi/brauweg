@@ -542,7 +542,7 @@ function pflichtEinreihen(
   seat: number,
   reason: PflichtansageReason,
 ): RoundState {
-  if (nextOpenLevel(state.announcements, partyOf(state, seat)) === null) return state;
+  if (offeneStufe(state, seat) === null) return state;
 
   const entry: PendingPflichtansage = {
     seat,
@@ -929,9 +929,8 @@ function maybeCheckPflichtansage(
   const check = checkPflichtansage(merk.rs, trick);
   if (check.kind === 'none' || check.seat === null) return merk;
 
-  // Steht die Partei schon auf schwarz, ist nichts mehr zu fordern.
-  const party = partyOf(merk, check.seat);
-  if (nextOpenLevel(merk.announcements, party) === null) return merk;
+  // Steht die Partei schon am Ende der Leiter, ist nichts mehr zu fordern.
+  if (offeneStufe(merk, check.seat) === null) return merk;
 
   return {
     ...merk,
@@ -948,6 +947,15 @@ function partyOf(state: RoundState, seat: number): Party {
   return state.reSeats.includes(seat) ? 're' : 'kontra';
 }
 
+/** Stufe, die eine Pflicht von diesem Sitz jetzt verlangt; null: keine mehr. */
+function offeneStufe(state: RoundState, seat: number): AbsageLevel | null {
+  return nextOpenLevel(
+    state.announcements,
+    partyOf(state, seat),
+    state.rs.absagen,
+  );
+}
+
 /**
  * Kann noch eine Pflichtansage erzwungen werden, die eine freiwillige Ansage
  * hochhoebe? Spiegelt die Trigger-Bedingungen aus der Stichauswertung, damit der
@@ -955,6 +963,9 @@ function partyOf(state: RoundState, seat: number): Party {
  */
 function pflichtansageDroht(state: RoundState): boolean {
   if (!state.rs.pflichtansage) return false;
+  // Ohne Absagen gibt es ueber Re/Kontra keine Stufe: Eine Pflicht kann eine
+  // freiwillige Ansage dann nicht hochheben.
+  if (!state.rs.absagen) return false;
   // Im Solo ohne ausdrueckliche Erlaubnis feuert keine Pflicht — dann darf der
   // Bot ohne Eskalationsgefahr ansagen.
   if (state.gameType.kind === 'solo' && !state.rs.pflichtansageImSolo) return false;
@@ -1064,28 +1075,43 @@ function applyPflichtansage(
     pending.reason === 'trick' || pending.reason === 'hochzeit';
   const kette = state.pflichtansageKette || (a.accept && amBezugsstich);
 
-  // Die naechste wartende Pflicht rueckt nach und wird damit sichtbar.
-  const [naechste, ...rest] = state.pflichtansageWarteschlange;
   const cleared: RoundState = {
     ...state,
-    pendingPflichtansage: naechste ?? null,
-    pflichtansageWarteschlange: rest,
+    pendingPflichtansage: null,
     pflichtansageKette: kette,
   };
-  if (!a.accept) return cleared;
+  if (!a.accept) return pflichtNachruecken(cleared);
 
   /*
    * Die Pflicht ist die naechste OFFENE Stufe der Partei, nicht stur Re.
    *
    * Vorher stand hier eine feste 0. Hatte die Partei schon Re gesagt, lief die
    * Pflichtansage damit in "Re steht schon" — die Ansage wurde nicht
-   * hochgehandelt, sondern verfiel. Steht die Partei schon auf schwarz, gibt es
-   * nichts mehr zu fordern und die Pflicht verfaellt still.
+   * hochgehandelt, sondern verfiel. Steht die Partei schon am Ende der Leiter,
+   * gibt es nichts mehr zu fordern und die Pflicht verfaellt still.
    */
-  const party = partyOf(state, a.seat);
-  const level = nextOpenLevel(state.announcements, party);
-  if (level === null) return cleared;
-  return setAnnouncement(cleared, a.seat, party, level);
+  const level = offeneStufe(state, a.seat);
+  if (level === null) return pflichtNachruecken(cleared);
+  return pflichtNachruecken(
+    setAnnouncement(cleared, a.seat, partyOf(state, a.seat), level),
+  );
+}
+
+/**
+ * Die naechste wartende Pflicht rueckt nach und wird damit sichtbar.
+ *
+ * Gefragt wird erst NACH der eben gemachten Ansage: Hat sie die Partei ans Ende
+ * der Leiter gebracht (ohne Absagen ist das schon Re beziehungsweise Kontra),
+ * verfaellt die wartende Pflicht, statt eine Abfrage ohne Wirkung zu zeigen.
+ */
+function pflichtNachruecken(state: RoundState): RoundState {
+  const warten = state.pflichtansageWarteschlange;
+  const i = warten.findIndex((p) => offeneStufe(state, p.seat) !== null);
+  return {
+    ...state,
+    pendingPflichtansage: i < 0 ? null : warten[i],
+    pflichtansageWarteschlange: i < 0 ? [] : warten.slice(i + 1),
+  };
 }
 
 function finish(state: RoundState): RoundState {

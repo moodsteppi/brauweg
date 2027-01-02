@@ -40,6 +40,10 @@ export type PflichtansageReason = 'trick' | 'hochzeit' | 'armut' | 'schweine';
  * hoeher als die hoechste bisherige Absage. Oben ist Schluss: Wer bei schwarz
  * steht, kann nichts mehr draufsetzen, und eine weitere Pflicht verfaellt.
  *
+ * Sind Absagen am Tisch ausgeschaltet (`absagen` false), endet die Leiter schon
+ * bei Re beziehungsweise Kontra. Ohne diese Grenze erzwang die zweite Pflicht
+ * ein "Keine 90", das freiwillig niemand haette sagen duerfen.
+ *
  * Genau hier entsteht das "Hochhandeln": Hochzeit, Schweine und zwei fette
  * Stiche ergeben so Re, Keine 90, Keine 60, Keine 30 — ohne dass irgendwo eine
  * Zahlenfolge steht, die man synchron halten muesste.
@@ -47,9 +51,11 @@ export type PflichtansageReason = 'trick' | 'hochzeit' | 'armut' | 'schweine';
 export function nextOpenLevel(
   ann: Announcements,
   party: Party,
+  absagen = true,
 ): AbsageLevel | null {
   const gesagt = party === 're' ? ann.re : ann.kontra;
   if (!gesagt) return 0;
+  if (!absagen) return null;
 
   const absage = party === 're' ? ann.reAbsage : ann.kontraAbsage;
   if (absage >= 4) return null;
