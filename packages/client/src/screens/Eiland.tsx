@@ -28,6 +28,7 @@ import {
 import { figurenAmTisch } from '../kartentisch/pinguine';
 import { portraitVon } from '../startseite/lobby';
 import { useSpielVorgabe } from '../spiel-vorgabe';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { GastHinweis } from '../tisch/GastHinweis';
 import { mitFett } from './ClanTeile';
@@ -702,6 +703,22 @@ export function Eiland({
         </div>
         {freundeTisch !== null && freundeTisch === tischId && <Einladung spiel="eiland" tischId={tischId} neu />}
       </SpielRahmen>
+    );
+  }
+
+  // Die Plattform hat abgebrochen, das Modul weiss davon nichts: kein Sieger,
+  // und jeder weitere Zettel wuerde abgelehnt.
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        runden={sicht.runde - 1}
+        onLeave={verlasseUndZurueck}
+      />
     );
   }
 
