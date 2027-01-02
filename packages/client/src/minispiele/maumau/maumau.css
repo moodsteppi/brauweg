@@ -130,6 +130,22 @@
   .mau-leiste button { padding-inline: 0.3rem; font-size: 0.9rem; }
 }
 
+/* „Mau!" steht auf dem Fächer: Unter dem Schild liegen die Stapel, und die
+ * sind vorn. */
+.mau:not(.sw-online) .kt-platz .kt-blase {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: fit-content;
+  margin: 0 auto;
+}
+.mau:not(.sw-online) .kt-platz .kt-blase::before { display: none; }
+/* Aus demselben Grund steht „am Zug" auf niedrigen Bildschirmen dicht am Schild. */
+@media (max-height: 700px) {
+  .mau:not(.sw-online) .kt-schild-marken { margin-top: 0; }
+}
+
 @media (orientation: landscape) {
   .mau:not(.sw-online) .doko-felt {
     --mau-bw: clamp(24px, 4.2vh, 36px);
@@ -146,18 +162,44 @@
     top: calc(var(--mau-k) * 0.726);
     transform: translateY(-50%);
   }
-  .mau:not(.sw-online) .mau-ereignis { right: calc(50% + var(--mau-k) * 1.175 + 0.6rem); }
+  .mau:not(.sw-online) .mau-ereignis {
+    right: calc(50% + var(--mau-k) * 1.175 + 0.6rem);
+    max-width: calc(50% - var(--mau-k) * 1.175 - 1rem);
+    border-radius: 0.9rem;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
   .mau:not(.sw-online) .mau-marken { left: calc(50% + var(--mau-k) * 1.175 + 0.6rem); align-items: center; }
   .doko.kt.mau:not(.sw-online) > .mau-leiste {
     position: absolute;
     right: max(0.4rem, env(safe-area-inset-right));
     bottom: calc(var(--hw) * var(--pc-ratio) + 1.1rem);
+    /* Über der Hand (5): Auf iPhones mit Home-Balken ragt sie in den Knopf
+       hinein und finge das untere Drittel der Tipper ab. */
+    z-index: 6;
     padding: 0;
   }
-  /* Steht der Knopf da, rückt die Fehlerzeile darüber. */
+  /* Steht der Knopf da, weicht die Fehlerzeile nach links über mein Schild:
+     Rechts läge sie auf dem Wunsch. */
   .doko.kt.mau:not(.sw-online):has(> .mau-leiste) > .doko-error--tisch.doko-error--tisch {
+    right: auto;
+    left: max(0.4rem, env(safe-area-inset-left));
     bottom: calc(var(--hw) * var(--pc-ratio) + 4.4rem);
   }
+  /* „Mau! sagen" in einer Zeile, dafür ohne „Du / Strafpunkte": Umbrochen
+     wurde mein Schild so hoch, dass es Meldung und Fehlerzeile verdeckte. */
+  .mau:not(.sw-online) .doko-me:has(> .mau-mau-knopf) > .doko-me-info { display: none; }
+  .doko.kt.mau:not(.sw-online) > .doko-me.doko-me:has(> .mau-mau-knopf) { gap: 0.35rem; padding-inline: 0.3rem; }
+  .mau:not(.sw-online) .mau-mau-knopf { padding-inline: 0.5rem; font-size: 0.85rem; white-space: nowrap; }
+}
+/* So schmal passt „Mau-Mau! sagen" nur ohne mein Bild neben die Uhr. */
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 660px) {
+  .mau:not(.sw-online) .doko-me:has(> .mau-mau-knopf) > .doko-me-avatar { display: none; }
+}
+/* So flach reicht der Fächer bis unter die Blase: dann steht sie darüber. */
+@media (orientation: landscape) and (max-height: 345px) {
+  .mau:not(.sw-online) .kt-platz .kt-blase { top: auto; bottom: 100%; }
 }
 
 /* ---- Wunschblatt und Abrechnung ---------------------------------------- */

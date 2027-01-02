@@ -214,7 +214,9 @@ export function MauMauTable({
   if (lz?.art === 'karte' && v.oben.rank === '8' && v.regeln.achtAussetzen && !v.regeln.achtKontern && v.sitze > 2) {
     ereignis = tf('maumau.setztAus', { name: nameOf((lz.sitz + v.richtung + v.sitze) % v.sitze) });
   }
-  if (lz?.art === 'karte' && lz.strafkarte) ereignis = tf('maumau.vergessen', { name: lz.sitz === ich ? t('maumau.du') : nameOf(lz.sitz) });
+  if (lz?.art === 'karte' && lz.strafkarte) {
+    ereignis = lz.sitz === ich ? t('maumau.vergessenDu') : tf('maumau.vergessen', { name: nameOf(lz.sitz) });
+  }
 
   if (!ereignisZeigen) ereignis = null;
 

@@ -70,6 +70,7 @@ export default {
   'maumau.mauGesagt': "Mau! ✓",
   'maumau.maumauGesagt': "Mau-Mau! ✓",
   'maumau.vergessen': "{name} forgot Mau – penalty card",
+  'maumau.vergessenDu': "You forgot Mau – penalty card",
   'maumau.einst.startKarten': "Starting cards",
   'maumau.einst.bisPunkte': "Game ends at",
   'maumau.einst.bisPunkteAus': "rounds only",
