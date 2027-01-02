@@ -235,6 +235,18 @@ test('Dieselbe Saat mischt gleich, eine andere nicht', () => {
   assert.notDeepEqual(eins.feld, drei.feld);
 });
 
+test('Der zweite Nachschub mischt anders als der erste', () => {
+  // So lang ist die Saat im Betrieb. Mit einer kurzen faellt es nicht auf.
+  const saat = '0123456789abcdef0123456789abcdef';
+  const faellig = beendePause(vierPaare(partieMit(4, saat)));
+  assert.equal(faellig.pause, 'mischen');
+  assert.notDeepEqual(
+    beendePause({ ...faellig, mischung: 1 }).feld,
+    beendePause(faellig).feld,
+    'dieselben Karten, nur die Nummer ist eine andere',
+  );
+});
+
 function vierPaare(partie: MememoryPartie): MememoryPartie {
   let stand = partie;
   for (let i = 0; i < 4; i++) {

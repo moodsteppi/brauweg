@@ -75,6 +75,20 @@ export function baueZufall(saat: Saat): () => number {
 }
 
 /**
+ * Die Quelle fuer das Mischen Nummer `mischung`.
+ *
+ * Die Nummer geht in die Zahlen ein und nicht als Anhaengsel an die Saat: Im
+ * Betrieb hat die schon 32 Hexzeichen, und `worte` liest nicht mehr. So mischte
+ * jeder Nachschub gleich. Wie `gabeRng` im Bauernskat.
+ */
+function mischZufall(saat: string, mischung: number): () => number {
+  const [a, b, c, d] = worte(saat);
+  const zufall = sfc32(a ^ mischung, b ^ Math.imul(mischung, 0x9e3779b1), c, d);
+  for (let i = 0; i < 20; i++) zufall();
+  return zufall;
+}
+
+/**
  * Fisher-Yates, von hinten nach vorne.
  *
  * Ausgeschrieben und nicht ueber `sort(() => zufall() - 0.5)`: Ein
@@ -606,8 +620,7 @@ function mischeNeu(partie: MememoryPartie): MememoryPartie {
   const frei = partie.feld.length - behalten.length;
   const nachschub = partie.vorrat.slice(0, frei);
   const mischung = partie.mischung + 1;
-  const zufall = baueZufall(`${partie.saat}|misch|${mischung}`);
-  const feld = mische([...behalten, ...nachschub], zufall);
+  const feld = mische([...behalten, ...nachschub], mischZufall(partie.saat, mischung));
 
   return {
     ...partie,
