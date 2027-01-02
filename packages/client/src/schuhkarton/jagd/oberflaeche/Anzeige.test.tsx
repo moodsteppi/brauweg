@@ -499,11 +499,11 @@ describe('Alien', () => {
   it('solange es jemanden trägt, führt ein Zeichen zum Schuhkarton und keins mehr zu den Ausgängen', () => {
     zeige('alien');
     const zeichen = (art: string): number => document.querySelectorAll(`.skj-auswege [data-art="${art}"]`).length;
-    // Drei geloste, die Grabung und der Käfig mit der Hakenkanone.
-    expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 5]);
+    // Drei geloste, die Grabung, der Käfig mit der Hakenkanone und das Wurmloch.
+    expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 6]);
     spaeter((s) => { s.alien.traegt = { id: 0, seit: s.zeit } as never; });
     expect([zeichen('karton'), zeichen('ausgang')]).toEqual([1, 0]); expect(hinweise()).toEqual([de['schuhkarton.jagd.hinweis.inKarton']]);
-    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 5]);
+    spaeter((s) => { s.alien.traegt = null; }); expect([zeichen('karton'), zeichen('ausgang')]).toEqual([0, 6]);
   });
   it('nach dem Schlag läuft ein Ring, und so lange tut der Knopf nichts', () => {
     zeige('alienFaust');

@@ -3,7 +3,7 @@
  * Leitung. Zu sehen ist nur das Werkfeld, aus der Kamera, vor der es im Haus steht; das Haus selbst fehlt, damit die Seite schnell da ist.
  * Mit Haus und Kameraflug: runde.html?rolle=alien&lage=pflicht&spiel=kabel. Ohne Schalter wählt man unten ein Spiel und sieht danach Zeit und Fehler. Schalter in der Adresse:
  *   spiel=kessel|fliege|suppe|kabel|socken|rohr|muell|katze|teller|buecher|lampe|schalter   sofort dieses
- *         |magnet|frost|nagler|schweiss|schaum|netz|pfropfen|schwerkraft|harpune|kaugummi|harz|dornen|biber|algen                    ebenso, mit einer Waffe an ihrem Ausgang
+ *         |magnet|frost|nagler|schweiss|schaum|netz|pfropfen|schwerkraft|harpune|kaugummi|harz|dornen|biber|algen|faden                    ebenso, mit einer Waffe an ihrem Ausgang
  *   ab=geht|weg                              Stufe, in der es losgeht (Voreinstellung geht)
  *   anpfiff=1                                das erste der Runde: Da ist noch nichts kaputt, und es ist schon dort (nicht mit kabel und lampe: Im Dunkeln beginnt keine)
  *   punkte=<n>                               so viele gute Züge sind schon getan; bei den Tellern so viele Sekunden durchgehalten
@@ -41,8 +41,8 @@ const verzug = Math.max(0, Number(wahl.get('verzug')) || 0), guete = wahl.get('g
 // Ausdrücklich auch Deutsch: Die Wahl bleibt im Speicher des Browsers liegen.
 setzeSprachwahl(wahl.has('en') ? 'en' : 'de');
 const NAMEN: Record<SpielArt, string> = {
-  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe', schalter: 'Schalter', fernseher: 'Fernseher', motor: 'Motor', wanne: 'Wanne', heizung: 'Heizung',
-  magnet: 'Magnetkanone', frost: 'Froststrahler', nagler: 'Nagler', schweiss: 'Schweißstrahler', schaum: 'Schaumkanone', netz: 'Netzwerfer', pfropfen: 'Pfropfenschießer', schwerkraft: 'Schwerkraftkanone', harpune: 'Pömpelharpune', kaugummi: 'Kaugummikanone', harz: 'Harzspritze', dornen: 'Dornenwerfer', biber: 'Stammkanone', algen: 'Algenwerfer',
+  kessel: 'Kessel', fliege: 'Fliege', suppe: 'Suppe', kabel: 'Kabel', socken: 'Socken', rohr: 'Rohr', muell: 'Müll', katze: 'Katze', teller: 'Teller', buecher: 'Bücher', lampe: 'Lampe', schalter: 'Schalter', fernseher: 'Fernseher', motor: 'Motor', wanne: 'Wanne', heizung: 'Heizung', planet: 'Planet',
+  magnet: 'Magnetkanone', frost: 'Froststrahler', nagler: 'Nagler', schweiss: 'Schweißstrahler', schaum: 'Schaumkanone', netz: 'Netzwerfer', pfropfen: 'Pfropfenschießer', schwerkraft: 'Schwerkraftkanone', harpune: 'Pömpelharpune', kaugummi: 'Kaugummikanone', harz: 'Harzspritze', dornen: 'Dornenwerfer', biber: 'Stammkanone', algen: 'Algenwerfer', faden: 'Nähkanone',
 };
 const ALLE: readonly SpielArt[] = [...SPIELE, ...WAFFENSPIELE];
 type Ab = 'geht' | 'weg';

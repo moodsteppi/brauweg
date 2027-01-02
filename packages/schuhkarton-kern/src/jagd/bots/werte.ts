@@ -270,6 +270,8 @@ export const MINISPIEL = {
   ansehen: [0.7, 1.2] as Spanne,
   /** Höchstes Rührtempo in Runden je Sekunde; darüber zählt es als Hast. */
   ruehren: 1.2,
+  /** So viele Umdrehungen je Sekunde dreht es höchstens am Zeitring. */
+  zeitring: 0.85,
   /** Nach einem Fehler nimmt das Spiel 0.8 s nichts an; so lange wartet er dazu. */
   schreck: 0.25,
   /** Etwa so viele Stöße brauchen die Teller. */

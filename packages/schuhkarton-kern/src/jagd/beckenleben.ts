@@ -28,7 +28,7 @@ const RUNDEN: readonly Runde[] = [
   // Vor der oberen Wasserhaut, westlich der Quallen.
   { x: 53.9, z: 60.3, rx: 2.9, rz: 1.8, y: 5.2, hub: 0.5, wellen: 2, dauer: 14, start: 0.6 },
   // Ganz oben über dem Riff.
-  { x: 52.4, z: 60.9, rx: 4, rz: 2.2, y: 8.6, hub: 1.1, wellen: 1, dauer: -18, start: 0.15 },
+  { x: 52.4, z: 60.9, rx: 4, rz: 2.2, y: 8, hub: 0.9, wellen: 1, dauer: -18, start: 0.15 },
 ];
 /** Wo ein großer Fisch auf seiner Runde gerade ist. */
 export function fischlage(nr: number, zeit: number): Fischlage {
