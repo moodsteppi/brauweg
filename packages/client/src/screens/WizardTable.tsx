@@ -322,6 +322,7 @@ export function ZaubererTisch({
       ? (party?.standings?.find((s) => s.seat === view.seat)?.place ?? null)
       : null;
   useTischklang({
+    bereit: !!view,
     stichKarten: view?.view.round?.currentTrick.length ?? 0,
     letzterStich: lastKey,
     binDran: view?.view.round?.isMyTurn ?? false,

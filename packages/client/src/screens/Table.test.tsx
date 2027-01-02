@@ -344,6 +344,17 @@ describe('Partieende nach einem Ausstieg', () => {
     expect(endstand()).not.toBeNull();
   });
 
+  it('klingt nicht noch einmal, wenn man den Endstand wieder öffnet', () => {
+    const fertig = verbindung(ersteRunde(4), 0, { uebung: true, vorbei: true });
+    // Zurück vom Profil: erst ist noch keine Sicht da, dann gleich die letzte.
+    leitung.jetzt = { ...(fertig as object), view: null, party: null, table: null };
+    const { rerender } = render(tisch());
+    leitung.jetzt = fertig;
+    rerender(tisch());
+    expect(endstand()).not.toBeNull();
+    expect(leitung.spiele).not.toHaveBeenCalled();
+  });
+
   it('blättert die letzte Auswertung nicht von selbst weiter', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     beende(ersteRunde(4), { gegangen: [2] });
