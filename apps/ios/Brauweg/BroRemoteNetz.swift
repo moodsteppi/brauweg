@@ -2,6 +2,10 @@ import Foundation
 import Network
 
 /// Transport allein. Räume, Sitzrechte und Eingaben prüft derselbe TS-Kern wie im Relay.
+///
+/// `fehler` und `wartet` tragen eine Kennung (`grund`); den Satz dazu bildet der
+/// Client in seiner Sprache (broremote/texte.ts, `broremote.netz.*`). Der deutsche
+/// `text` bleibt daneben stehen, weil ein aelterer Client nur ihn kennt.
 final class BroRemoteNetz {
     var melden: (([String: Any]) -> Void)?
     private var lauscher: NWListener?
@@ -40,7 +44,7 @@ final class BroRemoteNetz {
         case "verbinden":
             guard let id = d["id"] as? String, id.count <= 80,
                   let adresse = d["adresse"] as? String, let url = Self.lokaleAdresse(adresse), verbindungen.count < 8 else {
-                melden?(["art": "fehler", "text": "Ungültige lokale Verbindung."]); return
+                melden?(["art": "fehler", "grund": "adresseUngueltig", "text": "Ungültige lokale Verbindung."]); return
             }
             trennen(id)
             let c = NWConnection(to: .url(url), using: parameter())
@@ -78,12 +82,12 @@ final class BroRemoteNetz {
                     guard let port = l?.port else { return }
                     let adressen = Self.adressen().map { "ws://\($0):\(port.rawValue)/broremote" }
                     guard !adressen.isEmpty else {
-                        self.melden?(["art": "fehler", "text": "Verbinde dieses Gerät mit einem WLAN oder aktiviere deinen persönlichen Hotspot."])
+                        self.melden?(["art": "fehler", "grund": "keinWlan", "text": "Verbinde dieses Gerät mit einem WLAN oder aktiviere deinen persönlichen Hotspot."])
                         self.stoppen(); return
                     }
                     self.melden?(["art": "bereit", "adressen": adressen])
                 case .failed:
-                    self.melden?(["art": "fehler", "text": "Lokales Netzwerk nicht verfügbar. Prüfe die WLAN-Verbindung und die Freigabe in den iOS-Einstellungen."])
+                    self.melden?(["art": "fehler", "grund": "netzGesperrt", "text": "Lokales Netzwerk nicht verfügbar. Prüfe die WLAN-Verbindung und die Freigabe in den iOS-Einstellungen."])
                     self.stoppen()
                 default: break
                 }
@@ -93,7 +97,7 @@ final class BroRemoteNetz {
                 self.anbinden(c, id: UUID().uuidString)
             }
             l.start(queue: .main)
-        } catch { melden?(["art": "fehler", "text": "Die lokale Lobby konnte nicht gestartet werden."]) }
+        } catch { melden?(["art": "fehler", "grund": "startGescheitert", "text": "Die lokale Lobby konnte nicht gestartet werden."]) }
     }
 
     private func anbinden(_ c: NWConnection, id: String) {
@@ -106,7 +110,7 @@ final class BroRemoteNetz {
                 self.empfangen(c, id: id)
             case .failed, .cancelled: self.trennen(id)
             case .waiting:
-                self.melden?(["art": "wartet", "id": id, "text": "Warte auf das lokale Netzwerk. Prüfe WLAN und Netzwerkfreigabe."])
+                self.melden?(["art": "wartet", "id": id, "grund": "wartetNetz", "text": "Warte auf das lokale Netzwerk. Prüfe WLAN und Netzwerkfreigabe."])
             default: break
             }
         }

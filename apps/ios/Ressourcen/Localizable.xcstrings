@@ -1,0 +1,261 @@
+{
+  "sourceLanguage" : "de",
+  "strings" : {
+    "Abbrechen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "BroRemote im lokalen Netzwerk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BroRemote im lokalen Netzwerk"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BroRemote on the local network"
+          }
+        }
+      }
+    },
+    "BroweGGames erreicht den Server gerade nicht. Prüf deine Internetverbindung und versuch es noch einmal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BroweGGames erreicht den Server gerade nicht. Prüf deine Internetverbindung und versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BroweGGames can't reach the server right now. Check your internet connection and try again."
+          }
+        }
+      }
+    },
+    "Der App Store konnte nicht geöffnet werden. Bitte versuche es erneut." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der App Store konnte nicht geöffnet werden. Bitte versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The App Store could not be opened. Please try again."
+          }
+        }
+      }
+    },
+    "Ein Update wartet auf dich" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Update wartet auf dich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An update is waiting for you"
+          }
+        }
+      }
+    },
+    "Erneut prüfen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut prüfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check again"
+          }
+        }
+      }
+    },
+    "Erneut versuchen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "Jetzt aktualisieren" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update now"
+          }
+        }
+      }
+    },
+    "Kamerazugriff fehlt. Erlaube ihn in den iOS-Einstellungen oder füge den Einladungslink in BroRemote ein." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kamerazugriff fehlt. Erlaube ihn in den iOS-Einstellungen oder füge den Einladungslink in BroRemote ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No camera access. Allow it in iOS Settings or paste the invite link in BroRemote."
+          }
+        }
+      }
+    },
+    "Keine Kamera verfügbar. Du kannst stattdessen den Einladungslink einfügen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Kamera verfügbar. Du kannst stattdessen den Einladungslink einfügen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No camera available. You can paste the invite link instead."
+          }
+        }
+      }
+    },
+    "Keine Verbindung" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Verbindung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection"
+          }
+        }
+      }
+    },
+    "Nach der Aktualisierung kannst du die App wieder öffnen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach der Aktualisierung kannst du die App wieder öffnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can open the app again after the update."
+          }
+        }
+      }
+    },
+    "Scanne den QR-Code in der BroRemote-Lobby." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanne den QR-Code in der BroRemote-Lobby."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the QR code in the BroRemote lobby."
+          }
+        }
+      }
+    },
+    "Verfügbarkeit wird geprüft …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbarkeit wird geprüft …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking availability …"
+          }
+        }
+      }
+    },
+    "Version %@ von BroweGGames ist im App Store verfügbar. Aktualisiere die App, um weiterzuspielen. Dein Konto und deine Sammlung bleiben erhalten." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ von BroweGGames ist im App Store verfügbar. Aktualisiere die App, um weiterzuspielen. Dein Konto und deine Sammlung bleiben erhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ of BroweGGames is available on the App Store. Update the app to keep playing. Your account and your collection stay as they are."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

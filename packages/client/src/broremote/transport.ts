@@ -1,7 +1,8 @@
 import { BroRaum, lesen, type Nachricht, type ServerNachricht } from '@brauweg/broremote-kern';
 import { t } from '../i18n';
+import { netzText } from './texte';
 
-type NativEreignis = { art: string; id?: string; text?: string; adressen?: string[]; host?: boolean };
+type NativEreignis = { art: string; id?: string; text?: string; grund?: string; adressen?: string[]; host?: boolean };
 type NativFenster = Window & { BroRemoteNativ?: (daten: Record<string, unknown>) => void };
 export const hatLan = (): boolean => typeof (window as NativFenster).BroRemoteNativ === 'function';
 export function nativ(daten: Record<string, unknown>): void { (window as NativFenster).BroRemoteNativ?.(daten); }
@@ -33,7 +34,7 @@ export function netzKanal(adresse: string, lokal: boolean, e: Ereignisse): Kanal
       if (n.art === 'text' && n.text) {
         const m = lesen(n.text); if (m) e.nachricht(m as unknown as ServerNachricht);
       }
-      if (n.art === 'wartet') e.fehler(n.text ?? t('broremote.fehler.wartetNetz'));
+      if (n.art === 'wartet') e.fehler(netzText(n, t('broremote.fehler.wartetNetz')));
       if (n.art === 'zu') { aktiv = false; abmelden(); e.zu(); }
     });
     nativ({ art: 'verbinden', adresse, id });
@@ -213,7 +214,7 @@ export function lanGastgeber(e: SitzungsEreignisse, bereit: (adressen: string[])
     } else if (n.art === 'zu' && n.id) {
       clearTimeout(fristen.get(n.id)); fristen.delete(n.id); angemeldet.delete(n.id); raum?.abmelden(n.id);
     } else if (n.art === 'fehler') {
-      e.fehler(n.text ?? t('broremote.fehler.lanFehlt')); e.status('beendet');
+      e.fehler(netzText(n, t('broremote.fehler.lanFehlt'))); e.status('beendet');
       beenden();
     }
     else if (n.art === 'hintergrund' && n.host) {
