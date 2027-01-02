@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Prüft die zehn Einstiegsbahnen k01–k10.
  *

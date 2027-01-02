@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  WURMLOCH,
   AUSGAENGE, WAFFE_FUER, BAD, BOEDEN, inWand, BODEN, RAUMSCHIFF, RUMPF, RUTSCHBAHN, RUTSCHE, VORRATSSCHRANK, DINGE, DINGMASS, DURCHGAENGE, FEST, FLIEGERWEG, GRABUNG, MASCHINENTEILE, STREICHE, autoFlaeche, HANDSPERREN, HOCHPLATTEN, INNEN, KAESTEN, KARTON, KARTONSACHEN, KARTONWAENDE, KARTONWEGE, KASTENMASS, LACHEN, LEITER, LOCHHOEHE, MAUER, MAUERN, MAUSELOECHER, MOEBEL, PAPPE, SCHNEE, STARTLOCH, STARTPLAETZE, STATIONEN, STEIGWEG, TIEFE, TUEREN,
   SCHRANK, VERSTECKWEITE, amHohenVorbei, ankunft, bisKarton, imIrrgang, imSchrank, aufFleck, dingBeine, dingFlaeche, dingPasst, dingUnter, drinnen, festmacher, flaecheUnter, gangDauer, gangHaltung, gangOrt, springtAb, freieSicht, imKarton, inMauer, istFrei, istVerdeckt, istWildweg, kanteBei, kreisGegen,
   liegtUeber, obersteFlaeche, platzFuerDing, raumBei, unterkante, versteckBei,
@@ -13,7 +14,7 @@ import { imGlashaus } from '../src/jagd/biosphaere.js';
 import { imGang } from '../src/jagd/deckung.js';
 import { ortIn, richtungIn, winkelIn } from '../src/jagd/garagenplan.js';
 import { AUSSENWAENDE, GARAGE, GARAGENTOR, GRUND, HINDERNISSE, bereichBei, imBad, imHeizraum, imTerrarienraum, inGarage, vorDerWand } from '../src/jagd/grund.js';
-import { TERRARIENRAUM } from '../src/jagd/terrarienraum.js';
+import { PLANETARIUM, TERRARIENRAUM } from '../src/jagd/terrarienraum.js';
 import { AUSLASSROHR, BADTEILE } from '../src/jagd/badmoebel.js';
 import { ROHREBENE, ROHRLOECHER, imRohr, passtInsRohr } from '../src/jagd/rohre.js';
 import { LOECHER, imTunnel, untenDrin } from '../src/jagd/tunnel.js';
@@ -262,7 +263,7 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
   // Der Käfig wird aufgeschlossen wie ein Ausgang, aber hindurch geht dort niemand (jagd-flieger.test.ts).
   const hinaus = DURCHGAENGE.filter((d) => d.hinaus && d !== FLIEGERWEG);
   assert.deepEqual(DURCHGAENGE.map((d) => d.nr), DURCHGAENGE.map((_, i) => i));
-  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'flieger', 'steigrohr', 'startloch', 'farbrohr', 'kippfenster', 'eichhorn', 'maeher', 'papierboot', 'filter']);
+  assert.deepEqual(DURCHGAENGE.map((d) => d.art), [...LOECHER.map(() => 'brett'), 'klappe', 'fenster', 'luke', 'gitter', 'mauerloch', 'oberlicht', 'abfluss', 'grabung', 'bodenloch', 'bodenloch', 'wandloch', 'wandloch', 'seil', 'leiter', ...ROHRLOECHER.map(() => 'rohrloch'), 'bretterloch', 'rutsche', 'schiffsluke', 'toilette', 'flieger', 'steigrohr', 'startloch', 'farbrohr', 'kippfenster', 'eichhorn', 'maeher', 'papierboot', 'filter', 'wurmloch']);
   assert.deepEqual([AUSGAENGE, KARTONWEGE], [hinaus, DURCHGAENGE.filter((d) => d.karton && d !== LEITER && d !== STARTLOCH)]);
   for (const d of DURCHGAENGE.filter((e) => !OHNE_KNOPF.has(e.art) || e.art === 'rohrloch')) {
     if (d === GRABUNG) assert.ok(d.a.y === -TIEFE && imTunnel(d.a.x, d.a.z), 'Die Grabung beginnt unten im Tunnel.');
@@ -278,6 +279,8 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
     if (d === FLIEGERWEG) { assert.deepEqual(d.b, d.a); assert.ok(inGarage(d.a)); continue; }
     if (d.art === 'schiffsluke' || d === STEIGWEG) { assert.ok(inGarage(d.a) && inGarage(d.b) && d.b.y > d.a.y && istFrei(d.b.x, d.b.y, d.b.z, HAUS) && flaecheUnter(d.b.x, d.b.z, d.b.y, HAUS)?.y === d.b.y, `${d.art}: Ende`); continue; }
     if (d.art === 'kippfenster') { assert.ok(raumBei(d.a.x, d.a.z) === 'badezimmer' && raumBei(d.b.x, d.b.z) === 'wildgarten' && istFrei(d.b.x, d.b.y, d.b.z, HAUS) && flaecheUnter(d.b.x, d.b.z, d.b.y, HAUS)?.y === d.b.y); continue; }
+    // Das Wurmloch endet dicht vor der Scheibe, auf ihren Ring zu: Weiter geht es erst im Film.
+    if (d === WURMLOCH) { assert.ok(d.b.x === d.a.x && d.b.z > d.a.z && d.b.z < PLANETARIUM.z - PLANETARIUM.glas && d.b.y > PLANETARIUM.boden); continue; }
     assert.equal(raumBei(d.b.x, d.b.z), null, `${d.art} endet im Haus`);
     if (istWildweg(d.nr)) { assert.ok(!drinnen(d.b) && vorDerWand(d.b), `${d.art} endet hinter der Hecke`); continue; }
     assert.ok(istFrei(d.b.x, d.b.y, d.b.z, HAUS) && !drinnen(d.b), `${d.art}: Ende`);

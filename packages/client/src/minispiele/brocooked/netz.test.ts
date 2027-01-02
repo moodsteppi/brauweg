@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Proben für die Brücke Modulsicht → Gleichschritt.
  *
