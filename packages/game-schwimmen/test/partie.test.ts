@@ -63,6 +63,18 @@ test('Klopfen: alle anderen ziehen noch einmal, dann verliert der Schwächste', 
   assert.equal(schwimmen.currentActor(p), null);
 });
 
+test('Eine 31 kostet alle anderen ein Leben, nicht nur den Schwächsten', () => {
+  let p = partie(3, 3);
+  // Sitz 0 holt sich die Herz-Zehn zur 31. Sitz 1 hat 21, Sitz 2 nur 9.
+  p = { ...p, phase: 'zug', dran: 0, klopfer: null, haende: [[id('HA'), id('HK'), id('C10')], [id('SA'), id('S10'), id('D7')], [id('C7'), id('S9'), id('D8')]], mitte: [id('H10'), id('DQ'), id('CQ')] };
+  p = schwimmen.act(p, 0, { type: 'tausch', eigen: 2, mitte: 0 });
+  assert.equal(p.phase, 'wertung');
+  assert.equal(p.wertung!.grund, 'einunddreissig');
+  assert.deepEqual(p.wertung!.punkte, [31, 21, 9]);
+  assert.deepEqual(p.wertung!.verluste, [0, 1, 1]);
+  assert.deepEqual(p.leben, [3, 2, 2]);
+});
+
 test('Bots spielen zu zweit bis zu neunt eine Partie zu Ende, bis einer übrig bleibt', () => {
   for (const sitze of [2, 3, 4, 6, 9]) {
     for (const stufe of ['anfaenger', 'standard', 'experte'] as const) {
