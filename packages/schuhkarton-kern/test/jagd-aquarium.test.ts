@@ -89,6 +89,14 @@ test('Wer am Rand von Wrack, Sims oder Höhle hinabsinkt, rutscht daneben und st
     schwimme(schwimmer({ x, y, z }), lx, lz, false, 4, (f) => assert.equal(fehlerhaft(f, [], HAUS), null));
 });
 
+test('Neben keiner Kiste ist ein Spalt, in dem man beim Hinabsinken klemmt', () => {
+  for (const k of UNTERWASSERKISTEN) for (let dx = -1; dx <= 1; dx += 0.1) for (let dz = -1; dz <= 1; dz += 0.1) {
+    const p = { x: k.x + dx, y: k.y + 0.75, z: k.z + dz };
+    if (!istFrei(p.x, p.y, p.z, HAUS) || !imWasser(p)) continue;
+    schwimme(schwimmer(p), 0, 0, false, 1.5, (f) => assert.equal(fehlerhaft(f, [], HAUS), null, `${p.x} ${p.z}`));
+  }
+});
+
 test('Zu jeder Kiste ist Platz, und die Höhle hat einen Mund, durch den man schwimmt', () => {
   for (const k of UNTERWASSERKISTEN) assert.ok(KAESTEN.some((e) => e.x === k.x && e.y === k.y && e.z === k.z), 'Kiste fehlt');
   const { mund } = RIFFHOEHLE, drin = schwimme(schwimmer({ x: 53.2, y: 0.3, z: (mund.z0 + mund.z1) / 2 }), -1, 0, false, 2).f;
