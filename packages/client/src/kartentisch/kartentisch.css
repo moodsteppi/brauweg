@@ -345,7 +345,9 @@
   transition: filter 0.3s;
 }
 .kt-schild-name {
-  max-width: 100%;
+  /* Plus die negativen Ränder: Sonst fehlen dem Namen 0,4rem, und er wird
+     gekürzt, obwohl er ins Schild passt. */
+  max-width: calc(100% + 0.4rem);
   margin: -0.4rem -0.2rem 0;
   font-size: 0.82rem;
   font-weight: 800;
