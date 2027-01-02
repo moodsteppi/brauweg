@@ -68,7 +68,7 @@ export class Planetenfenster {
   /** Echte Körper im Kasten (Trümmer, Raketen): je Datei eine Klasse, gebaut mit (fein, Werte), mit `netze`, `stelle(u)` und `entsorgen()`. Orte aus verlauf.ts, Lage aus rahmen.ts. */
   private readonly koerper: readonly { netze: readonly Object3D[]; stelle: (u: number) => void; entsorgen: () => void }[];
   /**
-   * Alles, was ins Haus gehört. Die Scheiben und was dahinter fliegt fragen vor jedem Bild, ob sie jemand sehen kann; Rahmen, Konsole und Hebel stehen immer da. Raketen und Trümmer rechnet
+   * Alles, was ins Haus gehört. Die Scheiben und was dahinter fliegt fragen vor jedem Bild, ob sie jemand sehen kann; die Kabel, sobald jemand irgendwo in den Raum sehen kann, Rahmen, Konsole und Hebel stehen immer da. Raketen und Trümmer rechnet
    * die Grafikkarte sonst Ecke für Ecke mit, auch für den, der im Wohnzimmer sitzt.
    */
   readonly teile: readonly Object3D[];
@@ -126,8 +126,11 @@ export class Planetenfenster {
     // Ob gerade etwas fliegt, sagt `visible` und nicht die Frage der Gruppe: Das Vorwärmen (Szene.waermeVor) zeigt Verstecktes einmal her, was die Gruppe verneint, aber nicht.
     this.flug = new Sichtgruppe(da); this.flug.visible = false;
     kasten.inhalt.add(this.netz, vorrat); this.flug.inhalt.add(...this.koerper.flatMap((k) => k.netze));
-    // Rahmen, Konsole, Kabel und Hebel sind Möbel wie alle anderen und immer da; der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
-    this.teile = [this.technik.netz, this.technik.kabel, this.hebel.netz, kasten, this.flug, this.schein];
+    // Die Kabel liegen durch den ganzen Terrarienraum: dieselbe Frage mit ihrer Reichweite. `da` zuerst, sonst verbrauchte diese Gruppe das „neu" der Scheiben.
+    const { center, radius } = this.technik.kabel.geometry.boundingSphere!, raum = new Sichtgruppe((kamera) => { da(kamera); return this.blick.sieht(center, radius); });
+    raum.inhalt.add(this.technik.kabel);
+    // Rahmen, Konsole und Hebel sind Möbel wie alle anderen und immer da; der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
+    this.teile = [this.technik.netz, this.hebel.netz, kasten, this.flug, raum, this.schein];
   }
   /** Nur übersetzen, nichts zeichnen: Was ins kleine Bild rechnet, hängt nicht in der Szene, und das Vorwärmen fände es nicht. */
   uebersetze(maler: WebGLRenderer, kamera: Camera): void { this.spar?.uebersetze(maler, kamera, [this.heil, this.bruch]); }

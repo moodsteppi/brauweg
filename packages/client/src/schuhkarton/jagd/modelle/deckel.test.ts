@@ -5,7 +5,9 @@
  */
 import { expect, it } from 'vitest';
 
+import { BECKEN, DECKEL } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { DINGE, DINGMASS, DURCHGAENGE, MOEBEL } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { KLETTERSTELLE } from '@brauweg/schuhkarton-kern/jagd/technik';
 
 import { baueDinge } from './dinge';
 import { fertigeListe, leereListe, sammle, type Netzliste } from './flackersuche';
@@ -81,4 +83,20 @@ it('nichts ist oben offen', () => {
   h.entsorgen(); d.entsorgen();
   const stuecke: Stueck[] = [...MOEBEL.map(({ art, x, z, b, t, y }) => ({ name: art, x, z, b, t, oben: y })), ...DINGE.map(({ art, x, z }) => ({ name: art, x, z, b: DINGMASS[art].b, t: DINGMASS[art].t, oben: DINGMASS[art].h }))];
   expect(offene(n, stuecke.filter((s) => !DARF_OFFEN.has(s.name)))).toEqual([]);
+}, 300_000);
+
+it('auf dem Aquarium steht man frei: Auch aus Wand und Decke ragt dort nichts in die Figur, weder Deckenleiste noch Wandschmuck', () => {
+  for (const guete of ['hoch', 'niedrig'] as const) {
+    const h = baueHaus({ guete }); h.ansicht('mensch'); for (let i = 0; i < 90; i++) h.aktualisieren(1 / 30);
+    const l = leereListe(); sammle(l, h.gruppe, 'haus', (o) => o.name !== 'umgebung'); const { zahl, ort, gelenk } = fertigeListe(l); h.entsorgen();
+    // Näher als zehn Zentimeter kommt keine Figur mit dem Leib an die Wand. Was flach auf dem Deckel liegt, etwa das Kabel zum Filter, zählt nicht, ebenso das Ende vom
+    // Kletterkabel ganz vorn an der Kante. Den Deckel selbst mit seinen Pfosten prüft aquarium.test.ts.
+    const RAND = 0.1, von = [BECKEN.x0 + RAND, DECKEL.hoehe + 0.35, BECKEN.z0], bis = [BECKEN.x1 - RAND, DECKEL.hoehe + 1.1, BECKEN.z1 - RAND], darin = new Set<string>();
+    for (let i = 0; i < zahl; i++) {
+      if (gelenk[i]!.endsWith('aquarium-deckel')) continue;
+      const auf = (a: number): number[] => [ort[i * 9 + a]!, ort[i * 9 + 3 + a]!, ort[i * 9 + 6 + a]!];
+      if ([0, 1, 2].every((a) => Math.max(...auf(a)) > von[a]! && Math.min(...auf(a)) < bis[a]!) && !(Math.abs(auf(0)[0]! - KLETTERSTELLE.x) < 1 && auf(2)[0]! < BECKEN.z0 + 1)) darin.add(`${guete}: ${gelenk[i]} bei ${[0, 1, 2].map((a) => (auf(a).reduce((s, n) => s + n, 0) / 3).toFixed(1)).join('/')}`);
+    }
+    expect([...new Set([...darin].map((t) => t.replace(/(\d+)\.\d/g, "$1")))].slice(0, 30)).toEqual([]);
+  }
 }, 300_000);

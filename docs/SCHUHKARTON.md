@@ -541,7 +541,7 @@ Südlich der Küche, wo früher die Garage war. Maße und Orte stehen in `jagd/t
   Strudel sitzt genau im Ring. Weil der Weg an keiner Hauswand endet, meldet `runde.ts` den `ausbruch` hier eigens, sonst wüsste das Gerät nicht, welcher Film läuft.
 - **Auf der Kreatur** geht es nicht hinein, sie passt nicht in die Kapsel. Der Hinweis sagt es (`wurmloch.ritt`), der Knopf heißt dort „Absitzen“.
 - **Wegweiser:** Der Ring liegt über Büchertreppe und Tischfuß. Die Treppe zählt deshalb nur als Hindernis, solange man nicht hinaufwill (`BUECHERTREPPE` in `wegweiser.ts`).
-- **Während der Inkursion** ist er gesperrt, offen wie zu: kein Ansetzen, kein Knacken, kein Hindurch. Gefragt wird danach nur in `sperre` (`wurmloch.ts`), alle anderen lesen `gesperrt` am Durchgang, auch das Gerät für seinen Hinweis. Was geschafft war, bleibt.
+- **Während der Inkursion** ist er gesperrt, offen wie zu: kein Ansetzen, kein Knacken, kein Hindurch. Gefragt wird danach nur in `sperre` (`wurmloch.ts`), alle anderen lesen `gesperrt` am Durchgang, auch das Gerät für seinen Hinweis. Was geschafft war, bleibt. Im Bild weicht es ganz, solange sie läuft oder zurückläuft (`weiche` in `modelle/planet/wurmloch.ts`): Die Scheibe stand sonst im Film groß vor beiden Erden. Nach der Implosion hängt es rot gesperrt wieder da.
 - **Bild** (`planet/wurmloch.ts`, Programm in `wurmloch-shader.ts`): Ring, Strudel, Wiese dahinter, Sterne, Staub und Faden sind ein einziger Aufruf. Zu sehen ist davon nichts, bis er freigeschaltet ist. Klänge: `klang/wurmlochklaenge.ts`, alle gerechnet.
 - **Ansehen:** `runde.html?rolle=mensch&lage=ausgang&art=wurmloch&stand=bereit|offen&oben=1`, der Ring mit `lage=marken`, die Waffe mit `rolle=alien&lage=waffe&art=wurmloch&stand=spielt`.
 
@@ -569,7 +569,7 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) steht
 - **Hinein und hinaus** läuft man ohne Knopf durch zwei Wasserhäute in der Nordscheibe: unten auf dem Boden (x 57 bis 58,6) und oben auf Höhe der Tische (x 50,2 bis 51,8), wohin ein Brett führt (`STEG`). Drinnen bildet sich in 0,35 s eine Luftblase um den Kopf, ertrinken kann
   niemand. Draußen hinterlässt man nasse Spuren. Will jemand hinaus, zieht ihn die Haut auf die richtige Höhe: Sonst stieße er sich an einem Rand, den er von innen kaum sieht.
 - **Obenauf** kommt man am dicken Kabel (`KLETTERKABEL` in `jagd/technik.ts`), das an der Nordscheibe zwischen den Wasserhäuten hinaufläuft. Es ist griffig wie das Spalier: gut acht Sekunden hinauf, mit Zügen im Takt deutlich weniger. Oben geht man auf einem Gitter (`DECKELWEG` in
-  `beckenkoerper.ts`) und springt durch die Luke hinter den Quallen ins Wasser, gleich neben dem Filter. Das ist der Lohn fürs Klettern; zurück hinauf geht es dort nicht. Das Alien packt einen am Kabel wie auf dem Deckel (`amDeckelweg`), seine Hand muss aber erst hinauf.
+  `beckenkoerper.ts`) und springt durch die Luke hinter den Quallen ins Wasser, gleich vor den Filter oder auf ihn: Sein Kasten ist fest (`FILTERKASTEN`), man steht kurz darauf und schwimmt von dort weiter. Das ist der Lohn fürs Klettern; zurück hinauf geht es dort nicht. Das Alien packt einen am Kabel wie auf dem Deckel (`amDeckelweg`), seine Hand muss aber erst hinauf.
   Computergegner klettern dort nicht; springt einer für jemanden ein, der oben steht, geht er durch die Luke.
 - **Schwimmen** (`jagd/tauchen.ts`, Zahlen in `TAUCHEN`): Der Stick lenkt waagerecht, der große Knopf gehalten heißt hinauf, losgelassen sinkt man langsam, und auf dem Boden geht man zu Fuß. Es ist Teil von `menschSchritt`, also rechnet das Gerät damit voraus. In der Figur heißt es
   `taucht` (Blase, Fisch, wie lange der Knopf schon unten ist, Rest vom Stromschlag).
@@ -578,7 +578,7 @@ Das **Aquarium** (Maße in `jagd/aquarium.ts`, x 47 bis 64, z 57,6 bis 64) steht
 - **Die Hand** ist darin halb so schnell, packt aber in jeder Höhe; nur durch die Scheibe greift sie nicht. In der Höhle im Riff sieht sie jemanden erst dicht davor. Haut die Faust ins Wasser oder dicht vor die Scheibe, treibt eine **Druckwelle** alle darin davon (`druckwelle` in `becken.ts`).
   Geworfen wird wie sonst: Das Wasser fängt jeden auf, und er schwimmt weiter.
 - **Drei Kisten** stehen in der Höhle, am Wrack und auf dem Sims. Wer darin knackt, hält sich dort fest, auch schwebend vor dem Filter.
-- **Der Filter** (`filter`, Werkzeug `kiesel`, Waffe `algen`) gehört zu den Wegen, die gleich ganz frei machen (`WILDWEGE`), und wird mit ihnen ausgelost: ein bis zwei von vieren je Runde.
+- **Der Filter** (`filter`, Werkzeug `kiesel`, Waffe `algen`; gearbeitet wird vor dem Kasten, auf `FILTERPLATZ`, und so weit reicht keine Qualle) gehört zu den Wegen, die gleich ganz frei machen (`WILDWEGE`), und wird mit ihnen ausgelost: ein bis zwei von vieren je Runde.
   Im Bild (`modelle/aquarium/filter.ts`) steht das Rad, sobald der Kiesel zwischen seinen Zähnen steckt, und die Klappe schwingt auf. Macht das Alien zu, wachsen Algen darüber (`filteralgen.ts`, 1,5 s), und geht er
   wieder auf, reißen sie ab und treiben davon. Farbe und Schlösser erscheinen erst, wenn der Ausgang freigeschaltet ist. Gezeichnet wird davon nur, was gerade da ist. Was man am Filter hört, liefert `hole()` mit den Lauten aus dem Wildgarten (`klang/filterklaenge.ts`).
 - **Der Algenwerfer** (`spiele/waffen/algen.ts`, `werkfeld/waffen/algen.ts`): Wohin es gerade strömt, sieht man an den Wasserpflanzen und an dem, was im Wasser treibt. `sporenziel` sagt, wohin man jetzt schießen muss;
@@ -1317,7 +1317,7 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/               Anzeige, Knöpfe, Karte, Wegpunkt, Anleitung, Übung, Ergebnis; wegweiser.ts rechnet den Weg von Tür zu Tür
   jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
-  jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
+  jagd/oberflaeche/Auswege.tsx, HorchwarnungAnzeige.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
   jagd/knackspiel/                die sechzehn Knackspiele und das Gießen als Karte über dem Bild
   jagd/terrarium/                 die drei Aufgaben am Terrarium: griff.ts führt mit Finger, Tasten und Stick, nahblick.ts ist die Kamera davor
   jagd/kreaturfuehrung.ts         wo die Kreatur im Bild ist, ihre Haltung, Deckel und Klappe
