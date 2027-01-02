@@ -17,6 +17,7 @@ import type {
 import {
   Avatar,
   LAYOUTS,
+  partieEnde,
   PartyEnd,
   TurnClock,
   Wartebereich,
@@ -210,7 +211,8 @@ export function CambioTable({
     );
   }
 
-  if (view.view.finished) {
+  const ende = partieEnde(view, view.view.finished, table);
+  if (ende.vorbei) {
     return (
       <PartyEnd
         view={view}
@@ -219,6 +221,7 @@ export function CambioTable({
         spielerName={spielerName}
         onLeave={onLeave}
         kt={ktNeu ? { spiel: 'cambio', figuren: ktFiguren } : undefined}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: view.view.history.length } : undefined}
       />
     );
   }
