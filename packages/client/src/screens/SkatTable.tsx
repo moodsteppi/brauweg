@@ -11,6 +11,7 @@ import {
   Avatar,
   HandCard,
   LetzterStich,
+  partieEnde,
   PartyEnd,
   RegelBlatt,
   Ruecken,
@@ -184,7 +185,10 @@ export function SkatTable({
    * aus. Ist die vorgemerkte Karte dann nicht bedienbar, verfaellt sie.
    */
   const [vorgemerkt, setVorgemerkt] = useState<number | null>(null);
-  const stichPhase = view?.view.round?.phase === 'stich';
+  const ende = partieEnde(view, view?.view.finished, table);
+  // Nach dem Ende fliegt auch keine vorgemerkte Karte mehr los: Die Gabe steht
+  // beim Abbruch weiter auf „Stich“.
+  const stichPhase = !ende.vorbei && view?.view.round?.phase === 'stich';
   const legalKey =
     stichPhase && view?.view.round?.isMyTurn
       ? (view?.view.round?.legal ?? []).map((c) => c.id).join('.')
@@ -270,7 +274,7 @@ export function SkatTable({
     );
   }
 
-  if (view.view.finished) {
+  if (ende.vorbei) {
     return (
       <PartyEnd
         view={view}
@@ -279,6 +283,8 @@ export function SkatTable({
         spielerName={spielerName}
         onLeave={onLeave}
         kt={ktNeu ? { spiel: 'skat', figuren: ktFiguren } : undefined}
+        // `roundIndex` steigt mit jeder abgerechneten Gabe, ist hier also ihre Zahl.
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: view.view.roundIndex } : undefined}
       />
     );
   }
