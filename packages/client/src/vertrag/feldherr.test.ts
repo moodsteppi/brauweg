@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type FeldherrView as ModulSicht, feldherr } from '@brauweg/game-feldherr';
 import { describe, expect, it } from 'vitest';
 
