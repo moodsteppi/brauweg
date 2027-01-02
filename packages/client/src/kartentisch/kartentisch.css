@@ -711,7 +711,9 @@
   z-index: 1;
   container-type: inline-size;
   width: min(92vw, 22rem, 34dvh);
-  margin-bottom: -0.4rem;
+  /* Oben auto wie bei der Tafel (styles.css): zusammen mittig, und was nicht
+     passt, rollt. Die Tafel schliesst deshalb ohne eigenen Rand an. */
+  margin: auto 0 -0.4rem;
   flex: 0 0 auto;
 }
 .kt-treppchen-bild {
@@ -738,12 +740,16 @@
 @media (orientation: landscape) {
   .doko--end.kt {
     flex-direction: row;
+    justify-content: center;
     gap: clamp(1rem, 4vw, 3.5rem);
   }
   .kt-treppchen {
     width: min(42vw, 34rem, 78dvh);
-    margin-bottom: 0;
+    margin-block: auto;
   }
+}
+@media (orientation: portrait) {
+  .doko--end > .kt-treppchen + .doko-end-card { margin-top: 0; }
 }
 
 /* Gleichstand: zwei Pinguine teilen sich ein Podest, leicht versetzt. */
