@@ -21,6 +21,7 @@ import { SuchWarten } from '../spielarten/SpielartKarten';
 import { useSchnellsuche } from '../spielarten/useSchnellsuche';
 import { TischVerbindet } from '../tisch/TischVerbindet';
 import type { KartfunkMessage } from '../protocol';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { Allein } from '../minispiele/brolegends/Allein';
 import { Endbild, Kunst, Ladebild, Logo } from '../minispiele/brolegends/Bildschirme';
@@ -395,6 +396,20 @@ function NetzDuell({ tableId, onBack, kontoId }: { tableId: string; onBack: () =
           </button>
         </div>
       </Huelle>
+    );
+  }
+
+  // Die Plattform hat abgebrochen, das Modul kennt keinen Ausgang: Das Duell liefe sonst ohne Ende weiter.
+  const ende = partieEnde(netz.view, ausgang !== null, netz.table);
+  if (ende.abgebrochen && netz.view) {
+    return (
+      <AbbruchEnde
+        view={netz.view}
+        party={netz.party}
+        table={netz.table}
+        grund={ende.grund}
+        onLeave={verlassen}
+      />
     );
   }
 
