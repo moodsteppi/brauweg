@@ -14,9 +14,9 @@ import { WASSER_GLSL, type Wasseruniformen } from './stoff';
 
 /** Drei Schwärme, jeder mit eigenem Kleid: Rücken, Bauch, Streif. `um` wandert der Punkt, dem er folgt. */
 const ARTEN = [
-  { zahl: 34, gross: 0.3, farben: ['#2f6fa8', '#bff4ff', '#6dffe6'], um: { x: 56.5, y: 6.4, z: 60.6, rx: 6.2, ry: 1.7, rz: 1.5 }, takt: 0.021, tempo: 1.5 },
+  { zahl: 34, gross: 0.3, farben: ['#2f6fa8', '#bff4ff', '#6dffe6'], um: { x: 56.5, y: 5.9, z: 60.6, rx: 6.2, ry: 1.6, rz: 1.5 }, takt: 0.021, tempo: 1.5 },
   { zahl: 22, gross: 0.42, farben: ['#c9406f', '#ffd9c9', '#ffe07a'], um: { x: 55.6, y: 2.9, z: 60.3, rx: 5.5, ry: 0.9, rz: 1.1 }, takt: -0.016, tempo: 1.2 },
-  { zahl: 16, gross: 0.24, farben: ['#7b4fc0', '#e6d2ff', '#9dff9a'], um: { x: 52.5, y: 9.2, z: 60.9, rx: 3.6, ry: 1.0, rz: 1.6 }, takt: 0.03, tempo: 1.35 },
+  { zahl: 16, gross: 0.24, farben: ['#7b4fc0', '#e6d2ff', '#9dff9a'], um: { x: 52.5, y: 8.3, z: 60.9, rx: 3.6, ry: 0.9, rz: 1.6 }, takt: 0.03, tempo: 1.35 },
 ] as const;
 /** Abstand, den sie halten; so weit sehen sie einander; so nah darf Großes kommen. */
 const ABSTAND = 0.42, SICHT = 1.5, SCHEU = 1.9;
