@@ -182,7 +182,7 @@ describe('Eiland — Gebote auf der Karte', () => {
     expect(feld(container, 7).querySelectorAll('.ei-punkt:not([data-hohl])')).toHaveLength(2);
     expect(screen.getByRole('status')).toHaveTextContent('0');
     fireEvent.click(screen.getByRole('button', { name: 'Abgeben' }));
-    expect(gesendet.aktionen).toEqual([{ typ: 'plan', felder: [7, 7, 8] }]);
+    expect(gesendet.aktionen).toEqual([{ typ: 'plan', felder: [7, 7, 8], runde: 5 }]);
   });
 
   it('zeigt hohl, was zum Preis noch fehlt', () => {

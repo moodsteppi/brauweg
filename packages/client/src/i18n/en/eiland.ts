@@ -75,15 +75,17 @@ export default {
   'eiland.regel.titel': 'Rules',
   'eiland.regel.start': 'Each player starts in their corner of the island. The corner is fortified and stays theirs for good.',
   'eiland.regel.runde':
-    "Each round you get tiles: one, plus one for every ornament on your land. Place them on fields at your border and on your own land - several on the same field if you like. Tiles you don't place are lost.",
+    "Each round you get tiles: two, plus one for every ornament on your land, six at most. Place them on fields at your border and on your own land - several on the same field if you like. Tiles you don't place are lost.",
   'eiland.regel.grenze':
-    'Water and mountains belong to no one. A free field costs one tile, a river field two - a bridge goes up there.',
+    'Water and mountains belong to no one. A free field costs one tile, a river field two - a bridge goes up there. If you alone put just one tile on a river, it stays there as half a bridge: as long as the field borders your land, one more tile is enough later on. If the other player already has half a bridge there, your single tile is lost.',
+  'eiland.regel.kette':
+    'You may also take a free field right behind your border if you place on the field in front of it in the same round. It only counts if you get the one in front. If two such tiles would take the field in front away from each other, neither counts. A move reaches no further than that.',
   'eiland.regel.gleichzeitig':
     "You place <b>at the same time</b>, without seeing the other's tiles. Whoever puts more on a free field takes it. On a tie it becomes <b>contested</b> - half and half, until one of you puts more than the other.",
   'eiland.regel.erobern':
     'Enemy land defends itself with one tile plus everything its owner placed on it this round. Whoever puts <b>more</b> conquers it - ornament included. A bridge has no defence of its own.',
   'eiland.regel.verstaerken':
-    "Two tiles on one of your fields <b>fortify</b> it, as long as it isn't attacked this round. No one can conquer fortified land. Bridges can't be fortified.",
+    "Two tiles on one of your fields <b>fortify</b> it, as long as it isn't attacked this round. A free field is fortified at once if you put two on it and none of the other player's tiles count there. No one can conquer fortified land. Bridges can't be fortified.",
   'eiland.regel.ende':
     "Once neither of you can reach anything of the other's, the rest is shared out: each gets what only they can reach. The game also ends as soon as the win is certain.",
   'eiland.regel.ornamente.titel': 'Ornaments',

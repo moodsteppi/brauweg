@@ -47,6 +47,7 @@ import {
   pruefeRegeln,
   rotationSize,
   suggestedRounds,
+  RUNDENFRIST_HOECHST_MS,
 } from './regeln.js';
 import { type EilandSicht, sichtFuer, zuschauerSicht } from './sicht.js';
 import { SPIELARTEN } from './spielarten.js';
@@ -76,6 +77,14 @@ const meta: GameMeta = {
    * Mememory.
    */
   xpBasisZaehltKarten: false,
+  /*
+   * Laenger als jede Rundenfrist, die ein Regelsatz setzen darf (Vorgabe 60
+   * Sekunden). Den Deckel auf die Runde setzt allein `phaseMs`. Mit den 60
+   * Sekunden der Plattform liefen beide Uhren gleichzeitig ab, und gewann die
+   * Zugzeit, fuellte ein Bot den Zettel des Menschen aus, statt dass die Runde
+   * mit einem leeren endet.
+   */
+  zugzeitMs: RUNDENFRIST_HOECHST_MS + 10_000,
 };
 
 export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandRegeln> = {
@@ -106,7 +115,7 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
     return probleme;
   },
 
-  createParty({ config, seats, seed, seedHex }: CreatePartyOptions<EilandRegeln>) {
+  createParty({ config, seats, seed, seedHex, botSeats }: CreatePartyOptions<EilandRegeln>) {
     const sitze = Array.from({ length: seats }, (_, i) => i);
     /*
      * Die Hexkette, wenn es sie gibt: Aus einem 32-Bit-Seed liesse sich der
@@ -119,7 +128,7 @@ export const eiland: GameModule<EilandPartie, EilandAktion, EilandSicht, EilandR
      * trotzdem — nur eben ohne Deckel auf der Runde, und das faellt niemandem
      * auf, solange beide Spieler abgeben.
      */
-    return erstellePartie(mitFrist(config), sitze, seedHex ?? seed);
+    return erstellePartie(mitFrist(config), sitze, seedHex ?? seed, botSeats);
   },
 
   act: (partie, sitz, aktion) => fuehreAus(partie, sitz, aktion),

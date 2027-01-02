@@ -1135,6 +1135,15 @@ export class PartyRuntime {
     const advance = party.module.advancePhase;
     // Zwischen Timerstellung und -ablauf kann die Phase schon vorbei sein.
     if (!advance || party.module.phaseMs?.(party.state) === null) return;
+    /*
+     * Das Merkmal der Phase, fuer die dieser Wecker gestellt wurde. Eine Aktion
+     * in letzter Sekunde kann sie schon beendet haben, waehrend ihr
+     * `afterAction` noch auf die Datenbank wartet und den Wecker nicht
+     * abgestellt hat. Dann laeuft bereits die naechste, und die hat ihre ganze
+     * Frist noch vor sich.
+     */
+    const marke = party.phaseMarke ?? party.module.phaseKey?.(party.state) ?? null;
+    const versaeumt = marke === null || party.module.phaseKey?.(party.state) === marke;
     party.phaseDeadline = null;
     party.phaseMarke = null;
 
@@ -1144,9 +1153,8 @@ export class PartyRuntime {
      * eine versaeumte Phase verbuchen. Ein Bot-Zeichen an einem Sitz, den kein
      * Bot spielt, waere eine Auskunft, die nicht stimmt.
      */
-    const marke = party.module.phaseKey?.(party.state) ?? null;
     const seat = party.seats.find((candidate) => candidate.index === actor);
-    if (seat?.accountId && !seat.permanentBot && !party.leftSeats.has(actor)) {
+    if (versaeumt && seat?.accountId && !seat.permanentBot && !party.leftSeats.has(actor)) {
       if (this.zuLangeWeg(party, actor)) this.markLeft(party, actor);
     }
     // Hat schon der Ausstieg die Phase gewechselt (Tabro bestimmt dann den
