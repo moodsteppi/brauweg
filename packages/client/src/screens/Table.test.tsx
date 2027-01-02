@@ -152,6 +152,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 describe('Auswertung am Doppelkopftisch', () => {
@@ -257,5 +258,69 @@ describe('Armut am Doppelkopftisch', () => {
     const satz = n === 0 ? t('doko.armut.zurueck.keine') : tn('doko.armut.zurueck', n);
     const zeile = document.querySelector('.doko-top-mid .muted')!.textContent!;
     expect(zeile.includes(satz)).toBe(ansagen);
+  });
+});
+
+describe('Partieende nach einem Ausstieg', () => {
+  const auswertung = (): Element | null => document.querySelector('.doko-abrechnung');
+  const endstand = (): Element | null => document.querySelector('.doko-standings');
+  const weiter = (): boolean => fireEvent.click(screen.getByRole('button', { name: t('doko.weiter') }));
+
+  it('zeigt erst die Auswertung der letzten Runde, dann den Endstand mit Grund', () => {
+    zeige(ersteRunde(4), 0, { vorbei: true, gegangen: [2] });
+    expect(auswertung()).not.toBeNull();
+    expect(endstand()).toBeNull();
+
+    weiter();
+    expect(auswertung()).toBeNull();
+    expect(endstand()).not.toBeNull();
+    expect(screen.getByText(t('tisch.ende.ausgestiegen'))).toBeTruthy();
+    // Eine Runde von acht: Die geplante Zahl wäre gelogen.
+    expect(screen.getByText(t('tisch.ende.eineRunde'))).toBeTruthy();
+    expect(leitung.send).not.toHaveBeenCalled();
+  });
+
+  it('blättert die letzte Auswertung nicht von selbst weiter', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    zeige(ersteRunde(4), 0, { vorbei: true, gegangen: [2] });
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(auswertung()).not.toBeNull();
+  });
+
+  it('endet mitten in der Runde ohne Auswertung', () => {
+    zeige(neu(4, 1), 0, { vorbei: true, gegangen: [1, 2, 3] });
+    expect(auswertung()).toBeNull();
+    expect(endstand()).not.toBeNull();
+  });
+
+  it('zeigt am Übungstisch die Auswertung und nennt das Ende nicht vorzeitig', () => {
+    zeige(ersteRunde(4), 0, { vorbei: true, uebung: true });
+    expect(auswertung()).not.toBeNull();
+    weiter();
+    expect(endstand()).not.toBeNull();
+    expect(screen.queryByText(t('tisch.ende.vorzeitig'))).toBeNull();
+  });
+
+  it('spielt nach dem Ende keine vorgemerkte Karte mehr', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const vorher = weiterBis(neu(4, 1), (p) => p.current?.phase === 'playing');
+    const dran = doppelkopf.currentActor(vorher)!;
+    const karte = doppelkopf.legalActions(vorher, dran).find((a) => a.type === 'playCard')!;
+    const nachher = doppelkopf.act(vorher, dran, karte);
+    const ich = doppelkopf.currentActor(nachher)!;
+    const hand = (): Element[] => [...document.querySelectorAll('.doko-handcard')];
+
+    // Welche Karte darf ich gleich spielen? Die Hand liegt in beiden Ständen gleich.
+    zeige(nachher, ich);
+    const platz = hand().findIndex((k) => k.getAttribute('aria-disabled') === 'false');
+    cleanup();
+
+    const weiterAm = zeige(vorher, ich);
+    fireEvent.click(hand()[platz]!);
+    expect(hand()[platz]!.getAttribute('aria-pressed')).toBe('true');
+    weiterAm(nachher, { vorbei: true, gegangen: [dran] });
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(endstand()).not.toBeNull();
+    expect(leitung.send).not.toHaveBeenCalled();
   });
 });

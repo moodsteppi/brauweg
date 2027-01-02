@@ -29,6 +29,7 @@ import {
   TurnClock,
   Wartebereich,
   istSeitlich,
+  partieEnde,
   slotFor,
 } from '../tisch';
 import { aktionenAufteilen, armutKartenwahl } from '../tisch-armut';
@@ -279,10 +280,19 @@ export function Table({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handKey]);
 
+  const ende = partieEnde(
+    view,
+    view?.view.finished,
+    table,
+    // `roundIndex` steigt mit jeder abgerechneten Runde, ist hier also ihre Zahl.
+    view && { gespielt: view.view.roundIndex, geplant: view.view.totalRounds },
+  );
+
   // Vormerkung einloesen: Sobald die Karte zulaessig spielbar ist, fliegt
   // sie von selbst. Ist der Sitz am Zug und die Karte NICHT dabei (Bedienen
-  // unmoeglich), verfaellt die Vormerkung.
-  const playableKey = (view?.legalActions ?? [])
+  // unmoeglich), verfaellt die Vormerkung. Nach dem Ende fliegt nichts mehr:
+  // Bricht die Partie mitten in der Runde ab, steht sie weiter auf „playing“.
+  const playableKey = (ende.vorbei ? [] : (view?.legalActions ?? []))
     .filter((action) => action.type === 'playCard')
     .map((action) => action.cardId as number)
     .join('.');
@@ -529,11 +539,12 @@ export function Table({
   // Fallback-Autofluss, falls niemand auf "Weiter" tippt. Der Server haelt
   // die Rundenpause 15 s; mit 1,5 s Stapel-Blick und 7 s Auswertung bleiben
   // dem Zwischenstand gut 6 s, bevor das neue Geben die Blaetter ersetzt.
+  // Nach einem Abbruch drängt nichts mehr: Dahinter kommt nur der Endstand.
   useEffect(() => {
-    if (abschlussStep !== 'abrechnung') return;
+    if (abschlussStep !== 'abrechnung' || ende.abgebrochen) return;
     const t = window.setTimeout(() => setAbschlussStep('zwischenstand'), 7_000);
     return () => window.clearTimeout(t);
-  }, [abschlussStep]);
+  }, [abschlussStep, ende.abgebrochen]);
 
   /**
    * Name als Weg zum Profil, wo ein Konto dahintersteht. Bots und freie
@@ -572,7 +583,8 @@ export function Table({
     binDran: view?.view.round?.isMyTurn ?? false,
     gibtGerade: dealing,
     abschluss: finishedKey,
-    partieFertig: view?.finished ?? false,
+    // Ein Abbruch hat keinen Sieger, also auch keinen Sieg- oder Niederlagenklang.
+    partieFertig: ende.vorbei && !ende.abgebrochen,
     gewonnen: meinPlatz === null ? null : meinPlatz === 1,
     fehler: error,
   });
@@ -673,7 +685,11 @@ export function Table({
     Array.from({ length: seatCount }, (_, s) => ({ seat: s, isBot: !seatInfo(s)?.accountId, skin: seatInfo(s)?.skin })),
   );
 
-  if (view.finished) {
+  // Steigt jemand aus, endet die Partie mit der laufenden Runde. Deren
+  // Auswertung will man noch sehen, bevor der Endstand kommt.
+  const schlussblatt =
+    ende.abgebrochen && round?.phase === 'finished' && !!round.result && abschlussStep !== 'zwischenstand';
+  if (ende.vorbei && !schlussblatt) {
     return (
       <PartyEnd
         view={view}
@@ -682,6 +698,7 @@ export function Table({
         spielerName={spielerName}
         onLeave={onLeave}
         kt={ktNeu ? { spiel: 'doko', figuren: ktFiguren } : undefined}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: view.view.roundIndex } : undefined}
       />
     );
   }
