@@ -1317,7 +1317,7 @@ packages/client/src/schuhkarton
   jagd/oberflaeche/               Anzeige, Knöpfe, Karte, Wegpunkt, Anleitung, Übung, Ergebnis; wegweiser.ts rechnet den Weg von Tür zu Tür
   jagd/oberflaeche/Patzer.tsx     der große Ruf, wenn etwas danebenging, für Knöpfe, Knackspiele und Minispiele
   jagd/oberflaeche/Laermbogen.tsx   der leuchtende Rand, wenn es gekracht hat
-  jagd/oberflaeche/Auswege.tsx, Horchwarnung.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
+  jagd/oberflaeche/Auswege.tsx, HorchwarnungAnzeige.tsx   die Pfeile zu den Ausgängen und zu dem, was kaputt ist; „Stehen bleiben!“, gerechnet in horchwarnung.ts
   jagd/knackspiel/                die sechzehn Knackspiele und das Gießen als Karte über dem Bild
   jagd/terrarium/                 die drei Aufgaben am Terrarium: griff.ts führt mit Finger, Tasten und Stick, nahblick.ts ist die Kamera davor
   jagd/kreaturfuehrung.ts         wo die Kreatur im Bild ist, ihre Haltung, Deckel und Klappe
