@@ -44,6 +44,7 @@ import {
   fuehreAus,
   heerVon,
   kampfdauer,
+  lebt,
   loeseKampfAuf,
   markiereVerlassen,
   platzierungen,
@@ -309,6 +310,8 @@ export const tafelrunde: GameModule<
   advancePhase: (partie) => fristAbgelaufen(partie),
 
   standings: (partie): PartyStanding[] => platzierungen(partie),
+
+  platzFest: (partie, sitz) => partie.fertig || !lebt(heerVon(partie, sitz)),
 
   markLeft: (partie, sitz) => markiereVerlassen(partie, sitz),
 

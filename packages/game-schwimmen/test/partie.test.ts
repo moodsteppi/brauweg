@@ -167,3 +167,10 @@ test('Geberwahl: der Bot entscheidet ohne die verdeckte Hand', () => {
   const zug = schwimmen.botAction(sicht, 'standard');
   assert.equal(zug.type, 'geberwahl');
 });
+
+test('Der Platz steht fest, wenn jemand raus ist oder die Schlussabrechnung steht', () => {
+  const p = partie(3);
+  assert.deepEqual([0, 1, 2].map((s) => schwimmen.platzFest!(p, s)), [false, false, false]);
+  assert.deepEqual([0, 1, 2].map((s) => schwimmen.platzFest!({ ...p, leben: [0, -1, 3] }, s)), [false, true, false]);
+  assert.equal(schwimmen.platzFest!({ ...p, leben: [0, -1, -1], phase: 'ende' }, 0), true);
+});

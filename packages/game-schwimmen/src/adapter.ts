@@ -89,6 +89,9 @@ export const schwimmen: GameModule<Partie, Aktion, SchwimmenSicht, Regeln> = {
     return party.leben.map((leben, seat) => ({ seat, points: Math.max(0, leben), place: platz[seat]!, left: party.verlassen.includes(seat) }));
   },
 
+  // Auch wer gewonnen hat, darf gehen, während die Schlussabrechnung noch steht.
+  platzFest: (party, seat) => party.phase === 'ende' || party.leben[seat]! < 0,
+
   markLeft: (party, seat) => verlasse(party, seat),
   viewFor: (party, seat) => sichtFuer(party, seat),
   spectatorView: (party) => sichtFuer(party, null),

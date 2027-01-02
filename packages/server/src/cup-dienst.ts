@@ -15,7 +15,7 @@
  */
 
 import { cupProbeFuerKonten } from './cup-probe.js';
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { GameId } from '@brauweg/game-api';
 
 import * as s from './db/schema.js';
@@ -79,6 +79,13 @@ export async function cupBuchen(
     readonly jetzt?: Date;
     /** Nur der Dev-Bereich (http/cup-routen.ts): bucht auf diesen Cup-Tag statt auf heute. */
     readonly tag?: string;
+    /**
+     * Konten ohne bestätigte Adresse zählen als Gegner wie Gäste: „Konto
+     * sichern" nimmt auch eine erfundene Adresse, und danach ist es kein
+     * Gastkonto mehr. Nur setzen, wo die Bestätigung Pflicht ist — ohne
+     * Mailversand kommt nie ein Link an.
+     */
+    readonly unbestaetigteWieGaeste?: boolean;
   },
 ): Promise<CupBuchung[]> {
   const kontoIds = runde.sitze.filter((sitz) => sitz.accountId && !sitz.bot).map((sitz) => sitz.accountId!);
@@ -96,7 +103,14 @@ export async function cupBuchen(
           await db
             .select({ id: s.account.id })
             .from(s.account)
-            .where(and(inArray(s.account.id, kontoIds), isNotNull(s.account.gastSeit)))
+            .where(
+              and(
+                inArray(s.account.id, kontoIds),
+                runde.unbestaetigteWieGaeste
+                  ? or(isNotNull(s.account.gastSeit), isNull(s.account.emailVerifiedAt))
+                  : isNotNull(s.account.gastSeit),
+              ),
+            )
         ).map((k) => k.id),
   );
   const vollMenschen = kontoIds.filter((id) => !gaeste.has(id)).length;

@@ -45,3 +45,9 @@ test('Viele vollständige Bot-Partien enden ohne Blockade; Snapshot bleibt repro
 test('Verlassen nutzt Bot-Übernahme statt Spielabbruch, Konfiguration prüft Sitze',()=>{const p=erstellen(3,'weg');const neu=brobluff.markLeft(p,0);assert.deepEqual(neu.verlassen,[0]);assert.equal(neu.phase,'legen');assert.ok(brobluff.validateConfig({},5,1).length);assert.ok(brobluff.validateConfig({},4,2).length);assert.deepEqual(brobluff.validateConfig({},4,1),[]);});
 
 test('Server-Schaupause verhindert sofortige Bot-Folge und teilt danach aus',()=>{let p=handeln(lage(false),0,{type:'legen',karten:[0]});p=handeln(p,1,{type:'bluff'});assert.equal(brobluff.currentActor(p),null);assert.equal(brobluff.interludeMs!(p),3500);const weiter=brobluff.advanceInterlude!(p);assert.equal(weiter.phase,'legen');assert.equal(weiter.runde,2);assert.equal(brobluff.interludeMs!(weiter),null);});
+test('Der Platz steht fest, sobald jemand ausgeschieden oder die Partie zu Ende ist', () => {
+  const p = erstellen(3, 'platz');
+  assert.deepEqual([0, 1, 2].map((s) => brobluff.platzFest!(p, s)), [false, false, false]);
+  assert.deepEqual([0, 1, 2].map((s) => brobluff.platzFest!({ ...p, fehler: [2, 3, 0], ausgeschieden: [1] }, s)), [false, true, false]);
+  assert.equal(brobluff.platzFest!({ ...p, phase: 'ende' }, 0), true);
+});

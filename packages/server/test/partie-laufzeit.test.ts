@@ -45,7 +45,16 @@ const NAMEN = ['Anna', 'Bert', 'Cara', 'Dirk', 'Emil', 'Fred'];
 
 async function tisch(
   t: Lauf,
-  gameId: 'golf' | 'brocooked' | 'kegeln' | 'wuerfelglanz' | 'tabro' | 'eiland',
+  gameId:
+    | 'golf'
+    | 'brocooked'
+    | 'kegeln'
+    | 'wuerfelglanz'
+    | 'tabro'
+    | 'eiland'
+    | 'bauernskat'
+    | 'maumau'
+    | 'wizard',
   menschen: number,
   /** `verbunden`: so viele Konten gelten beim Beginn als verbunden, sonst keines. */
   o: { sitze?: number; runden?: number; optionen?: RuntimeOptions; verbunden?: number } = {},
@@ -491,4 +500,73 @@ test('Kontolöschung: beendet der Ausstieg die Partie, wird abgerechnet; ein Spi
   const kaputt = { ...y.party.module, markLeft: () => { throw new Error('Probe: kaputtes Spiel'); } };
   (y.party as { module: unknown }).module = kaputt;
   await assert.doesNotReject(y.h.runtime.markLeftByAccount(y.id, y.konten[0]!));
+});
+
+// --- Cup-Pokale nach einem Ausstieg -----------------------------------------
+
+/** Die Gebliebenen ziehen von Hand; für den leeren Sitz spielt der Bot der Laufzeit. */
+async function spieleOhneSitz(x: Tisch, weg: number): Promise<void> {
+  const ende = Date.now() + 30_000;
+  while (!x.party.finished) {
+    if (Date.now() > ende) throw new Error('Zeit abgelaufen: Runde nach dem Ausstieg');
+    const sitz = x.party.module.currentActor(x.party.state);
+    if (sitz === null || sitz === weg) {
+      await new Promise((r) => setTimeout(r, 2));
+      continue;
+    }
+    const sicht = x.party.module.viewFor(x.party.state, sitz);
+    await x.h.runtime.act(x.id, kontoVon(x, sitz), x.party.module.botAction(sicht, 'anfaenger'));
+  }
+  await bis(() => vorbei(x), 'Abrechnung');
+}
+
+test('Bauernskat: geht einer und die Hälfte der Runden ist gespielt, bekommt der andere Cup-Pokale für Platz 1', async (t) => {
+  const x = await tisch(t, 'bauernskat', 2, { runden: 2 });
+  await x.h.runtime.verlasseLaufendenTisch(x.id, kontoVon(x, 0));
+  // Wer geht, liegt uneinholbar vorn — im Cup steht er trotzdem hinter dem, der geblieben ist.
+  x.party.state = { ...(x.party.state as object), punkte: [10_000, 0] };
+  await spieleOhneSitz(x, 0);
+
+  assert.equal(x.party.segmentsWritten, 1, 'eine von zwei Runden');
+  assert.equal(x.party.module.standings(x.party.state).find((st) => st.seat === 0)!.place, 1);
+  // Ein menschlicher Gegner, kein Boost: (2 + 8) · 1 · 1 = 10.
+  assert.deepEqual(
+    (await x.h.ctx.db.select().from(s.cupPokal)).map((z) => [z.accountId, z.platz, z.pokale]),
+    [[kontoVon(x, 1), 1, 10]],
+  );
+  assert.deepEqual(x.ausgaenge, ['abgebrochen'], 'für alles andere bleibt es ein Abbruch');
+  assert.deepEqual(x.party.kisten, []);
+});
+
+test('Bauernskat: geht einer vor der Hälfte der Runden, gibt es keine Cup-Pokale', async (t) => {
+  const x = await tisch(t, 'bauernskat', 2, { runden: 4 });
+  await x.h.runtime.verlasseLaufendenTisch(x.id, kontoVon(x, 0));
+  await spieleOhneSitz(x, 0);
+  assert.equal(x.party.segmentsWritten, 1, 'eine von vier Runden');
+  assert.deepEqual(x.ausgaenge, ['abgebrochen']);
+  assert.deepEqual(await pokalKonten(x), []);
+});
+
+test('Zauberer: geht der Führende in der letzten Runde, rückt er im Cup trotzdem hinter die Gebliebenen', async (t) => {
+  // Der Zauberer meldet mit der letzten Runde zugleich das Ende der Partie.
+  const x = await tisch(t, 'wizard', 3, { runden: 1 });
+  await x.h.runtime.verlasseLaufendenTisch(x.id, kontoVon(x, 0));
+  x.party.state = { ...(x.party.state as object), scores: { 0: 10_000, 1: 0, 2: 0 } };
+  await spieleOhneSitz(x, 0);
+
+  assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+  assert.equal(x.party.module.standings(x.party.state).find((st) => st.seat === 0)!.place, 1);
+  assert.deepEqual(await pokalKonten(x), [kontoVon(x, 1), kontoVon(x, 2)].sort());
+  const plaetze = (await x.h.ctx.db.select().from(s.cupPokal)).map((z) => z.platz);
+  assert.ok(plaetze.includes(1) && plaetze.every((p) => p <= 2), `Plätze ${plaetze.join(', ')}`);
+});
+
+test('Mau-Mau zu dritt: geht einer nach der Hälfte, teilen sich die beiden anderen die vorderen Plätze', async (t) => {
+  const x = await tisch(t, 'maumau', 3, { runden: 2 });
+  await x.h.runtime.verlasseLaufendenTisch(x.id, kontoVon(x, 2));
+  await spieleOhneSitz(x, 2);
+  assert.deepEqual(x.ausgaenge, ['abgebrochen']);
+  assert.deepEqual(await pokalKonten(x), [kontoVon(x, 0), kontoVon(x, 1)].sort());
+  const plaetze = (await x.h.ctx.db.select().from(s.cupPokal)).map((z) => z.platz);
+  assert.ok(plaetze.includes(1) && plaetze.every((p) => p <= 2), `Plätze ${plaetze.join(', ')}`);
 });

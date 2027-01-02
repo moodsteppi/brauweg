@@ -256,6 +256,14 @@ test('Der erste Platz bleibt vor Regen und Angriffen geschützt, bis Platz zwei 
   assert.deepEqual(platzierungen(s).map(p => p.place), [1, 2, 3]);
 });
 
+test('Der Platz steht fest, sobald ein Sitz fertig ist, und für alle, wenn die Partie vorbei ist', () => {
+  const p: DreckBroPartie = { ...erstellePartie(4, 'abc'), imZiel: [2] };
+  assert.deepEqual([0, 1, 2, 3].map((s) => dreckbro.platzFest!(p, s)), [false, false, true, false]);
+  assert.equal(platzierungen(p).find((st) => st.seat === 2)!.place, 1);
+  const vorbei: DreckBroPartie = { ...p, ende: { sieger: 2, grund: 'zuggrenze' } };
+  assert.ok([0, 1, 2, 3].every((s) => dreckbro.platzFest!(vorbei, s)));
+});
+
 test('Eisblitz entfernt Iglu und Tür zusammen, ein montierter Ableiter blockiert ihn', () => {
   const offen = stellung([[P(0)], [{ ...P(2, true), tuer: true }]], ['eisblitz']);
   const blitz = { type: 'spielen' as const, karte: kartenId(offen, 'eisblitz'), ziel: { sitz: 1, pinguin: 0 } };

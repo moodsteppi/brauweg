@@ -338,3 +338,13 @@ describe('Bot', () => {
     assert.fail('Der Bot hat in 200 Schritten keine Einheit aufgestellt');
   });
 });
+
+describe('platzFest', () => {
+  it('gilt fuer ausgeschiedene Heere, nicht fuer lebende', () => {
+    const p = partie(4);
+    assert.deepEqual([0, 1, 2, 3].map((s) => tafelrunde.platzFest!(p, s)), [false, false, false, false]);
+    const raus = { ...p, heere: { ...p.heere, 2: { ...p.heere[2]!, leben: 0, ausRunde: 5 } } };
+    assert.deepEqual([0, 1, 2, 3].map((s) => tafelrunde.platzFest!(raus, s)), [false, false, true, false]);
+    assert.equal(tafelrunde.platzFest!({ ...p, fertig: true }, 0), true);
+  });
+});
