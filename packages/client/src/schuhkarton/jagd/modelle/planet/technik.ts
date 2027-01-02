@@ -11,6 +11,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { KONSOLE } from '@brauweg/schuhkarton-kern/jagd/technik';
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
+import { kabelteile } from './kabel';
 import { LEISTE, SOCKEL } from './tisch';
 import { PHASE } from './verlauf';
 
@@ -18,7 +19,7 @@ const P = PLANETARIUM;
 /** Halbe Breite der Konsole und bis wohin sie reicht: dicht unter die Platte. */
 export const KONSOLENMASS = { halb: KONSOLE.halb, hoehe: KONSOLE.hoehe - 0.006 } as const;
 
-export const ART = { silber: 0, licht: 1, schirm: 2, uhr: 3, lack: 4, metall: 5 } as const;
+export const ART = { silber: 0, licht: 1, schirm: 2, uhr: 3, lack: 4, metall: 5, kabel: 6, griff: 7 } as const;
 const SILBER = '#dfe4ea', TAFEL = '#3a404c', SCHWARZ = '#14161b';
 
 /** Sammelt Teile zu einem Netz. `daten`: bei Lichtern (Phase, Takt, Laufnummer, Länge der Reihe), bei Schirmen und Uhren (u, v, Phase, 0). */
@@ -31,14 +32,15 @@ export class Teilesammler {
   private readonly obenWeg: number[] = [];
   private readonly index: number[] = [];
 
-  nimm(g: BufferGeometry, lage: Matrix4, farbe: string, art: number, daten: readonly number[] = [0, 0, 0, 0], oben = false): void {
+  /** `lang`: bei Kabeln je Ecke die Länge vom Anfang, sie ersetzt die erste Zahl. */
+  nimm(g: BufferGeometry, lage: Matrix4, farbe: string, art: number, daten: readonly number[] = [0, 0, 0, 0], oben = false, lang?: readonly number[]): void {
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = g.getAttribute('uv'), c = new Color(farbe).convertLinearToSRGB(), v = new Vector3(), dreh = new Matrix4().extractRotation(lage), ab = this.art.length;
     const flaeche = art === ART.schirm || art === ART.uhr;
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(lage); this.ort.push(v.x, v.y, v.z);
       v.fromBufferAttribute(n, i).applyMatrix4(dreh); this.normale.push(v.x, v.y, v.z);
       this.farbe.push(c.r, c.g, c.b); this.art.push(art); this.obenWeg.push(oben ? 1 : 0);
-      this.daten.push(...(flaeche ? [uv.getX(i), uv.getY(i), daten[0]!, 0] : daten));
+      this.daten.push(...(flaeche ? [uv.getX(i), uv.getY(i), daten[0]!, 0] : lang ? [lang[i]!, daten[1]!, daten[2]!, daten[3]!] : daten));
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.index.push(ab + g.index.getX(i));
     else for (let i = 0; i < p.count; i++) this.index.push(ab + i);
@@ -144,6 +146,18 @@ export function technikstoff(uniforms: ShaderMaterial['uniforms']): ShaderMateri
         } else if (art == ${ART.lack}) {
           c = vFarbe * licht * 1.05 + zimmer(r) * 0.09 + vec3(1.0) * pow(max(dot(r, normalize(vec3(-0.45, 0.75, -0.5))), 0.0), 30.0) * 0.45;
           c += planet() * vomPlanet * 0.5 * vFarbe;
+        } else if (art == ${ART.kabel}) {
+          vec3 t = lauf();
+          c = vFarbe * licht * 0.95 + zimmer(r) * 0.06 + vec3(1.0) * pow(max(dot(r, normalize(vec3(-0.45, 0.75, -0.5))), 0.0), 18.0) * 0.22;
+          // Ab und zu läuft ein Puls von der Konsole weg; in der Inkursion öfter und rot, beim Zurückdrehen zu ihr zurück.
+          float weg = mod(vDaten.x - t.x * (3.2 + 2.0 * t.y) - vDaten.y * 31.0, mix(17.0, 6.0, t.y));
+          float puls = exp(-pow((weg - 0.6) / 0.28, 2.0));
+          c += mix(vec3(0.3, 0.85, 1.0), vec3(1.0, 0.25, 0.1), t.y) * puls * t.z;
+        } else if (art == ${ART.griff}) {
+          vec3 t = lauf();
+          // Leuchtet leise und atmet, damit man den Weg hinauf sieht.
+          c = vFarbe * (0.62 + 0.28 * sin(uZeit * 1.6 - vDaten.y * 6.0)) + vec3(0.25) * pow(max(dot(n, v), 0.0), 4.0);
+          c = mix(c, vec3(1.0, 0.3, 0.15) * 0.7, t.y * 0.6);
         } else {
           c = vFarbe * licht + zimmer(r) * 0.16 + planet() * vomPlanet * 0.5;
         }
@@ -279,12 +293,18 @@ export function technikteile(fein: boolean): BufferGeometry {
 
 export class Technik {
   readonly netz: Mesh<BufferGeometry, ShaderMaterial>;
+  /** Die Kabel (kabel.ts), mit demselben Werkstoff. */
+  readonly kabel: Mesh<BufferGeometry, ShaderMaterial>;
   /** `werte`: die Werte der Scheiben (`uMitte`, `uZeit`, `uU`, `uFunk`, `uSog`) und `uOben`. */
   constructor(fein: boolean, werte: ShaderMaterial['uniforms']) {
     this.netz = new Mesh(technikteile(fein), technikstoff(werte));
     this.netz.name = 'planetentechnik';
     this.netz.raycast = () => {};
     this.netz.geometry.computeBoundingSphere();
+    this.kabel = new Mesh(kabelteile(fein), this.netz.material);
+    this.kabel.name = 'planetenkabel';
+    this.kabel.raycast = () => {};
+    this.kabel.geometry.computeBoundingSphere();
   }
-  entsorgen(): void { this.netz.geometry.dispose(); this.netz.material.dispose(); }
+  entsorgen(): void { this.netz.geometry.dispose(); this.kabel.geometry.dispose(); this.netz.material.dispose(); }
 }
