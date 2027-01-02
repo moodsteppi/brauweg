@@ -108,7 +108,7 @@ function Menue({ onBack, onTisch, onLokal }: { onBack: () => void; onTisch: (id:
         <button aria-pressed={lang === 5} onClick={() => setLang(5)}><b>{t('kegeln.kurz')}</b><small>{t('kegeln.kurz.text')}</small></button>
         <button aria-pressed={lang === 10} onClick={() => setLang(10)}><b>{t('kegeln.klassisch')}</b><small>{t('kegeln.klassisch.text')}</small></button>
       </div>
-      <button className="kg-gold" data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(lang === 5 ? undefined : { durchgaenge: 10, variante: 'klassisch' })}>{t('einstieg.quickplay')}</button>
+      <button className="kg-gold" data-einstieg="quickplay" disabled={gesperrt} onClick={() => void suche.starte(lang === 5 ? { durchgaenge: 5, variante: 'kurz' } : { durchgaenge: 10, variante: 'klassisch' })}>{t('einstieg.quickplay')}</button>
       <div className="kg-zeile kg-zwei">
         <button className="kg-zweit" data-einstieg="allein" disabled={gesperrt} onClick={() => tisch(1)}><b>{t('kegeln.allein')}</b><small>{t('kegeln.allein.text')}</small></button>
         <button className="kg-zweit" data-einstieg="lokal" disabled={gesperrt} onClick={onLokal}><b>{t('kegeln.lokal')}</b><small>{t('kegeln.lokal.text')}</small></button>
