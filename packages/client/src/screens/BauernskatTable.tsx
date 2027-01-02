@@ -5,7 +5,7 @@ import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
-import { PartyEnd, TurnClock, Wartebereich } from '../tisch';
+import { partieEnde, PartyEnd, TurnClock, Wartebereich } from '../tisch';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
@@ -133,9 +133,10 @@ export function BauernskatTable({
     );
   }
 
-  if (v.fertig) {
+  const ende = partieEnde(view, v.fertig, table);
+  if (ende.vorbei) {
     // PartyEnd liest nur die gemeinsamen Felder; die Sicht heisst hier deutsch.
-    const ende: ViewMessage<BaseGameView> = {
+    const endsicht: ViewMessage<BaseGameView> = {
       ...view,
       view: {
         roundIndex: v.runde - 1,
@@ -147,12 +148,13 @@ export function BauernskatTable({
     };
     return (
       <PartyEnd
-        view={ende}
+        view={endsicht}
         party={party}
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
         kt={{ spiel: 'bauernskat', figuren }}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: v.verlauf.length } : undefined}
       />
     );
   }
