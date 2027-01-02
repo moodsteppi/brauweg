@@ -263,7 +263,7 @@ export const STAUB_ECKEN = /* glsl */ `
       } else {
         // Der Kranz: dicht am Ring, mancher Funke bleibt zurück.
         float bleibt = pow(aMehr.x, 3.0); p = raus * laeuft * (1.0 - 0.3 * bleibt * bleibt) * (1.0 + 0.012 * (aMehr.y - 0.5)) + ACHSE * (aLos.y - 0.5) * 0.015 * laeuft; v = raus * uRing.y * 0.22 * (1.0 - 0.3 * bleibt * bleibt);
-        float h = (0.84 - 0.34 * aMehr.z) * (1.0 - 0.75 * smoothstep(0.0, 0.85, x)); licht = gluehfarbe(h) * (1.0 - smoothstep(15.0, 23.5, laeuft + 3.0 * aMehr.w)); gross = (0.012 + 0.022 * aMehr.w * aMehr.w) * min(1.0, 0.35 + laeuft * 0.07);
+        float h = (0.84 - 0.34 * aMehr.z) * (1.0 - 0.75 * smoothstep(0.0, 0.85, x)); licht = gluehfarbe(h) * (1.0 - smoothstep(8.5, 14.0, laeuft + 2.0 * aMehr.w)); gross = (0.012 + 0.022 * aMehr.w * aMehr.w) * min(1.0, 0.35 + laeuft * 0.07);
       }
     } else {
       if (!weg(dampf ? 3.0 : aArt.x, aLos, aMehr, 1.0, t0, p, v, aufprall, faellt)) return;

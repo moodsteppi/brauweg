@@ -547,17 +547,20 @@ export const INKURSION_PUNKTE = /* glsl */ `
       c = weltall(d, pixel) * smoothstep(0.0, 0.035, seit);
       if (seit > 0.0) {
         // Er liegt in der Ebene der Naht, dort, wo auch der Funkenkranz der Trümmer hinausläuft: lange breit und weißglühend, dann orange auslaufend, innen leuchtet es nach.
+        // Am Ende ist er ganz fort, denn so bleibt der Kasten, bis das Alien die Zeit zurückdreht.
         float quer = dot(s, ACHSE), front = uRingweite, lauf = clamp(seit / (1.0 - RING), 0.0, 1.0);
         if (abs(quer) > 0.02) {
           float t = -dot(o, ACHSE) / quer, r0 = length(o + s * t);
           // Schräg gesehen wird die Ebene schmal; die Breite des Rings zählt am Bildschirm.
           float dick = max(mix(0.68, 0.38, lauf * lauf), px * 1.6 / max(abs(quer), 0.15));
-          float ab = (r0 - front) / dick, hell = 1.0 - smoothstep(0.75, 1.15, lauf);
+          float ab = (r0 - front) / dick, hell = 1.0 - smoothstep(0.5, 0.97, lauf);
           vec3 heiss = mix(vec3(3.4, 3.2, 3.0), vec3(2.2, 0.85, 0.16), smoothstep(0.35, 0.85, lauf));
           vec3 hof = mix(vec3(1.5, 0.9, 0.55), vec3(1.0, 0.28, 0.04), smoothstep(0.2, 0.7, lauf));
           if (t > 0.0) c += (heiss * exp(-ab * ab) + hof * exp(-abs(r0 - front) / (dick * 3.2)) * 0.65
             + hof * step(r0, front) * exp(-(front - r0) / 5.5) * 0.5 * (1.0 - smoothstep(0.25, 0.85, lauf))) * hell;
         }
+        // Wo alles verschwand, glimmt noch kurz ein Rest nach.
+        c += (vec3(2.6, 1.5, 0.8) * exp(-weit * weit / 0.25) + vec3(0.7, 0.22, 0.07) * exp(-weit * weit / 3.2)) * exp(-seit * 75.0) * smoothstep(0.0, 0.004, seit);
         for (int i = 0; i < FUNKENGLUT; i++) {
           float fi = float(i);
           vec3 raus = normalize(vec3(wuerfel(vec3(fi, 1.0, 2.0)), wuerfel(vec3(fi, 3.0, 5.0)), wuerfel(vec3(fi, 8.0, 13.0))) - 0.5);
