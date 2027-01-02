@@ -116,7 +116,8 @@ export class Planetenfenster {
     // Beim Aufbau trägt das Netz nur den heilen Stoff. Den zweiten für die Menschen sähe der freie Blick sonst nie.
     this.netz.userData.weitereStoffe = [this.spar?.anzeige.bruchFrei ?? this.bruchFrei];
     this.netz.onBeforeRender = (maler, _szene, kamera) => {
-      this.hole();
+      // Das Aufwärmen zeichnet die Scheiben auch für den, der nie herkommt: Der soll die Bilder nicht laden.
+      if (da(kamera)) this.hole();
       if (this.u > 0) this.spar?.rechne(maler, kamera, this.bruch, 'bruch'); else this.spar?.rechne(maler, kamera, this.heil, 'heil');
     };
     this.hebel = new Hebel(fein, uniforms);

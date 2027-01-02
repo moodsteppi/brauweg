@@ -13,7 +13,7 @@ import { writeFileSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [ausgabe = 'kosten.json', nur, nurGuete] = process.argv.slice(2);
 const STELLEN = {
-  aquarium: 'lage=ort&x=57.5&y=2&z=59.5&winkel=0.6&ax=20&az=30', planet: 'lage=ort&x=55.95&y=2.4&z=52.4&winkel=1.57&ax=20&az=30', momo: 'lage=ort&x=52&y=2.4&z=50&winkel=-1.57&ax=20&az=30',
+  aquarium: 'lage=ort&x=57.5&y=2&z=59.5&winkel=0.6&ax=20&az=30', planet: 'lage=ort&x=55.95&y=2.4&z=52.4&winkel=1.57&ax=20&az=30', kuechentuer: 'lage=ort&x=57.4&y=0&z=45.4&winkel=0&ax=20&az=30', momo: 'lage=ort&x=52&y=2.4&z=50&winkel=-1.57&ax=20&az=30',
   futtertisch: 'lage=ort&x=42&y=3&z=59.85&winkel=0&ax=20&az=30', wohnzimmer: 'lage=wohn', bad: 'lage=ort&x=14&y=0&z=56&winkel=0.5&ax=20&az=30',
 };
 /** Woran man ein Programm erkennt: an etwas, das nur in seinem Quelltext steht. */
@@ -64,7 +64,7 @@ for (const guete of nurGuete ? [nurGuete] : ['niedrig', 'hoch']) for (const [ste
   await seite.addInitScript(zaehler);
   await seite.goto(`http://127.0.0.1:5235/src/schuhkarton/jagd/proben/runde.html?nurbild=1&guete=${guete}&${wo}`, { waitUntil: 'domcontentloaded' });
   await seite.waitForFunction(() => window.probe?.szene?.messung?.aufrufe > 20); await seite.waitForTimeout(4000);
-  for (const u of stelle === 'wohnzimmer' || stelle === 'bad' ? [0, 0.7] : [0, 0.3, 0.7, 0.88]) { const z = { guete, stelle, u, ...(await seite.evaluate(messe, { u, klassen: KLASSEN })) }; ergebnis.push(z); console.log(JSON.stringify(z)); writeFileSync(ausgabe, JSON.stringify(ergebnis)); }
+  for (const u of stelle === 'wohnzimmer' || stelle === 'bad' ? [0, 0.7] : [0, 0.3, 0.5, 0.7, 0.92]) { const z = { guete, stelle, u, ...(await seite.evaluate(messe, { u, klassen: KLASSEN })) }; ergebnis.push(z); console.log(JSON.stringify(z)); writeFileSync(ausgabe, JSON.stringify(ergebnis)); }
   await seite.screenshot({ path: ausgabe.replace(/\.json$/, `-${guete}-${stelle}.png`) }); await seite.close();
 }
 await browser.close();

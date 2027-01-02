@@ -29,15 +29,21 @@ function ecken({ gruppe, fertig, gelenke }: ReturnType<typeof tisch>): { gelenk:
   n.skeleton.update();
   return Array.from({ length: ort.count }, (_, i) => ({ gelenk: gelenke[haut.getX(i)]!.name, p: n.applyBoneTransform(i, new Vector3().fromBufferAttribute(ort, i)) }));
 }
-const zeichne = (f: Planetenfenster): void => (f.netz.onBeforeRender as () => void)();
-// Mit u = 0 braucht das Zeichnen weder Maler noch Kamera.
+/** Mit u = 0 braucht das Zeichnen keinen Maler. */
+const zeichne = (f: Planetenfenster, ort: readonly [number, number, number]): void => {
+  const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200);
+  k.position.set(...ort); k.lookAt(MITTE.x, MITTE.y, MITTE.z); k.updateMatrixWorld();
+  (f.netz.onBeforeRender as unknown as (maler: null, szene: null, kamera: PerspectiveCamera) => void)(null, null, k);
+};
 
 describe('Der kleine Planet', () => {
-  it('lädt nichts, bevor er zum ersten Mal gezeichnet wird, dann jedes Bild einmal', () => {
+  it('lädt nichts, bevor ihn jemand sieht, auch nicht beim Aufwärmen hinter der Wand, dann jedes Bild einmal', () => {
     const geholt: string[] = [], fertig: (() => void)[] = [], f = new Planetenfenster(false, (pfad, da) => { geholt.push(pfad); fertig.push(da); return new Texture(); });
     f.aktualisieren(1, 0);
     expect(geholt).toEqual([]);
-    zeichne(f); zeichne(f);
+    zeichne(f, [20, 4, 12]);
+    expect(geholt).toEqual([]);
+    zeichne(f, [52, 4, 52.4]); zeichne(f, [52, 4, 52.4]);
     expect(geholt.map((g) => g.split('/').at(-1))).toEqual(BILDER.map((b) => `${b}.webp`));
     // Erst wenn alle da sind, zeigt er die Karte.
     for (const [i, da] of fertig.entries()) { expect(f.netz.material.uniforms.uDa!.value, `${i}`).toBe(0); da(); }

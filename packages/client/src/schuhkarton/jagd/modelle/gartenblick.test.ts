@@ -6,7 +6,7 @@ import { INNEN } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { BAD } from '@brauweg/schuhkarton-kern/jagd/badezimmer';
 import { ROLLTOR } from '@brauweg/schuhkarton-kern/jagd/fliegerplatz';
 import { GARAGE } from '@brauweg/schuhkarton-kern/jagd/grund';
-import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { TERRARIENRAUM, WURMLOCHRING } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { Bastler } from '../../modelle/stil-haus';
 import { filmschneise } from './flucht/schneise';
@@ -40,6 +40,12 @@ describe('Der Blick im Garten', () => {
     }
     expect(gesehen).toBeGreaterThan(300);
     expect(fehlt).toEqual([]);
+  });
+
+  it('und wer im Terrarienraum vor dem Planeten steht, zeichnet keinen: Sein Ausgang ist ein Wurmloch und kein Blick hinaus', () => {
+    const k = new PerspectiveCamera(54, 390 / 844, 0.12, 460), feld = new Blickfeld();
+    k.position.set(51.2, 6.1, 52.4); k.lookAt(WURMLOCHRING.x, WURMLOCHRING.y, WURMLOCHRING.z); k.updateMatrixWorld(); feld.setze(k);
+    expect([feld.raum('terrarien'), feld.garten()]).toEqual([true, false]);
   });
 
   it('zeigt das Rolltor der Garage von überall, wo kein Haus davorsteht, und durch sein Loch, was dahinter ist', () => {
