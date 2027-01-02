@@ -442,6 +442,8 @@ describe.each([
       onBack: ReturnType<typeof vi.fn>;
       reconnect: ReturnType<typeof vi.fn>;
       zeige: (teil?: object, status?: string, rahmen?: Rahmen) => Promise<void>;
+      /** Nur die Leitung wechselt; die Sicht bleibt dasselbe Objekt. */
+      leitung: (status: string) => Promise<void>;
       unmount: () => void;
     }> {
       const send = vi.fn();
@@ -453,10 +455,15 @@ describe.each([
         ansicht.rerender(<Bildschirm startTisch="t1" onBack={onBack} />);
         await warte(0);
       };
+      const leitung = async (mit: string): Promise<void> => {
+        tische.t1 = { ...(tische.t1 as object), status: mit };
+        ansicht.rerender(<Bildschirm startTisch="t1" onBack={onBack} />);
+        await warte(0);
+      };
       await zeige({}, status);
       await warte(100);
       expect(send).toHaveBeenCalledTimes(1);
-      return { send, onBack, reconnect, zeige, unmount: ansicht.unmount };
+      return { send, onBack, reconnect, zeige, leitung, unmount: ansicht.unmount };
     }
 
     it.each([
@@ -587,6 +594,45 @@ describe.each([
       await warte(Math.min(NACHMELDE_MS, ABGANG_MS - ms) - 1);
       expect(leaveTable).not.toHaveBeenCalled();
       expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('Leitung reißt nach dem Leeren der Warteschlange wieder ab: geht mit der frischen Sicht sofort noch einmal hinaus', async () => {
+      const { send, zeige, leitung } = await endtafel('reconnecting');
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(2_400);
+      await leitung('open');
+      await warte(100);
+      await leitung('reconnecting');
+      await warte(800);
+      expect(send).toHaveBeenCalledTimes(1);
+      await zeige();
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+      expect(leaveTable).not.toHaveBeenCalled();
+    });
+
+    it('Abweisung während des Wartens: meldet nicht ohne Abstand nach', async () => {
+      const { send, zeige, leitung } = await endtafel();
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(200);
+      // So sieht das `reconnect` nach einer Abweisung aus (`Golfnetz.abgewiesen`).
+      await leitung('connecting');
+      await warte(200);
+      await zeige();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    // `useTable` verwirft nach 6000 ms. Die Meldung ist beim Tipp 3,4 s alt, beim Öffnen 6,2 s.
+    it('Meldung in der Warteschlange verfallen: geht mit der frischen Sicht sofort noch einmal hinaus', async () => {
+      const { send, zeige } = await endtafel('reconnecting');
+      await warte(3_300);
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(2_800);
+      expect(send).toHaveBeenCalledTimes(1);
+      await zeige();
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+      expect(leaveTable).not.toHaveBeenCalled();
     });
 
     it('Meldung auf offener Leitung verloren, Tipp erst nach dem Abriss: geht mit der frischen Sicht sofort noch einmal hinaus', async () => {

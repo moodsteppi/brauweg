@@ -41,6 +41,14 @@ export const NACHMELDE_MS = 3_000;
  */
 const SCHLANGE_MS = 6_500;
 
+/**
+ * Nach genau dieser Zeit verwirft `useTable` eine Sendung (die 6000 in dessen
+ * `send`). Sie gilt statt `SCHLANGE_MS`, solange ein Tipp wartet: Eine
+ * verfallene Meldung für gesendet zu halten, kostete dann die Partie. Eine
+ * doppelte kostet nichts, denn die erste ist da schon angekommen.
+ */
+const VERFALL_MS = 6_000;
+
 /** So lange hält eine unbestätigte Meldung das Verlassen höchstens auf. */
 export const ABGANG_MS = 5_000;
 
@@ -175,6 +183,8 @@ export function useErgebnismeldung({
    * der Warteschlange von `useTable`, und die reicht sie selbst nach.
    */
   const offenGesendetRef = useRef(false);
+  /** Der Tipp, der gerade auf die Bestätigung wartet (`verlasseNachMeldung`). */
+  const abgangRef = useRef<Abgang | null>(null);
   const netzRef = useRef(netz);
   netzRef.current = netz;
   const sichtRef = useRef(tisch.view);
@@ -208,11 +218,22 @@ export function useErgebnismeldung({
    * Was beim Wiederverbinden noch in der Warteschlange lag, geht genau jetzt
    * hinaus — der Abstand zählt also ab hier, sonst ginge es doppelt hinaus.
    * Steht VOR dem Sendeeffekt: Status und Sicht können zusammen eintreffen.
+   *
+   * Reißt die Leitung ab, während ein Tipp wartet, ging die Meldung womöglich
+   * mit ihr verloren, und die Schlange ist schon leer: Dann soll sie mit der
+   * nächsten frischen Sicht sofort noch einmal hinaus, sonst käme der Versuch
+   * erst nach der Frist. Nur bei `reconnecting`, dem Abriss von selbst: Nach
+   * einer Abweisung verbindet `Golfnetz.abgewiesen` neu, das heißt
+   * `connecting`, und ohne Abstand liefe das bis zur Frist im Kreis.
    */
   useEffect(() => {
-    if (status !== 'open') return;
+    const wartet = abgangRef.current !== null;
+    if (status !== 'open') {
+      if (status === 'reconnecting' && wartet && offenGesendetRef.current) zuletztRef.current = -Infinity;
+      return;
+    }
     const jetzt = Date.now();
-    if (jetzt - zuletztRef.current < SCHLANGE_MS) zuletztRef.current = jetzt;
+    if (jetzt - zuletztRef.current < (wartet ? VERFALL_MS : SCHLANGE_MS)) zuletztRef.current = jetzt;
     // Die Schlange ist geleert: Stirbt auch diese Leitung, reicht niemand mehr nach.
     offenGesendetRef.current = true;
   }, [status]);
@@ -237,7 +258,6 @@ export function useErgebnismeldung({
 
   /* ---- Verlassen, solange die Meldung noch unterwegs ist ---- */
 
-  const abgangRef = useRef<Abgang | null>(null);
   /** Der Tisch, den ein Tipp schon verlassen hat: Ein Tipp vor dem nächsten Zeichnen eröffnete sonst einen zweiten neuen. */
   const gegangenRef = useRef<string | null>(null);
   const verlasseTischRef = useRef(verlasseTisch);
