@@ -520,6 +520,29 @@ describe('BroCookedNetz: Abgleich am Ende', () => {
   });
 });
 
+describe('BroCookedNetz: zwei Geräte an einem Sitz', () => {
+  it('weiß, von welchem Gerät die jüngste Eingabe kam', () => {
+    const { netz } = aufbau();
+    netz.nimmSicht(sicht());
+    netz.takte();
+    netz.eigene(0, 'greifen');
+    expect(netz.zuletztVonHier(0)).toBe(true);
+    netz.nimmSicht(sicht({ eingaben: [richtung(0, 0, 1), richtung(0, 30, 2)] }));
+    expect(netz.zuletztVonHier(0)).toBe(false);
+    netz.eigene(0, 'greifen');
+    expect(netz.zuletztVonHier(0)).toBe(true);
+  });
+
+  it('nimmt beim Einstieg das Bisherige für eigenes', () => {
+    const { netz } = aufbau();
+    netz.nimmSicht(sicht({ eingaben: [richtung(0, 30, 7)] }));
+    netz.takte();
+    expect(netz.zuletztVonHier(0)).toBe(true);
+    netz.nimmSicht(sicht({ abIndex: 1, eingaben: [richtung(0, 40, 8)] }));
+    expect(netz.zuletztVonHier(0)).toBe(false);
+  });
+});
+
 describe('BroCookedNetz: Uhr', () => {
   it('setzt den Nullpunkt beim ERSTEN takte(), nicht beim Aufbau', () => {
     /*

@@ -80,6 +80,11 @@ describe('Steuerung: was der Koch nicht weiß', () => {
     ]);
   });
 
+  it('hält keinen Koch an, den ein anderes Gerät lenkt, lenkt ihn aber selbst', () => {
+    expect(fehlendes(RUHE, { dx: 1, dy: 0, werkt: true }, false)).toEqual([]);
+    expect(fehlendes(gehalten, { dx: 0, dy: 1, werkt: false }, false)).toHaveLength(2);
+  });
+
   it('schweigt, wenn beide dasselbe wissen', () => {
     expect(fehlendes(gehalten, { dx: 1, dy: 0, werkt: true })).toEqual([]);
     expect(fehlendes(RUHE, { dx: 0, dy: 0, werkt: false })).toEqual([]);

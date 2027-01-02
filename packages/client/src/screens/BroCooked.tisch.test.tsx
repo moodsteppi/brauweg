@@ -124,6 +124,26 @@ describe('BroCooked am Tisch: Steuerung', () => {
     expect(richtungen()).toHaveLength(2);
   });
 
+  it('hält den Koch nicht an, wenn ein zweites Gerät desselben Kontos ihn lenkt', () => {
+    const { rerender } = render(bild());
+    vor(500);
+    stelle({ eingaben: [{ sitz: 0, takt: 9, nr: 1, art: 'richtung', dx: 1, dy: 0 }] });
+    rerender(bild());
+    vor(2_000);
+    expect(richtungen()).toEqual([]);
+
+    fireEvent.keyDown(window, { code: 'KeyS' });
+    fireEvent.keyUp(window, { code: 'KeyS' });
+    expect(richtungen()).toEqual([[0, 1], [0, 0]]);
+  });
+
+  it('hält nach dem Neuladen den Koch an, der noch läuft', () => {
+    stelle({ eingaben: [{ sitz: 0, takt: 5, nr: 4, art: 'richtung', dx: 1, dy: 0 }] });
+    render(bild());
+    vor(2_000);
+    expect(richtungen()).toEqual([[0, 0]]);
+  });
+
   it('bremst den gezogenen Daumen, aber nicht das Loslassen', () => {
     const { container } = render(bild());
     vor(500);

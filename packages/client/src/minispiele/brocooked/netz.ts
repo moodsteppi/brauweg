@@ -83,6 +83,8 @@ export class BroCookedNetz {
    * Sitz, weil eine fremde Nummer die eigene nicht verschieben darf.
    */
   private readonly nr = new Map<number, number>();
+  /** Die letzte Laufnummer je Sitz, die dieses Gerät vergeben hat (`zuletztVonHier`). */
+  private readonly eigeneNr = new Map<number, number>();
   /** Eigene Eingaben, die noch nicht in der Liste des Servers stehen. */
   private unterwegs: { readonly sitz: number; readonly nr: number }[] = [];
   /** Die letzte hinausgegangene Meldung und wann das war. */
@@ -144,6 +146,7 @@ export class BroCookedNetz {
 
     const gs = this.gs;
     if (gs === null) return;
+    const einstieg = this.gereicht === 0 && !this.uhrLaeuft;
     for (let i = this.gereicht; i < this.eingaben.length; i += 1) {
       const e = this.eingaben[i];
       gs.fuegeHinzu(alsEreignis(e));
@@ -152,6 +155,9 @@ export class BroCookedNetz {
       this.bestaetige(e.sitz, e.nr);
     }
     this.gereicht = this.eingaben.length;
+    // Nach dem Neuladen gilt das Bisherige als eigenes: Was vorher gehalten
+    // wurde, hält niemand mehr, und der Koch liefe sonst weiter.
+    if (einstieg) for (const [s, nr] of this.nr) this.eigeneNr.set(s, nr);
     // Ein Griff vor dem ersten Bild gilt für jetzt, nicht für den Anpfiff.
     if (!this.uhrLaeuft) this.ziel = Math.min(this.spaetester, this.endTakt());
 
@@ -245,6 +251,7 @@ export class BroCookedNetz {
     if (takt >= this.fertigTakt()) return;
     const nr = (this.nr.get(sitz) ?? 0) + 1;
     this.nr.set(sitz, nr);
+    this.eigeneNr.set(sitz, nr);
     const e: Ereignis = { takt, sitz, nr, art, ...zusatz };
     gs.fuegeHinzu(e);
     this.unterwegs.push({ sitz, nr });
@@ -259,6 +266,14 @@ export class BroCookedNetz {
               ? { takt, nr: e.nr, art: 'spurt' }
               : { takt, nr: e.nr, art: 'greifen' },
     });
+  }
+
+  /**
+   * Kam die jüngste Eingabe dieses Sitzes von diesem Gerät? Wer mit demselben
+   * Konto an zwei Geräten sitzt, lenkt denselben Koch von beiden.
+   */
+  zuletztVonHier(sitz: number): boolean {
+    return this.nr.get(sitz) === this.eigeneNr.get(sitz);
   }
 
   /**

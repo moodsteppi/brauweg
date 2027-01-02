@@ -134,11 +134,13 @@ interface KuecheEigenschaften {
   endeReif?: () => boolean;
   /** Jede Eingabe geht über die Leitung: Der Daumen lenkt dann in Stufen. */
   amTisch?: boolean;
+  /** Hat dieses Gerät den Koch zuletzt gelenkt? Sonst hält es ihn nicht an. */
+  vonHier?: (sitz: number) => boolean;
   /** Rezepttafel schon offen — nur für den Schaukasten, die Partie beginnt ohne. */
   rezepteAnfangs?: boolean;
 }
 
-function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, endeReif, amTisch = false, rezepteAnfangs = false }: KuecheEigenschaften): React.JSX.Element {
+function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, endeReif, amTisch = false, vonHier, rezepteAnfangs = false }: KuecheEigenschaften): React.JSX.Element {
   const leinwandRef = useRef<HTMLCanvasElement>(null);
   const flaecheRef = useRef<HTMLDivElement>(null);
   const tastenRef = useRef<Set<string>>(new Set());
@@ -225,10 +227,10 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, end
         if (koch === undefined || !koch.aktiv) return;
         // Was eben hinausging, rechnet der Kern erst im nächsten Takt.
         if (performance.now() - (gesendetRef.current.get(sitz) ?? -Infinity) < NACHFASSEN_MS) return;
-        schicke(sitz, fehlendes(standRef.current[i] ?? RUHE, koch));
+        schicke(sitz, fehlendes(standRef.current[i] ?? RUHE, koch, vonHier?.(sitz)));
       });
     },
-    [eigeneSitze, schicke],
+    [eigeneSitze, schicke, vonHier],
   );
 
   /** Bildschirmknöpfe: Ihr Zustand liegt im selben Ref wie die Sticks. */
@@ -583,6 +585,7 @@ export function BroCooked({
   }, []);
   const tischReif = useCallback(() => netzRef.current?.reif() ?? true, []);
   const tischLies = useCallback(() => netzRef.current?.stand() ?? null, []);
+  const tischVonHier = useCallback((sitz: number) => netzRef.current?.zuletztVonHier(sitz) ?? true, []);
   const tischSende = useCallback((sitz: number, sendung: Sendung) => {
     const netz = netzRef.current;
     if (netz === null || sitz < 0) return;
@@ -771,6 +774,7 @@ export function BroCooked({
       onEnde={beiEnde}
       endeReif={lokal ? undefined : tischReif}
       amTisch={!lokal}
+      vonHier={lokal ? undefined : tischVonHier}
       geht={geht}
     />
   );

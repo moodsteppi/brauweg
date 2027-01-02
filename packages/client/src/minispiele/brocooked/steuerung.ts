@@ -76,16 +76,23 @@ export function gebremst(alt: Richtung, neu: Richtung, seitMs: number): Richtung
  * Im Vorlauf und in der Schaupause verfallen Eingaben, und jede Runde beginnt
  * mit frischen Köchen. `aenderungen` sieht das nicht: Für sie ist die Taste
  * längst gemeldet.
+ *
+ * `vonHier`: Kam die jüngste Eingabe des Sitzes von diesem Gerät? Wenn nicht,
+ * lenkt ihn ein zweites Gerät desselben Kontos, und dass hier niemand etwas
+ * hält, ist kein Grund, ihn anzuhalten.
  */
 export function fehlendes(
   gehalten: Knopfstand,
   koch: { readonly dx: number; readonly dy: number; readonly werkt: boolean },
+  vonHier = true,
 ): Sendung[] {
   const raus: Sendung[] = [];
-  if (!gleich(gehalten.richtung, koch)) {
+  if (!gleich(gehalten.richtung, koch) && (vonHier || !gleich(gehalten.richtung, STEHT))) {
     raus.push({ art: 'richtung', dx: gehalten.richtung.dx, dy: gehalten.richtung.dy });
   }
-  if (gehalten.werken !== koch.werkt) raus.push({ art: 'werken', an: gehalten.werken });
+  if (gehalten.werken !== koch.werkt && (vonHier || gehalten.werken)) {
+    raus.push({ art: 'werken', an: gehalten.werken });
+  }
   return raus;
 }
 
