@@ -680,9 +680,10 @@ export class Szene {
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
     const wandelbar: Object3D[] = [], je = (o: Object3D, zeige: () => void): void => (o.userData.spaeter as Spaeteres)(zeige, this.v.rolle === 'mensch');
     this.szene.traverse((o) => { if (o.userData.spaeter) wandelbar.push(o); });
+    // Erst alle anstoßen, dann zeichnen: So übersetzt die Grafikkarte sie nebeneinander statt eines nach dem anderen.
+    for (const o of stuecke) { this.renderer.compile(o, this.kamera, this.szene); yield; }
+    for (const o of wandelbar) { je(o, () => this.renderer.compile(o, this.kamera, this.szene)); yield; }
     if (einzeln) {
-      for (const o of stuecke) { this.renderer.compile(o, this.kamera, this.szene); yield; }
-      for (const o of wandelbar) { je(o, () => this.renderer.compile(o, this.kamera, this.szene)); yield; }
       // `isReady` fragt nur nach, statt zu warten; die Typen von three kennen es nicht.
       const uebersetzt = (): boolean => (this.renderer.info.programs as unknown as { isReady(): boolean }[] | null ?? []).every((p) => p.isReady());
       for (let i = 0; i < GEDULD && !uebersetzt(); i++) yield;
