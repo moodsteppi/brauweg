@@ -22,6 +22,7 @@ import { baueHaus, SCHNITT, type Hausmodell } from './haus';
 import { KARTONSCHNITT } from './karton';
 import { GLAESER, GLAS, glaslage, GLASPLATZ, GLASZEITEN } from './glaslage';
 import { ALLE_RAEUME, auskunft, Blickfeld } from './raumblick';
+import { kastenschau } from './moebelbau';
 import { baueSpuren } from './spuren';
 import { TRUEMMERHOEHE } from './truemmer';
 import { WIESENRAND } from './umgebung';
@@ -615,6 +616,19 @@ describe('Kästchen', () => {
     laufe(h, 3);
     expect(knochen(h, 'kasten-deckel-0')).not.toEqual(deckel);
     expect(knochen(h, 'kasten-schluessel-0')[0]).toBe(0);
+    h.entsorgen();
+  });
+  it('zeigen ihre Schlösser dem, der davorsteht, und nicht der Wand', () => {
+    const umgedreht = KAESTEN.filter((k) => kastenschau(k).schau < 0).map((k) => k.nr);
+    // Die drei im Aquarium, das hinter dem Klo und das oben auf dem Garagenregal stehen an einer Südwand.
+    expect(umgedreht).toEqual([11, 13, 18, 20, 21]);
+    // In der Höhle steckte der offene Deckel sonst im Fels.
+    expect(KAESTEN.filter((k) => kastenschau(k).weit < 1.5).map((k) => k.nr)).toEqual([18]);
+    const h = baueHaus({ guete: 'niedrig' });
+    h.kaesten(KAESTEN.map(({ nr }) => ({ nr, zustand: 'offen', riegel: 2, auf: 2, fortschritt: 0 })));
+    laufe(h, 3);
+    // Der Deckel hängt am Rücken: Bei einem umgedrehten ist das die andere Seite.
+    for (const nr of [17, 20]) expect(Math.sign(ortVon(h, `kasten-deckel-${nr}`).z - KAESTEN[nr]!.z), `Kästchen ${nr}`).toBe(nr === 20 ? 1 : -1);
     h.entsorgen();
   });
 });

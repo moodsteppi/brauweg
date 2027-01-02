@@ -3,6 +3,7 @@ import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type InstancedBufferGeome
 import { describe, expect, it } from 'vitest';
 
 import { BECKEN, DECKEL, FILTERKLAPPE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { fischlage, imWasser, neueFische } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import type { DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -12,6 +13,7 @@ import { auskunft } from '../raumblick';
 import { baueAquarium, type Aquariummodell } from './index';
 import { kieshoehe, WASSER } from './mass';
 import { Schwarm } from './schwarm';
+import { halme } from './wald';
 
 /** Gemalt ist das Glas in der Mitte seiner Dicke: Bis dahin sieht man eine Flossenspitze noch im Wasser. */
 const vorDerScheibe = (p: Vector3): boolean => p.x > BECKEN.x0 + BECKEN.glas / 2 && p.x < BECKEN.x1 && p.z > BECKEN.z0 + BECKEN.glas / 2 && p.z < BECKEN.z1 && p.y > 0 && p.y < WASSER.y1;
@@ -76,6 +78,12 @@ describe('Das große Aquarium', () => {
     expect(nah((STEGBRETT.x0 + STEGBRETT.x1) / 2, (STEGBRETT.z0 + STEGBRETT.z1) / 2, 1.1).some((p) => Math.abs(p.y - STEGBRETT.hoehe) < 0.01)).toBe(true);
     for (const k of UNTERWASSERKISTEN.filter((q) => q.y === 0)) expect(kieshoehe(k.x, k.z), `${k.x} ${k.z}`).toBeLessThan(0.16);
     for (let x = WASSER.x0; x < WASSER.x1; x += 0.2) for (let z = WASSER.z0; z < WASSER.z1; z += 0.2) { expect(kieshoehe(x, z)).toBeGreaterThan(0); expect(kieshoehe(x, z)).toBeLessThanOrEqual(0.31); }
+  });
+
+  it('aus keiner Kiste wächst Seegras', () => {
+    let n = 7;
+    const alle = halme(() => (n = (n * 16807) % 2147483647) / 2147483647, true);
+    for (const k of UNTERWASSERKISTEN) expect(alle.filter((h) => Math.abs(h.y - k.y) < 0.5 && Math.abs(h.x - k.x) < KASTENMASS.b / 2 + 0.1 && Math.abs(h.z - k.z) < KASTENMASS.t / 2 + 0.25), `${k.x} ${k.z}`).toEqual([]);
   });
   it('frei ist, was man durchquert: beide Wasserhäute, der Mund der Höhle und ihr Inneres; und mitten im Becken steht nichts Festes', () => {
     const e = ecken(baue('hoch')).filter((q) => /fest|wand/.test(q.gelenk)).map(({ p }) => p), drin = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): string[] => e.filter((p) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1 && p.z > z0 && p.z < z1).slice(0, 3).map((p) => p.toArray().map((v) => v.toFixed(2)).join(' '));
