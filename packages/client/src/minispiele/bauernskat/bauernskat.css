@@ -199,17 +199,25 @@ button.bs-karte {
 
 /* ---- Abrechnung --------------------------------------------------------- */
 
-.bs-abrechnung {
+/* Mit .doko.kt.bs davor wie in maumau.css: `.doko > :not(.doko-bg):not(.doko-sheet)`
+   setzt jedes direkte Kind auf `relative`. Das Blatt stand sonst im Fluss, und
+   quer am Handy lag „Weiter" unter dem Bildrand. */
+.doko.kt.bs > .bs-abrechnung {
   position: absolute;
   inset: 0;
   z-index: 20;
   display: grid;
+  /* Hoechstens so hoch wie der Tisch, sonst waechst die Zeile mit dem Blatt. */
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
-  padding: 1rem;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
   background: rgba(14, 8, 3, 0.55);
 }
 .bs-abrechnung-blatt {
   width: min(22rem, 100%);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 1rem 1.1rem 1.1rem;
   border-radius: 1rem;
   background: #fbf3df;
@@ -226,7 +234,8 @@ button.bs-karte {
 .bs-abrechnung-tabelle tbody th { text-align: left; font-weight: 600; }
 .bs-abrechnung-wert { margin: 0 0 0.8rem; }
 .bs-abrechnung-blatt .muted { color: #6f604b; }
-.bs-weiter { min-width: 9rem; }
+/* Bleibt beim Rollen unten sichtbar. */
+.bs-weiter { position: sticky; bottom: 0; min-width: 9rem; }
 
 /* Quer: eine Reihe zu acht je Auslage, die Schilder links daneben, der
    Stich rechts. Übereinander gestapelt (wie hochkant) blieben am quer
