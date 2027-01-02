@@ -54,8 +54,9 @@ describe('Die Kamera am Kabel und auf dem Aquarium', () => {
       const k = new Deckelkamera(), nass = new Wasserkamera(); let war: Kameralage | null = null, y: number = DECKEL.hoehe, z = 61, v = 0;
       ruhe(k, { x: 61, y, z }, 0, seiten);
       for (let i = 0; i < 300; i++) {
-        z = Math.min(63.7, z + 5 * BILD);
-        const taucht = y <= OBEN; if (taucht) v = -2; else if (z > DECKEL.luke.z0) v -= 20 * BILD;
+        const taucht = y <= OBEN;
+        // Unter Wasser steht der Filter im Weg: Davor sinkt er weiter.
+        z = taucht ? Math.max(62.95, z - 3 * BILD) : Math.min(63.7, z + 5 * BILD); if (taucht) v = -2; else if (z > DECKEL.luke.z0) v -= 20 * BILD;
         y = Math.max(3, y + v * BILD);
         const f = { x: 61, y, z }, l = nass.bild(BILD, f, taucht, false, 0, k.bild(BILD, f, 0, sonst(f, 0), seiten).lage, seiten).lage, was = `${y.toFixed(1)} ${z.toFixed(1)}`;
         expect(imZimmer(l.ort), was).toBe(true);
