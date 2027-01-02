@@ -59,7 +59,7 @@ const ecken = (h: Hausmodell | Dingmodell, teil?: RegExp): Vector3[] => eckenJe(
 const dreiecke = (h: Hausmodell): number => gezeichnet(h).reduce((s, n) => s + gezeichneteEcken(n.geometry).length / 3, 0);
 const dreieckeIn = (o: Object3D): number => { let n = 0; o.traverseVisible((e) => { if ((e as Mesh).isMesh && !(e instanceof InstancedMesh) && (e as Mesh).geometry.index) n += gezeichneteEcken((e as Mesh).geometry).length / 3; }); return n; };
 /** Die Ausgänge mit Schild, Balken und Schlössern. Käfig und Steigrohr haben ihr eigenes Aussehen (fliegerecke.test.ts), ohne Bretter und Zettel. */
-const IM_HAUS = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'grabung' && d.art !== 'flieger' && d.art !== 'filter' && !(d.art in WILDFLUCHTEN));
+const IM_HAUS = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'grabung' && d.art !== 'flieger' && d.art !== 'filter' && d.art !== 'wurmloch' && !(d.art in WILDFLUCHTEN));
 const alle = (zustand: DurchgangZustand, auf = 0, farbe: Ausgangfarbe = 0): DurchgangSicht[] => DURCHGAENGE.map(({ nr, hinaus }) => ({ nr, zustand, riegel: 3, auf, fortschritt: 0, farbe: hinaus && zustand !== 'zu' ? farbe : null, drin: false }));
 const laufe = (h: Hausmodell, s: number): void => { for (let t = 0; t < s; t += 1 / 30) h.aktualisieren(1 / 30); };
 const knochen = (h: Hausmodell | Dingmodell, name: string): number[] => {
@@ -91,7 +91,7 @@ describe('Das Haus', () => {
   // Die Autostrecke im Vorgarten kostet gut 6000, das meiste davon Kiesel, Äste und die Schranke; dafür sind die Kiesel nur fünfeckig.
   // Der Gang zwischen Bad und Garage mit Bögen, Decke, Dach und Wäscheleine kostet die Menschen rund 4000.
   // Der Heizraum daneben kostet das Alien rund 5000, den Menschen fast nichts: Kessel, Rohre und Tank sieht nur, wer von oben ins Haus schaut.
-  // Der Terrarienraum mit seinen drei Becken kostet bei voller Güte 31.000, bei wenig 13.000 (terrarien/terrarien.test.ts), das große Aquarium 66.000 und 28.000 (aquarium/aquarium.test.ts). Im Bild ist beides nur, wenn man darin steht oder durch die Tür der Küche schaut; vom übrigen Haus kommt dann höchstens die Küche dazu.
+  // Der Terrarienraum mit seinen drei Becken kostet bei voller Güte 31.000, bei wenig 13.000 (terrarien/terrarien.test.ts), das große Aquarium höchstens 60.000 und 24.000 (aquarium/aquarium.test.ts). Im Bild ist beides nur, wenn man darin steht oder durch die Tür der Küche schaut; vom übrigen Haus kommt dann höchstens die Küche dazu.
   // Die Konsole unter dem kleinen Planeten mit ihren Knöpfen und Lichtern und der gefaste Silberrahmen kosten rund 20.000, bei wenig Güte 13.000; die Kabel durch den Terrarienraum noch einmal 19.000 und 11.000.
   it.each([['hoch', 'mensch', 604_000], ['hoch', 'alien', 470_000], ['niedrig', 'mensch', 462_000], ['niedrig', 'alien', 352_000]] as const)('kostet bei Güte %s in der Sicht %s je Zimmer drei Zeichenaufrufe und im Ganzen weniger als %i Dreiecke', (guete, rolle, grenze) => {
     const h = hausFuer(rolle, guete);
@@ -411,7 +411,7 @@ describe('Ausgänge und Durchgänge', () => {
   });
 
   // Die Öffnungen der Rohre und die Rutsche sind immer offen: An ihnen hängt nichts. Die Luke im Raumschiff ist geheim und verrät sich nicht. Am Loch zur Garage sieht man die Bretter selbst. Und der gegrabene Ausgang ist unten im Tunnel (unten.test.ts).
-  it.each(DURCHGAENGE.filter((d) => !['rohrloch', 'grabung', 'bretterloch', 'rutsche', 'schiffsluke', 'flieger', 'steigrohr', 'farbrohr', 'filter', ...Object.keys(WILDFLUCHTEN)].includes(d.art)).map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
+  it.each(DURCHGAENGE.filter((d) => !['rohrloch', 'grabung', 'bretterloch', 'rutsche', 'schiffsluke', 'flieger', 'steigrohr', 'farbrohr', 'filter', 'wurmloch', ...Object.keys(WILDFLUCHTEN)].includes(d.art)).map((d) => [d.art, d.nr] as const))('%s: zu ist durchkreuzt, offen hat grüne Zettel', (_, nr) => {
     const h = baueHaus({ guete: 'niedrig' }), da = (was: string): boolean => knochen(h, `${was}-${nr}-0`)[0] !== 0;
     h.durchgaenge(alle('zu'));
     expect([da('sperre'), da('frei')]).toEqual([true, false]);
@@ -701,7 +701,7 @@ describe('Was Krach macht, was man anstellen kann und wer behalten wurde', () =>
   it('wer durch die Klappe geht, lässt sie schwingen; am Seil und an der Leiter ebenso', () => {
     const h = hausFuer('mensch');
     h.durchgaenge(alle('offen')); laufe(h, 1.5);
-    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'farbrohr', 'startloch', 'filter', ...Object.keys(WILDFLUCHTEN)].includes(e.art))) {
+    for (const d of DURCHGAENGE.filter((e) => !['bodenloch', 'wandloch', 'rohrloch', 'grabung', 'bretterloch', 'flieger', 'steigrohr', 'farbrohr', 'startloch', 'filter', 'wurmloch', ...Object.keys(WILDFLUCHTEN)].includes(e.art))) {
       const da = (): string => ecken(h, d.art === 'leiter' ? /^(fest|wand)-wohnzimmer-lose-/ : d.art === 'rutsche' ? /^rutschklappe$/ : d.art === 'schiffsluke' ? /^schiffsluke-/ : new RegExp(`^(teil|seil)-${d.nr}(-0)?$`)).map((e) => `${e.x.toFixed(5)} ${e.y.toFixed(5)} ${e.z.toFixed(5)}`).join(), still = da();
       h.durch(d.nr); laufe(h, 0.15);
       expect(da(), d.art).not.toBe(still);

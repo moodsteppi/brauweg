@@ -32,7 +32,7 @@ import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Bereich, type Oeffnung } from './grund.js';
 import { GARAGE_MASS, kreiswinkelIn, ortImPlan, ortIn, rechteckIn, winkelIn } from './garagenplan.js';
 import { KONSOLE } from './technik.js';
-import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, PLANETARIUM, PLANETENSTUFE, SPACARIUM, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
+import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, PLANETARIUM, PLANETENSTUFE, SPACARIUM, WURMLOCHRING, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, KESSEL, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
 import { imSchaum } from './wanne.js';
@@ -557,6 +557,8 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   schalter: { x: 31.0, z: 4.2 }, fernseher: { x: 12.4, z: 40.0 }, motor: ortIn({ x: 52.7, z: 51.1 }), wanne: { x: 9.4, z: 55.8 },
   // Vor der offenen Tür zum Heizraum: Es langt von dort hinein.
   heizung: { x: 30.9, z: 44.7 },
+  // Vor dem Tisch des Planeten.
+  planet: { x: PLANETARIUM.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 2 },
   // Mit der Waffe steht es vor dem Ausgang, den sie zumacht (WAFFE_FUER). Den gegrabenen Gang sieht es nur draußen: Dort liegt das Loch im Gras.
   magnet: { x: 48.0, z: 3.5 }, frost: { x: 61.3, z: 11.8 }, nagler: { x: 4.2, z: 16.5 }, schweiss: { x: 5.2, z: 29.6 }, schaum: { x: 14.0, z: 5.0 }, netz: { x: 61.9, z: 5.2 }, pfropfen: ortIn({ x: 59.6, z: 52.9 }),
   schwerkraft: { x: 43.4, z: -5.6 }, harpune: { x: 27.6, z: 56.5 },
@@ -564,8 +566,10 @@ export const STATIONEN: Readonly<Record<SpielArt, Punkt>> = {
   kaugummi: ortIn({ x: 57.4, z: 51.4 }),
   // Unter dem Ast mit dem Astloch, zwischen Mäher und Hecke, und vor dem Damm neben dem Fluss.
   harz: { x: 10.4, z: 77.2 }, dornen: { x: 28, z: 81 }, biber: { x: 18.8, z: 82.4 },
-  // Vor der Scheibe neben der Wasserhaut, zwischen Planetentisch und Aquarium: Hinein passt es nicht, es zielt durchs Wasser auf den Filter.
-  algen: { x: 58.6, z: 55.8 },
+  // Vor der Scheibe zwischen Planetentisch und Beckentisch: Hinein passt es nicht, es zielt durchs Wasser auf den Filter. Weiter weg reicht sein Arm nicht hin.
+  algen: { x: 60.2, z: 55.95 },
+  // Zwischen der Tür und dem Tisch mit dem kleinen Planeten.
+  faden: { x: WURMLOCHRING.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 2 },
 };
 /**
  * Womit die Menschen selbst etwas anstellen (streich.ts), in drei verschiedenen Zimmern. Vorn ist überall, wohin es losgeht.
@@ -591,7 +595,7 @@ export const MASCHINEN = {
  * Drei gehen mehrmals je Runde. Die Dominosteine machen nichts kaputt (`spiel` ist null), sie krachen nur und locken das Alien dorthin; danach stehen sie von selbst
  * wieder auf. Und Fernseher und Motor: Sind sie wieder aus, sieht alles aus wie vorher.
  */
-export const DOMINO = 1, FERNSEHER = 3, MOTOR = 4, WASSERHAHN = 5, HEIZREGLER = 6;
+export const DOMINO = 1, FERNSEHER = 3, MOTOR = 4, WASSERHAHN = 5, HEIZREGLER = 6, PLANET = 7;
 /** Hier schlägt der große Dominostein auf: Von dort hört ihn das Alien. */
 export const DOMINOKNALL: Punkt = { x: MASCHINEN.domino.x, z: 24.6 };
 /** Wo man für jede steht und wohin man dabei schaut (Bogenmaß wie Lauffigur.winkel): hinter dem Schlüssel des Autos, hinter dem ersten Stein, neben dem Abzug, vor dem Knopf auf der Fernsehbank. */
@@ -602,6 +606,8 @@ export const STREICHE: readonly (Punkt3 & { nr: number; spiel: Pannenart | null;
   { nr: MOTOR, spiel: 'motor', ...ortIn({ x: MOTOR_MASS.x, y: RAUMSCHIFF.boden, z: 56.75 }), winkel: winkelIn(-Math.PI) },
   // Auf dem Sims am Kopf der Wanne, vor den Griffen; und im Heizraum vor dem Ventil am Kessel.
   { nr: WASSERHAHN, spiel: 'wanne', x: 7.15, y: WANNE.rand, z: HAHN.z, winkel: Math.PI / 2 }, { nr: HEIZREGLER, spiel: 'heizung', x: KESSEL.rad.x - 0.5, y: 0, z: KESSEL.rad.z, winkel: Math.PI / 2 },
+  // Auf dem Rand vom Planetentisch, vor dem Messinghebel am Sockel, an dem man die zweite Erde herbeiholt.
+  { nr: PLANET, spiel: 'planet', x: PLANETARIUM.hebel.x, y: PLANETARIUM.hebel.y, z: PLANETARIUM.hebel.z - 0.3, winkel: 0 },
 ];
 /** Diese machen nichts kaputt, sie sind nur laut: Dort hört es das Alien. */
 export const LAERMORT: Readonly<Record<number, Punkt>> = { [DOMINO]: DOMINOKNALL };
@@ -645,9 +651,11 @@ export const KAESTEN: readonly (Punkt3 & { nr: number })[] = [
   ...UNTERWASSERKISTEN.slice(0, 1).map(({ x, y, z }) => [x, z, y]), [41.9, 61.0, 0], ...UNTERWASSERKISTEN.slice(1).map(({ x, y, z }) => [x, z, y]),
 ].map(([x, z, y], nr) => ({ nr, x: x!, y: y!, z: z! }));
 
+/** Zwischen Waschmaschine und Garagentreppe ist ein Spalt, schmaler als jede Figur: Wer von der Treppe hineintrat, klemmte zwischen beiden fest. Hier ist deshalb zu. */
+const GARAGENSPALT: Flaeche = ((m): Flaeche => ({ id: 'garagentreppe-spalt', x: m.x, z: (m.z + m.t / 2 + GARAGENTOR.von) / 2, b: m.b, t: GARAGENTOR.von - m.z - m.t / 2, y: m.y, dicke: m.y, spitz: true }))(MOEBEL.find((m) => m.art === 'waschmaschine')!);
 /** Alles, was die ganze Runde bleibt, wo es ist. Was beweglich ist, legt festmacher() dazu. */
 export const FEST: readonly Flaeche[] = [
-  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE, ...EIMERTEILE,
+  BODEN, GARAGENBODEN, ...MAUERN, ...KARTONWAENDE, ...MOEBEL, ...BIOSPHAERE, ...HOCHPLATTEN, ...MASCHINENTEILE, ...RUMPF, ...RUTSCHENTEILE, ...TREPPE, GARAGENSPALT, ...AUSSENWAENDE, ...HINDERNISSE, ...FLIEGERTEILE, ...EIMERTEILE,
   { id: 'dachpult', x: DACHPULT.x, z: DACHPULT.z, b: DACHPULT.b, t: DACHPULT.t, y: DACHPULT.h, dicke: DACHPULT.h, spitz: true },
   // Über einem Mauseloch geht die Mauer weiter: Wer darin springt, stößt sich den Kopf.
   ...MAUSELOECHER.map((l, i): Flaeche => ({ id: `sturz-${i}`, ...laengs(l.achse, MAUER[l.achse], MAUER.dicke, [l.von, l.bis]), y: MAUER.hoehe, dicke: MAUER.hoehe - LOCHHOEHE })),
@@ -950,6 +958,10 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('papierboot', WILDFLUCHTEN.papierboot.davor, { x: FLUSSBOGEN.x, y: 0.4, z: WILDGARTEN.z1 + 9 }),
   // Hoch oben im großen Aquarium durch den Filter, auch gleich ganz hinaus. Die Füße sind tiefer als die Klappe: Man schwimmt mit der Brust voran hinein.
   durchgang('filter', { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z - 0.4 }, { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z + 3 }),
+  // Auf dem Tisch des kleinen Planeten durch die Scheibe, mitten in ihn hinein.
+  // Er endet dicht vor dem Ring und nicht dahinter: Für jeden, der auch nur mit einer Schulter im Glas ist, macht die Kamera die Scheibe durchsichtig, und mit ihr verschwände das Wurmloch.
+  // Der ganze Körper muss davor Platz haben, sonst schiebt ihn die Scheibe nach dem Sprung wieder zurück.
+  durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: WURMLOCHRING.z - 0.26 }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
@@ -962,11 +974,11 @@ export const ROHRGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.art 
 /** Womit man ihn aufbekommt: Die Katzenklappe ist festgeschraubt, das Fenster klemmt, an der Luke hängt eine Kette, und das Rohr ist verstopft. */
 export const WERKZEUG_FUER: Readonly<Record<AusgangArt, WerkzeugArt>> = {
   klappe: 'schraubenzieher', fenster: 'brechstange', luke: 'bolzenschneider', gitter: 'saege', mauerloch: 'spitzhacke', oberlicht: 'greifhaken', abfluss: 'poempel', grabung: 'schaufel', toilette: 'klobuerste',
-  eichhorn: WILDFLUCHTEN.eichhorn.werkzeug, maeher: WILDFLUCHTEN.maeher.werkzeug, papierboot: WILDFLUCHTEN.papierboot.werkzeug, filter: 'kiesel',
+  eichhorn: WILDFLUCHTEN.eichhorn.werkzeug, maeher: WILDFLUCHTEN.maeher.werkzeug, papierboot: WILDFLUCHTEN.papierboot.werkzeug, filter: 'kiesel', wurmloch: 'sternring',
 };
 /** Womit das Alien ihn wieder zumacht. Für einen Ausgang, der hier fehlt, gibt es nichts: Der bleibt offen. */
 export const WAFFE_FUER: Readonly<Partial<Record<DurchgangArt, WaffenArt>>> = {
-  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune', flieger: 'kaugummi', eichhorn: 'harz', maeher: 'dornen', papierboot: 'biber', filter: 'algen',
+  klappe: 'magnet', fenster: 'frost', luke: 'nagler', gitter: 'schweiss', mauerloch: 'schaum', oberlicht: 'netz', abfluss: 'pfropfen', grabung: 'schwerkraft', toilette: 'harpune', flieger: 'kaugummi', eichhorn: 'harz', maeher: 'dornen', papierboot: 'biber', filter: 'algen', wurmloch: 'faden',
 };
 /**
  * Hier liegt sie, wenn ihr Ausgang aufgeht: am anderen Ende des Hauses, so weit weg, wie es darin geht, und nie zwei an derselben Stelle. Das Alien soll einmal quer
@@ -977,7 +989,7 @@ export const WAFFENPLAETZE: Readonly<Record<WaffenArt, Punkt>> = {
   schaum: { x: 78.1, z: 46.9 }, netz: { x: 2.0, z: 41.5 }, pfropfen: { x: 3.5, z: 28.5 }, schwerkraft: { x: 19.5, z: 55.5 },
   harpune: { x: 57.2, z: 7.4 }, kaugummi: { x: 3.5, z: 34.0 },
   // Die drei für den Wildgarten liegen oben im Flur.
-  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 7.5, z: 13 },
+  harz: { x: 52.0, z: 7.5 }, dornen: { x: 50.5, z: 3.0 }, biber: { x: 61.0, z: 11.5 }, algen: { x: 7.5, z: 13 }, faden: { x: 13.5, z: 3 },
 };
 /** Hier kann ein Werkzeug liegen: in Ecken, neben Möbeln und hinter dem Haus, in jedem Zimmer an vier Stellen, eine davon oben, und in Garage, Bad und bei den Terrarien an je zweien. Welches wo, würfelt erkunden.ts. */
 export const ABLAGEN: readonly Punkt3[] = [
@@ -1015,9 +1027,11 @@ const FREIHALTEN: readonly Punkt[] = [
 export const AUSGAENGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.hinaus && d.art !== 'flieger');
 /** Die Katzenklappe in der Haustür: Durch sie passt auch der Flitzer (autostrecke.ts). */
 export const HAUSTUERKLAPPE: number = AUSGAENGE.find((d) => d.art === 'klappe')!.nr;
-/** Die drei aus dem Wildgarten: Wer am anderen Ende ankommt, ist frei, ein Gartentor braucht er nicht. */
+/** Die drei aus dem Wildgarten und der Filter: Wer am anderen Ende ankommt, ist frei, ein Gartentor braucht er nicht. */
 export const WILDWEGE: readonly Durchgang[] = AUSGAENGE.filter((d) => d.art in WILDFLUCHTEN || d.art === 'filter');
-export const istWildweg = (nr: number): boolean => WILDWEGE.some((d) => d.nr === nr);
+/** Auch hier ist man gleich frei. Gelost wird es nicht: Es geht immer und hat seine eigene Farbe (wurmloch.ts). */
+export const WURMLOCH: Durchgang = AUSGAENGE.find((d) => d.art === 'wurmloch')!;
+export const istWildweg = (nr: number): boolean => nr === WURMLOCH.nr || WILDWEGE.some((d) => d.nr === nr);
 /** Vom Bad in den Wildgarten. */
 export const FENSTERSPALT: Durchgang = DURCHGAENGE.find((d) => d.art === 'kippfenster')!;
 export const FLIEGERWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'flieger')!;
@@ -1027,6 +1041,8 @@ export const FARBWEG: Durchgang = DURCHGAENGE.find((d) => d.art === 'farbrohr')!
 export const umkehrbar = (nr: number): boolean => nr === STEIGWEG.nr || nr === FARBWEG.nr;
 /** Der eine Ausgang, der unter dem Boden liegt und immer geht. */
 export const GRABUNG: Durchgang = AUSGAENGE.find((d) => d.art === 'grabung')!;
+/** Um diese wird gelost. */
+export const GELOSTE: readonly Durchgang[] = AUSGAENGE.filter((d) => d !== GRABUNG && d !== WURMLOCH);
 /** Hier sieht das Alien einen Ausgang: innen davor, beim gegrabenen Gang das Loch im Garten, beim Weg durch die Luft das Rolltor mit dem Loch. */
 export const ausgangOrt = (nr: number): Punkt3 => (nr === GRABUNG.nr ? { ...GRABLOCH, y: 0 } : nr === FLIEGERWEG.nr ? { x: LOCH.x, y: 0, z: LOCH.z + 0.8 } : DURCHGAENGE[nr]!.a);
 /** `rueck` macht nur in den beiden Rohren nach oben einen Unterschied: Hinunter rutscht man. */
@@ -1155,6 +1171,8 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     case 'papierboot': return [start, { x: STEG.x - 1.9, y: 0.5, z: STEG.z, bei: 0.32, tut: 'springt', art: 'satz' }, { x: FLUSSBOGEN.x, y: 0.6, z: FLUSSBOGEN.z - 2.5, bei: 0.6, tut: 'rutscht' }, { ...aus, bei: 1, tut: 'rutscht' }];
     // Am stehenden Rad vorbei, und dann saugt ihn das Rohr durch die Wand.
     case 'filter': return [...hin(0.2), { ...mitte(0.3), y: ein.y, bei: 0.55, tut: 'taucht' }, { ...aus, bei: 1, tut: 'taucht' }];
+    // Zwei Schritte, dann hebt es ihn von den Füßen, und der Strudel zieht ihn hinein.
+    case 'wurmloch': return [start, { ...d.a, bei: 0.18, tut: 'laeuft' }, { ...aus, bei: 0.6, tut: 'faellt' }, { ...aus, bei: 1, tut: 'faellt' }];
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }

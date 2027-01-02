@@ -395,7 +395,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   }
 
   /** Geht es hier hinaus, sobald alle Schlüssel da sind? */
-  const bereit = ({ s, m }: Bild, nr: number): boolean => { const weiss = m.kennt.get(nr); return weiss === 'offen' || (weiss === 'verriegelt' && istVersorgt(s.durchgaenge[nr]!, s.werkzeuge)); };
+  // Gesperrt (das Wurmloch während der Inkursion) zählt nicht: Sonst stünden sie davor und warteten auf eine Scheibe, durch die nichts geht.
+  const bereit = ({ s, m }: Bild, nr: number): boolean => { const weiss = m.kennt.get(nr); return !s.durchgaenge[nr]!.gesperrt && (weiss === 'offen' || (weiss === 'verriegelt' && istVersorgt(s.durchgaenge[nr]!, s.werkzeuge))); };
   /**
    * Was vor dem Ausbruch noch fehlt, das Nächste zuerst: Schlüssel, ein Ausgang, der geht, und sein Werkzeug. Mit einem Ausgang, für den es alles
    * hat, sucht niemand weiter.
@@ -574,8 +575,14 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (f.schlupf) return true;
       if (DURCHGAENGE[kante.gang!]!.art === 'rohrloch') { if (!f.gang) insRohr(b, kante.gang!); return true; }
       if (kante.gang === FARBWEG.nr) { if (!f.gang) insFarbrohr(b); return true; }
-      // Aus dem Schuhkarton geht es oben von selbst; nur zur Leiter läuft man auch dort hin.
+      // Aus dem Schuhkarton geht es oben von selbst, wenn man hineinläuft; nur zur Leiter drückt man. Der Sprung davor gilt schon gut einen Meter daneben als
+      // geschafft: Wer zu kurz gelandet ist, läuft deshalb weiter auf das Loch zu, statt davor zu stehen, bis er den Weg verwirft.
       const { karton, art } = DURCHGAENGE[kante.gang!]!;
+      if (karton && art !== 'leiter' && !f.gang && f.amBoden) {
+        const dx = ziel.x - f.x, dz = ziel.z - f.z, l = Math.hypot(dx, dz) || 1;
+        laufe(b, dx / l, dz / l, steckt(b));
+        return true;
+      }
       if (f.gang || (karton && art !== 'leiter')) return true;
       if (b.s.durchgaenge[kante.gang!]!.zustand === 'offen' && !untenDrin(f.y)) { hinein(b, kante.gang!); return true; }
       if (!k.handeln(b.sitz, { art: 'tun' })) { if (!karton) m.kennt.set(kante.gang!, 'zu'); verwerfe(m); m.neuUm = 0; }
@@ -611,7 +618,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       if (m.terrariumFehler >= VORHABEN.terrariumFehler && k.handeln(sitz, { art: 'lassen' })) return false;
     }
     if (!vorbei && amWerk(ich.zustand)) { steh(b); knacke(b); return true; }
-    if (v.art === 'hinaus' && m.kennt.get(v.nr) === 'zu') return false;
+    if (v.art === 'hinaus' && (m.kennt.get(v.nr) === 'zu' || s.durchgaenge[v.nr]?.gesperrt)) return false;
     if (hatGesehen(b, v)) return false;
     if (v.art === 'stemmen' && s.durchgaenge[v.nr]!.zustand === 'offen') return false;
     if (v.art === 'schluessel' && (s.kaesten[v.nr]!.zustand !== 'zu' || alleSchluessel(s.schluessel))) return false;

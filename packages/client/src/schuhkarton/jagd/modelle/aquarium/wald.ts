@@ -92,14 +92,14 @@ function halme(w: Zufall, fein: boolean): Halm[] {
     const n = fein ? b.n : Math.ceil(b.n * 0.62), topf = b.rot ? ROT : GRUEN, farbe = Math.floor(w() * topf.length);
     for (let i = 0; i < n; i++) {
       const a = i * 2.39996, r = b.r * Math.sqrt((i + 0.5) / n), x = Math.min(WASSER.x1 - 0.12, Math.max(WASSER.x0 + 0.1, b.x + Math.cos(a) * r)), z = Math.min(WASSER.z1 - 0.14, Math.max(WASSER.z0 + 0.1, b.z + Math.sin(a) * r)), [unten, oben] = topf[(farbe + (i % 3 === 2 ? 1 : 0)) % topf.length]!;
-      aus.push({ x, y: (b.y ?? kieshoehe(x, z)) - 0.04, z, hoch: b.hoch * (0.62 + 0.38 * w()), breit: b.breit * (0.8 + 0.4 * w()) * 0.5, dreh: w() * 6.28, neigt: 0.1 + 0.25 * w(), ab: w() * 6.28, art: b.art, unten, oben });
+      aus.push({ x, y: (b.y ?? kieshoehe(x, z)) - 0.04, z, hoch: Math.min(b.hoch * (0.62 + 0.38 * w()), WASSER.y1 - (b.y ?? 0) - 0.5), breit: b.breit * (0.8 + 0.4 * w()) * 0.5, dreh: w() * 6.28, neigt: 0.1 + 0.25 * w(), ab: w() * 6.28, art: b.art, unten, oben });
     }
   }
-  for (const e of ANEMONEN) for (let i = 0, n = fein ? e.n : Math.ceil(e.n * 0.6); i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n), x = e.x + Math.sin(a) * e.r * q * 0.7, z = e.z + Math.cos(a) * e.r * q * 0.7; aus.push({ x, y: (e.y ?? kieshoehe(e.x, e.z)) + 0.14 - 0.08 * q, z, hoch: e.hoch * (0.8 + 0.3 * w()) * (1.05 - 0.25 * q), breit: 0.034 * (fein ? 1 : 1.3), dreh: a, neigt: 1.5 * q, ab: w() * 6.28, art: 'finger', unten: e.unten, oben: e.oben }); }
+  for (const e of ANEMONEN) for (let i = 0, n = fein ? e.n : Math.ceil(e.n * 0.44); i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n), x = e.x + Math.sin(a) * e.r * q * 0.7, z = e.z + Math.cos(a) * e.r * q * 0.7; aus.push({ x, y: (e.y ?? kieshoehe(e.x, e.z)) + 0.14 - 0.08 * q, z, hoch: e.hoch * (0.8 + 0.3 * w()) * (1.05 - 0.25 * q), breit: 0.034 * (fein ? 1 : 1.5), dreh: a, neigt: 1.5 * q, ab: w() * 6.28, art: 'finger', unten: e.unten, oben: e.oben }); }
   // Die Röhrenaale: eine ganze Kolonie mitten im Kies, alle schauen in dieselbe Richtung, in die Strömung.
   for (let i = 0, n = fein ? 15 : 9; i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n), x = 60.3 + Math.cos(a) * q * 1.3, z = 60.2 + Math.sin(a) * q * 0.7; aus.push({ x, y: kieshoehe(x, z) - 0.04, z, hoch: 0.4 + 0.4 * w(), breit: 0.045, dreh: 0, neigt: 0.35 + 0.2 * w(), ab: w() * 6.28, art: 'aal', unten: i % 2 ? '#b0563f' : '#4f5fb0', oben: i % 2 ? '#ffe6c2' : '#d9f0ff' }); }
   // Ein Rasen, wo der Kies ansteigt: kurze Halme ohne eigenen Platz in der Liste.
-  for (let i = 0, n = fein ? 210 : 90; i < n; i++) {
+  for (let i = 0, n = fein ? 180 : 50; i < n; i++) {
     const x = WASSER.x0 + 0.15 + w() * 16.4, z = WASSER.z0 + 0.12 + w() * 5.8, h = kieshoehe(x, z);
     if (h < 0.1 || (x < RIFFHOEHLE.x1 + 0.2 && z > RIFFHOEHLE.z0 - 0.1) || Math.hypot(x - WRACK.x, z - WRACK.z) < WRACK.r + 0.1 || (x > WASSERHAUT.unten.x0 - 0.3 && x < WASSERHAUT.unten.x1 + 0.3 && z < 59.4)) continue;
     const [unten, oben] = GRUEN[i % 4]!; aus.push({ x, y: h - 0.03, z, hoch: (0.25 + 0.55 * w()) * weich(0.05, 0.2, h), breit: 0.03 + 0.025 * w(), dreh: w() * 6.28, neigt: 0.3 + w() * 0.5, ab: w() * 6.28, art: 'gras', unten, oben });
@@ -109,7 +109,7 @@ function halme(w: Zufall, fein: boolean): Halm[] {
 
 export interface Aquariumwald { netz: Mesh; gaeste(orte: readonly Punkt3[]): void; entsorgen(): void }
 export function baueWald(u: Wasseruniformen, haus: Pick<Uniformen, 'uTag'>, w: Zufall, fein: boolean): Aquariumwald {
-  const liste = halme(w, fein), g = new InstancedBufferGeometry(), blatt = new PlaneGeometry(1, 1, 1, fein ? 9 : 6), uv = blatt.getAttribute('uv'), gast = Array.from({ length: GAESTE }, () => new Vector4()), f = new Color();
+  const liste = halme(w, fein), g = new InstancedBufferGeometry(), blatt = new PlaneGeometry(1, 1, 1, fein ? 7 : 5), uv = blatt.getAttribute('uv'), gast = Array.from({ length: GAESTE }, () => new Vector4()), f = new Color();
   // Quer von −1 bis 1, längs von 0 bis 1.
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 2 - 1);
   g.setIndex(blatt.index); g.setAttribute('position', blatt.getAttribute('position')); g.setAttribute('uv', uv); g.instanceCount = liste.length;

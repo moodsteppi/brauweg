@@ -25,6 +25,7 @@ import { rasten } from './drehgriff';
 import { echo } from './Echo';
 import { giessen } from './Giessen';
 import { kurbeln } from './Kurbeln';
+import { marken } from './Marken';
 import { halbieren } from './Halbieren';
 import { kaefer } from './Kaefer';
 import { kippkasten } from './Kippkasten';
@@ -50,11 +51,11 @@ const KARTE = { x: 0, y: 0, ...KNACKFELD };
 
 /** Was auf der Karte gespielt wird. */
 type Kartenart = Exclude<KnackArt, TerrariumArt>;
-const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer, giessen, kurbeln } satisfies Record<Kartenart, unknown>;
+const TEILE = { schloss, wischen, latten, draht, tresor, merken, wippe, trennen, knoten, welle, kippkasten, echo, halbieren, schatten, kaefer, giessen, kurbeln, marken } satisfies Record<Kartenart, unknown>;
 /** Was groß dasteht, wenn es danebenging; warum, sagt der Satz auf der Karte. Beim Wischen und überall, wo man nur einstellt, geht nichts schief. */
 const RUF: Readonly<Record<Kartenart, Ruf>> = {
   schloss: 'daneben', wischen: 'daneben', latten: 'falsch', draht: 'beruehrt', tresor: 'daneben', merken: 'falsch', wippe: 'gekippt', trennen: 'daneben', knoten: 'daneben', welle: 'daneben',
-  kippkasten: 'klebt', echo: 'nochZu', halbieren: 'schief', schatten: 'daneben', kaefer: 'geweckt', giessen: 'zuViel', kurbeln: 'daneben',
+  kippkasten: 'klebt', echo: 'nochZu', halbieren: 'schief', schatten: 'daneben', kaefer: 'geweckt', giessen: 'zuViel', kurbeln: 'daneben', marken: 'daneben',
 };
 /** Die Aufgabe trägt ihr Spiel im Feld `art`; welches es ist, weiß der Übersetzer hier nicht mehr. */
 const teilFuer = (art: Kartenart): Spielteil<Knackaufgabe> => TEILE[art] as unknown as Spielteil<Knackaufgabe>;

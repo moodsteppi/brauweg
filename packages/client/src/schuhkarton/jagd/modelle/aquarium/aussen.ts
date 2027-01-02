@@ -5,19 +5,21 @@
 import { AddEquation, BufferGeometry, CustomBlending, DoubleSide, Float32BufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector4 } from 'three';
 
 import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { WASSER_GLSL, type Wasseruniformen } from './stoff';
 
 /** So weit reicht das Licht vor den Scheiben (m), und so hoch liegt es über dem Boden: über den hellen Flecken der Terrarien (terrarien/einrichtung.ts). */
-const WEIT = 6.5, HOCH = 0.055, B = BECKEN, T = TERRARIENRAUM;
+export const LICHTWEIT = 6.5;
+const WEIT = LICHTWEIT, HOCH = 0.055, B = BECKEN, T = TERRARIENRAUM;
 /** Fische, deren Schatten man sieht. */
 const SCHATTEN = 4;
 
 const VERTEX = /* glsl */ `
   attribute vec3 aWie; varying vec3 vOrt, vWie;
-  void main() { vOrt = position; vWie = aWie; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }`;
+  void main() { vOrt = position; vWie = aWie; vec4 p = modelViewMatrix * vec4(position, 1.0); p.xyz *= 1.0 - min(0.1, 0.006 / max(0.05, -p.z) + 0.0004); gl_Position = projectionMatrix * p; }`;
 const FRAGMENT = /* glsl */ `
   varying vec3 vOrt, vWie; uniform vec4 uFisch[${SCHATTEN}];
   ${WASSER_GLSL}
@@ -43,7 +45,7 @@ export interface Aussenlicht { netz: Mesh; fische(orte: readonly (Punkt3 & { win
 export function baueAussenlicht(u: Wasseruniformen): Aussenlicht {
   const ort: number[] = [], wie: number[] = [], index: number[] = [], fisch = Array.from({ length: SCHATTEN }, () => new Vector4());
   const viereck = (p: readonly (readonly [number, number, number])[], w: readonly (readonly [number, number, number])[]): void => { const i = ort.length / 3; for (const q of p) ort.push(...q); for (const q of w) wie.push(...q); index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
-  const z = B.z0 - 0.02, n = z - WEIT, x = B.x0 - 0.02, w = x - WEIT, e = T.x1 - 0.03, d = B.hoehe - 0.03;
+  const z = B.z0 - 0.02, n = z - WEIT, x = B.x0 - 0.02, w = x - WEIT, e = T.x1 - 0.03, d = MAUER.hoehe - 0.03;
   viereck([[x, HOCH, z], [e, HOCH, z], [e, HOCH, n], [x, HOCH, n]], [[0, 0, x], [0, 0, e], [1, 0, e], [1, 0, x]]);
   // Nach Westen und über Eck: zwei Dreiecksflächen, die in der Ecke dunkel auslaufen.
   viereck([[x, HOCH, T.z1 - 0.03], [x, HOCH, z], [w, HOCH, z], [w, HOCH, T.z1 - 0.03]], [[0, 0, 68], [0, 0, 62], [1, 0, 62], [1, 0, 68]]);
@@ -54,7 +56,8 @@ export function baueAussenlicht(u: Wasseruniformen): Aussenlicht {
   const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(ort, 3)); g.setAttribute('aWie', new Float32BufferAttribute(wie, 3)); g.setIndex(index);
   // Nur Licht dazu, nie etwas abgedeckt: So stört die Reihenfolge niemanden.
   const stoff = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...u, uFisch: { value: fisch } } });
-  const netz = new Mesh(g, stoff); netz.name = 'aquariumlicht'; netz.renderOrder = 1.2; netz.frustumCulled = false; netz.raycast = () => {};
+  // Ein Schein wie die im Haus: gleicher Name, und ebenso ein paar Millimeter zur Kamera gerückt (stil-haus.ts). Daran erkennt ihn auch die Flackersuche.
+  const netz = new Mesh(g, stoff); netz.name = 'flecken'; netz.renderOrder = 1.2; netz.frustumCulled = false; netz.raycast = () => {};
   return {
     netz,
     fische(orte) { fisch.forEach((v, i) => { const o = orte[i]; if (o) v.set(o.x, Math.max(0, o.z - B.z0), Math.sign(Math.sin(o.winkel)) || 1, 1); else v.w = 0; }); },
