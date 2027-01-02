@@ -28,6 +28,7 @@ import {
 import type { ReaktionMessage } from '../protocol';
 import { PfeilLinks } from '../zeichen';
 import { useSpielVorgabe } from '../spiel-vorgabe';
+import { AbbruchEnde, partieEnde } from '../tisch';
 import { useTable } from '../useTable';
 import { useZeitgeber } from '../zeitgeber';
 import { fuehlen } from '../fuehlen';
@@ -1530,6 +1531,25 @@ export function Mememory({
           <GastHinweis sitze={tisch.table?.seats ?? []} className="spe-text" />
         </div>
       </SpielRahmen>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Abgebrochen
+  // -------------------------------------------------------------------------
+
+  /* Nur das Modul meldet `fertig`. Bricht die Plattform ab, blieb das Brett
+     sonst stehen und nahm Tipps an, die der Server ablehnt. */
+  const ende = partieEnde(tisch.view, sicht.fertig, tisch.table);
+  if (ende.abgebrochen && tisch.view) {
+    return (
+      <AbbruchEnde
+        view={tisch.view}
+        party={tisch.party}
+        table={tisch.table}
+        grund={ende.grund}
+        onLeave={verlasseUndZurueck}
+      />
     );
   }
 
