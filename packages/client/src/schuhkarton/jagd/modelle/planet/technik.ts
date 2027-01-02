@@ -269,7 +269,8 @@ export function technikteile(fein: boolean): BufferGeometry {
   }
   // Der Bock für den Hebel; die Stange darauf bewegt sich (hebel.ts).
   for (const s of [-1, 1]) t.nimm(new RoundedBoxGeometry(0.16, 0.12, 0.035, 1, 0.012), new Matrix4().makeTranslation(P.hebel.x, P.boden + 0.08, P.hebel.z + s * 0.085), SILBER, ART.silber);
-  t.nimm(new RoundedBoxGeometry(0.24, 0.034, 0.22, 1, 0.012), new Matrix4().makeTranslation(P.hebel.x, P.boden + 0.016, P.hebel.z), SILBER, ART.silber);
+  // Die Platte darunter steht auf dem Papierkreis der Sabotage (maschinen.ts, 3,4 cm hoch) und muss deutlich darüber hinausragen: Auf gleicher Höhe flackern beide.
+  t.nimm(new RoundedBoxGeometry(0.24, 0.06, 0.22, 1, 0.012), new Matrix4().makeTranslation(P.hebel.x, P.boden + 0.03, P.hebel.z), SILBER, ART.silber);
   // Das Schild an der Seite zur Tür.
   t.nimm(new RoundedBoxGeometry(1.1, 0.2, 0.02, 1, 0.008), new Matrix4().makeTranslation(P.x, P.boden - P.platte + 0.15, P.z - P.tisch - 0.05), SILBER, ART.silber, undefined, true);
   for (const [u, y] of [[-0.4, -0.04], [0.4, 0.04]] as const) t.nimm(new CylinderGeometry(0.026, 0.026, 0.014, 8), new Matrix4().makeTranslation(P.x + u, P.boden - P.platte + 0.15 + y, P.z - P.tisch - 0.064).multiply(new Matrix4().makeRotationX(Math.PI / 2)), SCHWARZ, ART.lack, undefined, true);
