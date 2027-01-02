@@ -597,8 +597,9 @@ export function Table({
     bereit: !!view,
     stichKarten: view?.view.round?.currentTrick.length ?? 0,
     letzterStich: lastKey,
-    binDran: view?.view.round?.isMyTurn ?? false,
-    gibtGerade: dealing,
+    // Nach einem Abbruch steht die Sicht noch mitten in der Runde.
+    binDran: !ende.vorbei && (view?.view.round?.isMyTurn ?? false),
+    gibtGerade: dealing && !ende.vorbei,
     abschluss: finishedKey,
     // Ein vorzeitiges Ende (mit `grund`) hat keinen Sieger, also auch keinen
     // Sieg- oder Niederlagenklang. Sonst klingt es mit dem Endstand.

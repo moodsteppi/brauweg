@@ -355,6 +355,21 @@ describe('Partieende nach einem Ausstieg', () => {
     expect(leitung.spiele).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['beim Geben', (): Partie => neu(4, 1)],
+    ['im Spiel', (): Partie => weiterBis(neu(4, 1), (p) => p.current?.phase === 'playing')],
+  ])('gibt nicht und ruft niemanden mehr, wenn man einen Abbruch %s wieder öffnet', (_, stand) => {
+    bewegung(false);
+    const partie = stand();
+    const fertig = verbindung(partie, doppelkopf.currentActor(partie) ?? 0, { vorbei: true });
+    leitung.jetzt = { ...(fertig as object), view: null, party: null, table: null };
+    const { rerender } = render(tisch());
+    leitung.jetzt = fertig;
+    rerender(tisch());
+    expect(endstand()).not.toBeNull();
+    expect(leitung.spiele).not.toHaveBeenCalled();
+  });
+
   it('blättert die letzte Auswertung nicht von selbst weiter', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     beende(ersteRunde(4), { gegangen: [2] });
