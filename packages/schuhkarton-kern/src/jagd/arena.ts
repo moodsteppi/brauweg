@@ -31,6 +31,7 @@
 import { FLIEGERTEILE, KANONENPLATZ, LOCH, STEIGROHR } from './fliegerplatz.js';
 import { AUSSENWAENDE, AUSSENWAND, BAECHE, GANGSTURZ, GARAGE, GARAGENTOR, GARTENTORE, GARTENTUEREN, GRUND, HANDWAENDE, HINDERNISSE, INNEN, TREPPE, TUNNELLUKE, UMRISS, VERBINDUNG, aufsGelaende, bereichBei, drinnen, imSpinnentunnel, inVerbindung, tormitte, type Bereich, type Oeffnung } from './grund.js';
 import { GARAGE_MASS, kreiswinkelIn, ortImPlan, ortIn, rechteckIn, winkelIn } from './garagenplan.js';
+import { KONSOLE } from './technik.js';
 import { BECKENTISCH, FUTTERTISCH, MOMOTISCH, PLANETARIUM, PLANETENSTUFE, SPACARIUM, TERRARIENRAUM, TERRARIENTUER, TISCHBEIN, TISCHBEINE, WELTBECKEN } from './terrarienraum.js';
 import { BAD, BADLOCHHOEHE, BADLOECHER, BADTUER, HEIZRAUM, HEIZTUER, WANNE } from './badezimmer.js';
 import { AUSLASS, AUSLASSROHR, BADTEILE, HAHN, KESSEL, KLO, KLOSTAND, SCHIFF, SCHUESSEL } from './badmoebel.js';
@@ -46,7 +47,7 @@ import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, 
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH, TAUCHEN } from './werte.js';
 import { BECKEN as AQUARIUM, FILTERKLAPPE, STEGBRETT, UNTERWASSERKISTEN } from './aquarium.js';
-import { BECKENKOERPER, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
+import { BECKENKOERPER, DECKELWEG, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
 import { BADECKE, EICHHORNAST, FLUSSBOGEN, KIPPFENSTER, MAEHER, RIESENBAUM, SCHNEISE, SPALIER, STEG, WILDABLAGEN, WILDFLUCHTEN, WILDGARTEN, WILDKAESTEN, imWildgartenMit } from './wildgarten.js';
@@ -441,7 +442,7 @@ export const MOEBEL: readonly Moebel[] = [
   moebel('sandsack', 56.45, 55.4, 1.5, 1.5, 0.8), moebel('buecher', 54.8, 55.15, 1.8, 1.6, 1.6), moebel('futtersack', 60.6, 54.9, 1.4, 1.5, 1.25),
   ...beine('saeule', 'futtertisch', 1),
   // Der dicke Fuß unter dem Tisch des Planeten, die Bücher als Stufe davor, und darauf das Glas: oben spitz, daran findet niemand Halt.
-  moebel('planetenfuss', PLANETARIUM.x, PLANETARIUM.z, 2 * PLANETARIUM.fuss, 2 * PLANETARIUM.fuss, PLANETARIUM.boden - PLANETARIUM.platte, true),
+  moebel('planetenfuss', KONSOLE.x, KONSOLE.z, 2 * KONSOLE.halb, 2 * KONSOLE.halb, KONSOLE.hoehe),
   moebel('planetenstufe', PLANETENSTUFE.x, PLANETENSTUFE.z, PLANETENSTUFE.b, PLANETENSTUFE.t, PLANETENSTUFE.hoehe),
   { ...moebel('planetenglas', PLANETARIUM.x, PLANETARIUM.z, 2 * PLANETARIUM.glas, 2 * PLANETARIUM.glas, PLANETARIUM.hoehe - PLANETARIUM.boden, false, PLANETARIUM.boden), spitz: true },
   /*
@@ -653,7 +654,7 @@ export const FEST: readonly Flaeche[] = [
   SCHRANKSTURZ,
   ...WILDBOEDEN, ...WILDTEILE,
   BADBODEN, ...BADLOECHER.map((l, i): Flaeche => ({ id: `sturz-bad-${i}`, ...von(l.von, l.bis, BADTUER.bei, BAD.z0), y: MAUER.hoehe, dicke: MAUER.hoehe - BADLOCHHOEHE })), ...BADTEILE, AUSLASSROHR,
-  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, SPACARIUMGLAS, ...BECKENKOERPER, AQUARIUMSTEG,
+  GANGBODEN, ...GANGSTURZ, TERRARIENBODEN, SPACARIUMGLAS, ...BECKENKOERPER, AQUARIUMSTEG, ...DECKELWEG,
   ...KAESTEN.map((k): Flaeche => ({ id: `kasten-${k.nr}`, x: k.x, z: k.z, b: KASTENMASS.b, t: KASTENMASS.t, y: k.y + KASTENMASS.h, dicke: KASTENMASS.h })),
 ];
 // ---------------------------------------------------------------- Dinge: verstecken, heben, wegwehen
@@ -723,7 +724,7 @@ export const DINGE: readonly Ding[] = [
   ...POSTPLAETZE.map(({ x, z }) => ding('poststapel', x, z)),
   // Terrarien. Neues kommt ans Ende: An den Nummern hängt anderes.
   // Das meiste ist unter den großen Tisch geraten.
-  ding('karton', 61.8, 50.4), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('muetze', 43, 62.6), ding('tasse', 37.6, 57.6), ding('klorolle', 52.2, 54.4), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
+  ding('karton', 61.8, 50.4), ding('korb', 43, 53.4), ding('tasche', 49.6, 49.8), ding('muetze', 43, 62.6), ding('tasse', 37.6, 57.6), ding('klorolle', 52.8, 54.9), ding('tasse', 37.8, 49.2), ding('busch', 42, 49.6),
   // Die Spielecke im Schlafzimmer, und die Ecke der Küche, in der früher der Vorratsschrank stand.
   ding('kissen', 8.2, 16.2), ding('schachtel', 12.4, 13.9), ding('tasse', 14.6, 19.8), ding('korb', 38.8, 43.8),
   // Und in der Garage neben dem Pult.

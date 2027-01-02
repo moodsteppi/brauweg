@@ -2,7 +2,7 @@
 import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { BECKEN, FILTERKLAPPE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { BECKEN, DECKEL, FILTERKLAPPE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { fischlage, imWasser, neueFische } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import type { DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -86,6 +86,16 @@ describe('Das große Aquarium', () => {
     expect(drin(52.6, 62.4, 2.2, 11, 59, 62.9)).toEqual([]);
     expect(drin(FILTERKLAPPE.x - 0.6, FILTERKLAPPE.x + 0.6, FILTERKLAPPE.y - 0.6, FILTERKLAPPE.y + 0.6, 60, FILTERKLAPPE.z - 1)).toEqual([]);
     expect(Math.max(...e.filter((p) => Math.hypot(p.x - WRACK.x, p.z - WRACK.z) < 0.8).map((p) => p.y))).toBeLessThan(WRACK.hoehe + 0.15);
+  });
+  it('auf dem Deckel steht man eben und frei bis zur Zimmerdecke, und durch die Luke passt man hindurch', () => {
+    const e = ecken(baue('hoch')).filter((q) => q.gelenk === 'aquarium-deckel').map(({ p }) => p), L = DECKEL.luke, B = BECKEN;
+    // Auf dem Rahmen sind die Füße genau auf seiner Höhe; was sonst herumliegt, ist flach oder steht ganz am Rand.
+    expect(e.some((p) => Math.abs(p.y - DECKEL.hoehe) < 0.005 && p.z < B.z0 + 0.4)).toBe(true);
+    const hoch = e.filter((p) => p.y > DECKEL.hoehe + 0.12 && p.x > B.x0 + 1.2 && p.x < B.x1 - 0.5 && p.z > B.z0 + 0.4 && p.z < B.z1 - 0.5);
+    expect(hoch.slice(0, 3).map((p) => p.toArray().map((v) => v.toFixed(2)).join(' '))).toEqual([]);
+    expect(e.filter((p) => p.x > L.x0 + 0.1 && p.x < L.x1 - 0.1 && p.z > L.z0 + 0.1 && p.z < L.z1 - 0.1 && p.y < DECKEL.hoehe + 0.9)).toEqual([]);
+    // Wo das Kabel über die Kante kommt, steht kein Pfosten.
+    expect(e.filter((p) => Math.abs(p.x - 55.5) < 0.8 && p.z < B.z0 + 0.4 && p.y > DECKEL.hoehe + 0.1 && p.y < 11.8)).toEqual([]);
   });
   it('die Klappe schwingt auf, wenn das Rad steht, und fällt wieder zu', () => {
     const m = baue('niedrig'), d = (zustand: 'zu' | 'offen' | 'verriegelt', mehr = {}): DurchgangSicht => ({ nr: 0, zustand, riegel: 3, auf: 0, fortschritt: 0, farbe: 1, drin: false, ...mehr }), breit = (): number => { const p = ecken(m).filter((q) => q.gelenk === 'aquarium-klappe').map((q) => q.p); return Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x)); }, zu = breit();

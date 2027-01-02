@@ -5,12 +5,14 @@
  * Ein eigenes Modell neben dem Haus wie der Wildgarten, gezeichnet nur, wenn man in den Terrarienraum hineinsieht.
  *   stoff.ts   wie Dinge unter Wasser aussehen        luft.ts   Glas, Wasserhäute, Spiegel, Strahlen, Blasen
  *   riff.ts, becken.ts, korallen.ts, schmuck.ts, filter.ts     Gebasteltes        wald.ts   was sich wiegt, und die Röhrenaale
+ *   deckel.ts  was oben liegt und steht: Gitter, Luke, Lampen        silber.ts   der Werkstoff dafür
  *   aussen.ts  das Licht, das nach draußen fällt
  *   fische.ts  die vier zum Reiten        schwarm.ts   die kleinen        quallen.ts, kleintiere.ts
  */
 import { Box3, Group, Vector3, type Bone } from 'three';
 
 import { BECKEN, STEGBRETT, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { fischort, neueFische, type Fischlage } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import type { DurchgangSicht, FischStand, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -19,6 +21,7 @@ import { SCHNITT } from '../formen';
 import { Blickwechsel, Sichtgruppe } from '../raumblick';
 import { spare } from '../terrarien/bauteile';
 import { baueFerne, baueRahmen } from './becken';
+import { baueDeckel } from './deckel';
 import { baueAussenlicht, LICHTWEIT } from './aussen';
 import { Reitfische } from './fische';
 import { Filter, type Filterlaut, type Filterstand } from './filter';
@@ -27,7 +30,7 @@ import { baueKorallen } from './korallen';
 import { baueAquariumluft } from './luft';
 import { baueGrund } from './riff';
 import { baueSchmuck, TRUHE, truhendeckel } from './schmuck';
-import { imWasser, kieshoehe } from './mass';
+import { imWasser, kieshoehe, WASSER } from './mass';
 import { baueQuallen } from './quallen';
 import { baueSchwarm } from './schwarm';
 import { wassersatz, wasseruniformen } from './stoff';
@@ -69,19 +72,20 @@ export interface Aquariummodell {
 }
 
 /** Alles, was dazugehört, auch das Brett davor: Wer im Raum in die andere Richtung schaut, zeichnet davon nichts. */
-const KASTEN = new Box3(new Vector3(BECKEN.x0 - 0.2, -0.2, STEGBRETT.z0), new Vector3(BECKEN.x1, BECKEN.hoehe, BECKEN.z1)), LICHTKASTEN = KASTEN.clone().expandByPoint(new Vector3(BECKEN.x0 - LICHTWEIT, 0, BECKEN.z0 - LICHTWEIT));
+const KASTEN = new Box3(new Vector3(BECKEN.x0 - 0.2, -0.2, STEGBRETT.z0), new Vector3(BECKEN.x1, MAUER.hoehe, BECKEN.z1)), LICHTKASTEN = KASTEN.clone().expandByPoint(new Vector3(BECKEN.x0 - LICHTWEIT, 0, BECKEN.z0 - LICHTWEIT));
 
 export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aquariummodell {
   const fein = guete === 'hoch', gruppe = new Group(), k = new Bastler(), z = wuerfel(4711), u = wasseruniformen(), satz = wassersatz(guete, u);
   gruppe.name = 'aquarium';
   spare(!fein);
-  const je = (was: string): Bone => k.gelenk(`aquarium-${was}`), fest = je('fest'), wand = je('wand'), ferne = je('ferne');
+  const je = (was: string): Bone => k.gelenk(`aquarium-${was}`), fest = je('fest'), wand = je('wand'), ferne = je('ferne'), deckel = je('deckel');
   baueRahmen(k, fest, wand, fein);
   baueFerne(k, fest, ferne, fein);
+  k.an(deckel, () => baueDeckel(k, wuerfel(88), fein));
   k.an(fest, () => { baueGrund(k, z, fein); baueKorallen(k, z, fein); baueSchmuck(k, z, fein); });
-  const filter = new Filter(k, fest, je('rad'), je('klappe'), fein), deckel = je('truhe');
+  const filter = new Filter(k, fest, je('rad'), je('klappe'), fein), truhe = je('truhe');
   const fische = new Reitfische(k, fein), klein = new Kleintiere(k, fein), quallen = baueQuallen(u, fein);
-  k.an(deckel, () => k.stueck(() => truhendeckel(k, fein)));
+  k.an(truhe, () => k.stueck(() => truhendeckel(k, fein)));
   const luft = baueAquariumluft(u, fein), wald = baueWald(u, satz.uniformen, z, fein), schwarm = baueSchwarm(u, satz.uniformen, z, fein), draussen = baueAussenlicht(u), wechsel = new Blickwechsel();
   let da = true, hell = true, tiefer = 0;
   // Zweierlei: das Becken selbst, und davor sein Licht auf dem Boden, das weiter reicht. Wer nur das Licht sieht, zahlt nicht für das Becken.
@@ -94,14 +98,14 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   }), schein = new Sichtgruppe(() => hell);
   teil.name = 'becken'; schein.name = 'beckenlicht'; schein.inhalt.add(draussen.netz);
   gruppe.add(teil, schein);
-  const netz: Fertig = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, [fest, wand, ferne]);
+  const netz: Fertig = k.fertig(teil.inhalt, guete, fein ? 0.6 : 0.9, satz, [fest, wand, ferne, deckel]);
   teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz);
   let stand: Beckenstand = { zeit: 0, fische: neueFische(), geritten: () => null, leute: [], hand: null }, letzteZeit = 0, schreck: (Punkt3 & { bis: number }) | null = null;
   const warHand = new Vector3(NaN);
-  const verstecke = (): void => netz.verstecke([...(tiefer >= 1 ? [wand, ferne] : []), ...filter.weg], [wand, ferne]);
+  const verstecke = (): void => netz.verstecke([...(tiefer >= 1 ? [wand, ferne, deckel] : []), ...filter.weg], [wand, ferne, deckel]);
   const stelle = (): void => {
     const auf = 1 - tiefer * tiefer * (3 - 2 * tiefer);
-    for (const b of [wand, ferne]) b.matrix.makeScale(1, Math.max(0.001, auf), 1).setPosition(0, SCHNITT * (1 - auf), 0);
+    for (const b of [wand, ferne, deckel]) b.matrix.makeScale(1, Math.max(0.001, auf), 1).setPosition(0, SCHNITT * (1 - auf), 0);
     verstecke();
     u.uTief.value = 1 - auf;
   };
@@ -109,7 +113,7 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   let warAuf = false;
   const oeffne = (t: number): void => {
     const p = (t % 9) / 9, auf = p < 0.08 ? p / 0.08 : p < 0.2 ? 1 : p < 0.25 ? 1 - (p - 0.2) / 0.05 : 0, w = -0.95 * auf * auf * (3 - 2 * auf) - 0.06;
-    deckel.matrix.copy(lage(TRUHE.x, kieshoehe(TRUHE.x, TRUHE.z) + 0.445, TRUHE.z, TRUHE.dreh)).multiply(lage(0, 0, -0.31, 0, w)); deckel.matrixWorldNeedsUpdate = true;
+    truhe.matrix.copy(lage(TRUHE.x, kieshoehe(TRUHE.x, TRUHE.z) + 0.445, TRUHE.z, TRUHE.dreh)).multiply(lage(0, 0, -0.31, 0, w)); truhe.matrixWorldNeedsUpdate = true;
     if (auf > 0.5 && !warAuf) luft.schub({ x: TRUHE.x, y: kieshoehe(TRUHE.x, TRUHE.z) + 0.6, z: TRUHE.z + 0.1 });
     warAuf = auf > 0.5;
   };
@@ -134,7 +138,11 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
     stelle(b) { stand = b; },
     steil: (nr) => fische.steil(nr),
     stromschlag(nr) { quallen.blitze(nr); },
-    hindurch(ort) { luft.ring(ort.x, ort.y + 0.6, 1); luft.schub({ x: ort.x, y: ort.y + 0.6, z: BECKEN.z0 + 0.5 }); },
+    hindurch(ort) {
+      // Oben gibt es keine Haut: Dort springt man durch die Luke ins Wasser oder steigt heraus.
+      if (ort.y > 5) { luft.platsch(ort); for (const d of [0.5, 1.1]) luft.schub({ x: ort.x, y: WASSER.y1 - d, z: ort.z }); return; }
+      luft.ring(ort.x, ort.y + 0.6, 1); luft.schub({ x: ort.x, y: ort.y + 0.6, z: BECKEN.z0 + 0.5 });
+    },
     druckwelle(ort) { schreck = { ...ort, bis: u.uUhr.value + 0.6 }; luft.schub(ort); },
     neu() { luft.neu(); filter.neu(); fische.neu(); schreck = null; },
     filter(d, frei) { filter.setze(d, frei); },
