@@ -833,7 +833,11 @@ export function Table({
                 was gleich passiert. */}
             {uebung
               ? t('doko.uebungsrunde')
-              : tf('doko.runde', { nummer: view.view.roundIndex + 1, gesamt: view.view.totalRounds })}
+              : tf('doko.runde', {
+                  // `roundIndex` zaehlt beim Abrechnen schon weiter, hier liegt aber noch die alte Runde.
+                  nummer: view.view.roundIndex + (round?.phase === 'finished' ? 0 : 1),
+                  gesamt: view.view.totalRounds,
+                })}
           </strong>
           <span className="muted">{gameLine}</span>
         </div>
@@ -842,7 +846,8 @@ export function Table({
             Der Knopf in der Kopfzeile war die zweite Tuer zur selben Funktion
             und stand die uebrige Zeit nur im Weg. */}
         <div className="doko-top-right">
-          {view.view.nextMultiplier > 1 && (
+          {/* Nach dem Abrechnen gilt der Faktor schon der naechsten Runde. */}
+          {view.view.nextMultiplier > 1 && round?.phase !== 'finished' && (
             <span className="doko-badge doko-badge--bock">
               {tf('doko.bock', { faktor: view.view.nextMultiplier })}
             </span>

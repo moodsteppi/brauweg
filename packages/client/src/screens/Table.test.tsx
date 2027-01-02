@@ -144,6 +144,28 @@ function zeige(partie: Partie, sitz: number | null, lage: Lage = {}): (neue: Par
   };
 }
 
+describe('Kopfzeile am Doppelkopftisch', () => {
+  it('nennt bei der Auswertung die gespielte Runde, nicht schon die nächste', () => {
+    const erste = ersteRunde(4);
+    const stand = (partie: Partie): unknown => {
+      const neuer = verbindung(partie, 0, {}) as { view: { view: object } };
+      return { ...neuer, view: { ...neuer.view, view: { ...neuer.view.view, nextMultiplier: 2 } } };
+    };
+    const rundenZahl = (): string | null => document.querySelector('.doko-top-mid strong')!.textContent;
+    const bock = (): Element | null => document.querySelector('.doko-badge--bock');
+
+    leitung.jetzt = stand(erste);
+    const { rerender } = render(tisch());
+    expect(rundenZahl()).toBe(tf('doko.runde', { nummer: 1, gesamt: 8 }));
+    expect(bock()).toBeNull();
+
+    leitung.jetzt = stand(doppelkopf.advanceInterlude!(erste));
+    rerender(tisch());
+    expect(rundenZahl()).toBe(tf('doko.runde', { nummer: 2, gesamt: 8 }));
+    expect(bock()).not.toBeNull();
+  });
+});
+
 /** jsdom kennt matchMedia nicht. */
 function bewegung(reduziert: boolean): void {
   Object.defineProperty(window, 'matchMedia', {
