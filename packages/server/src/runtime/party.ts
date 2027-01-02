@@ -732,6 +732,10 @@ export class PartyRuntime {
         party.uhrSitz = null;
       }
       party.turnDeadline = null;
+      // Auch diese beiden fangen nach der Pause neu an. Blieben sie stehen,
+      // waeren sie beim Fortsetzen laengst um, und die Runde endete sofort.
+      party.interludeDeadline = null;
+      party.phaseDeadline = null;
       if (party.offlineTimer) {
         clearTimeout(party.offlineTimer);
         party.offlineTimer = null;
@@ -746,6 +750,8 @@ export class PartyRuntime {
     let party = this.live.get(tableId);
     if (!party) party = await this.resume(tableId);
     party.paused = false;
+    // In der Pause fehlt niemand: Die Abwesenheit zaehlt erst ab jetzt weiter.
+    for (const seat of party.absentSince.keys()) party.absentSince.set(seat, Date.now());
     if (!party.finished) this.schedule(party);
     this.emit(tableId);
   }
@@ -1221,6 +1227,13 @@ export class PartyRuntime {
     // Zwischen Timerstellung und -ablauf kann die Pause schon zu Ende sein
     // (alle haben "Weiter" getippt); dann gibt es nichts mehr zu tun.
     if (!advance || party.module.interludeMs?.(party.state) === null) return;
+    // Wie bei `advancePhase`: Eine Aktion in letzter Sekunde kann diese Pause
+    // schon beendet haben, waehrend ihr `afterAction` noch auf die Datenbank
+    // wartet. Dann laeuft bereits die naechste, und die hat ihre eigene Frist.
+    if (party.interludeMarke !== null && party.module.interludeKey?.(party.state) !== party.interludeMarke) {
+      this.schedule(party);
+      return;
+    }
     party.interludeDeadline = null;
     try {
       party.state = advance.call(party.module, party.state);

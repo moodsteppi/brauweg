@@ -204,12 +204,15 @@ das Feld (ältere Apps, Bot) gilt er für die laufende Runde.
 - `waehlbar`: Einnehmen (freie/umkämpfte Felder am Rand) — wie bisher fürs Wischen
 - `angreifbar`: gegnerische Stufe-1-Felder am Rand (Brücken eingeschlossen)
 - `verstaerkbar`: eigene Stufe-1-Felder (verteidigen; ab 2 Kacheln verstärken, Brücke nur halten)
-- `preis[platz]`: Kacheln ohne Gegenwehr: Einnehmen 1, Fluss ohne Brücke 2, Erobern 2, gegn. Brücke 1, Verstärken 2, sonst 0
+- `preis[platz]`: Kacheln ohne Gegenwehr: Einnehmen 1, Fluss ohne Brücke 2 (mit eigener halber Brücke 1), Erobern 2, gegn. Brücke 1, Verstärken 2, sonst 0
 - `autoEnde`: `{ platz, sitz, welle }[] | null` — Welle ab 1, sortiert nach welle, platz
 - `autoEndeNeutral`: `number[] | null` — freie Felder, die am Ende niemandem gehören (grau)
-- `letzte.felder`: `{ platz, gebote: Record<sitz, n>, ergebnis, vorher, nachher }[]`, aufsteigend nach Platz;
-  `ergebnis` ∈ `eingenommen | umkaempft | erobert | gehalten | verstaerkt | gebrochen | nichts`;
+- `letzte.felder`: `{ platz, gebote: Record<sitz, n>, ergebnis, vorher, nachher, kettenbruch }[]`, aufsteigend nach Platz;
+  `ergebnis` ∈ `gebaut | eingenommen | umkaempft | erobert | gehalten | verstaerkt | gebrochen | nichts`;
   `vorher`/`nachher` = `{ besitzer, stufe, umkaempft }`.
+- Seit der zweiten Regelrunde dazu: `bau[platz]` (Sitz mit halber Brücke, sonst null), `kette`
+  (je Kettenfeld die Randziele, an denen es hängt), Ergebnis `gebaut` (eine halbe Brücke entsteht) und
+  `kettenbruch` (Sitze, deren Kettenkacheln dort nichts zählten).
 - Weiter vorhanden (Bedeutung angepasst): `letzte.kaempfe` (Felder mit ≥2 Bietern und Sieger),
   `letzte.reserve` (verfallene Kacheln je Sitz), `letzte.genommen`, `letzte.verfallen`, `letzte.ornamente`.
 

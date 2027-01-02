@@ -85,7 +85,7 @@ export default {
   'eiland.regel.runde':
     'Jede Runde bekommst du Kacheln: zwei, und eine mehr für jedes Ornament auf deinem Land, höchstens sechs. Du verteilst sie auf Felder an deinem Rand und auf dein eigenes Land - auch mehrere auf dasselbe Feld. Was du nicht setzt, verfällt.',
   'eiland.regel.grenze':
-    'Wasser und Berge gehören niemandem. Ein freies Feld kostet eine Kachel, ein Flussfeld zwei - dort entsteht eine Brücke. Setzt du allein und nur eine Kachel auf einen Fluss, bleibt sie als halbe Brücke liegen: Solange das Feld an dein Land grenzt, reicht dir später eine weitere. Steht dort schon die halbe Brücke des anderen, verfällt deine einzelne Kachel.',
+    'Wasser und Berge gehören niemandem. Ein freies Feld kostet eine Kachel, ein Flussfeld zwei - dort entsteht eine Brücke. Zählt auf einem Fluss nur eine einzige Kachel, und es ist deine, bleibt sie als halbe Brücke liegen: Solange das Feld an dein Land grenzt, reicht dir später eine weitere. Steht dort schon die halbe Brücke des anderen, verfällt deine einzelne Kachel.',
   'eiland.regel.kette':
     'Ein freies Feld direkt hinter deinem Rand darfst du mitnehmen, wenn du in derselben Runde auch auf das Feld davor setzt. Es zählt nur, wenn du das vordere bekommst. Nehmen sich zwei solche Kacheln gegenseitig das vordere Feld weg, zählt keine von beiden. Weiter reicht ein Zug nicht.',
   'eiland.regel.gleichzeitig':

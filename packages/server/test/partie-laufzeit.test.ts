@@ -11,6 +11,7 @@
 import { test, type TestContext as Lauf } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { eq } from 'drizzle-orm';
 import type { TabroPartie } from '@brauweg/game-tabro';
 
 import { requireModule } from '../src/games/registry.js';
@@ -24,6 +25,7 @@ interface Innen {
   opts: { turnTimeoutMs: number };
   schedule(party: LiveParty): void;
   advancePhase(party: LiveParty, actor: number): Promise<void>;
+  advanceInterlude(party: LiveParty): Promise<void>;
   onTimeout(party: LiveParty, seat: number): Promise<void>;
   afterAction(party: LiveParty): Promise<void>;
   finish(party: LiveParty, ausgang: string): Promise<void>;
@@ -122,6 +124,25 @@ for (const gameId of ['golf', 'brocooked'] as const) {
     assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
   });
 }
+
+test('ein Lebenszeichen in letzter Sekunde: der alte Wecker schließt die Partie nicht mehr', async (t) => {
+  const x = await tisch(t, 'golf', 2, { optionen: { interludeMaxMs: 60_000 } });
+  // Der Schlag steht schon im Zustand, der Wecker der alten Frist läuft noch.
+  x.party.state = x.party.module.act(x.party.state, 0, LEBENSZEICHEN.golf(1));
+  const danach = x.party.state;
+  const frist = x.party.interludeDeadline!;
+  await new Promise((r) => setTimeout(r, 20));
+
+  await x.innen.advanceInterlude(x.party);
+  assert.equal(x.party.state, danach, 'die Partie wird nicht abgeschlossen');
+  assert.ok(x.party.interludeDeadline! > frist, 'und hat eine neue Frist');
+  assert.ok(x.party.timer, 'mit eigenem Wecker');
+
+  // Kommt danach nichts mehr, schließt der nächste Wecker sie wie bisher.
+  await x.innen.advanceInterlude(x.party);
+  await bis(() => vorbei(x), 'Stillstand');
+  assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+});
 
 for (const gemeldet of [false, true]) {
   test(`Golf: gehen beide über den Zurück-Pfeil, ${gemeldet ? 'zählt das schon gemeldete Ergebnis' : 'ohne Ergebnis gewinnt niemand'}`, async (t) => {
@@ -406,6 +427,24 @@ test('Tabro als Übungsrunde endet nach einer Runde, auch wenn beide Teams kompl
   await spieleZuEnde(x);
   assert.equal(stand(x).verlauf.length, 1);
   assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+});
+
+// --- Pause am Clantisch --------------------------------------------------------
+
+test('Clantisch: nach einer langen Pause beginnen Frist und Abwesenheit neu', async (t) => {
+  const x = await tisch(t, 'eiland', 2, { verbunden: 2 });
+  await x.h.ctx.db.update(s.gameTable).set({ visibility: 'club_only' }).where(eq(s.gameTable.id, x.id));
+  const runde = x.party.module.phaseKey!(x.party.state);
+  await x.h.runtime.pause(x.id, x.konten[0]!);
+  assert.equal(x.party.phaseDeadline, null, 'in der Pause läuft keine Frist');
+  // Jemand ist weg, und die Pause dauert länger als die erlaubte Abwesenheit.
+  x.party.absentSince.set(0, Date.now() - 3_600_000);
+
+  await x.h.runtime.unpause(x.id, x.konten[0]!);
+  const frist: number | null = (x.party as LiveParty).phaseDeadline;
+  assert.ok(frist !== null && frist > Date.now(), 'die Runde hat wieder ihre Frist');
+  assert.ok(Date.now() - x.party.absentSince.get(0)! < 60_000, 'die Pause zählt nicht als Abwesenheit');
+  assert.equal(x.party.module.phaseKey!(x.party.state), runde);
 });
 
 // --- Zugfrist und Kontolöschung ----------------------------------------------
