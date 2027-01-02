@@ -77,6 +77,12 @@ describe('Der eigene Platz', () => {
     expect(document.querySelector('.doko-me .muted')!.textContent).toBe('raus');
   });
 
+  it('schreibt halbe Punkte mit Komma', () => {
+    zustand({ handPunkte: 30.5 });
+    render(tisch());
+    expect(document.querySelector('.doko-me .muted')!.textContent).toBe('3 ♥ · 30,5 Punkte');
+  });
+
   it('meldet den eigenen Zug sonst nicht', () => {
     zustand({ letzterZug: { sitz: 0, art: 'passen' } });
     render(tisch());
@@ -85,6 +91,14 @@ describe('Der eigene Platz', () => {
 });
 
 describe('Abrechnung', () => {
+  it('schreibt halbe Punkte mit Komma und bei Ausgeschiedenen keine', () => {
+    const wertung = { ...abrechnung(1), haende: [HAND, [], HAND], punkte: [30.5, 0, 31] };
+    zustand({ phase: 'wertung', amZug: null, leben: [3, -1, 3], wertung });
+    render(tisch());
+    const punkte = [...document.querySelectorAll('.mau-abrechnung tr')].map((zeile) => zeile.children[2]!.textContent);
+    expect(punkte).toEqual(['30,5', '', '31']);
+  });
+
   it('zeigt nach einer 31 beim Geben auch die nächste, wenn die erste weggetippt ist', async () => {
     zustand({ phase: 'wertung', amZug: null, runde: 1, wertung: abrechnung(1), weiterOffen: [0, 1, 2] });
     const { rerender } = render(tisch());

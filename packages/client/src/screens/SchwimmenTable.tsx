@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { CardBack, CardFront } from '../CardFace';
 import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
-import { t } from '../i18n';
+import { t, zahl } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
@@ -277,7 +277,7 @@ export function SchwimmenTable({
           <strong>{v.zuschauer ? nameOf(ich) : t('tisch.online.du')}</strong>
           <span className="muted">
             {leben(v.leben[ich] ?? 0)}
-            {v.hand.length > 0 ? ` · ${tf('schwimmen.punkte', { n: v.handPunkte })}` : ''}
+            {v.hand.length > 0 ? ` · ${tf('schwimmen.punkte', { n: zahl(v.handPunkte) })}` : ''}
             {v.klopfer === ich ? ` · ${t('schwimmen.zugemacht')}` : ''}
           </span>
         </div>
@@ -342,7 +342,7 @@ export function SchwimmenTable({
                         </span>
                       ))}
                     </td>
-                    <td>{v.wertung!.punkte[s]}</td>
+                    <td>{v.wertung!.haende[s]?.length ? zahl(v.wertung!.punkte[s] ?? 0) : ''}</td>
                     <td>{(v.wertung!.verluste[s] ?? 0) > 0 ? `−${v.wertung!.verluste[s]} ♥` : ''}</td>
                     <td>
                       <b>{leben(v.leben[s] ?? 0)}</b>

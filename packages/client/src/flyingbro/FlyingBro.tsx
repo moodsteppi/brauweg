@@ -36,7 +36,7 @@ import {
 } from '@brauweg/flyingbro-kern';
 
 import { ApiError } from '../api';
-import { t } from '../i18n';
+import { t, zahl } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { useEscape } from '../screens/HbBlatt';
 import { boostName } from '../kisten/kisten';
@@ -789,7 +789,7 @@ function Spiel({
           </span>
         )}
         <span className="fb-hud-punkte">
-          <small>{t('flyingbro.punkte')}</small> {punkte.toLocaleString()}
+          <small>{t('flyingbro.punkte')}</small> {zahl(punkte)}
         </span>
       </div>
       {hinweis && !pause && !ende && <div className="fb-hinweis">{hinweis}</div>}
@@ -818,7 +818,7 @@ function Spiel({
           <div className={`fb-tafel fb-ende${ende.geschafft ? ' is-geschafft' : ''}`}>
             <h2>{ende.geschafft ? t('flyingbro.ende.geschafft') : t('flyingbro.ende.verloren')}</h2>
             {ende.geschafft && <Sternreihe sterne={wertung.art === 'fertig' ? wertung.antwort.sterne : ende.sterne} gross />}
-            <p className="fb-ende-punkte">{ende.punkte.toLocaleString()}</p>
+            <p className="fb-ende-punkte">{zahl(ende.punkte)}</p>
             {ende.uebrig > 0 && <p className="fb-ende-zeile">{tf('flyingbro.ende.bonus', { anzahl: ende.uebrig })}</p>}
             <div className="fb-ende-ertrag" aria-live="polite">
               {wertung.art === 'wartet' && <span className="fb-ende-leise">{t('flyingbro.ende.wertet')}</span>}
