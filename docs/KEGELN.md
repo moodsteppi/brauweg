@@ -108,7 +108,8 @@ also schon, während hier noch nachgespielt wird. Stehen mehr als zwei Würfe au
 kommen sie deshalb von selbst im Schnelllauf (`aufholen.ts`), und unten steht die
 eigene Restzeit. Der eigene Wurf und die letzten zwei laufen normal. Reicht die
 Zugzeit auch so nicht, etwa nach langer Abwesenheit, fallen die älteren Würfe
-weg (`faelltWeg`).
+weg (`faelltWeg`). Ist die Partie schon zu Ende, läuft noch höchstens der letzte
+Durchgang der anderen, dann kommt der Endstand (`faelltWegAmEnde`).
 
 - Halle (`szene.ts`): fünf Bahnen, Neon zwischen den Bahnen, Anzeigetafel
   (Leinwand), Blende mit dem codex-Wandbild **vor** dem Kegelbett (verdeckt den

@@ -126,6 +126,8 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
   // Banner beim Wechsel: erst, wenn keine Ansage und kein Wurf mehr läuft und die Bahn steht.
   const banner = useWechselbanner(lage.fertig || lage.amZug === null ? null : `${dran}:${durchgang}`, bereit && !ansage && !wurf);
   const mehrere = lage.namen.length > 1;
+  // Angetippt oder beim Aufholen: Noch einmal Tippen änderte nichts.
+  const schnell = eilig || lage.aufholen === true;
   const tafel = { titel: lage.fertig ? t('kegeln.ende.kopf') : tf('kegeln.tafel', { name: name.toUpperCase(), n: durchgang }), zeilen: lage.boegen.slice(0, 3).map((x, i) => `${lage.namen[i]}  ${x.gesamt}`) };
 
   return (
@@ -139,7 +141,7 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
           ballFarbe={lage.farben[dran] ?? FARBEN[0]!}
           ansicht={ansicht}
           tafel={tafel}
-          eilig={eilig || lage.aufholen === true}
+          eilig={schnell}
           onWurfEnde={onWurfEnde}
           onAnsage={(a) => setAnsage({ ...a, n: ++zaehler.current })}
           onBereit={() => setBereit(true)}
@@ -166,8 +168,8 @@ export function Spielansicht({ lage, wurf, onWerfen, onWurfEnde, onWurfAbbruch, 
       {zettelOffen && <div className="kg-zettel-blatt" onClick={() => setZettelOffen(false)}><div className="kg-zettel-scroll"><Zettel namen={lage.namen} farben={lage.farben} boegen={lage.boegen} durchgaenge={lage.durchgaenge} amZug={lage.amZug} /></div></div>}
       {ansage && <div key={`ansage-${ansage.n}`} className={`kg-ansage ist-${ansage.art}`} aria-live="assertive">{ansage.text}</div>}
       {lage.gleichIch != null
-        ? <GleichDran frist={lage.gleichIch} tippbar={lage.aufholen !== true} />
-        : wurf && phase !== 'fertig' && lage.aufholen !== true && <p className="kg-vorspulen">{t('kegeln.vorspulen')}</p>}
+        ? <GleichDran frist={lage.gleichIch} tippbar={!schnell} />
+        : wurf && phase !== 'fertig' && !schnell && <p className="kg-vorspulen">{t('kegeln.vorspulen')}</p>}
       {ansicht === 'handy' && <Zielen aktiv={darf} vorgabe={vorgabe} onAendern={aendern} onWerfen={werfen} />}
       {!lage.fertig && <Zeitbalken frist={lage.frist ?? null} />}
       {schluss}

@@ -60,18 +60,19 @@ function eintrag(nr: number, sitz: number, rest: Partial<WurfEintrag> = {}): Wur
 const dieAnderen = (ab: number): WurfEintrag[] =>
   Array.from({ length: 14 }, (_, i) => eintrag(ab + i, 1 + Math.floor(i / 2), { bot: true }));
 
-function stand(protokoll: readonly WurfEintrag[], amZug: number): { view: { view: Sicht } } {
+function stand(protokoll: readonly WurfEintrag[], amZug: number | null, rest: Partial<Sicht> = {}): { view: { view: Sicht } } {
   const sicht: Sicht = {
     meinSitz: 0, sitze: SITZE, regeln: { durchgaenge: 5 }, amZug, stehend: 0x3ff,
-    boegen: Array.from({ length: SITZE }, () => bogen([], 5)),
+    boegen: Array.from({ length: rest.sitze ?? SITZE }, () => bogen([], 5)),
     protokoll, abIndex: 0, wurfNr: protokoll.length, verlassen: [], fertig: false, rangliste: [], frisch: true,
+    ...rest,
   };
   return {
     // 90 Sekunden Zugzeit; die ersten zehn lief noch der eigene Wurf davor.
     view: { seat: 0, view: sicht, finished: false, turnDeadline: Date.now() + 80_000 },
     table: {
       status: 'running',
-      seats: Array.from({ length: SITZE }, (_, seat) => ({ seat, accountId: seat === 0 ? 'ich' : null, displayName: `Sitz ${seat}`, isBot: seat > 0, avatarUrl: null })),
+      seats: Array.from({ length: sicht.sitze }, (_, seat) => ({ seat, accountId: seat === 0 ? 'ich' : null, displayName: `Sitz ${seat}`, isBot: seat > 0, avatarUrl: null })),
     },
     connected: true, error: null, send, reconnect: () => {},
   } as { view: { view: Sicht } };
@@ -82,8 +83,8 @@ async function oeffne(): Promise<void> {
   render(<Kegeln startTisch="t1" onBack={() => {}} />);
   await screen.findByRole('button', { name: 'Wurf' }, { timeout: 5_000 });
 }
-function zeige(protokoll: readonly WurfEintrag[], amZug: number): void {
-  const neu = stand(protokoll, amZug);
+function zeige(protokoll: readonly WurfEintrag[], amZug: number | null, rest: Partial<Sicht> = {}): void {
+  const neu = stand(protokoll, amZug, rest);
   act(() => {
     netz.stand = neu;
     netz.beiSicht?.(neu.view);
@@ -167,6 +168,13 @@ describe('Kegeln online: viele Würfe der anderen', () => {
     expect(screen.queryByText('Tippen zum Vorspulen')).toBeNull();
     for (let i = 0; i < 12; i++) beende();
     expect(screen.getByText('Tippen zum Vorspulen')).toBeInTheDocument();
+    fireEvent.pointerDown(document.querySelector('.kg-halle')!);
+    expect(buehne.props!.eilig).toBe(true);
+    expect(screen.queryByText('Tippen zum Vorspulen')).toBeNull();
+    // Der nächste Wurf läuft wieder normal und lässt sich wieder vorspulen.
+    beende();
+    expect(buehne.props!.eilig).toBe(false);
+    expect(screen.getByText('Tippen zum Vorspulen')).toBeInTheDocument();
   });
 
   it('nimmt die Ansage weg, sobald der nächste Wurf läuft', async () => {
@@ -187,5 +195,30 @@ describe('Kegeln online: viele Würfe der anderen', () => {
     beende();
     expect(buehne.props!.wurf).toBeNull();
     expect(screen.getByRole('button', { name: 'Wurf' })).toBeEnabled();
+  });
+
+  it('wartet mit dem ersten Wurf auf die Sicht, die zum Protokoll gehört', async () => {
+    await oeffne();
+    const wuerfe = dieAnderen(1).slice(0, 2);
+    // Die Nachricht ist da, aber der Tisch zeichnet noch einmal mit der alten Sicht.
+    act(() => netz.beiSicht?.(stand(wuerfe, 0).view));
+    expect(buehne.props!.wurf).toBeNull();
+    zeige(wuerfe, 0);
+    beende();
+    beende();
+    expect(buehne.props!.wurf).toBeNull();
+    expect(screen.getByRole('button', { name: 'Wurf' })).toBeEnabled();
+  });
+
+  it.each([[9, 9], [30, 2]])('zeigt nach dem Ende von %i verpassten Würfen noch %i, dann den Endstand', async (verpasst, gezeigt) => {
+    await oeffne();
+    const wuerfe = Array.from({ length: verpasst }, (_, i) => eintrag(i + 1, 1 + (Math.floor(i / 3) % 3), { bot: true }));
+    zeige(wuerfe, null, { sitze: 4, fertig: true });
+    for (let i = 0; i < gezeigt; i++) {
+      expect(screen.queryByRole('heading', { name: 'Spiel vorbei' })).toBeNull();
+      beende();
+    }
+    expect(buehne.props!.wurf).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Spiel vorbei' })).toBeInTheDocument();
   });
 });

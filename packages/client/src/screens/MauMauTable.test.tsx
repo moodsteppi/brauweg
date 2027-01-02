@@ -88,6 +88,17 @@ describe('Vergessene Ansage', () => {
     render(tisch());
     expect(screen.getByText('Kim hat Mau vergessen – Strafkarte')).toBeTruthy();
   });
+
+  it('nennt beim Zuschauen auch den vordersten Platz beim Namen', () => {
+    const zuschauen: Partial<MauMauSicht> = { ich: null, zuschauer: true, legal: [], mauFaellig: false, kannZiehen: false };
+    zustand([], { ...strafe(0), ...zuschauen });
+    render(tisch());
+    expect(screen.getByText('Lina hat Mau vergessen – Strafkarte')).toBeTruthy();
+    cleanup();
+    zustand([], { letzterZug: { sitz: 0, art: 'ziehen', anzahl: 2 }, ...zuschauen });
+    render(tisch());
+    expect(screen.getByText('Lina zieht 2')).toBeTruthy();
+  });
 });
 
 describe('Statuszeile nach einer Sieben', () => {

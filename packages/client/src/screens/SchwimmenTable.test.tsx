@@ -53,6 +53,14 @@ const tisch = () => <SchwimmenTable tableId="probe" deck={DECKS[0]!} szene="stub
 beforeEach(() => send.mockReset());
 afterEach(cleanup);
 
+describe('Zuschauen', () => {
+  it('nennt auch die Züge am vordersten Platz', () => {
+    zustand({ ich: null, zuschauer: true, hand: [], handPunkte: 0, letzterZug: { sitz: 0, art: 'klopfen' } });
+    render(tisch());
+    expect(screen.getByText('Sitz 0 macht zu!')).toBeTruthy();
+  });
+});
+
 describe('Abrechnung', () => {
   it('zeigt nach einer 31 beim Geben auch die nächste, wenn die erste weggetippt ist', async () => {
     zustand({ phase: 'wertung', amZug: null, runde: 1, wertung: abrechnung(1), weiterOffen: [0, 1, 2] });

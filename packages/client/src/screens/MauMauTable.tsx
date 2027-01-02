@@ -205,7 +205,8 @@ export function MauMauTable({
   // Was zuletzt geschah, in einer Zeile über der Ablage.
   const lz = v.letzterZug;
   let ereignis: string | null = null;
-  if (lz && lz.sitz !== ich) {
+  // `v.ich`, nicht `ich`: Wer zuschaut, hat keinen eigenen Sitz, auch nicht den, von dem aus er blickt.
+  if (lz && lz.sitz !== v.ich) {
     if (lz.art === 'ziehen') ereignis = tf('maumau.zieht', { name: nameOf(lz.sitz), n: lz.anzahl });
     else if (lz.art === 'passen') ereignis = tf('maumau.passt', { name: nameOf(lz.sitz) });
   }
@@ -215,7 +216,7 @@ export function MauMauTable({
     ereignis = tf('maumau.setztAus', { name: nameOf((lz.sitz + v.richtung + v.sitze) % v.sitze) });
   }
   if (lz?.art === 'karte' && lz.strafkarte) {
-    ereignis = lz.sitz === ich ? t('maumau.vergessenDu') : tf('maumau.vergessen', { name: nameOf(lz.sitz) });
+    ereignis = lz.sitz === v.ich ? t('maumau.vergessenDu') : tf('maumau.vergessen', { name: nameOf(lz.sitz) });
   }
 
   if (!ereignisZeigen) ereignis = null;
