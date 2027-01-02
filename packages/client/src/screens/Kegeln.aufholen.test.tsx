@@ -168,6 +168,13 @@ describe('Kegeln online: viele Würfe der anderen', () => {
     expect(screen.queryByText('Tippen zum Vorspulen')).toBeNull();
     for (let i = 0; i < 12; i++) beende();
     expect(screen.getByText('Tippen zum Vorspulen')).toBeInTheDocument();
+    fireEvent.pointerDown(document.querySelector('.kg-halle')!);
+    expect(buehne.props!.eilig).toBe(true);
+    expect(screen.queryByText('Tippen zum Vorspulen')).toBeNull();
+    // Der nächste Wurf läuft wieder normal und lässt sich wieder vorspulen.
+    beende();
+    expect(buehne.props!.eilig).toBe(false);
+    expect(screen.getByText('Tippen zum Vorspulen')).toBeInTheDocument();
   });
 
   it('nimmt die Ansage weg, sobald der nächste Wurf läuft', async () => {
