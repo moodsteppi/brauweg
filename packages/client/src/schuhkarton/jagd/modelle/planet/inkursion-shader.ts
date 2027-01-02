@@ -5,7 +5,7 @@
  *
  * Gezeichnet wird im Rahmen des Betrachters (x rechts, y oben, z zum Auge): Die beiden Erden stehen so von überall, auch von oben, ganz im Bild.
  */
-import { REICHT } from './treffer';
+import { JE_PUNKT, REICHT } from './treffer';
 import { ACHSE, PHASE, PORTAL, QUER } from './verlauf';
 import { FERNE } from './rahmen';
 import { HALBMESSER } from './shader';
@@ -103,7 +103,8 @@ export const INKURSION_PUNKTE = /* glsl */ `
   vec3 einschlaege(vec3 c, int k, vec3 q, float wolke, out float dunkel) {
     dunkel = 0.0;
     ivec2 ecke = ivec2(karte(q) * vec2(256.0, 128.0));
-    ecke.x *= TREFFER_JE / 4;
+    // So breit ist die Karte gebacken, auch wenn die sparsame Fassung nur den Anfang der Liste liest.
+    ecke.x *= ${JE_PUNKT / 4};
     // Der Rand wird mit Rauschen verbogen: Kein Krater ist ein Kreis.
     vec3 krumm = q + (vec3(rausch(q * 38.0), rausch(q * 38.0 + 5.0), rausch(q * 38.0 + 9.0)) - 0.5) * 0.032
       + (vec3(rausch(q * 110.0), rausch(q * 110.0 + 2.0), rausch(q * 110.0 + 7.0)) - 0.5) * 0.012;
@@ -363,6 +364,15 @@ export const INKURSION_PUNKTE = /* glsl */ `
     }
     float imTor = tor > 0.0 ? 1.0 - smoothstep(-px, px, torWeit) : 0.0;
 
+    // Die Front vom Kern: ein dünner heller Kreis, der gleich außerhalb der Körper beginnt, schnell hinausläuft und dabei dünner wird. Die Sterne hinter ihr zucken zur Seite.
+    float seit = uU - KERN, front = 6.0 + seit * 330.0, frontDa = seit > 0.0 && front < 26.0 && uU < IMPLOSION ? 1.0 - smoothstep(12.0, 26.0, front) : 0.0;
+    float frontDick = max(0.2 - front * 0.007, px * 0.8);
+    if (frontDa > 0.0) {
+      vec3 aussen = gWelt * (naechst / max(daneben, 0.01));
+      float ab = (daneben - front) / (frontDick * 4.0);
+      krumm = normalize(krumm - aussen * ab * exp(-ab * ab) * 0.045 * frontDa);
+    }
+
     vec3 c = weltall(krumm, pixel);
     c += vec3(0.05, 0.007, 0.004) * smoothstep(STOSS, STOSS + 0.06, uU) * (1.0 - uSog) * (0.4 + wolkig(d * 3.0));
     if (imTor > 0.0) c = mix(c, jenseits(krumm, pixel), imTor);
@@ -504,18 +514,16 @@ export const INKURSION_PUNKTE = /* glsl */ `
 
     // ---- der Kern ----
     if (uU > KERN - 0.012 && uU < IMPLOSION) {
-      float seit = uU - KERN;
       vec3 x = o + s * dot(-o, s);
       float weit = length(x);
       float blitz = smoothstep(-0.012, 0.004, seit) * exp(-max(seit, 0.0) / 0.012) * (1.0 - 0.45 * uRuhe);
-      float reicht = 1.0 + max(seit, 0.0) * 300.0;
-      c += vec3(3.0, 2.8, 2.5) * blitz * (exp(-pow(weit / (reicht * 0.6), 2.0)) + 0.4 * exp(-pow((weit - reicht) / (0.2 + reicht * 0.1), 2.0)));
+      // Nur die Mitte blitzt; was hinausläuft, ist allein die dünne Front.
+      c += vec3(3.0, 2.8, 2.5) * blitz * exp(-weit * weit / 2.2);
       float nach = smoothstep(-0.006, 0.01, seit);
       vec3 dreht = x / max(weit, 0.01);
       float strahl = pow(rausch(dreht * 7.0 + vec3(0.0, 0.0, uFunk * 0.3)), 4.0) + 0.6 * pow(rausch(dreht * 19.0 + vec3(uFunk * 0.5)), 5.0);
       c += (vec3(2.0, 1.5, 0.9) * exp(-weit * weit / (0.5 + 1.6 * uSog)) + vec3(2.2, 0.75, 0.1) * strahl * exp(-weit / (2.4 - 1.6 * uSog))) * nach * (0.4 + 0.6 * uSog);
-      float front = max(seit - 0.006, 0.0) * 190.0;
-      if (front > 0.0 && front < 15.0) c += vec3(1.3, 1.0, 0.8) * exp(-pow((weit - front) / (0.07 + front * 0.01), 2.0)) * (1.0 - front / 15.0) * 0.9;
+      if (frontDa > 0.0) c += vec3(2.6, 2.4, 2.2) * exp(-pow((weit - front) / frontDick, 2.0)) * frontDa;
     }
 
     // ---- Sog: heißer, und in den Punkt gezogene Fäden ----

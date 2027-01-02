@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ALLE, backeKarte, BREIT, HOCH, JE_PUNKT, liste, trefferAuf } from './treffer';
 import { FLUEGE } from './verlauf';
 import { widerschein } from './fenster';
+import { INKURSION_PUNKTE } from './inkursion-shader';
 
 describe('die Treffer in der Karte', () => {
   it('kennt jeden Treffer genau einmal, mit Ort, Zeit und Stärke', () => {
@@ -25,6 +26,9 @@ describe('die Treffer in der Karte', () => {
         expect(wer.some((w) => w === f || w.ziel[0] * f.ziel[0] + w.ziel[1] * f.ziel[1] + w.ziel[2] * f.ziel[2] > 0.999), `${f.nr}`).toBe(true);
       }
     }
+  });
+  it('liest die Karte in beiden Güten in der Breite, in der sie gebacken ist', () => {
+    expect(INKURSION_PUNKTE).toContain(`ecke.x *= ${JE_PUNKT / 4};`);
   });
   it('wirft nur beim Portal, beim Stoß, beim Kern und beim letzten Ring Licht in den Raum', () => {
     for (const u of [0, 0.3, 0.5, 0.62, 0.92]) expect(widerschein(u), `${u}`).toBeLessThan(0.02);
