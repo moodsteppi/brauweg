@@ -5,6 +5,7 @@
  *
  * Gezeichnet wird im Rahmen des Betrachters (x rechts, y oben, z zum Auge): Die beiden Erden stehen so von überall, auch von oben, ganz im Bild.
  */
+import { REICHT } from './treffer';
 import { ACHSE, PHASE, PORTAL, QUER } from './verlauf';
 import { FERNE } from './rahmen';
 import { HALBMESSER } from './shader';
@@ -93,51 +94,87 @@ export const INKURSION_PUNKTE = /* glsl */ `
 
   // ---------------------------------------------------------------- Die Oberfläche
 
+  vec4 wer(int k, ivec2 ecke) { return k == 0 ? texelFetch(tKarte0, ecke, 0) : texelFetch(tKarte1, ecke, 0); }
+
   /** Was die Treffer an der Stelle q der Erde k anrichten. dunkel: wie weit dort die Lichter aus sind. */
   vec3 einschlaege(vec3 c, int k, vec3 q, float wolke, out float dunkel) {
     dunkel = 0.0;
-    vec2 ecke = karte(q);
-    vec4 wer = k == 0 ? texelFetch(tKarte0, ivec2(ecke * vec2(256.0, 128.0)), 0) : texelFetch(tKarte1, ivec2(ecke * vec2(256.0, 128.0)), 0);
+    ivec2 ecke = ivec2(karte(q) * vec2(256.0, 128.0));
+    ecke.x *= TREFFER_JE / 4;
+    // Der Rand wird mit Rauschen verbogen: Kein Krater ist ein Kreis.
+    vec3 krumm = q + (vec3(rausch(q * 38.0), rausch(q * 38.0 + 5.0), rausch(q * 38.0 + 9.0)) - 0.5) * 0.032
+      + (vec3(rausch(q * 110.0), rausch(q * 110.0 + 2.0), rausch(q * 110.0 + 7.0)) - 0.5) * 0.012;
+    // So weit reicht die Liste: Bis dahin muss jeder Treffer verblasst sein.
+    float reicht = ${REICHT.toFixed(2)};
+    int letzter = int(wer(k, ecke + ivec2(TREFFER_JE / 4 - 1, 0)).a * 255.0 + 0.5) - 1;
+    if (letzter >= 0) reicht = min(reicht, length(q - texelFetch(tTreffer, ivec2(letzter, 0), 0).xyz));
     for (int j = 0; j < TREFFER_JE; j++) {
-      int nr = int(wer[j] * 255.0 + 0.5) - 1;
-      if (nr < 0) continue;
+      int nr = int(wer(k, ecke + ivec2(j / 4, 0))[j % 4] * 255.0 + 0.5) - 1;
+      if (nr < 0) break;
       vec4 a = texelFetch(tTreffer, ivec2(nr, 0), 0), b = texelFetch(tTreffer, ivec2(nr, 1), 0);
       float alter = uU - a.w;
       if (alter < 0.0) continue;
-      float gross = 0.03 + 0.06 * b.x, weit = length(q - a.xyz);
-      float zackig = weit * (0.7 + 0.6 * rausch(q * 31.0 + float(nr))) ;
-      float jung = exp(-alter / 0.035);
-      // Brandfleck, darin der Krater: erst weißglühend, beim Abkühlen bekommt er eine dunkle, rissige Haut.
-      float russ = (1.0 - smoothstep(gross * 0.7, gross * (1.8 + 1.4 * rausch(q * 55.0)), zackig)) * 0.7;
-      c = mix(c, vec3(0.02, 0.013, 0.012), russ);
-      if (zackig < gross * 1.7) {
-        float loch = 1.0 - smoothstep(gross * 0.6, gross, zackig);
-        float korn = rausch(q * 120.0 + float(nr)) * 0.65 + rausch(q * 290.0) * 0.35;
-        // Die Haut reißt in Adern auf, dazwischen bleibt es dunkel.
-        float ader = 1.0 - abs(2.0 * rausch(q * 75.0 + float(nr) * 7.0) - 1.0);
-        float offen = max(smoothstep(0.75 - 0.5 * jung, 0.95, ader), jung * smoothstep(0.25, 0.7, korn));
-        float mitte = 1.0 - smoothstep(0.0, gross * 0.5, zackig);
-        c = mix(c, glut(0.22 + 0.55 * jung + 0.25 * mitte + 0.2 * korn), loch * max(offen, mitte * jung));
-        // Der aufgeworfene Wall: außen dunkel, der Grat glimmt.
-        float wall = (zackig - gross * 1.12) / (gross * 0.13);
-        c = mix(c, vec3(0.07, 0.045, 0.035) * (0.5 + korn), exp(-wall * wall * 0.4) * 0.7);
-        c += glut(0.3 + 0.35 * jung) * exp(-wall * wall) * korn * (0.2 + 0.8 * jung);
+      float fern = length(q - a.xyz), da = 1.0 - smoothstep(reicht * 0.7, reicht, fern);
+      if (da <= 0.0) continue;
+      float gross = (0.022 + 0.07 * b.x * b.x) * (0.8 + 0.4 * wuerfel(vec3(float(nr), 2.0, 7.0))), weit = length(krumm - a.xyz);
+      float jung = exp(-alter / 0.022), warm = exp(-alter / 0.09);
+      float korn = rausch(q * 130.0 + float(nr)) * 0.6 + rausch(q * 310.0) * 0.4;
+      // Dunkler Ruß, nach außen ausgefranst.
+      float russ = (1.0 - smoothstep(gross * 0.8, gross * (1.7 + 1.8 * rausch(q * 47.0 + float(nr))), weit)) * (0.3 + 0.4 * korn);
+      c = mix(c, vec3(0.035, 0.024, 0.02), russ * da);
+      // Ausgeworfene Strahlen: erst glühend, dann bleiben sie als dunkle Streifen.
+      vec3 radial = normalize(q - a.xyz * dot(q, a.xyz) + vec3(1e-4));
+      float strahl = smoothstep(0.58, 0.85, rausch(radial * 4.0 + float(nr)) * 0.75 + rausch(q * 60.0) * 0.25) * (1.0 - smoothstep(gross, gross * (1.8 + 2.2 * rausch(radial * 2.3)), weit)) * smoothstep(gross * 0.8, gross * 1.2, weit);
+      // Helle und dunkle Auswurfdecke gemischt, sonst sähe jeder alte Treffer wie ein Seeigel aus.
+      c = mix(c, mix(vec3(0.05, 0.032, 0.026), vec3(0.24, 0.17, 0.13), korn), strahl * 0.35 * da);
+      c += glut(0.35 + 0.25 * korn) * strahl * jung * da * 0.45 * step(0.5, b.y);
+      // Das Loch: ein heller Kern, der schnell zu dunklem, rissigem Gestein abkühlt, in dem nur noch Nester glimmen.
+      if (weit < gross * 1.6) {
+        float loch = (1.0 - smoothstep(gross * 0.75, gross * 1.05, weit)) * da;
+        float mitte = 1.0 - smoothstep(0.0, gross * 0.8, weit);
+        vec3 stein = vec3(0.085, 0.055, 0.044) * (0.3 + 1.4 * korn);
+        float ader = 1.0 - abs(2.0 * rausch(krumm * 90.0 + float(nr) * 7.0) - 1.0);
+        stein += glut(0.38 + 0.3 * korn) * smoothstep(0.9 - 0.25 * warm, 0.99, ader) * warm * (0.3 + 0.7 * mitte);
+        stein += glut(0.45) * smoothstep(0.72, 0.9, korn) * mitte * warm;
+        c = mix(c, stein, loch);
+        c += glut(min(1.05, 0.45 + 0.55 * mitte + 0.25 * korn)) * loch * jung * (0.35 + 0.65 * max(mitte, korn));
+        // Der Wall: sein Grat fängt Licht und glimmt, solange er frisch ist.
+        float wall = (weit - gross * 1.1) / (gross * 0.12);
+        c = mix(c, vec3(0.16, 0.11, 0.085) * (0.4 + korn), exp(-wall * wall) * 0.6 * da);
+        c += glut(0.38 + 0.35 * korn) * exp(-wall * wall * 2.0) * jung * da;
       }
-      // Speichen aus Auswurf.
-      float spei = rausch(normalize(q - a.xyz * dot(q, a.xyz) + vec3(1e-4)) * 7.0 + float(nr));
-      c += vec3(0.5, 0.13, 0.02) * smoothstep(0.62, 0.85, spei) * (1.0 - smoothstep(gross, gross * 3.6, weit)) * jung;
       // Sein Feuerschein liegt warm auf Wolken und Boden ringsum.
-      c += vec3(1.1, 0.42, 0.1) * exp(-weit * weit / (gross * gross * 14.0)) * jung * (0.25 + 0.6 * wolke) * b.x;
-      // Blitz, und der Druck läuft als Ring durch die Wolken.
-      c += vec3(2.6, 2.0, 1.3) * exp(-alter / 0.0035) * exp(-weit * weit / (gross * gross * 2.5)) * (0.35 + 0.65 * b.y) * (1.0 - 0.6 * uRuhe);
-      float ring = alter * 5.5;
-      if (ring < 0.42) {
-        float saum = (weit - ring) / (0.008 + ring * 0.035);
-        c += vec3(0.75, 0.7, 0.68) * exp(-saum * saum) * (1.0 - ring / 0.42) * (0.2 + 0.8 * wolke) * b.x;
+      c += vec3(1.1, 0.42, 0.1) * exp(-fern * fern / (gross * gross * 9.0)) * jung * (0.25 + 0.6 * wolke) * b.x * da;
+      // Blitz, und der Druck läuft als weiche Welle durch die Wolken.
+      c += vec3(2.6, 2.0, 1.3) * exp(-alter / 0.0035) * exp(-weit * weit / (gross * gross * 2.5)) * (0.35 + 0.65 * b.y) * (1.0 - 0.6 * uRuhe) * da;
+      float ring = alter * 5.0;
+      if (ring < 0.3) {
+        float saum = (fern - ring) / (0.01 + ring * 0.09);
+        c += vec3(0.62, 0.6, 0.6) * exp(-saum * saum) * (1.0 - ring / 0.3) * (0.15 + 0.85 * wolke) * b.x * (0.6 + 0.8 * rausch(q * 60.0)) * da;
       }
-      dunkel = max(dunkel, (1.0 - smoothstep(gross * 2.5, gross * 4.5, weit)) * min(1.0, alter * 60.0));
+      dunkel = max(dunkel, (1.0 - smoothstep(gross * 2.2, gross * 3.8, fern)) * min(1.0, alter * 60.0) * da);
     }
     return c;
+  }
+
+  /**
+   * Gerissene Kruste über dem, was schon da ist (c). p: Ort, mass: Schollen je Einheit, hitze: wie heiß darunter. Die Fugen sind verschieden breit und hell, ihr Kern gelbweiß, sie
+   * strahlen in die Ränder, und jede Scholle liegt ein wenig anders gekippt zum Licht.
+   */
+  vec3 gerissen(vec3 c, vec3 p, float mass, float hitze, float deckt) {
+    vec3 x = p * mass + (vec3(rausch(p * mass * 1.7), rausch(p * mass * 1.7 + 4.0), rausch(p * mass * 1.7 + 8.0)) - 0.5) * 1.3;
+    vec2 s = schollen(x);
+    float streu = rausch(x * 0.6 + 2.0), stark = rausch(x * 1.4 + 11.0);
+    float breit = (0.012 + 0.3 * streu * streu * streu) * (0.35 + hitze);
+    float kern = 1.0 - smoothstep(breit * 0.35, breit, s.x);
+    // Gekippte Schollen: manche fangen Licht, manche liegen im Schatten, und an einer Seite steht eine helle Bruchkante.
+    float kipp = s.y - 0.5;
+    vec3 platte = c * (1.0 + kipp * 0.9) * mix(1.0, 0.55, smoothstep(0.35, 1.0, hitze) * deckt);
+    platte += glut(0.2 + 0.25 * hitze) * smoothstep(0.05, 0.4, kipp) * (1.0 - smoothstep(breit, breit + 0.28, s.x)) * hitze;
+    // Der Schein aus der Fuge auf die Ränder daneben.
+    platte += vec3(0.75, 0.17, 0.02) * exp(-max(s.x - breit, 0.0) / (0.06 + 0.16 * streu)) * hitze * (0.35 + stark) * 0.65;
+    float heiss = clamp(hitze * (0.45 + 1.1 * stark) * (0.75 + 0.5 * (1.0 - s.x / max(breit, 1e-3))), 0.0, 1.08);
+    return mix(platte, glut(heiss), kern * smoothstep(0.08, 0.3, hitze * (0.4 + stark)));
   }
 
   /** Die ganze Oberfläche der Erde k am Ort q. hin: Richtung zur anderen, in denselben Maßen. N: die Neigung im Raum. */
@@ -171,14 +208,11 @@ export const INKURSION_PUNKTE = /* glsl */ `
       float winkel = acos(clamp(zu, -1.0, 1.0)), front = stoss * 3.35;
       winkel += (rausch(q * 6.0) - 0.5) * 0.22;
       if (winkel < front) {
-        float hitze = exp(-winkel * 1.1) * (1.0 - 0.3 * smoothstep(0.0, 0.25, uU - STOSS - 0.08));
-        vec2 s = schollen(q * 13.0 + (rausch(q * 33.0) - 0.5) * 0.9);
-        vec2 g = schollen(q * 5.5 + 3.0 + (vec3(rausch(q * 9.0), rausch(q * 9.0 + 4.0), rausch(q * 9.0 + 8.0)) - 0.5) * 1.6);
-        float fein2 = 1.0 - smoothstep(0.015, 0.05 + 0.22 * hitze, s.x);
-        float grob = 1.0 - smoothstep(0.02, 0.07 + 0.2 * hitze, g.x);
-        c = mix(c, vec3(0.032, 0.02, 0.018) * (0.6 + s.y), smoothstep(0.15, 0.6, hitze + 0.2) * 0.62);
-        c += glut(0.22 + 0.75 * hitze) * max(grob, fein2 * (0.35 + hitze));
-        c += glut(hitze) * smoothstep(0.45, 1.0, hitze) * 0.6;
+        float hitze = exp(-winkel * 1.0) * (1.0 - 0.3 * smoothstep(0.0, 0.25, uU - STOSS - 0.08));
+        // Grobe Platten zuerst, darin feine Sprünge.
+        c = gerissen(c, q, 5.5, clamp(hitze * 1.15 + 0.12, 0.0, 1.0), 0.8);
+        c = gerissen(c, q + 7.0, 15.0, hitze * 0.75, 0.35);
+        c += glut(hitze) * smoothstep(0.55, 1.0, hitze) * 0.45 * rausch(q * 24.0);
       }
       if (stoss < 1.0) {
         float saum = (winkel - front) / 0.06;
@@ -195,12 +229,10 @@ export const INKURSION_PUNKTE = /* glsl */ `
     // Große Flecken, in denen es heißer oder schon erkaltet ist, sonst sähe alles gleich aus.
     float fleck = wolkig(fluss * 0.55);
     float h = clamp(hitze * (0.25 + 1.5 * fleck), 0.0, 1.05);
-    vec2 s = schollen(fluss * 1.6 + (rausch(fluss * 5.0) - 0.5) * 0.7);
-    vec2 f = schollen(fluss * 4.2 + 9.0);
-    float riss = max(1.0 - smoothstep(0.02, 0.05 + 0.3 * h * h, s.x), (1.0 - smoothstep(0.02, 0.09, f.x)) * 0.6 * h);
     float grund = rausch(fluss * 3.7) * 0.6 + rausch(fluss * 9.0) * 0.4;
-    vec3 kruste = vec3(0.045, 0.021, 0.018) * (0.4 + s.y + grund) + glut(h * 0.55 * smoothstep(0.4, 0.9, grund));
-    return mix(kruste, glut(h * (0.55 + 0.55 * grund)), riss);
+    vec3 kruste = vec3(0.07, 0.033, 0.027) * (0.35 + 1.4 * grund) + glut(h * 0.5 * smoothstep(0.45, 0.9, grund));
+    vec3 c = gerissen(kruste, fluss * 0.5, 3.2, h, 0.9);
+    return gerissen(c, fluss * 0.5 + 9.0, 8.0, h * 0.7, 0.3);
   }
 
   // ---------------------------------------------------------------- Das Portal und der Raum dahinter
@@ -227,8 +259,21 @@ export const INKURSION_PUNKTE = /* glsl */ `
     float r = length(p), ab = r - halb, w = atan(p.y, p.x);
     float flirr = uRuhe > 0.5 ? 1.0 : 0.85 + 0.3 * rausch(vec3(w * 24.0, uFunk * 9.0, uU * 300.0));
     float dick = max(0.028, pixel * 0.9);
-    vec3 c = vec3(3.6, 3.5, 3.4) * exp(-pow(ab / (dick * 1.4), 2.0)) * flirr;
-    c += vec3(1.5, 0.95, 0.6) * exp(-abs(ab) / 0.1) * 0.7 * flirr + vec3(0.35, 0.2, 0.4) * exp(-abs(ab) / 0.7) * 0.45;
+    // Der Rand ist ein Schlauch aus Plasma: Er wallt, ist stellenweise dicker, und Schlieren laufen an ihm entlang. Gerechnet auf einem Kreis, damit keine Naht entsteht.
+    vec2 kreis = vec2(cos(w), sin(w));
+    float lauf = uRuhe > 0.5 ? 0.0 : uFunk * 1.3 + uU * 60.0;
+    float wall = rausch(vec3(kreis * 7.0, lauf)) - 0.5, fein2 = rausch(vec3(kreis * 23.0, lauf * 2.3)) - 0.5;
+    float ab2 = ab + wall * 0.16 + fein2 * 0.07;
+    vec2 zieh = vec2(cos(w - lauf * 0.25 - ab * 1.8), sin(w - lauf * 0.25 - ab * 1.8));
+    float plasma = rausch(vec3(zieh * 12.0, ab * 4.0 - lauf * 0.6)) * 0.65 + rausch(vec3(zieh * 31.0, ab * 11.0)) * 0.35;
+    vec3 c = vec3(3.6, 3.5, 3.4) * exp(-pow(ab2 / (dick * 1.6 + 0.02), 2.0)) * flirr;
+    c += mix(vec3(1.7, 0.55, 0.18), vec3(1.6, 1.25, 1.5), plasma) * exp(-abs(ab2) / (0.09 + 0.22 * plasma * plasma)) * smoothstep(0.3, 0.85, plasma) * 1.5;
+    c += vec3(0.35, 0.2, 0.45) * exp(-abs(ab) / 0.75) * 0.5;
+    // Feine Blitze, die vom Rand ausschlagen und gleich wieder weg sind.
+    float takt = floor(lauf * 5.0);
+    float ader = 1.0 - abs(2.0 * rausch(vec3(kreis * 16.0 + (rausch(vec3(kreis * 30.0, ab * 9.0)) - 0.5) * 1.6, ab * 3.5 + takt * 7.3)) - 1.0);
+    float wo = step(0.6, rausch(vec3(kreis * 3.0, takt * 1.7)));
+    c += vec3(2.2, 2.0, 2.8) * smoothstep(0.955, 0.995, ader) * exp(-abs(ab) / 0.32) * wo * (1.0 - 0.7 * uRuhe);
     // Funken: jeder löst sich an einer Stelle des Rands und fliegt geradeaus weiter, in der Richtung, in der der Rand dort läuft.
     const int FUNKEN = 46;
     float zeit = uFunk * 1.6 + uU * 90.0;
@@ -296,7 +341,10 @@ export const INKURSION_PUNKTE = /* glsl */ `
       torOrt = o + s * tor - PORT;
       torWeit = length(torOrt) - PHALB * uWeite;
       // Neben dem Rand bricht das Licht ein wenig.
-      krumm = normalize(krumm + (gWelt * normalize(torOrt + vec3(1e-4))) * 0.012 * exp(-pow(torWeit / 0.35, 2.0)) * sign(torWeit));
+      float nah = exp(-pow(torWeit / 0.55, 2.0));
+      vec3 hinaus = gWelt * normalize(torOrt + vec3(1e-4)), herum = cross(hinaus, gWelt * HIN);
+      float beben = uRuhe > 0.5 ? 0.0 : rausch(torOrt * 2.6 + uFunk * 2.0) - 0.5;
+      krumm = normalize(krumm + (hinaus * (0.05 * sign(torWeit) + 0.03 * beben) + herum * 0.035) * nah);
     }
     float imTor = tor > 0.0 ? 1.0 - smoothstep(-px, px, torWeit) : 0.0;
 
