@@ -1,6 +1,7 @@
 /** Stellt die Menschen hin: Ort, Haltung, Schatten. Regeln kennt diese Datei keine. */
 import { Group, Quaternion, Vector3, type Matrix4 } from 'three';
 
+import { WASSERSPIEGEL } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { flaecheUnter } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { KNALLUM, LOSUM } from '@brauweg/schuhkarton-kern/jagd/eimerplatz';
 import { imWasser } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
@@ -32,6 +33,9 @@ import { hub, schlupfhaltung, weiseVon } from './schlupf';
 import { KURBELPLATZ } from './modelle/wildgarten/kurbelmass';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { ortVon, type Ablaufbild } from './spielablauf';
+
+/** So hoch über den Füßen muss das Wasser stehen, damit jemand darin ist. Ganz oben treibt man mit dem Scheitel am Spiegel, das ist tiefer. */
+const GESICHT = 0.9;
 
 /**
  * `rest`: Sekunden, bis ein Umgeworfener wieder steht. `schlupf`: in welches Versteck er gerade schlüpft oder aus welchem heraus. `sabotage`: welche er angefangen hat und
@@ -328,7 +332,8 @@ export class Figuren {
 
       const netz = f.netzuhr.bild(!inHand && !imAuto && !reitet ? l.netz ?? null : null, dt);
       // In der Hand sagt das Bild, wo sie ist: Die Hand zieht sie auch aus dem Wasser heraus.
-      const nass = imWasser(inHand ? gruppe.position : o);
+      // Erst wenn das Gesicht eintaucht: Wer durch die Luke springt, ist vorher noch in der Luft und hat keine Blase um den Kopf.
+      const wo = inHand ? gruppe.position : o, nass = imWasser(wo) && wo.y < WASSERSPIEGEL - GESICHT;
       f.trocken = nass ? 0 : f.trocken + dt;
       const { name, tempo } = haltungAus({ imWasser: nass, trocken: f.trocken, zustand, netz, kurbel: kurbelt ? this.kurbel : null, blatt: l.blatt ? { ...l.blatt, fuesse: o.y } : null, tempo: l.tempo, amBoden: l.amBoden, hoch: hochVon(l), rest: l.liegt ?? SCHLAG.liegen - (f.geworfen ?? 0), klebt: !!l.klebt, schlupf: l.schlupf, sabotage: m.zustand === 'sabotiert' && b.bis.eimer.lage !== 'steht' && !b.bis.streiche.some((s) => s.mensch === id && s.stufe !== 'vorbei') ? { nr: EIMERGRIFF, t: zeit - b.bis.eimer.seit! } : sabotage.get(id) ?? null, takt: m.zustand === 'zappelt' ? taktVon(eigen ? b.neu : b.bis, id) : undefined, tanzt: m.tanzt === undefined ? undefined : Math.max(1e-3, zeit - m.tanzt), imAuto: imAuto && !reitet, ritt: reitet && { lage: reitet.lage, anWand: l.ritt ? l.ritt.nx !== 0 || l.ritt.nz !== 0 : false } });
       if (springt) f.modell.zustand(springt); else f.modell.zustand(name, tempo);

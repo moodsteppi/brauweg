@@ -142,7 +142,7 @@ function form(fein: boolean): BufferGeometry {
   for (let i = 0, n = fein ? 70 : 26; i < n; i++) { const x = W.x0 + 0.5 + ((i * 3.77) % 15.6), z = W.z0 + 0.5 + ((i * 1.93) % 5.1); punkt(ART.schwebt, [x, kieshoehe(x, z) + 0.6 + ((i * 2.31) % 9.6), z], [0.022 + 0.02 * ((i * 5) % 4) / 3, i * 1.7], [0.5, 0.4, 0.4], i % 3 ? '#d8fff2' : '#ffe9c8'); }
   for (let s = 0; s < SCHUEBE; s++) for (let j = 0, n = fein ? 12 : 7; j < n; j++) punkt(ART.schub, [W.x0, 1, W.z0], [0.03 + 0.055 * ((j * 3) % 5) / 4, 0], [s, (j * 0.37) % 1, j * 1.31 + s]);
 
-  for (let s = 0; s < PLATSCHER; s++) for (let j = 0, n = fein ? 14 : 8; j < n; j++) punkt(ART.tropfen, [W.x0, 1, W.z0], [0.035 + 0.05 * ((j * 3) % 4) / 3, 0], [s, ((j * 5) % 9) / 9, j + s * 0.4]);
+  for (let s = 0; s < PLATSCHER; s++) for (let j = 0, n = fein ? 14 : 8; j < n; j++) punkt(ART.tropfen, [W.x0, 1, W.z0], [0.06 + 0.07 * ((j * 3) % 4) / 3, 0], [s, ((j * 5) % 9) / 9, j + s * 0.4]);
   const flach = (a: number, b: number, c: number, d: number): void => viereck(ART.rand, [[a, RANDHOCH, d], [b, RANDHOCH, d], [b, RANDHOCH, c], [a, RANDHOCH, c]], RUNDUM, [1, 1]), K = DECKEL.luke, e = 0.16;
   for (const [q, s] of [[BECKEN, 1], [K, -1]] as const) { flach(q.x0, q.x1, q.z0, q.z0 + e * s); flach(q.x0, q.x1, q.z1 - e * s, q.z1); flach(q.x0, q.x0 + e * s, q.z0, q.z1); flach(q.x1 - e * s, q.x1, q.z0, q.z1); }
 
