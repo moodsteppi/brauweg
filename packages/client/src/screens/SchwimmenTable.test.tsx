@@ -59,7 +59,7 @@ describe('Abrechnung', () => {
     const { rerender } = render(tisch());
     expect(screen.getByRole('heading', { name: 'Runde 1' })).toBeTruthy();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button'));
-    expect(send).toHaveBeenLastCalledWith({ type: 'weiter' });
+    expect(send).toHaveBeenLastCalledWith({ type: 'weiter', runde: 1 });
     expect(screen.queryByRole('dialog')).toBeNull();
 
     // Dieselbe Abrechnung, nur mit meinem „Weiter“: Sie bleibt weg.

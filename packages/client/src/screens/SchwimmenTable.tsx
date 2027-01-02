@@ -265,7 +265,7 @@ export function SchwimmenTable({
         </div>
       </div>
 
-      {error && <p className="doko-error">{error}</p>}
+      {error && <p className="doko-error doko-error--tisch">{error}</p>}
 
       <div className="doko-me">
         <span className="doko-me-avatar">
@@ -351,7 +351,7 @@ export function SchwimmenTable({
               <button
                 className="primary mau-weiter"
                 onClick={() => {
-                  sende({ type: 'weiter' });
+                  sende({ type: 'weiter', runde: v.wertung!.runde });
                   setAbrechnungWeg(v.wertung!.runde);
                 }}
               >

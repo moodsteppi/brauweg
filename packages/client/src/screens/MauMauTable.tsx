@@ -309,7 +309,7 @@ export function MauMauTable({
         </div>
       </div>
 
-      {error && <p className="doko-error">{t(error)}</p>}
+      {error && <p className="doko-error doko-error--tisch">{t(error)}</p>}
 
       <div className="doko-me">
         <span className="doko-me-avatar">
