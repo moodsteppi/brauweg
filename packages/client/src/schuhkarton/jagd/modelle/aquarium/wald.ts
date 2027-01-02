@@ -4,7 +4,8 @@
  */
 import { Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector4 } from 'three';
 
-import { RIFFHOEHLE, RIFFSIMS, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { RIFFHOEHLE, RIFFSIMS, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import type { Uniformen } from '../../../modelle/stil-haus';
@@ -86,7 +87,10 @@ export const ANEMONEN: readonly { x: number; y?: number; z: number; r: number; h
   { x: 51.35, y: RIFFHOEHLE.dach, z: 61.1, r: 0.34, hoch: 0.62, n: 30, unten: '#8a2f78', oben: '#ff8fc4' }, { x: 49.5, y: RIFFSIMS.hoehe, z: 61.75, r: 0.26, hoch: 0.5, n: 24, unten: '#2f6f8a', oben: '#8ff0e0' }, { x: 62.6, z: 62.55, r: 0.42, hoch: 0.75, n: 36, unten: '#a04a2a', oben: '#ffc766' }, { x: 53.0, z: 59.1, r: 0.3, hoch: 0.5, n: 26, unten: '#4a3a9a', oben: '#b6a2ff' }, { x: 58.9, z: 60.9, r: 0.26, hoch: 0.45, n: 22, unten: '#2a7a5a', oben: '#a8f09a' },
 ];
 
-function halme(w: Zufall, fein: boolean): Halm[] {
+/** So weit um eine Kiste wächst nichts: neben ihr nicht, und hinter ihr nicht, wohin der Deckel klappt. */
+const KISTENPLATZ = { x: KASTENMASS.b / 2 + 0.15, z: KASTENMASS.t / 2 + 0.3 };
+
+export function halme(w: Zufall, fein: boolean): Halm[] {
   const aus: Halm[] = [];
   for (const b of WALD) {
     const n = fein ? b.n : Math.ceil(b.n * 0.62), topf = b.rot ? ROT : GRUEN, farbe = Math.floor(w() * topf.length);
@@ -104,6 +108,8 @@ function halme(w: Zufall, fein: boolean): Halm[] {
     if (h < 0.1 || (x < RIFFHOEHLE.x1 + 0.2 && z > RIFFHOEHLE.z0 - 0.1) || Math.hypot(x - WRACK.x, z - WRACK.z) < WRACK.r + 0.1 || (x > WASSERHAUT.unten.x0 - 0.3 && x < WASSERHAUT.unten.x1 + 0.3 && z < 59.4)) continue;
     const [unten, oben] = GRUEN[i % 4]!; aus.push({ x, y: h - 0.03, z, hoch: (0.25 + 0.55 * w()) * weich(0.05, 0.2, h), breit: 0.03 + 0.025 * w(), dreh: w() * 6.28, neigt: 0.3 + w() * 0.5, ab: w() * 6.28, art: 'gras', unten, oben });
   }
+  // Was mitten aus einer Kiste wüchse, rückt neben sie.
+  for (const h of aus) for (const k of UNTERWASSERKISTEN) if (Math.abs(h.y - k.y) < 0.5 && Math.abs(h.x - k.x) < KISTENPLATZ.x && Math.abs(h.z - k.z) < KISTENPLATZ.z) h.x = k.x + (h.x < k.x ? -KISTENPLATZ.x : KISTENPLATZ.x);
   return aus;
 }
 

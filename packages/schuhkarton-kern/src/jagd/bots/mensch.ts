@@ -12,7 +12,7 @@
  * Laufen ohne `folge` gilt bis zur nächsten Aktion, auch der Sprungknopf: Wer noch einmal springen will, lässt ihn
  *   dazwischen los. Zahlen: bots/werte.ts.
  */
-import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
+import { ABLAGEN, AUSGAENGE, LAERMORT, DURCHGAENGE, FLIEGERWEG, FARBWEG, ROHRGAENGE, STEIGWEG, KAESTEN, KARTONWEGE, KASTENMASS, LEITER, STREICHE, TERRARIUMPLATZ, WERKZEUG_FUER, flaecheUnter, freieSicht, imKarton, istFrei, versteckBei } from '../arena.js';
 import { imWasser, vorFisch } from '../beckenleben.js';
 import { wirdGefuehrt } from '../bewegung.js';
 import { WARTEPLATZ, hinterGlas } from '../biosphaere.js';
@@ -409,7 +409,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       const knoten = knotenBei(netz(), { ...p, y }, 1), treu = m.vorhaben?.art === was.art && m.vorhaben.knoten === knoten ? VORHABEN.treue : 0, w = knoten < 0 ? Infinity : karte.dauer[knoten]! + dazu - treu;
       if (w < wert) { wert = w; beste = { ...was, knoten, ort: { x: p.x, y, z: p.z }, seit: k.zeit }; }
     };
-    for (const w of s.werkzeuge) if (!w.da) nimm({ art: 'holen' }, w, w.y, 0);
+    for (const w of s.werkzeuge) if (!w.da) nimm({ art: 'holen' }, w, w.y, w.art === WERKZEUG_FUER.wurmloch ? -VORHABEN.ring : 0);
     for (const d of AUSGAENGE) if (!m.kennt.has(d.nr)) nimm({ art: 'hinsehen', nr: d.nr }, d.a, d.a.y, VORHABEN.hinsehen + m.laune[d.nr]!);
     // Überall war er schon: Dann hat er etwas übersehen und fängt von vorn an.
     if (m.abgesucht.size === ABLAGEN.length) m.abgesucht.clear();

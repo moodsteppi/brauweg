@@ -1,8 +1,8 @@
 /** Das große Aquarium: hinein und hinaus, Schwimmen, Fische, Quallen, die Hand im Wasser, Kisten und der Ausgang durch den Filter. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BECKEN, DECKEL, FILTERKASTEN, FILTERKLAPPE, FILTERPLATZ, QUALLENFELD, REITFISCHE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WASSERSPIEGEL } from '../src/jagd/aquarium.js';
-import { DURCHGAENGE, FEST, KAESTEN, istFrei, kreisGegen, stehtImWeg } from '../src/jagd/arena.js';
+import { BECKEN, DECKEL, FILTERKASTEN, FILTERKLAPPE, FILTERPLATZ, HOEHLENECKE, QUALLENFELD, REITFISCHE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WASSERSPIEGEL } from '../src/jagd/aquarium.js';
+import { DURCHGAENGE, FEST, KAESTEN, KASTENMASS, istFrei, kreisGegen, stehtImWeg } from '../src/jagd/arena.js';
 import { freierWeg } from '../src/jagd/beckenkoerper.js';
 import { WASSER, fischlage, imWasser, quallenlage } from '../src/jagd/beckenleben.js';
 import { lauffigurVon, menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
@@ -87,6 +87,16 @@ test('Man schwimmt überallhin, steckt nirgends, und niemand fällt aus dem Beck
 test('Wer am Rand von Wrack, Sims oder Höhle hinabsinkt, rutscht daneben und steckt nie darin', () => {
   for (const [x, y, z] of [[54.72, 2.2, 61.2], [56.4, 2.2, 60.4], [50.75, 7, 62.5], [49, 7, 61.25], [49, 3.5, 59.85]] as const) for (const [lx, lz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const)
     schwimme(schwimmer({ x, y, z }), lx, lz, false, 4, (f) => assert.equal(fehlerhaft(f, [], HAUS), null));
+});
+
+test('Neben keiner Kiste ist ein Spalt, in dem man beim Hinabsinken klemmt', () => {
+  const [hoehle] = UNTERWASSERKISTEN;
+  assert.deepEqual([HOEHLENECKE.x1, HOEHLENECKE.z0, HOEHLENECKE.hoehe], [hoehle!.x + KASTENMASS.b / 2, hoehle!.z - KASTENMASS.t / 2, KASTENMASS.h], 'der Stein hinter der Kiste ist so groß wie sie');
+  for (const k of UNTERWASSERKISTEN) for (let dx = -1; dx <= 1; dx += 0.1) for (let dz = -1; dz <= 1; dz += 0.1) {
+    const p = { x: k.x + dx, y: k.y + 0.75, z: k.z + dz };
+    if (!istFrei(p.x, p.y, p.z, HAUS) || !imWasser(p)) continue;
+    schwimme(schwimmer(p), 0, 0, false, 1.5, (f) => assert.equal(fehlerhaft(f, [], HAUS), null, `${p.x} ${p.z}`));
+  }
 });
 
 test('Zu jeder Kiste ist Platz, und die Höhle hat einen Mund, durch den man schwimmt', () => {
