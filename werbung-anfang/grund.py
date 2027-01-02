@@ -284,7 +284,7 @@ class Stoff:
     alle = []
 
     @staticmethod
-    def vereinfachen():
+    def vereinfachen(spiegel=False):
         """Nur was die Kamera unmittelbar sieht, bekommt Poren und Fäden. Für Licht, das von dort weiterspringt, genügt die Grundfarbe: Das rechnet mehr als doppelt so schnell."""
         for s in Stoff.alle:
             an = s.aus.inputs['Surface'].links
@@ -293,7 +293,9 @@ class Stoff:
             d = s.k('ShaderNodeBsdfDiffuse')
             d.inputs['Color'].default_value = lin(s.grund)
             m = s.k('ShaderNodeMixShader')
-            s.an(s.k('ShaderNodeLightPath').outputs['Is Camera Ray'], m.inputs[0])
+            weg = s.k('ShaderNodeLightPath').outputs
+            # Mit `spiegel` bleibt auch im Chrom alles ausführlich; nur das gestreute Licht rechnet einfach.
+            s.an(s.rechne('SUBTRACT', 1.0, weg['Is Diffuse Ray']) if spiegel else weg['Is Camera Ray'], m.inputs[0])
             if s.leuchtet:
                 continue
             s.an(d.outputs[0], m.inputs[1]), s.an(s.p.outputs[0], m.inputs[2]), s.an(m.outputs[0], s.aus.inputs['Surface'])
