@@ -255,7 +255,7 @@ export function SchwimmenTable({
         </div>
       </div>
 
-      {error && <p className="doko-error">{error}</p>}
+      {error && <p className="doko-error doko-error--tisch">{error}</p>}
 
       <div className="doko-me">
         <span className="doko-me-avatar">
