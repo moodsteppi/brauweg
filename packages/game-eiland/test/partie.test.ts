@@ -795,6 +795,7 @@ describe('Gebote', () => {
     assert.deepEqual(meldung(stand, 2)?.kettenbruch, []);
     assert.deepEqual(meldung(stand, 1)?.kettenbruch, [1]);
     assert.deepEqual(meldung(stand, 1)?.gebote, { 0: 2, 1: 1 }, 'geflogen ist sie trotzdem');
+    assert.equal(stand.stufe[1], 2, 'eine gebrochene Kette verhindert das Befestigen nicht');
   });
 
   it('gekreuzte Ketten im Kreis: keine zaehlt, jeder behaelt sein vorderes Feld', () => {
@@ -803,6 +804,36 @@ describe('Gebote', () => {
     assert.equal(stand.besitzer[2], 1);
     assert.deepEqual(meldung(stand, 1)?.kettenbruch, [1]);
     assert.deepEqual(meldung(stand, 2)?.kettenbruch, [0]);
+  });
+
+  it('gekreuzte Ketten im Kreis: eine dritte, die nur daran haengt, zaehlt', () => {
+    const dahinter = 2 + spalten;
+    const partie = { ...gekreuzt(), gesammelt: { 0: 2 - GRUNDKONTINGENT, 1: 3 - GRUNDKONTINGENT } };
+    const stand = runde(partie, [1, 2], [2, 1, dahinter]);
+    assert.equal(stand.besitzer[1], 0);
+    assert.equal(stand.besitzer[2], 1);
+    assert.deepEqual(meldung(stand, 1)?.kettenbruch, [1]);
+    assert.deepEqual(meldung(stand, 2)?.kettenbruch, [0]);
+    // Sitz 1 hat Feld 2, und auf dem Feld dahinter bietet sonst niemand.
+    assert.equal(stand.besitzer[dahinter], 1);
+    assert.deepEqual(meldung(stand, dahinter)?.kettenbruch, []);
+  });
+
+  it('gekreuzte Ketten im Kreis: eine wirkungslose Kachel zieht keine dritte hinein', () => {
+    // Sitz 0 grenzt auch selbst an das Feld dahinter, einen Fluss. Seine eine
+    // Kachel dort gewinnt nichts, seine Kette haengt also nur an Feld 1.
+    const dahinter = 2 + spalten;
+    const roh = brett(
+      { 0: { sitz: 0, stufe: 2 }, [1 + spalten]: { sitz: 0 }, 3: { sitz: 1, stufe: 2 } },
+      { gesammelt: { 0: 3 - GRUNDKONTINGENT, 1: 4 - GRUNDKONTINGENT } },
+    );
+    const gelaende = [...roh.gelaende];
+    gelaende[dahinter] = FLUSS;
+    const stand = runde({ ...roh, gelaende }, [1, 2, dahinter], [2, 1, dahinter, dahinter]);
+    assert.deepEqual(meldung(stand, 1)?.kettenbruch, [1]);
+    assert.deepEqual(meldung(stand, 2)?.kettenbruch, [0]);
+    assert.equal(stand.besitzer[dahinter], 1);
+    assert.deepEqual(meldung(stand, dahinter)?.kettenbruch, []);
   });
 
   it('ein erobertes Haus wechselt den Besitzer samt Einkommen', () => {

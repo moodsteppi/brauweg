@@ -991,6 +991,30 @@ interface Kettengebot {
 }
 
 /**
+ * Der Kreis, in dem sich offene Ketten gegenseitig blockieren: alle, die von
+ * jeder Kette, auf die sie warten, auch selbst wieder erwartet werden. Was nur
+ * an einem Kreis haengt, gehoert nicht dazu.
+ */
+function imKreis(
+  offen: readonly Kettengebot[],
+  wartetAuf: (kette: Kettengebot) => readonly Kettengebot[],
+): Kettengebot[] {
+  const erreicht = (start: Kettengebot): ReadonlySet<Kettengebot> => {
+    const gesehen = new Set<Kettengebot>();
+    const stapel = [start];
+    for (let k = stapel.pop(); k !== undefined; k = stapel.pop()) {
+      for (const naechste of wartetAuf(k)) {
+        if (gesehen.has(naechste)) continue;
+        gesehen.add(naechste);
+        stapel.push(naechste);
+      }
+    }
+    return gesehen;
+  };
+  return offen.filter((k) => [...erreicht(k)].every((j) => erreicht(j).has(k)));
+}
+
+/**
  * Welche Ketten zaehlen? `gebote` sind die Randgebote, sie stehen fest.
  *
  * Eine Kette zaehlt, wenn ihr vorderes Feld an den Bieter geht. Auf genau
@@ -998,9 +1022,12 @@ interface Kettengebot {
  * vielleicht selbst an einem umstrittenen Feld. Gerechnet wird deshalb in
  * Runden: Wer vorne auch GEGEN alle noch offenen Ketten gewinnt, dessen Kette
  * zaehlt; wer vorne selbst OHNE sie nicht gewinnt, dessen Kette ist gebrochen.
- * Mit jeder geklaerten Kette wird die naechste entscheidbar. Was uebrig
- * bleibt, haengt im Kreis aneinander — jede zaehlte nur, wenn die andere nicht
- * zaehlt. Dann zaehlt keine davon: Jede andere Wahl bevorzugte einen Sitz.
+ * Mit jeder geklaerten Kette wird die naechste entscheidbar. Geht es so nicht
+ * weiter, haengen Ketten im Kreis aneinander — jede zaehlte nur, wenn die
+ * andere nicht zaehlt. Dann zaehlt keine davon: Jede andere Wahl bevorzugte
+ * einen Sitz. Gebrochen wird nur der Kreis (`imKreis`), danach geht es weiter:
+ * Eine Kette, die bloss an ihm hing, hat ihr vorderes Feld jetzt vielleicht
+ * sicher.
  *
  * Geaendert wird erst, wenn eine Runde ganz durchgerechnet ist, sonst haenge
  * das Ergebnis an der Reihenfolge der Sitze.
@@ -1014,20 +1041,26 @@ function klaereKetten(
   const gebrochen: Kettengebot[] = [];
   let offen = [...ketten];
 
-  /** Ginge ein vorderes Feld an den Bieter, wenn neben den sicheren Geboten `dazu` zaehlte? */
-  const haelt = (kette: Kettengebot, dazu: readonly Kettengebot[]): boolean =>
-    kette.anker.some((vorne) => {
+  /** Die vorderen Felder, die an den Bieter gingen, wenn neben den sicheren Geboten `dazu` zaehlte. */
+  const gewonnen = (kette: Kettengebot, dazu: readonly Kettengebot[]): number[] =>
+    kette.anker.filter((vorne) => {
       const feld = new Map(gebote.get(vorne));
       for (const k of [...gueltig, ...dazu]) if (k.platz === vorne) feld.set(k.sitz, k.n);
       return entscheide(partie, vorne, feld).besitzer === kette.sitz;
     });
 
   while (offen.length > 0) {
-    const sicher = offen.filter((k) => haelt(k, offen));
-    const verloren = offen.filter((k) => !haelt(k, []));
+    const sicher = offen.filter((k) => gewonnen(k, offen).length > 0);
+    const verloren = offen.filter((k) => gewonnen(k, []).length === 0);
     if (sicher.length + verloren.length === 0) {
-      gebrochen.push(...offen);
-      break;
+      // Jede offene Kette gewinnt vorne, solange dort keine andere offene
+      // zaehlt. Auf die wartet sie, also gibt es immer einen Kreis.
+      const warten = new Map<Kettengebot, readonly Kettengebot[]>();
+      for (const k of offen) {
+        const vorne = gewonnen(k, []);
+        warten.set(k, offen.filter((j) => vorne.includes(j.platz)));
+      }
+      verloren.push(...imKreis(offen, (k) => warten.get(k) ?? []));
     }
     gueltig.push(...sicher);
     gebrochen.push(...verloren);
