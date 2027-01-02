@@ -11,7 +11,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { FARBEN, farbzahlAus } from '../minispiele/filler/farben';
-import type { FillerAufgabe, FillerSicht } from '../minispiele/filler/sicht';
+import type { FillerAufgabe, FillerSicht, FillerZug } from '../minispiele/filler/sicht';
 import {
   type Beweglich,
   type Leer,
@@ -55,6 +55,8 @@ type _keinFeldNurImClient = Leer<Exclude<keyof FillerSicht, keyof EchteSicht>>;
  * durch — der Knopf schickte dann etwas, das der Server abweist.
  */
 type _aufgabeKommtAn = PasstAuf<ModulAktion, FillerAufgabe>;
+/** Ebenso die Zuege samt dem Stand, auf dem getippt wurde. */
+type _zugKommtAn = PasstAuf<ModulAktion, FillerZug>;
 
 // ---------------------------------------------------------------------------
 // Beim Prüfen: Liefert eine echte Partie die Felder auch wirklich?

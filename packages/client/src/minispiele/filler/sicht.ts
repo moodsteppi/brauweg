@@ -131,3 +131,13 @@ export interface AutoEndeFeld {
 export interface FillerAufgabe {
   typ: 'aufgeben';
 }
+
+/**
+ * Faerben oder mauern, wie der Bildschirm es schickt: mit dem Stand, den man
+ * beim Tippen sah. Kommt der Zug verspaetet an, zaehlt er so nicht auf einem
+ * Brett, das niemand gesehen hat. Ein aelterer Server uebergeht `stand`.
+ */
+export type FillerZug = (
+  | { typ: 'faerben'; farbe: number }
+  | { typ: 'barriere'; von: number; nach: number }
+) & { stand?: { zug: number; mauern: number } };

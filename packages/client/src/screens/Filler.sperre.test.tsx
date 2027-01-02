@@ -6,13 +6,15 @@ import type { FillerSicht } from '../minispiele/filler/sicht';
 /*
  * Die Sperre nach dem Tippen auf eine Farbe: Sie haelt einen zweiten Zug
  * zurueck, bis der Server geantwortet hat — und loest sich auch dann, wenn
- * keine neue Sicht kommt (Absage, verlorene Nachricht).
+ * keine neue Revision kommt (Absage, verlorene Nachricht).
  */
 
-const { send, zustand } = vi.hoisted(() => ({
+const { send, reconnect, zustand } = vi.hoisted(() => ({
   send: vi.fn(),
+  reconnect: vi.fn(),
   zustand: {
     revision: 1,
+    beiSicht: undefined as (() => void) | undefined,
     beiAbweisung: undefined as ((code: string) => void) | undefined,
   },
 }));
@@ -63,9 +65,10 @@ vi.mock('../useTable', async (original) => ({
     _tisch: string | null,
     _spiel: string,
     _beiTakt?: unknown,
-    _beiSicht?: unknown,
+    beiSicht?: () => void,
     beiAbweisung?: (code: string) => void,
   ) => {
+    zustand.beiSicht = beiSicht;
     zustand.beiAbweisung = beiAbweisung;
     return {
       view: { seat: 0, revision: zustand.revision, view: sicht(), turnDeadline: null },
@@ -78,6 +81,7 @@ vi.mock('../useTable', async (original) => ({
       },
       status: 'open',
       send,
+      reconnect,
     };
   },
 }));
@@ -92,22 +96,33 @@ describe('Filler: Sperre nach dem Tippen', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     send.mockClear();
+    reconnect.mockClear();
     zustand.revision = 1;
   });
   afterEach(() => vi.useRealTimers());
 
-  it('gibt die Farben nach sechs Sekunden ohne Antwort wieder frei', () => {
+  it('fragt nach sechs Sekunden ohne Antwort nach und gibt erst mit dem frischen Stand frei', () => {
     const { container } = render(<Filler onBack={() => {}} startTisch="t" />);
     fireEvent.click(farbe(container, 2));
-    expect(send).toHaveBeenCalledWith({ typ: 'faerben', farbe: 2 });
+    expect(send).toHaveBeenCalledWith({ typ: 'faerben', farbe: 2, stand: { zug: 2, mauern: 0 } });
     vor(5_900);
+    // Eine Sicht ohne neue Revision sagt vorher nichts ueber den Zug.
+    act(() => zustand.beiSicht?.());
+    expect(reconnect).not.toHaveBeenCalled();
     expect(farbe(container, 3).disabled).toBe(true);
-    vor(200);
-    expect(farbe(container, 3).disabled).toBe(false);
 
+    // Das alte Brett bleibt zu: Der Zug kann angekommen sein.
+    vor(200);
+    expect(reconnect).toHaveBeenCalledTimes(1);
+    expect(farbe(container, 3).disabled).toBe(true);
+    vor(7_000);
+    expect(reconnect).toHaveBeenCalledTimes(1);
+
+    act(() => zustand.beiSicht?.());
+    expect(farbe(container, 3).disabled).toBe(false);
     fireEvent.click(farbe(container, 3));
     expect(send).toHaveBeenCalledTimes(2);
-    expect(send).toHaveBeenLastCalledWith({ typ: 'faerben', farbe: 3 });
+    expect(send).toHaveBeenLastCalledWith({ typ: 'faerben', farbe: 3, stand: { zug: 2, mauern: 0 } });
   });
 
   it('gibt sie nach einer Absage des Servers sofort frei', () => {

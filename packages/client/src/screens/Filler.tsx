@@ -16,7 +16,7 @@ import { useSpielarten } from '../spielarten/useSpielarten';
 import { t } from '../i18n';
 import { tf, tn } from '../i18n/einsetzen';
 import { FARBEN, GRAUTOENE, farbeVon, farbzahlAus } from '../minispiele/filler/farben';
-import type { FillerAufgabe, FillerSicht, Variante } from '../minispiele/filler/sicht';
+import type { FillerAufgabe, FillerSicht, FillerZug, Variante } from '../minispiele/filler/sicht';
 import { abspielbar, abstandJeFeld, useAutoEndeAbspiel, useWellenTakt, welleVonMir, zurueckgespult } from '../minispiele/filler/abspiel';
 import { abstandJeRing, farbwelle, zurueckgefaerbt } from '../minispiele/filler/farbwelle';
 import { useSpielVorgabe } from '../spiel-vorgabe';
@@ -39,11 +39,18 @@ import './spiel-einstieg-mini.css';
 const AKZENT = '#35b4f0';
 
 /**
- * So lange bleibt die Auswahl hoechstens gesperrt, wenn der Server auf einen
- * abgeschickten Zug nicht antwortet. Derselbe Wert und derselbe Grund wie in
- * Eiland.tsx: laenger als jede Antwort, kuerzer als jede Geduld.
+ * Antwortet der Server so lange nicht auf einen abgeschickten Zug, fragt der
+ * Tisch nach: neu verbinden und den Stand holen. Nicht kuerzer als die Frist,
+ * in der useTable einen verwahrten Zug noch nachreicht (6000 ms) — sonst kaeme
+ * er erst nach der Nachfrage an.
  */
-const SPERRE_MAX_MS = 6000;
+const NACHFRAGE_MS = 6000;
+
+/** Der Stand, auf dem getippt wird. Auf einem anderen nimmt der Server den Zug nicht an. */
+const gesehenerStand = (sicht: FillerSicht): NonNullable<FillerZug['stand']> => ({
+  zug: sicht.zug,
+  mauern: sicht.mauernDiesenZug,
+});
 
 /**
  * Filler — Flaechenduell zu zweit, im Nebel.
@@ -392,11 +399,17 @@ export function Filler({
   );
 
   /*
-   * Lehnt der Server einen Zug ab, kommt keine neue Revision, und die Sperre
-   * (`getippt`, unten) bliebe zu. Deshalb hier sofort loesen.
+   * Zwei Faelle, in denen sich die Sperre (`getippt`, unten) ohne neue
+   * Revision loest: Nach einer Nachfrage zeigt die erste Sicht den wahren
+   * Stand, auch wenn der Zug nie ankam. Und lehnt der Server einen Zug ab,
+   * kommt gar keine Sicht.
    */
-  const tisch = useTable<FillerSicht>(tischId, 'filler', undefined, undefined, () =>
-    setGetippt(null),
+  const tisch = useTable<FillerSicht>(
+    tischId,
+    'filler',
+    undefined,
+    () => setGetippt((alt) => (alt?.nachgefragt ? null : alt)),
+    () => setGetippt(null),
   );
   const sicht = tisch.view?.view ?? null;
   /**
@@ -632,7 +645,12 @@ export function Filler({
    * Server als "nicht am Zug" abweist — und der Spieler sieht einen Fehler
    * fuer etwas, das er richtig gemacht hat.
    */
-  const [getippt, setGetippt] = useState<{ farbe: number; revision: number } | null>(null);
+  const [getippt, setGetippt] = useState<{
+    farbe: number;
+    revision: number;
+    /** Es kam keine Antwort, der Stand ist neu angefordert. */
+    nachgefragt?: boolean;
+  } | null>(null);
   const revision = tisch.view?.revision ?? -1;
   useEffect(() => {
     setGetippt((alt) => (alt && revision > alt.revision ? null : alt));
@@ -642,22 +660,30 @@ export function Filler({
    * Die Notbremse zur Sperre: Geht der Zug unterwegs verloren, kommt weder
    * eine neue Revision noch eine Absage. Ohne diesen Wecker blieben alle
    * Farben tot, bis die Zugzeit abgelaufen ist und der Server selbst zieht.
+   *
+   * Der Wecker gibt die Farben NICHT selbst frei: Vielleicht kam der Zug an,
+   * und nur die Antwort ging verloren. Auf dem alten Brett noch einmal zu
+   * tippen brachte dann nur eine Absage. Frei wird erst mit dem frischen Stand.
    */
+  const { reconnect } = tisch;
   useEffect(() => {
-    if (!getippt) return;
-    const wecker = window.setTimeout(() => setGetippt(null), SPERRE_MAX_MS);
+    if (!getippt || getippt.nachgefragt) return;
+    const wecker = window.setTimeout(() => {
+      setGetippt((alt) => alt && { ...alt, nachgefragt: true });
+      reconnect();
+    }, NACHFRAGE_MS);
     return () => window.clearTimeout(wecker);
-  }, [getippt]);
+  }, [getippt, reconnect]);
 
   const binDran = sicht !== null && !sicht.fertig && sicht.dran === eigenerSitz && eigenerSitz >= 0;
 
   const waehle = useCallback(
     (farbe: number): void => {
-      if (!binDran || getippt) return;
+      if (!sicht || !binDran || getippt) return;
       setGetippt({ farbe, revision });
-      tisch.send({ typ: 'faerben', farbe });
+      tisch.send({ typ: 'faerben', farbe, stand: gesehenerStand(sicht) } satisfies FillerZug);
     },
-    [binDran, getippt, revision, tisch],
+    [binDran, getippt, revision, sicht, tisch],
   );
 
   /**
@@ -670,11 +696,11 @@ export function Filler({
    */
   const setzeBarriere = useCallback(
     (von: number, nach: number): void => {
-      if (!binDran || getippt) return;
+      if (!sicht || !binDran || getippt) return;
       setGetippt({ farbe: -1, revision });
-      tisch.send({ typ: 'barriere', von, nach });
+      tisch.send({ typ: 'barriere', von, nach, stand: gesehenerStand(sicht) } satisfies FillerZug);
     },
-    [binDran, getippt, revision, tisch],
+    [binDran, getippt, revision, sicht, tisch],
   );
 
   // -------------------------------------------------------------------------
@@ -2252,7 +2278,7 @@ function Abschluss({
    * ist nur die Auskunft, wie weit man weg war. Wer ausgeschieden ist, steht
    * in der Wertung hinter allen anderen und zaehlt deshalb nicht als
    * Bestwert. Ohne Sieger teilen sich mehrere den ersten Platz, und nur fuer
-   * sie ist es ein Unentschieden.
+   * sie (und fuer Zuschauer) ist es ein Unentschieden.
    */
   if (zuViert) {
     const draussen = sicht.ausgeschieden ?? [];
@@ -2262,7 +2288,8 @@ function Abschluss({
       ),
     );
     const teiltPlatzEins =
-      sicht.sieger === null && !draussen.includes(eigenerSitz) && meine === beste;
+      sicht.sieger === null &&
+      (eigenerSitz < 0 || (!draussen.includes(eigenerSitz) && meine === beste));
     const aufgegeben = sicht.aufgegeben ?? null;
     const wortVier =
       teiltPlatzEins

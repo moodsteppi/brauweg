@@ -104,7 +104,7 @@ export default {
     'Taking turns, you recolor your territory in one of six colors (seven in Extreme, nine with four players) and take every adjacent square of that color with it.',
   'filler.regel.gegnerfarbe': "You can't pick your opponent's color.",
   'filler.regel.ende': 
-    'The game ends as soon as the winner is certain, at the latest when no square is contested anymore. Squares only one player can still reach go to that player; contested ones count for nobody.',
+    'The game ends as soon as the winner is certain, at the latest when no square is contested anymore. Squares only one player can still reach go to that player; contested ones count for nobody. If nobody gains a square for three rounds in a row, the game ends as well; then the score counts.',
   'filler.regel.spielarten': 'The four variants',
   'filler.regel.klar': 
     '<b>Normal</b> is the original: the whole board is open. Starting is an advantage here, so the other player gets two extra points at the end.',
@@ -113,7 +113,7 @@ export default {
   'filler.regel.build':
     "<b>Build</b> is played on an open board, but gives each player six walls. A wall stands between two squares and blocks both sides – you too. You may place one per turn and then color as usual; only coloring ends your turn. The first nine turns of the game are wall-free – the lock on the button counts them down; building is allowed from the second player's fifth turn. To make up for not starting, the second player begins on a star: the square counts two points and brings a seventh wall. And you can't wall in a square: an edge that would leave a free square unreachable for everyone can't be built on – every square stays up for grabs until the end. You can't lock in your opponent either.",
   'filler.regel.extreme':
-    "<b>Extreme</b> is Build on a large board (12 × 11) with seven colors, eight star squares and twenty walls. A star is a normal square with a white star on it: whoever swallows it gets two points instead of one, plus an extra wall. You may place up to two walls in one turn – if you place two, you can't build on your next turn, only color. Here each player's first three turns are wall-free.",
+    "<b>Extreme</b> is Build on a large board (12 × 11) with seven colors, eight star squares and twenty walls. A star is a normal square with a white star on it: whoever swallows it gets two points instead of one, plus an extra wall. You may place up to two walls in one turn – if you place two, you can't build on your next turn, only color. Here each player's first three turns are wall-free. A square holds at most two walls, and the edge of the board counts as one. With two players, the second player gets two extra walls instead of the start star.",
   'filler.regel.ziel': 'Goal',
   'filler.regel.zielText': 
     'Whoever has the most points at the end wins. Every square counts one point, a star two.',

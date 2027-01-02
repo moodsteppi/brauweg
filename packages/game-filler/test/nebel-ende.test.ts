@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { botZug } from '../src/bot.js';
-import { type FillerPartie, erstellePartie, fuehreAus } from '../src/partie.js';
+import { type FillerPartie, erstellePartie, fuehreAus, nachbarn } from '../src/partie.js';
 import { DEFAULT_REGELN } from '../src/regeln.js';
 import { sichtFuer, zuschauerSicht } from '../src/sicht.js';
 
@@ -24,6 +24,24 @@ function allesOffen(partie: FillerPartie): void {
   }
 }
 
+/** Jeder Sitz sieht sein Gebiet und dessen Rand, Zuschauer nur Vergebenes. */
+function restVerborgen(partie: FillerPartie, wo: string): void {
+  const { spalten, zeilen } = partie.regeln;
+  for (const sitz of [0, 1]) {
+    const sicht = sichtFuer(partie, sitz);
+    partie.besitzer.forEach((besitzer, platz) => {
+      const amRand = nachbarn(platz, spalten, zeilen).some((n) => partie.besitzer[n] === sitz);
+      if (besitzer === sitz || amRand) return;
+      assert.equal(sicht.feld[platz], null, `${wo}, Sitz ${sitz}, Platz ${platz}`);
+      assert.equal(sicht.besitzer[platz], null, `${wo}, Sitz ${sitz}, Platz ${platz}`);
+    });
+  }
+  const zuschauer = zuschauerSicht(partie);
+  partie.besitzer.forEach((besitzer, platz) => {
+    if (besitzer === null) assert.equal(zuschauer.feld[platz], null, `${wo}, Zuschauer, Platz ${platz}`);
+  });
+}
+
 describe('Nebel am Ende der Partie', () => {
   it('faellt, wenn jemand aufgibt', () => {
     const laeuft = neu(1);
@@ -41,7 +59,7 @@ describe('Nebel am Ende der Partie', () => {
       let partie = neu(saat);
       let zuege = 0;
       while (!partie.fertig && zuege++ < 600) {
-        assert.ok(sichtFuer(partie, 0).besitzer.includes(null), `Saat ${saat}, Zug ${partie.zug}`);
+        restVerborgen(partie, `Saat ${saat}, Zug ${partie.zug}`);
         partie = fuehreAus(partie, partie.dran, botZug(sichtFuer(partie, partie.dran)));
       }
       assert.equal(partie.fertig, true);
