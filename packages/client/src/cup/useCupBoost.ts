@@ -24,6 +24,11 @@ export function useCupBoost(spiel: string, mitCup: boolean): number {
     // `stand.heute`: Ein Gerät mit falschem Datum (und jeder Probetag) wiche davon immer ab, sähe
     // den ganzen Cup über keinen Boost und lüde jede Minute.
     let geladenAm: string | null = null;
+    // Antworten können sich überholen. Verworfen wird nur, was älter ist als eine schon ANGEKOMMENE Antwort: Ein
+    // jüngerer Abruf, der bloß gestartet ist, kann noch scheitern. Nummern statt Tage, weil nach einer
+    // zurückgestellten Geräteuhr sonst jede Antwort als alt gälte.
+    let gestartet = 0;
+    let angekommen = 0;
     const neuerTag = (): boolean => geladenAm !== null && berlinerTag() !== geladenAm;
     const hole = (): void => {
       // Der Boost von gestern verschwindet sofort, auch wenn der Abruf scheitert oder die Seite verborgen ist.
@@ -31,10 +36,12 @@ export function useCupBoost(spiel: string, mitCup: boolean): number {
       if (document.hidden) return;
       // Der Tag der Frage, nicht der Antwort: Die kann über Mitternacht unterwegs sein und noch gestern meinen.
       const tag = berlinerTag();
+      const nummer = ++gestartet;
       void api
         .cup()
         .then((s) => {
-          if (!lebt) return;
+          if (!lebt || nummer < angekommen) return;
+          angekommen = nummer;
           geladenAm = tag;
           setStand(s);
         })

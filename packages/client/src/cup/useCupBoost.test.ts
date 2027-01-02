@@ -105,6 +105,32 @@ it('lädt verborgen nicht, leert aber, und holt den neuen Stand beim Zurückkomm
   expect(result.current).toBe(1.5);
 });
 
+/** Zwei Abrufe zugleich offen: Der zweite startet beim Zurückkommen, ehe der erste beantwortet ist. */
+const zweiOffene = async () => {
+  const offen: { ja: (s: CupStand) => void; nein: (e: Error) => void }[] = [];
+  vi.spyOn(api, 'cup').mockImplementation(() => new Promise((ja, nein) => void offen.push({ ja, nein })));
+  const { result } = await starte('2027-01-04T12:00:00Z');
+  await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+  expect(offen).toHaveLength(2);
+  return { result, alt: offen[0]!, neu: offen[1]! };
+};
+
+it('lässt eine alte Antwort nicht über eine neuere schreiben', async () => {
+  const { result, alt, neu } = await zweiOffene();
+  await act(async () => neu.ja(stand('2027-01-04')));
+  expect(result.current).toBe(1.5);
+  await act(async () => alt.ja(stand('2027-01-03')));
+  expect(result.current).toBe(1.5);
+});
+
+it('nimmt die ältere Antwort, wenn der neuere Abruf scheitert', async () => {
+  const { result, alt, neu } = await zweiOffene();
+  await act(async () => neu.nein(new Error('offline')));
+  expect(result.current).toBe(1);
+  await act(async () => alt.ja(stand('2027-01-03')));
+  expect(result.current).toBe(2);
+});
+
 it('räumt beim Verlassen beide Zeitgeber ab', async () => {
   const cup = vi.spyOn(api, 'cup').mockResolvedValue(stand('2027-01-03'));
   const { unmount } = await starte('2027-01-03T22:59:30Z');
