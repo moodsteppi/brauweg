@@ -31,9 +31,9 @@ describe('die Raketen der Inkursion', () => {
   });
   it('sind nur zu sehen, solange etwas fliegt oder raucht, vorwärts wie rückwärts', () => {
     const r = baue(false), da = (u: number): boolean => { r.stelle(u); return r.netze.every((n) => n.visible); };
-    const zeiten = [0, PHASE.raketen.von, 0.3, PHASE.stoss, PHASE.sog, PHASE.implosion, 1];
+    const zeiten = [0, PHASE.raketen.von, 0.3, PHASE.stoss, 0.7, PHASE.sog, 1];
     const hin = zeiten.map(da);
-    expect(hin).toEqual([false, false, true, true, true, false, false]);
+    expect(hin).toEqual([false, false, true, true, false, false, false]);
     expect([...zeiten].reverse().map(da).reverse()).toEqual(hin);
     r.entsorgen();
   });
