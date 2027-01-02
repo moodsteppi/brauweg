@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, gruppeApi, type GameSummary, type GruppenAbruf, type GruppenSicht } from '../api';
 import { t } from '../i18n';
 import { probeKonto } from '../screens/probe-konto';
-import { setzeKalenderFrei, setzeNichtHier } from '../umfang';
+import { setzeKalenderFrei, setzeNichtHier, setzeUmfang } from '../umfang';
 import { StartGruppe } from './StartGruppe';
 
 /*
@@ -87,6 +87,8 @@ const klick = (knopf: HTMLElement): Promise<void> => act(async () => { fireEvent
 beforeEach(() => {
   stand.app = true;
   vi.spyOn(api, 'games').mockResolvedValue(LISTE);
+  // Bringt nichts Neues: Eine geschlossene Tür bleibt zu.
+  vi.spyOn(api, 'me').mockResolvedValue(probeKonto());
 });
 afterEach(() => {
   cleanup();
@@ -94,6 +96,7 @@ afterEach(() => {
   window.localStorage.clear();
   setzeKalenderFrei(null);
   setzeNichtHier(null);
+  setzeUmfang(null);
   stand.abruf = null;
 });
 
@@ -212,12 +215,107 @@ it('Schuhkarton, Türchen zu: Der Knopf sagt, dass er fehlt, und niemand sagt zu
 
 it('Schuhkarton, Türchen zu: Eine frühere Zusage lässt sich zurücknehmen', async () => {
   setzeKalenderFrei(['doppelkopf']);
+  // Und zwar sofort: Die Antwort auf die Frage nach der Tür kommt hier nie.
+  vi.mocked(api.me).mockReturnValue(new Promise(() => {}));
   const gruppe = sicht({ ziel: 'schuhkarton' }, true);
   const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(gruppe);
   const knopf = await zeige(gruppe);
   expect(knopf).toHaveTextContent(FEHLT);
   await klick(knopf);
   expect(bereit.mock.calls).toEqual([[false]]);
+});
+
+/** Der nächste Abruf von /api/me bringt die Tür offen, wie in echt an React vorbei. */
+const oeffne = async (): Promise<ReturnType<typeof probeKonto>> => {
+  setzeUmfang(null);
+  setzeKalenderFrei(['doppelkopf', 'schuhkarton']);
+  return probeKonto();
+};
+const karton = sicht({ ziel: 'schuhkarton' });
+
+it.each([
+  ['in der App, Türchen', true, () => setzeKalenderFrei(['doppelkopf'])],
+  ['im Web, Umfang', false, () => setzeUmfang(['doppelkopf'])],
+])('Schuhkarton nur laut alter Liste zu (%s): Der Hinweis verschwindet ohne Tipp, der nächste Tipp sagt zu', async (_, app, zu) => {
+  stand.app = app;
+  zu();
+  vi.mocked(api.me).mockImplementation(oeffne);
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(karton);
+  const knopf = await zeige(karton);
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveTextContent('Schuhkarton');
+  expect(bereit).not.toHaveBeenCalled();
+  await klick(knopf);
+  expect(bereit.mock.calls).toEqual([[true]]);
+});
+
+it('Schuhkarton zu: Gefragt wird einmal, nicht bei jeder Gruppenabfrage', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  await zeige(karton);
+  await danach(sicht({ ziel: 'schuhkarton' }));
+  await danach(sicht({ ziel: 'schuhkarton' }));
+  expect(api.me).toHaveBeenCalledTimes(1);
+});
+
+it('geht die Schuhkarton-Tür später auf, holt der erste Tipp sie neu, und erst der zweite sagt zu', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(karton);
+  const knopf = await zeige(karton);
+  expect(knopf).toHaveTextContent(FEHLT);
+  let antworte = (): void => {};
+  vi.mocked(api.me).mockClear().mockImplementation(() => new Promise((fertig) => { antworte = () => fertig(oeffne()); }));
+  await klick(knopf);
+  await klick(knopf);
+  expect(api.me).toHaveBeenCalledTimes(1);
+  expect(knopf).toHaveAttribute('aria-disabled', 'true');
+  await act(async () => antworte());
+  expect(knopf).not.toHaveAttribute('aria-disabled');
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(screen.queryByText(t('sg.meldung.fehltHier'))).toBeNull();
+  expect(bereit).not.toHaveBeenCalled();
+  await klick(knopf);
+  expect(bereit.mock.calls).toEqual([[true]]);
+});
+
+it('scheitert die Frage nach der Schuhkarton-Tür, kommt die Meldung einmal, und niemand sagt zu', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  const bereit = vi.spyOn(gruppeApi, 'bereit');
+  vi.mocked(api.me).mockRejectedValue(new TypeError('Failed to fetch'));
+  const knopf = await zeige(karton);
+  expect(screen.queryByText(t('sg.meldung.fehltHier'))).toBeNull();
+  let scheitere = (): void => {};
+  vi.mocked(api.me).mockImplementation(() => new Promise((_, nein) => { scheitere = () => nein(new TypeError('Failed to fetch')); }));
+  await klick(knopf);
+  await klick(knopf);
+  await act(async () => scheitere());
+  expect(screen.getAllByText(t('sg.meldung.fehltHier'))).toHaveLength(1);
+  expect(knopf).toHaveTextContent(FEHLT);
+  expect(bereit).not.toHaveBeenCalled();
+});
+
+it('wählt die Führung während der Frage nach der Tür etwas anderes, kommt weder Meldung noch Zusage', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  const bereit = vi.spyOn(gruppeApi, 'bereit');
+  const knopf = await zeige(karton);
+  let antworte = (): void => {};
+  vi.mocked(api.me).mockImplementation(() => new Promise((fertig) => { antworte = () => fertig(probeKonto()); }));
+  await klick(knopf);
+  await danach(sicht());
+  await act(async () => antworte());
+  expect(screen.queryByText(t('sg.meldung.fehltHier'))).toBeNull();
+  expect(bereit).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['wer führt', { ...karton, ich: 'k1' }],
+  ['wer allein ist', { ...karton, fuehrt: 'k2', mitglieder: karton.mitglieder.slice(1) }],
+])('Schuhkarton, Türchen zu: Für den, %s, bleibt das Ersatzspiel, und niemand fragt nach der Tür', async (_, gruppe) => {
+  setzeKalenderFrei(['doppelkopf']);
+  const knopf = await zeige(gruppe);
+  expect(knopf).toHaveTextContent('Doppelkopf');
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(stand.look).toBe('doppelkopf');
+  expect(api.me).not.toHaveBeenCalled();
 });
 
 it.each([
