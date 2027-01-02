@@ -699,8 +699,16 @@ export function ZaubererTisch({
           Am Tisch spielt man Karten, man drueckt keine Schaltflaechen. */}
       {view.seat !== null && runde?.blind && !zwischenRunden && (
         <div className="doko-hand wiz-blind">
-          <BlindKarte deck={deck} action={blindLegen} onPlay={send} />
-          <p className="muted">{t('zauberer.blindHinweis')}</p>
+          {/* Die Hand kommt in dieser Runde leer an. Ob die Karte noch da ist,
+              sagt nur die Zahl - sie kann auch der Bot gelegt haben. */}
+          {(runde.handCounts[view.seat] ?? 0) > 0 ? (
+            <>
+              <BlindKarte deck={deck} action={blindLegen} onPlay={send} />
+              <p className="muted">{t('zauberer.blindHinweis')}</p>
+            </>
+          ) : (
+            <p className="muted">{t('zauberer.keineKarten')}</p>
+          )}
         </div>
       )}
 
@@ -948,6 +956,14 @@ function BlindKarte({
 }): React.JSX.Element {
   const [shaking, setShaking] = useState(false);
   const [legt, setLegt] = useState(false);
+
+  // Dasselbe Sicherheitsnetz wie bei den Handkarten: Kam der Zug nicht an,
+  // kehrt die Karte nach 4 s zurueck und laesst sich wieder antippen.
+  useEffect(() => {
+    if (!legt) return;
+    const handle = setTimeout(() => setLegt(false), 4000);
+    return () => clearTimeout(handle);
+  }, [legt]);
 
   return (
     <button
