@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { BASIS_X, BRUNNEN, BUESCHE, HALB_X, HALB_Z, HINDERNISSE, LAGER, TUERME, buschBei, laneX } from './karte';

@@ -1,7 +1,7 @@
 /** Der Weg durch die Luft: Käfig, Hakenkanone, Seil, Papierflugzeug, Fehlstart, Loch im Rolltor. Steigrohr, Bretter und Aufprall stehen in jagd-steigrohr.test.ts. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AUSGAENGE, DURCHGAENGE, FEST, FLIEGERWEG, GRABUNG, MOTOR, RAUMSCHIFF, STATIONEN, STEIGWEG, STREICHE, istFrei } from '../src/jagd/arena.js';
+import { AUSGAENGE, DURCHGAENGE, FEST, FLIEGERWEG, GRABUNG, WURMLOCH, MOTOR, RAUMSCHIFF, STATIONEN, STEIGWEG, STREICHE, istFrei } from '../src/jagd/arena.js';
 import { menschSchritt, neueLauffigur, type Vorfall } from '../src/jagd/bewegung.js';
 import { flugstick, luftstick, neueFliegerhand, type Koennen } from '../src/jagd/bots/flieger.js';
 import { DARUEBER, ausserReichweite, lageVon, wirkungAmFlieger } from '../src/jagd/fliegerlage.js';
@@ -54,7 +54,7 @@ test('Der Käfig ist in jeder Runde da, hat seine eigene Farbe, zählt nicht zu 
   for (let startwert = 1; startwert <= 12; startwert++) {
     const { welt } = runde(3, startwert), s = welt.durchgaenge[FLIEGERWEG.nr]!;
     assert.deepEqual([s.zustand, s.farbe, s.drin, s.entdeckt], ['verriegelt', 4, true, false]);
-    assert.equal(AUSGAENGE.filter((d) => d !== GRABUNG && welt.durchgaenge[d.nr]!.zustand === 'verriegelt').length, 3);
+    assert.equal(AUSGAENGE.filter((d) => d !== GRABUNG && d !== WURMLOCH && welt.durchgaenge[d.nr]!.zustand === 'verriegelt').length, 3);
     assert.ok(welt.werkzeuge.every((w) => w.farbe !== 4), 'kein Werkzeug für den Käfig');
   }
 });
@@ -527,5 +527,5 @@ test('Solange das Schiff unterwegs ist, kann das Alien den Motor nicht anfassen,
 test('Nichts davon steht im Weg, und die Nummern der anderen Durchgänge bleiben', () => {
   for (const [was, p] of [['Käfig', KANONENPLATZ], ['Seil', { ...DECKENRING, y: 0 }], ['Rohr unten', STEIGROHR.unten], ['Rohr oben', STEIGROHR.oben], ['Brett', FLUGBRETT.steig], ['Flugzeug', FLUGZEUGPLATZ]] as const) assert.ok(istFrei(p.x, p.y, p.z, FEST), was);
   assert.equal(GRUND.x1, FLUGGRENZE.x1);
-  assert.deepEqual([FLIEGERWEG.nr, STEIGWEG.nr, DURCHGAENGE.length], [45, 46, 54]);
+  assert.deepEqual([FLIEGERWEG.nr, STEIGWEG.nr, DURCHGAENGE.length], [45, 46, 55]);
 });

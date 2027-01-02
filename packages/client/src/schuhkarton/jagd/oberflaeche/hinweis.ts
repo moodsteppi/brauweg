@@ -5,12 +5,12 @@
  * Solange das Alien repariert, sagt er nichts über die Zeit. Wie lange es noch dauert, weiß das Gerät nicht, und so zu tun, als
  * wüsste es das, brächte jemanden an einen Ausgang, wenn die Hand schon wieder da ist.
  */
-import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, imKarton, LEITER } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { DOMINO, DURCHGAENGE, drinnen, FLIEGERWEG, HAUSTUERKLAPPE, imKarton, LEITER, WURMLOCH } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { vorSchranke } from '@brauweg/schuhkarton-kern/jagd/autostrecke';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { GLASHAUS, VERSATZ, hinterGlas } from '@brauweg/schuhkarton-kern/jagd/biosphaere';
 import { kartonweg, startlochOffen } from '@brauweg/schuhkarton-kern/jagd/karton';
-import { aliensIn, alleSchluessel, ausgangZu, istVersorgt, streicheAus, vorDurchgang, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
+import { aliensIn, alleSchluessel, ausgangZu, freigeschaltet, istVersorgt, streicheAus, vorDurchgang, vorOffenem, vorPanne, waffePasst, werkzeugFuer } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { LOECHER, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
@@ -285,6 +285,8 @@ const fluchtInsLoch = ({ zeit }: Sicht, ich: MenschSicht, { stufe, kartons, raus
 
 /** Der Ausgang hoch oben im Aquarium. */
 const FILTER = DURCHGAENGE.find((d) => d.art === 'filter')?.nr;
+/** So nah (m) am offenen Wurmloch erfährt, wer auf Momo sitzt, dass sie nicht mitkann. */
+const KAPSELNAH = 2;
 /** So nah (m) an der offenen Katzenklappe erfährt, wer im Flitzer sitzt, dass er hindurchpasst. */
 const KLAPPENNAH = 7;
 
@@ -349,6 +351,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   // Der Knopf zeigt das Aussteigen. Dass man hier sitzen bleiben kann, sagt sonst nichts.
   if (faehrt && drinnen(ich) && sicht.durchgaenge[HAUSTUERKLAPPE]?.zustand === 'offen' && weit(ich, DURCHGAENGE[HAUSTUERKLAPPE]!.a) < KLAPPENNAH) return { text: 'durchfahren', ton: 'wichtig' };
 
+  // Auf ihr geht es durch andere Öffnungen hinaus, und hier rührt sich sonst einfach nichts. Der Knopf daneben heißt schon „Absitzen“.
+  if (ich.ritt && sicht.durchgaenge[WURMLOCH.nr]?.zustand === 'offen' && Math.abs(ich.y - WURMLOCH.a.y) < 1 && weit(ich, WURMLOCH.a) < KAPSELNAH) return { text: 'wurmloch.ritt', ton: 'wichtig' };
   // Dass es auch die Wände hinaufgeht, errät niemand. Hängt er schon an einer, weiß er es.
   if (ich.ritt) return ich.ritt.lage === 'boden' && tat.art === 'absitzen' && frisch(zeit, seit.rittSeit, KURZ.ritt) ? { text: 'ritt', ton: 'gross' } : null;
 
@@ -366,6 +370,9 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const panne = pannen.find((p) => frisch(zeit, p.seit, KURZ.panne));
   if (panne && stufe === null) return { text: `panne.${panne.spiel}`, ton: 'ruhig', spiel: panne.spiel };
   if (tat.laeuft) return null;
+  const vor = ich.zustand === 'steht' ? vorDurchgang(ich) : null;
+  // Der Ring ist da, und trotzdem rührt sich nichts: Das muss einem jemand sagen.
+  if (vor?.nr === WURMLOCH.nr && sicht.durchgaenge[vor.nr]?.gesperrt && freigeschaltet(sicht.durchgaenge[vor.nr], sicht.werkzeuge)) return { text: 'wurmloch.zu', ton: 'wichtig' };
   const { da, noetig } = sicht.schluessel, fehlen = Math.max(0, noetig - da);
   const fehlt = wasFehlt(sicht, ich);
   if (fehlt === 'schluessel') return ruhig(fehlen === 1 ? 'fehltEiner' : 'fehlen', fehlen);
@@ -385,7 +392,7 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   const glashaus = sicht.terrarium.bereit && !sicht.terrarium.vorbei ? glashausHinweis(ich) : null;
   if (glashaus) return ruhig(glashaus);
   // Wer davor stehen bleibt, sucht einen Knopf.
-  const vor = ich.zustand === 'steht' ? vorDurchgang(ich) : null;
+  if (vor?.nr === WURMLOCH.nr && sicht.durchgaenge[vor.nr]?.zustand === 'offen') return { text: 'wurmloch.hinein', ton: 'gross' };
   if (vor && DURCHGAENGE[vor.nr]!.art !== 'brett' && sicht.durchgaenge[vor.nr]?.zustand === 'offen' && vor.nr !== FLIEGERWEG.nr) return ruhig('hinein');
   if (tat.pause && tat.pause.lage !== 'zaehlt') return ruhig(tat.pause.lage === 'vorbei' ? 'pauseVorbei' : 'pauseSpaeter');
   // Im Wasser klettert niemand: Da hält man den Knopf.

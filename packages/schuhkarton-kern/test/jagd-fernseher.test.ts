@@ -98,5 +98,5 @@ test('er geht wieder an, aber mit Ruhe dazwischen und nicht öfter als vorgesehe
   }
   assert.deepEqual([geht(r), vorbei(r)], [false, true]);
   r.welt.pannen = [];
-  assert.deepEqual(streicheAus(r.sichtFuer(1)).map((s) => s.vorbei), [false, false, false, true, false, false, false]);
+  assert.deepEqual(streicheAus(r.sichtFuer(1)).map((s) => s.vorbei), [false, false, false, true, false, false, false, false]);
 });

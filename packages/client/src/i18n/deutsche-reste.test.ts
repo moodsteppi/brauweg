@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Probe auf deutsche Reste im Englischen.
  *

@@ -3,6 +3,7 @@
  * schickt dieselben Züge wie ein Gerät, auch bei den Spielen, in denen der Finger liegen bleibt. Zahlen: bots/werte.ts (MENSCHEN, KNACKEN_BOT).
  */
 import { GIESSEN } from '../fensterplatz.js';
+import { kurzum, markenBereit, sternwinkel } from '../knack/marken.js';
 import { knackSchritt } from '../knack/index.js';
 import { gewirr } from '../knack/knoten.js';
 import { NIE } from '../knack/laufend.js';
@@ -175,6 +176,12 @@ export function knackzug(h: Knackhand, { ziel, aufgabe: a, gesperrtBis }: KnackS
       // Einmal zieht er sie so weit in die Länge, dass er zurückmuss.
       if (h.verzieht && Math.abs(ziel.wellen - hier.wellen) < W.genau) { h.verzieht = false; return { spiel: 'welle', wellen: ziel.wellen > 2.5 ? ziel.wellen - 0.5 : ziel.wellen + 0.5, hoehe: hier.hoehe, um }; }
       return { spiel: 'welle', wellen: naeher(hier.wellen, ziel.wellen, weit), hoehe: naeher(hier.hoehe, ziel.hoehe, (weit * (H.bis - H.von)) / (W.bis - W.von)), um };
+    }
+    // Er dreht mit und lässt los, mal mehr, mal weniger genau. Patzt er, hängt er den Sternen ein Stück hinterher.
+    case 'marken': {
+      if (!markenBereit(a, zeit)) return null;
+      const neben = KNACK.marken.genau * (h.verzieht ? 2.2 : 0.8 * zufall()) * (zufall() < 0.5 ? -1 : 1);
+      return tippe({ spiel: 'marken', winkel: kurzum(sternwinkel(a, zeit) + neben), um }, st.ansehen);
     }
     // Er kurbelt mal schneller, mal langsamer, und zwischendurch geht ihm die Puste aus: Dann quietscht es.
     case 'kurbeln': {

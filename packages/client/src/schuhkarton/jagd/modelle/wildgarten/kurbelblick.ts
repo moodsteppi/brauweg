@@ -44,9 +44,9 @@ const weich = (t: number): number => t * t * (3 - 2 * t);
 /** Merkt sich, wie weit die Kamera schon dort ist. Einmal je Bild gefragt; `null`: Die Spielkamera ist dran. */
 export class Kurbelblick {
   private t = 0;
-  constructor(/** Weniger Bewegung eingestellt: Sie steht sofort dort. */ private readonly ruhig = false) {}
+  constructor(/** Weniger Bewegung eingestellt: Sie steht sofort dort. */ private readonly ruhig = false, /** Wohin sie tritt. Dasselbe macht sie am Sternring (planet/ringblick.ts). */ private readonly lage: (seiten: number) => Kameralage = kurbellage) {}
   bild(dt: number, an: boolean, spielkamera: Kameralage, seiten: number): Kameralage | null {
     this.t = this.ruhig ? Number(an) : an ? Math.min(1, this.t + dt / DAUER.hin) : Math.max(0, this.t - dt / DAUER.zurueck);
-    return this.t === 0 ? null : zwischen(spielkamera, kurbellage(seiten), weich(this.t));
+    return this.t === 0 ? null : zwischen(spielkamera, this.lage(seiten), weich(this.t));
   }
 }

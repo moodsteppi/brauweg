@@ -84,7 +84,8 @@ test('aus dem Schuhkarton nehmen sie mal die Leiter und mal den Sprungweg, jeden
     const r = allein(s), neu = lausche(r), schon = new Set<number>();
     // Wie nach einem Fang: Das Loch vom Anfang ist zu, und einer der Sprungwege ist offen.
     neuerWeg({ welt: r.welt, zufall: zufallAus(s) });
-    while (schon.size < 3 && r.welt.zeit < 25) {
+    // Wer zweimal vom Sprungweg fällt, braucht gut vierzig Sekunden. Um die Zeit geht es hier nicht, nur um den Weg.
+    while (schon.size < 3 && r.welt.zeit < 50) {
       r.schritt();
       for (const e of neu()) if (e.art === 'durchgang' && DURCHGAENGE[e.durchgang]!.karton && !schon.has(e.mensch)) { schon.add(e.mensch); nahm[DURCHGAENGE[e.durchgang]!.art === 'leiter' ? 'leiter' : 'sprung']++; }
     }

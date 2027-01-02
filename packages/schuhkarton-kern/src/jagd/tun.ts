@@ -7,7 +7,7 @@
  * Alles hier rechnet nur; Welt und Sicht passen beide darauf. Wer gar nicht drücken darf (in der Hand, schon draußen), den weisen runde.ts und
  * die Regelteile vorher ab.
  */
-import { DACHPULT, DOMINO, LAERMORT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STARTLOCH, STATIONEN, STREICHE, WAFFE_FUER, TERRARIUM, TERRARIUMPLATZ, WERKZEUG_FUER, ausgangOrt, bisKarton, freieSicht, imKarton, klemme } from './arena.js';
+import { DACHPULT, DOMINO, LAERMORT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KARTON, KARTONMITTE, KARTONWEGE, KASTENMASS, STARTLOCH, STATIONEN, STREICHE, WAFFE_FUER, TERRARIUM, TERRARIUMPLATZ, WERKZEUG_FUER, WURMLOCH, ausgangOrt, bisKarton, freieSicht, imKarton, klemme } from './arena.js';
 import { KIPPPLATZ } from './eimerplatz.js';
 import { anDerKanne } from './fensterplatz.js';
 import { lochFrei, wirkungAmFlieger, type Fliegerlage, type Fliegerwirkung } from './fliegerlage.js';
@@ -150,7 +150,7 @@ export function wirkungBeimReiten({ figur, kreatur }: Pick<TunLage, 'figur' | 'k
 }
 
 /** Was man von einem Durchgang wissen muss, um dort etwas zu tun. */
-type Vorne = Pick<DurchgangSicht, 'nr' | 'zustand' | 'riegel' | 'auf' | 'drin' | 'geflickt'>;
+type Vorne = Pick<DurchgangSicht, 'nr' | 'zustand' | 'riegel' | 'auf' | 'drin' | 'geflickt' | 'gesperrt'>;
 /** Was ringsum ist, aus Welt oder Sicht. */
 export interface TunLage {
   figur: Stehend;
@@ -209,10 +209,12 @@ export const freigeschaltet = (d: Pick<DurchgangSicht, 'nr' | 'drin' | 'zustand'
  */
 /** Das letzte Schloss am Damm ist das Aufkurbeln. */
 export const istKurbel = ({ nr, auf, riegel }: Pick<Vorne, 'nr' | 'auf' | 'riegel'>): boolean => DURCHGAENGE[nr]!.art === 'papierboot' && auf === riegel - 1;
-/** Und dafür muss die Kurbel erst einmal daran sein. */
-export const wartetAufKurbel = (d: Pick<Vorne, 'nr' | 'auf' | 'riegel' | 'drin'>): boolean => istKurbel(d) && !d.drin;
-export const kannKnacken = ({ nr, zustand, auf, riegel, drin }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && auf < riegel && !wartetAufKurbel({ nr, auf, riegel, drin }) && (MIT_HAENDEN.has(DURCHGAENGE[nr]!.art) || alleSchluessel(schluessel));
-export const kannAnsetzen = ({ nr, zustand, drin }: Vorne, { werkzeuge }: Pick<TunLage, 'werkzeuge'>): boolean => zustand === 'verriegelt' && !drin && hatWerkzeug(werkzeuge, nr);
+/** Und am Wurmloch das Stellen des Rings. */
+export const istRing = ({ nr, auf, riegel }: Pick<Vorne, 'nr' | 'auf' | 'riegel'>): boolean => nr === WURMLOCH.nr && auf === riegel - 1;
+/** Für beides muss das Werkzeug erst einmal daran sein. */
+export const wartetAufWerkzeug = (d: Pick<Vorne, 'nr' | 'auf' | 'riegel' | 'drin'>): boolean => (istKurbel(d) || istRing(d)) && !d.drin;
+export const kannKnacken = ({ nr, zustand, auf, riegel, drin, gesperrt }: Vorne, { schluessel }: Pick<TunLage, 'schluessel'>): boolean => zustand === 'verriegelt' && !gesperrt && auf < riegel && !wartetAufWerkzeug({ nr, auf, riegel, drin }) && (MIT_HAENDEN.has(DURCHGAENGE[nr]!.art) || alleSchluessel(schluessel));
+export const kannAnsetzen = ({ nr, zustand, drin, gesperrt }: Vorne, { werkzeuge }: Pick<TunLage, 'werkzeuge'>): boolean => zustand === 'verriegelt' && !gesperrt && !drin && hatWerkzeug(werkzeuge, nr);
 export type TunWirkung =
   | { art: 'kasten'; nr: number }
   | { art: 'ansetzen'; nr: number }
@@ -248,15 +250,16 @@ function wirkungAmOrt({ figur, kaesten, durchgaenge, schluessel, werkzeuge, stre
   if (kasten !== null && kaesten[kasten]?.zustand === 'zu') return { art: 'kasten', nr: kasten };
   if (vorTerrarium(figur)) return terrarium.bereit && !terrarium.besetzt ? { art: 'terrarium' } : null;
   const vor = vorDurchgang(figur), zustand = vor && durchgaenge[vor.nr]?.zustand;
+  const sonst = (): TunWirkung | null => { const streich = vorStreich(figur); return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : null; };
   // Auch ein offener Durchgang steht nichts anderem im Weg.
   if (!vor || !zustand || zustand === 'zu' || zustand === 'unbekannt' || (zustand === 'offen' && !gehtHindurch(vor, zustand))) {
-    const streich = vorStreich(figur);
-    return streich !== null && streiche[streich]?.bereit ? { art: 'streich', nr: streich } : dach && vorDach(figur) ? { art: 'dach' } : eimer && vorEimer(figur) ? { art: 'kippen' } : durstig && vorPflanze(figur) ? { art: 'giessen' } : null;
+    return sonst() ?? (dach && vorDach(figur) ? { art: 'dach' } : eimer && vorEimer(figur) ? { art: 'kippen' } : durstig && vorPflanze(figur) ? { art: 'giessen' } : null);
   }
   if (gehtHindurch(vor, zustand)) return { art: 'hindurch', ...vor };
   // Das Werkzeug zuerst: Es ist mit einem Druck getan.
+  // Lässt sich hier noch nichts tun, steht es auch nichts anderem im Weg: Gleich neben dem Wurmloch sitzt der Hebel der Inkursion.
   const d = durchgaenge[vor.nr]!;
-  return kannAnsetzen(d, { werkzeuge }) ? { art: 'ansetzen', nr: vor.nr } : kannKnacken(d, { schluessel }) ? { art: 'knacken', nr: vor.nr } : null;
+  return kannAnsetzen(d, { werkzeuge }) ? { art: 'ansetzen', nr: vor.nr } : kannKnacken(d, { schluessel }) ? { art: 'knacken', nr: vor.nr } : sonst();
 }
 
 // ---------------------------------------------------------------- In den Schuhkarton werfen

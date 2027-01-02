@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type WizardView, wizard } from '@brauweg/game-wizard';
 import { describe, expect, it } from 'vitest';
 

@@ -67,8 +67,8 @@ function pruefeZahlen(r: Runde, wo: string): void {
   assert.ok(t.knackt.length <= 1 && t.male <= TERRARIUMWERTE.jeRunde && (t.auf < t.riegel || c.lage !== 'drin'), `${wo}: Terrarium`);
   for (const f of menschen) assert.equal(t.knackt.includes(f.id) && !wirdGefuehrt(f) && f.liegt <= 0, f.tutAn?.art === 'terrarium', `${wo}: Mensch ${f.id} am Terrarium`);
   assert.equal(aliens.filter((a) => a.kreatur).length, c.lage === 'hand' ? 1 : 0, `${wo}: Kreatur ${c.lage}`);
-  // Der gegrabene und der Käfig mit der Hakenkanone sind in jeder Runde da und zählen nicht zu denen, die gewürfelt werden.
-  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus + 2);
+  // Der gegrabene, der Käfig mit der Hakenkanone und das Wurmloch sind in jeder Runde da und zählen nicht zu denen, die gewürfelt werden.
+  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus + 3);
   // Jeder Schlüssel stammt aus genau einem Kästchen, und ohne alle ist kein Riegel an einem Ausgang auf.
   assert.equal(kaesten.filter((k) => k.zustand === 'offen').length, schluessel.da, `${wo}: Schlüssel`);
   assert.equal(kaesten.filter((k) => k.zustand !== 'leer').length, zahlenFuer(menschen.length as Menschenzahl).kaesten);
@@ -124,7 +124,9 @@ function pruefeMenschen(r: Runde, fiel: Map<MenschId, number>, gefuehrt: Set<Men
     if (gefuehrt.delete(f.id) && f.liegt > 0) continue;
     // Hinaus in den Garten und hinunter in die Tunnel geht es nur durch einen Durchgang, in eine Wand oder in die Erde nie.
     // Trifft die Faust jemanden mitten im Fall, fliegt er schon wieder hoch; bewegt hat er sich in diesem Takt aber noch fallend, dicht an einer Kante vorbei.
-    const fehler = fehlerhaft(f.vy > 0 && zuletzt < 0 && !f.amBoden ? { ...f, vy: zuletzt } : f, [], vorher, r.welt.dinge);
+    // Das gilt auch, wenn er im selben Takt erst von der Kante trat: Da war er eben noch am Boden und fiel einen Takt lang.
+    const trat = f.zustand === 'geworfen' && zuletzt === 0;
+    const fehler = fehlerhaft(f.vy > 0 && !f.amBoden && (zuletzt < 0 || trat) ? { ...f, vy: trat ? -MENSCH.schwerkraft * DT : zuletzt } : f, [], vorher, r.welt.dinge);
     assert.equal(fehler, null, `${wo}: Mensch ${f.id} ${fehler}`);
     if (r.welt.takt % 60 === f.id * 20 && !f.gang && !f.hochzug && f.liegt <= 0) assert.ok(kommtWeg(f, fest, r.welt.dinge), `${wo}: Mensch ${f.id} sitzt fest bei ${f.x} ${f.y} ${f.z}`);
   }

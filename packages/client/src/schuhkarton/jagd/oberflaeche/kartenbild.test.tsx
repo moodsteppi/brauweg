@@ -105,7 +105,7 @@ describe('wo man sabotieren kann', () => {
   };
   it('steht von Anfang an auf der Karte, auch wenn es noch nicht geht; nur die Dominosteine gehen sofort', () => { expect(blitze()).toEqual(STREICHE.map((_, nr) => (nr === DOMINO ? 'bereit' : 'wartet'))); });
   it('leuchtet, wo es jetzt geht, und verschwindet, wo in dieser Runde nichts mehr geht', () => {
-    expect(blitze({ bereit: [false, true, true, false, true, false, false], vorbei: [true, false, false, true, false, true, true] })).toEqual(['bereit', 'bereit', 'bereit']);
+    expect(blitze({ bereit: [false, true, true, false, true, false, false, false], vorbei: [true, false, false, true, false, true, true, true] })).toEqual(['bereit', 'bereit', 'bereit']);
     expect(blitze({ bereit: STREICHE.map(() => false), vorbei: STREICHE.map(() => true) })).toEqual([]);
   });
   it('stört im Garten nicht mehr', () => { expect(blitze(undefined, { x: 30, y: 0, z: -4 })).toEqual([]); });

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
 import { type Aktion, type ManufakturStand, handle, neuerStand, vorspulen } from '@brauweg/manufaktur-kern';

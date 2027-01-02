@@ -87,6 +87,16 @@ describe('Jede der zehn', () => {
       for (let zeit = 0.5; zeit < 6; zeit += Math.max(0.5, SPIEL[waffe].abstand)) spielZug(a, { spiel: waffe, x: zufall(), y: zufall(), um: zeit }, zeit);
       assert.ok(!spielFertig(a));
     });
+    it(`${waffe}: Auch ein Bot, der viel zu schnell ist, kommt nach dem letzten Treffer nicht ins Stolpern`, () => {
+      // Ist der letzte Schuss noch unterwegs, gibt es kein Ziel mehr. Fragte er trotzdem danach, riss das die ganze Runde mit.
+      const zufall = zufallAus(5), a = neu(waffe, 2), sp = { ab: 0, dauer: 0.01, zuletzt: -9 };
+      for (let zeit = DT; zeit < WAFFE.hoechstens && !spielFertig(a); zeit += DT) {
+        spielSchritt(a, zeit);
+        zugMitWaffe(a, sp, zeit, true, zufall);
+        const zug = zugMitWaffe(a, sp, zeit, false, zufall);
+        if (zug) spielZug(a, zug, zeit);
+      }
+    });
   }
 });
 

@@ -646,7 +646,7 @@ describe('Gießen', () => {
 });
 
 describe('Weglaufen', () => {
-  const zieht = new Set<KnackArt>(['wischen', 'draht', 'tresor', 'wippe', 'trennen', 'knoten', 'welle', 'kippkasten', 'echo', 'halbieren', 'schatten', 'kaefer', 'giessen']);
+  const zieht = new Set<KnackArt>(['wischen', 'draht', 'tresor', 'wippe', 'trennen', 'knoten', 'welle', 'kippkasten', 'echo', 'halbieren', 'schatten', 'kaefer', 'giessen', 'marken']);
   it.each(ARTEN)('%s', (art) => {
     zeige(art);
     finger('pointerDown', [300, 100]); finger('pointerMove', [280, 100]);
