@@ -953,7 +953,7 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('filter', { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z - 0.4 }, { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z + 3 }),
   // Auf dem Tisch des kleinen Planeten durch die Scheibe, mitten in ihn hinein.
   // Er endet dicht vor dem Ring und nicht dahinter: Für jeden, der auch nur mit einer Schulter im Glas ist, macht die Kamera die Scheibe durchsichtig, und mit ihr verschwände das Wurmloch.
-  durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: WURMLOCHRING.z - 0.18 }),
+  durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: WURMLOCHRING.z - 0.26 }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
