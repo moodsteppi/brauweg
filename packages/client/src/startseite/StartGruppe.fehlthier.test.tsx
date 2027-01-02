@@ -80,6 +80,7 @@ function erwarteKeinErsatz(knopf: HTMLElement): void {
   expect(stand.look).toBe('');
   expect(screen.queryByText(t('cup.lobby.boost'))).toBeNull();
 }
+const ARENA = { arena: 'ice-clash' } as const;
 const suche = (gameId: string): Partial<GruppenSicht> => ({ suche: { gameId, restMs: 15_000, suchende: 2 } });
 const klick = (knopf: HTMLElement): Promise<void> => act(async () => { fireEvent.click(knopf); });
 
@@ -151,6 +152,8 @@ it('die Führung selbst sieht weiter ihr Ersatzspiel', async () => {
   const knopf = await zeige(sicht({ ...eiland, ich: 'k1' }));
   expect(knopf).toHaveTextContent('Doppelkopf');
   expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveAccessibleName('Bereit melden · Doppelkopf');
+  expect(stand.look).toBe('doppelkopf');
 });
 
 it('am alten Server bleibt es beim Ersatzspiel', async () => {
@@ -178,12 +181,12 @@ it.each([
   erwarteKeinErsatz(knopf);
 });
 
-// Beide Wege nehmen auch ein Gerät mit, dessen Türchen dafür noch zu ist.
+// Die Arena nimmt auch ein Gerät mit, dessen Türchen dafür noch zu ist; der Schuhkarton nicht (siehe unten).
 it.each([
-  ['Arena', { arena: 'ice-clash' }, null, 'Bro Ice Clash'],
-  ['Arena, Türchen zu', { arena: 'ice-clash' }, ['doppelkopf'], 'Bro Ice Clash'],
+  ['Arena', ARENA, null, 'Bro Ice Clash'],
+  ['Arena, Türchen zu', ARENA, ['doppelkopf'], 'Bro Ice Clash'],
   ['Schuhkarton', { ziel: 'schuhkarton' }, null, 'Schuhkarton'],
-  ['Schuhkarton, Türchen zu', { ziel: 'schuhkarton' }, ['doppelkopf'], 'Schuhkarton'],
+  ['Schuhkarton, Türchen offen', { ziel: 'schuhkarton' }, ['doppelkopf', 'schuhkarton'], 'Schuhkarton'],
 ] as const)('%s: kein „fehlt hier“, auch wenn darunter noch ein fehlendes Spiel steht', async (_, wahl, tueren, name) => {
   setzeKalenderFrei(tueren);
   const gruppe = sicht({ ...eiland, ...wahl });
@@ -191,9 +194,42 @@ it.each([
   const knopf = await zeige(gruppe);
   expect(knopf).not.toHaveTextContent(FEHLT);
   expect(knopf).toHaveTextContent(name);
-  if (tueren) erwarteKeinErsatz(knopf);
+  if (wahl === ARENA && tueren) erwarteKeinErsatz(knopf);
   await klick(knopf);
   expect(bereit.mock.calls).toEqual([[true]]);
+});
+
+it('Schuhkarton, Türchen zu: Der Knopf sagt, dass er fehlt, und niemand sagt zu', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  const bereit = vi.spyOn(gruppeApi, 'bereit');
+  const knopf = await zeige(sicht({ ziel: 'schuhkarton' }));
+  expect(knopf).toHaveTextContent(FEHLT);
+  erwarteKeinErsatz(knopf);
+  await klick(knopf);
+  expect(bereit).not.toHaveBeenCalled();
+  expect(screen.getByText(t('sg.meldung.fehltHier'))).toBeInTheDocument();
+});
+
+it('Schuhkarton, Türchen zu: Eine frühere Zusage lässt sich zurücknehmen', async () => {
+  setzeKalenderFrei(['doppelkopf']);
+  const gruppe = sicht({ ziel: 'schuhkarton' }, true);
+  const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(gruppe);
+  const knopf = await zeige(gruppe);
+  expect(knopf).toHaveTextContent(FEHLT);
+  await klick(knopf);
+  expect(bereit.mock.calls).toEqual([[false]]);
+});
+
+it.each([
+  ['easypoker', () => t('game.easypoker')],
+  ['raid', () => 'Göttingen Raid'],
+  ['neuland', () => t('sg.wahl.ohneName')],
+])('der Vorschlag „%s“, der hier nicht im Katalog steht, trägt einen Namen statt der Kennung', async (kennung, name) => {
+  const gruppe = sicht({ ich: 'k1' });
+  const [eisvogel, tom] = gruppe.mitglieder;
+  await zeige({ ...gruppe, mitglieder: [eisvogel!, { ...tom!, vorschlag: { nr: 1, spiel: kennung, art: null } }] } as GruppenSicht);
+  await klick(screen.getByRole('button', { name: `Tom schlägt ${name()} vor` }));
+  expect(screen.getByRole('dialog', { name: `Tom schlägt vor: ${name()}` })).toBeInTheDocument();
 });
 
 it('eine laufende Suche nach einem Spiel aus dem Katalog nennt es', async () => {
@@ -203,10 +239,15 @@ it('eine laufende Suche nach einem Spiel aus dem Katalog nennt es', async () => 
 });
 
 it('die Golf-Reise allein bleibt die Golf-Reise', async () => {
+  // Ohne spielbares Golf stünde die Reise gar nicht im Katalog, und hier erschiene unbemerkt das Ersatzspiel.
+  vi.mocked(api.games).mockResolvedValue([...LISTE.filter((s) => s.id !== 'golf'), spiel('golf')]);
   const me = probeKonto({ displayName: 'Tom' });
   window.localStorage.setItem('brauweg.heimspiel.' + me.id, JSON.stringify({ spiel: 'golf', art: 'burghof', reise: true }));
   const gruppe = sicht({ ich: 'k2', fuehrt: 'k2' });
-  expect(await zeige({ ...gruppe, mitglieder: gruppe.mitglieder.slice(1) })).not.toHaveTextContent(FEHLT);
+  const knopf = await zeige({ ...gruppe, mitglieder: gruppe.mitglieder.slice(1) });
+  expect(knopf).not.toHaveTextContent(FEHLT);
+  expect(knopf).toHaveTextContent('Golf-Reise');
+  expect(stand.look).toBe('golf');
 });
 
 it('lehnt der Server bei der Golf-Vorgabe ab, steht trotzdem nicht da, dass das Spiel fehlt', async () => {
@@ -302,11 +343,11 @@ it('die Suche nach einem Spiel, das in der Liste fehlt, nennt es trotzdem', asyn
   expect(knopf.querySelector('small')!.textContent).toBe('Geschätzt ~30 s · Kartrennen');
 });
 
-it('wechselt die Wahl auf den Schuhkarton hinter geschlossenem Türchen, nennt die Blase ihn', async () => {
+it('wechselt die Wahl auf den Schuhkarton hinter geschlossenem Türchen, sagt die Blase, dass das Spiel hier fehlt', async () => {
   setzeKalenderFrei(['doppelkopf']);
   await zeige(sicht());
   await danach(sicht({ ziel: 'schuhkarton' }));
-  expect(screen.getByText('hat Schuhkarton gewählt')).toBeInTheDocument();
+  expect(screen.getByText(t('sg.blase.fehltHier'))).toBeInTheDocument();
 });
 
 describe.each([

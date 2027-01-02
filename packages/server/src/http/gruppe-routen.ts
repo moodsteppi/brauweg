@@ -213,7 +213,12 @@ export function gruppenRouten(app: FastifyInstance, deps: GruppenRoutenDeps): Gr
 
   /** Ob es diese Wahl auf einer Plattform gibt — dieselben Sperren wie beim Wählen durch die Führung. */
   const kann = (spiel: string, plattform: Plattform): boolean => {
-    if ((GRUPPENZIELE as readonly string[]).includes(spiel)) return imUmfang(deps.umfang, spiel as (typeof GRUPPENZIELE)[number]);
+    if ((GRUPPENZIELE as readonly string[]).includes(spiel)) {
+      if (!imUmfang(deps.umfang, spiel)) return false;
+      // Die Seite des Raids fehlt im App-Bündel; PUT /ziel lässt ihn trotzdem zu, weil die Führung im Web ihn wählen darf.
+      if (spiel === 'raid') return plattform === 'web';
+      return kalenderErlaubt(deps.umfang.kalender, kalenderGilt(deps.umfang.kalender, plattform), spiel, true);
+    }
     if ((HEIM_ARENEN as readonly string[]).includes(spiel)) {
       const kalender = deps.umfang.kalender;
       return kalenderErlaubt(kalender, kalenderGilt(kalender, plattform), 'ice-clash', true);
