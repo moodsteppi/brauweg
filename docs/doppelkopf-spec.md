@@ -171,6 +171,12 @@ gespielt hat (also bis unmittelbar vor seiner zweiten Karte).
 
 Jede Absage setzt die vorherige Stufe voraus.
 
+**Hochzeit:** Bis zur Klärung sagt nur die Braut an, denn nur ihre Partei steht
+fest. Alle Fristen beginnen erst mit dem **Klärungsstich**: Die Stiche davor
+zählen nicht mit. Klärt sich die Hochzeit erst im dritten Stich, darf jeder
+danach noch Re beziehungsweise Kontra sagen, bevor er seine vierte Karte legt.
+Bleibt sie ungeklärt, gilt der letzte Stich der Frist als Klärungsstich.
+
 **Re gehört der Partei, nicht dem Sitz.** Steht Re, kann der Partner es nicht
 noch einmal sagen — wer nachlegen will, nimmt die nächste Stufe. Vorher nahm die
 Engine ein zweites Re an: Es stand doppelt in der Anzeige, verdoppelte den
@@ -182,6 +188,8 @@ Mehrere Auslöser, und **jeder hebt die Pflicht um genau eine Stufe.** Gefordert
 wird nicht eine feste Ansage, sondern die *nächste offene Stufe der Partei*: Hat
 sie nichts gesagt, ist es Re beziehungsweise Kontra, sonst eine Stufe über ihrer
 höchsten Absage. Steht die Partei auf schwarz, verfällt eine weitere Pflicht.
+Sind Absagen ausgeschaltet (`absagen`), endet die Leiter schon bei Re
+beziehungsweise Kontra: Eine Pflicht erzwingt nie, was niemand ansagen darf.
 
 Daraus ergibt sich die Kette von selbst, ohne dass irgendwo eine Zahlenfolge
 gepflegt werden muss: Hochzeit + Schweine + zwei fette Stiche ergeben Re,
@@ -209,6 +217,13 @@ keine 90, keine 60, keine 30.
 Regel, eine Kette eine andere: Wer nur den fetten ersten Stich bestrafen will,
 soll nicht ungefragt eine Runde bekommen, in der Re, keine 90 und keine 60
 hintereinander erzwungen werden.
+
+**In der Hochzeit wartet die Schweine-Pflicht auf die Klärung.** Hält sie nicht
+die Braut, sondern ein Mitspieler, steht seine Partei vorher nicht fest: Er kann
+noch ihr Partner werden, und ein vorher erzwungenes Kontra zählte dann für die
+Gegner. Er sagt deshalb erst nach dem Klärungsstich an, und zwar vor einer
+Pflicht aus diesem Stich selbst. Nur die Braut ist mit ihren Schweinen wie im
+Normalspiel vor dem ersten Stich dran.
 
 **Hochzeit und Armut hängen am tatsächlich gespielten Spieltyp, nicht an der
 Ansage.** Beide Regeln dürfen gleichzeitig an sein. Sagt einer Hochzeit und einer
@@ -248,7 +263,9 @@ Verlangt wird nach den Augen der **Verlierer**partei:
 
 Der Abstand ist durchgehend **zwei Stufen** auf der Leiter *nichts 0 · Re 1 ·
 keine 90 = 2 · keine 60 = 3 · keine 30 = 4 · schwarz 5*. Ein knapper Sieg
-verlangt deshalb nichts, und schwarz verlangt keine 60 statt keine 30.
+verlangt deshalb nichts, und schwarz verlangt keine 60 statt keine 30. Sind
+Absagen ausgeschaltet, genügt unter 60 Augen immer Re beziehungsweise Kontra:
+Mehr war am Tisch nicht anzusagen.
 
 Wird das verfehlt, **wechselt der Sieg zur Gegenpartei.** Der Spielwert bleibt,
 was er ist — er beschreibt die Runde, nicht den Gewinner. Die **Sonderpunkte
@@ -299,6 +316,10 @@ mit x4 (Doppelbock), Runde 5 mit x2.
 
 Reihenfolge bei mehreren gleichzeitig Vorgeführten: **nach Sitzreihenfolge ab
 Vorhand.**
+
+**Am 5er-Tisch setzt der Geber aus.** Wer die letzte Runde gibt, kann in ihr kein
+Solo mehr spielen. Hat er sein Pflichtsolo noch offen, wird er deshalb schon in
+der **vorletzten** Runde vorgeführt, auch wenn sonst niemand mehr eines schuldet.
 
 ### 3.10 Zählweise
 

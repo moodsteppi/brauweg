@@ -229,6 +229,50 @@ test('Ansagen haengen nicht am Zugrecht', () => {
   assert.equal(actions.filter((a) => a.type === 'playCard').length, 0);
 });
 
+test('wer am 5er-Tisch aussetzt, hat keine Partei und kann nie ansagen', () => {
+  let party = toPlaying(
+    doppelkopf.createParty({ config: CONFIG, seats: 5, rounds: 10, seed: 12345 }),
+  );
+  const alle = [0, 1, 2, 3, 4];
+  const aus = alle.find((s) => !party.current!.seats.includes(s))!;
+
+  // Die ganze Runde lang: Er legt nie eine Karte, seine Frist liefe also nie ab.
+  let schritte = 0;
+  while (party.current?.phase === 'playing') {
+    assert.ok(++schritte < 200, 'die Runde endet nicht');
+    assert.equal(doppelkopf.viewFor(party, aus).round?.myParty, null);
+    assert.deepEqual(doppelkopf.viewFor(party, aus).round?.announceOptions, []);
+    assert.deepEqual(doppelkopf.legalActions(party, aus), []);
+    assert.throws(() =>
+      doppelkopf.act(party, aus, { type: 'announce', seat: aus, level: 0 }),
+    );
+
+    const naechste = alle
+      .flatMap((s) => doppelkopf.legalActions(party, s))
+      .find((a) => a.type === 'playCard' || a.type === 'confirmPflichtansage')!;
+    party = doppelkopf.act(party, naechste.seat, naechste);
+  }
+  assert.ok(schritte >= 40, 'Aufbau: die Runde wurde wirklich gespielt');
+});
+
+test('offene Pflichtsoli am 5er-Tisch: wer aussetzt, steht mit in der Liste', () => {
+  const tisch = (pflichtsolo: boolean) =>
+    doppelkopf.createParty({
+      config: makeRuleSet({ ...CONFIG, pflichtsolo }),
+      seats: 5,
+      rounds: 10,
+      seed: 12345,
+    });
+  const party = { ...tisch(true), soloPlayed: [1] };
+  assert.equal(party.current!.seats.length, 4, 'Aufbau: einer setzt aus');
+
+  for (const seat of [0, 1, 2, 3, 4]) {
+    const offen = doppelkopf.viewFor(party, seat).round?.pflichtsoloOffen;
+    assert.deepEqual(offen, [0, 2, 3, 4], `Sicht von Sitz ${seat}`);
+  }
+  assert.deepEqual(doppelkopf.viewFor(tisch(false), 0).round?.pflichtsoloOffen, []);
+});
+
 test('ohne aktivierte Ansagen gibt es keine Ansage-Aktionen', () => {
   const party = toPlaying(newParty({ announcements: false, absagen: false }));
   for (let seat = 0; seat < 4; seat++) {
@@ -314,6 +358,7 @@ test('spectatorView enthaelt keine Hand und keine eigene Partei', () => {
   assert.deepEqual(view.round?.hand, []);
   assert.deepEqual(view.round?.legal, []);
   assert.equal(view.round?.myParty, null);
+  assert.deepEqual(view.round?.announceOptions, []);
   assert.equal(view.round?.isMyTurn, false);
 
   // Der schaerfste Test: nirgends im serialisierten Objekt darf eine Karte
