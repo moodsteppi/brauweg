@@ -9,7 +9,7 @@ import { tiefe } from './ebene';
 import type { Kameralage } from './kamera';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, PLANET, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { FARBENDE, FARBFILM, FILM, filmlage, GLASFILM, KREATURENDE, KREATURFILM, Sabotagefilm, STARTENDE, STARTFILM } from './sabotagefilm';
+import { FARBENDE, FARBFILM, FILM, filmlage, GLASFILM, KREATURENDE, KREATURFILM, Sabotagefilm, STARTENDE, STARTFILM , filmende} from './sabotagefilm';
 
 const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor', [WASSERHAHN]: 'Wasserhahn', [HEIZREGLER]: 'Heizung', [STARTFILM]: 'Fehlstart' };
 const SPIEL: Kameralage = { ort: { x: 30, y: 3, z: 20 }, gier: 0.4, neigung: 0.3, oeffnung: 55 };
@@ -168,4 +168,11 @@ describe('Der Film zum Fehlstart', () => {
     expect(new Sabotagefilm().soll({ nr: STARTFILM, t: zeiten(MOTOR).trifft + 2 })).toBe(true);
     expect(new Sabotagefilm().soll({ nr: STARTFILM, t: STARTENDE })).toBe(false);
   });
+});
+
+it('steht in jedem Film zu jeder Zeit an einem Ort: zwei Stützen zur selben Zeit hinter einem Schnitt teilten durch null', () => {
+  for (const { nr } of STREICHE) for (let t = 0; t < filmende(nr); t += 0.05) {
+    const { ort, gier, neigung, oeffnung } = filmlage(nr, t, 0.52);
+    expect([ort.x, ort.y, ort.z, gier, neigung, oeffnung].every(Number.isFinite), `Film ${nr} bei ${t.toFixed(2)}`).toBe(true);
+  }
 });
