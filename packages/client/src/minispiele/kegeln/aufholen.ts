@@ -41,3 +41,12 @@ export function faelltWeg(offen: number, restMs: number): number {
   if (reicht(offen)) return 0;
   return offen > RUHIG_BIS && reicht(RUHIG_BIS) ? offen - RUHIG_BIS : offen;
 }
+
+/**
+ * Nach dem Ende drängt keine Zugzeit mehr, aber der Endstand wartet, bis der
+ * letzte Wurf gezeigt ist. Den letzten Durchgang der anderen (je bis zu drei
+ * Würfe) sieht man noch ganz. War man länger weg, bleiben nur die letzten zwei.
+ */
+export function faelltWegAmEnde(offen: number, sitze: number): number {
+  return offen > Math.max(RUHIG_BIS, 3 * (sitze - 1)) ? offen - RUHIG_BIS : 0;
+}

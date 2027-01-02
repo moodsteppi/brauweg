@@ -24,7 +24,7 @@ import { useTable } from '../useTable';
 import { useRueckfrage } from './HbBlatt';
 import './hub-neu.css';
 import type { BuehnenWurf } from '../minispiele/kegeln/Buehne';
-import { faelltWeg, holtAuf } from '../minispiele/kegeln/aufholen';
+import { faelltWeg, faelltWegAmEnde, holtAuf } from '../minispiele/kegeln/aufholen';
 import { FARBEN } from '../minispiele/kegeln/farben';
 import { Endstand } from '../minispiele/kegeln/Endstand';
 import { mitFett } from '../minispiele/kegeln/fett';
@@ -242,8 +242,8 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
     const offen = sicht.wurfNr - gespielt;
     if (offen <= 0) return;
     // Nach langer Abwesenheit reicht die eigene Zugzeit nicht für alle ausstehenden Würfe (aufholen.ts).
-    const frist = !sicht.fertig && sicht.meinSitz !== null && sicht.amZug === sicht.meinSitz ? netz.view?.turnDeadline ?? null : null;
-    const weg = frist === null ? 0 : faelltWeg(offen, frist - Date.now());
+    const frist = sicht.meinSitz !== null && sicht.amZug === sicht.meinSitz ? netz.view?.turnDeadline ?? null : null;
+    const weg = sicht.fertig ? faelltWegAmEnde(offen, sicht.sitze) : frist === null ? 0 : faelltWeg(offen, frist - Date.now());
     if (weg > 0) { setGespielt((g) => (g === gespielt ? g + weg : g)); return; }
     const e = protokoll.current[gespielt];
     if (!e) return;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ABRAEUMEN, ANLAUF, buehnenZeit, STAUNEN } from './abspiel';
-import { faelltWeg, holtAuf, VORSPUL_TEMPO } from './aufholen';
+import { faelltWeg, faelltWegAmEnde, holtAuf, VORSPUL_TEMPO } from './aufholen';
 
 describe('Aufholen am Online-Tisch', () => {
   it('lässt den letzten Durchgang in normalem Tempo', () => {
@@ -36,5 +36,12 @@ describe('Aufholen am Online-Tisch', () => {
     expect([30, 2, 1].map((offen) => faelltWeg(offen, 12_000))).toEqual([30, 2, 1]);
     expect(faelltWeg(1, 20_000)).toBe(0);
     expect(faelltWeg(0, 0)).toBe(0);
+  });
+
+  it('zeigt nach dem Ende den letzten Durchgang der anderen ganz, aber nicht mehr', () => {
+    // Zu viert: drei Mitspieler mit je drei Würfen.
+    expect([2, 9, 10, 30].map((offen) => faelltWegAmEnde(offen, 4))).toEqual([0, 0, 8, 28]);
+    expect([21, 22].map((offen) => faelltWegAmEnde(offen, 8))).toEqual([0, 20]);
+    expect([2, 3].map((offen) => faelltWegAmEnde(offen, 1))).toEqual([0, 1]);
   });
 });
