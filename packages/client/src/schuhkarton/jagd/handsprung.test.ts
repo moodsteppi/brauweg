@@ -23,6 +23,22 @@ class Zeichner {
 }
 vi.mock('three', async (echt) => ({ ...(await echt<typeof import('three')>()), WebGLRenderer: vi.fn(function () { return new Zeichner(); }) }));
 
+/**
+ * Haus, Stadt und Ameisen sind das Teure am Vorrat, und auf die Hand wirken sie nicht. Alle Szenen dieser Datei bekommen darum dieselben; gebaut werden sie beim ersten Gebrauch.
+ * Immer nur eine Szene zeichnet. Entsorgt sie ihren Vorrat, nimmt sie diese drei nur aus ihrem Bild, und `neu` im ersten Bild der nächsten stellt das Haus wieder auf Anfang.
+ */
+vi.mock('./modelle/auswahl', async (echt) => {
+  const m = await echt<typeof import('./modelle/auswahl')>(), da = new Map<string, unknown>();
+  const einmal = <A extends Bauart, T extends { gruppe: Object3D; entsorgen: () => void }>(was: string, baue: (a: A) => T) => (a: A): T => {
+    const k = `${was} ${a.guete}`;
+    if (!da.has(k)) { const neu = baue(a); neu.entsorgen = () => { neu.gruppe.removeFromParent(); }; da.set(k, neu); }
+    return da.get(k) as T;
+  };
+  const { haus, stadt, ameisen } = m.JAGDMODELLE;
+  return { ...m, JAGDMODELLE: { ...m.JAGDMODELLE, haus: einmal('haus', haus), stadt: einmal('stadt', stadt), ameisen: einmal('ameisen', ameisen) } };
+});
+
+import type { Bauart } from '../modelle/schnittstellen';
 import type { Kameralage } from './kamera';
 import type { Ringbild, Ringe } from './modelle/wirkung';
 import { Spielablauf } from './spielablauf';
