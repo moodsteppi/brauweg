@@ -70,6 +70,17 @@ describe('Plattform-Naht', () => {
     assert.equal(marke(brocooked.act(gegriffen, 0, greift)), marke(gegriffen), 'eine doppelte Eingabe ist kein Lebenszeichen');
   });
 
+  it('zaehlt ohne jede Meldung nicht als gespielt — sonst waere Weggehen ein Sieg', () => {
+    const stillstand = brocooked.advanceInterlude?.(neu()) ?? neu();
+    assert.equal(brocooked.isFinished(stillstand), true);
+    assert.equal(brocooked.nichtGespielt?.(stillstand), true);
+    const alleWeg = brocooked.markLeft(brocooked.markLeft(neu(), 0), 1);
+    assert.equal(brocooked.isFinished(alleWeg), true);
+    assert.equal(brocooked.nichtGespielt?.(alleWeg), true);
+    const gemeldet = brocooked.act(neu(), 0, { art: 'ergebnis', meldung: { punkte: 0, sterne: [0, 0], pruef: 'a' } });
+    assert.equal(brocooked.nichtGespielt?.(gemeldet), false);
+  });
+
   it('wertet gemeinsam: alle auf Platz 1, gleiche Punkte', () => {
     let p = neu(3, 1);
     p = brocooked.act(p, 0, { art: 'ergebnis', meldung: { punkte: 75, sterne: [2], pruef: 'a' } });
