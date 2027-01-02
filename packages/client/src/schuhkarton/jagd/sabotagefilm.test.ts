@@ -9,7 +9,7 @@ import { tiefe } from './ebene';
 import type { Kameralage } from './kamera';
 import { AUTO, DOMINO, FERNSEHER, HEIZREGLER, PLANET, LASER, MOTOR, WASSERHAHN, zeiten } from './modelle/sabotage/ablauf';
 import { GLAESER, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
-import { FARBENDE, FARBFILM, FILM, filmlage, GLASFILM, KREATURENDE, KREATURFILM, Sabotagefilm, STARTENDE, STARTFILM , filmende} from './sabotagefilm';
+import { FARBENDE, FARBFILM, FILM, filmende, filmlage, GLASFILM, KREATURENDE, KREATURFILM, Sabotagefilm, STARTENDE, STARTFILM } from './sabotagefilm';
 
 const NAMEN: Record<number, string> = { [AUTO]: 'Auto', [DOMINO]: 'Dominosteine', [LASER]: 'Laser', [FERNSEHER]: 'Fernseher', [MOTOR]: 'Motor', [WASSERHAHN]: 'Wasserhahn', [HEIZREGLER]: 'Heizung', [STARTFILM]: 'Fehlstart' };
 const SPIEL: Kameralage = { ort: { x: 30, y: 3, z: 20 }, gier: 0.4, neigung: 0.3, oeffnung: 55 };

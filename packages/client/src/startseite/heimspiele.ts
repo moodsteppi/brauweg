@@ -2,7 +2,7 @@ import type { GameSummary } from '../api';
 import { inAppSichtbar } from '../app-sichtbar';
 import { inApp } from '../laufzeit';
 import { imKalender, imUmfang } from '../umfang';
-import { t } from '../i18n';
+import { hatText, t } from '../i18n';
 import { MODI, RAID_TEAMS, type Modus } from './lobby';
 
 import { zeichnung } from '../illustrationen';
@@ -11,6 +11,14 @@ const HEIMTISCHE = new Set([
   'doppelkopf', 'wizard', 'cambio', 'feldherr', 'skat', 'mememory', 'easypoker',
   'filler', 'eiland', 'tafelrunde', 'golf', 'partykiste', 'brochess', 'brobluff', 'kegeln', 'kart', 'brolegends', 'dreckbro', 'wuerfelglanz', 'bauernskat', 'maumau', 'schwimmen', 'tabro',
 ]);
+
+const ARENA_NAMEN: Readonly<Record<string, string>> = { 'ice-clash': 'Bro Ice Clash', 'tanks-online': 'BroTanks Online' };
+
+/** Wie ein Spiel heißt, auch wenn es hier nicht im Katalog steht; null, wenn diese Fassung es nicht kennt. */
+export function spielName(kennung: string): string | null {
+  if (kennung === 'schuhkarton') return t('schuhkarton.titel');
+  return ARENA_NAMEN[kennung] ?? (hatText(`game.${kennung}`) ? t(`game.${kennung}`) : null);
+}
 
 export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modus[] {
   const tische: Modus[] = spiele === null ? MODI.filter(m => HEIMTISCHE.has(m.spiel) && inAppSichtbar(m.spiel) && imKalender(m.spiel) && (m.spiel !== 'partykiste' || imUmfang('partykiste')) && (m.spiel !== 'tabro' || imUmfang('tabro')) && (m.spiel !== 'kegeln' || imUmfang('kegeln')) && (m.spiel !== 'kart' || imUmfang('kart')) && (m.spiel !== 'brolegends' || imUmfang('brolegends'))) :
@@ -41,8 +49,8 @@ export function heimspiele(spiele: GameSummary[] | null, mitBock: boolean): Modu
   // Schuhkarton: ein Alien gegen bis zu vier oder zwei gegen bis zu sechs Menschen, eigene Seite mit eigenem Warteraum; Bots füllen auf.
   if (imUmfang('schuhkarton')) extras.push({spiel:'schuhkarton', name:t('schuhkarton.titel'), bild:'/schuhkarton/titel.svg', ziel:'/schuhkarton', kategorie:'echtzeit', min:1, max:8});
   if (imKalender('ice-clash')) {
-    extra('ice-clash','Bro Ice Clash','/ice-clash/titel.webp','/ice-clash?schnell=1','arena');
-    extra('tanks-online','BroTanks Online','/broremote/ausbau/tanks.webp','/tanks-online?schnell=1','arena');
+    extra('ice-clash',ARENA_NAMEN['ice-clash']!,'/ice-clash/titel.webp','/ice-clash?schnell=1','arena');
+    extra('tanks-online',ARENA_NAMEN['tanks-online']!,'/broremote/ausbau/tanks.webp','/tanks-online?schnell=1','arena');
   }
   return [...tische,...extras].map(m => ({
     ...m, bild: zeichnung(m.spiel) ?? m.bild,

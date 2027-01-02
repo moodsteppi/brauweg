@@ -6,7 +6,7 @@
  */
 import { Matrix4, type Bone } from 'three';
 
-import { FILTERKLAPPE, WASSERSPIEGEL } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { FILTERKASTEN, FILTERKLAPPE, WASSERSPIEGEL } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import type { DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { lage, type Bastler, type P2 } from '../../../modelle/stil-haus';
@@ -21,7 +21,7 @@ import { kieselstein } from './werkzeug';
 
 /** So weit ist die Öffnung; ein Mensch passt gebückt hindurch. */
 export const FILTEROEFFNUNG = 0.78;
-const RIEGEL = 4, F = FILTERKLAPPE, VORN = F.z - 0.72, r = FILTEROEFFNUNG;
+const RIEGEL = 4, F = FILTERKLAPPE, VORN = FILTERKASTEN.z0, r = FILTEROEFFNUNG;
 /** Mitte vom Rad, und wo der Kiesel zwischen Rad und Rand steckt (Welt). */
 export const RADMITTE: Punkt3 = { x: F.x, y: F.y, z: VORN + 0.28 };
 export const KIESELPLATZ: Punkt3 = { x: F.x - r * 0.62, y: F.y - r * 0.55, z: VORN + 0.16 };
@@ -55,7 +55,7 @@ export class Filter {
     this.stein = k.gelenk('aquarium-kiesel'); k.an(this.stein, () => k.stueck(() => kieselstein(k, 0.24, fein ? 9 : 6)));
     k.an(fest, () => k.stueck(() => {
       // Ein Kasten mit einem runden Loch: vorn eine Platte mit Ausschnitt, ringsum Wände.
-      const B = 1.25, H = 1.35, ab = Math.PI, loch = kreis(r + 0.02, n).reverse();
+      const B = (FILTERKASTEN.x1 - FILTERKASTEN.x0) / 2, H = (FILTERKASTEN.y1 - FILTERKASTEN.y0) / 2, ab = Math.PI, loch = kreis(r + 0.02, n).reverse();
       k.bei(lage(F.x, F.y, VORN, ab), () => { k.blatt([[-B, -H], [B, -H], [B, H], [-B, H]], gehaeuse, [loch]); });
       for (const s of [-1, 1]) { k.bei(lage(F.x + s * (B - 0.05), F.y - H, VORN + 0.37), () => k.quader(0.1, 2 * H, 0.69, gehaeuse)); k.bei(lage(F.x, F.y + s * (H - 0.05) - 0.05, VORN + 0.37), () => k.quader(2 * B - 0.2, 0.1, 0.68, gehaeuse)); }
       // Der Gang nach draußen: dunkel, mit Ringen, hinten schimmert es hell.
@@ -66,7 +66,10 @@ export class Filter {
       k.bei(lage(F.x - 0.98, F.y + 0.95, VORN - 0.012, ab), () => { k.blatt(kreis(0.17, 12), { farbe: '#fff3d6', linie: 1.2 }); k.zug([[0, 0], [0.09, 0.08]], '#e0503f', 3, 0.006); });
       for (const [i, f] of ['#8dffb0', '#ffd27a', '#ff8fc8'].entries()) k.bei(lage(F.x + 0.72 + i * 0.17, F.y + 1.12, VORN - 0.02, ab), () => k.kugel(0.05, 6, papp(f, 0.9, LEUCHTET)));
       for (let i = 0; i < 4; i++) k.bei(lage(F.x + 0.98, F.y - 0.7 - i * 0.14, VORN - 0.01, ab), () => k.blatt([[-0.16, -0.035], [0.16, -0.035], [0.16, 0.035], [-0.16, 0.035]], { farbe: '#1e2b40' }));
-      // Steigrohr aus dem Kies, und oben ein Auslauf bis unter den Spiegel. Darauf steht der ganze Kasten.
+    }));
+    k.an(fest, () => k.stueck(() => {
+      // Steigrohr aus dem Kies, und oben ein Auslauf bis unter den Spiegel. Darauf steht der ganze Kasten. Ein Stück für sich: Es ragt höher als er, und reichte er so weit hinauf, löste ihn die
+      // freie Sicht unter den Füßen dessen auf, der nach dem Sprung durch die Luke darauf steht.
       const roh = (p: readonly P3[], g: number): void => k.schlauch(p, g, fein ? 7 : 5, hell);
       roh([[F.x - 0.75, kieshoehe(F.x, F.z - 0.4) - 0.05, F.z - 0.36], [F.x - 0.75, 3.2, F.z - 0.36], [F.x - 0.75, F.y - 1.3, F.z - 0.36]], 0.17);
       roh([[F.x + 0.6, F.y + 1.3, F.z - 0.38], [F.x + 0.6, WASSERSPIEGEL - 0.95, F.z - 0.38], [F.x + 0.45, WASSERSPIEGEL - 0.62, F.z - 0.5], [F.x + 0.1, WASSERSPIEGEL - 0.58, F.z - 0.75]], 0.14);

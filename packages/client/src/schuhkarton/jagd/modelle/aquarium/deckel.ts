@@ -9,7 +9,7 @@ import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 
 import { amBoden, lage, type Bastler } from '../../../modelle/stil-haus';
 import { kasten, kreis, type Zufall } from '../formen';
-import { fladen, LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
+import { LEUCHTET, papp, type P3 } from '../terrarien/bauteile';
 import { R } from './mass';
 import { silber, silberkasten, SILBERTIEF } from './silber';
 
@@ -89,10 +89,11 @@ function darueber(k: Bastler, fein: boolean): void {
 }
 
 function kleinkram(k: Bastler, w: Zufall, fein: boolean): void {
-  const n = fein ? 11 : 7, pfuetze = (x: number, z: number, b: number, t: number, nr: number): void => k.bei(amBoden(x, OBEN + 0.014 + nr * 0.0015, z, nr), () => { k.blatt(fladen(b, t, n + 2, 0.16, nr), { farbe: '#8fe0ea', linie: 0.9, licht: [0.1, 0.2] }); k.blatt(fladen(b * 0.34, t * 0.2, 7, 0.1, nr).map(([u, v]) => [u - b * 0.14, v + t * 0.16] as const), { farbe: '#f2ffff', licht: [0.3, 0.3] }, [], 0.006); });
-  // Rings um die Luke ist es nass, und eine Spur aus Tropfen führt zum Kabel.
-  for (const [i, [x, z, b, t]] of ([[59.15, 62.2, 0.9, 0.6], [60.8, 61.75, 1.1, 0.5], [62.95, 62.35, 0.6, 0.8], [57.7, 60.5, 0.5, 0.36]] as const).entries()) pfuetze(x, z, b, t, i);
-  for (let i = 0; i < (fein ? 9 : 4); i++) { const u = i / 9, x = 59 - u * 3.3 + (w() - 0.5) * 0.5, z = 61.6 - u * 3.4 + (w() - 0.5) * 0.5; k.bei(amBoden(x, OBEN + 0.012, z), () => k.blatt(kreis(0.05 + w() * 0.05, 6), { farbe: '#8fe0ea', licht: [0.1, 0.2] })); }
+  const n = fein ? 11 : 7, tropfen = (x: number, hoch: number, z: number, gross: number): void => k.bei(amBoden(x, OBEN + hoch, z), () => k.blatt(kreis(gross, fein ? 7 : 5), { farbe: '#8fe0ea', licht: [0.1, 0.2] }));
+  // Nass ist nur, wo Blech ist: auf den Flügeln neben der Luke und auf dem Rahmen am Kabel. Auf dem offenen Gitter kann nichts stehen bleiben, und die Kamera ist hier so tief, dass jede Pfütze
+  // darauf wie eine lose Scherbe aussähe.
+  for (const [x, z, gross] of [[59.7, 62.75, 0.1], [59.82, 62.98, 0.05], [59.58, 63.42, 0.07], [62.2, 62.7, 0.06], [62.42, 63.3, 0.11], [62.24, 63.5, 0.05]] as const) tropfen(x, 0.05, z, gross);
+  for (let i = 0; i < (fein ? 5 : 3); i++) tropfen(55 + i * 0.27, 0.012, B.z0 + 0.1 + w() * 0.14, 0.03 + w() * 0.03);
   // In der Ecke links hinten, wo niemand entlangmuss: Futterdose mit Fischgesicht, daneben ist etwas herausgefallen.
   k.stueck(() => k.bei(lage(47.75, OBEN, 63.3, 2.3), () => {
     k.drehkoerper([[0, 0.012], [0.24, 0.012], [0.24, 0.46], [0, 0.46]], n, papp('#ff8f6b', 1.4), 0.8); k.drehkoerper([[0, 0.46], [0.255, 0.46], [0.255, 0.53], [0, 0.54]], n, silber(1.2), 0.8); k.drehkoerper([[0.245, 0.1], [0.245, 0.36]], n, papp('#fff3d6', 0));

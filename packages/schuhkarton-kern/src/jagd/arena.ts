@@ -46,7 +46,7 @@ import { aufStadtgrund, imStadt, stadtDavor } from './stadt.js';
 import type { AusgangArt, DingArt, DingStand, Durchgang, DurchgangArt, Flaeche, Gang, Hausstand, KartonwegArt, LeiterArt, MenschZustand, Pannenart, Punkt, Punkt3, Raum, Rechteck, SpielArt, WaffenArt, WerkzeugArt } from './typen.js';
 import { BIOSPHAERE, GLASHAUS, KLAPPE, SCHLUPFLOCH, VERSATZ, imGlashaus, klappenFlaeche } from './biosphaere.js';
 import { DURCHGANG, FARBEIMER, FLITZER, KANTE, KARTONWERTE, KLETTERN, MENSCH, TAUCHEN } from './werte.js';
-import { BECKEN as AQUARIUM, FILTERKLAPPE, STEGBRETT, UNTERWASSERKISTEN } from './aquarium.js';
+import { BECKEN as AQUARIUM, FILTERKLAPPE, FILTERPLATZ, STEGBRETT, UNTERWASSERKISTEN } from './aquarium.js';
 import { BECKENKOERPER, DECKELWEG, STEG as AQUARIUMSTEG } from './beckenkoerper.js';
 import { BETT, BETTKASTEN, BETTSTUECKE, unterBett, type Bettart } from './bett.js';
 import { gitter } from './irrgang.js';
@@ -957,10 +957,11 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   durchgang('eichhorn', WILDFLUCHTEN.eichhorn.davor, { x: WILDGARTEN.x0 - 4, y: 9, z: 72 }), durchgang('maeher', WILDFLUCHTEN.maeher.davor, { x: SCHNEISE.x, y: MAEHER.h, z: WILDGARTEN.z1 + 9 }),
   durchgang('papierboot', WILDFLUCHTEN.papierboot.davor, { x: FLUSSBOGEN.x, y: 0.4, z: WILDGARTEN.z1 + 9 }),
   // Hoch oben im großen Aquarium durch den Filter, auch gleich ganz hinaus. Die Füße sind tiefer als die Klappe: Man schwimmt mit der Brust voran hinein.
-  durchgang('filter', { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z - 0.4 }, { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z + 3 }),
+  durchgang('filter', { ...FILTERPLATZ }, { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z + 3 }),
   // Auf dem Tisch des kleinen Planeten durch die Scheibe, mitten in ihn hinein.
   // Er endet dicht vor dem Ring und nicht dahinter: Für jeden, der auch nur mit einer Schulter im Glas ist, macht die Kamera die Scheibe durchsichtig, und mit ihr verschwände das Wurmloch.
-  durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: WURMLOCHRING.z - 0.18 }),
+  // Der ganze Körper muss davor Platz haben, sonst schiebt ihn die Scheibe nach dem Sprung wieder zurück.
+  durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: WURMLOCHRING.z - 0.26 }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
