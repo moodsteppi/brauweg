@@ -503,8 +503,8 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
     if (kante.art === 'gehen') {
       // So weit vorausschauen, wie es geradeaus geht. Sonst liefe er im Zickzack über das Raster.
       let bis = 0;
-      const hier = { x: f.x, y: f.y, z: f.z };
-      while (bis + 1 < m.weg.length && bis < 12 && m.weg[bis + 1]!.kante.art === 'gehen' && geradeFrei(n, b.lage, hier, n.knoten[m.weg[bis + 1]!.kante.nach]!)) bis++;
+      const hier = { x: f.x, y: f.y, z: f.z }, lage = m.weg.length > 1 ? { ...b.lage, fest: amWeg(hier, m.weg.slice(1, 13).map((w) => n.knoten[w.kante.nach]!), b.lage.fest) } : b.lage;
+      while (bis + 1 < m.weg.length && bis < 12 && m.weg[bis + 1]!.kante.art === 'gehen' && geradeFrei(n, lage, hier, n.knoten[m.weg[bis + 1]!.kante.nach]!)) bis++;
       const p = n.knoten[m.weg[bis]!.kante.nach]!, danach = m.weg[bis + 1], genau = !danach || danach.kante.art !== 'gehen';
       // Reicht der Blick nur bis zur nächsten Stelle, ist es eng: Dort zielt er ohne Versatz. Sonst schöbe der ihn an einer Türöffnung genau gegen die Mauerecke, und er hüpfte dort auf der Stelle.
       const v = genau || bis === 0 ? 0 : 1, dx = p.x + v * m.versatz.x - f.x, dz = p.z + v * m.versatz.z - f.z, l = Math.hypot(dx, dz);
@@ -745,6 +745,15 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
 export const botMensch = botMenschMit('mittel');
 
 const imGarten = (p: Punkt3): boolean => !untenDrin(p.y) && !drinnen(p);
+
+/** Was um ihn und diese Stellen herum steht, in derselben Reihenfolge. Auf dem Weg fragt er bis zu zwölfmal je Takt, ob es geradeaus geht, und müsste sonst jedes Mal alles im Haus durchsehen. */
+function amWeg(ich: Punkt, stellen: readonly Punkt[], fest: readonly Flaeche[]): readonly Flaeche[] {
+  const rand = MENSCH.radius + 0.01;
+  let x0 = ich.x, x1 = ich.x, z0 = ich.z, z1 = ich.z;
+  for (const { x, z } of stellen) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rx = (x1 - x0) / 2 + rand, rz = (z1 - z0) / 2 + rand;
+  return fest.filter((f) => Math.abs(f.x - mx) < f.b / 2 + rx && Math.abs(f.z - mz) < f.t / 2 + rz);
+}
 
 /** Die nächste Stelle des Wegenetzes, auf die er fällt, wenn er geradeaus losläuft, ohne unterwegs anzustoßen. */
 function hinunter(ich: Punkt3, fest: readonly Flaeche[]): Knoten | null {
