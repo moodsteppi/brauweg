@@ -40,6 +40,8 @@ import { knackzug, neueKnackhand, type Knackhand } from './knacker.js';
 import { blattplan } from './blatthand.js';
 import { netzplan } from './netzhand.js';
 import { WANNE } from '../badezimmer.js';
+import { DECKEL } from '../aquarium.js';
+import { amDeckelweg } from '../beckenkoerper.js';
 import { PLAETZE, TOR, amPlatz, platzBei, schwimmstick, weicheAus } from './schwimmer.js';
 import { reitstick, rittLohnt, type Rittplan } from './ritt.js';
 import { ausDerWanne } from './wasser.js';
@@ -752,6 +754,12 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
       m.vorhaben = neues && gleich ? { ...neues, seit: alt.seit } : neues;
       m.weg = neues ? wegNach(karte, neues.knoten) : [];
       m.neuUm = k.zeit + WEGE.neu;
+    }
+    // Oben auf dem Aquarium kennt er keinen Weg: durch die Luke ins Wasser, von dort schon.
+    if (!gebunden && !arbeitet && !f.taucht && f.y > DECKEL.hoehe - 0.05 && amDeckelweg(ich)) {
+      const { x0, x1, z0, z1 } = DECKEL.luke, dx = (x0 + x1) / 2 - ich.x, dz = (z0 + z1) / 2 - ich.z, l = Math.hypot(dx, dz) || 1;
+      laufe(b, dx / l, dz / l);
+      return;
     }
     // Hier hört das Wegenetz auf, etwa oben auf einem Topf: hinunter, wo er geradeaus hinkommt.
     if (!gebunden && !arbeitet && !f.taucht && knotenBei(netz(), ich) < 0) {

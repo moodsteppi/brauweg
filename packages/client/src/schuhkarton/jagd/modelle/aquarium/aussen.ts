@@ -5,6 +5,7 @@
 import { AddEquation, BufferGeometry, CustomBlending, DoubleSide, Float32BufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector4 } from 'three';
 
 import { BECKEN } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -44,7 +45,7 @@ export interface Aussenlicht { netz: Mesh; fische(orte: readonly (Punkt3 & { win
 export function baueAussenlicht(u: Wasseruniformen): Aussenlicht {
   const ort: number[] = [], wie: number[] = [], index: number[] = [], fisch = Array.from({ length: SCHATTEN }, () => new Vector4());
   const viereck = (p: readonly (readonly [number, number, number])[], w: readonly (readonly [number, number, number])[]): void => { const i = ort.length / 3; for (const q of p) ort.push(...q); for (const q of w) wie.push(...q); index.push(i, i + 1, i + 2, i, i + 2, i + 3); };
-  const z = B.z0 - 0.02, n = z - WEIT, x = B.x0 - 0.02, w = x - WEIT, e = T.x1 - 0.03, d = B.hoehe - 0.03;
+  const z = B.z0 - 0.02, n = z - WEIT, x = B.x0 - 0.02, w = x - WEIT, e = T.x1 - 0.03, d = MAUER.hoehe - 0.03;
   viereck([[x, HOCH, z], [e, HOCH, z], [e, HOCH, n], [x, HOCH, n]], [[0, 0, x], [0, 0, e], [1, 0, e], [1, 0, x]]);
   // Nach Westen und über Eck: zwei Dreiecksflächen, die in der Ecke dunkel auslaufen.
   viereck([[x, HOCH, T.z1 - 0.03], [x, HOCH, z], [w, HOCH, z], [w, HOCH, T.z1 - 0.03]], [[0, 0, 68], [0, 0, 62], [1, 0, 62], [1, 0, 68]]);
