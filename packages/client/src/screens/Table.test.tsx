@@ -1,4 +1,11 @@
-import { doppelkopf, makeRuleSet, type RuleSet, vorbehaltOffen } from '@brauweg/game-doppelkopf';
+import {
+  allowedVorbehalte,
+  doppelkopf,
+  makeRuleSet,
+  type RuleSet,
+  type VorbehaltKind,
+  vorbehaltOffen,
+} from '@brauweg/game-doppelkopf';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -168,5 +175,51 @@ describe('Auswertung am Doppelkopftisch', () => {
     zeige(ersteRunde(4), 0);
     expect(document.querySelectorAll('.doko-abr-spieler')).toHaveLength(4);
     expect(document.querySelector('.doko-abr-aus')).toBeNull();
+  });
+});
+
+/** Die erste Gabe, auf die `passt` zutrifft. */
+function gabe(regeln: Partial<RuleSet>, passt: (p: Partie) => boolean): Partie {
+  for (let seed = 1; seed <= 20_000; seed++) {
+    const partie = neu(4, seed, regeln);
+    if (passt(partie)) return partie;
+  }
+  throw new Error('Keine passende Gabe gefunden');
+}
+const wer = (partie: Partie, kind: VorbehaltKind): number[] =>
+  partie.seats.filter((s) => allowedVorbehalte(partie.current!, s).includes(kind));
+/** Alle antworten in dieser Reihenfolge; wer nicht in `sagt` steht, ist gesund. */
+function antworten(partie: Partie, reihenfolge: readonly number[], sagt: Record<number, VorbehaltKind>): Partie {
+  return reihenfolge.reduce(
+    (p, seat) => doppelkopf.act(p, seat, { type: 'vorbehalt', seat, kind: sagt[seat] ?? null }),
+    partie,
+  );
+}
+
+describe('Neue Gabe nach dem Schmeißen', () => {
+  it('fragt von vorn und legt die Hand wieder normal', () => {
+    const alt = gabe({ schmeiss5Luschen: true, schmeiss7Volle: true }, (p) => wer(p, 'schmeiss').length > 0);
+    const werfer = wer(alt, 'schmeiss')[0]!;
+    const ich = alt.seats.find((s) => s !== werfer)!;
+    const hand = (): string[] => [...document.querySelectorAll('.doko-handcard')].map((k) => k.innerHTML);
+
+    const weiter = zeige(alt, ich);
+    fireEvent.click(screen.getByText(t('doko.vb.neinVorbehalt')));
+    // Die letzte Kachel ist das fleischlose Solo: Da liegt jede Hand anders.
+    fireEvent.click([...document.querySelectorAll('.vb-tile:not(.is-aus)')].at(-1)!);
+    expect(screen.getByText(t('doko.vb.soloProbe'))).toBeTruthy();
+
+    // Die Frist läuft ab, bevor bestätigt ist: Ich bin gesund, ein anderer schmeißt.
+    const neueGabe = antworten(alt, alt.seats, { [werfer]: 'schmeiss' });
+    expect([neueGabe.roundIndex, neueGabe.attempt]).toEqual([alt.roundIndex, 1]);
+    weiter(neueGabe);
+    expect(screen.queryByText(t('doko.vb.soloProbe'))).toBeNull();
+    expect(screen.getByText(t('doko.vb.jaGesund'))).toBeTruthy();
+
+    const nachher = hand();
+    cleanup();
+    zeige(neueGabe, ich);
+    expect(nachher.length).toBeGreaterThan(0);
+    expect(nachher).toEqual(hand());
   });
 });

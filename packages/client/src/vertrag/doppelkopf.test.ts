@@ -86,6 +86,7 @@ const PARTIEFELDER = [
   'spectator',
   'round',
   'nextMultiplier',
+  'attempt',
 ] as const;
 type _partieVollstaendig = Leer<Exclude<keyof GameView, (typeof PARTIEFELDER)[number]>>;
 type _partieOhneKarteileichen = Leer<Exclude<(typeof PARTIEFELDER)[number], keyof GameView>>;

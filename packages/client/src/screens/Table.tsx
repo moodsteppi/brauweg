@@ -382,7 +382,7 @@ export function Table({
     view?.view.round?.currentTrick?.length ?? 0,
   );
   const dealKey = geben.ok
-    ? `${view!.view.roundIndex}:${geben.deckSize}:${view!.view.round!.hand
+    ? `${view!.view.roundIndex}:${view!.view.attempt ?? 0}:${geben.deckSize}:${view!.view.round!.hand
         .map((c) => c.id)
         .slice()
         .sort((a, b) => a - b)
@@ -407,6 +407,9 @@ export function Table({
     setVorgemerkt(null);
     flugRef.current = null;
     setFlugState(null);
+    // Nach einem Schmeiss folgt Abfrage auf Abfrage: Die Phase wechselt nicht,
+    // und die neue Hand laege noch nach dem alten Solo sortiert.
+    setSoloVorschau(null);
   }, [dealKey]);
   useEffect(() => {
     if (!dealKey) {
@@ -1028,6 +1031,8 @@ export function Table({
       {/* Vorbehaltsabfrage als Dialog mit Bestaetigung — erst nach dem Geben. */}
       {vorbehaltActions.length > 0 && !round?.pendingPflichtansage && !dealing && (
         <VorbehaltDialog
+          // Neue Gabe, neue Frage: Der Schritt und die Wahl gehoeren zum alten Blatt.
+          key={`${view.view.roundIndex}:${view.view.attempt ?? 0}`}
           actions={vorbehaltActions}
           frist={view.interludeDeadline}
           onSend={send}
