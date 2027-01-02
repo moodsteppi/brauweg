@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from "vitest";
 import { EisPartie } from "../../../server/src/realtime/ice-kern";
 import type { Stand } from "./sicht";

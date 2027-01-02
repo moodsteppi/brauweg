@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { BREITE, TIPP_MIN, etage, gesamtHoehe, halle, reihen } from './layout';
