@@ -100,9 +100,8 @@ export class Filter {
   }
   /** Was seit dem letzten Mal zu hören war, für den Klang. */
   hole(): Filterlaut[] { return this.laute.splice(0); }
-  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel. */
+  /** Was gerade nicht zu sehen ist: ohne Algen die Büschel, ohne offenen Weg der Kiesel, und was von Schlössern und Farbe fehlt. */
   get weg(): readonly Bone[] { return [...(this.auf > 0 ? this.algen.weg : [...this.algen.weg, this.stein]), ...[...this.farben, ...this.reihe.gelenke].filter(istWeg)]; }
-  get lage(): Filterstand { return this.stand; }
   /** Wie schnell das Rad dreht, 0 bis 1; für den Klang und den Sog. */
   get tempo(): number { return this.dreht; }
   aktualisieren(dt: number): void {

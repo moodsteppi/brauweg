@@ -21,7 +21,7 @@ const uniforms: ShaderMaterial['uniforms'] = {
 };
 /** Nur ein Platzhalter für das Bild in den Scheiben: zwei Erden, eine glühende Naht, am Ende ein Punkt. */
 const scheiben = new Mesh(new BoxGeometry(2 * SCHEIBE.halb, SCHEIBE.oben - SCHEIBE.unten, 2 * SCHEIBE.halb).translate(MITTE.x, MITTE.y, MITTE.z), new ShaderMaterial({
-  uniforms,
+  uniforms, defines: { LUFTSCHRITTE: 4 },
   vertexShader: 'varying vec3 vWelt; varying vec3 vMitte; varying vec3 vNormale; void main() { vWelt = position; vMitte = vec3(0.0); vNormale = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
   fragmentShader: /* glsl */ `
     #define main scheibe

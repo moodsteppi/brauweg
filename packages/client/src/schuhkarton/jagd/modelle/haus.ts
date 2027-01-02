@@ -113,7 +113,7 @@ export interface Hausmodell extends Modell {
   seilruck: () => void;
   /** Dasselbe zum Nachsehen: So viel Himmel schaut gerade in die Garage. */
   dachOffen: () => number;
-  /** Je Bild: wie weit die Inkursion am kleinen Planeten ist (`u`, 0 bis 1, planet/inkursion.ts) und wie sein Hebel steht (0 bis 1). `zeit` nur fürs Flackern. */
+  /** Je Bild: wie weit die Inkursion am kleinen Planeten ist (`u`, 0 bis 1, planet/verlauf.ts) und wie sein Hebel steht (0 bis 1). `zeit` nur fürs Flackern. */
   inkursion: (u: number, hebel: number, zeit: number) => void;
   /** Je Bild: die Pflanze auf der Fensterbank. */
   pflanze: (p: PflanzeSicht, zeit: number) => void;

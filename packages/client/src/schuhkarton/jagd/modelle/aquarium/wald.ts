@@ -95,11 +95,11 @@ function halme(w: Zufall, fein: boolean): Halm[] {
       aus.push({ x, y: (b.y ?? kieshoehe(x, z)) - 0.04, z, hoch: b.hoch * (0.62 + 0.38 * w()), breit: b.breit * (0.8 + 0.4 * w()) * 0.5, dreh: w() * 6.28, neigt: 0.1 + 0.25 * w(), ab: w() * 6.28, art: b.art, unten, oben });
     }
   }
-  for (const e of ANEMONEN) for (let i = 0, n = fein ? e.n : Math.ceil(e.n * 0.6); i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n), x = e.x + Math.sin(a) * e.r * q * 0.7, z = e.z + Math.cos(a) * e.r * q * 0.7; aus.push({ x, y: (e.y ?? kieshoehe(e.x, e.z)) + 0.14 - 0.08 * q, z, hoch: e.hoch * (0.8 + 0.3 * w()) * (1.05 - 0.25 * q), breit: 0.034 * (fein ? 1 : 1.3), dreh: a, neigt: 1.5 * q, ab: w() * 6.28, art: 'finger', unten: e.unten, oben: e.oben }); }
+  for (const e of ANEMONEN) for (let i = 0, n = fein ? e.n : Math.ceil(e.n * 0.44); i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n), x = e.x + Math.sin(a) * e.r * q * 0.7, z = e.z + Math.cos(a) * e.r * q * 0.7; aus.push({ x, y: (e.y ?? kieshoehe(e.x, e.z)) + 0.14 - 0.08 * q, z, hoch: e.hoch * (0.8 + 0.3 * w()) * (1.05 - 0.25 * q), breit: 0.034 * (fein ? 1 : 1.5), dreh: a, neigt: 1.5 * q, ab: w() * 6.28, art: 'finger', unten: e.unten, oben: e.oben }); }
   // Die Röhrenaale: eine ganze Kolonie mitten im Kies, alle schauen in dieselbe Richtung, in die Strömung.
   for (let i = 0, n = fein ? 15 : 9; i < n; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / n), x = 60.3 + Math.cos(a) * q * 1.3, z = 60.2 + Math.sin(a) * q * 0.7; aus.push({ x, y: kieshoehe(x, z) - 0.04, z, hoch: 0.4 + 0.4 * w(), breit: 0.045, dreh: 0, neigt: 0.35 + 0.2 * w(), ab: w() * 6.28, art: 'aal', unten: i % 2 ? '#b0563f' : '#4f5fb0', oben: i % 2 ? '#ffe6c2' : '#d9f0ff' }); }
   // Ein Rasen, wo der Kies ansteigt: kurze Halme ohne eigenen Platz in der Liste.
-  for (let i = 0, n = fein ? 210 : 90; i < n; i++) {
+  for (let i = 0, n = fein ? 210 : 64; i < n; i++) {
     const x = WASSER.x0 + 0.15 + w() * 16.4, z = WASSER.z0 + 0.12 + w() * 5.8, h = kieshoehe(x, z);
     if (h < 0.1 || (x < RIFFHOEHLE.x1 + 0.2 && z > RIFFHOEHLE.z0 - 0.1) || Math.hypot(x - WRACK.x, z - WRACK.z) < WRACK.r + 0.1 || (x > WASSERHAUT.unten.x0 - 0.3 && x < WASSERHAUT.unten.x1 + 0.3 && z < 59.4)) continue;
     const [unten, oben] = GRUEN[i % 4]!; aus.push({ x, y: h - 0.03, z, hoch: (0.25 + 0.55 * w()) * weich(0.05, 0.2, h), breit: 0.03 + 0.025 * w(), dreh: w() * 6.28, neigt: 0.3 + w() * 0.5, ab: w() * 6.28, art: 'gras', unten, oben });

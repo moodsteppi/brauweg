@@ -57,7 +57,8 @@ describe('Der Flug zum Kaputten', () => {
       erwarteGleich(flug(von, spiel, seiten, 1), ende, was);
       // Es ist das, was an dieser Station steht, genau in der Bildmitte und näher als vorher.
       const weit = abstand(ende.ort, ziel), r = richtungAus(ende.gier, ende.neigung);
-      expect(Math.hypot(ziel.x - STATIONEN[spiel].x, ziel.z - STATIONEN[spiel].z), was).toBeLessThan(6.5);
+      // Den Filter im Aquarium trifft es von vor der Scheibe aus, quer durchs Becken.
+      expect(Math.hypot(ziel.x - STATIONEN[spiel].x, ziel.z - STATIONEN[spiel].z), was).toBeLessThan(spiel === 'algen' ? 7 : 6.5);
       expect(abstand({ x: ende.ort.x + r.x * weit, y: ende.ort.y + r.y * weit, z: ende.ort.z + r.z * weit }, ziel), was).toBeLessThan(1e-6);
       expect(weit, was).toBeLessThan(10.5);
       expect(weit, was).toBeLessThan(abstand(von.ort, ziel) / 2);

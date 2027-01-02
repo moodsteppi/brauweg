@@ -103,7 +103,7 @@ function form(): BufferGeometry {
 
 export interface Schwarmbild { netz: Mesh; schritt(dt: number, zeit: number, grosse: readonly Punkt3[]): void; entsorgen(): void }
 export function baueSchwarm(u: Wasseruniformen, haus: Pick<Uniformen, 'uTag'>, w: Zufall, fein: boolean): Schwarmbild {
-  const s = new Schwarm(w, fein ? 1 : 0.45), eins = form(), g = new InstancedBufferGeometry(), f = new Color(), farbe = (i: number): number[] => Array.from(s.art).flatMap((a) => { f.set(ARTEN[a]!.farben[i]!); return [f.r, f.g, f.b]; });
+  const s = new Schwarm(w, fein ? 1 : 0.4), eins = form(), g = new InstancedBufferGeometry(), f = new Color(), farbe = (i: number): number[] => Array.from(s.art).flatMap((a) => { f.set(ARTEN[a]!.farben[i]!); return [f.r, f.g, f.b]; });
   g.index = eins.index; g.attributes.position = eins.getAttribute('position'); g.setAttribute('aTeil', eins.getAttribute('aTeil')); g.instanceCount = s.zahl;
   const ort = new InstancedBufferAttribute(new Float32Array(s.x), 3), nach = new InstancedBufferAttribute(new Float32Array(s.v), 3);
   g.setAttribute('aOrt', ort); g.setAttribute('aNach', nach);
