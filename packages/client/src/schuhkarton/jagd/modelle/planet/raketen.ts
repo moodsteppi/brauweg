@@ -14,11 +14,11 @@ import { ABGEFANGEN, ACHSE, FLUEGE, halberAbstand, PHASE, RAKETEN, type Flug } f
 const R = HALBMESSER;
 /** Feiner oder gröber, die Zahl der Raketen bleibt. `glieder`: Stücke je Spur; der Rest sind Rechtecke je Rakete. */
 export const FEINHEIT = { hoch: { glieder: 40, ring: 9, ball: 7, wolke: 11, auswurf: 9, splitter: 8 }, niedrig: { glieder: 18, ring: 5, ball: 4, wolke: 6, auswurf: 4, splitter: 4 } } as const;
-/** So lange nach dem Treffer stehen Wolke und Spur; von den letzten bleibt ein Hauch der Spur, bis der Sog ihn holt. */
+/** So lange nach dem Treffer stehen Wolke und Spur. */
 const NACHLAUF = 0.095;
-/** Wer danach ankommt, dessen Spur hängt noch zwischen den Welten, wenn sie zusammenstoßen. */
-const BLEIBT_AB = PHASE.raketen.bis - 0.09;
-export const SICHTBAR = { von: PHASE.raketen.von, bis: PHASE.implosion } as const;
+/** Bis hierher hat sich aller Rauch verzogen: Danach gehört das Bild dem glühenden Körper, grauer Dunst läge nur als Fleck davor. */
+const RAUCHFREI = 0.7;
+export const SICHTBAR = { von: PHASE.raketen.von, bis: RAUCHFREI } as const;
 
 const zufall = (i: number, was: number): number => { const s = Math.sin(i * 78.233 + was * 37.719) * 43758.5453; return s - Math.floor(s); };
 const zahl = (x: number): string => x.toFixed(4);
@@ -95,16 +95,17 @@ function teile(fein: boolean): InstancedBufferGeometry {
 export class Raketen {
   readonly netze: readonly [Mesh<InstancedBufferGeometry, ShaderMaterial>, Mesh<InstancedBufferGeometry, ShaderMaterial>, Mesh<InstancedBufferGeometry, ShaderMaterial>];
 
-  /** `werte`: die Werte der Scheiben, daraus `uMitte`, `uHalb`, `uErde`, `uGross`, `uSog`, `uU` und `uFunk`. */
+  /** `werte`: die Werte der Scheiben, daraus `uMitte`, `uHalb`, `uErde`, `uGross`, `uU` und `uFunk`. */
   constructor(fein: boolean, werte: ShaderMaterial['uniforms']) {
-    const uniforms = { uMitte: werte.uMitte!, uHalb: werte.uHalb!, uErde: werte.uErde!, uGross: werte.uGross!, uSog: werte.uSog!, uU: werte.uU!, uFunk: werte.uFunk! };
+    const uniforms = { uMitte: werte.uMitte!, uHalb: werte.uHalb!, uErde: werte.uErde!, uGross: werte.uGross!, uU: werte.uU!, uFunk: werte.uFunk! };
     const glieder = FEINHEIT[fein ? 'hoch' : 'niedrig'].glieder;
     // Vormultipliziert: Deckung null ist reines Leuchten, Deckung eins Rauch, der verdeckt.
     const durchsichtig = { uniforms, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, side: 2 } as const;
     const mit = (g: InstancedBufferGeometry): InstancedBufferGeometry => { for (const [name, a] of Object.entries(flugdaten(FLUEGE, 1))) g.setAttribute(name, a); g.instanceCount = RAKETEN; return g; };
 
+    // Ohne Tiefe zu schreiben und zuletzt: Körper und Flamme liegen beide an der Glasscheibe, und um deren winzigen Unterschied stritten sie sich in waagerechten Streifen.
     const koerper = new Mesh(mit(geschoss()), new ShaderMaterial({
-      uniforms,
+      uniforms, transparent: true, depthWrite: false,
       vertexShader: /* glsl */ `varying vec3 vWelt; varying float vHinten;
         ${GEMEINSAM}
         void main() {
@@ -133,13 +134,12 @@ export class Raketen {
 
     const spur = new Mesh(mit(band(glieder)), new ShaderMaterial({
       ...durchsichtig,
-      vertexShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying float vBleibt; varying vec3 vWelt;
-        uniform float uSog;
+      vertexShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying vec3 vWelt;
         ${GEMEINSAM}
         /** Wo die Spur beim Anteil \`s\` liegt: Je älter der Rauch, desto weiter hat ihn der Wirbel verweht. */
         vec3 rauchort(float s, float alter) {
-          float weit = min(alter * 7.0, 0.5), w = s * 13.0 + aA.x * 3.1;
-          vec3 wirbel = vec3(sin(w) + 0.35 * sin(w * 2.1 + aB.y), cos(w * 1.3 + aA.y) + 0.3 * sin(w * 2.4), sin(w * 0.8 + aB.x)) * weit * 0.4;
+          float weit = min(alter * 7.0, 0.42), w = s * 8.0 + aA.x * 3.1;
+          vec3 wirbel = vec3(sin(w) + 0.25 * sin(w * 1.8 + aB.y), cos(w * 1.3 + aA.y) + 0.2 * sin(w * 1.9), sin(w * 0.8 + aB.x)) * weit * 0.34;
           return bahn(s) + wirbel + QUER_WEG * alter * 2.2;
         }
         void main() {
@@ -148,22 +148,20 @@ export class Raketen {
           float s = spitze * (1.0 - pow(hinten, 1.5));
           float dauer = aZeit.y - aZeit.x, alter = uU - (aZeit.x + s / aZeit.z * dauer);
           float ds = max(spitze, 0.05) * 0.012, mass;
-          // Im Sog wandert alles mit in den Punkt.
-          float zieht = 1.0 - uSog;
-          vec3 hier = inDieWelt(rauchort(s, alter) * zieht, mass), weiter = inDieWelt(rauchort(min(s + ds, 1.0), alter) * zieht, mass), davor = inDieWelt(rauchort(max(s - ds, 0.0), alter) * zieht, mass);
+          vec3 hier = inDieWelt(rauchort(s, alter), mass), weiter = inDieWelt(rauchort(min(s + ds, 1.0), alter), mass), davor = inDieWelt(rauchort(max(s - ds, 0.0), alter), mass);
           vec3 seite = normalize(cross(weiter - davor, cameraPosition - hier) + vec3(1e-7));
-          float bleibt = step(${BLEIBT_AB.toFixed(3)}, aZeit.y);
-          vBleibt = bleibt;
-          float dick = (0.02 + min(alter * 5.0, 0.3) + bleibt * min(max(alter - 0.07, 0.0) * 1.6, 0.3)) * mix(1.0, 0.25, uSog);
+          // Läuft die Spur auf das Auge zu, hat das Band keine Seite mehr und klappte zu spitzen Sternen um: Dort wird es schmal und blass.
+          float quer = smoothstep(0.12, 0.5, length(cross(normalize(weiter - davor + vec3(1e-7)), normalize(cameraPosition - hier))));
+          float dick = (0.02 + min(alter * 5.0, 0.24)) * mix(0.15, 1.0, quer);
           vec3 welt = hier + seite * position.y * dick * mass;
           vQuer = position.y; vAlter = alter; vWeg = s * 60.0 + aA.z * 7.0;
           vec3 rechts = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), oben = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
           vSonnig = dot(seite, normalize(oben * 0.6 - rechts * 0.8));
-          vDa = (uU > aZeit.x && spitze > 0.005 ? 1.0 : 0.0) * (1.0 - verdeckt(rauchort(s, alter) * zieht)) * (1.0 - smoothstep(0.75, 1.0, uSog));
+          vDa = (uU > aZeit.x && spitze > 0.005 ? 1.0 : 0.0) * (1.0 - verdeckt(rauchort(s, alter))) * mix(0.25, 1.0, quer) * (1.0 - smoothstep(${(RAUCHFREI - 0.06).toFixed(3)}, ${RAUCHFREI.toFixed(3)}, uU));
           vWelt = welt;
           gl_Position = projectionMatrix * viewMatrix * vec4(welt, 1.0);
         }`.replace(/QUER_WEG/g, 'normalize(vec3(-0.8199, 0.4717, 0.12))'),
-      fragmentShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying float vBleibt; varying vec3 vWelt;
+      fragmentShader: /* glsl */ `varying float vQuer; varying float vAlter; varying float vWeg; varying float vDa; varying float vSonnig; varying vec3 vWelt;
         ${RAHMEN_PUNKTE}
         float wuerfel(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wuerfel(i), wuerfel(i + vec2(1, 0)), f.x), mix(wuerfel(i + vec2(0, 1)), wuerfel(i + vec2(1, 1)), f.x), f.y); }
@@ -173,7 +171,7 @@ export class Raketen {
           float flocken = rausch(vec2(vWeg * 0.9, vQuer * 1.8 + 5.0)) * 0.65 + rausch(vec2(vWeg * 2.7, vQuer * 4.0)) * 0.35;
           float zerfasert = smoothstep(0.02, 0.07, alt);
           float frisch = exp(-alt / 0.045) * (1.0 - smoothstep(0.06, ${NACHLAUF.toFixed(3)}, alt)) * 0.82;
-          float deckt = (1.0 - smoothstep(0.35, 1.0, r + (flocken - 0.5) * (0.35 + zerfasert))) * max(frisch, vBleibt * 0.2 * smoothstep(0.01, 0.05, alt) * (0.5 + flocken)) * vDa;
+          float deckt = (1.0 - smoothstep(0.35, 1.0, r + (flocken - 0.5) * (0.35 + zerfasert))) * frisch * vDa;
           // Hinten dunkler Rauch, zur Sonne hin hell gesäumt; gleich hinter der Flamme glüht er und leuchtet selbst.
           float saum = smoothstep(-0.2, 1.0, vQuer * vSonnig);
           vec3 rauch = mix(vec3(0.42, 0.4, 0.42), vec3(0.15, 0.13, 0.16), smoothstep(0.0, 0.035, alt)) + vec3(0.62, 0.55, 0.47) * saum * (0.6 + 0.4 * flocken);
@@ -317,7 +315,7 @@ export class Raketen {
 
     this.netze = [koerper, spur, feuer];
     // Ohne Freiblick (freiblick.ts): Flammen und Rauch zwischen Auge und Figur zerfielen sonst in Rasterpunkte. `bleibtFest` allein nähme nur die Durchsicht am Arm.
-    this.netze.forEach((n, i) => { n.material.userData.ohneFreiblick = true; n.frustumCulled = false; n.raycast = () => {}; n.renderOrder = 3 + i; });
+    this.netze.forEach((n, i) => { n.material.userData.ohneFreiblick = true; n.frustumCulled = false; n.raycast = () => {}; n.renderOrder = i === 0 ? 5 : 3 + i; });
     this.stelle(0);
   }
   /** Zu sehen nur, solange Raketen oder ihr Rauch unterwegs sind. */
