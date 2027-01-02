@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {
   type DreckBroAktion as ModulZug,
   type DreckBroSicht as ModulSicht,

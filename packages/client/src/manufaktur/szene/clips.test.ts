@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { CLIPS, RUHE, mische, poseBei } from './clips';

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type SkatView, skat } from '@brauweg/game-skat';
 import { describe, expect, it } from 'vitest';
 
