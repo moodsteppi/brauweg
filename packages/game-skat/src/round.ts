@@ -655,7 +655,7 @@ export interface PlayerView {
   readonly ramschFaktor: number;
   readonly trickCounts: Readonly<Record<number, number>>;
   readonly augen: Readonly<Record<number, number>>;
-  /** Offene Hand des Alleinspielers bei Ouvert (für alle sichtbar). */
+  /** Offene Hand des Alleinspielers bei Ouvert, für seine beiden Gegner. */
   readonly ouvertHand: readonly Card[] | null;
   readonly result: DealErgebnis | null;
   readonly isMyTurn: boolean;
