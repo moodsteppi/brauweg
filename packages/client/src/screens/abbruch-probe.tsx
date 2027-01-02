@@ -20,6 +20,8 @@ export const leitung = { jetzt: null as unknown, send: vi.fn(), spiele: vi.fn() 
 interface Modul extends Spielmodul {
   completedSegments?(party: unknown): readonly unknown[];
   advanceInterlude?(party: unknown): unknown;
+  /** Cambio: Nur diese Sicht traegt das Gedaechtnis, ohne sie ruft nie ein Bot. */
+  botViewFor?(party: unknown, seat: number): unknown;
   spectatorView?(party: unknown): unknown;
   markLeft(party: unknown, seat: number): unknown;
   standings(party: unknown): { seat: number; points: number; place: number; left: boolean }[];
@@ -29,6 +31,8 @@ export interface Abbruchfall {
   readonly modul: unknown;
   readonly sitze: number;
   readonly config?: unknown;
+  /** Geplante Runden, sonst vier. */
+  readonly runden?: number;
   /** Bis wohin gespielt wird: so viele Runden (`completedSegments`) oder Zuege. */
   readonly bis: { readonly runden: number } | { readonly zuege: number };
   /** Was der Bildschirm als gespielte Runden nennen muss; null: gar nichts. */
@@ -44,7 +48,7 @@ function spiele(modul: Modul, party: unknown, weiter: (party: unknown, zuege: nu
   let p = party;
   for (let zuege = 0; zuege < 6000 && !modul.isFinished(p) && weiter(p, zuege); zuege++) {
     const sitz = modul.currentActor(p);
-    if (sitz !== null) p = modul.act(p, sitz, modul.botAction(modul.viewFor(p, sitz)));
+    if (sitz !== null) p = modul.act(p, sitz, modul.botAction((modul.botViewFor ?? modul.viewFor)(p, sitz)));
     else if (modul.advanceInterlude) p = modul.advanceInterlude(p);
     else break;
   }
@@ -67,7 +71,7 @@ export function stelle(fall: Abbruchfall, lage: Lage = {}): void {
   const bis = fall.bis;
   let party = spiele(
     modul,
-    modul.createParty({ config: fall.config ?? modul.defaultConfig(), seats: fall.sitze, rounds: 4, seed: 4711, botSeats: [] }),
+    modul.createParty({ config: fall.config ?? modul.defaultConfig(), seats: fall.sitze, rounds: fall.runden ?? 4, seed: 4711, botSeats: [] }),
     (p, zuege) => zuEnde || ('runden' in bis ? (modul.completedSegments?.(p).length ?? 0) < bis.runden : zuege < bis.zuege),
   );
   // Sonst pruefte der Fall ein normales Ende und waere ohne jede Aenderung gruen.

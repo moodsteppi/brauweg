@@ -7,7 +7,7 @@ import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
-import { PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
+import { partieEnde, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
 import { useTable } from '../useTable';
 import { KtEigenesBild, KtFigur, KtPlatz, KtRaum, KtTisch } from '../kartentisch/Kartentisch';
 import { haltungVon, useSitzHaltungen, type SitzSignal } from '../kartentisch/haltung';
@@ -122,8 +122,9 @@ export function SchwimmenTable({
     );
   }
 
-  if (v.fertig) {
-    const ende: ViewMessage<BaseGameView> = {
+  const ende = partieEnde(view, v.fertig, table);
+  if (ende.vorbei) {
+    const endsicht: ViewMessage<BaseGameView> = {
       ...view,
       view: {
         roundIndex: v.runde - 1,
@@ -134,7 +135,16 @@ export function SchwimmenTable({
       },
     };
     return (
-      <PartyEnd view={ende} party={party} nameOf={nameOf} spielerName={spielerName} onLeave={onLeave} kt={{ spiel: 'skat', figuren }} />
+      <PartyEnd
+        view={endsicht}
+        party={party}
+        nameOf={nameOf}
+        spielerName={spielerName}
+        onLeave={onLeave}
+        kt={{ spiel: 'skat', figuren }}
+        // `runde` zählt die laufende mit, gespielt ist sie erst mit der Wertung.
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: inWertung ? v.runde : Math.max(0, v.runde - 1) } : undefined}
+      />
     );
   }
 
