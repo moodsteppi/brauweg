@@ -12,7 +12,7 @@
  * `netz.test.ts` sind sie prüfbar, am Bildschirm wären sie es nicht.
  */
 
-import { Gleichschritt, type Ereignis, type Lauf } from './gleichschritt';
+import { Gleichschritt, PAUSE_TAKTE, type Ereignis, type Lauf } from './gleichschritt';
 import type { BroCookedAktion, BroCookedSicht } from './sicht';
 
 /**
@@ -58,8 +58,18 @@ export class BroCookedNetz {
   private t0 = 0;
   private uhrLaeuft = false;
   private taktMs = 50;
-  /** Eigene Laufnummer — zählt nur hoch, nie zurück. */
-  private nr = 0;
+  /** Der Takt, zu dem der Kern gerade unterwegs ist. */
+  private ziel = 0;
+  /** Der späteste Takt in der Eingabeliste: So weit ist die Partie mindestens. */
+  private spaetester = 0;
+  /**
+   * Höchste Laufnummer je Sitz — zählt nur hoch, nie zurück.
+   *
+   * Aus der Eingabeliste mitgeführt: Nach dem Neuladen begänne sie sonst
+   * wieder bei eins, und der Server verwürfe jeden Schritt als doppelt. Je
+   * Sitz, weil eine fremde Nummer die eigene nicht verschieben darf.
+   */
+  private readonly nr = new Map<number, number>();
   private gemeldet = false;
 
   constructor(umgebung: NetzUmgebung) {
@@ -103,7 +113,10 @@ export class BroCookedNetz {
     const gs = this.gs;
     if (gs === null) return;
     for (let i = this.gereicht; i < this.eingaben.length; i += 1) {
-      gs.fuegeHinzu(alsEreignis(this.eingaben[i]));
+      const e = this.eingaben[i];
+      gs.fuegeHinzu(alsEreignis(e));
+      this.nr.set(e.sitz, Math.max(this.nr.get(e.sitz) ?? 0, e.nr));
+      this.spaetester = Math.max(this.spaetester, e.takt);
     }
     this.gereicht = this.eingaben.length;
 
@@ -138,23 +151,32 @@ export class BroCookedNetz {
    * Der Nullpunkt der Uhr wird beim ERSTEN Aufruf gesetzt, nicht beim
    * Aufbau: Zwischen „Sicht da" und „erstes Bild" liegt das Laden der
    * Schriften und der Leinwand, und diese Zeit gehört nicht in die Partie.
+   *
+   * Läuft die Partie schon (neu geladen, weitergespielt), beginnt die Uhr
+   * beim spätesten bekannten Takt: Ab null gälte jede eigene Eingabe für
+   * längst Gekochtes, und alle anderen Geräte müssten dafür zurückspulen.
    */
   takte(): Lauf | null {
     const gs = this.gs;
     if (gs === null) return null;
     const jetzt = this.umg.jetzt();
     if (!this.uhrLaeuft) {
-      this.t0 = jetzt;
+      this.t0 = jetzt - Math.min(this.spaetester, this.endTakt()) * this.taktMs;
       this.uhrLaeuft = true;
     }
-    const ziel = Math.floor((jetzt - this.t0) / this.taktMs);
-    gs.rechneBis(ziel);
+    this.ziel = Math.floor((jetzt - this.t0) / this.taktMs);
+    gs.rechneBis(this.ziel);
     return gs.stand();
   }
 
-  /** Der Takt, für den eine Eingabe jetzt gilt. */
+  /**
+   * Der Takt, für den eine Eingabe jetzt gilt.
+   *
+   * Holt der Kern noch auf (er rechnet je Bild nur ein Häppchen), ist das
+   * sein Ziel und nicht sein Zwischenstand, der Minuten zurückliegen kann.
+   */
   takt(): number {
-    return this.gs === null ? 0 : this.gs.takt;
+    return this.gs === null ? 0 : Math.max(this.gs.takt, this.ziel);
   }
 
   stand(): Lauf | null {
@@ -173,9 +195,10 @@ export class BroCookedNetz {
   eigene(sitz: number, art: Ereignis['art'], zusatz: { dx?: number; dy?: number; an?: boolean } = {}): void {
     const gs = this.gs;
     if (gs === null) return;
-    const takt = gs.takt;
-    this.nr += 1;
-    const e: Ereignis = { takt, sitz, nr: this.nr, art, ...zusatz };
+    const takt = this.takt();
+    const nr = (this.nr.get(sitz) ?? 0) + 1;
+    this.nr.set(sitz, nr);
+    const e: Ereignis = { takt, sitz, nr, art, ...zusatz };
     gs.fuegeHinzu(e);
     this.umg.sende({
       art: 'eingabe',
@@ -213,6 +236,12 @@ export class BroCookedNetz {
     return true;
   }
 
+  /** Hier ist die Partie spätestens vorbei. Weiter zieht kein Takt von der Leitung die Uhr vor. */
+  private endTakt(): number {
+    const k = this.kopf;
+    return k === null ? 0 : k.vorlauf + k.runden * (k.rundeTakte + PAUSE_TAKTE);
+  }
+
   private baueAuf(kopf: Kopf): void {
     this.neuaufbauten += 1;
     this.kopf = kopf;
@@ -228,6 +257,8 @@ export class BroCookedNetz {
     this.eingaben = [];
     this.gereicht = 0;
     this.ausstiege = 0;
+    this.ziel = 0;
+    this.spaetester = 0;
     this.uhrLaeuft = false;
     this.gemeldet = false;
   }

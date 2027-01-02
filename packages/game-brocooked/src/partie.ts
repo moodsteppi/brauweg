@@ -176,6 +176,10 @@ export function verarbeite(
       // eigenen Hand und ein zweites Mal vom Server zurueck.
       const schonDa = partie.eingaben.some((e) => e.sitz === sitz && e.nr === aktion.eingabe.nr);
       if (schonDa) return partie;
+      // Wer gemeldet hat oder gegangen ist, kocht nicht mehr. Seine Eingaben
+      // zaehlten sonst als Lebenszeichen (`interludeKey`) und hielten den Tisch
+      // offen. Folgenlos statt Fehler: Die letzte kreuzt die eigene Meldung oft.
+      if (partie.meldungen[sitz] !== undefined || partie.ausstiege.some((a) => a.sitz === sitz)) return partie;
       return { ...partie, eingaben: [...partie.eingaben, { ...aktion.eingabe, sitz }] };
     }
     case 'ergebnis': {
@@ -184,15 +188,20 @@ export function verarbeite(
       if (partie.meldungen[sitz]) return partie;
       const meldungen = { ...partie.meldungen, [sitz]: aktion.meldung };
       const naechste: BroCookedPartie = { ...partie, meldungen };
-      // Haben alle menschlichen Sitze gemeldet, ist die Partie fertig — auf
-      // die Stillstandsgrenze zu warten waere eine Minute Stillstand ohne Grund.
-      const menschen = menschlicheSitze(partie);
-      const vollzaehlig = menschen.every((s) => meldungen[s] !== undefined);
-      return vollzaehlig ? schliesseAb(naechste) : naechste;
+      return schliesseAbWennVollzaehlig(naechste);
     }
     default:
       throw new RegelverstossError('aktionUnbekannt');
   }
+}
+
+/**
+ * Haben alle menschlichen Sitze gemeldet, die noch da sind, ist die Partie
+ * fertig — auf die Stillstandsgrenze zu warten waeren Minuten ohne Grund.
+ */
+function schliesseAbWennVollzaehlig(partie: BroCookedPartie): BroCookedPartie {
+  const vollzaehlig = menschlicheSitze(partie).every((s) => partie.meldungen[s] !== undefined);
+  return vollzaehlig ? schliesseAb(partie) : partie;
 }
 
 function menschlicheSitze(partie: BroCookedPartie): number[] {
@@ -248,14 +257,17 @@ export function schliesseAb(partie: BroCookedPartie): BroCookedPartie {
  * Geraet erkennt ihn an `abEingabe` und laesst ihn aus. Bots uebernehmen
  * einen verlassenen Sitz NICHT — mitten im Gedraenge waere ein
  * uebernommener Koch verwirrender als ein stehender.
+ *
+ * Wurde nur noch auf ihn gewartet, ist die Partie damit fertig.
  */
 export function ausstieg(partie: BroCookedPartie, sitz: number): BroCookedPartie {
+  if (partie.ausgang !== null) return partie;
   if (!Number.isInteger(sitz) || sitz < 0 || sitz >= partie.sitze) return partie;
   if (partie.ausstiege.some((a) => a.sitz === sitz)) return partie;
-  return {
+  return schliesseAbWennVollzaehlig({
     ...partie,
     ausstiege: [...partie.ausstiege, { sitz, abEingabe: partie.eingaben.length }],
-  };
+  });
 }
 
 export interface Platzierung {

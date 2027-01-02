@@ -163,6 +163,13 @@ export const brocooked: GameModule<
   advanceInterlude: (partie) => schliesseAb(partie),
 
   /**
+   * Ohne eine einzige Ergebnismeldung steht nur fest, dass alle weg sind.
+   * `platzierungen` setzt trotzdem jeden auf Platz 1, und das Weggehen
+   * zaehlte als Sieg (wie bei Golf).
+   */
+  nichtGespielt: (partie) => Object.keys(partie.meldungen).length === 0,
+
+  /**
    * Alle auf Platz 1, alle mit derselben Punktzahl — gekocht wird miteinander.
    * Bei strittigem Ausgang null Punkte: Dass zwei Geraete auseinanderliefen,
    * soll keine Bestenliste fuellen.

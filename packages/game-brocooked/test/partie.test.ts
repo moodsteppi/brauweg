@@ -180,6 +180,33 @@ describe('Ausstieg', () => {
     p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
     assert.equal(p.ausgang?.punkte, 40);
   });
+
+  it('schliesst sofort ab, wenn der Letzte geht, auf den noch gewartet wird', () => {
+    let p = partie(3, 1, [2]);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
+    assert.equal(p.ausgang, null);
+    p = ausstieg(p, 1);
+    assert.deepEqual(p.ausgang, { punkte: 40, sterne: [1], strittig: false });
+    // Nach dem Abschluss aendert ein Ausstieg nichts mehr.
+    assert.equal(ausstieg(p, 0), p);
+  });
+
+  it('wartet weiter, solange jemand ohne Meldung am Tisch sitzt', () => {
+    let p = partie(3, 1);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
+    p = ausstieg(p, 1);
+    assert.equal(p.ausgang, null);
+  });
+
+  it('nimmt von Fertigen und Gegangenen keine Eingaben mehr an', () => {
+    let p = partie(3, 1);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
+    p = ausstieg(p, 1);
+    const greift = eingabe({ takt: 99, nr: 9, art: 'greifen' });
+    assert.equal(verarbeite(p, 0, greift), p);
+    assert.equal(verarbeite(p, 1, greift), p);
+    assert.equal(verarbeite(p, 2, greift).eingaben.length, 1);
+  });
 });
 
 describe('platzierungen', () => {

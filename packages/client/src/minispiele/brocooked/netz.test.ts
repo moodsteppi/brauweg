@@ -292,6 +292,55 @@ describe('BroCookedNetz: eigene Eingabe', () => {
   });
 });
 
+describe('BroCookedNetz: Wiedereinstieg in eine laufende Partie', () => {
+  it('zählt hinter den eigenen Eingaben weiter, die der Server schon hat', () => {
+    const { netz, gesendet } = aufbau();
+    netz.nimmSicht(sicht({ eingaben: [richtung(0, 10, 1), richtung(0, 20, 2), richtung(0, 30, 3)] }));
+    netz.eigene(0, 'greifen');
+    expect(gesendet).toEqual([{ art: 'eingabe', eingabe: { takt: 0, nr: 4, art: 'greifen' } }]);
+    // Und die Eingabe ist auch im eigenen Kern angekommen.
+    expect(netz.kern()?.alleEreignisse()).toHaveLength(4);
+  });
+
+  it('lässt sich von der Laufnummer eines anderen Sitzes nicht verschieben', () => {
+    const { netz, gesendet } = aufbau();
+    netz.nimmSicht(sicht({ eingaben: [richtung(0, 10, 1), richtung(1, 12, 999_999)] }));
+    netz.eigene(0, 'greifen');
+    expect(gesendet).toEqual([{ art: 'eingabe', eingabe: { takt: 0, nr: 2, art: 'greifen' } }]);
+  });
+
+  it('beginnt beim spätesten bekannten Takt, und Eingaben gelten schon beim Aufholen dafür', () => {
+    const { netz, gesendet, stelleUhr } = aufbau();
+    stelleUhr(5_000);
+    netz.nimmSicht(sicht({ rundeTakte: 2400, eingaben: [richtung(0, 2_900, 1), richtung(1, 3_000, 1)] }));
+    // Das erste Bild rechnet nur ein Häppchen, der Kern ist also noch unterwegs.
+    expect(netz.takte()?.takt).toBeLessThan(3_000);
+    netz.eigene(0, 'greifen');
+    expect(gesendet).toEqual([{ art: 'eingabe', eingabe: { takt: 3_000, nr: 2, art: 'greifen' } }]);
+    for (let bild = 0; bild < 10; bild += 1) netz.takte();
+    expect(netz.stand()?.takt).toBe(3_000);
+    stelleUhr(5_000 + 20 * TAKT_MS);
+    expect(netz.takte()?.takt).toBe(3_020);
+  });
+
+  it('geht dabei nie über das Ende der Partie hinaus', () => {
+    const { netz } = aufbau();
+    netz.nimmSicht(sicht({ eingaben: [richtung(1, 1e15, 1)] }));
+    for (let bild = 0; bild < 10; bild += 1) netz.takte();
+    // 20 Takte Vorlauf, zweimal 600 Takte Küche und 100 Takte Pause.
+    expect(netz.stand()?.takt).toBe(1_420);
+    expect(netz.stand()?.fertig).toBe(true);
+  });
+
+  it('stellt eine laufende Uhr nicht um', () => {
+    const { netz } = aufbau();
+    netz.nimmSicht(sicht());
+    netz.takte();
+    netz.nimmSicht(sicht({ eingaben: [richtung(1, 500, 1)] }));
+    expect(netz.takte()?.takt).toBe(0);
+  });
+});
+
 describe('BroCookedNetz: Uhr', () => {
   it('setzt den Nullpunkt beim ERSTEN takte(), nicht beim Aufbau', () => {
     /*
