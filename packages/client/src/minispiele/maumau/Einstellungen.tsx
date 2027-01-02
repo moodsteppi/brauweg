@@ -3,6 +3,7 @@ import { Abschnitt, Chipwahl } from '../../startseite/Einstellungsteile';
 import { tf } from '../../i18n/einsetzen';
 import { MauRegelwerk } from './Regelwerk';
 import type { MauMauRegeln } from './sicht';
+import { type Auffuellen, mauTischgroesse, maxStartKarten } from './tischgroesse';
 
 /**
  * Mau-Mau im Einstellungsblatt der Spielwahl (Tom, 05.12.2026): wie viele am
@@ -14,33 +15,35 @@ import type { MauMauRegeln } from './sicht';
  *
  * Welche Zahlen gültig sind, prüft der Server (`validateConfig`); hier stehen
  * nur die Auswahllisten. Mehr als 27 Karten auf allen Händen zusammen lehnt
- * er ab — darum bietet die Liste dann weniger Startkarten an.
+ * er ab — darum bietet die Liste dann weniger Startkarten an. Wie groß der
+ * Tisch wird, hängt daran, wer die freien Plätze füllt (tischgroesse.ts).
  */
 export function MauEinstellungen({
   config,
   gruppe,
-  sitze,
-  mitBots,
+  sitze: gewaehlt,
+  auffuellen,
   onConfig,
   onSitze,
 }: {
   config: Record<string, unknown>;
   gruppe: number;
-  sitze: number;
-  mitBots: boolean;
+  /** Gewählte Plätze mit Bots; ohne Wahl nimmt der Server die Suchgröße vier. */
+  sitze: number | undefined;
+  auffuellen: Auffuellen;
   onConfig: (config: Record<string, unknown>) => void;
   onSitze: (sitze: number) => void;
 }): React.JSX.Element {
   const regeln = config as unknown as MauMauRegeln;
-  const tisch = mitBots ? sitze : gruppe;
-  const maxKarten = Math.min(7, Math.floor(27 / Math.max(2, tisch)));
+  const sitze = mauTischgroesse(auffuellen, gruppe, gewaehlt);
+  const maxKarten = maxStartKarten(sitze);
   const plaetze = [2, 3, 4, 5].filter((n) => n >= Math.max(2, gruppe));
   const bots = sitze - gruppe;
   // Dieselben Bausteine wie jede andere Einstellung im Regel-Blatt (Robin, 06.12.2026):
   // Abschnitt mit Zeichen, Zahlen als Chips statt Auswahllisten.
   return (
     <>
-      {mitBots && (
+      {auffuellen === 'bots' && (
         <Abschnitt
           zeichen="👥"
           titel={t('maumau.einst.spieler')}

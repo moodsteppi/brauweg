@@ -1,8 +1,9 @@
 /** Das große Aquarium gegen die Maße des Kerns: Worauf man steht, ist da und eben; wo man schwimmt, ist frei; Tiere bleiben im Wasser; und das Ganze kostet nicht mehr, als ein Handy trägt. */
-import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
+import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { BECKEN, FILTERKLAPPE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { BECKEN, DECKEL, FILTERKLAPPE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { KASTENMASS } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { fischlage, imWasser, neueFische } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import type { DurchgangSicht, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
@@ -12,6 +13,7 @@ import { auskunft } from '../raumblick';
 import { baueAquarium, type Aquariummodell } from './index';
 import { kieshoehe, WASSER } from './mass';
 import { Schwarm } from './schwarm';
+import { halme } from './wald';
 
 /** Gemalt ist das Glas in der Mitte seiner Dicke: Bis dahin sieht man eine Flossenspitze noch im Wasser. */
 const vorDerScheibe = (p: Vector3): boolean => p.x > BECKEN.x0 + BECKEN.glas / 2 && p.x < BECKEN.x1 && p.z > BECKEN.z0 + BECKEN.glas / 2 && p.z < BECKEN.z1 && p.y > 0 && p.y < WASSER.y1;
@@ -77,6 +79,12 @@ describe('Das große Aquarium', () => {
     for (const k of UNTERWASSERKISTEN.filter((q) => q.y === 0)) expect(kieshoehe(k.x, k.z), `${k.x} ${k.z}`).toBeLessThan(0.16);
     for (let x = WASSER.x0; x < WASSER.x1; x += 0.2) for (let z = WASSER.z0; z < WASSER.z1; z += 0.2) { expect(kieshoehe(x, z)).toBeGreaterThan(0); expect(kieshoehe(x, z)).toBeLessThanOrEqual(0.31); }
   });
+
+  it('aus keiner Kiste wächst Seegras', () => {
+    let n = 7;
+    const alle = halme(() => (n = (n * 16807) % 2147483647) / 2147483647, true);
+    for (const k of UNTERWASSERKISTEN) expect(alle.filter((h) => Math.abs(h.y - k.y) < 0.5 && Math.abs(h.x - k.x) < KASTENMASS.b / 2 + 0.1 && Math.abs(h.z - k.z) < KASTENMASS.t / 2 + 0.25), `${k.x} ${k.z}`).toEqual([]);
+  });
   it('frei ist, was man durchquert: beide Wasserhäute, der Mund der Höhle und ihr Inneres; und mitten im Becken steht nichts Festes', () => {
     const e = ecken(baue('hoch')).filter((q) => /fest|wand/.test(q.gelenk)).map(({ p }) => p), drin = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): string[] => e.filter((p) => p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1 && p.z > z0 && p.z < z1).slice(0, 3).map((p) => p.toArray().map((v) => v.toFixed(2)).join(' '));
     for (const h of [WASSERHAUT.unten, WASSERHAUT.oben]) expect(drin(h.x0 + 0.1, h.x1 - 0.1, h.y0 + 0.15, h.y1 - 0.5, BECKEN.z0 - 0.5, BECKEN.z0 + 1)).toEqual([]);
@@ -86,6 +94,16 @@ describe('Das große Aquarium', () => {
     expect(drin(52.6, 62.4, 2.2, 11, 59, 62.9)).toEqual([]);
     expect(drin(FILTERKLAPPE.x - 0.6, FILTERKLAPPE.x + 0.6, FILTERKLAPPE.y - 0.6, FILTERKLAPPE.y + 0.6, 60, FILTERKLAPPE.z - 1)).toEqual([]);
     expect(Math.max(...e.filter((p) => Math.hypot(p.x - WRACK.x, p.z - WRACK.z) < 0.8).map((p) => p.y))).toBeLessThan(WRACK.hoehe + 0.15);
+  });
+  it('auf dem Deckel steht man eben und frei bis zur Zimmerdecke, und durch die Luke passt man hindurch', () => {
+    const e = ecken(baue('hoch')).filter((q) => q.gelenk === 'aquarium-deckel').map(({ p }) => p), L = DECKEL.luke, B = BECKEN;
+    // Auf dem Rahmen sind die Füße genau auf seiner Höhe; was sonst herumliegt, ist flach oder steht ganz am Rand.
+    expect(e.some((p) => Math.abs(p.y - DECKEL.hoehe) < 0.005 && p.z < B.z0 + 0.4)).toBe(true);
+    const hoch = e.filter((p) => p.y > DECKEL.hoehe + 0.12 && p.x > B.x0 + 1.2 && p.x < B.x1 - 0.5 && p.z > B.z0 + 0.4 && p.z < B.z1 - 0.5);
+    expect(hoch.slice(0, 3).map((p) => p.toArray().map((v) => v.toFixed(2)).join(' '))).toEqual([]);
+    expect(e.filter((p) => p.x > L.x0 + 0.1 && p.x < L.x1 - 0.1 && p.z > L.z0 + 0.1 && p.z < L.z1 - 0.1 && p.y < DECKEL.hoehe + 0.9)).toEqual([]);
+    // Wo das Kabel über die Kante kommt, steht kein Pfosten.
+    expect(e.filter((p) => Math.abs(p.x - 55.5) < 0.8 && p.z < B.z0 + 0.4 && p.y > DECKEL.hoehe + 0.1 && p.y < 11.8)).toEqual([]);
   });
   it('die Klappe schwingt auf, wenn das Rad steht, und fällt wieder zu', () => {
     const m = baue('niedrig'), d = (zustand: 'zu' | 'offen' | 'verriegelt', mehr = {}): DurchgangSicht => ({ nr: 0, zustand, riegel: 3, auf: 0, fortschritt: 0, farbe: 1, drin: false, ...mehr }), breit = (): number => { const p = ecken(m).filter((q) => q.gelenk === 'aquarium-klappe').map((q) => q.p); return Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x)); }, zu = breit();
@@ -120,6 +138,16 @@ describe('Das große Aquarium', () => {
     const nah = (): number => Array.from({ length: s.zahl }, (_, i) => ort(i)).filter((p) => p.distanceTo(mitte) < 0.9).length, vorher = nah();
     for (let i = 0; i < 20; i++) s.schritt(1 / 30, 20 + i / 30, [mitte]);
     expect(nah()).toBeLessThan(vorher / 2);
+  });
+  it('wer durch die Luke fällt, macht beim Auftreffen einen Platscher, und das Ereignis danach keinen zweiten', () => {
+    const m = baue('niedrig'), stand = (y: number): void => { m.stelle({ zeit: 1, fische: [], geritten: () => null, leute: [{ x: 61, y, z: 63 }], hand: null }); m.aktualisieren(1 / 30, 0); };
+    const zahl = (): number => { let n = 0; m.gruppe.traverse((o) => { const u = ((o as Mesh).material as ShaderMaterial | undefined)?.uniforms?.uPlatsch; if (u) n = (u.value as { w: number }[]).filter((v) => v.w > -90).length; }); return n; };
+    stand(10.6); expect(zahl()).toBe(0);
+    stand(10.1); expect(zahl()).toBe(1);
+    stand(9.5); m.hindurch({ x: 61, y: 9, z: 63 }); expect(zahl()).toBe(1);
+    // Wer oben am Spiegel schwimmt, spritzt nicht.
+    m.neu(); for (let i = 0; i < 60; i++) stand(9); expect(zahl()).toBe(0);
+    m.entsorgen();
   });
   it('für das Alien sind Scheiben und Ferne unten', () => {
     const m = baue('niedrig'); m.aktualisieren(0.03, 1);

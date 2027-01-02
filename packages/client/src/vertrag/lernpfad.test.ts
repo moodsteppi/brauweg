@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { LEKTIONEN, LERN_NAMEN as MODUL_NAMEN, type Lektion as ModulLektion } from '@brauweg/game-doppelkopf';
 import { SKAT_LEKTIONEN, SKAT_LERN_NAMEN, type SkatLektion } from '@brauweg/game-skat';
 import { TAFEL_LEKTIONEN, type TafelLektion, istEinheitId } from '@brauweg/game-tafelrunde';

@@ -10,6 +10,7 @@ export default {
   'maumau.zug.du': 'Your turn. Play a matching card or draw.',
   'maumau.zug.gezogen': 'Drawn. Play it or pass.',
   'maumau.zug.sieben': 'Seven! Counter with a seven or draw {n} cards.',
+  'maumau.zug.siebenZiehen': 'Seven! Draw {n} cards.',
   'maumau.zug.warte': "{name}'s turn …",
   'maumau.ziehen': 'Draw a card',
   'maumau.ziehenN': 'Draw {n} cards',

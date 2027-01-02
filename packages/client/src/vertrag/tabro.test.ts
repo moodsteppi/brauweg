@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type TabroAktion, type TabroSicht as ModulSicht, tabro } from '@brauweg/game-tabro';
 import { describe, expect, it } from 'vitest';
 

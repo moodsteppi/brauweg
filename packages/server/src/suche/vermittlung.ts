@@ -73,7 +73,7 @@ export interface VermittlungOptionen extends SchlangeOptionen {
  * Tisch, den das Modul zulaesst. Ausnahme ist ein Modul mit `suchSitze`:
  * Tafelrunde sucht seit dem 28.11.2026 vier statt acht (siehe dort).
  */
-function zielSitze(gameId: GameId): number {
+export function zielSitze(gameId: GameId): number {
   const meta = requireModule(gameId).meta;
   if (meta.suchSitze !== undefined && meta.seatCounts.includes(meta.suchSitze)) return meta.suchSitze;
   return Math.max(...meta.seatCounts);

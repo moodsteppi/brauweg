@@ -581,6 +581,29 @@ test('Feigling: Sonderpunkte bleiben bei dem, der sie erspielt hat', () => {
   );
 });
 
+test('Feigling: ohne Absagen reicht Re auch fuer den hohen Sieg', () => {
+  // Mehr als Re war an diesem Tisch nicht anzusagen. Verlangte die Regel
+  // trotzdem "Keine 90", verloere jeder hohe Sieg, egal was gesagt wurde.
+  for (const tricks of [knappUeberNull(), syntheticRound(240)]) {
+    const mitRe = feiglingRunde(tricks, { re: true }, { absagen: false });
+    assert.ok(mitRe.kontraPoints < 30, 'Aufbau: Kontra muss unter 30 liegen');
+    assert.equal(mitRe.feigling, false, 'Re ist ohne Absagen die hoechste Ansage');
+    assert.equal(mitRe.winner, 're');
+
+    const stumm = feiglingRunde(tricks, {}, { absagen: false });
+    assert.equal(stumm.feigling, true, 'wer gar nichts sagt, bleibt ein Feigling');
+  }
+});
+
+test('Pflichtansage: ohne Absagen endet die Leiter bei Re und Kontra', () => {
+  const leer = { ...NO_ANNOUNCEMENTS };
+  assert.equal(nextOpenLevel(leer, 're', false), 0);
+
+  const mitRe = { ...NO_ANNOUNCEMENTS, re: true };
+  assert.equal(nextOpenLevel(mitRe, 're', false), null, 'Keine 90 gibt es hier nicht');
+  assert.equal(nextOpenLevel(mitRe, 'kontra', false), 0, 'Kontra ist noch offen');
+});
+
 test('Pflichtansage: die naechste offene Stufe klettert je Ausloeser um eins', () => {
   const leer = { ...NO_ANNOUNCEMENTS };
   assert.equal(nextOpenLevel(leer, 're'), 0, 'ohne Ansage ist Re die Pflicht');

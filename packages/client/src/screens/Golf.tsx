@@ -464,20 +464,21 @@ export function Golf({
    * Das Ergebnis melden — und nachmelden, bis es in der Sicht steht
    * (ergebnismeldung.ts, für beide Golf-Bildschirme).
    */
-  const meldeErgebnis = useErgebnismeldung({
+  const { melde: meldeErgebnis, verlasseNachMeldung } = useErgebnismeldung({
     tischId,
     tisch,
     netz: () => netzRef.current,
+    verlasseTisch: (id) => void api.leaveTable(id).catch(() => {}),
   });
 
-  const verlasseUndZurueck = useCallback((): void => {
+  const verlasseUndZurueck = (): void => {
     const id = tischId;
     /*
      * Wer das letzte Loch hinter sich hat, hat zu Ende gespielt, auch wenn
      * die Schaupause noch läuft: melden und die Endtafel zeigen, aber NICHT
      * gehen. `leaveTable` liefe über HTTP, könnte die Meldung überholen und
      * verwürfe am Tisch mit einem Menschen und Bots die ganze Partie. Der
-     * nächste Tipp auf Zurück geht hinaus.
+     * nächste Tipp auf Zurück geht hinaus, sobald die Meldung bestätigt ist.
      */
     const zustand = netzRef.current?.kern?.zustand();
     if (abschluss === null && zustand !== undefined && letztesLochZuEnde(zustand)) {
@@ -493,9 +494,14 @@ export function Golf({
      * aendern, und die Abweisung interessiert hier niemanden mehr.
      */
     if (id && tisch.view !== null && abschluss === null) tisch.send({ art: 'aufgabe' });
-    if (id) void api.leaveTable(id).catch(() => {});
-    onBack();
-  }, [tischId, onBack, tisch, abschluss, meldeErgebnis]);
+    const gehe = (): void => {
+      if (id) void api.leaveTable(id).catch(() => {});
+      onBack();
+    };
+    // Nur auf der Endtafel steht eine Meldung aus; wer vorher aussteigt, geht sofort.
+    if (abschluss === null) gehe();
+    else verlasseNachMeldung('zurueck', gehe);
+  };
 
   /**
    * Replay eines Lochs öffnen (22.09.2026). Die Ereignisse werden JETZT aus

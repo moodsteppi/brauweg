@@ -15,6 +15,11 @@
  * verschiedener Prüfsumme machen die Partie strittig, und dann zählt auch die
  * richtige des anderen nicht mehr (`widerspruchMoeglich`).
  *
+ * Wer die Endtafel verlässt, bevor die Meldung bestätigt ist, wartet kurz
+ * (`verlasseNachMeldung`): Das Verlassen läuft über HTTP und kommt auch an,
+ * wenn die Tischleitung tot ist. Gegen Bots verwarf der Server dann die
+ * fertige Partie (`verlasseKiTisch`), und sie zählte nicht.
+ *
  * Eine Stelle für beide Bildschirme (screens/Golf.tsx, screens/GolfNeu.tsx).
  */
 
@@ -36,7 +41,51 @@ export const NACHMELDE_MS = 3_000;
  */
 const SCHLANGE_MS = 6_500;
 
-type Tisch = Pick<TableConnection<GolfSicht>, 'view' | 'table' | 'status' | 'send'>;
+/**
+ * Nach genau dieser Zeit verwirft `useTable` eine Sendung (die 6000 in dessen
+ * `send`). Sie gilt statt `SCHLANGE_MS`, solange ein Tipp wartet: Eine
+ * verfallene Meldung für gesendet zu halten, kostete dann die Partie. Eine
+ * doppelte kostet nichts, denn die erste ist da schon angekommen.
+ */
+const VERFALL_MS = 6_000;
+
+/** So lange hält eine unbestätigte Meldung das Verlassen höchstens auf. */
+export const ABGANG_MS = 5_000;
+
+/**
+ * So alt darf eine unbestätigte Meldung sein, bevor das Warten die Leitung für
+ * tot hält und neu verbindet. Auf einer gesunden ist die Antwort längst da.
+ */
+const ANTWORT_MS = 1_000;
+
+/**
+ * So lange bekommt ohne offene Leitung der Aufbau Zeit, der schon läuft.
+ * `reconnect` bräche ihn ab und finge von vorn an, und am Status sieht man ihn
+ * nicht: `reconnecting` heißt Warten wie Aufbauen.
+ */
+const AUFBAU_MS = 2_000;
+
+type Tisch = Pick<TableConnection<GolfSicht>, 'view' | 'table' | 'status' | 'send' | 'reconnect'>;
+
+/** Ein Tipp, der auf die Bestätigung wartet. */
+interface Abgang {
+  tisch: string;
+  /** Welcher Knopf: Derselbe noch einmal geht sofort, ein anderer ändert nur das Ziel. */
+  knopf: string;
+  gehe: () => void;
+  uhren: number[];
+}
+
+export interface Ergebnismeldung {
+  /** Das Ergebnis melden; liefert die Zahlen für die Endtafel. */
+  melde: (zustand: Partiezustand) => Abschlussdaten;
+  /**
+   * `gehe` ausführen, sobald die eigene Meldung bestätigt ist oder niemand sie
+   * mehr annimmt — spätestens nach `ABGANG_MS`, beim zweiten Tipp auf denselben
+   * Knopf sofort. Ohne offene Meldung gleich. Je Tisch genau einmal.
+   */
+  verlasseNachMeldung: (knopf: string, gehe: () => void) => void;
+}
 
 /** Steht für diesen Sitz die Meldung noch aus — und nähme das Modul sie an? */
 function meldungFehlt(sicht: GolfSicht, sitz: number | null): boolean {
@@ -114,16 +163,28 @@ export function useErgebnismeldung({
   tischId,
   tisch,
   netz,
+  verlasseTisch,
 }: {
   tischId: string | null;
   tisch: Tisch;
   netz: () => Golfnetz | null;
-}): (zustand: Partiezustand) => Abschlussdaten {
+  /** Nur den Platz räumen, ohne Bildschirmwechsel: für den Abbau mitten im Warten. */
+  verlasseTisch: (tischId: string) => void;
+}): Ergebnismeldung {
   const [gemerkt, setGemerkt] = useState<Meldung | null>(null);
   const zuletztRef = useRef(-Infinity);
   const gesehenRef = useRef<unknown>(null);
   const sendRef = useRef(tisch.send);
   sendRef.current = tisch.send;
+  const statusRef = useRef(tisch.status);
+  statusRef.current = tisch.status;
+  /**
+   * Ging die letzte Meldung auf offener Leitung hinaus? Sonst liegt sie noch in
+   * der Warteschlange von `useTable`, und die reicht sie selbst nach.
+   */
+  const offenGesendetRef = useRef(false);
+  /** Der Tipp, der gerade auf die Bestätigung wartet (`verlasseNachMeldung`). */
+  const abgangRef = useRef<Abgang | null>(null);
   const netzRef = useRef(netz);
   netzRef.current = netz;
   const sichtRef = useRef(tisch.view);
@@ -131,6 +192,7 @@ export function useErgebnismeldung({
 
   const sende = useCallback((aktion: unknown): void => {
     zuletztRef.current = Date.now();
+    offenGesendetRef.current = statusRef.current === 'open';
     sendRef.current(aktion);
   }, []);
 
@@ -156,11 +218,24 @@ export function useErgebnismeldung({
    * Was beim Wiederverbinden noch in der Warteschlange lag, geht genau jetzt
    * hinaus — der Abstand zählt also ab hier, sonst ginge es doppelt hinaus.
    * Steht VOR dem Sendeeffekt: Status und Sicht können zusammen eintreffen.
+   *
+   * Reißt die Leitung ab, während ein Tipp wartet, ging die Meldung womöglich
+   * mit ihr verloren, und die Schlange ist schon leer: Dann soll sie mit der
+   * nächsten frischen Sicht sofort noch einmal hinaus, sonst käme der Versuch
+   * erst nach der Frist. Nur bei `reconnecting`, dem Abriss von selbst: Nach
+   * einer Abweisung verbindet `Golfnetz.abgewiesen` neu, das heißt
+   * `connecting`, und ohne Abstand liefe das bis zur Frist im Kreis.
    */
   useEffect(() => {
-    if (status !== 'open') return;
+    const wartet = abgangRef.current !== null;
+    if (status !== 'open') {
+      if (status === 'reconnecting' && wartet && offenGesendetRef.current) zuletztRef.current = -Infinity;
+      return;
+    }
     const jetzt = Date.now();
-    if (jetzt - zuletztRef.current < SCHLANGE_MS) zuletztRef.current = jetzt;
+    if (jetzt - zuletztRef.current < (wartet ? VERFALL_MS : SCHLANGE_MS)) zuletztRef.current = jetzt;
+    // Die Schlange ist geleert: Stirbt auch diese Leitung, reicht niemand mehr nach.
+    offenGesendetRef.current = true;
   }, [status]);
 
   /*
@@ -181,7 +256,112 @@ export function useErgebnismeldung({
     return () => window.clearInterval(uhr);
   }, [aktiv, meldung, view, sende]);
 
-  return useCallback(
+  /* ---- Verlassen, solange die Meldung noch unterwegs ist ---- */
+
+  /** Der Tisch, den ein Tipp schon verlassen hat: Ein Tipp vor dem nächsten Zeichnen eröffnete sonst einen zweiten neuen. */
+  const gegangenRef = useRef<string | null>(null);
+  const verlasseTischRef = useRef(verlasseTisch);
+  verlasseTischRef.current = verlasseTisch;
+  const reconnectRef = useRef(tisch.reconnect);
+  reconnectRef.current = tisch.reconnect;
+
+  const gehJetzt = useCallback((abgang: Abgang): void => {
+    abgang.uhren.forEach((uhr) => window.clearTimeout(uhr));
+    abgangRef.current = null;
+    gegangenRef.current = abgang.tisch;
+    abgang.gehe();
+  }, []);
+
+  const offen = meldung !== null && nimmtMeldungAn(tisch);
+  useEffect(() => {
+    if (!offen && abgangRef.current !== null) gehJetzt(abgangRef.current);
+  }, [offen, gehJetzt]);
+
+  /*
+   * Tischwechsel oder Abbau, während noch gewartet wird: Der Tipp galt, also
+   * den Platz räumen — aber nichts mehr umschalten, der Spieler ist schon
+   * woanders. Auf dem gewöhnlichen Weg ist `abgangRef` hier längst leer.
+   */
+  useEffect(() => {
+    gegangenRef.current = null;
+    return () => {
+      const abgang = abgangRef.current;
+      if (abgang === null) return;
+      abgang.uhren.forEach((uhr) => window.clearTimeout(uhr));
+      abgangRef.current = null;
+      verlasseTischRef.current(abgang.tisch);
+    };
+  }, [tischId]);
+
+  const verlasseNachMeldung = (knopf: string, gehe: () => void): void => {
+    if (tischId === null) {
+      gehe();
+      return;
+    }
+    if (gegangenRef.current === tischId) return;
+    const wartend = abgangRef.current;
+    if (wartend !== null && wartend.knopf !== knopf) {
+      // Umentschieden: neues Ziel, aber die Frist läuft weiter.
+      wartend.knopf = knopf;
+      wartend.gehe = gehe;
+      return;
+    }
+    const abgang: Abgang = wartend ?? { tisch: tischId, knopf, gehe, uhren: [] };
+    if (wartend !== null || !offen) {
+      gehJetzt(abgang);
+      return;
+    }
+    abgangRef.current = abgang;
+    /*
+     * Ging die Meldung auf einer Leitung hinaus, die inzwischen tot ist, soll
+     * sie mit der nächsten frischen Sicht sofort noch einmal hinaus — die sagt,
+     * ob sie ankam. Liegt sie dagegen noch in der Warteschlange, bleibt der
+     * Abstand stehen: `useTable` schickt sie beim Öffnen selbst, und eine
+     * zweite gleich dahinter wiese der Server gegen Bots ab, was die
+     * Verbindung noch einmal neu aufbaute (`Golfnetz.abgewiesen`).
+     */
+    const sofortNachmelden = (): void => {
+      if (offenGesendetRef.current) zuletztRef.current = -Infinity;
+    };
+    const neuVerbinden = (): void => {
+      sofortNachmelden();
+      reconnectRef.current();
+    };
+    /*
+     * Ohne offene Leitung läuft meist schon ein Aufbau (`send` stößt ihn an).
+     * Erst wenn er nach `AUFBAU_MS` nicht steht, hart neu verbinden, denn der
+     * nächste Versuch von selbst käme womöglich erst nach der Frist. Es zählt
+     * der Status beim Ablauf der Uhr, nicht der beim Tipp.
+     */
+    const aufbauAbwarten = (): void => {
+      sofortNachmelden();
+      abgang.uhren.push(
+        window.setTimeout(() => {
+          if (statusRef.current !== 'open') neuVerbinden();
+        }, AUFBAU_MS),
+      );
+    };
+    abgang.uhren.push(window.setTimeout(() => gehJetzt(abgang), ABGANG_MS));
+    if (status !== 'open') {
+      aufbauAbwarten();
+      return;
+    }
+    /*
+     * Eine tote Leitung, die noch als offen gilt, verrät sich durch nichts;
+     * auch das Nachmelden ginge nur wieder hinein. Bleibt die Antwort aus,
+     * deshalb neu verbinden. Ist sie bis dahin erkennbar abgerissen, baut
+     * `useTable` schon selbst neu auf.
+     */
+    const alter = Date.now() - zuletztRef.current;
+    abgang.uhren.push(
+      window.setTimeout(
+        () => (statusRef.current === 'open' ? neuVerbinden() : aufbauAbwarten()),
+        Math.max(0, ANTWORT_MS - alter),
+      ),
+    );
+  };
+
+  const melde = useCallback(
     (zustand: Partiezustand): Abschlussdaten => {
       const bruecke = netzRef.current();
       // Par gegen die Bahnen DER PARTIE, nicht gegen den Katalog (abschluss.ts).
@@ -215,4 +395,6 @@ export function useErgebnismeldung({
     },
     [tischId, sende],
   );
+
+  return { melde, verlasseNachMeldung };
 }

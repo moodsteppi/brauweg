@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Probe des Adapters Kern-Sicht → Bühne: Gelände aus dem Kernboden, ebene
  * Bauplätze, Version nur bei echter Änderung, Gerüst für neue Gebäude und

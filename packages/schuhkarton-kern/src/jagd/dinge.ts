@@ -23,7 +23,7 @@ export const dingweise = (nr: number): 'heben' | 'wehen' => DINGMASS[DINGE[nr]!.
  */
 const freizuhalten = (welt: Welt): Punkt[] => welt.menschen.filter((f) => f.ort === 'haus' && !imKarton(f) && !f.gang && f.zustand !== 'zappelt' && (f.y > 0.15 || siehtMensch(welt, f)));
 /** Der Flitzer darf auch nicht darunter: Er käme nicht mehr heraus, ohne hindurchzufahren. Seine Mitte und vier Stellen am Rand reichen dafür. */
-const flitzerplatz = ({ flitzer: fl }: Welt): Punkt[] => (fl && fl.lage !== 'hand' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => ({ x: fl.x + i! * FLITZER.radius, z: fl.z + j! * FLITZER.radius })) : []);
+export const flitzerplatz = ({ flitzer: fl }: Welt): Punkt[] => (fl && fl.lage !== 'hand' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => ({ x: fl.x + i! * FLITZER.radius, z: fl.z + j! * FLITZER.radius })) : []);
 const ortVon = (d: DingStand): Punkt => ({ x: d.x, z: d.z });
 
 /** In die Hand. Wer darunter war, steht ab jetzt im Licht, und wer darauf stand, fällt. */

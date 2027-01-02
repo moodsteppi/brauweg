@@ -45,6 +45,7 @@ import { baueSpacarium, Spacariumleben } from './spacarium/spacarium';
 import { baueTerrarienraum, Terrarienleben } from './terrarien/raum';
 import { Planetenfenster } from './planet/fenster';
 import { bauePlanetentisch } from './planet/tisch';
+import { Wurmloch, WURMLOCHNR, type Wurmlochlaut } from './planet/wurmloch';
 import { baueTerrarienhuelle } from './terrarienhuelle';
 import { baueDellen, type Dellenmodell } from './dellen';
 import { rohrloecher } from './rohrloecher';
@@ -113,8 +114,8 @@ export interface Hausmodell extends Modell {
   seilruck: () => void;
   /** Dasselbe zum Nachsehen: So viel Himmel schaut gerade in die Garage. */
   dachOffen: () => number;
-  /** Je Bild: wie weit die Inkursion am kleinen Planeten ist (`u`, 0 bis 1, planet/inkursion.ts) und wie sein Hebel steht (0 bis 1). `zeit` nur fürs Flackern. */
-  inkursion: (u: number, hebel: number, zeit: number) => void;
+  /** Je Bild: wie weit die Inkursion am kleinen Planeten ist (`u`, 0 bis 1, planet/verlauf.ts) und wie sein Hebel steht (0 bis 1). `zeit` nur fürs Flackern. */
+  inkursion: (u: number, hebel: number, zeit: number, frei?: boolean) => void;
   /** Je Bild: die Pflanze auf der Fensterbank. */
   pflanze: (p: PflanzeSicht, zeit: number) => void;
   /** Je Bild: ob gerade Briefe fallen, ob ihr Stapel schon daliegt und ob auf dem Platz daneben ein Werkzeug aus der Post liegt. */
@@ -141,8 +142,8 @@ export interface Hausmodell extends Modell {
   nachbar: (ort: Punkt | null) => void;
   /** Je Bild, vor den Figuren: wie weit der Damm im Wildgarten ist (`null`: so weit wie sein Ausgang). Liefert, wie seine Kurbel in diesem Bild steht, in Umdrehungen; `null`: Es steckt keine. */
   kurbel: (damm: Dammbild | null, dt: number) => number | null;
-  /** Je Bild: wer im Wildgarten herumläuft; das Eichhörnchen schaut ihm nach. Liefert, was sich dort und am Filter im Aquarium seit dem letzten Mal hören ließ. */
-  wildfluchten: (fuesse: readonly Punkt3[]) => (Laut | Filterlaut)[];
+  /** Je Bild: wer im Wildgarten herumläuft; das Eichhörnchen schaut ihm nach. Liefert, was sich dort und am Filter im Aquarium und am Wurmloch seit dem letzten Mal hören ließ. */
+  wildfluchten: (fuesse: readonly Punkt3[]) => (Laut | Filterlaut | Wurmlochlaut)[];
   /** Neue Runde: Der nächste Stand steht sofort da, nichts fällt oder klappt erst noch auf. */
   neu: () => void;
 }
@@ -172,9 +173,9 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueHeizraum(h, ecken);
   baueTerrarienhuelle(h);
   baueTerrarienraum(h, wuerfel(131), fein);
-  bauePlanetentisch(h, fein);
+  bauePlanetentisch(h);
   baueSpacarium(h, fein);
-  const planet = new Planetenfenster(sanft, undefined, fein);
+  const planet = new Planetenfenster(sanft, undefined, fein), wurmloch = new Wurmloch(sanft, fein);
   zimmerspuren(h);
   hochplatten(h);
   baueKarton(h.wohnzimmer, wuerfel(31));
@@ -206,7 +207,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     // Das Wasser im Bad kommt und geht mit dem Zimmer.
     if (o === 'badezimmer') teil.inhalt.add(...bad.netze);
     if (o === 'heizraum') teil.inhalt.add(...bad.heiznetze);
-    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze, ...planet.teile);
+    if (o === 'terrarien') teil.inhalt.add(...terrarien.netze, ...spacarium.netze, ...planet.teile, wurmloch.netz);
     return f;
   });
   // Was hinter dem Zaun liegt, sieht nur, wer auch den Garten sieht.
@@ -294,9 +295,9 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       tief = Math.max(0, ziel - gehoben);
       stelleWaende();
     },
-    durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); const f = alle.find((d) => d.nr === FILTERNR); if (f) aquarium.filter(f, frei?.(f) ?? true); },
+    durchgaenge(alle, frei) { wege.setze(alle, frei); garage.setze(alle); ecke.setze(alle); wild.setze(alle, frei); const f = alle.find((d) => d.nr === FILTERNR); if (f) aquarium.filter(f, frei?.(f) ?? true); const w = alle.find((d) => d.nr === WURMLOCHNR); if (w) wurmloch.setze(w, frei?.(w) ?? true); },
     kurbel(damm, dt) { wild.setzeDamm(damm); return wild.drehe(dt); },
-    wildfluchten(fuesse) { wild.schaue(fuesse); return [...wild.hole(), ...aquarium.hole()]; },
+    wildfluchten(fuesse) { wild.schaue(fuesse); wurmloch.schaue(fuesse); return [...wild.hole(), ...aquarium.hole(), ...wurmloch.hole()]; },
     kaesten(alle) { kaesten.setze(alle); },
     krater(liste, jetzt) { risse.stelle(liste, jetzt); },
     dellen: dellen.stelle,
@@ -326,10 +327,10 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
     durch(nr) { wege.schwinge(nr); garage.schwinge(nr); bad.schwinge(nr); if (DURCHGAENGE[nr]?.art === 'leiter') klappern.bebe(DURCHGAENGE[nr]!.a, 1, 1); },
     sabotagen(alle, kaputt, dt) { sabotagen.setze(alle, kaputt, dt); },
     glaeser(raus, sofort) { glaeser.setze(raus, sofort); },
-    inkursion(u, hebel, zeit) { planet.stelleInkursion(u, zeit); planet.stelleHebel(hebel); },
+    inkursion(u, hebel, zeit, frei) { planet.stelleInkursion(u, zeit, frei); planet.stelleHebel(hebel); wurmloch.weiche(u); },
     himmel: () => umgebung.himmel,
     nachbar(ort) { umgebung.nachbar = ort; },
-    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); spacarium.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); aquarium.neu(); sortiert = false; },
+    neu() { wege.neu(); kaesten.neu(); tueren.neu(); garage.neu(); bad.neu(); terrarien.neu(); spacarium.neu(); wurmloch.neu(); dach.neu(); krach.neu(); klappern.neu(); sabotagen.neu(); ecke.neu(); eimer.neu(); schiff.neu(); glaeser.neu(); fenster.neu(); post.neu(); schranke.neu(); wild.neu(); aquarium.neu(); sortiert = false; },
     aktualisieren(dt) {
       satz.uniformen.uZeit.value += dt;
       const wegeNeu = wege.aktualisieren(dt), tuerenNeu = tueren.aktualisieren(dt, tief), garageNeu = garage.aktualisieren(dt, tief), lebenNeu = leben.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), badNeu = bad.aktualisieren(dt, tief), terrarienNeu = (planet.aktualisieren(dt, tief), terrarien.aktualisieren(dt, tief)), dachNeu = dach.aktualisieren(dt, tief, rolle !== 'alien'), kaestenNeu = kaesten.aktualisieren(dt), krachNeu = krach.aktualisieren(dt), sabotagenNeu = sabotagen.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), eckeNeu = ecke.aktualisieren(dt, tief), eimerNeu = eimer.aktualisieren(tief), schiffNeu = schiff.aktualisieren(dt, klemme((0.9 - tief) / 0.6)), glasNeu = glaeser.aktualisieren(dt), fensterNeu = fenster.aktualisieren(dt), postNeu = post.aktualisieren(dt, tief);
@@ -337,7 +338,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       spacarium.aktualisieren(dt);
       ziegel.aktualisieren(dt, tief, rolle !== 'alien');
       schranke.aktualisieren(dt);
-      wild.aktualisieren(dt, tief);
+      wild.aktualisieren(dt, tief); wurmloch.aktualisieren(dt);
       // Nur hier: Das Wasser folgt dem Schieber, wie er zu sehen ist.
       wildgarten.damm(wild.stroemt);
       if (umgebung.aktualisieren(dt, tief)) sortiereWelt();
@@ -346,6 +347,6 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
       if (gehoben === 0 && tief !== ziel) { tief = klemme(tief + (Math.sign(ziel - tief) * dt) / SENKZEIT); stelleWaende(); }
       if (wegeNeu || tuerenNeu || garageNeu || lebenNeu || badNeu || terrarienNeu || dachNeu || kaestenNeu || krachNeu || sabotagenNeu || eckeNeu || eimerNeu || schiffNeu || glasNeu || fensterNeu || postNeu || !sortiert) sortiere();
     },
-    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); wildgarten.entsorgen(); aquarium.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); terrarien.entsorgen(); spacarium.entsorgen(); planet.entsorgen(); dach.entsorgen(); ziegel.entsorgen(); eimer.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
+    entsorgen() { for (const f of fertig) f.entsorgen(); weltnetz.entsorgen(); wildgarten.entsorgen(); aquarium.entsorgen(); wurmloch.entsorgen(); satz.entsorgen(); risse.entsorgen(); dellen.entsorgen(); gras.entsorgen(); platten.entsorgen(); bad.entsorgen(); terrarien.entsorgen(); spacarium.entsorgen(); planet.entsorgen(); dach.entsorgen(); ziegel.entsorgen(); eimer.entsorgen(); sabotagen.entsorgen(); glaeser.entsorgen(); },
   };
 }

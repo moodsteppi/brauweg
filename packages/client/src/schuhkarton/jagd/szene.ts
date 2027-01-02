@@ -11,7 +11,7 @@ import {
 } from 'three';
 
 import { PEGEL } from '@brauweg/schuhkarton-kern/jagd/badmoebel';
-import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, HEIZREGLER, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { AUSGAENGE, DINGE, DINGMASS, DOMINO, DURCHGAENGE, FLIEGERWEG, GRABUNG, HAUSTUERKLAPPE, HEIZREGLER, festmacher, freieSicht, imIrrgang, imKarton, INNEN, klemme, PLANET, STATIONEN, STREICHE } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { lochDarunter } from '@brauweg/schuhkarton-kern/jagd/dinge';
 import { FUNDPLATZ } from '@brauweg/schuhkarton-kern/jagd/briefschlitz';
 import { postding } from '@brauweg/schuhkarton-kern/jagd/post';
@@ -26,7 +26,7 @@ import { rittausgangVon } from '@brauweg/schuhkarton-kern/jagd/ritt';
 import { imRohr } from '@brauweg/schuhkarton-kern/jagd/rohre';
 import { imStadt, STADTEINGANG } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { stadtAus } from '@brauweg/schuhkarton-kern/jagd/stadtleben';
-import { TERRARIENRAUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { TERRARIENRAUM, PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { tunnelBei, untenDrin } from '@brauweg/schuhkarton-kern/jagd/tunnel';
 import type { AlienSicht, DurchgangArt, EreignisSicht, Flaeche, MenschId, Punkt, Punkt3, Rolle, Sicht, TerrariumArt } from '@brauweg/schuhkarton-kern/jagd/typen';
 import { ALIEN, HORCHEN, KREATUR, lichtWeite, MENSCH, SCHLAG, SITZE, STREICH, TAUCHEN } from '@brauweg/schuhkarton-kern/jagd/werte';
@@ -68,12 +68,13 @@ import { Stadtklang } from './klang/stadtklang';
 import { eimerton } from './modelle/eimerfarben';
 import { SCHNITT } from './modelle/formen';
 import { glasklaenge, GLASPLATZ } from './modelle/glaslage';
+import { hebelStand, inkursionU } from '@brauweg/schuhkarton-kern/jagd/inkursion';
 import { AUTO, lichtAus, marken, MOTOR, zeiten } from './modelle/sabotage/ablauf';
 import { TUERBLICK } from './modelle/sabotage/badablauf';
 import type { Sabotagelage } from './modelle/sabotage/maschinen';
 import type { Besucher } from './modelle/stadt';
 import { Figurenwache, umFuesse, umGelenke, type Bewacht } from './figurenwache';
-import { auskunft, imHaus } from './modelle/raumblick';
+import { auskunft, imHaus, Sichtgruppe } from './modelle/raumblick';
 import { SCHILDER } from './modelle/schilder';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { VORWELLEN, wellenstart } from './modelle/welle';
@@ -87,6 +88,8 @@ import { FARBENDE, FARBFILM, FLUCHTFILM, GLASFILM, KREATURFILM, Sabotagefilm, ST
 import type { Ablaufbild, Spielablauf } from './spielablauf';
 import { nochOffen, waffenlagen, zielOrt } from './waffenlage';
 import { Nahblick } from './terrarium/nahblick';
+import type { Spaeteres } from './modelle/planet/fenster';
+import { markenaufgabe, ringlage } from './modelle/planet/ringblick';
 import { dammbild, kurbelaufgabe, Kurbelblick } from './modelle/wildgarten/kurbelblick';
 import { klebende, wandlageVon, zerbroeselt } from './wandkleben';
 import { reitwand, Rittkamera } from './rittkamera';
@@ -95,6 +98,7 @@ import { istAmTerrarium } from './werkfeld/lage';
 import { ausDerStadt, ausStadtbild, imHohlraum } from './stadtblick';
 import { Steigblick } from './steigblick';
 import { Wasserkamera } from './wasserkamera';
+import { Deckelkamera } from './deckelkamera';
 import { Werkbild } from './werkfeld/werkbild';
 import type { Werkfeld } from './werkfeld/werkfeld';
 import { alienNr, Zuschauerkamera, type Folgelage, type Folgeziel } from './zuschauerkamera';
@@ -157,6 +161,8 @@ const LOECHRIG: ReadonlySet<DurchgangArt | undefined> = new Set<DurchgangArt>(['
 const STEHT = 0.06;
 /** Um so viel heller wird es beim Einschlag, und so schnell vergeht das. */
 const BLITZ = { hell: 1.1, fall: 16 } as const;
+/** Die Mitte des kleinen Planeten in seinem Kasten: Von dort hören ihn die anderen. */
+const PLANETORT = { x: PLANETARIUM.x, y: (PLANETARIUM.boden + PLANETARIUM.hoehe) / 2, z: PLANETARIUM.z };
 /** Wie hart ein Aufprall aussieht: `sanft` m/s sind noch nichts, ab `hart` ist es das Äußerste. Nach dem Faustschlag sind es sieben bis acht, aus der Hand geschleudert bis zu zwanzig. */
 const WUCHT = { sanft: 5, hart: 18 } as const;
 /** So hart (m/s) kracht das Auto, wenn es mehr nicht sein kann; und schneller als `fahne` fährt es nur mit einer Staubfahne, alle `takt` Sekunden ein Wölkchen. */
@@ -338,6 +344,7 @@ export class Szene {
   /** Am Gerät ist weniger Bewegung eingestellt. */
   private readonly sanft = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   private readonly kurbelblick = new Kurbelblick(this.sanft);
+  private readonly ringblick = new Kurbelblick(this.sanft, ringlage);
   private readonly wackeln = new Wackeln(this.sanft);
   /** Hakenkanone, Papierflugzeug und Fehlstart: was davon nicht am Haus hängt, und die Kamera dazu (flieger/). */
   private readonly luft: Fliegerszene;
@@ -345,6 +352,7 @@ export class Szene {
   private readonly wandkamera = new Wandkamera(this.sanft);
   private readonly rittkamera = new Rittkamera(this.sanft);
   private readonly wasserkamera = new Wasserkamera(this.sanft);
+  private readonly deckelkamera = new Deckelkamera(this.sanft);
   /** Wie weit der Finger die Kamera bis zum letzten Bild gehoben hatte (`Menschkamera.hub`). */
   private warHub = 0;
   /** So stand der Blick der gewohnten Kamera nach dem letzten Bild; was seither dazukam, hat ein Finger gewischt. `anWand`: Sie hing an einer Wand. */
@@ -426,8 +434,9 @@ export class Szene {
     // Schatten der Möbel, und er sähe heller aus als seine Umgebung.
     for (const g of [vorrat.haus, vorrat.dinge, vorrat.flitzer, vorrat.waffen, vorrat.terrarium]) g.gruppe.traverse((o) => {
       const m = (o as Mesh).material as Material | undefined;
-      // Glas und Blase gehören dagegen vor alles, was dahinter liegt.
-      if (m?.transparent && !m.depthWrite && !o.name.startsWith('terrarium')) o.renderOrder = -2;
+      // Glas und Blase gehören dagegen vor alles, was dahinter liegt. Raketen und Trümmer der Inkursion ordnen sich untereinander selbst:
+      // Alle auf -2, und der Rauch der Raketen läge grau auf der glühenden Naht.
+      if (m?.transparent && !m.depthWrite && !m.userData.ohneFreiblick && !o.name.startsWith('terrarium')) o.renderOrder = -2;
     });
     // `frei` gehört dem Haus und den Dingen, Arm und Hand eines Aliens haben ihr eigenes (auftritt.ts). Die Spuren brauchen nur beim Alien etwas davon: das Licht.
     for (const g of [vorrat.haus.gruppe, vorrat.dinge.gruppe, vorrat.waffen.gruppe, vorrat.terrarium.gruppe]) this.frei.anwenden(g);
@@ -669,28 +678,40 @@ export class Szene {
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 22, TERRARIENRAUM.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
+    const wandelbar: Object3D[] = [], je = (o: Object3D, zeige: () => void): void => (o.userData.spaeter as Spaeteres)(zeige, this.v.rolle === 'mensch');
+    this.szene.traverse((o) => { if (o.userData.spaeter) wandelbar.push(o); });
+    // Erst alle anstoßen, dann zeichnen: So übersetzt die Grafikkarte sie nebeneinander statt eines nach dem anderen.
+    for (const o of stuecke) { this.renderer.compile(o, this.kamera, this.szene); yield; }
+    for (const o of wandelbar) { je(o, () => this.renderer.compile(o, this.kamera, this.szene)); yield; }
     if (einzeln) {
-      for (const o of stuecke) { this.renderer.compile(o, this.kamera, this.szene); yield; }
       // `isReady` fragt nur nach, statt zu warten; die Typen von three kennen es nicht.
       const uebersetzt = (): boolean => (this.renderer.info.programs as unknown as { isReady(): boolean }[] | null ?? []).every((p) => p.isReady());
       for (let i = 0; i < GEDULD && !uebersetzt(); i++) yield;
     }
     this.renderer.setViewport(0, 0, 1, 1);
     if (!einzeln) this.zeichneProbe(); else for (const o of stuecke) { this.zeichneProbe(stuecke, o); yield; }
+    for (const o of wandelbar) { je(o, () => this.zeichneProbe(stuecke, o)); yield; }
     this.groesse();
   }
-  /** Alles zeigen, auch Verstecktes; mit `nur` von allen Stücken bloß dieses eine. */
+  /**
+   * Alles zeigen, auch Verstecktes; mit `nur` von allen Stücken bloß das, zu dem es gehört. Die Sichtgruppen werden nicht gefragt: Von hier oben sähe
+   * man weder das Aquarium noch den Wildgarten, und beide stockten dann, sobald jemand zum ersten Mal hinkommt.
+   */
   private zeichneProbe(stuecke: readonly Object3D[] = [], nur?: Object3D): void {
-    const verborgen: Object3D[] = [], lose: Object3D[] = [];
+    const verborgen: Object3D[] = [], lose: Object3D[] = [], gefragt: Sichtgruppe[] = [];
     this.szene.traverse((o) => {
+      if (o instanceof Sichtgruppe && o.autoUpdate) { o.autoUpdate = false; gefragt.push(o); }
       if (!o.visible) { o.visible = true; verborgen.push(o); }
       if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); }
     });
-    for (const o of stuecke) if (o !== nur) o.visible = false;
+    const dran = new Set<Object3D>();
+    for (let o: Object3D | null = nur ?? null; o; o = o.parent) dran.add(o);
+    for (const o of stuecke) if (!dran.has(o)) o.visible = false;
     this.wache.an = false;
     this.renderer.render(this.szene, this.kamera);
     this.wache.an = true;
     for (const o of stuecke) o.visible = true;
+    for (const o of gefragt) o.autoUpdate = true;
     for (const o of lose) o.frustumCulled = true;
     for (const o of verborgen) o.visible = false;
   }
@@ -712,7 +733,9 @@ export class Szene {
     if (!b) return;
     // Ohne Haus im Bild steht auch niemand im Weg; `stelle` rechnet sie gleich neu.
     this.leiber = [];
-    if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null, this.flug.unterwegs)) { this.werk.allein(this.renderer, this.kamera, dt, this.zeichneHaus); return; }
+    // Der Planet läuft beim Drehen sichtbar zurück: Dabei steht das Haus nicht als Bild fest, sondern wird weiter gezeichnet.
+    const lebt = b.neu.alien.pflicht?.spiel === 'planet';
+    if (!this.blende.bild(dt, b.fort, b.neu.alien.pflicht?.stufe ?? null, this.flug.unterwegs || lebt)) { this.werk.allein(this.renderer, this.kamera, dt, this.zeichneHaus); return; }
     this.fuehreFlucht(b, dt);
     if (this.lage && this.springt(b)) this.blendeUeber();
     this.stelle(b, dt);
@@ -835,12 +858,33 @@ export class Szene {
   }
   /** Wie weit jede Sabotage im letzten Bild war. */
   private readonly sabotageWar = new Map<number, number>();
+  /** `u` im letzten Bild, solange die Inkursion zu hören ist; sonst `null`. */
+  private inkursionWar: number | null = null;
+  /** Der Klang bekommt je Bild, wie weit sie ist und wohin sie läuft. Wer den Film sieht oder selbst zurückdreht, hört sie ringsum, alle anderen aus dem Kasten. */
+  private hoereInkursion(b: Ablaufbild, u: number): void {
+    const laeuft = u > 0 || b.bis.streiche.some((s) => s.nr === PLANET);
+    if (!laeuft) {
+      if (this.inkursionWar !== null) this.inkursion(null, 0);
+      this.inkursionWar = null;
+      return;
+    }
+    const war = this.inkursionWar ?? u, film = this.film.an ? this.filmauftrag(b) : null, imFilm = film?.nr === PLANET;
+    this.inkursionWar = u;
+    const dreht = this.v.rolle === 'alien' && b.bis.alien.pflicht?.spiel === 'planet';
+    this.inkursion(u, u > war + 1e-5 ? 1 : u < war - 1e-5 ? -1 : 0, imFilm || dreht ? undefined : PLANETORT);
+  }
   private stelleSabotagen(b: Ablaufbild, zeit: number, dt: number): void {
     const { haus, wirkung } = this.vorrat, lagen = streicheAus(b.bis).map(({ nr, bereit }): Sabotagelage => {
       const s = b.bis.streiche.find((e) => e.nr === nr);
       return { nr, bereit, t: s && zeit >= s.seit ? zeit - s.seit : null };
     });
     haus.sabotagen(lagen, new Set(b.bis.alien.pannen.map((p) => p.spiel)), dt);
+    // Der kleine Planet: eine Zahl, fertig gerechnet im Kern. Zwischen zwei Nachrichten läuft sie weich weiter.
+    const planet = { ...b.bis, zeit, planet: { zurueck: mische(b.von.planet.zurueck, b.bis.planet.zurueck, b.t) } };
+    const u = inkursionU(planet);
+    const auftrag = this.filmauftrag(b);
+    haus.inkursion(u, hebelStand(planet), zeit, this.v.rolle === 'mensch' && !(auftrag?.nr === PLANET && this.film.soll(auftrag)));
+    this.hoereInkursion(b, u);
     if (b.frisch) this.sabotageWar.clear();
     for (const { nr, t } of lagen) {
       const vorher = this.sabotageWar.get(nr);
@@ -1297,14 +1341,16 @@ export class Szene {
       const k = this.kameraMensch.bild(dt, { x: um.x, y: um.y, z: um.z, winkel: e.winkel, tempo: e.gefuehrt ? 0 : e.tempo, faehrt: !e.gefuehrt && (e.figur.fahrt !== null || e.figur.ritt !== null), stadt: !inHand && imStadt(e.y), netz: !inHand && !e.gefuehrt && e.figur.netz ? { hin: e.figur.netz.hin, los: stick < 0.15 } : null }, kamera.aspect, this.netzUnten(b) !== null, inHand ? null : this.blickfang(e), inHand || e.gefuehrt ? null : imBlatt ? LIANENBLICK : brettziel(e) ?? eimerblick(e) ?? rutschziel(DURCHGAENGE[e.figur.gang?.nr ?? -1]?.art, e.figur.gang?.rueck) ?? sprungziel(e, DURCHGAENGE[kartonweg(b.neu.durchgaenge)?.nr ?? -1]) ?? baumziel(e) ?? hinauf, !inHand && !untenDrin(e.y) && (imIrrgang(ort) || inHoehle(ort)));
       if (b.frisch) this.nahblick.neu();
       const weg = e.gefuehrt || inHand ? null : e.figur.luftweg;
-      if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); this.wasserkamera.neu(); }
+      if (b.frisch) { this.luftkamera.neu(); this.wandkamera.neu(); this.rittkamera.neu(); this.wasserkamera.neu(); this.deckelkamera.neu(); }
       // Beim Fliegen schaut man dorthin, wohin es geht; so steht der Stick nach der Landung richtig.
       if (weg?.art === 'flug') this.kameraMensch.gier = e.winkel;
       // Von der Wand zurück bleibt sie auf seiner Seite: Aus der alten Richtung flöge sie mitten durch ihn hindurch.
       if (this.wandkamera.an && this.lage) this.kameraMensch.gier = this.lage.gier;
       // Im Aquarium hat sie ihren eigenen Platz. Der Stick richtet sich dort nach dem, was man sieht.
-      const taucht = e.gefuehrt || inHand ? null : e.figur.taucht, nass = this.wasserkamera.bild(dt, e, taucht !== null, taucht?.fisch != null, this.kameraMensch.gier, k, kamera.aspect, this.kameraMensch.hub - this.warHub);
-      this.kameraMensch.vorbei = nass.dreht;
+      const taucht = e.gefuehrt || inHand ? null : e.figur.taucht, hub = this.kameraMensch.hub - this.warHub;
+      // Am Kabel und auf seinem Deckel bleibt sie unter der Zimmerdecke. Springt er durch die Luke, geht es von dort weiter ins Wasser.
+      const oben = this.deckelkamera.bild(dt, e.gefuehrt || inHand ? null : e, this.kameraMensch.gier, k, kamera.aspect, hub), nass = this.wasserkamera.bild(dt, e, taucht !== null, taucht?.fisch != null, this.kameraMensch.gier, oben.lage, kamera.aspect, hub);
+      this.kameraMensch.vorbei = nass.dreht || oben.dreht;
       this.warHub = this.kameraMensch.hub;
       const wand = e.gefuehrt || inHand ? null : reitwand(e.figur), geritten = this.rittkamera.bild(dt, e, wand, this.naechsteHand(e), nass.lage, kamera.aspect, wischt);
       if (wand) this.kameraMensch.gier = Math.atan2(-wand.x, -wand.z);
@@ -1312,8 +1358,8 @@ export class Szene {
       else if (this.anWand && e.figur.ritt?.lage === 'segelt') this.kameraMensch.gier = e.figur.winkel;
       this.anWand = wand !== null;
       this.warGier = this.kameraMensch.gier;
-      const sonst = this.wandkamera.bild(dt, e.gefuehrt || inHand ? null : wandlageVon(e.figur), this.luftkamera.bild(dt, weg, e, geritten, this.lage, kamera.aspect), this.lage, kamera.aspect, b.neu.dinge), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect) ?? this.kurbelblick.bild(b.frisch ? 1 : dt, kurbelaufgabe(b.neu) !== null, k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
-      this.eigeneZeigen = film !== null || this.luftkamera.an || this.wandkamera.an || this.rittkamera.an || this.wasserkamera.an || (k.figurZeigen && !this.nahblick.nah);
+      const sonst = this.wandkamera.bild(dt, e.gefuehrt || inHand ? null : wandlageVon(e.figur), this.luftkamera.bild(dt, weg, e, geritten, this.lage, kamera.aspect), this.lage, kamera.aspect, b.neu.dinge), nah = this.nahblick.bild(dt, this.amTerrarium(b), k, kamera.aspect) ?? this.kurbelblick.bild(b.frisch ? 1 : dt, kurbelaufgabe(b.neu) !== null, k, kamera.aspect) ?? this.ringblick.bild(b.frisch ? 1 : dt, markenaufgabe(b.neu) !== null, k, kamera.aspect), film = this.film.bild(b.frisch ? null : this.filmauftrag(b), sonst, this.lage, kamera.aspect);
+      this.eigeneZeigen = film !== null || this.luftkamera.an || this.wandkamera.an || this.rittkamera.an || this.wasserkamera.an || this.deckelkamera.an || (k.figurZeigen && !this.nahblick.nah);
       this.filmziel = film?.ziel ?? null;
       l = film?.lage ?? nah ?? sonst;
     } else if (this.schautZu(b)) {
@@ -1363,7 +1409,9 @@ export class Szene {
       this.liegt = b.frisch ? liegt : this.liegt + (liegt - this.liegt) * (1 - Math.exp(-9 * dt));
       // Im Film soll frei sein, worauf sie schaut, aber nur bis kurz davor: Sonst löste sich die Maschine selbst auf.
       if (imFilm && this.filmziel) { const w = l.ort, r = this.filmziel, d = Math.hypot(r.x - w.x, r.y - w.y, r.z - w.z), k = Math.max(0, 1 - VOR_FILMZIEL / d); Object.assign(fuss, { x: w.x + (r.x - w.x) * k, y: w.y + (r.y - w.y) * k - 0.6, z: w.z + (r.z - w.z) * k }); }
-      this.gibFrei({ x: fuss.x + Math.sin(l.gier) * this.liegt, y: fuss.y, z: fuss.z + Math.cos(l.gier) * this.liegt }, ich.mensch, sofort);
+      // Im Film der Inkursion steht die Kamera dicht vor der Scheibe: Löste sich dort etwas auf, wäre der Rahmen gerastert.
+      const vorDemPlaneten = imFilm && film?.nr === PLANET;
+      this.gibFrei(vorDemPlaneten ? null : { x: fuss.x + Math.sin(l.gier) * this.liegt, y: fuss.y, z: fuss.z + Math.cos(l.gier) * this.liegt }, vorDemPlaneten ? null : ich.mensch, vorDemPlaneten ? 0 : sofort);
       this.stelleHaende(fuss, fuss, width, height);
     } else if (dicht) {
       // Was zwischen ihr und dem steht, dem sie folgt, löst sich auf wie sonst vor der eigenen Figur. Im freien Flug bleibt alles stehen.

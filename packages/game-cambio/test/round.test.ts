@@ -303,3 +303,67 @@ test('leerer Nachziehstapel: der Ablagestapel wird neu gemischt', () => {
   // 4 im Ablagestapel: 1 bleibt oben liegen, 3 wandern zurueck, davon 1 gezogen
   assert.equal(nach.stock.length, 2);
 });
+
+/** Leerer Nachziehstapel, feste Ablage: Die Reihenfolge haengt nur an der Saat. */
+function neuGemischt(seed: number | string, ohneSaat = false) {
+  const ablage = Array.from({ length: 30 }, (_, i) => ({ ...c('C2'), id: i }));
+  const { mischSaat, mischZaehler, ...alt } = createRound(
+    makeRuleSet({ tableSize: 4, rounds: 4 }), SEATS, 0, seed,
+  );
+  const st = ohneSaat ? alt : { ...alt, mischSaat, mischZaehler };
+  return apply(withDiscard(withStock(st, []), ablage), { type: 'drawStock', seat: 1 });
+}
+const reihenfolge = (st: ReturnType<typeof neuGemischt>) => [...st.stock, st.drawn!].map((k) => k.id);
+
+test('die Reihenfolge nach dem Neumischen haengt an der Saat, nicht an der Ablage', () => {
+  const paare = [[42, 43], ['a1'.repeat(16), 'b2'.repeat(16)]] as const;
+  for (const [a, b] of paare) {
+    assert.deepEqual(reihenfolge(neuGemischt(a)), reihenfolge(neuGemischt(a)), 'gleiche Saat');
+    assert.notDeepEqual(reihenfolge(neuGemischt(a)), reihenfolge(neuGemischt(b)), 'andere Saat');
+  }
+});
+
+test('zweimal dieselbe Ablage ergibt beim zweiten Mal eine andere Reihenfolge', () => {
+  const erst = neuGemischt(42);
+  const ablage = Array.from({ length: 30 }, (_, i) => ({ ...c('C2'), id: i }));
+  const nochmal = apply(
+    { ...erst, phase: 'turn', drawn: null, stock: [], discard: ablage },
+    { type: 'drawStock', seat: 1 },
+  );
+  assert.notDeepEqual(reihenfolge(nochmal), reihenfolge(erst));
+});
+
+test('eine Runde ohne gespeicherte Saat mischt wie bisher weiter', () => {
+  const a = neuGemischt(42, true);
+  assert.deepEqual(reihenfolge(a), reihenfolge(neuGemischt(43, true)));
+  // Festgehalten vom Stand vor der Umstellung.
+  assert.deepEqual(reihenfolge(a).slice(-5), [11, 3, 6, 0, 7]);
+});
+
+const KEIN_PLATZ = [0.5, 1.5, 3.5, -1, -0.5, 4, 99, NaN, Infinity, '1', null, undefined] as number[];
+
+test('vom Ablagestapel nehmen geht nur auf einen Platz der Hand', () => {
+  for (const index of KEIN_PLATZ) {
+    assert.throws(() => apply(runde(), { type: 'takeDiscard', seat: 1, index }), /Ungueltiger Platz/, String(index));
+  }
+});
+
+test('tauschen geht nur auf einen Platz der Hand', () => {
+  const st = apply(runde(), { type: 'drawStock', seat: 1 });
+  for (const index of KEIN_PLATZ) {
+    assert.throws(() => apply(st, { type: 'swap', seat: 1, index }), /Ungueltiger Platz/, String(index));
+  }
+});
+
+test('Ziel einer Aktionskarte ist nur ein Platz der Hand', () => {
+  for (const [karte, seat] of [['C7', 1], ['C9', 2], ['C11', 2], ['C12', 2]] as const) {
+    const st = run(withStock(runde(), [c(karte)]), [
+      { type: 'drawStock', seat: 1 },
+      { type: 'discardDrawn', seat: 1 },
+    ]);
+    for (const index of KEIN_PLATZ) {
+      const targets = [{ seat, index }, { seat: 1, index: 0 }];
+      assert.throws(() => apply(st, { type: 'resolveAction', seat: 1, targets }), /Unzulaessiges Ziel/, `${karte} ${index}`);
+    }
+  }
+});

@@ -35,6 +35,15 @@ describe('Vertrag: Tafelrunde macht nur Tische auf, die das Modul kennt', () => 
     }
   });
 
+  it('kennt die kleinste Tischgroesse des Moduls', () => {
+    /*
+     * Aus SITZ_WAHL leitet der Warteraum ab, ab wie vielen Menschen ohne Bots
+     * gestartet werden darf. Laesst das Modul wieder kleinere Tische zu, muss
+     * die Auswahl mit, sonst wartet der Saal auf Leute, die es nicht braucht.
+     */
+    expect(Math.min(...SITZ_WAHL)).toBe(Math.min(...SEAT_COUNTS));
+  });
+
   it('macht den Bot-Tisch mit einer Sitzzahl auf, die es gibt', () => {
     expect(SEAT_COUNTS).toContain(BOT_SITZE);
   });

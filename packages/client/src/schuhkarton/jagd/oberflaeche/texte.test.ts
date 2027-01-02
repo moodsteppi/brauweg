@@ -32,8 +32,8 @@ describe('kein Text fehlt', () => {
   it('jeder Knopf, jede Pause, jedes Werkzeug und jedes Knackspiel hat ein Wort', () => {
     const arten = [...quelle('oberflaeche/tun.ts').matchAll(/\btat\('([a-z]+)'/g)].map((m) => m[1]!).filter((a) => a !== 'nichts' && a !== 'unterwegs');
     expect(arten).toContain('zappeln');
-    expect(fehlen([...arten, 'auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung', 'dach', 'kippen', 'giessen', 'einsteigen', 'aussteigen'].map((a) => `tat.${a}`))).toEqual([]);
-    expect(STREICHE).toHaveLength(7);
+    expect(fehlen([...arten, 'auto', 'domino', 'laser', 'fernseher', 'motor', 'hahn', 'heizung', 'planet', 'dach', 'kippen', 'giessen', 'einsteigen', 'aussteigen'].map((a) => `tat.${a}`))).toEqual([]);
+    expect(STREICHE).toHaveLength(8);
     expect(fehlen(['zaehlt', 'spaeter', 'vorbei'].map((l) => `pause.${l}`))).toEqual([]);
     expect(fehlen(Object.values(WERKZEUG_FUER).map((w) => `werkzeug.${w}`))).toEqual([]);
     expect(fehlen([...KNACKSPIELE, 'giessen'].flatMap((k) => [`knack.${k}`, `knack.fehler.${k}`]))).toEqual([]);

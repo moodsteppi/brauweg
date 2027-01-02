@@ -5,8 +5,8 @@
  *
  * Nur Rechnen, ohne three.js; gebaut wird in wurmbau.ts, die Schatter stehen in wurmstoffe.ts. Ab dem Tunnel spielt alles in einer eigenen Kulisse hoch über der Stadt (`WURMSTUDIO`).
  */
-import { AUSGAENGE } from '@brauweg/schuhkarton-kern/jagd/arena';
-import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { WURMLOCH } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { PLANETARIUM, WURMLOCHRING } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { klemme, mische } from '../../../modelle/stil-haus';
@@ -17,9 +17,7 @@ export const WURMSTUDIO: Punkt3 = { x: -150, y: 260, z: 130 };
 const im = (p: Punkt3): Punkt3 => ({ x: p.x + WURMSTUDIO.x, y: p.y + WURMSTUDIO.y, z: p.z + WURMSTUDIO.z });
 const kam = (x: number, y: number, z: number): Stelle => [x + WURMSTUDIO.x, y + WURMSTUDIO.y, z + WURMSTUDIO.z];
 
-/** Unter dieser Nummer steht der Film, solange der Kern den Ausgang noch nicht kennt. */
-const OHNE_AUSGANG = 90;
-export const WURMWEG = AUSGAENGE.find((d) => (d.art as string) === 'wurmloch')?.nr ?? OHNE_AUSGANG;
+export const WURMWEG = WURMLOCH.nr;
 
 /** Wann was geschieht. */
 const Z = { zieht: 0.35, weg: 1.08, tunnel: 1.25, schleuse: 2.5, sitzt: 3.08, zu: 3.24, drin: 3.62, knopf: 4.06, los: 4.4, faellt: 5.15, glueht: 5.35, landung: 6.75, schirm: 6.98, boden: 7.75, auf: 8.35, springt: 8.5, steht: 8.85, dauer: 9.85 } as const;
@@ -30,8 +28,8 @@ export const KAPSEL = { r: 1.08, fenster: 0.56, unten: 1.16 } as const;
 export const KUGEL = 4.7;
 /** Der große rote Knopf, von der Mitte der Kapsel aus. */
 export const KNOPF: Punkt3 = { x: 0, y: -0.34, z: 0.2 };
-/** Die Mitte des Strudels auf dem Glas, auf der Seite zur Tür: davor ist der Rand des Tischs. */
-export const STRUDEL: Punkt3 = { x: PLANETARIUM.x, y: PLANETARIUM.boden + 1.35, z: PLANETARIUM.z - PLANETARIUM.glas - 0.05 };
+/** Die Mitte des Strudels: dieselbe wie die des Sternrings am Glas, sonst springt das Wurmloch, sobald der Film beginnt. */
+export const STRUDEL: Punkt3 = { x: WURMLOCHRING.x, y: WURMLOCHRING.y, z: WURMLOCHRING.z - 0.05 };
 const RAND: Punkt3 = { x: PLANETARIUM.x - 0.1, y: PLANETARIUM.boden, z: PLANETARIUM.z - PLANETARIUM.glas - 0.3 };
 
 export type Wurmort = 'glas' | 'tunnel' | 'schleuse' | 'sturz' | 'wiese';

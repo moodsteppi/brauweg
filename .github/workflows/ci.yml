@@ -366,8 +366,31 @@ jobs:
         run: npm ci
 
       # Muss vor den Tests laufen — siehe Kopf dieser Datei.
+      #
+      # Der Client baut neben den übrigen Paketen statt zwischen ihnen
+      # (02.01.2027): Er löst sie alle aus ihrer Quelle auf (`paths` in der
+      # tsconfig, `alias` in der Vite-Einrichtung) und braucht kein `dist/`,
+      # und keines von ihnen liest beim Bauen aus dem Client. Vorher arbeitete
+      # meist nur einer der vier Kerne, der Schritt dauerte 130 bis 188 s.
+      #
+      # Die übrigen bauen weiter nacheinander in der Folge ihrer Ordnernamen,
+      # wie bei `npm run build`: Die Spiele brauchen das `dist/` von game-api,
+      # der Server das von allen. Scheitert einer der beiden Teile, ist der
+      # Schritt rot; das Protokoll des Clients steht am Ende.
       - name: Bauen
-        run: npm run build
+        shell: bash
+        run: |
+          rest=()
+          for ordner in packages/*/; do
+            [ "$ordner" = packages/client/ ] || rest+=(--workspace "${ordner%/}")
+          done
+          npm run build --workspace packages/client > "$RUNNER_TEMP/client-bau.log" 2>&1 &
+          client=$!
+          rot=0
+          npm run build "${rest[@]}" --if-present || rot=1
+          wait "$client" || rot=1
+          cat "$RUNNER_TEMP/client-bau.log"
+          exit "$rot"
 
       # Das Zählwerkzeug selbst zuerst: Zählt es falsch, ist die
       # Zusammenfassung unten wertlos — am 23.09.2026 meldete es unter Node 24

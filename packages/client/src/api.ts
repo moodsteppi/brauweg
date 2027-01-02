@@ -1270,8 +1270,10 @@ export const api = {
     }
   },
   // Der Umfang kommt mit /api/me und gilt ab da fuer jeden Bildschirm (umfang.ts).
-  me: () =>
-    request<Me>('/me').then((me) => {
+  // `mitAblauf` nur, wo ein Knopf auf die Antwort wartet. Sonst ohne Frist: App.tsx macht aus jedem Fehler
+  // `setMe(null)`, bei langsamem Netz stünde man damit wie abgemeldet da.
+  me: (mitAblauf = false) =>
+    (mitAblauf ? mitFrist<Me>('/me', {}) : request<Me>('/me')).then((me) => {
       setzeUmfang(me.umfang);
       setzeKalenderFrei(me.kalenderFrei);
       setzeNichtHier(me.nichtHier);

@@ -18,6 +18,7 @@ export default {
   'schuhkarton.minispiel.satz.motor': 'Pull plugs that aren’t sparking!',
   'schuhkarton.minispiel.satz.wanne': 'Turn the wheel that rattles!',
   'schuhkarton.minispiel.satz.heizung': 'Make all four level!',
+  'schuhkarton.minispiel.satz.planet': 'Turn back time!',
   // Was kaputt ist; vor dem Anpfiff ist es noch nichts
   'schuhkarton.minispiel.vorher': 'Quickly, before the hunt:',
   'schuhkarton.minispiel.panne.kessel': 'The kettle is whistling!',
@@ -36,6 +37,7 @@ export default {
   'schuhkarton.minispiel.panne.motor': 'The engine is roaring!',
   'schuhkarton.minispiel.panne.wanne': 'The tub is overflowing!',
   'schuhkarton.minispiel.panne.heizung': 'The heating is knocking!',
+  'schuhkarton.minispiel.panne.planet': 'Incursion over the little planet!',
   // Wie es ausging
   'schuhkarton.minispiel.geschafft': 'Done! The hunt starts soon.',
   'schuhkarton.minispiel.heil.kessel': 'Done! Peace at last.',
@@ -54,6 +56,7 @@ export default {
   'schuhkarton.minispiel.heil.motor': 'Off! Peace at last.',
   'schuhkarton.minispiel.heil.wanne': 'Shut! Just a drip now.',
   'schuhkarton.minispiel.heil.heizung': 'The pipes are quiet!',
+  'schuhkarton.minispiel.heil.planet': 'Time is mended!',
   'schuhkarton.minispiel.liegenlassen': 'Never mind, leave it.',
   'schuhkarton.minispiel.bleibtKaputt': 'Never mind, stays broken.',
   // Mit einer Waffe einen Ausgang wieder zumachen: was zu tun ist, wie sie heißt, wie es ausging
@@ -68,6 +71,7 @@ export default {
   'schuhkarton.minispiel.satz.harpune': 'Fire as it falls!',
   'schuhkarton.minispiel.satz.kaugummi': 'Hold until it fits!',
   'schuhkarton.minispiel.satz.algen': 'Hit the bubbles!',
+  'schuhkarton.minispiel.satz.faden': 'Hit the glowing eyelet!',
   'schuhkarton.minispiel.satz.biber': 'Aim ahead of the gap!',
   'schuhkarton.minispiel.satz.dornen': 'Grow across, around the embers!',
   'schuhkarton.minispiel.satz.harz': 'Fire while it hides!',
@@ -82,6 +86,7 @@ export default {
   'schuhkarton.minispiel.panne.harpune': 'Plunger harpoon',
   'schuhkarton.minispiel.panne.kaugummi': 'Gum cannon',
   'schuhkarton.minispiel.panne.algen': 'Algae launcher',
+  'schuhkarton.minispiel.panne.faden': 'Stitch cannon',
   'schuhkarton.minispiel.panne.biber': 'Log cannon',
   'schuhkarton.minispiel.panne.dornen': 'Thorn thrower',
   'schuhkarton.minispiel.panne.harz': 'Resin gun',
@@ -96,6 +101,7 @@ export default {
   'schuhkarton.minispiel.heil.harpune': 'The lid is shut!',
   'schuhkarton.minispiel.heil.kaugummi': 'The hole is plugged!',
   'schuhkarton.minispiel.heil.algen': 'The filter is overgrown!',
+  'schuhkarton.minispiel.heil.faden': 'The wormhole is sewn shut!',
   'schuhkarton.minispiel.heil.biber': 'The dam is shut!',
   'schuhkarton.minispiel.heil.dornen': 'The hedge is closed!',
   'schuhkarton.minispiel.heil.harz': 'The knothole is sealed!',

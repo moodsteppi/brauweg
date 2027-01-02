@@ -104,6 +104,6 @@ export function baueWeltall(fein: boolean): Weltall {
         #include <colorspace_fragment>
       }`,
   }), netz = new Mesh(g, stoff);
-  netz.name = 'spacarium-weltall'; netz.position.set(MITTE.x, MITTE.y, MITTE.z); netz.raycast = () => {};
+  netz.name = 'spacarium-weltall'; netz.renderOrder = 1.1; netz.position.set(MITTE.x, MITTE.y, MITTE.z); netz.raycast = () => {};
   return { netz, stelle(t) { uhr.value = t; }, entsorgen() { g.dispose(); stoff.dispose(); bild.dispose(); } };
 }

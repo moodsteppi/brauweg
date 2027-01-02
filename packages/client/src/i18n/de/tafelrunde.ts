@@ -53,7 +53,7 @@ export default {
   'tafelrunde.ui.bot.hart': 'Hart',
 
   // Einstieg
-  'tafelrunde.ui.einstieg.unter': 'Auto-Battler · bis zu 8 Spieler',
+  'tafelrunde.ui.einstieg.unter': 'Auto-Battler · 4 Spieler',
   'tafelrunde.ui.einstieg.mitspielerzahl': '{n} Spieler gerade in Tafelrunde',
   'tafelrunde.ui.einstieg.text': 'Kaufe Recken, stelle sie aufs Feld und sammle gleiche - sie verschmelzen zu einem stärkeren. Wer am längsten steht, gewinnt.',
   'tafelrunde.ui.einstieg.erstellen': 'Tisch erstellen',
@@ -93,7 +93,9 @@ export default {
   'tafelrunde.ui.wartesaal.verlassen': 'Tisch verlassen',
   'tafelrunde.ui.wartesaal.starten': 'Partie starten',
   'tafelrunde.ui.wartesaal.hinweisBots': 'Freie Plätze übernehmen Bots - du kannst sofort losspielen.',
-  'tafelrunde.ui.wartesaal.hinweisZuWenige': 'Ohne Bots braucht es mindestens einen Mitspieler.',
+  'tafelrunde.ui.wartesaal.hinweisWarten.eins': 'Warten auf {n} weiteren Menschen - ohne Bots geht es erst dann los.',
+  'tafelrunde.ui.wartesaal.hinweisWarten.mehr': 'Warten auf {n} weitere Menschen - ohne Bots geht es erst dann los.',
+  'tafelrunde.ui.wartesaal.nichtWeglassen': 'Dieser Tisch startet nur mit {n} besetzten Plätzen, freie Plätze können nicht wegfallen. Warte auf weitere Mitspieler oder fülle mit Bots auf.',
   'tafelrunde.ui.wartesaal.hinweisMenschen': 'Es spielen {n} Menschen, die leeren Plätze fallen weg.',
   'tafelrunde.ui.wartesaal.codeLabel': 'Beitrittscode {code}',
   'tafelrunde.ui.wartesaal.codeKopiert': 'Code kopiert',
@@ -287,7 +289,7 @@ export default {
   'tafelrunde.ui.neu.runde.niederlage': 'Niederlage',
   'tafelrunde.ui.neu.runde.vorbei': 'Kampf vorbei',
   'tafelrunde.ui.neu.runde.gegnerVerliert': 'Der Gegner verliert {n} Leben',
-  'tafelrunde.ui.neu.runde.zwischenstand': 'Zwischenstand',
+  'tafelrunde.ui.neu.runde.zwischenstand': 'Leben vor dem Kampf',
   'tafelrunde.ui.neu.abschluss.titel': 'Ergebnis',
   'tafelrunde.ui.neu.abschluss.ausgeschieden': 'Ausgeschieden in Runde {n}',
   'tafelrunde.ui.neu.abschluss.platz': 'Platz {platz} von {von}',

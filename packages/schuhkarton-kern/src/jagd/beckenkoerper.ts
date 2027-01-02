@@ -4,12 +4,14 @@
  *
  * Alles ist `spitz`: Im Wasser zieht sich niemand an einer Kante hinauf, man schwimmt darüber.
  */
-import { BECKEN, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT, WASSERSPIEGEL, WRACK } from './aquarium.js';
+import { BECKEN, DECKEL, FILTERKASTEN, HOEHLENECKE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT, WASSERSPIEGEL, WRACK } from './aquarium.js';
+import { KLETTERKABEL, KLETTERSTELLE } from './technik.js';
 import type { Flaeche, Punkt3 } from './typen.js';
+import { KLETTERN } from './werte.js';
 
 const block = (id: string, x0: number, x1: number, z0: number, z1: number, unten: number, oben: number, mehr: Partial<Flaeche> = {}): Flaeche =>
   ({ id: `aquarium-${id}`, x: (x0 + x1) / 2, z: (z0 + z1) / 2, b: x1 - x0, t: z1 - z0, y: oben, dicke: oben - unten, spitz: true, ...mehr });
-const { x0, x1, z0, z1, hoehe, glas } = BECKEN, { unten, oben } = WASSERHAUT, INNEN = z0 + glas;
+const { x0, x1, z0, z1, glas } = BECKEN, hoehe = DECKEL.hoehe - DECKEL.dicke, { unten, oben } = WASSERHAUT, INNEN = z0 + glas;
 const { mund, hoch, dach } = RIFFHOEHLE, WAND = 0.4;
 
 export const BECKENKOERPER: readonly Flaeche[] = [
@@ -21,12 +23,25 @@ export const BECKENKOERPER: readonly Flaeche[] = [
   block('hoehle-nord', x0 + glas, RIFFHOEHLE.x1, RIFFHOEHLE.z0, RIFFHOEHLE.z0 + WAND, 0, dach), block('hoehle-sued', x0 + glas, RIFFHOEHLE.x1, RIFFHOEHLE.z1, z1, 0, dach),
   block('hoehle-ost-a', RIFFHOEHLE.x1 - WAND, RIFFHOEHLE.x1, RIFFHOEHLE.z0 + WAND, mund.z0, 0, dach), block('hoehle-ost-b', RIFFHOEHLE.x1 - WAND, RIFFHOEHLE.x1, mund.z1, RIFFHOEHLE.z1, 0, dach),
   block('hoehle-sturz', RIFFHOEHLE.x1 - WAND, RIFFHOEHLE.x1, mund.z0, mund.z1, mund.hoch, dach), block('hoehle-dach', x0 + glas, RIFFHOEHLE.x1 - WAND, RIFFHOEHLE.z0 + WAND, RIFFHOEHLE.z1, hoch, dach),
+  block('hoehle-ecke', HOEHLENECKE.x0, HOEHLENECKE.x1, HOEHLENECKE.z0, HOEHLENECKE.z1, 0, HOEHLENECKE.hoehe),
   // Darüber das Riff bis zum Sims, auf dem eine Kiste steht.
   block('sims', x0 + glas, RIFFSIMS.x1, RIFFSIMS.z0, z1, dach, RIFFSIMS.hoehe),
+  block('filter', FILTERKASTEN.x0, FILTERKASTEN.x1, FILTERKASTEN.z0, z1, FILTERKASTEN.y0, FILTERKASTEN.y1),
   { ...block('wrack', WRACK.x - WRACK.r, WRACK.x + WRACK.r, WRACK.z - WRACK.r, WRACK.z + WRACK.r, 0, WRACK.hoehe), rund: true },
 ];
 /** Außen davor: das Brett vom Tisch zur oberen Wasserhaut. Es stößt an beide, dazwischen ist kein Spalt. */
 export const STEG: Flaeche = { ...block('steg', STEGBRETT.x0, STEGBRETT.x1, STEGBRETT.z0, STEGBRETT.z1, STEGBRETT.hoehe - 0.2, STEGBRETT.hoehe), spitz: false };
+
+/** Obenauf: das Gitter rings um die Luke. Darüber die Zimmerdecke, auch ein Stück über die Kanten hinaus, sonst spränge man durch sie hindurch. */
+const L = DECKEL.luke, gitter = (id: string, a: number, b: number, c: number, d: number): Flaeche => ({ ...block(`deckel-${id}`, a, b, c, d, hoehe, DECKEL.hoehe), spitz: false });
+/** Das dicke Kabel an der Nordscheibe. Etwas breiter zu fassen, als es ist, und langsamer als ein Tischbein: Es geht fast elf Meter hinauf. */
+const KABEL: Flaeche = { id: 'aquarium-kabel', x: KLETTERSTELLE.x, z: KLETTERSTELLE.z, b: 0.5, t: 2 * KLETTERKABEL.radius, y: DECKEL.hoehe, dicke: DECKEL.hoehe, griffig: KLETTERN.spalier };
+export const DECKELWEG: readonly Flaeche[] = [
+  gitter('nord', x0, x1, z0, L.z0), gitter('sued', x0, x1, L.z1, z1), gitter('west', x0, L.x0, L.z0, L.z1), gitter('ost', L.x1, x1, L.z0, L.z1),
+  block('decke', x0 - 3, x1, z0 - 3, z1, 12, 12.3), KABEL,
+];
+/** Hoch oben am Aquarium, am Kabel oder auf dem Deckel: Dorthin langt die Hand, obwohl sie sonst nicht so hoch greift. */
+export const amDeckelweg = (p: Punkt3): boolean => p.x > x0 && p.x < x1 && p.z > z0 - 1 && p.z < z1 && p.y > 0 && (p.z < z0 || p.y > DECKEL.hoehe - 0.05);
 
 /** In der Höhle. Dort sieht das Alien niemanden, solange die Hand nicht dicht davor ist; hineingreifen kann sie. */
 export const inRiffhoehle = (p: Punkt3): boolean => p.x > RIFFHOEHLE.x0 && p.x < RIFFHOEHLE.x1 && p.z > RIFFHOEHLE.z0 && p.z < RIFFHOEHLE.z1 && p.y > -0.5 && p.y < hoch;

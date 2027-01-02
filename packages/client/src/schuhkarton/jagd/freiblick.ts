@@ -603,12 +603,13 @@ export class Freiblick {
   anwenden(wurzel: Object3D): void {
     wurzel.traverse((o) => {
       const m = (o as { material?: Material | Material[] }).material;
-      for (const s of Array.isArray(m) ? m : m ? [m] : []) this.stoff(s);
+      // `weitereStoffe`: was ein Netz erst später trägt (der Kasten des kleinen Planeten während der Inkursion).
+      for (const s of [...(Array.isArray(m) ? m : m ? [m] : []), ...((o.userData.weitereStoffe ?? []) as Material[])]) this.stoff(s);
     });
   }
 
   private stoff(m: Material): void {
-    // Was selbst leuchtet oder qualmt und nie im Weg sein soll (die Raketen im Planetenkasten): weder gerastert noch abgedunkelt.
+    // Was selbst leuchtet oder qualmt und nie im Weg sein soll (Raketen und Trümmer im Planetenkasten): weder gerastert noch abgedunkelt.
     if (m.userData.ohneFreiblick || this.schon.has(m)) return;
     this.schon.add(m);
     const da = JE_STOFF.get(m), werte = da ?? new WeakMap<object, Werte>();

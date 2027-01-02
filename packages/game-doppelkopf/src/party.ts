@@ -141,22 +141,38 @@ function pflichtsoloSeats(party: PartyState): number[] {
 }
 
 /**
+ * Sitze mit noch offenem Pflichtsolo, auch wer gerade aussetzt. Leer, wenn die
+ * Regel aus ist.
+ */
+export function offenePflichtsolos(party: PartyState): number[] {
+  const st = new PflichtsoloState(party.rs, pflichtsoloSeats(party));
+  for (const s of party.soloPlayed) st.register(s);
+  return st.open();
+}
+
+/**
  * Wird in dieser Runde jemand vorgefuehrt?
  *
  * Vorgefuehrt wird, sobald die verbleibenden Runden nur noch so viele sind wie
  * offene Pflichtsolos. Am 5er-Tisch kann der eigentlich faellige Spieler gerade
  * aussetzen; dann rueckt der naechste offene aktive Sitz nach.
+ *
+ * Dort gibt es noch einen zweiten Fall: Wer in der letzten Runde gibt, setzt in
+ * ihr aus. Hat er sein Solo dann noch offen, ist die vorletzte Runde seine
+ * letzte Gelegenheit — ohne diese Regel entfiel sein Pflichtsolo still.
  */
 export function forcedSoloSeat(party: PartyState): number | null {
   const { rs } = party;
   if (!rs.pflichtsolo) return null;
 
-  const st = new PflichtsoloState(rs, pflichtsoloSeats(party));
-  for (const s of party.soloPlayed) st.register(s);
-
   const remaining = rs.rounds - party.roundIndex;
   const { active, vorhand } = seating(party);
-  const open = st.open();
+  const open = offenePflichtsolos(party);
+
+  // Der Geber der naechsten Runde sitzt in dieser auf Vorhand.
+  const geberSetztAus = party.seats.length > active.length;
+  if (geberSetztAus && remaining === 2 && open.includes(vorhand)) return vorhand;
+
   if (open.length === 0 || remaining > open.length) return null;
 
   const start = active.indexOf(vorhand);
