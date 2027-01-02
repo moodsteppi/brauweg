@@ -36,17 +36,22 @@ const gezeichnet = (h: Hausmodell): Mesh[] => { const l: Mesh[] = []; for (const
 const netze = (h: Hausmodell | Dingmodell): Mesh[] => { const l: Mesh[] = []; for (const kind of h.gruppe.children) if (!EIGENE.has(kind.name) && kind.name !== BECKEN && kind.name !== 'ziegeldach') kind.traverse((o) => { if ((o as Mesh).isMesh && !(o instanceof InstancedMesh)) l.push(o as Mesh); }); return l; };
 /**
  * Alle gezeichneten Ecken der Flächen in der Welt, so wie die Grafikkarte sie setzt, je mit dem Namen ihres Gelenks (ohne Gelenk: null);
- * mit `teil` nur die an Gelenken, die so heißen. Die Höhe zählt wie im Kern: In der Garage liegt das Bild tiefer als die Regeln (ebene.ts), und das ist hier wieder herausgerechnet. Jeder Aufruf geht das ganze Haus durch: Wer viele Gelenke ansieht, ruft einmal auf und teilt selbst auf.
+ * mit `teil` nur die an Gelenken, die so heißen. Die Höhe zählt wie im Kern: In der Garage liegt das Bild tiefer als die Regeln (ebene.ts), und das ist hier wieder herausgerechnet. Ob ein Gelenk passt, wird einmal je Gelenk gefragt, und ein Netz ohne passendes Gelenk kostet nichts; die übrigen geht jeder Aufruf ganz durch. Wer viele Gelenke ansieht, ruft darum trotzdem einmal auf und teilt selbst auf. Jede Ecke kommt einmal, in der Reihenfolge, in der die Dreiecke sie zuerst nennen.
  */
 function eckenJe(h: Hausmodell | Dingmodell, teil = /./): [string | null, Vector3][] {
   h.gruppe.updateMatrixWorld(true);
   const aus: [string | null, Vector3][] = [];
   for (const netz of netze(h).filter((n) => n.name === 'flaechen')) {
-    const ort = netz.geometry.getAttribute('position');
+    const ort = netz.geometry.getAttribute('position'), haut = netz instanceof SkinnedMesh ? { an: netz.geometry.getAttribute('skinIndex'), namen: netz.skeleton.bones.map((b) => b.name) } : null;
+    const passt = haut?.namen.map((name) => teil.test(name));
+    if (passt && !passt.includes(true)) continue;
     if (netz instanceof SkinnedMesh) netz.skeleton.update();
-    for (const i of new Set(gezeichneteEcken(netz.geometry))) {
-      const gelenk = netz instanceof SkinnedMesh ? netz.skeleton.bones[netz.geometry.getAttribute('skinIndex').getX(i)]!.name : null;
-      if (gelenk !== null && !teil.test(gelenk)) continue;
+    const schon = new Uint8Array(ort.count);
+    for (const i of gezeichneteEcken(netz.geometry)) {
+      if (schon[i]) continue;
+      schon[i] = 1;
+      const nr = haut?.an.getX(i), gelenk = nr === undefined ? null : haut!.namen[nr]!;
+      if (nr !== undefined && !passt![nr]) continue;
       const v = new Vector3().fromBufferAttribute(ort, i);
       (netz instanceof SkinnedMesh ? netz.applyBoneTransform(i, v) : v).applyMatrix4(netz.matrixWorld);
       v.y += tiefe(v);
