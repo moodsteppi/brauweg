@@ -134,6 +134,7 @@ export default {
 
   // Abrechnung und Zwischenstand
   'doko.auswertung': 'Auswertung',
+  'doko.setztAus': '{name} setzt aus',
   'doko.feigling': 'Feigling.',
   'doko.feigling.text':
     '{partei} hatte die Augen, aber zu niedrig angesagt - die Punkte gehen an die Gegenpartei. Sonderpunkte bleiben, wo sie erspielt wurden.',

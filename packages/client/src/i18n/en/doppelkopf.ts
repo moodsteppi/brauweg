@@ -126,6 +126,7 @@ export default {
   'doko.karten.gewaehlt': '{gewaehlt} of {anzahl} chosen',
 
   'doko.auswertung': 'Scoring',
+  'doko.setztAus': '{name} sits out',
   'doko.feigling': 'Feigling (coward).',
   'doko.feigling.text':
     '{partei} had the points but announced too low - the score goes to the other side. Special points stay where they were earned.',

@@ -3767,6 +3767,12 @@ main.auth > .muted {
   color: var(--gold, #e2b64f);
   font-size: 1.45rem;
 }
+/* Fuenfertisch: wer diese Runde ausgesetzt hat. */
+.doko-abr-aus {
+  margin: 0 0 0.9rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
 .doko-zwischenstand {
   width: min(35rem, 96vw);
 }

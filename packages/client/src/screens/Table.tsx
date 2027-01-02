@@ -2012,7 +2012,10 @@ function RundenAbrechnung({
   onWeiter: () => void;
 }): React.JSX.Element {
   const reSeats = seats.filter((s) => knownParties[s.seat] === 're');
-  const kontraSeats = seats.filter((s) => knownParties[s.seat] !== 're');
+  const kontraSeats = seats.filter((s) => knownParties[s.seat] === 'kontra');
+  // Nach der Runde liegt jede Partei offen. Wer hier keine hat, hat am
+  // Fuenfertisch ausgesetzt und gehoert in keine der beiden Spalten.
+  const aussetzer = seats.filter((s) => knownParties[s.seat] === undefined);
   const reGewinnt = result.winner === 're';
   const kontraGewinnt = result.winner === 'kontra';
   return (
@@ -2039,6 +2042,11 @@ function RundenAbrechnung({
             isWinner={kontraGewinnt}
           />
         </div>
+        {aussetzer.map((s) => (
+          <p key={s.seat} className="muted doko-abr-aus">
+            {tf('doko.setztAus', { name: s.name })}
+          </p>
+        ))}
         {/* Ohne diesen Satz sieht die Auswertung wie ein Rechenfehler aus: Die
             Augenspalte zeigt einen klaren Sieger, gewonnen hat die andere
             Seite. Der Grund muss dastehen, wo das Ergebnis steht. */}
