@@ -58,6 +58,29 @@ describe('Zuschauen', () => {
     zustand({ ich: null, zuschauer: true, hand: [], handPunkte: 0, letzterZug: { sitz: 0, art: 'klopfen' } });
     render(tisch());
     expect(screen.getByText('Sitz 0 macht zu!')).toBeTruthy();
+    // Die Hand dort ist verdeckt, also auch ihre Punkte.
+    expect(document.querySelector('.doko-me .muted')!.textContent).toBe('3 ♥');
+  });
+});
+
+describe('Der eigene Platz', () => {
+  it('sagt die neuen Karten auch dem an, der als Letzter geschoben hat', () => {
+    zustand({ letzterZug: { sitz: 0, art: 'frisch' } });
+    render(tisch());
+    expect(screen.getByText('Alle haben geschoben: drei neue Karten')).toBeTruthy();
+    expect(document.querySelector('.doko-me .muted')!.textContent).toBe('3 ♥ · 31 Punkte');
+  });
+
+  it('nennt ohne Karten keine Punkte', () => {
+    zustand({ hand: [], handPunkte: 0, leben: [-1, 3, 3] });
+    render(tisch());
+    expect(document.querySelector('.doko-me .muted')!.textContent).toBe('raus');
+  });
+
+  it('meldet den eigenen Zug sonst nicht', () => {
+    zustand({ letzterZug: { sitz: 0, art: 'passen' } });
+    render(tisch());
+    expect(screen.queryByText(/schiebt/)).toBeNull();
   });
 });
 
