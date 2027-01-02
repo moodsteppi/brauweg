@@ -104,6 +104,7 @@ export default {
   'skat.ergebnis.augenreichster': 'The player with the most card points pays.',
   'skat.ergebnis.jungfrau': 'Jungfrau: {namen} - without a single trick, that doubles it.',
   'skat.ergebnis.blind': 'Passed on blind: ×{faktor}.',
+  'skat.ergebnis.bock': 'Bock round: ×{faktor}.',
   'skat.ergebnis.gewonnen': '{name} won',
   'skat.ergebnis.verloren': '{name} lost',
   'skat.ergebnis.ueberreizt': ' (overbid)',

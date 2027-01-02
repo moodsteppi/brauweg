@@ -79,6 +79,7 @@ const PARTIEFELDER = [
   'spectator',
   'round',
   'bock',
+  'beendet',
 ] as const;
 type _partieVollstaendig = Leer<Exclude<keyof SkatGameView, (typeof PARTIEFELDER)[number]>>;
 type _partieOhneKarteileichen = Leer<Exclude<(typeof PARTIEFELDER)[number], keyof SkatGameView>>;

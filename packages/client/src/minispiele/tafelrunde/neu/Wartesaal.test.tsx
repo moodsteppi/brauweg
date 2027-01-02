@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { friends } = vi.hoisted(() => ({
@@ -10,6 +10,7 @@ vi.mock('../../../api', () => ({
   api: { friends, tischEinladen: vi.fn(() => Promise.resolve({ status: 'benachrichtigt' })) },
 }));
 
+import { SITZ_WAHL } from './useLobby';
 import { WartesaalSeite, teileLink } from './Wartesaal';
 
 /*
@@ -18,10 +19,16 @@ import { WartesaalSeite, teileLink } from './Wartesaal';
  * Start mit derselben Sperre wie im alten Saal.
  */
 
-const SITZE = [
-  { seat: 0, displayName: 'Robin', accountId: 'r', avatarUrl: null, isBot: false },
-  { seat: 1, displayName: null, accountId: null, avatarUrl: null, isBot: false },
-];
+/** Ein Vierertisch (die Tafelrunde gibt es nur so), an dem `n` Menschen sitzen. */
+function vierertisch(n: number) {
+  return ['Robin', 'Tom', 'Ida', 'Mats'].map((name, seat) => ({
+    seat,
+    displayName: seat < n ? name : null,
+    accountId: seat < n ? name : null,
+    avatarUrl: null,
+    isBot: false,
+  }));
+}
 
 function saal(teil: Partial<Parameters<typeof WartesaalSeite>[0]> = {}) {
   const onStart = vi.fn();
@@ -29,7 +36,9 @@ function saal(teil: Partial<Parameters<typeof WartesaalSeite>[0]> = {}) {
     <WartesaalSeite
       tischId="t1"
       wartesaal={{ code: 'KX7M9Q', gastgeber: true, botsFuellen: false }}
-      sitze={SITZE}
+      sitze={vierertisch(1)}
+      sitzWahl={SITZ_WAHL}
+      fehler={null}
       botStufe="standard"
       botStufen={[{ id: 'standard', name: 'Normal' }]}
       onBotStufe={() => {}}
@@ -47,12 +56,46 @@ describe('Wartesaal', () => {
     Reflect.deleteProperty(navigator, 'share');
   });
 
-  it('zeigt Code und Plaetze; ohne Bots braucht der Start zwei Menschen', () => {
-    saal();
+  it('zeigt Code und Plaetze; ohne Bots braucht der Start vier Menschen', () => {
+    saal({ sitze: vierertisch(3) });
     expect(screen.getByRole('button', { name: 'Beitrittscode KX7M9Q' })).toBeInTheDocument();
     expect(screen.getByText('Robin')).toBeInTheDocument();
     expect(screen.getByText('Freier Platz')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Partie starten' })).toBeDisabled();
+    expect(screen.getByText(/Warten auf 1 weiteren Menschen/)).toBeInTheDocument();
+  });
+
+  it('ohne Bots nennt der Hinweis, auf wie viele gewartet wird; zu viert ist der Start frei', () => {
+    saal({ sitze: vierertisch(2) });
+    expect(screen.getByText(/Warten auf 2 weitere Menschen/)).toBeInTheDocument();
+    cleanup();
+    saal({ sitze: vierertisch(4) });
+    expect(screen.getByRole('button', { name: 'Partie starten' })).toBeEnabled();
+  });
+
+  it('„Weglassen" steht nur da, wenn es kleinere Tische gibt', () => {
+    saal({ wartesaal: { code: null, gastgeber: true, botsFuellen: true } });
+    expect(screen.queryByRole('radio', { name: 'Weglassen' })).not.toBeInTheDocument();
+    cleanup();
+    saal({ sitzWahl: [2, 4], sitze: vierertisch(2) });
+    expect(screen.getByRole('radio', { name: 'Weglassen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Partie starten' })).toBeEnabled();
+  });
+
+  it('ein Tisch mit „Weglassen" erklaert, warum er nicht startet, und bietet Bots an', () => {
+    const onBotsFuellen = vi.fn();
+    saal({ sitze: vierertisch(3), onBotsFuellen });
+    expect(screen.getByText(/startet nur mit 4 besetzten Plätzen/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mit Bots füllen' }));
+    expect(onBotsFuellen).toHaveBeenCalledWith(true);
+  });
+
+  it('ein Fehler vom Server steht lesbar da, beim Gastgeber wie beim Gast', () => {
+    saal({ fehler: 'Diese Spielerzahl gibt es bei diesem Spiel nicht.' });
+    expect(screen.getByRole('alert')).toHaveTextContent('Diese Spielerzahl gibt es bei diesem Spiel nicht.');
+    cleanup();
+    saal({ fehler: 'Es fehlen noch Mitspieler.', wartesaal: { code: null, gastgeber: false, botsFuellen: false } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Es fehlen noch Mitspieler.');
   });
 
   it('mit Bots darf der Gastgeber sofort starten', () => {

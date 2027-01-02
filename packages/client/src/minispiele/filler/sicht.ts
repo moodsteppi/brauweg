@@ -31,6 +31,15 @@ export interface FillerSicht {
   besitzer: (number | null)[];
   farbe: Record<number, number>;
   punkte: Record<number, number>;
+  /**
+   * So viele Punkte bekommt der Nachziehende in der Wertung dazu (Normal: 2,
+   * sonst 0). `punkte` bleibt das Brett, `sieger` rechnet den Zuschlag schon
+   * ein — ohne ihn liest sich „Verloren" bei 28 zu 28 wie ein Fehler. Ein
+   * Server von vor dem 07.11.2026 kennt das Feld nicht.
+   */
+  punkteZuschlagSitz1?: number;
+  /** Wer den Zuschlag bekommt; trotz des Namens oben nicht immer Sitz 1. */
+  nachziehender?: number;
   dran: number;
   zug: number;
   fertig: boolean;
@@ -122,3 +131,13 @@ export interface AutoEndeFeld {
 export interface FillerAufgabe {
   typ: 'aufgeben';
 }
+
+/**
+ * Faerben oder mauern, wie der Bildschirm es schickt: mit dem Stand, den man
+ * beim Tippen sah. Kommt der Zug verspaetet an, zaehlt er so nicht auf einem
+ * Brett, das niemand gesehen hat. Ein aelterer Server uebergeht `stand`.
+ */
+export type FillerZug = (
+  | { typ: 'faerben'; farbe: number }
+  | { typ: 'barriere'; von: number; nach: number }
+) & { stand?: { zug: number; mauern: number } };

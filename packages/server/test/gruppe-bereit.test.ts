@@ -11,19 +11,20 @@ import { PartyRuntime } from '../src/runtime/party.js';
 import { createSession } from '../src/auth/service.js';
 import { GruppenDienst, type Abruf, type GruppenSicht } from '../src/gruppe/dienst.js';
 import { Vermittlung } from '../src/suche/vermittlung.js';
+import { ALLES, type Umfang } from '../src/umfang.js';
 import { tableRules } from '../src/tables/service.js';
 import { createTestContext, createVerifiedAccount, seedInvite } from './helpers.js';
 
 type Konto = { id: string; kopf: Record<string, string> };
 
-async function setup() {
+async function setup(umfang?: Umfang) {
   const ctx = await createTestContext();
   await seedInvite(ctx.db);
   const runtime = new PartyRuntime(ctx.db, { botDelayMs: 0, interludeMaxMs: 0, phaseMaxMs: 5 });
   let zeit = Date.now();
   const vermittlung = new Vermittlung(ctx.db, runtime, { jetzt: () => zeit });
   const gruppe = new GruppenDienst(ctx.db, runtime, { jetzt: () => zeit, vermittlung });
-  const app = await buildApp({ db: ctx.db, runtime, gruppe, vermittlung, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30 });
+  const app = await buildApp({ db: ctx.db, runtime, gruppe, vermittlung, auth: ctx.auth, cookieSecure: false, sessionTtlDays: 30, ...(umfang ? { umfang } : {}) });
   const konten: Konto[] = [];
   for (const name of ['Anna', 'Bert', 'Cara']) {
     const { accountId } = await createVerifiedAccount(ctx, name);
@@ -249,4 +250,43 @@ test('Start aus der App ohne Rumpf: Das gesperrte Spiel hinter dem Ziel bleibt g
   assert.equal(r.statusCode, 404, r.body);
   assert.match(r.body, /gameNotPlayable/);
   assert.equal((await a.stand(a.anna)).tisch, null);
+});
+
+/** Bert schlägt im Web vor, Anna führt und übernimmt von `anna` aus. */
+async function uebernimm(a: Awaited<ReturnType<typeof setup>>, anna: Konto, spiel: string): Promise<GruppenSicht> {
+  const vorschlag = await a.rufe(a.bert, 'PUT', '/api/gruppe/vorschlag', { spiel });
+  assert.equal(vorschlag.statusCode, 200, vorschlag.body);
+  const nr = (vorschlag.json() as GruppenSicht).mitglieder[1]!.vorschlag!.nr;
+  return (await a.rufe(anna, 'POST', `/api/gruppe/vorschlag/${a.bert.id}/uebernehmen`, { nr })).json() as GruppenSicht;
+}
+
+test('Raid-Vorschlag aus dem Web: Die Führung in der App kann ihn nicht übernehmen, im Web schon', async (t) => {
+  const a = await setup();
+  t.after(() => a.close());
+  await a.zusammen(a.bert);
+  const inApp = await uebernimm(a, inDerApp(a.anna), 'raid');
+  assert.equal(inApp.mitglieder[1]!.vorschlag?.hindernis, 'spielGesperrt');
+  assert.equal(inApp.ziel ?? null, null);
+  const imWeb = await uebernimm(a, a.anna, 'raid');
+  assert.equal(imWeb.ziel, 'raid');
+  assert.equal(imWeb.mitglieder[1]!.vorschlag, undefined);
+  // Selbst vorschlagen geht aus der App auch nicht, wählen durch die Führung im Web dagegen weiter.
+  const ausApp = await a.rufe(inDerApp(a.bert), 'PUT', '/api/gruppe/vorschlag', { spiel: 'raid' });
+  assert.equal(ausApp.statusCode, 404, ausApp.body);
+  assert.match(ausApp.body, /gameNotPlayable/);
+  assert.equal((await a.rufe(a.anna, 'PUT', '/api/gruppe/ziel', { ziel: 'raid' })).statusCode, 200);
+});
+
+test('Schuhkarton-Vorschlag: In der App erst mit offenem Türchen', async (t) => {
+  let tag = 9;
+  const kalender = { tueren: [{ tag: 1, spiel: 'skat' }, { tag: 10, spiel: 'schuhkarton' }], heute: () => ({ jahr: 2026, monat: 12, tag }) };
+  const a = await setup({ ...ALLES, kalender });
+  t.after(() => a.close());
+  await a.zusammen(a.bert);
+  const zu = await uebernimm(a, inDerApp(a.anna), 'schuhkarton');
+  assert.equal(zu.mitglieder[1]!.vorschlag?.hindernis, 'spielGesperrt');
+  assert.equal(zu.ziel ?? null, null);
+  tag = 10;
+  const offen = await uebernimm(a, inDerApp(a.anna), 'schuhkarton');
+  assert.equal(offen.ziel, 'schuhkarton');
 });

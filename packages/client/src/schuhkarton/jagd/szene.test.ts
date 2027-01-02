@@ -372,8 +372,13 @@ describe('Wen das Alien meint', () => {
     expect(greife.mock.lastCall![0].x).toBeLessThan(23);
   });
   it('wer blinkt oder im Schuhkarton sitzt, ist nicht gemeint', () => {
+    // Eine Bühne für beide Fälle: Was die Sicht sagt, wird in jedem Takt neu gesetzt, und nach zwanzig Takten steht auch das Bild so.
+    let fall: Partial<Sicht['menschen'][number]> = {};
+    const { b, bei } = zuZweit((s) => { Object.assign(s.menschen[0]!, fall); });
     for (const m of [{ blinkt: true }, { x: IM_KARTON.x, z: IM_KARTON.z }]) {
-      const { b, bei } = zuZweit((s) => { Object.assign(s.menschen[0]!, m); }), { x, z } = { x: 25, z: 27, ...m };
+      fall = m;
+      b.bild(b.alt, 20);
+      const { x, z } = { x: 25, z: 27, ...m };
       expect(b.alt.aufMensch(bei(x, z))).toBe(false);
     }
   });
@@ -468,10 +473,12 @@ describe('Der Fangkreis', () => {
 describe('Der Faustschlag im Bild', () => {
   const schlag = (um: number, x: number, z: number) => ({ art: 'schlag', um, x, y: 0, z, dinge: [], menschen: [] }) as never;
   it('kommt erst, wenn das Bild so weit ist, und wackelt in der Nähe mehr als von weitem', () => {
+    const b = buehne('mensch'), innen = b.alt as unknown as { wackeln: { stoss(s: number): void; neu(): void }; blitz: number }, { wackeln } = innen, stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln));
+    /** Jeder Schlag fängt auf derselben Bühne in Ruhe an: Der vorige ist verklungen und aus der Liste. */
     const stoesse = (weit: number): number[] => {
-      const b = buehne('mensch');
       b.bild(b.alt, 5);
-      const { wackeln } = b.alt as unknown as { wackeln: { stoss(s: number): void } }, stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln)), ich = b.ablauf.sicht!.ich.figur!, zeit = b.ablauf.sicht!.zeit;
+      wackeln.neu(); innen.blitz = 0; stoss.mockClear();
+      const ich = b.ablauf.sicht!.ich.figur!, zeit = b.ablauf.sicht!.zeit;
       b.alt.ereignis(schlag(zeit + 0.5, ich.x + weit, ich.z));
       b.bild(b.alt, 4);
       expect(stoss.mock.calls.filter(([s]) => s > 0.3)).toEqual([]);
@@ -515,30 +522,36 @@ describe('Klang im selben Bild', () => {
 });
 
 describe('Ein Geschleuderter schlägt auf', () => {
-  interface Innen { wackeln: { stoss(s: number): void }; blitz: number; steht: number; sanft: boolean; film: { an: boolean }; vorrat: { wirkung: { aufprall(a: unknown): void }; menschen: ReadonlyMap<number, { gruppe: Object3D }> } }
-  /** Mensch 1 schlägt `weit` Meter neben der eigenen Figur auf, `um` Sekunden nach dem jüngsten Stand vom Server. */
-  const erlebe = ({ wer = 1, weit = 3, wucht = 15, um = 0.5, stelle = () => undefined }: { wer?: number; weit?: number; wucht?: number; um?: number; stelle?: (i: Innen) => void }) => {
-    const b = buehne('mensch');
-    b.bild(b.alt, 5);
-    const innen = b.alt as unknown as Innen;
-    stelle(innen);
-    const { wackeln, vorrat: { wirkung } } = innen, { ich, zeit } = b.ablauf.sicht!;
+  interface Innen { wackeln: { stoss(s: number): void; neu(): void }; blitz: number; steht: number; sanft: boolean; film: { an: boolean }; vorrat: { wirkung: { aufprall(a: unknown): void; neu(): void }; menschen: ReadonlyMap<number, { gruppe: Object3D }> } }
+  /** Eine Bühne für alle Aufschläge einer Probe. Jeder fängt in Ruhe an: Wackeln, Blitz, Staub und die Listen des vorigen sind fort, und die Ruhe ist wieder wie beim Bau. */
+  const erlebnisse = () => {
+    const b = buehne('mensch'), innen = b.alt as unknown as Innen, { sanft, wackeln, vorrat: { wirkung } } = innen;
     const stoss = wackeln.stoss = belausche(wackeln.stoss.bind(wackeln)), aufprall = wirkung.aufprall = belausche(wirkung.aufprall.bind(wirkung));
-    b.alt.ereignis({ art: 'landung', mensch: wer, hoehe: 1, um: zeit + um, x: ich.figur!.x + weit, y: 0, z: ich.figur!.z, wucht } as never);
-    let hell = 0;
-    const schau = (): void => { hell = Math.max(hell, innen.blitz); };
-    b.bild(b.alt, 4, 1, schau);
-    const frueh = aufprall.mock.calls.length;
-    b.bild(b.alt, 20, 1, schau);
-    return { frueh, spaet: aufprall.mock.calls.length, bild: aufprall.mock.calls[0]?.[0] as { wucht: number; ruhig: boolean } | undefined, stoss: Math.max(0, ...stoss.mock.calls.map(([s]) => s)), hell };
+    /** Mensch 1 schlägt `weit` Meter neben der eigenen Figur auf, `um` Sekunden nach dem jüngsten Stand vom Server. */
+    return ({ wer = 1, weit = 3, wucht = 15, um = 0.5, stelle = () => undefined }: { wer?: number; weit?: number; wucht?: number; um?: number; stelle?: (i: Innen) => void }) => {
+      b.bild(b.alt, 5);
+      wackeln.neu(); wirkung.neu(); Object.assign(innen, { blitz: 0, steht: 0, sanft });
+      stoss.mockClear(); aufprall.mockClear();
+      stelle(innen);
+      const { ich, zeit } = b.ablauf.sicht!;
+      b.alt.ereignis({ art: 'landung', mensch: wer, hoehe: 1, um: zeit + um, x: ich.figur!.x + weit, y: 0, z: ich.figur!.z, wucht } as never);
+      let hell = 0;
+      const schau = (): void => { hell = Math.max(hell, innen.blitz); };
+      b.bild(b.alt, 4, 1, schau);
+      const frueh = aufprall.mock.calls.length;
+      b.bild(b.alt, 20, 1, schau);
+      return { frueh, spaet: aufprall.mock.calls.length, bild: aufprall.mock.calls[0]?.[0] as { wucht: number; ruhig: boolean } | undefined, stoss: Math.max(0, ...stoss.mock.calls.map(([s]) => s)), hell };
+    };
   };
 
   it('bei anderen erst, wenn das Bild so weit ist, bei einem selbst sofort, denn das rechnet das Gerät schon voraus', () => {
+    const erlebe = erlebnisse();
     expect(erlebe({})).toMatchObject({ frueh: 0, spaet: 1 });
     expect(erlebe({ wer: 0, weit: 0 })).toMatchObject({ frueh: 1, spaet: 1 });
   });
 
   it('wackelt für den Geworfenen, für die anderen je nach Entfernung und Wucht', () => {
+    const erlebe = erlebnisse();
     const selbst = erlebe({ wer: 0, weit: 0 }).stoss, nah = erlebe({ weit: 2 }).stoss, fern = erlebe({ weit: 12 }).stoss, sacht = erlebe({ weit: 2, wucht: 7 }).stoss;
     expect(selbst).toBeGreaterThan(0.6);
     expect(nah).toBeGreaterThan(fern * 1.8);
@@ -547,6 +560,7 @@ describe('Ein Geschleuderter schlägt auf', () => {
   });
 
   it('bei „weniger Bewegung“ bleibt das Bild still und dunkel, der Staub ist trotzdem da', () => {
+    const erlebe = erlebnisse();
     const laut = erlebe({ wer: 0, weit: 0 }), ruhig = erlebe({ wer: 0, weit: 0, stelle: (i) => { i.sanft = true; } });
     expect(laut.hell).toBeGreaterThan(0.2);
     expect(ruhig).toMatchObject({ spaet: 1, stoss: 0, hell: 0, bild: { ruhig: true } });

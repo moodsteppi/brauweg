@@ -12,7 +12,7 @@ const { sucheStarten, sucheStand, createTable, aktiveSpieler, tisch, geladen, le
   sucheStand: vi.fn(),
   createTable: vi.fn(),
   aktiveSpieler: vi.fn(() => Promise.resolve({ aktiv: 4 })),
-  tisch: { view: null as unknown, table: null as unknown, party: null as unknown },
+  tisch: { view: null as unknown, table: null as unknown, party: null as unknown, error: null as string | null },
   geladen: { fertig: true, erledigt: 0, gesamt: 0 },
   // Was `useTable` beim Eintreffen meldet (`beiSicht`), und das Neuverbinden.
   leitung: { beiSicht: null as ((n: unknown) => void) | null, reconnect: vi.fn() },
@@ -39,6 +39,7 @@ vi.mock('../useTable', () => ({
       view: id ? tisch.view : null,
       party: tisch.party,
       table: tisch.table,
+      error: tisch.error,
       status: 'open',
       send: () => {},
       addBot: () => {},
@@ -75,6 +76,7 @@ describe('TafelrundeNeu', () => {
     localStorage.setItem('tafelrunde.einweisung', '1');
     tisch.view = null;
     tisch.table = null;
+    tisch.error = null;
     geladen.fertig = true;
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
@@ -150,6 +152,17 @@ describe('TafelrundeNeu', () => {
    * Dateien, erst Abbrechen und neu Oeffnen half. Die erste Sicht (mit
    * Katalog) wurde nie gezeichnet, weil die zweite gleich hinterherkam.
    */
+  it('Warteraum: was der Server ablehnt, steht am Bildschirm', async () => {
+    createTable.mockResolvedValue({ id: 't1', joinCode: 'KX7M9Q' });
+    tisch.error = 'Diese Spielerzahl gibt es bei diesem Spiel nicht.';
+    render(<TafelrundeNeu onBack={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Tisch erstellen/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Tisch aufmachen' }));
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('Diese Spielerzahl gibt es bei diesem Spiel nicht.');
+  });
+
   it('bleibt nicht im Ladebild haengen, wenn die Sicht mit Katalog nie gezeichnet wird', async () => {
     createTable.mockResolvedValue({ id: 't1' });
     const { rerender } = render(<TafelrundeNeu onBack={() => {}} />);

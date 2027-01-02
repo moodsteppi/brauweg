@@ -16,6 +16,7 @@ import { inselVon, Sterne, useKurse } from './golfkurse';
 import { spielartBild } from '../spielarten/bilder';
 import { PokerModusWahl } from './PokerModusWahl';
 import { MauEinstellungen } from '../minispiele/maumau/Einstellungen';
+import { begrenzeStartKarten } from '../minispiele/maumau/tischgroesse';
 import { MINISPIEL_ZEICHEN } from '../minispiele/partykiste/wahl';
 import { CupStern } from '../cup/CupStern';
 import { useCupBoost } from '../cup/useCupBoost';
@@ -609,13 +610,32 @@ export function StartGruppe({
   // oder jemand allein vom Web in die App wechselt.
   // Ebenso der Raid in der App: Seine Seite fehlt dort im Bündel, der Server nähme die Zusage aber an.
   const raidFehlt = inApp && g?.ziel === 'raid' && !allein && !ichFuehre;
-  const gesperrtHier = raidFehlt || (((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel));
+  // Und der Schuhkarton hinter geschlossenem Türchen: Beim Start stünde man vor „Schuhkarton gibt es hier noch nicht“.
+  const kartonWahl = g?.ziel === 'schuhkarton' && !allein && !ichFuehre;
+  const kartonFehlt = kartonWahl && !imUmfang('schuhkarton');
+  // Ob die Tür zu ist, sagt nur der letzte Abruf von /api/me, und der kann veraltet sein (App über Mitternacht offen).
+  // Die Schuhkarton-Seite fragt selbst frisch nach, darum hier auch: einmal, sobald die Tür zu scheint, und beim Tippen.
+  const kartonWahlJetzt = useRef(kartonWahl);
+  kartonWahlJetzt.current = kartonWahl;
+  const tuerAbruf = useRef<Promise<void> | null>(null);
+  const [, setTuerStand] = useState(0);
+  const [tuerTipp, setTuerTipp] = useState(false);
+  const frageTuer = (): Promise<void> =>
+    (tuerAbruf.current ??= api.me(true).then(() => {}, () => {}).then(() => {
+      tuerAbruf.current = null;
+      // Umfang und Kalender setzt api.me() außerhalb von React; neu zeichnen muss man selbst.
+      setTuerStand((n) => n + 1);
+    }));
+  useEffect(() => {
+    if (kartonFehlt) void frageTuer();
+  }, [kartonFehlt]);
+  const gesperrtHier = raidFehlt || kartonFehlt || (((!allein && !ichFuehre) || !!g?.suche) && !gibtEsHier(gewuenscht.spiel));
   // Die Vorgabe des Servers für neue Gruppen (siehe „Eine neue Gruppe“ unten) hat niemand gewählt: Steht Golf hier
   // nicht im Katalog, startet die Führung ihr Ersatzspiel, und das sehen auch die anderen.
   const serverVorgabe = !!g && !g.arena && !g.ziel && g.modus.spiel === 'golf' && g.modus.art === null && g.modus.config === undefined;
   // Was sonst nicht im Katalog steht („bald“, Türchen noch zu), fehlt nur nach Stand dieses Geräts. Die Liste kann
   // veraltet sein (App über Mitternacht offen), darum sagt man trotzdem zu, und der Server entscheidet. Bei Arenen
-  // und Spielen mit eigener Seite sperrt der Client hier nichts.
+  // sperrt der Client nichts; Spiele mit eigener Seite sperrt schon `gesperrtHier`.
   const serverEntscheidet = !alterServer && !!g && !allein && !ichFuehre && !g.arena && !g.ziel && !serverVorgabe;
   const imKatalog = katalog.some((m) => m.spiel === gewuenscht.spiel);
   const fehltHier = gesperrtHier || (serverEntscheidet && spieleliste !== null && !imKatalog);
@@ -626,7 +646,7 @@ export function StartGruppe({
   useEffect(() => setAngenommenFuer((alt) => (alt === zusage ? alt : null)), [wahl, zusage]);
   const angenommen = !gesperrtHier && zusage !== null && angenommenFuer === zusage;
   // `gewaehlt` steht nur für ein Spiel, das hier nicht im Katalog ist: Name, Bild und Look kommen dann nicht von ihm.
-  // Das gilt auch, wo man ohne Hinweis zusagt (Schuhkarton, Arena, Liste noch nicht da), und für jede laufende Suche.
+  // Das gilt auch, wo man ohne Hinweis zusagt (Arena, Liste noch nicht da), und für jede laufende Suche.
   const ersatz = fehltHier || (!imKatalog && !!g && (!!g.suche || (!allein && !ichFuehre && !alterServer && !serverVorgabe)));
   const wahlName = ersatz ? spielName(g?.suche?.gameId ?? gewuenscht.spiel) ?? t('sg.wahl.ohneName') : gewaehlt.name;
   const spielZeile = gesperrtHier || (fehltHier && !angenommen && !g?.suche) ? t('sg.wahl.fehltHier') : wahlName;
@@ -678,7 +698,7 @@ export function StartGruppe({
     const fuellen = auffuellenWahl ?? undefined;
     const senden = ziel ? gruppeApi.ziel(ziel, false, zielTeam(ziel, modus.art)) : option.kategorie === 'arena'
       ? gruppeApi.arena(modus.spiel, fuellen === 'keine' || fuellen === undefined ? 'bots' : fuellen)
-      : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
+      : gruppeApi.modus(modus.spiel, modus.art ?? null, begrenzeStartKarten(modus.spiel, modus.config, fuellen ?? 'online', mitglieder.length, modus.sitze), fuellen, modus.sitze, modus.runden);
     senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
   }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
   const kapazitaet = ersatz ? (g?.arena ? 4 : GRUPPE_MAX) : Math.min(GRUPPE_MAX, gewaehlt.max);
@@ -752,6 +772,8 @@ export function StartGruppe({
       if (gewaehlt.kategorie === 'arena' && g?.arena !== spiel) await gruppeApi.arena(spiel, auffuellen === 'keine' ? 'bots' : auffuellen);
       const sitze = sichtModus.spiel === spiel ? sichtModus.sitze : undefined;
       const runden = sichtModus.spiel === spiel ? sichtModus.runden : undefined;
+      // Seit der Wahl kann die Gruppe gewachsen oder das Auffüllen gewechselt sein („Sofort mit Bots“).
+      config = begrenzeStartKarten(spiel, config, auffuellen, mitglieder.length, sitze);
       const sicht = await gruppeApi.start(gewaehlt.kategorie === 'arena' ? undefined : spiel, art, config, auffuellen, countdown, sitze, runden);
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
       else echt.neu();
@@ -791,12 +813,13 @@ export function StartGruppe({
         const wahl: StartWahl = gemerkt && gemerkt.art === art?.id ? gemerkt : { spiel, art: art?.id };
         try { localStorage.setItem(wahlSchluessel, JSON.stringify(wahl)); } catch { /* Sitzung bleibt spielbar. */ }
         setModus(wahl);
+        const config = begrenzeStartKarten(spiel, wahl.config ?? art?.config, auffuellen, mitglieder.length, wahl.sitze);
         if (vorschlagen) {
-          uebernimm(await gruppeApi.vorschlag({ spiel, art: art?.id ?? null, config: wahl.config ?? art?.config, auffuellen, sitze: wahl.sitze, runden: wahl.runden }));
+          uebernimm(await gruppeApi.vorschlag({ spiel, art: art?.id ?? null, config, auffuellen, sitze: wahl.sitze, runden: wahl.runden }));
           melde(t('sg.meldung.vorgeschlagen'));
           return;
         }
-        const sicht = await gruppeApi.start(spiel, art?.id ?? null, wahl.config ?? art?.config, auffuellen, true, wahl.sitze, wahl.runden);
+        const sicht = await gruppeApi.start(spiel, art?.id ?? null, config, auffuellen, true, wahl.sitze, wahl.runden);
         if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
         else echt.neu();
         if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
@@ -892,6 +915,16 @@ export function StartGruppe({
   const spielen = (): void => {
     // Ab zwei Leuten ist der große Knopf für alle „Bereit?“; wer schon zugesagt hat, nimmt zurück.
     if (!allein && (ichBereit || !ichFuehre)) {
+      if (kartonFehlt && !ichBereit) {
+        if (tuerTipp) return;
+        setTuerTipp(true);
+        // Nicht von selbst zusagen: `bereit` nennt kein Spiel, und die Führung kann inzwischen etwas anderes gewählt haben.
+        void frageTuer().then(() => {
+          setTuerTipp(false);
+          if (kartonWahlJetzt.current && !imUmfang('schuhkarton')) melde(t('sg.meldung.fehltHier'), undefined, { dauer: 6000 });
+        });
+        return;
+      }
       // Für ein Spiel, das es hier nicht gibt, sagt niemand zu: Der Start setzte einen an einen Tisch, den man nicht sieht.
       // Zurücknehmen geht, hilft am alten Server aber nicht: Der startet auch ohne Zusagen. Darum steht der Ausweg immer da.
       if (gesperrtHier) melde(t(raidFehlt ? 'sg.meldung.raidFehltGruppe' : 'sg.meldung.fehltHier'), undefined, { dauer: 6000 });
@@ -1022,7 +1055,11 @@ export function StartGruppe({
     wahlVorher.current = gruppenWahl;
     if (!vorher || !gruppenWahl || ichFuehre) return;
     const [gruppeVorher] = vorher.split(' ');
-    if (gruppeVorher === g?.id && vorher !== gruppenWahl) melde(fehltHier ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: wahlName }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    if (gruppeVorher !== g?.id || vorher === gruppenWahl) return;
+    const sage = (fehlt: boolean): void => melde(fehlt ? t('sg.blase.fehltHier') : tf('sg.blase.gewaehlt', { spiel: wahlName }), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
+    // Dass die Tür zu ist, kann veraltet sein: erst die Antwort abwarten, sonst widerspräche die Blase gleich dem Knopf.
+    if (kartonFehlt) void frageTuer().then(() => { if (kartonWahlJetzt.current) sage(!imUmfang('schuhkarton')); });
+    else sage(fehltHier);
   }, [gruppenWahl]);
   useEffect(() => {
     if (g?.vorschlagAbgelehnt) melde(t('sg.blase.abgelehnt'), { wer: fuehrend, art: 'hinweis', name: fuehrerName });
@@ -1198,7 +1235,7 @@ export function StartGruppe({
 
   const vorschlagsbild = (spiel: string): Vorschlagsbild => {
     const eintrag = katalog.find((k) => k.spiel === spiel);
-    return { name: eintrag?.name ?? spiel, bild: eintrag?.bild ?? modusBild(spiel) };
+    return { name: eintrag?.name ?? spielName(spiel) ?? t('sg.wahl.ohneName'), bild: eintrag?.bild ?? modusBild(spiel) };
   };
   const offenerVorschlag = mitglieder.find((m) => m.id === vorschlagVon && m.vorschlag);
   // Alles, was sich hier über die Startseite legt. Ein neues Fenster gehört mit hinein, sonst springt
@@ -1330,8 +1367,8 @@ export function StartGruppe({
             disabled={beschaeftigt || (sucht ? !ichFuehre : !!g?.suche || sekunden === 0 || nurZusehen)}
             data-fuehrt={ichFuehre || undefined}
             data-bereit={(!allein && ichBereit && !sucht && sekunden == null) || undefined}
-            data-wartet={bereitWartet || undefined}
-            aria-disabled={bereitWartet || undefined}
+            data-wartet={bereitWartet || (tuerTipp && kartonFehlt && !ichBereit) || undefined}
+            aria-disabled={bereitWartet || (tuerTipp && kartonFehlt && !ichBereit) || undefined}
             aria-label={sucht ? (ichFuehre ? t('sg.suche.abbrechen') : t('sg.suche.laeuft')) : sekunden != null ? t(nurZusehen ? 'sg.countdown.startet' : 'sg.countdown.abbrechen') : tf(allein ? 'sg.spielen.aria' : ichBereit ? 'sg.bereit.aria' : 'sg.bereit.meldenAria', { spiel: spielZeile })}
           >
             <span className="sg-medaillon" aria-hidden="true">
@@ -2137,7 +2174,7 @@ export function ModusBlatt({
               /* Die blosse Modulvorgabe geht nicht mit — sonst friert sie beim
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
-              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
+              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : begrenzeStartKarten(wahl.spiel, config, fuellenWirksam, gruppe, wahl.sitze),reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
               // Allein-Spiele (Browort …) kann man keiner Gruppe vorschlagen.
               disabled={!gewaehlt || (vorschlagen && !!gewaehlt.ziel && !gruppenziel(gewaehlt.spiel) && gewaehlt.kategorie !== 'arena') || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(fillerVier ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, gruppe).art === 'zuviel'}
             >
@@ -2244,9 +2281,8 @@ export function ModusBlatt({
             <MauEinstellungen
               config={config}
               gruppe={gruppe}
-              // Ohne Wahl nimmt der Server die Suchgröße vier (game-maumau, `suchSitze`).
-              sitze={wahl.sitze ?? Math.min(5, Math.max(4, gruppe))}
-              mitBots={fuellenWirksam === 'bots'}
+              sitze={wahl.sitze}
+              auffuellen={fuellenWirksam}
               onConfig={(neu) => setWahl({ ...wahl, art, eigeneRegeln: true, config: neu })}
               onSitze={(sitze) => setWahl({ ...wahl, art, sitze })}
             />

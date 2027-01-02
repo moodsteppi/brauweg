@@ -14,7 +14,7 @@ import type { Ebene } from './ebene';
 import { Figuren, haltungAus } from './figuren';
 import { Freiblick, mitFreiblick } from './freiblick';
 import { Alienkamera } from './kamera';
-import { JAGDMODELLE } from './modelle/auswahl';
+import { JAGDMODELLE, type Menschfigur } from './modelle/auswahl';
 import { GLAS, GLASPLATZ, GLASZEITEN } from './modelle/glaslage';
 import { Jagdvorrat } from './modelle/vorrat';
 import { Pflichtblende } from './pflichtblende';
@@ -193,10 +193,15 @@ describe('Alien führen', () => {
   });
 });
 
+/** Nur die Figuren aus dem Jagdvorrat, gebaut wie dort: Wer sonst nichts daraus braucht, wartet nicht auf Haus, Garten und Stadt. Dass der Vorrat genau diese führt, prüft „der Vorrat baut jedes Modell einmal vor". */
+const nurFiguren = () => {
+  const menschen = new Map<number, Menschfigur>(SKINS.map((farbe) => [farbe, JAGDMODELLE.mensch({ guete: 'niedrig', farbe })]));
+  return { menschen, entsorgen: (): void => { for (const m of menschen.values()) m.entsorgen(); } };
+};
+
 describe('Behalten', () => {
   it('wer raus ist, steht in seinem Glas auf dem Tisch, auch wenn die Sicht ihn nicht mehr als Figur nennt; aus dem Tunnel sieht man ihn nicht', () => {
-    const v = new Jagdvorrat('niedrig');
-    while (v.schritt());
+    const v = nurFiguren();
     const zeige = (lage: 'haus' | 'raus', ebene: Ebene = 'oben', sekunden = 9): { da: boolean; ort: number[] } => {
       const f = new Figuren(v.menschen), ich = { id: 0, x: 40, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false };
       const s = { ich: { mensch: 0, rolle: 'mensch' }, sitze: [], stand: [{ id: 0, lage: 'haus', faenge: 0 }, { id: 1, lage, faenge: lage === 'raus' ? 3 : 0 }], ...HAUSSTAND, menschen: [ich] } as unknown as Sicht;
@@ -216,8 +221,7 @@ describe('Behalten', () => {
 
 describe('Skins', () => {
   it('jeder trägt das Modell seiner Figur; die übrigen bleiben weg, und mit der nächsten Runde wechselt es', () => {
-    const v = new Jagdvorrat('niedrig').alles(), f = new Figuren(v.menschen);
-    expect([...v.menschen.keys()]).toEqual(SKINS);
+    const v = nurFiguren(), f = new Figuren(v.menschen);
     const zeige = (...skins: SkinId[]): number[] => {
       const menschen = skins.map((_, id) => ({ id, x: 40 + id, y: 0, z: 30, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false }));
       const s = { ich: { mensch: null }, sitze: skins.map((skin, mensch) => ({ mensch, skin })), stand: [], ...HAUSSTAND, menschen } as unknown as Sicht;
@@ -242,7 +246,7 @@ describe('Skins', () => {
 
 describe('Im Fluchtfilm', () => {
   it('neigt sich eine Figur um die Hüfte, egal wohin sie schaut', () => {
-    const v = new Jagdvorrat('niedrig').alles(), f = new Figuren(v.menschen), s = { ich: { mensch: 0 }, sitze: [], stand: [], ...HAUSSTAND, menschen: [] } as unknown as Sicht;
+    const v = nurFiguren(), f = new Figuren(v.menschen), s = { ich: { mensch: 0 }, sitze: [], stand: [], ...HAUSSTAND, menschen: [] } as unknown as Sicht;
     for (const gier of [0, 0.8, Math.PI / 2, 2.4, -1.9]) for (const neigt of [0, 0.7, -1.2]) {
       f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND), 'oben', null, { mensch: 0, bild: { x: 3, y: 2, z: -5, gier, neigt, haltung: 'steht', tempo: 0 }, sitz: null });
       const { gruppe } = v.menschen.get(0)!, huefte = new Vector3(0, 0.55, 0).applyQuaternion(gruppe.quaternion).add(gruppe.position), oben = new Vector3(0, 1, 0).applyQuaternion(gruppe.quaternion);
@@ -254,8 +258,7 @@ describe('Im Fluchtfilm', () => {
 
 describe('Schattenfleck unter der Figur', () => {
   const flecken = (m: object): Figuren['flecken'] => {
-    const v = new Jagdvorrat('niedrig');
-    while (v.schritt());
+    const v = nurFiguren();
     const f = new Figuren(v.menschen);
     const s = { ich: { mensch: null }, sitze: [], stand: [], ...HAUSSTAND, menschen: [{ id: 1, x: 8, y: 0, z: 16, winkel: 0, tempo: 0, vy: 0, amBoden: true, zustand: 'steht', gang: null, blinkt: false, ...m }] } as unknown as Sicht;
     f.stelle({ von: s, bis: s, neu: s, t: 1, eigen: null } as unknown as Ablaufbild, 0.016, () => false, true, festmacher()(HAUSSTAND));
@@ -268,7 +271,7 @@ describe('Schattenfleck unter der Figur', () => {
     const [[, tief, , gross]] = flecken({}) as [[number, number, number, number]], [[, , , klein]] = flecken({ ...luft, y: 0.8 }) as [[number, number, number, number]];
     expect(tief).toBe(0);
     expect(klein).toBeLessThan(gross);
-  }, 120_000); // Baut dreimal alle Modelle: in der CI sonst 17 bis 19 Sekunden, auf einem langsamen Rechner 32 (31.12.2026).
+  }, 120_000); // Baut dreimal alle Figuren. Bis zum 02.01.2027 war es jedes Mal der ganze Vorrat: in der CI 17 bis 19 Sekunden, auf einem langsamen Rechner 32.
   it('fehlt in einem Durchgang: Unter den Dielen und im Loch liegt kein Licht', () => {
     expect(flecken({ zustand: 'kriecht', gang: { nr: 2 } })).toEqual([]);
   });
@@ -414,6 +417,8 @@ describe('Modelle', () => {
     let n = 1;
     while (v.schritt()) n++;
     expect([n, v.menschen.size]).toEqual([14 + SKINS.length, SKINS.length]);
+    // In dieser Reihenfolge und unter diesen Nummern suchen die Proben oben ihre Figur (`nurFiguren`).
+    expect([...v.menschen.keys()]).toEqual(SKINS);
     const weg = vi.spyOn(v.haus, 'entsorgen');
     v.entsorgen(); v.entsorgen();
     expect(weg).toHaveBeenCalledTimes(1);
@@ -422,7 +427,7 @@ describe('Modelle', () => {
 
 describe('Tritte', () => {
   it('hört nur, wen dieses Gerät sieht, die eigene Figur auch im Blick aus ihren Augen, und nie eine in der Hand', () => {
-    const v = new Jagdvorrat('niedrig').alles(), gehoert: { ort: Punkt3; hoehe: number }[] = [];
+    const v = nurFiguren(), gehoert: { ort: Punkt3; hoehe: number }[] = [];
     const f = new Figuren(v.menschen, undefined, (t, ort, hoehe) => { if (t.art === 'fuss') gehoert.push({ ort, hoehe }); }), fest = festmacher()(HAUSSTAND);
     const laufe = (id: number, y = 0, inHand = false): number => {
       gehoert.length = 0;

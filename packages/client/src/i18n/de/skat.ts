@@ -117,6 +117,7 @@ export default {
   'skat.ergebnis.augenreichster': 'Der Augenreichste zahlt.',
   'skat.ergebnis.jungfrau': 'Jungfrau: {namen} - ohne einen Stich, das verdoppelt.',
   'skat.ergebnis.blind': 'Blind geschoben: ×{faktor}.',
+  'skat.ergebnis.bock': 'Bockrunde: ×{faktor}.',
   'skat.ergebnis.gewonnen': '{name} hat gewonnen',
   'skat.ergebnis.verloren': '{name} hat verloren',
   'skat.ergebnis.ueberreizt': ' (überreizt)',

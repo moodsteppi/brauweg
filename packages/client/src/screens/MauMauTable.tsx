@@ -86,6 +86,11 @@ export function MauMauTable({
       setMauGesagt(false);
     }
   }, [ichAmZug]);
+  // Nach der Acht zu zweit oder dem Ass bleibt man am Zug; ohne das hier gälte die Ansage auch
+  // für die nächste Karte. An der Handgröße und nicht am Tippen: Beim Buben liegt die Karte erst
+  // nach der Farbwahl, bis dahin gilt die Ansage.
+  const handgroesse = v?.hand.length;
+  useEffect(() => setMauGesagt(false), [handgroesse]);
 
   // Pinguine: vor den frühen Returns (Hook-Regel).
   const sitzzahl = v?.sitze ?? table?.seats.length ?? 2;
@@ -182,7 +187,7 @@ export function MauMauTable({
   let status: string;
   if (ichDran) {
     status = v.ziehen > 0
-      ? tf('maumau.zug.sieben', { n: v.ziehen })
+      ? tf(v.regeln.siebenStapeln === false ? 'maumau.zug.siebenZiehen' : 'maumau.zug.sieben', { n: v.ziehen })
       : v.aussetzen
         ? t('maumau.zug.acht')
         : v.kannPassen

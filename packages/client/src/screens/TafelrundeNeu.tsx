@@ -231,6 +231,8 @@ export function TafelrundeNeu({
         tischId={lobby.tischId}
         wartesaal={saal}
         sitze={tisch.table?.seats ?? []}
+        sitzWahl={SITZ_WAHL}
+        fehler={tisch.error}
         botStufe={tisch.table?.botLevel ?? lobby.formular.botStufe}
         botStufen={botStufen()}
         onBotStufe={(stufe: BotLevel) => {
