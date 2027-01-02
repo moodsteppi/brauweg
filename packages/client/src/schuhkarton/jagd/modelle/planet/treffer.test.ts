@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { ALLE, backeKarte, BREIT, HOCH, JE_PUNKT, liste, trefferAuf } from './treffer';
+import { ALLE, backeKarte, BREIT, HOCH, JE_PUNKT, liste, trefferAuf, trefferbilder } from './treffer';
+import { INKURSION_PUNKTE } from './inkursion-shader';
 import { FLUEGE } from './verlauf';
 import { widerschein } from './fenster';
 
@@ -25,6 +26,12 @@ describe('die Treffer in der Karte', () => {
         expect(wer.some((w) => w === f || w.ziel[0] * f.ziel[0] + w.ziel[1] * f.ziel[1] + w.ziel[2] * f.ziel[2] > 0.999), `${f.nr}`).toBe(true);
       }
     }
+  });
+  it('liest die Karte in beiden Güten in der Breite, in der sie gebacken ist (sonst stehen auf dem Handy keine Krater)', () => {
+    const { karte0, karte1 } = trefferbilder();
+    for (const k of [karte0, karte1]) expect(k.image).toMatchObject({ width: (BREIT * JE_PUNKT) / 4, height: HOCH });
+    expect(INKURSION_PUNKTE).toContain(`karte(q) * vec2(${BREIT}.0, ${HOCH}.0)`);
+    expect(INKURSION_PUNKTE).toContain(`ecke.x *= ${JE_PUNKT / 4};`);
   });
   it('wirft nur beim Portal, beim Stoß, beim Kern und beim letzten Ring Licht in den Raum', () => {
     for (const u of [0, 0.3, 0.5, 0.62, 0.92]) expect(widerschein(u), `${u}`).toBeLessThan(0.02);

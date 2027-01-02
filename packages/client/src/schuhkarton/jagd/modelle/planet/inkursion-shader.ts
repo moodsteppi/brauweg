@@ -5,7 +5,7 @@
  *
  * Gezeichnet wird im Rahmen des Betrachters (x rechts, y oben, z zum Auge): Die beiden Erden stehen so von überall, auch von oben, ganz im Bild.
  */
-import { REICHT } from './treffer';
+import { JE_PUNKT, REICHT } from './treffer';
 import { ACHSE, PHASE, PORTAL, QUER } from './verlauf';
 import { FERNE } from './rahmen';
 import { HALBMESSER } from './shader';
@@ -100,7 +100,8 @@ export const INKURSION_PUNKTE = /* glsl */ `
   vec3 einschlaege(vec3 c, int k, vec3 q, float wolke, out float dunkel) {
     dunkel = 0.0;
     ivec2 ecke = ivec2(karte(q) * vec2(256.0, 128.0));
-    ecke.x *= TREFFER_JE / 4;
+    // Die Karte ist immer gleich breit, auch wenn die sparsame Fassung nur die ersten Treffer jeder Stelle liest.
+    ecke.x *= ${JE_PUNKT / 4};
     // Der Rand wird mit Rauschen verbogen: Kein Krater ist ein Kreis.
     vec3 krumm = q + (vec3(rausch(q * 38.0), rausch(q * 38.0 + 5.0), rausch(q * 38.0 + 9.0)) - 0.5) * 0.032
       + (vec3(rausch(q * 110.0), rausch(q * 110.0 + 2.0), rausch(q * 110.0 + 7.0)) - 0.5) * 0.012;
