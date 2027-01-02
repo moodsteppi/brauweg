@@ -106,7 +106,9 @@ Ruck, und der Rest steht lange vor dem Einschlag fest. Tippen spult mit 2,6-fach
 Am Online-Tisch rechnet der Server Bot-Würfe sofort, die eigene Zugzeit läuft
 also schon, während hier noch nachgespielt wird. Stehen mehr als zwei Würfe aus,
 kommen sie deshalb von selbst im Schnelllauf (`aufholen.ts`), und unten steht die
-eigene Restzeit. Der eigene Wurf und die letzten zwei laufen normal.
+eigene Restzeit. Der eigene Wurf und die letzten zwei laufen normal. Reicht die
+Zugzeit auch so nicht, etwa nach langer Abwesenheit, fallen die älteren Würfe
+weg (`faelltWeg`).
 
 - Halle (`szene.ts`): fünf Bahnen, Neon zwischen den Bahnen, Anzeigetafel
   (Leinwand), Blende mit dem codex-Wandbild **vor** dem Kegelbett (verdeckt den
