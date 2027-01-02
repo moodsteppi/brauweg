@@ -293,6 +293,13 @@ export function SkatTable({
   }
 
   const meinSitz = round.seat;
+  // Zuschauer sehen den Tisch vom ersten Platz aus, sitzen dort aber nicht:
+  // keine Knoepfe, kein „Du bist am Zug", kein „Weiter" an den Server.
+  const zuschauer = view.seat === null;
+  const weiter = (): void => {
+    if (!zuschauer) send({ type: 'weiter' });
+    setAbrechnungWeg(true);
+  };
   const gegner = [0, 1, 2].filter((s) => s !== meinSitz);
   const deadline = view.turnDeadline ?? null;
   const spielbar = new Set(round.legal.map((c) => c.id));
@@ -337,7 +344,7 @@ export function SkatTable({
               <span className="doko-bock">{tf('skat.bock', { faktor: view.view.bock })}</span>
             )}
           </strong>
-          <span className="muted">{phasenText(round, meinSitz)}</span>
+          <span className="muted">{phasenText(round, zuschauer ? null : meinSitz)}</span>
         </div>
         {/* Dieselben Werkzeuge wie am Doppelkopftisch: Sie fehlten hier
             schlicht, nicht weil Skat sie nicht braeuchte. */}
@@ -572,16 +579,9 @@ export function SkatTable({
       </div>
 
       {/* Die Schaltflaechen des jeweiligen Abschnitts. */}
-      <SkatAktionen
-        round={round}
-        kann={kann}
-        gedrueckt={gedrueckt}
-        send={send}
-        onWeiter={() => {
-          send({ type: 'weiter' });
-          setAbrechnungWeg(true);
-        }}
-      />
+      {!zuschauer && (
+        <SkatAktionen round={round} kann={kann} gedrueckt={gedrueckt} send={send} onWeiter={weiter} />
+      )}
 
       <EmoteLeiste
         besessen={meineEmotes}
@@ -616,18 +616,15 @@ export function SkatTable({
           scores={view.view.scores}
           nameOf={nameOf}
           figurOf={ktNeu ? (seat) => ktFiguren.get(seat) : undefined}
-          onWeiter={() => {
-            send({ type: 'weiter' });
-            setAbrechnungWeg(true);
-          }}
+          onWeiter={weiter}
         />
       )}
     </div>
   );
 }
 
-/** Was gerade zu tun ist, in einem Satz. */
-function phasenText(round: SkatRoundView, meinSitz: number): string {
+/** Was gerade zu tun ist, in einem Satz. Zuschauer haben keinen Sitz (`null`). */
+function phasenText(round: SkatRoundView, meinSitz: number | null): string {
   if (round.phase === 'vorbei') return t('skat.phase.vorbei');
   const dran = round.isMyTurn;
   switch (round.phase) {
@@ -645,7 +642,7 @@ function phasenText(round: SkatRoundView, meinSitz: number): string {
     case 'stich':
       // Vorher stand hier „Du ist am Zug", wenn der eigene Sitz dran war, die
       // Sicht aber noch nicht `isMyTurn` meldete — als ganzer Satz je Fall.
-      return t(dran || round.turn === meinSitz ? 'skat.phase.stichDu' : 'skat.phase.stich');
+      return t(dran || (meinSitz !== null && round.turn === meinSitz) ? 'skat.phase.stichDu' : 'skat.phase.stich');
     default:
       return '';
   }

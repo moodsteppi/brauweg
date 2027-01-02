@@ -75,9 +75,19 @@ const meta: GameMeta = {
   },
 };
 
-/** Entfernt alles, was einem Zuschauer einen Vorteil verschaffen wuerde. */
+/** Laesst nur, was alle am Tisch sehen: nichts, was allein zu Sitz 0 gehoert. */
 function stripHand(view: PlayerView): PlayerView {
-  return { ...view, hand: [], legal: [], ouvertHand: null, isMyTurn: false };
+  return {
+    ...view,
+    hand: [],
+    legal: [],
+    gedrueckt: [],
+    reizHilfe: [],
+    meinePatrouillen: [],
+    ouvertHand: null,
+    isMyTurn: false,
+    aktionen: [],
+  };
 }
 
 function wrap(party: PartyState, round: PlayerView | null, spectator: boolean): SkatView {
