@@ -273,7 +273,7 @@ export default {
   'tafelrunde.ui.neu.runde.niederlage': 'Defeat',
   'tafelrunde.ui.neu.runde.vorbei': 'Fight over',
   'tafelrunde.ui.neu.runde.gegnerVerliert': 'The opponent loses {n} health',
-  'tafelrunde.ui.neu.runde.zwischenstand': 'Standings',
+  'tafelrunde.ui.neu.runde.zwischenstand': 'Lives before the fight',
   'tafelrunde.ui.neu.abschluss.titel': 'Result',
   'tafelrunde.ui.neu.abschluss.ausgeschieden': 'Out in round {n}',
   'tafelrunde.ui.neu.abschluss.platz': 'Place {platz} of {von}',

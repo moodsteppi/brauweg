@@ -289,7 +289,7 @@ export default {
   'tafelrunde.ui.neu.runde.niederlage': 'Niederlage',
   'tafelrunde.ui.neu.runde.vorbei': 'Kampf vorbei',
   'tafelrunde.ui.neu.runde.gegnerVerliert': 'Der Gegner verliert {n} Leben',
-  'tafelrunde.ui.neu.runde.zwischenstand': 'Zwischenstand',
+  'tafelrunde.ui.neu.runde.zwischenstand': 'Leben vor dem Kampf',
   'tafelrunde.ui.neu.abschluss.titel': 'Ergebnis',
   'tafelrunde.ui.neu.abschluss.ausgeschieden': 'Ausgeschieden in Runde {n}',
   'tafelrunde.ui.neu.abschluss.platz': 'Platz {platz} von {von}',
