@@ -1,5 +1,5 @@
 /**
- * Wo welche Rakete einschlägt, vorab in eine Karte je Erde gebacken: für jeden Punkt der Oberfläche die vier nächsten Treffer. So fragt das Bild je Bildpunkt nur nach diesen vieren,
+ * Wo welche Rakete einschlägt, vorab in eine Karte je Erde gebacken: für jeden Punkt der Oberfläche die nächsten Treffer. So fragt das Bild je Bildpunkt nur nach diesen,
  * und jedes `u` kostet gleich viel, gleich wie viele Raketen unterwegs sind. Dazu eine kleine Liste mit Ort, Zeit und Stärke je Treffer.
  */
 import { DataTexture, FloatType, NearestFilter, RGBAFormat, UnsignedByteType } from 'three';
@@ -14,12 +14,15 @@ export const REICHT = 0.5;
 export const trefferAuf = (erde: 0 | 1): readonly Flug[] => FLUEGE.filter((f) => f.art === 'treffer' && f.von !== erde);
 export const ALLE: readonly Flug[] = [...trefferAuf(0), ...trefferAuf(1)];
 
-/** So viele Treffer merkt sich jeder Punkt: Eine Salve regnet auf eine Gegend, mit weniger sähe man Kanten. */
-export const JE_PUNKT = 4;
+/**
+ * So viele Treffer merkt sich jeder Punkt, in zwei Bildpunkten nebeneinander: Eine Salve regnet auf eine Gegend. Das Bild blendet jeden vor dem fernsten der Liste weich aus,
+ * so wechselt die Liste von Punkt zu Punkt, ohne dass man eine Kante sieht.
+ */
+export const JE_PUNKT = 8;
 /** Je Punkt: in den vier Farben die Nummern (ab 1, 0 heißt keiner) der nächsten Treffer in `ALLE`, der nächste zuerst. */
 export function backeKarte(erde: 0 | 1): Uint8Array {
-  const liste = ALLE.map((f, i) => ({ f, i })).filter(({ f }) => f.von !== erde), feld = new Uint8Array(4 * BREIT * HOCH), grenze = Math.cos(REICHT);
-  const wer = [0, 0, 0, 0], nah = [0, 0, 0, 0];
+  const liste = ALLE.map((f, i) => ({ f, i })).filter(({ f }) => f.von !== erde), feld = new Uint8Array(JE_PUNKT * BREIT * HOCH), grenze = Math.cos(REICHT);
+  const wer = new Array<number>(JE_PUNKT).fill(0), nah = new Array<number>(JE_PUNKT).fill(0);
   for (let y = 0; y < HOCH; y++) {
     // Dieselbe Abwicklung wie `karte()` im Programm.
     const breite = ((y + 0.5) / HOCH - 0.5) * Math.PI, cb = Math.cos(breite), py = Math.sin(breite);
@@ -34,7 +37,7 @@ export function backeKarte(erde: 0 | 1): Uint8Array {
         for (let j = JE_PUNKT - 1; j > k; j--) { nah[j] = nah[j - 1]!; wer[j] = wer[j - 1]!; }
         nah[k] = n; wer[k] = i + 1;
       }
-      feld.set(wer, 4 * (y * BREIT + x));
+      feld.set(wer, JE_PUNKT * (y * BREIT + x));
     }
   }
   return feld;
@@ -52,8 +55,8 @@ const fertig = <T extends DataTexture>(t: T): T => { t.magFilter = t.minFilter =
 /** Die drei Bilder für die Grafikkarte. Das Backen dauert einen Wimpernschlag und geschieht erst, wenn die erste Inkursion beginnt. */
 export function trefferbilder(): { karte0: DataTexture; karte1: DataTexture; liste: DataTexture } {
   return {
-    karte0: fertig(new DataTexture(backeKarte(0), BREIT, HOCH, RGBAFormat, UnsignedByteType)),
-    karte1: fertig(new DataTexture(backeKarte(1), BREIT, HOCH, RGBAFormat, UnsignedByteType)),
+    karte0: fertig(new DataTexture(backeKarte(0), (BREIT * JE_PUNKT) / 4, HOCH, RGBAFormat, UnsignedByteType)),
+    karte1: fertig(new DataTexture(backeKarte(1), (BREIT * JE_PUNKT) / 4, HOCH, RGBAFormat, UnsignedByteType)),
     liste: fertig(new DataTexture(liste(), ALLE.length, 2, RGBAFormat, FloatType)),
   };
 }
