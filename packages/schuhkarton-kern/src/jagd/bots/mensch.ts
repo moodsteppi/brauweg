@@ -205,7 +205,7 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
   /** Ist das Alien da und kann etwas tun? */
   const alienDa = (s: Sicht): boolean => aliensIn(s).some((a) => !pflichtVon(a));
   /** In seinem Licht, oder kurz davor. Mauern und hohe Möbel halten es auf, und der Boden auch; im Schuhkarton und im Terrarium greift es niemanden. */
-  const imLicht = ({ s, m }: Bild, p: Punkt3, lichter?: ReturnType<typeof handlichter>): boolean => !untenDrin(p.y) && !imKarton(p) && !hinterGlas(p) && (lichter ?? handlichter(s)).some((h) => weit(h, p) < h.licht + vorsicht(m) && freieSicht(h, p) && !gedeckt(h, p));
+  const imLicht = ({ s, m }: Bild, p: Punkt3): boolean => !untenDrin(p.y) && !imKarton(p) && !hinterGlas(p) && handlichter(s).some((h) => weit(h, p) < h.licht + vorsicht(m) && freieSicht(h, p) && !gedeckt(h, p));
 
   // -------------------------------------------------------------- Fliehen
 
@@ -285,11 +285,11 @@ export const botMenschMit = (staerke: Staerke, wesen?: (nr: number) => Partial<M
 
   /** Das nächste Versteck oder das nächste Dunkel, je nachdem, was schneller geht. */
   function fort(b: Bild, karte: Karte): Vorhaben | null {
-    const { k, s, lage } = b, n = netz(), haende = aliensIn(s).map((a) => a.hand), lichter = handlichter(s);
+    const { k, s, lage } = b, n = netz(), haende = aliensIn(s).map((a) => a.hand);
     let beste: Knoten | null = null, wert = Infinity;
     for (const x of n.knoten) {
       const verdeckt = lage.deckt[x.nr] === 1, d = karte.dauer[x.nr]! - (verdeckt ? FLUCHT.liebsterTisch : 0) + (verdeckt && haende.some((hand) => weit(x, hand) < FLUCHT.handnah) ? FLUCHT.handnahKostet : 0);
-      if (d >= wert || !(verdeckt || !imLicht(b, x, lichter))) continue;
+      if (d >= wert || !(verdeckt || !imLicht(b, x))) continue;
       wert = d; beste = x;
     }
     return beste && { art: 'fort', knoten: beste.nr, ort: beste, seit: k.zeit };
