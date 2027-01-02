@@ -178,10 +178,11 @@ function seite(a: Abteil, l: number, auf: readonly Loch[], r: Zimmer, z: Zufall,
   else for (const x of [0, l]) senkrecht(a, x, 0, hoch, 0.02);
   // Die Deckenkante: Darüber ist nur noch Papierhimmel.
   // In jeder Ecke gehört das Stück nur einer der beiden Seiten, der linken: Übereinander flimmerten sie.
-  const ecke = vor ? -1 : 1;
-  k.an(wand, () => k.bei(lage((l + 0.36 * ecke) / 2, hoch - 0.7, 0.18), () => k.brett(l - 0.36 * ecke, 0.7, 0.36, leiste)));
+  // Im Terrarienraum steht man auf dem Aquarium mit dem Kopf daneben: Dort ist sie flach, sonst ginge sie ihm durch die Brust.
+  const ecke = vor ? -1 : 1, tief = r === 'terrarien' ? 0.05 : 0.36, schmal = r === 'terrarien' ? 0.03 : 0.2;
+  k.an(wand, () => k.bei(lage((l + tief * ecke) / 2, hoch - 0.7, tief / 2), () => k.brett(l - tief * ecke, 0.7, tief, leiste)));
   // In den Zimmern sitzt darunter noch eine schmale Leiste; in der Garage hat sich niemand diese Mühe gemacht.
-  if (r !== 'garage') k.an(wand, () => k.bei(lage((l + 0.2 * ecke) / 2, hoch - 0.92, 0.1), () => k.brett(l - 0.2 * ecke, 0.14, 0.2, { ...leiste, linie: 0.8 })));
+  if (r !== 'garage') k.an(wand, () => k.bei(lage((l + schmal * ecke) / 2, hoch - 0.92, schmal / 2), () => k.brett(l - schmal * ecke, 0.14, schmal, { ...leiste, linie: 0.8 })));
 }
 
 function rahmen(a: Abteil, x0: number, x1: number): void {
