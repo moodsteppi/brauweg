@@ -8,6 +8,7 @@ export default {
   'schuhkarton.jagd.knack.fehler.marken': 'Missed! The ring hums loudly.',
   'schuhkarton.jagd.hinweis.wurmloch.hinein': 'In you go! The escape pod takes you down to the planet.',
   'schuhkarton.jagd.hinweis.wurmloch.zu': 'The incursion blocks the wormhole. The alien has to turn back time first!',
+  'schuhkarton.jagd.hinweis.wurmloch.ritt': 'Momo does not fit into the capsule. Hop off!',
   'schuhkarton.karte.ausgang.wurmloch': 'Wormhole at the little planet',
   'schuhkarton.karte.ausgang.wurmloch.text': 'Always works, except during the incursion. You need all the keys and: {werkzeug}.',
 } satisfies Woerterbuch;

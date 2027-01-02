@@ -279,8 +279,8 @@ test('Durchgänge: beide Enden frei; die Bretter führen hinunter, die Ausgänge
     if (d === FLIEGERWEG) { assert.deepEqual(d.b, d.a); assert.ok(inGarage(d.a)); continue; }
     if (d.art === 'schiffsluke' || d === STEIGWEG) { assert.ok(inGarage(d.a) && inGarage(d.b) && d.b.y > d.a.y && istFrei(d.b.x, d.b.y, d.b.z, HAUS) && flaecheUnter(d.b.x, d.b.z, d.b.y, HAUS)?.y === d.b.y, `${d.art}: Ende`); continue; }
     if (d.art === 'kippfenster') { assert.ok(raumBei(d.a.x, d.a.z) === 'badezimmer' && raumBei(d.b.x, d.b.z) === 'wildgarten' && istFrei(d.b.x, d.b.y, d.b.z, HAUS) && flaecheUnter(d.b.x, d.b.z, d.b.y, HAUS)?.y === d.b.y); continue; }
-    // Das Wurmloch endet mitten im Glaskasten: Weiter geht es erst im Film.
-    if (d === WURMLOCH) { assert.ok(Math.hypot(d.b.x - PLANETARIUM.x, d.b.z - PLANETARIUM.z) < PLANETARIUM.glas && d.b.y > PLANETARIUM.boden); continue; }
+    // Das Wurmloch endet dicht vor der Scheibe, auf ihren Ring zu: Weiter geht es erst im Film.
+    if (d === WURMLOCH) { assert.ok(d.b.x === d.a.x && d.b.z > d.a.z && d.b.z < PLANETARIUM.z - PLANETARIUM.glas && d.b.y > PLANETARIUM.boden); continue; }
     assert.equal(raumBei(d.b.x, d.b.z), null, `${d.art} endet im Haus`);
     if (istWildweg(d.nr)) { assert.ok(!drinnen(d.b) && vorDerWand(d.b), `${d.art} endet hinter der Hecke`); continue; }
     assert.ok(istFrei(d.b.x, d.b.y, d.b.z, HAUS) && !drinnen(d.b), `${d.art}: Ende`);
