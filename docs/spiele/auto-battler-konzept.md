@@ -987,10 +987,12 @@ abtippt, bekommt `--schraube kennt "reichweitenGewicht" nicht`. `--schraube`
 kann nur Felder von `Gangart` verstellen; für die Messung bekam `Gangart` ein
 Feld `reichweitenGewicht`, das `botZug` an `staerke` durchreichte, und
 danach ist es wieder heraus — eine Stellschraube, die niemand stellt, gehört
-nicht in den gebauten Stand. **Wer nachmisst, baut sie wieder ein.** Für
-`ZAEHIGKEIT_HOCHZAHL` (22.09.2026) gilt dasselbe, und ohne die Schraube ist
-die Frage nicht zu beantworten: Der Unterschied ist kleiner als die Streuung
-zwischen zwei Stichproben, gepaart messen ist also keine Feinheit.
+nicht in den gebauten Stand. **Wer nachmisst, braucht sie nicht mehr:** Seit dem
+02.01.2027 lässt `werkzeug/botduell.mjs` zwei gebaute Fassungen des Bots
+gegeneinander antreten (Zahl in `bot.ts` ändern, neu bauen, gegen den vorher
+kopierten Bau spielen). Für `ZAEHIGKEIT_HOCHZAHL` (22.09.2026) gilt dasselbe.
+Gepaart messen ist dabei keine Feinheit: Der Unterschied ist kleiner als die
+Streuung zwischen zwei Stichproben.
 
 | Gewicht | Siege von 2.400 |
 |---|---|
@@ -1866,6 +1868,16 @@ durch, ohne Oberfläche, alles aus dem Seed. Drei Aufrufer benutzen ihn:
   (06.09.2026) gegen die zwei Extreme davor, über 11.874 Kämpfe aus 2.000
   Heeren. Herleitung, Tabelle je Heergröße und je Rolle in
   `docs/TAFELRUNDE-LAUFWEGE.md`, Abschnitt 9.
+
+- **Das Werkzeug für den Bot selbst** `werkzeug/botduell.mjs` (Kern
+  `test/botduell.ts`, seit dem 02.01.2027) — Sitzduell zweier gebauter
+  Fassungen: ein Sitz neu, die übrigen alt, der neue Sitz geht reihum. Für
+  feste Werte in `bot.ts` und geänderten Code; Regeln und Kampf kommen immer
+  aus der alten Fassung:
+
+  ```
+  node packages/game-tafelrunde/werkzeug/botduell.mjs --alt <alter dist-Ordner> --partien 1200 --saat a --saat b
+  ```
 
 - **Das Werkzeug für die Bewertung** `werkzeug/bewertungsprobe.mjs` (Kern
   `test/bewertungsprobe.ts`, seit dem 22.09.2026) — es prüft nicht den

@@ -234,7 +234,9 @@ Ein Sitz mit Variante X, drei mit B, der X-Sitz geht reihum. Je Zeile zwei
 Saatbasen à 2.400 Partien. Erwartet sind 1.200 Siege, Standardfehler rund 30.
 Wegwerf-Skript über `erstellePartie`/`fuehreAus`/`botZug` aus zwei gebauten
 Kopien, wie im Kommentar zu `ANMARSCH_SEKUNDEN` beim ersten Duell — kein
-Werkzeug im Repo.
+Werkzeug im Repo. Seit dem 02.01.2027 gibt es dafür
+`packages/game-tafelrunde/werkzeug/botduell.mjs`; die Werte unten stammen noch
+aus dem Skript.
 
 | X gegen 3 × B | Siege von 4.800 |
 |---|---|
