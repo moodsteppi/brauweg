@@ -141,6 +141,18 @@ describe('Ergebnis und Abschluss', () => {
     assert.equal(p.ausgang?.strittig, true);
   });
 
+  it('ersetzt die eigene Meldung, solange noch jemand fehlt', () => {
+    let p = partie(2, 2);
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: MELDUNG });
+    // Dieselbe noch einmal aendert nichts.
+    assert.equal(verarbeite(p, 0, { art: 'ergebnis', meldung: { ...MELDUNG, sterne: [2, 3] } }), p);
+    const berichtigt = { punkte: 140, sterne: [3, 3], pruef: 'neu' };
+    p = verarbeite(p, 0, { art: 'ergebnis', meldung: berichtigt });
+    assert.equal(p.ausgang, null);
+    p = verarbeite(p, 1, { art: 'ergebnis', meldung: berichtigt });
+    assert.deepEqual(p.ausgang, { punkte: 140, sterne: [3, 3], strittig: false });
+  });
+
   it('weist kaputte Meldungen ab — auch eine mit falscher Rundenzahl', () => {
     const p = partie(1, 2);
     const schlecht: unknown[] = [
@@ -179,6 +191,11 @@ describe('Ausstieg', () => {
     p = ausstieg(p, 1);
     p = verarbeite(p, 0, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } });
     assert.equal(p.ausgang?.punkte, 40);
+  });
+
+  it('nimmt von einem Ausgestiegenen keine Meldung mehr an', () => {
+    const p = ausstieg(partie(3, 1), 1);
+    assert.equal(verarbeite(p, 1, { art: 'ergebnis', meldung: { punkte: 40, sterne: [1], pruef: 'q' } }), p);
   });
 
   it('schliesst sofort ab, wenn der Letzte geht, auf den noch gewartet wird', () => {

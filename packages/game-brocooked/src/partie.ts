@@ -185,7 +185,13 @@ export function verarbeite(
     case 'ergebnis': {
       if (partie.ausgang !== null) return partie;
       pruefeMeldung(aktion.meldung, partie.runden);
-      if (partie.meldungen[sitz]) return partie;
+      // Gegangene melden nicht mehr: Auf sie wartet niemand, und ihr Geraet hat
+      // die letzten Eingaben der anderen nicht mehr gesehen.
+      if (partie.ausstiege.some((a) => a.sitz === sitz)) return partie;
+      // Eine neue Meldung ersetzt die alte, solange noch jemand fehlt: Kommt eine
+      // Eingabe nach der Meldung an, rechnet das Geraet neu und berichtigt sich.
+      const alte = partie.meldungen[sitz];
+      if (alte !== undefined && gleicheMeldung(alte, aktion.meldung)) return partie;
       const meldungen = { ...partie.meldungen, [sitz]: aktion.meldung };
       const naechste: BroCookedPartie = { ...partie, meldungen };
       return schliesseAbWennVollzaehlig(naechste);
@@ -193,6 +199,10 @@ export function verarbeite(
     default:
       throw new RegelverstossError('aktionUnbekannt');
   }
+}
+
+function gleicheMeldung(a: ErgebnisMeldung, b: ErgebnisMeldung): boolean {
+  return a.pruef === b.pruef && a.punkte === b.punkte && a.sterne.join() === b.sterne.join();
 }
 
 /**
