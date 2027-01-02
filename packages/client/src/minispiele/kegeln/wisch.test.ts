@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { GRENZE } from '@brauweg/game-kegeln/bahn';
 import { startAus, wischAuswerten, type Punkt } from './wisch';

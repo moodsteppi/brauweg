@@ -54,6 +54,18 @@ const PARTIEN = Number(process.env.INVARIANTEN_PARTIEN ?? 3);
 /** Reißleine gegen Endlosschleifen — eine Partie braucht nie so viele Züge. */
 const ZUG_GRENZE = 20_000;
 const STUFEN = ['anfaenger', 'standard', 'experte', 'genie'] as const;
+/**
+ * Spiele, die keinen Keim annehmen und deren Bots nur aus der Sicht würfeln:
+ * Gleicher Anfang heißt dort Zug für Zug DIESELBE Partie. Die Wiederholung
+ * fällt deshalb weg — es ist keine Partie weniger, sondern dieselbe nicht
+ * noch einmal. Jeder Wurf beim Kegeln rechnet die Physik voll durch; das war
+ * mit 176 bis 310 s die längste Serverprobe. Jede Sitzzahl spielt weiter ganz
+ * durch, und steht ein Keim eines Tages im Anfangsstand, laufen wieder alle.
+ *
+ * Bewusst eine feste Liste: Bei Spielen, deren Bots frei würfeln, bewiese ein
+ * gleicher Anfang nichts.
+ */
+const OHNE_KEIM: ReadonlySet<string> = new Set(['kegeln']);
 
 type Modul = AnyGameModule & Record<string, any>;
 
@@ -65,6 +77,21 @@ type Modul = AnyGameModule & Record<string, any>;
  */
 function botSicht(spiel: Modul, partie: unknown, sitz: number): unknown {
   return spiel.botViewFor ? spiel.botViewFor(partie, sitz) : spiel.viewFor(partie, sitz);
+}
+
+/** Der Anfangsstand einer Partie, wie `spieleDurch` sie anlegt. */
+function anfang(spiel: Modul, seats: number, rounds: number, seed: number): string {
+  return JSON.stringify(
+    spiel.serialize(
+      spiel.createParty({
+        config: spiel.defaultConfig(),
+        seats,
+        rounds,
+        seed,
+        botSeats: Array.from({ length: seats }, (_, i) => i),
+      }),
+    ),
+  );
 }
 
 function modulVon(id: string): Modul | null {
@@ -385,6 +412,7 @@ for (const spiel of spielbare) {
       for (const seats of spiel.meta.seatCounts) {
         const vorschlag = spiel.meta.suggestedRounds(seats);
         const rounds = vorschlag.length ? vorschlag[n % vorschlag.length]! : spiel.meta.rotationSize(seats);
+        if (n > 0 && OHNE_KEIM.has(id) && anfang(spiel, seats, rounds, 900 + n) === anfang(spiel, seats, rounds, 900)) continue;
         const fertig = spieleDurch(spiel, seats, rounds, 900 + n, STUFEN[n % STUFEN.length]!);
         assert.ok(fertig, `${id}: Partie wurde nicht fertig`);
       }

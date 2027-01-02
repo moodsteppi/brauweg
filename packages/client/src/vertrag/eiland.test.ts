@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type EilandSicht as ModulSicht, eiland } from '@brauweg/game-eiland';
 import { describe, expect, it } from 'vitest';
 

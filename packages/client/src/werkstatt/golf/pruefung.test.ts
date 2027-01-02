@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Prüft die Warnung vor dem Geometriebruch (seit 22.09.2026, nach #206).
  *
