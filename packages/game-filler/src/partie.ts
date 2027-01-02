@@ -365,6 +365,11 @@ export interface AutoEndeFeld {
  * Sitz laengst wieder dran ist. Ohne diese Angabe zaehlte er dann auf einem
  * Brett, das der Spieler nie gesehen hat. Wer sie weglaesst (Bots, aeltere
  * Apps), wird wie bisher nur auf `dran` geprueft.
+ *
+ * `mauern` zaehlt nur beim Mauern: Eine eigene Mauer aendert die erlaubten
+ * Farben nicht, und die Farbe soll auch gelten, wenn die Antwort auf die
+ * Mauer davor verloren ging. Dafuer zaehlt sie auch ueber eine Mauer hinweg,
+ * die der Spieler nicht gesehen hat, etwa die der Vertretung nach der Frist.
  */
 export interface GesehenerStand {
   readonly zug: number;
@@ -1624,8 +1629,9 @@ export function fuehreAusOhneAutoEnde(
   }
   if (partie.dran !== sitz) throw new Error('Nicht am Zug');
   const { stand } = aktion;
-  if (stand && (stand.zug !== partie.zug || stand.mauern !== partie.mauernDiesenZug)) {
-    throw new Error('Zug gilt einem anderen Stand');
+  if (stand) {
+    const alteMauern = aktion.typ === 'barriere' && stand.mauern !== partie.mauernDiesenZug;
+    if (stand.zug !== partie.zug || alteMauern) throw new Error('Zug gilt einem anderen Stand');
   }
 
   const naechster = naechsterNach(partie, sitz);

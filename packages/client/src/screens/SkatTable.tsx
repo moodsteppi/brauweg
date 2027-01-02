@@ -414,9 +414,7 @@ export function SkatTable({
                 haltung={h.haltung}
                 anlass={h.anlass}
                 zustand={{
-                  aktiv:
-                    (round.turn === seat && round.phase === 'stich') ||
-                    (round.phase === 'reizen' && round.reiz.amZug === seat),
+                  aktiv: round.turn === seat,
                   partei: round.declarer === seat ? 'allein' : null,
                   weg: view.leftSeats.includes(seat),
                   sieger: ktSignale.get(seat)?.sieger ?? false,
@@ -436,9 +434,8 @@ export function SkatTable({
             round={round}
             deck={deck}
             score={view.view.scores[seat] ?? 0}
-            active={round.turn === seat && round.phase === 'stich'}
-            reizAktiv={round.phase === 'reizen' && round.reiz.amZug === seat}
-            deadline={round.turn === seat || round.reiz.amZug === seat ? deadline : null}
+            active={round.turn === seat}
+            deadline={round.turn === seat ? deadline : null}
             emote={emotes[seat] ?? null}
           />
         ))}
@@ -1080,7 +1077,6 @@ function GegnerSitz({
   deck,
   score,
   active,
-  reizAktiv,
   deadline,
   emote,
 }: {
@@ -1095,7 +1091,6 @@ function GegnerSitz({
   deck: Deck;
   score: number;
   active: boolean;
-  reizAktiv: boolean;
   deadline: number | null;
   emote: string | null;
 }): React.JSX.Element {
@@ -1104,7 +1099,7 @@ function GegnerSitz({
     return (
       <KtPlatz
         slot={slot as Slot}
-        aktiv={active || reizAktiv}
+        aktiv={active}
         partei={istDeclarer ? 'allein' : null}
         name={
           accountId ? (
@@ -1117,7 +1112,7 @@ function GegnerSitz({
         }
         punkte={score}
         band={istDeclarer ? <em className="kt-band kt-band--allein">{t('skat.alleinspieler')}</em> : null}
-        uhr={(active || reizAktiv) && deadline !== null ? <TurnClock deadline={deadline} /> : null}
+        uhr={active && deadline !== null ? <TurnClock deadline={deadline} /> : null}
         marken={round.dealer === seat ? <em className="doko-tag">{t('skat.geber')}</em> : null}
         zuruf={emote ? <EmoteBlase emote={emote} /> : null}
         count={round.handCounts[seat] ?? 0}
@@ -1131,11 +1126,11 @@ function GegnerSitz({
     );
   }
   return (
-    <div className={`doko-opp at-${slot}${active || reizAktiv ? ' is-active' : ''}`}>
+    <div className={`doko-opp at-${slot}${active ? ' is-active' : ''}`}>
       <Avatar
         name={name}
         seatIndex={seat}
-        active={active || reizAktiv}
+        active={active}
         deadline={deadline}
         isBot={!accountId}
       />
