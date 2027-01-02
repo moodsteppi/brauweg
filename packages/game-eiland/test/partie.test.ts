@@ -380,6 +380,25 @@ function streit(kontingentNull = GRUNDKONTINGENT, kontingentEins = GRUNDKONTINGE
 }
 
 describe('Zettel', () => {
+  it('ein verspaeteter Zettel gilt nicht fuer die naechste Runde', () => {
+    // Die Frist hat Runde 1 aufgeloest, waehrend der Zettel unterwegs war.
+    const stand = runde(streit(3, 2), [], []);
+    assert.equal(stand.runde, 2);
+    const spaet = fuehreAus(stand, 0, { typ: 'plan', felder: [STREIT], runde: 1 });
+    assert.equal(spaet, stand, 'derselbe Zustand: kein Rundruf, kein Fehler');
+    // Auch dann kein Fehler, wenn das Feld inzwischen gar nicht mehr geht.
+    assert.equal(fuehreAus(stand, 0, { typ: 'plan', felder: [0], runde: 1 }), stand);
+    // Der Zettel fuer die laufende Runde gilt, ebenso der einer alten App ohne Runde.
+    for (const aktion of [
+      { typ: 'plan', felder: [STREIT], runde: 2 },
+      { typ: 'plan', felder: [STREIT] },
+    ] as const) {
+      const gut = fuehreAus(stand, 0, aktion);
+      assert.equal(gut.bereit[0], true);
+      assert.deepEqual(gut.wahl[0], [STREIT]);
+    }
+  });
+
   it('laesst nur freies Land am eigenen Rand einnehmen', () => {
     const partie = neu();
     const ecke = startEcke(0, spalten, zeilen);

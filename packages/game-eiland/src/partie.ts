@@ -350,8 +350,17 @@ export interface EilandPartie {
  *
  * Ein Umlauf je Runde, egal wie gross das Kontingent ist. Eine leere Liste ist
  * das Passen.
+ *
+ * `runde` ist die Runde, fuer die der Zettel ausgefuellt wurde. Kommt er erst
+ * an, wenn die Frist sie schon aufgeloest hat, gilt er nicht — sonst stuende er
+ * ungewollt in der naechsten. Aeltere Apps und der Bot schicken sie nicht
+ * mit; ihr Zettel gilt dann fuer die laufende Runde.
  */
-export type EilandAktion = { readonly typ: 'plan'; readonly felder: readonly number[] };
+export type EilandAktion = {
+  readonly typ: 'plan';
+  readonly felder: readonly number[];
+  readonly runde?: number;
+};
 
 /**
  * Einnehmbares Land: Gras und Fluss. Dieselbe Frage wie `istBegehbar` in
@@ -828,6 +837,8 @@ export function fuehreAus(
   if (istBereit(partie, sitz)) return partie;
 
   if (aktion.typ !== 'plan') throw new Error('Unbekannte Aktion');
+  // Ein Zettel fuer eine andere Runde kam zu spaet: wirkungslos, wie oben.
+  if (aktion.runde !== undefined && aktion.runde !== partie.runde) return partie;
   if (!Array.isArray(aktion.felder)) throw new Error('Zettel ohne Felder');
   const neueWahl = [...aktion.felder];
   pruefeWahl(partie, sitz, neueWahl);
