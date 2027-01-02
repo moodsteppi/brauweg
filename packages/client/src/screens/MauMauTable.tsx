@@ -136,7 +136,7 @@ export function MauMauTable({
     );
   }
 
-  const ende = partieEnde(view, v.fertig, table);
+  const ende = partieEnde(view, v.fertig, table, { gespielt: v.verlauf.length, geplant: v.runden });
   if (ende.vorbei) {
     const endsicht: ViewMessage<BaseGameView> = {
       ...view,

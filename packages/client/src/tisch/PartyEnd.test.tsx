@@ -15,6 +15,7 @@ afterEach(cleanup);
 
 const GEGANGEN = 'Ein Mitspieler ist gegangen, deshalb endet die Partie hier.';
 const VORZEITIG = 'Die Partie wurde vorzeitig beendet.';
+const SELBST = 'Du giltst als ausgestiegen, deshalb endet die Partie hier.';
 
 describe('partieEnde', () => {
   it('läuft noch: weder vorbei noch abgebrochen, auch ohne Sicht', () => {
@@ -29,8 +30,22 @@ describe('partieEnde', () => {
     expect(partieEnde({ finished: false, leftSeats: [] }, true)).toEqual(normal);
   });
   it('abgebrochen: der Ausstiegssatz nur, wenn wirklich jemand ging', () => {
-    expect(partieEnde({ finished: true, leftSeats: [2] }, false)).toEqual({ vorbei: true, abgebrochen: true, grund: GEGANGEN });
-    expect(partieEnde({ finished: true, leftSeats: [] }, false).grund).toBe(VORZEITIG);
+    const runden = { gespielt: 1, geplant: 4 };
+    expect(partieEnde({ finished: true, leftSeats: [2] }, false, null, runden)).toEqual({ vorbei: true, abgebrochen: true, grund: GEGANGEN });
+    expect(partieEnde({ finished: true, leftSeats: [] }, false, null, runden).grund).toBe(VORZEITIG);
+  });
+  it('ohne abgerechnete Runden spielen Bots weiter: Der gegangene Mitspieler ist nicht der Grund', () => {
+    expect(partieEnde({ finished: true, leftSeats: [2] }, false).grund).toBe(VORZEITIG);
+  });
+  it('wer selbst als ausgestiegen gilt, liest das auch', () => {
+    const view = { finished: true, leftSeats: [0, 2], seat: 0 };
+    expect(partieEnde(view, false).grund).toBe(SELBST);
+    expect(partieEnde(view, false, null, { gespielt: 1, geplant: 4 }).grund).toBe(SELBST);
+    expect(partieEnde({ ...view, seat: null }, false, null, { gespielt: 1, geplant: 4 }).grund).toBe(GEGANGEN);
+  });
+  it('alle geplanten Runden gespielt: kein Grund, es fehlt ja nichts', () => {
+    const view = { finished: true, leftSeats: [0], seat: 0 };
+    expect(partieEnde(view, false, null, { gespielt: 4, geplant: 4 })).toEqual({ vorbei: true, abgebrochen: true, grund: null });
   });
   it('eine Übungspartie endet planmäßig: abgebrochen, aber ohne „vorzeitig“', () => {
     expect(partieEnde({ finished: true, leftSeats: [] }, false, { uebung: true })).toEqual({ vorbei: true, abgebrochen: true, grund: null });

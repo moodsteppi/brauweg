@@ -141,6 +141,10 @@ export function pruefeAbbruch(name: string, fall: Abbruchfall): void {
     expect(siegklaenge()).toEqual([]);
   };
 
+  // Nur wo Runde fuer Runde abgerechnet wird, beendet ein Ausstieg die Partie.
+  const jeRunde = 'runden' in fall.bis;
+  const gegangen = jeRunde ? 'tisch.ende.ausgestiegen' : 'tisch.ende.vorzeitig';
+
   describe(`Abgebrochene Partie: ${name}`, () => {
     beforeEach(() => {
       leitung.send.mockReset();
@@ -155,7 +159,7 @@ export function pruefeAbbruch(name: string, fall: Abbruchfall): void {
 
     it('Mitspieler gegangen: Ende mit Grund, Stand und gespielten Runden, kein Zug mehr', async () => {
       await zeige({ leftSeats: [1] });
-      erwarteEnde('tisch.ende.ausgestiegen');
+      erwarteEnde(gegangen);
       expect(screen.getByText('7000')).toBeInTheDocument();
       expect(screen.getByText('-10')).toBeInTheDocument();
       const satz = screen.queryByText(/Runden? gespielt\.$/)?.textContent ?? null;
@@ -170,12 +174,19 @@ export function pruefeAbbruch(name: string, fall: Abbruchfall): void {
 
     it('Zuschauer sehen dasselbe Ende', async () => {
       await zeige({ seat: null, leftSeats: [1] });
-      erwarteEnde('tisch.ende.ausgestiegen');
+      erwarteEnde(gegangen);
     });
+
+    if (jeRunde) {
+      it('wer selbst als ausgestiegen gilt, liest das auch', async () => {
+        await zeige({ leftSeats: [0] });
+        erwarteEnde('tisch.ende.selbstAusgestiegen');
+      });
+    }
 
     it('vor der Partie-Nachricht steht das Ende schon da, ohne Stand', async () => {
       await zeige({ leftSeats: [1], ohnePartei: true });
-      erwarteEnde('tisch.ende.ausgestiegen');
+      erwarteEnde(gegangen);
       expect(document.querySelectorAll('.doko-standings li')).toHaveLength(0);
     });
 

@@ -133,7 +133,7 @@ export function BauernskatTable({
     );
   }
 
-  const ende = partieEnde(view, v.fertig, table);
+  const ende = partieEnde(view, v.fertig, table, { gespielt: v.verlauf.length, geplant: v.runden });
   if (ende.vorbei) {
     // PartyEnd liest nur die gemeinsamen Felder; die Sicht heisst hier deutsch.
     const endsicht: ViewMessage<BaseGameView> = {

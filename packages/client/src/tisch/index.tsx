@@ -728,21 +728,37 @@ export interface Partieende {
 }
 
 export function partieEnde(
-  view: Pick<ViewMessage<unknown>, 'finished' | 'leftSeats'> | null | undefined,
+  view:
+    | (Pick<ViewMessage<unknown>, 'finished' | 'leftSeats'> & Partial<Pick<ViewMessage<unknown>, 'seat'>>)
+    | null
+    | undefined,
   modulFertig: boolean | undefined,
   table?: Pick<TableMessage, 'uebung'> | null,
+  /**
+   * Nur fuer Spiele, die Runde fuer Runde abrechnen (`completedSegments` im
+   * Modul): Steigt dort jemand aus, endet die Partie mit der laufenden Runde.
+   * Alle anderen spielen mit Bots weiter und enden erst, wenn kein Mensch mehr
+   * da ist. Der gegangene Mitspieler ist dort nicht der Grund.
+   */
+  runden?: { gespielt: number; geplant: number } | null,
 ): Partieende {
   const abgebrochen = view?.finished === true && !modulFertig;
-  return {
-    vorbei: abgebrochen || modulFertig === true,
-    abgebrochen,
-    // Eine Uebungspartie endet planmaessig nach ihrer einen Runde, obwohl das
-    // Modul noch weiterspielen koennte: „vorzeitig“ waere dort falsch.
-    grund:
-      !abgebrochen || table?.uebung === true
-        ? null
-        : t(view.leftSeats?.length ? 'tisch.ende.ausgestiegen' : 'tisch.ende.vorzeitig'),
-  };
+  let grund: string | null = null;
+  // Eine Uebungspartie endet planmaessig nach ihrer einen Runde, obwohl das
+  // Modul noch weiterspielen koennte: „vorzeitig“ waere dort falsch. Ebenso,
+  // wenn alle geplanten Runden gespielt sind und nur die Schlusspause fehlt.
+  if (abgebrochen && table?.uebung !== true && !(runden && runden.gespielt >= runden.geplant)) {
+    const gegangen = view.leftSeats ?? [];
+    const selbst = view.seat != null && gegangen.includes(view.seat);
+    grund = t(
+      selbst
+        ? 'tisch.ende.selbstAusgestiegen'
+        : runden && gegangen.length > 0
+          ? 'tisch.ende.ausgestiegen'
+          : 'tisch.ende.vorzeitig',
+    );
+  }
+  return { vorbei: abgebrochen || modulFertig === true, abgebrochen, grund };
 }
 
 /**

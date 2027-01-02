@@ -111,6 +111,7 @@ export default {
   'tisch.ende.runden': '{runden} rounds played.',
   'tisch.ende.eineRunde': 'One round played.',
   'tisch.ende.ausgestiegen': 'A player has left, so the game ends here.',
+  'tisch.ende.selbstAusgestiegen': 'You count as having left, so the game ends here.',
   'tisch.ende.vorzeitig': 'The game was ended early.',
   'tisch.ende.platz': 'Place {platz}',
   'tisch.ende.trophaeen': 'Trophies',

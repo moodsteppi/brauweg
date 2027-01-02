@@ -149,7 +149,9 @@ export function Partykiste({
   const tisch = useTable<PartykisteSicht>(tischId, 'partykiste');
   const sicht = tisch.view?.view ?? null;
   const sitze: SeatInfo[] = tisch.table?.seats ?? tisch.party?.seats ?? [];
-  const ende = partieEnde(tisch.view, sicht?.fertig, tisch.table);
+  /* `rundeNr` zaehlt ab 0. Steht die Abrechnung, ist auch die laufende Runde gespielt. */
+  const gespielt = !sicht || sicht.aufstellung ? 0 : sicht.rundeNr + (sicht.phase === 'ergebnis' ? 1 : 0);
+  const ende = partieEnde(tisch.view, sicht?.fertig, tisch.table, sicht && { gespielt, geplant: sicht.runden });
 
   /*
    * Schirm an, solange das Turnier laeuft; summen, wenn man in einem
@@ -561,8 +563,7 @@ export function Partykiste({
         party={tisch.party}
         table={tisch.table}
         grund={ende.grund}
-        /* `rundeNr` zaehlt ab 0. Steht die Abrechnung, ist auch die laufende Runde gespielt. */
-        runden={sicht.aufstellung ? 0 : sicht.rundeNr + (sicht.phase === 'ergebnis' ? 1 : 0)}
+        runden={gespielt}
         onLeave={verlasseUndZurueck}
       />
     );

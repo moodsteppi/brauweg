@@ -211,7 +211,10 @@ export function CambioTable({
     );
   }
 
-  const ende = partieEnde(view, view.view.finished, table);
+  const ende = partieEnde(view, view.view.finished, table, {
+    gespielt: view.view.history.length,
+    geplant: view.view.totalRounds,
+  });
   if (ende.vorbei) {
     return (
       <PartyEnd
