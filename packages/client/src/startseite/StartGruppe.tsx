@@ -16,6 +16,7 @@ import { inselVon, Sterne, useKurse } from './golfkurse';
 import { spielartBild } from '../spielarten/bilder';
 import { PokerModusWahl } from './PokerModusWahl';
 import { MauEinstellungen } from '../minispiele/maumau/Einstellungen';
+import { begrenzeStartKarten } from '../minispiele/maumau/tischgroesse';
 import { MINISPIEL_ZEICHEN } from '../minispiele/partykiste/wahl';
 import { CupStern } from '../cup/CupStern';
 import { useCupBoost } from '../cup/useCupBoost';
@@ -678,7 +679,7 @@ export function StartGruppe({
     const fuellen = auffuellenWahl ?? undefined;
     const senden = ziel ? gruppeApi.ziel(ziel, false, zielTeam(ziel, modus.art)) : option.kategorie === 'arena'
       ? gruppeApi.arena(modus.spiel, fuellen === 'keine' || fuellen === undefined ? 'bots' : fuellen)
-      : gruppeApi.modus(modus.spiel, modus.art ?? null, modus.config, fuellen, modus.sitze, modus.runden);
+      : gruppeApi.modus(modus.spiel, modus.art ?? null, begrenzeStartKarten(modus.spiel, modus.config, fuellen ?? 'online', mitglieder.length, modus.sitze), fuellen, modus.sitze, modus.runden);
     senden.then((stand) => { if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: stand }); }).catch(() => undefined);
   }, [istEcht, gruppenId, ichFuehre, serverVorgabe]);
   const kapazitaet = ersatz ? (g?.arena ? 4 : GRUPPE_MAX) : Math.min(GRUPPE_MAX, gewaehlt.max);
@@ -752,6 +753,8 @@ export function StartGruppe({
       if (gewaehlt.kategorie === 'arena' && g?.arena !== spiel) await gruppeApi.arena(spiel, auffuellen === 'keine' ? 'bots' : auffuellen);
       const sitze = sichtModus.spiel === spiel ? sichtModus.sitze : undefined;
       const runden = sichtModus.spiel === spiel ? sichtModus.runden : undefined;
+      // Seit der Wahl kann die Gruppe gewachsen oder das Auffüllen gewechselt sein („Sofort mit Bots“).
+      config = begrenzeStartKarten(spiel, config, auffuellen, mitglieder.length, sitze);
       const sicht = await gruppeApi.start(gewaehlt.kategorie === 'arena' ? undefined : spiel, art, config, auffuellen, countdown, sitze, runden);
       if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
       else echt.neu();
@@ -791,12 +794,13 @@ export function StartGruppe({
         const wahl: StartWahl = gemerkt && gemerkt.art === art?.id ? gemerkt : { spiel, art: art?.id };
         try { localStorage.setItem(wahlSchluessel, JSON.stringify(wahl)); } catch { /* Sitzung bleibt spielbar. */ }
         setModus(wahl);
+        const config = begrenzeStartKarten(spiel, wahl.config ?? art?.config, auffuellen, mitglieder.length, wahl.sitze);
         if (vorschlagen) {
-          uebernimm(await gruppeApi.vorschlag({ spiel, art: art?.id ?? null, config: wahl.config ?? art?.config, auffuellen, sitze: wahl.sitze, runden: wahl.runden }));
+          uebernimm(await gruppeApi.vorschlag({ spiel, art: art?.id ?? null, config, auffuellen, sitze: wahl.sitze, runden: wahl.runden }));
           melde(t('sg.meldung.vorgeschlagen'));
           return;
         }
-        const sicht = await gruppeApi.start(spiel, art?.id ?? null, wahl.config ?? art?.config, auffuellen, true, wahl.sitze, wahl.runden);
+        const sicht = await gruppeApi.start(spiel, art?.id ?? null, config, auffuellen, true, wahl.sitze, wahl.runden);
         if (echt.abruf) echt.setze({ ...echt.abruf, gruppe: sicht });
         else echt.neu();
         if (sicht.tisch && !sicht.suche && sicht.countdownRest == null) zumTisch(sicht.tisch, sicht.ich);
@@ -2137,7 +2141,7 @@ export function ModusBlatt({
               /* Die blosse Modulvorgabe geht nicht mit — sonst friert sie beim
                  Server als Regelsatz ein (`StartWahl`). Sie dient hier nur zum
                  Anzeigen der Schalter. */
-              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : config,reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
+              onClick={() => onWahl({spiel:wahl.spiel,art,config:nurVorgabe ? undefined : begrenzeStartKarten(wahl.spiel, config, fuellenWirksam, gruppe, wahl.sitze),reise,...(wahl.eigeneRegeln ? {eigeneRegeln:true} : {}),...(wahl.sitze ? {sitze:wahl.sitze} : {}),...(wahl.runden ? {runden:wahl.runden} : {})}, reise ? 'bots' : fuellenWirksam)}
               // Allein-Spiele (Browort …) kann man keiner Gruppe vorschlagen.
               disabled={!gewaehlt || (vorschlagen && !!gewaehlt.ziel && !gruppenziel(gewaehlt.spiel) && gewaehlt.kategorie !== 'arena') || (reise && (!config || !kurs || kurs.ab > sterne)) || passtZu(fillerVier ? { ...gewaehlt, min: FILLER_VIER.sitze, max: FILLER_VIER.sitze } : gewaehlt, gruppe).art === 'zuviel'}
             >
@@ -2244,9 +2248,8 @@ export function ModusBlatt({
             <MauEinstellungen
               config={config}
               gruppe={gruppe}
-              // Ohne Wahl nimmt der Server die Suchgröße vier (game-maumau, `suchSitze`).
-              sitze={wahl.sitze ?? Math.min(5, Math.max(4, gruppe))}
-              mitBots={fuellenWirksam === 'bots'}
+              sitze={wahl.sitze}
+              auffuellen={fuellenWirksam}
               onConfig={(neu) => setWahl({ ...wahl, art, eigeneRegeln: true, config: neu })}
               onSitze={(sitze) => setWahl({ ...wahl, art, sitze })}
             />

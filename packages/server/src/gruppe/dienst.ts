@@ -46,7 +46,7 @@ import type { Db } from '../db/types.js';
 import { badRequest, conflict, forbidden, notFound, RuleSetInvalidError } from '../errors.js';
 import { requireModule, type Plattform } from '../games/registry.js';
 import type { PartyRuntime } from '../runtime/party.js';
-import { rundenFuer, rundenWahl, type Vermittlung } from '../suche/vermittlung.js';
+import { rundenFuer, rundenWahl, zielSitze, type Vermittlung } from '../suche/vermittlung.js';
 import { listFriendships, relationshipBetween } from '../social/service.js';
 import { CODE_ZEICHEN, createTable, joinTable } from '../tables/service.js';
 
@@ -623,9 +623,7 @@ export class GruppenDienst {
     if (gruppe.mitglieder.length > Math.max(...modul.meta.seatCounts, sonder ?? 0)) throw badRequest('gruppeZuGross');
     if (gruppe.startet || gruppe.suche || gruppe.arenaSucheSeit !== undefined || gruppe.countdown) throw conflict('startLaeuft');
     if (config != null) {
-      const sitze = sonder ?? Math.min(...modul.meta.seatCounts.filter(n => n >= gruppe.mitglieder.length));
-      const fehler = modul.validateConfig(config, sitze, rundenFuer(spiel, sitze, config)).filter(p => p.severity === 'error');
-      if (fehler.length) throw new RuleSetInvalidError(fehler);
+      this.pruefeRegelsatz(spiel, config, gruppe.mitglieder.length, auffuellen, sitze);
     }
     const vorher = this.wahlVon(gruppe);
     delete gruppe.arena;
@@ -634,6 +632,20 @@ export class GruppenDienst {
     gruppe.modus = { spiel, art, config, auffuellen, ...(sitze ? { sitze } : {}), ...(runden ? { runden } : {}) };
     if (this.wahlVon(gruppe) !== vorher) this.verwerfeBereitschaft(gruppe);
     return this.sicht(gruppe, kontoId);
+  }
+
+  /**
+   * Den Regelsatz mit der Tischgröße prüfen, die der Start gleich baut. Mit der
+   * kleinsten erlaubten ging „Mau-Mau, sieben Startkarten“ durch und scheiterte
+   * erst nach dem Countdown am Vierertisch (02.01.2027).
+   */
+  private pruefeRegelsatz(spiel: GameId, config: unknown, anzahl: number, auffuellen: Auffuellen | undefined, gewuenscht: number | undefined): void {
+    const modul = requireModule(spiel);
+    const sitze = startSitze(spiel, anzahl, auffuellen, gewuenscht, !!this.vermittlung);
+    // Passt die Gruppe nicht an den Tisch, meldet das der Start mit seinem eigenen Grund.
+    if (sitze === undefined) return;
+    const fehler = modul.validateConfig(config, sitze, rundenFuer(spiel, sitze, config)).filter((p) => p.severity === 'error');
+    if (fehler.length) throw new RuleSetInvalidError(fehler);
   }
 
   /**
@@ -725,8 +737,11 @@ export class GruppenDienst {
     // Läuft eine Suche: Ein zweiter Online-Start ist ein Doppeltipp; ein Bot-Start
     // ist „Sofort mit Bots“ — die Suche endet in DIESEM Aufruf, ohne Lücke für ein zweites Gerät.
     // Zusagen braucht es dafür keine mehr, beim Suchstart hatten alle zugesagt.
+    if (sucheLief && auffuellen === 'online') throw conflict('sucheLaeuft');
+    // Vor dem Countdown und bevor sich etwas ändert: Seit der Wahl kann jemand dazugekommen sein oder das Auffüllen gewechselt haben.
+    const geplant = wahl ?? (gruppe.arena || gruppe.ziel ? undefined : gruppe.modus);
+    if (geplant?.config != null) this.pruefeRegelsatz(geplant.spiel, geplant.config, gruppe.mitglieder.length, auffuellen, geplant.sitze);
     if (sucheLief) {
-      if (auffuellen === 'online') throw conflict('sucheLaeuft');
       this.sucheBeenden(gruppe);
     }
     if (wahl) {
@@ -781,11 +796,6 @@ export class GruppenDienst {
       return this.sicht(gruppe, kontoId);
     }
     const modul = requireModule(modus.spiel);
-    // Hat das Spiel eine Suchgröße (Tafelrunde: vier), gilt sie auch mit Bots.
-    // Sonst bekam man allein den kleinsten Tisch, bei Tafelrunde also einen
-    // einzigen Gegner (Robin, 04.12.2026). Ohne Suchgröße bleibt es beim
-    // kleinsten Tisch, in den die Gruppe passt (Schach zu zweit usw.).
-    const such = modul.meta.suchSitze;
     /*
      * „Nur wir“ (Tom, 05.12.2026: „Bei Poker muss auch möglich sein nur mit
      * Freunden zu spielen, auch mit 2-6 Freunden ohne Bots"): Der Tisch hat
@@ -804,16 +814,7 @@ export class GruppenDienst {
     if (auffuellen === 'keine' && !modul.meta.seatCounts.includes(besetzung.length) && sonder !== besetzung.length) {
       throw badRequest('gruppePasstNicht');
     }
-    const sitze =
-      auffuellen === 'keine'
-        ? besetzung.length
-        : sonder !== undefined && sonder >= besetzung.length
-          ? sonder
-          : auffuellen === 'bots' && gewuenscht !== undefined && modul.meta.seatCounts.includes(gewuenscht) && gewuenscht >= besetzung.length
-          ? gewuenscht
-          : such !== undefined && modul.meta.seatCounts.includes(such) && such >= besetzung.length
-          ? such
-          : [...modul.meta.seatCounts].sort((a, b) => a - b).find((n) => n >= besetzung.length);
+    const sitze = tischSitze(modul.meta, besetzung.length, auffuellen, gewuenscht);
     if (sitze === undefined) throw badRequest('gruppeZuGross');
     // Dieselbe Regel wie die Suche: erst die Rundenzahl der Spielart (Golf: alle Bahnen des Kurses).
     // Eine gewählte Rundenzahl gilt, wenn das Spiel sie für diese Tischgröße anbietet
@@ -1220,6 +1221,48 @@ function sonderSitze(
 ): number | undefined {
   if (sitze === undefined || meta.seatCounts.includes(sitze)) return undefined;
   return (meta.sitzeNurMitRegelsatz ?? []).includes(sitze) ? sitze : undefined;
+}
+
+/**
+ * Plätze des Tisches, den die Gruppe selbst baut; undefined, wenn sie in keinen passt.
+ *
+ * Hat das Spiel eine Suchgröße (Tafelrunde: vier), gilt sie auch mit Bots.
+ * Sonst bekam man allein den kleinsten Tisch, bei Tafelrunde also einen
+ * einzigen Gegner (Robin, 04.12.2026). Ohne Suchgröße bleibt es beim
+ * kleinsten Tisch, in den die Gruppe passt (Schach zu zweit usw.).
+ */
+function tischSitze(
+  meta: { seatCounts: readonly number[]; suchSitze?: number; sitzeNurMitRegelsatz?: readonly number[] },
+  anzahl: number,
+  auffuellen: Auffuellen,
+  gewuenscht: number | undefined,
+): number | undefined {
+  if (auffuellen === 'keine') return anzahl;
+  const sonder = sonderSitze(meta, gewuenscht);
+  if (sonder !== undefined && sonder >= anzahl) return sonder;
+  if (auffuellen === 'bots' && gewuenscht !== undefined && meta.seatCounts.includes(gewuenscht) && gewuenscht >= anzahl) return gewuenscht;
+  const such = meta.suchSitze;
+  if (such !== undefined && meta.seatCounts.includes(such) && such >= anzahl) return such;
+  return kleinsterTisch(meta, anzahl);
+}
+
+function kleinsterTisch(meta: { seatCounts: readonly number[] }, anzahl: number): number | undefined {
+  return [...meta.seatCounts].sort((a, b) => a - b).find((n) => n >= anzahl);
+}
+
+/**
+ * Plätze, mit denen ein Start jetzt endete — ob die Gruppe den Tisch selbst
+ * baut oder die Mitspielersuche (`betrittGruppe` in suche/vermittlung.ts).
+ */
+function startSitze(spiel: GameId, anzahl: number, auffuellen: Auffuellen | undefined, gewuenscht: number | undefined, mitSuche: boolean): number | undefined {
+  const { meta } = requireModule(spiel);
+  const sonder = sonderSitze(meta, gewuenscht);
+  // Ältere Clients sagen erst beim Start, wer auffüllt; bis dahin zählt der kleinste Tisch.
+  if (auffuellen === undefined) return sonder ?? kleinsterTisch(meta, anzahl);
+  // „Nur wir“ in einer Größe, die es nicht gibt, lehnt der Start ab (`gruppePasstNicht`) — bis dahin kann noch jemand dazukommen.
+  if (auffuellen === 'keine' && !meta.seatCounts.includes(anzahl) && sonder !== anzahl) return sonder ?? kleinsterTisch(meta, anzahl);
+  if (auffuellen === 'online' && mitSuche && sonder === undefined && Math.max(...meta.seatCounts) > anzahl && zielSitze(spiel) >= anzahl) return zielSitze(spiel);
+  return tischSitze(meta, anzahl, auffuellen, gewuenscht);
 }
 
 /** JSON mit sortierten Schlüsseln — zwei gleiche Regelsätze sollen gleich aussehen. */
