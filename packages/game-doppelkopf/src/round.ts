@@ -981,14 +981,15 @@ function partyOf(state: RoundState, seat: number): Party {
 }
 
 /**
- * Steht die Partei dieses Sitzes schon fest?
+ * Hat dieser Sitz eine Partei, und steht sie schon fest?
  *
- * Nur in einer ungeklaerten Hochzeit nicht: Dort ist allein die Braut sicher Re,
- * jeder andere kann noch ihr Partner werden. `reSeats` fuehrt sie bis dahin als
- * Kontra — das ist ein Platzhalter und keine Auskunft, und eine Ansage darauf
- * zaehlte spaeter fuer die falsche Seite.
+ * Wer am 5er-Tisch aussetzt, hat keine. In einer ungeklaerten Hochzeit ist
+ * allein die Braut sicher Re, jeder andere kann noch ihr Partner werden.
+ * `partyOf` nennt beide Kontra — das ist ein Platzhalter und keine Auskunft,
+ * und eine Ansage darauf zaehlte fuer die falsche Seite.
  */
 function kenntPartei(state: RoundState, seat: number): boolean {
+  if (!state.seats.includes(seat)) return false;
   return (
     state.gameType.kind !== 'hochzeit' ||
     state.hochzeitResolved ||
@@ -1003,7 +1004,7 @@ function kenntPartei(state: RoundState, seat: number): boolean {
  * Stiche davor zaehlen nicht mit (siehe `sticheVorKlaerung`).
  */
 function kartenFuerFrist(state: RoundState, seat: number): number {
-  const gelegt = state.cardsPlayed[seat] ?? 0;
+  const gelegt = state.cardsPlayed[seat];
   if (state.gameType.kind !== 'hochzeit' || state.hochzeitBride === null) {
     return gelegt;
   }
@@ -1063,7 +1064,7 @@ function applyAnnounce(
   if (!state.rs.announcements) fail('Ansagen sind deaktiviert');
   if (a.level > 0 && !state.rs.absagen) fail('Absagen sind deaktiviert');
   if (!kenntPartei(state, a.seat)) {
-    fail('Vor der Klaerung der Hochzeit sagt nur die Braut an');
+    fail('Ansagen darf nur, wer mitspielt und seine Partei kennt');
   }
   if (!mayAnnounce(a.level, kartenFuerFrist(state, a.seat))) fail('Ansagefrist abgelaufen');
 
@@ -1251,7 +1252,10 @@ export interface PlayerView {
    */
   readonly vorbehalte: readonly SichtbarerVorbehalt[];
   readonly ansagen: readonly AnsageEntry[];
-  /** Eigene Partei. Bei ungeklaerter Hochzeit null. */
+  /**
+   * Eigene Partei. null, solange sie nicht feststeht (ungeklaerte Hochzeit,
+   * ausser fuer die Braut), und fuer den, der am 5er-Tisch aussetzt.
+   */
   readonly myParty: Party | null;
   /** Oeffentlich bekannte Parteizugehoerigkeit anderer Sitze. */
   readonly knownParties: Readonly<Record<number, Party>>;
@@ -1437,7 +1441,9 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
   if (state.phase === 'finished') state.seats.forEach(reveal);
 
   const myParty: Party | null =
-    state.reSeats.length === 0 ? null : partyOf(state, seat);
+    state.reSeats.length === 0 || !kenntPartei(state, seat)
+      ? null
+      : partyOf(state, seat);
 
   const actor = currentActor(state);
   const isMyTurn = actor === seat;
@@ -1449,12 +1455,7 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
   // gespielten Karten, nicht am Zugrecht. Hier gerechnet, damit Adapter und Bot
   // sie nur ablesen muessen.
   const announceOptions: AbsageLevel[] = [];
-  if (
-    state.phase === 'playing' &&
-    myParty &&
-    state.rs.announcements &&
-    kenntPartei(state, seat)
-  ) {
+  if (state.phase === 'playing' && myParty && state.rs.announcements) {
     const own = kartenFuerFrist(state, seat);
     const made = myParty === 're' ? state.announcements.re : state.announcements.kontra;
     const absage =

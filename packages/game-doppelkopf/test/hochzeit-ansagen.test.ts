@@ -129,7 +129,9 @@ const augenDesLetzten = (state: RoundState) =>
 test('Hochzeit: vor der Klaerung sagt nur die Braut an', () => {
   const { state, braut } = suche(BASIS, (h) => h);
 
+  assert.equal(viewFor(state, braut).myParty, 're');
   for (const seat of SEATS.filter((s) => s !== braut)) {
+    assert.equal(viewFor(state, seat).myParty, null, `Sitz ${seat} kennt seine Partei nicht`);
     assert.deepEqual(viewFor(state, seat).announceOptions, [], `Sitz ${seat}`);
     assert.throws(() => apply(state, { type: 'announce', seat, level: 0 }), RuleViolation);
   }
@@ -166,6 +168,7 @@ for (const nr of [1, 2, 3]) {
     const state = suche(BASIS, (h) => bisKlaerung(h, nr));
     for (const seat of SEATS) {
       assert.equal(state.cardsPlayed[seat], nr);
+      assert.equal(viewFor(state, seat).myParty, parteiVon(state, seat));
       assert.deepEqual(viewFor(state, seat).announceOptions, [0], `Sitz ${seat}`);
       const danach = apply(state, { type: 'announce', seat, level: 0 });
       assert.equal(danach.announcements.re, parteiVon(state, seat) === 're');

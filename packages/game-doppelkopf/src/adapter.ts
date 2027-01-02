@@ -134,6 +134,8 @@ function stripHand(view: PlayerView): PlayerView {
     hand: [],
     legal: [],
     myParty: null,
+    // Gehoert wie myParty zu Sitz 0, nicht zum Zuschauer.
+    announceOptions: [],
     isMyTurn: false,
     allowedVorbehalte: [],
     forcedSolo: false,
