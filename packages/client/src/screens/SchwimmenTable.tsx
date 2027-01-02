@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { CardBack, CardFront } from '../CardFace';
 import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
-import { t } from '../i18n';
+import { t, zahl } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
@@ -174,8 +174,9 @@ export function SchwimmenTable({
 
   const lz = v.letzterZug;
   const ereignis =
-    // `v.ich`, nicht `ich`: Wer zuschaut, hat keinen eigenen Sitz.
-    lz && lz.sitz !== v.ich && ereignisZeigen
+    // `v.ich`, nicht `ich`: Wer zuschaut, hat keinen eigenen Sitz. Die drei
+    // neuen Karten sieht auch, wer als Letzter geschoben hat.
+    lz && (lz.sitz !== v.ich || lz.art === 'frisch') && ereignisZeigen
       ? {
           tausch: tf('schwimmen.ereignis.tausch', { name: nameOf(lz.sitz) }),
           alle: tf('schwimmen.ereignis.alle', { name: nameOf(lz.sitz) }),
@@ -275,7 +276,9 @@ export function SchwimmenTable({
         <div className="doko-me-info">
           <strong>{v.zuschauer ? nameOf(ich) : t('tisch.online.du')}</strong>
           <span className="muted">
-            {leben(v.leben[ich] ?? 0)} · {tf('schwimmen.punkte', { n: v.handPunkte })}{v.klopfer === ich ? ` · ${t('schwimmen.zugemacht')}` : ''}
+            {leben(v.leben[ich] ?? 0)}
+            {v.hand.length > 0 ? ` · ${tf('schwimmen.punkte', { n: zahl(v.handPunkte) })}` : ''}
+            {v.klopfer === ich ? ` · ${t('schwimmen.zugemacht')}` : ''}
           </span>
         </div>
         {ichDran && <TurnClock deadline={view.turnDeadline ?? null} />}
@@ -339,7 +342,7 @@ export function SchwimmenTable({
                         </span>
                       ))}
                     </td>
-                    <td>{v.wertung!.punkte[s]}</td>
+                    <td>{v.wertung!.haende[s]?.length ? zahl(v.wertung!.punkte[s] ?? 0) : ''}</td>
                     <td>{(v.wertung!.verluste[s] ?? 0) > 0 ? `−${v.wertung!.verluste[s]} ♥` : ''}</td>
                     <td>
                       <b>{leben(v.leben[s] ?? 0)}</b>

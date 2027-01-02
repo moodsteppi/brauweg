@@ -69,6 +69,14 @@ for (const name of ['Localizable', 'InfoPlist']) {
   });
 }
 
+test('iOS: Systemabfragen fallen auf dieselbe Sprache zurueck wie Huelle und Client', () => {
+  const vorgabe = (pfad: string, muster: RegExp): string | undefined => lies(pfad).match(muster)?.[1];
+  const client = vorgabe('packages/client/src/i18n/sprachen.ts', /VORGABE_SPRACHE: Sprache = '(\w+)'/);
+  assert.ok(client);
+  assert.equal(vorgabe(`${SWIFT}/Sprache.swift`, /static let vorgabe = "(\w+)"/), client);
+  assert.equal(vorgabe('apps/ios/Konfiguration/Info.plist', /<key>CFBundleDevelopmentRegion<\/key>\s*<string>(\w+)<\/string>/), client);
+});
+
 test('iOS: Texte im Code und im Katalog sind dieselben, und keiner steht fest im Code', () => {
   const quelle = swiftQuelle();
   const aufrufe = [...quelle.matchAll(/String\(localized: "((?:[^"\\]|\\.)*)"(, bundle: Sprache\.texte)?\)/g)];

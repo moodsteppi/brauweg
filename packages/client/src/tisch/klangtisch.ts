@@ -17,8 +17,14 @@ import { spiele } from '../klang';
  * Karte und Stich zu hören, obwohl gerade gar nichts passiert ist. Deshalb
  * steht jeder Merker anfangs auf `undefined` und wird beim ersten Durchlauf
  * nur gefüllt.
+ *
+ * Der Tisch zeichnet aber schon, bevor die erste Sicht da ist. Was am Stand
+ * der Partie hängt, wartet deshalb auf `bereit`. Sonst klänge ein fertiges
+ * Spiel jedes Mal neu, wenn man es wieder öffnet.
  */
 export function useTischklang(zustand: {
+  /** Ist eine Sicht da? Vorher sind die Werte nur leer. */
+  bereit: boolean;
   /** Karten im laufenden Stich. */
   stichKarten: number;
   /** Schlüssel des zuletzt abgeschlossenen Stichs, oder null. */
@@ -37,6 +43,7 @@ export function useTischklang(zustand: {
   fehler: string | null;
 }): void {
   const {
+    bereit,
     stichKarten,
     letzterStich,
     binDran,
@@ -51,20 +58,22 @@ export function useTischklang(zustand: {
   // des vollen Stichs, und das hat seinen eigenen Klang.
   const vorigeKarten = useRef<number | undefined>(undefined);
   useEffect(() => {
+    if (!bereit) return;
     const vorher = vorigeKarten.current;
     vorigeKarten.current = stichKarten;
     if (vorher === undefined) return;
     if (stichKarten > vorher) spiele('karte-legen');
-  }, [stichKarten]);
+  }, [bereit, stichKarten]);
 
   // Stich eingezogen.
   const vorigerStich = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    if (!bereit) return;
     const vorher = vorigerStich.current;
     vorigerStich.current = letzterStich;
     if (vorher === undefined) return;
     if (letzterStich && letzterStich !== vorher) spiele('stich-ein');
-  }, [letzterStich]);
+  }, [bereit, letzterStich]);
 
   /**
    * Man ist am Zug — der wichtigste Klang am ganzen Tisch. Wer nebenbei etwas
@@ -90,21 +99,23 @@ export function useTischklang(zustand: {
   // Rundenabrechnung erscheint.
   const vorigerAbschluss = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    if (!bereit) return;
     const vorher = vorigerAbschluss.current;
     vorigerAbschluss.current = abschluss;
     if (vorher === undefined) return;
     if (abschluss && abschluss !== vorher) spiele('runde-ende');
-  }, [abschluss]);
+  }, [bereit, abschluss]);
 
   // Partieende. `gewonnen` steht erst fest, wenn `partieFertig` gilt —
   // deshalb hängt der Effekt an beidem.
   const warFertig = useRef<boolean | undefined>(undefined);
   useEffect(() => {
+    if (!bereit) return;
     const vorher = warFertig.current;
     warFertig.current = partieFertig;
     if (vorher === undefined) return;
     if (partieFertig && !vorher) spiele(gewonnen === false ? 'niederlage' : 'sieg');
-  }, [partieFertig, gewonnen]);
+  }, [bereit, partieFertig, gewonnen]);
 
   // Abgelehnte Aktion. Bekommt einen eigenen Klang, weil die Meldung schnell
   // wieder weg ist und man sie am Handy leicht übersieht.

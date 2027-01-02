@@ -210,10 +210,11 @@ describe('Kegeln online: viele Würfe der anderen', () => {
     expect(screen.getByRole('button', { name: 'Wurf' })).toBeEnabled();
   });
 
-  it.each([[9, 9], [30, 2]])('zeigt nach dem Ende von %i verpassten Würfen noch %i, dann den Endstand', async (verpasst, gezeigt) => {
+  // Zu viert am Tisch drei andere mit je drei Würfen, beim Zuschauen vier.
+  it.each<[number, number, number | null]>([[9, 9, 0], [30, 2, 0], [12, 12, null]])('zeigt nach dem Ende von %i verpassten Würfen noch %i, dann den Endstand (Sitz %s)', async (verpasst, gezeigt, meinSitz) => {
     await oeffne();
     const wuerfe = Array.from({ length: verpasst }, (_, i) => eintrag(i + 1, 1 + (Math.floor(i / 3) % 3), { bot: true }));
-    zeige(wuerfe, null, { sitze: 4, fertig: true });
+    zeige(wuerfe, null, { meinSitz, sitze: 4, fertig: true });
     for (let i = 0; i < gezeigt; i++) {
       expect(screen.queryByRole('heading', { name: 'Spiel vorbei' })).toBeNull();
       beende();

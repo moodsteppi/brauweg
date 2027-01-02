@@ -202,7 +202,7 @@ export function Table({
   const lastKey = lastTrickNow
     ? lastTrickNow.played.map((p) => p.card.id).join('.')
     : null;
-  const { frozenKey, sweeping, skipFreeze } = useStichLiegen(lastKey, 1600);
+  const { frozenKey, sweeping, skipFreeze } = useStichLiegen(!!view, lastKey, 1600);
 
   /**
    * Genau EINE eigene Karte darf unterwegs sein. Ohne die Sperre schob ein
@@ -594,10 +594,12 @@ export function Table({
       ? (party?.standings?.find((s) => s.seat === view.seat)?.place ?? null)
       : null;
   useTischklang({
+    bereit: !!view,
     stichKarten: view?.view.round?.currentTrick.length ?? 0,
     letzterStich: lastKey,
-    binDran: view?.view.round?.isMyTurn ?? false,
-    gibtGerade: dealing,
+    // Nach einem Abbruch steht die Sicht noch mitten in der Runde.
+    binDran: !ende.vorbei && (view?.view.round?.isMyTurn ?? false),
+    gibtGerade: dealing && !ende.vorbei,
     abschluss: finishedKey,
     // Ein vorzeitiges Ende (mit `grund`) hat keinen Sieger, also auch keinen
     // Sieg- oder Niederlagenklang. Sonst klingt es mit dem Endstand.

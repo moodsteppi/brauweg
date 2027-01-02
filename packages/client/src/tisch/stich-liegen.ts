@@ -20,12 +20,14 @@ const GLEITEN_MS = 440;
  * Bildern. Auch `useLayoutEffect` hilft nicht: Er laeuft erst, wenn die Karten
  * schon entfernt sind.
  *
+ * @param bereit Ist eine Sicht da? Der Tisch zeichnet schon vorher.
  * @param lastKey Karten-Ids des letzten vollen Stichs, null ohne Stich. Der
- *   Wert beim ersten Rendern gilt als gesehen und bleibt nicht liegen.
+ *   Wert der ersten Sicht gilt als gesehen und bleibt nicht liegen.
  * @param liegeMs Liegezeit bis zum Gleiten.
  * @param liegeMsRuhig Liegezeit bei reduzierter Bewegung (dann ohne Gleiten).
  */
 export function useStichLiegen(
+  bereit: boolean,
   lastKey: string | null,
   liegeMs: number,
   liegeMsRuhig: number = liegeMs,
@@ -35,6 +37,7 @@ export function useStichLiegen(
   /** Bricht das Liegen ab: sofort gleiten. Null, solange nichts liegt. */
   skipFreeze: React.RefObject<(() => void) | null>;
 } {
+  const [warBereit, setWarBereit] = useState(bereit);
   const [seenKey, setSeenKey] = useState(lastKey);
   const [frozenKey, setFrozenKey] = useState<string | null>(null);
   const [sweeping, setSweeping] = useState(false);
@@ -42,7 +45,10 @@ export function useStichLiegen(
 
   // Zustand im Rendern setzen ist hier der vorgesehene Weg: React verwirft
   // diese Darstellung und rechnet neu, bevor irgendetwas ins DOM geht.
-  if (lastKey !== null && lastKey !== seenKey) {
+  if (bereit && !warBereit) {
+    setWarBereit(true);
+    setSeenKey(lastKey);
+  } else if (lastKey !== null && lastKey !== seenKey) {
     setSeenKey(lastKey);
     setFrozenKey(lastKey);
     setSweeping(false);

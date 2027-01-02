@@ -58,10 +58,47 @@ describe('Zuschauen', () => {
     zustand({ ich: null, zuschauer: true, hand: [], handPunkte: 0, letzterZug: { sitz: 0, art: 'klopfen' } });
     render(tisch());
     expect(screen.getByText('Sitz 0 macht zu!')).toBeTruthy();
+    // Die Hand dort ist verdeckt, also auch ihre Punkte.
+    expect(document.querySelector('.doko-me .muted')!.textContent).toBe('3 ♥');
+  });
+});
+
+describe('Der eigene Platz', () => {
+  it('sagt die neuen Karten auch dem an, der als Letzter geschoben hat', () => {
+    zustand({ letzterZug: { sitz: 0, art: 'frisch' } });
+    render(tisch());
+    expect(screen.getByText('Alle haben geschoben: drei neue Karten')).toBeTruthy();
+    expect(document.querySelector('.doko-me .muted')!.textContent).toBe('3 ♥ · 31 Punkte');
+  });
+
+  it('nennt ohne Karten keine Punkte', () => {
+    zustand({ hand: [], handPunkte: 0, leben: [-1, 3, 3] });
+    render(tisch());
+    expect(document.querySelector('.doko-me .muted')!.textContent).toBe('raus');
+  });
+
+  it('schreibt halbe Punkte mit Komma', () => {
+    zustand({ handPunkte: 30.5 });
+    render(tisch());
+    expect(document.querySelector('.doko-me .muted')!.textContent).toBe('3 ♥ · 30,5 Punkte');
+  });
+
+  it('meldet den eigenen Zug sonst nicht', () => {
+    zustand({ letzterZug: { sitz: 0, art: 'passen' } });
+    render(tisch());
+    expect(screen.queryByText(/schiebt/)).toBeNull();
   });
 });
 
 describe('Abrechnung', () => {
+  it('schreibt halbe Punkte mit Komma und bei Ausgeschiedenen keine', () => {
+    const wertung = { ...abrechnung(1), haende: [HAND, [], HAND], punkte: [30.5, 0, 31] };
+    zustand({ phase: 'wertung', amZug: null, leben: [3, -1, 3], wertung });
+    render(tisch());
+    const punkte = [...document.querySelectorAll('.mau-abrechnung tr')].map((zeile) => zeile.children[2]!.textContent);
+    expect(punkte).toEqual(['30,5', '', '31']);
+  });
+
   it('zeigt nach einer 31 beim Geben auch die nächste, wenn die erste weggetippt ist', async () => {
     zustand({ phase: 'wertung', amZug: null, runde: 1, wertung: abrechnung(1), weiterOffen: [0, 1, 2] });
     const { rerender } = render(tisch());

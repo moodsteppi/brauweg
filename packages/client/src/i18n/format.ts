@@ -29,8 +29,11 @@ const GEBIET_VORGABE: Record<Sprache, string> = {
  * und britische Schreibweise, wer `de-CH` hat, den Schweizer Tausendertrenner.
  * Passt keine Gerätesprache zur gewählten (Gerät Deutsch, Spiel fest auf
  * Englisch), gilt die Vorgabe der Sprache — nie die Region einer ANDEREN
- * Sprache: `en-DE` gäbe es zwar, aber dann stünde mitten im Englischen das
- * deutsche Komma.
+ * Sprache.
+ *
+ * Ein englisches Gerät in Deutschland meldet `en-DE`. `Intl` schreibt dann
+ * „1.234,5“, mitten im Englischen das deutsche Komma. Wo das so ist, gilt
+ * `en-GB`: englische Zahlen, Uhr und Datum wie in Europa üblich.
  */
 export function gebietsschema(sprache: Sprache, geraet: readonly string[]): string {
   for (const eintrag of geraet) {
@@ -39,7 +42,8 @@ export function gebietsschema(sprache: Sprache, geraet: readonly string[]): stri
     try {
       // Unterstrich (`en_GB`, so liefern es manche Hüllen) versteht Intl nicht.
       const [geprueft] = Intl.getCanonicalLocales(eintrag.replace(/_/g, '-'));
-      if (geprueft) return geprueft;
+      if (!geprueft) continue;
+      return sprache === 'en' && zahlFormat(geprueft).format(1.5).includes(',') ? 'en-GB' : geprueft;
     } catch {
       // Unbrauchbares Kürzel vom Gerät — dann die nächste Zeile oder die Vorgabe.
     }

@@ -1,15 +1,15 @@
 import Foundation
 
-/// Die Sprache der Huelle — nach derselben Regel wie der Client.
+/// Die Sprache der Huelle: nach dem Geraet, wie der Client bei „Automatisch“
+/// (`erkenneSprache` in packages/client/src/i18n/sprachen.ts). Die Wahl im Spiel
+/// kennt die Huelle nicht.
 ///
-/// iOS waehlt sonst selbst: Passt keine Geraetesprache, nimmt es die
-/// Entwicklungssprache, hier Deutsch. Der Client nimmt dann Englisch
-/// (`erkenneSprache` in packages/client/src/i18n/sprachen.ts). Auf einem
-/// franzoesischen Geraet stuende sonst ein deutscher Fehlerschirm vor einem
-/// englischen Spiel. Darum sucht die Huelle ihren Sprachordner selbst aus und
-/// gibt dem Client dieselbe Liste mit (`BRAUWEG_APP.sprachen`, Huelle.vorspann).
+/// Sie sucht ihren Sprachordner selbst aus und gibt dem Client dieselbe Liste
+/// mit (`BRAUWEG_APP.sprachen`, Huelle.vorspann). So sprechen Fehlerschirm und
+/// Spiel dieselbe Sprache, solange im Spiel nichts anderes gewaehlt ist.
 ///
-/// Nur die Systemabfragen (InfoPlist.xcstrings) waehlt iOS weiterhin allein.
+/// Nur die Systemabfragen (InfoPlist.xcstrings) waehlt iOS allein. Passt keine
+/// Geraetesprache, nimmt es CFBundleDevelopmentRegion, darum steht dort `en`.
 enum Sprache {
     static let verfuegbar = ["de", "en"]
     static let vorgabe = "en"
