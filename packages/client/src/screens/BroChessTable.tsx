@@ -178,7 +178,9 @@ export function BroChessTable({
 
   const spielerLeiste = (farbe: Farbe, platzAmBrett: 'oben' | 'unten'): React.JSX.Element => {
     const sitz = sitzVon(farbe);
-    const dran = !sicht.ende && sicht.amZug === farbe;
+    // Nicht `sicht.amZug`: Während beide ihre geheime Dame wählen, läuft am Server die Uhr
+    // des Sitzes aus `currentActor`, `amZug` steht dagegen schon fest auf Weiß.
+    const dran = !sicht.ende && view.currentActor === sitz;
     const ich = sicht.meineFarbe === farbe;
     const istBot = view.botSeats.includes(sitz) && !platz(farbe)?.accountId;
     // Wer Weiss spielt, hat schwarze Figuren geschlagen — und umgekehrt.
