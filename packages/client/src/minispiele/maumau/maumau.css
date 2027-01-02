@@ -75,6 +75,8 @@
 .mau-sieben.mau-farbe--H, .mau-sieben.mau-farbe--D { color: #fff; }
 
 .mau-anzahl { font-size: 0.75rem; opacity: 0.85; }
+/* Auf der Goldleiste dunkel wie der Name daneben. */
+.kt-platz.is-aktiv .mau-anzahl { color: #4a2a06; opacity: 1; }
 .mau-mau {
   margin-left: auto;
   padding: 0.1rem 0.6rem;
@@ -91,7 +93,11 @@
   gap: 0.5rem;
   padding: 0.3rem 0.6rem;
 }
-.mau-leiste button { min-width: 8rem; min-height: 2.6rem; }
+/* Drei Knöpfe zu je 8rem ragten bis 400 px Breite links und rechts aus dem Bild. */
+.mau-leiste button { min-width: min(8rem, calc((100% - 1rem) / 3)); min-height: 2.6rem; }
+@media (max-width: 430px) {
+  .mau-leiste button { padding-inline: 0.3rem; font-size: 0.9rem; }
+}
 
 /* ---- Wunschblatt und Abrechnung ---------------------------------------- */
 
