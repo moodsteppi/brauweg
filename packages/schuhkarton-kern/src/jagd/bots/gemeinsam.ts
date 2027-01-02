@@ -261,11 +261,19 @@ export interface Lage {
 /** Rechnet nur neu, wenn sich etwas bewegt hat. Je Bot-Fabrik einer, wie festmacher(). */
 export function lagemacher(): (stand: Hausstand) => Lage {
   const festFuer = festmacher();
-  let da = '', lage: Lage | null = null;
+  /** Die Werte vom letzten Mal, nicht der Stand selbst: Der ändert sich unter der Hand. */
+  const da: (number | string)[] = [];
+  let lage: Lage | null = null;
   return (stand) => {
-    const { dinge, streiche, flitzer, pflanze, terrarium, eimer } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer)], jetzt = `${auto.map((a) => `${a.x}:${a.z}`).join()} ${dinge.map((d) => `${d.lage}${d.x},${d.z}`).join()}`;
-    if (lage && jetzt === da) return lage;
-    da = jetzt;
+    const { dinge, streiche, flitzer, pflanze, terrarium, eimer } = stand, auto = [...autoFlaeche(streiche), ...(flitzer?.lage === 'steht' ? [flitzerFlaeche(flitzer)] : []), ...(pflanze?.stufe === 'gewachsen' ? [rankeFlaeche()] : []), ...klappenFlaeche(terrarium), ...eimerFlaeche(eimer)];
+    // Zahl für Zahl statt als ein langer Text: Gefragt wird je Bot und Takt.
+    let n = 0, gleich = true;
+    const merke = (wert: number | string): void => { if (da[n] !== wert) { da[n] = wert; gleich = false; } n++; };
+    merke(auto.length);
+    for (const a of auto) { merke(a.x); merke(a.z); }
+    for (const d of dinge) { merke(d.lage); merke(d.x); merke(d.z); }
+    if (da.length !== n) { da.length = n; gleich = false; }
+    if (lage && gleich) return lage;
     const { knoten, zellen } = netz(), zu = new Uint8Array(knoten.length), deckt = immerGedeckt().slice();
     /** Alle Knoten in diesem Umkreis eines Grundrisses. */
     const um = (f: Flaeche, rand: number, tu: (k: Knoten) => void): void => {
