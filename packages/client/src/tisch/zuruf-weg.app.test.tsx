@@ -63,6 +63,7 @@ function cambio(): React.JSX.Element {
         roundIndex: 0,
         totalRounds: 4,
         scores: {},
+        history: [],
         round: {
           phase: 'turn', legal: [], seat: 0, seats: [0, 1], dealer: 1, rs: {},
           hands: { 0: hand, 1: hand }, stockCount: 40, topDiscard: { id: 1, suit: 'C', rank: '7' },
