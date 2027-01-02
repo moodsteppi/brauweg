@@ -180,18 +180,18 @@ class Raum:
         # Kaffeetasse, steingrau gesprenkelt.
         s = glasur('tasse', '#7f95a0', 0.16)
         s.farbe(s.mix(s.spanne(s.zellen(5), 0.07, 0.11, 1, 0), '#8399a3', '#2f3b42'))
-        M = lage((3.05, 1.75, 0), dreh(z=-25))
+        M = lage((2.75, 2.9, 0), dreh(z=-25))
         o = drehkoerper('tasse', [(0.001, 0.1), (0.8, 0.1), (0.83, 0), (0.93, 0.03), (1.0, 0.25), (1.03, 1.3), (1.04, 2.05), (1.02, 2.1), (0.97, 2.09), (0.94, 2.0), (0.92, 0.35), (0.8, 0.22), (0.001, 0.2)], s.m, 90)
         stelle(o, M)
         linie('henkel', auf(M, [(0.98, 0, 1.75), (1.42, 0, 1.78), (1.66, 0, 1.3), (1.5, 0, 0.72), (0.98, 0, 0.5)]), 0.13, s.m)
         k = Stoff('kaffee', '#24120a', 0.06)
-        zylinder('kaffee', 0.925, 0.02, k.m, rund=0, ort=(3.05, 1.75, 1.72))
+        zylinder('kaffee', 0.925, 0.02, k.m, rund=0, ort=(2.75, 2.9, 1.72))
         # Küchenrolle auf dem Holzständer.
         kr = Stoff('kuechenrolle', '#f3f2ee', 0.95)
         kr.p.inputs['Subsurface Weight'].default_value = 0.15
         kr.p.inputs['Subsurface Radius'].default_value = (0.1, 0.1, 0.09)
         kr.relief(kr.zellen(5.5), 0.05, 0.5)
-        R0 = v(4.9, 3.9, 0)
+        R0 = v(-5.75, 4.4, 0)
         hz = Stoff('hell-holz', '#cfa878', 0.5)
         hz.farbe(hz.mix(hz.rauschen(1.4, mass=(4, 4, 0.3), stufen=4), '#b98f60', '#dcb98a'))
         zylinder('rollenfuss', 1.7, 0.3, hz.m, ort=R0 + (0, 0, 0.15), rund=0.06)
@@ -222,7 +222,7 @@ class Raum:
         o = netz('brot', p, f, br.m, verfeinern=1)
         q = p[:, 0][:, None] - np.array([-1.3, -0.4, 0.5, 1.4]) - 0.35 * p[:, 1][:, None]
         merke(o, 'schnitt', np.exp(-(q / 0.15) ** 2).max(1) * stufe(0.9, 1.4, p[:, 2]))
-        stelle(o, lage((1.5, 4.5, 0.02), dreh(z=10)))
+        stelle(o, lage((1.5, 4.9, 0.02), dreh(z=8)))
         # Müslischachtel, Fantasiedruck ohne Schrift: Schüssel, Halbkreis, Kringel.
         pk = Stoff('muesli', '#e0922f', 0.4, Coat_Weight=0.25)
         t = pk.k('ShaderNodeSeparateXYZ')
@@ -241,7 +241,7 @@ class Raum:
         pk.farbe(f)
         pk.relief(pk.rauschen(0.7), 0.12, 0.3)
         o = quader('muesli', (3.3, 1.1, 6.4), pk.m, 0.04)
-        stelle(o, lage((-1.6, 4.7, 3.2), dreh(z=7)))
+        stelle(o, lage((-2.75, 4.5, 3.2), dreh(z=9)))
         # Krümel. Die meisten liegen um den Toaster.
         rng = np.random.default_rng(6)
         ks = self.krumenstoff = Stoff('kruemel', '#a9692f', 0.85)
