@@ -339,3 +339,31 @@ test('eine Runde ohne gespeicherte Saat mischt wie bisher weiter', () => {
   // Festgehalten vom Stand vor der Umstellung.
   assert.deepEqual(reihenfolge(a).slice(-5), [11, 3, 6, 0, 7]);
 });
+
+const KEIN_PLATZ = [0.5, 1.5, 3.5, -1, -0.5, 4, 99, NaN, Infinity, '1', null, undefined] as number[];
+
+test('vom Ablagestapel nehmen geht nur auf einen Platz der Hand', () => {
+  for (const index of KEIN_PLATZ) {
+    assert.throws(() => apply(runde(), { type: 'takeDiscard', seat: 1, index }), /Ungueltiger Platz/, String(index));
+  }
+});
+
+test('tauschen geht nur auf einen Platz der Hand', () => {
+  const st = apply(runde(), { type: 'drawStock', seat: 1 });
+  for (const index of KEIN_PLATZ) {
+    assert.throws(() => apply(st, { type: 'swap', seat: 1, index }), /Ungueltiger Platz/, String(index));
+  }
+});
+
+test('Ziel einer Aktionskarte ist nur ein Platz der Hand', () => {
+  for (const [karte, seat] of [['C7', 1], ['C9', 2], ['C11', 2], ['C12', 2]] as const) {
+    const st = run(withStock(runde(), [c(karte)]), [
+      { type: 'drawStock', seat: 1 },
+      { type: 'discardDrawn', seat: 1 },
+    ]);
+    for (const index of KEIN_PLATZ) {
+      const targets = [{ seat, index }, { seat: 1, index: 0 }];
+      assert.throws(() => apply(st, { type: 'resolveAction', seat: 1, targets }), /Unzulaessiges Ziel/, `${karte} ${index}`);
+    }
+  }
+});

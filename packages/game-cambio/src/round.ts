@@ -222,6 +222,14 @@ export function targetCount(art: ActionKind, lookedAt: Slot | null): number {
   }
 }
 
+/**
+ * Ein Platz der Hand? Die Nummer kommt ueber die Leitung, der Typ `number`
+ * ist dort keine Zusage - deshalb `isInteger` statt nur der Grenzen.
+ */
+function istPlatz(index: number): boolean {
+  return Number.isInteger(index) && index >= 0 && index < HAND_SIZE;
+}
+
 /** Darf `slot` Ziel dieser Aktion sein? */
 export function zielErlaubt(
   state: RoundState,
@@ -230,7 +238,7 @@ export function zielErlaubt(
   lookedAt: Slot | null,
 ): boolean {
   if (!state.seats.includes(slot.seat)) return false;
-  if (slot.index < 0 || slot.index >= HAND_SIZE) return false;
+  if (!istPlatz(slot.index)) return false;
 
   switch (art) {
     case 'peekOwn':
@@ -388,7 +396,7 @@ function drawStock(state: RoundState): RoundState {
  */
 function takeDiscard(state: RoundState, index: number): RoundState {
   if (state.phase !== 'turn') fail('Nehmen geht nur zu Beginn des Zuges');
-  if (index < 0 || index >= HAND_SIZE) fail('Ungueltiger Platz');
+  if (!istPlatz(index)) fail('Ungueltiger Platz');
 
   const seat = state.turn;
   const genommen = topDiscard(state);
@@ -415,7 +423,7 @@ function callCambio(state: RoundState): RoundState {
 
 function swap(state: RoundState, index: number): RoundState {
   if (state.phase !== 'decide') fail('Tauschen geht nur mit gezogener Karte');
-  if (index < 0 || index >= HAND_SIZE) fail('Ungueltiger Platz');
+  if (!istPlatz(index)) fail('Ungueltiger Platz');
   const karte = state.drawn ?? fail('Keine gezogene Karte');
 
   const seat = state.turn;
