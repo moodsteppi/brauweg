@@ -208,8 +208,11 @@ function sichtbareplaetze(partie: FillerPartie, sitz: number): boolean[] {
    * Offene Spielart: alles sichtbar. Das ist der EINZIGE Unterschied zwischen
    * den beiden Modi — Regeln, Zuege, Bot und Brettaufbau sind identisch. Wer
    * hier einen zweiten Unterschied einbaut, hat zwei Spiele statt einem.
+   *
+   * Nach dem Ende liegt auch im Nebel alles offen: Zu verbergen gibt es dann
+   * nichts mehr, und man will sehen, wie der andere stand.
    */
-  if (liegtOffen(partie.regeln.variante)) return partie.besitzer.map(() => true);
+  if (partie.fertig || liegtOffen(partie.regeln.variante)) return partie.besitzer.map(() => true);
   const sichtbar = partie.besitzer.map((b) => b === sitz);
   for (let platz = 0; platz < partie.besitzer.length; platz++) {
     if (partie.besitzer[platz] !== sitz) continue;
@@ -267,8 +270,7 @@ function grundsicht(
  *
  * Anders als bei einem Kartenspiel unterscheiden sich die beiden Sichten
  * nicht in der Hand, sondern im AUSSCHNITT: Jeder sieht seinen eigenen Rand.
- * Am Ende der Partie faellt der Nebel — dann gehoert jedes Feld jemandem, und
- * jedes Feld grenzt an ein eigenes oder ist eines.
+ * Am Ende der Partie faellt der Nebel (`sichtbareplaetze`).
  */
 export function sichtFuer(partie: FillerPartie, sitz: number): FillerSicht {
   const sichtbar = sichtbareplaetze(partie, sitz);
@@ -301,8 +303,8 @@ export function sichtFuer(partie: FillerPartie, sitz: number): FillerSicht {
 export function zuschauerSicht(partie: FillerPartie): FillerSicht {
   // In der offenen Spielart gibt es nichts zu verbergen: Dort liegt das Brett
   // fuer die Spieler ohnehin offen, ein Zuschauer erfaehrt also nichts, was
-  // nicht schon beide wissen.
-  const offen = liegtOffen(partie.regeln.variante);
+  // nicht schon beide wissen. Nach dem Ende gilt das fuer jede Spielart.
+  const offen = partie.fertig || liegtOffen(partie.regeln.variante);
   return {
     ...grundsicht(partie, null),
     feld: partie.feld.map((f, platz) =>
