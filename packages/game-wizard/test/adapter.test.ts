@@ -50,6 +50,13 @@ test('Meta: vier Tischgroessen, Rotation 1, sinnvolle Rundenvorschlaege', () => 
   }
 });
 
+test('Meta: volle, halbe und kurze Partie wie in docs/wizard-spec.md, Abschnitt 8', () => {
+  assert.deepEqual(wizard.meta.suggestedRounds(3), [20, 10, 5]);
+  assert.deepEqual(wizard.meta.suggestedRounds(4), [15, 10, 5]);
+  assert.deepEqual(wizard.meta.suggestedRounds(5), [12, 8, 4]);
+  assert.deepEqual(wizard.meta.suggestedRounds(6), [10, 6, 3]);
+});
+
 test('Regelsatz: Vorgabe ist gueltig, Unsinn wird abgewiesen', () => {
   assert.deepEqual(wizard.validateConfig(DEFAULT_RULESET, 4, 15), []);
   assert.ok(wizard.validateConfig(null, 4, 15).length > 0);

@@ -128,12 +128,21 @@ export function rotationSize(): number {
   return 1;
 }
 
+/**
+ * Volle, halbe und kurze Partie je Sitzzahl, aus docs/wizard-spec.md,
+ * Abschnitt 8. Feste Zahlen: Gerechnet (voll / 2, voll / 4) kamen zu viert
+ * 8 und 4 heraus statt 10 und 5.
+ */
+const RUNDENVORSCHLAEGE: Readonly<Record<number, readonly number[]>> = {
+  3: [20, 10, 5],
+  4: [15, 10, 5],
+  5: [12, 8, 4],
+  6: [10, 6, 3],
+};
+
 /** Volle, halbe und kurze Partie. Erste Zahl ist die Vorgabe. */
 export function suggestedRounds(seats: number): number[] {
-  const voll = fullRounds(seats);
-  const halb = Math.max(1, Math.round(voll / 2));
-  const kurz = Math.max(1, Math.round(voll / 4));
-  return [...new Set([voll, halb, kurz])];
+  return [...(RUNDENVORSCHLAEGE[seats] ?? [fullRounds(seats)])];
 }
 
 export function makeRuleSet(patch: Partial<RuleSet> = {}): RuleSet {
