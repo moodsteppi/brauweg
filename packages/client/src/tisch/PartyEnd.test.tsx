@@ -71,6 +71,12 @@ describe('PartyEnd', () => {
     expect(screen.queryByRole('status')).toBeNull();
     expect(document.querySelector('.doko-fineprint')).toBeTruthy();
   });
+  it('normales Ende: solange der Server noch bucht, wird über Trophäen nichts behauptet', () => {
+    zeige(partei({ gewertet: true }));
+    expect(document.querySelector('.doko-fineprint')).toBeNull();
+    zeige(partei({ gewertet: false }));
+    expect(document.querySelector('.doko-fineprint')).toBeTruthy();
+  });
   it('Abbruch: Grund und wirklich gespielte Runden', () => {
     zeige(partei({}), { grund: GEGANGEN, runden: 3 });
     expect(screen.getByText(GEGANGEN)).toBeTruthy();

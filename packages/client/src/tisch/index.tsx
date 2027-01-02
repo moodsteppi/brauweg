@@ -806,9 +806,12 @@ export function PartyEnd({
   /*
    * Beim Abbruch kommt die Sicht kurz VOR der Partie-Nachricht mit den
    * Buchungen an. Leere Trophaeen heissen dann „noch nicht da“; „zaehlt nicht“
-   * steht deshalb nur da, wenn der Server es ausdruecklich sagt.
+   * steht deshalb nur da, wenn der Server es ausdruecklich sagt. Beim normalen
+   * Ende ist es dasselbe, solange er noch bucht. Nur ein alter Server, der
+   * `gewertet` nicht kennt, wird dort wie bisher gelesen.
    */
-  const ungewertet = !gewertet && (!abbruch || party?.gewertet === false);
+  const ungewertet =
+    !gewertet && !!party && (party.gewertet === false || (!abbruch && party.gewertet === undefined));
   const runden = abbruch ? abbruch.runden : view.view.totalRounds;
 
   /** Summe je Sitz: Platzierung und eventuelle Verlassen-Strafe zusammen. */
