@@ -85,7 +85,7 @@ export class Planetenfenster {
       tKarte0: { value: null }, tKarte1: { value: null }, tTreffer: { value: null },
     };
     // Am alten Handy weniger Schritte durch die Luft, durch den verschmolzenen Körper und weniger Glut am Ende.
-    const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 8 } : { LUFTSCHRITTE: 4, SCHRITTE: 26, FUNKENGLUT: 16, TREFFER_JE: 4, SPARSAM: 1 };
+    const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 8 } : { LUFTSCHRITTE: 4, SCHRITTE: 20, FUNKENGLUT: 16, TREFFER_JE: 4, SPARSAM: 1 };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE, defines: { LUFTSCHRITTE: schritte.LUFTSCHRITTE! } });
     this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
     this.netz = new Mesh(scheiben(), this.heil);

@@ -83,7 +83,10 @@ export const INKURSION_PUNKTE = /* glsl */ `
     // Im Sog dreht sich alles um die Blickachse, innen schneller.
     float w = uSog * 3.5 * exp(-length(p) / 4.0), cw = cos(w), sw = sin(w);
     p.xy = mat2(cw, sw, -sw, cw) * p.xy;
-    float welle = (rausch(p * 1.25 + vec3(0.0, uFunk * 0.35, uU * 25.0)) - 0.5) + 0.45 * (rausch(p * 3.1 - vec3(uFunk * 0.5, uU * 40.0, 0.0)) - 0.5);
+    float welle = rausch(p * 1.25 + vec3(0.0, uFunk * 0.35, uU * 25.0)) - 0.5;
+#ifndef SPARSAM
+    welle += 0.45 * (rausch(p * 3.1 - vec3(uFunk * 0.5, uU * 40.0, 0.0)) - 0.5);
+#endif
     for (int k = 0; k < 2; k++) d2[k] = (length(stauche(p - uErde[k])) - r) * 0.94;
     float weich2 = 0.05 + 2.4 * eins, h = clamp(0.5 + 0.5 * (d2.y - d2.x) / weich2, 0.0, 1.0);
     float d = mix(d2.y, d2.x, h) - weich2 * h * (1.0 - h);
@@ -157,6 +160,12 @@ export const INKURSION_PUNKTE = /* glsl */ `
     return c;
   }
 
+#ifdef SPARSAM
+  // Im kleinen Bild zerfielen hauchdünne Sprünge in Punkte, und einzelne weiße Bildpunkte würden beim Vergrößern zu Klötzchen.
+  const float RISSBREIT = 1.9; const float RISSHEISS = 0.74;
+#else
+  const float RISSBREIT = 1.0; const float RISSHEISS = 1.08;
+#endif
   /**
    * Gerissene Kruste über dem, was schon da ist (c). p: Ort, mass: Schollen je Einheit, hitze: wie heiß darunter. Die Fugen sind verschieden breit und hell, ihr Kern gelbweiß, sie
    * strahlen in die Ränder, und jede Scholle liegt ein wenig anders gekippt zum Licht.
@@ -165,7 +174,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
     vec3 x = p * mass + (vec3(rausch(p * mass * 1.7), rausch(p * mass * 1.7 + 4.0), rausch(p * mass * 1.7 + 8.0)) - 0.5) * 1.3;
     vec2 s = schollen(x);
     float streu = rausch(x * 0.6 + 2.0), stark = rausch(x * 1.4 + 11.0);
-    float breit = (0.012 + 0.3 * streu * streu * streu) * (0.35 + hitze);
+    float breit = (0.012 + 0.3 * streu * streu * streu) * (0.35 + hitze) * RISSBREIT;
     float kern = 1.0 - smoothstep(breit * 0.35, breit, s.x);
     // Gekippte Schollen: manche fangen Licht, manche liegen im Schatten, und an einer Seite steht eine helle Bruchkante.
     float kipp = s.y - 0.5;
@@ -173,7 +182,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
     platte += glut(0.2 + 0.25 * hitze) * smoothstep(0.05, 0.4, kipp) * (1.0 - smoothstep(breit, breit + 0.28, s.x)) * hitze;
     // Der Schein aus der Fuge auf die Ränder daneben.
     platte += vec3(0.75, 0.17, 0.02) * exp(-max(s.x - breit, 0.0) / (0.06 + 0.16 * streu)) * hitze * (0.35 + stark) * 0.65;
-    float heiss = clamp(hitze * (0.45 + 1.1 * stark) * (0.75 + 0.5 * (1.0 - s.x / max(breit, 1e-3))), 0.0, 1.08);
+    float heiss = clamp(hitze * (0.45 + 1.1 * stark) * (0.75 + 0.5 * (1.0 - s.x / max(breit, 1e-3))), 0.0, RISSHEISS);
     return mix(platte, glut(heiss), kern * smoothstep(0.08, 0.3, hitze * (0.4 + stark)));
   }
 
@@ -211,7 +220,9 @@ export const INKURSION_PUNKTE = /* glsl */ `
         float hitze = exp(-winkel * 1.0) * (1.0 - 0.3 * smoothstep(0.0, 0.25, uU - STOSS - 0.08));
         // Grobe Platten zuerst, darin feine Sprünge.
         c = gerissen(c, q, 5.5, clamp(hitze * 1.15 + 0.12, 0.0, 1.0), 0.8);
+#ifndef SPARSAM
         c = gerissen(c, q + 7.0, 15.0, hitze * 0.75, 0.35);
+#endif
         c += glut(hitze) * smoothstep(0.55, 1.0, hitze) * 0.45 * rausch(q * 24.0);
       }
       if (stoss < 1.0) {
@@ -231,8 +242,12 @@ export const INKURSION_PUNKTE = /* glsl */ `
     float h = clamp(hitze * (0.25 + 1.5 * fleck), 0.0, 1.05);
     float grund = rausch(fluss * 3.7) * 0.6 + rausch(fluss * 9.0) * 0.4;
     vec3 kruste = vec3(0.07, 0.033, 0.027) * (0.35 + 1.4 * grund) + glut(h * 0.5 * smoothstep(0.45, 0.9, grund));
+#ifdef SPARSAM
+    return gerissen(kruste, fluss * 0.5, 4.2, h, 0.9);
+#else
     vec3 c = gerissen(kruste, fluss * 0.5, 3.2, h, 0.9);
     return gerissen(c, fluss * 0.5 + 9.0, 8.0, h * 0.7, 0.3);
+#endif
   }
 
   // ---------------------------------------------------------------- Das Portal und der Raum dahinter
@@ -399,11 +414,9 @@ export const INKURSION_PUNKTE = /* glsl */ `
           gestalt(p, r, d2);
           k = d2.x < d2.y ? 0 : 1;
           q = normalize(stauche(p - uErde[k]));
-          const float E = 0.05; vec2 x;
-          vec3 n = normalize(vec3(
-            gestalt(p + vec3(E, 0.0, 0.0), r, x) - gestalt(p - vec3(E, 0.0, 0.0), r, x),
-            gestalt(p + vec3(0.0, E, 0.0), r, x) - gestalt(p - vec3(0.0, E, 0.0), r, x),
-            gestalt(p + vec3(0.0, 0.0, E), r, x) - gestalt(p - vec3(0.0, 0.0, E), r, x)));
+          // Die Neigung aus den vier Ecken eines Tetraeders: vier Proben statt sechs.
+          const float E = 0.05; const vec2 e = vec2(1.0, -1.0); vec2 x;
+          vec3 n = normalize(e.xyy * gestalt(p + e.xyy * E, r, x) + e.yyx * gestalt(p + e.yyx * E, r, x) + e.yxy * gestalt(p + e.yxy * E, r, x) + e.xxx * gestalt(p + e.xxx * E, r, x));
           farbe = boden(k, q, s, sonneJetzt, pixel * tp / (r * max(-dot(n, s), 0.1)));
           // An der Naht ist keine Oberfläche mehr, nur noch kochendes Gestein; das greift mit der Zeit um sich.
           float naht = exp(-abs(dot(p, ACHSE)) / (0.5 + 2.4 * eins)) + 0.35 * exp(-abs(d2.x - d2.y) / 0.8) + 0.7 * uSog + 0.35 * smoothstep(KERN, KERN + 0.05, uU);
