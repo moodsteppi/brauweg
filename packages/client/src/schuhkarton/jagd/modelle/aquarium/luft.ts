@@ -7,20 +7,24 @@
  */
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, ShaderMaterial, Vector4 } from 'three';
 
-import { BECKEN, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
+import { BECKEN, DECKEL, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import type { Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { kieshoehe, WASSER } from './mass';
 import { WASSER_GLSL, type Wasseruniformen } from './stoff';
 
-const ART = { scheibe: 0, haut: 1, spiegel: 2, strahl: 3, blase: 4, schwebt: 5, schub: 6 } as const;
+const ART = { scheibe: 0, haut: 1, spiegel: 2, strahl: 3, blase: 4, schwebt: 5, schub: 6, tropfen: 7, rand: 8 } as const;
 /** So viele Ringe laufen höchstens zugleich über die Wasserhäute, und so viele Schübe Blasen gibt es (beim Hineingehen, aus der Truhe, unter der Hand). */
 export const RINGE = 6, SCHUEBE = 8;
+/** So viele Platscher sind zugleich zu sehen. */
+const PLATSCHER = 2;
+/** Der Umriss vom Deckel fürs Alien liegt knapp darüber: In derselben Höhe stritte er mit dem Blech. */
+const RANDHOCH = DECKEL.hoehe + 0.04;
 const HAUT_Z = BECKEN.z0 + BECKEN.glas / 2;
 
 const VERTEX = /* glsl */ `
   attribute float aArt; attribute vec2 aFeld; attribute vec2 aMass; attribute vec3 aZiel; attribute vec3 aTon;
-  uniform vec4 uRing[${RINGE}]; uniform vec4 uBeule[2]; uniform vec4 uSchub[${SCHUEBE}];
+  uniform vec4 uRing[${RINGE}]; uniform vec4 uBeule[2]; uniform vec4 uSchub[${SCHUEBE}]; uniform vec4 uPlatsch[${PLATSCHER}];
   varying float vArt, vHell; varying vec2 vFeld, vMass; varying vec3 vOrt, vTon;
   ${WASSER_GLSL}
   void main() {
@@ -40,7 +44,11 @@ const VERTEX = /* glsl */ `
       heraus = aFeld * r * vec2(1.0 + 0.12 * sin(uUhr * 7.0 + aZiel.y * 50.0), 1.0) * smoothstep(0.0, 0.04, p) * smoothstep(1.0, 0.985, p);
     } else if (aArt > 4.5 && aArt < 5.5) {
       float s = aMass.y; o += aZiel * vec3(sin(uUhr * 0.17 + s), sin(uUhr * 0.23 + s * 2.3), cos(uUhr * 0.19 + s * 1.7)); vHell = 0.5 + 0.5 * sin(uUhr * 0.8 + s * 5.0); heraus = aFeld * aMass.x;
-    } else if (aArt > 5.5) {
+    } else if (aArt > 6.5 && aArt < 7.5) {
+      // Ein Tropfen vom Platscher: aZiel.x sagt, von welchem; die inneren fliegen hoch, die äußeren weit.
+      vec4 q = uPlatsch[int(aZiel.x + 0.5)]; float alt = uUhr - q.w, a = aZiel.z * 2.4, aussen = aZiel.y; vec3 v = vec3(sin(a) * (0.5 + 1.1 * aussen), 4.3 - 2.0 * aussen, cos(a) * (0.5 + 1.1 * aussen));
+      o = q.xyz + v * alt - vec3(0.0, 6.0 * alt * alt, 0.0); heraus = aFeld * aMass.x * vec2(0.8, 1.25) * step(0.0, alt) * step(alt, 1.2) * step(q.y - 0.05, o.y);
+    } else if (aArt > 5.5 && aArt < 6.5) {
       // Ein Schub: aZiel.x sagt, welcher; er stiebt auseinander und steigt dann.
       vec4 q = uSchub[int(aZiel.x + 0.5)]; float alt = uUhr - q.w, p = alt / (1.3 + aZiel.y), s = aZiel.z; vec3 weg = vec3(sin(s * 7.1), cos(s * 3.7) * 0.5, cos(s * 5.3));
       o = q.xyz + weg * (1.0 - exp(-alt * 5.0)) * (0.25 + 0.3 * aZiel.y) + vec3(0.06 * sin(alt * 6.0 + s), alt * (0.55 + 0.6 * aZiel.y) + alt * alt * 0.35, 0.05 * cos(alt * 5.0 + s));
@@ -51,7 +59,7 @@ const VERTEX = /* glsl */ `
     gl_Position = projectionMatrix * ort;
   }`;
 const FRAGMENT = /* glsl */ `
-  uniform float uFein; uniform vec4 uRing[${RINGE}];
+  uniform float uFein; uniform vec4 uRing[${RINGE}]; uniform vec4 uPlatsch[${PLATSCHER}];
   varying float vArt, vHell; varying vec2 vFeld, vMass; varying vec3 vOrt, vTon;
   ${WASSER_GLSL}
   // Alles hier rechnet in Bildschirmwerten wie die Grafikkarte beim Mischen; nur der Wasserton kommt aus dem anderen Raum.
@@ -86,15 +94,29 @@ const FRAGMENT = /* glsl */ `
       // Der Spiegel von unten: silbern und hell, steil darüber ein Fenster in den Raum, flach davon weg nur Glanz.
       float n = lichtnetz(vOrt.xz * 0.95, 0.1), g = wrausch(vOrt.xz * vec2(1.3, 3.1) + uUhr * 0.4), steil = smoothstep(0.55, 0.85, abs(blick.y));
       c = vec4(mix(vec3(0.33, 0.78, 0.84), vec3(0.95, 1.0, 1.0), max(n * 0.9, smoothstep(0.62, 0.7, g) * 0.7)), mix(0.92, 0.6, steil));
-      if (drin) { float t = wassertrueb(vOrt) * 0.75; c.rgb = mix(c.rgb, schirm(wasserton(vOrt)) * 1.15, t); } else c.a *= 0.25;
+      bool drueber = cameraPosition.y > WBIS.y;
+      if (drin) { float t = wassertrueb(vOrt) * 0.75; c.rgb = mix(c.rgb, schirm(wasserton(vOrt)) * 1.15, t); }
+      else if (drueber) {
+        // Von oben: ein klares Becken mit Wellen. Steil schaut man hinein, flach spiegelt sich die Lampe; auf den Kämmen blitzt es.
+        vec2 p = vOrt.xz; float w1 = wrausch(p * 1.1 + vec2(uUhr * 0.5, uUhr * 0.2)), w2b = wrausch(p * 2.3 - vec2(uUhr * 0.35, -uUhr * 0.45)), welle = w1 * 0.65 + w2b * 0.35, flach = 1.0 - abs(blick.y);
+        c = vec4(mix(vec3(0.13, 0.6, 0.7), vec3(0.5, 0.92, 0.94), smoothstep(0.35, 0.68, welle)), 0.3 + 0.45 * flach * flach);
+        c = mix(c, vec4(0.96, 1.0, 1.0, 0.85), max(lichtnetz(p * 1.2, 0.05) * 0.5, smoothstep(0.7, 0.74, welle)));
+        float rohr = smoothstep(0.16, 0.04, abs(vOrt.z - 62.9 + (welle - 0.5) * 1.1)); c = mix(c, vec4(1.0, 1.0, 0.97, 0.9), rohr * 0.55);
+      } else c.a *= 0.25;
+      // Wo jemand hineinsprang, laufen Ringe nach außen, und in der Mitte schäumt es.
+      for (int i = 0; i < ${PLATSCHER}; i++) { float alt = uUhr - uPlatsch[i].w; if (alt < 0.0 || alt > 2.4) continue; float d = distance(vOrt.xz, uPlatsch[i].xz), weg = 1.0 - alt / 2.4, ring = smoothstep(0.16, 0.04, abs(d - alt * 1.9)) + 0.7 * smoothstep(0.12, 0.03, abs(d - alt * 1.25)), schaum = smoothstep(0.75 + alt * 0.5, 0.1, d) * step(0.42, wrausch(vOrt.xz * 6.0 + alt * 2.0)); c = mix(c, vec4(1.0, 1.0, 1.0, 0.95), min(1.0, ring + schaum) * weg); }
       c.a *= 1.0 - smoothstep(0.0, 0.25, uTief);
     } else if (vArt < 3.5) {
       float x = vFeld.x, y = vFeld.y, s = 0.5 + 0.5 * sin(uUhr * 0.33 + vMass.y * 3.0) * sin(uUhr * 0.21 + vMass.y * 7.0), nah = smoothstep(0.6, 2.6, distance(cameraPosition, vOrt));
       c = vec4(vTon, 0.2 * s * nah * pow(1.0 - y, 0.8) * (1.0 - x * x) * (0.7 + 0.3 * sin(x * 7.0 + uUhr * 0.5 + vMass.y)) * (1.0 - uTief));
+    } else if (vArt > 7.5) {
+      // Nur für das Alien: der Umriss vom Deckel, sonst stünde dort jemand in der Luft.
+      c = vec4(0.79, 0.86, 0.93, 0.75 * smoothstep(0.5, 1.0, uTief));
     } else if (vArt < 4.5 || vArt > 5.5) {
       float r = length(vFeld); if (r > 1.0) discard;
       c = r > 0.8 ? vec4(0.1, 0.36, 0.52, 0.7) : vec4(0.8, 0.98, 1.0, r > 0.58 ? 0.6 : 0.2);
       if (length(vFeld - vec2(-0.32, 0.34)) < 0.2) c = vec4(1.0);
+      if (vArt > 6.5) c = mix(c, vec4(0.72, 0.95, 1.0, 0.95), step(r, 0.8) * 0.5);
       c.a *= 1.0 - wassertrueb(vOrt) * 0.8;
     } else { float r = length(vFeld); if (r > 1.0) discard; c = vec4(vTon, (1.0 - r) * (0.25 + 0.5 * vHell) * (1.0 - wassertrueb(vOrt))); }
     if (c.a < 0.004) discard;
@@ -120,9 +142,13 @@ function form(fein: boolean): BufferGeometry {
   for (let i = 0, n = fein ? 70 : 26; i < n; i++) { const x = W.x0 + 0.5 + ((i * 3.77) % 15.6), z = W.z0 + 0.5 + ((i * 1.93) % 5.1); punkt(ART.schwebt, [x, kieshoehe(x, z) + 0.6 + ((i * 2.31) % 9.6), z], [0.022 + 0.02 * ((i * 5) % 4) / 3, i * 1.7], [0.5, 0.4, 0.4], i % 3 ? '#d8fff2' : '#ffe9c8'); }
   for (let s = 0; s < SCHUEBE; s++) for (let j = 0, n = fein ? 12 : 7; j < n; j++) punkt(ART.schub, [W.x0, 1, W.z0], [0.03 + 0.055 * ((j * 3) % 5) / 4, 0], [s, (j * 0.37) % 1, j * 1.31 + s]);
 
+  for (let s = 0; s < PLATSCHER; s++) for (let j = 0, n = fein ? 14 : 8; j < n; j++) punkt(ART.tropfen, [W.x0, 1, W.z0], [0.035 + 0.05 * ((j * 3) % 4) / 3, 0], [s, ((j * 5) % 9) / 9, j + s * 0.4]);
+  const flach = (a: number, b: number, c: number, d: number): void => viereck(ART.rand, [[a, RANDHOCH, d], [b, RANDHOCH, d], [b, RANDHOCH, c], [a, RANDHOCH, c]], RUNDUM, [1, 1]), K = DECKEL.luke, e = 0.16;
+  for (const [q, s] of [[BECKEN, 1], [K, -1]] as const) { flach(q.x0, q.x1, q.z0, q.z0 + e * s); flach(q.x0, q.x1, q.z1 - e * s, q.z1); flach(q.x0, q.x0 + e * s, q.z0, q.z1); flach(q.x1 - e * s, q.x1, q.z0, q.z1); }
+
   const scheibe = (a: Zwei, b: Zwei, y0: number, y1: number, ab: number): void => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); viereck(ART.scheibe, [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], [[ab, y0], [ab + l, y0], [ab + l, y1], [ab, y1]], [b[1] === a[1] ? 10 : 1, 1]); };
   // Die Nordscheibe in Feldern um die beiden Öffnungen herum; die Zählung läuft durch, sonst brächen die Glanzstreifen an jeder Kante ab.
-  const nord = (a: number, b: number, y0: number, y1: number): void => scheibe([a, z0], [b, z0], y0, y1, a), D = BECKEN.hoehe - 0.03;
+  const nord = (a: number, b: number, y0: number, y1: number): void => scheibe([a, z0], [b, z0], y0, y1, a), D = DECKEL.hoehe - DECKEL.dicke;
   nord(x0, o.x0, 0.28, D); nord(o.x0, o.x1, 0.28, o.y0); nord(o.x0, o.x1, o.y1, D); nord(o.x1, u.x0, 0.28, D); nord(u.x0, u.x1, u.y1, D); nord(u.x1, BECKEN.x1, 0.28, D);
   scheibe([x0, BECKEN.z1], [x0, z0], 0.28, D, 3);
   for (const h of [u, o]) { const nx = fein ? 14 : 8, ny = fein ? 15 : 9, b = h.x1 - h.x0, t = h.y1 - h.y0, reihe: number[][] = []; for (let j = 0; j <= ny; j++) reihe.push(Array.from({ length: nx + 1 }, (_, i) => ecke([h.x0 + (b * i) / nx, h.y0 + (t * j) / ny, z0], ART.haut, [(b * i) / nx, (t * j) / ny], [b, t], [0, 0, 0], '#ffffff'))); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) index.push(reihe[j]![i]!, reihe[j]![i + 1]!, reihe[j + 1]![i + 1]!, reihe[j]![i]!, reihe[j + 1]![i + 1]!, reihe[j + 1]![i]!); }
@@ -139,25 +165,28 @@ export interface Aquariumluft {
   ring(x: number, y: number, staerke: number): void;
   /** Ein Schub Blasen. */
   schub(ort: Punkt3): void;
+  /** Jemand springt von oben hinein. */
+  platsch(ort: Punkt3): void;
   /** So weit drückt jemand die untere (0) oder obere (1) Haut ein; `weit` in Metern, nach innen positiv. */
   beule(nr: 0 | 1, x: number, y: number, weit: number): void;
   neu(): void;
   entsorgen(): void;
 }
 export function baueAquariumluft(u: Wasseruniformen, fein: boolean): Aquariumluft {
-  const ringe = Array.from({ length: RINGE }, () => new Vector4(0, 0, -99, 0)), beulen = [new Vector4(), new Vector4()], schuebe = Array.from({ length: SCHUEBE }, () => new Vector4(0, 0, 0, -99));
-  const stoff = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...u, uFein: { value: Number(fein) }, uRing: { value: ringe }, uBeule: { value: beulen }, uSchub: { value: schuebe } } });
+  const ringe = Array.from({ length: RINGE }, () => new Vector4(0, 0, -99, 0)), beulen = [new Vector4(), new Vector4()], platscher = Array.from({ length: PLATSCHER }, () => new Vector4(0, 0, 0, -99)), schuebe = Array.from({ length: SCHUEBE }, () => new Vector4(0, 0, 0, -99));
+  const stoff = new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...u, uFein: { value: Number(fein) }, uRing: { value: ringe }, uBeule: { value: beulen }, uSchub: { value: schuebe }, uPlatsch: { value: platscher } } });
   // Der freie Blick lässt es stehen, wenn es zwischen Kamera und Figur liegt (freiblick.ts): Durch Wasser und Glas sieht man ja hindurch.
   stoff.name = 'aquariumwasser';
   const netz = new Mesh(form(fein), stoff);
   netz.name = 'aquariumluft'; netz.renderOrder = 1.6; netz.frustumCulled = false; netz.raycast = () => {};
-  let r = 0, s = 0;
+  let r = 0, s = 0, t = 0;
   return {
     netz,
     ring(x, y, staerke) { ringe[r++ % RINGE]!.set(x, y, u.uUhr.value, staerke); },
     schub({ x, y, z }) { schuebe[s++ % SCHUEBE]!.set(x, y, z, u.uUhr.value); },
+    platsch({ x, z }) { platscher[t++ % PLATSCHER]!.set(x, WASSER.y1, z, u.uUhr.value); },
     beule(nr, x, y, weit) { beulen[nr]!.set(x, y, weit, 0); },
-    neu() { for (const v of ringe) v.z = -99; for (const v of schuebe) v.w = -99; },
+    neu() { for (const v of ringe) v.z = -99; for (const v of platscher) v.w = -99; for (const v of schuebe) v.w = -99; },
     entsorgen() { netz.geometry.dispose(); stoff.dispose(); netz.removeFromParent(); },
   };
 }
