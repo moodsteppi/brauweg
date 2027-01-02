@@ -4,7 +4,7 @@
  *
  * Alles ist `spitz`: Im Wasser zieht sich niemand an einer Kante hinauf, man schwimmt darüber.
  */
-import { BECKEN, DECKEL, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT, WASSERSPIEGEL, WRACK } from './aquarium.js';
+import { BECKEN, DECKEL, FILTERKASTEN, RIFFHOEHLE, RIFFSIMS, STEGBRETT, WASSERHAUT, WASSERSPIEGEL, WRACK } from './aquarium.js';
 import { KLETTERKABEL, KLETTERSTELLE } from './technik.js';
 import type { Flaeche, Punkt3 } from './typen.js';
 import { KLETTERN } from './werte.js';
@@ -25,6 +25,7 @@ export const BECKENKOERPER: readonly Flaeche[] = [
   block('hoehle-sturz', RIFFHOEHLE.x1 - WAND, RIFFHOEHLE.x1, mund.z0, mund.z1, mund.hoch, dach), block('hoehle-dach', x0 + glas, RIFFHOEHLE.x1 - WAND, RIFFHOEHLE.z0 + WAND, RIFFHOEHLE.z1, hoch, dach),
   // Darüber das Riff bis zum Sims, auf dem eine Kiste steht.
   block('sims', x0 + glas, RIFFSIMS.x1, RIFFSIMS.z0, z1, dach, RIFFSIMS.hoehe),
+  block('filter', FILTERKASTEN.x0, FILTERKASTEN.x1, FILTERKASTEN.z0, z1, FILTERKASTEN.y0, FILTERKASTEN.y1),
   { ...block('wrack', WRACK.x - WRACK.r, WRACK.x + WRACK.r, WRACK.z - WRACK.r, WRACK.z + WRACK.r, 0, WRACK.hoehe), rund: true },
 ];
 /** Außen davor: das Brett vom Tisch zur oberen Wasserhaut. Es stößt an beide, dazwischen ist kein Spalt. */
