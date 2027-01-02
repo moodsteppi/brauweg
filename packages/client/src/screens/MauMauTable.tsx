@@ -136,7 +136,10 @@ export function MauMauTable({
     );
   }
 
-  const ende = partieEnde(view, v.fertig, table, { gespielt: v.verlauf.length, geplant: v.runden });
+  // Wie `letzteRunde` im Modul: Mit erreichter Punktegrenze ist die Partie zu Ende gespielt.
+  const grenze = v.regeln.bisPunkte > 0 && Math.max(...v.punkte) >= v.regeln.bisPunkte;
+  const gespielt = v.verlauf.length;
+  const ende = partieEnde(view, v.fertig, table, { gespielt, geplant: grenze ? gespielt : v.runden });
   // Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie wegtippt.
   const schlussblatt = ende.abgebrochen && v.pause && !!v.ergebnis && !abrechnungWeg;
   if (ende.vorbei && !schlussblatt) {

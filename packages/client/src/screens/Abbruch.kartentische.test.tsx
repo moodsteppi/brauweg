@@ -3,7 +3,8 @@ import { cambio } from '@brauweg/game-cambio';
 import { maumau } from '@brauweg/game-maumau';
 import { schwimmen } from '@brauweg/game-schwimmen';
 import { skat } from '@brauweg/game-skat';
-import { vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('../useTable', async (original) => {
   const { leitung } = await import('./abbruch-probe');
@@ -19,7 +20,8 @@ vi.mock('../api', async (original) => ({
 }));
 
 import { deckForGame } from '../decks';
-import { pruefeAbbruch } from './abbruch-probe';
+import { t } from '../i18n';
+import { ohneBewegung, pruefeAbbruch, stelle } from './abbruch-probe';
 import { BauernskatTable } from './BauernskatTable';
 import { CambioTable } from './CambioTable';
 import { MauMauTable } from './MauMauTable';
@@ -47,6 +49,21 @@ pruefeAbbruch('Mau-Mau', {
   rundenSatz: '2 Runden gespielt.',
   normal: '4 Runden gespielt.',
   zeichne: () => <MauMauTable {...tisch} deck={deckForGame('maumau', null)} />,
+});
+
+afterEach(cleanup);
+
+it('Mau-Mau: Ist die Punktegrenze erreicht, fehlt keine Runde, auch wenn jemand gegangen ist', async () => {
+  ohneBewegung();
+  const zeichne = (): React.JSX.Element => <MauMauTable {...tisch} deck={deckForGame('maumau', null)} />;
+  const config = { ...maumau.defaultConfig(), bisPunkte: 1 };
+  stelle({ modul: maumau, sitze: 3, config, bis: { runden: 1 }, rundenSatz: null, zeichne }, { leftSeats: [1] });
+  await act(async () => void render(zeichne()));
+  const weiter = screen.getAllByRole('button', { name: /^Weiter/ });
+  await act(async () => void fireEvent.click(weiter[weiter.length - 1]!));
+  expect(screen.getByRole('button', { name: t('tisch.ende.zurLobby') })).toBeInTheDocument();
+  expect(screen.queryByText(t('tisch.ende.ausgestiegen'))).toBeNull();
+  expect(screen.queryByText(t('tisch.ende.vorzeitig'))).toBeNull();
 });
 
 pruefeAbbruch('Cambio', {
