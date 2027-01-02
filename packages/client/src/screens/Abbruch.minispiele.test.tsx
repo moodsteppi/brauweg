@@ -2,7 +2,8 @@ import { brobluff } from '@brauweg/game-brobluff';
 import { dreckbro } from '@brauweg/game-dreckbro';
 import { mememory } from '@brauweg/game-mememory';
 import { partykiste } from '@brauweg/game-partykiste';
-import { vi } from 'vitest';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../useTable', async (original) => {
   const { leitung } = await import('./abbruch-probe');
@@ -32,7 +33,7 @@ vi.mock('../api', async (original) => ({
   },
 }));
 
-import { pruefeAbbruch } from './abbruch-probe';
+import { type Abbruchfall, leitung, ohneBewegung, pruefeAbbruch, stelle } from './abbruch-probe';
 import { BroBluffTable } from './BroBluffTable';
 import { DreckBroTable } from './DreckBroTable';
 import { Mememory } from './Mememory';
@@ -40,13 +41,32 @@ import { Partykiste } from './Partykiste';
 
 const nichts = (): void => undefined;
 
-pruefeAbbruch('Partykiste', {
+const kiste: Abbruchfall = {
   modul: partykiste,
   sitze: 4,
   bis: { runden: 1 },
   rundenSatz: 'Eine Runde gespielt.',
   normal: 'Endstand',
   zeichne: () => <Partykiste startTisch="probe" onBack={nichts} />,
+};
+pruefeAbbruch('Partykiste', kiste);
+
+describe('Was beim Abbruch weiterläuft und was nicht', () => {
+  beforeEach(ohneBewegung);
+  afterEach(cleanup);
+
+  it('Partykiste: Der letzte Wurf wird auch über dem Ende angesagt', async () => {
+    stelle(kiste, { finished: false });
+    const bild = render(kiste.zeichne());
+    await act(async () => undefined);
+    expect(document.querySelector('[data-pk-letzter]')).toBeNull();
+    stelle(kiste, { leftSeats: [1] });
+    const { view } = leitung.jetzt as { view: { view: object } };
+    Object.assign(view.view, { letzterWurf: { nr: 99, rundeNr: 0, sitz: 2, trinkt: false, schlucke: 0 } });
+    await act(async () => bild.rerender(kiste.zeichne()));
+    expect(document.querySelector('.doko-end-card')).not.toBeNull();
+    expect(document.querySelector('[data-pk-letzter]')).not.toBeNull();
+  });
 });
 
 pruefeAbbruch('Mememory', {

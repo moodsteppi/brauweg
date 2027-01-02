@@ -130,6 +130,14 @@ const knoepfe = (): string[] => screen.queryAllByRole('button').map((k) => k.tex
 const fertigKnopf = (): HTMLElement | null => screen.queryByRole('button', { name: t('tisch.ende.zurLobby') });
 const siegklaenge = (): unknown[] => leitung.spiele.mock.calls.filter(([n]) => /sieg|niederlage/.test(String(n)));
 
+/** jsdom kennt matchMedia nicht. Reduzierte Bewegung: nichts zum Abwarten. */
+export function ohneBewegung(): void {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (q: string) => ({ matches: true, media: q, addEventListener: nichts, removeEventListener: nichts, addListener: nichts, removeListener: nichts }),
+  });
+}
+
 export function pruefeAbbruch(name: string, fall: Abbruchfall): void {
   const zeige = async (lage: Lage = {}): Promise<void> => {
     stelle(fall, lage);
@@ -156,11 +164,7 @@ export function pruefeAbbruch(name: string, fall: Abbruchfall): void {
     beforeEach(() => {
       leitung.send.mockReset();
       leitung.spiele.mockReset();
-      // jsdom kennt matchMedia nicht. Reduzierte Bewegung: nichts zum Abwarten.
-      Object.defineProperty(window, 'matchMedia', {
-        configurable: true,
-        value: (q: string) => ({ matches: true, media: q, addEventListener: nichts, removeEventListener: nichts, addListener: nichts, removeListener: nichts }),
-      });
+      ohneBewegung();
     });
     afterEach(cleanup);
 

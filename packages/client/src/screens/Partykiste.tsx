@@ -558,14 +558,18 @@ export function Partykiste({
      hat niemand gewonnen. */
   if (ende.abgebrochen && tisch.view) {
     return (
-      <AbbruchEnde
-        view={tisch.view}
-        party={tisch.party}
-        table={tisch.table}
-        grund={ende.grund}
-        runden={gespielt}
-        onLeave={verlasseUndZurueck}
-      />
+      <>
+        <AbbruchEnde
+          view={tisch.view}
+          party={tisch.party}
+          table={tisch.table}
+          grund={ende.grund}
+          runden={gespielt}
+          onLeave={verlasseUndZurueck}
+        />
+        {/* Der letzte Wurf faellt genau beim Umschalten auf das Ende, auch hier. */}
+        <LetzterSchicht wurf={angesagt} sitze={sitze} ich={sicht.sitz} trinkmodus={sicht.trinkmodus} onZu={schliessen} />
+      </>
     );
   }
 
