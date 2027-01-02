@@ -74,7 +74,7 @@ import { TUERBLICK } from './modelle/sabotage/badablauf';
 import type { Sabotagelage } from './modelle/sabotage/maschinen';
 import type { Besucher } from './modelle/stadt';
 import { Figurenwache, umFuesse, umGelenke, type Bewacht } from './figurenwache';
-import { auskunft, imHaus } from './modelle/raumblick';
+import { auskunft, imHaus, Sichtgruppe } from './modelle/raumblick';
 import { SCHILDER } from './modelle/schilder';
 import { nimmVorrat, type Jagdvorrat } from './modelle/vorrat';
 import { VORWELLEN, wellenstart } from './modelle/welle';
@@ -88,6 +88,7 @@ import { FARBENDE, FARBFILM, FLUCHTFILM, GLASFILM, KREATURFILM, Sabotagefilm, ST
 import type { Ablaufbild, Spielablauf } from './spielablauf';
 import { nochOffen, waffenlagen, zielOrt } from './waffenlage';
 import { Nahblick } from './terrarium/nahblick';
+import type { Spaeteres } from './modelle/planet/fenster';
 import { markenaufgabe, ringlage } from './modelle/planet/ringblick';
 import { dammbild, kurbelaufgabe, Kurbelblick } from './modelle/wildgarten/kurbelblick';
 import { klebende, wandlageVon, zerbroeselt } from './wandkleben';
@@ -677,28 +678,39 @@ export class Szene {
       .flatMap((o) => (einzeln && o.parent !== this.figuren.gruppe ? netze(o) : [o]));
     this.kamera.position.set(MITTE.x, 22, TERRARIENRAUM.z1 + 12);
     this.kamera.lookAt(MITTE.x, 0, MITTE.z);
+    const wandelbar: Object3D[] = [], je = (o: Object3D, zeige: () => void): void => (o.userData.spaeter as Spaeteres)(zeige, this.v.rolle === 'mensch');
+    this.szene.traverse((o) => { if (o.userData.spaeter) wandelbar.push(o); });
     if (einzeln) {
       for (const o of stuecke) { this.renderer.compile(o, this.kamera, this.szene); yield; }
+      for (const o of wandelbar) { je(o, () => this.renderer.compile(o, this.kamera, this.szene)); yield; }
       // `isReady` fragt nur nach, statt zu warten; die Typen von three kennen es nicht.
       const uebersetzt = (): boolean => (this.renderer.info.programs as unknown as { isReady(): boolean }[] | null ?? []).every((p) => p.isReady());
       for (let i = 0; i < GEDULD && !uebersetzt(); i++) yield;
     }
     this.renderer.setViewport(0, 0, 1, 1);
     if (!einzeln) this.zeichneProbe(); else for (const o of stuecke) { this.zeichneProbe(stuecke, o); yield; }
+    for (const o of wandelbar) { je(o, () => this.zeichneProbe(stuecke, o)); yield; }
     this.groesse();
   }
-  /** Alles zeigen, auch Verstecktes; mit `nur` von allen Stücken bloß dieses eine. */
+  /**
+   * Alles zeigen, auch Verstecktes; mit `nur` von allen Stücken bloß das, zu dem es gehört. Die Sichtgruppen werden nicht gefragt: Von hier oben sähe
+   * man weder das Aquarium noch den Wildgarten, und beide stockten dann, sobald jemand zum ersten Mal hinkommt.
+   */
   private zeichneProbe(stuecke: readonly Object3D[] = [], nur?: Object3D): void {
-    const verborgen: Object3D[] = [], lose: Object3D[] = [];
+    const verborgen: Object3D[] = [], lose: Object3D[] = [], gefragt: Sichtgruppe[] = [];
     this.szene.traverse((o) => {
+      if (o instanceof Sichtgruppe && o.autoUpdate) { o.autoUpdate = false; gefragt.push(o); }
       if (!o.visible) { o.visible = true; verborgen.push(o); }
       if (o.frustumCulled) { o.frustumCulled = false; lose.push(o); }
     });
-    for (const o of stuecke) if (o !== nur) o.visible = false;
+    const dran = new Set<Object3D>();
+    for (let o: Object3D | null = nur ?? null; o; o = o.parent) dran.add(o);
+    for (const o of stuecke) if (!dran.has(o)) o.visible = false;
     this.wache.an = false;
     this.renderer.render(this.szene, this.kamera);
     this.wache.an = true;
     for (const o of stuecke) o.visible = true;
+    for (const o of gefragt) o.autoUpdate = true;
     for (const o of lose) o.frustumCulled = true;
     for (const o of verborgen) o.visible = false;
   }
