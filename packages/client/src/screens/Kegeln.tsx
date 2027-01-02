@@ -237,9 +237,13 @@ function NetzPartie({ tableId, onBack, kontoId, onNochmal }: { tableId: string; 
       // Fremd (Bot-Vertretung): Der Zeiger bleibt, der Eintrag wird gleich unten abgespielt.
     }
     if (wurf || aktiv.current) return;
+    // Das Protokoll ist schon weiter als diese Sicht, wenn eine Nachricht zwischen Zeichnen und
+    // Nachlauf eintrifft. Dann auf das nächste Zeichnen warten, sonst stimmt die Zahl unten nicht.
+    const offen = sicht.wurfNr - gespielt;
+    if (offen <= 0) return;
     // Nach langer Abwesenheit reicht die eigene Zugzeit nicht für alle ausstehenden Würfe (aufholen.ts).
     const frist = !sicht.fertig && sicht.meinSitz !== null && sicht.amZug === sicht.meinSitz ? netz.view?.turnDeadline ?? null : null;
-    const weg = frist === null ? 0 : faelltWeg(sicht.wurfNr - gespielt, frist - Date.now());
+    const weg = frist === null ? 0 : faelltWeg(offen, frist - Date.now());
     if (weg > 0) { setGespielt((g) => (g === gespielt ? g + weg : g)); return; }
     const e = protokoll.current[gespielt];
     if (!e) return;
