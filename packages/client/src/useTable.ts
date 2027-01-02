@@ -141,6 +141,22 @@ const MAX_BACKOFF_MS = 15_000;
 const RESYNC_WATCHDOG_MS = 3_000;
 /** Nicht oefter als so abgleichen - Sicht-/Fokus-Ereignisse feuern oft im Doppel. */
 const RESYNC_THROTTLE_MS = 800;
+/**
+ * So lange darf nach „Tisch beendet" die Sicht ausbleiben. Kennt der Server die
+ * Partie noch, schickt er sie im selben Atemzug; er vergisst sie zehn Minuten
+ * nach dem Ende und bei jedem Neustart.
+ */
+const VORBEI_KARENZ_MS = 3_000;
+
+/**
+ * Inhalt von `brauweg:partie-vorbei`: Der Tisch ist zu, und die Partie gibt es
+ * auf dem Server nicht mehr. `null` nimmt die Meldung zurück.
+ */
+export interface PartieVorbei {
+  status: 'finished' | 'abandoned';
+  /** Liegt noch ein alter Spielstand auf dem Bildschirm? Sonst lädt der Tisch endlos. */
+  mitSicht: boolean;
+}
 
 export function useTable<V = GameView>(
   tableId: string | null,
@@ -196,6 +212,13 @@ export function useTable<V = GameView>(
   const attemptRef = useRef(0);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const watchdogTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const karenzTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Steht die Meldung `brauweg:partie-vorbei` gerade? */
+  const vorbeiGemeldet = useRef(false);
+  /** Einmal je Rückkehr genügt: Wer den Hinweis schließt, will den alten Stand ansehen. */
+  const vorbeiGesagt = useRef(false);
+  /** Was dieser Tisch zuletzt zeigt. Beim Endstand gibt es nichts zu melden. */
+  const sichtStand = useRef<'keine' | 'laufend' | 'endstand'>('keine');
   const lastResync = useRef(0);
   /** Absicht: Unmount oder Tischwechsel. Dann NICHT neu verbinden. */
   const closingRef = useRef(false);
@@ -274,6 +297,33 @@ export function useTable<V = GameView>(
       clearTimeout(watchdogTimer.current);
       watchdogTimer.current = null;
     }
+  };
+  const clearKarenz = (): void => {
+    if (karenzTimer.current) {
+      clearTimeout(karenzTimer.current);
+      karenzTimer.current = null;
+    }
+  };
+  const nimmVorbeiZurueck = (): void => {
+    clearKarenz();
+    vorbeiGesagt.current = false;
+    if (!vorbeiGemeldet.current) return;
+    vorbeiGemeldet.current = false;
+    window.dispatchEvent(new CustomEvent<PartieVorbei | null>('brauweg:partie-vorbei', { detail: null }));
+  };
+  /**
+   * Eine laufende Uhr läuft weiter, auch über eine neue Leitung hinweg: Golf
+   * verbindet nach jeder Absage neu, und die Meldung käme sonst nie.
+   */
+  const starteKarenz = (status: PartieVorbei['status']): void => {
+    if (sichtStand.current === 'endstand' || vorbeiGesagt.current || karenzTimer.current) return;
+    karenzTimer.current = setTimeout(() => {
+      karenzTimer.current = null;
+      vorbeiGemeldet.current = true;
+      vorbeiGesagt.current = true;
+      const detail = { status, mitSicht: sichtStand.current !== 'keine' };
+      window.dispatchEvent(new CustomEvent<PartieVorbei | null>('brauweg:partie-vorbei', { detail }));
+    }, VORBEI_KARENZ_MS);
   };
 
   const joinPayload = useCallback(
@@ -380,6 +430,9 @@ export function useTable<V = GameView>(
         meldeSchritt('am_tisch');
         setTable(message);
         setError(null);
+        // Der Hinweis dazu hängt wie bei den Kisten nicht am einzelnen Spiel
+        // (tisch/PartieVorbeiHinweis.tsx).
+        if (message.status === 'finished' || message.status === 'abandoned') starteKarenz(message.status);
         return;
       }
       if (message.type === 'emote') {
@@ -415,9 +468,12 @@ export function useTable<V = GameView>(
        * noch nicht hat.
        */
       beiSichtRef.current?.(message);
+      // Auch eine veraltete Sicht zeigt: Der Server kennt die Partie noch.
+      nimmVorbeiZurueck();
       // Veraltete Nachricht: Der Server war beim Senden schon weiter.
       if (message.revision < revisionRef.current) return;
       revisionRef.current = message.revision;
+      sichtStand.current = message.finished ? 'endstand' : 'laufend';
       setError(null);
       setView(message);
     };
@@ -426,6 +482,8 @@ export function useTable<V = GameView>(
       if (genRef.current !== gen) return;
       socketRef.current = null;
       clearWatchdog();
+      // Ohne Leitung kann keine Sicht kommen; die nächste fragt von vorn.
+      clearKarenz();
       if (closingRef.current) {
         setStatus('closed');
         return;
@@ -456,6 +514,7 @@ export function useTable<V = GameView>(
    */
   const resync = useCallback((): void => {
     if (!tableId || closingRef.current) return;
+    vorbeiGesagt.current = false;
     const socket = socketRef.current;
     const open = socket !== null && socket.readyState === WebSocket.OPEN;
 
@@ -490,6 +549,7 @@ export function useTable<V = GameView>(
   }, [tableId, joinPayload, connect]);
 
   const reconnect = useCallback((): void => {
+    vorbeiGesagt.current = false;
     attemptRef.current = 0;
     connect();
   }, [connect]);
@@ -499,6 +559,7 @@ export function useTable<V = GameView>(
     if (!tableId) return;
     closingRef.current = false;
     revisionRef.current = -1;
+    sichtStand.current = 'keine';
     attemptRef.current = 0;
     outboxRef.current = [];
     setView(null);
@@ -511,6 +572,7 @@ export function useTable<V = GameView>(
       closingRef.current = true;
       clearRetry();
       clearWatchdog();
+      nimmVorbeiZurueck();
       const socket = socketRef.current;
       if (socket) {
         socket.onopen = null;
@@ -546,6 +608,12 @@ export function useTable<V = GameView>(
         }
       }
     };
+    // Schon der Klick auf „Schließen" kann das Fenster erst nach vorn holen.
+    // Das ist dann keine neue Rückkehr, auf die der Hinweis noch einmal käme.
+    const onVorbeiZu = (): void => {
+      clearKarenz();
+      vorbeiGesagt.current = true;
+    };
     const onPageShow = (): void => resync();
     const onFocus = (): void => resync();
     const onOnline = (): void => {
@@ -556,11 +624,13 @@ export function useTable<V = GameView>(
     window.addEventListener('pageshow', onPageShow);
     window.addEventListener('focus', onFocus);
     window.addEventListener('online', onOnline);
+    window.addEventListener('brauweg:partie-vorbei-zu', onVorbeiZu);
     return () => {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', onPageShow);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('brauweg:partie-vorbei-zu', onVorbeiZu);
     };
   }, [tableId, gameId, resync]);
 
