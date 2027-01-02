@@ -106,7 +106,7 @@ export class Planetenfenster {
     // Nach allem anderen Undurchsichtigen: Was davor steht, erspart dem teuren Programm seine Bildpunkte.
     this.netz.renderOrder = 1.1;
     this.spar = fein ? null : new Sparbild(this.netz.geometry, this.heil, new Vector3(MITTE.x, MITTE.y, MITTE.z), 3.4);
-    if (this.spar) this.netz.material = this.spar.anzeige;
+    if (this.spar) this.netz.material = this.spar.anzeige.heil;
     this.netz.onBeforeRender = (maler, _szene, kamera) => {
       this.hole();
       if (this.u > 0) this.spar?.rechne(maler, kamera, this.bruch, 'bruch'); else this.spar?.rechne(maler, kamera, this.heil, 'heil');
@@ -139,7 +139,7 @@ export class Planetenfenster {
     w.uFunk!.value = this.sanft ? 0 : zeit;
     const anders = neu !== this.u;
     this.u = neu;
-    this.netz.material = this.spar?.anzeige ?? (neu > 0 ? this.bruch : this.heil);
+    this.netz.material = neu > 0 ? this.spar?.anzeige.bruch ?? this.bruch : this.spar?.anzeige.heil ?? this.heil;
     this.netz.visible = this.sichtbar();
     if (neu > 0 && !this.treffer) {
       this.treffer = trefferbilder();

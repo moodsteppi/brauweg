@@ -17,8 +17,11 @@ export function stufeFuer(breit: number, hoch: number, anteil: number, seite: nu
 }
 
 export class Sparbild {
-  /** Zeigt das kleine Bild auf den Scheiben. */
-  readonly anzeige: ShaderMaterial;
+  /**
+   * Zeigt das kleine Bild auf den Scheiben: je einer für die heile Erde und für die Inkursion, mit denselben Werten. Der freie Blick (freiblick.ts) hängt sich an den Stoff, den das Netz beim Aufbau trägt, und
+   * schneidet darin das Loch zur eigenen Figur und macht es für das Alien dunkel. In der Inkursion soll beides nicht sein: Mit nur einem Stoff klaffte mitten im Film das Loch.
+   */
+  readonly anzeige: Readonly<Record<keyof typeof HOECHSTENS, ShaderMaterial>>;
   private readonly ziel = new WebGLRenderTarget(2, 2, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
   private readonly szene = new Scene();
   private readonly netz: Mesh<BufferGeometry, ShaderMaterial>;
@@ -28,12 +31,13 @@ export class Sparbild {
     this.netz = new Mesh(geometrie, teuer);
     this.netz.frustumCulled = false;
     this.szene.add(this.netz);
-    this.anzeige = new ShaderMaterial({
-      uniforms: { tBild: { value: this.ziel.texture }, uEcke: { value: new Vector2() }, uGroesse: { value: new Vector2(1, 1) } },
+    const werte = { tBild: { value: this.ziel.texture }, uEcke: { value: new Vector2() }, uGroesse: { value: new Vector2(1, 1) } }, stoff = (): ShaderMaterial => new ShaderMaterial({
+      uniforms: werte,
       vertexShader: ECKEN,
       fragmentShader: /* glsl */ `uniform sampler2D tBild; uniform vec2 uEcke; uniform vec2 uGroesse;
         void main() { gl_FragColor = vec4(texture2D(tBild, (gl_FragCoord.xy - uEcke) / uGroesse).rgb, 1.0); }`,
     });
+    this.anzeige = { heil: stoff(), bruch: stoff() };
   }
 
   /** Vor dem Zeichnen der Scheiben zu rufen. */
@@ -45,8 +49,8 @@ export class Sparbild {
     if (ziel.width !== b || ziel.height !== h) ziel.setSize(b, h);
     const s = stufeFuer(flaeche.z, flaeche.w, kamera.projectionMatrix.elements[5]! / 2 / Math.max(0.5, kamera.position.distanceTo(this.mitte)), this.seite, was), w = Math.floor(flaeche.z * s), t = Math.floor(flaeche.w * s);
     ziel.viewport.set(0, 0, w, t); ziel.scissor.set(0, 0, w, t); ziel.scissorTest = true;
-    (this.anzeige.uniforms.uEcke!.value as Vector2).set(flaeche.x, flaeche.y);
-    (this.anzeige.uniforms.uGroesse!.value as Vector2).set((flaeche.z * b) / w, (flaeche.w * h) / t);
+    (this.anzeige.heil.uniforms.uEcke!.value as Vector2).set(flaeche.x, flaeche.y);
+    (this.anzeige.heil.uniforms.uGroesse!.value as Vector2).set((flaeche.z * b) / w, (flaeche.w * h) / t);
     this.netz.material = teuer;
     maler.shadowMap.autoUpdate = false;
     // Sonst finge die Zählung der Aufrufe mitten im Bild von vorn an.
@@ -60,6 +64,6 @@ export class Sparbild {
 
   entsorgen(): void {
     this.ziel.dispose();
-    this.anzeige.dispose();
+    this.anzeige.heil.dispose(); this.anzeige.bruch.dispose();
   }
 }

@@ -105,7 +105,14 @@ describe('Der kleine Planet', () => {
   });
   it('am alten Handy rechnet er immer in ein kleineres Bild und zeigt nur das', () => {
     const f = new Planetenfenster(false, undefined, false), zeigt = f.netz.material;
-    for (const u of [0, 0.5, 0]) { f.stelleInkursion(u, 0); expect(f.netz.material).toBe(zeigt); expect(zeigt.fragmentShader).toContain('tBild'); expect(zeigt.fragmentShader).not.toContain('tFarbe'); }
+    for (const u of [0, 0.5, 0]) {
+      f.stelleInkursion(u, 0);
+      const { material: m } = f.netz;
+      // Der freie Blick hängt sich an den ersten Stoff: Trüge ihn das Netz auch in der Inkursion, klaffte mitten darin das Loch zur eigenen Figur.
+      if (u > 0) expect(m).not.toBe(zeigt); else expect(m).toBe(zeigt);
+      expect(m.uniforms).toBe(zeigt.uniforms);
+      expect(m.fragmentShader).toContain('tBild'); expect(m.fragmentShader).not.toContain('tFarbe');
+    }
     f.entsorgen();
   });
   it('und je größer der Kasten im Bild, desto gröber: Ganz nah kostet er höchstens, was die gröbste Stufe für das ganze Bild braucht', () => {
