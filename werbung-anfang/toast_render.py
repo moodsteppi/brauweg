@@ -38,13 +38,13 @@ def plan(n):
     if n < 90:
         return 'A', (0.24, 0.29, 0.72, 0.56), 2
     if n < 104:
-        return 'A', GANZ, 6 if n < 100 else 3
+        return 'A', GANZ, 7 if n < 98 else 4
     if n < 142:
         return 'B', (0.03, 0.3, 0.72, 0.85), 2 if n < 112 else 1
     if n < 153:
         return 'B', None, 1
     if n < 179:
-        return 'B', GANZ, 6 if n < 168 else 3
+        return 'B', GANZ, 9 if n < 157 else 6 if n < 168 else 3
     if n < 218:
         return 'C', (0.05, 0.47, 1, 0.9), 3
     if n < 285:
@@ -147,7 +147,8 @@ for n in ([int(x) for x in a.nur.split(',')] if a.nur else range(a.von, a.bis)):
         summe = 0
         for k in range(teile):
             zwischen = ziel[:-4] + '-teil.png'
-            rechne(zwischen, n + (k + 0.5) / teile * VERSCHLUSS if teile > 1 else n, max(7, a.proben // teile), kasten)
+            # Beim Abflug kürzer belichtet: Arme und Beine sollen zu erkennen sein.
+            rechne(zwischen, n + (k + 0.5) / teile * (0.2 if 90 <= n < 98 else VERSCHLUSS) if teile > 1 else n, max(7, a.proben // teile), kasten)
             summe = summe + lies(zwischen) ** 2.2
             os.remove(zwischen)
         neu = (summe / teile) ** (1 / 2.2)

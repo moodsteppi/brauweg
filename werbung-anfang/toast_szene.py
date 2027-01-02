@@ -10,6 +10,7 @@ from alien import Alien
 from kueche import *
 
 FPS, BILDER = 30, 294
+GROSS = 1.22  # der Mensch ist auf dem Toaster etwas größer: Auf dem Handy wäre er sonst nur ein Punkt
 RAND = 1.2  # ringsum mehr Bild für das nachträgliche Handywackeln
 
 
@@ -121,12 +122,12 @@ class Kueche:
         m = self.nspur = 46
         s = np.sort(rng.uniform(0, 1, m))
         self.spurs = s
-        quer = eins((-1, 1, 0))
+        quer = eins((-5.2, 8.3, 0))
         self.spurort = SCHUESSEL + np.outer(s, self.ZIEHEN) + np.outer(rng.normal(0, 0.55, m), quer)
         self.spurr = rng.uniform(0.05, 0.17, m) * (1.15 - 0.6 * s)
         self.spur = self._kugelnetz('spur', m, self.sahnestoff, rng, 0.15)
 
-    ZIEHEN = v(7.6, 6.6, 0)
+    ZIEHEN = v(8.3, 5.2, 0)
 
     def _kugelnetz(self, name, n, stoff, rng, beule):
         k = len(self.ball)
@@ -282,17 +283,17 @@ class Kueche:
             x = 1.25 - 0.9 * min(1, t / 0.6)
             gang = 1 - float(stufe(0.5, 0.62, t))
             ph = t / 0.4 * 2 * np.pi
-            gier = float(kurve(t, [(0.42, -72), (0.72, -6)]))
+            gier = float(kurve(t, [(0.42, -72), (0.72, -42), (1.5, -42), (1.85, -4), (2.45, -4), (2.7, -40)]))
             p = dict(fuss_l=(0.06, -0.13 * np.sin(ph) * gang, 0.07 * max(0, np.cos(ph)) * gang), fuss_r=(-0.06, 0.13 * np.sin(ph) * gang, 0.07 * max(0, -np.cos(ph)) * gang))
             hz = 0.45 + 0.012 * np.cos(2 * ph) * gang
             # Wie weit vorgebeugt: erst neugierig, dann ganz tief.
-            b = float(kurve(t, [(0.6, 0), (0.95, 0.52), (1.5, 0.54), (1.85, 0)])) + float(kurve(t, [(2.55, 0), (2.9, 0.86)]))
+            b = float(kurve(t, [(0.6, 0), (0.95, 0.74), (1.5, 0.76), (1.85, 0)])) + float(kurve(t, [(2.55, 0), (2.9, 1.05)]))
             ruf = float(kurve(t, [(0.82, 0), (0.98, 1), (1.45, 1), (1.65, 0)]))
             zuck = float(kurve(t, [(1.95, 0), (2.12, 1), (2.36, 1), (2.52, 0)]))
             kam = float(kurve(t, [(1.75, 0), (1.95, 1), (2.45, 1), (2.6, 0)]))
             w = R(66 * b)
             r = v(0, -np.sin(w), np.cos(w))
-            hf = v(0, 0.13 * b, hz - 0.03 * b)
+            hf = v(0, 0.17 * b, hz - 0.03 * b)
             kopfmitte = hf + r * 0.3 + v(0, -0.06 * b, 0.19 * (1 - 0.25 * b))
             schw = 0.13 * np.sin(ph) * gang
             hl, hr = v(0.17, schw, 0.37), v(-0.17, -schw, 0.37)
@@ -302,24 +303,24 @@ class Kueche:
             hl, hr = mische(hl, m + (0.1, 0, 0.0), ruf), mische(hr, m + (-0.1, 0, 0.0), ruf)
             hl, hr = mische(hl, v(0.33, -0.13, 0.66), zuck), mische(hr, v(-0.33, -0.13, 0.66), zuck)
             p.update(huefte=hf + (0, 0, 0.015 * zuck), rumpf=r, hand_l=hl, hand_r=hr, kopf=(kam * 9 + 10 * (1 - min(1, t / 0.5)) * -1, -26 * b + 24 * kam + 6, 9 * zuck), auge=1.05 + 0.15 * zuck - (0.95 if 2.28 < t < 2.36 else 0), blick=(0, -0.7 * b + 0.4 * kam), braue=0.3 + 1.0 * zuck, sorge=0.4 * zuck, mund=(mische(1.0, 0.7, max(ruf, zuck)), mische(0.6, -0.15, zuck), 0.95 * ruf * (0.75 + 0.25 * np.sin(t * 38))))
-            M = lage(oben + (x, 0, 0), dreh(z=gier))
+            M = lage(oben + (x, 0, 0), dreh(z=gier), GROSS)
         elif t < self.PLATSCH:
             s = t - 3.0
             # Die Scheibe trifft ihn nach einem Wimpernschlag von unten; oben hinaus bis 3,25.
-            hoch = max(0, s - 0.012) * 31 - 9 * s * s
+            hoch = max(0, s - 0.012) * 36 - 24 * s * s
             auf_ = float(stufe(0, 0.07, s))
             w = R(66 * (1 - auf_) - 8 * auf_)
             ru = s * 52
-            p = dict(huefte=(0, 0.1 * (1 - auf_), 0.45), rumpf=(0, -np.sin(w), np.cos(w)), hand_l=(0.25 + 0.08 * np.cos(ru), 0.2 * np.sin(ru), 0.72 + 0.22 * np.cos(ru)), hand_r=(-0.25 - 0.08 * np.cos(ru + 2), 0.2 * np.sin(ru + 2), 0.72 + 0.22 * np.cos(ru + 2)), fuss_l=(0.12, -0.12 + 0.12 * np.sin(ru * 0.7), 0.1), fuss_r=(-0.12, 0.05 - 0.12 * np.sin(ru * 0.7), 0.06), kopf=(4, -26 * (1 - auf_) + 20 * auf_, 0), auge=1.4, braue=1.4, sorge=0.8, mund=(0.85, 0, 1.25), fuss_kipp=(25, 25))
-            M = lage(oben + (0.35, 0, hoch), dreh(z=-6) @ dreh(x=-7 * auf_, y=5 * auf_))
+            p = dict(huefte=(0, 0.1 * (1 - auf_), 0.45), rumpf=(0, -np.sin(w), np.cos(w)), hand_l=(0.42, 0.08 * np.sin(ru), 0.74 + 0.16 * np.cos(ru)), hand_r=(-0.42, 0.08 * np.sin(ru + 2), 0.74 + 0.16 * np.cos(ru + 2)), fuss_l=(0.24, -0.06 + 0.05 * np.sin(ru * 0.7), 0.06), fuss_r=(-0.24, -0.02 - 0.05 * np.sin(ru * 0.7), 0.04), kopf=(4, -26 * (1 - auf_) + 20 * auf_, 0), auge=1.4, braue=1.4, sorge=0.8, mund=(0.85, 0, 1.25), fuss_kipp=(25, 25))
+            M = lage(oben + (0.35, 0, hoch), dreh(z=-40 + 36 * auf_) @ dreh(x=-7 * auf_, y=5 * auf_), GROSS)
             if s > 0.34:
                 # Fällt kopfüber und senkrecht, kurz vor dem Platsch im Bild.
                 u = self.PLATSCH - t
-                M = lage(SCHUESSEL + (0.02, 0.0, 2.6 + 62 * u), dreh(z=-20) @ dreh(x=180), 1.55)
+                M = lage(SCHUESSEL + (0.02, 0.0, 2.8 + 62 * u), dreh(z=-20) @ dreh(x=180), 1.85)
                 zeige_ = u < 0.2
         else:
             s = t - self.PLATSCH
-            tief = 2.86 - 0.42 * np.exp(-s * 7) * np.cos(s * 15)
+            tief = 3.0 - 0.42 * np.exp(-s * 7) * np.cos(s * 15)
             zieh = float(stufe(8.75, 9.0, t))
             kraft = np.exp(-max(0, s - 0.25) * 2.6) * (1 - float(stufe(0.95, 1.15, s))) + 0.75 * zieh
             ph = 2 * np.pi * (5.2 * s - 1.3 * min(s, 1.1) ** 2)
@@ -330,7 +331,7 @@ class Kueche:
             if daumen:
                 p['hand_l'] = mische(v(0.26, -0.24, 0.92), v(0.33, -0.32, 0.415), arm)
                 p['ell_l'] = (1, -0.4, 0.6)
-            M = self.schuessellage @ lage((0.02, 0, tief), dreh(z=-20 + 4 * np.sin(ph) * kraft) @ dreh(x=180), 1.55)  # in der Sahne größer als auf dem Toaster, sonst sind es nur Striche
+            M = self.schuessellage @ lage((0.02, 0, tief), dreh(z=-20 + 4 * np.sin(ph) * kraft) @ dreh(x=180), 1.85)  # in der Sahne größer als auf dem Toaster, sonst sind es nur Striche
         self.mensch.zeige(True)
         self.menschlage(M, **p)
         alles = [*self.mensch.alle, self.haar.o, self.schal.o, *[f.o for f in self.flaum]]
@@ -344,7 +345,7 @@ class Kueche:
         if daumen:
             zeige(self.mensch.haende[0], False)
             o = np.array(self.mensch.haende[0].matrix_world)[:3, 3]
-            stelle(self.daumen, lage(o + (0, 0, 0.055), dreh(z=12, y=4 * np.sin(t * 5)), 2.0))
+            stelle(self.daumen, lage(o + (0, 0, 0.055), dreh(z=12, y=4 * np.sin(t * 5)), 2.35))
 
     def _sahne(self, t):
         s = t - self.PLATSCH
@@ -367,7 +368,7 @@ class Kueche:
     def _loeffel(self, t):
         from mathutils import Matrix
         A = lage(SCHUESSEL + (0.72, -0.5, 1.58), dreh(z=-62) @ dreh(x=23))
-        B = lage(SCHUESSEL + (1.75, -1.55, 0.1), dreh(z=-38) @ dreh(x=-1))
+        B = lage(SCHUESSEL + (1.75, -1.55, 0.25), dreh(z=-55) @ dreh(x=-3.2))
         u = np.clip((t - 5.86) / 0.24, 0, 1)
         hopp = 0.1 * np.exp(-max(0, t - 5.2) * 9) * abs(np.sin((t - 5.2) * 22)) * (t > 5.2) * (u == 0)
         if u <= 0:
@@ -386,20 +387,21 @@ class Kueche:
         stelle(self.loeffel, M)
 
     def _alien(self, t):
-        an = 7.25 < t < 9.42
+        an = 7.25 < t < 9.48
         self.alien.zeige(an, an)
         for o in (self.hand.o, self.aermel.o, self.aermel.fell):
-            zeige(o, 8.25 < t < 9.5)
+            zeige(o, 8.25 < t < 9.47)
         if not an:
             return
-        hoch = float(kurve(t, [(7.28, -4.8), (8.0, 5.6), (8.85, 5.75), (9.4, -4.8)]))
-        fort = float(stufe(8.8, 9.4, t))
-        nei = float(kurve(t, [(7.7, 0), (8.2, 1)]))
-        x = 2.0 + 2.3 * fort
+        hoch = float(kurve(t, [(7.28, -4.9), (8.0, 3.35), (8.85, 3.45), (9.46, -5.2)]))
+        fort = float(stufe(8.8, 9.45, t))
+        auge = float(kurve(t, [(8.13, 0), (8.2, 1), (8.4, 1), (8.5, 0)]))
+        nei = float(kurve(t, [(7.7, 0), (8.05, 1)])) - 1.3 * float(kurve(t, [(8.1, 0), (8.24, 1), (8.4, 1), (8.6, 0)]))
+        x = 3.0 + 2.0 * fort
         M = lage((x, 10.6 - 0.5 * nei, hoch), dreh(z=-3 + 5 * fort) @ dreh(x=3 + 6 * nei) @ dreh(y=3 - 2 * nei), 1.1)
         lid = 0.02 + 0.98 * np.exp(-((t - 8.1) / 0.055) ** 2)
         # Der Blick hängt an der Schüssel.
-        sch = self.schuessellage[:3, 3] + (0, 0, 2)
+        sch = mische(self.schuessellage[:3, 3] + (0, 0, 2), np.array(self.kam.location), auge)
         r = eins(np.linalg.inv(M[:3, :3]) @ (sch - M[:3, 3]))
         bl = (np.degrees(np.arctan2(r[0], -r[1])), np.degrees(np.arcsin(r[2])))
         self.alien.leibort(lage((x, 11.9, hoch - 3.5)))
@@ -418,7 +420,7 @@ class Kueche:
         for k, q in (('zeige', (1.3, -0.98, 1.3)), ('ring', (1.2, -0.72, 0.78)), ('daumen', (0.98, 0.55, 1.62))):
             zu = loese(k, auf(inv, auf(S, q)), (0, 24, 28, 20))
             f[k] = tuple(mische(np.array(offen[k], float), np.array(zu), float(stufe(8.55, 8.74, t))))
-        self.hand.stelle(G, f, auf(S, (3.3, 13.5, 3.2)) + v(0, 0, 1.5) * weg, True)
+        self.hand.stelle(G, f, auf(S, (6.6, 13.0, 2.0)) + v(0, 0, 1.5) * weg, True)
         self.aermel.stelle(self.hand.unterarm, 1.55 * 0.86, 0.86)
 
     def bild(self, n):
@@ -443,10 +445,9 @@ class Kueche:
             nach = max(0, s - dauer)
             z += 0.12 * np.exp(-nach * 16) * abs(np.sin(nach * 34)) * (nach > 0)
             stelle(o, T @ lage((0.05, y, z + 1.2), dreh(y=wi) @ dreh(x=(3 if i else -2) * u)) @ lage((0, 0, -1.2)))
-        zug = float(kurve(t, [(8.74, 0), (9.38, 1)])) if t < 9.38 else 1.0
-        zug = zug ** 1.15
+        zug = float(stufe(8.72, 9.46, t)) ** 1.6
         self.schuessellage = lage(SCHUESSEL + self.ZIEHEN * zug + (0, 0, 0.05 * np.exp(-max(0, t - 5.2) * 12) * abs(np.sin((t - 5.2) * 30)) * (t > 5.2)))
-        da = t < 9.45
+        da = t < 9.47
         self.schuessel.stelle(self.schuessellage)
         for o in (self.schuessel.schale, self.schuessel.sahne):
             zeige(o, da)
@@ -463,6 +464,6 @@ class Kueche:
         zeige(self.spur, zug > 0.02)
         frei = stufe(0.0, 0.05, zug - self.spurs - 0.17)
         m = self.spurr[:, None] * frei[:, None] * np.array([[2.1, 0.75, 0.25]])
-        self._lege(self.spur, 'spur', self.spurort, np.maximum(m, 1e-4), np.repeat(dreh(z=41)[None], self.nspur, 0))
+        self._lege(self.spur, 'spur', self.spurort, np.maximum(m, 1e-4), np.repeat(dreh(z=32)[None], self.nspur, 0))
         self._alien(t)
         bpy.context.view_layer.update()

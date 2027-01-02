@@ -12,3 +12,7 @@ Grenzen der Einstellungen (Bilder): 0, 36, 72, 91, 113, 131, 163, 210, 233, 276.
 Einrichten: `uv venv --python /usr/bin/python3.11 bl && VIRTUAL_ENV=$PWD/bl uv pip install --no-cache bpy==4.5.18`
 
 Der Karton ist 8 × 6 × 3,8 statt 8 × 8 × 4,1 wie im Spiel: Quadratisch liest man ihn von außen nicht als Schuhkarton.
+
+# Werbung „Toaster“ (9,8 Sekunden, 294 Bilder bei 30 je Sekunde)
+
+`toast_render.py --von A --bis B --ziel ordner` rechnet 864 × 1536 (20 % Rand ringsum für das Handywackeln in 2D). `toast_szene.py` ist der Ablauf, `kueche.py` die Kulisse. Die stillen Kulissen liegen in `toast_platten/`; wer Küche, Licht, Kamera oder Liegengebliebenes ändert, löscht sie und rechnet sie mit `--platten` neu.
