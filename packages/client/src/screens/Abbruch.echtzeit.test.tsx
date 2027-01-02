@@ -1,6 +1,7 @@
 import { brocooked } from '@brauweg/game-brocooked';
 import { kart } from '@brauweg/game-kart';
-import { vi } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /* Spiele, deren Welt auf den Geraeten laeuft. jsdom hat kein WebGL: Die Buehnen sind leer. */
 vi.mock('@react-three/fiber', async (original) => ({ ...(await original<typeof import('@react-three/fiber')>()), Canvas: () => null }));
@@ -22,21 +23,40 @@ vi.mock('../api', async (original) => ({
   },
 }));
 
+import { t } from '../i18n';
 import type { BroLegendsSicht } from '../minispiele/brolegends/sicht';
-import { pruefeAbbruch } from './abbruch-probe';
+import { type Abbruchfall, ohneBewegung, pruefeAbbruch, stelle } from './abbruch-probe';
 import { BroCooked } from './BroCooked';
 import { BroLegends } from './BroLegends';
 import { Kartrennen } from './Kartrennen';
 
 const nichts = (): void => undefined;
 
-pruefeAbbruch('BroCooked', {
+const kuechenfall: Abbruchfall = {
   modul: brocooked,
   sitze: 2,
   bis: { zuege: 0 },
   rundenSatz: null,
   normal: null,
+  // Beide Geraete melden dasselbe Ergebnis, vier Runden zu je einem Stern.
+  beende: (party) =>
+    [0, 1].reduce<unknown>(
+      (p, sitz) => brocooked.act(p as never, sitz, { art: 'ergebnis', meldung: { punkte: 100, sterne: [1, 1, 1, 1], pruef: 'probe' } }),
+      party,
+    ),
   zeichne: () => <BroCooked startTisch="probe" onBack={nichts} />,
+};
+pruefeAbbruch('BroCooked', kuechenfall);
+
+describe('BroCooked: Stillstand ohne jedes Ergebnis', () => {
+  afterEach(cleanup);
+
+  it('endet als Abbruch, obwohl das Modul einen Ausgang mit null Punkten nennt', async () => {
+    ohneBewegung();
+    stelle({ ...kuechenfall, beende: undefined }, { zuEnde: true });
+    await act(async () => void render(kuechenfall.zeichne()));
+    expect(screen.getByText(t('tisch.ende.vorzeitig'))).toBeInTheDocument();
+  });
 });
 
 pruefeAbbruch('Kartrennen', {

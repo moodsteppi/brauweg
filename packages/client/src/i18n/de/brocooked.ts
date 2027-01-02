@@ -27,6 +27,7 @@ export default {
   'brocooked.ui.nehmen': 'Nehmen',
   'brocooked.ui.arbeiten': 'Arbeiten',
   'brocooked.ui.kuecheVerlassen': 'Küche verlassen',
+  'brocooked.ui.ergebnisGeht': 'Ergebnis wird übertragen …',
 
   // Menü
   'brocooked.ui.unter': '1-4 Köche · miteinander',

@@ -13,7 +13,7 @@
  */
 
 import { Gleichschritt, PAUSE_TAKTE, type Ereignis, type Lauf } from './gleichschritt';
-import type { BroCookedAktion, BroCookedSicht } from './sicht';
+import type { BroCookedAktion, BroCookedMeldung, BroCookedSicht } from './sicht';
 
 /**
  * Laufnummer, unter der ein Ausstieg im Kern liegt. Eine Million, weil kein
@@ -22,6 +22,19 @@ import type { BroCookedAktion, BroCookedSicht } from './sicht';
  * eine oder die andere.
  */
 export const AUSSTIEG_NR = 1_000_000;
+
+/**
+ * So lange wartet ein Gerät nach seinem letzten Küchentakt auf die anderen.
+ *
+ * Die Uhren der Geräte gehen um Sekunden auseinander. Wer vorn liegt, meldete
+ * sonst ein Ergebnis ohne die letzten Griffe der anderen, und der Ausgang
+ * hieße „strittig", obwohl niemand etwas falsch gemacht hat.
+ */
+export const NACHLAUF_TAKTE = 60;
+/** So oft geht die Meldung hinaus, bis sie in der Sicht steht: Auch sie kann verloren gehen. */
+export const NACHMELDE_MS = 3_000;
+/** So lange muss die Leitung stehen, bevor eine unbestätigte Eingabe als verloren gilt. */
+export const BESTAETIGUNG_MS = 2_000;
 
 /** Was die Brücke von außen braucht. In Tests vollständig ersetzbar. */
 export interface NetzUmgebung {
@@ -70,7 +83,18 @@ export class BroCookedNetz {
    * Sitz, weil eine fremde Nummer die eigene nicht verschieben darf.
    */
   private readonly nr = new Map<number, number>();
-  private gemeldet = false;
+  /** Eigene Eingaben, die noch nicht in der Liste des Servers stehen. */
+  private unterwegs: { readonly sitz: number; readonly nr: number }[] = [];
+  /** Die letzte hinausgegangene Meldung und wann das war. */
+  private gemeldet: { readonly pruef: string; readonly punkte: number; readonly um: number } | null = null;
+  /** Seit wann die Leitung steht; null = sie steht nicht. */
+  private offenAb: number | null = null;
+  /** Aus der letzten Sicht: der eigene Sitz (-1 = Zuschauer), die Meldungen, wer gegangen ist. */
+  private sitz = -1;
+  private meldungen: BroCookedSicht['meldungen'] = {};
+  private weg: ReadonlySet<number> = new Set();
+  /** Der Ausgang steht oder die Plattform hat abgebrochen: Zu melden ist nichts mehr. */
+  private vorbei = false;
 
   constructor(umgebung: NetzUmgebung) {
     this.umg = umgebung;
@@ -83,8 +107,11 @@ export class BroCookedNetz {
    * Ein gewechseltes Saatkorn heißt: neue Partie am selben Tisch (noch
    * einmal). Dann wird der Kern neu gebaut, sonst liefe die zweite Runde in
    * der ersten weiter.
+   *
+   * `sitz` ist der eigene Platz (-1 = Zuschauer, der meldet nie), `beendet`
+   * das Ende aus Sicht der Plattform.
    */
-  nimmSicht(sicht: BroCookedSicht): void {
+  nimmSicht(sicht: BroCookedSicht, sitz = 0, beendet = false): void {
     const kopf: Kopf = {
       saat: sicht.saat,
       sitze: sicht.sitze,
@@ -98,6 +125,11 @@ export class BroCookedNetz {
     if (this.gs === null || this.kopf === null || !gleicherKopf(this.kopf, kopf)) {
       this.baueAuf(kopf);
     }
+    // Diese Angaben sind in jeder Sicht vollständig, auch in einer mit Lücke.
+    this.sitz = sitz;
+    this.meldungen = sicht.meldungen;
+    this.weg = new Set(sicht.ausstiege.map((a) => a.sitz));
+    this.vorbei = beendet || sicht.ausgang !== null;
 
     /*
      * Die Sicht bringt den Zuwachs ab `abIndex`. Fehlt uns etwas davor (ein
@@ -117,8 +149,11 @@ export class BroCookedNetz {
       gs.fuegeHinzu(alsEreignis(e));
       this.nr.set(e.sitz, Math.max(this.nr.get(e.sitz) ?? 0, e.nr));
       this.spaetester = Math.max(this.spaetester, e.takt);
+      this.bestaetige(e.sitz, e.nr);
     }
     this.gereicht = this.eingaben.length;
+    // Ein Griff vor dem ersten Bild gilt für jetzt, nicht für den Anpfiff.
+    if (!this.uhrLaeuft) this.ziel = Math.min(this.spaetester, this.endTakt());
 
     /*
      * Ein Ausstieg geht als EREIGNIS in den Kern, nicht als Griff an den
@@ -134,6 +169,9 @@ export class BroCookedNetz {
      */
     for (let i = this.ausstiege; i < sicht.ausstiege.length; i += 1) {
       const a = sicht.ausstiege[i];
+      // Wer schon gemeldet hat, hat zu Ende gekocht: Sein Gehen nach der Partie
+      // darf ihr Ergebnis auf den anderen Geräten nicht mehr ändern.
+      if (sicht.meldungen[a.sitz] !== undefined) continue;
       const davor = this.eingaben[a.abEingabe - 1];
       gs.fuegeHinzu({
         takt: davor?.takt ?? 0,
@@ -183,6 +221,11 @@ export class BroCookedNetz {
     return this.gs === null ? null : this.gs.stand();
   }
 
+  /** Hat das erste Bild die Uhr schon gestartet? */
+  get laeuft(): boolean {
+    return this.uhrLaeuft;
+  }
+
   kern(): Gleichschritt | null {
     return this.gs;
   }
@@ -191,15 +234,20 @@ export class BroCookedNetz {
    * Eine eigene Eingabe: erst in den eigenen Kern (damit die Küche sofort
    * reagiert), dann auf die Leitung. Andersherum hinge jeder Schritt an der
    * Antwortzeit des Servers — am Handy sind das im Zug auch mal 400 ms.
+   *
+   * Nach dem letzten Küchentakt geht nichts mehr hinaus: Es änderte nichts,
+   * und die Meldung wartete auf seine Bestätigung.
    */
   eigene(sitz: number, art: Ereignis['art'], zusatz: { dx?: number; dy?: number; an?: boolean } = {}): void {
     const gs = this.gs;
     if (gs === null) return;
     const takt = this.takt();
+    if (takt >= this.fertigTakt()) return;
     const nr = (this.nr.get(sitz) ?? 0) + 1;
     this.nr.set(sitz, nr);
     const e: Ereignis = { takt, sitz, nr, art, ...zusatz };
     gs.fuegeHinzu(e);
+    this.unterwegs.push({ sitz, nr });
     this.umg.sende({
       art: 'eingabe',
       eingabe:
@@ -214,26 +262,96 @@ export class BroCookedNetz {
   }
 
   /**
-   * Meldet das Ergebnis, sobald die Partie durch ist — genau einmal.
+   * Steht das Ergebnis fest? Mit anderen Menschen am Tisch erst nach dem
+   * Nachlauf: Bis dahin können noch Eingaben von ihnen eintreffen.
+   */
+  reif(): boolean {
+    if (this.gs === null || !this.gs.stand().fertig) return false;
+    return !this.andereMenschen() || this.takt() >= this.fertigTakt() + NACHLAUF_TAKTE;
+  }
+
+  /** Ist die Partie durch, und der Server kennt das eigene Ergebnis noch nicht (oder ein altes)? */
+  meldungFehlt(): boolean {
+    const gs = this.gs;
+    if (gs === null || this.takt() < this.fertigTakt()) return false;
+    if (this.sitz < 0 || this.vorbei || this.weg.has(this.sitz)) return false;
+    const liegt: BroCookedMeldung | undefined = this.meldungen[this.sitz];
+    return liegt === undefined || liegt.pruef !== gs.pruefsumme() || liegt.punkte !== gs.punkteGesamt();
+  }
+
+  /**
+   * Meldet das Ergebnis, sobald es feststeht, und wiederholt es, bis es in der
+   * Sicht steht. Ändert eine verspätete Eingabe es noch, geht das neue hinaus.
+   * Der Bildschirm darf das in jedem Bild rufen; true = eben gesendet.
    *
    * Jedes Gerät meldet seines; der Server nimmt die Mehrheit und nennt den
    * Ausgang strittig, wenn sie auseinandergehen (`partie.ts` im Modul).
    */
-  meldeErgebnis(): boolean {
+  meldeErgebnis(leitungOffen = true): boolean {
+    const jetzt = this.umg.jetzt();
+    if (!leitungOffen) {
+      this.offenAb = null;
+      return false;
+    }
+    this.offenAb ??= jetzt;
     const gs = this.gs;
-    if (gs === null || this.gemeldet) return false;
-    const stand = gs.stand();
-    if (!stand.fertig) return false;
-    this.gemeldet = true;
-    this.umg.sende({
-      art: 'ergebnis',
-      meldung: {
-        punkte: gs.punkteGesamt(),
-        sterne: gs.sterneListe(),
-        pruef: gs.pruefsumme(),
-      },
-    });
+    if (gs === null || !this.reif() || !this.meldungFehlt()) return false;
+    if (this.unterwegs.length > 0 && this.andereMenschen()) {
+      // Nach einem Abriss reicht `useTable` Liegengebliebenes erst nach.
+      if (jetzt - this.offenAb < BESTAETIGUNG_MS) return false;
+      for (const u of this.unterwegs) gs.entferne(u.sitz, u.nr);
+      this.unterwegs = [];
+      // Erst neu rechnen, dann melden.
+      if (!gs.stand().fertig) return false;
+    }
+    const meldung: BroCookedMeldung = {
+      punkte: gs.punkteGesamt(),
+      sterne: gs.sterneListe(),
+      pruef: gs.pruefsumme(),
+    };
+    const alt = this.gemeldet;
+    if (
+      alt !== null &&
+      alt.pruef === meldung.pruef &&
+      alt.punkte === meldung.punkte &&
+      jetzt - alt.um < NACHMELDE_MS
+    ) {
+      return false;
+    }
+    this.gemeldet = { pruef: meldung.pruef, punkte: meldung.punkte, um: jetzt };
+    this.umg.sende({ art: 'ergebnis', meldung });
     return true;
+  }
+
+  /**
+   * Eine Eingabe steht in der Liste des Servers. Alle früheren desselben
+   * Sitzes, die noch unterwegs sind, kamen also nie an: Die Leitung hält die
+   * Reihenfolge. Sie müssen aus dem eigenen Kern, sonst kocht er für sich.
+   * Gegen Bots rechnet kein zweites Gerät mit, da bleibt alles, wie es war.
+   */
+  private bestaetige(sitz: number, nr: number): void {
+    if (this.unterwegs.length === 0) return;
+    if (this.andereMenschen()) {
+      for (const u of this.unterwegs) {
+        if (u.sitz === sitz && u.nr < nr) this.gs?.entferne(u.sitz, u.nr);
+      }
+    }
+    this.unterwegs = this.unterwegs.filter((u) => u.sitz !== sitz || u.nr > nr);
+  }
+
+  /** Kocht außer mir noch ein Mensch mit, der nicht gegangen ist? */
+  private andereMenschen(): boolean {
+    const k = this.kopf;
+    if (k === null) return false;
+    for (let s = 0; s < k.sitze; s += 1) {
+      if (s !== this.sitz && !k.botSitze.includes(s) && !this.weg.has(s)) return true;
+    }
+    return false;
+  }
+
+  /** Der letzte Küchentakt ist gerechnet; danach kommt nur noch die Schaupause. */
+  private fertigTakt(): number {
+    return this.endTakt() - PAUSE_TAKTE;
   }
 
   /** Hier ist die Partie spätestens vorbei. Weiter zieht kein Takt von der Leitung die Uhr vor. */
@@ -260,7 +378,8 @@ export class BroCookedNetz {
     this.ziel = 0;
     this.spaetester = 0;
     this.uhrLaeuft = false;
-    this.gemeldet = false;
+    this.unterwegs = [];
+    this.gemeldet = null;
   }
 }
 

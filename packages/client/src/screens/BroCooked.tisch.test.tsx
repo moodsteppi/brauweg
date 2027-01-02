@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
@@ -28,6 +28,8 @@ vi.mock('../useTable', () => ({
   },
 }));
 
+import { t } from '../i18n';
+import { NACHLAUF_TAKTE, NACHMELDE_MS } from '../minispiele/brocooked/netz';
 import type { BroCookedAktion, BroCookedSicht } from '../minispiele/brocooked/sicht';
 import { BroCooked } from './BroCooked';
 
@@ -138,5 +140,97 @@ describe('BroCooked am Tisch: Steuerung', () => {
 
     fireEvent.pointerUp(stick, { pointerId: 1 });
     expect(richtungen().at(-1)).toEqual([0, 0]);
+  });
+});
+
+describe('BroCooked am Tisch: Ende', () => {
+  /** Eine Runde zu 30 Takten; danach wartet das Gerät noch auf die Eingaben der anderen. */
+  const GEKOCHT_MS = 30 * TAKT_MS;
+  const REIF_MS = GEKOCHT_MS + NACHLAUF_TAKTE * TAKT_MS;
+
+  const meldungen = () => gesendet.flatMap((a) => (a.art === 'ergebnis' ? [a.meldung] : []));
+  const feierabend = (): boolean => screen.queryAllByText(t('brocooked.ui.feierabend')).length > 0;
+  const gehen = (): HTMLElement => screen.getByRole('button', { name: t('brocooked.ui.kuecheVerlassen') });
+
+  beforeEach(() => stelle({ rundeTakte: 30 }));
+
+  it('zeigt den Feierabend erst nach dem Nachlauf und meldet dann', () => {
+    render(bild());
+    vor(REIF_MS - 200);
+    expect(feierabend()).toBe(false);
+    expect(meldungen()).toHaveLength(0);
+    vor(400);
+    expect(feierabend()).toBe(true);
+    expect(meldungen()).toHaveLength(1);
+  });
+
+  it('meldet hinter dem Feierabend nach, bis der Server das Ergebnis hat', () => {
+    const { rerender } = render(bild());
+    vor(REIF_MS + 200);
+    vor(NACHMELDE_MS + 250);
+    expect(meldungen()).toHaveLength(2);
+    stelle({ meldungen: { 0: meldungen()[0] } });
+    rerender(bild());
+    vor(3 * NACHMELDE_MS);
+    expect(meldungen()).toHaveLength(2);
+  });
+
+  it('rechnet mit, was nach dem Feierabend noch ankommt', () => {
+    const { rerender } = render(bild());
+    vor(REIF_MS + 200);
+    stelle({ eingaben: [{ sitz: 1, takt: 20, nr: 1, art: 'richtung', dx: 1, dy: 0 }] });
+    rerender(bild());
+    vor(600);
+    expect(meldungen()).toHaveLength(2);
+    expect(meldungen()[1].pruef).not.toBe(meldungen()[0].pruef);
+  });
+
+  it('lässt beim Gehen erst das Ergebnis durch', () => {
+    const { rerender } = render(bild());
+    vor(GEKOCHT_MS + 500);
+    fireEvent.click(gehen());
+    expect(screen.getByRole('button', { name: t('brocooked.ui.ergebnisGeht') })).toBeInTheDocument();
+    vor(REIF_MS - GEKOCHT_MS);
+    expect(meldungen()).toHaveLength(1);
+    expect(leaveTable).not.toHaveBeenCalled();
+
+    stelle({ meldungen: { 0: meldungen()[0] } });
+    rerender(bild());
+    vor(300);
+    expect(leaveTable.mock.calls).toEqual([['tisch-1']]);
+  });
+
+  it('wartet beim Gehen höchstens fünf Sekunden', () => {
+    render(bild());
+    vor(GEKOCHT_MS + 500);
+    fireEvent.click(gehen());
+    vor(4_700);
+    expect(leaveTable).not.toHaveBeenCalled();
+    vor(600);
+    expect(leaveTable).toHaveBeenCalledTimes(1);
+  });
+
+  it('geht beim zweiten Tipp sofort', () => {
+    render(bild());
+    vor(GEKOCHT_MS + 500);
+    const knopf = gehen();
+    fireEvent.click(knopf);
+    expect(leaveTable).not.toHaveBeenCalled();
+    fireEvent.click(knopf);
+    expect(leaveTable).toHaveBeenCalledTimes(1);
+  });
+
+  it('geht mitten in der Partie und ohne Leitung sofort', () => {
+    render(bild());
+    vor(GEKOCHT_MS - 500);
+    fireEvent.click(gehen());
+    expect(leaveTable).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    stelle({}, 'reconnecting');
+    render(bild());
+    vor(GEKOCHT_MS + 500);
+    fireEvent.click(gehen());
+    expect(leaveTable).toHaveBeenCalledTimes(2);
   });
 });

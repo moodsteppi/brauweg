@@ -106,6 +106,8 @@ const VORLAUF_TAKTE = 60;
 const RUNDE_TAKTE = 2400;
 /** So lange nach der letzten Eingabe wird geprüft, ob der Koch sie auch kennt. */
 const NACHFASSEN_MS = 300;
+/** Höchstens so lange wartet das Verlassen darauf, dass der Server das Ergebnis hat. */
+const ABGANG_MS = 5_000;
 
 type Modus =
   | { art: 'menue' }
@@ -128,13 +130,15 @@ interface KuecheEigenschaften {
   /** Für die Hervorhebung des eigenen Kochs; -1 = keiner. */
   eigenerSitz: number;
   onEnde: (stand: Lauf) => void;
+  /** Am Tisch zählt das Ende erst, wenn die letzten Eingaben der anderen da sind. */
+  endeReif?: () => boolean;
   /** Jede Eingabe geht über die Leitung: Der Daumen lenkt dann in Stufen. */
   amTisch?: boolean;
   /** Rezepttafel schon offen — nur für den Schaukasten, die Partie beginnt ohne. */
   rezepteAnfangs?: boolean;
 }
 
-function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, amTisch = false, rezepteAnfangs = false }: KuecheEigenschaften): React.JSX.Element {
+function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, endeReif, amTisch = false, rezepteAnfangs = false }: KuecheEigenschaften): React.JSX.Element {
   const leinwandRef = useRef<HTMLCanvasElement>(null);
   const flaecheRef = useRef<HTMLDivElement>(null);
   const tastenRef = useRef<Set<string>>(new Set());
@@ -323,14 +327,14 @@ function Kuechenbild({ lies, takte, sende, eigeneSitze, eigenerSitz, onEnde, amT
        * Bauteil beim Neustart dasselbe bleibt.
        */
       if (!stand.fertig) endeGemeldetRef.current = false;
-      else if (!endeGemeldetRef.current) {
+      else if (!endeGemeldetRef.current && (endeReif?.() ?? true)) {
         endeGemeldetRef.current = true;
         onEnde(stand);
       }
     };
     bild = requestAnimationFrame(takt);
     return () => cancelAnimationFrame(bild);
-  }, [eigenerSitz, fasseNach, lies, onEnde, pruefeSteuerung, takte]);
+  }, [eigenerSitz, endeReif, fasseNach, lies, onEnde, pruefeSteuerung, takte]);
 
   const stand = anzeige;
   const restTakte = stand === null ? 0 : Math.max(0, stand.kueche.endTakt - stand.kueche.takt);
@@ -558,12 +562,14 @@ export function BroCooked({
    * (dieselbe Falle wie bei Golf und Feldherr).
    */
   const beiSicht = useCallback(
-    (m: ViewMessage<BroCookedSicht>) => holeNetz().nimmSicht(m.view),
+    (m: ViewMessage<BroCookedSicht>) => holeNetz().nimmSicht(m.view, m.seat ?? -1, m.finished),
     [holeNetz],
   );
 
   const tisch = useTable<BroCookedSicht>(tischId, 'brocooked', undefined, beiSicht);
   sendRef.current = tisch.send;
+  const offenRef = useRef(false);
+  offenRef.current = tisch.status === 'open';
   const eigenerSitz = tisch.view?.seat ?? -1;
   // Dieselbe Liste, solange der Sitz derselbe ist: An ihr hängt die Tastatur, und
   // eine neue Liste je Nachricht ließe jedes Mal alle Tasten los.
@@ -573,8 +579,9 @@ export function BroCooked({
     const netz = netzRef.current;
     if (netz === null) return;
     netz.takte();
-    netz.meldeErgebnis();
+    netz.meldeErgebnis(offenRef.current);
   }, []);
+  const tischReif = useCallback(() => netzRef.current?.reif() ?? true, []);
   const tischLies = useCallback(() => netzRef.current?.stand() ?? null, []);
   const tischSende = useCallback((sitz: number, sendung: Sendung) => {
     const netz = netzRef.current;
@@ -616,8 +623,14 @@ export function BroCooked({
     }
   }, [runden]);
 
-  const verlassen = useCallback(() => {
+  /** Bis wann das Verlassen auf den Server wartet; null = niemand ist am Gehen. */
+  const abgangRef = useRef<number | null>(null);
+  const [geht, setGeht] = useState(false);
+
+  const raeumen = useCallback(() => {
     const id = tischId;
+    abgangRef.current = null;
+    setGeht(false);
     setTischId(null);
     setModus({ art: 'menue' });
     setAbschluss(null);
@@ -628,6 +641,19 @@ export function BroCooked({
     if (startTisch) onBack();
   }, [tischId, startTisch, onBack]);
 
+  /*
+   * Wer nach dem letzten Takt geht, nimmt sonst sein Ergebnis mit: Die Partie
+   * zählte für ihn als abgebrochen. Ein zweiter Tipp geht sofort.
+   */
+  const verlassen = useCallback(() => {
+    if (abgangRef.current === null && offenRef.current && netzRef.current?.meldungFehlt()) {
+      abgangRef.current = performance.now() + ABGANG_MS;
+      setGeht(true);
+      return;
+    }
+    raeumen();
+  }, [raeumen]);
+
   const beiEnde = useCallback((stand: Lauf) => {
     setAbschluss(stand);
     stand.sterne.forEach((sterne, runde) => {
@@ -635,6 +661,27 @@ export function BroCooked({
       merkeSterne(plan.id, sterne);
     });
   }, []);
+
+  /*
+   * Gemeldet und nachgemeldet wird auch ohne Bildtakt: Hinter dem Feierabend
+   * läuft keiner mehr, und ein verdeckter Tab bekommt keinen.
+   */
+  const tischLaeuft = modus.art === 'tisch';
+  const feierabend = abschluss !== null;
+  useEffect(() => {
+    if (!tischLaeuft) return undefined;
+    const wecker = window.setInterval(() => {
+      const netz = netzRef.current;
+      if (netz === null || !netz.laeuft) return;
+      const stand = netz.takte();
+      const gemeldet = netz.meldeErgebnis(offenRef.current);
+      // Kam nach dem Feierabend noch eine Eingabe an, gilt das neue Ergebnis.
+      if (gemeldet && feierabend && stand !== null) beiEnde(stand);
+      const bis = abgangRef.current;
+      if (bis !== null && (!offenRef.current || !netz.meldungFehlt() || performance.now() >= bis)) raeumen();
+    }, 250);
+    return () => window.clearInterval(wecker);
+  }, [beiEnde, feierabend, raeumen, tischLaeuft]);
 
   useEffect(() => {
     merke(SCHLUESSEL_RUNDEN, runden);
@@ -695,8 +742,11 @@ export function BroCooked({
   }
 
   // Die Plattform hat abgebrochen, bevor ein Geraet sein Ergebnis melden
-  // konnte: Ohne diesen Blick kochte hier jeder allein weiter.
-  const ende = partieEnde(tisch.view, (tisch.view?.view.ausgang ?? null) !== null, tisch.table);
+  // konnte: Ohne diesen Blick kochte hier jeder allein weiter. Ein Ausgang ohne
+  // jede Meldung ist auch so einer, den hat die Uhr des Servers gesetzt.
+  const gewertet =
+    (tisch.view?.view.ausgang ?? null) !== null && Object.keys(tisch.view?.view.meldungen ?? {}).length > 0;
+  const ende = partieEnde(tisch.view, gewertet, tisch.table);
   if (modus.art === 'tisch' && ende.abgebrochen && tisch.view) {
     return (
       <AbbruchEnde
@@ -719,7 +769,9 @@ export function BroCooked({
       eigeneSitze={lokal ? lokalSitze : tischSitze}
       eigenerSitz={lokal ? 0 : eigenerSitz}
       onEnde={beiEnde}
+      endeReif={lokal ? undefined : tischReif}
       amTisch={!lokal}
+      geht={geht}
     />
   );
 }
@@ -968,12 +1020,17 @@ export function BroCookedGruppe({
 /** Die laufende Küche samt Ausgang. */
 export function BroCookedKueche({
   onVerlassen,
+  geht = false,
   ...kueche
-}: KuecheEigenschaften & { onVerlassen: () => void }): React.JSX.Element {
+}: KuecheEigenschaften & {
+  onVerlassen: () => void;
+  /** Der Abschied wartet noch darauf, dass das Ergebnis ankommt. */
+  geht?: boolean;
+}): React.JSX.Element {
   return (
     <div className={stil.spiel}>
       <button type="button" className={`ghost ${stil.zurueck}`} onClick={onVerlassen}>
-        {t('brocooked.ui.kuecheVerlassen')}
+        {geht ? t('brocooked.ui.ergebnisGeht') : t('brocooked.ui.kuecheVerlassen')}
       </button>
       <Kuechenbild {...kueche} />
     </div>

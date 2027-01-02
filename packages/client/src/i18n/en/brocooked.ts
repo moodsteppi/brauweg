@@ -19,6 +19,7 @@ export default {
   'brocooked.ui.nehmen': 'Grab',
   'brocooked.ui.arbeiten': 'Work',
   'brocooked.ui.kuecheVerlassen': 'Leave kitchen',
+  'brocooked.ui.ergebnisGeht': 'Sending the result …',
 
   // Menü
   'brocooked.ui.unter': '1-4 cooks · co-op',
