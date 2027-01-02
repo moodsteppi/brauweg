@@ -1,0 +1,31 @@
+ENTWURF S19 bis S32b (ohne S21a und S27, die sind fertig). Aufbau wie fertig2: szenen.json, helfer.js, film.cjs, schrift/.
+
+Gilt für alle
+- "Ungesehen seit Änderung" heißt: Kamera oder Figuren wurden nach dem letzten Blick geändert, ein neues Probebild gibt es noch nicht.
+- S29 bis S32b haben keine Probebilder, weil ich den Lauf mit ihnen abgebrochen habe, um zuerst die frühen Szenen zu prüfen. Ob sie fehlerfrei laufen, ist offen; geprüft ist nur, dass der Code lesbar ist.
+- Probe: AN=0.05,0.25,0.45,0.7,0.95 DPR=1, Größe 360x640 (Anteile der Cliplänge).
+- Felder je Szene: q = Startort im Spiel, dauer, vor = Vorlauf in Sekunden, js = { anfang, takt(t), kam(t), vorbild(t) }. Kamera: x,y,z Ort, zx,zy,zz Blickpunkt, f Öffnung, kipp Neigung.
+- Richtungen: Blick nach +z: +x ist LINKS im Bild. Blick nach -z: +x ist rechts. Drehung w: 0 schaut nach +z, 1.57 nach +x, 3.14 nach -z.
+- Alien frei: F.alien(), F.steh(w,x,z,dreh,[Hand x,y,z] oder null,griff). Der Handpunkt ist die FINGERSPITZE, der Handteller sitzt etwa 3 darüber. Kopfmitte 8,3 hoch, Fühler bis etwa 11,5. Steht die Hand weniger als etwa 5 vor dem Körper, tritt es auf der Stelle.
+- F.ohneIch / F.ohneWesen blenden Spielfigur und Spiel-Alien aus. F.ohneArme=1 blendet alle Arme samt Händen aus (S04). F.ohneDing=/Muster/ blendet Teile nach Name aus (S08).
+- Gleiche Skins teilen sich ein Modell: jede Figur im Bild braucht einen eigenen Skin.
+- Bodenloch im Flur bei (50.2, 12.5), Radius 2,6: niemand darf darüber laufen. Blaue Socke am Boden bei (38, 6.4). Regal x 36.6 bis 44.2, z 0 bis 4.2, oben 9.
+- Untertitel bei 72 % Bildhöhe: Gesichter darüber halten.
+- Keine einzelnen Finger im Bild, immer die ganze Hand.
+
+S19  Alien steht abgewandt, Kopf fährt zur Kamera herum, Fühler hoch. Drehung 0,12 bis 0,42. Ungesehen seit Änderung. Prüfen: Fühlerspitzen und beide Augen im Bild.
+S20  Mensch versteckt zwischen Büchern unter dem Bett, hält die Luft an, Lichtschein zieht vorbei (dunkelster Moment 1,5). Ungesehen seit Änderung. Davor war der Mensch zwischen den Büchern kaum zu sehen; neue Stelle (9.1, 0, 4.42), freier Platz ist dort klein, Bücher beginnen bei x 9,7.
+S21b Gesicht des Alien groß, schaut genau in die Kamera; Blick kippt ab 0,9 ins Jagen. Ungesehen seit Änderung. Davor zu nah (nur Mund): beide Augen müssen ganz ins Bild, notfalls weiter zurück.
+S22  Mensch rennt auf die Kamera zu, Alien dahinter mit ausgestreckter Hand. Ungesehen seit Änderung. Prüfen: läuft er am Bodenloch vorbei (x 47.6), ist das Gesicht des Alien im Bild.
+S23a Blick von schräg oben: Hand holt den Rennenden ein, noch kein Griff. Ungesehen seit Änderung. Prüfen: ganze Hand im Bild.
+S23b Hand kommt herunter (0,35 bis 0,86), Griff bei 0,88, hebt hoch 1,0 bis 2,3. Ungesehen seit Änderung. Staub neu als gezeichnete Wolken.
+S24  Mensch in der Hand vor dem Gesicht, Kamera schräg über der Hand; erst zappeln, ab 1,0 still, ab 1,2 triumphiert das Alien. Ungesehen seit Änderung. Prüfen: Hand verdeckt Gesicht oder Mensch nicht.
+S25  Schuhkarton von außen, Hand senkt den Menschen hinein (0,25 bis 1,75). Ungesehen seit Änderung. Karton: x 20.5 bis 29.5, z 30.9 bis 38.2, Höhe 4,1.
+S26  Im Karton: Lichtstrahlen fallen durch sechs Luftlöcher, Mensch schaut hinauf. Ungesehen seit Änderung. Prüfen: Strahlen sitzen genau an den Löchern.
+S28  Mensch (Skin 0) und Freund (Skin 5, Pinguin) nah beieinander, Freund hüpft 2,1 bis 2,6. Ungesehen seit Änderung. Davor waren beide am linken Rand abgeschnitten.
+S29  Nie gesehen. Beide vor einer Kritzelei am Boden, der Plan zeichnet sich von -0,2 bis 1,7; Kamera steigt 1,5 bis 2,7.
+S30a Nie gesehen. Schild mit den Regeln, Regel 4 schreibt sich 0,35 bis 1,45, Freund jubelt ab 1,7. Beide stehen mit dem Rücken zum Schild.
+S30b Nie gesehen. Beide rennen nebeneinander die Straße entlang, Kamera fährt seitlich mit. Prüfen: keiner verdeckt den anderen.
+S31  Nie gesehen. Acht verschiedene Figuren rennen auf die Kamera zu. Prüfen: alle acht zu erkennen.
+S32a Nie gesehen. Dieselben acht, dahinter das riesige Alien, Hand senkt sich über sie (0 bis 1,4). Prüfen: Hand ganz im Bild.
+S32b Nie gesehen. Alien allein auf der Straße, Kopf dreht sich in die Kamera 0,35 bis 0,85, triumphiert ab 1,2. Prüfen: Fühler und Augen ganz im Bild.
