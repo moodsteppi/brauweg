@@ -21,6 +21,8 @@
  * erst nach `/api/me` erscheint — und `/api/me` setzt ihn (api.ts).
  */
 
+import { PROTOKOLL } from '@brauweg/schuhkarton-kern/jagd/fassung';
+
 import { inApp } from './laufzeit';
 
 let frei: ReadonlySet<string> | null = null;
@@ -55,8 +57,17 @@ let kalenderFrei: ReadonlySet<string> | null = null;
 let nichtHier: ReadonlySet<string> | null = null;
 const NICHT_IN_DER_APP: ReadonlySet<string> = new Set(['easypoker']);
 
-export function setzeNichtHier(liste: readonly string[] | null | undefined): void {
-  nichtHier = Array.isArray(liste) ? new Set(liste) : null;
+/**
+ * Der Schuhkarton lässt nur Geräte mit genau der Fassung des Servers herein,
+ * und die App bringt ihre fest eingebaut mit. Der Server sperrt ihn dort
+ * deshalb immer und nennt seine Fassung dazu: Passt sie zu dieser App, gibt es
+ * ihn. Eine ältere App zeigt ihn nicht, statt beim Beitreten abgewiesen zu
+ * werden; App 1.4 kennt das Feld noch gar nicht.
+ */
+export function setzeNichtHier(liste: readonly string[] | null | undefined, schuhkartonFassung?: number): void {
+  const weg = Array.isArray(liste) ? new Set<string>(liste) : null;
+  if (schuhkartonFassung === PROTOKOLL) weg?.delete('schuhkarton');
+  nichtHier = weg;
 }
 
 export function gibtEsHier(kennung: string): boolean {
