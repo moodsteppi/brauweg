@@ -79,6 +79,14 @@ export interface Lauf {
   fertig: boolean;
 }
 
+/**
+ * Abgeschlossene Runden plus laufende. Nach der letzten bleibt ihre Küche
+ * stehen, ihre Punkte sind da aber schon abgerechnet.
+ */
+export function gesamtPunkte(l: Lauf): number {
+  return l.punkte + (l.fertig ? 0 : l.kueche.punkte);
+}
+
 export class Gleichschritt {
   /** Zähler für Messungen — wie oft musste zurückgesprungen werden? */
   rueckspulungen = 0;
@@ -124,6 +132,21 @@ export class Gleichschritt {
     if (e.takt < this.l.takt) this.spuleZurueck(e.takt);
   }
 
+  /**
+   * Nimmt ein Ereignis wieder heraus und rechnet, als hätte es es nie gegeben.
+   *
+   * Für eine eigene Eingabe, die nie beim Server ankam: Alle anderen Geräte
+   * kennen sie nicht, und mit ihr kochte nur dieses hier eine andere Partie.
+   */
+  entferne(sitz: number, nr: number): void {
+    if (!this.bekannt.delete(`${sitz}:${nr}`)) return;
+    const stelle = this.ereignisse.findIndex((e) => e.sitz === sitz && e.nr === nr);
+    if (stelle < 0) return;
+    const [e] = this.ereignisse.splice(stelle, 1);
+    this.evIndex = -1;
+    if (e.takt < this.l.takt) this.spuleZurueck(e.takt);
+  }
+
   /** Rechnet vor bis `ziel`; höchstens `HAEPPCHEN` Takte je Aufruf. */
   rechneBis(ziel: number): void {
     if (ziel > this.ziel) this.ziel = ziel;
@@ -160,7 +183,7 @@ export class Gleichschritt {
 
   /** Punkte der ganzen Partie: abgeschlossene Runden plus laufende. */
   punkteGesamt(): number {
-    return this.l.punkte + (this.l.pause || this.l.fertig ? 0 : this.l.kueche.punkte);
+    return gesamtPunkte(this.l);
   }
 
   /** Sterne je Runde; die laufende zählt mit ihrem Zwischenstand. */

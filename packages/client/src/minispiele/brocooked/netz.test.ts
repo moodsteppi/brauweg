@@ -15,8 +15,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { BroCookedNetz, type NetzUmgebung } from './netz';
-import type { BroCookedAktion, BroCookedSicht } from './sicht';
+import { BESTAETIGUNG_MS, BroCookedNetz, NACHLAUF_TAKTE, NACHMELDE_MS, type NetzUmgebung } from './netz';
+import type { BroCookedAktion, BroCookedMeldung, BroCookedSicht } from './sicht';
 
 const TAKT_MS = 50;
 
@@ -297,7 +297,7 @@ describe('BroCookedNetz: Wiedereinstieg in eine laufende Partie', () => {
     const { netz, gesendet } = aufbau();
     netz.nimmSicht(sicht({ eingaben: [richtung(0, 10, 1), richtung(0, 20, 2), richtung(0, 30, 3)] }));
     netz.eigene(0, 'greifen');
-    expect(gesendet).toEqual([{ art: 'eingabe', eingabe: { takt: 0, nr: 4, art: 'greifen' } }]);
+    expect(gesendet).toEqual([{ art: 'eingabe', eingabe: { takt: 30, nr: 4, art: 'greifen' } }]);
     // Und die Eingabe ist auch im eigenen Kern angekommen.
     expect(netz.kern()?.alleEreignisse()).toHaveLength(4);
   });
@@ -306,7 +306,7 @@ describe('BroCookedNetz: Wiedereinstieg in eine laufende Partie', () => {
     const { netz, gesendet } = aufbau();
     netz.nimmSicht(sicht({ eingaben: [richtung(0, 10, 1), richtung(1, 12, 999_999)] }));
     netz.eigene(0, 'greifen');
-    expect(gesendet).toEqual([{ art: 'eingabe', eingabe: { takt: 0, nr: 2, art: 'greifen' } }]);
+    expect(gesendet).toEqual([{ art: 'eingabe', eingabe: { takt: 12, nr: 2, art: 'greifen' } }]);
   });
 
   it('beginnt beim spätesten bekannten Takt, und Eingaben gelten schon beim Aufholen dafür', () => {
@@ -338,6 +338,208 @@ describe('BroCookedNetz: Wiedereinstieg in eine laufende Partie', () => {
     netz.takte();
     netz.nimmSicht(sicht({ eingaben: [richtung(1, 500, 1)] }));
     expect(netz.takte()?.takt).toBe(0);
+  });
+});
+
+describe('BroCookedNetz: Abgleich am Ende', () => {
+  /** Zwei Runden zu je 30 Takten: Nach Takt 160 ist gekocht, nach dem Nachlauf wird gemeldet. */
+  const KURZ: Partial<BroCookedSicht> = { runden: 2, rundeTakte: 30, vorlauf: 0, kuechen: ['wiese'] };
+  const GEKOCHT = 160;
+  const REIF = GEKOCHT + NACHLAUF_TAKTE;
+  /** Zwanzig Takte vor Schluss macht der zweite Koch noch einen Schritt. */
+  const SPAETER_SCHRITT = richtung(1, GEKOCHT - 20, 1, 1, 0);
+
+  function beginne(teile: Partial<BroCookedSicht> = {}, sitz = 0): Aufbau {
+    const a = aufbau();
+    a.netz.nimmSicht(sicht({ ...KURZ, ...teile }), sitz);
+    a.netz.takte();
+    return a;
+  }
+
+  function geheZu(a: Aufbau, takt: number): void {
+    a.stelleUhr(takt * TAKT_MS);
+    a.netz.takte();
+  }
+
+  function meldungen(a: Aufbau): BroCookedMeldung[] {
+    return a.gesendet.flatMap((x) => (x.art === 'ergebnis' ? [x.meldung] : []));
+  }
+
+  function nummernImKern(a: Aufbau): number[] {
+    return [...(a.netz.kern()?.alleEreignisse() ?? [])].map((e) => e.nr);
+  }
+
+  it('wartet den Nachlauf ab, solange andere Menschen mitkochen', () => {
+    const a = beginne();
+    geheZu(a, GEKOCHT);
+    expect(a.netz.stand()?.fertig).toBe(true);
+    expect(a.netz.meldeErgebnis()).toBe(false);
+    geheZu(a, REIF - 1);
+    expect(a.netz.meldeErgebnis()).toBe(false);
+    geheZu(a, REIF);
+    expect(a.netz.meldeErgebnis()).toBe(true);
+  });
+
+  it('meldet gegen Bots und nach dem Ausstieg aller anderen sofort', () => {
+    for (const teile of [{ botSitze: [1] }, { ausstiege: [{ sitz: 1, abEingabe: 0 }] }]) {
+      const a = beginne(teile);
+      geheZu(a, GEKOCHT);
+      expect(a.netz.meldeErgebnis()).toBe(true);
+    }
+  });
+
+  it('kommt auf zwei Geräten zum selben Ergebnis, auch wenn eine Uhr eine Sekunde vorgeht', () => {
+    const vorn = beginne({}, 0);
+    const hinten = beginne({}, 1);
+    geheZu(vorn, GEKOCHT);
+    geheZu(hinten, GEKOCHT - 20);
+    const zuFrueh = vorn.netz.kern()?.pruefsumme();
+    vorn.netz.meldeErgebnis();
+    hinten.netz.eigene(1, 'richtung', { dx: 1, dy: 0 });
+
+    for (const [a, sitz] of [[vorn, 0], [hinten, 1]] as const) {
+      a.netz.nimmSicht(sicht({ ...KURZ, eingaben: [SPAETER_SCHRITT] }), sitz);
+      geheZu(a, REIF);
+      expect(a.netz.meldeErgebnis()).toBe(true);
+    }
+    expect(meldungen(vorn)).toEqual(meldungen(hinten));
+    // Der Schritt zählt wirklich: Ohne ihn käme etwas anderes heraus.
+    expect(meldungen(vorn)[0].pruef).not.toBe(zuFrueh);
+  });
+
+  it('berichtigt sich, wenn nach der Meldung noch eine Eingabe eintrifft', () => {
+    const a = beginne();
+    geheZu(a, REIF);
+    expect(a.netz.meldeErgebnis()).toBe(true);
+    a.netz.nimmSicht(sicht({ ...KURZ, eingaben: [SPAETER_SCHRITT] }));
+    geheZu(a, REIF + 1);
+    expect(a.netz.meldeErgebnis()).toBe(true);
+    const [erste, zweite] = meldungen(a);
+    expect(zweite.pruef).not.toBe(erste.pruef);
+  });
+
+  it('meldet auch dann neu, wenn die späte Eingabe am Ergebnis nichts ändert', () => {
+    const a = beginne();
+    geheZu(a, REIF);
+    a.netz.meldeErgebnis();
+    const [erste] = meldungen(a);
+    expect(erste.stand).toBe(0);
+    // Stehen bleiben, wo er schon steht: Gerechnet wird dasselbe.
+    const ohneWirkung = richtung(1, GEKOCHT - 20, 1, 0, 0);
+    a.netz.nimmSicht(sicht({ ...KURZ, eingaben: [ohneWirkung], meldungen: { 0: erste } }));
+    geheZu(a, REIF + 1);
+    expect(a.netz.meldungFehlt()).toBe(true);
+    expect(a.netz.meldeErgebnis()).toBe(true);
+    expect(meldungen(a)[1]).toEqual({ ...erste, stand: 1 });
+  });
+
+  it('meldet nach, bis das Ergebnis in der Sicht steht', () => {
+    const a = beginne();
+    geheZu(a, REIF);
+    expect(a.netz.meldeErgebnis()).toBe(true);
+    const um = REIF * TAKT_MS;
+    a.stelleUhr(um + NACHMELDE_MS - 1);
+    expect(a.netz.meldeErgebnis()).toBe(false);
+    a.stelleUhr(um + NACHMELDE_MS);
+    expect(a.netz.meldeErgebnis()).toBe(true);
+    expect(a.netz.meldungFehlt()).toBe(true);
+
+    a.netz.nimmSicht(sicht({ ...KURZ, meldungen: { 0: meldungen(a)[0] } }));
+    a.stelleUhr(um + 10 * NACHMELDE_MS);
+    expect(a.netz.meldungFehlt()).toBe(false);
+    expect(a.netz.meldeErgebnis()).toBe(false);
+  });
+
+  it('meldet als Zuschauer, nach dem eigenen Ausstieg und nach dem Ausgang nie', () => {
+    const zuschauer = beginne({}, -1);
+    const gegangen = beginne({ ausstiege: [{ sitz: 0, abEingabe: 0 }] });
+    const entschieden = beginne({ ausgang: { punkte: 0, sterne: [0, 0], strittig: false } });
+    const abgebrochen = beginne();
+    abgebrochen.netz.nimmSicht(sicht(KURZ), 0, true);
+    for (const a of [zuschauer, gegangen, entschieden, abgebrochen]) {
+      geheZu(a, REIF);
+      expect(a.netz.meldeErgebnis()).toBe(false);
+      expect(a.netz.meldungFehlt()).toBe(false);
+    }
+  });
+
+  it('nimmt eine eigene Eingabe zurück, sobald eine spätere bestätigt ist', () => {
+    const a = beginne();
+    geheZu(a, 140);
+    a.netz.eigene(0, 'richtung', { dx: 1, dy: 0 });
+    a.netz.eigene(0, 'greifen');
+    a.netz.eigene(0, 'spurt');
+    a.netz.nimmSicht(sicht({ ...KURZ, eingaben: [{ sitz: 0, takt: 140, nr: 2, art: 'greifen' }] }));
+    // Nummer 1 kam nie an, Nummer 3 ist noch unterwegs.
+    expect(nummernImKern(a)).toEqual([2, 3]);
+  });
+
+  it('wartet am Ende auf die Bestätigung und rechnet ohne das, was nie ankam', () => {
+    const a = beginne();
+    geheZu(a, 140);
+    a.netz.eigene(0, 'richtung', { dx: 1, dy: 0 });
+    geheZu(a, REIF);
+    // Keine Leitung: Die Eingabe liegt vielleicht noch im Ausgangskorb.
+    expect(a.netz.meldeErgebnis(false)).toBe(false);
+    expect(a.netz.meldeErgebnis()).toBe(false);
+    a.stelleUhr(REIF * TAKT_MS + BESTAETIGUNG_MS - 1);
+    expect(a.netz.meldeErgebnis()).toBe(false);
+    expect(nummernImKern(a)).toEqual([1]);
+
+    a.stelleUhr(REIF * TAKT_MS + BESTAETIGUNG_MS);
+    expect(a.netz.meldeErgebnis()).toBe(false);
+    expect(nummernImKern(a)).toEqual([]);
+    a.netz.takte();
+    expect(a.netz.meldeErgebnis()).toBe(true);
+
+    const ohne = beginne();
+    geheZu(ohne, REIF);
+    ohne.netz.meldeErgebnis();
+    expect(meldungen(a)).toEqual(meldungen(ohne));
+  });
+
+  it('lässt sich vom Gehen nach der Meldung nicht mehr umstimmen', () => {
+    const a = beginne();
+    geheZu(a, REIF);
+    a.netz.meldeErgebnis();
+    const [meldung] = meldungen(a);
+    a.netz.nimmSicht(sicht({ ...KURZ, meldungen: { 1: meldung }, ausstiege: [{ sitz: 1, abEingabe: 0 }] }));
+    a.netz.takte();
+    expect(a.netz.kern()?.alleEreignisse()).toEqual([]);
+    expect(a.netz.kern()?.pruefsumme()).toBe(meldung.pruef);
+  });
+
+  it('schickt nach dem letzten Küchentakt keine Eingabe mehr', () => {
+    const a = beginne();
+    geheZu(a, GEKOCHT - 1);
+    a.netz.eigene(0, 'greifen');
+    expect(a.gesendet).toHaveLength(1);
+    geheZu(a, GEKOCHT);
+    a.netz.eigene(0, 'greifen');
+    expect(a.gesendet).toHaveLength(1);
+  });
+});
+
+describe('BroCookedNetz: zwei Geräte an einem Sitz', () => {
+  it('weiß, von welchem Gerät die jüngste Eingabe kam', () => {
+    const { netz } = aufbau();
+    netz.nimmSicht(sicht());
+    netz.takte();
+    netz.eigene(0, 'greifen');
+    expect(netz.zuletztVonHier(0)).toBe(true);
+    netz.nimmSicht(sicht({ eingaben: [richtung(0, 0, 1), richtung(0, 30, 2)] }));
+    expect(netz.zuletztVonHier(0)).toBe(false);
+    netz.eigene(0, 'greifen');
+    expect(netz.zuletztVonHier(0)).toBe(true);
+  });
+
+  it('nimmt beim Einstieg das Bisherige für eigenes', () => {
+    const { netz } = aufbau();
+    netz.nimmSicht(sicht({ eingaben: [richtung(0, 30, 7)] }));
+    netz.takte();
+    expect(netz.zuletztVonHier(0)).toBe(true);
+    netz.nimmSicht(sicht({ abIndex: 1, eingaben: [richtung(0, 40, 8)] }));
+    expect(netz.zuletztVonHier(0)).toBe(false);
   });
 });
 

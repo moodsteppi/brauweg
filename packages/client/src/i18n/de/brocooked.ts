@@ -17,6 +17,7 @@ export default {
   'brocooked.ui.sekunden': '{n}s',
   'brocooked.ui.runde': 'Runde {nr}',
   'brocooked.ui.pause': 'Pause',
+  'brocooked.ui.ergebnisKommt': 'Ergebnis kommt …',
   'brocooked.ui.kombo': 'Kombo ×{faktor}',
   'brocooked.ui.punkte': 'Punkte',
   'brocooked.ui.rezepte': 'Rezepte',
@@ -27,6 +28,7 @@ export default {
   'brocooked.ui.nehmen': 'Nehmen',
   'brocooked.ui.arbeiten': 'Arbeiten',
   'brocooked.ui.kuecheVerlassen': 'Küche verlassen',
+  'brocooked.ui.ergebnisGeht': 'Ergebnis wird übertragen …',
 
   // Menü
   'brocooked.ui.unter': '1-4 Köche · miteinander',

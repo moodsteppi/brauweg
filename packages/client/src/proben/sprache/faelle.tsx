@@ -265,6 +265,11 @@ export const FAELLE: Fall[] = [
     zeige: () => <BroCookedFeierabend abschluss={feierabend([2], 138)} nochmal={null} onVerlassen={nichts} />,
   },
   {
+    name: 'brocooked-feierabend-geht',
+    was: 'Ergebnis am Tisch: der Abschied wartet auf die Übertragung',
+    zeige: () => <BroCookedFeierabend abschluss={feierabend([2], 138)} nochmal={null} onVerlassen={nichts} geht />,
+  },
+  {
     name: 'brocooked-banner',
     was: 'Banner der Spielauswahl (Leinwand, ohne Text)',
     hoehe: 120,

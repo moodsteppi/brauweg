@@ -40,6 +40,8 @@ export interface Abbruchfall {
   /** Was der Bildschirm als gespielte Runden nennen muss; null: gar nichts. */
   readonly rundenSatz: string | null;
   readonly zeichne: () => React.JSX.Element;
+  /** Wie die Partie regulaer endet, wenn das Modul sie nicht selbst zu Ende spielt (die Geraete melden). */
+  readonly beende?: (party: unknown) => unknown;
   /**
    * Eine zu Ende gespielte Partie: Text, an dem man das gewohnte Ende erkennt.
    * null: Das Ende rechnet das Geraet selbst, geprueft wird nur, dass kein Abbruch gemeldet wird.
@@ -74,11 +76,15 @@ export function stelle(fall: Abbruchfall, lage: Lage = {}): void {
   const { seat = 0, finished = true, leftSeats = [], zuEnde = false, ohnePartei = false, uebung = false } = lage;
   const modul = fall.modul as Modul;
   const bis = fall.bis;
-  let party = spiele(
-    modul,
-    modul.createParty({ config: fall.config ?? modul.defaultConfig(), seats: fall.sitze, rounds: fall.runden ?? 4, seed: 4711, botSeats: [] }),
-    (p, zuege) => zuEnde || ('runden' in bis ? (modul.completedSegments?.(p).length ?? 0) < bis.runden : zuege < bis.zuege),
-  );
+  const anfang = modul.createParty({ config: fall.config ?? modul.defaultConfig(), seats: fall.sitze, rounds: fall.runden ?? 4, seed: 4711, botSeats: [] });
+  let party =
+    zuEnde && fall.beende
+      ? fall.beende(anfang)
+      : spiele(
+          modul,
+          anfang,
+          (p, zuege) => zuEnde || ('runden' in bis ? (modul.completedSegments?.(p).length ?? 0) < bis.runden : zuege < bis.zuege),
+        );
   // Sonst pruefte der Fall ein normales Ende und waere ohne jede Aenderung gruen.
   expect(modul.isFinished(party)).toBe(zuEnde);
   for (const sitz of leftSeats) party = modul.markLeft(party, sitz);
