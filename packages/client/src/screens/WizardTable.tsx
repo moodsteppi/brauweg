@@ -720,7 +720,11 @@ export function ZaubererTisch({
       )}
 
       {trumpfwahl.length > 0 && !abrechnung && (
-        <Trumpfwahl actions={trumpfwahl} onSend={send} />
+        <Trumpfwahl
+          actions={trumpfwahl}
+          narr={runde?.upcard?.suit === 'N'}
+          onSend={send}
+        />
       )}
 
       {/* Erst wenn der letzte Stich abgeraeumt ist: Sonst laege das Blatt
@@ -1229,12 +1233,17 @@ function Gebotsblatt({
   );
 }
 
-/** Der Geber nennt die Trumpffarbe, weil ein Zauberer aufgedeckt wurde. */
+/**
+ * Der Geber nennt die Trumpffarbe, weil ein Zauberer aufgedeckt wurde - oder,
+ * mit der Hausregel `jesterPicksTrump`, ein Narr.
+ */
 function Trumpfwahl({
   actions,
+  narr,
   onSend,
 }: {
   actions: Action[];
+  narr: boolean;
   onSend: (action: Action) => void;
 }): React.JSX.Element {
   const [gesendet, setGesendet] = useState(false);
@@ -1249,7 +1258,9 @@ function Trumpfwahl({
     <div className="doko-sheet doko-sheet--mitte">
       <div className="doko-sheet-card wiz-knapp">
         <h2>{t('zauberer.trumpfwahl.titel')}</h2>
-        <p className="muted">{t('zauberer.trumpfwahl.text')}</p>
+        <p className="muted">
+          {t(narr ? 'zauberer.trumpfwahl.narr' : 'zauberer.trumpfwahl.text')}
+        </p>
         <div className="wiz-farben">
           {actions.map((action) => {
             const suit = String(action.suit);

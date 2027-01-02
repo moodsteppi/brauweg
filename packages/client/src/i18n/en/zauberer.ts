@@ -80,6 +80,7 @@ export default {
 
   'zauberer.trumpfwahl.titel': 'You choose trump',
   'zauberer.trumpfwahl.text': 'A Mage was turned up, so you pick the suit.',
+  'zauberer.trumpfwahl.narr': 'A Fool was turned up, so you pick the suit.',
 
   'zauberer.abgerechnet': 'Round {nr} scored',
   'zauberer.spalte.spieler': 'Player',
