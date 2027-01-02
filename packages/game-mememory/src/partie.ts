@@ -228,7 +228,12 @@ export interface MememoryPartie {
 }
 
 export type MememoryAktion =
-  | { readonly typ: 'aufdecken'; readonly platz: number }
+  /**
+   * `offen` sagt, wie viele Karten beim Tippen schon offen lagen. Ging eine
+   * Antwort verloren, tippt jemand sonst auf einem ueberholten Brett, und sein
+   * zweiter Versuch zaehlte als zweite Karte. Fehlt es, wird nichts verglichen.
+   */
+  | { readonly typ: 'aufdecken'; readonly platz: number; readonly offen?: number }
   /**
    * Anzeigename fuer dieses Spiel. Kein Spielzug: er steht nicht in
    * `legalActions`, aendert weder Zugrecht noch Punkte und ist deshalb auch
@@ -490,6 +495,9 @@ export function fuehreAus(
   if (partie.fertig) throw new Error('Partie ist zu Ende');
   if (partie.pause !== null) throw new Error('Schaupause laeuft');
   if (partie.dran !== sitz) throw new Error('Nicht am Zug');
+  if (aktion.offen !== undefined && aktion.offen !== partie.offen.length) {
+    throw new Error('Tipp gilt einem anderen Stand');
+  }
   if (!istAufdeckbar(partie, aktion.platz)) throw new Error('Platz nicht aufdeckbar');
 
   const offen = [...partie.offen, aktion.platz];
