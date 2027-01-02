@@ -1,15 +1,17 @@
 /** Der kleine Planet: fünf Scheiben in einem Aufruf, nichts geladen, bevor man hinschaut, für das Alien weg, und der feste Teil steht dort, wo der Kern ihn als Hindernis kennt. */
 import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { Group, SkinnedMesh, Texture, Vector3, type Bone, type Mesh } from 'three';
+import { Group, PerspectiveCamera, SkinnedMesh, Texture, Vector3, type Bone, type Mesh, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { PLANETARIUM as P, PLANETENSTUFE as S } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+import { PLANETARIUM as P, PLANETENSTUFE as S, TERRARIENTUER } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { Bastler } from '../../../modelle/stil-haus';
 import { fertigeListe, flackerstellen, leereListe, sammle } from '../flackersuche';
 import type { Haus } from '../formen';
+import type { Sichtgruppe } from '../raumblick';
 import { BILDER, MITTE, Planetenfenster, SCHEIBE } from './fenster';
+import { HOECHSTENS, STUFEN, stufeFuer } from './sparbild';
 import { bauePlanetentisch } from './tisch';
 
 function tisch(guete: 'hoch' | 'niedrig') {
@@ -88,7 +90,7 @@ describe('Der kleine Planet', () => {
   });
   it('die Trümmer kommen erst mit dem Stoß, in zwei Aufrufen, am alten Handy mit höchstens 8000 Dreiecken', () => {
     for (const fein of [true, false]) {
-      const f = new Planetenfenster(false, undefined, fein), t = f.teile.filter((x) => x.name === 'planetenbrocken' || x.name === 'planetenkorn') as Mesh[];
+      const f = new Planetenfenster(false, undefined, fein), t = f.teile.flatMap((x) => { const alle: Object3D[] = []; x.traverse((o) => alle.push(o)); return alle; }).filter((x) => x.name === 'planetenbrocken' || x.name === 'planetenkorn') as Mesh[];
       expect(t).toHaveLength(2);
       expect(t.map((x) => x.visible)).toEqual([false, false]);
       f.stelleInkursion(0.6, 0); expect(t.map((x) => x.visible)).toEqual([false, false]);
@@ -99,13 +101,25 @@ describe('Der kleine Planet', () => {
       f.entsorgen();
     }
   });
-  it('am alten Handy rechnet er die Inkursion in ein kleineres Bild und zeigt nur das', () => {
-    const f = new Planetenfenster(false, undefined, false);
-    f.stelleInkursion(0.5, 0);
-    expect(f.netz.material.fragmentShader).toContain('tBild');
-    expect(f.netz.material.fragmentShader).not.toContain('uErde');
-    f.stelleInkursion(0, 0);
-    expect(f.netz.material.fragmentShader).toContain('tFarbe');
+  it('am alten Handy rechnet er immer in ein kleineres Bild und zeigt nur das', () => {
+    const f = new Planetenfenster(false, undefined, false), zeigt = f.netz.material;
+    for (const u of [0, 0.5, 0]) { f.stelleInkursion(u, 0); expect(f.netz.material).toBe(zeigt); expect(zeigt.fragmentShader).toContain('tBild'); expect(zeigt.fragmentShader).not.toContain('tFarbe'); }
+    f.entsorgen();
+  });
+  it('und je größer der Kasten im Bild, desto gröber: Ganz nah kostet er höchstens, was die gröbste Stufe für das ganze Bild braucht', () => {
+    const B = 585, H = 1266, stufe = (weit: number, was: 'heil' | 'bruch' = 'heil'): number => stufeFuer(B, H, 1 / (2 * weit * Math.tan((27 * Math.PI) / 180)), 3.4, was);
+    let vorher = 0; for (const weit of [0.6, 1, 2, 3, 4, 6, 9, 14, 30]) { const s = stufe(weit); expect(STUFEN).toContain(s); expect(s).toBeGreaterThanOrEqual(vorher); expect(stufe(weit, 'bruch')).toBeLessThanOrEqual(Math.min(s, 0.6)); vorher = s; }
+    expect(stufe(1)).toBe(0.4); expect(stufe(14)).toBe(0.7); expect(B * H * stufe(1) ** 2).toBeLessThan(HOECHSTENS.heil * 1.4);
+  });
+  it('gezeichnet wird davon nur, was jemand sehen kann: nichts im Wohnzimmer oder mit dem Rücken dazu, und was fliegt, nur während der Inkursion', () => {
+    const f = new Planetenfenster(), [kasten, flug] = f.teile as [Sichtgruppe, Sichtgruppe], da = (ort: readonly [number, number, number], nach: readonly [number, number, number]): [boolean, boolean] => {
+      const k = new PerspectiveCamera(54, 390 / 844, 0.1, 200); k.position.set(...ort); k.lookAt(...nach); k.updateMatrixWorld(); for (const g of [kasten, flug]) g.update(k); return [kasten.inhalt.visible, flug.inhalt.visible];
+    };
+    const P: [number, number, number] = [MITTE.x, MITTE.y, MITTE.z], VOR: [number, number, number] = [52, 4, 52.4];
+    expect(da(VOR, P)).toEqual([true, false]); f.stelleInkursion(0.7, 0); expect(da(VOR, P)).toEqual([true, true]);
+    expect(da(VOR, [40, 4, 52.4])).toEqual([false, false]); expect(da([15, 4, 40], P)).toEqual([false, false]); expect(da([20, 4, 12], P)).toEqual([false, false]);
+    // Das Alien schaut von oben hinein, und durch die offene Tür der Küche sieht man ihn auch.
+    expect(da([57, 70, 60], P)).toEqual([true, true]); expect(da([(TERRARIENTUER.von + TERRARIENTUER.bis) / 2, 4, 40], P)).toEqual([true, true]);
     f.entsorgen();
   });
   it('mit weniger Bewegung steht das Flackern', () => {

@@ -1,25 +1,33 @@
 /**
- * Am alten Handy während der Inkursion: Die Scheiben werden erst klein in ein eigenes Bild gerechnet und dann vergrößert gezeigt. Das teure Programm läuft so nur für
- * gut ein Drittel der Bildpunkte; der feine Rahmen und alles ringsum bleiben scharf. Gezeichnet wird dafür nur das eine Netz der Scheiben, nicht die Szene.
+ * Am alten Handy: Die Scheiben werden erst klein in ein eigenes Bild gerechnet und dann vergrößert gezeigt. Das teure Programm läuft so nur für einen Teil der Bildpunkte; der feine Rahmen und alles ringsum
+ * bleiben scharf. Je mehr vom Bild der Kasten füllt, desto gröber wird gerechnet: Ganz nah davor und im Film kostet er damit nicht mehr als vom Tischrand aus. Gezeichnet wird dafür nur das eine Netz der
+ * Scheiben, nicht die Szene.
  */
-import { LinearFilter, Mesh, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, type BufferGeometry, type Camera, type WebGLRenderer } from 'three';
+import { LinearFilter, Mesh, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, type BufferGeometry, type Camera, type Vector3, type WebGLRenderer } from 'three';
 
 import { ECKEN } from './shader';
 
-/** So viel der Kantenlänge wird gerechnet. */
-export const MASS = 0.6;
+/** So viel der Kantenlänge wird gerechnet, in Stufen; und so viele Bildpunkte darf das Programm höchstens bekommen. Das für die Inkursion ist das teurere: Dort ist schon die feinste Stufe gröber. */
+export const STUFEN = [0.7, 0.6, 0.5, 0.4] as const, HOECHSTENS = { heil: 90_000, bruch: 50_000 } as const;
+
+/** `breit`, `hoch`: das ganze Bild in Bildpunkten. `anteil`: So viel seiner Höhe nimmt ein Meter in der Entfernung des Kastens ein. `seite`: so viele Meter hat der Kasten über Eck. */
+export function stufeFuer(breit: number, hoch: number, anteil: number, seite: number, was: keyof typeof HOECHSTENS): number {
+  const kante = seite * anteil * hoch, punkte = Math.min(kante, breit) * Math.min(kante, hoch);
+  return STUFEN.find((s, i) => (was === 'heil' || i > 0) && punkte * s * s <= HOECHSTENS[was]) ?? STUFEN.at(-1)!;
+}
 
 export class Sparbild {
   /** Zeigt das kleine Bild auf den Scheiben. */
   readonly anzeige: ShaderMaterial;
   private readonly ziel = new WebGLRenderTarget(2, 2, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
   private readonly szene = new Scene();
+  private readonly netz: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly flaeche = new Vector4();
 
-  constructor(geometrie: BufferGeometry, teuer: ShaderMaterial) {
-    const netz = new Mesh(geometrie, teuer);
-    netz.frustumCulled = false;
-    this.szene.add(netz);
+  constructor(geometrie: BufferGeometry, teuer: ShaderMaterial, private readonly mitte: Vector3, private readonly seite: number) {
+    this.netz = new Mesh(geometrie, teuer);
+    this.netz.frustumCulled = false;
+    this.szene.add(this.netz);
     this.anzeige = new ShaderMaterial({
       uniforms: { tBild: { value: this.ziel.texture }, uEcke: { value: new Vector2() }, uGroesse: { value: new Vector2(1, 1) } },
       vertexShader: ECKEN,
@@ -29,18 +37,25 @@ export class Sparbild {
   }
 
   /** Vor dem Zeichnen der Scheiben zu rufen. */
-  rechne(maler: WebGLRenderer, kamera: Camera): void {
-    const vorher = maler.getRenderTarget(), schatten = maler.shadowMap.autoUpdate;
-    maler.getCurrentViewport(this.flaeche);
-    const b = Math.max(2, Math.round(this.flaeche.z * MASS)), h = Math.max(2, Math.round(this.flaeche.w * MASS));
-    if (this.ziel.width !== b || this.ziel.height !== h) this.ziel.setSize(b, h);
-    (this.anzeige.uniforms.uEcke!.value as Vector2).set(this.flaeche.x, this.flaeche.y);
-    (this.anzeige.uniforms.uGroesse!.value as Vector2).set(this.flaeche.z, this.flaeche.w);
+  rechne(maler: WebGLRenderer, kamera: Camera, teuer: ShaderMaterial, was: keyof typeof HOECHSTENS): void {
+    const vorher = maler.getRenderTarget(), schatten = maler.shadowMap.autoUpdate, zaehlt = maler.info.autoReset, { ziel, flaeche } = this;
+    maler.getCurrentViewport(flaeche);
+    // Angelegt ist es für die feinste Stufe, genommen wird davon eine Ecke: Neu anlegen in der Bewegung stockte.
+    const b = Math.max(2, Math.ceil(flaeche.z * STUFEN[0])), h = Math.max(2, Math.ceil(flaeche.w * STUFEN[0]));
+    if (ziel.width !== b || ziel.height !== h) ziel.setSize(b, h);
+    const s = stufeFuer(flaeche.z, flaeche.w, kamera.projectionMatrix.elements[5]! / 2 / Math.max(0.5, kamera.position.distanceTo(this.mitte)), this.seite, was), w = Math.floor(flaeche.z * s), t = Math.floor(flaeche.w * s);
+    ziel.viewport.set(0, 0, w, t); ziel.scissor.set(0, 0, w, t); ziel.scissorTest = true;
+    (this.anzeige.uniforms.uEcke!.value as Vector2).set(flaeche.x, flaeche.y);
+    (this.anzeige.uniforms.uGroesse!.value as Vector2).set((flaeche.z * b) / w, (flaeche.w * h) / t);
+    this.netz.material = teuer;
     maler.shadowMap.autoUpdate = false;
-    maler.setRenderTarget(this.ziel);
+    // Sonst finge die Zählung der Aufrufe mitten im Bild von vorn an.
+    maler.info.autoReset = false;
+    maler.setRenderTarget(ziel);
     maler.render(this.szene, kamera);
     maler.setRenderTarget(vorher);
     maler.shadowMap.autoUpdate = schatten;
+    maler.info.autoReset = zaehlt;
   }
 
   entsorgen(): void {
