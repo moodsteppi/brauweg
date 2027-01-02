@@ -20,11 +20,11 @@
 
 import { t } from '../../i18n';
 import { tn } from '../../i18n/einsetzen';
-import { Gleichschritt } from './gleichschritt';
+import { Gleichschritt, sortiere } from './gleichschritt';
 import { type Karte, loeseBahnen } from './karte';
 import { type Golfmodus, modusAus } from './modifikator';
 import { TAKT_MS, VORLAUF_TAKTE, type Botstufe, type Ereignis } from './physik';
-import type { GolfSicht, GolfZug } from './sicht';
+import type { GolfAusstieg, GolfSicht, GolfZug } from './sicht';
 
 /**
  * Laufnummer, unter der ein Ausstieg im Kern liegt.
@@ -56,6 +56,30 @@ export interface NetzUmgebung {
   karten: readonly Karte[];
   /** Ein Hinweis für den Spieler (Text, keine Kennung). Optional. */
   melde?(text: string): void;
+}
+
+function alsEreignis(z: GolfZug & { sitz: number }): Ereignis {
+  return {
+    // Ein Zug ohne `art` ist ein Schlag; `'ausloesen'` ein Störschlag (stoerschlag.ts).
+    art: z.art === 'ausloesen' ? 'ausloesen' : 'schlag',
+    takt: z.takt,
+    sitz: z.sitz,
+    nr: z.nr,
+    rx: z.rx,
+    ry: z.ry,
+    kraft: z.kraft,
+  };
+}
+
+/** Eine Ereignisliste als vergleichbarer Text, in der Reihenfolge des Kerns. */
+function alsText(ereignisse: readonly Ereignis[]): string {
+  return sortiere(ereignisse)
+    .map((e) =>
+      e.art === 'ausstieg'
+        ? `${e.takt}:${e.sitz}:${e.art}`
+        : `${e.takt}:${e.sitz}:${e.art}:${e.nr}:${e.rx}:${e.ry}:${e.kraft}`,
+    )
+    .join(';');
 }
 
 /** Der Kopf der Sicht — alles, was zum Aufbau eines Kerns nötig ist. */
@@ -246,16 +270,7 @@ export class Golfnetz {
         if (z.nr >= this.naechsteNr[z.sitz]) this.naechsteNr[z.sitz] = z.nr + 1;
         if (z.takt > this.letzterTakt[z.sitz]) this.letzterTakt[z.sitz] = z.takt;
       }
-      gs.fuegeHinzu({
-        // Ein Zug ohne `art` ist ein Schlag; `'ausloesen'` ein Störschlag (stoerschlag.ts).
-        art: z.art === 'ausloesen' ? 'ausloesen' : 'schlag',
-        takt: z.takt,
-        sitz: z.sitz,
-        nr: z.nr,
-        rx: z.rx,
-        ry: z.ry,
-        kraft: z.kraft,
-      });
+      gs.fuegeHinzu(alsEreignis(z));
     }
     this.gereicht = this.zuege.length;
 
@@ -345,6 +360,32 @@ export class Golfnetz {
     this.heilung = true;
     this.umg.melde?.(t('golf.spiel.abgewiesen'));
     this.umg.neuVerbinden();
+  }
+
+  /**
+   * Woraus der Kern JETZT rechnet: alle Züge und Ausstiege, auch eigene, die
+   * den Server nie erreicht haben. Gegenstück zu `serverbasis` — sind beide
+   * gleich, kommt jedes Gerät auf dieselbe Tafel (ergebnismeldung.ts).
+   */
+  rechenbasis(): string {
+    return alsText(this.gs?.alleEreignisse() ?? []);
+  }
+
+  /**
+   * Dasselbe aus Sicht des Servers. Die Züge kommen aus der hier geführten
+   * ganzen Liste, denn die Sicht trägt ab `abIndex` nur den Zuwachs; die
+   * Ausstiege stehen in jeder Sicht vollständig.
+   */
+  serverbasis(ausstiege: readonly GolfAusstieg[]): string {
+    return alsText([
+      ...this.zuege.map(alsEreignis),
+      ...ausstiege.map((a): Ereignis => ({
+        art: 'ausstieg',
+        takt: a.abZug > 0 ? (this.zuege[a.abZug - 1]?.takt ?? -1) : 0,
+        sitz: a.sitz,
+        nr: AUSSTIEG_NR,
+      })),
+    ]);
   }
 
   /** Nur für Messungen: wie oft der Kern zurückspulen musste. */

@@ -16,7 +16,7 @@ import { spuere } from '../../oberflaeche/fuehlbar';
 import { GEISTERT } from '../klang/zuordnung';
 import { GLASPLATZ } from '../modelle/glaslage';
 import { ruhig } from './motor';
-import { antwortAuf, filmstoss, schritt, welle, type Antwort, type Umstand } from './zuordnung';
+import { antwortAuf, filmstoss, inkursionsstoss, schritt, welle, type Antwort, type Umstand } from './zuordnung';
 
 /** So oft wird nachgesehen (ms). */
 const TAKT_MS = 25;
@@ -26,6 +26,8 @@ export interface Gefuehlsquelle {
   beiAlienschritt?(f: (ort: Punkt3, staerke: number) => void): () => void;
   /** Etwas auf dem Bild macht genau jetzt ein Geräusch (szene.ts). */
   beiKlang?(f: (name: string, ort: Punkt3, staerke?: number) => void): () => void;
+  /** Wie weit die Inkursion ist (klang/inkursionsklang.ts). Mit `ort` sieht sie nur jemand von weitem. */
+  beiInkursion?(f: (u: number | null, richtung: -1 | 0 | 1, ort?: { x: number }) => void): () => void;
   readonly ablauf: { readonly sicht: Sicht | null; serverzeit(): number };
 }
 /** Hier zeigt schon das Bild von selbst, was gleich beim Druck geschah: Der eigene Schritt wartet auf niemanden. */
@@ -73,6 +75,14 @@ export function verbindeGefuehl(quelle: Gefuehlsquelle, rolle: Rolle, wahl: { oh
   /** Ist das der eigene Film? Es läuft immer nur eine Sabotage, die jüngste, und die gehört dem, der sie ausgelöst hat; ein Glas gehört dem, der darin sitzt. */
   const meins = (ort: Punkt3, s: Sicht): boolean => s.ich.mensch !== null && (s.ich.figur ? s.streiche.at(-1)?.mensch === s.ich.mensch : ort === GLASPLATZ[s.ich.mensch]);
   const abKlang = quelle.beiKlang?.((name, ort, staerke = 1) => { const s = quelle.ablauf.sicht; if (s) gib(filmstoss(name, ort, staerke, meins(ort, s), umstand(s))); });
+  /** Wo sie im letzten Bild war. */
+  let welt: number | null = null;
+  const abWelten = quelle.beiInkursion?.((u, _, ort) => {
+    if (u === null || ort) { welt = null; return; }
+    // Springt sie, ist nichts davon gerade erst geschehen.
+    if (welt !== null && welt !== u && Math.abs(welt - u) < 0.1) gib(inkursionsstoss(welt, u));
+    welt = u;
+  });
   const uhr = setInterval(sieh, TAKT_MS);
-  return () => { clearInterval(uhr); abEreignis(); abSchritt?.(); abKlang?.(); ruhig(); };
+  return () => { clearInterval(uhr); abEreignis(); abSchritt?.(); abKlang?.(); abWelten?.(); ruhig(); };
 }

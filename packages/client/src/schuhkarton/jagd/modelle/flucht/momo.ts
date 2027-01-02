@@ -37,7 +37,9 @@ type Ausgangsart = keyof typeof ANFAENGE;
 const ARTEN = Object.keys(ANFAENGE) as Ausgangsart[];
 /** Bis hierher zählen die Durchgänge, danach die Filme auf der Kreatur. */
 const AB = 500;
-export const momoweg = (art: string | undefined): number => AB + Math.max(0, ARTEN.includes(art as Ausgangsart) ? ARTEN.indexOf(art as Ausgangsart) : ARTEN.indexOf('tor1'));
+/** Durch den Filter kam sie mit, und der Film dazu ist der vom Beutel (beutel.ts). */
+export const FILTER_MIT_MOMO = AB + 60;
+export const momoweg = (art: string | undefined): number => art === 'filter' ? FILTER_MIT_MOMO : AB + Math.max(0, ARTEN.includes(art as Ausgangsart) ? ARTEN.indexOf(art as Ausgangsart) : ARTEN.indexOf('tor1'));
 
 /** Von `ort` aus: `vor` nach draußen, `seit` nach links, wenn man hinausschaut. */
 const ab = ({ ort, hin }: Anfang, vor: number, seit: number, hoch: number): Stelle => [ort.x + hin.x * vor + hin.z * seit, ort.y + hoch, ort.z + hin.z * vor - hin.x * seit];

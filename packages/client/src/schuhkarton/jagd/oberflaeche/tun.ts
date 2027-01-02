@@ -6,6 +6,7 @@
  * tun.test.ts vergleicht die Beschriftung mit echten Runden.
  */
 import { DURCHGAENGE, LEITER, umkehrbar } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { vorFisch } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import { eimerPause } from '@brauweg/schuhkarton-kern/jagd/eimer';
 import { imStadt } from '@brauweg/schuhkarton-kern/jagd/stadt';
 import { lageVon } from '@brauweg/schuhkarton-kern/jagd/fliegerlage';
@@ -56,6 +57,8 @@ export type TatArt =
   | 'einsteigen' | 'aussteigen'
   /** Die Kreatur: aufspringen, absitzen und an der Wand loslassen: Dann segelt sie hinunter. */
   | 'reiten' | 'absitzen' | 'segeln'
+  /** Im großen Aquarium. Hier wirkt der Knopf, solange er unten ist: gehalten hinauf, losgelassen sinken. An einem Fisch hält der Druck fest, und dort lässt ein kurzer Tipp wieder los. */
+  | 'auftauchen' | 'festhalten' | 'abstossen'
   /** Hier geht gerade nichts: Der Knopf springt, oder es gibt ihn nicht. */
   | 'unterwegs' | 'nichts';
 /** Er steht vor einer Sabotage oder vor dem Terrarium, und es geht gerade nicht. Gedrückt wird dort trotzdem gesprungen. */
@@ -87,6 +90,9 @@ export const brauchtTakt = (art: TatArt): boolean => art === 'zappeln' || art ==
 export const ziehtSofort = (art: TatArt): boolean => brauchtTakt(art) || art === 'schiessen';
 /** Hier lässt ein zweiter Knopf los: die Kanone stehen lassen, vom Seil springen. */
 export const kannLoslassen = (art: TatArt): boolean => art === 'schiessen' || art === 'seiltakt';
+const GEHALTEN: ReadonlySet<TatArt> = new Set(['auftauchen', 'abstossen']);
+/** Hier zählt, wie lange der Knopf unten ist: Er geht wie ein Sprung mit der Eingabe hinaus. Was ein Tipp und was Halten ist, entscheidet der Kern (TAUCHEN.tippt). */
+export const wirktGehalten = (art: TatArt): boolean => GEHALTEN.has(art);
 const OHNE_KNOPF: ReadonlySet<TatArt> = new Set(['unterwegs', 'nichts']);
 /** Hier zählt nur, wie schnell gedrückt wird. */
 export const brauchtTempo = (art: TatArt): boolean => art === 'aufstehen';
@@ -100,6 +106,7 @@ const ringsum = (sicht: Sicht, ich: MenschSicht): TunLage => ({
   // Wer fährt, steigt nur aus: Das Auto steht zwischen ihm und allem anderen.
   figur: { ...ich, fahrt: ich.zustand === 'faehrt' ? { tempo: 0 } : null },
   kreatur: sicht.kreatur,
+  fisch: vorFisch(ich, sicht.fische, sicht.zeit),
   kaesten: sicht.kaesten,
   durchgaenge: sicht.durchgaenge,
   schluessel: sicht.schluessel,
@@ -159,6 +166,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   // Auf den Sprossen zieht man wie an einer Hecke: Sie bringen einen auch so hinauf, im Takt nur schneller. Oben am Rand fällt man nur noch hinunter.
   if (ich.gang === LEITER.nr && (ich.zustand === 'laeuft' || ich.zustand === 'klettert')) return tat('ziehen');
   if (ich.gang !== null && umkehrbar(ich.gang)) return tat('umkehren');
+  if (ich.zustand === 'elektrisiert') return tat('unterwegs');
+  if (ich.zustand === 'haengt_am_fisch') return tat('abstossen');
   if (ich.zustand === 'zielt') return tat('schiessen');
   if (ich.zustand === 'hangelt') return tat('seiltakt');
   if (ich.ritt) return rittTat(ich.ritt, ringsum(sicht, ich));
@@ -175,6 +184,8 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
   // Im Wasser derselbe Takt wie an der Wand: Ein Druck ist ein Schwimmzug.
   if (ich.zustand === 'schwimmt') return tat('ziehen');
   const hier = ringsum(sicht, ich), wirkung = wirkungVonTun(hier);
+  // Eine Kiste oder der Filter in Reichweite gehen vor, wie überall.
+  if (!wirkung && ich.taucht) return tat('auftauchen');
   if (!wirkung) { const pause = pauseHier(sicht, hier); return pause ? { ...tat('nichts'), pause } : tat('nichts'); }
   switch (wirkung.art) {
     case 'kasten': return tat('knacken', riegelStand(sicht.kaesten[wirkung.nr]!), ich.zustand === 'knackt');
@@ -184,6 +195,7 @@ export function wasTutTun(sicht: Sicht, ich: MenschSicht): Tat {
     case 'streich': return tat(STREICHTAT[wirkung.nr]!);
     case 'einsteigen': case 'aussteigen': case 'dach': case 'kippen': case 'zielen': case 'hangeln': case 'abheben': return tat(wirkung.art);
     case 'reiten': case 'absitzen': return tat(wirkung.art);
+    case 'fisch': return tat('festhalten');
     case 'giessen': return tat('giessen', null, ich.zustand === 'knackt');
     case 'hindurch': return tat('hinauf');
   }

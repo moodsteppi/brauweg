@@ -153,6 +153,8 @@ export const WEGE = {
 
 /** Was die Menschen vorhaben, siehe mensch.ts. */
 export const VORHABEN = {
+  /** Im Aquarium: So oft lässt er sich auf einem Weg von einem Fisch ziehen, wenn es noch so weit (m) ist, und so weit vor dem Ziel lässt er los. */
+  fischt: 0.35, fischWeit: 6, fischLos: 2.2,
   /** So viele Sekunden mehr zählt ein Kästchen, ein Ausgang, an dem er erst nachsehen muss, und eine Stelle, an der vielleicht Werkzeug liegt. */
   schluessel: 4, hinsehen: 2, suchen: 5,
   /** So lange rechnet er für einen Riegel. */

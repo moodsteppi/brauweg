@@ -3,6 +3,7 @@
  * selbst schreiben.
  */
 import { DINGE, DURCHGAENGE, FLIEGERWEG, GRABUNG, KAESTEN, KREATURPLATZ, STARTLOCH, STARTPLAETZE, STATIONEN, drinnen, istVerdeckt, untenDrin } from './arena.js';
+import { neueFische } from './beckenleben.js';
 import { fallenLassen, neueLauffigur } from './bewegung.js';
 import { keinePost } from './briefschlitz.js';
 import { imBlattwerk, neuePflanze } from './fensterplatz.js';
@@ -54,6 +55,7 @@ export function neueWelt(sitze: readonly Sitz[]): Welt {
     damm: { lage: 'zu', seit: 0, weit: 0, quietschUm: null },
     terrarium: { nr: 0, riegel: TERRARIUMSPIELE.length, auf: 0, fortschritt: 0, knackt: [], male: 0, wieder: 0, offen: false },
     kreatur: { ...KREATURPLATZ, lage: 'drin', seit: 0, winkel: 0, tempo: 0, von: { ...KREATURPLATZ }, dauer: 0, flitzt: false, reiter: null, flattert: false },
+    fische: neueFische(),
     krater: [],
     dellen: [],
     spuren: Array.from({ length: SPUR.plaetze }, () => null),
@@ -90,7 +92,7 @@ export function deckungPruefen(welt: Welt, f: Mensch): void {
 export function loesen(f: Mensch): void {
   f.tutAn = null;
   f.knack = null;
-  if (f.hochzug || f.klettert || f.gang || f.schwimmt || f.blatt || f.netz || (f.luftweg && f.luftweg.art !== 'zielt')) fallenLassen(f);
+  if (f.hochzug || f.klettert || f.gang || f.schwimmt || f.taucht || f.blatt || f.netz || (f.luftweg && f.luftweg.art !== 'zielt')) fallenLassen(f);
   else if (f.zustand === 'knackt' || f.zustand === 'sabotiert' || f.zustand === 'faehrt' || f.zustand === 'reitet' || f.zustand === 'zielt' || f.schlupf) f.zustand = 'steht';
   f.schlupf = null;
   f.fahrt = null;

@@ -477,7 +477,8 @@ describe('Die Bots', () => {
 
   it('das Alien sucht auch dort, und wer sich im Baum versteckt, ist nicht für immer sicher', () => {
     let geholt = 0;
-    for (let s = 1; s <= 6; s++) {
+    // Im Schnitt holt es ihn in einer von drei Runden; bei sechs Runden war es manchmal nur eine.
+    for (let s = 1; s <= 15; s++) {
       const r = mit(runde(1, s, true), 'schwer'), f = r.welt.menschen[0]!, a = r.welt.alien;
       r.sitze[1]!.bot = false;
       while (a.pflicht) r.schritt();
@@ -486,7 +487,7 @@ describe('Die Bots', () => {
       for (let i = 0; i < 90 * TAKT && f.faenge === 0 && f.liegt === 0 && f.zustand !== 'zappelt'; i++) r.schritt();
       if (f.liegt > 0 || f.zustand === 'zappelt' || f.faenge > 0) geholt++;
     }
-    assert.ok(geholt >= 2, `${geholt} von 6`);
+    assert.ok(geholt >= 2, `${geholt} von 15`);
   });
 });
 

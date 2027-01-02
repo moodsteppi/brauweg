@@ -10,6 +10,7 @@
  * Alles Hörbare steht in der Sicht dieses Geräts; mehr als sein Bildschirm darf auch der Lautsprecher nicht verraten.
  */
 import { festmacher, KARTON, KREATURPLATZ, MASCHINEN, STATIONEN } from '@brauweg/schuhkarton-kern/jagd/arena';
+import { imWasser } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
 import { richtungsWinkel } from '@brauweg/schuhkarton-kern/jagd/krach';
 import { aliensIn } from '@brauweg/schuhkarton-kern/jagd/tun';
 import { ebeneX, NETZMITTE } from '@brauweg/schuhkarton-kern/jagd/lasernetz';
@@ -21,6 +22,7 @@ import { CHURRO } from '../oberflaeche/lage';
 import { klangJagd, type JagdKlang, type JagdLage, type Klangmelder } from '../klang';
 import { bodenAus, landestaerke } from './bildklang';
 import { Bildtakt, wartetAufsBild } from './bildtakt';
+import { leiheInkursion, type Inkursionsmelder } from './inkursionsklang';
 import type { Klangname } from './rezepte';
 import type { Ohr, Ort } from './richtung';
 import { leiheSpur } from './spur';
@@ -67,6 +69,9 @@ export function lageAus(s: Sicht): JagdLage {
   };
 }
 
+/** Ist man selbst im großen Aquarium? Das Alien nie: Nur seine Hand ist darin. */
+export const unterWasser = (s: Sicht): boolean => { const ich = eigene(s); return ich !== undefined && imWasser(ich); };
+
 /** Der Ort zu Vorfällen, die selbst keinen nennen. */
 export function ortZu(e: EreignisSicht, s: Sicht | null): Ort | undefined {
   if (!s) return undefined;
@@ -80,7 +85,7 @@ export const hoertNurSie = (s: Sicht | null): boolean => s !== null && s.ich.rol
 /** Diese Vorfälle machen Menschen, oder das Haus macht sie. Alles andere tut es selbst, oder es ist eine Meldung. */
 const VON_MENSCHEN: ReadonlySet<EreignisSicht['art']> = new Set<EreignisSicht['art']>([
   'sprung', 'schlupf', 'durchgang', 'angesetzt', 'ausgangOffen', 'werkzeug', 'knackZug', 'riegel', 'schluessel', 'bekleckst', 'einsteigen', 'aussteigen', 'rumms', 'terrariumLaerm', 'laerm', 'scheppern', 'krach', 'streich',
-  'aufgestemmt', 'platsch', 'gegossen', 'post', 'blatt', 'eimerKippt', 'eimerKnallt', 'eimerWinde',
+  'aufgestemmt', 'platsch', 'wasserhaut', 'fisch', 'stromschlag', 'gegossen', 'post', 'blatt', 'eimerKippt', 'eimerKnallt', 'eimerWinde',
 ]);
 export const dringtDurch = (e: EreignisSicht, s: Sicht | null): boolean => !hoertNurSie(s) || !(VON_MENSCHEN.has(e.art) || (e.art === 'landung' && e.wucht === undefined) || (e.art === 'dach' && e.mensch !== null));
 /** Aus dem Bild hört es dann nur noch, was es selbst in der Hand hat: das Einmachglas und dessen Deckel. */
@@ -120,6 +125,8 @@ export function dauerklaenge(s: Sicht, vorher: Sicht | null): { name: Klangname;
   // Das Netz summt, solange man selbst in der Nähe ist. Wer es nur von oben sieht, hört davon nichts.
   const nah = s.menschen.find((m) => m.id === s.ich.mensch);
   if (nah && Math.abs(nah.y) < 1 && Math.hypot(nah.x - NETZORT.x, nah.z - NETZORT.z) < SUMMT_BIS) rufe.push({ name: 'netz_summt', ort: NETZORT });
+  // Die eigene Luftblase. Die der anderen hört man nicht.
+  if (nah && unterWasser(s)) rufe.push({ name: 'wasser_blubbert', ort: nah });
   const auto = s.flitzer;
   if (auto?.lage === 'faehrt' && auto.tempo > ROLLT) rufe.push({ name: 'flitzer_faehrt', ort: auto });
   for (const m of s.menschen) if (m.zustand === 'fliegt') rufe.push({ name: 'flug_wind', ort: m });
@@ -150,6 +157,8 @@ export interface Jagdquelle {
   beiAlienschritt?(f: (ort: Ort, staerke: number) => void): () => void;
   /** Alles andere, was am Bild hängt: Schritte und Griffe der Menschen, die Sabotagefilme. */
   beiKlang?(f: Klangmelder): () => void;
+  /** Meldet je Bild, wie weit die Inkursion am kleinen Planeten ist. */
+  beiInkursion?(f: Inkursionsmelder): () => void;
   /** Meldet je Bild, welche Uhrzeit des Servers gerade zu sehen ist. Fehlt sie, klingt jeder Vorfall sofort. */
   beiBild?(f: (zeit: number) => void): () => void;
   readonly ablauf: { readonly sicht: Sicht | null };
@@ -165,7 +174,7 @@ export interface Anschlusswahl {
 export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlusswahl = {}): () => void {
   const geraet = wahl.geraet ?? new SchuhkartonKlang({ sicht: rolle });
   let pult: Pult | null = null, klang: JagdKlang | null = null, vorher: Sicht | null = null;
-  const spur = leiheSpur(), lied = leiheLied(), fest = festmacher();
+  const spur = leiheSpur(), lied = leiheLied(), welten = leiheInkursion(), fest = festmacher();
   /** Welche Zeit des Servers zuletzt zu sehen war und wann (s). */
   let bild: { zeit: number; um: number } | null = null, fuehrt: MenschId | null = null;
   const gib = (e: EreignisSicht, ort?: Ort): void => {
@@ -178,7 +187,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     if ((e.art === 'blatt' && e.was === 'schnellt') || (e.art === 'netz' && e.was === 'huscht')) for (const halbton of e.genau ? [0, 7] : [0]) klang?.klinge('knack_gut', e, 0.9, 2 ** ((2 * Math.min(e.folge - 1, 6) + halbton) / 12));
   };
   const takt = new Bildtakt<{ e: EreignisSicht; ort?: Ort }>(({ e, ort }) => gib(e, ort));
-  const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da, lied: lied.da }); };
+  const neu = (): void => { klang?.entsorgen(); klang = pult && klangJagd(pult, { rolle, spur: spur.da, lied: lied.da, baender: welten.da }); };
   const abPult = geraet.beiPult((p) => {
     pult = p;
     neu();
@@ -206,7 +215,7 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
     if (klang && s.sitze.some((z) => z.skin === CHURRO)) lied.da();
     const ohr = ohrAus(s, wahl.ohr?.());
     if (s.uhr.phase !== 'ende') {
-      klang?.lage({ ...lageAus(s), ohr });
+      klang?.lage({ ...lageAus(s), ohr, unterWasser: unterWasser(s) });
       for (const r of dauerklaenge(s, vorher)) klang?.ereignis(r.name, r.ort);
     }
     klang?.tanz(tanz(s, ohr));
@@ -223,7 +232,8 @@ export function verbindeJagdKlang(netz: Jagdquelle, rolle: Rolle, wahl: Anschlus
   });
   const abBild = netz.beiBild?.((zeit) => { bild = { zeit, um: performance.now() / 1000 }; takt.bild(zeit); });
   const abKlang = netz.beiKlang?.((...k) => { if (!hoertNurSie(netz.ablauf.sicht) || SEINS.test(k[0])) klang?.klinge(...k); });
+  const abWelten = netz.beiInkursion?.((...i) => klang?.inkursion(...i));
   const abSchritt = netz.beiAlienschritt?.((ort, staerke) => klang?.schritt(ort, staerke));
   const uhr = setInterval(sieh, TAKT_MS);
-  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abBild?.(); abKlang?.(); abPult(); geraet.entsorgen(); spur.zurueck(); lied.zurueck(); };
+  return () => { clearInterval(uhr); abNetz(); abSchritt?.(); abBild?.(); abKlang?.(); abWelten?.(); abPult(); geraet.entsorgen(); spur.zurueck(); lied.zurueck(); welten.zurueck(); };
 }

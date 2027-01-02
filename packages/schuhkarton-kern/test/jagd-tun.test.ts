@@ -1,4 +1,5 @@
 /** Sagt wirkungVonTun() vorher, was ein Druck auf den großen Knopf bewirkt? Gedrückt wird über handeln(), abgelesen an der Welt. */
+import { vorFisch } from '../src/jagd/beckenleben.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DACHPULT, DURCHGAENGE, FLIEGERWEG, KAESTEN, KASTENMASS, STEIGWEG, STREICHE, TERRARIUMPLATZ, TIEFE } from '../src/jagd/arena.js';
@@ -16,6 +17,7 @@ import { zufallAus } from '../src/zufall.js';
 import { IM_KARTON, ausgang, gemeldet, ruesteAus, runde } from './jagd-hilfe.js';
 
 const vorhersage = (r: Runde, f: Mensch, { welt }: { welt: Welt } = r): TunWirkung | null => wirkungVonTun({
+  fisch: vorFisch(f, welt.fische, welt.zeit),
   figur: f, kaesten: welt.kaesten, durchgaenge: welt.durchgaenge, schluessel: welt.schluessel, werkzeuge: welt.werkzeuge, streiche: streicheAus(r.sichtFuer(f.sitz)), dach: dachFrei(welt.dach, welt.zeit), eimer: welt.eimer.lage === 'steht', durstig: welt.pflanze.stufe === 'trocken', terrarium: { bereit: r.sichtFuer(f.sitz).terrarium.bereit, besetzt: r.welt.menschen.some((m) => m !== f && m.tutAn?.art === 'terrarium') }, flitzer: welt.flitzer, kreatur: welt.kreatur, flieger: lageVon(welt.flieger, welt.zeit),
 });
 
@@ -24,7 +26,8 @@ function druecke(r: Runde, f: Mensch): TunWirkung | null {
   const ab = r.letztesEreignis, ging = r.handeln(f.sitz, { art: 'tun' });
   const streich = gemeldet(r, 'streich').find((e) => e.nr > ab), angesetzt = gemeldet(r, 'angesetzt').find((e) => e.nr > ab);
   const klappt = gemeldet(r, 'dach').some((e) => e.nr > ab), gekippt = gemeldet(r, 'eimerKippt').some((e) => e.nr > ab), auto = [...gemeldet(r, 'einsteigen'), ...gemeldet(r, 'aussteigen')].find((e) => e.nr > ab);
-  const wirkung: TunWirkung | null = f.luftweg ? { art: ({ zielt: 'zielen', seil: 'hangeln', flug: 'abheben' } as const)[f.luftweg.art] } : klappt ? { art: 'dach' } : gekippt ? { art: 'kippen' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
+  const fisch = gemeldet(r, 'fisch').find((e) => e.nr > ab && e.was === 'auf');
+  const wirkung: TunWirkung | null = fisch ? { art: 'fisch', nr: fisch.fisch } : f.luftweg ? { art: ({ zielt: 'zielen', seil: 'hangeln', flug: 'abheben' } as const)[f.luftweg.art] } : klappt ? { art: 'dach' } : gekippt ? { art: 'kippen' } : auto ? { art: auto.art } : streich ? { art: 'streich', nr: streich.stelle } : angesetzt ? { art: 'ansetzen', nr: angesetzt.durchgang } : f.gang ? { art: 'hindurch', nr: f.gang.nr, rueck: f.gang.rueck }
     : !f.tutAn ? null : f.tutAn.art === 'pflanze' ? { art: 'giessen' } : f.tutAn.art === 'terrarium' ? { art: 'terrarium' } : { art: f.tutAn.art === 'kasten' ? 'kasten' : 'knacken', nr: f.tutAn.nr };
   assert.equal(ging, wirkung !== null, `handeln() liefert ${ging}, geschehen ist ${JSON.stringify(wirkung)}`);
   return wirkung;

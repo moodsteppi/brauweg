@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Spielablauf } from './spielablauf';
 
 /** `beginnt` (ms): So lange darf der Film nach dem Ende der Runde auf sich warten lassen; das Bild läuft dem Server ein wenig nach. `hoechstens`: Danach kommt das Ergebnis auf jeden Fall. */
-export const ABSPANN = { beginnt: 600, takt: 100, hoechstens: 10_000 } as const;
+export const ABSPANN = { beginnt: 600, takt: 100, hoechstens: 11_000 } as const;
 
 export function useAbspann(amEnde: boolean, ablauf: Spielablauf): boolean {
   const [vorbei, setVorbei] = useState(false);

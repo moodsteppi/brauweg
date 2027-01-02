@@ -34,6 +34,7 @@ import { unerreicht } from './gruen.js';
 import { WILDTEILE } from './wildflaechen.js';
 import { dingweise, hebe, stelleAb, wehe } from './dinge.js';
 import { flitzerBei, lassFlitzer, nimmFlitzer } from './flitzer.js';
+import { ueberWasser } from './beckenleben.js';
 import { flaechenHoehe, handTakt, imHaus } from './handlauf.js';
 import { PFLANZE } from './fensterplatz.js';
 import { schuettle } from './pflanze.js';
@@ -81,7 +82,8 @@ function naechster(welt: Welt, p: Punkt, weite: number, passt: (f: Mensch) => bo
   let bester: Mensch | null = null;
   for (const f of welt.menschen) {
     const d = abstand(f, p);
-    if (d > weite || !greifbar(welt, f) || !freieSicht(p, f) || !passt(f)) continue;
+    // Durch die Scheibe vom Aquarium greift sie nicht: Entweder sind beide im Wasser oder keiner.
+    if (d > weite || !greifbar(welt, f) || !!f.taucht !== ueberWasser(p) || !freieSicht(p, f) || !passt(f)) continue;
     bester = f;
     weite = d;
   }
@@ -216,6 +218,9 @@ export const alienHand: RegelteilFabrik = () => {
       if (!a.griff) return;
       if (istUm(welt, a.griff.seit, ALIEN.griffFrist)) { a.griff = null; return; }
       if (a.griffPause > 0 || !handFrei(welt) || abstand(a.griff, a.hand) > ALIEN.angekommen) return;
+      // Im Wasser muss sie erst auf seine Höhe: Sonst griffe sie vom Grund bis zum Spiegel in einem Augenblick.
+      const f = zuFassen(welt, a.griff);
+      if (f?.taucht && Math.abs(a.hand.y - ALIEN.schweben - f.y) > ALIEN.griffHoehe) return;
       beginneAnlauf(k, a.griff);
     },
     handeln({ welt }: Kontext, _sitz: number, aktion: Aktion): boolean {

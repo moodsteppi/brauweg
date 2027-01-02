@@ -371,23 +371,28 @@ describe('Bot: kaufen', () => {
   });
 
   /**
-   * Die untere Schranke: ohne Hochzahl waere es das Irrlicht.
+   * Die untere Schranke: ohne Hochzahl waere es die Schattenklinge.
    *
-   * Schildknappe und Irrlicht kosten beide gleich viel, stehen beide in der
-   * Vorderreihe (Rolle `wache`, Reichweite 1) und teilen keine Marke mit dem
+   * Schattenklinge und Knochenspaeher kosten gleich viel, haben dieselbe Rolle
+   * (`meuchler`) und dieselbe Reichweite 1 und teilen keine Marke mit dem
    * Grimmbart auf dem Brett. Damit faellt alles weg, was sonst mitentscheidet:
-   * kein Markenbonus, keine Verschmelzung, und weil beide Nahkaempfer sind,
-   * auch kein Unterschied in der Deckung (`deckungIm`). Uebrig bleibt genau
-   * die Frage, um die es bei `ZAEHIGKEIT_HOCHZAHL` geht.
+   * kein Markenbonus, keine Verschmelzung, und weil alle drei Nahkaempfer
+   * sind, auch kein Unterschied in der Deckung (`deckungIm`). Uebrig bleibt
+   * genau die Frage, um die es bei `ZAEHIGKEIT_HOCHZAHL` geht.
    *
-   * Als reines Produkt liegen die beiden praktisch gleichauf, und das Irrlicht
-   * liegt vorn: 203 zu 205. Mit der Hochzahl dreht sich das auf 211 zu 199 —
-   * der Schildknappe haelt 1207 aus, das Irrlicht 862, und diese Spanne wiegt
-   * jetzt schwerer als die 17 zu 24 beim Austeilen.
+   * Als reines Produkt liegen die beiden praktisch gleichauf, und die
+   * Schattenklinge liegt vorn: 715 zu 705. Mit 1,2 dreht sich das auf 697 zu
+   * 730 — der Knochenspaeher haelt 1188 aus, die Schattenklinge 876, und diese
+   * Spanne wiegt dann schwerer als ihr Vorsprung beim Austeilen. (Zahlen mit
+   * voller Deckung, denn die hat ein Heer ganz ohne Fernkaempfer.)
    *
-   * ES IST DAS EINZIGE PAAR IM KATALOG, an dem sich das ohne Nebenwirkung
-   * zeigen laesst — gleiche Kosten, gleiche Reichweite, gedrehte Reihenfolge.
-   * Wer die Hochzahl auf 1 zuruecknimmt, bekommt hier Platz 1 statt Platz 0.
+   * Wer die Hochzahl auf 1 zuruecknimmt, bekommt hier Platz 0 statt Platz 1
+   * (nachgestellt am 01.01.2027).
+   *
+   * BIS DAHIN STANDEN HIER SCHILDKNAPPE UND IRRLICHT, und die Probe pruefte
+   * die Hochzahl nicht mehr: Der Schildknappe liegt am heutigen Stand auch als
+   * reines Produkt vorn. Wer Einheiten oder `staerke` aendert, stellt die
+   * Hochzahl einmal auf 1 und sieht nach, ob diese Probe noch rot wird.
    */
   it('zieht bei fast gleichem Produkt die zaehere Einheit vor', () => {
     const brett = leeresBrett();
@@ -398,11 +403,13 @@ describe('Bot: kaufen', () => {
       level: 9,
       brett,
       bank: leereBank(),
-      laden: ladenMit(['schildknappe', 'irrlicht']),
+      laden: ladenMit(['schattenklinge', 'knochenspaeher']),
     });
-    // Ohne `sanft`: Dessen Patzerquote von 0,75 wuerfelt die Wahl aus.
+    // Ohne `sanft`: Dessen Patzerquote von 0,75 wuerfelt die Wahl aus. Auch
+    // `normal` patzt (0,3), in dieser Lage aber nicht — der Wurf haengt an
+    // Laden, Gold und Brett. Wer daran etwas aendert, prueft erst `hart`.
     for (const grad of ['normal', 'hart'] as const) {
-      assert.deepEqual(zug(p, grad), { typ: 'kaufen', platz: 0 }, grad);
+      assert.deepEqual(zug(p, grad), { typ: 'kaufen', platz: 1 }, grad);
     }
   });
 

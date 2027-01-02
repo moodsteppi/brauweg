@@ -3,7 +3,7 @@
  * ankommt, heißt es stehen bleiben, und dabei sieht man, ob man gerade zu hören ist. Danach steht da, ob es gut ging.
  * Wer gerade an einem Schloss arbeitet, ist immer zu hören und muss erst abbrechen: Er bekommt den Befehl deshalb sofort.
  *
- * Reine Rechnung mit den Regeln des Kerns (horchen.ts); gezeichnet wird in Horchwarnung.tsx.
+ * Reine Rechnung mit den Regeln des Kerns (horchen.ts); gezeichnet wird in HorchwarnungAnzeige.tsx.
  */
 import { drinnen, imKarton } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { amWerk, wellenankunft } from '@brauweg/schuhkarton-kern/jagd/horchen';
