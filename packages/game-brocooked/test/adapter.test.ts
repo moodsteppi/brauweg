@@ -59,6 +59,17 @@ describe('Plattform-Naht', () => {
     assert.equal(brocooked.interludeMs?.(fertig), null);
   });
 
+  it('stellt die Stillstandsgrenze bei jedem Lebenszeichen neu', () => {
+    const marke = (p: BroCookedPartie): unknown => brocooked.interludeKey?.(p);
+    const p = neu();
+    const greift = { art: 'eingabe', eingabe: { takt: 70, nr: 0, art: 'greifen' } } as const;
+    const gegriffen = brocooked.act(p, 0, greift);
+    const gemeldet = brocooked.act(p, 0, { art: 'ergebnis', meldung: { punkte: 75, sterne: [2, 1], pruef: 'a' } });
+    const gegangen = brocooked.markLeft(p, 1);
+    assert.equal(new Set([p, gegriffen, gemeldet, gegangen].map(marke)).size, 4);
+    assert.equal(marke(brocooked.act(gegriffen, 0, greift)), marke(gegriffen), 'eine doppelte Eingabe ist kein Lebenszeichen');
+  });
+
   it('wertet gemeinsam: alle auf Platz 1, gleiche Punkte', () => {
     let p = neu(3, 1);
     p = brocooked.act(p, 0, { art: 'ergebnis', meldung: { punkte: 75, sterne: [2], pruef: 'a' } });

@@ -151,6 +151,15 @@ export const brocooked: GameModule<
 
   interludeMs: (partie) => (partie.ausgang === null ? STILLSTAND_MS : null),
 
+  /**
+   * Jede Eingabe, jede Meldung und jeder Ausstieg stellt die Frist neu, wie bei
+   * Golf. Ohne dieses Merkmal misst die Plattform ab PARTIEBEGINN, weil
+   * BroCooked eine einzige lange Schaupause ist: Zwei Runden dauern gut vier
+   * Minuten, und die Partie schloss kurz vor Schluss mit null Punkten.
+   */
+  interludeKey: (partie) =>
+    `${partie.eingaben.length}:${Object.keys(partie.meldungen).length}:${partie.ausstiege.length}`,
+
   advanceInterlude: (partie) => schliesseAb(partie),
 
   /**
