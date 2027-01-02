@@ -173,7 +173,7 @@ export function baueHaus({ guete }: Bauart): Hausmodell {
   baueHeizraum(h, ecken);
   baueTerrarienhuelle(h);
   baueTerrarienraum(h, wuerfel(131), fein);
-  bauePlanetentisch(h, fein);
+  bauePlanetentisch(h);
   baueSpacarium(h, fein);
   const planet = new Planetenfenster(sanft, undefined, fein), wurmloch = new Wurmloch(sanft, fein);
   zimmerspuren(h);

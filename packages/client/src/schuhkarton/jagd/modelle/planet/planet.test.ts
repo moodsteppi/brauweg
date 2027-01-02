@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { Group, SkinnedMesh, Texture, Vector3, type Bone, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { KONSOLE } from '@brauweg/schuhkarton-kern/jagd/technik';
 import { PLANETARIUM as P, PLANETENSTUFE as S } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { Bastler } from '../../../modelle/stil-haus';
@@ -14,7 +15,7 @@ import { bauePlanetentisch } from './tisch';
 
 function tisch(guete: 'hoch' | 'niedrig') {
   const k = new Bastler(), h = { terrarien: { k, ...Object.fromEntries(['boden', 'fest', 'krone', 'wand', 'oben', 'loch'].map((w) => [w, k.gelenk(w)])) } } as unknown as Haus, gruppe = new Group();
-  bauePlanetentisch(h, guete === 'hoch');
+  bauePlanetentisch(h);
   const fertig = k.fertig(gruppe, guete, 0.6);
   gruppe.name = 'planet';
   return { gruppe, fertig, gelenke: k.gelenke as readonly Bone[] };
@@ -130,11 +131,11 @@ describe('Der kleine Planet', () => {
     expect(Math.abs(P.hebel.z - P.z)).toBeLessThan(P.tisch);
     f.entsorgen();
   });
-  it.each(['hoch', 'niedrig'] as const)('was bei Güte %s feststeht, steht über dem Fuß, auf dem Tisch oder in der Stufe, und für das Alien bleibt über der Platte nur der dünne Rahmen', (guete) => {
+  it.each(['hoch', 'niedrig'] as const)('was bei Güte %s feststeht, steht über der Konsole, auf dem Tisch oder in der Stufe, und für das Alien bleibt über der Platte nur der dünne Rahmen', (guete) => {
     const alle = ecken(tisch(guete));
     const daneben = alle.filter(({ p: { x, y, z } }) => y > 0.06
       && !(Math.max(Math.abs(x - P.x), Math.abs(z - P.z)) <= P.tisch + 0.03 && y > P.boden - P.platte - 0.03)
-      && !(Math.hypot(x - P.x, z - P.z) <= P.fuss + 0.03)
+      && !(Math.max(Math.abs(x - P.x), Math.abs(z - P.z)) <= KONSOLE.halb + 0.03)
       && !(Math.abs(x - S.x) <= S.b / 2 + 0.03 && Math.abs(z - S.z) <= S.t / 2 + 0.03 && y <= S.hoehe + 0.03));
     expect(daneben.slice(0, 4).map(({ p }) => p.toArray().map((v) => v.toFixed(2)).join(' '))).toEqual([]);
     // Alles Breite über den Büchern ist für das Alien weg; stehen bleiben nur Pfosten, Leisten und Eckkugeln am Rand des Glases.
