@@ -301,6 +301,10 @@ export function SkatTable({
     setAbrechnungWeg(true);
   };
   const gegner = [0, 1, 2].filter((s) => s !== meinSitz);
+  // In der Zwischenpause zaehlt der Server schon die naechste Gabe. Kopf und
+  // Abrechnung gehoeren aber noch zur beendeten.
+  const beendet = view.view.beendet ?? null;
+  const bock = beendet?.bock ?? view.view.bock;
   const deadline = view.turnDeadline ?? null;
   const spielbar = new Set(round.legal.map((c) => c.id));
   const sticht = new Set(round.trumpfKeys);
@@ -339,10 +343,11 @@ export function SkatTable({
         </button>
         <div className="doko-top-mid">
           <strong>
-            {tf('skat.gabe', { nummer: view.view.roundIndex + 1, gesamt: view.view.totalRounds })}
-            {view.view.bock > 1 && (
-              <span className="doko-bock">{tf('skat.bock', { faktor: view.view.bock })}</span>
-            )}
+            {tf('skat.gabe', {
+              nummer: beendet?.nummer ?? view.view.roundIndex + 1,
+              gesamt: view.view.totalRounds,
+            })}
+            {bock > 1 && <span className="doko-bock">{tf('skat.bock', { faktor: bock })}</span>}
           </strong>
           <span className="muted">{phasenText(round, zuschauer ? null : meinSitz)}</span>
         </div>
@@ -613,6 +618,7 @@ export function SkatTable({
       {zeigeAbrechnung && round.result && (
         <Rundenblatt
           round={round}
+          beendet={beendet}
           scores={view.view.scores}
           nameOf={nameOf}
           figurOf={ktNeu ? (seat) => ktFiguren.get(seat) : undefined}
@@ -1152,12 +1158,15 @@ function GegnerSitz({
 /** Abrechnung einer Gabe: Spielart, Ausgang und die Punkte je Sitz. */
 function Rundenblatt({
   round,
+  beendet,
   scores,
   nameOf,
   figurOf,
   onWeiter,
 }: {
   round: SkatRoundView;
+  /** Nummer, Bock und Punkte dieser Gabe; null bei aelteren Servern. */
+  beendet: NonNullable<SkatGameView['beendet']> | null;
   scores: Record<number, number>;
   nameOf: (seat: number) => string;
   /** Neuer Kartentisch: Skin-Porträt vor dem Namen. */
@@ -1175,6 +1184,10 @@ function Rundenblatt({
   };
   const r = round.result!;
   const istRamsch = r.gameType.kind === 'ramsch';
+  // `result.punkte` ist der Wert der Gabe ohne Bock. Gezeigt wird, was
+  // wirklich auf das Konto kam, sonst passt die Liste nicht zum Gesamtstand.
+  const punkte = beendet?.punkte ?? r.punkte;
+  const bock = beendet?.bock ?? 1;
 
   return (
     <div className="doko-sheet" onClick={onWeiter}>
@@ -1216,12 +1229,14 @@ function Rundenblatt({
           </p>
         )}
 
+        {bock > 1 && <p className="muted">{tf('skat.ergebnis.bock', { faktor: bock })}</p>}
+
         <ol className="skat-abrechnung">
           {[0, 1, 2].map((seat) => (
             <li key={seat}>
               {kopf(seat)}
-              <span className={(r.punkte[seat] ?? 0) < 0 ? 'skat-minus' : undefined}>
-                {(r.punkte[seat] ?? 0) > 0 ? `+${r.punkte[seat]}` : (r.punkte[seat] ?? 0)}
+              <span className={(punkte[seat] ?? 0) < 0 ? 'skat-minus' : undefined}>
+                {(punkte[seat] ?? 0) > 0 ? `+${punkte[seat]}` : (punkte[seat] ?? 0)}
               </span>
             </li>
           ))}

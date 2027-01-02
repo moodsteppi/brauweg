@@ -563,6 +563,12 @@ export interface SkatGameView extends BaseGameView {
   round: SkatRoundView | null;
   /** Bock-Faktor der laufenden Gabe. */
   bock: number;
+  /**
+   * Die Gabe, deren Abrechnung gerade liegt (nur in der Zwischenpause), mit den
+   * Punkten samt Bock. `roundIndex` und `bock` zaehlen dann schon die naechste.
+   * Fehlt bei aelteren Servern.
+   */
+  beendet?: { nummer: number; bock: number; punkte: Record<number, number> } | null;
 }
 
 export interface Action {

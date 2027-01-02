@@ -12,8 +12,8 @@ type Partie = Parameters<typeof skat.viewFor>[0];
 type Zug = Parameters<typeof skat.act>[2];
 
 /** Eine echte Partie, in der Sitz 0 das Reizen gewinnt: Er hält, die anderen passen. */
-function alleinspieler(): Partie {
-  let partie = skat.createParty({ config: makeRuleSet({ rounds: 3 }), seats: 3, rounds: 3, seed: 7 });
+function alleinspieler(seed = 7, bock = false): Partie {
+  let partie = skat.createParty({ config: makeRuleSet({ rounds: 3, bock }), seats: 3, rounds: 3, seed });
   while (partie.current?.phase === 'reizen') {
     const dran = skat.currentActor(partie)!;
     partie = skat.act(partie, dran, dran === 0 ? { type: 'reizWeiter' } : { type: 'reizWeg' });
@@ -23,8 +23,7 @@ function alleinspieler(): Partie {
 }
 
 /** Bis vor die Ansage: aus der Hand oder mit aufgenommenem Skat. */
-function vorAnsage(hand: boolean): Partie {
-  const partie = alleinspieler();
+function vorAnsage(hand: boolean, partie = alleinspieler()): Partie {
   if (hand) return skat.act(partie, 0, { type: 'handSpielen' });
   const mitSkat = skat.act(partie, 0, { type: 'skatNehmen' });
   const weg = mitSkat.current!.hands[0]!.slice(0, 2).map((c) => c.id);
@@ -41,6 +40,16 @@ function weiterBis(partie: Partie, fertig: (p: Partie) => boolean): Partie {
   return partie;
 }
 const inPause = (p: Partie): boolean => skat.interludeMs!(p) !== null;
+
+/** Erste Gabe abgerechnet: Sitz 0 hat gegen ein Kontra verloren, die zweite Gabe ist Bock. */
+function nachVerlorenemKontra(): Partie {
+  for (let seed = 1; seed <= 100; seed++) {
+    const grand = skat.act(vorAnsage(false, alleinspieler(seed, true)), 0, { type: 'ansage', spiel: 'grand' });
+    const partie = weiterBis(skat.act(grand, 1, { type: 'kontra' }), inPause);
+    if (!partie.history[0]!.result.gewonnen) return partie;
+  }
+  throw new Error('Kein Seed mit verlorenem Kontra-Spiel');
+}
 
 /** Zeigt den Tisch von Sitz 0 oder, mit `null`, den Zuschauern. */
 async function zeige(partie: Partie, sitz: 0 | null = 0): Promise<void> {
@@ -93,6 +102,30 @@ describe('Ansage am Skattisch', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ouvert' }));
     klick('Ansagen');
     expect(angenommen(partie)).toMatchObject({ phase: 'stich', ouvert: true, schwarzAngesagt: true, handSpiel: true });
+  });
+});
+
+describe('Abrechnung am Skattisch', () => {
+  it('nennt in der Pause die beendete Gabe und danach die nächste mit ihrem Bock', async () => {
+    const pause = nachVerlorenemKontra();
+    await zeige(pause);
+    expect(screen.getByText('Gabe 1 / 3')).toBeInTheDocument();
+    expect(screen.queryByText(/Bock/)).toBeNull();
+    cleanup();
+    await zeige(skat.advanceInterlude!(pause));
+    expect(screen.getByText('Gabe 2 / 3')).toBeInTheDocument();
+    expect(screen.getByText('· Bock ×2')).toBeInTheDocument();
+  });
+
+  it('zeigt nach einer Bockrunde die verdoppelten Punkte und sagt es dazu', async () => {
+    const pause = weiterBis(skat.advanceInterlude!(nachVerlorenemKontra()), inPause);
+    await zeige(pause);
+    expect(screen.getByText('Gabe 2 / 3')).toBeInTheDocument();
+    expect(screen.getByText('Bockrunde: ×2.')).toBeInTheDocument();
+    const { punkte, result } = pause.history[1]!;
+    expect(punkte).not.toEqual(result.punkte);
+    const zeilen = [...document.querySelectorAll('.skat-abrechnung li')].map((li) => li.lastElementChild?.textContent);
+    expect(zeilen).toEqual([0, 1, 2].map((s) => (punkte[s]! > 0 ? `+${punkte[s]}` : `${punkte[s]}`)));
   });
 });
 

@@ -52,6 +52,17 @@ export interface SkatView {
   readonly scores: Readonly<Record<number, number>>;
   /** Bock-Faktor der laufenden Gabe, damit der Client ihn anzeigen kann. */
   readonly bock: number;
+  /**
+   * Die Gabe, deren Abrechnung gerade liegt; nur in der Zwischenpause, sonst
+   * null. `roundIndex` und `bock` zaehlen dann schon die naechste Gabe, und
+   * `round.result.punkte` kennt den Bock nicht. Hier stehen die Punkte, wie sie
+   * ins Konto flossen.
+   */
+  readonly beendet: {
+    readonly nummer: number;
+    readonly bock: number;
+    readonly punkte: Readonly<Record<number, number>>;
+  } | null;
   readonly botSeats: readonly number[];
   readonly leftSeats: readonly number[];
   readonly finished: boolean;
@@ -91,12 +102,16 @@ function stripHand(view: PlayerView): PlayerView {
 }
 
 function wrap(party: PartyState, round: PlayerView | null, spectator: boolean): SkatView {
+  const letzte = inPause(party) ? party.history[party.history.length - 1] : undefined;
   return {
     round,
     roundIndex: party.roundIndex,
     totalRounds: party.rs.rounds,
     scores: party.scores,
     bock: upcomingBock(party),
+    beendet: letzte
+      ? { nummer: letzte.roundIndex + 1, bock: letzte.bockFaktor, punkte: letzte.punkte }
+      : null,
     botSeats: party.botSeats,
     leftSeats: party.leftSeats,
     finished: party.finished,
