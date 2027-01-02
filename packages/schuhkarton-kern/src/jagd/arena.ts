@@ -956,7 +956,8 @@ export const DURCHGAENGE: readonly Durchgang[] = [
   // Hoch oben im großen Aquarium durch den Filter, auch gleich ganz hinaus. Die Füße sind tiefer als die Klappe: Man schwimmt mit der Brust voran hinein.
   durchgang('filter', { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z - 0.4 }, { x: FILTERKLAPPE.x, y: FILTERKLAPPE.y - TAUCHEN.mitte, z: FILTERKLAPPE.z + 3 }),
   // Auf dem Tisch des kleinen Planeten durch die Scheibe, mitten in ihn hinein.
-  durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: PLANETARIUM.z }),
+  // Er endet dicht vor dem Ring und nicht dahinter: Für jeden, der auch nur mit einer Schulter im Glas ist, macht die Kamera die Scheibe durchsichtig, und mit ihr verschwände das Wurmloch.
+  durchgang('wurmloch', WURMLOCHRING.davor, { x: WURMLOCHRING.x, y: WURMLOCHRING.y - 0.5, z: WURMLOCHRING.z - 0.18 }),
 ].map((d, nr) => ({ ...d, nr }));
 /** Die Wege, zu denen man hinaufspringen muss. Einer davon gilt. */
 export const KARTONWEGE: readonly Durchgang[] = DURCHGAENGE.filter((d) => d.karton && d.art !== 'leiter' && d.art !== 'startloch');
@@ -1167,7 +1168,7 @@ function gangpunkte({ nr, rueck, von, dauer }: Gang): Gangpunkt[] {
     // Am stehenden Rad vorbei, und dann saugt ihn das Rohr durch die Wand.
     case 'filter': return [...hin(0.2), { ...mitte(0.3), y: ein.y, bei: 0.55, tut: 'taucht' }, { ...aus, bei: 1, tut: 'taucht' }];
     // Zwei Schritte, dann hebt es ihn von den Füßen, und der Strudel zieht ihn hinein.
-    case 'wurmloch': return [start, { ...d.a, z: d.a.z + 0.12, bei: 0.18, tut: 'laeuft' }, { x: d.a.x, y: aus.y, z: WURMLOCHRING.z - 0.1, bei: 0.5, tut: 'faellt' }, { ...aus, bei: 1, tut: 'faellt' }];
+    case 'wurmloch': return [start, { ...d.a, bei: 0.18, tut: 'laeuft' }, { ...aus, bei: 0.6, tut: 'faellt' }, { ...aus, bei: 1, tut: 'faellt' }];
     default: return [...hin(0.12), { ...aus, bei: 1, tut: d.art === 'gitter' ? 'quetscht' : 'kriecht' }];
   }
 }

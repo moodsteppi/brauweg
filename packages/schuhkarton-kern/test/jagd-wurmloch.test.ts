@@ -56,6 +56,7 @@ describe('Der Weg hinein', () => {
     assert.ok(laufHinein(r, g, LOCH.nr), 'Der Nächste läuft einfach hinein.');
     takte(r, 3 * TAKT);
     assert.equal(gemeldet(r, 'entkommen').length, 2);
+    assert.deepEqual(gemeldet(r, 'ausbruch').map((e) => e.durchgang), [LOCH.nr, LOCH.nr], 'Daran erkennt das Gerät, welcher Film läuft, und jeder nur einmal.');
   });
   it('das Alien steht mit dem Faden davor, und nichts ist dazwischen', () => {
     assert.ok(freieSicht(STATIONEN.faden, { ...LOCH.a }) && Math.hypot(STATIONEN.faden.x - LOCH.a.x, STATIONEN.faden.z - LOCH.a.z) < 4);

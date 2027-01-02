@@ -285,6 +285,8 @@ const fluchtInsLoch = ({ zeit }: Sicht, ich: MenschSicht, { stufe, kartons, raus
 
 /** Der Ausgang hoch oben im Aquarium. */
 const FILTER = DURCHGAENGE.find((d) => d.art === 'filter')?.nr;
+/** So nah (m) am offenen Wurmloch erfährt, wer auf Momo sitzt, dass sie nicht mitkann. */
+const KAPSELNAH = 2;
 /** So nah (m) an der offenen Katzenklappe erfährt, wer im Flitzer sitzt, dass er hindurchpasst. */
 const KLAPPENNAH = 7;
 
@@ -349,6 +351,8 @@ export function hinweisMensch(sicht: Sicht, ich: MenschSicht | null, tat: Tat | 
   // Der Knopf zeigt das Aussteigen. Dass man hier sitzen bleiben kann, sagt sonst nichts.
   if (faehrt && drinnen(ich) && sicht.durchgaenge[HAUSTUERKLAPPE]?.zustand === 'offen' && weit(ich, DURCHGAENGE[HAUSTUERKLAPPE]!.a) < KLAPPENNAH) return { text: 'durchfahren', ton: 'wichtig' };
 
+  // Auf ihr geht es durch andere Öffnungen hinaus, und hier rührt sich sonst einfach nichts. Der Knopf daneben heißt schon „Absitzen“.
+  if (ich.ritt && sicht.durchgaenge[WURMLOCH.nr]?.zustand === 'offen' && Math.abs(ich.y - WURMLOCH.a.y) < 1 && weit(ich, WURMLOCH.a) < KAPSELNAH) return { text: 'wurmloch.ritt', ton: 'wichtig' };
   // Dass es auch die Wände hinaufgeht, errät niemand. Hängt er schon an einer, weiß er es.
   if (ich.ritt) return ich.ritt.lage === 'boden' && tat.art === 'absitzen' && frisch(zeit, seit.rittSeit, KURZ.ritt) ? { text: 'ritt', ton: 'gross' } : null;
 

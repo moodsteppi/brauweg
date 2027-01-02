@@ -608,7 +608,7 @@ export class Freiblick {
   }
 
   private stoff(m: Material): void {
-    // Was selbst leuchtet oder qualmt und nie im Weg sein soll (die Raketen im Planetenkasten): weder gerastert noch abgedunkelt.
+    // Was selbst leuchtet oder qualmt und nie im Weg sein soll (Raketen und Trümmer im Planetenkasten): weder gerastert noch abgedunkelt.
     if (m.userData.ohneFreiblick || this.schon.has(m)) return;
     this.schon.add(m);
     const da = JE_STOFF.get(m), werte = da ?? new WeakMap<object, Werte>();

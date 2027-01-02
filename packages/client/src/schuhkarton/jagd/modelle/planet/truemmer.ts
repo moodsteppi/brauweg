@@ -101,6 +101,8 @@ export class Truemmer {
     korn.onBeforeRender = (maler) => { const ziel = maler.getRenderTarget(); uniforms.uHoch.value = ziel ? ziel.height : maler.getDrawingBufferSize(flaeche).y; korn.material.uniformsNeedUpdate = true; };
     steine.name = 'planetenbrocken'; korn.name = 'planetenkorn';
     steine.frustumCulled = korn.frustumCulled = false;
+    // Sie fliegen auch dicht an der Kamera vorbei und müssen dort ganz bleiben (freiblick.ts).
+    steine.material.userData.ohneFreiblick = korn.material.userData.ohneFreiblick = true;
     steine.raycast = korn.raycast = () => {};
     this.netze = [steine, korn];
     this.stelle(0);
