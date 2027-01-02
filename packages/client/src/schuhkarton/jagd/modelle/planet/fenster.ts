@@ -9,7 +9,7 @@ import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 import { Raketen } from './raketen';
 import { Truemmer } from './truemmer';
 import { trefferbilder } from './treffer';
-import { erden, groesse, klemme, PHASE, portalweite, sog, weich } from './verlauf';
+import { erden, groesse, klemme, PHASE, portalweite, ringweite, sog, weich } from './verlauf';
 import { INKURSION_PUNKTE } from './inkursion-shader';
 import { Hebel } from './hebel';
 import { Sparbild } from './sparbild';
@@ -81,11 +81,11 @@ export class Planetenfenster {
       uMitte: { value: new Vector3(MITTE.x, MITTE.y, MITTE.z) }, uSonne: { value: new Vector3(...SONNE).normalize() }, uZeit: { value: 0 }, uDa: { value: 0 },
       uHalb: { value: new Vector2(SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2) }, uSchiffe: { value: SCHIFFE.map((s) => new Vector3(...s).normalize()) },
       tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null },
-      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uWeite: { value: 0 }, uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 },
+      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uWeite: { value: 0 }, uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 }, uRingweite: { value: 0 },
       tKarte0: { value: null }, tKarte1: { value: null }, tTreffer: { value: null },
     };
     // Am alten Handy weniger Schritte durch die Luft, durch den verschmolzenen Körper und weniger Glut am Ende.
-    const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 4 } : { LUFTSCHRITTE: 4, SCHRITTE: 26, FUNKENGLUT: 16, TREFFER_JE: 3, SPARSAM: 1 };
+    const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 8 } : { LUFTSCHRITTE: 4, SCHRITTE: 20, FUNKENGLUT: 16, TREFFER_JE: 4, SPARSAM: 1 };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE, defines: { LUFTSCHRITTE: schritte.LUFTSCHRITTE! } });
     this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
     this.netz = new Mesh(scheiben(), this.heil);
@@ -125,7 +125,7 @@ export class Planetenfenster {
     }
     for (const k of this.koerper) k.stelle(neu);
     if (anders) {
-      w.uU!.value = neu; w.uWeite!.value = portalweite(neu); w.uGross!.value = groesse(neu); w.uSog!.value = sog(neu);
+      w.uU!.value = neu; w.uWeite!.value = portalweite(neu); w.uGross!.value = groesse(neu); w.uSog!.value = sog(neu); w.uRingweite!.value = ringweite(neu);
       erden(neu).forEach((o, i) => (w.uErde!.value as Vector3[])[i]!.set(...o));
       this.licht = widerschein(neu);
     }

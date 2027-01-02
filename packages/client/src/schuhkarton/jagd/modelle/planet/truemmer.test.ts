@@ -2,10 +2,10 @@
 import { Vector2, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { ANZAHL, bruchgroesse, ringweite, Truemmer } from './truemmer';
-import { INKURSION_PUNKTE } from './inkursion-shader';
-import { KOERPER_ECKEN, RINGTEMPO, STAUB_ECKEN } from './truemmer-shader';
-import { erden, groesse, halberAbstand, PHASE } from './verlauf';
+import { ANZAHL, bruchgroesse, Truemmer } from './truemmer';
+import { KOERPER_ECKEN } from './truemmer-shader';
+import { RAHMEN_PUNKTE } from './rahmen';
+import { erden, groesse, halberAbstand, PHASE, ringweite } from './verlauf';
 
 const werte = (): ShaderMaterial['uniforms'] => ({ uMitte: { value: new Vector3() }, uHalb: { value: new Vector2(1, 1) }, uFunk: { value: 0 } }), baue = (fein: boolean): Truemmer => new Truemmer(fein, werte());
 const spalte = (g: BufferGeometry, name: string, k: number): number[] => { const a = g.getAttribute(name); return Array.from({ length: a.count }, (_, i) => a.getComponent(i, k)); };
@@ -27,6 +27,13 @@ describe.each([['hoch', true], ['niedrig', false]] as const)('Trümmer, Güte %s
     expect(g.filter((x) => x > 2 * mitte).length / g.length).toBeLessThan(0.2);
     expect(bruchgroesse(0.25, 1, 99)).toBeCloseTo(2); expect(bruchgroesse(0, 1, 9)).toBe(9);
   });
+  it('werden nah an der Kamera nicht aufgelöst und bekommen ihre Tiefe je Bildpunkt', () => {
+    for (const m of t.netze) { expect(m.material.userData.ohneFreiblick).toBe(true); expect(m.material.fragmentShader).toContain('gl_FragDepth = tiefeVorDemGlas('); }
+  });
+  it('sind nur durch die Scheiben zu sehen: Geht der Blick am Kasten vorbei, fliegt dort nichts durchs Zimmer', () => {
+    expect(RAHMEN_PUNKTE).toMatch(/if \(t <= 0\.0 \|\| t > min\(min\(g\.x, g\.y\), g\.z\)\) discard;/);
+    for (const m of t.netze) expect(m.material.fragmentShader).toContain(RAHMEN_PUNKTE);
+  });
   it('haben nirgends eine ungültige Zahl', () => { for (const m of t.netze) for (const a of Object.values(m.geometry.attributes)) expect(Array.from(a.array).every(Number.isFinite)).toBe(true); });
   it('sieht man vom Stoß bis zur Implosion, danach nur noch Funken vom Ring an, und rückwärts genauso', () => {
     const da = (u: number): boolean[] => { t.stelle(u); return t.netze.map((m) => m.visible); }, orte = [0, PHASE.stoss, 0.66, PHASE.sog, 0.929, PHASE.implosion, 0.94, 0.96, 1], hin = orte.map(da);
@@ -43,8 +50,6 @@ it('der Abstand beider Erden im Schatter ist der aus dem Zeitplan', () => {
   for (let u = PHASE.stoss; u <= PHASE.sog; u += 0.01) expect(formel[0] - formel[1] * (1 - (1 - (u - PHASE.stoss) / (PHASE.sog - PHASE.stoss)) ** formel[2])).toBeCloseTo(halberAbstand(u), 6);
 });
 it('der Kranz läuft mit dem Ring hinaus', () => {
-  expect([ringweite(0.9), ringweite(PHASE.ring)]).toEqual([0, 0]);
-  // Derselbe Ring wie im Bild der Scheiben, sonst liefen zwei nebeneinander her.
-  expect(INKURSION_PUNKTE).toContain(`front = seit * ${RINGTEMPO.toFixed(1)}`); expect(STAUB_ECKEN).toContain(`(uU - RING) * ${RINGTEMPO.toFixed(1)}`);
-  expect(ringweite(PHASE.ring + 0.01)).toBeCloseTo(RINGTEMPO / 100);
+  const t = baue(false), ring = t.netze[1].material.uniforms.uRing!.value as Vector2;
+  for (const u of [0.95, 0.97, 1]) { t.stelle(u); expect(ring.x).toBe(ringweite(u)); expect(ring.y).toBeGreaterThanOrEqual(0); }
 });

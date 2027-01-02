@@ -1,13 +1,13 @@
 /**
  * Am alten Handy während der Inkursion: Die Scheiben werden erst klein in ein eigenes Bild gerechnet und dann vergrößert gezeigt. Das teure Programm läuft so nur für
- * gut ein Drittel der Bildpunkte; der feine Rahmen und alles ringsum bleiben scharf. Gezeichnet wird dafür nur das eine Netz der Scheiben, nicht die Szene.
+ * knapp ein Drittel der Bildpunkte; der feine Rahmen und alles ringsum bleiben scharf. Gezeichnet wird dafür nur das eine Netz der Scheiben, nicht die Szene.
  */
 import { LinearFilter, Mesh, Scene, ShaderMaterial, Vector2, Vector4, WebGLRenderTarget, type BufferGeometry, type Camera, type WebGLRenderer } from 'three';
 
 import { ECKEN } from './shader';
 
 /** So viel der Kantenlänge wird gerechnet. */
-export const MASS = 0.6;
+export const MASS = 0.55;
 
 export class Sparbild {
   /** Zeigt das kleine Bild auf den Scheiben. */
