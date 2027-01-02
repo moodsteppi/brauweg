@@ -171,6 +171,12 @@ gespielt hat (also bis unmittelbar vor seiner zweiten Karte).
 
 Jede Absage setzt die vorherige Stufe voraus.
 
+**Hochzeit:** Bis zur Klärung sagt nur die Braut an, denn nur ihre Partei steht
+fest. Alle Fristen beginnen erst mit dem **Klärungsstich**: Die Stiche davor
+zählen nicht mit. Klärt sich die Hochzeit erst im dritten Stich, darf jeder
+danach noch Re beziehungsweise Kontra sagen, bevor er seine vierte Karte legt.
+Bleibt sie ungeklärt, gilt der letzte Stich der Frist als Klärungsstich.
+
 **Re gehört der Partei, nicht dem Sitz.** Steht Re, kann der Partner es nicht
 noch einmal sagen — wer nachlegen will, nimmt die nächste Stufe. Vorher nahm die
 Engine ein zweites Re an: Es stand doppelt in der Anzeige, verdoppelte den
@@ -211,6 +217,13 @@ keine 90, keine 60, keine 30.
 Regel, eine Kette eine andere: Wer nur den fetten ersten Stich bestrafen will,
 soll nicht ungefragt eine Runde bekommen, in der Re, keine 90 und keine 60
 hintereinander erzwungen werden.
+
+**In der Hochzeit wartet die Schweine-Pflicht auf die Klärung.** Hält sie nicht
+die Braut, sondern ein Mitspieler, steht seine Partei vorher nicht fest: Er kann
+noch ihr Partner werden, und ein vorher erzwungenes Kontra zählte dann für die
+Gegner. Er sagt deshalb erst nach dem Klärungsstich an, und zwar vor einer
+Pflicht aus diesem Stich selbst. Nur die Braut ist mit ihren Schweinen wie im
+Normalspiel vor dem ersten Stich dran.
 
 **Hochzeit und Armut hängen am tatsächlich gespielten Spieltyp, nicht an der
 Ansage.** Beide Regeln dürfen gleichzeitig an sein. Sagt einer Hochzeit und einer

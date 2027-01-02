@@ -26,7 +26,6 @@ import {
 } from '@brauweg/game-api';
 
 import {
-  type AbsageLevel,
   type BockWindow,
   type PartyAction,
   type PartyState,
@@ -38,7 +37,6 @@ import {
   finalizeRedeal,
   inRundenpause,
   isTrump,
-  mayAnnounce,
   act as partyAct,
   createParty as engineCreateParty,
   botAction as engineBotAction,
@@ -265,23 +263,14 @@ export const doppelkopf: GameModule<PartyState, PartyAction, DokoView, RuleSet> 
     // Ansagen laufen parallel zum Stichverlauf und haengen NICHT am Zugrecht.
     // Die Frist bemisst sich an den eigenen bereits gespielten Karten, nicht
     // daran, wer gerade dran ist. Deshalb steht dieser Block vor isMyTurn.
-    if (v.phase === 'playing' && v.myParty && st.rs.announcements) {
-      const own = st.cardsPlayed[seat] ?? 0;
-      const made = v.myParty === 're' ? v.announcements.re : v.announcements.kontra;
-      const absage =
-        v.myParty === 're' ? v.announcements.reAbsage : v.announcements.kontraAbsage;
-
-      if (!made && mayAnnounce(0, own)) {
-        actions.push({ type: 'announce', seat, level: 0 });
-      }
-      // Jede Absage setzt die vorherige Stufe voraus, also gibt es immer
-      // hoechstens eine naechste Stufe - und ueberhaupt erst, wenn Re
-      // beziehungsweise Kontra gesagt ist. Vorher stand "Keine 90" neben
-      // "Re / Kontra", obwohl es ohne die Ansage gar nicht geht.
-      const next = (absage + 1) as AbsageLevel;
-      if (made && st.rs.absagen && next <= 4 && mayAnnounce(next, own)) {
-        actions.push({ type: 'announce', seat, level: next });
-      }
+    //
+    // Jede Absage setzt die vorherige Stufe voraus, also gibt es immer
+    // hoechstens eine naechste Stufe - und ueberhaupt erst, wenn Re
+    // beziehungsweise Kontra gesagt ist. Gerechnet wird das allein in der
+    // Engine (`announceOptions`): Hier stand dieselbe Frist ein zweites Mal,
+    // und die Hochzeit haette sie an beiden Stellen verschieben muessen.
+    for (const level of v.announceOptions) {
+      actions.push({ type: 'announce', seat, level });
     }
 
     // Die Vorbehaltsabfrage laeuft gleichzeitig und haengt deshalb NICHT am
