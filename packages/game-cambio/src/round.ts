@@ -381,6 +381,8 @@ function takeDiscard(state: RoundState, index: number): RoundState {
     hands: { ...state.hands, [seat]: hand },
     discard: [...state.discard.slice(0, -1), abgelegt],
     // Man weiss jetzt, was auf diesem Platz liegt - man hat es selbst hingelegt.
+    // Anders als bei `swap` behalten die anderen ihr Wissen: Die Karte lag
+    // offen, jeder hat gesehen, was auf diesen Platz wandert.
     known: merken(state.known, seat, { seat, index }),
   });
 }
@@ -406,7 +408,9 @@ function swap(state: RoundState, index: number): RoundState {
     hands: { ...state.hands, [seat]: hand },
     discard: [...state.discard, abgelegt],
     drawn: null,
-    known: merken(state.known, seat, { seat, index }),
+    // Die gezogene Karte hat nur der Ziehende gesehen. Bliebe der Platz bei
+    // den anderen stehen, lieferte ihnen `viewFor` die neue Karte.
+    known: merken(vergessen(state.known, { seat, index }), seat, { seat, index }),
   });
 }
 
@@ -489,6 +493,17 @@ function merken(
   const bisher = known[seat] ?? [];
   if (bisher.includes(key)) return { ...known };
   return { ...known, [seat]: [...bisher, key] };
+}
+
+/** Streicht einen Platz aus dem Wissen aller Sitze. */
+function vergessen(
+  known: Readonly<Record<number, readonly string[]>>,
+  slot: Slot,
+): Record<number, readonly string[]> {
+  const key = slotKey(slot.seat, slot.index);
+  return Object.fromEntries(
+    Object.entries(known).map(([seat, plaetze]) => [seat, plaetze.filter((k) => k !== key)]),
+  );
 }
 
 /**

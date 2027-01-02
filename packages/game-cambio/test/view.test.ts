@@ -58,6 +58,43 @@ test('was ein anderer gesehen hat, steht nicht in meiner Sicht', () => {
   assert.equal(viewFor(nach, 2).hands[2]![3]!.card, null, 'auch der Besitzer nicht');
 });
 
+/** Sitz 2 hat Platz 2 von Sitz 1 mit der Neun angesehen, Sitz 1 ist wieder am Zug. */
+function platzGesehen() {
+  const st = withStock(withHands(runde(), HAENDE), [c('C2'), c('C9')]);
+  const nach = run(st, [
+    { type: 'takeDiscard', seat: 1, index: 0 },
+    { type: 'drawStock', seat: 2 },
+    { type: 'discardDrawn', seat: 2 },
+    { type: 'resolveAction', seat: 2, targets: [{ seat: 1, index: 2 }] },
+    { type: 'takeDiscard', seat: 3, index: 0 },
+    { type: 'takeDiscard', seat: 0, index: 0 },
+  ]);
+  assert.equal(nach.turn, 1);
+  assert.notEqual(viewFor(nach, 2).hands[1]![2]!.card, null, 'Sitz 2 kennt den Platz');
+  return nach;
+}
+
+test('eine verdeckt eingetauschte Karte kennt nur, wer sie gezogen hat', () => {
+  const nach = run(platzGesehen(), [
+    { type: 'drawStock', seat: 1 },
+    { type: 'swap', seat: 1, index: 2 },
+  ]);
+
+  assert.equal(viewFor(nach, 1).hands[1]![2]!.card?.rank, '2', 'Sitz 1 kennt sie weiter');
+  assert.equal(viewFor(nach, 2).hands[1]![2]!.card, null, 'Sitz 2 hat sie nie gesehen');
+  // Nur dieser eine Platz ist vergessen, das uebrige Wissen bleibt.
+  assert.notEqual(viewFor(nach, 2).hands[2]![1]!.card, null);
+});
+
+test('eine offen genommene Karte bleibt dem bekannt, der den Platz kannte', () => {
+  // Sie lag auf dem Ablagestapel - alle haben gesehen, wohin sie ging.
+  const vorher = platzGesehen();
+  const offen = viewFor(vorher, 2).topDiscard;
+  const nach = apply(vorher, { type: 'takeDiscard', seat: 1, index: 2 });
+
+  assert.deepEqual(viewFor(nach, 2).hands[1]![2]!.card, offen);
+});
+
 test('die gezogene Karte sieht nur, wer sie gezogen hat', () => {
   const st = withStock(withHands(runde(), HAENDE), [c('C12')]);
   const gezogen = apply(st, { type: 'drawStock', seat: 1 });

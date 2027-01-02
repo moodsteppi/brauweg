@@ -150,3 +150,31 @@ test('kein Sitz sieht je eine Karte, die er nicht kennen darf', () => {
     }
   }
 });
+
+test('kein Sitz kennt eine Karte, die er nie gesehen hat', () => {
+  // Fuehrt selbst Buch, statt `known` zu fragen: Die Probe darueber vergleicht
+  // die Sicht mit `known` und merkt nicht, wenn `known` selbst falsch ist.
+  for (let seed = 1; seed <= 100; seed++) {
+    let st = createRound(makeRuleSet({ tableSize: 4, rounds: 4 }), SEATS, 0, seed);
+    const gesehen = SEATS.map((s) => new Set([st.hands[s]![0]!.id, st.hands[s]![1]!.id]));
+
+    for (let i = 0; i < 80 && st.phase !== 'finished'; i++) {
+      for (const seat of SEATS) {
+        for (const karte of st.discard) gesehen[seat]!.add(karte.id);
+        if (st.drawn && st.turn === seat) gesehen[seat]!.add(st.drawn.id);
+        for (const karte of Object.values(viewFor(st, seat).hands).flat()) {
+          if (karte.card) {
+            assert.ok(gesehen[seat]!.has(karte.card.id), `Seed ${seed}: Sitz ${seat} kennt eine nie gesehene Karte`);
+          }
+        }
+      }
+
+      const action = botAction(viewFor(st, st.turn))!;
+      if (action.type === 'resolveAction' && st.pendingAction !== 'blindSwap' && !st.lookedAt) {
+        const ziel = action.targets[0]!;
+        gesehen[st.turn]!.add(st.hands[ziel.seat]![ziel.index]!.id);
+      }
+      st = apply(st, action);
+    }
+  }
+});
