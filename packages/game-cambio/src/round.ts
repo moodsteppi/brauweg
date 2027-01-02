@@ -20,7 +20,7 @@
  */
 
 import { type ActionKind, type Card, actionOf } from './cards.js';
-import { type Seed, deal, makeRng, shuffle } from './deal.js';
+import { type Seed, deal, dealSeed, makeRng, mischSaat, shuffle } from './deal.js';
 import { type RoundResult, scoreRound } from './scoring.js';
 import { HAND_SIZE, type RuleSet } from './ruleset.js';
 
@@ -68,6 +68,13 @@ export interface RoundState {
   readonly hands: Readonly<Record<number, readonly Card[]>>;
   readonly stock: readonly Card[];
   readonly discard: readonly Card[];
+  /**
+   * Geheimer Startwert fuers Neumischen und wie oft schon neu gemischt wurde.
+   * Gehoert in KEINE Sicht. Beides fehlt in Snapshots von vor dem 02.01.2027;
+   * solche Runden mischen bis zu ihrem Ende wie frueher.
+   */
+  readonly mischSaat?: string;
+  readonly mischZaehler?: number;
 
   /**
    * Was ein Sitz ueber Karten WEISS - je Sitz die Menge der ihm bekannten
@@ -149,6 +156,8 @@ export function createRound(
     hands,
     stock: gegeben.stock,
     discard: [gegeben.discard],
+    mischSaat: mischSaat(seed),
+    mischZaehler: 0,
     known: startWissen(seats, rs),
     phase: 'turn',
     turn: nextSeat(seats, dealer),
@@ -330,9 +339,10 @@ export function apply(state: RoundState, action: RoundAction): RoundState {
  * Nachziehstapel leer? Dann wandert der Ablagestapel bis auf die oberste Karte
  * zurueck und wird neu gemischt.
  *
- * Gemischt wird aus dem Zustand heraus deterministisch: Der Seed ergibt sich
- * aus den Karten selbst, damit dieselbe Partie beim Nachspielen dieselbe
- * Reihenfolge bekommt.
+ * Gemischt wird aus dem Zustand heraus deterministisch, damit dieselbe Partie
+ * beim Nachspielen dieselbe Reihenfolge bekommt. Der Startwert kommt aus der
+ * geheimen Saat der Runde und nicht aus den Karten: Die Ablage ist oeffentlich,
+ * die neue Reihenfolge darf es nicht sein.
  */
 function nachfuellen(state: RoundState): RoundState {
   if (state.stock.length > 0) return state;
@@ -341,8 +351,18 @@ function nachfuellen(state: RoundState): RoundState {
   const rest = state.discard.slice(0, -1);
   if (rest.length === 0) return state;
 
-  const seed = rest.reduce((acc, card) => acc * 31 + card.id, 7) >>> 0;
-  return { ...state, stock: shuffle(rest, makeRng(seed)), discard: [oben] };
+  const zaehler = state.mischZaehler ?? 0;
+  const seed: Seed =
+    state.mischSaat !== undefined
+      ? dealSeed(state.mischSaat, zaehler)
+      : // Alter Snapshot ohne Saat: mischen wie bisher.
+        rest.reduce((acc, card) => acc * 31 + card.id, 7) >>> 0;
+  return {
+    ...state,
+    stock: shuffle(rest, makeRng(seed)),
+    discard: [oben],
+    ...(state.mischSaat !== undefined ? { mischZaehler: zaehler + 1 } : {}),
+  };
 }
 
 function drawStock(state: RoundState): RoundState {

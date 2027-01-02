@@ -303,3 +303,39 @@ test('leerer Nachziehstapel: der Ablagestapel wird neu gemischt', () => {
   // 4 im Ablagestapel: 1 bleibt oben liegen, 3 wandern zurueck, davon 1 gezogen
   assert.equal(nach.stock.length, 2);
 });
+
+/** Leerer Nachziehstapel, feste Ablage: Die Reihenfolge haengt nur an der Saat. */
+function neuGemischt(seed: number | string, ohneSaat = false) {
+  const ablage = Array.from({ length: 30 }, (_, i) => ({ ...c('C2'), id: i }));
+  const { mischSaat, mischZaehler, ...alt } = createRound(
+    makeRuleSet({ tableSize: 4, rounds: 4 }), SEATS, 0, seed,
+  );
+  const st = ohneSaat ? alt : { ...alt, mischSaat, mischZaehler };
+  return apply(withDiscard(withStock(st, []), ablage), { type: 'drawStock', seat: 1 });
+}
+const reihenfolge = (st: ReturnType<typeof neuGemischt>) => [...st.stock, st.drawn!].map((k) => k.id);
+
+test('die Reihenfolge nach dem Neumischen haengt an der Saat, nicht an der Ablage', () => {
+  const paare = [[42, 43], ['a1'.repeat(16), 'b2'.repeat(16)]] as const;
+  for (const [a, b] of paare) {
+    assert.deepEqual(reihenfolge(neuGemischt(a)), reihenfolge(neuGemischt(a)), 'gleiche Saat');
+    assert.notDeepEqual(reihenfolge(neuGemischt(a)), reihenfolge(neuGemischt(b)), 'andere Saat');
+  }
+});
+
+test('zweimal dieselbe Ablage ergibt beim zweiten Mal eine andere Reihenfolge', () => {
+  const erst = neuGemischt(42);
+  const ablage = Array.from({ length: 30 }, (_, i) => ({ ...c('C2'), id: i }));
+  const nochmal = apply(
+    { ...erst, phase: 'turn', drawn: null, stock: [], discard: ablage },
+    { type: 'drawStock', seat: 1 },
+  );
+  assert.notDeepEqual(reihenfolge(nochmal), reihenfolge(erst));
+});
+
+test('eine Runde ohne gespeicherte Saat mischt wie bisher weiter', () => {
+  const a = neuGemischt(42, true);
+  assert.deepEqual(reihenfolge(a), reihenfolge(neuGemischt(43, true)));
+  // Festgehalten vom Stand vor der Umstellung.
+  assert.deepEqual(reihenfolge(a).slice(-5), [11, 3, 6, 0, 7]);
+});

@@ -104,6 +104,15 @@ test('die gezogene Karte sieht nur, wer sie gezogen hat', () => {
   assert.equal(viewFor(gezogen, 0).drawn, null);
 });
 
+test('die Saat fuers Neumischen steht in keiner Sicht', () => {
+  const st = runde();
+  assert.ok(st.mischSaat);
+  for (const v of [...SEATS.map((seat) => viewFor(st, seat)), spectatorView(st)]) {
+    const text = JSON.stringify(v);
+    assert.ok(!text.includes(st.mischSaat) && !text.includes('misch'));
+  }
+});
+
 test('Zuschauer sehen ueberhaupt keine Karte', () => {
   const v = spectatorView(withHands(runde(), HAENDE));
 

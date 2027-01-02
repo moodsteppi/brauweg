@@ -92,6 +92,14 @@ export function dealSeed(basis: string, zaehler: number): string {
   return hex;
 }
 
+/**
+ * Geheimer Startwert einer Runde fuers Neumischen, abgeleitet aus ihrem
+ * Geben-Seed. Der Zahlen-Seed der Tests wird dafuer zur Hexkette.
+ */
+export function mischSaat(seed: Seed): string {
+  return dealSeed(typeof seed === 'number' ? seed.toString(16).padStart(16, '0') : seed, 0);
+}
+
 export function shuffle<T>(items: readonly T[], rng: () => number): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
