@@ -463,7 +463,11 @@ export function ZaubererTisch({
         </button>
         <div className="doko-top-mid">
           <strong>
-            {tz('zauberer.runde', { nr: view.view.roundIndex + 1, gesamt: view.view.totalRounds })}
+            {/* Beim letzten Stich der Partie zaehlt die Sicht schon eine Runde weiter. */}
+            {tz('zauberer.runde', {
+              nr: Math.min(view.view.roundIndex + 1, view.view.totalRounds),
+              gesamt: view.view.totalRounds,
+            })}
           </strong>
           <span className="muted">{rundenzeile(runde)}</span>
         </div>

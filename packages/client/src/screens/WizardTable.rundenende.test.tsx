@@ -135,10 +135,16 @@ describe('Zauberer: Rundenende', () => {
     rerender(
       tisch({
         ...ende,
-        view: { ...ende.view!, finished: true, view: { ...ende.view!.view, finished: true, round: null } },
+        view: {
+          ...ende.view!,
+          finished: true,
+          view: { ...ende.view!.view, roundIndex: 15, finished: true, round: null },
+        },
       } as TableConnection<WizardGameView>),
     );
     expect(stichKarten(container)).toBe(4);
+    // Die Sicht zaehlt schon weiter; eine 16. Runde von 15 gibt es aber nicht.
+    expect(container.querySelector('.doko-top-mid strong')?.textContent).toBe('Runde 15 / 15');
     act(() => void vi.advanceTimersByTime(1100));
     expect(stichKarten(container)).toBe(0);
     expect(container.querySelector('.doko-felt')).toBeNull();
