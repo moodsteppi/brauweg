@@ -239,9 +239,14 @@ it.each([
 ])('Schuhkarton nur laut alter Liste zu (%s): Der Hinweis verschwindet ohne Tipp, der nächste Tipp sagt zu', async (_, app, zu) => {
   stand.app = app;
   zu();
-  vi.mocked(api.me).mockImplementation(oeffne);
+  let antworte = (): void => {};
+  vi.mocked(api.me).mockImplementation(() => new Promise((fertig) => { antworte = () => fertig(oeffne()); }));
   const bereit = vi.spyOn(gruppeApi, 'bereit').mockResolvedValue(karton);
   const knopf = await zeige(karton);
+  // Erst fertig gezeichnet, dann die Antwort: Sonst zeichnete die nachkommende
+  // Spielliste neu und verdeckte, dass der Knopf es nicht selbst tut.
+  expect(knopf).toHaveTextContent(FEHLT);
+  await act(async () => antworte());
   expect(knopf).not.toHaveTextContent(FEHLT);
   expect(knopf).toHaveTextContent('Schuhkarton');
   expect(bereit).not.toHaveBeenCalled();
