@@ -253,6 +253,6 @@
     72
    ]
   ],
-  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'triumphiert'); mo.blick=(z)=>bl(F.blickt||z); st('triumphiert'); const p=[[25.15,34.7,0],[24.15,34.5,.25],[26.1,34.3,-.2],[24.65,33.4,.1]]; p.forEach(([x,z,w],i)=>window.probe.setze(i,x,0,z,w)); F.blickt={x:25,y:1,z:37.4}; }, takt(t){ F.welt.menschen.forEach((m,i)=>{ if(t>.15*i) m.zustand='jubelt'; }); }, kam:(t)=>F.fahrt({\"x\":25.05,\"y\":0.95,\"z\":37.95,\"zx\":25.05,\"zy\":3.3,\"zz\":33,\"f\":70,\"kipp\":0},{\"x\":25.05,\"y\":0.9,\"z\":37.6,\"zx\":25.05,\"zy\":3.2,\"zz\":33,\"f\":66,\"kipp\":0},t-0,3) }"
+  "js": "{ anfang(){ const mo=F.sz.erstes.modell, st=mo.stimmung.bind(mo), bl=mo.blick.bind(mo); mo.stimmung=()=>st(F.laune||'triumphiert'); mo.blick=(z)=>bl(F.blickt||z); st('triumphiert'); const p=[[25.15,34.3,0],[24.15,34.5,.25],[26.1,34.3,-.2],[24.65,33.4,.1]]; p.forEach(([x,z,w],i)=>window.probe.setze(i,x,0,z,w)); F.blickt={x:25,y:1,z:37.4}; }, takt(t){ F.welt.menschen.forEach((m,i)=>{ if(t>.15*i) m.zustand='jubelt'; }); }, kam:(t)=>F.fahrt({\"x\":25.05,\"y\":0.95,\"z\":37.95,\"zx\":25.05,\"zy\":3.1,\"zz\":33,\"f\":70,\"kipp\":0},{\"x\":25.15,\"y\":0.95,\"z\":38.1,\"zx\":25.05,\"zy\":2.75,\"zz\":33,\"f\":69,\"kipp\":0},t-0,3) }"
  }
 }
