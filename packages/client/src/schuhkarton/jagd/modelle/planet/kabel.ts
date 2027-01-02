@@ -34,7 +34,7 @@ function fein(p: readonly Vector3[], schritt: number): Vector3[] {
   return aus;
 }
 /** Ein Schlauch entlang der Punkte. `weg` ist die Länge bis dorthin: daran laufen die Pulse. */
-function schlauch(t: Teilesammler, punkte: readonly Vector3[], r: number, ecken: number, farbe: string, art: number, phase: number, duenn = false): void {
+function schlauch(t: Teilesammler, punkte: readonly Vector3[], r: number, ecken: number, farbe: string, art: number, phase: number): void {
   let quer = new Vector3(), vor = new Vector3(), weg = 0;
   const ort: number[] = [], normale: number[] = [], lang: number[] = [], index: number[] = [], dreh = new Quaternion();
   punkte.forEach((q, i) => {
@@ -51,13 +51,13 @@ function schlauch(t: Teilesammler, punkte: readonly Vector3[], r: number, ecken:
   });
   // Stückweise nach Höhe, damit fürs Alien nur das Hohe verschwindet.
   for (const oben of [false, true]) {
-    const wahl = index.filter((_, i) => { const a = i - (i % 3), y = Math.max(ort[index[a]! * 3 + 1]!, ort[index[a + 1]! * 3 + 1]!, ort[index[a + 2]! * 3 + 1]!); return (!duenn && y > ALIENHOEHE) === oben; });
+    const wahl = index.filter((_, i) => { const a = i - (i % 3), y = Math.max(ort[index[a]! * 3 + 1]!, ort[index[a + 1]! * 3 + 1]!, ort[index[a + 2]! * 3 + 1]!); return (y > ALIENHOEHE) === oben; });
     if (wahl.length === 0) continue;
     const neu = new Map<number, number>(), o: number[] = [], n: number[] = [], l: number[] = [];
     const g = new BufferGeometry();
     g.setIndex(wahl.map((i) => { let k = neu.get(i); if (k === undefined) { neu.set(i, (k = neu.size)); o.push(ort[i * 3]!, ort[i * 3 + 1]!, ort[i * 3 + 2]!); n.push(normale[i * 3]!, normale[i * 3 + 1]!, normale[i * 3 + 2]!); l.push(lang[i]!); } return k; }));
     g.setAttribute('position', new BufferAttribute(new Float32Array(o), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(n), 3));
-    t.nimm(g, new Matrix4(), farbe, art, [0, phase, 0, 0], duenn ? 2 : oben, l);
+    t.nimm(g, new Matrix4(), farbe, art, [0, phase, 0, 0], oben, l);
   }
 }
 const ausrichten = (ort: Vector3, richtung: Vector3): Matrix4 => new Matrix4().compose(ort, new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), richtung.clone().normalize()), new Vector3(1, 1, 1));
@@ -111,8 +111,7 @@ export function kabelteile(feinheit: boolean): BufferGeometry {
 /** Dick, schwarz, mit leuchtenden Griffringen und Schellen an der Scheibe: Daran sieht man, dass man hier hinaufkommt. */
 function kletterkabel(t: Teilesammler, feinheit: boolean): void {
   const weg = KLETTERKABEL, r = weg.radius, mitte = gerundet(weg, 0.35, feinheit ? 6 : 4);
-  // In voller Höhe auch fürs Alien, wie die Zahnseide, und für es so dünn (technik.ts): Fehlte es oben, schwebte für es in der Luft, wer daran hängt.
-  schlauch(t, mitte, r, feinheit ? 9 : 7, '#1b1e24', ART.kabel, 0.5, true);
+  schlauch(t, mitte, r, feinheit ? 9 : 7, '#1b1e24', ART.kabel, 0.5);
   // Ein gelbes Band, das sich hinaufwindet.
   const dicht = fein(mitte, feinheit ? 0.2 : 0.3);
   let lang = 0;

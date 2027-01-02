@@ -8,7 +8,7 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, Matrix4, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-import { KONSOLE, KLETTERKABEL } from '@brauweg/schuhkarton-kern/jagd/technik';
+import { KONSOLE } from '@brauweg/schuhkarton-kern/jagd/technik';
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { kabelteile } from './kabel';
@@ -33,13 +33,13 @@ export class Teilesammler {
   private readonly index: number[] = [];
 
   /** `lang`: bei Kabeln je Ecke die Länge vom Anfang, sie ersetzt die erste Zahl. */
-  nimm(g: BufferGeometry, lage: Matrix4, farbe: string, art: number, daten: readonly number[] = [0, 0, 0, 0], oben: boolean | number = false, lang?: readonly number[]): void {
+  nimm(g: BufferGeometry, lage: Matrix4, farbe: string, art: number, daten: readonly number[] = [0, 0, 0, 0], oben = false, lang?: readonly number[]): void {
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = g.getAttribute('uv'), c = new Color(farbe).convertLinearToSRGB(), v = new Vector3(), dreh = new Matrix4().extractRotation(lage), ab = this.art.length;
     const flaeche = art === ART.schirm || art === ART.uhr;
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(lage); this.ort.push(v.x, v.y, v.z);
       v.fromBufferAttribute(n, i).applyMatrix4(dreh); this.normale.push(v.x, v.y, v.z);
-      this.farbe.push(c.r, c.g, c.b); this.art.push(art); this.obenWeg.push(Number(oben));
+      this.farbe.push(c.r, c.g, c.b); this.art.push(art); this.obenWeg.push(oben ? 1 : 0);
       this.daten.push(...(flaeche ? [uv.getX(i), uv.getY(i), daten[0]!, 0] : lang ? [lang[i]!, daten[1]!, daten[2]!, daten[3]!] : daten));
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.index.push(ab + g.index.getX(i));
@@ -54,8 +54,6 @@ export class Teilesammler {
   }
 }
 
-/** So dünn sieht das Alien das Kletterkabel (Halbmesser): wie den Faden der Zahnseide im Bad. */
-const ALIENFADEN = 0.06;
 /** Das Programm für alles hier, auch den Hebel. Braucht `uMitte`, `uZeit`, `uU`, `uFunk`, `uSog` und `uOben`. */
 export function technikstoff(uniforms: ShaderMaterial['uniforms']): ShaderMaterial {
   return new ShaderMaterial({
@@ -65,11 +63,9 @@ export function technikstoff(uniforms: ShaderMaterial['uniforms']): ShaderMateri
       uniform float uOben;
       varying vec3 vWelt; varying vec3 vNormale; varying vec3 vFarbe; varying float vArt; varying vec4 vDaten;
       void main() {
-        // aOben 1: fürs Alien weg. aOben 2 (der Kern des Kletterkabels): fürs Alien nur so dick wie die Zahnseide, sonst verdeckte er, wer daran hängt.
-        vec3 ort = position - normal * (aOben > 1.5 && uOben > 0.5 ? ${(KLETTERKABEL.radius - ALIENFADEN).toFixed(3)} : 0.0);
-        vec4 welt = modelMatrix * vec4(ort, 1.0);
+        vec4 welt = modelMatrix * vec4(position, 1.0);
         vWelt = welt.xyz; vNormale = normalize(mat3(modelMatrix) * normal); vFarbe = aFarbe; vArt = aArt; vDaten = aDaten;
-        gl_Position = aOben > 0.5 && aOben < 1.5 && uOben > 0.5 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * welt;
+        gl_Position = aOben > 0.5 && uOben > 0.5 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * welt;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uMitte; uniform float uZeit; uniform float uU; uniform float uFunk; uniform float uSog;
