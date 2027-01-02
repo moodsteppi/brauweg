@@ -14,7 +14,7 @@ const v3 = (a: readonly number[]): string => `vec3(${a.map((x) => x.toFixed(5)).
 export const INKURSION_PUNKTE = /* glsl */ `
 #ifdef INKURSION
   uniform float uU; uniform float uFunk; uniform float uRuhe; uniform float uWeite; uniform float uGross; uniform float uSog;
-  uniform vec3 uErde[2];
+  uniform vec3 uErde[2]; uniform float uRingweite;
   uniform sampler2D tKarte0; uniform sampler2D tKarte1; uniform sampler2D tTreffer;
 
   const vec3 ACHSE = ${v3(ACHSE)};
@@ -66,13 +66,14 @@ export const INKURSION_PUNKTE = /* glsl */ `
   vec3 stauche(vec3 v) { float quer = 1.0 - 0.045 * gezeit; return v / quer + ACHSE * dot(v, ACHSE) * (1.0 / (1.0 + 0.16 * gezeit) - 1.0 / quer); }
 
   /** Wo ein Strahl die Erde k trifft (negativ: gar nicht); q: der Ort auf der Kugel. */
-  float triffErde(vec3 o, vec3 d, int k, float r, out vec3 q) {
+  float triffErde(vec3 o, vec3 d, int k, float r, float saum, out vec3 q) {
     vec3 os = stauche(o - uErde[k]), ds = stauche(d);
     float lang = length(ds); ds /= lang;
     float b = dot(os, ds), h = b * b - dot(os, os) + r * r;
-    if (h < 0.0 || r < 0.02) return -1.0;
-    float t = -b - sqrt(h);
-    q = (os + ds * t) / r;
+    // saum: so weit daneben zählt noch, mit der nächsten Stelle der Kugel: Sonst stünden am Rand Treppen.
+    if (r < 0.02 || r * r - h > (r + saum) * (r + saum)) return -1.0;
+    float t = -b - sqrt(max(h, 0.0));
+    q = normalize(os + ds * t);
     return t / lang;
   }
 
@@ -107,7 +108,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
       float zackig = weit * (0.7 + 0.6 * rausch(q * 31.0 + float(nr))) ;
       float jung = exp(-alter / 0.035);
       // Brandfleck, darin der Krater: erst weißglühend, beim Abkühlen bekommt er eine dunkle, rissige Haut.
-      float russ = (1.0 - smoothstep(gross * 0.7, gross * (1.8 + 1.4 * rausch(q * 55.0)), zackig)) * 0.85;
+      float russ = (1.0 - smoothstep(gross * 0.7, gross * (1.8 + 1.4 * rausch(q * 55.0)), zackig)) * 0.7;
       c = mix(c, vec3(0.02, 0.013, 0.012), russ);
       if (zackig < gross * 1.7) {
         float loch = 1.0 - smoothstep(gross * 0.6, gross, zackig);
@@ -125,6 +126,8 @@ export const INKURSION_PUNKTE = /* glsl */ `
       // Speichen aus Auswurf.
       float spei = rausch(normalize(q - a.xyz * dot(q, a.xyz) + vec3(1e-4)) * 7.0 + float(nr));
       c += vec3(0.5, 0.13, 0.02) * smoothstep(0.62, 0.85, spei) * (1.0 - smoothstep(gross, gross * 3.6, weit)) * jung;
+      // Sein Feuerschein liegt warm auf Wolken und Boden ringsum.
+      c += vec3(1.1, 0.42, 0.1) * exp(-weit * weit / (gross * gross * 14.0)) * jung * (0.25 + 0.6 * wolke) * b.x;
       // Blitz, und der Druck läuft als Ring durch die Wolken.
       c += vec3(2.6, 2.0, 1.3) * exp(-alter / 0.0035) * exp(-weit * weit / (gross * gross * 2.5)) * (0.35 + 0.65 * b.y) * (1.0 - 0.6 * uRuhe);
       float ring = alter * 5.5;
@@ -146,7 +149,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
     float dunkel = 0.0;
     mat3 m = lage(k);
     // Am Anfang liegt die erste noch so, wie man sie eben gesehen hat, und geht weich in ihre neue Lage über.
-    float neu = k == 0 ? smoothstep(0.004, 0.05, uU) : 1.0;
+    float neu = k == 0 ? smoothstep(0.004, 0.09, uU) : 1.0;
     float stoss = clamp((uU - STOSS - (k == 0 ? 0.015 : 0.028)) / 0.075, 0.0, 1.0);
     gDunkel = max(stoss, gezeit * smoothstep(0.3, 0.9, zu));
     vec3 c = erde(m * q, m * -d, m * sonne, fein);
@@ -160,7 +163,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
       float reisst = smoothstep(0.25, 0.95, zu) * gezeit;
       vec2 s = schollen(q * 9.0 + (rausch(q * 21.0) - 0.5) * 0.8);
       float fuge = 1.0 - smoothstep(0.02, 0.02 + 0.2 * reisst * reisst, s.x);
-      c = mix(c, vec3(0.03, 0.018, 0.015), reisst * 0.55);
+      c = mix(c, vec3(0.03, 0.018, 0.015), reisst * 0.3);
       c += glut(0.25 + 0.6 * reisst) * fuge * step(1.15 - reisst * 1.5, s.y + rausch(q * 4.0) * 0.4);
     }
     // Die Stoßwelle läuft um die Kugel, hinter ihr bricht die Kruste in feine glühende Risse auf.
@@ -173,7 +176,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
         vec2 g = schollen(q * 5.5 + 3.0 + (vec3(rausch(q * 9.0), rausch(q * 9.0 + 4.0), rausch(q * 9.0 + 8.0)) - 0.5) * 1.6);
         float fein2 = 1.0 - smoothstep(0.015, 0.05 + 0.22 * hitze, s.x);
         float grob = 1.0 - smoothstep(0.02, 0.07 + 0.2 * hitze, g.x);
-        c = mix(c, vec3(0.032, 0.02, 0.018) * (0.6 + s.y), smoothstep(0.15, 0.6, hitze + 0.2) * 0.9);
+        c = mix(c, vec3(0.032, 0.02, 0.018) * (0.6 + s.y), smoothstep(0.15, 0.6, hitze + 0.2) * 0.62);
         c += glut(0.22 + 0.75 * hitze) * max(grob, fein2 * (0.35 + hitze));
         c += glut(hitze) * smoothstep(0.45, 1.0, hitze) * 0.6;
       }
@@ -224,8 +227,8 @@ export const INKURSION_PUNKTE = /* glsl */ `
     float r = length(p), ab = r - halb, w = atan(p.y, p.x);
     float flirr = uRuhe > 0.5 ? 1.0 : 0.85 + 0.3 * rausch(vec3(w * 24.0, uFunk * 9.0, uU * 300.0));
     float dick = max(0.028, pixel * 0.9);
-    vec3 c = vec3(3.2, 2.9, 2.6) * exp(-pow(ab / dick, 2.0)) * flirr;
-    c += vec3(1.5, 0.55, 0.2) * exp(-abs(ab) / 0.14) * 0.75 * flirr + vec3(0.5, 0.16, 0.22) * exp(-abs(ab) / 0.75) * 0.5;
+    vec3 c = vec3(3.6, 3.5, 3.4) * exp(-pow(ab / (dick * 1.4), 2.0)) * flirr;
+    c += vec3(1.5, 0.95, 0.6) * exp(-abs(ab) / 0.1) * 0.7 * flirr + vec3(0.35, 0.2, 0.4) * exp(-abs(ab) / 0.7) * 0.45;
     // Funken: jeder löst sich an einer Stelle des Rands und fliegt geradeaus weiter, in der Richtung, in der der Rand dort läuft.
     const int FUNKEN = 46;
     float zeit = uFunk * 1.6 + uU * 90.0;
@@ -268,10 +271,11 @@ export const INKURSION_PUNKTE = /* glsl */ `
     eins = smoothstep(STOSS, STOSS + 0.11, uU);
     float r = RR * uGross;
 
-    // Das Licht kommt von rechts und wandert zum Stoß hin nach hinten, dann bleibt nur eine Sichel.
-    vec3 sonne = normalize(mix(vec3(0.74, 0.3, 0.12), vec3(0.62, 0.22, -0.75), smoothstep(0.24, STOSS, uU)));
-    gStimmung = smoothstep(0.0, 0.05, uU);
-    gNacht = 0.22;
+    // Das Licht kommt schräg von links oben und etwas von vorn: Auf beiden Erden ist gut die Hälfte der sichtbaren Seite Tag, mit der Grenze schräg im Bild. So sieht man
+    // Luft, Wolken und Meere und daneben Städte und Feuer. Dieselbe Richtung wie bei den Raketen (raketen.ts).
+    vec3 sonne = normalize(vec3(-0.7, 0.43, 0.46));
+    gStimmung = smoothstep(0.0, 0.1, uU);
+    gNacht = 0.5;
     vec3 sonneJetzt = normalize(mix(transpose(gWelt) * uSonne, sonne, gStimmung));
 
     // Im Sog krümmt sich der Blick: Die Sterne hinter dem Punkt werden um ihn herumgezogen.
@@ -305,9 +309,9 @@ export const INKURSION_PUNKTE = /* glsl */ `
     bool verschmolzen = uU > STOSS && uU < IMPLOSION;
     if (!verschmolzen && uU < STOSS + 0.001) {
       vec3 q0, q1;
-      float t0 = triffErde(o, s, 0, r, q0), t1 = -1.0;
+      float t0 = triffErde(o, s, 0, r, px, q0), t1 = -1.0;
       if (uU > ${PHASE.portal.auf.toFixed(3)}) {
-        t1 = triffErde(o, s, 1, r, q1);
+        t1 = triffErde(o, s, 1, r, px, q1);
         // Solange sie hindurchkommt: Was hinter der Scheibe liegt, sieht man nur durch den Kreis.
         if (uU < ${PHASE.zu.von.toFixed(3)} && t1 > 0.0 && imTor < 0.5 && dot(o + s * t1 - PORT, HIN) < 0.0) t1 = -1.0;
       }
@@ -334,13 +338,15 @@ export const INKURSION_PUNKTE = /* glsl */ `
         for (int i = 0; i < SCHRITTE; i++) {
           float ab = gestalt(o + s * t, r, d2);
           if (ab < knapp) { knapp = ab; wo = t; }
-          if (ab < 0.012) { da = true; break; }
-          t += ab * 0.72;
+          if (ab < max(0.012, px * 0.35)) { da = true; break; }
+          // Vorsichtig: Die kochende Haut ist steiler, als ihr Abstand sagt.
+          t += ab * 0.62;
           if (t > bis) break;
         }
-        if (da || knapp < px) {
+        if (da || knapp < px * 2.5) {
           tp = da ? t : wo; k = 0;
-          decke = da ? 1.0 : clamp(1.0 - knapp / px, 0.0, 1.0);
+          // Wer knapp vorbeistreift, deckt noch zum Teil.
+          decke = da ? 1.0 : 1.0 - smoothstep(0.0, px * 2.5, knapp);
           vec3 p = o + s * tp;
           gestalt(p, r, d2);
           k = d2.x < d2.y ? 0 : 1;
@@ -375,12 +381,20 @@ export const INKURSION_PUNKTE = /* glsl */ `
         vec3 os = stauche(o - uErde[j]), ds = normalize(stauche(s));
         if (length(os - ds * dot(os, ds)) > r * 1.2) continue;
         if (j == 1 && uU < ${PHASE.zu.von.toFixed(3)} && imTor < 0.5 && dot(o + s * dot(uErde[1] - o, s) - PORT, HIN) < 0.0) continue;
-        float bis = k == j && decke > 0.5 ? tp * length(stauche(s)) : 1e5;
+        // Über den Rand hinweg geht die Länge weich vom halben auf den ganzen Weg durch die Luft über.
+        float bis = k == j ? mix(-dot(os, ds) + r * 1.5, tp * length(stauche(s)), decke) : 1e5;
         if (k >= 0 && k != j && decke > 0.5 && dot(uErde[j] - o, s) > tp + r * 0.6) continue;
         vec3 streu, weiter;
         lufthuelle(os, ds, r, normalize(stauche(sonneJetzt)), bis, j == 0 ? ACHSE : -ACHSE, gezeit, streu, weiter);
         luftschein += streu * reisst; durch *= mix(vec3(1.0), weiter, reisst);
       }
+    }
+    if (k >= 0 && !(verschmolzen && eins > 0.7)) {
+      // Die Nachtseite bleibt lesbar: bläuliches Licht, das die Nachbarin zurückwirft.
+      vec3 p = o + s * tp, n = normalize(p - uErde[k]);
+      float nachts = 1.0 - smoothstep(-0.15, 0.35, dot(n, sonneJetzt));
+      vec3 grund = textureLod(tFarbe, karte(lage(k) * q), 2.0).rgb;
+      farbe += (grund * 0.55 + 0.012) * vec3(0.3, 0.46, 0.85) * nachts * (0.3 + 0.7 * max(dot(n, normalize(uErde[1 - k] - uErde[k] + vec3(1e-3))) * 0.7 + 0.3, 0.0)) * 0.5 * gStimmung;
     }
     if (k >= 0) {
       // Der Rand des Portals wirft sein Licht auf beide.
@@ -394,7 +408,8 @@ export const INKURSION_PUNKTE = /* glsl */ `
       // Das Feuer der einen scheint auf die andere.
       if (uU > STOSS - 0.03) {
         vec3 p = o + s * tp;
-        farbe += vec3(0.5, 0.13, 0.02) * exp(-abs(dot(p, ACHSE)) / 2.6) * smoothstep(STOSS - 0.03, STOSS + 0.02, uU) * max(dot(normalize(p - uErde[k]), -normalize(p)) * 0.6 + 0.4, 0.0) * 0.5;
+        vec3 grund = textureLod(tFarbe, karte(lage(k) * q), 3.0).rgb;
+        farbe += (grund * 1.4 + 0.08) * vec3(1.3, 0.5, 0.14) * exp(-abs(dot(p, ACHSE)) / 3.4) * smoothstep(STOSS - 0.03, STOSS + 0.02, uU) * max(dot(normalize(p - uErde[k]), -normalize(p)) * 0.55 + 0.45, 0.0) * (1.0 - uSog);
       }
       c = mix(c, farbe, decke);
     }
@@ -460,8 +475,14 @@ export const INKURSION_PUNKTE = /* glsl */ `
       float weit = length(x);
       c = weltall(d, pixel) * smoothstep(0.0, 0.035, seit);
       if (seit > 0.0) {
-        float front = seit * 330.0;
-        c += mix(vec3(2.6, 2.5, 2.6), vec3(1.2, 0.6, 0.35), clamp(front / 14.0, 0.0, 1.0)) * exp(-pow((weit - front) / max(0.07, px), 2.0)) * (1.0 - smoothstep(10.0, 18.0, front));
+        // Er liegt in der Ebene der Naht, dort, wo auch der Funkenkranz der Trümmer hinausläuft.
+        float quer = dot(s, ACHSE), front = uRingweite;
+        if (abs(quer) > 0.02) {
+          float t = -dot(o, ACHSE) / quer, r0 = length(o + s * t);
+          // Schräg gesehen wird die Ebene schmal; die Breite des Rings zählt am Bildschirm.
+          float dick = max(0.08, px * 1.3 / max(abs(quer), 0.15));
+          if (t > 0.0) c += mix(vec3(2.6, 2.5, 2.6), vec3(1.2, 0.6, 0.35), clamp(front / 20.0, 0.0, 1.0)) * (exp(-pow((r0 - front) / dick, 2.0)) + 0.18 * exp(-abs(r0 - front) / 0.9) * step(r0, front)) * (1.0 - smoothstep(16.0, 24.0, front));
+        }
         for (int i = 0; i < FUNKENGLUT; i++) {
           float fi = float(i);
           vec3 raus = normalize(vec3(wuerfel(vec3(fi, 1.0, 2.0)), wuerfel(vec3(fi, 3.0, 5.0)), wuerfel(vec3(fi, 8.0, 13.0))) - 0.5);

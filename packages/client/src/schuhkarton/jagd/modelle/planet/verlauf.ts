@@ -96,6 +96,12 @@ export function erden(u: number): readonly [Ort, Ort] {
   return [mal(ACHSE, -h * auf), u < PHASE.zu.von ? plus(PORTAL.ort, mal(HIN, durchweg(u))) : mal(ACHSE, h)];
 }
 
+/**
+ * Wie weit der Ring nach der Implosion hinausgelaufen ist, im Maß des Bildes. Er liegt in der Ebene der Naht, um die sich vorher alles gedreht hat; das Bild in den Scheiben und
+ * der Funkenkranz der Trümmer lesen beide diese Weite.
+ */
+export const ringweite = (u: number): number => (u <= PHASE.ring ? 0 : 24 * (1 - (1 - klemme((u - PHASE.ring) / (1 - PHASE.ring))) ** 2.2));
+
 // ---------------------------------------------------------------- Die Raketen
 
 /** Eine Rakete. `a` und `b` sind Start und Ziel, `auf` und `ab` die Griffe ihrer Bahn: Sie steigt senkrecht, legt sich in den Bogen und stürzt fast senkrecht. `hell`: 1, wenn ihr Treffer voll blitzt. */

@@ -2,10 +2,9 @@
 import { Vector2, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { ANZAHL, bruchgroesse, ringweite, Truemmer } from './truemmer';
-import { INKURSION_PUNKTE } from './inkursion-shader';
-import { KOERPER_ECKEN, RINGTEMPO, STAUB_ECKEN } from './truemmer-shader';
-import { erden, groesse, halberAbstand, PHASE } from './verlauf';
+import { ANZAHL, bruchgroesse, Truemmer } from './truemmer';
+import { KOERPER_ECKEN } from './truemmer-shader';
+import { erden, groesse, halberAbstand, PHASE, ringweite } from './verlauf';
 
 const werte = (): ShaderMaterial['uniforms'] => ({ uMitte: { value: new Vector3() }, uHalb: { value: new Vector2(1, 1) }, uFunk: { value: 0 } }), baue = (fein: boolean): Truemmer => new Truemmer(fein, werte());
 const spalte = (g: BufferGeometry, name: string, k: number): number[] => { const a = g.getAttribute(name); return Array.from({ length: a.count }, (_, i) => a.getComponent(i, k)); };
@@ -46,8 +45,6 @@ it('der Abstand beider Erden im Schatter ist der aus dem Zeitplan', () => {
   for (let u = PHASE.stoss; u <= PHASE.sog; u += 0.01) expect(formel[0] - formel[1] * (1 - (1 - (u - PHASE.stoss) / (PHASE.sog - PHASE.stoss)) ** formel[2])).toBeCloseTo(halberAbstand(u), 6);
 });
 it('der Kranz läuft mit dem Ring hinaus', () => {
-  expect([ringweite(0.9), ringweite(PHASE.ring)]).toEqual([0, 0]);
-  // Derselbe Ring wie im Bild der Scheiben, sonst liefen zwei nebeneinander her.
-  expect(INKURSION_PUNKTE).toContain(`front = seit * ${RINGTEMPO.toFixed(1)}`); expect(STAUB_ECKEN).toContain(`(uU - RING) * ${RINGTEMPO.toFixed(1)}`);
-  expect(ringweite(PHASE.ring + 0.01)).toBeCloseTo(RINGTEMPO / 100);
+  const t = baue(false), ring = t.netze[1].material.uniforms.uRing!.value as Vector2;
+  for (const u of [0.95, 0.97, 1]) { t.stelle(u); expect(ring.x).toBe(ringweite(u)); expect(ring.y).toBeGreaterThanOrEqual(0); }
 });

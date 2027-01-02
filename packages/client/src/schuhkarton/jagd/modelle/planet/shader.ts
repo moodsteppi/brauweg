@@ -275,12 +275,17 @@ export const PUNKTE = /* glsl */ `
       float flach = max(dot(n, -d), 0.12);
       if (uDa > 0.5) {
         vec3 hier = erde(m * n, m * -d, m * uSonne, pixel * tp / (R * flach));
-        c = mix(c, hier, smoothstep(-0.5, 0.5, (R - length(o - d * b)) / (pixel * tp)));
+        c = mix(c, hier, clamp((R - length(o - d * b)) / (pixel * tp) + 0.5, 0.0, 1.0));
       } else c = vec3(0.02, 0.06, 0.16);
+    } else if (b < 0.0 && uDa > 0.5) {
+      // Knapp neben dem Rand deckt der Bildpunkt noch zum Teil.
+      float naechst = length(o - d * b), deckt = 0.5 - (naechst - R) / (pixel * -b);
+      if (deckt > 0.0) { vec3 n = normalize(o - d * b); c = mix(c, erde(m * n, m * -d, m * uSonne, pixel * -b / (R * 0.12)), deckt); }
     }
     // Die Lufthülle: blauer Saum auf der Tagseite, ein warmer Streifen an der Grenze, Dunst zum Rand.
     vec3 streu, durch;
-    lufthuelle(o, d, R, uSonne, tp > 0.0 ? tp : 1e5, vec3(0.0), 0.0, streu, durch);
+    float deckt = b < 0.0 ? clamp((R - length(o - d * b)) / (pixel * -b) + 0.5, 0.0, 1.0) : 0.0;
+    lufthuelle(o, d, R, uSonne, mix(-b + R * 1.5, tp > 0.0 ? tp : -b, deckt), vec3(0.0), 0.0, streu, durch);
     c = c * durch + streu;
 
     // Ein Satellit auf niedriger Bahn: zwei blaue Flügel, ein goldener Leib, ein rotes Blinklicht.
