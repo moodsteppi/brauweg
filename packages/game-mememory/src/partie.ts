@@ -75,6 +75,20 @@ export function baueZufall(saat: Saat): () => number {
 }
 
 /**
+ * Die Quelle fuer das Mischen Nummer `mischung`.
+ *
+ * Die Nummer geht in die Zahlen ein und nicht als Anhaengsel an die Saat: Im
+ * Betrieb hat die schon 32 Hexzeichen, und `worte` liest nicht mehr. So mischte
+ * jeder Nachschub gleich. Wie `gabeRng` im Bauernskat.
+ */
+function mischZufall(saat: string, mischung: number): () => number {
+  const [a, b, c, d] = worte(saat);
+  const zufall = sfc32(a ^ mischung, b ^ Math.imul(mischung, 0x9e3779b1), c, d);
+  for (let i = 0; i < 20; i++) zufall();
+  return zufall;
+}
+
+/**
  * Fisher-Yates, von hinten nach vorne.
  *
  * Ausgeschrieben und nicht ueber `sort(() => zufall() - 0.5)`: Ein
@@ -228,7 +242,12 @@ export interface MememoryPartie {
 }
 
 export type MememoryAktion =
-  | { readonly typ: 'aufdecken'; readonly platz: number }
+  /**
+   * `offen` sagt, wie viele Karten beim Tippen schon offen lagen. Ging eine
+   * Antwort verloren, tippt jemand sonst auf einem ueberholten Brett, und sein
+   * zweiter Versuch zaehlte als zweite Karte. Fehlt es, wird nichts verglichen.
+   */
+  | { readonly typ: 'aufdecken'; readonly platz: number; readonly offen?: number }
   /**
    * Anzeigename fuer dieses Spiel. Kein Spielzug: er steht nicht in
    * `legalActions`, aendert weder Zugrecht noch Punkte und ist deshalb auch
@@ -351,12 +370,15 @@ function altere(partie: MememoryPartie, zugJetzt: number): MememoryPartie['erinn
  * Wie viele Karten ausser den Brettplaetzen noch mitspielen.
  *
  * Null zu zweit. Ab dem dritten Spieler acht je Kopf — aber nur, wenn auf
- * dem Brett ueberhaupt ein ganzer Block frei werden kann. Auf einem winzigen
- * Brett kaeme der Nachschub sonst nie, und die Partie waere nie zu Ende.
+ * dem Brett ueberhaupt ein ganzer Block frei werden kann. Jede Karte im Stapel
+ * kann einer auf dem Brett den Partner nehmen; darueber hinaus muss noch ein
+ * Block Platz haben, also acht Plaetze je Spieler ab dem zweiten. Auf einem
+ * kleineren Brett kaeme der Nachschub womoeglich nie, und die Partie waere nie
+ * zu Ende.
  */
 export function nachschubMenge(plaetze: number, spieler: number): number {
-  if (plaetze < 2 * NACHSCHUB_BLOCK) return 0;
-  return NACHSCHUB_JE_SPIELER * Math.max(0, spieler - 2);
+  const menge = NACHSCHUB_JE_SPIELER * Math.max(0, spieler - 2);
+  return plaetze >= menge + NACHSCHUB_BLOCK ? menge : 0;
 }
 
 export function erstellePartie(
@@ -490,6 +512,9 @@ export function fuehreAus(
   if (partie.fertig) throw new Error('Partie ist zu Ende');
   if (partie.pause !== null) throw new Error('Schaupause laeuft');
   if (partie.dran !== sitz) throw new Error('Nicht am Zug');
+  if (aktion.offen !== undefined && aktion.offen !== partie.offen.length) {
+    throw new Error('Tipp gilt einem anderen Stand');
+  }
   if (!istAufdeckbar(partie, aktion.platz)) throw new Error('Platz nicht aufdeckbar');
 
   const offen = [...partie.offen, aktion.platz];
@@ -598,8 +623,7 @@ function mischeNeu(partie: MememoryPartie): MememoryPartie {
   const frei = partie.feld.length - behalten.length;
   const nachschub = partie.vorrat.slice(0, frei);
   const mischung = partie.mischung + 1;
-  const zufall = baueZufall(`${partie.saat}|misch|${mischung}`);
-  const feld = mische([...behalten, ...nachschub], zufall);
+  const feld = mische([...behalten, ...nachschub], mischZufall(partie.saat, mischung));
 
   return {
     ...partie,

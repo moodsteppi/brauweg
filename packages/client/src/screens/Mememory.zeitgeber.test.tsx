@@ -43,7 +43,7 @@ const stand = vi.hoisted(() => ({ pause: null as string | null, dran: 1, reaktio
 
 vi.mock('../useTable', () => ({
   useTable: (...a: unknown[]) => {
-    stand.reaktion = (a.find((x) => typeof x === 'function') as (n: unknown) => void) ?? null;
+    stand.reaktion = (a[5] as (n: unknown) => void) ?? null;
     return {
     view: { view: { ...SICHT, pause: stand.pause, dran: stand.dran }, seat: 0 },
     party: null,

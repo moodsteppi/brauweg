@@ -117,6 +117,13 @@ const REAKTIONEN = ['😂', '😮', '😎', '😭', '🔥'] as const;
  */
 const MOTIV_PAUSE_MS = 1000;
 
+/**
+ * Antwortet der Server so lange nicht auf einen Tipp, fragt der Tisch nach:
+ * neu verbinden und den Stand holen. Nicht kuerzer als die Frist, in der
+ * useTable einen verwahrten Tipp noch nachreicht (6000 ms).
+ */
+const NACHFRAGE_MS = 6000;
+
 /** Muss zu GURT_MAX in packages/server/src/sammlung.ts passen. */
 const GURT_FAECHER = 3;
 
@@ -331,7 +338,12 @@ export function Mememory({
    * fasst sie zusammen, die Zwischenstufe mit dem eigenen Platz wird nie
    * gerendert, und die Karte blieb fuer den Rest der Partie umgedreht.
    */
-  const [getippt, setGetippt] = useState<{ platz: number; revision: number } | null>(null);
+  const [getippt, setGetippt] = useState<{
+    platz: number;
+    revision: number;
+    /** Es kam keine Antwort, der Stand ist neu angefordert. */
+    nachgefragt?: boolean;
+  } | null>(null);
 
   /**
    * Motive, deren Bild fertig geladen UND entpackt ist.
@@ -410,8 +422,11 @@ export function Mememory({
     tischId,
     'mememory',
     undefined,
-    undefined,
-    undefined,
+    // Zwei Faelle, in denen `getippt` ohne neue Revision faellt: Nach einer
+    // Nachfrage zeigt die erste Sicht den wahren Stand, auch wenn der Tipp nie
+    // ankam. Und lehnt der Server ihn ab, kommt gar keine Sicht.
+    () => setGetippt((alt) => (alt?.nachgefragt ? null : alt)),
+    () => setGetippt(null),
     beiReaktion,
   );
   const sicht = tisch.view?.view ?? null;
@@ -1249,6 +1264,22 @@ export function Mememory({
     if (getippt !== null && revision !== getippt.revision) setGetippt(null);
   }, [revision, getippt]);
 
+  /*
+   * Geht der Tipp unterwegs verloren, kommt weder eine neue Revision noch eine
+   * Absage, und das Brett bliebe bis zum Ende der Zugzeit zu. Der Wecker gibt
+   * es NICHT selbst frei: Vielleicht kam der Tipp an, und nur die Antwort ging
+   * verloren. Frei wird es erst mit dem frischen Stand.
+   */
+  const { reconnect } = tisch;
+  useEffect(() => {
+    if (getippt === null || getippt.nachgefragt) return;
+    const wecker = window.setTimeout(() => {
+      setGetippt((alt) => alt && { ...alt, nachgefragt: true });
+      reconnect();
+    }, NACHFRAGE_MS);
+    return () => window.clearTimeout(wecker);
+  }, [getippt, reconnect]);
+
   // -------------------------------------------------------------------------
   // Hauptmenue
   // -------------------------------------------------------------------------
@@ -1570,7 +1601,9 @@ export function Mememory({
     if (sicht.besitzer[platz] !== null || offenLokal.includes(platz)) return;
     setGetippt({ platz, revision });
     spieleKlang('dreh');
-    tisch.send({ typ: 'aufdecken', platz });
+    // Der eigene, noch unbestaetigte Tipp zaehlt mit: Zwei schnelle Tipps
+    // hintereinander sind erlaubt.
+    tisch.send({ typ: 'aufdecken', platz, offen: offenLokal.length });
   };
 
   /** Die eigene Ecke — von dort starten die eigenen Reaktionen. */
