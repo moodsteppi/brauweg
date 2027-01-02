@@ -1013,9 +1013,9 @@ function verzahnt(x: number, z: number): number {
 const LISTEN = new WeakMap<BufferGeometry, Dreiecksliste>();
 /** Welche Ecken von dieser Geometrie gerade ins Bild kommen, je drei ein Dreieck. Für Proben; `drawRange` allein sagt nur den ersten Abschnitt. */
 export function gezeichneteEcken(g: BufferGeometry): number[] {
-  // Ohne Eckenliste kommen die Ecken der Reihe nach.
-  const index = g.index, l = LISTEN.get(g), alle = index?.count ?? g.getAttribute('position').count;
-  return l ? l.ecken() : Array.from({ length: Math.min(alle - g.drawRange.start, g.drawRange.count) }, (_, i) => index ? index.getX(g.drawRange.start + i) : g.drawRange.start + i);
+  // Ohne Index (das Wurmloch) kommen die Ecken der Reihe nach.
+  const { index, drawRange: { start, count } } = g, l = LISTEN.get(g), zahl = (index ?? g.getAttribute('position')).count;
+  return l ? l.ecken() : Array.from({ length: Math.min(zahl - start, count) }, (_, i) => index?.getX(start + i) ?? start + i);
 }
 /**
  * Die Dreiecke eines Netzes nach Gelenken und Orten, damit sich ganze Teile herausnehmen lassen. Die Liste selbst geht nur einmal zur Grafikkarte und
