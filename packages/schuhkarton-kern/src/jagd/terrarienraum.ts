@@ -40,6 +40,10 @@ export const SPACARIUM = { x0: 38.6, x1: 45.2, z0: 60.3, z1: 62.4, boden: FUTTER
 export const PLANETARIUM = { x: 57.6, z: 52.4, tisch: 1.9, platte: 0.3, fuss: 0.6, glas: 1.35, boden: 2.4, hoehe: 5.4, planet: 1.05,
   /** Der Messinghebel am Sockel, auf der Seite zur Tür neben den Büchern: Drehpunkt ohne Höhe des Bocks (`y` ist die Tischplatte), `winkel` der ganze Ausschlag im Bogenmaß zwischen Stellung 0 und 1. */
   hebel: { x: 58.55, y: 2.4, z: 50.96, winkel: 1.4 } } as const;
+/**
+ * Das Wurmloch in der Scheibe zur Tür hin (wurmloch.ts): Mitte und Halbmesser vom Ring. Es sitzt links vom Hebel, damit man dort nicht aus Versehen hineinläuft. `davor`: Hier steht man auf dem Rand der Tischplatte.
+ */
+export const WURMLOCHRING = { x: 57.05, y: 3.75, z: PLANETARIUM.z - PLANETARIUM.glas, r: 0.72, davor: { x: 57.05, y: PLANETARIUM.boden, z: 50.77 } } as const;
 /** Davor ein Stapel dicker Bücher: die Stufe hinauf auf den Tisch des Planeten, auf der Seite zur Tür. Er schließt an die Tischkante an. */
 export const PLANETENSTUFE = { x: PLANETARIUM.x, z: PLANETARIUM.z - PLANETARIUM.tisch - 0.6, b: 1.8, t: 1.2, hoehe: 0.9 } as const;
 /** So dick sind die Tischbeine. Man klettert daran hinauf. */

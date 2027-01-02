@@ -1,3 +1,4 @@
+import { FILMVERLAUF as UHR_IM_KERN } from '@brauweg/schuhkarton-kern/jagd/inkursion';
 import { describe, expect, it } from 'vitest';
 import { HALBMESSER as R } from './shader';
 import { ABGEFANGEN, aufBahn, durchweg, erden, FILMDAUER, FILMVERLAUF, filmU, FLUEGE, groesse, halberAbstand, PHASE, PORTAL, portalweite, RAKETEN, ringweite, sog, TAKTE, type Ort } from './verlauf';
@@ -47,4 +48,8 @@ describe('Der Ablauf der Inkursion', () => {
     expect(ringweite(PHASE.ring)).toBe(0);
     for (let i = 1; i < fuenftel.length; i++) expect(fuenftel[i]! - fuenftel[i - 1]!).toBeGreaterThan(0.05 * fuenftel.at(-1)!);
   });
+});
+
+it('die Uhr im Kern ist dieselbe wie die des Films, sonst bräche die Panne neben ihrem Bild aus', () => {
+  expect(UHR_IM_KERN).toEqual(FILMVERLAUF);
 });

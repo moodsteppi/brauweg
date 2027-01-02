@@ -67,8 +67,8 @@ function pruefeZahlen(r: Runde, wo: string): void {
   assert.ok(t.knackt.length <= 1 && t.male <= TERRARIUMWERTE.jeRunde && (t.auf < t.riegel || c.lage !== 'drin'), `${wo}: Terrarium`);
   for (const f of menschen) assert.equal(t.knackt.includes(f.id) && !wirdGefuehrt(f) && f.liegt <= 0, f.tutAn?.art === 'terrarium', `${wo}: Mensch ${f.id} am Terrarium`);
   assert.equal(aliens.filter((a) => a.kreatur).length, c.lage === 'hand' ? 1 : 0, `${wo}: Kreatur ${c.lage}`);
-  // Der gegrabene und der Käfig mit der Hakenkanone sind in jeder Runde da und zählen nicht zu denen, die gewürfelt werden.
-  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus + 2);
+  // Der gegrabene, der Käfig mit der Hakenkanone und das Wurmloch sind in jeder Runde da und zählen nicht zu denen, die gewürfelt werden.
+  assert.equal(durchgaenge.filter((d) => DURCHGAENGE[d.nr]!.hinaus && d.zustand !== 'zu').length, DURCHGANG.offenHaus + 3);
   // Jeder Schlüssel stammt aus genau einem Kästchen, und ohne alle ist kein Riegel an einem Ausgang auf.
   assert.equal(kaesten.filter((k) => k.zustand === 'offen').length, schluessel.da, `${wo}: Schlüssel`);
   assert.equal(kaesten.filter((k) => k.zustand !== 'leer').length, zahlenFuer(menschen.length as Menschenzahl).kaesten);
