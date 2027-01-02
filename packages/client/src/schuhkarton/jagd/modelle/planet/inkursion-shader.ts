@@ -121,7 +121,7 @@ export const INKURSION_PUNKTE = /* glsl */ `
       float fern = length(q - a.xyz), da = 1.0 - smoothstep(reicht * 0.7, reicht, fern);
       if (da <= 0.0) continue;
       float gross = (0.022 + 0.07 * b.x * b.x) * (0.8 + 0.4 * wuerfel(vec3(float(nr), 2.0, 7.0))), weit = length(krumm - a.xyz);
-      float jung = exp(-alter / 0.022), warm = exp(-alter / 0.09);
+      float jung = exp(-alter / 0.022), warm = exp(-alter / 0.25);
       float korn = rausch(q * 130.0 + float(nr)) * 0.6 + rausch(q * 310.0) * 0.4;
       // Dunkler Ruß, nach außen ausgefranst.
       float russ = (1.0 - smoothstep(gross * 0.8, gross * (1.7 + 1.8 * rausch(q * 47.0 + float(nr))), weit)) * (0.3 + 0.4 * korn);
@@ -138,14 +138,16 @@ export const INKURSION_PUNKTE = /* glsl */ `
         float mitte = 1.0 - smoothstep(0.0, gross * 0.8, weit);
         vec3 stein = vec3(0.085, 0.055, 0.044) * (0.3 + 1.4 * korn);
         float ader = 1.0 - abs(2.0 * rausch(krumm * 90.0 + float(nr) * 7.0) - 1.0);
-        stein += glut(0.38 + 0.3 * korn) * smoothstep(0.9 - 0.25 * warm, 0.99, ader) * warm * (0.3 + 0.7 * mitte);
-        stein += glut(0.45) * smoothstep(0.72, 0.9, korn) * mitte * warm;
+        // Die Glut in den Rissen hält lange: So sieht man die Treffer auch auf der Nachtseite noch.
+        stein += glut(0.5 + 0.35 * korn) * smoothstep(0.82 - 0.3 * warm, 0.97, ader) * min(1.0, warm * 1.4) * (0.55 + 0.75 * mitte);
+        stein += glut(0.6) * smoothstep(0.65, 0.88, korn) * mitte * warm;
+        stein += glut(0.36) * mitte * mitte * warm * 0.8;
         c = mix(c, stein, loch);
         c += glut(min(1.05, 0.45 + 0.55 * mitte + 0.25 * korn)) * loch * jung * (0.35 + 0.65 * max(mitte, korn));
         // Der Wall: sein Grat fängt Licht und glimmt, solange er frisch ist.
         float wall = (weit - gross * 1.1) / (gross * 0.12);
         c = mix(c, vec3(0.16, 0.11, 0.085) * (0.4 + korn), exp(-wall * wall) * 0.6 * da);
-        c += glut(0.38 + 0.35 * korn) * exp(-wall * wall * 2.0) * jung * da;
+        c += glut(0.46 + 0.35 * korn) * exp(-wall * wall * 2.0) * max(jung, warm * (0.35 + 0.55 * korn)) * da;
       }
       // Sein Feuerschein liegt warm auf Wolken und Boden ringsum.
       c += vec3(1.1, 0.42, 0.1) * exp(-fern * fern / (gross * gross * 9.0)) * jung * (0.25 + 0.6 * wolke) * b.x * da;
