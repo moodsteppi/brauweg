@@ -236,6 +236,12 @@ function schliesseAbWennVollzaehlig(partie: BroCookedPartie): BroCookedPartie {
   return vollzaehlig ? schliesseAb(partie) : partie;
 }
 
+/** Haben alle gemeldet, und offen ist nur noch eine Berichtigung (`stand`)? */
+export function nurBerichtigungFehlt(partie: BroCookedPartie): boolean {
+  const sitze = menschlicheSitze(partie);
+  return partie.ausgang === null && sitze.length > 0 && sitze.every((s) => partie.meldungen[s] !== undefined);
+}
+
 function menschlicheSitze(partie: BroCookedPartie): number[] {
   const bots = new Set(partie.botSitze);
   const ausgestiegen = new Set(partie.ausstiege.map((a) => a.sitz));

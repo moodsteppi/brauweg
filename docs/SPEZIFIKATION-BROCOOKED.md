@@ -72,7 +72,8 @@ Ergebnismeldungen. Gerechnet wird auf den Geräten
   neu; die neue Meldung ersetzt die alte, bis der Ausgang feststeht. Es
   meldet nach, bis seine Meldung in der Sicht steht. Jede Meldung nennt, wie
   viele Eingaben sie kennt (`stand`): Fehlen ihr welche, wartet der Server auf
-  die Berichtigung, statt zwei verschiedene Stände zu vergleichen.
+  die Berichtigung, statt zwei verschiedene Stände zu vergleichen. Haben alle
+  gemeldet, wartet er darauf höchstens zehn Sekunden (`BERICHTIGUNG_MS`).
 - **Sparsam senden:** Der Server trennt ein Gerät ab 120 Nachrichten in zehn
   Sekunden. Die Richtung kennt deshalb sechzehn Stellen und wechselt am Tisch
   höchstens alle 150 ms; Loslassen geht sofort.
