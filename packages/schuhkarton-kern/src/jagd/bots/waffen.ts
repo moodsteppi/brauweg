@@ -58,6 +58,8 @@ export function zugMitWaffe(a: Waffenaufgabe, sp: { ab: number; dauer: number; z
     const w = zufall() * 2 * Math.PI, r = trifft * (patzt ? 1.8 : 0.7 * zufall());
     return { spiel: a.art, x: klemme(p.x + Math.cos(w) * r, 0, 1), y: klemme(p.y + Math.sin(w) * r, 0, 1), um: zeit };
   };
+  // Alles ist getroffen, nur der letzte Schuss ist noch unterwegs: Ein nächstes Ziel gibt es nicht. Der letzte Brocken in der Hand will aber noch hinein.
+  if (getan >= von && !(a.art === 'schwerkraft' && a.haelt)) return null;
   switch (a.art) {
     case 'magnet': return dran ? auf({ x: 0.5 - pendel(a, zeit) + (patzt ? 2 * SPIEL.magnet.trifft : 0), y: 0.5 }, SPIEL.magnet.trifft) : null;
     case 'frost': {
