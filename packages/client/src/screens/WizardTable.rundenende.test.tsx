@@ -165,6 +165,31 @@ describe('Zauberer: Rundenende', () => {
     expect(container.querySelector('.doko-felt')).toBeNull();
   });
 
+  it('wer die fertige Partie wieder öffnet, sieht gleich den Endstand', () => {
+    const ende = verbindung(NEU, NACHHER);
+    const fertig = {
+      ...ende,
+      view: {
+        ...ende.view!,
+        finished: true,
+        view: { ...ende.view!.view, roundIndex: 15, finished: true, round: null },
+      },
+    } as TableConnection<WizardGameView>;
+    // Zurück vom Profil: erst ist noch keine Sicht da, dann gleich die letzte.
+    const { container, rerender } = render(tisch({ ...fertig, view: null, party: null }));
+    rerender(tisch(fertig));
+    expect(container.querySelector('.doko-standings')).not.toBeNull();
+  });
+
+  it('wer mitten im Spiel zurückkommt, sieht den nächsten vollen Stich wieder liegen', () => {
+    const mitten = verbindung(MITTEN, VORHER);
+    const { container, rerender } = render(tisch({ ...mitten, view: null, party: null }));
+    rerender(tisch(mitten));
+    expect(stichKarten(container)).toBe(3);
+    rerender(tisch(verbindung(NEU, NACHHER)));
+    expect(stichKarten(container)).toBe(4);
+  });
+
   it('der neue Trumpf bleibt verdeckt, bis Stich und Abrechnung weg sind', () => {
     const { container, rerender } = render(tisch(verbindung(MITTEN, VORHER)));
     const neu = verbindung({ ...NEU, trump: 'D', upcard: k(95, 'D', '6') }, NACHHER);

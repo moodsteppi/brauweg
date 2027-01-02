@@ -202,7 +202,7 @@ export function Table({
   const lastKey = lastTrickNow
     ? lastTrickNow.played.map((p) => p.card.id).join('.')
     : null;
-  const { frozenKey, sweeping, skipFreeze } = useStichLiegen(lastKey, 1600);
+  const { frozenKey, sweeping, skipFreeze } = useStichLiegen(!!view, lastKey, 1600);
 
   /**
    * Genau EINE eigene Karte darf unterwegs sein. Ohne die Sperre schob ein

@@ -228,7 +228,7 @@ export function ZaubererTisch({
   const lastKey = lastTrickNow ? lastTrickNow.played.map((p) => p.card.id).join('.') : null;
   // Nach dem Liegen gleitet der Stich zum Gewinner — dieselbe Sweep-Phase wie
   // am Doppelkopf-Tisch, damit beide Tische gleich abraeumen.
-  const { frozenKey, sweeping } = useStichLiegen(lastKey, 1000);
+  const { frozenKey, sweeping } = useStichLiegen(!!view, lastKey, 1000);
 
   /**
    * Misch-/Austeilzeremonie, verkuerzt — der Zauberer gibt jede Runde neu.

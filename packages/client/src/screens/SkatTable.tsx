@@ -174,7 +174,7 @@ export function SkatTable({
    */
   const lastTrick = view?.view.round?.lastTrick ?? null;
   const lastKey = lastTrick ? lastTrick.played.map((p) => p.card.id).join('.') : null;
-  const { frozenKey, sweeping } = useStichLiegen(lastKey, 1060, 1500);
+  const { frozenKey, sweeping } = useStichLiegen(!!view, lastKey, 1060, 1500);
 
   /*
    * Vorklicken (Premove): Wer nicht am Zug ist, kann seine Karte schon
