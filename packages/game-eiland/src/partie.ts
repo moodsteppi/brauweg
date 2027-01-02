@@ -6,7 +6,7 @@
  *
  * Das Spiel: Zwei Spieler, eine Karte aus Gras, Fluessen, Seen und Bergen.
  * Jeder startet auf einer Ecke und verteilt je Runde KACHELN (sein
- * Kontingent: eine, plus eine je Haus auf eigenem Land) auf Felder an seinem
+ * Kontingent: zwei, plus eine je Haus auf eigenem Land) auf Felder an seinem
  * Rand. Seit dem 06.12.2026 ist das ein Bietspiel und kein Wettlauf mehr
  * (Gebote-Modell, abgestimmt mit Niklas, docs/EILAND-UEBERARBEITUNG-2026-12-06.md
  * Abschnitt E4). Vorher entschied an zwei Stellen das Glueck — der Muenzwurf

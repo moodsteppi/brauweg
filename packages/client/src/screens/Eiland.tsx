@@ -1798,6 +1798,7 @@ function Regeltext(): React.JSX.Element {
         <li>{t('eiland.regel.start')}</li>
         <li>{t('eiland.regel.runde')}</li>
         <li>{t('eiland.regel.grenze')}</li>
+        <li>{t('eiland.regel.kette')}</li>
         <li>{mitFett(t('eiland.regel.gleichzeitig'), 'strong')}</li>
         <li>{mitFett(t('eiland.regel.erobern'), 'strong')}</li>
         <li>{mitFett(t('eiland.regel.verstaerken'), 'strong')}</li>

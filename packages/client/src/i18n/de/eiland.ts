@@ -83,15 +83,17 @@ export default {
   'eiland.regel.titel': 'Regeln',
   'eiland.regel.start': 'Jeder startet in seiner Ecke der Insel. Die Ecke ist befestigt und gehört ihm für immer.',
   'eiland.regel.runde':
-    'Jede Runde bekommst du Kacheln: eine, und eine mehr für jedes Ornament auf deinem Land. Du verteilst sie auf Felder an deinem Rand und auf dein eigenes Land - auch mehrere auf dasselbe Feld. Was du nicht setzt, verfällt.',
+    'Jede Runde bekommst du Kacheln: zwei, und eine mehr für jedes Ornament auf deinem Land, höchstens sechs. Du verteilst sie auf Felder an deinem Rand und auf dein eigenes Land - auch mehrere auf dasselbe Feld. Was du nicht setzt, verfällt.',
   'eiland.regel.grenze':
-    'Wasser und Berge gehören niemandem. Ein freies Feld kostet eine Kachel, ein Flussfeld zwei - dort entsteht eine Brücke.',
+    'Wasser und Berge gehören niemandem. Ein freies Feld kostet eine Kachel, ein Flussfeld zwei - dort entsteht eine Brücke. Setzt du allein und nur eine Kachel auf einen Fluss, bleibt sie als halbe Brücke liegen: Solange das Feld an dein Land grenzt, reicht dir später eine weitere.',
+  'eiland.regel.kette':
+    'Ein freies Feld direkt hinter deinem Rand darfst du mitnehmen, wenn du in derselben Runde auch auf das Feld davor setzt. Es zählt nur, wenn du das vordere bekommst. Weiter reicht ein Zug nicht.',
   'eiland.regel.gleichzeitig':
     'Ihr setzt <b>gleichzeitig</b>, ohne die Kacheln des anderen zu sehen. Wer auf ein freies Feld mehr setzt, nimmt es. Bei Gleichstand wird es <b>umkämpft</b> - halb und halb, bis einer mehr setzt als der andere.',
   'eiland.regel.erobern':
     'Gegnerisches Land wehrt sich mit einer Kachel und mit allem, was sein Besitzer in dieser Runde draufgelegt hat. Wer <b>mehr</b> setzt, erobert es - samt Ornament. Eine Brücke wehrt sich nicht von selbst.',
   'eiland.regel.verstaerken':
-    'Zwei Kacheln auf ein eigenes Feld <b>befestigen</b> es, wenn es in dieser Runde nicht angegriffen wird. Befestigtes Land kann niemand mehr erobern. Brücken lassen sich nicht befestigen.',
+    'Zwei Kacheln auf ein eigenes Feld <b>befestigen</b> es, wenn es in dieser Runde nicht angegriffen wird. Ein freies Feld ist sofort befestigt, wenn du zwei darauf setzt und der andere keine. Befestigtes Land kann niemand mehr erobern. Brücken lassen sich nicht befestigen.',
   'eiland.regel.ende':
     'Erreicht keiner mehr etwas vom anderen, wird der Rest verteilt: Jeder bekommt, was nur er erreicht. Die Partie endet auch, sobald der Sieg feststeht.',
   'eiland.regel.ornamente.titel': 'Ornamente',
