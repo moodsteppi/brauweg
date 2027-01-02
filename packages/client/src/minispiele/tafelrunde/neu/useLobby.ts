@@ -35,6 +35,16 @@ export const BOT_SITZE = 4;
 // Wahl dann aus, weil es nichts zu wählen gibt.
 export const SITZ_WAHL = [4] as const;
 
+/**
+ * Darf ein Tisch mit `sitze` Plaetzen auch kleiner starten? Nur dann hat
+ * „Frei lassen"/„Weglassen" einen Sinn: Der Server schrumpft den Tisch beim
+ * Start auf die Besetzten und lehnt ab, wenn es das Spiel in der Groesse nicht
+ * gibt (`schrumpfeAufBesetzte`).
+ */
+export function darfKleinerStarten(sitzWahl: readonly number[], sitze: number): boolean {
+  return sitzWahl.some((n) => n < sitze);
+}
+
 /** Takt der Suchabfrage: eine Sekunde, weil daneben die Restzeit laeuft. */
 const SUCH_TAKT_MS = 1000;
 
