@@ -7,6 +7,7 @@ import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter
 import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
 import { Raketen } from './raketen';
+import { Technik } from './technik';
 import { Truemmer } from './truemmer';
 import { trefferbilder } from './treffer';
 import { erden, groesse, klemme, PHASE, portalweite, sog, weich } from './verlauf';
@@ -58,6 +59,8 @@ export class Planetenfenster {
   /** Der Widerschein ringsum, nur während der Inkursion zu sehen. */
   readonly schein = baueSchein();
   readonly hebel: Hebel;
+  /** Silberrahmen und Konsole darunter. */
+  private readonly technik: Technik;
   /** Echte Körper im Kasten (Trümmer, Raketen): je Datei eine Klasse, gebaut mit (fein, Werte), mit `netze`, `stelle(u)` und `entsorgen()`. Orte aus verlauf.ts, Lage aus rahmen.ts. */
   private readonly koerper: readonly { netze: readonly Object3D[]; stelle: (u: number) => void; entsorgen: () => void }[];
   /** Alles, was ins Haus gehört. */
@@ -81,7 +84,7 @@ export class Planetenfenster {
       uMitte: { value: new Vector3(MITTE.x, MITTE.y, MITTE.z) }, uSonne: { value: new Vector3(...SONNE).normalize() }, uZeit: { value: 0 }, uDa: { value: 0 },
       uHalb: { value: new Vector2(SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2) }, uSchiffe: { value: SCHIFFE.map((s) => new Vector3(...s).normalize()) },
       tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null },
-      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uWeite: { value: 0 }, uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 },
+      uOben: { value: 0 }, uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uWeite: { value: 0 }, uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 },
       tKarte0: { value: null }, tKarte1: { value: null }, tTreffer: { value: null },
     };
     // Am alten Handy weniger Schritte durch die Luft, durch den verschmolzenen Körper und weniger Glut am Ende.
@@ -95,9 +98,10 @@ export class Planetenfenster {
       this.hole();
       if (this.u > 0) this.spar?.rechne(maler, kamera);
     };
-    this.hebel = new Hebel(fein);
+    this.hebel = new Hebel(fein, uniforms);
+    this.technik = new Technik(fein, uniforms);
     this.koerper = [new Raketen(fein, uniforms), new Truemmer(fein, uniforms)];
-    this.teile = [this.netz, this.hebel.netz, this.schein, ...this.koerper.flatMap((k) => k.netze)];
+    this.teile = [this.netz, this.hebel.netz, this.technik.netz, this.schein, ...this.koerper.flatMap((k) => k.netze)];
   }
   /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
   private hole(): void {
@@ -140,6 +144,7 @@ export class Planetenfenster {
   /** Mit „weniger Bewegung“ dreht sich alles sehr langsam. */
   aktualisieren(dt: number, tief: number): void {
     this.tief = tief;
+    this.heil.uniforms.uOben!.value = tief > 0.3 ? 1 : 0;
     this.netz.visible = this.sichtbar();
     this.uhr += dt * (this.sanft ? 0.15 : 1);
     this.heil.uniforms.uZeit!.value = this.uhr;
@@ -152,6 +157,7 @@ export class Planetenfenster {
     this.schein.geometry.dispose();
     this.schein.material.dispose();
     this.hebel.entsorgen();
+    this.technik.entsorgen();
     this.treffer?.karte0.dispose(); this.treffer?.karte1.dispose(); this.treffer?.liste.dispose();
     for (const k of this.koerper) k.entsorgen();
     for (const t of this.texturen ?? []) t.dispose();
