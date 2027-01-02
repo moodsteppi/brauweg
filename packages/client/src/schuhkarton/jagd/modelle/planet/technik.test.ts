@@ -1,8 +1,10 @@
 import { Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { KABEL, KLETTERKABEL, KLETTERSTELLE } from '@brauweg/schuhkarton-kern/jagd/technik';
 import { PLANETARIUM as P } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
 
+import { gerundet, kabelteile, RINGE } from './kabel';
 import { Planetenfenster } from './fenster';
 import { KONSOLENMASS, Technik, technikteile } from './technik';
 
@@ -30,6 +32,18 @@ describe('die Technik am kleinen Planeten', () => {
       const amRand = Math.max(Math.abs(p.getX(i) - P.x), Math.abs(p.getZ(i) - P.z)) > P.glas - 0.16;
       expect(amRand).toBe(true);
     }
+  });
+  it('zieht nur die Ecken der Kabel rund: Anfang, Ende und die Geraden bleiben die aus dem Kern', () => {
+    for (const weg of [...KABEL, KLETTERKABEL]) {
+      const p = gerundet(weg);
+      expect(p[0]!.toArray()).toEqual([weg.punkte[0]!.x, weg.punkte[0]!.y, weg.punkte[0]!.z]);
+      expect(p.at(-1)!.toArray()).toEqual([weg.punkte.at(-1)!.x, weg.punkte.at(-1)!.y, weg.punkte.at(-1)!.z]);
+    }
+  });
+  it('macht das Kletterkabel durch Griffringe kenntlich, alle halbe Meter bis fast auf den Deckel', () => {
+    const g = kabelteile(true), p = g.getAttribute('position'), art = g.getAttribute('aArt'), ringe = new Set<number>();
+    for (let i = 0; i < p.count; i++) if (art.getX(i) === 7) { expect(Math.hypot(p.getX(i) - KLETTERSTELLE.x, p.getZ(i) - KLETTERSTELLE.z)).toBeLessThan(0.3); ringe.add(Math.round((p.getY(i) - RINGE.ab) / RINGE.je)); }
+    expect(ringe.size).toBeGreaterThan(8);
   });
   it('gehört zum Fenster, verschwindet oben für das Alien und wird mit entsorgt', () => {
     const f = new Planetenfenster();
