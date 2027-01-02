@@ -23,6 +23,7 @@ import type { GameId } from '@brauweg/game-api';
 // fuehrt ohnehin die Modulliste; der CLIENT darf es nicht (siehe regeln.ts),
 // und genau deshalb reicht ihm diese Route den Katalog durch.
 import { MOTIVE } from '@brauweg/game-mememory';
+import { PROTOKOLL } from '@brauweg/schuhkarton-kern/jagd/fassung';
 
 import type { Db } from '../db/types.js';
 import * as s from '../db/schema.js';
@@ -1566,12 +1567,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
        * sagen (Poker in der App). Der Client blendet danach auch aus, was
        * nicht aus `/api/games` kommt: Lernkurs, eigene Statistik, Einstiege.
        *
-       * Dazu der Schuhkarton in der Produktion (Niklas, 31.12.2026): Er lässt
-       * nur Geräte mit genau derselben `PROTOKOLL`-Fassung herein, und App 1.4
-       * bringt eine alte mit. Ihre Kachel führte nur auf „Bitte lade die Seite
-       * neu", und Neuladen hilft in der App nicht. Die Zeile fällt weg, sobald
-       * eine App mit der Fassung des Servers erscheint. Ohne `UMFANG` (staging)
-       * bleibt er da, dort prüft TestFlight genau das.
+       * Dazu der Schuhkarton in der Produktion: Er lässt nur Geräte mit genau
+       * derselben `PROTOKOLL`-Fassung herein, und die App bringt ihre fest
+       * eingebaut mit. Eine Kachel mit alter Fassung führte nur auf „Bitte lade
+       * die Seite neu", und Neuladen hilft in der App nicht. Passt
+       * `schuhkartonFassung` zur App, hebt ihr Client die Sperre auf. App 1.4
+       * kennt das Feld nicht, für sie muss die Zeile bleiben. Ohne `UMFANG`
+       * (staging) ist er immer da, dort prüft TestFlight genau das.
        */
       nichtHier: [
         ...registry
@@ -1580,6 +1582,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           .map((meta) => meta.id as string),
         ...(!umfang.alles && plattformVon(request) !== 'web' ? ['schuhkarton'] : []),
       ],
+      schuhkartonFassung: PROTOKOLL,
       themes,
       birthday,
       daysUntilBirthday: birthday ? daysUntilBirthday(birthday) : null,

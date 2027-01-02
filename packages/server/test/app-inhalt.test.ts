@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 
 import type { GameId } from '@brauweg/game-api';
 
+import { PROTOKOLL } from '@brauweg/schuhkarton-kern/jagd/protokoll';
 import { APP_ORIGIN, buildApp } from '../src/http/app.js';
 import { appRegeln, freigabeAuf, taugtFuerApp } from '../src/games/registry.js';
 import { tableRules } from '../src/tables/service.js';
@@ -192,6 +193,16 @@ test('Schuhkarton: in der Produktion nur auf der Webseite, auf staging auch in d
   assert.ok((await nichtHier(umfang, true, 'https://appassets.androidplatform.net')).includes('schuhkarton'));
   assert.ok(!(await nichtHier(umfang, false)).includes('schuhkarton'));
   assert.ok(!(await nichtHier(undefined, true)).includes('schuhkarton'));
+});
+
+test('Schuhkarton: /api/me nennt die Fassung, die der Server hereinlässt', async (t) => {
+  const { umfang } = umfangAusUmgebung('doppelkopf,schuhkarton', ['doppelkopf']);
+  const s = await setup(umfang);
+  t.after(() => s.close());
+  for (const ausApp of [true, false]) {
+    const me = (await s.app.inject({ method: 'GET', url: '/api/me', headers: await s.anna(ausApp) })).json() as { schuhkartonFassung?: number };
+    assert.equal(me.schuhkartonFassung, PROTOKOLL);
+  }
 });
 
 test('Kart-Teile: in der App weder im Regal noch zu kaufen, auf der Webseite wie bisher', async (t) => {

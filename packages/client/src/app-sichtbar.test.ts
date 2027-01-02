@@ -54,6 +54,47 @@ it('App gegen einen alten Server: kein Poker, Partykiste jugendfrei', async () =
 });
 
 /*
+ * Der Schuhkarton lässt nur Geräte mit genau der Fassung des Servers herein,
+ * und die App bringt ihre fest eingebaut mit. Der Server nennt ihn der App
+ * deshalb immer in `nichtHier` und dazu seine Fassung: Eine App mit derselben
+ * zeigt ihn trotzdem, jede ältere (1.4 kennt das Feld nicht) lässt ihn weg.
+ */
+it('Schuhkarton in der App: nur mit derselben Fassung wie der Server', async () => {
+  const umfang = await import('./umfang');
+  const { PROTOKOLL } = await import('@brauweg/schuhkarton-kern/jagd/protokoll');
+  umfang.setzeUmfang(['schuhkarton']);
+  umfang.setzeKalenderFrei(['schuhkarton', 'easypoker']);
+
+  umfang.setzeNichtHier(['easypoker', 'schuhkarton'], PROTOKOLL);
+  expect(umfang.imUmfang('schuhkarton')).toBe(true);
+  // Die Fassung hebt nur den Schuhkarton auf, sonst nichts.
+  expect(umfang.gibtEsHier('easypoker')).toBe(false);
+
+  for (const andere of [PROTOKOLL + 1, PROTOKOLL - 1, undefined]) {
+    umfang.setzeNichtHier(['easypoker', 'schuhkarton'], andere);
+    expect(umfang.imUmfang('schuhkarton')).toBe(false);
+  }
+
+  // Passt die Fassung, gelten Umfang und Türchen trotzdem weiter.
+  umfang.setzeNichtHier(['schuhkarton'], PROTOKOLL);
+  umfang.setzeKalenderFrei(['easypoker']);
+  expect(umfang.imUmfang('schuhkarton')).toBe(false);
+});
+
+it('/api/me: Die Fassung des Servers kommt bei der Sperre an', async () => {
+  const { PROTOKOLL } = await import('@brauweg/schuhkarton-kern/jagd/protokoll');
+  const antwort = { nichtHier: ['schuhkarton'], schuhkartonFassung: PROTOKOLL };
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => antwort })));
+  const { gibtEsHier } = await import('./umfang');
+  const { api } = await import('./api');
+  await api.me();
+  expect(gibtEsHier('schuhkarton')).toBe(true);
+  antwort.schuhkartonFassung = PROTOKOLL + 1;
+  await api.me();
+  expect(gibtEsHier('schuhkarton')).toBe(false);
+});
+
+/*
  * Türchen 9 ist in der alten Produktion offen und führt dort zu Poker. Der neue
  * Server schickt der App dafür selbst ein Türchen ohne Spiel.
  */

@@ -391,6 +391,8 @@ export interface Me {
   kalenderFrei?: string[] | null;
   /** Was es auf dieser Plattform nicht gibt (Poker in der App). Optional: ein älterer Server kennt es nicht. */
   nichtHier?: string[];
+  /** Welche Fassung des Schuhkartons der Server hereinlässt (umfang.ts, `setzeNichtHier`). Optional wie `nichtHier`. */
+  schuhkartonFassung?: number;
 }
 
 export interface RankingEntry {
@@ -1276,7 +1278,7 @@ export const api = {
     (mitAblauf ? mitFrist<Me>('/me', {}) : request<Me>('/me')).then((me) => {
       setzeUmfang(me.umfang);
       setzeKalenderFrei(me.kalenderFrei);
-      setzeNichtHier(me.nichtHier);
+      setzeNichtHier(me.nichtHier, me.schuhkartonFassung);
       return me;
     }),
   /** Kartenblatt oder Szenerie eines Spiels setzen. */

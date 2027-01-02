@@ -55,7 +55,7 @@ export { Sichtsender, sichtErgaenzen } from './sichtpost.js';
  * 48 das Wurmloch am kleinen Planeten, mit Sternring, eigener Farbe und der Waffe dagegen: Ein altes Gerät kennte weder Ausgang noch Farbe und hielte jeden an der Scheibe an, der schon hindurch ist.
  * 49 die Inkursion am kleinen Planeten, eine Sabotage mit eigenem Minispiel am Zeitring: Ein altes Gerät kennte weder den Hebel noch das Spiel.
  */
-export const PROTOKOLL = 49;
+export { PROTOKOLL } from './fassung.js';
 export const PFAD = '/ws/schuhkarton';
 /** Raumcode: ohne 0, 1, I, L, O und U, weil Codes vorgelesen und abgetippt werden. */
 export const CODE_ZEICHEN = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
