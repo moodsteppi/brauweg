@@ -174,7 +174,8 @@ export function SchwimmenTable({
 
   const lz = v.letzterZug;
   const ereignis =
-    lz && lz.sitz !== ich && ereignisZeigen
+    // `v.ich`, nicht `ich`: Wer zuschaut, hat keinen eigenen Sitz.
+    lz && lz.sitz !== v.ich && ereignisZeigen
       ? {
           tausch: tf('schwimmen.ereignis.tausch', { name: nameOf(lz.sitz) }),
           alle: tf('schwimmen.ereignis.alle', { name: nameOf(lz.sitz) }),
