@@ -32,13 +32,17 @@ def hautstoff():
     # Querfalten über den Gelenken, dazu Poren.
     welle = s.k('ShaderNodeMath', operation='SINE')
     s.an(s.rechne('ADD', s.rechne('MULTIPLY', s.wert('laengs'), 75.0), s.rechne('MULTIPLY', s.rauschen(3.5), 7.0)), welle.inputs[0])
-    s.relief(s.rechne('MULTIPLY', welle.outputs[0], s.wert('gelenk')), 0.016, 0.85)
+    # Die zweiten Zahlen stellt die Szene je Bild (Hand.falten): In den Nahaufnahmen ist die Haut glatter.
+    falte = s.rechne('MULTIPLY', s.rechne('MULTIPLY', welle.outputs[0], s.wert('gelenk')), 1.0)
+    s.relief(falte, 0.016, 0.85)
     # Rillen auf den Kuppen, wie ein Fingerabdruck in Silikon.
     r = s.k('ShaderNodeTexWave', wave_type='RINGS', rings_direction='SPHERICAL', Scale=6.5, Distortion=5.0, Detail=1.5, Detail_Scale=0.8)
     s.an(s.ort(), r.inputs['Vector'])
-    s.relief(s.rechne('MULTIPLY', r.outputs['Fac'], s.spanne(s.wert('kuppe'), 0.3, 0.8)), 0.009, 0.5)
+    rille = s.rechne('MULTIPLY', s.rechne('MULTIPLY', r.outputs['Fac'], s.spanne(s.wert('kuppe'), 0.3, 0.8)), 1.0)
+    s.relief(rille, 0.009, 0.5)
     s.relief(s.rechne('MULTIPLY', s.spanne(s.zellen(17), 0.0, 0.5), 1.0), 0.008, 0.55)
     s.relief(s.rauschen(42, stufen=3), 0.006, 0.5)
+    Hand.falten = [falte.node.inputs[1], rille.node.inputs[1]]
     return s.m
 
 
@@ -111,6 +115,7 @@ def rohform(feiner=0.055):
 
 class Hand:
     _form = None
+    falten = []
 
     def __init__(self, name, stoff, rechts=True):
         if Hand._form is None:
@@ -154,6 +159,13 @@ class Hand:
             for j in (j1, j2):
                 gelenk = np.maximum(gelenk, dran * np.exp(-((s - j) / 0.17) ** 2) * stufe(-0.25, 0.15, (p - G[0][:3, 3]) @ G[0][:3, 2]))
         gelenk = np.maximum(gelenk, 0.22 * np.exp(-((p[:, 1] + 0.1) / 0.3) ** 2))
+        # Dieselbe Hand mit schlankeren Fingern: jeder Punkt rückt auf die Mitte seines Fingers zu.
+        duenn = p.copy()
+        for i, f in enumerate(FINGER):
+            G = self.ruhe[f][0]
+            achse = G[:3, 3] + ((p - G[:3, 3]) @ G[:3, 1])[:, None] * G[:3, 1]
+            duenn += (achse - p) * 0.2 * W[:, 1 + 3 * i:4 + 3 * i].sum(1)[:, None]
+        self.duenn = duenn
         laengs = np.where(W[:, 1:].sum(1) > 0.01, laengs, p[:, 1])
         W[:, 0] = 1 - W[:, 1:].sum(1)
         self.W = W
@@ -161,9 +173,9 @@ class Hand:
         for k, w in (('laengs', laengs), ('gelenk', gelenk), ('kuppe', kup)):
             merke(self.o, k, w)
 
-    def stelle(self, M, finger, ellbogen, atem=0.0):
+    def stelle(self, M, finger, ellbogen, schlank=False):
         """M: Lage der Hand. finger: Winkel je Finger. ellbogen: Weltpunkt, zu dem der Unterarm läuft."""
-        p = self.p
+        p = self.duenn if schlank else self.p
         h = np.c_[p, np.ones(len(p))]
         aus = self.W[:, :1] * p
         for i, f in enumerate(FINGER):

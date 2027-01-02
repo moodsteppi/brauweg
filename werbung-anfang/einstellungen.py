@@ -117,13 +117,17 @@ class Szene:
         self.himmel.inputs[1].default_value = himmel
         zeige(self.sonne, False)
 
-    def greif(self, s, M, finger, ellbogen, ab=1.55):
+    def greif(self, s, M, finger, ellbogen, ab=1.55, nah=False):
         """Stellt eine Hand samt Ärmel. Das Zittern kommt vom Animator, der sie zwischen zwei Bildern anfasst."""
         M = M.copy()
         M[:3, 3] += self.zittern.normal(0, 0.006, 3)
         finger = {f: tuple(np.add(w, self.zittern.normal(0, 0.5, 4))) for f, w in {**LOCKER, **finger}.items()}
-        self.hand[s].stelle(M, finger, ellbogen)
-        self.aermel[s].stelle(self.hand[s].unterarm, ab)
+        self.hand[s].stelle(M, finger, ellbogen, nah)
+        g = float(np.linalg.norm(M[:3, 1]))
+        self.aermel[s].stelle(self.hand[s].unterarm, ab * g, g)
+        if nah:
+            for w in Hand.falten:
+                w.default_value = 0.22
         for o in (self.hand[s].o, self.aermel[s].o, self.aermel[s].fell):
             zeige(o, True)
 
@@ -175,6 +179,10 @@ class Szene:
     def bild(self, n):
         t = n / FPS
         self.zittern = np.random.default_rng(1000 + n)
+        for w in Hand.falten:
+            w.default_value = 1.0
+        for o in self.karton.rechts:
+            o.visible_camera = True
         for s, lebt in Stoff.takte:
             s.default_value = float(3 + self.zittern.uniform(-1, 1) * lebt)
         # Grundzustand: alles fort, jede Einstellung holt sich, was sie braucht.
@@ -311,15 +319,15 @@ class Szene:
         zeige(self.karo.o, True)
         self.karo.lege((self.stoff['liegt'] if p is None else p) + BETT)
 
-    def _tipp(self, K, hoch, ort, tief, vor, ruecken, ellb):
-        """Ein Finger über dem Kissen: hoch = Abstand der Kuppe zur ungedrückten Oberseite."""
-        zf = {'zeige': (0, 12, 14, 10), 'daumen': (0, 34, 40, 26), 'ring': (4, 62, 76, 48)}
-        p = kuppe('zeige', zf['zeige']) + (0, 0.12, 0.05)
+    def _klopf(self, K, hoch, ort, vor, ruecken, ellb):
+        """Die flache Hand über dem Kissen: zwei Finger nebeneinander und der Daumen, der Handrücken im Bild. Nie ein Finger allein."""
+        f = {'zeige': (13, 9, 12, 9), 'ring': (-17, 11, 13, 9), 'daumen': (2, 14, 18, 12)}
+        p = (kuppe('zeige', f['zeige']) + kuppe('ring', f['ring'])) / 2 + (0, -0.05, 0.05)
         z = auf(K, (ort[0], ort[1], Kissen.HALB[2] + hoch))
-        self.greif('R', handlage(vor, ruecken, p, z, 1, True), zf, ellb)
+        self.greif('L', handlage(vor, ruecken, p, z, 0.8, False), f, ellb, nah=True)
 
     def e4(self, t):
-        """Ganz nah: Die Kuppe drückt das Kissen ein, es geht langsam wieder auf."""
+        """Die flache Hand klopft das Kissen zurecht, es geht langsam wieder auf."""
         self.karton.zeige(True, vorn=False)
         self.bett.zeige(True), self.bettort(), self.zimmer.zeige(True), self._decke()
         K = self.kissenlage()
@@ -327,13 +335,13 @@ class Szene:
         tief = max(0.0, -hoch) + 0.02 * (hoch < 0.02)
         if t > 8.5:
             tief = max(tief, 0.23 * np.exp(-(t - 8.5) * 2.3))
-        self.kissen.zeige(True), self.kissen.stelle(K, (0.02, -0.03), tief, 0.2)
-        self._tipp(K, hoch, (0.02, -0.03), tief, (-0.3, -0.22, -0.93), (-0.3, 0.95, -0.1), (3.6, 8, 11))
+        self.kissen.zeige(True), self.kissen.stelle(K, (0.08, 0.04), tief, 0.3)
+        self._klopf(K, hoch, (0.3, 0.14), (-0.72, -0.08, -0.69), (-0.69, -0.1, 0.72), (4.2, 5, 11))
         self.mensch.zeige(False)
         c = stufe(7.58, 9.4, t)
         self.licht(4600, 1300, 450, 0.17)
         z = auf(K, (0, 0, 0))
-        self.kamera(z + (1.25 - 0.15 * c, -2.45 + 0.1 * c, 0.95), z + (0.06, 0, 0.0), 45, z + (0.05, -0.16, 0.06), 0.045)
+        self.kamera(z + (1.5 - 0.15 * c, -5.0 + 0.15 * c, 3.3), z + (0.95, 0, 0.75), 30, z + (0.3, -0.16, 0.2), 0.045)
 
     def e5(self, t):
         """Noch einmal, ganz vorsichtig; der Mensch schaut vom Bettrand zu."""
@@ -344,13 +352,13 @@ class Szene:
         tief = max(0.0, -hoch) + 0.015 * (hoch < 0.02)
         if t > 10.3:
             tief = max(tief, 0.09 * np.exp(-(t - 10.3) * 3))
-        self.kissen.zeige(True), self.kissen.stelle(K, (0.0, 0.05), tief, 0.19)
-        self._tipp(K, hoch, (0.0, 0.05), tief, (0.3, -0.35, -0.88), (0.45, 0.85, -0.2), (1.5, 9, 10))
+        self.kissen.zeige(True), self.kissen.stelle(K, (0.0, 0.05), tief, 0.28)
+        self._klopf(K, hoch, (0.25, 0.2), (-0.62, -0.3, -0.72), (-0.72, -0.1, 0.66), (4.0, 7, 11))
         nei = float(kurve(t, [(9.4, 0), (10.1, 1), (10.9, 0.8)]))
         self.mensch.stelle(lage(BETT + (0.3, -0.42, self.bett.oben + 0.045), dreh(z=-38)), **sitzend(0, baumeln=t * 3, kopf=(-26 - 6 * nei, 2 - 7 * nei, -7 * nei), rumpf=(-0.13 * nei, -0.1, 1), auge=1.08, blick=(-0.5, -0.3), braue=0.5 * nei, mund=(0.9, 0.9, 0), hand_l=(0.2, 0.05, 0.05), hand_r=(-0.2, -0.05, 0.05)))
         c = stufe(9.4, 10.9, t)
         self.licht(4600, 1400, 450, 0.17)
-        self.kamera((-3.0 + 0.12 * c, -1.55, 2.35 - 0.1 * c), (-0.5, 1.5, 1.02), 40, (-0.55, 1.45, 1.0), 0.045)
+        self.kamera((-3.3 + 0.12 * c, -3.0, 2.7 - 0.1 * c), (-0.1, 1.6, 1.62), 33, (-0.5, 1.45, 1.1), 0.045)
 
     def e6(self, t):
         """Der letzte Streifen Klebeband hält die Lichterkette; sie geht an, der Mensch staunt."""
@@ -364,10 +372,16 @@ class Szene:
         # Streicht den Streifen zweimal glatt.
         sx = float(kurve(t, [(10.9, -0.2), (11.35, 0.24), (11.5, 0.22), (11.95, -0.22), (12.1, -0.2)]))
         ab = float(kurve(t, [(10.9, 0.09), (11.0, 0.0), (11.38, 0.0), (11.45, 0.06), (11.55, 0.0), (11.92, 0), (12.5, 1.5)]))
-        zf = {'zeige': (0, 16, 20, 14), 'daumen': (6, 34, 40, 26), 'ring': (4, 60, 72, 46)}
-        p = kuppe('zeige', zf['zeige'])
-        zi = v(x + sx, BY - 0.13 - ab * 0.55, z - sx * 0.25 + ab * 1.5)
-        self.greif('R', handlage((-0.15, 0.1, -1), (-0.35, -0.92, 0.05), p, zi, 1, True), zf, (2.5, 4.6, 12))
+        # Daumen und Zeigefinger drücken den Streifen gemeinsam an, der dritte Finger steht locker daneben.
+        for o in self.karton.rechts:
+            o.visible_camera = False
+        zi = v(x + sx * 0.6, BY - 0.1 - ab * 0.55, z - sx * 0.15 + ab * 1.5)
+        G = handlage((-0.1, 0.55, -0.83), (0, -0.83, -0.55), (0, 2.75, -0.95), zi, 0.8, False)
+        inv = np.linalg.inv(G)
+        f = {'ring': (-4, 22, 30, 22)}
+        for k, q, start in (('zeige', -0.15, (4, 24, 32, 22)), ('daumen', 0.17, (8, 16, 20, 12))):
+            f[k] = loese(k, auf(inv, zi + v(q, 0, 0)) * (-1, 1, 1), start)
+        self.greif('L', G, f, (1.6, 2.6, 12), nah=True)
         b, M = self.kette.baender[2]
         lose = float(kurve(t, [(10.9, 1), (11.9, 0)]))
         stelle(b, M @ lage((0, 0, 0.03 * lose), dreh(y=-9 * lose)))
@@ -376,7 +390,8 @@ class Szene:
         dim = 1 - 0.5 * an
         self.licht(3300 * dim, 500 * dim, 1000 * dim, 0.24 * dim)
         c = stufe(10.9, 13.6, t)
-        self.kamera((3.6 - 0.25 * c, 1.0 + 0.05 * c, 1.25), (0.2, 2.0, 1.62), 25, mische(v(0.5, 2.8, 2.5), v(0.95, 1.2, 1.15), stufe(11.9, 12.5, t)), 0.035)
+        w = 1 - float(stufe(11.5, 12.2, t))  # ab Bild 147 steht die Kamera wie zuvor
+        self.kamera((3.6 - 0.25 * c + 1.9 * w, 1.0 + 0.05 * c - 0.5 * w, 1.25 + 0.5 * w), (0.2, 2.0, 1.62 + 0.6 * w), 25, mische(v(0.5, 2.8, 2.5), v(0.95, 1.2, 1.15), stufe(11.9, 12.5, t)), 0.035)
 
     def _nacht(self, t, kette=1.0):
         self.bett.zeige(True), self.bettort(), self.zimmer.zeige(True), self.kette.zeige(True)

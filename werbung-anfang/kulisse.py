@@ -83,6 +83,8 @@ class Karton:
             for o in w:
                 stelle(o, M @ np.diag([1, 1, 1, 1.0]))
             (self.vorn if name == 'vorn' else self.teile).extend(w)
+            if name == 'rechts':
+                self.rechts = w
         b = quader('boden', (2 * BX + 2 * DICK, 2 * BY + 2 * DICK, BODEN - 0.02), innen.m, 0.01, (0, 0, (BODEN - 0.02) / 2 + 0.01))
         merke_neu(b)
         self.teile.append(b)
