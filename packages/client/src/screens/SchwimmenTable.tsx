@@ -341,7 +341,7 @@ export function SchwimmenTable({
               <button
                 className="primary mau-weiter"
                 onClick={() => {
-                  sende({ type: 'weiter' });
+                  sende({ type: 'weiter', runde: v.wertung!.runde });
                   setAbrechnungWeg(v.wertung!.runde);
                 }}
               >

@@ -119,6 +119,17 @@ test('Zwei Abrechnungen hintereinander tragen verschiedene Merkmale', () => {
   const getippt = schwimmen.act(erste, 0, { type: 'weiter' });
   assert.equal(getippt.phase, 'wertung');
   assert.equal(schwimmen.interludeKey!(getippt), schwimmen.interludeKey!(erste));
+
+  // Ein spätes „Weiter“ gilt nur der Abrechnung, die weggetippt wurde.
+  assert.equal(schwimmen.act(zweite, 0, { type: 'weiter', runde: erste.runde }), zweite);
+  assert.deepEqual(schwimmen.act(zweite, 0, { type: 'weiter', runde: zweite.runde }).weiter, [0]);
+});
+
+test('Ein spätes „Weiter“ beendet die Schlussabrechnung nicht', () => {
+  const schluss: Partie = { ...partie(3), phase: 'ende' };
+  assert.equal(schwimmen.act(schluss, 0, { type: 'weiter' }), schluss);
+  assert.equal(schwimmen.act(schluss, 0, { type: 'weiter', runde: schluss.runde }), schluss);
+  assert.equal(schwimmen.advanceInterlude!(schluss).fertig, true);
 });
 
 test('Ein Spielstand übersteht Speichern und Laden', () => {
