@@ -14,6 +14,7 @@ import { Box3, Group, Vector3, type Bone } from 'three';
 import { BECKEN, STEGBRETT, WASSERHAUT } from '@brauweg/schuhkarton-kern/jagd/aquarium';
 import { MAUER } from '@brauweg/schuhkarton-kern/jagd/arena';
 import { fischort, neueFische, type Fischlage } from '@brauweg/schuhkarton-kern/jagd/beckenleben';
+import { OBEN } from '@brauweg/schuhkarton-kern/jagd/tauchen';
 import type { DurchgangSicht, FischStand, Punkt3 } from '@brauweg/schuhkarton-kern/jagd/typen';
 
 import { Bastler, lage, wuerfel, type Fertig, type Guete, type Stoffsatz } from '../../../modelle/stil-haus';
@@ -102,6 +103,12 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
   teil.inhalt.add(wald.netz, schwarm.netz, quallen.netz, luft.netz);
   let stand: Beckenstand = { zeit: 0, fische: neueFische(), geritten: () => null, leute: [], hand: null }, letzteZeit = 0, schreck: (Punkt3 & { bis: number }) | null = null;
   const warHand = new Vector3(NaN);
+  /** Wann zuletzt jemand durch den Spiegel fiel (Uhr vom Wasser). */
+  let gefallen = -9;
+  const platsche = (ort: Punkt3): void => {
+    if (Math.abs(u.uUhr.value - gefallen) > 0.8) { luft.platsch(ort); for (const d of [0.5, 1.1]) luft.schub({ x: ort.x, y: WASSER.y1 - d, z: ort.z }); }
+    gefallen = u.uUhr.value;
+  };
   const verstecke = (): void => netz.verstecke([...(tiefer >= 1 ? [wand, ferne, deckel] : []), ...filter.weg], [wand, ferne, deckel]);
   const stelle = (): void => {
     const auf = 1 - tiefer * tiefer * (3 - 2 * tiefer);
@@ -126,6 +133,8 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
     if (hand && imWasser(hand)) { grosse.push(hand, { ...hand, y: hand.y + 0.8 }); if (!(warHand.distanceTo(hand as Vector3) < 0.9)) { luft.schub(hand); warHand.set(hand.x, hand.y, hand.z); } }
     if (schreck && schreck.bis > u.uUhr.value) grosse.push(schreck);
     wald.gaeste([...nass, ...grosse.slice(nass.length)].slice(0, GAESTE)); schwarm.schritt(Math.min(dt, 0.1), zeit, grosse); quallen.stelle(zeit); klein.stelle(u.uUhr.value);
+    // Es spritzt, sobald die Füße den Spiegel treffen. Das Ereignis käme erst, wenn er ganz unter Wasser ist, und dann ist die Kamera schon unten. Schwimmend kommt niemand so hoch.
+    for (const p of nass) if (p.y < WASSER.y1 + 0.05 && p.y > OBEN + 0.05) platsche(p);
     // Wer vor einer Wasserhaut steht, drückt sie ein.
     for (const [nr, h] of [WASSERHAUT.unten, WASSERHAUT.oben].entries()) {
       const mitte = BECKEN.z0 + BECKEN.glas / 2, naechster = leute.filter((p) => p.x > h.x0 - 0.2 && p.x < h.x1 + 0.2 && Math.abs(p.y - h.y0) < 1.2 && Math.abs(p.z - mitte) < 0.75).sort((a, b) => Math.abs(a.z - mitte) - Math.abs(b.z - mitte))[0];
@@ -139,12 +148,12 @@ export function baueAquarium(guete: Guete, haus: Stoffsatz, sanft: boolean): Aqu
     steil: (nr) => fische.steil(nr),
     stromschlag(nr) { quallen.blitze(nr); },
     hindurch(ort) {
-      // Oben gibt es keine Haut: Dort springt man durch die Luke ins Wasser oder steigt heraus.
-      if (ort.y > 5) { luft.platsch(ort); for (const d of [0.5, 1.1]) luft.schub({ x: ort.x, y: WASSER.y1 - d, z: ort.z }); return; }
+      // Oben gibt es keine Haut: Dort springt man durch die Luke ins Wasser. Meist hat es da schon gespritzt.
+      if (ort.y > 5) { platsche(ort); return; }
       luft.ring(ort.x, ort.y + 0.6, 1); luft.schub({ x: ort.x, y: ort.y + 0.6, z: BECKEN.z0 + 0.5 });
     },
     druckwelle(ort) { schreck = { ...ort, bis: u.uUhr.value + 0.6 }; luft.schub(ort); },
-    neu() { luft.neu(); filter.neu(); fische.neu(); schreck = null; },
+    neu() { luft.neu(); filter.neu(); fische.neu(); schreck = null; gefallen = -9; },
     filter(d, frei) { filter.setze(d, frei); },
     hole: () => filter.hole(),
     aktualisieren(dt, tief) {

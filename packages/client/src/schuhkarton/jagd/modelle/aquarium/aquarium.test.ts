@@ -1,5 +1,5 @@
 /** Das große Aquarium gegen die Maße des Kerns: Worauf man steht, ist da und eben; wo man schwimmt, ist frei; Tiere bleiben im Wasser; und das Ganze kostet nicht mehr, als ein Handy trägt. */
-import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh } from 'three';
+import { PerspectiveCamera, Ray, SkinnedMesh, Vector3, type InstancedBufferGeometry, type Mesh, type ShaderMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { BECKEN, DECKEL, FILTERKLAPPE, RIFFHOEHLE, RIFFSIMS, STEGBRETT, UNTERWASSERKISTEN, WASSERHAUT, WRACK } from '@brauweg/schuhkarton-kern/jagd/aquarium';
@@ -130,6 +130,16 @@ describe('Das große Aquarium', () => {
     const nah = (): number => Array.from({ length: s.zahl }, (_, i) => ort(i)).filter((p) => p.distanceTo(mitte) < 0.9).length, vorher = nah();
     for (let i = 0; i < 20; i++) s.schritt(1 / 30, 20 + i / 30, [mitte]);
     expect(nah()).toBeLessThan(vorher / 2);
+  });
+  it('wer durch die Luke fällt, macht beim Auftreffen einen Platscher, und das Ereignis danach keinen zweiten', () => {
+    const m = baue('niedrig'), stand = (y: number): void => { m.stelle({ zeit: 1, fische: [], geritten: () => null, leute: [{ x: 61, y, z: 63 }], hand: null }); m.aktualisieren(1 / 30, 0); };
+    const zahl = (): number => { let n = 0; m.gruppe.traverse((o) => { const u = ((o as Mesh).material as ShaderMaterial | undefined)?.uniforms?.uPlatsch; if (u) n = (u.value as { w: number }[]).filter((v) => v.w > -90).length; }); return n; };
+    stand(10.6); expect(zahl()).toBe(0);
+    stand(10.1); expect(zahl()).toBe(1);
+    stand(9.5); m.hindurch({ x: 61, y: 9, z: 63 }); expect(zahl()).toBe(1);
+    // Wer oben am Spiegel schwimmt, spritzt nicht.
+    m.neu(); for (let i = 0; i < 60; i++) stand(9); expect(zahl()).toBe(0);
+    m.entsorgen();
   });
   it('für das Alien sind Scheiben und Ferne unten', () => {
     const m = baue('niedrig'); m.aktualisieren(0.03, 1);
