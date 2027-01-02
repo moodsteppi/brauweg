@@ -43,7 +43,7 @@ const NAMEN = ['Anna', 'Bert', 'Cara', 'Dirk', 'Emil', 'Fred'];
 
 async function tisch(
   t: Lauf,
-  gameId: 'golf' | 'kegeln' | 'wuerfelglanz' | 'tabro' | 'eiland',
+  gameId: 'golf' | 'brocooked' | 'kegeln' | 'wuerfelglanz' | 'tabro' | 'eiland',
   menschen: number,
   /** `verbunden`: so viele Konten gelten beim Beginn als verbunden, sonst keines. */
   o: { sitze?: number; runden?: number; optionen?: RuntimeOptions; verbunden?: number } = {},
@@ -97,25 +97,31 @@ async function pokalKonten(x: Tisch): Promise<string[]> {
   return (await x.h.ctx.db.select().from(s.cupPokal)).map((z) => z.accountId).sort();
 }
 
-// --- 1. Golf ----------------------------------------------------------------
+// --- 1. Golf und BroCooked --------------------------------------------------
 
-test('Golf: laufende Schläge halten die Partie über die Frist hinaus offen, Stillstand schließt sie', async (t) => {
-  const FRIST = 1_500;
-  const x = await tisch(t, 'golf', 2, { optionen: { interludeMaxMs: FRIST } });
-  const beginn = Date.now();
-  let takt = 0;
-  while (Date.now() - beginn < 2 * FRIST) {
-    takt += 1;
-    await x.h.runtime.act(x.id, kontoVon(x, takt % 2), {
-      art: 'zug', zug: { takt, nr: 0, rx: 1, ry: 0, kraft: 0.5 },
-    });
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  assert.equal(x.party.finished, false, 'doppelt so lange gespielt wie die Frist, und noch offen');
+/** Beide sind eine einzige lange Schaupause: Niemand ist je am Zug. */
+const LEBENSZEICHEN = {
+  golf: (takt: number) => ({ art: 'zug', zug: { takt, nr: 0, rx: 1, ry: 0, kraft: 0.5 } }),
+  brocooked: (takt: number) => ({ art: 'eingabe', eingabe: { takt, nr: takt, art: 'greifen' } }),
+};
 
-  await bis(() => vorbei(x), 'Stillstand schließt Golf');
-  assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
-});
+for (const gameId of ['golf', 'brocooked'] as const) {
+  test(`${gameId}: wer spielt, hält die Partie über die Frist hinaus offen, Stillstand schließt sie`, async (t) => {
+    const FRIST = 1_500;
+    const x = await tisch(t, gameId, 2, { optionen: { interludeMaxMs: FRIST } });
+    const beginn = Date.now();
+    let takt = 0;
+    while (Date.now() - beginn < 2 * FRIST) {
+      takt += 1;
+      await x.h.runtime.act(x.id, kontoVon(x, takt % 2), LEBENSZEICHEN[gameId](takt));
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.equal(x.party.finished, false, 'doppelt so lange gespielt wie die Frist, und noch offen');
+
+    await bis(() => vorbei(x), 'Stillstand schließt die Partie');
+    assert.deepEqual(x.ausgaenge, ['abgeschlossen']);
+  });
+}
 
 for (const gemeldet of [false, true]) {
   test(`Golf: gehen beide über den Zurück-Pfeil, ${gemeldet ? 'zählt das schon gemeldete Ergebnis' : 'ohne Ergebnis gewinnt niemand'}`, async (t) => {

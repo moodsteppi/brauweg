@@ -119,8 +119,9 @@ const MOTIV_PAUSE_MS = 1000;
 
 /**
  * Antwortet der Server so lange nicht auf einen Tipp, fragt der Tisch nach:
- * neu verbinden und den Stand holen. Nicht kuerzer als die Frist, in der
- * useTable einen verwahrten Tipp noch nachreicht (6000 ms).
+ * neu verbinden und den Stand holen. Gemessen ab dem ersten Tipp ohne
+ * Antwort. Reicht useTable danach noch einen verwahrten Tipp nach, der nicht
+ * mehr passt, weist der Server ihn ab (`offen` im Zug).
  */
 const NACHFRAGE_MS = 6000;
 
@@ -343,7 +344,11 @@ export function Mememory({
     revision: number;
     /** Es kam keine Antwort, der Stand ist neu angefordert. */
     nachgefragt?: boolean;
+    /** Nach dem Tipp riss die Leitung ab, vielleicht kam er nie an. */
+    abgerissen?: boolean;
   } | null>(null);
+  /** Ob der Tipp ankam, ist offen: Erst der frische Stand sagt es. */
+  const ungewiss = getippt !== null && (getippt.nachgefragt || getippt.abgerissen);
 
   /**
    * Motive, deren Bild fertig geladen UND entpackt ist.
@@ -423,9 +428,9 @@ export function Mememory({
     'mememory',
     undefined,
     // Zwei Faelle, in denen `getippt` ohne neue Revision faellt: Nach einer
-    // Nachfrage zeigt die erste Sicht den wahren Stand, auch wenn der Tipp nie
-    // ankam. Und lehnt der Server ihn ab, kommt gar keine Sicht.
-    () => setGetippt((alt) => (alt?.nachgefragt ? null : alt)),
+    // Nachfrage oder einem Abriss zeigt die erste Sicht den wahren Stand, auch
+    // wenn der Tipp nie ankam. Und lehnt der Server ihn ab, kommt keine Sicht.
+    () => setGetippt((alt) => (alt?.nachgefragt || alt?.abgerissen ? null : alt)),
     () => setGetippt(null),
     beiReaktion,
   );
@@ -1269,16 +1274,30 @@ export function Mememory({
    * Absage, und das Brett bliebe bis zum Ende der Zugzeit zu. Der Wecker gibt
    * es NICHT selbst frei: Vielleicht kam der Tipp an, und nur die Antwort ging
    * verloren. Frei wird es erst mit dem frischen Stand.
+   *
+   * Haengt nicht an `getippt` selbst: Sonst finge die Frist mit jedem weiteren
+   * Tipp von vorn an, und wer ungeduldig tippt, fragte nie nach.
    */
   const { reconnect } = tisch;
+  const wartet = getippt !== null && !getippt.nachgefragt;
+  const getipptBei = getippt?.revision;
   useEffect(() => {
-    if (getippt === null || getippt.nachgefragt) return;
+    if (!wartet) return;
     const wecker = window.setTimeout(() => {
       setGetippt((alt) => alt && { ...alt, nachgefragt: true });
       reconnect();
     }, NACHFRAGE_MS);
     return () => window.clearTimeout(wecker);
-  }, [getippt, reconnect]);
+  }, [wartet, getipptBei, reconnect]);
+
+  /*
+   * Nur ein Tipp VOR dem Abriss kann verloren sein. Wer danach tippt, dessen
+   * Zug verwahrt useTable und reicht ihn nach dem Wiederverbinden nach.
+   */
+  const verbunden = tisch.status === 'open';
+  useEffect(() => {
+    if (!verbunden) setGetippt((alt) => alt && { ...alt, abgerissen: true });
+  }, [verbunden]);
 
   // -------------------------------------------------------------------------
   // Hauptmenue
@@ -1597,7 +1616,7 @@ export function Mememory({
   const wartend = !sicht.fertig && sicht.dran !== eigenerSitz;
 
   const tippe = (platz: number): void => {
-    if (!meinZug || offenLokal.length >= 2) return;
+    if (!meinZug || ungewiss || offenLokal.length >= 2) return;
     if (sicht.besitzer[platz] !== null || offenLokal.includes(platz)) return;
     setGetippt({ platz, revision });
     spieleKlang('dreh');
