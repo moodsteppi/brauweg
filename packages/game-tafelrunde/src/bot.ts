@@ -400,16 +400,16 @@ const STAERKE_TEILER = 100;
  * ANDERE BESETZUNGEN (`hart`, `sanft`, zu zweit, zu acht) sind auf der neuen
  * Wirtschaft nicht gemessen.
  *
- * NACHMESSEN GEHT NUR MIT EINER SCHRAUBE, UND DIE IST NICHT GEBAUT. Damit ein
- * Sitz anders rechnet als seine Gegner, braucht `Gangart` ein Feld
- * `zaehigkeitsHochzahl`, das `botZug` an `staerke` durchreicht; erst dann
- * greift `gangarten.mjs --schraube zaehigkeitsHochzahl=…`. Das ist ein
- * Geruest fuer die Messung und kein Stand, den der Bot braucht — es stand
- * waehrend dieser Messung in der Datei und ist danach wieder heraus, genau wie
- * bei `REICHWEITEN_GEWICHT` (dessen Kommentar denselben Schalter nennt).
- * WER NACHMISST, BAUT ES WIEDER EIN; ein ungepaarter Lauf beantwortet die
- * Frage nicht, weil der Unterschied kleiner ist als die Streuung zwischen zwei
- * Stichproben.
+ * NACHMESSEN GEHT MIT `werkzeug/botduell.mjs`: Zahl hier aendern, neu bauen und
+ * gegen den vorher kopierten Bau antreten lassen; an der `Gangart` muss dafuer
+ * nichts umgebaut werden. Ein ungepaarter Lauf beantwortet die Frage nicht,
+ * weil der Unterschied kleiner ist als die Streuung zwischen zwei Stichproben.
+ *
+ * SO ENTSTANDEN DIE ZAHLEN OBEN, als es das Werkzeug noch nicht gab: `Gangart`
+ * bekam fuer die Messung ein Feld `zaehigkeitsHochzahl`, das `botZug` an
+ * `staerke` durchreichte, und `gangarten.mjs --schraube zaehigkeitsHochzahl=…`
+ * verstellte es an einem Sitz. Danach kam es wieder heraus, genau wie bei
+ * `REICHWEITEN_GEWICHT`.
  */
 const ZAEHIGKEIT_HOCHZAHL = 1.2;
 
@@ -460,11 +460,13 @@ const ZAEHIGKEIT_BEZUG = 1000;
  * nur Felder von `Gangart` verstellen; fuer die Messung bekam `Gangart` ein
  * Feld `reichweitenGewicht`, das `botZug` an `staerke` durchreichte, und
  * danach ist es wieder heraus — eine Stellschraube, die niemand stellt, gehoert
- * nicht in den gebauten Stand (siehe `Schwierigkeit`). Wer nachmisst, baut sie
- * wieder ein; dasselbe gilt fuer `ZAEHIGKEIT_HOCHZAHL`, wo es noch einmal
- * steht. Die Saat haengt nicht
- * an der Schraube, zwei Laeufe spielen also DIESELBEN Partien. Je 400 Partien
- * ueber sechs Saatbasen, gezaehlt werden die eindeutigen Siege von Sitz 0:
+ * nicht in den gebauten Stand (siehe `Schwierigkeit`). WER NACHMISST, BRAUCHT
+ * SIE NICHT MEHR: `werkzeug/botduell.mjs` laesst zwei gebaute Fassungen dieser
+ * Datei gegeneinander antreten, dasselbe gilt fuer `ZAEHIGKEIT_HOCHZAHL`.
+ *
+ * Bei der Messung damals hing die Saat nicht an der Schraube, zwei Laeufe
+ * spielten also DIESELBEN Partien. Je 400 Partien ueber sechs Saatbasen,
+ * gezaehlt werden die eindeutigen Siege von Sitz 0:
  *
  *     ohne Faktor (Kontrolllauf)   645 von 2.400
  *     mit 0,15                     808

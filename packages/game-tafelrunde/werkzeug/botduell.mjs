@@ -43,7 +43,9 @@
  * dafuer ist `ausgewogenheit.mjs` da. Weichen die Werte ab, steht das als
  * Warnung in der Ausgabe (der neue Bot rechnet dann mit Zahlen, die am Tisch
  * nicht gelten); haben Zustand, Sicht oder Aktionen eine andere Form, bricht
- * das Werkzeug ab. Und wie stark der Bot gegen Menschen ist, sagt es auch nicht.
+ * das Werkzeug ab. Verglichen wird die Form an EINER Probepartie, und bei
+ * abweichenden Werten nur so weit, wie die neue Fassung deren Zuege mitgeht.
+ * Und wie stark der Bot gegen Menschen ist, sagt es auch nicht.
  *
  * WARUM ES GEBAUT SEIN MUSS: Der Kern steht in `dist/test/botduell.js`, und
  * die Proben benutzen denselben (test/botduell.test.ts).

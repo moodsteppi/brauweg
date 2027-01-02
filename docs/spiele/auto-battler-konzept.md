@@ -987,10 +987,12 @@ abtippt, bekommt `--schraube kennt "reichweitenGewicht" nicht`. `--schraube`
 kann nur Felder von `Gangart` verstellen; für die Messung bekam `Gangart` ein
 Feld `reichweitenGewicht`, das `botZug` an `staerke` durchreichte, und
 danach ist es wieder heraus — eine Stellschraube, die niemand stellt, gehört
-nicht in den gebauten Stand. **Wer nachmisst, baut sie wieder ein.** Für
-`ZAEHIGKEIT_HOCHZAHL` (22.09.2026) gilt dasselbe, und ohne die Schraube ist
-die Frage nicht zu beantworten: Der Unterschied ist kleiner als die Streuung
-zwischen zwei Stichproben, gepaart messen ist also keine Feinheit.
+nicht in den gebauten Stand. **Wer nachmisst, braucht sie nicht mehr:** Seit dem
+02.01.2027 lässt `werkzeug/botduell.mjs` zwei gebaute Fassungen des Bots
+gegeneinander antreten (Zahl in `bot.ts` ändern, neu bauen, gegen den vorher
+kopierten Bau spielen). Für `ZAEHIGKEIT_HOCHZAHL` (22.09.2026) gilt dasselbe.
+Gepaart messen ist dabei keine Feinheit: Der Unterschied ist kleiner als die
+Streuung zwischen zwei Stichproben.
 
 | Gewicht | Siege von 2.400 |
 |---|---|

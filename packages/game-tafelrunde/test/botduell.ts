@@ -94,10 +94,22 @@ const AKTIONSFELDER: Record<TafelrundeAktion['typ'], readonly string[]> = {
   bereit: [],
 };
 
+/** Die Felder, in denen ein `Ort` steht. Fuer ihn gilt dasselbe wie oben. */
+const ORTSFELDER = ['von', 'nach', 'ort'];
+
+const hatGenau = (wert: unknown, felder: readonly string[]): boolean =>
+  typeof wert === 'object' && wert !== null && Object.keys(wert).sort().join() === felder.join();
+
 function pruefeAktion(aktion: TafelrundeAktion): void {
   const { typ, ...rest } = (aktion ?? {}) as TafelrundeAktion;
   const bekannt = Object.hasOwn(AKTIONSFELDER, typ) ? AKTIONSFELDER[typ] : null;
-  if (bekannt === null || Object.keys(rest).sort().join() !== bekannt.join()) {
+  if (
+    bekannt === null ||
+    !hatGenau(rest, bekannt) ||
+    Object.entries(rest).some(
+      ([feld, wert]) => ORTSFELDER.includes(feld) && !hatGenau(wert, ['bereich', 'platz']),
+    )
+  ) {
     throw new Unvereinbar(`Unbekannte Aktion eines Bots: ${JSON.stringify(aktion)}`);
   }
 }
@@ -137,6 +149,13 @@ function vergleiche(alt: unknown, neu: unknown, pfad: string, fund: Abweichung):
   }
   const a = alt as Record<string, unknown>;
   const n = neu as Record<string, unknown>;
+  // `art` unterscheidet Varianten mit verschiedenen Feldern (Markeneffekte). Eine
+  // andere Variante ist ein anderer Wert; ihre Felder zu vergleichen hiesse,
+  // jede geaenderte Marke fuer eine andere Form zu halten.
+  if (typeof a['art'] === 'string' && typeof n['art'] === 'string' && a['art'] !== n['art']) {
+    fund.wert ??= `${pfad}.art`;
+    return;
+  }
   const liste = Array.isArray(alt);
   for (const feld of new Set([...Object.keys(a), ...Object.keys(n)])) {
     const stelle = `${pfad}.${feld}`;
@@ -159,6 +178,12 @@ function vergleiche(alt: unknown, neu: unknown, pfad: string, fund: Abweichung):
  * `undefined` weiter, ohne dass etwas umfaellt. Gleiche Form, andere Werte:
  * messbar, aber der neue Bot rechnet mit Zahlen, die am Tisch nicht gelten —
  * die Stelle kommt zurueck und gehoert in die Ausgabe.
+ *
+ * NACH DER ERSTEN WERTABWEICHUNG GEHT DER FORMVERGLEICH WEITER: Einheiten auf
+ * Bank und Brett gibt es am Partiebeginn noch gar nicht, und ein Feld mehr an
+ * ihnen bliebe sonst hinter jeder geaenderten Zahl unbemerkt. Die Partien laufen
+ * dann auseinander; lehnt die neue einen Zug ab, sagt das nichts mehr ueber die
+ * Form, und der Vergleich endet dort ohne Abbruch.
  */
 export function pruefePassung(
   alt: Fassung,
@@ -179,25 +204,29 @@ export function pruefePassung(
 
   pruefe(a.DEFAULT_REGELN, n.DEFAULT_REGELN, 'DEFAULT_REGELN');
 
-  // `spieleParte` fuehrt die alte Partie; die neue laeuft im Gleichschritt mit,
-  // bis sich die Werte zum ersten Mal unterscheiden. Danach sind es zwei
-  // verschiedene Partien, und jeder weitere Vergleich waere sinnlos.
+  // `spieleParte` fuehrt die alte Partie, die neue bekommt dieselben Zuege.
+  // Null heisst: Sie konnte nicht mehr folgen.
   let mit: ReturnType<Regelwerk['erstellePartie']> | null = null;
   const schritt = <T extends ReturnType<Regelwerk['erstellePartie']>>(
     stand: T,
     weiter: () => T,
     was: string,
   ): T => {
+    const sitzeAmZug = stand.phase === 'vorbereitung' ? a.lebendeSitze(stand) : [];
+    let sichten: unknown[];
     try {
-      mit = weiter();
+      const neuerStand = weiter();
+      sichten = sitzeAmZug.map((sitz) => n.sichtFuer(neuerStand, sitz));
+      mit = neuerStand;
     } catch (fehler) {
-      throw new Unvereinbar(`Die neue Fassung nimmt nicht an: ${was} (${String(fehler)})`);
+      if (fund.wert === null) {
+        throw new Unvereinbar(`Die neue Fassung nimmt nicht an: ${was} (${String(fehler)})`);
+      }
+      mit = null;
+      return stand;
     }
     pruefe(stand, mit, 'partie');
-    for (const sitz of stand.phase === 'vorbereitung' ? a.lebendeSitze(stand) : []) {
-      pruefe(a.sichtFuer(stand, sitz), n.sichtFuer(mit, sitz), 'sicht');
-    }
-    if (fund.wert !== null) mit = null;
+    sitzeAmZug.forEach((sitz, i) => pruefe(a.sichtFuer(stand, sitz), sichten[i], 'sicht'));
     return stand;
   };
 
@@ -230,12 +259,12 @@ export function pruefePassung(
 // ---------------------------------------------------------------------------
 
 /** Was eine Sitzrunde ergeben hat. */
-interface Sitzrunde {
+export interface Sitzrunde {
   readonly siege: number;
   readonly entschieden: number;
 }
 
-function werteAus(runden: readonly Sitzrunde[], sitzzahl: number): Duellzeile {
+export function werteAus(runden: readonly Sitzrunde[], sitzzahl: number): Duellzeile {
   const siege = runden.reduce((s, r) => s + r.siege, 0);
   const entschieden = runden.reduce((s, r) => s + r.entschieden, 0);
   const abstaende = runden.map((r) => r.siege - r.entschieden / sitzzahl);
