@@ -17,6 +17,7 @@ import { beginneNetz, verfaengtSich, windeDurch } from './lasernetz.js';
 import { fliege, hangle, ziele, type Luftvorfall } from './luftweg.js';
 import { gruenBei, gruenTempo } from './gruen.js';
 import { STROEMUNG, flussBei } from './wildgarten.js';
+import { tauche, tauchtEin } from './tauchen.js';
 import { insWasser, schwimmen, treibeMit } from './schwimmen.js';
 import { nahWanne, RUHIGES_BAD } from './wanne.js';
 import { ROHREBENE, imRohr, rohrVoraus, zwischenBlech } from './rohre.js';
@@ -42,6 +43,9 @@ export type Vorfall =
   | { art: 'schlupf'; ding: number; raus: boolean; aussen: Punkt }
   /** In die Wanne gefallen (`hinein`) oder beim Schwimmen danebengezogen. `laut`: So hört es das Alien. */
   | { art: 'platsch'; laut: boolean; hinein: boolean }
+  /** Durch die Wasserhaut vom Aquarium, und der kurze Druck, mit dem man einen Fisch loslässt. */
+  | { art: 'wasserhaut'; hinein: boolean }
+  | { art: 'fisch'; fisch: number }
   /** Auf den Blättern der Liane; `nr`: auf welchem. */
   | { art: 'blatt'; was: Blattwas; nr: number; folge: number; genau: boolean }
   /** Im Lasernetz; `nr`: an welcher Ebene, `hin`: in welche Richtung. */
@@ -86,7 +90,7 @@ const zaehle = (rest: number, dt: number): number => (rest - dt < EPS ? 0 : rest
 
 export const neueLauffigur = (ort: Punkt3, winkel = 0): Lauffigur => ({
   x: ort.x, y: ort.y, z: ort.z, vx: 0, vz: 0, vy: 0, winkel, tempo: 0, amBoden: true, zustand: 'steht',
-  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, luftweg: null, blatt: null, netz: null, wurf: false, klebt: null, glatt: 0, drang: 0, haelt: null,
+  absprungY: ort.y, kanteBis: ort.y, hochzug: null, klettert: null, gang: null, schlupf: null, drin: null, fahrt: null, ritt: null, sprungWunsch: 0, nachsicht: 0, sprungUnten: false, liegt: 0, aufrappeln: null, schwimmt: null, taucht: null, luftweg: null, blatt: null, netz: null, wurf: false, klebt: null, glatt: 0, drang: 0, haelt: null,
 });
 
 /** Nur die Felder der Bewegung, als Kopie. So geht die eigene Figur an das Gerät. */
@@ -100,7 +104,7 @@ export const lauffigurVon = (f: Lauffigur): Lauffigur => ({
   drin: f.drin,
   fahrt: f.fahrt && { ...f.fahrt },
   ritt: f.ritt && kopieRitt(f.ritt),
-  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } }, netz: f.netz && { ...f.netz },
+  sprungWunsch: f.sprungWunsch, nachsicht: f.nachsicht, sprungUnten: f.sprungUnten, liegt: f.liegt, aufrappeln: f.aufrappeln && { ...f.aufrappeln }, schwimmt: f.schwimmt && { ...f.schwimmt }, taucht: f.taucht && { ...f.taucht }, luftweg: f.luftweg && { ...f.luftweg }, blatt: f.blatt && { ...f.blatt, von: { ...f.blatt.von } }, netz: f.netz && { ...f.netz },
   wurf: f.wurf, klebt: f.klebt && { ...f.klebt }, glatt: f.glatt, drang: f.drang, haelt: f.haelt && { ...f.haelt },
 });
 
@@ -115,6 +119,7 @@ export function fallenLassen(f: Lauffigur): void {
   f.fahrt = null;
   f.ritt = null;
   f.schwimmt = null;
+  f.taucht = null;
   f.luftweg = null;
   f.blatt = null;
   f.netz = null;
@@ -172,6 +177,8 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   if (nass) { fest = bad.boote.length > 0 ? [...fest, ...bad.boote] : fest; treibeMit(f, bad, dt); }
   // Wer aufsteigt oder einsteigt, ist frei davon.
   if (f.fahrt || f.ritt || f.klebt || f.luftweg || f.gang) f.netz = null;
+  // Dort hineingesetzt, etwa aus der Hand gefallen.
+  tauchtEin(f, vorfaelle);
   if (f.fahrt) {
     fahren(f, f.fahrt, lenkung, flitzerKoerper(fest, dinge, f), dt, vorfaelle);
     f.sprungWunsch = 0;
@@ -184,6 +191,7 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
   else if (f.luftweg) durchDieLuft(f, f.luftweg, lenkung, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (f.gang) hindurch(f, eingabe.zieht === true, fest, dt, vorfaelle);
   else if (insRohr(f, lenkung, vorfaelle) || insSteigrohr(f, lenkung, vorfaelle) || insFarbrohr(f, lenkung, dt, vorfaelle) || (offenes && insOffene(f, lenkung, alt.drang, dt, offenes.durchgaenge, vorfaelle))) hindurch(f, false, fest, dt, vorfaelle);
+  else if (f.taucht) tauche(f, lenkung, eingabe.springen, dt, vorfaelle);
   else if (untenDrin(f.y) && !imStadt(f.y)) untenLaufen(f, lenkung, dt, vorfaelle);
   else if (f.hochzug) hochziehen(f, fest, dt);
   else if (f.schwimmt) schwimmen(f, lenkung, eingabe.zieht === true, fest, bad, dt, vorfaelle);
@@ -200,7 +208,8 @@ export function menschSchritt(alt: Lauffigur, eingabe: Eingabe, dt: number, fest
     // Erst jetzt: Hängt schon der erste Takt an einer Ecke, gibt es keinen Satz, und dann darf auch niemand davon hören.
     else if (beginnt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'schlupf', ding: satz.ding, raus: satz.raus, aussen: satz.raus ? satz.nach : satz.von }); }
   }
-  if (!f.blatt && !f.fahrt && !f.ritt && !f.gang && !f.hochzug && !f.klettert && !f.schlupf && !f.luftweg) { f.blatt = faengtBlatt(f, alt.y); if (f.blatt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'blatt', was: 'landet', nr: f.blatt.nr, folge: 0, genau: false }); } }
+  tauchtEin(f, vorfaelle);
+  if (!f.taucht && !f.blatt && !f.fahrt && !f.ritt && !f.gang && !f.hochzug && !f.klettert && !f.schlupf && !f.luftweg) { f.blatt = faengtBlatt(f, alt.y); if (f.blatt) { f.vx = f.vz = 0; vorfaelle.push({ art: 'blatt', was: 'landet', nr: f.blatt.nr, folge: 0, genau: false }); } }
   if (nass && !f.fahrt && !f.blatt) insWasser(f, bad, vorfaelle);
   if (!f.schlupf && !f.fahrt && !f.ritt) drinPruefen(f, dinge);
   if (alt.gang && !f.gang) { const h = { nr: alt.gang.nr, winkel: Math.atan2(lenkung.x, lenkung.z) }; f.haelt = haeltNoch(h, lenkung) ? h : null; }
@@ -236,6 +245,10 @@ function zustandVon(f: Lauffigur, lenkung: Punkt): MenschZustand {
   if (f.klettert) return 'klettert';
   if (f.schlupf) return 'schluepft';
   if (f.schwimmt) return 'schwimmt';
+  if (f.taucht && f.taucht.zuckt > 0) return 'elektrisiert';
+  if (f.taucht && f.taucht.fisch !== null) return 'haengt_am_fisch';
+  // Auch wer im Wasser schwebt, kann knacken, bis er lenkt oder den Knopf drückt.
+  if (f.taucht && !f.amBoden) return GEBUNDEN.has(f.zustand) && lenkung.x === 0 && lenkung.z === 0 && !f.sprungUnten ? f.zustand : 'taucht';
   if (f.netz) return f.netz.lage === 'steht' ? 'duckt' : f.netz.lage === 'huscht' ? 'huscht' : 'zuckt';
   if (f.blatt) return f.blatt.lage === 'fliegt' ? 'schnellt' : f.blatt.lage === 'rutscht' ? 'faellt' : 'federt';
   if (!f.amBoden) return f.vy > 0 ? 'springt' : 'faellt';
@@ -436,7 +449,7 @@ function imLasernetz(f: Lauffigur, lenkung: Punkt, zieht: boolean, dt: number, v
 /** Ob das gerade geht, prüft durchgang.ts. Ab hier läuft der Weg von allein, und niemand kehrt darin um. */
 export function beginneGang(f: Lauffigur, nr: number, rueck: boolean): void {
   const d = DURCHGAENGE[nr]!, dauer = !rueck && imFall(d, f) ? DURCHGANG.loch.fall : gangDauer(d, rueck);
-  f.hochzug = f.klettert = f.schlupf = f.schwimmt = f.blatt = f.netz = null;
+  f.hochzug = f.klettert = f.schlupf = f.schwimmt = f.taucht = f.blatt = f.netz = null;
   f.amBoden = false;
   f.vx = f.vz = f.vy = 0;
   f.nachsicht = 0;
@@ -528,7 +541,7 @@ function insFarbrohr(f: Lauffigur, lenkung: Punkt, dt: number, vorfaelle: Vorfal
 
 /** Alles andere, was offen steht (einstieg.ts). `drang`: So lange lief er schon bis zum letzten Takt dagegen. */
 function insOffene(f: Lauffigur, lenkung: Punkt, drang: number, dt: number, offen: Offen, vorfaelle: Vorfall[]): boolean {
-  if (!f.amBoden || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.schwimmt || f.blatt || f.netz) return false;
+  if ((!f.amBoden && !f.taucht) || (f.taucht?.zuckt ?? 0) > 0 || f.liegt > 0 || f.hochzug || f.klettert || f.schlupf || f.schwimmt || f.blatt || f.netz) return false;
   const vor = einstiegVoraus(f, lenkung, offen);
   if (!vor || f.haelt?.nr === vor.nr) return false;
   if (drang + dt < vor.drang - EPS) { f.drang = drang + dt; return false; }

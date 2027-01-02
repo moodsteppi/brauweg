@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 import { VORFAELLE } from '../klang/beispiele';
 import type { Gefuehl } from './motor';
+import { FLUEGE, PHASE } from '../modelle/planet/verlauf';
 import { MARKEN } from '../modelle/sabotage/ablauf';
-import { antwortAuf, EREIGNISARTEN, FILMSTOESSE, filmstoss, schritt, STOESSE, welle, type Antwort, type Umstand } from './zuordnung';
+import { antwortAuf, EREIGNISARTEN, FILMSTOESSE, filmstoss, inkursionsstoss, schritt, STOESSE, welle, type Antwort, type Umstand } from './zuordnung';
 
 const ALIEN: Umstand = { rolle: 'alien', ich: null, weit: () => 0 };
 const mensch = (ich: 1 | 2 | null = 1, weit = 0): Umstand => ({ rolle: 'mensch', ich, weit: () => weit });
@@ -92,4 +93,14 @@ describe('Die Filme', () => {
     expect(kraft(fremd(1))).toBeLessThan(kraft(filmstoss('auto_kracht', ORT, 1, true, mensch()))); expect(kraft(fremd(1, 'laser_schuss'))).toBe(0);
   });
   it('das Alien erfährt daraus nichts: weder dass jemand ansetzt noch wo es kracht', () => { for (const n of alle) expect(spuert(filmstoss(n, ORT, 1, false, ALIEN)), n).toBe(false); });
+});
+
+describe('Die Inkursion', () => {
+  const lauf = (von: number, bis: number, n = 2000): { bei: number; a: Gefuehl }[] => Array.from({ length: n }, (_, i) => ({ bei: von + ((bis - von) * (i + 1)) / n, a: inkursionsstoss(von + ((bis - von) * i) / n, von + ((bis - von) * (i + 1)) / n) })).filter((x): x is { bei: number; a: Gefuehl } => !('stumm' in x.a));
+  const schwer = (a: Gefuehl): number => a.pulse.reduce((s, p) => s + p.ms * p.kraft, 0);
+  it('die vollen Treffer, das Zufallen, die Schläge beim Zusammenstoß und der Nachschlag, jeder in seinem Bild; die großen am stärksten', () => {
+    const da = lauf(0, 1), bei = (u: number): Gefuehl => da.find((x) => Math.abs(x.bei - u) < 0.001)!.a, voll = FLUEGE.filter((f) => f.hell === 1);
+    expect(da).toHaveLength(voll.length + 6); for (const f of voll) expect(schwer(bei(f.ende))).toBeLessThan(schwer(bei(PHASE.kern))); expect(schwer(bei(PHASE.stoss))).toBeGreaterThan(schwer(bei(PHASE.kern))); expect(schwer(bei(PHASE.ring))).toBeGreaterThan(schwer(bei(PHASE.stoss)));
+  });
+  it('von der Implosion bis zum Ring spürt man nichts, rückwärts nur das Einrasten am Ende', () => { expect(lauf(PHASE.sog, PHASE.ring - 0.001)).toEqual([]); const heil = lauf(1, 0); expect(heil).toHaveLength(1); expect(heil[0]!.bei).toBeLessThan(0.005); });
 });

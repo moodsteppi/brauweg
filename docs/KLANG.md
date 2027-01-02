@@ -31,6 +31,9 @@ Seite nachgesehen, nicht der Sammlung geglaubt, in der sie stehen.
 Eine eigene Tonspur aus Aufnahmen, die ihre Sammlungen als CC0 führen, und selbst gebauten Klängen (`public/klang/fangjagd/aufnahmen.mp3`, 48 kbit/s, 32 kHz). Herkunft je Stück, und was vor der Produktion noch einzeln nachzusehen ist:
 [schuhkarton/klang-herkunft.md](schuhkarton/klang-herkunft.md); wie sie gebaut wird und was gerechnet bleibt: [SCHUHKARTON.md](SCHUHKARTON.md), „Klang“.
 Der Heizkessel (`panne_heizung`, `heizung_klopft`) braucht keine neuen Dateien: Er mischt vorhandene Aufnahmen daraus, tiefer gespielt (`echt.ts`); das Gluckern und seine Musik sind gerechnet.
+Die Inkursion am kleinen Planeten (Portal, zweite Erde, Salven, Einschläge, Gezeiten, Zusammenstoß, weißer Kern, Sog, Implosion, Zurückdrehen, Akkord) ist ganz eigene Synthese (`klang/inkursionstoene.ts`), ohne Aufnahme und ohne fremde Quelle. Die einzige Datei dazu, `jagd/proben/inkursion-mischung.mp3`, ist eine Aufnahme daraus zum Anhören und wird nicht ausgeliefert.
+Auch im großen Aquarium ist alles gerechnet (`wasserklaenge.ts`), ohne Aufnahme und ohne fremde Quelle.
+Ebenso der Film durch das Wurmloch mit der Rettungskapsel (`wurmklaenge.ts`).
 
 **Nicht CC0:** `public/klang/fangjagd/tanzlied.mp3`, das Lied zum Tanz des Churros, ist die Tonspur eines Videos, das der Auftraggeber geliefert hat. Er hat am 31.12.2026 bestätigt, dass sie verwendet werden darf; die Genehmigung selbst liegt nicht im Repo.
 Näheres in [SCHUHKARTON.md](SCHUHKARTON.md), „Das Tanzlied“.

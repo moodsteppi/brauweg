@@ -1,0 +1,159 @@
+/**
+ * Die Scheiben vom kleinen Planeten: ein einziges Netz aus fünf Flächen mit dem Programm aus shader.ts. Die Bilder holt es erst, wenn es zum ersten Mal gezeichnet wird:
+ * Wer nie bei den Terrarien war, lädt nichts davon.
+ */
+import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, type Object3D, RepeatWrapping, ShaderMaterial, TextureLoader, Vector2, Vector3, Vector4, type Texture } from 'three';
+
+import { PLANETARIUM } from '@brauweg/schuhkarton-kern/jagd/terrarienraum';
+
+import { Raketen } from './raketen';
+import { Truemmer } from './truemmer';
+import { trefferbilder } from './treffer';
+import { erden, groesse, klemme, PHASE, portalweite, sog, weich } from './verlauf';
+import { INKURSION_PUNKTE } from './inkursion-shader';
+import { Hebel } from './hebel';
+import { Sparbild } from './sparbild';
+import { baueSchein } from './schein';
+import { ECKEN, PUNKTE, SONNE } from './shader';
+import { LEISTE, SOCKEL } from './tisch';
+
+const P = PLANETARIUM;
+/** Innen zwischen Fassung, Pfosten und Deckelrahmen. */
+export const SCHEIBE = { halb: P.glas - LEISTE / 2, unten: P.boden + SOCKEL, oben: P.hoehe - LEISTE / 2 } as const;
+export const MITTE = { x: P.x, y: (SCHEIBE.unten + SCHEIBE.oben) / 2, z: P.z } as const;
+export const BILDER = ['farbe', 'hoehe', 'wolken', 'lichter'] as const;
+/** Liegeplätze auf offener See, aus scripts/fangjagd-planet-bauen.py. */
+const SCHIFFE: readonly (readonly [number, number, number])[] = [[0.736, 0.539, 0.41], [-0.705, -0.518, -0.485], [-0.886, -0.169, 0.431], [0.637, 0.585, -0.502], [0.647, -0.746, 0.159]];
+
+/** Vier Seiten und der Deckel, jede nur von außen zu sehen. */
+function scheiben(): BufferGeometry {
+  const { halb: h, unten: u, oben: o } = SCHEIBE, ort: number[] = [], normale: number[] = [], mitte: number[] = [], index: number[] = [];
+  const flaeche = (n: readonly [number, number, number], ecken: readonly (readonly [number, number, number])[]): void => {
+    const ab = ort.length / 3, m = [0, 1, 2].map((i) => ecken.reduce((s, e) => s + e[i]!, 0) / 4);
+    for (const e of ecken) { ort.push(e[0] + P.x, e[1], e[2] + P.z); normale.push(...n); mitte.push(m[0]! + P.x, m[1]!, m[2]! + P.z); }
+    index.push(ab, ab + 1, ab + 2, ab, ab + 2, ab + 3);
+  };
+  flaeche([0, 0, 1], [[-h, u, h], [h, u, h], [h, o, h], [-h, o, h]]);
+  flaeche([0, 0, -1], [[h, u, -h], [-h, u, -h], [-h, o, -h], [h, o, -h]]);
+  flaeche([1, 0, 0], [[h, u, h], [h, u, -h], [h, o, -h], [h, o, h]]);
+  flaeche([-1, 0, 0], [[-h, u, -h], [-h, u, h], [-h, o, h], [-h, o, -h]]);
+  flaeche([0, 1, 0], [[-h, o, h], [h, o, h], [h, o, -h], [-h, o, -h]]);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(ort), 3));
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(normale), 3));
+  g.setAttribute('aMitte', new BufferAttribute(new Float32Array(mitte), 3));
+  g.setIndex(index);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Was auf Tisch und Boden fällt: das Portal, die Berührung und der Kern. Sonst bleibt der Raum, wie er ist. */
+export function widerschein(u: number): number {
+  const um = (wann: number, breit: number): number => (u < wann - 0.008 ? 0 : weich(wann - 0.008, wann, u) * Math.exp(-klemme((u - wann) / 1) / breit));
+  return Math.max(0.35 * portalweite(u), 0.7 * um(PHASE.stoss, 0.03), um(PHASE.kern, 0.035), um(PHASE.ring, 0.015));
+}
+
+export class Planetenfenster {
+  readonly netz: Mesh<BufferGeometry, ShaderMaterial>;
+  /** Der Widerschein ringsum, nur während der Inkursion zu sehen. */
+  readonly schein = baueSchein();
+  readonly hebel: Hebel;
+  /** Echte Körper im Kasten (Trümmer, Raketen): je Datei eine Klasse, gebaut mit (fein, Werte), mit `netze`, `stelle(u)` und `entsorgen()`. Orte aus verlauf.ts, Lage aus rahmen.ts. */
+  private readonly koerper: readonly { netze: readonly Object3D[]; stelle: (u: number) => void; entsorgen: () => void }[];
+  /** Alles, was ins Haus gehört. */
+  readonly teile: readonly Object3D[];
+  private readonly heil: ShaderMaterial;
+  private readonly bruch: ShaderMaterial;
+  /** Nur auf niedriger Güte: das kleine Bild während der Inkursion. */
+  private readonly spar: Sparbild | null;
+  private texturen: Texture[] | null = null;
+  private uhr = 0;
+  /** Die gebackenen Treffer, erst ab der ersten Inkursion. */
+  private treffer: ReturnType<typeof trefferbilder> | null = null;
+  private tief = 0;
+  /** Wie weit die Inkursion ist (0: heile Erde). Gesetzt von `stelleInkursion`. */
+  private u = 0;
+
+  constructor(private readonly sanft = false, private readonly lade: (pfad: string, fertig: () => void) => Texture = (pfad, fertig) => new TextureLoader().load(pfad, fertig), fein = true) {
+    const drei = (n: number): Vector3[] => Array.from({ length: n }, () => new Vector3());
+    // Beide Programme teilen sich die Werte.
+    const uniforms: ShaderMaterial['uniforms'] = {
+      uMitte: { value: new Vector3(MITTE.x, MITTE.y, MITTE.z) }, uSonne: { value: new Vector3(...SONNE).normalize() }, uZeit: { value: 0 }, uDa: { value: 0 },
+      uHalb: { value: new Vector2(SCHEIBE.halb, (SCHEIBE.oben - SCHEIBE.unten) / 2) }, uSchiffe: { value: SCHIFFE.map((s) => new Vector3(...s).normalize()) },
+      tFarbe: { value: null }, tHoehe: { value: null }, tWolken: { value: null }, tLichter: { value: null },
+      uU: { value: 0 }, uFunk: { value: 0 }, uRuhe: { value: sanft ? 1 : 0 }, uWeite: { value: 0 }, uErde: { value: drei(2) }, uGross: { value: 1 }, uSog: { value: 0 },
+      tKarte0: { value: null }, tKarte1: { value: null }, tTreffer: { value: null },
+    };
+    // Am alten Handy weniger Schritte durch die Luft, durch den verschmolzenen Körper und weniger Glut am Ende.
+    const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 4 } : { LUFTSCHRITTE: 4, SCHRITTE: 26, FUNKENGLUT: 16, TREFFER_JE: 3, SPARSAM: 1 };
+    this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE, defines: { LUFTSCHRITTE: schritte.LUFTSCHRITTE! } });
+    this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
+    this.netz = new Mesh(scheiben(), this.heil);
+    this.netz.name = 'planetenfenster';
+    this.spar = fein ? null : new Sparbild(this.netz.geometry, this.bruch);
+    this.netz.onBeforeRender = (maler, _szene, kamera) => {
+      this.hole();
+      if (this.u > 0) this.spar?.rechne(maler, kamera);
+    };
+    this.hebel = new Hebel(fein);
+    this.koerper = [new Raketen(fein, uniforms), new Truemmer(fein, uniforms)];
+    this.teile = [this.netz, this.hebel.netz, this.schein, ...this.koerper.flatMap((k) => k.netze)];
+  }
+  /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
+  private hole(): void {
+    if (this.texturen) return;
+    let fehlt = BILDER.length;
+    const { uniforms: u } = this.heil;
+    this.texturen = BILDER.map((name) => {
+      const t = this.lade(`${import.meta.env.BASE_URL}spiele/schuhkarton/planet/${name}.webp`, () => { if (--fehlt === 0) u.uDa!.value = 1; });
+      t.wrapS = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 4;
+      u[`t${name[0]!.toUpperCase()}${name.slice(1)}`]!.value = t;
+      return t;
+    });
+  }
+  /** Die Inkursion an der Stelle `u` (verlauf.ts); `zeit` ist nur fürs Flackern, mit „weniger Bewegung“ steht es. */
+  stelleInkursion(u: number, zeit: number): void {
+    const neu = Math.min(1, Math.max(0, u)), { uniforms: w } = this.heil;
+    w.uFunk!.value = this.sanft ? 0 : zeit;
+    const anders = neu !== this.u;
+    this.u = neu;
+    this.netz.material = neu > 0 ? this.spar?.anzeige ?? this.bruch : this.heil;
+    this.netz.visible = this.sichtbar();
+    if (neu > 0 && !this.treffer) {
+      this.treffer = trefferbilder();
+      w.tKarte0!.value = this.treffer.karte0; w.tKarte1!.value = this.treffer.karte1; w.tTreffer!.value = this.treffer.liste;
+    }
+    for (const k of this.koerper) k.stelle(neu);
+    if (anders) {
+      w.uU!.value = neu; w.uWeite!.value = portalweite(neu); w.uGross!.value = groesse(neu); w.uSog!.value = sog(neu);
+      erden(neu).forEach((o, i) => (w.uErde!.value as Vector3[])[i]!.set(...o));
+      this.licht = widerschein(neu);
+    }
+    const flackert = this.sanft ? 1 : 0.86 + 0.14 * Math.sin(zeit * 11) * Math.sin(zeit * 6.3 + 1);
+    this.schein.visible = this.licht > 0.02;
+    this.schein.material.uniforms.uHell!.value = this.licht * flackert;
+  }
+  private licht = 0;
+  /** Für das Alien ist der Kasten weg, damit er ihm nicht die Sicht nimmt; während der Inkursion muss es hineinsehen können. */
+  private sichtbar(): boolean { return this.u > 0 || this.tief <= 0.3; }
+  stelleHebel(w: number): void { this.hebel.stelle(w); }
+  /** Mit „weniger Bewegung“ dreht sich alles sehr langsam. */
+  aktualisieren(dt: number, tief: number): void {
+    this.tief = tief;
+    this.netz.visible = this.sichtbar();
+    this.uhr += dt * (this.sanft ? 0.15 : 1);
+    this.heil.uniforms.uZeit!.value = this.uhr;
+  }
+  entsorgen(): void {
+    this.netz.geometry.dispose();
+    this.heil.dispose();
+    this.bruch.dispose();
+    this.spar?.entsorgen();
+    this.schein.geometry.dispose();
+    this.schein.material.dispose();
+    this.hebel.entsorgen();
+    this.treffer?.karte0.dispose(); this.treffer?.karte1.dispose(); this.treffer?.liste.dispose();
+    for (const k of this.koerper) k.entsorgen();
+    for (const t of this.texturen ?? []) t.dispose();
+  }
+}
