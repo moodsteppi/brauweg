@@ -324,6 +324,9 @@ export function sucheWege(n: Netz, s: Suche): Karte {
     const z = knoten[nr]!;
     let mal = 1;
     for (const hand of s.haende) {
+      // Die meisten Knoten liegen weit weg von ihr. Der Hauch dazu, damit an der Grenze allein der genaue Vergleich darunter entscheidet.
+      const reicht = hand.licht + FLUCHT.vorsicht + 1e-6;
+      if (Math.abs(z.x - hand.x) > reicht || Math.abs(z.z - hand.z) > reicht) continue;
       const d = deckt[nr] || hinterGlas(z) ? Infinity : weit(z, hand);
       if (d < hand.licht + FLUCHT.vorsicht && freieSicht(hand, z) && !gedeckt(hand, z)) mal = Math.max(mal, d < WEGE.handnah ? WEGE.unterHand : WEGE.gesehen);
     }
