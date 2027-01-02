@@ -50,6 +50,13 @@ export const ABGANG_MS = 5_000;
  */
 const ANTWORT_MS = 1_000;
 
+/**
+ * So lange bekommt ohne offene Leitung der Aufbau Zeit, der schon läuft.
+ * `reconnect` bräche ihn ab und finge von vorn an, und am Status sieht man ihn
+ * nicht: `reconnecting` heißt Warten wie Aufbauen.
+ */
+const AUFBAU_MS = 2_000;
+
 type Tisch = Pick<TableConnection<GolfSicht>, 'view' | 'table' | 'status' | 'send' | 'reconnect'>;
 
 /** Ein Tipp, der auf die Bestätigung wartet. */
@@ -161,6 +168,13 @@ export function useErgebnismeldung({
   const gesehenRef = useRef<unknown>(null);
   const sendRef = useRef(tisch.send);
   sendRef.current = tisch.send;
+  const statusRef = useRef(tisch.status);
+  statusRef.current = tisch.status;
+  /**
+   * Ging die letzte Meldung auf offener Leitung hinaus? Sonst liegt sie noch in
+   * der Warteschlange von `useTable`, und die reicht sie selbst nach.
+   */
+  const offenGesendetRef = useRef(false);
   const netzRef = useRef(netz);
   netzRef.current = netz;
   const sichtRef = useRef(tisch.view);
@@ -168,6 +182,7 @@ export function useErgebnismeldung({
 
   const sende = useCallback((aktion: unknown): void => {
     zuletztRef.current = Date.now();
+    offenGesendetRef.current = statusRef.current === 'open';
     sendRef.current(aktion);
   }, []);
 
@@ -198,6 +213,8 @@ export function useErgebnismeldung({
     if (status !== 'open') return;
     const jetzt = Date.now();
     if (jetzt - zuletztRef.current < SCHLANGE_MS) zuletztRef.current = jetzt;
+    // Die Schlange ist geleert: Stirbt auch diese Leitung, reicht niemand mehr nach.
+    offenGesendetRef.current = true;
   }, [status]);
 
   /*
@@ -276,22 +293,51 @@ export function useErgebnismeldung({
     }
     abgangRef.current = abgang;
     /*
-     * Eine tote Leitung, die noch als offen gilt, verrät sich durch nichts;
-     * auch das Nachmelden ginge nur wieder hinein. Bleibt die Antwort aus,
-     * deshalb neu verbinden: Die frische Sicht sagt, ob die Meldung ankam, und
-     * mit `-Infinity` geht sie sonst sofort noch einmal hinaus. Auch ohne
-     * Leitung, denn der nächste Versuch von selbst käme womöglich erst nach
-     * der Frist.
+     * Ging die Meldung auf einer Leitung hinaus, die inzwischen tot ist, soll
+     * sie mit der nächsten frischen Sicht sofort noch einmal hinaus — die sagt,
+     * ob sie ankam. Liegt sie dagegen noch in der Warteschlange, bleibt der
+     * Abstand stehen: `useTable` schickt sie beim Öffnen selbst, und eine
+     * zweite gleich dahinter wiese der Server gegen Bots ab, was die
+     * Verbindung noch einmal neu aufbaute (`Golfnetz.abgewiesen`).
      */
+    const sofortNachmelden = (): void => {
+      if (offenGesendetRef.current) zuletztRef.current = -Infinity;
+    };
     const neuVerbinden = (): void => {
-      zuletztRef.current = -Infinity;
+      sofortNachmelden();
       reconnectRef.current();
     };
+    /*
+     * Ohne offene Leitung läuft meist schon ein Aufbau (`send` stößt ihn an).
+     * Erst wenn er nach `AUFBAU_MS` nicht steht, hart neu verbinden, denn der
+     * nächste Versuch von selbst käme womöglich erst nach der Frist. Es zählt
+     * der Status beim Ablauf der Uhr, nicht der beim Tipp.
+     */
+    const aufbauAbwarten = (): void => {
+      sofortNachmelden();
+      abgang.uhren.push(
+        window.setTimeout(() => {
+          if (statusRef.current !== 'open') neuVerbinden();
+        }, AUFBAU_MS),
+      );
+    };
+    abgang.uhren.push(window.setTimeout(() => gehJetzt(abgang), ABGANG_MS));
+    if (status !== 'open') {
+      aufbauAbwarten();
+      return;
+    }
+    /*
+     * Eine tote Leitung, die noch als offen gilt, verrät sich durch nichts;
+     * auch das Nachmelden ginge nur wieder hinein. Bleibt die Antwort aus,
+     * deshalb neu verbinden. Ist sie bis dahin erkennbar abgerissen, baut
+     * `useTable` schon selbst neu auf.
+     */
     const alter = Date.now() - zuletztRef.current;
-    const rest = status === 'open' ? Math.max(0, ANTWORT_MS - alter) : 0;
     abgang.uhren.push(
-      window.setTimeout(neuVerbinden, rest),
-      window.setTimeout(() => gehJetzt(abgang), ABGANG_MS),
+      window.setTimeout(
+        () => (statusRef.current === 'open' ? neuVerbinden() : aufbauAbwarten()),
+        Math.max(0, ANTWORT_MS - alter),
+      ),
     );
   };
 

@@ -540,6 +540,67 @@ describe.each([
       expect(reconnect).toHaveBeenCalledTimes(1);
     });
 
+    it('ohne offene Leitung: lässt den laufenden Aufbau in Ruhe, geht er auf, wird nie neu verbunden', async () => {
+      const { onBack, reconnect, zeige } = await endtafel('reconnecting');
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(1_900);
+      expect(reconnect).not.toHaveBeenCalled();
+      await zeige();
+      await warte(ABGANG_MS - 1_901);
+      expect(reconnect).not.toHaveBeenCalled();
+      expect(leaveTable).not.toHaveBeenCalled();
+      await warte(1);
+      expect(leaveTable.mock.calls).toEqual([['t1']]);
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('ohne offene Leitung: bleibt sie zu, verbindet er nach zwei Sekunden genau einmal neu', async () => {
+      const { onBack, reconnect } = await endtafel('reconnecting');
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(1_900);
+      expect(reconnect).not.toHaveBeenCalled();
+      await warte(200);
+      expect(reconnect).toHaveBeenCalledTimes(1);
+      await warte(ABGANG_MS - 2_100);
+      expect(reconnect).toHaveBeenCalledTimes(1);
+      expect(leaveTable.mock.calls).toEqual([['t1']]);
+      expect(onBack).toHaveBeenCalledTimes(1);
+    });
+
+    it('reißt die offene Leitung nach dem Tipp ab, bekommt auch dieser Aufbau seine Zeit', async () => {
+      const { reconnect, zeige } = await endtafel();
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(500);
+      await zeige({}, 'reconnecting');
+      await warte(2_000);
+      expect(reconnect).not.toHaveBeenCalled();
+      await warte(1_000);
+      expect(reconnect).toHaveBeenCalledTimes(1);
+    });
+
+    // 2500 ms: erst nach dem harten Neuverbinden, das den Abstand nicht löschen darf.
+    it.each([500, 2_500])('Meldung noch in der Warteschlange, Leitung nach %i ms offen: keine zweite hinterher', async (ms) => {
+      const { send, zeige } = await endtafel('reconnecting');
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(ms);
+      await zeige();
+      await warte(Math.min(NACHMELDE_MS, ABGANG_MS - ms) - 1);
+      expect(leaveTable).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('Meldung auf offener Leitung verloren, Tipp erst nach dem Abriss: geht mit der frischen Sicht sofort noch einmal hinaus', async () => {
+      const { send, reconnect, zeige } = await endtafel();
+      await zeige({}, 'reconnecting');
+      tippeEndtafel('golf.ergebnis.zurueck');
+      await warte(1_500);
+      expect(send).toHaveBeenCalledTimes(1);
+      await zeige();
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls[1]![0]).toEqual(send.mock.calls[0]![0]);
+      expect(reconnect).not.toHaveBeenCalled();
+    });
+
     it('Bildschirm mitten im Warten abgebaut: räumt den Platz, schaltet aber nichts mehr um', async () => {
       const { send, onBack, unmount } = await endtafel();
       tippeEndtafel('golf.ergebnis.zurueck');
