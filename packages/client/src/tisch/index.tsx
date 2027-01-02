@@ -709,6 +709,43 @@ export function Wartebereich({
 }
 
 /**
+ * Ist die Partie vorbei, und wurde sie abgebrochen?
+ *
+ * Zwei Stellen koennen eine Partie beenden: das Spielmodul (zu Ende gespielt)
+ * und die Plattform, wenn jemand aussteigt oder alle fuenf Minuten weg sind.
+ * Im zweiten Fall steht nur `view.finished` auf wahr, das Modul meldet weiter
+ * „nicht fertig“. Tische, die allein das Modul fragten, liessen die Leute vor
+ * einer Abrechnung sitzen, deren „Weiter“ der Server mit `partyFinished`
+ * abweist. Deshalb fragt jeder Tisch hier, statt die Bedingung zu wiederholen.
+ */
+export interface Partieende {
+  /** Es wird nicht mehr gespielt: Endbildschirm zeigen, keine Zuege mehr anbieten. */
+  vorbei: boolean;
+  /** Vorbei, aber nicht zu Ende gespielt: kein Sieger, kein Sieg- oder Niederlagenklang. */
+  abgebrochen: boolean;
+  /** Ein Satz, warum Schluss ist. Null bei normalem Ende. */
+  grund: string | null;
+}
+
+export function partieEnde(
+  view: Pick<ViewMessage<unknown>, 'finished' | 'leftSeats'> | null | undefined,
+  modulFertig: boolean | undefined,
+  table?: Pick<TableMessage, 'uebung'> | null,
+): Partieende {
+  const abgebrochen = view?.finished === true && !modulFertig;
+  return {
+    vorbei: abgebrochen || modulFertig === true,
+    abgebrochen,
+    // Eine Uebungspartie endet planmaessig nach ihrer einen Runde, obwohl das
+    // Modul noch weiterspielen koennte: „vorzeitig“ waere dort falsch.
+    grund:
+      !abgebrochen || table?.uebung === true
+        ? null
+        : t(view.leftSeats?.length ? 'tisch.ende.ausgestiegen' : 'tisch.ende.vorzeitig'),
+  };
+}
+
+/**
  * Partie-Ende mit Platzierung und gebuchten Trophaeen.
  *
  * Gilt fuer jedes Spiel: Die Plattform wertet Platzierungen, nicht
@@ -721,6 +758,7 @@ export function PartyEnd({
   spielerName,
   onLeave,
   kt,
+  abbruch,
 }: {
   view: ViewMessage<BaseGameView>;
   party: PartyMessage | null;
@@ -732,11 +770,24 @@ export function PartyEnd({
    * Besten stehen als Pinguin auf dem Treppchen (kartentisch/Kartentisch.tsx).
    */
   kt?: { spiel: KtSpiel; figuren: ReadonlyMap<number, Figur> };
+  /**
+   * Nur bei einer abgebrochenen Partie (`partieEnde`): der Satz zum Grund und
+   * die wirklich gespielten Runden. `totalRounds` nennt die geplanten und waere
+   * hier gelogen; null heisst, das Spiel gibt die Zahl nicht her.
+   */
+  abbruch?: { grund: string | null; runden: number | null };
 }): React.JSX.Element {
   const standings = [...(party?.standings ?? [])].sort((a, b) => a.place - b.place);
 
   const awards = party?.trophies ?? [];
   const gewertet = awards.length > 0;
+  /*
+   * Beim Abbruch kommt die Sicht kurz VOR der Partie-Nachricht mit den
+   * Buchungen an. Leere Trophaeen heissen dann „noch nicht da“; „zaehlt nicht“
+   * steht deshalb nur da, wenn der Server es ausdruecklich sagt.
+   */
+  const ungewertet = !gewertet && (!abbruch || party?.gewertet === false);
+  const runden = abbruch ? abbruch.runden : view.view.totalRounds;
 
   /** Summe je Sitz: Platzierung und eventuelle Verlassen-Strafe zusammen. */
   const trophiesOf = (seat: number): number =>
@@ -760,7 +811,12 @@ export function PartyEnd({
       )}
       <div className="doko-end-card">
         <h1>{t('tisch.ende.titel')}</h1>
-        <p className="muted">{tf('tisch.ende.runden', { runden: view.view.totalRounds })}</p>
+        {abbruch?.grund && <p role="status">{abbruch.grund}</p>}
+        {runden !== null && (
+          <p className="muted">
+            {abbruch && runden === 1 ? t('tisch.ende.eineRunde') : tf('tisch.ende.runden', { runden })}
+          </p>
+        )}
         <ol className="doko-standings">
           {standings.map((s, i) => {
             const delta = trophiesOf(s.seat);
@@ -798,15 +854,56 @@ export function PartyEnd({
             );
           })}
         </ol>
-        <p className="muted doko-fineprint">
-          {gewertet
-            ? t('tisch.ende.gewertet')
-            : t('tisch.ende.ungewertet')}
-        </p>
+        {(gewertet || ungewertet) && (
+          <p className="muted doko-fineprint">
+            {gewertet
+              ? t('tisch.ende.gewertet')
+              : t('tisch.ende.ungewertet')}
+          </p>
+        )}
         <button className="primary" onClick={onLeave}>
           {t('tisch.ende.zurLobby')}
         </button>
       </div>
     </div>
+  );
+}
+
+/**
+ * `PartyEnd` fuer abgebrochene Partien an Tischen, deren eigener Endbildschirm
+ * einen Sieger braucht (Bro Bluff, Tafelrunde, die Echtzeitspiele). Stand und
+ * Trophaeen kommen ganz aus der Partie-Nachricht, aus der Sicht wird nichts
+ * gelesen: Diese Spiele kennen `BaseGameView` nicht.
+ */
+export function AbbruchEnde({
+  view,
+  party,
+  table,
+  grund,
+  onLeave,
+  kt,
+}: {
+  view: ViewMessage<unknown>;
+  party: PartyMessage | null;
+  table: TableMessage | null;
+  grund: string | null;
+  onLeave: () => void;
+  kt?: { spiel: KtSpiel; figuren: ReadonlyMap<number, Figur> };
+}): React.JSX.Element {
+  const sitze = table?.seats ?? party?.seats ?? [];
+  const nameOf = (seat: number): string => {
+    const platz = sitze.find((s) => s.seat === seat);
+    return platz?.displayName ?? tf(platz?.isBot ? 'tisch.botNummer' : 'tisch.online.spieler', { nummer: seat + 1, n: seat + 1 });
+  };
+  return (
+    <PartyEnd
+      view={{ ...view, view: { roundIndex: 0, totalRounds: 0, scores: {}, finished: true, spectator: view.seat === null } }}
+      party={party}
+      nameOf={nameOf}
+      spielerName={(text) => <span>{text}</span>}
+      onLeave={onLeave}
+      kt={kt}
+      abbruch={{ grund, runden: null }}
+    />
   );
 }
