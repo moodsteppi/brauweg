@@ -5,7 +5,7 @@ import { Ladekreis } from '../Ladekreis';
 import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
 import type { BaseGameView, ViewMessage } from '../protocol';
-import { HandCard, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
+import { HandCard, partieEnde, PartyEnd, TurnClock, Wartebereich, slotFor } from '../tisch';
 import { t } from '../i18n';
 import { tf } from '../i18n/einsetzen';
 import { useTable } from '../useTable';
@@ -131,8 +131,9 @@ export function MauMauTable({
     );
   }
 
-  if (v.fertig) {
-    const ende: ViewMessage<BaseGameView> = {
+  const ende = partieEnde(view, v.fertig, table);
+  if (ende.vorbei) {
+    const endsicht: ViewMessage<BaseGameView> = {
       ...view,
       view: {
         roundIndex: v.runde - 1,
@@ -144,12 +145,13 @@ export function MauMauTable({
     };
     return (
       <PartyEnd
-        view={ende}
+        view={endsicht}
         party={party}
         nameOf={nameOf}
         spielerName={spielerName}
         onLeave={onLeave}
         kt={{ spiel: 'skat', figuren }}
+        abbruch={ende.abgebrochen ? { grund: ende.grund, runden: v.verlauf.length } : undefined}
       />
     );
   }
