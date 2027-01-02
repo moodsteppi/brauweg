@@ -134,7 +134,9 @@ export function BauernskatTable({
   }
 
   const ende = partieEnde(view, v.fertig, table, { gespielt: v.verlauf.length, geplant: v.runden });
-  if (ende.vorbei) {
+  // Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie wegtippt.
+  const schlussblatt = ende.abgebrochen && v.pause && !!v.ergebnis && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
     // PartyEnd liest nur die gemeinsamen Felder; die Sicht heisst hier deutsch.
     const endsicht: ViewMessage<BaseGameView> = {
       ...view,
@@ -295,12 +297,13 @@ export function BauernskatTable({
           v={v}
           ich={ich}
           nameOf={nameOf}
-          deadline={view.interludeDeadline ?? null}
+          deadline={schlussblatt ? null : (view.interludeDeadline ?? null)}
           // Zuschauer haben `ich` nur als Blickrichtung (Sitz 0) — ohne die
           // Prüfung bekamen sie Sitz 0s Weiter-Knopf.
-          kannWeiter={!v.zuschauer && v.weiterOffen.includes(ich)}
+          kannWeiter={schlussblatt || (!v.zuschauer && v.weiterOffen.includes(ich))}
           onWeiter={() => {
-            sende({ type: 'weiter' });
+            // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+            if (!schlussblatt) sende({ type: 'weiter' });
             setAbrechnungWeg(true);
           }}
         />

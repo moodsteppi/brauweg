@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { t } from '../i18n';
@@ -35,6 +35,8 @@ export interface Abbruchfall {
   readonly runden?: number;
   /** Bis wohin gespielt wird: so viele Runden (`completedSegments`) oder Zuege. */
   readonly bis: { readonly runden: number } | { readonly zuege: number };
+  /** Die Abrechnung der letzten Runde steht noch und wird erst weggetippt. */
+  readonly schlussblatt?: boolean;
   /** Was der Bildschirm als gespielte Runden nennen muss; null: gar nichts. */
   readonly rundenSatz: string | null;
   readonly zeichne: () => React.JSX.Element;
@@ -129,9 +131,14 @@ const fertigKnopf = (): HTMLElement | null => screen.queryByRole('button', { nam
 const siegklaenge = (): unknown[] => leitung.spiele.mock.calls.filter(([n]) => /sieg|niederlage/.test(String(n)));
 
 export function pruefeAbbruch(name: string, fall: Abbruchfall): void {
-  const zeige = async (lage?: Lage): Promise<void> => {
+  const zeige = async (lage: Lage = {}): Promise<void> => {
     stelle(fall, lage);
     await act(async () => void render(fall.zeichne()));
+    if (!fall.schlussblatt || lage.finished === false || lage.zuEnde) return;
+    // Erst die Abrechnung, dann das Ende. Das Blatt liegt zuoberst, sein Knopf ist der letzte.
+    expect(fertigKnopf()).toBeNull();
+    const weiter = screen.getAllByRole('button', { name: /^Weiter/ });
+    await act(async () => void fireEvent.click(weiter[weiter.length - 1]!));
   };
   const erwarteEnde = (grund: string): void => {
     expect(screen.getByText(t(grund))).toBeInTheDocument();

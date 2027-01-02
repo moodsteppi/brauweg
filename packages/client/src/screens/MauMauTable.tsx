@@ -137,7 +137,9 @@ export function MauMauTable({
   }
 
   const ende = partieEnde(view, v.fertig, table, { gespielt: v.verlauf.length, geplant: v.runden });
-  if (ende.vorbei) {
+  // Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie wegtippt.
+  const schlussblatt = ende.abgebrochen && v.pause && !!v.ergebnis && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
     const endsicht: ViewMessage<BaseGameView> = {
       ...view,
       view: {
@@ -405,10 +407,11 @@ export function MauMauTable({
           ich={ich}
           deck={deck}
           nameOf={nameOf}
-          deadline={view.interludeDeadline ?? null}
-          kannWeiter={!v.zuschauer && v.weiterOffen.includes(ich)}
+          deadline={schlussblatt ? null : (view.interludeDeadline ?? null)}
+          kannWeiter={schlussblatt || (!v.zuschauer && v.weiterOffen.includes(ich))}
           onWeiter={() => {
-            sende({ type: 'weiter' });
+            // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+            if (!schlussblatt) sende({ type: 'weiter' });
             setAbrechnungWeg(true);
           }}
         />

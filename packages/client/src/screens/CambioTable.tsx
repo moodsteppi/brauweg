@@ -215,7 +215,8 @@ export function CambioTable({
     gespielt: view.view.history.length,
     geplant: view.view.totalRounds,
   });
-  if (ende.vorbei) {
+  // Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie wegtippt.
+  if (ende.vorbei && !(ende.abgebrochen && zeigeAbrechnung)) {
     return (
       <PartyEnd
         view={view}

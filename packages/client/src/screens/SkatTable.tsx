@@ -280,7 +280,13 @@ export function SkatTable({
     );
   }
 
-  if (ende.vorbei) {
+  /*
+   * Endet die Partie mit einer Abrechnung, bleibt die stehen, bis man sie
+   * wegtippt. Am Uebungstisch ist es die einzige: Dort endet die Partie immer
+   * mit ihrer ersten Gabe.
+   */
+  const schlussblatt = ende.abgebrochen && round?.phase === 'vorbei' && !!round.result && !abrechnungWeg;
+  if (ende.vorbei && !schlussblatt) {
     return (
       <PartyEnd
         view={view}
@@ -308,7 +314,8 @@ export function SkatTable({
   // keine Knoepfe, kein „Du bist am Zug", kein „Weiter" an den Server.
   const zuschauer = view.seat === null;
   const weiter = (): void => {
-    if (!zuschauer) send({ type: 'weiter' });
+    // Nach dem Ende weist der Server „weiter“ ab, das Blatt geht nur hier zu.
+    if (!zuschauer && !schlussblatt) send({ type: 'weiter' });
     setAbrechnungWeg(true);
   };
   // Fuer Zuschauer ist `isMyTurn` immer falsch. Der Platz unten soll trotzdem
