@@ -38,7 +38,7 @@ export default {
   'tafelrunde.ui.bot.hart': 'Hard',
 
   // Einstieg
-  'tafelrunde.ui.einstieg.unter': 'Auto battler · up to 8 players',
+  'tafelrunde.ui.einstieg.unter': 'Auto battler · 4 players',
   'tafelrunde.ui.einstieg.mitspielerzahl': '{n} players in Tafelrunde right now',
   'tafelrunde.ui.einstieg.text': 'Buy champions, put them on the board and collect identical ones - they merge into a stronger one. Last one standing wins.',
   'tafelrunde.ui.einstieg.erstellen': 'Create table',

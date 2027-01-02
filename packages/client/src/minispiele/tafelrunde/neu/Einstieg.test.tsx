@@ -9,6 +9,7 @@ vi.mock('../../../figuren3d/grafik-neu', async (original) => ({
   figurNeuBlatt: () => null,
 }));
 
+import en from '../../../i18n/en/tafelrunde';
 import { BeitretenSeite, EinstiegSeite, ErstellenSeite } from './Einstieg';
 import { KEIN_REGELWISSEN } from './Regelblatt';
 import { FAEHIGKEITEN, KATALOG, TABELLE } from './testdaten';
@@ -69,6 +70,13 @@ describe('Einstieg', () => {
     expect(screen.getByText(/80 Mana/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Marken' }));
     expect(screen.getByText('+5 Rüstung, unter halbem Leben +20 % Angriff.')).toBeInTheDocument();
+  });
+
+  it('verspricht so viele Spieler, wie der Tisch Plaetze hat', () => {
+    // Bis zum 02.01.2027 stand hier „bis zu 8 Spieler".
+    einstieg();
+    expect(screen.getByText(`Auto-Battler · ${Math.max(...SITZ_WAHL)} Spieler`)).toBeInTheDocument();
+    expect(en['tafelrunde.ui.einstieg.unter']).toBe(`Auto battler · ${Math.max(...SITZ_WAHL)} players`);
   });
 
   it('ein Fehler steht als Meldung da', () => {

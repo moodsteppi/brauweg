@@ -53,7 +53,7 @@ export default {
   'tafelrunde.ui.bot.hart': 'Hart',
 
   // Einstieg
-  'tafelrunde.ui.einstieg.unter': 'Auto-Battler · bis zu 8 Spieler',
+  'tafelrunde.ui.einstieg.unter': 'Auto-Battler · 4 Spieler',
   'tafelrunde.ui.einstieg.mitspielerzahl': '{n} Spieler gerade in Tafelrunde',
   'tafelrunde.ui.einstieg.text': 'Kaufe Recken, stelle sie aufs Feld und sammle gleiche - sie verschmelzen zu einem stärkeren. Wer am längsten steht, gewinnt.',
   'tafelrunde.ui.einstieg.erstellen': 'Tisch erstellen',
