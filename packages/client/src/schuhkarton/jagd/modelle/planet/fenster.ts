@@ -68,7 +68,7 @@ export class Planetenfenster {
   /** Echte Körper im Kasten (Trümmer, Raketen): je Datei eine Klasse, gebaut mit (fein, Werte), mit `netze`, `stelle(u)` und `entsorgen()`. Orte aus verlauf.ts, Lage aus rahmen.ts. */
   private readonly koerper: readonly { netze: readonly Object3D[]; stelle: (u: number) => void; entsorgen: () => void }[];
   /**
-   * Alles, was ins Haus gehört. Die Scheiben und was dahinter fliegt fragen vor jedem Bild, ob sie jemand sehen kann; Rahmen, Konsole und Hebel stehen immer da. Raketen und Trümmer rechnet
+   * Alles, was ins Haus gehört. Die Scheiben und was dahinter fliegt fragen vor jedem Bild, ob sie jemand sehen kann; die Kabel, sobald jemand irgendwo in den Raum sehen kann, Rahmen, Konsole und Hebel stehen immer da. Raketen und Trümmer rechnet
    * die Grafikkarte sonst Ecke für Ecke mit, auch für den, der im Wohnzimmer sitzt.
    */
   readonly teile: readonly Object3D[];
@@ -118,8 +118,11 @@ export class Planetenfenster {
     const ort = new Vector3(MITTE.x, MITTE.y, MITTE.z), da = (kamera: Camera): boolean => { if (this.blick.neu(kamera)) this.gesehen = this.blick.sieht(ort, REICHT); return this.gesehen; };
     const kasten = new Sichtgruppe(da), flug = new Sichtgruppe((kamera) => da(kamera) && this.u > 0);
     kasten.inhalt.add(this.netz); flug.inhalt.add(...this.koerper.flatMap((k) => k.netze));
-    // Rahmen, Konsole, Kabel und Hebel sind Möbel wie alle anderen und immer da; der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
-    this.teile = [this.technik.netz, this.technik.kabel, this.hebel.netz, kasten, flug, this.schein];
+    // Die Kabel liegen durch den ganzen Terrarienraum: dieselbe Frage mit ihrer Reichweite. `da` zuerst, sonst verbrauchte diese Gruppe das „neu" der Scheiben.
+    const { center, radius } = this.technik.kabel.geometry.boundingSphere!, raum = new Sichtgruppe((kamera) => { da(kamera); return this.blick.sieht(center, radius); });
+    raum.inhalt.add(this.technik.kabel);
+    // Rahmen, Konsole und Hebel sind Möbel wie alle anderen und immer da; der Widerschein reicht über den halben Raum und kostet so gut wie nichts.
+    this.teile = [this.technik.netz, this.hebel.netz, kasten, flug, raum, this.schein];
   }
   /** Holt die Bilder, einmal. Bis alle da sind, steht an ihrer Stelle eine dunkelblaue Kugel. */
   private hole(): void {

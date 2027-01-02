@@ -45,6 +45,16 @@ describe('die Technik am kleinen Planeten', () => {
     for (let i = 0; i < p.count; i++) if (art.getX(i) === 7) { expect(Math.hypot(p.getX(i) - KLETTERSTELLE.x, p.getZ(i) - KLETTERSTELLE.z)).toBeLessThan(0.3); ringe.add(Math.round((p.getY(i) - RINGE.ab) / RINGE.je)); }
     expect(ringe.size).toBeGreaterThan(8);
   });
+  it('zeigt dem Alien das Kletterkabel in voller Höhe, als dünnen Faden: Sonst schwebte für es in der Luft, wer daran hängt', () => {
+    const g = kabelteile(true), p = g.getAttribute('position'), oben = g.getAttribute('aOben');
+    let hoch = 0;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) < 3 || Math.hypot(p.getX(i) - KLETTERSTELLE.x, p.getZ(i) - KLETTERSTELLE.z) > 0.3) continue;
+      if (oben.getX(i) === 2) hoch++;
+    }
+    expect(hoch).toBeGreaterThan(30);
+    expect(Math.max(...Array.from({ length: p.count }, (_, i) => (oben.getX(i) === 2 ? p.getY(i) : 0)))).toBeGreaterThan(10);
+  });
   it('gehört zum Fenster, verschwindet oben für das Alien und wird mit entsorgt', () => {
     const f = new Planetenfenster();
     const t = f.teile.find((x) => x.name === 'planetentechnik')!;
