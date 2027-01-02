@@ -77,6 +77,8 @@ export class Planetenfenster {
   private gesehen = true;
   private readonly heil: ShaderMaterial;
   private readonly bruch: ShaderMaterial;
+  /** Dasselbe Programm mit freiem Blick (freiblick.ts). Nötig nur ohne Sparbild: Mit ihm trägt das Netz dessen Anzeige. */
+  private readonly bruchFrei: ShaderMaterial;
   /** Nur auf niedriger Güte: das kleine Bild, aus dem die Scheiben vergrößert werden. */
   private readonly spar: Sparbild | null;
   private texturen: Texture[] | null = null;
@@ -101,12 +103,15 @@ export class Planetenfenster {
     const schritte: Record<string, number> = fein ? { LUFTSCHRITTE: 8, SCHRITTE: 56, FUNKENGLUT: 40, TREFFER_JE: 8 } : { LUFTSCHRITTE: 4, SCHRITTE: 20, FUNKENGLUT: 16, TREFFER_JE: 4, SPARSAM: 1 };
     this.heil = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE, defines: fein ? { LUFTSCHRITTE: 8 } : { LUFTSCHRITTE: 4, SPARSAM: 1 } });
     this.bruch = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
+    this.bruchFrei = new ShaderMaterial({ uniforms, vertexShader: ECKEN, fragmentShader: PUNKTE + INKURSION_PUNKTE, defines: { INKURSION: 1, ...schritte } });
     this.netz = new Mesh(scheiben(), this.heil);
     this.netz.name = 'planetenfenster';
     // Nach allem anderen Undurchsichtigen: Was davor steht, erspart dem teuren Programm seine Bildpunkte.
     this.netz.renderOrder = 1.1;
     this.spar = fein ? null : new Sparbild(this.netz.geometry, this.heil, new Vector3(MITTE.x, MITTE.y, MITTE.z), 3.4);
     if (this.spar) this.netz.material = this.spar.anzeige.heil;
+    // Beim Aufbau trägt das Netz nur den heilen Stoff. Den zweiten für die Menschen sähe der freie Blick sonst nie.
+    this.netz.userData.weitereStoffe = [this.spar?.anzeige.bruchFrei ?? this.bruchFrei];
     this.netz.onBeforeRender = (maler, _szene, kamera) => {
       this.hole();
       if (this.u > 0) this.spar?.rechne(maler, kamera, this.bruch, 'bruch'); else this.spar?.rechne(maler, kamera, this.heil, 'heil');
@@ -134,12 +139,14 @@ export class Planetenfenster {
     });
   }
   /** Die Inkursion an der Stelle `u` (verlauf.ts); `zeit` ist nur fürs Flackern, mit „weniger Bewegung“ steht es. */
-  stelleInkursion(u: number, zeit: number): void {
+  stelleInkursion(u: number, zeit: number, frei = false): void {
     const neu = Math.min(1, Math.max(0, u)), { uniforms: w } = this.heil;
     w.uFunk!.value = this.sanft ? 0 : zeit;
     const anders = neu !== this.u;
     this.u = neu;
-    this.netz.material = neu > 0 ? this.spar?.anzeige.bruch ?? this.bruch : this.spar?.anzeige.heil ?? this.heil;
+    // `frei`: Im Bild der Menschen außerhalb des Films. Im Film bliebe sonst ein Loch zur Figur, und für das Alien würde es im Kasten dunkel.
+    const kaputt = frei ? this.spar?.anzeige.bruchFrei ?? this.bruchFrei : this.spar?.anzeige.bruch ?? this.bruch;
+    this.netz.material = neu > 0 ? kaputt : this.spar?.anzeige.heil ?? this.heil;
     this.netz.visible = this.sichtbar();
     if (neu > 0 && !this.treffer) {
       this.treffer = trefferbilder();
@@ -171,6 +178,7 @@ export class Planetenfenster {
     this.netz.geometry.dispose();
     this.heil.dispose();
     this.bruch.dispose();
+    this.bruchFrei.dispose();
     this.spar?.entsorgen();
     this.schein.geometry.dispose();
     this.schein.material.dispose();
