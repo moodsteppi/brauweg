@@ -100,6 +100,22 @@ export function DranSchild({ name, bild, farbe, ichDran, status }: { name: strin
 }
 
 /**
+ * Die eigene Zugzeit läuft schon, während noch Würfe der anderen zu sehen
+ * sind. Sie steht unten beim Vorspulen: Die Medaille oben gehört dem, der
+ * gerade wirft.
+ */
+export function GleichDran({ frist }: { frist: number }): React.JSX.Element | null {
+  const rest = useRestzeit(frist);
+  if (rest === null) return null;
+  return (
+    <p className="kg-vorspulen kg-gleich">
+      <b role="timer" data-knapp={rest <= KNAPP_S ? '' : undefined}>{tn('kegeln.gleichDran', rest)}</b>
+      <span>{t('kegeln.vorspulen')}</span>
+    </p>
+  );
+}
+
+/**
  * Banner beim Spielerwechsel und zu Beginn jedes Durchgangs. Es wartet, bis
  * keine Ansage (Strike, Spare) und kein Wurf mehr läuft, damit sich beides
  * nicht überdeckt — der Schlüssel ist `sitz:durchgang`, eine Zeichenkette.
