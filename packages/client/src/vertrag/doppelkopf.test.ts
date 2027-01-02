@@ -75,6 +75,7 @@ const RUNDENFELDER = [
   'vorbehaltOffen',
   'armut',
   'armutSitz',
+  'ruecktruempfe',
 ] as const;
 type _listeVollstaendig = Leer<Exclude<keyof RoundView, (typeof RUNDENFELDER)[number]>>;
 type _listeOhneKarteileichen = Leer<Exclude<(typeof RUNDENFELDER)[number], keyof RoundView>>;

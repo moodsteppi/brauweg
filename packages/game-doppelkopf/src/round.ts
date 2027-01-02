@@ -1363,6 +1363,11 @@ export interface PlayerView {
    * nicht ablesen: Dort steht fuer den Betrachter auch seine eigene, unterlegene.
    */
   readonly armutSitz: number | null;
+  /**
+   * Wie viele Truempfe bei der Armut zurueckkamen, sobald getauscht ist. Nur
+   * mit `armutAnnounceReturnedTrumps`, sonst null: Dann sagt es niemand an.
+   */
+  readonly ruecktruempfe: number | null;
 }
 
 /**
@@ -1558,6 +1563,8 @@ export function viewFor(state: RoundState, seat: number): PlayerView {
     },
     armut: { role, awaiting, handoverSize },
     armutSitz: a ? a.seat : null,
+    ruecktruempfe:
+      state.rs.armutAnnounceReturnedTrumps && a?.handoverDone ? a.returnedTrumps : null,
   };
 }
 

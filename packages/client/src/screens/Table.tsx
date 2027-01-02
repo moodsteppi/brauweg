@@ -14,7 +14,7 @@ import type { Deck } from '../decks';
 import { szeneBild } from '../szenen';
 import { EmoteBlase, EmoteLeiste, ZurufHinweis } from '../tisch/emote';
 import { gameTypeLabel, rankLabel, t } from '../i18n';
-import { tf } from '../i18n/einsetzen';
+import { tf, tn } from '../i18n/einsetzen';
 import type { Action, Card, RoundResult } from '../protocol';
 import {
   Avatar,
@@ -764,12 +764,20 @@ export function Table({
 
   // Spielart gehoert sichtbar an den Tisch: im Herz-Solo ist die Herz-Neun
   // Trumpf, im Normalspiel eine Fehlkarte. Vor der Vorbehaltsabfrage steht sie
-  // noch nicht fest.
+  // noch nicht fest. Zur Armut gehoert, was der Partner an Truempfen zurueckgab.
+  const ruecktruempfe = round?.ruecktruempfe ?? null;
   const gameLine = !round
     ? t('doko.zwischenDenRunden')
     : round.phase === 'vorbehalt'
       ? t('doko.spielartOffen')
-      : gameTypeLabel(round.gameType) + (soloName ? ` · ${tf('doko.soloVon', { name: soloName })}` : '');
+      : [
+          gameTypeLabel(round.gameType),
+          soloName && tf('doko.soloVon', { name: soloName }),
+          ruecktruempfe !== null &&
+            (ruecktruempfe === 0 ? t('doko.armut.zurueck.keine') : tn('doko.armut.zurueck', ruecktruempfe)),
+        ]
+          .filter(Boolean)
+          .join(' · ');
 
   // Welche Armut-Kartenauswahl faellig ist — die Asymmetrie steht in
   // `tisch-armut.ts`, sie ist der Grund fuer die eigene Datei.

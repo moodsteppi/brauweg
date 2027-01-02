@@ -25,7 +25,7 @@ vi.mock('../api', async (original) => ({
 
 import { deckForGame } from '../decks';
 import { setzeSprachwahl, t } from '../i18n';
-import { tf } from '../i18n/einsetzen';
+import { tf, tn } from '../i18n/einsetzen';
 import { Table } from './Table';
 
 type Partie = Parameters<typeof doppelkopf.viewFor>[0];
@@ -243,5 +243,19 @@ describe('Armut am Doppelkopftisch', () => {
     expect(document.querySelector('.doko-sheet--armut p')?.textContent).toBe(
       tf('doko.armut.text', { wer: NAMEN[ansager]! }),
     );
+  });
+
+  it.each([true, false])('nennt die zurückgegebenen Trümpfe nur mit der Regel (%s)', (ansagen) => {
+    const start = gabe({ armut: true, armutAnnounceReturnedTrumps: ansagen }, (p) => wer(p, 'armut').length > 0);
+    let partie = antworten(start, start.seats, { [wer(start, 'armut')[0]!]: 'armut' });
+    const partner = doppelkopf.currentActor(partie)!;
+    partie = doppelkopf.act(partie, partner, { type: 'armutAccept', seat: partner });
+    partie = weiterBis(partie, (p) => p.current?.phase === 'playing');
+
+    const n = partie.current!.armut!.returnedTrumps!;
+    zeige(partie, 0);
+    const satz = n === 0 ? t('doko.armut.zurueck.keine') : tn('doko.armut.zurueck', n);
+    const zeile = document.querySelector('.doko-top-mid .muted')!.textContent!;
+    expect(zeile.includes(satz)).toBe(ansagen);
   });
 });

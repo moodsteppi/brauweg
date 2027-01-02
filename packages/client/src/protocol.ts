@@ -311,6 +311,8 @@ export interface RoundView {
   armut: { role: string | null; awaiting: string | null; handoverSize: number };
   /** Wer die Armut spielt. Fehlt bei einem aelteren Server. */
   armutSitz?: number | null;
+  /** Angesagte Ruecktruempfe der Armut; null ohne die Regel oder vor dem Tausch. */
+  ruecktruempfe?: number | null;
 }
 
 /** Was jede Partiesicht hat, egal welches Spiel. */
