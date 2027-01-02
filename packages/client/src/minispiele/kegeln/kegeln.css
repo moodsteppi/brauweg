@@ -95,6 +95,10 @@
 @keyframes kg-ansage { 0% { transform: scale(.3) rotate(-8deg); opacity: 0; } 14% { transform: scale(1.12) rotate(2deg); opacity: 1; } 24% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: translateY(-30px) scale(1.04); opacity: 0; } }
 .kg-vorspulen { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 999px; background: #0d0716b8; font-size: 12px; font-weight: 700; color: #e6dcff; pointer-events: none; white-space: nowrap; }
 
+.kg-gleich { display: grid; gap: 2px; padding: 7px 16px; border-radius: 16px; text-align: center; }
+.kg-gleich b { font-size: 14px; color: #ffe3a5; font-variant-numeric: tabular-nums; }
+.kg-gleich b[data-knapp] { color: #ff8a80; }
+
 /* Zielen */
 .kg-zielen { position: absolute; left: 0; right: 0; bottom: 0; top: 42%; display: flex; flex-direction: column; justify-content: flex-end; pointer-events: none; }
 .kg-zielen.ist-aus { display: none; }
