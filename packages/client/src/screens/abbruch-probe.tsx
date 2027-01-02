@@ -38,8 +38,11 @@ export interface Abbruchfall {
   /** Was der Bildschirm als gespielte Runden nennen muss; null: gar nichts. */
   readonly rundenSatz: string | null;
   readonly zeichne: () => React.JSX.Element;
-  /** Eine zu Ende gespielte Partie: Text, an dem man das gewohnte Ende erkennt. */
-  readonly normal?: string | RegExp;
+  /**
+   * Eine zu Ende gespielte Partie: Text, an dem man das gewohnte Ende erkennt.
+   * null: Das Ende rechnet das Geraet selbst, geprueft wird nur, dass kein Abbruch gemeldet wird.
+   */
+  readonly normal?: string | RegExp | null;
 }
 
 const nichts = (): void => undefined;
@@ -185,7 +188,7 @@ export function pruefeAbbruch(name: string, fall: Abbruchfall): void {
       const normal = fall.normal;
       it('zu Ende gespielt: das gewohnte Ende, ohne Abbruchsatz', async () => {
         await zeige({ zuEnde: true });
-        expect(screen.getAllByText(normal).length).toBeGreaterThan(0);
+        if (normal !== null) expect(screen.getAllByText(normal).length).toBeGreaterThan(0);
         expect(screen.queryByText(t('tisch.ende.vorzeitig'))).toBeNull();
         expect(screen.queryByText(t('tisch.ende.ausgestiegen'))).toBeNull();
       });
