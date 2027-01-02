@@ -288,6 +288,21 @@ test('Eiland: dort zählt die verpasste Frist weiter als Abwesenheit, und die Ru
   assert.notEqual(x.party.module.phaseKey!(x.party.state), runde, 'advancePhase lief');
 });
 
+test('Eiland: geben beide in letzter Sekunde ab, beginnt die nächste Runde mit ihrer ganzen Frist', async (t) => {
+  const x = await tisch(t, 'eiland', 2, { verbunden: 2, optionen: { absenceMs: 0 } });
+  const sitz = x.party.module.currentActor(x.party.state)!;
+  const runde = x.party.module.phaseKey!(x.party.state);
+  // Beide Zettel stehen schon im Zustand, der Wecker der alten Runde läuft noch.
+  for (const s of [0, 1]) x.party.state = x.party.module.act(x.party.state, s, { typ: 'plan', felder: [] });
+  const danach = x.party.state;
+  assert.notEqual(x.party.module.phaseKey!(danach), runde, 'die nächste Runde läuft');
+
+  await x.innen.advancePhase(x.party, sitz);
+  assert.equal(x.party.state, danach, 'sie wird nicht leer aufgelöst');
+  assert.equal(x.party.leftSeats.size, 0);
+  assert.ok(x.party.phaseDeadline! > Date.now(), 'und hat ihre eigene Frist');
+});
+
 for (const gespielt of [false, true]) {
   test(`Tabro allein mit Bots, ${gespielt ? 'einmal erklärt: zählt wie bisher' : 'nur abgegeben: gewinnt nichts'}`, async (t) => {
     const x = await tisch(t, 'tabro', 1, { sitze: 4, runden: 1, optionen: { interludeMaxMs: 20 } });
