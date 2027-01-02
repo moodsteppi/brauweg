@@ -148,6 +148,7 @@ export default {
   'sg.wahl.tutorial': 'Tutorial',
   'sg.wahl.auswaehlen': 'Auswählen',
   'sg.wahl.spielSuchen': 'Spiel suchen',
+  'sg.wahl.alleSpiele': 'Alle Spiele',
   'sg.wahl.kategorie.alle': 'Alle',
   'sg.wahl.kategorie.solo': 'Solo',
   'sg.wahl.kategorie.arena': 'Online-Arena',

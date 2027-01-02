@@ -18,6 +18,10 @@ Zahlen sind mit Bots eingestellt und noch nicht mit Leuten erspielt.
 
 Sichtbar ist das Spiel auf Staging und in der Entwicklung, in der Produktion nicht
 (`packages/server/src/umfang.ts` und `packages/client/src/umfang.ts`, Kennung `schuhkarton`).
+Steht die Kennung in der Produktion im `UMFANG`, gibt es ihn dort nur auf der Webseite: Der Server nennt ihn der App in
+`nichtHier` (`/api/me`), weil App 1.4 eine ältere `PROTOKOLL`-Fassung mitbringt. Die Zeile in `http/app.ts` fällt mit der
+nächsten App weg. Im Blatt „Modus wählen“ und im Spiele-Reiter (alte Startseite) steht er unter „Alle“ ganz oben im
+Abschnitt „Neu“, unter „Echtzeit“ an seinem alten Platz.
 
 ## Regeln
 

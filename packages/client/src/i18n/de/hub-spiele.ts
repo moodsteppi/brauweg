@@ -51,6 +51,7 @@ export default {
   'spielwahl.speichert': 'Speichert…',
   'spielwahl.dafuer': 'Dafür',
   'spielwahl.bald': 'Bald',
+  'spielwahl.neu': 'Neu',
   'spielwahl.weitere': 'Weitere',
   'spielwahl.allein': 'Allein',
   'spielwahl.modi': 'Modi',

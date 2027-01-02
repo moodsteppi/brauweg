@@ -1953,6 +1953,9 @@ const KATEGORIEN = [
   { id: 'denken' },
 ] as const;
 
+/** Steht unter „Alle“ ganz oben im Abschnitt „Neu“ statt in der Liste (Niklas, 31.12.2026). */
+const NEUES_SPIEL = 'schuhkarton';
+
 function Spieloptionen({ name, onZu, children }: { name: string; onZu: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -2007,6 +2010,8 @@ export function ModusBlatt({
   // Mit Kalender (App) nur, was hinter offenen Türchen steht — der Rest ist Überraschung.
   const [suche,setSuche] = useState('');
   const liste = katalog.filter(m => (kat === 'alle' || m.kategorie === kat) && m.name.toLowerCase().includes(suche.trim().toLowerCase()));
+  // Beim Suchen und in einer Kategorie zählt die Liste selbst, dort steht es an seinem Platz.
+  const neu = kat === 'alle' && !suche.trim() ? liste.filter(m => m.spiel === NEUES_SPIEL) : [];
   const kategorien = KATEGORIEN.filter(k => k.id === 'alle' || katalog.some(m => m.kategorie === k.id));
   const kandidat = katalog.find(m => m.spiel === wahl.spiel);
   const [details, setDetails] = useState<{ spiel: string; arten: readonly Spielart[]; vorgabe?: Record<string, unknown>; standard?: GameDefaults } | null>(null);
@@ -2110,6 +2115,25 @@ export function ModusBlatt({
   const mitRegeln = !istRaid && ((varianten?.length ?? 0) > 1 || (varianten?.length === 1 && rundenListe.length > 0) || wahl.spiel === 'schwimmen' || !!config && (regeln.length > 0 || wahl.spiel === 'mememory'));
   const mitFuellen = !istRaid && freiePlaetze && !reise && (!gewaehlt?.ziel || gewaehlt.kategorie === 'arena');
   const raidArt = raidTeam(wahl.art);
+  const kachel = (m: Modus): React.JSX.Element => {
+    const p = passtZu(m, gruppe);
+    const an = wahl.spiel === m.spiel;
+    return (
+      <div key={m.spiel} className="sg-modus-zelle" data-an={an || undefined}>
+        <button
+          type="button"
+          className="sg-modus-kachel"
+          data-passt={p.art}
+          onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
+        >
+          <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
+          <strong data-langer-name={hatLangesWort(m.name) || undefined}>{m.name}</strong>
+          {/* Ohne „N Bots füllen auf“ (Robin, 06.12.2026: kann weg) — aufgefüllt wird ohnehin, wie unten eingestellt. */}
+          {p.art !== 'bots' && <em data-art={p.art}>{p.text}</em>}
+        </button>
+      </div>
+    );
+  };
   // Tutorial nur, wo es einen Lernpfad gibt (lernen/spiele.ts) — sonst fehlt der Knopf.
   const lernSpiel = gewaehlt && hatLernpfad(gewaehlt.spiel) ? gewaehlt.spiel : undefined;
   return (
@@ -2312,26 +2336,16 @@ export function ModusBlatt({
           </button>
         </div>
       )}
+      {neu.length > 0 && (
+        <section className="sg-neu" aria-label={t('spielwahl.neu')}>
+          <h3 className="sg-listen-titel">{t('spielwahl.neu')}</h3>
+          <div className="sg-modi">{neu.map(kachel)}</div>
+        </section>
+      )}
+      {/* Ohne diese Zeile sähe die Liste darunter aus, als wäre sie auch neu. */}
+      {neu.length > 0 && <h3 className="sg-listen-titel">{t('sg.wahl.alleSpiele')}</h3>}
       <div className="sg-modi" hidden={liste.length === 0}>
-        {liste.map((m) => {
-          const p = passtZu(m, gruppe);
-          const an = wahl.spiel === m.spiel;
-          return (
-            <div key={m.spiel} className="sg-modus-zelle" data-an={an || undefined}>
-              <button
-                type="button"
-                className="sg-modus-kachel"
-                data-passt={p.art}
-                onClick={() => setWahl(m.spiel === modus.spiel ? modus : zuletzt(gedaechtnis, m.spiel, undefined, m.arten?.map((a) => a.id)) ?? { spiel: m.spiel, art: m.arten?.[0]?.id })}
-              >
-                <span className="sg-modus-kachel-bild" style={{ backgroundImage: `url(${m.bild ?? modusBild(m.spiel)})` }} />
-                <strong data-langer-name={hatLangesWort(m.name) || undefined}>{m.name}</strong>
-                {/* Ohne „N Bots füllen auf“ (Robin, 06.12.2026: kann weg) — aufgefüllt wird ohnehin, wie unten eingestellt. */}
-                {p.art !== 'bots' && <em data-art={p.art}>{p.text}</em>}
-              </button>
-            </div>
-          );
-        })}
+        {liste.filter(m => !neu.includes(m)).map(kachel)}
       </div>
     </Unterblatt>
   );

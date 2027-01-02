@@ -43,7 +43,7 @@ export default {
   'spielart.kegeln.klassisch.text': 'Ten frames like on a real lane, with bonus rolls in the last one.',
   'game.dreckbro': 'DreckBro',
   // Der Name steht je Sprache nur hier; zum Release wechselt er (Kommentar in de/spiele.ts).
-  'game.tabro': 'Tabro',
+  'game.tabro': 'Bro umschreibt',
   'modus.mehrkampf': 'BroweG-Bock',
   'modus.prosubway': 'Pro-Subway',
   'modus.prosubway.hint': 'Solo · Coins for the hub',
