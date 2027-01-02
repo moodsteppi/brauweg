@@ -916,7 +916,8 @@ function ReizZeileAnzeige({ zeile }: { zeile: SkatReizZeile }): React.JSX.Elemen
 }
 
 /**
- * Die Ansage: Spielart waehlen, im Handspiel dazu die Zusatzstufen. Der Server
+ * Die Ansage: Spielart waehlen, im Handspiel dazu die Zusatzstufen. Null Ouvert
+ * geht auch, wenn der Skat aufgenommen wurde. Der Server
  * prueft die Kombination erneut; verlangt Schwarz etwa Schneider, ergaenzt er
  * das selbst, deshalb schickt dieses Blatt nur, was angetippt wurde.
  */
@@ -938,8 +939,9 @@ function AnsagePanel({
   const [patrouillen, setPatrouillen] = useState<string[]>([]);
 
   const istNull = spiel === 'null';
-  // Zusatzstufen gibt es nur im Handspiel; bei Null nur Ouvert.
-  const zusatzMoeglich = handSpiel && spiel !== null;
+  // Schneider, Schwarz und Ouvert gibt es nur im Handspiel. Null ist die
+  // Ausnahme: kein Schneider, kein Schwarz, dafuer Ouvert mit und ohne Hand.
+  const zusatzMoeglich = spiel !== null && (handSpiel || istNull);
   // Patrouillen zeigt die Sicht nur, wenn der Tisch sie spielt UND man sie
   // wirklich hat. Im Nullspiel gibt es keine Spielstufen, also auch keine.
   const patrouillenMoeglich = meinePatrouillen.length > 0 && spiel !== null && !istNull;
@@ -1040,7 +1042,9 @@ function AnsagePanel({
           send({
             type: 'ansage',
             spiel,
-            ouvert,
+            // Das Haekchen kann von Null stehen geblieben sein; ohne Hand
+            // lehnt der Server Ouvert zu jeder anderen Spielart ab.
+            ouvert: zusatzMoeglich && ouvert,
             schneider: istNull ? false : schneider,
             schwarz: istNull ? false : schwarz,
             patrouillen: patrouillenMoeglich ? patrouillen : [],
