@@ -45,6 +45,7 @@ import {
   vorbehalteAblaufen,
   finishParty,
   markLeft as engineMarkLeft,
+  offenePflichtsolos,
   pauseSeats,
   rotationSize,
   startRound,
@@ -146,7 +147,9 @@ function stripHand(view: PlayerView): PlayerView {
 
 function wrap(party: PartyState, round: PlayerView | null, spectator: boolean): DokoView {
   return {
-    round,
+    // Die Runde kennt nur ihre vier Sitze. Wer am 5er-Tisch aussetzt, schuldet
+    // sein Pflichtsolo trotzdem, und die Vorfuehrung zaehlt ihn mit.
+    round: round && { ...round, pflichtsoloOffen: offenePflichtsolos(party) },
     roundIndex: party.roundIndex,
     attempt: party.attempt,
     totalRounds: party.rs.rounds,

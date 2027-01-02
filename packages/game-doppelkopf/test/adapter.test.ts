@@ -255,6 +255,24 @@ test('wer am 5er-Tisch aussetzt, hat keine Partei und kann nie ansagen', () => {
   assert.ok(schritte >= 40, 'Aufbau: die Runde wurde wirklich gespielt');
 });
 
+test('offene Pflichtsoli am 5er-Tisch: wer aussetzt, steht mit in der Liste', () => {
+  const tisch = (pflichtsolo: boolean) =>
+    doppelkopf.createParty({
+      config: makeRuleSet({ ...CONFIG, pflichtsolo }),
+      seats: 5,
+      rounds: 10,
+      seed: 12345,
+    });
+  const party = { ...tisch(true), soloPlayed: [1] };
+  assert.equal(party.current!.seats.length, 4, 'Aufbau: einer setzt aus');
+
+  for (const seat of [0, 1, 2, 3, 4]) {
+    const offen = doppelkopf.viewFor(party, seat).round?.pflichtsoloOffen;
+    assert.deepEqual(offen, [0, 2, 3, 4], `Sicht von Sitz ${seat}`);
+  }
+  assert.deepEqual(doppelkopf.viewFor(tisch(false), 0).round?.pflichtsoloOffen, []);
+});
+
 test('ohne aktivierte Ansagen gibt es keine Ansage-Aktionen', () => {
   const party = toPlaying(newParty({ announcements: false, absagen: false }));
   for (let seat = 0; seat < 4; seat++) {
