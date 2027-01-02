@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { Gleichschritt, HAEPPCHEN, SCHNAPP_RING, sortiere } from './gleichschritt';

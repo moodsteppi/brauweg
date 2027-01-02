@@ -52,12 +52,14 @@ const WURZEL = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BAU_VORAB = /^\s*npm run build\s*&&\s*/;
 
 /**
- * Die laengsten zuerst — sonst startet der Server als letzter und alle warten
- * auf ihn. Gemessen am CI-Lauf vom 22.12.2026 (Server 1223 s, Client 320 s,
- * Filler 109 s, Tafelrunde 67 s, Zauberer 27 s, Easy-Poker 19 s). Ein Paket,
- * das hier fehlt, laeuft trotzdem — nur nach diesen.
+ * Die laengsten zuerst — sonst startet eines von ihnen als letztes und alle
+ * warten darauf, waehrend die andere Bahn leer steht. Gemessen am CI-Lauf vom
+ * 02.01.2027: Client 2324 s, Schuhkarton-Kern 1400 s, Server 610 s, Filler
+ * 102 s. Bis dahin fehlte der Kern hier und lief ganz am Ende; Ende Dezember
+ * stand eine Bahn deshalb bis zu sechs Minuten leer. Ein Paket, das hier
+ * fehlt, laeuft trotzdem — nur nach diesen.
  */
-const ZUERST = ["server", "client", "game-filler", "game-tafelrunde", "game-wizard", "game-easypoker"];
+const ZUERST = ["server", "client", "schuhkarton-kern", "game-filler", "game-tafelrunde", "game-wizard", "game-easypoker"];
 
 /**
  * Dateien, die niemanden neben sich vertragen, weil sie eine Uhr pruefen. Nur

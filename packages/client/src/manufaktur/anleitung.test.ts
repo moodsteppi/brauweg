@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
 import { handle, meisterKosten, neuerStand, vorspulen } from '@brauweg/manufaktur-kern';

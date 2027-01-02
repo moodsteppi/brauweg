@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { type GolfView as ModulSicht, golf } from '@brauweg/game-golf';
 import { describe, expect, it } from 'vitest';
 
